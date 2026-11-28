@@ -19,6 +19,7 @@
 #include <QEventLoop>
 #include <QFile>
 #include <QImage>
+#include <QLineEdit>
 #include <QPainter>
 #include <QPixmap>
 #include <QPointer>
@@ -300,12 +301,66 @@ void take_keyboard(QWidget* window){
         return;
     }
     const HWND handle = (HWND)top->winId();
-    if (handle != nullptr && GetFocus() != handle){
-        SetFocus(handle);
+    if (handle == nullptr){
+        return;
+    }
+    //  The main window (the root of the window this one is in) must be the one in front: keys go to the window in front.
+    //  The person just clicked in it, so Windows lets this process bring it forward.
+    const HWND root = GetAncestor(handle, GA_ROOT);
+    if (root != nullptr && GetForegroundWindow() != root){
+        SetForegroundWindow(root);
+    }
+    //  Always, not only when GetFocus() says another window has it: the main window may have given the keyboard to
+    //  itself in between without this process seeing it.
+    SetLastError(0);
+    if (SetFocus(handle) == nullptr && GetLastError() != 0 && GetFocus() != handle){
+        static int told = 0;
+        if (told++ < 5){
+            global_logger_tagged().log("Embedding: the keyboard could not be taken (error " + std::to_string(GetLastError()) + ").", COLOR_RED);
+        }
     }
 #else
     (void)window;
 #endif
+}
+
+namespace{
+
+//  A press on a widget of "window" (a field, a list, a button): the keyboard is taken for the window, at once and once
+//  more after the press is handled (the widget that was clicked has the focus of Qt by then).
+class KeyboardOnClick : public QObject{
+public:
+    explicit KeyboardOnClick(QWidget* window)
+        : QObject(window)
+        , m_window(window)
+    {}
+    virtual bool eventFilter(QObject* object, QEvent* event) override{
+        if (event->type() == QEvent::MouseButtonPress && object->isWidgetType() && !m_window.isNull()){
+            QWidget* widget = static_cast<QWidget*>(object);
+            if (widget == m_window.data() || m_window->isAncestorOf(widget)){
+                take_keyboard(m_window.data());
+                QPointer<QWidget> window = m_window;
+                QTimer::singleShot(0, window.data(), [window]{
+                    if (!window.isNull()){
+                        take_keyboard(window.data());
+                    }
+                });
+            }
+        }
+        return false;
+    }
+
+private:
+    QPointer<QWidget> m_window;
+};
+
+}
+
+void keyboard_on_click(QWidget* window){
+    if (window == nullptr || !is_embedded() || QCoreApplication::instance() == nullptr){
+        return;
+    }
+    QCoreApplication::instance()->installEventFilter(new KeyboardOnClick(window));
 }
 
 bool describe_child_window(quintptr parent, qint64 pid, QSize* child_size, QSize* parent_size, bool* visible, bool* child_style){
@@ -367,12 +422,30 @@ int count_child_windows(quintptr parent, qint64 pid){
 
 namespace{
 
+//  Where the probe writes what is typed in its field (for the test to read).
+QString probe_text_file(qint64 pid){
+    return QDir::temp().filePath("claudegg-embed-probe-" + QString::number(pid) + ".txt");
+}
+//  The field of the probe, in its window (pixels): at the bottom right, away from where the test looks at the colour.
+const QRect PROBE_FIELD(560, 440, 280, 44);
+
 class ProbeWindow : public QWidget{
 public:
     ProbeWindow()
         : QWidget(nullptr, Qt::Window | Qt::FramelessWindowHint)
     {
         setWindowTitle("Claude GG embedding probe");
+        //  A field, as the pages of an installation have them: what is typed in it is written to a file.
+        QLineEdit* field = new QLineEdit(this);
+        field->setGeometry(PROBE_FIELD);
+        const QString file = probe_text_file(QCoreApplication::applicationPid());
+        QFile::remove(file);
+        connect(field, &QLineEdit::textChanged, this, [file](const QString& text){
+            QFile out(file);
+            if (out.open(QIODevice::WriteOnly | QIODevice::Truncate)){
+                out.write(text.toUtf8());
+            }
+        });
     }
 protected:
     virtual void paintEvent(QPaintEvent*) override{
@@ -397,6 +470,7 @@ int run_embed_probe(QApplication& application){
         return 2;
     }
     window.show();
+    keyboard_on_click(&window);
 
     //  As an installation does, when it is not the first: a link that the main
     //  window can ask to close it on, and a status that says it runs (the
@@ -565,6 +639,44 @@ int run_embed_test(QApplication& application, const QString& folder){
         }
     }
     check(follows, "its window follows when the place is made larger");
+
+    //  A click in a field of the probe gives it the keyboard: what is typed arrives there (and not in this window).
+    {
+        host.raise();
+        host.activateWindow();
+        SetForegroundWindow((HWND)host.winId());
+        wait_for(300);
+        const QPoint at = place->mapToGlobal(PROBE_FIELD.center());
+        SetCursorPos(at.x(), at.y());
+        INPUT click[2] = {};
+        click[0].type = INPUT_MOUSE;
+        click[0].mi.dwFlags = MOUSEEVENTF_LEFTDOWN;
+        click[1].type = INPUT_MOUSE;
+        click[1].mi.dwFlags = MOUSEEVENTF_LEFTUP;
+        SendInput(2, click, sizeof(INPUT));
+        wait_for(500);
+        for (const WORD key : {(WORD)'K', (WORD)'E', (WORD)'Y'}){
+            INPUT press[2] = {};
+            press[0].type = INPUT_KEYBOARD;
+            press[0].ki.wVk = key;
+            press[1].type = INPUT_KEYBOARD;
+            press[1].ki.wVk = key;
+            press[1].ki.dwFlags = KEYEVENTF_KEYUP;
+            SendInput(2, press, sizeof(INPUT));
+            wait_for(80);
+        }
+        QString typed;
+        for (int tries = 0; tries < 20 && typed.isEmpty(); tries++){
+            wait_for(150);
+            QFile in(probe_text_file(pid));
+            if (in.open(QIODevice::ReadOnly)){
+                typed = QString::fromUtf8(in.readAll());
+            }
+        }
+        QFile::remove(probe_text_file(pid));
+        check(typed.compare("key", Qt::CaseInsensitive) == 0,
+            "a click in a field of the probe gives it the keyboard: what is typed arrives (" + (typed.isEmpty() ? QString("nothing") : "'" + typed + "'") + ")");
+    }
 
     //  What is on the screen: red, as the probe paints it.
     wait_for(500);

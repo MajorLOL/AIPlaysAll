@@ -9280,28 +9280,6 @@ private:
 //  the board (the Raspberry Pi is the microcontroller of a phone).
 //  ---------------------------------------------------------------------
 
-//  In the main window the setup is a window of its own inside a window of another program, and Windows does not give the keyboard
-//  to such a window when one of its widgets (a field) is clicked: the field shows the focus, but what is typed goes nowhere.  This
-//  takes the keyboard for the window of the setup whenever one of its widgets is pressed (Canvas::mousePressEvent does the same
-//  for the page itself).
-class ClickTakesKeyboard : public QObject{
-public:
-    explicit ClickTakesKeyboard(QWidget* canvas)
-        : QObject(canvas)
-        , m_canvas(canvas)
-    {}
-    virtual bool eventFilter(QObject* object, QEvent* event) override{
-        if (event->type() == QEvent::MouseButtonPress && object->isWidgetType() && object != m_canvas
-            && m_canvas->isAncestorOf(static_cast<QWidget*>(object))){
-            take_keyboard(m_canvas);
-        }
-        return false;
-    }
-
-private:
-    QWidget* m_canvas;
-};
-
 //  A line of text over the screen, in the look of the setup: one of the fields
 //  of the page of the Raspberry Pi. Enter asks for the test of the connection.
 class PiField : public QLineEdit{
@@ -10667,7 +10645,7 @@ Canvas::Canvas(const SetupRequest& request, bool test_mode, QWidget* parent, App
     setAutoFillBackground(false);
     if (is_embedded() && !m_test_mode){
         //  The fields of the pages (the SD card, the Raspberry Pi, the options) get the keyboard when they are clicked.
-        qApp->installEventFilter(new ClickTakesKeyboard(this));
+        keyboard_on_click(this);
     }
     m_background_source = QImage(":/claudegg/setup/setup-bg.png");
     families();

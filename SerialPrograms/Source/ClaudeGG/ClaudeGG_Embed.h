@@ -75,6 +75,11 @@ bool focus_child_window(quintptr parent, qint64 pid);
 //  keyboard by itself). Does nothing for a window that is not embedded.
 void take_keyboard(QWidget* window);
 
+//  From now on a press on any widget of "window" (a field) takes the keyboard for it (take_keyboard), at once and again
+//  after the press: what is typed in a field of an installation in the main window arrives there. Does nothing for a
+//  window that is not embedded.
+void keyboard_on_click(QWidget* window);
+
 //  What Windows says about the first window of the process "pid" that is a child
 //  of "parent": the size of its inside and of the inside of "parent" (pixels),
 //  whether it is visible and whether it has the style of a child. False: there
