@@ -6,12 +6,16 @@
  */
 
 #include <mutex>
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include "Common/Cpp/Exceptions.h"
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 #include "CommonFramework/Logging/Logger.h"
 #include "CommonFramework/Tools/GlobalThreadPools.h"
 #include "Controllers/MgbaLink/MgbaLink_Connection.h"
 #include "Controllers/MgbaLink/MgbaLink_SharedLink.h"
+#include "ClaudePlays/ClaudePlays_Measure.h"
 #include "ClaudeGG_Language.h"
 #include "ClaudeGG_MoreCheckups.h"
 
@@ -26,11 +30,17 @@ const char* const MGBA_NAME = "mGBA (the emulator)";
 const char* const MGBA_HOST = "127.0.0.1";
 const uint16_t MGBA_PORT = 47801;
 
-CheckResult made(CheckState state, const char* detail, const QStringList& args = {}, const char* fix = nullptr){
+const char* const STEADY_ID = "steadiness";
+const char* const STEADY_NAME = "Strict reaction-time test";
+
+CheckResult made_as(
+    const char* id, const char* name,
+    CheckState state, const char* detail, const QStringList& args = {}, const char* fix = nullptr
+){
     CheckResult check;
-    check.id = QString::fromLatin1(MGBA_ID);
-    check.name = QString::fromUtf8(MGBA_NAME);
-    check.name_shown = tr_ui(MGBA_NAME);
+    check.id = QString::fromLatin1(id);
+    check.name = QString::fromUtf8(name);
+    check.name_shown = tr_ui(name);
     check.state = state;
     check.detail = QString::fromUtf8(detail);
     check.detail_shown = tr_ui(detail);
@@ -43,6 +53,18 @@ CheckResult made(CheckState state, const char* detail, const QStringList& args =
         check.fix_shown = tr_ui(fix);
     }
     return check;
+}
+CheckResult made(CheckState state, const char* detail, const QStringList& args = {}, const char* fix = nullptr){
+    return made_as(MGBA_ID, MGBA_NAME, state, detail, args, fix);
+}
+
+CheckResult check_steadiness(const CheckupInputs& inputs){
+    QFile file(inputs.settings_folder + QString::fromLatin1(ClaudePlays::STEADINESS_FILE));
+    QJsonObject saved;
+    if (file.open(QIODevice::ReadOnly)){
+        saved = QJsonDocument::fromJson(file.readAll()).object();
+    }
+    return steadiness_check_result(saved);
 }
 
 CheckResult check_mgba(const CheckupInputs&){
@@ -114,10 +136,55 @@ CheckResult mgba_check_result(MgbaFound found, const std::string& game, const st
 }
 
 
+CheckResult steadiness_check_result(const QJsonObject& saved){
+    QStringList lines;
+    QStringList failed;
+    for (auto iter = saved.begin(); iter != saved.end(); ++iter){
+        const QJsonObject entry = iter.value().toObject();
+        const int presses = entry.value("presses").toInt(0);
+        if (presses <= 0){
+            continue;
+        }
+        const bool passed = entry.value("passed").toBool(false);
+        QString line = QString("%1: %2 of %3 seen, median %4 ms, p99 %5 ms")
+            .arg(iter.key())
+            .arg(presses - entry.value("missed").toInt(0))
+            .arg(presses)
+            .arg(entry.value("median_ms").toInt(0))
+            .arg(entry.value("p99_ms").toInt(0));
+        const QString date = entry.value("date").toString();
+        if (!date.isEmpty()){
+            line += " (" + date + ")";
+        }
+        lines += line;
+        if (!passed){
+            failed += iter.key();
+        }
+    }
+    if (lines.isEmpty()){
+        return made_as(STEADY_ID, STEADY_NAME, CheckState::SKIPPED,
+            "Not run yet on any console.", {},
+            "Start Claude Plays once with \"Test the reaction time strictly\" on, with a menu on the screen."
+        );
+    }
+    if (!failed.isEmpty()){
+        CheckResult check = made_as(STEADY_ID, STEADY_NAME, CheckState::WARNING,
+            "Missed a press, or the picture came at uneven times, on: %1. The last results: %2.", {failed.join(", "), lines.join("; ")},
+            "Give the capture card 60 frames a second, use a wired board, put Remote Play on a cable, then test again."
+        );
+        return check;
+    }
+    return made_as(STEADY_ID, STEADY_NAME, CheckState::OK,
+        "Every press arrived and the picture came at even times. The last results: %1.", {lines.join("; ")}
+    );
+}
+
+
 void add_more_checkups(){
     static std::once_flag once;
     std::call_once(once, []{
         add_checkup(check_mgba);
+        add_checkup(check_steadiness);
     });
 }
 
@@ -145,6 +212,15 @@ int more_checkup_tests(std::string& report){
     expect(answered.id == "mgba" && !answered.name.isEmpty(), "answered: id and name");
     const CheckResult wrong = mgba_check_result(MgbaFound::WRONG, "", "", "HELLO -> OK 2");
     expect(wrong.state == CheckState::FAILED && !wrong.fix.isEmpty(), "wrong: failed, with what to do");
+
+    expect(steadiness_check_result(QJsonObject()).state == CheckState::SKIPPED, "steadiness, nothing kept: skipped");
+    QJsonObject good{{"passed", true}, {"presses", 100}, {"missed", 0}, {"median_ms", 80}, {"p99_ms", 110}, {"date", "2026-11-28"}};
+    QJsonObject bad{{"passed", false}, {"presses", 100}, {"missed", 2}, {"median_ms", 80}, {"p99_ms", 200}};
+    const CheckResult ok = steadiness_check_result(QJsonObject{{"SW1", good}});
+    expect(ok.state == CheckState::OK && ok.detail.contains("SW1: 100 of 100 seen, median 80 ms, p99 110 ms"), "steadiness, passed: ok, with the numbers");
+    const CheckResult warn = steadiness_check_result(QJsonObject{{"SW1", good}, {"PS4", bad}});
+    expect(warn.state == CheckState::WARNING && warn.detail.contains("PS4") && !warn.fix.isEmpty(), "steadiness, one failed: a warning naming it");
+    expect(warn.detail.contains("98 of 100"), "steadiness, the missed presses counted");
     return failed;
 }
 
@@ -153,7 +229,7 @@ namespace{
 class Test_MoreCheckups : public UnitTest{
 public:
     Test_MoreCheckups()
-        : UnitTest("ClaudeGG::Checkup - the check of mGBA")
+        : UnitTest("ClaudeGG::Checkup - the checks of mGBA and of the strict reaction-time test")
     {}
     virtual UnitTestResult run(Logger&, CancellableScope&) const override{
         std::string report;

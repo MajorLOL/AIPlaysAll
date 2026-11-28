@@ -2592,5 +2592,12 @@
  "The bridge in mGBA is open and a program is connected to it.": "Die Brücke in mGBA ist offen, und ein Programm ist mit ihr verbunden.",
  "The bridge in mGBA answered: game %1, %2.": "Die Brücke in mGBA hat geantwortet: Spiel %1, %2.",
  "Something answers on 127.0.0.1:47801, but not the bridge of this build: %1": "Auf 127.0.0.1:47801 antwortet etwas, aber nicht die Brücke dieses Builds: %1",
- "Load the bridge.lua that came with this build (the folder mGBA next to ClaudeGG.exe), or close the program that uses port 47801.": "Die bridge.lua laden, die zu diesem Build gehört (der Ordner mGBA neben ClaudeGG.exe), oder das Programm schließen, das Port 47801 benutzt."
+ "Load the bridge.lua that came with this build (the folder mGBA next to ClaudeGG.exe), or close the program that uses port 47801.": "Die bridge.lua laden, die zu diesem Build gehört (der Ordner mGBA neben ClaudeGG.exe), oder das Programm schließen, das Port 47801 benutzt.",
+ "<b>Test the reaction time strictly:</b><br>With the same menu on the screen. The program presses DOWN and UP 100 times and checks that not one press was missed and that the slowest 1% of the pictures came at most 50 ms after the usual time. It takes about a minute; the result is in the log. Only a test: the session goes on either way.": "<b>Reaktionszeit streng testen:</b><br>Mit demselben Menü auf dem Bildschirm. Das Programm drückt 100-mal DOWN und UP und prüft, dass kein einziger Druck verloren ging und das langsamste 1 % der Bilder höchstens 50 ms nach der üblichen Zeit kam. Es dauert etwa eine Minute; das Ergebnis steht im Log. Nur ein Test: die Sitzung geht so oder so weiter.",
+ "Strict reaction-time test": "Strenger Reaktionszeittest",
+ "Not run yet on any console.": "Noch auf keiner Konsole gelaufen.",
+ "Start Claude Plays once with \"Test the reaction time strictly\" on, with a menu on the screen.": "Claude Plays einmal mit \"Reaktionszeit streng testen\" starten, mit einem Menü auf dem Bildschirm.",
+ "Missed a press, or the picture came at uneven times, on: %1. The last results: %2.": "Ein Druck ging verloren, oder das Bild kam zu ungleichen Zeiten, auf: %1. Die letzten Ergebnisse: %2.",
+ "Give the capture card 60 frames a second, use a wired board, put Remote Play on a cable, then test again.": "Der Capture Card 60 Bilder pro Sekunde geben, ein Board mit Kabel nehmen, Remote Play über Kabel laufen lassen und dann neu testen.",
+ "Every press arrived and the picture came at even times. The last results: %1.": "Jeder Druck kam an, und das Bild kam zu gleichmäßigen Zeiten. Die letzten Ergebnisse: %1."
 }

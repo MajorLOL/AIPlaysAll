@@ -32,6 +32,7 @@ namespace ClaudePlays{
 
 //  The labels of the three options.
 extern const char* const MEASURE_TIMING_LABEL;
+extern const char* const STEADINESS_TEST_LABEL;
 extern const char* const PRESS_MS_LABEL;
 extern const char* const VIDEO_DELAY_MS_LABEL;
 //  The option "Which game" (its choices: known_games_database()).
@@ -75,6 +76,17 @@ InputTiming timing_by_hand(InputTiming timing, uint32_t press_ms, uint32_t video
 InputTiming measured_timing(
     PlayConsole& console, const std::string& console_code, const InputTiming& timing,
     const std::function<void(const std::string& text, bool measured)>& log
+);
+
+//  The stricter test of the whole chain (steadiness() in
+//  ClaudePlays_Calibrate.h) on the console, with the same menu on the
+//  screen. "log" gets the result (true: it passed). The result is kept for
+//  the console "console_code" in ClaudePlays-Steadiness.json in the settings
+//  folder, which the self-test reads (STEADINESS_FILE).
+extern const char* const STEADINESS_FILE;
+Steadiness steadiness_test(
+    PlayConsole& console, const std::string& console_code,
+    const std::function<void(const std::string& text, bool passed)>& log
 );
 
 //  "timing" with the measurement kept for "console_code", if there is one

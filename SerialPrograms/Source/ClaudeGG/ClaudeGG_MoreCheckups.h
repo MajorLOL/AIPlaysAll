@@ -5,7 +5,8 @@
  *
  *  Checks of the self-test (ClaudeGG_Checkup.h) for the parts that came
  *  after it: mGBA, the emulator as a console (its Lua bridge on
- *  127.0.0.1:47801).
+ *  127.0.0.1:47801), and the strict test of the reaction time of Claude
+ *  Plays (its last result on each console).
  *
  */
 
@@ -39,6 +40,10 @@ enum class MgbaFound{
 };
 MgbaFound mgba_found(bool listed, const std::string& error);
 CheckResult mgba_check_result(MgbaFound found, const std::string& game, const std::string& bridge, const std::string& error);
+
+//  What the reaction-time check makes of ClaudePlays-Steadiness.json (its
+//  object: console code -> {passed, presses, missed, median_ms, p99_ms, date}).
+CheckResult steadiness_check_result(const QJsonObject& saved);
 
 //  The tests of the above: the number that failed, what failed in "report".
 int more_checkup_tests(std::string& report);
