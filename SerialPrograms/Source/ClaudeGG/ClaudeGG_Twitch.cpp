@@ -194,7 +194,7 @@ Command parse_command(const std::string& raw){
     const std::string word = lower(text.substr(1, space == std::string::npos ? std::string::npos : space - 1));
     const std::string rest = space == std::string::npos ? std::string() : trim(text.substr(space + 1));
 
-    if (word == "detour" || word == "deviate" || word == "afwijk" || word == "afwijking" || word == "idea" || word == "idee"){
+    if (word == "detour" || word == "deviate" || word == "afwijk" || word == "afwijking" || word == "idea" || word == "idee" || word == "tip"){
         if (!rest.empty()){
             command.kind = CommandKind::PROPOSE;
             command.text = rest;
@@ -549,7 +549,7 @@ PollEvent Poll::propose(const ChatMessage& message, const std::string& idea, int
         return event;
     default:;
     }
-    if (!message.can_moderate()){
+    if (!message.can_moderate() && !m_rescue){
         const auto iter = m_proposed_at.find(message.login);
         if (iter != m_proposed_at.end() && now < iter->second + m_rules.viewer_cooldown_ms){
             event.reply = who + "you can propose again in " + clock_text(iter->second + m_rules.viewer_cooldown_ms - now) + ".";
@@ -574,7 +574,7 @@ PollEvent Poll::propose(const ChatMessage& message, const std::string& idea, int
         return event;
     }
     const int asked = minutes <= 0 ? m_rules.default_minutes : std::min(minutes, m_rules.default_minutes);
-    const int64_t cost = m_rules.coins.on && !message.can_moderate() ? asked * m_rules.coins.price_per_minute : 0;
+    const int64_t cost = m_rules.coins.on && !message.can_moderate() && !m_rescue ? asked * m_rules.coins.price_per_minute : 0;
     if (cost > m_bank.balance(message.login)){
         event.reply =
             who + std::to_string(asked) + (asked == 1 ? " minute costs " : " minutes cost ") + std::to_string(cost) +
@@ -771,6 +771,17 @@ PollEvent Poll::handle(const ChatMessage& message, int64_t now){
     return event;
 }
 
+void Poll::open_rescue(const std::string& what, int64_t now){
+    m_rescue = true;
+    m_rescue_what = what;
+    m_deviation = false;
+    m_returning = false;
+    m_voting = true;
+    m_vote_end = now + m_rules.vote_ms;
+    m_choices.clear();
+    m_votes.clear();
+}
+
 void Poll::open_alarm(const std::string& what, int64_t now, int64_t ms){
     m_alarm = true;
     m_alarm_what = what;
@@ -805,6 +816,30 @@ PollEvent Poll::tick(int64_t now){
         return event;
     }
     m_voting = false;
+    if (m_rescue){
+        //  The rescue goes on with or without a tip.
+        m_rescue = false;
+        event.rescue = true;
+        Choice tip{"", "the chat", 0};
+        if (!m_choices.empty()){
+            size_t best = 0;
+            for (size_t index = 1; index < m_choices.size(); index++){
+                if (m_choices[index].votes > m_choices[best].votes){
+                    best = index;
+                }
+            }
+            tip = m_choices[best];
+            tip.minutes = 0;
+            tip.cost = 0;
+        }
+        event.winner = tip;
+        m_deviation = true;
+        m_returning = false;
+        event.reply = tip.idea.empty()
+            ? "No tips: Claude tries to get the auto play past " + m_rescue_what + " on its own, for at most 10 minutes."
+            : "Rescue tip: " + tip.idea + " (by " + tip.by + "). Claude tries it for at most 10 minutes.";
+        return event;
+    }
     if (m_choices.empty()){
         return event;
     }
@@ -1048,6 +1083,10 @@ StreamStatus status_of(
         status.bets_yes = poll.bets_total(true);
         status.bets_no = poll.bets_total(false);
     }
+    if (poll.rescue_open()){
+        status.rescue = true;
+        status.rescue_what = poll.rescue_what();
+    }
     if (poll.alarm_open()){
         status.alarm = true;
         status.alarm_what = poll.alarm_what();
@@ -1123,6 +1162,8 @@ std::string status_json(const StreamStatus& status){
     out += ",\"alarm_ms\":" + std::to_string(status.alarm_ms);
     out += ",\"alarm_go\":" + std::to_string(status.alarm_go);
     out += ",\"alarm_ignore\":" + std::to_string(status.alarm_ignore);
+    out += std::string(",\"rescue\":") + (status.rescue ? "true" : "false");
+    out += ",\"rescue_what\":\"" + json_escaped(status.rescue_what) + "\"";
     out += ",\"choices\":[";
     for (size_t index = 0; index < status.choices.size(); index++){
         const Choice& choice = status.choices[index];
@@ -1587,6 +1628,36 @@ std::string twitch_test_failures(){
         event = poll.handle(better, 62000);
         check(event.reply == HELP_TEXT && event.more == HELP_COINS_TEXT && std::string(HELP_COINS_TEXT).size() <= 500, "!help with coins");
         check(status_json(status_of(poll, DeviationClock(), 62000, "g", "", "")).find("\"coins\":true") != std::string::npos, "coins in the status");
+    }
+
+    //  The rescue mission.
+    {
+        PollRules rules;
+        rules.coins.on = true;
+        rules.coins.start = 0;
+        Poll poll(rules);
+        ChatMessage viewer;
+        viewer.login = "v";
+        viewer.name = "v";
+        viewer.text = "!detour walk around";
+        poll.handle(viewer, 0);
+        poll.open_rescue("the ferry", 1000);
+        check(poll.rescue_open() && poll.choices().empty() && poll.phase(1000) == Phase::VOTING, "a rescue vote");
+        viewer.text = "!tip talk to the sailor first";
+        poll.handle(viewer, 2000);
+        check(poll.choices().size() == 1 && poll.choices()[0].cost == 0, "a tip costs nothing, and no cooldown");
+        check(status_json(status_of(poll, DeviationClock(), 2000, "g", "", "")).find("\"rescue\":true") != std::string::npos, "the rescue in the status");
+        PollEvent event = poll.tick(1000 + rules.vote_ms);
+        check(event.rescue && event.winner && event.winner->idea == "talk to the sailor first", "the tip wins");
+        check(poll.phase(1000 + rules.vote_ms) == Phase::DEVIATION && !poll.rescue_open(), "Claude plays the rescue");
+        poll.returning();
+        poll.deviation_ended(1000 + rules.vote_ms);
+
+        Poll quiet(PollRules{});
+        quiet.open_rescue("the ferry", 0);
+        event = quiet.tick(PollRules{}.vote_ms);
+        check(event.rescue && event.winner && event.winner->idea.empty(), "no tip: Claude goes on its own");
+        check(parse_command("!tip go left").kind == CommandKind::PROPOSE, "!tip");
     }
 
     //  The hall of fame.

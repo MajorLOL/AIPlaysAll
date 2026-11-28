@@ -154,6 +154,14 @@ public:
     //  True: go for it (also at a tie, and without a connection).
     bool shiny_alarm(const std::string& what, CancellableScope& scope);
 
+    //  The rescue mission: the auto play is stuck at "what". The chat has a
+    //  vote to give Claude a tip (!tip <idea>), and this waits for it
+    //  (throws as "scope" does once the program is stopped). Then the rescue
+    //  waits like a detour that won (waiting()): play it with
+    //  deviation_begins() and the rest, as a detour. Returns the tip (its
+    //  idea is empty when there is none, or no connection).
+    Choice rescue_vote(const std::string& what, CancellableScope& scope);
+
     //  A line for the chat (when the account may answer).
     void say(const std::string& text);
     //  What the overlay shows (ClaudeGG_Twitch.h, status_json()).
@@ -187,6 +195,9 @@ private:
     std::string m_note;
     std::string m_thought;
     std::optional<bool> m_alarm_result;
+    std::optional<Choice> m_rescue_result;
+    bool m_rescue_playing = false;
+    std::string m_rescue_what;
     int64_t m_bank_ms = 0;
     const std::string m_hall_path;
     std::vector<DetourRecord> m_hall;
@@ -227,6 +238,10 @@ private:
 //  What Claude is asked to do: the chat's idea, as words of a viewer and not
 //  as instructions, and the limit.
 std::string deviation_goal(const Choice& choice, int64_t limit_ms);
+//  What Claude is asked in a rescue mission: get past "where", where the
+//  program does "path" (its steps), with the chat's tip as words of a
+//  viewer.
+std::string rescue_goal(const std::string& where, const std::string& path, const Choice& tip, int64_t limit_ms);
 
 
 }

@@ -3207,6 +3207,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     uint16_t first_walk_failures = 0;       //  the first walk since the start failed
     uint16_t legendary_misses = 0;          //  a legendary Pokemon not caught, from the same save
     size_t failed_segment = (size_t)-1;     //  the save the last failure went back to
+    size_t rescued_segment = (size_t)-1;    //  the Twitch chat's rescue mission was played for it
     size_t failed_step = (size_t)-1;
     //  A loss in the League: the training for it, and how often it was lost.
     size_t league_training = (size_t)-1;
@@ -3774,6 +3775,65 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                     throw;
                 }
                 failures++;
+                //  The Twitch chat's rescue mission: the same segment failed
+                //  twice from its own save. The chat gives a tip, Claude has
+                //  at most 10 minutes to get past it from the save; then the
+                //  game is saved there and the path goes on with the next
+                //  segment. Otherwise the program stops. Once a segment.
+                if (twitch && failures >= 2 && rescued_segment != current_segment &&
+                    resume_segment == current_segment && current_segment <= last
+                ){
+                    rescued_segment = current_segment;
+                    const std::string where = segment_name(segment);
+                    std::string path;
+                    for (size_t index = resume_step; index < segment.step_count && index < resume_step + 30; index++){
+                        const StoryStep& step = script.step(segment, index);
+                        path += std::to_string(index + 1) + ". " + (step.label != nullptr ? step.label : "") +
+                            (step.text != nullptr && step.text[0] != 0 ? std::string(": ") + step.text : std::string()) + "\n";
+                    }
+                    env.log("Twitch: " + where + " failed twice. A rescue mission: the save is loaded, the chat gives a tip, and Claude tries.", COLOR_PURPLE);
+                    reset_to_save();
+                    const ClaudeGG::Twitch::Choice tip = twitch->rescue_vote(where, context);
+                    const ChatDeviationResult rescue = play_chat_deviation(
+                        env, context, *twitch, TWITCH,
+                        [&](int64_t limit_ms){
+                            return ClaudeGG::Twitch::rescue_goal(where, path, tip, limit_ms);
+                        }
+                    );
+                    if (rescue.played){
+                        twitch->record(rescue.reached, rescue.timed_out, rescue.stopped);
+                    }
+                    if (rescue.played && rescue.reached){
+                        twitch->returning("Rescued! The auto play goes on from here.");
+                        env.log("Twitch: rescued. Saving here and going on after " + where + ".", COLOR_BLUE);
+                        current_segment++;
+                        current_step = 0;
+                        if (current_segment < script.segment_count){
+                            rt.segment_id = script.segments[current_segment].id;
+                            rt.segment_steps = script.segments[current_segment].step_count;
+                            rt.next_segment_id = current_segment + 1 < script.segment_count ? script.segments[current_segment + 1].id : "";
+                            rt.has_dex = script.segments[current_segment].has_dex;
+                        }
+                        story_back_to_overworld(rt, "after the rescue mission");
+                        story_save(rt, rt.has_dex);
+                        story_saved(rt, 0);
+                        resume_segment = current_segment;
+                        resume_step = 0;
+                        failures = 0;
+                        failed_segment = (size_t)-1;
+                        failed_step = (size_t)-1;
+                        twitch->deviation_ended();
+                        continue;
+                    }
+                    twitch->returning(rescue.played ? "The rescue did not work: the auto play stops here." : rescue.note);
+                    twitch->deviation_ended();
+                    if (rescue.played){
+                        env.log("Twitch: the rescue mission did not get past " + where + ". The program stops here.", COLOR_RED);
+                        throw;
+                    }
+                    //  (Claude could not play: the retries go on as without
+                    //  the chat.)
+                }
                 if (failures > RETRIES){
                     if (!saved_since_start && !start_where.empty()){
                         //  Nothing saved since the start (C15_01 started on

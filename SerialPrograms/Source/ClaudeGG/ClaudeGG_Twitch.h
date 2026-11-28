@@ -247,6 +247,9 @@ struct PollEvent{
     //  The shiny alarm is over: true for "go for it" (also at a tie, and
     //  when nobody voted: what the program would do by itself).
     std::optional<bool> alarm_go;
+    //  The winner is the tip of a rescue mission (its idea may be empty:
+    //  nobody gave one), not a detour.
+    bool rescue = false;
 };
 
 class Poll{
@@ -268,6 +271,15 @@ public:
     //  the chat has "ms" to vote !go or !ignore. Its end comes from tick().
     void open_alarm(const std::string& what, int64_t now, int64_t ms);
     bool alarm_open() const{ return m_alarm; }
+
+    //  The rescue mission: the auto play is stuck at "what", and the chat
+    //  has a vote (rules().vote_ms) to give Claude a tip with !detour <tip>
+    //  or !tip <tip>: no cooldown and no coins. Its end comes from tick(),
+    //  with a winner (event.rescue) even when nobody gave a tip. A detour
+    //  that was waiting is dropped.
+    void open_rescue(const std::string& what, int64_t now);
+    bool rescue_open() const{ return m_rescue; }
+    const std::string& rescue_what() const{ return m_rescue_what; }
     const std::string& alarm_what() const{ return m_alarm_what; }
     int64_t alarm_ends() const{ return m_alarm_end; }
     size_t alarm_go_votes() const;
@@ -308,6 +320,8 @@ private:
     int64_t m_alarm_end = 0;
     std::map<std::string, bool> m_alarm_votes;      //  login -> go
     uint64_t m_mystery_draws = 0;
+    bool m_rescue = false;
+    std::string m_rescue_what;
     CoinBank m_bank;
     BetBook m_bets;
 };
@@ -366,6 +380,9 @@ struct StreamStatus{
     int64_t alarm_ms = 0;
     size_t alarm_go = 0;
     size_t alarm_ignore = 0;
+    //  A rescue mission: its vote, or Claude playing it.
+    bool rescue = false;
+    std::string rescue_what;
 };
 StreamStatus status_of(
     const Poll& poll, const DeviationClock& clock, int64_t now,

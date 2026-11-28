@@ -957,7 +957,8 @@ void ClaudePlays::program(SingleSwitchProgramEnvironment& env, ProControllerCont
 
 ChatDeviationResult play_chat_deviation(
     SingleSwitchProgramEnvironment& env, ProControllerContext& context,
-    ClaudeGG::Twitch::Stream& stream, const ClaudeGG::Twitch::TwitchStreamOption& option
+    ClaudeGG::Twitch::Stream& stream, const ClaudeGG::Twitch::TwitchStreamOption& option,
+    const std::function<std::string(int64_t limit_ms)>& rescue_goal
 ){
     namespace Twitch = ClaudeGG::Twitch;
     ChatDeviationResult result;
@@ -1013,7 +1014,8 @@ ChatDeviationResult play_chat_deviation(
             return stream.stop_asked();
         });
         try{
-            const Plays::Ending ending = Plays::play(host, game, claude, Twitch::deviation_goal(*choice, limit), limits);
+            const std::string goal = rescue_goal ? rescue_goal(limit) : Twitch::deviation_goal(*choice, limit);
+            const Plays::Ending ending = Plays::play(host, game, claude, goal, limits);
             env.log("Twitch: " + ending.summary, ending.reached ? COLOR_BLUE : COLOR_ORANGE);
             result.reached = ending.reached;
             result.note = ending.failed

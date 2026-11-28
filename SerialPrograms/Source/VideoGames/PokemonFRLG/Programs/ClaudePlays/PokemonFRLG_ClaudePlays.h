@@ -11,6 +11,7 @@
 #ifndef PokemonAutomation_PokemonFRLG_ClaudePlays_H
 #define PokemonAutomation_PokemonFRLG_ClaudePlays_H
 
+#include <functional>
 #include <string>
 #include <vector>
 #include "Common/Cpp/Options/BooleanCheckBoxOption.h"
@@ -63,9 +64,12 @@ struct ChatDeviationResult{
     //  For the chat and the overlay, in a sentence.
     std::string note;
 };
+//  "rescue": the goal of a rescue mission (Twitch::rescue_goal() without
+//  the limit, which this adds); empty: the chat's detour.
 ChatDeviationResult play_chat_deviation(
     SingleSwitchProgramEnvironment& env, ProControllerContext& context,
-    ClaudeGG::Twitch::Stream& stream, const ClaudeGG::Twitch::TwitchStreamOption& option
+    ClaudeGG::Twitch::Stream& stream, const ClaudeGG::Twitch::TwitchStreamOption& option,
+    const std::function<std::string(int64_t limit_ms)>& rescue_goal = nullptr
 );
 
 
