@@ -2630,5 +2630,8 @@
  "A Claude API key is saved in Claude GG but cannot be read on this computer: type it here to give it to the Pi": "Hay una clave API de Claude guardada en Claude GG, pero no se puede leer en este ordenador: escríbela aquí para dársela a la Pi",
  "No Claude API key is set in Claude GG yet: type one here to give it to the Pi (Claude GG keeps it too)": "Todavía no hay ninguna clave API de Claude en Claude GG: escribe una aquí para dársela a la Pi (Claude GG también la guarda)",
  "Claude API key (sk-ant-...), optional": "Clave API de Claude (sk-ant-...), opcional",
- "The Claude API key could not be kept in Claude GG; it is still put on the card.": "No se pudo guardar la clave API de Claude en Claude GG; aun así se pone en la tarjeta."
+ "The Claude API key could not be kept in Claude GG; it is still put on the card.": "No se pudo guardar la clave API de Claude en Claude GG; aun así se pone en la tarjeta.",
+ "Put the SD card in the Raspberry Pi and switch it on. The first time, it installs Claude GG and the agent by itself: this takes 10 to 15 minutes.": "Pon la tarjeta SD en la Raspberry Pi y enciéndela. La primera vez instala sola Claude GG y el agente: tarda de 10 a 15 minutos.",
+ "The address and the token are filled in already. Test the connection when the 15 minutes are over.": "La dirección y el token ya están rellenados. Prueba la conexión cuando hayan pasado los 15 minutos.",
+ "No answer? Put the SD card in this computer: the file claudegg/install.log on it says how far the Pi got.": "¿Sin respuesta? Pon la tarjeta SD en este ordenador: el archivo claudegg/install.log que contiene dice hasta dónde llegó la Pi."
 }

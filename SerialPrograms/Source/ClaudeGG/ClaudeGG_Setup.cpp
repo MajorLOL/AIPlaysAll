@@ -9356,6 +9356,14 @@ private:
             {"Then install the agent (as yourself, not with sudo):", "bash ClaudeGG/Mobile/agent/install-agent.sh"},
             {"It prints the address and the token. Type them here and test the connection.", nullptr},
         };
+        //  The SD card was prepared by Claude GG: the Pi installs itself, nothing is typed on it.
+        static const Step CARD_STEPS[4] = {
+            {"Put the SD card in the Raspberry Pi and switch it on. The first time, it installs Claude GG and the agent by itself: this takes 10 to 15 minutes.", nullptr},
+            {"Plug the phone into the Raspberry Pi with its USB cable. On the phone, turn on Developer options and USB debugging, and allow the Pi when the phone asks.", nullptr},
+            {"The address and the token are filled in already. Test the connection when the 15 minutes are over.", nullptr},
+            {"No answer? Put the SD card in this computer: the file claudegg/install.log on it says how far the Pi got.", nullptr},
+        };
+        const Step* const steps = m_canvas->result().mobile_card ? CARD_STEPS : STEPS;
         const double left = place_rect.left();
         const double text_x = left + 76;
         const double text_w = place_rect.width() - 76 - 28;
@@ -9369,8 +9377,8 @@ private:
         double total = 74;
         QStringList lines[4];
         for (int c = 0; c < 4; c++){
-            lines[c] = wrap_text(text_font, T(STEPS[c].text), text_w);
-            total += (double)lines[c].size() * line + (STEPS[c].command != nullptr ? 8 + command_h : 0) + 18;
+            lines[c] = wrap_text(text_font, T(steps[c].text), text_w);
+            total += (double)lines[c].size() * line + (steps[c].command != nullptr ? 8 + command_h : 0) + 18;
         }
         total += 10;
         const QRectF box(left, place_rect.top(), place_rect.width(), total);
@@ -9387,12 +9395,12 @@ private:
                 draw_text(painter, one, text_x, y, text_font, white(0.82 * shown));
                 y += line;
             }
-            if (STEPS[c].command != nullptr){
+            if (steps[c].command != nullptr){
                 y += 8;
                 const QRectF code(text_x, y, text_w, command_h);
                 panel(painter, code, 10, with_alpha(Qt::black, 0.55 * shown), white(0.14 * shown), 1.2);
                 //  A longer command gets a smaller type before it runs out of its box.
-                const QString command = QString::fromLatin1(STEPS[c].command);
+                const QString command = QString::fromLatin1(steps[c].command);
                 QFont fitted = mono;
                 for (int px = 21; px > 14 && text_width(fitted, command) > code.width() - 28; px--){
                     fitted.setPixelSize(px - 1);
