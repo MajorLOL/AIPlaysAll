@@ -198,6 +198,18 @@ Command parse_command(const std::string& raw){
         if (!rest.empty()){
             command.kind = CommandKind::PROPOSE;
             command.text = rest;
+            //  "!detour 3 catch it": three minutes.
+            const size_t gap = rest.find(' ');
+            if (gap != std::string::npos && gap <= 2 &&
+                std::all_of(rest.begin(), rest.begin() + (std::ptrdiff_t)gap, [](char c){ return c >= '0' && c <= '9'; })
+            ){
+                const int minutes = std::stoi(rest.substr(0, gap));
+                const std::string idea = trim(rest.substr(gap + 1));
+                if (minutes >= 1 && minutes <= 10 && !idea.empty()){
+                    command.minutes = minutes;
+                    command.text = idea;
+                }
+            }
         }else{
             command.kind = CommandKind::HELP;
         }
@@ -221,6 +233,36 @@ Command parse_command(const std::string& raw){
     }
     if (word == "ignore" || word == "skip"){
         command.kind = CommandKind::ALARM_IGNORE;
+        return command;
+    }
+    if (word == "coins" || word == "coin"){
+        command.kind = CommandKind::COINS;
+        return command;
+    }
+    if (word == "bet"){
+        //  "!bet yes 20", "!bet 20 no".
+        std::string side;
+        std::string amount;
+        size_t start = 0;
+        const std::string low = lower(rest);
+        while (start < low.size()){
+            const size_t end = std::min(low.find(' ', start), low.size());
+            const std::string part = low.substr(start, end - start);
+            if (!part.empty() && std::all_of(part.begin(), part.end(), [](char c){ return c >= '0' && c <= '9'; })){
+                amount = part;
+            }else if (part == "yes" || part == "no" || part == "y" || part == "n"){
+                side = part;
+            }
+            start = end + 1;
+        }
+        if (!side.empty() && !amount.empty() && amount.size() <= 9){
+            command.kind = CommandKind::BET;
+            command.yes = side[0] == 'y';
+            command.amount = std::stoll(amount);
+        }else{
+            command.kind = CommandKind::BET;
+            command.amount = 0;
+        }
         return command;
     }
     if (word == "mystery" || word == "box" || word == "mysterybox"){
@@ -432,6 +474,10 @@ const char* const HELP_TEXT =
     "votes on the ideas. Claude (AI) plays the winning idea live for up to 10 minutes, then the game carries "
     "on right where it left off. \xE2\x8F\xB3 Everyone has a cooldown, mods can veto ideas, and links or "
     "inappropriate ideas are ignored.";
+const char* const HELP_COINS_TEXT =
+    "\xF0\x9F\xAA\x99 Chaos coins: you earn them by watching (!coins). A detour costs coins a minute: "
+    "!detour 3 <idea> asks for 3 minutes. When a detour starts, bet whether Claude makes it in time with "
+    "!bet yes 10 or !bet no 10; the winners share the coins.";
 
 const char* phase_name(Phase phase){
     switch (phase){
@@ -446,7 +492,9 @@ const char* phase_name(Phase phase){
 
 Poll::Poll(PollRules rules)
     : m_rules(std::move(rules))
+    , m_bank(m_rules.coins)
 {
+    m_rules.default_minutes = std::clamp(m_rules.default_minutes, 1, 10);
     m_rules.max_choices = std::clamp<size_t>(m_rules.max_choices, 1, 9);
 }
 
@@ -478,7 +526,17 @@ void Poll::vote(const std::string& login, size_t index){
     m_choices[index].votes++;
 }
 
-PollEvent Poll::propose(const ChatMessage& message, const std::string& idea, int64_t now){
+void Poll::detour_started(int64_t now){
+    if (m_rules.coins.on){
+        m_bets.open(now + m_rules.bets_ms);
+    }
+}
+
+std::string Poll::detour_result(bool reached, bool stopped){
+    return m_bets.settle(m_bank, reached, stopped);
+}
+
+PollEvent Poll::propose(const ChatMessage& message, const std::string& idea, int minutes, int64_t now){
     PollEvent event;
     const std::string who = "@" + message.name + " ";
     switch (phase(now)){
@@ -515,6 +573,15 @@ PollEvent Poll::propose(const ChatMessage& message, const std::string& idea, int
         event.reply = who + "the vote is full. Vote with !1 to !" + std::to_string(m_choices.size()) + ".";
         return event;
     }
+    const int asked = minutes <= 0 ? m_rules.default_minutes : std::min(minutes, m_rules.default_minutes);
+    const int64_t cost = m_rules.coins.on && !message.can_moderate() ? asked * m_rules.coins.price_per_minute : 0;
+    if (cost > m_bank.balance(message.login)){
+        event.reply =
+            who + std::to_string(asked) + (asked == 1 ? " minute costs " : " minutes cost ") + std::to_string(cost) +
+            " chaos coins, and you have " + std::to_string(m_bank.balance(message.login)) +
+            ". Ask for fewer minutes (!detour 2 <idea>), or watch a while longer.";
+        return event;
+    }
 
     m_proposed_at[message.login] = now;
     const bool opens = !m_voting;
@@ -525,20 +592,29 @@ PollEvent Poll::propose(const ChatMessage& message, const std::string& idea, int
         m_votes.clear();
     }
     m_choices.push_back(Choice{text, message.name, 0});
+    m_choices.back().minutes = minutes > 0 ? asked : 0;
+    m_choices.back().login = message.login;
+    m_choices.back().cost = cost;
     vote(message.login, m_choices.size() - 1);
     const std::string number = std::to_string(m_choices.size());
+    const std::string price =
+        cost > 0 ? ", " + std::to_string(asked) + " min, " + std::to_string(cost) + " coins if it wins"
+        : minutes > 0 ? ", " + std::to_string(asked) + " min" : "";
     if (opens){
         event.reply =
-            "Vote for a deviation, " + clock_text(m_vote_end - now) + " to go! !1 " + text +
-            " (by " + message.name + "). Propose another with !detour <idea>.";
+            "Vote for a detour, " + clock_text(m_vote_end - now) + " to go! !1 " + text +
+            " (by " + message.name + price + "). Propose another with !detour <idea>.";
     }else{
-        event.reply = "Choice " + number + ": " + text + " (by " + message.name + "). Vote with !" + number + ".";
+        event.reply = "Choice " + number + ": " + text + " (by " + message.name + price + "). Vote with !" + number + ".";
     }
     return event;
 }
 
 PollEvent Poll::handle(const ChatMessage& message, int64_t now){
     PollEvent event;
+    if (m_rules.coins.on){
+        m_bank.seen(message.login, now);
+    }
     Command command = parse_command(message.text);
     //  A number on its own is a vote too, while there is a vote.
     if (command.kind == CommandKind::NONE && m_voting){
@@ -553,7 +629,29 @@ PollEvent Poll::handle(const ChatMessage& message, int64_t now){
     case CommandKind::NONE:
         return event;
     case CommandKind::PROPOSE:
-        return propose(message, command.text, now);
+        return propose(message, command.text, command.minutes, now);
+    case CommandKind::COINS:
+        if (m_rules.coins.on){
+            event.reply = "@" + message.name + " you have " + std::to_string(m_bank.balance(message.login)) +
+                " chaos coins (" + std::to_string(m_rules.coins.earn_per_minute) + " a minute while you watch and chat; a detour costs " +
+                std::to_string(m_rules.coins.price_per_minute) + " a minute).";
+        }
+        return event;
+    case CommandKind::BET:{
+        if (!m_rules.coins.on){
+            return event;
+        }
+        if (!m_deviation || m_returning){
+            event.reply = "@" + message.name + " bets open when a detour starts.";
+            return event;
+        }
+        std::string why;
+        if (m_bets.place(m_bank, message.login, command.yes, command.amount, now, why)){
+            return event;
+        }
+        event.reply = "@" + message.name + " " + why;
+        return event;
+    }
     case CommandKind::VOTE:
         if (m_voting && command.choice >= 1 && (size_t)command.choice <= m_choices.size()){
             vote(message.login, (size_t)command.choice - 1);
@@ -665,6 +763,9 @@ PollEvent Poll::handle(const ChatMessage& message, int64_t now){
     }
     case CommandKind::HELP:
         event.reply = HELP_TEXT;
+        if (m_rules.coins.on){
+            event.more = HELP_COINS_TEXT;
+        }
         return event;
     }
     return event;
@@ -714,6 +815,10 @@ PollEvent Poll::tick(int64_t now){
         }
     }
     event.winner = m_choices[best];
+    if (event.winner->cost > 0){
+        //  Paid when it wins (it was there when it was proposed, mostly).
+        m_bank.take_up_to(event.winner->login, event.winner->cost);
+    }
     m_deviation = true;
     m_returning = false;
     const size_t votes = m_choices[best].votes;
@@ -736,6 +841,143 @@ void Poll::deviation_ended(int64_t now){
     m_choices.clear();
     m_votes.clear();
     m_cooldown_end = now + m_rules.stream_cooldown_ms;
+}
+
+
+
+//  ---------------------------------------------------------------------
+//  Chaos coins and bets
+//  ---------------------------------------------------------------------
+
+CoinBank::CoinBank(CoinRules rules)
+    : m_rules(rules)
+{}
+
+int64_t CoinBank::balance(const std::string& login) const{
+    const auto iter = m_balances.find(login);
+    return iter == m_balances.end() ? 0 : iter->second;
+}
+void CoinBank::seen(const std::string& login, int64_t now){
+    if (login.empty()){
+        return;
+    }
+    m_seen[login] = now;
+    m_balances.emplace(login, m_rules.start);
+}
+void CoinBank::joined(const std::string& login, int64_t now){
+    if (login.empty()){
+        return;
+    }
+    m_joined[login] = true;
+    m_balances.emplace(login, m_rules.start);
+    (void)now;
+}
+void CoinBank::left(const std::string& login){
+    m_joined.erase(login);
+}
+bool CoinBank::tick(int64_t now){
+    if (m_last_pay < 0){
+        m_last_pay = now;
+        return false;
+    }
+    const int64_t minutes = (now - m_last_pay) / 60000;
+    if (minutes <= 0){
+        return false;
+    }
+    m_last_pay += minutes * 60000;
+    bool paid = false;
+    for (auto& item : m_balances){
+        const auto seen = m_seen.find(item.first);
+        const bool here =
+            m_joined.count(item.first) != 0 ||
+            (seen != m_seen.end() && now - seen->second <= m_rules.active_ms);
+        if (here){
+            item.second += minutes * m_rules.earn_per_minute;
+            paid = true;
+        }
+    }
+    return paid;
+}
+bool CoinBank::charge(const std::string& login, int64_t amount){
+    if (amount <= 0){
+        return true;
+    }
+    const auto iter = m_balances.find(login);
+    if (iter == m_balances.end() || iter->second < amount){
+        return false;
+    }
+    iter->second -= amount;
+    return true;
+}
+int64_t CoinBank::take_up_to(const std::string& login, int64_t amount){
+    const auto iter = m_balances.find(login);
+    if (iter == m_balances.end() || amount <= 0){
+        return 0;
+    }
+    const int64_t taken = std::min(amount, std::max<int64_t>(0, iter->second));
+    iter->second -= taken;
+    return taken;
+}
+void CoinBank::give(const std::string& login, int64_t amount){
+    if (!login.empty() && amount > 0){
+        m_balances[login] += amount;
+    }
+}
+
+bool BetBook::place(CoinBank& bank, const std::string& login, bool yes, int64_t amount, int64_t now, std::string& why){
+    if (!is_open(now)){
+        why = "the bets are closed.";
+        return false;
+    }
+    if (amount <= 0){
+        why = "bet like this: !bet yes 20 (Claude makes it in time) or !bet no 20.";
+        return false;
+    }
+    const auto iter = m_bets.find(login);
+    if (iter != m_bets.end() && iter->second.yes != yes){
+        why = std::string("you bet ") + (iter->second.yes ? "yes" : "no") + " already.";
+        return false;
+    }
+    if (!bank.charge(login, amount)){
+        why = "you have " + std::to_string(bank.balance(login)) + " chaos coins.";
+        return false;
+    }
+    Bet& bet = m_bets[login];
+    bet.yes = yes;
+    bet.amount += amount;
+    return true;
+}
+int64_t BetBook::total(bool yes) const{
+    int64_t sum = 0;
+    for (const auto& item : m_bets){
+        sum += item.second.yes == yes ? item.second.amount : 0;
+    }
+    return sum;
+}
+std::string BetBook::settle(CoinBank& bank, bool reached, bool refund){
+    m_open_until = 0;
+    if (m_bets.empty()){
+        return "";
+    }
+    const int64_t winners = total(reached);
+    const int64_t pool = total(true) + total(false);
+    std::string line;
+    if (refund || winners == 0){
+        for (const auto& item : m_bets){
+            bank.give(item.first, item.second.amount);
+        }
+        line = refund ? "The bets are given back." : "Nobody bet on that: the bets are given back.";
+    }else{
+        for (const auto& item : m_bets){
+            if (item.second.yes == reached){
+                bank.give(item.first, item.second.amount * pool / winners);
+            }
+        }
+        line = std::string(reached ? "Claude made it! " : "Claude did not make it! ") +
+            "The " + std::to_string(pool) + " chaos coins of the bets go to who bet " + (reached ? "yes." : "no.");
+    }
+    m_bets.clear();
+    return line;
 }
 
 
@@ -800,6 +1042,12 @@ StreamStatus status_of(
     StreamStatus status;
     status.phase = poll.phase(now);
     status.game = game;
+    status.coins = poll.rules().coins.on;
+    if (poll.bets_open(now)){
+        status.bets = true;
+        status.bets_yes = poll.bets_total(true);
+        status.bets_no = poll.bets_total(false);
+    }
     if (poll.alarm_open()){
         status.alarm = true;
         status.alarm_what = poll.alarm_what();
@@ -866,6 +1114,10 @@ std::string status_json(const StreamStatus& status){
     out += ",\"limit_ms\":" + std::to_string(MAX_DEVIATION_MS);
     out += ",\"note\":\"" + json_escaped(status.note) + "\"";
     out += ",\"thought\":\"" + json_escaped(status.thought) + "\"";
+    out += std::string(",\"coins\":") + (status.coins ? "true" : "false");
+    out += std::string(",\"bets\":") + (status.bets ? "true" : "false");
+    out += ",\"bets_yes\":" + std::to_string(status.bets_yes);
+    out += ",\"bets_no\":" + std::to_string(status.bets_no);
     out += std::string(",\"alarm\":") + (status.alarm ? "true" : "false");
     out += ",\"alarm_what\":\"" + json_escaped(status.alarm_what) + "\"";
     out += ",\"alarm_ms\":" + std::to_string(status.alarm_ms);
@@ -878,7 +1130,8 @@ std::string status_json(const StreamStatus& status){
             out += ",";
         }
         out += "{\"idea\":\"" + json_escaped(choice.idea) + "\",\"by\":\"" + json_escaped(choice.by) +
-            "\",\"votes\":" + std::to_string(choice.votes) + "}";
+            "\",\"votes\":" + std::to_string(choice.votes) +
+            ",\"minutes\":" + std::to_string(choice.minutes) + ",\"cost\":" + std::to_string(choice.cost) + "}";
     }
     out += "]}";
     return out;
@@ -1261,6 +1514,79 @@ std::string twitch_test_failures(){
         check(event.winner && event.winner->by == "the mystery box", "by the box");
         check(poll.phase(1000) == Phase::DEVIATION, "it plays, cooldown or not");
         check(poll.handle(mod, 2000).reply.find("after") != std::string::npos, "not during a detour");
+    }
+
+    //  Chaos coins and bets.
+    {
+        check(parse_command("!detour 3 catch it").minutes == 3 && parse_command("!detour 3 catch it").text == "catch it", "!detour 3");
+        check(parse_command("!detour 3").minutes == 0 && parse_command("!detour 3").text == "3", "a number alone is the idea");
+        check(parse_command("!detour 30 steps north").minutes == 0, "30 is not minutes");
+        check(parse_command("!bet yes 20").kind == CommandKind::BET && parse_command("!bet yes 20").yes && parse_command("!bet yes 20").amount == 20, "!bet yes 20");
+        check(!parse_command("!bet 15 no").yes && parse_command("!bet 15 no").amount == 15, "!bet 15 no");
+        check(parse_command("!bet maybe").amount == 0, "!bet without a side");
+
+        CoinRules coins;
+        coins.on = true;
+        CoinBank bank(coins);
+        bank.seen("a", 0);
+        bank.joined("b", 0);
+        bank.seen("c", 0);
+        check(bank.balance("a") == 20 && bank.balance("z") == 0, "the start");
+        bank.tick(0);
+        bank.seen("a", 9 * 60000);
+        bank.left("b");
+        check(bank.tick(12 * 60000), "paid");
+        check(bank.balance("a") == 32 && bank.balance("b") == 20 && bank.balance("c") == 20, "12 minutes for who is here: " + std::to_string(bank.balance("a")));
+        check(!bank.charge("c", 21) && bank.balance("c") == 20 && bank.charge("c", 20) && bank.balance("c") == 0, "charge");
+        check(bank.take_up_to("a", 100) == 32 && bank.balance("a") == 0, "take up to");
+
+        CoinBank betting(coins);
+        for (const char* who : {"y1", "y2", "n1"}){
+            betting.seen(who, 0);
+        }
+        BetBook book;
+        std::string why;
+        check(!book.place(betting, "y1", true, 10, 0, why), "closed");
+        book.open(90000);
+        check(book.place(betting, "y1", true, 10, 0, why) && book.place(betting, "y2", true, 5, 0, why) && book.place(betting, "y1", true, 5, 0, why), "yes bets");
+        check(!book.place(betting, "y1", false, 1, 0, why), "not both sides");
+        check(!book.place(betting, "n1", false, 50, 0, why), "more than there is");
+        check(book.place(betting, "n1", false, 20, 0, why), "a no bet");
+        check(book.total(true) == 20 && book.total(false) == 20, "the totals");
+        book.settle(betting, true, false);
+        check(betting.balance("y1") == 5 + 30 && betting.balance("y2") == 15 + 10 && betting.balance("n1") == 0, "the winners share: " + std::to_string(betting.balance("y1")));
+        book.open(90000);
+        book.place(betting, "y2", true, 5, 0, why);
+        book.settle(betting, false, true);
+        check(betting.balance("y2") == 25, "given back");
+
+        PollRules rules;
+        rules.coins = coins;
+        rules.default_minutes = 6;
+        Poll poll(rules);
+        ChatMessage viewer;
+        viewer.login = "v";
+        viewer.name = "v";
+        viewer.text = "!detour catch it";
+        PollEvent event = poll.handle(viewer, 0);
+        check(event.reply.find("60 chaos coins") != std::string::npos && poll.choices().empty(), "6 minutes are too dear: " + event.reply);
+        viewer.text = "!detour 2 catch it";
+        event = poll.handle(viewer, 0);
+        check(poll.choices().size() == 1 && poll.choices()[0].cost == 20 && poll.choices()[0].minutes == 2, "2 minutes for 20");
+        event = poll.tick(60000);
+        check(event.winner && event.winner->minutes == 2 && poll.bank().balance("v") == 0, "paid when it wins");
+        poll.detour_started(60000);
+        ChatMessage better;
+        better.login = "b";
+        better.name = "b";
+        better.text = "!bet no 5";
+        poll.handle(better, 61000);
+        check(poll.bets_total(false) == 5, "a bet in the detour");
+        check(poll.detour_result(true, false).find("given back") != std::string::npos && poll.bank().balance("b") == 20, "nobody bet yes: back");
+        better.text = "!help";
+        event = poll.handle(better, 62000);
+        check(event.reply == HELP_TEXT && event.more == HELP_COINS_TEXT && std::string(HELP_COINS_TEXT).size() <= 500, "!help with coins");
+        check(status_json(status_of(poll, DeviationClock(), 62000, "g", "", "")).find("\"coins\":true") != std::string::npos, "coins in the status");
     }
 
     //  The hall of fame.
