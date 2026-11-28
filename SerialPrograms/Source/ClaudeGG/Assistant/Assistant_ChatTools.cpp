@@ -12,6 +12,8 @@
 #include <algorithm>
 #include <utility>
 #include <QRegularExpression>
+#include <QCoreApplication>
+#include "../ClaudeGG_Checkup.h"
 #include "../ClaudeGG_Language.h"
 #include "../ClaudeGG_Scrub.h"
 #include "Assistant_Play.h"
@@ -329,6 +331,48 @@ void add_chat_tools(ToolSet& tools, Service& service){
     }
 
     //  The source: reading.
+    //  The self-test of the user's setup (ClaudeGG_Checkup.h): Claude runs it
+    //  itself, so that the user does not have to.
+    {
+        Tool tool;
+        tool.name = "run_self_test";
+        tool.description =
+            "Runs the self-test of the user's setup and gives back its report: for each part (the folders, the "
+            "downloaded resources, the program's own checks, the capture card, the controller board's COM port, "
+            "the measured reaction time, the Claude API key, the Raspberry Pi agent and the phone, Tesseract, the "
+            "models of the Pokemon GO bot, the updates) OK, WARNING, FAILED or skipped, what was found and what "
+            "to do. It presses nothing on a console, taps nothing on a phone and changes no setting; it takes up "
+            "to a minute. Use it when something does not work, before you guess, and after the user changed "
+            "something, to see that it helped. With \"last\": true, the report of the last run is given (that of "
+            "the start of the program, say) without running it again. Read the log (read_log) for more about a "
+            "check that FAILED.";
+        tool.input_schema = tool_schema({
+            {"last", "boolean", "Give the report of the last run instead of running the checks again."},
+        });
+        tool.describe = [](const QJsonObject& input){
+            return tool_boolean(input, "last", false) ? tr_ui("Read the last self-test") : tr_ui("Ran the self-test");
+        };
+        tool.run = [](const QJsonObject& input, const ToolCallContext& context, std::function<void(ToolResult)> done){
+            if (tool_boolean(input, "last", false)){
+                CheckupReport last;
+                if (read_last_checkup(last)){
+                    done(ToolResult::ok(last.text()));
+                }else{
+                    done(ToolResult::error("The self-test has not run yet on this computer: call run_self_test without \"last\"."));
+                }
+                return;
+            }
+            if (context.progress){
+                context.progress(tr_ui("Checking the setup..."));
+            }
+            start_checkups(QCoreApplication::instance(), current_checkup_inputs(), [done](const CheckupReport& report){
+                QString ignored;
+                (void)write_checkup(report, last_checkup_path(), ignored);
+                done(ToolResult::ok(report.text()));
+            });
+        };
+        tools.add(std::move(tool));
+    }
     {
         Tool tool;
         tool.name = "find_files";

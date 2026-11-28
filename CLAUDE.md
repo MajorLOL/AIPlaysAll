@@ -39,7 +39,7 @@ There is no Windows machine or Qt 6.10 here. The real build and the tests run in
 - **CI on every PR into `main`:** `claudegg-windows.yml` builds with MSVC/Ninja/ccache,
   then runs the program's own tests (`--setup-test`, `--language-test`, `--intro-test`,
   `--tutorial-test`, `--installation-test`, `--embed-test`, `--host-test`,
-  `--mobile-test`) and upstream's `--command-line-test-mode`. A run takes about
+  `--mobile-test`, `--self-test`) and upstream's `--command-line-test-mode`. A run takes about
   20 minutes: the build ~2 minutes with a warm ccache (~35 minutes from an empty cache),
   the tests ~15. A new push to the same branch cancels the running build.
 - **A push to `main`** is built, tested and published as a pre-release (`v0.2.0.N`).
@@ -49,6 +49,10 @@ There is no Windows machine or Qt 6.10 here. The real build and the tests run in
   `apt-get install -y qt6-base-dev qt6-multimedia-dev qt6-svg-dev`, then from
   `SerialPrograms/Source` run
   `g++ -std=c++20 -fPIC -fsyntax-only -I. -I../.. -I../../Common -I../../3rdParty -I/usr/include/x86_64-linux-gnu/qt6 -I<each Qt* subfolder> <file>.cpp`.
+- **The user's own setup:** `ClaudeGG.exe --self-test <report.json>` (on the user's PC, through
+  Remote Control) checks the capture card, board, timing, API key, Pi and phone, Tesseract,
+  resources and updates without a window and writes JSON plus a .txt; exit code 1 = something
+  FAILED. The last report is also in the settings folder as `ClaudeGG-SelfTest.json`.
 - **Python (`Mobile/`):** `cd Mobile && python3 -m unittest discover -s tests`, and
   `python3 -m unittest discover -s agent/tests` for the agent. CI uses Python 3.12 with
   pinned versions (`mobile-python.yml`, about 4 minutes, only when `Mobile/**` changes).

@@ -995,6 +995,47 @@ jobs:
           }
           Write-Host "The host test passed."
 
+      #  The self-test of the setup (ClaudeGG_Checkup.h), as Claude Code runs it
+      #  on a user's computer: no window, a report in JSON and as text, exit code
+      #  0 when nothing FAILED. Here there is no capture card, board, key or Pi,
+      #  so those are warnings or skipped; what has to hold is the rest (the
+      #  folders, the list of the resources, the program's own checks) and that
+      #  the report can be read. For now it only warns in the summary.
+      - name: Self test
+        id: self_test
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $dir = (Resolve-Path "Arduino-Source/SerialPrograms/bin/RelWithDebInfo").Path
+          New-Item -ItemType Directory -Force -Path "self-test" | Out-Null
+          $report = Join-Path (Resolve-Path "self-test").Path "self-test.json"
+          $process = Start-Process -FilePath "$dir/ClaudeGG.exe" -WorkingDirectory $dir -ArgumentList "--self-test", "`"$report`"" -PassThru
+          $handle = $process.Handle
+          if ($process.WaitForExit(300000)) {
+            $code = $process.ExitCode
+          } else {
+            $process.Kill()
+            $code = -1
+          }
+          Write-Host "The self-test: exit code $code."
+          $text = [IO.Path]::ChangeExtension($report, ".txt")
+          if (Test-Path $text) {
+            Get-Content $text | ForEach-Object { Write-Host $_ }
+          } else {
+            Write-Host "The self-test wrote no report."
+          }
+          if (-not (Test-Path $report)) {
+            throw "The self-test wrote no report (exit code $code)."
+          }
+          $json = Get-Content $report -Raw | ConvertFrom-Json
+          if ($json.checks.Count -lt 11) {
+            throw "The report has $($json.checks.Count) checks, not 11 or more."
+          }
+          if ($code -ne 0) {
+            throw "The self-test found something that FAILED (exit code $code): see the lines above."
+          }
+          Write-Host "The self-test passed."
+
       #  The networks of the Pokemon GO bot (RegiBot, Mobile/install.sh fetches the
       #  same files): the program runs ONNX copies of them with its own ONNX Runtime
       #  and the Mobile test holds them to what the TFLite originals say
@@ -1142,12 +1183,13 @@ jobs:
           INSTALLATIONS: ${{ steps.installations_test.outcome }}
           EMBEDDING: ${{ steps.embedding_test.outcome }}
           HOST: ${{ steps.host_test.outcome }}
+          SELFTEST: ${{ steps.self_test.outcome }}
           MOBILE: ${{ steps.mobile_test.outcome }}
           UPDATE: ${{ steps.update_test.outcome }}
           MODELS: ${{ steps.models.outcome }}
           POKEMON: ${{ steps.pokemon_tests.outcome }}
         run: |
-          for pair in "Intro test=$INTRO" "Tutorial film test=$TUTORIAL" "Language test=$LANGUAGE" "Setup test=$SETUP" "Installations test=$INSTALLATIONS" "Update test=$UPDATE" "Embedding test=$EMBEDDING" "Host test=$HOST" "Mobile test=$MOBILE" "Models of the Pokemon GO bot=$MODELS" "Pokemon Automation's tests=$POKEMON"; do
+          for pair in "Intro test=$INTRO" "Tutorial film test=$TUTORIAL" "Language test=$LANGUAGE" "Setup test=$SETUP" "Installations test=$INSTALLATIONS" "Update test=$UPDATE" "Embedding test=$EMBEDDING" "Host test=$HOST" "Self test=$SELFTEST" "Mobile test=$MOBILE" "Models of the Pokemon GO bot=$MODELS" "Pokemon Automation's tests=$POKEMON"; do
             if [ "${pair#*=}" = "failure" ]; then
               echo "::warning::${pair%%=*} failed: see its step."
             fi

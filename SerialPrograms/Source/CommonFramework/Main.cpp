@@ -51,6 +51,7 @@
 #include "ClaudeGG/ClaudeGG_Embed.h"
 #include "ClaudeGG/ClaudeGG_Host.h"
 #include "ClaudeGG/ClaudeGG_Mobile.h"
+#include "ClaudeGG/ClaudeGG_Checkup.h"
 #include "ClaudeGG/ClaudeGG_Instances.h"
 #include "ClaudeGG/ClaudeGG_Intro.h"
 #include "ClaudeGG/ClaudeGG_Language.h"
@@ -127,6 +128,8 @@ int run_program(int argc, char *argv[]){
                 strcmp(argv[i], ClaudeGG::EMBED_TEST_OPTION) == 0 ||
                 strcmp(argv[i], ClaudeGG::EMBED_PROBE_OPTION) == 0 ||
                 strcmp(argv[i], ClaudeGG::MOBILE_TEST_OPTION) == 0 ||
+                //  (Also while the program is open: it only looks.)
+                strcmp(argv[i], ClaudeGG::SELF_TEST_OPTION) == 0 ||
                 strcmp(argv[i], "--command-line-test-mode") == 0
             ){
                 test_run = true;
@@ -431,6 +434,11 @@ int run_program(int argc, char *argv[]){
         }
         if (hub_test){
             return ClaudeGG::run_instances_hub(application, hub_folder);
+        }
+        //  The self-test of the setup, without a window: a report and an exit
+        //  code, for Claude Code and the workflow (ClaudeGG_Checkup.h).
+        if (ClaudeGG::is_self_test(argc, argv)){
+            return ClaudeGG::run_self_test(application, argc, argv);
         }
         //  The connection to a phone through a Raspberry Pi, against the agent
         //  of Mobile/agent with a phone that is not there.
