@@ -2619,5 +2619,6 @@
  "Only removable drives are offered, and Claude GG asks once more before anything is erased.": "Seuls les lecteurs amovibles sont proposés, et Claude GG redemande avant d'effacer quoi que ce soit.",
  "Raspberry Pi Imager is downloaded and installed by Claude GG when it is not on this computer.": "Raspberry Pi Imager est téléchargé et installé par Claude GG s'il n'est pas sur cet ordinateur.",
  "When the card is ready, the address and the token of the Pi are filled in on the next page.": "Quand la carte est prête, l'adresse et le jeton du Pi sont remplis sur la page suivante.",
- "My Pi is already set up": "Mon Pi est déjà installé"
+ "My Pi is already set up": "Mon Pi est déjà installé",
+ "<b>Speedrun mode:</b><br>A detour that is done early leaves its spare minutes to the next one, up to 10 minutes in all. Set the longest detour above below 10 for it to matter.": "<b>Mode speedrun :</b><br>Un détour fini en avance laisse ses minutes restantes au suivant, jusqu'à 10 minutes en tout. Règle le détour le plus long ci-dessus sous 10, sinon cela ne change rien."
 }

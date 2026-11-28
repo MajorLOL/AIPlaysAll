@@ -965,7 +965,7 @@ ChatDeviationResult play_chat_deviation(
     if (!choice){
         return result;
     }
-    const int64_t limit = option.deviation_ms();
+    const int64_t limit = stream.next_limit();
     stream.deviation_begins(limit);
     env.log(
         "Twitch: the chat's deviation starts: \"" + choice->idea + "\" (by " + choice->by + "), at most " +

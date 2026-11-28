@@ -729,6 +729,26 @@ std::string clock_text(int64_t ms){
 
 
 
+int64_t detour_limit(int64_t base_ms, int64_t bank_ms){
+    if (base_ms <= 0 || base_ms > MAX_DEVIATION_MS){
+        base_ms = MAX_DEVIATION_MS;
+    }
+    return std::min<int64_t>(MAX_DEVIATION_MS, base_ms + std::max<int64_t>(0, bank_ms));
+}
+
+int64_t next_bank(int64_t base_ms, int64_t limit_ms, int64_t used_ms, bool reached){
+    if (!reached){
+        return 0;
+    }
+    if (base_ms <= 0 || base_ms > MAX_DEVIATION_MS){
+        base_ms = MAX_DEVIATION_MS;
+    }
+    const int64_t spare = std::max<int64_t>(0, limit_ms - used_ms);
+    return std::min<int64_t>(spare, MAX_DEVIATION_MS - base_ms);
+}
+
+
+
 //  ---------------------------------------------------------------------
 //  The status
 //  ---------------------------------------------------------------------
@@ -1112,6 +1132,19 @@ std::string twitch_test_failures(){
         check(clock.remaining_ms(60000) == 60000, "a shorter limit");
         check(clock_text(600000) == "10:00" && clock_text(599001) == "10:00" && clock_text(61000) == "1:01" &&
             clock_text(0) == "0:00", "clock text");
+    }
+
+    //  The speedrun mode.
+    {
+        const int64_t minute = 60 * 1000;
+        check(detour_limit(6 * minute, 0) == 6 * minute, "no bank");
+        check(detour_limit(6 * minute, 3 * minute) == 9 * minute, "with a bank");
+        check(detour_limit(6 * minute, 9 * minute) == MAX_DEVIATION_MS, "never above 10 minutes");
+        check(detour_limit(10 * minute, 5 * minute) == MAX_DEVIATION_MS, "10 is 10");
+        check(next_bank(6 * minute, 6 * minute, 2 * minute, true) == 4 * minute, "4 spare minutes");
+        check(next_bank(6 * minute, 10 * minute, 1 * minute, true) == 4 * minute, "at most up to 10");
+        check(next_bank(6 * minute, 6 * minute, 2 * minute, false) == 0, "not done: no bank");
+        check(next_bank(10 * minute, 10 * minute, 1 * minute, true) == 0, "nothing fits above 10");
     }
 
     //  The status.

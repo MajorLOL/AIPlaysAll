@@ -2618,5 +2618,6 @@
  "Only removable drives are offered, and Claude GG asks once more before anything is erased.": "Alleen verwisselbare schijven worden aangeboden, en Claude GG vraagt het nog een keer voordat er iets gewist wordt.",
  "Raspberry Pi Imager is downloaded and installed by Claude GG when it is not on this computer.": "Raspberry Pi Imager wordt door Claude GG gedownload en geïnstalleerd als het niet op deze computer staat.",
  "When the card is ready, the address and the token of the Pi are filled in on the next page.": "Als de kaart klaar is, worden het adres en de token van de Pi op de volgende pagina ingevuld.",
- "My Pi is already set up": "Mijn Pi draait al"
+ "My Pi is already set up": "Mijn Pi draait al",
+ "<b>Speedrun mode:</b><br>A detour that is done early leaves its spare minutes to the next one, up to 10 minutes in all. Set the longest detour above below 10 for it to matter.": "<b>Speedrun-modus:</b><br>Een detour die eerder klaar is, geeft zijn overgebleven minuten aan de volgende, tot 10 minuten in totaal. Zet de langste detour hierboven onder de 10, anders maakt het niets uit."
 }

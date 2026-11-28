@@ -232,6 +232,14 @@ private:
 //  "9:59"
 std::string clock_text(int64_t ms);
 
+//  The speedrun mode: a detour that is done early leaves its spare time to
+//  the next one. The next one's limit is "base_ms" and the bank, never
+//  above MAX_DEVIATION_MS.
+int64_t detour_limit(int64_t base_ms, int64_t bank_ms);
+//  The bank after a detour with "limit_ms" that took "used_ms": its spare
+//  time if it was done, nothing if not; at most what fits under the limit.
+int64_t next_bank(int64_t base_ms, int64_t limit_ms, int64_t used_ms, bool reached);
+
 
 //  What the overlay shows.
 struct StreamStatus{

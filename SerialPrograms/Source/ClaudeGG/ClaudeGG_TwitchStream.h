@@ -88,6 +88,7 @@ public:
     BooleanCheckBoxOption ANSWER;
     SimpleIntegerOption<uint16_t> VOTE_SECONDS;
     SimpleIntegerOption<uint16_t> DEVIATION_MINUTES;
+    BooleanCheckBoxOption SPEEDRUN;
     SimpleIntegerOption<uint16_t> VIEWER_COOLDOWN_MINUTES;
     SimpleIntegerOption<uint16_t> STREAM_COOLDOWN_MINUTES;
     StringOption BLOCKED_WORDS;
@@ -115,6 +116,10 @@ public:
     //  The winner of a vote that waits for the program, if one does. Taken
     //  by deviation_begins().
     std::optional<Choice> waiting() const;
+    //  How long the next detour may take: the longest of the option, with
+    //  the spare time of the speedrun mode (never above 10 minutes).
+    int64_t next_limit() const;
+
     //  The program starts the deviation now: the clock runs.
     void deviation_begins(int64_t limit_ms);
     //  A moderator asked to end the deviation that plays.
@@ -159,6 +164,8 @@ private:
     const std::string m_token;
     const bool m_answer;
     const std::string m_game;
+    const int64_t m_base_ms;
+    const bool m_speedrun;
 
     mutable std::mutex m_lock;
     std::condition_variable m_cv;
@@ -171,6 +178,7 @@ private:
     std::string m_note;
     std::string m_thought;
     std::optional<bool> m_alarm_result;
+    int64_t m_bank_ms = 0;
     const std::string m_hall_path;
     std::vector<DetourRecord> m_hall;
     std::deque<std::string> m_to_say;
