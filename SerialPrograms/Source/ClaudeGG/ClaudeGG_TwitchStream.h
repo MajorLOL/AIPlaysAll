@@ -93,6 +93,10 @@ public:
     SimpleIntegerOption<uint16_t> STREAM_COOLDOWN_MINUTES;
     StringOption BLOCKED_WORDS;
     StringOption MYSTERY_BOX;
+    BooleanCheckBoxOption COINS;
+    SimpleIntegerOption<uint16_t> COIN_PRICE;
+    SimpleIntegerOption<uint16_t> COIN_EARN;
+    SimpleIntegerOption<uint16_t> COIN_START;
     EnumDropdownOption<ClaudePlays::Model> MODEL;
     FloatingPointOption MAX_COST;
     //  The overlay for OBS (ClaudeGG_TwitchOverlay.h). 0: none.
@@ -117,8 +121,9 @@ public:
     //  The winner of a vote that waits for the program, if one does. Taken
     //  by deviation_begins().
     std::optional<Choice> waiting() const;
-    //  How long the next detour may take: the longest of the option, with
-    //  the spare time of the speedrun mode (never above 10 minutes).
+    //  How long the next detour may take: the longest of the option, or
+    //  the minutes the viewer paid for with chaos coins, with the spare time
+    //  of the speedrun mode (never above 10 minutes).
     int64_t next_limit() const;
 
     //  The program starts the deviation now: the clock runs.
@@ -127,7 +132,8 @@ public:
     bool stop_asked() const;
     int64_t remaining_ms() const;
     //  How the detour that played ended, for the hall of fame (kept in
-    //  Twitch-hall-of-fame.json in the settings folder). Before returning().
+    //  Twitch-hall-of-fame.json in the settings folder), and the bets are
+    //  paid (the coins are kept in Twitch-coins.json). Before returning().
     void record(bool reached, bool timed_out, bool stopped);
     //  The hall's best and worst, as JSON (ClaudeGG_Twitch.h, hall_json()).
     std::string hall() const;
@@ -157,6 +163,8 @@ private:
     void run();
     void handle_line(const std::string& line, std::deque<std::string>& outgoing);
     void apply(const PollEvent& event);
+    void say_locked(const std::string& text);
+    void save_coins_locked();
 
 private:
     Logger& m_logger;
@@ -182,6 +190,9 @@ private:
     int64_t m_bank_ms = 0;
     const std::string m_hall_path;
     std::vector<DetourRecord> m_hall;
+    const std::string m_coins_path;
+    bool m_coins_dirty = false;
+    int64_t m_coins_saved_at = 0;
     std::deque<std::string> m_to_say;
     std::atomic<bool> m_connected;
 

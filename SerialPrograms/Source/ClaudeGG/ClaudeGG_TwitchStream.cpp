@@ -107,7 +107,8 @@ public:
             close();
             return false;
         }
-        send("CAP REQ :twitch.tv/tags twitch.tv/commands");
+        //  (membership: who joins and leaves, for the chaos coins.)
+        send("CAP REQ :twitch.tv/tags twitch.tv/commands twitch.tv/membership");
         if (!token.empty()){
             send("PASS oauth:" + token);
             send("NICK " + account);
@@ -262,6 +263,40 @@ bool save_hall(const std::string& path, const std::vector<DetourRecord>& records
     return file.commit();
 }
 
+
+//  The chaos coins on disk: login -> coins.
+std::map<std::string, int64_t> load_coins(const std::string& path){
+    std::map<std::string, int64_t> out;
+    QFile file(QString::fromStdString(path));
+    if (!file.open(QIODevice::ReadOnly)){
+        return out;
+    }
+    const QJsonObject coins = QJsonDocument::fromJson(file.readAll()).object().value("coins").toObject();
+    for (auto iter = coins.begin(); iter != coins.end(); ++iter){
+        const int64_t amount = iter.value().toInteger();
+        if (!iter.key().isEmpty() && amount > 0){
+            out[iter.key().toStdString()] = amount;
+        }
+    }
+    return out;
+}
+
+bool save_coins(const std::string& path, const std::map<std::string, int64_t>& balances){
+    QJsonObject coins;
+    for (const auto& item : balances){
+        coins[QString::fromStdString(item.first)] = (qint64)item.second;
+    }
+    QJsonObject root;
+    root["coins"] = coins;
+    QDir().mkpath(QFileInfo(QString::fromStdString(path)).absolutePath());
+    QSaveFile file(QString::fromStdString(path));
+    if (!file.open(QIODevice::WriteOnly)){
+        return false;
+    }
+    file.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
+    return file.commit();
+}
+
 }
 
 
@@ -367,6 +402,31 @@ TwitchStreamOption::TwitchStreamOption()
         "",
         "walk in circles for a minute; talk to everyone in town; use only the first move"
     )
+    , COINS(
+        "<b>Chaos coins:</b><br>Viewers earn coins by watching and chatting, and pay for a detour by the minute: "
+        "<b>!detour 3 &lt;idea&gt;</b> asks for 3 minutes (without a number: the longest detour). The coins "
+        "are only taken when the idea wins. During a detour the chat bets with <b>!bet yes 10</b> or "
+        "<b>!bet no 10</b> whether Claude makes it in time. <b>!coins</b> shows what a viewer has. You and "
+        "your moderators pay nothing.",
+        LockMode::LOCK_WHILE_RUNNING,
+        false
+    )
+    , COIN_PRICE(
+        "<b>Chaos coins for a minute of detour:</b>",
+        LockMode::LOCK_WHILE_RUNNING,
+        10, 1, 1000
+    )
+    , COIN_EARN(
+        "<b>Chaos coins a viewer earns a minute:</b><br>While they are in the chat (they wrote in the last "
+        "10 minutes, or Twitch says they are there).",
+        LockMode::LOCK_WHILE_RUNNING,
+        1, 1, 100
+    )
+    , COIN_START(
+        "<b>Chaos coins of a new viewer:</b>",
+        LockMode::LOCK_WHILE_RUNNING,
+        20, 0, 10000
+    )
     , MODEL(
         "<b>Model:</b><br>The smallest model is the fastest and by far the cheapest.",
         {
@@ -404,6 +464,10 @@ TwitchStreamOption::TwitchStreamOption()
     PA_ADD_OPTION(STREAM_COOLDOWN_MINUTES);
     PA_ADD_OPTION(BLOCKED_WORDS);
     PA_ADD_OPTION(MYSTERY_BOX);
+    PA_ADD_OPTION(COINS);
+    PA_ADD_OPTION(COIN_PRICE);
+    PA_ADD_OPTION(COIN_EARN);
+    PA_ADD_OPTION(COIN_START);
     PA_ADD_OPTION(MODEL);
     PA_ADD_OPTION(MAX_COST);
     PA_ADD_OPTION(OVERLAY_PORT);
@@ -416,6 +480,11 @@ PollRules TwitchStreamOption::poll_rules() const{
     rules.stream_cooldown_ms = (int64_t)(uint16_t)STREAM_COOLDOWN_MINUTES * 60 * 1000;
     rules.filter.blocked_words = word_list(BLOCKED_WORDS);
     rules.mystery_box = idea_list(MYSTERY_BOX);
+    rules.default_minutes = (int)std::min<int64_t>(deviation_ms() / 60000, 10);
+    rules.coins.on = COINS;
+    rules.coins.price_per_minute = (uint16_t)COIN_PRICE;
+    rules.coins.earn_per_minute = (uint16_t)COIN_EARN;
+    rules.coins.start = (uint16_t)COIN_START;
     return rules;
 }
 
@@ -440,10 +509,14 @@ Stream::Stream(Logger& logger, const TwitchStreamOption& option, std::string gam
     , m_speedrun(option.SPEEDRUN)
     , m_poll(option.poll_rules())
     , m_hall_path(SETTINGS_PATH() + "Twitch-hall-of-fame.json")
+    , m_coins_path(SETTINGS_PATH() + "Twitch-coins.json")
     , m_connected(false)
     , m_status_file(SETTINGS_PATH() + "Twitch-status.txt")
 {
     m_hall = load_hall(m_hall_path);
+    if (m_poll.rules().coins.on){
+        m_poll.bank().load(load_coins(m_coins_path));
+    }
     const uint16_t port = option.OVERLAY_PORT;
     if (port != 0){
         m_overlay = std::make_unique<OverlayServer>(
@@ -480,6 +553,10 @@ Stream::~Stream(){
     if (m_thread.joinable()){
         m_thread.join();
     }
+    std::lock_guard<std::mutex> lg(m_lock);
+    if (m_coins_dirty){
+        save_coins_locked();
+    }
 }
 
 bool Stream::connected() const{
@@ -489,13 +566,30 @@ bool Stream::can_answer() const{
     return m_answer && !m_token.empty();
 }
 
+void Stream::say_locked(const std::string& text){
+    if (text.empty() || !can_answer()){
+        return;
+    }
+    m_to_say.push_back(chat_line(text));
+    while (m_to_say.size() > SAY_QUEUE){
+        m_to_say.pop_front();
+    }
+}
+
+void Stream::save_coins_locked(){
+    m_coins_dirty = false;
+    m_coins_saved_at = now_ms();
+    if (!save_coins(m_coins_path, m_poll.bank().balances())){
+        m_logger.log("Twitch: the chaos coins could not be saved (" + m_coins_path + ").", COLOR_ORANGE);
+    }
+}
+
 void Stream::apply(const PollEvent& event){
     //  (Under the lock.)
-    if (!event.reply.empty() && can_answer()){
-        m_to_say.push_back(chat_line(event.reply));
-        while (m_to_say.size() > SAY_QUEUE){
-            m_to_say.pop_front();
-        }
+    say_locked(event.reply);
+    say_locked(event.more);
+    if (event.winner && event.winner->cost > 0){
+        m_coins_dirty = true;
     }
     if (event.winner){
         m_waiting = event.winner;
@@ -530,6 +624,20 @@ void Stream::handle_line(const std::string& line, std::deque<std::string>& outgo
     }
     if (parsed.command == "NOTICE" && !parsed.params.empty()){
         m_logger.log("Twitch: " + parsed.params.back(), COLOR_ORANGE);
+        return;
+    }
+    if ((parsed.command == "JOIN" || parsed.command == "PART") && m_poll.rules().coins.on){
+        //  ":login!login@login.tmi.twitch.tv JOIN #channel"
+        const std::string login = lower_trimmed(parsed.prefix.substr(0, parsed.prefix.find('!')));
+        if (login.empty() || login == m_account || login.rfind("justinfan", 0) == 0){
+            return;
+        }
+        std::lock_guard<std::mutex> lg(m_lock);
+        if (parsed.command == "JOIN"){
+            m_poll.bank().joined(login, now_ms());
+        }else{
+            m_poll.bank().left(login);
+        }
         return;
     }
     ChatMessage message;
@@ -600,6 +708,14 @@ void Stream::run(){
             std::lock_guard<std::mutex> lg(m_lock);
             const int64_t now = now_ms();
             apply(m_poll.tick(now));
+            if (m_poll.rules().coins.on){
+                if (m_poll.bank().tick(now)){
+                    m_coins_dirty = true;
+                }
+                if (m_coins_dirty && now >= m_coins_saved_at + 60000){
+                    save_coins_locked();
+                }
+            }
             if (!m_to_say.empty() && now >= said_at + SAY_EVERY_MS){
                 to_say = m_to_say.front();
                 m_to_say.pop_front();
@@ -630,10 +746,13 @@ void Stream::deviation_begins(int64_t limit_ms){
     m_note.clear();
     m_thought.clear();
     m_clock.start(now_ms(), limit_ms);
-    if (can_answer()){
-        m_to_say.push_back(chat_line(
-            "Claude takes over: " + m_playing.idea + " (" + clock_text(m_clock.limit_ms()) + " at most)."
-        ));
+    say_locked("Claude takes over: " + m_playing.idea + " (" + clock_text(m_clock.limit_ms()) + " at most).");
+    m_poll.detour_started(now_ms());
+    if (m_poll.rules().coins.on){
+        say_locked(
+            "Bets are open for " + clock_text(m_poll.rules().bets_ms) + ": will Claude make it in time? "
+            "!bet yes 10 or !bet no 10 (your chaos coins)."
+        );
     }
 }
 
@@ -671,6 +790,10 @@ void Stream::record(bool reached, bool timed_out, bool stopped){
         }
     }
     m_hall.push_back(std::move(record));
+    if (m_poll.rules().coins.on){
+        say_locked(m_poll.detour_result(reached, stopped));
+        save_coins_locked();
+    }
     if (!save_hall(m_hall_path, m_hall)){
         m_logger.log("Twitch: the hall of fame could not be saved (" + m_hall_path + ").", COLOR_ORANGE);
     }
@@ -678,7 +801,12 @@ void Stream::record(bool reached, bool timed_out, bool stopped){
 
 int64_t Stream::next_limit() const{
     std::lock_guard<std::mutex> lg(m_lock);
-    return detour_limit(m_base_ms, m_speedrun ? m_bank_ms : 0);
+    int64_t base = m_base_ms;
+    if (m_waiting && m_waiting->minutes > 0){
+        //  The viewer asked (and paid) for so many minutes.
+        base = std::min<int64_t>(base, (int64_t)m_waiting->minutes * 60 * 1000);
+    }
+    return detour_limit(base, m_speedrun ? m_bank_ms : 0);
 }
 
 std::string Stream::hall() const{

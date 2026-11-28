@@ -87,12 +87,17 @@ enum class CommandKind{
     ALARM_GO,   //  !go (go for it) during a shiny alarm
     ALARM_IGNORE,   //  !ignore (or !skip) during a shiny alarm
     MYSTERY,    //  !mystery (or !box): moderators only
+    COINS,      //  !coins: how many chaos coins the viewer has
+    BET,        //  !bet yes 20, !bet no 20: during the first minutes of a detour
     HELP,       //  !help, !how, !uitleg
 };
 struct Command{
     CommandKind kind = CommandKind::NONE;
     std::string text;           //  the idea of PROPOSE
     int choice = 0;             //  1-9 for VOTE, VETO (0: the whole vote, or the deviation)
+    int minutes = 0;            //  PROPOSE: "!detour 3 <idea>" (0: not said)
+    bool yes = false;           //  BET: that Claude makes it in time
+    int64_t amount = 0;         //  BET
 };
 Command parse_command(const std::string& text);
 
@@ -117,6 +122,8 @@ enum class Rejection{
 Rejection check_proposal(const std::string& text, const FilterRules& rules);
 //  What !help says in the chat.
 extern const char* const HELP_TEXT;
+//  The second line of !help, when chaos coins are on.
+extern const char* const HELP_COINS_TEXT;
 //  For the chat, in a few words.
 const char* rejection_text(Rejection rejection);
 //  The words of a comma-separated list, trimmed and in lower case.
@@ -124,6 +131,69 @@ std::vector<std::string> word_list(const std::string& text);
 //  The ideas of a list separated by ";", trimmed (case kept).
 std::vector<std::string> idea_list(const std::string& text);
 
+
+//  Chaos coins: viewers earn them by watching (a coin a minute while they
+//  are in the chat: they wrote in the last 10 minutes, or Twitch said they
+//  joined), and spend them on detours, a price a minute of the detour.
+struct CoinRules{
+    bool on = false;
+    int64_t price_per_minute = 10;
+    int64_t earn_per_minute = 1;
+    int64_t start = 20;                     //  what a new viewer has
+    int64_t active_ms = 10 * 60 * 1000;
+};
+class CoinBank{
+public:
+    explicit CoinBank(CoinRules rules = CoinRules());
+    const CoinRules& rules() const{ return m_rules; }
+
+    int64_t balance(const std::string& login) const;
+    //  A message, or a JOIN: the viewer is here (and gets the start).
+    void seen(const std::string& login, int64_t now);
+    void joined(const std::string& login, int64_t now);
+    void left(const std::string& login);
+    //  Pays every viewer who is here a coin for each whole minute since the
+    //  last pay. True if anyone was paid.
+    bool tick(int64_t now);
+    //  False, and nothing taken, if the viewer has less.
+    bool charge(const std::string& login, int64_t amount);
+    //  Takes what there is, up to "amount": what was taken.
+    int64_t take_up_to(const std::string& login, int64_t amount);
+    void give(const std::string& login, int64_t amount);
+
+    const std::map<std::string, int64_t>& balances() const{ return m_balances; }
+    void load(std::map<std::string, int64_t> balances){ m_balances = std::move(balances); }
+
+private:
+    CoinRules m_rules;
+    std::map<std::string, int64_t> m_balances;
+    std::map<std::string, int64_t> m_seen;
+    std::map<std::string, bool> m_joined;
+    int64_t m_last_pay = -1;
+};
+
+//  The bets of a detour: whether Claude makes it in time. What the losers
+//  bet goes to the winners, by what each bet.
+class BetBook{
+public:
+    void open(int64_t until){ m_open_until = until; m_bets.clear(); }
+    bool is_open(int64_t now) const{ return now < m_open_until; }
+    //  Takes the coins. False ("why" says why): no bet.
+    bool place(CoinBank& bank, const std::string& login, bool yes, int64_t amount, int64_t now, std::string& why);
+    int64_t total(bool yes) const;
+    size_t count() const{ return m_bets.size(); }
+    //  Pays the winners; no winner, or "refund" (a moderator ended it):
+    //  everyone gets their coins back. The lines for the chat.
+    std::string settle(CoinBank& bank, bool reached, bool refund);
+
+private:
+    struct Bet{
+        bool yes = false;
+        int64_t amount = 0;
+    };
+    int64_t m_open_until = 0;
+    std::map<std::string, Bet> m_bets;
+};
 
 //  The vote.
 struct PollRules{
@@ -137,13 +207,23 @@ struct PollRules{
     //  The mystery box: detours the streamer wrote down, one of which a
     //  moderator can start at random with !mystery (no vote, no cooldown).
     std::vector<std::string> mystery_box;
+    //  The longest a detour may take, in minutes, when the viewer does not
+    //  say (and the most a viewer may ask for).
+    int default_minutes = 10;
+    CoinRules coins;
+    //  How long the bets of a detour stay open.
+    int64_t bets_ms = 90 * 1000;
 };
 
 struct Choice{
     std::string idea;
     std::string by;             //  the name of who proposed it
     size_t votes = 0;
+    int minutes = 0;            //  as the viewer asked (0: the longest there is)
+    std::string login;          //  who pays for it, with chaos coins
+    int64_t cost = 0;
 };
+
 
 enum class Phase{
     AUTO_PLAY,      //  the program plays its own path; proposals are welcome
@@ -158,6 +238,8 @@ const char* phase_name(Phase phase);
 struct PollEvent{
     //  For the chat (empty: say nothing).
     std::string reply;
+    //  A second line for the chat, after "reply".
+    std::string more;
     //  The vote is over and this won: play it.
     std::optional<Choice> winner;
     //  A moderator ended the deviation that is playing.
@@ -191,6 +273,16 @@ public:
     size_t alarm_go_votes() const;
     size_t alarm_ignore_votes() const;
 
+    //  The chaos coins and the bets.
+    CoinBank& bank(){ return m_bank; }
+    const CoinBank& bank() const{ return m_bank; }
+    //  A detour starts: bets open for rules().bets_ms.
+    void detour_started(int64_t now);
+    //  It ended: the bets are paid (or given back). The line for the chat.
+    std::string detour_result(bool reached, bool stopped);
+    bool bets_open(int64_t now) const{ return m_bets.is_open(now); }
+    int64_t bets_total(bool yes) const{ return m_bets.total(yes); }
+
     //  What the program tells the poll. (The winner of a vote makes the
     //  phase DEVIATION at once: the program starts it at the next safe
     //  moment of its path.)
@@ -198,7 +290,7 @@ public:
     void deviation_ended(int64_t now);
 
 private:
-    PollEvent propose(const ChatMessage& message, const std::string& idea, int64_t now);
+    PollEvent propose(const ChatMessage& message, const std::string& idea, int minutes, int64_t now);
     void vote(const std::string& login, size_t index);
 
 private:
@@ -216,6 +308,8 @@ private:
     int64_t m_alarm_end = 0;
     std::map<std::string, bool> m_alarm_votes;      //  login -> go
     uint64_t m_mystery_draws = 0;
+    CoinBank m_bank;
+    BetBook m_bets;
 };
 
 
@@ -260,6 +354,12 @@ struct StreamStatus{
     std::string note;               //  a line from the program ("Back on the path.")
     //  Claude's inner voice: what it last said during the detour, in a line.
     std::string thought;
+    //  Chaos coins are on (the overlay and its /info show them).
+    bool coins = false;
+    //  The bets of the detour, while they are open.
+    bool bets = false;
+    int64_t bets_yes = 0;
+    int64_t bets_no = 0;
     //  The shiny alarm, while it is open.
     bool alarm = false;
     std::string alarm_what;
