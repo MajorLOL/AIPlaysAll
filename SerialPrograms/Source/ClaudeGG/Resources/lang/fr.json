@@ -2447,5 +2447,6 @@
  "A Twitch token (oauth:...)": "Un token Twitch (oauth:...)",
  "Twitch token": "Token Twitch",
  "No Twitch token is saved: the chat is only read.": "Aucun token Twitch n'est enregistré : le chat est seulement lu.",
- "How to get a Twitch token": "Comment obtenir un token Twitch"
+ "How to get a Twitch token": "Comment obtenir un token Twitch",
+ "<b>Overlay for OBS, port:</b><br>In OBS, add a <i>Browser</i> source with the address http://127.0.0.1:8765/overlay (with this port), 600 x 300. It shows the vote, the detour and its timer. /info shows what the chat can do. The same lines are in the file Twitch-status.txt in the settings folder, for a <i>Text</i> source. 0: no overlay.": "<b>Overlay pour OBS, port :</b><br>Dans OBS, ajoute une source <i>Navigateur</i> avec l'adresse http://127.0.0.1:8765/overlay (avec ce port), 600 x 300. Elle montre le vote, le détour et son minuteur. /info montre ce que le chat peut faire. Les mêmes lignes sont dans le fichier Twitch-status.txt du dossier des réglages, pour une source <i>Texte</i>. 0 : pas d'overlay."
 }
