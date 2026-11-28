@@ -79,6 +79,36 @@ Calibration calibrate(CalibrationProbe& probe);
 InputTiming calibrated_timing(const InputTiming& base, const Calibration& measured);
 
 
+//  A stricter test of the whole chain (after GamePilot's, by dayfine, MIT):
+//  DOWN and UP in turn, "presses" times, each with a press that surely
+//  arrives, and each time the time from the end of the press until the
+//  picture changed. The chain passes when not one press was missed and the
+//  slowest 1% came at most 50 ms after the median: then the program can
+//  count on every press, and on the picture coming at one time.
+struct Steadiness{
+    //  It could be done: a menu was on the screen and DOWN moved in it.
+    bool tested = false;
+    int presses = 0;
+    int missed = 0;
+    int median_ms = 0;
+    //  The 99th percentile: the time 99 of 100 presses were seen within.
+    int p99_ms = 0;
+    int slowest_ms = 0;
+    //  No press missed, and p99 - median under STEADY_SPREAD_MS.
+    bool passed = false;
+    //  For the log.
+    std::string report;
+};
+//  The largest spread between the median and p99 that passes.
+extern const int STEADY_SPREAD_MS;
+
+//  Tests with a menu on the screen that DOWN and UP move in.
+Steadiness steadiness(CalibrationProbe& probe, int presses = 100);
+//  What is judged, from the times measured (-1: missed). Apart from the
+//  measuring so that it can be checked on its own.
+Steadiness judge_steadiness(const std::vector<int>& times_ms);
+
+
 //  The checks of this file, with a made-up console: the number that failed,
 //  and what failed in "report".
 int calibration_tests(std::string& report);

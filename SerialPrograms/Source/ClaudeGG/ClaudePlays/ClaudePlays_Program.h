@@ -110,6 +110,8 @@ private:
     //  The timing of the console (ClaudePlays_Consoles.h), measured first or
     //  set by hand (ClaudePlays_Calibrate.h).
     BooleanCheckBoxOption MEASURE_TIMING;
+    //  The stricter test: 100 presses, none missed, a steady picture.
+    BooleanCheckBoxOption STEADINESS_TEST;
     SimpleIntegerOption<uint32_t> PRESS_MS;
     SimpleIntegerOption<uint32_t> VIDEO_DELAY_MS;
 

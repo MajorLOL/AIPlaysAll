@@ -2590,5 +2590,20 @@
  "Download Raspberry Pi Imager": "Descargar Raspberry Pi Imager",
  "Raspberry Pi Imager is not on this computer: Claude GG downloads and installs it (Windows asks for permission).": "Raspberry Pi Imager no está en este ordenador: Claude GG lo descarga y lo instala (Windows pide permiso).",
  "Raspberry Pi Imager could not be downloaded.": "No se ha podido descargar Raspberry Pi Imager.",
- "Raspberry Pi Imager could not be installed.": "No se ha podido instalar Raspberry Pi Imager."
+ "Raspberry Pi Imager could not be installed.": "No se ha podido instalar Raspberry Pi Imager.",
+ "mGBA (the emulator)": "mGBA (el emulador)",
+ "Turned off in this build (PA_MGBA_LINK=0).": "Desactivado en esta versión (PA_MGBA_LINK=0).",
+ "mGBA is not open, or bridge.lua is not loaded in it. Only needed to play on the emulator.": "mGBA no está abierto, o bridge.lua no está cargado en él. Solo hace falta para jugar en el emulador.",
+ "To play on the emulator: open the game in mGBA 0.10 or newer, Tools, Scripting, File, Load script: bridge.lua from the folder mGBA next to ClaudeGG.exe.": "Para jugar en el emulador: abre el juego en mGBA 0.10 o más nuevo, Tools, Scripting, File, Load script: bridge.lua de la carpeta mGBA junto a ClaudeGG.exe.",
+ "The bridge in mGBA is open and a program is connected to it.": "El puente en mGBA está abierto y hay un programa conectado a él.",
+ "The bridge in mGBA answered: game %1, %2.": "El puente en mGBA respondió: juego %1, %2.",
+ "Something answers on 127.0.0.1:47801, but not the bridge of this build: %1": "Algo responde en 127.0.0.1:47801, pero no el puente de esta versión: %1",
+ "Load the bridge.lua that came with this build (the folder mGBA next to ClaudeGG.exe), or close the program that uses port 47801.": "Carga el bridge.lua que viene con esta versión (la carpeta mGBA junto a ClaudeGG.exe), o cierra el programa que usa el puerto 47801.",
+ "<b>Test the reaction time strictly:</b><br>With the same menu on the screen. The program presses DOWN and UP 100 times and checks that not one press was missed and that the slowest 1% of the pictures came at most 50 ms after the usual time. It takes about a minute; the result is in the log. Only a test: the session goes on either way.": "<b>Probar el tiempo de reacción a fondo:</b><br>Con el mismo menú en la pantalla. El programa pulsa DOWN y UP 100 veces y comprueba que no se perdió ni una pulsación y que el 1 % más lento de las imágenes llegó como mucho 50 ms después del tiempo habitual. Tarda alrededor de un minuto; el resultado está en el registro. Solo es una prueba: la sesión sigue de todos modos.",
+ "Strict reaction-time test": "Prueba estricta del tiempo de reacción",
+ "Not run yet on any console.": "Aún no se ha hecho en ninguna consola.",
+ "Start Claude Plays once with \"Test the reaction time strictly\" on, with a menu on the screen.": "Inicia Claude Plays una vez con \"Probar el tiempo de reacción a fondo\" activado, con un menú en la pantalla.",
+ "Missed a press, or the picture came at uneven times, on: %1. The last results: %2.": "Se perdió una pulsación, o la imagen llegó a tiempos desiguales, en: %1. Los últimos resultados: %2.",
+ "Give the capture card 60 frames a second, use a wired board, put Remote Play on a cable, then test again.": "Dale a la capturadora 60 imágenes por segundo, usa una placa con cable, pon Remote Play por cable y vuelve a probar.",
+ "Every press arrived and the picture came at even times. The last results: %1.": "Llegaron todas las pulsaciones y la imagen llegó a tiempos regulares. Los últimos resultados: %1."
 }
