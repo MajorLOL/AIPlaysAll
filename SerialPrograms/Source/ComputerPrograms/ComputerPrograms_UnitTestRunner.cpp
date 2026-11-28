@@ -19,6 +19,7 @@
 #include "Pokemon/AutoStory/Pokemon_AutoStorySelect_Tests.h"
 #include "ClaudeGG/ClaudePlays/ClaudePlays_Sees_Tests.h"
 #include "ClaudeGG/ClaudeGG_Macro.h"
+#include "ClaudeGG/ClaudeGG_Twitch.h"
 #include "CommonFramework/AudioPipeline/AudioInfo_Tests.h"
 #include "CommonFramework/AudioPipeline/Tools/ChannelMixer.h"
 #include "CommonFramework/AudioPipeline/SinkPipeline_Tests.h"
@@ -81,6 +82,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     Pokemon::add_tests_AutoStorySelect(ret);
     ClaudeGG::ClaudePlays::add_tests_Sees(ret);
     ClaudeGG::add_tests_Macro(ret);
+    ClaudeGG::Twitch::add_tests_Twitch(ret);
     NintendoSwitch::add_tests_CheckOnlineDetector(ret);
     NintendoSwitch::add_tests_FailedToConnectDetector(ret);
     NintendoSwitch::add_tests_UpdatePopupDetector(ret);
