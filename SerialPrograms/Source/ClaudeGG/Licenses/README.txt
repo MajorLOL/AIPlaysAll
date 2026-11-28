@@ -60,5 +60,13 @@ PokemonFRLG_RngTargetSearch, PokemonFRLG_RngPlan, PokemonFRLG_RngPlanTracker and
 tests) was taken from https://github.com/dayfine/Arduino-Source, a fork of Pokemon
 Automation under the same MIT license.
 
+The FRLG screen readers PcScreenReader, ItemListReader, MoneyBoxReader,
+NamingScreenDetector, OptionMenuReader, PartyMemberMenuReader, SaveCardReader,
+SummaryMovesReader, TeachScreenReader, TeachTextReader, BattleFlashWatcher,
+BattleHpBarReader, BattleScreenDetector, BattleTextBoxDetector and
+PokemonCenterFloorReader (Source/VideoGames/PokemonFRLG/Inference and Overworld)
+were taken from the same fork, branch frlg/mail-glitch-activation, and are
+tested on pictures from https://github.com/dayfine/CommandLineTests.
+
 The names of the games belong to their owners and are used only to say which
 game a program is for.
