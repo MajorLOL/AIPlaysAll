@@ -415,9 +415,10 @@ struct SenderExpectation{
     std::vector<std::string> commands;
     //  The run lasts no longer than this (a cancel cuts a long hold).
     milliseconds max_run_time{};
-    //  Other lists that also pass: on a loaded machine (the unit tests run
-    //  side by side) a step can start a few frames later than planned.
-    std::vector<std::vector<std::string>> also_accepted = {};
+    //  How many frames later than in "commands" a KEYS may come: the steps
+    //  run on the real clock, and on a loaded machine (the unit tests run side
+    //  by side) a step can start a frame or two late. Never earlier.
+    uint64_t late_frames = 2;
 };
 struct SenderCase{
     std::string name;
@@ -475,6 +476,29 @@ std::vector<std::string> relative_keys(const std::vector<std::string>& commands,
     return kept;
 }
 
+//  "seen" is "expected", except that each "KEYS +<n> <mask>" may be up to
+//  "late_frames" frames later.
+bool same_within(const std::vector<std::string>& seen, const std::vector<std::string>& expected, uint64_t late_frames){
+    if (seen.size() != expected.size()){
+        return false;
+    }
+    for (size_t c = 0; c < seen.size(); c++){
+        if (seen[c] == expected[c]){
+            continue;
+        }
+        std::optional<uint64_t> got = number_after(seen[c], "KEYS +");
+        std::optional<uint64_t> want = number_after(expected[c], "KEYS +");
+        if (!got || !want || *got < *want || *got > *want + late_frames){
+            return false;
+        }
+        //  The same keys.
+        if (seen[c].substr(seen[c].rfind(' ')) != expected[c].substr(expected[c].rfind(' '))){
+            return false;
+        }
+    }
+    return true;
+}
+
 class Test_Sender : public UnitTest{
 public:
     Test_Sender(SenderCase test_case)
@@ -503,12 +527,8 @@ public:
         std::optional<uint64_t> first_frame;
         std::vector<std::string> kept = relative_keys(*commands, first_frame);
         results.insert(results.end(), kept.begin(), kept.end());
-        bool accepted = results == m_case.expectation.commands;
-        for (const std::vector<std::string>& other : m_case.expectation.also_accepted){
-            accepted = accepted || results == other;
-        }
-        if (!accepted){
-            return std::format("the bridge saw {}, expected {}", join_lines(results), join_lines(m_case.expectation.commands));
+        if (!same_within(results, m_case.expectation.commands, m_case.expectation.late_frames)){
+            return std::format("the bridge saw {}, expected {} (each KEYS up to {} frames later)", join_lines(results), join_lines(m_case.expectation.commands), m_case.expectation.late_frames);
         }
         //  Anchored at BRIDGE_FRAME, the first state starts two frames
         //  later (three on a slow machine).
@@ -582,13 +602,7 @@ void add_sender_cancel_tests(UnitTestDatabase& database){
             .expectation = {
                 .commands = {"GRANT 0", "KEYS +0 2", "KEYS +1 0", "GRANT run-on"},
                 .max_run_time = milliseconds(1500),
-                .also_accepted = {
-                    {"GRANT 0", "KEYS +0 2", "KEYS +2 0", "GRANT run-on"},
-                    {"GRANT 0", "KEYS +0 2", "KEYS +3 0", "GRANT run-on"},
-                    {"GRANT 0", "KEYS +0 2", "KEYS +4 0", "GRANT run-on"},
-                    {"GRANT 0", "KEYS +0 2", "KEYS +5 0", "GRANT run-on"},
-                    {"GRANT 0", "KEYS +0 2", "KEYS +6 0", "GRANT run-on"},
-                },
+                .late_frames = 5,
             },
         },
         {

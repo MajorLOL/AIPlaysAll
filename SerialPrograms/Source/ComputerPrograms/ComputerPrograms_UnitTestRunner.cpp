@@ -23,6 +23,7 @@
 #include "Kernels/Kernels_Tests.h"
 #include "Pokemon/AutoStory/Pokemon_AutoStorySelect_Tests.h"
 #include "ClaudeGG/ClaudePlays/ClaudePlays_Sees_Tests.h"
+#include "ClaudeGG/ClaudeGG_FrameReplay.h"
 #include "ClaudeGG/ClaudeGG_Macro.h"
 #include "ClaudeGG/ClaudeGG_Twitch.h"
 #include "ClaudeGG/ClaudeGG_Watch.h"
@@ -95,6 +96,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     ClaudeGG::add_tests_Macro(ret);
     ClaudeGG::Twitch::add_tests_Twitch(ret);
     ClaudeGG::add_tests_Watch(ret);
+    ClaudeGG::add_tests_FrameReplay(ret);
     NintendoSwitch::add_tests_CheckOnlineDetector(ret);
     NintendoSwitch::add_tests_FailedToConnectDetector(ret);
     NintendoSwitch::add_tests_UpdatePopupDetector(ret);
