@@ -161,6 +161,9 @@ private:
     QDoubleSpinBox* m_ask_at = nullptr;
     QLabel* m_token_state = nullptr;
     QLineEdit* m_token_field = nullptr;
+    //  The token of a Twitch stream (ClaudeGG_TwitchStream.h).
+    QLabel* m_twitch_state = nullptr;
+    QLineEdit* m_twitch_field = nullptr;
     QLineEdit* m_owner = nullptr;
     QLineEdit* m_repository = nullptr;
     QLineEdit* m_branch = nullptr;
