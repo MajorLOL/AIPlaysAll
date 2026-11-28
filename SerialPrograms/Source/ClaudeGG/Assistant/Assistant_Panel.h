@@ -167,6 +167,10 @@ private:
     QLabel* m_api_workspace_note = nullptr;
     QComboBox* m_effort = nullptr;
     QDoubleSpinBox* m_ask_at = nullptr;
+    QDoubleSpinBox* m_day_limit = nullptr;
+    QDoubleSpinBox* m_month_limit = nullptr;
+    QLabel* m_spent = nullptr;
+    QComboBox* m_watch = nullptr;
     QLabel* m_token_state = nullptr;
     QLineEdit* m_token_field = nullptr;
     QLineEdit* m_owner = nullptr;

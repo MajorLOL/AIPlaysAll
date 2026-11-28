@@ -87,6 +87,13 @@ struct Settings{
     //  Ask whether to go on each time a conversation has cost this much
     //  more (estimated US dollars). 0: never ask.
     double ask_at_usd = 1.0;
+    //  The most Claude may cost per day and per month, whatever asks for it
+    //  (estimated US dollars, Assistant_Budget.h). 0: no limit.
+    double day_limit_usd = 0;
+    double month_limit_usd = 0;
+    //  Claude looks at the console of a running program every so many
+    //  minutes (Assistant_Watch.h). 0: never.
+    int watch_minutes = 0;
     //  The workspace of the Claude API the requests run in ("wrkspc_..."),
     //  for a key that was not made for one workspace: the API wants it named
     //  with each request then. Empty: none is named, as a key of one

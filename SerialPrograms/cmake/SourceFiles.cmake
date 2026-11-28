@@ -1463,6 +1463,8 @@ file(GLOB LIBRARY_SOURCES
     Source/PanelLists.h
     Source/ClaudeGG/Assistant/Assistant_Agent.cpp
     Source/ClaudeGG/Assistant/Assistant_Agent.h
+    Source/ClaudeGG/Assistant/Assistant_Budget.cpp
+    Source/ClaudeGG/Assistant/Assistant_Budget.h
     Source/ClaudeGG/Assistant/Assistant_ChatTools.cpp
     Source/ClaudeGG/Assistant/Assistant_Claude.cpp
     Source/ClaudeGG/Assistant/Assistant_Claude.h
@@ -1486,6 +1488,8 @@ file(GLOB LIBRARY_SOURCES
     Source/ClaudeGG/Assistant/Assistant_Settings.h
     Source/ClaudeGG/Assistant/Assistant_Tools.cpp
     Source/ClaudeGG/Assistant/Assistant_Tools.h
+    Source/ClaudeGG/Assistant/Assistant_Watch.cpp
+    Source/ClaudeGG/Assistant/Assistant_Watch.h
     Source/ClaudeGG/Assistant/Assistant_Workspace.cpp
     Source/ClaudeGG/Assistant/Assistant_Workspace.h
     Source/ClaudeGG/ClaudePlays/ClaudePlays_AnyGame.cpp

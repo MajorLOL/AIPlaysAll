@@ -19,6 +19,7 @@ Service* g_instance = nullptr;
 
 const char* const KEYS_FILE = "ClaudeGG-Assistant-Keys.json";
 const char* const SETTINGS_FILE = "ClaudeGG-Assistant.json";
+const char* const SPENDING_FILE = "ClaudeGG-Assistant-Spending.json";
 
 }
 
@@ -35,6 +36,7 @@ Service::Service(AppHooks hooks, std::unique_ptr<HttpTransport> transport)
     move_files_of_older_builds(m_hooks.settings_folder);
     m_secrets = std::make_unique<SecretStore>(m_hooks.settings_folder + KEYS_FILE);
     m_settings.load(m_hooks.settings_folder + SETTINGS_FILE);
+    m_ledger = std::make_unique<SpendLedger>(m_hooks.settings_folder + SPENDING_FILE);
 
     m_claude = std::make_unique<ClaudeClient>(
         *m_transport,
@@ -43,6 +45,17 @@ Service::Service(AppHooks hooks, std::unique_ptr<HttpTransport> transport)
         },
         [this]{
             return m_settings.api_workspace_id;
+        }
+    );
+    m_claude->set_spending(
+        [this]{
+            const QDate today = QDate::currentDate();
+            return budget_refusal(
+                m_ledger->day(today), m_ledger->month(today), m_settings.day_limit_usd, m_settings.month_limit_usd
+            );
+        },
+        [this](const Usage& used){
+            m_ledger->add(QDate::currentDate(), used.cost_usd);
         }
     );
     m_github = std::make_unique<GitHubClient>(*m_transport, [this]{
@@ -55,6 +68,12 @@ Service::Service(AppHooks hooks, std::unique_ptr<HttpTransport> transport)
     m_agent = std::make_unique<Agent>(*m_claude, m_tools);
     m_agent->settings().model = m_settings.chat_model;
     m_models = known_models();
+    m_watcher = std::make_unique<Watcher>(*m_claude, m_hooks, [this](const QString& line, bool problem){
+        if (on_watch){
+            on_watch(line, problem);
+        }
+    });
+    m_watcher->set_minutes(m_settings.watch_minutes);
     g_instance = this;
 }
 
@@ -83,6 +102,12 @@ void Service::forget_end(const void* owner){
 
 void Service::save_settings(){
     m_settings.save(m_hooks.settings_folder + SETTINGS_FILE);
+}
+
+void Service::apply_watch_settings(){
+    if (m_watcher->minutes() != m_settings.watch_minutes){
+        m_watcher->set_minutes(m_settings.watch_minutes);
+    }
 }
 
 Repository Service::repository() const{

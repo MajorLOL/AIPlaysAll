@@ -27,11 +27,13 @@
 #include <QString>
 #include <QStringList>
 #include "Assistant_Agent.h"
+#include "Assistant_Budget.h"
 #include "Assistant_Claude.h"
 #include "Assistant_GitHub.h"
 #include "Assistant_Http.h"
 #include "Assistant_Settings.h"
 #include "Assistant_Tools.h"
+#include "Assistant_Watch.h"
 #include "Assistant_Workspace.h"
 
 namespace PokemonAutomation{
@@ -111,6 +113,16 @@ public:
 
     bool has_api_key() const{ return m_secrets->has(Secret::CLAUDE_API_KEY); }
 
+    //  What Claude cost per day, kept across runs; the limits of the
+    //  settings hold for every request of the program (Assistant_Budget.h).
+    const SpendLedger& spending() const{ return *m_ledger; }
+    //  Claude looks at a running program now and then (Assistant_Watch.h),
+    //  as often as the settings say: call after they changed.
+    void apply_watch_settings();
+    //  What Claude's watch has to tell: a line for the user, and whether it
+    //  is a problem.
+    std::function<void(const QString& line, bool problem)> on_watch;
+
     //  The repository the tools work on.
     Repository repository() const;
 
@@ -143,12 +155,15 @@ private:
     std::unique_ptr<HttpTransport> m_transport;
     std::unique_ptr<SecretStore> m_secrets;
     Settings m_settings;
+    std::unique_ptr<SpendLedger> m_ledger;
     std::unique_ptr<ClaudeClient> m_claude;
     std::unique_ptr<GitHubClient> m_github;
     std::unique_ptr<Workspace> m_workspace;
     ToolSet m_tools;
     std::unique_ptr<Agent> m_agent;
     std::vector<ModelChoice> m_models;
+    //  After the client: it goes first.
+    std::unique_ptr<Watcher> m_watcher;
     std::map<const void*, std::function<void()>> m_at_end;
     std::shared_ptr<bool> m_alive;
 };

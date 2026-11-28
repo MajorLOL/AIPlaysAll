@@ -239,6 +239,15 @@ public:
     //  Times between tries: 0 for the tests.
     void set_retry_scale(double scale){ m_retry_scale = scale; }
 
+    //  What Claude may cost across requests (Assistant_Budget.h): "check" is
+    //  asked before each try, and a text from it ends the request with that
+    //  text instead (error type "budget"); "spent" is told what each try
+    //  that got an answer used. Either may be empty.
+    void set_spending(std::function<QString()> check, std::function<void(const Usage& used)> spent){
+        m_spend_check = std::move(check);
+        m_spend_record = std::move(spent);
+    }
+
 private:
     class Operation;
     friend class Operation;
@@ -251,6 +260,8 @@ private:
     KeySource m_key;
     KeySource m_workspace;
     double m_retry_scale = 1.0;
+    std::function<QString()> m_spend_check;
+    std::function<void(const Usage& used)> m_spend_record;
     //  What this API turned out not to take (see send()): left out from
     //  then on.
     bool m_no_auto_cache = false;

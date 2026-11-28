@@ -139,8 +139,13 @@ The amount is an estimate: Anthropic's invoice is what counts, and prices change
 - A long conversation is sent again with every message. **New chat** starts a small one: use it for a new subject.
 - "Ask before a conversation costs more than" (under "Settings", $1 unless you change it) stops and asks before going on.
 - "Effort" (under "Settings") sets how much the model thinks and looks up before it answers.
+- "The most Claude may cost per day" and "per month" (under "Settings", no limit unless you set one) hold for every request of the program together: the chat, Claude Plays and Claude's watch, across conversations, sessions and restarts. What each request cost is added to a small file in the settings folder (`ClaudeGG-Assistant-Spending.json`, one amount per day); once today's or this month's amount reaches its limit, nothing more is sent and the panel or the program says why. The panel shows what was spent today and this month. The idea is from dayfine's lab (`lab/scripts/lab_claude.py` on the `agents` branch of github.com/dayfine/Arduino-Source), which keeps its Claude to $4 a day and $120 a month.
 
 Set a spending limit in Anthropic's console as well: that one holds whatever this program does.
+
+## Claude's watch over a long run
+
+A program that runs for hours can go on pressing buttons at a screen that is no longer the game: the capture card lost its picture, the console is in its HOME menu, an error message is up. "Claude looks at a running program" (under "Settings", never unless you choose 5, 15, 30 or 60 minutes) sends one picture of the console of the open program to Claude Haiku that often, while the program runs. Haiku answers in one word: the game, no picture, the console's own menu, an error, or something else. When it is not the game, a second picture goes half a minute later (a fade to black between two screens is no problem). Only when that one is not the game either do the log (in red) and the panel say so; when the game is back, they say that too. Nothing is pressed and the program is not stopped. A look costs about $0.002 and counts towards the limits per day and per month. A program without a console's video (the phone) is not looked at. The idea is dayfine's night check (`lab/scripts/watchdog_shot.py`, same branch). Experimental: it has not watched a real console yet.
 
 ## What is sent where
 
@@ -181,6 +186,8 @@ The code is in [Assistant](Assistant):
 | `Assistant_Panel` | The panel. |
 | `Assistant_Play` | For a program in which Claude plays: the program waits in its own thread for Claude's next call, runs it, and hands back what came of it. No Qt in its header. |
 | `Assistant_SelfTest` | The made-up Claude and GitHub, and the checks of every build. |
+| `Assistant_Budget` | The limits per day and per month: the ledger of what each day cost, and the refusal. |
+| `Assistant_Watch` | Claude's watch over a running program: the look, Haiku's answer, the second look and the report. |
 
 Claude Plays is in [ClaudePlays](ClaudePlays), on top of `Assistant_Play`:
 
