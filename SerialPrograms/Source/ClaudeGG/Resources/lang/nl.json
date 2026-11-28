@@ -2604,5 +2604,19 @@
  "Start Claude Plays once with \"Test the reaction time strictly\" on, with a menu on the screen.": "Start Claude Plays een keer met \"Reactietijd streng testen\" aan, met een menu op het scherm.",
  "Missed a press, or the picture came at uneven times, on: %1. The last results: %2.": "Een druk gemist, of het beeld kwam op ongelijke tijden, op: %1. De laatste uitslagen: %2.",
  "Give the capture card 60 frames a second, use a wired board, put Remote Play on a cable, then test again.": "Geef de capture card 60 beelden per seconde, gebruik een bord met kabel, zet Remote Play op een kabel en test dan opnieuw.",
- "Every press arrived and the picture came at even times. The last results: %1.": "Elke druk kwam aan en het beeld kwam op gelijke tijden. De laatste uitslagen: %1."
+ "Every press arrived and the picture came at even times. The last results: %1.": "Elke druk kwam aan en het beeld kwam op gelijke tijden. De laatste uitslagen: %1.",
+ "less than a minute left": "nog minder dan een minuut",
+ "about %1 min left": "nog ongeveer %1 min",
+ "No Claude API key is set in Claude GG: none is put on the Pi": "Er is in Claude GG geen Claude API-sleutel ingesteld: er gaat er geen mee naar de Pi",
+ "Give the Claude API key of Claude GG to the Pi (for the chat with Claude of the bot there)": "De Claude API-sleutel van Claude GG meegeven aan de Pi (voor de chat met Claude van de bot daar)",
+ "Downloading": "Downloaden",
+ "Writing": "Schrijven",
+ "Checking": "Controleren",
+ "The Claude API key of Claude GG cannot be put on the card.": "De Claude API-sleutel van Claude GG kan niet op de kaart worden gezet.",
+ "Prepare the SD card of the Raspberry Pi": "De SD-kaart van de Raspberry Pi klaarmaken",
+ "Fill in the Pi and the Wi-Fi, pick the SD card and press Run. Claude GG writes Raspberry Pi OS to it, and the Pi installs the Claude GG agent itself the first time it starts.": "Vul de Pi en de wifi in, kies de SD-kaart en druk op Uitvoeren. Claude GG zet Raspberry Pi OS erop, en de Pi installeert de agent van Claude GG zelf bij de eerste start.",
+ "Only removable drives are offered, and Claude GG asks once more before anything is erased.": "Alleen verwisselbare schijven worden aangeboden, en Claude GG vraagt het nog een keer voordat er iets gewist wordt.",
+ "Raspberry Pi Imager is downloaded and installed by Claude GG when it is not on this computer.": "Raspberry Pi Imager wordt door Claude GG gedownload en geïnstalleerd als het niet op deze computer staat.",
+ "When the card is ready, the address and the token of the Pi are filled in on the next page.": "Als de kaart klaar is, worden het adres en de token van de Pi op de volgende pagina ingevuld.",
+ "My Pi is already set up": "Mijn Pi draait al"
 }

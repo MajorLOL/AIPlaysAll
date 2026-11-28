@@ -2605,5 +2605,19 @@
  "Start Claude Plays once with \"Test the reaction time strictly\" on, with a menu on the screen.": "Lancez Claude Plays une fois avec « Tester strictement le temps de réaction » activé, avec un menu à l'écran.",
  "Missed a press, or the picture came at uneven times, on: %1. The last results: %2.": "Un appui manqué, ou l'image est arrivée à des moments irréguliers, sur : %1. Les derniers résultats : %2.",
  "Give the capture card 60 frames a second, use a wired board, put Remote Play on a cable, then test again.": "Donnez 60 images par seconde à la carte de capture, utilisez une carte filaire, passez Remote Play sur un câble, puis testez à nouveau.",
- "Every press arrived and the picture came at even times. The last results: %1.": "Chaque appui est arrivé et l'image est arrivée à intervalles réguliers. Les derniers résultats : %1."
+ "Every press arrived and the picture came at even times. The last results: %1.": "Chaque appui est arrivé et l'image est arrivée à intervalles réguliers. Les derniers résultats : %1.",
+ "less than a minute left": "moins d'une minute restante",
+ "about %1 min left": "environ %1 min restantes",
+ "No Claude API key is set in Claude GG: none is put on the Pi": "Aucune clé API Claude n'est définie dans Claude GG : aucune n'est mise sur le Pi",
+ "Give the Claude API key of Claude GG to the Pi (for the chat with Claude of the bot there)": "Donner la clé API Claude de Claude GG au Pi (pour le chat avec Claude du bot qui y tourne)",
+ "Downloading": "Téléchargement",
+ "Writing": "Écriture",
+ "Checking": "Vérification",
+ "The Claude API key of Claude GG cannot be put on the card.": "La clé API Claude de Claude GG ne peut pas être mise sur la carte.",
+ "Prepare the SD card of the Raspberry Pi": "Préparer la carte SD du Raspberry Pi",
+ "Fill in the Pi and the Wi-Fi, pick the SD card and press Run. Claude GG writes Raspberry Pi OS to it, and the Pi installs the Claude GG agent itself the first time it starts.": "Renseignez le Pi et le Wi-Fi, choisissez la carte SD et appuyez sur Exécuter. Claude GG y écrit Raspberry Pi OS, et le Pi installe lui-même l'agent de Claude GG au premier démarrage.",
+ "Only removable drives are offered, and Claude GG asks once more before anything is erased.": "Seuls les lecteurs amovibles sont proposés, et Claude GG redemande avant d'effacer quoi que ce soit.",
+ "Raspberry Pi Imager is downloaded and installed by Claude GG when it is not on this computer.": "Raspberry Pi Imager est téléchargé et installé par Claude GG s'il n'est pas sur cet ordinateur.",
+ "When the card is ready, the address and the token of the Pi are filled in on the next page.": "Quand la carte est prête, l'adresse et le jeton du Pi sont remplis sur la page suivante.",
+ "My Pi is already set up": "Mon Pi est déjà installé"
 }

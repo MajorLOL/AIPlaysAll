@@ -7,13 +7,13 @@
  *
  */
 
+#include <cmath>
 #include <memory>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDesktopServices>
-#include <QDialog>
-#include <QDialogButtonBox>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFileDialog>
 #include <QFile>
 #include <QFileInfo>
@@ -37,6 +37,9 @@
 #include <QTimer>
 #include <QUrl>
 #include <QVBoxLayout>
+#include "CommonFramework/GlobalAutoPaths.h"
+#include "Assistant/Assistant_Service.h"
+#include "Assistant/Assistant_Settings.h"
 #include "ClaudeGG_Language.h"
 #include "ClaudeGG_PiCard.h"
 
@@ -109,6 +112,10 @@ QString problem(const Settings& settings){
     if (!TOKEN.match(settings.token).hasMatch()){
         return "The token of the agent must be 16 or more letters and digits.";
     }
+    static const QRegularExpression KEY("^[A-Za-z0-9_-]{1,300}$");
+    if (!settings.claude_key.isEmpty() && !KEY.match(settings.claude_key).hasMatch()){
+        return "The Claude API key of Claude GG cannot be put on the card.";
+    }
     return QString();
 }
 
@@ -133,7 +140,8 @@ QString user_data(const Settings& settings){
 
 QString settings_file(const Settings& settings){
     //  One per line, read with "read -r" (never run): the password, the Wi-Fi, its password, the country, the token.
-    return settings.password + "\n" + settings.wifi_name + "\n" + settings.wifi_password + "\n" + settings.country + "\n" + settings.token + "\n";
+    return settings.password + "\n" + settings.wifi_name + "\n" + settings.wifi_password + "\n" + settings.country + "\n" + settings.token + "\n"
+        + settings.claude_key + "\n";
 }
 
 QString firstboot_script(){
@@ -148,9 +156,9 @@ QString firstboot_script(){
         "if [ -z \"$U\" ]; then echo \"There is no user: prepare the card again in Claude GG.\"; exit 1; fi\n"
         "H=\"$(getent passwd \"$U\" | cut -d: -f6)\"\n"
         "G=\"$(id -gn \"$U\")\"\n"
-        "PASSWORD=\"\"; WIFI=\"\"; WIFI_PASSWORD=\"\"; COUNTRY=\"\"; TOKEN=\"\"\n"
+        "PASSWORD=\"\"; WIFI=\"\"; WIFI_PASSWORD=\"\"; COUNTRY=\"\"; TOKEN=\"\"; CLAUDE_KEY=\"\"\n"
         "if [ -f \"$CARD/settings\" ]; then\n"
-        "  { IFS= read -r PASSWORD; IFS= read -r WIFI; IFS= read -r WIFI_PASSWORD; IFS= read -r COUNTRY; IFS= read -r TOKEN; } < \"$CARD/settings\"\n"
+        "  { IFS= read -r PASSWORD; IFS= read -r WIFI; IFS= read -r WIFI_PASSWORD; IFS= read -r COUNTRY; IFS= read -r TOKEN; IFS= read -r CLAUDE_KEY; } < \"$CARD/settings\"\n"
         "  rm -f \"$CARD/settings\"\n"
         "fi\n"
         "if [ -n \"$PASSWORD\" ]; then\n"
@@ -177,6 +185,14 @@ QString firstboot_script(){
         "  printf '%s\\n' \"$TOKEN\" > \"$H/.claudegg-agent/token\"\n"
         "  chown \"$U:$G\" \"$H/.claudegg-agent/token\"\n"
         "  chmod 600 \"$H/.claudegg-agent/token\"\n"
+        "fi\n"
+        "if [ -n \"$CLAUDE_KEY\" ]; then\n"
+        "  # The Claude API key of Claude GG, for the chat with Claude of the bot on the Pi (Mobile/claude_chat.py).\n"
+        "  sudo -u \"$U\" mkdir -p \"$H/.config/gamebot\" && chmod 700 \"$H/.config/gamebot\"\n"
+        "  printf '%s\\n' \"$CLAUDE_KEY\" > \"$H/.config/gamebot/anthropic_api_key\"\n"
+        "  chown \"$U:$G\" \"$H/.config/gamebot/anthropic_api_key\"\n"
+        "  chmod 600 \"$H/.config/gamebot/anthropic_api_key\"\n"
+        "  echo \"The Claude API key is put in ~/.config/gamebot.\"\n"
         "fi\n"
         "if [ ! -d \"$H/ClaudeGG\" ]; then\n"
         "  sudo -u \"$U\" -H git clone --depth 1 https://github.com/MajorLOL/ClaudeGG \"$H/ClaudeGG\" || { echo \"Claude GG could not be downloaded.\"; exit 1; }\n"
@@ -370,24 +386,81 @@ void remember_imager(const QString& path){
 }
 
 
+QString claude_key(){
+    if (Assistant::Service* service = Assistant::Service::instance()){
+        return service->secrets().get(Assistant::Secret::CLAUDE_API_KEY).trimmed();
+    }
+    const Assistant::SecretStore secrets(QString::fromStdString(SETTINGS_PATH()) + "ClaudeGG-Assistant-Keys.json");
+    return secrets.get(Assistant::Secret::CLAUDE_API_KEY).trimmed();
+}
+
+bool imager_progress(const QString& output, QString& step, int& percent){
+    //  The last piece that has a percent in it (the bar is drawn again and again with \r).
+    static const QRegularExpression PERCENT("(\\d{1,3})(?:\\.\\d+)?\\s*%");
+    const QStringList pieces = output.split(QRegularExpression("[\\r\\n]"), Qt::SkipEmptyParts);
+    for (qsizetype c = pieces.size() - 1; c >= 0; c--){
+        const QRegularExpressionMatch match = PERCENT.match(pieces[c]);
+        if (!match.hasMatch()){
+            continue;
+        }
+        const int value = match.captured(1).toInt();
+        if (value < 0 || value > 100){
+            continue;
+        }
+        const QString line = pieces[c].toLower();
+        step = line.contains("verif") ? "verify" : line.contains("writ") ? "write" : line.contains("download") ? "download" : QString();
+        percent = value;
+        return true;
+    }
+    return false;
+}
+
+QString time_left(int percent, double seconds){
+    if (percent < 3 || percent >= 100 || seconds < 10){
+        return QString();
+    }
+    const double left = seconds * (100 - percent) / percent;
+    if (left < 60){
+        return tr_ui("less than a minute left");
+    }
+    return tr_ui("about %1 min left").arg((int)std::ceil(left / 60));
+}
+
+
 namespace{
 
-//  The window of the card: the fields, the drive, Run, and what is going on.
-class CardDialog : public QDialog{
+QString what_disk(const Disk& disk){
+    return QString("%1 (%2 GB)").arg(disk.name.isEmpty() ? disk.device : disk.name).arg(disk.gigabytes, 0, 'f', 1);
+}
+
+//  The card: the fields, the drive, Run, and what is going on.
+class Panel : public QWidget{
 public:
-    CardDialog(QWidget* parent, const QString& token, const std::function<void(const QString&, const QString&)>& done)
-        : QDialog(parent)
+    Panel(QWidget* parent, const QString& token, const std::function<void(const QString&, const QString&)>& done)
+        : QWidget(parent)
         , m_token(token)
+        , m_claude_key(claude_key())
         , m_done(done)
     {
-        setWindowTitle(tr_ui("Prepare an SD card"));
-        setMinimumWidth(560);
+        setObjectName("pi-card-panel");
+        setStyleSheet(QString(
+            "QWidget#pi-card-panel{background: transparent;}"
+            "QLabel, QCheckBox{color: white; background: transparent;}"
+            "QLineEdit, QComboBox{background: rgba(255,255,255,22); color: white; border: 2px solid rgba(255,255,255,80);"
+            " border-radius: 10px; padding: 2px 10px;}"
+            "QLineEdit:focus, QComboBox:focus{border-color: #E8875B;}"
+            "QComboBox QAbstractItemView{background: #1d1d1d; color: white; selection-background-color: #E8875B;}"
+            "QPushButton{background: rgba(255,255,255,26); color: white; border: 2px solid rgba(255,255,255,90); border-radius: 10px; padding: 4px 16px;}"
+            "QPushButton:disabled{color: rgba(255,255,255,90); border-color: rgba(255,255,255,40);}"
+            "QPushButton#pi-card-run{background: #E8875B; color: black; border-color: #E8875B; font-weight: 600;}"
+            "QPushButton#pi-card-run:disabled{background: rgba(232,135,91,90);}"
+            "QProgressBar{background: rgba(255,255,255,22); border: 1px solid rgba(255,255,255,80); border-radius: 6px; color: white; text-align: center;}"
+            "QProgressBar::chunk{background: #E8875B; border-radius: 5px;}"
+        ));
         QVBoxLayout* layout = new QVBoxLayout(this);
-        QLabel* intro = new QLabel(tr_ui("Claude GG writes Raspberry Pi OS Lite to the SD card with Raspberry Pi Imager, with these settings. The first time the Raspberry Pi starts, it installs the Claude GG agent by itself (about 10 to 15 minutes)."), this);
-        intro->setWordWrap(true);
-        layout->addWidget(intro);
-
+        layout->setContentsMargins(0, 0, 0, 0);
         QFormLayout* form = new QFormLayout();
+        form->setLabelAlignment(Qt::AlignLeft | Qt::AlignVCenter);
         m_hostname = add_field(form, tr_ui("Name of the Raspberry Pi"), "claudegg");
         m_user = add_field(form, tr_ui("User"), "claudegg");
         m_password = add_field(form, tr_ui("Password"), "");
@@ -407,33 +480,46 @@ public:
         form->addRow(tr_ui("SD card"), disk_row);
         layout->addLayout(form);
 
+        //  The Claude API key: said whether there is one, and given along only when it is ticked.
+        m_give_key = new QCheckBox(this);
+        if (m_claude_key.isEmpty()){
+            m_give_key->setText(tr_ui("No Claude API key is set in Claude GG: none is put on the Pi"));
+            m_give_key->setChecked(false);
+            m_give_key->setEnabled(false);
+        }else{
+            m_give_key->setText(tr_ui("Give the Claude API key of Claude GG to the Pi (for the chat with Claude of the bot there)"));
+            m_give_key->setChecked(true);
+        }
+        layout->addWidget(m_give_key);
         m_only_settings = new QCheckBox(tr_ui("Raspberry Pi OS is on the card already: only add the settings"), this);
         layout->addWidget(m_only_settings);
 
-        m_busy = new QProgressBar(this);
-        m_busy->setRange(0, 0);
-        m_busy->hide();
-        layout->addWidget(m_busy);
+        QHBoxLayout* run_row = new QHBoxLayout();
+        m_run = new QPushButton(tr_ui("Run"), this);
+        m_run->setObjectName("pi-card-run");
+        run_row->addWidget(m_run);
+        m_bar = new QProgressBar(this);
+        m_bar->setRange(0, 0);
+        m_bar->setTextVisible(true);
+        m_bar->hide();
+        run_row->addWidget(m_bar, 1);
+        layout->addLayout(run_row);
         m_status = new QLabel(this);
         m_status->setWordWrap(true);
         m_status->setTextInteractionFlags(Qt::TextSelectableByMouse);
         layout->addWidget(m_status);
-
-        QDialogButtonBox* buttons = new QDialogButtonBox(this);
-        m_run = buttons->addButton(tr_ui("Run"), QDialogButtonBox::AcceptRole);
-        m_close = buttons->addButton(QDialogButtonBox::Close);
-        m_close->setText(tr_ui("Close"));
-        layout->addWidget(buttons);
+        layout->addStretch(1);
 
         connect(refresh, &QPushButton::clicked, this, [this]{ fill_disks(); });
         connect(m_only_settings, &QCheckBox::toggled, this, [this](bool on){ m_disks->setEnabled(!on); });
         connect(m_run, &QPushButton::clicked, this, [this]{ run(); });
-        connect(m_close, &QPushButton::clicked, this, [this]{ reject(); });
         connect(&m_timer, &QTimer::timeout, this, [this]{ look_for_card(); });
+        connect(&m_watch, &QTimer::timeout, this, [this]{ watch(); });
         fill_disks();
     }
-    ~CardDialog() override{
+    ~Panel() override{
         m_timer.stop();
+        m_watch.stop();
         if (m_download != nullptr){
             m_download->disconnect();
             m_download->abort();
@@ -443,12 +529,8 @@ public:
         }
     }
 
-protected:
-    void reject() override{
-        if (busy()){
-            return;     //  the card is being written: not closed halfway
-        }
-        QDialog::reject();
+    bool busy() const{
+        return m_process != nullptr || m_download != nullptr || m_timer.isActive();
     }
 
 private:
@@ -457,24 +539,96 @@ private:
         form->addRow(label, field);
         return field;
     }
-    bool busy() const{
-        return m_process != nullptr || m_download != nullptr || m_timer.isActive();
+    QString title() const{
+        return tr_ui("Prepare an SD card");
     }
     void set_busy(bool on){
-        m_busy->setVisible(on);
+        m_bar->setVisible(on);
         m_run->setEnabled(!on);
-        m_close->setEnabled(!on);
+        if (!on){
+            m_watch.stop();
+        }
     }
     void say(const QString& text, bool bad = false){
         m_status->setStyleSheet(bad ? "color: #ff7e72;" : "");
         m_status->setText(text);
     }
+    //  A step that is going on: the bar (empty: its percent is not known), the time it has taken, the time it may still take.
+    void begin_step(const QString& text){
+        m_step_text = text;
+        m_step_clock.start();
+        m_percent = -1;
+        m_raw_step.clear();
+        m_percent_step.clear();
+        m_percent_from = 0;
+        m_bar->setRange(0, 0);
+        m_bar->setFormat(QString());
+        show_step();
+        m_watch.start(1000);
+    }
+    void show_step(){
+        const double seconds = (double)m_step_clock.elapsed() / 1000.0;
+        const int whole = (int)seconds;
+        QString line = m_step_text + "  " + QString("%1:%2").arg(whole / 60).arg(whole % 60, 2, 10, QChar('0'));
+        if (m_percent >= 0){
+            const QString left = time_left(m_percent, seconds - m_percent_from);
+            m_bar->setRange(0, 100);
+            m_bar->setValue(m_percent);
+            m_bar->setFormat(m_percent_step.isEmpty() ? QString("%p %") : m_percent_step + "  %p %");
+            if (!left.isEmpty()){
+                line += "  -  " + left;
+            }
+        }
+        say(line);
+    }
+    //  Every second: what Imager wrote last (its log, or its output here), and the clock.
+    void watch(){
+        QString output;
+        if (!m_log.isEmpty()){
+            QFile file(m_log);
+            if (file.open(QIODevice::ReadOnly)){
+                const qint64 size = file.size();
+                if (size > 8192 && !file.seek(size - 8192)){
+                    file.close();
+                }
+                QByteArray bytes = file.isOpen() ? file.readAll() : QByteArray();
+                //  Windows PowerShell writes what it redirects as UTF-16.
+                const bool utf16 = bytes.count('\0') > bytes.size() / 4;
+                if (utf16){
+                    if (bytes.startsWith("\xff\xfe")){
+                        bytes.remove(0, 2);
+                    }
+                    if (size > 8192 && (size - 8192) % 2 != 0){
+                        bytes.remove(0, 1);
+                    }
+                    output = QString::fromUtf16(reinterpret_cast<const char16_t*>(bytes.constData()), bytes.size() / 2);
+                }else{
+                    output = QString::fromLocal8Bit(bytes);
+                }
+            }
+        }else{
+            output = m_output.right(8192);
+        }
+        QString step;
+        int percent = 0;
+        if (imager_progress(output, step, percent)){
+            if (m_percent < 0 || step != m_raw_step || percent < m_percent){
+                //  A new step (the download, the writing, the check): its time starts now.
+                m_raw_step = step;
+                m_percent_step = step == "download" ? tr_ui("Downloading") : step == "write" ? tr_ui("Writing") : step == "verify" ? tr_ui("Checking") : QString();
+                m_percent_from = (double)m_step_clock.elapsed() / 1000.0;
+            }
+            m_percent = percent;
+        }
+        show_step();
+    }
+
     void fill_disks(){
         m_disks->clear();
         QString error;
         m_disk_list = removable_disks(&error);
         for (const Disk& disk : m_disk_list){
-            m_disks->addItem(QString("%1 (%2 GB)").arg(disk.name.isEmpty() ? disk.device : disk.name).arg(disk.gigabytes, 0, 'f', 1));
+            m_disks->addItem(what_disk(disk));
         }
         if (m_disk_list.empty()){
             m_disks->addItem(tr_ui("No SD card found: put one in and press Look again"));
@@ -492,6 +646,7 @@ private:
         out.wifi_password = m_wifi_password->text();
         out.country = m_country->text().trimmed().toUpper();
         out.token = m_token.trimmed().isEmpty() ? new_token() : m_token.trimmed();
+        out.claude_key = m_give_key->isChecked() ? m_claude_key : QString();
         return out;
     }
 
@@ -509,7 +664,7 @@ private:
                 return;
             }
             const QString root = QDir::toNativeSeparators(cards.first());
-            if (QMessageBox::question(this, windowTitle(), tr_ui("The settings of Claude GG are written to %1. Go on?").arg(root),
+            if (QMessageBox::question(window(), title(), tr_ui("The settings of Claude GG are written to %1. Go on?").arg(root),
                     QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes){
                 return;
             }
@@ -524,7 +679,7 @@ private:
         }
         const Disk disk = m_disk_list[index];
         const QString what = QString("%1 (%2 GB)").arg(disk.name.isEmpty() ? disk.device : disk.name).arg(disk.gigabytes, 0, 'f', 1);
-        if (QMessageBox::warning(this, windowTitle(),
+        if (QMessageBox::warning(window(), title(),
                 tr_ui("Everything on %1 is erased. Go on?").arg(what), QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes){
             return;
         }
@@ -545,9 +700,16 @@ private:
     //  Downloads the installer of Raspberry Pi Imager and runs it silently; then the card is written.
     void get_imager(const Disk& disk){
         set_busy(true);
-        say(tr_ui("Raspberry Pi Imager is not on this computer: Claude GG downloads and installs it (Windows asks for permission)."));
+        m_log.clear();
+        m_output.clear();
+        begin_step(tr_ui("Raspberry Pi Imager is not on this computer: Claude GG downloads and installs it (Windows asks for permission)."));
         QNetworkReply* reply = m_network.get(QNetworkRequest(QUrl(IMAGER_INSTALLER)));
         m_download = reply;
+        connect(reply, &QNetworkReply::downloadProgress, this, [this](qint64 got, qint64 total){
+            if (total > 0){
+                m_output = QString("download %1 %").arg((int)(got * 100 / total));
+            }
+        });
         connect(reply, &QNetworkReply::finished, this, [this, reply, disk]{
             m_download = nullptr;
             reply->deleteLater();
@@ -592,8 +754,8 @@ private:
 
     //  The last way: the person shows where rpi-imager.exe is (remembered), or opens its page.
     void ask_for_imager(const Disk& disk){
-        QMessageBox ask(QMessageBox::Question, windowTitle(),
-            tr_ui("Raspberry Pi Imager was not found on this computer. If it is installed, show where rpi-imager.exe is."), QMessageBox::NoButton, this);
+        QMessageBox ask(QMessageBox::Question, title(),
+            tr_ui("Raspberry Pi Imager was not found on this computer. If it is installed, show where rpi-imager.exe is."), QMessageBox::NoButton, window());
         QPushButton* find = ask.addButton(tr_ui("Find rpi-imager.exe..."), QMessageBox::AcceptRole);
         QPushButton* get = ask.addButton(tr_ui("Download Raspberry Pi Imager"), QMessageBox::ActionRole);
         ask.addButton(QMessageBox::Cancel);
@@ -606,7 +768,7 @@ private:
         if (ask.clickedButton() != find){
             return;
         }
-        const QString picked = QFileDialog::getOpenFileName(this, tr_ui("Find rpi-imager.exe..."), qEnvironmentVariable("ProgramFiles"),
+        const QString picked = QFileDialog::getOpenFileName(window(), tr_ui("Find rpi-imager.exe..."), qEnvironmentVariable("ProgramFiles"),
             "rpi-imager (rpi-imager.exe rpi-imager);;* (*)");
         if (picked.isEmpty()){
             return;
@@ -619,12 +781,19 @@ private:
     void flash(const QString& imager, const Disk& disk){
         m_process = new QProcess(this);
         m_process->setProcessChannelMode(QProcess::MergedChannels);
+        m_output.clear();
+        m_log.clear();
 #ifdef _WIN32
-        //  Imager wants the rights of an administrator: Windows asks.
+        //  Imager wants the rights of an administrator: Windows asks.  A PowerShell with those rights runs it and writes what it says
+        //  (its progress) to a file in the temporary folder, which is read every second.
+        m_log = QDir::toNativeSeparators(QDir::temp().filePath("claudegg-rpi-imager.log"));
+        QFile::remove(m_log);
         auto quote = [](const QString& text){ return "'" + QString(text).replace("'", "''") + "'"; };
-        const QString arguments = QString("--cli \"%1\" \"%2\"").arg(QString(IMAGE_URL), disk.device);
+        const QString inner = "& " + quote(imager) + " --cli " + quote(IMAGE_URL) + " " + quote(disk.device) + " *> " + quote(m_log)
+            + "; exit $LASTEXITCODE";
+        const QString arguments = "-NoProfile -ExecutionPolicy Bypass -Command \"" + inner + "\"";
         m_process->start("powershell", {"-NoProfile", "-NonInteractive", "-Command",
-            "$p = Start-Process -FilePath " + quote(imager) + " -ArgumentList " + quote(arguments) + " -Verb RunAs -Wait -PassThru; exit $p.ExitCode"});
+            "$p = Start-Process -FilePath powershell -ArgumentList " + quote(arguments) + " -Verb RunAs -WindowStyle Hidden -Wait -PassThru; exit $p.ExitCode"});
 #else
         const QString pkexec = QStandardPaths::findExecutable("pkexec");
         if (pkexec.isEmpty()){
@@ -633,6 +802,10 @@ private:
             m_process->start(pkexec, {imager, "--cli", QString(IMAGE_URL), disk.device});
         }
 #endif
+        connect(m_process, &QProcess::readyRead, this, [this]{
+            m_output += QString::fromLocal8Bit(m_process->readAll());
+            m_output = m_output.right(16384);
+        });
         connect(m_process, &QProcess::finished, this, [this](int code, QProcess::ExitStatus status){ written(code, status); });
         connect(m_process, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error){
             if (error == QProcess::FailedToStart){
@@ -640,14 +813,26 @@ private:
             }
         });
         set_busy(true);
-        say(tr_ui("Raspberry Pi OS is downloaded and written to the card. This takes a few minutes: leave the card in."));
+        begin_step(tr_ui("Raspberry Pi OS is downloaded and written to the card. This takes a few minutes: leave the card in."));
     }
 
     void written(int code, QProcess::ExitStatus status){
         if (m_process == nullptr){
             return;
         }
-        const QString output = QString::fromLocal8Bit(m_process->readAll()).trimmed();
+        m_output += QString::fromLocal8Bit(m_process->readAll());
+        QString output = m_output.trimmed();
+        if (!m_log.isEmpty()){
+            QFile log(m_log);
+            if (log.open(QIODevice::ReadOnly)){
+                const QByteArray bytes = log.readAll();
+                const bool utf16 = bytes.count('\0') > bytes.size() / 4;
+                const QString text = utf16 ? QString::fromUtf16(reinterpret_cast<const char16_t*>(bytes.constData() + (bytes.startsWith("\xff\xfe") ? 2 : 0)),
+                                                                (bytes.size() - (bytes.startsWith("\xff\xfe") ? 2 : 0)) / 2)
+                                           : QString::fromLocal8Bit(bytes);
+                output += "\n" + text.trimmed();
+            }
+        }
         m_process->deleteLater();
         m_process = nullptr;
         if (status != QProcess::NormalExit || code != 0){
@@ -657,7 +842,9 @@ private:
         }
         m_waited = 0;
         m_timer.start(1000);
-        say(tr_ui("The card is written. Waiting for it to show up again: if it does not, take it out and put it back in."));
+        m_log.clear();
+        m_output.clear();
+        begin_step(tr_ui("The card is written. Waiting for it to show up again: if it does not, take it out and put it back in."));
     }
 
     void look_for_card(){
@@ -693,6 +880,7 @@ private:
     }
 
     QString m_token;
+    QString m_claude_key;
     std::function<void(const QString&, const QString&)> m_done;
     Settings m_settings;
     QLineEdit* m_hostname = nullptr;
@@ -702,25 +890,38 @@ private:
     QLineEdit* m_wifi_password = nullptr;
     QLineEdit* m_country = nullptr;
     QComboBox* m_disks = nullptr;
+    QCheckBox* m_give_key = nullptr;
     QCheckBox* m_only_settings = nullptr;
-    QProgressBar* m_busy = nullptr;
+    QProgressBar* m_bar = nullptr;
     QLabel* m_status = nullptr;
     QPushButton* m_run = nullptr;
-    QPushButton* m_close = nullptr;
     std::vector<Disk> m_disk_list;
     QProcess* m_process = nullptr;
     QNetworkAccessManager m_network;
     QNetworkReply* m_download = nullptr;
     QTimer m_timer;
     int m_waited = 0;
+    //  What is going on: its text, its clock, and the percent of Imager's step (-1: not known).
+    QTimer m_watch;
+    QString m_step_text;
+    QElapsedTimer m_step_clock;
+    int m_percent = -1;
+    QString m_raw_step;     //  "download", "write", "verify" or empty
+    QString m_percent_step; //  the same, as it is shown
+    double m_percent_from = 0;
+    QString m_log;          //  the file that Imager's output goes to (Windows)
+    QString m_output;       //  or its output here
 };
 
 }
 
 
-void open_dialog(QWidget* parent, const QString& token, const std::function<void(const QString& host, const QString& token)>& done){
-    CardDialog dialog(parent, token, done);
-    dialog.exec();
+QWidget* make_panel(QWidget* parent, const QString& token, const std::function<void(const QString& host, const QString& token)>& done){
+    return new Panel(parent, token, done);
+}
+bool panel_busy(const QWidget* panel){
+    const Panel* card = dynamic_cast<const Panel*>(panel);
+    return card != nullptr && card->busy();
 }
 
 
@@ -766,13 +967,38 @@ int run_checks(QStringList& report){
     check(data.startsWith("#cloud-config\n") && data.contains("hostname: claudegg\n") && data.contains("  - name: claudegg\n")
           && data.contains("  - [bash, /boot/firmware/claudegg/firstboot.sh]\n"), "user-data names the Pi, the user and the first start");
     check(!data.contains(good.password) && !data.contains(good.wifi_password) && !data.contains(good.token), "user-data holds no password and no token");
-    check(settings_file(good) == "secret pass\nHome Wi-Fi\nwifi-password\nNL\n0123456789abcdef0123456789abcdef\n", "the settings are one per line");
+    check(settings_file(good) == "secret pass\nHome Wi-Fi\nwifi-password\nNL\n0123456789abcdef0123456789abcdef\n\n", "the settings are one per line");
     const QString script = firstboot_script();
     check(script.startsWith("#!/bin/bash\n") && !script.contains('\r') && !script.contains('\t'), "the script is a bash script with Linux line ends");
     check(script.contains("rm -f \"$CARD/settings\"") && script.contains("install-agent.sh") && script.contains(".claudegg-agent/token"),
           "the script removes the settings, puts the token in place and runs the installer of the agent");
     check(!script.contains("eval") && !script.contains("source "), "the script never runs what is in the settings");
     check(new_token().size() == 32 && new_token() != new_token(), "a new token is 32 hex digits, and new each time");
+    {
+        //  The Claude API key goes only into the settings (removed at the first start), never into user-data.
+        Settings keyed = good;
+        keyed.claude_key = "sk-ant-api03-abc_DEF-123";
+        check(problem(keyed).isEmpty(), "a Claude API key is accepted");
+        check(settings_file(keyed).endsWith("\nsk-ant-api03-abc_DEF-123\n") && !user_data(keyed).contains(keyed.claude_key),
+              "the Claude API key is in the settings and not in user-data");
+        keyed.claude_key = "sk-ant\nrm -rf";
+        check(!problem(keyed).isEmpty(), "a Claude API key of two lines is refused");
+        check(script.contains("anthropic_api_key") && script.contains("chmod 600"), "the script puts the Claude API key where only the user reads it");
+    }
+    {
+        //  What Raspberry Pi Imager's command line says: its last percent and step.
+        QString step;
+        int percent = -1;
+        check(!imager_progress("Starting\n", step, percent), "no percent: no progress");
+        check(imager_progress("Downloading: [==>   ] 12 %\rDownloading: [===>  ] 45 %", step, percent) && step == "download" && percent == 45,
+              "the last percent of the download is read");
+        check(imager_progress("Writing: [=====] 100 %\nVerifying: [=>  ] 7.5 %\n", step, percent) && step == "verify" && percent == 7,
+              "the check after the writing is read");
+        check(imager_progress("  Writing  63%", step, percent) && step == "write" && percent == 63, "the writing is read");
+        check(time_left(1, 100).isEmpty() && time_left(50, 5).isEmpty(), "too early: no time left is said");
+        check(time_left(50, 300) == tr_ui("about %1 min left").arg(5), "half in 5 minutes: about 5 min left (" + time_left(50, 300) + ")");
+        check(time_left(90, 60) == tr_ui("less than a minute left"), "almost done: less than a minute");
+    }
 
     //  A made-up boot partition.
     const QString folder = QDir::temp().filePath("claudegg-picard-" + random_hex(4));
