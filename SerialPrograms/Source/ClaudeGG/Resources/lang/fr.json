@@ -2448,5 +2448,16 @@
  "Twitch token": "Token Twitch",
  "No Twitch token is saved: the chat is only read.": "Aucun token Twitch n'est enregistré : le chat est seulement lu.",
  "How to get a Twitch token": "Comment obtenir un token Twitch",
- "<b>Overlay for OBS, port:</b><br>In OBS, add a <i>Browser</i> source with the address http://127.0.0.1:8765/overlay (with this port), 600 x 300. It shows the vote, the detour and its timer. /info shows what the chat can do. The same lines are in the file Twitch-status.txt in the settings folder, for a <i>Text</i> source. 0: no overlay.": "<b>Overlay pour OBS, port :</b><br>Dans OBS, ajoute une source <i>Navigateur</i> avec l'adresse http://127.0.0.1:8765/overlay (avec ce port), 600 x 300. Elle montre le vote, le détour et son minuteur. /info montre ce que le chat peut faire. Les mêmes lignes sont dans le fichier Twitch-status.txt du dossier des réglages, pour une source <i>Texte</i>. 0 : pas d'overlay."
+ "<b>Overlay for OBS, port:</b><br>In OBS, add a <i>Browser</i> source with the address http://127.0.0.1:8765/overlay (with this port), 600 x 300. It shows the vote, the detour and its timer. /info shows what the chat can do. The same lines are in the file Twitch-status.txt in the settings folder, for a <i>Text</i> source. 0: no overlay.": "<b>Overlay pour OBS, port :</b><br>Dans OBS, ajoute une source <i>Navigateur</i> avec l'adresse http://127.0.0.1:8765/overlay (avec ce port), 600 x 300. Elle montre le vote, le détour et son minuteur. /info montre ce que le chat peut faire. Les mêmes lignes sont dans le fichier Twitch-status.txt du dossier des réglages, pour une source <i>Texte</i>. 0 : pas d'overlay.",
+ "<b>Watch page in the browser:</b><br>A page with the picture of each console, the log and a Stop button of the programs that run. Its address, with the token, is in the log when it starts: http://127.0.0.1:port/?t=token.": "<b>Page de suivi dans le navigateur :</b><br>Une page avec l'image de chaque console, le journal et un bouton Arrêter des programmes en cours. Son adresse, avec le jeton, est dans le journal au démarrage : http://127.0.0.1:port/?t=jeton.",
+ "<b>Watch page, also on the home network:</b><br>Lets a phone or another computer on the home network open the watch page, with this computer's address instead of 127.0.0.1. Anyone with the token can then stop a program: only on a network you trust.": "<b>Page de suivi, aussi sur le réseau domestique :</b><br>Permet à un téléphone ou à un autre ordinateur du réseau domestique d'ouvrir la page de suivi, avec l'adresse de cet ordinateur au lieu de 127.0.0.1. Toute personne ayant le jeton peut alors arrêter un programme : seulement sur un réseau de confiance.",
+ "<b>Watch page, port:</b>": "<b>Page de suivi, port :</b>",
+ "<b>Watch page, token:</b><br>The password in the page's address. Made when the page is first turned on; empty it for a new one.": "<b>Page de suivi, jeton :</b><br>Le mot de passe dans l'adresse de la page. Créé à la première activation de la page ; videz-le pour en obtenir un nouveau.",
+ "Claude GG: watch": "Claude GG : suivi",
+ "No program is open.": "Aucun programme n'est ouvert.",
+ "Stopping...": "Arrêt en cours...",
+ "Claude GG does not answer. Is it still open?": "Claude GG ne répond pas. Est-il encore ouvert ?",
+ "running": "en cours",
+ "stopped": "arrêté",
+ "not ready": "pas prêt"
 }

@@ -1645,6 +1645,8 @@ file(GLOB LIBRARY_SOURCES
     Source/ClaudeGG/ClaudeGG_Vita.h
     Source/ClaudeGG/ClaudeGG_3DS.cpp
     Source/ClaudeGG/ClaudeGG_3DS.h
+    Source/ClaudeGG/ClaudeGG_Watch.cpp
+    Source/ClaudeGG/ClaudeGG_Watch.h
     Source/ClaudeGG/ClaudeGG_WiiU.cpp
     Source/ClaudeGG/ClaudeGG_WiiU.h
     Source/CommonFramework/VideoPipeline/Sources/VideoSource_MgbaLink.cpp

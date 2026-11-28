@@ -2448,5 +2448,16 @@
  "Twitch token": "Twitch-Token",
  "No Twitch token is saved: the chat is only read.": "Kein Twitch-Token gespeichert: der Chat wird nur gelesen.",
  "How to get a Twitch token": "So bekommst du ein Twitch-Token",
- "<b>Overlay for OBS, port:</b><br>In OBS, add a <i>Browser</i> source with the address http://127.0.0.1:8765/overlay (with this port), 600 x 300. It shows the vote, the detour and its timer. /info shows what the chat can do. The same lines are in the file Twitch-status.txt in the settings folder, for a <i>Text</i> source. 0: no overlay.": "<b>Overlay für OBS, Port:</b><br>Füge in OBS eine <i>Browser</i>-Quelle mit der Adresse http://127.0.0.1:8765/overlay (mit diesem Port) hinzu, 600 x 300. Sie zeigt die Abstimmung, den Detour und seinen Timer. /info zeigt, was der Chat tun kann. Dieselben Zeilen stehen in der Datei Twitch-status.txt im Einstellungsordner, für eine <i>Text</i>-Quelle. 0: kein Overlay."
+ "<b>Overlay for OBS, port:</b><br>In OBS, add a <i>Browser</i> source with the address http://127.0.0.1:8765/overlay (with this port), 600 x 300. It shows the vote, the detour and its timer. /info shows what the chat can do. The same lines are in the file Twitch-status.txt in the settings folder, for a <i>Text</i> source. 0: no overlay.": "<b>Overlay für OBS, Port:</b><br>Füge in OBS eine <i>Browser</i>-Quelle mit der Adresse http://127.0.0.1:8765/overlay (mit diesem Port) hinzu, 600 x 300. Sie zeigt die Abstimmung, den Detour und seinen Timer. /info zeigt, was der Chat tun kann. Dieselben Zeilen stehen in der Datei Twitch-status.txt im Einstellungsordner, für eine <i>Text</i>-Quelle. 0: kein Overlay.",
+ "<b>Watch page in the browser:</b><br>A page with the picture of each console, the log and a Stop button of the programs that run. Its address, with the token, is in the log when it starts: http://127.0.0.1:port/?t=token.": "<b>Zuschauseite im Browser:</b><br>Eine Seite mit dem Bild jeder Konsole, dem Log und einer Stopp-Taste der laufenden Programme. Ihre Adresse mit dem Token steht beim Start im Log: http://127.0.0.1:Port/?t=Token.",
+ "<b>Watch page, also on the home network:</b><br>Lets a phone or another computer on the home network open the watch page, with this computer's address instead of 127.0.0.1. Anyone with the token can then stop a program: only on a network you trust.": "<b>Zuschauseite, auch im Heimnetz:</b><br>Lässt ein Handy oder einen anderen Computer im Heimnetz die Zuschauseite öffnen, mit der Adresse dieses Computers statt 127.0.0.1. Jeder mit dem Token kann dann ein Programm stoppen: nur in einem Netz, dem du vertraust.",
+ "<b>Watch page, port:</b>": "<b>Zuschauseite, Port:</b>",
+ "<b>Watch page, token:</b><br>The password in the page's address. Made when the page is first turned on; empty it for a new one.": "<b>Zuschauseite, Token:</b><br>Das Passwort in der Adresse der Seite. Wird beim ersten Einschalten der Seite erstellt; leere es für ein neues.",
+ "Claude GG: watch": "Claude GG: zuschauen",
+ "No program is open.": "Kein Programm ist offen.",
+ "Stopping...": "Wird gestoppt...",
+ "Claude GG does not answer. Is it still open?": "Claude GG antwortet nicht. Ist es noch offen?",
+ "running": "läuft",
+ "stopped": "gestoppt",
+ "not ready": "nicht bereit"
 }

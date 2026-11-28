@@ -2447,5 +2447,16 @@
  "Twitch token": "Twitch-token",
  "No Twitch token is saved: the chat is only read.": "Er is geen Twitch-token opgeslagen: de chat wordt alleen gelezen.",
  "How to get a Twitch token": "Zo krijg je een Twitch-token",
- "<b>Overlay for OBS, port:</b><br>In OBS, add a <i>Browser</i> source with the address http://127.0.0.1:8765/overlay (with this port), 600 x 300. It shows the vote, the detour and its timer. /info shows what the chat can do. The same lines are in the file Twitch-status.txt in the settings folder, for a <i>Text</i> source. 0: no overlay.": "<b>Overlay voor OBS, poort:</b><br>Voeg in OBS een <i>Browser</i>-bron toe met het adres http://127.0.0.1:8765/overlay (met deze poort), 600 x 300. Die toont de stemming, de detour en de timer. /info laat zien wat de chat kan doen. Dezelfde regels staan in het bestand Twitch-status.txt in de map met instellingen, voor een <i>Tekst</i>-bron. 0: geen overlay."
+ "<b>Overlay for OBS, port:</b><br>In OBS, add a <i>Browser</i> source with the address http://127.0.0.1:8765/overlay (with this port), 600 x 300. It shows the vote, the detour and its timer. /info shows what the chat can do. The same lines are in the file Twitch-status.txt in the settings folder, for a <i>Text</i> source. 0: no overlay.": "<b>Overlay voor OBS, poort:</b><br>Voeg in OBS een <i>Browser</i>-bron toe met het adres http://127.0.0.1:8765/overlay (met deze poort), 600 x 300. Die toont de stemming, de detour en de timer. /info laat zien wat de chat kan doen. Dezelfde regels staan in het bestand Twitch-status.txt in de map met instellingen, voor een <i>Tekst</i>-bron. 0: geen overlay.",
+ "<b>Watch page in the browser:</b><br>A page with the picture of each console, the log and a Stop button of the programs that run. Its address, with the token, is in the log when it starts: http://127.0.0.1:port/?t=token.": "<b>Kijkpagina in de browser:</b><br>Een pagina met het beeld van elke console, de log en een Stop-knop van de programma's die draaien. Het adres, met de token, staat in de log zodra hij start: http://127.0.0.1:poort/?t=token.",
+ "<b>Watch page, also on the home network:</b><br>Lets a phone or another computer on the home network open the watch page, with this computer's address instead of 127.0.0.1. Anyone with the token can then stop a program: only on a network you trust.": "<b>Kijkpagina, ook op het thuisnetwerk:</b><br>Laat een telefoon of een andere computer op het thuisnetwerk de kijkpagina openen, met het adres van deze computer in plaats van 127.0.0.1. Iedereen met de token kan dan een programma stoppen: alleen op een netwerk dat je vertrouwt.",
+ "<b>Watch page, port:</b>": "<b>Kijkpagina, poort:</b>",
+ "<b>Watch page, token:</b><br>The password in the page's address. Made when the page is first turned on; empty it for a new one.": "<b>Kijkpagina, token:</b><br>Het wachtwoord in het adres van de pagina. Wordt gemaakt als de pagina voor het eerst aangaat; maak hem leeg voor een nieuwe.",
+ "Claude GG: watch": "Claude GG: meekijken",
+ "No program is open.": "Er is geen programma open.",
+ "Stopping...": "Bezig met stoppen...",
+ "Claude GG does not answer. Is it still open?": "Claude GG antwoordt niet. Is het nog open?",
+ "running": "draait",
+ "stopped": "gestopt",
+ "not ready": "niet klaar"
 }

@@ -139,6 +139,11 @@ public:
     BooleanCheckBoxOption ASK_GAME;
     BooleanCheckBoxOption ASK_PROGRAM;
     BooleanCheckBoxOption KEEP_SCREEN_ON;
+    //  ClaudeGG: the watch page in the browser (see ClaudeGG/ClaudeGG_Watch.h).
+    BooleanCheckBoxOption WATCH_PAGE;
+    BooleanCheckBoxOption WATCH_HOME_NETWORK;
+    SimpleIntegerOption<uint16_t> WATCH_PORT;
+    StringOption WATCH_TOKEN;
 
     ButtonOption OPEN_BASE_FOLDER_BUTTON;
     StringOption STATS_FILE;
