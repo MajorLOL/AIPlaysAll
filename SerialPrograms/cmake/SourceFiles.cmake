@@ -1643,6 +1643,38 @@ file(GLOB LIBRARY_SOURCES
     Source/ClaudeGG/ClaudeGG_3DS.h
     Source/ClaudeGG/ClaudeGG_WiiU.cpp
     Source/ClaudeGG/ClaudeGG_WiiU.h
+    Source/CommonFramework/VideoPipeline/Sources/VideoSource_MgbaLink.cpp
+    Source/CommonFramework/VideoPipeline/Sources/VideoSource_MgbaLink.h
+    Source/CommonFramework/VideoPipeline/Sources/VideoSource_MgbaLink_Tests.cpp
+    Source/CommonFramework/VideoPipeline/Sources/VideoSource_MgbaLink_Tests.h
+    Source/Controllers/MgbaLink/MgbaLink_Connection.cpp
+    Source/Controllers/MgbaLink/MgbaLink_Connection.h
+    Source/Controllers/MgbaLink/MgbaLink_KeySender.cpp
+    Source/Controllers/MgbaLink/MgbaLink_KeySender.h
+    Source/Controllers/MgbaLink/MgbaLink_KeySender_Tests.cpp
+    Source/Controllers/MgbaLink/MgbaLink_KeySender_Tests.h
+    Source/Controllers/MgbaLink/MgbaLink_Keys.cpp
+    Source/Controllers/MgbaLink/MgbaLink_Keys.h
+    Source/Controllers/MgbaLink/MgbaLink_Keys_Tests.cpp
+    Source/Controllers/MgbaLink/MgbaLink_Keys_Tests.h
+    Source/Controllers/MgbaLink/MgbaLink_Pacer.cpp
+    Source/Controllers/MgbaLink/MgbaLink_Pacer.h
+    Source/Controllers/MgbaLink/MgbaLink_Protocol.cpp
+    Source/Controllers/MgbaLink/MgbaLink_Protocol.h
+    Source/Controllers/MgbaLink/MgbaLink_SharedLink.cpp
+    Source/Controllers/MgbaLink/MgbaLink_SharedLink.h
+    Source/Controllers/MgbaLink/MgbaLink_Tests.cpp
+    Source/Controllers/MgbaLink/MgbaLink_Tests.h
+    Source/NintendoSwitch/Controllers/MgbaLink/NintendoSwitch_MgbaLink_Descriptor.cpp
+    Source/NintendoSwitch/Controllers/MgbaLink/NintendoSwitch_MgbaLink_Descriptor.h
+    Source/NintendoSwitch/Controllers/MgbaLink/NintendoSwitch_MgbaLink_KeyMap.cpp
+    Source/NintendoSwitch/Controllers/MgbaLink/NintendoSwitch_MgbaLink_KeyMap.h
+    Source/NintendoSwitch/Controllers/MgbaLink/NintendoSwitch_MgbaLink_KeyMap_Tests.cpp
+    Source/NintendoSwitch/Controllers/MgbaLink/NintendoSwitch_MgbaLink_KeyMap_Tests.h
+    Source/NintendoSwitch/Controllers/MgbaLink/NintendoSwitch_MgbaLink_ProController.cpp
+    Source/NintendoSwitch/Controllers/MgbaLink/NintendoSwitch_MgbaLink_ProController.h
+    Source/NintendoSwitch/Controllers/MgbaLink/NintendoSwitch_MgbaLink_SelectorWidget.cpp
+    Source/NintendoSwitch/Controllers/MgbaLink/NintendoSwitch_MgbaLink_SelectorWidget.h
     Source/Pokemon/Inference/Pokemon_AbilityReader.cpp
     Source/Pokemon/Inference/Pokemon_AbilityReader.h
     Source/Pokemon/Inference/Pokemon_BerryNameReader.cpp

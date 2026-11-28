@@ -17,6 +17,7 @@ enum class ControllerInterface{
     SerialPABotBase2,
     TcpSysbotBase,
 //    UsbSysbotBase,
+    MgbaLink,   //  Claude GG: the emulator mGBA (experimental; from dayfine's fork, MIT).
 };
 
 enum class ControllerPerformanceClass{

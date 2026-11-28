@@ -267,6 +267,10 @@ jobs:
           Copy-Item "Arduino-Source/SerialPrograms/Source/ClaudeGG/Resources/Jersey20-OFL.txt" "$out/Licenses/Jersey20-OFL.txt"
           Copy-Item "Arduino-Source/SerialPrograms/Source/ClaudeGG/Resources/setup/Newsreader-OFL.txt" "$out/Licenses/Newsreader-OFL.txt"
           Copy-Item "Arduino-Source/SerialPrograms/Source/ClaudeGG/Resources/setup/Fredoka-OFL.txt" "$out/Licenses/Fredoka-OFL.txt"
+          #  The Lua script that lets Claude GG drive the emulator mGBA
+          #  (experimental, mGBA/README.md).
+          New-Item -ItemType Directory -Force -Path "$out/mGBA" | Out-Null
+          Copy-Item "Arduino-Source/mGBA/bridge.lua", "Arduino-Source/mGBA/README.md", "Arduino-Source/mGBA/PROTOCOL.md" "$out/mGBA"
           $sha = git -C Arduino-Source rev-parse HEAD
           "https://github.com/${{ github.repository }}/commit/$sha" | Out-File "$out/version.txt"
           #  Where the firmware in the package comes from: the commit of
