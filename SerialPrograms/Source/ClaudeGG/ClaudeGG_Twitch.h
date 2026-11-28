@@ -14,9 +14,9 @@
  *  be tested on its own:
  *
  *    - The lines of Twitch's chat (IRC with Twitch's tags) and who wrote them.
- *    - The commands: !deviate <idea> (or !afwijk), !1 !2 !3 to vote, !no
+ *    - The commands: !detour <idea> (or !deviate, !afwijk), !1 !2 !3 to vote, !no
  *      (or !nee, !veto) for a moderator to strike a proposal or end the
- *      deviation, !status, !help.
+ *      deviation, !status, !help (or !how: what the stream is, for the chat).
  *    - The filter on a proposal: length, links, words of the streamer's own
  *      list, spam, and what is not about playing the game.
  *    - The vote: the first proposal opens it, others join it (at most 3),
@@ -80,11 +80,11 @@ bool chat_message_of(const IrcLine& line, ChatMessage& out);
 
 enum class CommandKind{
     NONE,       //  not a command of this program
-    PROPOSE,    //  !deviate <idea>, !afwijk <idea>
+    PROPOSE,    //  !detour <idea>, !deviate <idea>, !afwijk <idea>
     VOTE,       //  !1 ... !9
     VETO,       //  !no [n], !nee [n], !veto [n]: moderators only
     STATUS,     //  !status
-    HELP,       //  !help, !uitleg
+    HELP,       //  !help, !how, !uitleg
 };
 struct Command{
     CommandKind kind = CommandKind::NONE;
@@ -112,6 +112,8 @@ enum class Rejection{
     OUTSIDE_GAME,   //  about the program, Claude, the chat or the console, not the game
 };
 Rejection check_proposal(const std::string& text, const FilterRules& rules);
+//  What !help says in the chat.
+extern const char* const HELP_TEXT;
 //  For the chat, in a few words.
 const char* rejection_text(Rejection rejection);
 //  The words of a comma-separated list, trimmed and in lower case.

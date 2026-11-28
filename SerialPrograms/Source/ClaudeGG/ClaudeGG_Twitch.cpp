@@ -194,7 +194,7 @@ Command parse_command(const std::string& raw){
     const std::string word = lower(text.substr(1, space == std::string::npos ? std::string::npos : space - 1));
     const std::string rest = space == std::string::npos ? std::string() : trim(text.substr(space + 1));
 
-    if (word == "deviate" || word == "afwijk" || word == "afwijking" || word == "idea" || word == "idee"){
+    if (word == "detour" || word == "deviate" || word == "afwijk" || word == "afwijking" || word == "idea" || word == "idee"){
         if (!rest.empty()){
             command.kind = CommandKind::PROPOSE;
             command.text = rest;
@@ -219,7 +219,7 @@ Command parse_command(const std::string& raw){
         command.kind = CommandKind::STATUS;
         return command;
     }
-    if (word == "help" || word == "uitleg" || word == "hulp"){
+    if (word == "help" || word == "how" || word == "uitleg" || word == "hulp"){
         command.kind = CommandKind::HELP;
         return command;
     }
@@ -399,6 +399,14 @@ const char* rejection_text(Rejection rejection){
 //  The vote
 //  ---------------------------------------------------------------------
 
+//  What !help (or !how) puts in the chat. (Twitch takes 500 characters.)
+const char* const HELP_TEXT =
+    "\xF0\x9F\x8E\xAE You're in control! This stream plays itself, but spot something special (a shiny, a "
+    "secret path, something wild)? Type !detour <idea>, e.g. !detour catch that shiny. \xF0\x9F\x97\xB3 Chat "
+    "votes on the ideas. Claude (AI) plays the winning idea live for up to 10 minutes, then the game carries "
+    "on right where it left off. \xE2\x8F\xB3 Everyone has a cooldown, mods can veto ideas, and links or "
+    "inappropriate ideas are ignored.";
+
 const char* phase_name(Phase phase){
     switch (phase){
     case Phase::AUTO_PLAY: return "auto_play";
@@ -496,7 +504,7 @@ PollEvent Poll::propose(const ChatMessage& message, const std::string& idea, int
     if (opens){
         event.reply =
             "Vote for a deviation, " + clock_text(m_vote_end - now) + " to go! !1 " + text +
-            " (by " + message.name + "). Propose another with !deviate <idea>.";
+            " (by " + message.name + "). Propose another with !detour <idea>.";
     }else{
         event.reply = "Choice " + number + ": " + text + " (by " + message.name + "). Vote with !" + number + ".";
     }
@@ -571,7 +579,7 @@ PollEvent Poll::handle(const ChatMessage& message, int64_t now){
     case CommandKind::STATUS:{
         switch (phase(now)){
         case Phase::AUTO_PLAY:
-            event.reply = "The game plays its own path. Propose a deviation with !deviate <idea>.";
+            event.reply = "The game plays its own path. Spotted something special? Propose a detour with !detour <idea>.";
             break;
         case Phase::COOLDOWN:
             event.reply = "The game plays its own path. The chat can propose again in " + clock_text(m_cooldown_end - now) + ".";
@@ -596,9 +604,7 @@ PollEvent Poll::handle(const ChatMessage& message, int64_t now){
         return event;
     }
     case CommandKind::HELP:
-        event.reply =
-            "The game plays by itself. Propose something else with !deviate <idea> (in the game only), vote with "
-            "!1 !2 !3. The winner is played by Claude for at most 10 minutes, then the game goes back to its path.";
+        event.reply = HELP_TEXT;
         return event;
     }
     return event;
@@ -761,7 +767,7 @@ std::string status_text(const StreamStatus& status){
     std::string out;
     switch (status.phase){
     case Phase::AUTO_PLAY:
-        out = "Auto play: " + status.game + "\nPropose a deviation: !deviate <idea>";
+        out = "Auto play: " + status.game + "\nSpotted something special? !detour <idea>";
         break;
     case Phase::COOLDOWN:
         out = "Auto play: " + status.game + "\nNext deviation in " + clock_text(status.cooldown_ms);
@@ -831,6 +837,8 @@ std::string twitch_test_failures(){
     //  Commands.
     {
         check(parse_command("!deviate go into the house").kind == CommandKind::PROPOSE, "!deviate");
+        check(parse_command("!detour catch that shiny").text == "catch that shiny", "!detour");
+        check(parse_command("!how").kind == CommandKind::HELP, "!how");
         check(parse_command("!AFWIJK vang die shiny").text == "vang die shiny", "!afwijk");
         check(parse_command("!deviate").kind == CommandKind::HELP, "!deviate without an idea");
         check(parse_command("!2").kind == CommandKind::VOTE && parse_command("!2").choice == 2, "!2");
@@ -928,6 +936,11 @@ std::string twitch_test_failures(){
         check(poll.phase(664000) == Phase::AUTO_PLAY, "the cooldown ends");
         event = say("misty", "!deviate say hi in chat", 700000);
         check(event.reply.find("not allowed") != std::string::npos && poll.phase(700000) == Phase::AUTO_PLAY, "the filter");
+
+        check(std::string(HELP_TEXT).size() <= 500, "the help fits in a chat line");
+        ChatMessage asker = who("viewer");
+        asker.text = "!help";
+        check(poll.handle(asker, 700000).reply == HELP_TEXT, "!help");
 
         //  A tie: the first.
         say("misty", "!deviate go left", 700000);
