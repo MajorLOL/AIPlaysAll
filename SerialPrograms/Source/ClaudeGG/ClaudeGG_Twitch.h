@@ -86,6 +86,7 @@ enum class CommandKind{
     STATUS,     //  !status
     ALARM_GO,   //  !go (go for it) during a shiny alarm
     ALARM_IGNORE,   //  !ignore (or !skip) during a shiny alarm
+    MYSTERY,    //  !mystery (or !box): moderators only
     HELP,       //  !help, !how, !uitleg
 };
 struct Command{
@@ -120,6 +121,8 @@ extern const char* const HELP_TEXT;
 const char* rejection_text(Rejection rejection);
 //  The words of a comma-separated list, trimmed and in lower case.
 std::vector<std::string> word_list(const std::string& text);
+//  The ideas of a list separated by ";", trimmed (case kept).
+std::vector<std::string> idea_list(const std::string& text);
 
 
 //  The vote.
@@ -131,6 +134,9 @@ struct PollRules{
     //  How long after a deviation before the chat can propose again.
     int64_t stream_cooldown_ms = 10 * 60 * 1000;
     FilterRules filter;
+    //  The mystery box: detours the streamer wrote down, one of which a
+    //  moderator can start at random with !mystery (no vote, no cooldown).
+    std::vector<std::string> mystery_box;
 };
 
 struct Choice{
@@ -209,6 +215,7 @@ private:
     std::string m_alarm_what;
     int64_t m_alarm_end = 0;
     std::map<std::string, bool> m_alarm_votes;      //  login -> go
+    uint64_t m_mystery_draws = 0;
 };
 
 

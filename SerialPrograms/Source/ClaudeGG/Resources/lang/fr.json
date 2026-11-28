@@ -2620,5 +2620,7 @@
  "Raspberry Pi Imager is downloaded and installed by Claude GG when it is not on this computer.": "Raspberry Pi Imager est téléchargé et installé par Claude GG s'il n'est pas sur cet ordinateur.",
  "When the card is ready, the address and the token of the Pi are filled in on the next page.": "Quand la carte est prête, l'adresse et le jeton du Pi sont remplis sur la page suivante.",
  "My Pi is already set up": "Mon Pi est déjà installé",
- "<b>Speedrun mode:</b><br>A detour that is done early leaves its spare minutes to the next one, up to 10 minutes in all. Set the longest detour above below 10 for it to matter.": "<b>Mode speedrun :</b><br>Un détour fini en avance laisse ses minutes restantes au suivant, jusqu'à 10 minutes en tout. Règle le détour le plus long ci-dessus sous 10, sinon cela ne change rien."
+ "<b>Speedrun mode:</b><br>A detour that is done early leaves its spare minutes to the next one, up to 10 minutes in all. Set the longest detour above below 10 for it to matter.": "<b>Mode speedrun :</b><br>Un détour fini en avance laisse ses minutes restantes au suivant, jusqu'à 10 minutes en tout. Règle le détour le plus long ci-dessus sous 10, sinon cela ne change rien.",
+ "<b>Mystery box:</b><br>Detours of your own, separated by semicolons. A moderator types <b>!mystery</b> and one of them is played at once, without a vote.": "<b>Boîte mystère :</b><br>Tes propres détours, séparés par des points-virgules. Un modérateur tape <b>!mystery</b> et l'un d'eux est joué tout de suite, sans vote.",
+ "walk in circles for a minute; talk to everyone in town; use only the first move": "tourner en rond une minute ; parler à tout le monde en ville ; utiliser seulement la première attaque"
 }
