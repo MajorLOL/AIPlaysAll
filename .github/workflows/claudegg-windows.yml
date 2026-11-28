@@ -1147,6 +1147,40 @@ jobs:
           ref: 'dd7363a71b3293f2acbe4962013f5f71bd717cde'  # master on 26 November 2026; move it on purpose
           path: 'CommandLineTests'
 
+      #  The pictures of the FRLG readers taken from dayfine's fork of Pokemon
+      #  Automation (MIT): PcScreenReader, ItemListReader and the others are
+      #  tested on captures from dayfine's own Switch, kept in dayfine's
+      #  CommandLineTests. Only those folders are checked out (pinned by the
+      #  commit) and copied next to the upstream pictures; none of them exists
+      #  in the upstream repository.
+      - name: Checkout dayfine's FRLG test pictures
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          repository: 'dayfine/CommandLineTests'
+          ref: 'd69428e7be8ad01475367f6495a9117c4b0a4e57'  # frlg/upstream-sync-b79ca7f on 20 November 2026
+          path: 'dayfine-CommandLineTests'
+          sparse-checkout: |
+            PokemonFRLG/BattleTextBoxDetector
+            PokemonFRLG/ItemListReader
+            PokemonFRLG/OptionMenuReader
+            PokemonFRLG/PartyMemberMenuReader
+            PokemonFRLG/PcScreenReader
+            PokemonFRLG/PokemonCenterFloorReader
+            PokemonFRLG/SaveCardReader
+            PokemonFRLG/SummaryMovesReader
+            PokemonFRLG/TeachScreenReader
+          sparse-checkout-cone-mode: true
+
+      - name: Add dayfine's FRLG test pictures
+        shell: pwsh
+        run: |
+          foreach ($dir in Get-ChildItem "dayfine-CommandLineTests/PokemonFRLG" -Directory) {
+            $to = "CommandLineTests/PokemonFRLG/$($dir.Name)"
+            if (Test-Path $to) { throw "$to is already in the upstream test repository" }
+            Copy-Item $dir.FullName $to -Recurse
+            Write-Host "Added $to ($((Get-ChildItem $to -File).Count) files)"
+          }
+
       - name: Pokemon Automation's tests
         id: pokemon_tests
         continue-on-error: true
