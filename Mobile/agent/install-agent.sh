@@ -11,6 +11,21 @@ TARGET="$HOME/claudegg-agent"
 echo "== Packages =="
 sudo apt-get install -y adb python3 ffmpeg
 
+echo "== Permission to use the phone over USB (udev) =="
+#  Without a udev rule, adb on Linux says "insufficient permissions for device: missing udev rules?". This rule gives the
+#  group plugdev (which the user of Raspberry Pi OS is in) any USB device with an adb interface (class ff, subclass 42,
+#  protocol 01), whatever its make.
+sudo apt-get install -y android-sdk-platform-tools-common >/dev/null 2>&1 || true
+sudo tee /etc/udev/rules.d/51-claudegg-adb.rules >/dev/null <<'RULES'
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ENV{ID_USB_INTERFACES}=="*:ff4201:*", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+RULES
+getent group plugdev >/dev/null && sudo usermod -aG plugdev "$USER" || true
+sudo udevadm control --reload-rules || true
+sudo udevadm trigger --subsystem-match=usb || true
+#  An adb server that was started before the rule keeps its old view of the phone.
+adb kill-server >/dev/null 2>&1 || true
+echo "Written: /etc/udev/rules.d/51-claudegg-adb.rules"
+
 echo "== The agent =="
 mkdir -p "$TARGET"
 cp "$HERE/claudegg_agent.py" "$TARGET/"

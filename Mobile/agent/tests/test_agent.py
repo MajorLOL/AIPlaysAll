@@ -1262,6 +1262,13 @@ class InstallerTest(unittest.TestCase):
         self.assertEqual(agent.Bot().systemctl[:3], ["sudo", "-n", "/usr/bin/systemctl"], "that is how the agent calls it")
         self.assertIn("visudo -cf", text, "the rule is checked before it is installed")
 
+    def test_adb_may_use_the_phone(self):
+        text = self.script()
+        self.assertIn("/etc/udev/rules.d/51-claudegg-adb.rules", text, "without a udev rule adb has no permission for the phone")
+        self.assertIn('ID_USB_INTERFACES}=="*:ff4201:*"', text, "any phone with an adb interface")
+        self.assertIn("udevadm control --reload-rules", text)
+        self.assertIn("adb kill-server", text, "the adb server is started again with the rule")
+
     def test_running_it_again_updates_the_agent(self):
         text = self.script()
         self.assertIn("systemctl restart claudegg-agent", text, "an agent that runs already is started again with the new file")
