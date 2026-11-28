@@ -2583,5 +2583,13 @@
  "Spent so far, estimated: $%1 today, $%2 this month.": "Tot nu toe uitgegeven, geschat: $%1 vandaag, $%2 deze maand.",
  "Every %1 minutes": "Elke %1 minuten",
  "The game is not on the screen": "De game staat niet op het scherm",
- "The game is back": "De game is terug"
+ "The game is back": "De game is terug",
+ "mGBA (the emulator)": "mGBA (de emulator)",
+ "Turned off in this build (PA_MGBA_LINK=0).": "Uitgezet in deze build (PA_MGBA_LINK=0).",
+ "mGBA is not open, or bridge.lua is not loaded in it. Only needed to play on the emulator.": "mGBA is niet open, of bridge.lua is er niet in geladen. Alleen nodig om op de emulator te spelen.",
+ "To play on the emulator: open the game in mGBA 0.10 or newer, Tools, Scripting, File, Load script: bridge.lua from the folder mGBA next to ClaudeGG.exe.": "Om op de emulator te spelen: open het spel in mGBA 0.10 of nieuwer, Tools, Scripting, File, Load script: bridge.lua uit de map mGBA naast ClaudeGG.exe.",
+ "The bridge in mGBA is open and a program is connected to it.": "De brug in mGBA is open en er is een programma mee verbonden.",
+ "The bridge in mGBA answered: game %1, %2.": "De brug in mGBA antwoordde: spel %1, %2.",
+ "Something answers on 127.0.0.1:47801, but not the bridge of this build: %1": "Er antwoordt iets op 127.0.0.1:47801, maar niet de brug van deze build: %1",
+ "Load the bridge.lua that came with this build (the folder mGBA next to ClaudeGG.exe), or close the program that uses port 47801.": "Laad de bridge.lua die bij deze build hoort (de map mGBA naast ClaudeGG.exe), of sluit het programma dat poort 47801 gebruikt."
 }

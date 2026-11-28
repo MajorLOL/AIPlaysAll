@@ -2584,5 +2584,13 @@
  "Spent so far, estimated: $%1 today, $%2 this month.": "Dépensé jusqu'ici, estimé : $%1 aujourd'hui, $%2 ce mois-ci.",
  "Every %1 minutes": "Toutes les %1 minutes",
  "The game is not on the screen": "Le jeu n'est pas à l'écran",
- "The game is back": "Le jeu est revenu"
+ "The game is back": "Le jeu est revenu",
+ "mGBA (the emulator)": "mGBA (l'émulateur)",
+ "Turned off in this build (PA_MGBA_LINK=0).": "Désactivé dans cette version (PA_MGBA_LINK=0).",
+ "mGBA is not open, or bridge.lua is not loaded in it. Only needed to play on the emulator.": "mGBA n'est pas ouvert, ou bridge.lua n'y est pas chargé. Nécessaire seulement pour jouer sur l'émulateur.",
+ "To play on the emulator: open the game in mGBA 0.10 or newer, Tools, Scripting, File, Load script: bridge.lua from the folder mGBA next to ClaudeGG.exe.": "Pour jouer sur l'émulateur : ouvrez le jeu dans mGBA 0.10 ou plus récent, Tools, Scripting, File, Load script : bridge.lua du dossier mGBA à côté de ClaudeGG.exe.",
+ "The bridge in mGBA is open and a program is connected to it.": "Le pont dans mGBA est ouvert et un programme y est connecté.",
+ "The bridge in mGBA answered: game %1, %2.": "Le pont dans mGBA a répondu : jeu %1, %2.",
+ "Something answers on 127.0.0.1:47801, but not the bridge of this build: %1": "Quelque chose répond sur 127.0.0.1:47801, mais pas le pont de cette version : %1",
+ "Load the bridge.lua that came with this build (the folder mGBA next to ClaudeGG.exe), or close the program that uses port 47801.": "Chargez le bridge.lua fourni avec cette version (le dossier mGBA à côté de ClaudeGG.exe), ou fermez le programme qui utilise le port 47801."
 }
