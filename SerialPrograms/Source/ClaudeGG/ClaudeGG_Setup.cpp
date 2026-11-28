@@ -929,6 +929,8 @@ public:
     void go_board();
     //  The phone: the page of its Raspberry Pi, in place of the board.
     void go_pi();
+    //  A new Raspberry Pi: its SD card first ("token": the token of the agent that is filled in already).
+    void go_pi_card(const QString& token = QString());
     void go_steps(const QString& board);
     void go_guide();
     void go_other();
@@ -1030,7 +1032,12 @@ public:
     //  its Raspberry Pi comes instead.
     void end_console(){
         if (m_result.console_chosen && m_result.console_code == "mobile"){
-            go_pi();
+            //  No Raspberry Pi known yet: its SD card is the first step.
+            if (m_request.mobile_host.trimmed().isEmpty() && !m_result.mobile_done && !m_result.mobile_card){
+                go_pi_card(m_request.mobile_token);
+            }else{
+                go_pi();
+            }
         }else if (m_console_again){
             m_console_again = false;
             go_games(m_games_back);
@@ -8938,6 +8945,135 @@ struct PiCheck{
     QString message;
 };
 
+//  A new Raspberry Pi for the phone: its SD card is prepared here first (ClaudeGG_PiCard), the first step when no Pi is known
+//  yet.  "My Pi is already set up" goes on to the page of the Pi.
+class PiCardPage : public Page{
+public:
+    PiCardPage(Canvas& canvas, const QString& token)
+        : m_canvas(&canvas)
+    {
+        m_panel = PiCard::make_panel(&canvas, token, [this](const QString& host, const QString& made){
+            SetupResult& result = m_canvas->result();
+            result.mobile_card = true;
+            result.mobile_host = host;
+            result.mobile_port = 8765;
+            result.mobile_token = made;
+        });
+        m_panel->hide();
+        canvas.set_focus_id("pi-have");
+    }
+    virtual ~PiCardPage() override{
+        if (m_panel != nullptr){
+            m_panel->hide();
+            delete m_panel.data();
+        }
+    }
+
+    virtual const char* name() const override{
+        return "pi-card";
+    }
+    virtual QString state() const override{
+        return QString("busy=%1;card=%2").arg(busy() ? "yes" : "no", m_canvas->result().mobile_card ? "ready" : "none");
+    }
+
+    virtual void paint(Canvas& canvas, QPainter& painter, double t) override{
+        const Intro in = intro_for(canvas);
+        const int states[3] = {0, 1, 2};
+        draw_stepper(painter, states, prog(t, in.head - 0.05, in.head + 0.7));
+        const QString heading = T("Prepare the SD card of the Raspberry Pi");
+        draw_heading(painter, heading, 140, 150, 72, prog(t, in.head, in.head + 0.9), 1.0, 1640);
+        const QString sub = T("Fill in the Pi and the Wi-Fi, pick the SD card and press Run. Claude GG writes Raspberry Pi OS to it, and the Pi installs the Claude GG agent itself the first time it starts.");
+        const double sub_y = 150 + heading_height(heading, 72, 1640) + 18;
+        draw_sub(painter, sub, 140, sub_y, prog(t, in.sub, in.sub + 0.8), 1.0, 30, 1640);
+        const double top = sub_y + sub_height(sub, 30, 1640) + 30;
+        const double shown = eo(prog(t, in.bar, in.bar + 0.7));
+
+        //  The fields, the card, Run and what is going on: the widget of ClaudeGG_PiCard.
+        place(QRectF(140, top, 1040, std::max(200.0, 930 - top)), shown >= 0.99 && canvas.page_fade() >= 0.98);
+
+        //  What happens, at the right.
+        const QFont font = ui_font(24, 500);
+        const QString notes[3] = {
+            T("Only removable drives are offered, and Claude GG asks once more before anything is erased."),
+            T("Raspberry Pi Imager is downloaded and installed by Claude GG when it is not on this computer."),
+            T("When the card is ready, the address and the token of the Pi are filled in on the next page."),
+        };
+        double y = top + 6;
+        for (const QString& note : notes){
+            const QStringList lines = wrap_text(font, note, 540);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(with_alpha(QColor(232, 135, 91), shown));
+            painter.drawEllipse(QPointF(1236, y + 16), 6, 6);
+            for (const QString& one : lines){
+                draw_text(painter, one, 1256, y, font, white(0.75 * shown));
+                y += 24 * 1.35;
+            }
+            y += 22;
+        }
+
+        const double b = eo(prog(t, in.buttons, in.buttons + 0.5));
+        const bool idle = !busy();
+        draw_button(canvas, painter, "back", T("Back"), 136 + 26, 960, ButtonKind::LINK, std::min(1.0, b * 1.35), idle);
+        draw_chevron_back(painter, QPointF(136 + 8, 982), white(0.7 * b * (idle ? 1.0 : 0.35)));
+        const QString have = T("My Pi is already set up");
+        const QString text = T("Continue");
+        const double continue_x = 1780 - button_width(text, ButtonKind::PRIMARY);
+        draw_button(canvas, painter, "pi-have", have, continue_x - 32 - button_width(have, ButtonKind::LINK), 960, ButtonKind::LINK, b, idle);
+        draw_button(canvas, painter, "continue", text, continue_x, 950, ButtonKind::PRIMARY, b, idle && canvas.result().mobile_card);
+    }
+
+    virtual void activate(Canvas& canvas, const QString& id) override{
+        if (busy()){
+            return;
+        }
+        if (id == "continue" || id == "pi-have"){
+            canvas.setFocus();
+            canvas.go_pi();
+        }else if (id == "back"){
+            canvas.setFocus();
+            canvas.go_console();
+        }
+    }
+    virtual void escape_pressed(Canvas& canvas) override{
+        if (!busy()){
+            canvas.go_console();
+        }
+    }
+
+private:
+    bool busy() const{
+        return m_panel != nullptr && PiCard::panel_busy(m_panel.data());
+    }
+    void place(const QRectF& area, bool visible){
+        if (m_panel == nullptr){
+            return;
+        }
+        if (!visible){
+            if (!m_panel->isHidden()){
+                m_panel->hide();
+            }
+            return;
+        }
+        const QRect geometry = m_canvas->window_rect(area);
+        if (m_panel->geometry() != geometry){
+            m_panel->setGeometry(geometry);
+        }
+        const int font_px = std::max(9, (int)std::lround(22.0 * m_canvas->window_scale()));
+        if (font_px != m_font){
+            m_font = font_px;
+            m_panel->setFont(ui_font(font_px, 500));
+        }
+        if (m_panel->isHidden()){
+            m_panel->show();
+            m_panel->raise();
+        }
+    }
+
+    Canvas* m_canvas;
+    QPointer<QWidget> m_panel;
+    int m_font = 0;
+};
+
 class PiPage : public Page{
 public:
     explicit PiPage(Canvas& canvas)
@@ -8947,7 +9083,7 @@ public:
         const SetupResult& result = canvas.result();
         //  What was typed before (the page is opened again) wins over what was
         //  kept from the last time.
-        const bool typed = result.mobile_done;
+        const bool typed = result.mobile_done || result.mobile_card;
         const QString host = typed ? result.mobile_host : request.mobile_host;
         const int port = typed ? result.mobile_port : request.mobile_port;
         const QString token = typed ? result.mobile_token : request.mobile_token;
@@ -8957,6 +9093,11 @@ public:
         m_token = make_field(token, T("The token that the installer printed"));
         m_token->setEchoMode(QLineEdit::Password);
         canvas.set_focus_id(host.isEmpty() ? QString("continue") : QString("pi-test"));
+        if (result.mobile_card && !result.mobile_done){
+            //  The SD card was just prepared on the page before.
+            m_stage = 2;
+            m_message = T("The SD card is ready: start the Pi with it, wait 10 to 15 minutes, then test the connection.");
+        }
     }
     virtual ~PiPage() override{
         for (PiField* field : {m_host, m_port, m_token}){
@@ -9058,7 +9199,10 @@ public:
         if (id == "pi-test"){
             start_check();
         }else if (id == "pi-card"){
-            prepare_card();
+            if (m_stage != 1){
+                canvas.setFocus();
+                canvas.go_pi_card(m_token->text().trimmed());
+            }
         }else if (id == "continue"){
             proceed(canvas);
         }else if (id == "back"){
@@ -9158,21 +9302,6 @@ private:
             state->message = message;
             state->done.store(true, std::memory_order_release);
         }).detach();
-    }
-    //  The window of the SD card: when the card is ready, its address and token are filled in here (a token that was filled in
-    //  already is put on the card, so that it keeps working).
-    void prepare_card(){
-        if (m_stage == 1){
-            return;
-        }
-        PiCard::open_dialog(m_canvas, m_token->text().trimmed(), [this](const QString& host, const QString& token){
-            m_host->setText(host);
-            m_port->setText("8765");
-            m_token->setText(token);
-            m_stage = 2;
-            m_message = T("The SD card is ready: start the Pi with it, wait 10 to 15 minutes, then test the connection.");
-        });
-        m_canvas->setFocus();
     }
     int port_value() const{
         const int port = m_port->text().toInt();
@@ -10290,6 +10419,11 @@ void Canvas::go_board(){
 void Canvas::go_pi(){
     queue_page([this]{
         return std::unique_ptr<Page>(new PiPage(*this));
+    });
+}
+void Canvas::go_pi_card(const QString& token){
+    queue_page([this, token]{
+        return std::unique_ptr<Page>(new PiCardPage(*this, token));
     });
 }
 void Canvas::go_steps(const QString& board){
@@ -13767,6 +13901,16 @@ int run_setup_test(QApplication& application, const QString& folder){
         checker.check(phone.page_state().startsWith("host=192.168.7.7;port=8765;token=set;test=idle"), "what was kept of the Raspberry Pi is filled in");
         checker.check(phone.has_hit("pi-test") && phone.hit_enabled("pi-test") && phone.has_hit("back") && phone.has_hit("continue"), "the page has the test, Back and Continue");
         checker.check(phone.has_hit("pi-card") && phone.hit_enabled("pi-card"), "and the way to prepare an SD card for a Pi");
+        phone.click("pi-card");
+        phone.wait(2.8);
+        checker.check(phone.page_name() == "pi-card" && phone.page_state() == "busy=no;card=none", "which is a page of the setup");
+        checker.check(phone.has_hit("back") && phone.has_hit("pi-have") && phone.hit_enabled("pi-have") && phone.has_hit("continue") && !phone.hit_enabled("continue"),
+            "with Back, My Pi is already set up, and Continue once the card is ready");
+        save(phone, folder, "setup-62-pi-card");
+        save_preview(phone, folder, "preview-pi-card");
+        phone.click("pi-have");
+        phone.wait(2.8);
+        checker.check(phone.page_name() == "pi" && phone.page_state().startsWith("host=192.168.7.7;port=8765;token=set;test=idle"), "My Pi is already set up leads back to the Pi, as it was");
         {
             //  The files that the SD card gets (no drive is touched).
             QStringList card_report;
@@ -14039,7 +14183,10 @@ int run_setup_test(QApplication& application, const QString& folder){
         again.wait(0.3);
         again.click("continue");
         again.wait(2.8);
-        checker.check(again.page_name() == "pi", "the phone, picked from the games, also asks for its Raspberry Pi");
+        checker.check(again.page_name() == "pi-card", "the phone, picked from the games with no Pi known yet, first offers to prepare its SD card");
+        again.click("pi-have");
+        again.wait(2.8);
+        checker.check(again.page_name() == "pi", "then asks for its Raspberry Pi");
         again.set_field("host", "pi.local");
         again.click("continue");
         again.wait(2.8);
