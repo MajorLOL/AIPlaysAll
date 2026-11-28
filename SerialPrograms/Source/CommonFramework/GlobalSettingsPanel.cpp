@@ -179,6 +179,31 @@ GlobalSettings::GlobalSettings()
         LockMode::UNLOCK_WHILE_RUNNING,
         false
     )
+    , WATCH_PAGE(
+        "<b>Watch page in the browser:</b><br>"
+        "A page with the picture of each console, the log and a Stop button of the programs that run. "
+        "Its address, with the token, is in the log when it starts: http://127.0.0.1:port/?t=token.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        false
+    )
+    , WATCH_HOME_NETWORK(
+        "<b>Watch page, also on the home network:</b><br>"
+        "Lets a phone or another computer on the home network open the watch page, with this computer's address "
+        "instead of 127.0.0.1. Anyone with the token can then stop a program: only on a network you trust.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        false
+    )
+    , WATCH_PORT(
+        "<b>Watch page, port:</b>",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        8770, 1, 65535
+    )
+    , WATCH_TOKEN(
+        true,
+        "<b>Watch page, token:</b><br>The password in the page's address. Made when the page is first turned on; empty it for a new one.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        "", ""
+    )
     , OPEN_BASE_FOLDER_BUTTON(
         "<b>Runtime Base Folder:</b>",
         "Open Folder"
@@ -335,6 +360,10 @@ GlobalSettings::GlobalSettings()
     PA_ADD_OPTION(ASK_GAME);
     PA_ADD_OPTION(ASK_PROGRAM);
     PA_ADD_OPTION(KEEP_SCREEN_ON);
+    PA_ADD_OPTION(WATCH_PAGE);
+    PA_ADD_OPTION(WATCH_HOME_NETWORK);
+    PA_ADD_OPTION(WATCH_PORT);
+    PA_ADD_OPTION(WATCH_TOKEN);
     PA_ADD_OPTION(OPEN_BASE_FOLDER_BUTTON);
     PA_ADD_OPTION(CHECK_FOR_UPDATES);
     PA_ADD_OPTION(STATS_FILE);
