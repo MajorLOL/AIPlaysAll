@@ -169,6 +169,87 @@ InputTiming calibrated_timing(const InputTiming& base, const Calibration& measur
 }
 
 
+const int STEADY_SPREAD_MS = 50;
+
+Steadiness judge_steadiness(const std::vector<int>& times_ms){
+    Steadiness result;
+    result.presses = (int)times_ms.size();
+    std::vector<int> seen;
+    for (int time : times_ms){
+        if (time < 0){
+            result.missed++;
+        }else{
+            seen.push_back(time);
+        }
+    }
+    if (seen.empty()){
+        result.report = "Not one of " + std::to_string(result.presses) + " presses changed the picture.";
+        return result;
+    }
+    result.tested = true;
+    std::sort(seen.begin(), seen.end());
+    result.median_ms = seen[seen.size() / 2];
+    //  The nearest rank: of 100, the 99th; of fewer, the same share.
+    const size_t rank = (size_t)std::ceil(0.99 * (double)seen.size());
+    result.p99_ms = seen[std::min(seen.size(), std::max<size_t>(rank, 1)) - 1];
+    result.slowest_ms = seen.back();
+    const int spread = result.p99_ms - result.median_ms;
+    result.passed = result.missed == 0 && spread < STEADY_SPREAD_MS;
+    result.report =
+        std::string(result.passed ? "Passed" : "Failed") + ": " +
+        std::to_string(result.presses - result.missed) + " of " + std::to_string(result.presses) +
+        " presses seen, median " + std::to_string(result.median_ms) + " ms, p99 " +
+        std::to_string(result.p99_ms) + " ms (" + std::to_string(spread) + " ms after the median, at most " +
+        std::to_string(STEADY_SPREAD_MS - 1) + " passes), slowest " + std::to_string(result.slowest_ms) + " ms.";
+    if (result.missed > 0){
+        result.report += " " + std::to_string(result.missed) +
+            " missed: a wireless board, a loose cable or a busy USB port loses presses.";
+    }else if (!result.passed){
+        result.report += " The picture comes at uneven times: try a lower resolution or a higher frame rate of the capture card, or a cable instead of Wi-Fi.";
+    }
+    return result;
+}
+
+Steadiness steadiness(CalibrationProbe& probe, int presses){
+    std::vector<int> times;
+    bool down = true;
+    for (int press = 0; press < presses; press++){
+        double noise = 0;
+        if (!mark_still(probe, noise)){
+            Steadiness result = judge_steadiness(times);
+            result.tested = false;
+            result.passed = false;
+            result.report = "The picture does not get still (or no video comes in) after " +
+                std::to_string(press) + " presses: the test stopped.";
+            return result;
+        }
+        probe.press(down, SURE_PRESS_MS);
+        const double took = time_to_change(probe, noise, LONGEST_DELAY_MS);
+        if (took == -2){
+            Steadiness result = judge_steadiness(times);
+            result.tested = false;
+            result.passed = false;
+            result.report = "The video stopped during the test.";
+            return result;
+        }
+        if (took < 0){
+            //  Missed. If DOWN never moved anything, there is no menu.
+            if (press == 0){
+                Steadiness result;
+                result.report = "DOWN did not change the picture: open a menu with a few entries and start again.";
+                return result;
+            }
+            times.push_back(-1);
+            //  The cursor stays: press the same way again.
+            continue;
+        }
+        times.push_back((int)(took + 0.5));
+        down = !down;
+    }
+    return judge_steadiness(times);
+}
+
+
 int calibration_tests(std::string& report){
     int wrong = 0;
     auto fail = [&](const std::string& what){
@@ -291,6 +372,56 @@ int calibration_tests(std::string& report){
             timing.press_ms != base.press_ms || timing.direction_ms != base.direction_ms
         ){
             fail("presses that arrive only long are shortened");
+        }
+    }
+
+    //  The stricter test: an even chain passes, the measured times come out.
+    {
+        MadeUp console;
+        console.delay = 80;
+        const Steadiness tested = steadiness(console, 100);
+        if (!tested.tested || !tested.passed || tested.missed != 0 || tested.presses != 100 ||
+            std::abs(tested.median_ms - 80) > 2 * POLL_MS
+        ){
+            fail("an even console fails the steadiness test: " + tested.report);
+        }
+    }
+    //  No menu: not tested.
+    {
+        MadeUp console;
+        console.menu = false;
+        const Steadiness tested = steadiness(console, 100);
+        if (tested.tested || tested.passed || tested.report.find("open a menu") == std::string::npos){
+            fail("a screen without a menu passes the steadiness test");
+        }
+    }
+    //  The judgement: one missed press fails; a spread of 49 passes, 50 not;
+    //  p99 of 100 is the 99th.
+    {
+        std::vector<int> times(100, 100);
+        Steadiness judged = judge_steadiness(times);
+        if (!judged.passed || judged.p99_ms != 100){
+            fail("100 even presses fail");
+        }
+        times[3] = -1;
+        judged = judge_steadiness(times);
+        if (judged.passed || judged.missed != 1){
+            fail("a missed press passes");
+        }
+        times[3] = 100;
+        times[98] = 149;
+        times[99] = 400;
+        judged = judge_steadiness(times);
+        if (!judged.passed || judged.p99_ms != 149 || judged.slowest_ms != 400){
+            fail("a spread of 49 ms fails (p99 " + std::to_string(judged.p99_ms) + ")");
+        }
+        times[98] = 150;
+        judged = judge_steadiness(times);
+        if (judged.passed){
+            fail("a spread of 50 ms passes");
+        }
+        if (judge_steadiness(std::vector<int>(5, -1)).tested){
+            fail("only missed presses count as tested");
         }
     }
     return wrong;

@@ -59,6 +59,7 @@
 #include "ClaudeGG/ClaudeGG_Setup.h"
 #include "ClaudeGG/ClaudeGG_SelfTest.h"
 #include "ClaudeGG/ClaudeGG_Updater.h"
+#include "ClaudeGG/ClaudeGG_MoreCheckups.h"
 #include "GlobalSettingsPanel.h"
 #include "GlobalServices.h"
 #include "PersistentSettings.h"
@@ -437,6 +438,7 @@ int run_program(int argc, char *argv[]){
         }
         //  The self-test of the setup, without a window: a report and an exit
         //  code, for Claude Code and the workflow (ClaudeGG_Checkup.h).
+        ClaudeGG::add_more_checkups();
         if (ClaudeGG::is_self_test(argc, argv)){
             return ClaudeGG::run_self_test(application, argc, argv);
         }

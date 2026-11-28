@@ -1055,6 +1055,11 @@ GameProgram::GameProgram(GameId game)
         LockMode::LOCK_WHILE_RUNNING,
         false
     )
+    , STEADINESS_TEST(
+        STEADINESS_TEST_LABEL,
+        LockMode::LOCK_WHILE_RUNNING,
+        false
+    )
     , PRESS_MS(
         PRESS_MS_LABEL,
         LockMode::LOCK_WHILE_RUNNING,
@@ -1091,6 +1096,7 @@ GameProgram::GameProgram(GameId game)
     PA_ADD_OPTION(ALLOW_HOME);
     PA_ADD_OPTION(OVERLAY_NOTES);
     PA_ADD_OPTION(MEASURE_TIMING);
+    PA_ADD_OPTION(STEADINESS_TEST);
     PA_ADD_OPTION(PRESS_MS);
     PA_ADD_OPTION(VIDEO_DELAY_MS);
     PA_ADD_OPTION(NOTIFICATIONS);
@@ -1170,6 +1176,7 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
         (press_ms > 0 || video_delay_ms > 0 ? " (set by hand). " : ". ") + traits.why
     );
     const bool measure_timing = MEASURE_TIMING;
+    const bool steadiness_test_on = STEADINESS_TEST;
 
     GameFacts facts;
     facts.name = profile.name;
@@ -1221,6 +1228,17 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
             session_options.timing = saved_timing(traits.code, options.timing, [&](const std::string& text){
                 env.log(text, COLOR_BLUE);
             });
+        }
+        if (steadiness_test_on){
+            host.show("Testing the reaction time (100 x DOWN and UP in the menu)...", COLOR_PURPLE);
+            bool passed = false;
+            std::string report;
+            steadiness_test(console, traits.code, [&](const std::string& text, bool ok){
+                env.log(text, ok ? COLOR_BLUE : COLOR_ORANGE);
+                passed = ok;
+                report = text;
+            });
+            host.show(report, passed ? COLOR_GREEN : COLOR_ORANGE);
         }
         AnyGame game(console, facts, session_options);
         if (external){

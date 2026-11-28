@@ -24,6 +24,11 @@ const char* const MEASURE_TIMING_LABEL =
     "measures how late the picture shows a press and how short a press can be. That timing is used for "
     "this session and kept for this console: the next sessions use it without measuring, until you "
     "measure again. The two boxes below go before it.";
+const char* const STEADINESS_TEST_LABEL =
+    "<b>Test the reaction time strictly:</b><br>With the same menu on the screen. The program presses "
+    "DOWN and UP 100 times and checks that not one press was missed and that the slowest 1% of the "
+    "pictures came at most 50 ms after the usual time. It takes about a minute; the result is in the "
+    "log. Only a test: the session goes on either way.";
 const char* const PRESS_MS_LABEL =
     "<b>Press of a direction (ms):</b><br>How long UP, DOWN, LEFT and RIGHT are held; a button is held 30 "
     "ms longer. 0: the console's own (in the log at the start). Shorter is faster, but a press that is too "
@@ -165,6 +170,43 @@ bool saved_measurement_from_json(const JsonObject& entry, Calibration& measured,
     measured.shortest_press_ms = (int)shortest;
     date = entry.get_string_default("date", "");
     return true;
+}
+
+
+const char* const STEADINESS_FILE = "ClaudePlays-Steadiness.json";
+
+Steadiness steadiness_test(
+    PlayConsole& console, const std::string& console_code,
+    const std::function<void(const std::string& text, bool passed)>& log
+){
+    ConsoleProbe probe(console);
+    Steadiness result = steadiness(probe);
+    log("Reaction time test: " + result.report, result.passed);
+    if (!result.tested || console_code.empty()){
+        return result;
+    }
+    //  Kept for the self-test: the last result on each console.
+    try{
+        const std::string path = SETTINGS_PATH() + STEADINESS_FILE;
+        JsonObject saved;
+        try{
+            JsonValue json = load_json_file(path);
+            JsonObject* object = json.to_object();
+            if (object != nullptr){
+                saved = std::move(*object);
+            }
+        }catch (...){}
+        JsonObject entry;
+        entry["passed"] = result.passed;
+        entry["presses"] = (int64_t)result.presses;
+        entry["missed"] = (int64_t)result.missed;
+        entry["median_ms"] = (int64_t)result.median_ms;
+        entry["p99_ms"] = (int64_t)result.p99_ms;
+        entry["date"] = today();
+        saved[console_code] = std::move(entry);
+        JsonValue(std::move(saved)).dump(path);
+    }catch (...){}
+    return result;
 }
 
 
