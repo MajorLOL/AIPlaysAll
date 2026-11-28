@@ -27,6 +27,12 @@
 #include "ClaudeGG/ClaudePlays/ClaudePlays_External.h"
 
 namespace PokemonAutomation{
+namespace ClaudeGG{
+namespace Twitch{
+    class Stream;
+    class TwitchStreamOption;
+}
+}
 namespace NintendoSwitch{
 namespace PokemonFRLG{
 
@@ -39,6 +45,25 @@ namespace PokemonFRLG{
 //  checks that they are what the API takes.)
 std::vector<ClaudeGG::Assistant::PlayTool> claude_plays_tools(bool allow_save);
 std::string claude_plays_instructions(bool allow_save, bool external = false);
+
+
+//  A deviation of a Twitch stream (ClaudeGG_TwitchStream.h), from a program
+//  with an auto play (the AutoStory): if the chat's vote has a winner, Claude
+//  plays it from where the player is, with this program's tools, without
+//  saving, until it is done, its time is up or a moderator ends it. The
+//  caller then goes back to its path (the AutoStory loads its save). Throws
+//  as "context" does once the program is stopped.
+struct ChatDeviationResult{
+    //  Something was played: the game is not where the path left it.
+    bool played = false;
+    bool reached = false;
+    //  For the chat and the overlay, in a sentence.
+    std::string note;
+};
+ChatDeviationResult play_chat_deviation(
+    SingleSwitchProgramEnvironment& env, ProControllerContext& context,
+    ClaudeGG::Twitch::Stream& stream, const ClaudeGG::Twitch::TwitchStreamOption& option
+);
 
 
 class ClaudePlays_Descriptor : public SingleSwitchProgramDescriptor{

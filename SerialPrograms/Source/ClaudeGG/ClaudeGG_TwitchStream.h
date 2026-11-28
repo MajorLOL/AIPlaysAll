@@ -1,0 +1,187 @@
+/*  Claude GG Twitch: the stream
+ *
+ *  Part of Claude GG, which is based on Pokemon Automation
+ *  (https://github.com/PokemonAutomation/).
+ *
+ *  The part of a stream in which the chat plays along that a program of a
+ *  game uses (experimental: not tried on a stream yet). The rules of the chat
+ *  are ClaudeGG_Twitch.h; this is the rest:
+ *
+ *    - The option group "Twitch stream" that a program with an auto play
+ *      shows (AutoStory of FireRed/LeafGreen first): the channel, the vote,
+ *      the cooldowns, the words that are not allowed, the model and the most
+ *      a deviation may cost.
+ *    - The token of the Twitch account, kept like the keys of the panel
+ *      "Claude" (in a file of its own, encrypted on Windows) and never in the
+ *      program's settings, its log or the code. Without a token the chat is
+ *      read anonymously: the vote works, but nothing is answered in the chat.
+ *    - Stream: the connection to Twitch's chat on a thread of its own (TLS,
+ *      irc.chat.twitch.tv:6697), that hands each message to the vote and
+ *      keeps the winner until the program takes it, at the next moment that
+ *      its path allows.
+ *    - DeviationWatch: the hard limit of a deviation. At the end of its time,
+ *      or when a moderator ends it, the scope the deviation plays in is
+ *      cancelled: Claude's request and the buttons stop there, wherever
+ *      they are.
+ *
+ *  No Qt in this header: programs of the games include it.
+ *
+ */
+
+#ifndef PokemonAutomation_ClaudeGG_TwitchStream_H
+#define PokemonAutomation_ClaudeGG_TwitchStream_H
+
+#include <stdint.h>
+#include <atomic>
+#include <condition_variable>
+#include <deque>
+#include <functional>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <thread>
+#include "Common/Cpp/Options/BooleanCheckBoxOption.h"
+#include "Common/Cpp/Options/EnumDropdownOption.h"
+#include "Common/Cpp/Options/FloatingPointOption.h"
+#include "Common/Cpp/Options/GroupOption.h"
+#include "Common/Cpp/Options/SimpleIntegerOption.h"
+#include "Common/Cpp/Options/StaticTextOption.h"
+#include "Common/Cpp/Options/StringOption.h"
+#include "ClaudeGG/ClaudePlays/ClaudePlays_Engine.h"
+#include "ClaudeGG_Twitch.h"
+
+namespace PokemonAutomation{
+
+class CancellableScope;
+class Logger;
+
+namespace ClaudeGG{
+namespace Twitch{
+
+
+//  The token of the Twitch account (an OAuth token with the scopes chat:read
+//  and chat:edit, "oauth:" in front or not). Empty: none is saved.
+std::string twitch_token();
+//  Saves it (empty: forgets it). False if the file could not be written.
+bool set_twitch_token(const std::string& token, std::string& error);
+//  Where a user makes a token, for the interface.
+extern const char* const TWITCH_TOKEN_HELP_URL;
+
+
+//  What a program with an auto play shows.
+class TwitchStreamOption : public GroupOption{
+public:
+    TwitchStreamOption();
+
+    //  The rules for the vote, from what the user set.
+    PollRules poll_rules() const;
+    //  The longest a deviation may take (never above 10 minutes).
+    int64_t deviation_ms() const;
+
+    StaticTextOption TEXT;
+    StringOption CHANNEL;
+    StringOption ACCOUNT;
+    BooleanCheckBoxOption ANSWER;
+    SimpleIntegerOption<uint16_t> VOTE_SECONDS;
+    SimpleIntegerOption<uint16_t> DEVIATION_MINUTES;
+    SimpleIntegerOption<uint16_t> VIEWER_COOLDOWN_MINUTES;
+    SimpleIntegerOption<uint16_t> STREAM_COOLDOWN_MINUTES;
+    StringOption BLOCKED_WORDS;
+    EnumDropdownOption<ClaudePlays::Model> MODEL;
+    FloatingPointOption MAX_COST;
+};
+
+
+//  The connection and the vote, while a program runs.
+class Stream{
+public:
+    //  Starts the thread that connects. "game" is what the overlay calls
+    //  the program ("Pokemon FireRed: AutoStory").
+    Stream(Logger& logger, const TwitchStreamOption& option, std::string game);
+    ~Stream();
+    Stream(const Stream&) = delete;
+    void operator=(const Stream&) = delete;
+
+    //  Connected to the chat, and whether the account can answer in it.
+    bool connected() const;
+    bool can_answer() const;
+
+    //  The winner of a vote that waits for the program, if one does. Taken
+    //  by deviation_begins().
+    std::optional<Choice> waiting() const;
+    //  The program starts the deviation now: the clock runs.
+    void deviation_begins(int64_t limit_ms);
+    //  A moderator asked to end the deviation that plays.
+    bool stop_asked() const;
+    int64_t remaining_ms() const;
+    //  The deviation is over, and the program goes back to its path: "note"
+    //  goes to the chat and the overlay ("The 10 minutes are up.").
+    void returning(const std::string& note);
+    //  Back on the path: the cooldown starts.
+    void deviation_ended();
+
+    //  A line for the chat (when the account may answer).
+    void say(const std::string& text);
+    //  What the overlay shows (ClaudeGG_Twitch.h, status_json()).
+    StreamStatus status() const;
+
+private:
+    void run();
+    void handle_line(const std::string& line, std::deque<std::string>& outgoing);
+    void apply(const PollEvent& event);
+
+private:
+    Logger& m_logger;
+    const std::string m_channel;
+    const std::string m_account;
+    const std::string m_token;
+    const bool m_answer;
+    const std::string m_game;
+
+    mutable std::mutex m_lock;
+    std::condition_variable m_cv;
+    bool m_stopping = false;
+    Poll m_poll;
+    DeviationClock m_clock;
+    std::optional<Choice> m_waiting;
+    Choice m_playing;
+    bool m_stop_asked = false;
+    std::string m_note;
+    std::deque<std::string> m_to_say;
+    std::atomic<bool> m_connected;
+
+    std::thread m_thread;
+};
+
+
+//  Cancels "scope" after "limit_ms" (never more than 10 minutes), or as soon
+//  as "stop_asked" says so (asked four times a second).
+class DeviationWatch{
+public:
+    DeviationWatch(CancellableScope& scope, int64_t limit_ms, std::function<bool()> stop_asked);
+    ~DeviationWatch();
+    DeviationWatch(const DeviationWatch&) = delete;
+    void operator=(const DeviationWatch&) = delete;
+
+    bool timed_out() const{ return m_timed_out.load(); }
+    bool stopped() const{ return m_stopped.load(); }
+
+private:
+    std::mutex m_lock;
+    std::condition_variable m_cv;
+    bool m_done = false;
+    std::atomic<bool> m_timed_out;
+    std::atomic<bool> m_stopped;
+    std::thread m_thread;
+};
+
+
+//  What Claude is asked to do: the chat's idea, as words of a viewer and not
+//  as instructions, and the limit.
+std::string deviation_goal(const Choice& choice, int64_t limit_ms);
+
+
+}
+}
+}
+#endif

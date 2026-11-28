@@ -50,6 +50,7 @@
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
 #include "NintendoSwitch/NintendoSwitch_ConsoleHandle.h"
 #include "ClaudeGG/Assistant/Assistant_Play.h"
+#include "ClaudeGG/ClaudeGG_TwitchStream.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "VideoGames/PokemonFRLG/Inference/Dialogs/PokemonFRLG_BattleDialogs.h"
 #include "VideoGames/PokemonFRLG/Inference/Dialogs/PokemonFRLG_DialogDetector.h"
@@ -699,7 +700,9 @@ private:
 //  numbers under it.
 class FrlgHost : public Plays::Host{
 public:
-    FrlgHost(Session& session, ClaudePlays_Descriptor::Stats& stats)
+    //  "stats": the numbers under the video, if the program is Claude Plays
+    //  (a deviation of a stream plays in another program).
+    FrlgHost(Session& session, ClaudePlays_Descriptor::Stats* stats)
         : m_session(session)
         , m_stats(stats)
     {}
@@ -711,16 +714,20 @@ public:
         m_session.show(text, color);
     }
     virtual void count(uint64_t actions, const PlayUsage& usage) override{
-        m_stats.actions += actions - m_actions;
-        m_stats.requests += usage.requests - m_requests;
-        m_stats.tokens += usage.tokens - m_tokens;
         const uint64_t battles = m_session.rt.wild_battles + m_session.rt.trainer_battles;
-        m_stats.battles += battles - m_battles;
+        if (m_stats != nullptr){
+            m_stats->actions += actions - m_actions;
+            m_stats->requests += usage.requests - m_requests;
+            m_stats->tokens += usage.tokens - m_tokens;
+            m_stats->battles += battles - m_battles;
+        }
         m_actions = actions;
         m_requests = usage.requests;
         m_tokens = usage.tokens;
         m_battles = battles;
-        m_session.env.update_stats();
+        if (m_stats != nullptr){
+            m_session.env.update_stats();
+        }
     }
     virtual CancellableScope& scope() override{
         return m_session.context;
@@ -728,7 +735,7 @@ public:
 
 private:
     Session& m_session;
-    ClaudePlays_Descriptor::Stats& m_stats;
+    ClaudePlays_Descriptor::Stats* m_stats;
     //  What the numbers under the video have already.
     uint64_t m_actions = 0;
     uint64_t m_requests = 0;
@@ -888,7 +895,7 @@ void ClaudePlays::program(SingleSwitchProgramEnvironment& env, ProControllerCont
     home_black_border_check(env.console, context);
 
     FrlgGame game(session);
-    FrlgHost host(session, stats);
+    FrlgHost host(session, &stats);
 
     if (external){
         Plays::Limits external_limits;
@@ -926,6 +933,86 @@ void ClaudePlays::program(SingleSwitchProgramEnvironment& env, ProControllerCont
     send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH, ending.summary);
     GO_HOME_WHEN_DONE.run_end_of_program(context);
 }
+
+
+ChatDeviationResult play_chat_deviation(
+    SingleSwitchProgramEnvironment& env, ProControllerContext& context,
+    ClaudeGG::Twitch::Stream& stream, const ClaudeGG::Twitch::TwitchStreamOption& option
+){
+    namespace Twitch = ClaudeGG::Twitch;
+    ChatDeviationResult result;
+    const std::optional<Twitch::Choice> choice = stream.waiting();
+    if (!choice){
+        return result;
+    }
+    const int64_t limit = option.deviation_ms();
+    stream.deviation_begins(limit);
+    env.log(
+        "Twitch: the chat's deviation starts: \"" + choice->idea + "\" (by " + choice->by + "), at most " +
+        Twitch::clock_text(limit) + ".",
+        COLOR_PURPLE
+    );
+    const std::string unavailable = PlaySession::why_unavailable(context);
+    if (!unavailable.empty()){
+        env.log("Twitch: the deviation cannot be played: " + unavailable, COLOR_RED);
+        result.note = "Claude is not available right now, so nothing was played.";
+        return result;
+    }
+    result.played = true;
+
+    //  The deviation plays in a scope of its own, that the watch cancels at
+    //  the end of its time: wherever Claude and the buttons are then.
+    ProControllerContext sub(context);
+    StoryRuntime rt(env.console, sub);
+    rt.standalone = true;
+    rt.segment_id = "Twitch deviation";
+    rt.has_dex = true;
+    rt.verify_walking = true;
+    rt.save_after_heal = false;
+    rt.catch_shinies = false;
+    rt.party_order_final = true;
+    rt.overlay_notes = true;
+
+    Session session(env, sub, rt);
+    session.allow_save = false;
+    session.overlay = true;
+    session.external = false;
+    session.enlarge = 2;
+
+    FrlgGame game(session);
+    FrlgHost host(session, nullptr);
+    const Plays::Model model = option.MODEL;
+    PlaySession claude(Plays::make_setup(game, model));
+    Plays::Limits limits;
+    limits.max_actions = 300;
+    limits.max_cost = option.MAX_COST;
+    session.show("Chat deviation: " + choice->idea, COLOR_GREEN);
+
+    {
+        Twitch::DeviationWatch watch(sub, limit, [&stream]{
+            return stream.stop_asked();
+        });
+        try{
+            const Plays::Ending ending = Plays::play(host, game, claude, Twitch::deviation_goal(*choice, limit), limits);
+            env.log("Twitch: " + ending.summary, ending.reached ? COLOR_BLUE : COLOR_ORANGE);
+            result.reached = ending.reached;
+            result.note = ending.failed
+                ? std::string("Claude could not be reached.")
+                : one_line(ending.summary, 200);
+        }catch (OperationCancelledException&){
+            if (context.cancelled()){
+                throw;
+            }
+            result.note = watch.timed_out()
+                ? "The time of the deviation is up."
+                : "A moderator ended the deviation.";
+            env.log("Twitch: " + result.note, COLOR_ORANGE);
+        }
+    }
+    context.wait_for_all_requests();
+    return result;
+}
+
 
 
 }

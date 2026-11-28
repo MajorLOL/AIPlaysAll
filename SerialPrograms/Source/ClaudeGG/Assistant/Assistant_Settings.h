@@ -34,8 +34,11 @@ enum class Secret{
     //  What a client of the program's MCP server has to show (Assistant_Mcp.h):
     //  also in a file of its own.
     MCP_TOKEN,
+    //  The token of the Twitch account of a stream (ClaudeGG_TwitchStream.h):
+    //  also in a file of its own.
+    TWITCH_TOKEN,
 };
-constexpr int SECRET_COUNT = 4;
+constexpr int SECRET_COUNT = 5;
 
 class SecretStore{
 public:
@@ -73,7 +76,7 @@ private:
 private:
     QString m_path;
     QString m_values[SECRET_COUNT];
-    bool m_unreadable[SECRET_COUNT] = {false, false, false, false};
+    bool m_unreadable[SECRET_COUNT] = {false, false, false, false, false};
     bool m_remember = true;
 };
 
