@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 #include "Common/Cpp/Exceptions.h"
+#include "Common/Cpp/Filesystem/Filesystem.h"
 #include "Common/Cpp/PrettyPrint.h"
 #include "Common/Cpp/Time.h"
 #include "Common/Cpp/MemoryUtilization/MemoryUtilization.h"
@@ -2855,6 +2856,52 @@ bool story_confirm_save(StoryRuntime& rt){
 
 }
 
+std::string story_keep_picture(
+    StoryRuntime& rt, const std::string& folder, const std::string& name, const ImageViewRGB32* image
+){
+    std::string file;
+    for (char c : name){
+        const bool plain = (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '-' || c == '_' || c == '.';
+        file += plain ? c : '_';
+    }
+    if (file.empty()){
+        file = now_to_filestring();
+    }
+    const std::string directory = SCREENSHOTS_PATH() + "AutoStory/" + folder + "/";
+    const std::string path = directory + file.substr(0, 120) + ".jpg";
+    try{
+        bool saved = false;
+        if (image != nullptr && *image){
+            saved = image->save(path);
+        }else{
+            VideoSnapshot frame = rt.console.video().snapshot();
+            saved = frame && frame.frame->save(path);
+        }
+        if (!saved){
+            rt.console.log("Could not keep a picture at " + path + ".", COLOR_ORANGE);
+            return "";
+        }
+        if (folder == "failures"){
+            //  The names start with the time: the oldest come first.
+            std::vector<std::string> kept;
+            for (const Filesystem::Path& entry : Filesystem::list_directory(directory)){
+                if (entry.extension().string() == ".jpg"){
+                    kept.push_back(entry.string());
+                }
+            }
+            std::sort(kept.begin(), kept.end());
+            for (size_t c = 0; c + 100 < kept.size(); c++){
+                Filesystem::remove(kept[c]);
+            }
+        }
+    }catch (const std::exception& e){
+        //  A picture for the user is never worth stopping the story for.
+        rt.console.log("Could not keep a picture at " + path + ": " + e.what(), COLOR_ORANGE);
+        return "";
+    }
+    return path;
+}
+
 void story_save(StoryRuntime& rt, bool has_pokedex, bool has_pokemon){
     StoryMemoryScope memory_scope("saving");
     ConsoleHandle& console = rt.console;
@@ -2910,6 +2957,14 @@ void story_save(StoryRuntime& rt, bool has_pokedex, bool has_pokemon){
             continue;
         }
         console.log("Detected Save Arrow. Saving game.");
+        //  The save card (place, badges, play time) for the user, one per
+        //  segment: the latest save of it.
+        if (tries == 0){
+            const std::string kept = story_keep_picture(rt, "saves", rt.segment_id.empty() ? std::string("save") : rt.segment_id);
+            if (!kept.empty()){
+                console.log("The save card is kept at " + kept + ".");
+            }
+        }
         pbf_press_button(context, BUTTON_A, 320ms, 200ms);
         tries++;
         if (story_confirm_save(rt)){
