@@ -2378,5 +2378,18 @@
  "The 3DS freezes when the Wi-Fi drops while InputRedirection is on: hold POWER to turn it off, and keep it near the router.": "Der 3DS hängt sich auf, wenn das WLAN wegfällt, während InputRedirection an ist: halte POWER gedrückt, um ihn auszuschalten, und lass ihn nahe am Router.",
  "Over Wi-Fi, with Luma3DS and NTR-HR": "Über WLAN, mit Luma3DS und NTR-HR",
  "Any game": "Jedes Spiel",
- "Claude Plays, over Wi-Fi": "Claude Plays, über WLAN"
+ "Claude Plays, over Wi-Fi": "Claude Plays, über WLAN",
+ "Get a key, step by step": "So bekommst du einen Schlüssel, Schritt für Schritt",
+ "Make an account in the Claude Console, Anthropic's site for the API (the old address console.anthropic.com leads there too). A Claude Pro or Max subscription does not count: the API is paid for apart.": "Lege ein Konto in der Claude Console an, Anthropics Seite für die API (die alte Adresse console.anthropic.com führt auch dorthin). Ein Claude-Pro- oder Max-Abo zählt nicht: Die API wird separat bezahlt.",
+ "Open the Claude Console": "Claude Console öffnen",
+ "Add credit: Settings, Billing, then buy credits. The API is paid in advance; Claude GG uses only what you put in.": "Guthaben aufladen: Settings, Billing, dann Credits kaufen. Die API wird im Voraus bezahlt; Claude GG verbraucht nur, was du einzahlst.",
+ "Billing, in the Claude Console": "Billing, in der Claude Console",
+ "Make a workspace of its own, for example \"ClaudeGG\": Settings, Workspaces, Create workspace. Its costs and limits are then apart from the rest.": "Lege einen eigenen Workspace an, zum Beispiel \"ClaudeGG\": Settings, Workspaces, Create workspace. Seine Kosten und Limits sind dann vom Rest getrennt.",
+ "Workspaces, in the Claude Console": "Workspaces, in der Claude Console",
+ "API keys, in the Claude Console": "API keys, in der Claude Console",
+ "Copy the key: it starts with sk-ant-. The Console shows it only once; lost it, make a new one.": "Kopiere den Schlüssel: Er beginnt mit sk-ant-. Die Console zeigt ihn nur einmal; ist er weg, erstelle einen neuen.",
+ "Paste the key in the box below and press \"Test the key\": Claude GG asks the API which models the key can use, which costs nothing. It keeps the key when it works.": "Füge den Schlüssel unten in das Feld ein und drücke \"Schlüssel testen\": Claude GG fragt die API, welche Modelle der Schlüssel nutzen kann, das kostet nichts. Funktioniert er, behält Claude GG ihn.",
+ "If you like, set a monthly spend limit: Settings, Limits, Workspace limits, choose ClaudeGG, then Set limit. Claude stops when the limit is reached.": "Wenn du willst, setze ein monatliches Ausgabenlimit: Settings, Limits, Workspace limits, ClaudeGG wählen, dann Set limit. Claude hört auf, wenn das Limit erreicht ist.",
+ "Spend limits, in the Claude Console": "Ausgabenlimits, in der Claude Console",
+ "Make the key: Settings, API keys, Create key. If the Console asks where your code runs, choose \"Somewhere else\" (use an API key). Give the key a name and set its workspace (Scope) to ClaudeGG.": "Erstelle den Schlüssel: Settings, API keys, Create key. Fragt die Console, wo dein Code läuft, wähle \"Somewhere else\" (einen API-Schlüssel verwenden). Gib dem Schlüssel einen Namen und stelle den Workspace (Scope) auf ClaudeGG."
 }

@@ -50,6 +50,10 @@ namespace{
 
 const char* const KEY_HELP_URL = "https://platform.claude.com/docs/en/get-api-key";
 const char* const WORKSPACES_URL = "https://platform.claude.com/settings/workspaces";
+const char* const CONSOLE_URL = "https://platform.claude.com/";
+const char* const BILLING_URL = "https://platform.claude.com/settings/billing";
+const char* const KEYS_URL = "https://platform.claude.com/settings/keys";
+const char* const SPEND_LIMITS_URL = "https://platform.claude.com/settings/spend-limits";
 const char* const TOKEN_HELP_URL = "https://github.com/settings/personal-access-tokens/new";
 
 //  The marks in front of a tool's line: at work, done, failed.
@@ -662,7 +666,17 @@ QWidget* Panel::make_chat_page(){
 }
 
 QWidget* Panel::make_connect_page(){
-    QWidget* page = new QWidget(this);
+    //  It scrolls: with the steps to a key it is longer than a low window.
+    QScrollArea* scroll = new QScrollArea(this);
+    scroll->setObjectName("ppAssistantFormScroll");
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    scroll->viewport()->setAutoFillBackground(false);
+    QWidget* page = new QWidget(scroll);
+    page->setObjectName("ppAssistantForm");
+    scroll->setWidget(page);
+    page->setAutoFillBackground(false);
     QVBoxLayout* layout = new QVBoxLayout(page);
     layout->setContentsMargins(16, 22, 16, 16);
     layout->setSpacing(10);
@@ -681,6 +695,79 @@ QWidget* Panel::make_connect_page(){
         "What you write, and what Claude looks up for its answers (lines of the log, source files, pictures "
         "of the game while it plays), goes to Anthropic. Nothing is sent before you add a key."
     ));
+
+    //  The way to a key, step by step, each with the page of the Console it
+    //  happens on. The Console's own words (buttons, menus) stay in English:
+    //  the Console is in English.
+    layout->addSpacing(6);
+    {
+        QLabel* title = make_label(page, "ppCardTitle", "Get a key, step by step");
+        QFont bold = title->font();
+        bold.setBold(true);
+        title->setFont(bold);
+        layout->addWidget(title);
+    }
+    struct Step{
+        const char* text;
+        const char* link_text;
+        const char* url;
+    };
+    const Step steps[] = {
+        {
+            "Make an account in the Claude Console, Anthropic's site for the API (the old address "
+            "console.anthropic.com leads there too). A Claude Pro or Max subscription does not count: the API "
+            "is paid for apart.",
+            "Open the Claude Console", CONSOLE_URL
+        },
+        {
+            "Add credit: Settings, Billing, then buy credits. The API is paid in advance; Claude GG uses only "
+            "what you put in.",
+            "Billing, in the Claude Console", BILLING_URL
+        },
+        {
+            "Make a workspace of its own, for example \"ClaudeGG\": Settings, Workspaces, Create workspace. Its "
+            "costs and limits are then apart from the rest.",
+            "Workspaces, in the Claude Console", WORKSPACES_URL
+        },
+        {
+            "Make the key: Settings, API keys, Create key. If the Console asks where your code runs, choose "
+            "\"Somewhere else\" (use an API key). Give the key a name and set its workspace (Scope) to ClaudeGG.",
+            "API keys, in the Claude Console", KEYS_URL
+        },
+        {
+            "Copy the key: it starts with sk-ant-. The Console shows it only once; lost it, make a new one.",
+            nullptr, nullptr
+        },
+        {
+            "Paste the key in the box below and press \"Test the key\": Claude GG asks the API which models "
+            "the key can use, which costs nothing. It keeps the key when it works.",
+            nullptr, nullptr
+        },
+        {
+            "If you like, set a monthly spend limit: Settings, Limits, Workspace limits, choose ClaudeGG, "
+            "then Set limit. Claude stops when the limit is reached.",
+            "Spend limits, in the Claude Console", SPEND_LIMITS_URL
+        },
+    };
+    int number = 0;
+    for (const Step& step : steps){
+        number++;
+        QHBoxLayout* row = new QHBoxLayout();
+        row->setSpacing(8);
+        QLabel* digit = make_label(page, "ppCardTitle", QString::number(number) + ".");
+        digit->setWordWrap(false);
+        digit->setAlignment(Qt::AlignRight | Qt::AlignTop);
+        digit->setMinimumWidth(digit->fontMetrics().horizontalAdvance("00."));
+        row->addWidget(digit, 0, Qt::AlignTop);
+        QVBoxLayout* body = new QVBoxLayout();
+        body->setSpacing(2);
+        body->addWidget(make_label(page, "ppCardText", step.text));
+        if (step.url != nullptr){
+            body->addWidget(make_link(page, step.link_text, step.url));
+        }
+        row->addLayout(body, 1);
+        layout->addLayout(row);
+    }
     layout->addSpacing(6);
 
     QLabel* field_label = make_label(page, "ppCardTitle", "API key");
@@ -696,15 +783,22 @@ QWidget* Panel::make_connect_page(){
     layout->addWidget(m_key_error);
     layout->addWidget(make_remember_box(page));
     QHBoxLayout* buttons = new QHBoxLayout();
-    QPushButton* save = make_button(page, "ppPrimary", "Save the key");
+    buttons->setSpacing(8);
+    QPushButton* test = make_button(page, "ppPrimary", "Test the key");
+    test->setToolTip("Asks the Claude API which models the key can use. Costs nothing.");
+    QPushButton* save = make_button(page, "ppSecondary", "Save the key");
+    buttons->addWidget(test);
     buttons->addWidget(save);
     buttons->addStretch(1);
     layout->addLayout(buttons);
+    connect(test, &QPushButton::clicked, this, [this](bool){
+        test_key();
+    });
     connect(save, &QPushButton::clicked, this, [this](bool){
         save_key();
     });
     connect(m_key_field, &QLineEdit::returnPressed, this, [this]{
-        save_key();
+        test_key();
     });
     layout->addWidget(make_link(page, "How to get an API key", KEY_HELP_URL));
     layout->addWidget(make_label(
@@ -714,7 +808,7 @@ QWidget* Panel::make_connect_page(){
     ));
     layout->addWidget(make_protection_note(page));
     layout->addStretch(1);
-    return page;
+    return scroll;
 }
 
 QWidget* Panel::make_settings_page(){
@@ -1351,6 +1445,50 @@ void Panel::save_key(){
     show_page(Page::CHAT);
     refresh_send_button();
     focus_input();
+}
+
+//  Keeps the key, asks the Claude API which models it can use, and opens the
+//  chat when that worked. A key the API turns down is forgotten again and
+//  stays in the box, with the API's answer under it.
+void Panel::test_key(){
+    const QString key = m_key_field->text().trimmed();
+    if (key.isEmpty()){
+        m_key_error->setText("Paste your API key in the box first.");
+        m_key_error->setVisible(true);
+        return;
+    }
+    QString error;
+    m_service.secrets().set(Secret::CLAUDE_API_KEY, key, error);
+    if (!error.isEmpty()){
+        //  Kept for this run all the same.
+        add_note(error);
+    }
+    m_key_error->setText("Asking the Claude API...");
+    m_key_error->setVisible(true);
+    const std::shared_ptr<bool> alive = m_alive;
+    m_service.refresh_models([this, alive, key](const QString& answer){
+        if (!*alive){
+            return;
+        }
+        if (!answer.isEmpty()){
+            //  Only the key that was tested: another may have been saved since.
+            if (m_service.secrets().get(Secret::CLAUDE_API_KEY) == key){
+                QString ignored;
+                m_service.secrets().set(Secret::CLAUDE_API_KEY, QString(), ignored);
+            }
+            m_key_error->setText(answer);
+            m_key_error->setVisible(true);
+            refresh_send_button();
+            return;
+        }
+        m_key_field->clear();
+        m_key_error->setVisible(false);
+        refresh_models();
+        add_note(tr_ui("The key works: it can use %1 models.").arg(QString::number(m_service.models().size())));
+        show_page(Page::CHAT);
+        refresh_send_button();
+        focus_input();
+    });
 }
 
 void Panel::send(const QString& text){
