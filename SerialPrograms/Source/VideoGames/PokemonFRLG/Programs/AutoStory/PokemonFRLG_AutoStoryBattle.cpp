@@ -2203,7 +2203,13 @@ StoryBattleResult run_story_battle(
                     shiny_wanted = !slug.empty() &&
                         (settings.catch_species.count(slug) != 0 || settings.dex_species.count(slug) != 0);
                     console.log("A shiny Pokemon: " + (slug.empty() ? std::string("(not read)") : slug) + "!", COLOR_BLUE);
-                    if (settings.shiny_catch || shiny_wanted){
+                    bool go = true;
+                    if (settings.shiny_ask && (settings.shiny_catch || shiny_wanted)){
+                        go = settings.shiny_ask(slug.empty() ? std::string("a shiny Pokemon") : "a shiny " + slug);
+                    }
+                    if ((settings.shiny_catch || shiny_wanted) && !go){
+                        console.log("Not caught: the chat voted to ignore it.", COLOR_ORANGE);
+                    }else if (settings.shiny_catch || shiny_wanted){
                         shiny_catching = true;
                     }else{
                         console.log(

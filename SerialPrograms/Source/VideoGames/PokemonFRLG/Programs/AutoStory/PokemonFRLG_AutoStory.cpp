@@ -3195,6 +3195,11 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             env.logger(), TWITCH,
             std::string(GAME_VERSION == GameVersion::LEAFGREEN ? "Pokemon LeafGreen" : "Pokemon FireRed") + ": AutoStory"
         );
+        //  The shiny alarm: the chat decides whether a shiny is caught.
+        ClaudeGG::Twitch::Stream* stream = twitch.get();
+        rt.battle.shiny_ask = [stream, &context](const std::string& what){
+            return stream->shiny_alarm(what, context);
+        };
     }
     size_t current_segment = first;
     size_t current_step = first_step;

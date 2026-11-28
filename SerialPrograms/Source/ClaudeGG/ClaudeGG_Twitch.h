@@ -84,6 +84,8 @@ enum class CommandKind{
     VOTE,       //  !1 ... !9
     VETO,       //  !no [n], !nee [n], !veto [n]: moderators only
     STATUS,     //  !status
+    ALARM_GO,   //  !go (go for it) during a shiny alarm
+    ALARM_IGNORE,   //  !ignore (or !skip) during a shiny alarm
     HELP,       //  !help, !how, !uitleg
 };
 struct Command{
@@ -154,6 +156,9 @@ struct PollEvent{
     std::optional<Choice> winner;
     //  A moderator ended the deviation that is playing.
     bool stop_deviation = false;
+    //  The shiny alarm is over: true for "go for it" (also at a tie, and
+    //  when nobody voted: what the program would do by itself).
+    std::optional<bool> alarm_go;
 };
 
 class Poll{
@@ -170,6 +175,15 @@ public:
     PollEvent handle(const ChatMessage& message, int64_t now);
     //  Closes the vote when its time is up.
     PollEvent tick(int64_t now);
+
+    //  The shiny alarm: something special is on the screen ("what"), and
+    //  the chat has "ms" to vote !go or !ignore. Its end comes from tick().
+    void open_alarm(const std::string& what, int64_t now, int64_t ms);
+    bool alarm_open() const{ return m_alarm; }
+    const std::string& alarm_what() const{ return m_alarm_what; }
+    int64_t alarm_ends() const{ return m_alarm_end; }
+    size_t alarm_go_votes() const;
+    size_t alarm_ignore_votes() const;
 
     //  What the program tells the poll. (The winner of a vote makes the
     //  phase DEVIATION at once: the program starts it at the next safe
@@ -191,6 +205,10 @@ private:
     std::vector<Choice> m_choices;
     std::map<std::string, size_t> m_votes;          //  login -> index of the choice
     std::map<std::string, int64_t> m_proposed_at;   //  login -> when
+    bool m_alarm = false;
+    std::string m_alarm_what;
+    int64_t m_alarm_end = 0;
+    std::map<std::string, bool> m_alarm_votes;      //  login -> go
 };
 
 
@@ -227,6 +245,12 @@ struct StreamStatus{
     std::string note;               //  a line from the program ("Back on the path.")
     //  Claude's inner voice: what it last said during the detour, in a line.
     std::string thought;
+    //  The shiny alarm, while it is open.
+    bool alarm = false;
+    std::string alarm_what;
+    int64_t alarm_ms = 0;
+    size_t alarm_go = 0;
+    size_t alarm_ignore = 0;
 };
 StreamStatus status_of(
     const Poll& poll, const DeviationClock& clock, int64_t now,

@@ -215,6 +215,14 @@ Command parse_command(const std::string& raw){
         }
         return command;
     }
+    if (word == "go" || word == "goforit"){
+        command.kind = CommandKind::ALARM_GO;
+        return command;
+    }
+    if (word == "ignore" || word == "skip"){
+        command.kind = CommandKind::ALARM_IGNORE;
+        return command;
+    }
     if (word == "status"){
         command.kind = CommandKind::STATUS;
         return command;
@@ -576,7 +584,19 @@ PollEvent Poll::handle(const ChatMessage& message, int64_t now){
         }
         return event;
     }
+    case CommandKind::ALARM_GO:
+    case CommandKind::ALARM_IGNORE:
+        if (m_alarm){
+            m_alarm_votes[message.login] = command.kind == CommandKind::ALARM_GO;
+        }
+        return event;
     case CommandKind::STATUS:{
+        if (m_alarm){
+            event.reply =
+                "Shiny alarm: " + m_alarm_what + "! " + clock_text(m_alarm_end - now) + " to vote !go or !ignore (" +
+                std::to_string(alarm_go_votes()) + " go, " + std::to_string(alarm_ignore_votes()) + " ignore).";
+            return event;
+        }
         switch (phase(now)){
         case Phase::AUTO_PLAY:
             event.reply = "The game plays its own path. Spotted something special? Propose a detour with !detour <idea>.";
@@ -610,7 +630,35 @@ PollEvent Poll::handle(const ChatMessage& message, int64_t now){
     return event;
 }
 
+void Poll::open_alarm(const std::string& what, int64_t now, int64_t ms){
+    m_alarm = true;
+    m_alarm_what = what;
+    m_alarm_end = now + ms;
+    m_alarm_votes.clear();
+}
+size_t Poll::alarm_go_votes() const{
+    size_t count = 0;
+    for (const auto& item : m_alarm_votes){
+        count += item.second ? 1 : 0;
+    }
+    return count;
+}
+size_t Poll::alarm_ignore_votes() const{
+    return m_alarm_votes.size() - alarm_go_votes();
+}
+
 PollEvent Poll::tick(int64_t now){
+    if (m_alarm && now >= m_alarm_end){
+        PollEvent event;
+        m_alarm = false;
+        const size_t go = alarm_go_votes();
+        const size_t ignore = alarm_ignore_votes();
+        event.alarm_go = go >= ignore;
+        event.reply =
+            std::string(*event.alarm_go ? "Go for it" : "Ignored") + " (" + std::to_string(go) + " go, " +
+            std::to_string(ignore) + " ignore).";
+        return event;
+    }
     PollEvent event;
     if (!m_voting || now < m_vote_end){
         return event;
@@ -692,6 +740,13 @@ StreamStatus status_of(
     StreamStatus status;
     status.phase = poll.phase(now);
     status.game = game;
+    if (poll.alarm_open()){
+        status.alarm = true;
+        status.alarm_what = poll.alarm_what();
+        status.alarm_ms = std::max<int64_t>(0, poll.alarm_ends() - now);
+        status.alarm_go = poll.alarm_go_votes();
+        status.alarm_ignore = poll.alarm_ignore_votes();
+    }
     switch (status.phase){
     case Phase::VOTING:
         status.remaining_ms = std::max<int64_t>(0, poll.vote_ends() - now);
@@ -751,6 +806,11 @@ std::string status_json(const StreamStatus& status){
     out += ",\"limit_ms\":" + std::to_string(MAX_DEVIATION_MS);
     out += ",\"note\":\"" + json_escaped(status.note) + "\"";
     out += ",\"thought\":\"" + json_escaped(status.thought) + "\"";
+    out += std::string(",\"alarm\":") + (status.alarm ? "true" : "false");
+    out += ",\"alarm_what\":\"" + json_escaped(status.alarm_what) + "\"";
+    out += ",\"alarm_ms\":" + std::to_string(status.alarm_ms);
+    out += ",\"alarm_go\":" + std::to_string(status.alarm_go);
+    out += ",\"alarm_ignore\":" + std::to_string(status.alarm_ignore);
     out += ",\"choices\":[";
     for (size_t index = 0; index < status.choices.size(); index++){
         const Choice& choice = status.choices[index];
@@ -793,6 +853,10 @@ std::string status_text(const StreamStatus& status){
     }
     if (!status.note.empty()){
         out += "\n" + status.note;
+    }
+    if (status.alarm){
+        out = "SHINY ALARM: " + status.alarm_what + "! " + clock_text(status.alarm_ms) + "\n!go " +
+            std::to_string(status.alarm_go) + "  !ignore " + std::to_string(status.alarm_ignore) + "\n" + out;
     }
     return out;
 }
@@ -1064,6 +1128,40 @@ std::string twitch_test_failures(){
         check(status_text(status).find("0:05 left") != std::string::npos, "text: " + status_text(status));
         check(json.find("\"thought\":\"I see tall grass to the north.\"") != std::string::npos, "json thought");
         check(status_text(status).find("Claude: I see tall grass") != std::string::npos, "text thought");
+    }
+
+    //  The shiny alarm.
+    {
+        Poll poll(PollRules{});
+        const auto say = [&](const char* login, const char* text, int64_t now){
+            ChatMessage message;
+            message.login = login;
+            message.name = login;
+            message.text = text;
+            return poll.handle(message, now);
+        };
+        check(parse_command("!go").kind == CommandKind::ALARM_GO && parse_command("!skip").kind == CommandKind::ALARM_IGNORE, "!go !skip");
+        say("a", "!go", 0);
+        check(poll.alarm_go_votes() == 0, "no votes without an alarm");
+        poll.open_alarm("a shiny Pidgey", 1000, 30000);
+        say("a", "!go", 2000);
+        say("b", "!ignore", 2000);
+        say("c", "!ignore", 2000);
+        say("c", "!goforit", 3000);
+        say("d", "!skip", 3000);
+        check(poll.alarm_go_votes() == 2 && poll.alarm_ignore_votes() == 2, "alarm votes, one changed");
+        check(poll.phase(5000) == Phase::AUTO_PLAY, "the phase stays");
+        DeviationClock clock;
+        const StreamStatus status = status_of(poll, clock, 6000, "game", "", "");
+        check(status.alarm && status.alarm_ms == 25000 && status_json(status).find("\"alarm\":true") != std::string::npos, "alarm status");
+        check(!poll.tick(30000).alarm_go, "the alarm is still open");
+        PollEvent event = poll.tick(31000);
+        check(event.alarm_go && *event.alarm_go, "a tie is go");
+        check(!poll.alarm_open(), "closed");
+        poll.open_alarm("x", 0, 1000);
+        say("a", "!ignore", 10);
+        event = poll.tick(1000);
+        check(event.alarm_go && !*event.alarm_go, "ignore wins");
     }
 
     //  The hall of fame.

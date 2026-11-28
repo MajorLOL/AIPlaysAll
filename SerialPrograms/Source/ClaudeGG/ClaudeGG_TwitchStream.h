@@ -136,6 +136,12 @@ public:
     //  overlay (one line).
     void thought(const std::string& text);
 
+    //  The shiny alarm: "what" is on the screen ("a shiny Pidgey"); the chat
+    //  has 30 seconds to vote !go or !ignore, and the overlay flashes. Waits
+    //  for the vote (throws as "scope" does once the program is stopped).
+    //  True: go for it (also at a tie, and without a connection).
+    bool shiny_alarm(const std::string& what, CancellableScope& scope);
+
     //  A line for the chat (when the account may answer).
     void say(const std::string& text);
     //  What the overlay shows (ClaudeGG_Twitch.h, status_json()).
@@ -164,6 +170,7 @@ private:
     bool m_stop_asked = false;
     std::string m_note;
     std::string m_thought;
+    std::optional<bool> m_alarm_result;
     const std::string m_hall_path;
     std::vector<DetourRecord> m_hall;
     std::deque<std::string> m_to_say;

@@ -486,6 +486,10 @@ void Stream::apply(const PollEvent& event){
             COLOR_PURPLE
         );
     }
+    if (event.alarm_go){
+        m_alarm_result = event.alarm_go;
+        m_cv.notify_all();
+    }
     if (event.stop_deviation){
         m_stop_asked = true;
         m_logger.log("Twitch: a moderator ended the deviation.", COLOR_ORANGE);
@@ -679,6 +683,38 @@ void Stream::thought(const std::string& text){
     }
     std::lock_guard<std::mutex> lg(m_lock);
     m_thought = std::move(line);
+}
+
+bool Stream::shiny_alarm(const std::string& what, CancellableScope& scope){
+    if (!connected()){
+        return true;
+    }
+    {
+        std::lock_guard<std::mutex> lg(m_lock);
+        m_alarm_result.reset();
+        m_poll.open_alarm(what, now_ms(), 30 * 1000);
+        if (can_answer()){
+            m_to_say.push_back(chat_line(
+                "\xE2\x9C\xA8 SHINY ALARM: " + what + "! Vote !go to go for it or !ignore to let it be, 30 seconds."
+            ));
+        }
+    }
+    m_logger.log("Twitch: shiny alarm (" + what + "). The chat votes for 30 seconds.", COLOR_PURPLE);
+    //  The vote closes on the thread of the connection; without one (it was
+    //  lost) it is go after the 30 seconds and a little more.
+    const int64_t give_up = now_ms() + 35 * 1000;
+    std::unique_lock<std::mutex> lg(m_lock);
+    while (!m_alarm_result && now_ms() < give_up){
+        lg.unlock();
+        scope.throw_if_cancelled();
+        lg.lock();
+        m_cv.wait_for(lg, std::chrono::milliseconds(200));
+    }
+    const bool go = m_alarm_result.value_or(true);
+    m_alarm_result.reset();
+    lg.unlock();
+    m_logger.log(std::string("Twitch: the chat says ") + (go ? "go for it." : "ignore it."), COLOR_PURPLE);
+    return go;
 }
 
 void Stream::say(const std::string& text){

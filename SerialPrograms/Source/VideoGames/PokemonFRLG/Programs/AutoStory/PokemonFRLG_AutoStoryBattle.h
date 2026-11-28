@@ -13,6 +13,7 @@
 #define PokemonAutomation_PokemonFRLG_AutoStoryBattle_H
 
 #include <stdint.h>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <set>
@@ -159,6 +160,10 @@ struct StoryBattleSettings{
     //  false: only noticed (no room for it in the party yet).
     const StoryShinyWatch* shiny_watch = nullptr;
     bool shiny_catch = true;
+    //  Not empty: asked when a shiny is heard, with what it is ("a shiny
+    //  Pidgey"), before it is caught. False: it is not caught. (The shiny
+    //  alarm of a Twitch stream: the chat votes !go or !ignore.)
+    std::function<bool(const std::string& what)> shiny_ask;
     //  A legendary Pokemon: caught with the best ball in the bag until the
     //  balls run out. The Master Ball only with "legendary_master" (a shiny
     //  never gets it): it is kept for the roaming legendary, which flees at
