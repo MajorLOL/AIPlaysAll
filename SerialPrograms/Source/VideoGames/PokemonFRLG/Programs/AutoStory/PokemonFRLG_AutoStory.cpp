@@ -22,6 +22,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <exception>
+#include <memory>
 #include <string>
 #include <vector>
 #include "Common/Cpp/Exceptions.h"
@@ -41,6 +42,7 @@
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Navigation.h"
+#include "VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudePlays.h"
 #include "PokemonFRLG_AutoStoryScript.h"
 #include "PokemonFRLG_AutoStoryData.h"
 #include "PokemonFRLG_AutoStoryTools.h"
@@ -473,6 +475,7 @@ AutoStory::AutoStory()
     PA_ADD_STATIC(COLLECTION_SUMMARY);
     PA_ADD_OPTION(COLLECTION);
     PA_ADD_OPTION(MEMORY_TEST_MINUTES);
+    PA_ADD_OPTION(TWITCH);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
     PA_ADD_OPTION(NOTIFICATIONS);
 
@@ -3115,6 +3118,84 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     //  from after a reset.
     size_t resume_segment = first;
     size_t resume_step = first_step;
+
+    //  A soft reset to the last save, and what the program knows of the
+    //  game as that save has it (after a failure, and after a deviation of
+    //  the Twitch chat).
+    auto reset_to_save = [&](){
+        story_soft_reset(rt);
+        stats.resets++;
+        env.update_stats();
+        rt.facing = DPAD_NONE;
+        rt.arrived_by_warp = false;
+        rt.lead_fainted = false;
+        rt.caught = rt.caught_at_save;
+        if (rt.collection != nullptr){
+            //  The catches since the save are lost with it.
+            rt.collection->restore(rt.collection_at_save);
+        }
+        if (rt.boxes_known){
+            //  And what was changed in the boxes since.
+            rt.boxes = rt.boxes_at_save;
+        }
+        rt.out_box = -1;
+        rt.out_cell = -1;
+        rt.out_extra.clear();
+        rt.out_give.clear();
+        rt.out_now.clear();
+        rt.out_becomes.clear();
+        rt.out_goal = 0;
+        rt.out_friend = false;
+        rt.egg_box = -1;
+        rt.egg_cell = -1;
+        rt.egg_extra.clear();
+        rt.egg_party = 0;
+        rt.egg_hatched.clear();
+        rt.dc_baby.clear();
+        rt.dc_parents[0].clear();
+        rt.dc_parents[1].clear();
+        rt.dc_party = 0;
+        rt.dc_given = false;
+        rt.dc_egg = false;
+        if (rt.friend_known){
+            //  What was walked since the save is lost with it.
+            rt.friend_records = rt.friend_at_save;
+        }
+        if (rt.shiny_unsaved){
+            env.log("The shiny Pokemon caught after the last save is lost with this reset.", COLOR_RED);
+            rt.shiny_unsaved = false;
+        }
+        rt.party_extras = rt.party_extras_at_save;
+        rt.party_order_final = rt.party_order_final_at_save;
+        //  A team member may have been training in front.
+        rt.battle.lead_type1 = rt.lead_type1;
+        rt.battle.lead_type2 = rt.lead_type2;
+        rt.battle.share_position = 0;
+        rt.battle.never_learn = false;
+        rt.memory.member_moves_known = false;
+        rt.memory.no_heal_items = false;
+        //  The team and the bag as the save has them.
+        rt.memory.team_down = rt.team_down_at_save;
+        for (int k = 0; k < 6; k++){
+            rt.memory.team_hp[k] = rt.team_hp_at_save[k];
+        }
+        rt.bag_revives = rt.bag_revives_at_save;
+        rt.bag_restores = rt.bag_restores_at_save;
+        rt.rods_in_bag = rt.rods_in_bag_at_save;
+        rt.trip_wins = rt.trip_wins_at_save;
+    };
+
+    //  A Twitch stream in which the chat may deviate (ClaudeGG_TwitchStream.h):
+    //  the chat is read on a thread of its own while the program runs. A
+    //  winner of the chat's vote is played at the end of a segment that was
+    //  saved, and the program then goes back to that save.
+    std::unique_ptr<ClaudeGG::Twitch::Stream> twitch;
+    if (TWITCH.enabled()){
+        twitch = std::make_unique<ClaudeGG::Twitch::Stream>(
+            env.logger(), TWITCH,
+            std::string(GAME_VERSION == GameVersion::LEAFGREEN ? "Pokemon LeafGreen" : "Pokemon FireRed") + ": AutoStory"
+        );
+    }
     size_t current_segment = first;
     size_t current_step = first_step;
     uint16_t failures = 0;
@@ -3345,6 +3426,26 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             }
             if (STOP_AFTER_CURRENT.should_stop()){
                 break;
+            }
+            //  The chat's deviation, where the game was saved at the end of
+            //  the segment that is through, and the next one starts from that
+            //  save: Claude plays it, then the save is loaded again, and the
+            //  path goes on from there. Not played where the last save is
+            //  elsewhere (it waits for the next segment).
+            if (twitch && twitch->waiting() && current_segment <= last &&
+                resume_segment == current_segment && resume_step == 0 && current_step == 0
+            ){
+                const ChatDeviationResult deviation = play_chat_deviation(env, context, *twitch, TWITCH);
+                twitch->returning(deviation.note);
+                if (deviation.played){
+                    env.log(
+                        "Twitch: back to the path. Soft resetting to the save at the start of " +
+                        segment_name(script.segments[current_segment]) + ".",
+                        COLOR_BLUE
+                    );
+                    reset_to_save();
+                }
+                twitch->deviation_ended();
             }
         }catch (OperationFailedException& e){
             take_resume();
@@ -3686,66 +3787,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 "continuing from " + script.segments[resume_segment].id + " step " + std::to_string(resume_step + 1) + ".",
                 COLOR_RED
             );
-            story_soft_reset(rt);
-            stats.resets++;
-            env.update_stats();
-            rt.facing = DPAD_NONE;
-            rt.arrived_by_warp = false;
-            rt.lead_fainted = false;
-            rt.caught = rt.caught_at_save;
-            if (rt.collection != nullptr){
-                //  The catches since the save are lost with it.
-                rt.collection->restore(rt.collection_at_save);
-            }
-            if (rt.boxes_known){
-                //  And what was changed in the boxes since.
-                rt.boxes = rt.boxes_at_save;
-            }
-            rt.out_box = -1;
-            rt.out_cell = -1;
-            rt.out_extra.clear();
-            rt.out_give.clear();
-            rt.out_now.clear();
-            rt.out_becomes.clear();
-            rt.out_goal = 0;
-            rt.out_friend = false;
-            rt.egg_box = -1;
-            rt.egg_cell = -1;
-            rt.egg_extra.clear();
-            rt.egg_party = 0;
-            rt.egg_hatched.clear();
-            rt.dc_baby.clear();
-            rt.dc_parents[0].clear();
-            rt.dc_parents[1].clear();
-            rt.dc_party = 0;
-            rt.dc_given = false;
-            rt.dc_egg = false;
-            if (rt.friend_known){
-                //  What was walked since the save is lost with it.
-                rt.friend_records = rt.friend_at_save;
-            }
-            if (rt.shiny_unsaved){
-                env.log("The shiny Pokemon caught after the last save is lost with this reset.", COLOR_RED);
-                rt.shiny_unsaved = false;
-            }
-            rt.party_extras = rt.party_extras_at_save;
-            rt.party_order_final = rt.party_order_final_at_save;
-            //  A team member may have been training in front.
-            rt.battle.lead_type1 = rt.lead_type1;
-            rt.battle.lead_type2 = rt.lead_type2;
-            rt.battle.share_position = 0;
-            rt.battle.never_learn = false;
-            rt.memory.member_moves_known = false;
-            rt.memory.no_heal_items = false;
-            //  The team and the bag as the save has them.
-            rt.memory.team_down = rt.team_down_at_save;
-            for (int k = 0; k < 6; k++){
-                rt.memory.team_hp[k] = rt.team_hp_at_save[k];
-            }
-            rt.bag_revives = rt.bag_revives_at_save;
-            rt.bag_restores = rt.bag_restores_at_save;
-            rt.rods_in_bag = rt.rods_in_bag_at_save;
-            rt.trip_wins = rt.trip_wins_at_save;
+            reset_to_save();
             current_segment = resume_segment;
             current_step = resume_step;
         }
