@@ -41,9 +41,13 @@ background:rgba(20,16,32,.82);box-shadow:0 6px 24px rgba(0,0,0,.35);border-left:
 #hint,#note{font-size:14px;opacity:.85;margin-top:8px}
 #thought{font-size:16px;font-style:italic;margin-top:8px;padding:6px 10px;border-radius:8px;background:rgba(255,255,255,.08);overflow-wrap:anywhere}
 #thought:empty{display:none}
+#alarm{display:none;margin:-14px -18px 10px;padding:10px 18px;border-radius:14px 14px 0 0;font-size:20px;font-weight:800;
+background:linear-gradient(90deg,#ff3d7f,#ffd23f,#3dd6ff);color:#1a1020;animation:flash .5s steps(2) infinite}
+#alarm.on{display:block}#alarm small{display:block;font-size:15px;font-weight:600}
+@keyframes flash{50%{filter:brightness(1.6) saturate(1.4)}}
 .hidden{display:none}
 </style></head><body>
-<div id="card"><div id="top"><span id="phase">Auto play</span><span id="timer"></span></div>
+<div id="card"><div id="alarm"><span id="alarmtext"></span><small id="alarmvotes"></small></div><div id="top"><span id="phase">Auto play</span><span id="timer"></span></div>
 <div id="title"></div><div id="by"></div><div id="thought"></div><ul id="choices"></ul><div id="note"></div><div id="hint"></div></div>
 <script>
 var state=null,got=0;
@@ -59,6 +63,11 @@ function show(){
   el("title").textContent=(p==="deviation"||p==="returning")?state.deviation:state.game;
   el("by").textContent=(p==="deviation"||p==="returning")&&state.deviation_by?"by "+state.deviation_by:"";
   el("thought").textContent=p==="deviation"&&state.thought?"\uD83D\uDCAD "+state.thought:"";
+  var al=el("alarm");al.className=state.alarm?"on":"";
+  if(state.alarm){
+    el("alarmtext").textContent="\u2728 SHINY ALARM: "+state.alarm_what+"!  "+clock(state.alarm_ms-(Date.now()-got));
+    el("alarmvotes").textContent="!go "+state.alarm_go+"   !ignore "+state.alarm_ignore;
+  }
   var list=el("choices");list.textContent="";
   if(p==="voting"){
     var most=1;state.choices.forEach(function(c){most=Math.max(most,c.votes);});
@@ -96,6 +105,7 @@ p{font-size:18px;line-height:1.4;margin:8px 0}code{background:rgba(255,255,255,.
 </style></head><body><div id="card">
 <p>&#x1F3AE; <b>You're in control!</b> This stream plays itself, but you can take over. Spot something special? Type <code>!detour &lt;idea&gt;</code>, for example <code>!detour catch that shiny</code>.</p>
 <p>&#x1F5F3; Chat votes, and Claude (AI) plays the winning idea live for up to <b>10 minutes</b> before the game carries on.</p>
+<p>&#x2728; <b>Shiny alarm:</b> when something special shows up, you get 30 seconds to vote <code>!go</code> (go for it) or <code>!ignore</code>.</p>
 <p>&#x1F4AD; Follow along with Claude's thoughts on screen, and check the <b>Hall of Fame</b> for the best (and worst) detours ever.</p>
 <p>&#x23F3; Cooldowns apply, mods can veto, and links or inappropriate ideas are ignored. Type <code>!help</code> for this message.</p>
 </div></body></html>
