@@ -1532,6 +1532,8 @@ file(GLOB LIBRARY_SOURCES
     Source/ClaudeGG/ClaudeGG_Mobile.h
     Source/ClaudeGG/ClaudeGG_Panel.cpp
     Source/ClaudeGG/ClaudeGG_Panel.h
+    Source/ClaudeGG/ClaudeGG_PiCard.cpp
+    Source/ClaudeGG/ClaudeGG_PiCard.h
     Source/ClaudeGG/ClaudeGG_PokemonGo.cpp
     Source/ClaudeGG/ClaudeGG_PokemonGo.h
     Source/ClaudeGG/ClaudeGG_PokemonGoBag.cpp
@@ -1546,6 +1548,8 @@ file(GLOB LIBRARY_SOURCES
     Source/ClaudeGG/ClaudeGG_PokemonGoCatch.cpp
     Source/ClaudeGG/ClaudeGG_PokemonGoCatch.h
     Source/ClaudeGG/ClaudeGG_PokemonGoCatchCheck.cpp
+    Source/ClaudeGG/ClaudeGG_PokemonGoChapter.cpp
+    Source/ClaudeGG/ClaudeGG_PokemonGoChapter.h
     Source/ClaudeGG/ClaudeGG_PokemonGoDaily.cpp
     Source/ClaudeGG/ClaudeGG_PokemonGoDaily.h
     Source/ClaudeGG/ClaudeGG_PokemonGoDailyCheck.cpp
@@ -1567,6 +1571,12 @@ file(GLOB LIBRARY_SOURCES
     Source/ClaudeGG/ClaudeGG_PokemonGoRocketFight.h
     Source/ClaudeGG/ClaudeGG_PokemonGoNav.cpp
     Source/ClaudeGG/ClaudeGG_PokemonGoNav.h
+    Source/ClaudeGG/ClaudeGG_PokemonGoLayout.cpp
+    Source/ClaudeGG/ClaudeGG_PokemonGoLayout.h
+    Source/ClaudeGG/ClaudeGG_PokemonGoLayoutCheck.cpp
+    Source/ClaudeGG/ClaudeGG_PokemonGoLock.cpp
+    Source/ClaudeGG/ClaudeGG_PokemonGoLock.h
+    Source/ClaudeGG/ClaudeGG_PokemonGoLockCheck.cpp
     Source/ClaudeGG/ClaudeGG_PokemonGoLoop.cpp
     Source/ClaudeGG/ClaudeGG_PokemonGoLoop.h
     Source/ClaudeGG/ClaudeGG_PokemonGoLoopCheck.cpp
