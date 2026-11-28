@@ -800,6 +800,77 @@ std::string status_text(const StreamStatus& status){
 
 
 //  ---------------------------------------------------------------------
+//  The hall of fame
+//  ---------------------------------------------------------------------
+
+std::vector<DetourRecord> best_detours(const std::vector<DetourRecord>& records, size_t count){
+    std::vector<DetourRecord> out;
+    for (const DetourRecord& record : records){
+        if (record.reached){
+            out.push_back(record);
+        }
+    }
+    std::stable_sort(out.begin(), out.end(), [](const DetourRecord& a, const DetourRecord& b){
+        if (a.used_ms != b.used_ms){
+            return a.used_ms < b.used_ms;
+        }
+        return a.votes > b.votes;
+    });
+    if (out.size() > count){
+        out.resize(count);
+    }
+    return out;
+}
+
+std::vector<DetourRecord> worst_detours(const std::vector<DetourRecord>& records, size_t count){
+    std::vector<DetourRecord> out;
+    for (const DetourRecord& record : records){
+        if (!record.reached){
+            out.push_back(record);
+        }
+    }
+    std::stable_sort(out.begin(), out.end(), [](const DetourRecord& a, const DetourRecord& b){
+        if (a.votes != b.votes){
+            return a.votes > b.votes;
+        }
+        return a.timed_out && !b.timed_out;
+    });
+    if (out.size() > count){
+        out.resize(count);
+    }
+    return out;
+}
+
+namespace{
+std::string records_json(const std::vector<DetourRecord>& records){
+    std::string out = "[";
+    for (size_t index = 0; index < records.size(); index++){
+        const DetourRecord& record = records[index];
+        out += index == 0 ? "{" : ",{";
+        out += "\"idea\":\"" + json_escaped(record.idea) + "\"";
+        out += ",\"by\":\"" + json_escaped(record.by) + "\"";
+        out += ",\"votes\":" + std::to_string(record.votes);
+        out += std::string(",\"reached\":") + (record.reached ? "true" : "false");
+        out += std::string(",\"timed_out\":") + (record.timed_out ? "true" : "false");
+        out += std::string(",\"stopped\":") + (record.stopped ? "true" : "false");
+        out += ",\"used_ms\":" + std::to_string(record.used_ms);
+        out += ",\"when\":" + std::to_string(record.when);
+        out += "}";
+    }
+    return out + "]";
+}
+}
+
+std::string hall_json(const std::vector<DetourRecord>& records, size_t count){
+    return
+        "{\"detours\":" + std::to_string(records.size()) +
+        ",\"best\":" + records_json(best_detours(records, count)) +
+        ",\"worst\":" + records_json(worst_detours(records, count)) + "}";
+}
+
+
+
+//  ---------------------------------------------------------------------
 //  Tests
 //  ---------------------------------------------------------------------
 
@@ -993,6 +1064,34 @@ std::string twitch_test_failures(){
         check(status_text(status).find("0:05 left") != std::string::npos, "text: " + status_text(status));
         check(json.find("\"thought\":\"I see tall grass to the north.\"") != std::string::npos, "json thought");
         check(status_text(status).find("Claude: I see tall grass") != std::string::npos, "text thought");
+    }
+
+    //  The hall of fame.
+    {
+        std::vector<DetourRecord> records;
+        const auto add = [&](const char* idea, bool reached, int64_t used, size_t votes, bool timed_out){
+            DetourRecord record;
+            record.idea = idea;
+            record.by = "x";
+            record.reached = reached;
+            record.used_ms = used;
+            record.votes = votes;
+            record.timed_out = timed_out;
+            records.push_back(record);
+        };
+        add("slow win", true, 500000, 3, false);
+        add("fast win", true, 60000, 1, false);
+        add("fast win, more votes", true, 60000, 4, false);
+        add("ran out", false, 600000, 5, true);
+        add("vetoed", false, 30000, 5, false);
+        add("nobody wanted it", false, 100000, 1, true);
+        const std::vector<DetourRecord> best = best_detours(records, 2);
+        check(best.size() == 2 && best[0].idea == "fast win, more votes" && best[1].idea == "fast win", "the best");
+        const std::vector<DetourRecord> worst = worst_detours(records, 5);
+        check(worst.size() == 3 && worst[0].idea == "ran out" && worst[1].idea == "vetoed", "the worst");
+        const std::string json = hall_json(records, 3);
+        check(json.find("\"detours\":6") != std::string::npos, "the count");
+        check(json.find("\"best\":[{\"idea\":\"fast win, more votes\"") != std::string::npos, "hall json: " + json);
     }
 
     return failures;

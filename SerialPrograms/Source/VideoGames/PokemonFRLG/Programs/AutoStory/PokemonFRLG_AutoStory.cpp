@@ -3436,6 +3436,9 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 resume_segment == current_segment && resume_step == 0 && current_step == 0
             ){
                 const ChatDeviationResult deviation = play_chat_deviation(env, context, *twitch, TWITCH);
+                if (deviation.played){
+                    twitch->record(deviation.reached, deviation.timed_out, deviation.stopped);
+                }
                 twitch->returning(deviation.note);
                 if (deviation.played){
                     env.log(

@@ -240,6 +240,26 @@ std::string status_text(const StreamStatus& status);
 std::string json_escaped(const std::string& text);
 
 
+//  The hall of fame: every detour that was played, the best and the worst.
+struct DetourRecord{
+    std::string idea;
+    std::string by;
+    size_t votes = 0;
+    bool reached = false;       //  Claude said it was done
+    bool timed_out = false;     //  the time ran out
+    bool stopped = false;       //  a moderator ended it
+    int64_t used_ms = 0;
+    int64_t when = 0;           //  seconds since 1970
+};
+//  The best: reached, the fastest first (more votes first at the same time).
+//  The worst: not reached, the ones the chat wanted most first, a detour that
+//  ran out of time before one a moderator ended. At most "count" each.
+std::vector<DetourRecord> best_detours(const std::vector<DetourRecord>& records, size_t count);
+std::vector<DetourRecord> worst_detours(const std::vector<DetourRecord>& records, size_t count);
+//  {"detours":12,"best":[...],"worst":[...]} for the page of the hall.
+std::string hall_json(const std::vector<DetourRecord>& records, size_t count);
+
+
 //  The checks of this file: empty if all is well, else a line for each that
 //  failed. (Also the unit test "ClaudeGG::Twitch".)
 std::string twitch_test_failures();
