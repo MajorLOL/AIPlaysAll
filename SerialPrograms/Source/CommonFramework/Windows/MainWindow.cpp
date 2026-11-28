@@ -44,6 +44,7 @@
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "CommonFramework/Windows/DpiScaler.h"
 #include "ClaudeGG/ClaudeGG_About.h"
+#include "ClaudeGG/ClaudeGG_Watch.h"
 #include "ClaudeGG/ClaudeGG_ConsoleGuide.h"
 #include "ClaudeGG/ClaudeGG_Embed.h"
 #include "ClaudeGG/ClaudeGG_Home.h"
@@ -1058,6 +1059,10 @@ void MainWindow::make_app_view(bool test){
         update_busy_text();
     });
     controllers->start();
+    //  ClaudeGG: the watch page in the browser, if it is turned on.
+    if (!test){
+        ClaudeGG::start_watch_service();
+    }
     //  As it was left the last time.
     if (!test && GlobalSettings::instance().KEEP_SCREEN_ON){
         m_sleep_scope.reset(new SleepSuppressScope(SleepSuppress::SCREEN_ON));

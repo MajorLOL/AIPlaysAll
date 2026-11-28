@@ -2546,5 +2546,16 @@
  "Ran the self-test": "Draaide de zelftest",
  "Checking the setup...": "De opstelling wordt gecontroleerd...",
  "<b>Self-test.</b> Checks each part of your setup (the capture card, the board, the timing, the API key, the Raspberry Pi and the phone, the downloads, the updates) and says what to do when one does not work. It also runs a while after each start, and only speaks up when something broke. Claude can run it too.": "<b>Zelftest.</b> Controleert elk onderdeel van je opstelling (de capturekaart, het bord, de timing, de API-sleutel, de Raspberry Pi en de telefoon, de downloads, de updates) en zegt wat je moet doen als er een niet werkt. Hij draait ook even na elke start, en meldt zich alleen als er iets kapot ging. Claude kan hem ook draaien.",
- "Run the self-test": "Draai de zelftest"
+ "Run the self-test": "Draai de zelftest",
+ "<b>Watch page in the browser:</b><br>A page with the picture of each console, the log and a Stop button of the programs that run. Its address, with the token, is in the log when it starts: http://127.0.0.1:port/?t=token.": "<b>Kijkpagina in de browser:</b><br>Een pagina met het beeld van elke console, de log en een Stop-knop van de programma's die draaien. Het adres, met de token, staat in de log zodra hij start: http://127.0.0.1:poort/?t=token.",
+ "<b>Watch page, also on the home network:</b><br>Lets a phone or another computer on the home network open the watch page, with this computer's address instead of 127.0.0.1. Anyone with the token can then stop a program: only on a network you trust.": "<b>Kijkpagina, ook op het thuisnetwerk:</b><br>Laat een telefoon of een andere computer op het thuisnetwerk de kijkpagina openen, met het adres van deze computer in plaats van 127.0.0.1. Iedereen met de token kan dan een programma stoppen: alleen op een netwerk dat je vertrouwt.",
+ "<b>Watch page, port:</b>": "<b>Kijkpagina, poort:</b>",
+ "<b>Watch page, token:</b><br>The password in the page's address. Made when the page is first turned on; empty it for a new one.": "<b>Kijkpagina, token:</b><br>Het wachtwoord in het adres van de pagina. Wordt gemaakt als de pagina voor het eerst aangaat; maak hem leeg voor een nieuwe.",
+ "Claude GG: watch": "Claude GG: meekijken",
+ "No program is open.": "Er is geen programma open.",
+ "Stopping...": "Bezig met stoppen...",
+ "Claude GG does not answer. Is it still open?": "Claude GG antwoordt niet. Is het nog open?",
+ "running": "draait",
+ "stopped": "gestopt",
+ "not ready": "niet klaar"
 }

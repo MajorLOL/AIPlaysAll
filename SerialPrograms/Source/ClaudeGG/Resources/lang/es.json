@@ -2547,5 +2547,16 @@
  "Ran the self-test": "Ejecutó la autoprueba",
  "Checking the setup...": "Comprobando el montaje...",
  "<b>Self-test.</b> Checks each part of your setup (the capture card, the board, the timing, the API key, the Raspberry Pi and the phone, the downloads, the updates) and says what to do when one does not work. It also runs a while after each start, and only speaks up when something broke. Claude can run it too.": "<b>Autoprueba.</b> Comprueba cada parte de tu montaje (la capturadora, la placa, el timing, la clave API, la Raspberry Pi y el teléfono, las descargas, las actualizaciones) y dice qué hacer cuando una no funciona. También se ejecuta un rato después de cada inicio, y solo avisa cuando algo se ha roto. Claude también puede ejecutarla.",
- "Run the self-test": "Ejecutar la autoprueba"
+ "Run the self-test": "Ejecutar la autoprueba",
+ "<b>Watch page in the browser:</b><br>A page with the picture of each console, the log and a Stop button of the programs that run. Its address, with the token, is in the log when it starts: http://127.0.0.1:port/?t=token.": "<b>Página de seguimiento en el navegador:</b><br>Una página con la imagen de cada consola, el registro y un botón Detener de los programas en marcha. Su dirección, con el token, aparece en el registro al iniciarse: http://127.0.0.1:puerto/?t=token.",
+ "<b>Watch page, also on the home network:</b><br>Lets a phone or another computer on the home network open the watch page, with this computer's address instead of 127.0.0.1. Anyone with the token can then stop a program: only on a network you trust.": "<b>Página de seguimiento, también en la red doméstica:</b><br>Permite que un teléfono u otro ordenador de la red doméstica abra la página de seguimiento, con la dirección de este ordenador en lugar de 127.0.0.1. Cualquiera con el token puede entonces detener un programa: solo en una red de confianza.",
+ "<b>Watch page, port:</b>": "<b>Página de seguimiento, puerto:</b>",
+ "<b>Watch page, token:</b><br>The password in the page's address. Made when the page is first turned on; empty it for a new one.": "<b>Página de seguimiento, token:</b><br>La contraseña en la dirección de la página. Se crea la primera vez que se activa la página; vacíalo para obtener uno nuevo.",
+ "Claude GG: watch": "Claude GG: seguimiento",
+ "No program is open.": "No hay ningún programa abierto.",
+ "Stopping...": "Deteniendo...",
+ "Claude GG does not answer. Is it still open?": "Claude GG no responde. ¿Sigue abierto?",
+ "running": "en marcha",
+ "stopped": "detenido",
+ "not ready": "no está listo"
 }
