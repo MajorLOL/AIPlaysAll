@@ -295,6 +295,35 @@ bool set_mobile_token(const QString& token, QString& error){
     return store.set(Assistant::Secret::MOBILE_TOKEN, token, error);
 }
 
+QString mobile_advice(const QString& error){
+    const QString e = error.toLower();
+    if (e.contains("permissions")){
+        return tr_ui("What to do: the Pi may not use the phone over USB yet. Unplug the phone and plug it in again: agent 0.2.7 and later fix this by themselves. An older agent: put the SD card in this computer, prepare it in Claude GG with 'only add the settings' ticked, and start the Pi with it again (it updates itself).");
+    }
+    if (e.contains("unauthorized")){
+        return tr_ui("What to do: look at the phone and tap Allow on 'Allow USB debugging?' (tick 'Always allow from this computer'). No question? Unplug the phone and plug it in again.");
+    }
+    if (e.contains("no devices") || e.contains("device not found") || (e.contains("not found") && e.contains("device"))){
+        return tr_ui("What to do: plug the phone into the Raspberry Pi with a USB cable that carries data, and turn on USB debugging in the Developer options of the phone.");
+    }
+    if (e.contains("offline")){
+        return tr_ui("What to do: unplug the phone and plug it in again, and unlock its screen.");
+    }
+    if (e.contains("401") || e.contains("token")){
+        return tr_ui("What to do: the token is wrong. Use the token that Claude GG put on the SD card (it is filled in after the card), or the one the installer printed.");
+    }
+    if (e.contains("host not found") || e.contains("not found")){
+        return tr_ui("What to do: the name of the Pi is not found on the network. Is the Pi on and on the same network as this computer? Look it up in the list of devices of your router and type its IP address instead.");
+    }
+    if (e.contains("cannot reach") || e.contains("timed out") || e.contains("refused") || e.contains("in time")){
+        return tr_ui("What to do: just after its first start the Pi needs 10 to 15 minutes before it answers. Still nothing after that? Check the Wi-Fi name and password of the SD card (or use a network cable), and read claudegg/install.log on the SD card.");
+    }
+    if (e.contains("adb")){
+        return tr_ui("What to do: check that the phone is plugged into the Pi, unlocked, with USB debugging on.");
+    }
+    return QString();
+}
+
 bool check_mobile(const QString& host, int port, const QString& token, QString& message){
     if (host.trimmed().isEmpty()){
         message = tr_ui("Type the address of the Raspberry Pi first.");
@@ -309,6 +338,10 @@ bool check_mobile(const QString& host, int port, const QString& token, QString& 
     QString error;
     if (!agent.ping(&error)){
         message = tr_ui("No answer: %1.").arg(error);
+        const QString advice = mobile_advice(error);
+        if (!advice.isEmpty()){
+            message += "\n" + advice;
+        }
         return false;
     }
     if (token.trimmed().isEmpty()){
@@ -318,6 +351,10 @@ bool check_mobile(const QString& host, int port, const QString& token, QString& 
     MobileInfo info;
     if (!agent.info(info, &error)){
         message = tr_ui("The agent is there, but %1.").arg(error);
+        const QString advice = mobile_advice(error);
+        if (!advice.isEmpty()){
+            message += "\n" + advice;
+        }
         return false;
     }
     QString phone = info.model.isEmpty() ? tr_ui("a phone") : info.model;

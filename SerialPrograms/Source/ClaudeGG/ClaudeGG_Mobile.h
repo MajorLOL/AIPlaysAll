@@ -273,6 +273,8 @@ bool set_mobile_token(const QString& token, QString& error);
 //  most, and says in one line what it found ("Connected to Pixel 8, Android
 //  14, 1080 x 2400.") or why not, in plain words. True when it works. Does
 //  not touch the phone.
+//  What to do about an error of the agent or the connection, in plain words (empty: nothing to say).
+QString mobile_advice(const QString& error);
 bool check_mobile(const QString& host, int port, const QString& token, QString& message);
 
 //  The test of the build: starts the agent of Mobile/agent with a phone that is

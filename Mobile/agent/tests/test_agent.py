@@ -1245,6 +1245,69 @@ class AgentFailTest(unittest.TestCase):
         self.assertEqual(status, 502)
 
 
+class UsbRepairTest(unittest.TestCase):
+    """adb without permission for the phone: the agent puts the udev rule in place itself and tries once more."""
+
+    def test_the_command_is_tried_again_after_the_repair(self):
+        with tempfile.TemporaryDirectory() as folder:
+            state = os.path.join(folder, "repaired")
+            script = os.path.join(folder, "adb.py")
+            with open(script, "w") as handle:
+                handle.write("import os, sys\n"
+                             "if not os.path.exists(%r):\n"
+                             "    sys.stderr.write('adb: insufficient permissions for device: missing udev rules?')\n"
+                             "    sys.exit(1)\n"
+                             "print('Pixel')\n" % state)
+            adb = agent.Adb([sys.executable, script])
+            calls = []
+
+            def repair():
+                calls.append(1)
+                open(state, "w").close()
+                return True
+            adb.repair = repair
+            self.assertEqual(adb.run("shell", "getprop").strip(), "Pixel")
+            self.assertEqual(len(calls), 1)
+
+    def test_no_repair_no_retry(self):
+        with tempfile.TemporaryDirectory() as folder:
+            script = os.path.join(folder, "adb.py")
+            with open(script, "w") as handle:
+                handle.write("import sys\nsys.stderr.write('no permissions (user in plugdev group)')\nsys.exit(1)\n")
+            adb = agent.Adb([sys.executable, script])
+            adb.repair = lambda: False
+            with self.assertRaises(agent.AgentError) as caught:
+                adb.run("devices")
+            self.assertIn("permissions", caught.exception.message)
+
+    @unittest.skipUnless(os.name == "posix", "needs a shell")
+    def test_the_repair_writes_the_rule_and_starts_adb_again(self):
+        with tempfile.TemporaryDirectory() as folder:
+            log = os.path.join(folder, "log")
+            tool = os.path.join(folder, "tool.py")
+            with open(tool, "w") as handle:
+                handle.write("import sys\ndata = sys.stdin.read() if 'tee' in sys.argv else ''\n"
+                             "open(%r, 'a').write(' '.join(sys.argv[1:]) + '|' + data + '\\n')\n" % log)
+            now = [100.0]
+            repair = agent.UsbRepair(adb_command=[sys.executable, tool, "adb"], sudo=[sys.executable, tool, "sudo"],
+                                     rule_file="/rules/51.rules", clock=lambda: now[0])
+            self.assertTrue(repair())
+            with open(log) as handle:
+                lines = handle.read().splitlines()
+            self.assertTrue(lines[0].startswith("sudo tee /rules/51.rules|SUBSYSTEM==\"usb\""), lines[0])
+            self.assertIn('ENV{ID_USB_INTERFACES}=="*:ff4201:*"', lines[0])
+            self.assertIn("sudo udevadm control --reload-rules|", lines)
+            self.assertIn("adb kill-server|", lines)
+            self.assertIn("adb start-server|", lines)
+            self.assertFalse(repair(), "not again within a minute")
+            now[0] += 61
+            self.assertTrue(repair())
+
+    def test_the_installer_writes_the_same_rule(self):
+        with open(os.path.join(os.path.dirname(HERE), "install-agent.sh"), encoding="utf-8") as handle:
+            self.assertIn(agent.UDEV_RULE.strip(), handle.read())
+
+
 class InstallerTest(unittest.TestCase):
     """install-agent.sh: the rule for sudo must be for what the agent runs, and nothing else."""
 

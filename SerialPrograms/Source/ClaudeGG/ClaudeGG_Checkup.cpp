@@ -70,7 +70,7 @@ namespace{
 
 //  The newest agent of Mobile/agent (its VERSION). An older one works, but
 //  without what came after it.
-const char* const NEWEST_AGENT = "0.2.6";
+const char* const NEWEST_AGENT = "0.2.7";
 
 //  The files of Claude's panel (as Assistant_Service.cpp names them).
 const char* const ASSISTANT_KEYS_FILE = "ClaudeGG-Assistant-Keys.json";
@@ -1149,6 +1149,16 @@ int checkup_tests(QStringList& report){
     check(older_version("0.2.4", "0.2.6") && !older_version("0.2.6", "0.2.6") && !older_version("0.3", "0.2.6") &&
         older_version("0.2", "0.2.1"), "the versions of the agent in their order");
     check(private_paths(QDir::homePath() + "/ClaudeGG") == "~/ClaudeGG" || QDir::homePath().size() <= 3, "the home folder as ~");
+    //  What the test of the connection says to do, for the errors of the agent and of the network.
+    check(mobile_advice("adb: insufficient permissions for device: missing udev rules? user is in the plugdev group").contains("Unplug the phone"),
+        "no USB permission: plug the phone in again");
+    check(mobile_advice("adb: device unauthorized.").contains("Allow"), "unauthorized: allow it on the phone");
+    check(mobile_advice("adb: no devices/emulators found").contains("USB debugging"), "no phone: plug it in, USB debugging");
+    check(mobile_advice("cannot reach the Raspberry Pi at claudegg.local:8765 (Socket operation timed out)").contains("10 to 15 minutes"),
+        "no answer: wait for the first start, then the Wi-Fi");
+    check(mobile_advice("cannot reach the Raspberry Pi at pi.local:8765 (Host not found)").contains("IP address"), "a name that is not found: the IP address");
+    check(mobile_advice("the agent says 401: the token is missing or wrong").contains("token"), "a wrong token");
+    check(mobile_advice("something else").isEmpty(), "nothing to say about the rest");
 
     CheckupReport report_a;
     report_a.build = "0.2.0.99";
