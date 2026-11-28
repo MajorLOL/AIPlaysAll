@@ -400,6 +400,12 @@ public:
     }
     //  A button, a row ... of the page was pressed.
     virtual void activate(Canvas& canvas, const QString& id) = 0;
+    //  The same, pressed twice quickly (after activate() for the first
+    //  press). Nothing more, unless the page does more.
+    virtual void double_activate(Canvas& canvas, const QString& id){
+        (void)canvas;
+        (void)id;
+    }
     //  The mouse is over this one (empty: over nothing).
     virtual void hover(Canvas& canvas, const QString& id){
         (void)canvas;
@@ -651,19 +657,35 @@ public:
             m_app.mobile_kept(host, port, token);
         }
     }
-    //  Where Claude's panel begins, in the places of the 1920 x 1080 screen
-    //  (the right end of the screen when it is not shown).
+    //  Where Claude's panel begins, in the places of the 1920 x 1080 screen.
+    //  The panel takes its own room at the right of the window (the screen
+    //  is drawn left of it, see view_width()), so that is the right end of
+    //  the screen.
     double app_right_edge() const{
+        return DW;
+    }
+    //  How wide Claude's panel is now (0: not shown), and the room left of it,
+    //  where the screen is drawn.
+    int claude_width() const{
         if (!m_claude_shown || m_claude == nullptr){
-            return DW;
+            return 0;
         }
-        const double scale = window_scale();
-        return (m_claude->x() - (width() - DW * scale) / 2.0) / scale;
+        const int most = std::max(CLAUDE_MIN_WIDTH, width() * 6 / 10);
+        return std::clamp(m_claude_width, CLAUDE_MIN_WIDTH, most);
+    }
+    double view_width() const{
+        return std::max(1.0, (double)(width() - claude_width()));
     }
     //  The program that was open is closed: where the way back goes.
     void leave_host(int game);
-    //  Opens a program of a game on its own page (the main window makes it).
-    void open_program_page(int game, const QString& program);
+    //  Opens a program of a game on its own page (the main window makes it);
+    //  "run": and starts it.
+    void open_program_page(int game, const QString& program, bool run = false);
+    //  The program that is picked next is also started when it is open (it
+    //  was double-clicked).
+    void set_run_after_open(bool run){
+        m_run_after_open = run;
+    }
 
     //  AppView
     virtual QWidget* widget() override{
@@ -736,6 +758,13 @@ public:
     }
     virtual void set_claude(QWidget* panel) override;
     virtual void show_claude(bool show) override;
+    virtual void set_claude_width(int width) override;
+    int claude_width_wanted() const{
+        return m_claude_width;
+    }
+    //  The grip at the left edge of Claude's panel was moved to this place of
+    //  the window (done: it was let go).
+    void drag_claude_edge(int x, bool done);
     virtual void show_tour() override;
     virtual QString tour_state() const override;
     virtual bool claude_shown() const override{
@@ -831,7 +860,7 @@ public:
     //  whether the page is on the screen as a whole (not fading in or out).
     QRect window_rect(const QRectF& design) const{
         const double scale = window_scale();
-        const QPointF offset((width() - DW * scale) / 2.0, (height() - DH * scale) / 2.0);
+        const QPointF offset((view_width() - DW * scale) / 2.0, (height() - DH * scale) / 2.0);
         return QRect(
             (int)std::lround(offset.x() + design.left() * scale),
             (int)std::lround(offset.y() + design.top() * scale),
@@ -840,7 +869,7 @@ public:
         );
     }
     double window_scale() const{
-        return std::min(width() / DW, height() / DH);
+        return std::min(view_width() / DW, height() / DH);
     }
     //  The whole window in the places of the 1920 x 1080 screen (more than it
     //  when the window is not 16:9): what a page that fills the window, the
@@ -848,9 +877,9 @@ public:
     QRectF screen_rect() const{
         const double scale = window_scale();
         return QRectF(
-            -(width() - DW * scale) / 2.0 / scale,
+            -(view_width() - DW * scale) / 2.0 / scale,
             -(height() - DH * scale) / 2.0 / scale,
-            width() / scale,
+            view_width() / scale,
             height() / scale
         );
     }
@@ -1025,6 +1054,8 @@ public:
     }
     //  Presses it as a click on its middle would; false when it is not there.
     virtual bool click(const QString& id) override;
+    //  For the tests: as if this place were clicked twice quickly.
+    bool double_click(const QString& id);
     //  Moves the mouse over it.
     bool move_to(const QString& id);
     void press_key(int key, Qt::KeyboardModifiers modifiers = Qt::NoModifier, const QString& text = QString());
@@ -1049,6 +1080,7 @@ protected:
     virtual void mouseMoveEvent(QMouseEvent* event) override;
     virtual void mousePressEvent(QMouseEvent* event) override;
     virtual void mouseReleaseEvent(QMouseEvent* event) override;
+    virtual void mouseDoubleClickEvent(QMouseEvent* event) override;
     virtual void keyPressEvent(QKeyEvent* event) override;
     virtual void wheelEvent(QWheelEvent* event) override;
     virtual void closeEvent(QCloseEvent* event) override;
@@ -1214,6 +1246,11 @@ private:
     QString m_app_error;
     QPointer<QWidget> m_claude;
     bool m_claude_shown = false;
+    bool m_run_after_open = false;
+    //  How wide the user made it (with the grip at its left edge), and the grip.
+    static constexpr int CLAUDE_MIN_WIDTH = 340;
+    int m_claude_width = 430;
+    QWidget* m_claude_grip = nullptr;
     QString m_resume_game;
     QString m_resume_program;
 };
@@ -5753,6 +5790,20 @@ public:
         }
     }
 
+    //  A program double-clicked: it is opened and started right away (in the
+    //  main window; in the setup it is the program to open).
+    virtual void double_activate(Canvas& canvas, const QString& id) override{
+        if (!id.startsWith("prog:")){
+            return;
+        }
+        select(id.mid(5).toInt());
+        if (selected_program() == nullptr){
+            return;
+        }
+        canvas.set_run_after_open(true);
+        start(canvas);
+    }
+
     virtual bool key(Canvas& canvas, QKeyEvent& event) override{
         m_keys_seen++;
         m_idle = 0;
@@ -7381,7 +7432,10 @@ private:
         const double start_w = button_width(start_text, ButtonKind::PRIMARY);
         const QFont hint = ui_font(21, 500);
         const double room = 1780 - start_w - 40 - x;
-        const QString line = T("Type to search · Up/Down to choose · Enter to start");
+        //  (In the main window a double-click also starts the program.)
+        const QString line = m_canvas->app_mode()
+            ? T("Type to search · Up/Down to choose · Enter to open · Double-click to start")
+            : T("Type to search · Up/Down to choose · Enter to start");
         draw_text_cy(painter, QFontMetricsF(hint).elidedText(line, Qt::ElideRight, room), x, 982, hint, white(0.42 * a));
         draw_button(canvas, painter, "start", start_text, 1780 - start_w, 950, ButtonKind::PRIMARY, a, m_selected >= 0);
     }
@@ -10367,6 +10421,8 @@ void Canvas::finish(){
         //  program to open (a game without programs has nothing to open).
         const QString game_name = m_result.game;
         const QString program = m_result.program;
+        const bool run = m_run_after_open;
+        m_run_after_open = false;
         m_result.game.clear();
         m_result.program.clear();
         if (m_video_open){
@@ -10379,7 +10435,7 @@ void Canvas::finish(){
             }
         }
         if (index >= 0 && !program.isEmpty()){
-            open_program_page(index, program);
+            open_program_page(index, program, run);
         }
         return;
     }
@@ -10703,8 +10759,9 @@ void Canvas::paintEvent(QPaintEvent*){
         paint_background(painter);
     }
 
-    m_scale = std::min(width() / DW, height() / DH);
-    m_offset = QPointF((width() - DW * m_scale) / 2.0, (height() - DH * m_scale) / 2.0);
+    //  Left of Claude's panel when it is shown: the panel takes its own room.
+    m_scale = window_scale();
+    m_offset = QPointF((view_width() - DW * m_scale) / 2.0, (height() - DH * m_scale) / 2.0);
     painter.translate(m_offset);
     painter.scale(m_scale, m_scale);
 
@@ -10846,6 +10903,34 @@ void Canvas::mouseReleaseEvent(QMouseEvent* event){
         }
         dispatch(id);
     }
+}
+
+//  Twice quickly: the first press was a click (mouseReleaseEvent()); the page
+//  may do more with the second (the programs: start the program).
+void Canvas::mouseDoubleClickEvent(QMouseEvent* event){
+    if (event->button() != Qt::LeftButton || m_intro == IntroState::FILM || m_holding || m_releasing){
+        return;
+    }
+    const Hit* hit = find_hit(to_design(event->position()));
+    if (hit == nullptr || !hit->enabled || m_page == nullptr || m_pending){
+        mousePressEvent(event);
+        return;
+    }
+    m_pressed.clear();
+    m_page->double_activate(*this, hit->id);
+    update();
+}
+
+bool Canvas::double_click(const QString& id){
+    if (!click(id)){
+        return false;
+    }
+    if (m_page == nullptr || m_pending || !has_hit(id)){
+        return false;
+    }
+    m_page->double_activate(*this, id);
+    update();
+    return true;
 }
 
 void Canvas::move_focus(int direction){
@@ -11449,8 +11534,8 @@ void Canvas::leave_host(int game){
     }
 }
 
-void Canvas::open_program_page(int game, const QString& program){
-    queue_page([this, game, program]() -> std::unique_ptr<Page>{
+void Canvas::open_program_page(int game, const QString& program, bool run){
+    queue_page([this, game, program, run]() -> std::unique_ptr<Page>{
         //  The window makes the program now, and answers with host().
         m_opening = true;
         m_hosted.reset();
@@ -11462,6 +11547,9 @@ void Canvas::open_program_page(int game, const QString& program){
         }
         m_opening = false;
         if (opened && m_hosted != nullptr){
+            if (run && m_app.start_program){
+                m_app.start_program();
+            }
             return std::move(m_hosted);
         }
         m_hosted.reset();
@@ -11501,13 +11589,68 @@ void Canvas::unhost(QWidget* content){
     content->setParent(nullptr);
 }
 
+namespace{
+//  The thin strip at the left edge of Claude's panel: dragged, it makes the
+//  panel wider or narrower.
+class ClaudeGrip : public QWidget{
+public:
+    ClaudeGrip(Canvas& canvas)
+        : QWidget(&canvas)
+        , m_canvas(canvas)
+    {
+        setCursor(Qt::SizeHorCursor);
+        setToolTip(tr_ui("Drag to make Claude's panel wider or narrower"));
+        hide();
+    }
+
+protected:
+    virtual void paintEvent(QPaintEvent*) override{
+        QPainter painter(this);
+        const QColor line = m_dragging || underMouse() ? QColor(217, 119, 87) : QColor(255, 255, 255, 40);
+        painter.fillRect(QRect(width() / 2, 0, 1, height()), line);
+    }
+    virtual void enterEvent(QEnterEvent*) override{
+        update();
+    }
+    virtual void leaveEvent(QEvent*) override{
+        update();
+    }
+    virtual void mousePressEvent(QMouseEvent* event) override{
+        if (event->button() == Qt::LeftButton){
+            m_dragging = true;
+            update();
+        }
+    }
+    virtual void mouseMoveEvent(QMouseEvent* event) override{
+        if (m_dragging){
+            m_canvas.drag_claude_edge(mapTo(&m_canvas, event->position().toPoint()).x(), false);
+        }
+    }
+    virtual void mouseReleaseEvent(QMouseEvent* event) override{
+        if (m_dragging && event->button() == Qt::LeftButton){
+            m_dragging = false;
+            m_canvas.drag_claude_edge(mapTo(&m_canvas, event->position().toPoint()).x(), true);
+            update();
+        }
+    }
+
+private:
+    Canvas& m_canvas;
+    bool m_dragging = false;
+};
+}
+
 void Canvas::set_claude(QWidget* panel){
     m_claude = panel;
     if (panel != nullptr){
         panel->setParent(this);
         panel->hide();
     }
+    if (m_claude_grip == nullptr){
+        m_claude_grip = new ClaudeGrip(*this);
+    }
     m_claude_shown = false;
+    place_claude();
 }
 
 void Canvas::show_claude(bool show){
@@ -11516,21 +11659,50 @@ void Canvas::show_claude(bool show){
     update();
 }
 
-//  Claude's panel is over the right of the screen.
+void Canvas::set_claude_width(int width){
+    m_claude_width = std::max(CLAUDE_MIN_WIDTH, width);
+    place_claude();
+    update();
+}
+
+void Canvas::drag_claude_edge(int x, bool done){
+    m_claude_width = std::clamp(width() - x, CLAUDE_MIN_WIDTH, std::max(CLAUDE_MIN_WIDTH, width() * 6 / 10));
+    place_claude();
+    update();
+    if (done && m_app.claude_width_changed){
+        m_app.claude_width_changed(m_claude_width);
+    }
+}
+
+//  Claude's panel is at the right of the window, in room of its own: the
+//  screen is drawn left of it (view_width()), so that nothing of the page is
+//  under it.
 void Canvas::place_claude(){
     if (m_claude == nullptr){
+        if (m_claude_grip != nullptr){
+            m_claude_grip->hide();
+        }
         return;
     }
     if (!m_claude_shown){
         if (!m_claude->isHidden()){
             m_claude->hide();
         }
+        if (m_claude_grip != nullptr){
+            m_claude_grip->hide();
+        }
         return;
     }
-    const int panel_width = std::max(380, std::min(640, (int)std::lround(width() * 0.34)));
-    m_claude->setGeometry(width() - panel_width, 0, panel_width, height());
+    const int panel_width = claude_width();
+    const int left = width() - panel_width;
+    m_claude->setGeometry(left, 0, panel_width, height());
     m_claude->raise();
     m_claude->show();
+    if (m_claude_grip != nullptr){
+        m_claude_grip->setGeometry(left - 4, 0, 8, height());
+        m_claude_grip->raise();
+        m_claude_grip->show();
+    }
 }
 
 
@@ -14286,6 +14458,8 @@ int run_setup_test(QApplication& application, const QString& folder){
             int buttons = 0;
             int installations = 0;
             int claude = 0;
+            int claude_width = 0;
+            int started = 0;
             int open_game = -1;
             QString open_program;
             QString console;
@@ -14327,6 +14501,8 @@ int run_setup_test(QApplication& application, const QString& folder){
             record.claude++;
             screen->show_claude(show);
         };
+        actions.claude_width_changed = [&](int width){ record.claude_width = width; };
+        actions.start_program = [&]{ record.started++; };
         actions.console_chosen = [&](const QString& code){ record.console = code; };
         actions.keep_screen_on = [&](bool on){
             if (on){
@@ -14405,14 +14581,36 @@ int run_setup_test(QApplication& application, const QString& folder){
         window_screen.wait(0.3);
         checker.check(window_screen.claude_shown() && record.claude == 1, "the button shows Claude");
         bool claude_over_right = false;
+        int claude_left = window_screen.width();
         for (QLabel* label : window_screen.findChildren<QLabel*>()){
             if (label->text() == "Claude's panel"){
                 claude_over_right = label->isVisible() && label->x() > window_screen.width() / 2 && label->height() == window_screen.height();
+                claude_left = label->x();
             }
         }
-        checker.check(claude_over_right, "its panel is over the right of the screen");
-        checker.check(!content.isNull() && content->mapTo(&window_screen, QPoint(content->width(), 0)).x() <= window_screen.width() - window_screen.width() * 30 / 100,
+        checker.check(claude_over_right, "its panel is at the right of the window");
+        checker.check(!content.isNull() && content->mapTo(&window_screen, QPoint(content->width(), 0)).x() <= claude_left,
             "and the program gives it room");
+        {
+            //  The page is drawn left of it, in room of its own: the buttons
+            //  along the top are not under it.
+            QPointF about;
+            checker.check(window_screen.hit_center("app:about", about) && about.x() < claude_left,
+                "the buttons along the top are left of Claude's panel");
+            //  The grip at its edge makes it wider, and the width is kept.
+            const int before = window_screen.width() - claude_left;
+            window_screen.drag_claude_edge(claude_left - 120, true);
+            int after = 0;
+            for (QLabel* label : window_screen.findChildren<QLabel*>()){
+                if (label->text() == "Claude's panel"){
+                    after = label->width();
+                }
+            }
+            checker.check(after == before + 120 && record.claude_width == after, "its edge can be dragged to make it wider, and the width is kept");
+            window_screen.drag_claude_edge(0, true);
+            checker.check(window_screen.claude_width() <= window_screen.width() * 6 / 10, "but not wider than most of the window");
+            window_screen.set_claude_width(430);
+        }
         save(window_screen, folder, "setup-63-window-claude");
         save_preview(window_screen, folder, "preview-window-claude");
         window_screen.click("app:claude");
@@ -14500,19 +14698,29 @@ int run_setup_test(QApplication& application, const QString& folder){
         checker.check(record.closed == 1 && content.isNull(), "the program is closed (and its widget is the window's to delete)");
         checker.check(window_screen.page_name() == "programs" && !window_screen.hosting(), "back leads to the programs");
 
+        //  A program double-clicked: opened and started at once.
+        checker.check(record.started == 0, "Start (or a click) only opens a program");
+        window_screen.double_click("prog:3");
+        window_screen.wait(1.8);
+        checker.check(window_screen.hosting() && record.opened == 2 && record.open_program == "Push Joy Sticks" && record.started == 1,
+            "a double-click opens the program and starts it");
+        window_screen.click("host-back");
+        window_screen.wait(1.8);
+        checker.check(record.closed == 2 && window_screen.page_name() == "programs", "and back leads to the programs again");
+
         //  A program that cannot be opened: the programs stay.
         record.fail_next = true;
         window_screen.click("start");
         window_screen.wait(1.8);
-        checker.check(window_screen.page_name() == "programs" && record.opened == 1, "a program that cannot be opened leaves the programs on the screen");
+        checker.check(window_screen.page_name() == "programs" && record.opened == 2, "a program that cannot be opened leaves the programs on the screen");
 
         //  The games button closes a program.
         window_screen.click("start");
         window_screen.wait(1.8);
-        checker.check(window_screen.hosting() && record.opened == 2, "it opens the next time");
+        checker.check(window_screen.hosting() && record.opened == 3 && record.started == 1, "it opens the next time");
         window_screen.click("app:games");
         window_screen.wait(1.8);
-        checker.check(record.closed == 2 && window_screen.page_name() == "games" && !window_screen.hosting(), "the games button closes it and shows the games");
+        checker.check(record.closed == 3 && window_screen.page_name() == "games" && !window_screen.hosting(), "the games button closes it and shows the games");
 
         //  The settings (no game) lead back to the games.
         window_screen.host(new QLabel("The settings"), -1, QString(), "Settings");

@@ -7,7 +7,9 @@
 #include <future>
 #include "Common/Cpp/Exceptions.h"
 #include "Common/Cpp/PanicDump.h"
+#include "Common/Cpp/Filesystem/Filesystem.h"
 #include "Common/Cpp/Logging/GlobalLogger.h"
+#include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/GlobalSettingsPanel.h"
 #include "CommonFramework/Logging/Logger.h"
 #include "CommonFramework/Exceptions/FatalProgramException.h"
@@ -146,10 +148,16 @@ void ProgramSession::validate_resource_list(){
     const std::unordered_set<std::string>& master_list = all_resource_names();
     for (const std::string& resource_string : m_descriptor.required_resources()){
         if (!master_list.contains(resource_string)){
-            throw InternalProgramError(
-                nullptr,
-                PA_CURRENT_FUNCTION,
-                "validate_resource_list(): Invalid resource in descriptor."
+            //  ClaudeGG: not a reason to refuse the program. The list is a
+            //  file of the package (Resources/ResourceDownloadList.json), and
+            //  a broken one (v0.2.0.30 and 31) made every program that needs
+            //  a resource fail to load with "Invalid resource in descriptor".
+            //  The program opens; if the resource is not there when it starts,
+            //  the start says so (find_missing_resources()).
+            m_logger.log(
+                "The resource list of this package (" + RESOURCE_PATH() + "ResourceDownloadList.json) does not have " +
+                resource_string + ", which " + m_descriptor.display_name() + " needs. Update Claude GG if it cannot start.",
+                COLOR_RED
             );
         }
     }
@@ -473,6 +481,20 @@ RequiredResourceResult ProgramSession::find_missing_resources(){
 
     std::vector<std::string> missing_resources;
     for(const std::string& resource_type : m_descriptor.required_resources()){
+        //  ClaudeGG: a resource the package's list does not have (see
+        //  validate_resource_list()): what to do, instead of an internal error.
+        if (!all_resource_names().contains(resource_type)){
+            if (Filesystem::is_directory(Filesystem::Path(DOWNLOADED_RESOURCE_PATH() + resource_type))){
+                continue;
+            }
+            throw OperationFailedException(
+                ErrorReportMode::NO_ERROR_REPORT,
+                "This program needs " + resource_type + ", but the list of resources of this package (" +
+                RESOURCE_PATH() + "ResourceDownloadList.json) does not have it, so it cannot be downloaded. "
+                "Update Claude GG (Settings, or About), or put the files in the folder " +
+                DOWNLOADED_RESOURCE_PATH() + resource_type + "."
+            );
+        }
         ResourceVersionStatus version_status = get_local_version_info(resource_type).version_status;
 
         switch(version_status){

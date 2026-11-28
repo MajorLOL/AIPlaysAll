@@ -338,6 +338,11 @@ struct AppActions{
     //  be closed now (a program runs).
     std::function<bool()> close_program;
 
+    //  The program that was just opened is started, as with its own Start
+    //  button (a program was double-clicked in the list). Empty: it is only
+    //  opened.
+    std::function<void()> start_program;
+
     //  The buttons along the top.
     std::function<void()> settings;
     std::function<void()> about;
@@ -346,6 +351,9 @@ struct AppActions{
     std::function<void()> consoles;     //  the guide of the consoles (ClaudeGG_ConsoleGuide.h)
     //  Claude's panel: shown or hidden (the window calls AppView::show_claude()).
     std::function<void(bool show)> claude;
+    //  Its panel was made wider or narrower with the grip at its left edge:
+    //  the width in pixels, to keep (AppView::set_claude_width()).
+    std::function<void(int width)> claude_width_changed;
 
     //  Another console was picked on the screen with the consoles.
     std::function<void(const QString& code)> console_chosen;
@@ -411,10 +419,13 @@ public:
     //  header says it instead of "Ready". Empty: no error.
     virtual void set_error(const QString& text) = 0;
 
-    //  Claude's panel, over the right of the screen when it is shown. The
+    //  Claude's panel, at the right of the window when it is shown. The
     //  panel stays the window's.
     virtual void set_claude(QWidget* panel) = 0;
     virtual void show_claude(bool show) = 0;
+    //  How wide Claude's panel is, in pixels (it takes that room at the right
+    //  of the window; the screen is drawn left of it).
+    virtual void set_claude_width(int width) = 0;
     virtual bool claude_shown() const = 0;
 
     //  The tour of the screen: a few steps that point at the games, the search

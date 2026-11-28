@@ -413,7 +413,10 @@ void MainWindow::make_assistant(
         show_assistant(false);
     };
     m_app->set_claude(m_assistant_panel);
+    m_app->set_claude_width(m_assistant->settings().panel_width);
     m_app->show_claude(m_assistant->settings().panel_open);
+    m_assistant_panel->set_program_state(m_busy, QString());
+    update_busy_text();
 }
 
 void MainWindow::remake_assistant(
@@ -671,10 +674,43 @@ void MainWindow::on_busy(){
         : QString();
     update_busy_text();
 }
+void MainWindow::start_open_program(int tries){
+    ProgramSession* program = dynamic_cast<ProgramSession*>(m_current_panel.get());
+    if (program == nullptr){
+        return;
+    }
+    switch (program->current_state()){
+    case ProgramState::STOPPED:{
+        global_logger_tagged().log("Starting " + m_current_panel->descriptor().display_name() + ": it was double-clicked in the list.");
+        const std::string error = program->start_program();
+        if (!error.empty()){
+            program->report_error(error);
+        }
+        return;
+    }
+    case ProgramState::NOT_READY:
+        //  Still getting ready (its console, its resources): again soon, for
+        //  at most 10 seconds.
+        if (tries < 50){
+            const PanelSession* panel = m_current_panel.get();
+            QTimer::singleShot(200, this, [this, panel, tries]{
+                if (m_current_panel.get() == panel){
+                    start_open_program(tries + 1);
+                }
+            });
+        }
+        return;
+    default:
+        return;
+    }
+}
 void MainWindow::on_idle(){
     m_busy = false;
     //  (Empty: the header says "Ready" in the language in use.)
     m_app->set_state(false, QString());
+    if (m_assistant_panel != nullptr){
+        m_assistant_panel->set_program_state(false, QString());
+    }
     setWindowTitle(m_base_title);
 }
 void MainWindow::update_busy_text(){
@@ -694,6 +730,10 @@ void MainWindow::update_busy_text(){
     }
     text += "  " + time;
     m_app->set_state(true, text);
+    //  Also along the top of Claude's panel: a run is seen with it open.
+    if (m_assistant_panel != nullptr){
+        m_assistant_panel->set_program_state(true, text);
+    }
     setWindowTitle(text + " - " + m_base_title);
 }
 
@@ -964,6 +1004,18 @@ void MainWindow::make_app_view(bool test){
     }
     actions.claude = [this](bool show){
         show_assistant(show);
+    };
+    actions.claude_width_changed = [this](int width){
+        if (m_assistant != nullptr && m_assistant->settings().panel_width != width){
+            m_assistant->settings().panel_width = width;
+            m_assistant->save_settings();
+        }
+    };
+    //  A program double-clicked in the list: started once it is open.
+    actions.start_program = [this]{
+        QTimer::singleShot(0, this, [this]{
+            start_open_program(0);
+        });
     };
     //  The overview of the installations (the screen puts this window away).
     actions.installations = []{
