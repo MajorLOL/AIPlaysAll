@@ -2583,5 +2583,6 @@
  "Spent so far, estimated: $%1 today, $%2 this month.": "Tot nu toe uitgegeven, geschat: $%1 vandaag, $%2 deze maand.",
  "Every %1 minutes": "Elke %1 minuten",
  "The game is not on the screen": "De game staat niet op het scherm",
- "The game is back": "De game is terug"
+ "The game is back": "De game is terug",
+ "<b>Speedrun mode:</b><br>A detour that is done early leaves its spare minutes to the next one, up to 10 minutes in all. Set the longest detour above below 10 for it to matter.": "<b>Speedrun-modus:</b><br>Een detour die eerder klaar is, geeft zijn overgebleven minuten aan de volgende, tot 10 minuten in totaal. Zet de langste detour hierboven onder de 10, anders maakt het niets uit."
 }

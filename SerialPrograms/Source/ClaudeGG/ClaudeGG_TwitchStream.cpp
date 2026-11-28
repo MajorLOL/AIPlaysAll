@@ -336,6 +336,12 @@ TwitchStreamOption::TwitchStreamOption()
         LockMode::LOCK_WHILE_RUNNING,
         10, 1, 10
     )
+    , SPEEDRUN(
+        "<b>Speedrun mode:</b><br>A detour that is done early leaves its spare minutes to the next one, up "
+        "to 10 minutes in all. Set the longest detour above below 10 for it to matter.",
+        LockMode::LOCK_WHILE_RUNNING,
+        false
+    )
     , VIEWER_COOLDOWN_MINUTES(
         "<b>Minutes between two proposals of a viewer:</b><br>You and your moderators do not wait.",
         LockMode::LOCK_WHILE_RUNNING,
@@ -385,6 +391,7 @@ TwitchStreamOption::TwitchStreamOption()
     PA_ADD_OPTION(ANSWER);
     PA_ADD_OPTION(VOTE_SECONDS);
     PA_ADD_OPTION(DEVIATION_MINUTES);
+    PA_ADD_OPTION(SPEEDRUN);
     PA_ADD_OPTION(VIEWER_COOLDOWN_MINUTES);
     PA_ADD_OPTION(STREAM_COOLDOWN_MINUTES);
     PA_ADD_OPTION(BLOCKED_WORDS);
@@ -419,6 +426,8 @@ Stream::Stream(Logger& logger, const TwitchStreamOption& option, std::string gam
     , m_token(bare_token(twitch_token()))
     , m_answer(option.ANSWER)
     , m_game(std::move(game))
+    , m_base_ms(option.deviation_ms())
+    , m_speedrun(option.SPEEDRUN)
     , m_poll(option.poll_rules())
     , m_hall_path(SETTINGS_PATH() + "Twitch-hall-of-fame.json")
     , m_connected(false)
@@ -642,10 +651,24 @@ void Stream::record(bool reached, bool timed_out, bool stopped){
     record.stopped = stopped;
     record.used_ms = m_clock.running() ? m_clock.limit_ms() - m_clock.remaining_ms(now_ms()) : 0;
     record.when = QDateTime::currentSecsSinceEpoch();
+    if (m_speedrun){
+        m_bank_ms = next_bank(m_base_ms, m_clock.limit_ms(), record.used_ms, reached);
+        if (m_bank_ms >= 1000 && can_answer()){
+            m_to_say.push_back(chat_line(
+                "Speedrun! " + clock_text(m_bank_ms) + " of spare time goes to the next detour (" +
+                clock_text(detour_limit(m_base_ms, m_bank_ms)) + " in all)."
+            ));
+        }
+    }
     m_hall.push_back(std::move(record));
     if (!save_hall(m_hall_path, m_hall)){
         m_logger.log("Twitch: the hall of fame could not be saved (" + m_hall_path + ").", COLOR_ORANGE);
     }
+}
+
+int64_t Stream::next_limit() const{
+    std::lock_guard<std::mutex> lg(m_lock);
+    return detour_limit(m_base_ms, m_speedrun ? m_bank_ms : 0);
 }
 
 std::string Stream::hall() const{

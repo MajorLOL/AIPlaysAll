@@ -2584,5 +2584,6 @@
  "Spent so far, estimated: $%1 today, $%2 this month.": "Gastado hasta ahora, estimado: $%1 hoy, $%2 este mes.",
  "Every %1 minutes": "Cada %1 minutos",
  "The game is not on the screen": "El juego no está en la pantalla",
- "The game is back": "El juego ha vuelto"
+ "The game is back": "El juego ha vuelto",
+ "<b>Speedrun mode:</b><br>A detour that is done early leaves its spare minutes to the next one, up to 10 minutes in all. Set the longest detour above below 10 for it to matter.": "<b>Modo speedrun:</b><br>Un desvío que termina antes deja sus minutos sobrantes al siguiente, hasta 10 minutos en total. Pon el desvío más largo de arriba por debajo de 10; si no, no cambia nada."
 }
