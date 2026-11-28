@@ -2410,5 +2410,18 @@
  "The name of the Wi-Fi is too long.": "De naam van de wifi is te lang.",
  "A Wi-Fi password has 8 to 63 characters.": "Een wifi-wachtwoord heeft 8 tot 63 tekens.",
  "The country of the Wi-Fi is two letters, such as NL.": "Het land van de wifi is twee letters, zoals NL.",
- "The token of the agent must be 16 or more letters and digits.": "De token van de agent moet uit 16 of meer letters en cijfers bestaan."
+ "The token of the agent must be 16 or more letters and digits.": "De token van de agent moet uit 16 of meer letters en cijfers bestaan.",
+ "Get a key, step by step": "Zo krijg je een sleutel, stap voor stap",
+ "Make an account in the Claude Console, Anthropic's site for the API (the old address console.anthropic.com leads there too). A Claude Pro or Max subscription does not count: the API is paid for apart.": "Maak een account in de Claude Console, de site van Anthropic voor de API (het oude adres console.anthropic.com komt daar ook uit). Een abonnement op Claude Pro of Max telt niet mee: de API betaal je apart.",
+ "Open the Claude Console": "Open de Claude Console",
+ "Add credit: Settings, Billing, then buy credits. The API is paid in advance; Claude GG uses only what you put in.": "Zet er tegoed op: Settings, Billing, en koop daar credits. De API betaal je vooraf; Claude GG gebruikt alleen wat je erop zet.",
+ "Billing, in the Claude Console": "Billing, in de Claude Console",
+ "Make a workspace of its own, for example \"ClaudeGG\": Settings, Workspaces, Create workspace. Its costs and limits are then apart from the rest.": "Maak een eigen workspace, bijvoorbeeld \"ClaudeGG\": Settings, Workspaces, Create workspace. De kosten en limieten staan dan los van de rest.",
+ "Workspaces, in the Claude Console": "Workspaces, in de Claude Console",
+ "API keys, in the Claude Console": "API keys, in de Claude Console",
+ "Copy the key: it starts with sk-ant-. The Console shows it only once; lost it, make a new one.": "Kopieer de sleutel: hij begint met sk-ant-. De Console laat hem maar één keer zien; kwijt, maak dan een nieuwe.",
+ "Paste the key in the box below and press \"Test the key\": Claude GG asks the API which models the key can use, which costs nothing. It keeps the key when it works.": "Plak de sleutel in het vak hieronder en druk op \"Sleutel testen\": Claude GG vraagt de API welke modellen de sleutel kan gebruiken, en dat kost niets. Werkt hij, dan bewaart Claude GG hem.",
+ "If you like, set a monthly spend limit: Settings, Limits, Workspace limits, choose ClaudeGG, then Set limit. Claude stops when the limit is reached.": "Als je wilt, stel een maandelijkse uitgavenlimiet in: Settings, Limits, Workspace limits, kies ClaudeGG, dan Set limit. Claude stopt als de limiet bereikt is.",
+ "Spend limits, in the Claude Console": "Uitgavenlimieten, in de Claude Console",
+ "Make the key: Settings, API keys, Create key. If the Console asks where your code runs, choose \"Somewhere else\" (use an API key). Give the key a name and set its workspace (Scope) to ClaudeGG.": "Maak de sleutel: Settings, API keys, Create key. Vraagt de Console waar je code draait, kies dan \"Somewhere else\" (een API-sleutel gebruiken). Geef de sleutel een naam en zet de workspace (Scope) op ClaudeGG."
 }
