@@ -107,6 +107,7 @@ p{font-size:18px;line-height:1.4;margin:8px 0}code{background:rgba(255,255,255,.
 <p>&#x1F5F3; Chat votes, and Claude (AI) plays the winning idea live for up to <b>10 minutes</b> before the game carries on.</p>
 <p>&#x2728; <b>Shiny alarm:</b> when something special shows up, you get 30 seconds to vote <code>!go</code> (go for it) or <code>!ignore</code>.</p>
 <p>&#x1F4AD; Follow along with Claude's thoughts on screen, and check the <b>Hall of Fame</b> for the best (and worst) detours ever.</p>
+<p>&#x1F381; Mods can open a <b>mystery box</b> (<code>!mystery</code>).</p>
 <p>&#x23F3; Cooldowns apply, mods can veto, and links or inappropriate ideas are ignored. Type <code>!help</code> for this message.</p>
 </div></body></html>
 )HTML";

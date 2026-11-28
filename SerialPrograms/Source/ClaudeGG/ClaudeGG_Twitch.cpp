@@ -223,6 +223,10 @@ Command parse_command(const std::string& raw){
         command.kind = CommandKind::ALARM_IGNORE;
         return command;
     }
+    if (word == "mystery" || word == "box" || word == "mysterybox"){
+        command.kind = CommandKind::MYSTERY;
+        return command;
+    }
     if (word == "status"){
         command.kind = CommandKind::STATUS;
         return command;
@@ -248,6 +252,20 @@ std::vector<std::string> word_list(const std::string& text){
         const std::string word = lower(trim(text.substr(start, end - start)));
         if (!word.empty()){
             out.emplace_back(word);
+        }
+        start = end + 1;
+    }
+    return out;
+}
+
+std::vector<std::string> idea_list(const std::string& text){
+    std::vector<std::string> out;
+    size_t start = 0;
+    while (start <= text.size()){
+        const size_t end = std::min(text.find(';', start), text.size());
+        const std::string idea = trim(text.substr(start, end - start));
+        if (!idea.empty()){
+            out.emplace_back(idea);
         }
         start = end + 1;
     }
@@ -582,6 +600,28 @@ PollEvent Poll::handle(const ChatMessage& message, int64_t now){
         }else{
             event.reply = "A moderator struck out \"" + idea + "\". The choices are numbered again: !status.";
         }
+        return event;
+    }
+    case CommandKind::MYSTERY:{
+        if (!message.can_moderate()){
+            return event;
+        }
+        if (m_rules.mystery_box.empty()){
+            event.reply = "The mystery box is empty: the streamer can fill it in the program's options.";
+            return event;
+        }
+        if (m_voting || m_deviation || m_returning){
+            event.reply = "@" + message.name + " the mystery box opens after the vote or the detour that is on now.";
+            return event;
+        }
+        //  Not a random number: a draw of its own, different every time and
+        //  the same in a test.
+        const uint64_t mixed = (uint64_t)now * 2654435761u + ++m_mystery_draws * 40503u;
+        const std::string& idea = m_rules.mystery_box[(size_t)(mixed % m_rules.mystery_box.size())];
+        event.winner = Choice{idea, "the mystery box", 0};
+        m_deviation = true;
+        m_returning = false;
+        event.reply = "\xF0\x9F\x8E\x81 Mystery box: " + idea + "! Claude plays it for at most 10 minutes.";
         return event;
     }
     case CommandKind::ALARM_GO:
@@ -1195,6 +1235,32 @@ std::string twitch_test_failures(){
         say("a", "!ignore", 10);
         event = poll.tick(1000);
         check(event.alarm_go && !*event.alarm_go, "ignore wins");
+    }
+
+    //  The mystery box.
+    {
+        check(idea_list(" walk in circles ; ;Talk to Mom") == std::vector<std::string>{"walk in circles", "Talk to Mom"}, "idea list");
+        PollRules rules;
+        Poll empty(rules);
+        ChatMessage mod;
+        mod.login = "mod";
+        mod.name = "mod";
+        mod.moderator = true;
+        mod.text = "!mystery";
+        check(empty.handle(mod, 0).reply.find("empty") != std::string::npos, "an empty box");
+        rules.mystery_box = {"walk in circles", "talk to Mom"};
+        Poll poll(rules);
+        ChatMessage viewer;
+        viewer.login = "v";
+        viewer.name = "v";
+        viewer.text = "!box";
+        check(!poll.handle(viewer, 0).winner, "only moderators open the box");
+        poll.deviation_ended(0);
+        const PollEvent event = poll.handle(mod, 1000);
+        check(event.winner && (event.winner->idea == "walk in circles" || event.winner->idea == "talk to Mom"), "a detour from the box");
+        check(event.winner && event.winner->by == "the mystery box", "by the box");
+        check(poll.phase(1000) == Phase::DEVIATION, "it plays, cooldown or not");
+        check(poll.handle(mod, 2000).reply.find("after") != std::string::npos, "not during a detour");
     }
 
     //  The hall of fame.

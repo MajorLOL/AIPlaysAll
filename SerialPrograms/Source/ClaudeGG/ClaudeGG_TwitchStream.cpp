@@ -359,6 +359,14 @@ TwitchStreamOption::TwitchStreamOption()
         "",
         "word, another word"
     )
+    , MYSTERY_BOX(
+        false,
+        "<b>Mystery box:</b><br>Detours of your own, separated by semicolons. A moderator types <b>!mystery</b> "
+        "and one of them is played at once, without a vote.",
+        LockMode::LOCK_WHILE_RUNNING,
+        "",
+        "walk in circles for a minute; talk to everyone in town; use only the first move"
+    )
     , MODEL(
         "<b>Model:</b><br>The smallest model is the fastest and by far the cheapest.",
         {
@@ -395,6 +403,7 @@ TwitchStreamOption::TwitchStreamOption()
     PA_ADD_OPTION(VIEWER_COOLDOWN_MINUTES);
     PA_ADD_OPTION(STREAM_COOLDOWN_MINUTES);
     PA_ADD_OPTION(BLOCKED_WORDS);
+    PA_ADD_OPTION(MYSTERY_BOX);
     PA_ADD_OPTION(MODEL);
     PA_ADD_OPTION(MAX_COST);
     PA_ADD_OPTION(OVERLAY_PORT);
@@ -406,6 +415,7 @@ PollRules TwitchStreamOption::poll_rules() const{
     rules.viewer_cooldown_ms = (int64_t)(uint16_t)VIEWER_COOLDOWN_MINUTES * 60 * 1000;
     rules.stream_cooldown_ms = (int64_t)(uint16_t)STREAM_COOLDOWN_MINUTES * 60 * 1000;
     rules.filter.blocked_words = word_list(BLOCKED_WORDS);
+    rules.mystery_box = idea_list(MYSTERY_BOX);
     return rules;
 }
 

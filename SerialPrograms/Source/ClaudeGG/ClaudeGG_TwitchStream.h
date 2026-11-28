@@ -92,6 +92,7 @@ public:
     SimpleIntegerOption<uint16_t> VIEWER_COOLDOWN_MINUTES;
     SimpleIntegerOption<uint16_t> STREAM_COOLDOWN_MINUTES;
     StringOption BLOCKED_WORDS;
+    StringOption MYSTERY_BOX;
     EnumDropdownOption<ClaudePlays::Model> MODEL;
     FloatingPointOption MAX_COST;
     //  The overlay for OBS (ClaudeGG_TwitchOverlay.h). 0: none.
