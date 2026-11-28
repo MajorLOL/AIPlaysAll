@@ -376,7 +376,7 @@ void GiftRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext&
             env.log("Failed to find any matches 5 times in a row");
             OperationFailedExceptionWithScreenshot::fire(
                 ErrorReportMode::NO_ERROR_REPORT,
-                "Failed to find any matches 5 times in a row. Check your seed and advances settings.",
+                no_matches_message(RNG_CALIBRATION.seed_calibration),
                 env.console
             ); 
             break;
