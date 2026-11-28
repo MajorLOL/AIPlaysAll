@@ -2585,5 +2585,11 @@
  "Every %1 minutes": "Toutes les %1 minutes",
  "The game is not on the screen": "Le jeu n'est pas à l'écran",
  "The game is back": "Le jeu est revenu",
+ "Raspberry Pi Imager was not found on this computer. If it is installed, show where rpi-imager.exe is.": "Raspberry Pi Imager est introuvable sur cet ordinateur. S'il est installé, indique où se trouve rpi-imager.exe.",
+ "Find rpi-imager.exe...": "Chercher rpi-imager.exe...",
+ "Download Raspberry Pi Imager": "Télécharger Raspberry Pi Imager",
+ "Raspberry Pi Imager is not on this computer: Claude GG downloads and installs it (Windows asks for permission).": "Raspberry Pi Imager n'est pas sur cet ordinateur : Claude GG le télécharge et l'installe (Windows demande l'autorisation).",
+ "Raspberry Pi Imager could not be downloaded.": "Raspberry Pi Imager n'a pas pu être téléchargé.",
+ "Raspberry Pi Imager could not be installed.": "Raspberry Pi Imager n'a pas pu être installé.",
  "<b>Speedrun mode:</b><br>A detour that is done early leaves its spare minutes to the next one, up to 10 minutes in all. Set the longest detour above below 10 for it to matter.": "<b>Mode speedrun :</b><br>Un détour fini en avance laisse ses minutes restantes au suivant, jusqu'à 10 minutes en tout. Règle le détour le plus long ci-dessus sous 10, sinon cela ne change rien."
 }
