@@ -9,7 +9,8 @@
  *  1. asks once more, with the name and size of the card, before anything is erased (only removable drives are offered: USB, SD and
  *     MMC, never the drive Windows starts from);
  *  2. writes Raspberry Pi OS Lite (64-bit) to it with Raspberry Pi Imager (its command line, "rpi-imager --cli"; Windows asks for the
- *     rights of an administrator);
+ *     rights of an administrator).  An Imager that is not on the computer is downloaded and installed silently first (imager_latest.exe
+ *     of raspberrypi.com, "/S");
  *  3. puts on the boot partition (the drive with cmdline.txt and config.txt, "bootfs"):
  *     - user-data: the cloud-init file that Raspberry Pi OS 13 (Trixie) reads at its first start, with the name of the Pi and the user
  *       (no password in it), and one command: claudegg/firstboot.sh;
@@ -73,7 +74,7 @@ struct Disk{
     double gigabytes = 0;
 };
 std::vector<Disk> removable_disks(QString* error = nullptr);
-//  Raspberry Pi Imager on this computer (empty: not installed).
+//  Raspberry Pi Imager on this computer: the one the person picked, its folders, the list of installed programs of Windows, PATH (empty: none).
 QString imager_path();
 
 //  The window.  `token`: the token of the agent that is filled in already (empty: a new one is made).  `done` is called with the
