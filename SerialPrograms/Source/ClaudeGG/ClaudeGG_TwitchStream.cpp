@@ -533,6 +533,7 @@ void Stream::deviation_begins(int64_t limit_ms){
     m_waiting.reset();
     m_stop_asked = false;
     m_note.clear();
+    m_thought.clear();
     m_clock.start(now_ms(), limit_ms);
     if (can_answer()){
         m_to_say.push_back(chat_line(
@@ -567,7 +568,20 @@ void Stream::deviation_ended(){
     m_poll.deviation_ended(now_ms());
     m_waiting.reset();
     m_stop_asked = false;
+    m_thought.clear();
     m_note = "Back on the path.";
+}
+
+void Stream::thought(const std::string& text){
+    std::string line;
+    for (char c : text){
+        line += c == '\r' || c == '\n' ? ' ' : c;
+    }
+    if (line.size() > 160){
+        line = line.substr(0, 157) + "...";
+    }
+    std::lock_guard<std::mutex> lg(m_lock);
+    m_thought = std::move(line);
 }
 
 void Stream::say(const std::string& text){
@@ -585,6 +599,9 @@ StreamStatus Stream::status() const{
     const Choice& shown = m_clock.running() || !m_waiting ? m_playing : *m_waiting;
     StreamStatus status = status_of(m_poll, m_clock, now_ms(), m_game, shown.idea, shown.by);
     status.note = m_note;
+    if (status.phase == Phase::DEVIATION){
+        status.thought = m_thought;
+    }
     return status;
 }
 
@@ -641,7 +658,9 @@ std::string deviation_goal(const Choice& choice, int64_t limit_ms){
         "You have at most " + clock_text(limit_ms) + " (minutes:seconds); after that you are stopped wherever "
         "you are. Do not save the game, do not reset it, and do not open the console's menus. When it is done, "
         "or cannot be done here, call done at once with a summary of one sentence for the chat: afterwards the "
-        "program goes back to its own path by itself.";
+        "program goes back to its own path by itself.\n"
+        "The viewers see what you say on the stream: before each action, say in one short sentence (at most 15 "
+        "words) what you see or plan, plainly and in English.";
 }
 
 
