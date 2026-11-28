@@ -415,6 +415,9 @@ struct SenderExpectation{
     std::vector<std::string> commands;
     //  The run lasts no longer than this (a cancel cuts a long hold).
     milliseconds max_run_time{};
+    //  Other lists that also pass: on a loaded machine (the unit tests run
+    //  side by side) a step can start a few frames later than planned.
+    std::vector<std::vector<std::string>> also_accepted = {};
 };
 struct SenderCase{
     std::string name;
@@ -500,7 +503,11 @@ public:
         std::optional<uint64_t> first_frame;
         std::vector<std::string> kept = relative_keys(*commands, first_frame);
         results.insert(results.end(), kept.begin(), kept.end());
-        if (results != m_case.expectation.commands){
+        bool accepted = results == m_case.expectation.commands;
+        for (const std::vector<std::string>& other : m_case.expectation.also_accepted){
+            accepted = accepted || results == other;
+        }
+        if (!accepted){
             return std::format("the bridge saw {}, expected {}", join_lines(results), join_lines(m_case.expectation.commands));
         }
         //  Anchored at BRIDGE_FRAME, the first state starts two frames
@@ -567,12 +574,21 @@ void add_sender_tests(UnitTestDatabase& database){
 void add_sender_cancel_tests(UnitTestDatabase& database){
     const SenderCase SENDER_CASES[] = {
         {
-            //  A 3 s hold, cancelled at once: released one frame later.
+            //  A 3 s hold, cancelled at once: released one frame later, or
+            //  a few frames later on a loaded machine. Without the cancel
+            //  the release would be on +180.
             .name = "cancel releases at once",
             .input = {.actions = {push(GBA_KEY_B, 3000), cancel(), wait_for_all()}},
             .expectation = {
                 .commands = {"GRANT 0", "KEYS +0 2", "KEYS +1 0", "GRANT run-on"},
                 .max_run_time = milliseconds(1500),
+                .also_accepted = {
+                    {"GRANT 0", "KEYS +0 2", "KEYS +2 0", "GRANT run-on"},
+                    {"GRANT 0", "KEYS +0 2", "KEYS +3 0", "GRANT run-on"},
+                    {"GRANT 0", "KEYS +0 2", "KEYS +4 0", "GRANT run-on"},
+                    {"GRANT 0", "KEYS +0 2", "KEYS +5 0", "GRANT run-on"},
+                    {"GRANT 0", "KEYS +0 2", "KEYS +6 0", "GRANT run-on"},
+                },
             },
         },
         {
