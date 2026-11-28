@@ -1221,6 +1221,8 @@ private:
     double m_intro_fade = 1;
     //  Nothing follows the film: its last picture stays.
     bool m_intro_keep = false;
+    //  How long the last picture stays before it fades (a film that played to its end).
+    double m_intro_hold = 0;
     int m_intro_frames = 0;
     QString m_intro_note;
     QVideoFrame m_intro_last;
@@ -10180,7 +10182,17 @@ void Canvas::advance(double dt){
     if (m_intro == IntroState::FILM){
         //  The first page waits: its time starts when the film fades.
         m_intro_clock += dt;
-        const bool ended = m_intro_ended >= 0 && m_intro_clock - m_intro_ended >= 0.4;
+        //  Paused just before its end: a player that reaches the end clears
+        //  its picture (black), and the last picture has to stay.
+        bool near_end = false;
+        if (m_intro_player != nullptr && m_intro_frames > 0){
+            const qint64 duration = m_intro_player->duration();
+            near_end = duration > 0 && m_intro_player->position() >= duration - 150;
+            if (near_end){
+                m_intro_player->pause();
+            }
+        }
+        const bool ended = near_end || m_intro_ended >= 0;
         if (ended){
             end_intro("it played to the end");
         }else if (m_intro_frames == 0 && m_intro_clock > 6.0){
@@ -10192,7 +10204,10 @@ void Canvas::advance(double dt){
     }
     m_now += dt;
     m_page_time += dt;
-    if (m_intro == IntroState::FADE && !m_intro_keep){
+    if (m_intro == IntroState::FADE && !m_intro_keep && m_intro_hold > 0){
+        //  A beat on the last picture, then it fades.
+        m_intro_hold -= dt;
+    }else if (m_intro == IntroState::FADE && !m_intro_keep){
         m_intro_fade -= dt / 0.9;
         if (m_intro_fade <= 0){
             m_intro_fade = 0;
@@ -10340,7 +10355,22 @@ public:
     QVideoWidget* video() const{
         return m_video;
     }
+    //  A picture under the film (its last one), drawn now: when the film's
+    //  window goes, this is what shows, not black.
+    void show_picture(const QImage& picture){
+        m_picture = picture;
+        repaint();
+    }
 protected:
+    virtual void paintEvent(QPaintEvent*) override{
+        if (m_picture.isNull()){
+            return;
+        }
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+        const QSize target = m_picture.size().scaled(size(), Qt::KeepAspectRatio);
+        painter.drawImage(QRect(QPoint((width() - target.width()) / 2, (height() - target.height()) / 2), target), m_picture);
+    }
     virtual void mousePressEvent(QMouseEvent* event) override{
         (void)event;
         m_close();
@@ -10348,6 +10378,7 @@ protected:
 private:
     std::function<void()> m_close;
     QVideoWidget* m_video;
+    QImage m_picture;
 };
 
 //  The film from the program to a file the player can open.
@@ -10650,11 +10681,17 @@ void Canvas::end_intro(const QString& note){
 
     m_intro = IntroState::FADE;
     m_intro_fade = 1.0;
+    m_intro_hold = note == "it played to the end" ? 0.4 : 0.0;
     m_intro_keep = !asks_anything();
     unsetCursor();
-    //  Drawn under the film's window first, so that nothing shows between.
+    //  Drawn under the film's window first, so that nothing shows between:
+    //  on this window, and on the black one the film is on (the film itself
+    //  is a window of its own over that, which goes first).
     if (isVisible()){
         repaint();
+        if (m_intro_overlay != nullptr){
+            static_cast<VideoOverlay*>(m_intro_overlay.get())->show_picture(m_intro_still);
+        }
     }
     drop_intro_player();
     if (m_intro_keep){

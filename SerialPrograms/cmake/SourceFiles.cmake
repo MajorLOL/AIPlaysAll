@@ -1526,6 +1526,8 @@ file(GLOB LIBRARY_SOURCES
     Source/ClaudeGG/ClaudeGG_Macro.h
     Source/ClaudeGG/ClaudeGG_Twitch.cpp
     Source/ClaudeGG/ClaudeGG_Twitch.h
+    Source/ClaudeGG/ClaudeGG_TwitchOverlay.cpp
+    Source/ClaudeGG/ClaudeGG_TwitchOverlay.h
     Source/ClaudeGG/ClaudeGG_TwitchStream.cpp
     Source/ClaudeGG/ClaudeGG_TwitchStream.h
     Source/ClaudeGG/ClaudeGG_Firmware.cpp
