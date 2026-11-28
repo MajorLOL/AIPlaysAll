@@ -386,6 +386,43 @@ void remember_imager(const QString& path){
 }
 
 
+QString imager_script(const QString& imager, const QString& url, const QString& device, const QString& log){
+    auto quote = [](const QString& text){ return "'" + QString(text).replace("'", "''") + "'"; };
+    return QString(
+        "# Claude GG: Raspberry Pi Imager writes the SD card; what its console shows goes to a file every second.\r\n"
+        "$log = %1\r\n"
+        "try {\r\n"
+        "  $p = Start-Process -FilePath %2 -ArgumentList '--cli', %3, %4 -NoNewWindow -PassThru -ErrorAction Stop\r\n"
+        "} catch {\r\n"
+        "  Set-Content -Path $log -Value $_.Exception.Message -Encoding UTF8\r\n"
+        "  exit 1\r\n"
+        "}\r\n"
+        "$null = $p.Handle\r\n"
+        "$ui = $Host.UI.RawUI\r\n"
+        "function Save-Screen {\r\n"
+        "  try {\r\n"
+        "    $y = $ui.CursorPosition.Y\r\n"
+        "    $top = [Math]::Max(0, $y - 8)\r\n"
+        "    $rect = New-Object System.Management.Automation.Host.Rectangle 0, $top, ($ui.BufferSize.Width - 1), $y\r\n"
+        "    $cells = $ui.GetBufferContents($rect)\r\n"
+        "    $lines = for ($r = 0; $r -le $cells.GetUpperBound(0); $r++) {\r\n"
+        "      $b = New-Object System.Text.StringBuilder\r\n"
+        "      for ($c = 0; $c -le $cells.GetUpperBound(1); $c++) { [void]$b.Append($cells[$r, $c].Character) }\r\n"
+        "      $b.ToString().TrimEnd()\r\n"
+        "    }\r\n"
+        "    Set-Content -Path $log -Value $lines -Encoding UTF8\r\n"
+        "  } catch {}\r\n"
+        "}\r\n"
+        "while (-not $p.HasExited) {\r\n"
+        "  Start-Sleep -Milliseconds 800\r\n"
+        "  Save-Screen\r\n"
+        "}\r\n"
+        "$p.WaitForExit()\r\n"
+        "Save-Screen\r\n"
+        "exit $p.ExitCode\r\n"
+    ).arg(quote(log), quote(imager), quote(url), quote(device));
+}
+
 QString claude_key(){
     if (Assistant::Service* service = Assistant::Service::instance()){
         return service->secrets().get(Assistant::Secret::CLAUDE_API_KEY).trimmed();
@@ -626,7 +663,7 @@ private:
                     }
                     output = QString::fromUtf16(reinterpret_cast<const char16_t*>(bytes.constData()), bytes.size() / 2);
                 }else{
-                    output = QString::fromLocal8Bit(bytes);
+                    output = bytes.startsWith("\xef\xbb\xbf") ? QString::fromUtf8(bytes.mid(3)) : QString::fromUtf8(bytes);
                 }
             }
         }else{
@@ -819,15 +856,24 @@ private:
         m_output.clear();
         m_log.clear();
 #ifdef _WIN32
-        //  Imager wants the rights of an administrator: Windows asks.  A PowerShell with those rights runs it and writes what it says
-        //  (its progress) to a file in the temporary folder, which is read every second.
+        //  Imager wants the rights of an administrator: Windows asks.  Imager's command line always writes to a console (its own when
+        //  it finds none), never to a file that it is redirected to: so a hidden PowerShell with those rights starts it in its own
+        //  console (hidden too, no window comes up), reads what that console shows every second and writes it to a file in the
+        //  temporary folder, which is read here.
         m_log = QDir::toNativeSeparators(QDir::temp().filePath("claudegg-rpi-imager.log"));
         QFile::remove(m_log);
+        const QString script = QDir::toNativeSeparators(QDir::temp().filePath("claudegg-rpi-imager.ps1"));
+        QString error;
+        //  With a byte order mark: Windows PowerShell reads a script without one as ANSI (a user folder with an accent).
+        if (!write_file(script, QString(QChar(0xFEFF)) + imager_script(imager, QString(IMAGE_URL), disk.device, m_log), error)){
+            m_process->deleteLater();
+            m_process = nullptr;
+            say(tr_ui("Raspberry Pi Imager could not write the card.") + "\n" + error, true);
+            return;
+        }
         auto quote = [](const QString& text){ return "'" + QString(text).replace("'", "''") + "'"; };
-        const QString inner = "& " + quote(imager) + " --cli " + quote(IMAGE_URL) + " " + quote(disk.device) + " *> " + quote(m_log)
-            + "; exit $LASTEXITCODE";
-        const QString arguments = "-NoProfile -ExecutionPolicy Bypass -Command \"" + inner + "\"";
-        m_process->start("powershell", {"-NoProfile", "-NonInteractive", "-Command",
+        const QString arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + script + "\"";
+        m_process->start("powershell", {"-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command",
             "$p = Start-Process -FilePath powershell -ArgumentList " + quote(arguments) + " -Verb RunAs -WindowStyle Hidden -Wait -PassThru; exit $p.ExitCode"});
 #else
         const QString pkexec = QStandardPaths::findExecutable("pkexec");
@@ -864,7 +910,7 @@ private:
                 const bool utf16 = bytes.count('\0') > bytes.size() / 4;
                 const QString text = utf16 ? QString::fromUtf16(reinterpret_cast<const char16_t*>(bytes.constData() + (bytes.startsWith("\xff\xfe") ? 2 : 0)),
                                                                 (bytes.size() - (bytes.startsWith("\xff\xfe") ? 2 : 0)) / 2)
-                                           : QString::fromLocal8Bit(bytes);
+                                           : QString::fromUtf8(bytes.startsWith("\xef\xbb\xbf") ? bytes.mid(3) : bytes);
                 output += "\n" + text.trimmed();
             }
         }
@@ -1034,6 +1080,32 @@ int run_checks(QStringList& report){
         check(time_left(1, 100).isEmpty() && time_left(50, 5).isEmpty(), "too early: no time left is said");
         check(time_left(50, 300) == tr_ui("about %1 min left").arg(5), "half in 5 minutes: about 5 min left (" + time_left(50, 300) + ")");
         check(time_left(90, 60) == tr_ui("less than a minute left"), "almost done: less than a minute");
+    }
+    {
+        //  Imager on Windows: started in the console of the script (no window of its own), what that console shows goes to the log.
+        const QString ps = imager_script("C:\\Imager's\\rpi-imager.exe", "https://example.com/os", "\\\\.\\PhysicalDrive2", "C:\\Temp\\log.txt");
+        check(ps.contains("-FilePath 'C:\\Imager''s\\rpi-imager.exe'") && ps.contains("'--cli', 'https://example.com/os', '\\\\.\\PhysicalDrive2'"),
+              "the script starts Imager with the image and the drive, quoted");
+        check(ps.contains("-NoNewWindow") && ps.contains("GetBufferContents") && ps.contains("$log = 'C:\\Temp\\log.txt'") && ps.contains("exit $p.ExitCode"),
+              "Imager gets no window of its own, and what its console shows is written to the log");
+        check(!ps.contains('\t') && !ps.contains("Invoke-Expression"), "the script runs nothing else");
+#ifdef _WIN32
+        //  Windows PowerShell's own parser finds no error in it.
+        const QString file = QDir::toNativeSeparators(QDir::temp().filePath("claudegg-picard-check-" + random_hex(4) + ".ps1"));
+        QString written_error;
+        if (write_file(file, QString(QChar(0xFEFF)) + ps, written_error)){
+            QProcess parse;
+            parse.start("powershell", {"-NoProfile", "-NonInteractive", "-Command",
+                "$e = $null; $t = $null; [void][System.Management.Automation.Language.Parser]::ParseFile('" + QString(file).replace("'", "''")
+                + "', [ref]$t, [ref]$e); if ($e.Count -gt 0) { $e | ForEach-Object { $_.Message }; exit 1 }; exit 0"});
+            const bool finished = parse.waitForFinished(60000);
+            const QString said = QString::fromLocal8Bit(parse.readAll()).trimmed();
+            check(finished && parse.exitStatus() == QProcess::NormalExit && parse.exitCode() == 0, "PowerShell parses the script of Imager (" + said + ")");
+            QFile::remove(file);
+        }else{
+            check(false, "the script of Imager could be written to check it (" + written_error + ")");
+        }
+#endif
     }
 
     //  A made-up boot partition.
