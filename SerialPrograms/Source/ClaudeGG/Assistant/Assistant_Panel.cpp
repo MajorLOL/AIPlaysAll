@@ -432,6 +432,17 @@ Panel::Panel(QWidget& parent, Service& service)
     layout->setSpacing(0);
     layout->addWidget(make_header());
 
+    //  A program that runs in the main window, while it runs.
+    m_run_line = new QLabel(this);
+    m_run_line->setObjectName("ppAssistantRun");
+    m_run_line->setWordWrap(true);
+    m_run_line->setStyleSheet(
+        "QLabel#ppAssistantRun{background: rgba(217, 119, 87, 46); border-left: 3px solid #D97757; "
+        "padding: 6px 10px; margin: 0px 8px 4px 8px; font-weight: 600;}"
+    );
+    m_run_line->hide();
+    layout->addWidget(m_run_line);
+
     m_pages = new QStackedWidget(this);
     m_pages->addWidget(make_chat_page());
     m_pages->addWidget(make_connect_page());
@@ -457,6 +468,25 @@ Panel::Panel(QWidget& parent, Service& service)
         refresh_settings_page();
         refresh_meter();
     });
+}
+
+void Panel::set_program_state(bool running, const QString& text){
+    if (!running){
+        m_run_line->hide();
+        m_run_line->clear();
+        return;
+    }
+    const QString shown = QString(QChar(0x25B6)) + "  " + (text.isEmpty() ? tr_ui("Running") : text);
+    if (m_run_line->text() != shown){
+        m_run_line->setText(shown);
+    }
+    if (m_run_line->isHidden()){
+        m_run_line->show();
+    }
+}
+
+QString Panel::program_state_text() const{
+    return m_run_line->isHidden() ? QString() : m_run_line->text();
 }
 
 Panel::~Panel(){

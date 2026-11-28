@@ -21,19 +21,45 @@
 namespace PokemonAutomation{
 
 
-std::vector<DownloadedResourceMetadata> deserialize_resource_list_json(const JsonValue& json){
-    std::vector<DownloadedResourceMetadata> resources;    
+//  ClaudeGG: a size or version written as a number with a fraction of zero
+//  (88030990.0, as PowerShell's Measure-Object writes it) is taken as the
+//  whole number it is. Before, such a number made the whole list empty, and
+//  every program that needs a resource failed to load with "Invalid resource
+//  in descriptor" (v0.2.0.30 and 31).
+static int64_t whole_number_throw(const JsonObject& obj, const std::string& key){
+    const JsonValue& value = obj.get_value_throw(key);
+    if (value.is_integer()){
+        return value.to_integer_throw();
+    }
+    const double number = value.to_double_throw();
+    if (number < 0 || number > 9.0e15 || number != (double)(int64_t)number){
+        throw ParseException("Not a whole number: " + key);
+    }
+    return (int64_t)number;
+}
 
+std::vector<DownloadedResourceMetadata> deserialize_resource_list_json(const JsonValue& json){
+    std::vector<DownloadedResourceMetadata> resources;
+
+    const JsonArray* resource_list = nullptr;
     try{
         const JsonObject& obj = json.to_object_throw();
-        const JsonArray& resource_list = obj.get_array_throw("ResourceList");
-        for (const JsonValue& resource_val : resource_list){
+        resource_list = &obj.get_array_throw("ResourceList");
+    }catch (ParseException&){
+        std::cerr << "JSON parsing error. Given JSON file doesn't match the expected format." << std::endl;
+        return std::vector<DownloadedResourceMetadata>();
+    }
+
+    //  ClaudeGG: an entry that cannot be read is left out on its own; the
+    //  others stay (before, one such entry emptied the whole list).
+    for (const JsonValue& resource_val : *resource_list){
+        try{
             const JsonObject& resource_obj = resource_val.to_object_throw();
 
             std::string resource_name = resource_obj.get_string_throw("ResourceName");
-            std::optional<uint16_t> version_num = (uint16_t)resource_obj.get_integer_throw("Version");
-            size_t compressed_bytes = (size_t)resource_obj.get_integer_throw("CompressedBytes");
-            size_t decompressed_bytes = (size_t)resource_obj.get_integer_throw("DecompressedBytes");
+            std::optional<uint16_t> version_num = (uint16_t)whole_number_throw(resource_obj, "Version");
+            size_t compressed_bytes = (size_t)whole_number_throw(resource_obj, "CompressedBytes");
+            size_t decompressed_bytes = (size_t)whole_number_throw(resource_obj, "DecompressedBytes");
             std::string url = resource_obj.get_string_throw("URL");
             std::string sha256 = resource_obj.get_string_throw("SHA256");
             bool claudegg = resource_obj.get_boolean_default("ClaudeGG", false);
@@ -49,13 +75,9 @@ std::vector<DownloadedResourceMetadata> deserialize_resource_list_json(const Jso
             };
 
             resources.emplace_back(std::move(resource));
-
+        }catch (ParseException& e){
+            std::cerr << "An entry of the resource list could not be read and is left out: " << e.message() << std::endl;
         }
-
-    }catch (ParseException&){
-        std::cerr << "JSON parsing error. Given JSON file doesn't match the expected format." << std::endl;
-        // throw ParseException("JSON parsing error. Given JSON file doesn't match the expected format.");
-        return std::vector<DownloadedResourceMetadata>();
     }
 
     return resources;

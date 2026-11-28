@@ -134,6 +134,10 @@ private:
     //  ClaudeGG: "Running <program> 12:34" in the header and the title of
     //  the window (so that the taskbar says it too), once a second.
     void update_busy_text();
+    //  ClaudeGG: the program that is open is started, as with its Start
+    //  button (it was double-clicked in the list). While it is still getting
+    //  ready, tried again a little later ("tries": how often so far).
+    void start_open_program(int tries);
     void set_sleep_label(const QString& text);
     void make_assistant(
         std::unique_ptr<ClaudeGG::Assistant::HttpTransport> transport,

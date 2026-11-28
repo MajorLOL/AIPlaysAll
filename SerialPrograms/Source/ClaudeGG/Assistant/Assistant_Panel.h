@@ -68,6 +68,12 @@ public:
     Page page() const;
 
     void focus_input();
+    //  Whether a program runs in the main window, and what the window says
+    //  of it ("Running Claude Plays  1:23"): shown along the top of the panel
+    //  while it runs, so that a run is seen with the panel open too.
+    void set_program_state(bool running, const QString& text);
+    //  For the tests: the line along the top (empty: not shown).
+    QString program_state_text() const;
     void set_input(const QString& text);
     //  As if the user wrote it and pressed Enter.
     void send(const QString& text);
@@ -122,6 +128,7 @@ private:
     QComboBox* m_model = nullptr;
     QPushButton* m_new_chat = nullptr;
     QPushButton* m_settings_button = nullptr;
+    QLabel* m_run_line = nullptr;
 
     //  The chat.
     QScrollArea* m_scroll = nullptr;
