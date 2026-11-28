@@ -23,6 +23,9 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
 #include <QProcess>
 #include <QProgressBar>
 #include <QPushButton>
@@ -45,6 +48,7 @@ namespace{
 
 const char* const IMAGE_URL = "https://downloads.raspberrypi.com/raspios_lite_arm64_latest";
 const char* const IMAGER_PAGE = "https://www.raspberrypi.com/software/";
+const char* const IMAGER_INSTALLER = "https://downloads.raspberrypi.com/imager/imager_latest.exe";
 const char* const MARK = "claudegg/firstboot.sh";
 const int CARD_WAIT_SECONDS = 180;      //  after the image is written: how long the boot partition is waited for
 
@@ -430,6 +434,10 @@ public:
     }
     ~CardDialog() override{
         m_timer.stop();
+        if (m_download != nullptr){
+            m_download->disconnect();
+            m_download->abort();
+        }
         if (m_process != nullptr){
             m_process->disconnect();
         }
@@ -450,7 +458,7 @@ private:
         return field;
     }
     bool busy() const{
-        return m_process != nullptr || m_timer.isActive();
+        return m_process != nullptr || m_download != nullptr || m_timer.isActive();
     }
     void set_busy(bool on){
         m_busy->setVisible(on);
@@ -514,40 +522,101 @@ private:
             say(tr_ui("No SD card found: put one in and press Look again"), true);
             return;
         }
-        QString imager = imager_path();
-        if (imager.isEmpty()){
-            //  Not where its installer puts it: the person can show where it is, or get it.
-            QMessageBox ask(QMessageBox::Question, windowTitle(),
-                tr_ui("Raspberry Pi Imager was not found on this computer. If it is installed, show where rpi-imager.exe is."), QMessageBox::NoButton, this);
-            QPushButton* find = ask.addButton(tr_ui("Find rpi-imager.exe..."), QMessageBox::AcceptRole);
-            QPushButton* get = ask.addButton(tr_ui("Download Raspberry Pi Imager"), QMessageBox::ActionRole);
-            ask.addButton(QMessageBox::Cancel);
-            ask.exec();
-            if (ask.clickedButton() == get){
-                QDesktopServices::openUrl(QUrl(IMAGER_PAGE));
-                say(tr_ui("Raspberry Pi Imager is not installed. Its page is opened: install it, then press Run again."), true);
-                return;
-            }
-            if (ask.clickedButton() != find){
-                return;
-            }
-            const QString picked = QFileDialog::getOpenFileName(this, tr_ui("Find rpi-imager.exe..."), qEnvironmentVariable("ProgramFiles"),
-                "rpi-imager (rpi-imager.exe rpi-imager);;* (*)");
-            if (picked.isEmpty()){
-                return;
-            }
-            remember_imager(picked);
-            imager = QDir::toNativeSeparators(picked);
-        }
         const Disk disk = m_disk_list[index];
         const QString what = QString("%1 (%2 GB)").arg(disk.name.isEmpty() ? disk.device : disk.name).arg(disk.gigabytes, 0, 'f', 1);
         if (QMessageBox::warning(this, windowTitle(),
                 tr_ui("Everything on %1 is erased. Go on?").arg(what), QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes){
             return;
         }
+        const QString imager = imager_path();
+        if (!imager.isEmpty()){
+            flash(imager, disk);
+            return;
+        }
+#ifdef _WIN32
+        //  Not on this computer: Claude GG gets it and installs it itself (its own installer, without questions; Windows asks for the
+        //  rights of an administrator), then writes the card.
+        get_imager(disk);
+#else
+        ask_for_imager(disk);
+#endif
+    }
 
-        //  The boot partitions that are there before: the new card is one that is not one of them, or one without the settings of
-        //  Claude GG.
+    //  Downloads the installer of Raspberry Pi Imager and runs it silently; then the card is written.
+    void get_imager(const Disk& disk){
+        set_busy(true);
+        say(tr_ui("Raspberry Pi Imager is not on this computer: Claude GG downloads and installs it (Windows asks for permission)."));
+        QNetworkReply* reply = m_network.get(QNetworkRequest(QUrl(IMAGER_INSTALLER)));
+        m_download = reply;
+        connect(reply, &QNetworkReply::finished, this, [this, reply, disk]{
+            m_download = nullptr;
+            reply->deleteLater();
+            const QByteArray bytes = reply->readAll();
+            //  An installer is a Windows program of some megabytes ("MZ"): anything else (a page, an error) is not run.
+            if (reply->error() != QNetworkReply::NoError || bytes.size() < 1000000 || !bytes.startsWith("MZ")){
+                set_busy(false);
+                say(tr_ui("Raspberry Pi Imager could not be downloaded.") + "\n" + reply->errorString(), true);
+                ask_for_imager(disk);
+                return;
+            }
+            const QString installer = QDir::temp().filePath("claudegg-rpi-imager-setup.exe");
+            QFile::remove(installer);
+            QFile file(installer);
+            if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size()){
+                set_busy(false);
+                say(tr_ui("Raspberry Pi Imager could not be downloaded.") + "\n" + installer + ": " + file.errorString(), true);
+                return;
+            }
+            file.close();
+            auto quote = [](const QString& text){ return "'" + QString(text).replace("'", "''") + "'"; };
+            m_process = new QProcess(this);
+            m_process->setProcessChannelMode(QProcess::MergedChannels);
+            connect(m_process, &QProcess::finished, this, [this, installer, disk](int, QProcess::ExitStatus){
+                const QString output = QString::fromLocal8Bit(m_process->readAll()).trimmed();
+                m_process->deleteLater();
+                m_process = nullptr;
+                QFile::remove(installer);
+                const QString imager = imager_path();
+                if (imager.isEmpty()){
+                    set_busy(false);
+                    say(tr_ui("Raspberry Pi Imager could not be installed.") + (output.isEmpty() ? QString() : "\n" + output.right(400)), true);
+                    ask_for_imager(disk);
+                    return;
+                }
+                flash(imager, disk);
+            });
+            m_process->start("powershell", {"-NoProfile", "-NonInteractive", "-Command",
+                "$p = Start-Process -FilePath " + quote(QDir::toNativeSeparators(installer)) + " -ArgumentList '/S' -Verb RunAs -Wait -PassThru; exit $p.ExitCode"});
+        });
+    }
+
+    //  The last way: the person shows where rpi-imager.exe is (remembered), or opens its page.
+    void ask_for_imager(const Disk& disk){
+        QMessageBox ask(QMessageBox::Question, windowTitle(),
+            tr_ui("Raspberry Pi Imager was not found on this computer. If it is installed, show where rpi-imager.exe is."), QMessageBox::NoButton, this);
+        QPushButton* find = ask.addButton(tr_ui("Find rpi-imager.exe..."), QMessageBox::AcceptRole);
+        QPushButton* get = ask.addButton(tr_ui("Download Raspberry Pi Imager"), QMessageBox::ActionRole);
+        ask.addButton(QMessageBox::Cancel);
+        ask.exec();
+        if (ask.clickedButton() == get){
+            QDesktopServices::openUrl(QUrl(IMAGER_PAGE));
+            say(tr_ui("Raspberry Pi Imager is not installed. Its page is opened: install it, then press Run again."), true);
+            return;
+        }
+        if (ask.clickedButton() != find){
+            return;
+        }
+        const QString picked = QFileDialog::getOpenFileName(this, tr_ui("Find rpi-imager.exe..."), qEnvironmentVariable("ProgramFiles"),
+            "rpi-imager (rpi-imager.exe rpi-imager);;* (*)");
+        if (picked.isEmpty()){
+            return;
+        }
+        remember_imager(picked);
+        flash(QDir::toNativeSeparators(picked), disk);
+    }
+
+    //  Raspberry Pi OS Lite onto the card with Imager's command line.
+    void flash(const QString& imager, const Disk& disk){
         m_process = new QProcess(this);
         m_process->setProcessChannelMode(QProcess::MergedChannels);
 #ifdef _WIN32
@@ -640,6 +709,8 @@ private:
     QPushButton* m_close = nullptr;
     std::vector<Disk> m_disk_list;
     QProcess* m_process = nullptr;
+    QNetworkAccessManager m_network;
+    QNetworkReply* m_download = nullptr;
     QTimer m_timer;
     int m_waited = 0;
 };

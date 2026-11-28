@@ -9,7 +9,8 @@
  *  1. asks once more, with the name and size of the card, before anything is erased (only removable drives are offered: USB, SD and
  *     MMC, never the drive Windows starts from);
  *  2. writes Raspberry Pi OS Lite (64-bit) to it with Raspberry Pi Imager (its command line, "rpi-imager --cli"; Windows asks for the
- *     rights of an administrator);
+ *     rights of an administrator).  An Imager that is not on the computer is downloaded and installed silently first (imager_latest.exe
+ *     of raspberrypi.com, "/S");
  *  3. puts on the boot partition (the drive with cmdline.txt and config.txt, "bootfs"):
  *     - user-data: the cloud-init file that Raspberry Pi OS 13 (Trixie) reads at its first start, with the name of the Pi and the user
  *       (no password in it), and one command: claudegg/firstboot.sh;

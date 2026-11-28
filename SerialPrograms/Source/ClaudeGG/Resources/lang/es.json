@@ -2561,5 +2561,8 @@
  "not ready": "no está listo",
  "Raspberry Pi Imager was not found on this computer. If it is installed, show where rpi-imager.exe is.": "No se ha encontrado Raspberry Pi Imager en este ordenador. Si está instalado, indica dónde está rpi-imager.exe.",
  "Find rpi-imager.exe...": "Buscar rpi-imager.exe...",
- "Download Raspberry Pi Imager": "Descargar Raspberry Pi Imager"
+ "Download Raspberry Pi Imager": "Descargar Raspberry Pi Imager",
+ "Raspberry Pi Imager is not on this computer: Claude GG downloads and installs it (Windows asks for permission).": "Raspberry Pi Imager no está en este ordenador: Claude GG lo descarga y lo instala (Windows pide permiso).",
+ "Raspberry Pi Imager could not be downloaded.": "No se ha podido descargar Raspberry Pi Imager.",
+ "Raspberry Pi Imager could not be installed.": "No se ha podido instalar Raspberry Pi Imager."
 }
