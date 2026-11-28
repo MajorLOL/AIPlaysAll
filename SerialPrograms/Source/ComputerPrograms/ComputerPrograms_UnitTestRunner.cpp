@@ -12,6 +12,11 @@
 #include "Common/Cpp/PrettyPrint.h"
 #include "Common/Cpp/Sockets/ServerSocket_Tests.h"
 #include "Common/Cpp/Sockets/Sockets_Tests.h"
+#include "CommonFramework/VideoPipeline/Sources/VideoSource_MgbaLink_Tests.h"
+#include "Controllers/MgbaLink/MgbaLink_Keys_Tests.h"
+#include "Controllers/MgbaLink/MgbaLink_KeySender_Tests.h"
+#include "Controllers/MgbaLink/MgbaLink_Tests.h"
+#include "NintendoSwitch/Controllers/MgbaLink/NintendoSwitch_MgbaLink_KeyMap_Tests.h"
 #include "Common/Cpp/TestRunners/TestImageDistortionManager.h"
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 #include "Common/Qt/QtThreadPool_Tests.h"
@@ -71,6 +76,11 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     SysbotBase::add_tests_SysbotBasePing(ret);
     SysbotBase::add_tests_SysbotBaseReceiveLine(ret);
     SysbotBase::add_tests_SysbotBaseShutdown(ret);
+    MgbaLink::add_tests(ret);
+    MgbaLink::add_key_tests(ret);
+    MgbaLink::add_key_sender_tests(ret);
+    NintendoSwitch::add_tests_MgbaLinkKeyMap(ret);
+    add_tests_VideoSource_MgbaLink(ret);
     add_tests_AudioInfo(ret);
     add_tests_ChannelMixerMatrix(ret);
     add_tests_FFTStreamer(ret);

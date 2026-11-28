@@ -24,6 +24,12 @@ This folder holds:
       Authors, and Fredoka (the other texts), Copyright 2016 The Fredoka
       Project Authors, both SIL Open Font License 1.1.
 
+  dayfine-MIT-License.txt
+      The license of the code taken from dayfine (Di Fan): the mGBA bridge
+      (the folder mGBA) and the mGBA controller and video source, from
+      https://github.com/dayfine/Arduino-Source, and ideas from GamePilot
+      (https://github.com/dayfine/GamePilot). MIT, Copyright (c) 2026 dayfine.
+
 Use
 ---
 

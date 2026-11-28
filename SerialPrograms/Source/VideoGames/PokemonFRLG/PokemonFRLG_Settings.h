@@ -28,6 +28,10 @@ public:
 
     enum class Device{
         switch_1_2,
+        //  Claude GG: the emulator mGBA through the mGBA Link controller and
+        //  video input (experimental, mGBA/README.md). The picture is placed
+        //  where the Switch version shows it; no HOME menu or black border.
+        GbaEmulator,
         dev_test,
         custom,
     };
