@@ -393,6 +393,20 @@ QString claude_key(){
     const Assistant::SecretStore secrets(QString::fromStdString(SETTINGS_PATH()) + "ClaudeGG-Assistant-Keys.json");
     return secrets.get(Assistant::Secret::CLAUDE_API_KEY).trimmed();
 }
+bool claude_key_unreadable(){
+    if (Assistant::Service* service = Assistant::Service::instance()){
+        return service->secrets().unreadable(Assistant::Secret::CLAUDE_API_KEY);
+    }
+    const Assistant::SecretStore secrets(QString::fromStdString(SETTINGS_PATH()) + "ClaudeGG-Assistant-Keys.json");
+    return secrets.unreadable(Assistant::Secret::CLAUDE_API_KEY);
+}
+bool save_claude_key(const QString& key, QString& error){
+    if (Assistant::Service* service = Assistant::Service::instance()){
+        return service->secrets().set(Assistant::Secret::CLAUDE_API_KEY, key, error);
+    }
+    Assistant::SecretStore secrets(QString::fromStdString(SETTINGS_PATH()) + "ClaudeGG-Assistant-Keys.json");
+    return secrets.set(Assistant::Secret::CLAUDE_API_KEY, key, error);
+}
 
 bool imager_progress(const QString& output, QString& step, int& percent){
     //  The last piece that has a percent in it (the bar is drawn again and again with \r).
@@ -483,9 +497,18 @@ public:
         //  The Claude API key: said whether there is one, and given along only when it is ticked.
         m_give_key = new QCheckBox(this);
         if (m_claude_key.isEmpty()){
-            m_give_key->setText(tr_ui("No Claude API key is set in Claude GG: none is put on the Pi"));
+            //  None yet (or one that cannot be read here): it can be typed here, and Claude GG keeps it too.
+            m_give_key->setText(claude_key_unreadable()
+                ? tr_ui("A Claude API key is saved in Claude GG but cannot be read on this computer: type it here to give it to the Pi")
+                : tr_ui("No Claude API key is set in Claude GG yet: type one here to give it to the Pi (Claude GG keeps it too)"));
             m_give_key->setChecked(false);
-            m_give_key->setEnabled(false);
+            m_key_field = new QLineEdit(this);
+            m_key_field->setEchoMode(QLineEdit::Password);
+            m_key_field->setPlaceholderText(tr_ui("Claude API key (sk-ant-...), optional"));
+            connect(m_key_field, &QLineEdit::textEdited, this, [this](const QString& text){
+                m_give_key->setChecked(!text.trimmed().isEmpty());
+            });
+            form->addRow(tr_ui("Claude API key"), m_key_field);
         }else{
             m_give_key->setText(tr_ui("Give the Claude API key of Claude GG to the Pi (for the chat with Claude of the bot there)"));
             m_give_key->setChecked(true);
@@ -646,7 +669,8 @@ private:
         out.wifi_password = m_wifi_password->text();
         out.country = m_country->text().trimmed().toUpper();
         out.token = m_token.trimmed().isEmpty() ? new_token() : m_token.trimmed();
-        out.claude_key = m_give_key->isChecked() ? m_claude_key : QString();
+        const QString key = m_claude_key.isEmpty() && m_key_field != nullptr ? m_key_field->text().trimmed() : m_claude_key;
+        out.claude_key = m_give_key->isChecked() ? key : QString();
         return out;
     }
 
@@ -656,6 +680,17 @@ private:
         if (!wrong.isEmpty()){
             say(tr_ui(wrong), true);
             return;
+        }
+        if (m_claude_key.isEmpty() && !m_settings.claude_key.isEmpty()){
+            //  A key typed here: Claude GG keeps it as well (its Claude panel uses it too).
+            QString error;
+            if (save_claude_key(m_settings.claude_key, error)){
+                m_claude_key = m_settings.claude_key;
+                m_key_field->setEnabled(false);
+                m_give_key->setText(tr_ui("Give the Claude API key of Claude GG to the Pi (for the chat with Claude of the bot there)"));
+            }else{
+                say(tr_ui("The Claude API key could not be kept in Claude GG; it is still put on the card.") + "\n" + error, true);
+            }
         }
         if (m_only_settings->isChecked()){
             const QStringList cards = find_boot_partitions();
@@ -891,6 +926,7 @@ private:
     QLineEdit* m_country = nullptr;
     QComboBox* m_disks = nullptr;
     QCheckBox* m_give_key = nullptr;
+    QLineEdit* m_key_field = nullptr;   //  only when Claude GG has no key: one typed here
     QCheckBox* m_only_settings = nullptr;
     QProgressBar* m_bar = nullptr;
     QLabel* m_status = nullptr;
