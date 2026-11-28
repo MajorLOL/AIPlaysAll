@@ -1023,9 +1023,11 @@ ChatDeviationResult play_chat_deviation(
             if (context.cancelled()){
                 throw;
             }
-            result.note = watch.timed_out()
-                ? "The time of the deviation is up."
-                : "A moderator ended the deviation.";
+            result.timed_out = watch.timed_out();
+            result.stopped = !result.timed_out;
+            result.note = result.timed_out
+                ? "The time of the detour is up."
+                : "A moderator ended the detour.";
             env.log("Twitch: " + result.note, COLOR_ORANGE);
         }
     }

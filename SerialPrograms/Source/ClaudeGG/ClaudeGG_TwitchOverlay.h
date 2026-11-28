@@ -11,6 +11,7 @@
  *                choices and their votes, the detour with its timer, a line
  *                after it. A transparent background.
  *    - /info     what the chat can do, in a few lines (only what works).
+ *    - /hall     the hall of fame: the best and the worst detours ever.
  *    - /status   the same as JSON (ClaudeGG_Twitch.h, status_json()).
  *    - /status.txt  as lines, for a "Text" source or another tool.
  *
@@ -47,9 +48,12 @@ constexpr uint16_t OVERLAY_PORT_DEFAULT = 8765;
 const std::string& overlay_page();
 const std::string& info_page();
 
+const std::string& hall_page();
+
 //  What is served at "path" (without the query): false if nothing is.
+//  "hall" gives the hall of fame as JSON (hall_json()).
 bool overlay_response(
-    const std::string& path, const StreamStatus& status,
+    const std::string& path, const StreamStatus& status, const std::function<std::string()>& hall,
     std::string& content_type, std::string& body
 );
 
@@ -57,7 +61,10 @@ bool overlay_response(
 //  Serves the pages while it lives.
 class OverlayServer{
 public:
-    OverlayServer(Logger& logger, uint16_t port, std::function<StreamStatus()> status);
+    OverlayServer(
+        Logger& logger, uint16_t port,
+        std::function<StreamStatus()> status, std::function<std::string()> hall
+    );
     ~OverlayServer();
     OverlayServer(const OverlayServer&) = delete;
     void operator=(const OverlayServer&) = delete;
@@ -65,6 +72,7 @@ public:
 private:
     Logger& m_logger;
     std::function<StreamStatus()> m_status;
+    std::function<std::string()> m_hall;
     std::unique_ptr<HttpServer> m_server;
 };
 

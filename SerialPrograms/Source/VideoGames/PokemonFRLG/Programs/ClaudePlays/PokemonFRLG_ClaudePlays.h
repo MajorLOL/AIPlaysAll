@@ -57,6 +57,9 @@ struct ChatDeviationResult{
     //  Something was played: the game is not where the path left it.
     bool played = false;
     bool reached = false;
+    bool timed_out = false;
+    //  A moderator ended it.
+    bool stopped = false;
     //  For the chat and the overlay, in a sentence.
     std::string note;
 };

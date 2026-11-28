@@ -42,6 +42,7 @@
 #include <optional>
 #include <string>
 #include <thread>
+#include <vector>
 #include "Common/Cpp/Options/BooleanCheckBoxOption.h"
 #include "Common/Cpp/Options/EnumDropdownOption.h"
 #include "Common/Cpp/Options/FloatingPointOption.h"
@@ -119,6 +120,12 @@ public:
     //  A moderator asked to end the deviation that plays.
     bool stop_asked() const;
     int64_t remaining_ms() const;
+    //  How the detour that played ended, for the hall of fame (kept in
+    //  Twitch-hall-of-fame.json in the settings folder). Before returning().
+    void record(bool reached, bool timed_out, bool stopped);
+    //  The hall's best and worst, as JSON (ClaudeGG_Twitch.h, hall_json()).
+    std::string hall() const;
+
     //  The deviation is over, and the program goes back to its path: "note"
     //  goes to the chat and the overlay ("The 10 minutes are up.").
     void returning(const std::string& note);
@@ -157,6 +164,8 @@ private:
     bool m_stop_asked = false;
     std::string m_note;
     std::string m_thought;
+    const std::string m_hall_path;
+    std::vector<DetourRecord> m_hall;
     std::deque<std::string> m_to_say;
     std::atomic<bool> m_connected;
 
