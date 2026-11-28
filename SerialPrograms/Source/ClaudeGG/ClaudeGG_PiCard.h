@@ -20,7 +20,8 @@
  *       set up keeps working).  What it says is written to claudegg/install.log on the card;
  *  4. fills in "<name>.local" and the token on the page.
  *
- *  The Claude API key of Claude GG is not put on the card: the Pi does no thinking of its own.
+ *  The Claude API key of Claude GG goes on the card only when it is ticked (one can be typed there when Claude GG has none, and is then
+ *  kept in Claude GG too): the first start puts it in ~/.config/gamebot/anthropic_api_key for the chat with Claude of the bot.
  *
  *  Experimental: not tried on a real Raspberry Pi or SD card yet.
  *
@@ -80,6 +81,10 @@ QString imager_path();
 
 //  The Claude API key of Claude's panel (empty: none is set, or it cannot be read here).
 QString claude_key();
+//  A key is saved, but cannot be read here (another Windows account or computer).
+bool claude_key_unreadable();
+//  Keeps a key in Claude GG, as its Claude panel does.  False and `error` when it could not be written.
+bool save_claude_key(const QString& key, QString& error);
 
 //  What Raspberry Pi Imager's command line says of itself, read from what it wrote last ("Writing: [====>   ] 45 %"): the step
 //  ("download", "write", "verify" or empty) and the percent of it.  False when no percent is in it.
