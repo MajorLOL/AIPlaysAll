@@ -306,6 +306,14 @@ TwitchStreamOption::TwitchStreamOption()
         LockMode::LOCK_WHILE_RUNNING,
         0.50, 0, 100
     )
+    , OVERLAY_PORT(
+        "<b>Overlay for OBS, port:</b><br>In OBS, add a <i>Browser</i> source with the address "
+        "http://127.0.0.1:8765/overlay (with this port), 600 x 300. It shows the vote, the detour and its "
+        "timer. /info shows what the chat can do. The same lines are in the file Twitch-status.txt in the "
+        "settings folder, for a <i>Text</i> source. 0: no overlay.",
+        LockMode::LOCK_WHILE_RUNNING,
+        OVERLAY_PORT_DEFAULT, 0, 65535
+    )
 {
     PA_ADD_STATIC(TEXT);
     PA_ADD_OPTION(CHANNEL);
@@ -318,6 +326,7 @@ TwitchStreamOption::TwitchStreamOption()
     PA_ADD_OPTION(BLOCKED_WORDS);
     PA_ADD_OPTION(MODEL);
     PA_ADD_OPTION(MAX_COST);
+    PA_ADD_OPTION(OVERLAY_PORT);
 }
 
 PollRules TwitchStreamOption::poll_rules() const{
@@ -348,7 +357,14 @@ Stream::Stream(Logger& logger, const TwitchStreamOption& option, std::string gam
     , m_game(std::move(game))
     , m_poll(option.poll_rules())
     , m_connected(false)
+    , m_status_file(SETTINGS_PATH() + "Twitch-status.txt")
 {
+    const uint16_t port = option.OVERLAY_PORT;
+    if (port != 0){
+        m_overlay = std::make_unique<OverlayServer>(m_logger, port, [this]{
+            return status();
+        });
+    }
     if (m_channel.empty()){
         m_logger.log("Twitch: no channel is set: the chat is not read.", COLOR_ORANGE);
         return;
@@ -364,6 +380,7 @@ Stream::Stream(Logger& logger, const TwitchStreamOption& option, std::string gam
 }
 
 Stream::~Stream(){
+    m_overlay.reset();
     {
         std::lock_guard<std::mutex> lg(m_lock);
         m_stopping = true;
@@ -497,6 +514,7 @@ void Stream::run(){
         if (!to_say.empty()){
             connection.send("PRIVMSG #" + m_channel + " :" + to_say);
         }
+        m_status_file.write(status());
     }
     connection.close();
     m_connected.store(false);
