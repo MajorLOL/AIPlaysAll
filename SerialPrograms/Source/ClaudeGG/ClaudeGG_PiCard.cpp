@@ -14,6 +14,7 @@
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QDir>
+#include <QFileDialog>
 #include <QFile>
 #include <QFileInfo>
 #include <QFormLayout>
@@ -22,11 +23,15 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
 #include <QProcess>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QRandomGenerator>
 #include <QRegularExpression>
+#include <QSettings>
 #include <QStandardPaths>
 #include <QStorageInfo>
 #include <QTimer>
@@ -43,6 +48,7 @@ namespace{
 
 const char* const IMAGE_URL = "https://downloads.raspberrypi.com/raspios_lite_arm64_latest";
 const char* const IMAGER_PAGE = "https://www.raspberrypi.com/software/";
+const char* const IMAGER_INSTALLER = "https://downloads.raspberrypi.com/imager/imager_latest.exe";
 const char* const MARK = "claudegg/firstboot.sh";
 const int CARD_WAIT_SECONDS = 180;      //  after the image is written: how long the boot partition is waited for
 
@@ -265,24 +271,102 @@ std::vector<Disk> removable_disks(QString* error){
     return out;
 }
 
+namespace{
+
+QSettings card_settings(){
+    return QSettings(QSettings::IniFormat, QSettings::UserScope, "ClaudeGG", "PiCard");
+}
+
+//  "C:\\...\\rpi-imager.exe",0 or a folder: the rpi-imager.exe that it points to (empty: none).
+QString imager_in(const QString& text){
+    QString path = text.trimmed();
+    if (path.startsWith('"')){
+        //  "C:\\...\\uninstall.exe" /S: the part in quotes.
+        const int close = path.indexOf('"', 1);
+        path = close > 0 ? path.mid(1, close - 1) : path.mid(1);
+    }else{
+        //  C:\\...\\rpi-imager.exe,0: without the number of the icon.
+        static const QRegularExpression ICON(",\\s*-?\\d+$");
+        path.remove(ICON);
+    }
+    if (path.isEmpty()){
+        return QString();
+    }
+    const QFileInfo info(path);
+    if (info.isDir()){
+        const QString exe = QDir(path).filePath("rpi-imager.exe");
+        return QFileInfo::exists(exe) ? QDir::toNativeSeparators(exe) : QString();
+    }
+    if (info.isFile() && info.fileName().compare("rpi-imager.exe", Qt::CaseInsensitive) == 0){
+        return QDir::toNativeSeparators(info.absoluteFilePath());
+    }
+    if (info.isFile()){
+        const QString exe = info.dir().filePath("rpi-imager.exe");
+        return QFileInfo::exists(exe) ? QDir::toNativeSeparators(exe) : QString();
+    }
+    return QString();
+}
+
+}
+
+
 QString imager_path(){
+    //  The one that the person showed us before.
+    const QString chosen = card_settings().value("imager").toString();
+    if (!chosen.isEmpty() && QFileInfo(chosen).isFile()){
+        return chosen;
+    }
 #ifdef _WIN32
-    for (const char* variable : {"ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"}){
+    //  Where its installers put it (Imager 1 and 2, for all users or for one).
+    for (const char* variable : {"ProgramFiles", "ProgramW6432", "ProgramFiles(x86)", "LOCALAPPDATA"}){
         const QString base = qEnvironmentVariable(variable);
         if (base.isEmpty()){
             continue;
         }
-        for (const char* folder : {"Raspberry Pi Imager", "Programs/Raspberry Pi Imager"}){
-            const QString path = QDir(base).filePath(QString(folder) + "/rpi-imager.exe");
-            if (QFileInfo::exists(path)){
-                return QDir::toNativeSeparators(path);
+        for (const char* folder : {"Raspberry Pi Imager", "Raspberry Pi Ltd/Imager", "Raspberry Pi Ltd/Raspberry Pi Imager",
+                                   "Programs/Raspberry Pi Imager", "Programs/Raspberry Pi Ltd/Imager"}){
+            const QString found = imager_in(QDir(base).filePath(folder));
+            if (!found.isEmpty()){
+                return found;
             }
         }
     }
-    return QStandardPaths::findExecutable("rpi-imager");
-#else
-    return QStandardPaths::findExecutable("rpi-imager");
+    //  What Windows knows of it: the list of installed programs and the App Paths.
+    for (const char* root : {"HKEY_LOCAL_MACHINE", "HKEY_CURRENT_USER"}){
+        for (const char* key : {"\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall",
+                                "\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall"}){
+            QSettings list(QString(root) + key, QSettings::Registry64Format);
+            for (const QString& program : list.childGroups()){
+                list.beginGroup(program);
+                const bool imager = list.value("DisplayName").toString().contains("Raspberry Pi Imager", Qt::CaseInsensitive);
+                const QString location = list.value("InstallLocation").toString();
+                const QString icon = list.value("DisplayIcon").toString();
+                const QString uninstall = list.value("UninstallString").toString();
+                list.endGroup();
+                if (!imager){
+                    continue;
+                }
+                for (const QString& place : {location, icon, uninstall}){
+                    const QString found = imager_in(place);
+                    if (!found.isEmpty()){
+                        return found;
+                    }
+                }
+            }
+        }
+        QSettings app(QString(root) + "\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\rpi-imager.exe", QSettings::Registry64Format);
+        const QString found = imager_in(app.value("Default").toString());
+        if (!found.isEmpty()){
+            return found;
+        }
+    }
 #endif
+    return QStandardPaths::findExecutable("rpi-imager");
+}
+
+void remember_imager(const QString& path){
+    QSettings settings = card_settings();
+    settings.setValue("imager", QDir::toNativeSeparators(path));
 }
 
 
@@ -350,6 +434,10 @@ public:
     }
     ~CardDialog() override{
         m_timer.stop();
+        if (m_download != nullptr){
+            m_download->disconnect();
+            m_download->abort();
+        }
         if (m_process != nullptr){
             m_process->disconnect();
         }
@@ -370,7 +458,7 @@ private:
         return field;
     }
     bool busy() const{
-        return m_process != nullptr || m_timer.isActive();
+        return m_process != nullptr || m_download != nullptr || m_timer.isActive();
     }
     void set_busy(bool on){
         m_busy->setVisible(on);
@@ -434,21 +522,101 @@ private:
             say(tr_ui("No SD card found: put one in and press Look again"), true);
             return;
         }
-        const QString imager = imager_path();
-        if (imager.isEmpty()){
-            say(tr_ui("Raspberry Pi Imager is not installed. Its page is opened: install it, then press Run again."), true);
-            QDesktopServices::openUrl(QUrl(IMAGER_PAGE));
-            return;
-        }
         const Disk disk = m_disk_list[index];
         const QString what = QString("%1 (%2 GB)").arg(disk.name.isEmpty() ? disk.device : disk.name).arg(disk.gigabytes, 0, 'f', 1);
         if (QMessageBox::warning(this, windowTitle(),
                 tr_ui("Everything on %1 is erased. Go on?").arg(what), QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes){
             return;
         }
+        const QString imager = imager_path();
+        if (!imager.isEmpty()){
+            flash(imager, disk);
+            return;
+        }
+#ifdef _WIN32
+        //  Not on this computer: Claude GG gets it and installs it itself (its own installer, without questions; Windows asks for the
+        //  rights of an administrator), then writes the card.
+        get_imager(disk);
+#else
+        ask_for_imager(disk);
+#endif
+    }
 
-        //  The boot partitions that are there before: the new card is one that is not one of them, or one without the settings of
-        //  Claude GG.
+    //  Downloads the installer of Raspberry Pi Imager and runs it silently; then the card is written.
+    void get_imager(const Disk& disk){
+        set_busy(true);
+        say(tr_ui("Raspberry Pi Imager is not on this computer: Claude GG downloads and installs it (Windows asks for permission)."));
+        QNetworkReply* reply = m_network.get(QNetworkRequest(QUrl(IMAGER_INSTALLER)));
+        m_download = reply;
+        connect(reply, &QNetworkReply::finished, this, [this, reply, disk]{
+            m_download = nullptr;
+            reply->deleteLater();
+            const QByteArray bytes = reply->readAll();
+            //  An installer is a Windows program of some megabytes ("MZ"): anything else (a page, an error) is not run.
+            if (reply->error() != QNetworkReply::NoError || bytes.size() < 1000000 || !bytes.startsWith("MZ")){
+                set_busy(false);
+                say(tr_ui("Raspberry Pi Imager could not be downloaded.") + "\n" + reply->errorString(), true);
+                ask_for_imager(disk);
+                return;
+            }
+            const QString installer = QDir::temp().filePath("claudegg-rpi-imager-setup.exe");
+            QFile::remove(installer);
+            QFile file(installer);
+            if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size()){
+                set_busy(false);
+                say(tr_ui("Raspberry Pi Imager could not be downloaded.") + "\n" + installer + ": " + file.errorString(), true);
+                return;
+            }
+            file.close();
+            auto quote = [](const QString& text){ return "'" + QString(text).replace("'", "''") + "'"; };
+            m_process = new QProcess(this);
+            m_process->setProcessChannelMode(QProcess::MergedChannels);
+            connect(m_process, &QProcess::finished, this, [this, installer, disk](int, QProcess::ExitStatus){
+                const QString output = QString::fromLocal8Bit(m_process->readAll()).trimmed();
+                m_process->deleteLater();
+                m_process = nullptr;
+                QFile::remove(installer);
+                const QString imager = imager_path();
+                if (imager.isEmpty()){
+                    set_busy(false);
+                    say(tr_ui("Raspberry Pi Imager could not be installed.") + (output.isEmpty() ? QString() : "\n" + output.right(400)), true);
+                    ask_for_imager(disk);
+                    return;
+                }
+                flash(imager, disk);
+            });
+            m_process->start("powershell", {"-NoProfile", "-NonInteractive", "-Command",
+                "$p = Start-Process -FilePath " + quote(QDir::toNativeSeparators(installer)) + " -ArgumentList '/S' -Verb RunAs -Wait -PassThru; exit $p.ExitCode"});
+        });
+    }
+
+    //  The last way: the person shows where rpi-imager.exe is (remembered), or opens its page.
+    void ask_for_imager(const Disk& disk){
+        QMessageBox ask(QMessageBox::Question, windowTitle(),
+            tr_ui("Raspberry Pi Imager was not found on this computer. If it is installed, show where rpi-imager.exe is."), QMessageBox::NoButton, this);
+        QPushButton* find = ask.addButton(tr_ui("Find rpi-imager.exe..."), QMessageBox::AcceptRole);
+        QPushButton* get = ask.addButton(tr_ui("Download Raspberry Pi Imager"), QMessageBox::ActionRole);
+        ask.addButton(QMessageBox::Cancel);
+        ask.exec();
+        if (ask.clickedButton() == get){
+            QDesktopServices::openUrl(QUrl(IMAGER_PAGE));
+            say(tr_ui("Raspberry Pi Imager is not installed. Its page is opened: install it, then press Run again."), true);
+            return;
+        }
+        if (ask.clickedButton() != find){
+            return;
+        }
+        const QString picked = QFileDialog::getOpenFileName(this, tr_ui("Find rpi-imager.exe..."), qEnvironmentVariable("ProgramFiles"),
+            "rpi-imager (rpi-imager.exe rpi-imager);;* (*)");
+        if (picked.isEmpty()){
+            return;
+        }
+        remember_imager(picked);
+        flash(QDir::toNativeSeparators(picked), disk);
+    }
+
+    //  Raspberry Pi OS Lite onto the card with Imager's command line.
+    void flash(const QString& imager, const Disk& disk){
         m_process = new QProcess(this);
         m_process->setProcessChannelMode(QProcess::MergedChannels);
 #ifdef _WIN32
@@ -541,6 +709,8 @@ private:
     QPushButton* m_close = nullptr;
     std::vector<Disk> m_disk_list;
     QProcess* m_process = nullptr;
+    QNetworkAccessManager m_network;
+    QNetworkReply* m_download = nullptr;
     QTimer m_timer;
     int m_waited = 0;
 };
@@ -618,6 +788,15 @@ int run_checks(QStringList& report){
     QFile meta(folder + "/meta-data");
     check(meta.open(QIODevice::ReadOnly) && meta.readAll().startsWith("instance-id: claudegg-"), "meta-data gives the card a new instance-id");
     meta.close();
+    //  Raspberry Pi Imager is found from what Windows keeps of it: a folder, the icon, the uninstaller with its arguments.
+    const QString imager_folder = folder + "/Raspberry Pi Ltd/Imager";
+    QDir().mkpath(imager_folder);
+    check(write_file(imager_folder + "/rpi-imager.exe", "", error) && write_file(imager_folder + "/uninstall.exe", "", error), "a made-up Imager (" + error + ")");
+    const QString want = QDir::toNativeSeparators(QFileInfo(imager_folder + "/rpi-imager.exe").absoluteFilePath());
+    check(imager_in(imager_folder) == want, "Imager is found in its folder");
+    check(imager_in(imager_folder + "/rpi-imager.exe,0") == want, "Imager is found from its icon");
+    check(imager_in("\"" + imager_folder + "/uninstall.exe\" /S") == want, "Imager is found from its uninstaller");
+    check(imager_in(folder).isEmpty() && imager_in("").isEmpty(), "and not where it is not");
     QDir(folder).removeRecursively();
     return failures;
 }

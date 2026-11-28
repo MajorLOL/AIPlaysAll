@@ -2583,5 +2583,11 @@
  "Spent so far, estimated: $%1 today, $%2 this month.": "Tot nu toe uitgegeven, geschat: $%1 vandaag, $%2 deze maand.",
  "Every %1 minutes": "Elke %1 minuten",
  "The game is not on the screen": "De game staat niet op het scherm",
- "The game is back": "De game is terug"
+ "The game is back": "De game is terug",
+ "Raspberry Pi Imager was not found on this computer. If it is installed, show where rpi-imager.exe is.": "Raspberry Pi Imager is niet gevonden op deze computer. Is het wel geïnstalleerd, wijs dan aan waar rpi-imager.exe staat.",
+ "Find rpi-imager.exe...": "rpi-imager.exe zoeken...",
+ "Download Raspberry Pi Imager": "Raspberry Pi Imager downloaden",
+ "Raspberry Pi Imager is not on this computer: Claude GG downloads and installs it (Windows asks for permission).": "Raspberry Pi Imager staat niet op deze computer: Claude GG downloadt en installeert het (Windows vraagt om toestemming).",
+ "Raspberry Pi Imager could not be downloaded.": "Raspberry Pi Imager kon niet worden gedownload.",
+ "Raspberry Pi Imager could not be installed.": "Raspberry Pi Imager kon niet worden geïnstalleerd."
 }
