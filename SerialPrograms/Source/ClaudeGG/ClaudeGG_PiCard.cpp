@@ -14,6 +14,7 @@
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QDir>
+#include <QFileDialog>
 #include <QFile>
 #include <QFileInfo>
 #include <QFormLayout>
@@ -27,6 +28,7 @@
 #include <QPushButton>
 #include <QRandomGenerator>
 #include <QRegularExpression>
+#include <QSettings>
 #include <QStandardPaths>
 #include <QStorageInfo>
 #include <QTimer>
@@ -265,24 +267,102 @@ std::vector<Disk> removable_disks(QString* error){
     return out;
 }
 
+namespace{
+
+QSettings card_settings(){
+    return QSettings(QSettings::IniFormat, QSettings::UserScope, "ClaudeGG", "PiCard");
+}
+
+//  "C:\\...\\rpi-imager.exe",0 or a folder: the rpi-imager.exe that it points to (empty: none).
+QString imager_in(const QString& text){
+    QString path = text.trimmed();
+    if (path.startsWith('"')){
+        //  "C:\\...\\uninstall.exe" /S: the part in quotes.
+        const int close = path.indexOf('"', 1);
+        path = close > 0 ? path.mid(1, close - 1) : path.mid(1);
+    }else{
+        //  C:\\...\\rpi-imager.exe,0: without the number of the icon.
+        static const QRegularExpression ICON(",\\s*-?\\d+$");
+        path.remove(ICON);
+    }
+    if (path.isEmpty()){
+        return QString();
+    }
+    const QFileInfo info(path);
+    if (info.isDir()){
+        const QString exe = QDir(path).filePath("rpi-imager.exe");
+        return QFileInfo::exists(exe) ? QDir::toNativeSeparators(exe) : QString();
+    }
+    if (info.isFile() && info.fileName().compare("rpi-imager.exe", Qt::CaseInsensitive) == 0){
+        return QDir::toNativeSeparators(info.absoluteFilePath());
+    }
+    if (info.isFile()){
+        const QString exe = info.dir().filePath("rpi-imager.exe");
+        return QFileInfo::exists(exe) ? QDir::toNativeSeparators(exe) : QString();
+    }
+    return QString();
+}
+
+}
+
+
 QString imager_path(){
+    //  The one that the person showed us before.
+    const QString chosen = card_settings().value("imager").toString();
+    if (!chosen.isEmpty() && QFileInfo(chosen).isFile()){
+        return chosen;
+    }
 #ifdef _WIN32
-    for (const char* variable : {"ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"}){
+    //  Where its installers put it (Imager 1 and 2, for all users or for one).
+    for (const char* variable : {"ProgramFiles", "ProgramW6432", "ProgramFiles(x86)", "LOCALAPPDATA"}){
         const QString base = qEnvironmentVariable(variable);
         if (base.isEmpty()){
             continue;
         }
-        for (const char* folder : {"Raspberry Pi Imager", "Programs/Raspberry Pi Imager"}){
-            const QString path = QDir(base).filePath(QString(folder) + "/rpi-imager.exe");
-            if (QFileInfo::exists(path)){
-                return QDir::toNativeSeparators(path);
+        for (const char* folder : {"Raspberry Pi Imager", "Raspberry Pi Ltd/Imager", "Raspberry Pi Ltd/Raspberry Pi Imager",
+                                   "Programs/Raspberry Pi Imager", "Programs/Raspberry Pi Ltd/Imager"}){
+            const QString found = imager_in(QDir(base).filePath(folder));
+            if (!found.isEmpty()){
+                return found;
             }
         }
     }
-    return QStandardPaths::findExecutable("rpi-imager");
-#else
-    return QStandardPaths::findExecutable("rpi-imager");
+    //  What Windows knows of it: the list of installed programs and the App Paths.
+    for (const char* root : {"HKEY_LOCAL_MACHINE", "HKEY_CURRENT_USER"}){
+        for (const char* key : {"\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall",
+                                "\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall"}){
+            QSettings list(QString(root) + key, QSettings::Registry64Format);
+            for (const QString& program : list.childGroups()){
+                list.beginGroup(program);
+                const bool imager = list.value("DisplayName").toString().contains("Raspberry Pi Imager", Qt::CaseInsensitive);
+                const QString location = list.value("InstallLocation").toString();
+                const QString icon = list.value("DisplayIcon").toString();
+                const QString uninstall = list.value("UninstallString").toString();
+                list.endGroup();
+                if (!imager){
+                    continue;
+                }
+                for (const QString& place : {location, icon, uninstall}){
+                    const QString found = imager_in(place);
+                    if (!found.isEmpty()){
+                        return found;
+                    }
+                }
+            }
+        }
+        QSettings app(QString(root) + "\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\rpi-imager.exe", QSettings::Registry64Format);
+        const QString found = imager_in(app.value("Default").toString());
+        if (!found.isEmpty()){
+            return found;
+        }
+    }
 #endif
+    return QStandardPaths::findExecutable("rpi-imager");
+}
+
+void remember_imager(const QString& path){
+    QSettings settings = card_settings();
+    settings.setValue("imager", QDir::toNativeSeparators(path));
 }
 
 
@@ -434,11 +514,30 @@ private:
             say(tr_ui("No SD card found: put one in and press Look again"), true);
             return;
         }
-        const QString imager = imager_path();
+        QString imager = imager_path();
         if (imager.isEmpty()){
-            say(tr_ui("Raspberry Pi Imager is not installed. Its page is opened: install it, then press Run again."), true);
-            QDesktopServices::openUrl(QUrl(IMAGER_PAGE));
-            return;
+            //  Not where its installer puts it: the person can show where it is, or get it.
+            QMessageBox ask(QMessageBox::Question, windowTitle(),
+                tr_ui("Raspberry Pi Imager was not found on this computer. If it is installed, show where rpi-imager.exe is."), QMessageBox::NoButton, this);
+            QPushButton* find = ask.addButton(tr_ui("Find rpi-imager.exe..."), QMessageBox::AcceptRole);
+            QPushButton* get = ask.addButton(tr_ui("Download Raspberry Pi Imager"), QMessageBox::ActionRole);
+            ask.addButton(QMessageBox::Cancel);
+            ask.exec();
+            if (ask.clickedButton() == get){
+                QDesktopServices::openUrl(QUrl(IMAGER_PAGE));
+                say(tr_ui("Raspberry Pi Imager is not installed. Its page is opened: install it, then press Run again."), true);
+                return;
+            }
+            if (ask.clickedButton() != find){
+                return;
+            }
+            const QString picked = QFileDialog::getOpenFileName(this, tr_ui("Find rpi-imager.exe..."), qEnvironmentVariable("ProgramFiles"),
+                "rpi-imager (rpi-imager.exe rpi-imager);;* (*)");
+            if (picked.isEmpty()){
+                return;
+            }
+            remember_imager(picked);
+            imager = QDir::toNativeSeparators(picked);
         }
         const Disk disk = m_disk_list[index];
         const QString what = QString("%1 (%2 GB)").arg(disk.name.isEmpty() ? disk.device : disk.name).arg(disk.gigabytes, 0, 'f', 1);
@@ -618,6 +717,15 @@ int run_checks(QStringList& report){
     QFile meta(folder + "/meta-data");
     check(meta.open(QIODevice::ReadOnly) && meta.readAll().startsWith("instance-id: claudegg-"), "meta-data gives the card a new instance-id");
     meta.close();
+    //  Raspberry Pi Imager is found from what Windows keeps of it: a folder, the icon, the uninstaller with its arguments.
+    const QString imager_folder = folder + "/Raspberry Pi Ltd/Imager";
+    QDir().mkpath(imager_folder);
+    check(write_file(imager_folder + "/rpi-imager.exe", "", error) && write_file(imager_folder + "/uninstall.exe", "", error), "a made-up Imager (" + error + ")");
+    const QString want = QDir::toNativeSeparators(QFileInfo(imager_folder + "/rpi-imager.exe").absoluteFilePath());
+    check(imager_in(imager_folder) == want, "Imager is found in its folder");
+    check(imager_in(imager_folder + "/rpi-imager.exe,0") == want, "Imager is found from its icon");
+    check(imager_in("\"" + imager_folder + "/uninstall.exe\" /S") == want, "Imager is found from its uninstaller");
+    check(imager_in(folder).isEmpty() && imager_in("").isEmpty(), "and not where it is not");
     QDir(folder).removeRecursively();
     return failures;
 }

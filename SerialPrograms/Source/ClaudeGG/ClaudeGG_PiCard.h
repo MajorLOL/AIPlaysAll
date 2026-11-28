@@ -73,7 +73,7 @@ struct Disk{
     double gigabytes = 0;
 };
 std::vector<Disk> removable_disks(QString* error = nullptr);
-//  Raspberry Pi Imager on this computer (empty: not installed).
+//  Raspberry Pi Imager on this computer: the one the person picked, its folders, the list of installed programs of Windows, PATH (empty: none).
 QString imager_path();
 
 //  The window.  `token`: the token of the agent that is filled in already (empty: a new one is made).  `done` is called with the

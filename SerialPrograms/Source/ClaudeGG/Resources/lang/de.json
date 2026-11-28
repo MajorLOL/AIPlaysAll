@@ -2558,5 +2558,8 @@
  "Claude GG does not answer. Is it still open?": "Claude GG antwortet nicht. Ist es noch offen?",
  "running": "läuft",
  "stopped": "gestoppt",
- "not ready": "nicht bereit"
+ "not ready": "nicht bereit",
+ "Raspberry Pi Imager was not found on this computer. If it is installed, show where rpi-imager.exe is.": "Raspberry Pi Imager wurde auf diesem Computer nicht gefunden. Wenn es installiert ist, zeige, wo rpi-imager.exe liegt.",
+ "Find rpi-imager.exe...": "rpi-imager.exe suchen...",
+ "Download Raspberry Pi Imager": "Raspberry Pi Imager herunterladen"
 }
