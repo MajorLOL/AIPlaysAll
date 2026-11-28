@@ -1,0 +1,87 @@
+/*  Claude GG Twitch: the overlay for OBS
+ *
+ *  Part of Claude GG, which is based on Pokemon Automation
+ *  (https://github.com/PokemonAutomation/).
+ *
+ *  What a stream shows of the chat's part, without a plugin for OBS: the
+ *  program serves a few pages on this computer only (127.0.0.1), and OBS
+ *  shows one as a "Browser" source.
+ *
+ *    - /overlay  the card for on the stream: auto play, the vote with its
+ *                choices and their votes, the detour with its timer, a line
+ *                after it. A transparent background.
+ *    - /info     what the chat can do, in a few lines (only what works).
+ *    - /status   the same as JSON (ClaudeGG_Twitch.h, status_json()).
+ *    - /status.txt  as lines, for a "Text" source or another tool.
+ *
+ *  The same lines are also written to a file (Twitch-status.txt in the
+ *  settings folder), for a "Text (GDI+)" source with "Read from file".
+ *
+ *  Nothing the chat wrote is ever put into a page as markup: the pages are
+ *  fixed, and the text comes in as JSON and is set as text.
+ *
+ */
+
+#ifndef PokemonAutomation_ClaudeGG_TwitchOverlay_H
+#define PokemonAutomation_ClaudeGG_TwitchOverlay_H
+
+#include <stdint.h>
+#include <functional>
+#include <memory>
+#include <string>
+#include "ClaudeGG_Twitch.h"
+
+namespace PokemonAutomation{
+
+class HttpServer;
+class Logger;
+
+namespace ClaudeGG{
+namespace Twitch{
+
+
+//  The standard port: http://127.0.0.1:8765/overlay
+constexpr uint16_t OVERLAY_PORT_DEFAULT = 8765;
+
+//  The pages, as they are served.
+const std::string& overlay_page();
+const std::string& info_page();
+
+//  What is served at "path" (without the query): false if nothing is.
+bool overlay_response(
+    const std::string& path, const StreamStatus& status,
+    std::string& content_type, std::string& body
+);
+
+
+//  Serves the pages while it lives.
+class OverlayServer{
+public:
+    OverlayServer(Logger& logger, uint16_t port, std::function<StreamStatus()> status);
+    ~OverlayServer();
+    OverlayServer(const OverlayServer&) = delete;
+    void operator=(const OverlayServer&) = delete;
+
+private:
+    Logger& m_logger;
+    std::function<StreamStatus()> m_status;
+    std::unique_ptr<HttpServer> m_server;
+};
+
+
+//  Writes the lines of the status to a file whenever they change.
+class StatusFile{
+public:
+    explicit StatusFile(std::string path);
+    const std::string& path() const{ return m_path; }
+    void write(const StreamStatus& status);
+private:
+    std::string m_path;
+    std::string m_last;
+};
+
+
+}
+}
+}
+#endif
