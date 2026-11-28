@@ -54,6 +54,7 @@
 #include "ClaudeGG/ClaudeGG_Panel.h"
 #include "ClaudeGG/ClaudeGG_Setup.h"
 #include "ClaudeGG/ClaudeGG_UpdateDialog.h"
+#include "ClaudeGG/ClaudeGG_Checkup.h"
 #include "ClaudeGG/Assistant/Assistant_Http.h"
 #include "ClaudeGG/Assistant/Assistant_Panel.h"
 #include "ClaudeGG/Assistant/Assistant_Play.h"
@@ -184,6 +185,9 @@ MainWindow::MainWindow(QWidget* parent, bool app_test)
     if (!app_test && !ClaudeGG::is_embedded()){
         const ClaudeGG::AboutInfo info = about_info();
         ClaudeGG::start_update_check_at_start(this, info.project_url, info.build);
+        //  The self-test of the setup, in the background: a message only when
+        //  something broke since the last time (ClaudeGG_Checkup.h).
+        ClaudeGG::start_checkup_at_start(this);
     }
     //  "Open Output Window at startup": the log, in its panel, once the window is up.
     if (GlobalSettings::instance().LOG_WINDOW_STARTUP && !app_test){

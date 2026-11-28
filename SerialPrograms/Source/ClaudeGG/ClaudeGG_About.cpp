@@ -20,6 +20,7 @@
 #include "ClaudeGG_Theme.h"
 #include "ClaudeGG_Update.h"
 #include "ClaudeGG_UpdateDialog.h"
+#include "ClaudeGG_Checkup.h"
 #include "ClaudeGG_About.h"
 
 namespace PokemonAutomation{
@@ -214,6 +215,29 @@ std::unique_ptr<QDialog> make_about(QWidget* parent, const AboutInfo& info, Assi
                     dialog_pointer->resize(dialog_pointer->width(), needed);
                 }
             });
+        });
+    }
+
+    //  The self-test of the setup (ClaudeGG_Checkup.h).
+    {
+        layout->addWidget(paragraph(dialog,
+            tr_ui(
+                "<b>Self-test.</b> Checks each part of your setup (the capture card, the board, the timing, "
+                "the API key, the Raspberry Pi and the phone, the downloads, the updates) and says what to do "
+                "when one does not work. It also runs a while after each start, and only speaks up when "
+                "something broke. Claude can run it too."
+            )
+        ));
+        QPushButton* self_test = new QPushButton(tr_ui("Run the self-test"), &dialog);
+        self_test->setObjectName("ppAboutSelfTestButton");
+        layout->addWidget(self_test, 0, Qt::AlignLeft);
+        QDialog* dialog_pointer = &dialog;
+        QObject::connect(self_test, &QPushButton::clicked, &dialog, [dialog_pointer]{
+            //  Over the main window, not the panel that About is in.
+            QWidget* main_window = dialog_pointer->window()->parentWidget() != nullptr
+                ? dialog_pointer->window()->parentWidget()->window()
+                : dialog_pointer->window();
+            show_checkup_window(main_window);
         });
     }
 

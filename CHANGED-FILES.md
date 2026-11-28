@@ -309,6 +309,8 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/ClaudeGG/OTHERS.md`
 - A `SerialPrograms/Source/ClaudeGG/ClaudeGG_About.cpp`
 - A `SerialPrograms/Source/ClaudeGG/ClaudeGG_About.h`
+- A `SerialPrograms/Source/ClaudeGG/ClaudeGG_Checkup.cpp`
+- A `SerialPrograms/Source/ClaudeGG/ClaudeGG_Checkup.h`
 - A `SerialPrograms/Source/ClaudeGG/ClaudeGG_Firmware.cpp`
 - A `SerialPrograms/Source/ClaudeGG/ClaudeGG_Firmware.h`
 - A `SerialPrograms/Source/ClaudeGG/ClaudeGG_Home.cpp`

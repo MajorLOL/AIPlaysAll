@@ -743,6 +743,26 @@ private:
     uint64_t m_battles = 0;
 };
 
+//  The host of a detour of a Twitch stream: what Claude says also goes to
+//  the overlay, as its inner voice.
+class DetourHost : public FrlgHost{
+public:
+    DetourHost(Session& session, ClaudeGG::Twitch::Stream& stream)
+        : FrlgHost(session, nullptr)
+        , m_stream(stream)
+    {}
+    virtual void show(const std::string& text, Color color) override{
+        FrlgHost::show(text, color);
+        const std::string prefix = "Claude: ";
+        if (text.compare(0, prefix.size(), prefix) == 0){
+            m_stream.thought(one_line(text.substr(prefix.size()), 160));
+        }
+    }
+
+private:
+    ClaudeGG::Twitch::Stream& m_stream;
+};
+
 }   //  namespace
 
 
@@ -980,7 +1000,7 @@ ChatDeviationResult play_chat_deviation(
     session.enlarge = 2;
 
     FrlgGame game(session);
-    FrlgHost host(session, nullptr);
+    DetourHost host(session, stream);
     const Plays::Model model = option.MODEL;
     PlaySession claude(Plays::make_setup(game, model));
     Plays::Limits limits;

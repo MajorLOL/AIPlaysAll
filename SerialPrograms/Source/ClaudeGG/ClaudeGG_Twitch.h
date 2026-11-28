@@ -225,6 +225,8 @@ struct StreamStatus{
     int64_t cooldown_ms = 0;
     std::vector<Choice> choices;
     std::string note;               //  a line from the program ("Back on the path.")
+    //  Claude's inner voice: what it last said during the detour, in a line.
+    std::string thought;
 };
 StreamStatus status_of(
     const Poll& poll, const DeviationClock& clock, int64_t now,

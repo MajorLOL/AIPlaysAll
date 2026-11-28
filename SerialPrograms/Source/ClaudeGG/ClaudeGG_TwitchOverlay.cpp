@@ -39,10 +39,12 @@ background:rgba(20,16,32,.82);box-shadow:0 6px 24px rgba(0,0,0,.35);border-left:
 #choices li .bar{position:absolute;left:0;top:0;bottom:0;background:rgba(245,180,0,.35)}
 #choices li span{position:relative}
 #hint,#note{font-size:14px;opacity:.85;margin-top:8px}
+#thought{font-size:16px;font-style:italic;margin-top:8px;padding:6px 10px;border-radius:8px;background:rgba(255,255,255,.08);overflow-wrap:anywhere}
+#thought:empty{display:none}
 .hidden{display:none}
 </style></head><body>
 <div id="card"><div id="top"><span id="phase">Auto play</span><span id="timer"></span></div>
-<div id="title"></div><div id="by"></div><ul id="choices"></ul><div id="note"></div><div id="hint"></div></div>
+<div id="title"></div><div id="by"></div><div id="thought"></div><ul id="choices"></ul><div id="note"></div><div id="hint"></div></div>
 <script>
 var state=null,got=0;
 function el(id){return document.getElementById(id);}
@@ -56,6 +58,7 @@ function show(){
   el("timer").textContent=(p==="voting"||p==="deviation")?clock(left):"";
   el("title").textContent=(p==="deviation"||p==="returning")?state.deviation:state.game;
   el("by").textContent=(p==="deviation"||p==="returning")&&state.deviation_by?"by "+state.deviation_by:"";
+  el("thought").textContent=p==="deviation"&&state.thought?"\uD83D\uDCAD "+state.thought:"";
   var list=el("choices");list.textContent="";
   if(p==="voting"){
     var most=1;state.choices.forEach(function(c){most=Math.max(most,c.votes);});
@@ -93,6 +96,7 @@ p{font-size:18px;line-height:1.4;margin:8px 0}code{background:rgba(255,255,255,.
 </style></head><body><div id="card">
 <p>&#x1F3AE; <b>You're in control!</b> This stream plays itself, but you can take over. Spot something special? Type <code>!detour &lt;idea&gt;</code>, for example <code>!detour catch that shiny</code>.</p>
 <p>&#x1F5F3; Chat votes, and Claude (AI) plays the winning idea live for up to <b>10 minutes</b> before the game carries on.</p>
+<p>&#x1F4AD; Follow along with Claude's thoughts on screen.</p>
 <p>&#x23F3; Cooldowns apply, mods can veto, and links or inappropriate ideas are ignored. Type <code>!help</code> for this message.</p>
 </div></body></html>
 )HTML";

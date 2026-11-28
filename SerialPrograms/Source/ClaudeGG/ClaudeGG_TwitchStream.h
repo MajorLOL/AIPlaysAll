@@ -125,6 +125,10 @@ public:
     //  Back on the path: the cooldown starts.
     void deviation_ended();
 
+    //  Claude's inner voice during a detour: what it just said, for the
+    //  overlay (one line).
+    void thought(const std::string& text);
+
     //  A line for the chat (when the account may answer).
     void say(const std::string& text);
     //  What the overlay shows (ClaudeGG_Twitch.h, status_json()).
@@ -152,6 +156,7 @@ private:
     Choice m_playing;
     bool m_stop_asked = false;
     std::string m_note;
+    std::string m_thought;
     std::deque<std::string> m_to_say;
     std::atomic<bool> m_connected;
 
