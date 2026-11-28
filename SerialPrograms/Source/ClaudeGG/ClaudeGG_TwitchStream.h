@@ -19,6 +19,7 @@
  *      irc.chat.twitch.tv:6697), that hands each message to the vote and
  *      keeps the winner until the program takes it, at the next moment that
  *      its path allows.
+ *    - The overlay for OBS while the program runs (ClaudeGG_TwitchOverlay.h).
  *    - DeviationWatch: the hard limit of a deviation. At the end of its time,
  *      or when a moderator ends it, the scope the deviation plays in is
  *      cancelled: Claude's request and the buttons stop there, wherever
@@ -36,6 +37,7 @@
 #include <condition_variable>
 #include <deque>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -49,6 +51,7 @@
 #include "Common/Cpp/Options/StringOption.h"
 #include "ClaudeGG/ClaudePlays/ClaudePlays_Engine.h"
 #include "ClaudeGG_Twitch.h"
+#include "ClaudeGG_TwitchOverlay.h"
 
 namespace PokemonAutomation{
 
@@ -89,6 +92,8 @@ public:
     StringOption BLOCKED_WORDS;
     EnumDropdownOption<ClaudePlays::Model> MODEL;
     FloatingPointOption MAX_COST;
+    //  The overlay for OBS (ClaudeGG_TwitchOverlay.h). 0: none.
+    SimpleIntegerOption<uint16_t> OVERLAY_PORT;
 };
 
 
@@ -150,6 +155,8 @@ private:
     std::deque<std::string> m_to_say;
     std::atomic<bool> m_connected;
 
+    StatusFile m_status_file;
+    std::unique_ptr<OverlayServer> m_overlay;
     std::thread m_thread;
 };
 
