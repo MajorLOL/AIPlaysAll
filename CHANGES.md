@@ -49,14 +49,14 @@ The cost of a fork is that it has to keep up with the original. The design follo
 | **The FRLG RNG target search and plan tracker**, imported from [dayfine's fork](https://github.com/dayfine/Arduino-Source) (pull request #3 of the repository this one continues, MajorLOL/arduino-source) | `VideoGames/PokemonFRLG/Programs/RngManipulation/` | Work of another contributor that is not in the original (yet). It is a library that is not wired into a program here. Its authorship is in the history of MajorLOL/arduino-source (commit `f382227f`). |
 | **Shiny clips**: a hunt for a shiny in FRLG saves a clip of the last seconds of the video when it finds one, and sends it with the notification | `ClaudeGG_ShinyClip.*` | A screenshot does not show how a shiny appeared; the clip does. Only a file under 8 MB is sent. |
 | **Search in the Output window, and a filter for warnings and errors** | `CommonFramework/Logging/LoggerWindow.*` | The log of a program that runs for hours cannot be read by eye. |
-| **Check for updates**: a button in the About window that looks at this repository's releases | `ClaudeGG_Update.*` | The original's check looks at Pokémon Automation's releases and would offer their program in place of this one. This one runs only when the button is pressed. |
+| **Updates**: the program looks at this repository's releases (at the start, and with a button in the About window), shows what is new, and downloads, checks (SHA-256) and installs a newer build, keeping the user's files and going back to the old build if something fails (#54, from v0.2.0.31) | `ClaudeGG_Update.*`, `ClaudeGG_Updater.*`, `ClaudeGG_UpdateDialog.*` | The original's check looks at Pokémon Automation's releases and would offer their program in place of this one. Downloading a zip by hand for every build, several a day, is the step most people skip. |
 | **Tests in every build**: the interface, the intro film, the tutorial films, every language, the setup and the installations are run on the build machine, and a build that fails is not published | `ClaudeGG_SelfTest.*`, `.github/workflows/claudegg-windows.yml` | The first build had a crash at the first start without saved settings. A build that is found to start only after someone downloaded it costs more than a test on the build machine. |
 
 ## 4. What was left out, and why
 
 | What | Why |
 |---|---|
-| The original's check for a new version | It points at Pokémon Automation's releases. Replaced by the button in the About window. |
+| The original's check for a new version | It points at Pokémon Automation's releases. Replaced by Claude GG's own updates from this repository. |
 | Discord Rich Presence by default | It shows the program as Pokémon Automation, whose Discord application it is. |
 | The Discord bot and the Discord Social SDK in the Windows build | Nothing here uses them, and D++ brings OpenSSL 1.1.1k, which is no longer maintained. The Discord webhooks (the notifications) stay. |
 | The wallpaper (on until now) | Off until it is turned on: the new interface has its own background. Turned on (Settings > "Background: a picture of your own"), the picture is drawn behind the screens with the games and the programs, darkened so the texts stay readable; empty or off is Claude GG's own background. |
