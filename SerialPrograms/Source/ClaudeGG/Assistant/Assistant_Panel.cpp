@@ -40,6 +40,7 @@
 #include "ClaudeGG/ClaudeGG_Language.h"
 #include "ClaudeGG/ClaudeGG_Theme.h"
 #include "ClaudeGG/ClaudeGG_TwitchStream.h"
+#include "CommonFramework/Logging/Logger.h"
 #include "Assistant_Panel.h"
 
 namespace PokemonAutomation{
@@ -496,6 +497,7 @@ Panel::~Panel(){
     m_service.agent().set_events(Agent::Events());
     m_service.on_commit = nullptr;
     m_service.on_show_changes = nullptr;
+    m_service.on_watch = nullptr;
 }
 
 QWidget* Panel::make_header(){
@@ -1026,6 +1028,69 @@ QWidget* Panel::make_settings_page(){
             m_service.save_settings();
         });
     }
+    //  The limits of every request together, per day and per month
+    //  (Assistant_Budget.h).
+    {
+        const auto limit_row = [&](const char* text, double maximum, double step){
+            QHBoxLayout* row = new QHBoxLayout();
+            row->setSpacing(8);
+            row->addWidget(make_label(page, "ppCardText", text), 1);
+            QDoubleSpinBox* box = new QDoubleSpinBox(page);
+            box->setObjectName("ppAssistantChoice");
+            box->setAccessibleName(text);
+            box->setPrefix("$ ");
+            box->setDecimals(2);
+            box->setRange(0.0, maximum);
+            box->setSingleStep(step);
+            box->setSpecialValueText("No limit");
+            box->setToolTip(
+                "For everything that asks Claude together: the chat, Claude Plays and Claude's watch. Estimated "
+                "from Anthropic's public prices; a limit in Anthropic's console is the one the bill keeps to. 0: no "
+                "limit."
+            );
+            row->addWidget(box);
+            layout->addLayout(row);
+            return box;
+        };
+        m_day_limit = limit_row("The most Claude may cost per day", 1000.0, 1.0);
+        connect(m_day_limit, &QDoubleSpinBox::valueChanged, this, [this](double value){
+            m_service.settings().day_limit_usd = value;
+            m_service.save_settings();
+        });
+        m_month_limit = limit_row("The most Claude may cost per month", 10000.0, 10.0);
+        connect(m_month_limit, &QDoubleSpinBox::valueChanged, this, [this](double value){
+            m_service.settings().month_limit_usd = value;
+            m_service.save_settings();
+        });
+        m_spent = make_label(page, "ppCardText", QString());
+        layout->addWidget(m_spent);
+    }
+    //  Claude's watch over a running program (Assistant_Watch.h).
+    {
+        QHBoxLayout* row = new QHBoxLayout();
+        row->setSpacing(8);
+        row->addWidget(make_label(page, "ppCardText", "Claude looks at a running program"), 1);
+        m_watch = new QComboBox(page);
+        m_watch->setObjectName("ppAssistantChoice");
+        m_watch->setAccessibleName("Claude looks at a running program");
+        m_watch->addItem("Never", 0);
+        m_watch->addItem("Every 5 minutes", 5);
+        m_watch->addItem("Every 15 minutes", 15);
+        m_watch->addItem("Every 30 minutes", 30);
+        m_watch->addItem("Every hour", 60);
+        m_watch->setToolTip(
+            "Claude Haiku gets one picture of the console and says whether it shows the game, or no picture, the "
+            "console's own menu or an error. When the game is gone twice in a row, the log and this panel say so. "
+            "Nothing is pressed. About $0.002 a look."
+        );
+        row->addWidget(m_watch);
+        layout->addLayout(row);
+        connect(m_watch, &QComboBox::activated, this, [this](int index){
+            m_service.settings().watch_minutes = m_watch->itemData(index).toInt();
+            m_service.save_settings();
+            m_service.apply_watch_settings();
+        });
+    }
 
     //  The source.
     section("The program's source on GitHub");
@@ -1297,6 +1362,14 @@ void Panel::connect_agent(){
     m_service.on_show_changes = [this]{
         show_changes_window(window(), m_service.workspace().changes_diff());
     };
+    m_service.on_watch = [this](const QString& line, bool problem){
+        global_logger_tagged().log(line.toStdString(), problem ? COLOR_RED : COLOR_BLUE);
+        add_card(
+            problem ? "problem" : "done",
+            problem ? tr_ui("The game is not on the screen") : tr_ui("The game is back"),
+            line
+        );
+    };
 }
 
 void Panel::refresh_models(){
@@ -1422,6 +1495,30 @@ void Panel::refresh_settings_page(){
     m_ask_at->blockSignals(true);
     m_ask_at->setValue(m_service.settings().ask_at_usd);
     m_ask_at->blockSignals(false);
+    m_day_limit->blockSignals(true);
+    m_day_limit->setValue(m_service.settings().day_limit_usd);
+    m_day_limit->blockSignals(false);
+    m_month_limit->blockSignals(true);
+    m_month_limit->setValue(m_service.settings().month_limit_usd);
+    m_month_limit->blockSignals(false);
+    {
+        const QDate today = QDate::currentDate();
+        m_spent->setText(
+            tr_ui("Spent so far, estimated: $%1 today, $%2 this month.").arg(
+                QString::number(m_service.spending().day(today), 'f', 2),
+                QString::number(m_service.spending().month(today), 'f', 2)
+            )
+        );
+    }
+    {
+        int index = m_watch->findData(m_service.settings().watch_minutes);
+        if (index < 0){
+            //  A number set in the file by hand: shown as it is.
+            m_watch->addItem(tr_ui("Every %1 minutes").arg(m_service.settings().watch_minutes), m_service.settings().watch_minutes);
+            index = m_watch->count() - 1;
+        }
+        m_watch->setCurrentIndex(index);
+    }
     refresh_models();
 }
 

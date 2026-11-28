@@ -96,17 +96,67 @@ p{font-size:18px;line-height:1.4;margin:8px 0}code{background:rgba(255,255,255,.
 </style></head><body><div id="card">
 <p>&#x1F3AE; <b>You're in control!</b> This stream plays itself, but you can take over. Spot something special? Type <code>!detour &lt;idea&gt;</code>, for example <code>!detour catch that shiny</code>.</p>
 <p>&#x1F5F3; Chat votes, and Claude (AI) plays the winning idea live for up to <b>10 minutes</b> before the game carries on.</p>
-<p>&#x1F4AD; Follow along with Claude's thoughts on screen.</p>
+<p>&#x1F4AD; Follow along with Claude's thoughts on screen, and check the <b>Hall of Fame</b> for the best (and worst) detours ever.</p>
 <p>&#x23F3; Cooldowns apply, mods can veto, and links or inappropriate ideas are ignored. Type <code>!help</code> for this message.</p>
 </div></body></html>
 )HTML";
     return PAGE;
 }
 
+//  The hall of fame: the best and the worst detours ever, asked for every
+//  ten seconds.
+const std::string& hall_page(){
+    static const std::string PAGE = R"HTML(<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Claude GG: Hall of Fame</title>
+<style>
+html,body{margin:0;background:transparent;font-family:"Segoe UI",system-ui,sans-serif;color:#fff}
+#card{margin:24px;max-width:620px;padding:14px 20px;border-radius:14px;background:rgba(20,16,32,.82);border-left:6px solid #f5b400}
+h1{font-size:22px;margin:4px 0 6px}h2{font-size:16px;margin:12px 0 4px;opacity:.85;text-transform:uppercase;letter-spacing:.05em}
+ol{margin:0;padding-left:24px}li{font-size:17px;margin:3px 0;overflow-wrap:anywhere}li small{opacity:.7}
+#none{opacity:.8}
+</style></head><body><div id="card"><h1>&#x1F3C6; Hall of Fame</h1>
+<div id="none">No detours yet. Type !detour &lt;idea&gt;!</div>
+<h2 id="hb">Best detours</h2><ol id="best"></ol><h2 id="hw">Worst detours</h2><ol id="worst"></ol></div>
+<script>
+function el(id){return document.getElementById(id);}
+function clock(ms){var s=Math.max(0,Math.round(ms/1000));var r=s%60;return Math.floor(s/60)+(r<10?":0":":")+r;}
+function fill(id,list,best){
+  var ol=el(id);ol.textContent="";
+  list.forEach(function(d){
+    var li=document.createElement("li"),t=document.createElement("span"),s=document.createElement("small");
+    t.textContent=d.idea+" ";
+    s.textContent="by "+d.by+", "+(best?"done in "+clock(d.used_ms):(d.timed_out?"time ran out":(d.stopped?"vetoed by a mod":"not done")))+
+      ", "+d.votes+(d.votes===1?" vote":" votes");
+    li.appendChild(t);li.appendChild(s);ol.appendChild(li);
+  });
+  return list.length>0;
+}
+function poll(){
+  fetch("/hall.json",{cache:"no-store"}).then(function(r){return r.json();}).then(function(h){
+    var b=fill("best",h.best,true),w=fill("worst",h.worst,false);
+    el("hb").style.display=b?"":"none";el("hw").style.display=w?"":"none";el("none").style.display=(b||w)?"none":"";
+  }).catch(function(){});
+}
+poll();setInterval(poll,10000);
+</script></body></html>
+)HTML";
+    return PAGE;
+}
+
 bool overlay_response(
-    const std::string& path, const StreamStatus& status,
+    const std::string& path, const StreamStatus& status, const std::function<std::string()>& hall,
     std::string& content_type, std::string& body
 ){
+    if (path == "/hall"){
+        content_type = "text/html; charset=utf-8";
+        body = hall_page();
+        return true;
+    }
+    if (path == "/hall.json"){
+        content_type = "application/json; charset=utf-8";
+        body = hall ? hall() : std::string("{\"detours\":0,\"best\":[],\"worst\":[]}");
+        return true;
+    }
     if (path == "/" || path == "/overlay"){
         content_type = "text/html; charset=utf-8";
         body = overlay_page();
@@ -132,9 +182,13 @@ bool overlay_response(
 
 
 
-OverlayServer::OverlayServer(Logger& logger, uint16_t port, std::function<StreamStatus()> status)
+OverlayServer::OverlayServer(
+    Logger& logger, uint16_t port,
+    std::function<StreamStatus()> status, std::function<std::string()> hall
+)
     : m_logger(logger)
     , m_status(std::move(status))
+    , m_hall(std::move(hall))
     , m_server(std::make_unique<HttpServer>(GlobalThreadPools::unlimited_normal()))
 {
     try{
@@ -147,7 +201,7 @@ OverlayServer::OverlayServer(Logger& logger, uint16_t port, std::function<Stream
                 response.headers.emplace_back("Cache-Control", "no-store");
                 std::string type;
                 std::string body;
-                if (request.method != "GET" || !overlay_response(request.path, m_status(), type, body)){
+                if (request.method != "GET" || !overlay_response(request.path, m_status(), m_hall, type, body)){
                     response.status = 404;
                     response.headers.emplace_back("Content-Type", "text/plain; charset=utf-8");
                     response.body = "Not here. The overlay is at /overlay, what the chat can do at /info.";
@@ -159,7 +213,7 @@ OverlayServer::OverlayServer(Logger& logger, uint16_t port, std::function<Stream
         );
         m_logger.log(
             "Twitch: the overlay for OBS is at http://127.0.0.1:" + std::to_string(port) + "/overlay "
-            "(add it as a Browser source), what the chat can do at /info.",
+            "(add it as a Browser source), what the chat can do at /info, the hall of fame at /hall.",
             COLOR_BLUE
         );
     }catch (const std::exception& e){

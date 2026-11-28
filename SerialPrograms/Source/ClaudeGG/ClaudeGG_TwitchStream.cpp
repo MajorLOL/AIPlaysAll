@@ -10,6 +10,14 @@
 #include <chrono>
 #include <memory>
 #include <random>
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QSaveFile>
 #include <QSslSocket>
 #include <QString>
 #include "Common/Cpp/CancellableScope.h"
@@ -198,6 +206,62 @@ private:
     std::string m_buffer;
 };
 
+
+//  The hall of fame on disk: the detours, the newest last (at most 1000).
+const size_t HALL_KEPT = 1000;
+
+std::vector<DetourRecord> load_hall(const std::string& path){
+    std::vector<DetourRecord> out;
+    QFile file(QString::fromStdString(path));
+    if (!file.open(QIODevice::ReadOnly)){
+        return out;
+    }
+    const QJsonArray array = QJsonDocument::fromJson(file.readAll()).object().value("detours").toArray();
+    for (const QJsonValue& value : array){
+        const QJsonObject object = value.toObject();
+        DetourRecord record;
+        record.idea = object.value("idea").toString().toStdString();
+        record.by = object.value("by").toString().toStdString();
+        record.votes = (size_t)object.value("votes").toInteger();
+        record.reached = object.value("reached").toBool();
+        record.timed_out = object.value("timed_out").toBool();
+        record.stopped = object.value("stopped").toBool();
+        record.used_ms = object.value("used_ms").toInteger();
+        record.when = object.value("when").toInteger();
+        if (!record.idea.empty()){
+            out.push_back(std::move(record));
+        }
+    }
+    return out;
+}
+
+bool save_hall(const std::string& path, const std::vector<DetourRecord>& records){
+    QJsonArray array;
+    const size_t first = records.size() > HALL_KEPT ? records.size() - HALL_KEPT : 0;
+    for (size_t index = first; index < records.size(); index++){
+        const DetourRecord& record = records[index];
+        QJsonObject object;
+        object["idea"] = QString::fromStdString(record.idea);
+        object["by"] = QString::fromStdString(record.by);
+        object["votes"] = (qint64)record.votes;
+        object["reached"] = record.reached;
+        object["timed_out"] = record.timed_out;
+        object["stopped"] = record.stopped;
+        object["used_ms"] = (qint64)record.used_ms;
+        object["when"] = (qint64)record.when;
+        array.append(object);
+    }
+    QJsonObject root;
+    root["detours"] = array;
+    QDir().mkpath(QFileInfo(QString::fromStdString(path)).absolutePath());
+    QSaveFile file(QString::fromStdString(path));
+    if (!file.open(QIODevice::WriteOnly)){
+        return false;
+    }
+    file.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
+    return file.commit();
+}
+
 }
 
 
@@ -356,14 +420,22 @@ Stream::Stream(Logger& logger, const TwitchStreamOption& option, std::string gam
     , m_answer(option.ANSWER)
     , m_game(std::move(game))
     , m_poll(option.poll_rules())
+    , m_hall_path(SETTINGS_PATH() + "Twitch-hall-of-fame.json")
     , m_connected(false)
     , m_status_file(SETTINGS_PATH() + "Twitch-status.txt")
 {
+    m_hall = load_hall(m_hall_path);
     const uint16_t port = option.OVERLAY_PORT;
     if (port != 0){
-        m_overlay = std::make_unique<OverlayServer>(m_logger, port, [this]{
-            return status();
-        });
+        m_overlay = std::make_unique<OverlayServer>(
+            m_logger, port,
+            [this]{
+                return status();
+            },
+            [this]{
+                return hall();
+            }
+        );
     }
     if (m_channel.empty()){
         m_logger.log("Twitch: no channel is set: the chat is not read.", COLOR_ORANGE);
@@ -550,6 +622,31 @@ bool Stream::stop_asked() const{
 int64_t Stream::remaining_ms() const{
     std::lock_guard<std::mutex> lg(m_lock);
     return m_clock.remaining_ms(now_ms());
+}
+
+void Stream::record(bool reached, bool timed_out, bool stopped){
+    std::lock_guard<std::mutex> lg(m_lock);
+    if (m_playing.idea.empty()){
+        return;
+    }
+    DetourRecord record;
+    record.idea = m_playing.idea;
+    record.by = m_playing.by;
+    record.votes = m_playing.votes;
+    record.reached = reached;
+    record.timed_out = timed_out;
+    record.stopped = stopped;
+    record.used_ms = m_clock.running() ? m_clock.limit_ms() - m_clock.remaining_ms(now_ms()) : 0;
+    record.when = QDateTime::currentSecsSinceEpoch();
+    m_hall.push_back(std::move(record));
+    if (!save_hall(m_hall_path, m_hall)){
+        m_logger.log("Twitch: the hall of fame could not be saved (" + m_hall_path + ").", COLOR_ORANGE);
+    }
+}
+
+std::string Stream::hall() const{
+    std::lock_guard<std::mutex> lg(m_lock);
+    return hall_json(m_hall, 5);
 }
 
 void Stream::returning(const std::string& note){

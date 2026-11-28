@@ -209,6 +209,15 @@ void Settings::load(const QString& file_path){
     if (object.value("ask_at_usd").isDouble()){
         ask_at_usd = std::clamp(object.value("ask_at_usd").toDouble(), 0.0, 1000.0);
     }
+    if (object.value("day_limit_usd").isDouble()){
+        day_limit_usd = std::clamp(object.value("day_limit_usd").toDouble(), 0.0, 10000.0);
+    }
+    if (object.value("month_limit_usd").isDouble()){
+        month_limit_usd = std::clamp(object.value("month_limit_usd").toDouble(), 0.0, 100000.0);
+    }
+    if (object.value("watch_minutes").isDouble()){
+        watch_minutes = std::clamp(object.value("watch_minutes").toInt(), 0, 24 * 60);
+    }
     if (object.value("panel_open").isBool()){
         panel_open = object.value("panel_open").toBool();
     }
@@ -228,6 +237,9 @@ bool Settings::save(const QString& file_path) const{
         {"chat_model", chat_model},
         {"chat_effort", chat_effort},
         {"ask_at_usd", ask_at_usd},
+        {"day_limit_usd", day_limit_usd},
+        {"month_limit_usd", month_limit_usd},
+        {"watch_minutes", watch_minutes},
         {"api_workspace_id", api_workspace_id},
         {"repository_owner", repository_owner},
         {"repository_name", repository_name},

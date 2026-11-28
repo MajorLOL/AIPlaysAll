@@ -11,7 +11,9 @@
 #include <cstdlib>
 #include <QColor>
 #include <QCryptographicHash>
+#include <QDate>
 #include <QDir>
+#include <QEventLoop>
 #include <QFile>
 #include <QImage>
 #include <QJsonArray>
@@ -24,11 +26,13 @@
 #include <QUrl>
 #include <QUrlQuery>
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
+#include "Assistant_Budget.h"
 #include "Assistant_Claude.h"
 #include "Assistant_Mcp.h"
 #include "Assistant_McpServer.h"
 #include "Assistant_Play.h"
 #include "Assistant_Settings.h"
+#include "Assistant_Watch.h"
 #include "Assistant_Workspace.h"
 #include "Assistant_SelfTest.h"
 
@@ -1398,6 +1402,104 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
         check(write_mcp_connect_file((not_a_folder + "/inside/").toStdString(), 1, first, no_error).empty() && !no_error.empty(), "a file that cannot be written says so");
         QFile::remove(not_a_folder);
         QFile::remove(token_file);
+    }
+
+    //  The limits per day and per month (Assistant_Budget.h): the ledger on
+    //  disk, the refusal, and the client that keeps to it.
+    {
+        const QString path = folder + "/Assistant-SelfTest-Spending.json";
+        QFile::remove(path);
+        const QDate day(2026, 11, 28);
+        {
+            SpendLedger ledger(path);
+            check(ledger.day(day) == 0 && ledger.month(day) == 0, "nothing spent without a ledger");
+            ledger.add(day, 0.25);
+            ledger.add(day, 0.5);
+            ledger.add(QDate(2026, 11, 2), 1.0);
+            ledger.add(QDate(2026, 10, 31), 4.0);
+            ledger.add(day, -3.0);
+            check(about_equal(ledger.day(day), 0.75), "what a day cost is added up");
+            check(about_equal(ledger.month(day), 1.75), "a month is its own days only");
+        }
+        {
+            SpendLedger again(path);
+            check(about_equal(again.day(day), 0.75) && about_equal(again.month(QDate(2026, 10, 31)), 4.0), "the ledger is back after a new start");
+            again.add(QDate(2028, 6, 1), 0.1);
+        }
+        {
+            SpendLedger later(path);
+            check(later.day(day) == 0 && about_equal(later.day(QDate(2028, 6, 1)), 0.1), "old days are dropped");
+        }
+        QFile::remove(path);
+
+        check(budget_refusal(0.99, 5, 1, 0).isEmpty(), "under the limit of the day: allowed");
+        check(!budget_refusal(1.0, 5, 1, 0).isEmpty(), "at the limit of the day: refused");
+        check(!budget_refusal(0, 20, 0, 20).isEmpty() && budget_refusal(0, 19.5, 0, 20).isEmpty(), "the limit of the month");
+        check(budget_refusal(500, 5000, 0, 0).isEmpty(), "0 is no limit");
+
+        TestBackend backend;
+        std::unique_ptr<HttpTransport> transport = backend.make_transport();
+        ClaudeClient client(*transport, []{
+            return QString("sk-ant-test-0123456789");
+        });
+        client.set_retry_scale(0);
+        double spent = 0;
+        QString refusal;
+        client.set_spending(
+            [&refusal]{
+                return refusal;
+            },
+            [&spent](const Usage& used){
+                spent += used.cost_usd;
+            }
+        );
+        const auto ask = [&](ClaudeReply& reply){
+            QEventLoop loop;
+            bool done = false;
+            ClaudeRequest request;
+            request.model = "claude-sonnet-5-5";
+            request.messages = QJsonArray{QJsonObject{{"role", "user"}, {"content", "Hello"}}};
+            std::shared_ptr<HttpCall> call = client.send(request, ClaudeEvents(), [&](const ClaudeReply& answer){
+                reply = answer;
+                done = true;
+                loop.quit();
+            });
+            QTimer::singleShot(10000, &loop, &QEventLoop::quit);
+            if (!done){
+                loop.exec();
+            }
+            return done;
+        };
+        backend.claude_says("Hello.");
+        ClaudeReply reply;
+        check(ask(reply) && reply.ok && spent > 0 && about_equal(spent, reply.usage.cost_usd), "what a request cost is told to the ledger");
+        refusal = "The limit of the day is reached.";
+        const int before = backend.requests_to_claude();
+        check(
+            ask(reply) && !reply.ok && reply.error_type == "budget" && reply.error_message == refusal &&
+            backend.requests_to_claude() == before,
+            "over the limit, nothing is sent and the reason is given"
+        );
+    }
+
+    //  Claude's watch (Assistant_Watch.h): the request and the answer.
+    {
+        const QByteArray jpeg("\xff\xd8\xff\xe0 picture", 12);
+        const ClaudeRequest request = watch_request(jpeg, "Shiny Hunt");
+        const QJsonArray content = request.messages.at(0).toObject().value("content").toArray();
+        check(
+            request.model.contains("haiku") && request.max_tokens <= 1000 && content.size() == 2 &&
+            content.at(0).toObject().value("source").toObject().value("media_type").toString() == "image/jpeg" &&
+            content.at(1).toObject().value("text").toString().contains("Shiny Hunt"),
+            "a look of the watch: Haiku, the picture and the program's name"
+        );
+        check(parse_watch_answer(R"({"state": "game", "what": "A battle."})").state == WatchState::GAME, "the watch reads \"game\"");
+        const WatchVerdict home = parse_watch_answer("Here:\n```json\n{\"state\": \"HOME\", \"what\": \"The HOME menu.\"}\n```");
+        check(home.state == WatchState::HOME && home.what == "The HOME menu.", "the watch reads an answer in a code block");
+        check(parse_watch_answer(R"({"state":"no_signal"})").state == WatchState::NO_SIGNAL, "the watch reads \"no_signal\"");
+        check(parse_watch_answer(R"({"state":"error"})").state == WatchState::ERROR_MESSAGE, "the watch reads \"error\"");
+        check(parse_watch_answer("I think it is fine.").state == WatchState::UNKNOWN, "an answer without JSON is not a verdict");
+        check(parse_watch_answer(R"({"state":"maybe"})").state == WatchState::UNKNOWN, "an unknown state is not a verdict");
     }
 
     return result;
