@@ -408,10 +408,14 @@ QString imager_script(const QString& imager, const QString& url, const QString& 
         "    $top = [Math]::Max(0, $y - 8)\r\n"
         "    $rect = New-Object System.Management.Automation.Host.Rectangle 0, $top, ($ui.BufferSize.Width - 1), $y\r\n"
         "    $cells = $ui.GetBufferContents($rect)\r\n"
-        "    $lines = for ($r = 0; $r -le $cells.GetUpperBound(0); $r++) {\r\n"
+        "    $lines = @()\r\n"
+        "    for ($r = 0; $r -le $cells.GetUpperBound(0); $r++) {\r\n"
         "      $b = New-Object System.Text.StringBuilder\r\n"
-        "      for ($c = 0; $c -le $cells.GetUpperBound(1); $c++) { [void]$b.Append($cells[$r, $c].Character) }\r\n"
-        "      $b.ToString().TrimEnd()\r\n"
+        "      for ($c = 0; $c -le $cells.GetUpperBound(1); $c++) {\r\n"
+        "        $cell = $cells.GetValue($r, $c)\r\n"
+        "        [void]$b.Append($cell.Character)\r\n"
+        "      }\r\n"
+        "      $lines += $b.ToString().TrimEnd()\r\n"
         "    }\r\n"
         "    Set-Content -Path $log -Value $lines -Encoding UTF8\r\n"
         "  } catch {}\r\n"
@@ -1100,7 +1104,7 @@ int run_checks(QStringList& report){
             QProcess parse;
             parse.start("powershell", {"-NoProfile", "-NonInteractive", "-Command",
                 "$e = $null; $t = $null; [void][System.Management.Automation.Language.Parser]::ParseFile('" + QString(file).replace("'", "''")
-                + "', [ref]$t, [ref]$e); if ($e.Count -gt 0) { $e | ForEach-Object { $_.Message }; exit 1 }; exit 0"});
+                + "', [ref]$t, [ref]$e); if ($e.Count -gt 0) { $e | ForEach-Object { 'line ' + $_.Extent.StartLineNumber + ': ' + $_.Message }; exit 1 }; exit 0"});
             const bool finished = parse.waitForFinished(60000);
             const QString said = QString::fromLocal8Bit(parse.readAll()).trimmed();
             check(finished && parse.exitStatus() == QProcess::NormalExit && parse.exitCode() == 0, "PowerShell parses the script of Imager (" + said + ")");
