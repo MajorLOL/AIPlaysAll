@@ -232,6 +232,24 @@ public:
         }
         start(id);
     }
+    //  The first installation, when the program starts: the overview is not
+    //  shown while it starts (it would come up for a moment before the intro).
+    //  It comes back when the installation does not come, or ends.
+    void open_first(const QString& id){
+        m_view->widget()->hide();
+        open(id);
+        if (m_current.isEmpty() && !waiting_for_one()){
+            m_view->widget()->show();
+        }
+    }
+    bool waiting_for_one() const{
+        for (const auto& entry : m_embedded){
+            if (entry.second.waiting){
+                return true;
+            }
+        }
+        return false;
+    }
 
     //  The overview is shown, the installations are hidden (they run on).
     void show_overview(){
@@ -242,6 +260,7 @@ public:
             }
         }
         m_current.clear();
+        m_view->widget()->show();
         if (isMinimized()){
             showNormal();
         }
@@ -424,7 +443,7 @@ private:
                 global_logger_tagged().log("Installations: installation " + id.toStdString() + " has ended.", COLOR_BLUE);
                 const bool was_shown = m_current == id;
                 drop(id);
-                if (was_shown){
+                if (was_shown || (m_current.isEmpty() && !m_view->widget()->isVisible())){
                     show_overview();
                 }
                 continue;
@@ -437,6 +456,9 @@ private:
                     show_installation(id);
                 }else if (embedded.age.elapsed() > 180000){
                     embedded.waiting = false;
+                    if (m_current.isEmpty()){
+                        show_overview();
+                    }
                 }
             }
             if (embedded.closing.isValid() && embedded.closing.elapsed() > 10000){
@@ -492,7 +514,7 @@ int run_host(QApplication& application){
     window.raise();
     window.activateWindow();
     //  The first installation is what the program has always opened: in this window.
-    window.open(QString::fromStdString(MAIN_INSTANCE));
+    window.open_first(QString::fromStdString(MAIN_INSTANCE));
     return application.exec();
 }
 
