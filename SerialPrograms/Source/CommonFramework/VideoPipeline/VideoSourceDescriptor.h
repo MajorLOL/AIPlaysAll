@@ -23,6 +23,7 @@ enum class VideoSourceType{
     StillImage,
     VideoPlayback,
     Camera,
+    MgbaLink,   //  Claude GG: the emulator mGBA (experimental; from dayfine's fork, MIT).
 };
 
 

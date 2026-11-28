@@ -309,6 +309,8 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/ClaudeGG/OTHERS.md`
 - A `SerialPrograms/Source/ClaudeGG/ClaudeGG_About.cpp`
 - A `SerialPrograms/Source/ClaudeGG/ClaudeGG_About.h`
+- A `SerialPrograms/Source/ClaudeGG/ClaudeGG_Checkup.cpp`
+- A `SerialPrograms/Source/ClaudeGG/ClaudeGG_Checkup.h`
 - A `SerialPrograms/Source/ClaudeGG/ClaudeGG_Firmware.cpp`
 - A `SerialPrograms/Source/ClaudeGG/ClaudeGG_Firmware.h`
 - A `SerialPrograms/Source/ClaudeGG/ClaudeGG_Home.cpp`
@@ -546,3 +548,17 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 ## `SerialPrograms/cmake`
 
 - M `SerialPrograms/cmake/SourceFiles.cmake`
+
+## The emulator mGBA (after build 102, experimental)
+
+Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/README.md](mGBA/README.md).
+
+- A `mGBA/` (`bridge.lua`, `bridge_test.lua`, `PROTOCOL.md`, `README.md`)
+- A `SerialPrograms/Source/ClaudeGG/Licenses/dayfine-MIT-License.txt`
+- A `SerialPrograms/Source/Controllers/MgbaLink/` (18 files)
+- A `SerialPrograms/Source/NintendoSwitch/Controllers/MgbaLink/` (10 files)
+- A `SerialPrograms/Source/CommonFramework/VideoPipeline/Sources/VideoSource_MgbaLink.*`, `VideoSource_MgbaLink_Tests.*`
+- M `SerialPrograms/Source/Controllers/ControllerTypes.h`, `ControllerTypeStrings.cpp`, `ControllerSelectorWidget.cpp`
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSourceDescriptor.h`, `VideoSourceOption.cpp`, `UI/VideoSourceSelectorWidget.cpp`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/PokemonFRLG_Settings.cpp`, `PokemonFRLG_Settings.h`

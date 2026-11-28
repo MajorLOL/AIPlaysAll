@@ -17,6 +17,7 @@
 
 #include "CommonFramework/VideoPipeline/Sources/VideoSource_Null.h"
 #include "CommonFramework/VideoPipeline/Sources/VideoSource_Camera.h"
+#include "Controllers/MgbaLink/MgbaLink_SharedLink.h"
 
 #include "VideoSourceSelectorWidget.h"
 
@@ -143,6 +144,10 @@ void VideoSourceSelectorWidget::update_source_list(){
         m_session.save(option);
         m_sources.emplace_back(option.get_descriptor_from_cache(VideoSourceType::None));
         m_sources.emplace_back(option.get_descriptor_from_cache(VideoSourceType::StillImage));
+        //  Claude GG: the emulator mGBA (experimental).
+        if (MgbaLink::lab_opt_in()){
+            m_sources.emplace_back(option.get_descriptor_from_cache(VideoSourceType::MgbaLink));
+        }
     }
 
     //  Now add all the cameras.

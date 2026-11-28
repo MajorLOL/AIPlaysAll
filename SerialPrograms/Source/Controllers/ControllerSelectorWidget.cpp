@@ -11,6 +11,7 @@
 #include "Common/Qt/NoWheelComboBox.h"
 #include "CommonFramework/Panels/ConsoleSettingsStretch.h"
 #include "Controllers/ControllerTypeStrings.h"
+#include "Controllers/MgbaLink/MgbaLink_SharedLink.h"
 #include "ControllerSelectorWidget.h"
 
 //#include <iostream>
@@ -86,6 +87,10 @@ ControllerSelectorWidget::ControllerSelectorWidget(
         m_interface_list.emplace_back(ControllerInterface::SerialPABotBase2);
         m_interface_list.emplace_back(ControllerInterface::TcpSysbotBase);
 //        m_interface_list.emplace_back(ControllerInterface::UsbSysbotBase);
+        //  Claude GG: the emulator mGBA (experimental).
+        if (MgbaLink::lab_opt_in()){
+            m_interface_list.emplace_back(ControllerInterface::MgbaLink);
+        }
     }
 
 
