@@ -261,6 +261,8 @@ struct SetupResult{
     QString mobile_host;
     int mobile_port = 8765;
     QString mobile_token;
+    //  The SD card of a new Raspberry Pi was prepared in the setup: mobile_host and mobile_token are its address and token.
+    bool mobile_card = false;
 
     //  The board question was answered or skipped.
     bool board_done = false;

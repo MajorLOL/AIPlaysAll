@@ -163,6 +163,18 @@ RngCalibrationDisplay::RngCalibrationDisplay(std::string label)
     PA_ADD_STATIC(hits);
 }
 
+std::string no_matches_message(int64_t seed_calibration_ms){
+    std::string message =
+        "Failed to find any matches 5 times in a row. Check your seed and advances settings, "
+        "and in the game's options Button Mode \"Help\" and the Sound chosen here.";
+    if (seed_calibration_ms <= -100 || seed_calibration_ms >= 100){
+        message +=
+            " The Seed Calibration is " + std::to_string(seed_calibration_ms) + " ms: this far from 0 is a "
+            "common cause. Set it back to 0 and start again.";
+    }
+    return message;
+}
+
 std::string RngCalibrationDisplay::get_hits_string(const std::vector<AdvRngState>& rng_states){
     std::string hits_string;
     for (size_t i=0; i<rng_states.size(); i++){

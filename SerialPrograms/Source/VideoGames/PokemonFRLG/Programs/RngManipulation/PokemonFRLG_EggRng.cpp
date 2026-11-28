@@ -888,7 +888,11 @@ void EggRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext& 
             env.log("Failed to find any matches 5 times in a row");
             OperationFailedExceptionWithScreenshot::fire(
                 ErrorReportMode::NO_ERROR_REPORT,
-                "Failed to find any matches 5 times in a row. Check your seed and advances settings.",
+                no_matches_message(
+                    std::abs((int64_t)HELD_CALIBRATION.seed_calibration) >= std::abs((int64_t)PICKUP_CALIBRATION.seed_calibration)
+                        ? (int64_t)HELD_CALIBRATION.seed_calibration
+                        : (int64_t)PICKUP_CALIBRATION.seed_calibration
+                ),
                 env.console
             ); 
             break;

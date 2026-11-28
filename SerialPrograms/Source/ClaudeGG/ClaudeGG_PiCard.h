@@ -49,6 +49,7 @@ struct Settings{
     QString wifi_password;
     QString country = "NL";     //  of the Wi-Fi (two letters)
     QString token;              //  of the agent (at least 16 characters)
+    QString claude_key;         //  the Claude API key of Claude GG for the bot on the Pi (empty: none is put on the card)
 };
 
 //  What is wrong with the settings, in English (empty: nothing).
@@ -77,9 +78,20 @@ std::vector<Disk> removable_disks(QString* error = nullptr);
 //  Raspberry Pi Imager on this computer: the one the person picked, its folders, the list of installed programs of Windows, PATH (empty: none).
 QString imager_path();
 
-//  The window.  `token`: the token of the agent that is filled in already (empty: a new one is made).  `done` is called with the
-//  address and the token when the card is ready.
-void open_dialog(QWidget* parent, const QString& token, const std::function<void(const QString& host, const QString& token)>& done);
+//  The Claude API key of Claude's panel (empty: none is set, or it cannot be read here).
+QString claude_key();
+
+//  What Raspberry Pi Imager's command line says of itself, read from what it wrote last ("Writing: [====>   ] 45 %"): the step
+//  ("download", "write", "verify" or empty) and the percent of it.  False when no percent is in it.
+bool imager_progress(const QString& output, QString& step, int& percent);
+//  "about 3 min left", from the percent and how long the step has taken (empty: too early to say).
+QString time_left(int percent, double seconds);
+
+//  The fields, the drive and Run, as a widget for a page of the setup.  `token`: the token of the agent that is filled in already
+//  (empty: a new one is made).  `done` is called with the address and the token when the card is ready.
+QWidget* make_panel(QWidget* parent, const QString& token, const std::function<void(const QString& host, const QString& token)>& done);
+//  A card is being written (or the download, or the wait for the card): the page must not be left.
+bool panel_busy(const QWidget* panel);
 
 //  The check of the files (no drive is touched): the lines of what went wrong; the number of them is returned.
 int run_checks(QStringList& report);
