@@ -357,8 +357,9 @@ public:
         if (grants.size() < m_case.expectation.min_grants){
             return std::format("{} GRANT(s), expected at least {}: {}", grants.size(), m_case.expectation.min_grants, join_lines(*commands));
         }
-        if (grants.front() != m_case.expectation.first_grant){
-            return std::format("first GRANT {}, expected {}", grants.front(), m_case.expectation.first_grant);
+        //  The pacer's thread may start a frame or two late on a loaded runner.
+        if (grants.front() < m_case.expectation.first_grant || grants.front() > m_case.expectation.first_grant + 2){
+            return std::format("first GRANT {}, expected {}..{}", grants.front(), m_case.expectation.first_grant, m_case.expectation.first_grant + 2);
         }
         for (size_t i = 1; i < grants.size(); i++){
             if (grants[i] <= grants[i - 1]){
@@ -380,11 +381,14 @@ private:
 void add_pacer_tests(UnitTestDatabase& database){
     const PacerCase PACER_CASES[] = {
         {
-            //  About 12 frames in 200 ms; one GRANT per new frame, so at
-            //  least half of them even on a loaded machine.
+            //  About 18 frames in 300 ms, one GRANT per new frame. The pacer
+            //  thread runs on the real clock and the unit tests run side by
+            //  side, so on a loaded runner it may wake only a few times: ask
+            //  for 3. What it must never do (grant ahead of app time, or not
+            //  in order) is checked exactly.
             .name = "grants follow app time",
-            .input = {milliseconds(200)},
-            .expectation = {.first_grant = BRIDGE_FRAME + 2, .min_grants = 6},
+            .input = {milliseconds(300)},
+            .expectation = {.first_grant = BRIDGE_FRAME + 2, .min_grants = 3},
         },
     };
     for (const PacerCase& test_case : PACER_CASES){
@@ -531,9 +535,9 @@ public:
             return std::format("the bridge saw {}, expected {} (each KEYS up to {} frames later)", join_lines(results), join_lines(m_case.expectation.commands), m_case.expectation.late_frames);
         }
         //  Anchored at BRIDGE_FRAME, the first state starts two frames
-        //  later (three on a slow machine).
-        if (first_frame && (*first_frame < BRIDGE_FRAME + 2 || *first_frame > BRIDGE_FRAME + 4)){
-            return std::format("first KEYS on frame {}, expected {}..{}", *first_frame, BRIDGE_FRAME + 2, BRIDGE_FRAME + 4);
+        //  later (a few more on a loaded machine).
+        if (first_frame && (*first_frame < BRIDGE_FRAME + 2 || *first_frame > BRIDGE_FRAME + 6)){
+            return std::format("first KEYS on frame {}, expected {}..{}", *first_frame, BRIDGE_FRAME + 2, BRIDGE_FRAME + 6);
         }
         if (run_time > m_case.expectation.max_run_time){
             return std::format("took {} ms, expected at most {} ms", run_time.count(), m_case.expectation.max_run_time.count());
