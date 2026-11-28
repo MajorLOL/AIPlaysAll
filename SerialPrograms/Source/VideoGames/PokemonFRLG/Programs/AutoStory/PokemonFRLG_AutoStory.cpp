@@ -32,6 +32,7 @@
 #include "CommonFramework/Globals.h"
 #include "CommonFramework/PersistentSettings.h"
 #include "CommonFramework/Exceptions/OperationFailedException.h"
+#include "Common/Cpp/PrettyPrint.h"
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
 #include "CommonFramework/Exceptions/ProgramFinishedException.h"
 #include "CommonFramework/Notifications/ProgramNotifications.h"
@@ -3345,10 +3346,25 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             if (STOP_AFTER_CURRENT.should_stop()){
                 break;
             }
-        }catch (OperationFailedException&){
+        }catch (OperationFailedException& e){
             take_resume();
             stats.errors++;
             env.update_stats();
+            //  The screen of the failure, before the reset takes it away
+            //  (dayfine's fork, AutoStory-Lessons.md, rule 3: "a retry is
+            //  not a fix"; the picture tells what to fix).
+            {
+                const OperationFailedExceptionWithScreenshot* with_picture =
+                    dynamic_cast<const OperationFailedExceptionWithScreenshot*>(&e);
+                const ImageViewRGB32 picture = with_picture != nullptr ? with_picture->screenshot_view() : ImageViewRGB32();
+                const std::string kept = story_keep_picture(
+                    rt, "failures", now_to_filestring() + "_" + std::string(segment.id),
+                    picture ? &picture : nullptr
+                );
+                if (!kept.empty()){
+                    env.log("The screen of the failure (" + e.message() + ") is kept at " + kept + ".", COLOR_RED);
+                }
+            }
             story_note(
                 rt,
                 std::string(segment.id) + ": a step failed (see the log). Failures in a row: " +

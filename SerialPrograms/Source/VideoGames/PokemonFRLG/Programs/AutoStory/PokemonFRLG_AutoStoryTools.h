@@ -614,6 +614,17 @@ void story_heal(StoryRuntime& rt, const std::string& where, bool mid_step = fals
 //  memory that it could crash soon.
 void story_saved(StoryRuntime& rt, size_t resume_at);
 
+//  A picture kept for the user, as a JPEG under the screenshots folder:
+//  Screenshots/AutoStory/<folder>/<name>.jpg ("name" made safe for a file
+//  name). "image": the picture to keep; null: what the console shows now.
+//  In "failures" only the newest 100 are kept. Returns the path, or "" if
+//  nothing was saved. From the lessons dayfine's fork learned on a real
+//  Switch (docs/design/AutoStory-Lessons.md there, rule 3): keep the screen
+//  of a failure before the retry resets it, and the save card of each save.
+std::string story_keep_picture(
+    StoryRuntime& rt, const std::string& folder, const std::string& name, const ImageViewRGB32* image = nullptr
+);
+
 //  Pokemon Automation's memory use is high enough to crash before long (it
 //  grows over hours). At the start of a run: stop at once if it is already.
 bool story_memory_too_high(const MemoryUsage& memory);
