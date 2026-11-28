@@ -750,6 +750,7 @@ std::string status_json(const StreamStatus& status){
     out += ",\"cooldown_ms\":" + std::to_string(status.cooldown_ms);
     out += ",\"limit_ms\":" + std::to_string(MAX_DEVIATION_MS);
     out += ",\"note\":\"" + json_escaped(status.note) + "\"";
+    out += ",\"thought\":\"" + json_escaped(status.thought) + "\"";
     out += ",\"choices\":[";
     for (size_t index = 0; index < status.choices.size(); index++){
         const Choice& choice = status.choices[index];
@@ -780,8 +781,11 @@ std::string status_text(const StreamStatus& status){
         }
         break;
     case Phase::DEVIATION:
-        out = "Chat deviation: " + status.deviation + "\nby " + status.deviation_by + ", " +
+        out = "Chat detour: " + status.deviation + "\nby " + status.deviation_by + ", " +
             clock_text(status.remaining_ms) + " left";
+        if (!status.thought.empty()){
+            out += "\nClaude: " + status.thought;
+        }
         break;
     case Phase::RETURNING:
         out = "Back to the path...";
@@ -981,11 +985,14 @@ std::string twitch_test_failures(){
         status.phase = Phase::DEVIATION;
         status.deviation = "go <script>\"";
         status.remaining_ms = 5000;
+        status.thought = "I see tall grass to the north.";
         const std::string json = status_json(status);
         check(json.find("\"phase\":\"deviation\"") != std::string::npos, "json phase");
         check(json.find('<') == std::string::npos, "no markup in the json");
         check(json.find("\\\"") != std::string::npos, "quotes escaped");
         check(status_text(status).find("0:05 left") != std::string::npos, "text: " + status_text(status));
+        check(json.find("\"thought\":\"I see tall grass to the north.\"") != std::string::npos, "json thought");
+        check(status_text(status).find("Claude: I see tall grass") != std::string::npos, "text thought");
     }
 
     return failures;
