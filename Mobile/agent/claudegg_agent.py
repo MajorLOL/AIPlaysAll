@@ -82,7 +82,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.2.6"
+VERSION = "0.2.7"
 #  What this agent can do that the first one (0.1.0) could not; Claude GG asks for these before a program of its own plays.
 FEATURES = ("tap_kind", "app", "bot_file", "touch", "app_list", "heat", "power", "display")
 DISPLAY_SIZE = re.compile(r"[1-9][0-9]{2,4}x[1-9][0-9]{2,4}\Z")      #  the argument of `wm size`: two whole numbers, nothing else
@@ -186,6 +186,9 @@ class Adb:
             raise AgentError(504, "adb did not answer in time")
         if done.returncode != 0:
             why = done.stderr.decode(errors="ignore").strip() or done.stdout.decode(errors="ignore").strip()
+            if "permissions" in why and self.repair is not None and self.repair():
+                #  adb may not open the phone (no udev rule): the rule is put in place, and the command tried once more.
+                return self.run(*args, binary=binary)
             raise AgentError(502, "adb: " + (why or "failed"))
         return done.stdout if binary else done.stdout.decode(errors="ignore")
 
@@ -200,6 +203,56 @@ class Adb:
         return self.run("shell", *args)
 
     session = None
+    #  Called when adb has no permission for the phone; True when it may have helped (then the command is tried once more).
+    repair = None
+
+
+#  Without a udev rule adb on Linux says "insufficient permissions for device: missing udev rules?". The same rule as
+#  install-agent.sh: the group plugdev may use any USB device with an adb interface (class ff, subclass 42, protocol 01).
+UDEV_RULE_FILE = "/etc/udev/rules.d/51-claudegg-adb.rules"
+UDEV_RULE = ('SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ENV{ID_USB_INTERFACES}=="*:ff4201:*", '
+             'MODE="0660", GROUP="plugdev", TAG+="uaccess"\n')
+
+
+class UsbRepair:
+    """Puts the udev rule in place (with sudo without a password, as the user of an SD card of Claude GG has it) and starts
+    the adb server again. At most once every `every` seconds; True when it was done."""
+
+    def __init__(self, adb_command=("adb",), sudo=("sudo", "-n"), rule_file=UDEV_RULE_FILE, every=60, clock=time.monotonic):
+        self.adb_command = list(adb_command)
+        self.sudo = list(sudo)
+        self.rule_file = rule_file
+        self.every = every
+        self.clock = clock
+        self.last = None
+        self.lock = threading.Lock()
+
+    def __call__(self):
+        with self.lock:
+            now = self.clock()
+            if self.last is not None and now - self.last < self.every:
+                return False
+            self.last = now
+        try:
+            steps = [
+                (self.sudo + ["tee", self.rule_file], UDEV_RULE.encode()),
+                (self.sudo + ["udevadm", "control", "--reload-rules"], None),
+                (self.sudo + ["udevadm", "trigger", "--subsystem-match=usb", "--action=add"], None),
+            ]
+            for line, data in steps:
+                done = subprocess.run(line, input=data, capture_output=True, timeout=30)
+                if done.returncode != 0:
+                    sys.stderr.write("claudegg-agent: the udev rule for adb could not be put in place: %s\n"
+                                     % done.stderr.decode(errors="ignore").strip())
+                    return False
+            subprocess.run(self.adb_command + ["kill-server"], capture_output=True, timeout=30)
+            time.sleep(1.5)
+            subprocess.run(self.adb_command + ["start-server"], capture_output=True, timeout=30)
+            sys.stderr.write("claudegg-agent: the udev rule for adb is put in place (%s)\n" % self.rule_file)
+            return True
+        except (OSError, subprocess.TimeoutExpired) as error:
+            sys.stderr.write("claudegg-agent: the udev rule for adb could not be put in place: %s\n" % error)
+            return False
 
 
 class ShellSession:
@@ -1690,6 +1743,7 @@ def main(argv=None):
         print(token)
         return 0
     adb = Adb([args.adb] + args.adb_arg, args.serial)
+    adb.repair = UsbRepair([args.adb] + args.adb_arg)
     if args.measure:
         return 0 if isinstance(measure(adb), dict) else 1
     if not args.no_shell_session:

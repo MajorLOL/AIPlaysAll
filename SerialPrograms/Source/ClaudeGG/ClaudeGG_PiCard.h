@@ -79,6 +79,10 @@ std::vector<Disk> removable_disks(QString* error = nullptr);
 //  Raspberry Pi Imager on this computer: the one the person picked, its folders, the list of installed programs of Windows, PATH (empty: none).
 QString imager_path();
 
+//  The PowerShell script (Windows) that runs Raspberry Pi Imager's command line in its own hidden console and writes what that
+//  console shows to `log` every second (Imager always writes to a console, never to a file it is redirected to).
+QString imager_script(const QString& imager, const QString& url, const QString& device, const QString& log);
+
 //  The Claude API key of Claude's panel (empty: none is set, or it cannot be read here).
 QString claude_key();
 //  A key is saved, but cannot be read here (another Windows account or computer).

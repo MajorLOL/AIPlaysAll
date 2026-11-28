@@ -9552,7 +9552,8 @@ public:
         draw_button(canvas, painter, "pi-card", T("No Pi yet? Prepare an SD card..."), 140, top + 424, ButtonKind::LINK, shown, m_stage != 1);
         if (m_stage != 0){
             //  What the test says is made of the answer of the Pi: not translated.
-            const QString line = m_stage == 1 ? T("Asking the Raspberry Pi...") : m_message;
+            //  Only what went wrong here: what to do about it (after a line break) is in the panel at the right.
+            const QString line = m_stage == 1 ? T("Asking the Raspberry Pi...") : m_message.section('\n', 0, 0);
             const QColor color = m_stage == 1 ? white(0.62 * shown) : m_stage == 2 ? with_alpha(QColor(126, 214, 146), shown) : with_alpha(QColor(255, 126, 114), shown);
             const QFont font = ui_font(23, 500);
             const double x = 140 + test_width + 24;
@@ -9569,7 +9570,13 @@ public:
         }
 
         //  The steps at the right.
-        paint_steps(painter, QRectF(1000, top, 780, 0), shown);
+        //  The steps at the right, or what to do when the test found something wrong.
+        const int cut = m_message.indexOf('\n');
+        if (m_stage == 3 && cut >= 0){
+            paint_advice(painter, QRectF(1000, top, 780, 0), m_message.mid(cut + 1).trimmed(), shown);
+        }else{
+            paint_steps(painter, QRectF(1000, top, 780, 0), shown);
+        }
 
         //  The terms of the game.
         const QRectF warning(140, 846, 1640, 84);
@@ -9723,6 +9730,25 @@ private:
     //  What to do on the Raspberry Pi: a panel with four steps, two of them
     //  with the command to type. It starts at the top left of "place_rect" and
     //  is as tall as its steps.
+    //  What to do about what the test found ("What to do: ..."), in a panel as tall as its text.
+    void paint_advice(QPainter& painter, const QRectF& place_rect, const QString& advice, double shown) const{
+        QString text = advice;
+        const int colon = text.indexOf(':');
+        if (colon > 0 && colon < 24){
+            text = text.mid(colon + 1).trimmed();
+        }
+        const QFont font = ui_font(24, 500);
+        const double line = 24 * 1.4;
+        const QStringList lines = wrap_text(font, text, place_rect.width() - 60);
+        const QRectF box(place_rect.left(), place_rect.top(), place_rect.width(), 74 + (double)lines.size() * line + 24);
+        panel(painter, box, 28, with_alpha(QColor(52, 30, 26), 0.92 * shown), with_alpha(ORANGE, 0.7 * shown), 1.6);
+        draw_text(painter, T("What to do"), box.left() + 30, box.top() + 20, ui_font(28, 700), with_alpha(ORANGE, shown));
+        double y = box.top() + 74;
+        for (const QString& one : lines){
+            draw_text(painter, one, box.left() + 30, y, font, white(0.9 * shown));
+            y += line;
+        }
+    }
     void paint_steps(QPainter& painter, const QRectF& place_rect, double shown) const{
         struct Step{
             const char* text;
@@ -9734,6 +9760,14 @@ private:
             {"Then install the agent (as yourself, not with sudo):", "bash ClaudeGG/Mobile/agent/install-agent.sh"},
             {"It prints the address and the token. Type them here and test the connection.", nullptr},
         };
+        //  The SD card was prepared by Claude GG: the Pi installs itself, nothing is typed on it.
+        static const Step CARD_STEPS[4] = {
+            {"Put the SD card in the Raspberry Pi and switch it on. The first time, it installs Claude GG and the agent by itself: this takes 10 to 15 minutes.", nullptr},
+            {"Plug the phone into the Raspberry Pi with its USB cable. On the phone, turn on Developer options and USB debugging, and allow the Pi when the phone asks.", nullptr},
+            {"The address and the token are filled in already. Test the connection when the 15 minutes are over.", nullptr},
+            {"No answer? Put the SD card in this computer: the file claudegg/install.log on it says how far the Pi got.", nullptr},
+        };
+        const Step* const steps = m_canvas->result().mobile_card ? CARD_STEPS : STEPS;
         const double left = place_rect.left();
         const double text_x = left + 76;
         const double text_w = place_rect.width() - 76 - 28;
@@ -9747,8 +9781,8 @@ private:
         double total = 74;
         QStringList lines[4];
         for (int c = 0; c < 4; c++){
-            lines[c] = wrap_text(text_font, T(STEPS[c].text), text_w);
-            total += (double)lines[c].size() * line + (STEPS[c].command != nullptr ? 8 + command_h : 0) + 18;
+            lines[c] = wrap_text(text_font, T(steps[c].text), text_w);
+            total += (double)lines[c].size() * line + (steps[c].command != nullptr ? 8 + command_h : 0) + 18;
         }
         total += 10;
         const QRectF box(left, place_rect.top(), place_rect.width(), total);
@@ -9765,12 +9799,12 @@ private:
                 draw_text(painter, one, text_x, y, text_font, white(0.82 * shown));
                 y += line;
             }
-            if (STEPS[c].command != nullptr){
+            if (steps[c].command != nullptr){
                 y += 8;
                 const QRectF code(text_x, y, text_w, command_h);
                 panel(painter, code, 10, with_alpha(Qt::black, 0.55 * shown), white(0.14 * shown), 1.2);
                 //  A longer command gets a smaller type before it runs out of its box.
-                const QString command = QString::fromLatin1(STEPS[c].command);
+                const QString command = QString::fromLatin1(steps[c].command);
                 QFont fitted = mono;
                 for (int px = 21; px > 14 && text_width(fitted, command) > code.width() - 28; px--){
                     fitted.setPixelSize(px - 1);
