@@ -60,7 +60,7 @@ function show(){
   var left=state.remaining_ms-(Date.now()-got), card=el("card"), p=state.phase;
   card.className=p==="voting"?"voting":(p==="deviation"?"detour":(p==="returning"?"returning":""));
   var names={auto_play:"Auto play",cooldown:"Auto play",voting:"Chat votes",deviation:"Chat detour",returning:"Back to the path"};
-  el("phase").textContent=names[p]||"Auto play";
+  el("phase").textContent=state.rescue&&(p==="voting"||p==="deviation")?"\uD83C\uDD98 Rescue mission":(names[p]||"Auto play");
   el("timer").textContent=(p==="voting"||p==="deviation")?clock(left):"";
   el("title").textContent=(p==="deviation"||p==="returning")?state.deviation:state.game;
   el("by").textContent=(p==="deviation"||p==="returning")&&state.deviation_by?"by "+state.deviation_by:"";
@@ -84,7 +84,7 @@ function show(){
   }
   el("note").textContent=p==="returning"||p==="cooldown"?state.note:"";
   el("hint").textContent=p==="auto_play"?"Spotted something special? Type !detour <idea>":
-    (p==="cooldown"?"Next detour in "+clock(state.cooldown_ms-(Date.now()-got)):(p==="voting"?"Vote with !1 !2 !3":""));
+    (p==="cooldown"?"Next detour in "+clock(state.cooldown_ms-(Date.now()-got)):(p==="voting"?(state.rescue?"The auto play is stuck at "+state.rescue_what+". Give Claude a tip: !tip <idea>":"Vote with !1 !2 !3"):""));
 }
 function poll(){
   fetch("/status",{cache:"no-store"}).then(function(r){return r.json();}).then(function(s){state=s;got=Date.now();show();})
@@ -113,6 +113,7 @@ p{font-size:18px;line-height:1.4;margin:8px 0}code{background:rgba(255,255,255,.
 <p>&#x2728; <b>Shiny alarm:</b> when something special shows up, you get 30 seconds to vote <code>!go</code> (go for it) or <code>!ignore</code>.</p>
 <p>&#x1F4AD; Follow along with Claude's thoughts on screen, and check the <b>Hall of Fame</b> for the best (and worst) detours ever.</p>
 <p>&#x1F381; Mods can open a <b>mystery box</b> (<code>!mystery</code>).</p>
+<p>&#x1F198; <b>Rescue mission:</b> when the auto play gets stuck, give Claude a tip with <code>!tip &lt;idea&gt;</code> and vote. Claude gets 10 minutes to get past it.</p>
 <p id="coins" class="hidden">&#x1FA99; <b>Chaos coins:</b> earn them by watching (<code>!coins</code>). A detour costs coins a minute: <code>!detour 3 &lt;idea&gt;</code> asks for 3 minutes. When a detour starts, bet whether Claude makes it in time: <code>!bet yes 10</code> or <code>!bet no 10</code>.</p>
 <p>&#x23F3; Cooldowns apply, mods can veto, and links or inappropriate ideas are ignored. Type <code>!help</code> for this message.</p>
 </div><script>
