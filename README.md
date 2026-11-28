@@ -152,4 +152,4 @@ Dependencies, as in Pokémon Automation:
 | [sdbus-c++](https://github.com/Kistler-Group/sdbus-cpp) | LGPLv2.1 |
 | [SDL](https://github.com/libsdl-org/SDL) | zlib |
 
-A tiny part of Pokémon Automation is not open source (telemetry and internal experiments, by its own README). It is not in this repository.
+A tiny part of Pokémon Automation is not open source: by its own README, "mostly related to telemetry and internal research experiments". That part is not in this repository, so a build of Claude GG does not contain it.
