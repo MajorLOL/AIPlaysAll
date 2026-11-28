@@ -585,6 +585,16 @@ private:
             finish(std::move(reply));
             return;
         }
+        if (m_client.m_spend_check){
+            const QString refusal = m_client.m_spend_check();
+            if (!refusal.isEmpty()){
+                ClaudeReply reply;
+                reply.error_type = "budget";
+                reply.error_message = refusal;
+                finish(std::move(reply));
+                return;
+            }
+        }
 
         m_try++;
         m_stream = std::make_unique<MessageStream>();
@@ -645,6 +655,9 @@ private:
                 model, used.input, used.cache_write, used.cache_read, used.output, used.cost_usd
             );
             m_usage.add(used);
+            if (m_client.m_spend_record){
+                m_client.m_spend_record(used);
+            }
         }
 
         if (response.ok() && m_stream->complete() && !m_stream->failed()){
