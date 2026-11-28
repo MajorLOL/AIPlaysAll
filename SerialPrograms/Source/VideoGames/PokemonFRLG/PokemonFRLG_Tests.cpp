@@ -36,6 +36,16 @@
 #include "Programs/BoxOrganization/PokemonFRLG_BoxSorter_Tests.h"
 #include "Programs/RngManipulation/PokemonFRLG_RngPlanTracker_Tests.h"
 #include "Programs/RngManipulation/PokemonFRLG_RngTargetSearch_Tests.h"
+//  Claude GG: readers taken from dayfine's fork (MIT), with their tests.
+#include "Inference/Box/PokemonFRLG_PcScreenReader.h"
+#include "Inference/Menus/PokemonFRLG_ItemListReader.h"
+#include "Inference/Menus/PokemonFRLG_OptionMenuReader.h"
+#include "Inference/Menus/PokemonFRLG_PartyMemberMenuReader.h"
+#include "Inference/Menus/PokemonFRLG_SaveCardReader.h"
+#include "Inference/Menus/PokemonFRLG_SummaryMovesReader.h"
+#include "Inference/Menus/PokemonFRLG_TeachScreenReader.h"
+#include "Inference/PokemonFRLG_BattleTextBoxDetector.h"
+#include "Overworld/PokemonFRLG_PokemonCenterFloorReader.h"
 #include "Tests/TestUtils.h"
 
 #include "PokemonFRLG_Tests.h"
@@ -78,6 +88,16 @@ void add_tests(UnitTestDatabase& database){
     add_tests_TrainerIdReader(database);
     add_tests_TypeReader(database);
     add_tests_WildEncounterReader(database);
+    //  Claude GG: readers taken from dayfine's fork (MIT).
+    add_tests_BattleTextBoxDetector(database);
+    add_tests_ItemListReader(database);
+    add_tests_OptionMenuReader(database);
+    add_tests_PartyMemberMenuReader(database);
+    add_tests_PcScreenReader(database);
+    add_tests_PokemonCenterFloorReader(database);
+    add_tests_SaveCardReader(database);
+    add_tests_SummaryMovesReader(database);
+    add_tests_TeachScreenReader(database);
 }
 
 
