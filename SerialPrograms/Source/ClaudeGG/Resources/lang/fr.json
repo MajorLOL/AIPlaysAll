@@ -2864,5 +2864,8 @@
  "<b>Wait for the crafting (ms):</b><br>After \"Craft it!\".": "<b>Attente de la fabrication (ms) :</b><br>Après \"Fabriquer !\".",
  "<b>Wait after B (ms):</b><br>Before the next craft.": "<b>Attente après B (ms) :</b><br>Avant la fabrication suivante.",
  "Wishes": "Vœux",
- "Crafts": "Fabrications"
+ "Crafts": "Fabrications",
+ "<b>Before you start:</b> text speed Fast and the game's sound on (a shiny is heard). Stand in the grass (or in a cave) where the Pokémon you want appears, with a lead that can always run (a Smoke Ball, or faster than the wild ones). For Sweet Scent, a Pokémon in the party knows it: say how many places it is from the last. For turning in place, stand in the grass facing another way than the first turn. Turning takes no steps, so it works in the Safari Zone too.<br><br>Experimental: not tried on a Switch yet.": "<b>Avant de commencer :</b> vitesse du texte Rapide et le son du jeu activé (un shiny s'entend). Place-toi dans les hautes herbes (ou dans une grotte) où apparaît le Pokémon voulu, avec un premier Pokémon qui peut toujours fuir (une Boule Fumée, ou plus rapide que les sauvages). Pour Sweet Scent, un Pokémon de l'équipe connaît la capacité : indique à combien de places il est du dernier. Pour tourner sur place : place-toi dans les herbes en regardant dans une autre direction que le premier tour. Tourner ne compte pas de pas, donc cela marche aussi dans le Parc Safari.<br><br>Expérimental : pas encore essayé sur une Switch.",
+ "<b>How to start a battle:</b>": "<b>Comment un combat commence :</b>",
+ "<b>Sweet Scent user:</b><br>How many places from the last of the party (0 = the last).": "<b>Utilisateur de Sweet Scent :</b><br>À combien de places du dernier de l'équipe (0 = le dernier)."
 }
