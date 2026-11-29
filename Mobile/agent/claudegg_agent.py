@@ -82,7 +82,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.2.8"
+VERSION = "0.2.9"
 #  What this agent can do that the first one (0.1.0) could not; Claude GG asks for these before a program of its own plays.
 FEATURES = ("tap_kind", "app", "bot_file", "touch", "app_list", "heat", "power", "display")
 DISPLAY_SIZE = re.compile(r"[1-9][0-9]{2,4}x[1-9][0-9]{2,4}\Z")      #  the argument of `wm size`: two whole numbers, nothing else
@@ -415,10 +415,13 @@ class VideoPipeline:
         #  sends a new one only when the screen changes, so a still screen gave no picture at all.
         #  The limit is kept in _offer(). A small probe: ffmpeg otherwise reads ~5 MB of video
         #  first, which a still phone screen takes minutes to send.
-        decode = [self.ffmpeg, "-loglevel", "error", "-fflags", "nobuffer", "-flags", "low_delay",
+        #  With the small probe ffmpeg does not know the colour range when the JPEG encoder starts,
+        #  and ffmpeg 7 then refuses ("Non full-range YUV is non-standard"): the pictures are made
+        #  full range here. "-fflags nobuffer" gave no pictures at all from a pipe (ffmpeg 6 and 7).
+        decode = [self.ffmpeg, "-loglevel", "error", "-flags", "low_delay",
                   "-probesize", "32", "-analyzeduration", "0",
-                  "-f", "h264", "-i", "-", "-vf", "scale=%d:-2" % width,
-                  "-q:v", "5", "-flush_packets", "1", "-f", "mjpeg", "-"]
+                  "-f", "h264", "-i", "-", "-vf", "scale=%d:-2,format=yuvj420p" % width,
+                  "-strict", "-1", "-q:v", "5", "-flush_packets", "1", "-f", "mjpeg", "-"]
         return [record, decode]
 
     def open(self, fps, width):

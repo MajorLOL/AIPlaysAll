@@ -705,7 +705,25 @@ class VideoTest(unittest.TestCase):
         self.assertNotIn("fps=", " ".join(decode))
         self.assertEqual(decode[decode.index("-probesize") + 1], "32")
         self.assertEqual(decode[decode.index("-analyzeduration") + 1], "0")
-        self.assertEqual(decode[decode.index("-vf") + 1], "scale=480:-2")
+        self.assertEqual(decode[decode.index("-vf") + 1], "scale=480:-2,format=yuvj420p")
+        self.assertNotIn("nobuffer", decode)
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is not installed")
+    def test_ffmpeg_makes_pictures_while_the_video_goes_on(self):
+        #  The real decode command, fed a little H.264 and then nothing (a still screen): the
+        #  pictures must come out before the stream ends.
+        made = subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=320x640:rate=10",
+                               "-t", "1", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-color_range", "tv", "-f", "h264", "-"],
+                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        if made.returncode != 0 or not made.stdout:
+            self.skipTest("this ffmpeg cannot make H.264")
+        decode = agent.VideoPipeline(agent.Adb())._commands(10, 160)[1]
+        process = subprocess.Popen(decode, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.addCleanup(process.kill)
+        process.stdin.write(made.stdout)
+        process.stdin.flush()
+        first = process.stdout.read1(65536)                #  the pipe stays open
+        self.assertTrue(first.startswith(b"\xff\xd8"), process.stderr.read1(4096) if not first else first[:8])
 
     def test_the_fps_limit_keeps_the_last_picture(self):
         pipeline = agent.VideoPipeline(agent.Adb())
