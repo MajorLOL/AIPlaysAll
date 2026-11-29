@@ -159,7 +159,10 @@ QString firstboot_script(){
         "PASSWORD=\"\"; WIFI=\"\"; WIFI_PASSWORD=\"\"; COUNTRY=\"\"; TOKEN=\"\"; CLAUDE_KEY=\"\"\n"
         "if [ -f \"$CARD/settings\" ]; then\n"
         "  { IFS= read -r PASSWORD; IFS= read -r WIFI; IFS= read -r WIFI_PASSWORD; IFS= read -r COUNTRY; IFS= read -r TOKEN; IFS= read -r CLAUDE_KEY; } < \"$CARD/settings\"\n"
+        "  # Overwritten before it is removed: on the card (FAT) a removed file can be read back until it is overwritten.\n"
+        "  shred -z -n 1 \"$CARD/settings\" 2>/dev/null || true\n"
         "  rm -f \"$CARD/settings\"\n"
+        "  sync\n"
         "fi\n"
         "if [ -n \"$PASSWORD\" ]; then\n"
         "  printf '%s:%s\\n' \"$U\" \"$PASSWORD\" | chpasswd && echo \"The password of $U is set.\"\n"
@@ -182,14 +185,14 @@ QString firstboot_script(){
         "apt-get update && apt-get install -y git || { echo \"git could not be installed: is the Pi on the network?\"; exit 1; }\n"
         "if [ -n \"$TOKEN\" ]; then\n"
         "  install -d -m 700 -o \"$U\" -g \"$G\" \"$H/.claudegg-agent\"\n"
-        "  printf '%s\\n' \"$TOKEN\" > \"$H/.claudegg-agent/token\"\n"
+        "  ( umask 077; printf '%s\\n' \"$TOKEN\" > \"$H/.claudegg-agent/token\" )\n"
         "  chown \"$U:$G\" \"$H/.claudegg-agent/token\"\n"
         "  chmod 600 \"$H/.claudegg-agent/token\"\n"
         "fi\n"
         "if [ -n \"$CLAUDE_KEY\" ]; then\n"
         "  # The Claude API key of Claude GG, for the chat with Claude of the bot on the Pi (Mobile/claude_chat.py).\n"
         "  sudo -u \"$U\" mkdir -p \"$H/.config/gamebot\" && chmod 700 \"$H/.config/gamebot\"\n"
-        "  printf '%s\\n' \"$CLAUDE_KEY\" > \"$H/.config/gamebot/anthropic_api_key\"\n"
+        "  ( umask 077; printf '%s\\n' \"$CLAUDE_KEY\" > \"$H/.config/gamebot/anthropic_api_key\" )\n"
         "  chown \"$U:$G\" \"$H/.config/gamebot/anthropic_api_key\"\n"
         "  chmod 600 \"$H/.config/gamebot/anthropic_api_key\"\n"
         "  echo \"The Claude API key is put in ~/.config/gamebot.\"\n"
@@ -200,7 +203,8 @@ QString firstboot_script(){
         "  # The card was prepared again (only the settings): the newest agent and installer.\n"
         "  sudo -u \"$U\" -H git -C \"$H/ClaudeGG\" pull --ff-only || echo \"Claude GG could not be updated: the one that is there is installed.\"\n"
         "fi\n"
-        "cd \"$H\" && sudo -u \"$U\" -H bash \"$H/ClaudeGG/Mobile/agent/install-agent.sh\"\n"
+        "# CLAUDEGG_HIDE_TOKEN: the token is not written in install.log, which is on the card (Claude GG has it already).\n"
+        "cd \"$H\" && sudo -u \"$U\" -H env CLAUDEGG_HIDE_TOKEN=1 bash \"$H/ClaudeGG/Mobile/agent/install-agent.sh\"\n"
         "echo \"== $(date) Claude GG: done ($?) ==\"\n"
     );
 }
@@ -552,6 +556,11 @@ public:
             connect(m_key_field, &QLineEdit::textEdited, this, [this](const QString& text){
                 m_give_key->setChecked(!text.trimmed().isEmpty());
             });
+            //  Claude GG keeps a typed key at once (its Claude panel uses it too), also when the
+            //  card is not made now or the key is not given to the Pi.
+            connect(m_key_field, &QLineEdit::editingFinished, this, [this]{
+                keep_typed_key();
+            });
             form->addRow(tr_ui("Claude API key"), m_key_field);
         }else{
             m_give_key->setText(tr_ui("Give the Claude API key of Claude GG to the Pi (for the chat with Claude of the bot there)"));
@@ -718,6 +727,27 @@ private:
         return out;
     }
 
+    //  A key typed in the field: Claude GG keeps it as well (its Claude panel uses it too).
+    void keep_typed_key(){
+        if (!m_claude_key.isEmpty() || m_key_field == nullptr){
+            return;
+        }
+        const QString key = m_key_field->text().trimmed();
+        static const QRegularExpression KEY_FORM("^sk-ant-[A-Za-z0-9_-]{10,300}$");
+        if (!KEY_FORM.match(key).hasMatch()){
+            return;
+        }
+        QString error;
+        if (save_claude_key(key, error)){
+            m_claude_key = key;
+            m_key_field->setEnabled(false);
+            m_give_key->setText(tr_ui("Give the Claude API key of Claude GG to the Pi (for the chat with Claude of the bot there)"));
+            say(tr_ui("The Claude API key is kept in Claude GG too: its Claude panel uses it."), false);
+        }else{
+            say(tr_ui("The Claude API key could not be kept in Claude GG; it is still put on the card.") + "\n" + error, true);
+        }
+    }
+
     void run(){
         m_settings = settings();
         const QString wrong = problem(m_settings);
@@ -725,17 +755,7 @@ private:
             say(tr_ui(wrong), true);
             return;
         }
-        if (m_claude_key.isEmpty() && !m_settings.claude_key.isEmpty()){
-            //  A key typed here: Claude GG keeps it as well (its Claude panel uses it too).
-            QString error;
-            if (save_claude_key(m_settings.claude_key, error)){
-                m_claude_key = m_settings.claude_key;
-                m_key_field->setEnabled(false);
-                m_give_key->setText(tr_ui("Give the Claude API key of Claude GG to the Pi (for the chat with Claude of the bot there)"));
-            }else{
-                say(tr_ui("The Claude API key could not be kept in Claude GG; it is still put on the card.") + "\n" + error, true);
-            }
-        }
+        keep_typed_key();
         if (m_only_settings->isChecked()){
             const QStringList cards = find_boot_partitions();
             if (cards.isEmpty()){
@@ -1073,6 +1093,8 @@ int run_checks(QStringList& report){
         keyed.claude_key = "sk-ant\nrm -rf";
         check(!problem(keyed).isEmpty(), "a Claude API key of two lines is refused");
         check(script.contains("anthropic_api_key") && script.contains("chmod 600"), "the script puts the Claude API key where only the user reads it");
+        check(script.indexOf("shred -z") >= 0 && script.indexOf("shred -z") < script.indexOf("rm -f \"$CARD/settings\"") && script.contains("CLAUDEGG_HIDE_TOKEN=1"),
+              "the settings on the card are overwritten before they are removed, and the token is not written in the log on the card");
     }
     {
         //  What Raspberry Pi Imager's command line says: its last percent and step.

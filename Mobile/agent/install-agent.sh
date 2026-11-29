@@ -78,5 +78,11 @@ echo "(A line with 'device' is a phone that works; 'unauthorized': accept the qu
 echo
 echo "== What to enter in Claude GG =="
 echo "Address: $(hostname -I | awk '{print $1}')   Port: 8765"
-echo "Token:   $(python3 "$TARGET/claudegg_agent.py" --print-token)"
+if [ -n "${CLAUDEGG_HIDE_TOKEN:-}" ]; then
+  # Run by the first start of a card that Claude GG prepared: this goes to install.log on the card,
+  # which any computer can read. Claude GG has the token already.
+  echo "Token:   (not shown here; on the Pi: python3 $TARGET/claudegg_agent.py --print-token)"
+else
+  echo "Token:   $(python3 "$TARGET/claudegg_agent.py" --print-token)"
+fi
 echo "Anyone who has the token can use the phone: keep it to yourself."
