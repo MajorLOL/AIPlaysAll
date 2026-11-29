@@ -465,6 +465,18 @@ Panel::Panel(QWidget& parent, Service& service)
     refresh_empty_state();
     show_start_page();
 
+    //  A key saved elsewhere in the program (the page that prepares the SD card of
+    //  the Pi): the panel goes on from "connect" by itself.
+    QTimer* key_watch = new QTimer(this);
+    key_watch->setInterval(1000);
+    connect(key_watch, &QTimer::timeout, this, [this]{
+        if (page() == Page::CONNECT && m_service.has_api_key()){
+            show_start_page();
+            refresh_settings_page();
+        }
+    });
+    key_watch->start();
+
     //  The texts that are put together here, again in the new language.
     on_language_changed(this, [this]{
         refresh_settings_page();
