@@ -387,9 +387,16 @@ struct AppActions{
     std::function<bool()> close_program;
 
     //  The program that was just opened is started, as with its own Start
-    //  button (a program was double-clicked in the list). Empty: it is only
+    //  button (Start on the page with the programs). Empty: it is only
     //  opened.
     std::function<void()> start_program;
+    //  The program that runs is stopped (Stop on the page with the programs).
+    std::function<void()> stop_program;
+    //  The newest picture of the program that is open (of its first console),
+    //  for the page with the programs while it runs there: null when there is
+    //  no new one since the last call. "fps": how many pictures come in a
+    //  second. Empty: the page keeps its own picture.
+    std::function<QImage(double& fps)> program_picture;
 
     //  The buttons along the top.
     std::function<void()> settings;
@@ -435,6 +442,9 @@ public:
     //  The games, or the programs of one of them (an index into the games).
     virtual void show_games() = 0;
     virtual void show_programs(int game) = 0;
+    //  The programs of a game with one of them picked, and that one started
+    //  on that page (the choice of the screen at the start).
+    virtual void run_program(int game, const QString& program) = 0;
 
     //  A program (or the settings: game -1) is open: its widget goes under a
     //  header with the way back. "content" is the window's own widget; it
