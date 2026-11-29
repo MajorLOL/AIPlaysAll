@@ -389,7 +389,7 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                     return fine;
                 };
                 if (go){
-                    go_ok = listed_game.programs == 11 && only("mobile");     //  (the eleven of ClaudeGG_PokemonGo.cpp)
+                    go_ok = listed_game.programs == 12 && only("mobile");     //  (the eleven of ClaudeGG_PokemonGo.cpp and Claude Plays)
                 }else if (ps3){
                     ps3_ok = listed_game.programs == 2 && only("ps3");
                 }else if (xbox){

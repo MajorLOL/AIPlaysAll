@@ -38,6 +38,7 @@
 #include "CommonTools/OCR/OCR_Routines.h"
 #include "CommonTools/Options/LanguageOCROption.h"
 #include "ComputerPrograms/ComputerProgram.h"
+#include "Pokemon/Pokemon_Strings.h"
 #include "ClaudePlays/ClaudePlays_AnyGame.h"
 #include "ClaudePlays/ClaudePlays_Consoles.h"
 #include "ClaudePlays/ClaudePlays_Engine.h"
@@ -503,30 +504,49 @@ enum class Picture{
 
 class PlayProgram_Descriptor : public ComputerProgramDescriptor{
 public:
-    PlayProgram_Descriptor()
+    //  pokemon_go: the same program in the list of Pokemon GO, with what
+    //  Claude should know about that game.
+    PlayProgram_Descriptor(bool pokemon_go)
         : ComputerProgramDescriptor(
-            "ClaudeGG:AndroidClaudePlays",
-            ANDROID_LIST_NAME, "Claude Plays",
+            pokemon_go ? "ClaudeGG:PokemonGoClaudePlays" : "ClaudeGG:AndroidClaudePlays",
+            pokemon_go ? Pokemon::STRING_POKEMON + " GO" : std::string(ANDROID_LIST_NAME),
+            "Claude Plays",
             "",
-            "Claude plays a game on the Android phone toward a goal you give it: it looks at the phone's screen "
-            "and touches and swipes it, through the Raspberry Pi.",
+            pokemon_go
+                ? "Claude plays Pokemon GO on the phone toward a goal you give it: it looks at the phone's screen "
+                  "and touches and swipes it, through the Raspberry Pi."
+                : "Claude plays a game on the Android phone toward a goal you give it: it looks at the phone's screen "
+                  "and touches and swipes it, through the Raspberry Pi.",
             PanelQualityStanding::EXPERIMENTAL
         )
+        , m_pokemon_go(pokemon_go)
     {}
     virtual std::unique_ptr<ComputerProgramInstance> make_instance() const override;
+
+private:
+    const bool m_pokemon_go;
 };
 
 class PlayProgram : public ComputerProgramInstance{
 public:
-    PlayProgram()
-        : SETUP_TEXT(
-            EXPERIMENTAL + "<b>Many games save by themselves, and some spend money:</b> what Claude does in the "
-            "game can be final. Stay away from games with purchases in them, or turn purchases off in the Play "
-            "Store first.<br>"
+    PlayProgram(bool pokemon_go)
+        : m_pokemon_go(pokemon_go)
+        , SETUP_TEXT(
+            EXPERIMENTAL + (pokemon_go
+                ? std::string(
+                    "<b>Automating Pokemon GO is against Niantic's Terms of Service</b> and can get the account "
+                    "banned: use a spare account, at your own risk. What Claude does in the game is final (an item "
+                    "thrown away, a Pokemon transferred): give it a goal where that does not matter, and watch it.<br>"
+                )
+                : std::string(
+                    "<b>Many games save by themselves, and some spend money:</b> what Claude does in the "
+                    "game can be final. Stay away from games with purchases in them, or turn purchases off in the Play "
+                    "Store first.<br>"
+                )) +
             "<b>What it does:</b> Claude, the AI model of Anthropic, plays the game toward the goal below. It gets "
             "pictures of the phone's screen and the text the program reads from it, and touches and swipes the "
             "screen, or presses BACK. Each step waits for Claude to think, so this is for games that wait (puzzles, "
-            "cards, menus, turn by turn), not for quick action. Pokemon GO has a list of its own.<br>"
+            "cards, menus, turn by turn), not for quick action.<br>"
             "<b>Who pays:</b> with \"The program asks Claude\", your Claude API key in the panel \"Claude\" (each "
             "request is billed to you by Anthropic, and the pictures go to Anthropic). Without a key: let Claude "
             "Code play (see \"Who plays\").<br>" + NEEDS + " Run \"Connect the phone\" once first, and open the "
@@ -622,7 +642,12 @@ public:
     }
 
     virtual void program(ProgramEnvironment& env, CancellableScope& scope) override{
-        env.log(PROGRAM_NAME + " build " + PROGRAM_BUILD + " (Android games: Claude Plays, experimental)", COLOR_BLUE);
+        env.log(
+            PROGRAM_NAME + " build " + PROGRAM_BUILD + " (" +
+            (m_pokemon_go ? Pokemon::STRING_POKEMON + " GO" : std::string("Android games")) +
+            ": Claude Plays, experimental)",
+            COLOR_BLUE
+        );
 
         const bool external = WHO.claude_code();
         const std::string goal = trimmed(GOAL);
@@ -651,6 +676,13 @@ public:
         facts.notes =
             "The console is an Android phone. Phone games are played by touching the screen: tapping buttons, "
             "swiping and dragging. BACK closes a window or goes back.";
+        if (m_pokemon_go){
+            facts.name = Pokemon::STRING_POKEMON + " GO";
+            facts.notes +=
+                " The game is Pokemon GO: tap a PokeStop to open it and swipe across its photo to spin it; tap a "
+                "Pokemon on the map to catch it, then swipe up from the Poke Ball toward the Pokemon to throw it "
+                "(a quick swipe of about 200 ms); the Poke Ball button at the bottom of the map opens the menu.";
+        }
         facts.user_notes = trimmed(ABOUT);
         const Language text_language = TEXT_LANGUAGE;
         if (text_language != Language::English){
@@ -711,6 +743,7 @@ public:
     }
 
 private:
+    const bool m_pokemon_go;
     StaticTextOption SETUP_TEXT;
     WhoPlays WHO;
     TextEditOption GOAL;
@@ -725,7 +758,7 @@ private:
 };
 
 std::unique_ptr<ComputerProgramInstance> PlayProgram_Descriptor::make_instance() const{
-    return std::make_unique<PlayProgram>();
+    return std::make_unique<PlayProgram>(m_pokemon_go);
 }
 
 
@@ -776,8 +809,12 @@ std::vector<PanelEntry> AndroidList::make_panels() const{
     std::vector<PanelEntry> ret;
     ret.emplace_back("---- Android games (experimental) ----");
     ret.emplace_back(std::make_unique<ConnectProgram_Descriptor>());
-    ret.emplace_back(std::make_unique<PlayProgram_Descriptor>());
+    ret.emplace_back(std::make_unique<PlayProgram_Descriptor>(false));
     return ret;
+}
+
+std::unique_ptr<PanelDescriptor> make_pokemon_go_claude_plays(){
+    return std::make_unique<PlayProgram_Descriptor>(true);
 }
 
 size_t android_program_count(){
