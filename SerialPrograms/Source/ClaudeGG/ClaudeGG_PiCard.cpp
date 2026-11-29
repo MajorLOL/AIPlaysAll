@@ -430,6 +430,8 @@ QString imager_script(const QString& imager, const QString& url, const QString& 
         "}\r\n"
         "$p.WaitForExit()\r\n"
         "Save-Screen\r\n"
+        "# The exit code of Imager, for Claude GG: conhost, which this script runs in, does not pass it on.\r\n"
+        "Set-Content -Path ($log + '.exit') -Value $p.ExitCode -Encoding ASCII\r\n"
         "# The card comes back by itself: Windows looks at the disks again, and the boot partition (the first) gets a drive letter\r\n"
         "# when it has none.  Claude GG then writes its settings there; without a letter it asks to take the card out and in.\r\n"
         "if ($p.ExitCode -eq 0 -and %4 -match 'PhysicalDrive(\\d+)$') {\r\n"
@@ -438,7 +440,12 @@ QString imager_script(const QString& imager, const QString& url, const QString& 
         "    try {\r\n"
         "      Update-HostStorageCache -ErrorAction SilentlyContinue\r\n"
         "      if ((Get-Disk -Number $n -ErrorAction Stop).IsOffline) { Set-Disk -Number $n -IsOffline $false -ErrorAction SilentlyContinue }\r\n"
-        "      $part = Get-Partition -DiskNumber $n -ErrorAction Stop | Where-Object { $_.PartitionNumber -eq 1 }\r\n"
+        "      $parts = @(Get-Partition -DiskNumber $n -ErrorAction Stop)\r\n"
+        "      # The Linux partition: Windows cannot read it and offers to format it.  It gets no drive letter, so it does not ask.\r\n"
+        "      foreach ($other in ($parts | Where-Object { $_.PartitionNumber -ne 1 -and $_.DriveLetter -and [int][char]$_.DriveLetter -ne 0 })) {\r\n"
+        "        Remove-PartitionAccessPath -DiskNumber $n -PartitionNumber $other.PartitionNumber -AccessPath ($other.DriveLetter + ':\\') -ErrorAction SilentlyContinue\r\n"
+        "      }\r\n"
+        "      $part = $parts | Where-Object { $_.PartitionNumber -eq 1 }\r\n"
         "      if ($part) {\r\n"
         "        if (-not $part.DriveLetter -or [int][char]$part.DriveLetter -eq 0) { $part | Add-PartitionAccessPath -AssignDriveLetter -ErrorAction Stop }\r\n"
         "        break\r\n"
@@ -606,6 +613,10 @@ public:
         connect(refresh, &QPushButton::clicked, this, [this]{ fill_disks(); });
         connect(m_only_settings, &QCheckBox::toggled, this, [this](bool on){ m_disks->setEnabled(!on); });
         connect(m_run, &QPushButton::clicked, this, [this]{ run(); });
+        m_confirm_timer.setSingleShot(true);
+        connect(&m_confirm_timer, &QTimer::timeout, this, [this]{ reset_confirm(); });
+        connect(m_disks, &QComboBox::currentIndexChanged, this, [this]{ reset_confirm(); });
+        connect(m_only_settings, &QCheckBox::toggled, this, [this]{ reset_confirm(); });
         connect(&m_timer, &QTimer::timeout, this, [this]{ look_for_card(); });
         connect(&m_watch, &QTimer::timeout, this, [this]{ watch(); });
         fill_disks();
@@ -765,6 +776,14 @@ private:
         }
     }
 
+    void reset_confirm(){
+        m_confirm_timer.stop();
+        if (!m_confirm.isEmpty()){
+            m_confirm.clear();
+            m_run->setText(tr_ui("Run"));
+        }
+    }
+
     void run(){
         m_settings = settings();
         const QString wrong = problem(m_settings);
@@ -779,11 +798,7 @@ private:
                 say(tr_ui("No SD card with Raspberry Pi OS was found. Put it in and try again."), true);
                 return;
             }
-            const QString root = QDir::toNativeSeparators(cards.first());
-            if (QMessageBox::question(window(), title(), tr_ui("The settings of Claude GG are written to %1. Go on?").arg(root),
-                    QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes){
-                return;
-            }
+            //  Only files of Claude GG are added: no question.
             finish(cards.first());
             return;
         }
@@ -795,10 +810,15 @@ private:
         }
         const Disk disk = m_disk_list[index];
         const QString what = QString("%1 (%2 GB)").arg(disk.name.isEmpty() ? disk.device : disk.name).arg(disk.gigabytes, 0, 'f', 1);
-        if (QMessageBox::warning(window(), title(),
-                tr_ui("Everything on %1 is erased. Go on?").arg(what), QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes){
+        //  Asked once more on this page, not in a window of its own: Run becomes "Yes, erase and write" for a while.
+        if (m_confirm != disk.device){
+            m_confirm = disk.device;
+            m_run->setText(tr_ui("Yes, erase and write"));
+            say(tr_ui("Everything on %1 is erased. Press 'Yes, erase and write' to go on.").arg(what), true);
+            m_confirm_timer.start(20000);
             return;
         }
+        reset_confirm();
         const QString imager = imager_path();
         if (!imager.isEmpty()){
             flash(imager, disk);
@@ -916,9 +936,16 @@ private:
             return;
         }
         auto quote = [](const QString& text){ return "'" + QString(text).replace("'", "''") + "'"; };
-        const QString arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + script + "\"";
+        //  In conhost, the old console of Windows: Windows 11 opens a console program in Windows Terminal, which shows a
+        //  window even when it is asked to hide it.  conhost started by name keeps it hidden.  It does not pass on the
+        //  exit code of what runs in it: the script writes Imager's to a file next to the log.
+        const QString exit_file = m_log + ".exit";
+        QFile::remove(exit_file);
+        const QString arguments = "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + script + "\"";
         m_process->start("powershell", {"-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command",
-            "$p = Start-Process -FilePath powershell -ArgumentList " + quote(arguments) + " -Verb RunAs -WindowStyle Hidden -Wait -PassThru; exit $p.ExitCode"});
+            "$p = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\\conhost.exe') -ArgumentList " + quote(arguments)
+            + " -Verb RunAs -WindowStyle Hidden -Wait -PassThru; $f = " + quote(exit_file)
+            + "; if (Test-Path $f) { exit [int](Get-Content $f -Raw).Trim() }; if ($p.ExitCode -ne 0) { exit $p.ExitCode }; exit 1"});
 #else
         const QString pkexec = QStandardPaths::findExecutable("pkexec");
         if (pkexec.isEmpty()){
@@ -1021,6 +1048,8 @@ private:
     QProgressBar* m_bar = nullptr;
     QLabel* m_status = nullptr;
     QPushButton* m_run = nullptr;
+    QString m_confirm;          //  the disk that "Yes, erase and write" is for (empty: Run asks first)
+    QTimer m_confirm_timer;
     std::vector<Disk> m_disk_list;
     QProcess* m_process = nullptr;
     QNetworkAccessManager m_network;
