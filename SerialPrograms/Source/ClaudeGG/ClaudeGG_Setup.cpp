@@ -9448,6 +9448,12 @@ struct PiCheck{
     bool ok = false;
     QString message;
 };
+//  The token read on the Pi over SSH ("Get it from the Pi"), written by the thread that reads it.
+struct PiFetch{
+    std::atomic<bool> done{false};
+    QString token;
+    QString error;
+};
 
 //  A new Raspberry Pi for the phone: its SD card is prepared here first (ClaudeGG_PiCard), the first step when no Pi is known
 //  yet.  "My Pi is already set up" goes on to the page of the Pi.
@@ -9611,6 +9617,13 @@ public:
         m_port->setValidator(new QIntValidator(1, 65535, m_port));
         m_token = make_field(token, T("The token that the installer printed"));
         m_token->setEchoMode(QLineEdit::Password);
+        m_fetch_user = make_field("claudegg", "claudegg");
+        m_fetch_password = make_field(QString(), T("The password of the Pi"));
+        m_fetch_password->setEchoMode(QLineEdit::Password);
+        for (PiField* field : {m_fetch_user, m_fetch_password}){
+            field->on_enter = [this]{ start_fetch(); };
+            field->on_edited = nullptr;
+        }
         canvas.set_focus_id(host.isEmpty() ? QString("continue") : QString("pi-test"));
         if (result.mobile_card && !result.mobile_done){
             //  The SD card was just prepared on the page before.
@@ -9619,7 +9632,7 @@ public:
         }
     }
     virtual ~PiPage() override{
-        for (PiField* field : {m_host, m_port, m_token}){
+        for (PiField* field : {m_host, m_port, m_token, m_fetch_user, m_fetch_password}){
             field->on_enter = nullptr;
             field->on_edited = nullptr;
             field->hide();
@@ -9637,6 +9650,20 @@ public:
             m_message = m_check->message;
             m_stage = m_check->ok ? 2 : 3;
             m_check.reset();
+        }
+        if (m_fetching && m_fetching->done.load(std::memory_order_acquire)){
+            if (m_fetching->token.isEmpty()){
+                m_fetch_message = m_fetching->error;
+            }else{
+                //  Filled in, and tested at once.
+                m_token->setText(m_fetching->token);
+                m_fetch_password->clear();
+                m_fetch_message.clear();
+                m_fetch_open = false;
+                edited();
+                start_check();
+            }
+            m_fetching.reset();
         }
     }
 
@@ -9661,6 +9688,12 @@ public:
         draw_text(painter, T("Address of the Raspberry Pi"), 144, top, label_font, white(0.7 * shown));
         draw_text(painter, T("Port"), 144, top + 114, label_font, white(0.7 * shown));
         draw_text(painter, T("Token"), 144, top + 228, label_font, white(0.7 * shown));
+        //  The token of a Pi that is set up already: read on the Pi over SSH.
+        {
+            const QString get = T("Get it from the Pi...");
+            draw_button(canvas, painter, "pi-fetch", get, 920 - button_width(get, ButtonKind::LINK), top + 222, ButtonKind::LINK, shown,
+                !m_fetching && m_stage != 1);
+        }
         place(host_box, port_box, token_box, shown >= 0.99 && canvas.page_fade() >= 0.98);
 
         //  The test of the connection, and what it found.
@@ -9691,7 +9724,9 @@ public:
         //  The steps at the right.
         //  The steps at the right, or what to do when the test found something wrong.
         const int cut = m_message.indexOf('\n');
-        if (m_stage == 3 && cut >= 0){
+        if (m_fetch_open){
+            paint_fetch(canvas, painter, QRectF(1000, top, 780, 0), shown);
+        }else if (m_stage == 3 && cut >= 0){
             paint_advice(painter, QRectF(1000, top, 780, 0), m_message.mid(cut + 1).trimmed(), shown);
         }else{
             paint_steps(painter, QRectF(1000, top, 780, 0), shown);
@@ -9724,6 +9759,14 @@ public:
     virtual void activate(Canvas& canvas, const QString& id) override{
         if (id == "pi-test"){
             start_check();
+        }else if (id == "pi-fetch"){
+            m_fetch_open = !m_fetch_open;
+            m_fetch_message.clear();
+            if (m_fetch_open){
+                m_fetch_password->setFocus();
+            }
+        }else if (id == "pi-fetch-go"){
+            start_fetch();
         }else if (id == "pi-card"){
             if (m_stage != 1){
                 canvas.setFocus();
@@ -9742,7 +9785,8 @@ public:
         proceed(canvas);
     }
     virtual bool set_field(const QString& id, const QString& text) override{
-        PiField* field = id == "host" ? m_host : id == "port" ? m_port : id == "token" ? m_token : nullptr;
+        PiField* field = id == "host" ? m_host : id == "port" ? m_port : id == "token" ? m_token
+            : id == "fetch-user" ? m_fetch_user : id == "fetch-password" ? m_fetch_password : nullptr;
         if (field == nullptr){
             return false;
         }
@@ -9752,8 +9796,9 @@ public:
     }
     virtual QString state() const override{
         const char* test = m_stage == 1 ? "running" : m_stage == 2 ? "ok" : m_stage == 3 ? "failed" : "idle";
-        return QString("host=%1;port=%2;token=%3;test=%4;message=%5")
-            .arg(m_host->text(), m_port->text(), QString(m_token->text().isEmpty() ? "none" : "set"), QString(test), m_message);
+        const char* fetch = m_fetching ? "running" : m_fetch_open ? "open" : "closed";
+        return QString("host=%1;port=%2;token=%3;test=%4;message=%5;fetch=%6;fetch_message=%7")
+            .arg(m_host->text(), m_port->text(), QString(m_token->text().isEmpty() ? "none" : "set"), QString(test), m_message, QString(fetch), m_fetch_message);
     }
 
 private:
@@ -9794,6 +9839,16 @@ private:
                 }
             }
         }
+        //  The user and the password of "Get it from the Pi", in the panel at the right (paint_fetch).
+        const bool fetch_visible = visible && m_fetch_open;
+        for (PiField* field : {m_fetch_user, m_fetch_password}){
+            if (field->isVisible() != fetch_visible){
+                field->setVisible(fetch_visible);
+                if (fetch_visible){
+                    field->raise();
+                }
+            }
+        }
         //  The first time they are there: a page that has nothing yet asks for
         //  the address first.
         if (visible && !m_focused && m_host->text().isEmpty()){
@@ -9828,6 +9883,70 @@ private:
             state->message = message;
             state->done.store(true, std::memory_order_release);
         }).detach();
+    }
+    void start_fetch(){
+        const SetupRequest& request = m_canvas->request();
+        if (!request.mobile_fetch_token || m_fetching){
+            return;
+        }
+        if (m_host->text().trimmed().isEmpty()){
+            m_fetch_message = T("Type the address of the Raspberry Pi first.");
+            return;
+        }
+        const std::function<QString(const QString&, const QString&, const QString&, QString&)> fetch = request.mobile_fetch_token;
+        const QString host = m_host->text().trimmed();
+        const QString user = m_fetch_user->text().trimmed();
+        const QString password = m_fetch_password->text();
+        std::shared_ptr<PiFetch> state = std::make_shared<PiFetch>();
+        m_fetching = state;
+        m_fetch_message.clear();
+        std::thread([fetch, host, user, password, state]{
+            QString error;
+            QString token;
+            try{
+                token = fetch(host, user, password, error);
+            }catch (...){
+                error = "The token could not be read from the Pi.";
+            }
+            state->token = token;
+            state->error = error;
+            state->done.store(true, std::memory_order_release);
+        }).detach();
+    }
+    //  "Get it from the Pi": the user and the password of the Pi, and the button that reads the token.
+    void paint_fetch(Canvas& canvas, QPainter& painter, const QRectF& place_rect, double shown){
+        const QRectF box(place_rect.left(), place_rect.top(), place_rect.width(), 540);
+        panel(painter, box, 28, with_alpha(QColor(255, 255, 255), 0.05 * shown), white(0.22 * shown), 1.4);
+        const double left = box.left() + 30;
+        const double width = box.width() - 60;
+        draw_text(painter, T("Get the token from the Pi"), left, box.top() + 20, ui_font(28, 700), with_alpha(ORANGE, shown));
+        const QFont font = ui_font(22, 500);
+        double y = box.top() + 70;
+        for (const QString& one : wrap_text(font, T("Claude GG reads the token on the Pi over SSH. Type the user and the password of the Pi: the ones of the SD card."), width)){
+            draw_text(painter, one, left, y, font, white(0.75 * shown));
+            y += 22 * 1.35;
+        }
+        y += 14;
+        const QFont label_font = ui_font(22, 600);
+        draw_text(painter, T("User of the Pi"), left, y, label_font, white(0.7 * shown));
+        const QRectF user_box(left, y + 32, width, 54);
+        draw_text(painter, T("Password of the Pi"), left, y + 102, label_font, white(0.7 * shown));
+        const QRectF password_box(left, y + 134, width, 54);
+        for (auto pair : {std::make_pair(m_fetch_user, user_box), std::make_pair(m_fetch_password, password_box)}){
+            const QRect geometry = m_canvas->window_rect(pair.second);
+            if (pair.first->geometry() != geometry){
+                pair.first->setGeometry(geometry);
+                pair.first->setFont(ui_font(std::max(11.0, geometry.height() * 0.46), 500));
+            }
+        }
+        const QString go = m_fetching ? T("Reading the token...") : T("Get the token");
+        draw_button(canvas, painter, "pi-fetch-go", go, left, y + 210, ButtonKind::SECONDARY, shown,
+            !m_fetching && !m_fetch_password->text().isEmpty() && !m_host->text().trimmed().isEmpty());
+        double my = y + 286;
+        for (const QString& one : wrap_text(font, m_fetch_message, width)){
+            draw_text(painter, one, left, my, font, with_alpha(QColor(255, 126, 114), shown));
+            my += 22 * 1.35;
+        }
     }
     int port_value() const{
         const int port = m_port->text().toInt();
@@ -9968,6 +10087,11 @@ private:
     PiField* m_host = nullptr;
     PiField* m_port = nullptr;
     PiField* m_token = nullptr;
+    PiField* m_fetch_user = nullptr;
+    PiField* m_fetch_password = nullptr;
+    bool m_fetch_open = false;
+    QString m_fetch_message;
+    std::shared_ptr<PiFetch> m_fetching;
     //  0 not tested, 1 asking, 2 it works, 3 it does not.
     int m_stage = 0;
     QString m_message;
@@ -14982,6 +15106,15 @@ int run_setup_test(QApplication& application, const QString& folder){
             message = "No answer: cannot reach the Raspberry Pi at " + host + ".";
             return false;
         };
+        //  A stand-in for the Pi over SSH: the one password that works gives the token that was kept.
+        phone_request.mobile_fetch_token = [](const QString& host, const QString& user, const QString& password, QString& error){
+            QThread::msleep(150);
+            if (host == "192.168.7.7" && user == "claudegg" && password == "pi-password"){
+                return QString("kept-token");
+            }
+            error = "The user or the password of the Pi is wrong.";
+            return QString();
+        };
         Canvas phone(phone_request, true);
         phone.resize(1280, 720);
         QEventLoop phone_loop;
@@ -15043,6 +15176,36 @@ int run_setup_test(QApplication& application, const QString& folder){
         phone.set_field("host", "");
         phone.wait(0.2);
         checker.check(!phone.hit_enabled("pi-test"), "no address, no test");
+
+        //  "Get it from the Pi": the token read over SSH is filled in and tested at once.
+        phone.set_field("host", "192.168.7.7");
+        phone.set_field("token", "");
+        phone.click("pi-fetch");
+        phone.wait(0.3);
+        checker.check(phone.page_state().contains("fetch=open") && phone.has_hit("pi-fetch-go") && !phone.hit_enabled("pi-fetch-go"),
+            "Get it from the Pi opens the user and the password, and asks for the password first");
+        save(phone, folder, "setup-64b-pi-fetch");
+        phone.set_field("fetch-password", "wrong");
+        phone.wait(0.2);
+        phone.click("pi-fetch-go");
+        for (int c = 0; c < 40 && phone.page_state().contains("fetch=running"); c++){
+            QThread::msleep(50);
+            phone.wait(0.1);
+        }
+        checker.check(phone.page_state().contains("fetch=open") && phone.page_state().contains("password of the Pi is wrong") && phone.page_state().contains("token=none"),
+            "a wrong password is told, and no token is filled in");
+        phone.set_field("fetch-password", "pi-password");
+        phone.wait(0.2);
+        phone.click("pi-fetch-go");
+        for (int c = 0; c < 40 && phone.page_state().contains("fetch=running"); c++){
+            QThread::msleep(50);
+            phone.wait(0.1);
+        }
+        wait_for_test(phone);
+        checker.check(phone.page_state().contains("fetch=closed") && phone.page_state().contains("token=set") && phone.page_state().contains("test=ok"),
+            "the token from the Pi is filled in, and the connection is tested with it");
+        phone.set_field("host", "");
+        phone.wait(0.2);
 
         //  Back to the consoles: the phone is still the pick.
         phone.click("back");

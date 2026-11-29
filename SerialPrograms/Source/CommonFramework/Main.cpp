@@ -670,6 +670,12 @@ int main(int argc, char *argv[]){
     set_program_path(argv[0]);
 #endif
 
+    //  Started by ssh to give it the password of the Raspberry Pi (ClaudeGG_Mobile.h,
+    //  fetch_pi_token): it prints it and ends.
+    if (ClaudeGG::is_askpass()){
+        return ClaudeGG::run_askpass();
+    }
+
     //  The new build of an update, started by the old one to put itself in
     //  its place (ClaudeGG_Updater.h): nothing else of the program runs.
     if (ClaudeGG::is_apply_update(argc, argv)){

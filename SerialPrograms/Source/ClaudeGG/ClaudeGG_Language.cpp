@@ -817,6 +817,9 @@ void fill_mobile(SetupRequest& request){
     request.mobile_check = [](const QString& host, int port, const QString& token, QString& message){
         return check_mobile(host, port, token, message);
     };
+    request.mobile_fetch_token = [](const QString& host, const QString& user, const QString& password, QString& error){
+        return fetch_pi_token(host, user, password, error);
+    };
 }
 
 //  Keeps what was typed on that page: the address and the port in the settings,
