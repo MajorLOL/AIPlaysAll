@@ -121,6 +121,7 @@
 #include "ClaudeGG_ShinyClip.h"
 #include "ClaudeGG_Theme.h"
 #include "ClaudeGG_WiiU.h"
+#include "ClaudeGG_PhonePlays.h"
 #include "ClaudeGG_Vita.h"
 #include "ClaudeGG_3DS.h"
 #include "ClaudeGG_Setup.h"
@@ -335,6 +336,7 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
         //  others are the Switch's.
         {
             bool go_ok = false;
+            bool android_ok = false;
             bool ps3_ok = false;
             bool xbox_ok = false;
             bool wiiu_ok = false;
@@ -364,6 +366,7 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
             };
             for (const HomeGame& listed_game : listed){
                 const bool go = listed_game.name.endsWith(" GO");
+                const bool android = listed_game.name == PhonePlays::ANDROID_LIST_NAME;
                 const bool ps3 = listed_game.name == "PlayStation 3 games";
                 const bool xbox = listed_game.name == "Original Xbox games";
                 const bool retro = RETRO_LISTS.contains(listed_game.name);
@@ -382,7 +385,9 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                     return fine;
                 };
                 if (go){
-                    go_ok = listed_game.programs == 11 && only("mobile");     //  (the eleven of ClaudeGG_PokemonGo.cpp)
+                    go_ok = listed_game.programs == 12 && only("mobile");     //  (the eleven of ClaudeGG_PokemonGo.cpp and Claude Plays)
+                }else if (android){
+                    android_ok = listed_game.programs == (int)PhonePlays::android_program_count() && only("mobile");
                 }else if (ps3){
                     ps3_ok = listed_game.programs == 2 && only("ps3");
                 }else if (xbox){
@@ -417,9 +422,32 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                     switch_ok = switch_ok && fine;
                 }
             }
-            if (!go_ok || !ps3_ok || !xbox_ok || !wiiu_ok || !vita_ok || !n3ds_ok || !usum_ok || retro_ok != 5 || later_ok != (int)LATER.size() || retro_wrong || !switch_ok){
+            if (!go_ok || !android_ok || !ps3_ok || !xbox_ok || !wiiu_ok || !vita_ok || !n3ds_ok || !usum_ok || retro_ok != 5 || later_ok != (int)LATER.size() || retro_wrong || !switch_ok){
                 failed++;
                 logger.log("UI test: the games are not divided over the consoles (Pokemon GO for the phone, Claude Plays of the PlayStation 3, the original Xbox, the five retro consoles, the Xbox 360, Remote Play, the iPhone, the PlayStation Classic and the Wii U for them, the rest for the Switch)", COLOR_RED);
+            }
+        }
+        //  Claude Plays on the phone: a point of Claude's picture on the
+        //  phone's screen, the height of the picture, and its keys.
+        {
+            int ax = -1;
+            int ay = -1;
+            PhonePlays::phone_point(135, 300, 270, 600, 1080, 2400, ax, ay);
+            int bx = -1;
+            int by = -1;
+            PhonePlays::phone_point(269, 599, 270, 600, 1080, 2400, bx, by);
+            int cx = -1;
+            int cy = -1;
+            PhonePlays::phone_point(500, -5, 270, 600, 1080, 2400, cx, cy);
+            const bool fine =
+                ax == 542 && ay == 1202 && bx == 1078 && by == 2398 && cx == 1079 && cy == 0 &&
+                PhonePlays::picture_height(270, 1080, 2400) == 600 && PhonePlays::picture_height(270, 1768, 2208) == 336 &&
+                PhonePlays::picture_height(270, 0, 0) == 600 &&
+                std::string(PhonePlays::phone_key("UP")) == "DPAD_UP" && std::string(PhonePlays::phone_key("BACK")) == "BACK" &&
+                std::string(PhonePlays::phone_key("A")).empty();
+            if (!fine){
+                failed++;
+                logger.log("UI test: Claude Plays on the phone does not put its touches and keys where it should", COLOR_RED);
             }
         }
         //  The Wii U: the symbols to pair, as typed, and a touch on Claude's

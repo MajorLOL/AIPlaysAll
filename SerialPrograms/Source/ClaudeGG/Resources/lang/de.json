@@ -2907,5 +2907,11 @@
  "<b>First place in the box:</b><br>1 to 30, row by row.": "<b>Erster Platz in der Box:</b><br>1 bis 30, Reihe für Reihe.",
  "<b>Wonder Trade on the lower screen, x:</b><br>In its pixels, 0 to 319.": "<b>Wundertausch auf dem unteren Bildschirm, x:</b><br>In seinen Pixeln, 0 bis 319.",
  "<b>Wonder Trade on the lower screen, y:</b><br>0 to 239.": "<b>Wundertausch auf dem unteren Bildschirm, y:</b><br>0 bis 239.",
- "<b>Wait for the trade (ms):</b><br>For a partner and the trade itself.": "<b>Auf den Tausch warten (ms):</b><br>Auf einen Partner und den Tausch selbst."
+ "<b>Wait for the trade (ms):</b><br>For a partner and the trade itself.": "<b>Auf den Tausch warten (ms):</b><br>Auf einen Partner und den Tausch selbst.",
+ "Claude plays Pokémon GO on the phone toward a goal you give it: it looks at the phone's screen and taps and swipes it through the Raspberry Pi.": "Claude spielt Pokémon GO auf dem Handy auf ein Ziel hin, das du vorgibst: Es sieht den Bildschirm des Handys und tippt und wischt darauf über den Raspberry Pi.",
+ "Claude plays a game or works an app on the phone toward a goal you give it: it looks at the phone's screen and taps, swipes and types through the Raspberry Pi.": "Claude spielt ein Spiel oder bedient eine App auf dem Handy auf ein Ziel hin, das du vorgibst: Es sieht den Bildschirm des Handys und tippt, wischt und schreibt über den Raspberry Pi.",
+ "<b>Pictures for Claude:</b><br>Of the whole screen, upright. The large one shows small text better and costs more tokens.": "<b>Bilder für Claude:</b><br>Vom ganzen Bildschirm, hochkant. Das große zeigt kleine Schrift besser und kostet mehr Tokens.",
+ "270 wide (about 220 tokens a picture, cheapest)": "270 breit (etwa 220 Tokens pro Bild, am günstigsten)",
+ "540 wide (about 900 tokens a picture)": "540 breit (etwa 900 Tokens pro Bild)",
+ "<b>Claude may press HOME:</b><br>HOME leaves the game for the phone's home screen. Off: the program does not press it, whatever Claude asks for.": "<b>Claude darf HOME drücken:</b><br>HOME verlässt das Spiel zum Startbildschirm des Handys. Aus: Das Programm drückt es nicht, was Claude auch verlangt."
 }

@@ -10,6 +10,7 @@
 #include "ClaudePlays/ClaudePlays_Games.h"
 #include "ClaudeGG_Home.h"
 #include "ClaudeGG_WiiU.h"
+#include "ClaudeGG_PhonePlays.h"
 #include "ClaudeGG_Vita.h"
 #include "ClaudeGG_3DS.h"
 
@@ -28,7 +29,7 @@ bool is_pokemon_go(const QString& name){
 }
 
 QStringList consoles_of_game(const QString& name){
-    if (is_pokemon_go(name)){
+    if (is_pokemon_go(name) || name == PhonePlays::ANDROID_LIST_NAME){
         return QStringList{"mobile"};
     }
     //  The list of the Wii U (ClaudeGG_WiiU.h): its GamePad is a Raspberry Pi.

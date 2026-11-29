@@ -2906,5 +2906,11 @@
  "<b>First place in the box:</b><br>1 to 30, row by row.": "<b>Eerste plek in de box:</b><br>1 tot 30, rij voor rij.",
  "<b>Wonder Trade on the lower screen, x:</b><br>In its pixels, 0 to 319.": "<b>Wonder Trade op het onderste scherm, x:</b><br>In zijn pixels, 0 tot 319.",
  "<b>Wonder Trade on the lower screen, y:</b><br>0 to 239.": "<b>Wonder Trade op het onderste scherm, y:</b><br>0 tot 239.",
- "<b>Wait for the trade (ms):</b><br>For a partner and the trade itself.": "<b>Wachten op de ruil (ms):</b><br>Op een partner en de ruil zelf."
+ "<b>Wait for the trade (ms):</b><br>For a partner and the trade itself.": "<b>Wachten op de ruil (ms):</b><br>Op een partner en de ruil zelf.",
+ "Claude plays Pokémon GO on the phone toward a goal you give it: it looks at the phone's screen and taps and swipes it through the Raspberry Pi.": "Claude speelt Pokémon GO op de telefoon naar een doel dat jij geeft: het kijkt naar het scherm van de telefoon en tikt en veegt erop via de Raspberry Pi.",
+ "Claude plays a game or works an app on the phone toward a goal you give it: it looks at the phone's screen and taps, swipes and types through the Raspberry Pi.": "Claude speelt een spel of bedient een app op de telefoon naar een doel dat jij geeft: het kijkt naar het scherm van de telefoon en tikt, veegt en typt via de Raspberry Pi.",
+ "<b>Pictures for Claude:</b><br>Of the whole screen, upright. The large one shows small text better and costs more tokens.": "<b>Afbeeldingen voor Claude:</b><br>Van het hele scherm, rechtop. De grote toont kleine tekst beter en kost meer tokens.",
+ "270 wide (about 220 tokens a picture, cheapest)": "270 breed (ongeveer 220 tokens per afbeelding, goedkoopst)",
+ "540 wide (about 900 tokens a picture)": "540 breed (ongeveer 900 tokens per afbeelding)",
+ "<b>Claude may press HOME:</b><br>HOME leaves the game for the phone's home screen. Off: the program does not press it, whatever Claude asks for.": "<b>Claude mag HOME indrukken:</b><br>HOME verlaat het spel voor het beginscherm van de telefoon. Uit: het programma drukt er niet op, wat Claude ook vraagt."
 }

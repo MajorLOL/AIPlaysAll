@@ -2907,5 +2907,11 @@
  "<b>First place in the box:</b><br>1 to 30, row by row.": "<b>Première place dans la boîte :</b><br>1 à 30, rangée par rangée.",
  "<b>Wonder Trade on the lower screen, x:</b><br>In its pixels, 0 to 319.": "<b>Échange Miracle sur l'écran du bas, x :</b><br>En ses pixels, 0 à 319.",
  "<b>Wonder Trade on the lower screen, y:</b><br>0 to 239.": "<b>Échange Miracle sur l'écran du bas, y :</b><br>0 à 239.",
- "<b>Wait for the trade (ms):</b><br>For a partner and the trade itself.": "<b>Attendre l'échange (ms) :</b><br>Pour un partenaire et l'échange lui-même."
+ "<b>Wait for the trade (ms):</b><br>For a partner and the trade itself.": "<b>Attendre l'échange (ms) :</b><br>Pour un partenaire et l'échange lui-même.",
+ "Claude plays Pokémon GO on the phone toward a goal you give it: it looks at the phone's screen and taps and swipes it through the Raspberry Pi.": "Claude joue à Pokémon GO sur le téléphone vers un objectif que vous donnez : il regarde l'écran du téléphone et le touche et le balaie via le Raspberry Pi.",
+ "Claude plays a game or works an app on the phone toward a goal you give it: it looks at the phone's screen and taps, swipes and types through the Raspberry Pi.": "Claude joue à un jeu ou utilise une application sur le téléphone vers un objectif que vous donnez : il regarde l'écran du téléphone et touche, balaie et tape via le Raspberry Pi.",
+ "<b>Pictures for Claude:</b><br>Of the whole screen, upright. The large one shows small text better and costs more tokens.": "<b>Images pour Claude :</b><br>De tout l'écran, en portrait. La grande montre mieux le petit texte et coûte plus de jetons.",
+ "270 wide (about 220 tokens a picture, cheapest)": "270 de large (environ 220 jetons par image, le moins cher)",
+ "540 wide (about 900 tokens a picture)": "540 de large (environ 900 jetons par image)",
+ "<b>Claude may press HOME:</b><br>HOME leaves the game for the phone's home screen. Off: the program does not press it, whatever Claude asks for.": "<b>Claude peut appuyer sur HOME :</b><br>HOME quitte le jeu pour l'écran d'accueil du téléphone. Désactivé : le programme n'y appuie pas, quoi que Claude demande."
 }

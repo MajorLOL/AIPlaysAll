@@ -26,6 +26,7 @@
 #include "ComputerPrograms/ComputerProgram.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "ClaudeGG_Mobile.h"
+#include "ClaudeGG_PhonePlays.h"
 #include "ClaudeGG_PokemonGo.h"
 #include "ClaudeGG_PokemonGoBot.h"
 #include "ClaudeGG_PokemonGoChapter.h"
@@ -1165,6 +1166,8 @@ std::vector<PanelEntry> PokemonGoList::make_panels() const{
     for (const Preset& preset : PRESETS){
         ret.emplace_back(std::make_unique<GoProgram_Descriptor>(preset));
     }
+    //  Claude plays the game itself (ClaudeGG_PhonePlays.h).
+    ret.emplace_back(PhonePlays::make_pokemon_go_descriptor());
     return ret;
 }
 
