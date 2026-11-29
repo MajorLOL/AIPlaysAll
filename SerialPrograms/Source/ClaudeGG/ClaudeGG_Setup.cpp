@@ -7221,7 +7221,10 @@ private:
             return;
         }
         const Light video = m_input.live() ? Light::OK : (m_input.video_names().isEmpty() ? Light::BAD : Light::WAIT);
-        const Light audio = m_input.audio_ok() ? Light::OK : (m_input.video_names().isEmpty() ? Light::WAIT : Light::BAD);
+        //  A phone sends no sound (the agent's live picture has none): that is
+        //  no fault, so no warning.
+        const Light audio = m_input.audio_ok() ? Light::OK
+            : (m_input.video_names().isEmpty() || m_input.phone() ? Light::WAIT : Light::BAD);
         const Light board = m_board_ok ? Light::OK : Light::WAIT;
         const Light keys = m_keys_seen > 0 ? Light::OK : Light::WAIT;
         const struct{
@@ -7459,6 +7462,9 @@ private:
         case Lane::VIDEO:
             return m_input.live() ? tr_ui("%1 fps").arg((int)std::lround(m_input.fps())) : T("no picture");
         case Lane::AUDIO:
+            if (!m_input.audio_ok() && m_input.phone()){
+                return T("a phone sends no sound");
+            }
             return m_input.audio_ok() ? tr_ui("%1 dB").arg((int)std::lround(m_input.level_db())) : T("no sound");
         case Lane::BOARD:
             return m_board_ok ? m_board_name : T("not found");
