@@ -2641,5 +2641,6 @@
  "What to do: the name of the Pi is not found on the network. Is the Pi on and on the same network as this computer? Look it up in the list of devices of your router and type its IP address instead.": "Wat te doen: de naam van de Pi wordt niet gevonden op het netwerk. Staat de Pi aan en zit hij op hetzelfde netwerk als deze computer? Zoek hem op in de lijst met apparaten van je router en vul in plaats daarvan zijn IP-adres in.",
  "What to do: just after its first start the Pi needs 10 to 15 minutes before it answers. Still nothing after that? Check the Wi-Fi name and password of the SD card (or use a network cable), and read claudegg/install.log on the SD card.": "Wat te doen: na de eerste start heeft de Pi 10 tot 15 minuten nodig voordat hij antwoordt. Daarna nog steeds niets? Controleer de wifinaam en het wachtwoord van de SD-kaart (of gebruik een netwerkkabel) en lees claudegg/install.log op de SD-kaart.",
  "What to do: check that the phone is plugged into the Pi, unlocked, with USB debugging on.": "Wat te doen: controleer of de telefoon op de Pi is aangesloten, ontgrendeld is en USB-foutopsporing aan heeft.",
- "What to do": "Wat te doen"
+ "What to do": "Wat te doen",
+ "Do this after the setup, in the main window: the video is the picture of the capture card there. Press Next step for now.": "Dit doe je na de setup, in het hoofdvenster: de video is daar het beeld van de capturekaart. Druk nu op Volgende stap."
 }

@@ -3572,9 +3572,19 @@ private:
         const QFont sub_font = ui_font(27, 500);
         const double a = reveal;
 
+        //  A step that is done with "the video" (the picture of the capture card) is done after the setup, in the main
+        //  window: there is no video here, which the step says under its text.
+        const QFont later_font = ui_font(24, 600);
+        auto later_lines = [&](int step) -> QStringList{
+            if (!QString::fromUtf8(m_spec.steps[step].sub).contains("the video", Qt::CaseInsensitive)){
+                return QStringList();
+            }
+            return wrap_text(later_font, T("Do this after the setup, in the main window: the video is the picture of the capture card there. Press Next step for now."), 740);
+        };
         //  The closed steps get less room when the open one is long.
         const int open_lines = (int)wrap_text(sub_font, T(m_spec.steps[m_current].sub), 740).size();
-        const double extra = 8 + open_lines * 36 + 14;
+        const int open_later = (int)later_lines(m_current).size();
+        const double extra = 8 + open_lines * 36 + (open_later > 0 ? 10 + open_later * 32 : 0) + 14;
         double compact = 66;
         if (top + (double)m_spec.count * compact + extra > BOTTOM){
             compact = std::max(44.0, (BOTTOM - top - extra) / (double)m_spec.count);
@@ -3623,6 +3633,10 @@ private:
             if (open){
                 for (int k = 0; k < lines.size(); k++){
                     draw_text(painter, lines[k], X + 90, y + circle_size + 4 + k * 36, sub_font, white(0.66 * a));
+                }
+                const QStringList later = later_lines(c);
+                for (int k = 0; k < later.size(); k++){
+                    draw_text(painter, later[k], X + 90, y + circle_size + 4 + lines.size() * 36 + 10 + k * 32, later_font, with_alpha(ORANGE, 0.95 * a));
                 }
             }
             canvas.add_hit("step:" + QString::number(c), QRectF(X, y, 820, height), true, false);
