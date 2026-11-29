@@ -2907,5 +2907,6 @@
  "<b>First place in the box:</b><br>1 to 30, row by row.": "<b>Erster Platz in der Box:</b><br>1 bis 30, Reihe für Reihe.",
  "<b>Wonder Trade on the lower screen, x:</b><br>In its pixels, 0 to 319.": "<b>Wundertausch auf dem unteren Bildschirm, x:</b><br>In seinen Pixeln, 0 bis 319.",
  "<b>Wonder Trade on the lower screen, y:</b><br>0 to 239.": "<b>Wundertausch auf dem unteren Bildschirm, y:</b><br>0 bis 239.",
- "<b>Wait for the trade (ms):</b><br>For a partner and the trade itself.": "<b>Auf den Tausch warten (ms):</b><br>Auf einen Partner und den Tausch selbst."
+ "<b>Wait for the trade (ms):</b><br>For a partner and the trade itself.": "<b>Auf den Tausch warten (ms):</b><br>Auf einen Partner und den Tausch selbst.",
+ "a phone sends no sound": "ein Telefon sendet keinen Ton"
 }
