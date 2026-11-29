@@ -40,7 +40,7 @@ QStringList consoles_of_game(const QString& name){
         return QStringList{"vita"};
     }
     //  The list of the Nintendo 3DS (ClaudeGG_3DS.h): over the network.
-    if (name == ThreeDS::LIST_NAME){
+    if (name == ThreeDS::LIST_NAME || name == ThreeDS::USUM_LIST_NAME){
         return QStringList{"3ds"};
     }
     //  The list of another console (the Claude Plays of the PlayStation 3 and
@@ -90,6 +90,7 @@ void game_label_colors(const QString& name, QColor& first, QColor& second){
         {"Brilliant",       0xff4f8fe6, 0xffe38bb0},
         {"Let's Go",        0xffe3b437, 0xff9a693b},
         {"Ruby",            0xffc23048, 0xff2f62c0},
+        {"Ultra Sun",       0xffe07a1c, 0xff3a4cc0},
         {"Arceus",          0xff5c6ea8, 0xff5c6ea8},
         {"Z-A",             0xff27a587, 0xff27a587},
         {"Pokopia",         0xffe2875c, 0xffe2875c},

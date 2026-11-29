@@ -137,6 +137,7 @@ std::vector<std::unique_ptr<PanelListDescriptor>> make_all_lists(){
     //  ClaudeGG: the Nintendo 3DS, over the network with Luma3DS's
     //  InputRedirection and NTR-HR's picture. Shown for that console only.
     lists.emplace_back(std::make_unique<ClaudeGG::ThreeDS::ThreeDSList>());
+    lists.emplace_back(std::make_unique<ClaudeGG::ThreeDS::UsumList>());
 
     if (STATIC_GLOBALS.DEVELOPER_MODE){
         lists.emplace_back(std::make_unique<ML::PanelListFactory>());
