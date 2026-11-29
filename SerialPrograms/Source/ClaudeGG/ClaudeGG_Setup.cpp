@@ -5085,6 +5085,12 @@ struct PhoneSource{
     int port = 8765;
     QString token;
 };
+//  Why the phone gives no picture: the agent is asked in a thread of its own (check_mobile).
+struct PhoneAsk{
+    std::atomic<bool> done{false};
+    bool ok = false;
+    QString message;
+};
 
 class LiveInput{
 public:
@@ -5099,6 +5105,7 @@ public:
             m_video_names = QStringList{"Phone (Raspberry Pi)"};
             m_video_index = 0;
             if (!m_synthetic && !phone.host.isEmpty()){
+                m_phone = phone;
                 m_phone_video.reset(new MobileVideo(phone.host, phone.port, phone.token, 10, 540));
                 m_phone_video->start();
             }else if (!m_synthetic){
@@ -5286,9 +5293,49 @@ private:
             m_picture = picture;
             m_has_picture = true;
             m_error.clear();
+            m_phone_reason.clear();
         }else if (!m_has_picture){
-            m_error = m_phone_video->error();
+            ask_phone(dt);
+            m_error = m_phone_reason.isEmpty() ? m_phone_video->error() : m_phone_reason;
         }
+    }
+    //  No picture: every few seconds the agent is asked what is wrong (a phone that has not
+    //  allowed the Pi, no phone, ...), and that is said in plain words with the first thing to do.
+    void ask_phone(double dt){
+        if (m_ask != nullptr){
+            if (!m_ask->done.load(std::memory_order_acquire)){
+                return;
+            }
+            if (m_ask->ok){
+                m_phone_reason.clear();
+            }else{
+                const QStringList lines = m_ask->message.split('\n', Qt::SkipEmptyParts);
+                m_phone_reason = lines.value(0).trimmed();
+                if (lines.size() > 1){
+                    m_phone_reason += " " + lines[1].trimmed();
+                }
+            }
+            m_ask.reset();
+            m_since_ask = 0;
+        }
+        m_since_ask += dt;
+        if (m_since_ask < (m_asked ? 8.0 : 3.0)){
+            return;
+        }
+        m_asked = true;
+        std::shared_ptr<PhoneAsk> state = std::make_shared<PhoneAsk>();
+        m_ask = state;
+        const PhoneSource phone = m_phone;
+        std::thread([phone, state]{
+            QString message;
+            bool ok = false;
+            try{
+                ok = check_mobile(phone.host, phone.port, phone.token, message);
+            }catch (...){}
+            state->ok = ok;
+            state->message = message;
+            state->done.store(true, std::memory_order_release);
+        }).detach();
     }
 
     void refresh_devices(){
@@ -5501,6 +5548,11 @@ private:
     //  The picture is the phone's (see PhoneSource).
     bool m_phone_mode = false;
     std::unique_ptr<MobileVideo> m_phone_video;
+    PhoneSource m_phone;
+    std::shared_ptr<PhoneAsk> m_ask;
+    double m_since_ask = 0;
+    bool m_asked = false;
+    QString m_phone_reason;
     quint64 m_phone_serial = 0;
     double m_synthetic_time = 0;
     QObject m_context;
@@ -9756,21 +9808,49 @@ private:
     //  is as tall as its steps.
     //  What to do about what the test found ("What to do: ..."), in a panel as tall as its text.
     void paint_advice(QPainter& painter, const QRectF& place_rect, const QString& advice, double shown) const{
-        QString text = advice;
-        const int colon = text.indexOf(':');
-        if (colon > 0 && colon < 24){
-            text = text.mid(colon + 1).trimmed();
+        //  One step a line (mobile_advice): numbered when there are more.
+        QStringList steps;
+        for (const QString& one : advice.split('\n')){
+            QString step = one.trimmed();
+            const int colon = step.indexOf(':');
+            if (steps.isEmpty() && colon > 0 && colon < 24 && step.startsWith(T("What to do"))){
+                step = step.mid(colon + 1).trimmed();
+            }
+            if (!step.isEmpty()){
+                steps << step;
+            }
         }
+        const bool numbered = steps.size() > 1;
         const QFont font = ui_font(24, 500);
+        const QFont number_font = ui_font(22, 700);
         const double line = 24 * 1.4;
-        const QStringList lines = wrap_text(font, text, place_rect.width() - 60);
-        const QRectF box(place_rect.left(), place_rect.top(), place_rect.width(), 74 + (double)lines.size() * line + 24);
+        const double text_x = place_rect.left() + (numbered ? 76 : 30);
+        const double text_w = place_rect.right() - 30 - text_x;
+        std::vector<QStringList> wrapped;
+        double height = 74 + 24;
+        for (const QString& step : steps){
+            wrapped.push_back(wrap_text(font, step, text_w));
+            height += (double)wrapped.back().size() * line + (numbered ? 14 : 0);
+        }
+        const QRectF box(place_rect.left(), place_rect.top(), place_rect.width(), height);
         panel(painter, box, 28, with_alpha(QColor(52, 30, 26), 0.92 * shown), with_alpha(ORANGE, 0.7 * shown), 1.6);
         draw_text(painter, T("What to do"), box.left() + 30, box.top() + 20, ui_font(28, 700), with_alpha(ORANGE, shown));
         double y = box.top() + 74;
-        for (const QString& one : lines){
-            draw_text(painter, one, box.left() + 30, y, font, white(0.9 * shown));
-            y += line;
+        for (size_t c = 0; c < wrapped.size(); c++){
+            if (numbered){
+                const QPointF center(box.left() + 46, y + 16);
+                painter.setPen(Qt::NoPen);
+                painter.setBrush(with_alpha(ORANGE, 0.9 * shown));
+                painter.drawEllipse(center, 15, 15);
+                painter.setFont(number_font);
+                painter.setPen(with_alpha(QColor(30, 18, 14), shown));
+                painter.drawText(QRectF(center.x() - 15, center.y() - 15, 30, 30), Qt::AlignCenter, QString::number(c + 1));
+            }
+            for (const QString& one : wrapped[c]){
+                draw_text(painter, one, text_x, y, font, white(0.9 * shown));
+                y += line;
+            }
+            y += numbered ? 14 : 0;
         }
     }
     void paint_steps(QPainter& painter, const QRectF& place_rect, double shown) const{
