@@ -752,6 +752,79 @@ const Guide* find_guide(const QString& code){
     return nullptr;
 }
 
+//  The quickest way on each console, recommended at the top of its page and
+//  in the table of the overview: what to pick today, and what is being looked
+//  at that would be quicker or new (nullptr: nothing found). From the code
+//  (the pauses between presses of each controller type, in the controller
+//  classes of Pokemon Automation) and the measurements the projects give
+//  themselves; nothing of it was tried on a console here.
+struct Quickest{
+    const char* code;
+    const char* today;
+    const char* later;
+};
+const Quickest QUICKEST[] = {
+    {"switch",
+        "The ESP32-S3, wired in the dock, as NS1: Wired Pro Controller: 8 ms between two presses and no variation in the timing. A wireless board needs 15 ms and varies by about 10 ms.",
+        "New, being looked at: a Raspberry Pi as the wired pad (NS PC Control), or as a Bluetooth pad (NXBT)."},
+    {"switch2",
+        "The ESP32-S3, wired in the dock. NS2: Wired Pro Controller is the quickest of all (5 ms between two presses, no variation), but Pokemon Automation shows the NS2 types only in its developer mode for now. Until it gives them out, pick NS1: Wired Pro Controller (8 ms, no variation). The wireless types vary by about 10 ms.",
+        "New, being looked at: firmware of Claude GG's own on the ESP32-S3 (espp), with the Switch 2 pad over Bluetooth LE."},
+    {"mobile",
+        "The Raspberry Pi with a network cable instead of Wi-Fi. The picture of the phone is the slow part: a screenshot over ADB takes 1 to 3 seconds during a game.",
+        "Quicker, being looked at: scrcpy straight from the computer, with the phone's picture in 35 to 70 ms and a gamepad over UHID."},
+    {"ps3",
+        "The ESP32-S3 straight into the PlayStation 3, as NS1: Wired Controller (8 ms between two presses, no variation): the quickest there is for it.",
+        "OGX-Mini-2026 in its PS3 mode, only if the PS button is needed: one USB step more, so a little slower."},
+    {"xbox",
+        "The ESP32-S3 into a Pico with OGX-Mini: the only way, with two USB steps.",
+        "Quicker, being looked at: a Pico that takes the commands of the computer itself, one USB step less (needs firmware work)."},
+    {"retro",
+        "A wireless board paired with BlueRetro, the only way in the setup today. BlueRetro's author measured about 12 ms with a Switch Pro pad.",
+        "Quicker, being looked at: wired, with Joypad OS (GameCube, Dreamcast) or a TAStm32 (Nintendo 64, also NES and SNES)."},
+    {"xbox360",
+        "The ESP32-S3 into a Pico with OGX-Mini-2026: the only way, with two USB steps.",
+        "Quicker, being looked at: a Pico that takes the commands of the computer itself, one USB step less (needs firmware work)."},
+    {"psremote",
+        "Not this tile: PS4 and PS5, direct, with a Brook Wingman XE, is quicker, because no stream sits in between. The stream of Remote Play adds 50 to 100 ms or more.",
+        "New, being looked at: pyremoteplay, Remote Play without a board, and a Titan Two."},
+    {"xboxremote",
+        "Not this tile: Xbox One and Series, direct, with a Brook Wingman XB 3, is quicker, because no stream sits in between. The stream of Remote Play adds 50 to 100 ms or more.",
+        "New, being looked at: xbox-xcloud-player, Remote Play without a board, and a Titan Two."},
+    {"iphone",
+        "The ESP32-S3 as HID: Keyboard, wired: the only way that presses. The time goes into the presses of Tab, so put the buttons that are used most within a few presses.",
+        "New, being looked at: iCTRL for real touches, over the network; expected to be slower."},
+    {"psclassic",
+        "The ESP32-S3 into a Pico with OGX-Mini: the only way, with two USB steps.",
+        "Quicker, being looked at: a Pico that takes the commands of the computer itself, one USB step less (needs firmware work)."},
+    {"wiiu",
+        "The Raspberry Pi as the GamePad, close to the Wii U and on a network cable to the computer. The picture sets the pace, not the presses.",
+        "New, being looked at: OGX-Mini-2026 as a GameCube adapter, wired, for the games that take one."},
+    {"psdirect",
+        "This is the quickest way for a PS4 or PS5: wired all the way, through the Brook Wingman XE, with the picture through the capture card.",
+        "Quicker on paper, being looked at: GP2040-CE-class firmware with a licensed dongle for the check (under 1 ms in its own test)."},
+    {"xboxdirect",
+        "This is the quickest way for an Xbox One or Series: wired all the way, through the Brook Wingman XB 3, with the picture through the capture card.",
+        "New, being looked at: an Xbox Adaptive Controller pressed through its 3.5 mm jacks, or a Titan Two."},
+    {"steam",
+        "The ESP32-S3 as a USB gamepad. A Steam Deck through the capture card is quicker than a game on this same computer, which comes in through OBS a frame or two late.",
+        "Quicker, being looked at: a virtual pad with no USB step (VIIPER)."},
+    {"vita",
+        "The only way, over Wi-Fi: keep the Vita close to the router. A half-size picture comes four times as fast as a full one.",
+        nullptr},
+    {"3ds",
+        "The only way, over the network: a New 3DS or New 2DS gives the most pictures a second.",
+        nullptr},
+};
+const Quickest* find_quickest(const QString& code){
+    for (const Quickest& quickest : QUICKEST){
+        if (code == quickest.code){
+            return &quickest;
+        }
+    }
+    return nullptr;
+}
+
 
 //  The texts of the timing and the games of a console (from Claude Plays'
 //  own tables: ClaudePlays_Consoles.h, ClaudePlays_Games.h and
@@ -825,9 +898,15 @@ const char* const HEADINGS[] = {
     "For Remote Play and the phone: a network cable instead of Wi-Fi.",
     "In Claude Plays, turn on Measure the timing first once, with a menu on the screen, and keep the numbers the log gives.",
     "One console, two ways",
+    "The quickest way",
+    "The quickest way on each console",
+    "Quickest today",
+    "Being looked at",
+    "Nothing found yet.",
+    "Claude GG always recommends the quickest way: the fewest steps between the computer and the console, wired where the console takes it.",
     "PS4 and PS5: direct, through a Brook Wingman XE, is the quickest: wired, with an adapter to buy (about 40 dollars or euros), and on a PS5 only in PS4 games. Remote Play needs nothing to buy, but its stream makes it slow.",
     "Xbox One and Series: direct, through a Brook Wingman XB 3, is the quickest. Remote Play, through a Pico with OGX-Mini, needs no adapter to buy, but is slow.",
-    "Nintendo Switch and Switch 2: the wired ESP32-S3 is the quickest and steadiest. A wireless board over Bluetooth needs no cable to the console, but adds a few milliseconds.",
+    "Nintendo Switch and Switch 2: the wired ESP32-S3 is the quickest and steadiest (8 ms between two presses, no variation). A wireless board over Bluetooth needs no cable to the console, but needs 15 ms and varies by about 10 ms.",
     "On every console",
     "Claude Plays: Claude plays any game; it looks at the video and presses the buttons.",
     "Macro: record what you press on the keyboard or a controller and play it back, as often and as fast as you want. In every list without programs of its own (not on the Wii U, the Vita and the 3DS).",
@@ -955,6 +1034,27 @@ QString overview_html(){
         html += "</tr>";
     }
     html += "</table>";
+    html += heading("The quickest way on each console", theme);
+    html += "<p style=\"color: " + theme.muted.name() + ";\">" + t("Claude GG always recommends the quickest way: the fewest steps between the computer and the console, wired where the console takes it.") + "</p>";
+    html += "<table cellspacing=\"0\" cellpadding=\"6\" width=\"100%\" style=\"border: 1px solid " + theme.line.name() + ";\">";
+    html += "<tr style=\"background-color: " + theme.surface_alt.name() + ";\">";
+    for (const char* column : {"Console", "Quickest today", "Being looked at"}){
+        html += "<th align=\"left\">" + t(column) + "</th>";
+    }
+    html += "</tr>";
+    for (const Guide& guide : guides()){
+        const Quickest* quickest = find_quickest(QString::fromLatin1(guide.code));
+        if (quickest == nullptr){
+            continue;
+        }
+        html += "<tr>";
+        html += "<td valign=\"top\"><a href=\"console:" + QString::fromLatin1(guide.code) + "\" style=\"color: " + theme.accent.name()
+            + "; text-decoration: none;\"><b>" + t(guide.name) + "</b></a></td>";
+        html += "<td valign=\"top\">" + t(quickest->today) + "</td>";
+        html += "<td valign=\"top\" style=\"color: " + theme.muted.name() + ";\">" + t(quickest->later != nullptr ? quickest->later : "Nothing found yet.") + "</td>";
+        html += "</tr>";
+    }
+    html += "</table>";
     html += heading("For the quickest reactions", theme);
     html += list({
         "A wired board (the ESP32-S3) where the console takes one: no Bluetooth in between.",
@@ -967,7 +1067,7 @@ QString overview_html(){
     html += list({
         "PS4 and PS5: direct, through a Brook Wingman XE, is the quickest: wired, with an adapter to buy (about 40 dollars or euros), and on a PS5 only in PS4 games. Remote Play needs nothing to buy, but its stream makes it slow.",
         "Xbox One and Series: direct, through a Brook Wingman XB 3, is the quickest. Remote Play, through a Pico with OGX-Mini, needs no adapter to buy, but is slow.",
-        "Nintendo Switch and Switch 2: the wired ESP32-S3 is the quickest and steadiest. A wireless board over Bluetooth needs no cable to the console, but adds a few milliseconds.",
+        "Nintendo Switch and Switch 2: the wired ESP32-S3 is the quickest and steadiest (8 ms between two presses, no variation). A wireless board over Bluetooth needs no cable to the console, but needs 15 ms and varies by about 10 ms.",
     }, false);
     html += heading("On every console", theme);
     html += list({
@@ -1128,6 +1228,16 @@ QString guide_html(const Guide& guide){
     html += "<p>" + badge(guide.status) + " &nbsp; <span style=\"color: " + theme.muted.name() + ";\">"
         + status_note(guide.status) + "</span></p>";
     html += "<p>" + t(guide.summary) + "</p>";
+
+    //  The quickest way, before anything else.
+    if (const Quickest* quickest = find_quickest(QString::fromLatin1(guide.code))){
+        html += "<table cellspacing=\"0\" cellpadding=\"8\" width=\"100%\" style=\"margin-top: 6px; border: 1px solid " + theme.accent.name() + ";\"><tr><td>";
+        html += "<b style=\"color: " + theme.accent.name() + ";\">" + t("The quickest way") + "</b><br>" + t(quickest->today);
+        if (quickest->later != nullptr){
+            html += "<br><span style=\"color: " + theme.muted.name() + ";\">" + t(quickest->later) + "</span>";
+        }
+        html += "</td></tr></table>";
+    }
 
     html += heading("What you need", theme);
     html += list(guide.need, false);
@@ -1319,6 +1429,10 @@ QStringList all_texts(){
     for (const char* text : PLAY_TEXTS){
         add(text);
     }
+    for (const Quickest& quickest : QUICKEST){
+        add(quickest.today);
+        add(quickest.later);
+    }
     for (const Guide& guide : guides()){
         add(guide.name);
         add(guide.board);
@@ -1382,6 +1496,7 @@ int console_guide_self_test(){
     for (const char* code : {"switch", "switch2", "mobile", "ps3", "xbox", "retro", "xbox360", "psremote", "xboxremote", "iphone", "psclassic", "wiiu", "psdirect", "xboxdirect", "steam", "vita", "3ds"}){
         const Guide* guide = find_guide(code);
         check(guide != nullptr, QString("no page for ") + code);
+        check(find_quickest(code) != nullptr, QString("no quickest way for ") + code);
         if (guide == nullptr){
             continue;
         }
@@ -1399,6 +1514,9 @@ int console_guide_self_test(){
         check(html.contains(t(guide->name)) && html.contains(t("What you need")), QString(code) + ": the page has its heading and parts");
     }
     check(console_guide_html(QString()).contains("console:psremote"), "the overview links to the pages");
+    check(console_guide_html(QString()).contains(t("The quickest way on each console")), "the overview recommends the quickest way on each console");
+    check(console_guide_html("switch2").contains(t("The quickest way")) && console_guide_html("switch2").contains("NS2: Wired Pro Controller"),
+        "the page of the Switch 2 recommends its quickest type");
     //  The timing and the games come from the tables of Claude Plays.
     check(console_guide_html("retro").contains("Final Fantasy VII") && console_guide_html("retro").contains(t("Timing on this console")),
         "the page of the retro consoles has their timing and their known games");

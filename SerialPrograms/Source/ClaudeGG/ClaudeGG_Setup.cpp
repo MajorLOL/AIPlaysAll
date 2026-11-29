@@ -2291,7 +2291,7 @@ private:
             row.glyph = "pico";
             row.name = board_name("pico");
             row.literal = true;
-            row.chips = {{"Easiest start", ChipKind::ORANGE_FILL}, {"Wireless", ChipKind::RING}};
+            row.chips = {{"Easiest start", ChipKind::ORANGE_RING}, {"Wireless", ChipKind::RING}};
             wireless(row);
             supported.rows.push_back(row);
         }
@@ -2323,7 +2323,10 @@ private:
             row.literal = true;
             row.chips = wired_only
                 ? std::vector<MenuChip>{{"For this console", ChipKind::ORANGE_FILL}, {"Wired", ChipKind::RING}}
-                : std::vector<MenuChip>{{"Most reliable", ChipKind::ORANGE_RING}, {"Wired", ChipKind::RING}};
+                //  The quickest, recommended first: wired, no Bluetooth in
+                //  between (8 ms between two presses against 15 ms, and no
+                //  variation in the timing).
+                : std::vector<MenuChip>{{"Fastest", ChipKind::ORANGE_FILL}, {"Wired", ChipKind::RING}};
             if (wireless_only){
                 row.dim = true;
                 row.enabled = false;
@@ -2938,24 +2941,38 @@ const BoardSpec& spec_for(const QString& board, const QString& console){
     };
     static const BoardSpec PICO_SPEC = {
         PICO, sizeof(PICO) / sizeof(PICO[0]),
-        "Wireless, set up over USB. Seven short steps.", "NS1: Wireless Pro Controller",
+        "Wireless, set up over USB. Seven short steps. The wired ESP32-S3 is quicker.", "NS1: Wireless Pro Controller",
         2, 3, 4, 5, 6, false
     };
     static const BoardSpec ESP32_SPEC = {
         ESP32, sizeof(ESP32) / sizeof(ESP32[0]),
-        "Wireless. The program flashes it for you. Seven short steps.", "NS1: Wireless Pro Controller",
+        "Wireless. The program flashes it for you. Seven short steps. The wired ESP32-S3 is quicker.", "NS1: Wireless Pro Controller",
         1, 3, 4, 5, 6, false
     };
     static const BoardSpec ESP32S3_SPEC = {
         ESP32S3, sizeof(ESP32S3) / sizeof(ESP32S3[0]),
-        "Wired and the most reliable. The program flashes it for you. Seven short steps.", "NS1: Wired Pro Controller",
+        "Wired: the quickest and the most reliable. The program flashes it for you. Seven short steps.", "NS1: Wired Pro Controller",
+        2, -1, 4, 5, 5, true
+    };
+    //  The Switch 2: the same steps, but its own Pro Controller type is the
+    //  quickest (5 ms between two presses against 8 ms). Pokemon Automation
+    //  offers the NS2 types only in its developer mode for now
+    //  (controller_is_valid() in SerialPABotBase.cpp), so the step names both.
+    static const StepText ESP32S3_SWITCH2[] = {
+        ESP32S3[0], ESP32S3[1], ESP32S3[2], ESP32S3[3], ESP32S3[4],
+        {"Connect to the Switch", "Pick NS2: Wired Pro Controller as the type if the list has it: the quickest, 5 ms between two presses. Otherwise NS1: Wired Pro Controller, 8 ms. Click the video and press Enter. A controller shows up on the Switch.", Action::NONE},
+        ESP32S3[6],
+    };
+    static const BoardSpec ESP32S3_SWITCH2_SPEC = {
+        ESP32S3_SWITCH2, sizeof(ESP32S3_SWITCH2) / sizeof(ESP32S3_SWITCH2[0]),
+        "Wired: the quickest and the most reliable. The program flashes it for you. Seven short steps.", "NS1: Wired Pro Controller",
         2, -1, 4, 5, 5, true
     };
     if (board == "esp32"){
         return ESP32_SPEC;
     }
     if (board == "esp32s3"){
-        return ESP32S3_SPEC;
+        return console == "switch2" ? ESP32S3_SWITCH2_SPEC : ESP32S3_SPEC;
     }
     return PICO_SPEC;
 }
