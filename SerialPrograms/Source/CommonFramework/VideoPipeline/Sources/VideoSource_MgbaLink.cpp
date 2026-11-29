@@ -44,7 +44,8 @@ public:
         : m_logger(logger)
     {}
 
-    virtual void log(const std::string& msg, Color color) override{
+    using Logger::log;
+    virtual void log(const std::string& msg, Color color, LogLevel level) override{
         {
             std::lock_guard<Mutex> lg(m_lock);
             if (msg == m_last){
@@ -52,7 +53,7 @@ public:
             }
             m_last = msg;
         }
-        m_logger.log(msg, color);
+        m_logger.log(msg, color, level);
     }
 
 private:
