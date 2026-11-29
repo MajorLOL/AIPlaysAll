@@ -72,6 +72,9 @@ std::vector<std::unique_ptr<PanelListDescriptor>> make_all_lists(){
     }
 
     lists.emplace_back(std::make_unique<NintendoSwitch::ZeldaTotK::PanelListFactory>());
+    //  ClaudeGG: Splatoon 3, a tile of its own since it has a program of its
+    //  own (Draw a post, ClaudeGG_SplatoonPost.h), with Claude Plays and Macro.
+    lists.emplace_back(std::make_unique<ClaudeGG::ClaudePlays::GameOnlyList>(ClaudeGG::ClaudePlays::GameId::SPLATOON_3));
 
     //  ClaudeGG: whatever game is on the screen, played by Claude. A game with
     //  no program of its own yet has no tile of its own: it is a choice of the
@@ -105,6 +108,9 @@ std::vector<std::unique_ptr<PanelListDescriptor>> make_all_lists(){
         ClaudeGG::ClaudePlays::GameId::PS_DIRECT,
         ClaudeGG::ClaudePlays::GameId::XBOX_DIRECT,
         ClaudeGG::ClaudePlays::GameId::STEAM,
+        //  ClaudeGG: a game of the PS4 and PS5 with a tile of its own (played
+        //  direct): Gran Turismo 7.
+        ClaudeGG::ClaudePlays::GameId::GRAN_TURISMO_7,
     }){
         lists.emplace_back(std::make_unique<ClaudeGG::ClaudePlays::GameOnlyList>(id));
     }
