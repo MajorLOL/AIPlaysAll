@@ -2908,6 +2908,7 @@
  "<b>Wonder Trade on the lower screen, x:</b><br>In its pixels, 0 to 319.": "<b>Wundertausch auf dem unteren Bildschirm, x:</b><br>In seinen Pixeln, 0 bis 319.",
  "<b>Wonder Trade on the lower screen, y:</b><br>0 to 239.": "<b>Wundertausch auf dem unteren Bildschirm, y:</b><br>0 bis 239.",
  "<b>Wait for the trade (ms):</b><br>For a partner and the trade itself.": "<b>Auf den Tausch warten (ms):</b><br>Auf einen Partner und den Tausch selbst.",
+ "a phone sends no sound": "ein Telefon sendet keinen Ton",
  "Claude plays Pokémon GO on the phone toward a goal you give it: it looks at the phone's screen and taps and swipes it through the Raspberry Pi.": "Claude spielt Pokémon GO auf dem Handy auf ein Ziel hin, das du vorgibst: Es sieht den Bildschirm des Handys und tippt und wischt darauf über den Raspberry Pi.",
  "Claude plays a game or works an app on the phone toward a goal you give it: it looks at the phone's screen and taps, swipes and types through the Raspberry Pi.": "Claude spielt ein Spiel oder bedient eine App auf dem Handy auf ein Ziel hin, das du vorgibst: Es sieht den Bildschirm des Handys und tippt, wischt und schreibt über den Raspberry Pi.",
  "<b>Pictures for Claude:</b><br>Of the whole screen, upright. The large one shows small text better and costs more tokens.": "<b>Bilder für Claude:</b><br>Vom ganzen Bildschirm, hochkant. Das große zeigt kleine Schrift besser und kostet mehr Tokens.",
