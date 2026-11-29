@@ -182,6 +182,11 @@ QString firstboot_script(){
         "systemctl enable --now ssh && echo \"SSH is on.\"\n"
         "echo \"Waiting for the network...\"\n"
         "for i in $(seq 1 120); do getent hosts github.com >/dev/null && break; sleep 10; done\n"
+        "# A Pi has no clock of its own: with a wrong date the certificate of GitHub is refused.  Wait until the time is set.\n"
+        "echo \"Waiting for the clock ($(date))...\"\n"
+        "timedatectl set-ntp true 2>/dev/null || true\n"
+        "for i in $(seq 1 60); do [ \"$(timedatectl show -p NTPSynchronized --value 2>/dev/null)\" = \"yes\" ] && break; sleep 5; done\n"
+        "echo \"The time is $(date).\"\n"
         "apt-get update && apt-get install -y git || { echo \"git could not be installed: is the Pi on the network?\"; exit 1; }\n"
         "if [ -n \"$TOKEN\" ]; then\n"
         "  install -d -m 700 -o \"$U\" -g \"$G\" \"$H/.claudegg-agent\"\n"
@@ -198,7 +203,11 @@ QString firstboot_script(){
         "  echo \"The Claude API key is put in ~/.config/gamebot.\"\n"
         "fi\n"
         "if [ ! -d \"$H/ClaudeGG\" ]; then\n"
-        "  sudo -u \"$U\" -H git clone --depth 1 https://github.com/MajorLOL/ClaudeGG \"$H/ClaudeGG\" || { echo \"Claude GG could not be downloaded.\"; exit 1; }\n"
+        "  for i in 1 2 3 4 5; do\n"
+        "    sudo -u \"$U\" -H git clone --depth 1 https://github.com/MajorLOL/ClaudeGG \"$H/ClaudeGG\" && break\n"
+        "    rm -rf \"$H/ClaudeGG\"; echo \"Download failed ($i of 5, $(date)): trying again in 30 seconds.\"; sleep 30\n"
+        "  done\n"
+        "  [ -d \"$H/ClaudeGG\" ] || { echo \"Claude GG could not be downloaded. Is the date right? $(date)\"; exit 1; }\n"
         "else\n"
         "  # The card was prepared again (only the settings): the newest agent and installer.\n"
         "  sudo -u \"$U\" -H git -C \"$H/ClaudeGG\" pull --ff-only || echo \"Claude GG could not be updated: the one that is there is installed.\"\n"
@@ -1145,6 +1154,8 @@ int run_checks(QStringList& report){
     check(script.contains("rm -f \"$CARD/settings\"") && script.contains("install-agent.sh") && script.contains(".claudegg-agent/token"),
           "the script removes the settings, puts the token in place and runs the installer of the agent");
     check(!script.contains("eval") && !script.contains("source "), "the script never runs what is in the settings");
+    check(script.indexOf("NTPSynchronized") >= 0 && script.indexOf("NTPSynchronized") < script.indexOf("git clone") && script.contains("Download failed ($i of 5"),
+          "the script waits for the clock before it downloads (a Pi has none), and tries the download again");
     check(new_token().size() == 32 && new_token() != new_token(), "a new token is 32 hex digits, and new each time");
     {
         //  The Claude API key goes only into the settings (removed at the first start), never into user-data.
