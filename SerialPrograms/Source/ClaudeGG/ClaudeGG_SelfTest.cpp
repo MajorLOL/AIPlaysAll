@@ -7638,11 +7638,24 @@ int check_app_interface(const QString& out, Logger& logger){
     check(view->has_button("all") && !view->has_button("later"), "back to the games, and no 'Choose later'");
     check(has_content(save("programs", true)), "the programs are drawn");
 
-    //  The program itself, in the screen.
+    //  Start: the program runs on the page with the programs.
     logger.log("App interface test: the program.");
     check(view->click("start"), "Start can be pressed");
     view->wait(1.8);
-    check(view->page() == "host" && view->hosting(), "Start opens the program in the window, it does not leave");
+    check(view->page() == "programs" && view->hosting(), "Start opens the program on the page with the programs, the screen stays");
+    check(has_content(save("program-runs-here", true)), "the page is drawn while the program is open");
+
+    //  Its own page (its controller and its video): "Open its page". The
+    //  program that was started may still be getting ready (no controller
+    //  here), or have run and stopped: until the link can be pressed.
+    for (int c = 0; c < 40 && view->page() != "host"; c++){
+        if (view->click("program-page")){
+            view->wait(1.8);
+        }else{
+            view->wait(0.5);
+        }
+    }
+    check(view->page() == "host" && view->hosting(), "'Open its page' opens the program in the window, it does not leave");
     check(view->has_button("host-back") && view->has_button("host-sleep"), "the way back and the sleep switch are there");
     check(menu_there() && view->has_button("app:games"), "the buttons of the top bar are on the program too");
     check(has_content(save("program", true)), "the program is drawn");

@@ -710,6 +710,10 @@ public:
     void set_run_after_open(bool run){
         m_run_after_open = run;
     }
+    //  A program runs on the page with the programs (ProgramsPage): the main
+    //  window opens it, its page is kept out of sight (see host()), and it is
+    //  started. False: it could not be opened.
+    bool run_here(int game, const QString& program);
 
     //  AppView
     virtual QWidget* widget() override{
@@ -721,6 +725,7 @@ public:
     virtual void show_programs(int game) override{
         go_programs(game);
     }
+    virtual void run_program(int game, const QString& program) override;
     virtual void host(QWidget* content, int game, const QString& game_name, const QString& title) override;
     virtual void unhost(QWidget* content) override;
     virtual bool hosting() const override{
@@ -1301,6 +1306,10 @@ private:
     QPointer<QWidget> m_claude;
     bool m_claude_shown = false;
     bool m_run_after_open = false;
+    //  run_here(): the program that the window opens now is kept out of sight,
+    //  in this frame.
+    bool m_adopting = false;
+    QPointer<QWidget> m_adopted;
     //  How wide the user made it (with the grip at its left edge), and the grip.
     static constexpr int CLAUDE_MIN_WIDTH = 340;
     int m_claude_width = 430;
@@ -5244,6 +5253,36 @@ public:
     bool has_picture() const{
         return m_has_picture;
     }
+
+    //  ---- while a program runs on the page
+    //  A capture card gives its picture to one only, and the program that runs
+    //  needs it: the page lets go of the card and its sound, and shows the
+    //  program's own picture ("source": the newest picture, null when there is
+    //  no new one; "fps": how many come in a second). The phone's picture
+    //  comes from its Raspberry Pi to both: it is kept.
+    void borrow(std::function<QImage(double& fps)> source){
+        if (m_phone_mode || m_synthetic || !source || m_borrowed){
+            return;
+        }
+        stop();
+        m_borrowed = std::move(source);
+        m_since_borrow = 0;
+        m_audio_ok = false;
+        m_level = 0;
+        m_fps = 0;
+        m_error.clear();
+    }
+    //  The program is closed: the page takes its card back.
+    void give_back(){
+        if (!m_borrowed){
+            return;
+        }
+        m_borrowed = nullptr;
+        select_video(m_video_index, false);
+    }
+    bool borrowed() const{
+        return (bool)m_borrowed;
+    }
     //  A touch of the person on the phone's picture: a tap at "from" (held
     //  "ms"), or a swipe from "from" to "to" over "ms". The places are parts
     //  of the picture (0 to 1). Sent from a thread of its own, one after the
@@ -5341,6 +5380,10 @@ public:
             }
             return;
         }
+        if (m_borrowed){
+            step_borrowed(dt);
+            return;
+        }
         if (m_since_fps >= 1.0){
             m_fps = (double)m_window_frames / m_since_fps;
             m_window_frames = 0;
@@ -5366,6 +5409,25 @@ public:
     }
 
 private:
+    //  The program's picture, about fifteen times a second.
+    void step_borrowed(double dt){
+        m_since_borrow += dt;
+        if (m_since_borrow < 1.0 / 15.0){
+            return;
+        }
+        m_since_borrow = 0;
+        double fps = 0;
+        const QImage image = m_borrowed(fps);
+        m_fps = fps;
+        if (image.isNull()){
+            return;
+        }
+        m_last_frame = (double)m_clock.elapsed() / 1000.0;
+        m_size = image.size();
+        m_picture = image.width() > 640 ? image.scaledToWidth(640, Qt::FastTransformation) : image;
+        m_has_picture = true;
+        m_error.clear();
+    }
     void step_phone(double dt){
         if (m_synthetic){
             m_synthetic_time += dt;
@@ -5679,6 +5741,9 @@ private:
     double m_last_convert = -10;
     double m_fps = 0;
     QString m_error;
+    //  The picture of the program that runs (see borrow()).
+    std::function<QImage(double& fps)> m_borrowed;
+    double m_since_borrow = 0;
 
     std::unique_ptr<QAudioSource> m_audio_source;
     QIODevice* m_audio_io = nullptr;
@@ -5817,7 +5882,10 @@ PhoneSource phone_source(Canvas& canvas){
 
 class ProgramsPage : public Page{
 public:
-    ProgramsPage(Canvas& canvas, int game)
+    //  "program": the one that is picked at first (empty: the first one);
+    //  "run": it is started on this page once the page is there (the main
+    //  window's screen).
+    ProgramsPage(Canvas& canvas, int game, const QString& picked = QString(), bool run = false)
         : m_canvas(&canvas)
         , m_game(game)
         , m_request(&canvas.request())
@@ -5842,6 +5910,16 @@ public:
         }
         m_sections = sections.size() > 1;
         rebuild_view(QString());
+        if (!picked.isEmpty()){
+            for (size_t c = 0; c < m_view.size(); c++){
+                if (m_programs[(size_t)m_view[c]].name == picked){
+                    select_view((int)c);
+                    if (run && canvas.app_mode()){
+                        m_autostart = picked;
+                    }
+                }
+            }
+        }
         m_probe.step(10, true);
         look_at_board();
         poll_log();
@@ -5900,6 +5978,7 @@ public:
             m_toast_left -= dt;
         }
         m_probe.step(dt, m_test_probe);
+        step_run(dt);
         step_options(dt);
         if (m_since_poll >= 0.5){
             m_since_poll = 0;
@@ -5959,6 +6038,10 @@ public:
     }
 
     virtual void activate(Canvas& canvas, const QString& id) override{
+        if (running_here() && (id.startsWith("prog:") || id == "search-clear" || id == "all")){
+            //  Not while a program runs here: it is stopped first.
+            return;
+        }
         if (id.startsWith("prog:")){
             select(id.mid(5).toInt());
             canvas.set_focus_id("start");
@@ -5999,21 +6082,37 @@ public:
             canvas.result().program.clear();
             canvas.finish();
         }else if (id == "start"){
-            start(canvas);
+            if (m_run == RunState::RUNNING){
+                stop_here(canvas);
+            }else{
+                start(canvas);
+            }
+        }else if (id == "program-page"){
+            //  The program's own page (its controller, its video and the rest
+            //  of what Pokemon Automation shows): opened, not started. Not
+            //  while it runs here; one that did not get going yet (its
+            //  controller is not there, say) is closed first.
+            if (m_run == RunState::STARTING){
+                end_run(canvas, true);
+            }
+            const HomeProgram* program = selected_program();
+            if (program != nullptr && canvas.app_mode() && !running_here()){
+                flush_options();
+                canvas.open_program_page(m_game, program->name, false);
+            }
         }
     }
 
-    //  A program double-clicked: it is opened and started right away (in the
-    //  main window; in the setup it is the program to open).
+    //  A program double-clicked: it is started right away (in the main
+    //  window, on this page; in the setup it is the program to start).
     virtual void double_activate(Canvas& canvas, const QString& id) override{
-        if (!id.startsWith("prog:")){
+        if (!id.startsWith("prog:") || running_here()){
             return;
         }
         select(id.mid(5).toInt());
         if (selected_program() == nullptr){
             return;
         }
-        canvas.set_run_after_open(true);
         start(canvas);
     }
 
@@ -6038,6 +6137,17 @@ public:
             //  Nothing behind the picture is typed into; Enter and the space bar leave it.
             if (key == Qt::Key_Return || key == Qt::Key_Enter || key == Qt::Key_Space){
                 toggle_video_full();
+            }
+            return true;
+        }
+        if (running_here()){
+            //  While a program runs here the list and the search stay as they
+            //  are (Enter on a button still presses it: Stop).
+            if (key == Qt::Key_Escape || key == Qt::Key_Tab || key == Qt::Key_Backtab || key == Qt::Key_Left || key == Qt::Key_Right){
+                return false;
+            }
+            if ((key == Qt::Key_Return || key == Qt::Key_Enter || key == Qt::Key_Space) && on_button){
+                return false;
             }
             return true;
         }
@@ -6114,6 +6224,9 @@ public:
             toggle_video_full();
             return;
         }
+        if (running_here()){
+            return;
+        }
         start(canvas);
     }
     virtual void escape_pressed(Canvas& canvas) override{
@@ -6121,6 +6234,8 @@ public:
             toggle_video_full();
         }else if (m_source_open){
             m_source_open = false;
+        }else if (running_here()){
+            //  (The page stays while a program runs here.)
         }else if (!m_query.isEmpty()){
             set_query(QString());
         }else if (m_options_wanted){
@@ -6209,6 +6324,7 @@ public:
             ";host=" + (m_host != nullptr && !m_host->isHidden() ? "shown" : "hidden") +
             ";full=" + (m_video_full ? "yes" : "no") + ";wide=" + (m_wide.target > 0.5 ? "yes" : "no") +
             ";source=" + (m_input.phone() ? "phone" : "card") + ";touches=" + QString::number(m_touches_sent) + ";badge=" + QString::number((int)std::lround(m_badge_right)) +
+            ";run=" + run_state_name() + ";running=" + m_run_program +
             ";saved=" + m_saved_path;   //  Last: the tests read everything after "saved=".
     }
 
@@ -6318,7 +6434,7 @@ private:
         }
     }
     void move(int step){
-        if (m_view.empty()){
+        if (m_view.empty() || running_here()){
             return;
         }
         select_view(m_selected + step);
@@ -6353,9 +6469,129 @@ private:
             return;
         }
         flush_options();
+        if (canvas.app_mode()){
+            //  The main window's screen: the program runs here, on this page.
+            run_here(canvas);
+            return;
+        }
         canvas.result().game = canvas.request().games[(size_t)m_game].name;
         canvas.result().program = program->name;
         canvas.finish();
+    }
+
+    //  ---- a program that runs on this page (the main window's screen)
+    //  Start opens the program out of sight (the main window makes it, with
+    //  the options that were just kept) and starts it. The page stays: the
+    //  picture, the log and the timeline go on, the options are locked, Start
+    //  becomes Stop. When it stops, the program is closed again, so that the
+    //  options that are changed next count for the next start.
+    enum class RunState{
+        NONE,
+        STARTING,   //  opened, not running yet
+        RUNNING,
+        STOPPING,   //  Stop was pressed
+    };
+    bool running_here() const{
+        return m_run != RunState::NONE;
+    }
+    QString run_state_name() const{
+        switch (m_run){
+        case RunState::STARTING:
+            return "starting";
+        case RunState::RUNNING:
+            return "running";
+        case RunState::STOPPING:
+            return "stopping";
+        default:
+            return "none";
+        }
+    }
+    void run_here(Canvas& canvas){
+        const HomeProgram* program = selected_program();
+        if (program == nullptr || running_here()){
+            return;
+        }
+        //  The program gets the capture card: the page lets go of it first.
+        m_input.borrow(canvas.app().program_picture);
+        if (!canvas.run_here(m_game, program->name)){
+            m_input.give_back();
+            toast(T("The program could not be started."));
+            return;
+        }
+        m_run = RunState::STARTING;
+        m_run_program = program->name;
+        m_run_wait = 0;
+        m_run_spans.push_back({m_clock, -1.0});
+        canvas.set_focus_id("start");
+    }
+    void stop_here(Canvas& canvas){
+        if (m_run != RunState::RUNNING){
+            return;
+        }
+        m_run = RunState::STOPPING;
+        m_run_wait = 0;
+        if (canvas.app().stop_program){
+            canvas.app().stop_program();
+        }
+    }
+    void step_run(double dt){
+        if (m_canvas == nullptr){
+            return;
+        }
+        Canvas& canvas = *m_canvas;
+        //  A program to start as soon as the page is there.
+        if (!m_autostart.isEmpty() && canvas.page_fade() >= 0.98){
+            const QString name = m_autostart;
+            m_autostart.clear();
+            const HomeProgram* program = selected_program();
+            if (program != nullptr && program->name == name){
+                start(canvas);
+            }
+        }
+        if (m_run == RunState::NONE){
+            return;
+        }
+        m_run_wait += dt;
+        const bool busy = canvas.app_busy();
+        if (!canvas.hosting() && !busy){
+            //  It was closed by something else (the settings, the games).
+            end_run(canvas, false);
+            return;
+        }
+        switch (m_run){
+        case RunState::STARTING:
+            if (busy){
+                m_run = RunState::RUNNING;
+            }else if (m_run_wait > 12.0){
+                //  It did not start (its controller is not there, say).
+                end_run(canvas, true);
+            }
+            break;
+        case RunState::RUNNING:
+        case RunState::STOPPING:
+            if (!busy){
+                end_run(canvas, true);
+            }
+            break;
+        default:
+            break;
+        }
+    }
+    void end_run(Canvas& canvas, bool close_it){
+        //  Why it stopped, before the program and its error are gone.
+        const QString error = canvas.app_error();
+        if (close_it && canvas.hosting() && canvas.app().close_program && !canvas.app().close_program()){
+            //  Not now (the window is busy with a panel): again on the next step.
+            return;
+        }
+        m_run = RunState::NONE;
+        if (!m_run_spans.empty() && m_run_spans.back().second < 0){
+            m_run_spans.back().second = m_clock;
+        }
+        m_input.give_back();
+        if (!error.isEmpty()){
+            toast(QFontMetricsF(ui_font(21, 600)).elidedText(T("Stopped with an error: %1").arg(error), Qt::ElideRight, 640));
+        }
     }
 
     //  ---- the log
@@ -6713,6 +6949,11 @@ private:
     void place_options(){
         if (m_host == nullptr){
             return;
+        }
+        //  The options of a program that runs here count from its start: they
+        //  are locked until it stops.
+        if (m_host->isEnabled() == running_here()){
+            m_host->setEnabled(!running_here());
         }
         const bool show = m_options != nullptr && m_open.target >= 1.0 && m_open.value >= 0.995 && m_canvas->page_fade() >= 0.98
             && m_wide.value == m_wide.target && !m_video_full && m_full.value < 0.01;
@@ -7580,6 +7821,9 @@ private:
         case Lane::BUTTONS:
             return T("keys of this window");
         case Lane::PROGRAM:
+            if (m_run != RunState::NONE){
+                return m_run_program;
+            }
             return T("none is running");
         }
         return QString();
@@ -7669,11 +7913,26 @@ private:
             }
             break;
         }
-        case Lane::PROGRAM:
+        case Lane::PROGRAM:{
             painter.setPen(QPen(white(0.16 * a), 1.6, Qt::DashLine));
             painter.drawLine(QPointF(chart.left(), mid), QPointF(chart.right(), mid));
-            draw_text_cy(painter, T("A program that is started shows its loops here."), chart.left() + 14, mid - 1, ui_font(18, 500), white(0.4 * a));
+            //  When a program ran here: a bar.
+            bool shown = false;
+            painter.setPen(QPen(with_alpha(ORANGE, 0.95 * a), 8.0, Qt::SolidLine, Qt::RoundCap));
+            for (const std::pair<double, double>& span : m_run_spans){
+                const double end_age = span.second < 0 ? 0.0 : m_clock - span.second;
+                const double start_age = std::min(60.0, m_clock - span.first);
+                if (end_age > 60.0){
+                    continue;
+                }
+                painter.drawLine(QPointF(x_at(start_age), mid), QPointF(x_at(end_age), mid));
+                shown = true;
+            }
+            if (!shown){
+                draw_text_cy(painter, T("A program that is started shows its loops here."), chart.left() + 14, mid - 1, ui_font(18, 500), white(0.4 * a));
+            }
             break;
+        }
         }
         painter.restore();
     }
@@ -7683,26 +7942,36 @@ private:
             return;
         }
         double x = 136;
+        const bool idle = !running_here();
         {
             const QString text = T("All games");
-            const double w = draw_button(canvas, painter, "all", text, x + 26, 960, ButtonKind::LINK, std::min(1.0, a * 1.35));
-            draw_chevron_left(painter, QPointF(x + 8, 982), white(0.7 * a));
+            const double w = draw_button(canvas, painter, "all", text, x + 26, 960, ButtonKind::LINK, std::min(1.0, a * 1.35), idle);
+            draw_chevron_left(painter, QPointF(x + 8, 982), white(0.7 * a * (idle ? 1.0 : 0.35)));
             x += 26 + w + 34;
         }
         if (!m_canvas->app_mode()){
             const double w = draw_button(canvas, painter, "later", T("Choose later"), x, 960, ButtonKind::LINK, std::min(1.0, a * 1.35));
             x += w + 34;
+        }else{
+            //  The program's own page: its controller, its video and the rest.
+            const double w = draw_button(canvas, painter, "program-page", T("Open its page"), x, 960, ButtonKind::LINK,
+                std::min(1.0, a * 1.35), (idle || m_run == RunState::STARTING) && m_selected >= 0);
+            x += w + 34;
         }
-        const QString start_text = T("Start");
+        //  Start, or Stop while the program runs here.
+        const QString start_text = m_run == RunState::NONE ? T("Start") : T("Stop");
         const double start_w = button_width(start_text, ButtonKind::PRIMARY);
+        const bool can_press = m_run == RunState::NONE ? m_selected >= 0 : m_run == RunState::RUNNING;
         const QFont hint = ui_font(21, 500);
         const double room = 1780 - start_w - 40 - x;
-        //  (In the main window a double-click also starts the program.)
-        const QString line = m_canvas->app_mode()
-            ? T("Type to search · Up/Down to choose · Enter to open · Double-click to start")
-            : T("Type to search · Up/Down to choose · Enter to start");
-        draw_text_cy(painter, QFontMetricsF(hint).elidedText(line, Qt::ElideRight, room), x, 982, hint, white(0.42 * a));
-        draw_button(canvas, painter, "start", start_text, 1780 - start_w, 950, ButtonKind::PRIMARY, a, m_selected >= 0);
+        QString line = T("Type to search · Up/Down to choose · Enter to start");
+        if (m_run != RunState::NONE){
+            //  What the main window says of it ("Running Spin PokeStops 2:18").
+            line = m_canvas->app_state_text().isEmpty() ? T("Running") : m_canvas->app_state_text();
+        }
+        draw_text_cy(painter, QFontMetricsF(hint).elidedText(line, Qt::ElideRight, room), x, 982, hint,
+            m_run == RunState::NONE ? white(0.42 * a) : with_alpha(ORANGE, 0.95 * a));
+        draw_button(canvas, painter, "start", start_text, 1780 - start_w, 950, ButtonKind::PRIMARY, a, can_press);
     }
     static void draw_chevron_left(QPainter& painter, const QPointF& c, const QColor& color){
         QPen pen(color, 2.6);
@@ -7739,6 +8008,15 @@ private:
     QString m_board_name;
     QStringList m_ports;
     int m_keys_seen = 0;
+
+    //  The program that runs on this page (see run_here()).
+    RunState m_run = RunState::NONE;
+    QString m_run_program;
+    double m_run_wait = 0;
+    //  When it ran (start and end on the clock of the page; end -1: it runs).
+    std::vector<std::pair<double, double>> m_run_spans;
+    //  To start once the page is there.
+    QString m_autostart;
     std::deque<double> m_key_times;
 
     //  Time, and what the timeline has seen.
@@ -12088,7 +12366,15 @@ void Canvas::finish(){
             }
         }
         if (index >= 0 && !program.isEmpty()){
-            open_program_page(index, program, run);
+            //  The programs of its game, with that one picked (and started when
+            //  it was asked for): a program runs on that page.
+            if (has_programs(index)){
+                queue_page([this, index, program, run]{
+                    return std::unique_ptr<Page>(new ProgramsPage(*this, index, program, run));
+                });
+            }else{
+                open_program_page(index, program, run);
+            }
         }
         return;
     }
@@ -13226,6 +13512,40 @@ void Canvas::leave_host(int game){
     }
 }
 
+bool Canvas::run_here(int game, const QString& program){
+    if (!m_app.open_program){
+        return false;
+    }
+    m_adopting = true;
+    bool opened = false;
+    try{
+        opened = m_app.open_program(game, program);
+    }catch (...){
+        opened = false;
+    }
+    m_adopting = false;
+    if (!opened || !m_hosting){
+        return false;
+    }
+    if (m_app.start_program){
+        m_app.start_program();
+    }
+    return true;
+}
+
+void Canvas::run_program(int game, const QString& program){
+    if (game < 0 || game >= (int)m_request.games.size()){
+        return;
+    }
+    if (!has_programs(game)){
+        open_program_page(game, program, true);
+        return;
+    }
+    queue_page([this, game, program]{
+        return std::unique_ptr<Page>(new ProgramsPage(*this, game, program, true));
+    });
+}
+
 void Canvas::open_program_page(int game, const QString& program, bool run){
     queue_page([this, game, program, run]() -> std::unique_ptr<Page>{
         //  The window makes the program now, and answers with host().
@@ -13251,6 +13571,17 @@ void Canvas::open_program_page(int game, const QString& program, bool run){
 }
 
 void Canvas::host(QWidget* content, int game, const QString& game_name, const QString& title){
+    if (m_adopting){
+        //  The program runs on the page with the programs: its own page is
+        //  kept out of sight (it still has to be there: it is the program).
+        delete m_adopted.data();
+        QWidget* holder = new QWidget(this);
+        holder->hide();
+        content->setParent(holder);
+        m_adopted = holder;
+        m_hosting = true;
+        return;
+    }
     QWidget* holder = new QWidget(this);
     holder->setAutoFillBackground(true);
     holder->hide();
@@ -13279,6 +13610,8 @@ void Canvas::unhost(QWidget* content){
     //  Back to the window, which deletes it: the holder only held it.
     content->hide();
     content->setParent(nullptr);
+    //  The frame of a program that ran out of sight goes with it.
+    delete m_adopted.data();
 }
 
 namespace{
@@ -16502,6 +16835,7 @@ int run_setup_test(QApplication& application, const QString& folder){
             int claude = 0;
             int claude_width = 0;
             int started = 0;
+            int stopped = 0;
             int open_game = -1;
             QString open_program;
             QString console;
@@ -16545,6 +16879,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         };
         actions.claude_width_changed = [&](int width){ record.claude_width = width; };
         actions.start_program = [&]{ record.started++; };
+        actions.stop_program = [&]{ record.stopped++; };
         actions.console_chosen = [&](const QString& code){ record.console = code; };
         actions.keep_screen_on = [&](bool on){
             if (on){
@@ -16599,7 +16934,38 @@ int run_setup_test(QApplication& application, const QString& folder){
         window_screen.click("start");
         window_screen.wait(1.0);
         checker.check(!window_screen.finished(), "Start does not end the screen");
-        checker.check(record.opened == 1 && record.open_game == 0 && record.open_program == "Push Joy Sticks", "it asks the window to open the program that is picked");
+        checker.check(record.opened == 1 && record.open_game == 0 && record.open_program == "Push Joy Sticks" && record.started == 1,
+            "it asks the window to open the program that is picked, and to start it");
+        //  The program runs on this page: the picture, the log and the timeline stay.
+        checker.check(window_screen.page_name() == "programs" && window_screen.hosting() && window_screen.page_state().contains(";run=starting;running=Push Joy Sticks"),
+            "it runs on the page with the programs: the screen does not change");
+        checker.check(!content.isNull() && !content->isVisible(), "its own page is kept out of sight");
+        window_screen.set_state(true, "Running Push Joy Sticks 0:01");
+        window_screen.wait(0.6);
+        checker.check(window_screen.page_state().contains(";run=running;") && window_screen.hit_enabled("start"), "it runs, and Start is Stop now");
+        checker.check(!window_screen.hit_enabled("all") && !window_screen.hit_enabled("program-page"), "no way away while it runs");
+        save(window_screen, folder, "setup-61b-window-program-runs-here");
+        save_preview(window_screen, folder, "preview-window-program-runs-here");
+        window_screen.click("prog:1");
+        window_screen.press_key(Qt::Key_Down);
+        window_screen.wait(0.2);
+        checker.check(window_screen.page_state().startsWith("selected=Push Joy Sticks;"), "the list stays on the program that runs");
+        window_screen.click("app:games");
+        window_screen.wait(1.0);
+        checker.check(window_screen.page_name() == "programs" && window_screen.hosting(), "and the games button does not close it");
+        window_screen.click("start");
+        window_screen.wait(0.2);
+        checker.check(record.stopped == 1 && window_screen.page_state().contains(";run=stopping;"), "Stop stops it");
+        window_screen.set_state(false, "Ready");
+        window_screen.wait(0.6);
+        checker.check(record.closed == 1 && content.isNull() && !window_screen.hosting() && window_screen.page_state().contains(";run=none;"),
+            "when it has stopped, it is closed again (the options count for the next start)");
+        checker.check(window_screen.page_name() == "programs" && window_screen.hit_enabled("all"), "and the page is as it was");
+
+        //  Its own page, for its controller and its video: opened, not started.
+        checker.check(window_screen.click("program-page"), "'Open its page' can be pressed");
+        window_screen.wait(1.8);
+        checker.check(record.opened == 2 && record.started == 1, "it asks the window to open the program, without starting it");
         checker.check(window_screen.page_name() == "host" && window_screen.hosting(), "and the program is on the screen, under a header");
         checker.check(window_screen.has_hit("host-back") && window_screen.has_hit("host-sleep") && window_screen.has_hit("app:games"), "with the way back, the sleep switch and the games");
         checker.check(!content.isNull() && content->isVisible(), "its widget is visible");
@@ -16738,32 +17104,34 @@ int run_setup_test(QApplication& application, const QString& folder){
         //  Back leads to the programs of the game.
         window_screen.click("host-back");
         window_screen.wait(1.8);
-        checker.check(record.closed == 1 && content.isNull(), "the program is closed (and its widget is the window's to delete)");
+        checker.check(record.closed == 2 && content.isNull(), "the program is closed (and its widget is the window's to delete)");
         checker.check(window_screen.page_name() == "programs" && !window_screen.hosting(), "back leads to the programs");
 
-        //  A program double-clicked: opened and started at once.
-        checker.check(record.started == 0, "Start (or a click) only opens a program");
+        //  A program double-clicked: started at once, on this page.
         window_screen.double_click("prog:3");
-        window_screen.wait(1.8);
-        checker.check(window_screen.hosting() && record.opened == 2 && record.open_program == "Push Joy Sticks" && record.started == 1,
-            "a double-click opens the program and starts it");
-        window_screen.click("host-back");
-        window_screen.wait(1.8);
-        checker.check(record.closed == 2 && window_screen.page_name() == "programs", "and back leads to the programs again");
+        window_screen.wait(1.0);
+        checker.check(window_screen.hosting() && window_screen.page_name() == "programs" && record.opened == 3 && record.open_program == "Push Joy Sticks" && record.started == 2,
+            "a double-click starts the program on the page");
+        window_screen.set_state(true, "Running Push Joy Sticks 0:01");
+        window_screen.wait(0.3);
+        window_screen.set_state(false, "Ready");
+        window_screen.wait(0.6);
+        checker.check(record.closed == 3 && !window_screen.hosting() && window_screen.page_name() == "programs", "and it is closed when it stops by itself");
 
         //  A program that cannot be opened: the programs stay.
         record.fail_next = true;
         window_screen.click("start");
         window_screen.wait(1.8);
-        checker.check(window_screen.page_name() == "programs" && record.opened == 2, "a program that cannot be opened leaves the programs on the screen");
+        checker.check(window_screen.page_name() == "programs" && record.opened == 3 && window_screen.page_state().contains(";run=none;"),
+            "a program that cannot be opened leaves the programs on the screen");
 
-        //  The games button closes a program.
+        //  The games button closes a program that is open but does not run yet.
         window_screen.click("start");
-        window_screen.wait(1.8);
-        checker.check(window_screen.hosting() && record.opened == 3 && record.started == 1, "it opens the next time");
+        window_screen.wait(1.0);
+        checker.check(window_screen.hosting() && record.opened == 4 && record.started == 3, "it opens the next time");
         window_screen.click("app:games");
         window_screen.wait(1.8);
-        checker.check(record.closed == 3 && window_screen.page_name() == "games" && !window_screen.hosting(), "the games button closes it and shows the games");
+        checker.check(record.closed == 4 && window_screen.page_name() == "games" && !window_screen.hosting(), "the games button closes it and shows the games");
 
         //  The settings (no game) lead back to the games.
         window_screen.host(new QLabel("The settings"), -1, QString(), "Settings");
@@ -16793,7 +17161,8 @@ int run_setup_test(QApplication& application, const QString& folder){
         save(window_screen, folder, "setup-65-window-resume");
         checker.check(window_screen.click("resume"), "it can be pressed");
         window_screen.wait(1.8);
-        checker.check(window_screen.hosting() && record.open_program == "Turbo Macro", "and it opens that program");
+        checker.check(window_screen.page_name() == "programs" && window_screen.page_state().startsWith("selected=Turbo Macro;") && !window_screen.hosting(),
+            "and it shows that program with its game, ready to start");
         window_screen.click("app:games");
         window_screen.wait(1.8);
         window_screen.set_resume("No such game", "Turbo Macro");
@@ -16817,7 +17186,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         window_screen.press_key(Qt::Key_Down);
         window_screen.press_key(Qt::Key_Return);
         window_screen.wait(1.8);
-        checker.check(window_screen.hosting() && record.open_program == "Turbo Button", "the arrows pick one and Enter opens it");
+        checker.check(window_screen.page_name() == "programs" && window_screen.page_state().startsWith("selected=Turbo Button;"), "the arrows pick one and Enter shows it");
         window_screen.click("app:games");
         window_screen.wait(1.8);
         checker.check(window_screen.page_state().contains(";query=;"), "the search starts empty again");
@@ -16834,7 +17203,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         checker.check(window_screen.page_state().contains("found=36"), "the game's name finds its programs too");
         window_screen.click("found:5");
         window_screen.wait(1.8);
-        checker.check(window_screen.hosting() && record.open_game == 3 && record.open_program == "Program 6 of Sword and Shield", "a program of another game opens with its own game");
+        checker.check(window_screen.page_name() == "programs" && window_screen.page_state().startsWith("selected=Program 6 of Sword and Shield;"), "a program of another game is shown with its own game");
         window_screen.click("app:games");
         window_screen.wait(1.8);
     }
