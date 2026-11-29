@@ -6,6 +6,7 @@
  */
 
 #include <chrono>
+#include <cstdio>
 #include <cmath>
 #include <functional>
 #include <memory>
@@ -23,6 +24,7 @@
 #include <QJsonObject>
 #include <QProcess>
 #include <QProcessEnvironment>
+#include <QRegularExpression>
 #include <QStandardPaths>
 #include <QTcpSocket>
 #include <QTemporaryDir>
@@ -360,6 +362,93 @@ QString mobile_problem(const QString& error){
         }
     }
     return error.trimmed();
+}
+
+//  ssh asks this program for the password of the Raspberry Pi (fetch_pi_token): it is in the
+//  environment that fetch_pi_token gave ssh, and only there.
+bool is_askpass(){
+    return qEnvironmentVariable("CLAUDEGG_ASKPASS") == "1";
+}
+int run_askpass(){
+    const QByteArray secret = qgetenv("CLAUDEGG_ASKPASS_SECRET") + "\n";
+    //  The program has no console: its output is the pipe that ssh gave it.
+    return fwrite(secret.constData(), 1, (size_t)secret.size(), stdout) == (size_t)secret.size() && fflush(stdout) == 0 ? 0 : 1;
+}
+
+QString fetch_pi_token(const QString& host, const QString& user, const QString& password, QString& error){
+    QString address = host.trimmed();
+    const int colon = address.lastIndexOf(':');
+    if (colon > 0 && !address.contains("]") && address.count(':') == 1){
+        address = address.left(colon);
+    }
+    if (address.isEmpty() || user.trimmed().isEmpty()){
+        error = tr_ui("Type the address of the Raspberry Pi and its user first.");
+        return QString();
+    }
+    QString ssh = QStandardPaths::findExecutable("ssh");
+#ifdef _WIN32
+    if (ssh.isEmpty()){
+        const QString system = qEnvironmentVariable("SystemRoot", "C:\\Windows") + "\\System32\\OpenSSH\\ssh.exe";
+        if (QFile::exists(system)){
+            ssh = system;
+        }
+    }
+#endif
+    if (ssh.isEmpty()){
+        error = tr_ui("SSH is not on this computer. In Windows: Settings, System, Optional features, add OpenSSH Client.");
+        return QString();
+    }
+    QProcess process;
+    QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+    environment.insert("SSH_ASKPASS", QDir::toNativeSeparators(QCoreApplication::applicationFilePath()));
+    environment.insert("SSH_ASKPASS_REQUIRE", "force");
+    environment.insert("DISPLAY", "claudegg:0");
+    environment.insert("CLAUDEGG_ASKPASS", "1");
+    environment.insert("CLAUDEGG_ASKPASS_SECRET", password);
+    process.setProcessEnvironment(environment);
+    //  A Pi that was written again has a new key: it is taken (accept-new only takes a key it does not know yet).
+    process.start(ssh, {
+        "-o", "StrictHostKeyChecking=accept-new",
+        "-o", "ConnectTimeout=10",
+        "-o", "NumberOfPasswordPrompts=1",
+        "-T",
+        user.trimmed() + "@" + address,
+        "python3 ~/claudegg-agent/claudegg_agent.py --print-token"
+    });
+    if (!process.waitForStarted(5000)){
+        error = tr_ui("SSH could not be started.");
+        return QString();
+    }
+    process.closeWriteChannel();
+    if (!process.waitForFinished(40000)){
+        process.kill();
+        process.waitForFinished(2000);
+        error = tr_ui("The Raspberry Pi did not answer over SSH in time.");
+        return QString();
+    }
+    const QString out = QString::fromLocal8Bit(process.readAllStandardOutput());
+    const QString err = QString::fromLocal8Bit(process.readAllStandardError());
+    static const QRegularExpression TOKEN("^[A-Za-z0-9_-]{16,128}$");
+    for (const QString& raw : out.split('\n')){
+        const QString line = raw.trimmed();
+        if (TOKEN.match(line).hasMatch()){
+            return line;
+        }
+    }
+    const QString e = err.toLower();
+    if (e.contains("permission denied")){
+        error = tr_ui("The user or the password of the Pi is wrong.");
+    }else if (e.contains("could not resolve") || e.contains("name or service not known") || e.contains("no such host")){
+        error = tr_ui("The Pi was not found by this address. Type its IP address instead.");
+    }else if (e.contains("timed out") || e.contains("refused") || e.contains("unreachable")){
+        error = tr_ui("The Pi does not answer over SSH. Is it on, and on the same network?");
+    }else if (e.contains("no such file") || e.contains("can't open file")){
+        error = tr_ui("The agent is not installed on the Pi for this user.");
+    }else{
+        const QStringList lines = err.trimmed().split('\n', Qt::SkipEmptyParts);
+        error = tr_ui("The token could not be read from the Pi.") + (lines.isEmpty() ? QString() : " (" + lines.last().trimmed() + ")");
+    }
+    return QString();
 }
 
 bool check_mobile(const QString& host, int port, const QString& token, QString& message){

@@ -279,6 +279,15 @@ QString mobile_advice(const QString& error);
 QString mobile_problem(const QString& error);
 bool check_mobile(const QString& host, int port, const QString& token, QString& message);
 
+//  The token of the agent, read on the Raspberry Pi over SSH ("claudegg_agent.py --print-token") with
+//  its user and password: the ssh of the computer (Windows 10 and 11 have one) is given the password
+//  by this program (run_askpass). Waits up to 40 seconds: call it from a thread of its own. Empty and
+//  "error" (plain words) when it did not work.
+QString fetch_pi_token(const QString& host, const QString& user, const QString& password, QString& error);
+//  This program started by ssh to give it the password (before anything else of the program runs).
+bool is_askpass();
+int run_askpass();
+
 //  The test of the build: starts the agent of Mobile/agent with a phone that is
 //  not there (fake_adb.py) and goes through the whole protocol with the code above.
 int run_mobile_test(QApplication& application, const QString& agent_folder);
