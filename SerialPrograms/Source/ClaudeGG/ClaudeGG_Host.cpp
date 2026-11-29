@@ -809,11 +809,11 @@ int run_host_test(QApplication& application, const QString& folder){
     real("ci-host-c", QStringList{"--no-language-prompt"}, true, "main-window");
 
     //  ---- D. Typing in a field of an installation, in this main window: the page of the SD card of the Raspberry Pi
-    //  (in v0.2.0.58 and 59 a click in its fields worked, typing did not).
-    {
-        const QString id = "ci-host-d";
-        registry->rename(id, "Test typing");
-        qputenv("CLAUDEGG_EMBED_PROBE_PAGE", "pi-card");
+    //  (in v0.2.0.58 and 59 a click in its fields worked, typing did not). E: the same in the search of the settings of
+    //  the program itself (its main window, with the settings open; in v0.2.0.79 nothing could be typed there).
+    auto typing_in = [&](const QString& id, const QString& name, const char* page, const QString& what, const QString& picture){
+        registry->rename(id, name);
+        qputenv("CLAUDEGG_EMBED_PROBE_PAGE", page);
         HostWindow window(registry, true);
         window.set_arguments([](const QString& installation, quintptr place){
             return QStringList{
@@ -826,23 +826,23 @@ int run_host_test(QApplication& application, const QString& folder){
         window.raise();
         window.activateWindow();
         wait_for(2500);
-        check(window.view()->click("inst:" + id), "D: a click on the installation starts it");
+        check(window.view()->click("inst:" + id), what + ": a click on the installation starts it");
         bool shown = false;
         for (int tries = 0; tries < 300 && !shown; tries++){
             wait_for(200);
             shown = window.current() == id;
         }
         qunsetenv("CLAUDEGG_EMBED_PROBE_PAGE");
-        check(shown, "D: the page of the SD card is shown in the main window");
+        check(shown, what + ": it is shown in the main window");
         if (shown){
             const ProbePageTyping typing = type_in_probe_page(
-                window.process_id(id), window, folder.isEmpty() ? QString() : folder + "/host-d-pi-card.png"
+                window.process_id(id), window, folder.isEmpty() ? QString() : folder + "/" + picture
             );
-            check(typing.found, "D: the page shows its fields (" + (typing.field.isEmpty() ? QString("none") : typing.field) + ")");
+            check(typing.found, what + ": its field is there (" + (typing.field.isEmpty() ? QString("none") : typing.field) + ")");
             check(typing.front.endsWith("key", Qt::CaseInsensitive),
-                "D: a click in its first field and typing arrive ('" + typing.before + "' became '" + typing.front + "')");
+                what + ": a click in the field and typing arrive ('" + typing.before + "' became '" + typing.front + "')");
             check(typing.after_other.endsWith("pi", Qt::CaseInsensitive),
-                "D: also after another program was in front ('" + typing.after_other + "')");
+                what + ": also after another program was in front ('" + typing.after_other + "')");
             if (!typing.front.endsWith("key", Qt::CaseInsensitive) || !typing.after_other.endsWith("pi", Qt::CaseInsensitive)){
                 for (const QString& line : typing.notes){
                     note("where the keyboard went: " + line);
@@ -850,7 +850,9 @@ int run_host_test(QApplication& application, const QString& folder){
             }
         }
         window.close();
-    }
+    };
+    typing_in("ci-host-d", "Test typing", "pi-card", "D: the page of the SD card", "host-d-pi-card.png");
+    typing_in("ci-host-e", "Test the settings", "settings", "E: the search of the settings", "host-e-settings.png");
 
     return finish();
 #endif
