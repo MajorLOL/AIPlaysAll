@@ -12,6 +12,8 @@ Taken on 27 November 2026, of the 21 commits up to `85d6a1798` ("fill in the S2 
 
 Taken on 28 November 2026: the shorter log of the unit tests (#1982, `16039c3eb`): at most a set number of passed tests are logged, every failed or skipped one still is. Already here: the fix for the newer MSVC's wrong code in ScaleInvariantMatrixMatch (#1935, #1956) and the log's most recent lines (#1972, fixed here before). Left out for now: the SVG background and the new icons (#1981, #1984), since Claude GG has its own.
 
+Taken on 29 November 2026: the stick range mapping in JoystickTools, with its tests (#1980); the fix of LA tests that reported the wrong result on some paths (#1988); skipping NMS for YOLO models that do not need it (#1989); and the ExpressionEvaluator fix that no longer changes its token list while evaluating, with tests (#1991). Left out for now: the log levels (#1985). They change the signature of `Logger::log()`, and about 20 loggers of Claude GG's own override it; that needs a PR of its own.
+
 In numbers, at build 102: 326 commits after that base (in the history of MajorLOL/arduino-source); about 390 files differ (270 new, 119 changed, 8 removed); some 143,000 lines were added and some 560 removed. Most of it is new files: the interface, Claude, and the FRLG AutoStory with its data. Of the 120 files that exist in the original, only about 70 hold code that changed in some way other than a name or a list of programs; they are listed in section 6 (fixes) and section 9 (what had to change for the new interface).
 
 The list of every file that differs is [CHANGED-FILES.md](CHANGED-FILES.md). To see the lines yourself:
