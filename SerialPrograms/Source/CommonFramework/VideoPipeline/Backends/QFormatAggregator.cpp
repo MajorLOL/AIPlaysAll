@@ -7,6 +7,7 @@
 #include "CommonFramework/GlobalSettingsPanel.h"
 #include "VideoFrameQt.h"
 #include "QFormatAggregator.h"
+#include "ClaudeGG/ClaudeGG_CaptureCards.h"
 
 namespace PokemonAutomation{
 
@@ -75,23 +76,27 @@ struct FormatAggregator{
 
 
 //  The default among the formats of one resolution: the one with the most
-//  frames a second, and of those the first (the ones that need no decoding
-//  come first). A card on USB 2 often gives 1080p uncompressed at 5 or 10
-//  frames a second and as MJPEG at 60: a frame every 100 to 200 ms is much
-//  later than the decoding of one.
+//  frames a second, and of those the one that needs no decoding (NV12, YUYV),
+//  then MJPEG, then P010 (an HDR picture, whose colors are not the ones the
+//  readers expect; the HD60 X gives it next to NV12). A card on USB 2 often
+//  gives 1080p uncompressed at 5 or 10 frames a second and as MJPEG at 60: a
+//  frame every 100 to 200 ms is much later than the decoding of one.
 const QCameraFormat* fastest_format(
     const std::map<VideoFormat, std::map<size_t, QCameraFormat, std::greater<size_t>>>& formats
 ){
     const QCameraFormat* best = nullptr;
     size_t best_fps = 0;
+    int best_rank = 0;
     for (const auto& format : formats){
         if (format.second.empty()){
             continue;
         }
         const size_t fps = format.second.begin()->first;
-        if (best == nullptr || fps > best_fps){
+        const int rank = ClaudeGG::capture_format_rank(format.first);
+        if (best == nullptr || fps > best_fps || (fps == best_fps && rank < best_rank)){
             best = &format.second.begin()->second;
             best_fps = fps;
+            best_rank = rank;
         }
     }
     return best;
@@ -132,7 +137,24 @@ QCameraFormat build_format_set(
         {2560, 1440},
         {1280, 720},
     };
+    //  Of 4K, 1080p and 1440p first the one that comes at 50 fps or more: a
+    //  card that gives 4K at 30 and 1080p at 60 (Elgato HD60 X, Neo, Cam Link
+    //  4K, AVerMedia Live Gamer Ultra) gets 1080p at 60, a new picture every
+    //  17 ms instead of 33. (The same rule: ClaudeGG_CaptureCards.h.)
+    for (size_t c = 0; c < 3 && current_qformat == nullptr; c++){
+        auto iter = aggregator.m_formats.find(RESOLUTION_PRIORITIES[c]);
+        if (iter == aggregator.m_formats.end()){
+            continue;
+        }
+        const QCameraFormat* fastest = fastest_format(iter->second);
+        if (fastest != nullptr && ClaudeGG::smooth_frame_rate((size_t)(std::max<float>(fastest->maxFrameRate(), 0) + 0.5))){
+            current_qformat = fastest;
+        }
+    }
     for (const Resolution& res : RESOLUTION_PRIORITIES){
+        if (current_qformat != nullptr){
+            break;
+        }
         auto iter = aggregator.m_formats.find(res);
         if (iter != aggregator.m_formats.end()){
             current_qformat = fastest_format(iter->second);

@@ -50,6 +50,7 @@
 #include "Assistant/Assistant_Service.h"
 #include "Assistant/Assistant_Settings.h"
 #include "ClaudePlays/ClaudePlays_Consoles.h"
+#include "ClaudeGG_CaptureCards.h"
 #include "ClaudeGG_ConsoleGuide.h"
 #include "ClaudeGG_Instances.h"
 #include "ClaudeGG_Language.h"
@@ -260,6 +261,15 @@ CheckResult check_own_tests(){
             failed += "the self-test itself";
         }
     }
+    {
+        QStringList report;
+        if (capture_card_tests(report) != 0){
+            failed += "the list of the capture cards";
+            for (const QString& line : report){
+                std::cerr << line.toStdString() << std::endl;
+            }
+        }
+    }
     if (!failed.isEmpty()){
         return result("own_tests", "The program's own checks", CheckState::FAILED,
             say("These checks of the program failed: %1. The log says what.", {failed.join(", ")}),
@@ -273,23 +283,48 @@ CheckResult check_own_tests(){
 
 CheckResult check_capture(CheckupInputs inputs){
     //  Asked here, in the thread of the checks: it waits until the system has
-    //  listed them (at the start of the program that takes a moment).
+    //  listed them (at the start of the program that takes a moment). Each
+    //  card with the formats it offers, which say how it will do.
+    std::vector<std::vector<CaptureMode>> modes;
     if (inputs.cameras.isEmpty()){
         for (const QCameraDevice& camera : GlobalMediaServices::instance().get_all_cameras_blocking()){
             inputs.cameras += camera.description();
+            modes.push_back(capture_modes(camera));
         }
     }
     if (inputs.cameras.isEmpty()){
         return result("capture", "Capture card", CheckState::WARNING,
             say("No capture card or camera is seen."),
-            say("Plug the capture card in (in a USB 3 port, if it has a blue plug) and close other programs that use it, such as OBS, then run the self-test again. The phone and Remote Play do not need one.")
+            joined(
+                say("Plug the capture card in (in a USB 3 port, if it has a blue plug) and close other programs that use it, such as OBS, then run the self-test again. The phone and Remote Play do not need one."),
+                say("These cards need the maker's driver first: %1.", {cards_that_need_a_driver()})
+            )
+        );
+    }
+    Said detail = say("Seen: %1.", {inputs.cameras.join(", ")});
+    bool slow = false;
+    bool only_cameras = true;
+    for (int c = 0; c < inputs.cameras.size(); c++){
+        const CaptureAdvice advice = capture_advice(
+            inputs.cameras[c],
+            (size_t)c < modes.size() ? modes[(size_t)c] : std::vector<CaptureMode>()
+        );
+        detail = joined(detail, Said{advice.en, advice.shown});
+        slow = slow || advice.slow;
+        only_cameras = only_cameras && advice.not_a_card;
+    }
+    if (only_cameras){
+        return result("capture", "Capture card", CheckState::WARNING, detail,
+            say("Only a camera is seen, no capture card: plug the capture card in (in a USB 3 port, if it has a blue plug).")
+        );
+    }
+    if (slow){
+        return result("capture", "Capture card", CheckState::WARNING, detail,
+            say("Give the capture card 60 frames a second: a USB 3 port, or a lower resolution under the video.")
         );
     }
     return result("capture", "Capture card", CheckState::OK,
-        joined(
-            say("Seen: %1.", {inputs.cameras.join(", ")}),
-            say("The picture and its frames a second are checked when a program opens the card (the bar under the video).")
-        )
+        joined(detail, say("The picture and its frames a second are checked when a program opens the card (the bar under the video)."))
     );
 }
 
