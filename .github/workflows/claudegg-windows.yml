@@ -1144,7 +1144,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
           repository: 'PokemonAutomation/CommandLineTests'
-          ref: 'dd7363a71b3293f2acbe4962013f5f71bd717cde'  # master on 26 November 2026; move it on purpose
+          ref: '86b058c968902d9330615477a7791bf620c4be75'  # master on 28 November 2026 (MMO points for #1983); move it on purpose
           path: 'CommandLineTests'
 
       #  The pictures of the FRLG readers taken from dayfine's fork of Pokemon
