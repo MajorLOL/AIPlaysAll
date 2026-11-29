@@ -1542,6 +1542,8 @@ file(GLOB LIBRARY_SOURCES
     Source/ClaudeGG/ClaudeGG_Macro.h
     Source/ClaudeGG/ClaudeGG_SplatoonPost.cpp
     Source/ClaudeGG/ClaudeGG_SplatoonPost.h
+    Source/ClaudeGG/ClaudeGG_TasMovie.cpp
+    Source/ClaudeGG/ClaudeGG_TasMovie.h
     Source/ClaudeGG/ClaudeGG_Twitch.cpp
     Source/ClaudeGG/ClaudeGG_Twitch.h
     Source/ClaudeGG/ClaudeGG_TwitchOverlay.cpp
