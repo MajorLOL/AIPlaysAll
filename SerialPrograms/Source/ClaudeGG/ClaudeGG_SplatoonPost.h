@@ -3,8 +3,8 @@
  *  Part of ClaudeGG, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  A picture drawn on a post of Splatoon 3, pixel by pixel, in the list of
- *  Splatoon 3. The idea is that of Switch-Fightstick and the printers after
+ *  A picture drawn on a post of Splatoon 3, pixel by pixel, in the list
+ *  Other Games (Splatoon 3 has no tile of its own yet). The idea is that of Switch-Fightstick and the printers after
  *  it (no code of theirs): the post is 320 by 120 pixels, the d-pad moves
  *  the cursor one pixel a press, and A paints the pixel under it with the
  *  pen that is picked.
@@ -94,7 +94,7 @@ std::vector<PostPress> corner_presses();
 
 void add_tests_SplatoonPost(UnitTestDatabase& database);
 
-//  Adds the section of Splatoon 3's own programs to its list.
+//  Adds the section of Splatoon 3's own programs to a list (Other Games).
 void add_splatoon_programs(std::vector<PanelEntry>& list);
 
 
