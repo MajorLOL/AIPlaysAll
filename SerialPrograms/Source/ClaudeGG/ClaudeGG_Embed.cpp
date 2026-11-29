@@ -20,6 +20,7 @@
 #include <QDir>
 #include <QEventLoop>
 #include <QFile>
+#include <QGuiApplication>
 #include <QImage>
 #include <QLineEdit>
 #include <QPainter>
@@ -124,6 +125,65 @@ void start_key_watch(const QString& file){
     g_key_watch = new KeyWatch(file);
     QCoreApplication::instance()->installNativeEventFilter(g_key_watch);
 }
+//  In normal use, for the log: the keys, characters and changes of the keyboard that a window of this process gets, a
+//  few lines after each click in a field (and after the main window gives the keyboard to an installation). When
+//  nothing can be typed (v0.2.0.79 on a person's computer, while the tests pass) the log says where the keys went.
+class KeyLog : public QAbstractNativeEventFilter{
+public:
+    explicit KeyLog(std::string who)
+        : m_who(std::move(who))
+    {}
+    void allow(int lines){
+        m_budget = lines;
+    }
+    virtual bool nativeEventFilter(const QByteArray& type, void* message, qintptr*) override{
+        if (m_budget <= 0 || type != "windows_generic_MSG"){
+            return false;
+        }
+        const MSG* msg = (const MSG*)message;
+        const char* what = nullptr;
+        switch (msg->message){
+        case WM_KEYDOWN: what = "keydown"; break;
+        case WM_SYSKEYDOWN: what = "syskeydown"; break;
+        case WM_CHAR: what = "char"; break;
+        case WM_SETFOCUS: what = "setfocus"; break;
+        case WM_KILLFOCUS: what = "killfocus"; break;
+        case WM_ACTIVATE: what = "activate"; break;
+        default: return false;
+        }
+        m_budget--;
+        wchar_t kind[64] = {0};
+        GetClassNameW(msg->hwnd, kind, 63);
+        global_logger_tagged().log(
+            QString("Keyboard (%1): %2 0x%3 to 0x%4 (%5), focus 0x%6, foreground 0x%7")
+                .arg(QString::fromStdString(m_who))
+                .arg(what)
+                .arg((qulonglong)msg->wParam, 0, 16)
+                .arg((qulonglong)(quintptr)msg->hwnd, 0, 16)
+                .arg(QString::fromWCharArray(kind))
+                .arg((qulonglong)(quintptr)GetFocus(), 0, 16)
+                .arg((qulonglong)(quintptr)GetForegroundWindow(), 0, 16)
+                .toStdString()
+        );
+        return false;
+    }
+private:
+    std::string m_who;
+    int m_budget = 0;
+};
+KeyLog* g_key_log = nullptr;
+
+void allow_key_log(const std::string& who, int lines){
+    if (QCoreApplication::instance() == nullptr){
+        return;
+    }
+    if (g_key_log == nullptr){
+        g_key_log = new KeyLog(who);
+        QCoreApplication::instance()->installNativeEventFilter(g_key_log);
+    }
+    g_key_log->allow(lines);
+}
+
 QString probe_keys_file(qint64 pid){
     return QDir::temp().filePath("claudegg-embed-probe-" + QString::number(pid) + ".keys");
 }
@@ -396,6 +456,7 @@ bool focus_child_window(quintptr parent, qint64 pid){
     EnumChildWindows(search.parent, collect_child, (LPARAM)&search);
     //  The one that is seen and on top (an installation can have more: the setup over its main window, or one that is
     //  hidden). Before, the first one was taken, also when it was hidden, and what was typed went nowhere.
+    allow_key_log("main window", 12);
     for (const HWND window : search.found){
         if (IsWindowVisible(window)){
             return SetFocus(window) != nullptr || GetFocus() == window;
@@ -428,6 +489,25 @@ void take_keyboard(QWidget* window){
     const HWND root = GetAncestor(handle, GA_ROOT);
     if (root != nullptr && GetForegroundWindow() != root){
         SetForegroundWindow(root);
+    }
+    allow_key_log("installation", 12);
+    {
+        static int told_state = 0;
+        if (told_state < 20){
+            told_state++;
+            wchar_t kind[64] = {0};
+            GetClassNameW(GetFocus(), kind, 63);
+            global_logger_tagged().log(
+                QString("Keyboard (installation): a click, this window 0x%1, its root 0x%2, focus 0x%3 (%4), foreground 0x%5, Qt's focus window %6")
+                    .arg((qulonglong)(quintptr)handle, 0, 16)
+                    .arg((qulonglong)(quintptr)root, 0, 16)
+                    .arg((qulonglong)(quintptr)GetFocus(), 0, 16)
+                    .arg(QString::fromWCharArray(kind))
+                    .arg((qulonglong)(quintptr)GetForegroundWindow(), 0, 16)
+                    .arg(QGuiApplication::focusWindow() == nullptr ? QString("none") : QString("'%1'").arg(QGuiApplication::focusWindow()->title()))
+                    .toStdString()
+            );
+        }
     }
     //  Always, not only when GetFocus() says another window has it: the main window may have given the keyboard to
     //  itself in between without this process seeing it.
@@ -607,6 +687,94 @@ int run_embed_probe_page(const QString& page){
     run_setup(request);
     return 0;
 }
+
+//  Where the probe of the settings writes what Qt and Windows say about the keyboard, a line each time it changes.
+QString probe_state_file(qint64 pid){
+    return QDir::temp().filePath("claudegg-embed-probe-" + QString::number(pid) + ".state");
+}
+QString describe_object(const QObject* object){
+    if (object == nullptr){
+        return "none";
+    }
+    QString name = object->metaObject()->className();
+    if (!object->objectName().isEmpty()){
+        name += " '" + object->objectName() + "'";
+    }
+    return name;
+}
+
+}
+
+bool is_embed_settings_probe(int argc, char* argv[]){
+    bool probe = false;
+    for (int c = 1; c < argc; c++){
+        if (std::strcmp(argv[c], EMBED_PROBE_OPTION) == 0){
+            probe = true;
+        }
+    }
+    return probe && qEnvironmentVariable("CLAUDEGG_EMBED_PROBE_PAGE") == "settings";
+}
+
+void start_embed_settings_probe(){
+    const qint64 pid = QCoreApplication::applicationPid();
+#ifdef _WIN32
+    start_key_watch(probe_keys_file(pid));
+#endif
+    const QString text_file = probe_text_file(pid);
+    const QString field_file = probe_field_file(pid);
+    const QString state_file = probe_state_file(pid);
+    QFile::remove(text_file);
+    QFile::remove(field_file);
+    QFile::remove(state_file);
+    global_logger_tagged().log("Embedding probe: the main window, with the search of the settings.");
+    QTimer* watch = new QTimer(QCoreApplication::instance());
+    watch->setInterval(100);
+    auto last = std::make_shared<QString>();
+    auto lines = std::make_shared<int>(0);
+    QObject::connect(watch, &QTimer::timeout, [=]{
+        QLineEdit* search = nullptr;
+        for (QWidget* top : QApplication::topLevelWidgets()){
+            if (!top->isVisible()){
+                continue;
+            }
+            for (QLineEdit* edit : top->findChildren<QLineEdit*>("ppOptionsSearch")){
+                if (edit->isVisible() && edit->isEnabled()){
+                    search = edit;
+                }
+            }
+        }
+        if (search != nullptr){
+            const QPoint at = search->mapToGlobal(search->rect().center());
+            write_probe_file(field_file, QString("%1 %2").arg(at.x()).arg(at.y()));
+            write_probe_file(text_file, search->text());
+        }
+        //  Where the keyboard is, for Qt and for Windows.
+        QString state = QString("Qt: focus window %1, active window %2, focus widget %3; the search %4")
+            .arg(QGuiApplication::focusWindow() == nullptr ? QString("none") : "'" + QGuiApplication::focusWindow()->title() + "' (" + describe_object(QGuiApplication::focusWindow()) + ")")
+            .arg(describe_object(QApplication::activeWindow()))
+            .arg(describe_object(QApplication::focusWidget()))
+            .arg(search == nullptr ? QString("is not there") : (search->hasFocus() ? QString("has the focus") : QString("has no focus")));
+#ifdef _WIN32
+        if (search != nullptr){
+            state += QString("; Windows: focus 0x%1, the window of the search 0x%2, foreground 0x%3")
+                .arg((qulonglong)(quintptr)GetFocus(), 0, 16)
+                .arg((qulonglong)search->window()->winId(), 0, 16)
+                .arg((qulonglong)(quintptr)GetForegroundWindow(), 0, 16);
+        }
+#endif
+        if (state != *last && *lines < 40){
+            *last = state;
+            (*lines)++;
+            QFile out(state_file);
+            if (out.open(QIODevice::WriteOnly | QIODevice::Append)){
+                out.write((state + "\n").toUtf8());
+            }
+        }
+    });
+    watch->start();
+}
+
+namespace{
 
 class ProbeWindow : public QWidget{
 public:
@@ -792,6 +960,11 @@ ProbePageTyping type_in_probe_page(qint64 pid, QWidget& host, const QString& pic
         for (const QString& line : keys.split('\n', Qt::SkipEmptyParts)){
             out.notes << when + ", installation: " + line;
         }
+        const QString state = read_probe_file(probe_state_file(pid));
+        QFile::remove(probe_state_file(pid));
+        for (const QString& line : state.split('\n', Qt::SkipEmptyParts)){
+            out.notes << when + ", installation: " + line;
+        }
     };
     //  The page is there, with its fields.
     for (int tries = 0; tries < 300 && out.field.isEmpty(); tries++){
@@ -858,8 +1031,10 @@ namespace{
 
 //  The real page of the SD card of the Raspberry Pi, in a main window: a click in its first field and typing arrive
 //  there, also when the main window was not in front (another program was) before the click.
+//  page: "pi-card" (the setup on that page) or "settings" (the program itself, its main window with the settings open:
+//  the search of the settings, where nothing could be typed in v0.2.0.79). what: what it is called in the checks.
 template <typename Check>
-void page_typing_test(Check& check, const QString& folder){
+void page_typing_test(Check& check, const QString& folder, const QString& page, const QString& what){
     QWidget host(nullptr, Qt::Window | Qt::FramelessWindowHint);
     host.resize(1280, 720);
     QWidget* place = new QWidget(&host);
@@ -875,25 +1050,25 @@ void page_typing_test(Check& check, const QString& folder){
     child.setProgram(QCoreApplication::applicationFilePath());
     child.setArguments(QStringList{EMBED_PROBE_OPTION, EMBED_IN_OPTION, QString::number((qulonglong)place_window)});
     QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
-    environment.insert("CLAUDEGG_EMBED_PROBE_PAGE", "pi-card");
+    environment.insert("CLAUDEGG_EMBED_PROBE_PAGE", page);
     child.setProcessEnvironment(environment);
     child.setProcessChannelMode(QProcess::ForwardedChannels);
     child.start();
-    check(child.waitForStarted(20000), "the setup on the page of the SD card starts as a process of its own");
+    check(child.waitForStarted(20000), what + ": starts as a process of its own");
     if (child.state() == QProcess::NotRunning){
         return;
     }
     const qint64 pid = child.processId();
     GiveKeyboardOnActivation give(host, *place, pid);
 
-    const QString picture = folder.isEmpty() ? QString() : folder + "/embed-test-pi-card.png";
+    const QString picture = folder.isEmpty() ? QString() : folder + "/embed-test-" + page + ".png";
     const ProbePageTyping typing = type_in_probe_page(pid, host, picture);
-    check(typing.found, "the page of the SD card shows its fields in the main window (" + (typing.field.isEmpty() ? QString("none") : typing.field) + ")");
+    check(typing.found, what + ": its field is there in the main window (" + (typing.field.isEmpty() ? QString("none") : typing.field) + ")");
     if (typing.found){
         check(typing.front.endsWith("key", Qt::CaseInsensitive),
-            "the page of the SD card: what is typed in its first field arrives ('" + typing.before + "' became '" + typing.front + "')");
+            what + ": what is typed in the field arrives ('" + typing.before + "' became '" + typing.front + "')");
         check(typing.after_other.endsWith("pi", Qt::CaseInsensitive),
-            "the page of the SD card: after another program was in front, a click in the field and typing arrive ('" + typing.after_other + "')");
+            what + ": after another program was in front, a click in the field and typing arrive ('" + typing.after_other + "')");
         if (!typing.front.endsWith("key", Qt::CaseInsensitive) || !typing.after_other.endsWith("pi", Qt::CaseInsensitive)){
             for (const QString& line : typing.notes){
                 check(true, "  (where the keyboard went) " + line);
@@ -1106,7 +1281,8 @@ int run_embed_test(QApplication& application, const QString& folder){
         "the probe ends by itself when the window it was given goes (" +
         QString(ended ? ("exit code " + QString::number(child.exitCode())) : QString("it did not end")) + ")");
 
-    page_typing_test(check, folder);
+    page_typing_test(check, folder, "pi-card", "the page of the SD card");
+    page_typing_test(check, folder, "settings", "the search of the settings");
     return finish();
 #endif
 }

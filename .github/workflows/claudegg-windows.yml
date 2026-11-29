@@ -928,7 +928,7 @@ jobs:
           $shots = (Resolve-Path "embed-screenshots").Path
           $process = Start-Process -FilePath "$dir/ClaudeGG.exe" -WorkingDirectory $dir -ArgumentList "--embed-test", "`"$shots`"" -PassThru
           $handle = $process.Handle
-          if ($process.WaitForExit(180000)) {
+          if ($process.WaitForExit(300000)) {
             $code = $process.ExitCode
           } else {
             $process.Kill()
