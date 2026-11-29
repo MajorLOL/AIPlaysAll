@@ -75,6 +75,9 @@ std::vector<std::unique_ptr<PanelListDescriptor>> make_all_lists(){
     //  ClaudeGG: Splatoon 3, a tile of its own since it has a program of its
     //  own (Draw a post, ClaudeGG_SplatoonPost.h), with Claude Plays and Macro.
     lists.emplace_back(std::make_unique<ClaudeGG::ClaudePlays::GameOnlyList>(ClaudeGG::ClaudePlays::GameId::SPLATOON_3));
+    //  ClaudeGG: Animal Crossing: New Horizons, the same (Wish on stars and
+    //  Craft in bulk, ClaudeGG_AnimalCrossing.h).
+    lists.emplace_back(std::make_unique<ClaudeGG::ClaudePlays::GameOnlyList>(ClaudeGG::ClaudePlays::GameId::ANIMAL_CROSSING_NEW_HORIZONS));
 
     //  ClaudeGG: whatever game is on the screen, played by Claude. A game with
     //  no program of its own yet has no tile of its own: it is a choice of the

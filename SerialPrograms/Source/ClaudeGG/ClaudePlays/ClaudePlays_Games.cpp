@@ -404,8 +404,9 @@ bool has_only_claude_plays(GameId id){
     case GameId::OCTOPATH_TRAVELER_0:
     case GameId::MARIO_KART_8_DELUXE:
     //  (Splatoon 3 has a program of its own, Draw a post: it has a tile of
-    //  its own, GameOnlyList, with Claude Plays, that program and Macro.)
-    case GameId::ANIMAL_CROSSING_NEW_HORIZONS:
+    //  its own, GameOnlyList, with Claude Plays, that program and Macro.
+    //  Animal Crossing: New Horizons the same, with Wish on stars and Craft in
+    //  bulk.)
     case GameId::PLAYSTATION_3:
     case GameId::ORIGINAL_XBOX:
     case GameId::PLAYSTATION_1:

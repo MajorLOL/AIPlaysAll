@@ -36,6 +36,7 @@
 #include "ComputerPrograms/ComputerProgram.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "Pokemon/Pokemon_Xoroshiro128Plus.h"
+#include "ClaudeGG_NetConsoles.h"
 #include "ClaudeGG_LASeedFinder.h"
 
 namespace PokemonAutomation{
@@ -600,8 +601,9 @@ public:
         )
         , ADDRESS(
             false,
-            "<b>Modded Switch, address of sys-botbase:</b><br>The Switch's IP address, with the port if it is not "
-            "6000 (System Settings, Internet, shows the IP address).",
+            "<b>Address of sys-botbase (optional):</b><br>The Switch's IP address, with the port if it is not "
+            "6000 (System Settings, Internet, shows the IP address). Empty: the address of the modded Switch in the "
+            "settings (\"Modded Switch, address of sys-botbase\", filled in by the setup).",
             LockMode::LOCK_WHILE_RUNNING,
             "", "192.168.1.90:6000"
         )
@@ -708,11 +710,25 @@ private:
     Stats read_from_switch(ProgramEnvironment& env, CancellableScope& scope){
         std::string host;
         uint16_t port = 6000;
-        if (!split_address(ADDRESS, host, port)){
+        const std::string typed = ADDRESS;
+        if (QString::fromStdString(typed).trimmed().isEmpty()){
+            //  Nothing typed here: the modded Switch of the setup.
+            QString kept_host;
+            int kept_port = SYSBOT_PORT;
+            if (!sysbot_address(kept_host, kept_port) || kept_host.isEmpty() || kept_port <= 0 || kept_port > 65535){
+                throw UserSetupError(
+                    env.logger(),
+                    "No address of the modded Switch: fill in \"Address of sys-botbase\" here, or connect the modded "
+                    "Switch in the setup (its address goes to \"Modded Switch, address of sys-botbase\" in the settings)."
+                );
+            }
+            host = kept_host.toStdString();
+            port = (uint16_t)kept_port;
+            env.log("The address of the modded Switch from the settings: " + host + ":" + std::to_string(port) + ".");
+        }else if (!split_address(typed, host, port)){
             throw UserSetupError(
                 env.logger(),
-                "Fill in \"Modded Switch, address of sys-botbase\": the Switch's IP address, like 192.168.1.90 "
-                "(or 192.168.1.90:6000)."
+                "\"Address of sys-botbase\" must be the Switch's IP address, like 192.168.1.90 (or 192.168.1.90:6000)."
             );
         }
         SysBot bot(env.logger(), scope);
