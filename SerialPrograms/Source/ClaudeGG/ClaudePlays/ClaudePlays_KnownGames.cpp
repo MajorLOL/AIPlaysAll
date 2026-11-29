@@ -240,6 +240,14 @@ std::vector<KnownGame> make_known_games(){
             "saves when the farmer goes to bed.",
             "", 0
         );
+        add(
+            list, "ps4-gt7", "Gran Turismo 7",
+            "This is a racing game: the left stick steers, R2 accelerates, L2 brakes. In the menus the d-pad moves and "
+            "the console's yes button picks. The race goes on while Claude thinks: prefer holding a button for a while "
+            "over many short presses. To drive the same race again and again (for credits), record one lap with the "
+            "program Macro and play it back, which is quicker than Claude deciding every turn.",
+            "", 0
+        );
     }
 
     //  The Xbox One and Series, through Remote Play and direct, and Steam:

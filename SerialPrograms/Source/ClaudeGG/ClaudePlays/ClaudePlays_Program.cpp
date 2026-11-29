@@ -45,6 +45,7 @@
 #include "ClaudePlays_Program.h"
 #include "ClaudePlays_Sees.h"
 #include "ClaudeGG/ClaudeGG_Macro.h"
+#include "ClaudeGG/ClaudeGG_SplatoonPost.h"
 
 namespace PokemonAutomation{
 namespace ClaudeGG{
@@ -1519,6 +1520,10 @@ std::vector<PanelEntry> GameOnlyList::make_panels() const{
     std::vector<PanelEntry> ret;
     ret.emplace_back("---- Claude ----");
     ret.emplace_back(make_claude_plays(m_game));
+    //  Splatoon 3 has a program of its own: a picture drawn on a post.
+    if (m_game == GameId::SPLATOON_3){
+        add_splatoon_programs(ret);
+    }
     add_macro(ret, m_game);
     return ret;
 }
