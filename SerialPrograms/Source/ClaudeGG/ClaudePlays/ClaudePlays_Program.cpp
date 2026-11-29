@@ -46,6 +46,7 @@
 #include "ClaudePlays_Sees.h"
 #include "ClaudeGG/ClaudeGG_Macro.h"
 #include "ClaudeGG/ClaudeGG_SplatoonPost.h"
+#include "ClaudeGG/ClaudeGG_AnimalCrossing.h"
 
 namespace PokemonAutomation{
 namespace ClaudeGG{
@@ -1525,6 +1526,10 @@ std::vector<PanelEntry> GameOnlyList::make_panels() const{
     //  Splatoon 3 has a program of its own: a picture drawn on a post.
     if (m_game == GameId::SPLATOON_3){
         add_splatoon_programs(ret);
+    }
+    //  Animal Crossing: New Horizons: wishing on stars and crafting in bulk.
+    if (m_game == GameId::ANIMAL_CROSSING_NEW_HORIZONS){
+        add_animal_crossing_programs(ret);
     }
     add_macro(ret, m_game);
     return ret;
