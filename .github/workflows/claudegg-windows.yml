@@ -914,9 +914,10 @@ jobs:
 
       #  One main window, the installations in it (see Source/ClaudeGG/ClaudeGG_Embed.h):
       #  the proof that a window of another process can be made a child of a
-      #  window of this one, here with a window that is only a colour. It may
-      #  fail without failing the build until the installations really are
-      #  shown in the main window; then it becomes strict.
+      #  window of this one, here with a window that is only a colour, and
+      #  that typing in a field of an installation arrives (the page of the SD
+      #  card of the Pi). A failure stops the publication (Summary of the tests):
+      #  from #119 to #126 typing failed here and nobody saw it.
       - name: Embedding test
         id: embedding_test
         continue-on-error: true
@@ -1232,8 +1233,8 @@ jobs:
               echo "::warning::${pair%%=*} failed: see its step."
             fi
           done
-          if [ "$SETUP" = "failure" ] || [ "$INSTALLATIONS" = "failure" ] || [ "$UPDATE" = "failure" ] || [ "$HOST" = "failure" ] || [ "$MOBILE" = "failure" ] || [ "$POKEMON" = "failure" ]; then
-            echo "::error::The test of the setup, of the installations, of the update, of the main window, of the phone or Pokemon Automation's tests failed: the build is not published."
+          if [ "$SETUP" = "failure" ] || [ "$INSTALLATIONS" = "failure" ] || [ "$EMBEDDING" = "failure" ] || [ "$UPDATE" = "failure" ] || [ "$HOST" = "failure" ] || [ "$MOBILE" = "failure" ] || [ "$POKEMON" = "failure" ]; then
+            echo "::error::The test of the setup, of the installations, of the embedding (typing in an installation), of the update, of the main window, of the phone or Pokemon Automation's tests failed: the build is not published."
             exit 1
           fi
 
