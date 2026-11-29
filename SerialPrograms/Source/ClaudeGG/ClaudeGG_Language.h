@@ -193,6 +193,14 @@ QString take_chosen_game();
 //  game; returns it once.
 QString take_chosen_program();
 
+//  "Settings" in the top right corner of the games and the programs (a window
+//  of its own, see SetupResult::open_settings): what the main window does then,
+//  when the setup is opened from it (it sets it while it lives).
+void set_settings_opener(std::function<void()> opener);
+//  It was pressed when there was no main window yet (the first start): true
+//  once, and the main window opens its settings when it is made.
+bool take_open_settings();
+
 //  The folder with the languages of the user (Languages, next to the
 //  program), made if it is not there yet.
 QString user_language_folder();

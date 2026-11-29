@@ -547,9 +547,9 @@ public:
 
     //  ---- minimizing
     //  The screens that are a window of their own (the setup, the choice of a
-    //  game and of a program, full screen, with no title bar) have a button in
-    //  the top right corner that minimizes the window, and Ctrl+M does the
-    //  same. The main window has the buttons of its own title bar.
+    //  game and of a program, full screen, with no title bar) are minimized
+    //  with Ctrl+M (there is no button for it: it was a dash nobody could make
+    //  out). The main window has the buttons of its own title bar.
     bool can_minimize() const{
         return !m_app_mode && parentWidget() == nullptr;
     }
@@ -569,6 +569,24 @@ public:
     int minimize_requests() const{
         return m_minimize_requests;
     }
+    //  "Settings" in the top right corner: on the games and the programs of a
+    //  window of its own (as the main window's screen it is in the top bar).
+    //  It ends the setup, and the main window opens its settings.
+    bool shows_settings_button() const{
+        if (!can_minimize() || m_request.overview || m_page == nullptr){
+            return false;
+        }
+        const QString name = QString::fromLatin1(m_page->name());
+        return name == "games" || name == "programs";
+    }
+    double settings_button_width() const{
+        return 20 + 28 + 12 + text_width(ui_font(24, 600), T("Settings")) + 24;
+    }
+    //  The right end of the square button in the corner (the overview, or the
+    //  one that closes it): left of "Settings" when that is there.
+    double square_button_right() const{
+        return DW - 36 - (shows_settings_button() ? settings_button_width() + 14 : 0);
+    }
     //  Where the buttons in the top right corner begin, in the places of the
     //  1920 x 1080 screen (the right end of the screen when there are none):
     //  what a page draws at the top right stops short of it.
@@ -576,8 +594,11 @@ public:
         if (!can_minimize()){
             return DW;
         }
-        const bool two = m_request.overview || (bool)m_request.show_overview;
-        return DW - 36 - 56 - (two ? 14 + 56 : 0);
+        const bool square = m_request.overview || (bool)m_request.show_overview;
+        if (square){
+            return square_button_right() - 56;
+        }
+        return shows_settings_button() ? DW - 36 - settings_button_width() : DW;
     }
     //  The mouse pointer is not drawn (a picture in full screen, while nobody
     //  moves the mouse); it comes back with the next movement.
@@ -1130,7 +1151,7 @@ private:
     //  A button, a row ... of the page: or one of the buttons along the top.
     void dispatch(const QString& id);
     void paint_app_menu(QPainter& painter);
-    void paint_minimize(QPainter& painter);
+    void paint_settings_button(QPainter& painter);
     void paint_overview_button(QPainter& painter);
     void paint_close_button(QPainter& painter);
     void report_presence();
@@ -11552,7 +11573,9 @@ void Canvas::paintEvent(QPaintEvent*){
             paint_tour(painter);
         }
         if (can_minimize() && m_page->shows_buttons()){
-            paint_minimize(painter);
+            if (shows_settings_button()){
+                paint_settings_button(painter);
+            }
             if (m_request.overview){
                 paint_close_button(painter);
             }else if (m_request.show_overview){
@@ -11952,8 +11975,11 @@ void Canvas::dispatch(const QString& id){
     if (m_page == nullptr){
         return;
     }
-    if (id == "minimize"){
-        minimize();
+    if (id == "corner-settings"){
+        //  The setup ends here; the main window (made next, or there already)
+        //  opens its settings.
+        m_result.open_settings = true;
+        finish();
         return;
     }
     if (id == "instances"){
@@ -12145,28 +12171,49 @@ void Canvas::paint_tour(QPainter& painter){
     }
 }
 
-//  The button that minimizes a window that has no title bar: a small square in
-//  the top right corner, a dash in it. Not a place for the keyboard to stop at
-//  (Ctrl+M does the same), so that the order of the pages stays what it was.
-void Canvas::paint_minimize(QPainter& painter){
-    constexpr double SIZE = 56;
-    const QRectF rect(DW - 36 - SIZE, 30, SIZE, SIZE);
-    const bool hover = hovered("minimize");
-    painter.setOpacity(1.0);
-    panel(painter, rect, 16, white(hover ? 0.10 : 0.0), white(hover ? 0.55 : 0.26), 1.8);
-    painter.setPen(QPen(white(hover ? 0.95 : 0.60), 3.4, Qt::SolidLine, Qt::RoundCap));
-    painter.drawLine(
-        QPointF(rect.center().x() - 12, rect.center().y() + 8),
-        QPointF(rect.center().x() + 12, rect.center().y() + 8)
-    );
-    add_hit("minimize", rect, true, false);
+//  A cogwheel: eight teeth around a ring, filled, a hole in the middle.
+void draw_gear(QPainter& painter, const QPointF& c, double r, const QColor& color){
+    QPainterPath body;
+    body.addEllipse(c, r * 0.74, r * 0.74);
+    constexpr int TEETH = 8;
+    for (int i = 0; i < TEETH; i++){
+        QPainterPath tooth;
+        tooth.addRoundedRect(QRectF(-r * 0.19, -r, r * 0.38, r * 0.5), r * 0.08, r * 0.08);
+        QTransform turn;
+        turn.translate(c.x(), c.y());
+        turn.rotate(360.0 * i / TEETH);
+        body = body.united(turn.map(tooth));
+    }
+    QPainterPath hole;
+    hole.addEllipse(c, r * 0.32, r * 0.32);
+    body = body.subtracted(hole);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(color);
+    painter.drawPath(body);
 }
 
-//  The button that goes back to the overview of the installations: left of the
-//  one that minimizes, four small squares in it (the miniatures).
+//  "Settings" in the top right corner of the games and the programs of a window
+//  of its own: a cogwheel and the word, so that it is plain what it is. Not a
+//  place for the keyboard to stop at, so that the order of the pages stays what
+//  it was.
+void Canvas::paint_settings_button(QPainter& painter){
+    constexpr double HEIGHT = 56;
+    const double width = settings_button_width();
+    const QRectF rect(DW - 36 - width, 30, width, HEIGHT);
+    const bool hover = hovered("corner-settings");
+    painter.setOpacity(1.0);
+    panel(painter, rect, 16, white(hover ? 0.10 : 0.0), white(hover ? 0.55 : 0.26), 1.8);
+    const QColor color = white(hover ? 0.95 : 0.75);
+    draw_gear(painter, QPointF(rect.left() + 20 + 14, rect.center().y()), 14, color);
+    draw_text_cy(painter, T("Settings"), rect.left() + 20 + 28 + 12, rect.center().y() + 1, ui_font(24, 600), color);
+    add_hit("corner-settings", rect, true, false);
+}
+
+//  The button that goes back to the overview of the installations: in the top
+//  right corner (left of "Settings"), four small squares in it (the miniatures).
 void Canvas::paint_overview_button(QPainter& painter){
     constexpr double SIZE = 56;
-    const QRectF rect(DW - 36 - SIZE - 14 - SIZE, 30, SIZE, SIZE);
+    const QRectF rect(square_button_right() - SIZE, 30, SIZE, SIZE);
     const bool hover = hovered("instances");
     painter.setOpacity(1.0);
     panel(painter, rect, 16, white(hover ? 0.10 : 0.0), white(hover ? 0.55 : 0.26), 1.8);
@@ -12186,11 +12233,11 @@ void Canvas::paint_overview_button(QPainter& painter){
     add_hit("instances", rect, true, false);
 }
 
-//  The overview's own window: a button that closes it, left of the one that
-//  minimizes. (The installations keep running.)
+//  The overview's own window: a button that closes it, in the top right
+//  corner. (The installations keep running.)
 void Canvas::paint_close_button(QPainter& painter){
     constexpr double SIZE = 56;
-    const QRectF rect(DW - 36 - SIZE - 14 - SIZE, 30, SIZE, SIZE);
+    const QRectF rect(square_button_right() - SIZE, 30, SIZE, SIZE);
     const bool hover = hovered("close-overview");
     painter.setOpacity(1.0);
     panel(painter, rect, 16, white(hover ? 0.10 : 0.0), white(hover ? 0.55 : 0.26), 1.8);
@@ -13057,8 +13104,8 @@ void check_overview(Checker& checker, const QString& folder){
         "only an installation that is stopped can be removed: not number 1, not one that runs, not one that starts"
     );
     checker.check(
-        hub.can_minimize() && hub.has_hit("minimize") && hub.has_hit("close-overview") && !hub.has_hit("instances"),
-        "the overview has the buttons that minimize and close it, and none that goes back to itself"
+        hub.can_minimize() && !hub.has_hit("minimize") && hub.has_hit("close-overview") && !hub.has_hit("instances") && !hub.has_hit("corner-settings"),
+        "the overview has the button that closes it, and none that goes back to itself, minimizes it or opens the settings"
     );
     checker.check(has_content(hub.picture()), "the overview is drawn");
     save(hub, folder, "setup-70-installations");
@@ -13173,8 +13220,8 @@ void check_overview(Checker& checker, const QString& folder){
     checker.check(hub.minimize_requests() == 3, "and steps aside when it runs (its setup is on the screen)");
 
     //  The keyboard: Tab to the next miniature, Enter opens it.
-    hub.click("minimize");
-    checker.check(hub.minimize_requests() == 4, "the button minimizes the overview");
+    hub.press_key(Qt::Key_M, Qt::ControlModifier, "m");
+    checker.check(hub.minimize_requests() == 4, "Ctrl+M minimizes the overview");
     fake->opened.clear();
     hub.set_focus_id("inst:1");
     hub.press_key(Qt::Key_Tab);
@@ -13973,7 +14020,8 @@ int run_setup_test(QApplication& application, const QString& folder){
         checker.check(skip_canvas.finished() && skip_canvas.result().game == skipping.games[3].name, "the game that is picked is the answer");
     }
 
-    //  ---- Minimize: a window of its own has no title bar, so it has a button
+    //  ---- A window of its own: Ctrl+M minimizes it (no dash in the corner),
+    //  and the games and the programs have "Settings" in the top right corner
     {
         SetupRequest minimizing;
         minimizing.ask_board = true;
@@ -13985,19 +14033,25 @@ int run_setup_test(QApplication& application, const QString& folder){
         mini.show();
         mini.wait(2.0);
         checker.check(mini.can_minimize(), "the full screen of the setup can be minimized");
-        checker.check(mini.has_hit("minimize") && mini.hit_enabled("minimize"), "and has a button for it in the top right corner");
+        checker.check(!mini.has_hit("minimize"), "there is no button with a dash for it");
+        checker.check(!mini.has_hit("corner-settings"), "nor 'Settings' in a question of the setup");
         const QString page_before = mini.page_name();
-        checker.check(mini.click("minimize") && mini.minimize_requests() == 1, "the button asks for the window to be minimized");
+        mini.press_key(Qt::Key_M, Qt::ControlModifier, "m");
+        checker.check(mini.minimize_requests() == 1, "Ctrl+M minimizes it");
         mini.wait(0.3);
         checker.check(!mini.finished() && mini.page_name() == page_before, "and leaves the screen as it was");
-        mini.press_key(Qt::Key_M, Qt::ControlModifier, "m");
-        checker.check(mini.minimize_requests() == 2, "Ctrl+M minimizes too");
         mini.press_key(Qt::Key_M, Qt::NoModifier, "m");
-        checker.check(mini.minimize_requests() == 2, "the letter M alone does not");
-        save_preview(mini, folder, "preview-minimize");
+        checker.check(mini.minimize_requests() == 1, "the letter M alone does not");
         mini.click("skip");
         mini.wait(2.5);
-        checker.check(mini.page_name() == "games" && mini.has_hit("minimize"), "the next screen has the button too");
+        checker.check(mini.page_name() == "games" && mini.has_hit("corner-settings") && mini.hit_enabled("corner-settings"),
+            "the games have 'Settings' in the top right corner");
+        checker.check(mini.buttons_left() <= DW - 36 - mini.settings_button_width() + 0.5, "what is in the corner begins left of it");
+        save_preview(mini, folder, "preview-corner-settings");
+        checker.check(mini.click("corner-settings"), "'Settings' can be pressed");
+        mini.wait(0.3);
+        checker.check(mini.finished() && mini.result().open_settings && mini.result().game.isEmpty(),
+            "it ends the setup, and the main window opens its settings");
     }
 
     //  ---- The installations: the overview, and the way back to it
@@ -14812,7 +14866,7 @@ int run_setup_test(QApplication& application, const QString& folder){
             const QString state = wide.page_state();
             const qsizetype at = state.indexOf(";badge=");
             const int badge_right = at < 0 ? 100000 : state.mid(at + 7).section(';', 0, 0).toInt();
-            checker.check(wide.has_hit("minimize") && badge_right <= (int)wide.buttons_left() - 20,
+            checker.check(wide.has_hit("corner-settings") && badge_right <= (int)wide.buttons_left() - 20,
                 "the badge with the game's name is left of the buttons in the corner (" + QString::number(badge_right) + " and " + QString::number((int)wide.buttons_left()) + ")");
         }
 
@@ -14820,7 +14874,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         wide.click("video-full");
         wide.wait(0.8);
         checker.check(wide.page_state().contains(";full=yes;") && wide.has_hit("video-exit"), "the button puts the picture over the whole screen, with a way out");
-        checker.check(!wide.has_hit("minimize") && !wide.has_hit("instances"), "the buttons in the corner are not over the way out");
+        checker.check(!wide.has_hit("corner-settings") && !wide.has_hit("instances"), "the buttons in the corner are not over the way out");
         //  What is over the picture goes when the mouse does not move, and comes back with it.
         wide.wait(3.5);
         checker.check(!wide.has_hit("video-exit") && wide.cursor_hidden(), "nobody moves the mouse: the way out and the rest go, and so does the pointer");
@@ -14843,7 +14897,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         wide.press_key(Qt::Key_Escape);
         wide.wait(0.8);
         checker.check(wide.page_name() == "programs" && wide.page_state().contains(";full=no;") && wide.has_hit("prog:9"), "Escape brings the page back");
-        checker.check(wide.has_hit("minimize") && !wide.cursor_hidden(), "the buttons in the corner and the pointer are back");
+        checker.check(wide.has_hit("corner-settings") && !wide.cursor_hidden(), "the buttons in the corner and the pointer are back");
         wide.press_key(Qt::Key_F11);
         wide.wait(0.8);
         checker.check(wide.page_state().contains(";full=yes;"), "F11 does the same as the button");
@@ -15368,7 +15422,8 @@ int run_setup_test(QApplication& application, const QString& folder){
         window_screen.wait(2.5);
 
         //  The main window has a title bar of its own: no button for it here.
-        checker.check(!window_screen.can_minimize() && !window_screen.has_hit("minimize"), "the main window's screen has no minimize button (its title bar has one)");
+        checker.check(!window_screen.can_minimize() && !window_screen.has_hit("minimize") && !window_screen.has_hit("corner-settings"),
+            "the main window's screen has no buttons in the corner (its title bar has minimize, its top bar Settings)");
 
         //  The games: no end, no "Choose later", the buttons of the top bar.
         checker.check(window_screen.page_name() == "games" && !window_screen.finished(), "as the window's screen it starts on the games");
