@@ -2893,5 +2893,18 @@
  "<b>Press (ms):</b>": "<b>Druk (ms):</b>",
  "<b>Wait after placing (ms):</b><br>While both cards are shown and inked.": "<b>Wachten na het leggen (ms):</b><br>Terwijl beide kaarten getoond en geïnkt worden.",
  "Turns": "Beurten",
- "Passes": "Gepast"
+ "Passes": "Gepast",
+ "Pokémon Ultra Sun and Ultra Moon": "Pokémon Ultra Sun en Ultra Moon",
+ "<b>Wait for the title (ms):</b><br>After the reset.": "<b>Wachten op het titelscherm (ms):</b><br>Na de reset.",
+ "<b>A to the game:</b><br>How many presses of A from the title until the player stands in the world.": "<b>A naar het spel:</b><br>Hoe vaak A vanaf het titelscherm tot de speler in de wereld staat.",
+ "<b>Wait after each of those (ms):</b>": "<b>Wachten na elke druk (ms):</b>",
+ "<b>A to the battle:</b><br>How many presses of A at the Pokémon until its battle starts.": "<b>A naar het gevecht:</b><br>Hoe vaak A bij de Pokémon tot zijn gevecht begint.",
+ "<b>Battles to learn the normal time:</b>": "<b>Gevechten om de normale tijd te leren:</b>",
+ "<b>Margin (ms):</b><br>How much longer than the normal time is a shiny. The sparkle takes about a second and a half.": "<b>Marge (ms):</b><br>Hoeveel langer dan de normale tijd een shiny duurt. De glinstering duurt ongeveer anderhalve seconde.",
+ "<b>Resets:</b><br>At most this many (0: until a shiny).": "<b>Resets:</b><br>Hoogstens zoveel (0: tot een shiny).",
+ "<b>Trades:</b><br>How many Pokémon to give away (a box has 30).": "<b>Ruilen:</b><br>Hoeveel Pokémon er weggegeven worden (een box heeft er 30).",
+ "<b>First place in the box:</b><br>1 to 30, row by row.": "<b>Eerste plek in de box:</b><br>1 tot 30, rij voor rij.",
+ "<b>Wonder Trade on the lower screen, x:</b><br>In its pixels, 0 to 319.": "<b>Wonder Trade op het onderste scherm, x:</b><br>In zijn pixels, 0 tot 319.",
+ "<b>Wonder Trade on the lower screen, y:</b><br>0 to 239.": "<b>Wonder Trade op het onderste scherm, y:</b><br>0 tot 239.",
+ "<b>Wait for the trade (ms):</b><br>For a partner and the trade itself.": "<b>Wachten op de ruil (ms):</b><br>Op een partner en de ruil zelf."
 }

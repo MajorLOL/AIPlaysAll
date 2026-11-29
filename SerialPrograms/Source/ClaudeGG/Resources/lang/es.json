@@ -2894,5 +2894,18 @@
  "<b>Press (ms):</b>": "<b>Pulsación (ms):</b>",
  "<b>Wait after placing (ms):</b><br>While both cards are shown and inked.": "<b>Espera tras colocar (ms):</b><br>Mientras se muestran y entintan las dos cartas.",
  "Turns": "Turnos",
- "Passes": "Pases"
+ "Passes": "Pases",
+ "Pokémon Ultra Sun and Ultra Moon": "Pokémon Ultrasol y Ultraluna",
+ "<b>Wait for the title (ms):</b><br>After the reset.": "<b>Esperar la pantalla de título (ms):</b><br>Después del reinicio.",
+ "<b>A to the game:</b><br>How many presses of A from the title until the player stands in the world.": "<b>A hasta el juego:</b><br>Cuántas veces A desde el título hasta que el jugador está en el mundo.",
+ "<b>Wait after each of those (ms):</b>": "<b>Esperar después de cada una (ms):</b>",
+ "<b>A to the battle:</b><br>How many presses of A at the Pokémon until its battle starts.": "<b>A hasta el combate:</b><br>Cuántas veces A ante el Pokémon hasta que empieza su combate.",
+ "<b>Battles to learn the normal time:</b>": "<b>Combates para aprender el tiempo normal:</b>",
+ "<b>Margin (ms):</b><br>How much longer than the normal time is a shiny. The sparkle takes about a second and a half.": "<b>Margen (ms):</b><br>Cuánto más que el tiempo normal tarda un shiny. El destello dura alrededor de un segundo y medio.",
+ "<b>Resets:</b><br>At most this many (0: until a shiny).": "<b>Reinicios:</b><br>Como mucho tantos (0: hasta un shiny).",
+ "<b>Trades:</b><br>How many Pokémon to give away (a box has 30).": "<b>Intercambios:</b><br>Cuántos Pokémon regalar (una caja tiene 30).",
+ "<b>First place in the box:</b><br>1 to 30, row by row.": "<b>Primer lugar en la caja:</b><br>1 a 30, fila por fila.",
+ "<b>Wonder Trade on the lower screen, x:</b><br>In its pixels, 0 to 319.": "<b>Intercambio Prodigioso en la pantalla inferior, x:</b><br>En sus píxeles, 0 a 319.",
+ "<b>Wonder Trade on the lower screen, y:</b><br>0 to 239.": "<b>Intercambio Prodigioso en la pantalla inferior, y:</b><br>0 a 239.",
+ "<b>Wait for the trade (ms):</b><br>For a partner and the trade itself.": "<b>Esperar el intercambio (ms):</b><br>A un compañero y el intercambio mismo."
 }

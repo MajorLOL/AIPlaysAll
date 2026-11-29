@@ -2894,5 +2894,18 @@
  "<b>Press (ms):</b>": "<b>Appui (ms) :</b>",
  "<b>Wait after placing (ms):</b><br>While both cards are shown and inked.": "<b>Attente après la pose (ms) :</b><br>Pendant que les deux cartes sont montrées et encrées.",
  "Turns": "Tours",
- "Passes": "Passes"
+ "Passes": "Passes",
+ "Pokémon Ultra Sun and Ultra Moon": "Pokémon Ultra-Soleil et Ultra-Lune",
+ "<b>Wait for the title (ms):</b><br>After the reset.": "<b>Attendre l'écran titre (ms) :</b><br>Après la réinitialisation.",
+ "<b>A to the game:</b><br>How many presses of A from the title until the player stands in the world.": "<b>A jusqu'au jeu :</b><br>Combien d'appuis sur A depuis l'écran titre jusqu'à ce que le joueur soit dans le monde.",
+ "<b>Wait after each of those (ms):</b>": "<b>Attente après chacun (ms) :</b>",
+ "<b>A to the battle:</b><br>How many presses of A at the Pokémon until its battle starts.": "<b>A jusqu'au combat :</b><br>Combien d'appuis sur A devant le Pokémon jusqu'au début de son combat.",
+ "<b>Battles to learn the normal time:</b>": "<b>Combats pour apprendre le temps normal :</b>",
+ "<b>Margin (ms):</b><br>How much longer than the normal time is a shiny. The sparkle takes about a second and a half.": "<b>Marge (ms) :</b><br>Combien de temps de plus qu'un combat normal prend un shiny. L'étincelle dure environ une seconde et demie.",
+ "<b>Resets:</b><br>At most this many (0: until a shiny).": "<b>Réinitialisations :</b><br>Au plus autant (0 : jusqu'à un shiny).",
+ "<b>Trades:</b><br>How many Pokémon to give away (a box has 30).": "<b>Échanges :</b><br>Combien de Pokémon donner (une boîte en contient 30).",
+ "<b>First place in the box:</b><br>1 to 30, row by row.": "<b>Première place dans la boîte :</b><br>1 à 30, rangée par rangée.",
+ "<b>Wonder Trade on the lower screen, x:</b><br>In its pixels, 0 to 319.": "<b>Échange Miracle sur l'écran du bas, x :</b><br>En ses pixels, 0 à 319.",
+ "<b>Wonder Trade on the lower screen, y:</b><br>0 to 239.": "<b>Échange Miracle sur l'écran du bas, y :</b><br>0 à 239.",
+ "<b>Wait for the trade (ms):</b><br>For a partner and the trade itself.": "<b>Attendre l'échange (ms) :</b><br>Pour un partenaire et l'échange lui-même."
 }

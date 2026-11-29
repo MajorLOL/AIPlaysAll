@@ -35,6 +35,7 @@
 #include "Common/Cpp/Options/SimpleIntegerOption.h"
 #include "Common/Cpp/Options/StaticTextOption.h"
 #include "Common/Cpp/Options/TextEditOption.h"
+#include "Common/Cpp/TestRunners/UnitTest.h"
 #include "CommonFramework/Exceptions/OperationFailedException.h"
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/GlobalSettingsPanel.h"
@@ -1010,6 +1011,319 @@ std::unique_ptr<ComputerProgramInstance> PlayProgram_Descriptor::make_instance()
 }
 
 
+//  ---- Pokémon Ultra Sun and Ultra Moon: a shiny hunt by soft resets
+
+//  The lower screen as a small picture, to compare with the battle menu.
+ClaudePlays::ScreenThumb thumb_of(const QImage& picture){
+    if (picture.isNull()){
+        return ClaudePlays::ScreenThumb();
+    }
+    return ClaudePlays::screen_thumb(QImage_to_ImageRGB32(picture));
+}
+
+void press(Pad& pad, CancellableScope& scope, const std::vector<std::string>& buttons, int hold_ms, int wait_ms){
+    PadState state;
+    state.buttons = buttons;
+    pad.hold(scope, state, std::chrono::milliseconds(hold_ms));
+    scope.wait_for(std::chrono::milliseconds(wait_ms));
+}
+
+class UsumShinyReset_Descriptor : public ComputerProgramDescriptor{
+public:
+    UsumShinyReset_Descriptor()
+        : ComputerProgramDescriptor(
+            "ClaudeGG:USUMShinyReset",
+            USUM_LIST_NAME, "Shiny Hunt - Soft Reset",
+            "",
+            "Soft-reset a Pokémon that stands in the world (a legendary, an Ultra Beast, a gift) until it is shiny, "
+            "by the time its battle takes to start.",
+            PanelQualityStanding::EXPERIMENTAL
+        )
+    {}
+    virtual std::unique_ptr<ComputerProgramInstance> make_instance() const override;
+};
+
+class UsumShinyReset : public ComputerProgramInstance{
+public:
+    UsumShinyReset()
+        : SETUP_TEXT(
+            EXPERIMENTAL + NEEDS + " Run \"Connect the 3DS\" (in the list Nintendo 3DS) once first.<br>"
+            "<b>Before you start:</b> save in front of the Pokémon, so that pressing A a few times starts its "
+            "battle. The program resets the game (L + R + START + SELECT), presses A through the title and to "
+            "the Pokémon, and times how long the battle takes until its menu shows on the lower screen. A shiny "
+            "takes longer: it sparkles first. The first battle gives the picture of the menu; the next few are "
+            "the normal time. When a battle takes the margin longer, the program stops there and saves a "
+            "picture: see for yourself, and catch it.<br>"
+            "The idea of ShinyHunterUSUM (no code of it). The 3DS gives no sound over the network, so the time "
+            "is the sign."
+        )
+        , TITLE_MS(
+            "<b>Wait for the title (ms):</b><br>After the reset.",
+            LockMode::LOCK_WHILE_RUNNING,
+            9000, 2000, 60000
+        )
+        , CONTINUE_PRESSES(
+            "<b>A to the game:</b><br>How many presses of A from the title until the player stands in the world.",
+            LockMode::LOCK_WHILE_RUNNING,
+            3, 1, 20
+        )
+        , CONTINUE_MS(
+            "<b>Wait after each of those (ms):</b>",
+            LockMode::LOCK_WHILE_RUNNING,
+            2500, 300, 20000
+        )
+        , TRIGGER_PRESSES(
+            "<b>A to the battle:</b><br>How many presses of A at the Pokémon until its battle starts.",
+            LockMode::LOCK_WHILE_RUNNING,
+            3, 1, 20
+        )
+        , TRIGGER_MS(
+            "<b>Wait after each of those (ms):</b>",
+            LockMode::LOCK_WHILE_RUNNING,
+            1200, 200, 20000
+        )
+        , CALIBRATE(
+            "<b>Battles to learn the normal time:</b>",
+            LockMode::LOCK_WHILE_RUNNING,
+            3, 1, 20
+        )
+        , MARGIN_MS(
+            "<b>Margin (ms):</b><br>How much longer than the normal time is a shiny. The sparkle takes about a "
+            "second and a half.",
+            LockMode::LOCK_WHILE_RUNNING,
+            900, 200, 5000
+        )
+        , RESETS(
+            "<b>Resets:</b><br>At most this many (0: until a shiny).",
+            LockMode::LOCK_WHILE_RUNNING,
+            0, 0, 100000
+        )
+    {
+        PA_ADD_OPTION(SETUP_TEXT);
+        PA_ADD_OPTION(TITLE_MS);
+        PA_ADD_OPTION(CONTINUE_PRESSES);
+        PA_ADD_OPTION(CONTINUE_MS);
+        PA_ADD_OPTION(TRIGGER_PRESSES);
+        PA_ADD_OPTION(TRIGGER_MS);
+        PA_ADD_OPTION(CALIBRATE);
+        PA_ADD_OPTION(MARGIN_MS);
+        PA_ADD_OPTION(RESETS);
+    }
+
+    virtual void program(ProgramEnvironment& env, CancellableScope& scope) override{
+        env.log(PROGRAM_NAME + " build " + PROGRAM_BUILD + " (Ultra Sun and Ultra Moon: Shiny Hunt - Soft Reset, experimental)", COLOR_BLUE);
+        const QString host = console_host();
+        check_host(env.logger(), host);
+        Pad pad(host);
+        if (!pad.valid()){
+            throw UserSetupError(env.logger(), "\"Nintendo 3DS, address\" must be an address like 192.168.1.70, not a name.");
+        }
+        Stream stream(host, 60, false);
+        stream.start();
+        wait_for_pictures(stream, 20000);
+
+        ClaudePlays::ScreenThumb menu;
+        std::vector<int64_t> normal;
+        const uint32_t limit = RESETS;
+        for (uint32_t reset = 0; limit == 0 || reset < limit; reset++){
+            press(pad, scope, {"L", "R", "START", "SELECT"}, 600, (int)(uint32_t)TITLE_MS);
+            for (uint32_t c = 0; c < (uint32_t)CONTINUE_PRESSES; c++){
+                press(pad, scope, {"A"}, 100, (int)(uint32_t)CONTINUE_MS);
+            }
+            for (uint32_t c = 0; c + 1 < (uint32_t)TRIGGER_PRESSES; c++){
+                press(pad, scope, {"A"}, 100, (int)(uint32_t)TRIGGER_MS);
+            }
+            press(pad, scope, {"A"}, 100, 0);
+            QElapsedTimer timer;
+            timer.start();
+
+            if (!menu.valid()){
+                //  The first battle: wait it out, and keep its menu.
+                scope.wait_for(std::chrono::seconds(25));
+                QImage top;
+                QImage bottom;
+                stream.latest(top, bottom);
+                menu = thumb_of(bottom);
+                const std::string file = save_picture(both_screens(top, bottom));
+                env.log("The battle menu is kept from this battle" + (file.empty() ? std::string(".") : " (" + file + ")."), COLOR_BLUE);
+                continue;
+            }
+
+            int64_t elapsed = -1;
+            while (timer.elapsed() < 45000){
+                QImage top;
+                QImage bottom;
+                const uint64_t count = stream.latest(top, bottom);
+                const ClaudePlays::ScreenThumb now = thumb_of(bottom);
+                if (now.valid() && ClaudePlays::thumb_difference(now, menu) <= 0.08){
+                    elapsed = timer.elapsed();
+                    break;
+                }
+                (void)stream.wait_newer(count, 200);
+            }
+            if (elapsed < 0){
+                env.log("Reset " + std::to_string(reset + 1) + ": the battle menu did not show in 45 seconds.", COLOR_ORANGE);
+                continue;
+            }
+            if (normal.size() < (size_t)(uint32_t)CALIBRATE){
+                normal.push_back(elapsed);
+                env.log("Reset " + std::to_string(reset + 1) + ": " + std::to_string(elapsed) + " ms (learning the normal time).", COLOR_BLUE);
+                continue;
+            }
+            const bool shiny = shiny_by_timing(normal, elapsed, (int64_t)(uint32_t)MARGIN_MS);
+            env.log(
+                "Reset " + std::to_string(reset + 1) + ": " + std::to_string(elapsed) + " ms, normal " +
+                std::to_string(median_ms(normal)) + " ms" + (shiny ? ": longer, a shiny?" : "."),
+                shiny ? COLOR_GREEN : COLOR_BLUE
+            );
+            if (shiny){
+                QImage top;
+                QImage bottom;
+                stream.latest(top, bottom);
+                const std::string file = save_picture(both_screens(top, bottom));
+                env.log("Stopped in the battle. Picture: " + file, COLOR_GREEN);
+                stream.stop();
+                return;
+            }
+        }
+        stream.stop();
+        env.log("The resets are over, without a shiny.", COLOR_ORANGE);
+    }
+
+private:
+    StaticTextOption SETUP_TEXT;
+    SimpleIntegerOption<uint32_t> TITLE_MS;
+    SimpleIntegerOption<uint32_t> CONTINUE_PRESSES;
+    SimpleIntegerOption<uint32_t> CONTINUE_MS;
+    SimpleIntegerOption<uint32_t> TRIGGER_PRESSES;
+    SimpleIntegerOption<uint32_t> TRIGGER_MS;
+    SimpleIntegerOption<uint32_t> CALIBRATE;
+    SimpleIntegerOption<uint32_t> MARGIN_MS;
+    SimpleIntegerOption<uint32_t> RESETS;
+};
+
+std::unique_ptr<ComputerProgramInstance> UsumShinyReset_Descriptor::make_instance() const{
+    return std::make_unique<UsumShinyReset>();
+}
+
+
+//  ---- Pokémon Ultra Sun and Ultra Moon: giving Pokémon away by Wonder Trade
+
+class UsumWonderTrade_Descriptor : public ComputerProgramDescriptor{
+public:
+    UsumWonderTrade_Descriptor()
+        : ComputerProgramDescriptor(
+            "ClaudeGG:USUMWonderTrade",
+            USUM_LIST_NAME, "Give away by Wonder Trade",
+            "",
+            "Give the Pokémon of a box away one after the other by Wonder Trade in the Festival Plaza.",
+            PanelQualityStanding::EXPERIMENTAL
+        )
+    {}
+    virtual std::unique_ptr<ComputerProgramInstance> make_instance() const override;
+};
+
+class UsumWonderTrade : public ComputerProgramInstance{
+public:
+    UsumWonderTrade()
+        : SETUP_TEXT(
+            EXPERIMENTAL + NEEDS + " Run \"Connect the 3DS\" once first.<br>"
+            "<b>Before you start:</b> be online in the Festival Plaza, with the Pokémon to give away in one box, "
+            "from its first place on. For each trade the program touches Wonder Trade on the lower screen, "
+            "answers yes, picks the next Pokémon of the box and confirms it, and waits for the trade. Ledybot "
+            "gave away on the GTS by reading the game's memory; this program uses the screen and the touch only, "
+            "so it uses Wonder Trade, where no search is needed."
+        )
+        , TRADES(
+            "<b>Trades:</b><br>How many Pokémon to give away (a box has 30).",
+            LockMode::LOCK_WHILE_RUNNING,
+            30, 1, 30
+        )
+        , FIRST_PLACE(
+            "<b>First place in the box:</b><br>1 to 30, row by row.",
+            LockMode::LOCK_WHILE_RUNNING,
+            1, 1, 30
+        )
+        , TOUCH_X(
+            "<b>Wonder Trade on the lower screen, x:</b><br>In its pixels, 0 to 319.",
+            LockMode::LOCK_WHILE_RUNNING,
+            160, 0, 319
+        )
+        , TOUCH_Y(
+            "<b>Wonder Trade on the lower screen, y:</b><br>0 to 239.",
+            LockMode::LOCK_WHILE_RUNNING,
+            150, 0, 239
+        )
+        , WAIT_MS(
+            "<b>Wait for the trade (ms):</b><br>For a partner and the trade itself.",
+            LockMode::LOCK_WHILE_RUNNING,
+            90000, 10000, 600000
+        )
+    {
+        PA_ADD_OPTION(SETUP_TEXT);
+        PA_ADD_OPTION(TRADES);
+        PA_ADD_OPTION(FIRST_PLACE);
+        PA_ADD_OPTION(TOUCH_X);
+        PA_ADD_OPTION(TOUCH_Y);
+        PA_ADD_OPTION(WAIT_MS);
+    }
+
+    virtual void program(ProgramEnvironment& env, CancellableScope& scope) override{
+        env.log(PROGRAM_NAME + " build " + PROGRAM_BUILD + " (Ultra Sun and Ultra Moon: Give away by Wonder Trade, experimental)", COLOR_BLUE);
+        const QString host = console_host();
+        check_host(env.logger(), host);
+        Pad pad(host);
+        if (!pad.valid()){
+            throw UserSetupError(env.logger(), "\"Nintendo 3DS, address\" must be an address like 192.168.1.70, not a name.");
+        }
+        const uint32_t trades = TRADES;
+        for (uint32_t trade = 0; trade < trades; trade++){
+            const uint32_t place = (uint32_t)FIRST_PLACE - 1 + trade;
+            if (place >= 30){
+                env.log("The end of the box: stopped.", COLOR_BLUE);
+                break;
+            }
+            env.log("Trade " + std::to_string(trade + 1) + ": place " + std::to_string(place + 1) + " of the box.", COLOR_BLUE);
+            PadState touch;
+            touch.touch_x = (int)(uint32_t)TOUCH_X;
+            touch.touch_y = (int)(uint32_t)TOUCH_Y;
+            pad.hold(scope, touch, std::chrono::milliseconds(150));
+            scope.wait_for(std::chrono::milliseconds(1500));
+            press(pad, scope, {"A"}, 100, 2500);
+            //  The box opens at its first place: to the Pokémon, row by row.
+            for (uint32_t c = 0; c < place % 6; c++){
+                press(pad, scope, {"RIGHT"}, 80, 250);
+            }
+            for (uint32_t c = 0; c < place / 6; c++){
+                press(pad, scope, {"DOWN"}, 80, 250);
+            }
+            press(pad, scope, {"A"}, 100, 1200);
+            press(pad, scope, {"A"}, 100, 1200);
+            press(pad, scope, {"A"}, 100, 1500);
+            scope.wait_for(std::chrono::milliseconds((uint32_t)WAIT_MS));
+            //  What is said after the trade.
+            for (int c = 0; c < 10; c++){
+                press(pad, scope, {"B"}, 100, 800);
+            }
+        }
+        env.log("The trades are over.", COLOR_BLUE);
+    }
+
+private:
+    StaticTextOption SETUP_TEXT;
+    SimpleIntegerOption<uint32_t> TRADES;
+    SimpleIntegerOption<uint32_t> FIRST_PLACE;
+    SimpleIntegerOption<uint32_t> TOUCH_X;
+    SimpleIntegerOption<uint32_t> TOUCH_Y;
+    SimpleIntegerOption<uint32_t> WAIT_MS;
+};
+
+std::unique_ptr<ComputerProgramInstance> UsumWonderTrade_Descriptor::make_instance() const{
+    return std::make_unique<UsumWonderTrade>();
+}
+
+
+
 }   //  namespace
 
 
@@ -1030,6 +1344,78 @@ std::vector<PanelEntry> ThreeDSList::make_panels() const{
 
 size_t program_count(){
     return 2;
+}
+
+
+
+//  ---- Pokémon Ultra Sun and Ultra Moon
+
+const char* const USUM_LIST_NAME = "Pokémon Ultra Sun and Ultra Moon";
+
+int64_t median_ms(std::vector<int64_t> times){
+    if (times.empty()){
+        return 0;
+    }
+    std::sort(times.begin(), times.end());
+    const size_t middle = times.size() / 2;
+    return times.size() % 2 == 1 ? times[middle] : (times[middle - 1] + times[middle]) / 2;
+}
+
+bool shiny_by_timing(const std::vector<int64_t>& normal, int64_t ms, int64_t margin_ms){
+    return !normal.empty() && ms >= median_ms(normal) + margin_ms;
+}
+
+UsumList::UsumList()
+    : PanelListDescriptor(USUM_LIST_NAME)
+{
+    m_icon = QImage_to_ImageRGB32(make_game_card(USUM_LIST_NAME, qRgb(0xe0, 0x7a, 0x1c)));
+}
+
+std::vector<PanelEntry> UsumList::make_panels() const{
+    std::vector<PanelEntry> ret;
+    ret.emplace_back("---- Ultra Sun and Ultra Moon on the 3DS (experimental) ----");
+    ret.emplace_back(std::make_unique<UsumShinyReset_Descriptor>());
+    ret.emplace_back(std::make_unique<UsumWonderTrade_Descriptor>());
+    return ret;
+}
+
+size_t usum_program_count(){
+    return 2;
+}
+
+
+namespace{
+
+class Test_ThreeDS_Timing : public UnitTest{
+public:
+    Test_ThreeDS_Timing()
+        : UnitTest("ClaudeGG::ThreeDS - a shiny by the time its battle takes")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        std::string failures;
+        auto check = [&](bool ok, const std::string& what){
+            if (!ok){
+                failures += what + "\n";
+            }
+        };
+        check(median_ms({}) == 0, "no times, no median");
+        check(median_ms({300, 100, 200}) == 200, "the median of three");
+        check(median_ms({100, 200, 300, 400}) == 250, "the median of four");
+        const std::vector<int64_t> normal{8000, 8100, 7900};
+        check(!shiny_by_timing(normal, 8500, 900), "a little longer is not a shiny");
+        check(shiny_by_timing(normal, 9500, 900), "a second and a half longer is");
+        check(!shiny_by_timing({}, 99999, 900), "without the normal time, nothing is a shiny");
+        if (failures.empty()){
+            return true;
+        }
+        return failures;
+    }
+};
+
+}
+
+void add_tests_ThreeDS(UnitTestDatabase& database){
+    database.add<Test_ThreeDS_Timing>();
 }
 
 

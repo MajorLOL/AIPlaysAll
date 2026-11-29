@@ -34,6 +34,7 @@
 #include <vector>
 #include <QByteArray>
 #include <QImage>
+#include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 #include "CommonFramework/Panels/PanelList.h"
 
 namespace PokemonAutomation{
@@ -67,6 +68,30 @@ protected:
 
 //  How many programs the list has (for the test).
 size_t program_count();
+
+
+//  Pokémon Ultra Sun and Ultra Moon on the 3DS, a list of its own (shown for
+//  the 3DS only): a shiny hunt by soft resets, timed by when the battle menu
+//  shows on the lower screen (a shiny sparkles first), and giving Pokémon
+//  away by Wonder Trade.
+extern const char* const USUM_LIST_NAME;
+
+class UsumList : public PanelListDescriptor{
+public:
+    UsumList();
+
+protected:
+    virtual std::vector<PanelEntry> make_panels() const override;
+};
+
+size_t usum_program_count();
+
+//  The median of the times, in milliseconds (0 for none).
+int64_t median_ms(std::vector<int64_t> times);
+//  A shiny: its battle takes "margin_ms" or more longer than the normal ones.
+bool shiny_by_timing(const std::vector<int64_t>& normal, int64_t ms, int64_t margin_ms);
+
+void add_tests_ThreeDS(UnitTestDatabase& database);
 
 
 //  What is held on the 3DS, as InputRedirection takes it.
