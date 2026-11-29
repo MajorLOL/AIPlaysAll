@@ -3,7 +3,8 @@
  *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  Pokemon GO has a list of its own (ClaudeGG_PokemonGo.h). Every other game
+ *  Pokemon GO has a list of its own (ClaudeGG_PokemonGo.h), with Claude Plays
+ *  of this file in it (make_pokemon_go_claude_plays). Every other game
  *  on the Android phone is in the list "Android games": the same Raspberry Pi
  *  with the agent of Mobile/agent (MobileAgent of ClaudeGG_Mobile.h) gives the
  *  screen and takes the touches, swipes and keys, and Claude plays toward a
@@ -20,6 +21,7 @@
 #define PokemonAutomation_ClaudeGG_Android_H
 
 #include <stddef.h>
+#include <memory>
 #include "CommonFramework/Panels/PanelList.h"
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 
@@ -43,6 +45,9 @@ protected:
 
 //  How many programs the list has (for the test).
 size_t android_program_count();
+
+//  Claude Plays for Pokemon GO: the same program, for the list of Pokemon GO.
+std::unique_ptr<PanelDescriptor> make_pokemon_go_claude_plays();
 
 //  The point of the phone's screen ("screen_width" x "screen_height", as it
 //  stands now) for (x, y) of a picture of "width" x "height" of it, kept

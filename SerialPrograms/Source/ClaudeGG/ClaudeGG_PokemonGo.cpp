@@ -32,6 +32,7 @@
 #include "ClaudeGG_PokemonGoFlow.h"
 #include "ClaudeGG_PokemonGoPhone.h"
 #include "ClaudeGG_PokemonGoText.h"
+#include "ClaudeGG_Android.h"
 
 namespace PokemonAutomation{
 namespace ClaudeGG{
@@ -1165,6 +1166,8 @@ std::vector<PanelEntry> PokemonGoList::make_panels() const{
     for (const Preset& preset : PRESETS){
         ret.emplace_back(std::make_unique<GoProgram_Descriptor>(preset));
     }
+    //  Claude plays the game toward a goal (ClaudeGG_Android.cpp).
+    ret.emplace_back(Android::make_pokemon_go_claude_plays());
     return ret;
 }
 
