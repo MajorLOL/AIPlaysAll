@@ -18,6 +18,7 @@
 #include "Programs/ShinyHunting/PokemonRSE_LegendaryRunAway-Emerald.h"
 #include "Programs/ShinyHunting/PokemonRSE_ShinyHunt-Deoxys.h"
 #include "Programs/ShinyHunting/PokemonRSE_ShinyHunt-Mew.h"
+#include "Programs/ShinyHunting/PokemonRSE_ShinyHunt-Wild.h"
 #include "Programs/ShinyHunting/PokemonRSE_StarterReset.h"
 
 #include "Programs/TestPrograms/PokemonRSE_SoundListener.h"
@@ -56,6 +57,10 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     ret.emplace_back(make_SingleSwitchProgram<LegendaryRunAwayEmerald>());
     ret.emplace_back(make_SingleSwitchProgram<ShinyHuntDeoxys>());
     ret.emplace_back(make_SingleSwitchProgram<ShinyHuntMew>());
+
+    //  ClaudeGG: wild Pokémon where the player stands (turning in place or fishing).
+    ret.emplace_back("---- Shiny Hunting (wild) ----");
+    ret.emplace_back(make_SingleSwitchProgram<ShinyHuntWild>());
     
 
     if (STATIC_GLOBALS.DEVELOPER_MODE){

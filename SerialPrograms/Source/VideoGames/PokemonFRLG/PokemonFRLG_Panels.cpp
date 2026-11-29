@@ -28,6 +28,7 @@
 #include "Programs/ShinyHunting/PokemonFRLG_PrizeCornerReset.h"
 #include "Programs/ShinyHunting/PokemonFRLG_ShinyHunt-Fishing.h"
 #include "Programs/ShinyHunting/PokemonFRLG_ShinyHunt-Overworld.h"
+#include "Programs/ShinyHunting/PokemonFRLG_ShinyHunt-SweetScent.h"
 
 #include "Programs/RngManipulation/PokemonFRLG_RngHelper.h"
 #include "Programs/RngManipulation/PokemonFRLG_SidHelper.h"
@@ -99,6 +100,8 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     ret.emplace_back(make_SingleSwitchProgram<LegendaryRunAway>());
     ret.emplace_back(make_SingleSwitchProgram<ShinyHuntFishing>());
     ret.emplace_back(make_SingleSwitchProgram<ShinyHuntOverworld>());
+    //  ClaudeGG: without walking, by Sweet Scent or turning in place (also in the Safari Zone).
+    ret.emplace_back(make_SingleSwitchProgram<ShinyHuntSweetScent>());
     ret.emplace_back(make_SingleSwitchProgram<PrizeCornerReset>());
 
     ret.emplace_back("---- RNG Manipulation  ----");
