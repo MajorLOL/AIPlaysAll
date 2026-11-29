@@ -399,7 +399,7 @@ QString imager_script(const QString& imager, const QString& url, const QString& 
         "# Claude GG: Raspberry Pi Imager writes the SD card; what its console shows goes to a file every second.\r\n"
         "$log = %1\r\n"
         "try {\r\n"
-        "  $p = Start-Process -FilePath %2 -ArgumentList '--cli', %3, %4 -NoNewWindow -PassThru -ErrorAction Stop\r\n"
+        "  $p = Start-Process -FilePath %2 -ArgumentList '--cli', '--disable-eject', %3, %4 -NoNewWindow -PassThru -ErrorAction Stop\r\n"
         "} catch {\r\n"
         "  Set-Content -Path $log -Value $_.Exception.Message -Encoding UTF8\r\n"
         "  exit 1\r\n"
@@ -430,6 +430,23 @@ QString imager_script(const QString& imager, const QString& url, const QString& 
         "}\r\n"
         "$p.WaitForExit()\r\n"
         "Save-Screen\r\n"
+        "# The card comes back by itself: Windows looks at the disks again, and the boot partition (the first) gets a drive letter\r\n"
+        "# when it has none.  Claude GG then writes its settings there; without a letter it asks to take the card out and in.\r\n"
+        "if ($p.ExitCode -eq 0 -and %4 -match 'PhysicalDrive(\\d+)$') {\r\n"
+        "  $n = [int]$Matches[1]\r\n"
+        "  for ($i = 0; $i -lt 15; $i++) {\r\n"
+        "    try {\r\n"
+        "      Update-HostStorageCache -ErrorAction SilentlyContinue\r\n"
+        "      if ((Get-Disk -Number $n -ErrorAction Stop).IsOffline) { Set-Disk -Number $n -IsOffline $false -ErrorAction SilentlyContinue }\r\n"
+        "      $part = Get-Partition -DiskNumber $n -ErrorAction Stop | Where-Object { $_.PartitionNumber -eq 1 }\r\n"
+        "      if ($part) {\r\n"
+        "        if (-not $part.DriveLetter -or [int][char]$part.DriveLetter -eq 0) { $part | Add-PartitionAccessPath -AssignDriveLetter -ErrorAction Stop }\r\n"
+        "        break\r\n"
+        "      }\r\n"
+        "    } catch {}\r\n"
+        "    Start-Sleep -Seconds 2\r\n"
+        "  }\r\n"
+        "}\r\n"
         "exit $p.ExitCode\r\n"
     ).arg(quote(log), quote(imager), quote(url), quote(device));
 }
@@ -905,9 +922,9 @@ private:
 #else
         const QString pkexec = QStandardPaths::findExecutable("pkexec");
         if (pkexec.isEmpty()){
-            m_process->start(imager, {"--cli", QString(IMAGE_URL), disk.device});
+            m_process->start(imager, {"--cli", "--disable-eject", QString(IMAGE_URL), disk.device});
         }else{
-            m_process->start(pkexec, {imager, "--cli", QString(IMAGE_URL), disk.device});
+            m_process->start(pkexec, {imager, "--cli", "--disable-eject", QString(IMAGE_URL), disk.device});
         }
 #endif
         connect(m_process, &QProcess::readyRead, this, [this]{
@@ -1113,8 +1130,10 @@ int run_checks(QStringList& report){
     {
         //  Imager on Windows: started in the console of the script (no window of its own), what that console shows goes to the log.
         const QString ps = imager_script("C:\\Imager's\\rpi-imager.exe", "https://example.com/os", "\\\\.\\PhysicalDrive2", "C:\\Temp\\log.txt");
-        check(ps.contains("-FilePath 'C:\\Imager''s\\rpi-imager.exe'") && ps.contains("'--cli', 'https://example.com/os', '\\\\.\\PhysicalDrive2'"),
-              "the script starts Imager with the image and the drive, quoted");
+        check(ps.contains("-FilePath 'C:\\Imager''s\\rpi-imager.exe'") && ps.contains("'--cli', '--disable-eject', 'https://example.com/os', '\\\\.\\PhysicalDrive2'"),
+              "the script starts Imager with the image and the drive, quoted, and Imager does not eject the card");
+        check(ps.contains("Add-PartitionAccessPath -AssignDriveLetter") && ps.contains("'\\\\.\\PhysicalDrive2' -match 'PhysicalDrive(\\d+)$'"),
+              "after writing, the boot partition of that disk gets a drive letter when it has none");
         check(ps.contains("-NoNewWindow") && ps.contains("GetBufferContents") && ps.contains("$log = 'C:\\Temp\\log.txt'") && ps.contains("exit $p.ExitCode"),
               "Imager gets no window of its own, and what its console shows is written to the log");
         check(!ps.contains('\t') && !ps.contains("Invoke-Expression"), "the script runs nothing else");
