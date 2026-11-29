@@ -200,6 +200,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - M `SerialPrograms/Source/CommonFramework/Panels/UI/PanelListWidget.cpp`
 - M `SerialPrograms/Source/CommonFramework/Panels/UI/PanelListWidget.h`
 - M `SerialPrograms/Source/CommonFramework/PersistentSettings.cpp`
+- M `SerialPrograms/Source/CommonFramework/ProgramSession.cpp`
 - M `SerialPrograms/Source/CommonFramework/PersistentSettings.h`
 - M `SerialPrograms/Source/CommonFramework/Recording/StreamHistoryTracker_SaveFrames.cpp`
 - M `SerialPrograms/Source/CommonFramework/Recording/StreamHistoryTracker_SaveFrames.h`

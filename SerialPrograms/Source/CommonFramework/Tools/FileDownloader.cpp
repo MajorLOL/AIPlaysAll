@@ -8,6 +8,7 @@
 #include <QObject>
 #include <QByteArray>
 #include <QEventLoop>
+#include <QTimer>
 #include <QNetworkAccessManager>
 #include <QNetworkRequest>
 #include <QNetworkReply>
@@ -200,6 +201,16 @@ void download_file_to_disk(
 
     // 4. Handle completion and errors
     QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
+
+    //  ClaudeGG: Stop works at once, also while no data comes in (before,
+    //  only the next piece of data checked for it).
+    QTimer cancel_check;
+    QObject::connect(&cancel_check, &QTimer::timeout, [reply, &scope](){
+        if (scope.cancelled() && reply->isRunning()){
+            reply->abort();
+        }
+    });
+    cancel_check.start(200);
     
     // Start the loop. local wait mechanism that pauses execution of the function 
     // while Qt handles the network request. 

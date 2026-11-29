@@ -370,6 +370,12 @@ void ProgramSession::run_program(){
     {
         RunningProgramScope running_scope(*this);
         if (!download_prereqs(*m_scope)){
+            //  ClaudeGG: back to STOPPED. Before, a failed (or stopped)
+            //  download returned here with the state still RUNNING: the
+            //  timer kept going and Stop hung on "Stopping Program...".
+            std::lock_guard<Mutex> lg(m_lock);
+            logger().log("The program did not start: a resource it needs could not be downloaded.", COLOR_RED);
+            set_state(ProgramState::STOPPED);
             return;
         }
         std::unique_ptr<ProgramEnvironment> env = make_env(program_info);
