@@ -30,6 +30,7 @@
 #define PokemonAutomation_ClaudeGG_Embed_H
 
 #include <QString>
+#include <QStringList>
 #include <QtGlobal>
 
 class QApplication;
@@ -90,6 +91,19 @@ bool describe_child_window(quintptr parent, qint64 pid, QSize* child_size, QSize
 //  window (title, class, visible or not, owner, size): for a test to say what an
 //  installation is doing when it has not made its window in the main window.
 QString describe_process_windows(qint64 pid);
+
+//  A probe started with CLAUDEGG_EMBED_PROBE_PAGE=pi-card is the setup on the page of the SD card of the Raspberry Pi.
+//  The test clicks in its first field and types, as a person does (Windows): first with "host" (the main window) in front,
+//  then after another window was. What was in the field and what it became each time.
+struct ProbePageTyping{
+    bool found = false;     //  The page showed its fields.
+    QString field;          //  Where the first field is on the screen ("x y").
+    QString before;
+    QString front;
+    QString after_other;
+    QStringList notes;      //  Where the keyboard went (what Windows sent to which window), when it did not arrive.
+};
+ProbePageTyping type_in_probe_page(qint64 pid, QWidget& host, const QString& picture_path);
 
 //  The probe (what a test starts) and the test.
 int run_embed_probe(QApplication& application);
