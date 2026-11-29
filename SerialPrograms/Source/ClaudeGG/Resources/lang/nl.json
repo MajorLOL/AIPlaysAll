@@ -2875,5 +2875,6 @@
  "<b>A at Pondo:</b><br>How many presses of A it takes to talk, say yes and pay.": "<b>A bij Pondo:</b><br>Hoe vaak A nodig is om te praten, ja te zeggen en te betalen.",
  "<b>Wait after each A (ms):</b>": "<b>Wachten na elke A (ms):</b>",
  "<b>Wait for the pins (ms):</b><br>After the throw.": "<b>Wachten op de kegels (ms):</b><br>Na de worp.",
- "<b>B through the prize (ms):</b><br>How long B is pressed after the pins.": "<b>B door de prijs (ms):</b><br>Hoe lang B na de kegels ingedrukt wordt."
+ "<b>B through the prize (ms):</b><br>How long B is pressed after the pins.": "<b>B door de prijs (ms):</b><br>Hoe lang B na de kegels ingedrukt wordt.",
+ "a phone sends no sound": "een telefoon stuurt geen geluid"
 }

@@ -2876,5 +2876,6 @@
  "<b>A at Pondo:</b><br>How many presses of A it takes to talk, say yes and pay.": "<b>A ante Pondo:</b><br>Cuántas veces hace falta A para hablar, decir que sí y pagar.",
  "<b>Wait after each A (ms):</b>": "<b>Espera tras cada A (ms):</b>",
  "<b>Wait for the pins (ms):</b><br>After the throw.": "<b>Espera de los bolos (ms):</b><br>Tras el lanzamiento.",
- "<b>B through the prize (ms):</b><br>How long B is pressed after the pins.": "<b>B durante el premio (ms):</b><br>Cuánto tiempo se pulsa B tras los bolos."
+ "<b>B through the prize (ms):</b><br>How long B is pressed after the pins.": "<b>B durante el premio (ms):</b><br>Cuánto tiempo se pulsa B tras los bolos.",
+ "a phone sends no sound": "un teléfono no envía sonido"
 }
