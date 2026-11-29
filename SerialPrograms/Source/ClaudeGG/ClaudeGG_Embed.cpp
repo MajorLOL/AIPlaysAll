@@ -432,10 +432,16 @@ void take_keyboard(QWidget* window){
     //  Always, not only when GetFocus() says another window has it: the main window may have given the keyboard to
     //  itself in between without this process seeing it.
     SetLastError(0);
-    if (SetFocus(handle) == nullptr && GetLastError() != 0 && GetFocus() != handle){
-        static int told = 0;
-        if (told++ < 5){
-            global_logger_tagged().log("Embedding: the keyboard could not be taken (error " + std::to_string(GetLastError()) + ").", COLOR_RED);
+    //  With the keyboard joined to the main window's (attach_keyboard_to_parent), SetFocus can answer "no" while the
+    //  keyboard is in this window or in a field in it: only a keyboard that is somewhere else is noted, once, and not as
+    //  an error (typing is tested in CI: --embed-test, --host-test).
+    if (SetFocus(handle) == nullptr && GetLastError() != 0){
+        const DWORD error = GetLastError();
+        const HWND focus = GetFocus();
+        static bool told = false;
+        if (focus != handle && (focus == nullptr || !IsChild(handle, focus)) && !told){
+            told = true;
+            global_logger_tagged().log("Embedding: Windows did not give the keyboard to this installation at once (error " + std::to_string(error) + ").");
         }
     }
 #else
