@@ -133,6 +133,10 @@ public:
     //  A Nintendo 3DS with Luma3DS (InputRedirection) and NTR-HR (the console
     //  "3ds"): its address (see ClaudeGG/ClaudeGG_3DS.h).
     StringOption N3DS_HOST;
+    //  A Nintendo Switch with custom firmware and sys-botbase 3: its address as
+    //  "IP:port" (the port 6000 when there is none), as Pokemon Automation's
+    //  "TCP: sys-botbase" takes it (see ClaudeGG/ClaudeGG_NetConsoles.h).
+    StringOption SYSBOT_HOST;
     ButtonOption OPEN_SETUP_BUTTON;
     BooleanCheckBoxOption ASK_LANGUAGE;
     BooleanCheckBoxOption ASK_SETUP;
