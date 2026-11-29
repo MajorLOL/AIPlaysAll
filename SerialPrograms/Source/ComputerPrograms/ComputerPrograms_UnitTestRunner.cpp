@@ -25,6 +25,7 @@
 #include "Pokemon/AutoStory/Pokemon_AutoStorySelect_Tests.h"
 #include "ClaudeGG/ClaudePlays/ClaudePlays_Sees_Tests.h"
 #include "ClaudeGG/ClaudeGG_FrameReplay.h"
+#include "ClaudeGG/ClaudeGG_LASeedFinder.h"
 #include "ClaudeGG/ClaudeGG_Macro.h"
 #include "ClaudeGG/ClaudeGG_SplatoonPost.h"
 #include "ClaudeGG/ClaudeGG_MoreCheckups.h"
@@ -100,6 +101,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     Pokemon::add_tests_AutoStorySelect(ret);
     ClaudeGG::ClaudePlays::add_tests_Sees(ret);
     ClaudeGG::add_tests_Macro(ret);
+    ClaudeGG::LegendsArceus::add_tests_LASeedFinder(ret);
     ClaudeGG::add_tests_SplatoonPost(ret);
     ClaudeGG::add_tests_MoreCheckups(ret);
     ClaudeGG::Twitch::add_tests_Twitch(ret);

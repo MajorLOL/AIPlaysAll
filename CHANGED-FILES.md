@@ -21,7 +21,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 | `SerialPrograms/Source/NintendoSwitch` | 0 | 2 | 0 |
 | `SerialPrograms/Source/PanelLists.cpp` | 0 | 1 | 0 |
 | `SerialPrograms/Source/PanelLists.h` | 0 | 1 | 0 |
-| `SerialPrograms/Source/ClaudeGG` | 127 | 0 | 0 |
+| `SerialPrograms/Source/ClaudeGG` | 129 | 0 | 0 |
 | `SerialPrograms/Source/PokemonBDSP` | 0 | 2 | 0 |
 | `SerialPrograms/Source/Tests` | 0 | 1 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonFRLG` | 93 | 23 | 0 |
@@ -333,6 +333,8 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/ClaudeGG/ClaudeGG_Intro.h`
 - A `SerialPrograms/Source/ClaudeGG/ClaudeGG_KeyboardState.cpp`
 - A `SerialPrograms/Source/ClaudeGG/ClaudeGG_KeyboardState.h`
+- A `SerialPrograms/Source/ClaudeGG/ClaudeGG_LASeedFinder.cpp`
+- A `SerialPrograms/Source/ClaudeGG/ClaudeGG_LASeedFinder.h`
 - A `SerialPrograms/Source/ClaudeGG/ClaudeGG_Language.cpp`
 - A `SerialPrograms/Source/ClaudeGG/ClaudeGG_Language.h`
 - A `SerialPrograms/Source/ClaudeGG/ClaudeGG_Logo.cpp`

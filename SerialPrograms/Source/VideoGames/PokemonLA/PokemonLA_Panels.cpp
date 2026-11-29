@@ -9,6 +9,7 @@
 #include "Pokemon/Pokemon_Strings.h"
 #include "PokemonLA_Panels.h"
 #include "ClaudeGG/ClaudePlays/ClaudePlays_Program.h"
+#include "ClaudeGG/ClaudeGG_LASeedFinder.h"
 
 #include "PokemonLA_Settings.h"
 
@@ -79,6 +80,10 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     ret.emplace_back(make_SingleSwitchProgram<ApplyGrits>());
     ret.emplace_back(make_SingleSwitchProgram<PokedexTasksReader>());
     ret.emplace_back(make_SingleSwitchProgram<RamanasCombeeFinder>());
+
+    //  ClaudeGG: the seed of a wild Pokemon, typed in or read from a modded Switch.
+    ret.emplace_back("---- RNG ----");
+    ret.emplace_back(ClaudeGG::LegendsArceus::make_SeedFinder());
 
     ret.emplace_back("---- Trading ----");
     ret.emplace_back(make_MultiSwitchProgram<SelfBoxTrade>());
