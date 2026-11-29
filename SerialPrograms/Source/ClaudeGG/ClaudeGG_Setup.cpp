@@ -15779,9 +15779,11 @@ int run_setup_test(QApplication& application, const QString& folder){
             if (mode != nullptr){
                 mode->setCurrentIndex(1);
                 phone.wait(0.8);
+                //  Shown by the choice (isVisibleTo: whether the window of the test is on a screen does not matter).
                 int copies = 0;
+                QWidget* panel = phone.findChild<QWidget*>("pi-card-panel");
                 for (QPushButton* button : phone.findChildren<QPushButton*>()){
-                    copies += button->isVisible() && button->text() == tr_ui("Copy") ? 1 : 0;
+                    copies += panel != nullptr && button->isVisibleTo(panel) && button->text() == tr_ui("Copy") ? 1 : 0;
                 }
                 checker.check(phone.page_state() == "busy=no;card=none;mode=manual", "By hand is chosen (" + phone.page_state() + ")");
                 checker.check(copies == 9, "By hand shows the nine commands with Copy (" + QString::number(copies) + ")");
