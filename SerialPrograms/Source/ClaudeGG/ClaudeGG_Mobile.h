@@ -19,6 +19,7 @@
 
 #include <atomic>
 #include <condition_variable>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -195,6 +196,11 @@ public:
     //  One of the files the bot keeps of its battles ("battle_team.json", "battle_seen.json", "battle_minigame.json"); "found" is
     //  false (and the call true) when the Pi has no such file.  Needs the feature "bot_file" of the agent.
     bool bot_file(const QString& name, QByteArray& data, bool& found, QString* error = nullptr) const;
+    //  The models of the Pokémon GO bot for Claude GG that the Pi has (made there by Mobile/agent/make-models.sh):
+    //  their names and sizes, every one or none.  Needs the feature "models" of the agent (0.3.1).
+    bool model_list(std::vector<std::pair<QString, qint64>>& files, QString* error = nullptr) const;
+    //  One of them, as bytes.
+    bool model_file(const QString& name, QByteArray& data, QString* error = nullptr) const;
 
 private:
     struct Reply{
@@ -278,6 +284,16 @@ QString mobile_advice(const QString& error);
 //  What went wrong, in one line of plain words, without adb's own talk.
 QString mobile_problem(const QString& error);
 bool check_mobile(const QString& host, int port, const QString& token, QString& message);
+
+//  The models of the Pokémon GO bot that Claude GG runs (PokemonGo/models), fetched from the agent when "folder" does not
+//  have them all: the Pi makes them at its first start, so nobody copies them by hand.  True when the folder has them all
+//  afterwards; "message" says what was done or why not, in one line.  "stop": true ends the fetch (between files).
+bool fetch_mobile_models(
+    const QString& host, int port, const QString& token, const QString& folder, QString& message,
+    const std::function<bool()>& stop = {}
+);
+//  The files of those models (the names the agent gives them).
+const QStringList& mobile_model_files();
 
 //  The token of the agent, read on the Raspberry Pi over SSH ("claudegg_agent.py --print-token") with
 //  its user and password: the ssh of the computer (Windows 10 and 11 have one) is given the password

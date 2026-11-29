@@ -21,6 +21,7 @@
 #include <QJsonObject>
 #include <QSaveFile>
 #include <QTemporaryDir>
+#include "ClaudeGG_PokemonGoFlow.h"
 #include "ClaudeGG_PokemonGoPhone.h"
 
 namespace PokemonAutomation{
@@ -64,8 +65,9 @@ cv::Mat canvas_of(const cv::Mat& screen){
 
 //  ---- the live video
 
-AgentStream::AgentStream(const QString& host, int port, const QString& token, int fps)
+AgentStream::AgentStream(const QString& host, int port, const QString& token, int fps, std::function<bool()> stop)
     : m_video(host, port, token, fps, VIEW_W)
+    , m_stop(std::move(stop))
     , m_started(now_seconds())
 {
     m_video.start();
@@ -107,7 +109,7 @@ bool AgentStream::wait_new(long long seq, double timeout, double not_before, lon
     quint64 after = seq < 0 ? 0 : (quint64)seq;
     for (;;){
         const double left = end - now_seconds();
-        if (m_closed || left <= 0){
+        if (m_closed || left <= 0 || (m_stop && m_stop())){
             return false;
         }
         QImage picture;
@@ -381,11 +383,16 @@ double AgentHost::monotonic(){
     return now_seconds();
 }
 
+//  A stopped program ends at the next wait: the steps of the bot (like gamebot.py, which the service ends with a
+//  signal) do not ask whether they should stop, so without this a step went on for half a minute after Stop.
 void AgentHost::sleep(double seconds){
     const double end = now_seconds() + seconds;
     for (;;){
+        if (stop()){
+            throw Flow::Interrupted();
+        }
         const double left = end - now_seconds();
-        if (left <= 0 || stop()){
+        if (left <= 0){
             return;
         }
         std::this_thread::sleep_for(std::chrono::duration<double>(std::min(left, 0.05)));
@@ -422,7 +429,7 @@ Stream* AgentHost::stream(){
         return nullptr;
     }
     if (!m_stream || m_stream->closed()){
-        m_stream = std::make_unique<AgentStream>(m_address, m_port, m_token);
+        m_stream = std::make_unique<AgentStream>(m_address, m_port, m_token, 10, [this]{ return stop(); });
     }
     return m_stream.get();
 }

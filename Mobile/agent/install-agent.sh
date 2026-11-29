@@ -109,3 +109,9 @@ else
   echo "Token:   $(python3 "$TARGET/claudegg_agent.py" --print-token)"
 fi
 echo "Anyone who has the token can use the phone: keep it to yourself."
+
+echo
+echo "== The models of the Pokemon GO bot for Claude GG =="
+#  Claude GG fetches them from the agent; made once (a few minutes), after that this does nothing.  A failure does not
+#  stop the agent: Claude GG says that the models are missing, and this can be run again.
+bash "$HERE/make-models.sh" || echo "The models could not be made (see above). Run again later:  bash $HERE/make-models.sh"

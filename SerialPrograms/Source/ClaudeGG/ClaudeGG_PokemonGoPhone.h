@@ -88,7 +88,8 @@ double now_seconds();
 class AgentStream : public Stream{
 public:
     //  The picture is brought to 704 x 880 (the size of the video of gamebot.py) when the agent made another one.
-    AgentStream(const QString& host, int port, const QString& token, int fps = 10);
+    //  `stop`: true when the program is stopped; a wait for a picture then ends at once.
+    AgentStream(const QString& host, int port, const QString& token, int fps = 10, std::function<bool()> stop = {});
     ~AgentStream() override;
 
     bool healthy() override;
@@ -100,6 +101,7 @@ public:
 
 private:
     MobileVideo m_video;
+    std::function<bool()> m_stop;
     double m_started = 0;
     std::atomic<bool> m_closed{false};
     std::atomic<long long> m_frames{0};

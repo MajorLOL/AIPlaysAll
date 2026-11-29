@@ -19,6 +19,7 @@
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -959,6 +960,98 @@ bool MobileAgent::bot_file(const QString& name, QByteArray& data, bool& found, Q
     return false;
 }
 
+bool MobileAgent::model_list(std::vector<std::pair<QString, qint64>>& files, QString* error) const{
+    files.clear();
+    Reply reply;
+    if (!request("GET", "/v1/models", QByteArray(), reply, error)){
+        return false;
+    }
+    for (const QJsonValue& one : QJsonDocument::fromJson(reply.body).object().value("files").toArray()){
+        const QJsonObject file = one.toObject();
+        files.emplace_back(file.value("name").toString(), (qint64)file.value("size").toDouble());
+    }
+    return true;
+}
+
+bool MobileAgent::model_file(const QString& name, QByteArray& data, QString* error) const{
+    Reply reply;
+    data.clear();
+    if (!request("GET", "/v1/models/file?name=" + name, QByteArray(), reply, error)){
+        return false;
+    }
+    data = reply.body;
+    return true;
+}
+
+const QStringList& mobile_model_files(){
+    static const QStringList files{
+        "model_classifier_screen_v5.onnx", "model_detector_map_v2.onnx", "model_detector_clickable_v2.onnx",
+        "model_detector_encounter.onnx", "predictor.onnx", "model_detector_map_v2_anchors.f32",
+        "model_detector_clickable_v2_anchors.f32", "model_detector_encounter_anchors.f32",
+    };
+    return files;
+}
+
+bool fetch_mobile_models(
+    const QString& host, int port, const QString& token, const QString& folder, QString& message,
+    const std::function<bool()>& stop
+){
+    QStringList missing;
+    for (const QString& name : mobile_model_files()){
+        if (QFileInfo(folder + "/" + name).size() <= 0){
+            missing << name;
+        }
+    }
+    if (missing.isEmpty()){
+        message = "The models are in " + folder + ".";
+        return true;
+    }
+    //  A file of 13 MB over the network of the house: a minute is plenty.
+    const MobileAgent agent(host, port, token, 60000);
+    std::vector<std::pair<QString, qint64>> files;
+    QString error;
+    if (!agent.model_list(files, &error)){
+        message = "The models could not be asked of the Raspberry Pi: " + error +
+            ". An agent older than 0.3.1 has none: on the Pi run  git pull  and  bash Mobile/agent/install-agent.sh  in the folder of the clone.";
+        return false;
+    }
+    if (files.empty()){
+        message = "The Raspberry Pi has no models yet. It makes them at its first start; if that failed, run  bash Mobile/agent/make-models.sh  "
+            "on the Pi (in the folder of the clone, a few minutes).";
+        return false;
+    }
+    QDir().mkpath(folder);
+    qint64 bytes = 0;
+    for (const QString& name : missing){
+        if (stop && stop()){
+            message = "The fetch of the models was stopped.";
+            return false;
+        }
+        QByteArray data;
+        if (!agent.model_file(name, data, &error) || data.isEmpty()){
+            message = "The model " + name + " could not be fetched from the Raspberry Pi: " + error;
+            return false;
+        }
+        //  Written beside it first: a file that is cut short is never taken for a model.
+        const QString path = folder + "/" + name;
+        QFile file(path + ".part");
+        if (!file.open(QIODevice::WriteOnly) || file.write(data) != data.size()){
+            message = "The model " + name + " could not be written in " + folder + ".";
+            return false;
+        }
+        file.close();
+        QFile::remove(path);
+        if (!QFile::rename(path + ".part", path)){
+            message = "The model " + name + " could not be put in " + folder + ".";
+            return false;
+        }
+        bytes += data.size();
+    }
+    message = QString("The models (%1, %2 MB) were fetched from the Raspberry Pi into %3.")
+        .arg(missing.size()).arg((bytes + 512 * 1024) / (1024 * 1024)).arg(folder);
+    return true;
+}
+
 
 //  ---------------------------------------------------------------------
 //  The test
@@ -1521,6 +1614,29 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
         error.clear();
         check(!phone.bot_file("gamebot_control.json", data, found, &error) && !error.isEmpty(), "another file of the bot is refused (" + error + ")");
         QFile::remove(bot_home + "/battle_team.json");
+    }
+    //  The models of the bot: the Pi makes them (make-models.sh, in ~/claudegg-agent/models), Claude GG fetches them.
+    {
+        const QString pc_models = scratch.path() + "/pc-models";
+        QString message;
+        check(!fetch_mobile_models("127.0.0.1", port, token, pc_models, message) && message.contains("no models yet"),
+              "a Pi without models says so: " + message);
+        const QString pi_models = home_folder + "/claudegg-agent/models";
+        check(QDir().mkpath(pi_models), "a folder of models on the Pi");
+        for (const QString& name : mobile_model_files()){
+            QFile file(pi_models + "/" + name);
+            check(file.open(QIODevice::WriteOnly) && file.write(name.toUtf8()) > 0, "the model " + name + " is made on the Pi");
+        }
+        check(fetch_mobile_models("127.0.0.1", port, token, pc_models, message) && message.contains("(8,"), "the models are fetched: " + message);
+        bool same = true;
+        for (const QString& name : mobile_model_files()){
+            QFile file(pc_models + "/" + name);
+            same = same && file.open(QIODevice::ReadOnly) && file.readAll() == name.toUtf8();
+        }
+        check(same && !QFile::exists(pc_models + "/predictor.onnx.part"), "each model is on this computer as the Pi has it");
+        check(fetch_mobile_models("127.0.0.1", port, token, pc_models, message) && message.startsWith("The models are in"),
+              "a second time nothing is fetched: " + message);
+        QDir(pi_models).removeRecursively();
     }
     {
         QImage picture;

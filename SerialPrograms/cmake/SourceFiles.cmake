@@ -1566,6 +1566,8 @@ file(GLOB LIBRARY_SOURCES
     Source/ClaudeGG/ClaudeGG_NetConsoles.h
     Source/ClaudeGG/ClaudeGG_Panel.cpp
     Source/ClaudeGG/ClaudeGG_Panel.h
+    Source/ClaudeGG/ClaudeGG_PhoneView.cpp
+    Source/ClaudeGG/ClaudeGG_PhoneView.h
     Source/ClaudeGG/ClaudeGG_PiCard.cpp
     Source/ClaudeGG/ClaudeGG_PiCard.h
     Source/ClaudeGG/ClaudeGG_PokemonGo.cpp

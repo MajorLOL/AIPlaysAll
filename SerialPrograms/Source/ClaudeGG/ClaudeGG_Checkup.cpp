@@ -71,7 +71,7 @@ namespace{
 
 //  The newest agent of Mobile/agent (its VERSION). An older one works, but
 //  without what came after it.
-const char* const NEWEST_AGENT = "0.3.0";
+const char* const NEWEST_AGENT = "0.3.1";
 
 //  The files of Claude's panel (as Assistant_Service.cpp names them).
 const char* const ASSISTANT_KEYS_FILE = "ClaudeGG-Assistant-Keys.json";
@@ -597,7 +597,7 @@ CheckResult check_models(const CheckupInputs& inputs){
     if (!missing.isEmpty()){
         return result("go_models", "Models of the Pokémon GO bot", CheckState::WARNING,
             say("Not in %1: %2. Without them \"Who plays: Claude GG\" cannot see the game; the bot on the Pi still can.", {folder, missing.join(", ")}),
-            say("Make them with Mobile/tools/convert_models_to_onnx.py and put them in that folder.")
+            say("Claude GG fetches them from the Raspberry Pi when a program needs them (the Pi makes them at its first start). If the Pi has none: run  bash Mobile/agent/make-models.sh  on the Pi.")
         );
     }
     return result("go_models", "Models of the Pokémon GO bot", CheckState::OK,
