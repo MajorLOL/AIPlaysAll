@@ -508,6 +508,11 @@ int run_host(QApplication& application){
     InstanceLink link(link_name, [&window](const QString& command){
         if (command == "show"){
             window.show_overview();
+        }else if (command == "close"){
+            //  An update closes the program (close_instances_overview()):
+            //  this window goes too, with the installations in it. Before, it
+            //  stayed, empty and black, next to the build that started again.
+            QMetaObject::invokeMethod(&window, "close", Qt::QueuedConnection);
         }
     });
     window.showMaximized();

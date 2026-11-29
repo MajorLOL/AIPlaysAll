@@ -23,6 +23,7 @@
 #include <QSerialPortInfo>
 #include <QStandardPaths>
 #include <QStorageInfo>
+#include <QDesktopServices>
 #include <QUrl>
 #include "ClaudeGG_Firmware.h"
 
@@ -839,7 +840,13 @@ void HardwareProbe::refresh(){
 
 bool open_device_manager(){
 #ifdef Q_OS_WIN
-    return QProcess::startDetached("mmc.exe", QStringList() << "devmgmt.msc");
+    //  Not mmc.exe itself: it asks for the rights of an administrator, and a program that is started directly (CreateProcess)
+    //  then fails without a word. control.exe starts it the way Explorer does, and Windows asks when it has to.
+    if (QProcess::startDetached("control.exe", QStringList() << "/name" << "Microsoft.DeviceManager")){
+        return true;
+    }
+    const QString msc = QDir(qEnvironmentVariable("SystemRoot", "C:\\Windows")).filePath("System32/devmgmt.msc");
+    return QDesktopServices::openUrl(QUrl::fromLocalFile(msc));
 #else
     return false;
 #endif

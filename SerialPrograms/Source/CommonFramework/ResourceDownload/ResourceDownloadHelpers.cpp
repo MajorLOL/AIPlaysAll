@@ -5,6 +5,8 @@
  */
 
 #include <iostream>
+#include <map>
+#include "Common/Cpp/Concurrency/Mutex.h"
 #include "Common/Cpp/Json/JsonArray.h"
 #include "Common/Cpp/Json/JsonObject.h"
 #include "Common/Cpp/Json/JsonValue.h"
@@ -251,6 +253,25 @@ DownloadedResourceMetadata get_remote_resource_metadata_from_resource_slug(const
             "get_remote_resource_metadata_from_resource_slug: Unable to find " + target_resource_slug + " within resource_list. "
             "Likely caused by resource being no longer available for download. We recommend updating the Computer Control program.");
     }
+}
+
+
+static Mutex& last_error_lock(){
+    static Mutex lock;
+    return lock;
+}
+static std::map<std::string, std::string>& last_errors(){
+    static std::map<std::string, std::string> errors;
+    return errors;
+}
+void set_last_resource_download_error(const std::string& resource_slug, const std::string& reason){
+    std::lock_guard<Mutex> lg(last_error_lock());
+    last_errors()[resource_slug] = reason;
+}
+std::string last_resource_download_error(const std::string& resource_slug){
+    std::lock_guard<Mutex> lg(last_error_lock());
+    auto iter = last_errors().find(resource_slug);
+    return iter == last_errors().end() ? std::string() : iter->second;
 }
 
 

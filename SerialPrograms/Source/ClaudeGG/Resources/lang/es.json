@@ -2642,5 +2642,6 @@
  "What to do: the name of the Pi is not found on the network. Is the Pi on and on the same network as this computer? Look it up in the list of devices of your router and type its IP address instead.": "Qué hacer: el nombre de la Pi no se encuentra en la red. ¿Está la Pi encendida y en la misma red que este ordenador? Búscala en la lista de dispositivos del router y escribe su dirección IP en su lugar.",
  "What to do: just after its first start the Pi needs 10 to 15 minutes before it answers. Still nothing after that? Check the Wi-Fi name and password of the SD card (or use a network cable), and read claudegg/install.log on the SD card.": "Qué hacer: tras su primer arranque la Pi necesita de 10 a 15 minutos antes de responder. ¿Sigue sin nada? Comprueba el nombre y la contraseña del wifi de la tarjeta SD (o usa un cable de red) y lee claudegg/install.log en la tarjeta SD.",
  "What to do: check that the phone is plugged into the Pi, unlocked, with USB debugging on.": "Qué hacer: comprueba que el teléfono está conectado a la Pi, desbloqueado y con la depuración USB activada.",
- "What to do": "Qué hacer"
+ "What to do": "Qué hacer",
+ "Do this after the setup, in the main window: the video is the picture of the capture card there. Press Next step for now.": "Hazlo después de la configuración, en la ventana principal: el vídeo es allí la imagen de la capturadora. Por ahora pulsa Siguiente paso."
 }
