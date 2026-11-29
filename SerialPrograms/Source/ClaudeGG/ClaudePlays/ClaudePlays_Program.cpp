@@ -45,6 +45,7 @@
 #include "ClaudePlays_Program.h"
 #include "ClaudePlays_Sees.h"
 #include "ClaudeGG/ClaudeGG_Macro.h"
+#include "ClaudeGG/ClaudeGG_SplatoonPost.h"
 
 namespace PokemonAutomation{
 namespace ClaudeGG{
@@ -1535,6 +1536,9 @@ std::vector<PanelEntry> OtherGamesList::make_panels() const{
     ret.emplace_back("---- Claude ----");
     ret.emplace_back(make_claude_plays(GameId::OTHER_GAMES));
     add_macro(ret, GameId::OTHER_GAMES);
+    //  The Switch games without a tile of their own that have a program of
+    //  their own already: Splatoon 3 (a picture drawn on a post).
+    add_splatoon_programs(ret);
     return ret;
 }
 
