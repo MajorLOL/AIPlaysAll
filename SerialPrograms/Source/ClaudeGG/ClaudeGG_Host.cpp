@@ -843,6 +843,11 @@ int run_host_test(QApplication& application, const QString& folder){
                 "D: a click in its first field and typing arrive ('" + typing.before + "' became '" + typing.front + "')");
             check(typing.after_other.endsWith("pi", Qt::CaseInsensitive),
                 "D: also after another program was in front ('" + typing.after_other + "')");
+            if (!typing.front.endsWith("key", Qt::CaseInsensitive) || !typing.after_other.endsWith("pi", Qt::CaseInsensitive)){
+                for (const QString& line : typing.notes){
+                    note("where the keyboard went: " + line);
+                }
+            }
         }
         window.close();
     }

@@ -30,6 +30,7 @@
 #define PokemonAutomation_ClaudeGG_Embed_H
 
 #include <QString>
+#include <QStringList>
 #include <QtGlobal>
 
 class QApplication;
@@ -100,6 +101,7 @@ struct ProbePageTyping{
     QString before;
     QString front;
     QString after_other;
+    QStringList notes;      //  Where the keyboard went (what Windows sent to which window), when it did not arrive.
 };
 ProbePageTyping type_in_probe_page(qint64 pid, QWidget& host, const QString& picture_path);
 
