@@ -48,6 +48,7 @@
 #include "ClaudeGG/ClaudeGG_SplatoonPost.h"
 #include "ClaudeGG/ClaudeGG_AnimalCrossing.h"
 #include "ClaudeGG/ClaudeGG_ZeldaBotW.h"
+#include "ClaudeGG/ClaudeGG_Forza.h"
 
 namespace PokemonAutomation{
 namespace ClaudeGG{
@@ -1475,6 +1476,8 @@ QRgb card_ground(GameId game){
         return qRgb(0x1b, 0x28, 0x38);
     case GameId::GRAN_TURISMO_7:
         return qRgb(0x1c, 0x2c, 0x5e);
+    case GameId::FORZA_HORIZON:
+        return qRgb(0xc8, 0x3a, 0x6e);
     default:
         return qRgb(0x44, 0x4a, 0x5c);
     }
@@ -1537,6 +1540,10 @@ std::vector<PanelEntry> GameOnlyList::make_panels() const{
     //  Breath of the Wild: Snowball bowling.
     if (m_game == GameId::ZELDA_BOTW){
         add_botw_programs(ret);
+    }
+    //  Forza Horizon on the PC: Drive on its own.
+    if (m_game == GameId::FORZA_HORIZON){
+        add_forza_programs(ret);
     }
     add_macro(ret, m_game);
     return ret;

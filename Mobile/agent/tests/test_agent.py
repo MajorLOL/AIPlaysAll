@@ -1,4 +1,7 @@
 import base64
+import contextlib
+import io
+import socket
 import hashlib
 import http.client
 import json
@@ -827,6 +830,91 @@ class VideoTest(unittest.TestCase):
         self.assertIsNone(picture)
         self.assertFalse(alive)
         self.assertIn("ffmpeg is not installed", video.error)
+
+
+class ScrcpyTest(unittest.TestCase):
+    """scrcpy's server as the live picture: the command line on the phone, and the relay that waits for the
+    server and passes its video on (with a made-up adb and a made-up server on a local port)."""
+
+    def test_the_server_gets_a_raw_stream_with_the_dummy_byte(self):
+        args = agent.scrcpy_server_args("3.3.1", 0x1234abcd, 1760, 10, display="2")
+        self.assertEqual(args[:5], ["CLASSPATH=" + agent.SCRCPY_DEVICE_PATH, "app_process", "/",
+                                    "com.genymobile.scrcpy.Server", "3.3.1"])
+        self.assertIn("scid=1234abcd", args)
+        self.assertIn("display_id=2", args)
+        for wanted in ("tunnel_forward=true", "audio=false", "control=false", "video_codec=h264",
+                       "max_size=1760", "max_fps=10"):
+            self.assertIn(wanted, args)
+        #  raw_stream turns the dummy byte off: it must come after it, to turn it on again.
+        self.assertGreater(args.index("send_dummy_byte=true"), args.index("raw_stream=true"))
+        self.assertEqual(agent.scrcpy_socket_name(0x1234abcd), "scrcpy_1234abcd")
+
+    def test_the_pipeline_starts_the_relay_in_place_of_screenrecord(self):
+        pipeline = agent.VideoPipeline(agent.Adb(["adb", "-H", "pi"], serial="R5"), "3", scrcpy=("/tmp/server", "3.3.1"))
+        relay, decode = pipeline._commands(10, 704)
+        self.assertNotIn("screenrecord", relay)
+        self.assertIn("--scrcpy-relay", relay)
+        self.assertEqual(relay[relay.index("--scrcpy-version") + 1], "3.3.1")
+        self.assertEqual(relay[relay.index("--relay-size") + 1], "1760")
+        self.assertIn("--adb-arg=-H", relay)
+        self.assertEqual(relay[relay.index("--serial") + 1], "R5")
+        self.assertEqual(relay[relay.index("--display") + 1], "3")
+        self.assertEqual(decode[decode.index("-f") + 1], "h264", "ffmpeg reads the same H.264 as from screenrecord")
+        #  The arguments of the relay are the agent's own.
+        self.assertEqual(relay[1], os.path.abspath(agent.__file__))
+
+    def _server(self, answers):
+        """A made-up forward: each connection gets the next answer and is closed (None: closed at once)."""
+        listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(4)
+        self.addCleanup(listener.close)
+
+        def serve():
+            for answer in answers:
+                try:
+                    connection, _ = listener.accept()
+                except OSError:
+                    return
+                if answer:
+                    connection.sendall(answer)
+                connection.close()
+        threading.Thread(target=serve, daemon=True).start()
+        return listener.getsockname()[1]
+
+    def test_the_relay_waits_for_the_server_and_passes_its_video_on(self):
+        #  First adb closes the connection (nothing listens on the phone yet), then the server is there.
+        port = self._server([None, b"\x00" + b"H264" * 1000])
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder)
+        server_file = os.path.join(folder, "scrcpy-server")
+        with open(server_file, "wb") as f:
+            f.write(b"jar")
+        calls = os.path.join(folder, "calls")
+        fake = ("import sys, time\n"
+                "open(%r, 'a').write(' '.join(sys.argv[1:]) + '\\n')\n"
+                "time.sleep(3) if 'shell' in sys.argv else None\n") % calls
+        adb = agent.Adb([sys.executable, "-c", fake])
+        out = io.BytesIO()
+        self.assertEqual(agent.scrcpy_relay(adb, server_file, "3.3.1", 1760, 10, out=out, port=port, connect_seconds=5), 0)
+        self.assertEqual(out.getvalue(), b"H264" * 1000, "the dummy byte is not part of the video")
+        with open(calls) as f:
+            lines = f.read().splitlines()
+        self.assertTrue(lines[0].startswith("push " + server_file + " " + agent.SCRCPY_DEVICE_PATH))
+        self.assertRegex(lines[1], r"^forward tcp:%d localabstract:scrcpy_[0-9a-f]{8}$" % port)
+        self.assertIn("com.genymobile.scrcpy.Server 3.3.1", lines[2])
+        self.assertEqual(lines[-1], "forward --remove tcp:%d" % port, "the forward is taken away again")
+
+    def test_the_relay_says_what_is_missing(self):
+        out = io.BytesIO()
+        self.assertEqual(agent.scrcpy_relay(agent.Adb(), "/no/such/server", "3.3.1", 1760, 10, out=out), 1)
+        self.assertEqual(agent.scrcpy_relay(agent.Adb(), "/no/such/server", "latest", 1760, 10, out=out), 1)
+        self.assertEqual(out.getvalue(), b"")
+
+    def test_the_agent_wants_the_exact_version(self):
+        with self.assertRaises(SystemExit):
+            with contextlib.redirect_stderr(io.StringIO()):
+                agent.main(["--video-source", "scrcpy", "--token-file", os.devnull])
 
 
 class BotTest(unittest.TestCase):

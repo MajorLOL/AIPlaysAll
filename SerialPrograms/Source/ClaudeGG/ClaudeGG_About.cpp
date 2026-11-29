@@ -183,9 +183,13 @@ std::unique_ptr<QDialog> make_about(QWidget* parent, const AboutInfo& info, Assi
         //  The last answer, for the window of the update.
         std::shared_ptr<UpdateResult> last = std::make_shared<UpdateResult>();
         QObject::connect(install_button, &QPushButton::clicked, &dialog, [&dialog, last]{
-            //  Over the main window, not the panel that About is in.
-            QWidget* main_window = dialog.window()->parentWidget() != nullptr ? dialog.window()->parentWidget()->window() : nullptr;
-            show_update_dialog(main_window, *last, false);
+            //  In the panel of the main window, in place of About (or, when About is a
+            //  window of its own, over the window it belongs to).
+            QWidget* host = dialog.window();
+            if (host == &dialog && dialog.parentWidget() != nullptr){
+                host = dialog.parentWidget()->window();
+            }
+            show_update_dialog(host, *last, false);
         });
 
         //  The check goes with the button: it stops when the window is closed.

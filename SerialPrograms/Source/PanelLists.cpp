@@ -37,12 +37,12 @@
 #include "VideoGames/PokemonPokopia/PokemonPokopia_Panels.h"
 #include "VideoGames/ZeldaTotK/ZeldaTotK_Panels.h"
 #include "ClaudeGG/ClaudePlays/ClaudePlays_Program.h"
-#include "ClaudeGG/ClaudeGG_PhonePlays.h"
 #include "ClaudeGG/ClaudeGG_PokemonGo.h"
 #include "ClaudeGG/ClaudeGG_ProgramList.h"
 #include "ClaudeGG/ClaudeGG_WiiU.h"
 #include "ClaudeGG/ClaudeGG_Vita.h"
 #include "ClaudeGG/ClaudeGG_3DS.h"
+#include "ClaudeGG/ClaudeGG_Android.h"
 #include "PanelLists.h"
 
 //#include <iostream>
@@ -118,6 +118,8 @@ std::vector<std::unique_ptr<PanelListDescriptor>> make_all_lists(){
         //  ClaudeGG: a game of the PS4 and PS5 with a tile of its own (played
         //  direct): Gran Turismo 7.
         ClaudeGG::ClaudePlays::GameId::GRAN_TURISMO_7,
+        //  ClaudeGG: a game of the PC with a tile of its own: Forza Horizon.
+        ClaudeGG::ClaudePlays::GameId::FORZA_HORIZON,
     }){
         lists.emplace_back(std::make_unique<ClaudeGG::ClaudePlays::GameOnlyList>(id));
     }
@@ -126,8 +128,7 @@ std::vector<std::unique_ptr<PanelListDescriptor>> make_all_lists(){
     //  Raspberry Pi that the phone is plugged into. The page with the games shows
     //  it for that console only (see ClaudeGG_Home.h, consoles_of_game()).
     lists.emplace_back(std::make_unique<ClaudeGG::PokemonGo::PokemonGoList>());
-    //  ClaudeGG: the other games and apps of the phone: Claude Plays (ClaudeGG_PhonePlays.h).
-    lists.emplace_back(std::make_unique<ClaudeGG::PhonePlays::AndroidList>());
+    lists.emplace_back(std::make_unique<ClaudeGG::Android::AndroidList>());
 
     //  ClaudeGG: the Wii U, whose GamePad is a Raspberry Pi (WiiU/vanilla-bridge):
     //  pairing and Claude Plays. Shown for that console only (consoles_of_game()).

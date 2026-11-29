@@ -46,14 +46,22 @@ public:
         bool wide = false;
         //  The panel deletes the content when it is closed.
         bool own = false;
+        //  While this says true, the panel stays open: Esc, a click beside the card,
+        //  its close button and another panel do nothing (an update that is
+        //  downloading or installing).
+        std::function<bool()> keep_open;
     };
+
+    //  The panel of the window that "widget" is in; nullptr when that window has none.
+    static PanelOverlay* of(QWidget* widget);
 
     //  Shows "content" under the title. What was shown is put away.
     void show_panel(const QString& title, QWidget* content, const Options& options);
     void show_panel(const QString& title, QWidget* content){
         show_panel(title, content, Options());
     }
-    //  Closes the panel (nothing if none is open). The content is hidden.
+    //  Closes the panel (nothing if none is open, or while it has to stay open). The
+    //  content is hidden.
     void hide_panel();
 
     bool is_open() const{
@@ -83,6 +91,7 @@ protected:
 private:
     void place();
     void put_away();
+    bool must_stay_open() const;
 
     QFrame* m_card;
     QLabel* m_title;

@@ -38,6 +38,14 @@ made the first time and kept in `~/.claudegg-agent/token`; `claudegg_agent.py --
 again. The token stays the same, and the service is restarted with the new file. `python3 ~/claudegg-agent/claudegg_agent.py --version`
 says which version is installed; Claude GG's own GO Battle League needs 0.2.0 or later and says so when the agent is older; 0.2.1 taps faster (see *Speed*); Claude GG's own daily run needs 0.2.3 (the list of the installed apps); 0.2.4 gives the temperatures, so that Claude GG can pause when the phone or the Pi gets hot (without them it plays on, as before). 0.2.5 says whether the phone is awake and shows its lock screen, and takes that away, so that Claude GG can do what the bot of the Pi does when the phone locks itself (without them it takes the phone as awake and unlocked). 0.2.6 can change the display size of the phone and put it back, and keeps the record of that, so that Claude GG can let Android draw the game in the right shape on a phone whose screen is shaped differently from the one the bot is written for, as the bot of the Pi does (without it Claude GG does not check the shape of the screen and plays as it did).
 
+**A quicker live picture with scrcpy** (agent 0.3.0, experimental, not tried on a phone yet): the live picture can come from the server of
+[scrcpy](https://github.com/Genymobile/scrcpy) (Apache-2.0, a separate project) in place of Android's `screenrecord`: less delay, no
+restart every three minutes, and a still screen still sends pictures. Only its server is needed, not scrcpy itself: download the file
+`scrcpy-server-vX.Y.Z` of a release (2.0 or newer) to the Pi, and install with `bash install-agent.sh --scrcpy ~/Downloads/scrcpy-server-v3.3.1`
+(the version comes from the file name, and it must be exact). The agent pushes the server to the phone, starts it there with only the video
+(no control: the touches stay `input`), reads it over an `adb forward` and gives the H.264 to `ffmpeg` as before. An update without
+`--scrcpy` goes back to `screenrecord`. `/v1/info` says which one is used (`video_source`).
+
 The phone: Settings → About phone → tap *Build number* seven times → Developer options → *USB debugging* on;
 connect it to the Pi and accept the question *Allow USB debugging?* on the phone (*Always allow*). `adb
 devices` on the Pi must show it as `device`. The lock screen must be *swipe* or *none* for a program that
