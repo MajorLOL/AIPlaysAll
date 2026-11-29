@@ -30,7 +30,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 | `SerialPrograms/Source/VideoGames/PokemonLGPE` | 0 | 3 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonLZA` | 0 | 2 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonPokopia` | 0 | 1 | 0 |
-| `SerialPrograms/Source/VideoGames/PokemonRSE` | 0 | 1 | 0 |
+| `SerialPrograms/Source/VideoGames/PokemonRSE` | 2 | 1 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonSV` | 0 | 6 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonSwSh` | 0 | 3 | 0 |
 | `SerialPrograms/Source/VideoGames/ZeldaTotK` | 0 | 1 | 0 |
@@ -568,6 +568,8 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 ## `SerialPrograms/Source/VideoGames/PokemonRSE`
 
 - M `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_Panels.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_ShinyHunt-Wild.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_ShinyHunt-Wild.h`
 
 ## `SerialPrograms/Source/VideoGames/PokemonSV`
 

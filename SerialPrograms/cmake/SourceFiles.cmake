@@ -2730,6 +2730,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_ShinyHunt-Deoxys.h
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_ShinyHunt-Mew.cpp
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_ShinyHunt-Mew.h
+    Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_ShinyHunt-Wild.cpp
+    Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_ShinyHunt-Wild.h
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_StarterReset.cpp
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_StarterReset.h
     Source/VideoGames/PokemonRSE/Programs/TestPrograms/PokemonRSE_SoundListener.cpp
