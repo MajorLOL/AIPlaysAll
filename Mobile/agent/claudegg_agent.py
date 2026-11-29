@@ -84,7 +84,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.2.9"
+VERSION = "0.3.0"
 #  What this agent can do that the first one (0.1.0) could not; Claude GG asks for these before a program of its own plays.
 FEATURES = ("tap_kind", "app", "bot_file", "touch", "app_list", "heat", "power", "display")
 DISPLAY_SIZE = re.compile(r"[1-9][0-9]{2,4}x[1-9][0-9]{2,4}\Z")      #  the argument of `wm size`: two whole numbers, nothing else
