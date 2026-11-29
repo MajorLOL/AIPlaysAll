@@ -164,6 +164,10 @@ struct SetupRequest{
     //  called on a thread of its own and may take a few seconds. True: it works.
     //  Empty: the button is not offered.
     std::function<bool(const QString& host, int port, const QString& token, QString& message)> mobile_check;
+    //  "Get it from the Pi": reads the token on the Pi over SSH with its user and password (see
+    //  fetch_pi_token()). Called on a thread of its own; empty and "error" when it did not work.
+    //  Empty: the link is there, but does nothing.
+    std::function<QString(const QString& host, const QString& user, const QString& password, QString& error)> mobile_fetch_token;
 
     //  The language that is in use now ("en", "nl", ...).
     QString language_code = "en";
