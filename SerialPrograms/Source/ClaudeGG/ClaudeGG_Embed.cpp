@@ -654,6 +654,70 @@ private:
     qint64 m_pid;
 };
 
+}
+
+ProbePageTyping type_in_probe_page(qint64 pid, QWidget& host, const QString& picture_path){
+    ProbePageTyping out;
+    //  The page is there, with its fields.
+    for (int tries = 0; tries < 300 && out.field.isEmpty(); tries++){
+        wait_for(200);
+        out.field = read_probe_file(probe_field_file(pid));
+    }
+    wait_for(1500);     //  (The page has come in.)
+    out.field = read_probe_file(probe_field_file(pid));
+    const QStringList numbers = out.field.split(' ');
+    out.found = numbers.size() == 2;
+    if (!out.found){
+        return out;
+    }
+    const QPoint at(numbers[0].toInt(), numbers[1].toInt());
+    if (!picture_path.isEmpty()){
+        if (QScreen* screen = host.screen()){
+            const QPoint origin = host.mapToGlobal(QPoint(0, 0));
+            screen->grabWindow(0, origin.x(), origin.y(), host.width(), host.height()).toImage().save(picture_path);
+        }
+    }
+
+    //  1. The main window is in front: a click in the field, End, and three letters.
+    host.raise();
+    host.activateWindow();
+    SetForegroundWindow((HWND)host.winId());
+    wait_for(400);
+    out.before = read_probe_file(probe_text_file(pid));
+    click_on_screen(at);
+    wait_for(500);
+    press_keys({VK_END, (WORD)'K', (WORD)'E', (WORD)'Y'});
+    for (int tries = 0; tries < 20 && !out.front.endsWith("key", Qt::CaseInsensitive); tries++){
+        wait_for(150);
+        out.front = read_probe_file(probe_text_file(pid));
+    }
+
+    //  2. Another window was in front: the click brings the main window back, and the typing still arrives.
+    QWidget other(nullptr, Qt::Window);
+    other.setWindowTitle("Claude GG embedding test: another program");
+    other.resize(300, 200);
+    if (QScreen* screen = host.screen()){
+        const QRect free = screen->availableGeometry();
+        other.move(free.right() - 320, free.bottom() - 240);
+    }
+    other.show();
+    other.raise();
+    other.activateWindow();
+    SetForegroundWindow((HWND)other.winId());
+    wait_for(600);
+    click_on_screen(at);
+    wait_for(600);
+    press_keys({VK_END, (WORD)'P', (WORD)'I'});
+    for (int tries = 0; tries < 20 && !out.after_other.endsWith("pi", Qt::CaseInsensitive); tries++){
+        wait_for(150);
+        out.after_other = read_probe_file(probe_text_file(pid));
+    }
+    other.hide();
+    return out;
+}
+
+namespace{
+
 //  The real page of the SD card of the Raspberry Pi, in a main window: a click in its first field and typing arrive
 //  there, also when the main window was not in front (another program was) before the click.
 template <typename Check>
@@ -684,62 +748,14 @@ void page_typing_test(Check& check, const QString& folder){
     const qint64 pid = child.processId();
     GiveKeyboardOnActivation give(host, *place, pid);
 
-    //  The page is there, with its fields.
-    QString field;
-    for (int tries = 0; tries < 300 && field.isEmpty(); tries++){
-        wait_for(200);
-        field = read_probe_file(probe_field_file(pid));
-    }
-    wait_for(1500);     //  (The page has come in.)
-    field = read_probe_file(probe_field_file(pid));
-    const QStringList numbers = field.split(' ');
-    check(numbers.size() == 2, "the page of the SD card shows its fields in the main window (" + (field.isEmpty() ? QString("none") : field) + ")");
-    if (numbers.size() == 2){
-        const QPoint at(numbers[0].toInt(), numbers[1].toInt());
-        if (!folder.isEmpty()){
-            if (QScreen* screen = host.screen()){
-                const QPoint origin = place->mapToGlobal(QPoint(0, 0));
-                screen->grabWindow(0, origin.x(), origin.y(), place->width(), place->height()).toImage().save(folder + "/embed-test-pi-card.png");
-            }
-        }
-
-        //  1. The main window is in front: a click in the field, End, and three letters.
-        host.raise();
-        host.activateWindow();
-        SetForegroundWindow((HWND)host.winId());
-        wait_for(400);
-        const QString before = read_probe_file(probe_text_file(pid));
-        click_on_screen(at);
-        wait_for(500);
-        press_keys({VK_END, (WORD)'K', (WORD)'E', (WORD)'Y'});
-        QString typed;
-        for (int tries = 0; tries < 20 && !typed.endsWith("key", Qt::CaseInsensitive); tries++){
-            wait_for(150);
-            typed = read_probe_file(probe_text_file(pid));
-        }
-        check(typed.endsWith("key", Qt::CaseInsensitive),
-            "the page of the SD card: what is typed in its first field arrives ('" + before + "' became '" + typed + "')");
-
-        //  2. Another window was in front: the click brings the main window back, and the typing still arrives.
-        QWidget other(nullptr, Qt::Window);
-        other.setWindowTitle("Claude GG embedding test: another program");
-        other.resize(300, 200);
-        other.move(host.geometry().right() + 40, host.geometry().top());
-        other.show();
-        other.raise();
-        other.activateWindow();
-        SetForegroundWindow((HWND)other.winId());
-        wait_for(600);
-        click_on_screen(at);
-        wait_for(600);
-        press_keys({VK_END, (WORD)'P', (WORD)'I'});
-        for (int tries = 0; tries < 20 && !typed.endsWith("pi", Qt::CaseInsensitive); tries++){
-            wait_for(150);
-            typed = read_probe_file(probe_text_file(pid));
-        }
-        check(typed.endsWith("pi", Qt::CaseInsensitive),
-            "the page of the SD card: after another program was in front, a click in the field and typing arrive ('" + typed + "')");
-        other.hide();
+    const QString picture = folder.isEmpty() ? QString() : folder + "/embed-test-pi-card.png";
+    const ProbePageTyping typing = type_in_probe_page(pid, host, picture);
+    check(typing.found, "the page of the SD card shows its fields in the main window (" + (typing.field.isEmpty() ? QString("none") : typing.field) + ")");
+    if (typing.found){
+        check(typing.front.endsWith("key", Qt::CaseInsensitive),
+            "the page of the SD card: what is typed in its first field arrives ('" + typing.before + "' became '" + typing.front + "')");
+        check(typing.after_other.endsWith("pi", Qt::CaseInsensitive),
+            "the page of the SD card: after another program was in front, a click in the field and typing arrive ('" + typing.after_other + "')");
     }
 
     child.kill();
