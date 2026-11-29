@@ -27,6 +27,7 @@
 #include "ClaudeGG/ClaudeGG_FrameReplay.h"
 #include "ClaudeGG/ClaudeGG_Macro.h"
 #include "ClaudeGG/ClaudeGG_SplatoonPost.h"
+#include "ClaudeGG/ClaudeGG_AnimalCrossing.h"
 #include "ClaudeGG/ClaudeGG_MoreCheckups.h"
 #include "ClaudeGG/ClaudeGG_Twitch.h"
 #include "ClaudeGG/ClaudeGG_Watch.h"
@@ -101,6 +102,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     ClaudeGG::ClaudePlays::add_tests_Sees(ret);
     ClaudeGG::add_tests_Macro(ret);
     ClaudeGG::add_tests_SplatoonPost(ret);
+    ClaudeGG::add_tests_AnimalCrossing(ret);
     ClaudeGG::add_tests_MoreCheckups(ret);
     ClaudeGG::Twitch::add_tests_Twitch(ret);
     ClaudeGG::add_tests_Watch(ret);

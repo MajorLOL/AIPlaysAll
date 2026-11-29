@@ -1524,6 +1524,8 @@ file(GLOB LIBRARY_SOURCES
     Source/ClaudeGG/ClaudePlays/ClaudePlays_Sees_Tests.h
     Source/ClaudeGG/ClaudeGG_About.cpp
     Source/ClaudeGG/ClaudeGG_About.h
+    Source/ClaudeGG/ClaudeGG_AnimalCrossing.cpp
+    Source/ClaudeGG/ClaudeGG_AnimalCrossing.h
     Source/ClaudeGG/ClaudeGG_CaptureCards.cpp
     Source/ClaudeGG/ClaudeGG_CaptureCards.h
     Source/ClaudeGG/ClaudeGG_Checkup.cpp

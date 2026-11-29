@@ -2740,5 +2740,17 @@
  "<b>Press (ms):</b><br>How long each press is held. Two frames of the game are about 34 ms.": "<b>Appui (ms) :</b><br>Combien de temps chaque appui est maintenu. Deux images du jeu font environ 34 ms.",
  "<b>Pause (ms):</b><br>The pause after each press.": "<b>Pause (ms) :</b><br>La pause après chaque appui.",
  "Pixels": "Pixels",
- "Presses": "Appuis"
+ "Presses": "Appuis",
+ "<b>Before you start:</b> on a night with shooting stars (from 7 PM to 4 AM, when a villager or Celeste says there will be some), stand on the beach or in an open place with nothing in your hands and nothing above you. The program holds the right stick up, so you look at the sky, and presses A now and then: a press while a star goes by is a wish. Every wish leaves a star fragment on the beach the next day.<br><br>Experimental: not tried on a Switch yet.": "<b>Avant de commencer :</b> choisis une nuit avec des étoiles filantes (de 19 h à 4 h, quand un habitant ou Céleste l'annonce) et place-toi sur la plage ou dans un endroit dégagé, sans rien dans les mains et rien au-dessus de toi. Le programme tient le stick droit vers le haut, pour que tu regardes le ciel, et appuie sur A de temps en temps : un appui pendant qu'une étoile passe est un vœu. Chaque vœu laisse un fragment d'étoile sur la plage le lendemain.<br><br>Expérimental : pas encore essayé sur une Switch.",
+ "<b>Minutes:</b><br>How long to look at the sky.": "<b>Minutes :</b><br>Combien de temps regarder le ciel.",
+ "<b>A every (ms):</b><br>The time between two presses of A. A star is in the sky for about a second.": "<b>A toutes les (ms) :</b><br>Le temps entre deux appuis sur A. Une étoile reste environ une seconde dans le ciel.",
+ "<b>Before you start:</b> stand in front of a workbench, facing it, with the materials and room in your pockets. Each craft: A opens the list of recipes, the d-pad goes down to the recipe, A picks it, A says \"Craft it!\", the crafting is waited out and B closes what is said. Count the presses down from the top of the list to the recipe once by hand. When the materials or the room run out, the game only says so and the rest of the presses do nothing.<br><br>Experimental: not tried on a Switch yet. If a press is missed, make the waits longer.": "<b>Avant de commencer :</b> place-toi devant un établi, face à lui, avec les matériaux et de la place dans tes poches. À chaque fois : A ouvre la liste des plans, la croix descend jusqu'au plan, A le choisit, A dit \"Fabriquer !\", la fabrication est attendue et B ferme ce qui est dit. Compte une fois à la main combien d'appuis vers le bas il faut depuis le haut de la liste jusqu'au plan. Quand les matériaux ou la place manquent, le jeu le dit seulement et les appuis restants ne font rien.<br><br>Expérimental : pas encore essayé sur une Switch. Si un appui est manqué, allonge les attentes.",
+ "<b>Crafts:</b><br>How many times to craft the recipe.": "<b>Fabrications :</b><br>Combien de fois fabriquer le plan.",
+ "<b>Down to the recipe:</b><br>How many presses down from the top of the list.": "<b>Vers le bas jusqu'au plan :</b><br>Combien d'appuis vers le bas depuis le haut de la liste.",
+ "<b>Wait for the list (ms):</b><br>After A at the workbench.": "<b>Attente de la liste (ms) :</b><br>Après A devant l'établi.",
+ "<b>Wait in the list (ms):</b><br>After a move or a pick in the list.": "<b>Attente dans la liste (ms) :</b><br>Après un déplacement ou un choix dans la liste.",
+ "<b>Wait for the crafting (ms):</b><br>After \"Craft it!\".": "<b>Attente de la fabrication (ms) :</b><br>Après \"Fabriquer !\".",
+ "<b>Wait after B (ms):</b><br>Before the next craft.": "<b>Attente après B (ms) :</b><br>Avant la fabrication suivante.",
+ "Wishes": "Vœux",
+ "Crafts": "Fabrications"
 }

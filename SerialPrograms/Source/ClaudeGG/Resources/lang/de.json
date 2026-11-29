@@ -2740,5 +2740,17 @@
  "<b>Press (ms):</b><br>How long each press is held. Two frames of the game are about 34 ms.": "<b>Druck (ms):</b><br>Wie lange jeder Druck gehalten wird. Zwei Frames des Spiels sind etwa 34 ms.",
  "<b>Pause (ms):</b><br>The pause after each press.": "<b>Pause (ms):</b><br>Die Pause nach jedem Druck.",
  "Pixels": "Pixel",
- "Presses": "Tastendrücke"
+ "Presses": "Tastendrücke",
+ "<b>Before you start:</b> on a night with shooting stars (from 7 PM to 4 AM, when a villager or Celeste says there will be some), stand on the beach or in an open place with nothing in your hands and nothing above you. The program holds the right stick up, so you look at the sky, and presses A now and then: a press while a star goes by is a wish. Every wish leaves a star fragment on the beach the next day.<br><br>Experimental: not tried on a Switch yet.": "<b>Bevor du startest:</b> such dir eine Nacht mit Sternschnuppen (von 19 bis 4 Uhr, wenn ein Bewohner oder Celeste sie ankündigt) und stell dich an den Strand oder an einen offenen Ort, mit nichts in den Händen und nichts über dir. Das Programm hält den rechten Stick nach oben, sodass du in den Himmel schaust, und drückt ab und zu A: Ein Druck, während eine Sternschnuppe vorbeizieht, ist ein Wunsch. Jeder Wunsch hinterlässt am nächsten Tag ein Sternenfragment am Strand.<br><br>Experimentell: noch nicht auf einer Switch ausprobiert.",
+ "<b>Minutes:</b><br>How long to look at the sky.": "<b>Minuten:</b><br>Wie lange in den Himmel geschaut wird.",
+ "<b>A every (ms):</b><br>The time between two presses of A. A star is in the sky for about a second.": "<b>A alle (ms):</b><br>Die Zeit zwischen zwei Drücken auf A. Eine Sternschnuppe ist etwa eine Sekunde am Himmel.",
+ "<b>Before you start:</b> stand in front of a workbench, facing it, with the materials and room in your pockets. Each craft: A opens the list of recipes, the d-pad goes down to the recipe, A picks it, A says \"Craft it!\", the crafting is waited out and B closes what is said. Count the presses down from the top of the list to the recipe once by hand. When the materials or the room run out, the game only says so and the rest of the presses do nothing.<br><br>Experimental: not tried on a Switch yet. If a press is missed, make the waits longer.": "<b>Bevor du startest:</b> stell dich vor eine Werkbank, ihr zugewandt, mit den Materialien und Platz in den Taschen. Jedes Mal: A öffnet die Liste der Anleitungen, das Steuerkreuz geht nach unten zur Anleitung, A wählt sie, A sagt \"Herstellen!\", das Herstellen wird abgewartet und B schließt, was gesagt wird. Zähl einmal von Hand, wie oft du von oben in der Liste bis zur Anleitung nach unten drückst. Wenn Materialien oder Platz ausgehen, sagt das Spiel es nur, und die übrigen Drücke tun nichts.<br><br>Experimentell: noch nicht auf einer Switch ausprobiert. Wird ein Druck verpasst, mach die Wartezeiten länger.",
+ "<b>Crafts:</b><br>How many times to craft the recipe.": "<b>Anzahl:</b><br>Wie oft die Anleitung hergestellt wird.",
+ "<b>Down to the recipe:</b><br>How many presses down from the top of the list.": "<b>Nach unten zur Anleitung:</b><br>Wie oft von oben in der Liste nach unten.",
+ "<b>Wait for the list (ms):</b><br>After A at the workbench.": "<b>Warten auf die Liste (ms):</b><br>Nach A an der Werkbank.",
+ "<b>Wait in the list (ms):</b><br>After a move or a pick in the list.": "<b>Warten in der Liste (ms):</b><br>Nach einem Schritt oder einer Wahl in der Liste.",
+ "<b>Wait for the crafting (ms):</b><br>After \"Craft it!\".": "<b>Warten auf das Herstellen (ms):</b><br>Nach \"Herstellen!\".",
+ "<b>Wait after B (ms):</b><br>Before the next craft.": "<b>Warten nach B (ms):</b><br>Vor dem nächsten Mal.",
+ "Wishes": "Wünsche",
+ "Crafts": "Hergestellt"
 }
