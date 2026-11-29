@@ -102,6 +102,23 @@ PanelOverlay::~PanelOverlay(){
     }
 }
 
+PanelOverlay* PanelOverlay::of(QWidget* widget){
+    if (widget == nullptr){
+        return nullptr;
+    }
+    QWidget* window = widget->window();
+    for (QWidget* child : window->findChildren<QWidget*>("ppPanelOverlay")){
+        if (PanelOverlay* panel = dynamic_cast<PanelOverlay*>(child)){
+            return panel;
+        }
+    }
+    return nullptr;
+}
+
+bool PanelOverlay::must_stay_open() const{
+    return m_open && m_content != nullptr && m_options.keep_open && m_options.keep_open();
+}
+
 QRect PanelOverlay::card_rect() const{
     return m_card->geometry();
 }
@@ -129,7 +146,14 @@ void PanelOverlay::show_panel(const QString& title, QWidget* content, const Opti
         raise();
         return;
     }
+    if (must_stay_open()){
+        return;
+    }
     if (m_content != nullptr){
+        //  A scroll area deletes the widget it holds when it is given another: take it out first.
+        if (!m_options.wide){
+            m_scroll->takeWidget();
+        }
         put_away();
     }
     if (!m_open){
@@ -164,7 +188,7 @@ void PanelOverlay::show_panel(const QString& title, QWidget* content, const Opti
 }
 
 void PanelOverlay::hide_panel(){
-    if (!m_open){
+    if (!m_open || must_stay_open()){
         return;
     }
     m_open = false;
