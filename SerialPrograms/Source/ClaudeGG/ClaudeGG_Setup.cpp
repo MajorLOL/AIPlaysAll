@@ -6012,9 +6012,16 @@ public:
             return;
         }
 
+        //  The head, under the top bar: the question at the left, the game at
+        //  the right, on one line between the top bar and the search.
+        const double badge_left = paint_game_badge(canvas, painter, a_head);
         const QString heading = T("Which program do you want to start?");
-        draw_heading(painter, heading, 138, 34, 58, prog(t, in.head, in.head + 0.9), 1.0, 1100);
-        paint_game_badge(canvas, painter, a_head);
+        double heading_px = 52;
+        const double heading_room = std::max(300.0, badge_left - 48 - 138);
+        while (heading_px > 34 && text_width(serif_font(heading_px), heading) > heading_room){
+            heading_px -= 2;
+        }
+        draw_heading(painter, heading, 138, HEAD_CY - text_height(serif_font(heading_px)) / 2.0, heading_px, prog(t, in.head, in.head + 0.9), 1.0, heading_room + 1);
         paint_search(canvas, painter, a_body);
         paint_list(canvas, painter, a_body);
         paint_detail(painter, a_body);
@@ -6335,6 +6342,8 @@ private:
     static constexpr int LOG_ROWS = 6;
     static constexpr double LANE_Y0 = 574;
     static constexpr double LANE_H = 52;
+    //  The middle of the head (the question and the game), under the top bar.
+    static constexpr double HEAD_CY = 92;
     const QRectF SEARCH_RECT{135, 138, 375, 50};
     const QRectF LIST_RECT{135, 200, 375, 468};
     const QRectF DETAIL_RECT{135, 678, 375, 264};
@@ -6999,19 +7008,25 @@ private:
 
     //  ---- painting
 
-    void paint_game_badge(Canvas& canvas, QPainter& painter, double a){
+    //  The game at the right of the head, its right edge on that of the page:
+    //  its picture, its name and how many programs it has. Returns where it
+    //  begins (the question stops short of it).
+    double paint_game_badge(Canvas& canvas, QPainter& painter, double a){
         const HomeGame& game = *m_game_info;
         const QString count = game.programs == 1 ? tr_ui("1 program") : tr_ui("%1 programs").arg((int)m_programs.size());
-        const QFont name_font = ui_font(31, 700);
-        const QFont count_font = ui_font(28, 500);
+        const QFont name_font = ui_font(28, 700);
+        const QFont count_font = ui_font(24, 500);
         //  Left of the buttons in the corner of a window of its own.
         const double right = std::min(1785.0, canvas.buttons_left() - 24.0);
         m_badge_right = right;
         const double count_w = text_width(count_font, count);
-        const double name_w = text_width(name_font, short_game_name(game.name));
-        const double name_x = right - count_w - 22 - name_w;
-        const QRectF icon(name_x - 18 - 66, 34, 66, 66);
-        panel(painter, icon, 16, with_alpha(PANEL, 0.7 * a), with_alpha(ORANGE, 0.9 * a), 2.2);
+        //  A long name is cut short: the question keeps its room.
+        const QString name = QFontMetricsF(name_font).elidedText(short_game_name(game.name), Qt::ElideRight, 460);
+        const double name_w = text_width(name_font, name);
+        const double name_x = right - count_w - 16 - name_w;
+        constexpr double ICON = 54;
+        const QRectF icon(name_x - 16 - ICON, HEAD_CY - ICON / 2.0, ICON, ICON);
+        panel(painter, icon, 14, with_alpha(PANEL, 0.7 * a), with_alpha(ORANGE, 0.9 * a), 2.0);
         if (!game.icon.isNull()){
             const QRectF room = icon.adjusted(8, 10, -8, -10);
             const double scale = std::min(room.width() / game.icon.width(), room.height() / game.icon.height());
@@ -7019,10 +7034,11 @@ private:
             const double h = game.icon.height() * scale;
             draw_picture(painter, game.icon, QRectF(room.center().x() - w / 2.0, room.center().y() - h / 2.0, w, h), a);
         }else{
-            draw_text_cy(painter, short_game_name(game.name).left(1).toUpper(), icon.center().x(), icon.center().y() + 2, serif_font(38), white(0.9 * a), Qt::AlignHCenter);
+            draw_text_cy(painter, short_game_name(game.name).left(1).toUpper(), icon.center().x(), icon.center().y() + 2, serif_font(32), white(0.9 * a), Qt::AlignHCenter);
         }
-        draw_text_cy(painter, short_game_name(game.name), name_x, 67, name_font, white(a));
-        draw_text_cy(painter, count, right, 69, count_font, white(0.55 * a), Qt::AlignRight);
+        draw_text_cy(painter, name, name_x, HEAD_CY, name_font, white(a));
+        draw_text_cy(painter, count, right, HEAD_CY + 1, count_font, white(0.55 * a), Qt::AlignRight);
+        return icon.left();
     }
     void paint_search(Canvas& canvas, QPainter& painter, double a){
         if (a < 0.004){
@@ -13423,7 +13439,7 @@ void Canvas::paint_app_menu(QPainter& painter){
         }
         const QString text = T(entry.text);
         const double width = button_width(text, ButtonKind::LINK);
-        draw_button(*this, painter, entry.id, text, right - width, 0, ButtonKind::LINK, 1.0);
+        draw_button(*this, painter, entry.id, text, right - width, 8, ButtonKind::LINK, 1.0);
         right -= width + 14;
     }
 }
