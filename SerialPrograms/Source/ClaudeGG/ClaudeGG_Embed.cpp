@@ -125,6 +125,65 @@ void start_key_watch(const QString& file){
     g_key_watch = new KeyWatch(file);
     QCoreApplication::instance()->installNativeEventFilter(g_key_watch);
 }
+//  In normal use, for the log: the keys, characters and changes of the keyboard that a window of this process gets, a
+//  few lines after each click in a field (and after the main window gives the keyboard to an installation). When
+//  nothing can be typed (v0.2.0.79 on a person's computer, while the tests pass) the log says where the keys went.
+class KeyLog : public QAbstractNativeEventFilter{
+public:
+    explicit KeyLog(std::string who)
+        : m_who(std::move(who))
+    {}
+    void allow(int lines){
+        m_budget = lines;
+    }
+    virtual bool nativeEventFilter(const QByteArray& type, void* message, qintptr*) override{
+        if (m_budget <= 0 || type != "windows_generic_MSG"){
+            return false;
+        }
+        const MSG* msg = (const MSG*)message;
+        const char* what = nullptr;
+        switch (msg->message){
+        case WM_KEYDOWN: what = "keydown"; break;
+        case WM_SYSKEYDOWN: what = "syskeydown"; break;
+        case WM_CHAR: what = "char"; break;
+        case WM_SETFOCUS: what = "setfocus"; break;
+        case WM_KILLFOCUS: what = "killfocus"; break;
+        case WM_ACTIVATE: what = "activate"; break;
+        default: return false;
+        }
+        m_budget--;
+        wchar_t kind[64] = {0};
+        GetClassNameW(msg->hwnd, kind, 63);
+        global_logger_tagged().log(
+            QString("Keyboard (%1): %2 0x%3 to 0x%4 (%5), focus 0x%6, foreground 0x%7")
+                .arg(QString::fromStdString(m_who))
+                .arg(what)
+                .arg((qulonglong)msg->wParam, 0, 16)
+                .arg((qulonglong)(quintptr)msg->hwnd, 0, 16)
+                .arg(QString::fromWCharArray(kind))
+                .arg((qulonglong)(quintptr)GetFocus(), 0, 16)
+                .arg((qulonglong)(quintptr)GetForegroundWindow(), 0, 16)
+                .toStdString()
+        );
+        return false;
+    }
+private:
+    std::string m_who;
+    int m_budget = 0;
+};
+KeyLog* g_key_log = nullptr;
+
+void allow_key_log(const std::string& who, int lines){
+    if (QCoreApplication::instance() == nullptr){
+        return;
+    }
+    if (g_key_log == nullptr){
+        g_key_log = new KeyLog(who);
+        QCoreApplication::instance()->installNativeEventFilter(g_key_log);
+    }
+    g_key_log->allow(lines);
+}
+
 QString probe_keys_file(qint64 pid){
     return QDir::temp().filePath("claudegg-embed-probe-" + QString::number(pid) + ".keys");
 }
@@ -397,6 +456,7 @@ bool focus_child_window(quintptr parent, qint64 pid){
     EnumChildWindows(search.parent, collect_child, (LPARAM)&search);
     //  The one that is seen and on top (an installation can have more: the setup over its main window, or one that is
     //  hidden). Before, the first one was taken, also when it was hidden, and what was typed went nowhere.
+    allow_key_log("main window", 12);
     for (const HWND window : search.found){
         if (IsWindowVisible(window)){
             return SetFocus(window) != nullptr || GetFocus() == window;
@@ -429,6 +489,25 @@ void take_keyboard(QWidget* window){
     const HWND root = GetAncestor(handle, GA_ROOT);
     if (root != nullptr && GetForegroundWindow() != root){
         SetForegroundWindow(root);
+    }
+    allow_key_log("installation", 12);
+    {
+        static int told_state = 0;
+        if (told_state < 20){
+            told_state++;
+            wchar_t kind[64] = {0};
+            GetClassNameW(GetFocus(), kind, 63);
+            global_logger_tagged().log(
+                QString("Keyboard (installation): a click, this window 0x%1, its root 0x%2, focus 0x%3 (%4), foreground 0x%5, Qt's focus window %6")
+                    .arg((qulonglong)(quintptr)handle, 0, 16)
+                    .arg((qulonglong)(quintptr)root, 0, 16)
+                    .arg((qulonglong)(quintptr)GetFocus(), 0, 16)
+                    .arg(QString::fromWCharArray(kind))
+                    .arg((qulonglong)(quintptr)GetForegroundWindow(), 0, 16)
+                    .arg(QGuiApplication::focusWindow() == nullptr ? QString("none") : QString("'%1'").arg(QGuiApplication::focusWindow()->title()))
+                    .toStdString()
+            );
+        }
     }
     //  Always, not only when GetFocus() says another window has it: the main window may have given the keyboard to
     //  itself in between without this process seeing it.
