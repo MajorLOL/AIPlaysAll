@@ -15,6 +15,7 @@
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
 #include "ClaudeGG_SplatoonPost.h"
+#include "ClaudeGG_Tableturf.h"
 
 namespace PokemonAutomation{
 namespace ClaudeGG{
@@ -261,6 +262,7 @@ void add_tests_SplatoonPost(UnitTestDatabase& database){
 void add_splatoon_programs(std::vector<PanelEntry>& list){
     list.emplace_back("---- Splatoon 3 ----");
     list.emplace_back(std::make_unique<SplatoonPost_Descriptor>());
+    list.emplace_back(make_tableturf());
 }
 
 
