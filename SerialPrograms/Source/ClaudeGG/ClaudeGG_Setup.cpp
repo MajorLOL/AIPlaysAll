@@ -15303,65 +15303,65 @@ int run_setup_test(QApplication& application, const QString& folder){
                 kept << console + "|" + host + "|" + token;
                 return true;
             };
-            Canvas canvas(net_request, true);
-            canvas.resize(1280, 720);
-            QEventLoop loop;
-            canvas.start(&loop);
-            canvas.show();
-            canvas.wait(2.5);
-            checker.check(canvas.page_name() == "console" && canvas.click(net.tile) && canvas.page_state() == "selected=" + QString::fromLatin1(net.code), name + " can be picked");
-            canvas.wait(0.3);
-            canvas.click("continue");
-            canvas.wait(2.8);
-            const QString state = canvas.page_state();
-            checker.check(canvas.page_name() == "net", name + " leads to the page of its connection, not to the boards");
+            Canvas net_canvas(net_request, true);
+            net_canvas.resize(1280, 720);
+            QEventLoop net_loop;
+            net_canvas.start(&net_loop);
+            net_canvas.show();
+            net_canvas.wait(2.5);
+            checker.check(net_canvas.page_name() == "console" && net_canvas.click(net.tile) && net_canvas.page_state() == "selected=" + QString::fromLatin1(net.code), name + " can be picked");
+            net_canvas.wait(0.3);
+            net_canvas.click("continue");
+            net_canvas.wait(2.8);
+            const QString state = net_canvas.page_state();
+            checker.check(net_canvas.page_name() == "net", name + " leads to the page of its connection, not to the boards");
             checker.check(state.startsWith("console=" + QString::fromLatin1(net.code) + ";host=" + QString::fromLatin1(net.host) + ";" + QString::fromLatin1(net.token) + ";" + QString::fromLatin1(net.steps)),
                 name + ": what was kept is filled in, with its steps (" + state.left(90) + ")");
-            checker.check(canvas.has_hit("net-test") && canvas.has_hit("net-guide") && canvas.has_hit("back") && canvas.has_hit("continue"), name + ": the test, the guide, Back and Continue");
-            checker.check(canvas.hit_enabled("net-test") == (net.host[0] != 0), name + ": the test only with an address");
+            checker.check(net_canvas.has_hit("net-test") && net_canvas.has_hit("net-guide") && net_canvas.has_hit("back") && net_canvas.has_hit("continue"), name + ": the test, the guide, Back and Continue");
+            checker.check(net_canvas.hit_enabled("net-test") == (net.host[0] != 0), name + ": the test only with an address");
             const QString shot = QString("setup-67-net-") + net.code;
-            save(canvas, folder, shot);
-            save_preview(canvas, folder, "preview-net-" + QString::fromLatin1(net.code));
+            save(net_canvas, folder, shot);
+            save_preview(net_canvas, folder, "preview-net-" + QString::fromLatin1(net.code));
             if (net.host[0] == 0){
-                checker.check(canvas.set_field("host", "10.0.0.9"), name + ": an address can be typed");
-                canvas.wait(0.2);
-                canvas.click("net-test");
-                for (int c = 0; c < 80 && canvas.page_state().contains("test=running"); c++){
+                checker.check(net_canvas.set_field("host", "10.0.0.9"), name + ": an address can be typed");
+                net_canvas.wait(0.2);
+                net_canvas.click("net-test");
+                for (int c = 0; c < 80 && net_canvas.page_state().contains("test=running"); c++){
                     QThread::msleep(50);
-                    canvas.wait(0.1);
+                    net_canvas.wait(0.1);
                 }
-                checker.check(canvas.page_state().contains("test=failed") && canvas.page_state().contains("No answer from 10.0.0.9"), name + ": a console that does not answer is told as it is");
-                canvas.wait(0.3);
-                save(canvas, folder, shot + "-failed");
-                save_preview(canvas, folder, "preview-net-" + QString::fromLatin1(net.code) + "-failed");
-                checker.check(canvas.set_field("host", "192.168.7.22") && canvas.page_state().contains("test=idle"), name + ": a change of the address wipes what the test found");
+                checker.check(net_canvas.page_state().contains("test=failed") && net_canvas.page_state().contains("No answer from 10.0.0.9"), name + ": a console that does not answer is told as it is");
+                net_canvas.wait(0.3);
+                save(net_canvas, folder, shot + "-failed");
+                save_preview(net_canvas, folder, "preview-net-" + QString::fromLatin1(net.code) + "-failed");
+                checker.check(net_canvas.set_field("host", "192.168.7.22") && net_canvas.page_state().contains("test=idle"), name + ": a change of the address wipes what the test found");
             }
-            canvas.wait(0.2);
-            canvas.click("net-test");
-            canvas.wait(0.1);
-            checker.check(canvas.page_state().contains("test=running") && !canvas.hit_enabled("net-test"), name + ": while it is asked the test cannot be pressed again");
-            for (int c = 0; c < 80 && canvas.page_state().contains("test=running"); c++){
+            net_canvas.wait(0.2);
+            net_canvas.click("net-test");
+            net_canvas.wait(0.1);
+            checker.check(net_canvas.page_state().contains("test=running") && !net_canvas.hit_enabled("net-test"), name + ": while it is asked the test cannot be pressed again");
+            for (int c = 0; c < 80 && net_canvas.page_state().contains("test=running"); c++){
                 QThread::msleep(50);
-                canvas.wait(0.1);
+                net_canvas.wait(0.1);
             }
-            checker.check(canvas.page_state().contains("test=ok"), name + ": the test says that it works");
-            canvas.wait(0.3);
-            save(canvas, folder, shot + "-ok");
+            checker.check(net_canvas.page_state().contains("test=ok"), name + ": the test says that it works");
+            net_canvas.wait(0.3);
+            save(net_canvas, folder, shot + "-ok");
             //  Esc in the field of the address gives the keyboard back first (as on every page), a second one goes back.
-            canvas.press_key(Qt::Key_Escape);
-            canvas.press_key(Qt::Key_Escape);
-            canvas.wait(2.8);
-            checker.check(canvas.page_name() == "console" && canvas.page_state() == "selected=" + QString::fromLatin1(net.code), name + ": Esc leads back to the consoles, still picked");
-            canvas.click("continue");
-            canvas.wait(2.8);
+            net_canvas.press_key(Qt::Key_Escape);
+            net_canvas.press_key(Qt::Key_Escape);
+            net_canvas.wait(2.8);
+            checker.check(net_canvas.page_name() == "console" && net_canvas.page_state() == "selected=" + QString::fromLatin1(net.code), name + ": Esc leads back to the consoles, still picked");
+            net_canvas.click("continue");
+            net_canvas.wait(2.8);
             if (QString::fromLatin1(net.code) == "vita"){
-                canvas.set_field("token", "abc");
+                net_canvas.set_field("token", "abc");
             }
             checker.check(kept.isEmpty(), name + ": nothing is kept before Continue");
-            canvas.click("continue");
-            canvas.wait(2.8);
-            checker.check(canvas.page_name() == "games", name + ": Continue ends the installation");
-            checker.check(canvas.result().net_done && canvas.result().board_done && canvas.result().board.isEmpty(), name + ": there is no board, the setup counts as done");
+            net_canvas.click("continue");
+            net_canvas.wait(2.8);
+            checker.check(net_canvas.page_name() == "games", name + ": Continue ends the installation");
+            checker.check(net_canvas.result().net_done && net_canvas.result().board_done && net_canvas.result().board.isEmpty(), name + ": there is no board, the setup counts as done");
             const QString host = net.host[0] == 0 ? "192.168.7.22" : QString::fromLatin1(net.host);
             const QString token = QString::fromLatin1(net.code) == "vita" ? "abc" : "";
             checker.check(kept.size() == 1 && kept[0] == QString::fromLatin1(net.code) + "|" + host + "|" + token, name + ": what was typed is kept (" + kept.join(",") + ")");
@@ -15392,51 +15392,51 @@ int run_setup_test(QApplication& application, const QString& folder){
         };
         {
             const SetupRequest r2 = request_for("switch2");
-            Canvas canvas(r2, true);
-            canvas.resize(1280, 720);
-            QEventLoop loop;
-            canvas.start(&loop);
-            canvas.show();
-            canvas.wait(2.5);
-            canvas.click("continue");
-            canvas.wait(2.8);
-            checker.check(canvas.page_name() == "board" && !canvas.has_hit("sysbot"), "the Switch 2 has no way without a board (no custom firmware)");
+            Canvas s2_canvas(r2, true);
+            s2_canvas.resize(1280, 720);
+            QEventLoop s2_loop;
+            s2_canvas.start(&s2_loop);
+            s2_canvas.show();
+            s2_canvas.wait(2.5);
+            s2_canvas.click("continue");
+            s2_canvas.wait(2.8);
+            checker.check(s2_canvas.page_name() == "board" && !s2_canvas.has_hit("sysbot"), "the Switch 2 has no way without a board (no custom firmware)");
         }
         const SetupRequest r1 = request_for("switch");
-        Canvas canvas(r1, true);
-        canvas.resize(1280, 720);
-        QEventLoop loop;
-        canvas.start(&loop);
-        canvas.show();
-        canvas.wait(2.5);
-        canvas.click("continue");
-        canvas.wait(2.8);
-        checker.check(canvas.page_name() == "board" && canvas.has_hit("sysbot"), "the Switch's boards offer a modded Switch without a board");
-        save(canvas, folder, "setup-67-board-sysbot");
-        canvas.click("sysbot");
-        canvas.wait(2.8);
-        checker.check(canvas.page_name() == "net" && canvas.page_state().startsWith("console=sysbot;host=192.168.7.30:6000;token=no"), "which is the page of sys-botbase, with what was kept (" + canvas.page_state().left(80) + ")");
-        checker.check(canvas.has_hit("net-link:0") && canvas.has_hit("net-link:1") && !canvas.has_hit("net-guide"), "with the Setup Guide and Atmosphere's documentation");
-        canvas.click("net-link:1");
-        checker.check(canvas.last_url().contains("Atmosphere"), "the link to Atmosphere's documentation");
-        canvas.click("net-test");
-        for (int c = 0; c < 80 && canvas.page_state().contains("test=running"); c++){
+        Canvas sb_canvas(r1, true);
+        sb_canvas.resize(1280, 720);
+        QEventLoop sb_loop;
+        sb_canvas.start(&sb_loop);
+        sb_canvas.show();
+        sb_canvas.wait(2.5);
+        sb_canvas.click("continue");
+        sb_canvas.wait(2.8);
+        checker.check(sb_canvas.page_name() == "board" && sb_canvas.has_hit("sysbot"), "the Switch's boards offer a modded Switch without a board");
+        save(sb_canvas, folder, "setup-67-board-sysbot");
+        sb_canvas.click("sysbot");
+        sb_canvas.wait(2.8);
+        checker.check(sb_canvas.page_name() == "net" && sb_canvas.page_state().startsWith("console=sysbot;host=192.168.7.30:6000;token=no"), "which is the page of sys-botbase, with what was kept (" + sb_canvas.page_state().left(80) + ")");
+        checker.check(sb_canvas.has_hit("net-link:0") && sb_canvas.has_hit("net-link:1") && !sb_canvas.has_hit("net-guide"), "with the Setup Guide and Atmosphere's documentation");
+        sb_canvas.click("net-link:1");
+        checker.check(sb_canvas.last_url().contains("Atmosphere"), "the link to Atmosphere's documentation");
+        sb_canvas.click("net-test");
+        for (int c = 0; c < 80 && sb_canvas.page_state().contains("test=running"); c++){
             QThread::msleep(50);
-            canvas.wait(0.1);
+            sb_canvas.wait(0.1);
         }
-        checker.check(canvas.page_state().contains("test=ok"), "sys-botbase: the test");
-        canvas.wait(0.3);
-        save(canvas, folder, "setup-67-net-sysbot");
-        save_preview(canvas, folder, "preview-net-sysbot");
-        canvas.click("back");
-        canvas.wait(2.8);
-        checker.check(canvas.page_name() == "board", "Back leads to the boards");
-        canvas.click("sysbot");
-        canvas.wait(2.8);
-        canvas.click("continue");
-        canvas.wait(2.8);
+        checker.check(sb_canvas.page_state().contains("test=ok"), "sys-botbase: the test");
+        sb_canvas.wait(0.3);
+        save(sb_canvas, folder, "setup-67-net-sysbot");
+        save_preview(sb_canvas, folder, "preview-net-sysbot");
+        sb_canvas.click("back");
+        sb_canvas.wait(2.8);
+        checker.check(sb_canvas.page_name() == "board", "Back leads to the boards");
+        sb_canvas.click("sysbot");
+        sb_canvas.wait(2.8);
+        sb_canvas.click("continue");
+        sb_canvas.wait(2.8);
         checker.check(kept.size() == 1 && kept[0] == "sysbot|192.168.7.30:6000|", "the address is kept (" + kept.join(",") + ")");
-        checker.check(canvas.result().board == "sysbot" && canvas.result().board_done && canvas.result().console_code == "switch", "the answer: the Switch, with sys-botbase");
+        checker.check(sb_canvas.result().board == "sysbot" && sb_canvas.result().board_done && sb_canvas.result().console_code == "switch", "the answer: the Switch, with sys-botbase");
     }
 
     //  ---- the PlayStation 3 and the original Xbox: only the wired board,
