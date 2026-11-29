@@ -934,7 +934,7 @@ QString g_chosen_program;
 std::function<void(const QString& panel)> g_panel_opener;
 QString g_open_panel;
 
-void run_and_keep(bool ask_language, bool ask_board, bool play_intro = false, bool ask_game = false, const QString& console_code = QString()){
+void run_and_keep(bool ask_language, bool ask_board, bool play_intro = false, const QString& console_code = QString()){
     GlobalSettings& settings = GlobalSettings::instance();
 
     SetupRequest request;
@@ -966,31 +966,10 @@ void run_and_keep(bool ask_language, bool ask_board, bool play_intro = false, bo
     //  At the start the main window is made after this: the screen stays up
     //  until it is there. (Opened from the settings, it is there already.)
     request.hold_screen = (g_game_opener == nullptr);
-    //  The choice of a game: a screen of its own after the installation of the
-    //  board, and, when the setting asks for it, at the start.
-    if ((ask_board || ask_game) && g_game_lister){
-        const bool ask_program = settings.ASK_PROGRAM;
-        auto list = [ask_program](std::vector<HomeGame>& games, std::vector<HomeProgram>& programs){
-            g_game_lister(games, programs);
-            global_logger_tagged().log(
-                "Setup: " + std::to_string(games.size()) + " games to choose from, with " +
-                std::to_string(programs.size()) + " programs."
-            );
-            //  The setting can leave the choice of a program out: the game then
-            //  opens with its list, as before.
-            if (!ask_program){
-                programs.clear();
-            }
-        };
-        if (play_intro){
-            //  Listing every game takes a moment: with the intro, the setup
-            //  lists them once the film is over, so that it starts at once.
-            request.list_games = std::move(list);
-        }else{
-            list(request.games, request.programs);
-        }
-    }
-    request.ask_game = ask_game && (!request.games.empty() || request.list_games);
+    //  No choice of a game here: the main window's own screen is the games
+    //  and the programs, with the same pages (a program runs there). A screen
+    //  of its own for it ended with a change of window (the screen went, the
+    //  main window came, and everything was built again).
     const SetupResult result = run_setup(request);
     if (play_intro){
         global_logger_tagged().log("Intro: done, " + result.intro_note.toStdString() + ".");
@@ -1060,7 +1039,7 @@ QString current_console_code(){
     return console_code_of(GlobalSettings::instance().GAME_CONSOLE.get());
 }
 void open_setup(const QString& console_code){
-    run_and_keep(true, true, false, false, console_code);
+    run_and_keep(true, true, false, console_code);
 }
 
 AppView* make_main_view(
@@ -1118,11 +1097,12 @@ void show_start_screens(bool play_intro, bool ask_setup){
     GlobalSettings& settings = GlobalSettings::instance();
     const bool ask_language = ask_setup && settings.ASK_LANGUAGE;
     const bool ask_board = ask_setup && settings.ASK_SETUP;
-    const bool ask_game = ask_setup && settings.ASK_GAME;
-    if (!ask_language && !ask_board && !ask_game && !play_intro){
+    //  (The games come in the main window, which is made next and starts on
+    //  them: no screen of their own here.)
+    if (!ask_language && !ask_board && !play_intro){
         return;
     }
-    run_and_keep(ask_language, ask_board, play_intro, ask_game);
+    run_and_keep(ask_language, ask_board, play_intro);
 }
 
 size_t count_games_for_setup(){
