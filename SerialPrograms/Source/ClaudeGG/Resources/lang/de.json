@@ -2908,5 +2908,8 @@
  "<b>Wonder Trade on the lower screen, x:</b><br>In its pixels, 0 to 319.": "<b>Wundertausch auf dem unteren Bildschirm, x:</b><br>In seinen Pixeln, 0 bis 319.",
  "<b>Wonder Trade on the lower screen, y:</b><br>0 to 239.": "<b>Wundertausch auf dem unteren Bildschirm, y:</b><br>0 bis 239.",
  "<b>Wait for the trade (ms):</b><br>For a partner and the trade itself.": "<b>Auf den Tausch warten (ms):</b><br>Auf einen Partner und den Tausch selbst.",
- "a phone sends no sound": "ein Telefon sendet keinen Ton"
+ "a phone sends no sound": "ein Telefon sendet keinen Ton",
+ "The phone, live. A click is a tap on the phone, a drag is a swipe.": "Das Telefon, live. Ein Klick ist ein Tippen auf das Telefon, Ziehen ist ein Wischen.",
+ "No picture: the Raspberry Pi of the phone is not set (Settings).": "Kein Bild: der Raspberry Pi des Telefons ist nicht eingestellt (Settings).",
+ "Waiting for the picture of the phone...": "Warte auf das Bild des Telefons..."
 }

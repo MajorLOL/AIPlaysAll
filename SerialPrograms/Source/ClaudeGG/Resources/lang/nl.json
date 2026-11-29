@@ -2907,5 +2907,8 @@
  "<b>Wonder Trade on the lower screen, x:</b><br>In its pixels, 0 to 319.": "<b>Wonder Trade op het onderste scherm, x:</b><br>In zijn pixels, 0 tot 319.",
  "<b>Wonder Trade on the lower screen, y:</b><br>0 to 239.": "<b>Wonder Trade op het onderste scherm, y:</b><br>0 tot 239.",
  "<b>Wait for the trade (ms):</b><br>For a partner and the trade itself.": "<b>Wachten op de ruil (ms):</b><br>Op een partner en de ruil zelf.",
- "a phone sends no sound": "een telefoon stuurt geen geluid"
+ "a phone sends no sound": "een telefoon stuurt geen geluid",
+ "The phone, live. A click is a tap on the phone, a drag is a swipe.": "De telefoon, live. Een klik is een tik op de telefoon, slepen is een veeg.",
+ "No picture: the Raspberry Pi of the phone is not set (Settings).": "Geen beeld: de Raspberry Pi van de telefoon is niet ingesteld (Settings).",
+ "Waiting for the picture of the phone...": "Wachten op het beeld van de telefoon..."
 }

@@ -27,6 +27,7 @@
 #include "ComputerPrograms/ComputerProgram.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "ClaudeGG_Mobile.h"
+#include "ClaudeGG_PhoneView.h"
 #include "ClaudeGG_PokemonGo.h"
 #include "ClaudeGG_PokemonGoBot.h"
 #include "ClaudeGG_PokemonGoChapter.h"
@@ -453,6 +454,8 @@ public:
             PA_ADD_OPTION(LIVE_LOOK);
             break;
         }
+        //  The phone itself, live, under the options: a click is a tap, a drag a swipe.
+        PA_ADD_STATIC(PHONE_VIEW);
     }
 
     virtual std::string check_validity() const override{
@@ -1120,6 +1123,7 @@ private:
 
     const Preset& m_preset;
     StaticTextOption SETUP_TEXT;
+    PhoneViewOption PHONE_VIEW;
     IntegerEnumDropdownOption PART_CHOICE;
     IntegerEnumDropdownOption TEAMS_CHOICE;
     BooleanCheckBoxOption BATTLE_DAILY;
