@@ -295,33 +295,71 @@ bool set_mobile_token(const QString& token, QString& error){
     return store.set(Assistant::Secret::MOBILE_TOKEN, token, error);
 }
 
+//  The steps of what to do, one a line: the setup numbers them.
 QString mobile_advice(const QString& error){
     const QString e = error.toLower();
     if (e.contains("permissions")){
-        return tr_ui("What to do: the Pi may not use the phone over USB yet. Unplug the phone and plug it in again: agent 0.2.7 and later fix this by themselves. An older agent: put the SD card in this computer, prepare it in Claude GG with 'only add the settings' ticked, and start the Pi with it again (it updates itself).");
+        return tr_ui("Unplug the phone from the Raspberry Pi and plug it in again.") + "\n"
+             + tr_ui("Still not? Put the SD card in this computer, prepare it again with 'only add the settings' ticked, and start the Pi with it: the agent updates itself.");
     }
     if (e.contains("unauthorized")){
-        return tr_ui("What to do: look at the phone and tap Allow on 'Allow USB debugging?' (tick 'Always allow from this computer'). No question? Unplug the phone and plug it in again.");
+        return tr_ui("Unlock the phone and look at its screen.") + "\n"
+             + tr_ui("It asks 'Allow USB debugging?': tick 'Always allow from this computer' and tap Allow.") + "\n"
+             + tr_ui("No question on the phone? In the Developer options, tap 'Revoke USB debugging authorizations', then unplug the phone and plug it in again.") + "\n"
+             + tr_ui("Press Test the connection again.");
     }
     if (e.contains("no devices") || e.contains("device not found") || (e.contains("not found") && e.contains("device"))){
-        return tr_ui("What to do: plug the phone into the Raspberry Pi with a USB cable that carries data, and turn on USB debugging in the Developer options of the phone.");
+        return tr_ui("Plug the phone into the Raspberry Pi with a USB cable that carries data (not a charging-only cable).") + "\n"
+             + tr_ui("On the phone, turn on USB debugging in the Developer options.") + "\n"
+             + tr_ui("Press Test the connection again.");
     }
     if (e.contains("offline")){
-        return tr_ui("What to do: unplug the phone and plug it in again, and unlock its screen.");
+        return tr_ui("Unplug the phone and plug it in again.") + "\n"
+             + tr_ui("Unlock its screen, then press Test the connection again.");
     }
     if (e.contains("401") || e.contains("token")){
-        return tr_ui("What to do: the token is wrong. Use the token that Claude GG put on the SD card (it is filled in after the card), or the one the installer printed.");
+        return tr_ui("The token is wrong. Use the token that Claude GG put on the SD card (it is filled in after the card), or the one the installer printed.");
     }
     if (e.contains("host not found") || e.contains("not found")){
-        return tr_ui("What to do: the name of the Pi is not found on the network. Is the Pi on and on the same network as this computer? Look it up in the list of devices of your router and type its IP address instead.");
+        return tr_ui("Check that the Pi is on and on the same network as this computer.") + "\n"
+             + tr_ui("Not found by its name? Look the Pi up in the list of devices of your router and type its IP address instead.");
     }
     if (e.contains("cannot reach") || e.contains("timed out") || e.contains("refused") || e.contains("in time")){
-        return tr_ui("What to do: just after its first start the Pi needs 10 to 15 minutes before it answers. Still nothing after that? Check the Wi-Fi name and password of the SD card (or use a network cable), and read claudegg/install.log on the SD card.");
+        return tr_ui("Just after its first start the Pi needs 10 to 15 minutes before it answers: wait and test again.") + "\n"
+             + tr_ui("Still nothing? Check the Wi-Fi name and password on the SD card page, or use a network cable.") + "\n"
+             + tr_ui("Put the SD card in this computer: claudegg/install.log on it says how far the Pi got.");
     }
     if (e.contains("adb")){
-        return tr_ui("What to do: check that the phone is plugged into the Pi, unlocked, with USB debugging on.");
+        return tr_ui("Check that the phone is plugged into the Pi, unlocked, with USB debugging on.");
     }
     return QString();
+}
+
+//  What went wrong, in one line of plain words: adb's own talk ("$ADB_VENDOR_KEYS is not set ...") is left out.
+QString mobile_problem(const QString& error){
+    const QString e = error.toLower();
+    if (e.contains("permissions")){
+        return tr_ui("the Raspberry Pi may not use the phone over USB yet");
+    }
+    if (e.contains("unauthorized")){
+        return tr_ui("the phone has not allowed the Raspberry Pi yet");
+    }
+    if (e.contains("no devices") || e.contains("device not found")){
+        return tr_ui("no phone is plugged into the Raspberry Pi");
+    }
+    if (e.contains("offline")){
+        return tr_ui("the phone does not answer the Raspberry Pi");
+    }
+    for (const QString& line : error.split('\n')){
+        QString one = line.trimmed();
+        if (!one.isEmpty()){
+            while (one.endsWith('.')){
+                one.chop(1);
+            }
+            return one;
+        }
+    }
+    return error.trimmed();
 }
 
 bool check_mobile(const QString& host, int port, const QString& token, QString& message){
@@ -337,7 +375,7 @@ bool check_mobile(const QString& host, int port, const QString& token, QString& 
     const MobileAgent agent(host.trimmed(), port, token.trimmed(), 4000);
     QString error;
     if (!agent.ping(&error)){
-        message = tr_ui("No answer: %1.").arg(error);
+        message = tr_ui("No answer: %1.").arg(mobile_problem(error));
         const QString advice = mobile_advice(error);
         if (!advice.isEmpty()){
             message += "\n" + advice;
@@ -350,7 +388,7 @@ bool check_mobile(const QString& host, int port, const QString& token, QString& 
     }
     MobileInfo info;
     if (!agent.info(info, &error)){
-        message = tr_ui("The agent is there, but %1.").arg(error);
+        message = tr_ui("The agent is there, but %1.").arg(mobile_problem(error));
         const QString advice = mobile_advice(error);
         if (!advice.isEmpty()){
             message += "\n" + advice;

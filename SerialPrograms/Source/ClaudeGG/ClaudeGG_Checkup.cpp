@@ -1194,6 +1194,10 @@ int checkup_tests(QStringList& report){
     check(mobile_advice("cannot reach the Raspberry Pi at pi.local:8765 (Host not found)").contains("IP address"), "a name that is not found: the IP address");
     check(mobile_advice("the agent says 401: the token is missing or wrong").contains("token"), "a wrong token");
     check(mobile_advice("something else").isEmpty(), "nothing to say about the rest");
+    check(mobile_problem("adb: device unauthorized.\nThis adb server's $ADB_VENDOR_KEYS is not set\nTry 'adb kill-server' if that seems wrong.") == "the phone has not allowed the Raspberry Pi yet",
+        "what went wrong, in plain words, without adb's own talk");
+    check(mobile_problem("first line.\nsecond line") == "first line", "an error of several lines: its first");
+    check(mobile_advice("adb: device unauthorized.").count('\n') == 3, "what to do: one step a line");
 
     CheckupReport report_a;
     report_a.build = "0.2.0.99";
