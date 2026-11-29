@@ -266,8 +266,8 @@ struct SetupRequest{
 
     //  The button in the corner of every other screen that is a window of its
     //  own: it shows the overview (the screen puts its own window away). Empty:
-    //  the button is not drawn. (Right of it, on the games and the programs,
-    //  is "Settings": see SetupResult::open_settings.)
+    //  the button is not drawn. (The games and the programs have the top bar
+    //  of the main window instead: see SetupResult::open_panel.)
     std::function<void()> show_overview;
 };
 
@@ -315,8 +315,11 @@ struct SetupResult{
     //  went wrong); empty when there was no intro.
     QString intro_note;
 
-    //  "Settings" in the top right corner of the games or the programs was
-    //  pressed: the setup ends and the main window opens its settings.
+    //  A button of the top bar of the games or the programs (a window of its
+    //  own) that is the main window's was pressed: the setup ends and the main
+    //  window opens it. "settings", "claude", "log", "buttons", "consoles" or
+    //  "about"; empty: none was. open_settings: it was "settings".
+    QString open_panel;
     bool open_settings = false;
 };
 

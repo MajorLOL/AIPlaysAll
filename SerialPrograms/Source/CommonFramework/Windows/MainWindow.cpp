@@ -179,18 +179,22 @@ MainWindow::MainWindow(QWidget* parent, bool app_test)
         ClaudeGG::set_game_opener([this](const QString& game, const QString& program){
             open_game(game, program);
         });
-        //  "Settings" in the corner of the screen with the games or the
-        //  programs, before this window was there (or while it is).
-        if (ClaudeGG::take_open_settings()){
-            QMetaObject::invokeMethod(this, [this]{
-                show_settings();
-            }, Qt::QueuedConnection);
+        //  A button of the top bar of the screen with the games or the
+        //  programs (Settings, Claude, Output, ...), before this window was
+        //  there (or while it is).
+        {
+            const QString panel = ClaudeGG::take_open_panel();
+            if (!panel.isEmpty()){
+                QMetaObject::invokeMethod(this, [this, panel]{
+                    open_start_panel(panel);
+                }, Qt::QueuedConnection);
+            }
         }
         //  (Later, not from inside the setup: it may have been opened from the
         //  settings that are open now.)
-        ClaudeGG::set_settings_opener([this]{
-            QMetaObject::invokeMethod(this, [this]{
-                show_settings();
+        ClaudeGG::set_panel_opener([this](const QString& panel){
+            QMetaObject::invokeMethod(this, [this, panel]{
+                open_start_panel(panel);
             }, Qt::QueuedConnection);
         });
     }
@@ -216,7 +220,7 @@ MainWindow::~MainWindow(){
         m_panel->hide_panel();
     }
     ClaudeGG::set_game_opener(nullptr);
-    ClaudeGG::set_settings_opener(nullptr);
+    ClaudeGG::set_panel_opener(nullptr);
     set_panel_settings_saver(nullptr);
     //  The panel before what it shows.
     delete m_assistant_panel;
@@ -246,6 +250,22 @@ ClaudeGG::AboutInfo MainWindow::about_info() const{
     info.project_url = QString::fromStdString(PROJECT_HOME_URL);
     info.upstream_url = QString::fromStdString(PROJECT_SOURCE_URL);
     return info;
+}
+
+void MainWindow::open_start_panel(const QString& panel){
+    if (panel == "settings"){
+        show_settings();
+    }else if (panel == "claude"){
+        show_assistant(true);
+    }else if (panel == "log"){
+        show_window_panel(WindowPanel::OUTPUT);
+    }else if (panel == "buttons"){
+        show_window_panel(WindowPanel::BUTTONS);
+    }else if (panel == "consoles"){
+        show_window_panel(WindowPanel::CONSOLES);
+    }else if (panel == "about"){
+        show_window_panel(WindowPanel::ABOUT);
+    }
 }
 
 //  The page with the games instead of the program that is open. Not while

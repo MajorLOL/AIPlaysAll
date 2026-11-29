@@ -927,11 +927,12 @@ std::function<std::unique_ptr<SetupProgramOptions>(QWidget*, int, const QString&
 //  to open it.
 QString g_chosen_game;
 QString g_chosen_program;
-//  "Settings" was pressed in the corner of the games or the programs: what the
-//  main window does then (it sets it while it lives), and the same kept for the
-//  window that is made next when there is none yet.
-std::function<void()> g_settings_opener;
-bool g_open_settings = false;
+//  A button of the top bar of the games or the programs that is the main
+//  window's (Settings, Claude, Output, ...) was pressed: what the main window
+//  does then (it sets it while it lives), and the same kept for the window
+//  that is made next when there is none yet.
+std::function<void(const QString& panel)> g_panel_opener;
+QString g_open_panel;
 
 void run_and_keep(bool ask_language, bool ask_board, bool play_intro = false, bool ask_game = false, const QString& console_code = QString()){
     GlobalSettings& settings = GlobalSettings::instance();
@@ -1031,12 +1032,12 @@ void run_and_keep(bool ask_language, bool ask_board, bool play_intro = false, bo
             g_chosen_program = result.program;
         }
     }
-    if (result.open_settings){
-        global_logger_tagged().log("Setup: Settings was pressed; the main window opens its settings.");
-        if (g_settings_opener){
-            g_settings_opener();
+    if (!result.open_panel.isEmpty()){
+        global_logger_tagged().log("Setup: " + result.open_panel.toStdString() + " was pressed in the top bar; the main window opens it.");
+        if (g_panel_opener){
+            g_panel_opener(result.open_panel);
         }else{
-            g_open_settings = true;
+            g_open_panel = result.open_panel;
         }
     }
 }
@@ -1184,13 +1185,13 @@ QString take_chosen_program(){
     program.swap(g_chosen_program);
     return program;
 }
-void set_settings_opener(std::function<void()> opener){
-    g_settings_opener = std::move(opener);
+void set_panel_opener(std::function<void(const QString& panel)> opener){
+    g_panel_opener = std::move(opener);
 }
-bool take_open_settings(){
-    const bool open = g_open_settings;
-    g_open_settings = false;
-    return open;
+QString take_open_panel(){
+    QString panel;
+    panel.swap(g_open_panel);
+    return panel;
 }
 
 
