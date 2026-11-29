@@ -597,7 +597,12 @@ int run_program(int argc, char *argv[]){
     MainWindow& w = *window;
     //  An installation in the main window: its window is a child of that.
     if (ClaudeGG::is_embedded()){
-        ClaudeGG::embed_instance_window(&w);
+        if (!ClaudeGG::embed_instance_window(&w)){
+            global_logger_tagged().log(
+                "Embedding: the main window could not be put in the window of the overview (" +
+                std::to_string((unsigned long long)ClaudeGG::embed_parent()) + "): it is a window of its own.", COLOR_RED
+            );
+        }
     }
     if (!ui_screenshots_folder.empty()){
         //  The test of the interface draws the window without putting it
