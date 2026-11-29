@@ -697,6 +697,29 @@ class VideoTest(unittest.TestCase):
         self.assertEqual(len(set(pictures)), 4, "each picture is a new one")
         self.assertEqual(self.agent.video_starts(), 1)
 
+    def test_ffmpeg_does_not_wait_for_more_video(self):
+        #  A still phone screen sends little video: a big probe or an fps filter gave no picture.
+        pipeline = agent.VideoPipeline(agent.Adb())
+        record, decode = pipeline._commands(10, 480)
+        self.assertIn("screenrecord", record)
+        self.assertNotIn("fps=", " ".join(decode))
+        self.assertEqual(decode[decode.index("-probesize") + 1], "32")
+        self.assertEqual(decode[decode.index("-analyzeduration") + 1], "0")
+        self.assertEqual(decode[decode.index("-vf") + 1], "scale=480:-2")
+
+    def test_the_fps_limit_keeps_the_last_picture(self):
+        pipeline = agent.VideoPipeline(agent.Adb())
+        pipeline.running = True         #  so wait() waits for a new picture
+        now = time.monotonic()
+        self.assertTrue(pipeline._offer(b"one", 10, now))
+        self.assertFalse(pipeline._offer(b"two", 10, now + 0.01))     #  too soon: it waits
+        self.assertFalse(pipeline._offer(b"three", 10, now + 0.02))   #  and a newer one takes its place
+        self.assertEqual(pipeline.frame, b"one")
+        picture, serial, _ = pipeline.wait(1, 2)
+        self.assertEqual((picture, serial), (b"three", 2), "the last one still goes out")
+        picture, serial, _ = pipeline.wait(2, 0.3)
+        self.assertEqual(serial, 2, "two was never sent")
+
     def test_the_token_and_the_arguments_are_checked(self):
         for token in (None, "wrong"):
             watching = self.agent.watch(token=token)

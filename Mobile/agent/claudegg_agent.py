@@ -82,7 +82,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.2.7"
+VERSION = "0.2.8"
 #  What this agent can do that the first one (0.1.0) could not; Claude GG asks for these before a program of its own plays.
 FEATURES = ("tap_kind", "app", "bot_file", "touch", "app_list", "heat", "power", "display")
 DISPLAY_SIZE = re.compile(r"[1-9][0-9]{2,4}x[1-9][0-9]{2,4}\Z")      #  the argument of `wm size`: two whole numbers, nothing else
@@ -399,6 +399,9 @@ class VideoPipeline:
         self.error = None
         self.processes = []
         self.timer = None
+        self.published_at = 0.0     #  when the last picture went out (the fps limit)
+        self.pending = None         #  a picture that came too soon: it goes out when its time comes
+        self.pending_timer = None
 
     def _commands(self, fps, width):
         if self.command:
@@ -408,9 +411,14 @@ class VideoPipeline:
         if self.display:
             record += ["--display-id", str(self.display)]
         record.append("-")
+        #  No fps filter here: it holds each picture until the next one comes in, and screenrecord
+        #  sends a new one only when the screen changes, so a still screen gave no picture at all.
+        #  The limit is kept in _offer(). A small probe: ffmpeg otherwise reads ~5 MB of video
+        #  first, which a still phone screen takes minutes to send.
         decode = [self.ffmpeg, "-loglevel", "error", "-fflags", "nobuffer", "-flags", "low_delay",
-                  "-f", "h264", "-i", "-", "-vf", "fps=%d,scale=%d:-2" % (fps, width),
-                  "-q:v", "5", "-f", "mjpeg", "-"]
+                  "-probesize", "32", "-analyzeduration", "0",
+                  "-f", "h264", "-i", "-", "-vf", "scale=%d:-2" % width,
+                  "-q:v", "5", "-flush_packets", "1", "-f", "mjpeg", "-"]
         return [record, decode]
 
     def open(self, fps, width):
@@ -481,6 +489,34 @@ class VideoPipeline:
             self.serial += 1
             self.cond.notify_all()
 
+    def _offer(self, frame, fps, now=None):
+        """At most `fps` pictures a second: one that comes too soon waits, and a newer one takes its
+        place. The last one always goes out, so a screen that stops changing is shown as it is."""
+        now = time.monotonic() if now is None else now
+        with self.cond:
+            wait = self.published_at + 1.0 / fps - now
+            if wait <= 0:
+                self.pending = None
+                self.published_at = now
+            else:
+                self.pending = frame
+                if self.pending_timer is None:
+                    self.pending_timer = threading.Timer(wait, self._flush)
+                    self.pending_timer.daemon = True
+                    self.pending_timer.start()
+                return False
+        self._publish(frame)
+        return True
+
+    def _flush(self):
+        with self.cond:
+            self.pending_timer = None
+            frame, self.pending = self.pending, None
+            if frame is None:
+                return
+            self.published_at = time.monotonic()
+        self._publish(frame)
+
     def _run(self, fps, width):
         failures = 0
         try:
@@ -549,7 +585,10 @@ class VideoPipeline:
                     if end < 0:
                         buffer = buffer[start:]
                         break
-                    self._publish(buffer[start:end + 2])
+                    if self.command:
+                        self._publish(buffer[start:end + 2])
+                    else:
+                        self._offer(buffer[start:end + 2], fps)
                     pictures += 1
                     buffer = buffer[end + 2:]
         finally:
