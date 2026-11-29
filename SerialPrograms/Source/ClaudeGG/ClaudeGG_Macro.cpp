@@ -695,12 +695,16 @@ void Macro::play_rounds(
 }
 
 
-void Macro::play(SingleSwitchProgramEnvironment& env, CancellableScope& scope){
-    const std::string path = macro_path(NAME);
+namespace{
+
+//  The file of a macro, checked: it is there, it was recorded with the
+//  controller in use, and it has steps.
+JsonValue load_macro(SingleSwitchProgramEnvironment& env, const std::string& name){
+    const std::string path = macro_path(name);
     if (!Filesystem::exists(Filesystem::Path(path))){
         throw UserSetupError(env.logger(), "There is no macro with this name: " + path);
     }
-    const JsonValue json = load_json_file(path);
+    JsonValue json = load_json_file(path);
     const JsonObject& file = json.to_object_throw();
     const ControllerClass recorded = CONTROLLER_CLASS_STRINGS().get_enum(file.get_string_throw("controller_class"));
     const ControllerClass type = env.console.controller().controller_class();
@@ -715,6 +719,16 @@ void Macro::play(SingleSwitchProgramEnvironment& env, CancellableScope& scope){
     if (steps.empty()){
         throw UserSetupError(env.logger(), "This macro has no steps.");
     }
+    return json;
+}
+
+}
+
+
+void Macro::play(SingleSwitchProgramEnvironment& env, CancellableScope& scope){
+    const JsonValue json = load_macro(env, NAME);
+    const JsonArray& steps = json.to_object_throw().get_array_throw("history");
+    const ControllerClass type = env.console.controller().controller_class();
 
     const uint32_t speed = SPEED;
     env.log(
@@ -732,6 +746,31 @@ void Macro::play(SingleSwitchProgramEnvironment& env, CancellableScope& scope){
             return play_steps<JoyconState>(context, steps, speed);
         }
     });
+}
+
+
+uint64_t play_macro_once(
+    SingleSwitchProgramEnvironment& env, CancellableScope& scope,
+    const std::string& name, uint32_t speed_percent
+){
+    const JsonValue json = load_macro(env, name);
+    const JsonArray& steps = json.to_object_throw().get_array_throw("history");
+    AbstractControllerContext context(scope, env.console.controller());
+    uint64_t played = 0;
+    switch (env.console.controller().controller_class()){
+    case ControllerClass::HID_Keyboard:
+        played = play_steps<KeyboardMacroState>(context, steps, speed_percent);
+        break;
+    case ControllerClass::NintendoSwitch_ProController:
+        played = play_steps<ProControllerState>(context, steps, speed_percent);
+        break;
+    default:
+        played = play_steps<JoyconState>(context, steps, speed_percent);
+        break;
+    }
+    release_all(context, std::chrono::milliseconds(1));
+    context.wait_for_all_requests();
+    return played;
 }
 
 

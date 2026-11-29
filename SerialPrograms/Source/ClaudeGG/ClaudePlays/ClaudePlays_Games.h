@@ -84,6 +84,9 @@ enum class GameId{
     //  Gran Turismo 7, a tile of its own on the PS4 and PS5 played direct
     //  (the quickest route, through a Brook Wingman XE).
     GRAN_TURISMO_7,
+    //  The Legend of Zelda: Breath of the Wild, a tile of its own on the
+    //  Switch (Snowball bowling, ClaudeGG_ZeldaBotW.h).
+    ZELDA_BOTW,
 };
 
 //  The controller the game's programs use.
