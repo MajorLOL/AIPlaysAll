@@ -9367,6 +9367,12 @@ public:
             result.mobile_host = host;
             result.mobile_port = 8765;
             result.mobile_token = made;
+            //  The card is ready: on to the next page by itself, after a moment to read that it is.  The timer belongs to the
+            //  panel, so it goes with this page when Continue was pressed already.
+            if (m_panel != nullptr){
+                Canvas* canvas = m_canvas;
+                QTimer::singleShot(2500, m_panel.data(), [canvas]{ canvas->go_pi(); });
+            }
         });
         m_panel->hide();
         canvas.set_focus_id("pi-have");
