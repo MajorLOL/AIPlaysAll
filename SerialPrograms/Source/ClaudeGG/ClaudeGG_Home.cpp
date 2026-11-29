@@ -95,6 +95,8 @@ void game_label_colors(const QString& name, QColor& first, QColor& second){
         {"Pokopia",         0xffe2875c, 0xffe2875c},
         {"Home",            0xff2c9c93, 0xff2c9c93},
         {"Zelda",           0xff4c8c68, 0xff4c8c68},
+        {"Splatoon",        0xffe6d21c, 0xff5b2bd6},
+        {"Gran Turismo",    0xff1c2c5e, 0xffd8282f},
         //  The list for whatever else is on the screen (ClaudePlays).
         {"Other Games",     0xff5a55b8, 0xff5a55b8},
     };

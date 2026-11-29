@@ -368,6 +368,24 @@ std::map<GameId, GameProfile> make_profiles(){
         "RT are only pressed fully, and there is no rumble and no gyro.",
         PadKind::XBOXONE_CONTROLLER, "steam"
     );
+    //  A game of the PS4 and PS5 with a tile of its own, played direct: the
+    //  quickest route (no stream in between).
+    {
+        GameProfile gt7{
+            GameId::GRAN_TURISMO_7, "GranTurismo7:ClaudePlays", "Gran Turismo 7",
+            "Gran Turismo 7", "Gran Turismo 7",
+            "This is a racing game on a PlayStation 4 or 5: the left stick steers, R2 accelerates, L2 brakes. In "
+            "the menus the d-pad moves, CROSS usually picks and CIRCLE goes back (on a Japanese PS4 the other way "
+            "round). The race goes on while Claude thinks: prefer holding a button for a while over many short "
+            "presses. To drive the same race again and again (for credits), record one lap with the program Macro "
+            "and play it back. The pad is played through a bought adapter (a Brook Wingman XE, which takes a "
+            "Switch pad and plays a PlayStation 4 controller): a PlayStation 5 takes it in PS4 games only, and L2 "
+            "and R2 are only pressed fully.",
+            PadKind::PS4_CONTROLLER, false
+        };
+        gt7.console = "psdirect";
+        add(std::move(gt7));
+    }
     return profiles;
 }
 
@@ -385,7 +403,8 @@ bool has_only_claude_plays(GameId id){
     switch (id){
     case GameId::OCTOPATH_TRAVELER_0:
     case GameId::MARIO_KART_8_DELUXE:
-    case GameId::SPLATOON_3:
+    //  (Splatoon 3 has a program of its own, Draw a post: it has a tile of
+    //  its own, GameOnlyList, with Claude Plays, that program and Macro.)
     case GameId::ANIMAL_CROSSING_NEW_HORIZONS:
     case GameId::PLAYSTATION_3:
     case GameId::ORIGINAL_XBOX:
@@ -402,6 +421,7 @@ bool has_only_claude_plays(GameId id){
     case GameId::PS_DIRECT:
     case GameId::XBOX_DIRECT:
     case GameId::STEAM:
+    case GameId::GRAN_TURISMO_7:
         return true;
     default:
         return false;
@@ -454,6 +474,7 @@ const std::vector<GameId>& all_games(){
         GameId::PS_DIRECT,
         GameId::XBOX_DIRECT,
         GameId::STEAM,
+        GameId::GRAN_TURISMO_7,
     };
     return games;
 }

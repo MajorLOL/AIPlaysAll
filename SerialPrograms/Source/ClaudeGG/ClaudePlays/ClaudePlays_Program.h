@@ -121,7 +121,8 @@ private:
 
 //  The list of a game that has no program of its own yet (see
 //  has_only_claude_plays()): a section with Claude Plays and nothing else,
-//  under a card that the program draws (ClaudePlays_GameCard.h). A game that
+//  under a card that the program draws (ClaudePlays_GameCard.h). Splatoon 3
+//  has one too, with its own program between them (ClaudeGG_SplatoonPost.h). A game that
 //  gets programs gets a list of its own in VideoGames/ and the Claude Plays
 //  stays on top of it, as in every other list.
 class GameOnlyList : public PanelListDescriptor{

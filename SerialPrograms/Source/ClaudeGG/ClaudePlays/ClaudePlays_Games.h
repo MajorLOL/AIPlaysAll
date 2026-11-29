@@ -81,6 +81,9 @@ enum class GameId{
     //  A Steam Deck or a PC with Steam: the wired board as a plain USB
     //  gamepad, which Steam takes by the places of its buttons.
     STEAM,
+    //  Gran Turismo 7, a tile of its own on the PS4 and PS5 played direct
+    //  (the quickest route, through a Brook Wingman XE).
+    GRAN_TURISMO_7,
 };
 
 //  The controller the game's programs use.

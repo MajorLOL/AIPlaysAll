@@ -1469,6 +1469,8 @@ QRgb card_ground(GameId game){
         return qRgb(0x2a, 0x80, 0x3a);
     case GameId::STEAM:
         return qRgb(0x1b, 0x28, 0x38);
+    case GameId::GRAN_TURISMO_7:
+        return qRgb(0x1c, 0x2c, 0x5e);
     default:
         return qRgb(0x44, 0x4a, 0x5c);
     }
@@ -1520,6 +1522,10 @@ std::vector<PanelEntry> GameOnlyList::make_panels() const{
     std::vector<PanelEntry> ret;
     ret.emplace_back("---- Claude ----");
     ret.emplace_back(make_claude_plays(m_game));
+    //  Splatoon 3 has a program of its own: a picture drawn on a post.
+    if (m_game == GameId::SPLATOON_3){
+        add_splatoon_programs(ret);
+    }
     add_macro(ret, m_game);
     return ret;
 }
@@ -1536,9 +1542,6 @@ std::vector<PanelEntry> OtherGamesList::make_panels() const{
     ret.emplace_back("---- Claude ----");
     ret.emplace_back(make_claude_plays(GameId::OTHER_GAMES));
     add_macro(ret, GameId::OTHER_GAMES);
-    //  The Switch games without a tile of their own that have a program of
-    //  their own already: Splatoon 3 (a picture drawn on a post).
-    add_splatoon_programs(ret);
     return ret;
 }
 

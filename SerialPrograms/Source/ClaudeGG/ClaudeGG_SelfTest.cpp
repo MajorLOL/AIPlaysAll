@@ -354,6 +354,8 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                 {"PS4 and PS5 games, direct", "psdirect"},
                 {"Xbox One and Series games, direct", "xboxdirect"},
                 {"Steam Deck and PC games", "steam"},
+                //  A game of the PS4 and PS5 with a tile of its own, played direct.
+                {"Gran Turismo 7", "psdirect"},
             };
             int later_ok = 0;
             const QStringList RETRO_LISTS{
