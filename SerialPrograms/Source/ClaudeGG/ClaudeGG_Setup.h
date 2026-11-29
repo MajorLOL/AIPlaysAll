@@ -141,6 +141,9 @@ struct SetupRequest{
     bool ask_language = false;
     bool ask_board = false;
 
+    //  For a test: the page to start on ("pi-card": the SD card of the Raspberry Pi), instead of the first question.
+    QString start_page;
+
     //  Ask which console is used: a screen of its own between the language
     //  and the board, in the same style, with the consoles that are supported
     //  now. It belongs to the setup, so it goes with ask_board.

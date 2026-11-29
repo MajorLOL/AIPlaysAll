@@ -10679,6 +10679,8 @@ void Canvas::start(QEventLoop* loop){
             m_tour_step = 0;
         }
         go_games();
+    }else if (m_request.start_page == "pi-card"){
+        go_pi_card(m_request.mobile_token);
     }else if (m_request.overview){
         go_instances();
     }else if (m_request.ask_language){
