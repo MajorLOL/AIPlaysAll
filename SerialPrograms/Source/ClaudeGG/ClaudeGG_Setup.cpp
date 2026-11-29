@@ -955,6 +955,8 @@ public:
     void go_pi_card(const QString& token = QString());
     //  The Wii U, the Vita and the 3DS: the page of their connection, in place of the board.
     void go_net(const QString& route = QString());
+    //  The controllers that the program cannot work yet, with what to use instead.
+    void go_routes();
     void go_steps(const QString& board);
     void go_guide();
     void go_other();
@@ -2254,6 +2256,12 @@ public:
             draw_text(painter, T("No board, but a modded Switch?"), 144, link_y, ui_font(26, 600), white(0.85 * a));
             draw_button(canvas, painter, "sysbot", T("Connect it over Wi-Fi with sys-botbase..."), 140, link_y + 40, ButtonKind::LINK, a);
         }
+        {
+            //  The controllers that people ask about and the program cannot
+            //  work yet (RoutesPage): what each is, and what to use instead.
+            const double a = eo(prog(t, in.bar, in.bar + 0.6));
+            draw_button(canvas, painter, "routes", T("Another controller? Titan Two, TAStm32 and more..."), 140, 890, ButtonKind::LINK, a);
+        }
         m_menu.paint(canvas, painter, prog(t, in.bar, in.bar + 0.6), 1.0);
 
         const double b = eo(prog(t, in.buttons, in.buttons + 0.5));
@@ -2272,6 +2280,9 @@ public:
             }
         }else if (id == "continue"){
             proceed(canvas);
+        }else if (id == "routes"){
+            m_menu.close();
+            canvas.go_routes();
         }else if (id == "sysbot" && m_sysbot){
             m_menu.close();
             canvas.result().board = "sysbot";
@@ -9507,32 +9518,42 @@ public:
         //  The fields, the card, Run and what is going on: the widget of ClaudeGG_PiCard.
         place(QRectF(140, top, 1040, std::max(200.0, 930 - top)), shown >= 0.99 && canvas.page_fade() >= 0.98);
 
-        //  What happens, at the right.
-        const QFont font = ui_font(24, 500);
-        const QString notes[3] = {
-            T("Only removable drives are offered, and Claude GG asks once more before anything is erased."),
-            T("Raspberry Pi Imager is downloaded and installed by Claude GG when it is not on this computer."),
-            T("When the card is ready, the address and the token of the Pi are filled in on the next page."),
+        //  What happens, at the right: what Windows and the phone ask on the way, and what to answer, in steps.
+        const QFont font = ui_font(21, 500);
+        const double line_height = 21 * 1.35;
+        draw_text(painter, T("What to do"), 1236, top - 4, ui_font(26, 700), with_alpha(QColor(232, 135, 91), shown));
+        const QString steps[5] = {
+            T("Wi-Fi name: type the name of your Wi-Fi, or leave it empty and plug the Pi into the router with a network cable."),
+            T("Windows asks whether 'Console Window Host' may make changes: click Yes. Claude GG needs this to write the card."),
+            T("Windows asks to check and repair bootfs, or to format a drive: click Continue without checking, or Cancel. The card is written anew anyway."),
+            T("When the card is ready, Claude GG ejects it. Put it in the Pi, plug in the phone and switch the Pi on: it sets itself up in 10 to 15 minutes."),
+            T("On the phone: 'Allow USB debugging?' comes up. Tick 'Always allow from this computer' and tap Allow."),
         };
-        double y = top + 6;
-        for (const QString& note : notes){
-            const QStringList lines = wrap_text(font, note, 540);
+        double y = top + 40;
+        int number = 1;
+        for (const QString& step : steps){
+            const QStringList lines = wrap_text(font, step, 520);
+            const QPointF center(1250, y + 14);
             painter.setPen(Qt::NoPen);
-            painter.setBrush(with_alpha(QColor(232, 135, 91), shown));
-            painter.drawEllipse(QPointF(1236, y + 16), 6, 6);
+            painter.setBrush(with_alpha(QColor(232, 135, 91), 0.9 * shown));
+            painter.drawEllipse(center, 13, 13);
+            painter.setFont(ui_font(18, 700));
+            painter.setPen(with_alpha(QColor(30, 18, 14), shown));
+            painter.drawText(QRectF(center.x() - 13, center.y() - 13, 26, 26), Qt::AlignCenter, QString::number(number++));
             for (const QString& one : lines){
-                draw_text(painter, one, 1256, y, font, white(0.75 * shown));
-                y += 24 * 1.35;
+                draw_text(painter, one, 1278, y, font, white(0.8 * shown));
+                y += line_height;
             }
-            y += 22;
+            y += 12;
         }
         //  Why Continue is grey: it opens when the settings are on the card.
         if (!busy() && !canvas.result().mobile_card){
             const QStringList lines = wrap_text(font, T("Continue opens when the settings are on the card. Is Raspberry Pi OS on it but not the settings? Put the card back in, tick 'only add the settings' and press Run."), 540);
-            y += 8;
-            for (const QString& one : lines){
+            y += 6;
+            //  Only when it fits above the buttons.
+            for (const QString& one : y + (double)lines.size() * line_height <= 940 ? lines : QStringList()){
                 draw_text(painter, one, 1236, y, font, with_alpha(QColor(232, 135, 91), 0.9 * shown));
-                y += 24 * 1.35;
+                y += line_height;
             }
         }
 
@@ -10852,6 +10873,126 @@ private:
 
 
 //  ---------------------------------------------------------------------
+//  Other controllers: the ways of connecting that people ask about but that
+//  the program cannot drive yet (no code for them), each with what it is,
+//  what it would take, and the quickest way that works today. Opened from the
+//  page of the boards.
+//  ---------------------------------------------------------------------
+
+struct OtherRoute{
+    const char* name;
+    const char* what;
+    const char* instead;
+};
+const std::vector<OtherRoute>& other_routes(){
+    static const std::vector<OtherRoute> ROUTES{
+        {
+            "Titan Two",
+            "A bought adapter for every console that passes a real controller's check. It has no interface that a program on the computer can drive, so Claude GG cannot work it yet.",
+            "PS4, PS5, Xbox One and Series: the direct tiles with a Brook Wingman, or Remote Play.",
+        },
+        {
+            "TAStm32",
+            "A board that plays a recorded input file into a retro console, frame by frame, over its own wired controller port. It replays; it does not take live commands from Claude GG yet.",
+            "Retro consoles: the tile Retro consoles, through BlueRetro.",
+        },
+        {
+            "Xbox Adaptive Controller",
+            "Microsoft's own controller, with a jack for every button. A board could press those jacks, but that needs wiring that is not made or tested yet.",
+            "Xbox One and Series: the direct tile with a Brook Wingman XB 3.",
+        },
+        {
+            "Virtual pad on the PC",
+            "A gamepad made in software (for example VIIPER) on the computer that runs the game: no board and no cable, the quickest for PC games. Not built in yet.",
+            "PC games: the tile Steam Deck and PC, with the ESP32-S3.",
+        },
+        {
+            "Joypad OS",
+            "Open firmware for a wired adapter in a retro console's controller port: quicker than Bluetooth. Claude GG has no firmware for it yet.",
+            "Retro consoles: the tile Retro consoles, through BlueRetro.",
+        },
+    };
+    return ROUTES;
+}
+
+class RoutesPage : public Page{
+public:
+    explicit RoutesPage(Canvas& canvas){
+        canvas.set_focus_id("back");
+    }
+
+    virtual const char* name() const override{
+        return "routes";
+    }
+    virtual QString state() const override{
+        return "routes=" + QString::number(other_routes().size());
+    }
+
+    virtual void paint(Canvas& canvas, QPainter& painter, double t) override{
+        const Intro in = intro_for(canvas);
+        const int states[3] = {1, 2, 2};
+        draw_stepper(painter, states, prog(t, in.head - 0.05, in.head + 0.7));
+        const QString heading = T("Other controllers");
+        draw_heading(painter, heading, 140, 130, 64, prog(t, in.head, in.head + 0.9), 1.0, 1640);
+        const QString sub = T("People ask about these. Claude GG cannot work them yet: here is what each one is, and what to use today.");
+        const double sub_y = 130 + heading_height(heading, 64, 1640) + 12;
+        draw_sub(painter, sub, 140, sub_y, prog(t, in.sub, in.sub + 0.8), 1.0, 28, 1640);
+        const double shown = eo(prog(t, in.bar, in.bar + 0.7));
+
+        const std::vector<OtherRoute>& routes = other_routes();
+        const QFont name_font = ui_font(24, 700);
+        const QFont text_font = ui_font(20, 500);
+        const QFont use_font = ui_font(20, 600);
+        const double line = 20 * 1.3;
+        const double text_x = 140 + 350;
+        const double text_w = 1780 - 28 - text_x;
+        double y = sub_y + sub_height(sub, 28, 1640) + 18;
+        const QString not_yet = T("Not in the program yet");
+        for (const OtherRoute& route : routes){
+            const QStringList what = wrap_text(text_font, T(route.what), text_w);
+            const QString use = T("Use now:") + " " + T(route.instead);
+            const QStringList instead = wrap_text(use_font, use, text_w);
+            const double height = 16 + (double)(what.size() + instead.size()) * line + 4 + 14;
+            const QRectF box(140, y, 1640, height);
+            panel(painter, box, 20, with_alpha(PANEL, 0.88 * shown), white(0.18 * shown), 1.4);
+            draw_text(painter, T(route.name), 168, y + 14, name_font, white(shown));
+            const double chip_w = draw_chip(painter, not_yet, 0, 0, ChipKind::DIM, shown, 18, 30, 12, true);
+            draw_chip(painter, not_yet, 168 + chip_w, y + 14 + 50, ChipKind::DIM, shown, 18, 30, 12);
+            double ty = y + 16;
+            for (const QString& one : what){
+                draw_text(painter, one, text_x, ty, text_font, white(0.8 * shown));
+                ty += line;
+            }
+            ty += 4;
+            for (const QString& one : instead){
+                draw_text(painter, one, text_x, ty, use_font, with_alpha(GREEN, shown));
+                ty += line;
+            }
+            y += height + 10;
+        }
+
+        const double b = eo(prog(t, in.buttons, in.buttons + 0.5));
+        draw_button(canvas, painter, "back", T("Back"), 136 + 26, 960, ButtonKind::LINK, std::min(1.0, b * 1.35));
+        draw_chevron_back(painter, QPointF(136 + 8, 982), white(0.7 * b));
+        const QString text = T("Choose a board");
+        draw_button(canvas, painter, "boards", text, 1780 - button_width(text, ButtonKind::PRIMARY), 950, ButtonKind::PRIMARY, b);
+    }
+
+    virtual void activate(Canvas& canvas, const QString& id) override{
+        if (id == "back" || id == "boards"){
+            canvas.go_board();
+        }
+    }
+    virtual void escape_pressed(Canvas& canvas) override{
+        canvas.go_board();
+    }
+    virtual void enter_pressed(Canvas& canvas) override{
+        canvas.go_board();
+    }
+};
+
+
+//  ---------------------------------------------------------------------
 //  The overview of the installations: a miniature of each, and one more to
 //  make a new one. A window of its own (SetupRequest::overview).
 //  ---------------------------------------------------------------------
@@ -11608,6 +11749,11 @@ void Canvas::go_pi(){
 void Canvas::go_pi_card(const QString& token){
     queue_page([this, token]{
         return std::unique_ptr<Page>(new PiCardPage(*this, token));
+    });
+}
+void Canvas::go_routes(){
+    queue_page([this]{
+        return std::unique_ptr<Page>(new RoutesPage(*this));
     });
 }
 void Canvas::go_net(const QString& route){
@@ -15401,6 +15547,25 @@ int run_setup_test(QApplication& application, const QString& folder){
             s2_canvas.click("continue");
             s2_canvas.wait(2.8);
             checker.check(s2_canvas.page_name() == "board" && !s2_canvas.has_hit("sysbot"), "the Switch 2 has no way without a board (no custom firmware)");
+
+            //  The other controllers (RoutesPage): what each is and what to use
+            //  instead; both of its buttons lead back to the boards.
+            checker.check(s2_canvas.has_hit("routes"), "the boards link to the other controllers");
+            s2_canvas.click("routes");
+            s2_canvas.wait(2.8);
+            checker.check(s2_canvas.page_name() == "routes" && s2_canvas.page_state() == "routes=5", "which is the page of the other controllers (" + s2_canvas.page_state() + ")");
+            checker.check(s2_canvas.has_hit("back") && s2_canvas.has_hit("boards"), "with Back and Choose a board");
+            save(s2_canvas, folder, "setup-67-routes");
+            save_preview(s2_canvas, folder, "preview-routes");
+            s2_canvas.click("boards");
+            s2_canvas.wait(2.8);
+            checker.check(s2_canvas.page_name() == "board", "Choose a board leads to the boards");
+            s2_canvas.click("routes");
+            s2_canvas.wait(2.8);
+            s2_canvas.click("back");
+            s2_canvas.wait(2.8);
+            checker.check(s2_canvas.page_name() == "board", "Back leads to the boards");
+            checker.check(s2_canvas.result().board.isEmpty() && !s2_canvas.result().board_done, "the other controllers choose nothing");
         }
         const SetupRequest r1 = request_for("switch");
         Canvas sb_canvas(r1, true);

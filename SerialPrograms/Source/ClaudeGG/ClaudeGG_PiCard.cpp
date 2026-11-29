@@ -1017,6 +1017,22 @@ private:
         }
     }
 
+    //  The card is ready: Windows ejects it, so that it can be taken out and does not ask to repair it the next time.
+    void eject(const QString& root){
+#ifdef _WIN32
+        const QString drive = QDir::toNativeSeparators(root).left(2);
+        if (drive.size() != 2 || drive[1] != ':'){
+            return;
+        }
+        QProcess* process = new QProcess(this);
+        connect(process, &QProcess::finished, process, &QObject::deleteLater);
+        process->start("powershell", {"-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command",
+            "(New-Object -ComObject Shell.Application).Namespace(17).ParseName('" + drive + "').InvokeVerb('Eject')"});
+#else
+        (void)root;
+#endif
+    }
+
     void finish(const QString& root){
         set_busy(false);
         QString error;
@@ -1029,6 +1045,7 @@ private:
             m_done(m_settings.hostname + ".local", m_settings.token);
         }
         say(tr_ui("The card is ready. Put it in the Raspberry Pi, plug in the phone and switch the Pi on. After about 10 to 15 minutes, test the connection. If it does not work, claudegg/install.log on the card says why."));
+        eject(root);
     }
 
     QString m_token;
