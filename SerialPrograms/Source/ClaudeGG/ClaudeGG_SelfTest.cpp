@@ -127,6 +127,7 @@
 #include "ClaudeGG_SelfTest.h"
 #include "ClaudeGG_Update.h"
 #include "ClaudeGG_UpdateDialog.h"
+#include "ClaudeGG_Panel.h"
 #include "ClaudeGG_Updater.h"
 #include "miniz-3.1.1/miniz.h"
 
@@ -3251,6 +3252,31 @@ int check_updater(const QString& out, Logger& logger){
         check(install != nullptr && !install->isEnabled(), "only Windows installs itself");
 #endif
         window->close();
+    }
+
+    //  In the main window the update is a panel, as About: no window of its own,
+    //  and it does not close while it downloads or installs.
+    {
+        QWidget host;
+        host.setAttribute(Qt::WA_DontShowOnScreen, true);
+        host.resize(1000, 760);
+        PanelOverlay* panel = new PanelOverlay(&host);
+        host.show();
+        check(PanelOverlay::of(&host) == panel, "the panel of a window is found");
+        show_update_dialog(&host, result, false);
+        let_run(200);
+        QWidget* shown = panel->content();
+        check(panel->is_open() && shown != nullptr && shown->objectName() == "ppUpdateWindow", "the update opens in the panel of the window");
+        check(shown != nullptr && !shown->isWindow(), "and not as a window of its own");
+        if (shown != nullptr){
+            shown->setProperty("ppUpdateBusy", true);
+            panel->hide_panel();
+            check(panel->is_open(), "the panel stays while the update is busy");
+            shown->setProperty("ppUpdateBusy", false);
+            panel->hide_panel();
+            check(!panel->is_open(), "and closes when it is not");
+        }
+        let_run(50);
     }
 
     logger.log(
