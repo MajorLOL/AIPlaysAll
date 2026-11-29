@@ -5139,6 +5139,13 @@ struct PhoneSource{
     int port = 8765;
     QString token;
 };
+//  The person's touches on the picture of the phone: one at a time, and the
+//  size of its screen, asked of the agent once.
+struct PhoneTouches{
+    std::mutex lock;
+    int width = 0;
+    int height = 0;
+};
 //  Why the phone gives no picture: the agent is asked in a thread of its own (check_mobile).
 struct PhoneAsk{
     std::atomic<bool> done{false};
@@ -5235,6 +5242,47 @@ public:
 
     bool has_picture() const{
         return m_has_picture;
+    }
+    //  A touch of the person on the phone's picture: a tap at "from" (held
+    //  "ms"), or a swipe from "from" to "to" over "ms". The places are parts
+    //  of the picture (0 to 1). Sent from a thread of its own, one after the
+    //  other: the page does not wait for the phone.
+    void phone_touch(QPointF from, QPointF to, int ms, bool swipe){
+        if (!m_phone_mode || m_synthetic || m_phone.host.isEmpty()){
+            return;
+        }
+        const QSize picture = m_picture.size();
+        const PhoneSource phone = m_phone;
+        std::shared_ptr<PhoneTouches> touches = m_touches;
+        std::thread([phone, touches, picture, from, to, ms, swipe]{
+            std::lock_guard<std::mutex> lock(touches->lock);
+            try{
+                const MobileAgent agent(phone.host, phone.port, phone.token, 5000);
+                if (touches->width <= 0 || touches->height <= 0){
+                    MobileInfo info;
+                    if (!agent.info(info) || info.width <= 0 || info.height <= 0){
+                        return;
+                    }
+                    touches->width = info.width;
+                    touches->height = info.height;
+                }
+                //  The size of the screen is that of the phone held upright; a
+                //  picture that is wider than high is the phone turned.
+                int w = touches->width;
+                int h = touches->height;
+                if (picture.width() > picture.height() && w < h){
+                    std::swap(w, h);
+                }
+                const auto px = [](double part, int size){
+                    return std::clamp((int)std::lround(part * size), 0, size - 1);
+                };
+                if (swipe){
+                    (void)agent.swipe(px(from.x(), w), px(from.y(), h), px(to.x(), w), px(to.y(), h), std::clamp(ms, 50, 3000));
+                }else{
+                    (void)agent.tap(px(from.x(), w), px(from.y(), h), std::clamp(ms, 60, 3000));
+                }
+            }catch (...){}
+        }).detach();
     }
     //  A picture came in the last two seconds.
     bool live() const{
@@ -5603,6 +5651,7 @@ private:
     bool m_phone_mode = false;
     std::unique_ptr<MobileVideo> m_phone_video;
     PhoneSource m_phone;
+    std::shared_ptr<PhoneTouches> m_touches = std::make_shared<PhoneTouches>();
     std::shared_ptr<PhoneAsk> m_ask;
     double m_since_ask = 0;
     bool m_asked = false;
@@ -6096,6 +6145,10 @@ public:
 
     virtual void drag(Canvas& canvas, const QString& id, const QPointF& at, int phase) override{
         (void)canvas;
+        if (id == "drag:phone"){
+            touch_phone(at, phase);
+            return;
+        }
         if (id != "drag:lanes"){
             return;
         }
@@ -6115,6 +6168,37 @@ public:
         }
     }
 
+    //  The person touches the phone's picture: pressed (0), moved (1), let go
+    //  (2). Let go near where it was pressed: a tap, held as long as the
+    //  mouse was; farther: a swipe over that time.
+    void touch_phone(const QPointF& at, int phase){
+        if (m_phone_target.width() < 1 || m_phone_target.height() < 1){
+            return;
+        }
+        if (phase == 0){
+            m_touch_from = at;
+            m_touch_clock.start();
+            m_touching = true;
+            return;
+        }
+        if (phase != 2 || !m_touching){
+            return;
+        }
+        m_touching = false;
+        const auto part = [this](const QPointF& point){
+            return QPointF(
+                clamp01((point.x() - m_phone_target.left()) / m_phone_target.width()),
+                clamp01((point.y() - m_phone_target.top()) / m_phone_target.height())
+            );
+        };
+        const QPointF moved = at - m_touch_from;
+        const bool swipe = std::hypot(moved.x(), moved.y()) > 10;
+        const int ms = (int)m_touch_clock.elapsed();
+        m_input.phone_touch(part(m_touch_from), part(at), swipe ? std::max(ms, 100) : std::min(std::max(ms, 60), 1000), swipe);
+        m_touches_sent++;
+        m_idle = 0;
+    }
+
     virtual QString state() const override{
         const QString program = m_selected >= 0 && m_selected < (int)m_view.size() ? m_programs[(size_t)m_view[(size_t)m_selected]].name : QString();
         return "selected=" + program + ";query=" + m_query + ";level=" + QString::number(m_level) +
@@ -6123,7 +6207,7 @@ public:
             ";rows=" + QString::number(m_view.size()) + ";options=" + options_state_name() +
             ";host=" + (m_host != nullptr && !m_host->isHidden() ? "shown" : "hidden") +
             ";full=" + (m_video_full ? "yes" : "no") + ";wide=" + (m_wide.target > 0.5 ? "yes" : "no") +
-            ";source=" + (m_input.phone() ? "phone" : "card") + ";badge=" + QString::number((int)std::lround(m_badge_right)) +
+            ";source=" + (m_input.phone() ? "phone" : "card") + ";touches=" + QString::number(m_touches_sent) + ";badge=" + QString::number((int)std::lround(m_badge_right)) +
             ";saved=" + m_saved_path;   //  Last: the tests read everything after "saved=".
     }
 
@@ -6982,6 +7066,12 @@ private:
             painter.setOpacity(base * (m_input.live() ? 1.0 : 0.45));
             painter.drawImage(target, image);
             painter.setOpacity(base);
+            //  The phone's picture can be touched: a click is a tap, a drag a
+            //  swipe. (Added before the buttons over the picture: they win.)
+            if (m_input.phone() && m_input.live() && !m_video_full){
+                m_phone_target = target;
+                canvas.add_hit("drag:phone", target.intersected(box), true, false);
+            }
         }else{
             QString title = T("No picture");
             QString sub = m_input.phone()
@@ -7129,6 +7219,11 @@ private:
             painter.setOpacity(base * fade * (m_input.live() ? 1.0 : 0.45));
             painter.drawImage(target, image);
             painter.setOpacity(base);
+            //  In full screen too (the way out over it wins).
+            if (m_input.phone() && m_input.live() && m_video_full && fade > 0.5){
+                m_phone_target = target;
+                canvas.add_hit("drag:phone", target, true, false);
+            }
         }else{
             draw_text_cy(painter, T("No picture"), screen.center().x(), screen.center().y(), ui_font(40, 600), white(0.75 * fade), Qt::AlignHCenter);
         }
@@ -7654,6 +7749,12 @@ private:
     double m_sel_a = 0;
     double m_sel_b = 0;
     double m_drag_x = 0;
+    //  The picture of the phone as it is drawn, and a touch of it that goes on.
+    QRectF m_phone_target;
+    QPointF m_touch_from;
+    QElapsedTimer m_touch_clock;
+    bool m_touching = false;
+    int m_touches_sent = 0;
     bool m_dragging = false;
 
     //  The log.
