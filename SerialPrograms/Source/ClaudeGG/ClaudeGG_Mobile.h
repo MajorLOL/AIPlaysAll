@@ -197,7 +197,7 @@ public:
     //  false (and the call true) when the Pi has no such file.  Needs the feature "bot_file" of the agent.
     bool bot_file(const QString& name, QByteArray& data, bool& found, QString* error = nullptr) const;
     //  The models of the Pokémon GO bot for Claude GG that the Pi has (made there by Mobile/agent/make-models.sh):
-    //  their names and sizes, every one or none.  Needs the feature "models" of the agent (0.2.10).
+    //  their names and sizes, every one or none.  Needs the feature "models" of the agent (0.3.1).
     bool model_list(std::vector<std::pair<QString, qint64>>& files, QString* error = nullptr) const;
     //  One of them, as bytes.
     bool model_file(const QString& name, QByteArray& data, QString* error = nullptr) const;

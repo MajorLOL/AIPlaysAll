@@ -1526,6 +1526,8 @@ file(GLOB LIBRARY_SOURCES
     Source/ClaudeGG/ClaudeGG_About.h
     Source/ClaudeGG/ClaudeGG_AnimalCrossing.cpp
     Source/ClaudeGG/ClaudeGG_AnimalCrossing.h
+    Source/ClaudeGG/ClaudeGG_Android.cpp
+    Source/ClaudeGG/ClaudeGG_Android.h
     Source/ClaudeGG/ClaudeGG_CaptureCards.cpp
     Source/ClaudeGG/ClaudeGG_CaptureCards.h
     Source/ClaudeGG/ClaudeGG_Checkup.cpp
@@ -1677,6 +1679,8 @@ file(GLOB LIBRARY_SOURCES
     Source/ClaudeGG/ClaudeGG_3DS.h
     Source/ClaudeGG/ClaudeGG_Watch.cpp
     Source/ClaudeGG/ClaudeGG_Watch.h
+    Source/ClaudeGG/ClaudeGG_Forza.cpp
+    Source/ClaudeGG/ClaudeGG_Forza.h
     Source/ClaudeGG/ClaudeGG_FrameReplay.cpp
     Source/ClaudeGG/ClaudeGG_FrameReplay.h
     Source/ClaudeGG/ClaudeGG_WiiU.cpp

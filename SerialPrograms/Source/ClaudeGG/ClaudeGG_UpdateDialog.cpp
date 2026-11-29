@@ -32,6 +32,7 @@
 #include "Assistant/Assistant_Http.h"
 #include "ClaudeGG_Instances.h"
 #include "ClaudeGG_Language.h"
+#include "ClaudeGG_Panel.h"
 #include "ClaudeGG_Theme.h"
 #include "ClaudeGG_Updater.h"
 #include "ClaudeGG_UpdateDialog.h"
@@ -97,6 +98,10 @@ public:
     std::unique_ptr<UpdateCheck> check;
 };
 
+//  True on the window while its download runs or the update is being
+//  installed: the panel it is in does not close then (ClaudeGG_Panel.h).
+const char* BUSY_PROPERTY = "ppUpdateBusy";
+
 void log_line(const std::string& text, Color color = COLOR_BLUE){
     global_logger_tagged().log("Updates: " + text, color);
 }
@@ -143,7 +148,6 @@ std::unique_ptr<QDialog> make_update_dialog(
     QDialog& dialog = *owner;
     dialog.setObjectName("ppUpdateWindow");
     dialog.setWindowTitle(tr_ui("Update Claude GG"));
-    dialog.setMinimumWidth(600);
 
     //  The connection and the download live as long as the window. The first
     //  child of the window: it goes before the widgets that it shows its
@@ -308,6 +312,8 @@ std::unique_ptr<QDialog> make_update_dialog(
         if (skip != nullptr){
             skip->setEnabled(false);
         }
+        dialog_pointer->setProperty(BUSY_PROPERTY, true);
+        later->setEnabled(false);
         progress->show();
         progress->setValue(0);
         log_line("downloading build " + latest.toStdString() + (in_place ? " to update this copy." : " to install it next to this copy."));
@@ -345,6 +351,8 @@ std::unique_ptr<QDialog> make_update_dialog(
                     log_line("the download of build " + latest.toStdString() + " failed: " + error.toStdString(), COLOR_RED);
                     progress->hide();
                     status->setText(tr_ui("Not installed: %1").arg(error).toHtmlEscaped());
+                    dialog_pointer->setProperty(BUSY_PROPERTY, false);
+                    later->setEnabled(true);
                     install->setEnabled(true);
                     replace->setEnabled(true);
                     beside->setEnabled(true);
@@ -360,11 +368,15 @@ std::unique_ptr<QDialog> make_update_dialog(
                     if (!install_side_by_side(package, beside_folder, target.data, why)){
                         log_line("installing next to this copy failed: " + why.toStdString(), COLOR_RED);
                         status->setText(tr_ui("Not installed: %1").arg(why).toHtmlEscaped());
+                        dialog_pointer->setProperty(BUSY_PROPERTY, false);
+                        later->setEnabled(true);
                         install->setEnabled(true);
                         replace->setEnabled(true);
                         beside->setEnabled(true);
                         return;
                     }
+                    dialog_pointer->setProperty(BUSY_PROPERTY, false);
+                    later->setEnabled(true);
                     QDir(folder).removeRecursively();
                     log_line("build " + latest.toStdString() + " is installed in " + beside_folder.toStdString());
                     status->setText(tr_ui("Build %1 is installed in %2. This copy stays as it is.")
@@ -381,6 +393,8 @@ std::unique_ptr<QDialog> make_update_dialog(
                 }
 
                 if (target.dry_run){
+                    dialog_pointer->setProperty(BUSY_PROPERTY, false);
+                    later->setEnabled(true);
                     status->setText(tr_ui("Ready: Claude GG closes now and starts again as build %1.").arg(latest).toHtmlEscaped());
                     return;
                 }
@@ -388,6 +402,8 @@ std::unique_ptr<QDialog> make_update_dialog(
                 if (!start_apply_update(package, target.program, target.data, result.latest.build, target.restart, why)){
                     log_line("the update could not be started: " + why.toStdString(), COLOR_RED);
                     status->setText(tr_ui("Not installed: %1").arg(why).toHtmlEscaped());
+                    dialog_pointer->setProperty(BUSY_PROPERTY, false);
+                    later->setEnabled(true);
                     install->setEnabled(true);
                     replace->setEnabled(true);
                     beside->setEnabled(true);
@@ -416,9 +432,93 @@ std::unique_ptr<QDialog> make_update_dialog(
 }
 
 
+namespace{
+
+//  A short message in the panel of the window (as the other panels: no window
+//  of its own); a message box when that window has no panel.
+void show_notice(QWidget* window, const QString& text, bool warning){
+    PanelOverlay* panel = PanelOverlay::of(window);
+    if (panel == nullptr){
+        if (warning){
+            QMessageBox::warning(window, tr_ui("Update Claude GG"), text);
+        }else{
+            QMessageBox::information(window, tr_ui("Update Claude GG"), text);
+        }
+        return;
+    }
+    QWidget* notice = new QWidget();
+    notice->setObjectName("ppUpdateNotice");
+    QVBoxLayout* layout = new QVBoxLayout(notice);
+    layout->setContentsMargins(8, 4, 8, 4);
+    layout->setSpacing(14);
+    QLabel* label = new QLabel(text, notice);
+    label->setTextFormat(Qt::PlainText);
+    label->setWordWrap(true);
+    layout->addWidget(label);
+    QHBoxLayout* buttons = new QHBoxLayout();
+    buttons->addStretch(1);
+    QPushButton* ok = new QPushButton(tr_ui("OK"), notice);
+    ok->setDefault(true);
+    buttons->addWidget(ok);
+    layout->addLayout(buttons);
+    QPointer<PanelOverlay> panel_pointer(panel);
+    QObject::connect(ok, &QPushButton::clicked, panel, [panel_pointer]{
+        if (panel_pointer != nullptr){
+            panel_pointer->hide_panel();
+        }
+    });
+    PanelOverlay::Options options;
+    options.own = true;
+    panel->show_panel(tr_ui("Update Claude GG"), notice, options);
+    if (panel->content() != notice){
+        delete notice;      //  An update is busy in the panel: it stays.
+    }
+}
+
+}
+
+
 void show_update_dialog(QWidget* parent, const UpdateResult& result, bool at_start){
+    //  In the panel of the main window, as About and the other panels: one
+    //  program, one window. Later, not now: this may be called by a button of
+    //  the panel that is open (About), which the panel then puts away.
+    QPointer<PanelOverlay> panel(PanelOverlay::of(parent));
+    if (panel != nullptr){
+        QTimer::singleShot(0, panel.data(), [panel, result, at_start]{
+            if (panel == nullptr){
+                return;
+            }
+            std::unique_ptr<QDialog> dialog = make_update_dialog(panel, result, this_program(), nullptr, at_start);
+            QPointer<QDialog> raw(dialog.release());
+            //  "Later", "Skip this build" and Esc end the window: the panel goes with it.
+            //  (Esc while it is busy: the window was hidden by it and comes back.)
+            QObject::connect(raw.data(), &QDialog::finished, panel.data(), [panel, raw]{
+                if (raw != nullptr && raw->property(BUSY_PROPERTY).toBool()){
+                    raw->show();
+                    return;
+                }
+                if (panel != nullptr){
+                    panel->hide_panel();
+                }
+            });
+            PanelOverlay::Options options;
+            options.own = true;
+            options.keep_open = [raw]{
+                return raw != nullptr && raw->property(BUSY_PROPERTY).toBool();
+            };
+            panel->show_panel(tr_ui("Update Claude GG"), raw.data(), options);
+            //  Another panel was there and has to stay (an update is busy): this one goes.
+            if (panel->content() != raw.data()){
+                raw->deleteLater();
+            }
+        });
+        return;
+    }
+
+    //  No main window with a panel (About as a window of its own): a window.
     std::unique_ptr<QDialog> dialog = make_update_dialog(parent, result, this_program(), nullptr, at_start);
     QDialog* raw = dialog.release();
+    raw->setMinimumWidth(600);
     raw->setAttribute(Qt::WA_DeleteOnClose, true);
     raw->show();
     raw->raise();
@@ -445,10 +545,10 @@ void start_update_check_at_start(QWidget* window, const QString& project_url, co
             }
             if (ok){
                 log_line("this is build " + updated_build.toStdString() + " now: the update worked.");
-                QMessageBox::information(pointer, tr_ui("Update Claude GG"), tr_ui("Claude GG is updated to build %1.").arg(updated_build));
+                show_notice(pointer, tr_ui("Claude GG is updated to build %1.").arg(updated_build), false);
             }else{
                 log_line("the update to build " + updated_build.toStdString() + " failed: " + message.toStdString(), COLOR_RED);
-                QMessageBox::warning(pointer, tr_ui("Update Claude GG"), message);
+                show_notice(pointer, message, true);
             }
         });
     }

@@ -1,0 +1,61 @@
+/*  Claude GG Android games (any game on the phone, through the Raspberry Pi)
+ *
+ *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  (https://github.com/PokemonAutomation/).
+ *
+ *  Pokemon GO has a list of its own (ClaudeGG_PokemonGo.h). Every other game
+ *  on the Android phone is in the list "Android games": the same Raspberry Pi
+ *  with the agent of Mobile/agent (MobileAgent of ClaudeGG_Mobile.h) gives the
+ *  screen and takes the touches, swipes and keys, and Claude plays toward a
+ *  goal with the tools of ClaudePlays_AnyGame.h, a touch and a swipe.
+ *
+ *  The phone can turn: every picture is of the screen as it stands, and a
+ *  touch counts in the pixels of the last whole picture that Claude saw.
+ *
+ *  Experimental: not tried on a phone yet.
+ *
+ */
+
+#ifndef PokemonAutomation_ClaudeGG_Android_H
+#define PokemonAutomation_ClaudeGG_Android_H
+
+#include <stddef.h>
+#include "CommonFramework/Panels/PanelList.h"
+#include "Common/Cpp/TestRunners/UnitTestDatabase.h"
+
+namespace PokemonAutomation{
+namespace ClaudeGG{
+namespace Android{
+
+
+//  The name of the list, as the page with the games shows it (and as
+//  consoles_of_game() knows it).
+extern const char* const ANDROID_LIST_NAME;
+
+
+class AndroidList : public PanelListDescriptor{
+public:
+    AndroidList();
+
+protected:
+    virtual std::vector<PanelEntry> make_panels() const override;
+};
+
+//  How many programs the list has (for the test).
+size_t android_program_count();
+
+//  The point of the phone's screen ("screen_width" x "screen_height", as it
+//  stands now) for (x, y) of a picture of "width" x "height" of it, kept
+//  inside the screen.
+void phone_point(
+    int x, int y, int width, int height, int screen_width, int screen_height,
+    int& phone_x, int& phone_y
+);
+
+void add_tests_Android(UnitTestDatabase& database);
+
+
+}
+}
+}
+#endif

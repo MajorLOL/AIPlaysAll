@@ -31,7 +31,9 @@
 #include "ClaudeGG/ClaudeGG_AnimalCrossing.h"
 #include "ClaudeGG/ClaudeGG_TasMovie.h"
 #include "ClaudeGG/ClaudeGG_Tableturf.h"
+#include "ClaudeGG/ClaudeGG_Forza.h"
 #include "ClaudeGG/ClaudeGG_3DS.h"
+#include "ClaudeGG/ClaudeGG_Android.h"
 #include "ClaudeGG/ClaudeGG_MoreCheckups.h"
 #include "ClaudeGG/ClaudeGG_Twitch.h"
 #include "ClaudeGG/ClaudeGG_Watch.h"
@@ -110,7 +112,9 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     ClaudeGG::add_tests_AnimalCrossing(ret);
     ClaudeGG::add_tests_TasMovie(ret);
     ClaudeGG::add_tests_Tableturf(ret);
+    ClaudeGG::add_tests_Forza(ret);
     ClaudeGG::ThreeDS::add_tests_ThreeDS(ret);
+    ClaudeGG::Android::add_tests_Android(ret);
     ClaudeGG::add_tests_MoreCheckups(ret);
     ClaudeGG::Twitch::add_tests_Twitch(ret);
     ClaudeGG::add_tests_Watch(ret);

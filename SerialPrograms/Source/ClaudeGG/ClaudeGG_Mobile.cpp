@@ -1012,7 +1012,7 @@ bool fetch_mobile_models(
     QString error;
     if (!agent.model_list(files, &error)){
         message = "The models could not be asked of the Raspberry Pi: " + error +
-            ". An agent older than 0.2.10 has none: on the Pi run  git pull  and  bash Mobile/agent/install-agent.sh  in the folder of the clone.";
+            ". An agent older than 0.3.1 has none: on the Pi run  git pull  and  bash Mobile/agent/install-agent.sh  in the folder of the clone.";
         return false;
     }
     if (files.empty()){
