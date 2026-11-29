@@ -5,9 +5,14 @@
  *
  */
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <atomic>
+#include <iterator>
+#include <QByteArray>
+#include <QFile>
+#include <QString>
 #include "Common/Cpp/Exceptions.h"
 #include "Common/Cpp/Filesystem/Filesystem.h"
 #include "Common/Cpp/Json/JsonArray.h"
@@ -339,7 +344,10 @@ Macro::Macro(GameId game)
         "<b>Play the list</b> plays steps you type in below. "
         "<b>Show</b> writes the steps of a macro to the log. "
         "<b>Save the screen as the goal</b> keeps the picture of the console as it is now: playing can then "
-        "stop as soon as the screen looks like it, in the middle of a round too.<br><br>"
+        "stop as soon as the screen looks like it, in the middle of a round too. "
+        "<b>Write a script for a Titan Two</b> turns a macro of a Pro Controller into a GPC script for Gtuner IV: "
+        "the Titan Two then plays it on any console by itself, without the computer (hold ZL and press MINUS "
+        "to start and stop it).<br><br>"
         "The steps go to the board ahead of time and the board holds each one for its time itself, so there "
         "is no wait for the computer between two steps. What the keyboard or controller recorded is a few "
         "milliseconds off (about 8 to 15 ms per press): a few long presses repeat better than many short ones."
@@ -353,6 +361,7 @@ Macro::Macro(GameId game)
             {Mode::PLAY_LIST,   "play-list",    "Play the list"},
             {Mode::SHOW,        "show",         "Show the steps in the log"},
             {Mode::SAVE_GOAL,   "save-goal",    "Save the screen as the goal"},
+            {Mode::TITAN_TWO,   "titan-two",    "Write a script for a Titan Two"},
         },
         LockMode::LOCK_WHILE_RUNNING,
         Mode::RECORD
@@ -444,6 +453,9 @@ void Macro::program(SingleSwitchProgramEnvironment& env, CancellableScope& scope
         return;
     case Mode::SAVE_GOAL:
         save_goal(env);
+        return;
+    case Mode::TITAN_TWO:
+        export_titan_two(env);
         return;
     }
 }
@@ -806,6 +818,245 @@ void Macro::save_goal(SingleSwitchProgramEnvironment& env){
 
 
 
+
+namespace{
+
+//  The inputs of a Titan Two by the places of a Switch pad (its own names:
+//  BUTTON_15 is the right face button, CIRCLE, B on an Xbox, A on a Switch).
+struct TitanInput{
+    Button button;
+    const char* name;
+};
+const TitanInput TITAN_BUTTONS[] = {
+    {BUTTON_HOME,    "BUTTON_1"},
+    {BUTTON_MINUS,   "BUTTON_2"},
+    {BUTTON_PLUS,    "BUTTON_3"},
+    {BUTTON_R,       "BUTTON_4"},
+    {BUTTON_ZR,      "BUTTON_5"},
+    {BUTTON_RCLICK,  "BUTTON_6"},
+    {BUTTON_L,       "BUTTON_7"},
+    {BUTTON_ZL,      "BUTTON_8"},
+    {BUTTON_LCLICK,  "BUTTON_9"},
+    {BUTTON_UP,      "BUTTON_10"},
+    {BUTTON_DOWN,    "BUTTON_11"},
+    {BUTTON_LEFT,    "BUTTON_12"},
+    {BUTTON_RIGHT,   "BUTTON_13"},
+    {BUTTON_X,       "BUTTON_14"},
+    {BUTTON_A,       "BUTTON_15"},
+    {BUTTON_B,       "BUTTON_16"},
+    {BUTTON_Y,       "BUTTON_17"},
+    {BUTTON_CAPTURE, "BUTTON_18"},
+};
+//  The sticks: STICK_1 is the right one, STICK_2 the left; y is down.
+const char* const TITAN_STICKS[] = {"STICK_2_X", "STICK_2_Y", "STICK_1_X", "STICK_1_Y"};
+
+//  The d-pad as the four buttons it presses.
+Button dpad_buttons(DpadPosition dpad){
+    switch (dpad){
+    case DPAD_UP:           return BUTTON_UP;
+    case DPAD_UP_RIGHT:     return BUTTON_UP | BUTTON_RIGHT;
+    case DPAD_RIGHT:        return BUTTON_RIGHT;
+    case DPAD_DOWN_RIGHT:   return BUTTON_DOWN | BUTTON_RIGHT;
+    case DPAD_DOWN:         return BUTTON_DOWN;
+    case DPAD_DOWN_LEFT:    return BUTTON_DOWN | BUTTON_LEFT;
+    case DPAD_LEFT:         return BUTTON_LEFT;
+    case DPAD_UP_LEFT:      return BUTTON_UP | BUTTON_LEFT;
+    default:                return BUTTON_NONE;
+    }
+}
+
+//  One step as the values of the Titan Two's inputs (-100 to 100), by the
+//  places of TITAN_BUTTONS and then TITAN_STICKS.
+std::vector<double> titan_values(const JsonObject& step){
+    std::vector<double> values(std::size(TITAN_BUTTONS) + std::size(TITAN_STICKS), 0.0);
+    if (step.get_boolean_default("is_neutral", false)){
+        return values;
+    }
+    Button held = BUTTON_NONE;
+    std::string text;
+    if (step.read_string(text, "buttons") && !text.empty()){
+        held = string_to_button(text, " ");
+    }
+    if (step.read_string(text, "dpad") && !text.empty()){
+        held |= dpad_buttons(string_to_dpad(text));
+    }
+    for (size_t c = 0; c < std::size(TITAN_BUTTONS); c++){
+        if ((held & TITAN_BUTTONS[c].button) != 0){
+            values[c] = 100.0;
+        }
+    }
+    double x, y;
+    const size_t at = std::size(TITAN_BUTTONS);
+    if (read_stick(step, "lxf", "lyf", x, y)){
+        values[at + 0] = std::clamp(x, -1.0, 1.0) * 100.0;
+        values[at + 1] = -std::clamp(y, -1.0, 1.0) * 100.0;
+    }
+    if (read_stick(step, "rxf", "ryf", x, y)){
+        values[at + 2] = std::clamp(x, -1.0, 1.0) * 100.0;
+        values[at + 3] = -std::clamp(y, -1.0, 1.0) * 100.0;
+    }
+    return values;
+}
+
+const char* titan_name(size_t c){
+    return c < std::size(TITAN_BUTTONS) ? TITAN_BUTTONS[c].name : TITAN_STICKS[c - std::size(TITAN_BUTTONS)];
+}
+
+std::string titan_number(double value){
+    char text[32];
+    snprintf(text, sizeof(text), "%.1f", std::round(value * 10.0) / 10.0 + 0.0);
+    return text;
+}
+
+//  A wait in the combo, in parts of at most 4 seconds.
+void titan_wait(std::string& out, uint64_t ms){
+    while (ms > 0){
+        const uint64_t part = std::min<uint64_t>(ms, 4000);
+        out += "    wait(" + std::to_string(part) + ");\n";
+        ms -= part;
+    }
+}
+
+}
+
+std::string titan_two_script(
+    const std::string& name, const JsonArray& steps,
+    uint32_t speed_percent, uint32_t rounds, uint32_t pause_ms
+){
+    //  The inputs that some step uses: those are set in every step (to 0
+    //  when let go), the others stay with the pad in the Titan Two.
+    std::vector<std::vector<double>> values;
+    std::vector<uint64_t> times;
+    std::vector<bool> used(std::size(TITAN_BUTTONS) + std::size(TITAN_STICKS), false);
+    bool any = false;
+    for (const JsonValue& item : steps){
+        const JsonObject* step = item.to_object();
+        if (step == nullptr){
+            continue;
+        }
+        values.push_back(titan_values(*step));
+        uint64_t ms = 0;
+        if (!step->read_integer(ms, "ms")){
+            step->read_integer(ms, "duration_in_ms");
+        }
+        times.push_back((uint64_t)scaled_ms(ms, speed_percent).count());
+        for (size_t c = 0; c < used.size(); c++){
+            if (std::abs(values.back()[c]) >= 0.05){
+                used[c] = true;
+                any = true;
+            }
+        }
+    }
+    if (!any){
+        return std::string();
+    }
+    std::string safe;
+    for (char ch : name){
+        safe += (ch == '"' || ch == '\\' || ch == '\n' || ch == '\r') ? '_' : ch;
+    }
+    uint64_t total = 0;
+    for (uint64_t ms : times){
+        total += ms;
+    }
+
+    std::string out;
+    out += "#pragma METAINFO(\"" + safe + "\", 1, 0, \"Claude GG\")\n";
+    out += "\n";
+    out += "//  Made by Claude GG from its macro \"" + safe + "\": " + std::to_string(times.size()) + (times.size() == 1 ? " step, " : " steps, ") +
+        std::to_string(total) + " ms a round, at a speed of " + std::to_string(speed_percent) + "%.\n";
+    out += "//  Hold ZL (LT, L2) and press MINUS (VIEW, SHARE) to start it; the same again stops it.\n";
+    out += "//  " + (rounds == 0 ? std::string("It plays until it is stopped") : "It plays " + std::to_string(rounds) + " round" + (rounds == 1 ? "" : "s")) +
+        ", " + std::to_string(pause_ms) + " ms apart. The buttons are by their places on the pad.\n";
+    out += "\n";
+    out += "int playing = 0;\n";
+    out += "int rounds = 0;\n";
+    out += "\n";
+    out += "main {\n";
+    out += "    if (get_actual(BUTTON_8)) {\n";
+    out += "        set_val(BUTTON_2, 0.0);\n";
+    out += "        if (event_active(BUTTON_2)) {\n";
+    out += "            if (playing) {\n";
+    out += "                playing = 0;\n";
+    out += "                combo_stop(ClaudeGGMacro);\n";
+    out += "            } else {\n";
+    out += "                playing = 1;\n";
+    out += "                rounds = 0;\n";
+    out += "            }\n";
+    out += "        }\n";
+    out += "    }\n";
+    out += "    if (playing && !combo_running(ClaudeGGMacro)) {\n";
+    if (rounds > 0){
+        out += "        if (rounds >= " + std::to_string(rounds) + ") {\n";
+        out += "            playing = 0;\n";
+        out += "        } else {\n";
+        out += "            rounds = rounds + 1;\n";
+        out += "            combo_run(ClaudeGGMacro);\n";
+        out += "        }\n";
+    }else{
+        out += "        combo_run(ClaudeGGMacro);\n";
+    }
+    out += "    }\n";
+    out += "}\n";
+    out += "\n";
+    out += "combo ClaudeGGMacro {\n";
+    for (size_t s = 0; s < values.size(); s++){
+        for (size_t c = 0; c < used.size(); c++){
+            if (used[c]){
+                out += "    set_val(" + std::string(titan_name(c)) + ", " + titan_number(values[s][c]) + ");\n";
+            }
+        }
+        titan_wait(out, times[s]);
+    }
+    //  Everything let go, and the pause before the next round.
+    for (size_t c = 0; c < used.size(); c++){
+        if (used[c]){
+            out += "    set_val(" + std::string(titan_name(c)) + ", 0.0);\n";
+        }
+    }
+    titan_wait(out, std::max<uint64_t>(pause_ms, 10));
+    out += "}\n";
+    return out;
+}
+
+
+void Macro::export_titan_two(SingleSwitchProgramEnvironment& env){
+    const std::string path = macro_path(NAME);
+    if (!Filesystem::exists(Filesystem::Path(path))){
+        throw UserSetupError(env.logger(), "There is no macro with this name: " + path);
+    }
+    const JsonValue json = load_json_file(path);
+    const JsonObject& file = json.to_object_throw();
+    const ControllerClass recorded = CONTROLLER_CLASS_STRINGS().get_enum(file.get_string_throw("controller_class"));
+    if (recorded != ControllerClass::NintendoSwitch_ProController){
+        throw UserSetupError(
+            env.logger(),
+            "A Titan Two plays a whole pad: only a macro of a Pro Controller (or NS1: Wired Controller) can be "
+            "written for it. This one is of " + CONTROLLER_CLASS_STRINGS().get_string(recorded) + "."
+        );
+    }
+    const JsonArray& steps = file.get_array_throw("history");
+    const std::string script = titan_two_script(NAME, steps, SPEED, LOOPS, PAUSE_MS);
+    if (script.empty()){
+        throw UserSetupError(env.logger(), "This macro presses nothing: there is nothing to write.");
+    }
+    std::string out_path = path;
+    if (out_path.size() > 5 && out_path.compare(out_path.size() - 5, 5, ".json") == 0){
+        out_path.resize(out_path.size() - 5);
+    }
+    out_path += ".gpc";
+    QFile out(QString::fromStdString(out_path));
+    const QByteArray bytes = QByteArray::fromStdString(script);
+    if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate) || out.write(bytes) != bytes.size()){
+        throw UserSetupError(env.logger(), "The script could not be written: " + out_path);
+    }
+    env.log(
+        "Written: " + out_path + ". Open it in Gtuner IV, put it in a slot of the Titan Two, and hold ZL and "
+        "press MINUS on the pad in the Titan Two to start it (experimental: check that it compiles).",
+        COLOR_BLUE
+    );
+}
+
+
 void Macro::show(SingleSwitchProgramEnvironment& env){
     const std::string path = macro_path(NAME);
     if (!Filesystem::exists(Filesystem::Path(path))){
@@ -838,6 +1089,58 @@ void Macro::show(SingleSwitchProgramEnvironment& env){
 //  ---------------------------------------------------------------------
 
 namespace{
+
+class Test_TitanTwo : public UnitTest{
+public:
+    Test_TitanTwo()
+        : UnitTest("ClaudeGG::Macro - a macro as a script for a Titan Two")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        std::string failures;
+        auto check = [&](bool ok, const std::string& what){
+            if (!ok){
+                failures += what + "\n";
+            }
+        };
+        JsonArray steps;
+        {
+            JsonObject step;
+            step["buttons"] = "A";
+            step["dpad"] = "up-right";
+            step["ms"] = (int64_t)120;
+            steps.push_back(std::move(step));
+        }
+        {
+            JsonObject step;
+            step["lxf"] = 1.0;
+            step["lyf"] = 1.0;
+            step["ms"] = (int64_t)9000;
+            steps.push_back(std::move(step));
+        }
+        const std::string script = titan_two_script("Test \"one\"", steps, 100, 3, 500);
+        const auto has = [&](const std::string& text){
+            return script.find(text) != std::string::npos;
+        };
+        check(has("#pragma METAINFO(\"Test _one_\", 1, 0, \"Claude GG\")"), "the name, without its quotes");
+        check(has("combo ClaudeGGMacro {"), "one combo");
+        //  A of a Switch is the right face button: BUTTON_15. Up-right is UP and RIGHT.
+        check(has("    set_val(BUTTON_10, 100.0);\n    set_val(BUTTON_13, 100.0);\n    set_val(BUTTON_15, 100.0);\n"), "A and the d-pad");
+        check(has("    wait(120);\n"), "the first step's time");
+        //  The left stick up and right: STICK_2, with y down.
+        check(has("    set_val(STICK_2_X, 100.0);\n    set_val(STICK_2_Y, -100.0);\n"), "the stick");
+        check(has("    set_val(BUTTON_15, 0.0);"), "A let go in the next step");
+        check(has("    wait(4000);\n    wait(4000);\n    wait(1000);\n"), "a long wait in parts");
+        check(has("    wait(500);\n}"), "the pause at the end of a round");
+        check(has("if (rounds >= 3)"), "three rounds");
+        check(!has("BUTTON_16"), "only the inputs the macro uses");
+        check(titan_two_script("Nothing", JsonArray(), 100, 1, 0).empty(), "no steps, no script");
+        check(titan_two_script("Fast", steps, 200, 0, 0).find("    wait(60);\n") != std::string::npos, "at twice the speed");
+        if (failures.empty()){
+            return true;
+        }
+        return failures;
+    }
+};
 
 class Test_Macro : public UnitTest{
 public:
@@ -918,6 +1221,7 @@ public:
 
 void add_tests_Macro(UnitTestDatabase& database){
     database.add<Test_Macro>();
+    database.add<Test_TitanTwo>();
 }
 
 
