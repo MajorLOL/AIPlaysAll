@@ -629,6 +629,9 @@ int run_program(int argc, char *argv[]){
                 std::to_string((unsigned long long)ClaudeGG::embed_parent()) + "): it is a window of its own.", COLOR_RED
             );
         }
+        //  The fields of the main window (the search of the settings, the options of a program) get the keyboard when
+        //  they are clicked, as the pages of the setup do: without it the keys went to the overview's window.
+        ClaudeGG::keyboard_on_click(&w);
     }
     if (!ui_screenshots_folder.empty()){
         //  The test of the interface draws the window without putting it
