@@ -87,6 +87,9 @@ enum class GameId{
     //  The Legend of Zelda: Breath of the Wild, a tile of its own on the
     //  Switch (Snowball bowling, ClaudeGG_ZeldaBotW.h).
     ZELDA_BOTW,
+    //  Forza Horizon, a tile of its own on the PC (the console "Steam Deck
+    //  and PC"), with Drive on its own (ClaudeGG_Forza.h).
+    FORZA_HORIZON,
 };
 
 //  The controller the game's programs use.

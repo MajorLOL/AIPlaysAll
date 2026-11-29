@@ -118,6 +118,8 @@ std::vector<std::unique_ptr<PanelListDescriptor>> make_all_lists(){
         //  ClaudeGG: a game of the PS4 and PS5 with a tile of its own (played
         //  direct): Gran Turismo 7.
         ClaudeGG::ClaudePlays::GameId::GRAN_TURISMO_7,
+        //  ClaudeGG: a game of the PC with a tile of its own: Forza Horizon.
+        ClaudeGG::ClaudePlays::GameId::FORZA_HORIZON,
     }){
         lists.emplace_back(std::make_unique<ClaudeGG::ClaudePlays::GameOnlyList>(id));
     }
