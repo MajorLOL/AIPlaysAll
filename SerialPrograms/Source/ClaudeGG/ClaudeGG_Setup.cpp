@@ -86,6 +86,7 @@
 #include "ClaudeGG_Firmware.h"
 #include "ClaudeGG_Language.h"
 #include "ClaudeGG_Mobile.h"
+#include "ClaudeGG_NetConsoles.h"
 #include "ClaudeGG_Panel.h"
 #include "ClaudeGG_PiCard.h"
 #include "ClaudeGG_Scrub.h"
@@ -952,6 +953,8 @@ public:
     void go_pi();
     //  A new Raspberry Pi: its SD card first ("token": the token of the agent that is filled in already).
     void go_pi_card(const QString& token = QString());
+    //  The Wii U, the Vita and the 3DS: the page of their connection, in place of the board.
+    void go_net(const QString& route = QString());
     void go_steps(const QString& board);
     void go_guide();
     void go_other();
@@ -1062,15 +1065,18 @@ public:
         }else if (m_console_again){
             m_console_again = false;
             go_games(m_games_back);
-        }else if (m_result.console_chosen && m_result.console_code == "wiiu"){
-            //  A Wii U has no board either: a Raspberry Pi is its GamePad, and
-            //  the program "Connect the GamePad" of its list does the rest.
-            end_installation();
-        }else if (m_result.console_chosen && (m_result.console_code == "vita" || m_result.console_code == "3ds")){
-            //  Nor a Vita or a 3DS: vita-agent-bridge, or Luma3DS and NTR-HR,
-            //  take the commands over the network, and "Connect the Vita" or
-            //  "Connect the 3DS" of its list checks it.
-            end_installation();
+        }else if (m_result.console_chosen && is_net_console(m_result.console_code)){
+            //  A Wii U has no board either (a Raspberry Pi is its GamePad), nor
+            //  a Vita or a 3DS (vita-agent-bridge, or Luma3DS and NTR-HR, take
+            //  the commands over the network): where the board is asked, a page
+            //  with the steps on the console, its address and a test comes
+            //  instead. "Connect the GamePad", "Connect the Vita" or "Connect
+            //  the 3DS" of its list does the rest.
+            if (m_request.ask_board){
+                go_net();
+            }else{
+                end_installation();
+            }
         }else if (m_request.ask_board){
             go_board();
         }else{
@@ -2194,6 +2200,7 @@ public:
             console_wired_only(canvas.console_code()), console_wireless_only(canvas.console_code())
         ))
         , m_needs(console_needs(canvas.console_code()))
+        , m_sysbot(canvas.console_code() == "switch" || canvas.console_code().isEmpty())
     {
         canvas.set_focus_id("bar");
     }
@@ -2238,6 +2245,15 @@ public:
                 y += (double)lines.size() * 31 + 12;
             }
         }
+        if (m_sysbot){
+            //  A Switch with custom firmware needs no board: sys-botbase takes
+            //  the buttons over Wi-Fi (its page: NetPage "sysbot"). Only the
+            //  first Switch: the Switch 2 has no custom firmware.
+            const double a = eo(prog(t, in.bar, in.bar + 0.6));
+            const double link_y = sub_y + sub_height(sub) + 40;
+            draw_text(painter, T("No board, but a modded Switch?"), 144, link_y, ui_font(26, 600), white(0.85 * a));
+            draw_button(canvas, painter, "sysbot", T("Connect it over Wi-Fi with sys-botbase..."), 140, link_y + 40, ButtonKind::LINK, a);
+        }
         m_menu.paint(canvas, painter, prog(t, in.bar, in.bar + 0.6), 1.0);
 
         const double b = eo(prog(t, in.buttons, in.buttons + 0.5));
@@ -2256,6 +2272,10 @@ public:
             }
         }else if (id == "continue"){
             proceed(canvas);
+        }else if (id == "sysbot" && m_sysbot){
+            m_menu.close();
+            canvas.result().board = "sysbot";
+            canvas.go_net("sysbot");
         }else if (id == "skip"){
             canvas.result().board_done = true;
             canvas.end_installation();
@@ -2418,6 +2438,8 @@ private:
     Menu m_menu;
     //  What the console needs (console_needs()); empty for the Switches.
     const std::vector<const char*>& m_needs;
+    //  The first Switch: the way without a board, for a modded Switch.
+    bool m_sysbot = false;
 };
 
 
@@ -10357,6 +10379,479 @@ private:
 
 
 //  ---------------------------------------------------------------------
+//  The consoles over the network: the Wii U, the Vita and the 3DS. No board:
+//  a page with the steps on the console, its address (the Vita: its token as
+//  well) and a test of the connection (ClaudeGG_NetConsoles.h).
+//  ---------------------------------------------------------------------
+
+struct NetStep{
+    const char* text;
+    //  A command to type (on the Raspberry Pi of the Wii U); nullptr: none.
+    const char* command;
+};
+struct NetSpec{
+    const char* heading;
+    const char* sub;
+    const char* label;
+    const char* placeholder;
+    const char* panel_title;
+    std::vector<NetStep> steps;
+    //  The quickest way with this console, in one sentence (the setup always
+    //  says what is quickest).
+    const char* quickest;
+    bool token;
+    //  What can go wrong that is not a fault of the setup (in a yellow panel);
+    //  nullptr: nothing.
+    const char* warning = nullptr;
+    //  Links under the test: an id ("net-link:<n>"), a text and the page they
+    //  open. None: "More about this console..." opens its page of the guide.
+    struct Link{
+        const char* text;
+        const char* url;
+    };
+    std::vector<Link> links = {};
+};
+const NetSpec& net_spec(const QString& console){
+    static const NetSpec WIIU{
+        "Connect the Wii U",
+        "A Raspberry Pi with a 5 GHz Wi-Fi adapter becomes the Wii U's GamePad. Claude GG sees the GamePad's screen and presses its buttons through the Pi. The Wii U needs no modification.",
+        "Address of the Raspberry Pi", "192.168.1.60",
+        "On the Raspberry Pi",
+        {
+            {"On a Raspberry Pi 4 or 5 with a 5 GHz USB Wi-Fi adapter from Vanilla's list, download Claude GG and install the bridge as WiiU/vanilla-bridge/README.md says:", "git clone --depth 1 https://github.com/MajorLOL/ClaudeGG"},
+            {"Start vanilla-pipe on the adapter (often wlan1) and leave it open:", "sudo vanilla-pipe -local wlan1"},
+            {"In a second terminal, start the bridge (USA or JPN for a console from there):", "./bridge-build/claudegg-wiiu-bridge --region EUR"},
+            {"Type the address of the Pi here and test the connection. Then run Connect the GamePad and press SYNC on the Wii U.", nullptr},
+        },
+        "Keep the Pi within a few meters of the Wii U, on a 5 GHz adapter from Vanilla's list. A press is quick; the picture over Wi-Fi is the slow part.",
+        false,
+    };
+    static const NetSpec VITA{
+        "Connect the Vita",
+        "The Vita runs vita-agent-bridge: it presses the buttons, touches the screen and sends pictures over your home network. No board and no capture card.",
+        "Address of the Vita", "192.168.1.80",
+        "On the Vita",
+        {
+            {"The Vita needs HENkaku Enso and taiHEN. vita-agent-bridge was made on a Vita 2000 with firmware 3.65.", nullptr},
+            {"Install vita-agent-bridge as its page says: its files in ur0:data/vita-agent-bridge/ and its plugin under *KERNEL in ur0:tai/config.txt. Restart the Vita.", nullptr},
+            {"Copy the 64 characters of ur0:data/vita-agent-bridge/token.txt into the field Token. Claude GG keeps it in the file .vita-agent-token in your home folder.", nullptr},
+            {"Settings, Network, Wi-Fi Settings on the Vita shows its address. Type it here and test the connection. Keep the Vita awake.", nullptr},
+        },
+        "Keep the Vita awake and close to the router. A press is a short message; each picture takes about a quarter of a second.",
+        true,
+    };
+    static const NetSpec N3DS{
+        "Connect the 3DS",
+        "Luma3DS takes the buttons over Wi-Fi (InputRedirection) and NTR-HR sends both screens. Claude GG speaks both itself: no board, no capture card and no other viewer.",
+        "Address of the 3DS", "192.168.1.70",
+        "On the 3DS",
+        {
+            {"The 3DS needs Luma3DS. A New 3DS or New 2DS is best: NTR-HR gives an older one only a few pictures a second.", nullptr},
+            {"Open the Rosalina menu (L, DOWN and SELECT together), turn on InputRedirection under Misc. settings and note the address it shows.", nullptr},
+            {"Start NTR-HR with BootNTR Selector. After a restart of the 3DS, do this again.", nullptr},
+            {"Type the address here (numbers, like 192.168.1.70) and test the connection. When Windows asks, allow Claude GG on the network: the pictures come in on UDP port 8001.", nullptr},
+        },
+        "A New 3DS or New 2DS near the router. A press takes a few milliseconds; a New 3DS sends 40 to 60 pictures a second.",
+        false,
+    };
+    //  A Switch with custom firmware and sys-botbase 3: no board, the
+    //  buttons over Wi-Fi. Picked on the page of the boards of the Switch.
+    static const NetSpec SYSBOT{
+        "Connect a modded Switch",
+        "A Switch with custom firmware runs sys-botbase 3: it takes the buttons over Wi-Fi, so no board is needed. Later Claude GG can also read the game's memory through it (for example for RNG); that is not built yet.",
+        "Address of the Switch, with :6000", "192.168.1.90:6000",
+        "On the Switch",
+        {
+            {"This needs a Switch that runs custom firmware (Atmosphere). Claude GG does not do the modding: follow Atmosphere's own documentation.", nullptr},
+            {"Install sys-botbase 3 as the Setup Guide of Pokemon Automation says, and restart the Switch.", nullptr},
+            {"System Settings, Internet on the Switch shows its address. Type it here with :6000 at the end and test the connection.", nullptr},
+            {"In a program, pick TCP: sys-botbase in the first dropdown and type the same address. The picture still comes through the capture card.", nullptr},
+        },
+        "For buttons the wired ESP32-S3 stays the quickest: sys-botbase goes over Wi-Fi, with more variation. Use it without a board, or for reading memory.",
+        false,
+        "Custom firmware can get the Switch and its account banned from Nintendo's online services. Keep a modded Switch offline, and use it at your own risk.",
+        {
+            {"The Setup Guide (sys-botbase)", URL_GUIDE},
+            {"Atmosphere's documentation", "https://github.com/Atmosphere-NX/Atmosphere"},
+        },
+    };
+    return console == "sysbot" ? SYSBOT : console == "vita" ? VITA : console == "3ds" ? N3DS : WIIU;
+}
+
+class NetPage : public Page{
+public:
+    //  "route": "sysbot" for a modded Switch (from the page of the boards);
+    //  empty: the console that was picked.
+    NetPage(Canvas& canvas, const QString& route)
+        : m_canvas(&canvas)
+        , m_console(route.isEmpty() ? canvas.console_code() : route)
+        , m_spec(net_spec(m_console))
+    {
+        const SetupRequest& request = canvas.request();
+        const SetupResult& result = canvas.result();
+        //  What was typed before (the page is opened again) wins over what was kept.
+        const QString kept = m_console == "vita" ? request.vita_host : m_console == "3ds" ? request.n3ds_host
+            : m_console == "sysbot" ? request.sysbot_host : request.wiiu_host;
+        m_host = make_field(result.net_console == m_console ? result.net_host : kept, QString::fromLatin1(m_spec.placeholder));
+        if (m_spec.token){
+            m_token = make_field(QString(), request.vita_token_kept
+                ? T("Kept already: leave it empty to keep it")
+                : T("The 64 characters of token.txt on the Vita"));
+            m_token->setEchoMode(QLineEdit::Password);
+        }
+        canvas.set_focus_id(m_host->text().isEmpty() ? QString("continue") : QString("net-test"));
+    }
+    virtual ~NetPage() override{
+        for (PiField* field : {m_host, m_token}){
+            if (field == nullptr){
+                continue;
+            }
+            field->on_enter = nullptr;
+            field->on_edited = nullptr;
+            field->hide();
+            field->deleteLater();
+        }
+    }
+
+    virtual const char* name() const override{
+        return "net";
+    }
+
+    virtual void step(double dt) override{
+        (void)dt;
+        if (m_check && m_check->done.load(std::memory_order_acquire)){
+            m_message = m_check->message;
+            m_stage = m_check->ok ? 2 : 3;
+            m_check.reset();
+        }
+    }
+
+    virtual void paint(Canvas& canvas, QPainter& painter, double t) override{
+        const Intro in = intro_for(canvas);
+        //  The console's own connection is its controller.
+        const int states[3] = {0, 1, 2};
+        draw_stepper(painter, states, prog(t, in.head - 0.05, in.head + 0.7));
+        const QString heading = T(m_spec.heading);
+        draw_heading(painter, heading, 140, 150, 72, prog(t, in.head, in.head + 0.9), 1.0, 1640);
+        const QString sub = T(m_spec.sub);
+        const double sub_y = 150 + heading_height(heading, 72, 1640) + 18;
+        draw_sub(painter, sub, 140, sub_y, prog(t, in.sub, in.sub + 0.8), 1.0, 30, 1640);
+        const double top = sub_y + sub_height(sub, 30, 1640) + 34;
+        const double shown = eo(prog(t, in.bar, in.bar + 0.7));
+
+        //  The fields at the left.
+        const QFont label_font = ui_font(24, 600);
+        const QRectF host_box(140, top + 34, 780, 58);
+        const QRectF token_box(140, top + 148, 780, 58);
+        draw_text(painter, T(m_spec.label), 144, top, label_font, white(0.7 * shown));
+        if (m_token != nullptr){
+            draw_text(painter, T("Token"), 144, top + 114, label_font, white(0.7 * shown));
+        }
+        place(host_box, token_box, shown >= 0.99 && canvas.page_fade() >= 0.98);
+
+        //  The test, and what it found.
+        const double test_y = m_token != nullptr ? top + 234 : top + 120;
+        const bool can_test = canvas.request().net_check && m_stage != 1 && !m_host->text().trimmed().isEmpty();
+        const QString test_text = m_stage == 1 ? T("Testing...") : T("Test the connection");
+        const double test_width = draw_button(canvas, painter, "net-test", test_text, 140, test_y, ButtonKind::SECONDARY, shown, can_test);
+        if (m_spec.links.empty()){
+            draw_button(canvas, painter, "net-guide", T("More about this console..."), 140, test_y + 76, ButtonKind::LINK, shown);
+        }else{
+            double link_x = 140;
+            for (size_t c = 0; c < m_spec.links.size(); c++){
+                link_x += draw_button(canvas, painter, "net-link:" + QString::number(c), T(m_spec.links[c].text), link_x, test_y + 76, ButtonKind::LINK, shown) + 36;
+            }
+        }
+        if (m_stage != 0){
+            //  The answer of the console: its first line here, what to try at the right.
+            const QString line = m_stage == 1 ? T("Asking the console...") : m_message.section('\n', 0, 0);
+            const QColor color = m_stage == 1 ? white(0.62 * shown) : m_stage == 2 ? with_alpha(QColor(126, 214, 146), shown) : with_alpha(QColor(255, 126, 114), shown);
+            const QFont font = ui_font(23, 500);
+            const double x = 140 + test_width + 24;
+            QStringList lines = wrap_text(font, line, 920 - x);
+            while (lines.size() > 4){
+                lines.removeLast();
+            }
+            const double height = 23 * 1.35;
+            double y = test_y + 32 - (double)lines.size() * height / 2.0;
+            for (const QString& one : lines){
+                draw_text(painter, one, x, y, font, color);
+                y += height;
+            }
+        }
+
+        //  The steps at the right, or what to try when the test found something wrong.
+        const int cut = m_message.indexOf('\n');
+        if (m_stage == 3 && cut >= 0){
+            paint_list(painter, QRectF(1000, top, 780, 0), T("What to do"), m_message.mid(cut + 1).split('\n', Qt::SkipEmptyParts), {}, shown, true);
+        }else{
+            QStringList texts;
+            std::vector<const char*> commands;
+            for (const NetStep& one : m_spec.steps){
+                texts << T(one.text);
+                commands.push_back(one.command);
+            }
+            paint_list(painter, QRectF(1000, top, 780, 0), T(m_spec.panel_title), texts, commands, shown, false);
+        }
+
+        //  The quickest way, as everywhere in the setup: under the test.
+        {
+            const QString fastest = T("Fastest");
+            const QFont note_font = ui_font(23, 500);
+            const double note_line = 23 * 1.35;
+            const QStringList note_lines = wrap_text(note_font, T(m_spec.quickest), 780 - 48);
+            const QRectF note(140, test_y + 130, 780, 74 + (double)note_lines.size() * note_line + 18);
+            panel(painter, note, 22, with_alpha(QColor(22, 44, 30), 0.9 * shown), with_alpha(GREEN, 0.7 * shown), 1.6);
+            const double chip_w = draw_chip(painter, fastest, 0, 0, ChipKind::ORANGE_FILL, shown, 21, 36, 14, true);
+            draw_chip(painter, fastest, note.left() + 24 + chip_w, note.top() + 38, ChipKind::ORANGE_FILL, shown);
+            double ny = note.top() + 74;
+            for (const QString& one : note_lines){
+                draw_text(painter, one, note.left() + 24, ny, note_font, white(0.88 * shown));
+                ny += note_line;
+            }
+            //  The risk, under it.
+            if (m_spec.warning != nullptr){
+                const QStringList warning_lines = wrap_text(note_font, T(m_spec.warning), 780 - 112);
+                const QRectF warning(140, note.bottom() + 14, 780, 40 + (double)warning_lines.size() * note_line);
+                panel(painter, warning, 22, with_alpha(QColor(52, 38, 16), 0.9 * shown), with_alpha(YELLOW, 0.7 * shown), 1.6);
+                painter.setPen(Qt::NoPen);
+                painter.setBrush(with_alpha(YELLOW, shown));
+                const QRectF mark(warning.left() + 22, warning.center().y() - 18, 36, 36);
+                painter.drawEllipse(mark);
+                draw_text_cy(painter, "!", mark.center().x(), mark.center().y() + 1, ui_font(26, 700), with_alpha(Qt::black, shown), Qt::AlignHCenter);
+                double wy = warning.center().y() - (double)warning_lines.size() * note_line / 2.0;
+                for (const QString& one : warning_lines){
+                    draw_text(painter, one, warning.left() + 80, wy, note_font, white(0.88 * shown));
+                    wy += note_line;
+                }
+            }
+        }
+
+        const double b = eo(prog(t, in.buttons, in.buttons + 0.5));
+        draw_button(canvas, painter, "back", T("Back"), 136 + 26, 960, ButtonKind::LINK, std::min(1.0, b * 1.35));
+        draw_chevron_back(painter, QPointF(136 + 8, 982), white(0.7 * b));
+        const QString text = T("Continue");
+        draw_button(canvas, painter, "continue", text, 1780 - button_width(text, ButtonKind::PRIMARY), 950, ButtonKind::PRIMARY, b);
+    }
+
+    virtual void activate(Canvas& canvas, const QString& id) override{
+        if (id == "net-test"){
+            start_check();
+        }else if (id == "net-guide"){
+            canvas.open_guide(m_console);
+        }else if (id.startsWith("net-link:")){
+            const size_t index = (size_t)id.mid(9).toInt();
+            if (index < m_spec.links.size()){
+                canvas.open_url(QString::fromLatin1(m_spec.links[index].url));
+            }
+        }else if (id == "continue"){
+            proceed(canvas);
+        }else if (id == "back"){
+            back(canvas);
+        }
+    }
+    virtual void escape_pressed(Canvas& canvas) override{
+        back(canvas);
+    }
+    virtual void enter_pressed(Canvas& canvas) override{
+        proceed(canvas);
+    }
+    virtual bool set_field(const QString& id, const QString& text) override{
+        PiField* field = id == "host" ? m_host : id == "token" ? m_token : nullptr;
+        if (field == nullptr){
+            return false;
+        }
+        field->setText(text);
+        edited();
+        return true;
+    }
+    virtual QString state() const override{
+        const char* test = m_stage == 1 ? "running" : m_stage == 2 ? "ok" : m_stage == 3 ? "failed" : "idle";
+        const QString token = m_token == nullptr ? "no" : !m_token->text().isEmpty() ? "set" : m_canvas->request().vita_token_kept ? "kept" : "none";
+        return QString("console=%1;host=%2;token=%3;steps=%4;test=%5;message=%6")
+            .arg(m_console, m_host->text(), token, QString::number(m_spec.steps.size()), QString(test), m_message);
+    }
+
+private:
+    PiField* make_field(const QString& text, const QString& placeholder){
+        PiField* field = new PiField(m_canvas);
+        field->setText(text);
+        field->setPlaceholderText(placeholder);
+        field->hide();
+        field->on_enter = [this]{
+            start_check();
+        };
+        field->on_edited = [this]{
+            edited();
+        };
+        return field;
+    }
+    void edited(){
+        if (m_stage == 2 || m_stage == 3){
+            m_stage = 0;
+            m_message.clear();
+        }
+    }
+    void place(const QRectF& host_box, const QRectF& token_box, bool visible){
+        PiField* const fields[2] = {m_host, m_token};
+        const QRectF boxes[2] = {host_box, token_box};
+        for (int c = 0; c < 2; c++){
+            PiField* field = fields[c];
+            if (field == nullptr){
+                continue;
+            }
+            const QRect geometry = m_canvas->window_rect(boxes[c]);
+            if (field->geometry() != geometry){
+                field->setGeometry(geometry);
+                field->setFont(ui_font(std::max(11.0, geometry.height() * 0.46), 500));
+            }
+            if (field->isVisible() != visible){
+                field->setVisible(visible);
+                if (visible){
+                    field->raise();
+                }
+            }
+        }
+        if (visible && !m_focused && m_host->text().isEmpty()){
+            m_focused = true;
+            m_host->setFocus();
+        }
+    }
+    void start_check(){
+        const SetupRequest& request = m_canvas->request();
+        if (!request.net_check || m_check || m_host->text().trimmed().isEmpty()){
+            return;
+        }
+        const std::function<bool(const QString&, const QString&, const QString&, QString&)> check = request.net_check;
+        const QString console = m_console;
+        const QString host = m_host->text().trimmed();
+        const QString token = m_token != nullptr ? m_token->text().trimmed() : QString();
+        std::shared_ptr<PiCheck> state = std::make_shared<PiCheck>();
+        m_check = state;
+        m_stage = 1;
+        m_message.clear();
+        std::thread([check, console, host, token, state]{
+            QString message;
+            bool ok = false;
+            try{
+                ok = check(console, host, token, message);
+            }catch (...){
+                message = "The test could not be made.";
+            }
+            state->ok = ok;
+            state->message = message;
+            state->done.store(true, std::memory_order_release);
+        }).detach();
+    }
+    //  Back to the consoles: what was typed stays for when this page comes again.
+    void back(Canvas& canvas){
+        canvas.result().net_console = m_console;
+        canvas.result().net_host = m_host->text().trimmed();
+        canvas.setFocus();
+        if (m_console == "sysbot"){
+            //  It was picked among the boards.
+            canvas.go_board();
+        }else{
+            canvas.go_console();
+        }
+    }
+    void proceed(Canvas& canvas){
+        SetupResult& result = canvas.result();
+        result.net_done = true;
+        result.net_console = m_console;
+        result.net_host = m_host->text().trimmed();
+        //  There is no board to ask about: the setup counts as done.
+        result.board_done = true;
+        if (m_console == "sysbot"){
+            result.board = "sysbot";
+        }
+        const SetupRequest& request = canvas.request();
+        if (request.net_keep){
+            QString error;
+            if (!request.net_keep(m_console, result.net_host, m_token != nullptr ? m_token->text().trimmed() : QString(), error)){
+                m_stage = 3;
+                m_message = tr_ui("Not kept: %1.").arg(error);
+                return;
+            }
+        }
+        canvas.setFocus();
+        canvas.end_installation();
+    }
+
+    //  A panel with numbered lines (the steps, or what to try), as tall as
+    //  its lines; a line may have a command under it.
+    void paint_list(
+        QPainter& painter, const QRectF& place_rect, const QString& title,
+        const QStringList& texts, const std::vector<const char*>& commands, double shown, bool warning
+    ) const{
+        const double left = place_rect.left();
+        const double text_x = left + 76;
+        const double text_w = place_rect.width() - 76 - 28;
+        const QFont text_font = ui_font(22, 500);
+        QFont mono = QFontDatabase::systemFont(QFontDatabase::FixedFont);
+        mono.setPixelSize(21);
+        const double line = 22 * 1.38;
+        const double command_h = 40;
+        auto command_of = [&](qsizetype c) -> const char*{
+            return (size_t)c < commands.size() ? commands[(size_t)c] : nullptr;
+        };
+
+        double total = 74;
+        std::vector<QStringList> wrapped;
+        for (qsizetype c = 0; c < texts.size(); c++){
+            wrapped.push_back(wrap_text(text_font, texts[c], text_w));
+            total += (double)wrapped.back().size() * line + (command_of(c) != nullptr ? 8 + command_h : 0) + 16;
+        }
+        total += 10;
+        const QRectF box(left, place_rect.top(), place_rect.width(), total);
+        if (warning){
+            panel(painter, box, 28, with_alpha(QColor(52, 30, 26), 0.92 * shown), with_alpha(ORANGE, 0.7 * shown), 1.6);
+        }else{
+            panel(painter, box, 28, with_alpha(PANEL, 0.88 * shown), white(0.2 * shown), 1.6);
+        }
+        draw_text(painter, title, left + 30, box.top() + 20, ui_font(28, 700), warning ? with_alpha(ORANGE, shown) : white(shown));
+        double y = box.top() + 74;
+        for (qsizetype c = 0; c < texts.size(); c++){
+            const QRectF circle(left + 28, y - 2, 34, 34);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(with_alpha(ORANGE, shown));
+            painter.drawEllipse(circle);
+            draw_text_cy(painter, QString::number(c + 1), circle.center().x(), circle.center().y() + 1, ui_font(22, 700), with_alpha(Qt::black, shown), Qt::AlignHCenter);
+            for (const QString& one : wrapped[(size_t)c]){
+                draw_text(painter, one, text_x, y, text_font, white(0.82 * shown));
+                y += line;
+            }
+            if (const char* command = command_of(c)){
+                y += 8;
+                const QRectF code(text_x, y, text_w, command_h);
+                panel(painter, code, 10, with_alpha(Qt::black, 0.55 * shown), white(0.14 * shown), 1.2);
+                const QString text = QString::fromLatin1(command);
+                QFont fitted = mono;
+                for (int px = 21; px > 14 && text_width(fitted, text) > code.width() - 28; px--){
+                    fitted.setPixelSize(px - 1);
+                }
+                draw_text_cy(painter, text, code.left() + 14, code.center().y() + 1, fitted, with_alpha(YELLOW, 0.95 * shown));
+                y += command_h;
+            }
+            y += 16;
+        }
+    }
+
+private:
+    Canvas* m_canvas;
+    QString m_console;
+    const NetSpec& m_spec;
+    PiField* m_host = nullptr;
+    PiField* m_token = nullptr;
+    //  0 not tested, 1 asking, 2 it works, 3 it does not.
+    int m_stage = 0;
+    QString m_message;
+    bool m_focused = false;
+    std::shared_ptr<PiCheck> m_check;
+};
+
+
+//  ---------------------------------------------------------------------
 //  The overview of the installations: a miniature of each, and one more to
 //  make a new one. A window of its own (SetupRequest::overview).
 //  ---------------------------------------------------------------------
@@ -11113,6 +11608,11 @@ void Canvas::go_pi(){
 void Canvas::go_pi_card(const QString& token){
     queue_page([this, token]{
         return std::unique_ptr<Page>(new PiCardPage(*this, token));
+    });
+}
+void Canvas::go_net(const QString& route){
+    queue_page([this, route]{
+        return std::unique_ptr<Page>(new NetPage(*this, route));
     });
 }
 void Canvas::go_steps(const QString& board){
@@ -14751,6 +15251,192 @@ int run_setup_test(QApplication& application, const QString& folder){
             "what was typed is the answer"
         );
         checker.check(phone_result.board_done && phone_result.board.isEmpty(), "there is no board: the setup counts as done");
+    }
+
+    //  ---- the Wii U, the Vita and the 3DS: no board, the page of their
+    //  connection instead (ClaudeGG_NetConsoles.h)
+    {
+        {
+            QStringList net_report;
+            const int net_failures = net_consoles_self_test(net_report);
+            for (const QString& line : net_report){
+                checker.check(false, line);
+            }
+            checker.check(net_failures == 0, "the checks of the consoles over the network");
+        }
+        struct NetConsole{
+            const char* tile;
+            const char* code;
+            const char* name;
+            const char* host;
+            const char* token;
+            const char* steps;
+        };
+        const NetConsole net_consoles[] = {
+            {"console:11", "wiiu", "the Wii U", "192.168.7.20", "token=no", "steps=4"},
+            {"console:15", "vita", "the Vita", "192.168.7.21", "token=kept", "steps=4"},
+            {"console:16", "3ds", "the 3DS", "", "token=no", "steps=4"},
+        };
+        for (const NetConsole& net : net_consoles){
+            const QString name = QString::fromLatin1(net.name);
+            SetupRequest net_request;
+            net_request.ask_console = true;
+            net_request.ask_board = true;
+            net_request.games = test_games_with_consoles();
+            net_request.wiiu_host = "192.168.7.20";
+            net_request.vita_host = "192.168.7.21";
+            net_request.vita_token_kept = true;
+            //  A stand-in for the console: the one address that was kept works.
+            net_request.net_check = [](const QString& console, const QString& host, const QString& token, QString& message){
+                (void)token;
+                QThread::msleep(150);
+                if (host.startsWith("192.168.7.2")){
+                    message = "The " + console + " answers.";
+                    return true;
+                }
+                message = "No answer from " + host + ".\nCheck the address.\nKeep it awake.";
+                return false;
+            };
+            QStringList kept;
+            net_request.net_keep = [&kept](const QString& console, const QString& host, const QString& token, QString& error){
+                (void)error;
+                kept << console + "|" + host + "|" + token;
+                return true;
+            };
+            Canvas net_canvas(net_request, true);
+            net_canvas.resize(1280, 720);
+            QEventLoop net_loop;
+            net_canvas.start(&net_loop);
+            net_canvas.show();
+            net_canvas.wait(2.5);
+            checker.check(net_canvas.page_name() == "console" && net_canvas.click(net.tile) && net_canvas.page_state() == "selected=" + QString::fromLatin1(net.code), name + " can be picked");
+            net_canvas.wait(0.3);
+            net_canvas.click("continue");
+            net_canvas.wait(2.8);
+            const QString state = net_canvas.page_state();
+            checker.check(net_canvas.page_name() == "net", name + " leads to the page of its connection, not to the boards");
+            checker.check(state.startsWith("console=" + QString::fromLatin1(net.code) + ";host=" + QString::fromLatin1(net.host) + ";" + QString::fromLatin1(net.token) + ";" + QString::fromLatin1(net.steps)),
+                name + ": what was kept is filled in, with its steps (" + state.left(90) + ")");
+            checker.check(net_canvas.has_hit("net-test") && net_canvas.has_hit("net-guide") && net_canvas.has_hit("back") && net_canvas.has_hit("continue"), name + ": the test, the guide, Back and Continue");
+            checker.check(net_canvas.hit_enabled("net-test") == (net.host[0] != 0), name + ": the test only with an address");
+            const QString shot = QString("setup-67-net-") + net.code;
+            save(net_canvas, folder, shot);
+            save_preview(net_canvas, folder, "preview-net-" + QString::fromLatin1(net.code));
+            if (net.host[0] == 0){
+                checker.check(net_canvas.set_field("host", "10.0.0.9"), name + ": an address can be typed");
+                net_canvas.wait(0.2);
+                net_canvas.click("net-test");
+                for (int c = 0; c < 80 && net_canvas.page_state().contains("test=running"); c++){
+                    QThread::msleep(50);
+                    net_canvas.wait(0.1);
+                }
+                checker.check(net_canvas.page_state().contains("test=failed") && net_canvas.page_state().contains("No answer from 10.0.0.9"), name + ": a console that does not answer is told as it is");
+                net_canvas.wait(0.3);
+                save(net_canvas, folder, shot + "-failed");
+                save_preview(net_canvas, folder, "preview-net-" + QString::fromLatin1(net.code) + "-failed");
+                checker.check(net_canvas.set_field("host", "192.168.7.22") && net_canvas.page_state().contains("test=idle"), name + ": a change of the address wipes what the test found");
+            }
+            net_canvas.wait(0.2);
+            net_canvas.click("net-test");
+            net_canvas.wait(0.1);
+            checker.check(net_canvas.page_state().contains("test=running") && !net_canvas.hit_enabled("net-test"), name + ": while it is asked the test cannot be pressed again");
+            for (int c = 0; c < 80 && net_canvas.page_state().contains("test=running"); c++){
+                QThread::msleep(50);
+                net_canvas.wait(0.1);
+            }
+            checker.check(net_canvas.page_state().contains("test=ok"), name + ": the test says that it works");
+            net_canvas.wait(0.3);
+            save(net_canvas, folder, shot + "-ok");
+            //  Esc in the field of the address gives the keyboard back first (as on every page), a second one goes back.
+            net_canvas.press_key(Qt::Key_Escape);
+            net_canvas.press_key(Qt::Key_Escape);
+            net_canvas.wait(2.8);
+            checker.check(net_canvas.page_name() == "console" && net_canvas.page_state() == "selected=" + QString::fromLatin1(net.code), name + ": Esc leads back to the consoles, still picked");
+            net_canvas.click("continue");
+            net_canvas.wait(2.8);
+            if (QString::fromLatin1(net.code) == "vita"){
+                net_canvas.set_field("token", "abc");
+            }
+            checker.check(kept.isEmpty(), name + ": nothing is kept before Continue");
+            net_canvas.click("continue");
+            net_canvas.wait(2.8);
+            checker.check(net_canvas.page_name() == "games", name + ": Continue ends the installation");
+            checker.check(net_canvas.result().net_done && net_canvas.result().board_done && net_canvas.result().board.isEmpty(), name + ": there is no board, the setup counts as done");
+            const QString host = net.host[0] == 0 ? "192.168.7.22" : QString::fromLatin1(net.host);
+            const QString token = QString::fromLatin1(net.code) == "vita" ? "abc" : "";
+            checker.check(kept.size() == 1 && kept[0] == QString::fromLatin1(net.code) + "|" + host + "|" + token, name + ": what was typed is kept (" + kept.join(",") + ")");
+        }
+    }
+
+    //  ---- a modded Switch: no board, sys-botbase over Wi-Fi (the same page)
+    {
+        QStringList kept;
+        auto request_for = [&kept](const char* console){
+            SetupRequest r;
+            r.ask_console = true;
+            r.ask_board = true;
+            r.console_code = console;
+            r.games = test_games_with_consoles();
+            r.sysbot_host = "192.168.7.30:6000";
+            r.net_check = [](const QString& console_code, const QString& host, const QString& token, QString& message){
+                (void)token;
+                message = console_code + " " + host;
+                return console_code == "sysbot";
+            };
+            r.net_keep = [&kept](const QString& console_code, const QString& host, const QString& token, QString& error){
+                (void)error;
+                kept << console_code + "|" + host + "|" + token;
+                return true;
+            };
+            return r;
+        };
+        {
+            const SetupRequest r2 = request_for("switch2");
+            Canvas s2_canvas(r2, true);
+            s2_canvas.resize(1280, 720);
+            QEventLoop s2_loop;
+            s2_canvas.start(&s2_loop);
+            s2_canvas.show();
+            s2_canvas.wait(2.5);
+            s2_canvas.click("continue");
+            s2_canvas.wait(2.8);
+            checker.check(s2_canvas.page_name() == "board" && !s2_canvas.has_hit("sysbot"), "the Switch 2 has no way without a board (no custom firmware)");
+        }
+        const SetupRequest r1 = request_for("switch");
+        Canvas sb_canvas(r1, true);
+        sb_canvas.resize(1280, 720);
+        QEventLoop sb_loop;
+        sb_canvas.start(&sb_loop);
+        sb_canvas.show();
+        sb_canvas.wait(2.5);
+        sb_canvas.click("continue");
+        sb_canvas.wait(2.8);
+        checker.check(sb_canvas.page_name() == "board" && sb_canvas.has_hit("sysbot"), "the Switch's boards offer a modded Switch without a board");
+        save(sb_canvas, folder, "setup-67-board-sysbot");
+        sb_canvas.click("sysbot");
+        sb_canvas.wait(2.8);
+        checker.check(sb_canvas.page_name() == "net" && sb_canvas.page_state().startsWith("console=sysbot;host=192.168.7.30:6000;token=no"), "which is the page of sys-botbase, with what was kept (" + sb_canvas.page_state().left(80) + ")");
+        checker.check(sb_canvas.has_hit("net-link:0") && sb_canvas.has_hit("net-link:1") && !sb_canvas.has_hit("net-guide"), "with the Setup Guide and Atmosphere's documentation");
+        sb_canvas.click("net-link:1");
+        checker.check(sb_canvas.last_url().contains("Atmosphere"), "the link to Atmosphere's documentation");
+        sb_canvas.click("net-test");
+        for (int c = 0; c < 80 && sb_canvas.page_state().contains("test=running"); c++){
+            QThread::msleep(50);
+            sb_canvas.wait(0.1);
+        }
+        checker.check(sb_canvas.page_state().contains("test=ok"), "sys-botbase: the test");
+        sb_canvas.wait(0.3);
+        save(sb_canvas, folder, "setup-67-net-sysbot");
+        save_preview(sb_canvas, folder, "preview-net-sysbot");
+        sb_canvas.click("back");
+        sb_canvas.wait(2.8);
+        checker.check(sb_canvas.page_name() == "board", "Back leads to the boards");
+        sb_canvas.click("sysbot");
+        sb_canvas.wait(2.8);
+        sb_canvas.click("continue");
+        sb_canvas.wait(2.8);
+        checker.check(kept.size() == 1 && kept[0] == "sysbot|192.168.7.30:6000|", "the address is kept (" + kept.join(",") + ")");
+        checker.check(sb_canvas.result().board == "sysbot" && sb_canvas.result().board_done && sb_canvas.result().console_code == "switch", "the answer: the Switch, with sys-botbase");
     }
 
     //  ---- the PlayStation 3 and the original Xbox: only the wired board,

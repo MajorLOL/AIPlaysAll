@@ -1554,6 +1554,8 @@ file(GLOB LIBRARY_SOURCES
     Source/ClaudeGG/ClaudeGG_Host.h
     Source/ClaudeGG/ClaudeGG_Mobile.cpp
     Source/ClaudeGG/ClaudeGG_Mobile.h
+    Source/ClaudeGG/ClaudeGG_NetConsoles.cpp
+    Source/ClaudeGG/ClaudeGG_NetConsoles.h
     Source/ClaudeGG/ClaudeGG_Panel.cpp
     Source/ClaudeGG/ClaudeGG_Panel.h
     Source/ClaudeGG/ClaudeGG_PiCard.cpp
