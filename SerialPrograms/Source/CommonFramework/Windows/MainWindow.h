@@ -57,6 +57,10 @@ public:
     //  (ClaudeGG_SelfTest.cpp).
     void show_games();
     void show_settings();
+    //  A button of the top bar of the screen at the start (a window of its
+    //  own, before this one took over): "settings", "claude", "log",
+    //  "buttons", "consoles" or "about" (see ClaudeGG::SetupResult::open_panel).
+    void open_start_panel(const QString& panel);
     //  Opens a program by the name of its game and its own name. False if
     //  a program runs or there is no such game.
     bool open_program(const std::string& game, const std::string& program);
