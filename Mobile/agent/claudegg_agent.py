@@ -58,6 +58,9 @@ taps, swipes and keys go through one `adb shell` that stays open (ShellSession):
     GET  /v1/bot/tests                  the parts of the bot that can be run on their own (its chapters.py)
     POST /v1/bot/test {key, options...} stops the bot and runs one part of it, as /v1/bot/start sets it
     POST /v1/bot/test/stop              ends that test
+    GET  /v1/models                     the models of the Pokemon GO bot for Claude GG that this Pi has (make-models.sh
+                                        makes them): {folder, files: [{name, size}]}, every file or none
+    GET  /v1/models/file?name=predictor.onnx   one of them, as bytes
     GET  /v1/bot/file?name=battle_team.json   one of the files the bot keeps of its battles (battle_team.json,
                                         battle_seen.json, battle_minigame.json), read only; 404 when it is not there
 
@@ -82,9 +85,9 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.2.9"
+VERSION = "0.2.10"
 #  What this agent can do that the first one (0.1.0) could not; Claude GG asks for these before a program of its own plays.
-FEATURES = ("tap_kind", "app", "bot_file", "touch", "app_list", "heat", "power", "display")
+FEATURES = ("tap_kind", "app", "bot_file", "touch", "app_list", "heat", "power", "display", "models")
 DISPLAY_SIZE = re.compile(r"[1-9][0-9]{2,4}x[1-9][0-9]{2,4}\Z")      #  the argument of `wm size`: two whole numbers, nothing else
 DISPLAY_WAS = re.compile(r"[0-9]{1,5}x[0-9]{1,5}\Z")
 DISPLAY_RECORD_BYTES = 64 * 1024
@@ -140,6 +143,15 @@ BOT_DAILY_TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 #  The files of the bot that Claude GG may read (/v1/bot/file): the team and what the bot learned in its battles.
 BOT_FILES = ("battle_team.json", "battle_seen.json", "battle_minigame.json")
 BOT_FILE_BYTES = 4 * 1024 * 1024
+#  The models of the Pokemon GO bot for Claude GG (ONNX copies of the networks of RegiBot, made on the Pi by
+#  make-models.sh): Claude GG fetches them from here (/v1/models), so nobody copies them by hand.  Only these.
+MODEL_FILES = (
+    "model_classifier_screen_v5.onnx", "model_detector_map_v2.onnx", "model_detector_clickable_v2.onnx",
+    "model_detector_encounter.onnx", "predictor.onnx", "model_detector_map_v2_anchors.f32",
+    "model_detector_clickable_v2_anchors.f32", "model_detector_encounter_anchors.f32",
+)
+MODEL_FOLDERS = ("~/claudegg-agent/models", "~/onnx")
+MODEL_FILE_BYTES = 64 * 1024 * 1024
 
 #  The keys a program may press (Android's key events). Others by their number, 0 to 300.
 KEYS = {
@@ -1528,7 +1540,36 @@ def _status_page():
 STATUS_PAGE, STATUS_PAGE_HEADERS = _status_page()
 
 
-def make_handler(phone, token, quiet=True):
+def model_folder(folders=MODEL_FOLDERS):
+    """The first folder that has every one of MODEL_FILES; None when none has."""
+    for folder in folders:
+        path = os.path.expanduser(folder)
+        if all(os.path.isfile(os.path.join(path, name)) and os.path.getsize(os.path.join(path, name)) > 0 for name in MODEL_FILES):
+            return path
+    return None
+
+
+def model_list(folders=MODEL_FOLDERS):
+    folder = model_folder(folders)
+    if folder is None:
+        return {"folder": "", "files": []}
+    return {"folder": folder, "files": [{"name": name, "size": os.path.getsize(os.path.join(folder, name))} for name in MODEL_FILES]}
+
+
+def model_file(name, folders=MODEL_FOLDERS):
+    if name not in MODEL_FILES:
+        raise AgentError(400, "name is one of " + ", ".join(MODEL_FILES))
+    folder = model_folder(folders)
+    if folder is None:
+        raise AgentError(404, "this Pi has no models yet (bash Mobile/agent/make-models.sh makes them)")
+    path = os.path.join(folder, name)
+    if os.path.getsize(path) > MODEL_FILE_BYTES:
+        raise AgentError(413, name + " is too big")
+    with open(path, "rb") as handle:
+        return handle.read()
+
+
+def make_handler(phone, token, quiet=True, models=MODEL_FOLDERS):
     class Handler(BaseHTTPRequestHandler):
         server_version = "ClaudeGGAgent/" + VERSION
         protocol_version = "HTTP/1.0"      #  one answer per connection: the end of the answer is the close
@@ -1672,6 +1713,12 @@ def make_handler(phone, token, quiet=True):
                     if lines < BOT_LOG_LINES[0] or lines > BOT_LOG_LINES[1]:
                         raise AgentError(400, "lines must be from %d to %d" % (BOT_LOG_LINES[0], BOT_LOG_LINES[1]))
                     return self._send(200, phone.bot.state(lines))
+                if method == "GET" and path == "/v1/models":
+                    return self._send(200, model_list(models))
+                if method == "GET" and path == "/v1/models/file":
+                    query = self.path.split("?", 1)[1] if "?" in self.path else ""
+                    values = dict(part.split("=", 1) for part in query.split("&") if "=" in part)
+                    return self._send(200, model_file(values.get("name", ""), models), "application/octet-stream")
                 if method == "GET" and path == "/v1/bot/file":
                     query = self.path.split("?", 1)[1] if "?" in self.path else ""
                     values = dict(part.split("=", 1) for part in query.split("&") if "=" in part)
@@ -1717,8 +1764,8 @@ def make_handler(phone, token, quiet=True):
     return Handler
 
 
-def make_server(phone, token, host, port, quiet=True):
-    server = ThreadingHTTPServer((host, port), make_handler(phone, token, quiet))
+def make_server(phone, token, host, port, quiet=True, models=MODEL_FOLDERS):
+    server = ThreadingHTTPServer((host, port), make_handler(phone, token, quiet, models))
     server.daemon_threads = True
     return server
 

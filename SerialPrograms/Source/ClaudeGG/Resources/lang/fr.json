@@ -2601,7 +2601,7 @@
  "%1, with English (%2).": "%1, avec l'anglais (%2).",
  "Only the phone needs them.": "Seul le téléphone en a besoin.",
  "Not in %1: %2. Without them \"Who plays: Claude GG\" cannot see the game; the bot on the Pi still can.": "Absents de %1 : %2. Sans eux, \"Who plays: Claude GG\" ne peut pas voir le jeu ; le bot sur le Pi le peut encore.",
- "Make them with Mobile/tools/convert_models_to_onnx.py and put them in that folder.": "Créez-les avec Mobile/tools/convert_models_to_onnx.py et mettez-les dans ce dossier.",
+ "Claude GG fetches them from the Raspberry Pi when a program needs them (the Pi makes them at its first start). If the Pi has none: run  bash Mobile/agent/make-models.sh  on the Pi.": "Claude GG les récupère sur le Raspberry Pi quand un programme en a besoin (le Pi les crée à son premier démarrage). Si le Pi n'en a pas : lancez  bash Mobile/agent/make-models.sh  sur le Pi.",
  "The five models are in %1.": "Les cinq modèles sont dans %1.",
  "Not asked this time.": "Pas demandé cette fois.",
  "This is a local build or one of a pull request (%1): there is nothing to compare.": "C'est une build locale ou celle d'une pull request (%1) : il n'y a rien à comparer.",

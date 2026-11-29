@@ -8,6 +8,7 @@
 #include <chrono>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QImage>
 #include <QPainter>
 #include <QRegularExpression>
@@ -342,7 +343,7 @@ public:
                 {Player::PI_BOT,    "pi",       "The Python bot on the Raspberry Pi"},
             },
             LockMode::LOCK_WHILE_RUNNING,
-            preset.kind == Kind::BATTLES ? Player::CLAUDE_GG : Player::PI_BOT      //  (spinning with Claude GG is new: the bot of the Pi stays the default)
+            Player::CLAUDE_GG       //  quicker (no Python bot in between) and nothing more to install on the Pi
         )
         , BATTLE_GIVE_UP("Give up a battle that is lost (when the last Pokémon cannot win any more)", LockMode::LOCK_WHILE_RUNNING, true)
         , THROW_TARGET(
@@ -583,7 +584,11 @@ public:
             throw UserSetupError(env.logger(), "Cannot reach the Raspberry Pi at " + where + ": " + error.toStdString());
         }
         if (!state.installed){
-            throw UserSetupError(env.logger(), "The Pokémon GO bot is not installed on the Raspberry Pi (Mobile/install.sh installs it).");
+            throw UserSetupError(
+                env.logger(),
+                "The Python bot is not installed on the Raspberry Pi. Choose Claude GG under Who plays (nothing to install), "
+                "or install the bot on the Pi with  bash Mobile/install.sh."
+            );
         }
         if (state.test.running){
             throw UserSetupError(
@@ -825,6 +830,34 @@ private:
         return tesseract;
     }
 
+    //  The models that Claude GG runs come from the Raspberry Pi when this computer does not have them (the Pi makes them
+    //  at its first start, Mobile/agent/make-models.sh): nothing to copy by hand.  A failure is said; the caller decides
+    //  whether the program can go on without them.
+    static void fetch_models(
+        ProgramEnvironment& env, CancellableScope& scope, const QString& address, int port, const QString& token, const QString& folder
+    ){
+        if (!qEnvironmentVariable("CLAUDEGG_MODELS").isEmpty()){
+            return;
+        }
+        const QString models = folder + "/models";
+        bool all = true;
+        for (const QString& name : mobile_model_files()){
+            all = all && QFileInfo(models + "/" + name).size() > 0;
+        }
+        if (all){
+            return;
+        }
+        env.log("Fetching the models of the bot from the Raspberry Pi (about 50 MB, once)...");
+        QString message;
+        const bool ok = fetch_mobile_models(address, port, token, models, message, [&]{ return scope.cancelled(); });
+        scope.throw_if_cancelled();
+        if (ok){
+            env.log(message.toStdString());
+        }else{
+            env.log(message.toStdString(), COLOR_RED);
+        }
+    }
+
     //  The options of the phone for Claude GG: the folder of the bot and the models in it.
     PokemonGo::Phone::Options phone_options(const QString& tesseract, const QString& folder){
         PokemonGo::Phone::Options options;
@@ -854,12 +887,13 @@ private:
         const QString tesseract = prepare_phone(env, address, port, token, false, catching, m_preset.daily);
         const QString folder = QString::fromStdString(USER_FILE_PATH()) + "PokemonGo";
         QDir().mkpath(folder);
+        fetch_models(env, scope, address, port, token, folder);
         const PokemonGo::Phone::Options options = phone_options(tesseract, folder);
         if (options.models.isEmpty()){
             throw UserSetupError(
                 env.logger(),
                 "Claude GG needs the models of the bot to see the map and the PokéStops (" + folder.toStdString() + "/models, the ONNX "
-                "files that Mobile/tools/convert_models_to_onnx.py makes). Put them there, or choose the Python bot on the Pi under Who plays."
+                "files). Claude GG fetches them from the Raspberry Pi, which makes them at its first start: see the line about the models above."
             );
         }
         PokemonGo::Phone::AgentHost phone(
@@ -960,12 +994,13 @@ private:
         const QString tesseract = prepare_phone(env, address, port, token, false, throwing, false);
         const QString folder = QString::fromStdString(USER_FILE_PATH()) + "PokemonGo";
         QDir().mkpath(folder);
+        fetch_models(env, scope, address, port, token, folder);
         const PokemonGo::Phone::Options options = phone_options(tesseract, folder);
         if (options.models.isEmpty()){
             throw UserSetupError(
                 env.logger(),
                 "Claude GG needs the models of the bot to see the screens of the game (" + folder.toStdString() + "/models, the ONNX "
-                "files that Mobile/tools/convert_models_to_onnx.py makes). Put them there, or choose the Python bot on the Pi under Who plays."
+                "files). Claude GG fetches them from the Raspberry Pi, which makes them at its first start: see the line about the models above."
             );
         }
         PokemonGo::Phone::AgentHost phone(
@@ -1027,6 +1062,7 @@ private:
             }
         }
 
+        fetch_models(env, scope, address, port, token, folder);
         const PokemonGo::Phone::Options options = phone_options(tesseract, folder);
         if (options.models.isEmpty()){
             env.log("No models of the screen classifier (" + folder.toStdString() + "/models): a Pokémon to catch as a reward is not recognised.", COLOR_ORANGE);

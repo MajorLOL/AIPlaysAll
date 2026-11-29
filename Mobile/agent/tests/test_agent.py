@@ -69,7 +69,8 @@ class Running:
         os.environ["FAKE_VIDEO_LOG"] = self.video_log
         video = agent.VideoPipeline(adb, None, [sys.executable, FAKE_VIDEO], retry_delay=0.05, idle_seconds=0.3)
         self.phone = agent.Phone(adb, None, video, bot)
-        self.server = agent.make_server(self.phone, self.token, "127.0.0.1", 0)
+        self.models = os.path.join(self.folder.name, "models")
+        self.server = agent.make_server(self.phone, self.token, "127.0.0.1", 0, models=(self.models,))
         self.port = self.server.server_address[1]
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
@@ -168,8 +169,29 @@ class AgentTest(unittest.TestCase):
             status, body = self.json("GET", path)
             self.assertEqual(status, 200)
             self.assertEqual(body["version"], agent.VERSION)
-            for feature in ("tap_kind", "app", "bot_file", "touch", "app_list", "heat", "power", "display"):
+            for feature in ("tap_kind", "app", "bot_file", "touch", "app_list", "heat", "power", "display", "models"):
                 self.assertIn(feature, body["features"], "Claude GG asks for %s before it plays itself" % feature)
+
+    def test_the_models_are_given_whole_or_not_at_all(self):
+        self.assertEqual(self.json("GET", "/v1/models"), (200, {"folder": "", "files": []}), "no models yet")
+        self.assertEqual(self.json("GET", "/v1/models/file?name=predictor.onnx")[0], 404)
+        os.makedirs(self.agent.models)
+        for name in agent.MODEL_FILES[:-1]:
+            with open(os.path.join(self.agent.models, name), "wb") as handle:
+                handle.write(name.encode())
+        self.assertEqual(self.json("GET", "/v1/models")[1]["files"], [], "one file missing: none is given")
+        with open(os.path.join(self.agent.models, agent.MODEL_FILES[-1]), "wb") as handle:
+            handle.write(b"anchors")
+        status, body = self.json("GET", "/v1/models")
+        self.assertEqual(status, 200)
+        self.assertEqual([one["name"] for one in body["files"]], list(agent.MODEL_FILES))
+        self.assertEqual(body["files"][4], {"name": "predictor.onnx", "size": len(b"predictor.onnx")})
+        status, data, _ = self.agent.ask("GET", "/v1/models/file?name=predictor.onnx")
+        self.assertEqual((status, data), (200, b"predictor.onnx"))
+        for name in ("model_detector_encounter_cut.tflite", "../token", "", "predictor.onnx/.."):
+            self.assertEqual(self.json("GET", "/v1/models/file?name=" + name)[0], 400, name)
+        self.assertEqual(self.json("GET", "/v1/models", token=None)[0], 401)
+        self.assertEqual(self.json("GET", "/v1/models/file?name=predictor.onnx", token=None)[0], 401)
 
     def test_the_token_is_needed(self):
         self.assertEqual(self.json("GET", "/v1/info", token=None)[0], 401)
