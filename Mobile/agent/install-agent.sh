@@ -9,7 +9,12 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 TARGET="$HOME/claudegg-agent"
 
 echo "== Packages =="
-sudo apt-get install -y adb python3 ffmpeg
+#  The lists of packages first: old ones point at versions that are gone ("404 Not Found"). Tried three times.
+for i in 1 2 3; do
+  sudo apt-get update && sudo apt-get install -y --fix-missing adb python3 ffmpeg && break
+  if [ "$i" = 3 ]; then echo "The packages could not be installed: is the Pi on the network, and is its date right? $(date)"; exit 1; fi
+  echo "Trying the packages again in 20 seconds..."; sleep 20
+done
 
 echo "== Permission to use the phone over USB (udev) =="
 #  Without a udev rule, adb on Linux says "insufficient permissions for device: missing udev rules?". This rule gives the
