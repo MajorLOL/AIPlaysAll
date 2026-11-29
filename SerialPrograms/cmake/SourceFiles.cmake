@@ -84,6 +84,8 @@ file(GLOB CORE_LIBRARY_SOURCES
     ../Common/Cpp/Exceptions.h
     ../Common/Cpp/ExpressionEvaluator.cpp
     ../Common/Cpp/ExpressionEvaluator.h
+    ../Common/Cpp/ExpressionEvaluator_Tests.cpp
+    ../Common/Cpp/ExpressionEvaluator_Tests.h
     ../Common/Cpp/Filesystem/FileIO.cpp
     ../Common/Cpp/Filesystem/FileIO.h
     ../Common/Cpp/Filesystem/FilePath.cpp
@@ -126,6 +128,8 @@ file(GLOB CORE_LIBRARY_SOURCES
     ../Common/Cpp/Logging/GlobalLogger.h
     ../Common/Cpp/Logging/LastLogTracker.cpp
     ../Common/Cpp/Logging/LastLogTracker.h
+    ../Common/Cpp/Logging/LogLevel.cpp
+    ../Common/Cpp/Logging/LogLevel.h
     ../Common/Cpp/Logging/MultiOutputLogger.h
     ../Common/Cpp/Logging/TaggedLogger.cpp
     ../Common/Cpp/Logging/TaggedLogger.h
@@ -292,6 +296,8 @@ file(GLOB CORE_LIBRARY_SOURCES
     Source/Controllers/Joystick.cpp
     Source/Controllers/Joystick.h
     Source/Controllers/JoystickTools.h
+    Source/Controllers/JoystickTools_Tests.cpp
+    Source/Controllers/JoystickTools_Tests.h
     Source/Controllers/NullController.cpp
     Source/Controllers/NullController.h
     Source/Controllers/PABotBase2/PABotBase2_CommandQueueManager.cpp
