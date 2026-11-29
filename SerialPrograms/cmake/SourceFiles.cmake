@@ -1635,6 +1635,8 @@ file(GLOB LIBRARY_SOURCES
     Source/ClaudeGG/ClaudeGG_PokemonGoVision.h
     Source/ClaudeGG/ClaudeGG_Instances.cpp
     Source/ClaudeGG/ClaudeGG_Instances.h
+    Source/ClaudeGG/ClaudeGG_LASeedFinder.cpp
+    Source/ClaudeGG/ClaudeGG_LASeedFinder.h
     Source/ClaudeGG/ClaudeGG_Language.cpp
     Source/ClaudeGG/ClaudeGG_Language.h
     Source/ClaudeGG/ClaudeGG_SettingsSearch.cpp
