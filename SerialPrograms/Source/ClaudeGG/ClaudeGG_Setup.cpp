@@ -9507,32 +9507,42 @@ public:
         //  The fields, the card, Run and what is going on: the widget of ClaudeGG_PiCard.
         place(QRectF(140, top, 1040, std::max(200.0, 930 - top)), shown >= 0.99 && canvas.page_fade() >= 0.98);
 
-        //  What happens, at the right.
-        const QFont font = ui_font(24, 500);
-        const QString notes[3] = {
-            T("Only removable drives are offered, and Claude GG asks once more before anything is erased."),
-            T("Raspberry Pi Imager is downloaded and installed by Claude GG when it is not on this computer."),
-            T("When the card is ready, the address and the token of the Pi are filled in on the next page."),
+        //  What happens, at the right: what Windows and the phone ask on the way, and what to answer, in steps.
+        const QFont font = ui_font(21, 500);
+        const double line_height = 21 * 1.35;
+        draw_text(painter, T("What to do"), 1236, top - 4, ui_font(26, 700), with_alpha(QColor(232, 135, 91), shown));
+        const QString steps[5] = {
+            T("Wi-Fi name: type the name of your Wi-Fi, or leave it empty and plug the Pi into the router with a network cable."),
+            T("Windows asks whether 'Console Window Host' may make changes: click Yes. Claude GG needs this to write the card."),
+            T("Windows asks to check and repair bootfs, or to format a drive: click Continue without checking, or Cancel. The card is written anew anyway."),
+            T("When the card is ready, Claude GG ejects it. Put it in the Pi, plug in the phone and switch the Pi on: it sets itself up in 10 to 15 minutes."),
+            T("On the phone: 'Allow USB debugging?' comes up. Tick 'Always allow from this computer' and tap Allow."),
         };
-        double y = top + 6;
-        for (const QString& note : notes){
-            const QStringList lines = wrap_text(font, note, 540);
+        double y = top + 40;
+        int number = 1;
+        for (const QString& step : steps){
+            const QStringList lines = wrap_text(font, step, 520);
+            const QPointF center(1250, y + 14);
             painter.setPen(Qt::NoPen);
-            painter.setBrush(with_alpha(QColor(232, 135, 91), shown));
-            painter.drawEllipse(QPointF(1236, y + 16), 6, 6);
+            painter.setBrush(with_alpha(QColor(232, 135, 91), 0.9 * shown));
+            painter.drawEllipse(center, 13, 13);
+            painter.setFont(ui_font(18, 700));
+            painter.setPen(with_alpha(QColor(30, 18, 14), shown));
+            painter.drawText(QRectF(center.x() - 13, center.y() - 13, 26, 26), Qt::AlignCenter, QString::number(number++));
             for (const QString& one : lines){
-                draw_text(painter, one, 1256, y, font, white(0.75 * shown));
-                y += 24 * 1.35;
+                draw_text(painter, one, 1278, y, font, white(0.8 * shown));
+                y += line_height;
             }
-            y += 22;
+            y += 12;
         }
         //  Why Continue is grey: it opens when the settings are on the card.
         if (!busy() && !canvas.result().mobile_card){
             const QStringList lines = wrap_text(font, T("Continue opens when the settings are on the card. Is Raspberry Pi OS on it but not the settings? Put the card back in, tick 'only add the settings' and press Run."), 540);
-            y += 8;
-            for (const QString& one : lines){
+            y += 6;
+            //  Only when it fits above the buttons.
+            for (const QString& one : y + (double)lines.size() * line_height <= 940 ? lines : QStringList()){
                 draw_text(painter, one, 1236, y, font, with_alpha(QColor(232, 135, 91), 0.9 * shown));
-                y += 24 * 1.35;
+                y += line_height;
             }
         }
 

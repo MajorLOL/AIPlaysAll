@@ -2694,9 +2694,6 @@
  "The Claude API key of Claude GG cannot be put on the card.": "La clé API Claude de Claude GG ne peut pas être mise sur la carte.",
  "Prepare the SD card of the Raspberry Pi": "Préparer la carte SD du Raspberry Pi",
  "Fill in the Pi and the Wi-Fi, pick the SD card and press Run. Claude GG writes Raspberry Pi OS to it, and the Pi installs the Claude GG agent itself the first time it starts.": "Renseignez le Pi et le Wi-Fi, choisissez la carte SD et appuyez sur Exécuter. Claude GG y écrit Raspberry Pi OS, et le Pi installe lui-même l'agent de Claude GG au premier démarrage.",
- "Only removable drives are offered, and Claude GG asks once more before anything is erased.": "Seuls les lecteurs amovibles sont proposés, et Claude GG redemande avant d'effacer quoi que ce soit.",
- "Raspberry Pi Imager is downloaded and installed by Claude GG when it is not on this computer.": "Raspberry Pi Imager est téléchargé et installé par Claude GG s'il n'est pas sur cet ordinateur.",
- "When the card is ready, the address and the token of the Pi are filled in on the next page.": "Quand la carte est prête, l'adresse et le jeton du Pi sont remplis sur la page suivante.",
  "My Pi is already set up": "Mon Pi est déjà installé",
  "<b>Speedrun mode:</b><br>A detour that is done early leaves its spare minutes to the next one, up to 10 minutes in all. Set the longest detour above below 10 for it to matter.": "<b>Mode speedrun :</b><br>Un détour fini en avance laisse ses minutes restantes au suivant, jusqu'à 10 minutes en tout. Règle le détour le plus long ci-dessus sous 10, sinon cela ne change rien.",
  "<b>Mystery box:</b><br>Detours of your own, separated by semicolons. A moderator types <b>!mystery</b> and one of them is played at once, without a vote.": "<b>Boîte mystère :</b><br>Tes propres détours, séparés par des points-virgules. Un modérateur tape <b>!mystery</b> et l'un d'eux est joué tout de suite, sans vote.",
@@ -2834,5 +2831,10 @@
  "The user or the password of the Pi is wrong.": "L'utilisateur ou le mot de passe du Pi est faux.",
  "Type the address of the Raspberry Pi and its user first.": "Tape d'abord l'adresse du Raspberry Pi et son utilisateur.",
  "User of the Pi": "Utilisateur du Pi",
+ "Wi-Fi name: type the name of your Wi-Fi, or leave it empty and plug the Pi into the router with a network cable.": "Wi-Fi name : tape le nom de ton Wi-Fi, ou laisse-le vide et branche le Pi à la box avec un câble réseau.",
+ "Windows asks whether 'Console Window Host' may make changes: click Yes. Claude GG needs this to write the card.": "Windows demande si 'Hôte de la fenêtre de console' peut apporter des modifications : clique sur Oui. Claude GG en a besoin pour écrire la carte.",
+ "Windows asks to check and repair bootfs, or to format a drive: click Continue without checking, or Cancel. The card is written anew anyway.": "Windows demande d'analyser et réparer bootfs, ou de formater un lecteur : clique sur Continuer sans analyser, ou sur Annuler. La carte est de toute façon réécrite.",
+ "When the card is ready, Claude GG ejects it. Put it in the Pi, plug in the phone and switch the Pi on: it sets itself up in 10 to 15 minutes.": "Quand la carte est prête, Claude GG l'éjecte. Mets-la dans le Pi, branche le téléphone et allume le Pi : il s'installe tout seul en 10 à 15 minutes.",
+ "On the phone: 'Allow USB debugging?' comes up. Tick 'Always allow from this computer' and tap Allow.": "Sur le téléphone, 'Autoriser le débogage USB ?' apparaît. Coche 'Toujours autoriser cet ordinateur' et appuie sur Autoriser.",
  "Presses": "Appuis"
 }

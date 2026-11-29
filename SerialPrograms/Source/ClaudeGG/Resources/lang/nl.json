@@ -2693,9 +2693,6 @@
  "The Claude API key of Claude GG cannot be put on the card.": "De Claude API-sleutel van Claude GG kan niet op de kaart worden gezet.",
  "Prepare the SD card of the Raspberry Pi": "De SD-kaart van de Raspberry Pi klaarmaken",
  "Fill in the Pi and the Wi-Fi, pick the SD card and press Run. Claude GG writes Raspberry Pi OS to it, and the Pi installs the Claude GG agent itself the first time it starts.": "Vul de Pi en de wifi in, kies de SD-kaart en druk op Uitvoeren. Claude GG zet Raspberry Pi OS erop, en de Pi installeert de agent van Claude GG zelf bij de eerste start.",
- "Only removable drives are offered, and Claude GG asks once more before anything is erased.": "Alleen verwisselbare schijven worden aangeboden, en Claude GG vraagt het nog een keer voordat er iets gewist wordt.",
- "Raspberry Pi Imager is downloaded and installed by Claude GG when it is not on this computer.": "Raspberry Pi Imager wordt door Claude GG gedownload en geïnstalleerd als het niet op deze computer staat.",
- "When the card is ready, the address and the token of the Pi are filled in on the next page.": "Als de kaart klaar is, worden het adres en de token van de Pi op de volgende pagina ingevuld.",
  "My Pi is already set up": "Mijn Pi draait al",
  "<b>Speedrun mode:</b><br>A detour that is done early leaves its spare minutes to the next one, up to 10 minutes in all. Set the longest detour above below 10 for it to matter.": "<b>Speedrun-modus:</b><br>Een detour die eerder klaar is, geeft zijn overgebleven minuten aan de volgende, tot 10 minuten in totaal. Zet de langste detour hierboven onder de 10, anders maakt het niets uit.",
  "<b>Mystery box:</b><br>Detours of your own, separated by semicolons. A moderator types <b>!mystery</b> and one of them is played at once, without a vote.": "<b>Mystery box:</b><br>Je eigen detours, gescheiden door puntkomma's. Een moderator typt <b>!mystery</b> en een ervan wordt meteen gespeeld, zonder stemming.",
@@ -2833,5 +2830,10 @@
  "The user or the password of the Pi is wrong.": "De gebruiker of het wachtwoord van de Pi klopt niet.",
  "Type the address of the Raspberry Pi and its user first.": "Typ eerst het adres van de Raspberry Pi en zijn gebruiker.",
  "User of the Pi": "Gebruiker van de Pi",
+ "Wi-Fi name: type the name of your Wi-Fi, or leave it empty and plug the Pi into the router with a network cable.": "Wi-Fi name: typ de naam van je wifi, of laat het leeg en sluit de Pi met een netwerkkabel aan op de router.",
+ "Windows asks whether 'Console Window Host' may make changes: click Yes. Claude GG needs this to write the card.": "Windows vraagt of 'Consolevensterhost' wijzigingen mag aanbrengen: klik op Ja. Claude GG heeft dit nodig om de kaart te schrijven.",
+ "Windows asks to check and repair bootfs, or to format a drive: click Continue without checking, or Cancel. The card is written anew anyway.": "Windows vraagt om bootfs te controleren en herstellen, of om een station te formatteren: klik op Doorgaan zonder controleren, of op Annuleren. De kaart wordt toch opnieuw geschreven.",
+ "When the card is ready, Claude GG ejects it. Put it in the Pi, plug in the phone and switch the Pi on: it sets itself up in 10 to 15 minutes.": "Als de kaart klaar is, werpt Claude GG hem uit. Stop hem in de Pi, sluit de telefoon aan en zet de Pi aan: die richt zichzelf in 10 tot 15 minuten in.",
+ "On the phone: 'Allow USB debugging?' comes up. Tick 'Always allow from this computer' and tap Allow.": "Op de telefoon verschijnt 'USB-foutopsporing toestaan?'. Vink 'Altijd toestaan vanaf deze computer' aan en tik op Toestaan.",
  "Presses": "Drukken"
 }
