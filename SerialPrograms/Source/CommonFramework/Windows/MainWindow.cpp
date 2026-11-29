@@ -179,6 +179,20 @@ MainWindow::MainWindow(QWidget* parent, bool app_test)
         ClaudeGG::set_game_opener([this](const QString& game, const QString& program){
             open_game(game, program);
         });
+        //  "Settings" in the corner of the screen with the games or the
+        //  programs, before this window was there (or while it is).
+        if (ClaudeGG::take_open_settings()){
+            QMetaObject::invokeMethod(this, [this]{
+                show_settings();
+            }, Qt::QueuedConnection);
+        }
+        //  (Later, not from inside the setup: it may have been opened from the
+        //  settings that are open now.)
+        ClaudeGG::set_settings_opener([this]{
+            QMetaObject::invokeMethod(this, [this]{
+                show_settings();
+            }, Qt::QueuedConnection);
+        });
     }
     //  Whether a newer build is out (and how the last update went), a while
     //  after the window is up: not in the tests, not in a window of the host.
@@ -202,6 +216,7 @@ MainWindow::~MainWindow(){
         m_panel->hide_panel();
     }
     ClaudeGG::set_game_opener(nullptr);
+    ClaudeGG::set_settings_opener(nullptr);
     set_panel_settings_saver(nullptr);
     //  The panel before what it shows.
     delete m_assistant_panel;

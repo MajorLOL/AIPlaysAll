@@ -923,6 +923,11 @@ std::function<std::unique_ptr<SetupProgramOptions>(QWidget*, int, const QString&
 //  to open it.
 QString g_chosen_game;
 QString g_chosen_program;
+//  "Settings" was pressed in the corner of the games or the programs: what the
+//  main window does then (it sets it while it lives), and the same kept for the
+//  window that is made next when there is none yet.
+std::function<void()> g_settings_opener;
+bool g_open_settings = false;
 
 void run_and_keep(bool ask_language, bool ask_board, bool play_intro = false, bool ask_game = false, const QString& console_code = QString()){
     GlobalSettings& settings = GlobalSettings::instance();
@@ -1019,6 +1024,14 @@ void run_and_keep(bool ask_language, bool ask_board, bool play_intro = false, bo
         }else{
             g_chosen_game = result.game;
             g_chosen_program = result.program;
+        }
+    }
+    if (result.open_settings){
+        global_logger_tagged().log("Setup: Settings was pressed; the main window opens its settings.");
+        if (g_settings_opener){
+            g_settings_opener();
+        }else{
+            g_open_settings = true;
         }
     }
 }
@@ -1164,6 +1177,14 @@ QString take_chosen_program(){
     QString program;
     program.swap(g_chosen_program);
     return program;
+}
+void set_settings_opener(std::function<void()> opener){
+    g_settings_opener = std::move(opener);
+}
+bool take_open_settings(){
+    const bool open = g_open_settings;
+    g_open_settings = false;
+    return open;
 }
 
 
