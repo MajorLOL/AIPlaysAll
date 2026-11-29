@@ -5,6 +5,7 @@
  */
 
 #include <iostream>
+#include <thread>
 #include "Common/Cpp/ScopeExit.h"
 #include "Common/Cpp/Filesystem/Filesystem.h"
 #include "CommonFramework/GlobalAutoPaths.h"
@@ -68,8 +69,9 @@ void DownloadThread::start_download_thread(){
             // user cancelled action
             success = false;
 
-        }catch(OperationFailedException&){
+        }catch(OperationFailedException& e){
             success = false;
+            set_last_resource_download_error(m_remote_metadata.resource_name, e.message());
             m_hooks.report_failed();
         }catch (const std::exception& e){
             std::string error_msg = "DownloadThread::start_download_thread: " + std::string(e.what());
@@ -100,17 +102,35 @@ void DownloadThread::run_download(DownloadedResourceMetadata resource_metadata){
         Filesystem::remove_all(resource_directory);
 
         // download
+        //  ClaudeGG: a network error is tried again twice, after 3 and 10
+        //  seconds (a timeout on a busy PC or a short drop of the Wi-Fi need
+        //  not end a program before it starts).
         std::string zip_path = resource_directory + "/temp.zip";
-        FileDownloader::download_file_to_disk(
-            *this,
-            logger, 
-            url, 
-            zip_path,
-            expected_size,
-            [this](uint64_t bytes_done, uint64_t total_bytes){
-                m_hooks.report_download_progress(bytes_done, total_bytes);
+        for (int attempt = 1;; attempt++){
+            try{
+                FileDownloader::download_file_to_disk(
+                    *this,
+                    logger, 
+                    url, 
+                    zip_path,
+                    expected_size,
+                    [this](uint64_t bytes_done, uint64_t total_bytes){
+                        m_hooks.report_download_progress(bytes_done, total_bytes);
+                    }
+                );
+                break;
+            }catch (OperationFailedException& e){
+                if (attempt >= 3 || cancelled()){
+                    throw;
+                }
+                logger.log(
+                    "Download of " + resource_name + " failed (" + e.message() + "), trying again (" +
+                    std::to_string(attempt + 1) + " of 3).", COLOR_ORANGE
+                );
+                std::this_thread::sleep_for(std::chrono::seconds(attempt == 1 ? 3 : 10));
+                throw_if_cancelled();
             }
-        );
+        }
 
         // hash
         std::string hash = 

@@ -166,7 +166,13 @@ void download_file_to_disk(
 
     QNetworkRequest request(QUrl(QString::fromStdString(url)));
     // request.setAttribute(QNetworkRequest::AutoRedirectionPolicyAttribute, true);  // enable auto-redirects
-    request.setTransferTimeout(std::chrono::seconds(5));
+    //  ClaudeGG: 30 seconds without any data, not 5. A release on GitHub
+    //  first sends the program on to another server; on a busy or slow PC 5
+    //  seconds ran out before the first bytes of the 79 MB model came in
+    //  ("Network Error: Operation timed out"). It is not a limit on the
+    //  whole download, only on a pause in it.
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+    request.setTransferTimeout(std::chrono::seconds(30));
     
     // 2. Start the GET request
     QNetworkReply* reply = network_access_manager.get(request);
