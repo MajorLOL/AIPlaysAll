@@ -41,6 +41,7 @@
 #include "CommonFramework/Options/Environment/ThemeSelectorOption.h"
 #include "CommonFramework/Options/QtWidget/WallpaperWidget.h"
 #include "CommonFramework/ImageTypes/ImageViewRGB32.h"
+#include "CommonFramework/ImageTypes/ImageRGB32_Qt.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "CommonFramework/Windows/DpiScaler.h"
 #include "ClaudeGG/ClaudeGG_About.h"
@@ -322,8 +323,15 @@ bool MainWindow::open_game(const QString& game, const QString& program){
     if (program.isEmpty()){
         return true;
     }
-    //  The program that was chosen in the setup: its page, in the game's list.
-    return open_program(game.toStdString(), program.toStdString());
+    //  The program that was started on the screen at the start: it runs on
+    //  the page with the game's programs, as Start does there.
+    for (size_t c = 0; c < m_game_list.size(); c++){
+        if (m_game_list[c].name == game){
+            m_app->run_program((int)c, program);
+            return true;
+        }
+    }
+    return false;
 }
 
 //  Claude: the service with what the tools may look at in this program, and
@@ -1051,12 +1059,46 @@ void MainWindow::make_app_view(bool test){
             m_assistant->save_settings();
         }
     };
-    //  A program double-clicked in the list: started once it is open.
+    //  Start on the page with the programs: started once it is open.
     actions.start_program = [this]{
         QTimer::singleShot(0, this, [this]{
             start_open_program(0);
         });
     };
+    //  Stop there.
+    actions.stop_program = [this]{
+        if (ProgramSession* program = dynamic_cast<ProgramSession*>(m_current_panel.get())){
+            global_logger_tagged().log("Stopping " + m_current_panel->descriptor().display_name() + ": Stop on the page with the programs.");
+            const std::string error = program->stop_program();
+            if (!error.empty()){
+                program->report_error(error);
+            }
+        }
+    };
+    //  The program's picture for that page while it runs there (it has the
+    //  capture card): the newest one, made smaller, once.
+    {
+        std::shared_ptr<WallClock> last = std::make_shared<WallClock>(WallClock::min());
+        actions.program_picture = [this, last](double& fps) -> QImage{
+            fps = 0;
+            if (m_current_panel == nullptr){
+                return QImage();
+            }
+            VideoSession* session = m_current_panel->console_video_session(0);
+            if (session == nullptr){
+                return QImage();
+            }
+            fps = session->fps_source();
+            const VideoSnapshot snapshot = session->snapshot_recent_nonblocking(current_time() - std::chrono::seconds(2));
+            if (!snapshot.frame || snapshot.frame->width() == 0 || snapshot.frame->height() == 0 || snapshot.timestamp == *last){
+                return QImage();
+            }
+            *last = snapshot.timestamp;
+            const size_t width = std::min<size_t>(960, snapshot.frame->width());
+            const size_t height = std::max<size_t>(1, snapshot.frame->height() * width / snapshot.frame->width());
+            return scaled_to_QImage(*snapshot.frame, width, height);
+        };
+    }
     //  The overview of the installations (the screen puts this window away).
     actions.installations = []{
         ClaudeGG::show_instances_overview();

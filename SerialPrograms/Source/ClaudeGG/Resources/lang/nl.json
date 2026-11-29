@@ -2917,5 +2917,6 @@
  "<b>Start the race again every (minutes):</b><br>0: never (a track that goes on for ever).": "<b>Race opnieuw starten elke (minuten):</b><br>0: nooit (een baan die eindeloos doorgaat).",
  "<b>A to start again:</b><br>How many presses of A from the end of a race to the next start.": "<b>A om opnieuw te starten:</b><br>Hoe vaak A vanaf het einde van een race tot de volgende start.",
  "Minutes": "Minuten",
- "Restarts": "Herstarts"
+ "Restarts": "Herstarts",
+ "The program could not be started.": "Het programma kon niet worden gestart."
 }

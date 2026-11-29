@@ -2918,5 +2918,6 @@
  "<b>Start the race again every (minutes):</b><br>0: never (a track that goes on for ever).": "<b>Rennen neu starten alle (Minuten):</b><br>0: nie (eine Strecke, die endlos weitergeht).",
  "<b>A to start again:</b><br>How many presses of A from the end of a race to the next start.": "<b>A zum Neustart:</b><br>Wie oft A vom Ende eines Rennens bis zum nächsten Start.",
  "Minutes": "Minuten",
- "Restarts": "Neustarts"
+ "Restarts": "Neustarts",
+ "The program could not be started.": "Das Programm konnte nicht gestartet werden."
 }
