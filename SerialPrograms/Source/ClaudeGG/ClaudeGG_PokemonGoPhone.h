@@ -225,7 +225,20 @@ public:
     int screen_width() const{ return m_width; }
     int screen_height() const{ return m_height; }
 
+    //  Where the time went since the last call: "screenshots 3x 4.2 s, text 5x 1.1 s, models 2x 0.3 s, touches 4x 0.8 s, waits 6x 12.0 s"
+    //  (empty when nothing was done). The counters start again at 0. For the log of a slow step of the bot.
+    QString take_timing();
+    struct Spent{
+        std::atomic<long long> us{0};
+        std::atomic<int> count{0};
+    };
+
 private:
+    Spent m_spent_screen;
+    Spent m_spent_text;
+    Spent m_spent_models;
+    Spent m_spent_touch;
+    Spent m_spent_wait;
     QString m_address;
     int m_port;
     QString m_token;
