@@ -9367,6 +9367,12 @@ public:
             result.mobile_host = host;
             result.mobile_port = 8765;
             result.mobile_token = made;
+            //  The card is ready: on to the next page by itself, after a moment to read that it is.  The timer belongs to the
+            //  panel, so it goes with this page when Continue was pressed already.
+            if (m_panel != nullptr){
+                Canvas* canvas = m_canvas;
+                QTimer::singleShot(2500, m_panel.data(), [canvas]{ canvas->go_pi(); });
+            }
         });
         m_panel->hide();
         canvas.set_focus_id("pi-have");
@@ -9418,6 +9424,15 @@ public:
                 y += 24 * 1.35;
             }
             y += 22;
+        }
+        //  Why Continue is grey: it opens when the settings are on the card.
+        if (!busy() && !canvas.result().mobile_card){
+            const QStringList lines = wrap_text(font, T("Continue opens when the settings are on the card. Is Raspberry Pi OS on it but not the settings? Put the card back in, tick 'only add the settings' and press Run."), 540);
+            y += 8;
+            for (const QString& one : lines){
+                draw_text(painter, one, 1236, y, font, with_alpha(QColor(232, 135, 91), 0.9 * shown));
+                y += 24 * 1.35;
+            }
         }
 
         const double b = eo(prog(t, in.buttons, in.buttons + 0.5));

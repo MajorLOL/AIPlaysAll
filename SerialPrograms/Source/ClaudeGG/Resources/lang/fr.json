@@ -2405,6 +2405,7 @@
  "Raspberry Pi Imager could not write the card.": "Raspberry Pi Imager n'a pas pu écrire la carte.",
  "The card is written. Waiting for it to show up again: if it does not, take it out and put it back in.": "La carte est écrite. En attente de sa réapparition : si elle ne revient pas, retire-la et remets-la.",
  "The card did not show up again. Take it out, put it back in, tick 'only add the settings' and press Run.": "La carte n'est pas réapparue. Retire-la, remets-la, coche 'ajouter seulement les réglages' et appuie sur Exécuter.",
+ "Continue opens when the settings are on the card. Is Raspberry Pi OS on it but not the settings? Put the card back in, tick 'only add the settings' and press Run.": "Continuer s'active quand les réglages sont sur la carte. Raspberry Pi OS est dessus mais pas les réglages ? Remets la carte, coche 'ajouter seulement les réglages' et appuie sur Exécuter.",
  "The settings could not be written to the card.": "Les réglages n'ont pas pu être écrits sur la carte.",
  "The card is ready. Put it in the Raspberry Pi, plug in the phone and switch the Pi on. After about 10 to 15 minutes, test the connection. If it does not work, claudegg/install.log on the card says why.": "La carte est prête. Mets-la dans le Raspberry Pi, branche le téléphone et allume le Pi. Après 10 à 15 minutes environ, teste la connexion. Si cela ne marche pas, claudegg/install.log sur la carte dit pourquoi.",
  "The name of the Pi may only have small letters, digits and '-'.": "Le nom du Pi ne peut contenir que des minuscules, des chiffres et '-'.",
