@@ -141,6 +141,14 @@ GlobalSettings::GlobalSettings()
         LockMode::UNLOCK_WHILE_RUNNING,
         "", "192.168.1.70"
     )
+    , SYSBOT_HOST(
+        false,
+        "<b>Modded Switch, address of sys-botbase:</b><br>"
+        "The address of a Nintendo Switch with custom firmware and sys-botbase 3, with its port, for example "
+        "192.168.1.90:6000 (System Settings, Internet on the Switch shows it). Empty: none.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        "", "192.168.1.90:6000"
+    )
     , OPEN_SETUP_BUTTON(
         "<b>Setup:</b><br>"
         "The language, the console and the microcontroller, with the steps for it, full screen like at the first start.",
@@ -354,6 +362,7 @@ GlobalSettings::GlobalSettings()
     PA_ADD_OPTION(WIIU_HOST);
     PA_ADD_OPTION(VITA_HOST);
     PA_ADD_OPTION(N3DS_HOST);
+    PA_ADD_OPTION(SYSBOT_HOST);
     PA_ADD_OPTION(OPEN_SETUP_BUTTON);
     PA_ADD_OPTION(ASK_LANGUAGE);
     PA_ADD_OPTION(ASK_SETUP);

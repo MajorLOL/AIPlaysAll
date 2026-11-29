@@ -153,6 +153,24 @@ struct SetupRequest{
     //  shown as picked; empty: none yet.
     QString console_code;
 
+    //  ---- the consoles over the network (the Wii U, the Vita and the 3DS, see
+    //  ClaudeGG_NetConsoles.h): instead of the board comes a page with the
+    //  steps on the console, its address (and the Vita's token) and a test.
+    //  What is kept now: the address of each ("wiiu": its Raspberry Pi).
+    QString wiiu_host;
+    QString vita_host;
+    QString n3ds_host;
+    //  The Vita's token is in its file already (it is not shown again).
+    bool vita_token_kept = false;
+    //  A Switch with custom firmware and sys-botbase ("sysbot", on the page of the boards): its "IP:port".
+    QString sysbot_host;
+    //  "Test the connection": the console is asked whether it answers (one
+    //  line, then what to try after a line break). On a thread of its own.
+    //  Empty: the button is not offered.
+    std::function<bool(const QString& console, const QString& host, const QString& token, QString& message)> net_check;
+    //  Continue: what was typed is kept at once. Empty: nothing is kept (a test).
+    std::function<bool(const QString& console, const QString& host, const QString& token, QString& error)> net_keep;
+
     //  ---- the phone (the console "mobile", see ClaudeGG_Mobile.h): instead of
     //  the board comes a page for the Raspberry Pi that the phone is plugged
     //  into, with what was kept of it filled in.
@@ -271,6 +289,13 @@ struct SetupResult{
     QString mobile_token;
     //  The SD card of a new Raspberry Pi was prepared in the setup: mobile_host and mobile_token are its address and token.
     bool mobile_card = false;
+
+    //  The page of a console over the network was answered (the Wii U, the
+    //  Vita or the 3DS): the address that was typed there. "net_console": the
+    //  console that it was typed for (also when the page was left with Back).
+    bool net_done = false;
+    QString net_console;
+    QString net_host;
 
     //  The board question was answered or skipped.
     bool board_done = false;

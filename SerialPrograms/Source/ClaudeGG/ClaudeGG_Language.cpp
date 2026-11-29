@@ -62,6 +62,7 @@
 #include "ClaudeGG_ConsoleGuide.h"
 #include "ClaudeGG_Language.h"
 #include "ClaudeGG_Mobile.h"
+#include "ClaudeGG_NetConsoles.h"
 #include "ClaudeGG_Setup.h"
 
 namespace PokemonAutomation{
@@ -946,6 +947,7 @@ void run_and_keep(bool ask_language, bool ask_board, bool play_intro = false, bo
         request.console_code = console_code;
     }
     fill_mobile(request);
+    fill_net_consoles(request);
     request.language_code = setting_code();
     request.play_intro = play_intro;
     //  The output log on the screen with the programs, and the build for the
@@ -1069,6 +1071,7 @@ AppView* make_main_view(
     SetupRequest request;
     request.console_code = console_code_of(settings.GAME_CONSOLE.get());
     fill_mobile(request);
+    fill_net_consoles(request);
     request.language_code = setting_code();
     request.games = std::move(games);
     request.programs = std::move(programs);
