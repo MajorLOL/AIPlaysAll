@@ -3174,5 +3174,13 @@
  "Turn on \"Twitch stream\" in a program": "Activar \"Twitch stream\" en un programa",
  "A program with an auto play (the AutoStory of FireRed and LeafGreen) has the option <b>Twitch stream</b>. While it runs with that option on, the chat votes on detours. The rest of the stream is set in the tab Settings.": "Un programa que juega solo (la AutoStory de FireRed y LeafGreen) tiene la opción <b>Twitch stream</b>. Mientras corre con esa opción activada, el chat vota desvíos. El resto del stream se ajusta en la pestaña Ajustes.",
  "Connected to OBS.": "Conectado a OBS.",
- "Connected to OBS %1.": "Conectado a OBS %1."
+ "Connected to OBS %1.": "Conectado a OBS %1.",
+ "<b>Output Window log level:</b>": "<b>Nivel de registro de la ventana de salida:</b>",
+ "Verbose: show every possible log line": "Detallado: mostrar todas las líneas posibles",
+ "Debug: show debug and other logs below": "Depuración: mostrar depuración y los niveles de abajo",
+ "Info: (default) show info and other logs below": "Info: (predeterminado) mostrar info y los niveles de abajo",
+ "Warning: show warning and other logs below": "Advertencia: mostrar advertencias y los niveles de abajo",
+ "Error: show error and critical logs": "Error: mostrar errores y líneas críticas",
+ "Critical: show only critical logs": "Crítico: mostrar solo líneas críticas",
+ "Log level:": "Nivel de registro:"
 }
