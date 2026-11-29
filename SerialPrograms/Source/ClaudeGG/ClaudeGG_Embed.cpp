@@ -264,6 +264,40 @@ quintptr embed_parent(){
     return g_parent;
 }
 
+#ifdef _WIN32
+namespace{
+//  The keyboard of this process and of the main window (the window it was given) are one. A child window of another
+//  process does not share the keyboard state of its parent by itself: GetFocus() here was 0 and SetFocus() of a window of
+//  this process failed, so the keys went to the main window (seen in the embedding test: WM_KEYDOWN to the main window,
+//  only WM_LBUTTONDOWN here). With the input of both threads attached, a click in a field here gives it the keyboard, and
+//  the main window can give the keyboard to this one.
+void attach_keyboard_to_parent(){
+    static DWORD attached_to = 0;
+    if (g_parent == 0 || !IsWindow((HWND)g_parent)){
+        return;
+    }
+    const DWORD parent_thread = GetWindowThreadProcessId((HWND)g_parent, nullptr);
+    const DWORD own_thread = GetCurrentThreadId();
+    if (parent_thread == 0 || parent_thread == own_thread || parent_thread == attached_to){
+        return;
+    }
+    if (AttachThreadInput(own_thread, parent_thread, TRUE)){
+        attached_to = parent_thread;
+        global_logger_tagged().log("Embedding: the keyboard of this installation is joined to the main window's.");
+    }else{
+        global_logger_tagged().log(
+            "Embedding: the keyboard could not be joined to the main window's (error " + std::to_string(GetLastError()) + ").",
+            COLOR_RED
+        );
+    }
+}
+}
+#else
+namespace{
+void attach_keyboard_to_parent(){}
+}
+#endif
+
 bool embed_instance_window(QWidget* window){
 #ifdef _WIN32
     if (g_parent == 0 || window == nullptr || !IsWindow((HWND)g_parent)){
@@ -285,6 +319,7 @@ bool embed_instance_window(QWidget* window){
         return false;
     }
     handle->setParent(g_foreign);
+    attach_keyboard_to_parent();
     g_windows.push_back(window);
     start_guard();
     if (g_fit_timer == nullptr){
@@ -387,6 +422,7 @@ void take_keyboard(QWidget* window){
     if (handle == nullptr){
         return;
     }
+    attach_keyboard_to_parent();
     //  The main window (the root of the window this one is in) must be the one in front: keys go to the window in front.
     //  The person just clicked in it, so Windows lets this process bring it forward.
     const HWND root = GetAncestor(handle, GA_ROOT);
