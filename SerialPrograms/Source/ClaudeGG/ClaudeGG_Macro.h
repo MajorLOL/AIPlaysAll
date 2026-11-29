@@ -63,6 +63,7 @@
 namespace PokemonAutomation{
 
 class JsonObject;
+class JsonArray;
 
 namespace ClaudeGG{
 
@@ -98,6 +99,18 @@ std::chrono::milliseconds scaled_ms(uint64_t ms, uint32_t speed_percent);
 uint64_t play_macro_once(
     NintendoSwitch::SingleSwitchProgramEnvironment& env, CancellableScope& scope,
     const std::string& name, uint32_t speed_percent
+);
+
+//  The steps of a macro of a Pro Controller as a script for a Titan Two
+//  (ConsoleTuner's GPC2, for Gtuner IV): one combo with the steps, played
+//  "rounds" times (0: until it is stopped) with "pause_ms" between two,
+//  started and stopped on the Titan Two itself by holding ZL (LT, L2) and
+//  pressing MINUS (VIEW, SHARE). The Titan Two then plays it on any console
+//  without the computer, by the places of the buttons. Empty when no step
+//  has a button, the d-pad or a stick (a keyboard macro).
+std::string titan_two_script(
+    const std::string& name, const JsonArray& steps,
+    uint32_t speed_percent, uint32_t rounds, uint32_t pause_ms
 );
 
 void add_tests_Macro(UnitTestDatabase& database);
@@ -142,6 +155,7 @@ public:
         PLAY_LIST,
         SHOW,
         SAVE_GOAL,
+        TITAN_TWO,
     };
     enum class Until{
         ROUNDS,
@@ -156,6 +170,7 @@ private:
     void play_list(NintendoSwitch::SingleSwitchProgramEnvironment& env, CancellableScope& scope);
     void show(NintendoSwitch::SingleSwitchProgramEnvironment& env);
     void save_goal(NintendoSwitch::SingleSwitchProgramEnvironment& env);
+    void export_titan_two(NintendoSwitch::SingleSwitchProgramEnvironment& env);
 
     //  Runs "rounds" rounds of "one_round" with the pause between them, and
     //  stops early when the goal is seen (UNTIL).

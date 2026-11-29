@@ -123,6 +123,7 @@
 #include "ClaudeGG_WiiU.h"
 #include "ClaudeGG_Vita.h"
 #include "ClaudeGG_3DS.h"
+#include "ClaudeGG_Android.h"
 #include "ClaudeGG_Setup.h"
 #include "ClaudeGG_SelfTest.h"
 #include "ClaudeGG_Update.h"
@@ -342,6 +343,8 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
             bool vita_ok = false;
             bool n3ds_ok = false;
             bool usum_ok = false;
+            bool android_ok = false;
+            bool forza_ok = false;
             int retro_ok = 0;
             bool retro_wrong = false;
             bool switch_ok = true;
@@ -372,6 +375,9 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                 const bool vita = listed_game.name == Vita::VITA_LIST_NAME;
                 const bool n3ds = listed_game.name == ThreeDS::LIST_NAME;
                 const bool usum = listed_game.name == ThreeDS::USUM_LIST_NAME;
+                const bool android = listed_game.name == Android::ANDROID_LIST_NAME;
+                //  A game of the PC with a program of its own: Claude Plays, Drive on its own and Macro.
+                const bool forza = listed_game.name == "Forza Horizon";
                 const auto only = [&](const char* console){
                     bool fine = game_is_for_console(listed_game, console) &&
                         !game_is_for_console(listed_game, "switch") && !game_is_for_console(listed_game, "switch2");
@@ -394,6 +400,10 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                     vita_ok = listed_game.programs == (int)Vita::vita_program_count() && only("vita");
                 }else if (n3ds){
                     n3ds_ok = listed_game.programs == (int)ThreeDS::program_count() && only("3ds");
+                }else if (forza){
+                    forza_ok = listed_game.programs == 3 && only("steam");
+                }else if (android){
+                    android_ok = listed_game.programs == (int)Android::android_program_count() && only("mobile");
                 }else if (usum){
                     usum_ok = listed_game.programs == (int)ThreeDS::usum_program_count() && only("3ds");
                 }else if (LATER.count(listed_game.name) != 0){
@@ -418,7 +428,7 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                     switch_ok = switch_ok && fine;
                 }
             }
-            if (!go_ok || !ps3_ok || !xbox_ok || !wiiu_ok || !vita_ok || !n3ds_ok || !usum_ok || retro_ok != 5 || later_ok != (int)LATER.size() || retro_wrong || !switch_ok){
+            if (!go_ok || !ps3_ok || !xbox_ok || !wiiu_ok || !vita_ok || !n3ds_ok || !usum_ok || !android_ok || !forza_ok || retro_ok != 5 || later_ok != (int)LATER.size() || retro_wrong || !switch_ok){
                 failed++;
                 logger.log("UI test: the games are not divided over the consoles (Pokemon GO for the phone, Claude Plays of the PlayStation 3, the original Xbox, the five retro consoles, the Xbox 360, Remote Play, the iPhone, the PlayStation Classic and the Wii U for them, the rest for the Switch)", COLOR_RED);
             }

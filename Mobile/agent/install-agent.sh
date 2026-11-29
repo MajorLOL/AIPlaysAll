@@ -4,9 +4,22 @@
 # The phone is on the Pi's USB cable with USB debugging on (see README.md in this folder).
 # To update an agent that is installed already: git pull in the folder of the clone, then run this again
 # (the token stays the same).
+# A quicker live picture with scrcpy's server (2.0 or newer) in place of screenrecord: download the file
+# scrcpy-server-vX.Y.Z of a scrcpy release (github.com/Genymobile/scrcpy/releases) to the Pi and run
+#   bash install-agent.sh --scrcpy ~/Downloads/scrcpy-server-v3.3.1
+# (the version is taken from the file name; give it after the file when the name has none).
 set -e
 HERE="$(cd "$(dirname "$0")" && pwd)"
 TARGET="$HOME/claudegg-agent"
+VIDEO_ARGS=""
+if [ "${1:-}" = "--scrcpy" ]; then
+  SCRCPY_FILE="${2:?--scrcpy needs the file scrcpy-server-vX.Y.Z}"
+  SCRCPY_VERSION="${3:-$(basename "$SCRCPY_FILE" | sed -n 's/^scrcpy-server-v\([0-9][0-9.]*\)$/\1/p')}"
+  if [ ! -f "$SCRCPY_FILE" ] || ! echo "$SCRCPY_VERSION" | grep -Eq '^[0-9]+\.[0-9]+(\.[0-9]+)?$'; then
+    echo "Give the file scrcpy-server-vX.Y.Z of a scrcpy release (2.0 or newer), and its version when its name has none."
+    exit 1
+  fi
+fi
 
 echo "== Packages =="
 #  The lists of packages first: old ones point at versions that are gone ("404 Not Found"). Tried three times.
@@ -35,6 +48,11 @@ echo "== The agent =="
 mkdir -p "$TARGET"
 cp "$HERE/claudegg_agent.py" "$TARGET/"
 chmod 755 "$TARGET/claudegg_agent.py"
+if [ -n "${SCRCPY_FILE:-}" ]; then
+  cp "$SCRCPY_FILE" "$TARGET/scrcpy-server"
+  VIDEO_ARGS=" --video-source scrcpy --scrcpy-server $TARGET/scrcpy-server --scrcpy-version $SCRCPY_VERSION"
+  echo "The live picture comes from scrcpy's server $SCRCPY_VERSION."
+fi
 
 echo "== Permission to start and stop the bot (for these three commands only) =="
 #  Claude GG starts the Pokemon GO bot (the service spin-stop) through this agent. The agent runs as
@@ -60,7 +78,7 @@ Wants=network-online.target
 [Service]
 User=$USER
 WorkingDirectory=$TARGET
-ExecStart=/usr/bin/python3 $TARGET/claudegg_agent.py
+ExecStart=/usr/bin/python3 $TARGET/claudegg_agent.py$VIDEO_ARGS
 Restart=always
 RestartSec=5
 

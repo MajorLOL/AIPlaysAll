@@ -399,6 +399,23 @@ std::map<GameId, GameProfile> make_profiles(){
         gt7.console = "psdirect";
         add(std::move(gt7));
     }
+    //  A game of the PC with a tile of its own: the wired board as its USB
+    //  gamepad, as for "Steam Deck and PC".
+    {
+        GameProfile forza{
+            GameId::FORZA_HORIZON, "ForzaHorizon:ClaudePlays", "Forza Horizon",
+            "Forza Horizon", "Forza Horizon",
+            "This is Forza Horizon (4, 5 or later), a racing game on a PC with Steam: the left stick steers, RT "
+            "accelerates, LT brakes, A is the handbrake in a race and picks in the menus, B goes back, MENU opens "
+            "the pause menu and VIEW the map. The race goes on while Claude thinks: prefer holding RT for a while "
+            "over many short presses. For a track that is driven unattended, the program Drive on its own holds "
+            "the throttle by itself. The pad is the wired board, a plain USB gamepad that Steam passes on as an "
+            "Xbox pad: LT and RT are only pressed fully.",
+            PadKind::XBOXONE_CONTROLLER, false
+        };
+        forza.console = "steam";
+        add(std::move(forza));
+    }
     return profiles;
 }
 
@@ -449,7 +466,9 @@ bool is_other_games_choice(GameId id){
 std::vector<std::string> consoles_of_list(const std::string& list_name){
     for (GameId id : all_games()){
         const GameProfile& profile = game_profile(id);
-        if (profile.console != "switch" && has_only_claude_plays(id) && profile.title == list_name){
+        //  (A game of another console with programs of its own, Forza Horizon,
+        //  has a list of its name too.)
+        if (profile.console != "switch" && id != GameId::OTHER_GAMES && profile.title == list_name){
             return {profile.console};
         }
     }
@@ -490,6 +509,7 @@ const std::vector<GameId>& all_games(){
         GameId::XBOX_DIRECT,
         GameId::STEAM,
         GameId::GRAN_TURISMO_7,
+        GameId::FORZA_HORIZON,
     };
     return games;
 }
