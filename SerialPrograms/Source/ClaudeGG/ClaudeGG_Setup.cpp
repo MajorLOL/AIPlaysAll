@@ -9419,6 +9419,15 @@ public:
             }
             y += 22;
         }
+        //  Why Continue is grey: it opens when the settings are on the card.
+        if (!busy() && !canvas.result().mobile_card){
+            const QStringList lines = wrap_text(font, T("Continue opens when the settings are on the card. Is Raspberry Pi OS on it but not the settings? Put the card back in, tick 'only add the settings' and press Run."), 540);
+            y += 8;
+            for (const QString& one : lines){
+                draw_text(painter, one, 1236, y, font, with_alpha(QColor(232, 135, 91), 0.9 * shown));
+                y += 24 * 1.35;
+            }
+        }
 
         const double b = eo(prog(t, in.buttons, in.buttons + 0.5));
         const bool idle = !busy();
