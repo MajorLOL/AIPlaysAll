@@ -67,6 +67,20 @@ CheckResult check_steadiness(const CheckupInputs& inputs){
     return steadiness_check_result(saved);
 }
 
+//  The check asks mGBA's bridge whether it is there, on any console: mGBA not open is
+//  the usual answer, and the check says so itself. The connection would log that as a
+//  red ConnectionException, which looked like a fault (on the phone, say): it gets a
+//  logger of its own that keeps quiet.
+class QuietLogger : public Logger{
+public:
+    using Logger::log;
+    virtual void log(const std::string& msg, Color color, LogLevel level) override{
+        (void)msg;
+        (void)color;
+        (void)level;
+    }
+};
+
 CheckResult check_mgba(const CheckupInputs&){
     const bool listed = MgbaLink::lab_opt_in();
     std::string game;
@@ -74,8 +88,9 @@ CheckResult check_mgba(const CheckupInputs&){
     std::string error;
     if (listed){
         try{
+            QuietLogger quiet;
             MgbaLink::Connection connection(
-                global_logger_tagged(), GlobalThreadPools::unlimited_normal(),
+                quiet, GlobalThreadPools::unlimited_normal(),
                 MGBA_HOST, MGBA_PORT, std::chrono::milliseconds(2000)
             );
             const MgbaLink::HelloReply hello = connection.open();
