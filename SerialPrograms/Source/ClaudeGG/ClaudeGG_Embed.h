@@ -105,6 +105,12 @@ struct ProbePageTyping{
 };
 ProbePageTyping type_in_probe_page(qint64 pid, QWidget& host, const QString& picture_path);
 
+//  A probe started with CLAUDEGG_EMBED_PROBE_PAGE=settings is the program itself, as it starts in the main window, with
+//  its settings open (no intro, no setup): Main.cpp asks whether this is one, and starts what tells the test where the
+//  search of the settings is, what is in it and where the keyboard is (files in the temporary folder).
+bool is_embed_settings_probe(int argc, char* argv[]);
+void start_embed_settings_probe();
+
 //  The probe (what a test starts) and the test.
 int run_embed_probe(QApplication& application);
 int run_embed_test(QApplication& application, const QString& folder);

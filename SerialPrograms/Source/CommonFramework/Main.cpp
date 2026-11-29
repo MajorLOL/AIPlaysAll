@@ -321,6 +321,12 @@ int run_program(int argc, char *argv[]){
     //  (Not for an installation that is not the first: the film was seen. It
     //  starts at once with the setup.)
     bool play_intro = GlobalSettings::instance().PLAY_INTRO && ClaudeGG::is_main_instance();
+    //  The test of typing in the main window (--embed-test): the program itself, in a window it was given, with its
+    //  settings open at once (no intro, no setup).
+    const bool settings_probe = ClaudeGG::is_embed_settings_probe(argc, argv);
+    if (settings_probe){
+        play_intro = false;
+    }
     {
         bool intro_test = false;
         bool tutorial_test = false;
@@ -420,6 +426,10 @@ int run_program(int argc, char *argv[]){
                     setup_folder = QString::fromLocal8Bit(argv[i + 1]);
                 }
             }
+        }
+        if (settings_probe){
+            embed_probe = false;
+            ask_setup = false;
         }
         if (language_test){
             return ClaudeGG::run_language_test(application);
@@ -632,6 +642,12 @@ int run_program(int argc, char *argv[]){
         //  The fields of the main window (the search of the settings, the options of a program) get the keyboard when
         //  they are clicked, as the pages of the setup do: without it the keys went to the overview's window.
         ClaudeGG::keyboard_on_click(&w);
+        if (settings_probe){
+            ClaudeGG::start_embed_settings_probe();
+            QMetaObject::invokeMethod(&w, [&w]{
+                w.show_settings();
+            }, Qt::QueuedConnection);
+        }
     }
     if (!ui_screenshots_folder.empty()){
         //  The test of the interface draws the window without putting it
