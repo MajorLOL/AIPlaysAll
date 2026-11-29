@@ -149,7 +149,7 @@ std::vector<SeedMatch> find_seeds_in(
     if (threads == 0){
         threads = std::max<size_t>(1, std::thread::hardware_concurrency());
     }
-    const uint64_t low = (uint32_t)(wanted.ec - (uint32_t)XOROSHIRO_S1);
+    const uint64_t low = (uint32_t)((wanted.ec - XOROSHIRO_S1) & 0xFFFFFFFF);
     //  Small enough that every thread gets many, large enough to cost
     //  nothing to hand out; a multiple of LANES.
     const uint64_t CHUNK = std::clamp<uint64_t>(count / (threads * 64), 1024, (uint64_t)1 << 20) / LANES * LANES;
@@ -834,7 +834,7 @@ public:
         {
             const uint64_t seed = 0x123456789ABCDEF0;
             const Stats made = generate(seed, 1, 0);
-            check(made.ec == (uint32_t)(seed + XOROSHIRO_S1), "the EC is the first number");
+            check(made.ec == ((seed + XOROSHIRO_S1) & 0xFFFFFFFF), "the EC is the first number");
             const Stats three = generate(seed, 3, 3);
             int perfect = 0;
             for (int iv : three.ivs){
@@ -921,7 +921,7 @@ public:
                 data[0x08] = 25; data[0x09] = 0;                  //  Pikachu
                 data[0x1C] = 0x44; data[0x1D] = 0x33; data[0x1E] = 0x22; data[0x1F] = 0x11;
                 const uint32_t iv32 = 1u | (2u << 5) | (3u << 10) | (6u << 15) | (4u << 20) | (5u << 25);
-                data[0x94] = (uint8_t)iv32; data[0x95] = (uint8_t)(iv32 >> 8); data[0x96] = (uint8_t)(iv32 >> 16); data[0x97] = (uint8_t)(iv32 >> 24);
+                data[0x94] = (uint8_t)(iv32 & 0xff); data[0x95] = (uint8_t)((iv32 >> 8) & 0xff); data[0x96] = (uint8_t)((iv32 >> 16) & 0xff); data[0x97] = (uint8_t)((iv32 >> 24) & 0xff);
                 const uint16_t sum = checksum(data);
                 data[6] = (uint8_t)sum; data[7] = (uint8_t)(sum >> 8);
                 const std::vector<uint8_t> original(data);
