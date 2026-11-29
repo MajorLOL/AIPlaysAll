@@ -57,6 +57,7 @@
 #include <QCursor>
 #include <QPixmap>
 #include <QPointer>
+#include <QPushButton>
 #include <QRadialGradient>
 #include <QRegularExpression>
 #include <QScreen>
@@ -9886,16 +9887,21 @@ public:
         return "pi-card";
     }
     virtual QString state() const override{
-        return QString("busy=%1;card=%2").arg(busy() ? "yes" : "no", m_canvas->result().mobile_card ? "ready" : "none");
+        return QString("busy=%1;card=%2;mode=%3").arg(
+            busy() ? "yes" : "no", m_canvas->result().mobile_card ? "ready" : "none", manual() ? "manual" : "card"
+        );
     }
 
     virtual void paint(Canvas& canvas, QPainter& painter, double t) override{
         const Intro in = intro_for(canvas);
         const int states[3] = {0, 1, 2};
         draw_stepper(painter, states, prog(t, in.head - 0.05, in.head + 0.7));
-        const QString heading = T("Prepare the SD card of the Raspberry Pi");
+        const bool by_hand = manual();
+        const QString heading = by_hand ? T("Set up the Raspberry Pi by hand") : T("Prepare the SD card of the Raspberry Pi");
         draw_heading(painter, heading, 140, 150, 72, prog(t, in.head, in.head + 0.9), 1.0, 1640);
-        const QString sub = T("Fill in the Pi and the Wi-Fi, pick the SD card and press Run. Claude GG writes Raspberry Pi OS to it, and the Pi installs the Claude GG agent itself the first time it starts.");
+        const QString sub = by_hand
+            ? T("Follow the steps one by one: copy each command with its button and run it on the Pi. When they are done, press 'The Pi is set up'.")
+            : T("Fill in the Pi and the Wi-Fi, pick the SD card and press Run. Claude GG writes Raspberry Pi OS to it, and the Pi installs the Claude GG agent itself the first time it starts.");
         const double sub_y = 150 + heading_height(heading, 72, 1640) + 18;
         draw_sub(painter, sub, 140, sub_y, prog(t, in.sub, in.sub + 0.8), 1.0, 30, 1640);
         const double top = sub_y + sub_height(sub, 30, 1640) + 30;
@@ -9908,13 +9914,20 @@ public:
         const QFont font = ui_font(21, 500);
         const double line_height = 21 * 1.35;
         draw_text(painter, T("What to do"), 1236, top - 4, ui_font(26, 700), with_alpha(QColor(232, 135, 91), shown));
-        const QString steps[5] = {
-            T("Wi-Fi name: type the name of your Wi-Fi, or leave it empty and plug the Pi into the router with a network cable."),
-            T("Windows asks whether 'Console Window Host' may make changes: click Yes. Claude GG needs this to write the card."),
-            T("Windows asks to check and repair bootfs, or to format a drive: click Continue without checking, or Cancel. The card is written anew anyway."),
-            T("When the card is ready, Claude GG ejects it. Put it in the Pi, plug in the phone and switch the Pi on: it sets itself up in 10 to 15 minutes."),
-            T("On the phone: 'Allow USB debugging?' comes up. Tick 'Always allow from this computer' and tap Allow."),
-        };
+        const QStringList steps = by_hand
+            ? QStringList{
+                T("Paste a copied command in PowerShell with a right click, and press Enter."),
+                T("A command that fails can be run again, for example when the network or the clock was not ready yet."),
+                T("On the phone: 'Allow USB debugging?' comes up. Tick 'Always allow from this computer' and tap Allow."),
+                T("Rather let Claude GG do it? Choose 'Automatic' at the top: it writes the card, and the Pi does every step itself."),
+            }
+            : QStringList{
+                T("Wi-Fi name: type the name of your Wi-Fi, or leave it empty and plug the Pi into the router with a network cable."),
+                T("Windows asks whether 'Console Window Host' may make changes: click Yes. Claude GG needs this to write the card."),
+                T("Windows asks to check and repair bootfs, or to format a drive: click Continue without checking, or Cancel. The card is written anew anyway."),
+                T("When the card is ready, Claude GG ejects it. Put it in the Pi, plug in the phone and switch the Pi on: it sets itself up in 10 to 15 minutes."),
+                T("On the phone: 'Allow USB debugging?' comes up. Tick 'Always allow from this computer' and tap Allow."),
+            };
         double y = top + 40;
         int number = 1;
         for (const QString& step : steps){
@@ -9934,7 +9947,9 @@ public:
         }
         //  Why Continue is grey: it opens when the settings are on the card.
         if (!busy() && !canvas.result().mobile_card){
-            const QStringList lines = wrap_text(font, T("Continue opens when the settings are on the card. Is Raspberry Pi OS on it but not the settings? Put the card back in, tick 'only add the settings' and press Run."), 540);
+            const QStringList lines = wrap_text(font, by_hand
+                ? T("Continue opens when you press 'The Pi is set up'.")
+                : T("Continue opens when the settings are on the card. Is Raspberry Pi OS on it but not the settings? Put the card back in, tick 'only add the settings' and press Run."), 540);
             y += 6;
             //  Only when it fits above the buttons.
             for (const QString& one : y + (double)lines.size() * line_height <= 940 ? lines : QStringList()){
@@ -9975,6 +9990,9 @@ public:
 private:
     bool busy() const{
         return m_panel != nullptr && PiCard::panel_busy(m_panel.data());
+    }
+    bool manual() const{
+        return m_panel != nullptr && PiCard::panel_manual(m_panel.data());
     }
     void place(const QRectF& area, bool visible){
         if (m_panel == nullptr){
@@ -15749,11 +15767,30 @@ int run_setup_test(QApplication& application, const QString& folder){
         checker.check(phone.has_hit("pi-card") && phone.hit_enabled("pi-card"), "and the way to prepare an SD card for a Pi");
         phone.click("pi-card");
         phone.wait(2.8);
-        checker.check(phone.page_name() == "pi-card" && phone.page_state() == "busy=no;card=none", "which is a page of the setup");
+        checker.check(phone.page_name() == "pi-card" && phone.page_state() == "busy=no;card=none;mode=card", "which is a page of the setup");
         checker.check(phone.has_hit("back") && phone.has_hit("pi-have") && phone.hit_enabled("pi-have") && phone.has_hit("continue") && !phone.hit_enabled("continue"),
             "with Back, My Pi is already set up, and Continue once the card is ready");
         save(phone, folder, "setup-62-pi-card");
         save_preview(phone, folder, "preview-pi-card");
+        {
+            //  By hand: the commands one by one, each with a button that copies it.
+            QComboBox* mode = phone.findChild<QComboBox*>("pi-card-mode");
+            checker.check(mode != nullptr && mode->count() == 2 && mode->currentIndex() == 0, "the SD card page has the choice Automatic or By hand");
+            if (mode != nullptr){
+                mode->setCurrentIndex(1);
+                phone.wait(0.8);
+                int copies = 0;
+                for (QPushButton* button : phone.findChildren<QPushButton*>()){
+                    copies += button->isVisible() && button->text() == tr_ui("Copy") ? 1 : 0;
+                }
+                checker.check(phone.page_state() == "busy=no;card=none;mode=manual", "By hand is chosen (" + phone.page_state() + ")");
+                checker.check(copies == 9, "By hand shows the nine commands with Copy (" + QString::number(copies) + ")");
+                save(phone, folder, "setup-62-pi-card-manual");
+                mode->setCurrentIndex(0);
+                phone.wait(0.5);
+                checker.check(phone.page_state() == "busy=no;card=none;mode=card", "and Automatic again");
+            }
+        }
         phone.click("pi-have");
         phone.wait(2.8);
         checker.check(phone.page_name() == "pi" && phone.page_state().startsWith("host=192.168.7.7;port=8765;token=set;test=idle"), "My Pi is already set up leads back to the Pi, as it was");
