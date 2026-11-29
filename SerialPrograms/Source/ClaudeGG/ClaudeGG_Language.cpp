@@ -841,7 +841,8 @@ void keep_mobile(const QString& host, int port, const QString& token){
 //  then, and keeps the last 1000.
 class SetupLogTap : public Logger{
 public:
-    virtual void log(const std::string& msg, Color color = Color()) override{
+    using Logger::log;
+    virtual void log(const std::string& msg, Color color = Color(), LogLevel = LogLevel::Info) override{
         add(QDateTime::currentMSecsSinceEpoch(), msg, color);
     }
 

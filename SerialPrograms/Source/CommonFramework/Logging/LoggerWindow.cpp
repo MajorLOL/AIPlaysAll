@@ -30,7 +30,7 @@
 namespace PokemonAutomation{
 
 
-void LoggerWindow::log(const std::string& msg, Color color){
+void LoggerWindow::log(const std::string& msg, Color color, LogLevel){
     Line new_lines;
     new_lines.html = to_window_str(msg, color);
     //  What the program writes in red or in orange is an error or a warning.
@@ -185,7 +185,7 @@ LoggerWindow::LoggerWindow(QWidget* parent)
     GlobalSettings::instance().LOG_WINDOW_SIZE->Y_POS.add_listener(*this);
 
     for (const LogLine& item : global_last_log_history().get_recent(MAX_LINES)){
-        log(item.text, item.color);
+        log(item.text, item.color, item.level);
     }
 
     log("================================================================================");
