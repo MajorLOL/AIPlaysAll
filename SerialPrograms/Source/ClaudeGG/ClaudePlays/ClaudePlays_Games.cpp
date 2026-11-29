@@ -158,6 +158,19 @@ std::map<GameId, GameProfile> make_profiles(){
         false,
     });
     add(GameProfile{
+        GameId::ZELDA_BOTW,
+        "ZeldaBotW:ClaudePlays",
+        "Zelda: BotW",
+        "The Legend of Zelda: Breath of the Wild",
+        "The Legend of Zelda: Breath of the Wild",
+        "The left stick walks, the right stick turns the camera. A talks, picks up and confirms, B cancels, "
+        "puts the weapon away and, held, sprints. X jumps, Y strikes, ZL raises the shield and locks on, ZR "
+        "draws the bow, R throws, L uses the chosen rune of the Sheikah Slate. PLUS opens the inventory, MINUS "
+        "the map.",
+        PadKind::PRO_CONTROLLER,
+        false,
+    });
+    add(GameProfile{
         GameId::OCTOPATH_TRAVELER_0,
         "OctopathTraveler0:ClaudePlays",
         "Octopath Traveler 0",
@@ -455,6 +468,7 @@ const std::vector<GameId>& all_games(){
         GameId::POKOPIA,
         GameId::RUBY_SAPPHIRE_EMERALD,
         GameId::ZELDA_TOTK,
+        GameId::ZELDA_BOTW,
         GameId::OCTOPATH_TRAVELER_0,
         GameId::MARIO_KART_8_DELUXE,
         GameId::SPLATOON_3,

@@ -1675,6 +1675,8 @@ file(GLOB LIBRARY_SOURCES
     Source/ClaudeGG/ClaudeGG_FrameReplay.h
     Source/ClaudeGG/ClaudeGG_WiiU.cpp
     Source/ClaudeGG/ClaudeGG_WiiU.h
+    Source/ClaudeGG/ClaudeGG_ZeldaBotW.cpp
+    Source/ClaudeGG/ClaudeGG_ZeldaBotW.h
     Source/CommonFramework/VideoPipeline/Sources/VideoSource_MgbaLink.cpp
     Source/CommonFramework/VideoPipeline/Sources/VideoSource_MgbaLink.h
     Source/CommonFramework/VideoPipeline/Sources/VideoSource_MgbaLink_Tests.cpp

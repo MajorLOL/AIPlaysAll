@@ -90,6 +90,16 @@ std::string keyboard_key_name(KeyboardKey key);
 //  twice as fast). At least 1 ms when it was more than 0.
 std::chrono::milliseconds scaled_ms(uint64_t ms, uint32_t speed_percent);
 
+//  Plays the macro saved under "name" once, at a speed in percent, and lets
+//  go of everything after it; for the programs of a game that play a part
+//  the user recorded (Breath of the Wild's Snowball bowling). The steps it
+//  played. A missing macro, or one recorded with another kind of
+//  controller, is a UserSetupError.
+uint64_t play_macro_once(
+    NintendoSwitch::SingleSwitchProgramEnvironment& env, CancellableScope& scope,
+    const std::string& name, uint32_t speed_percent
+);
+
 void add_tests_Macro(UnitTestDatabase& database);
 
 

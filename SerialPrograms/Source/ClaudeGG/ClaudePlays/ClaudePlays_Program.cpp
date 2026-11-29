@@ -47,6 +47,7 @@
 #include "ClaudeGG/ClaudeGG_Macro.h"
 #include "ClaudeGG/ClaudeGG_SplatoonPost.h"
 #include "ClaudeGG/ClaudeGG_AnimalCrossing.h"
+#include "ClaudeGG/ClaudeGG_ZeldaBotW.h"
 
 namespace PokemonAutomation{
 namespace ClaudeGG{
@@ -1438,6 +1439,8 @@ QRgb card_ground(GameId game){
         return qRgb(0xb3, 0x34, 0x2f);
     case GameId::SPLATOON_3:
         return qRgb(0x9a, 0x2f, 0x8c);
+    case GameId::ZELDA_BOTW:
+        return qRgb(0x2f, 0x6e, 0x8c);
     case GameId::ANIMAL_CROSSING_NEW_HORIZONS:
         return qRgb(0x3a, 0x86, 0x58);
     case GameId::PLAYSTATION_3:
@@ -1530,6 +1533,10 @@ std::vector<PanelEntry> GameOnlyList::make_panels() const{
     //  Animal Crossing: New Horizons: wishing on stars and crafting in bulk.
     if (m_game == GameId::ANIMAL_CROSSING_NEW_HORIZONS){
         add_animal_crossing_programs(ret);
+    }
+    //  Breath of the Wild: Snowball bowling.
+    if (m_game == GameId::ZELDA_BOTW){
+        add_botw_programs(ret);
     }
     add_macro(ret, m_game);
     return ret;
