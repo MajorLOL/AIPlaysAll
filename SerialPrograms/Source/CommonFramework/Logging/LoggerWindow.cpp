@@ -5,6 +5,8 @@
  */
 
 #include <QCheckBox>
+#include <QClipboard>
+#include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -135,6 +137,11 @@ LoggerWindow::LoggerWindow(QWidget* parent)
     m_problems_only->setObjectName("ppLogProblems");
     m_problems_only->setToolTip("Shows only the lines in red and in orange: the errors and the warnings.");
     bar->addWidget(m_problems_only);
+    //  What is shown (with the filter), to paste elsewhere.
+    m_copy = new QPushButton("Copy", panel);
+    m_copy->setObjectName("ppLogCopy");
+    m_copy->setToolTip("Copies the lines that are shown.");
+    bar->addWidget(m_copy);
     m_text = new QTextEdit(panel);
     m_text->setObjectName(QString::fromUtf8("centralwidget"));
     column->addWidget(m_text, 1);
@@ -173,6 +180,11 @@ LoggerWindow::LoggerWindow(QWidget* parent)
     });
     connect(m_previous, &QPushButton::clicked, this, [this]{
         find_step(true);
+    });
+    connect(m_copy, &QPushButton::clicked, this, [this]{
+        //  (A space in the log is a non-breaking one in the window.)
+        QGuiApplication::clipboard()->setText(m_text->toPlainText().replace(QChar(0xa0), ' '));
+        m_matches->setText(ClaudeGG::tr_ui("Copied."));
     });
     new QShortcut(QKeySequence::Find, this, [this]{
         m_search->setFocus();

@@ -90,6 +90,7 @@ private:
     QLineEdit* m_search;
     QPushButton* m_previous;
     QPushButton* m_next;
+    QPushButton* m_copy;
     QLabel* m_matches;
 
     //  The lines that are kept (at most MAX_LINES), shown or not. Only the
