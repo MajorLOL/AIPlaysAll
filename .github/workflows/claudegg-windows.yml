@@ -91,6 +91,15 @@ jobs:
           path: 'Arduino-Source'
           submodules: 'recursive'
 
+      #  Pokemon Automation's files exactly as they are in its repository, as
+      #  the program downloads them (raw.githubusercontent.com serves the
+      #  bytes of the repository): without this, git on Windows writes its
+      #  text files with CRLF, and their SHA-256 in the list of the package
+      #  would not be the one of the file that is downloaded.
+      - name: Keep the line endings of Packages
+        shell: bash
+        run: git config --global core.autocrlf false
+
       #  The resources, firmware and scripts (Pokemon Automation's Packages).
       - name: Checkout Packages
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
