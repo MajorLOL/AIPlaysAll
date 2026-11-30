@@ -214,6 +214,10 @@ include(cmake/SourceFiles.cmake)
 # add extract_discord_sdk(), which unpacks the per-platform Discord Social SDK zips
 include(cmake/ExtractDiscordSDK.cmake)
 
+# add pa_fetch_discord_binaries(): the Discord SDK and D++ files are not in this repository;
+# a build that needs one downloads it (pinned, SHA-256 checked)
+include(cmake/FetchDiscordBinaries.cmake)
+
 # Organize source files in IDE project view
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/../../ FILES ${CORE_LIBRARY_SOURCES})
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/../../ FILES ${LIBRARY_SOURCES})
@@ -420,6 +424,10 @@ if (WIN32)
     option(PA_DISCORD_BOT "Windows: build in the Discord bot (D++) and the Discord Social SDK" ON)
 
     if (PA_DISCORD_BOT)
+        pa_fetch_discord_binaries(
+            dpp.lib dpp_debug/dpp.dll dpp_release/dpp.dll discord_social_sdk_win.zip
+            libcrypto-1_1-x64.dll libssl-1_1-x64.dll libsodium.dll opus.dll
+        )
         add_library(dpp_lib IMPORTED UNKNOWN)
         set_target_properties(dpp_lib PROPERTIES
             IMPORTED_LOCATION   ${CMAKE_CURRENT_SOURCE_DIR}/../3rdPartyBinaries/dpp.lib
@@ -733,6 +741,8 @@ else() # macOS and Linux
             set(DISCORD_LIB_RELEASE "${REPO_ROOT_DIR}/3rdPartyBinaries/discord_social_sdk_linux/lib/release/libdiscord_partner_sdk.so")
         endif()
 
+        get_filename_component(DISCORD_ZIP_NAME "${DISCORD_ZIP}" NAME)
+        pa_fetch_discord_binaries(${DISCORD_ZIP_NAME})
         extract_discord_sdk("${DISCORD_ZIP}" "${DISCORD_DIR}")
 
         target_compile_definitions(SerialProgramsLib PUBLIC PA_SOCIAL_SDK)

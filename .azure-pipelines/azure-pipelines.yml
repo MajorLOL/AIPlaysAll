@@ -370,6 +370,7 @@ stages:
 
           echo "=== Extracting Discord Social SDK ==="
           DISCORD_ZIP="$SRC_DIR/3rdPartyBinaries/discord_social_sdk_linux.zip"
+          cmake -DFILES=discord_social_sdk_linux.zip -P "$SRC_DIR/SerialPrograms/cmake/FetchDiscordBinaries.cmake"
           DISCORD_DIR="$SRC_DIR/3rdPartyBinaries/discord_social_sdk_linux"
           rm -rf "$DISCORD_DIR"
           mkdir -p "$DISCORD_DIR"
