@@ -25,6 +25,11 @@ public:
     PhoneViewOption();
 };
 
+//  Hides the picture of the phone in these options (and in the groups in them).
+//  For the options panel of the main window: the Live panel next to it shows
+//  the phone already, so the picture is only on the page of the program.
+void hide_phone_views(ConfigOption& options);
+
 
 }
 }
