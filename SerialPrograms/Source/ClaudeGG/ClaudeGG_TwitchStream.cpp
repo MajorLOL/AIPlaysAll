@@ -302,6 +302,67 @@ bool save_coins(const std::string& path, const std::map<std::string, int64_t>& b
 }
 
 
+//  ---------------------------------------------------------------------
+//  The debug logs
+//  ---------------------------------------------------------------------
+
+void DebugLog::add(const std::string& text, bool problem){
+    const int64_t now = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::system_clock::now().time_since_epoch()
+    ).count();
+    std::lock_guard<std::mutex> lg(m_lock);
+    m_version++;
+    if (!m_lines.empty() && m_lines.back().text == text && m_lines.back().problem == problem){
+        m_lines.back().repeats++;
+        m_lines.back().time_ms = now;
+        return;
+    }
+    DebugLine line;
+    line.time_ms = now;
+    line.problem = problem;
+    line.text = text;
+    m_lines.push_back(std::move(line));
+    while (m_lines.size() > DEBUG_LINES_KEPT){
+        m_lines.pop_front();
+    }
+}
+std::vector<DebugLine> DebugLog::lines() const{
+    std::lock_guard<std::mutex> lg(m_lock);
+    return std::vector<DebugLine>(m_lines.begin(), m_lines.end());
+}
+uint64_t DebugLog::version() const{
+    std::lock_guard<std::mutex> lg(m_lock);
+    return m_version;
+}
+void DebugLog::clear(){
+    std::lock_guard<std::mutex> lg(m_lock);
+    m_version++;
+    m_lines.clear();
+}
+std::string DebugLog::text() const{
+    std::string out;
+    for (const DebugLine& line : lines()){
+        out += QDateTime::fromMSecsSinceEpoch(line.time_ms).toString("HH:mm:ss").toStdString();
+        out += line.problem ? "  [!] " : "      ";
+        out += line.text;
+        if (line.repeats > 1){
+            out += " (x" + std::to_string(line.repeats) + ")";
+        }
+        out += "\n";
+    }
+    return out;
+}
+DebugLog& twitch_debug(){
+    static DebugLog log;
+    return log;
+}
+DebugLog& obs_debug(){
+    static DebugLog log;
+    return log;
+}
+
+
+
 std::string twitch_token(){
     return make_token_store().get(Assistant::Secret::TWITCH_TOKEN).toStdString();
 }
@@ -601,7 +662,15 @@ Stream::Stream(Logger& logger, const TwitchStreamOption& option, std::string gam
     }
     if (m_channel.empty()){
         m_logger.log("Twitch: no channel is set: the chat is not read.", COLOR_ORANGE);
+        twitch_debug().add("A program with a Twitch stream started, but no channel is set: the chat is not read.", true);
         return;
+    }
+    twitch_debug().add(
+        "A program with a Twitch stream started: reading #" + m_channel +
+        (m_token.empty() ? " as a guest (no token: nothing is answered)." : " as " + m_account + ".")
+    );
+    if (m_answer && m_token.empty()){
+        twitch_debug().add("\"Answer in the chat\" is on, but no token is saved: nothing is answered.", true);
     }
     m_logger.log(
         "Twitch: reading the chat of #" + m_channel +
@@ -692,11 +761,18 @@ void Stream::handle_line(const std::string& line, std::deque<std::string>& outgo
         return;
     }
     if (parsed.command == "RECONNECT"){
+        twitch_debug().add("Twitch asked to connect again (RECONNECT): its server restarts.");
         outgoing.push_back("");     //  (closes the connection: a new one is made)
         return;
     }
     if (parsed.command == "NOTICE" && !parsed.params.empty()){
         m_logger.log("Twitch: " + parsed.params.back(), COLOR_ORANGE);
+        twitch_debug().add("NOTICE from Twitch: " + parsed.params.back(), true);
+        return;
+    }
+    if (parsed.command == "ROOMSTATE" && !m_joined){
+        m_joined = true;
+        twitch_debug().add("Joined the chat of #" + m_channel + ".");
         return;
     }
     if ((parsed.command == "JOIN" || parsed.command == "PART") && m_poll.rules().coins.on){
@@ -739,13 +815,16 @@ void Stream::run(){
         if (!connection.is_open()){
             m_connected.store(false);
             std::string error;
+            m_joined = false;
             if (connection.open(m_channel, m_account, m_token, error)){
                 m_connected.store(true);
                 wait_after_failure = 5000;
                 m_logger.log("Twitch: connected to the chat of #" + m_channel + ".", COLOR_BLUE);
+                twitch_debug().add("Logged in to Twitch's chat; joining #" + m_channel + ".");
                 continue;
             }
             m_logger.log("Twitch: " + error + " Trying again in " + std::to_string(wait_after_failure / 1000) + " s.", COLOR_RED);
+            twitch_debug().add(error + " Trying again in " + std::to_string(wait_after_failure / 1000) + " s.", true);
             std::unique_lock<std::mutex> lg(m_lock);
             m_cv.wait_for(lg, std::chrono::milliseconds(wait_after_failure), [this]{ return m_stopping; });
             wait_after_failure = std::min<int64_t>(wait_after_failure * 2, 120000);
@@ -755,6 +834,7 @@ void Stream::run(){
         std::vector<std::string> lines;
         if (!connection.read(200, lines)){
             m_logger.log("Twitch: the connection to the chat was lost. Connecting again.", COLOR_ORANGE);
+            twitch_debug().add("The connection to the chat was lost. Connecting again.", true);
             connection.close();
             continue;
         }
@@ -802,6 +882,7 @@ void Stream::run(){
     }
     connection.close();
     m_connected.store(false);
+    twitch_debug().add("The program stopped: the chat is no longer read.");
 }
 
 std::optional<Choice> Stream::waiting() const{

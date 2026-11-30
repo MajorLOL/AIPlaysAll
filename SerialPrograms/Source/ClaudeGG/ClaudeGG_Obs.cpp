@@ -15,16 +15,24 @@
 #include <QDesktopServices>
 #include <QDir>
 #include <QFileInfo>
+#include <QFontDatabase>
 #include <QHBoxLayout>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QLabel>
 #include <QLineEdit>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
 #include <QPointer>
 #include <QProcess>
 #include <QPushButton>
 #include <QRandomGenerator>
 #include <QScrollArea>
+#include <QScrollBar>
+#include <QSslSocket>
+#include <QTabWidget>
+#include <QTextEdit>
 #include <QUrl>
 #include <QVBoxLayout>
 #include "Common/Cpp/Color.h"
@@ -66,6 +74,8 @@ const int OP_RESPONSE = 7;
 const int SUBSCRIBE_OUTPUTS = 1 << 6;
 //  Close codes of OBS.
 const int CLOSE_AUTHENTICATION_FAILED = 4009;
+//  How long the login may take, from the connection to "Identified".
+const int LOGIN_WAIT_MS = 8000;
 
 Assistant::SecretStore make_password_store(){
     return Assistant::SecretStore(QString::fromStdString(SETTINGS_PATH()) + PASSWORD_FILE);
@@ -204,6 +214,46 @@ QString duration_text(int64_t ms){
 }
 
 
+QString explain_close_code(int code){
+    switch (code){
+    case 1000:
+    case 1001:
+        return tr_ui("OBS closed the connection (OBS was closed, or its WebSocket server was turned off).");
+    case 4009:
+        return tr_ui("The password is wrong. In OBS: Tools > WebSocket Server Settings > Show Connect Info, copy the password and save it again in the tab Settings.");
+    case 4010:
+        return tr_ui("This OBS speaks another version of the WebSocket protocol. Claude GG needs OBS 28 or newer (obs-websocket 5).");
+    case 4011:
+        return tr_ui("OBS ended the session (someone pressed \"Disconnect\" in OBS, or its WebSocket settings changed).");
+    default:
+        break;
+    }
+    if (code >= 4000 && code < 5000){
+        return tr_ui("OBS refused what Claude GG sent (code %1). Please send the tab Debug with Copy to the makers.").arg(code);
+    }
+    return tr_ui("OBS closed the connection (code %1).").arg(code);
+}
+
+QString explain_socket_error(int error, const QString& host, uint16_t port, const QString& error_string){
+    const QString where = host + ":" + QString::number(port);
+    switch ((QAbstractSocket::SocketError)error){
+    case QAbstractSocket::ConnectionRefusedError:
+        return tr_ui("Nothing answers at %1. Is OBS open, and is its WebSocket server on (in OBS: Tools > WebSocket Server Settings > Enable WebSocket server)? Is the port the same as there?").arg(where);
+    case QAbstractSocket::HostNotFoundError:
+        return tr_ui("The computer \"%1\" is not found. Check the name or the IP address in the tab Settings (127.0.0.1 is this computer).").arg(host);
+    case QAbstractSocket::SocketTimeoutError:
+    case QAbstractSocket::NetworkError:
+        return tr_ui("%1 does not answer. Is that computer on and in the same network, and does its firewall let port %2 through?").arg(host).arg(port);
+    case QAbstractSocket::RemoteHostClosedError:
+        return tr_ui("OBS closed the connection.");
+    case QAbstractSocket::SocketAccessError:
+        return tr_ui("Windows does not let Claude GG connect (a firewall or an antivirus?): %1").arg(error_string);
+    default:
+        return tr_ui("The connection to %1 failed: %2").arg(where, error_string);
+    }
+}
+
+
 
 //  ---------------------------------------------------------------------
 //  The WebSocket bits
@@ -337,6 +387,23 @@ int run_obs_self_check(QString& log){
     check(a.size() == 44 && a == obs_authentication("secret", "salt", "challenge") && a != obs_authentication("other", "salt", "challenge"),
         "the answer to OBS's password challenge");
     check(duration_text(3723000) == "1:02:03" && duration_text(65000) == "1:05", "the time of the stream");
+    //  The explanations of the tab Debug.
+    check(!explain_close_code(4009).isEmpty() && explain_close_code(4009) != explain_close_code(1000), "a wrong password is explained");
+    check(explain_close_code(4999).contains("4999"), "an unknown close code is named");
+    check(explain_socket_error(QAbstractSocket::ConnectionRefusedError, "127.0.0.1", 4455, "x").contains("127.0.0.1:4455"),
+        "a refused connection names the computer and the port");
+    {
+        Twitch::DebugLog debug;
+        debug.add("a");
+        debug.add("a");
+        debug.add("b", true);
+        const std::vector<Twitch::DebugLine> lines = debug.lines();
+        check(lines.size() == 2 && lines[0].repeats == 2 && lines[1].problem && debug.text().find("(x2)") != std::string::npos,
+            "the tab Debug counts a line that comes again");
+        const uint64_t version = debug.version();
+        debug.clear();
+        check(debug.lines().empty() && debug.version() != version, "the tab Debug is cleared");
+    }
     return failed;
 }
 
@@ -360,6 +427,10 @@ Connection::Connection(QObject* parent)
     connect(&m_poll, &QTimer::timeout, this, [this]{
         poll();
     });
+    m_stuck.setSingleShot(true);
+    connect(&m_stuck, &QTimer::timeout, this, [this]{
+        on_stuck();
+    });
     connect(&m_socket, &QTcpSocket::connected, this, [this]{
         on_connected();
     });
@@ -369,7 +440,19 @@ Connection::Connection(QObject* parent)
     connect(&m_socket, &QTcpSocket::disconnected, this, [this]{
         on_disconnected();
     });
-    connect(&m_socket, &QTcpSocket::errorOccurred, this, [this](QAbstractSocket::SocketError){
+    connect(&m_socket, &QTcpSocket::errorOccurred, this, [this](QAbstractSocket::SocketError error){
+        std::string host = obs_settings().HOST;
+        const QString why = explain_socket_error(
+            error, QString::fromStdString(host.empty() ? std::string("127.0.0.1") : host),
+            (uint16_t)obs_settings().PORT, m_socket.errorString()
+        );
+        //  (Closed after a close frame of OBS: that one says why.)
+        if (!(error == QAbstractSocket::RemoteHostClosedError && m_close_code != 0)){
+            note(why, true);
+            if (!m_identified && m_start_when_ready_until == 0){
+                m_status.error = why;
+            }
+        }
         if (m_socket.state() != QAbstractSocket::ConnectedState){
             on_disconnected();
         }
@@ -379,6 +462,35 @@ Connection::Connection(QObject* parent)
 
 Connection::~Connection(){
     m_socket.abort();
+}
+
+void Connection::note(const QString& text, bool problem){
+    Twitch::obs_debug().add(text.toStdString(), problem);
+}
+
+void Connection::on_stuck(){
+    if (m_identified || m_socket.state() == QAbstractSocket::UnconnectedState){
+        return;
+    }
+    std::string host = obs_settings().HOST;
+    const QString where = QString::fromStdString(host.empty() ? std::string("127.0.0.1") : host) + ":" +
+        QString::number((uint16_t)obs_settings().PORT);
+    QString why;
+    if (m_socket.state() != QAbstractSocket::ConnectedState){
+        why = tr_ui("%1 does not answer within %2 seconds. Is that computer on, and does its firewall let the port through?")
+            .arg(where).arg(LOGIN_WAIT_MS / 1000);
+    }else if (!m_upgraded){
+        why = tr_ui("Something at %1 accepts the connection, but does not answer like OBS's WebSocket server. Is the port the one of OBS (Tools > WebSocket Server Settings)?").arg(where);
+    }else if (!m_hello){
+        why = tr_ui("OBS's WebSocket server does not say hello. Restart OBS, or turn its WebSocket server off and on.");
+    }else{
+        why = tr_ui("OBS does not finish the login. Restart OBS, or turn its WebSocket server off and on.");
+    }
+    note(why, true);
+    if (m_start_when_ready_until == 0){
+        m_status.error = why;
+    }
+    drop(State::NO_OBS);
 }
 
 bool Connection::connected() const{
@@ -392,11 +504,17 @@ void Connection::reconnect(){
     m_waiting.clear();
     m_identified = false;
     m_upgraded = false;
+    m_status.error.clear();
     if (!obs_settings().CONNECT){
         m_start_when_ready_until = 0;
         set_state(State::OFF);
+        note("\"Connect to OBS\" is off: not connected.");
         return;
     }
+    std::string host = obs_settings().HOST;
+    note(QString("Connecting to OBS at %1:%2.")
+        .arg(QString::fromStdString(host.empty() ? std::string("127.0.0.1") : host))
+        .arg((uint16_t)obs_settings().PORT));
     connect_now();
 }
 
@@ -412,7 +530,9 @@ void Connection::connect_now(){
     m_fragments.clear();
     m_upgraded = false;
     m_identified = false;
+    m_hello = false;
     m_close_code = 0;
+    m_stuck.start(LOGIN_WAIT_MS);
     if (m_status.state != State::OPENING_OBS){
         set_state(State::CONNECTING);
     }
@@ -457,7 +577,9 @@ void Connection::on_ready_read(){
         m_buffer.remove(0, end + 4);
         const QByteArray accept = websocket_accept(m_key);
         if (!head.startsWith("HTTP/1.1 101") || !head.contains(accept)){
-            m_status.error = "Something answers at that port, but it is not OBS's WebSocket server.";
+            m_status.error = tr_ui("Something answers at that port, but it is not OBS's WebSocket server (it said \"%1\"). Is the port the one of OBS (Tools > WebSocket Server Settings)?")
+                .arg(QString::fromLatin1(head.left(head.indexOf('\r') < 0 ? 80 : head.indexOf('\r')).left(80)));
+            note(m_status.error, true);
             drop(State::NO_OBS);
             return;
         }
@@ -519,12 +641,14 @@ void Connection::on_message(const QJsonObject& message){
     const QJsonObject d = message.value("d").toObject();
     switch (op){
     case OP_HELLO:{
+        m_hello = true;
         QJsonObject identify;
         identify["rpcVersion"] = 1;
         identify["eventSubscriptions"] = SUBSCRIBE_OUTPUTS;
         if (d.contains("authentication")){
             const QString password = obs_password();
             if (password.isEmpty()){
+                note(tr_ui("OBS asks for a password, and none is saved. In OBS: Tools > WebSocket Server Settings > Show Connect Info, copy the password and save it in the tab Settings (or turn \"Enable Authentication\" off there)."), true);
                 drop(State::NO_PASSWORD);
                 return;
             }
@@ -539,13 +663,16 @@ void Connection::on_message(const QJsonObject& message){
     }
     case OP_IDENTIFIED:{
         m_identified = true;
+        m_stuck.stop();
         m_status.error.clear();
         global_logger_tagged().log("OBS: connected.", COLOR_BLUE);
+        note("Logged in to OBS.");
         set_state(State::READY);
         const QString version = request("GetVersion");
         m_waiting[version] = [this](bool ok, const QString&, const QJsonObject& data){
             if (ok){
                 m_status.obs_version = data.value("obsVersion").toString();
+                note("OBS " + m_status.obs_version + ", obs-websocket " + data.value("obsWebSocketVersion").toString() + ".");
             }
         };
         poll();
@@ -563,6 +690,7 @@ void Connection::on_message(const QJsonObject& message){
     case OP_EVENT:{
         if (d.value("eventType").toString() == "StreamStateChanged"){
             const QString state = d.value("eventData").toObject().value("outputState").toString();
+            note("The stream: " + QString(state).remove("OBS_WEBSOCKET_OUTPUT_").toLower() + ".");
             if (state == "OBS_WEBSOCKET_OUTPUT_STARTING"){
                 set_state(State::STARTING);
             }else if (state == "OBS_WEBSOCKET_OUTPUT_STARTED" || state == "OBS_WEBSOCKET_OUTPUT_RECONNECTED"){
@@ -647,6 +775,7 @@ void Connection::on_response(const QString& type, const QString& id, bool ok, co
         m_status.error = QString(type == "StartStream" ? "OBS did not start the stream" : "OBS did not stop the stream");
         m_status.error += comment.isEmpty() ? QString(".") : ": " + comment;
         global_logger_tagged().log("OBS: " + m_status.error.toStdString(), COLOR_RED);
+        note(m_status.error, true);
         set_state(State::READY);
         poll();
     }
@@ -659,7 +788,15 @@ void Connection::on_disconnected(){
     const bool was_connected = m_identified;
     m_identified = false;
     m_upgraded = false;
+    m_stuck.stop();
     m_poll.stop();
+    if (m_close_code != 0){
+        const QString why = explain_close_code(m_close_code);
+        note(why, m_close_code != 1000);
+        if (m_start_when_ready_until == 0 && !was_connected){
+            m_status.error = why;
+        }
+    }
     m_waiting.clear();
     State next = State::NO_OBS;
     if (m_close_code == CLOSE_AUTHENTICATION_FAILED){
@@ -672,9 +809,11 @@ void Connection::on_disconnected(){
         m_start_when_ready_until = 0;
         m_status.error =
             "OBS did not answer in time. Is its WebSocket server on? (In OBS: Tools > WebSocket Server Settings.)";
+        note(m_status.error, true);
     }
     if (was_connected){
         global_logger_tagged().log("OBS: the connection is gone.", COLOR_ORANGE);
+        note("The connection to OBS is gone.", true);
     }
     m_status.live_ms = 0;
     m_status.kbps = 0;
@@ -741,14 +880,17 @@ bool Connection::open_obs(){
     const QString path = QString::fromStdString(obs_settings().OBS_PATH);
     if (path.isEmpty() || !QFileInfo::exists(path)){
         m_status.error = "OBS is not at the place that the panel OBS says (" + path + ").";
+        note(m_status.error, true);
         return false;
     }
     //  OBS finds its files only when it starts in its own folder.
     if (!QProcess::startDetached(path, QStringList(), QFileInfo(path).absolutePath())){
         m_status.error = "OBS could not be opened.";
+        note(m_status.error, true);
         return false;
     }
     global_logger_tagged().log("OBS: opened " + path.toStdString() + ".", COLOR_BLUE);
+    note("Opened " + path + ".");
     return true;
 }
 
@@ -851,6 +993,495 @@ Connection& obs(){
         connection = new Connection(QCoreApplication::instance());
     }
     return *connection;
+}
+
+
+
+//  ---------------------------------------------------------------------
+//  The tests of the tabs Debug
+//  ---------------------------------------------------------------------
+
+namespace{
+
+//  A test writes its steps to a debug log ("Test: ..."), and ends with done(ok).
+class ConnectionTest : public QObject{
+public:
+    ConnectionTest(Twitch::DebugLog& log, std::function<void(bool ok)> done)
+        : QObject(QCoreApplication::instance())
+        , m_log(log)
+        , m_done(std::move(done))
+        , m_timer(this)
+    {
+        m_timer.setSingleShot(true);
+        connect(&m_timer, &QTimer::timeout, this, [this]{
+            fail(m_timeout_text);
+        });
+    }
+
+protected:
+    void ok(const QString& text){
+        m_log.add(("Test: OK: " + text).toStdString(), false);
+    }
+    void info(const QString& text){
+        m_log.add(("Test: " + text).toStdString(), false);
+    }
+    void warn(const QString& text){
+        m_log.add(("Test: " + text).toStdString(), true);
+    }
+    void fail(const QString& text){
+        if (m_finished){
+            return;
+        }
+        m_log.add(("Test: FAILED: " + text).toStdString(), true);
+        finish(false);
+    }
+    void finish(bool passed){
+        if (m_finished){
+            return;
+        }
+        m_finished = true;
+        m_timer.stop();
+        closing();
+        m_log.add(passed ? "Test: done, all is well." : "Test: stopped at the line above.", !passed);
+        if (m_done){
+            m_done(passed);
+        }
+        deleteLater();
+    }
+    //  The step that comes now may take "ms"; "text" says what it means when not.
+    void expect(int ms, const QString& text){
+        m_timeout_text = text;
+        m_timer.start(ms);
+    }
+    virtual void closing() = 0;
+
+    bool m_finished = false;
+
+private:
+    Twitch::DebugLog& m_log;
+    std::function<void(bool ok)> m_done;
+    QTimer m_timer;
+    QString m_timeout_text;
+};
+
+
+//  OBS: connects (a connection of its own, next to the one of the top bar),
+//  logs in, and asks for its version, where it streams to and how the
+//  stream goes.
+class ObsTest : public ConnectionTest{
+public:
+    explicit ObsTest(std::function<void(bool ok)> done)
+        : ConnectionTest(Twitch::obs_debug(), std::move(done))
+        , m_socket(this)
+    {
+        std::string host = obs_settings().HOST;
+        m_host = QString::fromStdString(host.empty() ? std::string("127.0.0.1") : host).trimmed();
+        m_port = (uint16_t)obs_settings().PORT;
+        connect(&m_socket, &QTcpSocket::connected, this, [this]{ on_connected(); });
+        connect(&m_socket, &QTcpSocket::readyRead, this, [this]{ on_ready_read(); });
+        connect(&m_socket, &QTcpSocket::errorOccurred, this, [this](QAbstractSocket::SocketError error){
+            if (m_finished){
+                return;
+            }
+            if (error == QAbstractSocket::RemoteHostClosedError && m_close_code != 0){
+                fail(explain_close_code(m_close_code));
+            }else if (error == QAbstractSocket::RemoteHostClosedError && m_upgraded){
+                fail(tr_ui("OBS closed the connection during the login."));
+            }else{
+                fail(explain_socket_error(error, m_host, m_port, m_socket.errorString()));
+            }
+        });
+        connect(&m_socket, &QTcpSocket::disconnected, this, [this]{
+            if (!m_finished){
+                fail(m_close_code != 0 ? explain_close_code(m_close_code) : tr_ui("OBS closed the connection during the login."));
+            }
+        });
+    }
+
+    void start(){
+        info(tr_ui("Testing the connection to OBS at %1:%2.").arg(m_host).arg(m_port));
+        if (!obs_settings().CONNECT){
+            warn(tr_ui("\"Connect to OBS\" is off in the tab Settings: the top bar does not connect until it is on."));
+        }
+        expect(5000, tr_ui("%1 does not answer within %2 seconds. Is that computer on, and does its firewall let the port through?")
+            .arg(m_host + ":" + QString::number(m_port)).arg(5));
+        m_socket.connectToHost(m_host, m_port);
+    }
+
+private:
+    virtual void closing() override{
+        m_socket.abort();
+    }
+
+    void on_connected(){
+        ok(tr_ui("something answers at %1.").arg(m_host + ":" + QString::number(m_port)));
+        QByteArray random(16, '\0');
+        for (int c = 0; c < random.size(); c++){
+            random[c] = (char)QRandomGenerator::global()->bounded(256);
+        }
+        m_key = random.toBase64();
+        m_socket.write(
+            "GET / HTTP/1.1\r\n"
+            "Host: " + m_host.toUtf8() + ":" + QByteArray::number(m_port) + "\r\n"
+            "Upgrade: websocket\r\n"
+            "Connection: Upgrade\r\n"
+            "Sec-WebSocket-Key: " + m_key + "\r\n"
+            "Sec-WebSocket-Version: 13\r\n"
+            "Sec-WebSocket-Protocol: obswebsocket.json\r\n"
+            "\r\n"
+        );
+        expect(5000, tr_ui("Something at %1 accepts the connection, but does not answer like OBS's WebSocket server. Is the port the one of OBS (Tools > WebSocket Server Settings)?")
+            .arg(m_host + ":" + QString::number(m_port)));
+    }
+
+    void on_ready_read(){
+        m_buffer += m_socket.readAll();
+        if (!m_upgraded){
+            const qsizetype end = m_buffer.indexOf("\r\n\r\n");
+            if (end < 0){
+                return;
+            }
+            const QByteArray head = m_buffer.left(end);
+            m_buffer.remove(0, end + 4);
+            if (!head.startsWith("HTTP/1.1 101") || !head.contains(websocket_accept(m_key))){
+                const qsizetype line_end = head.indexOf('\r');
+                fail(tr_ui("Something answers at that port, but it is not OBS's WebSocket server (it said \"%1\"). Is the port the one of OBS (Tools > WebSocket Server Settings)?")
+                    .arg(QString::fromLatin1(head.left(line_end < 0 ? 80 : line_end).left(80))));
+                return;
+            }
+            m_upgraded = true;
+            ok(tr_ui("it is a WebSocket server."));
+            expect(5000, tr_ui("OBS's WebSocket server does not say hello. Restart OBS, or turn its WebSocket server off and on."));
+        }
+        while (!m_finished){
+            bool fin = false;
+            int opcode = 0;
+            QByteArray payload;
+            int used = 0;
+            if (!read_frame(m_buffer, fin, opcode, payload, used)){
+                return;
+            }
+            m_buffer.remove(0, used);
+            if (opcode == 8){
+                if (payload.size() >= 2){
+                    m_close_code = ((uint8_t)payload[0] << 8) | (uint8_t)payload[1];
+                }
+                fail(explain_close_code(m_close_code));
+                return;
+            }
+            if (opcode == 9){
+                send_frame(10, payload);
+                continue;
+            }
+            if (opcode == 1){
+                const QJsonDocument document = QJsonDocument::fromJson(payload);
+                if (document.isObject()){
+                    on_message(document.object());
+                }
+            }
+        }
+    }
+
+    void on_message(const QJsonObject& message){
+        const int op = message.value("op").toInt(-1);
+        const QJsonObject d = message.value("d").toObject();
+        if (op == OP_HELLO){
+            ok(tr_ui("OBS says hello (obs-websocket %1).").arg(d.value("obsWebSocketVersion").toString()));
+            QJsonObject identify;
+            identify["rpcVersion"] = 1;
+            identify["eventSubscriptions"] = 0;
+            if (d.contains("authentication")){
+                const QString password = obs_password();
+                if (password.isEmpty()){
+                    fail(tr_ui("OBS asks for a password, and none is saved. In OBS: Tools > WebSocket Server Settings > Show Connect Info, copy the password and save it in the tab Settings (or turn \"Enable Authentication\" off there)."));
+                    return;
+                }
+                info(tr_ui("OBS asks for a password; the saved one is tried."));
+                const QJsonObject challenge = d.value("authentication").toObject();
+                identify["authentication"] = obs_authentication(
+                    password, challenge.value("salt").toString(), challenge.value("challenge").toString()
+                );
+            }else{
+                info(tr_ui("OBS asks for no password (\"Enable Authentication\" is off)."));
+            }
+            send_json(OP_IDENTIFY, identify);
+            expect(5000, tr_ui("OBS does not finish the login. Restart OBS, or turn its WebSocket server off and on."));
+            return;
+        }
+        if (op == OP_IDENTIFIED){
+            ok(tr_ui("logged in."));
+            request("GetVersion");
+            request("GetStreamServiceSettings");
+            request("GetStreamStatus");
+            expect(5000, tr_ui("OBS does not answer its requests."));
+            return;
+        }
+        if (op != OP_RESPONSE){
+            return;
+        }
+        const QString type = d.value("requestType").toString();
+        const QJsonObject status = d.value("requestStatus").toObject();
+        const QJsonObject data = d.value("responseData").toObject();
+        const bool fine = status.value("result").toBool();
+        if (type == "GetVersion" && fine){
+            ok(tr_ui("OBS %1.").arg(data.value("obsVersion").toString()));
+        }else if (type == "GetStreamServiceSettings" && fine){
+            const QString kind = data.value("streamServiceType").toString();
+            const QJsonObject settings = data.value("streamServiceSettings").toObject();
+            const QString service = settings.value("service").toString();
+            if (kind == "rtmp_custom"){
+                warn(tr_ui("OBS streams to a server of its own (%1), not to the service Twitch. That works, but Connect Account is not used.")
+                    .arg(settings.value("server").toString()));
+            }else if (service.compare("Twitch", Qt::CaseInsensitive) == 0){
+                ok(tr_ui("OBS streams to Twitch."));
+            }else{
+                warn(tr_ui("OBS streams to \"%1\", not to Twitch. In OBS: Settings > Stream > Service Twitch.").arg(service));
+            }
+        }else if (type == "GetStreamStatus" && fine){
+            info(data.value("outputActive").toBool() ? tr_ui("The stream is live.") : tr_ui("The stream is not live."));
+        }else if (!fine){
+            warn(tr_ui("OBS did not answer %1: %2").arg(type, status.value("comment").toString()));
+        }
+        if (++m_answers >= 3){
+            finish(true);
+            //  The connection of the top bar tries again at once.
+            if (!obs().connected()){
+                obs().reconnect();
+            }
+        }
+    }
+
+    void send_frame(int opcode, const QByteArray& payload){
+        QByteArray mask(4, '\0');
+        for (int c = 0; c < 4; c++){
+            mask[c] = (char)QRandomGenerator::global()->bounded(256);
+        }
+        m_socket.write(client_frame(opcode, payload, mask));
+    }
+    void send_json(int op, const QJsonObject& data){
+        QJsonObject message;
+        message["op"] = op;
+        message["d"] = data;
+        send_frame(1, QJsonDocument(message).toJson(QJsonDocument::Compact));
+    }
+    void request(const QString& type){
+        QJsonObject d;
+        d["requestType"] = type;
+        d["requestId"] = "test-" + type;
+        send_json(OP_REQUEST, d);
+    }
+
+private:
+    QTcpSocket m_socket;
+    QString m_host;
+    uint16_t m_port = 0;
+    QByteArray m_key;
+    QByteArray m_buffer;
+    bool m_upgraded = false;
+    int m_close_code = 0;
+    int m_answers = 0;
+};
+
+
+//  Twitch: the token (Twitch says whose it is and what it may), the chat's
+//  server, the login and the channel. Nothing is said in the chat.
+class TwitchTest : public ConnectionTest{
+public:
+    explicit TwitchTest(std::function<void(bool ok)> done)
+        : ConnectionTest(Twitch::twitch_debug(), std::move(done))
+        , m_network(this)
+        , m_socket(this)
+    {
+        const Twitch::TwitchStreamOption& settings = Twitch::global_twitch_settings();
+        m_channel = lower(QString::fromStdString((std::string)settings.CHANNEL));
+        const QString account = lower(QString::fromStdString((std::string)settings.ACCOUNT));
+        m_account = account.isEmpty() ? m_channel : account;
+        m_token = QString::fromStdString(Twitch::twitch_token()).trimmed();
+        if (m_token.startsWith("oauth:")){
+            m_token = m_token.mid(6);
+        }
+        connect(&m_socket, &QSslSocket::encrypted, this, [this]{ on_encrypted(); });
+        connect(&m_socket, &QSslSocket::readyRead, this, [this]{ on_ready_read(); });
+        connect(&m_socket, &QSslSocket::errorOccurred, this, [this](QAbstractSocket::SocketError error){
+            if (m_finished){
+                return;
+            }
+            switch (error){
+            case QAbstractSocket::HostNotFoundError:
+                fail(tr_ui("irc.chat.twitch.tv is not found. Is this computer online?"));
+                return;
+            case QAbstractSocket::SslHandshakeFailedError:
+                fail(tr_ui("The secure connection to Twitch failed (%1). Is the date and time of this computer right? Does an antivirus or a proxy look into secure connections?").arg(m_socket.errorString()));
+                return;
+            case QAbstractSocket::RemoteHostClosedError:
+                fail(m_logged_in ? tr_ui("Twitch closed the connection.") : tr_ui("Twitch closed the connection during the login: the token is probably wrong or expired."));
+                return;
+            default:
+                fail(tr_ui("Twitch's chat could not be reached: %1").arg(m_socket.errorString()));
+                return;
+            }
+        });
+    }
+
+    void start(){
+        info(tr_ui("Testing the connection to Twitch's chat."));
+        if (m_channel.isEmpty()){
+            warn(tr_ui("No channel is set in the tab Settings: the test logs in, but joins no chat."));
+        }else{
+            info(tr_ui("Channel: #%1.").arg(m_channel));
+        }
+        if (m_token.isEmpty()){
+            info(tr_ui("No token is saved: the chat is read as a guest, and nothing is answered."));
+            connect_chat();
+            return;
+        }
+        //  Twitch says whose the token is, what it may do and for how long.
+        QNetworkRequest request(QUrl("https://id.twitch.tv/oauth2/validate"));
+        request.setRawHeader("Authorization", "OAuth " + m_token.toUtf8());
+        request.setTransferTimeout(10000);
+        QNetworkReply* reply = m_network.get(request);
+        expect(12000, tr_ui("id.twitch.tv does not answer. Is this computer online?"));
+        connect(reply, &QNetworkReply::finished, this, [this, reply]{
+            reply->deleteLater();
+            if (m_finished){
+                return;
+            }
+            on_validated(
+                reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt(),
+                reply->readAll(), reply->errorString()
+            );
+        });
+    }
+
+private:
+    static QString lower(const QString& text){
+        QString out = text.trimmed().toLower();
+        out.remove('#');
+        out.remove(' ');
+        return out;
+    }
+
+    virtual void closing() override{
+        if (m_socket.state() == QAbstractSocket::ConnectedState){
+            m_socket.write("QUIT\r\n");
+            m_socket.flush();
+        }
+        m_socket.abort();
+    }
+
+    void on_validated(int status, const QByteArray& body, const QString& error){
+        if (status == 401){
+            fail(tr_ui("Twitch says the token is not valid (wrong, expired or taken back). Make a new one (How to get a Twitch token) and save it."));
+            return;
+        }
+        if (status != 200){
+            fail(tr_ui("id.twitch.tv could not be reached: %1").arg(status == 0 ? error : "HTTP " + QString::number(status)));
+            return;
+        }
+        const QJsonObject answer = QJsonDocument::fromJson(body).object();
+        const QString login = answer.value("login").toString().toLower();
+        QStringList scopes;
+        for (const QJsonValue& scope : answer.value("scopes").toArray()){
+            scopes << scope.toString();
+        }
+        const int64_t seconds = (int64_t)answer.value("expires_in").toDouble();
+        ok(tr_ui("the token is of the account %1 (scopes: %2).").arg(login, scopes.join(", ")));
+        if (seconds > 0){
+            info(tr_ui("The token is valid for %1 more hours.").arg(seconds / 3600));
+        }
+        if (!scopes.contains("chat:read") || !scopes.contains("chat:edit")){
+            fail(tr_ui("The token lacks chat:read or chat:edit: make a new one with both scopes."));
+            return;
+        }
+        if (!login.isEmpty() && login != m_account){
+            fail(tr_ui("The token is of %1, but the account that answers is %2. Set \"The account that answers\" to %1, or save a token of %2.").arg(login, m_account));
+            return;
+        }
+        connect_chat();
+    }
+
+    void connect_chat(){
+        if (!QSslSocket::supportsSsl()){
+            fail(tr_ui("This computer cannot make a secure connection (TLS): Claude GG cannot reach Twitch's chat. Reinstall Claude GG."));
+            return;
+        }
+        expect(10000, tr_ui("irc.chat.twitch.tv does not answer within 10 seconds. Does a firewall block port 6697?"));
+        m_socket.connectToHostEncrypted("irc.chat.twitch.tv", 6697);
+    }
+
+    void on_encrypted(){
+        ok(tr_ui("Twitch's chat server answers (irc.chat.twitch.tv:6697, secure)."));
+        m_socket.write("CAP REQ :twitch.tv/tags twitch.tv/commands\r\n");
+        if (m_token.isEmpty()){
+            m_socket.write("NICK justinfan" + QByteArray::number(10000 + QRandomGenerator::global()->bounded(80000)) + "\r\n");
+        }else{
+            m_socket.write("PASS oauth:" + m_token.toUtf8() + "\r\n");
+            m_socket.write("NICK " + m_account.toUtf8() + "\r\n");
+        }
+        expect(10000, tr_ui("Twitch does not answer the login."));
+    }
+
+    void on_ready_read(){
+        m_buffer += m_socket.readAll();
+        while (!m_finished){
+            const qsizetype end = m_buffer.indexOf('\n');
+            if (end < 0){
+                return;
+            }
+            const std::string line = m_buffer.left(end).toStdString();
+            m_buffer.remove(0, end + 1);
+            Twitch::IrcLine parsed;
+            if (!Twitch::parse_irc_line(line, parsed)){
+                continue;
+            }
+            on_line(parsed);
+        }
+    }
+
+    void on_line(const Twitch::IrcLine& line){
+        const QString last = line.params.empty() ? QString() : QString::fromStdString(line.params.back());
+        if (line.command == "PING"){
+            m_socket.write("PONG :" + last.toUtf8() + "\r\n");
+            return;
+        }
+        if (line.command == "NOTICE"){
+            QString why = tr_ui("Twitch says: %1").arg(last);
+            if (!m_logged_in && last.contains("authentication failed", Qt::CaseInsensitive)){
+                why += " " + tr_ui("The token is wrong or expired, or not of the account %1.").arg(m_account);
+            }else if (!m_logged_in && last.contains("improperly formatted", Qt::CaseInsensitive)){
+                why += " " + tr_ui("The token is not a user access token (oauth:...).");
+            }
+            fail(why);
+            return;
+        }
+        if (line.command == "001"){
+            m_logged_in = true;
+            ok(m_token.isEmpty() ? tr_ui("logged in to the chat as a guest.") : tr_ui("logged in to the chat as %1.").arg(m_account));
+            if (m_channel.isEmpty()){
+                finish(true);
+                return;
+            }
+            m_socket.write("JOIN #" + m_channel.toUtf8() + "\r\n");
+            expect(8000, tr_ui("Twitch does not confirm the chat of #%1. Is the name of the channel right?").arg(m_channel));
+            return;
+        }
+        if (line.command == "ROOMSTATE"){
+            ok(tr_ui("joined the chat of #%1. (Nothing was said in it.)").arg(m_channel));
+            finish(true);
+            return;
+        }
+    }
+
+private:
+    QNetworkAccessManager m_network;
+    QSslSocket m_socket;
+    QString m_channel;
+    QString m_account;
+    QString m_token;
+    QByteArray m_buffer;
+    bool m_logged_in = false;
+};
+
 }
 
 
@@ -960,6 +1591,133 @@ Twitch::StreamStatus sample_status(){
     status.choices = {a, b};
     status.note = "This is a sample of Claude GG's overlay.";
     return status;
+}
+
+}
+
+
+namespace{
+
+//  The tab "Debug": what happened with the connection ("log"), a button that
+//  tests it ("test" starts one and calls back when it ends), Copy and Clear.
+//  "status" gives a line on how the connection goes now.
+QWidget* debug_page(
+    QWidget* parent, Twitch::DebugLog& log, const char* intro,
+    std::function<QString()> status,
+    std::function<void(std::function<void(bool ok)> done)> test
+){
+    QVBoxLayout* layout = nullptr;
+    QWidget* root = scrolling_page(parent, layout);
+    QWidget* page = static_cast<QScrollArea*>(root)->widget();
+
+    QLabel* now = label(page, "ppAssistantTitle", QString());
+    layout->addWidget(now);
+    layout->addWidget(label(page, "ppCardText", intro));
+
+    QHBoxLayout* row = new QHBoxLayout();
+    row->setSpacing(8);
+    QPushButton* run = button(page, "ppPrimary", "Test the connection");
+    QPushButton* copy = button(page, "ppSecondary", "Copy");
+    QPushButton* clear = button(page, "ppSecondary", "Clear");
+    row->addWidget(run);
+    row->addWidget(copy);
+    row->addWidget(clear);
+    row->addStretch(1);
+    layout->addLayout(row);
+    QLabel* verdict = label(page, "ppAssistantSmall", QString());
+    verdict->setVisible(false);
+    layout->addWidget(verdict);
+
+    QTextEdit* view = new QTextEdit(page);
+    view->setObjectName("ppDebugLog");
+    view->setReadOnly(true);
+    view->setLineWrapMode(QTextEdit::WidgetWidth);
+    view->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+    view->setMinimumHeight(320);
+    layout->addWidget(view, 1);
+
+    QPointer<QPushButton> run_ptr(run);
+    QPointer<QLabel> verdict_ptr(verdict);
+    QObject::connect(run, &QPushButton::clicked, page, [test, run_ptr, verdict_ptr](bool){
+        if (run_ptr){
+            run_ptr->setEnabled(false);
+        }
+        if (verdict_ptr){
+            verdict_ptr->setText(tr_ui("Testing..."));
+            verdict_ptr->setVisible(true);
+        }
+        //  (The panel may be put away before the test ends.)
+        test([run_ptr, verdict_ptr](bool passed){
+            if (run_ptr){
+                run_ptr->setEnabled(true);
+            }
+            if (verdict_ptr){
+                verdict_ptr->setText(passed
+                    ? tr_ui("The test passed: the connection works.")
+                    : tr_ui("The test failed: the red line in the list below says why and what to do."));
+            }
+        });
+    });
+    //  (The logs live as long as the program.)
+    Twitch::DebugLog* const log_ptr = &log;
+    QObject::connect(copy, &QPushButton::clicked, page, [log_ptr](bool){
+        QApplication::clipboard()->setText(QString::fromStdString(log_ptr->text()));
+    });
+    QObject::connect(clear, &QPushButton::clicked, page, [log_ptr](bool){
+        log_ptr->clear();
+    });
+
+    //  Drawn again when the log changes.
+    std::shared_ptr<uint64_t> shown = std::make_shared<uint64_t>(UINT64_MAX);
+    const auto refresh = [log_ptr, now, view, status, shown]{
+        now->setText(status());
+        const uint64_t version = log_ptr->version();
+        if (version == *shown){
+            return;
+        }
+        *shown = version;
+        QScrollBar* bar = view->verticalScrollBar();
+        const bool at_end = bar->value() >= bar->maximum() - 4;
+        QString html;
+        const std::vector<Twitch::DebugLine> lines = log_ptr->lines();
+        if (lines.empty()){
+            html = "<i>" + tr_ui("Nothing yet.").toHtmlEscaped() + "</i>";
+        }
+        for (const Twitch::DebugLine& line : lines){
+            QString text = QDateTime::fromMSecsSinceEpoch(line.time_ms).toString("HH:mm:ss") + "  " +
+                QString::fromStdString(line.text);
+            if (line.repeats > 1){
+                text += " (x" + QString::number(line.repeats) + ")";
+            }
+            html += line.problem
+                ? "<div style=\"color:#ff6b6b\">" + text.toHtmlEscaped() + "</div>"
+                : "<div>" + text.toHtmlEscaped() + "</div>";
+        }
+        view->setHtml(html);
+        if (at_end){
+            bar->setValue(bar->maximum());
+        }
+    };
+    refresh();
+    QTimer* timer = new QTimer(page);
+    timer->setInterval(500);
+    QObject::connect(timer, &QTimer::timeout, page, refresh);
+    timer->start();
+    on_language_changed(page, [refresh, shown]{
+        *shown = UINT64_MAX;
+        refresh();
+    });
+    return root;
+}
+
+//  The tabs "Settings" and "Debug".
+QWidget* with_debug_tab(QWidget* parent, QWidget* settings, QWidget* debug){
+    QTabWidget* tabs = new QTabWidget(parent);
+    tabs->setObjectName("ppStreamTabs");
+    tabs->setDocumentMode(true);
+    tabs->addTab(settings, "Settings");
+    tabs->addTab(debug, "Debug");
+    return tabs;
 }
 
 }
@@ -1144,7 +1902,25 @@ QWidget* make_obs_panel(QWidget* parent){
     QObject::connect(timer, &QTimer::timeout, page, refresh);
     timer->start();
     on_language_changed(page, refresh);
-    return root;
+
+    QWidget* debug = debug_page(parent, Twitch::obs_debug(),
+        "What happened with the connection to OBS, newest last. \"Test the connection\" connects once more, step by "
+        "step (the computer, the port, the WebSocket server, the password, where OBS streams to), and says at the "
+        "step that fails what to do about it. Copy puts the list on the clipboard, to send along with a question.",
+        []{
+            const Status& s = obs().status();
+            std::string host = obs_settings().HOST;
+            return tr_ui("Now: %1 (%2:%3)").arg(state_text(s.state))
+                .arg(QString::fromStdString(host.empty() ? std::string("127.0.0.1") : host))
+                .arg((uint16_t)obs_settings().PORT);
+        },
+        [](std::function<void(bool ok)> done){
+            //  (What the tab Settings has now, also when it was not put away yet.)
+            save_obs_settings();
+            (new ObsTest(std::move(done)))->start();
+        }
+    );
+    return with_debug_tab(parent, root, debug);
 }
 
 
@@ -1224,7 +2000,22 @@ QWidget* make_twitch_panel(QWidget* parent){
     QObject::connect(timer, &QTimer::timeout, page, refresh);
     timer->start();
     on_language_changed(page, refresh);
-    return root;
+
+    QWidget* debug = debug_page(parent, Twitch::twitch_debug(),
+        "What happened with Twitch's chat, newest last: the chat is read while a program with a Twitch stream runs, "
+        "and its login, the messages of Twitch (NOTICE) and lost connections come here. \"Test the connection\" "
+        "checks the token (whose it is, its scopes, how long it is valid), logs in to the chat and joins your "
+        "channel, without saying anything in it. Copy puts the list on the clipboard.",
+        []{
+            const QString channel = QString::fromStdString((std::string)Twitch::global_twitch_settings().CHANNEL).trimmed().toLower();
+            return channel.isEmpty() ? tr_ui("No channel set yet") : tr_ui("Channel: %1").arg(channel);
+        },
+        [](std::function<void(bool ok)> done){
+            Twitch::save_global_twitch_settings();
+            (new TwitchTest(std::move(done)))->start();
+        }
+    );
+    return with_debug_tab(parent, root, debug);
 }
 
 
