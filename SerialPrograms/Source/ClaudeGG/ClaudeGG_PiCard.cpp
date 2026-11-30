@@ -10,6 +10,7 @@
 #include <cmath>
 #include <memory>
 #include <QCheckBox>
+#include <QClipboard>
 #include <QComboBox>
 #include <QDesktopServices>
 #include <QDir>
@@ -18,6 +19,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QFormLayout>
+#include <QGuiApplication>
 #include <QHash>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -31,6 +33,7 @@
 #include <QPushButton>
 #include <QRandomGenerator>
 #include <QRegularExpression>
+#include <QScrollArea>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QStorageInfo>
@@ -216,6 +219,40 @@ QString firstboot_script(){
         "cd \"$H\" && sudo -u \"$U\" -H env CLAUDEGG_HIDE_TOKEN=1 bash \"$H/ClaudeGG/Mobile/agent/install-agent.sh\"\n"
         "echo \"== $(date) Claude GG: done ($?) ==\"\n"
     );
+}
+
+std::vector<ManualStep> manual_steps(const QString& hostname, const QString& user, const QString& token){
+    const QString login = user + "@" + hostname + ".local";
+    return {
+        {"On this computer: write Raspberry Pi OS Lite (64-bit) to the SD card with Raspberry Pi Imager. In its settings, set "
+         "the name %1, the user %2 with a password, your Wi-Fi and its country, and on the tab Services: Enable SSH with a "
+         "password. Imager is at this address:",
+         "https://www.raspberrypi.com/software/"},
+        {"Put the card in the Pi (no Wi-Fi: plug it into the router with a network cable) and switch it on. Wait about two "
+         "minutes, open PowerShell on this computer and log in to the Pi with this command. The first time, answer yes, then "
+         "type the password. Every next command is run on the Pi.",
+         "ssh " + login},
+        {"The Pi has no clock of its own, and with a wrong date GitHub refuses it. Turn on the network time and check that "
+         "'System clock synchronized' says yes (it says no: wait a minute and run it again).",
+         "sudo timedatectl set-ntp true; timedatectl"},
+        {"Fetch the newest lists of packages and install git.",
+         "sudo apt-get update && sudo apt-get install -y git"},
+        {"Download Claude GG to the Pi (a copy that is there already is updated).",
+         "if [ -d ~/ClaudeGG ]; then git -C ~/ClaudeGG pull --ff-only; else git clone --depth 1 https://github.com/MajorLOL/ClaudeGG ~/ClaudeGG; fi"},
+        {"Give the agent the token of Claude GG, so that only this Claude GG can use the phone. Keep this command to yourself.",
+         "install -d -m 700 ~/.claudegg-agent && (umask 077; echo " + token + " > ~/.claudegg-agent/token)"},
+        {"Install the agent: adb and ffmpeg, the agent as a service that starts by itself, and the models of the Pokemon GO "
+         "bot. This takes 5 to 15 minutes.",
+         "bash ~/ClaudeGG/Mobile/agent/install-agent.sh"},
+        {"Plug the phone into the Pi with USB debugging on. 'Allow USB debugging?' comes up on the phone: tick 'Always allow "
+         "from this computer' and tap Allow. Then check it: a line that ends in 'device' is a phone that works.",
+         "adb devices"},
+        {"Check that the agent runs: the line Active says 'active (running)'.",
+         "systemctl status claudegg-agent --no-pager"},
+        {"Done? Press 'The Pi is set up' below. Claude GG fills in the address %1.local and the token, and tests the "
+         "connection on the next page.",
+         ""},
+    };
 }
 
 QString new_token(){
@@ -540,6 +577,9 @@ public:
         setObjectName("pi-card-panel");
         setStyleSheet(QString(
             "QWidget#pi-card-panel{background: transparent;}"
+            "QScrollArea, QWidget#pi-card-manual{background: transparent; border: none;}"
+            "QLineEdit[readOnly=\"true\"]{background: rgba(0,0,0,90); border-color: rgba(255,255,255,50); font-family: Consolas, 'Courier New', monospace;}"
+            "QPushButton#pi-card-manual-done{background: #E8875B; color: black; border-color: #E8875B; font-weight: 600;}"
             "QLabel, QCheckBox{color: white; background: transparent;}"
             "QLineEdit, QComboBox{background: rgba(255,255,255,22); color: white; border: 2px solid rgba(255,255,255,80);"
             " border-radius: 10px; padding: 2px 10px;}"
@@ -556,6 +596,12 @@ public:
         layout->setContentsMargins(0, 0, 0, 0);
         QFormLayout* form = new QFormLayout();
         form->setLabelAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+        //  How the Pi is made ready: Claude GG writes the card (and the Pi does the rest itself), or the commands by hand.
+        m_mode = new QComboBox(this);
+        m_mode->setObjectName("pi-card-mode");
+        m_mode->addItem(tr_ui("Automatic: Claude GG writes the SD card"));
+        m_mode->addItem(tr_ui("By hand: I run the commands myself"));
+        form->addRow(tr_ui("How"), m_mode);
         m_hostname = add_field(form, tr_ui("Name of the Raspberry Pi"), "claudegg");
         m_user = add_field(form, tr_ui("User"), "claudegg");
         m_password = add_field(form, tr_ui("Password"), "");
@@ -573,6 +619,7 @@ public:
         QPushButton* refresh = new QPushButton(tr_ui("Look again"), this);
         disk_row->addWidget(refresh);
         form->addRow(tr_ui("SD card"), disk_row);
+        m_disk_row = disk_row;
         layout->addLayout(form);
 
         //  The Claude API key: said whether there is one, and given along only when it is ticked.
@@ -613,11 +660,33 @@ public:
         m_bar->hide();
         run_row->addWidget(m_bar, 1);
         layout->addLayout(run_row);
+        //  By hand: the steps, each with its command and a button that copies it, and "The Pi is set up".
+        m_manual_scroll = new QScrollArea(this);
+        m_manual_scroll->setWidgetResizable(true);
+        m_manual_scroll->setFrameShape(QFrame::NoFrame);
+        m_manual_scroll->viewport()->setAutoFillBackground(false);
+        m_manual = new QWidget();
+        m_manual->setObjectName("pi-card-manual");
+        m_manual->setAutoFillBackground(false);
+        m_manual_layout = new QVBoxLayout(m_manual);
+        m_manual_layout->setContentsMargins(0, 0, 12, 0);
+        m_manual_scroll->setWidget(m_manual);
+        layout->addWidget(m_manual_scroll, 1);
+        m_manual_done = new QPushButton(tr_ui("The Pi is set up"), this);
+        m_manual_done->setObjectName("pi-card-manual-done");
+        QHBoxLayout* done_row = new QHBoxLayout();
+        done_row->addWidget(m_manual_done);
+        done_row->addStretch(1);
+        layout->addLayout(done_row);
+
         m_status = new QLabel(this);
         m_status->setWordWrap(true);
         m_status->setTextInteractionFlags(Qt::TextSelectableByMouse);
         layout->addWidget(m_status);
-        layout->addStretch(1);
+        m_stretch = new QWidget(this);
+        m_stretch->setAttribute(Qt::WA_TransparentForMouseEvents);
+        layout->addWidget(m_stretch, 1);
+        m_form = form;
 
         connect(refresh, &QPushButton::clicked, this, [this]{ fill_disks(); });
         connect(m_only_settings, &QCheckBox::toggled, this, [this](bool on){ m_disks->setEnabled(!on); });
@@ -629,6 +698,15 @@ public:
         connect(&m_timer, &QTimer::timeout, this, [this]{ look_for_card(); });
         connect(&m_watch, &QTimer::timeout, this, [this]{ watch(); });
         fill_disks();
+        connect(m_manual_done, &QPushButton::clicked, this, [this]{ manual_done(); });
+        connect(m_hostname, &QLineEdit::textChanged, this, [this]{ fill_manual(); });
+        connect(m_user, &QLineEdit::textChanged, this, [this]{ fill_manual(); });
+        m_mode->setCurrentIndex(card_settings().value("manual").toBool() ? 1 : 0);
+        connect(m_mode, &QComboBox::currentIndexChanged, this, [this](int index){
+            card_settings().setValue("manual", index == 1);
+            show_mode();
+        });
+        show_mode();
     }
     ~Panel() override{
         m_timer.stop();
@@ -645,8 +723,102 @@ public:
     bool busy() const{
         return m_process != nullptr || m_download != nullptr || m_timer.isActive();
     }
+    bool manual() const{
+        return m_mode->currentIndex() == 1;
+    }
 
 private:
+    //  The card or the steps by hand: only what belongs to the one that is chosen is shown.
+    void show_mode(){
+        const bool by_hand = manual();
+        m_mode->setEnabled(!busy());
+        for (QWidget* field : {(QWidget*)m_password, (QWidget*)m_wifi, (QWidget*)m_wifi_password, (QWidget*)m_country, (QWidget*)m_key_field}){
+            if (field != nullptr){
+                m_form->setRowVisible(field, !by_hand);
+            }
+        }
+        m_form->setRowVisible(m_disk_row, !by_hand);
+        m_give_key->setVisible(!by_hand);
+        m_only_settings->setVisible(!by_hand);
+        m_run->setVisible(!by_hand);
+        m_bar->setVisible(!by_hand && busy());
+        m_manual_scroll->setVisible(by_hand);
+        m_manual_done->setVisible(by_hand);
+        m_stretch->setVisible(!by_hand);
+        say(QString());
+        if (by_hand){
+            fill_manual();
+        }
+    }
+    //  The token of the steps by hand: the one that is filled in already, or one made now that stays.
+    QString manual_token(){
+        if (m_token.trimmed().isEmpty()){
+            m_token = new_token();
+        }
+        return m_token.trimmed();
+    }
+    static QString with_names(QString text, const QString& hostname, const QString& user){
+        return text.replace("%1", hostname).replace("%2", user);
+    }
+    void fill_manual(){
+        if (!manual()){
+            return;
+        }
+        while (QLayoutItem* item = m_manual_layout->takeAt(0)){
+            if (QWidget* widget = item->widget()){
+                widget->deleteLater();
+            }
+            delete item;
+        }
+        const QString hostname = m_hostname->text().trimmed().toLower();
+        const QString user = m_user->text().trimmed();
+        int number = 1;
+        for (const ManualStep& step : manual_steps(hostname, user, manual_token())){
+            QLabel* text = new QLabel(QString::number(number++) + ".  " + with_names(tr_ui(step.text), hostname, user), m_manual);
+            text->setWordWrap(true);
+            text->setTextInteractionFlags(Qt::TextSelectableByMouse);
+            m_manual_layout->addWidget(text);
+            //  Shown now: a layout shows a new child only at the next turn of the event loop.
+            text->show();
+            if (step.command.isEmpty()){
+                continue;
+            }
+            QWidget* row = new QWidget(m_manual);
+            QHBoxLayout* row_layout = new QHBoxLayout(row);
+            row_layout->setContentsMargins(0, 0, 0, 8);
+            QLineEdit* command = new QLineEdit(step.command, row);
+            command->setReadOnly(true);
+            command->setCursorPosition(0);
+            row_layout->addWidget(command, 1);
+            QPushButton* copy = new QPushButton(tr_ui("Copy"), row);
+            copy->setObjectName("pi-card-copy");
+            const QString text_of_command = step.command;
+            connect(copy, &QPushButton::clicked, this, [this, text_of_command]{
+                QGuiApplication::clipboard()->setText(text_of_command);
+                say(tr_ui("Copied. Paste it in PowerShell with a right click, and press Enter."));
+            });
+            row_layout->addWidget(copy);
+            m_manual_layout->addWidget(row);
+            row->show();
+        }
+        m_manual_layout->addStretch(1);
+    }
+    void manual_done(){
+        Settings check;
+        check.hostname = m_hostname->text().trimmed().toLower();
+        check.user = m_user->text().trimmed();
+        check.password = "-";
+        check.token = manual_token();
+        const QString wrong = problem(check);
+        if (!wrong.isEmpty()){
+            say(tr_ui(wrong), true);
+            return;
+        }
+        if (m_done){
+            m_done(check.hostname + ".local", check.token);
+        }
+        say(tr_ui("The address and the token are filled in. On the next page, test the connection."));
+    }
     QLineEdit* add_field(QFormLayout* form, const QString& label, const QString& text){
         QLineEdit* field = new QLineEdit(text, this);
         form->addRow(label, field);
@@ -658,6 +830,7 @@ private:
     void set_busy(bool on){
         m_bar->setVisible(on);
         m_run->setEnabled(!on);
+        m_mode->setEnabled(!on);
         if (!on){
             m_watch.stop();
         }
@@ -1074,6 +1247,14 @@ private:
     QProgressBar* m_bar = nullptr;
     QLabel* m_status = nullptr;
     QPushButton* m_run = nullptr;
+    QComboBox* m_mode = nullptr;
+    QFormLayout* m_form = nullptr;
+    QLayout* m_disk_row = nullptr;
+    QScrollArea* m_manual_scroll = nullptr;
+    QWidget* m_manual = nullptr;
+    QVBoxLayout* m_manual_layout = nullptr;
+    QPushButton* m_manual_done = nullptr;
+    QWidget* m_stretch = nullptr;
     QString m_confirm;          //  the disk that "Yes, erase and write" is for (empty: Run asks first)
     QTimer m_confirm_timer;
     std::vector<Disk> m_disk_list;
@@ -1103,6 +1284,10 @@ QWidget* make_panel(QWidget* parent, const QString& token, const std::function<v
 bool panel_busy(const QWidget* panel){
     const Panel* card = dynamic_cast<const Panel*>(panel);
     return card != nullptr && card->busy();
+}
+bool panel_manual(const QWidget* panel){
+    const Panel* card = dynamic_cast<const Panel*>(panel);
+    return card != nullptr && card->manual();
 }
 
 
@@ -1237,6 +1422,25 @@ int run_checks(QStringList& report){
     check(imager_in("\"" + imager_folder + "/uninstall.exe\" /S") == want, "Imager is found from its uninstaller");
     check(imager_in(folder).isEmpty() && imager_in("").isEmpty(), "and not where it is not");
     QDir(folder).removeRecursively();
+
+    //  By hand: every step that has a command is one line, with the name, the user and the token where they belong.
+    {
+        const std::vector<ManualStep> steps = manual_steps("mypi", "dennis", good.token);
+        bool one_line_each = !steps.empty();
+        QString all;
+        for (const ManualStep& step : steps){
+            one_line_each = one_line_each && !step.text.isEmpty() && !step.command.contains('\n');
+            all += step.command + "\n";
+        }
+        check(one_line_each, "by hand: every step has a text and commands of one line");
+        check(all.contains("ssh dennis@mypi.local\n"), "by hand: the login has the user and the name");
+        check(all.contains("echo " + good.token + " > ~/.claudegg-agent/token"), "by hand: the token goes where the agent reads it");
+        check(all.contains("timedatectl") && all.contains("apt-get update") && all.contains("git clone --depth 1 https://github.com/MajorLOL/ClaudeGG ~/ClaudeGG")
+              && all.contains("bash ~/ClaudeGG/Mobile/agent/install-agent.sh") && all.contains("adb devices"),
+              "by hand: the clock, the packages, the download, the agent and the phone");
+        check(all.indexOf("timedatectl") < all.indexOf("git clone") && all.indexOf("/token") < all.indexOf("install-agent.sh"),
+              "by hand: the clock before the download, and the token before the agent");
+    }
     return failures;
 }
 

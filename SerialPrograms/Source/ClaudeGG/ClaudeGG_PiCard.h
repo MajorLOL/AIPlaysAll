@@ -20,6 +20,9 @@
  *       set up keeps working).  What it says is written to claudegg/install.log on the card;
  *  4. fills in "<name>.local" and the token on the page.
  *
+ *  "By hand" at the top of the window shows the same setup as commands to run on the Pi over SSH, one by one with a button that
+ *  copies each (manual_steps), after Raspberry Pi Imager has written the card; "The Pi is set up" then fills in the address and token.
+ *
  *  The Claude API key of Claude GG goes on the card only when it is ticked (one can be typed there when Claude GG has none, and is then
  *  kept in Claude GG too): the first start puts it in ~/.config/gamebot/anthropic_api_key for the chat with Claude of the bot.
  *
@@ -96,11 +99,21 @@ bool imager_progress(const QString& output, QString& step, int& percent);
 //  "about 3 min left", from the percent and how long the step has taken (empty: too early to say).
 QString time_left(int percent, double seconds);
 
+//  The Pi set up by hand, without a card that Claude GG writes: the steps in order, in English (the page translates them; %1 is
+//  the name of the Pi, %2 the user), each with the command to run, if it has one (empty: a step without a command).
+struct ManualStep{
+    QString text;
+    QString command;
+};
+std::vector<ManualStep> manual_steps(const QString& hostname, const QString& user, const QString& token);
+
 //  The fields, the drive and Run, as a widget for a page of the setup.  `token`: the token of the agent that is filled in already
 //  (empty: a new one is made).  `done` is called with the address and the token when the card is ready.
 QWidget* make_panel(QWidget* parent, const QString& token, const std::function<void(const QString& host, const QString& token)>& done);
 //  A card is being written (or the download, or the wait for the card): the page must not be left.
 bool panel_busy(const QWidget* panel);
+//  The panel shows the steps by hand (the choice "By hand" at its top), not the card.
+bool panel_manual(const QWidget* panel);
 
 //  The check of the files (no drive is touched): the lines of what went wrong; the number of them is returned.
 int run_checks(QStringList& report);
