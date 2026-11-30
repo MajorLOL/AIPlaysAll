@@ -48,6 +48,7 @@
 #include "ClaudeGG/ClaudeGG_About.h"
 #include "ClaudeGG/ClaudeGG_Watch.h"
 #include "ClaudeGG/ClaudeGG_ConsoleGuide.h"
+#include "ClaudeGG/ClaudeGG_Discord.h"
 #include "ClaudeGG/ClaudeGG_Obs.h"
 #include "ClaudeGG/ClaudeGG_Embed.h"
 #include "ClaudeGG/ClaudeGG_Home.h"
@@ -270,6 +271,8 @@ void MainWindow::open_start_panel(const QString& panel){
         show_window_panel(WindowPanel::OBS);
     }else if (panel == "twitch"){
         show_window_panel(WindowPanel::TWITCH);
+    }else if (panel == "discord"){
+        show_window_panel(WindowPanel::DISCORD);
     }else if (panel == "about"){
         show_window_panel(WindowPanel::ABOUT);
     }
@@ -558,6 +561,12 @@ void MainWindow::show_window_panel(WindowPanel panel){
         options.wide = true;
         options.own = true;
         m_panel->show_panel(ClaudeGG::tr_ui("Twitch stream"), ClaudeGG::Obs::make_twitch_panel(m_panel), options);
+        break;
+    case WindowPanel::DISCORD:
+        //  Made anew each time; its settings are written when it is put away.
+        options.wide = true;
+        options.own = true;
+        m_panel->show_panel(ClaudeGG::tr_ui("Discord"), ClaudeGG::Discord::make_discord_panel(m_panel), options);
         break;
     case WindowPanel::ABOUT:{
         //  The window of "About" as a widget of the panel; its connection for the check
@@ -1061,6 +1070,11 @@ void MainWindow::make_app_view(bool test){
         actions.twitch = [this]{
             show_window_panel(WindowPanel::TWITCH);
         };
+        actions.discord = [this]{
+            show_window_panel(WindowPanel::DISCORD);
+        };
+        //  The status in Discord and the messages of the stream (once).
+        ClaudeGG::Discord::start();
         actions.stream_state = []{
             using ClaudeGG::Obs::State;
             using Look = ClaudeGG::StreamButtonState::Look;
@@ -1105,13 +1119,14 @@ void MainWindow::make_app_view(bool test){
             case State::LIVE:
             case State::RECONNECTING:
                 if (ClaudeGG::Obs::obs_settings().ASK_BEFORE_STOP){
-                    const QMessageBox::StandardButton answer = QMessageBox::question(
+                    //  Asked in the panel of the window, not in a window of its own.
+                    ClaudeGG::confirm_in_panel(
                         this, ClaudeGG::tr_ui("Stop stream"),
-                        ClaudeGG::tr_ui("Stop the stream? It has been live for %1.").arg(ClaudeGG::Obs::duration_text(obs.status().live_ms))
+                        ClaudeGG::tr_ui("Stop the stream? It has been live for %1.").arg(ClaudeGG::Obs::duration_text(obs.status().live_ms)),
+                        ClaudeGG::tr_ui("Stop stream"),
+                        []{ ClaudeGG::Obs::obs().stop_stream(); }
                     );
-                    if (answer != QMessageBox::Yes){
-                        return;
-                    }
+                    return;
                 }
                 obs.stop_stream();
                 return;

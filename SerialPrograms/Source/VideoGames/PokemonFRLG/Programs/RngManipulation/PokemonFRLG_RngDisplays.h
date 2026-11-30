@@ -98,7 +98,7 @@ public:
     StringOption hits;
 };
 
-//  Claude GG: what to say when 5 searches in a row found no match. Beta
+//  AIPlaysAll: what to say when 5 searches in a row found no match. Beta
 //  testers' most common causes: a Seed Calibration far from 0 (left over from
 //  the old programs, where it meant something else), and the game's Button
 //  Mode or Sound not as the seeds assume.

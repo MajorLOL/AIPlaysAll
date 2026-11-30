@@ -1,5 +1,5 @@
 #!/bin/bash
-# Installs the Claude GG agent on a Raspberry Pi: the hands and eyes of an Android phone.
+# Installs the AIPlaysAll agent on a Raspberry Pi: the hands and eyes of an Android phone.
 # Run it from this folder on the Pi:   bash install-agent.sh
 # The phone is on the Pi's USB cable with USB debugging on (see README.md in this folder).
 # To update an agent that is installed already: git pull in the folder of the clone, then run this again
@@ -52,6 +52,8 @@ echo "== The agent =="
 mkdir -p "$TARGET"
 cp "$HERE/claudegg_agent.py" "$TARGET/"
 chmod 755 "$TARGET/claudegg_agent.py"
+#  Where this clone is: the agent updates itself from it when AIPlaysAll asks (POST /v1/update), no login on the Pi.
+( cd "$HERE/../.." && pwd ) > "$TARGET/source"
 if [ -n "${SCRCPY_FILE:-}" ]; then
   cp "$SCRCPY_FILE" "$TARGET/scrcpy-server"
   VIDEO_ARGS=" --video-source scrcpy --scrcpy-server $TARGET/scrcpy-server --scrcpy-version $SCRCPY_VERSION"
@@ -77,7 +79,7 @@ else
 fi
 
 echo "== Permission to start and stop the bot (for these three commands only) =="
-#  Claude GG starts the Pokemon GO bot (the service spin-stop) through this agent. The agent runs as
+#  AIPlaysAll starts the Pokemon GO bot (the service spin-stop) through this agent. The agent runs as
 #  you, so it needs sudo for exactly these three commands, without a password; nothing else.
 RULE="$USER ALL=(root) NOPASSWD: /usr/bin/systemctl start spin-stop, /usr/bin/systemctl stop spin-stop, /usr/bin/systemctl restart spin-stop"
 RULE_FILE="$(mktemp)"
@@ -93,7 +95,7 @@ rm -f "$RULE_FILE"
 echo "== The service (starts by itself, restarts when it stops) =="
 sudo tee /etc/systemd/system/claudegg-agent.service >/dev/null <<UNIT
 [Unit]
-Description=Claude GG agent (the hands and eyes of an Android phone)
+Description=AIPlaysAll agent (the hands and eyes of an Android phone)
 After=network-online.target
 Wants=network-online.target
 
@@ -121,11 +123,11 @@ adb devices
 echo "(A line with 'device' is a phone that works; 'unauthorized': accept the question on the phone.)"
 
 echo
-echo "== What to enter in Claude GG =="
+echo "== What to enter in AIPlaysAll =="
 echo "Address: $(hostname -I | awk '{print $1}')   Port: 8765"
 if [ -n "${CLAUDEGG_HIDE_TOKEN:-}" ]; then
-  # Run by the first start of a card that Claude GG prepared: this goes to install.log on the card,
-  # which any computer can read. Claude GG has the token already.
+  # Run by the first start of a card that AIPlaysAll prepared: this goes to install.log on the card,
+  # which any computer can read. AIPlaysAll has the token already.
   echo "Token:   (not shown here; on the Pi: python3 $TARGET/claudegg_agent.py --print-token)"
 else
   echo "Token:   $(python3 "$TARGET/claudegg_agent.py" --print-token)"
@@ -133,7 +135,7 @@ fi
 echo "Anyone who has the token can use the phone: keep it to yourself."
 
 echo
-echo "== The models of the Pokemon GO bot for Claude GG =="
-#  Claude GG fetches them from the agent; made once (a few minutes), after that this does nothing.  A failure does not
-#  stop the agent: Claude GG says that the models are missing, and this can be run again.
+echo "== The models of the Pokemon GO bot for AIPlaysAll =="
+#  AIPlaysAll fetches them from the agent; made once (a few minutes), after that this does nothing.  A failure does not
+#  stop the agent: AIPlaysAll says that the models are missing, and this can be run again.
 bash "$HERE/make-models.sh" || echo "The models could not be made (see above). Run again later:  bash $HERE/make-models.sh"

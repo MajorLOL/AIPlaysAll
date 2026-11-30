@@ -1,15 +1,15 @@
-/*  Claude GG Phone Feed: the picture of the phone (Raspberry Pi) for OBS
+/*  AIPlaysAll Phone Feed: the picture of the phone (Raspberry Pi) for OBS
  *
- *  Part of Claude GG, which is based on Pokemon Automation
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  A phone has no capture card: its picture comes from the agent on the
  *  Raspberry Pi (/v1/video of Mobile/agent, JPEG pictures). To stream it,
- *  OBS shows it as a "Browser" source, straight from Claude GG and without
+ *  OBS shows it as a "Browser" source, straight from AIPlaysAll and without
  *  a Window Capture, so the overlay of the Twitch stream stays on top of it
- *  and the window of Claude GG may be covered or small.
+ *  and the window of AIPlaysAll may be covered or small.
  *
- *  Claude GG passes the pictures of the agent on as they came (no second
+ *  AIPlaysAll passes the pictures of the agent on as they came (no second
  *  JPEG), on a small web server of its own:
  *
  *    - /phone        the page for the Browser source: the phone in the

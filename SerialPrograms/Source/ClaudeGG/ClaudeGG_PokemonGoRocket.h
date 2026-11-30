@@ -1,6 +1,6 @@
-/*  Claude GG Pokemon GO Rocket (Team GO Rocket at a PokéStop in the Pokémon GO bot: the way to the fight and back to the map)
+/*  AIPlaysAll Pokemon GO Rocket (Team GO Rocket at a PokéStop in the Pokémon GO bot: the way to the fight and back to the map)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  A port of what Mobile/gamebot.py does with a PokéStop of Team GO Rocket (issue #31), the part around the fight:

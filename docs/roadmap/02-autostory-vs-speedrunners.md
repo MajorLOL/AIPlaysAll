@@ -1,4 +1,4 @@
-Part of the [Claude GG roadmap](../../ROADMAP.md).
+Part of the [AIPlaysAll roadmap](../../ROADMAP.md).
 
 ## 2. Can the AutoStory match a speedrunner?
 

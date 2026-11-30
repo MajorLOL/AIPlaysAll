@@ -1,6 +1,6 @@
-/*  Claude GG Logo
+/*  AIPlaysAll Logo
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  The program's mark: four blue direction keys around a round black button
@@ -9,7 +9,7 @@
  *  bar up. The program's name is set beside or under it where there is room
  *  for it (the About window, the README), in the typeface of the headings.
  *  IconResource/claudegg.ico and claudegg-logo.png are the same drawing; it was
- *  designed for Claude GG by Claude (Claude Code), from no one else's pictures.
+ *  designed for AIPlaysAll by Claude (Claude Code), from no one else's pictures.
  *
  */
 

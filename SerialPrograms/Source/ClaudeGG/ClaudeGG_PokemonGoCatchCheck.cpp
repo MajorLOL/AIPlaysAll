@@ -1,6 +1,6 @@
-/*  Claude GG Pokemon GO Catch Check (the catch screen around the throw, played on the stories of the Python code)
+/*  AIPlaysAll Pokemon GO Catch Check (the catch screen around the throw, played on the stories of the Python code)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  The file of Mobile/tools/make_catch_golden.py holds little stories of do_encounter, wait_for_result, fast_catch_leave, tap_button, pick_berry

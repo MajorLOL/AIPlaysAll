@@ -144,7 +144,7 @@ void VideoSourceSelectorWidget::update_source_list(){
         m_session.save(option);
         m_sources.emplace_back(option.get_descriptor_from_cache(VideoSourceType::None));
         m_sources.emplace_back(option.get_descriptor_from_cache(VideoSourceType::StillImage));
-        //  Claude GG: the emulator mGBA (experimental).
+        //  AIPlaysAll: the emulator mGBA (experimental).
         if (MgbaLink::lab_opt_in()){
             m_sources.emplace_back(option.get_descriptor_from_cache(VideoSourceType::MgbaLink));
         }

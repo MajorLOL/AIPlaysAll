@@ -1,6 +1,6 @@
-/*  Claude GG Pokemon GO Lock Check (the lock screen and the dimmed game, played on the stories of the Python code)
+/*  AIPlaysAll Pokemon GO Lock Check (the lock screen and the dimmed game, played on the stories of the Python code)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  The file of Mobile/tools/make_lock_golden.py holds stories of what spin_stop.py does about the lock screen of the phone and the dimmed game: is_dimmed()

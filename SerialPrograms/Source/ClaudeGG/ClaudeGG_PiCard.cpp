@@ -1,6 +1,6 @@
-/*  Claude GG Pi Card (an SD card for the Raspberry Pi of a phone: Raspberry Pi OS, and the agent installs itself)
+/*  AIPlaysAll Pi Card (an SD card for the Raspberry Pi of a phone: Raspberry Pi OS, and the agent installs itself)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  See ClaudeGG_PiCard.h.
@@ -117,7 +117,7 @@ QString problem(const Settings& settings){
     }
     static const QRegularExpression KEY("^[A-Za-z0-9_-]{1,300}$");
     if (!settings.claude_key.isEmpty() && !KEY.match(settings.claude_key).hasMatch()){
-        return "The Claude API key of Claude GG cannot be put on the card.";
+        return "The Claude API key of AIPlaysAll cannot be put on the card.";
     }
     return QString();
 }
@@ -126,7 +126,7 @@ QString user_data(const Settings& settings){
     //  No password in here: firstboot.sh sets it from claudegg/settings, which it removes.
     return QString(
         "#cloud-config\n"
-        "# Written by Claude GG: the agent of the phone installs itself at the first start (claudegg/firstboot.sh).\n"
+        "# Written by AIPlaysAll: the agent of the phone installs itself at the first start (claudegg/firstboot.sh).\n"
         "hostname: %1\n"
         "manage_etc_hosts: true\n"
         "users:\n"
@@ -150,13 +150,13 @@ QString settings_file(const Settings& settings){
 QString firstboot_script(){
     return QString(
         "#!/bin/bash\n"
-        "# Claude GG: the first start of this Raspberry Pi (run once by cloud-init, as root).\n"
-        "# It sets the password, the Wi-Fi and SSH, and installs the agent of the phone (Mobile/agent of Claude GG).\n"
+        "# AIPlaysAll: the first start of this Raspberry Pi (run once by cloud-init, as root).\n"
+        "# It sets the password, the Wi-Fi and SSH, and installs the agent of the phone (Mobile/agent of AIPlaysAll).\n"
         "CARD=\"$(dirname \"$(readlink -f \"$0\")\")\"\n"
         "exec >>\"$CARD/install.log\" 2>&1\n"
-        "echo \"== $(date) Claude GG: first start ==\"\n"
+        "echo \"== $(date) AIPlaysAll: first start ==\"\n"
         "U=\"$(getent passwd 1000 | cut -d: -f1)\"\n"
-        "if [ -z \"$U\" ]; then echo \"There is no user: prepare the card again in Claude GG.\"; exit 1; fi\n"
+        "if [ -z \"$U\" ]; then echo \"There is no user: prepare the card again in AIPlaysAll.\"; exit 1; fi\n"
         "H=\"$(getent passwd \"$U\" | cut -d: -f6)\"\n"
         "G=\"$(id -gn \"$U\")\"\n"
         "PASSWORD=\"\"; WIFI=\"\"; WIFI_PASSWORD=\"\"; COUNTRY=\"\"; TOKEN=\"\"; CLAUDE_KEY=\"\"\n"
@@ -198,7 +198,7 @@ QString firstboot_script(){
         "  chmod 600 \"$H/.claudegg-agent/token\"\n"
         "fi\n"
         "if [ -n \"$CLAUDE_KEY\" ]; then\n"
-        "  # The Claude API key of Claude GG, for the chat with Claude of the bot on the Pi (Mobile/claude_chat.py).\n"
+        "  # The Claude API key of AIPlaysAll, for the chat with Claude of the bot on the Pi (Mobile/claude_chat.py).\n"
         "  sudo -u \"$U\" mkdir -p \"$H/.config/gamebot\" && chmod 700 \"$H/.config/gamebot\"\n"
         "  ( umask 077; printf '%s\\n' \"$CLAUDE_KEY\" > \"$H/.config/gamebot/anthropic_api_key\" )\n"
         "  chown \"$U:$G\" \"$H/.config/gamebot/anthropic_api_key\"\n"
@@ -210,14 +210,14 @@ QString firstboot_script(){
         "    sudo -u \"$U\" -H git clone --depth 1 https://github.com/MajorLOL/ClaudeGG \"$H/ClaudeGG\" && break\n"
         "    rm -rf \"$H/ClaudeGG\"; echo \"Download failed ($i of 5, $(date)): trying again in 30 seconds.\"; sleep 30\n"
         "  done\n"
-        "  [ -d \"$H/ClaudeGG\" ] || { echo \"Claude GG could not be downloaded. Is the date right? $(date)\"; exit 1; }\n"
+        "  [ -d \"$H/ClaudeGG\" ] || { echo \"AIPlaysAll could not be downloaded. Is the date right? $(date)\"; exit 1; }\n"
         "else\n"
         "  # The card was prepared again (only the settings): the newest agent and installer.\n"
-        "  sudo -u \"$U\" -H git -C \"$H/ClaudeGG\" pull --ff-only || echo \"Claude GG could not be updated: the one that is there is installed.\"\n"
+        "  sudo -u \"$U\" -H git -C \"$H/ClaudeGG\" pull --ff-only || echo \"AIPlaysAll could not be updated: the one that is there is installed.\"\n"
         "fi\n"
-        "# CLAUDEGG_HIDE_TOKEN: the token is not written in install.log, which is on the card (Claude GG has it already).\n"
+        "# CLAUDEGG_HIDE_TOKEN: the token is not written in install.log, which is on the card (AIPlaysAll has it already).\n"
         "cd \"$H\" && sudo -u \"$U\" -H env CLAUDEGG_HIDE_TOKEN=1 bash \"$H/ClaudeGG/Mobile/agent/install-agent.sh\"\n"
-        "echo \"== $(date) Claude GG: done ($?) ==\"\n"
+        "echo \"== $(date) AIPlaysAll: done ($?) ==\"\n"
     );
 }
 
@@ -237,9 +237,9 @@ std::vector<ManualStep> manual_steps(const QString& hostname, const QString& use
          "sudo timedatectl set-ntp true; timedatectl"},
         {"Fetch the newest lists of packages and install git.",
          "sudo apt-get update && sudo apt-get install -y git"},
-        {"Download Claude GG to the Pi (a copy that is there already is updated).",
+        {"Download AIPlaysAll to the Pi (a copy that is there already is updated).",
          "if [ -d ~/ClaudeGG ]; then git -C ~/ClaudeGG pull --ff-only; else git clone --depth 1 https://github.com/MajorLOL/ClaudeGG ~/ClaudeGG; fi"},
-        {"Give the agent the token of Claude GG, so that only this Claude GG can use the phone. Keep this command to yourself.",
+        {"Give the agent the token of AIPlaysAll, so that only this AIPlaysAll can use the phone. Keep this command to yourself.",
          "install -d -m 700 ~/.claudegg-agent && (umask 077; echo " + token + " > ~/.claudegg-agent/token)"},
         {"Install the agent: adb and ffmpeg, the agent as a service that starts by itself, and the models of the Pokemon GO "
          "bot. This takes 5 to 15 minutes.",
@@ -249,7 +249,7 @@ std::vector<ManualStep> manual_steps(const QString& hostname, const QString& use
          "adb devices"},
         {"Check that the agent runs: the line Active says 'active (running)'.",
          "systemctl status claudegg-agent --no-pager"},
-        {"Done? Press 'The Pi is set up' below. Claude GG fills in the address %1.local and the token, and tests the "
+        {"Done? Press 'The Pi is set up' below. AIPlaysAll fills in the address %1.local and the token, and tests the "
          "connection on the next page.",
          ""},
     };
@@ -442,7 +442,7 @@ void remember_imager(const QString& path){
 QString imager_script(const QString& imager, const QString& url, const QString& device, const QString& log){
     auto quote = [](const QString& text){ return "'" + QString(text).replace("'", "''") + "'"; };
     return QString(
-        "# Claude GG: Raspberry Pi Imager writes the SD card; what its console shows goes to a file every second.\r\n"
+        "# AIPlaysAll: Raspberry Pi Imager writes the SD card; what its console shows goes to a file every second.\r\n"
         "$log = %1\r\n"
         "try {\r\n"
         "  $p = Start-Process -FilePath %2 -ArgumentList '--cli', '--disable-eject', %3, %4 -NoNewWindow -PassThru -ErrorAction Stop\r\n"
@@ -476,10 +476,10 @@ QString imager_script(const QString& imager, const QString& url, const QString& 
         "}\r\n"
         "$p.WaitForExit()\r\n"
         "Save-Screen\r\n"
-        "# The exit code of Imager, for Claude GG: conhost, which this script runs in, does not pass it on.\r\n"
+        "# The exit code of Imager, for AIPlaysAll: conhost, which this script runs in, does not pass it on.\r\n"
         "Set-Content -Path ($log + '.exit') -Value $p.ExitCode -Encoding ASCII\r\n"
         "# The card comes back by itself: Windows looks at the disks again, and the boot partition (the first) gets a drive letter\r\n"
-        "# when it has none.  Claude GG then writes its settings there; without a letter it asks to take the card out and in.\r\n"
+        "# when it has none.  AIPlaysAll then writes its settings there; without a letter it asks to take the card out and in.\r\n"
         "if ($p.ExitCode -eq 0 -and %4 -match 'PhysicalDrive(\\d+)$') {\r\n"
         "  $n = [int]$Matches[1]\r\n"
         "  for ($i = 0; $i -lt 15; $i++) {\r\n"
@@ -508,21 +508,21 @@ QString claude_key(){
     if (Assistant::Service* service = Assistant::Service::instance()){
         return service->secrets().get(Assistant::Secret::CLAUDE_API_KEY).trimmed();
     }
-    const Assistant::SecretStore secrets(QString::fromStdString(SETTINGS_PATH()) + "ClaudeGG-Assistant-Keys.json");
+    const Assistant::SecretStore secrets(QString::fromStdString(SETTINGS_PATH()) + "AIPlaysAll-Assistant-Keys.json");
     return secrets.get(Assistant::Secret::CLAUDE_API_KEY).trimmed();
 }
 bool claude_key_unreadable(){
     if (Assistant::Service* service = Assistant::Service::instance()){
         return service->secrets().unreadable(Assistant::Secret::CLAUDE_API_KEY);
     }
-    const Assistant::SecretStore secrets(QString::fromStdString(SETTINGS_PATH()) + "ClaudeGG-Assistant-Keys.json");
+    const Assistant::SecretStore secrets(QString::fromStdString(SETTINGS_PATH()) + "AIPlaysAll-Assistant-Keys.json");
     return secrets.unreadable(Assistant::Secret::CLAUDE_API_KEY);
 }
 bool save_claude_key(const QString& key, QString& error){
     if (Assistant::Service* service = Assistant::Service::instance()){
         return service->secrets().set(Assistant::Secret::CLAUDE_API_KEY, key, error);
     }
-    Assistant::SecretStore secrets(QString::fromStdString(SETTINGS_PATH()) + "ClaudeGG-Assistant-Keys.json");
+    Assistant::SecretStore secrets(QString::fromStdString(SETTINGS_PATH()) + "AIPlaysAll-Assistant-Keys.json");
     return secrets.set(Assistant::Secret::CLAUDE_API_KEY, key, error);
 }
 
@@ -596,10 +596,10 @@ public:
         layout->setContentsMargins(0, 0, 0, 0);
         QFormLayout* form = new QFormLayout();
         form->setLabelAlignment(Qt::AlignLeft | Qt::AlignVCenter);
-        //  How the Pi is made ready: Claude GG writes the card (and the Pi does the rest itself), or the commands by hand.
+        //  How the Pi is made ready: AIPlaysAll writes the card (and the Pi does the rest itself), or the commands by hand.
         m_mode = new QComboBox(this);
         m_mode->setObjectName("pi-card-mode");
-        m_mode->addItem(tr_ui("Automatic: Claude GG writes the SD card"));
+        m_mode->addItem(tr_ui("Automatic: AIPlaysAll writes the SD card"));
         m_mode->addItem(tr_ui("By hand: I run the commands myself"));
         form->addRow(tr_ui("How"), m_mode);
         m_hostname = add_field(form, tr_ui("Name of the Raspberry Pi"), "claudegg");
@@ -625,10 +625,10 @@ public:
         //  The Claude API key: said whether there is one, and given along only when it is ticked.
         m_give_key = new QCheckBox(this);
         if (m_claude_key.isEmpty()){
-            //  None yet (or one that cannot be read here): it can be typed here, and Claude GG keeps it too.
+            //  None yet (or one that cannot be read here): it can be typed here, and AIPlaysAll keeps it too.
             m_give_key->setText(claude_key_unreadable()
-                ? tr_ui("A Claude API key is saved in Claude GG but cannot be read on this computer: type it here to give it to the Pi")
-                : tr_ui("No Claude API key is set in Claude GG yet: type one here to give it to the Pi (Claude GG keeps it too)"));
+                ? tr_ui("A Claude API key is saved in AIPlaysAll but cannot be read on this computer: type it here to give it to the Pi")
+                : tr_ui("No Claude API key is set in AIPlaysAll yet: type one here to give it to the Pi (AIPlaysAll keeps it too)"));
             m_give_key->setChecked(false);
             m_key_field = new QLineEdit(this);
             m_key_field->setEchoMode(QLineEdit::Password);
@@ -636,14 +636,14 @@ public:
             connect(m_key_field, &QLineEdit::textEdited, this, [this](const QString& text){
                 m_give_key->setChecked(!text.trimmed().isEmpty());
             });
-            //  Claude GG keeps a typed key at once (its Claude panel uses it too), also when the
+            //  AIPlaysAll keeps a typed key at once (its Claude panel uses it too), also when the
             //  card is not made now or the key is not given to the Pi.
             connect(m_key_field, &QLineEdit::editingFinished, this, [this]{
                 keep_typed_key();
             });
             form->addRow(tr_ui("Claude API key"), m_key_field);
         }else{
-            m_give_key->setText(tr_ui("Give the Claude API key of Claude GG to the Pi (for the chat with Claude of the bot there)"));
+            m_give_key->setText(tr_ui("Give the Claude API key of AIPlaysAll to the Pi (for the chat with Claude of the bot there)"));
             m_give_key->setChecked(true);
         }
         layout->addWidget(m_give_key);
@@ -937,7 +937,7 @@ private:
         return out;
     }
 
-    //  A key typed in the field: Claude GG keeps it as well (its Claude panel uses it too).
+    //  A key typed in the field: AIPlaysAll keeps it as well (its Claude panel uses it too).
     void keep_typed_key(){
         if (!m_claude_key.isEmpty() || m_key_field == nullptr){
             return;
@@ -951,10 +951,10 @@ private:
         if (save_claude_key(key, error)){
             m_claude_key = key;
             m_key_field->setEnabled(false);
-            m_give_key->setText(tr_ui("Give the Claude API key of Claude GG to the Pi (for the chat with Claude of the bot there)"));
-            say(tr_ui("The Claude API key is kept in Claude GG too: its Claude panel uses it."), false);
+            m_give_key->setText(tr_ui("Give the Claude API key of AIPlaysAll to the Pi (for the chat with Claude of the bot there)"));
+            say(tr_ui("The Claude API key is kept in AIPlaysAll too: its Claude panel uses it."), false);
         }else{
-            say(tr_ui("The Claude API key could not be kept in Claude GG; it is still put on the card.") + "\n" + error, true);
+            say(tr_ui("The Claude API key could not be kept in AIPlaysAll; it is still put on the card.") + "\n" + error, true);
         }
     }
 
@@ -980,7 +980,7 @@ private:
                 say(tr_ui("No SD card with Raspberry Pi OS was found. Put it in and try again."), true);
                 return;
             }
-            //  Only files of Claude GG are added: no question.
+            //  Only files of AIPlaysAll are added: no question.
             finish(cards.first());
             return;
         }
@@ -1007,7 +1007,7 @@ private:
             return;
         }
 #ifdef _WIN32
-        //  Not on this computer: Claude GG gets it and installs it itself (its own installer, without questions; Windows asks for the
+        //  Not on this computer: AIPlaysAll gets it and installs it itself (its own installer, without questions; Windows asks for the
         //  rights of an administrator), then writes the card.
         get_imager(disk);
 #else
@@ -1020,7 +1020,7 @@ private:
         set_busy(true);
         m_log.clear();
         m_output.clear();
-        begin_step(tr_ui("Raspberry Pi Imager is not on this computer: Claude GG downloads and installs it (Windows asks for permission)."));
+        begin_step(tr_ui("Raspberry Pi Imager is not on this computer: AIPlaysAll downloads and installs it (Windows asks for permission)."));
         QNetworkReply* reply = m_network.get(QNetworkRequest(QUrl(IMAGER_INSTALLER)));
         m_download = reply;
         connect(reply, &QNetworkReply::downloadProgress, this, [this](qint64 got, qint64 total){
@@ -1242,7 +1242,7 @@ private:
     QLineEdit* m_country = nullptr;
     QComboBox* m_disks = nullptr;
     QCheckBox* m_give_key = nullptr;
-    QLineEdit* m_key_field = nullptr;   //  only when Claude GG has no key: one typed here
+    QLineEdit* m_key_field = nullptr;   //  only when AIPlaysAll has no key: one typed here
     QCheckBox* m_only_settings = nullptr;
     QProgressBar* m_bar = nullptr;
     QLabel* m_status = nullptr;
