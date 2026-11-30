@@ -823,8 +823,6 @@ file(GLOB LIBRARY_SOURCES
     Source/CommonFramework/VideoPipeline/Sources/VideoSource_Null.h
     Source/CommonFramework/VideoPipeline/Sources/VideoSource_StillImage.cpp
     Source/CommonFramework/VideoPipeline/Sources/VideoSource_StillImage.h
-    Source/CommonFramework/Windows/ButtonDiagram.cpp
-    Source/CommonFramework/Windows/ButtonDiagram.h
     Source/CommonFramework/Windows/DpiScaler.cpp
     Source/CommonFramework/Windows/DpiScaler.h
     Source/CommonFramework/Windows/MainWindow.cpp

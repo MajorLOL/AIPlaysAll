@@ -11,7 +11,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 | `IconResource` | 3 | 6 | 0 |
 | `SerialPrograms (build files)` | 0 | 1 | 0 |
 | `SerialPrograms/Scripts` | 76 | 0 | 0 |
-| `SerialPrograms/Source/CommonFramework` | 2 | 41 | 0 |
+| `SerialPrograms/Source/CommonFramework` | 2 | 41 | 2 |
 | `SerialPrograms/Source/CommonTools` | 0 | 3 | 0 |
 | `SerialPrograms/Source/ComputerPrograms` | 0 | 2 | 0 |
 | `SerialPrograms/Source/Controllers` | 0 | 2 | 0 |
@@ -219,6 +219,8 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/UI/VideoSourceSelectorWidget.cpp`
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSession.cpp`
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSession.h`
+- D `SerialPrograms/Source/CommonFramework/Windows/ButtonDiagram.cpp`
+- D `SerialPrograms/Source/CommonFramework/Windows/ButtonDiagram.h`
 - M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp`
 - M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.h`
 
