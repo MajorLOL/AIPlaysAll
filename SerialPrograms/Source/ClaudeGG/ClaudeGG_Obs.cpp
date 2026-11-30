@@ -40,9 +40,11 @@
 #include "Common/Cpp/Logging/AbstractLogger.h"
 #include "Common/Qt/Options/ConfigWidget.h"
 #include "CommonFramework/GlobalAutoPaths.h"
+#include "CommonFramework/GlobalSettingsPanel.h"
 #include "CommonFramework/Logging/Logger.h"
 #include "ClaudeGG/Assistant/Assistant_Settings.h"
 #include "ClaudeGG_Language.h"
+#include "ClaudeGG_PhoneFeed.h"
 #include "ClaudeGG_TwitchOverlay.h"
 #include "ClaudeGG_TwitchStream.h"
 #include "ClaudeGG_Obs.h"
@@ -58,6 +60,8 @@ const char* const PASSWORD_FILE = "ClaudeGG-OBS-Password.json";
 const char* const WEBSOCKET_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 //  The name of the Browser source that "Add the overlay to OBS" makes.
 const char* const OVERLAY_SOURCE = "Claude GG overlay";
+//  The name of the Browser source with the picture of the phone.
+const char* const PHONE_SOURCE = "Claude GG phone";
 //  How long Start stream waits for an OBS that it opened.
 const int64_t OPEN_WAIT_MS = 60 * 1000;
 //  A message larger than this is not OBS.
@@ -141,6 +145,17 @@ ObsOption::ObsOption()
         LockMode::UNLOCK_WHILE_RUNNING,
         true
     )
+    , PHONE_IN_OBS(
+        "<b>Phone in OBS:</b><br>Start stream puts the picture of the phone on the Raspberry Pi in the scene, "
+        "when a phone is set up and the scene shows no capture card.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        true
+    )
+    , PHONE_PORT(
+        "<b>Port of the picture of the phone:</b>",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        PhoneFeed::PHONE_PORT_DEFAULT, 1, 65535
+    )
 {
     PA_ADD_OPTION(CONNECT);
     PA_ADD_OPTION(HOST);
@@ -148,6 +163,8 @@ ObsOption::ObsOption()
     PA_ADD_OPTION(OPEN_OBS);
     PA_ADD_OPTION(OBS_PATH);
     PA_ADD_OPTION(ASK_BEFORE_STOP);
+    PA_ADD_OPTION(PHONE_IN_OBS);
+    PA_ADD_OPTION(PHONE_PORT);
     PA_ADD_STATIC(TEXT);
 }
 
@@ -404,6 +421,11 @@ int run_obs_self_check(QString& log){
         debug.clear();
         check(debug.lines().empty() && debug.version() != version, "the tab Debug is cleared");
     }
+    //  The picture of the phone for OBS.
+    QString phone_log;
+    const int phone_failed = PhoneFeed::run_phone_feed_self_check(phone_log);
+    log += phone_log;
+    failed += phone_failed;
     return failed;
 }
 
@@ -505,6 +527,12 @@ void Connection::reconnect(){
     m_identified = false;
     m_upgraded = false;
     m_status.error.clear();
+    if (obs_settings().PHONE_IN_OBS){
+        QString error;
+        if (!ensure_phone_feed(error)){
+            note("The picture of the phone cannot be served: " + error, true);
+        }
+    }
     if (!obs_settings().CONNECT){
         m_start_when_ready_until = 0;
         set_state(State::OFF);
@@ -906,6 +934,18 @@ bool Connection::start_stream(){
         }
         global_logger_tagged().log("OBS: starting the stream.", COLOR_BLUE);
         set_state(State::STARTING);
+        //  The phone, when it is not in the scene yet (it comes in a moment
+        //  after the start; the stream does not wait for it).
+        if (obs_settings().PHONE_IN_OBS){
+            add_phone_source(true, [this](bool ok, bool added, const QString& text){
+                if (!ok || added){
+                    note(text, !ok);
+                }
+                if (added){
+                    global_logger_tagged().log("OBS: the phone was put in the scene.", COLOR_BLUE);
+                }
+            });
+        }
         request("StartStream");
         return true;
     }
@@ -985,6 +1025,142 @@ void Connection::add_browser_source(const QString& url, int width, int height, s
             };
         };
     };
+}
+
+void Connection::add_phone_source(bool automatic, std::function<void(bool ok, bool added, const QString& text)> done){
+    if (!connected()){
+        done(false, false, tr_ui("Not connected to OBS."));
+        return;
+    }
+    const bool phone = !QString::fromStdString(std::string(GlobalSettings::instance().MOBILE_HOST)).trimmed().isEmpty();
+    if (automatic && !phone){
+        done(true, false, tr_ui("No phone is set up: the phone is not put in OBS."));
+        return;
+    }
+    QString error;
+    if (!ensure_phone_feed(error)){
+        done(false, false, tr_ui("The picture of the phone cannot be served: %1").arg(error));
+        return;
+    }
+    const QString url = phone_url();
+    if (url.isEmpty()){
+        done(false, false, tr_ui("OBS is on another computer, and this computer has no address in its network (or no phone is set up)."));
+        return;
+    }
+    const QString scene_id = request("GetCurrentProgramScene");
+    m_waiting[scene_id] = [this, automatic, url, done](bool ok, const QString& comment, const QJsonObject& data){
+        if (!ok){
+            done(false, false, tr_ui("OBS did not say which scene is shown: %1").arg(comment));
+            return;
+        }
+        const QString scene = data.value("currentProgramSceneName").toString();
+        QJsonObject list;
+        list["sceneName"] = scene;
+        const QString list_id = request("GetSceneItemList", list);
+        m_waiting[list_id] = [this, automatic, url, scene, done](bool listed, const QString& why, const QJsonObject& items){
+            if (!listed){
+                done(false, false, tr_ui("OBS did not say what the scene \"%1\" shows: %2").arg(scene, why));
+                return;
+            }
+            int overlay_index = -1;
+            bool has_phone = false;
+            bool capture_card = false;
+            for (const QJsonValue& value : items.value("sceneItems").toArray()){
+                const QJsonObject item = value.toObject();
+                const QString name = item.value("sourceName").toString();
+                const QString kind = item.value("inputKind").toString();
+                if (name == PHONE_SOURCE){
+                    has_phone = true;
+                }
+                if (name == OVERLAY_SOURCE){
+                    overlay_index = item.value("sceneItemIndex").toInt(-1);
+                }
+                if (kind == "dshow_input" || kind == "av_capture_input" || kind == "av_capture_input_v2" ||
+                    kind == "v4l2_input" || kind == "macos-avcapture"
+                ){
+                    capture_card = true;
+                }
+            }
+            QJsonObject settings;
+            settings["url"] = url;
+            if (has_phone){
+                //  Where the user put it stays; only its address is set again.
+                QJsonObject update;
+                update["inputName"] = PHONE_SOURCE;
+                update["inputSettings"] = settings;
+                request("SetInputSettings", update);
+                done(true, false, tr_ui("The phone is in the scene \"%1\" already.").arg(scene));
+                return;
+            }
+            if (automatic && capture_card){
+                done(true, false, tr_ui("The scene \"%1\" shows a capture card: the phone is not put in it.").arg(scene));
+                return;
+            }
+            const QString video_id = request("GetVideoSettings");
+            m_waiting[video_id] = [this, settings, scene, overlay_index, done](bool got, const QString&, const QJsonObject& video) mutable{
+                const int width = got ? video.value("baseWidth").toInt(1920) : 1920;
+                const int height = got ? video.value("baseHeight").toInt(1080) : 1080;
+                settings["width"] = width > 0 ? width : 1920;
+                settings["height"] = height > 0 ? height : 1080;
+                //  Not shown: the page closes, and so does the stream of the Pi.
+                settings["shutdown"] = true;
+                settings["restart_when_active"] = true;
+                //  Under the overlay (OBS puts a new source on top).
+                const auto placed = [this, scene, overlay_index, done](const QJsonObject& answer){
+                    const QString text = tr_ui("Added the phone to the scene \"%1\" of OBS.").arg(scene);
+                    const int id = answer.value("sceneItemId").toInt(-1);
+                    if (overlay_index >= 0 && id >= 0){
+                        QJsonObject order;
+                        order["sceneName"] = scene;
+                        order["sceneItemId"] = id;
+                        order["sceneItemIndex"] = overlay_index;
+                        request("SetSceneItemIndex", order);
+                    }
+                    done(true, true, text);
+                };
+                QJsonObject create;
+                create["sceneName"] = scene;
+                create["inputName"] = PHONE_SOURCE;
+                create["inputKind"] = "browser_source";
+                create["inputSettings"] = settings;
+                create["sceneItemEnabled"] = true;
+                const QString create_id = request("CreateInput", create);
+                m_waiting[create_id] = [this, settings, scene, placed, done](bool created, const QString& reason, const QJsonObject& answer){
+                    if (created){
+                        placed(answer);
+                        return;
+                    }
+                    //  OBS has it already, in another scene: that one is put in this scene too.
+                    QJsonObject update;
+                    update["inputName"] = PHONE_SOURCE;
+                    update["inputSettings"] = settings;
+                    request("SetInputSettings", update);
+                    QJsonObject item;
+                    item["sceneName"] = scene;
+                    item["sourceName"] = PHONE_SOURCE;
+                    const QString item_id = request("CreateSceneItem", item);
+                    m_waiting[item_id] = [placed, reason, done](bool put, const QString& put_why, const QJsonObject& put_answer){
+                        if (put){
+                            placed(put_answer);
+                        }else{
+                            done(false, false, tr_ui("OBS did not add the phone: %1").arg(put_why.isEmpty() ? reason : put_why));
+                        }
+                    };
+                };
+            };
+        };
+    };
+}
+
+bool ensure_phone_feed(QString& error){
+    const std::string host = obs_settings().HOST;
+    const bool home_network = !host.empty() && host != "127.0.0.1" && host != "localhost" && host != "::1";
+    return PhoneFeed::server().ensure((uint16_t)obs_settings().PHONE_PORT, home_network, error);
+}
+
+QString phone_url(){
+    const std::string host = obs_settings().HOST;
+    return PhoneFeed::server().page_url(QString::fromStdString(host));
 }
 
 Connection& obs(){
@@ -1844,6 +2020,63 @@ QWidget* make_obs_panel(QWidget* parent){
         }
     });
 
+    //  The phone.
+    section(page, layout, "The phone (Raspberry Pi) in OBS");
+    layout->addWidget(label(page, "ppCardText",
+        "A phone has no capture card: Claude GG passes the picture of the Raspberry Pi on to OBS as a Browser "
+        "source, as big as the scene and under the overlay. No Window Capture: the window of Claude GG may be "
+        "covered. Start stream does this by itself (see Phone in OBS below). The phone gives no sound."
+    ));
+    QLabel* phone_address = label(page, "ppAssistantSmall", QString());
+    phone_address->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    layout->addWidget(phone_address);
+    QLabel* phone_state = label(page, "ppAssistantSmall", QString());
+    layout->addWidget(phone_state);
+    QHBoxLayout* phone_row = new QHBoxLayout();
+    phone_row->setSpacing(8);
+    QPushButton* add_phone = button(page, "ppSecondary", "Add the phone to OBS");
+    QPushButton* copy_phone = button(page, "ppSecondary", "Copy the address");
+    QPushButton* view_phone = button(page, "ppSecondary", "Open in the browser");
+    phone_row->addWidget(add_phone);
+    phone_row->addWidget(copy_phone);
+    phone_row->addWidget(view_phone);
+    phone_row->addStretch(1);
+    layout->addLayout(phone_row);
+    QLabel* phone_result = label(page, "ppAssistantSmall", QString());
+    phone_result->setVisible(false);
+    layout->addWidget(phone_result);
+
+    QPointer<QLabel> phone_result_ptr(phone_result);
+    const auto show_phone_result = [phone_result_ptr](const QString& text){
+        if (phone_result_ptr){
+            phone_result_ptr->setText(text);
+            phone_result_ptr->setVisible(true);
+        }
+    };
+    QObject::connect(add_phone, &QPushButton::clicked, page, [show_phone_result](bool){
+        obs().add_phone_source(false, [show_phone_result](bool, bool, const QString& text){
+            show_phone_result(text);
+        });
+    });
+    QObject::connect(copy_phone, &QPushButton::clicked, page, [show_phone_result](bool){
+        QString error;
+        if (!ensure_phone_feed(error)){
+            show_phone_result(tr_ui("The picture of the phone cannot be served: %1").arg(error));
+            return;
+        }
+        QApplication::clipboard()->setText(phone_url());
+        show_phone_result(tr_ui("Copied."));
+    });
+    QObject::connect(view_phone, &QPushButton::clicked, page, [show_phone_result](bool){
+        QString error;
+        if (!ensure_phone_feed(error)){
+            show_phone_result(tr_ui("The picture of the phone cannot be served: %1").arg(error));
+            return;
+        }
+        //  (The browser of this computer: always 127.0.0.1.)
+        QDesktopServices::openUrl(QUrl(PhoneFeed::server().page_url("127.0.0.1")));
+    });
+
     //  The settings.
     section(page, layout, "Settings");
     ConfigWidget* options = ConfigWidget::make_from_option(obs_settings(), page);
@@ -1859,7 +2092,7 @@ QWidget* make_obs_panel(QWidget* parent){
         });
     });
 
-    const auto refresh = [state, details, problem, start, open, password_state, address]{
+    const auto refresh = [state, details, problem, start, open, password_state, address, phone_address, phone_state]{
         const Status& s = obs().status();
         QString head = state_text(s.state);
         if (s.state == State::LIVE || s.state == State::RECONNECTING){
@@ -1895,6 +2128,16 @@ QWidget* make_obs_panel(QWidget* parent){
             ? tr_ui("No password is saved. (OBS asks for one unless \"Enable Authentication\" is off.)")
             : tr_ui("A password is saved, encrypted for your Windows account."));
         address->setText(overlay_url());
+        const QString phone = phone_url();
+        phone_address->setText(phone.isEmpty() ? tr_ui("OBS is on another computer, and this computer has no address in its network (or no phone is set up).") : phone);
+        PhoneFeed::Server& feed = PhoneFeed::server();
+        if (!feed.listening()){
+            phone_state->setText(tr_ui("Not served yet: Add the phone to OBS, or Start stream, starts it."));
+        }else if (feed.viewers() == 0){
+            phone_state->setText(tr_ui("Nobody looks at the phone now."));
+        }else{
+            phone_state->setText(tr_ui("OBS looks at the phone (%1): %2").arg(feed.viewers()).arg(feed.status_text()));
+        }
     };
     refresh();
     QTimer* timer = new QTimer(page);
