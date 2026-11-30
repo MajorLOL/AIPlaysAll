@@ -83,6 +83,8 @@ public:
         OUTPUT,
         BUTTONS,
         CONSOLES,   //  the guide of the consoles
+        OBS,        //  the stream in OBS (ClaudeGG_Obs.h)
+        TWITCH,     //  the settings of the Twitch stream
     };
     void show_window_panel(WindowPanel panel);
     WindowPanel window_panel() const{ return m_window_panel; }

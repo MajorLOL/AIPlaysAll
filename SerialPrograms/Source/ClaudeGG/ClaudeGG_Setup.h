@@ -374,6 +374,18 @@ struct AppVideo{
     }
 };
 
+//  What the button "Start stream" of the top bar shows.
+struct StreamButtonState{
+    enum class Look{
+        IDLE,       //  not live: a click starts the stream
+        BUSY,       //  starting, stopping, opening OBS
+        LIVE,
+        PROBLEM,    //  OBS does not answer, or wants its password: a click opens the panel OBS
+    };
+    Look look = Look::IDLE;
+    QString text;   //  in the language of the program ("Start stream", "Live 1:02:33")
+};
+
 //  What the main window does for the screens when they are its own screen.
 //  Every action may be empty: the button is drawn, and does nothing.
 struct AppActions{
@@ -404,6 +416,14 @@ struct AppActions{
     std::function<void()> output;       //  the output log
     std::function<void()> buttons;      //  the diagram of the buttons
     std::function<void()> consoles;     //  the guide of the consoles (ClaudeGG_ConsoleGuide.h)
+    //  The stream (ClaudeGG_Obs.h): the panels "OBS" and "Twitch", with their
+    //  logos in the top bar, and "Start stream", that shows how the stream
+    //  of OBS goes (stream_state) and starts or stops it (stream_pressed).
+    //  Empty: not drawn.
+    std::function<void()> obs;
+    std::function<void()> twitch;
+    std::function<StreamButtonState()> stream_state;
+    std::function<void()> stream_pressed;
     //  Claude's panel: shown or hidden (the window calls AppView::show_claude()).
     std::function<void(bool show)> claude;
     //  Its panel was made wider or narrower with the grip at its left edge:

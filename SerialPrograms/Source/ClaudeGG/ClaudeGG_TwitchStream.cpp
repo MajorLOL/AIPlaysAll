@@ -22,6 +22,8 @@
 #include <QString>
 #include "Common/Cpp/CancellableScope.h"
 #include "Common/Cpp/Color.h"
+#include "Common/Cpp/Json/JsonObject.h"
+#include "Common/Cpp/Json/JsonValue.h"
 #include "Common/Cpp/Logging/AbstractLogger.h"
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "ClaudeGG/Assistant/Assistant_Settings.h"
@@ -319,11 +321,8 @@ bool set_twitch_token(const std::string& token, std::string& error){
 
 TwitchStreamOption::TwitchStreamOption()
     : GroupOption(
-        "Twitch stream: the chat may deviate (experimental)",
-        LockMode::LOCK_WHILE_RUNNING,
-        GroupOption::EnableMode::DEFAULT_DISABLED,
-        false,
-        false
+        "Twitch stream",
+        LockMode::LOCK_WHILE_RUNNING
     )
     , TEXT(
         "<b>What it does:</b> while the program plays its own path, the chat of your Twitch channel can "
@@ -333,8 +332,8 @@ TwitchStreamOption::TwitchStreamOption()
         "to its path, which costs no tokens. You and your moderators can strike a proposal or end a deviation "
         "with <b>!no</b> (or <b>!nee</b>).<br>"
         "<b>What it needs:</b> your Claude API key in the panel \"Claude\" (each deviation is billed to you). "
-        "To answer in the chat: a token of your Twitch account (or of a second account for the answers), in "
-        "the panel \"Claude\" under \"Twitch stream\". Without a token the chat is only read.<br>"
+        "To answer in the chat: a token of your Twitch account (or of a second account for the answers), "
+        "above. Without a token the chat is only read.<br>"
         "<b>What is not allowed:</b> links, the words below, spam, and anything that is not about playing "
         "the game (the program, Claude, the chat, resetting, the HOME menu, releasing or trading, buying). "
         "Claude only gets the game's buttons, and may not save."
@@ -472,6 +471,77 @@ TwitchStreamOption::TwitchStreamOption()
     PA_ADD_OPTION(MAX_COST);
     PA_ADD_OPTION(OVERLAY_PORT);
 }
+
+namespace{
+
+const char* const TWITCH_SETTINGS_FILE = "ClaudeGG-Twitch.json";
+
+std::string twitch_settings_path(){
+    return SETTINGS_PATH() + TWITCH_SETTINGS_FILE;
+}
+//  The file was there when the settings were read: nothing is taken from a
+//  program's own settings any more.
+bool& twitch_settings_from_file(){
+    static bool from_file = false;
+    return from_file;
+}
+
+}
+
+TwitchStreamOption& global_twitch_settings(){
+    static TwitchStreamOption* settings = []{
+        TwitchStreamOption* option = new TwitchStreamOption();
+        const QString path = QString::fromStdString(twitch_settings_path());
+        if (QFileInfo::exists(path)){
+            twitch_settings_from_file() = true;
+            try{
+                option->load_json(load_json_file(twitch_settings_path()));
+            }catch (...){}
+        }
+        return option;
+    }();
+    return *settings;
+}
+
+void save_global_twitch_settings(){
+    try{
+        QDir().mkpath(QString::fromStdString(SETTINGS_PATH()));
+        global_twitch_settings().to_json().dump(twitch_settings_path());
+        twitch_settings_from_file() = true;
+    }catch (...){}
+}
+
+
+TwitchStreamSwitch::TwitchStreamSwitch()
+    : GroupOption(
+        "Twitch stream: the chat may deviate (experimental)",
+        LockMode::LOCK_WHILE_RUNNING,
+        GroupOption::EnableMode::DEFAULT_DISABLED,
+        false,
+        false
+    )
+    , TEXT(
+        "The chat of your Twitch channel proposes detours with <b>!detour</b> and votes; Claude plays the "
+        "winner, then the program goes back to its path. Everything of the stream is set with the button "
+        "<b>Twitch</b> at the top of the window: the channel, the vote, the chaos coins, the token and the "
+        "overlay for OBS. <b>Start stream</b> there starts OBS's stream."
+    )
+{
+    PA_ADD_STATIC(TEXT);
+}
+
+void TwitchStreamSwitch::load_json(const JsonValue& json){
+    GroupOption::load_json(json);
+    //  The settings of before, in the program: taken once.
+    const JsonObject* obj = json.to_object();
+    TwitchStreamOption& global = global_twitch_settings();
+    if (obj == nullptr || obj->get_value("CHANNEL") == nullptr || twitch_settings_from_file()){
+        return;
+    }
+    global.load_json(json);
+    save_global_twitch_settings();
+}
+
 
 PollRules TwitchStreamOption::poll_rules() const{
     PollRules rules;

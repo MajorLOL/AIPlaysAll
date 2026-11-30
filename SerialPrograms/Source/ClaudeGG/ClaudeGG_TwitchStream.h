@@ -72,7 +72,9 @@ bool set_twitch_token(const std::string& token, std::string& error);
 extern const char* const TWITCH_TOKEN_HELP_URL;
 
 
-//  What a program with an auto play shows.
+//  The settings of the stream: one for the program, in the panel "Twitch" of
+//  the top bar (ClaudeGG_Obs.h), kept in ClaudeGG-Twitch.json in the settings
+//  folder.
 class TwitchStreamOption : public GroupOption{
 public:
     TwitchStreamOption();
@@ -101,6 +103,22 @@ public:
     FloatingPointOption MAX_COST;
     //  The overlay for OBS (ClaudeGG_TwitchOverlay.h). 0: none.
     SimpleIntegerOption<uint16_t> OVERLAY_PORT;
+};
+//  The one of the program, read from its file at the first call.
+TwitchStreamOption& global_twitch_settings();
+//  Writes it to its file.
+void save_global_twitch_settings();
+
+
+//  What a program with an auto play shows: on or off, and where the settings
+//  are. (Before 30 November 2026 the settings were in the program itself: the
+//  first time, they are taken from there into global_twitch_settings().)
+class TwitchStreamSwitch : public GroupOption{
+public:
+    TwitchStreamSwitch();
+    virtual void load_json(const JsonValue& json) override;
+
+    StaticTextOption TEXT;
 };
 
 
