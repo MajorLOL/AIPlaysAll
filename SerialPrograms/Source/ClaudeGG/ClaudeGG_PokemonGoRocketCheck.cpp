@@ -1,6 +1,6 @@
-/*  Claude GG Pokemon GO Rocket Check (the way through a fight of Team GO Rocket, played on the stories of the Python code)
+/*  AIPlaysAll Pokemon GO Rocket Check (the way through a fight of Team GO Rocket, played on the stories of the Python code)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  The file of Mobile/tools/make_rocket_golden.py holds little stories of what gamebot.py does between the first speech bubble of Team GO Rocket and the map

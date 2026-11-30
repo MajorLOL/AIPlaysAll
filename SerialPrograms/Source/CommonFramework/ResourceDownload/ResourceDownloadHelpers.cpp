@@ -224,7 +224,7 @@ const std::vector<DownloadedResourceMetadata>& remote_resource_download_list(){
 DownloadedResourceMetadata get_remote_resource_metadata_from_resource_slug(const std::string& target_resource_slug){
     Logger& logger = global_logger_tagged();
 
-    //  A resource that Claude GG hosts itself: the list in the package has all
+    //  A resource that AIPlaysAll hosts itself: the list in the package has all
     //  there is to know (and the SHA-256 that the download is checked with).
     if (all_resource_names().contains(target_resource_slug)){
         DownloadedResourceMetadata local = get_expected_resource_metadata_from_resource_slug(target_resource_slug);
@@ -291,7 +291,7 @@ std::string resource_download_failed_message(const std::string& resource_slug, c
         size = " (" + std::to_string((metadata.size_compressed_bytes + 500000) / 1000000) + " MB)";
         url = metadata.url;
     }
-    std::string message = "Claude GG could not download " + what + size + ".";
+    std::string message = "AIPlaysAll could not download " + what + size + ".";
     if (!reason.empty()){
         message += "\n\nWhat went wrong: " + reason;
     }

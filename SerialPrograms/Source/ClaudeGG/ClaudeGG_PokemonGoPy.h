@@ -1,6 +1,6 @@
-/*  Claude GG Pokemon GO Py (what Python does with texts and numbers, for the ports of gamebot.py)
+/*  AIPlaysAll Pokemon GO Py (what Python does with texts and numbers, for the ports of gamebot.py)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  gamebot.py writes log lines with f-strings and reads what the text readers give with str.strip(), int() and float(); an error of
