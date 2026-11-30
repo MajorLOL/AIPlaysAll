@@ -3064,18 +3064,6 @@
  "logged in.": "angemeldet.",
  "something answers at %1.": "etwas antwortet auf %1.",
  "the token is of the account %1 (scopes: %2).": "das Token gehört dem Konto %1 (Scopes: %2).",
-<<<<<<< HEAD
- "The chat is in followers-only mode (%1 minutes): a viewer who just followed cannot vote at first.": "Der Chat ist im Follower-Modus (%1 Minuten): Wer gerade erst folgt, kann zunächst nicht abstimmen.",
- "The chat is in emote-only mode: nobody can vote with !1 or propose with !detour. Turn it off.": "Der Chat ist im Emote-Modus: Niemand kann mit !1 abstimmen oder mit !detour etwas vorschlagen. Schalte ihn aus.",
- "The chat is in subscribers-only mode: only subscribers can vote.": "Der Chat ist im Abonnenten-Modus: Nur Abonnenten können abstimmen.",
- "Slow mode is on: %1 seconds between two lines of a viewer.": "Der langsame Modus ist an: %1 Sekunden zwischen zwei Zeilen eines Zuschauers.",
- "the account %1 is the streamer or a moderator in this chat: its answers get through, also in followers-only mode.": "das Konto %1 ist der Streamer oder ein Moderator in diesem Chat: Seine Antworten kommen durch, auch im Follower-Modus.",
- "The account %1 is no moderator in #%2: in followers-only or slow mode Twitch may drop its answers. Type /mod %1 in your chat.": "Das Konto %1 ist kein Moderator in #%2: Im Follower- oder langsamen Modus kann Twitch seine Antworten verwerfen. Tippe /mod %1 in deinen Chat.",
- "Chat test: reads your chat for 10 minutes as a program with a Twitch stream does, without a game. Type !help, !detour <idea> and !1 in your chat (or let a friend do it) and watch this list and the overlay. A winner only runs its clock, for at most a minute. Nothing is pressed on a console.": "Chattest: liest deinen Chat 10 Minuten lang wie ein Programm mit Twitch-Stream, ohne Spiel. Tippe !help, !detour <Idee> und !1 in deinen Chat (oder lass es einen Freund tun) und sieh dir diese Liste und das Overlay an. Ein Gewinner lässt nur seine Uhr laufen, höchstens eine Minute. Auf keiner Konsole wird etwas gedrückt.",
- "Start the chat test": "Chattest starten",
- "Stop the chat test": "Chattest beenden",
- "The chat test runs: %1 s left.": "Der Chattest läuft: noch %1 s."
-=======
  "<b>Phone in OBS:</b><br>Start stream puts the picture of the phone on the Raspberry Pi in the scene, when a phone is set up and the scene shows no capture card.": "<b>Handy in OBS:</b><br>Start stream legt das Bild des Handys am Raspberry Pi in die Szene, wenn ein Handy eingerichtet ist und die Szene keine Capture Card zeigt.",
  "<b>Port of the picture of the phone:</b>": "<b>Port des Handybildes:</b>",
  "The phone (Raspberry Pi) in OBS": "Das Handy (Raspberry Pi) in OBS",
@@ -3098,6 +3086,15 @@
  "No phone is set up in Claude GG (the Raspberry Pi in the setup).": "In Claude GG ist kein Handy eingerichtet (der Raspberry Pi im Setup).",
  "Waiting for the phone...": "Warte auf das Handy...",
  "Waiting for the phone: %1": "Warte auf das Handy: %1",
- "The phone is shown.": "Das Handy wird gezeigt."
->>>>>>> origin/main
+ "The phone is shown.": "Das Handy wird gezeigt.",
+ "The chat is in followers-only mode (%1 minutes): a viewer who just followed cannot vote at first.": "Der Chat ist im Follower-Modus (%1 Minuten): Wer gerade erst folgt, kann zunächst nicht abstimmen.",
+ "The chat is in emote-only mode: nobody can vote with !1 or propose with !detour. Turn it off.": "Der Chat ist im Emote-Modus: Niemand kann mit !1 abstimmen oder mit !detour etwas vorschlagen. Schalte ihn aus.",
+ "The chat is in subscribers-only mode: only subscribers can vote.": "Der Chat ist im Abonnenten-Modus: Nur Abonnenten können abstimmen.",
+ "Slow mode is on: %1 seconds between two lines of a viewer.": "Der langsame Modus ist an: %1 Sekunden zwischen zwei Zeilen eines Zuschauers.",
+ "the account %1 is the streamer or a moderator in this chat: its answers get through, also in followers-only mode.": "das Konto %1 ist der Streamer oder ein Moderator in diesem Chat: Seine Antworten kommen durch, auch im Follower-Modus.",
+ "The account %1 is no moderator in #%2: in followers-only or slow mode Twitch may drop its answers. Type /mod %1 in your chat.": "Das Konto %1 ist kein Moderator in #%2: Im Follower- oder langsamen Modus kann Twitch seine Antworten verwerfen. Tippe /mod %1 in deinen Chat.",
+ "Chat test: reads your chat for 10 minutes as a program with a Twitch stream does, without a game. Type !help, !detour <idea> and !1 in your chat (or let a friend do it) and watch this list and the overlay. A winner only runs its clock, for at most a minute. Nothing is pressed on a console.": "Chattest: liest deinen Chat 10 Minuten lang wie ein Programm mit Twitch-Stream, ohne Spiel. Tippe !help, !detour <Idee> und !1 in deinen Chat (oder lass es einen Freund tun) und sieh dir diese Liste und das Overlay an. Ein Gewinner lässt nur seine Uhr laufen, höchstens eine Minute. Auf keiner Konsole wird etwas gedrückt.",
+ "Start the chat test": "Chattest starten",
+ "Stop the chat test": "Chattest beenden",
+ "The chat test runs: %1 s left.": "Der Chattest läuft: noch %1 s."
 }
