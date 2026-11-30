@@ -173,7 +173,7 @@ class AgentTest(unittest.TestCase):
             self.assertEqual(status, 200)
             self.assertEqual(body["version"], agent.VERSION)
             for feature in ("tap_kind", "app", "bot_file", "touch", "app_list", "heat", "power", "display", "models"):
-                self.assertIn(feature, body["features"], "Claude GG asks for %s before it plays itself" % feature)
+                self.assertIn(feature, body["features"], "AIPlaysAll asks for %s before it plays itself" % feature)
 
     def test_the_models_are_given_whole_or_not_at_all(self):
         self.assertEqual(self.json("GET", "/v1/models"), (200, {"folder": "", "files": []}), "no models yet")

@@ -297,7 +297,7 @@ CaptureAdvice capture_advice(const QString& description, const std::vector<Captu
             append(text, both(card.note));
         }
     }else{
-        append(text, both("%1: not one of the cards ClaudeGG knows by name; it works like any other video input.", {description}));
+        append(text, both("%1: not one of the cards AIPlaysAll knows by name; it works like any other video input.", {description}));
     }
     if (advice.chosen.width > 0){
         append(text, both("Without a choice under the video it takes %1p at %2 fps (%3).", {

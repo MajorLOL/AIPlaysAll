@@ -1,6 +1,6 @@
-/*  Claude GG Pi Card (an SD card for the Raspberry Pi of a phone: Raspberry Pi OS, and the agent installs itself)
+/*  AIPlaysAll Pi Card (an SD card for the Raspberry Pi of a phone: Raspberry Pi OS, and the agent installs itself)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  The window "Prepare an SD card" of the page of the Raspberry Pi in the setup: the name of the Pi, its user and password, the
@@ -15,16 +15,16 @@
  *     - user-data: the cloud-init file that Raspberry Pi OS 13 (Trixie) reads at its first start, with the name of the Pi and the user
  *       (no password in it), and one command: claudegg/firstboot.sh;
  *     - claudegg/settings: the password, the Wi-Fi and the token of the agent, one per line.  firstboot.sh reads it and removes it;
- *     - claudegg/firstboot.sh: sets the password, the Wi-Fi and SSH, waits for the network, clones Claude GG and runs
- *       Mobile/agent/install-agent.sh as the user, with the token that Claude GG made or already had (so the connection that was
+ *     - claudegg/firstboot.sh: sets the password, the Wi-Fi and SSH, waits for the network, clones AIPlaysAll and runs
+ *       Mobile/agent/install-agent.sh as the user, with the token that AIPlaysAll made or already had (so the connection that was
  *       set up keeps working).  What it says is written to claudegg/install.log on the card;
  *  4. fills in "<name>.local" and the token on the page.
  *
  *  "By hand" at the top of the window shows the same setup as commands to run on the Pi over SSH, one by one with a button that
  *  copies each (manual_steps), after Raspberry Pi Imager has written the card; "The Pi is set up" then fills in the address and token.
  *
- *  The Claude API key of Claude GG goes on the card only when it is ticked (one can be typed there when Claude GG has none, and is then
- *  kept in Claude GG too): the first start puts it in ~/.config/gamebot/anthropic_api_key for the chat with Claude of the bot.
+ *  The Claude API key of AIPlaysAll goes on the card only when it is ticked (one can be typed there when AIPlaysAll has none, and is then
+ *  kept in AIPlaysAll too): the first start puts it in ~/.config/gamebot/anthropic_api_key for the chat with Claude of the bot.
  *
  *  Experimental: not tried on a real Raspberry Pi or SD card yet.
  *
@@ -53,7 +53,7 @@ struct Settings{
     QString wifi_password;
     QString country = "NL";     //  of the Wi-Fi (two letters)
     QString token;              //  of the agent (at least 16 characters)
-    QString claude_key;         //  the Claude API key of Claude GG for the bot on the Pi (empty: none is put on the card)
+    QString claude_key;         //  the Claude API key of AIPlaysAll for the bot on the Pi (empty: none is put on the card)
 };
 
 //  What is wrong with the settings, in English (empty: nothing).
@@ -90,7 +90,7 @@ QString imager_script(const QString& imager, const QString& url, const QString& 
 QString claude_key();
 //  A key is saved, but cannot be read here (another Windows account or computer).
 bool claude_key_unreadable();
-//  Keeps a key in Claude GG, as its Claude panel does.  False and `error` when it could not be written.
+//  Keeps a key in AIPlaysAll, as its Claude panel does.  False and `error` when it could not be written.
 bool save_claude_key(const QString& key, QString& error);
 
 //  What Raspberry Pi Imager's command line says of itself, read from what it wrote last ("Writing: [====>   ] 45 %"): the step
@@ -99,7 +99,7 @@ bool imager_progress(const QString& output, QString& step, int& percent);
 //  "about 3 min left", from the percent and how long the step has taken (empty: too early to say).
 QString time_left(int percent, double seconds);
 
-//  The Pi set up by hand, without a card that Claude GG writes: the steps in order, in English (the page translates them; %1 is
+//  The Pi set up by hand, without a card that AIPlaysAll writes: the steps in order, in English (the page translates them; %1 is
 //  the name of the Pi, %2 the user), each with the command to run, if it has one (empty: a step without a command).
 struct ManualStep{
     QString text;

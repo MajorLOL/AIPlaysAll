@@ -1,6 +1,6 @@
-/*  Claude GG Pokemon GO Daily Check (the daily run, played on the stories of the Python code)
+/*  AIPlaysAll Pokemon GO Daily Check (the daily run, played on the stories of the Python code)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  The file of Mobile/tools/make_daily_golden.py holds stories of what gamebot.py does in the daily run: daily_cycle() called again and again as the loop of the

@@ -1,6 +1,6 @@
-/*  Claude GG Pokemon GO Daily (the daily run of the Pokémon GO bot: the start time of the day, the apps one after the other, the time of the run)
+/*  AIPlaysAll Pokemon GO Daily (the daily run of the Pokémon GO bot: the start time of the day, the apps one after the other, the time of the run)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  A port of what Mobile/gamebot.py does in the daily run (issue #31):

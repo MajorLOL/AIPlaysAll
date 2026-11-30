@@ -1,6 +1,6 @@
-/*  Claude GG Pokemon GO Layout (is the game drawn the way the bot expects?)
+/*  AIPlaysAll Pokemon GO Layout (is the game drawn the way the bot expects?)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  See ClaudeGG_PokemonGoLayout.h.  What the Python code does is followed line by line, down to the order of the questions that it asks.

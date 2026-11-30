@@ -17,9 +17,9 @@ namespace{
 
 Service* g_instance = nullptr;
 
-const char* const KEYS_FILE = "ClaudeGG-Assistant-Keys.json";
-const char* const SETTINGS_FILE = "ClaudeGG-Assistant.json";
-const char* const SPENDING_FILE = "ClaudeGG-Assistant-Spending.json";
+const char* const KEYS_FILE = "AIPlaysAll-Assistant-Keys.json";
+const char* const SETTINGS_FILE = "AIPlaysAll-Assistant.json";
+const char* const SPENDING_FILE = "AIPlaysAll-Assistant-Spending.json";
 
 }
 

@@ -1,6 +1,6 @@
-/*  Claude GG Pokemon GO Vision (the screen of a GO Battle League fight, read from the picture)
+/*  AIPlaysAll Pokemon GO Vision (the screen of a GO Battle League fight, read from the picture)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  See the header.  The Python code is the reference: every function here is

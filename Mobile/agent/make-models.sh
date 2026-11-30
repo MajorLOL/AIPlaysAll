@@ -1,6 +1,6 @@
 #!/bin/bash
-# Makes the models of the Pokemon GO bot for Claude GG on this Raspberry Pi: the networks of RegiBot (MIT
-# license) as ONNX files, which Claude GG on the computer runs. The agent gives them to Claude GG
+# Makes the models of the Pokemon GO bot for AIPlaysAll on this Raspberry Pi: the networks of RegiBot (MIT
+# license) as ONNX files, which AIPlaysAll on the computer runs. The agent gives them to AIPlaysAll
 # (GET /v1/models), so nobody has to copy them by hand. install-agent.sh runs this; it does nothing when the
 # models are there already. It takes a few minutes the first time (the tools come from piwheels).
 #     bash make-models.sh            (from this folder of the clone)
@@ -44,7 +44,7 @@ LIST
 
 echo "== The tools to convert them (only for this; in $WORK/venv) =="
 [ -x "$WORK/venv/bin/python" ] || python3 -m venv "$WORK/venv" || { sudo apt-get install -y python3-venv && python3 -m venv "$WORK/venv"; }
-#  The versions of the build of Claude GG; ai-edge-litert and flatbuffers read the encounter network (without them
+#  The versions of the build of AIPlaysAll; ai-edge-litert and flatbuffers read the encounter network (without them
 #  the conversion stops after the anchors).
 "$WORK/venv/bin/pip" install --disable-pip-version-check --quiet numpy tflite==2.18.0 tflite2onnx==0.4.1 onnx==1.23.2 ai-edge-litert flatbuffers
 
@@ -54,4 +54,4 @@ rm -rf "$WORK/onnx"
 complete "$WORK/onnx" || { echo "Not every model was made: see the lines above."; exit 1; }
 mkdir -p "$TARGET"
 for f in $FILES; do cp "$WORK/onnx/$f" "$TARGET/$f.new" && mv "$TARGET/$f.new" "$TARGET/$f"; done
-echo "The models are in $TARGET: Claude GG fetches them from the agent when a program needs them."
+echo "The models are in $TARGET: AIPlaysAll fetches them from the agent when a program needs them."

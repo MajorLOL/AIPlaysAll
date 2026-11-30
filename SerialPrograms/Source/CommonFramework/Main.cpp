@@ -283,13 +283,13 @@ int run_program(int argc, char *argv[]){
         );
     }
 
-    //  Read program settings from json file: ClaudeGG-Settings.json (named
-    //  after the program; SerialPrograms-Settings.json before build 98, whose
-    //  settings are taken over at the first start under the new name).
-    if (settings_taken_over_from_old_name()){
+    //  Read program settings from json file: AIPlaysAll-Settings.json (named
+    //  after the program; ClaudeGG-Settings.json or SerialPrograms-Settings.json
+    //  before, whose settings are taken over at the first start under the new name).
+    if (!settings_taken_over_from().empty()){
         logger.log(
-            std::string("Settings: taken over from ") + ClaudeGG::OLD_SETTINGS_FILE_NAME +
-            " (the program was called SerialPrograms before). The old file is still there.",
+            "Settings: taken over from " + settings_taken_over_from() +
+            " (the file of an older build, when the program had another name). The old file is still there.",
             COLOR_BLUE
         );
     }
