@@ -1546,6 +1546,8 @@ file(GLOB LIBRARY_SOURCES
     Source/ClaudeGG/ClaudeGG_Intro.h
     Source/ClaudeGG/ClaudeGG_Macro.cpp
     Source/ClaudeGG/ClaudeGG_Macro.h
+    Source/ClaudeGG/ClaudeGG_MemoryWatch.cpp
+    Source/ClaudeGG/ClaudeGG_MemoryWatch.h
     Source/ClaudeGG/ClaudeGG_SplatoonPost.cpp
     Source/ClaudeGG/ClaudeGG_SplatoonPost.h
     Source/ClaudeGG/ClaudeGG_Tableturf.cpp
