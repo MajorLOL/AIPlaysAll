@@ -3192,7 +3192,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     std::unique_ptr<ClaudeGG::Twitch::Stream> twitch;
     if (TWITCH.enabled()){
         twitch = std::make_unique<ClaudeGG::Twitch::Stream>(
-            env.logger(), TWITCH,
+            env.logger(), ClaudeGG::Twitch::global_twitch_settings(),
             std::string(GAME_VERSION == GameVersion::LEAFGREEN ? "Pokemon LeafGreen" : "Pokemon FireRed") + ": AutoStory"
         );
         //  The shiny alarm: the chat decides whether a shiny is caught.
@@ -3441,7 +3441,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             if (twitch && twitch->waiting() && current_segment <= last &&
                 resume_segment == current_segment && resume_step == 0 && current_step == 0
             ){
-                const ChatDeviationResult deviation = play_chat_deviation(env, context, *twitch, TWITCH);
+                const ChatDeviationResult deviation = play_chat_deviation(env, context, *twitch, ClaudeGG::Twitch::global_twitch_settings());
                 if (deviation.played){
                     twitch->record(deviation.reached, deviation.timed_out, deviation.stopped);
                 }
@@ -3795,7 +3795,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                     reset_to_save();
                     const ClaudeGG::Twitch::Choice tip = twitch->rescue_vote(where, context);
                     const ChatDeviationResult rescue = play_chat_deviation(
-                        env, context, *twitch, TWITCH,
+                        env, context, *twitch, ClaudeGG::Twitch::global_twitch_settings(),
                         [&](int64_t limit_ms){
                             return ClaudeGG::Twitch::rescue_goal(where, path, tip, limit_ms);
                         }

@@ -8,6 +8,7 @@
 #include <utility>
 //#include <QStatusBar>
 #include <QApplication>
+#include <QMessageBox>
 #include <QDateTime>
 #include <QFile>
 #include <QFileInfo>
@@ -47,6 +48,7 @@
 #include "ClaudeGG/ClaudeGG_About.h"
 #include "ClaudeGG/ClaudeGG_Watch.h"
 #include "ClaudeGG/ClaudeGG_ConsoleGuide.h"
+#include "ClaudeGG/ClaudeGG_Obs.h"
 #include "ClaudeGG/ClaudeGG_Embed.h"
 #include "ClaudeGG/ClaudeGG_Home.h"
 #include "ClaudeGG/ClaudeGG_Instances.h"
@@ -264,6 +266,10 @@ void MainWindow::open_start_panel(const QString& panel){
         show_window_panel(WindowPanel::BUTTONS);
     }else if (panel == "consoles"){
         show_window_panel(WindowPanel::CONSOLES);
+    }else if (panel == "obs"){
+        show_window_panel(WindowPanel::OBS);
+    }else if (panel == "twitch"){
+        show_window_panel(WindowPanel::TWITCH);
     }else if (panel == "about"){
         show_window_panel(WindowPanel::ABOUT);
     }
@@ -542,6 +548,17 @@ void MainWindow::show_window_panel(WindowPanel panel){
         m_panel->show_panel(ClaudeGG::tr_ui("Consoles"), guide, options);
         break;
     }
+    case WindowPanel::OBS:
+        //  Made anew each time; its settings are written when it is put away.
+        options.wide = true;
+        options.own = true;
+        m_panel->show_panel(ClaudeGG::tr_ui("OBS Studio"), ClaudeGG::Obs::make_obs_panel(m_panel), options);
+        break;
+    case WindowPanel::TWITCH:
+        options.wide = true;
+        options.own = true;
+        m_panel->show_panel(ClaudeGG::tr_ui("Twitch stream"), ClaudeGG::Obs::make_twitch_panel(m_panel), options);
+        break;
     case WindowPanel::ABOUT:{
         //  The window of "About" as a widget of the panel; its connection for the check
         //  for updates lives as long as it does.
@@ -1035,6 +1052,88 @@ void MainWindow::make_app_view(bool test){
     actions.consoles = [this]{
         show_window_panel(WindowPanel::CONSOLES);
     };
+    //  The stream: OBS, Twitch and "Start stream" (ClaudeGG_Obs.h). Not in a
+    //  run of the tests: the connection to OBS is made at the first look.
+    if (!test && !ClaudeGG::is_test_run()){
+        actions.obs = [this]{
+            show_window_panel(WindowPanel::OBS);
+        };
+        actions.twitch = [this]{
+            show_window_panel(WindowPanel::TWITCH);
+        };
+        actions.stream_state = []{
+            using ClaudeGG::Obs::State;
+            using Look = ClaudeGG::StreamButtonState::Look;
+            const ClaudeGG::Obs::Status& status = ClaudeGG::Obs::obs().status();
+            ClaudeGG::StreamButtonState out;
+            switch (status.state){
+            case State::LIVE:
+                out.look = Look::LIVE;
+                out.text = ClaudeGG::tr_ui("Live %1").arg(ClaudeGG::Obs::duration_text(status.live_ms));
+                break;
+            case State::RECONNECTING:
+            case State::STARTING:
+            case State::STOPPING:
+            case State::OPENING_OBS:
+            case State::CONNECTING:
+                out.look = Look::BUSY;
+                out.text = ClaudeGG::Obs::state_text(status.state);
+                break;
+            case State::NO_PASSWORD:
+            case State::WRONG_PASSWORD:
+                out.look = Look::PROBLEM;
+                out.text = ClaudeGG::tr_ui("OBS: password");
+                break;
+            case State::OFF:
+            case State::NO_OBS:
+            case State::READY:
+                out.look = status.error.isEmpty() ? Look::IDLE : Look::PROBLEM;
+                out.text = ClaudeGG::tr_ui("Start stream");
+                break;
+            }
+            return out;
+        };
+        actions.stream_pressed = [this]{
+            using ClaudeGG::Obs::State;
+            ClaudeGG::Obs::Connection& obs = ClaudeGG::Obs::obs();
+            switch (obs.status().state){
+            case State::LIVE:
+            case State::RECONNECTING:
+                if (ClaudeGG::Obs::obs_settings().ASK_BEFORE_STOP){
+                    const QMessageBox::StandardButton answer = QMessageBox::question(
+                        this, ClaudeGG::tr_ui("Stop stream"),
+                        ClaudeGG::tr_ui("Stop the stream? It has been live for %1.").arg(ClaudeGG::Obs::duration_text(obs.status().live_ms))
+                    );
+                    if (answer != QMessageBox::Yes){
+                        return;
+                    }
+                }
+                obs.stop_stream();
+                return;
+            case State::STARTING:
+            case State::STOPPING:
+            case State::OPENING_OBS:
+            case State::CONNECTING:
+                return;
+            case State::READY:
+                if (!obs.start_stream()){
+                    show_window_panel(WindowPanel::OBS);
+                }
+                return;
+            case State::OFF:
+            case State::NO_PASSWORD:
+            case State::WRONG_PASSWORD:
+                //  Something to set first: the panel says what.
+                show_window_panel(WindowPanel::OBS);
+                return;
+            case State::NO_OBS:
+                if (!obs.start_stream()){
+                    show_window_panel(WindowPanel::OBS);
+                }
+                return;
+            }
+        };
+    }
     //  The tour of the screen, once: a file in the settings folder says it was seen.
     {
         const QString seen = QString::fromStdString(SETTINGS_PATH()) + "tour-seen.txt";

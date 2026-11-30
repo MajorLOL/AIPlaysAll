@@ -83,6 +83,7 @@
 #include "Common/Cpp/Json/JsonValue.h"
 #include "Common/Cpp/Options/StringOption.h"
 #include "ClaudeGG_ConsoleGuide.h"
+#include "ClaudeGG_Obs.h"
 #include "ClaudeGG_Embed.h"
 #include "ClaudeGG_Firmware.h"
 #include "ClaudeGG_Language.h"
@@ -1188,6 +1189,7 @@ private:
     //  A button, a row ... of the page: or one of the buttons along the top.
     void dispatch(const QString& id);
     void paint_app_menu(QPainter& painter);
+    void paint_stream_menu(QPainter& painter, double right);
     void paint_overview_button(QPainter& painter);
     void paint_close_button(QPainter& painter);
     void report_presence();
@@ -13523,6 +13525,165 @@ void Canvas::paint_app_menu(QPainter& painter){
         draw_button(*this, painter, entry.id, text, right - width, 8, ButtonKind::LINK, 1.0);
         right -= width + 14;
     }
+    paint_stream_menu(painter, right);
+}
+
+namespace{
+
+//  A logo like OBS Studio's, drawn here (no file of OBS): a disc with three
+//  lines of the ground that swirl around its middle.
+void draw_obs_logo(QPainter& painter, const QRectF& box, const QColor& color, const QColor& ground){
+    const QPointF c = box.center();
+    const double r = std::min(box.width(), box.height()) / 2.0;
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(color);
+    painter.drawEllipse(c, r, r);
+    painter.save();
+    QPainterPath clip;
+    clip.addEllipse(c, r - 0.8, r - 0.8);
+    painter.setClipPath(clip);
+    painter.setPen(QPen(ground, std::max(1.2, r * 0.10), Qt::SolidLine, Qt::FlatCap));
+    painter.setBrush(Qt::NoBrush);
+    for (int k = 0; k < 3; k++){
+        //  Half a circle around each of three parts, from the rim to the middle.
+        const double degrees = -90.0 + 120.0 * k;
+        const double angle = degrees * 3.14159265358979 / 180.0;
+        const QPointF part(c.x() + std::cos(angle) * r * 0.42, c.y() + std::sin(angle) * r * 0.42);
+        const double pr = r * 0.42;
+        painter.drawArc(QRectF(part.x() - pr, part.y() - pr, 2 * pr, 2 * pr), (int)((180.0 - degrees) * 16), 200 * 16);
+    }
+    painter.restore();
+}
+
+//  A logo like Twitch's, drawn here: a speech bubble with a cut corner and
+//  two eyes.
+void draw_twitch_logo(QPainter& painter, const QRectF& box, const QColor& color, const QColor& inside){
+    //  In a box of 1 x 1.17, as the logo is.
+    const double h = box.height();
+    const double w = h / 1.166;
+    const double x0 = box.center().x() - w / 2;
+    const double y0 = box.top();
+    const auto at = [&](double x, double y){
+        return QPointF(x0 + x * w, y0 + y * h);
+    };
+    QPainterPath outer;
+    outer.moveTo(at(0.209, 0));
+    outer.lineTo(at(1, 0));
+    outer.lineTo(at(1, 0.50));
+    outer.lineTo(at(0.625, 0.82));
+    outer.lineTo(at(0.459, 0.82));
+    outer.lineTo(at(0.25, 1));
+    outer.lineTo(at(0.25, 0.82));
+    outer.lineTo(at(0, 0.82));
+    outer.lineTo(at(0, 0.179));
+    outer.closeSubpath();
+    QPainterPath hole;
+    hole.moveTo(at(0.25, 0.071));
+    hole.lineTo(at(0.916, 0.071));
+    hole.lineTo(at(0.916, 0.464));
+    hole.lineTo(at(0.75, 0.606));
+    hole.lineTo(at(0.583, 0.606));
+    hole.lineTo(at(0.417, 0.748));
+    hole.lineTo(at(0.417, 0.606));
+    hole.lineTo(at(0.25, 0.606));
+    hole.closeSubpath();
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(color);
+    painter.drawPath(outer.subtracted(hole));
+    painter.setBrush(inside);
+    painter.drawPath(hole);
+    painter.setBrush(color);
+    painter.drawRect(QRectF(at(0.50, 0.214), at(0.583, 0.428)));
+    painter.drawRect(QRectF(at(0.708, 0.214), at(0.792, 0.428)));
+}
+
+const QColor TWITCH_PURPLE(145, 70, 255);
+const QColor LIVE_RED(235, 64, 64);
+
+}
+
+//  The stream, left of the buttons along the top: "Start stream" with how
+//  it goes, and the logos of OBS and Twitch (their panels). Only in the main
+//  window's screen, where the window gives them.
+void Canvas::paint_stream_menu(QPainter& painter, double right){
+    if (!m_app_mode){
+        return;
+    }
+    constexpr double ICON = 30;
+    constexpr double CY = 30;
+    if (m_app.twitch){
+        const QRectF hit(right - ICON - 10, CY - 22, ICON + 10, 44);
+        const bool hover = hovered("app:twitch");
+        draw_twitch_logo(
+            painter, QRectF(hit.center().x() - ICON / 2, CY - ICON / 2 - 1, ICON, ICON),
+            with_alpha(hover ? TWITCH_PURPLE.lighter(125) : TWITCH_PURPLE, 1.0), white(hover ? 1.0 : 0.85)
+        );
+        if (focused("app:twitch")){
+            panel(painter, hit.adjusted(-4, -2, 4, 2), 12, QColor(), with_alpha(YELLOW, 0.9), 2.4);
+        }
+        add_hit("app:twitch", hit);
+        right = hit.left() - 10;
+    }
+    if (m_app.obs){
+        const QRectF hit(right - ICON - 10, CY - 22, ICON + 10, 44);
+        const bool hover = hovered("app:obs");
+        draw_obs_logo(
+            painter, QRectF(hit.center().x() - ICON / 2, CY - ICON / 2, ICON, ICON),
+            white(hover ? 0.95 : 0.62), QColor(0, 0, 0)
+        );
+        if (focused("app:obs")){
+            panel(painter, hit.adjusted(-4, -2, 4, 2), 12, QColor(), with_alpha(YELLOW, 0.9), 2.4);
+        }
+        add_hit("app:obs", hit);
+        right = hit.left() - 14;
+    }
+    if (m_app.stream_state && m_app.stream_pressed){
+        const StreamButtonState state = m_app.stream_state();
+        const QFont font = ui_font(21, 600);
+        const double width = text_width(font, state.text) + 56;
+        const QRectF rect(right - width, CY - 19, width, 38);
+        const bool hover = hovered("app:stream");
+        static QElapsedTimer since;
+        if (!since.isValid()){
+            since.start();
+        }
+        const double pulse = 0.5 + 0.5 * std::sin((double)since.elapsed() / 1000.0 * 4.0);
+        const QPointF dot(rect.left() + 22, CY);
+        switch (state.look){
+        case StreamButtonState::Look::LIVE:
+            panel(painter, rect, 19, with_alpha(hover ? LIVE_RED.lighter(112) : LIVE_RED, 1.0));
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(white(0.55 + 0.45 * pulse));
+            painter.drawEllipse(dot, 6, 6);
+            draw_text_cy(painter, state.text, rect.left() + 38, CY + 1, font, white(1.0));
+            break;
+        case StreamButtonState::Look::BUSY:
+            panel(painter, rect, 19, white(hover ? 0.10 : 0.04), white(0.45), 1.6);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(with_alpha(LIVE_RED, 0.35 + 0.5 * pulse));
+            painter.drawEllipse(dot, 6, 6);
+            draw_text_cy(painter, state.text, rect.left() + 38, CY + 1, font, white(0.85));
+            break;
+        case StreamButtonState::Look::PROBLEM:
+            panel(painter, rect, 19, white(hover ? 0.08 : 0.0), with_alpha(ORANGE, hover ? 0.9 : 0.6), 1.6);
+            painter.setPen(QPen(with_alpha(ORANGE, 0.9), 2.0));
+            painter.setBrush(Qt::NoBrush);
+            painter.drawEllipse(dot, 5.5, 5.5);
+            draw_text_cy(painter, state.text, rect.left() + 38, CY + 1, font, with_alpha(ORANGE, hover ? 1.0 : 0.85));
+            break;
+        case StreamButtonState::Look::IDLE:
+            panel(painter, rect, 19, white(hover ? 0.10 : 0.0), white(hover ? 0.6 : 0.32), 1.6);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(with_alpha(LIVE_RED, hover ? 1.0 : 0.8));
+            painter.drawEllipse(dot, 6, 6);
+            draw_text_cy(painter, state.text, rect.left() + 38, CY + 1, font, white(hover ? 0.95 : 0.7));
+            break;
+        }
+        if (focused("app:stream")){
+            panel(painter, rect.adjusted(-6, -6, 6, 6), 25, QColor(), with_alpha(YELLOW, 0.9), 2.4);
+        }
+        add_hit("app:stream", rect);
+    }
 }
 
 bool Canvas::app_activate(const QString& id){
@@ -13561,6 +13722,18 @@ bool Canvas::app_activate(const QString& id){
     }else if (id == "app:about"){
         if (m_app.about){
             m_app.about();
+        }
+    }else if (id == "app:obs"){
+        if (m_app.obs){
+            m_app.obs();
+        }
+    }else if (id == "app:twitch"){
+        if (m_app.twitch){
+            m_app.twitch();
+        }
+    }else if (id == "app:stream"){
+        if (m_app.stream_pressed){
+            m_app.stream_pressed();
         }
     }else{
         return false;
@@ -16864,6 +17037,68 @@ int run_setup_test(QApplication& application, const QString& folder){
         options.wait(0.2);
         checker.check(options.finished() && options.result().program == "Push Joy Sticks", "Enter starts the program that is picked");
         checker.check(g_test_options.saved == saved_before + 1, "after what was changed was kept");
+    }
+
+    //  ---- the stream in the top bar: OBS, Twitch and Start stream (ClaudeGG_Obs.h)
+    {
+        int obs = 0;
+        int twitch = 0;
+        int pressed = 0;
+        StreamButtonState state;
+        state.text = "Start stream";
+        AppActions actions;
+        actions.open_program = [](int, const QString&){ return false; };
+        actions.close_program = []{ return true; };
+        actions.settings = []{};
+        actions.about = []{};
+        actions.output = []{};
+        actions.buttons = []{};
+        actions.consoles = []{};
+        actions.claude = [](bool){};
+        actions.obs = [&]{ obs++; };
+        actions.twitch = [&]{ twitch++; };
+        actions.stream_state = [&]{ return state; };
+        actions.stream_pressed = [&]{ pressed++; };
+        SetupRequest request_stream;
+        request_stream.games = test_games();
+        request_stream.programs = test_programs();
+        Canvas stream(request_stream, true, nullptr, &actions);
+        stream.resize(1920, 1080);
+        stream.set_app_folder(app);
+        stream.start(nullptr);
+        stream.show();
+        stream.wait(2.5);
+        checker.check(stream.has_hit("app:obs") && stream.has_hit("app:twitch") && stream.has_hit("app:stream") && stream.has_hit("app:settings"),
+            "the top bar has the logos of OBS and Twitch, and Start stream");
+        stream.click("app:obs");
+        stream.click("app:twitch");
+        stream.click("app:stream");
+        checker.check(obs == 1 && twitch == 1 && pressed == 1, "each opens its own panel, or starts the stream");
+        save(stream, folder, "setup-stream-top-bar");
+        state.look = StreamButtonState::Look::LIVE;
+        state.text = "Live 1:02:33";
+        stream.wait(0.2);
+        save(stream, folder, "setup-stream-top-bar-live");
+        checker.check(stream.has_hit("app:stream"), "live, it still shows how the stream goes");
+
+        //  Without them (a window that gives none): none are drawn.
+        AppActions plain = actions;
+        plain.obs = nullptr;
+        plain.twitch = nullptr;
+        plain.stream_state = nullptr;
+        plain.stream_pressed = nullptr;
+        Canvas without(request_stream, true, nullptr, &plain);
+        without.resize(1920, 1080);
+        without.set_app_folder(app);
+        without.start(nullptr);
+        without.show();
+        without.wait(2.5);
+        checker.check(!without.has_hit("app:obs") && !without.has_hit("app:twitch") && !without.has_hit("app:stream"),
+            "a window without them draws none");
+
+        QString log;
+        const int failed = Obs::run_obs_self_check(log);
+        checker.check(failed == 0, "the WebSocket frames and the password of OBS:\n" + log);
     }
 
     //  ---- the tour of the screen, at the first start of the window
