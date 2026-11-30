@@ -7638,7 +7638,23 @@ private:
         }
         panel(painter, m_log_rect, 26, with_alpha(PANEL, 0.80 * a), white(0.24 * a), 1.6);
         const double x = m_log_rect.left() + 24;
-        draw_text_cy(painter, T("Output log"), x, m_log_rect.top() + 45, ui_font(22, 600), white(0.6 * a));
+        //  The name opens the whole log (the Output panel, with its search and
+        //  the long lines in full): the top bar has no Output of its own here.
+        {
+            const QString title = T("Output log");
+            const QFont font = ui_font(22, 600);
+            const bool over = canvas.hovered("app:log");
+            const QRectF hit(x - 10, m_log_rect.top() + 24, text_width(font, title) + 56, 42);
+            if (over){
+                panel(painter, hit, 14, white(0.08 * a));
+            }
+            draw_text_cy(painter, title, x, m_log_rect.top() + 45, font, white((over ? 0.95 : 0.6) * a));
+            draw_corners(painter, QPointF(hit.right() - 20, hit.center().y()), 7.0, white((over ? 0.95 : 0.6) * a), false);
+            canvas.add_hit("app:log", hit, true, true);
+            if (canvas.focused("app:log")){
+                panel(painter, hit.adjusted(-3, -3, 3, 3), 17, QColor(), with_alpha(YELLOW, 0.9 * a), 2.2);
+            }
+        }
 
         //  With the options open the log is narrow: smaller type, less room.
         const bool narrow = m_log_rect.width() < 600;
@@ -13252,8 +13268,6 @@ const std::vector<Canvas::TourStep>& Canvas::tour_steps(){
             "The capture card, the sound, the language, the theme and the console. Ctrl+F searches them."},
         {"app:claude", "Claude",
             "Ask Claude about a program or the log, or let Claude Plays play a game. It needs an API key of your own."},
-        {"app:log", "Output",
-            "What the program does while it runs, and why it stopped when something went wrong."},
     };
     return STEPS;
 }
@@ -13481,6 +13495,10 @@ void Canvas::paint_app_menu(QPainter& painter){
         {"app:about", "About"},
     };
     const bool on_games = m_page != nullptr && QString(m_page->name()) == "games";
+    //  The log has no button of its own up here: the name of the Output log
+    //  on the page with the programs opens it. Only a program on its own page
+    //  (no log on it) keeps the button.
+    const bool on_host = m_page != nullptr && QString(m_page->name()) == "host";
     double edge = std::min(1880.0, app_right_edge() - 10);
     //  Left of the square button of the overview, when it is there.
     if (shows_overview_button()){
@@ -13490,6 +13508,9 @@ void Canvas::paint_app_menu(QPainter& painter){
     for (size_t c = sizeof(ENTRIES) / sizeof(ENTRIES[0]); c-- > 0;){
         const Entry& entry = ENTRIES[c];
         if (on_games && QString(entry.id) == "app:games"){
+            continue;
+        }
+        if (!on_host && QString(entry.id) == "app:log"){
             continue;
         }
         //  (In a window of its own the main window opens the guide of the
@@ -15325,7 +15346,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         mini.click("skip");
         mini.wait(2.5);
         checker.check(mini.page_name() == "games" && mini.has_hit("app:settings") && mini.hit_enabled("app:settings")
-            && mini.has_hit("app:claude") && mini.has_hit("app:log") && mini.has_hit("app:buttons")
+            && mini.has_hit("app:claude") && !mini.has_hit("app:log") && mini.has_hit("app:buttons")
             && mini.has_hit("app:consoles") && mini.has_hit("app:about") && !mini.has_hit("app:games"),
             "the games have the top bar of the main window (and no way to the games on the games)");
         checker.check(mini.buttons_left() == DW, "nothing else is in the corner: the page uses the same room as in the main window");
@@ -16550,6 +16571,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         checker.check(programs_canvas.page_state().contains(";log=8;"), "the output log has the lines of the program");
         checker.check(programs_canvas.has_hit("lvl:0") && programs_canvas.has_hit("lvl:3") && programs_canvas.has_hit("copy-claude") && programs_canvas.has_hit("copy-log") && programs_canvas.has_hit("save-log"),
             "the log panel has its filters and its three buttons");
+        checker.check(programs_canvas.has_hit("app:log"), "and its name opens the whole log");
         checker.check(programs_canvas.has_hit("drag:lanes"), "the timeline can be dragged over");
 
         //  A program picked with the mouse and with the keyboard.
@@ -16870,22 +16892,22 @@ int run_setup_test(QApplication& application, const QString& folder){
         tour.wait(2.5);
         const QString first = tour.tour_state();
         checker.check(tour.page_name() == "games" && first.startsWith("1/"), "the tour starts on the games, at its first step (" + first + ")");
-        checker.check(first == "1/7", "with all seven steps: the games, the search, another console and four buttons of the top bar");
+        checker.check(first == "1/6", "with all six steps: the games, the search, another console and three buttons of the top bar");
         checker.check(tour.has_hit("tour:next") && tour.has_hit("tour:skip") && !tour.has_hit("game:0") && !tour.has_hit("app:about"),
             "only the tour's own buttons can be pressed");
         save(tour, folder, "setup-63-tour");
         save_preview(tour, folder, "preview-tour");
         tour.click("tour:next");
         tour.wait(0.2);
-        checker.check(tour.tour_state() == "2/7" && tour.has_hit("tour:back"), "Next goes to the second step, which has Back");
+        checker.check(tour.tour_state() == "2/6" && tour.has_hit("tour:back"), "Next goes to the second step, which has Back");
         tour.press_key(Qt::Key_Left);
         tour.wait(0.2);
-        checker.check(tour.tour_state() == "1/7", "the left arrow goes back");
-        for (int c = 0; c < 6; c++){
+        checker.check(tour.tour_state() == "1/6", "the left arrow goes back");
+        for (int c = 0; c < 5; c++){
             tour.press_key(Qt::Key_Return);
             tour.wait(0.1);
         }
-        checker.check(tour.tour_state() == "7/7" && !tour.has_hit("tour:skip"), "Enter goes on to the last step, which has no Skip");
+        checker.check(tour.tour_state() == "6/6" && !tour.has_hit("tour:skip"), "Enter goes on to the last step, which has no Skip");
         save(tour, folder, "setup-64-tour-last");
         tour.press_key(Qt::Key_Return);
         tour.wait(0.2);
@@ -16897,7 +16919,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         //  Again, from the panel of the consoles: Escape ends it at once.
         tour.show_tour();
         tour.wait(0.5);
-        checker.check(tour.tour_state() == "1/7", "show_tour() shows it again");
+        checker.check(tour.tour_state() == "1/6", "show_tour() shows it again");
         tour.press_key(Qt::Key_Escape);
         tour.wait(0.2);
         checker.check(tour.tour_state().isEmpty() && tour_done == 2, "Escape skips it");
@@ -17011,8 +17033,9 @@ int run_setup_test(QApplication& application, const QString& folder){
 
         //  The games: no end, no "Choose later", the buttons of the top bar.
         checker.check(window_screen.page_name() == "games" && !window_screen.finished(), "as the window's screen it starts on the games");
-        checker.check(window_screen.has_hit("app:settings") && window_screen.has_hit("app:claude") && window_screen.has_hit("app:log")
+        checker.check(window_screen.has_hit("app:settings") && window_screen.has_hit("app:claude")
             && window_screen.has_hit("app:buttons") && window_screen.has_hit("app:about"), "the buttons of the top bar are along the top");
+        checker.check(!window_screen.has_hit("app:log"), "without Output: the log is on the page with the programs");
         checker.check(!window_screen.has_hit("app:games"), "and the way to the games is not on the games");
         checker.check(window_screen.has_hit("instances") && !window_screen.has_hit("app:installations"), "the way to the overview of the installations is the button with four squares in the corner (not in the top bar)");
         checker.check(!window_screen.has_hit("later"), "there is no 'Choose later' to leave with");
@@ -17028,6 +17051,9 @@ int run_setup_test(QApplication& application, const QString& folder){
         checker.check(window_screen.page_name() == "programs", "a game with programs leads to its programs");
         checker.check(!window_screen.has_hit("later") && window_screen.has_hit("all") && window_screen.has_hit("app:games"), "with the way back, and no 'Choose later'");
         save(window_screen, folder, "setup-61-window-programs");
+        checker.check(window_screen.has_hit("app:log"), "the name of the Output log opens the whole log");
+        window_screen.click("app:log");
+        checker.check(record.output == 1 && window_screen.page_name() == "programs", "it asks the window for the Output panel, and the page stays");
         window_screen.click("prog:3");
         window_screen.wait(0.2);
         window_screen.click("start");
@@ -17078,7 +17104,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         window_screen.click("app:about");
         window_screen.click("app:log");
         window_screen.click("app:buttons");
-        checker.check(record.settings == 1 && record.about == 1 && record.output == 1 && record.buttons == 1, "each button of the top bar does its own thing");
+        checker.check(record.settings == 1 && record.about == 1 && record.output == 2 && record.buttons == 1, "each button of the top bar does its own thing (Output only on a program's own page)");
         window_screen.click("instances");
         checker.check(record.installations == 1 && window_screen.overview_requests() == 1, "the button with four squares shows the overview");
         checker.check(window_screen.page_name() == "host", "and leaves the program that is open as it was");

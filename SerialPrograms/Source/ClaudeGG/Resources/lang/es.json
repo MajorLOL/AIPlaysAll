@@ -2943,5 +2943,6 @@
  "Install the agent: adb and ffmpeg, the agent as a service that starts by itself, and the models of the Pokemon GO bot. This takes 5 to 15 minutes.": "Instala el agente: adb y ffmpeg, el agente como servicio que arranca solo, y los modelos del bot de Pokémon GO. Tarda de 5 a 15 minutos.",
  "Plug the phone into the Pi with USB debugging on. 'Allow USB debugging?' comes up on the phone: tick 'Always allow from this computer' and tap Allow. Then check it: a line that ends in 'device' is a phone that works.": "Conecta el teléfono a la Pi con la depuración USB activada. En el teléfono aparece '¿Permitir depuración USB?': marca 'Permitir siempre desde este ordenador' y toca Permitir. Después compruébalo: una línea que termina en 'device' es un teléfono que funciona.",
  "Check that the agent runs: the line Active says 'active (running)'.": "Comprueba que el agente funciona: la línea Active dice 'active (running)'.",
- "Done? Press 'The Pi is set up' below. Claude GG fills in the address %1.local and the token, and tests the connection on the next page.": "¿Listo? Pulsa 'La Pi está lista' abajo. Claude GG rellena la dirección %1.local y el token, y prueba la conexión en la página siguiente."
+ "Done? Press 'The Pi is set up' below. Claude GG fills in the address %1.local and the token, and tests the connection on the next page.": "¿Listo? Pulsa 'La Pi está lista' abajo. Claude GG rellena la dirección %1.local y el token, y prueba la conexión en la página siguiente.",
+ "Copies the lines that are shown.": "Copia las líneas que se muestran."
 }

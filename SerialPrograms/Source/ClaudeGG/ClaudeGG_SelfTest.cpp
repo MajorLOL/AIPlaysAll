@@ -21,6 +21,7 @@
 #include <QAbstractItemView>
 #include <QApplication>
 #include <QCheckBox>
+#include <QClipboard>
 #include <QColor>
 #include <QComboBox>
 #include <QDialog>
@@ -2138,6 +2139,19 @@ int check_output_window(MainWindow& window, Logger& logger){
     check(text->extraSelections().isEmpty() && matches->text() == ClaudeGG::tr_ui("No matches"), "no matches");
     search->clear();
     check(text->extraSelections().isEmpty() && matches->text().isEmpty(), "an empty search marks nothing");
+
+    //  Copy: the lines that are shown, as plain text (with the filter).
+    if (QPushButton* copy = output.findChild<QPushButton*>("ppLogCopy")){
+        problems->setChecked(true);
+        copy->click();
+        const QString copied = QGuiApplication::clipboard()->text();
+        check(copied.contains("zq7x error") && copied.contains("zq7x late error") && !copied.contains("zq7x plain one"),
+            "Copy copies the lines that are shown");
+        check(!copied.contains(QChar(0xa0)) && copied.contains("zq7x late error"), "with plain spaces");
+        problems->setChecked(false);
+    }else{
+        check(false, "the window has a Copy button");
+    }
 
     logger.log(
         "Output window test: " + std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
@@ -7604,8 +7618,10 @@ int check_app_interface(const QString& out, Logger& logger){
         return picture;
     };
     auto menu_there = [&]{
+        //  (Output is not among them: the name of the Output log opens the log,
+        //  and only a program on its own page has Output in the top bar.)
         return view->has_button("app:settings") && view->has_button("app:claude") &&
-            view->has_button("app:log") && view->has_button("app:buttons") && view->has_button("app:about");
+            view->has_button("app:buttons") && view->has_button("app:about");
     };
 
     //  ---- the games
@@ -7614,6 +7630,7 @@ int check_app_interface(const QString& out, Logger& logger){
     check(view->page() == "games", "the window starts on the games");
     check(menu_there(), "the buttons of the top bar are along the top");
     check(!view->has_button("app:games"), "no way to the games on the games");
+    check(!view->has_button("app:log"), "and no Output in the top bar");
     check(!view->has_button("later"), "no 'Choose later': there is nothing to leave");
     check(has_content(save("games", true)), "the games are drawn");
 
@@ -7635,6 +7652,7 @@ int check_app_interface(const QString& out, Logger& logger){
         return wrong;
     }
     check(menu_there() && view->has_button("app:games"), "the buttons of the top bar are on the programs too");
+    check(view->has_button("app:log"), "the name of the Output log opens the whole log");
     check(view->has_button("all") && !view->has_button("later"), "back to the games, and no 'Choose later'");
     check(has_content(save("programs", true)), "the programs are drawn");
 
@@ -7658,6 +7676,7 @@ int check_app_interface(const QString& out, Logger& logger){
     check(view->page() == "host" && view->hosting(), "'Open its page' opens the program in the window, it does not leave");
     check(view->has_button("host-back") && view->has_button("host-sleep"), "the way back and the sleep switch are there");
     check(menu_there() && view->has_button("app:games"), "the buttons of the top bar are on the program too");
+    check(view->has_button("app:log"), "with Output: a program's own page has no log of its own");
     check(has_content(save("program", true)), "the program is drawn");
     let_run(300);
 
