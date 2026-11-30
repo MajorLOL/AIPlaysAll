@@ -130,7 +130,7 @@ Claude GG's own code is in [SerialPrograms/Source/ClaudeGG](SerialPrograms/Sourc
 
 ## Licenses
 
-- The source code is under the MIT license, like Pokémon Automation's: see [LICENSE](LICENSE) (Copyright (c) 2021 Alexander J. Yee). Claude GG's own changes and additions are under the same license.
+- The source code is under the MIT license: see [LICENSE](LICENSE). Pokémon Automation's code is Copyright (c) 2021 Alexander J. Yee; this fork's own changes and additions are Copyright (c) 2026 MajorLOL, under the same license. Folders with a license of their own keep it: the Wii U bridge [WiiU/vanilla-bridge](WiiU/vanilla-bridge) is GPL-2.0, and the third-party code and files below keep their own licenses.
 - The builds bring along precompiled libraries and the resources of Pokémon Automation ([Packages](https://github.com/PokemonAutomation/Packages)), which that project gives for non-commercial use only. Use the builds for non-commercial purposes.
 - The typeface of the name and the headings is Jersey 20 by Sarah Cadigan-Fried, under the [SIL Open Font License 1.1](SerialPrograms/Source/ClaudeGG/Resources/Jersey20-OFL.txt). The setup uses Newsreader and Fredoka, also under the SIL Open Font License 1.1: [Newsreader](SerialPrograms/Source/ClaudeGG/Resources/setup/Newsreader-OFL.txt), [Fredoka](SerialPrograms/Source/ClaudeGG/Resources/setup/Fredoka-OFL.txt).
 - The Windows builds also bring along [esptool](https://github.com/espressif/esptool) of Espressif Systems (GPL-2.0-or-later) in the folder `Tools/esptool`, as a separate program that the setup starts to flash the ESP32 boards; its license and where its source is are in the `Licenses` folder of the build. The firmware in the `Firmware` folder is Pokémon Automation's, for non-commercial use.
