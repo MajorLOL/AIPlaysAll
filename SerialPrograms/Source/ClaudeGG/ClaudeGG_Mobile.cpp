@@ -160,12 +160,13 @@ bool connect_to_agent(QTcpSocket& socket, const QString& host, int port, int tim
 
 }
 
-MobileVideo::MobileVideo(const QString& host, int port, const QString& token, int fps, int width)
+MobileVideo::MobileVideo(const QString& host, int port, const QString& token, int fps, int width, bool pictures)
     : m_host(host)
     , m_port(port)
     , m_token(token)
     , m_fps(fps)
     , m_width(width)
+    , m_pictures(pictures)
 {}
 
 MobileVideo::~MobileVideo(){
@@ -195,7 +196,7 @@ bool MobileVideo::latest(QImage& picture, quint64* serial, double* when) const{
     if (serial != nullptr){
         *serial = m_serial;
     }
-    if (m_serial == 0){
+    if (m_serial == 0 || !m_pictures){
         return false;
     }
     picture = m_picture;
@@ -210,7 +211,7 @@ bool MobileVideo::wait_newer(QImage& picture, quint64 after, int msec, quint64* 
     const bool came = m_changed.wait_for(lock, std::chrono::milliseconds(msec), [&]{
         return m_serial > after || m_stop.load();
     });
-    if (!came || m_serial <= after){
+    if (!came || m_serial <= after || !m_pictures){
         return false;
     }
     picture = m_picture;
@@ -358,9 +359,13 @@ QString MobileVideo::read_stream(){
                 break;
             }
             const QByteArray jpeg = buffer.mid(body, length);
-            const QImage picture = QImage::fromData(jpeg, "JPEG");
             buffer.remove(0, body + length);
-            if (!picture.isNull()){
+            //  Without unpacking: a JPEG starts with FF D8 and ends with FF D9.
+            const bool whole = jpeg.size() >= 4 &&
+                (unsigned char)jpeg[0] == 0xff && (unsigned char)jpeg[1] == 0xd8 &&
+                (unsigned char)jpeg[jpeg.size() - 2] == 0xff && (unsigned char)jpeg[jpeg.size() - 1] == 0xd9;
+            const QImage picture = m_pictures ? QImage::fromData(jpeg, "JPEG") : QImage();
+            if (m_pictures ? !picture.isNull() : whole){
                 {
                     std::lock_guard<std::mutex> lock(m_lock);
                     m_picture = picture;

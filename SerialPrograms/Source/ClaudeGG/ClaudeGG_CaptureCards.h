@@ -114,6 +114,14 @@ std::string capture_log_line(const QString& description, const std::vector<Captu
 QString cards_that_need_a_driver();
 
 
+//  The physical device (Windows: its container id, the same for the video and
+//  the sound of one USB capture card) of a video input (QCameraDevice::id(),
+//  the device's path) or an audio input (QAudioDevice::id(), the endpoint id).
+//  Empty when it is not known (not Windows, a device that is gone).
+QByteArray camera_container(const QByteArray& camera_id);
+QByteArray audio_container(const QByteArray& audio_id);
+
+
 //  The checks of this file: the number that failed, what failed in "report".
 int capture_card_tests(QStringList& report);
 

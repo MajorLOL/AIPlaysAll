@@ -1949,6 +1949,21 @@ private:
 //  OBS: connects (a connection of its own, next to the one of the top bar),
 //  logs in, and asks for its version, where it streams to and how the
 //  stream goes.
+//  What the tests found last.
+int& obs_result(){
+    static int result = -1;
+    return result;
+}
+int& twitch_result(){
+    static int result = -1;
+    return result;
+}
+QString& last_service(){
+    static QString service;
+    return service;
+}
+
+
 class ObsTest : public ConnectionTest{
 public:
     explicit ObsTest(std::function<void(bool ok)> done)
@@ -2110,6 +2125,7 @@ private:
             const QString kind = data.value("streamServiceType").toString();
             const QJsonObject settings = data.value("streamServiceSettings").toObject();
             const QString service = settings.value("service").toString();
+            last_service() = kind == "rtmp_custom" ? QString("custom") : service;
             if (kind == "rtmp_custom"){
                 warn(tr_ui("OBS streams to a server of its own (%1), not to the service Twitch. That works, but Connect Account is not used.")
                     .arg(settings.value("server").toString()));
@@ -2758,16 +2774,58 @@ QWidget* debug_page(
     return root;
 }
 
-//  The tabs "Settings" and "Debug".
-QWidget* with_debug_tab(QWidget* parent, QWidget* settings, QWidget* debug){
+//  The tabs "Steps", "Settings" and "Debug" (PanelTab). It opens on Steps
+//  until those are all done.
+QWidget* with_tabs(
+    QWidget* parent, QWidget* settings, QWidget* debug, bool done,
+    std::function<QWidget*(QWidget*, std::function<void(PanelTab)>)> make_steps
+){
     QTabWidget* tabs = new QTabWidget(parent);
     tabs->setObjectName("ppStreamTabs");
     tabs->setDocumentMode(true);
+    QPointer<QTabWidget> tabs_ptr(tabs);
+    QWidget* steps = make_steps(parent, [tabs_ptr](PanelTab tab){
+        if (tabs_ptr){
+            tabs_ptr->setCurrentIndex((int)tab);
+        }
+    });
+    tabs->addTab(steps, "Steps");
     tabs->addTab(settings, "Settings");
     tabs->addTab(debug, "Debug");
+    tabs->setCurrentIndex((int)(done ? PanelTab::SETTINGS : PanelTab::STEPS));
     return tabs;
 }
 
+}
+
+
+void run_obs_test(std::function<void(bool ok)> done){
+    //  (What the tab Settings has now, also when it was not put away yet.)
+    save_obs_settings();
+    (new ObsTest([done](bool passed){
+        obs_result() = passed ? 1 : 0;
+        if (done){
+            done(passed);
+        }
+    }))->start();
+}
+void run_twitch_test(std::function<void(bool ok)> done){
+    Twitch::save_global_twitch_settings();
+    (new TwitchTest([done](bool passed){
+        twitch_result() = passed ? 1 : 0;
+        if (done){
+            done(passed);
+        }
+    }))->start();
+}
+int last_obs_test(){
+    return obs_result();
+}
+int last_twitch_test(){
+    return twitch_result();
+}
+QString last_obs_service(){
+    return last_service();
 }
 
 
@@ -3100,12 +3158,10 @@ QWidget* make_obs_panel(QWidget* parent){
                 .arg((uint16_t)obs_settings().PORT);
         },
         [](std::function<void(bool ok)> done){
-            //  (What the tab Settings has now, also when it was not put away yet.)
-            save_obs_settings();
-            (new ObsTest(std::move(done)))->start();
+            run_obs_test(std::move(done));
         }
     );
-    return with_debug_tab(parent, root, debug);
+    return with_tabs(parent, root, debug, obs_steps_done(), make_obs_steps);
 }
 
 
@@ -3196,8 +3252,7 @@ QWidget* make_twitch_panel(QWidget* parent){
             return channel.isEmpty() ? tr_ui("No channel set yet") : tr_ui("Channel: %1").arg(channel);
         },
         [](std::function<void(bool ok)> done){
-            Twitch::save_global_twitch_settings();
-            (new TwitchTest(std::move(done)))->start();
+            run_twitch_test(std::move(done));
         },
         [](QWidget* tab, QVBoxLayout* column){
             //  The chat test (ChatTest): a real chat, no game.
@@ -3240,7 +3295,7 @@ QWidget* make_twitch_panel(QWidget* parent){
             on_language_changed(tab, redraw);
         }
     );
-    return with_debug_tab(parent, root, debug);
+    return with_tabs(parent, root, debug, twitch_steps_done(), make_twitch_steps);
 }
 
 

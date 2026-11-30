@@ -7,7 +7,20 @@ if(NOT PA_CORE_ONLY)
     qt_add_resources(DARK_STYLE_RES "../3rdParty/qdarkstyle/dark/darkstyle.qrc")
     # ClaudeGG's own look: its style sheets, its typeface and a few small pictures
     qt_add_resources(CLAUDEGG_RES "Source/ClaudeGG/Resources/claudegg.qrc")
-    set(EXECUTABLE_SOURCES "Source/CommonFramework/Main.cpp" ${DARK_STYLE_RES} ${CLAUDEGG_RES})
+    # ClaudeGG's translations: lang/<code>.json and every lang/<code>/*.json, found here so
+    # that a new small file of texts needs no line in a .qrc (see ClaudeGG_Language.h).
+    set(CLAUDEGG_LANG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/Source/ClaudeGG/Resources/lang")
+    file(GLOB CLAUDEGG_LANG_FILES CONFIGURE_DEPENDS "${CLAUDEGG_LANG_DIR}/*.json" "${CLAUDEGG_LANG_DIR}/*/*.json")
+    list(SORT CLAUDEGG_LANG_FILES)
+    set(CLAUDEGG_LANG_QRC "<RCC>\n    <qresource prefix=\"/claudegg\">\n")
+    foreach(lang_file IN LISTS CLAUDEGG_LANG_FILES)
+        file(RELATIVE_PATH lang_alias "${CLAUDEGG_LANG_DIR}" "${lang_file}")
+        string(APPEND CLAUDEGG_LANG_QRC "        <file alias=\"lang/${lang_alias}\">${lang_file}</file>\n")
+    endforeach()
+    string(APPEND CLAUDEGG_LANG_QRC "    </qresource>\n</RCC>\n")
+    file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/claudegg_lang.qrc" CONTENT "${CLAUDEGG_LANG_QRC}" @ONLY)
+    qt_add_resources(CLAUDEGG_LANG_RES "${CMAKE_CURRENT_BINARY_DIR}/claudegg_lang.qrc")
+    set(EXECUTABLE_SOURCES "Source/CommonFramework/Main.cpp" ${DARK_STYLE_RES} ${CLAUDEGG_RES} ${CLAUDEGG_LANG_RES})
 endif()
 
 # Note: Command-line executable sources are defined in Source/CommandLine/CommandLineExecutable.cmake
@@ -1537,6 +1550,7 @@ file(GLOB LIBRARY_SOURCES
     Source/ClaudeGG/ClaudeGG_MoreCheckups.h
     Source/ClaudeGG/ClaudeGG_Obs.cpp
     Source/ClaudeGG/ClaudeGG_Obs.h
+    Source/ClaudeGG/ClaudeGG_StreamSteps.cpp
     Source/ClaudeGG/ClaudeGG_ConsoleGuide.cpp
     Source/ClaudeGG/ClaudeGG_ConsoleGuide.h
     Source/ClaudeGG/ClaudeGG_Home.cpp
