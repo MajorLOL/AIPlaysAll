@@ -469,6 +469,7 @@
  "Each installation has its own settings: its own capture card and its own microcontroller. They run in this window; closing it closes them.": "Jede Installation hat ihre eigenen Einstellungen: eine eigene Capture-Karte und einen eigenen Mikrocontroller. Sie laufen in diesem Fenster; wenn du es schließt, werden sie ebenfalls geschlossen.",
  "It starts here, with the setup.": "Sie startet hier, mit der Einrichtung.",
  "Starting...": "Wird gestartet...",
+ "Closing...": "Wird geschlossen...",
  "Not running": "Läuft nicht",
  "A program runs": "Ein Programm läuft",
  "A program is open": "Ein Programm ist geöffnet",

@@ -11493,6 +11493,9 @@ QString instance_name_text(const InstanceInfo& info){
 }
 //  What an installation is doing, in words.
 QString instance_state_text(const InstanceInfo& info){
+    if (info.closing){
+        return T("Closing...");
+    }
     if (!info.running){
         return info.starting ? T("Starting...") : T("Not running");
     }
@@ -11589,6 +11592,12 @@ public:
                 m_remove_failed.clear();
             }
         }
+        if (!m_closing.isEmpty()){
+            m_closing_time -= dt;
+            if (m_closing_time <= 0){
+                m_closing.clear();
+            }
+        }
         if (!m_close_confirm.isEmpty()){
             m_close_confirm_time -= dt;
             if (m_close_confirm_time <= 0){
@@ -11651,6 +11660,10 @@ public:
                 if (request.instance_close){
                     request.instance_close(target);
                 }
+                //  It says "Closing..." until it has ended (that can take some
+                //  seconds), not "Close" again as if nothing happened.
+                m_closing = target;
+                m_closing_time = 30.0;
                 refresh();
             }
         }else if (id.startsWith("inst-remove:")){
@@ -11685,6 +11698,13 @@ public:
                 m_waiting = target;
                 m_waiting_time = 30;
             }
+        }
+    }
+    //  Close and Remove ask "Really?" first: a second click that comes quickly
+    //  (a double click) is that answer too. (It did nothing: it was not a click.)
+    virtual void double_activate(Canvas& canvas, const QString& id) override{
+        if (id.startsWith("inst-close:") || id.startsWith("inst-remove:")){
+            activate(canvas, id);
         }
     }
     virtual void enter_pressed(Canvas& canvas) override{
@@ -11782,6 +11802,16 @@ private:
     void refresh(){
         const SetupRequest& request = m_canvas->request();
         m_infos = request.instance_list ? request.instance_list() : std::vector<InstanceInfo>();
+        //  Closed from here: "Closing..." until it does not run any more.
+        for (InstanceInfo& info : m_infos){
+            if (info.id == m_closing){
+                if (info.running){
+                    info.closing = true;
+                }else{
+                    m_closing.clear();
+                }
+            }
+        }
         m_pictures.clear();
         for (const InstanceInfo& info : m_infos){
             m_pictures.push_back(info.picture.isNull() ? QPixmap() : QPixmap::fromImage(info.picture));
@@ -11863,7 +11893,10 @@ private:
         //  What it is doing, in a chip in the corner.
         QString chip;
         ChipKind kind = ChipKind::RING;
-        if (!info.running){
+        if (info.closing){
+            chip = instance_state_text(info);
+            kind = ChipKind::RING;
+        }else if (!info.running){
             chip = instance_state_text(info);
             kind = info.starting ? ChipKind::RING : ChipKind::DIM;
         }else if (info.state == "running"){
@@ -11880,11 +11913,11 @@ private:
         //  The name, and what it shows.
         const double x = picture.left() + 4;
         const double name_y = picture.bottom() + 28;
-        const bool removable = !info.main && !info.running && !info.starting;
+        const bool removable = !info.main && !info.running && !info.starting && !info.closing;
         const QString remove_text = m_confirm == info.id ? T("Really remove?") : T("Remove");
         const double remove_w = removable ? button_width(remove_text, ButtonKind::LINK) : 0;
         //  An installation that runs can be closed (from here, as from its own window).
-        const bool closable = info.running;
+        const bool closable = info.running && !info.closing;
         const QString close_text = m_close_confirm == info.id ? T("Really close?") : T("Close");
         const double close_w = closable ? button_width(close_text, ButtonKind::LINK) : 0;
         //  A name of its own can be given to any of them (not while it is typed).
@@ -11900,7 +11933,7 @@ private:
         const bool failed = m_remove_failed == info.id;
         const QString line = failed
             ? T("Still in use, try again soon")
-            : info.running && !info.title.isEmpty() ? info.title : instance_state_text(info);
+            : info.running && !info.closing && !info.title.isEmpty() ? info.title : instance_state_text(info);
         draw_elided(
             painter, line, x, name_y + 40, grid.width - 8 - rename_w - (renamable ? 10 : 0), ui_font(22, 500),
             failed ? with_alpha(ORANGE, 0.95 * a) : white(0.62 * a)
@@ -11974,6 +12007,9 @@ private:
     //  Removing this one did not work (a file of it was in use): the tile says so.
     QString m_remove_failed;
     double m_remove_failed_time = 0;
+    //  Closed from here, and not ended yet.
+    QString m_closing;
+    double m_closing_time = 0;
     //  "Close" was pressed once on this one: it must be pressed again.
     QString m_close_confirm;
     double m_close_confirm_time = 0;
@@ -14430,6 +14466,8 @@ void check_overview(Checker& checker, const QString& folder){
     hub.click("inst-close:2");
     hub.wait(0.2);
     checker.check(fake->closed == QStringList({"2"}), "two presses close it");
+    checker.check(!hub.has_hit("inst-close:2") && !hub.has_hit("inst-remove:2"),
+        "while it ends it says \"Closing...\", without Close (it looked as if nothing happened) and without Remove");
 
     //  A name of its own: a line of text over the name, Enter keeps it.
     checker.check(
