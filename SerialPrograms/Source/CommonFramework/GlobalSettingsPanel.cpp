@@ -366,8 +366,9 @@ GlobalSettings::GlobalSettings()
     PA_ADD_OPTION(OPEN_SETUP_BUTTON);
     PA_ADD_OPTION(ASK_LANGUAGE);
     PA_ADD_OPTION(ASK_SETUP);
-    PA_ADD_OPTION(ASK_GAME);
-    PA_ADD_OPTION(ASK_PROGRAM);
+    //  (ASK_GAME and ASK_PROGRAM are no longer shown: the games and the
+    //  programs are the main window's own screen, there is no screen of their
+    //  own at the start any more.)
     PA_ADD_OPTION(KEEP_SCREEN_ON);
     PA_ADD_OPTION(WATCH_PAGE);
     PA_ADD_OPTION(WATCH_HOME_NETWORK);
