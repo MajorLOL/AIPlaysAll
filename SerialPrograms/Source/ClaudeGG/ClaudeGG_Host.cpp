@@ -135,7 +135,14 @@ public:
         request.overview = true;
         request.host = true;
         request.instance_list = [this]{
-            return m_registry->list(QDateTime::currentMSecsSinceEpoch(), true);
+            std::vector<InstanceInfo> list = m_registry->list(QDateTime::currentMSecsSinceEpoch(), true);
+            //  Asked to close and its process is still there: the overview says
+            //  so (it took ten seconds and more, and looked like nothing happened).
+            for (InstanceInfo& info : list){
+                const auto it = m_embedded.find(info.id);
+                info.closing = it != m_embedded.end() && it->second.closing.isValid() && running(info.id);
+            }
+            return list;
         };
         request.instance_open = [this](const QString& id){
             open(id);
@@ -370,6 +377,8 @@ private:
         QElapsedTimer age;
         //  Asked to close: ended when it takes too long.
         QElapsedTimer closing;
+        //  Its process id (0 when it has ended): to know its status file.
+        qint64 pid = 0;
     };
 
     void place_children(){
@@ -406,6 +415,16 @@ private:
         embedded.age.start();
         process.start();
         global_logger_tagged().log("Installations: installation " + id.toStdString() + " starts in the main window.", COLOR_BLUE);
+    }
+
+    void forget_status(const QString& id, qint64 pid){
+        if (pid == 0){
+            return;
+        }
+        const InstanceInfo info = m_registry->read(id, QDateTime::currentMSecsSinceEpoch(), false);
+        if (info.pid == pid){
+            QFile::remove(m_registry->folder(id) + "status.json");
+        }
     }
 
     void drop(const QString& id){
@@ -457,8 +476,14 @@ private:
                 continue;
             }
             Embedded& embedded = it->second;
+            if (embedded.process != nullptr && embedded.pid == 0 && embedded.process->processId() != 0){
+                embedded.pid = (qint64)embedded.process->processId();
+            }
             if (embedded.process == nullptr || embedded.process->state() == QProcess::NotRunning){
                 global_logger_tagged().log("Installations: installation " + id.toStdString() + " has ended.", COLOR_BLUE);
+                //  Ended without saying so (it was ended, or it crashed): its
+                //  status is taken away, or it "runs" for six seconds more.
+                forget_status(id, embedded.pid);
                 const bool was_shown = m_current == id;
                 drop(id);
                 if (was_shown || (m_current.isEmpty() && !m_view->widget()->isVisible())){

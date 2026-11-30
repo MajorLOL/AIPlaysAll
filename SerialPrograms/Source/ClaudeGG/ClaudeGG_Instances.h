@@ -151,6 +151,9 @@ struct InstanceInfo{
     bool running = false;
     //  Made a moment ago, no status yet: the process is starting.
     bool starting = false;
+    //  Asked to close, and its process has not ended yet (only the main window
+    //  knows this: it started the process).
+    bool closing = false;
     //  What it is doing: "setup", "games", "program", "running" (a program runs);
     //  empty when it does not run.
     QString state;

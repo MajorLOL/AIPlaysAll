@@ -468,6 +468,7 @@
  "Each installation has its own settings: its own capture card and its own microcontroller. They run in this window; closing it closes them.": "Elke installatie heeft eigen instellingen: een eigen capture card en een eigen microcontroller. Ze draaien in dit venster; als je het sluit, sluiten zij ook.",
  "It starts here, with the setup.": "Start hier, met de setup.",
  "Starting...": "Wordt gestart...",
+ "Closing...": "Wordt gesloten...",
  "Not running": "Draait niet",
  "A program runs": "Een programma draait",
  "A program is open": "Een programma is geopend",
