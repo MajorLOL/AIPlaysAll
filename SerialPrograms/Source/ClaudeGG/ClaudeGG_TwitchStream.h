@@ -217,6 +217,9 @@ public:
 
 private:
     void run();
+    //  Asks id.twitch.tv about the token (at the start and once an hour, as
+    //  Twitch asks): what is wrong with it goes to the tab Debug.
+    void check_token();
     void handle_line(const std::string& line, std::deque<std::string>& outgoing);
     void apply(const PollEvent& event);
     void say_locked(const std::string& text);
