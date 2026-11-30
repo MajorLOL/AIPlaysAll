@@ -222,6 +222,18 @@ bool MobileVideo::wait_newer(QImage& picture, quint64 after, int msec, quint64* 
     return true;
 }
 
+bool MobileVideo::latest_jpeg(QByteArray& jpeg, quint64* serial) const{
+    std::lock_guard<std::mutex> lock(m_lock);
+    if (serial != nullptr){
+        *serial = m_serial;
+    }
+    if (m_serial == 0){
+        return false;
+    }
+    jpeg = m_jpeg;
+    return true;
+}
+
 QString MobileVideo::error() const{
     std::lock_guard<std::mutex> lock(m_lock);
     return m_error;
@@ -344,12 +356,14 @@ QString MobileVideo::read_stream(){
             if (buffer.size() < body + length){
                 break;
             }
-            const QImage picture = QImage::fromData(buffer.mid(body, length), "JPEG");
+            const QByteArray jpeg = buffer.mid(body, length);
+            const QImage picture = QImage::fromData(jpeg, "JPEG");
             buffer.remove(0, body + length);
             if (!picture.isNull()){
                 {
                     std::lock_guard<std::mutex> lock(m_lock);
                     m_picture = picture;
+                    m_jpeg = jpeg;
                     m_serial++;
                     m_time = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
                 }
