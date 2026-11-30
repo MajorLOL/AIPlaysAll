@@ -217,7 +217,7 @@ struct SetupRequest{
     //  made. Empty: the panel with the options is not offered.
     std::function<std::unique_ptr<SetupProgramOptions>(QWidget* parent, int game, const QString& program)> make_options;
 
-    //  Which program this is ("ClaudeGG 1.2.3, build 76"), for the report
+    //  Which program this is ("AIPlaysAll 1.2.3, build 76"), for the report
     //  that "Copy for Claude" makes.
     QString build;
 
@@ -422,6 +422,8 @@ struct AppActions{
     //  Empty: not drawn.
     std::function<void()> obs;
     std::function<void()> twitch;
+    //  Discord (ClaudeGG_Discord.h): its logo opens its panel.
+    std::function<void()> discord;
     std::function<StreamButtonState()> stream_state;
     std::function<void()> stream_pressed;
     //  Claude's panel: shown or hidden (the window calls AppView::show_claude()).

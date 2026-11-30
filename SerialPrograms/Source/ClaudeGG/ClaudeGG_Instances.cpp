@@ -1,6 +1,6 @@
-/*  Claude GG Installations
+/*  AIPlaysAll Installations
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  */
@@ -975,12 +975,12 @@ int run_instances_checks(Logger& logger){
         {
             const QString busy = registry.create(NOW + 130000);
             check(!busy.isEmpty() && QDir().mkpath(registry.folder(busy) + "Logs"), "an installation with a log is made");
-            QFile log(registry.folder(busy) + "Logs/ClaudeGG.log");
+            QFile log(registry.folder(busy) + "Logs/AIPlaysAll.log");
             check(log.open(QIODevice::WriteOnly), "its log is open");
             log.write("log");
             log.flush();
             check(!registry.remove(busy, NOW + 200000), "an installation whose log is open is not removed");
-            check(QFile::exists(registry.folder(busy) + "installation.json") && QFile::exists(registry.folder(busy) + "Logs/ClaudeGG.log"),
+            check(QFile::exists(registry.folder(busy) + "installation.json") && QFile::exists(registry.folder(busy) + "Logs/AIPlaysAll.log"),
                 "and nothing of it is deleted");
             log.close();
             check(registry.remove(busy, NOW + 200000) && !QDir(registry.folder(busy)).exists(), "when the log is closed it is removed");

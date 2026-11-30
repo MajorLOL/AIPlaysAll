@@ -1,6 +1,6 @@
-/*  Claude GG Pokemon GO Bot (Claude GG itself plays Pokémon GO on the phone of the Pi: the steps of the bot over the agent)
+/*  AIPlaysAll Pokemon GO Bot (AIPlaysAll itself plays Pokémon GO on the phone of the Pi: the steps of the bot over the agent)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  The parts of Mobile/gamebot.py that are ported to C++ (the step, the map, the stop, ...: issue #31) are given a Host and know nothing of

@@ -1,6 +1,6 @@
-/*  Claude GG Pokemon GO Minigame (the little game of a charged attack)
+/*  AIPlaysAll Pokemon GO Minigame (the little game of a charged attack)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  A port of Mobile/battle_minigame.py: the same steps in the same order, so

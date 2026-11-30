@@ -1,11 +1,11 @@
-/*  Claude GG Pokemon GO (the programs of the phone)
+/*  AIPlaysAll Pokemon GO (the programs of the phone)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  The game "Pokémon GO" is a game of the console "Android phone" (see
  *  ClaudeGG_Mobile.h): the phone is plugged into a Raspberry Pi, and that
- *  Pi runs the Pokémon GO bot that was made before Claude GG (Mobile/gamebot.py:
+ *  Pi runs the Pokémon GO bot that was made before AIPlaysAll (Mobile/gamebot.py:
  *  it spins the PokéStops, catches, opens and sends gifts, battles Team GO
  *  Rocket, fights GO Battle League battles, keeps the teams of the leagues
  *  and plays the daily run). The programs here do not play by themselves.

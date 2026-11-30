@@ -5,7 +5,7 @@ documents only for the part you need.
 
 ## What this is
 
-Claude GG (MajorLOL/ClaudeGG) is a fork of Pokémon Automation's "SerialPrograms"
+AIPlaysAll (MajorLOL/ClaudeGG) is a fork of Pokémon Automation's "SerialPrograms"
 (C++23, Qt 6.10.2, Windows release). Goal: automatic controller input for every console
 and for a phone. The repository starts as a snapshot of the fork at build 102, so it
 shares no git history with Pokémon Automation.
@@ -23,7 +23,7 @@ shares no git history with Pokémon Automation.
 
 | Path | What |
 |---|---|
-| `SerialPrograms/Source/ClaudeGG/` | All of Claude GG's own C++: interface (Setup, Home, Panel, Theme, Intro), installations, languages, firmware, Claude panel (`Assistant/`), Claude Plays (`ClaudePlays/`), phone/Pokémon GO port (`ClaudeGG_PokemonGo*.cpp`, `*Check.cpp` = checks against the Python golden files). Notes: `ASSISTANT.md`, `FIXES.md`, `ISSUES.md`, `OTHERS.md`. |
+| `SerialPrograms/Source/ClaudeGG/` | All of AIPlaysAll's own C++: interface (Setup, Home, Panel, Theme, Intro), installations, languages, firmware, Claude panel (`Assistant/`), Claude Plays (`ClaudePlays/`), phone/Pokémon GO port (`ClaudeGG_PokemonGo*.cpp`, `*Check.cpp` = checks against the Python golden files). Notes: `ASSISTANT.md`, `FIXES.md`, `ISSUES.md`, `OTHERS.md`. |
 | `SerialPrograms/Source/ClaudeGG/Resources/lang/` | Translations `nl.json`, `de.json`, `fr.json`, `es.json` (English text -> translation), plus small files per change in `nl/`, `de/`, `fr/`, `es/`. |
 | `SerialPrograms/Source/VideoGames/PokemonFRLG/` | FRLG programs, including the fork's AutoStory. Its route data/scripts: `SerialPrograms/Scripts/PokemonFRLG/`. |
 | `SerialPrograms/cmake/SourceFiles.cmake` | Explicit list of source files: **every new .cpp/.h must be added here.** |
@@ -49,10 +49,10 @@ There is no Windows machine or Qt 6.10 here. The real build and the tests run in
   `apt-get install -y qt6-base-dev qt6-multimedia-dev qt6-svg-dev`, then from
   `SerialPrograms/Source` run
   `g++ -std=c++20 -fPIC -fsyntax-only -I. -I../.. -I../../Common -I../../3rdParty -I/usr/include/x86_64-linux-gnu/qt6 -I<each Qt* subfolder> <file>.cpp`.
-- **The user's own setup:** `ClaudeGG.exe --self-test <report.json>` (on the user's PC, through
+- **The user's own setup:** `AIPlaysAll.exe --self-test <report.json>` (on the user's PC, through
   Remote Control) checks the capture card, board, timing, API key, Pi and phone, Tesseract,
   resources and updates without a window and writes JSON plus a .txt; exit code 1 = something
-  FAILED. The last report is also in the settings folder as `ClaudeGG-SelfTest.json`.
+  FAILED. The last report is also in the settings folder as `AIPlaysAll-SelfTest.json`.
 - **Python (`Mobile/`):** `cd Mobile && python3 -m unittest discover -s tests`, and
   `python3 -m unittest discover -s agent/tests` for the agent. CI uses Python 3.12 with
   pinned versions (`mobile-python.yml`, about 4 minutes, only when `Mobile/**` changes).

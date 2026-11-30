@@ -1,6 +1,6 @@
-/*  Claude GG Pokemon GO Start Check (starting the game and the battles of a run, played on the stories of the Python code)
+/*  AIPlaysAll Pokemon GO Start Check (starting the game and the battles of a run, played on the stories of the Python code)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  The file of Mobile/tools/make_start_golden.py holds four things: pictures with what find_pill_button() and find_green_button()

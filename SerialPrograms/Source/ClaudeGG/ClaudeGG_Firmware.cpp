@@ -278,7 +278,7 @@ void Download::start(const QString& url, const QString& target){
     m_manager = std::make_unique<QNetworkAccessManager>();
     QNetworkRequest request{QUrl(url)};
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
-    request.setRawHeader("User-Agent", "ClaudeGG-Studio");
+    request.setRawHeader("User-Agent", "AIPlaysAll-Studio");
     m_reply = m_manager->get(request);
     m_running = true;
 

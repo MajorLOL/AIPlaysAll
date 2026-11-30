@@ -1,6 +1,6 @@
-/*  Claude GG Pokemon GO Bag Check (the item bag, played on the stories of the Python code)
+/*  AIPlaysAll Pokemon GO Bag Check (the item bag, played on the stories of the Python code)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  The file of Mobile/tools/make_bag_golden.py holds little stories of what gamebot.py does with the item bag: the names and the rules of what the bag

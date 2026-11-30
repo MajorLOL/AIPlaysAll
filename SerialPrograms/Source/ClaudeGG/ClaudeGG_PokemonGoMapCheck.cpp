@@ -1,6 +1,6 @@
-/*  Claude GG Pokemon GO Map Check (a step on the map of the Pokémon GO bot, played on the stories of the Python code)
+/*  AIPlaysAll Pokemon GO Map Check (a step on the map of the Pokémon GO bot, played on the stories of the Python code)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  The file of Mobile/tools/make_map_golden.py holds three things: the numbers of the map, pictures with what the four readers of

@@ -1,4 +1,4 @@
-# Claude in Claude GG
+# Claude in AIPlaysAll
 
 The button "Claude" along the top of the window opens a panel at the right of it: a conversation with Claude, the AI model of Anthropic. It answers questions about the programs, and it builds or fixes a program in the source of this repository. Its changes never go to the branch the builds are made from: they go to a branch of their own, which you turn into a pull request. In the program "Claude Plays", Claude plays the game itself.
 
@@ -17,7 +17,7 @@ Enter both in the panel yourself: the key on its first page ("Connect Claude"), 
 
 ## Where the key and the token are kept
 
-In `UserSettings/ClaudeGG-Assistant-Keys.json`, encrypted with your Windows account (the Windows data protection API): another account or another computer cannot read them. They are never written to the settings file or the log, and Claude itself never gets to see them. While the program runs they are in its memory.
+In `UserSettings/AIPlaysAll-Assistant-Keys.json`, encrypted with your Windows account (the Windows data protection API): another account or another computer cannot read them. They are never written to the settings file or the log, and Claude itself never gets to see them. While the program runs they are in its memory.
 
 Copying `UserSettings` to the folder of a newer build keeps them. Copied to another computer or account, they cannot be read: the panel then asks for them again.
 
@@ -112,11 +112,11 @@ Saving is off unless you allow it: Claude is told not to save and has no tool fo
 
 The API is billed per token, and a subscription to the Claude apps does not pay for it. If you have a subscription and Claude Code, it can do the playing instead: in every Claude Plays (FireRed and LeafGreen too) set **Who plays** to "Claude Code plays". The program then starts a small server on this computer, offers the game's tools to it (the tools in the tables above, and `done`, but not `note`: Claude Code has its own memory), and does what Claude Code calls. It asks nobody and needs no key; the goal is the one you give Claude Code in its own conversation, not the one in the options.
 
-1. Start the program. Its log says that it listens, and where the file `ClaudeGG-Mcp-Connect.txt` is (in the settings folder, `UserSettings`). The file holds the command that adds the server to Claude Code, once: `claude mcp add --transport http claude-gg http://127.0.0.1:28417/mcp --header "Authorization: Bearer <token>"`. The token is in the file and not in the log, which people post when they ask for help.
+1. Start the program. Its log says that it listens, and where the file `AIPlaysAll-Mcp-Connect.txt` is (in the settings folder, `UserSettings`). The file holds the command that adds the server to Claude Code, once: `claude mcp add --transport http claude-gg http://127.0.0.1:28417/mcp --header "Authorization: Bearer <token>"`. The token is in the file and not in the log, which people post when they ask for help.
 2. Start Claude Code and tell it what to do: "Use the claude-gg tools to play the game on the screen: ...". Claude Code asks before it uses a tool; allow the tools of claude-gg, or every press waits for you.
 3. It ends when Claude Code calls `done`, after the number of actions you set, after the minutes without a call you set (30 unless you change it), or when you stop the program. Start the program again for another goal.
 
-Who can use the server: only this computer, and only with the token. The server listens on 127.0.0.1, and every request must carry the token as a bearer token and a Host and Origin of this computer, so a web page in your browser cannot use it either. The token is made once, at random, and kept encrypted like the key; to make a new one, delete `ClaudeGG-Mcp-Token.json` and add the server to Claude Code again. A program that runs as you can read the token from Claude Code's own settings, where `claude mcp add` puts it: the same as any key on your computer.
+Who can use the server: only this computer, and only with the token. The server listens on 127.0.0.1, and every request must carry the token as a bearer token and a Host and Origin of this computer, so a web page in your browser cannot use it either. The token is made once, at random, and kept encrypted like the key; to make a new one, delete `AIPlaysAll-Mcp-Token.json` and add the server to Claude Code again. A program that runs as you can read the token from Claude Code's own settings, where `claude mcp add` puts it: the same as any key on your computer.
 
 What is sent where: the pictures of the game and the text the program reads go to whatever Claude Code is set to use (Anthropic, on a subscription), not from this program. What the session costs counts against your subscription's limits; the program shows no cost for it, and the limit on actions is the one that holds.
 
@@ -140,7 +140,7 @@ The amount is an estimate: Anthropic's invoice is what counts, and prices change
 - A long conversation is sent again with every message. **New chat** starts a small one: use it for a new subject.
 - "Ask before a conversation costs more than" (under "Settings", $1 unless you change it) stops and asks before going on.
 - "Effort" (under "Settings") sets how much the model thinks and looks up before it answers.
-- "The most Claude may cost per day" and "per month" (under "Settings", no limit unless you set one) hold for every request of the program together: the chat, Claude Plays and Claude's watch, across conversations, sessions and restarts. What each request cost is added to a small file in the settings folder (`ClaudeGG-Assistant-Spending.json`, one amount per day); once today's or this month's amount reaches its limit, nothing more is sent and the panel or the program says why. The panel shows what was spent today and this month. The idea is from dayfine's lab (`lab/scripts/lab_claude.py` on the `agents` branch of github.com/dayfine/Arduino-Source), which keeps its Claude to $4 a day and $120 a month.
+- "The most Claude may cost per day" and "per month" (under "Settings", no limit unless you set one) hold for every request of the program together: the chat, Claude Plays and Claude's watch, across conversations, sessions and restarts. What each request cost is added to a small file in the settings folder (`AIPlaysAll-Assistant-Spending.json`, one amount per day); once today's or this month's amount reaches its limit, nothing more is sent and the panel or the program says why. The panel shows what was spent today and this month. The idea is from dayfine's lab (`lab/scripts/lab_claude.py` on the `agents` branch of github.com/dayfine/Arduino-Source), which keeps its Claude to $4 a day and $120 a month.
 
 Set a spending limit in Anthropic's console as well: that one holds whatever this program does.
 
