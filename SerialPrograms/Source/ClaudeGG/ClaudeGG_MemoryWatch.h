@@ -1,6 +1,6 @@
-/*  Claude GG Memory Watch
+/*  AIPlaysAll Memory Watch
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  A safety net for long runs (a Twitch stream, a program of two days): every

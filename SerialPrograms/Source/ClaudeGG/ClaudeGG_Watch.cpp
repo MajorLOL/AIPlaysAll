@@ -126,12 +126,12 @@ Routes& routes(){
 //  JSON object the script reads.
 QByteArray watch_page(const std::string& token){
     QJsonObject texts;
-    texts["title"] = tr_ui("Claude GG: watch");
+    texts["title"] = tr_ui("AIPlaysAll: watch");
     texts["none"] = tr_ui("No program is open.");
     texts["stop"] = tr_ui("Stop");
     texts["stopping"] = tr_ui("Stopping...");
     texts["log"] = tr_ui("Log");
-    texts["offline"] = tr_ui("Claude GG does not answer. Is it still open?");
+    texts["offline"] = tr_ui("AIPlaysAll does not answer. Is it still open?");
     texts["running"] = tr_ui("running");
     texts["stopped"] = tr_ui("stopped");
     texts["not ready"] = tr_ui("not ready");
@@ -140,7 +140,7 @@ QByteArray watch_page(const std::string& token){
 
     QByteArray page = R"(<!DOCTYPE html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Claude GG</title>
+<title>AIPlaysAll</title>
 <style>
 body{margin:0;font-family:system-ui,sans-serif;background:#16161a;color:#eee}
 header{padding:12px 16px;font-size:20px;font-weight:600;background:#222228}
@@ -467,7 +467,7 @@ struct WatchServer::Impl{
             const int refused = check_watch_request(request, token, home_network);
             WatchResponse response = refused != 0
                 ? error_response(refused, refused == 401
-                    ? "The token is missing or wrong: open the address that Claude GG shows in its log."
+                    ? "The token is missing or wrong: open the address that AIPlaysAll shows in its log."
                     : "Only this computer may open this page (Settings: Watch page, home network).")
                 : watch_response(request, source);
             const bool keep_alive = http.header("connection").toLower() != "close";

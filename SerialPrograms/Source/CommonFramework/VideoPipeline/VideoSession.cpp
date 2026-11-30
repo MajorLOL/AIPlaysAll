@@ -23,7 +23,7 @@ namespace PokemonAutomation{
 
 namespace{
 
-//  The sessions that exist (Claude GG: for latest_video_snapshot()). A session
+//  The sessions that exist (AIPlaysAll: for latest_video_snapshot()). A session
 //  leaves the list before anything of it is taken down.
 Mutex& session_list_lock(){
     static Mutex lock;

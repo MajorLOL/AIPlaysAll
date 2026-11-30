@@ -1,6 +1,6 @@
-/*  Claude GG Pokemon GO Throw Play Check (the throw of a ball, played on the stories of the Python code)
+/*  AIPlaysAll Pokemon GO Throw Play Check (the throw of a ball, played on the stories of the Python code)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  The file of Mobile/tools/make_throwplay_golden.py holds little stories of throw_touch, throw_ball, humanize, aim, ring_track and

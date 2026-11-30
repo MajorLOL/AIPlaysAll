@@ -217,7 +217,7 @@ struct SetupRequest{
     //  made. Empty: the panel with the options is not offered.
     std::function<std::unique_ptr<SetupProgramOptions>(QWidget* parent, int game, const QString& program)> make_options;
 
-    //  Which program this is ("ClaudeGG 1.2.3, build 76"), for the report
+    //  Which program this is ("AIPlaysAll 1.2.3, build 76"), for the report
     //  that "Copy for Claude" makes.
     QString build;
 

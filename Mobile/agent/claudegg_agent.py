@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Claude GG agent: the hands and eyes of an Android phone, for a Raspberry Pi.
+"""AIPlaysAll agent: the hands and eyes of an Android phone, for a Raspberry Pi.
 
-Claude GG (the program on the computer) does the thinking: it looks at the picture of the phone and
+AIPlaysAll (the program on the computer) does the thinking: it looks at the picture of the phone and
 decides where to tap. This small program on the Raspberry Pi, that has the phone on a USB cable, does
 only what it is asked: a picture of the screen, a tap, a swipe, a key. It is the "microcontroller" of a
 phone, the way a Pico is that of a Nintendo Switch.
@@ -33,10 +33,10 @@ taps, swipes and keys go through one `adb shell` that stays open (ShellSession):
                                         pattern stays)
     GET  /v1/video?fps=10&width=540     the screen live: JPEG pictures in a multipart/x-mixed-replace stream (from
                                         `screenrecord`, or from scrcpy's server with --video-source scrcpy)
-    POST /v1/update                     updates this agent from Claude GG, without a login on the Pi: `git pull` in the clone
+    POST /v1/update                     updates this agent from AIPlaysAll, without a login on the Pi: `git pull` in the clone
                                         it was installed from, then its install-agent.sh, in a unit of its own (systemd-run,
                                         so the restart of the agent does not end it). Needs sudo without a password (the SD
-                                        card of Claude GG sets that up). {started, running}; 409: why it cannot.
+                                        card of AIPlaysAll sets that up). {started, running}; 409: why it cannot.
     GET  /v1/update                     {running, log}: whether an update runs, and the end of its log
     GET  /v1/audio                      the sound of the phone live: raw PCM, 16-bit little-endian, 48000 Hz, two channels
                                         (header X-Audio-Format), from scrcpy's server; Android 11+. One listener at a time.
@@ -66,13 +66,13 @@ taps, swipes and keys go through one `adb shell` that stays open (ShellSession):
     GET  /v1/bot/tests                  the parts of the bot that can be run on their own (its chapters.py)
     POST /v1/bot/test {key, options...} stops the bot and runs one part of it, as /v1/bot/start sets it
     POST /v1/bot/test/stop              ends that test
-    GET  /v1/models                     the models of the Pokemon GO bot for Claude GG that this Pi has (make-models.sh
+    GET  /v1/models                     the models of the Pokemon GO bot for AIPlaysAll that this Pi has (make-models.sh
                                         makes them): {folder, files: [{name, size}]}, every file or none
     GET  /v1/models/file?name=predictor.onnx   one of them, as bytes
     GET  /v1/bot/file?name=battle_team.json   one of the files the bot keeps of its battles (battle_team.json,
                                         battle_seen.json, battle_minigame.json), read only; 404 when it is not there
 
-Only the standard library is used, so it runs on the Pi as it is. Part of Claude GG
+Only the standard library is used, so it runs on the Pi as it is. Part of AIPlaysAll
 (https://github.com/MajorLOL/ClaudeGG); MIT license like the rest of this folder.
 """
 
@@ -95,7 +95,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 VERSION = "0.4.0"
-#  What this agent can do that the first one (0.1.0) could not; Claude GG asks for these before a program of its own plays.
+#  What this agent can do that the first one (0.1.0) could not; AIPlaysAll asks for these before a program of its own plays.
 FEATURES = ("tap_kind", "app", "bot_file", "touch", "app_list", "heat", "power", "display", "models", "audio", "update")
 DISPLAY_SIZE = re.compile(r"[1-9][0-9]{2,4}x[1-9][0-9]{2,4}\Z")      #  the argument of `wm size`: two whole numbers, nothing else
 DISPLAY_WAS = re.compile(r"[0-9]{1,5}x[0-9]{1,5}\Z")
@@ -136,7 +136,7 @@ AUDIO_FIRST_SOUND_SECONDS = 12
 
 #  The Pokemon GO bot (Mobile/gamebot.py, installed in the home folder as a service called spin-stop). The
 #  agent only starts and stops it and sets the switches of its control file, as the bot's web interface
-#  does; the options a program of Claude GG may set are listed here, and nothing else is written.
+#  does; the options a program of AIPlaysAll may set are listed here, and nothing else is written.
 BOT_SERVICE = "spin-stop"
 BOT_SWITCHES = (
     "spin", "catch", "gifts_open", "gifts_send", "daily_cycle", "curveball", "fast_catch",
@@ -165,11 +165,11 @@ BOT_LOG_LINES = (1, 200, 40)
 BOT_TODAY = re.compile(r"\(today: ([^)]*)\)")
 BOT_TODAY_COUNTERS = ("caught", "fled", "stops", "won", "lost")
 BOT_DAILY_TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
-#  The files of the bot that Claude GG may read (/v1/bot/file): the team and what the bot learned in its battles.
+#  The files of the bot that AIPlaysAll may read (/v1/bot/file): the team and what the bot learned in its battles.
 BOT_FILES = ("battle_team.json", "battle_seen.json", "battle_minigame.json")
 BOT_FILE_BYTES = 4 * 1024 * 1024
-#  The models of the Pokemon GO bot for Claude GG (ONNX copies of the networks of RegiBot, made on the Pi by
-#  make-models.sh): Claude GG fetches them from here (/v1/models), so nobody copies them by hand.  Only these.
+#  The models of the Pokemon GO bot for AIPlaysAll (ONNX copies of the networks of RegiBot, made on the Pi by
+#  make-models.sh): AIPlaysAll fetches them from here (/v1/models), so nobody copies them by hand.  Only these.
 MODEL_FILES = (
     "model_classifier_screen_v5.onnx", "model_detector_map_v2.onnx", "model_detector_clickable_v2.onnx",
     "model_detector_encounter.onnx", "predictor.onnx", "model_detector_map_v2_anchors.f32",
@@ -252,7 +252,7 @@ UDEV_RULE = ('SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ENV{ID_USB_INTERFACE
 
 
 class UsbRepair:
-    """Puts the udev rule in place (with sudo without a password, as the user of an SD card of Claude GG has it) and starts
+    """Puts the udev rule in place (with sudo without a password, as the user of an SD card of AIPlaysAll has it) and starts
     the adb server again. At most once every `every` seconds; True when it was done."""
 
     def __init__(self, adb_command=("adb",), sudo=("sudo", "-n"), rule_file=UDEV_RULE_FILE, every=60, clock=time.monotonic):
@@ -789,7 +789,7 @@ class VideoPipeline:
 
 class AudioRelay:
     """The sound of the phone (GET /v1/audio): this agent itself as the relay of scrcpy's server with sound only
-    (scrcpy_relay with audio). One listener at a time: a new one ends the one before (Claude GG listens, and passes
+    (scrcpy_relay with audio). One listener at a time: a new one ends the one before (AIPlaysAll listens, and passes
     the sound on to all who want it).
 
     `scrcpy` is (the server file, its version); None: there is no sound. `command` (a test) is a program that writes
@@ -860,7 +860,7 @@ class AudioRelay:
 
 
 class Updater:
-    """POST /v1/update: the agent updates itself from the clone of Claude GG that it was installed from (install-agent.sh
+    """POST /v1/update: the agent updates itself from the clone of AIPlaysAll that it was installed from (install-agent.sh
     writes its folder to ~/claudegg-agent/source). It runs in a unit of its own (`sudo -n systemd-run`), because
     install-agent.sh restarts the agent, which would end anything the agent started itself.
 
@@ -902,7 +902,7 @@ class Updater:
     def start(self):
         source = self.source()
         if source is None:
-            raise AgentError(409, "this agent was not installed from a clone of Claude GG, so it cannot update itself "
+            raise AgentError(409, "this agent was not installed from a clone of AIPlaysAll, so it cannot update itself "
                                   "(install it once with install-agent.sh from a clone)")
         if self.running():
             return {"started": False, "running": True}
@@ -925,7 +925,7 @@ class Updater:
         if done.returncode != 0:
             why = done.stderr.decode(errors="ignore").strip()[-300:]
             if "password" in why:
-                why = "sudo asks for a password on this Pi (the SD card of Claude GG sets up sudo without one): " + why
+                why = "sudo asks for a password on this Pi (the SD card of AIPlaysAll sets up sudo without one): " + why
             raise AgentError(409, "the update could not be started: " + (why or "exit %d" % done.returncode))
         return {"started": True, "running": True}
 
@@ -1580,7 +1580,7 @@ STATUS_HTML = r"""<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>Claude GG phone</title>
+<title>AIPlaysAll phone</title>
 <style>
 :root { color-scheme: dark; --bg: #16181e; --panel: #20232b; --line: #313644; --text: #eceef3; --muted: #a3a9ba; --ok: #74d38f; --warn: #ff8f61; --accent: #6ab8ff; }
 * { box-sizing: border-box; }
@@ -1625,7 +1625,7 @@ pre { margin: 0; max-height: 320px; overflow: auto; color: #cfd3df; font: 12.5px
 <body>
 <main>
 <form id="login" hidden>
-<h1>Claude GG phone</h1>
+<h1>AIPlaysAll phone</h1>
 <p class="muted">Type the token of this agent. It stays in this tab until the tab is closed. On the Raspberry Pi it is printed by <code>claudegg_agent.py --print-token</code>.</p>
 <label for="token">Token</label>
 <input id="token" type="password" autocomplete="off" required>
@@ -2153,7 +2153,7 @@ def measure(adb, count=20, out=None):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Claude GG agent: the hands and eyes of an Android phone.")
+    parser = argparse.ArgumentParser(description="AIPlaysAll agent: the hands and eyes of an Android phone.")
     parser.add_argument("--host", default="0.0.0.0", help="the address to listen on (0.0.0.0: the whole network)")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="the port (0: any free one; it is printed)")
     parser.add_argument("--adb", default="adb", help="the adb program")
@@ -2216,7 +2216,7 @@ def main(argv=None):
     bot = Bot(args.bot_home, tuple(args.systemctl), tuple(args.systemctl), python) if args.systemctl else Bot(args.bot_home, python=python)
     phone = Phone(adb, args.display, video, bot, audio=AudioRelay(adb, sound))
     server = make_server(phone, token, args.host, args.port, quiet=not args.verbose)
-    print("Claude GG agent %s listening on port %d" % (VERSION, server.server_address[1]), flush=True)
+    print("AIPlaysAll agent %s listening on port %d" % (VERSION, server.server_address[1]), flush=True)
     if scrcpy:
         print("The live picture comes from scrcpy's server %s" % scrcpy[1], flush=True)
     print(("The sound comes from scrcpy's server %s" % sound[1]) if sound else

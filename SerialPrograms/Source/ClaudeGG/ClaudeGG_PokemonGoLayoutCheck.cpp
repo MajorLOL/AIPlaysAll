@@ -1,6 +1,6 @@
-/*  Claude GG Pokemon GO Layout Check (the layout of the game, played on the stories of the Python code)
+/*  AIPlaysAll Pokemon GO Layout Check (the layout of the game, played on the stories of the Python code)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  The file of Mobile/tools/make_layout_golden.py holds stories of what spin_stop.py and gamebot.py do to find out whether the game is drawn the way the

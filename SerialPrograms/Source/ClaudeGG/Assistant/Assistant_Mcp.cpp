@@ -46,7 +46,7 @@ const std::chrono::milliseconds LOOK_EVERY(20);
 
 
 std::string mcp_token(const std::string& settings_folder, bool make_new, std::string& error){
-    SecretStore store(QString::fromStdString(settings_folder) + "ClaudeGG-Mcp-Token.json");
+    SecretStore store(QString::fromStdString(settings_folder) + "AIPlaysAll-Mcp-Token.json");
     //  Nothing shorter than what this makes counts: a token that somebody
     //  typed into the file, or that an older build made, is not trusted.
     const int LENGTH = 32;
@@ -70,7 +70,7 @@ std::string mcp_token(const std::string& settings_folder, bool make_new, std::st
 std::string mcp_connect_text(int port, const std::string& token){
     const std::string url = "http://127.0.0.1:" + std::to_string(port) + "/mcp";
     return
-        "Claude GG: connecting Claude Code to the program (Claude Plays, \"Claude Code plays\")\r\n"
+        "AIPlaysAll: connecting Claude Code to the program (Claude Plays, \"Claude Code plays\")\r\n"
         "\r\n"
         "1. Once, in a terminal (Windows Terminal, PowerShell or cmd), add the program's server to Claude Code:\r\n"
         "\r\n"
@@ -88,14 +88,14 @@ std::string mcp_connect_text(int port, const std::string& token){
         "- The server runs only while the program does, and listens on this computer only (127.0.0.1). Port " +
         std::to_string(port) + " is set in the options of the program.\r\n"
         "- The token above is what keeps other programs and web pages on this computer from using the server. "
-        "Do not post this file. For a new token, delete ClaudeGG-Mcp-Token.json in the settings folder and add "
+        "Do not post this file. For a new token, delete AIPlaysAll-Mcp-Token.json in the settings folder and add "
         "the server to Claude Code again (\"claude mcp remove claude-gg\" first).\r\n"
         "- Claude Code runs on your Claude subscription or your own API key: the program has no key of its own "
         "in this mode and pays nothing. The pictures of the game go to whatever Claude Code is set to use.\r\n";
 }
 
 std::string write_mcp_connect_file(const std::string& settings_folder, int port, const std::string& token, std::string& error){
-    const QString path = QString::fromStdString(settings_folder) + "ClaudeGG-Mcp-Connect.txt";
+    const QString path = QString::fromStdString(settings_folder) + "AIPlaysAll-Mcp-Connect.txt";
     QDir().mkpath(QFileInfo(path).absolutePath());
     QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly)){

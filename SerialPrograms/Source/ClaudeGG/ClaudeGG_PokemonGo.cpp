@@ -1,6 +1,6 @@
-/*  Claude GG Pokemon GO (the programs of the phone)
+/*  AIPlaysAll Pokemon GO (the programs of the phone)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  */
@@ -68,7 +68,7 @@ struct Preset{
     bool choose = false;    //  Auto play: what it does (spin, catch, gifts, Rocket, GO Pass) is chosen with the options
 };
 
-//  Can Claude GG play this preset itself (the parts of gamebot.py that are ported to C++)?  Spinning PokéStops, catching Pokémon, the gifts,
+//  Can AIPlaysAll play this preset itself (the parts of gamebot.py that are ported to C++)?  Spinning PokéStops, catching Pokémon, the gifts,
 //  the GO Pass rewards, the clean-up of a full bag, Team GO Rocket and the daily run (the apps of the phone one after the other, the battles
 //  first); the weekly teams of the daily run are not ported yet.
 bool claude_can_play(const Preset& preset){
@@ -81,36 +81,36 @@ const Preset PRESETS[] = {
         "Plays Pokémon GO on its own with the Pokémon GO bot on the Raspberry Pi of the phone, the way you choose "
         "below: spin PokéStops, catch Pokémon, open and send gifts, battle Team GO Rocket and claim the GO Pass "
         "rewards, each on or off, with all the options of the catch, the bag and the look. It is the normal play "
-        "of the bot's own web interface. Pokémon GO must be on the map. Claude GG starts the bot, shows what it "
-        "writes and stops it when this program is stopped. Under Who plays Claude GG can play itself instead "
+        "of the bot's own web interface. Pokémon GO must be on the map. AIPlaysAll starts the bot, shows what it "
+        "writes and stops it when this program is stopped. Under Who plays AIPlaysAll can play itself instead "
         "(experimental): spin, catch, gifts, Team GO Rocket and the GO Pass, with the clean-up of a full bag.",
         true, true, true, false, false, false, Kind::SERVICE, true,
     },
     {
         "ClaudeGG:PokemonGO:Spin", "Spin PokéStops",
         "Spins the PokéStops that the trainer stands at and walks to the next ones, with the Pokémon GO bot on the "
-        "Raspberry Pi of the phone. Pokémon GO must be on the map. Claude GG starts the bot, shows what it writes "
+        "Raspberry Pi of the phone. Pokémon GO must be on the map. AIPlaysAll starts the bot, shows what it writes "
         "and stops it when this program is stopped.",
         true, false, false, false, false, false, Kind::SERVICE,
     },
     {
         "ClaudeGG:PokemonGO:Catch", "Catch Pokémon",
         "Catches the wild Pokémon that show up on the map, with the Pokémon GO bot on the Raspberry Pi of the "
-        "phone. Pokémon GO must be on the map. Claude GG starts the bot, shows what it writes and stops it when "
+        "phone. Pokémon GO must be on the map. AIPlaysAll starts the bot, shows what it writes and stops it when "
         "this program is stopped.",
         false, true, false, false, false, false, Kind::SERVICE,
     },
     {
         "ClaudeGG:PokemonGO:SpinAndCatch", "Spin PokéStops and catch Pokémon",
         "Spins the PokéStops and catches the Pokémon that show up, with the Pokémon GO bot on the Raspberry Pi of "
-        "the phone. Pokémon GO must be on the map. Claude GG starts the bot, shows what it writes and stops it "
+        "the phone. Pokémon GO must be on the map. AIPlaysAll starts the bot, shows what it writes and stops it "
         "when this program is stopped.",
         true, true, false, false, false, false, Kind::SERVICE,
     },
     {
         "ClaudeGG:PokemonGO:Gifts", "Gifts",
         "Opens the gifts that friends sent and sends gifts to friends, with the Pokémon GO bot on the Raspberry Pi "
-        "of the phone, or (under Who plays, experimental) with Claude GG itself.",
+        "of the phone, or (under Who plays, experimental) with AIPlaysAll itself.",
         false, false, true, false, false, false, Kind::SERVICE,
     },
     {
@@ -124,14 +124,14 @@ const Preset PRESETS[] = {
         "ClaudeGG:PokemonGO:Rocket", "Team GO Rocket battles",
         "Spins PokéStops and battles the Team GO Rocket grunts and leaders that show up there, with the "
         "recommended party (a missing third Pokémon is chosen); the Shadow Pokémon is caught afterwards. "
-        "Experimental: not tried on a phone with Claude GG yet.",
+        "Experimental: not tried on a phone with AIPlaysAll yet.",
         true, false, false, false, true, false, Kind::SERVICE,
     },
     {
         "ClaudeGG:PokemonGO:Quests", "Claim GO Pass rewards",
         "Spins PokéStops, catches Pokémon, and claims the GO Pass rewards whenever the quest button on the map "
         "turns gold (a Pokémon as a reward is caught), with the Pokémon GO bot on the Raspberry Pi of the phone, or "
-        "(under Who plays, experimental) with Claude GG itself. Experimental: not tried on a phone with Claude GG yet.",
+        "(under Who plays, experimental) with AIPlaysAll itself. Experimental: not tried on a phone with AIPlaysAll yet.",
         true, true, false, false, false, true, Kind::SERVICE,
     },
     {
@@ -139,9 +139,9 @@ const Preset PRESETS[] = {
         "Fights GO Battle League battles on the phone of the Raspberry Pi: from the map to the party screen of the "
         "league (the rewards of a finished set and a new rank are collected on the way), the team of three, the "
         "fight (charged attacks, shields, switching, giving up a lost fight) and the result screen, as many battles "
-        "as you set. Claude GG itself plays (the Pi only gives the picture and the taps; Tesseract must be installed "
+        "as you set. AIPlaysAll itself plays (the Pi only gives the picture and the taps; Tesseract must be installed "
         "on this computer), or, as before, the Python bot on the Pi. Pokémon GO must be on the map. Experimental: "
-        "not tried on a real phone with Claude GG yet. Fighting real trainers with a bot is against Niantic's Terms "
+        "not tried on a real phone with AIPlaysAll yet. Fighting real trainers with a bot is against Niantic's Terms "
         "of Service.",
         false, false, false, false, false, false, Kind::BATTLES,
     },
@@ -160,7 +160,7 @@ const Preset PRESETS[] = {
         "(no taps), the live video, one GO Battle League battle or the fight that is going on, a Team GO Rocket "
         "battle, one throw, the bag, the GO Pass rewards, the Pokémon storage, gifts. It is what Test in the bot's "
         "own web interface does; the settings that are not shown here stay as the bot has them. Under Who plays, "
-        "Claude GG itself can run some of the parts (experimental): what the bot sees, normal play, catching, one "
+        "AIPlaysAll itself can run some of the parts (experimental): what the bot sees, normal play, catching, one "
         "throw, a Team GO Rocket battle and its fight, the bag, the GO Pass rewards and gifts.",
         false, false, false, false, false, false, Kind::PART,
     },
@@ -230,7 +230,7 @@ IntegerEnumDropdownDatabase part_database(bool teams_only){
 }
 
 
-//  Who fights the GO Battle League battles: the C++ port in Claude GG (issue #31), or the Python bot on the Pi.
+//  Who fights the GO Battle League battles: the C++ port in AIPlaysAll (issue #31), or the Python bot on the Pi.
 enum class Player{
     CLAUDE_GG,
     PI_BOT,
@@ -337,11 +337,11 @@ public:
             "", "com.nianticlabs.pokemongo"
         )
         , PLAYER(
-            "<b>Who plays:</b><br>Claude GG: this program looks at the phone and decides, the Pi only gives the "
+            "<b>Who plays:</b><br>AIPlaysAll: this program looks at the phone and decides, the Pi only gives the "
             "picture and the taps (the team is taken from the bot on the Pi when it has one). The bot on the Pi: "
             "the Python bot plays, as before.",
             {
-                {Player::CLAUDE_GG, "claudegg", "Claude GG (on this computer)"},
+                {Player::CLAUDE_GG, "claudegg", "AIPlaysAll (on this computer)"},
                 {Player::PI_BOT,    "pi",       "The Python bot on the Raspberry Pi"},
             },
             LockMode::LOCK_WHILE_RUNNING,
@@ -590,7 +590,7 @@ public:
         if (!state.installed){
             throw UserSetupError(
                 env.logger(),
-                "The Python bot is not installed on the Raspberry Pi. Choose Claude GG under Who plays (nothing to install), "
+                "The Python bot is not installed on the Raspberry Pi. Choose AIPlaysAll under Who plays (nothing to install), "
                 "or install the bot on the Pi with  bash Mobile/install.sh."
             );
         }
@@ -756,7 +756,7 @@ private:
         }
     }
 
-    //  What Claude GG needs to play itself: an agent that is new enough, a phone that answers, Tesseract on this computer, and the Python bot
+    //  What AIPlaysAll needs to play itself: an agent that is new enough, a phone that answers, Tesseract on this computer, and the Python bot
     //  not playing at the same time.  Returns the tesseract program.
     QString prepare_phone(ProgramEnvironment& env, const QString& address, int port, const QString& token, bool battles, bool catching = false, bool daily = false){
         const MobileAgent agent(address, port, token);
@@ -774,7 +774,7 @@ private:
                 throw UserSetupError(
                     env.logger(),
                     "The agent on the Raspberry Pi is too old (" + (info.version.isEmpty() ? std::string("0.1.0") : info.version.toStdString()) +
-                    ") for Claude GG to play: on the Pi, in the folder of the clone, run  git pull  and then  bash Mobile/agent/install-agent.sh  "
+                    ") for AIPlaysAll to play: on the Pi, in the folder of the clone, run  git pull  and then  bash Mobile/agent/install-agent.sh  "
                     "(the token stays the same). Or choose the Python bot on the Pi under Who plays."
                 );
             }
@@ -782,14 +782,14 @@ private:
         if (catching && !info.features.contains("touch")){
             throw UserSetupError(
                 env.logger(),
-                "The agent on the Raspberry Pi is too old (" + info.version.toStdString() + ") for Claude GG to throw a ball (0.2.2 and later): on the "
+                "The agent on the Raspberry Pi is too old (" + info.version.toStdString() + ") for AIPlaysAll to throw a ball (0.2.2 and later): on the "
                 "Pi, in the folder of the clone, run  git pull  and then  bash Mobile/agent/install-agent.sh. Or choose the Python bot on the Pi under Who plays."
             );
         }
         if (daily && !info.features.contains("app_list")){
             throw UserSetupError(
                 env.logger(),
-                "The agent on the Raspberry Pi is too old (" + info.version.toStdString() + ") for Claude GG to play the daily run (0.2.3 and later: it lists the "
+                "The agent on the Raspberry Pi is too old (" + info.version.toStdString() + ") for AIPlaysAll to play the daily run (0.2.3 and later: it lists the "
                 "Pokémon GO apps of the phone): on the Pi, in the folder of the clone, run  git pull  and then  bash Mobile/agent/install-agent.sh. Or choose the "
                 "Python bot on the Pi under Who plays."
             );
@@ -808,9 +808,9 @@ private:
             throw UserSetupError(
                 env.logger(),
                 std::string(battles
-                    ? "Tesseract is not installed on this computer: Claude GG reads the screens of the battles with it. Install it "
+                    ? "Tesseract is not installed on this computer: AIPlaysAll reads the screens of the battles with it. Install it "
                       "(on Windows the installer of UB Mannheim, into C:\\Program Files\\Tesseract-OCR) and start the program again."
-                    : "Tesseract is not installed on this computer: Claude GG reads the text on the screens of the game with it. Install it "
+                    : "Tesseract is not installed on this computer: AIPlaysAll reads the text on the screens of the game with it. Install it "
                       "(on Windows the installer of UB Mannheim, into C:\\Program Files\\Tesseract-OCR) and start the program again.")
             );
         }
@@ -824,7 +824,7 @@ private:
                 patient.bot_test_stop(&error);
             }
             if (state.running){
-                env.log("The Python bot runs on the Pi: it is stopped first (Claude GG plays now).");
+                env.log("The Python bot runs on the Pi: it is stopped first (AIPlaysAll plays now).");
                 if (!patient.bot_stop(&error)){
                     throw UserSetupError(env.logger(), "The Python bot on the Pi could not be stopped: " + error.toStdString());
                 }
@@ -834,7 +834,7 @@ private:
         return tesseract;
     }
 
-    //  The models that Claude GG runs come from the Raspberry Pi when this computer does not have them (the Pi makes them
+    //  The models that AIPlaysAll runs come from the Raspberry Pi when this computer does not have them (the Pi makes them
     //  at its first start, Mobile/agent/make-models.sh): nothing to copy by hand.  A failure is said; the caller decides
     //  whether the program can go on without them.
     static void fetch_models(
@@ -864,7 +864,7 @@ private:
         }
     }
 
-    //  The options of the phone for Claude GG: the folder of the bot and the models in it.
+    //  The options of the phone for AIPlaysAll: the folder of the bot and the models in it.
     PokemonGo::Phone::Options phone_options(const QString& tesseract, const QString& folder){
         PokemonGo::Phone::Options options;
         options.video = (bool)LIVE_LOOK;
@@ -882,7 +882,7 @@ private:
         return options;
     }
 
-    //  Spin PokéStops, catch Pokémon and do the gifts with Claude GG itself (the steps of gamebot.py ported to C++, over the agent).  Experimental.
+    //  Spin PokéStops, catch Pokémon and do the gifts with AIPlaysAll itself (the steps of gamebot.py ported to C++, over the agent).  Experimental.
     void run_play(ProgramEnvironment& env, CancellableScope& scope, const QString& address, int port){
         const QString token = mobile_token();
         const MobileBotStart start = settings();
@@ -898,8 +898,8 @@ private:
         if (options.models.isEmpty()){
             throw UserSetupError(
                 env.logger(),
-                "Claude GG needs the models of the bot to see the map and the PokéStops (" + folder.toStdString() + "/models, the ONNX "
-                "files). Claude GG fetches them from the Raspberry Pi, which makes them at its first start: see the line about the models above."
+                "AIPlaysAll needs the models of the bot to see the map and the PokéStops (" + folder.toStdString() + "/models, the ONNX "
+                "files). AIPlaysAll fetches them from the Raspberry Pi, which makes them at its first start: see the line about the models above."
             );
         }
         PokemonGo::Phone::AgentHost phone(
@@ -937,7 +937,7 @@ private:
         PokemonGo::Bot::PhoneBot bot(phone, switches, texts, folder);
         if (switches["heat_pause"] && !phone.reads_heat()){
             env.log(
-                "The agent on the Raspberry Pi is older than 0.2.4 and cannot tell the temperatures: Claude GG plays without a pause when the phone "
+                "The agent on the Raspberry Pi is older than 0.2.4 and cannot tell the temperatures: AIPlaysAll plays without a pause when the phone "
                 "or the Pi gets hot. On the Pi, in the folder of the clone, run  git pull  and then  bash Mobile/agent/install-agent.sh.",
                 COLOR_RED
             );
@@ -974,7 +974,7 @@ private:
         if (switches["bag_clean"]){
             add_part("cleans a full bag");
         }
-        env.log("Claude GG itself " + does + " (experimental" + std::string(switches["daily_cycle"] && switches["teams_weekly"] ? "; the weekly teams are not kept up to date by Claude GG yet" : "") + ").");
+        env.log("AIPlaysAll itself " + does + " (experimental" + std::string(switches["daily_cycle"] && switches["teams_weekly"] ? "; the weekly teams are not kept up to date by AIPlaysAll yet" : "") + ").");
         try{
             PokemonGo::Bot::run(bot);
         }catch (const PokemonGo::Flow::Interrupted&){
@@ -984,14 +984,14 @@ private:
         }
     }
 
-    //  One part of the bot on its own, run by Claude GG itself (Chapter::run of ClaudeGG_PokemonGoChapter, the C++ port of run_chapter() of gamebot.py).
+    //  One part of the bot on its own, run by AIPlaysAll itself (Chapter::run of ClaudeGG_PokemonGoChapter, the C++ port of run_chapter() of gamebot.py).
     //  Experimental.  The parts that need the live video, the Pokémon of the person or the storage stay with the Python bot on the Pi.
     void run_chapter(ProgramEnvironment& env, CancellableScope& scope, const QString& address, int port){
         const QString key = part_key();
         if (PokemonGo::Chapter::find(key) == nullptr){
             throw UserSetupError(
                 env.logger(),
-                "Claude GG cannot run the part \"" + key.toStdString() + "\" itself yet (it can run: " + PokemonGo::Chapter::keys().toStdString() +
+                "AIPlaysAll cannot run the part \"" + key.toStdString() + "\" itself yet (it can run: " + PokemonGo::Chapter::keys().toStdString() +
                 "; the battles are the program GO Battle League). Choose the Python bot on the Raspberry Pi under Who plays."
             );
         }
@@ -1006,8 +1006,8 @@ private:
         if (options.models.isEmpty()){
             throw UserSetupError(
                 env.logger(),
-                "Claude GG needs the models of the bot to see the screens of the game (" + folder.toStdString() + "/models, the ONNX "
-                "files). Claude GG fetches them from the Raspberry Pi, which makes them at its first start: see the line about the models above."
+                "AIPlaysAll needs the models of the bot to see the screens of the game (" + folder.toStdString() + "/models, the ONNX "
+                "files). AIPlaysAll fetches them from the Raspberry Pi, which makes them at its first start: see the line about the models above."
             );
         }
         PokemonGo::Phone::AgentHost phone(
@@ -1024,7 +1024,7 @@ private:
             switches[option.first] = option.second;
         }
         PokemonGo::Bot::PhoneBot bot(phone, switches, PokemonGo::Bot::Texts(), folder);
-        env.log("The part \"" + key.toStdString() + "\" of the Pokémon GO bot, run by Claude GG itself (experimental): " + m_preset.name + ".");
+        env.log("The part \"" + key.toStdString() + "\" of the Pokémon GO bot, run by AIPlaysAll itself (experimental): " + m_preset.name + ".");
         const PokemonGo::Chapter::Result result = PokemonGo::Chapter::run(bot, key);
         scope.throw_if_cancelled();
         if (!result.ok){
@@ -1033,7 +1033,7 @@ private:
         env.log("The part is done: " + result.how.toStdString());
     }
 
-    //  GO Battle League, played by Claude GG itself (Flow::battle_run of ClaudeGG_PokemonGoFlow, the C++ port of
+    //  GO Battle League, played by AIPlaysAll itself (Flow::battle_run of ClaudeGG_PokemonGoFlow, the C++ port of
     //  gamebot.battle_run): the agent on the Pi gives the picture and the taps, nothing more.
     void run_battles(ProgramEnvironment& env, CancellableScope& scope, const QString& address, int port){
         const QString token = mobile_token();

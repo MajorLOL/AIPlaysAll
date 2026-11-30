@@ -89,20 +89,20 @@ double contrast_ratio(const QColor& a, const QColor& b);
 
 
 //  A picture of your own behind the screens (the games, the programs, the
-//  setup), instead of Claude GG's own background. Settings > "Background".
+//  setup), instead of AIPlaysAll's own background. Settings > "Background".
 enum class BackgroundFit{
     FILL,       //  covers the screen, the edges cut off
     FIT,        //  all of the picture, black around it
     STRETCH,    //  to the size of the screen
     TILE,       //  the picture in its own size, again and again
 };
-//  An empty path: Claude GG's own background. "darken" (0 to 100) darkens
+//  An empty path: AIPlaysAll's own background. "darken" (0 to 100) darkens
 //  the picture so that the white texts on it stay readable. From any thread;
 //  the picture is read the next time a screen is drawn.
 void set_custom_background(const QString& path, BackgroundFit fit, int darken);
 
 struct CustomBackground{
-    //  Null: Claude GG's own background (none chosen, or it could not be read).
+    //  Null: AIPlaysAll's own background (none chosen, or it could not be read).
     QImage image;
     BackgroundFit fit = BackgroundFit::FILL;
     double darken = 0;          //  0 to 1

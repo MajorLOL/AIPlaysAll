@@ -1,6 +1,6 @@
-/*  Claude GG Main Window (the host)
+/*  AIPlaysAll Main Window (the host)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  */
@@ -118,7 +118,7 @@ public:
         , m_registry(std::move(registry))
         , m_test(test)
     {
-        setWindowTitle("Claude GG");
+        setWindowTitle("AIPlaysAll");
         setWindowIcon(app_icon());
         setAutoFillBackground(true);
         setPalette(dark_palette());

@@ -67,7 +67,7 @@ const char* const LOGO_URL = "https://raw.githubusercontent.com/MajorLOL/ClaudeG
 
 namespace{
 
-const char* const SETTINGS_FILE = "ClaudeGG-Discord.json";
+const char* const SETTINGS_FILE = "AIPlaysAll-Discord.json";
 const char* const GITHUB_URL = "https://github.com/MajorLOL/ClaudeGG";
 const char* const WEBHOOK_HELP_URL = "https://support.discord.com/hc/en-us/articles/228383668-Intro-to-Webhooks";
 const char* const DEVELOPER_PORTAL_URL = "https://discord.com/developers/applications";
@@ -193,7 +193,7 @@ std::atomic<int> g_detours_this_stream(0);
 PresenceOption::PresenceOption()
     : GroupOption("Discord status", LockMode::UNLOCK_WHILE_RUNNING)
     , ON(
-        "<b>Show in Discord what Claude GG does:</b><br>Under your name in Discord: the program that runs, "
+        "<b>Show in Discord what AIPlaysAll does:</b><br>Under your name in Discord: the program that runs, "
         "how it goes and its counters (the shinies too), and the stream while it is live. The Discord app "
         "must be open on this computer.",
         LockMode::UNLOCK_WHILE_RUNNING,
@@ -203,7 +203,7 @@ PresenceOption::PresenceOption()
         false,
         "<b>Discord application ID:</b><br>Empty: Pok\u00e9mon Automation's application, so the status says "
         "\"Playing Pok\u00e9mon Automation\". With an application of your own (the steps are below), it says "
-        "its name, such as Claude GG, with Claude GG's logo.",
+        "its name, such as AIPlaysAll, with AIPlaysAll's logo.",
         LockMode::UNLOCK_WHILE_RUNNING,
         "",
         "1234567890123456789"
@@ -214,7 +214,7 @@ PresenceOption::PresenceOption()
         true
     )
     , BUTTONS(
-        "<b>Buttons in the status:</b><br>Claude GG on GitHub, and Watch on Twitch while the stream is live.",
+        "<b>Buttons in the status:</b><br>AIPlaysAll on GitHub, and Watch on Twitch while the stream is live.",
         LockMode::UNLOCK_WHILE_RUNNING,
         true
     )
@@ -226,10 +226,10 @@ PresenceOption::PresenceOption()
 }
 
 MessagesOption::MessagesOption()
-    : GroupOption("Claude GG's own messages", LockMode::UNLOCK_WHILE_RUNNING)
+    : GroupOption("AIPlaysAll's own messages", LockMode::UNLOCK_WHILE_RUNNING)
     , TEXT(
         "The programs send their own messages (a shiny, the program is done, an error) with their option "
-        "Discord Notifications. Claude GG adds these:"
+        "Discord Notifications. AIPlaysAll adds these:"
     )
     , STREAM(
         "<b>The stream went live, and ended:</b><br>With the channel, the scene and how long it was live. "
@@ -361,7 +361,7 @@ QJsonObject presence_activity(const PresenceInput& input){
     if (input.pa_application){
         //  The pictures of Pokemon Automation's application.
         assets["large_image"] = "rotom";
-        assets["large_text"] = "Claude GG, on Pokemon Automation";
+        assets["large_text"] = "AIPlaysAll, on Pokemon Automation";
         if (input.program.isEmpty()){
             assets["small_image"] = "idle";
             assets["small_text"] = "Idle";
@@ -374,14 +374,14 @@ QJsonObject presence_activity(const PresenceInput& input){
         }
     }else{
         assets["large_image"] = LOGO_URL;
-        assets["large_text"] = "Claude GG";
+        assets["large_text"] = "AIPlaysAll";
     }
     activity["assets"] = assets;
 
     if (input.buttons_on){
         QJsonArray buttons;
         QJsonObject github;
-        github["label"] = "Claude GG on GitHub";
+        github["label"] = "AIPlaysAll on GitHub";
         github["url"] = GITHUB_URL;
         buttons.append(github);
         if (input.live && !input.channel.isEmpty()){
@@ -546,7 +546,7 @@ private:
         }
         m_pipe = 0;
         if (m_link != Link::NO_DISCORD && m_link != Link::REFUSED){
-            note("Discord: no Discord app answers on this computer (discord-ipc-0 to 9). Open Discord; Claude GG tries again every 30 seconds.", true);
+            note("Discord: no Discord app answers on this computer (discord-ipc-0 to 9). Open Discord; AIPlaysAll tries again every 30 seconds.", true);
             m_link = Link::NO_DISCORD;
         }
         if (m_link != Link::REFUSED){
@@ -698,7 +698,7 @@ private:
     void watch_stream(){
         const bool live = stream_live();
         if (!m_watching){
-            //  A stream that was already live when Claude GG started is not new.
+            //  A stream that was already live when AIPlaysAll started is not new.
             m_watching = true;
             m_was_live = live;
             return;
@@ -884,8 +884,8 @@ public:
         }
         JsonArray embeds;
         embeds.push_back(make_embed(
-            "Test from Claude GG", COLOR_TEST,
-            {{"Message:", "This channel gets Claude GG's messages with its tags."}}
+            "Test from AIPlaysAll", COLOR_TEST,
+            {{"Message:", "This channel gets AIPlaysAll's messages with its tags."}}
         ));
         for (const auto& url : settings.webhooks.urls.copy_snapshot()){
             if (!url->enabled){
@@ -1051,7 +1051,7 @@ QWidget* channels_page(QWidget* parent){
     layout->addWidget(label(page, "ppCardText",
         "1. In Discord: the settings of the channel (the gear beside its name) > Integrations > Webhooks > "
         "New Webhook. You need the permission Manage Webhooks on the server.\n"
-        "2. Give it a name (Claude GG) and Copy Webhook URL.\n"
+        "2. Give it a name (AIPlaysAll) and Copy Webhook URL.\n"
         "3. Here: the + under Discord Webhook URLs, paste the address under Webhook URL, and set its tags.\n"
         "4. Send a test message: the tab Debug says what Discord answered for each webhook."
     ));
@@ -1073,7 +1073,7 @@ QWidget* channels_page(QWidget* parent){
     layout->addWidget(&ConfigWidget::make_from_option(pa.webhooks, page)->widget());
     layout->addWidget(&ConfigWidget::make_from_option(pa.message, page)->widget());
 
-    section(page, layout, "What Claude GG sends");
+    section(page, layout, "What AIPlaysAll sends");
     layout->addWidget(&ConfigWidget::make_from_option(discord_settings().MESSAGES, page)->widget());
     layout->addStretch(1);
 
@@ -1124,7 +1124,7 @@ QWidget* status_page(QWidget* parent){
     QLabel* state = label(page, "ppAssistantTitle", QString());
     layout->addWidget(state);
     layout->addWidget(label(page, "ppCardText",
-        "Your friends and your server see under your name what Claude GG does: the program, how it goes, its "
+        "Your friends and your server see under your name what AIPlaysAll does: the program, how it goes, its "
         "counters, and the stream. It goes through the Discord app on this computer, without anything to "
         "download. Only while Discord is open, and only when it is switched on below."
     ));
@@ -1140,14 +1140,14 @@ QWidget* status_page(QWidget* parent){
     section(page, layout, "Settings");
     layout->addWidget(&ConfigWidget::make_from_option(discord_settings().PRESENCE, page)->widget());
 
-    section(page, layout, "Claude GG's own name in the status");
+    section(page, layout, "AIPlaysAll's own name in the status");
     layout->addWidget(label(page, "ppCardText",
         "Discord shows the name of an application: without one of your own it is Pok\u00e9mon Automation's. "
-        "For \"Playing Claude GG\", once:\n"
+        "For \"Playing AIPlaysAll\", once:\n"
         "1. Open the Discord Developer Portal and log in.\n"
-        "2. New Application, with the name Claude GG.\n"
+        "2. New Application, with the name AIPlaysAll.\n"
         "3. Copy the Application ID (General Information) into Discord application ID above.\n"
-        "Claude GG's logo comes along by itself."
+        "AIPlaysAll's logo comes along by itself."
     ));
     QLabel* portal = label(page, "ppAssistantLink", QString(), true);
     layout->addWidget(portal);
@@ -1331,7 +1331,7 @@ int run_discord_self_check(QString& log){
             b.value("state").toString() == QString("Running \u00b7 live on Twitch \u00b7 Encounters: 120 \u00b7 Shinies: 1"),
             "a program that runs, live, with its counters in a line");
         check(b.value("timestamps").toObject().value("start").toInteger() == 1790000000, "the time it started");
-        check(b.value("assets").toObject().value("large_image").toString() == LOGO_URL, "Claude GG's logo with an application of your own");
+        check(b.value("assets").toObject().value("large_image").toString() == LOGO_URL, "AIPlaysAll's logo with an application of your own");
         const QJsonArray buttons = b.value("buttons").toArray();
         check(buttons.size() == 2 && buttons[1].toObject().value("url").toString() == "https://www.twitch.tv/ClaudeGGtv",
             "Watch on Twitch while live");
