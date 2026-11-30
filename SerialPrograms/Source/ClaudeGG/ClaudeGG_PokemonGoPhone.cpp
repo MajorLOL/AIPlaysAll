@@ -449,8 +449,8 @@ void AgentHost::settle(double seconds){
         sleep(seconds);
         return;
     }
-    Stream* video = stream();
-    if (video == nullptr || !m_stream || m_stream->age() < 4.0){
+    //  Only a video that is already open (stream() would open one: a connection that the bot may not want).
+    if (!m_stream || m_stream->closed() || m_stream->age() < 4.0){
         sleep(seconds);
         return;
     }
@@ -472,7 +472,7 @@ void AgentHost::settle(double seconds){
         long long next = 0;
         double when = 0;
         cv::Mat small;
-        if (video->wait_new(seq, std::min(0.1, end - now), touch, next, when, small)){
+        if (m_stream->wait_new(seq, std::min(0.1, end - now), touch, next, when, small)){
             seq = next;
             changed = true;
             last_picture = now_seconds();
