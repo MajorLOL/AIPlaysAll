@@ -33,6 +33,8 @@ taps, swipes and keys go through one `adb shell` that stays open (ShellSession):
                                         pattern stays)
     GET  /v1/video?fps=10&width=540     the screen live: JPEG pictures in a multipart/x-mixed-replace stream (from
                                         `screenrecord`, or from scrcpy's server with --video-source scrcpy)
+    GET  /v1/audio                      the sound of the phone live: raw PCM, 16-bit little-endian, 48000 Hz, two channels
+                                        (header X-Audio-Format), from scrcpy's server; Android 11+. One listener at a time.
     POST /v1/tap     {x, y, ms, kind}   a press of ms milliseconds (120); kind "tap": a plain `input tap` (finger down and
                                         up at once), "motion": finger down, ms, finger up as touch events (Android 11+)
     POST /v1/swipe   {x1, y1, x2, y2, ms}
@@ -87,9 +89,9 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.3.1"
+VERSION = "0.4.0"
 #  What this agent can do that the first one (0.1.0) could not; Claude GG asks for these before a program of its own plays.
-FEATURES = ("tap_kind", "app", "bot_file", "touch", "app_list", "heat", "power", "display", "models")
+FEATURES = ("tap_kind", "app", "bot_file", "touch", "app_list", "heat", "power", "display", "models", "audio")
 DISPLAY_SIZE = re.compile(r"[1-9][0-9]{2,4}x[1-9][0-9]{2,4}\Z")      #  the argument of `wm size`: two whole numbers, nothing else
 DISPLAY_WAS = re.compile(r"[0-9]{1,5}x[0-9]{1,5}\Z")
 DISPLAY_RECORD_BYTES = 64 * 1024
@@ -120,6 +122,12 @@ SCRCPY_SERVER_FILE = os.path.expanduser("~/claudegg-agent/scrcpy-server")
 SCRCPY_CONNECT_SECONDS = 10     #  how long the server may take to start listening on the phone
 SCRCPY_BIT_RATE = 6000000
 SCRCPY_VERSION = re.compile(r"^[0-9]+\.[0-9]+(\.[0-9]+)?$")
+
+#  The sound of the phone (GET /v1/audio), for the stream in OBS: scrcpy's server with sound only, as raw PCM
+#  (16-bit little-endian, 48000 Hz, two channels, what scrcpy calls "raw"). Android 11 or newer. install-agent.sh
+#  downloads the server (whatever --video-source is), so the sound works without a step by hand.
+AUDIO_FORMAT = "s16le;rate=48000;channels=2"
+AUDIO_FIRST_SOUND_SECONDS = 12
 
 #  The Pokemon GO bot (Mobile/gamebot.py, installed in the home folder as a service called spin-stop). The
 #  agent only starts and stops it and sets the switches of its control file, as the bot's web interface
@@ -398,10 +406,15 @@ def png_size(data):
     return width, height
 
 
-def scrcpy_server_args(version, scid, max_size, fps, display=None):
+def scrcpy_server_args(version, scid, max_size, fps, display=None, audio=False):
     """The command line of scrcpy's server on the phone (after `adb shell`): video only, H.264, no control,
     over a forward tunnel. raw_stream leaves out scrcpy's own headers (the video is plain H.264, as
-    screenrecord's); the dummy byte that comes after it says that the server is there."""
+    screenrecord's); the dummy byte that comes after it says that the server is there.
+    `audio`: the sound only, as raw PCM (AUDIO_FORMAT), in place of the video."""
+    if audio:
+        return ["CLASSPATH=" + SCRCPY_DEVICE_PATH, "app_process", "/", "com.genymobile.scrcpy.Server", version,
+                "scid=%08x" % scid, "log_level=warn", "tunnel_forward=true", "video=false", "audio=true",
+                "control=false", "cleanup=false", "raw_stream=true", "send_dummy_byte=true", "audio_codec=raw"]
     args = ["CLASSPATH=" + SCRCPY_DEVICE_PATH, "app_process", "/", "com.genymobile.scrcpy.Server", version,
             "scid=%08x" % scid, "log_level=warn", "tunnel_forward=true", "audio=false", "control=false",
             "cleanup=false", "raw_stream=true", "send_dummy_byte=true", "video_codec=h264",
@@ -445,9 +458,10 @@ def free_port():
 
 
 def scrcpy_relay(adb, server_file, version, max_size, fps, display=None, out=None, port=None,
-                 connect_seconds=SCRCPY_CONNECT_SECONDS):
+                 connect_seconds=SCRCPY_CONNECT_SECONDS, audio=False):
     """Pushes scrcpy's server, starts it on the phone and writes its H.264 to `out` (the standard output) until
-    the video ends. 0 when there was video, 1 when not (what went wrong is on the standard error)."""
+    the video ends. 0 when there was video, 1 when not (what went wrong is on the standard error).
+    `audio`: the sound of the phone (raw PCM) in place of the video."""
     out = out if out is not None else sys.stdout.buffer
     if not SCRCPY_VERSION.match(str(version)):
         print("the version of scrcpy's server must be like 3.3.1, not %r" % version, file=sys.stderr)
@@ -463,13 +477,15 @@ def scrcpy_relay(adb, server_file, version, max_size, fps, display=None, out=Non
     try:
         adb.run("push", server_file, SCRCPY_DEVICE_PATH)
         adb.run("forward", "tcp:%d" % port, "localabstract:" + scrcpy_socket_name(scid))
-        server = subprocess.Popen(adb.line("shell", *scrcpy_server_args(version, scid, max_size, fps, display)),
+        server = subprocess.Popen(adb.line("shell", *scrcpy_server_args(version, scid, max_size, fps, display, audio)),
                                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
         connection = scrcpy_connect(port, time.monotonic() + connect_seconds)
         if connection is None:
             why = ""
             if server.poll() is not None:
                 why = server.stderr.read().decode(errors="ignore").strip()[-400:]
+            if audio and not why:
+                why = "the sound of a phone needs Android 11 or newer"
             print("scrcpy's server did not start on the phone" + (": " + why if why else ""), file=sys.stderr)
             return 1
         while True:
@@ -756,10 +772,82 @@ class VideoPipeline:
         return pictures, note[-300:]
 
 
+class AudioRelay:
+    """The sound of the phone (GET /v1/audio): this agent itself as the relay of scrcpy's server with sound only
+    (scrcpy_relay with audio). One listener at a time: a new one ends the one before (Claude GG listens, and passes
+    the sound on to all who want it).
+
+    `scrcpy` is (the server file, its version); None: there is no sound. `command` (a test) is a program that writes
+    the sound to its standard output in place of the relay."""
+
+    def __init__(self, adb, scrcpy=None, command=None):
+        self.adb = adb
+        self.scrcpy = scrcpy
+        self.command = list(command) if command else None
+        self.lock = threading.Lock()
+        self.process = None
+
+    def available(self):
+        return self.scrcpy is not None or self.command is not None
+
+    def command_line(self):
+        if self.command:
+            return list(self.command)
+        server_file, version = self.scrcpy
+        line = [sys.executable, os.path.abspath(__file__), "--scrcpy-relay", "--relay-audio",
+                "--scrcpy-server", server_file, "--scrcpy-version", version, "--adb", self.adb.command[0]]
+        line += ["--adb-arg=" + arg for arg in self.adb.command[1:]]
+        if self.adb.serial:
+            line += ["--serial", self.adb.serial]
+        return line
+
+    def open(self):
+        """Starts the sound (and ends the one that was playing). The process: its output is the sound."""
+        if not self.available():
+            raise AgentError(501, "the sound needs scrcpy's server on the Pi: run install-agent.sh again (it downloads it)")
+        with self.lock:
+            if self.process is not None and self.process.poll() is None:
+                self.process.kill()
+            try:
+                self.process = subprocess.Popen(self.command_line(), stdin=subprocess.DEVNULL,
+                                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            except OSError as error:
+                raise AgentError(500, "the sound could not be started: %s" % error)
+            return self.process
+
+    def close(self, process):
+        if process.poll() is None:
+            process.kill()
+        process.wait()
+        for pipe in (process.stdout, process.stderr):
+            if pipe is not None:
+                pipe.close()
+        with self.lock:
+            if self.process is process:
+                self.process = None
+
+    @staticmethod
+    def first(process, seconds):
+        """The first bytes of the sound, waited for up to `seconds`. (b"", why) when the relay ended without
+        sound; (None, queue) when it is still there but has said nothing yet: the first bytes come in that queue."""
+        #  A thread reads: select() takes no pipes on Windows (the tests run there too).
+        got = queue.Queue()
+        threading.Thread(target=lambda: got.put(process.stdout.read1(65536)), daemon=True).start()
+        try:
+            data = got.get(timeout=seconds)
+        except queue.Empty:
+            return None, got
+        if data:
+            return data, ""
+        process.wait()
+        why = process.stderr.read().decode(errors="ignore").strip()[-400:]
+        return b"", why or "the phone gave no sound"
+
+
 class Phone:
     """What can be done with the phone: the endpoints, with their arguments checked."""
 
-    def __init__(self, adb, display=None, video=None, bot=None, heat_file=PI_TEMPERATURE_FILE):
+    def __init__(self, adb, display=None, video=None, bot=None, heat_file=PI_TEMPERATURE_FILE, audio=None):
         self.adb = adb
         self.heat_file = heat_file
         #  The files of the bot of the Pi for the change of the display (spin_stop.py: WM_FILE, ALLOW_FILE, NO_ADAPT_FILE).
@@ -769,6 +857,7 @@ class Phone:
         self.no_adapt_file = os.path.join(home, "gamebot_no_display_change")
         self.display = display
         self.video = video if video is not None else VideoPipeline(adb, display)
+        self.audio = audio if audio is not None else AudioRelay(adb)
         self.bot = bot if bot is not None else Bot()
         self._launch = None             #  the command that starts the game (it runs while the game starts)
         self._launch_lock = threading.Lock()
@@ -794,7 +883,8 @@ class Phone:
             if kind == "Override":
                 break
         return {"model": model, "android": android, "width": width, "height": height,
-                "display": self.display, "video_source": "scrcpy" if self.video.scrcpy else "screenrecord"}
+                "display": self.display, "video_source": "scrcpy" if self.video.scrcpy else "screenrecord",
+                "audio": self.audio.available()}
 
     def heat(self):
         """The temperatures that the bot of the Pi watches (read_heat() of gamebot.py): `phone`, the battery of the phone
@@ -1794,6 +1884,34 @@ def make_handler(phone, token, quiet=True, models=MODEL_FOLDERS):
             finally:
                 video.close()
 
+        def _audio(self):
+            process = phone.audio.open()
+            try:
+                data, why = AudioRelay.first(process, AUDIO_FIRST_SOUND_SECONDS)
+                if data == b"":
+                    raise AgentError(502, why)
+                later = why if data is None else None
+                self.send_response(200)
+                self.send_header("Content-Type", "application/octet-stream")
+                self.send_header("X-Audio-Format", AUDIO_FORMAT)
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                if later is not None:
+                    data = later.get()      #  (the relay is slow to start: its first bytes, whenever they come)
+                    if not data:
+                        return
+                while True:
+                    if data:
+                        self.wfile.write(data)
+                        self.wfile.flush()
+                    data = process.stdout.read1(65536)
+                    if not data:
+                        break
+            except OSError:
+                pass        #  the listener went away
+            finally:
+                phone.audio.close(process)
+
         def _handle(self, method):
             try:
                 path = self.path.split("?", 1)[0]
@@ -1825,6 +1943,8 @@ def make_handler(phone, token, quiet=True, models=MODEL_FOLDERS):
                     self._body()
                     phone.unlock()
                     return self._send(200, {"ok": True})
+                if method == "GET" and path == "/v1/audio":
+                    return self._audio()
                 if method == "GET" and path == "/v1/video":
                     return self._video()
                 if method == "GET" and path == "/v1/screen":
@@ -1957,6 +2077,7 @@ def main(argv=None):
     parser.add_argument("--scrcpy-server", default=SCRCPY_SERVER_FILE, help="the file scrcpy-server of the scrcpy release")
     parser.add_argument("--scrcpy-version", default=None, help="the version of that file, like 3.3.1 (it must be exact)")
     parser.add_argument("--scrcpy-relay", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--relay-audio", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--relay-size", type=int, default=1600, help=argparse.SUPPRESS)
     parser.add_argument("--relay-fps", type=int, default=VIDEO_FPS[2], help=argparse.SUPPRESS)
     parser.add_argument("--bot-home", default=None, help="where the Pokemon GO bot's files are (default: the home folder; for tests)")
@@ -1975,7 +2096,12 @@ def main(argv=None):
     if args.scrcpy_relay:
         #  Started by the live picture (VideoPipeline._scrcpy_command): the video on the standard output, nothing else.
         relay_adb = Adb([args.adb] + args.adb_arg, args.serial)
-        return scrcpy_relay(relay_adb, args.scrcpy_server, args.scrcpy_version, args.relay_size, args.relay_fps, args.display)
+        return scrcpy_relay(relay_adb, args.scrcpy_server, args.scrcpy_version, args.relay_size, args.relay_fps, args.display,
+                            audio=args.relay_audio)
+    #  The sound comes from scrcpy's server whenever it is there (install-agent.sh downloads it), whatever gives the picture.
+    sound = None
+    if args.scrcpy_version and SCRCPY_VERSION.match(args.scrcpy_version) and os.path.isfile(args.scrcpy_server):
+        sound = (args.scrcpy_server, args.scrcpy_version)
     scrcpy = None
     if args.video_source == "scrcpy":
         if not args.scrcpy_version or not SCRCPY_VERSION.match(args.scrcpy_version):
@@ -1997,11 +2123,13 @@ def main(argv=None):
                           scrcpy=scrcpy)
     python = tuple(args.bot_python) if args.bot_python else None
     bot = Bot(args.bot_home, tuple(args.systemctl), tuple(args.systemctl), python) if args.systemctl else Bot(args.bot_home, python=python)
-    phone = Phone(adb, args.display, video, bot)
+    phone = Phone(adb, args.display, video, bot, audio=AudioRelay(adb, sound))
     server = make_server(phone, token, args.host, args.port, quiet=not args.verbose)
     print("Claude GG agent %s listening on port %d" % (VERSION, server.server_address[1]), flush=True)
     if scrcpy:
         print("The live picture comes from scrcpy's server %s" % scrcpy[1], flush=True)
+    print(("The sound comes from scrcpy's server %s" % sound[1]) if sound else
+          "No sound: scrcpy's server is not there (install-agent.sh downloads it)", flush=True)
     print("The token is in %s" % args.token_file, flush=True)
     try:
         server.serve_forever()

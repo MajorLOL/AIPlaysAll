@@ -978,6 +978,21 @@ void Connection::poll(){
     request("GetStreamStatus");
     request("GetRecordStatus");
     request("GetCurrentProgramScene");
+
+    //  The picture of the phone, while live: gone, or back.
+    const bool live = m_status.state == State::LIVE || m_status.state == State::RECONNECTING;
+    const bool lost = live && PhoneFeed::server().picture_lost();
+    if (lost != m_status.phone_lost){
+        m_status.phone_lost = lost;
+        if (lost){
+            const QString why = PhoneFeed::server().status_text();
+            note("The picture of the phone is gone while live: " + why, true);
+            global_logger_tagged().log("OBS: the picture of the phone is gone while live: " + why.toStdString(), COLOR_ORANGE);
+        }else if (live){
+            note("The picture of the phone is back.");
+            global_logger_tagged().log("OBS: the picture of the phone is back.", COLOR_BLUE);
+        }
+    }
 }
 
 void Connection::set_state(State state){
@@ -1163,6 +1178,8 @@ void Connection::add_phone_source(bool automatic, std::function<void(bool ok, bo
             }
             QJsonObject settings;
             settings["url"] = url;
+            //  The sound of the phone (the page plays it) goes through OBS, as a source of its own.
+            settings["reroute_audio"] = true;
             if (has_phone){
                 //  Where the user put it stays; only its address is set again.
                 QJsonObject update;
@@ -1633,6 +1650,8 @@ void Connection::prepare_phone(const std::shared_ptr<PrepareJob>& job){
     }
     QJsonObject settings;
     settings["url"] = url;
+    //  The sound of the phone (the page plays it) goes through OBS, as a source of its own.
+    settings["reroute_audio"] = true;
     settings["width"] = job->layout.game.width();
     settings["height"] = job->layout.game.height();
     //  Not shown: the page closes, and so does the stream of the Pi.
@@ -2984,7 +3003,8 @@ QWidget* make_obs_panel(QWidget* parent){
     layout->addWidget(label(page, "ppCardText",
         "A phone has no capture card: Claude GG passes the picture of the Raspberry Pi on to OBS as a Browser "
         "source, as big as the scene and under the overlay. No Window Capture: the window of Claude GG may be "
-        "covered. Start stream does this by itself (see Phone in OBS below). The phone gives no sound."
+        "covered. Start stream does this by itself (see Phone in OBS below). The sound of the phone comes along "
+        "(Android 11 or newer, agent 0.4.0): OBS shows it as the source's own sound."
     ));
     QLabel* phone_address = label(page, "ppAssistantSmall", QString());
     phone_address->setTextInteractionFlags(Qt::TextSelectableByMouse);
@@ -3072,6 +3092,9 @@ QWidget* make_obs_panel(QWidget* parent){
         if (!s.scene.isEmpty()){
             parts << tr_ui("scene: %1").arg(s.scene);
         }
+        if (s.phone_lost){
+            parts << tr_ui("the picture of the phone is gone");
+        }
         if (!s.obs_version.isEmpty()){
             parts << "OBS " + s.obs_version;
         }
@@ -3096,6 +3119,9 @@ QWidget* make_obs_panel(QWidget* parent){
             phone_state->setText(tr_ui("Nobody looks at the phone now."));
         }else{
             phone_state->setText(tr_ui("OBS looks at the phone (%1): %2").arg(feed.viewers()).arg(feed.status_text()));
+        }
+        if (feed.listeners() > 0){
+            phone_state->setText(phone_state->text() + "  " + tr_ui("(with its sound)"));
         }
     };
     refresh();
