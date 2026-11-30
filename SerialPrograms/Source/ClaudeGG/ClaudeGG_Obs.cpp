@@ -2849,6 +2849,10 @@ QWidget* make_obs_panel(QWidget* parent){
     actions->addWidget(start);
     actions->addWidget(open);
     actions->addWidget(again);
+    //  What "Connect again" came to: green when connected, red with why not.
+    QLabel* again_result = label(page, "ppAssistantSmall", QString());
+    again_result->setVisible(false);
+    actions->addWidget(again_result, 1);
     actions->addStretch(1);
     layout->addLayout(actions);
 
@@ -2864,9 +2868,45 @@ QWidget* make_obs_panel(QWidget* parent){
     QObject::connect(open, &QPushButton::clicked, page, [](bool){
         obs().open_obs();
     });
-    QObject::connect(again, &QPushButton::clicked, page, [](bool){
+    QPointer<QLabel> again_ptr(again_result);
+    std::shared_ptr<int> again_round = std::make_shared<int>(0);
+    QObject::connect(again, &QPushButton::clicked, page, [again_ptr, again_round](bool){
         save_obs_settings();
         obs().reconnect();
+        const int round = ++*again_round;
+        again_ptr->setStyleSheet(QString());
+        again_ptr->setText(tr_ui("Connecting to OBS..."));
+        again_ptr->setVisible(true);
+        //  Looked at four times a second until OBS answers or the login
+        //  fails (the connection gives up after 8 seconds itself).
+        std::shared_ptr<int> ticks = std::make_shared<int>(0);
+        QTimer* watch = new QTimer(again_ptr);
+        watch->setInterval(250);
+        QObject::connect(watch, &QTimer::timeout, again_ptr, [again_ptr, again_round, round, ticks, watch]{
+            if (!again_ptr || round != *again_round){
+                watch->deleteLater();
+                return;
+            }
+            const Status& s = obs().status();
+            const bool failed = s.state == State::NO_OBS || s.state == State::NO_PASSWORD ||
+                s.state == State::WRONG_PASSWORD || s.state == State::OFF;
+            const bool too_long = ++*ticks > 48;
+            if (!obs().connected() && !failed && !too_long){
+                return;
+            }
+            watch->stop();
+            watch->deleteLater();
+            if (obs().connected()){
+                again_ptr->setStyleSheet("color: #4caf50;");
+                again_ptr->setText(QString(QChar(0x2713)) + " " + (s.obs_version.isEmpty()
+                    ? tr_ui("Connected to OBS.")
+                    : tr_ui("Connected to OBS %1.").arg(s.obs_version)));
+            }else{
+                again_ptr->setStyleSheet("color: #ff6b6b;");
+                again_ptr->setText(QString(QChar(0x2717)) + " " + (s.error.isEmpty() ? state_text(s.state) : s.error));
+            }
+        });
+        watch->start();
     });
 
     //  Everything in one click.
@@ -3062,12 +3102,27 @@ QWidget* make_obs_panel(QWidget* parent){
     layout->addWidget(&options->widget());
     layout->addStretch(1);
 
-    //  Kept, and used, when the panel is put away.
-    QObject::connect(root, &QObject::destroyed, []{
+    //  Kept, and used, when the panel is put away. The connection starts
+    //  again only when "Connect to OBS", the computer or the port changed: a
+    //  look at the panel does not drop a connection that works.
+    const auto connection_settings = []{
+        const ObsOption& o = obs_settings();
+        return QString("%1|%2|%3").arg((bool)o.CONNECT).arg(QString::fromStdString(o.HOST)).arg((uint16_t)o.PORT);
+    };
+    const QString opened_with = connection_settings();
+    QObject::connect(root, &QObject::destroyed, [opened_with, connection_settings]{
         save_obs_settings();
-        //  (The connection follows "Connect to OBS", the computer and the port.)
-        QTimer::singleShot(0, QCoreApplication::instance(), []{
-            obs().reconnect();
+        const bool changed = connection_settings() != opened_with || !obs().connected();
+        QTimer::singleShot(0, QCoreApplication::instance(), [changed]{
+            if (changed){
+                obs().reconnect();
+                return;
+            }
+            //  (The port of the phone's picture may have changed.)
+            if (obs_settings().PHONE_IN_OBS){
+                QString error;
+                ensure_phone_feed(error);
+            }
         });
     });
 
