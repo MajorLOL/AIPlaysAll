@@ -43,6 +43,7 @@
 #include "ClaudeGG/ClaudeGG_Vita.h"
 #include "ClaudeGG/ClaudeGG_3DS.h"
 #include "ClaudeGG/ClaudeGG_Android.h"
+#include "ClaudeGG/ClaudeGG_PhoneView.h"
 #include "PanelLists.h"
 
 //#include <iostream>
@@ -186,6 +187,8 @@ public:
             return;
         }
         load();
+        //  The phone is already live in the panel next to the options.
+        ClaudeGG::hide_phone_views(*m_options);
         m_options->add_listener(*this);
         ConfigWidget* widget = ConfigWidget::make_from_option(*m_options, parent);
         if (widget != nullptr){

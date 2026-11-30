@@ -15,6 +15,7 @@
 #include <QPainter>
 #include <QTimer>
 #include <QWidget>
+#include "Common/Cpp/Options/BatchOption.h"
 #include "Common/Qt/Options/ConfigWidget.h"
 #include "CommonFramework/GlobalSettingsPanel.h"
 #include "ClaudeGG_Language.h"
@@ -28,6 +29,20 @@ namespace ClaudeGG{
 PhoneViewOption::PhoneViewOption()
     : UiState<PhoneViewOption, ConfigOption>(LockMode::UNLOCK_WHILE_RUNNING)
 {}
+
+void hide_phone_views(ConfigOption& options){
+    if (PhoneViewOption* view = dynamic_cast<PhoneViewOption*>(&options)){
+        view->set_visibility(ConfigOptionState::HIDDEN);
+        return;
+    }
+    if (BatchOption* batch = dynamic_cast<BatchOption*>(&options)){
+        for (ConfigOption* option : batch->options()){
+            if (option != nullptr){
+                hide_phone_views(*option);
+            }
+        }
+    }
+}
 
 
 namespace{
