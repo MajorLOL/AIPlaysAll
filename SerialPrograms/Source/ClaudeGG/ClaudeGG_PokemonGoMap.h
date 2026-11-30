@@ -1,6 +1,6 @@
-/*  Claude GG Pokemon GO Map (a step on the map of the Pokémon GO bot: a Pokémon, a PokéStop, the camera)
+/*  AIPlaysAll Pokemon GO Map (a step on the map of the Pokémon GO bot: a Pokémon, a PokéStop, the camera)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  A port of what Mobile/gamebot.py and Mobile/spin_stop.py do with the map of the game (issue #31):

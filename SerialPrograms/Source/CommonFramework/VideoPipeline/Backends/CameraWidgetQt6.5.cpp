@@ -122,7 +122,7 @@ void CameraVideoSource::init(
         return;
     }
     m_logger.log("Camera: " + device->description().toStdString());
-    //  What Claude GG knows of the card: does it need a driver, what is best, what it gives.
+    //  What AIPlaysAll knows of the card: does it need a driver, what is best, what it gives.
     m_logger.log(ClaudeGG::capture_log_line(device->description(), ClaudeGG::capture_modes(*device)));
 
     QCameraFormat format = build_format_set(

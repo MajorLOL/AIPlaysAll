@@ -12,6 +12,7 @@
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QMessageBox>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPushButton>
@@ -276,6 +277,66 @@ void PanelOverlay::keyPressEvent(QKeyEvent* event){
     event->accept();
 }
 
+
+
+
+void confirm_in_panel(
+    QWidget* in, const QString& title, const QString& text,
+    const QString& yes, std::function<void()> on_yes
+){
+    PanelOverlay* panel = PanelOverlay::of(in);
+    if (panel == nullptr){
+        const QMessageBox::StandardButton answer = QMessageBox::question(in, title, text);
+        if (answer == QMessageBox::Yes && on_yes){
+            on_yes();
+        }
+        return;
+    }
+    QWidget* page = new QWidget(panel);
+    page->setObjectName("ppConfirm");
+    QVBoxLayout* layout = new QVBoxLayout(page);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(14);
+    QLabel* label = new QLabel(text, page);
+    label->setObjectName("ppCardText");
+    label->setWordWrap(true);
+    label->setMinimumWidth(380);
+    layout->addWidget(label);
+    QHBoxLayout* buttons = new QHBoxLayout();
+    buttons->setSpacing(8);
+    buttons->addStretch(1);
+    QPushButton* cancel = new QPushButton(tr_ui("Cancel"), page);
+    cancel->setObjectName("ppSecondary");
+    QPushButton* ok = new QPushButton(yes, page);
+    ok->setObjectName("ppPrimary");
+    ok->setDefault(true);
+    buttons->addWidget(cancel);
+    buttons->addWidget(ok);
+    layout->addLayout(buttons);
+    QPointer<PanelOverlay> pointer(panel);
+    QObject::connect(cancel, &QPushButton::clicked, page, [pointer]{
+        if (pointer != nullptr){
+            pointer->hide_panel();
+        }
+    });
+    QObject::connect(ok, &QPushButton::clicked, page, [pointer, on_yes]{
+        //  Put away first: what "on_yes" does may open another panel.
+        if (pointer != nullptr){
+            pointer->hide_panel();
+        }
+        if (on_yes){
+            on_yes();
+        }
+    });
+    PanelOverlay::Options options;
+    options.own = true;
+    panel->show_panel(title, page, options);
+    if (panel->content() != page){
+        delete page;
+        return;
+    }
+    ok->setFocus(Qt::OtherFocusReason);
+}
 
 }
 }

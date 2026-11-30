@@ -1,6 +1,6 @@
-/*  Claude GG Legends: Arceus Seed Finder (by hand, or read from a modded Switch)
+/*  AIPlaysAll Legends: Arceus Seed Finder (by hand, or read from a modded Switch)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  The search is a port of Pokemon Automation's PLA-SeedFinder (BSD 3-Clause,

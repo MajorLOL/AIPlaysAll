@@ -1,6 +1,6 @@
-/*  Claude GG Pokemon GO Brain (the looks at the map of the Pokémon GO bot)
+/*  AIPlaysAll Pokemon GO Brain (the looks at the map of the Pokémon GO bot)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  */

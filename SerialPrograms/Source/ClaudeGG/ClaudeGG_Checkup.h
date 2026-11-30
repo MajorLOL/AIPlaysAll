@@ -13,14 +13,14 @@
  *
  *  It is made so that Claude can run it without the user:
  *
- *  -   On the command line: "ClaudeGG.exe --self-test [report.json]" runs it
+ *  -   On the command line: "AIPlaysAll.exe --self-test [report.json]" runs it
  *      without a window, writes the report as JSON (and as text next to it)
  *      and ends with an exit code: 0 when nothing FAILED, 1 when something
  *      did, 2 when the report could not be written. Claude Code runs it on
  *      the user's computer, and the workflow of the builds runs it too.
  *  -   In Claude's panel: the tool "run_self_test" (Assistant_ChatTools).
  *  -   At every start, in the background, a while after the window is up: the
- *      report is kept in the settings folder (ClaudeGG-SelfTest.json), and a
+ *      report is kept in the settings folder (AIPlaysAll-SelfTest.json), and a
  *      message is shown only when a check FAILED that did not fail the time
  *      before.
  *
@@ -33,7 +33,7 @@
  *  github.com/dayfine/Arduino-Source, branch lab/headless-run,
  *  docs/design/Headless-CC.md), and the idea of one check of the whole setup
  *  with a verdict per part his "doctor" command of GamePilot. The code is
- *  Claude GG's own: that headless mode runs a program and needs the lab's
+ *  AIPlaysAll's own: that headless mode runs a program and needs the lab's
  *  profiles, which this fork does not have.
  *
  */
@@ -139,7 +139,7 @@ void start_checkups(QObject* context, const CheckupInputs& inputs, std::function
 
 
 //  The report of the last run, kept in the settings folder.
-QString last_checkup_path();            //  .../ClaudeGG-SelfTest.json
+QString last_checkup_path();            //  .../AIPlaysAll-SelfTest.json
 bool read_last_checkup(CheckupReport& report);
 bool write_checkup(const CheckupReport& report, const QString& json_path, QString& error);
 
@@ -151,8 +151,10 @@ QStringList new_failures(const CheckupReport& before, const CheckupReport& now);
 bool is_self_test(int argc, char* argv[]);
 int run_self_test(QApplication& application, int argc, char* argv[]);
 
-//  The window: the list of the checks, "Run again", "Copy the report".
-void show_checkup_window(QWidget* parent);
+//  The list of the checks, "Run again", "Copy the report", in the panel of
+//  the window that "parent" is in (a window of its own only where there is no
+//  panel). "headline": a line over it (what broke), or empty.
+void show_checkup_window(QWidget* parent, const QString& headline = QString());
 
 //  At the start, a while after the window is up (not in a test of the build).
 void start_checkup_at_start(QWidget* window);

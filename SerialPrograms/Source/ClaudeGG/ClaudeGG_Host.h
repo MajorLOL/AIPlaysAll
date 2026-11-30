@@ -1,6 +1,6 @@
-/*  Claude GG Main Window (the host)
+/*  AIPlaysAll Main Window (the host)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  The program is one window: the overview of the installations. An
@@ -8,7 +8,7 @@
  *  its capture card, its microcontroller) but it has no window of its own: it is
  *  started with
  *
- *      ClaudeGG.exe --installation <id> --embed-in <window>
+ *      AIPlaysAll.exe --installation <id> --embed-in <window>
  *
  *  and its windows (the intro and the setup, the games, the main window) are
  *  children of a window of this one (see ClaudeGG_Embed.h). This window shows
@@ -24,7 +24,7 @@
  *
  *  The workflow runs
  *
- *      ClaudeGG.exe --host-test <folder>
+ *      AIPlaysAll.exe --host-test <folder>
  *
  *  that opens installations in this window, as a person would: first a window
  *  that is only a colour (the probe of ClaudeGG_Embed.h) as an installation, to

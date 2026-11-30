@@ -55,8 +55,10 @@
 #include "ClaudeGG_Instances.h"
 #include "ClaudeGG_Language.h"
 #include "ClaudeGG_Mobile.h"
+#include "ClaudeGG_Panel.h"
 #include "ClaudeGG_PokemonGoModels.h"
 #include "ClaudeGG_PokemonGoText.h"
+#include "ClaudeGG_Theme.h"
 #include "ClaudeGG_Twitch.h"
 #include "ClaudeGG_Update.h"
 #include "ClaudeGG_Checkup.h"
@@ -71,11 +73,11 @@ namespace{
 
 //  The newest agent of Mobile/agent (its VERSION). An older one works, but
 //  without what came after it.
-const char* const NEWEST_AGENT = "0.3.1";
+const char* const NEWEST_AGENT = "0.4.0";
 
 //  The files of Claude's panel (as Assistant_Service.cpp names them).
-const char* const ASSISTANT_KEYS_FILE = "ClaudeGG-Assistant-Keys.json";
-const char* const ASSISTANT_SETTINGS_FILE = "ClaudeGG-Assistant.json";
+const char* const ASSISTANT_KEYS_FILE = "AIPlaysAll-Assistant-Keys.json";
+const char* const ASSISTANT_SETTINGS_FILE = "AIPlaysAll-Assistant.json";
 
 //  How long a check that asks the network or the Pi may take.
 const int NETWORK_LIMIT_MS = 20000;
@@ -192,7 +194,7 @@ CheckResult check_folders(const CheckupInputs& inputs){
     if (!bad.isEmpty()){
         return result("folders", "Folders", CheckState::FAILED,
             say("These folders cannot be written: %1.", {bad.join(", ")}),
-            say("Move the Claude GG folder out of Program Files (to Documents, for one), or give your account the right to write in it.")
+            say("Move the AIPlaysAll folder out of Program Files (to Documents, for one), or give your account the right to write in it.")
         );
     }
     return result("folders", "Folders", CheckState::OK,
@@ -204,7 +206,7 @@ CheckResult check_resources(const CheckupInputs& inputs){
     if (!QDir(inputs.resource_folder).exists()){
         return result("resources", "Resources", CheckState::FAILED,
             say("The folder Resources is not there (%1).", {inputs.resource_folder}),
-            say("Unpack the whole zip of the build again: the folder Resources belongs next to ClaudeGG.exe.")
+            say("Unpack the whole zip of the build again: the folder Resources belongs next to AIPlaysAll.exe.")
         );
     }
     const std::vector<DownloadedResourceMetadata>& list = expected_resource_download_list();
@@ -472,7 +474,7 @@ CheckResult check_phone(const CheckupInputs& inputs){
         );
     }
     const QString where = inputs.mobile_host.trimmed() + ":" + QString::number(inputs.mobile_port);
-    const Said update_fix = say("On the Pi: git pull in the Claude GG folder, then bash Mobile/agent/install-agent.sh.");
+    const Said update_fix = say("On the Pi: git pull in the AIPlaysAll folder, then bash Mobile/agent/install-agent.sh.");
     const MobileAgent agent(inputs.mobile_host.trimmed(), inputs.mobile_port, inputs.mobile_token.trimmed(), AGENT_LIMIT_MS);
     QString error;
     if (!agent.ping(&error)){
@@ -526,6 +528,21 @@ CheckResult check_phone(const CheckupInputs& inputs){
         }
     }
     if (older_version(version, NEWEST_AGENT)){
+        //  An agent that can update itself (0.4.0 and newer) is updated now:
+        //  no login on the Pi. It restarts on its own in a few minutes.
+        if (info.features.contains("update")){
+            QString why;
+            if (agent.update_agent(&why)){
+                global_logger_tagged().log("Checkup: the agent on the Pi is being updated (it was " + version.toStdString() + ").", COLOR_BLUE);
+                return result("phone", "Raspberry Pi and phone", CheckState::WARNING,
+                    joined(detail, say("The newest agent is %1: the Pi is updating it now, by itself (a few minutes; the phone is back after that).", {NEWEST_AGENT}))
+                );
+            }
+            return result("phone", "Raspberry Pi and phone", CheckState::WARNING,
+                joined(detail, say("The newest agent is %1, and the Pi could not update it: %2.", {NEWEST_AGENT, why})),
+                update_fix
+            );
+        }
         return result("phone", "Raspberry Pi and phone", CheckState::WARNING,
             joined(detail, say("The newest agent is %1.", {NEWEST_AGENT})),
             update_fix
@@ -544,7 +561,7 @@ CheckResult check_tesseract(const CheckupInputs& inputs){
             );
         }
         return result("tesseract", "Tesseract (text of the phone)", CheckState::FAILED,
-            say("The tesseract program is not found: Claude GG cannot read the text of the phone."),
+            say("The tesseract program is not found: AIPlaysAll cannot read the text of the phone."),
             say("Install Tesseract for Windows (UB Mannheim, github.com/UB-Mannheim/tesseract/wiki) in its usual folder, then run the self-test again.")
         );
     }
@@ -596,8 +613,8 @@ CheckResult check_models(const CheckupInputs& inputs){
     }
     if (!missing.isEmpty()){
         return result("go_models", "Models of the Pokémon GO bot", CheckState::WARNING,
-            say("Not in %1: %2. Without them \"Who plays: Claude GG\" cannot see the game; the bot on the Pi still can.", {folder, missing.join(", ")}),
-            say("Claude GG fetches them from the Raspberry Pi when a program needs them (the Pi makes them at its first start). If the Pi has none: run  bash Mobile/agent/make-models.sh  on the Pi.")
+            say("Not in %1: %2. Without them \"Who plays: AIPlaysAll\" cannot see the game; the bot on the Pi still can.", {folder, missing.join(", ")}),
+            say("AIPlaysAll fetches them from the Raspberry Pi when a program needs them (the Pi makes them at its first start). If the Pi has none: run  bash Mobile/agent/make-models.sh  on the Pi.")
         );
     }
     return result("go_models", "Models of the Pokémon GO bot", CheckState::OK,
@@ -712,7 +729,7 @@ int CheckupReport::count(CheckState state) const{
 
 QString CheckupReport::text() const{
     QStringList lines;
-    lines += QString("Claude GG self-test, build %1, %2%3.").arg(
+    lines += QString("AIPlaysAll self-test, build %1, %2%3.").arg(
         build, time, computer.isEmpty() ? QString() : ", " + computer
     );
     lines += QString("%1 FAILED, %2 warning(s), %3 OK, %4 skipped.").arg(
@@ -750,7 +767,7 @@ QJsonObject CheckupReport::json() const{
         list.append(entry);
     }
     QJsonObject object;
-    object["program"] = "Claude GG";
+    object["program"] = "AIPlaysAll";
     object["build"] = build;
     object["time"] = time;
     object["computer"] = computer;
@@ -912,7 +929,7 @@ void start_checkups(QObject* context, const CheckupInputs& inputs, std::function
 
 
 QString last_checkup_path(){
-    return QString::fromStdString(SETTINGS_PATH()) + "ClaudeGG-SelfTest.json";
+    return QString::fromStdString(SETTINGS_PATH()) + "AIPlaysAll-SelfTest.json";
 }
 
 bool read_last_checkup(CheckupReport& report){
@@ -1030,11 +1047,14 @@ QString report_html(const CheckupReport& report, bool running){
             if (check.state != state){
                 continue;
             }
-            const char* color =
-                state == CheckState::OK ? "#2e9e4f" :
-                state == CheckState::WARNING ? "#d08a00" :
-                state == CheckState::FAILED ? "#d03b3b" : "#888888";
-            html += "<tr><td valign='top'><b style='color:" + QString(color) + "'>" +
+            //  In the colors of the theme, so that they read on Night and on Day.
+            const ThemeColors& colors = theme_colors();
+            const QString color = (
+                state == CheckState::OK ? colors.ok :
+                state == CheckState::WARNING ? colors.warning :
+                state == CheckState::FAILED ? colors.danger : colors.muted
+            ).name();
+            html += "<tr><td valign='top'><b style='color:" + color + "'>" +
                 state_word_shown(state).toHtmlEscaped() + "</b></td><td><b>" +
                 check.name_shown.toHtmlEscaped() + "</b><br>" + check.detail_shown.toHtmlEscaped();
             if (!check.fix_shown.isEmpty()){
@@ -1050,25 +1070,42 @@ QString report_html(const CheckupReport& report, bool running){
 }
 
 
-void show_checkup_window(QWidget* parent){
-    QDialog* dialog = new QDialog(parent);
-    dialog->setAttribute(Qt::WA_DeleteOnClose);
-    dialog->setWindowTitle(tr_ui("Self-test"));
-    dialog->resize(640, 560);
-    QVBoxLayout* layout = new QVBoxLayout(dialog);
+namespace{
+
+//  The list of the checks, "Run again", "Copy the report" and "Close", with
+//  "headline" over it (empty: none). "close" puts it away. It runs the checks
+//  once when it is made.
+QWidget* make_checkup_page(QWidget* parent, const QString& headline, std::function<void()> close_page){
+    QWidget* page = new QWidget(parent);
+    page->setObjectName("ppSelfTestPage");
+    QVBoxLayout* layout = new QVBoxLayout(page);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(10);
+    if (!headline.isEmpty()){
+        QLabel* problem = new QLabel(headline, page);
+        problem->setObjectName("ppAssistantProblem");
+        problem->setWordWrap(true);
+        layout->addWidget(problem);
+    }
     QLabel* intro = new QLabel(tr_ui(
         "Checks each part of your setup: nothing is pressed on a console and no setting is changed. "
         "\"Copy the report\" gives a text to hand to Claude."
-    ), dialog);
+    ), page);
+    intro->setObjectName("ppCardText");
     intro->setWordWrap(true);
     layout->addWidget(intro);
-    QTextBrowser* list = new QTextBrowser(dialog);
+    QTextBrowser* list = new QTextBrowser(page);
     list->setObjectName("ppSelfTestList");
+    list->setOpenExternalLinks(true);
     layout->addWidget(list, 1);
     QHBoxLayout* buttons = new QHBoxLayout();
-    QPushButton* again = new QPushButton(tr_ui("Run again"), dialog);
-    QPushButton* copy = new QPushButton(tr_ui("Copy the report"), dialog);
-    QPushButton* close = new QPushButton(tr_ui("Close"), dialog);
+    buttons->setSpacing(8);
+    QPushButton* again = new QPushButton(tr_ui("Run again"), page);
+    again->setObjectName("ppPrimary");
+    QPushButton* copy = new QPushButton(tr_ui("Copy the report"), page);
+    copy->setObjectName("ppSecondary");
+    QPushButton* close = new QPushButton(tr_ui("Close"), page);
+    close->setObjectName("ppSecondary");
     buttons->addWidget(again);
     buttons->addWidget(copy);
     buttons->addStretch(1);
@@ -1079,14 +1116,14 @@ void show_checkup_window(QWidget* parent){
     (void)read_last_checkup(*shown);
     QPointer<QTextBrowser> list_pointer(list);
     QPointer<QPushButton> again_pointer(again);
-    auto run = [dialog, shown, list_pointer, again_pointer]{
+    auto run = [page, shown, list_pointer, again_pointer]{
         if (again_pointer != nullptr){
             again_pointer->setEnabled(false);
         }
         if (list_pointer != nullptr){
             list_pointer->setHtml(report_html(*shown, true));
         }
-        start_checkups(dialog, current_checkup_inputs(), [shown, list_pointer, again_pointer](const CheckupReport& report){
+        start_checkups(page, current_checkup_inputs(), [shown, list_pointer, again_pointer](const CheckupReport& report){
             *shown = report;
             QString ignored;
             (void)write_checkup(report, last_checkup_path(), ignored);
@@ -1098,14 +1135,56 @@ void show_checkup_window(QWidget* parent){
             }
         });
     };
-    QObject::connect(again, &QPushButton::clicked, dialog, run);
-    QObject::connect(copy, &QPushButton::clicked, dialog, [shown, copy]{
+    QObject::connect(again, &QPushButton::clicked, page, run);
+    QObject::connect(copy, &QPushButton::clicked, page, [shown, copy]{
         QApplication::clipboard()->setText(shown->checks.empty() ? tr_ui("Not run yet.") : shown->text());
         copy->setText(tr_ui("Copied"));
     });
-    QObject::connect(close, &QPushButton::clicked, dialog, &QDialog::close);
+    QObject::connect(close, &QPushButton::clicked, page, [close_page]{
+        if (close_page){
+            close_page();
+        }
+    });
+    QTimer::singleShot(0, page, run);
+    return page;
+}
+
+}
+
+
+void show_checkup_window(QWidget* parent, const QString& headline){
+    //  In the panel of the main window, like About, OBS and the others: no
+    //  window of its own. A window only where there is no panel.
+    PanelOverlay* panel = PanelOverlay::of(parent);
+    if (panel != nullptr){
+        QPointer<PanelOverlay> panel_pointer(panel);
+        QWidget* page = make_checkup_page(panel, headline, [panel_pointer]{
+            if (panel_pointer != nullptr){
+                panel_pointer->hide_panel();
+            }
+        });
+        PanelOverlay::Options options;
+        options.wide = true;
+        options.own = true;
+        panel->show_panel(tr_ui("Self-test"), page, options);
+        if (panel->content() != page){
+            //  The panel has to stay open for something else (an update): not now.
+            delete page;
+        }
+        return;
+    }
+    QDialog* dialog = new QDialog(parent);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->setWindowTitle(tr_ui("Self-test"));
+    dialog->resize(640, 560);
+    QVBoxLayout* layout = new QVBoxLayout(dialog);
+    QPointer<QDialog> dialog_pointer(dialog);
+    layout->addWidget(make_checkup_page(dialog, headline, [dialog_pointer]{
+        if (dialog_pointer != nullptr){
+            dialog_pointer->close();
+        }
+    }));
     dialog->show();
-    run();
 }
 
 
@@ -1151,16 +1230,24 @@ void start_checkup_at_start(QWidget* window){
                     names += check.name_shown;
                 }
             }
+            const QString headline = tr_ui("Something in your setup does not work: %1.").arg(names.join(", "));
+            //  The report in the panel of the window, with what broke over it; while
+            //  another panel is open (the user reads it) only a small message, which
+            //  opens the report.
+            PanelOverlay* panel = PanelOverlay::of(pointer.data());
+            if (panel != nullptr && !panel->is_open()){
+                show_checkup_window(pointer, headline);
+                return;
+            }
             QMessageBox* box = new QMessageBox(
-                QMessageBox::Warning, tr_ui("Self-test"),
-                tr_ui("Something in your setup does not work: %1.").arg(names.join(", ")),
+                QMessageBox::Warning, tr_ui("Self-test"), headline,
                 QMessageBox::Close, pointer
             );
             box->setAttribute(Qt::WA_DeleteOnClose);
             QPushButton* show = box->addButton(tr_ui("Show the report"), QMessageBox::AcceptRole);
-            QObject::connect(show, &QPushButton::clicked, pointer.data(), [pointer]{
+            QObject::connect(show, &QPushButton::clicked, pointer.data(), [pointer, headline]{
                 if (pointer != nullptr){
-                    show_checkup_window(pointer);
+                    show_checkup_window(pointer, headline);
                 }
             });
             box->setModal(false);

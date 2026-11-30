@@ -1,13 +1,13 @@
-/*  Claude GG Mobile (an Android phone, through a Raspberry Pi)
+/*  AIPlaysAll Mobile (an Android phone, through a Raspberry Pi)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  For a Nintendo Switch the picture comes from a capture card and the buttons go
  *  through a board. For a phone the Raspberry Pi is both: it has the phone on its
  *  USB cable and runs the small agent of Mobile/agent (claudegg_agent.py), that
  *  gives a picture of the screen and takes taps, swipes and keys. This is the
- *  other side: what a program of Claude GG calls to see and to press.
+ *  other side: what a program of AIPlaysAll calls to see and to press.
  *
  *  The calls wait for the answer (a program runs on a thread of its own) and say
  *  what went wrong in plain words. The protocol is in Mobile/agent/README.md.
@@ -170,6 +170,10 @@ public:
     bool key(const QString& name, QString* error = nullptr) const;
     bool text(const QString& typed, QString* error = nullptr) const;
     bool wake(QString* error = nullptr) const;
+    //  Updates the agent on the Pi from its clone of AIPlaysAll (agent 0.4.0:
+    //  feature "update"; git pull and install-agent.sh, in a few minutes, the
+    //  agent restarts on its own). False: it could not start ("error" says why).
+    bool update_agent(QString* error = nullptr) const;
     //  Touch events one after another in one command (/v1/touch, the feature "touch"); `out` is what the phone wrote (an Android that does
     //  not know these events says so there).
     bool touch(const std::vector<MobileTouch>& events, QString& out, QString* error = nullptr) const;
@@ -196,7 +200,7 @@ public:
     //  One of the files the bot keeps of its battles ("battle_team.json", "battle_seen.json", "battle_minigame.json"); "found" is
     //  false (and the call true) when the Pi has no such file.  Needs the feature "bot_file" of the agent.
     bool bot_file(const QString& name, QByteArray& data, bool& found, QString* error = nullptr) const;
-    //  The models of the Pokémon GO bot for Claude GG that the Pi has (made there by Mobile/agent/make-models.sh):
+    //  The models of the Pokémon GO bot for AIPlaysAll that the Pi has (made there by Mobile/agent/make-models.sh):
     //  their names and sizes, every one or none.  Needs the feature "models" of the agent (0.3.1).
     bool model_list(std::vector<std::pair<QString, qint64>>& files, QString* error = nullptr) const;
     //  One of them, as bytes.
@@ -227,7 +231,10 @@ class MobileVideo{
 public:
     //  "fps" and "width" are asked of the agent when it starts the pipeline: a
     //  pipeline that is running already keeps the ones it started with.
-    MobileVideo(const QString& host, int port, const QString& token, int fps = 10, int width = 540);
+    //  "pictures" false: only the JPEG is kept (latest_jpeg()), the pictures are
+    //  not unpacked; latest() and wait_newer() then give none. For passing the
+    //  JPEG on (the phone in OBS): unpacking each one took the processor for nothing.
+    MobileVideo(const QString& host, int port, const QString& token, int fps = 10, int width = 540, bool pictures = true);
     ~MobileVideo();
     MobileVideo(const MobileVideo&) = delete;
     MobileVideo& operator=(const MobileVideo&) = delete;
@@ -258,6 +265,7 @@ private:
     QString m_token;
     int m_fps;
     int m_width;
+    bool m_pictures;
 
     mutable std::mutex m_lock;
     mutable std::condition_variable m_changed;
@@ -265,6 +273,52 @@ private:
     QByteArray m_jpeg;
     quint64 m_serial = 0;
     double m_time = 0;
+    QString m_error;
+    std::atomic<bool> m_stop{false};
+    std::thread m_thread;
+};
+
+//  The sound of the phone (/v1/audio of agent 0.4.0 and newer, from scrcpy's
+//  server, Android 11+): raw PCM, 16-bit little-endian, 48000 Hz, two
+//  channels. A thread of its own holds the connection, keeps the last second
+//  and connects again when it drops (after a few seconds: an agent without
+//  sound is not asked again and again). The agent has one listener at a time.
+class MobileAudio{
+public:
+    static constexpr int SAMPLE_RATE = 48000;
+    static constexpr int CHANNELS = 2;
+    static constexpr int BYTES_PER_FRAME = 4;
+
+    MobileAudio(const QString& host, int port, const QString& token);
+    ~MobileAudio();
+    MobileAudio(const MobileAudio&) = delete;
+    MobileAudio& operator=(const MobileAudio&) = delete;
+
+    void start();
+    //  Ends the thread (it does not take longer than a second).
+    void stop();
+
+    //  How many bytes of sound came in all.
+    quint64 total() const;
+    //  The sound that came after "position" (a count of bytes, as total());
+    //  "position" becomes the end of it. A position that is older than what is
+    //  kept goes to the last tenth of a second. Whole frames only.
+    QByteArray read_after(quint64& position) const;
+    //  What went wrong the last time, in plain words; empty when the sound is fine.
+    QString error() const;
+
+private:
+    void run();
+    QString read_stream();
+    void add(const QByteArray& data);
+
+    QString m_host;
+    int m_port;
+    QString m_token;
+
+    mutable std::mutex m_lock;
+    QByteArray m_kept;
+    quint64 m_total = 0;
     QString m_error;
     std::atomic<bool> m_stop{false};
     std::thread m_thread;
@@ -289,7 +343,7 @@ QString mobile_advice(const QString& error);
 QString mobile_problem(const QString& error);
 bool check_mobile(const QString& host, int port, const QString& token, QString& message);
 
-//  The models of the Pokémon GO bot that Claude GG runs (PokemonGo/models), fetched from the agent when "folder" does not
+//  The models of the Pokémon GO bot that AIPlaysAll runs (PokemonGo/models), fetched from the agent when "folder" does not
 //  have them all: the Pi makes them at its first start, so nobody copies them by hand.  True when the folder has them all
 //  afterwards; "message" says what was done or why not, in one line.  "stop": true ends the fetch (between files).
 bool fetch_mobile_models(
