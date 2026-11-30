@@ -6,6 +6,7 @@
  */
 
 #include <algorithm>
+#include <cmath>
 #include <memory>
 #include <QApplication>
 #include <QClipboard>
@@ -43,6 +44,7 @@
 #include "CommonFramework/GlobalSettingsPanel.h"
 #include "CommonFramework/Logging/Logger.h"
 #include "ClaudeGG/Assistant/Assistant_Settings.h"
+#include "ClaudeGG_CaptureCards.h"
 #include "ClaudeGG_Language.h"
 #include "ClaudeGG_PhoneFeed.h"
 #include "ClaudeGG_TwitchOverlay.h"
@@ -62,6 +64,11 @@ const char* const WEBSOCKET_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 const char* const OVERLAY_SOURCE = "Claude GG overlay";
 //  The name of the Browser source with the picture of the phone.
 const char* const PHONE_SOURCE = "Claude GG phone";
+//  The other sources of "Prepare everything".
+const char* const CAPTURE_SOURCE = "Claude GG capture card";
+const char* const CHAT_SOURCE = "Claude GG chat";
+//  How long "Prepare everything" may take, at most.
+const int PREPARE_WAIT_MS = 30 * 1000;
 //  How long Start stream waits for an OBS that it opened.
 const int64_t OPEN_WAIT_MS = 60 * 1000;
 //  A message larger than this is not OBS.
@@ -156,6 +163,38 @@ ObsOption::ObsOption()
         LockMode::UNLOCK_WHILE_RUNNING,
         PhoneFeed::PHONE_PORT_DEFAULT, 1, 65535
     )
+    , SCENE_NAME(
+        false,
+        "<b>Scene of Prepare everything:</b><br>Made when OBS does not have it.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        "Claude GG",
+        "Claude GG"
+    )
+    , SCENE_PICTURE(
+        "<b>Picture of the game in that scene:</b>",
+        {
+            {ScenePicture::AUTOMATIC,       "automatic",    "Automatic: the capture card, else the phone"},
+            {ScenePicture::CAPTURE_CARD,    "capture",      "The capture card"},
+            {ScenePicture::PHONE,           "phone",        "The phone (Raspberry Pi)"},
+            {ScenePicture::NOTHING,         "nothing",      "Nothing (I add the game myself)"},
+        },
+        LockMode::UNLOCK_WHILE_RUNNING,
+        ScenePicture::AUTOMATIC
+    )
+    , CAPTURE_DEVICE(
+        false,
+        "<b>Capture card for OBS:</b><br>A piece of its name as OBS lists it (\"HD60 X\"). Empty: the first "
+        "capture card that OBS lists, one that a scene of OBS has already first.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        "",
+        "HD60 X"
+    )
+    , SCENE_CHAT(
+        "<b>Chat in that scene:</b><br>The chat of your Twitch channel (panel Twitch) as a column on the right; "
+        "the game gets the rest.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        false
+    )
 {
     PA_ADD_OPTION(CONNECT);
     PA_ADD_OPTION(HOST);
@@ -165,6 +204,10 @@ ObsOption::ObsOption()
     PA_ADD_OPTION(ASK_BEFORE_STOP);
     PA_ADD_OPTION(PHONE_IN_OBS);
     PA_ADD_OPTION(PHONE_PORT);
+    PA_ADD_OPTION(SCENE_NAME);
+    PA_ADD_OPTION(SCENE_PICTURE);
+    PA_ADD_OPTION(CAPTURE_DEVICE);
+    PA_ADD_OPTION(SCENE_CHAT);
     PA_ADD_STATIC(TEXT);
 }
 
@@ -404,6 +447,27 @@ int run_obs_self_check(QString& log){
     check(a.size() == 44 && a == obs_authentication("secret", "salt", "challenge") && a != obs_authentication("other", "salt", "challenge"),
         "the answer to OBS's password challenge");
     check(duration_text(3723000) == "1:02:03" && duration_text(65000) == "1:05", "the time of the stream");
+    //  The layout of Prepare everything.
+    {
+        const SceneLayout plain = scene_layout(1920, 1080, false);
+        check(plain.game == QRect(0, 0, 1920, 1080) && plain.chat.isEmpty(), "Prepare everything: the game fills a scene without the chat");
+        check(plain.overlay == QRect(1920 - 600 - 24, 24, 600, 300), "Prepare everything: the overlay in the top right corner");
+        const SceneLayout chat = scene_layout(1920, 1080, true);
+        const QRect canvas(0, 0, 1920, 1080);
+        check(!chat.chat.isEmpty() && chat.chat.right() == 1919 && chat.chat.height() == 1080 && !chat.chat.intersects(chat.game),
+            "Prepare everything: the chat is a column on the right, beside the game");
+        check(std::abs(chat.game.width() * 9 - chat.game.height() * 16) <= 16 && chat.game.x() == 0,
+            "Prepare everything: the game keeps 16:9 beside the chat");
+        check(canvas.contains(chat.overlay) && !chat.overlay.intersects(chat.game) && !chat.overlay.intersects(chat.chat),
+            "Prepare everything: with the chat, the overlay is under the game");
+        const SceneLayout small = scene_layout(1280, 720, true);
+        check(QRect(0, 0, 1280, 720).contains(small.overlay) && QRect(0, 0, 1280, 720).contains(small.chat),
+            "Prepare everything: a 720p canvas holds everything");
+        const SceneLayout tiny = scene_layout(0, 0, true);
+        check(tiny.game.width() > 0 && tiny.overlay.width() > 0, "Prepare everything: a canvas without a size gives no empty boxes");
+        check(chat_url(" #ClaudeGGtv ") == "https://www.twitch.tv/popout/claudeggtv/chat?popout=&darkpopout=" && chat_url("").isEmpty(),
+            "Prepare everything: the address of the chat");
+    }
     //  The explanations of the tab Debug.
     check(!explain_close_code(4009).isEmpty() && explain_close_code(4009) != explain_close_code(1000), "a wrong password is explained");
     check(explain_close_code(4999).contains("4999"), "an unknown close code is named");
@@ -825,7 +889,16 @@ void Connection::on_disconnected(){
             m_status.error = why;
         }
     }
-    m_waiting.clear();
+    //  What waited for an answer hears that none comes.
+    {
+        std::map<QString, std::function<void(bool ok, const QString& comment, const QJsonObject& data)>> waiting;
+        waiting.swap(m_waiting);
+        for (auto& item : waiting){
+            if (item.second){
+                item.second(false, "The connection to OBS is gone.", QJsonObject());
+            }
+        }
+    }
     State next = State::NO_OBS;
     if (m_close_code == CLOSE_AUTHENTICATION_FAILED){
         next = State::WRONG_PASSWORD;
@@ -889,6 +962,10 @@ QString Connection::request(const QString& type, const QJsonObject& data){
     }
     send_json(OP_REQUEST, d);
     return id;
+}
+
+void Connection::ask(const QString& type, const QJsonObject& data, std::function<void(bool ok, const QString& comment, const QJsonObject& data)> then){
+    m_waiting[request(type, data)] = std::move(then);
 }
 
 void Connection::poll(){
@@ -1150,6 +1227,612 @@ void Connection::add_phone_source(bool automatic, std::function<void(bool ok, bo
             };
         };
     };
+}
+
+//  ---------------------------------------------------------------------
+//  Prepare everything: the scene in one click
+//  ---------------------------------------------------------------------
+
+namespace{
+QString overlay_url();
+}
+
+SceneLayout scene_layout(int width, int height, bool chat){
+    width = std::max(width, 16);
+    height = std::max(height, 16);
+    SceneLayout layout;
+    if (!chat){
+        layout.game = QRect(0, 0, width, height);
+        //  The overlay in the top right corner, over the game (it is
+        //  transparent around its box).
+        const double scale = std::min((double)width / 1920.0, (double)height / 1080.0);
+        const int overlay_width = std::max(1, (int)std::lround(600 * scale));
+        const int overlay_height = std::max(1, (int)std::lround(300 * scale));
+        const int margin = (int)std::lround(24 * scale);
+        layout.overlay = QRect(width - overlay_width - margin, margin, overlay_width, overlay_height);
+        return layout;
+    }
+    //  The chat: about a fifth of the width, as a column on the right.
+    const int chat_width = std::clamp(width * 22 / 100, std::min(320, width / 3), width / 3);
+    layout.chat = QRect(width - chat_width, 0, chat_width, height);
+    //  The game (16:9) at the top of the rest, the overlay in the strip under it.
+    const int game_width = width - chat_width;
+    const int game_height = std::min(height, game_width * 9 / 16);
+    layout.game = QRect(0, 0, game_width, game_height);
+    const double scale = std::min((double)game_width / 1920.0, (double)height / 1080.0);
+    const int margin = std::max(1, (int)std::lround(16 * scale));
+    const int strip = height - game_height - 2 * margin;
+    if (strip >= (int)std::lround(120 * scale)){
+        const int overlay_height = std::min(strip, (int)std::lround(300 * scale));
+        const int overlay_width = std::min(game_width - 2 * margin, overlay_height * 2);
+        layout.overlay = QRect(margin, game_height + margin, overlay_width, overlay_height);
+    }else{
+        const int overlay_width = std::max(1, (int)std::lround(600 * scale));
+        const int overlay_height = std::max(1, (int)std::lround(300 * scale));
+        layout.overlay = QRect(game_width - overlay_width - margin, margin, overlay_width, overlay_height);
+    }
+    return layout;
+}
+
+QString chat_url(const QString& channel){
+    QString name = channel.trimmed().toLower();
+    if (name.startsWith('#')){
+        name = name.mid(1);
+    }
+    name = QString::fromLatin1(QUrl::toPercentEncoding(name));
+    if (name.isEmpty()){
+        return QString();
+    }
+    return "https://www.twitch.tv/popout/" + name + "/chat?popout=&darkpopout=";
+}
+
+struct PrepareJob{
+    std::function<void(bool ok, const QStringList& lines)> done;
+    QStringList lines;
+    bool ok = true;
+    bool finished = false;
+    QString scene;
+    SceneLayout layout;
+    //  The source with the game in the scene (empty: none).
+    QString game_source;
+    //  The sources of Claude GG that this click put in the scene.
+    QStringList used;
+
+    void line(const QString& text, bool problem = false){
+        lines << text;
+        if (problem){
+            ok = false;
+        }
+        Twitch::obs_debug().add(("Prepare everything: " + text).toStdString(), problem);
+    }
+};
+
+namespace{
+
+//  A name of a device as OBS lists it ("Game Capture HD60 X"; its id is that
+//  name, a ':' and the path of the device).
+QString device_name(const QString& id_or_name){
+    const int colon = id_or_name.indexOf(':');
+    return colon < 0 ? id_or_name : id_or_name.left(colon);
+}
+//  "wanted" (a piece of the name), or else a capture card that Claude GG
+//  knows by its name (no virtual camera, no webcam).
+bool is_wanted_card(const QString& name, const QString& wanted){
+    if (name.isEmpty()){
+        return false;
+    }
+    if (!wanted.isEmpty()){
+        return name.contains(wanted, Qt::CaseInsensitive);
+    }
+    const KnownCaptureCard* card = recognize_capture_card(name);
+    return card != nullptr && card->link != CaptureLink::VIRTUAL && card->link != CaptureLink::CAMERA;
+}
+QString wanted_card(){
+    return QString::fromStdString(std::string(obs_settings().CAPTURE_DEVICE)).trimmed();
+}
+
+}
+
+void Connection::prepare_scene(std::function<void(bool ok, const QStringList& lines)> done){
+    if (!connected()){
+        done(false, QStringList() << tr_ui("Not connected to OBS."));
+        return;
+    }
+    auto job = std::make_shared<PrepareJob>();
+    job->done = std::move(done);
+    job->scene = QString::fromStdString(std::string(obs_settings().SCENE_NAME)).trimmed();
+    if (job->scene.isEmpty()){
+        job->scene = "Claude GG";
+    }
+    global_logger_tagged().log("OBS: preparing the scene \"" + job->scene.toStdString() + "\".", COLOR_BLUE);
+    QTimer::singleShot(PREPARE_WAIT_MS, this, [this, job]{
+        if (!job->finished){
+            job->line(tr_ui("OBS did not finish in time. Click again; the tab Debug shows how far it got."), true);
+            prepare_end(job);
+        }
+    });
+    ask("GetVideoSettings", QJsonObject(), [this, job](bool got, const QString&, const QJsonObject& video){
+        if (!prepare_alive(job)){
+            return;
+        }
+        int width = got ? video.value("baseWidth").toInt(1920) : 1920;
+        int height = got ? video.value("baseHeight").toInt(1080) : 1080;
+        if (width <= 0 || height <= 0){
+            width = 1920;
+            height = 1080;
+        }
+        bool chat = obs_settings().SCENE_CHAT;
+        if (chat && chat_url(QString::fromStdString(std::string(Twitch::global_twitch_settings().CHANNEL))).isEmpty()){
+            job->line(tr_ui("No Twitch channel is set (panel Twitch): the chat is left out."));
+            chat = false;
+        }
+        job->layout = scene_layout(width, height, chat);
+        QJsonObject scene;
+        scene["sceneName"] = job->scene;
+        ask("CreateScene", scene, [this, job, width, height](bool made, const QString&, const QJsonObject&){
+            if (!prepare_alive(job)){
+                return;
+            }
+            if (made){
+                job->line(tr_ui("Made the scene \"%1\" (%2 x %3).").arg(job->scene).arg(width).arg(height));
+            }else{
+                //  (It is there already: its sources are put back in their places.)
+                job->line(tr_ui("The scene \"%1\" is there already (%2 x %3).").arg(job->scene).arg(width).arg(height));
+            }
+            prepare_game(job);
+        });
+    });
+}
+
+bool Connection::prepare_alive(const std::shared_ptr<PrepareJob>& job){
+    if (job->finished){
+        return false;
+    }
+    if (!connected()){
+        job->line(tr_ui("The connection to OBS is gone."), true);
+        prepare_end(job);
+        return false;
+    }
+    return true;
+}
+
+void Connection::prepare_end(const std::shared_ptr<PrepareJob>& job){
+    if (job->finished){
+        return;
+    }
+    job->finished = true;
+    global_logger_tagged().log(
+        std::string("OBS: Prepare everything ") + (job->ok ? "is done." : "did not do everything."),
+        job->ok ? COLOR_BLUE : COLOR_ORANGE
+    );
+    if (job->done){
+        auto done = std::move(job->done);
+        done(job->ok, job->lines);
+    }
+}
+
+void Connection::prepare_game(const std::shared_ptr<PrepareJob>& job){
+    switch ((ScenePicture)obs_settings().SCENE_PICTURE){
+    case ScenePicture::NOTHING:
+        job->line(tr_ui("No picture of the game, as the panel says: add it to the scene yourself."));
+        prepare_overlay(job);
+        return;
+    case ScenePicture::PHONE:
+        prepare_phone(job);
+        return;
+    case ScenePicture::AUTOMATIC:
+    case ScenePicture::CAPTURE_CARD:
+        break;
+    }
+    //  A capture card that OBS has already is used again: OBS opens a card
+    //  only once, and a second source of the same card stays black.
+    QJsonObject list;
+    list["inputKind"] = "dshow_input";
+    ask("GetInputList", list, [this, job](bool ok, const QString&, const QJsonObject& data){
+        if (!prepare_alive(job)){
+            return;
+        }
+        auto inputs = std::make_shared<QStringList>();
+        if (ok){
+            for (const QJsonValue& value : data.value("inputs").toArray()){
+                const QString name = value.toObject().value("inputName").toString();
+                //  Its own first.
+                if (name == CAPTURE_SOURCE){
+                    inputs->prepend(name);
+                }else if (!name.isEmpty()){
+                    inputs->append(name);
+                }
+            }
+        }
+        prepare_capture_look(job, inputs, 0);
+    });
+}
+
+void Connection::prepare_capture_look(const std::shared_ptr<PrepareJob>& job, std::shared_ptr<QStringList> inputs, int index){
+    if (index >= inputs->size()){
+        prepare_capture_create(job);
+        return;
+    }
+    const QString input = inputs->at(index);
+    QJsonObject which;
+    which["inputName"] = input;
+    ask("GetInputSettings", which, [this, job, inputs, index, input](bool ok, const QString&, const QJsonObject& data){
+        if (!prepare_alive(job)){
+            return;
+        }
+        const QString device = ok ? data.value("inputSettings").toObject().value("video_device_id").toString() : QString();
+        const QString name = device_name(device);
+        if (is_wanted_card(name, wanted_card())){
+            prepare_capture_use(job, input, name);
+            return;
+        }
+        if (input == CAPTURE_SOURCE){
+            //  Its own, without the card that is wanted: its device is set.
+            prepare_capture_device(job, false);
+            return;
+        }
+        prepare_capture_look(job, inputs, index + 1);
+    });
+}
+
+void Connection::prepare_capture_create(const std::shared_ptr<PrepareJob>& job){
+    QJsonObject create;
+    create["sceneName"] = job->scene;
+    create["inputName"] = CAPTURE_SOURCE;
+    create["inputKind"] = "dshow_input";
+    create["inputSettings"] = QJsonObject();
+    create["sceneItemEnabled"] = true;
+    ask("CreateInput", create, [this, job](bool ok, const QString& why, const QJsonObject&){
+        if (!prepare_alive(job)){
+            return;
+        }
+        if (ok){
+            prepare_capture_device(job, true);
+            return;
+        }
+        if ((ScenePicture)obs_settings().SCENE_PICTURE == ScenePicture::AUTOMATIC){
+            prepare_phone(job);
+            return;
+        }
+        job->line(tr_ui("OBS did not add a capture card: %1").arg(why), true);
+        prepare_overlay(job);
+    });
+}
+
+void Connection::prepare_capture_device(const std::shared_ptr<PrepareJob>& job, bool created){
+    QJsonObject property;
+    property["inputName"] = CAPTURE_SOURCE;
+    property["propertyName"] = "video_device_id";
+    ask("GetInputPropertiesListPropertyItems", property, [this, job, created](bool ok, const QString&, const QJsonObject& data){
+        if (!prepare_alive(job)){
+            return;
+        }
+        const bool automatic = (ScenePicture)obs_settings().SCENE_PICTURE == ScenePicture::AUTOMATIC;
+        const QString wanted = wanted_card();
+        QString chosen_id;
+        QString chosen_name;
+        QString fallback_id;
+        QString fallback_name;
+        QStringList seen;
+        if (ok){
+            for (const QJsonValue& value : data.value("propertyItems").toArray()){
+                const QJsonObject item = value.toObject();
+                const QString name = item.value("itemName").toString();
+                const QString id = item.value("itemValue").toString();
+                if (id.isEmpty() || !item.value("itemEnabled").toBool(true)){
+                    continue;
+                }
+                seen << name;
+                if (chosen_id.isEmpty() && is_wanted_card(name, wanted)){
+                    chosen_id = id;
+                    chosen_name = name;
+                }
+                //  Without a name in the panel, a device that Claude GG does
+                //  not know is taken when nothing else is there (not for
+                //  Automatic: that may be a webcam).
+                if (fallback_id.isEmpty() && wanted.isEmpty() && !name.contains("virtual", Qt::CaseInsensitive)){
+                    const KnownCaptureCard* card = recognize_capture_card(name);
+                    if (card == nullptr){
+                        fallback_id = id;
+                        fallback_name = name;
+                    }
+                }
+            }
+        }
+        if (chosen_id.isEmpty() && !automatic){
+            chosen_id = fallback_id;
+            chosen_name = fallback_name;
+        }
+        if (chosen_id.isEmpty()){
+            if (created){
+                QJsonObject remove;
+                remove["inputName"] = CAPTURE_SOURCE;
+                request("RemoveInput", remove);
+            }
+            const QString list = seen.isEmpty() ? tr_ui("none") : seen.join(", ");
+            if (automatic){
+                job->line(tr_ui("OBS sees no capture card (its video devices: %1).").arg(list));
+                prepare_phone(job);
+                return;
+            }
+            job->line(wanted.isEmpty()
+                ? tr_ui("OBS sees no capture card (its video devices: %1).").arg(list)
+                : tr_ui("OBS sees no capture card with \"%1\" in its name (its video devices: %2).").arg(wanted, list),
+                true
+            );
+            prepare_overlay(job);
+            return;
+        }
+        QJsonObject settings;
+        settings["video_device_id"] = chosen_id;
+        if (created){
+            //  1080p, the best of most cards for a stream (the card's own
+            //  choice may be 4K at 30 frames a second).
+            const KnownCaptureCard* card = recognize_capture_card(chosen_name);
+            if (card != nullptr && (card->link == CaptureLink::USB3 || card->link == CaptureLink::INTERNAL)){
+                settings["res_type"] = 1;
+                settings["resolution"] = "1920x1080";
+            }
+        }
+        QJsonObject update;
+        update["inputName"] = CAPTURE_SOURCE;
+        update["inputSettings"] = settings;
+        ask("SetInputSettings", update, [this, job, chosen_name](bool, const QString&, const QJsonObject&){
+            if (!prepare_alive(job)){
+                return;
+            }
+            prepare_capture_use(job, CAPTURE_SOURCE, chosen_name);
+        });
+    });
+}
+
+void Connection::prepare_capture_use(const std::shared_ptr<PrepareJob>& job, const QString& input, const QString& device){
+    place_source(job, input, job->layout.game, [this, job, input, device](bool ok, const QString& why){
+        if (!prepare_alive(job)){
+            return;
+        }
+        if (ok){
+            job->game_source = input;
+            job->line(input == CAPTURE_SOURCE
+                ? tr_ui("The game: the capture card %1.").arg(device)
+                : tr_ui("The game: the capture card %1, from the source \"%2\" that OBS has already.").arg(device, input)
+            );
+        }else{
+            job->line(tr_ui("OBS did not put the capture card in the scene: %1").arg(why), true);
+        }
+        prepare_overlay(job);
+    });
+}
+
+void Connection::prepare_phone(const std::shared_ptr<PrepareJob>& job){
+    const bool automatic = (ScenePicture)obs_settings().SCENE_PICTURE == ScenePicture::AUTOMATIC;
+    const bool phone = !QString::fromStdString(std::string(GlobalSettings::instance().MOBILE_HOST)).trimmed().isEmpty();
+    if (!phone){
+        job->line(automatic
+            ? tr_ui("No capture card and no phone: add the picture of the game to the scene yourself.")
+            : tr_ui("No phone is set up: the phone is not put in OBS."),
+            !automatic
+        );
+        prepare_overlay(job);
+        return;
+    }
+    QString error;
+    if (!ensure_phone_feed(error)){
+        job->line(tr_ui("The picture of the phone cannot be served: %1").arg(error), true);
+        prepare_overlay(job);
+        return;
+    }
+    const QString url = phone_url();
+    if (url.isEmpty()){
+        job->line(tr_ui("OBS is on another computer, and this computer has no address in its network (or no phone is set up)."), true);
+        prepare_overlay(job);
+        return;
+    }
+    QJsonObject settings;
+    settings["url"] = url;
+    settings["width"] = job->layout.game.width();
+    settings["height"] = job->layout.game.height();
+    //  Not shown: the page closes, and so does the stream of the Pi.
+    settings["shutdown"] = true;
+    settings["restart_when_active"] = true;
+    browser_source(job, PHONE_SOURCE, settings, job->layout.game, [this, job](bool ok, const QString& why){
+        if (!prepare_alive(job)){
+            return;
+        }
+        if (ok){
+            job->game_source = PHONE_SOURCE;
+            job->line(tr_ui("The game: the phone on the Raspberry Pi."));
+        }else{
+            job->line(tr_ui("OBS did not add the phone: %1").arg(why), true);
+        }
+        prepare_overlay(job);
+    });
+}
+
+void Connection::prepare_overlay(const std::shared_ptr<PrepareJob>& job){
+    QJsonObject settings;
+    settings["url"] = overlay_url();
+    settings["width"] = 600;
+    settings["height"] = 300;
+    browser_source(job, OVERLAY_SOURCE, settings, job->layout.overlay, [this, job](bool ok, const QString& why){
+        if (!prepare_alive(job)){
+            return;
+        }
+        if (ok){
+            job->line(tr_ui("The overlay of the Twitch stream, on top."));
+        }else{
+            job->line(tr_ui("OBS did not add the overlay: %1").arg(why), true);
+        }
+        prepare_chat(job);
+    });
+}
+
+void Connection::prepare_chat(const std::shared_ptr<PrepareJob>& job){
+    if (job->layout.chat.isEmpty()){
+        prepare_finish(job);
+        return;
+    }
+    const QString channel = QString::fromStdString(std::string(Twitch::global_twitch_settings().CHANNEL)).trimmed();
+    QJsonObject settings;
+    settings["url"] = chat_url(channel);
+    settings["width"] = job->layout.chat.width();
+    settings["height"] = job->layout.chat.height();
+    browser_source(job, CHAT_SOURCE, settings, job->layout.chat, [this, job, channel](bool ok, const QString& why){
+        if (!prepare_alive(job)){
+            return;
+        }
+        if (ok){
+            job->line(tr_ui("The chat of %1, on the right.").arg(channel));
+        }else{
+            job->line(tr_ui("OBS did not add the chat: %1").arg(why), true);
+        }
+        prepare_finish(job);
+    });
+}
+
+void Connection::prepare_finish(const std::shared_ptr<PrepareJob>& job){
+    QJsonObject list;
+    list["sceneName"] = job->scene;
+    ask("GetSceneItemList", list, [this, job](bool ok, const QString&, const QJsonObject& data){
+        if (!prepare_alive(job)){
+            return;
+        }
+        if (ok){
+            const QJsonArray items = data.value("sceneItems").toArray();
+            const QStringList own{CAPTURE_SOURCE, PHONE_SOURCE, OVERLAY_SOURCE, CHAT_SOURCE};
+            for (const QJsonValue& value : items){
+                const QJsonObject item = value.toObject();
+                const QString name = item.value("sourceName").toString();
+                const int id = item.value("sceneItemId").toInt(-1);
+                if (id < 0){
+                    continue;
+                }
+                QJsonObject which;
+                which["sceneName"] = job->scene;
+                which["sceneItemId"] = id;
+                //  One of Claude GG's from an earlier click that is not
+                //  wanted now (the chat turned off, the phone instead of
+                //  the card): hidden, not removed.
+                if (own.contains(name) && !job->used.contains(name)){
+                    which["sceneItemEnabled"] = false;
+                    request("SetSceneItemEnabled", which);
+                    job->line(tr_ui("Hid \"%1\", which this click does not use.").arg(name));
+                    continue;
+                }
+                //  The game at the bottom, the overlay on top.
+                if (name == job->game_source){
+                    which["sceneItemIndex"] = 0;
+                    request("SetSceneItemIndex", which);
+                }else if (name == OVERLAY_SOURCE){
+                    which["sceneItemIndex"] = std::max(0, (int)items.size() - 1);
+                    request("SetSceneItemIndex", which);
+                }
+            }
+        }
+        const State state = m_status.state;
+        if (state == State::LIVE || state == State::RECONNECTING || state == State::STARTING){
+            job->line(tr_ui("You are live, so OBS keeps showing the scene it shows: switch to \"%1\" in OBS when you want.").arg(job->scene));
+            prepare_end(job);
+            return;
+        }
+        QJsonObject show;
+        show["sceneName"] = job->scene;
+        ask("SetCurrentProgramScene", show, [this, job](bool shown, const QString& why, const QJsonObject&){
+            if (job->finished){
+                return;
+            }
+            if (shown){
+                job->line(tr_ui("OBS shows the scene \"%1\" now.").arg(job->scene));
+            }else{
+                job->line(tr_ui("OBS did not show the scene: %1").arg(why), true);
+            }
+            prepare_end(job);
+        });
+    });
+}
+
+void Connection::place_source(const std::shared_ptr<PrepareJob>& job, const QString& name, const QRect& rect, std::function<void(bool ok, const QString& why)> then){
+    const auto transform = [this, job, name, rect, then](int id){
+        QJsonObject t;
+        t["positionX"] = rect.x();
+        t["positionY"] = rect.y();
+        t["rotation"] = 0;
+        t["alignment"] = 5;     //  top left
+        t["boundsType"] = "OBS_BOUNDS_SCALE_INNER";
+        t["boundsAlignment"] = 0;   //  in the middle of the box
+        t["boundsWidth"] = std::max(1, rect.width());
+        t["boundsHeight"] = std::max(1, rect.height());
+        QJsonObject set;
+        set["sceneName"] = job->scene;
+        set["sceneItemId"] = id;
+        set["sceneItemTransform"] = t;
+        QJsonObject enable;
+        enable["sceneName"] = job->scene;
+        enable["sceneItemId"] = id;
+        enable["sceneItemEnabled"] = true;
+        request("SetSceneItemEnabled", enable);
+        ask("SetSceneItemTransform", set, [job, name, then](bool ok, const QString& why, const QJsonObject&){
+            if (ok && !job->used.contains(name)){
+                job->used << name;
+            }
+            then(ok, why);
+        });
+    };
+    QJsonObject find;
+    find["sceneName"] = job->scene;
+    find["sourceName"] = name;
+    ask("GetSceneItemId", find, [this, job, find, transform, then](bool found, const QString&, const QJsonObject& data){
+        if (job->finished){
+            return;
+        }
+        if (found){
+            transform(data.value("sceneItemId").toInt(-1));
+            return;
+        }
+        ask("CreateSceneItem", find, [job, transform, then](bool made, const QString& why, const QJsonObject& made_data){
+            if (job->finished){
+                return;
+            }
+            if (!made){
+                then(false, why);
+                return;
+            }
+            transform(made_data.value("sceneItemId").toInt(-1));
+        });
+    });
+}
+
+void Connection::browser_source(const std::shared_ptr<PrepareJob>& job, const QString& name, const QJsonObject& settings, const QRect& rect, std::function<void(bool ok, const QString& why)> then){
+    QJsonObject create;
+    create["sceneName"] = job->scene;
+    create["inputName"] = name;
+    create["inputKind"] = "browser_source";
+    create["inputSettings"] = settings;
+    create["sceneItemEnabled"] = true;
+    ask("CreateInput", create, [this, job, name, settings, rect, then](bool created, const QString&, const QJsonObject&){
+        if (job->finished){
+            return;
+        }
+        if (created){
+            place_source(job, name, rect, then);
+            return;
+        }
+        //  OBS has it already (in this scene or another): its settings are
+        //  set again, and it is put in this scene.
+        QJsonObject update;
+        update["inputName"] = name;
+        update["inputSettings"] = settings;
+        ask("SetInputSettings", update, [this, job, name, rect, then](bool updated, const QString& why, const QJsonObject&){
+            if (job->finished){
+                return;
+            }
+            if (!updated){
+                then(false, why);
+                return;
+            }
+            place_source(job, name, rect, then);
+        });
+    });
 }
 
 bool ensure_phone_feed(QString& error){
@@ -1937,6 +2620,54 @@ QWidget* make_obs_panel(QWidget* parent){
     QObject::connect(again, &QPushButton::clicked, page, [](bool){
         save_obs_settings();
         obs().reconnect();
+    });
+
+    //  Everything in one click.
+    section(page, layout, "Everything in one click");
+    layout->addWidget(label(page, "ppCardText",
+        "Prepare everything makes a scene \"Claude GG\" in OBS with the picture of the game (the capture card, or "
+        "the phone on the Raspberry Pi), the overlay of the Twitch stream on top and, when Chat in that scene is on, "
+        "the chat of your channel on the right, each scaled to the canvas of OBS, and shows that scene. Click it "
+        "again to put everything back in its place; your own sources in that scene stay. What goes in it is under "
+        "Settings below. A capture card that a scene of OBS has already is used again, not opened twice. If OBS or "
+        "Claude GG shows the card black, Windows gives the card to one program at a time: then pick OBS Virtual "
+        "Camera as the video in Claude GG and start the Virtual Camera in OBS."
+    ));
+    QHBoxLayout* prepare_row = new QHBoxLayout();
+    prepare_row->setSpacing(8);
+    QPushButton* prepare = button(page, "ppPrimary", "Prepare everything");
+    prepare_row->addWidget(prepare);
+    prepare_row->addStretch(1);
+    layout->addLayout(prepare_row);
+    QLabel* prepare_result = label(page, "ppAssistantSmall", QString());
+    prepare_result->setVisible(false);
+    prepare_result->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    layout->addWidget(prepare_result);
+    QPointer<QLabel> prepare_result_ptr(prepare_result);
+    QPointer<QPushButton> prepare_ptr(prepare);
+    QObject::connect(prepare, &QPushButton::clicked, page, [prepare_result_ptr, prepare_ptr](bool){
+        save_obs_settings();
+        if (prepare_ptr){
+            prepare_ptr->setEnabled(false);
+        }
+        if (prepare_result_ptr){
+            prepare_result_ptr->setText(tr_ui("Preparing the scene in OBS..."));
+            prepare_result_ptr->setVisible(true);
+        }
+        obs().prepare_scene([prepare_result_ptr, prepare_ptr](bool ok, const QStringList& lines){
+            if (prepare_ptr){
+                prepare_ptr->setEnabled(true);
+            }
+            if (prepare_result_ptr){
+                QStringList shown;
+                for (const QString& line : lines){
+                    shown << QString(QChar(0x2022)) + " " + line;
+                }
+                const QString head = ok ? tr_ui("Ready.") : tr_ui("Not everything worked:");
+                prepare_result_ptr->setText(head + "\n" + shown.join("\n"));
+                prepare_result_ptr->setVisible(true);
+            }
+        });
     });
 
     //  The password.
