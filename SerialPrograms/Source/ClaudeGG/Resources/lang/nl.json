@@ -474,6 +474,7 @@
  "Setup": "Setup",
  "Remove": "Verwijderen",
  "Really remove?": "Echt verwijderen?",
+ "Still in use, try again soon": "Nog in gebruik, probeer het zo opnieuw",
  "Really close?": "Echt sluiten?",
  "Rename": "Naam wijzigen",
  "Each installation has its own settings: its own capture card and its own microcontroller. Closing this window does not stop them.": "Elke installatie heeft eigen instellingen: een eigen capture card en een eigen microcontroller. Als je dit venster sluit, blijven ze draaien.",

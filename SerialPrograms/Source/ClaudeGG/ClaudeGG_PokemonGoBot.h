@@ -114,7 +114,7 @@ public:
 
     //  ---- Loop::Host
     double monotonic() override{ return m_phone.monotonic(); }
-    void sleep(double seconds) override{ m_phone.sleep(seconds); }
+    void sleep(double seconds) override{ m_phone.settle(seconds); }
     void log(const QString& text) override{ m_phone.log(text); }
     Loop::Stream* stream() override{ return m_phone.stream(); }
     std::unique_ptr<Loop::Tapper> make_tapper(Point fast, int ms) override{ return m_phone.make_tapper(fast, ms); }

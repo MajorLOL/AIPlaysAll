@@ -590,6 +590,22 @@ public:
     double square_button_right() const{
         return DW - 36;
     }
+    //  The square button with the four miniatures, that goes to the overview of
+    //  the installations: wherever the window can show it (the setup, the games
+    //  and programs of a window of its own, the main window's screen), not on
+    //  the overview itself. (It is not in the top bar.)
+    bool shows_overview_button() const{
+        if (m_page == nullptr || m_request.overview){
+            return false;
+        }
+        if (m_app_mode){
+            return (bool)m_app.installations && m_page->shows_menu();
+        }
+        if (!can_minimize() || !m_request.show_overview || !m_page->shows_buttons()){
+            return false;
+        }
+        return !shows_own_menu() || m_page->shows_menu();
+    }
     //  Where the buttons in the top right corner begin, in the places of the
     //  1920 x 1080 screen (the right end of the screen when there are none):
     //  what a page draws at the top right stops short of it. (The top bar is
@@ -11569,6 +11585,12 @@ public:
                 m_confirm.clear();
             }
         }
+        if (!m_remove_failed.isEmpty()){
+            m_remove_failed_time -= dt;
+            if (m_remove_failed_time <= 0){
+                m_remove_failed.clear();
+            }
+        }
         if (!m_close_confirm.isEmpty()){
             m_close_confirm_time -= dt;
             if (m_close_confirm_time <= 0){
@@ -11640,8 +11662,10 @@ public:
                 m_confirm_time = 4.0;
             }else{
                 m_confirm.clear();
-                if (request.instance_remove){
-                    request.instance_remove(target);
+                //  Not removed: it says so, where its state is (it did nothing before).
+                if (request.instance_remove && !request.instance_remove(target)){
+                    m_remove_failed = target;
+                    m_remove_failed_time = 8.0;
                 }
                 refresh();
             }
@@ -11875,8 +11899,14 @@ private:
                 ui_font(30, 600), white(a)
             );
         }
-        const QString line = info.running && !info.title.isEmpty() ? info.title : instance_state_text(info);
-        draw_elided(painter, line, x, name_y + 40, grid.width - 8 - rename_w - (renamable ? 10 : 0), ui_font(22, 500), white(0.62 * a));
+        const bool failed = m_remove_failed == info.id;
+        const QString line = failed
+            ? T("Still in use, try again soon")
+            : info.running && !info.title.isEmpty() ? info.title : instance_state_text(info);
+        draw_elided(
+            painter, line, x, name_y + 40, grid.width - 8 - rename_w - (renamable ? 10 : 0), ui_font(22, 500),
+            failed ? with_alpha(ORANGE, 0.95 * a) : white(0.62 * a)
+        );
         painter.restore();
 
         //  The hits are in the places of the screen, without the slide of the entrance.
@@ -11943,6 +11973,9 @@ private:
     //  "Remove" was pressed once on this one: it must be pressed again.
     QString m_confirm;
     double m_confirm_time = 0;
+    //  Removing this one did not work (a file of it was in use): the tile says so.
+    QString m_remove_failed;
+    double m_remove_failed_time = 0;
     //  "Close" was pressed once on this one: it must be pressed again.
     QString m_close_confirm;
     double m_close_confirm_time = 0;
@@ -12783,12 +12816,12 @@ void Canvas::paintEvent(QPaintEvent*){
         if (tour_active()){
             paint_tour(painter);
         }
-        if (can_minimize() && m_page->shows_buttons() && !shows_own_menu()){
-            if (m_request.overview){
-                paint_close_button(painter);
-            }else if (m_request.show_overview){
-                paint_overview_button(painter);
-            }
+        if (can_minimize() && m_page->shows_buttons() && !shows_own_menu() && m_request.overview){
+            paint_close_button(painter);
+        }
+        if (shows_overview_button()){
+            painter.setOpacity(1.0);
+            paint_overview_button(painter);
         }
     }
     if (m_intro == IntroState::FADE){
@@ -13442,7 +13475,6 @@ void Canvas::paint_app_menu(QPainter& painter){
     };
     static const Entry ENTRIES[] = {
         {"app:games", "Games"},
-        {"app:installations", "Installations"},
         {"app:settings", "Settings"},
         {"app:claude", "Claude"},
         {"app:log", "Output"},
@@ -13451,18 +13483,19 @@ void Canvas::paint_app_menu(QPainter& painter){
         {"app:about", "About"},
     };
     const bool on_games = m_page != nullptr && QString(m_page->name()) == "games";
-    const double edge = std::min(1880.0, app_right_edge() - 10);
+    double edge = std::min(1880.0, app_right_edge() - 10);
+    //  Left of the square button of the overview, when it is there.
+    if (shows_overview_button()){
+        edge = std::min(edge, square_button_right() - 56 - 24);
+    }
     double right = edge;
     for (size_t c = sizeof(ENTRIES) / sizeof(ENTRIES[0]); c-- > 0;){
         const Entry& entry = ENTRIES[c];
         if (on_games && QString(entry.id) == "app:games"){
             continue;
         }
-        //  Only when the window can show the overview. (In a window of its
-        //  own the main window opens the guide of the consoles: always there.)
-        if (QString(entry.id) == "app:installations" && !(m_app_mode ? (bool)m_app.installations : (bool)m_request.show_overview)){
-            continue;
-        }
+        //  (In a window of its own the main window opens the guide of the
+        //  consoles: always there.)
         if (QString(entry.id) == "app:consoles" && m_app_mode && !m_app.consoles){
             continue;
         }
@@ -14706,9 +14739,9 @@ void check_overview(Checker& checker, const QString& folder){
         save_preview(window, folder, "preview-overview-button");
         window.click("skip");
         window.wait(2.5);
-        checker.check(window.page_name() == "games" && window.has_hit("app:installations") && !window.has_hit("instances"),
-            "the games have it in the top bar, as in the main window (no corner button)");
-        checker.check(window.click("app:installations") && shown == 2 && !window.finished() && window.page_name() == "games",
+        checker.check(window.page_name() == "games" && window.has_hit("instances") && !window.has_hit("app:installations"),
+            "the games have the same button in the corner, as the main window (no 'Installations' in the top bar)");
+        checker.check(window.click("instances") && shown == 2 && !window.finished() && window.page_name() == "games",
             "it shows the overview, and the games stay");
 
         SetupRequest none;
@@ -17216,7 +17249,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         checker.check(window_screen.has_hit("app:settings") && window_screen.has_hit("app:claude") && window_screen.has_hit("app:log")
             && window_screen.has_hit("app:buttons") && window_screen.has_hit("app:about"), "the buttons of the top bar are along the top");
         checker.check(!window_screen.has_hit("app:games"), "and the way to the games is not on the games");
-        checker.check(window_screen.has_hit("app:installations") && !window_screen.has_hit("instances"), "so is the way to the overview of the installations (and no corner button)");
+        checker.check(window_screen.has_hit("instances") && !window_screen.has_hit("app:installations"), "the way to the overview of the installations is the button with four squares in the corner (not in the top bar)");
         checker.check(!window_screen.has_hit("later"), "there is no 'Choose later' to leave with");
         save(window_screen, folder, "setup-60-window-games");
         save_preview(window_screen, folder, "preview-window-games");
@@ -17281,8 +17314,8 @@ int run_setup_test(QApplication& application, const QString& folder){
         window_screen.click("app:log");
         window_screen.click("app:buttons");
         checker.check(record.settings == 1 && record.about == 1 && record.output == 1 && record.buttons == 1, "each button of the top bar does its own thing");
-        window_screen.click("app:installations");
-        checker.check(record.installations == 1 && window_screen.overview_requests() == 1, "'Installations' shows the overview");
+        window_screen.click("instances");
+        checker.check(record.installations == 1 && window_screen.overview_requests() == 1, "the button with four squares shows the overview");
         checker.check(window_screen.page_name() == "host", "and leaves the program that is open as it was");
 
         //  Claude over the right.

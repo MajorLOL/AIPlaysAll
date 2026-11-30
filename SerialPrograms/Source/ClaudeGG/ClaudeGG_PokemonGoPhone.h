@@ -98,6 +98,8 @@ public:
     QString describe() override;
     void close() override;
     bool closed() const{ return m_closed; }
+    //  Seconds since it was made (its first pictures come when it starts, whether the screen changed or not).
+    double age() const{ return now_seconds() - m_started; }
 
 private:
     MobileVideo m_video;
@@ -145,6 +147,10 @@ public:
 
     double monotonic() override;
     void sleep(double seconds) override;
+    //  A wait after a touch (the steps of the bot): with the live video (Options::video) it ends as soon as the screen changed after
+    //  the touch and then stood still for a moment, not after the whole time (the waits of gamebot.py were about half the time of a
+    //  step). Without a touch just before it, or without the video, it is sleep().
+    void settle(double seconds);
     void log(const QString& text) override;
     cv::Mat screenshot() override;
     Stream* stream() override;
@@ -239,6 +245,9 @@ private:
     Spent m_spent_models;
     Spent m_spent_touch;
     Spent m_spent_wait;
+    std::atomic<long long> m_saved_us{0};               //  the time settle() did not wait
+    std::atomic<double> m_last_touch{0};                //  now_seconds() when the last touch began
+    void touched(){ m_last_touch = now_seconds(); }
     QString m_address;
     int m_port;
     QString m_token;
