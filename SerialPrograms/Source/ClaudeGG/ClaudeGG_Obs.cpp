@@ -449,22 +449,22 @@ int run_obs_self_check(QString& log){
     check(duration_text(3723000) == "1:02:03" && duration_text(65000) == "1:05", "the time of the stream");
     //  The layout of Prepare everything.
     {
-        const SceneLayout plain = scene_layout(1920, 1080, false);
-        check(plain.game == QRect(0, 0, 1920, 1080) && plain.chat.isEmpty(), "Prepare everything: the game fills a scene without the chat");
-        check(plain.overlay == QRect(1920 - 600 - 24, 24, 600, 300), "Prepare everything: the overlay in the top right corner");
-        const SceneLayout chat = scene_layout(1920, 1080, true);
-        const QRect canvas(0, 0, 1920, 1080);
-        check(!chat.chat.isEmpty() && chat.chat.right() == 1919 && chat.chat.height() == 1080 && !chat.chat.intersects(chat.game),
+        const SceneLayout layout_plain = scene_layout(1920, 1080, false);
+        check(layout_plain.game == QRect(0, 0, 1920, 1080) && layout_plain.chat.isEmpty(), "Prepare everything: the game fills a scene without the chat");
+        check(layout_plain.overlay == QRect(1920 - 600 - 24, 24, 600, 300), "Prepare everything: the overlay in the top right corner");
+        const SceneLayout layout_chat = scene_layout(1920, 1080, true);
+        const QRect canvas_1080(0, 0, 1920, 1080);
+        check(!layout_chat.chat.isEmpty() && layout_chat.chat.right() == 1919 && layout_chat.chat.height() == 1080 && !layout_chat.chat.intersects(layout_chat.game),
             "Prepare everything: the chat is a column on the right, beside the game");
-        check(std::abs(chat.game.width() * 9 - chat.game.height() * 16) <= 16 && chat.game.x() == 0,
+        check(std::abs(layout_chat.game.width() * 9 - layout_chat.game.height() * 16) <= 16 && layout_chat.game.x() == 0,
             "Prepare everything: the game keeps 16:9 beside the chat");
-        check(canvas.contains(chat.overlay) && !chat.overlay.intersects(chat.game) && !chat.overlay.intersects(chat.chat),
+        check(canvas_1080.contains(layout_chat.overlay) && !layout_chat.overlay.intersects(layout_chat.game) && !layout_chat.overlay.intersects(layout_chat.chat),
             "Prepare everything: with the chat, the overlay is under the game");
-        const SceneLayout small = scene_layout(1280, 720, true);
-        check(QRect(0, 0, 1280, 720).contains(small.overlay) && QRect(0, 0, 1280, 720).contains(small.chat),
+        const SceneLayout layout_720 = scene_layout(1280, 720, true);
+        check(QRect(0, 0, 1280, 720).contains(layout_720.overlay) && QRect(0, 0, 1280, 720).contains(layout_720.chat),
             "Prepare everything: a 720p canvas holds everything");
-        const SceneLayout tiny = scene_layout(0, 0, true);
-        check(tiny.game.width() > 0 && tiny.overlay.width() > 0, "Prepare everything: a canvas without a size gives no empty boxes");
+        const SceneLayout layout_none = scene_layout(0, 0, true);
+        check(layout_none.game.width() > 0 && layout_none.overlay.width() > 0, "Prepare everything: a canvas without a size gives no empty boxes");
         check(chat_url(" #ClaudeGGtv ") == "https://www.twitch.tv/popout/claudeggtv/chat?popout=&darkpopout=" && chat_url("").isEmpty(),
             "Prepare everything: the address of the chat");
     }
