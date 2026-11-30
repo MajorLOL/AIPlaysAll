@@ -437,7 +437,8 @@ void Server::start_video(){
         QString("Phone for OBS: opening the picture of the phone at %1:%2.").arg(m_host).arg(port).toStdString(),
         COLOR_BLUE
     );
-    m_video = std::make_unique<MobileVideo>(m_host, port, mobile_token(), VIDEO_FPS, VIDEO_WIDTH);
+    //  Only the JPEG, as the agent sends it: OBS unpacks it itself.
+    m_video = std::make_unique<MobileVideo>(m_host, port, mobile_token(), VIDEO_FPS, VIDEO_WIDTH, false);
     m_video->start();
 }
 
