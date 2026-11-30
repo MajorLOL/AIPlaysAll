@@ -170,6 +170,10 @@ public:
     bool key(const QString& name, QString* error = nullptr) const;
     bool text(const QString& typed, QString* error = nullptr) const;
     bool wake(QString* error = nullptr) const;
+    //  Updates the agent on the Pi from its clone of AIPlaysAll (agent 0.4.0:
+    //  feature "update"; git pull and install-agent.sh, in a few minutes, the
+    //  agent restarts on its own). False: it could not start ("error" says why).
+    bool update_agent(QString* error = nullptr) const;
     //  Touch events one after another in one command (/v1/touch, the feature "touch"); `out` is what the phone wrote (an Android that does
     //  not know these events says so there).
     bool touch(const std::vector<MobileTouch>& events, QString& out, QString* error = nullptr) const;

@@ -52,6 +52,8 @@ echo "== The agent =="
 mkdir -p "$TARGET"
 cp "$HERE/claudegg_agent.py" "$TARGET/"
 chmod 755 "$TARGET/claudegg_agent.py"
+#  Where this clone is: the agent updates itself from it when AIPlaysAll asks (POST /v1/update), no login on the Pi.
+( cd "$HERE/../.." && pwd ) > "$TARGET/source"
 if [ -n "${SCRCPY_FILE:-}" ]; then
   cp "$SCRCPY_FILE" "$TARGET/scrcpy-server"
   VIDEO_ARGS=" --video-source scrcpy --scrcpy-server $TARGET/scrcpy-server --scrcpy-version $SCRCPY_VERSION"

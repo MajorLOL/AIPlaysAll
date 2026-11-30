@@ -526,6 +526,21 @@ CheckResult check_phone(const CheckupInputs& inputs){
         }
     }
     if (older_version(version, NEWEST_AGENT)){
+        //  An agent that can update itself (0.4.0 and newer) is updated now:
+        //  no login on the Pi. It restarts on its own in a few minutes.
+        if (info.features.contains("update")){
+            QString why;
+            if (agent.update_agent(&why)){
+                global_logger_tagged().log("Checkup: the agent on the Pi is being updated (it was " + version.toStdString() + ").", COLOR_BLUE);
+                return result("phone", "Raspberry Pi and phone", CheckState::WARNING,
+                    joined(detail, say("The newest agent is %1: the Pi is updating it now, by itself (a few minutes; the phone is back after that).", {NEWEST_AGENT}))
+                );
+            }
+            return result("phone", "Raspberry Pi and phone", CheckState::WARNING,
+                joined(detail, say("The newest agent is %1, and the Pi could not update it: %2.", {NEWEST_AGENT, why})),
+                update_fix
+            );
+        }
         return result("phone", "Raspberry Pi and phone", CheckState::WARNING,
             joined(detail, say("The newest agent is %1.", {NEWEST_AGENT})),
             update_fix
