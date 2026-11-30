@@ -12,14 +12,19 @@
 #include <random>
 #include <QDateTime>
 #include <QDir>
+#include <QEventLoop>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
 #include <QSaveFile>
 #include <QSslSocket>
 #include <QString>
+#include <QTimer>
 #include "Common/Cpp/CancellableScope.h"
 #include "Common/Cpp/Color.h"
 #include "Common/Cpp/Json/JsonObject.h"
@@ -46,6 +51,16 @@ const quint16 TWITCH_PORT = 6697;
 const int64_t SAY_EVERY_MS = 2000;
 //  The lines that wait to be said: the oldest go first when there are more.
 const size_t SAY_QUEUE = 6;
+//  Twitch sends a PING about every 5 minutes. Nothing at all for this long:
+//  this program asks with a PING of its own, and connects again when that
+//  is not answered either (a connection that died without a word).
+const int64_t QUIET_PING_MS = 330 * 1000;
+const int64_t QUIET_DEAD_MS = 390 * 1000;
+//  Twitch asks programs that use a token to check it at the start and once
+//  an hour (id.twitch.tv/oauth2/validate).
+const int64_t VALIDATE_EVERY_MS = 60 * 60 * 1000;
+//  The same line again within this time is dropped by Twitch.
+const int64_t SAME_LINE_MS = 30 * 1000;
 
 Assistant::SecretStore make_token_store(){
     return Assistant::SecretStore(QString::fromStdString(SETTINGS_PATH()) + TOKEN_FILE);
@@ -81,15 +96,56 @@ std::string bare_token(const std::string& token){
     return out;
 }
 
-//  One line for the chat: no line breaks, not too long.
+//  One line for the chat: no line breaks, not too long (Twitch takes 500
+//  letters), and never cut in the middle of a letter.
 std::string chat_line(const std::string& text){
     std::string out;
     for (char c : text){
         out += c == '\r' || c == '\n' ? ' ' : c;
     }
-    if (out.size() > 450){
-        out = out.substr(0, 447) + "...";
+    return cut_utf8(out, 450);
+}
+
+//  What id.twitch.tv says of the token. Waits at most 10 seconds, in an
+//  event loop of its own (the thread of the Stream has none).
+struct TokenCheck{
+    int status = 0;             //  HTTP; 0: no answer
+    std::string login;
+    std::vector<std::string> scopes;
+    int64_t expires_in = 0;     //  seconds; 0: does not expire
+    std::string error;
+};
+TokenCheck validate_token(const std::string& token){
+    TokenCheck out;
+    QNetworkAccessManager network;
+    QNetworkRequest request(QUrl("https://id.twitch.tv/oauth2/validate"));
+    request.setRawHeader("Authorization", QByteArray("OAuth ") + QByteArray::fromStdString(token));
+    request.setTransferTimeout(10000);
+    QNetworkReply* reply = network.get(request);
+    QEventLoop loop;
+    QTimer timer;
+    timer.setSingleShot(true);
+    QObject::connect(&timer, &QTimer::timeout, &loop, &QEventLoop::quit);
+    QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
+    if (!reply->isFinished()){
+        timer.start(12000);
+        loop.exec();
     }
+    if (!reply->isFinished()){
+        reply->abort();
+        out.error = "id.twitch.tv did not answer";
+        reply->deleteLater();
+        return out;
+    }
+    out.status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    out.error = reply->errorString().toStdString();
+    const QJsonObject answer = QJsonDocument::fromJson(reply->readAll()).object();
+    out.login = answer.value("login").toString().toLower().toStdString();
+    for (const QJsonValue& scope : answer.value("scopes").toArray()){
+        out.scopes.emplace_back(scope.toString().toStdString());
+    }
+    out.expires_in = (int64_t)answer.value("expires_in").toDouble();
+    reply->deleteLater();
     return out;
 }
 
@@ -140,7 +196,8 @@ public:
                 }
                 if (parsed.command == "NOTICE" && !parsed.params.empty()){
                     error = "Twitch refused the login: " + parsed.params.back() +
-                        " (Is the token right, and is it of the account \"" + account + "\"?)";
+                        " (Is the token right, not expired, and of the account \"" + account + "\"?"
+                        " The tab Debug has \"Test the connection\".)";
                     close();
                     return false;
                 }
@@ -161,7 +218,9 @@ public:
     //  The whole lines that came within "wait_ms". False: the connection is
     //  gone.
     bool read(int wait_ms, std::vector<std::string>& lines){
-        if (!is_open()){
+        //  (What came just before a close is read still: the NOTICE that
+        //  says why.)
+        if (m_socket == nullptr || (!is_open() && m_socket->bytesAvailable() == 0)){
             return false;
         }
         if (m_socket->bytesAvailable() == 0){
@@ -766,8 +825,10 @@ void Stream::handle_line(const std::string& line, std::deque<std::string>& outgo
         return;
     }
     if (parsed.command == "NOTICE" && !parsed.params.empty()){
+        const auto id = parsed.tags.find("msg-id");
+        const std::string why = notice_explained(id == parsed.tags.end() ? std::string() : id->second);
         m_logger.log("Twitch: " + parsed.params.back(), COLOR_ORANGE);
-        twitch_debug().add("NOTICE from Twitch: " + parsed.params.back(), true);
+        twitch_debug().add("NOTICE from Twitch: " + parsed.params.back() + (why.empty() ? "" : " " + why), true);
         return;
     }
     if (parsed.command == "ROOMSTATE" && !m_joined){
@@ -801,16 +862,61 @@ void Stream::handle_line(const std::string& line, std::deque<std::string>& outgo
     apply(m_poll.handle(message, now_ms()));
 }
 
+void Stream::check_token(){
+    const TokenCheck check = validate_token(m_token);
+    if (check.status == 401){
+        m_logger.log("Twitch: the token is no longer valid (expired or taken back). Save a new one in the panel Twitch.", COLOR_RED);
+        twitch_debug().add("Twitch says the token is no longer valid (expired or taken back): save a new one with chat:read and chat:edit.", true);
+        return;
+    }
+    if (check.status != 200){
+        //  Not Twitch's no: the chat goes on, and it is checked again in an hour.
+        twitch_debug().add("The token could not be checked (" + (check.status == 0 ? check.error : "HTTP " + std::to_string(check.status)) + ").");
+        return;
+    }
+    const auto has = [&](const char* scope){
+        return std::find(check.scopes.begin(), check.scopes.end(), scope) != check.scopes.end();
+    };
+    std::string text = "The token is valid (account " + check.login + ")";
+    if (check.expires_in > 0){
+        text += ", for " + std::to_string(check.expires_in / 3600) + " more hours";
+    }
+    twitch_debug().add(text + ".");
+    if (!has("chat:read") || !has("chat:edit")){
+        twitch_debug().add("The token lacks chat:read or chat:edit: Twitch refuses the chat with it. Make a new one with both.", true);
+    }
+    if (!check.login.empty() && check.login != m_account){
+        twitch_debug().add(
+            "The token is of " + check.login + ", but the account that answers is " + m_account +
+            ": the login fails. Set \"The account that answers\" to " + check.login + ".", true
+        );
+    }
+    if (check.expires_in > 0 && check.expires_in < 24 * 3600){
+        m_logger.log("Twitch: the token expires within a day. Save a new one in the panel Twitch.", COLOR_ORANGE);
+        twitch_debug().add("The token expires within a day: save a new one before the next stream.", true);
+    }
+}
+
 void Stream::run(){
     IrcConnection connection;
     int64_t wait_after_failure = 5000;
     int64_t said_at = 0;
+    std::string said_last;
+    int64_t heard_at = 0;           //  the last line from Twitch
+    bool pinged = false;
+    int64_t logged_in_at = 0;
+    bool join_warned = false;
+    int64_t validate_at = 0;        //  the next check of the token
     while (true){
         {
             std::lock_guard<std::mutex> lg(m_lock);
             if (m_stopping){
                 break;
             }
+        }
+        if (!m_token.empty() && now_ms() >= validate_at){
+            validate_at = now_ms() + VALIDATE_EVERY_MS;
+            check_token();
         }
         if (!connection.is_open()){
             m_connected.store(false);
@@ -819,6 +925,9 @@ void Stream::run(){
             if (connection.open(m_channel, m_account, m_token, error)){
                 m_connected.store(true);
                 wait_after_failure = 5000;
+                heard_at = logged_in_at = now_ms();
+                pinged = false;
+                join_warned = false;
                 m_logger.log("Twitch: connected to the chat of #" + m_channel + ".", COLOR_BLUE);
                 twitch_debug().add("Logged in to Twitch's chat; joining #" + m_channel + ".");
                 continue;
@@ -837,6 +946,26 @@ void Stream::run(){
             twitch_debug().add("The connection to the chat was lost. Connecting again.", true);
             connection.close();
             continue;
+        }
+        const int64_t now = now_ms();
+        if (!lines.empty()){
+            heard_at = now;
+            pinged = false;
+        }else if (now - heard_at > QUIET_DEAD_MS){
+            m_logger.log("Twitch: the chat did not answer for 6 minutes. Connecting again.", COLOR_ORANGE);
+            twitch_debug().add("Twitch did not answer for 6 minutes, not even a PING: the connection is dead. Connecting again.", true);
+            connection.close();
+            continue;
+        }else if (now - heard_at > QUIET_PING_MS && !pinged){
+            pinged = true;
+            connection.send("PING :claudegg");
+        }
+        if (!m_joined && !join_warned && now - logged_in_at > 10000){
+            join_warned = true;
+            twitch_debug().add(
+                "Twitch has not confirmed the chat of #" + m_channel + " after 10 seconds. "
+                "Is the name of the channel right (the login in twitch.tv/<name>)?", true
+            );
         }
         std::deque<std::string> outgoing;
         for (const std::string& line : lines){
@@ -859,7 +988,6 @@ void Stream::run(){
         std::string to_say;
         {
             std::lock_guard<std::mutex> lg(m_lock);
-            const int64_t now = now_ms();
             apply(m_poll.tick(now));
             if (m_poll.rules().coins.on){
                 if (m_poll.bank().tick(now)){
@@ -872,11 +1000,17 @@ void Stream::run(){
             if (!m_to_say.empty() && now >= said_at + SAY_EVERY_MS){
                 to_say = m_to_say.front();
                 m_to_say.pop_front();
-                said_at = now;
+                //  Twitch drops the same line within 30 seconds anyway.
+                if (to_say == said_last && now < said_at + SAME_LINE_MS){
+                    to_say.clear();
+                }else{
+                    said_at = now;
+                }
             }
         }
         if (!to_say.empty()){
             connection.send("PRIVMSG #" + m_channel + " :" + to_say);
+            said_last = to_say;
         }
         m_status_file.write(status());
     }
@@ -995,9 +1129,7 @@ void Stream::thought(const std::string& text){
     for (char c : text){
         line += c == '\r' || c == '\n' ? ' ' : c;
     }
-    if (line.size() > 160){
-        line = line.substr(0, 157) + "...";
-    }
+    line = cut_utf8(line, 160);
     std::lock_guard<std::mutex> lg(m_lock);
     m_thought = std::move(line);
 }

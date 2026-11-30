@@ -6,7 +6,9 @@
  */
 
 #include <algorithm>
+#include <cstdlib>
 #include <memory>
+#include <thread>
 #include <QApplication>
 #include <QClipboard>
 #include <QCoreApplication>
@@ -30,6 +32,7 @@
 #include <QRandomGenerator>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QTimer>
 #include <QSslSocket>
 #include <QTabWidget>
 #include <QTextEdit>
@@ -1465,10 +1468,72 @@ private:
             expect(8000, tr_ui("Twitch does not confirm the chat of #%1. Is the name of the channel right?").arg(m_channel));
             return;
         }
-        if (line.command == "ROOMSTATE"){
-            ok(tr_ui("joined the chat of #%1. (Nothing was said in it.)").arg(m_channel));
-            finish(true);
+        if (line.command == "USERSTATE"){
+            //  What the account may do in this chat (comes with the JOIN).
+            const auto tag = [&](const char* name){
+                const auto iter = line.tags.find(name);
+                return iter == line.tags.end() ? std::string() : iter->second;
+            };
+            const std::string badges = tag("badges");
+            m_rights_known = true;
+            m_moderator = tag("mod") == "1" ||
+                badges.find("broadcaster/") != std::string::npos ||
+                badges.find("moderator/") != std::string::npos ||
+                m_account == m_channel;
+            if (m_joined){
+                report_rights();
+                finish(true);
+            }
             return;
+        }
+        if (line.command == "ROOMSTATE" && !m_joined){
+            m_joined = true;
+            ok(tr_ui("joined the chat of #%1. (Nothing was said in it.)").arg(m_channel));
+            report_room(line);
+            if (m_token.isEmpty() || m_rights_known){
+                report_rights();
+                finish(true);
+                return;
+            }
+            //  (USERSTATE may come just after.)
+            QTimer::singleShot(2000, this, [this]{
+                if (!m_finished){
+                    report_rights();
+                    finish(true);
+                }
+            });
+            return;
+        }
+    }
+
+    //  The modes of the chat that stop viewers or the answers.
+    void report_room(const Twitch::IrcLine& line){
+        const auto number = [&](const char* name) -> int{
+            const auto iter = line.tags.find(name);
+            return iter == line.tags.end() || iter->second.empty() ? -1 : std::atoi(iter->second.c_str());
+        };
+        const int followers_only = number("followers-only");
+        if (followers_only >= 0){
+            warn(tr_ui("The chat is in followers-only mode (%1 minutes): a viewer who just followed cannot vote at first.").arg(followers_only));
+        }
+        if (number("emote-only") == 1){
+            warn(tr_ui("The chat is in emote-only mode: nobody can vote with !1 or propose with !detour. Turn it off."));
+        }
+        if (number("subs-only") == 1){
+            warn(tr_ui("The chat is in subscribers-only mode: only subscribers can vote."));
+        }
+        if (number("slow") > 0){
+            info(tr_ui("Slow mode is on: %1 seconds between two lines of a viewer.").arg(number("slow")));
+        }
+    }
+    void report_rights(){
+        if (m_token.isEmpty()){
+            return;
+        }
+        if (m_account == m_channel || m_moderator){
+            ok(tr_ui("the account %1 is the streamer or a moderator in this chat: its answers get through, also in followers-only mode.").arg(m_account));
+        }else if (m_rights_known){
+            warn(tr_ui("The account %1 is no moderator in #%2: in followers-only or slow mode Twitch may drop its answers. Type /mod %1 in your chat.").arg(m_account, m_channel));
         }
     }
 
@@ -1480,6 +1545,9 @@ private:
     QString m_token;
     QByteArray m_buffer;
     bool m_logged_in = false;
+    bool m_joined = false;
+    bool m_rights_known = false;
+    bool m_moderator = false;
 };
 
 }
@@ -1598,13 +1666,112 @@ Twitch::StreamStatus sample_status(){
 
 namespace{
 
+//  The chat test: the chat of the channel is read for 10 minutes as in a
+//  program with a Twitch stream (!help, !detour, the votes, the overlay,
+//  the coins), but without a game: a winner "plays" for at most a minute,
+//  in which nothing is pressed. To try the chat on a real stream without a
+//  console. One at a time; it lives on when the panel is put away.
+class ChatTest{
+public:
+    static ChatTest& instance(){
+        static ChatTest test;
+        return test;
+    }
+    ~ChatTest(){
+        //  At the program's end: left to the end of the process, after Qt.
+        (void)m_timer.release();
+        (void)m_stream.release();
+    }
+    bool running() const{ return m_stream != nullptr; }
+    int64_t seconds_left() const{
+        return running() ? std::max<int64_t>(0, (m_ends - QDateTime::currentMSecsSinceEpoch()) / 1000) : 0;
+    }
+
+    void start(){
+        if (running()){
+            return;
+        }
+        Twitch::save_global_twitch_settings();
+        Twitch::twitch_debug().add(
+            "Chat test started for 10 minutes: the chat is read as in a program with a Twitch stream, "
+            "but no game is played. Type !help, propose with !detour <idea> and vote with !1, !2 ..."
+        );
+        m_stream = std::make_unique<Twitch::Stream>(
+            global_logger_tagged(), Twitch::global_twitch_settings(), "Chat test (no game)"
+        );
+        m_ends = QDateTime::currentMSecsSinceEpoch() + 10 * 60 * 1000;
+        m_playing = false;
+        m_timer = std::make_unique<QTimer>();
+        m_timer->setInterval(500);
+        QObject::connect(m_timer.get(), &QTimer::timeout, [this]{ tick(); });
+        m_timer->start();
+    }
+
+    void stop(const char* why){
+        if (!running()){
+            return;
+        }
+        m_timer.reset();
+        Twitch::twitch_debug().add(std::string("Chat test ended: ") + why);
+        //  (Ending the connection may wait for Twitch a moment: not on the
+        //  thread of the window.)
+        std::thread([stream = std::shared_ptr<Twitch::Stream>(std::move(m_stream))]() mutable {
+            stream.reset();
+        }).detach();
+    }
+
+private:
+    void tick(){
+        const int64_t now = QDateTime::currentMSecsSinceEpoch();
+        Twitch::Stream& stream = *m_stream;
+        if (m_playing){
+            if (stream.stop_asked() || now >= m_play_ends){
+                stream.returning(stream.stop_asked()
+                    ? "A moderator ended the detour (chat test)."
+                    : "The detour is over (chat test: no game was played)."
+                );
+                stream.deviation_ended();
+                m_playing = false;
+                Twitch::twitch_debug().add("Chat test: the detour ended; the chat may propose again after the cooldown.");
+            }
+        }else if (const std::optional<Twitch::Choice> winner = stream.waiting()){
+            const int64_t limit = std::min<int64_t>(stream.next_limit(), 60 * 1000);
+            stream.deviation_begins(limit);
+            stream.thought("This is a chat test: no game is played, the detour only runs its clock.");
+            m_playing = true;
+            m_play_ends = now + limit;
+            Twitch::twitch_debug().add(
+                "Chat test: the chat chose \"" + winner->idea + "\" (by " + winner->by + ", " +
+                std::to_string(winner->votes) + " votes). In a real run Claude plays it now; the test only "
+                "runs the clock for " + std::to_string(limit / 1000) + " s."
+            );
+        }
+        if (now >= m_ends){
+            if (m_playing){
+                stream.returning("The chat test is over.");
+                stream.deviation_ended();
+                m_playing = false;
+            }
+            stop("the 10 minutes are over.");
+        }
+    }
+
+private:
+    std::unique_ptr<Twitch::Stream> m_stream;
+    std::unique_ptr<QTimer> m_timer;
+    int64_t m_ends = 0;
+    bool m_playing = false;
+    int64_t m_play_ends = 0;
+};
+
 //  The tab "Debug": what happened with the connection ("log"), a button that
 //  tests it ("test" starts one and calls back when it ends), Copy and Clear.
 //  "status" gives a line on how the connection goes now.
 QWidget* debug_page(
     QWidget* parent, Twitch::DebugLog& log, const char* intro,
     std::function<QString()> status,
-    std::function<void(std::function<void(bool ok)> done)> test
+    std::function<void(std::function<void(bool ok)> done)> test,
+    std::function<void(QWidget* page, QVBoxLayout* layout)> extra = nullptr
 ){
     QVBoxLayout* layout = nullptr;
     QWidget* root = scrolling_page(parent, layout);
@@ -1627,6 +1794,9 @@ QWidget* debug_page(
     QLabel* verdict = label(page, "ppAssistantSmall", QString());
     verdict->setVisible(false);
     layout->addWidget(verdict);
+    if (extra){
+        extra(page, layout);
+    }
 
     QTextEdit* view = new QTextEdit(page);
     view->setObjectName("ppDebugLog");
@@ -2013,6 +2183,46 @@ QWidget* make_twitch_panel(QWidget* parent){
         [](std::function<void(bool ok)> done){
             Twitch::save_global_twitch_settings();
             (new TwitchTest(std::move(done)))->start();
+        },
+        [](QWidget* tab, QVBoxLayout* column){
+            //  The chat test (ChatTest): a real chat, no game.
+            column->addWidget(label(tab, "ppCardText", tr_ui(
+                "Chat test: reads your chat for 10 minutes as a program with a Twitch stream does, without a game. "
+                "Type !help, !detour <idea> and !1 in your chat (or let a friend do it) and watch this list and the "
+                "overlay. A winner only runs its clock, for at most a minute. Nothing is pressed on a console."
+            )));
+            QHBoxLayout* row = new QHBoxLayout();
+            row->setSpacing(8);
+            QPushButton* toggle = button(tab, "ppSecondary", QString());
+            QLabel* left = label(tab, "ppAssistantSmall", QString());
+            row->addWidget(toggle);
+            row->addWidget(left, 1);
+            column->addLayout(row);
+            const auto redraw = [toggle, left]{
+                ChatTest& test = ChatTest::instance();
+                const QString text = test.running() ? tr_ui("Stop the chat test") : tr_ui("Start the chat test");
+                if (toggle->text() != text){
+                    toggle->setText(text);
+                }
+                left->setText(test.running()
+                    ? tr_ui("The chat test runs: %1 s left.").arg(test.seconds_left())
+                    : QString());
+            };
+            QObject::connect(toggle, &QPushButton::clicked, tab, [redraw](bool){
+                ChatTest& test = ChatTest::instance();
+                if (test.running()){
+                    test.stop("stopped with the button.");
+                }else{
+                    test.start();
+                }
+                redraw();
+            });
+            redraw();
+            QTimer* clock = new QTimer(tab);
+            clock->setInterval(1000);
+            QObject::connect(clock, &QTimer::timeout, tab, redraw);
+            clock->start();
+            on_language_changed(tab, redraw);
         }
     );
     return with_debug_tab(parent, root, debug);
