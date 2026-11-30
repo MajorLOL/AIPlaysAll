@@ -33,7 +33,8 @@ You need OBS Studio 28 or newer (it has the WebSocket server built in).
 ## Once, in Claude GG
 
 1. **OBS logo.** *Computer with OBS* is 127.0.0.1 for this computer, *Port* 4455. *Where OBS is* (`obs64.exe`) is needed for Start stream to open OBS. The panel should then say "Ready, not live". If it does not, open the tab **Debug** and press **Test the connection**.
-2. **Twitch logo.** Fill in *Your Twitch channel*. Without a token the chat is only read; to answer in the chat (for example `!help`), save a token of the account that answers (**How to get a Twitch token**, scopes `chat:read` and `chat:edit`). A separate bot account must be a moderator of your channel (`/mod <name>`). **Test the connection** on the tab Debug checks the token (whose it is, its scopes, how long it is valid) and joins the chat without saying anything in it.
+2. **Twitch logo.** Fill in *Your Twitch channel*. Without a token the chat is only read; to answer in the chat (for example `!help`), save a token of the account that answers (**How to get a Twitch token**, scopes `chat:read` and `chat:edit`). A separate bot account must be a moderator of your channel (`/mod <name>`). **Test the connection** on the tab Debug checks the token (whose it is, its scopes, how long it is valid), joins the chat without saying anything in it, and tells the chat's modes (followers-only and such) and whether the answering account is the streamer or a moderator. Claude GG checks the token again at the start and every hour, and warns when it expires within a day.
+   **Start the chat test** on the same tab reads your real chat for 10 minutes, the way a program does (`!help`, `!detour`, votes, the overlay, coins), without a console: a winning detour only runs its clock (at most 1 minute) and nothing is pressed. Use it before the first real stream.
 3. **The overlay.** In the OBS panel, **Add the overlay to OBS** puts a Browser source "Claude GG overlay" in the scene that is shown (600 x 300, transparent). **Copy the address** gives its address (`http://127.0.0.1:8765/overlay`) for a source by hand, and **Show a sample for 2 minutes** shows it without a stream. Other pages on the same port: `/hall` (the hall of fame of the detours) and `/info` (how it works, for viewers).
 4. **The scene.** See [Prepare everything](#prepare-everything) below: one click makes the scene with the game, the overlay and the chat.
 5. **The game.** A program with an auto play uses the stream when its option *Twitch stream: the chat may deviate (experimental)* is turned on (for now the AutoStory of FireRed and LeafGreen).
@@ -61,13 +62,14 @@ A phone on the Raspberry Pi has no capture card. Claude GG passes the pictures o
 - **The OBS panel** has **Add the phone to OBS**, **Copy the address**, **Open in the browser**, and says whether OBS is looking at the phone right now.
 - The Pi does no extra work: the stream is opened only while OBS looks, and closed 5 seconds after it stops. Nothing changes on the SD card.
 - **OBS on another computer** in the home network can look too, with a key in the address made from the agent's token.
-- The phone sends no sound.
+- **The sound comes along** (agent 0.4.0, Android 11 or newer): the agent sends the phone's sound, Claude GG passes it on at `/phone.pcm`, and the page plays it about a tenth of a second behind the picture. OBS treats it as the source's own sound, ("Control audio via OBS"), so it has its own fader in the mixer. The SD card's first start sets the sound up; on a Pi with an older agent, run its `install-agent.sh` again (the checkup says when the agent is older than 0.4.0). Without it the picture still works, without sound.
+- **When the picture is gone** for 3.5 seconds while OBS is looking, the page dims the last picture and shows a notice over it, the top bar says **Live, no phone** in red, and the tab Debug and the log say when it went and came back.
 
 ## Every stream
 
 1. Start Claude GG, then the program with its Twitch stream option on.
 2. Press **Start stream** in the top bar (it opens OBS when needed).
-3. Type `!help` in your chat to see that the answer comes.
+3. Type `!help` in your chat to see that the answer comes. A vote also counts when it is sent with Twitch's *Reply*.
 4. Viewers propose a detour with `!detour <idea>` and vote with `!1`, `!2`, `!3`; Claude Plays carries out the winner for at most 10 minutes, then the auto play goes on. Moderators can refuse a proposal with `!no` (or `!veto`). With chaos coins: `!coins`, `!detour 3 <idea>` (asks for 3 minutes) and `!bet yes 10` / `!bet no 10`.
 5. Press the red live button to stop.
 
