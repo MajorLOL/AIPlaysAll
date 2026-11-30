@@ -3134,6 +3134,8 @@
  "Start the chat test": "Lancer le test du chat",
  "Stop the chat test": "Arrêter le test du chat",
  "The chat test runs: %1 s left.": "Le test du chat est en cours : encore %1 s.",
+ "The newest agent is %1: the Pi is updating it now, by itself (a few minutes; the phone is back after that).": "Le dernier agent est %1 : le Pi le met à jour maintenant, tout seul (quelques minutes ; le téléphone revient ensuite).",
+ "The newest agent is %1, and the Pi could not update it: %2.": "Le dernier agent est %1, et le Pi n'a pas pu le mettre à jour : %2.",
  "OBS is not at the place in the tab Settings (%1).": "OBS n'est pas à l'endroit indiqué dans l'onglet Paramètres (%1).",
  "\"Connect to OBS\" is off in the tab Settings.": "\"Connect to OBS\" est désactivé dans l'onglet Paramètres.",
  "OBS asks for no password.": "OBS ne demande pas de mot de passe.",

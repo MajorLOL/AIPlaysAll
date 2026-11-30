@@ -3133,6 +3133,8 @@
  "Start the chat test": "Chattest starten",
  "Stop the chat test": "Chattest stoppen",
  "The chat test runs: %1 s left.": "De chattest loopt: nog %1 s.",
+ "The newest agent is %1: the Pi is updating it now, by itself (a few minutes; the phone is back after that).": "De nieuwste agent is %1: de Pi werkt hem nu zelf bij (een paar minuten; daarna is de telefoon er weer).",
+ "The newest agent is %1, and the Pi could not update it: %2.": "De nieuwste agent is %1, en de Pi kon hem niet bijwerken: %2.",
  "OBS is not at the place in the tab Settings (%1).": "OBS staat niet op de plek in het tabblad Instellingen (%1).",
  "\"Connect to OBS\" is off in the tab Settings.": "\"Connect to OBS\" staat uit in het tabblad Instellingen.",
  "OBS asks for no password.": "OBS vraagt geen wachtwoord.",

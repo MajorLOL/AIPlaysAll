@@ -33,6 +33,11 @@ taps, swipes and keys go through one `adb shell` that stays open (ShellSession):
                                         pattern stays)
     GET  /v1/video?fps=10&width=540     the screen live: JPEG pictures in a multipart/x-mixed-replace stream (from
                                         `screenrecord`, or from scrcpy's server with --video-source scrcpy)
+    POST /v1/update                     updates this agent from Claude GG, without a login on the Pi: `git pull` in the clone
+                                        it was installed from, then its install-agent.sh, in a unit of its own (systemd-run,
+                                        so the restart of the agent does not end it). Needs sudo without a password (the SD
+                                        card of Claude GG sets that up). {started, running}; 409: why it cannot.
+    GET  /v1/update                     {running, log}: whether an update runs, and the end of its log
     GET  /v1/audio                      the sound of the phone live: raw PCM, 16-bit little-endian, 48000 Hz, two channels
                                         (header X-Audio-Format), from scrcpy's server; Android 11+. One listener at a time.
     POST /v1/tap     {x, y, ms, kind}   a press of ms milliseconds (120); kind "tap": a plain `input tap` (finger down and
@@ -91,7 +96,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 VERSION = "0.4.0"
 #  What this agent can do that the first one (0.1.0) could not; Claude GG asks for these before a program of its own plays.
-FEATURES = ("tap_kind", "app", "bot_file", "touch", "app_list", "heat", "power", "display", "models", "audio")
+FEATURES = ("tap_kind", "app", "bot_file", "touch", "app_list", "heat", "power", "display", "models", "audio", "update")
 DISPLAY_SIZE = re.compile(r"[1-9][0-9]{2,4}x[1-9][0-9]{2,4}\Z")      #  the argument of `wm size`: two whole numbers, nothing else
 DISPLAY_WAS = re.compile(r"[0-9]{1,5}x[0-9]{1,5}\Z")
 DISPLAY_RECORD_BYTES = 64 * 1024
@@ -543,6 +548,7 @@ class VideoPipeline:
         self.processes = []
         self.timer = None
         self.published_at = 0.0     #  when the last picture went out (the fps limit)
+        self.params = (VIDEO_FPS[2], VIDEO_WIDTH[2])     #  the fps and the width the pipeline runs with
         self.pending = None         #  a picture that came too soon: it goes out when its time comes
         self.pending_timer = None
 
@@ -603,7 +609,13 @@ class VideoPipeline:
                 self.running = True
                 self.error = None
                 self.frame = None
+                self.params = (fps, width)
                 threading.Thread(target=self._run, args=(fps, width), daemon=True).start()
+            elif fps > self.params[0] or width > self.params[1]:
+                #  A viewer that wants more (the stream in OBS after the small picture of the setup): the
+                #  pipeline starts again with the most that is asked; the others see a second without pictures.
+                self.params = (max(fps, self.params[0]), max(width, self.params[1]))
+                self._kill()
 
     def close(self):
         """A viewer is gone: with the last one the pipeline stops, after a while."""
@@ -693,6 +705,7 @@ class VideoPipeline:
                 with self.cond:
                     if self.stopping:
                         return
+                    fps, width = self.params
                 pictures, note = self._once(fps, width)
                 with self.cond:
                     if self.stopping:
@@ -736,6 +749,8 @@ class VideoPipeline:
             return 0, what
         with self.cond:
             self.processes = processes
+            if self.params != (fps, width):
+                self._kill()        #  (more was asked while it started: again at once with that)
         pictures = 0
         buffer = b""
         try:
@@ -842,6 +857,77 @@ class AudioRelay:
         process.wait()
         why = process.stderr.read().decode(errors="ignore").strip()[-400:]
         return b"", why or "the phone gave no sound"
+
+
+class Updater:
+    """POST /v1/update: the agent updates itself from the clone of Claude GG that it was installed from (install-agent.sh
+    writes its folder to ~/claudegg-agent/source). It runs in a unit of its own (`sudo -n systemd-run`), because
+    install-agent.sh restarts the agent, which would end anything the agent started itself.
+
+    `command` (a test) is run in place of systemd-run, with the folder of the clone as its last argument."""
+
+    UNIT = "claudegg-agent-update"
+
+    def __init__(self, folder=None, command=None, systemctl=("systemctl",)):
+        self.folder = folder or os.path.dirname(os.path.abspath(__file__))
+        self.command = list(command) if command else None
+        self.systemctl = list(systemctl)
+
+    def source(self):
+        try:
+            with open(os.path.join(self.folder, "source"), encoding="utf-8") as handle:
+                source = handle.read().strip()
+        except OSError:
+            return None
+        return source if source and os.path.isdir(os.path.join(source, ".git")) else None
+
+    def log_file(self):
+        return os.path.join(self.folder, "update.log")
+
+    def running(self):
+        try:
+            done = subprocess.run(self.systemctl + ["is-active", self.UNIT], capture_output=True, timeout=10)
+        except (OSError, subprocess.TimeoutExpired):
+            return False
+        return done.stdout.decode(errors="ignore").strip() in ("active", "activating")
+
+    def state(self):
+        try:
+            with open(self.log_file(), encoding="utf-8", errors="replace") as handle:
+                log = handle.read()[-4000:]
+        except OSError:
+            log = ""
+        return {"running": self.running(), "log": log}
+
+    def start(self):
+        source = self.source()
+        if source is None:
+            raise AgentError(409, "this agent was not installed from a clone of Claude GG, so it cannot update itself "
+                                  "(install it once with install-agent.sh from a clone)")
+        if self.running():
+            return {"started": False, "running": True}
+        #  "$0" is the folder of the clone: no text of a request is ever part of the command.
+        script = ('exec >"%s" 2>&1; echo "== $(date) update of the agent =="; '
+                  'git -C "$0" pull --ff-only && bash "$0/Mobile/agent/install-agent.sh"; '
+                  'echo "== $(date) done ($?) =="') % self.log_file()
+        if self.command:
+            line = self.command + [source]
+        else:
+            import pwd
+            user = pwd.getpwuid(os.getuid())
+            line = ["sudo", "-n", "systemd-run", "--unit", self.UNIT, "--collect", "--uid", user.pw_name,
+                    "--setenv", "HOME=" + user.pw_dir, "--setenv", "CLAUDEGG_HIDE_TOKEN=1",
+                    "--working-directory", user.pw_dir, "/bin/bash", "-c", script, source]
+        try:
+            done = subprocess.run(line, capture_output=True, timeout=30)
+        except (OSError, subprocess.TimeoutExpired) as error:
+            raise AgentError(409, "the update could not be started: %s" % error)
+        if done.returncode != 0:
+            why = done.stderr.decode(errors="ignore").strip()[-300:]
+            if "password" in why:
+                why = "sudo asks for a password on this Pi (the SD card of Claude GG sets up sudo without one): " + why
+            raise AgentError(409, "the update could not be started: " + (why or "exit %d" % done.returncode))
+        return {"started": True, "running": True}
 
 
 class Phone:
@@ -1797,7 +1883,8 @@ def model_file(name, folders=MODEL_FOLDERS):
         return handle.read()
 
 
-def make_handler(phone, token, quiet=True, models=MODEL_FOLDERS):
+def make_handler(phone, token, quiet=True, models=MODEL_FOLDERS, updater=None):
+    updater = updater if updater is not None else Updater()
     class Handler(BaseHTTPRequestHandler):
         server_version = "ClaudeGGAgent/" + VERSION
         protocol_version = "HTTP/1.0"      #  one answer per connection: the end of the answer is the close
@@ -1943,6 +2030,10 @@ def make_handler(phone, token, quiet=True, models=MODEL_FOLDERS):
                     self._body()
                     phone.unlock()
                     return self._send(200, {"ok": True})
+                if method == "POST" and path == "/v1/update":
+                    return self._send(200, updater.start())
+                if method == "GET" and path == "/v1/update":
+                    return self._send(200, updater.state())
                 if method == "GET" and path == "/v1/audio":
                     return self._audio()
                 if method == "GET" and path == "/v1/video":
@@ -2022,8 +2113,8 @@ def make_handler(phone, token, quiet=True, models=MODEL_FOLDERS):
     return Handler
 
 
-def make_server(phone, token, host, port, quiet=True, models=MODEL_FOLDERS):
-    server = ThreadingHTTPServer((host, port), make_handler(phone, token, quiet, models))
+def make_server(phone, token, host, port, quiet=True, models=MODEL_FOLDERS, updater=None):
+    server = ThreadingHTTPServer((host, port), make_handler(phone, token, quiet, models, updater))
     server.daemon_threads = True
     return server
 
