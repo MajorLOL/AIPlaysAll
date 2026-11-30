@@ -156,11 +156,19 @@ private:
     void poll();
     void set_state(State state);
     void drop(State state);
+    //  OBS took too long at a step of the login: says which, and drops.
+    void on_stuck();
+    //  A line for the tab Debug.
+    void note(const QString& text, bool problem = false);
 
 private:
     QTcpSocket m_socket;
     QTimer m_retry;
     QTimer m_poll;
+    //  A login that does not end in time is a failure too (no endless
+    //  "Connecting...").
+    QTimer m_stuck;
+    bool m_hello = false;
     QByteArray m_key;
     QByteArray m_buffer;
     QByteArray m_fragments;
@@ -186,8 +194,19 @@ Connection& obs();
 
 //  The panels behind the buttons "OBS" and "Twitch" of the top bar. The
 //  panel deletes them when it is put away; their settings are written then.
+//  Each has two tabs: "Settings", and "Debug" (what went wrong with the
+//  connection, Twitch::obs_debug() and Twitch::twitch_debug(), and a button
+//  that tests the connection step by step and says what to do about it).
 QWidget* make_obs_panel(QWidget* parent);
 QWidget* make_twitch_panel(QWidget* parent);
+
+
+//  What a failure means and what to do about it, for the status, the tab
+//  Debug and its test (translated).
+//  A close code of OBS's WebSocket server (4009: the password is wrong).
+QString explain_close_code(int code);
+//  A QAbstractSocket::SocketError when connecting to "host":"port".
+QString explain_socket_error(int error, const QString& host, uint16_t port, const QString& error_string);
 
 
 //  The WebSocket bits, for the test (--setup-test does not reach OBS).

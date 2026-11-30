@@ -72,6 +72,36 @@ bool set_twitch_token(const std::string& token, std::string& error);
 extern const char* const TWITCH_TOKEN_HELP_URL;
 
 
+//  The tabs "Debug" of the panels Twitch and OBS (ClaudeGG_Obs.h): what
+//  happened with the connection, newest last. Any thread may add to it.
+struct DebugLine{
+    int64_t time_ms = 0;        //  since the epoch (the last time, for a repeat)
+    bool problem = false;
+    std::string text;
+    int repeats = 1;            //  the same line again is counted, not added
+};
+class DebugLog{
+public:
+    void add(const std::string& text, bool problem = false);
+    std::vector<DebugLine> lines() const;
+    //  Changes with each add() and clear(): the tab is drawn again then.
+    uint64_t version() const;
+    void clear();
+    //  "16:28:41  [!] text (x3)", one line each, for Copy.
+    std::string text() const;
+
+private:
+    mutable std::mutex m_lock;
+    std::deque<DebugLine> m_lines;
+    uint64_t m_version = 0;
+};
+//  At most this many lines are kept.
+constexpr size_t DEBUG_LINES_KEPT = 300;
+//  The one of Twitch's chat, and the one of OBS.
+DebugLog& twitch_debug();
+DebugLog& obs_debug();
+
+
 //  The settings of the stream: one for the program, in the panel "Twitch" of
 //  the top bar (ClaudeGG_Obs.h), kept in ClaudeGG-Twitch.json in the settings
 //  folder.
@@ -224,6 +254,8 @@ private:
     int64_t m_coins_saved_at = 0;
     std::deque<std::string> m_to_say;
     std::atomic<bool> m_connected;
+    //  The chat said that the channel was joined (on the thread only).
+    bool m_joined = false;
 
     StatusFile m_status_file;
     std::unique_ptr<OverlayServer> m_overlay;
