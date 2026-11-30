@@ -10,6 +10,7 @@ A short overview is in the [README](../README.md#what-it-does).
   - **Start stream** starts and stops OBS's stream and shows how it goes: "Ready, not live", "Starting...", a red "Live 1:02:33", "Reconnecting...". When OBS is closed, Start stream opens it and starts once OBS answers. Stopping asks first (an option).
   - **The OBS logo** opens the panel OBS: the connection, its password, the overlay and the phone.
   - **The Twitch logo** opens the panel Twitch: every setting of the chat stream (channel, voting, cooldowns, chaos coins, the model, the overlay's port) and the token. These settings count for the whole program.
+- **A tab Steps** in both panels: numbered cards with what to do to connect, green with a check mark when AIPlaysAll sees a step is done, the next step in the accent colour, red with the reason when a step went wrong. A panel opens on Steps until its required steps are done, and on Settings after that.
 - **A tab Debug** in both panels: what went wrong with the connection, newest last, each line with what to do about it, and a **Test the connection** button. **Copy** puts the list on the clipboard, to paste in an issue or to Claude.
 - **Prepare everything**: the whole scene in OBS in one click (the game, the overlay and, if you want, the chat).
 - **The overlay**: a page for a Browser source of OBS with the chat's vote and the detour with its timer.
@@ -31,6 +32,8 @@ You need OBS Studio 28 or newer (it has the WebSocket server built in).
 5. **Video.** *Settings > Video*: base and output resolution 1920x1080 (or 1280x720), 30 or 60 frames a second. A GBA or DS game needs no more than 30.
 
 ## Once, in AIPlaysAll
+
+The tab **Steps** of each panel walks you through the same, and checks each step itself. OBS: install OBS, turn on the WebSocket server, save the password, link Twitch in OBS, test the connection, add the overlay (optional). Twitch: the channel, a token with `chat:read` and `chat:edit`, test the connection, OBS set up, the program's Twitch option (optional). The fields for the password, the channel and the token are in the steps themselves.
 
 1. **OBS logo.** *Computer with OBS* is 127.0.0.1 for this computer, *Port* 4455. *Where OBS is* (`obs64.exe`) is needed for Start stream to open OBS. The panel should then say "Ready, not live". If it does not, open the tab **Debug** and press **Test the connection**.
 2. **Twitch logo.** Fill in *Your Twitch channel*. Without a token the chat is only read; to answer in the chat (for example `!help`), save a token of the account that answers (**How to get a Twitch token**, scopes `chat:read` and `chat:edit`). A separate bot account must be a moderator of your channel (`/mod <name>`). **Test the connection** on the tab Debug checks the token (whose it is, its scopes, how long it is valid), joins the chat without saying anything in it, and tells the chat's modes (followers-only and such) and whether the answering account is the streamer or a moderator. AIPlaysAll checks the token again at the start and every hour, and warns when it expires within a day.
@@ -60,7 +63,7 @@ A phone on the Raspberry Pi has no capture card. AIPlaysAll passes the pictures 
 
 - **Start stream** puts "AIPlaysAll phone" in the scene that is shown, as big as the scene and under the overlay, when a phone is set up and the scene has no capture card (option *Phone in OBS*, on by default). A source you moved yourself stays where you put it.
 - **The OBS panel** has **Add the phone to OBS**, **Copy the address**, **Open in the browser**, and says whether OBS is looking at the phone right now.
-- The Pi does no extra work: the stream is opened only while OBS looks, and closed 5 seconds after it stops. Nothing changes on the SD card.
+- The Pi does no extra work, and neither does the computer much: AIPlaysAll passes the Pi's pictures on as they come, without unpacking them. The Pi's stream is opened only while OBS looks, and closed 5 seconds after it stops. Nothing changes on the SD card.
 - **OBS on another computer** in the home network can look too, with a key in the address made from the agent's token.
 - **The sound comes along** (agent 0.4.0, Android 11 or newer): the agent sends the phone's sound, AIPlaysAll passes it on at `/phone.pcm`, and the page plays it about a tenth of a second behind the picture. OBS treats it as the source's own sound, ("Control audio via OBS"), so it has its own fader in the mixer. The SD card's first start sets the sound up; on a Pi with an older agent, run its `install-agent.sh` again (the checkup says when the agent is older than 0.4.0). Without it the picture still works, without sound.
 - **When the picture is gone** for 3.5 seconds while OBS is looking, the page dims the last picture and shows a notice over it, the top bar says **Live, no phone** in red, and the tab Debug and the log say when it went and came back.
