@@ -1,6 +1,6 @@
-/*  Claude GG Pokemon GO Throw Play (the throw of a ball: holding it, timing the ring, letting it go, and learning from where it came down)
+/*  AIPlaysAll Pokemon GO Throw Play (the throw of a ball: holding it, timing the ring, letting it go, and learning from where it came down)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  A port of the throw of Mobile/gamebot.py (issue #31), the part that touches the phone (the readers and the sums are in

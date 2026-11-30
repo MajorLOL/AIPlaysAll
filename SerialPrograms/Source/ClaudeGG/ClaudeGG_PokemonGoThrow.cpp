@@ -1,6 +1,6 @@
-/*  Claude GG Pokemon GO Throw (what the throw of a ball looks at: the rings, the ball in the air, the buttons of the catch screen)
+/*  AIPlaysAll Pokemon GO Throw (what the throw of a ball looks at: the rings, the ball in the air, the buttons of the catch screen)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  */

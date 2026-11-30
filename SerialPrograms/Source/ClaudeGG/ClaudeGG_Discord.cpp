@@ -68,7 +68,7 @@ const char* const LOGO_URL = "https://raw.githubusercontent.com/MajorLOL/ClaudeG
 
 namespace{
 
-const char* const SETTINGS_FILE = "ClaudeGG-Discord.json";
+const char* const SETTINGS_FILE = "AIPlaysAll-Discord.json";
 const char* const GITHUB_URL = "https://github.com/MajorLOL/ClaudeGG";
 const char* const WEBHOOK_HELP_URL = "https://support.discord.com/hc/en-us/articles/228383668-Intro-to-Webhooks";
 

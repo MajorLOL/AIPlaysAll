@@ -1,4 +1,4 @@
-# Setting up Claude GG on GitHub
+# Setting up AIPlaysAll on GitHub
 
 How the repository has to be set up for the build, the releases and Claude's panel to work. The workflow ([`.github/workflows/claudegg-windows.yml`](.github/workflows/claudegg-windows.yml)) needs no secrets and no token of yours: it uses the `GITHUB_TOKEN` that GitHub gives every run. What it needs are the settings below.
 
@@ -6,7 +6,7 @@ Written on 26 November 2026. GitHub moves its settings around; where a name belo
 
 ## 1. Make the repository
 
-1. **A new, empty repository** (github.com/new): no README, no `.gitignore`, no license; those are in the code. A name such as `ClaudeGG`. Make it **public**: the build runs on a Windows runner, which is free for a public repository; in a private one the minutes count double against the free ones (a build of about 12 minutes is then 24), and the 10 GB of cache is shared. Check GitHub's current prices before you choose private.
+1. **A new, empty repository** (github.com/new): no README, no `.gitignore`, no license; those are in the code. A name such as `AIPlaysAll`. Make it **public**: the build runs on a Windows runner, which is free for a public repository; in a private one the minutes count double against the free ones (a build of about 12 minutes is then 24), and the 10 GB of cache is shared. Check GitHub's current prices before you choose private.
 2. **Fork or not.** A fork of `PokemonAutomation/Arduino-Source` keeps the line "forked from" and the page "Compare", and can open pull requests to Pokémon Automation. But an account normally has one fork of the same repository (the old one), and a fork cannot be turned into a plain repository except by GitHub's support. A new repository that is not a fork is clean: it gets the full history by a push, the history credits the authors, and a fix for Pokémon Automation is offered from a fork of theirs (the old one will do). This guide assumes a repository that is not a fork.
 3. **The code, with or without its history.** The code is MIT-licensed, Copyright (c) 2021 Alexander J. Yee: the file `LICENSE` stays. There are two ways, and this repository was made the second way:
 
@@ -15,7 +15,7 @@ Written on 26 November 2026. GitHub moves its settings around; where a name belo
 
      ```
      git checkout --orphan snapshot
-     git add -A && git commit -m "Claude GG, a snapshot of <old repository> at build <N>"
+     git add -A && git commit -m "AIPlaysAll, a snapshot of <old repository> at build <N>"
      git push https://github.com/<owner>/<repo>.git snapshot:main
      ```
 
@@ -27,7 +27,7 @@ Written on 26 November 2026. GitHub moves its settings around; where a name belo
 The program has the address of its repository in one place: `PROJECT_HOME_URL` in [`SerialPrograms/Source/CommonFramework/Globals.cpp`](SerialPrograms/Source/CommonFramework/Globals.cpp), as `https://github.com/<owner>/<repo>/tree/<branch>`. The About window, the button "Check for updates" and Claude's panel (which repository it reads, and which branch is the base of its pull requests) take their owner, name and branch from it. Change it, and the links in the texts:
 
 ```
-sed -i 's#MajorLOL/\(ClaudeGG\|[Aa]rduino-[Ss]ource\)#<owner>/<repo>#g' SerialPrograms/Source/CommonFramework/Globals.cpp SerialPrograms/Source/ClaudeGG/Assistant/Assistant_SelfTest.cpp SerialPrograms/Source/ClaudeGG/ClaudeGG_SelfTest.cpp README.md SECURITY.md
+sed -i 's#MajorLOL/\(AIPlaysAll\|[Aa]rduino-[Ss]ource\)#<owner>/<repo>#g' SerialPrograms/Source/CommonFramework/Globals.cpp SerialPrograms/Source/ClaudeGG/Assistant/Assistant_SelfTest.cpp SerialPrograms/Source/ClaudeGG/ClaudeGG_SelfTest.cpp README.md SECURITY.md
 ```
 
 Check `Globals.cpp` afterwards: `PROJECT_HOME_URL` ends in `/tree/main` and `PROJECT_HOME_TEXT` is `github.com/<owner>/<repo>`. The self-tests have the repository's name in their made-up data as well (`TEST_REPOSITORY` in `Assistant_SelfTest.cpp`, `PROJECT_URL` in `ClaudeGG_SelfTest.cpp`): change it there too, or the interface test fails, because Claude's panel does not find its repository in the made-up GitHub.
@@ -42,7 +42,7 @@ Check `Globals.cpp` afterwards: `PROJECT_HOME_URL` ends in `/tree/main` and `PRO
 | Workflow permissions | **Read repository contents and packages permissions** | The workflow asks for what it needs by itself: `build` reads, `publish` writes (`contents: write`, `actions: read`). The default stays read so that nothing else can write. |
 | Allow GitHub Actions to create and approve pull requests | Off | Nothing here needs it. |
 | Fork pull request workflows from outside collaborators | **Require approval for all outside collaborators** | A pull request's build runs the code of the pull request, on your runners and your minutes. |
-| Artifact and log retention | The default (90 days) or less | The artifact "ClaudeGG-Windows" is about the size of the program. |
+| Artifact and log retention | The default (90 days) or less | The artifact "AIPlaysAll-Windows" is about the size of the program. |
 
 If your account or organization limits what a workflow may write to **read-only, with no way for a job to ask for more**, `publish` cannot make a release: allow it, or the builds are made and tested but not published.
 
@@ -51,7 +51,7 @@ If your account or organization limits what a workflow may write to **read-only,
 For `main`:
 
 - Require a pull request before merging (Claude's changes arrive that way, from `claude/...`).
-- Require status checks to pass: **`build`** (the job of the workflow "Claude GG - Windows build"; it can be picked only after it has run once). This is what keeps a change that does not compile or does not start from reaching the branch the releases are made from.
+- Require status checks to pass: **`build`** (the job of the workflow "AIPlaysAll - Windows build"; it can be picked only after it has run once). This is what keeps a change that does not compile or does not start from reaching the branch the releases are made from.
 - Block force pushes and deletion.
 - Do not require an approving review if you are the only one who works on it (you cannot approve your own pull request); add it when there are two of you.
 
@@ -77,15 +77,15 @@ The token can write to every branch the repository's rules let it; the rule of s
 
 ## 5. The workflows of Pokémon Automation
 
-Pokémon Automation's repository has workflows of its own: `cpp-ci-serial-programs-*` and `cpp-ci-python-bindings.yml` (builds on Windows, Linux and macOS, with tests that need the `CommandLineTests` repository) and `tabs.yml` (no tab characters in source). They run on pushes to **`main`** and on every pull request, which here is the branch of Claude GG itself. So in this repository:
+Pokémon Automation's repository has workflows of its own: `cpp-ci-serial-programs-*` and `cpp-ci-python-bindings.yml` (builds on Windows, Linux and macOS, with tests that need the `CommandLineTests` repository) and `tabs.yml` (no tab characters in source). They run on pushes to **`main`** and on every pull request, which here is the branch of AIPlaysAll itself. So in this repository:
 
 - `tabs.yml` is cheap and useful: it stays.
-- The `cpp-ci-*` files are **removed**: each would start 20 to 40 minutes of builds on three systems at every push and pull request, and Claude GG's own workflow already builds and tests all of them. (If a merge of Pokémon Automation's `main`, section 9, brings a change to one of them, delete the file again.)
+- The `cpp-ci-*` files are **removed**: each would start 20 to 40 minutes of builds on three systems at every push and pull request, and AIPlaysAll's own workflow already builds and tests all of them. (If a merge of Pokémon Automation's `main`, section 9, brings a change to one of them, delete the file again.)
 
 ## 6. Releases and versions
 
-- Every push to `main` that passes its tests makes a **pre-release** with the tag `v0.2.0.N`, named "Claude GG - V 0.2.0.N", with `ClaudeGG-Windows.zip` and its SHA-256 in the text. The pictures of the interface test stay in the run's artifact.
-- **The version counts up.** The first build of a series is `0.2.0.0`, the next `0.2.0.1`, and so on: N is the highest N of the releases `v0.2.0.N` in the repository, plus one. `SERIES` (`0.2.0`) is a line of the step "Build number" in the workflow; change it there, on purpose, when a new series starts (`0.3.0` starts again at `0.3.0.0`). The series `0.1.0` ran from `0.1.0.0` to `0.1.0.10`; build `0.2.0.0` is the one with the whole of the Pokémon GO bot (GO Battle League, the teams) in the programs of the phone. The program shows it as its build ("Claude GG (build 0.2.0.3)") and compares versions by their four numbers.
+- Every push to `main` that passes its tests makes a **pre-release** with the tag `v0.2.0.N`, named "AIPlaysAll - V 0.2.0.N", with `AIPlaysAll-Windows.zip` and its SHA-256 in the text. The pictures of the interface test stay in the run's artifact.
+- **The version counts up.** The first build of a series is `0.2.0.0`, the next `0.2.0.1`, and so on: N is the highest N of the releases `v0.2.0.N` in the repository, plus one. `SERIES` (`0.2.0`) is a line of the step "Build number" in the workflow; change it there, on purpose, when a new series starts (`0.3.0` starts again at `0.3.0.0`). The series `0.1.0` ran from `0.1.0.0` to `0.1.0.10`; build `0.2.0.0` is the one with the whole of the Pokémon GO bot (GO Battle League, the teams) in the programs of the phone. The program shows it as its build ("AIPlaysAll (build 0.2.0.3)") and compares versions by their four numbers.
   Never delete the newest release: the next build would take its number again. (In a repository that was **imported**, the tags come along but not the releases: a build would get a number whose tag exists already, and its release would be tied to the old commit. That is what happened to build 100 of MajorLOL/arduino-source on 26 November 2026, after its release had been deleted.)
 - The builds before the versions are numbered: up to 102 in MajorLOL/arduino-source, and 103 and 104 here (tagged `pocketpilot-build-103` and `claudegg-build-104`). They do not count for the version; delete their releases when you no longer need them.
 - A release made by `publish` is a pre-release on purpose: no build is "the latest" until you say so. The update check of the About window reads the list of releases and says whether a higher version exists.
@@ -108,10 +108,10 @@ The first build in a new repository has an empty cache and takes about 35 minute
 ## 8. The first run, as a list
 
 1. Push `main` (section 1). The workflow starts by itself.
-2. Open Actions → "Claude GG - Windows build". The steps "Build", "Interface test", "Intro test", "Tutorial film test", "Language test", "Setup test" and "Installations test" must be green. In the log of the setup test and the interface test, the pictures are in the log as text between `PP-PREVIEW-BEGIN` and `PP-PREVIEW-END` (base64 of a JPEG), to look at without downloading the artifact.
-3. Releases: a pre-release "Claude GG - V 0.2.0.0" (or the next version) with the zip.
+2. Open Actions → "AIPlaysAll - Windows build". The steps "Build", "Interface test", "Intro test", "Tutorial film test", "Language test", "Setup test" and "Installations test" must be green. In the log of the setup test and the interface test, the pictures are in the log as text between `PP-PREVIEW-BEGIN` and `PP-PREVIEW-END` (base64 of a JPEG), to look at without downloading the artifact.
+3. Releases: a pre-release "AIPlaysAll - V 0.2.0.0" (or the next version) with the zip.
 4. Set the branch rule of section 3 now that the check `build` exists.
-5. Download the zip, compare its SHA-256 with the text of the release, unzip, run `ClaudeGG.exe`.
+5. Download the zip, compare its SHA-256 with the text of the release, unzip, run `AIPlaysAll.exe`.
 6. Open Settings → Claude in the program, enter the key and the token (section 4), and ask a question about a program.
 
 ## 9. Keeping up with Pokémon Automation

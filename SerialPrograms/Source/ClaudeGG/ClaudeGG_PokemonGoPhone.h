@@ -1,6 +1,6 @@
-/*  Claude GG Pokemon GO Phone (what the fight loop of the Pokemon GO bot is connected to, in C++)
+/*  AIPlaysAll Pokemon GO Phone (what the fight loop of the Pokemon GO bot is connected to, in C++)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  The fight loop (ClaudeGG_PokemonGoLoop) asks its Host for everything outside of it: the clock, the picture of

@@ -1,6 +1,6 @@
-/*  Claude GG Twitch: the overlay for OBS
+/*  AIPlaysAll Twitch: the overlay for OBS
  *
- *  Part of Claude GG, which is based on Pokemon Automation
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  */
@@ -22,7 +22,7 @@ namespace Twitch{
 //  by itself in between. Text from the chat goes in with textContent only.
 const std::string& overlay_page(){
     static const std::string PAGE = R"HTML(<!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>Claude GG: Twitch overlay</title>
+<html><head><meta charset="utf-8"><title>AIPlaysAll: Twitch overlay</title>
 <style>
 html,body{margin:0;background:transparent;font-family:"Segoe UI",system-ui,sans-serif;color:#fff}
 #card{position:fixed;left:24px;bottom:24px;min-width:340px;max-width:560px;padding:14px 18px;border-radius:14px;
@@ -101,7 +101,7 @@ poll();setInterval(poll,500);setInterval(show,200);
 //  its feature.)
 const std::string& info_page(){
     static const std::string PAGE = R"HTML(<!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>Claude GG: how the chat plays along</title>
+<html><head><meta charset="utf-8"><title>AIPlaysAll: how the chat plays along</title>
 <style>
 html,body{margin:0;background:transparent;font-family:"Segoe UI",system-ui,sans-serif;color:#fff}
 #card{margin:24px;max-width:620px;padding:16px 20px;border-radius:14px;background:rgba(20,16,32,.82);border-left:6px solid #9146ff}
@@ -131,7 +131,7 @@ look();setInterval(look,10000);
 //  ten seconds.
 const std::string& hall_page(){
     static const std::string PAGE = R"HTML(<!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>Claude GG: Hall of Fame</title>
+<html><head><meta charset="utf-8"><title>AIPlaysAll: Hall of Fame</title>
 <style>
 html,body{margin:0;background:transparent;font-family:"Segoe UI",system-ui,sans-serif;color:#fff}
 #card{margin:24px;max-width:620px;padding:14px 20px;border-radius:14px;background:rgba(20,16,32,.82);border-left:6px solid #f5b400}

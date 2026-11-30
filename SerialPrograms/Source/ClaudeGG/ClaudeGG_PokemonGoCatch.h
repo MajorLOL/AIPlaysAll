@@ -1,6 +1,6 @@
-/*  Claude GG Pokemon GO Catch (the catch screen around the throw of the Pokémon GO bot)
+/*  AIPlaysAll Pokemon GO Catch (the catch screen around the throw of the Pokémon GO bot)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  A port of what Mobile/gamebot.py does at the catch screen around the throw itself (issue #31):

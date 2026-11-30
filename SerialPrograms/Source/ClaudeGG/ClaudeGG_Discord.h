@@ -87,7 +87,7 @@ public:
     PresenceOption PRESENCE;
     MessagesOption MESSAGES;
 };
-//  The one of the program, read from ClaudeGG-Discord.json in the settings
+//  The one of the program, read from AIPlaysAll-Discord.json in the settings
 //  folder at the first call.
 DiscordOption& discord_settings();
 void save_discord_settings();

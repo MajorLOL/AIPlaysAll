@@ -1,6 +1,6 @@
-/*  Claude GG Pokemon GO Story (a pretend phone for the checks of the Pokémon GO bot)
+/*  AIPlaysAll Pokemon GO Story (a pretend phone for the checks of the Pokémon GO bot)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  For the checks only.  The stories of the golden files (Mobile/tools/make_*_golden.py) are lists of calls, and for every call the EVENTS

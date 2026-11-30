@@ -1,8 +1,8 @@
-# Reaction time: where the time goes, and what ClaudeGG does about it
+# Reaction time: where the time goes, and what AIPlaysAll does about it
 
 Written on 28 November 2026. The numbers come from the pages listed at the end and from the code; nothing here was measured on a console yet. Where a number is a guess, it says so.
 
-Every route from ClaudeGG to a game is the same chain: **the picture** comes in (capture card, Remote Play window or phone), **the program decides** (a reader of Pokémon Automation, Claude GG's own code, or Claude), and **the command** goes out (a board that is a controller, or a phone through a Raspberry Pi). The game then needs its own frames to react before the next picture shows the result.
+Every route from AIPlaysAll to a game is the same chain: **the picture** comes in (capture card, Remote Play window or phone), **the program decides** (a reader of Pokémon Automation, AIPlaysAll's own code, or Claude), and **the command** goes out (a board that is a controller, or a phone through a Raspberry Pi). The game then needs its own frames to react before the next picture shows the result.
 
 ## The chain, link by link
 
@@ -15,9 +15,9 @@ Every route from ClaudeGG to a game is the same chain: **the picture** comes in 
 | Remote Play (PS4/PS5 via chiaki-ng, Xbox via the browser) | tens of milliseconds more than a capture card (a guess: 30 to 100 ms on a wired network) | Encoding on the console, the network, decoding, and OBS Virtual Camera adding about a frame. A streaming program measured 7 ms of its own on a local network; Remote Play is not that tuned. |
 | Claude Plays: one turn of Claude | about 1 to 5 seconds (a guess from the way the API answers) | The model (Haiku is the fastest), the size of the picture, and how much Claude writes. This is by far the largest link. |
 | Phone: one tap through the Pi | the agent: a few ms; `adb shell` before 0.2.1: about 100 to 200 ms more on a Pi (a guess); `input` on an old Android: about 500 ms | See the phone section. |
-| Phone: a picture | `screencap`: 1 to 3 s while the game runs; the live stream: a new picture every 100 ms | The agent's live stream (`/v1/video`) is what Claude GG uses when it can. |
+| Phone: a picture | `screencap`: 1 to 3 s while the game runs; the live stream: a new picture every 100 ms | The agent's live stream (`/v1/video`) is what AIPlaysAll uses when it can. |
 
-## What ClaudeGG does now
+## What AIPlaysAll does now
 
 - **Phone agent 0.2.1** (`Mobile/agent`): taps, swipes, keys and text go through one `adb shell` that stays open, instead of a new `adb shell` for every tap. The agent waits for each command to end as before, and never tries a tap twice when the phone goes away. `claudegg_agent.py --measure` measures the gain on your own phone. See [the agent's README](../../../Mobile/agent/README.md), *Speed*.
 - **TCP_NODELAY in the agent**: an answer is written in pieces, and without it the last small piece waits for an acknowledgement that Windows sends late on purpose (up to 200 ms). Every connection to the agent now has it, and a live picture goes out in one piece.
@@ -30,7 +30,7 @@ Every route from ClaudeGG to a game is the same chain: **the picture** comes in 
 ## What you can do yourself
 
 1. **Use a wired board.** The ESP32-S3 wired is Pokémon Automation's advice for a reason: under 1 ms of timing error against 2 to 10 ms wireless, and it does not drop out. Wireless is for travelling and for consoles that need it (retro through BlueRetro, the Wii U).
-2. **Give the capture card 60 frames a second.** At 60 fps a new picture comes every 17 ms; at 10 fps every 100 ms. Uncompressed (YUY2/NV12) is a little faster than MJPEG, which the processor has to decode first, but only when the card gives it at the same frame rate: a card on USB 2 often gives 1080p uncompressed at only 5 or 10 fps. ClaudeGG now picks, for a resolution, the format with the most frames a second, and of those the uncompressed one. The resolution, format and frame rate under the video can still be set by hand (the global setting *Show all FPS Options* shows every choice). 720p at 60 is often better than 1080p at 30.
+2. **Give the capture card 60 frames a second.** At 60 fps a new picture comes every 17 ms; at 10 fps every 100 ms. Uncompressed (YUY2/NV12) is a little faster than MJPEG, which the processor has to decode first, but only when the card gives it at the same frame rate: a card on USB 2 often gives 1080p uncompressed at only 5 or 10 fps. AIPlaysAll now picks, for a resolution, the format with the most frames a second, and of those the uncompressed one. The resolution, format and frame rate under the video can still be set by hand (the global setting *Show all FPS Options* shows every choice). 720p at 60 is often better than 1080p at 30.
 3. **Remote Play over a cable.** Console and computer on a wired network, or at least on 5 GHz Wi-Fi. In chiaki-ng a lower resolution (720p) and a higher frame rate (60) react faster than 1080p 30.
 4. **A board on a USB-to-serial adapter** (the Pico W setups): if the adapter has an FTDI chip, Windows waits 16 ms by default before it hands over a short answer. Device Manager → the COM port → *Port Settings* → *Advanced* → *Latency Timer* 1 ms. (The ESP32-S3 has its own USB and does not need this.)
 5. **Phone**: update the agent on the Pi (`git pull`, then `bash Mobile/agent/install-agent.sh`) and run `python3 ~/claudegg-agent/claudegg_agent.py --measure` with the bot stopped. A newer Android taps faster: older versions start a small Java program for every tap. Pi and computer on a cable, or on the same 5 GHz network.

@@ -72,7 +72,7 @@ int build_of_this_program(const QString& build);
 
 
 //  The file of a release that is the program (what the workflow publishes).
-extern const char* const PACKAGE_FILE_NAME;     //  "ClaudeGG-Windows.zip"
+extern const char* const PACKAGE_FILE_NAME;     //  "AIPlaysAll-Windows.zip"
 
 struct LatestBuild{
     int build = 0;          //  A version_number(); 0: no build is published.

@@ -1,13 +1,13 @@
-/*  Claude GG Mobile (an Android phone, through a Raspberry Pi)
+/*  AIPlaysAll Mobile (an Android phone, through a Raspberry Pi)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  For a Nintendo Switch the picture comes from a capture card and the buttons go
  *  through a board. For a phone the Raspberry Pi is both: it has the phone on its
  *  USB cable and runs the small agent of Mobile/agent (claudegg_agent.py), that
  *  gives a picture of the screen and takes taps, swipes and keys. This is the
- *  other side: what a program of Claude GG calls to see and to press.
+ *  other side: what a program of AIPlaysAll calls to see and to press.
  *
  *  The calls wait for the answer (a program runs on a thread of its own) and say
  *  what went wrong in plain words. The protocol is in Mobile/agent/README.md.
@@ -170,7 +170,7 @@ public:
     bool key(const QString& name, QString* error = nullptr) const;
     bool text(const QString& typed, QString* error = nullptr) const;
     bool wake(QString* error = nullptr) const;
-    //  Updates the agent on the Pi from its clone of Claude GG (agent 0.4.0:
+    //  Updates the agent on the Pi from its clone of AIPlaysAll (agent 0.4.0:
     //  feature "update"; git pull and install-agent.sh, in a few minutes, the
     //  agent restarts on its own). False: it could not start ("error" says why).
     bool update_agent(QString* error = nullptr) const;
@@ -200,7 +200,7 @@ public:
     //  One of the files the bot keeps of its battles ("battle_team.json", "battle_seen.json", "battle_minigame.json"); "found" is
     //  false (and the call true) when the Pi has no such file.  Needs the feature "bot_file" of the agent.
     bool bot_file(const QString& name, QByteArray& data, bool& found, QString* error = nullptr) const;
-    //  The models of the Pokémon GO bot for Claude GG that the Pi has (made there by Mobile/agent/make-models.sh):
+    //  The models of the Pokémon GO bot for AIPlaysAll that the Pi has (made there by Mobile/agent/make-models.sh):
     //  their names and sizes, every one or none.  Needs the feature "models" of the agent (0.3.1).
     bool model_list(std::vector<std::pair<QString, qint64>>& files, QString* error = nullptr) const;
     //  One of them, as bytes.
@@ -343,7 +343,7 @@ QString mobile_advice(const QString& error);
 QString mobile_problem(const QString& error);
 bool check_mobile(const QString& host, int port, const QString& token, QString& message);
 
-//  The models of the Pokémon GO bot that Claude GG runs (PokemonGo/models), fetched from the agent when "folder" does not
+//  The models of the Pokémon GO bot that AIPlaysAll runs (PokemonGo/models), fetched from the agent when "folder" does not
 //  have them all: the Pi makes them at its first start, so nobody copies them by hand.  True when the folder has them all
 //  afterwards; "message" says what was done or why not, in one line.  "stop": true ends the fetch (between files).
 bool fetch_mobile_models(
