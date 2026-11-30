@@ -732,6 +732,12 @@ public:
     virtual bool hosting() const override{
         return m_hosting;
     }
+    //  The program that run_here() opened is still held out of sight. Not
+    //  the same as hosting(): something else that is open (the settings, a
+    //  program on its own page) is hosted too, and is not that program.
+    bool hosting_run_here() const{
+        return m_hosting && m_adopted != nullptr;
+    }
     virtual void set_resume(const QString& game, const QString& program) override{
         m_resume_game = game;
         m_resume_program = program;
@@ -6563,7 +6569,7 @@ private:
         }
         m_run_wait += dt;
         const bool busy = canvas.app_busy();
-        if (!canvas.hosting() && !busy){
+        if (!canvas.hosting_run_here() && !busy){
             //  It was closed by something else (the settings, the games).
             end_run(canvas, false);
             return;
@@ -6590,7 +6596,10 @@ private:
     void end_run(Canvas& canvas, bool close_it){
         //  Why it stopped, before the program and its error are gone.
         const QString error = canvas.app_error();
-        if (close_it && canvas.hosting() && canvas.app().close_program && !canvas.app().close_program()){
+        //  Only the program that ran here: when the settings were opened in
+        //  the meantime (just as it stopped), they are what is hosted now and
+        //  closing them would leave an empty page.
+        if (close_it && canvas.hosting_run_here() && canvas.app().close_program && !canvas.app().close_program()){
             //  Not now (the window is busy with a panel): again on the next step.
             return;
         }
@@ -17189,6 +17198,32 @@ int run_setup_test(QApplication& application, const QString& folder){
         window_screen.click("app:games");
         window_screen.wait(1.8);
         checker.check(record.closed == 4 && window_screen.page_name() == "games" && !window_screen.hosting(), "the games button closes it and shows the games");
+
+        //  The settings opened just as a program that ran on the page stopped:
+        //  they stay (the page closes only its own program, not what is open now).
+        {
+            window_screen.run_program(record.open_game, "Push Joy Sticks");
+            window_screen.wait(1.8);
+            window_screen.set_state(true, "Running Push Joy Sticks 0:01");
+            window_screen.wait(0.3);
+            const bool ran = window_screen.page_name() == "programs" && window_screen.page_state().contains(";run=running;");
+            const int closed = record.closed;
+            //  As the window does: the program is closed, the settings are held.
+            window_screen.set_state(false, "Ready");
+            if (content != nullptr){
+                QWidget* program = content.data();
+                window_screen.unhost(program);
+                delete program;
+            }
+            QLabel* settings = new QLabel("The settings");
+            content = settings;
+            window_screen.host(settings, -1, QString(), "Settings");
+            window_screen.wait(1.8);
+            checker.check(ran && record.closed == closed && !content.isNull() && window_screen.hosting() && window_screen.page_name() == "host",
+                "the settings opened as a program on the page stops stay open (not an empty page)");
+            window_screen.click("host-back");
+            window_screen.wait(1.8);
+        }
 
         //  The settings (no game) lead back to the games.
         window_screen.host(new QLabel("The settings"), -1, QString(), "Settings");
