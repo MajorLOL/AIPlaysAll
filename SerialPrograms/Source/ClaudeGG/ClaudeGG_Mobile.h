@@ -227,7 +227,10 @@ class MobileVideo{
 public:
     //  "fps" and "width" are asked of the agent when it starts the pipeline: a
     //  pipeline that is running already keeps the ones it started with.
-    MobileVideo(const QString& host, int port, const QString& token, int fps = 10, int width = 540);
+    //  "pictures" false: only the JPEG is kept (latest_jpeg()), the pictures are
+    //  not unpacked; latest() and wait_newer() then give none. For passing the
+    //  JPEG on (the phone in OBS): unpacking each one took the processor for nothing.
+    MobileVideo(const QString& host, int port, const QString& token, int fps = 10, int width = 540, bool pictures = true);
     ~MobileVideo();
     MobileVideo(const MobileVideo&) = delete;
     MobileVideo& operator=(const MobileVideo&) = delete;
@@ -258,6 +261,7 @@ private:
     QString m_token;
     int m_fps;
     int m_width;
+    bool m_pictures;
 
     mutable std::mutex m_lock;
     mutable std::condition_variable m_changed;
