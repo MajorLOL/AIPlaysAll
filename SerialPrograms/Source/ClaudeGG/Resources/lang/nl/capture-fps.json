@@ -1,0 +1,4 @@
+{
+ "@what": "Claude GG: de optie voor de beeldsnelheid van de capture card, in deze taal.",
+ "<b>At most 60 fps from the capture card:</b><br>A card that gives more (an Elgato HD60 X gives 1080p at 120 fps) brings each picture in sooner, about 8 ms, but the computer does twice the work, also for a console that sends only 60 pictures a second. Tick this on a less powerful computer. It counts from the next start of the video.": "<b>Hooguit 60 fps van de capture card:</b><br>Een kaart die meer geeft (een Elgato HD60 X geeft 1080p op 120 fps) brengt elk beeld eerder binnen, ongeveer 8 ms, maar de computer doet twee keer zoveel werk, ook bij een console die maar 60 beelden per seconde stuurt. Vink dit aan op een minder krachtige computer. Het geldt vanaf de volgende start van de video."
+}

@@ -1,0 +1,4 @@
+{
+ "@what": "Claude GG : l'option de la fréquence d'images de la carte d'acquisition, dans cette langue.",
+ "<b>At most 60 fps from the capture card:</b><br>A card that gives more (an Elgato HD60 X gives 1080p at 120 fps) brings each picture in sooner, about 8 ms, but the computer does twice the work, also for a console that sends only 60 pictures a second. Tick this on a less powerful computer. It counts from the next start of the video.": "<b>Au plus 60 fps de la carte d'acquisition :</b><br>Une carte qui en donne plus (une Elgato HD60 X donne du 1080p à 120 fps) apporte chaque image plus tôt, environ 8 ms, mais l'ordinateur travaille deux fois plus, même pour une console qui n'envoie que 60 images par seconde. Cochez ceci sur un ordinateur moins puissant. Cela compte à partir du prochain démarrage de la vidéo."
+}

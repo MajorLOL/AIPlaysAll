@@ -82,6 +82,8 @@
 #include "Common/Cpp/Cryptography/SecretSeal.h"
 #include "Common/Cpp/Json/JsonValue.h"
 #include "Common/Cpp/Options/StringOption.h"
+#include "CommonFramework/GlobalSettingsPanel.h"
+#include "CommonFramework/VideoPipeline/VideoPipelineOptions.h"
 #include "ClaudeGG_CaptureCards.h"
 #include "ClaudeGG_ConsoleGuide.h"
 #include "ClaudeGG_Discord.h"
@@ -5593,12 +5595,17 @@ private:
             return;
         }
         m_camera.reset(new QCamera(device));
-        //  The largest picture up to 1080p, the fastest of those.
+        //  The largest picture up to 1080p, the fastest of those (at most 60
+        //  fps when the settings say so, as the programs do).
+        const bool max_60 = GlobalSettings::instance().VIDEO_PIPELINE->MAX_60_FPS;
         QCameraFormat best;
         double best_score = -1;
         for (const QCameraFormat& format : device.videoFormats()){
             const double area = (double)format.resolution().width() * format.resolution().height();
             if (area > 1920.0 * 1080.0 + 1){
+                continue;
+            }
+            if (max_60 && format.maxFrameRate() > 60.5f){
                 continue;
             }
             const double score = area + format.maxFrameRate() * 1000.0;

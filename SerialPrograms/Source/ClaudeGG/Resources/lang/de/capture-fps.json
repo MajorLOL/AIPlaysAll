@@ -1,0 +1,4 @@
+{
+ "@what": "Claude GG: die Option für die Bildrate der Capture-Karte, in dieser Sprache.",
+ "<b>At most 60 fps from the capture card:</b><br>A card that gives more (an Elgato HD60 X gives 1080p at 120 fps) brings each picture in sooner, about 8 ms, but the computer does twice the work, also for a console that sends only 60 pictures a second. Tick this on a less powerful computer. It counts from the next start of the video.": "<b>Höchstens 60 fps von der Capture-Karte:</b><br>Eine Karte, die mehr liefert (eine Elgato HD60 X liefert 1080p mit 120 fps), bringt jedes Bild früher, etwa 8 ms, aber der Computer hat doppelt so viel Arbeit, auch bei einer Konsole, die nur 60 Bilder pro Sekunde sendet. Aktiviere dies auf einem weniger leistungsstarken Computer. Es gilt ab dem nächsten Start des Videos."
+}
