@@ -88,6 +88,7 @@
 #include "ClaudeGG_Embed.h"
 #include "ClaudeGG_Firmware.h"
 #include "ClaudeGG_Language.h"
+#include "ClaudeGG_Logo.h"
 #include "ClaudeGG_Mobile.h"
 #include "ClaudeGG_NetConsoles.h"
 #include "ClaudeGG_Panel.h"
@@ -11932,12 +11933,12 @@ private:
             painter.drawPixmap(picture.adjusted(1, 1, -1, -1), m_pictures[index], QRectF(m_pictures[index].rect()));
             painter.restore();
         }else{
-            const QPixmap logo = plain_picture("switch-gg");
-            if (!logo.isNull()){
-                const double w = picture.width() * 0.5;
-                const double h = w * logo.height() / logo.width();
-                draw_picture(painter, logo, QRectF(picture.center().x() - w / 2, picture.center().y() - h / 2, w, h), 0.35 * a);
-            }
+            //  No picture yet: the program's mark, faint.
+            const double side = std::min(picture.width(), picture.height()) * 0.42;
+            painter.save();
+            painter.setOpacity(painter.opacity() * clamp01(0.35 * a));
+            paint_logo(painter, QRectF(picture.center().x() - side / 2, picture.center().y() - side / 2, side, side));
+            painter.restore();
         }
         panel(
             painter, picture, 18, QColor(),

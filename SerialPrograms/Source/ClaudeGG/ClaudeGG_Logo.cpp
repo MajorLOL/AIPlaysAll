@@ -14,33 +14,42 @@ namespace PokemonAutomation{
 namespace ClaudeGG{
 
 
-namespace{
-
-//  The picture is the same for every size: loaded once.
-const QPixmap& mark_picture(){
-    static const QPixmap picture(":/claudegg/setup/switch-gg.png");
-    return picture;
-}
-
-}
-
-
 void paint_logo(QPainter& painter, const QRectF& rect){
-    const QPixmap& picture = mark_picture();
-    if (picture.isNull() || rect.width() <= 0 || rect.height() <= 0){
+    const qreal side = qMin(rect.width(), rect.height());
+    if (side <= 0){
         return;
     }
-    const qreal scale = qMin(rect.width() / picture.width(), rect.height() / picture.height());
-    const qreal width = picture.width() * scale;
-    const qreal height = picture.height() * scale;
     painter.save();
-    painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
     painter.setRenderHint(QPainter::Antialiasing, true);
-    painter.drawPixmap(
-        QRectF(rect.left() + (rect.width() - width) / 2, rect.top() + (rect.height() - height) / 2, width, height),
-        picture,
-        QRectF(picture.rect())
-    );
+    //  The drawing is 100 units wide and high.
+    painter.translate(rect.left() + (rect.width() - side) / 2, rect.top() + (rect.height() - side) / 2);
+    painter.scale(side / 100.0, side / 100.0);
+    painter.setPen(Qt::NoPen);
+
+    //  The four keys: the one at the top, turned a quarter each time.
+    painter.setBrush(QColor(QRgb(LOGO_BLUE)));
+    for (int turn = 0; turn < 4; turn++){
+        painter.save();
+        painter.translate(50, 50);
+        painter.rotate(90.0 * turn);
+        painter.translate(-50, -50);
+        painter.drawRoundedRect(QRectF(38, 6, 24, 30), 5, 5);
+        painter.restore();
+    }
+
+    //  The button in the middle, with "play" on it.
+    painter.setBrush(QColor(0x0b, 0x0b, 0x0c));
+    painter.drawEllipse(QPointF(50, 50), 12.5, 12.5);
+    QPainterPath play;
+    play.moveTo(46, 43.5);
+    play.lineTo(57, 50);
+    play.lineTo(46, 56.5);
+    play.closeSubpath();
+    const QColor white(0xf2, 0xf2, 0xf2);
+    painter.setBrush(white);
+    painter.setPen(QPen(white, 2.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    painter.drawPath(play);
+
     painter.restore();
 }
 
@@ -66,8 +75,7 @@ QPixmap app_icon_pixmap(int size){
     painter.setPen(Qt::NoPen);
 
     const qreal width = size * ICON_MARK_WIDTH;
-    //  The mark is wide: it takes the middle of the tile.
-    paint_logo(painter, QRectF((size - width) / 2, size * 0.2, width, size * 0.6));
+    paint_logo(painter, QRectF((size - width) / 2, (size - width) / 2, width, width));
     return pixmap;
 }
 
