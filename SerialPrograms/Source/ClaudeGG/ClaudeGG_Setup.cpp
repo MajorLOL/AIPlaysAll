@@ -402,6 +402,18 @@ public:
     virtual void step(double dt){
         (void)dt;
     }
+    //  Nothing on the page moves by itself at time t (no animation): the
+    //  window then draws it a few times a second, not sixty (see
+    //  Canvas::tick()). A hover, a click, a key still draw it at once.
+    virtual bool calm(double t) const{
+        (void)t;
+        return false;
+    }
+    //  A widget of the page that draws itself (the program, with its video):
+    //  the window leaves it out when it draws the page again by itself.
+    virtual QWidget* covered() const{
+        return nullptr;
+    }
     //  A button, a row ... of the page was pressed.
     virtual void activate(Canvas& canvas, const QString& id) = 0;
     //  The same, pressed twice quickly (after activate() for the first
@@ -1222,6 +1234,8 @@ private:
     std::unique_ptr<Page> m_page;
     std::function<std::unique_ptr<Page>()> m_pending;
     double m_page_time = 0;
+    //  The time since the window drew a calm page by itself (see tick()).
+    double m_calm_wait = 0;
     double m_fade = 0;
     double m_now = 0;
 
@@ -10630,6 +10644,14 @@ public:
         place();
     }
 
+    //  After its own way in (intro_for(): at most 1.6 s) nothing moves here.
+    virtual bool calm(double t) const override{
+        return t > 2.0;
+    }
+    virtual QWidget* covered() const override{
+        return m_holder.data();
+    }
+
     virtual void paint(Canvas& canvas, QPainter& painter, double t) override{
         const Intro in = intro_for(canvas);
         const double a_head = eo(prog(t, in.head, in.head + 0.5));
@@ -12134,7 +12156,32 @@ void Canvas::tick(){
     if (m_intro == IntroState::FILM && !m_test_mode){
         return;
     }
-    update();
+    //  A page on which nothing moves (the page of a program) is drawn ten
+    //  times a second, without the widget that draws itself (the program and
+    //  its video). Drawn sixty times a second as a whole, the window took the
+    //  processor, and with the video of the graphics card (QQuickWidget)
+    //  every picture of the whole window went through the graphics card.
+    const bool calm = m_page != nullptr && !m_pending && m_fade >= 1.0 && !m_holding && !m_releasing &&
+        m_intro == IntroState::NONE && m_drag_id.isEmpty() && !tour_active() && m_page->calm(m_page_time);
+    if (!calm){
+        m_calm_wait = 0;
+        update();
+        return;
+    }
+    m_calm_wait += dt;
+    if (m_calm_wait < 0.1){
+        return;
+    }
+    m_calm_wait = 0;
+    QRegion region(rect());
+    QWidget* covered = m_page->covered();
+    if (covered != nullptr && covered->isVisible() && covered->parentWidget() == this){
+        region -= covered->geometry();
+    }
+    if (m_claude != nullptr && m_claude->isVisible() && m_claude->parentWidget() == this){
+        region -= m_claude->geometry();
+    }
+    update(region);
 }
 
 void Canvas::advance(double dt){
@@ -12913,6 +12960,8 @@ void Canvas::update_hover(const QPointF& window_point){
         if (m_page){
             m_page->hover(*this, id);
         }
+        //  At once, also on a calm page (see tick()).
+        update();
     }
     setCursor(hit != nullptr && hit->enabled ? Qt::PointingHandCursor : Qt::ArrowCursor);
 }
