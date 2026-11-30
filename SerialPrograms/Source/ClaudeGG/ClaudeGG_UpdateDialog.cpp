@@ -147,7 +147,7 @@ std::unique_ptr<QDialog> make_update_dialog(
     std::unique_ptr<QDialog> owner = std::make_unique<QDialog>(parent);
     QDialog& dialog = *owner;
     dialog.setObjectName("ppUpdateWindow");
-    dialog.setWindowTitle(tr_ui("Update Claude GG"));
+    dialog.setWindowTitle(tr_ui("Update AIPlaysAll"));
 
     //  The connection and the download live as long as the window. The first
     //  child of the window: it goes before the widgets that it shows its
@@ -209,7 +209,7 @@ std::unique_ptr<QDialog> make_update_dialog(
     QRadioButton* replace = new QRadioButton(tr_ui("Update this copy"), &dialog);
     replace->setObjectName("ppUpdateReplace");
     QLabel* replace_text = paragraph(dialog, tr_ui(
-        "Claude GG closes, the new files take the place of the old ones, and it starts again. "
+        "AIPlaysAll closes, the new files take the place of the old ones, and it starts again. "
         "Your settings, installations, languages, pictures and logs stay as they are. "
         "If anything cannot be replaced, everything is put back as it was."
     ).toHtmlEscaped());
@@ -257,14 +257,14 @@ std::unique_ptr<QDialog> make_update_dialog(
         status->setText((result.state != UpdateState::NEWER_AVAILABLE
             ? tr_ui("There is nothing newer to install.")
 #ifdef _WIN32
-            : tr_ui("This release does not list the SHA-256 of its package, so Claude GG does not install it itself. Download it from its page.")
+            : tr_ui("This release does not list the SHA-256 of its package, so AIPlaysAll does not install it itself. Download it from its page.")
 #else
-            : tr_ui("Claude GG installs updates itself on Windows only. Download this one from its page.")
+            : tr_ui("AIPlaysAll installs updates itself on Windows only. Download this one from its page.")
 #endif
         ).toHtmlEscaped());
     }
 
-    QCheckBox* at_start_box = new QCheckBox(tr_ui("Check for updates when Claude GG starts"), &dialog);
+    QCheckBox* at_start_box = new QCheckBox(tr_ui("Check for updates when AIPlaysAll starts"), &dialog);
     at_start_box->setObjectName("ppUpdateAtStart");
     at_start_box->setChecked(update_check_at_start());
     QObject::connect(at_start_box, &QCheckBox::toggled, [](bool on){
@@ -395,7 +395,7 @@ std::unique_ptr<QDialog> make_update_dialog(
                 if (target.dry_run){
                     dialog_pointer->setProperty(BUSY_PROPERTY, false);
                     later->setEnabled(true);
-                    status->setText(tr_ui("Ready: Claude GG closes now and starts again as build %1.").arg(latest).toHtmlEscaped());
+                    status->setText(tr_ui("Ready: AIPlaysAll closes now and starts again as build %1.").arg(latest).toHtmlEscaped());
                     return;
                 }
                 QString why;
@@ -409,7 +409,7 @@ std::unique_ptr<QDialog> make_update_dialog(
                     beside->setEnabled(true);
                     return;
                 }
-                status->setText(tr_ui("Ready: Claude GG closes now and starts again as build %1.").arg(latest).toHtmlEscaped());
+                status->setText(tr_ui("Ready: AIPlaysAll closes now and starts again as build %1.").arg(latest).toHtmlEscaped());
                 log_line("closing for the update to build " + latest.toStdString());
                 //  The other installations of this folder and the overview use
                 //  the same files: they close too.
@@ -440,9 +440,9 @@ void show_notice(QWidget* window, const QString& text, bool warning){
     PanelOverlay* panel = PanelOverlay::of(window);
     if (panel == nullptr){
         if (warning){
-            QMessageBox::warning(window, tr_ui("Update Claude GG"), text);
+            QMessageBox::warning(window, tr_ui("Update AIPlaysAll"), text);
         }else{
-            QMessageBox::information(window, tr_ui("Update Claude GG"), text);
+            QMessageBox::information(window, tr_ui("Update AIPlaysAll"), text);
         }
         return;
     }
@@ -469,7 +469,7 @@ void show_notice(QWidget* window, const QString& text, bool warning){
     });
     PanelOverlay::Options options;
     options.own = true;
-    panel->show_panel(tr_ui("Update Claude GG"), notice, options);
+    panel->show_panel(tr_ui("Update AIPlaysAll"), notice, options);
     if (panel->content() != notice){
         delete notice;      //  An update is busy in the panel: it stays.
     }
@@ -506,7 +506,7 @@ void show_update_dialog(QWidget* parent, const UpdateResult& result, bool at_sta
             options.keep_open = [raw]{
                 return raw != nullptr && raw->property(BUSY_PROPERTY).toBool();
             };
-            panel->show_panel(tr_ui("Update Claude GG"), raw.data(), options);
+            panel->show_panel(tr_ui("Update AIPlaysAll"), raw.data(), options);
             //  Another panel was there and has to stay (an update is busy): this one goes.
             if (panel->content() != raw.data()){
                 raw->deleteLater();
@@ -545,7 +545,7 @@ void start_update_check_at_start(QWidget* window, const QString& project_url, co
             }
             if (ok){
                 log_line("this is build " + updated_build.toStdString() + " now: the update worked.");
-                show_notice(pointer, tr_ui("Claude GG is updated to build %1.").arg(updated_build), false);
+                show_notice(pointer, tr_ui("AIPlaysAll is updated to build %1.").arg(updated_build), false);
             }else{
                 log_line("the update to build " + updated_build.toStdString() + " failed: " + message.toStdString(), COLOR_RED);
                 show_notice(pointer, message, true);

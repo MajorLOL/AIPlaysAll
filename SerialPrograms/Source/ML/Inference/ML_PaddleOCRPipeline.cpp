@@ -160,7 +160,7 @@ PaddleOCRDetector& PaddleOCRPipeline::detector(){
         // Programs that use multi-line OCR should list "PaddleOCRDetection" in their
         // descriptor's required resources so it's downloaded before they start.
         if (!Filesystem::exists(Filesystem::Path(m_det_path))){
-            //  Not in Claude GG's package: downloaded at its first use
+            //  Not in AIPlaysAll's package: downloaded at its first use
             //  (programs that list it in their descriptor have it already).
             download_resource_now("PaddleOCRDetection");
         }

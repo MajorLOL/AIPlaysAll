@@ -201,7 +201,7 @@ void process_message(
         capabilities["tools"] = tools;
         QJsonObject info;
         info["name"] = QString::fromStdString(backend.server_name());
-        info["title"] = "Claude GG";
+        info["title"] = "AIPlaysAll";
         info["version"] = QString::fromStdString(backend.server_version());
         QJsonObject result;
         result["protocolVersion"] = QString::fromStdString(chosen);

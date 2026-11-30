@@ -47,7 +47,7 @@ bool protect(const QByteArray& plain, QByteArray& stored){
     DATA_BLOB out;
     out.pbData = nullptr;
     out.cbData = 0;
-    if (!CryptProtectData(&in, L"ClaudeGG assistant key", nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out)){
+    if (!CryptProtectData(&in, L"AIPlaysAll assistant key", nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out)){
         return false;
     }
     stored = QByteArray((const char*)out.pbData, (qsizetype)out.cbData);
@@ -275,8 +275,8 @@ void move_files_of_older_builds(const QString& folder){
         const char* from;
         const char* to;
     } FILES[] = {
-        {"PocketPilot-Assistant-Keys.json", "ClaudeGG-Assistant-Keys.json"},
-        {"PocketPilot-Assistant.json", "ClaudeGG-Assistant.json"},
+        {"PocketPilot-Assistant-Keys.json", "AIPlaysAll-Assistant-Keys.json"},
+        {"PocketPilot-Assistant.json", "AIPlaysAll-Assistant.json"},
     };
     const QDir directory(folder);
     for (const auto& file : FILES){

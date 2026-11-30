@@ -8,7 +8,7 @@
  *
  *  At the start, installation 1 asks GitHub once whether there is a newer
  *  build (a few seconds after its window is up), unless "Check for updates
- *  when Claude GG starts" is off (in About, and in this window). When there
+ *  when AIPlaysAll starts" is off (in About, and in this window). When there
  *  is one, and it is not the build the user chose to skip, the window opens.
  *  Without an answer (no network, GitHub limits) nothing is shown: the check
  *  only writes to the log.
@@ -42,7 +42,7 @@ void set_skipped_update(const QString& build);
 
 //  Where this program is, and how to start it again.
 struct UpdateTarget{
-    QString program;            //  The folder of ClaudeGG.exe, with "/".
+    QString program;            //  The folder of AIPlaysAll.exe, with "/".
     QString data;               //  The folder of the data (installation 1's), with "/".
     QStringList restart;        //  The command line for the program after the update.
     //  Only for the tests: the update is downloaded and unpacked, but no

@@ -1,4 +1,4 @@
-Part of the [Claude GG roadmap](../../ROADMAP.md).
+Part of the [AIPlaysAll roadmap](../../ROADMAP.md).
 
 ## Sources
 

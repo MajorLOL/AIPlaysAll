@@ -1,4 +1,4 @@
-Part of the [Claude GG roadmap](../../ROADMAP.md).
+Part of the [AIPlaysAll roadmap](../../ROADMAP.md).
 
 ## 6. What people ask for, and what builds 4 and 5 have of it (experimental)
 
@@ -8,7 +8,7 @@ Both of Pokémon Automation's lists were read to the end on 13 November 2026, th
 
 Also read on 13 November: the help forum of AutoController (another controller program; 21 posts, each to its end), AutoController2 itself and five more projects of that kind: [OTHERS.md](../../SerialPrograms/Source/ClaudeGG/OTHERS.md). None of it is about this fork, and nothing was taken over as code (four of them are under the GPL). What goes wrong there with the picture, one that falls behind while the program runs and a capture card that drops frames, was measured in the logs of this fork's test runs and is not there: over 162 hours of video the delay does not grow, and since 29 October every minute had 59 frames a second or more. One fault of theirs could happen here too, in Pokémon Automation's Nugget Bridge Farmer: fix 20, in build 10, and with it an experimental option, "Walk along the walls", worked out on the game's own map and not run on a console.
 
-| Asked for | Where | In Claude GG |
+| Asked for | Where | In AIPlaysAll |
 |---|---|---|
 | An FRLG AutoStory | Request [#259](https://github.com/PokemonAutomation/ComputerControl/issues/259) of March 2026; Pokémon Automation started its own in November ([#1827](https://github.com/PokemonAutomation/Arduino-Source/issues/1827): the start of the game is coded, from the first gym on it is not) | There since the first build. It finished a whole game on 13 November 2026: from a new game to the Hall of Fame in 57 hours of play, over 34 runs. |
 | The program's main messages in the log on the video, not only in the log window | Request [#264](https://github.com/PokemonAutomation/ComputerControl/issues/264) | **Build 4, experimental:** the option "Progress on the video" of the AutoStory and of the Level Trainer: the step, each battle's result and HP, the level while training, heals, saves, failed steps. |

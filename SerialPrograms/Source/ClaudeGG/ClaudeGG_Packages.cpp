@@ -408,7 +408,7 @@ bool wait_for_packages(bool offer_close){
         if (state.running.load()){
             Progress& progress = state.progress;
             QProgressDialog dialog;
-            dialog.setWindowTitle(tr_ui("Claude GG"));
+            dialog.setWindowTitle(tr_ui("AIPlaysAll"));
             //  Over the screen of the setup, which is full screen.
             dialog.setWindowFlag(Qt::WindowStaysOnTopHint, true);
             dialog.setWindowModality(Qt::ApplicationModal);
@@ -469,7 +469,7 @@ bool wait_for_packages(bool offer_close){
 
         QMessageBox box;
         box.setIcon(QMessageBox::Warning);
-        box.setWindowTitle(tr_ui("Claude GG"));
+        box.setWindowTitle(tr_ui("AIPlaysAll"));
         box.setWindowFlag(Qt::WindowStaysOnTopHint, true);
         box.setTextFormat(Qt::PlainText);
         const QString first = failed.empty() ? QString() : qpath(failed.front());

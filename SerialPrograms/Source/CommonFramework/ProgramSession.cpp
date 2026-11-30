@@ -156,7 +156,7 @@ void ProgramSession::validate_resource_list(){
             //  the start says so (find_missing_resources()).
             m_logger.log(
                 "The resource list of this package (" + RESOURCE_PATH() + "ResourceDownloadList.json) does not have " +
-                resource_string + ", which " + m_descriptor.display_name() + " needs. Update Claude GG if it cannot start.",
+                resource_string + ", which " + m_descriptor.display_name() + " needs. Update AIPlaysAll if it cannot start.",
                 COLOR_RED
             );
         }
@@ -497,7 +497,7 @@ RequiredResourceResult ProgramSession::find_missing_resources(){
                 ErrorReportMode::NO_ERROR_REPORT,
                 "This program needs " + resource_type + ", but the list of resources of this package (" +
                 RESOURCE_PATH() + "ResourceDownloadList.json) does not have it, so it cannot be downloaded. "
-                "Update Claude GG (Settings, or About), or put the files in the folder " +
+                "Update AIPlaysAll (Settings, or About), or put the files in the folder " +
                 DOWNLOADED_RESOURCE_PATH() + resource_type + "."
             );
         }

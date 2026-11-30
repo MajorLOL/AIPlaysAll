@@ -1,6 +1,6 @@
-/*  Claude GG Pokemon GO Text (the text reader of the Pokemon GO bot, in C++)
+/*  AIPlaysAll Pokemon GO Text (the text reader of the Pokemon GO bot, in C++)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  */
