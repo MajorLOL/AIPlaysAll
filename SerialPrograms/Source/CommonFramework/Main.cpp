@@ -56,6 +56,7 @@
 #include "ClaudeGG/ClaudeGG_Instances.h"
 #include "ClaudeGG/ClaudeGG_Intro.h"
 #include "ClaudeGG/ClaudeGG_Language.h"
+#include "ClaudeGG/ClaudeGG_MemoryWatch.h"
 #include "ClaudeGG/ClaudeGG_OldSettings.h"
 #include "ClaudeGG/ClaudeGG_Setup.h"
 #include "ClaudeGG/ClaudeGG_SelfTest.h"
@@ -677,6 +678,10 @@ int run_program(int argc, char *argv[]){
         const int app_code = ClaudeGG::run_app_screenshots(application, ui_screenshots_folder + "/app");
         return window_code != 0 ? window_code : app_code;
     }
+
+    //  The memory of the program in the log every 10 minutes, with a warning
+    //  when it keeps on growing (long streams; ClaudeGG_MemoryWatch.h).
+    ClaudeGG::start_memory_watch();
 
     int ret = application.exec();
 

@@ -71,6 +71,14 @@ CameraVideoSource::~CameraVideoSource(){
 //    cout << "Stopping Camera..." << endl;
 
     run_on_main_thread_and_wait([&]{
+        //  ClaudeGG: the displays get no frame (and no call into this
+        //  source) any more.
+        for (const std::weak_ptr<DisplayMailbox>& item : m_display_mailboxes){
+            if (std::shared_ptr<DisplayMailbox> mailbox = item.lock()){
+                mailbox->close();
+            }
+        }
+        m_display_mailboxes.clear();
         m_metaobject.reset();
 //        m_camera->stop();
         m_capture.reset();
@@ -189,17 +197,68 @@ QWidget* CameraVideoSource::make_display_QtWidget(QWidget* parent){
     }
 
     m_metaobject->disconnect();
-    m_metaobject->connect(
+
+    //  ClaudeGG: one frame at most on its way to this display (see
+    //  DisplayMailbox in the header). The camera's side runs on the thread
+    //  that delivers the frame (DirectConnection): it only stores the frame
+    //  and, when no call waits yet, posts one call to the GUI thread.
+    std::shared_ptr<DisplayMailbox> mailbox = std::make_shared<DisplayMailbox>();
+    mailbox->sink = qml_sink;
+    mailbox->display = display;
+    mailbox->source = this;
+    display->set_mailbox(mailbox);
+
+    //  Forget displays that are gone.
+    std::erase_if(m_display_mailboxes, [](const std::weak_ptr<DisplayMailbox>& item){
+        return item.expired();
+    });
+    m_display_mailboxes.emplace_back(mailbox);
+
+    std::lock_guard<std::mutex> lg(mailbox->lock);
+    mailbox->connection = QObject::connect(
         m_video_sink.get(), &QVideoSink::videoFrameChanged,
-        qml_sink, [this, qml_sink](const QVideoFrame& frame){
-            WallClock now = current_time();
-
-            QMetaObject::invokeMethod(qml_sink, [qml_sink, frame](){
-                qml_sink->setVideoFrame(frame);
+        m_video_sink.get(), [mailbox](const QVideoFrame& frame){
+            std::lock_guard<std::mutex> lg0(mailbox->lock);
+            if (mailbox->sink == nullptr){
+                return;
+            }
+            mailbox->frame = frame;
+            if (mailbox->posted){
+                //  A call waits already: it shows this (newer) frame.
+                return;
+            }
+            mailbox->posted = true;
+            //  Posted to the sink: when the sink is deleted, Qt removes the
+            //  call from the queue. It is deleted only after close() (the
+            //  display's destructor), which stops new posts under the lock.
+            QMetaObject::invokeMethod(mailbox->sink, [mailbox](){
+                QVideoFrame next;
+                QVideoSink* sink;
+                QWidget* widget;
+                CameraVideoSource* source;
+                {
+                    std::lock_guard<std::mutex> lg1(mailbox->lock);
+                    mailbox->posted = false;
+                    next = std::move(mailbox->frame);
+                    mailbox->frame = QVideoFrame();
+                    sink = mailbox->sink;
+                    widget = mailbox->display;
+                    source = mailbox->source;
+                }
+                if (sink == nullptr || source == nullptr){
+                    return;
+                }
+                //  Nothing is drawn while the display is hidden or its window
+                //  is minimized: give the frame back instead of handing it to
+                //  the scene graph. The next frame shows when it is back.
+                if (!widget->isVisible() || widget->window()->isMinimized()){
+                    return;
+                }
+                sink->setVideoFrame(next);
+                source->report_rendered_frame(current_time());
             }, Qt::QueuedConnection);
-
-            report_rendered_frame(now);
-        }
+        },
+        Qt::DirectConnection
     );
 
     return display;
@@ -209,7 +268,29 @@ QWidget* CameraVideoSource::make_display_QtWidget(QWidget* parent){
 
 
 
+void DisplayMailbox::close(){
+    QMetaObject::Connection to_close;
+    {
+        std::lock_guard<std::mutex> lg(lock);
+        sink = nullptr;
+        display = nullptr;
+        source = nullptr;
+        frame = QVideoFrame();
+        to_close = connection;
+        connection = QMetaObject::Connection();
+    }
+    //  Not under the lock: the camera's thread may be waiting for it inside
+    //  the connection that is closed here.
+    (void)QObject::disconnect(to_close);
+}
+
+
+
 CameraVideoDisplay::~CameraVideoDisplay(){
+    //  ClaudeGG: before the QML scene (and its sink) goes.
+    if (m_mailbox){
+        m_mailbox->close();
+    }
 }
 CameraVideoDisplay::CameraVideoDisplay(QWidget* parent)
     : QQuickWidget(parent)
