@@ -227,7 +227,10 @@ class MobileVideo{
 public:
     //  "fps" and "width" are asked of the agent when it starts the pipeline: a
     //  pipeline that is running already keeps the ones it started with.
-    MobileVideo(const QString& host, int port, const QString& token, int fps = 10, int width = 540);
+    //  "pictures" false: only the JPEG is kept (latest_jpeg()), the pictures are
+    //  not unpacked; latest() and wait_newer() then give none. For passing the
+    //  JPEG on (the phone in OBS): unpacking each one took the processor for nothing.
+    MobileVideo(const QString& host, int port, const QString& token, int fps = 10, int width = 540, bool pictures = true);
     ~MobileVideo();
     MobileVideo(const MobileVideo&) = delete;
     MobileVideo& operator=(const MobileVideo&) = delete;
@@ -258,6 +261,7 @@ private:
     QString m_token;
     int m_fps;
     int m_width;
+    bool m_pictures;
 
     mutable std::mutex m_lock;
     mutable std::condition_variable m_changed;
@@ -265,6 +269,52 @@ private:
     QByteArray m_jpeg;
     quint64 m_serial = 0;
     double m_time = 0;
+    QString m_error;
+    std::atomic<bool> m_stop{false};
+    std::thread m_thread;
+};
+
+//  The sound of the phone (/v1/audio of agent 0.4.0 and newer, from scrcpy's
+//  server, Android 11+): raw PCM, 16-bit little-endian, 48000 Hz, two
+//  channels. A thread of its own holds the connection, keeps the last second
+//  and connects again when it drops (after a few seconds: an agent without
+//  sound is not asked again and again). The agent has one listener at a time.
+class MobileAudio{
+public:
+    static constexpr int SAMPLE_RATE = 48000;
+    static constexpr int CHANNELS = 2;
+    static constexpr int BYTES_PER_FRAME = 4;
+
+    MobileAudio(const QString& host, int port, const QString& token);
+    ~MobileAudio();
+    MobileAudio(const MobileAudio&) = delete;
+    MobileAudio& operator=(const MobileAudio&) = delete;
+
+    void start();
+    //  Ends the thread (it does not take longer than a second).
+    void stop();
+
+    //  How many bytes of sound came in all.
+    quint64 total() const;
+    //  The sound that came after "position" (a count of bytes, as total());
+    //  "position" becomes the end of it. A position that is older than what is
+    //  kept goes to the last tenth of a second. Whole frames only.
+    QByteArray read_after(quint64& position) const;
+    //  What went wrong the last time, in plain words; empty when the sound is fine.
+    QString error() const;
+
+private:
+    void run();
+    QString read_stream();
+    void add(const QByteArray& data);
+
+    QString m_host;
+    int m_port;
+    QString m_token;
+
+    mutable std::mutex m_lock;
+    QByteArray m_kept;
+    quint64 m_total = 0;
     QString m_error;
     std::atomic<bool> m_stop{false};
     std::thread m_thread;

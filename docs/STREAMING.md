@@ -11,6 +11,7 @@ A short overview is in the [README](../README.md#what-it-does).
   - **The OBS logo** opens the panel OBS: the connection, its password, the overlay and the phone.
   - **The Twitch logo** opens the panel Twitch: every setting of the chat stream (channel, voting, cooldowns, chaos coins, the model, the overlay's port) and the token. These settings count for the whole program.
 - **A tab Debug** in both panels: what went wrong with the connection, newest last, each line with what to do about it, and a **Test the connection** button. **Copy** puts the list on the clipboard, to paste in an issue or to Claude.
+- **Prepare everything**: the whole scene in OBS in one click (the game, the overlay and, if you want, the chat).
 - **The overlay**: a page for a Browser source of OBS with the chat's vote and the detour with its timer.
 - **The phone in OBS**: the picture of a phone on the Raspberry Pi as a source of its own, without a capture card.
 
@@ -34,11 +35,25 @@ You need OBS Studio 28 or newer (it has the WebSocket server built in).
 1. **OBS logo.** *Computer with OBS* is 127.0.0.1 for this computer, *Port* 4455. *Where OBS is* (`obs64.exe`) is needed for Start stream to open OBS. The panel should then say "Ready, not live". If it does not, open the tab **Debug** and press **Test the connection**.
 2. **Twitch logo.** Fill in *Your Twitch channel*. Without a token the chat is only read; to answer in the chat (for example `!help`), save a token of the account that answers (**How to get a Twitch token**, scopes `chat:read` and `chat:edit`). A separate bot account must be a moderator of your channel (`/mod <name>`). **Test the connection** on the tab Debug checks the token (whose it is, its scopes, how long it is valid) and joins the chat without saying anything in it.
 3. **The overlay.** In the OBS panel, **Add the overlay to OBS** puts a Browser source "Claude GG overlay" in the scene that is shown (600 x 300, transparent). **Copy the address** gives its address (`http://127.0.0.1:8765/overlay`) for a source by hand, and **Show a sample for 2 minutes** shows it without a stream. Other pages on the same port: `/hall` (the hall of fame of the detours) and `/info` (how it works, for viewers).
-4. **The game.** A program with an auto play uses the stream when its option *Twitch stream: the chat may deviate (experimental)* is turned on (for now the AutoStory of FireRed and LeafGreen).
+4. **The scene.** See [Prepare everything](#prepare-everything) below: one click makes the scene with the game, the overlay and the chat.
+5. **The game.** A program with an auto play uses the stream when its option *Twitch stream: the chat may deviate (experimental)* is turned on (for now the AutoStory of FireRed and LeafGreen).
+
+## Prepare everything
+
+The button **Prepare everything** in the OBS panel (under *Everything in one click*) makes the whole scene in one click:
+
+- A scene **"Claude GG"** (the name is the option *Scene of Prepare everything*), made when OBS does not have it, and shown (not while you are live).
+- **The picture of the game**, by the option *Picture of the game in that scene*: **Automatic** (the capture card when OBS sees one, otherwise the phone on the Raspberry Pi), the capture card, the phone, or nothing (you add the game yourself).
+  - A capture card that a scene of OBS already has is used again, not opened twice (a second source of the same card stays black). Otherwise it makes "Claude GG capture card" at 1080p. *Capture card for OBS* takes a piece of its name as OBS lists it, like `HD60 X`; empty takes the first one.
+- **The overlay** of the Twitch stream on top, in the top right corner.
+- **The chat** of your channel (option *Chat in that scene*, off by default): Twitch's popout chat, dark, as a column on the right; the game keeps 16:9 beside it and the overlay goes under the game.
+- Everything is scaled to OBS's canvas (1080p, 720p or another size).
+
+Click it again to put Claude GG's sources back in their place; sources that are no longer wanted are hidden, and your own sources in the scene stay.
+
+If OBS or Claude GG shows the capture card black: Windows can give a card to one program at a time. Then pick **OBS Virtual Camera** as the video in Claude GG and start the Virtual Camera in OBS.
 
 ## The phone in OBS
-
-*Comes with [pull request #173](https://github.com/MajorLOL/ClaudeGG/pull/173).*
 
 A phone on the Raspberry Pi has no capture card. Claude GG passes the pictures of the Pi's agent on to OBS itself, as a Browser source at `http://127.0.0.1:8766/phone` ("Claude GG phone"), so there is no Window Capture and the overlay stays on top.
 

@@ -82,6 +82,7 @@
 #include "Common/Cpp/Cryptography/SecretSeal.h"
 #include "Common/Cpp/Json/JsonValue.h"
 #include "Common/Cpp/Options/StringOption.h"
+#include "ClaudeGG_CaptureCards.h"
 #include "ClaudeGG_ConsoleGuide.h"
 #include "ClaudeGG_Obs.h"
 #include "ClaudeGG_Embed.h"
@@ -401,6 +402,18 @@ public:
     virtual void paint(Canvas& canvas, QPainter& painter, double t) = 0;
     virtual void step(double dt){
         (void)dt;
+    }
+    //  Nothing on the page moves by itself at time t (no animation): the
+    //  window then draws it a few times a second, not sixty (see
+    //  Canvas::tick()). A hover, a click, a key still draw it at once.
+    virtual bool calm(double t) const{
+        (void)t;
+        return false;
+    }
+    //  A widget of the page that draws itself (the program, with its video):
+    //  the window leaves it out when it draws the page again by itself.
+    virtual QWidget* covered() const{
+        return nullptr;
     }
     //  A button, a row ... of the page was pressed.
     virtual void activate(Canvas& canvas, const QString& id) = 0;
@@ -1222,6 +1235,8 @@ private:
     std::unique_ptr<Page> m_page;
     std::function<std::unique_ptr<Page>()> m_pending;
     double m_page_time = 0;
+    //  The time since the window drew a calm page by itself (see tick()).
+    double m_calm_wait = 0;
     double m_fade = 0;
     double m_now = 0;
 
@@ -1259,7 +1274,7 @@ private:
     bool m_cursor_hidden = false;
     QPointF m_last_mouse;
     int m_overview_requests = 0;
-    //  The status and the miniature that the overview reads, once a second.
+    //  The status and the miniature that the overview reads, once a second (the miniature every five).
     QTimer m_presence;
     int m_presence_reports = 0;
 
@@ -5638,9 +5653,22 @@ private:
             return found;
         };
         const QStringList wanted = words(m_video_names[index]);
+        const QList<QAudioDevice> inputs = QMediaDevices::audioInputs();
         QAudioDevice best;
+        //  First the sound of the same USB device (Windows: its container id),
+        //  whatever its name: the name of the sound of an Elgato HD60 X did not
+        //  share a word with the name of its video ("Audio: no input found").
+        const QByteArray container = index < m_device_ids.size() ? camera_container(m_device_ids[index]) : QByteArray();
+        if (!container.isEmpty()){
+            for (const QAudioDevice& device : inputs){
+                if (audio_container(device.id()) == container){
+                    best = device;
+                    break;
+                }
+            }
+        }
         int best_score = 0;
-        for (const QAudioDevice& device : QMediaDevices::audioInputs()){
+        for (const QAudioDevice& device : best.isNull() ? inputs : QList<QAudioDevice>()){
             int score = 0;
             for (const QString& word : words(device.description())){
                 if (wanted.contains(word)){
@@ -10630,6 +10658,14 @@ public:
         place();
     }
 
+    //  After its own way in (intro_for(): at most 1.6 s) nothing moves here.
+    virtual bool calm(double t) const override{
+        return t > 2.0;
+    }
+    virtual QWidget* covered() const override{
+        return m_holder.data();
+    }
+
     virtual void paint(Canvas& canvas, QPainter& painter, double t) override{
         const Intro in = intro_for(canvas);
         const double a_head = eo(prog(t, in.head, in.head + 0.5));
@@ -12134,7 +12170,32 @@ void Canvas::tick(){
     if (m_intro == IntroState::FILM && !m_test_mode){
         return;
     }
-    update();
+    //  A page on which nothing moves (the page of a program) is drawn ten
+    //  times a second, without the widget that draws itself (the program and
+    //  its video). Drawn sixty times a second as a whole, the window took the
+    //  processor, and with the video of the graphics card (QQuickWidget)
+    //  every picture of the whole window went through the graphics card.
+    const bool calm = m_page != nullptr && !m_pending && m_fade >= 1.0 && !m_holding && !m_releasing &&
+        m_intro == IntroState::NONE && m_drag_id.isEmpty() && !tour_active() && m_page->calm(m_page_time);
+    if (!calm){
+        m_calm_wait = 0;
+        update();
+        return;
+    }
+    m_calm_wait += dt;
+    if (m_calm_wait < 0.1){
+        return;
+    }
+    m_calm_wait = 0;
+    QRegion region(rect());
+    QWidget* covered = m_page->covered();
+    if (covered != nullptr && covered->isVisible() && covered->parentWidget() == this){
+        region -= covered->geometry();
+    }
+    if (m_claude != nullptr && m_claude->isVisible() && m_claude->parentWidget() == this){
+        region -= m_claude->geometry();
+    }
+    update(region);
 }
 
 void Canvas::advance(double dt){
@@ -12913,6 +12974,8 @@ void Canvas::update_hover(const QPointF& window_point){
         if (m_page){
             m_page->hover(*this, id);
         }
+        //  At once, also on a calm page (see tick()).
+        update();
     }
     setCursor(hit != nullptr && hit->enabled ? Qt::PointingHandCursor : Qt::ArrowCursor);
 }
@@ -13512,9 +13575,14 @@ void Canvas::report_presence(){
         state = "games";
     }
     m_presence_reports++;
+    //  The state every second, the miniature every five (the first at once):
+    //  made every second, it took the window's thread for a frame of the
+    //  capture card made smaller, a JPEG and a file each time, also when
+    //  nobody looked at the overview. The overview keeps the last one.
     //  No miniature while the film plays: drawing the window with the film in
-    //  it, once a second, makes the film jerk.
-    write_instance_report(state, title, m_intro == IntroState::FILM ? QImage() : instance_picture(m_app_mode ? window() : this));
+    //  it makes the film jerk.
+    const bool picture = m_intro != IntroState::FILM && (m_presence_reports % 5) == 1;
+    write_instance_report(state, title, picture ? instance_picture(m_app_mode ? window() : this) : QImage());
 }
 
 //  The buttons of the old top bar, along the top of every page.
