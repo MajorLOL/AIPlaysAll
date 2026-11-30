@@ -1,6 +1,6 @@
-/*  ClaudeGG Button Map: which key of the keyboard is which button
+/*  AIPlaysAll Button Map: which key of the keyboard is which button
  *
- *  Part of ClaudeGG, which is based on Pokemon Automation
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  */
