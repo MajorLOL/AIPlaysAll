@@ -1100,13 +1100,14 @@ void MainWindow::make_app_view(bool test){
             case State::LIVE:
             case State::RECONNECTING:
                 if (ClaudeGG::Obs::obs_settings().ASK_BEFORE_STOP){
-                    const QMessageBox::StandardButton answer = QMessageBox::question(
+                    //  Asked in the panel of the window, not in a window of its own.
+                    ClaudeGG::confirm_in_panel(
                         this, ClaudeGG::tr_ui("Stop stream"),
-                        ClaudeGG::tr_ui("Stop the stream? It has been live for %1.").arg(ClaudeGG::Obs::duration_text(obs.status().live_ms))
+                        ClaudeGG::tr_ui("Stop the stream? It has been live for %1.").arg(ClaudeGG::Obs::duration_text(obs.status().live_ms)),
+                        ClaudeGG::tr_ui("Stop stream"),
+                        []{ ClaudeGG::Obs::obs().stop_stream(); }
                     );
-                    if (answer != QMessageBox::Yes){
-                        return;
-                    }
+                    return;
                 }
                 obs.stop_stream();
                 return;
