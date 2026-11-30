@@ -1674,6 +1674,8 @@ file(GLOB LIBRARY_SOURCES
     Source/ClaudeGG/ClaudeGG_SettingsSearch.h
     Source/ClaudeGG/ClaudeGG_OldSettings.cpp
     Source/ClaudeGG/ClaudeGG_OldSettings.h
+    Source/ClaudeGG/ClaudeGG_Packages.cpp
+    Source/ClaudeGG/ClaudeGG_Packages.h
     Source/ClaudeGG/ClaudeGG_ShinyClip.cpp
     Source/ClaudeGG/ClaudeGG_ShinyClip.h
     Source/ClaudeGG/ClaudeGG_Setup.cpp
