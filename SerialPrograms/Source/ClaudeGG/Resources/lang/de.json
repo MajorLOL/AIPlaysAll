@@ -3063,5 +3063,22 @@
  "logged in to the chat as a guest.": "als Gast im Chat angemeldet.",
  "logged in.": "angemeldet.",
  "something answers at %1.": "etwas antwortet auf %1.",
- "the token is of the account %1 (scopes: %2).": "das Token gehört dem Konto %1 (Scopes: %2)."
+ "the token is of the account %1 (scopes: %2).": "das Token gehört dem Konto %1 (Scopes: %2).",
+ "Num": "Num",
+ "Enter": "Enter",
+ "Space": "Leertaste",
+ "Left stick": "Linker Stick",
+ "Right stick": "Rechter Stick",
+ "Stick": "Stick",
+ "D-pad": "Steuerkreuz",
+ "Arrow buttons": "Richtungstasten",
+ "GL (back)": "GL (hinten)",
+ "GR (back)": "GR (hinten)",
+ "In the middle: press the stick in": "In der Mitte: den Stick drücken",
+ "Switch 2 Pro Controller": "Switch 2 Pro Controller",
+ "Switch Pro Controller": "Switch Pro Controller",
+ "Joy-Con upright": "Joy-Con aufrecht",
+ "Joy-Con sideways": "Joy-Con quer",
+ "The keys of your settings: Settings > Nintendo Switch > Keyboard to Controller Mappings. Change a key there.": "Die Tasten deiner Einstellungen: Einstellungen > Nintendo Switch > Keyboard to Controller Mappings. Dort änderst du eine Taste.",
+ "Shown for an AZERTY keyboard.": "Für eine AZERTY-Tastatur angezeigt."
 }

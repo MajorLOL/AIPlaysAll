@@ -3063,5 +3063,22 @@
  "logged in to the chat as a guest.": "connecté au chat en invité.",
  "logged in.": "connecté.",
  "something answers at %1.": "quelque chose répond à %1.",
- "the token is of the account %1 (scopes: %2).": "le jeton est du compte %1 (scopes : %2)."
+ "the token is of the account %1 (scopes: %2).": "le jeton est du compte %1 (scopes : %2).",
+ "Num": "Pav.",
+ "Enter": "Entrée",
+ "Space": "Espace",
+ "Left stick": "Joystick gauche",
+ "Right stick": "Joystick droit",
+ "Stick": "Joystick",
+ "D-pad": "Croix directionnelle",
+ "Arrow buttons": "Boutons directionnels",
+ "GL (back)": "GL (arrière)",
+ "GR (back)": "GR (arrière)",
+ "In the middle: press the stick in": "Au milieu : enfoncer le joystick",
+ "Switch 2 Pro Controller": "Manette Pro Switch 2",
+ "Switch Pro Controller": "Manette Pro Switch",
+ "Joy-Con upright": "Joy-Con à la verticale",
+ "Joy-Con sideways": "Joy-Con à l'horizontale",
+ "The keys of your settings: Settings > Nintendo Switch > Keyboard to Controller Mappings. Change a key there.": "Les touches de tes réglages : Réglages > Nintendo Switch > Keyboard to Controller Mappings. C'est là que tu changes une touche.",
+ "Shown for an AZERTY keyboard.": "Affiché pour un clavier AZERTY."
 }

@@ -1529,6 +1529,8 @@ file(GLOB LIBRARY_SOURCES
     Source/ClaudeGG/ClaudeGG_AnimalCrossing.h
     Source/ClaudeGG/ClaudeGG_Android.cpp
     Source/ClaudeGG/ClaudeGG_Android.h
+    Source/ClaudeGG/ClaudeGG_ButtonMap.cpp
+    Source/ClaudeGG/ClaudeGG_ButtonMap.h
     Source/ClaudeGG/ClaudeGG_CaptureCards.cpp
     Source/ClaudeGG/ClaudeGG_CaptureCards.h
     Source/ClaudeGG/ClaudeGG_Checkup.cpp

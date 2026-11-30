@@ -3062,5 +3062,22 @@
  "logged in to the chat as a guest.": "als gast ingelogd op de chat.",
  "logged in.": "ingelogd.",
  "something answers at %1.": "er antwoordt iets op %1.",
- "the token is of the account %1 (scopes: %2).": "het token is van het account %1 (scopes: %2)."
+ "the token is of the account %1 (scopes: %2).": "het token is van het account %1 (scopes: %2).",
+ "Num": "Num",
+ "Enter": "Enter",
+ "Space": "Spatie",
+ "Left stick": "Linker stick",
+ "Right stick": "Rechter stick",
+ "Stick": "Stick",
+ "D-pad": "D-pad",
+ "Arrow buttons": "Pijltjesknoppen",
+ "GL (back)": "GL (achter)",
+ "GR (back)": "GR (achter)",
+ "In the middle: press the stick in": "In het midden: de stick indrukken",
+ "Switch 2 Pro Controller": "Switch 2 Pro Controller",
+ "Switch Pro Controller": "Switch Pro Controller",
+ "Joy-Con upright": "Joy-Con rechtop",
+ "Joy-Con sideways": "Joy-Con zijwaarts",
+ "The keys of your settings: Settings > Nintendo Switch > Keyboard to Controller Mappings. Change a key there.": "De toetsen uit je instellingen: Instellingen > Nintendo Switch > Keyboard to Controller Mappings. Daar verander je een toets.",
+ "Shown for an AZERTY keyboard.": "Getoond voor een AZERTY-toetsenbord."
 }
