@@ -1,0 +1,208 @@
+/*  Claude GG OBS: the stream in OBS Studio, from the top bar
+ *
+ *  Part of Claude GG, which is based on Pokemon Automation
+ *  (https://github.com/PokemonAutomation/).
+ *
+ *  Claude GG talks to OBS Studio through the WebSocket server that is built
+ *  into OBS (version 28 and newer, protocol 5: "obs-websocket"), on this
+ *  computer or another one. No plugin, and no Qt module for WebSockets: the
+ *  few frames that the protocol needs are written and read here, on a plain
+ *  TCP socket of the window's thread.
+ *
+ *    - Connection: connects, logs in with the password of OBS (kept like the
+ *      keys of the panel "Claude": a file of its own, encrypted on Windows),
+ *      asks twice a second how the stream goes, and tries again every few
+ *      seconds when OBS is closed.
+ *    - The button "Start stream" in the top bar starts and stops the stream
+ *      of OBS and shows how it goes (live, and for how long).
+ *    - "Add the overlay to OBS": a Browser source with the overlay of the
+ *      Twitch stream (ClaudeGG_TwitchOverlay.h) in the scene that is shown.
+ *    - ObsOption: what the panel "OBS" sets (kept in ClaudeGG-OBS.json in the
+ *      settings folder).
+ *    - make_obs_panel(), make_twitch_panel(): the panels behind the buttons
+ *      "OBS" and "Twitch" of the top bar.
+ *
+ *  Experimental: written against the protocol's documentation, not tried
+ *  with OBS yet.
+ *
+ */
+
+#ifndef PokemonAutomation_ClaudeGG_Obs_H
+#define PokemonAutomation_ClaudeGG_Obs_H
+
+#include <stdint.h>
+#include <functional>
+#include <map>
+#include <QByteArray>
+#include <QJsonObject>
+#include <QObject>
+#include <QString>
+#include <QTcpSocket>
+#include <QTimer>
+#include "Common/Cpp/Options/BooleanCheckBoxOption.h"
+#include "Common/Cpp/Options/GroupOption.h"
+#include "Common/Cpp/Options/SimpleIntegerOption.h"
+#include "Common/Cpp/Options/StaticTextOption.h"
+#include "Common/Cpp/Options/StringOption.h"
+
+class QWidget;
+
+namespace PokemonAutomation{
+namespace ClaudeGG{
+namespace Obs{
+
+
+//  The standard port of OBS's WebSocket server.
+constexpr uint16_t OBS_PORT_DEFAULT = 4455;
+
+
+//  What the panel "OBS" sets.
+class ObsOption : public GroupOption{
+public:
+    ObsOption();
+
+    StaticTextOption TEXT;
+    BooleanCheckBoxOption CONNECT;
+    StringOption HOST;
+    SimpleIntegerOption<uint16_t> PORT;
+    BooleanCheckBoxOption OPEN_OBS;
+    StringOption OBS_PATH;
+    BooleanCheckBoxOption ASK_BEFORE_STOP;
+};
+//  The one of the program, read from its file at the first call.
+ObsOption& obs_settings();
+//  Writes it to its file.
+void save_obs_settings();
+
+//  The password of OBS's WebSocket server. Empty: none is saved.
+QString obs_password();
+//  Saves it (empty: forgets it). False if the file could not be written.
+bool set_obs_password(const QString& password, QString& error);
+
+
+//  How it goes, for the top bar and the panel.
+enum class State{
+    OFF,            //  "Connect to OBS" is off
+    NO_OBS,         //  OBS does not answer (closed, or its WebSocket server is off)
+    CONNECTING,
+    OPENING_OBS,    //  OBS was opened by Start stream: it starts once it answers
+    NO_PASSWORD,    //  OBS asks for a password, and none is saved
+    WRONG_PASSWORD,
+    READY,          //  connected, not live
+    STARTING,
+    LIVE,
+    RECONNECTING,   //  live, but OBS lost the connection to the server and tries again
+    STOPPING,
+};
+
+struct Status{
+    State state = State::OFF;
+    //  While live: how long, how fast and how much was dropped.
+    int64_t live_ms = 0;
+    double kbps = 0;
+    int64_t skipped_frames = 0;
+    int64_t total_frames = 0;
+    //  Recording too.
+    bool recording = false;
+    QString scene;
+    QString obs_version;
+    //  The last thing that went wrong (a start that OBS refused), in English.
+    QString error;
+};
+
+//  "Live", "Starting...", for the top bar and the panel (translated).
+QString state_text(State state);
+//  "1:02:33" or "2:05".
+QString duration_text(int64_t ms);
+
+
+//  The connection. One for the program, on the window's thread (obs()).
+class Connection : public QObject{
+public:
+    explicit Connection(QObject* parent);
+    ~Connection();
+
+    const Status& status() const{ return m_status; }
+    bool connected() const;
+
+    //  Connects again with what the panel set now (or disconnects).
+    void reconnect();
+
+    //  Starts or stops the stream of OBS. Start while OBS is closed: OBS is
+    //  opened (when the panel allows that), and the stream starts once OBS
+    //  answers. False: nothing could be done; status().error says why.
+    bool start_stream();
+    bool stop_stream();
+
+    //  A Browser source "Claude GG overlay" with "url" in the scene that is
+    //  shown (made anew or set to "url"). "done" gets a line for the user
+    //  (English), once.
+    void add_browser_source(const QString& url, int width, int height, std::function<void(bool ok, const QString& text)> done);
+
+    //  Opens OBS (the path of the panel). False: it is not there.
+    bool open_obs();
+
+private:
+    void connect_now();
+    void on_connected();
+    void on_ready_read();
+    void on_disconnected();
+    void on_frame(int opcode, const QByteArray& payload);
+    void on_message(const QJsonObject& message);
+    void on_response(const QString& type, const QString& id, bool ok, const QString& comment, const QJsonObject& data);
+    void send_frame(int opcode, const QByteArray& payload);
+    void send_json(int op, const QJsonObject& data);
+    QString request(const QString& type, const QJsonObject& data = QJsonObject());
+    void poll();
+    void set_state(State state);
+    void drop(State state);
+
+private:
+    QTcpSocket m_socket;
+    QTimer m_retry;
+    QTimer m_poll;
+    QByteArray m_key;
+    QByteArray m_buffer;
+    QByteArray m_fragments;
+    int m_fragment_opcode = 0;
+    bool m_upgraded = false;
+    bool m_identified = false;
+    //  The close code of OBS (4009: the password is wrong).
+    int m_close_code = 0;
+    uint64_t m_next_id = 1;
+    Status m_status;
+    //  Start once OBS answers (after open_obs()), until then (ms since epoch).
+    int64_t m_start_when_ready_until = 0;
+    //  For kbps.
+    int64_t m_last_bytes = -1;
+    int64_t m_last_bytes_ms = 0;
+    //  What waits for an answer, by its id.
+    std::map<QString, std::function<void(bool ok, const QString& comment, const QJsonObject& data)>> m_waiting;
+};
+
+//  The program's connection (made at the first call, on the window's thread).
+Connection& obs();
+
+
+//  The panels behind the buttons "OBS" and "Twitch" of the top bar. The
+//  panel deletes them when it is put away; their settings are written then.
+QWidget* make_obs_panel(QWidget* parent);
+QWidget* make_twitch_panel(QWidget* parent);
+
+
+//  The WebSocket bits, for the test (--setup-test does not reach OBS).
+QByteArray websocket_accept(const QByteArray& key);
+QString obs_authentication(const QString& password, const QString& salt, const QString& challenge);
+//  A frame as a client sends it (masked with "mask").
+QByteArray client_frame(int opcode, const QByteArray& payload, const QByteArray& mask);
+//  Reads one frame from the front of "buffer": false when it is not whole
+//  yet. "used" is how many bytes it took.
+bool read_frame(const QByteArray& buffer, bool& fin, int& opcode, QByteArray& payload, int& used);
+//  0: all is well; otherwise how many checks failed (written to "log").
+int run_obs_self_check(QString& log);
+
+
+}
+}
+}
+#endif

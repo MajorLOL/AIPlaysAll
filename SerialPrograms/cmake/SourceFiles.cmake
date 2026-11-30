@@ -1534,6 +1534,8 @@ file(GLOB LIBRARY_SOURCES
     Source/ClaudeGG/ClaudeGG_Checkup.h
     Source/ClaudeGG/ClaudeGG_MoreCheckups.cpp
     Source/ClaudeGG/ClaudeGG_MoreCheckups.h
+    Source/ClaudeGG/ClaudeGG_Obs.cpp
+    Source/ClaudeGG/ClaudeGG_Obs.h
     Source/ClaudeGG/ClaudeGG_ConsoleGuide.cpp
     Source/ClaudeGG/ClaudeGG_ConsoleGuide.h
     Source/ClaudeGG/ClaudeGG_Home.cpp
