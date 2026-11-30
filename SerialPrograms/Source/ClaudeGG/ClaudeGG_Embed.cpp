@@ -470,6 +470,73 @@ bool focus_child_window(quintptr parent, qint64 pid){
 #endif
 }
 
+#ifdef _WIN32
+namespace{
+//  What a window is, for the log: its class, its process and its thread.
+QString describe_window(HWND window){
+    if (window == nullptr){
+        return "none";
+    }
+    wchar_t kind[64] = {0};
+    GetClassNameW(window, kind, 63);
+    DWORD pid = 0;
+    const DWORD thread = GetWindowThreadProcessId(window, &pid);
+    return QString("0x%1 (%2, process %3%4, thread %5%6)")
+        .arg((qulonglong)(quintptr)window, 0, 16)
+        .arg(QString::fromWCharArray(kind))
+        .arg(pid)
+        .arg(pid == GetCurrentProcessId() ? QString(", this one") : QString())
+        .arg(thread)
+        .arg(thread == GetCurrentThreadId() ? QString(", this one") : QString());
+}
+bool retake_keyboard_from_focus(HWND handle){
+    const HWND front = GetForegroundWindow();
+    if (front == nullptr){
+        return false;
+    }
+    const DWORD front_thread = GetWindowThreadProcessId(front, nullptr);
+    GUITHREADINFO info;
+    std::memset(&info, 0, sizeof(info));
+    info.cbSize = sizeof(info);
+    if (!GetGUIThreadInfo(front_thread, &info)){
+        return false;
+    }
+    const HWND focus = info.hwndFocus;
+    static int told = 0;
+    if (told < 6){
+        told++;
+        global_logger_tagged().log(
+            ("Keyboard (installation): the keyboard is in " + describe_window(focus) + ", the window in front is " +
+             describe_window(front) + ", this window is " + describe_window(handle)).toStdString()
+        );
+    }
+    if (focus == nullptr || focus == handle || IsChild(handle, focus)){
+        return false;
+    }
+    const DWORD own_thread = GetCurrentThreadId();
+    const DWORD focus_thread = GetWindowThreadProcessId(focus, nullptr);
+    if (focus_thread != 0 && focus_thread != own_thread){
+        AttachThreadInput(own_thread, focus_thread, TRUE);
+    }
+    if (front_thread != 0 && front_thread != own_thread && front_thread != focus_thread){
+        AttachThreadInput(own_thread, front_thread, TRUE);
+    }
+    SetLastError(0);
+    SetFocus(handle);
+    const bool fine = GetFocus() == handle || IsChild(handle, GetFocus());
+    if (told < 12){
+        told++;
+        global_logger_tagged().log(
+            std::string("Keyboard (installation): joined to the thread of that window, and asked again: ") +
+            (fine ? "this window has the keyboard now." : ("still not (error " + std::to_string(GetLastError()) + ").")),
+            fine ? COLOR_BLUE : COLOR_RED
+        );
+    }
+    return fine;
+}
+}
+#endif
+
 void take_keyboard(QWidget* window){
 #ifdef _WIN32
     if (window == nullptr || !is_embedded()){
@@ -516,6 +583,13 @@ void take_keyboard(QWidget* window){
     //  keyboard is in this window or in a field in it: only a keyboard that is somewhere else is noted, once, and not as
     //  an error (typing is tested in CI: --embed-test, --host-test).
     if (SetFocus(handle) == nullptr && GetLastError() != 0){
+        //  The keyboard is in a window of a thread that this one is not joined to (v0.2.0.82 on a person's computer,
+        //  after the screen at the start gave way to the main window: GetFocus() 0, error 87, nothing could be typed).
+        //  The thread of the window in front says where its keyboard is: this thread is joined to that one too, and
+        //  asks again.
+        if (retake_keyboard_from_focus(handle)){
+            return;
+        }
         const DWORD error = GetLastError();
         const HWND focus = GetFocus();
         static bool told = false;

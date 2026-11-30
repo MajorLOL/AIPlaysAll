@@ -6,6 +6,7 @@
 //#include <QTextStream>
 #include <QApplication>
 #include <QFileInfo>
+#include <QTimer>
 #include "Common/Cpp/Logging/LastLogTracker.h"
 #include "Common/Cpp/Logging/FileLogger.h"
 #include "Common/Cpp/Logging/GlobalLogger.h"
@@ -657,6 +658,13 @@ int run_program(int argc, char *argv[]){
     }
     w.show();
     w.raise(); // bring the window to front on macOS
+    //  An installation in the main window: the keyboard is taken for this window once it is up (the screen at the
+    //  start, that had it, is gone; in v0.2.0.82 nothing could be typed in the settings that were opened from there).
+    if (ClaudeGG::is_embedded()){
+        QTimer::singleShot(300, &w, [&w]{
+            ClaudeGG::take_keyboard(&w);
+        });
+    }
     set_permissions(w);
     //  The screen of the intro and the setup goes now, over the window.
     ClaudeGG::release_setup_curtain();
