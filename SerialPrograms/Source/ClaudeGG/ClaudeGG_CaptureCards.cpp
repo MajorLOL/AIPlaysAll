@@ -13,6 +13,18 @@
 #include "ClaudeGG_Language.h"
 #include "ClaudeGG_CaptureCards.h"
 
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <cfgmgr32.h>
+#include <mmdeviceapi.h>
+#include <propsys.h>
+#pragma comment(lib, "cfgmgr32.lib")
+#pragma comment(lib, "ole32.lib")
+#endif
+
 namespace PokemonAutomation{
 namespace ClaudeGG{
 
@@ -320,6 +332,108 @@ QString cards_that_need_a_driver(){
     }
     return names.join(", ");
 }
+
+
+
+#ifdef _WIN32
+namespace{
+
+//  DEVPKEY_Device_InstanceId and DEVPKEY_Device_ContainerId (devpkey.h), here
+//  so that no GUID has to be defined for the linker.
+const DEVPROPKEY INSTANCE_ID_KEY = {
+    {0x78c34fc8, 0x104a, 0x4aca, {0x9e, 0xa4, 0x52, 0x4d, 0x52, 0x99, 0x6e, 0x57}}, 256
+};
+const DEVPROPKEY CONTAINER_ID_KEY = {
+    {0x8c7ed206, 0x3f8a, 0x4827, {0xb3, 0xab, 0xae, 0x9e, 0x1f, 0xae, 0xfc, 0x6c}}, 2
+};
+
+QByteArray guid_text(const GUID& guid){
+    wchar_t text[64] = {};
+    if (StringFromGUID2(guid, text, 64) <= 0){
+        return QByteArray();
+    }
+    return QString::fromWCharArray(text).toUpper().toUtf8();
+}
+
+}
+
+QByteArray camera_container(const QByteArray& camera_id){
+    if (camera_id.isEmpty()){
+        return QByteArray();
+    }
+    const std::wstring path = QString::fromUtf8(camera_id).toStdWString();
+    DEVPROPTYPE type = 0;
+    wchar_t instance[1024] = {};
+    ULONG size = sizeof(instance);
+    if (CM_Get_Device_Interface_PropertyW(path.c_str(), &INSTANCE_ID_KEY, &type, (PBYTE)instance, &size, 0) != CR_SUCCESS ||
+        type != DEVPROP_TYPE_STRING
+    ){
+        return QByteArray();
+    }
+    DEVINST node = 0;
+    if (CM_Locate_DevNodeW(&node, instance, CM_LOCATE_DEVNODE_NORMAL) != CR_SUCCESS){
+        return QByteArray();
+    }
+    GUID container = {};
+    size = sizeof(container);
+    if (CM_Get_DevNode_PropertyW(node, &CONTAINER_ID_KEY, &type, (PBYTE)&container, &size, 0) != CR_SUCCESS ||
+        type != DEVPROP_TYPE_GUID
+    ){
+        return QByteArray();
+    }
+    return guid_text(container);
+}
+
+QByteArray audio_container(const QByteArray& audio_id){
+    if (audio_id.isEmpty()){
+        return QByteArray();
+    }
+    //  (The window's thread has COM already: this only counts it once more,
+    //  or is told it has another kind, which is fine as well.)
+    const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    QByteArray result;
+    IMMDeviceEnumerator* devices = nullptr;
+    IMMDevice* device = nullptr;
+    IPropertyStore* store = nullptr;
+    const std::wstring id = QString::fromUtf8(audio_id).toStdWString();
+    if (SUCCEEDED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, __uuidof(IMMDeviceEnumerator), (void**)&devices)) &&
+        SUCCEEDED(devices->GetDevice(id.c_str(), &device)) &&
+        SUCCEEDED(device->OpenPropertyStore(STGM_READ, &store))
+    ){
+        PROPERTYKEY key;
+        key.fmtid = CONTAINER_ID_KEY.fmtid;
+        key.pid = CONTAINER_ID_KEY.pid;
+        PROPVARIANT value;
+        PropVariantInit(&value);
+        if (SUCCEEDED(store->GetValue(key, &value)) && value.vt == VT_CLSID && value.puuid != nullptr){
+            result = guid_text(*value.puuid);
+        }
+        PropVariantClear(&value);
+    }
+    if (store != nullptr){
+        store->Release();
+    }
+    if (device != nullptr){
+        device->Release();
+    }
+    if (devices != nullptr){
+        devices->Release();
+    }
+    if (SUCCEEDED(com)){
+        CoUninitialize();
+    }
+    return result;
+}
+#else
+QByteArray camera_container(const QByteArray& camera_id){
+    (void)camera_id;
+    return QByteArray();
+}
+QByteArray audio_container(const QByteArray& audio_id){
+    (void)audio_id;
+    return QByteArray();
+}
+#endif
 
 
 
