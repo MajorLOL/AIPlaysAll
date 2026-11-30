@@ -3004,12 +3004,27 @@ QWidget* make_obs_panel(QWidget* parent){
     layout->addWidget(&options->widget());
     layout->addStretch(1);
 
-    //  Kept, and used, when the panel is put away.
-    QObject::connect(root, &QObject::destroyed, []{
+    //  Kept, and used, when the panel is put away. The connection starts
+    //  again only when "Connect to OBS", the computer or the port changed: a
+    //  look at the panel does not drop a connection that works.
+    const auto connection_settings = []{
+        const ObsOption& o = obs_settings();
+        return QString("%1|%2|%3").arg((bool)o.CONNECT).arg(QString::fromStdString(o.HOST)).arg((uint16_t)o.PORT);
+    };
+    const QString opened_with = connection_settings();
+    QObject::connect(root, &QObject::destroyed, [opened_with, connection_settings]{
         save_obs_settings();
-        //  (The connection follows "Connect to OBS", the computer and the port.)
-        QTimer::singleShot(0, QCoreApplication::instance(), []{
-            obs().reconnect();
+        const bool changed = connection_settings() != opened_with || !obs().connected();
+        QTimer::singleShot(0, QCoreApplication::instance(), [changed]{
+            if (changed){
+                obs().reconnect();
+                return;
+            }
+            //  (The port of the phone's picture may have changed.)
+            if (obs_settings().PHONE_IN_OBS){
+                QString error;
+                ensure_phone_feed(error);
+            }
         });
     });
 

@@ -543,6 +543,7 @@ class VideoPipeline:
         self.processes = []
         self.timer = None
         self.published_at = 0.0     #  when the last picture went out (the fps limit)
+        self.params = (VIDEO_FPS[2], VIDEO_WIDTH[2])     #  the fps and the width the pipeline runs with
         self.pending = None         #  a picture that came too soon: it goes out when its time comes
         self.pending_timer = None
 
@@ -603,7 +604,13 @@ class VideoPipeline:
                 self.running = True
                 self.error = None
                 self.frame = None
+                self.params = (fps, width)
                 threading.Thread(target=self._run, args=(fps, width), daemon=True).start()
+            elif fps > self.params[0] or width > self.params[1]:
+                #  A viewer that wants more (the stream in OBS after the small picture of the setup): the
+                #  pipeline starts again with the most that is asked; the others see a second without pictures.
+                self.params = (max(fps, self.params[0]), max(width, self.params[1]))
+                self._kill()
 
     def close(self):
         """A viewer is gone: with the last one the pipeline stops, after a while."""
@@ -693,6 +700,7 @@ class VideoPipeline:
                 with self.cond:
                     if self.stopping:
                         return
+                    fps, width = self.params
                 pictures, note = self._once(fps, width)
                 with self.cond:
                     if self.stopping:
@@ -736,6 +744,8 @@ class VideoPipeline:
             return 0, what
         with self.cond:
             self.processes = processes
+            if self.params != (fps, width):
+                self._kill()        #  (more was asked while it started: again at once with that)
         pictures = 0
         buffer = b""
         try:

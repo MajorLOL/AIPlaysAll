@@ -784,6 +784,28 @@ class VideoTest(unittest.TestCase):
         self.assertIsNotNone(first.next())
         self.assertEqual(self.agent.video_starts(), 1)
 
+    def test_a_viewer_that_wants_more_starts_the_pipeline_again_with_it(self):
+        #  The small picture of the setup (10 a second, 540 wide), then the stream in OBS (15, 720).
+        video = self.agent.phone.video
+        first = self.agent.watch("?fps=10&width=540")
+        self.addCleanup(first.close)
+        self.assertIsNotNone(first.next())
+        self.assertEqual(video.params, (10, 540))
+        second = self.agent.watch("?fps=15&width=720")
+        self.addCleanup(second.close)
+        self.assertIsNotNone(second.next())
+        self.assertEqual(video.params, (15, 720))
+        deadline = time.monotonic() + 5
+        while self.agent.video_starts() < 2 and time.monotonic() < deadline:
+            time.sleep(0.05)
+        self.assertEqual(self.agent.video_starts(), 2, "started again with the most that is asked")
+        self.assertIsNotNone(first.next(), "the first viewer goes on")
+        #  Less is not a reason to start again.
+        third = self.agent.watch("?fps=5&width=300")
+        self.addCleanup(third.close)
+        self.assertIsNotNone(third.next())
+        self.assertEqual(video.params, (15, 720))
+
     def test_the_pipeline_is_started_again_when_it_ends(self):
         #  screenrecord ends by itself after three minutes: the viewer does not notice.
         os.environ["FAKE_VIDEO_FRAMES"] = "2"
