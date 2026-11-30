@@ -20,7 +20,9 @@
  *    - "Add the phone to OBS", and Start stream by itself: a Browser source
  *      with the picture of the phone on the Raspberry Pi (ClaudeGG_PhoneFeed.h)
  *      as big as the scene, under the overlay. Start stream adds it only when
- *      a phone is set up and the scene shows no capture card.
+ *      a phone is set up and the scene shows no capture card. Its sound goes
+ *      through OBS ("Control audio via OBS"). When its picture is gone while
+ *      live, the top bar and the tab Debug say so.
  *    - "Prepare everything": one click makes a scene "Claude GG" with the
  *      picture of the game (the capture card, or the phone), the overlay on
  *      top and, when wanted, the chat of the Twitch channel beside it, each
@@ -152,6 +154,9 @@ struct Status{
     QString obs_version;
     //  The last thing that went wrong (a start that OBS refused), in English.
     QString error;
+    //  Live, OBS looks at the phone (ClaudeGG_PhoneFeed), and its picture is
+    //  gone: the top bar says so (the page in OBS says it over the picture).
+    bool phone_lost = false;
 };
 
 //  "Live", "Starting...", for the top bar and the panel (translated).
@@ -286,8 +291,31 @@ QString phone_url();
 //  Each has two tabs: "Settings", and "Debug" (what went wrong with the
 //  connection, Twitch::obs_debug() and Twitch::twitch_debug(), and a button
 //  that tests the connection step by step and says what to do about it).
+//  A third tab, "Steps", comes first: what to do once to connect, step by
+//  step, with whether each step is done (ClaudeGG_StreamSteps.cpp). The panel
+//  opens on it until all its steps are done, then on "Settings".
 QWidget* make_obs_panel(QWidget* parent);
 QWidget* make_twitch_panel(QWidget* parent);
+
+//  The tabs of a panel, for the buttons of the tab Steps.
+enum class PanelTab{ STEPS = 0, SETTINGS = 1, DEBUG = 2 };
+//  The tab Steps (ClaudeGG_StreamSteps.cpp). "show_tab" goes to another tab.
+QWidget* make_obs_steps(QWidget* parent, std::function<void(PanelTab)> show_tab);
+QWidget* make_twitch_steps(QWidget* parent, std::function<void(PanelTab)> show_tab);
+//  All the steps that are not optional are done.
+bool obs_steps_done();
+bool twitch_steps_done();
+
+//  The tests of the tab Debug (their steps go to its list). "done" gets
+//  whether it passed, also when the panel was put away by then.
+void run_obs_test(std::function<void(bool ok)> done);
+void run_twitch_test(std::function<void(bool ok)> done);
+//  The last test since the program started: -1 none, 0 failed, 1 passed.
+int last_obs_test();
+int last_twitch_test();
+//  What the last test of OBS saw: the service OBS streams to ("Twitch"), or
+//  "custom" for a server of its own. Empty: not seen yet.
+QString last_obs_service();
 
 
 //  What a failure means and what to do about it, for the status, the tab

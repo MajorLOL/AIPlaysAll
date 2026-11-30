@@ -5,6 +5,7 @@
  *
  */
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cmath>
@@ -159,12 +160,13 @@ bool connect_to_agent(QTcpSocket& socket, const QString& host, int port, int tim
 
 }
 
-MobileVideo::MobileVideo(const QString& host, int port, const QString& token, int fps, int width)
+MobileVideo::MobileVideo(const QString& host, int port, const QString& token, int fps, int width, bool pictures)
     : m_host(host)
     , m_port(port)
     , m_token(token)
     , m_fps(fps)
     , m_width(width)
+    , m_pictures(pictures)
 {}
 
 MobileVideo::~MobileVideo(){
@@ -194,7 +196,7 @@ bool MobileVideo::latest(QImage& picture, quint64* serial, double* when) const{
     if (serial != nullptr){
         *serial = m_serial;
     }
-    if (m_serial == 0){
+    if (m_serial == 0 || !m_pictures){
         return false;
     }
     picture = m_picture;
@@ -209,7 +211,7 @@ bool MobileVideo::wait_newer(QImage& picture, quint64 after, int msec, quint64* 
     const bool came = m_changed.wait_for(lock, std::chrono::milliseconds(msec), [&]{
         return m_serial > after || m_stop.load();
     });
-    if (!came || m_serial <= after){
+    if (!came || m_serial <= after || !m_pictures){
         return false;
     }
     picture = m_picture;
@@ -357,9 +359,13 @@ QString MobileVideo::read_stream(){
                 break;
             }
             const QByteArray jpeg = buffer.mid(body, length);
-            const QImage picture = QImage::fromData(jpeg, "JPEG");
             buffer.remove(0, body + length);
-            if (!picture.isNull()){
+            //  Without unpacking: a JPEG starts with FF D8 and ends with FF D9.
+            const bool whole = jpeg.size() >= 4 &&
+                (unsigned char)jpeg[0] == 0xff && (unsigned char)jpeg[1] == 0xd8 &&
+                (unsigned char)jpeg[jpeg.size() - 2] == 0xff && (unsigned char)jpeg[jpeg.size() - 1] == 0xd9;
+            const QImage picture = m_pictures ? QImage::fromData(jpeg, "JPEG") : QImage();
+            if (m_pictures ? !picture.isNull() : whole){
                 {
                     std::lock_guard<std::mutex> lock(m_lock);
                     m_picture = picture;
@@ -374,6 +380,166 @@ QString MobileVideo::read_stream(){
     return QString();
 }
 
+
+
+MobileAudio::MobileAudio(const QString& host, int port, const QString& token)
+    : m_host(host)
+    , m_port(port)
+    , m_token(token)
+{}
+
+MobileAudio::~MobileAudio(){
+    stop();
+}
+
+void MobileAudio::start(){
+    if (m_thread.joinable()){
+        return;
+    }
+    m_stop = false;
+    m_thread = std::thread([this]{
+        run();
+    });
+}
+
+void MobileAudio::stop(){
+    m_stop = true;
+    if (m_thread.joinable()){
+        m_thread.join();
+    }
+}
+
+quint64 MobileAudio::total() const{
+    std::lock_guard<std::mutex> lock(m_lock);
+    return m_total;
+}
+
+QByteArray MobileAudio::read_after(quint64& position) const{
+    constexpr quint64 TENTH = (quint64)SAMPLE_RATE * BYTES_PER_FRAME / 10;
+    std::lock_guard<std::mutex> lock(m_lock);
+    const quint64 kept_from = m_total - (quint64)m_kept.size();
+    if (position > m_total || position < kept_from){
+        position = m_total >= TENTH ? m_total - TENTH : 0;
+        position = std::max(position, kept_from);
+        position -= position % BYTES_PER_FRAME;
+    }
+    QByteArray out = m_kept.mid((qsizetype)(position - kept_from));
+    out.truncate(out.size() - out.size() % BYTES_PER_FRAME);
+    position += (quint64)out.size();
+    return out;
+}
+
+QString MobileAudio::error() const{
+    std::lock_guard<std::mutex> lock(m_lock);
+    return m_error;
+}
+
+void MobileAudio::add(const QByteArray& data){
+    constexpr qsizetype KEEP = (qsizetype)SAMPLE_RATE * BYTES_PER_FRAME;      //  one second
+    std::lock_guard<std::mutex> lock(m_lock);
+    m_kept += data;
+    m_total += (quint64)data.size();
+    if (m_kept.size() > KEEP){
+        m_kept.remove(0, m_kept.size() - KEEP);
+    }
+}
+
+void MobileAudio::run(){
+    while (!m_stop){
+        const QString why = read_stream();
+        if (m_stop){
+            break;
+        }
+        {
+            std::lock_guard<std::mutex> lock(m_lock);
+            m_error = why;
+        }
+        //  Again in five seconds (an agent without sound says so at once: not again and again).
+        for (int c = 0; c < 100 && !m_stop; c++){
+            QThread::msleep(50);
+        }
+    }
+}
+
+QString MobileAudio::read_stream(){
+    constexpr int STALL_MSEC = 10000;
+    QTcpSocket socket;
+    if (!connect_to_agent(socket, m_host, m_port, 5000)){
+        return QString("cannot reach the Raspberry Pi at %1:%2 (%3)").arg(m_host).arg(m_port).arg(socket.errorString());
+    }
+    QByteArray head = "GET /v1/audio HTTP/1.1\r\n";
+    head += "Host: " + m_host.toUtf8() + ":" + QByteArray::number(m_port) + "\r\n";
+    head += "Authorization: Bearer " + m_token.toUtf8() + "\r\n";
+    head += "Connection: close\r\n\r\n";
+    socket.write(head);
+    if (!socket.waitForBytesWritten(5000)){
+        return "the request could not be sent to the Raspberry Pi";
+    }
+    QByteArray buffer;
+    bool answered = false;
+    QElapsedTimer quiet;
+    quiet.start();
+    while (!m_stop){
+        if (socket.bytesAvailable() > 0 || socket.waitForReadyRead(200)){
+            buffer += socket.readAll();
+            quiet.restart();
+        }else if (socket.state() != QAbstractSocket::ConnectedState){
+            buffer += socket.readAll();
+            if (!answered){
+                const qsizetype split = buffer.indexOf("\r\n\r\n");
+                const QList<QByteArray> status = buffer.left(buffer.indexOf("\r\n")).split(' ');
+                if (status.size() >= 2 && status[1].toInt() == 404){
+                    return "the agent on the Pi has no sound yet (0.4.0 or newer has it: on the Pi run  git pull  and  bash Mobile/agent/install-agent.sh)";
+                }
+                if (split >= 0){
+                    const QJsonObject object = QJsonDocument::fromJson(buffer.mid(split + 4)).object();
+                    if (object.contains("error")){
+                        return object.value("error").toString();
+                    }
+                }
+                return "the agent gave no sound";
+            }
+            return "the sound of the phone ended";
+        }else if (quiet.elapsed() > STALL_MSEC){
+            return "no sound for ten seconds";
+        }
+        if (!answered){
+            const qsizetype split = buffer.indexOf("\r\n\r\n");
+            if (split < 0){
+                continue;
+            }
+            const QList<QByteArray> status = buffer.left(buffer.indexOf("\r\n")).split(' ');
+            if (status.size() < 2 || !status[0].startsWith("HTTP/")){
+                return "the answer is not HTTP (is it the Claude GG agent on that port?)";
+            }
+            if (status[1].toInt() != 200){
+                if (status[1].toInt() == 404){
+                    return "the agent on the Pi has no sound yet (0.4.0 or newer has it: on the Pi run  git pull  and  bash Mobile/agent/install-agent.sh)";
+                }
+                //  An error: its JSON follows, until the agent closes.
+                QByteArray rest = buffer.mid(split + 4);
+                QElapsedTimer wait;
+                wait.start();
+                while (socket.state() == QAbstractSocket::ConnectedState && wait.elapsed() < 3000){
+                    socket.waitForReadyRead(200);
+                    rest += socket.readAll();
+                }
+                rest += socket.readAll();
+                const QJsonObject object = QJsonDocument::fromJson(rest).object();
+                return object.contains("error") ? object.value("error").toString() : QString("the agent says %1").arg(status[1].toInt());
+            }
+            buffer.remove(0, split + 4);
+            answered = true;
+            std::lock_guard<std::mutex> lock(m_lock);
+            m_error.clear();
+        }
+        if (!buffer.isEmpty()){
+            add(buffer);
+            buffer.clear();
+        }
+    }
+    return QString();
+}
 
 namespace{
 

@@ -8,7 +8,11 @@
 # scrcpy-server-vX.Y.Z of a scrcpy release (github.com/Genymobile/scrcpy/releases) to the Pi and run
 #   bash install-agent.sh --scrcpy ~/Downloads/scrcpy-server-v3.3.1
 # (the version is taken from the file name; give it after the file when the name has none).
+# Without --scrcpy, scrcpy's server is downloaded anyway (the version below, checked against its SHA-256): it gives
+# the sound of the phone for the stream in OBS (GET /v1/audio, Android 11+). The picture stays screenrecord's.
 set -e
+SCRCPY_DEFAULT_VERSION="3.3.3"
+SCRCPY_DEFAULT_SHA256="7e70323ba7f259649dd4acce97ac4fefbae8102b2c6d91e2e7be613fd5354be0"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 TARGET="$HOME/claudegg-agent"
 VIDEO_ARGS=""
@@ -24,7 +28,7 @@ fi
 echo "== Packages =="
 #  The lists of packages first: old ones point at versions that are gone ("404 Not Found"). Tried three times.
 for i in 1 2 3; do
-  sudo apt-get update && sudo apt-get install -y --fix-missing adb python3 ffmpeg && break
+  sudo apt-get update && sudo apt-get install -y --fix-missing adb python3 ffmpeg curl && break
   if [ "$i" = 3 ]; then echo "The packages could not be installed: is the Pi on the network, and is its date right? $(date)"; exit 1; fi
   echo "Trying the packages again in 20 seconds..."; sleep 20
 done
@@ -52,6 +56,24 @@ if [ -n "${SCRCPY_FILE:-}" ]; then
   cp "$SCRCPY_FILE" "$TARGET/scrcpy-server"
   VIDEO_ARGS=" --video-source scrcpy --scrcpy-server $TARGET/scrcpy-server --scrcpy-version $SCRCPY_VERSION"
   echo "The live picture comes from scrcpy's server $SCRCPY_VERSION."
+else
+  #  The sound of the phone: scrcpy's server of a fixed version, downloaded once and checked. A failure does not stop
+  #  the agent: it works without sound, and this can be run again.
+  SERVER="$TARGET/scrcpy-server"
+  if [ -f "$SERVER" ] && echo "$SCRCPY_DEFAULT_SHA256  $SERVER" | sha256sum -c --status; then
+    echo "scrcpy's server $SCRCPY_DEFAULT_VERSION is there already (the sound of the phone)."
+  elif curl -fsSL --retry 3 -o "$SERVER.download" \
+      "https://github.com/Genymobile/scrcpy/releases/download/v$SCRCPY_DEFAULT_VERSION/scrcpy-server-v$SCRCPY_DEFAULT_VERSION" \
+      && echo "$SCRCPY_DEFAULT_SHA256  $SERVER.download" | sha256sum -c --status; then
+    mv "$SERVER.download" "$SERVER"
+    echo "Downloaded scrcpy's server $SCRCPY_DEFAULT_VERSION (the sound of the phone)."
+  else
+    rm -f "$SERVER.download"
+    echo "scrcpy's server could not be downloaded: the agent works, without the sound of the phone. Run this again later."
+  fi
+  if [ -f "$SERVER" ] && echo "$SCRCPY_DEFAULT_SHA256  $SERVER" | sha256sum -c --status; then
+    VIDEO_ARGS=" --scrcpy-server $SERVER --scrcpy-version $SCRCPY_DEFAULT_VERSION"
+  fi
 fi
 
 echo "== Permission to start and stop the bot (for these three commands only) =="

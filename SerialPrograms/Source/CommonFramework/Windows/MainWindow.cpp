@@ -1076,6 +1076,11 @@ void MainWindow::make_app_view(bool test){
             case State::LIVE:
                 out.look = Look::LIVE;
                 out.text = ClaudeGG::tr_ui("Live %1").arg(ClaudeGG::Obs::duration_text(status.live_ms));
+                //  The phone is streamed, and its picture is gone.
+                if (status.phone_lost){
+                    out.look = Look::PROBLEM;
+                    out.text = ClaudeGG::tr_ui("Live %1, no phone").arg(ClaudeGG::Obs::duration_text(status.live_ms));
+                }
                 break;
             case State::RECONNECTING:
             case State::STARTING:
