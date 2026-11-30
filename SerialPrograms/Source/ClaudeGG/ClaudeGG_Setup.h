@@ -422,6 +422,8 @@ struct AppActions{
     //  Empty: not drawn.
     std::function<void()> obs;
     std::function<void()> twitch;
+    //  Discord (ClaudeGG_Discord.h): its logo opens its panel.
+    std::function<void()> discord;
     std::function<StreamButtonState()> stream_state;
     std::function<void()> stream_pressed;
     //  Claude's panel: shown or hidden (the window calls AppView::show_claude()).
