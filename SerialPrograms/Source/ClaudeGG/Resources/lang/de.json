@@ -3067,7 +3067,7 @@
  "<b>Phone in OBS:</b><br>Start stream puts the picture of the phone on the Raspberry Pi in the scene, when a phone is set up and the scene shows no capture card.": "<b>Handy in OBS:</b><br>Start stream legt das Bild des Handys am Raspberry Pi in die Szene, wenn ein Handy eingerichtet ist und die Szene keine Capture Card zeigt.",
  "<b>Port of the picture of the phone:</b>": "<b>Port des Handybildes:</b>",
  "The phone (Raspberry Pi) in OBS": "Das Handy (Raspberry Pi) in OBS",
- "A phone has no capture card: Claude GG passes the picture of the Raspberry Pi on to OBS as a Browser source, as big as the scene and under the overlay. No Window Capture: the window of Claude GG may be covered. Start stream does this by itself (see Phone in OBS below). The phone gives no sound.": "Ein Handy hat keine Capture Card: Claude GG gibt das Bild des Raspberry Pi als Browserquelle an OBS weiter, so groß wie die Szene und unter dem Overlay. Keine Fensteraufnahme: das Fenster von Claude GG darf verdeckt sein. Start stream macht das von selbst (siehe Handy in OBS unten). Das Handy liefert keinen Ton.",
+ "A phone has no capture card: Claude GG passes the picture of the Raspberry Pi on to OBS as a Browser source, as big as the scene and under the overlay. No Window Capture: the window of Claude GG may be covered. Start stream does this by itself (see Phone in OBS below). The sound of the phone comes along (Android 11 or newer, agent 0.4.0): OBS shows it as the source's own sound.": "Ein Handy hat keine Capture Card: Claude GG gibt das Bild des Raspberry Pi als Browserquelle an OBS weiter, so groß wie die Szene und unter dem Overlay. Keine Fensteraufnahme: das Fenster von Claude GG darf verdeckt sein. Start stream macht das von selbst (siehe Handy in OBS unten). Der Ton des Handys kommt mit (Android 11 oder neuer, Agent 0.4.0): OBS zeigt ihn als eigenen Ton der Quelle.",
  "Add the phone to OBS": "Handy zu OBS hinzufügen",
  "Open in the browser": "Im Browser öffnen",
  "The picture of the phone cannot be served: %1": "Das Handybild kann nicht bereitgestellt werden: %1",
@@ -3086,5 +3086,10 @@
  "No phone is set up in Claude GG (the Raspberry Pi in the setup).": "In Claude GG ist kein Handy eingerichtet (der Raspberry Pi im Setup).",
  "Waiting for the phone...": "Warte auf das Handy...",
  "Waiting for the phone: %1": "Warte auf das Handy: %1",
- "The phone is shown.": "Das Handy wird gezeigt."
+ "The phone is shown.": "Das Handy wird gezeigt.",
+ "The picture of the phone is gone. It comes back by itself when the Pi sends it again.": "Das Bild des Handys ist weg. Es kommt von selbst zurück, sobald der Pi es wieder sendet.",
+ "The picture of the phone is gone: %1": "Das Bild des Handys ist weg: %1",
+ "the picture of the phone is gone": "das Bild des Handys ist weg",
+ "(with its sound)": "(mit Ton)",
+ "Live %1, no phone": "Live %1, kein Handy"
 }

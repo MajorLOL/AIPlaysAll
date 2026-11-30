@@ -20,7 +20,9 @@
  *    - "Add the phone to OBS", and Start stream by itself: a Browser source
  *      with the picture of the phone on the Raspberry Pi (ClaudeGG_PhoneFeed.h)
  *      as big as the scene, under the overlay. Start stream adds it only when
- *      a phone is set up and the scene shows no capture card.
+ *      a phone is set up and the scene shows no capture card. Its sound goes
+ *      through OBS ("Control audio via OBS"). When its picture is gone while
+ *      live, the top bar and the tab Debug say so.
  *    - ObsOption: what the panel "OBS" sets (kept in ClaudeGG-OBS.json in the
  *      settings folder).
  *    - make_obs_panel(), make_twitch_panel(): the panels behind the buttons
@@ -114,6 +116,9 @@ struct Status{
     QString obs_version;
     //  The last thing that went wrong (a start that OBS refused), in English.
     QString error;
+    //  Live, OBS looks at the phone (ClaudeGG_PhoneFeed), and its picture is
+    //  gone: the top bar says so (the page in OBS says it over the picture).
+    bool phone_lost = false;
 };
 
 //  "Live", "Starting...", for the top bar and the panel (translated).

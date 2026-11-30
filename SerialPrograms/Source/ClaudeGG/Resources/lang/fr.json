@@ -3067,7 +3067,7 @@
  "<b>Phone in OBS:</b><br>Start stream puts the picture of the phone on the Raspberry Pi in the scene, when a phone is set up and the scene shows no capture card.": "<b>Téléphone dans OBS :</b><br>Start stream met l'image du téléphone du Raspberry Pi dans la scène, quand un téléphone est configuré et que la scène ne montre pas de carte de capture.",
  "<b>Port of the picture of the phone:</b>": "<b>Port de l'image du téléphone :</b>",
  "The phone (Raspberry Pi) in OBS": "Le téléphone (Raspberry Pi) dans OBS",
- "A phone has no capture card: Claude GG passes the picture of the Raspberry Pi on to OBS as a Browser source, as big as the scene and under the overlay. No Window Capture: the window of Claude GG may be covered. Start stream does this by itself (see Phone in OBS below). The phone gives no sound.": "Un téléphone n'a pas de carte de capture : Claude GG transmet l'image du Raspberry Pi à OBS comme source Navigateur, aussi grande que la scène et sous l'overlay. Pas de capture de fenêtre : la fenêtre de Claude GG peut être cachée. Start stream le fait tout seul (voir Téléphone dans OBS plus bas). Le téléphone ne donne pas de son.",
+ "A phone has no capture card: Claude GG passes the picture of the Raspberry Pi on to OBS as a Browser source, as big as the scene and under the overlay. No Window Capture: the window of Claude GG may be covered. Start stream does this by itself (see Phone in OBS below). The sound of the phone comes along (Android 11 or newer, agent 0.4.0): OBS shows it as the source's own sound.": "Un téléphone n'a pas de carte de capture : Claude GG transmet l'image du Raspberry Pi à OBS comme source Navigateur, aussi grande que la scène et sous l'overlay. Pas de capture de fenêtre : la fenêtre de Claude GG peut être cachée. Start stream le fait tout seul (voir Téléphone dans OBS plus bas). Le son du téléphone suit (Android 11 ou plus récent, agent 0.4.0) : OBS le montre comme le son propre de la source.",
  "Add the phone to OBS": "Ajouter le téléphone à OBS",
  "Open in the browser": "Ouvrir dans le navigateur",
  "The picture of the phone cannot be served: %1": "L'image du téléphone ne peut pas être servie : %1",
@@ -3086,5 +3086,10 @@
  "No phone is set up in Claude GG (the Raspberry Pi in the setup).": "Aucun téléphone n'est configuré dans Claude GG (le Raspberry Pi dans la configuration).",
  "Waiting for the phone...": "En attente du téléphone...",
  "Waiting for the phone: %1": "En attente du téléphone : %1",
- "The phone is shown.": "Le téléphone est affiché."
+ "The phone is shown.": "Le téléphone est affiché.",
+ "The picture of the phone is gone. It comes back by itself when the Pi sends it again.": "L'image du téléphone a disparu. Elle revient toute seule dès que le Pi la renvoie.",
+ "The picture of the phone is gone: %1": "L'image du téléphone a disparu : %1",
+ "the picture of the phone is gone": "l'image du téléphone a disparu",
+ "(with its sound)": "(avec son son)",
+ "Live %1, no phone": "En direct %1, pas de téléphone"
 }
