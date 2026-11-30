@@ -1273,7 +1273,7 @@ private:
     bool m_cursor_hidden = false;
     QPointF m_last_mouse;
     int m_overview_requests = 0;
-    //  The status and the miniature that the overview reads, once a second.
+    //  The status and the miniature that the overview reads, once a second (the miniature every five).
     QTimer m_presence;
     int m_presence_reports = 0;
 
@@ -13561,9 +13561,14 @@ void Canvas::report_presence(){
         state = "games";
     }
     m_presence_reports++;
+    //  The state every second, the miniature every five (the first at once):
+    //  made every second, it took the window's thread for a frame of the
+    //  capture card made smaller, a JPEG and a file each time, also when
+    //  nobody looked at the overview. The overview keeps the last one.
     //  No miniature while the film plays: drawing the window with the film in
-    //  it, once a second, makes the film jerk.
-    write_instance_report(state, title, m_intro == IntroState::FILM ? QImage() : instance_picture(m_app_mode ? window() : this));
+    //  it makes the film jerk.
+    const bool picture = m_intro != IntroState::FILM && (m_presence_reports % 5) == 1;
+    write_instance_report(state, title, picture ? instance_picture(m_app_mode ? window() : this) : QImage());
 }
 
 //  The buttons of the old top bar, along the top of every page.
