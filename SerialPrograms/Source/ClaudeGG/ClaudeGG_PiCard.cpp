@@ -778,6 +778,8 @@ private:
             text->setWordWrap(true);
             text->setTextInteractionFlags(Qt::TextSelectableByMouse);
             m_manual_layout->addWidget(text);
+            //  Shown now: a layout shows a new child only at the next turn of the event loop.
+            text->show();
             if (step.command.isEmpty()){
                 continue;
             }
@@ -789,6 +791,7 @@ private:
             command->setCursorPosition(0);
             row_layout->addWidget(command, 1);
             QPushButton* copy = new QPushButton(tr_ui("Copy"), row);
+            copy->setObjectName("pi-card-copy");
             const QString text_of_command = step.command;
             connect(copy, &QPushButton::clicked, this, [this, text_of_command]{
                 QGuiApplication::clipboard()->setText(text_of_command);
@@ -796,6 +799,7 @@ private:
             });
             row_layout->addWidget(copy);
             m_manual_layout->addWidget(row);
+            row->show();
         }
         m_manual_layout->addStretch(1);
     }

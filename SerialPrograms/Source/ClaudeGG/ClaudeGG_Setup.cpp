@@ -15781,12 +15781,14 @@ int run_setup_test(QApplication& application, const QString& folder){
                 phone.wait(0.8);
                 //  Shown by the choice (isVisibleTo: whether the window of the test is on a screen does not matter).
                 int copies = 0;
+                int made = 0;
                 QWidget* panel = phone.findChild<QWidget*>("pi-card-panel");
-                for (QPushButton* button : phone.findChildren<QPushButton*>()){
-                    copies += panel != nullptr && button->isVisibleTo(panel) && button->text() == tr_ui("Copy") ? 1 : 0;
+                for (QPushButton* button : phone.findChildren<QPushButton*>("pi-card-copy")){
+                    made++;
+                    copies += panel != nullptr && button->isVisibleTo(panel) ? 1 : 0;
                 }
                 checker.check(phone.page_state() == "busy=no;card=none;mode=manual", "By hand is chosen (" + phone.page_state() + ")");
-                checker.check(copies == 9, "By hand shows the nine commands with Copy (" + QString::number(copies) + ")");
+                checker.check(copies == 9, "By hand shows the nine commands with Copy (" + QString::number(copies) + " shown of " + QString::number(made) + ", panel " + (panel != nullptr ? "found" : "not found") + ")");
                 save(phone, folder, "setup-62-pi-card-manual");
                 mode->setCurrentIndex(0);
                 phone.wait(0.5);
