@@ -22,7 +22,12 @@
 #include <QFile>
 #include <QGuiApplication>
 #include <QImage>
+#include <QKeyEvent>
+#include <QAbstractSpinBox>
+#include <QComboBox>
 #include <QLineEdit>
+#include <QPlainTextEdit>
+#include <QTextEdit>
 #include <QPainter>
 #include <QPixmap>
 #include <QPointer>
@@ -448,6 +453,107 @@ QString describe_process_windows(qint64 pid){
 #endif
 }
 
+#ifdef _WIN32
+namespace{
+//  The installation that is shown in this main window: what is typed goes to it.
+QString describe_window(HWND window);
+HWND g_forward_place = nullptr;
+DWORD g_forward_pid = 0;
+
+//  A field of this main window itself that takes typing (then the keys are its own).
+bool typing_here(){
+    const QWidget* widget = QApplication::focusWidget();
+    if (widget == nullptr){
+        return false;
+    }
+    if (qobject_cast<const QLineEdit*>(widget) != nullptr || qobject_cast<const QTextEdit*>(widget) != nullptr ||
+        qobject_cast<const QPlainTextEdit*>(widget) != nullptr || qobject_cast<const QAbstractSpinBox*>(widget) != nullptr){
+        return true;
+    }
+    const QComboBox* box = qobject_cast<const QComboBox*>(widget);
+    return box != nullptr && box->isEditable();
+}
+
+//  Keys that come to this main window while an installation is shown go on to the installation, to the window that has
+//  its keyboard. Windows should send them there itself (the keyboards of both are joined), and in the tests it does; on
+//  a person's computer (v0.2.0.87 to 90) the installation got the clicks but not one key: the search of the programs,
+//  the search of the settings and the goal of Claude Plays could not be typed in.
+class KeyForward : public QAbstractNativeEventFilter{
+public:
+    virtual bool nativeEventFilter(const QByteArray& type, void* message, qintptr*) override{
+        if (type != "windows_generic_MSG"){
+            return false;
+        }
+        const MSG* msg = (const MSG*)message;
+        UINT kind = msg->message;
+        switch (kind){
+        case WM_KEYDOWN:
+        case WM_KEYUP:
+        case WM_CHAR:
+            break;
+        case WM_SYSKEYDOWN:
+        case WM_SYSKEYUP:
+        case WM_SYSCHAR:
+            //  Without Alt these are keys that came while no window had the keyboard: plain keys.
+            if ((msg->lParam & (1 << 29)) != 0){
+                return false;
+            }
+            kind = kind == WM_SYSKEYDOWN ? WM_KEYDOWN : kind == WM_SYSKEYUP ? WM_KEYUP : WM_CHAR;
+            break;
+        default:
+            return false;
+        }
+        const HWND place = g_forward_place;
+        if (place == nullptr || !IsWindow(place) || !IsWindowVisible(place) || msg->hwnd == nullptr){
+            return false;
+        }
+        const HWND root = GetAncestor(place, GA_ROOT);
+        if (root == nullptr || GetAncestor(msg->hwnd, GA_ROOT) != root || typing_here()){
+            return false;
+        }
+        //  The installation's window in the place, and the window in it that has its keyboard.
+        ChildSearch search;
+        search.parent = place;
+        search.pid = g_forward_pid;
+        EnumChildWindows(place, collect_child, (LPARAM)&search);
+        HWND child = nullptr;
+        for (const HWND window : search.found){
+            if (IsWindowVisible(window)){
+                child = window;
+                break;
+            }
+        }
+        if (child == nullptr){
+            return false;
+        }
+        HWND target = child;
+        GUITHREADINFO info;
+        std::memset(&info, 0, sizeof(info));
+        info.cbSize = sizeof(info);
+        if (GetGUIThreadInfo(GetWindowThreadProcessId(child, nullptr), &info) && info.hwndFocus != nullptr &&
+            (info.hwndFocus == child || IsChild(child, info.hwndFocus))){
+            target = info.hwndFocus;
+        }
+        PostMessageW(target, kind, msg->wParam, msg->lParam);
+        if (m_told < 10){
+            m_told++;
+            global_logger_tagged().log(
+                QString("Keyboard (main window): a key 0x%1 came here (to %2) and goes on to the installation, %3")
+                    .arg((qulonglong)msg->wParam, 0, 16)
+                    .arg(describe_window(msg->hwnd))
+                    .arg(describe_window(target))
+                    .toStdString()
+            );
+        }
+        return true;
+    }
+private:
+    int m_told = 0;
+};
+KeyForward* g_key_forward = nullptr;
+}
+#endif
+
 bool focus_child_window(quintptr parent, qint64 pid){
 #ifdef _WIN32
     ChildSearch search;
@@ -457,6 +563,12 @@ bool focus_child_window(quintptr parent, qint64 pid){
     //  The one that is seen and on top (an installation can have more: the setup over its main window, or one that is
     //  hidden). Before, the first one was taken, also when it was hidden, and what was typed went nowhere.
     allow_key_log("main window", 12);
+    g_forward_place = search.parent;
+    g_forward_pid = search.pid;
+    if (g_key_forward == nullptr && QCoreApplication::instance() != nullptr){
+        g_key_forward = new KeyForward();
+        QCoreApplication::instance()->installNativeEventFilter(g_key_forward);
+    }
     for (const HWND window : search.found){
         if (IsWindowVisible(window)){
             return SetFocus(window) != nullptr || GetFocus() == window;
@@ -564,14 +676,21 @@ void take_keyboard(QWidget* window){
             told_state++;
             wchar_t kind[64] = {0};
             GetClassNameW(GetFocus(), kind, 63);
+            //  Where the thread of the window in front has the keyboard: the keys go there.
+            GUITHREADINFO front;
+            std::memset(&front, 0, sizeof(front));
+            front.cbSize = sizeof(front);
+            const DWORD front_thread = GetWindowThreadProcessId(GetForegroundWindow(), nullptr);
+            const bool known = front_thread != 0 && GetGUIThreadInfo(front_thread, &front);
             global_logger_tagged().log(
-                QString("Keyboard (installation): a click, this window 0x%1, its root 0x%2, focus 0x%3 (%4), foreground 0x%5, Qt's focus window %6")
+                QString("Keyboard (installation): a click, this window 0x%1, its root 0x%2, focus 0x%3 (%4), foreground 0x%5, Qt's focus window %6, keys of the window in front go to %7")
                     .arg((qulonglong)(quintptr)handle, 0, 16)
                     .arg((qulonglong)(quintptr)root, 0, 16)
                     .arg((qulonglong)(quintptr)GetFocus(), 0, 16)
                     .arg(QString::fromWCharArray(kind))
                     .arg((qulonglong)(quintptr)GetForegroundWindow(), 0, 16)
                     .arg(QGuiApplication::focusWindow() == nullptr ? QString("none") : QString("'%1'").arg(QGuiApplication::focusWindow()->title()))
+                    .arg(known ? describe_window(front.hwndFocus) : QString("(not known)"))
                     .toStdString()
             );
         }
@@ -614,9 +733,32 @@ public:
         , m_window(window)
     {}
     virtual bool eventFilter(QObject* object, QEvent* event) override{
+        if (event->type() == QEvent::KeyPress && m_keys > 0 && object->isWidgetType()){
+            //  Where Qt sends a key, a few after each click (v0.2.0.87: nothing could be typed in the search of the
+            //  programs or in the goal of Claude Plays, and the log said nothing about the keys).
+            m_keys--;
+            const QKeyEvent* key = static_cast<const QKeyEvent*>(event);
+            global_logger_tagged().log(
+                QString("Keyboard (installation, Qt): key 0x%1 to %2, focus widget %3")
+                    .arg(key->key(), 0, 16)
+                    .arg(name_of(object))
+                    .arg(name_of(QApplication::focusWidget()))
+                    .toStdString()
+            );
+        }
         if (event->type() == QEvent::MouseButtonPress && object->isWidgetType() && !m_window.isNull()){
             QWidget* widget = static_cast<QWidget*>(object);
             if (widget == m_window.data() || m_window->isAncestorOf(widget)){
+                m_keys = 6;
+                if (m_clicks < 20){
+                    m_clicks++;
+                    global_logger_tagged().log(
+                        QString("Keyboard (installation, Qt): a click on %1, focus widget %2")
+                            .arg(name_of(widget))
+                            .arg(name_of(QApplication::focusWidget()))
+                            .toStdString()
+                    );
+                }
                 take_keyboard(m_window.data());
                 QPointer<QWidget> window = m_window;
                 QTimer::singleShot(0, window.data(), [window]{
@@ -630,7 +772,21 @@ public:
     }
 
 private:
+    static QString name_of(const QObject* object){
+        if (object == nullptr){
+            return "none";
+        }
+        QString name = object->metaObject()->className();
+        if (!object->objectName().isEmpty()){
+            name += " '" + object->objectName() + "'";
+        }
+        return name;
+    }
+
+private:
     QPointer<QWidget> m_window;
+    int m_keys = 0;
+    int m_clicks = 0;
 };
 
 }
