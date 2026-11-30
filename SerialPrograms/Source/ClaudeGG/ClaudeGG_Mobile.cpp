@@ -936,6 +936,10 @@ bool MobileAgent::wake(QString* error) const{
     return post("/v1/wake", "{}", error);
 }
 
+bool MobileAgent::update_agent(QString* error) const{
+    return post("/v1/update", "{}", error);
+}
+
 bool MobileAgent::touch(const std::vector<MobileTouch>& events, QString& out, QString* error) const{
     QJsonArray list;
     for (const MobileTouch& event : events){

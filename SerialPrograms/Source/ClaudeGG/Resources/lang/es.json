@@ -3133,5 +3133,7 @@
  "Chat test: reads your chat for 10 minutes as a program with a Twitch stream does, without a game. Type !help, !detour <idea> and !1 in your chat (or let a friend do it) and watch this list and the overlay. A winner only runs its clock, for at most a minute. Nothing is pressed on a console.": "Prueba del chat: lee tu chat durante 10 minutos como lo hace un programa con stream de Twitch, sin juego. Escribe !help, !detour <idea> y !1 en tu chat (o pídeselo a un amigo) y mira esta lista y el overlay. Un ganador solo hace correr su reloj, como mucho un minuto. No se pulsa nada en ninguna consola.",
  "Start the chat test": "Iniciar la prueba del chat",
  "Stop the chat test": "Detener la prueba del chat",
- "The chat test runs: %1 s left.": "La prueba del chat está en marcha: quedan %1 s."
+ "The chat test runs: %1 s left.": "La prueba del chat está en marcha: quedan %1 s.",
+ "The newest agent is %1: the Pi is updating it now, by itself (a few minutes; the phone is back after that).": "El agente más nuevo es %1: la Pi lo está actualizando ahora, sola (unos minutos; después vuelve el teléfono).",
+ "The newest agent is %1, and the Pi could not update it: %2.": "El agente más nuevo es %1, y la Pi no pudo actualizarlo: %2."
 }

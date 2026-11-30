@@ -1032,6 +1032,60 @@ class AudioTest(unittest.TestCase):
         self.assertTrue(json.loads(self.agent.ask("GET", "/v1/info")[1])["audio"])
 
 
+class UpdateTest(unittest.TestCase):
+    """POST /v1/update: the agent updates itself from its clone, in a unit of its own (here a made-up command)."""
+
+    def setUp(self):
+        self.folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.folder)
+        self.clone = os.path.join(self.folder, "ClaudeGG")
+        os.makedirs(os.path.join(self.clone, ".git"))
+        self.calls = os.path.join(self.folder, "calls")
+        fake = "import sys\nopen(%r, 'a').write(' '.join(sys.argv[1:]) + '\\n')\n" % self.calls
+        self.updater = agent.Updater(self.folder, command=[sys.executable, "-c", fake], systemctl=[sys.executable, "-c", "print('inactive')"])
+
+    def test_it_is_started_with_the_folder_of_the_clone(self):
+        with open(os.path.join(self.folder, "source"), "w") as f:
+            f.write(self.clone + "\n")
+        self.assertEqual(self.updater.start(), {"started": True, "running": True})
+        with open(self.calls) as f:
+            self.assertEqual(f.read().strip(), self.clone)
+
+    def test_without_a_clone_it_says_why(self):
+        with self.assertRaises(agent.AgentError) as caught:
+            self.updater.start()
+        self.assertEqual(caught.exception.status, 409)
+        with open(os.path.join(self.folder, "source"), "w") as f:
+            f.write("/no/such/folder\n")
+        with self.assertRaises(agent.AgentError):
+            self.updater.start()
+
+    def test_a_command_that_fails_is_told(self):
+        with open(os.path.join(self.folder, "source"), "w") as f:
+            f.write(self.clone)
+        updater = agent.Updater(self.folder, command=[sys.executable, "-c", "import sys; sys.stderr.write('sudo: a password is required'); sys.exit(1)"],
+                                systemctl=[sys.executable, "-c", "print('inactive')"])
+        with self.assertRaises(agent.AgentError) as caught:
+            updater.start()
+        self.assertIn("password", caught.exception.message)
+
+    def test_one_that_runs_is_not_started_twice(self):
+        with open(os.path.join(self.folder, "source"), "w") as f:
+            f.write(self.clone)
+        updater = agent.Updater(self.folder, command=[sys.executable, "-c", "pass"], systemctl=[sys.executable, "-c", "print('active')"])
+        self.assertEqual(updater.start(), {"started": False, "running": True})
+
+    def test_the_endpoint_needs_the_token(self):
+        running = Running()
+        self.addCleanup(running.close)
+        self.assertEqual(running.ask("POST", "/v1/update", {}, token=None)[0], 401)
+        self.assertIn("update", json.loads(running.ask("GET", "/v1/ping")[1])["features"])
+
+    def test_the_installer_writes_where_the_clone_is(self):
+        with open(os.path.join(os.path.dirname(HERE), "install-agent.sh"), encoding="utf-8") as handle:
+            self.assertIn('> "$TARGET/source"', handle.read())
+
+
 class BotTest(unittest.TestCase):
     """The Pokemon GO bot: what the agent says of it, and how it starts and stops it (with a systemctl that is not one)."""
 
