@@ -44,7 +44,8 @@ using namespace Assistant;
 
 const char* const APPLY_UPDATE_OPTION = "--apply-update";
 const char* const UNPACK_UPDATE_OPTION = "--unpack-update";
-const char* const PROGRAM_FILE_NAME = "ClaudeGG.exe";
+const char* const PROGRAM_FILE_NAME = "AIPlaysAll.exe";
+const char* const LEGACY_PROGRAM_FILE_NAME = "ClaudeGG.exe";
 
 namespace{
 
@@ -213,14 +214,29 @@ bool unpack_zip(const QString& zip, const QString& folder, QString& error, const
 }
 
 
+namespace{
+
+//  The program in the folder "base" (ends with "/"), by its name now or its
+//  old one; empty when neither is there.
+QString program_in(const QString& base){
+    for (const char* name : {PROGRAM_FILE_NAME, LEGACY_PROGRAM_FILE_NAME}){
+        if (QFileInfo(base + name).isFile()){
+            return base + name;
+        }
+    }
+    return QString();
+}
+
+}
+
 QString package_root(const QString& unpacked){
     const QString base = with_slash(unpacked);
-    if (QFileInfo(base + PROGRAM_FILE_NAME).isFile()){
+    if (!program_in(base).isEmpty()){
         return base;
     }
     const QStringList folders = QDir(base).entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
     for (const QString& folder : folders){
-        if (QFileInfo(base + folder + "/" + PROGRAM_FILE_NAME).isFile()){
+        if (!program_in(base + folder + "/").isEmpty()){
             return base + folder + "/";
         }
     }
@@ -230,7 +246,7 @@ QString package_root(const QString& unpacked){
 
 QString side_by_side_folder(const QString& program, int build){
     const QDir parent(QFileInfo(QDir::cleanPath(program)).absolutePath());
-    const QString name = "Claude GG " + version_text(build);
+    const QString name = "AIPlaysAll " + version_text(build);
     QString path = parent.absoluteFilePath(name);
     for (int c = 2; QFileInfo::exists(path) && c < 100; c++){
         path = parent.absoluteFilePath(name + QString(" (%1)").arg(c));
@@ -252,7 +268,13 @@ bool copy_package(const QString& package, const QString& target, const QString& 
         files.push_back(QDir(from_base).relativeFilePath(it.next()));
     }
     files.sort(Qt::CaseInsensitive);
-    if (files.removeAll(PROGRAM_FILE_NAME) > 0){
+    //  The package for the builds with the old name has the program as
+    //  ClaudeGG.exe: it is put in place under its name now.
+    const bool legacy_package = files.contains(LEGACY_PROGRAM_FILE_NAME) && !files.contains(PROGRAM_FILE_NAME);
+    if (legacy_package){
+        files.removeAll(LEGACY_PROGRAM_FILE_NAME);
+        files.push_back(LEGACY_PROGRAM_FILE_NAME);
+    }else if (files.removeAll(PROGRAM_FILE_NAME) > 0){
         files.push_back(PROGRAM_FILE_NAME);
     }
     if (files.isEmpty()){
@@ -281,8 +303,9 @@ bool copy_package(const QString& package, const QString& target, const QString& 
         return false;
     };
 
-    for (const QString& file : files){
-        const QString from = from_base + file;
+    for (const QString& source_file : files){
+        const QString file = legacy_package && source_file == LEGACY_PROGRAM_FILE_NAME ? QString(PROGRAM_FILE_NAME) : source_file;
+        const QString from = from_base + source_file;
         const QString to = to_base + file;
         const QFileInfo existing(to);
         const bool exists = existing.exists();
@@ -311,6 +334,19 @@ bool copy_package(const QString& package, const QString& target, const QString& 
         }else{
             report.added++;
         }
+    }
+
+    //  The program of a build with the old name goes to the backup: what
+    //  starts it (a shortcut, the taskbar) would start the old build.
+    const QString legacy = to_base + LEGACY_PROGRAM_FILE_NAME;
+    if (QFileInfo(legacy).isFile()){
+        QDir().mkpath(backup_base);
+        if (!with_attempts(attempts, [&]{ return move_file(legacy, backup_base + LEGACY_PROGRAM_FILE_NAME); })){
+            return fail(tr_ui("%1 is in use or may not be changed.").arg(QDir::toNativeSeparators(legacy)));
+        }
+        //  Undone as a file that was there: put back from the backup.
+        done.push_back({LEGACY_PROGRAM_FILE_NAME, true});
+        report.retired++;
     }
     return true;
 }
@@ -370,8 +406,8 @@ bool start_apply_update(
     const QString& package, const QString& target, const QString& data,
     int build, const QStringList& restart_arguments, QString& error
 ){
-    const QString program = with_slash(package) + PROGRAM_FILE_NAME;
-    if (!QFileInfo(program).isFile()){
+    const QString program = program_in(with_slash(package));
+    if (program.isEmpty()){
         error = tr_ui("The new build has no %1.").arg(PROGRAM_FILE_NAME);
         return false;
     }
@@ -532,7 +568,7 @@ int run_apply_update(int argc, char* argv[]){
 
     if (!wait_for_process(pid, 120000)){
         log.line("The program (process " + QString::number(pid) + ") did not close within two minutes: nothing was changed.");
-        write_update_outcome(data, false, build, tr_ui("Claude GG did not close in time, so the update was not installed. Nothing was changed."));
+        write_update_outcome(data, false, build, tr_ui("AIPlaysAll did not close in time, so the update was not installed. Nothing was changed."));
         return 1;
     }
     //  Windows can take a moment to let go of the files of a process that ended.
@@ -544,6 +580,9 @@ int run_apply_update(int argc, char* argv[]){
         copy_package(package, target, backup, report, 40);
     if (ok){
         log.line(QString("Done: %1 files replaced, %2 added, %3 of the user's kept.").arg(report.replaced).arg(report.added).arg(report.kept));
+        if (report.retired > 0){
+            log.line(QString("The program is %1 now: the old %2 is in the backup.").arg(PROGRAM_FILE_NAME, LEGACY_PROGRAM_FILE_NAME));
+        }
         write_update_outcome(data, true, build, QString());
     }else{
         log.line("Failed, everything was put back: " + report.error);
@@ -649,7 +688,7 @@ void UpdateDownload::start(
     HttpRequest request;
     request.method = "GET";
     request.url = QUrl(url);
-    request.headers.push_back({"user-agent", "ClaudeGG"});
+    request.headers.push_back({"user-agent", "AIPlaysAll"});
     request.headers.push_back({"accept", "application/octet-stream"});
     request.idle_timeout_ms = 60000;
     //  The file of a release is served from another host, by a redirect. The

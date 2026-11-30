@@ -3,7 +3,7 @@
  *  Part of ClaudeGG, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  Claude GG is one program in one window. What used to open as a window of its
+ *  AIPlaysAll is one program in one window. What used to open as a window of its
  *  own (the output log, the diagram of the buttons, "About") is shown in a panel
  *  that lies over the window instead: a card in the middle, with a title and a
  *  button to close it, on a dimmed ground. Esc, a click beside the card and

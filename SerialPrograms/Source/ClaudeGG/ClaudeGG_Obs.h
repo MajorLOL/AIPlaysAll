@@ -1,9 +1,9 @@
-/*  Claude GG OBS: the stream in OBS Studio, from the top bar
+/*  AIPlaysAll OBS: the stream in OBS Studio, from the top bar
  *
- *  Part of Claude GG, which is based on Pokemon Automation
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  Claude GG talks to OBS Studio through the WebSocket server that is built
+ *  AIPlaysAll talks to OBS Studio through the WebSocket server that is built
  *  into OBS (version 28 and newer, protocol 5: "obs-websocket"), on this
  *  computer or another one. No plugin, and no Qt module for WebSockets: the
  *  few frames that the protocol needs are written and read here, on a plain
@@ -23,11 +23,11 @@
  *      a phone is set up and the scene shows no capture card. Its sound goes
  *      through OBS ("Control audio via OBS"). When its picture is gone while
  *      live, the top bar and the tab Debug say so.
- *    - "Prepare everything": one click makes a scene "Claude GG" with the
+ *    - "Prepare everything": one click makes a scene "AIPlaysAll" with the
  *      picture of the game (the capture card, or the phone), the overlay on
  *      top and, when wanted, the chat of the Twitch channel beside it, each
  *      scaled to the canvas of OBS (scene_layout()), and shows that scene.
- *      Sources of Claude GG that are there already are used again, so a
+ *      Sources of AIPlaysAll that are there already are used again, so a
  *      second click puts everything back in its place; a capture card that
  *      OBS has already (in a scene of the user) is used, not opened twice.
  *    - ObsOption: what the panel "OBS" sets (kept in ClaudeGG-OBS.json in the
@@ -186,12 +186,12 @@ public:
     bool start_stream();
     bool stop_stream();
 
-    //  A Browser source "Claude GG overlay" with "url" in the scene that is
+    //  A Browser source "AIPlaysAll overlay" with "url" in the scene that is
     //  shown (made anew or set to "url"). "done" gets a line for the user
     //  (English), once.
     void add_browser_source(const QString& url, int width, int height, std::function<void(bool ok, const QString& text)> done);
 
-    //  A Browser source "Claude GG phone" with the picture of the phone, as big
+    //  A Browser source "AIPlaysAll phone" with the picture of the phone, as big
     //  as the scene that is shown, under the overlay when the scene has it. A
     //  scene that has it already keeps it where it is (its address is set
     //  again). "automatic" (Start stream): nothing is added without a phone,

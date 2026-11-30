@@ -26,7 +26,7 @@ WhoPlays::WhoPlays()
         "(your key, in the panel \"Claude\") and each request is billed to you. \"Claude Code plays\": you run "
         "Claude Code yourself (on your Claude subscription, say), and it calls the game's tools through a "
         "server of this program on this computer. The program then needs no key and pays nothing, and the "
-        "goal is the one you give Claude Code, not the one below. The file ClaudeGG-Mcp-Connect.txt in the "
+        "goal is the one you give Claude Code, not the one below. The file AIPlaysAll-Mcp-Connect.txt in the "
         "settings folder says how to connect Claude Code, once.",
         {
             {Player::API,           "api",          "The program asks Claude (through the API)"},

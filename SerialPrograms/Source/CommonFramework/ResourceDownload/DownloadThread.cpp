@@ -197,8 +197,8 @@ void download_resource_now(const std::string& resource_slug){
     if (!all_resource_names().contains(resource_slug)){
         throw FatalProgramException(
             ErrorReportMode::NO_ERROR_REPORT,
-            "Claude GG needs " + resource_slug + ", but this package does not say where to download it. "
-            "Download the newest Claude GG, or put the files in the folder " + DOWNLOADED_RESOURCE_PATH() + resource_slug + "."
+            "AIPlaysAll needs " + resource_slug + ", but this package does not say where to download it. "
+            "Download the newest AIPlaysAll, or put the files in the folder " + DOWNLOADED_RESOURCE_PATH() + resource_slug + "."
         );
     }
     if (get_local_version_info(resource_slug).version_status == ResourceVersionStatus::CURRENT){

@@ -2,11 +2,11 @@
 
 > **Testers gezocht.** Dit is nog op geen enkele Wii U geprobeerd. Heb je een Wii U, een Raspberry Pi en een 5 GHz-wifiadapter? Probeer het en laat in de issue "Wii U: testers wanted" op GitHub weten wat werkt en wat niet (welke Pi, welke adapter, welke game).
 
-`claudegg-wiiu-bridge` laat een Raspberry Pi (of een andere Linux-machine) zich voordoen als de Wii U GamePad. ClaudeGG kan daarna via het netwerk knoppen, sticks en touch sturen en het GamePad-scherm ophalen. De console hoeft niet gemod te worden.
+`claudegg-wiiu-bridge` laat een Raspberry Pi (of een andere Linux-machine) zich voordoen als de Wii U GamePad. AIPlaysAll kan daarna via het netwerk knoppen, sticks en touch sturen en het GamePad-scherm ophalen. De console hoeft niet gemod te worden.
 
 ```
-ClaudeGG (Windows) --TCP 51200: commando's------> bridge --> vanilla-pipe --5 GHz-wifi--> Wii U
-ClaudeGG (Windows) <--HTTP 51202: JPEG-beelden--- bridge <---------------------------------- Wii U
+AIPlaysAll (Windows) --TCP 51200: commando's------> bridge --> vanilla-pipe --5 GHz-wifi--> Wii U
+AIPlaysAll (Windows) <--HTTP 51202: JPEG-beelden--- bridge <---------------------------------- Wii U
 andere programma's <--TCP 51201: ruwe H.264------ bridge
 ```
 
@@ -98,7 +98,7 @@ Foutcodes komen uit `vanilla.h` van Vanilla. Bijvoorbeeld -4 betekent dat `vanil
 
 Elke verbinding krijgt ruwe H.264 (Annex B, 854x480) van het GamePad-scherm, beginnend bij een keyframe. FFmpeg en OpenCV kunnen dit direct openen met `tcp://<ip>:51201`. Een client die niet bijhoudt, wordt afgesloten, omdat een half verstuurd beeld de stroom breekt.
 
-## Beelden voor ClaudeGG (poort 51202)
+## Beelden voor AIPlaysAll (poort 51202)
 
 `GET /v1/video` geeft het GamePad-scherm als JPEG-beelden in een `multipart/x-mixed-replace`-stroom (boundary `frame`, elk deel met `Content-Length`), dezelfde vorm als de agent van `Mobile/`. De brug laat `ffmpeg` de H.264 omzetten, standaard 10 beelden per seconde (`--fps`, `--quality`). Zolang de Wii U niet verbonden is, antwoordt hij met 503 en een JSON-fout. `GET /v1/ping` geeft `{"ok": true}`.
 
@@ -110,7 +110,7 @@ ffmpeg -f lavfi -i testsrc=size=854x480:rate=60 -t 10 -c:v libx264 -g 30 -f h264
 curl -s http://localhost:51202/v1/video --output - | head -c 200000 > beelden.bin
 ```
 
-## In ClaudeGG
+## In AIPlaysAll
 
 Kies in de setup de console **Nintendo Wii U** en vul in de instellingen **Wii U, address of the Raspberry Pi** in. De lijst **Nintendo Wii U** heeft twee programma's:
 
@@ -119,7 +119,7 @@ Kies in de setup de console **Nintendo Wii U** en vul in de instellingen **Wii U
 
 ## Licentie
 
-Deze brug linkt `libvanilla`, dat onder GPL-2.0 valt. Daarom valt dit programma ook onder GPL-2.0. ClaudeGG zelf praat er alleen via sockets mee en blijft MIT.
+Deze brug linkt `libvanilla`, dat onder GPL-2.0 valt. Daarom valt dit programma ook onder GPL-2.0. AIPlaysAll zelf praat er alleen via sockets mee en blijft MIT.
 
 ## Later
 

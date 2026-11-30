@@ -47,7 +47,7 @@ std::string mcp_token(const std::string& settings_folder, bool make_new, std::st
 
 //  What the user needs to connect Claude Code to the server: the command that
 //  adds it, and how it is used. It holds the token, so it goes in a file of
-//  its own in "settings_folder" (ClaudeGG-Mcp-Connect.txt) and not in the log,
+//  its own in "settings_folder" (AIPlaysAll-Mcp-Connect.txt) and not in the log,
 //  which people post when they ask for help. The path of the file, or empty
 //  with "error" saying why not.
 std::string write_mcp_connect_file(const std::string& settings_folder, int port, const std::string& token, std::string& error);

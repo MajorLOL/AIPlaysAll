@@ -1,6 +1,6 @@
-/*  Claude GG Pokemon GO Loop Check (the fight loop played on the fights of the Python one)
+/*  AIPlaysAll Pokemon GO Loop Check (the fight loop played on the fights of the Python one)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  The file of Mobile/tools/make_loop_golden.py holds fights of the fight loop of gamebot.py as lists of events: what the

@@ -1,6 +1,6 @@
-/*  Claude GG Twitch: the stream
+/*  AIPlaysAll Twitch: the stream
  *
- *  Part of Claude GG, which is based on Pokemon Automation
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  */
@@ -43,7 +43,7 @@ const char* const TWITCH_TOKEN_HELP_URL = "https://dev.twitch.tv/docs/irc/authen
 
 namespace{
 
-const char* const TOKEN_FILE = "ClaudeGG-Twitch-Token.json";
+const char* const TOKEN_FILE = "AIPlaysAll-Twitch-Token.json";
 const char* const TWITCH_HOST = "irc.chat.twitch.tv";
 const quint16 TWITCH_PORT = 6697;
 //  Twitch lets an account that is not a moderator say 20 lines in 30
@@ -594,7 +594,7 @@ TwitchStreamOption::TwitchStreamOption()
 
 namespace{
 
-const char* const TWITCH_SETTINGS_FILE = "ClaudeGG-Twitch.json";
+const char* const TWITCH_SETTINGS_FILE = "AIPlaysAll-Twitch.json";
 
 std::string twitch_settings_path(){
     return SETTINGS_PATH() + TWITCH_SETTINGS_FILE;

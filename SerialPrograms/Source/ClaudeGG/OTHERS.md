@@ -1,4 +1,4 @@
-# Other controller programs and their help forum, and what ClaudeGG has of them
+# Other controller programs and their help forum, and what AIPlaysAll has of them
 
 Read on 13 November 2026, for ideas and for faults that others ran into and that could be here too:
 
@@ -7,7 +7,7 @@ Read on 13 November 2026, for ideas and for faults that others ran into and that
 - five more projects that a second review named: [AutoController_swsh](https://github.com/brianuuu/AutoController_swsh), [EasyCon](https://github.com/EasyConNS/EasyCon), [Poke-Controller](https://github.com/KawaSwitch/Poke-Controller) with [Poke-Controller-Modified](https://github.com/Moi-poke/Poke-Controller-Modified), [bdsp-automation](https://github.com/Brikwerk/bdsp-automation) and [AutoTableTurf](https://github.com/fga401/AutoTableTurf): their code and the fixes in their history;
 - Pokémon Automation's own FireRed and LeafGreen fixes since this fork was made.
 
-The forum is the help forum of another program. None of its posts is about Pokémon Automation or ClaudeGG, so none of them is a fault report for this fork; what they show is what goes wrong for people who run such programs. Nothing of these projects was run and no code was taken from them: AutoController2, the PC program of AutoController_swsh, EasyCon and AutoTableTurf are under the GPL, and the three under the MIT license are written in Python.
+The forum is the help forum of another program. None of its posts is about Pokémon Automation or AIPlaysAll, so none of them is a fault report for this fork; what they show is what goes wrong for people who run such programs. Nothing of these projects was run and no code was taken from them: AutoController2, the PC program of AutoController_swsh, EasyCon and AutoTableTurf are under the GPL, and the three under the MIT license are written in Python.
 
 ## What came out of it
 
@@ -20,7 +20,7 @@ The forum is the help forum of another program. None of its posts is about Poké
 
 ## The forum: 21 posts by cause
 
-| Cause | Posts | What happened there | ClaudeGG |
+| Cause | Posts | What happened there | AIPlaysAll |
 |---|---|---|---|
 | The picture falls behind while the program runs | 2, and one withdrawn | Splatoon 3's Tableturf: "Unable to detect turn start" after about an hour; the delay was 200 to 300 ms after starting and 600 to 700 ms when it failed, and back to 200 to 300 after refreshing the camera. The Nugget Farmer: 794 ms, and 1,128 ms after a little less than an hour. Sending the picture through OBS's virtual camera solved the first. (The withdrawn post, "outdated", was the first one's earlier title.) | **Not here.** The video pipeline keeps the newest frame only, there is no line of frames to fall behind in. Measured: see below. |
 | Frames dropped: the picture at 15 to 20 frames a second | 2 | The Yes/No box of the nickname question fell between the frames that came through, and the program typed "AAAAAAAAAA" as the name. A static reset took a normal Zapdos for a shiny one: it times the start of the battle. A capture card on USB 2. | **Not here on the test computer.** Measured: see below. The AutoStory hears a shiny instead of timing it. |

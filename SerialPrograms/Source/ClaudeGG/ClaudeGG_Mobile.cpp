@@ -1,6 +1,6 @@
-/*  Claude GG Mobile (an Android phone, through a Raspberry Pi)
+/*  AIPlaysAll Mobile (an Android phone, through a Raspberry Pi)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  */
@@ -294,7 +294,7 @@ QString MobileVideo::read_stream(){
                         return object.value("error").toString();
                     }
                 }
-                return "the agent gave no picture (is it the Claude GG agent on that port?)";
+                return "the agent gave no picture (is it the AIPlaysAll agent on that port?)";
             }
             return "the stream of the picture ended";
         }else if (quiet.elapsed() > STALL_MSEC){
@@ -308,7 +308,7 @@ QString MobileVideo::read_stream(){
             }
             const QList<QByteArray> status = buffer.left(buffer.indexOf("\r\n")).split(' ');
             if (status.size() < 2 || !status[0].startsWith("HTTP/")){
-                return "the answer is not HTTP (is it the Claude GG agent on that port?)";
+                return "the answer is not HTTP (is it the AIPlaysAll agent on that port?)";
             }
             if (status[1].toInt() != 200){
                 //  An error: its JSON follows, until the agent closes.
@@ -510,7 +510,7 @@ QString MobileAudio::read_stream(){
             }
             const QList<QByteArray> status = buffer.left(buffer.indexOf("\r\n")).split(' ');
             if (status.size() < 2 || !status[0].startsWith("HTTP/")){
-                return "the answer is not HTTP (is it the Claude GG agent on that port?)";
+                return "the answer is not HTTP (is it the AIPlaysAll agent on that port?)";
             }
             if (status[1].toInt() != 200){
                 if (status[1].toInt() == 404){
@@ -543,7 +543,7 @@ QString MobileAudio::read_stream(){
 
 namespace{
 
-const char* const TOKEN_FILE = "ClaudeGG-Mobile-Token.json";
+const char* const TOKEN_FILE = "AIPlaysAll-Mobile-Token.json";
 
 //  The store of the token: the one file, one key. Made when it is needed, so
 //  what another installation saved is read, not what was there at the start.
@@ -584,7 +584,7 @@ QString mobile_advice(const QString& error){
              + tr_ui("Unlock its screen, then press Test the connection again.");
     }
     if (e.contains("401") || e.contains("token")){
-        return tr_ui("The token is wrong. Use the token that Claude GG put on the SD card (it is filled in after the card), or the one the installer printed.");
+        return tr_ui("The token is wrong. Use the token that AIPlaysAll put on the SD card (it is filled in after the card), or the one the installer printed.");
     }
     if (e.contains("host not found") || e.contains("not found")){
         return tr_ui("Check that the Pi is on and on the same network as this computer.") + "\n"
@@ -815,12 +815,12 @@ bool MobileAgent::request(const char* method, const QString& path, const QByteAr
 
     const qsizetype split = data.indexOf("\r\n\r\n");
     if (split < 0){
-        return fail("the agent gave no answer (is it the Claude GG agent on that port?)");
+        return fail("the agent gave no answer (is it the AIPlaysAll agent on that port?)");
     }
     const QList<QByteArray> lines = data.left(split).split('\n');
     const QList<QByteArray> status = lines.isEmpty() ? QList<QByteArray>() : lines.front().trimmed().split(' ');
     if (status.size() < 2 || !status[0].startsWith("HTTP/")){
-        return fail("the answer is not HTTP (is it the Claude GG agent on that port?)");
+        return fail("the answer is not HTTP (is it the AIPlaysAll agent on that port?)");
     }
     reply.status = status[1].toInt();
     reply.body = data.mid(split + 4);
@@ -1858,7 +1858,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
         check(
             info.features.contains("tap_kind") && info.features.contains("app") && info.features.contains("bot_file") && info.features.contains("app_list")
                 && info.features.contains("heat") && info.features.contains("power") && info.features.contains("display"),
-            "the agent (" + info.version + ") can do what GO Battle League, the daily run, the pause for the heat, the lock screen and the layout of the game need when Claude GG plays: " + info.features.join(", ")
+            "the agent (" + info.version + ") can do what GO Battle League, the daily run, the pause for the heat, the lock screen and the layout of the game need when AIPlaysAll plays: " + info.features.join(", ")
         );
     }
     //  The files of the bot's battles (the team), read only.
@@ -1877,7 +1877,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
         check(!phone.bot_file("gamebot_control.json", data, found, &error) && !error.isEmpty(), "another file of the bot is refused (" + error + ")");
         QFile::remove(bot_home + "/battle_team.json");
     }
-    //  The models of the bot: the Pi makes them (make-models.sh, in ~/claudegg-agent/models), Claude GG fetches them.
+    //  The models of the bot: the Pi makes them (make-models.sh, in ~/claudegg-agent/models), AIPlaysAll fetches them.
     {
         const QString pc_models = scratch.path() + "/pc-models";
         QString message;
@@ -2316,7 +2316,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                 std::lock_guard<std::mutex> lock(told_lock);
                 check(!told.isEmpty() && told.last().contains("the screen classifier cannot be used here"), "and that is told once");
             }
-            //  Claude GG spins itself (ClaudeGG_PokemonGoBot): what is not ported yet is switched off, and a catch screen is left with the
+            //  AIPlaysAll spins itself (ClaudeGG_PokemonGoBot): what is not ported yet is switched off, and a catch screen is left with the
             //  run-away button.
             {
                 PokemonGo::Bot::Switches asked{{"spin", true}, {"catch", false}, {"rocket_fight", true}, {"quests", true}, {"bag_clean", true},
@@ -2332,7 +2332,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                 check(bot.wanted("spin") && bot.setting("fast_look", false) && !bot.wanted("catch") && bot.setting("rocket_fight", false)
                       && bot.setting("quests", false) && bot.setting("bag_clean", false) && bot.setting("heat_pause", false) && bot.wanted("gifts_open")
                       && bot.wanted("daily_cycle") && !bot.wanted("teams_weekly"),
-                      "Claude GG plays with what is ported (the gifts, the GO Pass, Team GO Rocket, the clean-up of the bag and the daily run too), the rest is off");
+                      "AIPlaysAll plays with what is ported (the gifts, the GO Pass, Team GO Rocket, the clean-up of the bag and the daily run too), the rest is off");
                 {
                     //  The heat: the pause is played when the agent can tell the temperatures, and not when it cannot.
                     check(PokemonGo::Bot::playable(asked, true).at("heat_pause") && !PokemonGo::Bot::playable(asked).at("heat_pause")
@@ -2547,7 +2547,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                     //  stopped, and parts that find the game on another screen than the one they need (no models here: every screen is 'onbekend').
                     {
                         check(PokemonGo::Chapter::keys() == "screen, play, rocket, rocket_fight, catch, throw, bag, quests, gifts",
-                              "the parts that Claude GG can run on its own are those of chapters.py that are ported (" + PokemonGo::Chapter::keys() + ")");
+                              "the parts that AIPlaysAll can run on its own are those of chapters.py that are ported (" + PokemonGo::Chapter::keys() + ")");
                         check(PokemonGo::Chapter::find("bag") != nullptr && PokemonGo::Chapter::find("video") == nullptr && PokemonGo::Chapter::find("") == nullptr
                               && PokemonGo::Chapter::find("battle_one") == nullptr, "the live video and the battles are not among them");
                         std::mutex chapter_lock;
@@ -3009,7 +3009,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                 check(false, "every part has a group, a title and what it does (" + chapter.key + ")");
             }
         }
-        //  The programs of Claude GG name the parts by their keys: one that the bot does not have would fail on the phone.
+        //  The programs of AIPlaysAll name the parts by their keys: one that the bot does not have would fail on the phone.
         const std::vector<std::string> known = PokemonGo::pokemon_go_part_keys();
         bool all_known = true;
         for (const std::string& key : known){

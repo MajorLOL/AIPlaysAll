@@ -1,14 +1,14 @@
-# Claude GG
+# AIPlaysAll
 
-<img src="IconResource/claudegg-logo.png" width="420" alt="Claude GG: a handheld Nintendo Switch with orange Joy-Cons and a chat bubble that says GG on its screen">
+<img src="IconResource/claudegg-logo.png" width="420" alt="AIPlaysAll: a handheld Nintendo Switch with orange Joy-Cons and a chat bubble that says GG on its screen">
 
 Automatic controller input for every console, and for a phone. Run programs, record macros, let Claude play, or build and fix programs with Claude.
 
-A program of Claude GG plays a game by itself. It watches the game (through a capture card, a stream or the device's own pictures) and presses the buttons (through a controller board such as an ESP32, a Raspberry Pi, or the network). The Nintendo Switch is supported the way Pokémon Automation supports it, with its many Pokémon programs; more than a dozen other consoles and the phone are new and **experimental** (see [Consoles](#consoles)). Claude, in a panel of the main window, answers questions about the programs and can change their source, on a branch of its own that becomes a pull request.
+A program of AIPlaysAll plays a game by itself. It watches the game (through a capture card, a stream or the device's own pictures) and presses the buttons (through a controller board such as an ESP32, a Raspberry Pi, or the network). The Nintendo Switch is supported the way Pokémon Automation supports it, with its many Pokémon programs; more than a dozen other consoles and the phone are new and **experimental** (see [Consoles](#consoles)). Claude, in a panel of the main window, answers questions about the programs and can change their source, on a branch of its own that becomes a pull request.
 
 It is a personal fork of [Pokémon Automation](https://github.com/PokemonAutomation/Arduino-Source)'s "SerialPrograms", with a new interface, Claude built in, more consoles, a Pokémon GO bot, a program that plays the whole story of FireRed and LeafGreen, and fixes of its own. The programs for the other games are those of Pokémon Automation.
 
-Claude GG is not made, endorsed or supported by Nintendo, Game Freak, Creatures or The Pokémon Company, nor by Niantic, Sony, Microsoft, Valve or Anthropic, nor by the Pokémon Automation project. Please do not ask the Pokémon Automation team for help with this fork: use the [issues of this repository](https://github.com/MajorLOL/ClaudeGG/issues).
+AIPlaysAll is not made, endorsed or supported by Nintendo, Game Freak, Creatures or The Pokémon Company, nor by Niantic, Sony, Microsoft, Valve or Anthropic, nor by the Pokémon Automation project. Please do not ask the Pokémon Automation team for help with this fork: use the [issues of this repository](https://github.com/MajorLOL/ClaudeGG/issues).
 
 > **Tested, and not.** The Windows builds are built and tested by GitHub Actions on every change (the interface, the setup, every language, the installations, the update, the phone's connection against a simulated phone, and Pokémon Automation's own image tests). Nearly nothing new has run on real hardware yet: every console besides the Switch, the Raspberry Pi agent, the phone, the SD card of the Pi and the update on a real Windows PC are marked experimental until someone tries them.
 
@@ -26,10 +26,10 @@ Claude GG is not made, endorsed or supported by Nintendo, Game Freak, Creatures 
 | **Automatic updates** | The program finds a newer build of this repository, shows what is new in it, downloads it, checks it and installs it, keeping your settings and going back to the old build if something fails. |
 | **Several installations** | Several consoles side by side, each in its own window and process, with its own settings, capture card and board. The button with four squares in the top right corner opens the overview, where an installation is closed ("Closing..." until it has ended) or removed. |
 | **Five languages** | English, Dutch, German, French and Spanish, and a file of your own. |
-| **Reaction time** | Where the time goes between a press and its picture on every route, and what Claude GG does about it: [LATENCY.md](SerialPrograms/Source/ClaudeGG/LATENCY.md). Claude Plays measures the timing of a console first. |
+| **Reaction time** | Where the time goes between a press and its picture on every route, and what AIPlaysAll does about it: [LATENCY.md](SerialPrograms/Source/ClaudeGG/LATENCY.md). Claude Plays measures the timing of a console first. |
 | **Twitch stream** (experimental) | A stream where the chat votes on a detour (`!detour <idea>`) from an auto play, Claude Plays carries it out for at most 10 minutes, then the auto play goes on. The top bar has **Start stream** (with the state of the stream, "Live 1:02:33") and the logos of OBS and Twitch, which open their settings, a tab **Debug** and a connection test. **Prepare everything** makes the whole scene in OBS in one click: the game (capture card or the phone on the Pi), the overlay and the chat. How to set up OBS and Twitch: [docs/STREAMING.md](docs/STREAMING.md). Not tried on a real stream yet. |
 
-<img src="docs/images/consoles-panel.jpg" width="640" alt="The Consoles panel of Claude GG: a table of the consoles with the board, the video, the reaction time and the status of each">
+<img src="docs/images/consoles-panel.jpg" width="640" alt="The Consoles panel of AIPlaysAll: a table of the consoles with the board, the video, the reaction time and the status of each">
 
 <img src="docs/images/tour-nl.jpg" width="640" alt="The first step of the tour in Dutch, over the games page with the Nintendo Switch games as tiles">
 
@@ -37,7 +37,7 @@ Claude GG is not made, endorsed or supported by Nintendo, Game Freak, Creatures 
 
 ## Getting it
 
-Every push to the branch `main` makes a Windows build and tests it. A build that passes is published under [releases](https://github.com/MajorLOL/ClaudeGG/releases). Unzip `ClaudeGG-Windows.zip` and run `ClaudeGG.exe`.
+Every push to the branch `main` makes a Windows build and tests it. A build that passes is published under [releases](https://github.com/MajorLOL/ClaudeGG/releases). Unzip `AIPlaysAll-Windows.zip` and run `AIPlaysAll.exe`.
 
 From then on the program offers each newer build itself (at the start, or with the button in the About window), with what is new in it. Your settings, installations, languages and logs are kept. A build older than v0.2.0.31 cannot update itself: download the newest one once by hand and copy the old `UserSettings` folder into it.
 
@@ -48,7 +48,7 @@ The hardware and its setup for the Switch are the same as for Pokémon Automatio
 Claude Plays and the Claude panel talk to Anthropic's Claude. Two ways:
 
 1. **Your own API key.** Make one in [Anthropic's console](https://platform.claude.com/docs/en/get-api-key): "Connect to the Claude API", then "Somewhere else", then "Create API key", leaving **Scope** on a workspace as it comes ("Default workspace"). Paste the key in the Claude panel. The API is billed by Anthropic per token; a subscription to the Claude apps does not pay for it.
-2. **Without a key, through Claude Code.** With a Claude subscription and Claude Code, set **Who plays** to "Claude Code plays" in Claude Plays. The program starts a small local server, and the command that adds it to Claude Code (once) is in `UserSettings/ClaudeGG-Mcp-Connect.txt`.
+2. **Without a key, through Claude Code.** With a Claude subscription and Claude Code, set **Who plays** to "Claude Code plays" in Claude Plays. The program starts a small local server, and the command that adds it to Claude Code (once) is in `UserSettings/AIPlaysAll-Mcp-Connect.txt`.
 
 The details, with a key of more than one workspace and what Claude may and may not do: [ASSISTANT.md](SerialPrograms/Source/ClaudeGG/ASSISTANT.md).
 
@@ -77,11 +77,11 @@ How each one works, which buttons it gets and what is not known yet: [docs/CONSO
 
 ## A phone: Pokémon GO
 
-The Pokémon GO bot for a Raspberry Pi and an Android phone is part of this repository, in [Mobile](Mobile). The phone hangs on the Pi by USB (ADB); the small [agent](Mobile/agent) on the Pi gives Claude GG the picture of the phone (a screenshot, or about ten pictures a second) and takes its taps and swipes.
+The Pokémon GO bot for a Raspberry Pi and an Android phone is part of this repository, in [Mobile](Mobile). The phone hangs on the Pi by USB (ADB); the small [agent](Mobile/agent) on the Pi gives AIPlaysAll the picture of the phone (a screenshot, or about ten pictures a second) and takes its taps and swipes.
 
-- **No Pi yet?** On the page of the Raspberry Pi in the setup, **Prepare an SD card** writes Raspberry Pi OS Lite to a card (with Raspberry Pi Imager), with the name, the password and the Wi-Fi you give. At its first start the Pi installs the agent itself, and Claude GG fills in its address and token. (Experimental: writing a real card has not been tried yet.)
+- **No Pi yet?** On the page of the Raspberry Pi in the setup, **Prepare an SD card** writes Raspberry Pi OS Lite to a card (with Raspberry Pi Imager), with the name, the password and the Wi-Fi you give. At its first start the Pi installs the agent itself, and AIPlaysAll fills in its address and token. (Experimental: writing a real card has not been tried yet.)
 - **Programs.** Auto play, spin, catch, gifts, the daily run, Team GO Rocket, the GO Pass rewards, GO Battle League, your Pokémon and teams, and one part of the bot at a time, with the live picture of the phone on the page.
-- **Who plays.** The bot was written in Python and runs on the Pi. More and more of it is ported to C++ and held to the Python bot's answers, so that Claude GG plays it itself: GO Battle League, gifts, the bag, catching, Team GO Rocket, the GO Pass, the daily run and Auto play can already be played by Claude GG. Claude GG pauses when the phone or the Pi gets hot.
+- **Who plays.** The bot was written in Python and runs on the Pi. More and more of it is ported to C++ and held to the Python bot's answers, so that AIPlaysAll plays it itself: GO Battle League, gifts, the bag, catching, Team GO Rocket, the GO Pass, the daily run and Auto play can already be played by AIPlaysAll. AIPlaysAll pauses when the phone or the Pi gets hot.
 
 Automating Pokémon GO is against Niantic's Terms of Service; use it at your own risk.
 
@@ -97,17 +97,17 @@ Automating Pokémon GO is against Niantic's Terms of Service; use it at your own
 | **Experimental programs** | New programs and options that have not run on a console yet carry the tag "experimental". What each is for and how far it was tested: [ROADMAP.md](ROADMAP.md), sections 6 and 7. |
 | **Search** | The games and the programs of a game have a search field; just start typing. |
 | **Fixes** | Fixes for bugs found in a review of the whole code: [FIXES.md](SerialPrograms/Source/ClaudeGG/FIXES.md). Pokémon Automation's open issues and where this fork stands on each: [ISSUES.md](SerialPrograms/Source/ClaudeGG/ISSUES.md), [OTHERS.md](SerialPrograms/Source/ClaudeGG/OTHERS.md). |
-| **Reaction time** | Where the time goes between a press and the picture of its result, on every route (wired and wireless boards, capture cards, Remote Play, the phone, Claude Plays), what Claude GG does about it and what you can do yourself: [LATENCY.md](SerialPrograms/Source/ClaudeGG/LATENCY.md). |
+| **Reaction time** | Where the time goes between a press and the picture of its result, on every route (wired and wireless boards, capture cards, Remote Play, the phone, Claude Plays), what AIPlaysAll does about it and what you can do yourself: [LATENCY.md](SerialPrograms/Source/ClaudeGG/LATENCY.md). |
 | **Capture cards** (experimental, no card tried yet) | Every card Windows lists as a video input works. The program knows about 30 by name (Elgato HD60 X, HD60 S/S+, 4K X, Cam Link, the Pro cards; AVerMedia Live Gamer; Magewell; Razer Ripsaw; the cheap MS2130/MS2109 dongles; OBS Virtual Camera): the log and the self-test say whether it needs a driver and what is best for it, and a card that gives 4K at 30 and 1080p at 60 now gets 1080p at 60. See [CAPTURE-CARDS.md](SerialPrograms/Source/ClaudeGG/CAPTURE-CARDS.md). |
 | **Video frames** | Pictures of the screen are made without Qt's `QVideoFrame::toImage()`, which on some computers grows the memory by up to 1.6 GB an hour. The video display (backend "Qt6: QQuickWidget") keeps at most one frame on its way and none while the window is hidden or minimized, and the log notes the memory every 10 minutes, with one red line and advice when the program keeps growing. |
 | **Builds** | Each build starts once on the build machine, as on a computer that never ran it, goes through its pages and saves a picture of each. A build that fails is not published. |
-| **Left out** | Pokémon Automation's check for a new version (it looks at their releases; Claude GG updates from this repository instead), Discord Rich Presence by default, and the Discord bot and Social SDK in the Windows build. |
+| **Left out** | Pokémon Automation's check for a new version (it looks at their releases; AIPlaysAll updates from this repository instead), Discord Rich Presence by default, and the Discord bot and Social SDK in the Windows build. |
 
 Everything that differs from Pokémon Automation, with the reason for each change and the faults of the original that were found and fixed: [CHANGES.md](CHANGES.md); every file that differs: [CHANGED-FILES.md](CHANGED-FILES.md). How to set this repository up on GitHub: [GITHUB-SETUP.md](GITHUB-SETUP.md). What is planned: [ROADMAP.md](ROADMAP.md).
 
 ## Building
 
-Claude GG builds like Pokémon Automation's SerialPrograms: see [SerialPrograms/BuildInstructions](SerialPrograms/BuildInstructions). The Windows builds are made by [this workflow](.github/workflows/claudegg-windows.yml) with Qt 6.10.2.
+AIPlaysAll builds like Pokémon Automation's SerialPrograms: see [SerialPrograms/BuildInstructions](SerialPrograms/BuildInstructions). The Windows builds are made by [this workflow](.github/workflows/claudegg-windows.yml) with Qt 6.10.2.
 
 `SerialPrograms --ui-screenshots <folder>` starts the program, saves a picture of each page and exits; nothing is pressed on a console and no setting is saved. Its exit code is 0 when every picture was taken and every check passed. The other tests are `--language-test`, `--setup-test <folder>`, `--intro-test`, `--tutorial-test`, `--installation <name> --installation-test`, `--installations-hub-test <folder>`, `--embed-test`, `--host-test` and `--mobile-test`, and Pokémon Automation's `--command-line-test-mode`; the Windows workflow runs them all on every pull request. The Python bot in `Mobile` has its own tests (`python3 -m unittest discover -s tests`), run by [another workflow](.github/workflows/mobile-python.yml).
 
@@ -122,15 +122,15 @@ The first start goes through a setup in the style of the intro: the **language**
 - **Firmware.** The firmware of the build is in the folder `Firmware`; newer versions can be downloaded from Pokémon Automation's [Packages](https://github.com/PokemonAutomation/Packages/tree/master/Firmware).
 - **Game and program.** After the setup comes the choice of the game, then of its program, with the live picture, the checks, the log (with **Copy for Claude**, a text that is ready to paste into Claude) and the program's options next to it. The name **Output log** opens the whole log, with a search and a **Copy** button. Both screens can be turned off in Settings.
 
-**Translation.** The English text stays in the source. A language is a file, `Resources/lang/<code>.json`: the English text as the key, the translation as the value. A file `Languages/<code>.json` next to the program wins over the built-in one, so a translation can be added or fixed without building. Everything a user reads is translated: the setup, Claude GG's own windows, Claude's panel, the Global Settings and the option texts of the programs. German, French and Spanish are machine translations (marked `@quality` in their files), so corrections are welcome. Names of programs and games, and the game terms that a program reads from the screen, stay English. What goes to the model (the instructions, the tool descriptions, the tool results) stays English on purpose, because Claude works best with it and the answers do not get worse; Claude answers in the language of the user.
+**Translation.** The English text stays in the source. A language is a file, `Resources/lang/<code>.json`: the English text as the key, the translation as the value. A file `Languages/<code>.json` next to the program wins over the built-in one, so a translation can be added or fixed without building. Everything a user reads is translated: the setup, AIPlaysAll's own windows, Claude's panel, the Global Settings and the option texts of the programs. German, French and Spanish are machine translations (marked `@quality` in their files), so corrections are welcome. Names of programs and games, and the game terms that a program reads from the screen, stay English. What goes to the model (the instructions, the tool descriptions, the tool results) stays English on purpose, because Claude works best with it and the answers do not get worse; Claude answers in the language of the user.
 
 ## Where the code is
 
-Claude GG's own code is in [SerialPrograms/Source/ClaudeGG](SerialPrograms/Source/ClaudeGG): the themes, the frame of the main window, the Games page, the setup, the installations and the tests of the interface. Claude is in its folder [Assistant](SerialPrograms/Source/ClaudeGG/Assistant). The rest of the tree is Pokémon Automation's, with the changes this fork needs. Pokémon Automation's commits are taken over one by one (`git cherry-pick -x`), and what was taken is recorded in [CHANGES.md](CHANGES.md), section 1. Notes for Claude working in this repository: [CLAUDE.md](CLAUDE.md).
+AIPlaysAll's own code is in [SerialPrograms/Source/ClaudeGG](SerialPrograms/Source/ClaudeGG): the themes, the frame of the main window, the Games page, the setup, the installations and the tests of the interface. Claude is in its folder [Assistant](SerialPrograms/Source/ClaudeGG/Assistant). The rest of the tree is Pokémon Automation's, with the changes this fork needs. Pokémon Automation's commits are taken over one by one (`git cherry-pick -x`), and what was taken is recorded in [CHANGES.md](CHANGES.md), section 1. Notes for Claude working in this repository: [CLAUDE.md](CLAUDE.md).
 
 ## Licenses
 
-- The source code is under the MIT license, like Pokémon Automation's: see [LICENSE](LICENSE) (Copyright (c) 2021 Alexander J. Yee). Claude GG's own changes and additions are under the same license.
+- The source code is under the MIT license, like Pokémon Automation's: see [LICENSE](LICENSE) (Copyright (c) 2021 Alexander J. Yee). AIPlaysAll's own changes and additions are under the same license.
 - The builds bring along precompiled libraries and the resources of Pokémon Automation ([Packages](https://github.com/PokemonAutomation/Packages)), which that project gives for non-commercial use only. Use the builds for non-commercial purposes.
 - The typeface of the name and the headings is Jersey 20 by Sarah Cadigan-Fried, under the [SIL Open Font License 1.1](SerialPrograms/Source/ClaudeGG/Resources/Jersey20-OFL.txt). The setup uses Newsreader and Fredoka, also under the SIL Open Font License 1.1: [Newsreader](SerialPrograms/Source/ClaudeGG/Resources/setup/Newsreader-OFL.txt), [Fredoka](SerialPrograms/Source/ClaudeGG/Resources/setup/Fredoka-OFL.txt).
 - The Windows builds also bring along [esptool](https://github.com/espressif/esptool) of Espressif Systems (GPL-2.0-or-later) in the folder `Tools/esptool`, as a separate program that the setup starts to flash the ESP32 boards; its license and where its source is are in the `Licenses` folder of the build. The firmware in the `Firmware` folder is Pokémon Automation's, for non-commercial use.
@@ -153,4 +153,4 @@ Dependencies, as in Pokémon Automation:
 | [sdbus-c++](https://github.com/Kistler-Group/sdbus-cpp) | LGPLv2.1 |
 | [SDL](https://github.com/libsdl-org/SDL) | zlib |
 
-A tiny part of Pokémon Automation is not open source: by its own README, "mostly related to telemetry and internal research experiments". That part is not in this repository, so a build of Claude GG does not contain it.
+A tiny part of Pokémon Automation is not open source: by its own README, "mostly related to telemetry and internal research experiments". That part is not in this repository, so a build of AIPlaysAll does not contain it.

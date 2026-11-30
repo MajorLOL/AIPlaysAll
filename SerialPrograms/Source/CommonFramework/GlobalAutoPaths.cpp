@@ -106,23 +106,25 @@ const std::string& SETTINGS_PATH(){
     static std::string path = get_setting_path();
     return path;
 }
-static bool& settings_taken_over_flag(){
-    static bool taken_over = false;
-    return taken_over;
+static std::string& settings_taken_over_name(){
+    static std::string name;
+    return name;
 }
 const std::string& PROGRAM_SETTING_JSON_PATH(){
     static std::string path = [](){
         const std::string file = Filesystem::application_binary_name().replace_extension().string() + "-Settings.json";
-        //  The program was called SerialPrograms before build 98: its first
-        //  start under the new name takes the old settings over.
-        settings_taken_over_flag() = ClaudeGG::take_over_old_settings(SETTINGS_PATH(), file);
+        //  The program was called SerialPrograms before build 98 and ClaudeGG
+        //  before 30 November 2026: its first start under the new name takes
+        //  the old settings over, and the other files of the settings folder.
+        ClaudeGG::take_over_old_settings(SETTINGS_PATH(), file, &settings_taken_over_name());
+        ClaudeGG::take_over_renamed_files(SETTINGS_PATH());
         return SETTINGS_PATH() + file;
     }();
     return path;
 }
-bool settings_taken_over_from_old_name(){
+const std::string& settings_taken_over_from(){
     PROGRAM_SETTING_JSON_PATH();
-    return settings_taken_over_flag();
+    return settings_taken_over_name();
 }
 const std::string& SCREENSHOTS_PATH(){
     static std::string path = get_screenshot_path();

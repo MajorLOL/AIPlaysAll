@@ -1,6 +1,6 @@
-/*  Claude GG Pokemon GO Chapter (one part of the bot on its own)
+/*  AIPlaysAll Pokemon GO Chapter (one part of the bot on its own)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  See ClaudeGG_PokemonGoChapter.h.  What run_chapter() of the Python code does is followed line by line.

@@ -87,7 +87,7 @@ public:
     // Return the (recognition model path, dictionary path) for a language.
     static std::pair<std::string, std::string> get_paths(Language language);
 
-    // The model for Japanese and Chinese (85 MB) is not in Claude GG's package:
+    // The model for Japanese and Chinese (85 MB) is not in AIPlaysAll's package:
     // it is the resource "PaddleOCRChineseJapanese", downloaded at its first
     // use. A build with Pokemon Automation's Resources folder has it there.
     // True if the language can be read: its model is there, or can be downloaded.

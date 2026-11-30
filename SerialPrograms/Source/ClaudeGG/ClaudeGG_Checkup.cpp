@@ -74,8 +74,8 @@ namespace{
 const char* const NEWEST_AGENT = "0.4.0";
 
 //  The files of Claude's panel (as Assistant_Service.cpp names them).
-const char* const ASSISTANT_KEYS_FILE = "ClaudeGG-Assistant-Keys.json";
-const char* const ASSISTANT_SETTINGS_FILE = "ClaudeGG-Assistant.json";
+const char* const ASSISTANT_KEYS_FILE = "AIPlaysAll-Assistant-Keys.json";
+const char* const ASSISTANT_SETTINGS_FILE = "AIPlaysAll-Assistant.json";
 
 //  How long a check that asks the network or the Pi may take.
 const int NETWORK_LIMIT_MS = 20000;
@@ -192,7 +192,7 @@ CheckResult check_folders(const CheckupInputs& inputs){
     if (!bad.isEmpty()){
         return result("folders", "Folders", CheckState::FAILED,
             say("These folders cannot be written: %1.", {bad.join(", ")}),
-            say("Move the Claude GG folder out of Program Files (to Documents, for one), or give your account the right to write in it.")
+            say("Move the AIPlaysAll folder out of Program Files (to Documents, for one), or give your account the right to write in it.")
         );
     }
     return result("folders", "Folders", CheckState::OK,
@@ -204,7 +204,7 @@ CheckResult check_resources(const CheckupInputs& inputs){
     if (!QDir(inputs.resource_folder).exists()){
         return result("resources", "Resources", CheckState::FAILED,
             say("The folder Resources is not there (%1).", {inputs.resource_folder}),
-            say("Unpack the whole zip of the build again: the folder Resources belongs next to ClaudeGG.exe.")
+            say("Unpack the whole zip of the build again: the folder Resources belongs next to AIPlaysAll.exe.")
         );
     }
     const std::vector<DownloadedResourceMetadata>& list = expected_resource_download_list();
@@ -472,7 +472,7 @@ CheckResult check_phone(const CheckupInputs& inputs){
         );
     }
     const QString where = inputs.mobile_host.trimmed() + ":" + QString::number(inputs.mobile_port);
-    const Said update_fix = say("On the Pi: git pull in the Claude GG folder, then bash Mobile/agent/install-agent.sh.");
+    const Said update_fix = say("On the Pi: git pull in the AIPlaysAll folder, then bash Mobile/agent/install-agent.sh.");
     const MobileAgent agent(inputs.mobile_host.trimmed(), inputs.mobile_port, inputs.mobile_token.trimmed(), AGENT_LIMIT_MS);
     QString error;
     if (!agent.ping(&error)){
@@ -544,7 +544,7 @@ CheckResult check_tesseract(const CheckupInputs& inputs){
             );
         }
         return result("tesseract", "Tesseract (text of the phone)", CheckState::FAILED,
-            say("The tesseract program is not found: Claude GG cannot read the text of the phone."),
+            say("The tesseract program is not found: AIPlaysAll cannot read the text of the phone."),
             say("Install Tesseract for Windows (UB Mannheim, github.com/UB-Mannheim/tesseract/wiki) in its usual folder, then run the self-test again.")
         );
     }
@@ -596,8 +596,8 @@ CheckResult check_models(const CheckupInputs& inputs){
     }
     if (!missing.isEmpty()){
         return result("go_models", "Models of the Pokémon GO bot", CheckState::WARNING,
-            say("Not in %1: %2. Without them \"Who plays: Claude GG\" cannot see the game; the bot on the Pi still can.", {folder, missing.join(", ")}),
-            say("Claude GG fetches them from the Raspberry Pi when a program needs them (the Pi makes them at its first start). If the Pi has none: run  bash Mobile/agent/make-models.sh  on the Pi.")
+            say("Not in %1: %2. Without them \"Who plays: AIPlaysAll\" cannot see the game; the bot on the Pi still can.", {folder, missing.join(", ")}),
+            say("AIPlaysAll fetches them from the Raspberry Pi when a program needs them (the Pi makes them at its first start). If the Pi has none: run  bash Mobile/agent/make-models.sh  on the Pi.")
         );
     }
     return result("go_models", "Models of the Pokémon GO bot", CheckState::OK,
@@ -712,7 +712,7 @@ int CheckupReport::count(CheckState state) const{
 
 QString CheckupReport::text() const{
     QStringList lines;
-    lines += QString("Claude GG self-test, build %1, %2%3.").arg(
+    lines += QString("AIPlaysAll self-test, build %1, %2%3.").arg(
         build, time, computer.isEmpty() ? QString() : ", " + computer
     );
     lines += QString("%1 FAILED, %2 warning(s), %3 OK, %4 skipped.").arg(
@@ -750,7 +750,7 @@ QJsonObject CheckupReport::json() const{
         list.append(entry);
     }
     QJsonObject object;
-    object["program"] = "Claude GG";
+    object["program"] = "AIPlaysAll";
     object["build"] = build;
     object["time"] = time;
     object["computer"] = computer;
@@ -912,7 +912,7 @@ void start_checkups(QObject* context, const CheckupInputs& inputs, std::function
 
 
 QString last_checkup_path(){
-    return QString::fromStdString(SETTINGS_PATH()) + "ClaudeGG-SelfTest.json";
+    return QString::fromStdString(SETTINGS_PATH()) + "AIPlaysAll-SelfTest.json";
 }
 
 bool read_last_checkup(CheckupReport& report){

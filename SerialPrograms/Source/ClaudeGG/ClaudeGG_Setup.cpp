@@ -2954,7 +2954,7 @@ const BoardSpec& spec_for(const QString& board, const QString& console){
     //  on by the places of its buttons. The Deck's picture comes from its
     //  dock over HDMI; a game on this same computer through OBS.
     static const StepText ESP32S3_STEAM[] = {
-        {"Connect the ESP32-S3", "Plug the port labeled COM or UART into the computer with Claude GG. The port labeled USB or OTG goes into the Steam Deck or the PC of the game, in a later step. They are not interchangeable.", Action::DEVICE},
+        {"Connect the ESP32-S3", "Plug the port labeled COM or UART into the computer with AIPlaysAll. The port labeled USB or OTG goes into the Steam Deck or the PC of the game, in a later step. They are not interchangeable.", Action::DEVICE},
         {"Flash the firmware", "Pick the port of the ESP32-S3 and the firmware version, then press Flash now.", Action::FIRMWARE},
         {"Restart the board", "Press the EN or RESET button, or unplug both cables and plug them in again.", Action::NONE},
         {"Connect the pad", "Plug the USB or OTG port of the ESP32-S3 into a USB port of the Steam Deck's dock, or of the PC that runs the game (this same computer is fine). In Steam, under Settings and Controller, it shows up as a gamepad.", Action::NONE},
@@ -4484,7 +4484,7 @@ public:
         const QString heading = T("You are done!");
         draw_heading(painter, heading, 140, 300, 118, prog(t, in.head, in.head + 0.9), 1.0);
         const QString sub = m_phone
-            ? T("The Raspberry Pi answers. Claude GG sees the screen of the phone and taps it through the Pi.")
+            ? T("The Raspberry Pi answers. AIPlaysAll sees the screen of the phone and taps it through the Pi.")
             : T("Check keyboard, video and audio, then finish up.");
         draw_sub(painter, sub, 140, 300 + heading_height(heading, 118) + 26, prog(t, in.sub, in.sub + 0.8), 1.0, 36, 780);
 
@@ -6742,7 +6742,7 @@ private:
     //  last 200 lines).
     QString report() const{
         QStringList out;
-        out << "# Claude GG debug report";
+        out << "# AIPlaysAll debug report";
         out << "";
         if (!m_build.isEmpty()){
             out << "Build: " + m_build;
@@ -6812,10 +6812,10 @@ private:
     void save_report(Canvas& canvas){
         QString folder = QDir(canvas.app_folder().isEmpty() ? QDir::currentPath() : canvas.app_folder()).filePath("Debug");
         if (!QDir().mkpath(folder)){
-            folder = QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)).filePath("Claude GG Debug");
+            folder = QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)).filePath("AIPlaysAll Debug");
             QDir().mkpath(folder);
         }
-        const QString path = QDir(folder).filePath("ClaudeGG-debug-" + QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss") + ".txt");
+        const QString path = QDir(folder).filePath("AIPlaysAll-debug-" + QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss") + ".txt");
         QFile file(path);
         if (file.open(QIODevice::WriteOnly | QIODevice::Text)){
             file.write(report().toUtf8());
@@ -9988,7 +9988,7 @@ public:
         draw_heading(painter, heading, 140, 150, 72, prog(t, in.head, in.head + 0.9), 1.0, 1640);
         const QString sub = by_hand
             ? T("Follow the steps one by one: copy each command with its button and run it on the Pi. When they are done, press 'The Pi is set up'.")
-            : T("Fill in the Pi and the Wi-Fi, pick the SD card and press Run. Claude GG writes Raspberry Pi OS to it, and the Pi installs the Claude GG agent itself the first time it starts.");
+            : T("Fill in the Pi and the Wi-Fi, pick the SD card and press Run. AIPlaysAll writes Raspberry Pi OS to it, and the Pi installs the AIPlaysAll agent itself the first time it starts.");
         const double sub_y = 150 + heading_height(heading, 72, 1640) + 18;
         draw_sub(painter, sub, 140, sub_y, prog(t, in.sub, in.sub + 0.8), 1.0, 30, 1640);
         const double top = sub_y + sub_height(sub, 30, 1640) + 30;
@@ -10006,13 +10006,13 @@ public:
                 T("Paste a copied command in PowerShell with a right click, and press Enter."),
                 T("A command that fails can be run again, for example when the network or the clock was not ready yet."),
                 T("On the phone: 'Allow USB debugging?' comes up. Tick 'Always allow from this computer' and tap Allow."),
-                T("Rather let Claude GG do it? Choose 'Automatic' at the top: it writes the card, and the Pi does every step itself."),
+                T("Rather let AIPlaysAll do it? Choose 'Automatic' at the top: it writes the card, and the Pi does every step itself."),
             }
             : QStringList{
                 T("Wi-Fi name: type the name of your Wi-Fi, or leave it empty and plug the Pi into the router with a network cable."),
-                T("Windows asks whether 'Console Window Host' may make changes: click Yes. Claude GG needs this to write the card."),
+                T("Windows asks whether 'Console Window Host' may make changes: click Yes. AIPlaysAll needs this to write the card."),
                 T("Windows asks to check and repair bootfs, or to format a drive: click Continue without checking, or Cancel. The card is written anew anyway."),
-                T("When the card is ready, Claude GG ejects it. Put it in the Pi, plug in the phone and switch the Pi on: it sets itself up in 10 to 15 minutes."),
+                T("When the card is ready, AIPlaysAll ejects it. Put it in the Pi, plug in the phone and switch the Pi on: it sets itself up in 10 to 15 minutes."),
                 T("On the phone: 'Allow USB debugging?' comes up. Tick 'Always allow from this computer' and tap Allow."),
             };
         double y = top + 40;
@@ -10186,7 +10186,7 @@ public:
         draw_stepper(painter, states, prog(t, in.head - 0.05, in.head + 0.7));
         const QString heading = T("Connect the Raspberry Pi");
         draw_heading(painter, heading, 140, 150, 72, prog(t, in.head, in.head + 0.9), 1.0, 1640);
-        const QString sub = T("The phone is plugged into a Raspberry Pi that runs the Claude GG agent. Claude GG sees the screen of the phone and taps it through the Pi.");
+        const QString sub = T("The phone is plugged into a Raspberry Pi that runs the AIPlaysAll agent. AIPlaysAll sees the screen of the phone and taps it through the Pi.");
         const double sub_y = 150 + heading_height(heading, 72, 1640) + 18;
         draw_sub(painter, sub, 140, sub_y, prog(t, in.sub, in.sub + 0.8), 1.0, 30, 1640);
         const double top = sub_y + sub_height(sub, 30, 1640) + 34;
@@ -10212,7 +10212,7 @@ public:
         const bool can_test = canvas.request().mobile_check && m_stage != 1 && !m_host->text().trimmed().isEmpty();
         const QString test_text = m_stage == 1 ? T("Testing...") : T("Test the connection");
         const double test_width = draw_button(canvas, painter, "pi-test", test_text, 140, top + 348, ButtonKind::SECONDARY, shown, can_test);
-        //  No Raspberry Pi set up yet: Claude GG prepares its SD card (ClaudeGG_PiCard).
+        //  No Raspberry Pi set up yet: AIPlaysAll prepares its SD card (ClaudeGG_PiCard).
         draw_button(canvas, painter, "pi-card", T("No Pi yet? Prepare an SD card..."), 140, top + 424, ButtonKind::LINK, shown, m_stage != 1);
         if (m_stage != 0){
             //  What the test says is made of the answer of the Pi: not translated.
@@ -10434,7 +10434,7 @@ private:
         draw_text(painter, T("Get the token from the Pi"), left, box.top() + 20, ui_font(28, 700), with_alpha(ORANGE, shown));
         const QFont font = ui_font(22, 500);
         double y = box.top() + 70;
-        for (const QString& one : wrap_text(font, T("Claude GG reads the token on the Pi over SSH. Type the user and the password of the Pi: the ones of the SD card."), width)){
+        for (const QString& one : wrap_text(font, T("AIPlaysAll reads the token on the Pi over SSH. Type the user and the password of the Pi: the ones of the SD card."), width)){
             draw_text(painter, one, left, y, font, white(0.75 * shown));
             y += 22 * 1.35;
         }
@@ -10534,13 +10534,13 @@ private:
         };
         static const Step STEPS[4] = {
             {"Plug the phone into the Raspberry Pi with its USB cable. On the phone, turn on Developer options and USB debugging, and allow the Pi when the phone asks.", nullptr},
-            {"On the Raspberry Pi, open a terminal and download Claude GG:", "git clone --depth 1 https://github.com/MajorLOL/ClaudeGG"},
+            {"On the Raspberry Pi, open a terminal and download AIPlaysAll:", "git clone --depth 1 https://github.com/MajorLOL/ClaudeGG"},
             {"Then install the agent (as yourself, not with sudo):", "bash ClaudeGG/Mobile/agent/install-agent.sh"},
             {"It prints the address and the token. Type them here and test the connection.", nullptr},
         };
-        //  The SD card was prepared by Claude GG: the Pi installs itself, nothing is typed on it.
+        //  The SD card was prepared by AIPlaysAll: the Pi installs itself, nothing is typed on it.
         static const Step CARD_STEPS[4] = {
-            {"Put the SD card in the Raspberry Pi and switch it on. The first time, it installs Claude GG and the agent by itself: this takes 10 to 15 minutes.", nullptr},
+            {"Put the SD card in the Raspberry Pi and switch it on. The first time, it installs AIPlaysAll and the agent by itself: this takes 10 to 15 minutes.", nullptr},
             {"Plug the phone into the Raspberry Pi with its USB cable. On the phone, turn on Developer options and USB debugging, and allow the Pi when the phone asks.", nullptr},
             {"The address and the token are filled in already. Test the connection when the 15 minutes are over.", nullptr},
             {"No answer? Put the SD card in this computer: the file claudegg/install.log on it says how far the Pi got.", nullptr},
@@ -10934,11 +10934,11 @@ struct NetSpec{
 const NetSpec& net_spec(const QString& console){
     static const NetSpec WIIU{
         "Connect the Wii U",
-        "A Raspberry Pi with a 5 GHz Wi-Fi adapter becomes the Wii U's GamePad. Claude GG sees the GamePad's screen and presses its buttons through the Pi. The Wii U needs no modification.",
+        "A Raspberry Pi with a 5 GHz Wi-Fi adapter becomes the Wii U's GamePad. AIPlaysAll sees the GamePad's screen and presses its buttons through the Pi. The Wii U needs no modification.",
         "Address of the Raspberry Pi", "192.168.1.60",
         "On the Raspberry Pi",
         {
-            {"On a Raspberry Pi 4 or 5 with a 5 GHz USB Wi-Fi adapter from Vanilla's list, download Claude GG and install the bridge as WiiU/vanilla-bridge/README.md says:", "git clone --depth 1 https://github.com/MajorLOL/ClaudeGG"},
+            {"On a Raspberry Pi 4 or 5 with a 5 GHz USB Wi-Fi adapter from Vanilla's list, download AIPlaysAll and install the bridge as WiiU/vanilla-bridge/README.md says:", "git clone --depth 1 https://github.com/MajorLOL/ClaudeGG"},
             {"Start vanilla-pipe on the adapter (often wlan1) and leave it open:", "sudo vanilla-pipe -local wlan1"},
             {"In a second terminal, start the bridge (USA or JPN for a console from there):", "./bridge-build/claudegg-wiiu-bridge --region EUR"},
             {"Type the address of the Pi here and test the connection. Then run Connect the GamePad and press SYNC on the Wii U.", nullptr},
@@ -10954,7 +10954,7 @@ const NetSpec& net_spec(const QString& console){
         {
             {"The Vita needs HENkaku Enso and taiHEN. vita-agent-bridge was made on a Vita 2000 with firmware 3.65.", nullptr},
             {"Install vita-agent-bridge as its page says: its files in ur0:data/vita-agent-bridge/ and its plugin under *KERNEL in ur0:tai/config.txt. Restart the Vita.", nullptr},
-            {"Copy the 64 characters of ur0:data/vita-agent-bridge/token.txt into the field Token. Claude GG keeps it in the file .vita-agent-token in your home folder.", nullptr},
+            {"Copy the 64 characters of ur0:data/vita-agent-bridge/token.txt into the field Token. AIPlaysAll keeps it in the file .vita-agent-token in your home folder.", nullptr},
             {"Settings, Network, Wi-Fi Settings on the Vita shows its address. Type it here and test the connection. Keep the Vita awake.", nullptr},
         },
         "Keep the Vita awake and close to the router. A press is a short message; each picture takes about a quarter of a second.",
@@ -10962,14 +10962,14 @@ const NetSpec& net_spec(const QString& console){
     };
     static const NetSpec N3DS{
         "Connect the 3DS",
-        "Luma3DS takes the buttons over Wi-Fi (InputRedirection) and NTR-HR sends both screens. Claude GG speaks both itself: no board, no capture card and no other viewer.",
+        "Luma3DS takes the buttons over Wi-Fi (InputRedirection) and NTR-HR sends both screens. AIPlaysAll speaks both itself: no board, no capture card and no other viewer.",
         "Address of the 3DS", "192.168.1.70",
         "On the 3DS",
         {
             {"The 3DS needs Luma3DS. A New 3DS or New 2DS is best: NTR-HR gives an older one only a few pictures a second.", nullptr},
             {"Open the Rosalina menu (L, DOWN and SELECT together), turn on InputRedirection under Misc. settings and note the address it shows.", nullptr},
             {"Start NTR-HR with BootNTR Selector. After a restart of the 3DS, do this again.", nullptr},
-            {"Type the address here (numbers, like 192.168.1.70) and test the connection. When Windows asks, allow Claude GG on the network: the pictures come in on UDP port 8001.", nullptr},
+            {"Type the address here (numbers, like 192.168.1.70) and test the connection. When Windows asks, allow AIPlaysAll on the network: the pictures come in on UDP port 8001.", nullptr},
         },
         "A New 3DS or New 2DS near the router. A press takes a few milliseconds; a New 3DS sends 40 to 60 pictures a second.",
         false,
@@ -10978,11 +10978,11 @@ const NetSpec& net_spec(const QString& console){
     //  buttons over Wi-Fi. Picked on the page of the boards of the Switch.
     static const NetSpec SYSBOT{
         "Connect a modded Switch",
-        "A Switch with custom firmware runs sys-botbase 3: it takes the buttons over Wi-Fi, so no board is needed. Later Claude GG can also read the game's memory through it (for example for RNG); that is not built yet.",
+        "A Switch with custom firmware runs sys-botbase 3: it takes the buttons over Wi-Fi, so no board is needed. Later AIPlaysAll can also read the game's memory through it (for example for RNG); that is not built yet.",
         "Address of the Switch, with :6000", "192.168.1.90:6000",
         "On the Switch",
         {
-            {"This needs a Switch that runs custom firmware (Atmosphere). Claude GG does not do the modding: follow Atmosphere's own documentation.", nullptr},
+            {"This needs a Switch that runs custom firmware (Atmosphere). AIPlaysAll does not do the modding: follow Atmosphere's own documentation.", nullptr},
             {"Install sys-botbase 3 as the Setup Guide of Pokemon Automation says, and restart the Switch.", nullptr},
             {"System Settings, Internet on the Switch shows its address. Type it here with :6000 at the end and test the connection.", nullptr},
             {"In a program, pick TCP: sys-botbase in the first dropdown and type the same address. The picture still comes through the capture card.", nullptr},
@@ -11387,12 +11387,12 @@ const std::vector<OtherRoute>& other_routes(){
     static const std::vector<OtherRoute> ROUTES{
         {
             "Titan Two",
-            "A bought adapter for every console that passes a real controller's check. It has no interface that a program on the computer can drive, so Claude GG cannot work it yet.",
+            "A bought adapter for every console that passes a real controller's check. It has no interface that a program on the computer can drive, so AIPlaysAll cannot work it yet.",
             "PS4, PS5, Xbox One and Series: the direct tiles with a Brook Wingman, or Remote Play.",
         },
         {
             "TAStm32",
-            "A board that plays a recorded input file into a retro console, frame by frame, over its own wired controller port. It replays; it does not take live commands from Claude GG yet.",
+            "A board that plays a recorded input file into a retro console, frame by frame, over its own wired controller port. It replays; it does not take live commands from AIPlaysAll yet.",
             "Retro consoles: the tile Retro consoles, through BlueRetro.",
         },
         {
@@ -11407,7 +11407,7 @@ const std::vector<OtherRoute>& other_routes(){
         },
         {
             "Joypad OS",
-            "Open firmware for a wired adapter in a retro console's controller port: quicker than Bluetooth. Claude GG has no firmware for it yet.",
+            "Open firmware for a wired adapter in a retro console's controller port: quicker than Bluetooth. AIPlaysAll has no firmware for it yet.",
             "Retro consoles: the tile Retro consoles, through BlueRetro.",
         },
     };
@@ -11433,7 +11433,7 @@ public:
         draw_stepper(painter, states, prog(t, in.head - 0.05, in.head + 0.7));
         const QString heading = T("Other controllers");
         draw_heading(painter, heading, 140, 130, 64, prog(t, in.head, in.head + 0.9), 1.0, 1640);
-        const QString sub = T("People ask about these. Claude GG cannot work them yet: here is what each one is, and what to use today.");
+        const QString sub = T("People ask about these. AIPlaysAll cannot work them yet: here is what each one is, and what to use today.");
         const double sub_y = 130 + heading_height(heading, 64, 1640) + 12;
         draw_sub(painter, sub, 140, sub_y, prog(t, in.sub, in.sub + 0.8), 1.0, 28, 1640);
         const double shown = eo(prog(t, in.bar, in.bar + 0.7));
@@ -12096,7 +12096,7 @@ Canvas::Canvas(const SetupRequest& request, bool test_mode, QWidget* parent, App
     if (parent == nullptr && !m_request.overview){
         mark_instance_window(this);
     }
-    setWindowTitle(m_request.overview ? "Claude GG - Installations" : "Claude GG");
+    setWindowTitle(m_request.overview ? "AIPlaysAll - Installations" : "AIPlaysAll");
     m_app_folder = QCoreApplication::applicationDirPath();
     setMouseTracking(true);
     setFocusPolicy(Qt::StrongFocus);
@@ -12870,7 +12870,7 @@ void Canvas::paint_background(QPainter& painter){
     }
 }
 
-//  Claude GG's own background: the picture of the film, slowly moving.
+//  AIPlaysAll's own background: the picture of the film, slowly moving.
 void Canvas::paint_own_background(QPainter& painter, double fade){
     const double w = width();
     const double h = height();
@@ -16810,7 +16810,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         with_programs.games = test_games();
         with_programs.programs = test_programs();
         with_programs.log_poll = log.source();
-        with_programs.build = "ClaudeGG test build";
+        with_programs.build = "AIPlaysAll test build";
         Canvas programs_canvas(with_programs, true);
         programs_canvas.resize(1920, 1080);
         programs_canvas.set_app_folder(app);
@@ -16912,7 +16912,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         //  Copy for Claude: the whole story in one text.
         programs_canvas.click("copy-claude");
         const QString report = programs_canvas.copied();
-        checker.check(report.contains("# Claude GG debug report") && report.contains("Build: ClaudeGG test build"), "Copy for Claude starts with what it is, and the build");
+        checker.check(report.contains("# AIPlaysAll debug report") && report.contains("Build: AIPlaysAll test build"), "Copy for Claude starts with what it is, and the build");
         checker.check(report.contains("Program: Turbo A") && report.contains("Game: Nintendo Switch"), "it says which program was picked");
         checker.check(report.contains("Video: USB3 Video") && report.contains("Audio: USB3 Audio") && report.contains("Board: COM4"), "it says what the checks saw");
         checker.check(report.contains("ERROR Video: black frame, signal lost?") && report.contains("WARN Board: no answer after 1.2 s"), "it has the lines of the log, with their levels");
@@ -17354,7 +17354,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         SetupRequest request_app;
         request_app.games = test_games();
         request_app.programs = test_programs();
-        request_app.build = "ClaudeGG test build";
+        request_app.build = "AIPlaysAll test build";
         Canvas window_screen(request_app, true, nullptr, &actions);
         screen = &window_screen;
         window_screen.resize(1920, 1080);

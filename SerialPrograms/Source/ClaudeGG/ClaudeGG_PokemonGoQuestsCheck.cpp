@@ -1,6 +1,6 @@
-/*  Claude GG Pokemon GO Quests Check (the quests of the GO Pass, played on the stories of the Python code)
+/*  AIPlaysAll Pokemon GO Quests Check (the quests of the GO Pass, played on the stories of the Python code)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  The file of Mobile/tools/make_quests_golden.py holds little stories of what gamebot.py does with the quests: the check whether the quest button is gold,
