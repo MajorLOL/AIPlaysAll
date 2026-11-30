@@ -939,6 +939,77 @@ class ScrcpyTest(unittest.TestCase):
                 agent.main(["--video-source", "scrcpy", "--token-file", os.devnull])
 
 
+class AudioTest(unittest.TestCase):
+    """The sound of the phone (/v1/audio): scrcpy's server with sound only, through this agent as its relay (here a
+    made-up relay that writes bytes)."""
+
+    def setUp(self):
+        self.agent = Running()
+        self.addCleanup(self.agent.close)
+
+    def relay(self, script):
+        self.agent.phone.audio = agent.AudioRelay(self.agent.phone.adb, command=[sys.executable, "-c", script])
+
+    def listen(self):
+        connection = http.client.HTTPConnection("127.0.0.1", self.agent.port, timeout=15)
+        connection.request("GET", "/v1/audio", headers={"Authorization": "Bearer " + self.agent.token})
+        response = connection.getresponse()
+        self.addCleanup(connection.close)
+        self.addCleanup(response.close)
+        return response
+
+    def test_the_server_gets_the_sound_only_as_raw_pcm(self):
+        args = agent.scrcpy_server_args("3.3.3", 0x1234abcd, 1760, 10, audio=True)
+        for wanted in ("video=false", "audio=true", "audio_codec=raw", "control=false", "tunnel_forward=true"):
+            self.assertIn(wanted, args)
+        self.assertNotIn("video_codec=h264", args)
+        self.assertGreater(args.index("send_dummy_byte=true"), args.index("raw_stream=true"))
+
+    def test_the_relay_is_this_agent_with_the_sound(self):
+        relay = agent.AudioRelay(agent.Adb(["adb", "-H", "pi"], serial="R5"), ("/tmp/server", "3.3.3")).command_line()
+        self.assertIn("--scrcpy-relay", relay)
+        self.assertIn("--relay-audio", relay)
+        self.assertEqual(relay[relay.index("--scrcpy-version") + 1], "3.3.3")
+        self.assertEqual(relay[relay.index("--serial") + 1], "R5")
+
+    def test_the_sound_is_passed_on_as_it_comes(self):
+        self.relay("import sys, time\nfor i in range(5):\n    sys.stdout.buffer.write(bytes([i]) * 4000); sys.stdout.flush(); time.sleep(0.05)\n")
+        response = self.listen()
+        self.assertEqual(response.status, 200)
+        self.assertEqual(response.getheader("X-Audio-Format"), agent.AUDIO_FORMAT)
+        data = response.read()
+        self.assertEqual(data, b"".join(bytes([i]) * 4000 for i in range(5)))
+
+    def test_without_the_server_there_is_no_sound(self):
+        self.agent.phone.audio = agent.AudioRelay(self.agent.phone.adb)
+        status, body, _ = self.agent.ask("GET", "/v1/audio")
+        self.assertEqual(status, 501)
+        self.assertIn("install-agent.sh", json.loads(body)["error"])
+        self.assertFalse(json.loads(self.agent.ask("GET", "/v1/info")[1])["audio"])
+
+    def test_what_went_wrong_is_told(self):
+        self.relay("import sys\nsys.stderr.write('the sound of a phone needs Android 11 or newer')\nsys.exit(1)\n")
+        status, body, _ = self.agent.ask("GET", "/v1/audio")
+        self.assertEqual(status, 502)
+        self.assertIn("Android 11", json.loads(body)["error"])
+
+    def test_the_sound_needs_the_token(self):
+        self.relay("import sys\nsys.stdout.buffer.write(b'x')\n")
+        self.assertEqual(self.agent.ask("GET", "/v1/audio", token=None)[0], 401)
+
+    def test_a_new_listener_ends_the_one_before(self):
+        self.relay("import sys, time\nwhile True:\n    sys.stdout.buffer.write(b'ab' * 100); sys.stdout.flush(); time.sleep(0.05)\n")
+        first = self.listen()
+        self.assertEqual(first.status, 200)
+        self.assertTrue(first.read(200))
+        second = self.listen()
+        self.assertEqual(second.status, 200)
+        self.assertTrue(second.read(200))
+        #  The first one ends: what is left of it is read to its end.
+        first.read()
+        self.assertTrue(json.loads(self.agent.ask("GET", "/v1/info")[1])["audio"])
+
+
 class BotTest(unittest.TestCase):
     """The Pokemon GO bot: what the agent says of it, and how it starts and stops it (with a systemctl that is not one)."""
 
