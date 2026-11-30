@@ -1,0 +1,1368 @@
+/*  ClaudeGG Discord
+ *
+ *  Part of ClaudeGG, which is based on Pokemon Automation
+ *  (https://github.com/PokemonAutomation/).
+ *
+ */
+
+#include <algorithm>
+#include <atomic>
+#include <functional>
+#include <initializer_list>
+#include <memory>
+#include <set>
+#include <QApplication>
+#include <QClipboard>
+#include <QCoreApplication>
+#include <QDateTime>
+#include <QDir>
+#include <QFileInfo>
+#include <QFontDatabase>
+#include <QHBoxLayout>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QLabel>
+#include <QLocalSocket>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QPointer>
+#include <QPushButton>
+#include <QScrollArea>
+#include <QScrollBar>
+#include <QTabWidget>
+#include <QTextEdit>
+#include <QTimer>
+#include <QUrl>
+#include <QUrlQuery>
+#include <QVBoxLayout>
+#include "Common/Cpp/Color.h"
+#include "Common/Cpp/Json/JsonArray.h"
+#include "Common/Cpp/Json/JsonObject.h"
+#include "Common/Cpp/Json/JsonValue.h"
+#include "Common/Qt/Options/ConfigWidget.h"
+#include "CommonFramework/GlobalAutoPaths.h"
+#include "CommonFramework/Globals.h"
+#include "CommonFramework/GlobalSettingsPanel.h"
+#include "CommonFramework/PersistentSettings.h"
+#include "CommonFramework/Logging/Logger.h"
+#include "CommonFramework/Notifications/EventNotificationOption.h"
+#include "Integrations/DiscordSettingsOption.h"
+#include "Integrations/DiscordWebhook.h"
+#include "Integrations/ProgramTracker.h"
+#include "ClaudeGG_Instances.h"
+#include "ClaudeGG_Language.h"
+#include "ClaudeGG_Obs.h"
+#include "ClaudeGG_TwitchStream.h"
+#include "ClaudeGG_Discord.h"
+
+namespace PokemonAutomation{
+namespace ClaudeGG{
+namespace Discord{
+
+
+const char* const PA_APPLICATION_ID = "1406867596585865326";
+const char* const LOGO_URL = "https://raw.githubusercontent.com/MajorLOL/ClaudeGG/main/IconResource/claudegg.png";
+
+
+namespace{
+
+const char* const SETTINGS_FILE = "AIPlaysAll-Discord.json";
+const char* const GITHUB_URL = "https://github.com/MajorLOL/ClaudeGG";
+const char* const WEBHOOK_HELP_URL = "https://support.discord.com/hc/en-us/articles/228383668-Intro-to-Webhooks";
+const char* const DEVELOPER_PORTAL_URL = "https://discord.com/developers/applications";
+
+//  Discord takes 5 changes of the status in 20 seconds: one each 15
+//  seconds at most, and only when something changed.
+const int PRESENCE_TICK_MS = 15000;
+const int STREAM_WATCH_MS = 3000;
+//  After every pipe was tried: wait this long for the next round.
+const int64_t RETRY_MS = 30000;
+//  After Discord said no (a wrong application ID): longer.
+const int64_t REFUSED_RETRY_MS = 120000;
+//  A frame longer than this is not one of Discord's.
+const uint32_t MAX_FRAME = 1024 * 1024;
+const int PIPES = 10;
+
+//  Colors of the messages, as the programs' notifications have them.
+const uint32_t COLOR_LIVE = 0xe91e63;
+const uint32_t COLOR_ENDED = 0x95a5a6;
+const uint32_t COLOR_DONE = 0x2ecc71;
+const uint32_t COLOR_FAILED = 0xe67e22;
+const uint32_t COLOR_TEST = 0x5865f2;
+
+Twitch::DebugLog& debug_log(){
+    static Twitch::DebugLog log;
+    return log;
+}
+void note(const std::string& text, bool problem = false){
+    debug_log().add(text, problem);
+}
+
+int64_t now_ms(){
+    return QDateTime::currentMSecsSinceEpoch();
+}
+
+QString settings_file(){
+    return QString::fromStdString(SETTINGS_PATH()) + SETTINGS_FILE;
+}
+
+//  Discord takes 2 to 128 characters for a line of the status.
+QString fit(QString text, int most = 128){
+    text = text.simplified();
+    if (text.size() > most){
+        text = text.left(most - 1).trimmed() + QChar(0x2026);
+    }
+    while (!text.isEmpty() && text.size() < 2){
+        text += ' ';
+    }
+    return text;
+}
+
+std::string duration_text(int64_t ms){
+    return Obs::duration_text(ms).toStdString();
+}
+
+QString twitch_channel(){
+    return QString::fromStdString((std::string)Twitch::global_twitch_settings().CHANNEL).trimmed().toLower().remove('#');
+}
+
+//  The embed of a message: the title, the fields and "Powered By".
+JsonObject make_embed(
+    const std::string& title, uint32_t color,
+    const std::vector<std::pair<std::string, std::string>>& fields
+){
+    JsonObject embed;
+    embed["title"] = title;
+    embed["color"] = (int)(color & 0xffffff);
+    JsonArray list;
+    for (const auto& item : fields){
+        if (item.first.empty() || item.second.empty()){
+            continue;
+        }
+        JsonObject field;
+        field["name"] = item.first;
+        //  Discord takes at most 1024 characters in a field.
+        field["value"] = item.second.size() > 1000 ? item.second.substr(0, 1000) + "..." : item.second;
+        list.push_back(std::move(field));
+    }
+    JsonObject credits;
+    credits["name"] = "Powered By:";
+    credits["value"] = PROGRAM_NAME + " build " + PROGRAM_BUILD + ", on " + UPSTREAM_PROGRAM_NAME + " " +
+        PROGRAM_VERSION + " ([GitHub](" + PROJECT_HOME_URL + "))";
+    list.push_back(std::move(credits));
+    embed["fields"] = std::move(list);
+    return embed;
+}
+
+//  The webhooks that take a message with these tags.
+size_t matching_webhooks(const std::vector<std::string>& tags){
+    Integration::DiscordSettingsOption& settings = GlobalSettings::instance().DISCORD;
+    if (!settings.webhooks.enabled()){
+        return 0;
+    }
+    std::set<std::string> wanted;
+    for (const std::string& tag : tags){
+        wanted.insert(QString::fromStdString(tag).toLower().toStdString());
+    }
+    size_t count = 0;
+    for (const auto& url : settings.webhooks.urls.copy_snapshot()){
+        if (!url->enabled || ((std::string)url->url).empty()){
+            continue;
+        }
+        for (const std::string& tag : EventNotificationOption::parse_tags(url->tags_text)){
+            if (wanted.count(QString::fromStdString(tag).toLower().toStdString())){
+                count++;
+                break;
+            }
+        }
+    }
+    return count;
+}
+
+std::atomic<int> g_detours_this_stream(0);
+
+}
+
+
+
+//  ---------------------------------------------------------------------
+//  The settings
+//  ---------------------------------------------------------------------
+
+PresenceOption::PresenceOption()
+    : GroupOption("Discord status", LockMode::UNLOCK_WHILE_RUNNING)
+    , ON(
+        "<b>Show in Discord what AIPlaysAll does:</b><br>Under your name in Discord: the program that runs, "
+        "how it goes and its counters (the shinies too), and the stream while it is live. The Discord app "
+        "must be open on this computer.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        false
+    )
+    , APPLICATION_ID(
+        false,
+        "<b>Discord application ID:</b><br>Empty: Pok\u00e9mon Automation's application, so the status says "
+        "\"Playing Pok\u00e9mon Automation\". With an application of your own (the steps are below), it says "
+        "its name, such as AIPlaysAll, with AIPlaysAll's logo.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        "",
+        "1234567890123456789"
+    )
+    , STATS(
+        "<b>Counters in the status:</b><br>What the program counts (encounters, shinies, raids) after how it goes.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        true
+    )
+    , BUTTONS(
+        "<b>Buttons in the status:</b><br>AIPlaysAll on GitHub, and Watch on Twitch while the stream is live.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        true
+    )
+{
+    PA_ADD_OPTION(ON);
+    PA_ADD_OPTION(APPLICATION_ID);
+    PA_ADD_OPTION(STATS);
+    PA_ADD_OPTION(BUTTONS);
+}
+
+MessagesOption::MessagesOption()
+    : GroupOption("AIPlaysAll's own messages", LockMode::UNLOCK_WHILE_RUNNING)
+    , TEXT(
+        "The programs send their own messages (a shiny, the program is done, an error) with their option "
+        "Discord Notifications. AIPlaysAll adds these:"
+    )
+    , STREAM(
+        "<b>The stream went live, and ended:</b><br>With the channel, the scene and how long it was live. "
+        "Tags: Stream, Notifs. Pings when the webhook allows it.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        true
+    )
+    , DETOURS(
+        "<b>Each detour of the chat (Claude Plays):</b><br>What the chat chose, who proposed it, the votes, "
+        "and whether Claude made it in time. Tags: ClaudePlays, Notifs.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        true
+    )
+{
+    PA_ADD_STATIC(TEXT);
+    PA_ADD_OPTION(STREAM);
+    PA_ADD_OPTION(DETOURS);
+}
+
+DiscordOption::DiscordOption()
+    : GroupOption("Discord", LockMode::UNLOCK_WHILE_RUNNING)
+{
+    PA_ADD_OPTION(PRESENCE);
+    PA_ADD_OPTION(MESSAGES);
+}
+
+DiscordOption& discord_settings(){
+    static DiscordOption* settings = []{
+        DiscordOption* option = new DiscordOption();
+        try{
+            if (QFileInfo::exists(settings_file())){
+                option->load_json(load_json_file(settings_file().toStdString()));
+            }
+        }catch (...){
+            global_logger_tagged().log("Discord: its settings could not be read; the standard ones are used.", COLOR_ORANGE);
+        }
+        return option;
+    }();
+    return *settings;
+}
+
+void save_discord_settings(){
+    try{
+        QDir().mkpath(QString::fromStdString(SETTINGS_PATH()));
+        discord_settings().to_json().dump(settings_file().toStdString());
+    }catch (...){
+        global_logger_tagged().log("Discord: its settings could not be written.", COLOR_RED);
+    }
+}
+
+
+
+//  ---------------------------------------------------------------------
+//  The frames of the local connection
+//  ---------------------------------------------------------------------
+
+QByteArray ipc_frame(Op op, const QByteArray& json){
+    QByteArray out;
+    out.reserve(8 + json.size());
+    const auto put = [&out](uint32_t value){
+        for (int c = 0; c < 4; c++){
+            out.append((char)((value >> (8 * c)) & 0xff));
+        }
+    };
+    put((uint32_t)op);
+    put((uint32_t)json.size());
+    out.append(json);
+    return out;
+}
+
+bool read_ipc_frame(const QByteArray& buffer, Op& op, QByteArray& json, int& used, bool& broken){
+    broken = false;
+    if (buffer.size() < 8){
+        return false;
+    }
+    const auto get = [&buffer](int at){
+        uint32_t value = 0;
+        for (int c = 0; c < 4; c++){
+            value |= (uint32_t)(uint8_t)buffer[at + c] << (8 * c);
+        }
+        return value;
+    };
+    const uint32_t code = get(0);
+    const uint32_t length = get(4);
+    if (code > (uint32_t)Op::PONG || length > MAX_FRAME){
+        broken = true;
+        return false;
+    }
+    if ((uint64_t)buffer.size() < 8 + (uint64_t)length){
+        return false;
+    }
+    op = (Op)code;
+    json = buffer.mid(8, (int)length);
+    used = 8 + (int)length;
+    return true;
+}
+
+QJsonObject presence_activity(const PresenceInput& input){
+    QJsonObject activity;
+    activity["type"] = 0;   //  "Playing"
+
+    QString details;
+    QString state;
+    if (input.program.isEmpty()){
+        details = "In the menu";
+        state = input.live ? "Live on Twitch" : "Idle";
+    }else{
+        details = input.program;
+        state = input.running ? "Running" : input.stopping ? "Stopping" : "Stopped";
+        if (input.live){
+            state += " \u00b7 live on Twitch";
+        }
+        QString stats = input.stats;
+        stats.replace("\r\n", " \u00b7 ").replace('\n', QString(" \u00b7 "));
+        stats = stats.simplified();
+        if (input.stats_on && !stats.isEmpty()){
+            state += " \u00b7 " + stats;
+        }
+    }
+    activity["details"] = fit(details);
+    activity["state"] = fit(state);
+    if (input.since > 0){
+        QJsonObject timestamps;
+        timestamps["start"] = (qint64)input.since;
+        activity["timestamps"] = timestamps;
+    }
+
+    QJsonObject assets;
+    if (input.pa_application){
+        //  The pictures of Pokemon Automation's application.
+        assets["large_image"] = "rotom";
+        assets["large_text"] = "AIPlaysAll, on Pokemon Automation";
+        if (input.program.isEmpty()){
+            assets["small_image"] = "idle";
+            assets["small_text"] = "Idle";
+        }else if (input.running){
+            assets["small_image"] = "running";
+            assets["small_text"] = "Running";
+        }else{
+            assets["small_image"] = "stopped";
+            assets["small_text"] = "Stopped";
+        }
+    }else{
+        assets["large_image"] = LOGO_URL;
+        assets["large_text"] = "AIPlaysAll";
+    }
+    activity["assets"] = assets;
+
+    if (input.buttons_on){
+        QJsonArray buttons;
+        QJsonObject github;
+        github["label"] = "AIPlaysAll on GitHub";
+        github["url"] = GITHUB_URL;
+        buttons.append(github);
+        if (input.live && !input.channel.isEmpty()){
+            QJsonObject twitch;
+            twitch["label"] = "Watch on Twitch";
+            twitch["url"] = "https://www.twitch.tv/" + QString::fromLatin1(QUrl::toPercentEncoding(input.channel));
+            buttons.append(twitch);
+        }
+        activity["buttons"] = buttons;
+    }
+    return activity;
+}
+
+
+
+//  ---------------------------------------------------------------------
+//  The status: the local connection to the Discord app
+//  ---------------------------------------------------------------------
+
+namespace{
+
+enum class Link{
+    OFF,            //  switched off
+    NO_DISCORD,     //  no Discord app answers on this computer
+    CONNECTING,
+    READY,
+    REFUSED,        //  Discord closed the connection (a wrong application ID)
+};
+
+QString pipe_name(int index){
+#ifdef _WIN32
+    //  \\.\pipe\discord-ipc-N: Qt adds the start.
+    return "discord-ipc-" + QString::number(index);
+#else
+    QString folder;
+    for (const char* name : {"XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP"}){
+        folder = qEnvironmentVariable(name);
+        if (!folder.isEmpty()){
+            break;
+        }
+    }
+    if (folder.isEmpty()){
+        folder = "/tmp";
+    }
+    return folder + "/discord-ipc-" + QString::number(index);
+#endif
+}
+
+class Presence : public QObject{
+public:
+    explicit Presence(QObject* parent)
+        : QObject(parent)
+        , m_socket(new QLocalSocket(this))
+        , m_timer(new QTimer(this))
+        , m_watch(new QTimer(this))
+        , m_started(QDateTime::currentSecsSinceEpoch())
+    {
+        connect(m_socket, &QLocalSocket::connected, this, [this]{ on_connected(); });
+        connect(m_socket, &QLocalSocket::readyRead, this, [this]{ on_read(); });
+        connect(m_socket, &QLocalSocket::disconnected, this, [this]{ on_disconnected(); });
+        connect(m_socket, &QLocalSocket::errorOccurred, this, [this](QLocalSocket::LocalSocketError){ on_error(); });
+        m_timer->setInterval(PRESENCE_TICK_MS);
+        connect(m_timer, &QTimer::timeout, this, [this]{ tick(); });
+        m_timer->start();
+        m_watch->setInterval(STREAM_WATCH_MS);
+        connect(m_watch, &QTimer::timeout, this, [this]{ watch_stream(); });
+        m_watch->start();
+        QTimer::singleShot(2000, this, [this]{ tick(); });
+    }
+
+    //  The settings changed (the panel was put away), or "Connect again".
+    void again(){
+        drop();
+        m_next_try = 0;
+        m_pipe = 0;
+        tick();
+    }
+
+    QString status_text() const{
+        switch (m_link){
+        case Link::OFF:
+            return tr_ui("The status is off.");
+        case Link::NO_DISCORD:
+            return tr_ui("The Discord app does not answer on this computer. Is it open?");
+        case Link::CONNECTING:
+            return tr_ui("Connecting to the Discord app...");
+        case Link::READY:
+            return m_user.isEmpty() ? tr_ui("Connected to Discord.") : tr_ui("Connected to Discord as %1.").arg(m_user);
+        case Link::REFUSED:
+            return tr_ui("Discord refused the connection: %1").arg(m_refusal);
+        }
+        return QString();
+    }
+    //  What the status shows now (in English, as Discord shows it).
+    QString preview() const{
+        return m_preview;
+    }
+
+private:
+    QString application_id() const{
+        const QString own = QString::fromStdString((std::string)discord_settings().PRESENCE.APPLICATION_ID).trimmed();
+        return own.isEmpty() ? QString(PA_APPLICATION_ID) : own;
+    }
+
+    void tick(){
+        const PresenceOption& options = discord_settings().PRESENCE;
+        if (!options.ON){
+            if (m_link == Link::READY){
+                send_activity(QJsonObject(), true);
+                m_socket->flush();
+            }
+            drop();
+            m_link = Link::OFF;
+            m_preview.clear();
+            return;
+        }
+        if (m_socket->state() != QLocalSocket::UnconnectedState && m_app != application_id()){
+            note("Discord: the application ID changed; connecting again.");
+            drop();
+        }
+        if (m_socket->state() == QLocalSocket::UnconnectedState){
+            if (now_ms() >= m_next_try){
+                connect_next();
+            }
+            return;
+        }
+        if (m_link == Link::READY){
+            update();
+        }
+    }
+
+    void connect_next(){
+        if (m_link != Link::REFUSED && m_link != Link::NO_DISCORD){
+            m_link = Link::CONNECTING;
+        }
+        m_app = application_id();
+        m_buffer.clear();
+        m_socket->connectToServer(pipe_name(m_pipe));
+    }
+
+    void on_connected(){
+        m_link = Link::CONNECTING;
+        QJsonObject hello;
+        hello["v"] = 1;
+        hello["client_id"] = m_app;
+        m_socket->write(ipc_frame(Op::HANDSHAKE, QJsonDocument(hello).toJson(QJsonDocument::Compact)));
+        note("Discord: the app answers on " + pipe_name(m_pipe).toStdString() + "; logging in with application " + m_app.toStdString() + ".");
+    }
+
+    void on_error(){
+        if (m_link == Link::READY || m_socket->state() == QLocalSocket::ConnectedState){
+            return;     //  on_disconnected() says it
+        }
+        m_pipe++;
+        if (m_pipe < PIPES){
+            QTimer::singleShot(0, this, [this]{
+                if (m_socket->state() == QLocalSocket::UnconnectedState){
+                    connect_next();
+                }
+            });
+            return;
+        }
+        m_pipe = 0;
+        if (m_link != Link::NO_DISCORD && m_link != Link::REFUSED){
+            note("Discord: no Discord app answers on this computer (discord-ipc-0 to 9). Open Discord; AIPlaysAll tries again every 30 seconds.", true);
+            m_link = Link::NO_DISCORD;
+        }
+        if (m_link != Link::REFUSED){
+            m_next_try = now_ms() + RETRY_MS;
+        }
+    }
+
+    void on_disconnected(){
+        if (m_link == Link::READY){
+            note("Discord: the connection to the app ended (Discord was closed?). Trying again in 30 seconds.", true);
+            m_link = Link::NO_DISCORD;
+            m_next_try = now_ms() + RETRY_MS;
+        }
+        m_buffer.clear();
+        m_last_sent.clear();
+    }
+
+    void on_read(){
+        m_buffer += m_socket->readAll();
+        while (true){
+            Op op = Op::FRAME;
+            QByteArray json;
+            int used = 0;
+            bool broken = false;
+            if (!read_ipc_frame(m_buffer, op, json, used, broken)){
+                if (broken){
+                    note("Discord: a frame that cannot be read; connecting again.", true);
+                    drop();
+                }
+                return;
+            }
+            m_buffer.remove(0, used);
+            handle(op, QJsonDocument::fromJson(json).object(), json);
+        }
+    }
+
+    void handle(Op op, const QJsonObject& message, const QByteArray& raw){
+        switch (op){
+        case Op::PING:
+            m_socket->write(ipc_frame(Op::PONG, raw));
+            return;
+        case Op::CLOSE:{
+            const int code = message.value("code").toInt();
+            m_refusal = message.value("message").toString() + " (" + QString::number(code) + ")";
+            note("Discord closed the connection: " + m_refusal.toStdString() +
+                (code == 4000 ? ". Is the application ID right?" : ""), true);
+            m_link = Link::REFUSED;
+            m_next_try = now_ms() + REFUSED_RETRY_MS;
+            m_socket->abort();
+            return;
+        }
+        case Op::FRAME:{
+            const QString event = message.value("evt").toString();
+            if (event == "READY"){
+                const QJsonObject user = message.value("data").toObject().value("user").toObject();
+                m_user = user.value("global_name").toString();
+                if (m_user.isEmpty()){
+                    m_user = user.value("username").toString();
+                }
+                m_link = Link::READY;
+                m_last_sent.clear();
+                note("Discord: connected" + (m_user.isEmpty() ? std::string() : " as " + m_user.toStdString()) + ".");
+                update();
+            }else if (event == "ERROR"){
+                const QJsonObject data = message.value("data").toObject();
+                note("Discord did not take the status: " + data.value("message").toString().toStdString() +
+                    " (" + std::to_string(data.value("code").toInt()) + ").", true);
+            }
+            return;
+        }
+        default:
+            return;
+        }
+    }
+
+    PresenceInput gather() const{
+        const PresenceOption& options = discord_settings().PRESENCE;
+        PresenceInput input;
+        input.pa_application = application_id() == PA_APPLICATION_ID;
+        input.stats_on = options.STATS;
+        input.buttons_on = options.BUTTONS;
+        input.since = m_started;
+
+        const std::map<uint64_t, ProgramTrackingState> programs = ProgramTracker::instance().all_programs();
+        const ProgramTrackingState* shown = nullptr;
+        for (const auto& item : programs){
+            if (shown == nullptr || (item.second.state == ProgramState::RUNNING && shown->state != ProgramState::RUNNING)){
+                shown = &item.second;
+            }
+        }
+        if (shown != nullptr){
+            input.program = QString::fromStdString(shown->program_name);
+            input.running = shown->state == ProgramState::RUNNING;
+            input.stopping = shown->state == ProgramState::STOPPING;
+            input.stats = QString::fromStdString(shown->stats);
+            if (input.running){
+                input.since = std::chrono::duration_cast<std::chrono::seconds>(
+                    shown->last_state_change.time_since_epoch()
+                ).count();
+            }
+        }
+        input.live = stream_live();
+        input.channel = twitch_channel();
+        return input;
+    }
+
+    static bool stream_live(){
+        if (!Obs::obs_settings().CONNECT){
+            return false;
+        }
+        const Obs::State state = Obs::obs().status().state;
+        return state == Obs::State::LIVE || state == Obs::State::RECONNECTING;
+    }
+
+    void update(){
+        const QJsonObject activity = presence_activity(gather());
+        send_activity(activity, false);
+    }
+
+    void send_activity(const QJsonObject& activity, bool clear){
+        const QByteArray body = QJsonDocument(activity).toJson(QJsonDocument::Compact);
+        if (!clear && body == m_last_sent){
+            return;
+        }
+        QJsonObject args;
+        args["pid"] = (qint64)QCoreApplication::applicationPid();
+        if (!clear){
+            args["activity"] = activity;
+        }
+        QJsonObject command;
+        command["cmd"] = "SET_ACTIVITY";
+        command["args"] = args;
+        command["nonce"] = QString::number(++m_nonce);
+        m_socket->write(ipc_frame(Op::FRAME, QJsonDocument(command).toJson(QJsonDocument::Compact)));
+        m_last_sent = clear ? QByteArray() : body;
+        m_preview = clear ? QString() : activity.value("details").toString() + "\n" + activity.value("state").toString();
+    }
+
+    void drop(){
+        m_socket->abort();
+        m_buffer.clear();
+        m_last_sent.clear();
+        if (m_link == Link::READY || m_link == Link::CONNECTING){
+            m_link = Link::OFF;
+        }
+    }
+
+    //  The stream: a message when it goes live and when it ends.
+    void watch_stream(){
+        const bool live = stream_live();
+        if (!m_watching){
+            //  A stream that was already live when AIPlaysAll started is not new.
+            m_watching = true;
+            m_was_live = live;
+            return;
+        }
+        if (live){
+            m_live_ms = Obs::obs().status().live_ms;
+        }
+        if (live == m_was_live){
+            return;
+        }
+        m_was_live = live;
+        if (!discord_settings().MESSAGES.STREAM){
+            return;
+        }
+        const QString channel = twitch_channel();
+        const std::string link = channel.isEmpty()
+            ? std::string()
+            : "[twitch.tv/" + channel.toStdString() + "](https://www.twitch.tv/" + channel.toStdString() + ")";
+        std::string program;
+        for (const auto& item : ProgramTracker::instance().all_programs()){
+            if (item.second.state == ProgramState::RUNNING){
+                program = item.second.program_name;
+                break;
+            }
+        }
+        if (live){
+            g_detours_this_stream.store(0);
+            send_message(
+                "Stream live", COLOR_LIVE,
+                {
+                    {"Channel:", link},
+                    {"Scene:", Obs::obs().status().scene.toStdString()},
+                    {"Program:", program},
+                },
+                {"Stream"}, true
+            );
+        }else{
+            const int detours = g_detours_this_stream.load();
+            send_message(
+                "Stream ended", COLOR_ENDED,
+                {
+                    {"Channel:", link},
+                    {"Live for:", duration_text(m_live_ms)},
+                    {"Detours of the chat:", detours > 0 ? std::to_string(detours) : std::string()},
+                },
+                {"Stream"}, false
+            );
+            m_live_ms = 0;
+        }
+    }
+
+private:
+    QLocalSocket* m_socket;
+    QTimer* m_timer;
+    QTimer* m_watch;
+    const int64_t m_started;
+    Link m_link = Link::OFF;
+    QString m_app;
+    int m_pipe = 0;
+    int64_t m_next_try = 0;
+    QByteArray m_buffer;
+    QByteArray m_last_sent;
+    QString m_preview;
+    QString m_user;
+    QString m_refusal;
+    uint64_t m_nonce = 0;
+    bool m_watching = false;
+    bool m_was_live = false;
+    int64_t m_live_ms = 0;
+};
+
+QPointer<Presence>& presence(){
+    static QPointer<Presence> instance;
+    return instance;
+}
+
+}
+
+
+
+//  ---------------------------------------------------------------------
+//  The messages
+//  ---------------------------------------------------------------------
+
+void send_message(
+    const std::string& title, uint32_t color,
+    const std::vector<std::pair<std::string, std::string>>& fields,
+    const std::vector<std::string>& tags, bool ping
+){
+    std::vector<std::string> all = tags;
+    if (std::find(all.begin(), all.end(), "Notifs") == all.end()){
+        all.push_back("Notifs");
+    }
+    std::string tag_text;
+    for (const std::string& tag : all){
+        tag_text += (tag_text.empty() ? "" : ", ") + tag;
+    }
+    if (!GlobalSettings::instance().DISCORD->webhooks.enabled()){
+        note("Discord: \"" + title + "\" not sent: the Discord webhooks are switched off.");
+        return;
+    }
+    const size_t count = matching_webhooks(all);
+    if (count == 0){
+        note("Discord: \"" + title + "\" not sent: no webhook has one of the tags " + tag_text + ".");
+        return;
+    }
+    JsonArray embeds;
+    embeds.push_back(make_embed(title, color, fields));
+    Integration::DiscordWebhook::send_embed(global_logger_tagged(), ping, all, embeds, nullptr);
+    note("Discord: \"" + title + "\" sent to " + std::to_string(count) + " webhook(s) (tags " + tag_text + ").");
+}
+
+void detour_done(
+    const std::string& game, const std::string& idea, const std::string& by, size_t votes,
+    bool reached, bool timed_out, bool stopped, int64_t used_ms
+){
+    g_detours_this_stream.fetch_add(1);
+    if (!discord_settings().MESSAGES.DETOURS){
+        return;
+    }
+    std::string title;
+    uint32_t color = COLOR_FAILED;
+    if (reached){
+        title = "Detour done";
+        color = COLOR_DONE;
+    }else if (stopped){
+        title = "Detour ended by a moderator";
+        color = COLOR_ENDED;
+    }else if (timed_out){
+        title = "Detour: the time ran out";
+    }else{
+        title = "Detour ended";
+    }
+    send_message(
+        title, color,
+        {
+            {"Game:", game},
+            {"Detour:", idea},
+            {"Chosen by:", by.empty() ? std::string() : by + " (" + std::to_string(votes) + (votes == 1 ? " vote)" : " votes)")},
+            {"Time:", used_ms > 0 ? duration_text(used_ms) : std::string()},
+        },
+        {"ClaudePlays"}, false
+    );
+}
+
+
+
+//  ---------------------------------------------------------------------
+//  The program
+//  ---------------------------------------------------------------------
+
+void start(){
+    if (is_test_run() || !presence().isNull()){
+        return;
+    }
+    presence() = new Presence(QCoreApplication::instance());
+}
+
+
+
+//  ---------------------------------------------------------------------
+//  The test of the webhooks: each one gets a message, and says what Discord
+//  answered.
+//  ---------------------------------------------------------------------
+
+namespace{
+
+class WebhookTest : public QObject{
+public:
+    explicit WebhookTest(std::function<void(bool ok)> done)
+        : QObject(QCoreApplication::instance())
+        , m_network(new QNetworkAccessManager(this))
+        , m_done(std::move(done))
+    {}
+
+    void start(){
+        note("Discord: test of the webhooks.");
+        Integration::DiscordSettingsOption& settings = GlobalSettings::instance().DISCORD;
+        if (!settings.webhooks.enabled()){
+            note("The Discord webhooks are switched off: switch on \"Discord Webhook Settings\" on the tab Channels.", true);
+            finish(false);
+            return;
+        }
+        JsonArray embeds;
+        embeds.push_back(make_embed(
+            "Test from AIPlaysAll", COLOR_TEST,
+            {{"Message:", "This channel gets AIPlaysAll's messages with its tags."}}
+        ));
+        for (const auto& url : settings.webhooks.urls.copy_snapshot()){
+            if (!url->enabled){
+                continue;
+            }
+            const std::string address = (std::string)url->url;
+            std::string name = (std::string)url->label;
+            if (name.empty()){
+                name = "a webhook without a description";
+            }
+            if (address.empty()){
+                note(name + ": no webhook URL.", true);
+                m_failed = true;
+                continue;
+            }
+            QUrl target(QString::fromStdString(address).trimmed());
+            if (!target.isValid() || target.scheme() != "https" || !target.path().contains("/webhooks/")){
+                note(name + ": this is not the address of a webhook (https://discord.com/api/webhooks/...).", true);
+                m_failed = true;
+                continue;
+            }
+            QUrlQuery query(target);
+            query.addQueryItem("wait", "true");
+            target.setQuery(query);
+            QNetworkRequest request(target);
+            request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+            request.setTransferTimeout(15000);
+            JsonObject body;
+            body["embeds"] = embeds.clone();
+            QNetworkReply* reply = m_network->post(request, QByteArray::fromStdString(body.dump()));
+            m_waiting++;
+            const std::string tags = (std::string)url->tags_text;
+            connect(reply, &QNetworkReply::finished, this, [this, reply, name, tags]{
+                reply->deleteLater();
+                const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+                if (status == 200 || status == 204){
+                    note(name + ": Discord took the message. Tags: " + (tags.empty() ? std::string("none") : tags) + ".");
+                }else if (status == 401 || status == 404){
+                    note(name + ": Discord does not know this webhook (HTTP " + std::to_string(status) + "): it was deleted, or the address is not whole.", true);
+                    m_failed = true;
+                }else if (status == 429){
+                    note(name + ": Discord asks to wait (too many messages). Try again in a minute.", true);
+                    m_failed = true;
+                }else{
+                    note(name + ": no answer from Discord (" + (status == 0 ? reply->errorString().toStdString() : "HTTP " + std::to_string(status)) + ").", true);
+                    m_failed = true;
+                }
+                if (--m_waiting == 0){
+                    finish(!m_failed);
+                }
+            });
+        }
+        if (m_waiting == 0){
+            if (!m_failed){
+                note("No webhook is set and switched on: add one on the tab Channels.", true);
+            }
+            finish(false);
+        }
+    }
+
+private:
+    void finish(bool ok){
+        if (m_done){
+            m_done(ok);
+            m_done = nullptr;
+        }
+        deleteLater();
+    }
+
+private:
+    QNetworkAccessManager* m_network;
+    std::function<void(bool ok)> m_done;
+    int m_waiting = 0;
+    bool m_failed = false;
+};
+
+}
+
+
+
+//  ---------------------------------------------------------------------
+//  The panel
+//  ---------------------------------------------------------------------
+
+namespace{
+
+QLabel* label(QWidget* parent, const char* object_name, const QString& text, bool rich = false){
+    QLabel* out = new QLabel(text, parent);
+    out->setObjectName(object_name);
+    out->setWordWrap(true);
+    out->setTextFormat(rich ? Qt::RichText : Qt::PlainText);
+    if (rich){
+        out->setOpenExternalLinks(true);
+    }
+    return out;
+}
+
+QPushButton* button(QWidget* parent, const char* object_name, const QString& text){
+    QPushButton* out = new QPushButton(text, parent);
+    out->setObjectName(object_name);
+    out->setCursor(Qt::PointingHandCursor);
+    return out;
+}
+
+QWidget* scrolling_page(QWidget* parent, QVBoxLayout*& layout, QWidget*& page){
+    QScrollArea* scroll = new QScrollArea(parent);
+    scroll->setObjectName("ppStreamPanel");
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setMinimumSize(720, 520);
+    page = new QWidget(scroll);
+    layout = new QVBoxLayout(page);
+    layout->setContentsMargins(4, 4, 12, 4);
+    layout->setSpacing(10);
+    scroll->setWidget(page);
+    return scroll;
+}
+
+void section(QWidget* page, QVBoxLayout* layout, const char* text){
+    layout->addSpacing(6);
+    layout->addWidget(label(page, "ppCardTitle", text));
+}
+
+QString link(const char* url, const QString& text){
+    return "<a href=\"" + QString::fromLatin1(url) + "\">" + text.toHtmlEscaped() + "</a>";
+}
+
+size_t webhook_count(){
+    size_t count = 0;
+    for (const auto& url : GlobalSettings::instance().DISCORD->webhooks.urls.copy_snapshot()){
+        if (url->enabled && !((std::string)url->url).empty()){
+            count++;
+        }
+    }
+    return count;
+}
+
+QWidget* channels_page(QWidget* parent){
+    QVBoxLayout* layout = nullptr;
+    QWidget* page = nullptr;
+    QWidget* root = scrolling_page(parent, layout, page);
+
+    QLabel* state = label(page, "ppAssistantTitle", QString());
+    layout->addWidget(state);
+    layout->addWidget(label(page, "ppCardText",
+        "Messages to the channels of your Discord server, like the channels of Pok\u00e9mon Automation's server: "
+        "a shiny with its picture, a program that is done or stopped by an error, the stream that goes live, a "
+        "detour of the chat. Each channel gets a webhook: an address that posts in it. A message goes to every "
+        "webhook that has one of its tags."
+    ));
+
+    QHBoxLayout* row = new QHBoxLayout();
+    row->setSpacing(8);
+    QPushButton* test = button(page, "ppPrimary", "Send a test message");
+    row->addWidget(test);
+    row->addStretch(1);
+    layout->addLayout(row);
+    QLabel* verdict = label(page, "ppAssistantSmall", QString());
+    verdict->setVisible(false);
+    layout->addWidget(verdict);
+
+    section(page, layout, "A webhook for a channel");
+    layout->addWidget(label(page, "ppCardText",
+        "1. In Discord: the settings of the channel (the gear beside its name) > Integrations > Webhooks > "
+        "New Webhook. You need the permission Manage Webhooks on the server.\n"
+        "2. Give it a name (AIPlaysAll) and Copy Webhook URL.\n"
+        "3. Here: the + under Discord Webhook URLs, paste the address under Webhook URL, and set its tags.\n"
+        "4. Send a test message: the tab Debug says what Discord answered for each webhook."
+    ));
+    QLabel* help = label(page, "ppAssistantLink", QString(), true);
+    layout->addWidget(help);
+
+    section(page, layout, "Tags: which messages go to which channel");
+    layout->addWidget(label(page, "ppCardText",
+        "Notifs: everything (the programs, the stream, the detours).\n"
+        "Showcase: shinies and other rare finds of the programs.\n"
+        "LiveHost: the raids that a program hosts.\n"
+        "Stream: the stream went live, and ended.\n"
+        "ClaudePlays: each detour of the chat.\n"
+        "A channel such as #shinies gets only Showcase; a channel such as #live gets Stream."
+    ));
+
+    section(page, layout, "Webhooks");
+    Integration::DiscordSettingsOption& pa = GlobalSettings::instance().DISCORD;
+    layout->addWidget(&ConfigWidget::make_from_option(pa.webhooks, page)->widget());
+    layout->addWidget(&ConfigWidget::make_from_option(pa.message, page)->widget());
+
+    section(page, layout, "What AIPlaysAll sends");
+    layout->addWidget(&ConfigWidget::make_from_option(discord_settings().MESSAGES, page)->widget());
+    layout->addStretch(1);
+
+    QPointer<QPushButton> test_ptr(test);
+    QPointer<QLabel> verdict_ptr(verdict);
+    QObject::connect(test, &QPushButton::clicked, page, [test_ptr, verdict_ptr](bool){
+        PERSISTENT_SETTINGS().write();
+        if (test_ptr){
+            test_ptr->setEnabled(false);
+        }
+        if (verdict_ptr){
+            verdict_ptr->setText(tr_ui("Sending..."));
+            verdict_ptr->setVisible(true);
+        }
+        (new WebhookTest([test_ptr, verdict_ptr](bool ok){
+            if (test_ptr){
+                test_ptr->setEnabled(true);
+            }
+            if (verdict_ptr){
+                verdict_ptr->setText(ok
+                    ? tr_ui("Discord took the message on every webhook: look in your channels.")
+                    : tr_ui("Not every webhook took it: the tab Debug says which, and why."));
+            }
+        }))->start();
+    });
+
+    const auto refresh = [state, help]{
+        const size_t count = webhook_count();
+        state->setText(count == 0
+            ? tr_ui("No channel set up yet")
+            : count == 1 ? tr_ui("1 channel set up") : tr_ui("%1 channels set up").arg(count));
+        help->setText(link(WEBHOOK_HELP_URL, tr_ui("Discord's page about webhooks")));
+    };
+    refresh();
+    QTimer* timer = new QTimer(page);
+    timer->setInterval(1000);
+    QObject::connect(timer, &QTimer::timeout, page, refresh);
+    timer->start();
+    on_language_changed(page, refresh);
+    return root;
+}
+
+QWidget* status_page(QWidget* parent){
+    QVBoxLayout* layout = nullptr;
+    QWidget* page = nullptr;
+    QWidget* root = scrolling_page(parent, layout, page);
+
+    QLabel* state = label(page, "ppAssistantTitle", QString());
+    layout->addWidget(state);
+    layout->addWidget(label(page, "ppCardText",
+        "Your friends and your server see under your name what AIPlaysAll does: the program, how it goes, its "
+        "counters, and the stream. It goes through the Discord app on this computer, without anything to "
+        "download. Only while Discord is open, and only when it is switched on below."
+    ));
+    QLabel* preview = label(page, "ppCardText", QString());
+    layout->addWidget(preview);
+    QHBoxLayout* row = new QHBoxLayout();
+    row->setSpacing(8);
+    QPushButton* again = button(page, "ppSecondary", "Connect again");
+    row->addWidget(again);
+    row->addStretch(1);
+    layout->addLayout(row);
+
+    section(page, layout, "Settings");
+    layout->addWidget(&ConfigWidget::make_from_option(discord_settings().PRESENCE, page)->widget());
+
+    section(page, layout, "AIPlaysAll's own name in the status");
+    layout->addWidget(label(page, "ppCardText",
+        "Discord shows the name of an application: without one of your own it is Pok\u00e9mon Automation's. "
+        "For \"Playing AIPlaysAll\", once:\n"
+        "1. Open the Discord Developer Portal and log in.\n"
+        "2. New Application, with the name AIPlaysAll.\n"
+        "3. Copy the Application ID (General Information) into Discord application ID above.\n"
+        "AIPlaysAll's logo comes along by itself."
+    ));
+    QLabel* portal = label(page, "ppAssistantLink", QString(), true);
+    layout->addWidget(portal);
+    layout->addStretch(1);
+
+    QObject::connect(again, &QPushButton::clicked, page, [](bool){
+        save_discord_settings();
+        if (!presence().isNull()){
+            presence()->again();
+        }
+    });
+
+    const auto refresh = [state, preview, portal]{
+        const QPointer<Presence>& p = presence();
+        state->setText(p.isNull() ? tr_ui("The status is off.") : p->status_text());
+        const QString now = p.isNull() ? QString() : p->preview();
+        preview->setVisible(!now.isEmpty());
+        if (!now.isEmpty()){
+            preview->setText(tr_ui("Shown now:") + "\n" + now);
+        }
+        portal->setText(link(DEVELOPER_PORTAL_URL, tr_ui("Discord Developer Portal")));
+    };
+    refresh();
+    QTimer* timer = new QTimer(page);
+    timer->setInterval(1000);
+    QObject::connect(timer, &QTimer::timeout, page, refresh);
+    timer->start();
+    on_language_changed(page, refresh);
+    return root;
+}
+
+QWidget* debug_page(QWidget* parent){
+    QVBoxLayout* layout = nullptr;
+    QWidget* page = nullptr;
+    QWidget* root = scrolling_page(parent, layout, page);
+
+    layout->addWidget(label(page, "ppCardText",
+        "What happened with Discord, newest last: the messages that were sent (or why not), what Discord "
+        "answered to the test, and the connection of the status. Copy puts the list on the clipboard."
+    ));
+    QHBoxLayout* row = new QHBoxLayout();
+    row->setSpacing(8);
+    QPushButton* copy = button(page, "ppSecondary", "Copy");
+    QPushButton* clear = button(page, "ppSecondary", "Clear");
+    row->addWidget(copy);
+    row->addWidget(clear);
+    row->addStretch(1);
+    layout->addLayout(row);
+
+    QTextEdit* view = new QTextEdit(page);
+    view->setObjectName("ppDebugLog");
+    view->setReadOnly(true);
+    view->setLineWrapMode(QTextEdit::WidgetWidth);
+    view->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+    view->setMinimumHeight(320);
+    layout->addWidget(view, 1);
+
+    QObject::connect(copy, &QPushButton::clicked, page, [](bool){
+        QApplication::clipboard()->setText(QString::fromStdString(debug_log().text()));
+    });
+    QObject::connect(clear, &QPushButton::clicked, page, [](bool){
+        debug_log().clear();
+    });
+
+    std::shared_ptr<uint64_t> shown = std::make_shared<uint64_t>(UINT64_MAX);
+    const auto refresh = [view, shown]{
+        const uint64_t version = debug_log().version();
+        if (version == *shown){
+            return;
+        }
+        *shown = version;
+        QScrollBar* bar = view->verticalScrollBar();
+        const bool at_end = bar->value() >= bar->maximum() - 4;
+        QString html;
+        const std::vector<Twitch::DebugLine> lines = debug_log().lines();
+        if (lines.empty()){
+            html = "<i>" + tr_ui("Nothing yet.").toHtmlEscaped() + "</i>";
+        }
+        for (const Twitch::DebugLine& line : lines){
+            QString text = QDateTime::fromMSecsSinceEpoch(line.time_ms).toString("HH:mm:ss") + "  " +
+                QString::fromStdString(line.text);
+            if (line.repeats > 1){
+                text += " (x" + QString::number(line.repeats) + ")";
+            }
+            html += line.problem
+                ? "<div style=\"color:#ff6b6b\">" + text.toHtmlEscaped() + "</div>"
+                : "<div>" + text.toHtmlEscaped() + "</div>";
+        }
+        view->setHtml(html);
+        if (at_end){
+            bar->setValue(bar->maximum());
+        }
+    };
+    refresh();
+    QTimer* timer = new QTimer(page);
+    timer->setInterval(500);
+    QObject::connect(timer, &QTimer::timeout, page, refresh);
+    timer->start();
+    on_language_changed(page, [refresh, shown]{
+        *shown = UINT64_MAX;
+        refresh();
+    });
+    return root;
+}
+
+}
+
+QWidget* make_discord_panel(QWidget* parent){
+    QTabWidget* tabs = new QTabWidget(parent);
+    tabs->setObjectName("ppStreamTabs");
+    tabs->setDocumentMode(true);
+    tabs->addTab(channels_page(tabs), "Channels");
+    tabs->addTab(status_page(tabs), "Status");
+    tabs->addTab(debug_page(tabs), "Debug");
+    //  What was set is written when the panel is put away, and the status
+    //  takes it at once.
+    QObject::connect(tabs, &QObject::destroyed, []{
+        save_discord_settings();
+        PERSISTENT_SETTINGS().write();
+        if (!presence().isNull()){
+            presence()->again();
+        }
+    });
+    return tabs;
+}
+
+
+
+//  ---------------------------------------------------------------------
+//  The check
+//  ---------------------------------------------------------------------
+
+int run_discord_self_check(QString& log){
+    int failed = 0;
+    const auto check = [&](bool ok, const char* what){
+        log += QString(ok ? "  ok: " : "  FAILED: ") + what + "\n";
+        if (!ok){
+            failed++;
+        }
+    };
+
+    //  A frame, read back; half a frame waits; a length that cannot be right.
+    {
+        const QByteArray json("{\"v\":1,\"client_id\":\"1\"}");
+        const QByteArray frame = ipc_frame(Op::HANDSHAKE, json);
+        check(frame.size() == 8 + json.size() && frame[0] == 0 && frame[4] == (char)json.size() && frame[5] == 0,
+            "a frame starts with the opcode and the length, little-endian");
+        Op op = Op::PONG;
+        QByteArray back;
+        int used = 0;
+        bool broken = true;
+        check(read_ipc_frame(frame + ipc_frame(Op::PING, "{}"), op, back, used, broken) &&
+            op == Op::HANDSHAKE && back == json && used == frame.size() && !broken,
+            "a frame is read back, and the next one stays");
+        check(!read_ipc_frame(frame.left(frame.size() - 1), op, back, used, broken) && !broken,
+            "half a frame waits for the rest");
+        QByteArray wrong = ipc_frame(Op::FRAME, "{}");
+        wrong[7] = (char)0x7f;
+        check(!read_ipc_frame(wrong, op, back, used, broken) && broken, "a length that cannot be right is broken");
+    }
+
+    //  The status.
+    {
+        PresenceInput menu;
+        const QJsonObject a = presence_activity(menu);
+        check(a.value("details").toString() == "In the menu" && a.value("state").toString() == "Idle" &&
+            a.value("assets").toObject().value("large_image").toString() == "rotom" &&
+            a.value("buttons").toArray().size() == 1 && !a.contains("timestamps"),
+            "the status in the menu, with Pokemon Automation's pictures and one button");
+
+        PresenceInput running;
+        running.program = "Pokemon FRLG: AutoStory";
+        running.running = true;
+        running.stats = "Encounters: 120\nShinies: 1";
+        running.since = 1790000000;
+        running.live = true;
+        running.channel = "ClaudeGGtv";
+        running.pa_application = false;
+        const QJsonObject b = presence_activity(running);
+        check(b.value("details").toString() == "Pokemon FRLG: AutoStory" &&
+            b.value("state").toString() == QString("Running \u00b7 live on Twitch \u00b7 Encounters: 120 \u00b7 Shinies: 1"),
+            "a program that runs, live, with its counters in a line");
+        check(b.value("timestamps").toObject().value("start").toInteger() == 1790000000, "the time it started");
+        check(b.value("assets").toObject().value("large_image").toString() == LOGO_URL, "AIPlaysAll's logo with an application of your own");
+        const QJsonArray buttons = b.value("buttons").toArray();
+        check(buttons.size() == 2 && buttons[1].toObject().value("url").toString() == "https://www.twitch.tv/ClaudeGGtv",
+            "Watch on Twitch while live");
+
+        running.stats_on = false;
+        running.buttons_on = false;
+        running.stats = QString(300, 'x');
+        const QJsonObject c = presence_activity(running);
+        check(!c.contains("buttons") && !c.value("state").toString().contains("x"), "without the counters and the buttons");
+        running.stats_on = true;
+        const QJsonObject d = presence_activity(running);
+        check(d.value("state").toString().size() <= 128, "a line of the status is at most 128 characters");
+        PresenceInput one;
+        one.program = "X";
+        check(presence_activity(one).value("details").toString().size() >= 2, "a line of the status is at least 2 characters");
+    }
+
+    //  The message.
+    {
+        const JsonObject embed = make_embed("Stream live", COLOR_LIVE, {{"Channel:", "x"}, {"Scene:", ""}});
+        const JsonArray* fields = embed.get_array("fields");
+        check(fields != nullptr && fields->size() == 2, "a field without a value is left out, and Powered By is added");
+        const std::string text = embed.dump();
+        check(text.find("Powered By:") != std::string::npos && text.find("\"Stream live\"") != std::string::npos,
+            "the title and Powered By are in the message");
+    }
+    return failed;
+}
+
+
+
+}
+}
+}

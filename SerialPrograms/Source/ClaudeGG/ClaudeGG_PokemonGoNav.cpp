@@ -1,6 +1,6 @@
-/*  Claude GG Pokemon GO Nav (the screens of GO Battle League, read from text)
+/*  AIPlaysAll Pokemon GO Nav (the screens of GO Battle League, read from text)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  */

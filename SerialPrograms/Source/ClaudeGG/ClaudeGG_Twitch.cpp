@@ -1,6 +1,6 @@
-/*  Claude GG Twitch: what the chat may do
+/*  AIPlaysAll Twitch: what the chat may do
  *
- *  Part of Claude GG, which is based on Pokemon Automation
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  */

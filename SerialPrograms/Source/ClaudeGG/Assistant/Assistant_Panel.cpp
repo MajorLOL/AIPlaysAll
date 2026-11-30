@@ -795,18 +795,18 @@ QWidget* Panel::make_connect_page(){
             "Open the Claude Console", CONSOLE_URL
         },
         {
-            "Add credit: Settings, Billing, then buy credits. The API is paid in advance; Claude GG uses only "
+            "Add credit: Settings, Billing, then buy credits. The API is paid in advance; AIPlaysAll uses only "
             "what you put in.",
             "Billing, in the Claude Console", BILLING_URL
         },
         {
-            "Make a workspace of its own, for example \"ClaudeGG\": Settings, Workspaces, Create workspace. Its "
+            "Make a workspace of its own, for example \"AIPlaysAll\": Settings, Workspaces, Create workspace. Its "
             "costs and limits are then apart from the rest.",
             "Workspaces, in the Claude Console", WORKSPACES_URL
         },
         {
             "Make the key: Settings, API keys, Create key. If the Console asks where your code runs, choose "
-            "\"Somewhere else\" (use an API key). Give the key a name and set its workspace (Scope) to ClaudeGG.",
+            "\"Somewhere else\" (use an API key). Give the key a name and set its workspace (Scope) to AIPlaysAll.",
             "API keys, in the Claude Console", KEYS_URL
         },
         {
@@ -814,12 +814,12 @@ QWidget* Panel::make_connect_page(){
             nullptr, nullptr
         },
         {
-            "Paste the key in the box below and press \"Test the key\": Claude GG asks the API which models "
+            "Paste the key in the box below and press \"Test the key\": AIPlaysAll asks the API which models "
             "the key can use, which costs nothing. It keeps the key when it works.",
             nullptr, nullptr
         },
         {
-            "If you like, set a monthly spend limit: Settings, Limits, Workspace limits, choose ClaudeGG, "
+            "If you like, set a monthly spend limit: Settings, Limits, Workspace limits, choose AIPlaysAll, "
             "then Set limit. Claude stops when the limit is reached.",
             "Spend limits, in the Claude Console", SPEND_LIMITS_URL
         },

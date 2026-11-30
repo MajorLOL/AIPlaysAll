@@ -506,7 +506,7 @@ const CustomBackground& custom_background(){
             if (image.isNull()){
                 global_logger_tagged().log(
                     "Background: the picture cannot be read (" + reader.errorString().toStdString() +
-                    "), Claude GG's own background is shown: " + path.toStdString(),
+                    "), AIPlaysAll's own background is shown: " + path.toStdString(),
                     COLOR_RED
                 );
             }else{

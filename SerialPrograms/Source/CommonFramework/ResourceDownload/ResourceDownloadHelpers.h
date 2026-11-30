@@ -28,7 +28,7 @@ struct DownloadedResourceMetadata{
     uint64_t size_decompressed_bytes;
     std::string url;
     std::string sha256;
-    //  "ClaudeGG": true in the list. Claude GG hosts the resource itself (on
+    //  "AIPlaysAll": true in the list. AIPlaysAll hosts the resource itself (on
     //  its own release): the list in the package says where, and the list of
     //  Pokemon Automation online is not asked.
     bool claudegg = false;

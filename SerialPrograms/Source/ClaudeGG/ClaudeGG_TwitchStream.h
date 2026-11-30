@@ -1,6 +1,6 @@
-/*  Claude GG Twitch: the stream
+/*  AIPlaysAll Twitch: the stream
  *
- *  Part of Claude GG, which is based on Pokemon Automation
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  The part of a stream in which the chat plays along that a program of a
@@ -103,7 +103,7 @@ DebugLog& obs_debug();
 
 
 //  The settings of the stream: one for the program, in the panel "Twitch" of
-//  the top bar (ClaudeGG_Obs.h), kept in ClaudeGG-Twitch.json in the settings
+//  the top bar (ClaudeGG_Obs.h), kept in AIPlaysAll-Twitch.json in the settings
 //  folder.
 class TwitchStreamOption : public GroupOption{
 public:

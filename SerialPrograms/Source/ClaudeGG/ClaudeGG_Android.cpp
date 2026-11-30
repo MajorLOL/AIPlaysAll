@@ -1,6 +1,6 @@
-/*  Claude GG Android games (any game on the phone, through the Raspberry Pi)
+/*  AIPlaysAll Android games (any game on the phone, through the Raspberry Pi)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  */
@@ -407,7 +407,7 @@ const std::string EXPERIMENTAL =
     "<b>Experimental:</b> new, and not tried on a phone yet: tell us how it goes. ";
 
 const std::string NEEDS =
-    "<b>What it needs:</b> the Raspberry Pi with the agent of Claude GG and the phone on its USB cable, as for "
+    "<b>What it needs:</b> the Raspberry Pi with the agent of AIPlaysAll and the phone on its USB cable, as for "
     "Pokemon GO (the setup, console \"Android phone\"): USB debugging on, and the Pi's address under \"Raspberry "
     "Pi\" in the settings. No board and no capture card: the picture is a screenshot of the phone.";
 

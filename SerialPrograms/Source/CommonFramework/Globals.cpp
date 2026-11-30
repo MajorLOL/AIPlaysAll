@@ -70,7 +70,7 @@ const std::string PROGRAM_VERSION = PROGRAM_VERSION_BASE + "-user";
 const std::string PROGRAM_BUILD = CLAUDEGG_BUILD;
 
 //  Before build 98: "PocketPilot Studio" (and "PocketPilot" before build 12).
-const std::string PROGRAM_NAME = "Claude GG";
+const std::string PROGRAM_NAME = "AIPlaysAll";
 const std::string UPSTREAM_PROGRAM_NAME = "Pok\u00e9mon Automation";
 
 //  Where this fork lives: its source, its builds and its questions.

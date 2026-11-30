@@ -1,6 +1,6 @@
-# Bug fixes in ClaudeGG
+# Bug fixes in AIPlaysAll
 
-Bugs found in a review of the whole code on 12 November 2026 (cppcheck, clang-tidy and reading the core paths) and fixed in ClaudeGG; numbers 18 and 19 were found a day later, going through Pokémon Automation's open issues ([ISSUES.md](ISSUES.md)), and number 20 that same day, and number 21 on 26 November by the tests of the installations, going through the help forum of another controller program ([OTHERS.md](OTHERS.md)). Each was still in Pokémon Automation's `main` when it was fixed here (commit `d914382` of 11 November; number 20: `72de561` of 13 November). Each fix is a commit of its own, so that it can be offered to Pokémon Automation by itself.
+Bugs found in a review of the whole code on 12 November 2026 (cppcheck, clang-tidy and reading the core paths) and fixed in AIPlaysAll; numbers 18 and 19 were found a day later, going through Pokémon Automation's open issues ([ISSUES.md](ISSUES.md)), and number 20 that same day, and number 21 on 26 November by the tests of the installations, going through the help forum of another controller program ([OTHERS.md](OTHERS.md)). Each was still in Pokémon Automation's `main` when it was fixed here (commit `d914382` of 11 November; number 20: `72de561` of 13 November). Each fix is a commit of its own, so that it can be offered to Pokémon Automation by itself.
 
 The fixes are checked by compiling them (GCC and Clang, with the warnings of the real build). None of them has run on a console yet: they change paths that only show when something goes wrong. (Fix 19 did show: the test run of 13 November had no sound because of it.)
 

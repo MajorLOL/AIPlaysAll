@@ -1,6 +1,6 @@
-/*  Claude GG Pokemon GO Gifts (the gifts of the friends in the Pokémon GO bot: open the ones that wait and send one to every friend)
+/*  AIPlaysAll Pokemon GO Gifts (the gifts of the friends in the Pokémon GO bot: open the ones that wait and send one to every friend)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  A port of what Mobile/gamebot.py does with the gifts of the friends (issue #31):

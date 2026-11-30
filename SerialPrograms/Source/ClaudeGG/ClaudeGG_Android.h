@@ -1,6 +1,6 @@
-/*  Claude GG Android games (any game on the phone, through the Raspberry Pi)
+/*  AIPlaysAll Android games (any game on the phone, through the Raspberry Pi)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  Pokemon GO has a list of its own (ClaudeGG_PokemonGo.h), with Claude Plays

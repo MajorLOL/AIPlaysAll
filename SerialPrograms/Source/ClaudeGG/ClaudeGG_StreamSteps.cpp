@@ -1,6 +1,6 @@
-/*  Claude GG OBS: the tab "Steps" of the panels OBS and Twitch
+/*  AIPlaysAll OBS: the tab "Steps" of the panels OBS and Twitch
  *
- *  Part of Claude GG, which is based on Pokemon Automation
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  What a user does once to connect OBS and Twitch's chat, as numbered
@@ -157,7 +157,7 @@ std::vector<StepStatus> twitch_steps(){
     if (!Twitch::twitch_token().empty()){
         out[1].state = StepState::DONE;
     }else{
-        out[1].note = tr_ui("Without a token the chat is only read, and Claude GG says nothing in it.");
+        out[1].note = tr_ui("Without a token the chat is only read, and AIPlaysAll says nothing in it.");
     }
 
     //  3. The test.
@@ -415,13 +415,13 @@ bool twitch_steps_done(){
 QWidget* make_obs_steps(QWidget* parent, std::function<void(PanelTab)> show_tab){
     QVBoxLayout* layout = nullptr;
     QWidget* root = steps_page(parent, layout,
-        "Do these steps once, in this order. Each step turns green as soon as Claude GG sees that it is done."
+        "Do these steps once, in this order. Each step turns green as soon as AIPlaysAll sees that it is done."
     );
     QWidget* page = static_cast<QScrollArea*>(root)->widget();
     std::vector<StepCard> cards;
 
     cards.emplace_back(page, layout, 1, "Install OBS Studio",
-        "OBS Studio 28 or newer (free). Claude GG looks for it at the place in the tab Settings."
+        "OBS Studio 28 or newer (free). AIPlaysAll looks for it at the place in the tab Settings."
     );
     {
         QPushButton* download = step_button(page, "Download OBS");
@@ -452,15 +452,15 @@ QWidget* make_obs_steps(QWidget* parent, std::function<void(PanelTab)> show_tab)
 
     cards.emplace_back(page, layout, 4, "Link your Twitch account in OBS",
         "In OBS: <b>Settings &gt; Stream</b>, Service <b>Twitch</b>, then <b>Connect Account</b> and log in to "
-        "Twitch. OBS streams to Twitch itself; Claude GG only starts and stops it."
+        "Twitch. OBS streams to Twitch itself; AIPlaysAll only starts and stops it."
     );
 
     cards.emplace_back(page, layout, 5, "Test the connection",
-        "Claude GG connects to OBS step by step and checks the password and where OBS streams to."
+        "AIPlaysAll connects to OBS step by step and checks the password and where OBS streams to."
     );
     test_row(cards.back(), page, run_obs_test, show_tab);
 
-    cards.emplace_back(page, layout, 6, "Put Claude GG in OBS's scene",
+    cards.emplace_back(page, layout, 6, "Put AIPlaysAll in OBS's scene",
         "In the tab Settings: <b>Add the overlay to OBS</b> puts the chat's vote and the timer in the scene. "
         "Then <b>Start stream</b> in the top bar starts the stream."
     );
@@ -481,13 +481,13 @@ QWidget* make_obs_steps(QWidget* parent, std::function<void(PanelTab)> show_tab)
 QWidget* make_twitch_steps(QWidget* parent, std::function<void(PanelTab)> show_tab){
     QVBoxLayout* layout = nullptr;
     QWidget* root = steps_page(parent, layout,
-        "Do these steps once, in this order. Each step turns green as soon as Claude GG sees that it is done."
+        "Do these steps once, in this order. Each step turns green as soon as AIPlaysAll sees that it is done."
     );
     QWidget* page = static_cast<QScrollArea*>(root)->widget();
     std::vector<StepCard> cards;
 
     cards.emplace_back(page, layout, 1, "Fill in your Twitch channel",
-        "The name of your channel, as in twitch.tv/<i>name</i>. Claude GG reads its chat while a program with a "
+        "The name of your channel, as in twitch.tv/<i>name</i>. AIPlaysAll reads its chat while a program with a "
         "Twitch stream runs."
     );
     {
@@ -499,7 +499,7 @@ QWidget* make_twitch_steps(QWidget* parent, std::function<void(PanelTab)> show_t
     }
 
     cards.emplace_back(page, layout, 2, "Make a token and save it",
-        "To answer in the chat, Claude GG needs a token of the account that answers (your channel, or a second "
+        "To answer in the chat, AIPlaysAll needs a token of the account that answers (your channel, or a second "
         "account for a bot), with the scopes <b>chat:read</b> and <b>chat:edit</b>. The link shows how to make "
         "one; paste it here. It is kept encrypted, never in the settings or the log."
     );
@@ -516,7 +516,7 @@ QWidget* make_twitch_steps(QWidget* parent, std::function<void(PanelTab)> show_t
     }
 
     cards.emplace_back(page, layout, 3, "Test the connection",
-        "Twitch says whose the token is, what it may do and how long it is valid; then Claude GG logs in to the "
+        "Twitch says whose the token is, what it may do and how long it is valid; then AIPlaysAll logs in to the "
         "chat and joins your channel, without saying anything in it."
     );
     test_row(cards.back(), page, run_twitch_test, show_tab);

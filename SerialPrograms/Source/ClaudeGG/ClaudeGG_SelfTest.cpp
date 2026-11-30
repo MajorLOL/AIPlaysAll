@@ -1587,8 +1587,8 @@ int check_older_audio_settings(Logger& logger){
 //  it does not count as a device, and the dropdown says it is not connected.
 //  The names below are on no build machine.
 int check_missing_audio_devices(Logger& logger){
-    const std::string INPUT = "ClaudeGG test: an audio input that is not connected";
-    const std::string OUTPUT = "ClaudeGG test: an audio output that is not connected";
+    const std::string INPUT = "AIPlaysAll test: an audio input that is not connected";
+    const std::string OUTPUT = "AIPlaysAll test: an audio output that is not connected";
     int failed = 0;
     auto check = [&](bool ok, const char* what){
         if (!ok){
@@ -2658,8 +2658,8 @@ int check_periodic_runner(Logger& logger){
 
 
 //  The program's name, and the settings that a computer has from the time
-//  the program was called SerialPrograms: the first start under the new name
-//  takes them over. A folder with a letter outside ASCII in its name, as a
+//  the program was called SerialPrograms or ClaudeGG: the first start under
+//  the new name takes them over. A folder with a letter outside ASCII in its name, as a
 //  user's folder can have.
 int check_old_settings(Logger& logger){
     int checks = 0;
@@ -2672,19 +2672,19 @@ int check_old_settings(Logger& logger){
         }
     };
 
-    check(PROGRAM_NAME == "Claude GG", "the program is called Claude GG");
+    check(PROGRAM_NAME == "AIPlaysAll", "the program is called AIPlaysAll");
 #ifdef _WIN32
     //  The file of the program is named after it, and so are its settings.
     check(
-        Filesystem::application_binary_name().replace_extension().string() == "ClaudeGG",
-        "the program's file is ClaudeGG.exe"
+        Filesystem::application_binary_name().replace_extension().string() == "AIPlaysAll",
+        "the program's file is AIPlaysAll.exe"
     );
     const std::string settings_path = PROGRAM_SETTING_JSON_PATH();
-    const std::string wanted_end = "ClaudeGG-Settings.json";
+    const std::string wanted_end = "AIPlaysAll-Settings.json";
     check(
         settings_path.size() >= wanted_end.size() &&
         settings_path.compare(settings_path.size() - wanted_end.size(), wanted_end.size(), wanted_end) == 0,
-        "its settings file is ClaudeGG-Settings.json"
+        "its settings file is AIPlaysAll-Settings.json"
     );
 #endif
 
@@ -2696,8 +2696,9 @@ int check_old_settings(Logger& logger){
     const QString folder = temp.path() + "/Dénnis folder/";
     QDir().mkpath(folder);
     const std::string folder_utf8 = folder.toStdString();
-    const std::string new_name = "ClaudeGG-Settings.json";
-    const QString old_file = folder + ClaudeGG::OLD_SETTINGS_FILE_NAME;
+    const std::string new_name = "AIPlaysAll-Settings.json";
+    const QString old_file = folder + ClaudeGG::OLD_SETTINGS_FILE_NAMES[0];
+    const QString older_file = folder + ClaudeGG::OLD_SETTINGS_FILE_NAMES[1];
     const QString new_file = folder + QString::fromStdString(new_name);
     const auto write = [](const QString& path, const char* text){
         QFile file(path);
@@ -2711,13 +2712,23 @@ int check_old_settings(Logger& logger){
     };
 
     //  A computer that never had settings.
-    check(!ClaudeGG::take_over_old_settings(folder_utf8, new_name), "nothing to take over: nothing happens");
+    std::string taken_from = "(none)";
+    check(!ClaudeGG::take_over_old_settings(folder_utf8, new_name, &taken_from), "nothing to take over: nothing happens");
     check(!QFile::exists(new_file), "and no file is made");
+    check(taken_from == "(none)", "and no file is named");
 
-    //  The old file only: copied, and left where it is.
+    //  The oldest file only (SerialPrograms): copied, and left where it is.
+    write(older_file, "{\"20-GlobalSettings\": {\"a\": 0}}");
+    check(ClaudeGG::take_over_old_settings(folder_utf8, new_name, &taken_from), "the file of SerialPrograms is taken over");
+    check(taken_from == "SerialPrograms-Settings.json", "and named");
+    check(read(new_file) == QByteArray("{\"20-GlobalSettings\": {\"a\": 0}}"), "the new file has what the old one had");
+    QFile::remove(new_file);
+
+    //  Both old files: the newer one (ClaudeGG) is taken, and left where it is.
     write(old_file, "{\"20-GlobalSettings\": {\"a\": 1}}");
-    check(ClaudeGG::take_over_old_settings(folder_utf8, new_name), "the old file is taken over");
-    check(read(new_file) == QByteArray("{\"20-GlobalSettings\": {\"a\": 1}}"), "the new file has what the old one had");
+    check(ClaudeGG::take_over_old_settings(folder_utf8, new_name, &taken_from), "the old file is taken over");
+    check(taken_from == "ClaudeGG-Settings.json", "the newest old file is the one taken");
+    check(read(new_file) == QByteArray("{\"20-GlobalSettings\": {\"a\": 1}}"), "the new file has what the newest old one had");
     check(read(old_file) == QByteArray("{\"20-GlobalSettings\": {\"a\": 1}}"), "the old file is still there, unchanged");
 
     //  Both: the new one is the settings now, and is never overwritten.
@@ -2725,11 +2736,32 @@ int check_old_settings(Logger& logger){
     check(!ClaudeGG::take_over_old_settings(folder_utf8, new_name), "with both files, nothing is taken over");
     check(read(new_file) == QByteArray("{\"20-GlobalSettings\": {\"a\": 2}}"), "the new settings are not overwritten");
 
-    //  A program that still has the old name has nothing to take over.
+    //  A program that still has an old name has nothing to take over: not
+    //  from itself, and not from a name older than its own.
     QFile::remove(new_file);
-    check(!ClaudeGG::take_over_old_settings(folder_utf8, ClaudeGG::OLD_SETTINGS_FILE_NAME), "the old name takes nothing from itself");
+    QFile::remove(old_file);
+    check(!ClaudeGG::take_over_old_settings(folder_utf8, ClaudeGG::OLD_SETTINGS_FILE_NAMES[0]), "the old name takes nothing from an older one");
+    check(!QFile::exists(old_file), "and makes no file");
+    check(!ClaudeGG::take_over_old_settings(folder_utf8, ClaudeGG::OLD_SETTINGS_FILE_NAMES[1]), "the oldest name takes nothing from itself");
     check(!ClaudeGG::take_over_old_settings(folder_utf8, ""), "no name takes nothing");
     check(!QFile::exists(new_file), "and no file is made");
+
+    //  The other files of the folder: moved to their new names, never over a
+    //  file that has its new name already; the settings and the logs stay.
+    write(old_file, "old settings");
+    write(folder + "ClaudeGG-Assistant-Keys.json", "old keys");
+    write(folder + "ClaudeGG-OBS.json", "old obs");
+    write(folder + "AIPlaysAll-OBS.json", "new obs");
+    write(folder + "ClaudeGG.log", "old log");
+    write(folder + "claudegg-other.json", "not ours");
+    check(ClaudeGG::take_over_renamed_files(folder_utf8) == 1, "one file is moved");
+    check(read(folder + "AIPlaysAll-Assistant-Keys.json") == QByteArray("old keys") && !QFile::exists(folder + "ClaudeGG-Assistant-Keys.json"),
+        "the keys of Claude's panel come along under their new name");
+    check(read(folder + "AIPlaysAll-OBS.json") == QByteArray("new obs") && read(folder + "ClaudeGG-OBS.json") == QByteArray("old obs"),
+        "a file that has its new name already is not replaced");
+    check(read(old_file) == QByteArray("old settings"), "the old settings file stays for an old build");
+    check(QFile::exists(folder + "ClaudeGG.log") && QFile::exists(folder + "claudegg-other.json"), "a log and other names stay");
+    check(ClaudeGG::take_over_renamed_files(folder_utf8) == 0, "a second start moves nothing");
 
     logger.log(
         "Old settings test: " + std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
@@ -2930,7 +2962,7 @@ int check_updates(Logger& logger){
     //  The window.
     {
         AboutInfo info;
-        info.name = "ClaudeGG";
+        info.name = "AIPlaysAll";
         info.build = "0.1.0.80";
         info.upstream_name = "Pokemon Automation";
         info.upstream_version = "1";
@@ -3056,10 +3088,10 @@ int check_updater(const QString& out, Logger& logger){
     const QByteArray releases =
         "[{\"tag_name\":\"v0.2.0.12\",\"draft\":false,\"published_at\":\"2026-11-28T01:00:00Z\","
         "\"body\":\"## What's new\\n* Updates from the program\\n\","
-        "\"assets\":[{\"name\":\"ClaudeGG-Windows.zip\",\"size\":1234,\"digest\":\"sha256:" + A64.toUpper().toLatin1() + "\","
+        "\"assets\":[{\"name\":\"AIPlaysAll-Windows.zip\",\"size\":1234,\"digest\":\"sha256:" + A64.toUpper().toLatin1() + "\","
         "\"browser_download_url\":\"https://evil.example/x.zip\"}]},"
         "{\"tag_name\":\"v0.2.0.11\",\"draft\":false,\"published_at\":\"2026-11-27T01:00:00Z\","
-        "\"body\":\"SHA-256 of ClaudeGG-Windows.zip: " + B64.toLatin1() + "\"},"
+        "\"body\":\"SHA-256 of AIPlaysAll-Windows.zip: " + B64.toLatin1() + "\"},"
         "{\"tag_name\":\"v0.2.0.10\",\"draft\":false,\"body\":\"## What's new\\n* old\"},"
         "{\"tag_name\":\"v0.2.0.13\",\"draft\":true}]";
     const ReleaseLocation location = release_location(PROJECT_URL);
@@ -3068,7 +3100,7 @@ int check_updater(const QString& out, Logger& logger){
     check(result.state == UpdateState::NEWER_AVAILABLE && result.latest.package_sha256 == A64, "the SHA-256 from GitHub's digest, in lower case");
     check(result.latest.package_size == 1234, "the size of the package");
     check(
-        result.package_url == "https://github.com/MajorLOL/ClaudeGG/releases/download/v0.2.0.12/ClaudeGG-Windows.zip",
+        result.package_url == "https://github.com/MajorLOL/ClaudeGG/releases/download/v0.2.0.12/AIPlaysAll-Windows.zip",
         "the package's address is made from the number, not taken from the answer"
     );
     check(
@@ -3089,13 +3121,13 @@ int check_updater(const QString& out, Logger& logger){
 
     //  What is the user's.
     check(
-        keep_users_file("UserSettings/PA-Stats.txt") && keep_users_file("ClaudeGG-Settings.json") &&
+        keep_users_file("UserSettings/PA-Stats.txt") && keep_users_file("AIPlaysAll-Settings.json") &&
         keep_users_file("installations/2/status.json") && keep_users_file("Languages/custom.json") &&
-        keep_users_file("ClaudeGG.log"),
+        keep_users_file("AIPlaysAll.log"),
         "the settings, the installations, the languages and the logs are the user's"
     );
     check(
-        !keep_users_file("ClaudeGG.exe") && !keep_users_file("Resources/ResourceDownloadList.json") &&
+        !keep_users_file("AIPlaysAll.exe") && !keep_users_file("Resources/ResourceDownloadList.json") &&
         !keep_users_file("version.txt") && !keep_users_file("platforms/qwindows.dll"),
         "the program's files are not"
     );
@@ -3107,12 +3139,12 @@ int check_updater(const QString& out, Logger& logger){
     //  Unpacking.
     QString error;
     const QByteArray zip = make_test_zip({
-        {"ClaudeGG/ClaudeGG.exe", "NEW"}, {"ClaudeGG/Qt6Core.dll", "new core"},
-        {"ClaudeGG/UserSettings/PA-Stats.txt", ""}, {"ClaudeGG/Resources/a.json", "new resource"},
+        {"AIPlaysAll/AIPlaysAll.exe", "NEW"}, {"AIPlaysAll/Qt6Core.dll", "new core"},
+        {"AIPlaysAll/UserSettings/PA-Stats.txt", ""}, {"AIPlaysAll/Resources/a.json", "new resource"},
     });
     check(write_test_file(T + "new.zip", zip), "the zip of the test");
     check(unpack_zip(T + "new.zip", T + "unpacked", error), "a package is unpacked");
-    check(package_root(T + "unpacked") == T + "unpacked/ClaudeGG/", "the folder with the program in it");
+    check(package_root(T + "unpacked") == T + "unpacked/AIPlaysAll/", "the folder with the program in it");
     write_test_file(T + "bad.zip", make_test_zip({{"../evil.txt", "x"}}));
     check(!unpack_zip(T + "bad.zip", T + "bad", error) && !QFile::exists(T + "evil.txt"), "a name that leaves the folder is refused");
     write_test_file(T + "junk.zip", "not a zip");
@@ -3120,44 +3152,79 @@ int check_updater(const QString& out, Logger& logger){
 
     //  Over an older copy.
     const QString old = T + "old/";
-    write_test_file(old + "ClaudeGG.exe", "OLD");
+    write_test_file(old + "AIPlaysAll.exe", "OLD");
     write_test_file(old + "Qt6Core.dll", "old core");
     write_test_file(old + "UserSettings/PA-Stats.txt", "my stats");
     write_test_file(old + "Resources/a.json", "old resource");
     write_test_file(old + "only-in-the-old.txt", "stays");
     CopyReport report;
-    check(copy_package(T + "unpacked/ClaudeGG/", old, T + "backup/", report), "the update is put in place");
+    check(copy_package(T + "unpacked/AIPlaysAll/", old, T + "backup/", report), "the update is put in place");
     check(
-        read_test_file(old + "ClaudeGG.exe") == "NEW" && read_test_file(old + "Resources/a.json") == "new resource",
+        read_test_file(old + "AIPlaysAll.exe") == "NEW" && read_test_file(old + "Resources/a.json") == "new resource",
         "the program's files are new"
     );
     check(read_test_file(old + "UserSettings/PA-Stats.txt") == "my stats", "the user's file stays");
     check(read_test_file(old + "only-in-the-old.txt") == "stays", "nothing is deleted");
-    check(read_test_file(T + "backup/ClaudeGG.exe") == "OLD", "the old program is in the backup");
+    check(read_test_file(T + "backup/AIPlaysAll.exe") == "OLD", "the old program is in the backup");
     check(report.replaced == 3 && report.added == 0 && report.kept == 1, "what the report counts");
+
+    //  The package for the builds with the old name: the program in it is
+    //  ClaudeGG.exe. It is found, put in place as AIPlaysAll.exe, and the old
+    //  ClaudeGG.exe of the program's folder goes to the backup.
+    {
+        write_test_file(T + "legacy.zip", make_test_zip({
+            {"ClaudeGG/ClaudeGG.exe", "NEW"}, {"ClaudeGG/Qt6Core.dll", "new core"},
+        }));
+        check(unpack_zip(T + "legacy.zip", T + "legacy", error), "the package with the old name is unpacked");
+        check(package_root(T + "legacy") == T + "legacy/ClaudeGG/", "and its program is found by the old name");
+        const QString renamed = T + "renamed/";
+        write_test_file(renamed + "ClaudeGG.exe", "OLD");
+        write_test_file(renamed + "Qt6Core.dll", "old core");
+        CopyReport legacy_report;
+        check(copy_package(T + "legacy/ClaudeGG/", renamed, T + "backup3/", legacy_report), "the build with the old name is updated");
+        check(
+            read_test_file(renamed + "AIPlaysAll.exe") == "NEW" && !QFile::exists(renamed + "ClaudeGG.exe") &&
+            read_test_file(T + "backup3/ClaudeGG.exe") == "OLD",
+            "the program has its new name, the old one is in the backup"
+        );
+        check(legacy_report.retired == 1 && legacy_report.added == 1 && legacy_report.replaced == 1, "what the report counts, with the old name");
+
+        //  When the old program cannot be moved, everything goes back.
+        const QString stuck = T + "stuck/";
+        write_test_file(stuck + "Qt6Core.dll", "old core");
+        QDir().mkpath(T + "backup4/ClaudeGG.exe/inside");
+        write_test_file(T + "backup4/ClaudeGG.exe/inside/x", "a folder where the backup would go");
+        write_test_file(stuck + "ClaudeGG.exe", "OLD");
+        check(!copy_package(T + "legacy/ClaudeGG/", stuck, T + "backup4/", legacy_report), "an old program that cannot be moved fails the update");
+        check(
+            read_test_file(stuck + "ClaudeGG.exe") == "OLD" && !QFile::exists(stuck + "AIPlaysAll.exe") &&
+            read_test_file(stuck + "Qt6Core.dll") == "old core",
+            "and everything is as it was"
+        );
+    }
 
     //  A file that cannot be written: everything goes back.
     const QString blocked = T + "blocked/";
-    write_test_file(blocked + "ClaudeGG.exe", "OLD");
+    write_test_file(blocked + "AIPlaysAll.exe", "OLD");
     write_test_file(blocked + "Qt6Core.dll", "old core");
     QDir().mkpath(blocked + "Resources/a.json");
-    check(!copy_package(T + "unpacked/ClaudeGG/", blocked, T + "backup2/", report) && !report.error.isEmpty(), "an update that cannot be written fails");
+    check(!copy_package(T + "unpacked/AIPlaysAll/", blocked, T + "backup2/", report) && !report.error.isEmpty(), "an update that cannot be written fails");
     check(
-        read_test_file(blocked + "ClaudeGG.exe") == "OLD" && read_test_file(blocked + "Qt6Core.dll") == "old core" &&
+        read_test_file(blocked + "AIPlaysAll.exe") == "OLD" && read_test_file(blocked + "Qt6Core.dll") == "old core" &&
         !QFile::exists(blocked + "UserSettings/PA-Stats.txt"),
         "and everything is as it was"
     );
 
     //  Next to this copy.
     const QString beside = side_by_side_folder(old, version_number("0.2.0.12"));
-    check(beside == T + "Claude GG 0.2.0.12/", "the folder next to this one");
-    write_test_file(T + "data/UserSettings/ClaudeGG-Settings.json", "{\"x\":1}");
-    check(install_side_by_side(T + "unpacked/ClaudeGG/", beside, T + "data/", error), "installed next to this copy");
+    check(beside == T + "AIPlaysAll 0.2.0.12/", "the folder next to this one");
+    write_test_file(T + "data/UserSettings/AIPlaysAll-Settings.json", "{\"x\":1}");
+    check(install_side_by_side(T + "unpacked/AIPlaysAll/", beside, T + "data/", error), "installed next to this copy");
     check(
-        read_test_file(beside + "ClaudeGG.exe") == "NEW" && read_test_file(beside + "UserSettings/ClaudeGG-Settings.json") == "{\"x\":1}",
+        read_test_file(beside + "AIPlaysAll.exe") == "NEW" && read_test_file(beside + "UserSettings/AIPlaysAll-Settings.json") == "{\"x\":1}",
         "with the program and a copy of the settings"
     );
-    check(side_by_side_folder(old, version_number("0.2.0.12")) == T + "Claude GG 0.2.0.12 (2)/", "a taken name gets a number");
+    check(side_by_side_folder(old, version_number("0.2.0.12")) == T + "AIPlaysAll 0.2.0.12 (2)/", "a taken name gets a number");
 
     //  What the step of the new build leaves for the next start.
     {
@@ -3173,7 +3240,7 @@ int check_updater(const QString& out, Logger& logger){
     }
 
     //  The download.
-    const QByteArray package = make_test_zip({{"ClaudeGG/ClaudeGG.exe", "NEWER"}});
+    const QByteArray package = make_test_zip({{"ClaudeGG/AIPlaysAll.exe", "NEWER"}});
     const QString package_sha = QString::fromLatin1(QCryptographicHash::hash(package, QCryptographicHash::Sha256).toHex());
     {
         ScriptedTransport transport;
@@ -3184,7 +3251,7 @@ int check_updater(const QString& out, Logger& logger){
         QString root;
         std::vector<UpdateDownload::Stage> stages;
         download.start(
-            "https://github.com/MajorLOL/ClaudeGG/releases/download/v1/ClaudeGG-Windows.zip", package_sha, package.size(), T + "download/",
+            "https://github.com/MajorLOL/ClaudeGG/releases/download/v1/AIPlaysAll-Windows.zip", package_sha, package.size(), T + "download/",
             [&](UpdateDownload::Stage stage, qint64, qint64){ stages.push_back(stage); },
             [&](bool fine, const QString&, const QString& folder){ called = true; ok = fine; root = folder; }
         );
@@ -3192,8 +3259,8 @@ int check_updater(const QString& out, Logger& logger){
         for (int c = 0; c < 100 && !called; c++){
             let_run(20);
         }
-        check(called && ok && read_test_file(root + "ClaudeGG.exe") == "NEWER", "downloaded, checked and unpacked");
-        check(!QFile::exists(T + "download/ClaudeGG-Windows.zip"), "the zip is deleted once it is unpacked");
+        check(called && ok && read_test_file(root + "AIPlaysAll.exe") == "NEWER", "downloaded, checked and unpacked");
+        check(!QFile::exists(T + "download/AIPlaysAll-Windows.zip"), "the zip is deleted once it is unpacked");
         check(
             std::find(stages.begin(), stages.end(), UpdateDownload::Stage::CHECKING) != stages.end() &&
             std::find(stages.begin(), stages.end(), UpdateDownload::Stage::UNPACKING) != stages.end(),
@@ -3271,7 +3338,7 @@ int check_updater(const QString& out, Logger& logger){
                 let_run(20);
             }
             check(start_new != nullptr && !start_new->isHidden(), "installed next to this copy from the window");
-            check(read_test_file(T + "w/Claude GG 0.2.0.12/ClaudeGG.exe") == "NEWER", "the new build is in its folder");
+            check(read_test_file(T + "w/AIPlaysAll 0.2.0.12/AIPlaysAll.exe") == "NEWER", "the new build is in its folder");
             window->grab().save(out + "/updater-window-installed.png");
         }
 #else
