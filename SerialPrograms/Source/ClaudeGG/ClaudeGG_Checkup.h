@@ -151,8 +151,10 @@ QStringList new_failures(const CheckupReport& before, const CheckupReport& now);
 bool is_self_test(int argc, char* argv[]);
 int run_self_test(QApplication& application, int argc, char* argv[]);
 
-//  The window: the list of the checks, "Run again", "Copy the report".
-void show_checkup_window(QWidget* parent);
+//  The list of the checks, "Run again", "Copy the report", in the panel of
+//  the window that "parent" is in (a window of its own only where there is no
+//  panel). "headline": a line over it (what broke), or empty.
+void show_checkup_window(QWidget* parent, const QString& headline = QString());
 
 //  At the start, a while after the window is up (not in a test of the build).
 void start_checkup_at_start(QWidget* window);

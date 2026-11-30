@@ -108,6 +108,16 @@ private:
 };
 
 
+
+//  A question with two answers in the panel of the window that "in" is in
+//  (no window of its own): "text", a button "yes" and Cancel. "on_yes" is
+//  called on yes. Where there is no panel, a message box asks the same.
+void confirm_in_panel(
+    QWidget* in, const QString& title, const QString& text,
+    const QString& yes, std::function<void()> on_yes
+);
+
+
 }
 }
 #endif
