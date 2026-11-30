@@ -78,7 +78,7 @@ struct Guide{
 const char* const NEED_CAPTURE = "A capture card with an HDMI input (for example an Elgato HD60 X or a cheap USB 3 one), and an HDMI cable.";
 const char* const NEED_ESP32S3 = "An ESP32-S3 board with two USB ports (one labeled COM or UART, one labeled USB or OTG), and two USB cables that carry data.";
 const char* const NEED_PICO_OGX = "A Raspberry Pi Pico with a USB port for a controller, and the OGX-Mini firmware (free, MIT license).";
-const char* const NEED_COMPUTER = "A Windows computer with Claude GG.";
+const char* const NEED_COMPUTER = "A Windows computer with AIPlaysAll.";
 
 const char* const STEP_FLASH = "In the setup, pick the console and the board: the program flashes the firmware onto the board for you.";
 const char* const STEP_PORTS = "In the program, pick Serial: PABotBase2 as the controller, the board as the serial port and the type the setup names.";
@@ -181,7 +181,7 @@ const std::vector<Guide>& guides(){
         {
             "mobile", "Android phone", Status::EXPERIMENTAL, Speed::SLOWER,
             "Raspberry Pi (no board)", "The Raspberry Pi sends the screen",
-            "The phone is plugged into a Raspberry Pi over USB. A small program on the Pi (the agent) sends the screen to Claude GG and taps the phone for it. There is no board and no capture card.",
+            "The phone is plugged into a Raspberry Pi over USB. A small program on the Pi (the agent) sends the screen to AIPlaysAll and taps the phone for it. There is no board and no capture card.",
             {
                 NEED_COMPUTER,
                 "A Raspberry Pi (3, 4 or 5) on the same network as the computer.",
@@ -193,7 +193,7 @@ const std::vector<Guide>& guides(){
             },
             {
                 "On the phone, turn on the developer options and USB debugging, and allow the Raspberry Pi when the phone asks.",
-                "On the Raspberry Pi, install the agent from the folder Mobile of Claude GG with install-agent.sh.",
+                "On the Raspberry Pi, install the agent from the folder Mobile of AIPlaysAll with install-agent.sh.",
                 "In the setup, pick Android phone and type the address of the Raspberry Pi and its port (8765).",
                 "Press Test: the screen of the phone should appear.",
             },
@@ -368,7 +368,7 @@ const std::vector<Guide>& guides(){
         {
             "psremote", "PS4 and PS5", Status::EXPERIMENTAL, Speed::SLOW,
             "ESP32-S3", "OBS Virtual Camera (the stream)",
-            "The console streams to the computer with Remote Play (chiaki-ng). The ESP32-S3 is a USB gamepad of the computer, which chiaki-ng passes on. OBS turns the stream window into a camera for Claude GG.",
+            "The console streams to the computer with Remote Play (chiaki-ng). The ESP32-S3 is a USB gamepad of the computer, which chiaki-ng passes on. OBS turns the stream window into a camera for AIPlaysAll.",
             {
                 NEED_COMPUTER,
                 NEED_ESP32S3,
@@ -378,7 +378,7 @@ const std::vector<Guide>& guides(){
             },
             {
                 {"Computer", "USB (COM)", "ESP32-S3", "USB (OTG)", "Same computer", "chiaki-ng", "PS4 or PS5"},
-                {"PS4 or PS5", "Network", "chiaki-ng", "OBS Virtual Camera", "Claude GG"},
+                {"PS4 or PS5", "Network", "chiaki-ng", "OBS Virtual Camera", "AIPlaysAll"},
             },
             {
                 "Plug both ports of the ESP32-S3 into the computer.",
@@ -418,7 +418,7 @@ const std::vector<Guide>& guides(){
             },
             {
                 {"Computer", "USB (COM)", "ESP32-S3", "USB (OTG)", "Pico with OGX-Mini", "USB", "Same computer"},
-                {"Xbox", "Network", "Browser", "OBS Virtual Camera", "Claude GG"},
+                {"Xbox", "Network", "Browser", "OBS Virtual Camera", "AIPlaysAll"},
             },
             {
                 STEP_FLASH,
@@ -520,7 +520,7 @@ const std::vector<Guide>& guides(){
         {
             "wiiu", "Nintendo Wii U", Status::EXPERIMENTAL, Speed::SLOWER,
             "Raspberry Pi as the GamePad (no board)", "The picture of the GamePad, from the Pi",
-            "A Raspberry Pi with a 5 GHz Wi-Fi adapter is the Wii U GamePad (with Vanilla). It sends the screen of the GamePad to Claude GG and presses its buttons, sticks and touch screen. There is no board, and the console needs no modification.",
+            "A Raspberry Pi with a 5 GHz Wi-Fi adapter is the Wii U GamePad (with Vanilla). It sends the screen of the GamePad to AIPlaysAll and presses its buttons, sticks and touch screen. There is no board, and the console needs no modification.",
             {
                 NEED_COMPUTER,
                 "A Raspberry Pi 4 or 5 with Raspberry Pi OS (64-bit), or another Linux computer.",
@@ -532,7 +532,7 @@ const std::vector<Guide>& guides(){
                 {"Wii U", "HDMI", "Capture card", "USB", "Computer"},
             },
             {
-                "On the Pi, install vanilla-pipe and the bridge from the folder WiiU of Claude GG, and start both.",
+                "On the Pi, install vanilla-pipe and the bridge from the folder WiiU of AIPlaysAll, and start both.",
                 "In the setup, pick Nintendo Wii U and type the address of the Raspberry Pi.",
                 "Press SYNC on the Wii U and give the program Connect the GamePad the four symbols on the TV. This is needed once.",
                 "Run Connect the GamePad: the screen of the GamePad should appear.",
@@ -673,7 +673,7 @@ const std::vector<Guide>& guides(){
         {
             "vita", "PlayStation Vita", Status::EXPERIMENTAL, Speed::SLOW,
             "None: vita-agent-bridge on the Vita", "Pictures of the screen, from the Vita over Wi-Fi",
-            "A Vita with HENkaku runs vita-agent-bridge (MIT, a separate project): a plugin that presses its buttons, moves its sticks and touches its screen, and sends pictures of the screen. Claude GG talks to it over the home network. There is no board and no capture card.",
+            "A Vita with HENkaku runs vita-agent-bridge (MIT, a separate project): a plugin that presses its buttons, moves its sticks and touches its screen, and sends pictures of the screen. AIPlaysAll talks to it over the home network. There is no board and no capture card.",
             {
                 NEED_COMPUTER,
                 "A PlayStation Vita with HENkaku Enso and taiHEN (vita-agent-bridge was made on a Vita 2000 with 3.65).",
@@ -706,7 +706,7 @@ const std::vector<Guide>& guides(){
         {
             "3ds", "Nintendo 3DS", Status::EXPERIMENTAL, Speed::SLOWER,
             "None: Luma3DS and NTR-HR on the 3DS", "Both screens from NTR-HR, over Wi-Fi",
-            "A 3DS with Luma3DS takes its buttons over the network (InputRedirection in the Rosalina menu), and NTR-HR (GPL-2.0, a separate project) sends both screens as pictures. Claude GG speaks both itself: there is no board and no capture card, and no other viewer is needed.",
+            "A 3DS with Luma3DS takes its buttons over the network (InputRedirection in the Rosalina menu), and NTR-HR (GPL-2.0, a separate project) sends both screens as pictures. AIPlaysAll speaks both itself: there is no board and no capture card, and no other viewer is needed.",
             {
                 NEED_COMPUTER,
                 "A 3DS with Luma3DS; a New 3DS or New 2DS is best (on the older ones NTR-HR sends only a few pictures a second).",
@@ -769,7 +769,7 @@ const Quickest QUICKEST[] = {
         "New, being looked at: a Raspberry Pi as the wired pad (NS PC Control), or as a Bluetooth pad (NXBT)."},
     {"switch2",
         "The ESP32-S3, wired in the dock. NS2: Wired Pro Controller is the quickest of all (5 ms between two presses, no variation), but Pokemon Automation shows the NS2 types only in its developer mode for now. Until it gives them out, pick NS1: Wired Pro Controller (8 ms, no variation). The wireless types vary by about 10 ms.",
-        "New, being looked at: firmware of Claude GG's own on the ESP32-S3 (espp), with the Switch 2 pad over Bluetooth LE."},
+        "New, being looked at: firmware of AIPlaysAll's own on the ESP32-S3 (espp), with the Switch 2 pad over Bluetooth LE."},
     {"mobile",
         "The Raspberry Pi with a network cable instead of Wi-Fi. The picture of the phone is the slow part: a screenshot over ADB takes 1 to 3 seconds during a game.",
         "Quicker, being looked at: scrcpy straight from the computer, with the phone's picture in 35 to 70 ms and a gamepad over UHID."},
@@ -903,7 +903,7 @@ const char* const HEADINGS[] = {
     "Quickest today",
     "Being looked at",
     "Nothing found yet.",
-    "Claude GG always recommends the quickest way: the fewest steps between the computer and the console, wired where the console takes it.",
+    "AIPlaysAll always recommends the quickest way: the fewest steps between the computer and the console, wired where the console takes it.",
     "PS4 and PS5: direct, through a Brook Wingman XE, is the quickest: wired, with an adapter to buy (about 40 dollars or euros), and on a PS5 only in PS4 games. Remote Play needs nothing to buy, but its stream makes it slow.",
     "Xbox One and Series: direct, through a Brook Wingman XB 3, is the quickest. Remote Play, through a Pico with OGX-Mini, needs no adapter to buy, but is slow.",
     "Nintendo Switch and Switch 2: the wired ESP32-S3 is the quickest and steadiest (8 ms between two presses, no variation). A wireless board over Bluetooth needs no cable to the console, but needs 15 ms and varies by about 10 ms.",
@@ -1035,7 +1035,7 @@ QString overview_html(){
     }
     html += "</table>";
     html += heading("The quickest way on each console", theme);
-    html += "<p style=\"color: " + theme.muted.name() + ";\">" + t("Claude GG always recommends the quickest way: the fewest steps between the computer and the console, wired where the console takes it.") + "</p>";
+    html += "<p style=\"color: " + theme.muted.name() + ";\">" + t("AIPlaysAll always recommends the quickest way: the fewest steps between the computer and the console, wired where the console takes it.") + "</p>";
     html += "<table cellspacing=\"0\" cellpadding=\"6\" width=\"100%\" style=\"border: 1px solid " + theme.line.name() + ";\">";
     html += "<tr style=\"background-color: " + theme.surface_alt.name() + ";\">";
     for (const char* column : {"Console", "Quickest today", "Being looked at"}){

@@ -1,6 +1,6 @@
-/*  Claude GG Pokemon GO Start (starting the game and the battles of a run, of the Pokémon GO bot)
+/*  AIPlaysAll Pokemon GO Start (starting the game and the battles of a run, of the Pokémon GO bot)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  A port of what Mobile/gamebot.py and Mobile/spin_stop.py do when Pokémon GO is started (issue #30):

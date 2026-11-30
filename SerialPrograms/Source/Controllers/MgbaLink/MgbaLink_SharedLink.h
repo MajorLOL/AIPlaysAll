@@ -78,7 +78,7 @@ private:
 //  The registry the app's video sources and controllers share.
 LinkRegistry& link_registry();
 
-//  Whether the mGBA Link controller and video source are offered. Claude GG
+//  Whether the mGBA Link controller and video source are offered. AIPlaysAll
 //  offers them to everyone (experimental); PA_MGBA_LINK=0 in the
 //  environment hides them. (dayfine's fork: only with PA_MGBA_LINK=1 or in
 //  Developer mode.)

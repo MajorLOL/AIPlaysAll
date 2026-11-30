@@ -1,6 +1,6 @@
-/*  Claude GG Installations
+/*  AIPlaysAll Installations
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  */
@@ -442,7 +442,14 @@ QImage fit_miniature(const QImage& picture){
     }
     QImage result(MINIATURE_WIDTH, MINIATURE_HEIGHT, QImage::Format_RGB32);
     result.fill(Qt::black);
-    const QImage scaled = picture.scaled(
+    //  A large picture (1080p, 4K) first quickly to twice the size, then
+    //  smoothly: smooth all the way from 1080p took far longer, for a
+    //  miniature that looks the same.
+    QImage source = picture;
+    if (source.width() > 2 * MINIATURE_WIDTH && source.height() > 2 * MINIATURE_HEIGHT){
+        source = source.scaled(2 * MINIATURE_WIDTH, 2 * MINIATURE_HEIGHT, Qt::KeepAspectRatio, Qt::FastTransformation);
+    }
+    const QImage scaled = source.scaled(
         MINIATURE_WIDTH, MINIATURE_HEIGHT, Qt::KeepAspectRatio, Qt::SmoothTransformation
     );
     QPainter painter(&result);
@@ -489,7 +496,9 @@ QImage instance_picture(QWidget* window){
     //  The picture of a capture card that runs: what the Switch shows.
     const VideoSnapshot snapshot = latest_video_snapshot(std::chrono::seconds(3));
     if (snapshot){
-        return fit_miniature(to_QImage_ref(*snapshot.frame).copy());
+        //  No copy of the whole frame (8 MB at 1080p): the snapshot keeps the
+        //  frame while it is made smaller.
+        return fit_miniature(to_QImage_ref(*snapshot.frame));
     }
     //  Else the window, when it is there to be drawn.
     if (window == nullptr || !window->isVisible() || window->isMinimized()){
@@ -966,12 +975,12 @@ int run_instances_checks(Logger& logger){
         {
             const QString busy = registry.create(NOW + 130000);
             check(!busy.isEmpty() && QDir().mkpath(registry.folder(busy) + "Logs"), "an installation with a log is made");
-            QFile log(registry.folder(busy) + "Logs/ClaudeGG.log");
+            QFile log(registry.folder(busy) + "Logs/AIPlaysAll.log");
             check(log.open(QIODevice::WriteOnly), "its log is open");
             log.write("log");
             log.flush();
             check(!registry.remove(busy, NOW + 200000), "an installation whose log is open is not removed");
-            check(QFile::exists(registry.folder(busy) + "installation.json") && QFile::exists(registry.folder(busy) + "Logs/ClaudeGG.log"),
+            check(QFile::exists(registry.folder(busy) + "installation.json") && QFile::exists(registry.folder(busy) + "Logs/AIPlaysAll.log"),
                 "and nothing of it is deleted");
             log.close();
             check(registry.remove(busy, NOW + 200000) && !QDir(registry.folder(busy)).exists(), "when the log is closed it is removed");

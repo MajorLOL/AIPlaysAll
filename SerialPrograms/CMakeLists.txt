@@ -258,11 +258,11 @@ else()
     add_executable(SerialPrograms WIN32 ${EXECUTABLE_SOURCES})
     target_sources(SerialPrograms PRIVATE ../IconResource/IconResource.rc)
     if (WIN32)
-        # The program's file is ClaudeGG.exe (SerialPrograms.exe until build 97);
-        # its log (ClaudeGG.log) and settings (ClaudeGG-Settings.json) are named
+        # The program's file is AIPlaysAll.exe (SerialPrograms.exe until build 97);
+        # its log (AIPlaysAll.log) and settings (AIPlaysAll-Settings.json) are named
         # after it. The target keeps its name, so that the rest of the build
         # does not change.
-        set_target_properties(SerialPrograms PROPERTIES OUTPUT_NAME "ClaudeGG")
+        set_target_properties(SerialPrograms PROPERTIES OUTPUT_NAME "AIPlaysAll")
     endif()
 endif()
 
@@ -417,7 +417,7 @@ if (WIN32)
     # The Discord bot (D++) and the rich presence (the Discord Social SDK) are
     # optional on Windows too, as they are on the other platforms: the code is
     # behind PA_DPP and PA_SOCIAL_SDK. On by default, as upstream has it.
-    # ClaudeGG's workflow turns it off: nothing in ClaudeGG uses the
+    # AIPlaysAll's workflow turns it off: nothing in AIPlaysAll uses the
     # bot (a remote control through Discord), and D++ brings OpenSSL 1.1.1k,
     # which is no longer maintained. The webhooks (a message to Discord) are
     # not part of it.

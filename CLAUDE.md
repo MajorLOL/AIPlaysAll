@@ -5,7 +5,7 @@ documents only for the part you need.
 
 ## What this is
 
-Claude GG (MajorLOL/ClaudeGG) is a fork of Pokémon Automation's "SerialPrograms"
+AIPlaysAll (MajorLOL/ClaudeGG) is a fork of Pokémon Automation's "SerialPrograms"
 (C++23, Qt 6.10.2, Windows release). Goal: automatic controller input for every console
 and for a phone. The repository starts as a snapshot of the fork at build 102, so it
 shares no git history with Pokémon Automation.
@@ -23,8 +23,8 @@ shares no git history with Pokémon Automation.
 
 | Path | What |
 |---|---|
-| `SerialPrograms/Source/ClaudeGG/` | All of Claude GG's own C++: interface (Setup, Home, Panel, Theme, Intro), installations, languages, firmware, Claude panel (`Assistant/`), Claude Plays (`ClaudePlays/`), phone/Pokémon GO port (`ClaudeGG_PokemonGo*.cpp`, `*Check.cpp` = checks against the Python golden files). Notes: `ASSISTANT.md`, `FIXES.md`, `ISSUES.md`, `OTHERS.md`. |
-| `SerialPrograms/Source/ClaudeGG/Resources/lang/` | Translations `nl.json`, `de.json`, `fr.json`, `es.json` (English text -> translation). |
+| `SerialPrograms/Source/ClaudeGG/` | All of AIPlaysAll's own C++: interface (Setup, Home, Panel, Theme, Intro), installations, languages, firmware, Claude panel (`Assistant/`), Claude Plays (`ClaudePlays/`), phone/Pokémon GO port (`ClaudeGG_PokemonGo*.cpp`, `*Check.cpp` = checks against the Python golden files). Notes: `ASSISTANT.md`, `FIXES.md`, `ISSUES.md`, `OTHERS.md`. |
+| `SerialPrograms/Source/ClaudeGG/Resources/lang/` | Translations `nl.json`, `de.json`, `fr.json`, `es.json` (English text -> translation), plus small files per change in `nl/`, `de/`, `fr/`, `es/`. |
 | `SerialPrograms/Source/VideoGames/PokemonFRLG/` | FRLG programs, including the fork's AutoStory. Its route data/scripts: `SerialPrograms/Scripts/PokemonFRLG/`. |
 | `SerialPrograms/cmake/SourceFiles.cmake` | Explicit list of source files: **every new .cpp/.h must be added here.** |
 | `Mobile/` | Python Pokémon GO bot for a Raspberry Pi + Android phone (ADB). `Mobile/agent/` is the small HTTP agent on the Pi that the C++ program talks to. `Mobile/tests/fixtures/*_golden.json.qz` are the answers the C++ port is held to. |
@@ -49,10 +49,10 @@ There is no Windows machine or Qt 6.10 here. The real build and the tests run in
   `apt-get install -y qt6-base-dev qt6-multimedia-dev qt6-svg-dev`, then from
   `SerialPrograms/Source` run
   `g++ -std=c++20 -fPIC -fsyntax-only -I. -I../.. -I../../Common -I../../3rdParty -I/usr/include/x86_64-linux-gnu/qt6 -I<each Qt* subfolder> <file>.cpp`.
-- **The user's own setup:** `ClaudeGG.exe --self-test <report.json>` (on the user's PC, through
+- **The user's own setup:** `AIPlaysAll.exe --self-test <report.json>` (on the user's PC, through
   Remote Control) checks the capture card, board, timing, API key, Pi and phone, Tesseract,
   resources and updates without a window and writes JSON plus a .txt; exit code 1 = something
-  FAILED. The last report is also in the settings folder as `ClaudeGG-SelfTest.json`.
+  FAILED. The last report is also in the settings folder as `AIPlaysAll-SelfTest.json`.
 - **Python (`Mobile/`):** `cd Mobile && python3 -m unittest discover -s tests`, and
   `python3 -m unittest discover -s agent/tests` for the agent. CI uses Python 3.12 with
   pinned versions (`mobile-python.yml`, about 4 minutes, only when `Mobile/**` changes).
@@ -64,12 +64,19 @@ There is no Windows machine or Qt 6.10 here. The real build and the tests run in
   whole file. Python's text mode turns CRLF into LF: read and write with `newline=''`.
 - **No tabs** in source files (the "Check for Tabs" job).
 - **Translations:** user-facing text stays English in the source (`tr_ui("...")`, or the
-  filter on labels/buttons). New or changed text in the interface needs an entry in all
-  four files in `Resources/lang/` (nl, de, fr, es), keeping `%1`, tags and line breaks.
-  `--language-test` checks this.
+  filter on labels/buttons). New or changed text in the interface goes in a small file
+  of its own per change, with the same name in each language:
+  `Resources/lang/nl/<subject>.json`, `de/`, `fr/`, `es/` (same format as `nl.json`).
+  The program reads `<code>.json` and then these files; the build finds them by itself
+  (no `.qrc` line). This keeps parallel PRs from clashing in the big `<code>.json`
+  files; only change those to fix an existing text. Keep `%1`, tags and line breaks.
+  `--language-test` checks this, the same file names in all four languages, and that no
+  text gets two different translations in two files.
 - **Upstream sync:** Pokémon Automation's commits are taken one by one with
   `git cherry-pick -x` (no merge; the histories are unrelated). Record what was taken,
-  what was already here and what was left out in `CHANGES.md` section 1.
+  what was already here and what was left out in `CHANGES.md` section 1. The steps:
+  `.claude/skills/upstream-sync/SKILL.md` (start from a fresh `origin/main`, stop at the
+  first conflict and name the upstream commit, the follow-up list afterwards).
 - **Documentation of changes:** a change to upstream's files goes in `CHANGES.md` (and
   `CHANGED-FILES.md`); a new idea or its status goes in the right `docs/roadmap/` file.
 - **Experimental:** nearly nothing has run on real hardware (Switch, PS3, Xbox, Pi,

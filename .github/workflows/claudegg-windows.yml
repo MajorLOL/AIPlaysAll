@@ -1,6 +1,6 @@
-name: Claude GG - Windows build
+name: AIPlaysAll - Windows build
 
-# Builds a ready-to-run Windows version of Claude GG (Qt DLLs, resources and
+# Builds a ready-to-run Windows version of AIPlaysAll (Qt DLLs, resources and
 # firmware included), starts it once to take pictures of its interface, and
 # publishes the zip as a pre-release of this repository (with its SHA-256);
 # the pictures stay in the workflow artifact. A build that fails that test (it
@@ -20,7 +20,7 @@ name: Claude GG - Windows build
 # - for every pull request into main (the changes Claude makes from
 #   inside the program arrive that way, on a branch claude/...): built and
 #   tested as it will be once merged, not published. The build is the
-#   artifact "ClaudeGG-Windows" of the run;
+#   artifact "AIPlaysAll-Windows" of the run;
 # - by hand, published or not.
 #
 # The build itself follows the upstream workflow for Windows
@@ -65,6 +65,7 @@ jobs:
       build_number: ${{ steps.number.outputs.build_number }}
       publish: ${{ steps.number.outputs.publish }}
       sha256: ${{ steps.hash.outputs.sha256 }}
+      sha256_legacy: ${{ steps.hash.outputs.sha256_legacy }}
     steps:
       #  As in the upstream workflow, for Windows with the MSVC compiler.
       #  "Ninja Multi-Config" keeps Visual Studio's output layout
@@ -78,7 +79,7 @@ jobs:
           CMAKE_ADDITIONAL_FLAGS="-DCMAKE_POLICY_DEFAULT_CMP0141=NEW -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT= -DPA_ASSEMBLY_LISTINGS=OFF"
           CMAKE_ADDITIONAL_FLAGS="$CMAKE_ADDITIONAL_FLAGS -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl"
           #  Without the Discord bot (D++, with OpenSSL 1.1.1k that nobody maintains any more) and the Discord
-          #  Social SDK: Claude GG uses neither. The webhooks stay.
+          #  Social SDK: AIPlaysAll uses neither. The webhooks stay.
           CMAKE_ADDITIONAL_FLAGS="$CMAKE_ADDITIONAL_FLAGS -DPA_DISCORD_BOT=OFF"
           CMAKE_ADDITIONAL_FLAGS="$CMAKE_ADDITIONAL_FLAGS -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache"
           echo "CMAKE_GENERATOR=Ninja Multi-Config" >> $GITHUB_ENV
@@ -150,7 +151,7 @@ jobs:
           install: binary
 
       #  The version of the build, in the window's title, the "About" window
-      #  and the programs' logs ("Claude GG build 0.2.0.N"). A build that is
+      #  and the programs' logs ("AIPlaysAll build 0.2.0.N"). A build that is
       #  published counts up: it gets the N after the highest N of the
       #  published releases "v0.2.0.N" (the first one is 0.2.0.0; the series
       #  0.2.0 is changed here, on purpose, when a new one starts: 0.1.0.0 to
@@ -225,13 +226,13 @@ jobs:
             $crt = Get-ChildItem "$env:VCToolsRedistDir/x64" -Directory -Filter "Microsoft.VC*.CRT" -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 1
           }
           if ($null -ne $crt) {
-            windeployqt --release --translations nl,de,fr,es --no-compiler-runtime --dir $out "$out/ClaudeGG.exe"
+            windeployqt --release --translations nl,de,fr,es --no-compiler-runtime --dir $out "$out/AIPlaysAll.exe"
             Copy-Item "$($crt.FullName)/*.dll" $out
             Write-Host "The Visual C++ runtime from $($crt.FullName):"
             Get-ChildItem "$($crt.FullName)/*.dll" | Format-Table Name, Length
           } else {
             Write-Host "::warning::No Visual C++ runtime DLLs in VCToolsRedistDir: the package has vc_redist.x64.exe instead."
-            windeployqt --release --translations nl,de,fr,es --dir $out "$out/ClaudeGG.exe"
+            windeployqt --release --translations nl,de,fr,es --dir $out "$out/AIPlaysAll.exe"
           }
           #  What only a developer needs: the QML debugger, and the debug
           #  build of the Qt Multimedia QML plugin (the CMake project copies
@@ -240,10 +241,10 @@ jobs:
           Remove-Item "$out/qml/QtMultimedia/quickmultimediaplugind.dll" -ErrorAction SilentlyContinue
           #  What Windows shows for the program (Task Manager, the file's
           #  properties) comes from IconResource/IconResource.rc.
-          $info = (Get-Item "$out/ClaudeGG.exe").VersionInfo
-          Write-Host "ClaudeGG.exe: $($info.FileDescription), $($info.ProductName) $($info.ProductVersion)"
-          if ($info.FileDescription -ne "Claude GG" -or $info.ProductName -ne "Claude GG") {
-            throw "ClaudeGG.exe has not the name Claude GG in its properties."
+          $info = (Get-Item "$out/AIPlaysAll.exe").VersionInfo
+          Write-Host "AIPlaysAll.exe: $($info.FileDescription), $($info.ProductName) $($info.ProductVersion)"
+          if ($info.FileDescription -ne "AIPlaysAll" -or $info.ProductName -ne "AIPlaysAll") {
+            throw "AIPlaysAll.exe has not the name AIPlaysAll in its properties."
           }
           #  The function names for reading a crash: kept aside, not packaged.
           New-Item -ItemType Directory -Force -Path "symbols" | Out-Null
@@ -260,14 +261,14 @@ jobs:
           New-Item -ItemType Directory -Force -Path $res | Out-Null
           Expand-Archive -Path "Arduino-Source/Packages/DownloadedResources/PaddleOCRDetection.zip" -DestinationPath $res -Force
           Get-ChildItem $res | Format-Table Name, Length
-          #  The licenses: of Pokemon Automation, which Claude GG is built
-          #  on, and of what Claude GG adds.
+          #  The licenses: of Pokemon Automation, which AIPlaysAll is built
+          #  on, and of what AIPlaysAll adds.
           Copy-Item -Recurse "Arduino-Source/SerialPrograms/Source/ClaudeGG/Licenses" "$out/Licenses"
           Copy-Item "Arduino-Source/LICENSE" "$out/Licenses/PokemonAutomation-MIT-License.txt"
           Copy-Item "Arduino-Source/SerialPrograms/Source/ClaudeGG/Resources/Jersey20-OFL.txt" "$out/Licenses/Jersey20-OFL.txt"
           Copy-Item "Arduino-Source/SerialPrograms/Source/ClaudeGG/Resources/setup/Newsreader-OFL.txt" "$out/Licenses/Newsreader-OFL.txt"
           Copy-Item "Arduino-Source/SerialPrograms/Source/ClaudeGG/Resources/setup/Fredoka-OFL.txt" "$out/Licenses/Fredoka-OFL.txt"
-          #  The Lua script that lets Claude GG drive the emulator mGBA
+          #  The Lua script that lets AIPlaysAll drive the emulator mGBA
           #  (experimental, mGBA/README.md).
           New-Item -ItemType Directory -Force -Path "$out/mGBA" | Out-Null
           Copy-Item "Arduino-Source/mGBA/bridge.lua", "Arduino-Source/mGBA/README.md", "Arduino-Source/mGBA/PROTOCOL.md" "$out/mGBA"
@@ -288,7 +289,7 @@ jobs:
           Get-ChildItem "$out/Firmware" | Format-Table Name, Length
           #  The tool that flashes the ESP32 boards from the setup: esptool of
           #  Espressif, its stand-alone Windows build (no Python needed). It is
-          #  a separate program that Claude GG starts. If it cannot be
+          #  a separate program that AIPlaysAll starts. If it cannot be
           #  fetched the build goes on: the setup then looks for esptool on
           #  the computer of the user and says what to do when it is not there.
           #  Pinned: the version, and the SHA-256 of its Windows zip. A newer
@@ -319,7 +320,7 @@ jobs:
             Write-Host "esptool.exe: $($exe.FullName)"
             & $exe.FullName version
             if ($LASTEXITCODE -ne 0) { throw "esptool.exe version failed with exit code $LASTEXITCODE." }
-            #  Claude GG starts only esptool.exe. The other programs of the
+            #  AIPlaysAll starts only esptool.exe. The other programs of the
             #  release (espefuse, espsecure, esp_rfc2217_server) are each a
             #  whole Python of their own: 51 MB in the zip for nothing.
             Get-ChildItem $exe.DirectoryName -Filter "*.exe" | Where-Object { $_.Name -ne "esptool.exe" } | ForEach-Object {
@@ -333,8 +334,8 @@ jobs:
             @(
               "esptool $($release.tag_name) (Espressif Systems), stand-alone Windows build.",
               "License: GPL-2.0-or-later. Source code: https://github.com/espressif/esptool",
-              "esptool is a separate program in the folder Tools/esptool. Claude GG starts it to flash the",
-              "firmware onto an ESP32 board; it is not part of Claude GG itself."
+              "esptool is a separate program in the folder Tools/esptool. AIPlaysAll starts it to flash the",
+              "firmware onto an ESP32 board; it is not part of AIPlaysAll itself."
             ) | Out-File "$out/Licenses/esptool-NOTICE.txt" -Encoding ascii
           } catch {
             Write-Host "::warning::esptool is not in this package: $_"
@@ -359,17 +360,17 @@ jobs:
             throw "Debug builds are in the package."
           }
           New-Item -ItemType Directory -Path "package" | Out-Null
-          Copy-Item -Recurse $out "package/ClaudeGG"
+          Copy-Item -Recurse $out "package/AIPlaysAll"
           #  The two big OCR models (165 MB of the 375 MB zip) go on the
           #  release as files of their own, and the program downloads them
           #  at their first use (download_resource_now, in DownloadThread.cpp;
           #  the SHA-256 is checked). The list in the package says where they
-          #  are ("ClaudeGG": true: Pokemon Automation's list online is not
+          #  are ("AIPlaysAll": true: Pokemon Automation's list online is not
           #  asked). A build that is not published keeps them in the folder,
           #  as its release does not exist.
           New-Item -ItemType Directory -Force -Path "resources" | Out-Null
           if ($env:PUBLISH -eq "true") {
-            $pkg = "package/ClaudeGG"
+            $pkg = "package/AIPlaysAll"
             $base = "https://github.com/${{ github.repository }}/releases/download/v$env:BUILD_NUMBER"
             $listPath = "$pkg/Resources/ResourceDownloadList.json"
             $list = Get-Content $listPath -Raw | ConvertFrom-Json
@@ -413,13 +414,24 @@ jobs:
               }
             }
           }
-          Compress-Archive -Path "package/ClaudeGG" -DestinationPath "ClaudeGG-Windows.zip"
-          Get-Item "ClaudeGG-Windows.zip" | Format-List Name, Length
+          Compress-Archive -Path "package/AIPlaysAll" -DestinationPath "AIPlaysAll-Windows.zip"
+          Get-Item "AIPlaysAll-Windows.zip" | Format-List Name, Length
           #  What takes the room, so that a change in size can be traced.
-          Get-ChildItem "package/ClaudeGG" -Recurse -File | Sort-Object Length -Descending | Select-Object -First 15 |
-            Format-Table @{ n = "MB"; e = { [math]::Round($_.Length / 1MB, 1) } }, @{ n = "File"; e = { $_.FullName.Substring((Resolve-Path "package/ClaudeGG").Path.Length + 1) } } -AutoSize
-          $total = (Get-ChildItem "package/ClaudeGG" -Recurse -File | Measure-Object Length -Sum).Sum
-          Write-Host "Unpacked: $([math]::Round($total / 1MB)) MB; the zip: $([math]::Round((Get-Item 'ClaudeGG-Windows.zip').Length / 1MB)) MB."
+          Get-ChildItem "package/AIPlaysAll" -Recurse -File | Sort-Object Length -Descending | Select-Object -First 15 |
+            Format-Table @{ n = "MB"; e = { [math]::Round($_.Length / 1MB, 1) } }, @{ n = "File"; e = { $_.FullName.Substring((Resolve-Path "package/AIPlaysAll").Path.Length + 1) } } -AutoSize
+          $total = (Get-ChildItem "package/AIPlaysAll" -Recurse -File | Measure-Object Length -Sum).Sum
+          Write-Host "Unpacked: $([math]::Round($total / 1MB)) MB; the zip: $([math]::Round((Get-Item 'AIPlaysAll-Windows.zip').Length / 1MB)) MB."
+          #  The same build for the builds from before the rename (Claude GG,
+          #  until 30 November 2026): their updater downloads ClaudeGG-Windows.zip
+          #  and starts the ClaudeGG.exe in it. The new build then puts itself in
+          #  place as AIPlaysAll.exe (Source/ClaudeGG/ClaudeGG_Updater.h). Only
+          #  the name of the folder and of the program differ. Can go once no
+          #  build with the old name is in use.
+          New-Item -ItemType Directory -Path "legacy" | Out-Null
+          Copy-Item -Recurse "package/AIPlaysAll" "legacy/ClaudeGG"
+          Rename-Item "legacy/ClaudeGG/AIPlaysAll.exe" "ClaudeGG.exe"
+          Compress-Archive -Path "legacy/ClaudeGG" -DestinationPath "ClaudeGG-Windows.zip"
+          Get-Item "ClaudeGG-Windows.zip" | Format-List Name, Length
 
       #  The hash of the zip, made here and checked again by the job that
       #  publishes it: what goes on the release is what was built and tested.
@@ -427,9 +439,12 @@ jobs:
         id: hash
         shell: pwsh
         run: |
-          $hash = (Get-FileHash "ClaudeGG-Windows.zip" -Algorithm SHA256).Hash.ToLower()
-          Write-Host "SHA-256 of ClaudeGG-Windows.zip: $hash"
+          $hash = (Get-FileHash "AIPlaysAll-Windows.zip" -Algorithm SHA256).Hash.ToLower()
+          Write-Host "SHA-256 of AIPlaysAll-Windows.zip: $hash"
           "sha256=$hash" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          $legacy = (Get-FileHash "ClaudeGG-Windows.zip" -Algorithm SHA256).Hash.ToLower()
+          Write-Host "SHA-256 of ClaudeGG-Windows.zip: $legacy"
+          "sha256_legacy=$legacy" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
       #  Start the build once: it opens its main window, goes through its
       #  pages and themes, saves a picture of each and exits (see
@@ -447,7 +462,7 @@ jobs:
           $diagnostics = (Resolve-Path "ui-test-diagnostics").Path
           $symbols = (Resolve-Path "symbols").Path
           $started = Get-Date
-          $process = Start-Process -FilePath "$dir/ClaudeGG.exe" -WorkingDirectory $dir -ArgumentList "--ui-screenshots", "`"$shots`"" -PassThru
+          $process = Start-Process -FilePath "$dir/AIPlaysAll.exe" -WorkingDirectory $dir -ArgumentList "--ui-screenshots", "`"$shots`"" -PassThru
           #  Keep the handle, or the exit code is not there afterwards.
           $handle = $process.Handle
           if ($process.WaitForExit(300000)) {
@@ -469,17 +484,17 @@ jobs:
           }
 
           #  What the program logged.
-          $log = "$dir/ClaudeGG.log"
+          $log = "$dir/AIPlaysAll.log"
           if (Test-Path $log) {
             Copy-Item $log $diagnostics
-            Write-Host "---- the end of ClaudeGG.log ----"
+            Write-Host "---- the end of AIPlaysAll.log ----"
             Get-Content $log -Tail 150
             #  The checks of the tests that run inside the interface test: they
             #  are logged before the end of the log.
             Write-Host "---- the checks that the interface test ran ----"
             Get-Content $log | Select-String -Pattern "checks passed|test: FAILED" | ForEach-Object { Write-Host $_.Line }
           } else {
-            Write-Host "No ClaudeGG.log in $dir."
+            Write-Host "No AIPlaysAll.log in $dir."
           }
 
           if ($code -ne 0) {
@@ -487,7 +502,7 @@ jobs:
             Start-Sleep -Seconds 3
             try {
               Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Id = 1000; StartTime = $started } -MaxEvents 5 -ErrorAction Stop |
-                Where-Object { $_.Message -match 'ClaudeGG' } |
+                Where-Object { $_.Message -match 'AIPlaysAll' } |
                 ForEach-Object { Write-Host "---- Windows event log ----"; Write-Host $_.Message }
             } catch {
               Write-Host "No crash in the Windows event log."
@@ -579,9 +594,9 @@ jobs:
         shell: pwsh
         run: |
           $dir = (Resolve-Path "Arduino-Source/SerialPrograms/bin/RelWithDebInfo").Path
-          $log = "$dir/ClaudeGG.log"
+          $log = "$dir/AIPlaysAll.log"
           if (Test-Path $log) { Remove-Item $log }
-          $process = Start-Process -FilePath "$dir/ClaudeGG.exe" -WorkingDirectory $dir -ArgumentList "--intro-test" -PassThru
+          $process = Start-Process -FilePath "$dir/AIPlaysAll.exe" -WorkingDirectory $dir -ArgumentList "--intro-test" -PassThru
           $handle = $process.Handle
           if ($process.WaitForExit(120000)) {
             $code = $process.ExitCode
@@ -615,9 +630,9 @@ jobs:
         shell: pwsh
         run: |
           $dir = (Resolve-Path "Arduino-Source/SerialPrograms/bin/RelWithDebInfo").Path
-          $log = "$dir/ClaudeGG.log"
+          $log = "$dir/AIPlaysAll.log"
           if (Test-Path $log) { Remove-Item $log }
-          $process = Start-Process -FilePath "$dir/ClaudeGG.exe" -WorkingDirectory $dir -ArgumentList "--tutorial-test" -PassThru
+          $process = Start-Process -FilePath "$dir/AIPlaysAll.exe" -WorkingDirectory $dir -ArgumentList "--tutorial-test" -PassThru
           $handle = $process.Handle
           if ($process.WaitForExit(240000)) {
             $code = $process.ExitCode
@@ -651,9 +666,9 @@ jobs:
         shell: pwsh
         run: |
           $dir = (Resolve-Path "Arduino-Source/SerialPrograms/bin/RelWithDebInfo").Path
-          $log = "$dir/ClaudeGG.log"
+          $log = "$dir/AIPlaysAll.log"
           if (Test-Path $log) { Remove-Item $log }
-          $process = Start-Process -FilePath "$dir/ClaudeGG.exe" -WorkingDirectory $dir -ArgumentList "--language-test" -PassThru
+          $process = Start-Process -FilePath "$dir/AIPlaysAll.exe" -WorkingDirectory $dir -ArgumentList "--language-test" -PassThru
           $handle = $process.Handle
           if ($process.WaitForExit(120000)) {
             $code = $process.ExitCode
@@ -691,7 +706,7 @@ jobs:
           } else {
             Write-Host "::warning::No CategoryIcons next to the program: the setup test shows its own pictures."
           }
-          $process = Start-Process -FilePath "$dir/ClaudeGG.exe" -WorkingDirectory $dir -ArgumentList "--setup-test", "`"$shots`"" -PassThru
+          $process = Start-Process -FilePath "$dir/AIPlaysAll.exe" -WorkingDirectory $dir -ArgumentList "--setup-test", "`"$shots`"" -PassThru
           $handle = $process.Handle
           if ($process.WaitForExit(300000)) {
             $code = $process.ExitCode
@@ -747,7 +762,7 @@ jobs:
               }
             }
           }
-          $main_settings = "$dir/UserSettings/ClaudeGG-Settings.json"
+          $main_settings = "$dir/UserSettings/AIPlaysAll-Settings.json"
           $main_before = $null
           if (Test-Path $main_settings) {
             $main_before = (Get-FileHash $main_settings).Hash
@@ -755,7 +770,7 @@ jobs:
           $failed = $false
 
           #  1. An installation that is not the first.
-          $process = Start-Process -FilePath "$dir/ClaudeGG.exe" -WorkingDirectory $dir -ArgumentList "--installation", "ci-test", "--installation-test" -PassThru
+          $process = Start-Process -FilePath "$dir/AIPlaysAll.exe" -WorkingDirectory $dir -ArgumentList "--installation", "ci-test", "--installation-test" -PassThru
           $handle = $process.Handle
           if ($process.WaitForExit(120000)) {
             $code = $process.ExitCode
@@ -764,9 +779,9 @@ jobs:
             $code = -1
           }
           Write-Host "The installation test: exit code $code."
-          $log = "$dir/Installations/ci-test/ClaudeGG.log"
+          $log = "$dir/Installations/ci-test/AIPlaysAll.log"
           if (Test-Path $log) {
-            Write-Host "---- the end of Installations/ci-test/ClaudeGG.log ----"
+            Write-Host "---- the end of Installations/ci-test/AIPlaysAll.log ----"
             Get-Content $log -Tail 60
             Get-Content $log | Select-String -Pattern "Installation test" | ForEach-Object { Write-Host $_.Line }
           } else {
@@ -777,13 +792,13 @@ jobs:
             $failed = $true
             Show-Crash "The installation test"
           }
-          if (-not (Test-Path "$dir/Installations/ci-test/UserSettings/ClaudeGG-Settings.json")) {
+          if (-not (Test-Path "$dir/Installations/ci-test/UserSettings/AIPlaysAll-Settings.json")) {
             Write-Host "::error::The installation wrote no settings in its own folder."
             $failed = $true
           }
 
           #  2. The overview of the installations (a window of its own).
-          $process = Start-Process -FilePath "$dir/ClaudeGG.exe" -WorkingDirectory $dir -ArgumentList "--installations-hub-test", "`"$shots`"" -PassThru
+          $process = Start-Process -FilePath "$dir/AIPlaysAll.exe" -WorkingDirectory $dir -ArgumentList "--installations-hub-test", "`"$shots`"" -PassThru
           $handle = $process.Handle
           if ($process.WaitForExit(180000)) {
             $code = $process.ExitCode
@@ -798,9 +813,9 @@ jobs:
             Write-Host ([Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)))
             Write-Host "PP-PREVIEW-END $($_.Name)"
           }
-          $hub_log = "$dir/ClaudeGG-Installations.log"
+          $hub_log = "$dir/AIPlaysAll-Installations.log"
           if (Test-Path $hub_log) {
-            Write-Host "---- the end of ClaudeGG-Installations.log ----"
+            Write-Host "---- the end of AIPlaysAll-Installations.log ----"
             Get-Content $hub_log -Tail 40
           }
           if ($code -ne 0) {
@@ -836,22 +851,22 @@ jobs:
           function New-Copy($name) {
             $old = Join-Path $env:RUNNER_TEMP $name
             Remove-Item -Recurse -Force $old -ErrorAction SilentlyContinue
-            Copy-Item -Recurse "package/ClaudeGG" $old
+            Copy-Item -Recurse "package/AIPlaysAll" $old
             "OLD-COPY-MARKER build" | Out-File "$old/version.txt" -Encoding ascii
             "OLD-COPY-MARKER license" | Out-File "$old/Licenses/PokemonAutomation-MIT-License.txt" -Encoding ascii
             New-Item -ItemType Directory -Force -Path "$old/UserSettings", "$old/Installations/2" | Out-Null
             "my stats" | Out-File "$old/UserSettings/PA-Stats.txt" -Encoding ascii
-            "my settings" | Out-File "$old/UserSettings/ClaudeGG-Settings.json" -Encoding ascii
+            "my settings" | Out-File "$old/UserSettings/AIPlaysAll-Settings.json" -Encoding ascii
             "my second installation" | Out-File "$old/Installations/2/installation.json" -Encoding ascii
             return (Resolve-Path $old).Path
           }
           function Apply($old) {
-            #  Where the program puts a download: Updates/<version>/package/ClaudeGG.
-            $new = Join-Path $old "Updates/0.0.0.1/package/ClaudeGG"
+            #  Where the program puts a download: Updates/<version>/package/AIPlaysAll.
+            $new = Join-Path $old "Updates/0.0.0.1/package/AIPlaysAll"
             Remove-Item -Recurse -Force (Join-Path $old "Updates") -ErrorAction SilentlyContinue
             New-Item -ItemType Directory -Force -Path (Split-Path $new) | Out-Null
-            Copy-Item -Recurse "package/ClaudeGG" $new
-            $p = Start-Process -FilePath "$new/ClaudeGG.exe" -WorkingDirectory $new -PassThru -ArgumentList @(
+            Copy-Item -Recurse "package/AIPlaysAll" $new
+            $p = Start-Process -FilePath "$new/AIPlaysAll.exe" -WorkingDirectory $new -PassThru -ArgumentList @(
               "--apply-update", "--target", $old, "--data", $old, "--wait-pid", "0", "--build", "0.0.0.1", "--no-restart"
             )
             if (-not $p.WaitForExit(180000)) { $p.Kill(); return -1 }
@@ -865,19 +880,25 @@ jobs:
             if (-not (Test-Path $file)) { return $null }
             return Get-Content $file -Raw | ConvertFrom-Json
           }
-          $expected = (Get-FileHash "package/ClaudeGG/version.txt").Hash
+          $expected = (Get-FileHash "package/AIPlaysAll/version.txt").Hash
 
           #  0. The zip of the release, unpacked by the program as a download is.
           $unpacked = Join-Path $env:RUNNER_TEMP "update-unpacked"
           Remove-Item -Recurse -Force $unpacked -ErrorAction SilentlyContinue
-          $p = Start-Process -FilePath "package/ClaudeGG/ClaudeGG.exe" -PassThru -ArgumentList @("--unpack-update", (Resolve-Path "ClaudeGG-Windows.zip").Path, $unpacked)
+          $p = Start-Process -FilePath "package/AIPlaysAll/AIPlaysAll.exe" -PassThru -ArgumentList @("--unpack-update", (Resolve-Path "AIPlaysAll-Windows.zip").Path, $unpacked)
           if (-not $p.WaitForExit(300000)) { $p.Kill() }
           Write-Host "Unpacking the zip: exit code $($p.ExitCode)."
-          $want = (Get-ChildItem "package/ClaudeGG" -Recurse -File | Measure-Object).Count
-          $got = (Get-ChildItem "$unpacked/ClaudeGG" -Recurse -File -ErrorAction SilentlyContinue | Measure-Object).Count
+          $want = (Get-ChildItem "package/AIPlaysAll" -Recurse -File | Measure-Object).Count
+          $got = (Get-ChildItem "$unpacked/AIPlaysAll" -Recurse -File -ErrorAction SilentlyContinue | Measure-Object).Count
           Write-Host "Files in the package: $want; unpacked: $got."
           if ($p.ExitCode -ne 0 -or $got -ne $want) { Fail "the zip of the release was not unpacked whole." }
-          elseif ((Get-FileHash "$unpacked/ClaudeGG/ClaudeGG.exe").Hash -ne (Get-FileHash "package/ClaudeGG/ClaudeGG.exe").Hash) { Fail "ClaudeGG.exe from the zip is not the one that was packed." }
+          elseif ((Get-FileHash "$unpacked/AIPlaysAll/AIPlaysAll.exe").Hash -ne (Get-FileHash "package/AIPlaysAll/AIPlaysAll.exe").Hash) { Fail "AIPlaysAll.exe from the zip is not the one that was packed." }
+          #  The zip for the builds with the old name: its program is ClaudeGG.exe.
+          $legacyUnpacked = Join-Path $env:RUNNER_TEMP "update-unpacked-legacy"
+          Remove-Item -Recurse -Force $legacyUnpacked -ErrorAction SilentlyContinue
+          $p = Start-Process -FilePath "package/AIPlaysAll/AIPlaysAll.exe" -PassThru -ArgumentList @("--unpack-update", (Resolve-Path "ClaudeGG-Windows.zip").Path, $legacyUnpacked)
+          if (-not $p.WaitForExit(300000)) { $p.Kill() }
+          if ($p.ExitCode -ne 0 -or -not (Test-Path "$legacyUnpacked/ClaudeGG/ClaudeGG.exe")) { Fail "the zip for the builds with the old name was not unpacked, or has no ClaudeGG.exe." }
 
           #  1. An update that works.
           $old = New-Copy "update-test-1"
@@ -887,14 +908,14 @@ jobs:
           if ((Get-FileHash "$old/version.txt").Hash -ne $expected) { Fail "version.txt of the program was not replaced." }
           if ((Get-Content "$old/Licenses/PokemonAutomation-MIT-License.txt" -Raw) -match "OLD-COPY-MARKER") { Fail "a file in a folder of the program was not replaced." }
           if ((Get-Content "$old/UserSettings/PA-Stats.txt" -Raw).Trim() -ne "my stats") { Fail "the user's stats were overwritten." }
-          if ((Get-Content "$old/UserSettings/ClaudeGG-Settings.json" -Raw).Trim() -ne "my settings") { Fail "the user's settings were touched." }
+          if ((Get-Content "$old/UserSettings/AIPlaysAll-Settings.json" -Raw).Trim() -ne "my settings") { Fail "the user's settings were touched." }
           if (-not (Test-Path "$old/Installations/2/installation.json")) { Fail "the other installation is gone." }
           $outcome = Outcome $old
           if ($null -eq $outcome -or -not $outcome.ok -or $outcome.build -ne "0.0.0.1") { Fail "the note for the next start does not say that it worked." }
 
           #  2. A file of the old copy is in use: everything is put back.
           $old = New-Copy "update-test-2"
-          $before = (Get-FileHash "$old/ClaudeGG.exe").Hash
+          $before = (Get-FileHash "$old/AIPlaysAll.exe").Hash
           $held = [System.IO.File]::Open("$old/version.txt", "Open", "Read", "None")
           try {
             $code = Apply $old
@@ -905,9 +926,32 @@ jobs:
           if ($code -ne 1) { Fail "an update with a file in use did not fail as it should (exit code $code)." }
           if ((Get-Content "$old/version.txt" -Raw) -notmatch "OLD-COPY-MARKER") { Fail "the file in use was changed." }
           if ((Get-Content "$old/Licenses/PokemonAutomation-MIT-License.txt" -Raw) -notmatch "OLD-COPY-MARKER") { Fail "what was replaced before the file in use was not put back." }
-          if ((Get-FileHash "$old/ClaudeGG.exe").Hash -ne $before) { Fail "the program of the old copy was changed." }
+          if ((Get-FileHash "$old/AIPlaysAll.exe").Hash -ne $before) { Fail "the program of the old copy was changed." }
           $outcome = Outcome $old
           if ($null -eq $outcome -or $outcome.ok) { Fail "the note for the next start does not say that it failed." } else { Write-Host "What the program will say: $($outcome.message)" }
+
+          #  3. A copy from before the rename (ClaudeGG.exe, ClaudeGG-Settings.json),
+          #  updated as its own updater does it: from ClaudeGG-Windows.zip, by the
+          #  ClaudeGG.exe in it. Afterwards the program is AIPlaysAll.exe, and the
+          #  old ClaudeGG.exe is in the backup.
+          $old = New-Copy "update-test-3"
+          Rename-Item "$old/AIPlaysAll.exe" "ClaudeGG.exe"
+          "OLD-COPY-MARKER program" | Out-File "$old/ClaudeGG.exe" -Encoding ascii
+          Move-Item "$old/UserSettings/AIPlaysAll-Settings.json" "$old/UserSettings/ClaudeGG-Settings.json"
+          $new = Join-Path $old "Updates/0.0.0.1/package/ClaudeGG"
+          New-Item -ItemType Directory -Force -Path (Split-Path $new) | Out-Null
+          Copy-Item -Recurse "$legacyUnpacked/ClaudeGG" $new
+          $p = Start-Process -FilePath "$new/ClaudeGG.exe" -WorkingDirectory $new -PassThru -ArgumentList @(
+            "--apply-update", "--target", $old, "--data", $old, "--wait-pid", "0", "--build", "0.0.0.1", "--no-restart"
+          )
+          if (-not $p.WaitForExit(180000)) { $p.Kill() }
+          Get-Content (Join-Path $old "Updates/update.log") -ErrorAction SilentlyContinue | Out-Host
+          Write-Host "The update of a copy with the old name: exit code $($p.ExitCode)."
+          if ($p.ExitCode -ne 0) { Fail "the update of a copy with the old name did not finish (exit code $($p.ExitCode))." }
+          if (-not (Test-Path "$old/AIPlaysAll.exe") -or (Get-FileHash "$old/AIPlaysAll.exe").Hash -ne (Get-FileHash "package/AIPlaysAll/AIPlaysAll.exe").Hash) { Fail "the copy with the old name has no new AIPlaysAll.exe." }
+          if (Test-Path "$old/ClaudeGG.exe") { Fail "the old ClaudeGG.exe is still in the program's folder." }
+          if (-not (Test-Path "$old/Updates/0.0.0.1/backup/ClaudeGG.exe")) { Fail "the old ClaudeGG.exe is not in the backup." }
+          if ((Get-Content "$old/UserSettings/ClaudeGG-Settings.json" -Raw).Trim() -ne "my settings") { Fail "the user's settings with the old name were touched." }
 
           if ($failed) { exit 1 }
           Write-Host "Update test: passed."
@@ -926,7 +970,7 @@ jobs:
           $dir = (Resolve-Path "Arduino-Source/SerialPrograms/bin/RelWithDebInfo").Path
           New-Item -ItemType Directory -Force -Path "embed-screenshots" | Out-Null
           $shots = (Resolve-Path "embed-screenshots").Path
-          $process = Start-Process -FilePath "$dir/ClaudeGG.exe" -WorkingDirectory $dir -ArgumentList "--embed-test", "`"$shots`"" -PassThru
+          $process = Start-Process -FilePath "$dir/AIPlaysAll.exe" -WorkingDirectory $dir -ArgumentList "--embed-test", "`"$shots`"" -PassThru
           $handle = $process.Handle
           if ($process.WaitForExit(300000)) {
             $code = $process.ExitCode
@@ -945,7 +989,7 @@ jobs:
             Write-Host ([Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)))
             Write-Host "PP-PREVIEW-END $($_.Name)"
           }
-          Get-ChildItem $dir -Filter "ClaudeGG*.log" -ErrorAction SilentlyContinue | ForEach-Object {
+          Get-ChildItem $dir -Filter "AIPlaysAll*.log" -ErrorAction SilentlyContinue | ForEach-Object {
             Write-Host "---- the end of $($_.Name) ----"
             Get-Content $_.FullName -Tail 30
           }
@@ -968,7 +1012,7 @@ jobs:
           $dir = (Resolve-Path "Arduino-Source/SerialPrograms/bin/RelWithDebInfo").Path
           New-Item -ItemType Directory -Force -Path "host-screenshots" | Out-Null
           $shots = (Resolve-Path "host-screenshots").Path
-          $process = Start-Process -FilePath "$dir/ClaudeGG.exe" -WorkingDirectory $dir -ArgumentList "--host-test", "`"$shots`"" -PassThru
+          $process = Start-Process -FilePath "$dir/AIPlaysAll.exe" -WorkingDirectory $dir -ArgumentList "--host-test", "`"$shots`"" -PassThru
           $handle = $process.Handle
           if ($process.WaitForExit(1200000)) {
             $code = $process.ExitCode
@@ -987,14 +1031,14 @@ jobs:
             Write-Host ([Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)))
             Write-Host "PP-PREVIEW-END $($_.Name)"
           }
-          foreach ($name in "ClaudeGG-Installations.log", "Installations/ci-host-b/ClaudeGG.log", "Installations/ci-host-c/ClaudeGG.log") {
+          foreach ($name in "AIPlaysAll-Installations.log", "Installations/ci-host-b/AIPlaysAll.log", "Installations/ci-host-c/AIPlaysAll.log") {
             $log = Join-Path $dir $name
             if (Test-Path $log) {
               Write-Host "---- the end of $name ----"
               Get-Content $log -Tail 40
             }
           }
-          Get-Process ClaudeGG -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "Still running: $($_.Id)"; $_.Kill() }
+          Get-Process AIPlaysAll -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "Still running: $($_.Id)"; $_.Kill() }
           if ($code -ne 0) {
             throw "The host test failed (exit code $code): see the lines above."
           }
@@ -1014,7 +1058,7 @@ jobs:
           $dir = (Resolve-Path "Arduino-Source/SerialPrograms/bin/RelWithDebInfo").Path
           New-Item -ItemType Directory -Force -Path "self-test" | Out-Null
           $report = Join-Path (Resolve-Path "self-test").Path "self-test.json"
-          $process = Start-Process -FilePath "$dir/ClaudeGG.exe" -WorkingDirectory $dir -ArgumentList "--self-test", "`"$report`"" -PassThru
+          $process = Start-Process -FilePath "$dir/AIPlaysAll.exe" -WorkingDirectory $dir -ArgumentList "--self-test", "`"$report`"" -PassThru
           $handle = $process.Handle
           if ($process.WaitForExit(300000)) {
             $code = $process.ExitCode
@@ -1111,7 +1155,7 @@ jobs:
           $dir = (Resolve-Path "Arduino-Source/SerialPrograms/bin/RelWithDebInfo").Path
           #  (The test takes several minutes: it replays the Python bot's stories and starts the agent with a fake phone, one process per adb call.
           #  It writes each check to the report as it goes, so a test that is stopped here still shows where it was.)
-          $process = Start-Process -FilePath "$dir/ClaudeGG.exe" -WorkingDirectory $dir -ArgumentList "--mobile-test", "`"$agent`"" -PassThru
+          $process = Start-Process -FilePath "$dir/AIPlaysAll.exe" -WorkingDirectory $dir -ArgumentList "--mobile-test", "`"$agent`"" -PassThru
           $handle = $process.Handle
           if ($process.WaitForExit(1500000)) {
             $code = $process.ExitCode
@@ -1191,7 +1235,7 @@ jobs:
           $res = "$bin/DownloadedResources/PaddleOCRDetection"
           New-Item -ItemType Directory -Force -Path $res | Out-Null
           Expand-Archive -Path "Arduino-Source/Packages/DownloadedResources/PaddleOCRDetection.zip" -DestinationPath $res -Force
-          $process = Start-Process -FilePath "$bin/RelWithDebInfo/ClaudeGG.exe" -WorkingDirectory $bin -ArgumentList "--command-line-test-mode" -NoNewWindow -PassThru
+          $process = Start-Process -FilePath "$bin/RelWithDebInfo/AIPlaysAll.exe" -WorkingDirectory $bin -ArgumentList "--command-line-test-mode" -NoNewWindow -PassThru
           $handle = $process.Handle
           if ($process.WaitForExit(1200000)) {
             $code = $process.ExitCode
@@ -1243,8 +1287,9 @@ jobs:
         if: success() || failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
         with:
-          name: ClaudeGG-Windows
+          name: AIPlaysAll-Windows
           path: |
+            AIPlaysAll-Windows.zip
             ClaudeGG-Windows.zip
             resources/*.zip
             ui-screenshots/*.png
@@ -1280,13 +1325,21 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download "${{ github.run_id }}" --repo "${{ github.repository }}" --name ClaudeGG-Windows --dir artifact
-          ZIP=$(find artifact -name ClaudeGG-Windows.zip | head -n 1)
+          gh run download "${{ github.run_id }}" --repo "${{ github.repository }}" --name AIPlaysAll-Windows --dir artifact
+          ZIP=$(find artifact -name AIPlaysAll-Windows.zip | head -n 1)
           if [ -z "$ZIP" ]; then
+            echo "::error::The artifact of the build has no AIPlaysAll-Windows.zip."
+            exit 1
+          fi
+          mv "$ZIP" AIPlaysAll-Windows.zip
+          ls -l AIPlaysAll-Windows.zip
+          #  The same build for the builds with the old name (Claude GG).
+          LEGACY=$(find artifact -name ClaudeGG-Windows.zip | head -n 1)
+          if [ -z "$LEGACY" ]; then
             echo "::error::The artifact of the build has no ClaudeGG-Windows.zip."
             exit 1
           fi
-          mv "$ZIP" ClaudeGG-Windows.zip
+          mv "$LEGACY" ClaudeGG-Windows.zip
           ls -l ClaudeGG-Windows.zip
           #  The OCR models that the program downloads at their first use.
           mkdir -p resources
@@ -1297,12 +1350,20 @@ jobs:
         shell: bash
         env:
           EXPECTED: ${{ needs.build.outputs.sha256 }}
+          EXPECTED_LEGACY: ${{ needs.build.outputs.sha256_legacy }}
         run: |
-          ACTUAL=$(sha256sum ClaudeGG-Windows.zip | cut -d' ' -f1)
+          ACTUAL=$(sha256sum AIPlaysAll-Windows.zip | cut -d' ' -f1)
           echo "built:   $EXPECTED"
           echo "fetched: $ACTUAL"
           if [ -z "$EXPECTED" ] || [ "$ACTUAL" != "$EXPECTED" ]; then
             echo "::error::The zip is not the one the build made. It is not published."
+            exit 1
+          fi
+          ACTUAL_LEGACY=$(sha256sum ClaudeGG-Windows.zip | cut -d' ' -f1)
+          echo "built (old name):   $EXPECTED_LEGACY"
+          echo "fetched (old name): $ACTUAL_LEGACY"
+          if [ -z "$EXPECTED_LEGACY" ] || [ "$ACTUAL_LEGACY" != "$EXPECTED_LEGACY" ]; then
+            echo "::error::The zip for the builds with the old name is not the one the build made. It is not published."
             exit 1
           fi
 
@@ -1312,6 +1373,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BUILD_NUMBER: ${{ needs.build.outputs.build_number }}
           SHA256: ${{ needs.build.outputs.sha256 }}
+          SHA256_LEGACY: ${{ needs.build.outputs.sha256_legacy }}
         run: |
           TAG="v$BUILD_NUMBER"
           REPO="${{ github.repository }}"
@@ -1339,14 +1401,16 @@ jobs:
             fi
             echo "## About this build"
             echo
-            echo "Claude GG, a personal fork of Pokemon Automation's SerialPrograms. Unzip, then run ClaudeGG.exe; a later build can be installed from the program itself (About, or the question at its start). The two OCR models (PaddleOCRDetection.zip, PaddleOCRChineseJapanese.zip) are downloaded by the program itself the first time a program needs them; download them by hand only if that fails (it says where to unpack them). This build passed its interface test: it started on the build machine, without settings, and took pictures of its own interface. For non-commercial use. Built from ${{ github.sha }}. The program is not signed with a certificate, so Windows may warn when you start it: compare the SHA-256 of the zip you downloaded with this one before you do. SHA-256 of ClaudeGG-Windows.zip: $SHA256"
+            echo "AIPlaysAll, a personal fork of Pokemon Automation's SerialPrograms. Unzip, then run AIPlaysAll.exe; a later build can be installed from the program itself (About, or the question at its start). The two OCR models (PaddleOCRDetection.zip, PaddleOCRChineseJapanese.zip) are downloaded by the program itself the first time a program needs them; download them by hand only if that fails (it says where to unpack them). This build passed its interface test: it started on the build machine, without settings, and took pictures of its own interface. For non-commercial use. Built from ${{ github.sha }}. The program is not signed with a certificate, so Windows may warn when you start it: compare the SHA-256 of the zip you downloaded with this one before you do. SHA-256 of AIPlaysAll-Windows.zip: $SHA256"
+            echo
+            echo "ClaudeGG-Windows.zip is the same build for the copies from before the rename (Claude GG): their update downloads it, and the program then has its new name AIPlaysAll.exe. Download AIPlaysAll-Windows.zip yourself. SHA-256 of ClaudeGG-Windows.zip: $SHA256_LEGACY"
           } > release-notes.md
           cat release-notes.md
           # Only the program itself goes on the release. The pictures of the
           # interface test stay in the workflow artifact, to look at there.
-          gh release create "$TAG" ClaudeGG-Windows.zip resources/*.zip \
+          gh release create "$TAG" AIPlaysAll-Windows.zip ClaudeGG-Windows.zip resources/*.zip \
             --repo "$REPO" \
             --target "${{ github.sha }}" \
             --prerelease \
-            --title "Claude GG - V $BUILD_NUMBER" \
+            --title "AIPlaysAll - V $BUILD_NUMBER" \
             --notes-file release-notes.md

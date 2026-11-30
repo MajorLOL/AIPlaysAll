@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A phone that is not there: what `adb` would say, for the tests of the agent (and of Claude GG's
+"""A phone that is not there: what `adb` would say, for the tests of the agent (and of AIPlaysAll's
 connection to it). Every call is written to the file in FAKE_ADB_LOG, one line each."""
 
 import os

@@ -1,13 +1,15 @@
-/*  Claude GG OBS: the stream in OBS Studio, from the top bar
+/*  AIPlaysAll OBS: the stream in OBS Studio, from the top bar
  *
- *  Part of Claude GG, which is based on Pokemon Automation
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  */
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <memory>
+#include <thread>
 #include <QApplication>
 #include <QClipboard>
 #include <QCoreApplication>
@@ -31,6 +33,7 @@
 #include <QRandomGenerator>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QTimer>
 #include <QSslSocket>
 #include <QTabWidget>
 #include <QTextEdit>
@@ -57,16 +60,25 @@ namespace Obs{
 
 namespace{
 
-const char* const SETTINGS_FILE = "ClaudeGG-OBS.json";
-const char* const PASSWORD_FILE = "ClaudeGG-OBS-Password.json";
+const char* const SETTINGS_FILE = "AIPlaysAll-OBS.json";
+const char* const PASSWORD_FILE = "AIPlaysAll-OBS-Password.json";
 const char* const WEBSOCKET_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 //  The name of the Browser source that "Add the overlay to OBS" makes.
-const char* const OVERLAY_SOURCE = "Claude GG overlay";
+const char* const OVERLAY_SOURCE = "AIPlaysAll overlay";
 //  The name of the Browser source with the picture of the phone.
-const char* const PHONE_SOURCE = "Claude GG phone";
+const char* const PHONE_SOURCE = "AIPlaysAll phone";
 //  The other sources of "Prepare everything".
-const char* const CAPTURE_SOURCE = "Claude GG capture card";
-const char* const CHAT_SOURCE = "Claude GG chat";
+const char* const CAPTURE_SOURCE = "AIPlaysAll capture card";
+const char* const CHAT_SOURCE = "AIPlaysAll chat";
+//  The names of these sources before 30 November 2026, when the program was
+//  Claude GG: renamed in OBS when it connects, so that they keep their place
+//  and settings in the scenes and are not made a second time.
+const char* const RENAMED_SOURCES[][2] = {
+    {"Claude GG overlay", OVERLAY_SOURCE},
+    {"Claude GG phone", PHONE_SOURCE},
+    {"Claude GG capture card", CAPTURE_SOURCE},
+    {"Claude GG chat", CHAT_SOURCE},
+};
 //  How long "Prepare everything" may take, at most.
 const int PREPARE_WAIT_MS = 30 * 1000;
 //  How long Start stream waits for an OBS that it opened.
@@ -117,7 +129,7 @@ ObsOption::ObsOption()
         "<i>Connect Account</i>."
     )
     , CONNECT(
-        "<b>Connect to OBS:</b><br>Claude GG shows how the stream goes in the top bar, and Start stream "
+        "<b>Connect to OBS:</b><br>AIPlaysAll shows how the stream goes in the top bar, and Start stream "
         "starts it.",
         LockMode::UNLOCK_WHILE_RUNNING,
         true
@@ -167,8 +179,8 @@ ObsOption::ObsOption()
         false,
         "<b>Scene of Prepare everything:</b><br>Made when OBS does not have it.",
         LockMode::UNLOCK_WHILE_RUNNING,
-        "Claude GG",
-        "Claude GG"
+        "AIPlaysAll",
+        "AIPlaysAll"
     )
     , SCENE_PICTURE(
         "<b>Picture of the game in that scene:</b>",
@@ -282,14 +294,14 @@ QString explain_close_code(int code){
     case 4009:
         return tr_ui("The password is wrong. In OBS: Tools > WebSocket Server Settings > Show Connect Info, copy the password and save it again in the tab Settings.");
     case 4010:
-        return tr_ui("This OBS speaks another version of the WebSocket protocol. Claude GG needs OBS 28 or newer (obs-websocket 5).");
+        return tr_ui("This OBS speaks another version of the WebSocket protocol. AIPlaysAll needs OBS 28 or newer (obs-websocket 5).");
     case 4011:
         return tr_ui("OBS ended the session (someone pressed \"Disconnect\" in OBS, or its WebSocket settings changed).");
     default:
         break;
     }
     if (code >= 4000 && code < 5000){
-        return tr_ui("OBS refused what Claude GG sent (code %1). Please send the tab Debug with Copy to the makers.").arg(code);
+        return tr_ui("OBS refused what AIPlaysAll sent (code %1). Please send the tab Debug with Copy to the makers.").arg(code);
     }
     return tr_ui("OBS closed the connection (code %1).").arg(code);
 }
@@ -307,7 +319,7 @@ QString explain_socket_error(int error, const QString& host, uint16_t port, cons
     case QAbstractSocket::RemoteHostClosedError:
         return tr_ui("OBS closed the connection.");
     case QAbstractSocket::SocketAccessError:
-        return tr_ui("Windows does not let Claude GG connect (a firewall or an antivirus?): %1").arg(error_string);
+        return tr_ui("Windows does not let AIPlaysAll connect (a firewall or an antivirus?): %1").arg(error_string);
     default:
         return tr_ui("The connection to %1 failed: %2").arg(where, error_string);
     }
@@ -417,6 +429,25 @@ bool read_frame(const QByteArray& buffer, bool& fin, int& opcode, QByteArray& pa
     return true;
 }
 
+namespace{
+//  OBS's canvas from GetVideoSettings (1920 x 1080 when it does not say).
+QSize canvas_of(bool got, const QJsonObject& video){
+    const int width = got ? video.value("baseWidth").toInt(1920) : 1920;
+    const int height = got ? video.value("baseHeight").toInt(1080) : 1080;
+    return QSize(width > 0 ? width : 1920, height > 0 ? height : 1080);
+}
+
+//  A Window or Game Capture of the program's own window ("window" is
+//  "title:class:file" in OBS on Windows), by its name now or an old one.
+bool is_own_window_capture(const QString& kind, const QJsonObject& settings){
+    if (kind != "window_capture" && kind != "game_capture"){
+        return false;
+    }
+    const QString window = settings.value("window").toString().toLower();
+    return window.endsWith(":aiplaysall.exe") || window.endsWith(":claudegg.exe") || window.endsWith(":serialprograms.exe");
+}
+}
+
 int run_obs_self_check(QString& log){
     int failed = 0;
     const auto check = [&](bool ok, const QString& what){
@@ -485,6 +516,13 @@ int run_obs_self_check(QString& log){
         debug.clear();
         check(debug.lines().empty() && debug.version() != version, "the tab Debug is cleared");
     }
+    check(is_own_window_capture("window_capture", QJsonObject{{"window", "Claude GG [Profile: x]:Qt6110QWindowIcon:ClaudeGG.exe"}}) &&
+        is_own_window_capture("game_capture", QJsonObject{{"window", "AIPlaysAll:Qt6110QWindowIcon:AIPlaysAll.exe"}}) &&
+        !is_own_window_capture("window_capture", QJsonObject{{"window", "OBS:Qt6QWindowIcon:obs64.exe"}}) &&
+        !is_own_window_capture("browser_source", QJsonObject{{"window", "x:y:ClaudeGG.exe"}}),
+        "a Window Capture of the program (also of its old names) is found, and nothing else");
+    check(canvas_of(true, QJsonObject{{"baseWidth", 1280}, {"baseHeight", 720}}) == QSize(1280, 720) && canvas_of(false, QJsonObject()) == QSize(1920, 1080),
+        "the canvas of OBS for the phone");
     //  The picture of the phone for OBS.
     QString phone_log;
     const int phone_failed = PhoneFeed::run_phone_feed_self_check(phone_log);
@@ -767,6 +805,37 @@ void Connection::on_message(const QJsonObject& message){
                 note("OBS " + m_status.obs_version + ", obs-websocket " + data.value("obsWebSocketVersion").toString() + ".");
             }
         };
+        //  A source with its old name gets the new one. OBS answers with an
+        //  error when there is none of that name (or one of the new name
+        //  already): then nothing changes, and that is fine.
+        //  The scene of Prepare everything was "Claude GG" by default.
+        {
+            const QString scene = QString::fromStdString(std::string(obs_settings().SCENE_NAME)).trimmed();
+            if (scene == "Claude GG"){
+                obs_settings().SCENE_NAME.set("AIPlaysAll");
+                save_obs_settings();
+            }
+            if (scene.isEmpty() || scene == "Claude GG" || scene == "AIPlaysAll"){
+                QJsonObject rename;
+                rename["sceneName"] = "Claude GG";
+                rename["newSceneName"] = "AIPlaysAll";
+                ask("SetSceneName", rename, [](bool ok, const QString&, const QJsonObject&){
+                    if (ok){
+                        global_logger_tagged().log("OBS: the scene \"Claude GG\" is \"AIPlaysAll\" now.", COLOR_BLUE);
+                    }
+                });
+            }
+        }
+        for (const auto& names : RENAMED_SOURCES){
+            QJsonObject rename;
+            rename["inputName"] = names[0];
+            rename["newInputName"] = names[1];
+            ask("SetInputName", rename, [old_name = QString(names[0])](bool ok, const QString&, const QJsonObject&){
+                if (ok){
+                    global_logger_tagged().log("OBS: the source \"" + old_name.toStdString() + "\" has the new name of the program now.", COLOR_BLUE);
+                }
+            });
+        }
         poll();
         m_poll.start();
         //  Start stream was pressed while OBS was closed.
@@ -975,6 +1044,21 @@ void Connection::poll(){
     request("GetStreamStatus");
     request("GetRecordStatus");
     request("GetCurrentProgramScene");
+
+    //  The picture of the phone, while live: gone, or back.
+    const bool live = m_status.state == State::LIVE || m_status.state == State::RECONNECTING;
+    const bool lost = live && PhoneFeed::server().picture_lost();
+    if (lost != m_status.phone_lost){
+        m_status.phone_lost = lost;
+        if (lost){
+            const QString why = PhoneFeed::server().status_text();
+            note("The picture of the phone is gone while live: " + why, true);
+            global_logger_tagged().log("OBS: the picture of the phone is gone while live: " + why.toStdString(), COLOR_ORANGE);
+        }else if (live){
+            note("The picture of the phone is back.");
+            global_logger_tagged().log("OBS: the picture of the phone is back.", COLOR_BLUE);
+        }
+    }
 }
 
 void Connection::set_state(State state){
@@ -1104,6 +1188,70 @@ void Connection::add_browser_source(const QString& url, int width, int height, s
     };
 }
 
+void Connection::fit_to_canvas(const QString& scene, int id, const QSize& canvas){
+    if (id < 0){
+        return;
+    }
+    QJsonObject t;
+    t["positionX"] = 0;
+    t["positionY"] = 0;
+    t["rotation"] = 0;
+    t["alignment"] = 5;         //  top left
+    t["boundsType"] = "OBS_BOUNDS_SCALE_INNER";
+    t["boundsAlignment"] = 0;   //  in the middle of the box
+    t["boundsWidth"] = canvas.width();
+    t["boundsHeight"] = canvas.height();
+    t["cropLeft"] = 0;
+    t["cropRight"] = 0;
+    t["cropTop"] = 0;
+    t["cropBottom"] = 0;
+    QJsonObject set;
+    set["sceneName"] = scene;
+    set["sceneItemId"] = id;
+    set["sceneItemTransform"] = t;
+    request("SetSceneItemTransform", set);
+}
+
+void Connection::hide_own_window_captures(const QString& scene, std::function<void(const QStringList& hidden)> done){
+    QJsonObject list;
+    list["sceneName"] = scene;
+    ask("GetSceneItemList", list, [this, scene, done](bool ok, const QString&, const QJsonObject& data){
+        auto hidden = std::make_shared<QStringList>();
+        auto left = std::make_shared<int>(1);
+        const auto one_done = [left, hidden, done](){
+            if (--*left == 0){
+                done(*hidden);
+            }
+        };
+        if (ok){
+            for (const QJsonValue& value : data.value("sceneItems").toArray()){
+                const QJsonObject item = value.toObject();
+                const QString kind = item.value("inputKind").toString();
+                if (!item.value("sceneItemEnabled").toBool(true) || (kind != "window_capture" && kind != "game_capture")){
+                    continue;
+                }
+                const QString name = item.value("sourceName").toString();
+                const int id = item.value("sceneItemId").toInt(-1);
+                ++*left;
+                QJsonObject which;
+                which["inputName"] = name;
+                ask("GetInputSettings", which, [this, scene, name, id, kind, hidden, one_done](bool got, const QString&, const QJsonObject& input){
+                    if (got && id >= 0 && is_own_window_capture(kind, input.value("inputSettings").toObject())){
+                        QJsonObject off;
+                        off["sceneName"] = scene;
+                        off["sceneItemId"] = id;
+                        off["sceneItemEnabled"] = false;
+                        request("SetSceneItemEnabled", off);
+                        *hidden << name;
+                    }
+                    one_done();
+                });
+            }
+        }
+        one_done();
+    });
+}
+
 void Connection::add_phone_source(bool automatic, std::function<void(bool ok, bool added, const QString& text)> done){
     if (!connected()){
         done(false, false, tr_ui("Not connected to OBS."));
@@ -1141,6 +1289,7 @@ void Connection::add_phone_source(bool automatic, std::function<void(bool ok, bo
             }
             int overlay_index = -1;
             bool has_phone = false;
+            int phone_id = -1;
             bool capture_card = false;
             for (const QJsonValue& value : items.value("sceneItems").toArray()){
                 const QJsonObject item = value.toObject();
@@ -1148,6 +1297,7 @@ void Connection::add_phone_source(bool automatic, std::function<void(bool ok, bo
                 const QString kind = item.value("inputKind").toString();
                 if (name == PHONE_SOURCE){
                     has_phone = true;
+                    phone_id = item.value("sceneItemId").toInt(-1);
                 }
                 if (name == OVERLAY_SOURCE){
                     overlay_index = item.value("sceneItemIndex").toInt(-1);
@@ -1160,13 +1310,38 @@ void Connection::add_phone_source(bool automatic, std::function<void(bool ok, bo
             }
             QJsonObject settings;
             settings["url"] = url;
-            if (has_phone){
-                //  Where the user put it stays; only its address is set again.
+            //  The sound of the phone (the page plays it) goes through OBS, as a source of its own.
+            settings["reroute_audio"] = true;
+            if (has_phone && automatic){
+                //  Start stream: where the user put it stays; only its
+                //  address is set again.
                 QJsonObject update;
                 update["inputName"] = PHONE_SOURCE;
                 update["inputSettings"] = settings;
                 request("SetInputSettings", update);
                 done(true, false, tr_ui("The phone is in the scene \"%1\" already.").arg(scene));
+                return;
+            }
+            if (has_phone){
+                //  By hand: it fills the scene again, in the middle, and an
+                //  old Window Capture of the program is hidden.
+                ask("GetVideoSettings", QJsonObject(), [this, settings, scene, phone_id, done](bool got, const QString&, const QJsonObject& video) mutable{
+                    const QSize canvas = canvas_of(got, video);
+                    settings["width"] = canvas.width();
+                    settings["height"] = canvas.height();
+                    QJsonObject update;
+                    update["inputName"] = PHONE_SOURCE;
+                    update["inputSettings"] = settings;
+                    request("SetInputSettings", update);
+                    fit_to_canvas(scene, phone_id, canvas);
+                    hide_own_window_captures(scene, [scene, done](const QStringList& hidden){
+                        QString text = tr_ui("The phone is in the scene \"%1\" already: it fills the scene again.").arg(scene);
+                        for (const QString& name : hidden){
+                            text += "\n" + tr_ui("Hid \"%1\", a Window Capture of AIPlaysAll: the phone comes straight from AIPlaysAll now.").arg(name);
+                        }
+                        done(true, false, text);
+                    });
+                });
                 return;
             }
             if (automatic && capture_card){
@@ -1175,16 +1350,14 @@ void Connection::add_phone_source(bool automatic, std::function<void(bool ok, bo
             }
             const QString video_id = request("GetVideoSettings");
             m_waiting[video_id] = [this, settings, scene, overlay_index, done](bool got, const QString&, const QJsonObject& video) mutable{
-                const int width = got ? video.value("baseWidth").toInt(1920) : 1920;
-                const int height = got ? video.value("baseHeight").toInt(1080) : 1080;
-                settings["width"] = width > 0 ? width : 1920;
-                settings["height"] = height > 0 ? height : 1080;
+                const QSize canvas = canvas_of(got, video);
+                settings["width"] = canvas.width();
+                settings["height"] = canvas.height();
                 //  Not shown: the page closes, and so does the stream of the Pi.
                 settings["shutdown"] = true;
                 settings["restart_when_active"] = true;
                 //  Under the overlay (OBS puts a new source on top).
-                const auto placed = [this, scene, overlay_index, done](const QJsonObject& answer){
-                    const QString text = tr_ui("Added the phone to the scene \"%1\" of OBS.").arg(scene);
+                const auto placed = [this, scene, overlay_index, canvas, done](const QJsonObject& answer){
                     const int id = answer.value("sceneItemId").toInt(-1);
                     if (overlay_index >= 0 && id >= 0){
                         QJsonObject order;
@@ -1193,7 +1366,16 @@ void Connection::add_phone_source(bool automatic, std::function<void(bool ok, bo
                         order["sceneItemIndex"] = overlay_index;
                         request("SetSceneItemIndex", order);
                     }
-                    done(true, true, text);
+                    //  The whole scene, in the middle (the page keeps the
+                    //  phone in the middle, upright or on its side).
+                    fit_to_canvas(scene, id, canvas);
+                    hide_own_window_captures(scene, [scene, done](const QStringList& hidden){
+                        QString text = tr_ui("Added the phone to the scene \"%1\" of OBS.").arg(scene);
+                        for (const QString& name : hidden){
+                            text += "\n" + tr_ui("Hid \"%1\", a Window Capture of AIPlaysAll: the phone comes straight from AIPlaysAll now.").arg(name);
+                        }
+                        done(true, true, text);
+                    });
                 };
                 QJsonObject create;
                 create["sceneName"] = scene;
@@ -1295,7 +1477,7 @@ struct PrepareJob{
     SceneLayout layout;
     //  The source with the game in the scene (empty: none).
     QString game_source;
-    //  The sources of Claude GG that this click put in the scene.
+    //  The sources of AIPlaysAll that this click put in the scene.
     QStringList used;
 
     void line(const QString& text, bool problem = false){
@@ -1315,7 +1497,7 @@ QString device_name(const QString& id_or_name){
     const int colon = id_or_name.indexOf(':');
     return colon < 0 ? id_or_name : id_or_name.left(colon);
 }
-//  "wanted" (a piece of the name), or else a capture card that Claude GG
+//  "wanted" (a piece of the name), or else a capture card that AIPlaysAll
 //  knows by its name (no virtual camera, no webcam).
 bool is_wanted_card(const QString& name, const QString& wanted){
     if (name.isEmpty()){
@@ -1342,7 +1524,7 @@ void Connection::prepare_scene(std::function<void(bool ok, const QStringList& li
     job->done = std::move(done);
     job->scene = QString::fromStdString(std::string(obs_settings().SCENE_NAME)).trimmed();
     if (job->scene.isEmpty()){
-        job->scene = "Claude GG";
+        job->scene = "AIPlaysAll";
     }
     global_logger_tagged().log("OBS: preparing the scene \"" + job->scene.toStdString() + "\".", COLOR_BLUE);
     QTimer::singleShot(PREPARE_WAIT_MS, this, [this, job]{
@@ -1527,7 +1709,7 @@ void Connection::prepare_capture_device(const std::shared_ptr<PrepareJob>& job, 
                     chosen_id = id;
                     chosen_name = name;
                 }
-                //  Without a name in the panel, a device that Claude GG does
+                //  Without a name in the panel, a device that AIPlaysAll does
                 //  not know is taken when nothing else is there (not for
                 //  Automatic: that may be a webcam).
                 if (fallback_id.isEmpty() && wanted.isEmpty() && !name.contains("virtual", Qt::CaseInsensitive)){
@@ -1630,6 +1812,8 @@ void Connection::prepare_phone(const std::shared_ptr<PrepareJob>& job){
     }
     QJsonObject settings;
     settings["url"] = url;
+    //  The sound of the phone (the page plays it) goes through OBS, as a source of its own.
+    settings["reroute_audio"] = true;
     settings["width"] = job->layout.game.width();
     settings["height"] = job->layout.game.height();
     //  Not shown: the page closes, and so does the stream of the Pi.
@@ -1710,7 +1894,7 @@ void Connection::prepare_finish(const std::shared_ptr<PrepareJob>& job){
                 QJsonObject which;
                 which["sceneName"] = job->scene;
                 which["sceneItemId"] = id;
-                //  One of Claude GG's from an earlier click that is not
+                //  One of AIPlaysAll's from an earlier click that is not
                 //  wanted now (the chat turned off, the phone instead of
                 //  the card): hidden, not removed.
                 if (own.contains(name) && !job->used.contains(name)){
@@ -1729,25 +1913,37 @@ void Connection::prepare_finish(const std::shared_ptr<PrepareJob>& job){
                 }
             }
         }
-        const State state = m_status.state;
-        if (state == State::LIVE || state == State::RECONNECTING || state == State::STARTING){
-            job->line(tr_ui("You are live, so OBS keeps showing the scene it shows: switch to \"%1\" in OBS when you want.").arg(job->scene));
-            prepare_end(job);
-            return;
-        }
-        QJsonObject show;
-        show["sceneName"] = job->scene;
-        ask("SetCurrentProgramScene", show, [this, job](bool shown, const QString& why, const QJsonObject&){
-            if (job->finished){
+        hide_own_window_captures(job->scene, [this, job](const QStringList& hidden){
+            if (!prepare_alive(job)){
                 return;
             }
-            if (shown){
-                job->line(tr_ui("OBS shows the scene \"%1\" now.").arg(job->scene));
-            }else{
-                job->line(tr_ui("OBS did not show the scene: %1").arg(why), true);
+            for (const QString& name : hidden){
+                job->line(tr_ui("Hid \"%1\", a Window Capture of AIPlaysAll: the phone comes straight from AIPlaysAll now.").arg(name));
             }
-            prepare_end(job);
+            prepare_show(job);
         });
+    });
+}
+
+void Connection::prepare_show(const std::shared_ptr<PrepareJob>& job){
+    const State state = m_status.state;
+    if (state == State::LIVE || state == State::RECONNECTING || state == State::STARTING){
+        job->line(tr_ui("You are live, so OBS keeps showing the scene it shows: switch to \"%1\" in OBS when you want.").arg(job->scene));
+        prepare_end(job);
+        return;
+    }
+    QJsonObject show;
+    show["sceneName"] = job->scene;
+    ask("SetCurrentProgramScene", show, [this, job](bool shown, const QString& why, const QJsonObject&){
+        if (job->finished){
+            return;
+        }
+        if (shown){
+            job->line(tr_ui("OBS shows the scene \"%1\" now.").arg(job->scene));
+        }else{
+            job->line(tr_ui("OBS did not show the scene: %1").arg(why), true);
+        }
+        prepare_end(job);
     });
 }
 
@@ -1927,6 +2123,21 @@ private:
 //  OBS: connects (a connection of its own, next to the one of the top bar),
 //  logs in, and asks for its version, where it streams to and how the
 //  stream goes.
+//  What the tests found last.
+int& obs_result(){
+    static int result = -1;
+    return result;
+}
+int& twitch_result(){
+    static int result = -1;
+    return result;
+}
+QString& last_service(){
+    static QString service;
+    return service;
+}
+
+
 class ObsTest : public ConnectionTest{
 public:
     explicit ObsTest(std::function<void(bool ok)> done)
@@ -2088,6 +2299,7 @@ private:
             const QString kind = data.value("streamServiceType").toString();
             const QJsonObject settings = data.value("streamServiceSettings").toObject();
             const QString service = settings.value("service").toString();
+            last_service() = kind == "rtmp_custom" ? QString("custom") : service;
             if (kind == "rtmp_custom"){
                 warn(tr_ui("OBS streams to a server of its own (%1), not to the service Twitch. That works, but Connect Account is not used.")
                     .arg(settings.value("server").toString()));
@@ -2261,7 +2473,7 @@ private:
 
     void connect_chat(){
         if (!QSslSocket::supportsSsl()){
-            fail(tr_ui("This computer cannot make a secure connection (TLS): Claude GG cannot reach Twitch's chat. Reinstall Claude GG."));
+            fail(tr_ui("This computer cannot make a secure connection (TLS): AIPlaysAll cannot reach Twitch's chat. Reinstall AIPlaysAll."));
             return;
         }
         expect(10000, tr_ui("irc.chat.twitch.tv does not answer within 10 seconds. Does a firewall block port 6697?"));
@@ -2324,10 +2536,72 @@ private:
             expect(8000, tr_ui("Twitch does not confirm the chat of #%1. Is the name of the channel right?").arg(m_channel));
             return;
         }
-        if (line.command == "ROOMSTATE"){
-            ok(tr_ui("joined the chat of #%1. (Nothing was said in it.)").arg(m_channel));
-            finish(true);
+        if (line.command == "USERSTATE"){
+            //  What the account may do in this chat (comes with the JOIN).
+            const auto tag = [&](const char* name){
+                const auto iter = line.tags.find(name);
+                return iter == line.tags.end() ? std::string() : iter->second;
+            };
+            const std::string badges = tag("badges");
+            m_rights_known = true;
+            m_moderator = tag("mod") == "1" ||
+                badges.find("broadcaster/") != std::string::npos ||
+                badges.find("moderator/") != std::string::npos ||
+                m_account == m_channel;
+            if (m_joined){
+                report_rights();
+                finish(true);
+            }
             return;
+        }
+        if (line.command == "ROOMSTATE" && !m_joined){
+            m_joined = true;
+            ok(tr_ui("joined the chat of #%1. (Nothing was said in it.)").arg(m_channel));
+            report_room(line);
+            if (m_token.isEmpty() || m_rights_known){
+                report_rights();
+                finish(true);
+                return;
+            }
+            //  (USERSTATE may come just after.)
+            QTimer::singleShot(2000, this, [this]{
+                if (!m_finished){
+                    report_rights();
+                    finish(true);
+                }
+            });
+            return;
+        }
+    }
+
+    //  The modes of the chat that stop viewers or the answers.
+    void report_room(const Twitch::IrcLine& line){
+        const auto number = [&](const char* name) -> int{
+            const auto iter = line.tags.find(name);
+            return iter == line.tags.end() || iter->second.empty() ? -1 : std::atoi(iter->second.c_str());
+        };
+        const int followers_only = number("followers-only");
+        if (followers_only >= 0){
+            warn(tr_ui("The chat is in followers-only mode (%1 minutes): a viewer who just followed cannot vote at first.").arg(followers_only));
+        }
+        if (number("emote-only") == 1){
+            warn(tr_ui("The chat is in emote-only mode: nobody can vote with !1 or propose with !detour. Turn it off."));
+        }
+        if (number("subs-only") == 1){
+            warn(tr_ui("The chat is in subscribers-only mode: only subscribers can vote."));
+        }
+        if (number("slow") > 0){
+            info(tr_ui("Slow mode is on: %1 seconds between two lines of a viewer.").arg(number("slow")));
+        }
+    }
+    void report_rights(){
+        if (m_token.isEmpty()){
+            return;
+        }
+        if (m_account == m_channel || m_moderator){
+            ok(tr_ui("the account %1 is the streamer or a moderator in this chat: its answers get through, also in followers-only mode.").arg(m_account));
+        }else if (m_rights_known){
+            warn(tr_ui("The account %1 is no moderator in #%2: in followers-only or slow mode Twitch may drop its answers. Type /mod %1 in your chat.").arg(m_account, m_channel));
         }
     }
 
@@ -2339,6 +2613,9 @@ private:
     QString m_token;
     QByteArray m_buffer;
     bool m_logged_in = false;
+    bool m_joined = false;
+    bool m_rights_known = false;
+    bool m_moderator = false;
 };
 
 }
@@ -2448,7 +2725,7 @@ Twitch::StreamStatus sample_status(){
     b.by = "viewer2";
     b.votes = 2;
     status.choices = {a, b};
-    status.note = "This is a sample of Claude GG's overlay.";
+    status.note = "This is a sample of AIPlaysAll's overlay.";
     return status;
 }
 
@@ -2457,13 +2734,112 @@ Twitch::StreamStatus sample_status(){
 
 namespace{
 
+//  The chat test: the chat of the channel is read for 10 minutes as in a
+//  program with a Twitch stream (!help, !detour, the votes, the overlay,
+//  the coins), but without a game: a winner "plays" for at most a minute,
+//  in which nothing is pressed. To try the chat on a real stream without a
+//  console. One at a time; it lives on when the panel is put away.
+class ChatTest{
+public:
+    static ChatTest& instance(){
+        static ChatTest test;
+        return test;
+    }
+    ~ChatTest(){
+        //  At the program's end: left to the end of the process, after Qt.
+        (void)m_timer.release();
+        (void)m_stream.release();
+    }
+    bool running() const{ return m_stream != nullptr; }
+    int64_t seconds_left() const{
+        return running() ? std::max<int64_t>(0, (m_ends - QDateTime::currentMSecsSinceEpoch()) / 1000) : 0;
+    }
+
+    void start(){
+        if (running()){
+            return;
+        }
+        Twitch::save_global_twitch_settings();
+        Twitch::twitch_debug().add(
+            "Chat test started for 10 minutes: the chat is read as in a program with a Twitch stream, "
+            "but no game is played. Type !help, propose with !detour <idea> and vote with !1, !2 ..."
+        );
+        m_stream = std::make_unique<Twitch::Stream>(
+            global_logger_tagged(), Twitch::global_twitch_settings(), "Chat test (no game)"
+        );
+        m_ends = QDateTime::currentMSecsSinceEpoch() + 10 * 60 * 1000;
+        m_playing = false;
+        m_timer = std::make_unique<QTimer>();
+        m_timer->setInterval(500);
+        QObject::connect(m_timer.get(), &QTimer::timeout, [this]{ tick(); });
+        m_timer->start();
+    }
+
+    void stop(const char* why){
+        if (!running()){
+            return;
+        }
+        m_timer.reset();
+        Twitch::twitch_debug().add(std::string("Chat test ended: ") + why);
+        //  (Ending the connection may wait for Twitch a moment: not on the
+        //  thread of the window.)
+        std::thread([stream = std::shared_ptr<Twitch::Stream>(std::move(m_stream))]() mutable {
+            stream.reset();
+        }).detach();
+    }
+
+private:
+    void tick(){
+        const int64_t now = QDateTime::currentMSecsSinceEpoch();
+        Twitch::Stream& stream = *m_stream;
+        if (m_playing){
+            if (stream.stop_asked() || now >= m_play_ends){
+                stream.returning(stream.stop_asked()
+                    ? "A moderator ended the detour (chat test)."
+                    : "The detour is over (chat test: no game was played)."
+                );
+                stream.deviation_ended();
+                m_playing = false;
+                Twitch::twitch_debug().add("Chat test: the detour ended; the chat may propose again after the cooldown.");
+            }
+        }else if (const std::optional<Twitch::Choice> winner = stream.waiting()){
+            const int64_t limit = std::min<int64_t>(stream.next_limit(), 60 * 1000);
+            stream.deviation_begins(limit);
+            stream.thought("This is a chat test: no game is played, the detour only runs its clock.");
+            m_playing = true;
+            m_play_ends = now + limit;
+            Twitch::twitch_debug().add(
+                "Chat test: the chat chose \"" + winner->idea + "\" (by " + winner->by + ", " +
+                std::to_string(winner->votes) + " votes). In a real run Claude plays it now; the test only "
+                "runs the clock for " + std::to_string(limit / 1000) + " s."
+            );
+        }
+        if (now >= m_ends){
+            if (m_playing){
+                stream.returning("The chat test is over.");
+                stream.deviation_ended();
+                m_playing = false;
+            }
+            stop("the 10 minutes are over.");
+        }
+    }
+
+private:
+    std::unique_ptr<Twitch::Stream> m_stream;
+    std::unique_ptr<QTimer> m_timer;
+    int64_t m_ends = 0;
+    bool m_playing = false;
+    int64_t m_play_ends = 0;
+};
+
 //  The tab "Debug": what happened with the connection ("log"), a button that
 //  tests it ("test" starts one and calls back when it ends), Copy and Clear.
 //  "status" gives a line on how the connection goes now.
 QWidget* debug_page(
     QWidget* parent, Twitch::DebugLog& log, const char* intro,
     std::function<QString()> status,
-    std::function<void(std::function<void(bool ok)> done)> test
+    std::function<void(std::function<void(bool ok)> done)> test,
+    std::function<void(QWidget* page, QVBoxLayout* layout)> extra = nullptr
 ){
     QVBoxLayout* layout = nullptr;
     QWidget* root = scrolling_page(parent, layout);
@@ -2486,6 +2862,9 @@ QWidget* debug_page(
     QLabel* verdict = label(page, "ppAssistantSmall", QString());
     verdict->setVisible(false);
     layout->addWidget(verdict);
+    if (extra){
+        extra(page, layout);
+    }
 
     QTextEdit* view = new QTextEdit(page);
     view->setObjectName("ppDebugLog");
@@ -2569,16 +2948,58 @@ QWidget* debug_page(
     return root;
 }
 
-//  The tabs "Settings" and "Debug".
-QWidget* with_debug_tab(QWidget* parent, QWidget* settings, QWidget* debug){
+//  The tabs "Steps", "Settings" and "Debug" (PanelTab). It opens on Steps
+//  until those are all done.
+QWidget* with_tabs(
+    QWidget* parent, QWidget* settings, QWidget* debug, bool done,
+    std::function<QWidget*(QWidget*, std::function<void(PanelTab)>)> make_steps
+){
     QTabWidget* tabs = new QTabWidget(parent);
     tabs->setObjectName("ppStreamTabs");
     tabs->setDocumentMode(true);
+    QPointer<QTabWidget> tabs_ptr(tabs);
+    QWidget* steps = make_steps(parent, [tabs_ptr](PanelTab tab){
+        if (tabs_ptr){
+            tabs_ptr->setCurrentIndex((int)tab);
+        }
+    });
+    tabs->addTab(steps, "Steps");
     tabs->addTab(settings, "Settings");
     tabs->addTab(debug, "Debug");
+    tabs->setCurrentIndex((int)(done ? PanelTab::SETTINGS : PanelTab::STEPS));
     return tabs;
 }
 
+}
+
+
+void run_obs_test(std::function<void(bool ok)> done){
+    //  (What the tab Settings has now, also when it was not put away yet.)
+    save_obs_settings();
+    (new ObsTest([done](bool passed){
+        obs_result() = passed ? 1 : 0;
+        if (done){
+            done(passed);
+        }
+    }))->start();
+}
+void run_twitch_test(std::function<void(bool ok)> done){
+    Twitch::save_global_twitch_settings();
+    (new TwitchTest([done](bool passed){
+        twitch_result() = passed ? 1 : 0;
+        if (done){
+            done(passed);
+        }
+    }))->start();
+}
+int last_obs_test(){
+    return obs_result();
+}
+int last_twitch_test(){
+    return twitch_result();
+}
+QString last_obs_service(){
+    return last_service();
 }
 
 
@@ -2602,6 +3023,10 @@ QWidget* make_obs_panel(QWidget* parent){
     actions->addWidget(start);
     actions->addWidget(open);
     actions->addWidget(again);
+    //  What "Connect again" came to: green when connected, red with why not.
+    QLabel* again_result = label(page, "ppAssistantSmall", QString());
+    again_result->setVisible(false);
+    actions->addWidget(again_result, 1);
     actions->addStretch(1);
     layout->addLayout(actions);
 
@@ -2617,21 +3042,57 @@ QWidget* make_obs_panel(QWidget* parent){
     QObject::connect(open, &QPushButton::clicked, page, [](bool){
         obs().open_obs();
     });
-    QObject::connect(again, &QPushButton::clicked, page, [](bool){
+    QPointer<QLabel> again_ptr(again_result);
+    std::shared_ptr<int> again_round = std::make_shared<int>(0);
+    QObject::connect(again, &QPushButton::clicked, page, [again_ptr, again_round](bool){
         save_obs_settings();
         obs().reconnect();
+        const int round = ++*again_round;
+        again_ptr->setStyleSheet(QString());
+        again_ptr->setText(tr_ui("Connecting to OBS..."));
+        again_ptr->setVisible(true);
+        //  Looked at four times a second until OBS answers or the login
+        //  fails (the connection gives up after 8 seconds itself).
+        std::shared_ptr<int> ticks = std::make_shared<int>(0);
+        QTimer* watch = new QTimer(again_ptr);
+        watch->setInterval(250);
+        QObject::connect(watch, &QTimer::timeout, again_ptr, [again_ptr, again_round, round, ticks, watch]{
+            if (!again_ptr || round != *again_round){
+                watch->deleteLater();
+                return;
+            }
+            const Status& s = obs().status();
+            const bool failed = s.state == State::NO_OBS || s.state == State::NO_PASSWORD ||
+                s.state == State::WRONG_PASSWORD || s.state == State::OFF;
+            const bool too_long = ++*ticks > 48;
+            if (!obs().connected() && !failed && !too_long){
+                return;
+            }
+            watch->stop();
+            watch->deleteLater();
+            if (obs().connected()){
+                again_ptr->setStyleSheet("color: #4caf50;");
+                again_ptr->setText(QString(QChar(0x2713)) + " " + (s.obs_version.isEmpty()
+                    ? tr_ui("Connected to OBS.")
+                    : tr_ui("Connected to OBS %1.").arg(s.obs_version)));
+            }else{
+                again_ptr->setStyleSheet("color: #ff6b6b;");
+                again_ptr->setText(QString(QChar(0x2717)) + " " + (s.error.isEmpty() ? state_text(s.state) : s.error));
+            }
+        });
+        watch->start();
     });
 
     //  Everything in one click.
     section(page, layout, "Everything in one click");
     layout->addWidget(label(page, "ppCardText",
-        "Prepare everything makes a scene \"Claude GG\" in OBS with the picture of the game (the capture card, or "
+        "Prepare everything makes a scene \"AIPlaysAll\" in OBS with the picture of the game (the capture card, or "
         "the phone on the Raspberry Pi), the overlay of the Twitch stream on top and, when Chat in that scene is on, "
         "the chat of your channel on the right, each scaled to the canvas of OBS, and shows that scene. Click it "
         "again to put everything back in its place; your own sources in that scene stay. What goes in it is under "
         "Settings below. A capture card that a scene of OBS has already is used again, not opened twice. If OBS or "
-        "Claude GG shows the card black, Windows gives the card to one program at a time: then pick OBS Virtual "
-        "Camera as the video in Claude GG and start the Virtual Camera in OBS."
+        "AIPlaysAll shows the card black, Windows gives the card to one program at a time: then pick OBS Virtual "
+        "Camera as the video in AIPlaysAll and start the Virtual Camera in OBS."
     ));
     QHBoxLayout* prepare_row = new QHBoxLayout();
     prepare_row->setSpacing(8);
@@ -2693,7 +3154,7 @@ QWidget* make_obs_panel(QWidget* parent){
     //  The overlay.
     section(page, layout, "The overlay of the Twitch stream");
     layout->addWidget(label(page, "ppCardText",
-        "While a program with a Twitch stream runs, Claude GG shows the chat's vote and the detour with its "
+        "While a program with a Twitch stream runs, AIPlaysAll shows the chat's vote and the detour with its "
         "timer on a page for a Browser source of OBS (600 x 300, a transparent background). Its port is in the "
         "panel Twitch."
     ));
@@ -2754,9 +3215,10 @@ QWidget* make_obs_panel(QWidget* parent){
     //  The phone.
     section(page, layout, "The phone (Raspberry Pi) in OBS");
     layout->addWidget(label(page, "ppCardText",
-        "A phone has no capture card: Claude GG passes the picture of the Raspberry Pi on to OBS as a Browser "
-        "source, as big as the scene and under the overlay. No Window Capture: the window of Claude GG may be "
-        "covered. Start stream does this by itself (see Phone in OBS below). The phone gives no sound."
+        "A phone has no capture card: AIPlaysAll passes the picture of the Raspberry Pi on to OBS as a Browser "
+        "source, as big as the scene and under the overlay. No Window Capture: the window of AIPlaysAll may be "
+        "covered. Start stream does this by itself (see Phone in OBS below). The sound of the phone comes along "
+        "(Android 11 or newer, agent 0.4.0): OBS shows it as the source's own sound."
     ));
     QLabel* phone_address = label(page, "ppAssistantSmall", QString());
     phone_address->setTextInteractionFlags(Qt::TextSelectableByMouse);
@@ -2814,12 +3276,27 @@ QWidget* make_obs_panel(QWidget* parent){
     layout->addWidget(&options->widget());
     layout->addStretch(1);
 
-    //  Kept, and used, when the panel is put away.
-    QObject::connect(root, &QObject::destroyed, []{
+    //  Kept, and used, when the panel is put away. The connection starts
+    //  again only when "Connect to OBS", the computer or the port changed: a
+    //  look at the panel does not drop a connection that works.
+    const auto connection_settings = []{
+        const ObsOption& o = obs_settings();
+        return QString("%1|%2|%3").arg((bool)o.CONNECT).arg(QString::fromStdString(o.HOST)).arg((uint16_t)o.PORT);
+    };
+    const QString opened_with = connection_settings();
+    QObject::connect(root, &QObject::destroyed, [opened_with, connection_settings]{
         save_obs_settings();
-        //  (The connection follows "Connect to OBS", the computer and the port.)
-        QTimer::singleShot(0, QCoreApplication::instance(), []{
-            obs().reconnect();
+        const bool changed = connection_settings() != opened_with || !obs().connected();
+        QTimer::singleShot(0, QCoreApplication::instance(), [changed]{
+            if (changed){
+                obs().reconnect();
+                return;
+            }
+            //  (The port of the phone's picture may have changed.)
+            if (obs_settings().PHONE_IN_OBS){
+                QString error;
+                ensure_phone_feed(error);
+            }
         });
     });
 
@@ -2843,6 +3320,9 @@ QWidget* make_obs_panel(QWidget* parent){
         }
         if (!s.scene.isEmpty()){
             parts << tr_ui("scene: %1").arg(s.scene);
+        }
+        if (s.phone_lost){
+            parts << tr_ui("the picture of the phone is gone");
         }
         if (!s.obs_version.isEmpty()){
             parts << "OBS " + s.obs_version;
@@ -2869,6 +3349,9 @@ QWidget* make_obs_panel(QWidget* parent){
         }else{
             phone_state->setText(tr_ui("OBS looks at the phone (%1): %2").arg(feed.viewers()).arg(feed.status_text()));
         }
+        if (feed.listeners() > 0){
+            phone_state->setText(phone_state->text() + "  " + tr_ui("(with its sound)"));
+        }
     };
     refresh();
     QTimer* timer = new QTimer(page);
@@ -2889,12 +3372,10 @@ QWidget* make_obs_panel(QWidget* parent){
                 .arg((uint16_t)obs_settings().PORT);
         },
         [](std::function<void(bool ok)> done){
-            //  (What the tab Settings has now, also when it was not put away yet.)
-            save_obs_settings();
-            (new ObsTest(std::move(done)))->start();
+            run_obs_test(std::move(done));
         }
     );
-    return with_debug_tab(parent, root, debug);
+    return with_tabs(parent, root, debug, obs_steps_done(), make_obs_steps);
 }
 
 
@@ -2985,11 +3466,50 @@ QWidget* make_twitch_panel(QWidget* parent){
             return channel.isEmpty() ? tr_ui("No channel set yet") : tr_ui("Channel: %1").arg(channel);
         },
         [](std::function<void(bool ok)> done){
-            Twitch::save_global_twitch_settings();
-            (new TwitchTest(std::move(done)))->start();
+            run_twitch_test(std::move(done));
+        },
+        [](QWidget* tab, QVBoxLayout* column){
+            //  The chat test (ChatTest): a real chat, no game.
+            column->addWidget(label(tab, "ppCardText", tr_ui(
+                "Chat test: reads your chat for 10 minutes as a program with a Twitch stream does, without a game. "
+                "Type !help, !detour <idea> and !1 in your chat (or let a friend do it) and watch this list and the "
+                "overlay. A winner only runs its clock, for at most a minute. Nothing is pressed on a console."
+            )));
+            QHBoxLayout* row = new QHBoxLayout();
+            row->setSpacing(8);
+            QPushButton* toggle = button(tab, "ppSecondary", QString());
+            QLabel* left = label(tab, "ppAssistantSmall", QString());
+            row->addWidget(toggle);
+            row->addWidget(left, 1);
+            column->addLayout(row);
+            const auto redraw = [toggle, left]{
+                ChatTest& test = ChatTest::instance();
+                const QString text = test.running() ? tr_ui("Stop the chat test") : tr_ui("Start the chat test");
+                if (toggle->text() != text){
+                    toggle->setText(text);
+                }
+                left->setText(test.running()
+                    ? tr_ui("The chat test runs: %1 s left.").arg(test.seconds_left())
+                    : QString());
+            };
+            QObject::connect(toggle, &QPushButton::clicked, tab, [redraw](bool){
+                ChatTest& test = ChatTest::instance();
+                if (test.running()){
+                    test.stop("stopped with the button.");
+                }else{
+                    test.start();
+                }
+                redraw();
+            });
+            redraw();
+            QTimer* clock = new QTimer(tab);
+            clock->setInterval(1000);
+            QObject::connect(clock, &QTimer::timeout, tab, redraw);
+            clock->start();
+            on_language_changed(tab, redraw);
         }
     );
-    return with_debug_tab(parent, root, debug);
+    return with_tabs(parent, root, debug, twitch_steps_done(), make_twitch_steps);
 }
 
 

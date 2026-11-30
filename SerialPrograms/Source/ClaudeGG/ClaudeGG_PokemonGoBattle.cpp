@@ -1,6 +1,6 @@
-/*  Claude GG Pokemon GO Battle (the brain of the GO Battle League fights)
+/*  AIPlaysAll Pokemon GO Battle (the brain of the GO Battle League fights)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  */

@@ -1,6 +1,6 @@
-/*  Claude GG Pokemon GO Vision (the screen of a GO Battle League fight, read from the picture)
+/*  AIPlaysAll Pokemon GO Vision (the screen of a GO Battle League fight, read from the picture)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  A port to C++ of Mobile/battle_vision.py (issue #30): a picture in, facts out.

@@ -1,10 +1,10 @@
 # Capture cards: which ones work, and what is best for each
 
-Written on 29 November 2026. **Experimental: none of these cards has been tried with Claude GG yet.** The facts come from the makers' pages listed at the end; where something is a guess, it says so.
+Written on 29 November 2026. **Experimental: none of these cards has been tried with AIPlaysAll yet.** The facts come from the makers' pages listed at the end; where something is a guess, it says so.
 
-## How a card reaches Claude GG
+## How a card reaches AIPlaysAll
 
-Claude GG (like Pokémon Automation) sees a capture card through Qt Multimedia, which on Windows uses Media Foundation. Every card that Windows lists as a video input works, so no card needs code of its own. There are two kinds:
+AIPlaysAll (like Pokémon Automation) sees a capture card through Qt Multimedia, which on Windows uses Media Foundation. Every card that Windows lists as a video input works, so no card needs code of its own. There are two kinds:
 
 - **UVC cards** need no driver: Windows has one for them. Elgato HD60 X, HD60 S+, 4K X, 4K S, Neo, Cam Link and Cam Link 4K; AVerMedia Live Gamer Ultra, Mini, Portable 2 and Extreme; Magewell USB Capture; Razer Ripsaw; the cheap USB dongles.
 - **Cards with a driver of the maker**: Windows shows no card until the driver is installed. Elgato HD60 S (the old one, not the S+), 4K60 S+, the old Game Capture HD and HD60, and the internal cards (HD60 Pro, 4K60 Pro, 4K Pro, Cam Link Pro); AVerMedia's internal cards (Live Gamer 4K, Live Gamer HD); Blackmagic. Elgato's driver comes with *4K Capture Utility*, AVerMedia's with *RECentral* or *Streaming Center*.
@@ -17,6 +17,7 @@ What `ClaudeGG_CaptureCards.cpp` adds:
    - Of 4K, 1080p and 1440p, the first that comes at 50 fps or more. Before, a card that gives 4K at 30 and 1080p at 60 (HD60 X, Neo, Cam Link 4K, Live Gamer Ultra) got 4K at 30: a new picture every 33 ms instead of every 17, and four times the pixels to read. A card that gives 4K at 60 keeps 4K, as in Pokémon Automation.
    - Of the formats of that resolution, the most frames a second; at the same rate NV12 or YUYV (no decoding), then MJPEG, then P010. P010 is the 10 bits of an HDR picture, whose colors are not the ones the readers of the programs expect; the HD60 X offers it next to NV12, and it came first before.
    - What you choose under the video still goes first, and is remembered.
+4. **The sound of the card in the setup** is the audio input of the same USB device (Windows: the *container id* that the video and the sound of one card share), whatever its name; only when that is not known, the input whose name shares a word with the card's. The name alone did not find the sound of an Elgato HD60 X ("Audio: no input found for this card"). Not tried on a real card yet.
 
 ## The cards
 

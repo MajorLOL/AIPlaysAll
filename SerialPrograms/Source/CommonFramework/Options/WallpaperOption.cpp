@@ -19,7 +19,7 @@ WallpaperOption::~WallpaperOption(){
 WallpaperOption::WallpaperOption()
     : GroupOption(
         //  ClaudeGG: a picture of your own behind the screens with the games
-        //  and the programs. Off until asked for: then Claude GG's own
+        //  and the programs. Off until asked for: then AIPlaysAll's own
         //  background. "Restore Defaults" goes back to it.
         "Background: a picture of your own",
         LockMode::UNLOCK_WHILE_RUNNING,
@@ -29,7 +29,7 @@ WallpaperOption::WallpaperOption()
     , IMAGE_PATH(
         "<b>Picture:</b><br>"
         "Shown behind the screens with the games and the programs. "
-        "Empty, or turned off: Claude GG's own background.",
+        "Empty, or turned off: AIPlaysAll's own background.",
         LockMode::UNLOCK_WHILE_RUNNING,
         "",
         "Images (*.png *.jpg *.jpeg *.bmp *.webp);;All Files (*)",

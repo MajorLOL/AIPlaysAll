@@ -1,6 +1,6 @@
-/*  Claude GG Embedding
+/*  AIPlaysAll Embedding
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  */
@@ -1011,7 +1011,7 @@ public:
     ProbeWindow()
         : QWidget(nullptr, Qt::Window | Qt::FramelessWindowHint)
     {
-        setWindowTitle("Claude GG embedding probe");
+        setWindowTitle("AIPlaysAll embedding probe");
         //  A field, as the pages of an installation have them: what is typed in it is written to a file.
         QLineEdit* field = new QLineEdit(this);
         field->setGeometry(PROBE_FIELD);
@@ -1234,7 +1234,7 @@ ProbePageTyping type_in_probe_page(qint64 pid, QWidget& host, const QString& pic
 
     //  2. Another window was in front: the click brings the main window back, and the typing still arrives.
     QWidget other(nullptr, Qt::Window);
-    other.setWindowTitle("Claude GG embedding test: another program");
+    other.setWindowTitle("AIPlaysAll embedding test: another program");
     other.resize(300, 200);
     if (QScreen* screen = host.screen()){
         const QRect free = screen->availableGeometry();
