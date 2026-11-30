@@ -114,7 +114,10 @@ namespace{
 constexpr double DW = 1920.0;
 constexpr double DH = 1080.0;
 
-const QColor ORANGE(217, 119, 87);          //  the color of the Joy-Cons
+//  The accent of these screens: the blue of the logo (0x4c8dff, LOGO_BLUE in
+//  ClaudeGG_Logo.h). Until 30 November 2026 it was the orange of the Joy-Cons;
+//  the name stayed so that the many lines that use it did not change.
+const QColor ORANGE(0x4c, 0x8d, 0xff);
 const QColor YELLOW(255, 224, 102);         //  the chat bubble
 const QColor GREEN(120, 200, 130);          //  a controller that is connected
 const QColor PANEL(20, 20, 22);
@@ -4036,7 +4039,7 @@ private:
                 }
             }
         }
-        //  The Pico on the right: orange when it is there.
+        //  The Pico on the right: in the accent when it is there.
         const bool found = fits != nullptr;
         const QRectF box(card.right() - 170, card.top() + 100, 100, 190);
         if (found){
@@ -10000,7 +10003,7 @@ public:
         //  What happens, at the right: what Windows and the phone ask on the way, and what to answer, in steps.
         const QFont font = ui_font(21, 500);
         const double line_height = 21 * 1.35;
-        draw_text(painter, T("What to do"), 1236, top - 4, ui_font(26, 700), with_alpha(QColor(232, 135, 91), shown));
+        draw_text(painter, T("What to do"), 1236, top - 4, ui_font(26, 700), with_alpha(ORANGE, shown));
         const QStringList steps = by_hand
             ? QStringList{
                 T("Paste a copied command in PowerShell with a right click, and press Enter."),
@@ -10021,7 +10024,7 @@ public:
             const QStringList lines = wrap_text(font, step, 520);
             const QPointF center(1250, y + 14);
             painter.setPen(Qt::NoPen);
-            painter.setBrush(with_alpha(QColor(232, 135, 91), 0.9 * shown));
+            painter.setBrush(with_alpha(ORANGE, 0.9 * shown));
             painter.drawEllipse(center, 13, 13);
             painter.setFont(ui_font(18, 700));
             painter.setPen(with_alpha(QColor(30, 18, 14), shown));
@@ -10040,7 +10043,7 @@ public:
             y += 6;
             //  Only when it fits above the buttons.
             for (const QString& one : y + (double)lines.size() * line_height <= 940 ? lines : QStringList()){
-                draw_text(painter, one, 1236, y, font, with_alpha(QColor(232, 135, 91), 0.9 * shown));
+                draw_text(painter, one, 1236, y, font, with_alpha(ORANGE, 0.9 * shown));
                 y += line_height;
             }
         }
@@ -14005,7 +14008,7 @@ public:
 protected:
     virtual void paintEvent(QPaintEvent*) override{
         QPainter painter(this);
-        const QColor line = m_dragging || underMouse() ? QColor(217, 119, 87) : QColor(255, 255, 255, 40);
+        const QColor line = m_dragging || underMouse() ? ORANGE : QColor(255, 255, 255, 40);
         painter.fillRect(QRect(width() / 2, 0, 1, height()), line);
     }
     virtual void enterEvent(QEnterEvent*) override{

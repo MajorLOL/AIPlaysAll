@@ -3,8 +3,8 @@
  *  Part of ClaudeGG, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  The look of the program. Two themes (Night and Day), each in the color
- *  of a starter (Fire, Water or Grass): the screens of the shell (the games, the
+ *  The look of the program. Two themes (Night and Day), each in the blue of
+ *  the logo or the color of a starter (Fire, Water or Grass): the screens of the shell (the games, the
  *  programs, the buttons along the top) take the starter's color, the rest (the
  *  "screen") stays quiet. Qt's Fusion style with a palette of these colors
  *  draws the standard widgets, with a style sheet (Resources/theme.qss) on
@@ -31,6 +31,8 @@ enum class Starter{
     FIRE,
     WATER,
     GRASS,
+    //  The blue of the logo: the default.
+    BLUE,
 };
 
 

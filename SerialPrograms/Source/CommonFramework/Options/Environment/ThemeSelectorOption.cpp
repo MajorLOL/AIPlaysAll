@@ -13,7 +13,7 @@ namespace{
 
 //  What the two options are set to.
 UiThemeMode current_mode = UiThemeMode::POCKET_NIGHT;
-ClaudeGG::Starter current_starter = ClaudeGG::Starter::FIRE;
+ClaudeGG::Starter current_starter = ClaudeGG::Starter::BLUE;
 
 void apply(){
     //  Options can be made before the application is: the main window
@@ -69,14 +69,15 @@ void ThemeSelectorOption::load_json(const JsonValue& json){
 StarterColorOption::StarterColorOption()
     : EnumDropdownOption<ClaudeGG::Starter>(
         "<b>Starter color:</b><br>"
-        "The color of the Night and Day themes: pick your starter.",
+        "The color of the Night and Day themes: the blue of the logo, or your starter.",
         {
+            {ClaudeGG::Starter::BLUE,    "blue",     "Blue"},
             {ClaudeGG::Starter::FIRE,    "fire",     "Fire"},
             {ClaudeGG::Starter::WATER,   "water",    "Water"},
             {ClaudeGG::Starter::GRASS,   "grass",    "Grass"},
         },
         LockMode::LOCK_WHILE_RUNNING,
-        ClaudeGG::Starter::FIRE
+        ClaudeGG::Starter::BLUE
     )
 {}
 
