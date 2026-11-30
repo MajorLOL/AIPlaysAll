@@ -1,4 +1,4 @@
 {
- "@what": "Claude GG: la opción de la velocidad de imagen de la capturadora, en este idioma.",
+ "@what": "AIPlaysAll: la opción de la velocidad de imagen de la capturadora, en este idioma.",
  "<b>At most 60 fps from the capture card:</b><br>A card that gives more (an Elgato HD60 X gives 1080p at 120 fps) brings each picture in sooner, about 8 ms, but the computer does twice the work, also for a console that sends only 60 pictures a second. Tick this on a less powerful computer. It counts from the next start of the video.": "<b>Como máximo 60 fps de la capturadora:</b><br>Una capturadora que da más (una Elgato HD60 X da 1080p a 120 fps) trae cada imagen antes, unos 8 ms, pero el ordenador hace el doble de trabajo, también con una consola que solo envía 60 imágenes por segundo. Marca esto en un ordenador menos potente. Cuenta desde el próximo inicio del vídeo."
 }
