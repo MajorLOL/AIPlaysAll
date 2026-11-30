@@ -10,6 +10,9 @@
 #ifndef PokemonAutomation_VideoPipeline_Qt6_QQuickWidget_H
 #define PokemonAutomation_VideoPipeline_Qt6_QQuickWidget_H
 
+#include <memory>
+#include <mutex>
+#include <vector>
 #include <QWidget>
 #include <QVideoWidget>
 #include <QCameraDevice>
@@ -33,6 +36,36 @@ class QVideoSink;
 
 namespace PokemonAutomation{
 namespace CameraQt6_QQuickWidget{
+
+
+class CameraVideoSource;
+
+
+//  ClaudeGG: the way a frame goes from the camera to one display.
+//
+//  The camera's thread puts the newest frame here and asks the GUI thread to
+//  show it, but only when no such call is waiting yet. A frame that comes
+//  while one waits replaces the waiting frame. So at most one frame is held
+//  for the display, however long the GUI thread is busy. Before, every frame
+//  was put in the queue of the GUI thread (twice), and every waiting
+//  QVideoFrame held on to its (GPU) buffer: see the "99% Memory Usage"
+//  report in Pokemon Automation's Discord (Vi54 of dxgmms2 grew to 6.4 GB in
+//  two days with this backend).
+//
+//  "lock" guards everything. The GUI thread clears "sink" when the display
+//  or the source goes; after that the camera's thread posts nothing more.
+struct DisplayMailbox{
+    std::mutex lock;
+    QVideoFrame frame;
+    bool posted = false;
+    QVideoSink* sink = nullptr;
+    QWidget* display = nullptr;
+    CameraVideoSource* source = nullptr;
+    QMetaObject::Connection connection;
+
+    //  On the GUI thread: no frame goes to this display any more.
+    void close();
+};
 
 
 class CameraBackend : public PokemonAutomation::CameraBackend{
@@ -115,6 +148,10 @@ private:
 
     VideoFormatSet m_formats;
 
+    //  ClaudeGG: the displays made by make_display_QtWidget(). Only touched
+    //  on the GUI thread.
+    std::vector<std::weak_ptr<DisplayMailbox>> m_display_mailboxes;
+
 
 private:
     QVideoFrameCache m_last_frame;
@@ -128,6 +165,10 @@ public:
     virtual ~CameraVideoDisplay();
     CameraVideoDisplay(QWidget* parent);
 
+    void set_mailbox(std::shared_ptr<DisplayMailbox> mailbox){
+        m_mailbox = std::move(mailbox);
+    }
+
     //  QQuickWidget drops mouseReleaseEvent.
     virtual void mousePressEvent(QMouseEvent* event) override{
         QWidget::mousePressEvent(event);
@@ -137,6 +178,7 @@ public:
     }
 
 private:
+    std::shared_ptr<DisplayMailbox> m_mailbox;
     LifetimeSanitizer m_sanitizer;
 };
 
