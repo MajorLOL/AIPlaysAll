@@ -420,6 +420,25 @@ bool read_frame(const QByteArray& buffer, bool& fin, int& opcode, QByteArray& pa
     return true;
 }
 
+namespace{
+//  OBS's canvas from GetVideoSettings (1920 x 1080 when it does not say).
+QSize canvas_of(bool got, const QJsonObject& video){
+    const int width = got ? video.value("baseWidth").toInt(1920) : 1920;
+    const int height = got ? video.value("baseHeight").toInt(1080) : 1080;
+    return QSize(width > 0 ? width : 1920, height > 0 ? height : 1080);
+}
+
+//  A Window or Game Capture of Claude GG's own window ("window" is
+//  "title:class:file" in OBS on Windows).
+bool is_own_window_capture(const QString& kind, const QJsonObject& settings){
+    if (kind != "window_capture" && kind != "game_capture"){
+        return false;
+    }
+    const QString window = settings.value("window").toString().toLower();
+    return window.endsWith(":claudegg.exe") || window.endsWith(":serialprograms.exe");
+}
+}
+
 int run_obs_self_check(QString& log){
     int failed = 0;
     const auto check = [&](bool ok, const QString& what){
@@ -488,6 +507,12 @@ int run_obs_self_check(QString& log){
         debug.clear();
         check(debug.lines().empty() && debug.version() != version, "the tab Debug is cleared");
     }
+    check(is_own_window_capture("window_capture", QJsonObject{{"window", "Claude GG [Profile: x]:Qt6110QWindowIcon:ClaudeGG.exe"}}) &&
+        !is_own_window_capture("window_capture", QJsonObject{{"window", "OBS:Qt6QWindowIcon:obs64.exe"}}) &&
+        !is_own_window_capture("browser_source", QJsonObject{{"window", "x:y:ClaudeGG.exe"}}),
+        "an old Window Capture of Claude GG is found, and nothing else");
+    check(canvas_of(true, QJsonObject{{"baseWidth", 1280}, {"baseHeight", 720}}) == QSize(1280, 720) && canvas_of(false, QJsonObject()) == QSize(1920, 1080),
+        "the canvas of OBS for the phone");
     //  The picture of the phone for OBS.
     QString phone_log;
     const int phone_failed = PhoneFeed::run_phone_feed_self_check(phone_log);
@@ -1122,6 +1147,70 @@ void Connection::add_browser_source(const QString& url, int width, int height, s
     };
 }
 
+void Connection::fit_to_canvas(const QString& scene, int id, const QSize& canvas){
+    if (id < 0){
+        return;
+    }
+    QJsonObject t;
+    t["positionX"] = 0;
+    t["positionY"] = 0;
+    t["rotation"] = 0;
+    t["alignment"] = 5;         //  top left
+    t["boundsType"] = "OBS_BOUNDS_SCALE_INNER";
+    t["boundsAlignment"] = 0;   //  in the middle of the box
+    t["boundsWidth"] = canvas.width();
+    t["boundsHeight"] = canvas.height();
+    t["cropLeft"] = 0;
+    t["cropRight"] = 0;
+    t["cropTop"] = 0;
+    t["cropBottom"] = 0;
+    QJsonObject set;
+    set["sceneName"] = scene;
+    set["sceneItemId"] = id;
+    set["sceneItemTransform"] = t;
+    request("SetSceneItemTransform", set);
+}
+
+void Connection::hide_own_window_captures(const QString& scene, std::function<void(const QStringList& hidden)> done){
+    QJsonObject list;
+    list["sceneName"] = scene;
+    ask("GetSceneItemList", list, [this, scene, done](bool ok, const QString&, const QJsonObject& data){
+        auto hidden = std::make_shared<QStringList>();
+        auto left = std::make_shared<int>(1);
+        const auto one_done = [left, hidden, done](){
+            if (--*left == 0){
+                done(*hidden);
+            }
+        };
+        if (ok){
+            for (const QJsonValue& value : data.value("sceneItems").toArray()){
+                const QJsonObject item = value.toObject();
+                const QString kind = item.value("inputKind").toString();
+                if (!item.value("sceneItemEnabled").toBool(true) || (kind != "window_capture" && kind != "game_capture")){
+                    continue;
+                }
+                const QString name = item.value("sourceName").toString();
+                const int id = item.value("sceneItemId").toInt(-1);
+                ++*left;
+                QJsonObject which;
+                which["inputName"] = name;
+                ask("GetInputSettings", which, [this, scene, name, id, kind, hidden, one_done](bool got, const QString&, const QJsonObject& input){
+                    if (got && id >= 0 && is_own_window_capture(kind, input.value("inputSettings").toObject())){
+                        QJsonObject off;
+                        off["sceneName"] = scene;
+                        off["sceneItemId"] = id;
+                        off["sceneItemEnabled"] = false;
+                        request("SetSceneItemEnabled", off);
+                        *hidden << name;
+                    }
+                    one_done();
+                });
+            }
+        }
+        one_done();
+    });
+}
+
 void Connection::add_phone_source(bool automatic, std::function<void(bool ok, bool added, const QString& text)> done){
     if (!connected()){
         done(false, false, tr_ui("Not connected to OBS."));
@@ -1159,6 +1248,7 @@ void Connection::add_phone_source(bool automatic, std::function<void(bool ok, bo
             }
             int overlay_index = -1;
             bool has_phone = false;
+            int phone_id = -1;
             bool capture_card = false;
             for (const QJsonValue& value : items.value("sceneItems").toArray()){
                 const QJsonObject item = value.toObject();
@@ -1166,6 +1256,7 @@ void Connection::add_phone_source(bool automatic, std::function<void(bool ok, bo
                 const QString kind = item.value("inputKind").toString();
                 if (name == PHONE_SOURCE){
                     has_phone = true;
+                    phone_id = item.value("sceneItemId").toInt(-1);
                 }
                 if (name == OVERLAY_SOURCE){
                     overlay_index = item.value("sceneItemIndex").toInt(-1);
@@ -1180,13 +1271,36 @@ void Connection::add_phone_source(bool automatic, std::function<void(bool ok, bo
             settings["url"] = url;
             //  The sound of the phone (the page plays it) goes through OBS, as a source of its own.
             settings["reroute_audio"] = true;
-            if (has_phone){
-                //  Where the user put it stays; only its address is set again.
+            if (has_phone && automatic){
+                //  Start stream: where the user put it stays; only its
+                //  address is set again.
                 QJsonObject update;
                 update["inputName"] = PHONE_SOURCE;
                 update["inputSettings"] = settings;
                 request("SetInputSettings", update);
                 done(true, false, tr_ui("The phone is in the scene \"%1\" already.").arg(scene));
+                return;
+            }
+            if (has_phone){
+                //  By hand: it fills the scene again, in the middle, and an
+                //  old Window Capture of Claude GG is hidden.
+                ask("GetVideoSettings", QJsonObject(), [this, settings, scene, phone_id, done](bool got, const QString&, const QJsonObject& video) mutable{
+                    const QSize canvas = canvas_of(got, video);
+                    settings["width"] = canvas.width();
+                    settings["height"] = canvas.height();
+                    QJsonObject update;
+                    update["inputName"] = PHONE_SOURCE;
+                    update["inputSettings"] = settings;
+                    request("SetInputSettings", update);
+                    fit_to_canvas(scene, phone_id, canvas);
+                    hide_own_window_captures(scene, [scene, done](const QStringList& hidden){
+                        QString text = tr_ui("The phone is in the scene \"%1\" already: it fills the scene again.").arg(scene);
+                        for (const QString& name : hidden){
+                            text += "\n" + tr_ui("Hid \"%1\", a Window Capture of Claude GG: the phone comes straight from Claude GG now.").arg(name);
+                        }
+                        done(true, false, text);
+                    });
+                });
                 return;
             }
             if (automatic && capture_card){
@@ -1195,16 +1309,14 @@ void Connection::add_phone_source(bool automatic, std::function<void(bool ok, bo
             }
             const QString video_id = request("GetVideoSettings");
             m_waiting[video_id] = [this, settings, scene, overlay_index, done](bool got, const QString&, const QJsonObject& video) mutable{
-                const int width = got ? video.value("baseWidth").toInt(1920) : 1920;
-                const int height = got ? video.value("baseHeight").toInt(1080) : 1080;
-                settings["width"] = width > 0 ? width : 1920;
-                settings["height"] = height > 0 ? height : 1080;
+                const QSize canvas = canvas_of(got, video);
+                settings["width"] = canvas.width();
+                settings["height"] = canvas.height();
                 //  Not shown: the page closes, and so does the stream of the Pi.
                 settings["shutdown"] = true;
                 settings["restart_when_active"] = true;
                 //  Under the overlay (OBS puts a new source on top).
-                const auto placed = [this, scene, overlay_index, done](const QJsonObject& answer){
-                    const QString text = tr_ui("Added the phone to the scene \"%1\" of OBS.").arg(scene);
+                const auto placed = [this, scene, overlay_index, canvas, done](const QJsonObject& answer){
                     const int id = answer.value("sceneItemId").toInt(-1);
                     if (overlay_index >= 0 && id >= 0){
                         QJsonObject order;
@@ -1213,7 +1325,16 @@ void Connection::add_phone_source(bool automatic, std::function<void(bool ok, bo
                         order["sceneItemIndex"] = overlay_index;
                         request("SetSceneItemIndex", order);
                     }
-                    done(true, true, text);
+                    //  The whole scene, in the middle (the page keeps the
+                    //  phone in the middle, upright or on its side).
+                    fit_to_canvas(scene, id, canvas);
+                    hide_own_window_captures(scene, [scene, done](const QStringList& hidden){
+                        QString text = tr_ui("Added the phone to the scene \"%1\" of OBS.").arg(scene);
+                        for (const QString& name : hidden){
+                            text += "\n" + tr_ui("Hid \"%1\", a Window Capture of Claude GG: the phone comes straight from Claude GG now.").arg(name);
+                        }
+                        done(true, true, text);
+                    });
                 };
                 QJsonObject create;
                 create["sceneName"] = scene;
@@ -1751,25 +1872,37 @@ void Connection::prepare_finish(const std::shared_ptr<PrepareJob>& job){
                 }
             }
         }
-        const State state = m_status.state;
-        if (state == State::LIVE || state == State::RECONNECTING || state == State::STARTING){
-            job->line(tr_ui("You are live, so OBS keeps showing the scene it shows: switch to \"%1\" in OBS when you want.").arg(job->scene));
-            prepare_end(job);
-            return;
-        }
-        QJsonObject show;
-        show["sceneName"] = job->scene;
-        ask("SetCurrentProgramScene", show, [this, job](bool shown, const QString& why, const QJsonObject&){
-            if (job->finished){
+        hide_own_window_captures(job->scene, [this, job](const QStringList& hidden){
+            if (!prepare_alive(job)){
                 return;
             }
-            if (shown){
-                job->line(tr_ui("OBS shows the scene \"%1\" now.").arg(job->scene));
-            }else{
-                job->line(tr_ui("OBS did not show the scene: %1").arg(why), true);
+            for (const QString& name : hidden){
+                job->line(tr_ui("Hid \"%1\", a Window Capture of Claude GG: the phone comes straight from Claude GG now.").arg(name));
             }
-            prepare_end(job);
+            prepare_show(job);
         });
+    });
+}
+
+void Connection::prepare_show(const std::shared_ptr<PrepareJob>& job){
+    const State state = m_status.state;
+    if (state == State::LIVE || state == State::RECONNECTING || state == State::STARTING){
+        job->line(tr_ui("You are live, so OBS keeps showing the scene it shows: switch to \"%1\" in OBS when you want.").arg(job->scene));
+        prepare_end(job);
+        return;
+    }
+    QJsonObject show;
+    show["sceneName"] = job->scene;
+    ask("SetCurrentProgramScene", show, [this, job](bool shown, const QString& why, const QJsonObject&){
+        if (job->finished){
+            return;
+        }
+        if (shown){
+            job->line(tr_ui("OBS shows the scene \"%1\" now.").arg(job->scene));
+        }else{
+            job->line(tr_ui("OBS did not show the scene: %1").arg(why), true);
+        }
+        prepare_end(job);
     });
 }
 
@@ -2849,6 +2982,10 @@ QWidget* make_obs_panel(QWidget* parent){
     actions->addWidget(start);
     actions->addWidget(open);
     actions->addWidget(again);
+    //  What "Connect again" came to: green when connected, red with why not.
+    QLabel* again_result = label(page, "ppAssistantSmall", QString());
+    again_result->setVisible(false);
+    actions->addWidget(again_result, 1);
     actions->addStretch(1);
     layout->addLayout(actions);
 
@@ -2864,9 +3001,45 @@ QWidget* make_obs_panel(QWidget* parent){
     QObject::connect(open, &QPushButton::clicked, page, [](bool){
         obs().open_obs();
     });
-    QObject::connect(again, &QPushButton::clicked, page, [](bool){
+    QPointer<QLabel> again_ptr(again_result);
+    std::shared_ptr<int> again_round = std::make_shared<int>(0);
+    QObject::connect(again, &QPushButton::clicked, page, [again_ptr, again_round](bool){
         save_obs_settings();
         obs().reconnect();
+        const int round = ++*again_round;
+        again_ptr->setStyleSheet(QString());
+        again_ptr->setText(tr_ui("Connecting to OBS..."));
+        again_ptr->setVisible(true);
+        //  Looked at four times a second until OBS answers or the login
+        //  fails (the connection gives up after 8 seconds itself).
+        std::shared_ptr<int> ticks = std::make_shared<int>(0);
+        QTimer* watch = new QTimer(again_ptr);
+        watch->setInterval(250);
+        QObject::connect(watch, &QTimer::timeout, again_ptr, [again_ptr, again_round, round, ticks, watch]{
+            if (!again_ptr || round != *again_round){
+                watch->deleteLater();
+                return;
+            }
+            const Status& s = obs().status();
+            const bool failed = s.state == State::NO_OBS || s.state == State::NO_PASSWORD ||
+                s.state == State::WRONG_PASSWORD || s.state == State::OFF;
+            const bool too_long = ++*ticks > 48;
+            if (!obs().connected() && !failed && !too_long){
+                return;
+            }
+            watch->stop();
+            watch->deleteLater();
+            if (obs().connected()){
+                again_ptr->setStyleSheet("color: #4caf50;");
+                again_ptr->setText(QString(QChar(0x2713)) + " " + (s.obs_version.isEmpty()
+                    ? tr_ui("Connected to OBS.")
+                    : tr_ui("Connected to OBS %1.").arg(s.obs_version)));
+            }else{
+                again_ptr->setStyleSheet("color: #ff6b6b;");
+                again_ptr->setText(QString(QChar(0x2717)) + " " + (s.error.isEmpty() ? state_text(s.state) : s.error));
+            }
+        });
+        watch->start();
     });
 
     //  Everything in one click.
@@ -3062,12 +3235,27 @@ QWidget* make_obs_panel(QWidget* parent){
     layout->addWidget(&options->widget());
     layout->addStretch(1);
 
-    //  Kept, and used, when the panel is put away.
-    QObject::connect(root, &QObject::destroyed, []{
+    //  Kept, and used, when the panel is put away. The connection starts
+    //  again only when "Connect to OBS", the computer or the port changed: a
+    //  look at the panel does not drop a connection that works.
+    const auto connection_settings = []{
+        const ObsOption& o = obs_settings();
+        return QString("%1|%2|%3").arg((bool)o.CONNECT).arg(QString::fromStdString(o.HOST)).arg((uint16_t)o.PORT);
+    };
+    const QString opened_with = connection_settings();
+    QObject::connect(root, &QObject::destroyed, [opened_with, connection_settings]{
         save_obs_settings();
-        //  (The connection follows "Connect to OBS", the computer and the port.)
-        QTimer::singleShot(0, QCoreApplication::instance(), []{
-            obs().reconnect();
+        const bool changed = connection_settings() != opened_with || !obs().connected();
+        QTimer::singleShot(0, QCoreApplication::instance(), [changed]{
+            if (changed){
+                obs().reconnect();
+                return;
+            }
+            //  (The port of the phone's picture may have changed.)
+            if (obs_settings().PHONE_IN_OBS){
+                QString error;
+                ensure_phone_feed(error);
+            }
         });
     });
 
