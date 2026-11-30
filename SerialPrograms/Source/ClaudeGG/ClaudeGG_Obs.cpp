@@ -220,20 +220,27 @@ QString obs_authentication(const QString& password, const QString& salt, const Q
     );
 }
 
+namespace{
+//  A byte of a frame (not a constant cast: MSVC warns when one is cut).
+char frame_byte(qint64 value){
+    return static_cast<char>(static_cast<uint8_t>(value & 0xff));
+}
+}
+
 QByteArray client_frame(int opcode, const QByteArray& payload, const QByteArray& mask){
     QByteArray frame;
-    frame.append((char)(0x80 | (opcode & 0x0f)));
+    frame.append(frame_byte(0x80 | (opcode & 0x0f)));
     const qint64 size = payload.size();
     if (size < 126){
-        frame.append((char)(0x80 | size));
+        frame.append(frame_byte(0x80 | size));
     }else if (size < 65536){
-        frame.append((char)(0x80 | 126));
-        frame.append((char)((size >> 8) & 0xff));
-        frame.append((char)(size & 0xff));
+        frame.append(frame_byte(0x80 | 126));
+        frame.append(frame_byte(size >> 8));
+        frame.append(frame_byte(size));
     }else{
-        frame.append((char)(0x80 | 127));
+        frame.append(frame_byte(0x80 | 127));
         for (int shift = 56; shift >= 0; shift -= 8){
-            frame.append((char)((size >> shift) & 0xff));
+            frame.append(frame_byte(size >> shift));
         }
     }
     frame.append(mask.left(4));
