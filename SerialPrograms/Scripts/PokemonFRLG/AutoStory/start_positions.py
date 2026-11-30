@@ -9,13 +9,11 @@ so the page is one file that works on a wiki.)
 import json
 import os
 import re
-import struct
 import sys
 
 GEN = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, GEN)
 from frlg_data import Decomp          # noqa: E402
-from render import Renderer           # noqa: E402
 from PIL import Image, ImageDraw      # noqa: E402
 
 args = list(sys.argv[1:])
@@ -28,7 +26,6 @@ story_path, decomp_root, out_dir = args[0:3]
 variant = args[3] if len(args) > 3 else "CHARMANDER"
 
 d = Decomp(decomp_root)
-r = Renderer(d)
 data = json.load(open(story_path))[variant]
 segs = data["segments"]
 legs = {l["id"]: l for l in data["legs"]}
@@ -45,92 +42,98 @@ def readable(name):
     return " ".join(words)
 
 
-# ---- Object sprites (first frame of each graphics id) -------------------
-def load_sprites():
-    root = decomp_root
-    od = os.path.join(root, "src/data/object_events")
-    ptrs = dict(re.findall(r"\[(OBJ_EVENT_GFX_\w+)\]\s*=\s*&(gObjectEventGraphicsInfo_\w+)",
-                           open(os.path.join(od, "object_event_graphics_info_pointers.h")).read()))
-    info = {}
-    text = open(os.path.join(od, "object_event_graphics_info.h")).read()
-    for sym, body in re.findall(r"const struct ObjectEventGraphicsInfo (gObjectEventGraphicsInfo_\w+) = \{(.*?)\};", text, re.S):
-        m = re.search(r"\.images = (\w+)", body)
-        if m:
-            info[sym] = m.group(1)
-    pics = {}
-    text = open(os.path.join(od, "object_event_pic_tables.h")).read()
-    for sym, body in re.findall(r"static const struct SpriteFrameImage (\w+)\[\] = \{(.*?)\};", text, re.S):
-        m = re.search(r"overworld_frame\((\w+), (\d+), (\d+), (\d+)\)", body)
-        if m:
-            pics[sym] = (m.group(1), int(m.group(2)) * 8, int(m.group(3)) * 8)
-    files = dict(re.findall(r"const u16 (gObjectEventPic_\w+)\[\] = INCBIN_U16\(\"([^\"]+)\.4bpp\"\)",
-                            open(os.path.join(od, "object_event_graphics.h")).read()))
-    out = {}
-    for gfx, sym in ptrs.items():
-        table = info.get(sym)
-        if table not in pics:
-            continue
-        pic, w, h = pics[table]
-        if pic not in files:
-            continue
-        path = os.path.join(root, files[pic] + ".png")
-        if os.path.exists(path):
-            out[gfx] = (path, w, h)
-    return out
+# ---- The pictures are drawn as a plan, not with the game's graphics -------
+#  The tiles, people and the player of the game are Nintendo's / Game Freak's
+#  art, so the pictures of this guide do not use them. Each tile is drawn
+#  from what the game data says about it (blocked, water, grass, ledge, door),
+#  people as dots and the player as an arrow.
+FLOOR = (234, 228, 210)
+GRID = (214, 207, 186)
+WALL = (92, 94, 104)
+OUTSIDE = (52, 54, 62)
+WATER = (88, 150, 222)
+WATERFALL = (52, 102, 186)
+GRASS = (122, 188, 98)
+GRASS_DARK = (84, 146, 66)
+LEDGE = (150, 104, 58)
+DOOR = (236, 150, 54)
+PERSON = (70, 84, 150)
+PLAYER = (220, 40, 40)
+
+_tile_cache = {}
 
 
-SPRITES = load_sprites()
-_sprite_cache = {}
+def _kind(layout, block):
+    metatile = block & 0x3FF
+    collision = (block >> 10) & 0x3
+    attrs = d.metatile_attributes(layout, metatile)
+    behavior = d.behaviors.name(attrs & 0x1FF)
+    terrain = (attrs >> 9) & 0x1F
+    encounter = (attrs >> 24) & 0x7
+    if terrain == 3 or "WATERFALL" in behavior:
+        return "waterfall"
+    if terrain == 2 or any(w in behavior for w in ("WATER", "POND", "OCEAN", "DEEP", "CURRENT", "PUDDLE")):
+        return "water"
+    if collision:
+        return "wall"
+    if any(w in behavior for w in ("DOOR", "WARP", "STAIRS", "LADDER", "ESCALATOR")):
+        return "door"
+    for side in ("NORTH", "SOUTH", "EAST", "WEST"):
+        if behavior.startswith("MB_JUMP_") and side in behavior:
+            return "ledge_" + side.lower()
+    if terrain == 1 or "GRASS" in behavior or encounter == 1:
+        return "grass"
+    return "floor"
 
 
-def sprite(gfx, facing="down"):
-    """RGBA frame of a sprite: frame 0 down, 1 up, 2 left (right: mirrored)."""
-    key = (gfx, facing)
-    if key in _sprite_cache:
-        return _sprite_cache[key]
-    if gfx not in SPRITES:
-        _sprite_cache[key] = None
-        return None
-    path, w, h = SPRITES[gfx]
-    im = Image.open(path)
-    frames = im.width // w
-    idx = {"down": 0, "up": 1, "left": 2, "right": 2}.get(facing, 0)
-    if idx >= frames:
-        idx = 0
-    pal_img = im.convert("P") if im.mode == "P" else None
-    if pal_img is not None:
-        crop = pal_img.crop((idx * w, 0, idx * w + w, h))
-        rgba = crop.convert("RGBA")
-        px = rgba.load()
-        cp = crop.load()
-        for yy in range(h):
-            for xx in range(w):
-                if cp[xx, yy] == 0:
-                    px[xx, yy] = (0, 0, 0, 0)
+def plan_tile(kind):
+    """A 16x16 picture of one kind of tile."""
+    if kind in _tile_cache:
+        return _tile_cache[kind]
+    img = Image.new("RGB", (16, 16), FLOOR)
+    dr = ImageDraw.Draw(img)
+    if kind == "outside":
+        img.paste(OUTSIDE, (0, 0, 16, 16))
+    elif kind == "wall":
+        img.paste(WALL, (0, 0, 16, 16))
+    elif kind in ("water", "waterfall"):
+        img.paste(WATER if kind == "water" else WATERFALL, (0, 0, 16, 16))
+        for y in (4, 11):
+            dr.line([(2, y), (5, y - 1), (8, y), (11, y - 1), (14, y)], fill=(170, 206, 245))
+    elif kind == "grass":
+        img.paste(GRASS, (0, 0, 16, 16))
+        for x, y in ((3, 6), (9, 4), (6, 12), (12, 11)):
+            dr.line([(x - 1, y), (x, y - 3), (x + 1, y)], fill=GRASS_DARK)
+    elif kind == "door":
+        img.paste(DOOR, (2, 2, 14, 14))
     else:
-        rgba = im.convert("RGBA").crop((idx * w, 0, idx * w + w, h))
-    if facing == "right":
-        rgba = rgba.transpose(Image.FLIP_LEFT_RIGHT)
-    _sprite_cache[key] = rgba
-    return rgba
+        dr.rectangle([0, 0, 15, 15], outline=GRID)
+        if kind.startswith("ledge_"):
+            side = kind[6:]
+            box = {"south": (0, 12, 16, 16), "north": (0, 0, 16, 4),
+                   "east": (12, 0, 16, 16), "west": (0, 0, 4, 16)}[side]
+            img.paste(LEDGE, box)
+    _tile_cache[kind] = img
+    return img
+
+
+def arrow(dr, box, facing, fill, outline):
+    """A triangle in box pointing to facing."""
+    x0, y0, x1, y1 = box
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    pts = {"down": [(x0, y0), (x1, y0), (cx, y1)], "up": [(x0, y1), (x1, y1), (cx, y0)],
+           "left": [(x1, y0), (x1, y1), (x0, cy)], "right": [(x0, y0), (x0, y1), (x1, cy)]}[facing]
+    dr.polygon(pts, fill=fill, outline=outline)
 
 
 # ---- Map pictures with the connected maps around them ---------------------
-layouts_json = json.load(open(os.path.join(decomp_root, "data/layouts/layouts.json")))["layouts"]
-BORDERS = {}
-for li in layouts_json:
-    if "border_filepath" in li:
-        raw = open(os.path.join(decomp_root, li["border_filepath"]), "rb").read()
-        BORDERS[li["id"]] = list(struct.unpack("<%dH" % (len(raw) // 2), raw))
-LAYOUT_ID_BY_NAME = {li["name"]: li["id"] for li in layouts_json if "name" in li}
-
 COLS, ROWS = 15, 11     # About one Switch/GBA screen around the player.
 
 
 def tile_image(m, x, y):
-    """Picture of tile (x, y) of map m, also outside it (connected maps, else border)."""
+    """Plan of tile (x, y) of map m, also outside it (connected maps, else outside)."""
     if m.in_bounds(x, y):
-        return r._metatile_image(m.layout, m.layout.block(x, y) & 0x3FF)
+        return plan_tile(_kind(m.layout, m.layout.block(x, y)))
     for c in m.connections:
         if c.get("direction") not in ("up", "down", "left", "right"):
             continue
@@ -147,12 +150,8 @@ def tile_image(m, x, y):
         else:
             ox, oy = m.width, o
         if n.in_bounds(x - ox, y - oy):
-            return r._metatile_image(n.layout, n.layout.block(x - ox, y - oy) & 0x3FF)
-    border = BORDERS.get(m.layout.id)
-    if border and len(border) >= 4:
-        b = border[(y & 1) * 2 + (x & 1)]
-        return r._metatile_image(m.layout, b & 0x3FF)
-    return Image.new("RGB", (16, 16), (0, 0, 0))
+            return plan_tile(_kind(n.layout, n.layout.block(x - ox, y - oy)))
+    return plan_tile("outside")
 
 
 def picture(map_id, x, y, facing, path, title):
@@ -175,22 +174,18 @@ def picture(map_id, x, y, facing, path, title):
         for k in ("UP", "LEFT", "RIGHT"):
             if mv.endswith("FACE_" + k):
                 f = k.lower()
-        s = sprite(o.get("graphics_id"), f)
-        if s is None:
-            continue
-        px = (ox - x0) * 16 + 8 - s.width // 2
-        py = (oy - y0) * 16 + 16 - s.height
-        img.paste(s, (px, py), s)
+        px, py = (ox - x0) * 16, (oy - y0) * 16
+        dr = ImageDraw.Draw(img)
+        dr.ellipse([px + 2, py + 2, px + 13, py + 13], fill=PERSON, outline=(255, 255, 255))
+        arrow(dr, (px + 5, py + 5, px + 10, py + 10), f, (255, 255, 255), None)
     #  The tile to stand on and the player on it.
     tx, ty = (x - x0) * 16, (y - y0) * 16
     over = Image.new("RGBA", img.size, (0, 0, 0, 0))
     ImageDraw.Draw(over).rectangle([tx, ty, tx + 15, ty + 15], fill=(255, 0, 0, 90))
     img = Image.alpha_composite(img, over)
-    s = sprite("OBJ_EVENT_GFX_RED_NORMAL", facing or "down")
-    if s is not None:
-        img.paste(s, (tx, ty + 16 - s.height), s)
     dr = ImageDraw.Draw(img)
-    dr.rectangle([tx - 1, ty - 1, tx + 16, ty + 16], outline=(255, 0, 0, 255), width=2)
+    arrow(dr, (tx + 3, ty + 3, tx + 12, ty + 12), facing or "down", PLAYER, (255, 255, 255))
+    dr.rectangle([tx - 1, ty - 1, tx + 16, ty + 16], outline=PLAYER, width=2)
     img = img.resize((img.width * 2, img.height * 2), Image.NEAREST)
     bar = Image.new("RGBA", (img.width, 20), (20, 20, 20, 255))
     ImageDraw.Draw(bar).text((6, 4), title, fill=(255, 255, 255, 255))
@@ -310,8 +305,10 @@ L.append("- The coordinates are the map's tile coordinates of the game data (x t
 L.append("- Steps after healing are only save points with **Save after healing** on (the default).")
 L.append("- Segment starts marked *No save here* are not places the program stops at: the game cannot always be "
          "saved there by hand (a scene goes on), so start from the last save before it instead.")
-L.append("- The pictures show the map and the people that are always there; people that come and go "
-         "with the story are not drawn.")
+L.append("- The pictures are a plan of the map, drawn from the game data (not the game's own graphics): "
+         "light = floor, gray = blocked, green = grass or cave floor with wild Pokémon, blue = water, brown bar = ledge, orange = door or stairs, "
+         "dark = outside the map. Blue dots are the people that are always there (people that come and go "
+         "with the story are not drawn); the red arrow is the player and the way it faces.")
 L.append("")
 L.append("## Segments")
 L.append("")
