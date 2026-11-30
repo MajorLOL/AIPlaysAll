@@ -344,6 +344,18 @@ bool InstanceRegistry::rename(const QString& id, const QString& name) const{
     return write_object(folder(id) + "installation.json", made);
 }
 
+//  The folder of a removed installation is first given a name that is no
+//  installation (a "." is not in an id), then deleted. What is left of it
+//  (a file that was in use) goes the next time.
+static const char* const REMOVED_PREFIX = ".removed-";
+
+void InstanceRegistry::sweep_removed() const{
+    const QStringList found = QDir(root()).entryList(QStringList() << (QString(REMOVED_PREFIX) + "*"), QDir::Dirs | QDir::NoDotAndDotDot | QDir::Hidden);
+    for (const QString& name : found){
+        QDir(root() + name).removeRecursively();
+    }
+}
+
 bool InstanceRegistry::remove(const QString& id, qint64 now) const{
     if (!valid_instance_id(id) || id == MAIN_INSTANCE){
         return false;
@@ -351,16 +363,30 @@ bool InstanceRegistry::remove(const QString& id, qint64 now) const{
     if (read(id, now, false).running){
         return false;
     }
-    const QString where = folder(id);
+    const QString where = root() + id;
     if (!QDir(where).exists()){
         return false;
     }
-    try{
-        Filesystem::remove_all(Filesystem::Path(where.toStdString()));
-    }catch (const std::exception&){
+    sweep_removed();
+    //  Out of the list in one step. Windows does not rename a folder while a
+    //  file in it is open (the installation has not ended yet, or something
+    //  reads its log): then nothing of it is deleted, and it can be tried again.
+    //  (Deleting file by file left half an installation, and said nothing.)
+    const QString aside = root() + REMOVED_PREFIX + id + "-" + QString::number(now);
+    if (!QDir().rename(where, aside)){
+        global_logger_tagged().log(
+            "Installations: installation " + id.toStdString() + " could not be removed: a file in its folder is in use (" + where.toStdString() + ").",
+            COLOR_RED
+        );
         return false;
     }
-    return !QDir(where).exists();
+    if (!QDir(aside).removeRecursively()){
+        global_logger_tagged().log(
+            "Installations: installation " + id.toStdString() + " is removed; a part of its folder is deleted later (" + aside.toStdString() + ").",
+            COLOR_ORANGE
+        );
+    }
+    return true;
 }
 
 
@@ -923,6 +949,34 @@ int run_instances_checks(Logger& logger){
         check(registry.remove("3", NOW + 60000) && !QDir(registry.folder("3")).exists(), "one that does not run is, with its folder");
         check(!registry.remove("3", NOW + 60000), "and once");
         check(QDir(registry.folder("2")).exists(), "the others stay");
+
+        //  What is left of a removed one is not an installation, and goes later.
+        check(QDir().mkpath(registry.root() + ".removed-8-1/UserSettings"), "a folder that was removed is made");
+        bool listed = false;
+        for (const InstanceInfo& info : registry.list(NOW + 60000, false)){
+            listed = listed || info.id.startsWith(".");
+        }
+        check(!listed, "what is left of a removed installation is not in the list");
+        const QString made = registry.create(NOW + 60000);
+        check(!made.isEmpty() && made != "8" && valid_instance_id(made), "a new one is made next to it");
+        check(registry.remove(made, NOW + 120000) && !QDir(registry.folder(made)).exists(), "and removed");
+        check(!QDir(registry.root() + ".removed-8-1").exists(), "what was left is gone then too");
+#ifdef _WIN32
+        //  A file that is in use: nothing of the installation is lost.
+        {
+            const QString busy = registry.create(NOW + 130000);
+            check(!busy.isEmpty() && QDir().mkpath(registry.folder(busy) + "Logs"), "an installation with a log is made");
+            QFile log(registry.folder(busy) + "Logs/ClaudeGG.log");
+            check(log.open(QIODevice::WriteOnly), "its log is open");
+            log.write("log");
+            log.flush();
+            check(!registry.remove(busy, NOW + 200000), "an installation whose log is open is not removed");
+            check(QFile::exists(registry.folder(busy) + "installation.json") && QFile::exists(registry.folder(busy) + "Logs/ClaudeGG.log"),
+                "and nothing of it is deleted");
+            log.close();
+            check(registry.remove(busy, NOW + 200000) && !QDir(registry.folder(busy)).exists(), "when the log is closed it is removed");
+        }
+#endif
     }
 
     //  One installation runs once.
