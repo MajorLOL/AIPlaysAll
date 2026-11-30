@@ -379,6 +379,43 @@ AgentHost::~AgentHost(){
     }
 }
 
+namespace{
+//  Adds the time from its making to its end to a counter of AgentHost::take_timing().
+class SpentClock{
+public:
+    explicit SpentClock(AgentHost::Spent& spent)
+        : m_spent(spent)
+        , m_start(std::chrono::steady_clock::now())
+    {}
+    SpentClock(const SpentClock&) = delete;
+    SpentClock& operator=(const SpentClock&) = delete;
+    ~SpentClock(){
+        m_spent.us += std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - m_start).count();
+        m_spent.count++;
+    }
+private:
+    AgentHost::Spent& m_spent;
+    std::chrono::steady_clock::time_point m_start;
+};
+}
+
+QString AgentHost::take_timing(){
+    QStringList parts;
+    auto take = [&](Spent& spent, const char* name){
+        const long long us = spent.us.exchange(0);
+        const int count = spent.count.exchange(0);
+        if (count > 0){
+            parts << QString("%1 %2x %3 s").arg(name).arg(count).arg(us / 1e6, 0, 'f', 1);
+        }
+    };
+    take(m_spent_screen, "screenshots");
+    take(m_spent_text, "text");
+    take(m_spent_models, "models");
+    take(m_spent_touch, "touches");
+    take(m_spent_wait, "waits");
+    return parts.join(", ");
+}
+
 double AgentHost::monotonic(){
     return now_seconds();
 }
@@ -386,6 +423,7 @@ double AgentHost::monotonic(){
 //  A stopped program ends at the next wait: the steps of the bot (like gamebot.py, which the service ends with a
 //  signal) do not ask whether they should stop, so without this a step went on for half a minute after Stop.
 void AgentHost::sleep(double seconds){
+    SpentClock clock(m_spent_wait);
     const double end = now_seconds() + seconds;
     for (;;){
         if (stop()){
@@ -406,6 +444,7 @@ void AgentHost::log(const QString& text){
 }
 
 cv::Mat AgentHost::screenshot(){
+    SpentClock clock(m_spent_screen);
     QImage picture;
     QString error;
     if (!m_agent.screen(picture, &error)){
@@ -443,10 +482,12 @@ bool AgentHost::on_map(const cv::Mat& canvas){
 }
 
 Nav::Lines AgentHost::ocr_lines(const cv::Mat& img, int y0, std::optional<int> y1, double scale){
+    SpentClock clock(m_spent_text);
     return m_reader.lines(img, y0, y1, scale);
 }
 
 QString AgentHost::ocr_line(const cv::Mat& img, int lines){
+    SpentClock clock(m_spent_text);
     return m_reader.line(img, lines);
 }
 
@@ -497,18 +538,22 @@ double AgentHost::wall(){
 }
 
 void AgentHost::tap(int x, int y){
+    SpentClock clock(m_spent_touch);
     m_fingers->tap(x, y, 120);
 }
 
 void AgentHost::swipe(int x1, int y1, int x2, int y2, int ms){
+    SpentClock clock(m_spent_touch);
     m_fingers->swipes({Stroke{x1, y1, x2, y2, ms}});
 }
 
 void AgentHost::press(int x, int y, int ms){
+    SpentClock clock(m_spent_touch);
     m_fingers->tap(x, y, ms);
 }
 
 void AgentHost::swipes(const std::vector<Stroke>& strokes){
+    SpentClock clock(m_spent_touch);
     m_fingers->swipes(strokes);
 }
 
@@ -546,6 +591,7 @@ bool AgentHost::has_models(){
 }
 
 std::pair<QString, double> AgentHost::screen_class(const cv::Mat& img){
+    SpentClock clock(m_spent_models);
     std::lock_guard<std::mutex> lock(m_models_lock);
     Models::Models* models = models_locked();
     if (models == nullptr){
@@ -561,6 +607,7 @@ std::pair<QString, double> AgentHost::screen_class(const cv::Mat& img){
 }
 
 std::vector<Models::Detection> AgentHost::map_objects(const cv::Mat& img, double threshold, int top){
+    SpentClock clock(m_spent_models);
     std::lock_guard<std::mutex> lock(m_models_lock);
     Models::Models* models = models_locked();
     if (models == nullptr){
@@ -575,6 +622,7 @@ std::vector<Models::Detection> AgentHost::map_objects(const cv::Mat& img, double
 }
 
 std::vector<Models::Detection> AgentHost::buttons(const cv::Mat& img){
+    SpentClock clock(m_spent_models);
     std::lock_guard<std::mutex> lock(m_models_lock);
     Models::Models* models = models_locked();
     if (models == nullptr){
@@ -589,6 +637,7 @@ std::vector<Models::Detection> AgentHost::buttons(const cv::Mat& img){
 }
 
 std::vector<Models::Detection> AgentHost::encounter_objects(const cv::Mat& img){
+    SpentClock clock(m_spent_models);
     std::lock_guard<std::mutex> lock(m_models_lock);
     Models::Models* models = models_locked();
     if (models == nullptr){

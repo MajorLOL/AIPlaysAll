@@ -109,6 +109,8 @@ public:
     void timers();
     //  "(this run: 3 stops, 1 caught, 0 fled)".
     QString counts() const;
+    //  Where the time of the phone went since the last call (Phone::AgentHost::take_timing()).
+    QString take_timing(){ return m_phone.take_timing(); }
 
     //  ---- Loop::Host
     double monotonic() override{ return m_phone.monotonic(); }

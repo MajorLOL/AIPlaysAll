@@ -7,6 +7,7 @@
  *
  */
 
+#include <chrono>
 #include <cmath>
 #include <future>
 #include <stdexcept>
@@ -796,8 +797,12 @@ void run(PhoneBot& bot, const std::function<void()>& beat){
         PhoneBot& m_bot;
     } put_back(bot);
     const bool daily = bot.wanted("daily_cycle");
+    //  A step that takes long is told, with where its time went (the phone, the text, the models, the touches, the waits).
+    const double SLOW_STEP = 5.0;
     while (!bot.stop()){
         double wait = 0.0;
+        (void)bot.take_timing();
+        const auto step_start = std::chrono::steady_clock::now();
         try{
             if (!bot.screen_ok()){
                 //  A screen shape that the bot cannot play on: do not tap (main() of gamebot.py).  The display is adapted when that is possible, and
@@ -822,6 +827,13 @@ void run(PhoneBot& bot, const std::function<void()>& beat){
             }
             bot.log(QString("error: ") + QString::fromUtf8(e.what()));
             wait = STEP_ERROR_WAIT;
+        }
+        const double took = std::chrono::duration<double>(std::chrono::steady_clock::now() - step_start).count();
+        if (took >= SLOW_STEP){
+            const QString spent = bot.take_timing();
+            bot.log(QString("slow step: %1 s%2, then a pause of %3 s").arg(took, 0, 'f', 1)
+                .arg(spent.isEmpty() ? QString() : " (" + spent + ")")
+                .arg(wait, 0, 'f', 1));
         }
         if (beat){
             beat();
