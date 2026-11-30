@@ -9,7 +9,7 @@
  *      channels of Pokemon Automation's server that show what a program
  *      found. The webhooks are Pokemon Automation's own (Settings >
  *      Discord, GlobalSettings::DISCORD): every program that sends a
- *      notification already uses them. Claude GG adds its own messages:
+ *      notification already uses them. AIPlaysAll adds its own messages:
  *      the stream went live or ended, and each detour of the chat in
  *      Claude Plays. The panel has the steps to make a webhook and a test
  *      that says, for each one, whether Discord took the message.
@@ -49,9 +49,12 @@ namespace Discord{
 
 
 //  Pokemon Automation's Discord application: the status says "Playing
-//  Pokemon Automation" with it. Used while no application of your own is set.
+//  Pokemon Automation" with it. With its ID set, its pictures are used.
 extern const char* const PA_APPLICATION_ID;
-//  Claude GG's logo, for the status of an application of your own (Discord
+//  AIPlaysAll's own Discord application (made 30 November 2026): the status
+//  says "Playing AIPlaysAll". Used while no other ID is set.
+extern const char* const OWN_APPLICATION_ID;
+//  AIPlaysAll's logo, for the status of an application of your own (Discord
 //  takes an image address in place of an uploaded picture).
 extern const char* const LOGO_URL;
 
@@ -67,7 +70,7 @@ public:
     BooleanCheckBoxOption BUTTONS;
 };
 
-//  Claude GG's own messages to the channels.
+//  AIPlaysAll's own messages to the channels.
 class MessagesOption : public GroupOption{
 public:
     MessagesOption();
