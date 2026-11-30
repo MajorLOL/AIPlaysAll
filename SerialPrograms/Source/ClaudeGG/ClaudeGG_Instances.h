@@ -191,7 +191,8 @@ public:
     QString create(qint64 now) const;
 
     //  Deletes an installation's folder with everything in it (its settings, its
-    //  logs and pictures). Not installation 1, and not one that runs.
+    //  logs and pictures). Not installation 1, and not one that runs. False:
+    //  not removed, and nothing of it deleted (a file in it is in use).
     bool remove(const QString& id, qint64 now) const;
 
     //  Gives an installation a name of its own (into its installation.json; the
@@ -203,6 +204,9 @@ public:
     InstanceInfo read(const QString& id, qint64 now, bool with_picture) const;
 
 private:
+    //  Deletes what is left of installations that were removed.
+    void sweep_removed() const;
+
     QString m_scratch;
 };
 

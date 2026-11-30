@@ -150,6 +150,11 @@ public:
             return id;
         };
         request.instance_remove = [this](const QString& id){
+            //  It says it does not run (it was closed), but its process may
+            //  still be ending, with its log open: it is ended now.
+            if (!m_registry->read(id, QDateTime::currentMSecsSinceEpoch(), false).running){
+                end_closing(id);
+            }
             return m_registry->remove(id, QDateTime::currentMSecsSinceEpoch());
         };
         request.instance_rename = [this](const QString& id, const QString& name){
@@ -280,6 +285,19 @@ public:
         if (it != m_embedded.end()){
             it->second.closing.start();
         }
+    }
+
+    //  An installation that was asked to close and whose process is still
+    //  there: it is ended, and waited for (a moment).
+    void end_closing(const QString& id){
+        auto it = m_embedded.find(id);
+        if (it == m_embedded.end() || !running(id)){
+            return;
+        }
+        global_logger_tagged().log("Installations: installation " + id.toStdString() + " is removed while it ends: it is ended now.", COLOR_BLUE);
+        it->second.closing.invalidate();
+        it->second.process->kill();
+        it->second.process->waitForFinished(3000);
     }
 
     //  Every installation of this window is closed, then the ones that do not
