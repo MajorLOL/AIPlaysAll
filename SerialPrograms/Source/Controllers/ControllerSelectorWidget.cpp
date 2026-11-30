@@ -87,7 +87,7 @@ ControllerSelectorWidget::ControllerSelectorWidget(
         m_interface_list.emplace_back(ControllerInterface::SerialPABotBase2);
         m_interface_list.emplace_back(ControllerInterface::TcpSysbotBase);
 //        m_interface_list.emplace_back(ControllerInterface::UsbSysbotBase);
-        //  Claude GG: the emulator mGBA (experimental).
+        //  AIPlaysAll: the emulator mGBA (experimental).
         if (MgbaLink::lab_opt_in()){
             m_interface_list.emplace_back(ControllerInterface::MgbaLink);
         }

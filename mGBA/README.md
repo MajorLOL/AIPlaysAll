@@ -1,27 +1,27 @@
 # mGBA as a console (experimental)
 
-Claude GG can drive the Game Boy Advance emulator [mGBA](https://mgba.io/) the way it drives a
+AIPlaysAll can drive the Game Boy Advance emulator [mGBA](https://mgba.io/) the way it drives a
 Switch: the picture comes in as a video source, and the buttons go out as a controller. A small
 Lua script inside mGBA (`bridge.lua`) holds the emulator frame by frame, so every press lands on
 the frame the program meant. It makes it possible to try FireRed and LeafGreen programs and
 Claude Plays without a console, a capture card or a board.
 
 **Experimental.** The code comes from dayfine's fork of Pokémon Automation (MIT, see below), where
-it ran the FRLG AutoStory on mGBA. In Claude GG it is only compiled and checked by the unit tests
+it ran the FRLG AutoStory on mGBA. In AIPlaysAll it is only compiled and checked by the unit tests
 (a made-up bridge, no mGBA). It has not been run against mGBA here yet.
 
 ## What you need
 
 - mGBA 0.10.5 or later, the official build (it has the scripting).
-- Your own game. Claude GG does not include or download one.
+- Your own game. AIPlaysAll does not include or download one.
 
 ## Set up
 
 1. Start mGBA and load the game (File > Load ROM).
 2. Tools > Scripting, then File > Load script, and pick `bridge.lua` from this folder (in the
-   release: the folder `mGBA` next to `ClaudeGG.exe`). The scripting window prints
+   release: the folder `mGBA` next to `AIPlaysAll.exe`). The scripting window prints
    `[mgba-link] MgbaLink v1 ... listening on 127.0.0.1:47801` (or the next free port).
-3. In Claude GG, choose **mGBA Link** as the video input and **TCP: mGBA Link** as the controller,
+3. In AIPlaysAll, choose **mGBA Link** as the video input and **TCP: mGBA Link** as the controller,
    both with the address the script printed (`127.0.0.1:47801` by default).
 4. For the FireRed and LeafGreen programs: Settings of Pokémon FRLG, **Device: GBA Emulator (mGBA,
    experimental)**. The programs then skip the Switch's HOME menu and black border check.
@@ -36,11 +36,11 @@ the scripting window.
   as on a console.
 - **Buttons:** the Pro Controller's A, B, L, R, Plus (Start), Minus (Select) and D-pad, and the left
   stick as D-pad past half way. The other buttons do nothing.
-- **Clock:** Claude GG tells the emulator how far it may run (`GRANT`) about every 8 ms, two frames
-  ahead. If Claude GG is busy, the game waits instead of skipping frames. A press of 80 ms is 5
+- **Clock:** AIPlaysAll tells the emulator how far it may run (`GRANT`) about every 8 ms, two frames
+  ahead. If AIPlaysAll is busy, the game waits instead of skipping frames. A press of 80 ms is 5
   frames (one GBA frame is 16.74 ms).
 - The protocol is in [PROTOCOL.md](PROTOCOL.md).
-- To hide the entries, start Claude GG with the environment variable `PA_MGBA_LINK=0`.
+- To hide the entries, start AIPlaysAll with the environment variable `PA_MGBA_LINK=0`.
 
 ## Not yet
 
@@ -55,7 +55,7 @@ the scripting window.
 `NintendoSwitch/Controllers/MgbaLink` and `VideoSource_MgbaLink` are by dayfine (Di Fan), from
 [dayfine/Arduino-Source](https://github.com/dayfine/Arduino-Source) (branches `agents` and
 `lab/mgba-frlg`), under the MIT license. The idea also appears in his project
-[GamePilot](https://github.com/dayfine/GamePilot) (MIT). Claude GG changed: the entries show for
+[GamePilot](https://github.com/dayfine/GamePilot) (MIT). AIPlaysAll changed: the entries show for
 everyone instead of only in Developer mode, the unit tests use the newer server sockets of
 Pokémon Automation, and the paths in the comments.
 

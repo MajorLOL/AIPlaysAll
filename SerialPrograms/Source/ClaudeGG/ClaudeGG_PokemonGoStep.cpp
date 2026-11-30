@@ -1,6 +1,6 @@
-/*  Claude GG Pokemon GO Step (one step of the Pokémon GO bot: which screen is it, what is done with it)
+/*  AIPlaysAll Pokemon GO Step (one step of the Pokémon GO bot: which screen is it, what is done with it)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  */

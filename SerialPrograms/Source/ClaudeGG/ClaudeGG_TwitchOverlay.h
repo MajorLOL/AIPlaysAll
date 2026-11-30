@@ -1,6 +1,6 @@
-/*  Claude GG Twitch: the overlay for OBS
+/*  AIPlaysAll Twitch: the overlay for OBS
  *
- *  Part of Claude GG, which is based on Pokemon Automation
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  What a stream shows of the chat's part, without a plugin for OBS: the

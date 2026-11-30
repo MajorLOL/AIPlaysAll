@@ -1,12 +1,12 @@
-/*  Claude GG Logo
+/*  AIPlaysAll Logo
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  The program's mark: the handheld Switch of the intro, with its orange
  *  Joy-Cons and the chat bubble "GG" on its screen (the same picture as on the
  *  setup's last step: Resources/setup/switch-gg.png). The program's name,
- *  Claude GG, is set beside or under it where there is room for it (the About
+ *  AIPlaysAll, is set beside or under it where there is room for it (the About
  *  window, the README), in the typeface of the headings.
  *
  */

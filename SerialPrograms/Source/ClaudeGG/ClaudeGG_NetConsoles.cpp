@@ -1,4 +1,4 @@
-/*  Claude GG: the consoles over the network in the setup
+/*  AIPlaysAll: the consoles over the network in the setup
  *
  *  Part of ClaudeGG, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
@@ -88,7 +88,7 @@ bool check_wiiu(const QString& host, QString& message){
     }
     const QString hello = read_line(socket, WAIT_MS);
     if (!hello.startsWith("HELLO claudegg-wiiu-bridge")){
-        message = tr_ui("Something answers at %1, but it is not the bridge of Claude GG.").arg(host) + lines({
+        message = tr_ui("Something answers at %1, but it is not the bridge of AIPlaysAll.").arg(host) + lines({
             "Check the address: it is the Raspberry Pi with the Wi-Fi adapter for the Wii U.",
             "Start the bridge again with the command of step 3.",
         });

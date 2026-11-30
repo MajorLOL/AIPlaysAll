@@ -1,6 +1,6 @@
-/*  Claude GG Pokemon GO Bag (the item bag of the Pokémon GO bot: clean it up when it is full, and what to do when storage and bag are both full)
+/*  AIPlaysAll Pokemon GO Bag (the item bag of the Pokémon GO bot: clean it up when it is full, and what to do when storage and bag are both full)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  See ClaudeGG_PokemonGoBag.h.  Every number, every wait and every line of the log is that of Mobile/gamebot.py (and Mobile/bag_rules.py); the

@@ -1,6 +1,6 @@
-/*  Claude GG Phone Feed: the picture of the phone (Raspberry Pi) for OBS
+/*  AIPlaysAll Phone Feed: the picture of the phone (Raspberry Pi) for OBS
  *
- *  Part of Claude GG, which is based on Pokemon Automation
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  */
@@ -73,7 +73,7 @@ QString phone_host(){
 
 const QByteArray& phone_page(){
     static const QByteArray page = R"PAGE(<!doctype html>
-<html><head><meta charset="utf-8"><title>Claude GG: the phone</title>
+<html><head><meta charset="utf-8"><title>AIPlaysAll: the phone</title>
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:transparent;}
 #phone{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;visibility:hidden;transition:opacity .3s;}
@@ -83,7 +83,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:transparent;}
   padding:18px 26px;border-radius:14px;background:rgba(20,20,28,.85);color:#fff;text-align:center;
   font:600 26px "Segoe UI",Arial,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.5);}
 </style></head>
-<body><div id="hint">Claude GG</div><img id="phone" alt=""><div id="gone"></div>
+<body><div id="hint">AIPlaysAll</div><img id="phone" alt=""><div id="gone"></div>
 <script>
 (function(){
   var q = location.search || "";
@@ -109,7 +109,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:transparent;}
     }).catch(function(){
       lost = true;
       gone.style.display = "none";
-      hint.textContent = "Claude GG does not answer.";
+      hint.textContent = "AIPlaysAll does not answer.";
     });
   }
   start();
@@ -359,12 +359,12 @@ QString Server::status_text(bool* ok) const{
     }
     if (!m_video){
         if (phone_host().isEmpty()){
-            return tr_ui("No phone is set up in Claude GG (the Raspberry Pi in the setup).");
+            return tr_ui("No phone is set up in AIPlaysAll (the Raspberry Pi in the setup).");
         }
         return tr_ui("Waiting for the phone...");
     }
     if (m_host.isEmpty()){
-        return tr_ui("No phone is set up in Claude GG (the Raspberry Pi in the setup).");
+        return tr_ui("No phone is set up in AIPlaysAll (the Raspberry Pi in the setup).");
     }
     QByteArray jpeg;
     quint64 serial = 0;

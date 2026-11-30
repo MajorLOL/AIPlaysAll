@@ -1,6 +1,6 @@
-/*  Claude GG Pokemon GO Throw Check (the readers and the sums of the throw, held to the Python code)
+/*  AIPlaysAll Pokemon GO Throw Check (the readers and the sums of the throw, held to the Python code)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  The file of Mobile/tools/make_throw_golden.py holds, for the readers of the throw of gamebot.py, pictures (drawn on the canvas as

@@ -115,7 +115,7 @@ std::vector<HttpHeader> GitHubClient::headers(const char* accept) const{
         {"accept", accept},
         {"x-github-api-version", "2022-11-28"},
         //  GitHub refuses requests without one.
-        {"user-agent", "ClaudeGG"},
+        {"user-agent", "AIPlaysAll"},
     };
     const QString token = m_token ? m_token().trimmed() : QString();
     if (!token.isEmpty()){
@@ -166,7 +166,7 @@ void GitHubClient::file(const Repository& repository, const QString& commit, con
     raw.url = QUrl(
         QString::fromLatin1(RAW_HOST) + "/" + repository.slug() + "/" + commit + "/" + encode_path(path)
     );
-    raw.headers = {{"user-agent", "ClaudeGG"}};
+    raw.headers = {{"user-agent", "AIPlaysAll"}};
     raw.follow_redirects = true;
     if (!has_token()){
         send(raw, false, std::move(done));
@@ -221,7 +221,7 @@ void GitHubClient::job_log(const Repository& repository, qint64 job, Done done){
             if (response.status >= 300 && response.status < 400 && !location.isEmpty()){
                 HttpRequest log;
                 log.url = QUrl(QString::fromUtf8(location));
-                log.headers = {{"user-agent", "ClaudeGG"}};
+                log.headers = {{"user-agent", "AIPlaysAll"}};
                 log.follow_redirects = true;
                 log.idle_timeout_ms = 60000;
                 send(log, false, done);

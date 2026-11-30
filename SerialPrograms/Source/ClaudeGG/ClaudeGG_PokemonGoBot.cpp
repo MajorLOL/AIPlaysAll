@@ -1,6 +1,6 @@
-/*  Claude GG Pokemon GO Bot (Claude GG itself plays Pokémon GO on the phone of the Pi: the steps of the bot over the agent)
+/*  AIPlaysAll Pokemon GO Bot (AIPlaysAll itself plays Pokémon GO on the phone of the Pi: the steps of the bot over the agent)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  See ClaudeGG_PokemonGoBot.h.
@@ -388,7 +388,7 @@ Start::AutoBattle PhoneBot::auto_battle(const QString& package, const Daily::Bea
 bool PhoneBot::teams_due(const QString&){
     if (!m_told_teams && wanted("teams_weekly")){
         m_told_teams = true;
-        log("teams: keeping the teams up to date is not in Claude GG yet (the Python bot on the Pi does it)");
+        log("teams: keeping the teams up to date is not in AIPlaysAll yet (the Python bot on the Pi does it)");
     }
     return false;
 }
