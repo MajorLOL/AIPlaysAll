@@ -17,6 +17,10 @@
  *      of OBS and shows how it goes (live, and for how long).
  *    - "Add the overlay to OBS": a Browser source with the overlay of the
  *      Twitch stream (ClaudeGG_TwitchOverlay.h) in the scene that is shown.
+ *    - "Add the phone to OBS", and Start stream by itself: a Browser source
+ *      with the picture of the phone on the Raspberry Pi (ClaudeGG_PhoneFeed.h)
+ *      as big as the scene, under the overlay. Start stream adds it only when
+ *      a phone is set up and the scene shows no capture card.
  *    - ObsOption: what the panel "OBS" sets (kept in ClaudeGG-OBS.json in the
  *      settings folder).
  *    - make_obs_panel(), make_twitch_panel(): the panels behind the buttons
@@ -68,6 +72,8 @@ public:
     BooleanCheckBoxOption OPEN_OBS;
     StringOption OBS_PATH;
     BooleanCheckBoxOption ASK_BEFORE_STOP;
+    BooleanCheckBoxOption PHONE_IN_OBS;
+    SimpleIntegerOption<uint16_t> PHONE_PORT;
 };
 //  The one of the program, read from its file at the first call.
 ObsOption& obs_settings();
@@ -139,6 +145,14 @@ public:
     //  (English), once.
     void add_browser_source(const QString& url, int width, int height, std::function<void(bool ok, const QString& text)> done);
 
+    //  A Browser source "Claude GG phone" with the picture of the phone, as big
+    //  as the scene that is shown, under the overlay when the scene has it. A
+    //  scene that has it already keeps it where it is (its address is set
+    //  again). "automatic" (Start stream): nothing is added without a phone,
+    //  or to a scene with a capture card. "done" gets a line for the user
+    //  (translated), once; "added": the source was made or put in the scene.
+    void add_phone_source(bool automatic, std::function<void(bool ok, bool added, const QString& text)> done);
+
     //  Opens OBS (the path of the panel). False: it is not there.
     bool open_obs();
 
@@ -190,6 +204,13 @@ private:
 
 //  The program's connection (made at the first call, on the window's thread).
 Connection& obs();
+
+//  Serves the picture of the phone (PhoneFeed::server()) as the panel OBS
+//  says: for this computer, or for the home network when OBS is on another
+//  one. False: it cannot, and "error" says why (English).
+bool ensure_phone_feed(QString& error);
+//  The address of the picture of the phone for OBS. Empty: none can be given.
+QString phone_url();
 
 
 //  The panels behind the buttons "OBS" and "Twitch" of the top bar. The
