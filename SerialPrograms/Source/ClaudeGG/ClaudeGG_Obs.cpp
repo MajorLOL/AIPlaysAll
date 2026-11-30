@@ -437,14 +437,14 @@ QSize canvas_of(bool got, const QJsonObject& video){
     return QSize(width > 0 ? width : 1920, height > 0 ? height : 1080);
 }
 
-//  A Window or Game Capture of Claude GG's own window ("window" is
-//  "title:class:file" in OBS on Windows).
+//  A Window or Game Capture of the program's own window ("window" is
+//  "title:class:file" in OBS on Windows), by its name now or an old one.
 bool is_own_window_capture(const QString& kind, const QJsonObject& settings){
     if (kind != "window_capture" && kind != "game_capture"){
         return false;
     }
     const QString window = settings.value("window").toString().toLower();
-    return window.endsWith(":claudegg.exe") || window.endsWith(":serialprograms.exe");
+    return window.endsWith(":aiplaysall.exe") || window.endsWith(":claudegg.exe") || window.endsWith(":serialprograms.exe");
 }
 }
 
@@ -517,9 +517,10 @@ int run_obs_self_check(QString& log){
         check(debug.lines().empty() && debug.version() != version, "the tab Debug is cleared");
     }
     check(is_own_window_capture("window_capture", QJsonObject{{"window", "Claude GG [Profile: x]:Qt6110QWindowIcon:ClaudeGG.exe"}}) &&
+        is_own_window_capture("game_capture", QJsonObject{{"window", "AIPlaysAll:Qt6110QWindowIcon:AIPlaysAll.exe"}}) &&
         !is_own_window_capture("window_capture", QJsonObject{{"window", "OBS:Qt6QWindowIcon:obs64.exe"}}) &&
         !is_own_window_capture("browser_source", QJsonObject{{"window", "x:y:ClaudeGG.exe"}}),
-        "an old Window Capture of Claude GG is found, and nothing else");
+        "a Window Capture of the program (also of its old names) is found, and nothing else");
     check(canvas_of(true, QJsonObject{{"baseWidth", 1280}, {"baseHeight", 720}}) == QSize(1280, 720) && canvas_of(false, QJsonObject()) == QSize(1920, 1080),
         "the canvas of OBS for the phone");
     //  The picture of the phone for OBS.
@@ -1323,7 +1324,7 @@ void Connection::add_phone_source(bool automatic, std::function<void(bool ok, bo
             }
             if (has_phone){
                 //  By hand: it fills the scene again, in the middle, and an
-                //  old Window Capture of Claude GG is hidden.
+                //  old Window Capture of the program is hidden.
                 ask("GetVideoSettings", QJsonObject(), [this, settings, scene, phone_id, done](bool got, const QString&, const QJsonObject& video) mutable{
                     const QSize canvas = canvas_of(got, video);
                     settings["width"] = canvas.width();
@@ -1336,7 +1337,7 @@ void Connection::add_phone_source(bool automatic, std::function<void(bool ok, bo
                     hide_own_window_captures(scene, [scene, done](const QStringList& hidden){
                         QString text = tr_ui("The phone is in the scene \"%1\" already: it fills the scene again.").arg(scene);
                         for (const QString& name : hidden){
-                            text += "\n" + tr_ui("Hid \"%1\", a Window Capture of Claude GG: the phone comes straight from Claude GG now.").arg(name);
+                            text += "\n" + tr_ui("Hid \"%1\", a Window Capture of AIPlaysAll: the phone comes straight from AIPlaysAll now.").arg(name);
                         }
                         done(true, false, text);
                     });
@@ -1371,7 +1372,7 @@ void Connection::add_phone_source(bool automatic, std::function<void(bool ok, bo
                     hide_own_window_captures(scene, [scene, done](const QStringList& hidden){
                         QString text = tr_ui("Added the phone to the scene \"%1\" of OBS.").arg(scene);
                         for (const QString& name : hidden){
-                            text += "\n" + tr_ui("Hid \"%1\", a Window Capture of Claude GG: the phone comes straight from Claude GG now.").arg(name);
+                            text += "\n" + tr_ui("Hid \"%1\", a Window Capture of AIPlaysAll: the phone comes straight from AIPlaysAll now.").arg(name);
                         }
                         done(true, true, text);
                     });
@@ -1917,7 +1918,7 @@ void Connection::prepare_finish(const std::shared_ptr<PrepareJob>& job){
                 return;
             }
             for (const QString& name : hidden){
-                job->line(tr_ui("Hid \"%1\", a Window Capture of Claude GG: the phone comes straight from Claude GG now.").arg(name));
+                job->line(tr_ui("Hid \"%1\", a Window Capture of AIPlaysAll: the phone comes straight from AIPlaysAll now.").arg(name));
             }
             prepare_show(job);
         });

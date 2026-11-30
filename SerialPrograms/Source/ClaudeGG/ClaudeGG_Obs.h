@@ -195,7 +195,7 @@ public:
     //  as the scene that is shown, under the overlay when the scene has it. A
     //  scene that has it already keeps it where it is with Start stream (its
     //  address is set again); by hand it fills the scene again. A Window
-    //  Capture of Claude GG in the scene is hidden. "automatic" (Start stream): nothing is added without a phone,
+    //  Capture of AIPlaysAll in the scene is hidden. "automatic" (Start stream): nothing is added without a phone,
     //  or to a scene with a capture card. "done" gets a line for the user
     //  (translated), once; "added": the source was made or put in the scene.
     void add_phone_source(bool automatic, std::function<void(bool ok, bool added, const QString& text)> done);
@@ -213,8 +213,8 @@ public:
 private:
     //  The scene item "id" of "scene" as big as the canvas, in the middle.
     void fit_to_canvas(const QString& scene, int id, const QSize& canvas);
-    //  Hides the Window and Game Captures of Claude GG's own window in
-    //  "scene" (the phone and the capture card come straight from Claude GG).
+    //  Hides the Window and Game Captures of AIPlaysAll's own window in
+    //  "scene" (the phone and the capture card come straight from AIPlaysAll).
     void hide_own_window_captures(const QString& scene, std::function<void(const QStringList& hidden)> done);
 
     void connect_now();
