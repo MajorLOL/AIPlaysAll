@@ -23,6 +23,13 @@
  *      a phone is set up and the scene shows no capture card. Its sound goes
  *      through OBS ("Control audio via OBS"). When its picture is gone while
  *      live, the top bar and the tab Debug say so.
+ *    - "Prepare everything": one click makes a scene "Claude GG" with the
+ *      picture of the game (the capture card, or the phone), the overlay on
+ *      top and, when wanted, the chat of the Twitch channel beside it, each
+ *      scaled to the canvas of OBS (scene_layout()), and shows that scene.
+ *      Sources of Claude GG that are there already are used again, so a
+ *      second click puts everything back in its place; a capture card that
+ *      OBS has already (in a scene of the user) is used, not opened twice.
  *    - ObsOption: what the panel "OBS" sets (kept in ClaudeGG-OBS.json in the
  *      settings folder).
  *    - make_obs_panel(), make_twitch_panel(): the panels behind the buttons
@@ -39,13 +46,17 @@
 #include <stdint.h>
 #include <functional>
 #include <map>
+#include <memory>
 #include <QByteArray>
 #include <QJsonObject>
 #include <QObject>
 #include <QString>
+#include <QStringList>
 #include <QTcpSocket>
 #include <QTimer>
+#include <QRect>
 #include "Common/Cpp/Options/BooleanCheckBoxOption.h"
+#include "Common/Cpp/Options/EnumDropdownOption.h"
 #include "Common/Cpp/Options/GroupOption.h"
 #include "Common/Cpp/Options/SimpleIntegerOption.h"
 #include "Common/Cpp/Options/StaticTextOption.h"
@@ -62,6 +73,29 @@ namespace Obs{
 constexpr uint16_t OBS_PORT_DEFAULT = 4455;
 
 
+//  The picture of the game in the scene of "Prepare everything".
+enum class ScenePicture{
+    AUTOMATIC,      //  The capture card when OBS sees one, else the phone when one is set up.
+    CAPTURE_CARD,
+    PHONE,
+    NOTHING,
+};
+
+//  Where "Prepare everything" puts each source on a canvas of "width" x
+//  "height": the game on the left (all of it without the chat), the chat as
+//  a column on the right, the overlay in the top right corner of the game.
+struct SceneLayout{
+    QRect game;
+    QRect chat;         //  Empty without the chat.
+    QRect overlay;
+};
+SceneLayout scene_layout(int width, int height, bool chat);
+
+//  The address of the chat of a Twitch channel for a Browser source (dark).
+//  Empty without a channel.
+QString chat_url(const QString& channel);
+
+
 //  What the panel "OBS" sets.
 class ObsOption : public GroupOption{
 public:
@@ -76,6 +110,10 @@ public:
     BooleanCheckBoxOption ASK_BEFORE_STOP;
     BooleanCheckBoxOption PHONE_IN_OBS;
     SimpleIntegerOption<uint16_t> PHONE_PORT;
+    StringOption SCENE_NAME;
+    EnumDropdownOption<ScenePicture> SCENE_PICTURE;
+    StringOption CAPTURE_DEVICE;
+    BooleanCheckBoxOption SCENE_CHAT;
 };
 //  The one of the program, read from its file at the first call.
 ObsOption& obs_settings();
@@ -127,6 +165,9 @@ QString state_text(State state);
 QString duration_text(int64_t ms);
 
 
+//  What "Prepare everything" has done so far (ClaudeGG_Obs.cpp).
+struct PrepareJob;
+
 //  The connection. One for the program, on the window's thread (obs()).
 class Connection : public QObject{
 public:
@@ -158,6 +199,13 @@ public:
     //  (translated), once; "added": the source was made or put in the scene.
     void add_phone_source(bool automatic, std::function<void(bool ok, bool added, const QString& text)> done);
 
+    //  "Prepare everything": the scene of the panel's SCENE_NAME with the
+    //  game, the overlay and (SCENE_CHAT) the chat, laid out by scene_layout()
+    //  on OBS's canvas, then shown (not while live: that is left to the user).
+    //  "done" gets the lines of what was done, for the user (translated),
+    //  once, also when OBS stops answering.
+    void prepare_scene(std::function<void(bool ok, const QStringList& lines)> done);
+
     //  Opens OBS (the path of the panel). False: it is not there.
     bool open_obs();
 
@@ -172,6 +220,8 @@ private:
     void send_frame(int opcode, const QByteArray& payload);
     void send_json(int op, const QJsonObject& data);
     QString request(const QString& type, const QJsonObject& data = QJsonObject());
+    //  A request and what to do with its answer.
+    void ask(const QString& type, const QJsonObject& data, std::function<void(bool ok, const QString& comment, const QJsonObject& data)> then);
     void poll();
     void set_state(State state);
     void drop(State state);
@@ -179,6 +229,24 @@ private:
     void on_stuck();
     //  A line for the tab Debug.
     void note(const QString& text, bool problem = false);
+
+    //  The steps of prepare_scene(), in this order.
+    bool prepare_alive(const std::shared_ptr<PrepareJob>& job);
+    void prepare_end(const std::shared_ptr<PrepareJob>& job);
+    void prepare_game(const std::shared_ptr<PrepareJob>& job);
+    void prepare_capture_look(const std::shared_ptr<PrepareJob>& job, std::shared_ptr<QStringList> inputs, int index);
+    void prepare_capture_create(const std::shared_ptr<PrepareJob>& job);
+    void prepare_capture_device(const std::shared_ptr<PrepareJob>& job, bool created);
+    void prepare_capture_use(const std::shared_ptr<PrepareJob>& job, const QString& input, const QString& device);
+    void prepare_phone(const std::shared_ptr<PrepareJob>& job);
+    void prepare_overlay(const std::shared_ptr<PrepareJob>& job);
+    void prepare_chat(const std::shared_ptr<PrepareJob>& job);
+    void prepare_finish(const std::shared_ptr<PrepareJob>& job);
+    //  Puts the source "name" in the scene of the job (when it is not there),
+    //  shown, scaled into "rect".
+    void place_source(const std::shared_ptr<PrepareJob>& job, const QString& name, const QRect& rect, std::function<void(bool ok, const QString& why)> then);
+    //  A Browser source "name" with "settings" (made, or set again), placed.
+    void browser_source(const std::shared_ptr<PrepareJob>& job, const QString& name, const QJsonObject& settings, const QRect& rect, std::function<void(bool ok, const QString& why)> then);
 
 private:
     QTcpSocket m_socket;
