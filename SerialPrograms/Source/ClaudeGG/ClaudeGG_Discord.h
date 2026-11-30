@@ -1,0 +1,160 @@
+/*  ClaudeGG Discord
+ *
+ *  Part of ClaudeGG, which is based on Pokemon Automation
+ *  (https://github.com/PokemonAutomation/).
+ *
+ *  Discord, from the button with Discord's logo in the top bar:
+ *
+ *    - Messages to the channels of a Discord server (webhooks), like the
+ *      channels of Pokemon Automation's server that show what a program
+ *      found. The webhooks are Pokemon Automation's own (Settings >
+ *      Discord, GlobalSettings::DISCORD): every program that sends a
+ *      notification already uses them. Claude GG adds its own messages:
+ *      the stream went live or ended, and each detour of the chat in
+ *      Claude Plays. The panel has the steps to make a webhook and a test
+ *      that says, for each one, whether Discord took the message.
+ *
+ *    - The status under your name in Discord (Rich Presence): the program
+ *      that runs, how it goes, its counters (the shinies too) and the
+ *      stream. Without the Discord Social SDK: the Discord app on this
+ *      computer is reached through its local connection (a named pipe,
+ *      "discord-ipc-0", the one every game uses), so nothing has to be
+ *      downloaded or built in for it. Off until it is switched on.
+ *
+ *  Experimental: the frames, the status and the messages are checked by
+ *  run_discord_self_check(); nothing has run against a real Discord yet.
+ *
+ */
+
+#ifndef PokemonAutomation_ClaudeGG_Discord_H
+#define PokemonAutomation_ClaudeGG_Discord_H
+
+#include <stdint.h>
+#include <string>
+#include <utility>
+#include <vector>
+#include <QByteArray>
+#include <QJsonObject>
+#include <QString>
+#include "Common/Cpp/Options/BooleanCheckBoxOption.h"
+#include "Common/Cpp/Options/GroupOption.h"
+#include "Common/Cpp/Options/StaticTextOption.h"
+#include "Common/Cpp/Options/StringOption.h"
+
+class QWidget;
+
+namespace PokemonAutomation{
+namespace ClaudeGG{
+namespace Discord{
+
+
+//  Pokemon Automation's Discord application: the status says "Playing
+//  Pokemon Automation" with it. Used while no application of your own is set.
+extern const char* const PA_APPLICATION_ID;
+//  Claude GG's logo, for the status of an application of your own (Discord
+//  takes an image address in place of an uploaded picture).
+extern const char* const LOGO_URL;
+
+
+//  The status under your name.
+class PresenceOption : public GroupOption{
+public:
+    PresenceOption();
+
+    BooleanCheckBoxOption ON;
+    StringOption APPLICATION_ID;
+    BooleanCheckBoxOption STATS;
+    BooleanCheckBoxOption BUTTONS;
+};
+
+//  Claude GG's own messages to the channels.
+class MessagesOption : public GroupOption{
+public:
+    MessagesOption();
+
+    StaticTextOption TEXT;
+    BooleanCheckBoxOption STREAM;
+    BooleanCheckBoxOption DETOURS;
+};
+
+class DiscordOption : public GroupOption{
+public:
+    DiscordOption();
+
+    PresenceOption PRESENCE;
+    MessagesOption MESSAGES;
+};
+//  The one of the program, read from ClaudeGG-Discord.json in the settings
+//  folder at the first call.
+DiscordOption& discord_settings();
+void save_discord_settings();
+
+
+//  ---- The local connection to the Discord app (pure parts, for the test)
+
+//  A frame: the opcode and the length (both 32-bit, little-endian), then
+//  the JSON.
+enum class Op : uint32_t{
+    HANDSHAKE   = 0,
+    FRAME       = 1,
+    CLOSE       = 2,
+    PING        = 3,
+    PONG        = 4,
+};
+QByteArray ipc_frame(Op op, const QByteArray& json);
+//  Reads one frame from the start of "buffer". False while it is not whole
+//  (or a length that cannot be right: "broken" is set then).
+bool read_ipc_frame(const QByteArray& buffer, Op& op, QByteArray& json, int& used, bool& broken);
+
+//  What the status is made from.
+struct PresenceInput{
+    QString program;            //  empty: no program is open
+    bool running = false;
+    bool stopping = false;
+    QString stats;              //  the program's counters, in a line
+    int64_t since = 0;          //  seconds since 1970: started, or 0
+    bool live = false;          //  the stream of OBS is live
+    QString channel;            //  the Twitch channel, for the button
+    bool pa_application = true; //  Pokemon Automation's application: its pictures
+    bool stats_on = true;
+    bool buttons_on = true;
+};
+//  The "activity" of SET_ACTIVITY (in English: Discord shows it to others).
+QJsonObject presence_activity(const PresenceInput& input);
+
+
+//  ---- The messages
+
+//  A message to every webhook that has one of "tags" (and Notifs), with the
+//  line "Powered By" at the end, as the programs' notifications have.
+void send_message(
+    const std::string& title, uint32_t color,
+    const std::vector<std::pair<std::string, std::string>>& fields,
+    const std::vector<std::string>& tags, bool ping = false
+);
+
+//  A detour of the chat ended (ClaudeGG_TwitchStream.cpp, Stream::record()).
+//  From any thread.
+void detour_done(
+    const std::string& game, const std::string& idea, const std::string& by, size_t votes,
+    bool reached, bool timed_out, bool stopped, int64_t used_ms
+);
+
+
+//  ---- The program
+
+//  Starts the status and the watch on the stream (once; on the window's
+//  thread). Does nothing in a run of the tests.
+void start();
+
+//  The panel behind the button in the top bar: Channels, Status, Debug.
+QWidget* make_discord_panel(QWidget* parent);
+
+//  The frames, the status and the message, checked. Returns the failures.
+int run_discord_self_check(QString& log);
+
+
+}
+}
+}
+#endif

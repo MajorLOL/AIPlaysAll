@@ -14,6 +14,7 @@ Part of the [Claude GG roadmap](../../ROADMAP.md).
 - A search in the Output window, with a filter for warnings and errors, and in the settings pages (Ctrl+F).
 - Pictures of the screen made without `QVideoFrame::toImage()`, which made the memory grow on some computers: [VideoFrameConversion.h](../../SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/VideoFrameConversion.h). Not measured on a console: whether a long hunt with the stream history on now stays flat.
 - The FRLG hunts for a shiny save a clip of the last seconds when they find one and can send it. Not tried on a console.
+- Discord (30 November 2026, experimental: not tried against a real Discord yet): the logo in the top bar opens a panel with the webhooks of Pokémon Automation (messages to the channels of a server, with the steps and a test that says per webhook what Discord answered), Claude GG's own messages (the stream went live or ended, each detour of the chat in Claude Plays), and the status under your name (Rich Presence) through the Discord app's local pipe, without the Discord Social SDK.
 - The AutoStory says at the end of a run where its time went: the segments, the goes that did not come through and the longest chapters.
 - Pokémon Automation's `main` merged in, with gamepad support (`PA_SDL`, on in the builds).
 - 21 bug fixes from a review of the whole code, of Pokémon Automation's open issues and of what goes wrong in other controller programs: [FIXES.md](../../SerialPrograms/Source/ClaudeGG/FIXES.md).

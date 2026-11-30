@@ -1553,6 +1553,8 @@ file(GLOB LIBRARY_SOURCES
     Source/ClaudeGG/ClaudeGG_StreamSteps.cpp
     Source/ClaudeGG/ClaudeGG_ConsoleGuide.cpp
     Source/ClaudeGG/ClaudeGG_ConsoleGuide.h
+    Source/ClaudeGG/ClaudeGG_Discord.cpp
+    Source/ClaudeGG/ClaudeGG_Discord.h
     Source/ClaudeGG/ClaudeGG_Home.cpp
     Source/ClaudeGG/ClaudeGG_Home.h
     Source/ClaudeGG/ClaudeGG_Intro.cpp
