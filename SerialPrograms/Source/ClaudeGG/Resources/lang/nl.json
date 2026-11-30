@@ -3169,5 +3169,7 @@
  "Set up OBS": "OBS instellen",
  "OBS sends the picture to Twitch: click the OBS logo in the top bar and follow its steps.": "OBS stuurt het beeld naar Twitch: klik op het OBS-logo in de bovenbalk en volg de stappen daar.",
  "Turn on \"Twitch stream\" in a program": "\"Twitch stream\" aanzetten in een programma",
- "A program with an auto play (the AutoStory of FireRed and LeafGreen) has the option <b>Twitch stream</b>. While it runs with that option on, the chat votes on detours. The rest of the stream is set in the tab Settings.": "Een programma dat zelf speelt (de AutoStory van FireRed en LeafGreen) heeft de optie <b>Twitch stream</b>. Terwijl het draait met die optie aan, stemt de chat over omwegen. De rest van de stream stel je in op het tabblad Instellingen."
+ "A program with an auto play (the AutoStory of FireRed and LeafGreen) has the option <b>Twitch stream</b>. While it runs with that option on, the chat votes on detours. The rest of the stream is set in the tab Settings.": "Een programma dat zelf speelt (de AutoStory van FireRed en LeafGreen) heeft de optie <b>Twitch stream</b>. Terwijl het draait met die optie aan, stemt de chat over omwegen. De rest van de stream stel je in op het tabblad Instellingen.",
+ "Connected to OBS.": "Verbonden met OBS.",
+ "Connected to OBS %1.": "Verbonden met OBS %1."
 }
