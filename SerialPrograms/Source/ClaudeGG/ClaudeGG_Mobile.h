@@ -242,6 +242,9 @@ public:
     bool latest(QImage& picture, quint64* serial = nullptr, double* when = nullptr) const;
     //  Waits up to "msec" milliseconds for a picture newer than "after". False: none came.
     bool wait_newer(QImage& picture, quint64 after, int msec, quint64* serial = nullptr, double* when = nullptr) const;
+    //  The newest picture as the agent sent it (JPEG bytes), for passing it on
+    //  without making it again (the phone in OBS, ClaudeGG_PhoneFeed). False: none yet.
+    bool latest_jpeg(QByteArray& jpeg, quint64* serial = nullptr) const;
     //  What went wrong the last time, in plain words; empty when the stream is fine.
     QString error() const;
 
@@ -259,6 +262,7 @@ private:
     mutable std::mutex m_lock;
     mutable std::condition_variable m_changed;
     QImage m_picture;
+    QByteArray m_jpeg;
     quint64 m_serial = 0;
     double m_time = 0;
     QString m_error;

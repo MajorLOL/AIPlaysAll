@@ -3064,6 +3064,7 @@
  "logged in.": "angemeldet.",
  "something answers at %1.": "etwas antwortet auf %1.",
  "the token is of the account %1 (scopes: %2).": "das Token gehört dem Konto %1 (Scopes: %2).",
+<<<<<<< HEAD
  "The chat is in followers-only mode (%1 minutes): a viewer who just followed cannot vote at first.": "Der Chat ist im Follower-Modus (%1 Minuten): Wer gerade erst folgt, kann zunächst nicht abstimmen.",
  "The chat is in emote-only mode: nobody can vote with !1 or propose with !detour. Turn it off.": "Der Chat ist im Emote-Modus: Niemand kann mit !1 abstimmen oder mit !detour etwas vorschlagen. Schalte ihn aus.",
  "The chat is in subscribers-only mode: only subscribers can vote.": "Der Chat ist im Abonnenten-Modus: Nur Abonnenten können abstimmen.",
@@ -3074,4 +3075,29 @@
  "Start the chat test": "Chattest starten",
  "Stop the chat test": "Chattest beenden",
  "The chat test runs: %1 s left.": "Der Chattest läuft: noch %1 s."
+=======
+ "<b>Phone in OBS:</b><br>Start stream puts the picture of the phone on the Raspberry Pi in the scene, when a phone is set up and the scene shows no capture card.": "<b>Handy in OBS:</b><br>Start stream legt das Bild des Handys am Raspberry Pi in die Szene, wenn ein Handy eingerichtet ist und die Szene keine Capture Card zeigt.",
+ "<b>Port of the picture of the phone:</b>": "<b>Port des Handybildes:</b>",
+ "The phone (Raspberry Pi) in OBS": "Das Handy (Raspberry Pi) in OBS",
+ "A phone has no capture card: Claude GG passes the picture of the Raspberry Pi on to OBS as a Browser source, as big as the scene and under the overlay. No Window Capture: the window of Claude GG may be covered. Start stream does this by itself (see Phone in OBS below). The phone gives no sound.": "Ein Handy hat keine Capture Card: Claude GG gibt das Bild des Raspberry Pi als Browserquelle an OBS weiter, so groß wie die Szene und unter dem Overlay. Keine Fensteraufnahme: das Fenster von Claude GG darf verdeckt sein. Start stream macht das von selbst (siehe Handy in OBS unten). Das Handy liefert keinen Ton.",
+ "Add the phone to OBS": "Handy zu OBS hinzufügen",
+ "Open in the browser": "Im Browser öffnen",
+ "The picture of the phone cannot be served: %1": "Das Handybild kann nicht bereitgestellt werden: %1",
+ "OBS is on another computer, and this computer has no address in its network (or no phone is set up).": "OBS läuft auf einem anderen Computer, und dieser Computer hat keine Adresse in dessen Netzwerk (oder es ist kein Handy eingerichtet).",
+ "Not served yet: Add the phone to OBS, or Start stream, starts it.": "Noch nicht bereitgestellt: Handy zu OBS hinzufügen oder Start stream startet es.",
+ "Nobody looks at the phone now.": "Gerade schaut niemand auf das Handy.",
+ "OBS looks at the phone (%1): %2": "OBS schaut auf das Handy (%1): %2",
+ "Not connected to OBS.": "Nicht mit OBS verbunden.",
+ "No phone is set up: the phone is not put in OBS.": "Es ist kein Handy eingerichtet: das Handy wird nicht in OBS gelegt.",
+ "OBS did not say which scene is shown: %1": "OBS hat nicht gesagt, welche Szene gezeigt wird: %1",
+ "OBS did not say what the scene \"%1\" shows: %2": "OBS hat nicht gesagt, was die Szene \"%1\" zeigt: %2",
+ "The phone is in the scene \"%1\" already.": "Das Handy ist schon in der Szene \"%1\".",
+ "The scene \"%1\" shows a capture card: the phone is not put in it.": "Die Szene \"%1\" zeigt eine Capture Card: das Handy wird nicht hineingelegt.",
+ "Added the phone to the scene \"%1\" of OBS.": "Das Handy wurde zur Szene \"%1\" von OBS hinzugefügt.",
+ "OBS did not add the phone: %1": "OBS hat das Handy nicht hinzugefügt: %1",
+ "No phone is set up in Claude GG (the Raspberry Pi in the setup).": "In Claude GG ist kein Handy eingerichtet (der Raspberry Pi im Setup).",
+ "Waiting for the phone...": "Warte auf das Handy...",
+ "Waiting for the phone: %1": "Warte auf das Handy: %1",
+ "The phone is shown.": "Das Handy wird gezeigt."
+>>>>>>> origin/main
 }
