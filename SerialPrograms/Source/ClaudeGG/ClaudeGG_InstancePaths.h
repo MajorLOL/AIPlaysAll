@@ -1,6 +1,6 @@
-/*  Claude GG Installation Paths
+/*  AIPlaysAll Installation Paths
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  Which installation a process is and where its data is: the part of

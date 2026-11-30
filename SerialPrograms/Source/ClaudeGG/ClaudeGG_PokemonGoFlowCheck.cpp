@@ -1,6 +1,6 @@
-/*  Claude GG Pokemon GO Flow Check (the walk around a fight played on the stories of the Python one)
+/*  AIPlaysAll Pokemon GO Flow Check (the walk around a fight played on the stories of the Python one)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  The file of Mobile/tools/make_flow_golden.py holds stories of the walk of gamebot.py (battle_open_menu(), _battle_to_map()

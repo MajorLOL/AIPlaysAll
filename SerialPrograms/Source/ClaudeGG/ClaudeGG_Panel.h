@@ -3,7 +3,7 @@
  *  Part of ClaudeGG, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  Claude GG is one program in one window. What used to open as a window of its
+ *  AIPlaysAll is one program in one window. What used to open as a window of its
  *  own (the output log, the diagram of the buttons, "About") is shown in a panel
  *  that lies over the window instead: a card in the middle, with a title and a
  *  button to close it, on a dimmed ground. Esc, a click beside the card and
@@ -106,6 +106,16 @@ private:
     bool m_open = false;
     QPointer<QWidget> m_previous_focus;
 };
+
+
+
+//  A question with two answers in the panel of the window that "in" is in
+//  (no window of its own): "text", a button "yes" and Cancel. "on_yes" is
+//  called on yes. Where there is no panel, a message box asks the same.
+void confirm_in_panel(
+    QWidget* in, const QString& title, const QString& text,
+    const QString& yes, std::function<void()> on_yes
+);
 
 
 }

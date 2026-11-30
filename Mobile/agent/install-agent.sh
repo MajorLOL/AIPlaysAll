@@ -1,5 +1,5 @@
 #!/bin/bash
-# Installs the Claude GG agent on a Raspberry Pi: the hands and eyes of an Android phone.
+# Installs the AIPlaysAll agent on a Raspberry Pi: the hands and eyes of an Android phone.
 # Run it from this folder on the Pi:   bash install-agent.sh
 # The phone is on the Pi's USB cable with USB debugging on (see README.md in this folder).
 # To update an agent that is installed already: git pull in the folder of the clone, then run this again
@@ -8,7 +8,11 @@
 # scrcpy-server-vX.Y.Z of a scrcpy release (github.com/Genymobile/scrcpy/releases) to the Pi and run
 #   bash install-agent.sh --scrcpy ~/Downloads/scrcpy-server-v3.3.1
 # (the version is taken from the file name; give it after the file when the name has none).
+# Without --scrcpy, scrcpy's server is downloaded anyway (the version below, checked against its SHA-256): it gives
+# the sound of the phone for the stream in OBS (GET /v1/audio, Android 11+). The picture stays screenrecord's.
 set -e
+SCRCPY_DEFAULT_VERSION="3.3.3"
+SCRCPY_DEFAULT_SHA256="7e70323ba7f259649dd4acce97ac4fefbae8102b2c6d91e2e7be613fd5354be0"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 TARGET="$HOME/claudegg-agent"
 VIDEO_ARGS=""
@@ -24,7 +28,7 @@ fi
 echo "== Packages =="
 #  The lists of packages first: old ones point at versions that are gone ("404 Not Found"). Tried three times.
 for i in 1 2 3; do
-  sudo apt-get update && sudo apt-get install -y --fix-missing adb python3 ffmpeg && break
+  sudo apt-get update && sudo apt-get install -y --fix-missing adb python3 ffmpeg curl && break
   if [ "$i" = 3 ]; then echo "The packages could not be installed: is the Pi on the network, and is its date right? $(date)"; exit 1; fi
   echo "Trying the packages again in 20 seconds..."; sleep 20
 done
@@ -48,14 +52,34 @@ echo "== The agent =="
 mkdir -p "$TARGET"
 cp "$HERE/claudegg_agent.py" "$TARGET/"
 chmod 755 "$TARGET/claudegg_agent.py"
+#  Where this clone is: the agent updates itself from it when AIPlaysAll asks (POST /v1/update), no login on the Pi.
+( cd "$HERE/../.." && pwd ) > "$TARGET/source"
 if [ -n "${SCRCPY_FILE:-}" ]; then
   cp "$SCRCPY_FILE" "$TARGET/scrcpy-server"
   VIDEO_ARGS=" --video-source scrcpy --scrcpy-server $TARGET/scrcpy-server --scrcpy-version $SCRCPY_VERSION"
   echo "The live picture comes from scrcpy's server $SCRCPY_VERSION."
+else
+  #  The sound of the phone: scrcpy's server of a fixed version, downloaded once and checked. A failure does not stop
+  #  the agent: it works without sound, and this can be run again.
+  SERVER="$TARGET/scrcpy-server"
+  if [ -f "$SERVER" ] && echo "$SCRCPY_DEFAULT_SHA256  $SERVER" | sha256sum -c --status; then
+    echo "scrcpy's server $SCRCPY_DEFAULT_VERSION is there already (the sound of the phone)."
+  elif curl -fsSL --retry 3 -o "$SERVER.download" \
+      "https://github.com/Genymobile/scrcpy/releases/download/v$SCRCPY_DEFAULT_VERSION/scrcpy-server-v$SCRCPY_DEFAULT_VERSION" \
+      && echo "$SCRCPY_DEFAULT_SHA256  $SERVER.download" | sha256sum -c --status; then
+    mv "$SERVER.download" "$SERVER"
+    echo "Downloaded scrcpy's server $SCRCPY_DEFAULT_VERSION (the sound of the phone)."
+  else
+    rm -f "$SERVER.download"
+    echo "scrcpy's server could not be downloaded: the agent works, without the sound of the phone. Run this again later."
+  fi
+  if [ -f "$SERVER" ] && echo "$SCRCPY_DEFAULT_SHA256  $SERVER" | sha256sum -c --status; then
+    VIDEO_ARGS=" --scrcpy-server $SERVER --scrcpy-version $SCRCPY_DEFAULT_VERSION"
+  fi
 fi
 
 echo "== Permission to start and stop the bot (for these three commands only) =="
-#  Claude GG starts the Pokemon GO bot (the service spin-stop) through this agent. The agent runs as
+#  AIPlaysAll starts the Pokemon GO bot (the service spin-stop) through this agent. The agent runs as
 #  you, so it needs sudo for exactly these three commands, without a password; nothing else.
 RULE="$USER ALL=(root) NOPASSWD: /usr/bin/systemctl start spin-stop, /usr/bin/systemctl stop spin-stop, /usr/bin/systemctl restart spin-stop"
 RULE_FILE="$(mktemp)"
@@ -71,7 +95,7 @@ rm -f "$RULE_FILE"
 echo "== The service (starts by itself, restarts when it stops) =="
 sudo tee /etc/systemd/system/claudegg-agent.service >/dev/null <<UNIT
 [Unit]
-Description=Claude GG agent (the hands and eyes of an Android phone)
+Description=AIPlaysAll agent (the hands and eyes of an Android phone)
 After=network-online.target
 Wants=network-online.target
 
@@ -99,11 +123,11 @@ adb devices
 echo "(A line with 'device' is a phone that works; 'unauthorized': accept the question on the phone.)"
 
 echo
-echo "== What to enter in Claude GG =="
+echo "== What to enter in AIPlaysAll =="
 echo "Address: $(hostname -I | awk '{print $1}')   Port: 8765"
 if [ -n "${CLAUDEGG_HIDE_TOKEN:-}" ]; then
-  # Run by the first start of a card that Claude GG prepared: this goes to install.log on the card,
-  # which any computer can read. Claude GG has the token already.
+  # Run by the first start of a card that AIPlaysAll prepared: this goes to install.log on the card,
+  # which any computer can read. AIPlaysAll has the token already.
   echo "Token:   (not shown here; on the Pi: python3 $TARGET/claudegg_agent.py --print-token)"
 else
   echo "Token:   $(python3 "$TARGET/claudegg_agent.py" --print-token)"
@@ -111,7 +135,7 @@ fi
 echo "Anyone who has the token can use the phone: keep it to yourself."
 
 echo
-echo "== The models of the Pokemon GO bot for Claude GG =="
-#  Claude GG fetches them from the agent; made once (a few minutes), after that this does nothing.  A failure does not
-#  stop the agent: Claude GG says that the models are missing, and this can be run again.
+echo "== The models of the Pokemon GO bot for AIPlaysAll =="
+#  AIPlaysAll fetches them from the agent; made once (a few minutes), after that this does nothing.  A failure does not
+#  stop the agent: AIPlaysAll says that the models are missing, and this can be run again.
 bash "$HERE/make-models.sh" || echo "The models could not be made (see above). Run again later:  bash $HERE/make-models.sh"

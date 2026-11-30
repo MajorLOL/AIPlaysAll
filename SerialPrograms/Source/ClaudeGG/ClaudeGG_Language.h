@@ -11,7 +11,12 @@
  *  ------------
  *  The English text stays in the source, as it always was. A language is a
  *  file (Resources/lang/<code>.json, in the program) that maps an English
- *  text to its translation. Two things look the texts up:
+ *  text to its translation, together with every small file in
+ *  Resources/lang/<code>/ (read after it, in the order of their names). New
+ *  texts go in such a small file, one per change, with the same name in each
+ *  language, so that changes made at the same time do not touch the same
+ *  lines. The build finds the files by itself (SourceFiles.cmake); no list to
+ *  keep up to date. Two things look the texts up:
  *
  *    - tr_ui("English text") for text the program puts together itself
  *      (with %1, %2 ... for the parts that change);

@@ -1,4 +1,4 @@
-/*  Claude GG: the consoles over the network in the setup
+/*  AIPlaysAll: the consoles over the network in the setup
  *
  *  Part of ClaudeGG, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).

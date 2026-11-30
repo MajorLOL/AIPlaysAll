@@ -1,6 +1,6 @@
-/*  Claude GG Pokemon GO Layout (is the game drawn the way the bot expects?)
+/*  AIPlaysAll Pokemon GO Layout (is the game drawn the way the bot expects?)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  A port of what Mobile/spin_stop.py and Mobile/gamebot.py do to find out whether the game is drawn on the screen of the phone the way the canvas

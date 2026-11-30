@@ -1,6 +1,6 @@
-/*  Claude GG Pokemon GO Lock (the lock screen of the phone and the dimmed game)
+/*  AIPlaysAll Pokemon GO Lock (the lock screen of the phone and the dimmed game)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  See ClaudeGG_PokemonGoLock.h.  What the Python code does is followed line by line, down to the order of the questions that it asks.

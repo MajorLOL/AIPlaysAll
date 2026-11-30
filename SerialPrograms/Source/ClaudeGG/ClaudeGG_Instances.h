@@ -1,9 +1,9 @@
-/*  Claude GG Installations
+/*  AIPlaysAll Installations
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  More than one installation of Claude GG can run at the same time, each with
+ *  More than one installation of AIPlaysAll can run at the same time, each with
  *  a Switch of its own: its own capture card and its own microcontroller. An
  *  installation is a process of its own with settings of its own; an overview
  *  of all of them, as miniatures, is a window of its own too. (In the code an
@@ -17,7 +17,7 @@
  *  (the folder that it is started in). The others keep all of that in
  *
  *      Installations/<number>/
- *          UserSettings/, Screenshots/, ClaudeGG.log ...   (not for number 1)
+ *          UserSettings/, Screenshots/, AIPlaysAll.log ...   (not for number 1)
  *          installation.json                                the name, when it was made
  *          status.json                                      "I am here": see below
  *          miniature.jpg                                    the miniature
@@ -27,10 +27,10 @@
  *  folder. The custom languages (Languages/) are shared by all installations.
  *  Which installation a process is, is told on the command line:
  *
- *      ClaudeGG.exe                          installation 1
- *      ClaudeGG.exe --installation 2         installation 2 (a new one starts with
+ *      AIPlaysAll.exe                          installation 1
+ *      AIPlaysAll.exe --installation 2         installation 2 (a new one starts with
  *                                            the setup, with no intro film)
- *      ClaudeGG.exe --installations          the overview of all of them
+ *      AIPlaysAll.exe --installations          the overview of all of them
  *
  *  Starting an installation that already runs shows the overview instead.
  *

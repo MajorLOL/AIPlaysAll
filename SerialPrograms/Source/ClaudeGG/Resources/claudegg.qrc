@@ -36,9 +36,5 @@
         <file>setup/Fredoka-Medium.ttf</file>
         <file>setup/Fredoka-SemiBold.ttf</file>
         <file>setup/Fredoka-Bold.ttf</file>
-        <file>lang/nl.json</file>
-        <file>lang/de.json</file>
-        <file>lang/fr.json</file>
-        <file>lang/es.json</file>
     </qresource>
 </RCC>

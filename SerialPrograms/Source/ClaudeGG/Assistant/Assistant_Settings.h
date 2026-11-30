@@ -125,7 +125,7 @@ struct Settings{
 QString clean_workspace_id(const QString& entered);
 
 //  The files of the panel that a build from before the program was named
-//  Claude GG kept under its old name (PocketPilot): moved to their new names,
+//  AIPlaysAll kept under its old name (PocketPilot): moved to their new names,
 //  so that the keys and the choices of the panel stay. A file that has its
 //  new name already is left alone.
 void move_files_of_older_builds(const QString& folder);

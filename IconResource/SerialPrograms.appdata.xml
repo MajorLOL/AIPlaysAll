@@ -7,7 +7,7 @@
   <project_license>MIT</project_license>
 
   <!-- Names and descriptions -->
-  <name>Claude GG</name>
+  <name>AIPlaysAll</name>
   <summary>Game Automation Software</summary>
   <description>
     <p>Automate various games using a compatible microcontroller from your computer.</p>

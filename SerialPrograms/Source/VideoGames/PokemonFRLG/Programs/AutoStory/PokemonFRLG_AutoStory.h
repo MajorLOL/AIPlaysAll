@@ -114,7 +114,7 @@ private:
     StaticTextOption COLLECTION_SUMMARY;
     StoryCollectionTable COLLECTION;
     SimpleIntegerOption<uint16_t> MEMORY_TEST_MINUTES;
-    //  A Twitch stream in which the chat may deviate (Claude GG).
+    //  A Twitch stream in which the chat may deviate (AIPlaysAll).
     ClaudeGG::Twitch::TwitchStreamSwitch TWITCH;
     GoHomeWhenDoneOption GO_HOME_WHEN_DONE;
 

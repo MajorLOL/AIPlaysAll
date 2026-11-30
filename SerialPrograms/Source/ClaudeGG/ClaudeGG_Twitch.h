@@ -1,6 +1,6 @@
-/*  Claude GG Twitch: what the chat may do
+/*  AIPlaysAll Twitch: what the chat may do
  *
- *  Part of Claude GG, which is based on Pokemon Automation
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  A stream that plays a game by a program that already plays it by itself
@@ -76,6 +76,15 @@ struct ChatMessage{
 };
 //  False if the line is not a message in a channel (PRIVMSG).
 bool chat_message_of(const IrcLine& line, ChatMessage& out);
+
+//  At most "max_bytes" of "text", cut between two letters (never in the
+//  middle of one in UTF-8), with "..." at the end when it was cut. Twitch
+//  drops a line that is not valid UTF-8.
+std::string cut_utf8(const std::string& text, size_t max_bytes);
+//  What Twitch's "msg-id" of a NOTICE means for the stream, in a sentence
+//  (empty when it is nothing to explain): "msg_followersonly" -> "The chat
+//  is in followers-only mode: ...".
+std::string notice_explained(const std::string& msg_id);
 
 
 enum class CommandKind{

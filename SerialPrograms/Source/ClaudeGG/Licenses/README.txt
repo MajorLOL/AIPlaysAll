@@ -1,7 +1,7 @@
-ClaudeGG: licenses
+AIPlaysAll: licenses
 =====================
 
-ClaudeGG is a personal fork of Pokemon Automation's "SerialPrograms"
+AIPlaysAll is a personal fork of Pokemon Automation's "SerialPrograms"
 (https://github.com/PokemonAutomation/Arduino-Source). It is not made, endorsed
 or supported by Nintendo, Game Freak, Creatures or The Pokemon Company, nor by
 the Pokemon Automation project.
@@ -9,12 +9,12 @@ the Pokemon Automation project.
 This folder holds:
 
   PokemonAutomation-MIT-License.txt
-      The license of Pokemon Automation's source code, which ClaudeGG is
-      built on: MIT, Copyright (c) 2021 Alexander J. Yee. ClaudeGG's own
+      The license of Pokemon Automation's source code, which AIPlaysAll is
+      built on: MIT, Copyright (c) 2021 Alexander J. Yee. AIPlaysAll's own
       changes and additions are under the same license.
 
   Jersey20-OFL.txt
-      The license of the typeface of ClaudeGG's name and headings:
+      The license of the typeface of AIPlaysAll's name and headings:
       Jersey 20, Copyright 2023 The Soft Type Project Authors, SIL Open Font
       License 1.1.
 

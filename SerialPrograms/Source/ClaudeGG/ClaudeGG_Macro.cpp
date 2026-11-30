@@ -960,9 +960,9 @@ std::string titan_two_script(
     }
 
     std::string out;
-    out += "#pragma METAINFO(\"" + safe + "\", 1, 0, \"Claude GG\")\n";
+    out += "#pragma METAINFO(\"" + safe + "\", 1, 0, \"AIPlaysAll\")\n";
     out += "\n";
-    out += "//  Made by Claude GG from its macro \"" + safe + "\": " + std::to_string(times.size()) + (times.size() == 1 ? " step, " : " steps, ") +
+    out += "//  Made by AIPlaysAll from its macro \"" + safe + "\": " + std::to_string(times.size()) + (times.size() == 1 ? " step, " : " steps, ") +
         std::to_string(total) + " ms a round, at a speed of " + std::to_string(speed_percent) + "%.\n";
     out += "//  Hold ZL (LT, L2) and press MINUS (VIEW, SHARE) to start it; the same again stops it.\n";
     out += "//  " + (rounds == 0 ? std::string("It plays until it is stopped") : "It plays " + std::to_string(rounds) + " round" + (rounds == 1 ? "" : "s")) +
@@ -1121,7 +1121,7 @@ public:
         const auto has = [&](const std::string& text){
             return script.find(text) != std::string::npos;
         };
-        check(has("#pragma METAINFO(\"Test _one_\", 1, 0, \"Claude GG\")"), "the name, without its quotes");
+        check(has("#pragma METAINFO(\"Test _one_\", 1, 0, \"AIPlaysAll\")"), "the name, without its quotes");
         check(has("combo ClaudeGGMacro {"), "one combo");
         //  A of a Switch is the right face button: BUTTON_15. Up-right is UP and RIGHT.
         check(has("    set_val(BUTTON_10, 100.0);\n    set_val(BUTTON_13, 100.0);\n    set_val(BUTTON_15, 100.0);\n"), "A and the d-pad");

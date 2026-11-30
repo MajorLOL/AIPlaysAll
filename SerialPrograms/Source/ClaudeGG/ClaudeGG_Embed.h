@@ -1,6 +1,6 @@
-/*  Claude GG Embedding
+/*  AIPlaysAll Embedding
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  The aim: one main window, and the installations in it. An installation stays
@@ -9,7 +9,7 @@
  *  window, the overview of the installations, makes a place for it (a native child
  *  window) and the installation starts with
  *
- *      ClaudeGG.exe --installation 2 --embed-in <window>
+ *      AIPlaysAll.exe --installation 2 --embed-in <window>
  *
  *  and makes its windows children of that window. So the window of an
  *  installation is not on the taskbar, it opens inside the main window, and

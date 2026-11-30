@@ -253,6 +253,24 @@ QString built_in_path(const QString& code){
     return ":/claudegg/lang/" + code + ".json";
 }
 
+//  The files of a language in the program: lang/<code>.json, then every
+//  lang/<code>/*.json in the order of their names. A change that adds texts
+//  can put them in a small file of its own (lang/nl/<subject>.json, and the
+//  same name for de, fr and es), so that pull requests made at the same time
+//  do not change the same lines. The build lists the files by itself.
+QStringList built_in_files(const QString& code){
+    QStringList files;
+    if (QFile::exists(built_in_path(code))){
+        files.append(built_in_path(code));
+    }
+    const QDir parts(":/claudegg/lang/" + code);
+    const QStringList names = parts.entryList(QStringList{"*.json"}, QDir::Files, QDir::Name);
+    for (const QString& name : names){
+        files.append(parts.filePath(name));
+    }
+    return files;
+}
+
 //  The words of a language: the file in the program, then the file of the
 //  user over it.
 QHash<QString, QString> load_language(const QString& code){
@@ -261,8 +279,8 @@ QHash<QString, QString> load_language(const QString& code){
         return words;
     }
     QString error;
-    if (QFile::exists(built_in_path(code))){
-        if (!read_dictionary(built_in_path(code), words, &error)){
+    for (const QString& file : built_in_files(code)){
+        if (!read_dictionary(file, words, &error)){
             global_logger_tagged().log("Language: " + error.toStdString(), COLOR_RED);
         }
     }
@@ -1331,14 +1349,47 @@ int run_language_test(QApplication& application){
 
     //  The dictionaries that come with the program.
     QSet<QString> reference_keys;
+    QSet<QString> reference_parts;
     QString reference_code;
     QHash<QString, QHash<QString, QString>> all;
     for (size_t c = 1; c < LANGUAGE_COUNT; c++){
         const QString code = LANGUAGES[c].code;
         QHash<QString, QString> words;
-        QString error;
-        const bool read = read_dictionary(built_in_path(code), words, &error);
-        result.check(read, code + ": " + error);
+        QHash<QString, QString> found_in;
+        QSet<QString> parts;
+        bool read = true;
+        int clashes = 0;
+        const QStringList files = built_in_files(code);
+        result.check(files.contains(built_in_path(code)), code + ": " + built_in_path(code) + " is not in the program");
+        for (const QString& file : files){
+            QHash<QString, QString> file_words;
+            QString error;
+            if (!read_dictionary(file, file_words, &error)){
+                result.check(false, code + ": " + error);
+                read = false;
+                continue;
+            }
+            if (file != built_in_path(code)){
+                parts.insert(QFileInfo(file).fileName());
+                result.check(!file_words.isEmpty(), code + ": " + file + " has no texts");
+            }
+            //  A text in two files with two different translations: which
+            //  one wins would depend on the order of the files.
+            for (auto iter = file_words.begin(); iter != file_words.end(); ++iter){
+                const auto before = words.constFind(iter.key());
+                if (before != words.constEnd() && before.value() != iter.value()){
+                    if (clashes++ < 8){
+                        result.check(false,
+                            code + ": \"" + iter.key().left(70) + "\" is in " + found_in[iter.key()] +
+                            " and in " + file + ", translated differently"
+                        );
+                    }
+                }
+                words.insert(iter.key(), iter.value());
+                found_in.insert(iter.key(), file);
+            }
+        }
+        result.check(clashes == 0, code + ": " + QString::number(clashes) + " texts translated differently in two files");
         if (!read){
             continue;
         }
@@ -1359,7 +1410,15 @@ int run_language_test(QApplication& application){
         if (reference_code.isEmpty()){
             reference_code = code;
             reference_keys = keys;
+            reference_parts = parts;
         }else{
+            //  The small files have the same names in every language.
+            for (const QString& name : reference_parts - parts){
+                result.check(false, code + ": lang/" + code + "/" + name + " is missing, but " + reference_code + " has it");
+            }
+            for (const QString& name : parts - reference_parts){
+                result.check(false, code + ": lang/" + code + "/" + name + " has no file of the same name in " + reference_code);
+            }
             const QSet<QString> missing = reference_keys - keys;
             const QSet<QString> extra = keys - reference_keys;
             int shown = 0;

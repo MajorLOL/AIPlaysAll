@@ -38,6 +38,7 @@
 #include <QVBoxLayout>
 #include <QWheelEvent>
 #include "ClaudeGG/ClaudeGG_Language.h"
+#include "ClaudeGG/ClaudeGG_Panel.h"
 #include "ClaudeGG/ClaudeGG_Theme.h"
 #include "ClaudeGG/ClaudeGG_TwitchStream.h"
 #include "CommonFramework/Logging/Logger.h"
@@ -315,11 +316,24 @@ void show_markdown(QTextBrowser& view, const QString& markdown){
 
 
 void show_changes_window(QWidget* parent, const QString& diff){
-    QDialog* window = new QDialog(parent);
-    window->setAttribute(Qt::WA_DeleteOnClose, true);
-    window->setWindowTitle("Changes of this conversation");
-    window->resize(900, 640);
+    //  In the panel of the main window, like the other panels; a window of its
+    //  own only where there is no panel.
+    PanelOverlay* panel = PanelOverlay::of(parent);
+    QWidget* window = nullptr;
+    QDialog* dialog = nullptr;
+    if (panel != nullptr){
+        window = new QWidget(panel);
+    }else{
+        dialog = new QDialog(parent);
+        dialog->setAttribute(Qt::WA_DeleteOnClose, true);
+        dialog->setWindowTitle(tr_ui("Changes of this conversation"));
+        dialog->resize(900, 640);
+        window = dialog;
+    }
     QVBoxLayout* layout = new QVBoxLayout(window);
+    if (panel != nullptr){
+        layout->setContentsMargins(0, 0, 0, 0);
+    }
     QLabel* lead = new QLabel(
         "The lines taken out (-) and put in (+), with a few lines around them. Nothing of this is on GitHub "
         "until you approve the commit.", window
@@ -338,12 +352,28 @@ void show_changes_window(QWidget* parent, const QString& diff){
     QHBoxLayout* buttons = new QHBoxLayout();
     buttons->addStretch(1);
     QPushButton* close = make_button(window, "ppSecondary", "Close");
-    QObject::connect(close, &QPushButton::clicked, window, &QDialog::close);
     buttons->addWidget(close);
     layout->addLayout(buttons);
-    window->show();
-    window->raise();
-    window->activateWindow();
+    if (panel != nullptr){
+        QPointer<PanelOverlay> panel_pointer(panel);
+        QObject::connect(close, &QPushButton::clicked, window, [panel_pointer]{
+            if (panel_pointer != nullptr){
+                panel_pointer->hide_panel();
+            }
+        });
+        PanelOverlay::Options options;
+        options.wide = true;
+        options.own = true;
+        panel->show_panel(tr_ui("Changes of this conversation"), window, options);
+        if (panel->content() != window){
+            delete window;
+        }
+        return;
+    }
+    QObject::connect(close, &QPushButton::clicked, dialog, &QDialog::close);
+    dialog->show();
+    dialog->raise();
+    dialog->activateWindow();
 }
 
 
@@ -765,18 +795,18 @@ QWidget* Panel::make_connect_page(){
             "Open the Claude Console", CONSOLE_URL
         },
         {
-            "Add credit: Settings, Billing, then buy credits. The API is paid in advance; Claude GG uses only "
+            "Add credit: Settings, Billing, then buy credits. The API is paid in advance; AIPlaysAll uses only "
             "what you put in.",
             "Billing, in the Claude Console", BILLING_URL
         },
         {
-            "Make a workspace of its own, for example \"ClaudeGG\": Settings, Workspaces, Create workspace. Its "
+            "Make a workspace of its own, for example \"AIPlaysAll\": Settings, Workspaces, Create workspace. Its "
             "costs and limits are then apart from the rest.",
             "Workspaces, in the Claude Console", WORKSPACES_URL
         },
         {
             "Make the key: Settings, API keys, Create key. If the Console asks where your code runs, choose "
-            "\"Somewhere else\" (use an API key). Give the key a name and set its workspace (Scope) to ClaudeGG.",
+            "\"Somewhere else\" (use an API key). Give the key a name and set its workspace (Scope) to AIPlaysAll.",
             "API keys, in the Claude Console", KEYS_URL
         },
         {
@@ -784,12 +814,12 @@ QWidget* Panel::make_connect_page(){
             nullptr, nullptr
         },
         {
-            "Paste the key in the box below and press \"Test the key\": Claude GG asks the API which models "
+            "Paste the key in the box below and press \"Test the key\": AIPlaysAll asks the API which models "
             "the key can use, which costs nothing. It keeps the key when it works.",
             nullptr, nullptr
         },
         {
-            "If you like, set a monthly spend limit: Settings, Limits, Workspace limits, choose ClaudeGG, "
+            "If you like, set a monthly spend limit: Settings, Limits, Workspace limits, choose AIPlaysAll, "
             "then Set limit. Claude stops when the limit is reached.",
             "Spend limits, in the Claude Console", SPEND_LIMITS_URL
         },
@@ -1715,19 +1745,26 @@ void Panel::send_from_input(){
 void Panel::start_new_chat(){
     const size_t changes = m_service.workspace().changes().size();
     if (changes > 0){
-        const QMessageBox::StandardButton choice = QMessageBox::question(
+        //  Asked in the panel of the window, not in a window of its own.
+        QPointer<Panel> self(this);
+        confirm_in_panel(
             window(), tr_ui("New chat"),
             (changes == 1
                 ? tr_ui("This conversation changed 1 file without committing.")
                 : tr_ui("This conversation changed %1 files without committing.").arg(QString::number(changes))
             ) + " " + tr_ui("A new chat forgets those changes.") + "\n\n" + tr_ui("Start a new chat?"),
-
-            QMessageBox::Yes | QMessageBox::No, QMessageBox::No
+            tr_ui("New chat"),
+            [self]{
+                if (self != nullptr){
+                    self->begin_new_chat();
+                }
+            }
         );
-        if (choice != QMessageBox::Yes){
-            return;
-        }
+        return;
     }
+    begin_new_chat();
+}
+void Panel::begin_new_chat(){
     m_service.new_conversation();
     clear_conversation();
     refresh_meter();
