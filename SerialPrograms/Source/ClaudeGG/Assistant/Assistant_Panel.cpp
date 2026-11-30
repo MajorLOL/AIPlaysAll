@@ -38,6 +38,7 @@
 #include <QVBoxLayout>
 #include <QWheelEvent>
 #include "ClaudeGG/ClaudeGG_Language.h"
+#include "ClaudeGG/ClaudeGG_Panel.h"
 #include "ClaudeGG/ClaudeGG_Theme.h"
 #include "ClaudeGG/ClaudeGG_TwitchStream.h"
 #include "CommonFramework/Logging/Logger.h"
@@ -315,11 +316,24 @@ void show_markdown(QTextBrowser& view, const QString& markdown){
 
 
 void show_changes_window(QWidget* parent, const QString& diff){
-    QDialog* window = new QDialog(parent);
-    window->setAttribute(Qt::WA_DeleteOnClose, true);
-    window->setWindowTitle("Changes of this conversation");
-    window->resize(900, 640);
+    //  In the panel of the main window, like the other panels; a window of its
+    //  own only where there is no panel.
+    PanelOverlay* panel = PanelOverlay::of(parent);
+    QWidget* window = nullptr;
+    QDialog* dialog = nullptr;
+    if (panel != nullptr){
+        window = new QWidget(panel);
+    }else{
+        dialog = new QDialog(parent);
+        dialog->setAttribute(Qt::WA_DeleteOnClose, true);
+        dialog->setWindowTitle(tr_ui("Changes of this conversation"));
+        dialog->resize(900, 640);
+        window = dialog;
+    }
     QVBoxLayout* layout = new QVBoxLayout(window);
+    if (panel != nullptr){
+        layout->setContentsMargins(0, 0, 0, 0);
+    }
     QLabel* lead = new QLabel(
         "The lines taken out (-) and put in (+), with a few lines around them. Nothing of this is on GitHub "
         "until you approve the commit.", window
@@ -338,12 +352,28 @@ void show_changes_window(QWidget* parent, const QString& diff){
     QHBoxLayout* buttons = new QHBoxLayout();
     buttons->addStretch(1);
     QPushButton* close = make_button(window, "ppSecondary", "Close");
-    QObject::connect(close, &QPushButton::clicked, window, &QDialog::close);
     buttons->addWidget(close);
     layout->addLayout(buttons);
-    window->show();
-    window->raise();
-    window->activateWindow();
+    if (panel != nullptr){
+        QPointer<PanelOverlay> panel_pointer(panel);
+        QObject::connect(close, &QPushButton::clicked, window, [panel_pointer]{
+            if (panel_pointer != nullptr){
+                panel_pointer->hide_panel();
+            }
+        });
+        PanelOverlay::Options options;
+        options.wide = true;
+        options.own = true;
+        panel->show_panel(tr_ui("Changes of this conversation"), window, options);
+        if (panel->content() != window){
+            delete window;
+        }
+        return;
+    }
+    QObject::connect(close, &QPushButton::clicked, dialog, &QDialog::close);
+    dialog->show();
+    dialog->raise();
+    dialog->activateWindow();
 }
 
 
@@ -1715,19 +1745,26 @@ void Panel::send_from_input(){
 void Panel::start_new_chat(){
     const size_t changes = m_service.workspace().changes().size();
     if (changes > 0){
-        const QMessageBox::StandardButton choice = QMessageBox::question(
+        //  Asked in the panel of the window, not in a window of its own.
+        QPointer<Panel> self(this);
+        confirm_in_panel(
             window(), tr_ui("New chat"),
             (changes == 1
                 ? tr_ui("This conversation changed 1 file without committing.")
                 : tr_ui("This conversation changed %1 files without committing.").arg(QString::number(changes))
             ) + " " + tr_ui("A new chat forgets those changes.") + "\n\n" + tr_ui("Start a new chat?"),
-
-            QMessageBox::Yes | QMessageBox::No, QMessageBox::No
+            tr_ui("New chat"),
+            [self]{
+                if (self != nullptr){
+                    self->begin_new_chat();
+                }
+            }
         );
-        if (choice != QMessageBox::Yes){
-            return;
-        }
+        return;
     }
+    begin_new_chat();
+}
+void Panel::begin_new_chat(){
     m_service.new_conversation();
     clear_conversation();
     refresh_meter();

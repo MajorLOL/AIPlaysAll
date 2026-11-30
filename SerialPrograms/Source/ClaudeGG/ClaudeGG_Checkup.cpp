@@ -55,8 +55,10 @@
 #include "ClaudeGG_Instances.h"
 #include "ClaudeGG_Language.h"
 #include "ClaudeGG_Mobile.h"
+#include "ClaudeGG_Panel.h"
 #include "ClaudeGG_PokemonGoModels.h"
 #include "ClaudeGG_PokemonGoText.h"
+#include "ClaudeGG_Theme.h"
 #include "ClaudeGG_Twitch.h"
 #include "ClaudeGG_Update.h"
 #include "ClaudeGG_Checkup.h"
@@ -1045,11 +1047,14 @@ QString report_html(const CheckupReport& report, bool running){
             if (check.state != state){
                 continue;
             }
-            const char* color =
-                state == CheckState::OK ? "#2e9e4f" :
-                state == CheckState::WARNING ? "#d08a00" :
-                state == CheckState::FAILED ? "#d03b3b" : "#888888";
-            html += "<tr><td valign='top'><b style='color:" + QString(color) + "'>" +
+            //  In the colors of the theme, so that they read on Night and on Day.
+            const ThemeColors& colors = theme_colors();
+            const QString color = (
+                state == CheckState::OK ? colors.ok :
+                state == CheckState::WARNING ? colors.warning :
+                state == CheckState::FAILED ? colors.danger : colors.muted
+            ).name();
+            html += "<tr><td valign='top'><b style='color:" + color + "'>" +
                 state_word_shown(state).toHtmlEscaped() + "</b></td><td><b>" +
                 check.name_shown.toHtmlEscaped() + "</b><br>" + check.detail_shown.toHtmlEscaped();
             if (!check.fix_shown.isEmpty()){
@@ -1065,25 +1070,42 @@ QString report_html(const CheckupReport& report, bool running){
 }
 
 
-void show_checkup_window(QWidget* parent){
-    QDialog* dialog = new QDialog(parent);
-    dialog->setAttribute(Qt::WA_DeleteOnClose);
-    dialog->setWindowTitle(tr_ui("Self-test"));
-    dialog->resize(640, 560);
-    QVBoxLayout* layout = new QVBoxLayout(dialog);
+namespace{
+
+//  The list of the checks, "Run again", "Copy the report" and "Close", with
+//  "headline" over it (empty: none). "close" puts it away. It runs the checks
+//  once when it is made.
+QWidget* make_checkup_page(QWidget* parent, const QString& headline, std::function<void()> close_page){
+    QWidget* page = new QWidget(parent);
+    page->setObjectName("ppSelfTestPage");
+    QVBoxLayout* layout = new QVBoxLayout(page);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(10);
+    if (!headline.isEmpty()){
+        QLabel* problem = new QLabel(headline, page);
+        problem->setObjectName("ppAssistantProblem");
+        problem->setWordWrap(true);
+        layout->addWidget(problem);
+    }
     QLabel* intro = new QLabel(tr_ui(
         "Checks each part of your setup: nothing is pressed on a console and no setting is changed. "
         "\"Copy the report\" gives a text to hand to Claude."
-    ), dialog);
+    ), page);
+    intro->setObjectName("ppCardText");
     intro->setWordWrap(true);
     layout->addWidget(intro);
-    QTextBrowser* list = new QTextBrowser(dialog);
+    QTextBrowser* list = new QTextBrowser(page);
     list->setObjectName("ppSelfTestList");
+    list->setOpenExternalLinks(true);
     layout->addWidget(list, 1);
     QHBoxLayout* buttons = new QHBoxLayout();
-    QPushButton* again = new QPushButton(tr_ui("Run again"), dialog);
-    QPushButton* copy = new QPushButton(tr_ui("Copy the report"), dialog);
-    QPushButton* close = new QPushButton(tr_ui("Close"), dialog);
+    buttons->setSpacing(8);
+    QPushButton* again = new QPushButton(tr_ui("Run again"), page);
+    again->setObjectName("ppPrimary");
+    QPushButton* copy = new QPushButton(tr_ui("Copy the report"), page);
+    copy->setObjectName("ppSecondary");
+    QPushButton* close = new QPushButton(tr_ui("Close"), page);
+    close->setObjectName("ppSecondary");
     buttons->addWidget(again);
     buttons->addWidget(copy);
     buttons->addStretch(1);
@@ -1094,14 +1116,14 @@ void show_checkup_window(QWidget* parent){
     (void)read_last_checkup(*shown);
     QPointer<QTextBrowser> list_pointer(list);
     QPointer<QPushButton> again_pointer(again);
-    auto run = [dialog, shown, list_pointer, again_pointer]{
+    auto run = [page, shown, list_pointer, again_pointer]{
         if (again_pointer != nullptr){
             again_pointer->setEnabled(false);
         }
         if (list_pointer != nullptr){
             list_pointer->setHtml(report_html(*shown, true));
         }
-        start_checkups(dialog, current_checkup_inputs(), [shown, list_pointer, again_pointer](const CheckupReport& report){
+        start_checkups(page, current_checkup_inputs(), [shown, list_pointer, again_pointer](const CheckupReport& report){
             *shown = report;
             QString ignored;
             (void)write_checkup(report, last_checkup_path(), ignored);
@@ -1113,14 +1135,56 @@ void show_checkup_window(QWidget* parent){
             }
         });
     };
-    QObject::connect(again, &QPushButton::clicked, dialog, run);
-    QObject::connect(copy, &QPushButton::clicked, dialog, [shown, copy]{
+    QObject::connect(again, &QPushButton::clicked, page, run);
+    QObject::connect(copy, &QPushButton::clicked, page, [shown, copy]{
         QApplication::clipboard()->setText(shown->checks.empty() ? tr_ui("Not run yet.") : shown->text());
         copy->setText(tr_ui("Copied"));
     });
-    QObject::connect(close, &QPushButton::clicked, dialog, &QDialog::close);
+    QObject::connect(close, &QPushButton::clicked, page, [close_page]{
+        if (close_page){
+            close_page();
+        }
+    });
+    QTimer::singleShot(0, page, run);
+    return page;
+}
+
+}
+
+
+void show_checkup_window(QWidget* parent, const QString& headline){
+    //  In the panel of the main window, like About, OBS and the others: no
+    //  window of its own. A window only where there is no panel.
+    PanelOverlay* panel = PanelOverlay::of(parent);
+    if (panel != nullptr){
+        QPointer<PanelOverlay> panel_pointer(panel);
+        QWidget* page = make_checkup_page(panel, headline, [panel_pointer]{
+            if (panel_pointer != nullptr){
+                panel_pointer->hide_panel();
+            }
+        });
+        PanelOverlay::Options options;
+        options.wide = true;
+        options.own = true;
+        panel->show_panel(tr_ui("Self-test"), page, options);
+        if (panel->content() != page){
+            //  The panel has to stay open for something else (an update): not now.
+            delete page;
+        }
+        return;
+    }
+    QDialog* dialog = new QDialog(parent);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->setWindowTitle(tr_ui("Self-test"));
+    dialog->resize(640, 560);
+    QVBoxLayout* layout = new QVBoxLayout(dialog);
+    QPointer<QDialog> dialog_pointer(dialog);
+    layout->addWidget(make_checkup_page(dialog, headline, [dialog_pointer]{
+        if (dialog_pointer != nullptr){
+            dialog_pointer->close();
+        }
+    }));
     dialog->show();
-    run();
 }
 
 
@@ -1166,16 +1230,24 @@ void start_checkup_at_start(QWidget* window){
                     names += check.name_shown;
                 }
             }
+            const QString headline = tr_ui("Something in your setup does not work: %1.").arg(names.join(", "));
+            //  The report in the panel of the window, with what broke over it; while
+            //  another panel is open (the user reads it) only a small message, which
+            //  opens the report.
+            PanelOverlay* panel = PanelOverlay::of(pointer.data());
+            if (panel != nullptr && !panel->is_open()){
+                show_checkup_window(pointer, headline);
+                return;
+            }
             QMessageBox* box = new QMessageBox(
-                QMessageBox::Warning, tr_ui("Self-test"),
-                tr_ui("Something in your setup does not work: %1.").arg(names.join(", ")),
+                QMessageBox::Warning, tr_ui("Self-test"), headline,
                 QMessageBox::Close, pointer
             );
             box->setAttribute(Qt::WA_DeleteOnClose);
             QPushButton* show = box->addButton(tr_ui("Show the report"), QMessageBox::AcceptRole);
-            QObject::connect(show, &QPushButton::clicked, pointer.data(), [pointer]{
+            QObject::connect(show, &QPushButton::clicked, pointer.data(), [pointer, headline]{
                 if (pointer != nullptr){
-                    show_checkup_window(pointer);
+                    show_checkup_window(pointer, headline);
                 }
             });
             box->setModal(false);
