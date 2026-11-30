@@ -840,6 +840,8 @@ private:
     static void fetch_models(
         ProgramEnvironment& env, CancellableScope& scope, const QString& address, int port, const QString& token, const QString& folder
     ){
+        //  A Stop while the phone was looked at ends the start here (it went on for 11 s in v0.2.0.86).
+        scope.throw_if_cancelled();
         if (!qEnvironmentVariable("CLAUDEGG_MODELS").isEmpty()){
             return;
         }
@@ -908,6 +910,7 @@ private:
         if (!phone.has_models()){
             throw UserSetupError(env.logger(), "The models of " + options.models.toStdString() + " cannot be used: see the log above.");
         }
+        scope.throw_if_cancelled();
         PokemonGo::Bot::Switches switches;
         for (const std::pair<QString, bool>& option : start.options){
             switches[option.first] = option.second;
@@ -1015,6 +1018,7 @@ private:
         if (!phone.has_models()){
             throw UserSetupError(env.logger(), "The models of " + options.models.toStdString() + " cannot be used: see the log above.");
         }
+        scope.throw_if_cancelled();
         PokemonGo::Bot::Switches switches;
         for (const std::pair<QString, bool>& option : settings().options){
             switches[option.first] = option.second;

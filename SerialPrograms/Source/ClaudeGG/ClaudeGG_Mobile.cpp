@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cmath>
 #include <functional>
+#include <map>
 #include <memory>
 #include <stdexcept>
 #include <mutex>
@@ -20,6 +21,8 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
+#include <QHostAddress>
+#include <QHostInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -74,6 +77,87 @@ namespace ClaudeGG{
 
 const char* const MOBILE_TEST_OPTION = "--mobile-test";
 
+
+namespace{
+
+//  The address of the Raspberry Pi, looked up once and kept (5 minutes; again after a connection failed). Every request is a
+//  connection of its own, and a name like claudegg.local was looked up for each one: on Windows that can take seconds
+//  (mDNS, and an IPv6 address that the agent does not listen on before the IPv4 one). v0.2.0.86 on a person's computer:
+//  a touch took 2.4 s and a screenshot 4 s. An IPv4 address is taken when there is one (the agent listens on 0.0.0.0).
+std::mutex g_address_lock;
+std::map<QString, std::pair<QHostAddress, qint64>> g_addresses;
+
+QHostAddress agent_address(const QString& host){
+    QHostAddress direct;
+    if (direct.setAddress(host)){
+        return direct;
+    }
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    {
+        std::lock_guard<std::mutex> lock(g_address_lock);
+        const auto it = g_addresses.find(host);
+        if (it != g_addresses.end() && now - it->second.second < 5 * 60 * 1000){
+            return it->second.first;
+        }
+    }
+    QElapsedTimer clock;
+    clock.start();
+    const QHostInfo info = QHostInfo::fromName(host);
+    QHostAddress chosen;
+    for (const QHostAddress& address : info.addresses()){
+        if (address.protocol() == QAbstractSocket::IPv4Protocol){
+            chosen = address;
+            break;
+        }
+    }
+    if (chosen.isNull() && !info.addresses().isEmpty()){
+        chosen = info.addresses().front();
+    }
+    const qint64 took = clock.elapsed();
+    if (!chosen.isNull()){
+        std::lock_guard<std::mutex> lock(g_address_lock);
+        g_addresses[host] = {chosen, now};
+    }
+    static std::atomic<int> told(0);
+    if (told < 5){
+        told++;
+        global_logger_tagged().log(
+            QString("Phone: %1 is %2 (looked up in %3 ms).").arg(host, chosen.isNull() ? QString("not found") : chosen.toString()).arg(took).toStdString()
+        );
+    }
+    return chosen;
+}
+
+void forget_agent_address(const QString& host){
+    std::lock_guard<std::mutex> lock(g_address_lock);
+    g_addresses.erase(host);
+}
+
+//  Connects to the agent by its kept address; false (and the address is looked up again next time) when it cannot.
+bool connect_to_agent(QTcpSocket& socket, const QString& host, int port, int timeout_msec){
+    const QHostAddress address = agent_address(host);
+    QElapsedTimer clock;
+    clock.start();
+    if (address.isNull()){
+        socket.connectToHost(host, (quint16)port);
+    }else{
+        socket.connectToHost(address, (quint16)port);
+    }
+    if (!socket.waitForConnected(timeout_msec)){
+        forget_agent_address(host);
+        return false;
+    }
+    static std::atomic<int> told(0);
+    if (clock.elapsed() > 300 && told < 5){
+        told++;
+        global_logger_tagged().log(
+            QString("Phone: the connection to %1 (%2) took %3 ms.").arg(host, address.toString()).arg(clock.elapsed()).toStdString()
+        );
+    }
+    return true;
+}
+
+}
 
 MobileVideo::MobileVideo(const QString& host, int port, const QString& token, int fps, int width)
     : m_host(host)
@@ -165,8 +249,7 @@ QString MobileVideo::read_stream(){
     constexpr qsizetype MAX_PICTURE = 8 * 1024 * 1024;
 
     QTcpSocket socket;
-    socket.connectToHost(m_host, (quint16)m_port);
-    if (!socket.waitForConnected(5000)){
+    if (!connect_to_agent(socket, m_host, m_port, 5000)){
         return QString("cannot reach the Raspberry Pi at %1:%2 (%3)").arg(m_host).arg(m_port).arg(socket.errorString());
     }
     QByteArray head = "GET /v1/video?fps=" + QByteArray::number(m_fps) + "&width=" + QByteArray::number(m_width) + " HTTP/1.1\r\n";
@@ -516,8 +599,7 @@ bool MobileAgent::request(const char* method, const QString& path, const QByteAr
     };
 
     QTcpSocket socket;
-    socket.connectToHost(m_host, (quint16)m_port);
-    if (!socket.waitForConnected(m_timeout)){
+    if (!connect_to_agent(socket, m_host, m_port, m_timeout)){
         return fail(QString("cannot reach the Raspberry Pi at %1:%2 (%3)").arg(m_host).arg(m_port).arg(socket.errorString()));
     }
     QByteArray head;
