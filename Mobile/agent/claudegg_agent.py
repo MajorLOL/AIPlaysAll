@@ -81,7 +81,6 @@ import os
 import queue
 import re
 import secrets
-import select
 import socket
 import struct
 import subprocess
@@ -830,20 +829,16 @@ class AudioRelay:
     @staticmethod
     def first(process, seconds):
         """The first bytes of the sound, waited for up to `seconds`. (b"", why) when the relay ended without
-        sound; (None, "") when it is still there but has said nothing yet."""
-        fd = process.stdout.fileno()
-        end = time.monotonic() + seconds
-        while time.monotonic() < end:
-            ready, _, _ = select.select([fd], [], [], 0.2)
-            if ready:
-                data = os.read(fd, 65536)
-                if data:
-                    return data, ""
-                break
-            if process.poll() is not None:
-                break
-        if process.poll() is None and time.monotonic() >= end:
-            return None, ""
+        sound; (None, queue) when it is still there but has said nothing yet: the first bytes come in that queue."""
+        #  A thread reads: select() takes no pipes on Windows (the tests run there too).
+        got = queue.Queue()
+        threading.Thread(target=lambda: got.put(process.stdout.read1(65536)), daemon=True).start()
+        try:
+            data = got.get(timeout=seconds)
+        except queue.Empty:
+            return None, got
+        if data:
+            return data, ""
         process.wait()
         why = process.stderr.read().decode(errors="ignore").strip()[-400:]
         return b"", why or "the phone gave no sound"
@@ -1895,17 +1890,21 @@ def make_handler(phone, token, quiet=True, models=MODEL_FOLDERS):
                 data, why = AudioRelay.first(process, AUDIO_FIRST_SOUND_SECONDS)
                 if data == b"":
                     raise AgentError(502, why)
+                later = why if data is None else None
                 self.send_response(200)
                 self.send_header("Content-Type", "application/octet-stream")
                 self.send_header("X-Audio-Format", AUDIO_FORMAT)
                 self.send_header("Cache-Control", "no-store")
                 self.end_headers()
-                fd = process.stdout.fileno()
+                if later is not None:
+                    data = later.get()      #  (the relay is slow to start: its first bytes, whenever they come)
+                    if not data:
+                        return
                 while True:
                     if data:
                         self.wfile.write(data)
                         self.wfile.flush()
-                    data = os.read(fd, 65536)
+                    data = process.stdout.read1(65536)
                     if not data:
                         break
             except OSError:
