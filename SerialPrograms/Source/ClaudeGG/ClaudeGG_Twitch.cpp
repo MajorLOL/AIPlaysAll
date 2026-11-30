@@ -162,6 +162,19 @@ bool chat_message_of(const IrcLine& line, ChatMessage& out){
         const auto iter = line.tags.find(name);
         return iter == line.tags.end() ? std::string() : iter->second;
     };
+    //  An answer made with Twitch's "Reply" starts with "@name " of the one
+    //  it answers: "@claudeggtv !1" is a vote.
+    if (!tag("reply-parent-msg-id").empty() && !out.text.empty() && out.text[0] == '@'){
+        const size_t space = out.text.find(' ');
+        out.text = space == std::string::npos ? std::string() : out.text.substr(space + 1);
+    }
+    //  Chatterino and 7TV put U+E0000 (an invisible letter) behind a message
+    //  to send it twice: it is no part of the text.
+    const std::string invisible = "\xF3\xA0\x80\x80";
+    for (size_t at; (at = out.text.find(invisible)) != std::string::npos;){
+        out.text.erase(at, invisible.size());
+    }
+    out.text = trim(out.text);
     out.name = tag("display-name");
     if (out.name.empty()){
         out.name = out.login;
@@ -176,6 +189,48 @@ bool chat_message_of(const IrcLine& line, ChatMessage& out){
         out.broadcaster = true;
     }
     return !out.login.empty();
+}
+
+
+
+std::string cut_utf8(const std::string& text, size_t max_bytes){
+    if (text.size() <= max_bytes){
+        return text;
+    }
+    size_t end = max_bytes >= 3 ? max_bytes - 3 : 0;
+    //  Back to the first byte of a letter (not 10xxxxxx).
+    while (end > 0 && ((unsigned char)text[end] & 0xC0) == 0x80){
+        end--;
+    }
+    return text.substr(0, end) + "...";
+}
+
+std::string notice_explained(const std::string& msg_id){
+    if (msg_id == "msg_followersonly" || msg_id == "msg_followersonly_zero" || msg_id == "msg_followersonly_followed"){
+        return "The chat is in followers-only mode: the account that answers must follow the channel long enough, or be a moderator (/mod <account> in the chat).";
+    }
+    if (msg_id == "msg_subsonly"){
+        return "The chat is in subscribers-only mode: make the account that answers a moderator (/mod <account>).";
+    }
+    if (msg_id == "msg_emoteonly"){
+        return "The chat is in emote-only mode: nobody can vote with !1 or propose with !detour. Turn it off.";
+    }
+    if (msg_id == "msg_requires_verified_phone_number" || msg_id == "msg_verified_email"){
+        return "The channel asks a verified phone or e-mail to chat: verify the account that answers, or make it a moderator.";
+    }
+    if (msg_id == "msg_duplicate"){
+        return "Twitch dropped a line because it was the same as one 30 seconds before.";
+    }
+    if (msg_id == "msg_ratelimit" || msg_id == "msg_slowmode"){
+        return "Twitch dropped a line: too many lines, or slow mode. A moderator account may say more.";
+    }
+    if (msg_id == "msg_banned" || msg_id == "msg_timedout"){
+        return "The account that answers is banned or timed out in this channel.";
+    }
+    if (msg_id == "msg_channel_suspended" || msg_id == "msg_channel_blocked"){
+        return "This channel cannot be joined: is the name of the channel right?";
+    }
+    return "";
 }
 
 
@@ -1325,6 +1380,24 @@ std::string twitch_test_failures(){
         check(chat_message_of(line, message) && message.text == "waves", "/me text: " + message.text);
         check(message.broadcaster, "the streamer in their own channel");
         check(unescape_tag_value("a\\:b\\\\c\\") == "a;b\\c", "unescape");
+
+        //  An answer with Twitch's "Reply", and Chatterino's invisible letter.
+        check(parse_irc_line(
+            "@reply-parent-msg-id=abc;reply-parent-user-login=claudeggtv :ash!ash@x PRIVMSG #claudeggtv :@ClaudeGGtv !1", line
+        ) && chat_message_of(line, message) && message.text == "!1", "a reply: " + message.text);
+        check(parse_command(message.text).kind == CommandKind::VOTE, "a reply is a vote");
+        check(parse_irc_line(":ash!ash@x PRIVMSG #claudeggtv :@someone hi", line) &&
+            chat_message_of(line, message) && message.text == "@someone hi", "a mention that is no reply");
+        check(parse_irc_line(":ash!ash@x PRIVMSG #claudeggtv :!2 \xF3\xA0\x80\x80", line) &&
+            chat_message_of(line, message) && message.text == "!2", "U+E0000: " + message.text);
+
+        //  Cut in UTF-8.
+        check(cut_utf8("abc", 10) == "abc", "not cut");
+        check(cut_utf8("abcdefghij", 8) == "abcde...", "cut: " + cut_utf8("abcdefghij", 8));
+        check(cut_utf8("abcd\xC3\xA9" "fgh", 8) == "abcd...", "cut before an e-acute");
+        check(cut_utf8("abc\xC3\xA9" "fghij", 8) == "abc\xC3\xA9...", "cut after an e-acute");
+        check(notice_explained("msg_followersonly").find("followers-only") != std::string::npos, "a NOTICE explained");
+        check(notice_explained("msg_something_else").empty(), "an unknown NOTICE");
     }
 
     //  Commands.

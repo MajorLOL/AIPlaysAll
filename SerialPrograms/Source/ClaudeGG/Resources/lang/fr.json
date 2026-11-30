@@ -3118,5 +3118,15 @@
  "The game: the phone on the Raspberry Pi.": "Le jeu : le téléphone sur le Raspberry Pi.",
  "The overlay of the Twitch stream, on top.": "L'overlay du stream Twitch, par-dessus.",
  "The scene \"%1\" is there already (%2 x %3).": "La scène \"%1\" existe déjà (%2 x %3).",
- "You are live, so OBS keeps showing the scene it shows: switch to \"%1\" in OBS when you want.": "Tu es en direct, donc OBS garde la scène affichée : passe à \"%1\" dans OBS quand tu veux."
+ "You are live, so OBS keeps showing the scene it shows: switch to \"%1\" in OBS when you want.": "Tu es en direct, donc OBS garde la scène affichée : passe à \"%1\" dans OBS quand tu veux.",
+ "The chat is in followers-only mode (%1 minutes): a viewer who just followed cannot vote at first.": "Le chat est en mode abonnés-followers (%1 minutes) : un spectateur qui vient de suivre ne peut pas voter tout de suite.",
+ "The chat is in emote-only mode: nobody can vote with !1 or propose with !detour. Turn it off.": "Le chat est en mode emotes uniquement : personne ne peut voter avec !1 ni proposer avec !detour. Désactivez-le.",
+ "The chat is in subscribers-only mode: only subscribers can vote.": "Le chat est en mode abonnés uniquement : seuls les abonnés peuvent voter.",
+ "Slow mode is on: %1 seconds between two lines of a viewer.": "Le mode lent est actif : %1 secondes entre deux lignes d'un spectateur.",
+ "the account %1 is the streamer or a moderator in this chat: its answers get through, also in followers-only mode.": "le compte %1 est le streamer ou un modérateur de ce chat : ses réponses passent, même en mode followers.",
+ "The account %1 is no moderator in #%2: in followers-only or slow mode Twitch may drop its answers. Type /mod %1 in your chat.": "Le compte %1 n'est pas modérateur dans #%2 : en mode followers ou lent, Twitch peut ignorer ses réponses. Tapez /mod %1 dans votre chat.",
+ "Chat test: reads your chat for 10 minutes as a program with a Twitch stream does, without a game. Type !help, !detour <idea> and !1 in your chat (or let a friend do it) and watch this list and the overlay. A winner only runs its clock, for at most a minute. Nothing is pressed on a console.": "Test du chat : lit votre chat pendant 10 minutes comme un programme avec un stream Twitch, sans jeu. Tapez !help, !detour <idée> et !1 dans votre chat (ou demandez à un ami) et regardez cette liste et l'overlay. Un gagnant ne fait que tourner son chrono, une minute au plus. Rien n'est appuyé sur une console.",
+ "Start the chat test": "Lancer le test du chat",
+ "Stop the chat test": "Arrêter le test du chat",
+ "The chat test runs: %1 s left.": "Le test du chat est en cours : encore %1 s."
 }
