@@ -82,6 +82,7 @@
 #include "Common/Cpp/Cryptography/SecretSeal.h"
 #include "Common/Cpp/Json/JsonValue.h"
 #include "Common/Cpp/Options/StringOption.h"
+#include "ClaudeGG_CaptureCards.h"
 #include "ClaudeGG_ConsoleGuide.h"
 #include "ClaudeGG_Obs.h"
 #include "ClaudeGG_Embed.h"
@@ -5638,9 +5639,22 @@ private:
             return found;
         };
         const QStringList wanted = words(m_video_names[index]);
+        const QList<QAudioDevice> inputs = QMediaDevices::audioInputs();
         QAudioDevice best;
+        //  First the sound of the same USB device (Windows: its container id),
+        //  whatever its name: the name of the sound of an Elgato HD60 X did not
+        //  share a word with the name of its video ("Audio: no input found").
+        const QByteArray container = index < m_device_ids.size() ? camera_container(m_device_ids[index]) : QByteArray();
+        if (!container.isEmpty()){
+            for (const QAudioDevice& device : inputs){
+                if (audio_container(device.id()) == container){
+                    best = device;
+                    break;
+                }
+            }
+        }
         int best_score = 0;
-        for (const QAudioDevice& device : QMediaDevices::audioInputs()){
+        for (const QAudioDevice& device : best.isNull() ? inputs : QList<QAudioDevice>()){
             int score = 0;
             for (const QString& word : words(device.description())){
                 if (wanted.contains(word)){
