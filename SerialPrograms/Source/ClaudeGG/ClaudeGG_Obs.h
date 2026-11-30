@@ -193,8 +193,9 @@ public:
 
     //  A Browser source "Claude GG phone" with the picture of the phone, as big
     //  as the scene that is shown, under the overlay when the scene has it. A
-    //  scene that has it already keeps it where it is (its address is set
-    //  again). "automatic" (Start stream): nothing is added without a phone,
+    //  scene that has it already keeps it where it is with Start stream (its
+    //  address is set again); by hand it fills the scene again. A Window
+    //  Capture of Claude GG in the scene is hidden. "automatic" (Start stream): nothing is added without a phone,
     //  or to a scene with a capture card. "done" gets a line for the user
     //  (translated), once; "added": the source was made or put in the scene.
     void add_phone_source(bool automatic, std::function<void(bool ok, bool added, const QString& text)> done);
@@ -210,6 +211,12 @@ public:
     bool open_obs();
 
 private:
+    //  The scene item "id" of "scene" as big as the canvas, in the middle.
+    void fit_to_canvas(const QString& scene, int id, const QSize& canvas);
+    //  Hides the Window and Game Captures of Claude GG's own window in
+    //  "scene" (the phone and the capture card come straight from Claude GG).
+    void hide_own_window_captures(const QString& scene, std::function<void(const QStringList& hidden)> done);
+
     void connect_now();
     void on_connected();
     void on_ready_read();
@@ -242,6 +249,7 @@ private:
     void prepare_overlay(const std::shared_ptr<PrepareJob>& job);
     void prepare_chat(const std::shared_ptr<PrepareJob>& job);
     void prepare_finish(const std::shared_ptr<PrepareJob>& job);
+    void prepare_show(const std::shared_ptr<PrepareJob>& job);
     //  Puts the source "name" in the scene of the job (when it is not there),
     //  shown, scaled into "rect".
     void place_source(const std::shared_ptr<PrepareJob>& job, const QString& name, const QRect& rect, std::function<void(bool ok, const QString& why)> then);
