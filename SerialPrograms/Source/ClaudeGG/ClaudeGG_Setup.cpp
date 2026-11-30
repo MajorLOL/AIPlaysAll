@@ -83,6 +83,7 @@
 #include "Common/Cpp/Json/JsonValue.h"
 #include "Common/Cpp/Options/StringOption.h"
 #include "ClaudeGG_ConsoleGuide.h"
+#include "ClaudeGG_Discord.h"
 #include "ClaudeGG_Obs.h"
 #include "ClaudeGG_Embed.h"
 #include "ClaudeGG_Firmware.h"
@@ -13633,7 +13634,39 @@ void draw_twitch_logo(QPainter& painter, const QRectF& box, const QColor& color,
     painter.drawRect(QRectF(at(0.708, 0.214), at(0.792, 0.428)));
 }
 
+//  A logo like Discord's, drawn here: the round face of a game pad with two
+//  eyes.
+void draw_discord_logo(QPainter& painter, const QRectF& box, const QColor& color, const QColor& eyes){
+    const double w = box.width();
+    const double h = w * 0.76;
+    const double x0 = box.left();
+    const double y0 = box.center().y() - h / 2;
+    const auto at = [&](double x, double y){
+        return QPointF(x0 + x * w, y0 + y * h);
+    };
+    QPainterPath face;
+    face.moveTo(at(0.18, 0.08));
+    face.cubicTo(at(0.34, 0.00), at(0.40, 0.04), at(0.42, 0.10));
+    face.cubicTo(at(0.47, 0.08), at(0.53, 0.08), at(0.58, 0.10));
+    face.cubicTo(at(0.60, 0.04), at(0.66, 0.00), at(0.82, 0.08));
+    face.cubicTo(at(0.98, 0.35), at(1.00, 0.62), at(0.97, 0.84));
+    face.cubicTo(at(0.88, 0.93), at(0.78, 0.98), at(0.70, 1.00));
+    face.lineTo(at(0.64, 0.88));
+    face.cubicTo(at(0.55, 0.91), at(0.45, 0.91), at(0.36, 0.88));
+    face.lineTo(at(0.30, 1.00));
+    face.cubicTo(at(0.22, 0.98), at(0.12, 0.93), at(0.03, 0.84));
+    face.cubicTo(at(0.00, 0.62), at(0.02, 0.35), at(0.18, 0.08));
+    face.closeSubpath();
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(color);
+    painter.drawPath(face);
+    painter.setBrush(eyes);
+    painter.drawEllipse(QRectF(at(0.26, 0.42), at(0.42, 0.68)));
+    painter.drawEllipse(QRectF(at(0.58, 0.42), at(0.74, 0.68)));
+}
+
 const QColor TWITCH_PURPLE(145, 70, 255);
+const QColor DISCORD_BLURPLE(88, 101, 242);
 const QColor LIVE_RED(235, 64, 64);
 
 }
@@ -13647,6 +13680,19 @@ void Canvas::paint_stream_menu(QPainter& painter, double right){
     }
     constexpr double ICON = 30;
     constexpr double CY = 30;
+    if (m_app.discord){
+        const QRectF hit(right - ICON - 10, CY - 22, ICON + 10, 44);
+        const bool hover = hovered("app:discord");
+        draw_discord_logo(
+            painter, QRectF(hit.center().x() - ICON / 2, CY - ICON / 2, ICON, ICON),
+            with_alpha(hover ? DISCORD_BLURPLE.lighter(125) : DISCORD_BLURPLE, 1.0), white(hover ? 1.0 : 0.9)
+        );
+        if (focused("app:discord")){
+            panel(painter, hit.adjusted(-4, -2, 4, 2), 12, QColor(), with_alpha(YELLOW, 0.9), 2.4);
+        }
+        add_hit("app:discord", hit);
+        right = hit.left() - 10;
+    }
     if (m_app.twitch){
         const QRectF hit(right - ICON - 10, CY - 22, ICON + 10, 44);
         const bool hover = hovered("app:twitch");
@@ -13766,6 +13812,10 @@ bool Canvas::app_activate(const QString& id){
     }else if (id == "app:twitch"){
         if (m_app.twitch){
             m_app.twitch();
+        }
+    }else if (id == "app:discord"){
+        if (m_app.discord){
+            m_app.discord();
         }
     }else if (id == "app:stream"){
         if (m_app.stream_pressed){
@@ -17081,6 +17131,7 @@ int run_setup_test(QApplication& application, const QString& folder){
     {
         int obs = 0;
         int twitch = 0;
+        int discord = 0;
         int pressed = 0;
         StreamButtonState state;
         state.text = "Start stream";
@@ -17095,6 +17146,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         actions.claude = [](bool){};
         actions.obs = [&]{ obs++; };
         actions.twitch = [&]{ twitch++; };
+        actions.discord = [&]{ discord++; };
         actions.stream_state = [&]{ return state; };
         actions.stream_pressed = [&]{ pressed++; };
         SetupRequest request_stream;
@@ -17108,10 +17160,12 @@ int run_setup_test(QApplication& application, const QString& folder){
         stream.wait(2.5);
         checker.check(stream.has_hit("app:obs") && stream.has_hit("app:twitch") && stream.has_hit("app:stream") && stream.has_hit("app:settings"),
             "the top bar has the logos of OBS and Twitch, and Start stream");
+        checker.check(stream.has_hit("app:discord"), "the top bar has Discord's logo");
         stream.click("app:obs");
         stream.click("app:twitch");
+        stream.click("app:discord");
         stream.click("app:stream");
-        checker.check(obs == 1 && twitch == 1 && pressed == 1, "each opens its own panel, or starts the stream");
+        checker.check(obs == 1 && twitch == 1 && discord == 1 && pressed == 1, "each opens its own panel, or starts the stream");
         save(stream, folder, "setup-stream-top-bar");
         state.look = StreamButtonState::Look::LIVE;
         state.text = "Live 1:02:33";
@@ -17123,6 +17177,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         AppActions plain = actions;
         plain.obs = nullptr;
         plain.twitch = nullptr;
+        plain.discord = nullptr;
         plain.stream_state = nullptr;
         plain.stream_pressed = nullptr;
         Canvas without(request_stream, true, nullptr, &plain);
@@ -17131,12 +17186,16 @@ int run_setup_test(QApplication& application, const QString& folder){
         without.start(nullptr);
         without.show();
         without.wait(2.5);
-        checker.check(!without.has_hit("app:obs") && !without.has_hit("app:twitch") && !without.has_hit("app:stream"),
+        checker.check(!without.has_hit("app:obs") && !without.has_hit("app:twitch") && !without.has_hit("app:discord") && !without.has_hit("app:stream"),
             "a window without them draws none");
 
         QString log;
         const int failed = Obs::run_obs_self_check(log);
         checker.check(failed == 0, "the WebSocket frames and the password of OBS:\n" + log);
+
+        QString discord_log;
+        const int discord_failed = Discord::run_discord_self_check(discord_log);
+        checker.check(discord_failed == 0, "Discord's frames, the status and the messages:\n" + discord_log);
     }
 
     //  ---- the tour of the screen, at the first start of the window

@@ -27,6 +27,7 @@
 #include "Common/Cpp/Logging/AbstractLogger.h"
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "ClaudeGG/Assistant/Assistant_Settings.h"
+#include "ClaudeGG_Discord.h"
 #include "ClaudeGG_TwitchStream.h"
 
 namespace PokemonAutomation{
@@ -951,6 +952,9 @@ void Stream::record(bool reached, bool timed_out, bool stopped){
     if (!save_hall(m_hall_path, m_hall)){
         m_logger.log("Twitch: the hall of fame could not be saved (" + m_hall_path + ").", COLOR_ORANGE);
     }
+    //  A message to the channels on Discord (ClaudeGG_Discord.h).
+    const DetourRecord& done = m_hall.back();
+    Discord::detour_done(m_game, done.idea, done.by, done.votes, reached, timed_out, stopped, done.used_ms);
 }
 
 int64_t Stream::next_limit() const{
