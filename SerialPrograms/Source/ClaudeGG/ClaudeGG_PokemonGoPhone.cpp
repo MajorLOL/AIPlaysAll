@@ -413,6 +413,10 @@ QString AgentHost::take_timing(){
     take(m_spent_models, "models");
     take(m_spent_touch, "touches");
     take(m_spent_wait, "waits");
+    const long long saved = m_saved_us.exchange(0);
+    if (saved >= 100000){
+        parts << QString("%1 s not waited thanks to the live video").arg(saved / 1e6, 0, 'f', 1);
+    }
     return parts.join(", ");
 }
 
@@ -434,6 +438,51 @@ void AgentHost::sleep(double seconds){
             return;
         }
         std::this_thread::sleep_for(std::chrono::duration<double>(std::min(left, 0.05)));
+    }
+}
+
+void AgentHost::settle(double seconds){
+    const double start = now_seconds();
+    const double touch = m_last_touch;
+    //  Only a wait that follows a touch, long enough to be worth it, with the live video on.
+    if (!m_options.video || seconds < 0.8 || touch <= 0 || start - touch > 2.0){
+        sleep(seconds);
+        return;
+    }
+    Stream* video = stream();
+    if (video == nullptr || !m_stream || m_stream->age() < 4.0){
+        sleep(seconds);
+        return;
+    }
+    SpentClock clock(m_spent_wait);
+    const double end = start + seconds;
+    long long seq = -1;
+    bool changed = false;
+    double last_picture = start;
+    for (;;){
+        if (stop()){
+            throw Flow::Interrupted();
+        }
+        const double now = now_seconds();
+        if (now >= end){
+            return;
+        }
+        //  The agent sends a new picture only when the screen changed: a picture after the touch is a change, and no new
+        //  picture for a moment is a screen that stands still.
+        long long next = 0;
+        double when = 0;
+        cv::Mat small;
+        if (video->wait_new(seq, std::min(0.1, end - now), touch, next, when, small)){
+            seq = next;
+            changed = true;
+            last_picture = now_seconds();
+            continue;
+        }
+        const double after = now_seconds();
+        if (changed && after - last_picture >= 0.45 && after - start >= 0.6){
+            m_saved_us += (long long)((end - after) * 1e6);
+            return;
+        }
     }
 }
 
@@ -539,21 +588,25 @@ double AgentHost::wall(){
 
 void AgentHost::tap(int x, int y){
     SpentClock clock(m_spent_touch);
+    touched();
     m_fingers->tap(x, y, 120);
 }
 
 void AgentHost::swipe(int x1, int y1, int x2, int y2, int ms){
     SpentClock clock(m_spent_touch);
+    touched();
     m_fingers->swipes({Stroke{x1, y1, x2, y2, ms}});
 }
 
 void AgentHost::press(int x, int y, int ms){
     SpentClock clock(m_spent_touch);
+    touched();
     m_fingers->tap(x, y, ms);
 }
 
 void AgentHost::swipes(const std::vector<Stroke>& strokes){
     SpentClock clock(m_spent_touch);
+    touched();
     m_fingers->swipes(strokes);
 }
 
