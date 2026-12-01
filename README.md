@@ -143,7 +143,7 @@ Dependencies, as in Pokémon Automation:
 | **Dependency** | **License** |
 | --- | --- |
 | Qt6 | LGPLv3 |
-| [QDarkStyleSheet](https://github.com/ColinDuquesnoy/QDarkStyleSheet) | MIT |
+| [QDarkStyleSheet](https://github.com/ColinDuquesnoy/QDarkStyleSheet) | MIT (code), CC BY 4.0 (its pictures: QDarkStyle (c) 2013-2019 Colin Duquesnoy, (c) 2019 Daniel Cosmo Pizetta) |
 | [Qt Wav Reader](https://code.qt.io/cgit/qt/qtmultimedia.git/tree/examples/multimedia/spectrum/app/wavfile.cpp?h=5.15) | BSD |
 | [nlohmann json](https://github.com/nlohmann/json) | MIT |
 | [D++](https://github.com/brainboxdotcc/DPP) (in the source; the Windows build leaves it out) | Apache 2.0 |
@@ -153,5 +153,9 @@ Dependencies, as in Pokémon Automation:
 | [ONNX](https://github.com/microsoft/onnxruntime) | MIT |
 | [sdbus-c++](https://github.com/Kistler-Group/sdbus-cpp) | LGPLv2.1 |
 | [SDL](https://github.com/libsdl-org/SDL) | zlib |
+| [miniz](https://github.com/richgel999/miniz) | MIT |
+| [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) (the OCR models of the Packages) | Apache 2.0 |
+
+The full text of each license goes with the builds, in the folder `Licenses` ([SerialPrograms/Source/ClaudeGG/Licenses](SerialPrograms/Source/ClaudeGG/Licenses)).
 
 A tiny part of Pokémon Automation is not open source: by its own README, "mostly related to telemetry and internal research experiments". That part is not in this repository, so a build of AIPlaysAll does not contain it.
