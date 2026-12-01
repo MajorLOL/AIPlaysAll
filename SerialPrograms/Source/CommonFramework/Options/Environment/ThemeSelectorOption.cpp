@@ -20,7 +20,7 @@ void apply(){
     if (QCoreApplication::instance() == nullptr){
         return;
     }
-    ClaudeGG::apply_theme(current_mode);
+    AIPlaysAll::apply_theme(current_mode);
 }
 
 }

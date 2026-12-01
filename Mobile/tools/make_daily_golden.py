@@ -3,7 +3,7 @@
 daily_cycle() (the start time of the day, the run that goes on after a restart, the apps one after the other, the next run), run_one_game() (the time of
 every app counted, the battles first, the teams, the steps, the run time that is up, the battles that go on after a Pokémon of a reward was caught),
 finish_catch(), last_slot(), daily_limit(), daily_order(), load_daily()/save_daily() and reset_for_game() - the file that the C++ port,
-SerialPrograms/Source/ClaudeGG/ClaudeGG_PokemonGoDaily.cpp, is tested against.
+SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoDaily.cpp, is tested against.
 
     python3 tools/make_daily_golden.py            writes the file
     python3 tools/make_daily_golden.py --check    says whether the file is what the code does now (the stories stored in it are played again)

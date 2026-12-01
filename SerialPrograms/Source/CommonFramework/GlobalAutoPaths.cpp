@@ -5,8 +5,8 @@
  */
 
 #include "Common/Cpp/Filesystem/Filesystem.h"
-#include "ClaudeGG/ClaudeGG_InstancePaths.h"
-#include "ClaudeGG/ClaudeGG_OldSettings.h"
+#include "AIPlaysAll/AIPlaysAll_InstancePaths.h"
+#include "AIPlaysAll/AIPlaysAll_OldSettings.h"
 #include "GlobalAutoPaths.h"
 
 //#include <iostream>
@@ -97,8 +97,8 @@ std::string get_user_file_path(){
 
 const std::string& RUNTIME_BASE_PATH(){
     //  The folder that the program was started in; for an installation that is
-    //  not the first, its folder in Installations/ (see ClaudeGG_Instances.h).
-    static std::string path = ClaudeGG::runtime_base_path(Filesystem::application_scratch_path().string());
+    //  not the first, its folder in Installations/ (see AIPlaysAll_Instances.h).
+    static std::string path = AIPlaysAll::runtime_base_path(Filesystem::application_scratch_path().string());
     return path;
 }
 
@@ -113,11 +113,11 @@ static std::string& settings_taken_over_name(){
 const std::string& PROGRAM_SETTING_JSON_PATH(){
     static std::string path = [](){
         const std::string file = Filesystem::application_binary_name().replace_extension().string() + "-Settings.json";
-        //  The program was called SerialPrograms before build 98 and ClaudeGG
+        //  The program was called SerialPrograms before build 98 and AIPlaysAll
         //  before 30 November 2026: its first start under the new name takes
         //  the old settings over, and the other files of the settings folder.
-        ClaudeGG::take_over_old_settings(SETTINGS_PATH(), file, &settings_taken_over_name());
-        ClaudeGG::take_over_renamed_files(SETTINGS_PATH());
+        AIPlaysAll::take_over_old_settings(SETTINGS_PATH(), file, &settings_taken_over_name());
+        AIPlaysAll::take_over_renamed_files(SETTINGS_PATH());
         return SETTINGS_PATH() + file;
     }();
     return path;
@@ -148,7 +148,7 @@ const std::string& RESOURCE_PATH(){
 }
 const std::string& DOWNLOADED_RESOURCE_PATH(){
     //  One folder for all the installations: it holds what the program downloaded.
-    static std::string path = ClaudeGG::shared_base_path() + "DownloadedResources/";
+    static std::string path = AIPlaysAll::shared_base_path() + "DownloadedResources/";
     return path;
 }
 const std::string& UNIT_TEST_RESOURCE_PATH(){

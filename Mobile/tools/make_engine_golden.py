@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Makes tests/fixtures/engine_golden.json: what battle_engine.py answers for a lot of questions, as the file that
-the C++ port of it (SerialPrograms/Source/ClaudeGG/ClaudeGG_PokemonGoBattle.cpp) is tested against.
+the C++ port of it (SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoBattle.cpp) is tested against.
 
     python3 tools/make_engine_golden.py            writes the file
     python3 tools/make_engine_golden.py --check    says whether the file is what battle_engine.py answers now

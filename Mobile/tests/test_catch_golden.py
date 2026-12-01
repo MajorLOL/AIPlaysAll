@@ -1,7 +1,7 @@
 """The file that the C++ port of the catch screen around the throw (do_encounter, wait_for_result, fast_catch_leave, tap_button, pick_berry with
 tray_labels, finish_catch, ... of gamebot.py, played on a pretend phone with a pretend clock) is tested against is what the Python code does now.
 If this fails, one of those changed: run  python3 tools/make_catch_golden.py  and port the change to
-SerialPrograms/Source/ClaudeGG/ClaudeGG_PokemonGoCatch.cpp (its test then says what differs).  The file holds, for every little story, what the
+SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoCatch.cpp (its test then says what differs).  The file holds, for every little story, what the
 phone was asked for (screenshots, the screen classifier, the detector of buttons, the text readers, the berry tray, what the throws and the steps
 did) and what the code did (every tap, BACK, wait, log line and kept picture, what it returned or raised and what it remembers) in order."""
 import json

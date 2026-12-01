@@ -47,8 +47,8 @@ enum class OcrLibrary{
     TESSERACT,
 };
 
-//  ClaudeGG: the language of the menus, the settings and the explanations.
-//  See ClaudeGG/ClaudeGG_Language.h.
+//  AIPlaysAll: the language of the menus, the settings and the explanations.
+//  See AIPlaysAll/AIPlaysAll_Language.h.
 enum class UiLanguage{
     ENGLISH,
     DUTCH,
@@ -58,7 +58,7 @@ enum class UiLanguage{
     CUSTOM,     //  "Other": the file Languages/custom.json.
 };
 
-//  ClaudeGG: the console that the program is used with, as chosen in the
+//  AIPlaysAll: the console that the program is used with, as chosen in the
 //  setup (the screen after the language).
 enum class SetupConsole{
     NONE,       //  Not chosen yet.
@@ -114,27 +114,27 @@ private:
 public:
     Pimpl<CheckForUpdatesOption> CHECK_FOR_UPDATES;
 
-    //  ClaudeGG: the language, the setup (language and microcontroller),
+    //  AIPlaysAll: the language, the setup (language and microcontroller),
     //  and whether its questions still have to be asked at the next start.
     EnumDropdownOption<UiLanguage> LANGUAGE;
     EnumDropdownOption<SetupConsole> GAME_CONSOLE;
     //  The Raspberry Pi of a phone (the console "mobile"): where its agent is.
     //  The token of the agent is not here: it is kept apart, like the keys of
-    //  the assistant (see ClaudeGG_Mobile.h).
+    //  the assistant (see AIPlaysAll_Mobile.h).
     StringOption MOBILE_HOST;
     SimpleIntegerOption<uint16_t> MOBILE_PORT;
     //  The Raspberry Pi that is the GamePad of a Wii U (the console "wiiu"):
-    //  where its bridge is (see ClaudeGG/ClaudeGG_WiiU.h).
+    //  where its bridge is (see AIPlaysAll/AIPlaysAll_WiiU.h).
     StringOption WIIU_HOST;
     //  A PlayStation Vita with vita-agent-bridge (the console "vita"): its
-    //  address. Its token is in a file of its own (see ClaudeGG/ClaudeGG_Vita.h).
+    //  address. Its token is in a file of its own (see AIPlaysAll/AIPlaysAll_Vita.h).
     StringOption VITA_HOST;
     //  A Nintendo 3DS with Luma3DS (InputRedirection) and NTR-HR (the console
-    //  "3ds"): its address (see ClaudeGG/ClaudeGG_3DS.h).
+    //  "3ds"): its address (see AIPlaysAll/AIPlaysAll_3DS.h).
     StringOption N3DS_HOST;
     //  A Nintendo Switch with custom firmware and sys-botbase 3: its address as
     //  "IP:port" (the port 6000 when there is none), as Pokemon Automation's
-    //  "TCP: sys-botbase" takes it (see ClaudeGG/ClaudeGG_NetConsoles.h).
+    //  "TCP: sys-botbase" takes it (see AIPlaysAll/AIPlaysAll_NetConsoles.h).
     StringOption SYSBOT_HOST;
     ButtonOption OPEN_SETUP_BUTTON;
     BooleanCheckBoxOption ASK_LANGUAGE;
@@ -142,7 +142,7 @@ public:
     BooleanCheckBoxOption ASK_GAME;
     BooleanCheckBoxOption ASK_PROGRAM;
     BooleanCheckBoxOption KEEP_SCREEN_ON;
-    //  ClaudeGG: the watch page in the browser (see ClaudeGG/ClaudeGG_Watch.h).
+    //  AIPlaysAll: the watch page in the browser (see AIPlaysAll/AIPlaysAll_Watch.h).
     BooleanCheckBoxOption WATCH_PAGE;
     BooleanCheckBoxOption WATCH_HOME_NETWORK;
     SimpleIntegerOption<uint16_t> WATCH_PORT;
@@ -161,7 +161,7 @@ public:
     Pimpl<ResolutionOption> WINDOW_SIZE;
     Pimpl<ResolutionOption> LOG_WINDOW_SIZE;
     BooleanCheckBoxOption LOG_WINDOW_STARTUP;
-    //  ClaudeGG: the short film that plays first when the program starts.
+    //  AIPlaysAll: the short film that plays first when the program starts.
     BooleanCheckBoxOption PLAY_INTRO;
 
     Pimpl<KeyboardLayoutOption> KEYBOARD_CONTROLS_LAYOUT;

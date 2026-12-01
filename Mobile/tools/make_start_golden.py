@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Makes tests/fixtures/start_golden.json.qz (JSON, packed the way qCompress() of Qt does: the length, then zlib): what gamebot.py and
 spin_stop.py do when Pokémon GO is started, and what auto_battle() does before the battles - as the file that the C++ port of
-that (SerialPrograms/Source/ClaudeGG/ClaudeGG_PokemonGoStart.cpp) is tested against.
+that (SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoStart.cpp) is tested against.
 
     python3 tools/make_start_golden.py            writes the file
     python3 tools/make_start_golden.py --check    says whether the file is what the code does now (the stories stored in it are played again)

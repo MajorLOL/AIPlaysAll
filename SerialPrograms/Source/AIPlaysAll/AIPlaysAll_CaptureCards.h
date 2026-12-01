@@ -1,0 +1,132 @@
+/*  AIPlaysAll Capture Cards
+ *
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
+ *  (https://github.com/PokemonAutomation/).
+ *
+ *  The capture cards that AIPlaysAll knows by name, and what the formats of any
+ *  card say about it.
+ *
+ *  Every capture card reaches the program in the same way: Windows lists it as
+ *  a video input (Qt Multimedia, which uses Media Foundation), whether it is a
+ *  UVC card that needs no driver (Elgato HD60 X, HD60 S+, Cam Link 4K, the
+ *  cheap USB 3 dongles, Magewell, Razer Ripsaw, AVerMedia Live Gamer Ultra,
+ *  ...) or a card whose maker's driver makes it a video input (Elgato HD60 S,
+ *  4K60 S+, the internal Pro cards, AVerMedia's internal cards). So nothing
+ *  has to be added for a card to work: this file adds what to tell the user
+ *  about the card (does it need a driver, which resolution and frame rate is
+ *  best, what to look out for), and the rule for the default format that the
+ *  video pipeline follows (QFormatAggregator.cpp).
+ *
+ *  The facts come from the makers' pages (see CAPTURE-CARDS.md); none of the
+ *  cards has been tried with AIPlaysAll yet.
+ *
+ */
+
+#ifndef PokemonAutomation_AIPlaysAll_CaptureCards_H
+#define PokemonAutomation_AIPlaysAll_CaptureCards_H
+
+#include <vector>
+#include <QList>
+#include <QString>
+#include <QStringList>
+#include "CommonFramework/VideoPipeline/VideoFormats.h"
+
+class QCameraDevice;
+
+namespace PokemonAutomation{
+namespace AIPlaysAll{
+
+
+//  How the card reaches the computer.
+enum class CaptureLink{
+    USB3,           //  USB 3 (or USB-C, Thunderbolt): uncompressed 1080p at 60 fps.
+    USB2,           //  USB 2: 1080p comes compressed, or at fewer frames.
+    INTERNAL,       //  A card inside the computer (PCIe).
+    VIRTUAL,        //  Not a card: the picture of a program (OBS Studio).
+    CAMERA,         //  Not a card: a camera.
+};
+
+struct KnownCaptureCard{
+    const char* slug;
+    const char* name;           //  "Elgato HD60 X"
+    //  Pieces of the name Windows gives it, in lower case. A piece that starts
+    //  with "=" must be the whole name.
+    std::vector<const char*> names;
+    CaptureLink link;
+    bool needs_driver;          //  The maker's driver must be installed, or Windows shows no card.
+    const char* best;           //  "1080p at 60 fps": what to pick under the video.
+    const char* note;           //  What to look out for (English; translated where it is shown).
+};
+
+//  The cards, the most specific names first.
+const std::vector<KnownCaptureCard>& known_capture_cards();
+
+//  The card of a name as Windows gives it ("Game Capture HD60 X"), or nullptr.
+const KnownCaptureCard* recognize_capture_card(const QString& description);
+
+
+//  One format a card offers.
+struct CaptureMode{
+    int width = 0;
+    int height = 0;
+    int fps = 0;
+    VideoFormat format = VideoFormat::OTHER;
+};
+std::vector<CaptureMode> capture_modes(const QCameraDevice& device);
+
+//  Of two formats at the same frame rate, the one with the lower number is
+//  taken: NV12, YUYV and YUV420P need no decoding; MJPEG has to be decoded by
+//  the processor; P010 is the 10 bits of an HDR picture, whose colors differ
+//  from the ones the readers of the programs expect.
+int capture_format_rank(VideoFormat format);
+
+//  A frame rate that is smooth enough to be taken over a larger picture
+//  (50 is the TV of Europe; 60 is 59.94 rounded).
+bool smooth_frame_rate(size_t fps);
+
+//  The format the program takes when nothing was chosen under the video: the
+//  same rule as QFormatAggregator.cpp. Of 4K, 1080p and 1440p the first that
+//  comes at 50 fps or more, else the first of 4K, 1080p, 1440p and 720p that
+//  is there, else the largest; of that resolution the most frames a second,
+//  and of those the format with the lowest rank. (A card that gives 4K at 30
+//  and 1080p at 60, like the HD60 X, gets 1080p at 60.)
+CaptureMode default_capture_mode(const std::vector<CaptureMode>& modes);
+
+
+//  What to tell about a card: its name if it is known, and what its formats
+//  say (it gives only 30 fps, its fastest format is compressed, ...).
+struct CaptureAdvice{
+    const KnownCaptureCard* card = nullptr;
+    CaptureMode chosen;                 //  The default (width 0: the card gave no formats).
+    bool slow = false;                  //  Less than 50 fps at the default: worth a look.
+    bool not_a_card = false;            //  A camera.
+    QString en;                         //  In English (the log, the report for Claude).
+    QString shown;                      //  In the language of the program.
+};
+CaptureAdvice capture_advice(const QString& description, const std::vector<CaptureMode>& modes);
+
+//  One line for the log when a program opens the card: "Capture card: Elgato
+//  HD60 X (USB 3, no driver needed). Best: 1080p at 60 fps. ...".
+std::string capture_log_line(const QString& description, const std::vector<CaptureMode>& modes);
+
+//  The cards whose maker's driver must be installed, for the advice when no
+//  card is seen: "Elgato HD60 S, ...".
+QString cards_that_need_a_driver();
+
+
+//  The physical device (Windows: its container id, the same for the video and
+//  the sound of one USB capture card) of a video input (QCameraDevice::id(),
+//  the device's path) or an audio input (QAudioDevice::id(), the endpoint id).
+//  Empty when it is not known (not Windows, a device that is gone).
+QByteArray camera_container(const QByteArray& camera_id);
+QByteArray audio_container(const QByteArray& audio_id);
+
+
+//  The checks of this file: the number that failed, what failed in "report".
+int capture_card_tests(QStringList& report);
+
+
+
+}
+}
+#endif

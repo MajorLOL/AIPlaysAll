@@ -12,7 +12,7 @@
 #endif
 #include "Controllers/ControllerState.h"
 #include "StandardHid_Keyboard.h"
-#include "ClaudeGG/ClaudeGG_KeyboardState.h"
+#include "AIPlaysAll/AIPlaysAll_KeyboardState.h"
 
 //#include <iostream>
 //using std::cout;
@@ -143,8 +143,8 @@ void Keyboard::run_controller_input(const ControllerInputState& state){
         );
     }
 
-    //  ClaudeGG: what is held goes to a recording too (the program Macro).
-    on_command_input(timestamp, ClaudeGG::KeyboardMacroState(lstate.keys()));
+    //  AIPlaysAll: what is held goes to a recording too (the program Macro).
+    on_command_input(timestamp, AIPlaysAll::KeyboardMacroState(lstate.keys()));
 }
 
 

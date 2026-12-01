@@ -3,7 +3,7 @@
 LOCK SCREEN and the DIMMED GAME - is_dimmed() (the brightest pixels of the picture, the 99.5th percentile of the brightness as numpy takes it, are
 below 120), unlock() (the swipe lock screen of the phone: dismiss it, swipe it away like by hand, say when it stays) and unlock_game() (Pokemon GO dims
 and locks itself: tap, drag the little lock one of three ways, look again) - the file that the C++ port,
-SerialPrograms/Source/ClaudeGG/ClaudeGG_PokemonGoLock.cpp, is tested against.
+SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoLock.cpp, is tested against.
 
     python3 tools/make_lock_golden.py            writes the file
     python3 tools/make_lock_golden.py --check    says whether the file is what the code does now (the stories stored in it are played again)

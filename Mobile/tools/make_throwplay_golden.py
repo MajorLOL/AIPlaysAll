@@ -3,7 +3,7 @@
 when it throws a ball - humanize() (the variation of a 'realistic' throw), throw_ball(), throw_touch() (one throw as a single touch: the finger
 goes down, the ring is looked at while the ball is held or spun, the throw is timed, the ball is let go, and what the flight and the size of
 the ring teach), aim() (the simple throw), ring_track() and watch_flight() - as the file that the C++ port
-(SerialPrograms/Source/ClaudeGG/ClaudeGG_PokemonGoThrowPlay.cpp) is tested against.
+(SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoThrowPlay.cpp) is tested against.
 
     python3 tools/make_throwplay_golden.py            writes the file
     python3 tools/make_throwplay_golden.py --check    says whether the file is what the code does now (the stories stored in it are played again)

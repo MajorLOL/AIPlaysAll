@@ -71,7 +71,7 @@ CameraVideoSource::~CameraVideoSource(){
 //    cout << "Stopping Camera..." << endl;
 
     run_on_main_thread_and_wait([&]{
-        //  ClaudeGG: the displays get no frame (and no call into this
+        //  AIPlaysAll: the displays get no frame (and no call into this
         //  source) any more.
         for (const std::weak_ptr<DisplayMailbox>& item : m_display_mailboxes){
             if (std::shared_ptr<DisplayMailbox> mailbox = item.lock()){
@@ -198,7 +198,7 @@ QWidget* CameraVideoSource::make_display_QtWidget(QWidget* parent){
 
     m_metaobject->disconnect();
 
-    //  ClaudeGG: one frame at most on its way to this display (see
+    //  AIPlaysAll: one frame at most on its way to this display (see
     //  DisplayMailbox in the header). The camera's side runs on the thread
     //  that delivers the frame (DirectConnection): it only stores the frame
     //  and, when no call waits yet, posts one call to the GUI thread.
@@ -287,7 +287,7 @@ void DisplayMailbox::close(){
 
 
 CameraVideoDisplay::~CameraVideoDisplay(){
-    //  ClaudeGG: before the QML scene (and its sink) goes.
+    //  AIPlaysAll: before the QML scene (and its sink) goes.
     if (m_mailbox){
         m_mailbox->close();
     }

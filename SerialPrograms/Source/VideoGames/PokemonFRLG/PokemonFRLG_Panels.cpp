@@ -71,13 +71,13 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     ret.emplace_back("---- Story ----");
     ret.emplace_back(make_SingleSwitchProgram<AutoStory>());
 
-    //  ClaudeGG: Claude plays toward a goal the user writes down. Here
+    //  AIPlaysAll: Claude plays toward a goal the user writes down. Here
     //  with the routines of the AutoStory; the other lists have the one of
-    //  ClaudeGG/ClaudePlays.
+    //  AIPlaysAll/ClaudePlays.
     ret.emplace_back("---- Claude ----");
     ret.emplace_back(make_SingleSwitchProgram<ClaudePlays>());
 
-    //  ClaudeGG's own programs that have not been tested on a console
+    //  AIPlaysAll's own programs that have not been tested on a console
     //  yet (PanelQualityStanding::EXPERIMENTAL).
     ret.emplace_back("---- Experimental ----");
     ret.emplace_back(make_SingleSwitchProgram<LevelTrainer>());
@@ -100,7 +100,7 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     ret.emplace_back(make_SingleSwitchProgram<LegendaryRunAway>());
     ret.emplace_back(make_SingleSwitchProgram<ShinyHuntFishing>());
     ret.emplace_back(make_SingleSwitchProgram<ShinyHuntOverworld>());
-    //  ClaudeGG: without walking, by Sweet Scent or turning in place (also in the Safari Zone).
+    //  AIPlaysAll: without walking, by Sweet Scent or turning in place (also in the Safari Zone).
     ret.emplace_back(make_SingleSwitchProgram<ShinyHuntSweetScent>());
     ret.emplace_back(make_SingleSwitchProgram<PrizeCornerReset>());
 

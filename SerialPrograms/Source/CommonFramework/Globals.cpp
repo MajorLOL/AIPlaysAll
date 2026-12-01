@@ -54,20 +54,20 @@ const std::string PROGRAM_VERSION = PROGRAM_VERSION_BASE + "-user";
 
 
 
-//  ClaudeGG is a fork of Pokemon Automation's SerialPrograms. The version
+//  AIPlaysAll is a fork of Pokemon Automation's SerialPrograms. The version
 //  numbers above stay those of Pokemon Automation: they say which of its
 //  versions this fork is built on. The fork's own number is its build.
 
 //  The number of the build, written by the workflow that makes the builds
-//  (.github/workflows/claudegg-windows.yml). "local" for a build made
+//  (.github/workflows/aiplaysall-windows.yml). "local" for a build made
 //  by hand.
-#if __has_include("ClaudeGG/ClaudeGG_Build.h")
-#include "ClaudeGG/ClaudeGG_Build.h"
+#if __has_include("AIPlaysAll/AIPlaysAll_Build.h")
+#include "AIPlaysAll/AIPlaysAll_Build.h"
 #endif
-#ifndef CLAUDEGG_BUILD
-#define CLAUDEGG_BUILD "local"
+#ifndef AIPLAYSALL_BUILD
+#define AIPLAYSALL_BUILD "local"
 #endif
-const std::string PROGRAM_BUILD = CLAUDEGG_BUILD;
+const std::string PROGRAM_BUILD = AIPLAYSALL_BUILD;
 
 //  Before build 98: "PocketPilot Studio" (and "PocketPilot" before build 12).
 const std::string PROGRAM_NAME = "AIPlaysAll";

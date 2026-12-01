@@ -9,12 +9,12 @@
 
 #include "Common/Cpp/ColoredText.h"
 #include "Common/Cpp/Options/EnumDropdownOption.h"
-#include "ClaudeGG/ClaudeGG_Theme.h"
+#include "AIPlaysAll/AIPlaysAll_Theme.h"
 
 namespace PokemonAutomation{
 
 
-//  The look of the program: ClaudeGG's Night or Day, or one of the two
+//  The look of the program: AIPlaysAll's Night or Day, or one of the two
 //  classic looks of Pokemon Automation.
 class ThemeSelectorOption : public EnumDropdownOption<UiThemeMode>{
 public:

@@ -36,14 +36,14 @@
 #include "VideoGames/PokemonLZA/PokemonLZA_Panels.h"
 #include "VideoGames/PokemonPokopia/PokemonPokopia_Panels.h"
 #include "VideoGames/ZeldaTotK/ZeldaTotK_Panels.h"
-#include "ClaudeGG/ClaudePlays/ClaudePlays_Program.h"
-#include "ClaudeGG/ClaudeGG_PokemonGo.h"
-#include "ClaudeGG/ClaudeGG_ProgramList.h"
-#include "ClaudeGG/ClaudeGG_WiiU.h"
-#include "ClaudeGG/ClaudeGG_Vita.h"
-#include "ClaudeGG/ClaudeGG_3DS.h"
-#include "ClaudeGG/ClaudeGG_Android.h"
-#include "ClaudeGG/ClaudeGG_PhoneView.h"
+#include "AIPlaysAll/ClaudePlays/ClaudePlays_Program.h"
+#include "AIPlaysAll/AIPlaysAll_PokemonGo.h"
+#include "AIPlaysAll/AIPlaysAll_ProgramList.h"
+#include "AIPlaysAll/AIPlaysAll_WiiU.h"
+#include "AIPlaysAll/AIPlaysAll_Vita.h"
+#include "AIPlaysAll/AIPlaysAll_3DS.h"
+#include "AIPlaysAll/AIPlaysAll_Android.h"
+#include "AIPlaysAll/AIPlaysAll_PhoneView.h"
 #include "PanelLists.h"
 
 //#include <iostream>
@@ -74,75 +74,75 @@ std::vector<std::unique_ptr<PanelListDescriptor>> make_all_lists(){
     }
 
     lists.emplace_back(std::make_unique<NintendoSwitch::ZeldaTotK::PanelListFactory>());
-    //  ClaudeGG: Splatoon 3, a tile of its own since it has a program of its
-    //  own (Draw a post, ClaudeGG_SplatoonPost.h), with Claude Plays and Macro.
-    lists.emplace_back(std::make_unique<ClaudeGG::ClaudePlays::GameOnlyList>(ClaudeGG::ClaudePlays::GameId::SPLATOON_3));
-    //  ClaudeGG: Animal Crossing: New Horizons, the same (Wish on stars and
-    //  Craft in bulk, ClaudeGG_AnimalCrossing.h).
-    lists.emplace_back(std::make_unique<ClaudeGG::ClaudePlays::GameOnlyList>(ClaudeGG::ClaudePlays::GameId::ANIMAL_CROSSING_NEW_HORIZONS));
-    //  ClaudeGG: Breath of the Wild, the same (Snowball bowling,
-    //  ClaudeGG_ZeldaBotW.h).
-    lists.emplace_back(std::make_unique<ClaudeGG::ClaudePlays::GameOnlyList>(ClaudeGG::ClaudePlays::GameId::ZELDA_BOTW));
+    //  AIPlaysAll: Splatoon 3, a tile of its own since it has a program of its
+    //  own (Draw a post, AIPlaysAll_SplatoonPost.h), with Claude Plays and Macro.
+    lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::SPLATOON_3));
+    //  AIPlaysAll: Animal Crossing: New Horizons, the same (Wish on stars and
+    //  Craft in bulk, AIPlaysAll_AnimalCrossing.h).
+    lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::ANIMAL_CROSSING_NEW_HORIZONS));
+    //  AIPlaysAll: Breath of the Wild, the same (Snowball bowling,
+    //  AIPlaysAll_ZeldaBotW.h).
+    lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::ZELDA_BOTW));
 
-    //  ClaudeGG: whatever game is on the screen, played by Claude. A game with
+    //  AIPlaysAll: whatever game is on the screen, played by Claude. A game with
     //  no program of its own yet has no tile of its own: it is a choice of the
     //  option "Game" of this list's Claude Plays (a GameId and its profile, see
-    //  ClaudeGG/ClaudePlays/ClaudePlays_Games.h) until it has programs.
-    lists.emplace_back(std::make_unique<ClaudeGG::ClaudePlays::OtherGamesList>());
+    //  AIPlaysAll/ClaudePlays/ClaudePlays_Games.h) until it has programs.
+    lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::OtherGamesList>());
 
-    //  ClaudeGG: the PlayStation 3 (a wired board it takes as a USB gamepad):
+    //  AIPlaysAll: the PlayStation 3 (a wired board it takes as a USB gamepad):
     //  Claude Plays with its controller, for whatever game it shows. The page
     //  with the games shows it for that console only (consoles_of_game()).
-    lists.emplace_back(std::make_unique<ClaudeGG::ClaudePlays::GameOnlyList>(ClaudeGG::ClaudePlays::GameId::PLAYSTATION_3));
-    //  ClaudeGG: the original Xbox (that board through a Pico with OGX-Mini),
+    lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::PLAYSTATION_3));
+    //  AIPlaysAll: the original Xbox (that board through a Pico with OGX-Mini),
     //  the same way.
-    lists.emplace_back(std::make_unique<ClaudeGG::ClaudePlays::GameOnlyList>(ClaudeGG::ClaudePlays::GameId::ORIGINAL_XBOX));
-    //  ClaudeGG: the retro consoles (a wireless board through a BlueRetro
+    lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::ORIGINAL_XBOX));
+    //  AIPlaysAll: the retro consoles (a wireless board through a BlueRetro
     //  adapter), each with a list of its own, shown for the console "retro".
-    for (ClaudeGG::ClaudePlays::GameId id : {
-        ClaudeGG::ClaudePlays::GameId::PLAYSTATION_1,
-        ClaudeGG::ClaudePlays::GameId::PLAYSTATION_2,
-        ClaudeGG::ClaudePlays::GameId::GAMECUBE,
-        ClaudeGG::ClaudePlays::GameId::NINTENDO_64,
-        ClaudeGG::ClaudePlays::GameId::DREAMCAST,
-        //  ClaudeGG: the Xbox 360 (OGX-Mini), Remote Play of the PlayStation 4
+    for (AIPlaysAll::ClaudePlays::GameId id : {
+        AIPlaysAll::ClaudePlays::GameId::PLAYSTATION_1,
+        AIPlaysAll::ClaudePlays::GameId::PLAYSTATION_2,
+        AIPlaysAll::ClaudePlays::GameId::GAMECUBE,
+        AIPlaysAll::ClaudePlays::GameId::NINTENDO_64,
+        AIPlaysAll::ClaudePlays::GameId::DREAMCAST,
+        //  AIPlaysAll: the Xbox 360 (OGX-Mini), Remote Play of the PlayStation 4
         //  and 5 and of the Xbox One and Series, and the iPhone (a keyboard):
         //  a console of the setup each. The PlayStation Classic (OGX-Mini) too.
-        ClaudeGG::ClaudePlays::GameId::XBOX_360,
-        ClaudeGG::ClaudePlays::GameId::PS_REMOTE_PLAY,
-        ClaudeGG::ClaudePlays::GameId::XBOX_REMOTE_PLAY,
-        ClaudeGG::ClaudePlays::GameId::IPHONE,
-        ClaudeGG::ClaudePlays::GameId::PS_CLASSIC,
-        ClaudeGG::ClaudePlays::GameId::PS_DIRECT,
-        ClaudeGG::ClaudePlays::GameId::XBOX_DIRECT,
-        ClaudeGG::ClaudePlays::GameId::STEAM,
-        //  ClaudeGG: a game of the PS4 and PS5 with a tile of its own (played
+        AIPlaysAll::ClaudePlays::GameId::XBOX_360,
+        AIPlaysAll::ClaudePlays::GameId::PS_REMOTE_PLAY,
+        AIPlaysAll::ClaudePlays::GameId::XBOX_REMOTE_PLAY,
+        AIPlaysAll::ClaudePlays::GameId::IPHONE,
+        AIPlaysAll::ClaudePlays::GameId::PS_CLASSIC,
+        AIPlaysAll::ClaudePlays::GameId::PS_DIRECT,
+        AIPlaysAll::ClaudePlays::GameId::XBOX_DIRECT,
+        AIPlaysAll::ClaudePlays::GameId::STEAM,
+        //  AIPlaysAll: a game of the PS4 and PS5 with a tile of its own (played
         //  direct): Gran Turismo 7.
-        ClaudeGG::ClaudePlays::GameId::GRAN_TURISMO_7,
-        //  ClaudeGG: a game of the PC with a tile of its own: Forza Horizon.
-        ClaudeGG::ClaudePlays::GameId::FORZA_HORIZON,
+        AIPlaysAll::ClaudePlays::GameId::GRAN_TURISMO_7,
+        //  AIPlaysAll: a game of the PC with a tile of its own: Forza Horizon.
+        AIPlaysAll::ClaudePlays::GameId::FORZA_HORIZON,
     }){
-        lists.emplace_back(std::make_unique<ClaudeGG::ClaudePlays::GameOnlyList>(id));
+        lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(id));
     }
 
-    //  ClaudeGG: the game of the phone (Mobile/): the programs start the bot of the
+    //  AIPlaysAll: the game of the phone (Mobile/): the programs start the bot of the
     //  Raspberry Pi that the phone is plugged into. The page with the games shows
-    //  it for that console only (see ClaudeGG_Home.h, consoles_of_game()).
-    lists.emplace_back(std::make_unique<ClaudeGG::PokemonGo::PokemonGoList>());
-    lists.emplace_back(std::make_unique<ClaudeGG::Android::AndroidList>());
+    //  it for that console only (see AIPlaysAll_Home.h, consoles_of_game()).
+    lists.emplace_back(std::make_unique<AIPlaysAll::PokemonGo::PokemonGoList>());
+    lists.emplace_back(std::make_unique<AIPlaysAll::Android::AndroidList>());
 
-    //  ClaudeGG: the Wii U, whose GamePad is a Raspberry Pi (WiiU/vanilla-bridge):
+    //  AIPlaysAll: the Wii U, whose GamePad is a Raspberry Pi (WiiU/vanilla-bridge):
     //  pairing and Claude Plays. Shown for that console only (consoles_of_game()).
-    lists.emplace_back(std::make_unique<ClaudeGG::WiiU::WiiUList>());
+    lists.emplace_back(std::make_unique<AIPlaysAll::WiiU::WiiUList>());
 
-    //  ClaudeGG: the PlayStation Vita, over the network with vita-agent-bridge:
+    //  AIPlaysAll: the PlayStation Vita, over the network with vita-agent-bridge:
     //  a test of the connection and Claude Plays. Shown for that console only.
-    lists.emplace_back(std::make_unique<ClaudeGG::Vita::VitaList>());
+    lists.emplace_back(std::make_unique<AIPlaysAll::Vita::VitaList>());
 
-    //  ClaudeGG: the Nintendo 3DS, over the network with Luma3DS's
+    //  AIPlaysAll: the Nintendo 3DS, over the network with Luma3DS's
     //  InputRedirection and NTR-HR's picture. Shown for that console only.
-    lists.emplace_back(std::make_unique<ClaudeGG::ThreeDS::ThreeDSList>());
-    lists.emplace_back(std::make_unique<ClaudeGG::ThreeDS::UsumList>());
+    lists.emplace_back(std::make_unique<AIPlaysAll::ThreeDS::ThreeDSList>());
+    lists.emplace_back(std::make_unique<AIPlaysAll::ThreeDS::UsumList>());
 
     if (STATIC_GLOBALS.DEVELOPER_MODE){
         lists.emplace_back(std::make_unique<ML::PanelListFactory>());
@@ -151,8 +151,8 @@ std::vector<std::unique_ptr<PanelListDescriptor>> make_all_lists(){
 }
 
 //  What the page with the games shows of one list.
-ClaudeGG::HomeGame describe_list(const PanelListDescriptor& list){
-    ClaudeGG::HomeGame game;
+AIPlaysAll::HomeGame describe_list(const PanelListDescriptor& list){
+    AIPlaysAll::HomeGame game;
     game.name = QString::fromStdString(list.name());
     const ImageViewRGB32& icon = list.icon();
     if (icon){
@@ -160,7 +160,7 @@ ClaudeGG::HomeGame describe_list(const PanelListDescriptor& list){
         game.icon = QPixmap::fromImage(to_QImage_ref(icon).copy());
     }
     game.enabled = list.enabled();
-    game.consoles = ClaudeGG::consoles_of_game(game.name);
+    game.consoles = AIPlaysAll::consoles_of_game(game.name);
     return game;
 }
 
@@ -173,7 +173,7 @@ namespace{
 //  is made, but never shown, and its console is not loaded: only the options
 //  are, from the settings of the page, and they are kept there again, next to
 //  the console setup (which stays as it is).
-class SetupOptionsHolder final : public ClaudeGG::SetupProgramOptions, private ConfigOption::Listener{
+class SetupOptionsHolder final : public AIPlaysAll::SetupProgramOptions, private ConfigOption::Listener{
     //  Where the page keeps its console; not the options.
     static constexpr const char* CONSOLE_KEY = "ConsoleSetup";
 
@@ -188,7 +188,7 @@ public:
         }
         load();
         //  The phone is already live in the panel next to the options.
-        ClaudeGG::hide_phone_views(*m_options);
+        AIPlaysAll::hide_phone_views(*m_options);
         m_options->add_listener(*this);
         ConfigWidget* widget = ConfigWidget::make_from_option(*m_options, parent);
         if (widget != nullptr){
@@ -270,7 +270,7 @@ private:
 }
 
 
-std::unique_ptr<ClaudeGG::SetupProgramOptions> make_setup_options(
+std::unique_ptr<AIPlaysAll::SetupProgramOptions> make_setup_options(
     QWidget* parent, int game, const QString& program
 ){
     //  The lists are made once: their pictures are loaded then.
@@ -298,9 +298,9 @@ std::unique_ptr<ClaudeGG::SetupProgramOptions> make_setup_options(
 
 
 void describe_all_games(
-    std::vector<ClaudeGG::HomeGame>& games,
+    std::vector<AIPlaysAll::HomeGame>& games,
     std::string* error,
-    std::vector<ClaudeGG::HomeProgram>* programs
+    std::vector<AIPlaysAll::HomeProgram>* programs
 ){
     games.clear();
     if (programs != nullptr){
@@ -308,20 +308,20 @@ void describe_all_games(
     }
     try{
         for (const std::unique_ptr<PanelListDescriptor>& list : make_all_lists()){
-            ClaudeGG::HomeGame game = describe_list(*list);
+            AIPlaysAll::HomeGame game = describe_list(*list);
             //  The list of the Nintendo Switch has its settings, its virtual
             //  consoles and its tests in it too: of these only the programs
             //  are what the setup asks to start.
             const bool only_programs = list->name() == "Nintendo Switch";
             game.programs = 0;
             for (const PanelListDescriptor::ProgramSummary& summary : list->program_summaries()){
-                const QString section = ClaudeGG::section_title(QString::fromStdString(summary.section));
+                const QString section = AIPlaysAll::section_title(QString::fromStdString(summary.section));
                 if (only_programs && section != "Programs"){
                     continue;
                 }
                 game.programs++;
                 if (programs != nullptr){
-                    ClaudeGG::HomeProgram program;
+                    AIPlaysAll::HomeProgram program;
                     program.game = (int)games.size();
                     program.section = only_programs ? QString() : section;
                     program.name = QString::fromStdString(summary.name);
@@ -423,7 +423,7 @@ ProgramSelect::ProgramSelect(QWidget& parent, PanelHolder& holder)
     );
 }
 
-//  ClaudeGG: the list is locked, not disabled. A disabled list does not
+//  AIPlaysAll: the list is locked, not disabled. A disabled list does not
 //  scroll: while a program ran, the wheel did nothing and the bar did not
 //  move.
 void ProgramSelect::lock(){
@@ -439,7 +439,7 @@ void ProgramSelect::add(std::unique_ptr<PanelListDescriptor> list){
     int index = m_dropdown->count();
     const ImageViewRGB32& icon = list->icon();
     //  Without the series' name in front: the box is narrow.
-    const QString short_name = ClaudeGG::short_game_name(QString::fromStdString(list->name()));
+    const QString short_name = AIPlaysAll::short_game_name(QString::fromStdString(list->name()));
     if (icon){
         m_dropdown->addItem(
             QIcon(QPixmap::fromImage(to_QImage_ref(icon))),
@@ -531,16 +531,16 @@ void ProgramSelect::persistent_panel(std::string& game, std::string& program) co
 }
 
 void ProgramSelect::describe(
-    std::vector<ClaudeGG::HomeGame>& games,
-    std::vector<ClaudeGG::HomeProgram>& programs
+    std::vector<AIPlaysAll::HomeGame>& games,
+    std::vector<AIPlaysAll::HomeProgram>& programs
 ) const{
     games.clear();
     programs.clear();
     for (size_t index = 0; index < m_lists.size(); index++){
         const PanelListDescriptor& list = *m_lists[index];
-        ClaudeGG::HomeGame game = describe_list(list);
+        AIPlaysAll::HomeGame game = describe_list(list);
         for (PanelListDescriptor::ProgramSummary& summary : list.program_summaries()){
-            ClaudeGG::HomeProgram program;
+            AIPlaysAll::HomeProgram program;
             program.game = (int)index;
             program.section = QString::fromStdString(summary.section);
             program.name = QString::fromStdString(summary.name);

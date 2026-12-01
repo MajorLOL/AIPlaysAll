@@ -8,7 +8,7 @@
 #include "CommonFramework/VideoPipeline/VideoPipelineOptions.h"
 #include "VideoFrameQt.h"
 #include "QFormatAggregator.h"
-#include "ClaudeGG/ClaudeGG_CaptureCards.h"
+#include "AIPlaysAll/AIPlaysAll_CaptureCards.h"
 
 namespace PokemonAutomation{
 
@@ -93,7 +93,7 @@ const QCameraFormat* fastest_format(
             continue;
         }
         const size_t fps = format.second.begin()->first;
-        const int rank = ClaudeGG::capture_format_rank(format.first);
+        const int rank = AIPlaysAll::capture_format_rank(format.first);
         if (best == nullptr || fps > best_fps || (fps == best_fps && rank < best_rank)){
             best = &format.second.begin()->second;
             best_fps = fps;
@@ -128,7 +128,7 @@ QCameraFormat build_format_set(
         logger.log("Video Formats:" + aggregator.m_format_dump_str);
     }
 
-    //  ClaudeGG: "At most 60 fps from the capture card" (a less powerful
+    //  AIPlaysAll: "At most 60 fps from the capture card" (a less powerful
     //  computer): of each resolution and format, the rates above 60 are left
     //  out when there is one of 60 or less. Everything after this (the
     //  default, a saved choice, the list under the video) then keeps to it.
@@ -164,14 +164,14 @@ QCameraFormat build_format_set(
     //  Of 4K, 1080p and 1440p first the one that comes at 50 fps or more: a
     //  card that gives 4K at 30 and 1080p at 60 (Elgato HD60 X, Neo, Cam Link
     //  4K, AVerMedia Live Gamer Ultra) gets 1080p at 60, a new picture every
-    //  17 ms instead of 33. (The same rule: ClaudeGG_CaptureCards.h.)
+    //  17 ms instead of 33. (The same rule: AIPlaysAll_CaptureCards.h.)
     for (size_t c = 0; c < 3 && current_qformat == nullptr; c++){
         auto iter = aggregator.m_formats.find(RESOLUTION_PRIORITIES[c]);
         if (iter == aggregator.m_formats.end()){
             continue;
         }
         const QCameraFormat* fastest = fastest_format(iter->second);
-        if (fastest != nullptr && ClaudeGG::smooth_frame_rate((size_t)(std::max<float>(fastest->maxFrameRate(), 0) + 0.5))){
+        if (fastest != nullptr && AIPlaysAll::smooth_frame_rate((size_t)(std::max<float>(fastest->maxFrameRate(), 0) + 0.5))){
             current_qformat = fastest;
         }
     }

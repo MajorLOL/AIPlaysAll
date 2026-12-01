@@ -50,7 +50,7 @@ What does help, from the strongest:
 
 - The build job can only read the repository. The job that publishes can write, runs only for a build that passed, and checks the zip against the SHA-256 that the build made of it before it goes on the release.
 - What comes from outside is pinned: the actions by their commit, the Packages repository by its commit, esptool by its version and the SHA-256 of its Windows zip. The firmware that goes in the zip has a list of hashes (`Firmware/SHA256SUMS.txt`), and the program does not flash a file that is not the one that was hashed.
-- To move one of them on, change it in `.github/workflows/claudegg-windows.yml` on purpose.
+- To move one of them on, change it in `.github/workflows/aiplaysall-windows.yml` on purpose.
 
 ## Checking a download
 

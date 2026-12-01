@@ -148,7 +148,7 @@ void ProgramSession::validate_resource_list(){
     const std::unordered_set<std::string>& master_list = all_resource_names();
     for (const std::string& resource_string : m_descriptor.required_resources()){
         if (!master_list.contains(resource_string)){
-            //  ClaudeGG: not a reason to refuse the program. The list is a
+            //  AIPlaysAll: not a reason to refuse the program. The list is a
             //  file of the package (Resources/ResourceDownloadList.json), and
             //  a broken one (v0.2.0.30 and 31) made every program that needs
             //  a resource fail to load with "Invalid resource in descriptor".
@@ -370,7 +370,7 @@ void ProgramSession::run_program(){
     {
         RunningProgramScope running_scope(*this);
         if (!download_prereqs(*m_scope)){
-            //  ClaudeGG: back to STOPPED. Before, a failed (or stopped)
+            //  AIPlaysAll: back to STOPPED. Before, a failed (or stopped)
             //  download returned here with the state still RUNNING: the
             //  timer kept going and Stop hung on "Stopping Program...".
             std::lock_guard<Mutex> lg(m_lock);
@@ -487,7 +487,7 @@ RequiredResourceResult ProgramSession::find_missing_resources(){
 
     std::vector<std::string> missing_resources;
     for(const std::string& resource_type : m_descriptor.required_resources()){
-        //  ClaudeGG: a resource the package's list does not have (see
+        //  AIPlaysAll: a resource the package's list does not have (see
         //  validate_resource_list()): what to do, instead of an internal error.
         if (!all_resource_names().contains(resource_type)){
             if (Filesystem::is_directory(Filesystem::Path(DOWNLOADED_RESOURCE_PATH() + resource_type))){

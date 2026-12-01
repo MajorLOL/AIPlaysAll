@@ -22,7 +22,7 @@
 #include "CommonFramework/ResourceDownload/DownloadThread.h"
 #include "ML/Models/ML_ONNXRuntimeHelpers.h"
 #include "ML_PaddleOCRPipeline.h"
-#include "ClaudeGG/ClaudeGG_Packages.h"
+#include "AIPlaysAll/AIPlaysAll_Packages.h"
 
 using std::cout;
 using std::endl;
@@ -34,14 +34,14 @@ namespace ML{
 namespace{
 
 const char* const CHINESE_JAPANESE_RESOURCE = "PaddleOCRChineseJapanese";
-//  The same file in Claude GG's list of Pokemon Automation's files
-//  (ClaudeGG/ClaudeGG_Packages.h), where it is fetched at its first use.
+//  The same file in AIPlaysAll's list of Pokemon Automation's files
+//  (AIPlaysAll/AIPlaysAll_Packages.h), where it is fetched at its first use.
 const char* const CHINESE_JAPANESE_PACKAGE_FILE = "Resources/PaddleOCR/chinese/rec.onnx";
 
 //  The recognition model for Japanese and Chinese: in the Resources folder if
-//  it is there (a build with Pokemon Automation's folder whole, or Claude GG's
+//  it is there (a build with Pokemon Automation's folder whole, or AIPlaysAll's
 //  package once it was fetched), else the downloaded resource of an older
-//  build of Claude GG.
+//  build of AIPlaysAll.
 std::string chinese_rec_path(){
     std::string packaged = RESOURCE_PATH() + "PaddleOCR/chinese/rec.onnx";
     if (Filesystem::exists(Filesystem::Path(packaged))){
@@ -76,9 +76,9 @@ void PaddleOCRPipeline::ensure_downloaded(Language language){
         return;
     }
     if (!Filesystem::exists(Filesystem::Path(chinese_rec_path()))){
-        if (ClaudeGG::package_file_listed(CHINESE_JAPANESE_PACKAGE_FILE)){
-            //  Claude GG's package: fetched from Pokemon Automation's Packages.
-            const std::string error = ClaudeGG::fetch_package_file_now(CHINESE_JAPANESE_PACKAGE_FILE);
+        if (AIPlaysAll::package_file_listed(CHINESE_JAPANESE_PACKAGE_FILE)){
+            //  AIPlaysAll's package: fetched from Pokemon Automation's Packages.
+            const std::string error = AIPlaysAll::fetch_package_file_now(CHINESE_JAPANESE_PACKAGE_FILE);
             if (!error.empty()){
                 throw OperationFailedException(
                     ErrorReportMode::NO_ERROR_REPORT,

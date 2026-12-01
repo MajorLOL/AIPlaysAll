@@ -4,7 +4,7 @@ of the friends - the friend list that is read (parse_friends() with the grey arr
 readers of the gift screens (is_gift_screen(), find_pill_button(), send_button(), has_sticker_button(), is_friend_list()), the memory of the day
 (load_gift_state(), save_gift_state()), a visit to one friend (visit_friend(): open the gift that waits, scroll the profile to SEND GIFT, choose the
 first gift, SEND) and the whole round (gifts_round(): the avatar, the FRIENDS tab, the list scrolled to its end) - the file that the C++ port,
-SerialPrograms/Source/ClaudeGG/ClaudeGG_PokemonGoGifts.cpp, is tested against.
+SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoGifts.cpp, is tested against.
 
     python3 tools/make_gifts_golden.py            writes the file
     python3 tools/make_gifts_golden.py --check    says whether the file is what the code does now (the stories stored in it are played again)

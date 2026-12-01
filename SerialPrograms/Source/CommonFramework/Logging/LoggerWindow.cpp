@@ -26,7 +26,7 @@
 #include "CommonFramework/Windows/WindowTracker.h"
 #include "CommonFramework/Windows/MainWindow.h"
 #include "CommonFramework/Options/ResolutionOption.h"
-#include "ClaudeGG/ClaudeGG_Language.h"
+#include "AIPlaysAll/AIPlaysAll_Language.h"
 #include "LoggerWindow.h"
 
 namespace PokemonAutomation{
@@ -184,7 +184,7 @@ LoggerWindow::LoggerWindow(QWidget* parent)
     connect(m_copy, &QPushButton::clicked, this, [this]{
         //  (A space in the log is a non-breaking one in the window.)
         QGuiApplication::clipboard()->setText(m_text->toPlainText().replace(QChar(0xa0), ' '));
-        m_matches->setText(ClaudeGG::tr_ui("Copied."));
+        m_matches->setText(AIPlaysAll::tr_ui("Copied."));
     });
     new QShortcut(QKeySequence::Find, this, [this]{
         m_search->setFocus();
@@ -254,9 +254,9 @@ void LoggerWindow::update_search(){
     if (text.isEmpty()){
         m_matches->clear();
     }else if (count == 0){
-        m_matches->setText(ClaudeGG::tr_ui("No matches"));
+        m_matches->setText(AIPlaysAll::tr_ui("No matches"));
     }else{
-        m_matches->setText(ClaudeGG::tr_ui("Matches: %1").arg(count));
+        m_matches->setText(AIPlaysAll::tr_ui("Matches: %1").arg(count));
     }
 }
 
@@ -323,7 +323,7 @@ void LoggerWindow::update(){
 
 
 void LoggerWindow::resizeEvent(QResizeEvent* event){
-    //  In a panel of the main window (ClaudeGG_Panel.h) its place and size are no window's.
+    //  In a panel of the main window (AIPlaysAll_Panel.h) its place and size are no window's.
     if (parentWidget() != nullptr){
         return;
     }

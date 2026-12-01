@@ -1,7 +1,7 @@
 """The file that the C++ port of the layout check (judge_screen(), find_menu_button(), the change of the display size and the check of the layout of
 spin_stop.py and gamebot.py: is the game drawn the way the bot expects, and when it is not, `wm size` and back) is tested against is what the Python code
 does now.  If this fails, one of those changed: run
-python3 tools/make_layout_golden.py  and port the change to SerialPrograms/Source/ClaudeGG/ClaudeGG_PokemonGoLayout.cpp (its test then says what differs).  The
+python3 tools/make_layout_golden.py  and port the change to SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoLayout.cpp (its test then says what differs).  The
 file holds, for every little story, what the code was given (what `wm size` says, the screenshots drawn with a few ops, the files of the Pi) and what it did
 (log lines, sleeps, taps, `wm size` and the record of the change) in order, every event with the time of the pretend clock, and at the end of every call what
 it returned."""

@@ -19,7 +19,7 @@
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "VideoGames/PokemonFRLG/Inference/Dialogs/PokemonFRLG_DialogDetector.h"
-#include "ClaudeGG/ClaudeGG_ShinyClip.h"
+#include "AIPlaysAll/AIPlaysAll_ShinyClip.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Navigation.h"
 #include "PokemonFRLG_ShinyHunt-Fishing.h"
 
@@ -124,8 +124,8 @@ void ShinyHuntFishing::program(
                 env.console.video().snapshot(),
                 true
             );
-            //  ClaudeGG: a clip of the last seconds, in Screenshots/ShinyClips and in a message.
-            ClaudeGG::send_shiny_clip(env, env.console, NOTIFICATION_SHINY, "ShinyHunt-Fishing");
+            //  AIPlaysAll: a clip of the last seconds, in Screenshots/ShinyClips and in a message.
+            AIPlaysAll::send_shiny_clip(env, env.console, NOTIFICATION_SHINY, "ShinyHunt-Fishing");
             finished = true;
             break;
         }

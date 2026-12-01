@@ -23,7 +23,7 @@
 namespace PokemonAutomation{
 
 
-//  ClaudeGG: a size or version written as a number with a fraction of zero
+//  AIPlaysAll: a size or version written as a number with a fraction of zero
 //  (88030990.0, as PowerShell's Measure-Object writes it) is taken as the
 //  whole number it is. Before, such a number made the whole list empty, and
 //  every program that needs a resource failed to load with "Invalid resource
@@ -52,7 +52,7 @@ std::vector<DownloadedResourceMetadata> deserialize_resource_list_json(const Jso
         return std::vector<DownloadedResourceMetadata>();
     }
 
-    //  ClaudeGG: an entry that cannot be read is left out on its own; the
+    //  AIPlaysAll: an entry that cannot be read is left out on its own; the
     //  others stay (before, one such entry emptied the whole list).
     for (const JsonValue& resource_val : *resource_list){
         try{
@@ -64,7 +64,8 @@ std::vector<DownloadedResourceMetadata> deserialize_resource_list_json(const Jso
             size_t decompressed_bytes = (size_t)whole_number_throw(resource_obj, "DecompressedBytes");
             std::string url = resource_obj.get_string_throw("URL");
             std::string sha256 = resource_obj.get_string_throw("SHA256");
-            bool claudegg = resource_obj.get_boolean_default("ClaudeGG", false);
+            //  "ClaudeGG" is the name of the flag in lists from before the rename.
+            bool self_hosted = resource_obj.get_boolean_default("AIPlaysAll", resource_obj.get_boolean_default("ClaudeGG", false));
 
             DownloadedResourceMetadata resource = {
                 resource_name,
@@ -73,7 +74,7 @@ std::vector<DownloadedResourceMetadata> deserialize_resource_list_json(const Jso
                 decompressed_bytes,
                 url,
                 sha256,
-                claudegg
+                self_hosted
             };
 
             resources.emplace_back(std::move(resource));
@@ -228,7 +229,7 @@ DownloadedResourceMetadata get_remote_resource_metadata_from_resource_slug(const
     //  there is to know (and the SHA-256 that the download is checked with).
     if (all_resource_names().contains(target_resource_slug)){
         DownloadedResourceMetadata local = get_expected_resource_metadata_from_resource_slug(target_resource_slug);
-        if (local.claudegg){
+        if (local.self_hosted){
             return local;
         }
     }

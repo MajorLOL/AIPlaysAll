@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Makes tests/fixtures/nav_golden.json: what battle_nav.py answers for a lot of screens, as the file that the
-C++ port of it (SerialPrograms/Source/ClaudeGG/ClaudeGG_PokemonGoNav.cpp) is tested against.
+C++ port of it (SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoNav.cpp) is tested against.
 
     python3 tools/make_nav_golden.py            writes the file
     python3 tools/make_nav_golden.py --check    says whether the file is what battle_nav.py answers now

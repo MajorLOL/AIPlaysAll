@@ -1,6 +1,6 @@
 """The file that the C++ port of battle_engine is tested against is what battle_engine.py answers now.  If this
 fails, battle_engine.py changed: run  python3 tools/make_engine_golden.py  and port the change to
-SerialPrograms/Source/ClaudeGG/ClaudeGG_PokemonGoBattle.cpp (its test then says what differs)."""
+SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoBattle.cpp (its test then says what differs)."""
 import os
 import subprocess
 import sys

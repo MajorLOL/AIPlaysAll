@@ -1,6 +1,6 @@
 /*  Shiny Hunt - Sweet Scent
  *
- *  Part of ClaudeGG, which is based on Pokemon Automation
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  A shiny hunt that starts each battle where the player stands, without

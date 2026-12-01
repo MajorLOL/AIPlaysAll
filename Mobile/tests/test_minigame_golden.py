@@ -1,6 +1,6 @@
 """The file that the C++ port of battle_minigame is tested against is what battle_minigame.py answers now.  If
 this fails, battle_minigame.py changed: run  python3 tools/make_minigame_golden.py  and port the change to
-SerialPrograms/Source/ClaudeGG/ClaudeGG_PokemonGoMinigame.cpp (its test then says what differs).  (Another
+SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoMinigame.cpp (its test then says what differs).  (Another
 version of OpenCV than the one that made the file moves a few pixels: that is allowed for a few of the pictures.)"""
 import os
 import subprocess

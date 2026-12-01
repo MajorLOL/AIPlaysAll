@@ -49,22 +49,22 @@
 #include "Options/QtWidget/WallpaperWidget.h"
 #include "Startup/SetupSettings.h"
 #include "Windows/MainWindow.h"
-#include "ClaudeGG/ClaudeGG_Embed.h"
-#include "ClaudeGG/ClaudeGG_Host.h"
-#include "ClaudeGG/ClaudeGG_Mobile.h"
-#include "ClaudeGG/ClaudeGG_Checkup.h"
-#include "ClaudeGG/ClaudeGG_Instances.h"
-#include "ClaudeGG/ClaudeGG_Intro.h"
-#include "ClaudeGG/ClaudeGG_Language.h"
-#include "ClaudeGG/ClaudeGG_MemoryWatch.h"
-#include "ClaudeGG/ClaudeGG_OldSettings.h"
-#include "ClaudeGG/ClaudeGG_Packages.h"
-#include "ClaudeGG/ClaudeGG_Setup.h"
-#include "ClaudeGG/ClaudeGG_SelfTest.h"
-#include "ClaudeGG/ClaudeGG_Updater.h"
+#include "AIPlaysAll/AIPlaysAll_Embed.h"
+#include "AIPlaysAll/AIPlaysAll_Host.h"
+#include "AIPlaysAll/AIPlaysAll_Mobile.h"
+#include "AIPlaysAll/AIPlaysAll_Checkup.h"
+#include "AIPlaysAll/AIPlaysAll_Instances.h"
+#include "AIPlaysAll/AIPlaysAll_Intro.h"
+#include "AIPlaysAll/AIPlaysAll_Language.h"
+#include "AIPlaysAll/AIPlaysAll_MemoryWatch.h"
+#include "AIPlaysAll/AIPlaysAll_OldSettings.h"
+#include "AIPlaysAll/AIPlaysAll_Packages.h"
+#include "AIPlaysAll/AIPlaysAll_Setup.h"
+#include "AIPlaysAll/AIPlaysAll_SelfTest.h"
+#include "AIPlaysAll/AIPlaysAll_Updater.h"
 #include "CommonFramework/Globals.h"
-#include "ClaudeGG/ClaudeGG_UpdateDialog.h"
-#include "ClaudeGG/ClaudeGG_MoreCheckups.h"
+#include "AIPlaysAll/AIPlaysAll_UpdateDialog.h"
+#include "AIPlaysAll/AIPlaysAll_MoreCheckups.h"
 #include "GlobalSettingsPanel.h"
 #include "GlobalServices.h"
 #include "PersistentSettings.h"
@@ -99,7 +99,7 @@ FileLogger& global_file_logger(){
             //  The overview of the installations has a log of its own: it runs at the
             //  same time as the installation whose folder it was started in.
             .file_path = USER_FILE_PATH() + Filesystem::application_binary_name().stem().string() +
-                (ClaudeGG::is_overview_process() ? "-Installations" : "") + ".log",
+                (AIPlaysAll::is_overview_process() ? "-Installations" : "") + ".log",
         }
     );
     return logger;
@@ -124,25 +124,25 @@ int run_program(int argc, char *argv[]){
     {
         bool test_run = false;
         for (int i = 1; i < argc; i++){
-            if (strcmp(argv[i], ClaudeGG::UI_SCREENSHOTS_OPTION) == 0 ||
-                strcmp(argv[i], ClaudeGG::SETUP_TEST_OPTION) == 0 ||
-                strcmp(argv[i], ClaudeGG::LANGUAGE_TEST_OPTION) == 0 ||
-                strcmp(argv[i], ClaudeGG::INTRO_TEST_OPTION) == 0 ||
-                strcmp(argv[i], ClaudeGG::TUTORIAL_TEST_OPTION) == 0 ||
-                strcmp(argv[i], ClaudeGG::INSTANCE_TEST_OPTION) == 0 ||
-                strcmp(argv[i], ClaudeGG::INSTANCES_HUB_TEST_OPTION) == 0 ||
-                strcmp(argv[i], ClaudeGG::EMBED_TEST_OPTION) == 0 ||
-                strcmp(argv[i], ClaudeGG::EMBED_PROBE_OPTION) == 0 ||
-                strcmp(argv[i], ClaudeGG::MOBILE_TEST_OPTION) == 0 ||
-                strcmp(argv[i], ClaudeGG::PACKAGES_TEST_OPTION) == 0 ||
+            if (strcmp(argv[i], AIPlaysAll::UI_SCREENSHOTS_OPTION) == 0 ||
+                strcmp(argv[i], AIPlaysAll::SETUP_TEST_OPTION) == 0 ||
+                strcmp(argv[i], AIPlaysAll::LANGUAGE_TEST_OPTION) == 0 ||
+                strcmp(argv[i], AIPlaysAll::INTRO_TEST_OPTION) == 0 ||
+                strcmp(argv[i], AIPlaysAll::TUTORIAL_TEST_OPTION) == 0 ||
+                strcmp(argv[i], AIPlaysAll::INSTANCE_TEST_OPTION) == 0 ||
+                strcmp(argv[i], AIPlaysAll::INSTANCES_HUB_TEST_OPTION) == 0 ||
+                strcmp(argv[i], AIPlaysAll::EMBED_TEST_OPTION) == 0 ||
+                strcmp(argv[i], AIPlaysAll::EMBED_PROBE_OPTION) == 0 ||
+                strcmp(argv[i], AIPlaysAll::MOBILE_TEST_OPTION) == 0 ||
+                strcmp(argv[i], AIPlaysAll::PACKAGES_TEST_OPTION) == 0 ||
                 //  (Also while the program is open: it only looks.)
-                strcmp(argv[i], ClaudeGG::SELF_TEST_OPTION) == 0 ||
+                strcmp(argv[i], AIPlaysAll::SELF_TEST_OPTION) == 0 ||
                 strcmp(argv[i], "--command-line-test-mode") == 0
             ){
                 test_run = true;
             }
         }
-        ClaudeGG::set_test_run(test_run);
+        AIPlaysAll::set_test_run(test_run);
     }
 
     //  The folder of an installation that is not the first is made before the
@@ -213,7 +213,7 @@ int run_program(int argc, char *argv[]){
     logger.log("Starting Program...");
     logger.log("Current path: " + Filesystem::current_path().string_slash_normalized());
     logger.log("Executable path: " + Filesystem::application_binary_directory().string_slash_normalized());
-    logger.log("Installation: " + ClaudeGG::current_instance() + (ClaudeGG::is_overview_process() ? " (the overview of the installations)" : ""));
+    logger.log("Installation: " + AIPlaysAll::current_instance() + (AIPlaysAll::is_overview_process() ? " (the overview of the installations)" : ""));
     logger.log("Program setting folder: " + SETTINGS_PATH());
     logger.log("Program resources folder: " + RESOURCE_PATH());
 #ifdef PA_DPP
@@ -256,51 +256,51 @@ int run_program(int argc, char *argv[]){
     }
 
     //  Pokemon Automation's files are not in the package: the program fetches
-    //  them from Pokemon Automation (ClaudeGG_Packages.h). The test of that
+    //  them from Pokemon Automation (AIPlaysAll_Packages.h). The test of that
     //  fetches all of them and checks each, without a window.
     for (int i = 1; i < argc; i++){
-        if (strcmp(argv[i], ClaudeGG::PACKAGES_TEST_OPTION) == 0){
-            return ClaudeGG::run_packages_test(application, argc, argv);
+        if (strcmp(argv[i], AIPlaysAll::PACKAGES_TEST_OPTION) == 0){
+            return AIPlaysAll::run_packages_test(application, argc, argv);
         }
     }
     //  Else they are fetched in the background while the intro and the setup
     //  run; the program waits for them only where they are needed (below,
     //  before the main window). Not for the tests and not for the overview of
     //  the installations, which reads none of them.
-    if (!ClaudeGG::is_test_run() && !ClaudeGG::is_overview_process()){
-        ClaudeGG::start_packages_download(logger);
+    if (!AIPlaysAll::is_test_run() && !AIPlaysAll::is_overview_process()){
+        AIPlaysAll::start_packages_download(logger);
     }
     ScopeExit stop_packages([]{
-        ClaudeGG::stop_packages_download();
+        AIPlaysAll::stop_packages_download();
     });
 
     //  An installation runs once: starting one that already runs shows the
     //  overview of the installations instead (where it can be opened, and a new
     //  one made). Nothing of it is read or written first. Not for the tests, and
     //  not for the overview itself, which has its own way of being once.
-    std::unique_ptr<ClaudeGG::InstanceGuard> instance_guard;
-    std::unique_ptr<ClaudeGG::InstanceLink> instance_link;
-    if (!ClaudeGG::is_test_run() && !ClaudeGG::is_overview_process()){
-        const std::string scratch = ClaudeGG::shared_base_path();
-        instance_guard = std::make_unique<ClaudeGG::InstanceGuard>(
-            QString::fromStdString(ClaudeGG::instance_meta_path(scratch, ClaudeGG::current_instance()))
+    std::unique_ptr<AIPlaysAll::InstanceGuard> instance_guard;
+    std::unique_ptr<AIPlaysAll::InstanceLink> instance_link;
+    if (!AIPlaysAll::is_test_run() && !AIPlaysAll::is_overview_process()){
+        const std::string scratch = AIPlaysAll::shared_base_path();
+        instance_guard = std::make_unique<AIPlaysAll::InstanceGuard>(
+            QString::fromStdString(AIPlaysAll::instance_meta_path(scratch, AIPlaysAll::current_instance()))
         );
         if (!instance_guard->acquired()){
             logger.log(
-                "Installation " + ClaudeGG::current_instance() + " runs already: showing the overview of the installations.",
+                "Installation " + AIPlaysAll::current_instance() + " runs already: showing the overview of the installations.",
                 COLOR_BLUE
             );
-            ClaudeGG::show_instances_overview();
+            AIPlaysAll::show_instances_overview();
             return 0;
         }
         //  The overview asks it to come forward on this connection.
-        instance_link = std::make_unique<ClaudeGG::InstanceLink>(
-            ClaudeGG::instance_link_name(scratch, QString::fromStdString("i" + ClaudeGG::current_instance())),
+        instance_link = std::make_unique<AIPlaysAll::InstanceLink>(
+            AIPlaysAll::instance_link_name(scratch, QString::fromStdString("i" + AIPlaysAll::current_instance())),
             [](const QString& command){
                 if (command == "show"){
-                    ClaudeGG::bring_instance_forward();
+                    AIPlaysAll::bring_instance_forward();
                 }else if (command == "close"){
-                    ClaudeGG::close_instance_windows();
+                    AIPlaysAll::close_instance_windows();
                 }
             }
         );
@@ -345,10 +345,10 @@ int run_program(int argc, char *argv[]){
     //  without a window.
     //  (Not for an installation that is not the first: the film was seen. It
     //  starts at once with the setup.)
-    bool play_intro = GlobalSettings::instance().PLAY_INTRO && ClaudeGG::is_main_instance();
+    bool play_intro = GlobalSettings::instance().PLAY_INTRO && AIPlaysAll::is_main_instance();
     //  The test of typing in the main window (--embed-test): the program itself, in a window it was given, with its
     //  settings open at once (no intro, no setup).
-    const bool settings_probe = ClaudeGG::is_embed_settings_probe(argc, argv);
+    const bool settings_probe = AIPlaysAll::is_embed_settings_probe(argc, argv);
     if (settings_probe){
         play_intro = false;
     }
@@ -356,26 +356,26 @@ int run_program(int argc, char *argv[]){
         bool intro_test = false;
         bool tutorial_test = false;
         for (int i = 1; i < argc; i++){
-            if (strcmp(argv[i], ClaudeGG::NO_INTRO_OPTION) == 0 ||
-                strcmp(argv[i], ClaudeGG::UI_SCREENSHOTS_OPTION) == 0 ||
+            if (strcmp(argv[i], AIPlaysAll::NO_INTRO_OPTION) == 0 ||
+                strcmp(argv[i], AIPlaysAll::UI_SCREENSHOTS_OPTION) == 0 ||
                 strcmp(argv[i], "--command-line-test-mode") == 0
             ){
                 play_intro = false;
             }
-            if (strcmp(argv[i], ClaudeGG::INTRO_TEST_OPTION) == 0){
+            if (strcmp(argv[i], AIPlaysAll::INTRO_TEST_OPTION) == 0){
                 intro_test = true;
             }
-            if (strcmp(argv[i], ClaudeGG::TUTORIAL_TEST_OPTION) == 0){
+            if (strcmp(argv[i], AIPlaysAll::TUTORIAL_TEST_OPTION) == 0){
                 tutorial_test = true;
             }
         }
         if (intro_test){
-            return ClaudeGG::run_intro_test(application);
+            return AIPlaysAll::run_intro_test(application);
         }
         if (tutorial_test){
             //  What it found goes in the log, where the workflow reads it.
             QStringList report;
-            const int code = ClaudeGG::run_tutorial_test(application, report);
+            const int code = AIPlaysAll::run_tutorial_test(application, report);
             Logger& test_logger = global_logger_tagged();
             for (const QString& line : report){
                 test_logger.log(line.toStdString(), Color());
@@ -403,49 +403,49 @@ int run_program(int argc, char *argv[]){
         QString embed_folder;
         QString host_folder;
         for (int i = 1; i < argc; i++){
-            if (strcmp(argv[i], ClaudeGG::INSTANCE_TEST_OPTION) == 0){
+            if (strcmp(argv[i], AIPlaysAll::INSTANCE_TEST_OPTION) == 0){
                 instance_test = true;
             }
-            if (strcmp(argv[i], ClaudeGG::EMBED_PROBE_OPTION) == 0){
+            if (strcmp(argv[i], AIPlaysAll::EMBED_PROBE_OPTION) == 0){
                 embed_probe = true;
             }
-            if (strcmp(argv[i], ClaudeGG::MOBILE_TEST_OPTION) == 0){
+            if (strcmp(argv[i], AIPlaysAll::MOBILE_TEST_OPTION) == 0){
                 mobile_test = true;
                 ask_setup = false;
                 if (i + 1 < argc){
                     mobile_folder = QString::fromLocal8Bit(argv[i + 1]);
                 }
             }
-            if (strcmp(argv[i], ClaudeGG::HOST_TEST_OPTION) == 0){
+            if (strcmp(argv[i], AIPlaysAll::HOST_TEST_OPTION) == 0){
                 host_test = true;
                 ask_setup = false;
                 if (i + 1 < argc){
                     host_folder = QString::fromLocal8Bit(argv[i + 1]);
                 }
             }
-            if (strcmp(argv[i], ClaudeGG::EMBED_TEST_OPTION) == 0){
+            if (strcmp(argv[i], AIPlaysAll::EMBED_TEST_OPTION) == 0){
                 embed_test = true;
                 if (i + 1 < argc){
                     embed_folder = QString::fromLocal8Bit(argv[i + 1]);
                 }
             }
-            if (strcmp(argv[i], ClaudeGG::INSTANCES_HUB_TEST_OPTION) == 0){
+            if (strcmp(argv[i], AIPlaysAll::INSTANCES_HUB_TEST_OPTION) == 0){
                 hub_test = true;
                 if (i + 1 < argc){
                     hub_folder = QString::fromLocal8Bit(argv[i + 1]);
                 }
             }
-            if (strcmp(argv[i], ClaudeGG::NO_LANGUAGE_PROMPT_OPTION) == 0 ||
-                strcmp(argv[i], ClaudeGG::UI_SCREENSHOTS_OPTION) == 0 ||
-                strcmp(argv[i], ClaudeGG::INTRO_TEST_OPTION) == 0 ||
+            if (strcmp(argv[i], AIPlaysAll::NO_LANGUAGE_PROMPT_OPTION) == 0 ||
+                strcmp(argv[i], AIPlaysAll::UI_SCREENSHOTS_OPTION) == 0 ||
+                strcmp(argv[i], AIPlaysAll::INTRO_TEST_OPTION) == 0 ||
                 strcmp(argv[i], "--command-line-test-mode") == 0
             ){
                 ask_setup = false;
             }
-            if (strcmp(argv[i], ClaudeGG::LANGUAGE_TEST_OPTION) == 0){
+            if (strcmp(argv[i], AIPlaysAll::LANGUAGE_TEST_OPTION) == 0){
                 language_test = true;
             }
-            if (strcmp(argv[i], ClaudeGG::SETUP_TEST_OPTION) == 0){
+            if (strcmp(argv[i], AIPlaysAll::SETUP_TEST_OPTION) == 0){
                 setup_test = true;
                 if (i + 1 < argc){
                     setup_folder = QString::fromLocal8Bit(argv[i + 1]);
@@ -457,55 +457,55 @@ int run_program(int argc, char *argv[]){
             ask_setup = false;
         }
         if (language_test){
-            return ClaudeGG::run_language_test(application);
+            return AIPlaysAll::run_language_test(application);
         }
-        ClaudeGG::install_language_support(application);
+        AIPlaysAll::install_language_support(application);
         if (setup_test){
-            return ClaudeGG::run_setup_test(application, setup_folder);
+            return AIPlaysAll::run_setup_test(application, setup_folder);
         }
         //  The tests of the installations, and the overview of them: a process
-        //  of its own that shows the miniatures (see ClaudeGG_Instances.h).
+        //  of its own that shows the miniatures (see AIPlaysAll_Instances.h).
         if (instance_test){
-            return ClaudeGG::run_instance_test(application);
+            return AIPlaysAll::run_instance_test(application);
         }
         if (hub_test){
-            return ClaudeGG::run_instances_hub(application, hub_folder);
+            return AIPlaysAll::run_instances_hub(application, hub_folder);
         }
         //  The self-test of the setup, without a window: a report and an exit
-        //  code, for Claude Code and the workflow (ClaudeGG_Checkup.h).
-        ClaudeGG::add_more_checkups();
-        if (ClaudeGG::is_self_test(argc, argv)){
-            return ClaudeGG::run_self_test(application, argc, argv);
+        //  code, for Claude Code and the workflow (AIPlaysAll_Checkup.h).
+        AIPlaysAll::add_more_checkups();
+        if (AIPlaysAll::is_self_test(argc, argv)){
+            return AIPlaysAll::run_self_test(application, argc, argv);
         }
         //  The connection to a phone through a Raspberry Pi, against the agent
         //  of Mobile/agent with a phone that is not there.
         if (mobile_test){
-            return ClaudeGG::run_mobile_test(application, mobile_folder);
+            return AIPlaysAll::run_mobile_test(application, mobile_folder);
         }
         //  The proof of the embedding: a window in a window of another process.
         if (embed_probe){
-            return ClaudeGG::run_embed_probe(application);
+            return AIPlaysAll::run_embed_probe(application);
         }
         if (embed_test){
-            return ClaudeGG::run_embed_test(application, embed_folder);
+            return AIPlaysAll::run_embed_test(application, embed_folder);
         }
         //  The main window, with the installations in it, as a person uses it.
         if (host_test){
-            return ClaudeGG::run_host_test(application, host_folder);
+            return AIPlaysAll::run_host_test(application, host_folder);
         }
-        if (ClaudeGG::is_overview_process()){
-            return ClaudeGG::run_instances_hub(application, QString());
+        if (AIPlaysAll::is_overview_process()){
+            return AIPlaysAll::run_instances_hub(application, QString());
         }
         //  First a newer build, before the intro and the setup: when the start
         //  of a build is broken (build 110 stayed black in its intro), the update
-        //  that fixes it can still come in (ClaudeGG_UpdateDialog.h).
-        if (!settings_probe && ClaudeGG::update_before_start(
+        //  that fixes it can still come in (AIPlaysAll_UpdateDialog.h).
+        if (!settings_probe && AIPlaysAll::update_before_start(
             QString::fromStdString(PROJECT_HOME_URL), QString::fromStdString(PROGRAM_BUILD)
         )){
             return 0;
         }
         //  The setup ends with the choice of a game: these are the games.
-        ClaudeGG::set_game_lister([](std::vector<ClaudeGG::HomeGame>& games, std::vector<ClaudeGG::HomeProgram>& programs){
+        AIPlaysAll::set_game_lister([](std::vector<AIPlaysAll::HomeGame>& games, std::vector<AIPlaysAll::HomeProgram>& programs){
             std::string error;
             describe_all_games(games, &error, &programs);
             if (!error.empty()){
@@ -514,35 +514,35 @@ int run_program(int argc, char *argv[]){
         });
         //  The options of a program, as the widgets that its page has, for the
         //  panel next to the list of programs.
-        ClaudeGG::set_options_maker([](QWidget* parent, int game, const QString& program){
+        AIPlaysAll::set_options_maker([](QWidget* parent, int game, const QString& program){
             return make_setup_options(parent, game, program);
         });
         //  The test of the interface also checks that the games can be listed
         //  now, before the main window is made, as the setup needs.
         for (int i = 1; i < argc; i++){
-            if (strcmp(argv[i], ClaudeGG::UI_SCREENSHOTS_OPTION) == 0){
+            if (strcmp(argv[i], AIPlaysAll::UI_SCREENSHOTS_OPTION) == 0){
                 global_logger_tagged().log(
-                    "Setup: the games before the window: " + std::to_string(ClaudeGG::count_games_for_setup()) + "."
+                    "Setup: the games before the window: " + std::to_string(AIPlaysAll::count_games_for_setup()) + "."
                 );
                 global_logger_tagged().log(
-                    "Setup: the programs before the window: " + std::to_string(ClaudeGG::count_programs_for_setup()) + "."
+                    "Setup: the programs before the window: " + std::to_string(AIPlaysAll::count_programs_for_setup()) + "."
                 );
                 global_logger_tagged().log(
-                    "Setup: the options before the window: " + std::to_string(ClaudeGG::count_options_for_setup()) + "."
+                    "Setup: the options before the window: " + std::to_string(AIPlaysAll::count_options_for_setup()) + "."
                 );
             }
         }
         //  The intro and the setup: one screen. It stays up until the main
         //  window is shown (see below).
-        ClaudeGG::show_start_screens(play_intro, ask_setup);
+        AIPlaysAll::show_start_screens(play_intro, ask_setup);
     }
 
     //  Pokemon Automation's files must be there before the panels and the
     //  main window read them. Usually the download is done during the intro
     //  and the setup; if not, a small window shows how far it is.
-    if (!ClaudeGG::wait_for_packages(true)){
+    if (!AIPlaysAll::wait_for_packages(true)){
         logger.log("Pokemon Automation's files are missing and the user chose to close the program.", COLOR_ORANGE);
-        ClaudeGG::release_setup_curtain();
+        AIPlaysAll::release_setup_curtain();
         return 0;
     }
 
@@ -571,7 +571,7 @@ int run_program(int argc, char *argv[]){
         constexpr const char* filter_tests_substring = "--test-substring";
         constexpr const char* console_log_level = "--log-level";
 
-        if (strcmp(argv[i], ClaudeGG::UI_SCREENSHOTS_OPTION) == 0){
+        if (strcmp(argv[i], AIPlaysAll::UI_SCREENSHOTS_OPTION) == 0){
             if (i + 1 < (size_t)argc){
                 ui_screenshots_folder = argv[++i];
                 continue;
@@ -606,7 +606,7 @@ int run_program(int argc, char *argv[]){
         return 1;
     }
     if (ui_screenshots_missing_value){
-        global_logger_command_line().log(std::string(ClaudeGG::UI_SCREENSHOTS_OPTION) + " requires a folder", COLOR_RED);
+        global_logger_command_line().log(std::string(AIPlaysAll::UI_SCREENSHOTS_OPTION) + " requires a folder", COLOR_RED);
         return 1;
     }
     if (log_level_missing_value){
@@ -636,7 +636,7 @@ int run_program(int argc, char *argv[]){
     //  (Nor in an installation that runs in the main window: that window
     //  asks, once, before it opens, since a message of this check would be a
     //  window of its own, outside the main window.)
-    if (ui_screenshots_folder.empty() && !ClaudeGG::is_embedded() && !check_hardware()){
+    if (ui_screenshots_folder.empty() && !AIPlaysAll::is_embedded() && !check_hardware()){
         return 1;
     }
 
@@ -674,18 +674,18 @@ int run_program(int argc, char *argv[]){
     std::unique_ptr<MainWindow> window = std::make_unique<MainWindow>();
     MainWindow& w = *window;
     //  An installation in the main window: its window is a child of that.
-    if (ClaudeGG::is_embedded()){
-        if (!ClaudeGG::embed_instance_window(&w)){
+    if (AIPlaysAll::is_embedded()){
+        if (!AIPlaysAll::embed_instance_window(&w)){
             global_logger_tagged().log(
                 "Embedding: the main window could not be put in the window of the overview (" +
-                std::to_string((unsigned long long)ClaudeGG::embed_parent()) + "): it is a window of its own.", COLOR_RED
+                std::to_string((unsigned long long)AIPlaysAll::embed_parent()) + "): it is a window of its own.", COLOR_RED
             );
         }
         //  The fields of the main window (the search of the settings, the options of a program) get the keyboard when
         //  they are clicked, as the pages of the setup do: without it the keys went to the overview's window.
-        ClaudeGG::keyboard_on_click(&w);
+        AIPlaysAll::keyboard_on_click(&w);
         if (settings_probe){
-            ClaudeGG::start_embed_settings_probe();
+            AIPlaysAll::start_embed_settings_probe();
             QMetaObject::invokeMethod(&w, [&w]{
                 w.show_settings();
             }, Qt::QueuedConnection);
@@ -701,32 +701,32 @@ int run_program(int argc, char *argv[]){
     w.raise(); // bring the window to front on macOS
     //  An installation in the main window: the keyboard is taken for this window once it is up (the screen at the
     //  start, that had it, is gone; in v0.2.0.82 nothing could be typed in the settings that were opened from there).
-    if (ClaudeGG::is_embedded()){
+    if (AIPlaysAll::is_embedded()){
         QTimer::singleShot(300, &w, [&w]{
-            ClaudeGG::take_keyboard(&w);
+            AIPlaysAll::take_keyboard(&w);
         });
     }
     set_permissions(w);
     //  The screen of the intro and the setup goes now, over the window.
-    ClaudeGG::release_setup_curtain();
+    AIPlaysAll::release_setup_curtain();
 
     //  The test of the interface: pictures of every page, then exit. The
     //  settings are not written, since the test changes the theme.
     if (!ui_screenshots_folder.empty()){
-        const int window_code = ClaudeGG::run_ui_screenshots(application, w, ui_screenshots_folder);
+        const int window_code = AIPlaysAll::run_ui_screenshots(application, w, ui_screenshots_folder);
         window.reset();
-        const int app_code = ClaudeGG::run_app_screenshots(application, ui_screenshots_folder + "/app");
+        const int app_code = AIPlaysAll::run_app_screenshots(application, ui_screenshots_folder + "/app");
         return window_code != 0 ? window_code : app_code;
     }
 
     //  The memory of the program in the log every 10 minutes, with a warning
-    //  when it keeps on growing (long streams; ClaudeGG_MemoryWatch.h).
-    ClaudeGG::start_memory_watch();
+    //  when it keeps on growing (long streams; AIPlaysAll_MemoryWatch.h).
+    AIPlaysAll::start_memory_watch();
 
     int ret = application.exec();
 
     //  The overview sees that it does not run any more.
-    ClaudeGG::clear_instance_report();
+    AIPlaysAll::clear_instance_report();
 
     //  Write program settings back to the json file.
     std::cout << "Saving Settings..." << std::endl;
@@ -742,29 +742,29 @@ int main(int argc, char *argv[]){
     set_program_path(argv[0]);
 #endif
 
-    //  Started by ssh to give it the password of the Raspberry Pi (ClaudeGG_Mobile.h,
+    //  Started by ssh to give it the password of the Raspberry Pi (AIPlaysAll_Mobile.h,
     //  fetch_pi_token): it prints it and ends.
-    if (ClaudeGG::is_askpass()){
-        return ClaudeGG::run_askpass();
+    if (AIPlaysAll::is_askpass()){
+        return AIPlaysAll::run_askpass();
     }
 
     //  The new build of an update, started by the old one to put itself in
-    //  its place (ClaudeGG_Updater.h): nothing else of the program runs.
-    if (ClaudeGG::is_apply_update(argc, argv)){
-        return ClaudeGG::run_apply_update(argc, argv);
+    //  its place (AIPlaysAll_Updater.h): nothing else of the program runs.
+    if (AIPlaysAll::is_apply_update(argc, argv)){
+        return AIPlaysAll::run_apply_update(argc, argv);
     }
 
     //  Whether this is the main window (the overview with the installations in it)
     //  and whether this is an installation in one: before any folder is asked for.
-    ClaudeGG::read_host_options(argc, argv);
+    AIPlaysAll::read_host_options(argc, argv);
     //  Which installation this is: before any folder of the program is asked for.
     {
         QString error;
-        if (!ClaudeGG::read_instance_options(argc, argv, &error)){
+        if (!AIPlaysAll::read_instance_options(argc, argv, &error)){
             std::cerr << error.toStdString() << std::endl;
             return 1;
         }
-        ClaudeGG::read_embed_options(argc, argv);
+        AIPlaysAll::read_embed_options(argc, argv);
     }
 
 #if defined(__linux__)

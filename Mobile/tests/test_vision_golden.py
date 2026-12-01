@@ -1,6 +1,6 @@
 """The file that the C++ port of battle_vision is tested against is what battle_vision.py reads now.  If this
 fails, battle_vision.py changed: run  python3 tools/make_vision_golden.py  and port the change to
-SerialPrograms/Source/ClaudeGG/ClaudeGG_PokemonGoVision.cpp (its test then says what differs).  (Another version
+SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoVision.cpp (its test then says what differs).  (Another version
 of OpenCV than the one that made the file moves a few pixels: that is allowed for up to 3 % of the pictures.)"""
 import os
 import subprocess

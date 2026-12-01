@@ -45,25 +45,25 @@
 #include "CommonFramework/ImageTypes/ImageRGB32_Qt.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "CommonFramework/Windows/DpiScaler.h"
-#include "ClaudeGG/ClaudeGG_About.h"
-#include "ClaudeGG/ClaudeGG_Watch.h"
-#include "ClaudeGG/ClaudeGG_ButtonMap.h"
-#include "ClaudeGG/ClaudeGG_ConsoleGuide.h"
-#include "ClaudeGG/ClaudeGG_Discord.h"
-#include "ClaudeGG/ClaudeGG_Obs.h"
-#include "ClaudeGG/ClaudeGG_Embed.h"
-#include "ClaudeGG/ClaudeGG_Home.h"
-#include "ClaudeGG/ClaudeGG_Instances.h"
-#include "ClaudeGG/ClaudeGG_Language.h"
-#include "ClaudeGG/ClaudeGG_Logo.h"
-#include "ClaudeGG/ClaudeGG_Panel.h"
-#include "ClaudeGG/ClaudeGG_Setup.h"
-#include "ClaudeGG/ClaudeGG_UpdateDialog.h"
-#include "ClaudeGG/ClaudeGG_Checkup.h"
-#include "ClaudeGG/Assistant/Assistant_Http.h"
-#include "ClaudeGG/Assistant/Assistant_Panel.h"
-#include "ClaudeGG/Assistant/Assistant_Play.h"
-#include "ClaudeGG/Assistant/Assistant_Service.h"
+#include "AIPlaysAll/AIPlaysAll_About.h"
+#include "AIPlaysAll/AIPlaysAll_Watch.h"
+#include "AIPlaysAll/AIPlaysAll_ButtonMap.h"
+#include "AIPlaysAll/AIPlaysAll_ConsoleGuide.h"
+#include "AIPlaysAll/AIPlaysAll_Discord.h"
+#include "AIPlaysAll/AIPlaysAll_Obs.h"
+#include "AIPlaysAll/AIPlaysAll_Embed.h"
+#include "AIPlaysAll/AIPlaysAll_Home.h"
+#include "AIPlaysAll/AIPlaysAll_Instances.h"
+#include "AIPlaysAll/AIPlaysAll_Language.h"
+#include "AIPlaysAll/AIPlaysAll_Logo.h"
+#include "AIPlaysAll/AIPlaysAll_Panel.h"
+#include "AIPlaysAll/AIPlaysAll_Setup.h"
+#include "AIPlaysAll/AIPlaysAll_UpdateDialog.h"
+#include "AIPlaysAll/AIPlaysAll_Checkup.h"
+#include "AIPlaysAll/Assistant/Assistant_Http.h"
+#include "AIPlaysAll/Assistant/Assistant_Panel.h"
+#include "AIPlaysAll/Assistant/Assistant_Play.h"
+#include "AIPlaysAll/Assistant/Assistant_Service.h"
 #include "WindowTracker.h"
 #include "MainWindow.h"
 
@@ -85,10 +85,10 @@ MainWindow::MainWindow(QWidget* parent, bool app_test)
     if (objectName().isEmpty()){
         setObjectName(QString::fromUtf8("MainWindow"));
     }
-    this->setWindowIcon(ClaudeGG::app_icon());
+    this->setWindowIcon(AIPlaysAll::app_icon());
     //  The overview of the installations brings this window forward, and makes
     //  its miniature from it.
-    ClaudeGG::mark_instance_window(this);
+    AIPlaysAll::mark_instance_window(this);
 //    QSize window_size = PERSISTENT_SETTINGS().window_size;
     resize(
         GlobalSettings::instance().WINDOW_SIZE->WIDTH,
@@ -109,7 +109,7 @@ MainWindow::MainWindow(QWidget* parent, bool app_test)
     setCentralWidget(centralwidget);
     //  What was a window of its own (the output log, the buttons, About) is a panel over this
     //  one: one program, one window. It is hidden until a button asks for it.
-    m_panel = new ClaudeGG::PanelOverlay(centralwidget);
+    m_panel = new AIPlaysAll::PanelOverlay(centralwidget);
     m_panel->on_closed = [this]{
         m_window_panel = WindowPanel::NONE;
     };
@@ -172,21 +172,21 @@ MainWindow::MainWindow(QWidget* parent, bool app_test)
     //  window is up (at the first start there was no window to show it in).
     //  And the setup that is opened from the settings later shows it at once.
     {
-        const QString chosen = ClaudeGG::take_chosen_game();
-        const QString chosen_program = ClaudeGG::take_chosen_program();
+        const QString chosen = AIPlaysAll::take_chosen_game();
+        const QString chosen_program = AIPlaysAll::take_chosen_program();
         if (!chosen.isEmpty()){
             QMetaObject::invokeMethod(this, [this, chosen, chosen_program]{
                 open_game(chosen, chosen_program);
             }, Qt::QueuedConnection);
         }
-        ClaudeGG::set_game_opener([this](const QString& game, const QString& program){
+        AIPlaysAll::set_game_opener([this](const QString& game, const QString& program){
             open_game(game, program);
         });
         //  A button of the top bar of the screen with the games or the
         //  programs (Settings, Claude, Output, ...), before this window was
         //  there (or while it is).
         {
-            const QString panel = ClaudeGG::take_open_panel();
+            const QString panel = AIPlaysAll::take_open_panel();
             if (!panel.isEmpty()){
                 QMetaObject::invokeMethod(this, [this, panel]{
                     open_start_panel(panel);
@@ -195,7 +195,7 @@ MainWindow::MainWindow(QWidget* parent, bool app_test)
         }
         //  (Later, not from inside the setup: it may have been opened from the
         //  settings that are open now.)
-        ClaudeGG::set_panel_opener([this](const QString& panel){
+        AIPlaysAll::set_panel_opener([this](const QString& panel){
             QMetaObject::invokeMethod(this, [this, panel]{
                 open_start_panel(panel);
             }, Qt::QueuedConnection);
@@ -203,12 +203,12 @@ MainWindow::MainWindow(QWidget* parent, bool app_test)
     }
     //  Whether a newer build is out (and how the last update went), a while
     //  after the window is up: not in the tests, not in a window of the host.
-    if (!app_test && !ClaudeGG::is_embedded()){
-        const ClaudeGG::AboutInfo info = about_info();
-        ClaudeGG::start_update_check_at_start(this, info.project_url, info.build);
+    if (!app_test && !AIPlaysAll::is_embedded()){
+        const AIPlaysAll::AboutInfo info = about_info();
+        AIPlaysAll::start_update_check_at_start(this, info.project_url, info.build);
         //  The self-test of the setup, in the background: a message only when
-        //  something broke since the last time (ClaudeGG_Checkup.h).
-        ClaudeGG::start_checkup_at_start(this);
+        //  something broke since the last time (AIPlaysAll_Checkup.h).
+        AIPlaysAll::start_checkup_at_start(this);
     }
     //  "Open Output Window at startup": the log, in its panel, once the window is up.
     if (GlobalSettings::instance().LOG_WINDOW_STARTUP && !app_test){
@@ -222,8 +222,8 @@ MainWindow::~MainWindow(){
     if (m_panel != nullptr){
         m_panel->hide_panel();
     }
-    ClaudeGG::set_game_opener(nullptr);
-    ClaudeGG::set_panel_opener(nullptr);
+    AIPlaysAll::set_game_opener(nullptr);
+    AIPlaysAll::set_panel_opener(nullptr);
     set_panel_settings_saver(nullptr);
     //  The panel before what it shows.
     delete m_assistant_panel;
@@ -242,8 +242,8 @@ MainWindow::~MainWindow(){
     }
 }
 
-ClaudeGG::AboutInfo MainWindow::about_info() const{
-    ClaudeGG::AboutInfo info;
+AIPlaysAll::AboutInfo MainWindow::about_info() const{
+    AIPlaysAll::AboutInfo info;
     info.name = QString::fromStdString(PROGRAM_NAME);
     info.build = QString::fromStdString(PROGRAM_BUILD);
     info.upstream_name = QString::fromStdString(UPSTREAM_PROGRAM_NAME);
@@ -345,10 +345,10 @@ bool MainWindow::open_game(const QString& game, const QString& program){
 //  Claude: the service with what the tools may look at in this program, and
 //  the panel that shows it.
 void MainWindow::make_assistant(
-    std::unique_ptr<ClaudeGG::Assistant::HttpTransport> transport,
+    std::unique_ptr<AIPlaysAll::Assistant::HttpTransport> transport,
     const std::string& settings_folder
 ){
-    namespace Assistant = ClaudeGG::Assistant;
+    namespace Assistant = AIPlaysAll::Assistant;
     delete m_assistant_panel;
     m_assistant_panel = nullptr;
     m_assistant.reset();
@@ -370,11 +370,11 @@ void MainWindow::make_assistant(
     }
     //  The programs, as the page with the games lists them.
     {
-        std::vector<ClaudeGG::HomeGame> games;
-        std::vector<ClaudeGG::HomeProgram> programs;
+        std::vector<AIPlaysAll::HomeGame> games;
+        std::vector<AIPlaysAll::HomeProgram> programs;
         m_program_list->describe(games, programs);
         std::vector<Assistant::ProgramInfo> list;
-        for (const ClaudeGG::HomeProgram& program : programs){
+        for (const AIPlaysAll::HomeProgram& program : programs){
             if (program.game < 0 || program.game >= (int)games.size()){
                 continue;
             }
@@ -476,7 +476,7 @@ void MainWindow::make_assistant(
 }
 
 void MainWindow::remake_assistant(
-    std::unique_ptr<ClaudeGG::Assistant::HttpTransport> transport,
+    std::unique_ptr<AIPlaysAll::Assistant::HttpTransport> transport,
     const std::string& settings_folder
 ){
     m_app->show_claude(false);
@@ -522,11 +522,11 @@ void MainWindow::show_window_panel(WindowPanel panel){
         m_window_panel = WindowPanel::NONE;
         return;
     }
-    ClaudeGG::PanelOverlay::Options options;
+    AIPlaysAll::PanelOverlay::Options options;
     switch (panel){
     case WindowPanel::OUTPUT:
         options.wide = true;
-        m_panel->show_panel(ClaudeGG::tr_ui("Output"), m_output_window.get(), options);
+        m_panel->show_panel(AIPlaysAll::tr_ui("Output"), m_output_window.get(), options);
         break;
     case WindowPanel::BUTTONS:
         //  Made anew each time, with the keys as they are in the settings now,
@@ -534,19 +534,19 @@ void MainWindow::show_window_panel(WindowPanel panel){
         options.wide = true;
         options.own = true;
         m_panel->show_panel(
-            ClaudeGG::tr_ui("Buttons"),
-            ClaudeGG::make_button_map(m_panel, nullptr, ClaudeGG::current_console_code() == "switch" ? 1 : 0),
+            AIPlaysAll::tr_ui("Buttons"),
+            AIPlaysAll::make_button_map(m_panel, nullptr, AIPlaysAll::current_console_code() == "switch" ? 1 : 0),
             options
         );
         break;
     case WindowPanel::CONSOLES:{
         //  Made anew each time, on the page of the console in use; the panel
         //  deletes it when it is put away.
-        const QString console = ClaudeGG::current_console_code();
+        const QString console = AIPlaysAll::current_console_code();
         options.wide = true;
         options.own = true;
         //  "Show the tour" puts the panel away first: the tour is on the screen under it.
-        QWidget* guide = ClaudeGG::make_console_guide(m_panel, console, &ClaudeGG::open_setup, [this]{
+        QWidget* guide = AIPlaysAll::make_console_guide(m_panel, console, &AIPlaysAll::open_setup, [this]{
             QTimer::singleShot(0, this, [this]{
                 show_window_panel(WindowPanel::NONE);
                 if (m_app != nullptr){
@@ -554,31 +554,31 @@ void MainWindow::show_window_panel(WindowPanel panel){
                 }
             });
         });
-        m_panel->show_panel(ClaudeGG::tr_ui("Consoles"), guide, options);
+        m_panel->show_panel(AIPlaysAll::tr_ui("Consoles"), guide, options);
         break;
     }
     case WindowPanel::OBS:
         //  Made anew each time; its settings are written when it is put away.
         options.wide = true;
         options.own = true;
-        m_panel->show_panel(ClaudeGG::tr_ui("OBS Studio"), ClaudeGG::Obs::make_obs_panel(m_panel), options);
+        m_panel->show_panel(AIPlaysAll::tr_ui("OBS Studio"), AIPlaysAll::Obs::make_obs_panel(m_panel), options);
         break;
     case WindowPanel::TWITCH:
         options.wide = true;
         options.own = true;
-        m_panel->show_panel(ClaudeGG::tr_ui("Twitch stream"), ClaudeGG::Obs::make_twitch_panel(m_panel), options);
+        m_panel->show_panel(AIPlaysAll::tr_ui("Twitch stream"), AIPlaysAll::Obs::make_twitch_panel(m_panel), options);
         break;
     case WindowPanel::DISCORD:
         //  Made anew each time; its settings are written when it is put away.
         options.wide = true;
         options.own = true;
-        m_panel->show_panel(ClaudeGG::tr_ui("Discord"), ClaudeGG::Discord::make_discord_panel(m_panel), options);
+        m_panel->show_panel(AIPlaysAll::tr_ui("Discord"), AIPlaysAll::Discord::make_discord_panel(m_panel), options);
         break;
     case WindowPanel::ABOUT:{
         //  The window of "About" as a widget of the panel; its connection for the check
         //  for updates lives as long as it does.
-        std::shared_ptr<ClaudeGG::Assistant::HttpTransport> transport(ClaudeGG::Assistant::make_network_transport());
-        std::unique_ptr<QDialog> dialog = ClaudeGG::make_about(m_panel, about_info(), transport.get());
+        std::shared_ptr<AIPlaysAll::Assistant::HttpTransport> transport(AIPlaysAll::Assistant::make_network_transport());
+        std::unique_ptr<QDialog> dialog = AIPlaysAll::make_about(m_panel, about_info(), transport.get());
         QDialog* raw = dialog.release();
         //  (Its own context: the connection, and with it the transport, go after the window's widgets.)
         QObject::connect(raw, &QObject::destroyed, raw, [transport]{});
@@ -587,7 +587,7 @@ void MainWindow::show_window_panel(WindowPanel panel){
             m_panel->hide_panel();
         });
         options.own = true;
-        m_panel->show_panel(ClaudeGG::tr_ui("About"), raw, options);
+        m_panel->show_panel(AIPlaysAll::tr_ui("About"), raw, options);
         break;
     }
     case WindowPanel::NONE:
@@ -597,7 +597,7 @@ void MainWindow::show_window_panel(WindowPanel panel){
 }
 
 void MainWindow::closeEvent(QCloseEvent* event){
-    //  ClaudeGG: the options of the panel that is open are written here,
+    //  AIPlaysAll: the options of the panel that is open are written here,
     //  before anything is taken down. They were written only when the window
     //  was destroyed, after the assistant's panel: a close that did not get
     //  that far kept the settings of days before (the AutoStory's start and
@@ -623,7 +623,7 @@ void MainWindow::closeEvent(QCloseEvent* event){
 void MainWindow::resizeEvent(QResizeEvent* event){
     //  In the main window of the program (an installation shown in it) this
     //  window is as large as that one: not the size that is kept.
-    if (ClaudeGG::is_embedded()){
+    if (AIPlaysAll::is_embedded()){
         return;
     }
     m_pending_resize = true;
@@ -633,7 +633,7 @@ void MainWindow::resizeEvent(QResizeEvent* event){
 }
 
 void MainWindow::moveEvent(QMoveEvent* event){
-    if (ClaudeGG::is_embedded()){
+    if (AIPlaysAll::is_embedded()){
         return;
     }
     m_pending_move = true;
@@ -719,7 +719,7 @@ void MainWindow::load_panel(
         int game = -1;
         QString game_name;
         QString title = "Settings";
-        //  ClaudeGG: the settings page has larger letters and more room
+        //  AIPlaysAll: the settings page has larger letters and more room
         //  (widgets.qss, "ppSettingsPage"); a program's options do not.
         m_current_panel_widget->setProperty("ppSettingsPage", &current == &GlobalSettings_Descriptor::instance());
         if (&current != &GlobalSettings_Descriptor::instance()){
@@ -730,7 +730,7 @@ void MainWindow::load_panel(
                     game = (int)c;
                 }
             }
-            game_name = ClaudeGG::short_game_name(name);
+            game_name = AIPlaysAll::short_game_name(name);
         }
         m_app->host(m_current_panel_widget, game, game_name, title);
         update_resume();
@@ -807,7 +807,7 @@ void MainWindow::update_busy_text(){
     if (hours > 0){
         time = QString::number(hours) + ":" + time;
     }
-    QString text = ClaudeGG::tr_ui("Running");
+    QString text = AIPlaysAll::tr_ui("Running");
     if (!m_busy_name.isEmpty()){
         text += " " + m_busy_name;
     }
@@ -868,8 +868,8 @@ void MainWindow::update_wallpaper(){
         settings.WALLPAPER.IMAGE_OVERLAY,
         surface_color
     );
-    //  ClaudeGG: the picture of the setting is drawn by the screens, which
-    //  cover this widget (ClaudeGG::set_custom_background()). Here it would
+    //  AIPlaysAll: the picture of the setting is drawn by the screens, which
+    //  cover this widget (AIPlaysAll::set_custom_background()). Here it would
     //  be read for nothing, and its sheet would change the program's widgets.
     apply_custom_background(settings.WALLPAPER);
     centralwidget->set_image(false, QString());
@@ -939,14 +939,14 @@ void MainWindow::update_controllers(){
     if (m_app == nullptr){
         return;
     }
-    std::vector<ClaudeGG::AppController> list;
+    std::vector<AIPlaysAll::AppController> list;
     if (m_current_panel != nullptr){
         for (const PanelSession::ConsoleController& entry : m_current_panel->console_controllers()){
             if (entry.session == nullptr){
                 continue;
             }
             const ControllerSession& session = *entry.session;
-            ClaudeGG::AppController controller;
+            AIPlaysAll::AppController controller;
             controller.console = (int)entry.console;
             const std::shared_ptr<ControllerDescriptor> descriptor = session.descriptor();
             if (descriptor != nullptr){
@@ -967,14 +967,14 @@ void MainWindow::update_controllers(){
                 }catch (...){}
             }
             if (controller.device.isEmpty()){
-                controller.status = ClaudeGG::AppController::Status::NONE;
+                controller.status = AIPlaysAll::AppController::Status::NONE;
             }else{
                 switch (session.connection_status()){
                 case ControllerConnection::Status::READY:
-                    controller.status = ClaudeGG::AppController::Status::READY;
+                    controller.status = AIPlaysAll::AppController::Status::READY;
                     break;
                 case ControllerConnection::Status::FAILED_TO_CONNECT:{
-                    controller.status = ClaudeGG::AppController::Status::FAILED;
+                    controller.status = AIPlaysAll::AppController::Status::FAILED;
                     //  The program says why in markup, for its own page.
                     controller.error = QTextDocumentFragment::fromHtml(
                         QString::fromStdString(session.status_text())
@@ -982,7 +982,7 @@ void MainWindow::update_controllers(){
                     break;
                 }
                 default:
-                    controller.status = ClaudeGG::AppController::Status::CONNECTING;
+                    controller.status = AIPlaysAll::AppController::Status::CONNECTING;
                     break;
                 }
             }
@@ -991,14 +991,14 @@ void MainWindow::update_controllers(){
     }
     m_app->set_controllers(list);
 
-    std::vector<ClaudeGG::AppVideo> videos;
+    std::vector<AIPlaysAll::AppVideo> videos;
     if (m_current_panel != nullptr){
         for (size_t index = 0; index < 16; index++){
             VideoSession* session = m_current_panel->console_video_session(index);
             if (session == nullptr){
                 break;
             }
-            ClaudeGG::AppVideo video;
+            AIPlaysAll::AppVideo video;
             video.console = (int)index + 1;
             const std::shared_ptr<const VideoSourceDescriptor> descriptor = session->descriptor();
             if (descriptor != nullptr){
@@ -1030,11 +1030,11 @@ void MainWindow::set_sleep_label(const QString& text){
 //  do is what the buttons of the old top bar did.
 void MainWindow::make_app_view(bool test){
     //  The games and their programs, as the list makes them.
-    std::vector<ClaudeGG::HomeProgram> programs;
+    std::vector<AIPlaysAll::HomeProgram> programs;
     m_game_list.clear();
     m_program_list->describe(m_game_list, programs);
 
-    ClaudeGG::AppActions actions;
+    AIPlaysAll::AppActions actions;
     actions.open_program = [this](int game, const QString& program){
         if (m_busy || m_panel_transition || game < 0 || game >= (int)m_game_list.size()){
             return false;
@@ -1070,9 +1070,9 @@ void MainWindow::make_app_view(bool test){
     actions.consoles = [this]{
         show_window_panel(WindowPanel::CONSOLES);
     };
-    //  The stream: OBS, Twitch and "Start stream" (ClaudeGG_Obs.h). Not in a
+    //  The stream: OBS, Twitch and "Start stream" (AIPlaysAll_Obs.h). Not in a
     //  run of the tests: the connection to OBS is made at the first look.
-    if (!test && !ClaudeGG::is_test_run()){
+    if (!test && !AIPlaysAll::is_test_run()){
         actions.obs = [this]{
             show_window_panel(WindowPanel::OBS);
         };
@@ -1083,22 +1083,22 @@ void MainWindow::make_app_view(bool test){
             show_window_panel(WindowPanel::DISCORD);
         };
         //  The status in Discord and the messages of the stream (once).
-        ClaudeGG::Discord::start();
+        AIPlaysAll::Discord::start();
         actions.stream_state = []{
-            using ClaudeGG::Obs::State;
-            using Look = ClaudeGG::StreamButtonState::Look;
-            const ClaudeGG::Obs::Status& status = ClaudeGG::Obs::obs().status();
-            ClaudeGG::StreamButtonState out;
+            using AIPlaysAll::Obs::State;
+            using Look = AIPlaysAll::StreamButtonState::Look;
+            const AIPlaysAll::Obs::Status& status = AIPlaysAll::Obs::obs().status();
+            AIPlaysAll::StreamButtonState out;
             //  A new try on its own while OBS is closed: shown as before the try.
             const State state = status.state == State::CONNECTING && status.quiet_retry ? State::NO_OBS : status.state;
             switch (state){
             case State::LIVE:
                 out.look = Look::LIVE;
-                out.text = ClaudeGG::tr_ui("Live %1").arg(ClaudeGG::Obs::duration_text(status.live_ms));
+                out.text = AIPlaysAll::tr_ui("Live %1").arg(AIPlaysAll::Obs::duration_text(status.live_ms));
                 //  The phone is streamed, and its picture is gone.
                 if (status.phone_lost){
                     out.look = Look::PROBLEM;
-                    out.text = ClaudeGG::tr_ui("Live %1, no phone").arg(ClaudeGG::Obs::duration_text(status.live_ms));
+                    out.text = AIPlaysAll::tr_ui("Live %1, no phone").arg(AIPlaysAll::Obs::duration_text(status.live_ms));
                 }
                 break;
             case State::RECONNECTING:
@@ -1107,35 +1107,35 @@ void MainWindow::make_app_view(bool test){
             case State::OPENING_OBS:
             case State::CONNECTING:
                 out.look = Look::BUSY;
-                out.text = ClaudeGG::Obs::state_text(status.state);
+                out.text = AIPlaysAll::Obs::state_text(status.state);
                 break;
             case State::NO_PASSWORD:
             case State::WRONG_PASSWORD:
                 out.look = Look::PROBLEM;
-                out.text = ClaudeGG::tr_ui("OBS: password");
+                out.text = AIPlaysAll::tr_ui("OBS: password");
                 break;
             case State::OFF:
             case State::NO_OBS:
             case State::READY:
                 out.look = status.error.isEmpty() ? Look::IDLE : Look::PROBLEM;
-                out.text = ClaudeGG::tr_ui("Start stream");
+                out.text = AIPlaysAll::tr_ui("Start stream");
                 break;
             }
             return out;
         };
         actions.stream_pressed = [this]{
-            using ClaudeGG::Obs::State;
-            ClaudeGG::Obs::Connection& obs = ClaudeGG::Obs::obs();
+            using AIPlaysAll::Obs::State;
+            AIPlaysAll::Obs::Connection& obs = AIPlaysAll::Obs::obs();
             switch (obs.status().state){
             case State::LIVE:
             case State::RECONNECTING:
-                if (ClaudeGG::Obs::obs_settings().ASK_BEFORE_STOP){
+                if (AIPlaysAll::Obs::obs_settings().ASK_BEFORE_STOP){
                     //  Asked in the panel of the window, not in a window of its own.
-                    ClaudeGG::confirm_in_panel(
-                        this, ClaudeGG::tr_ui("Stop stream"),
-                        ClaudeGG::tr_ui("Stop the stream? It has been live for %1.").arg(ClaudeGG::Obs::duration_text(obs.status().live_ms)),
-                        ClaudeGG::tr_ui("Stop stream"),
-                        []{ ClaudeGG::Obs::obs().stop_stream(); }
+                    AIPlaysAll::confirm_in_panel(
+                        this, AIPlaysAll::tr_ui("Stop stream"),
+                        AIPlaysAll::tr_ui("Stop the stream? It has been live for %1.").arg(AIPlaysAll::Obs::duration_text(obs.status().live_ms)),
+                        AIPlaysAll::tr_ui("Stop stream"),
+                        []{ AIPlaysAll::Obs::obs().stop_stream(); }
                     );
                     return;
                 }
@@ -1169,7 +1169,7 @@ void MainWindow::make_app_view(bool test){
     {
         const QString seen = QString::fromStdString(SETTINGS_PATH()) + "tour-seen.txt";
         //  Not in a run of the tests, nor in an installation inside the main window.
-        actions.tour = !test && !ClaudeGG::is_test_run() && !ClaudeGG::is_embedded() && !QFileInfo::exists(seen);
+        actions.tour = !test && !AIPlaysAll::is_test_run() && !AIPlaysAll::is_embedded() && !QFileInfo::exists(seen);
         actions.tour_done = [seen, test]{
             if (test){
                 return;
@@ -1231,7 +1231,7 @@ void MainWindow::make_app_view(bool test){
     }
     //  The overview of the installations (the screen puts this window away).
     actions.installations = []{
-        ClaudeGG::show_instances_overview();
+        AIPlaysAll::show_instances_overview();
     };
     actions.keep_screen_on = [this, test](bool on){
         if (on){
@@ -1250,7 +1250,7 @@ void MainWindow::make_app_view(bool test){
         }
     };
 
-    m_app = ClaudeGG::make_main_view(centralwidget, m_game_list, std::move(programs), std::move(actions), test);
+    m_app = AIPlaysAll::make_main_view(centralwidget, m_game_list, std::move(programs), std::move(actions), test);
     QVBoxLayout* layout = new QVBoxLayout(centralwidget);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
@@ -1266,9 +1266,9 @@ void MainWindow::make_app_view(bool test){
         update_busy_text();
     });
     controllers->start();
-    //  ClaudeGG: the watch page in the browser, if it is turned on.
+    //  AIPlaysAll: the watch page in the browser, if it is turned on.
     if (!test){
-        ClaudeGG::start_watch_service();
+        AIPlaysAll::start_watch_service();
     }
     //  As it was left the last time.
     if (!test && GlobalSettings::instance().KEEP_SCREEN_ON){
