@@ -101,7 +101,7 @@ int take_over_renamed_files(const std::string& folder){
 
 
 
-QString settings_store(const char* application){
+std::string settings_store(const char* application){
     const QString path = QSettings(QSettings::IniFormat, QSettings::UserScope, NEW_ORGANIZATION, application).fileName();
     if (!QFile::exists(path)){
         const QString old_path = QSettings(QSettings::IniFormat, QSettings::UserScope, OLD_ORGANIZATION, application).fileName();
@@ -110,7 +110,7 @@ QString settings_store(const char* application){
             (void)QFile::copy(old_path, path);
         }
     }
-    return path;
+    return path.toStdString();
 }
 
 

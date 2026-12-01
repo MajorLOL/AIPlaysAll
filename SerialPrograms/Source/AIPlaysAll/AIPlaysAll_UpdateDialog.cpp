@@ -48,7 +48,7 @@ using namespace Assistant;
 namespace{
 
 QSettings update_settings(){
-    return QSettings(settings_store("Updates"), QSettings::IniFormat);
+    return QSettings(QString::fromStdString(settings_store("Updates")), QSettings::IniFormat);
 }
 
 QString with_slash(QString path){

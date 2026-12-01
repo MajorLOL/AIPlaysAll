@@ -5280,7 +5280,7 @@ public:
             return;
         }
         //  (Each installation remembers its own capture card.)
-        const QString wanted = QSettings(settings_store("Setup"), QSettings::IniFormat)
+        const QString wanted = QSettings(QString::fromStdString(settings_store("Setup")), QSettings::IniFormat)
             .value(instance_setting_key("capture_device")).toString();
         int index = 0;
         for (int c = 0; c < m_video_names.size(); c++){
@@ -5328,7 +5328,7 @@ public:
             return;
         }
         if (remember){
-            QSettings(settings_store("Setup"), QSettings::IniFormat)
+            QSettings(QString::fromStdString(settings_store("Setup")), QSettings::IniFormat)
                 .setValue(instance_setting_key("capture_device"), m_video_names[index]);
         }
         start_video(index);

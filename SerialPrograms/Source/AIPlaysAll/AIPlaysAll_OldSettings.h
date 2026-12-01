@@ -28,7 +28,6 @@
 #define PokemonAutomation_AIPlaysAll_OldSettings_H
 
 #include <string>
-#include <QString>
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -52,10 +51,11 @@ bool take_over_old_settings(const std::string& folder, const std::string& new_fi
 int take_over_renamed_files(const std::string& folder);
 
 //  The file of the program's QSettings store "application" ("Setup",
-//  "Updates", "PiCard"), for QSettings(path, QSettings::IniFormat). Before
+//  "Updates", "PiCard"), in UTF-8 (this header is also read where Qt is
+//  not): QSettings(QString::fromStdString(path), QSettings::IniFormat). Before
 //  it is there, the store of the old name (organization "ClaudeGG") is
 //  copied to it, when there is one.
-QString settings_store(const char* application);
+std::string settings_store(const char* application);
 
 
 

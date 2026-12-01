@@ -346,7 +346,7 @@ std::vector<Disk> removable_disks(QString* error){
 namespace{
 
 QSettings card_settings(){
-    return QSettings(settings_store("PiCard"), QSettings::IniFormat);
+    return QSettings(QString::fromStdString(settings_store("PiCard")), QSettings::IniFormat);
 }
 
 //  "C:\\...\\rpi-imager.exe",0 or a folder: the rpi-imager.exe that it points to (empty: none).
