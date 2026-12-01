@@ -36,7 +36,7 @@ sudo cmake --install vanilla/build
 
 # 2. deze brug
 git clone https://github.com/MajorLOL/AIPlaysAll.git ClaudeGG
-cmake -S AIPlaysAll/WiiU/vanilla-bridge -B bridge-build
+cmake -S ClaudeGG/WiiU/vanilla-bridge -B bridge-build
 cmake --build bridge-build --parallel
 ```
 

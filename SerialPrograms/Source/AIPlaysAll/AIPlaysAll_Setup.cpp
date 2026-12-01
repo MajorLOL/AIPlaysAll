@@ -10609,8 +10609,8 @@ private:
         };
         static const Step STEPS[4] = {
             {"Plug the phone into the Raspberry Pi with its USB cable. On the phone, turn on Developer options and USB debugging, and allow the Pi when the phone asks.", nullptr},
-            {"On the Raspberry Pi, open a terminal and download AIPlaysAll:", "git clone --depth 1 https://github.com/MajorLOL/AIPlaysAll AIPlaysAll"},
-            {"Then install the agent (as yourself, not with sudo):", "bash AIPlaysAll/Mobile/agent/install-agent.sh"},
+            {"On the Raspberry Pi, open a terminal and download AIPlaysAll:", "git clone --depth 1 https://github.com/MajorLOL/AIPlaysAll ClaudeGG"},
+            {"Then install the agent (as yourself, not with sudo):", "bash ClaudeGG/Mobile/agent/install-agent.sh"},
             {"It prints the address and the token. Type them here and test the connection.", nullptr},
         };
         //  The SD card was prepared by AIPlaysAll: the Pi installs itself, nothing is typed on it.
@@ -11017,7 +11017,7 @@ const NetSpec& net_spec(const QString& console){
         "Address of the Raspberry Pi", "192.168.1.60",
         "On the Raspberry Pi",
         {
-            {"On a Raspberry Pi 4 or 5 with a 5 GHz USB Wi-Fi adapter from Vanilla's list, download AIPlaysAll and install the bridge as WiiU/vanilla-bridge/README.md says:", "git clone --depth 1 https://github.com/MajorLOL/AIPlaysAll AIPlaysAll"},
+            {"On a Raspberry Pi 4 or 5 with a 5 GHz USB Wi-Fi adapter from Vanilla's list, download AIPlaysAll and install the bridge as WiiU/vanilla-bridge/README.md says:", "git clone --depth 1 https://github.com/MajorLOL/AIPlaysAll ClaudeGG"},
             {"Start vanilla-pipe on the adapter (often wlan1) and leave it open:", "sudo vanilla-pipe -local wlan1"},
             {"In a second terminal, start the bridge (USA or JPN for a console from there):", "./bridge-build/claudegg-wiiu-bridge --region EUR"},
             {"Type the address of the Pi here and test the connection. Then run Connect the GamePad and press SYNC on the Wii U.", nullptr},

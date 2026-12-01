@@ -885,7 +885,7 @@ jobs:
           }
           function Apply($old) {
             #  Where the program puts a download: Updates/<version>/package/AIPlaysAll.
-            $new = Join-Path $old "Updates/0.0.0.1/package/ClaudeGG"
+            $new = Join-Path $old "Updates/0.0.0.1/package/AIPlaysAll"
             Remove-Item -Recurse -Force (Join-Path $old "Updates") -ErrorAction SilentlyContinue
             New-Item -ItemType Directory -Force -Path (Split-Path $new) | Out-Null
             Copy-Item -Recurse "package/AIPlaysAll" $new

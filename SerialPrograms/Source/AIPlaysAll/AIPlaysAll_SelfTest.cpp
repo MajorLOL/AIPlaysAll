@@ -3164,7 +3164,7 @@ int check_updater(const QString& out, Logger& logger){
     //  ClaudeGG.exe of the program's folder goes to the backup.
     {
         write_test_file(T + "legacy.zip", make_test_zip({
-            {"AIPlaysAll/ClaudeGG.exe", "NEW"}, {"AIPlaysAll/Qt6Core.dll", "new core"},
+            {"ClaudeGG/ClaudeGG.exe", "NEW"}, {"ClaudeGG/Qt6Core.dll", "new core"},
         }));
         check(unpack_zip(T + "legacy.zip", T + "legacy", error), "the package with the old name is unpacked");
         check(package_root(T + "legacy") == T + "legacy/ClaudeGG/", "and its program is found by the old name");

@@ -262,6 +262,11 @@ void VideoSession::internal_reset(){
     m_logger.log("Resetting the video...", COLOR_GREEN);
     m_state_listeners.run_method(&StateListener::pre_shutdown);
 
+    //  The display is released on the GUI thread and the camera is stopped
+    //  there too. If a reset never finishes, this line and "Stopping Camera..."
+    //  tell from the log which of the two did not come back.
+    m_logger.log("Video display released.");
+
     Resolution resolution = m_option.m_resolution;
     VideoFormat format = m_option.m_format;
     FramesPerSecond fps = m_option.m_fps;
@@ -306,6 +311,7 @@ void VideoSession::internal_set_source(
 ){
     auto scope = m_sanitizer.check_scope();
     m_logger.log("Changing video...", COLOR_GREEN);
+    m_watchdog_misses.store(0, std::memory_order_relaxed);
     if (*m_descriptor == *device && !m_descriptor->should_reload() &&
         m_option.m_resolution == resolution &&
         m_option.m_format == format &&
@@ -519,6 +525,25 @@ double VideoSession::fps_display() const{
 }
 
 
+//  Which timeout in a row without video resets the source: the 1st, 2nd,
+//  4th and 8th, then every 12th. With the default of 5 seconds: after 5, 10,
+//  20 and 40 seconds, then once a minute.
+//
+//  A console that went to sleep, or a capture card that lost its signal or
+//  its USB device, gives no frames for hours. Every reset tears the camera
+//  down and builds it again on the GUI thread, and with a device that is
+//  going away the camera driver can take seconds to answer or not answer at
+//  all. Resetting every 5 seconds for hours (seen: 1,809 resets in 3 hours)
+//  gives such a hang many chances and fills the log.
+static bool watchdog_should_reset(uint32_t misses){
+    if (misses <= 2){
+        return true;
+    }
+    if (misses < 12){
+        return (misses & (misses - 1)) == 0;
+    }
+    return misses % 12 == 0;
+}
 void VideoSession::on_watchdog_timeout(){
     auto scope = m_sanitizer.check_scope();
     {
@@ -529,17 +554,28 @@ void VideoSession::on_watchdog_timeout(){
     }
 
     uint8_t watchdog_timeout = GlobalSettings::instance().VIDEO_PIPELINE->AUTO_RESET_SECONDS;
-    m_logger.log("No video detected for " + std::to_string(watchdog_timeout) + " seconds...", COLOR_RED);
-
     if (watchdog_timeout == 0){
+        m_logger.log("No video detected for " + std::to_string(watchdog_timeout) + " seconds...", COLOR_RED);
         return;
     }
 
+    uint32_t misses = m_watchdog_misses.fetch_add(1, std::memory_order_relaxed) + 1;
+    if (!watchdog_should_reset(misses)){
+        return;
+    }
+
+    m_logger.log(
+        "No video detected for " + std::to_string((uint64_t)misses * watchdog_timeout) + " seconds...",
+        COLOR_RED
+    );
     reset();
 }
 
 
 void VideoSession::on_frame(std::shared_ptr<const VideoFrame> frame){
+    if (m_watchdog_misses.load(std::memory_order_relaxed) != 0){
+        m_watchdog_misses.store(0, std::memory_order_relaxed);
+    }
     m_frame_listeners.run_method(&VideoFrameListener::on_frame, frame);
     {
         WriteSpinLock lg(m_fps_lock, PA_CURRENT_FUNCTION);
