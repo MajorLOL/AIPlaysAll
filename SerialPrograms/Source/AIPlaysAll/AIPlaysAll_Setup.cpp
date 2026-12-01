@@ -3951,7 +3951,9 @@ private:
     double card_height(Action action) const{
         switch (action){
         case Action::DEVICE:
-            return 420 + (double)std::min<size_t>(4, std::max<size_t>(1, m_hw.ports.size())) * 66;
+            //  (Room for two rows of buttons; more when the words are long.)
+            return 420 + (double)std::min<size_t>(4, std::max<size_t>(1, m_hw.ports.size())) * 66 +
+                (double)std::max(0, device_button_rows(m_canvas) - 2) * 76;
         case Action::BOOTSEL:
             return 380;
         case Action::FIRMWARE:
@@ -4031,17 +4033,42 @@ private:
             draw_text(painter, lines[c], x + 4, y + 6 + c * 31, hint_font, white(0.56 * a));
         }
         y += 6 + (double)lines.size() * 31 + 14;
+        //  The buttons in rows: one that does not fit goes to the next row
+        //  (the words are longer in other languages).
         double bx = x;
+        for (const auto& button : device_buttons(canvas)){
+            const double w = button_width(T(button.second), ButtonKind::SECONDARY);
+            if (bx > x && bx + w > card.right() - 34){
+                bx = x;
+                y += 76;
+            }
+            bx += draw_button(canvas, painter, button.first, T(button.second), bx, y, ButtonKind::SECONDARY, a) + 16;
+        }
+    }
+    static std::vector<std::pair<QString, const char*>> device_buttons(const Canvas& canvas){
+        std::vector<std::pair<QString, const char*>> buttons;
         if (canvas.test_mode() || windows_host()){
-            bx += draw_button(canvas, painter, "devmgr", T("Open Device Manager"), bx, y, ButtonKind::SECONDARY, a) + 16;
+            buttons.emplace_back("devmgr", "Open Device Manager");
         }
-        draw_button(canvas, painter, "driver_cp210x", T("CP210x driver"), bx, y, ButtonKind::SECONDARY, a);
-        const double bx2 = bx + button_width(T("CP210x driver"), ButtonKind::SECONDARY) + 16;
-        if (bx2 + button_width(T("CH340 driver"), ButtonKind::SECONDARY) < card.right() - 20){
-            draw_button(canvas, painter, "driver_ch340", T("CH340 driver"), bx2, y, ButtonKind::SECONDARY, a);
-        }else{
-            draw_button(canvas, painter, "driver_ch340", T("CH340 driver"), x, y + 76, ButtonKind::SECONDARY, a);
+        buttons.emplace_back("driver_cp210x", "CP210x driver");
+        buttons.emplace_back("driver_ch340", "CH340 driver");
+        return buttons;
+    }
+    //  How many rows those buttons take in the card (780 wide, 34 inside on
+    //  each side).
+    static int device_button_rows(const Canvas& canvas){
+        const double room = 780 - 2 * 34;
+        int rows = 1;
+        double used = 0;
+        for (const auto& button : device_buttons(canvas)){
+            const double w = button_width(T(button.second), ButtonKind::SECONDARY);
+            if (used > 0 && used + w > room){
+                rows++;
+                used = 0;
+            }
+            used += w + 16;
         }
+        return rows;
     }
 
     static bool windows_host(){
