@@ -151,7 +151,8 @@ GlobalSettings::GlobalSettings()
     )
     , OPEN_SETUP_BUTTON(
         "<b>Setup:</b><br>"
-        "The language, the console and the microcontroller, with the steps for it, full screen like at the first start.",
+        "The language, the console and the microcontroller, and the address of a Raspberry Pi or of a console on the network, "
+        "with the steps for each, full screen like at the first start. These are set there, not here.",
         "Open the setup"
     )
     , ASK_LANGUAGE(
@@ -453,6 +454,17 @@ GlobalSettings::GlobalSettings()
     CHECK_FOR_UPDATES->set_visibility(ConfigOptionState::HIDDEN);
     SAVE_DEBUG_VIDEOS_ON_SWITCH.set_visibility(ConfigOptionState::HIDDEN);
     ControllerSettings::instance().DEVICE_LOGGING_FLAG.set_visibility(ConfigOptionState::HIDDEN);
+    //  AIPlaysAll: what the setup asks is changed in the setup ("Open the
+    //  setup"), not in this list. The options stay, hidden: the setup and the
+    //  programs read them, and they are saved as before.
+    LANGUAGE.set_visibility(ConfigOptionState::HIDDEN);
+    GAME_CONSOLE.set_visibility(ConfigOptionState::HIDDEN);
+    MOBILE_HOST.set_visibility(ConfigOptionState::HIDDEN);
+    MOBILE_PORT.set_visibility(ConfigOptionState::HIDDEN);
+    WIIU_HOST.set_visibility(ConfigOptionState::HIDDEN);
+    VITA_HOST.set_visibility(ConfigOptionState::HIDDEN);
+    N3DS_HOST.set_visibility(ConfigOptionState::HIDDEN);
+    SYSBOT_HOST.set_visibility(ConfigOptionState::HIDDEN);
 
     GlobalSettings::on_config_value_changed(this);
     ENABLE_LIFETIME_SANITIZER0.add_listener(*this);

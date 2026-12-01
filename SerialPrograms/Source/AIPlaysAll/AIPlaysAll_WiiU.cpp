@@ -153,8 +153,8 @@ public:
         if (m_host.isEmpty()){
             throw UserSetupError(
                 m_logger,
-                "The address of the Raspberry Pi is not set: fill in \"Wii U, address of the Raspberry Pi\" in "
-                "the settings."
+                "The address of the Raspberry Pi is not set. Open the setup (Settings, \"Open the setup\") and pick the "
+                "Wii U: it asks for the address."
             );
         }
         m_socket.connectToHost(m_host, (quint16)BRIDGE_COMMAND_PORT);
@@ -556,7 +556,7 @@ const std::string EXPERIMENTAL =
 const std::string NEEDS =
     "<b>What it needs:</b> a Raspberry Pi with a USB Wi-Fi adapter that does 5 GHz (one that Vanilla lists as "
     "working), near the Wii U, running vanilla-pipe and claudegg-wiiu-bridge (the steps are in "
-    "WiiU/vanilla-bridge/README.md), and its address under \"Wii U, address of the Raspberry Pi\" in the settings. "
+    "WiiU/vanilla-bridge/README.md), and its address, which the setup asks for (Settings, \"Open the setup\"). "
     "The Wii U then takes the Pi as its GamePad: the real GamePad must be off, and is paired again with the "
     "SYNC button when you want it back.";
 

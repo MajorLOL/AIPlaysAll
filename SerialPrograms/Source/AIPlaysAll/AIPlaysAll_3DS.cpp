@@ -243,8 +243,8 @@ void check_host(Logger& logger, const QString& host){
     if (host.isEmpty()){
         throw UserSetupError(
             logger,
-            "The address of the 3DS is not set: fill in \"Nintendo 3DS, address\" in the settings (the Rosalina "
-            "menu of Luma3DS shows it under Misc. settings, InputRedirection)."
+            "The address of the 3DS is not set. Open the setup (Settings, \"Open the setup\") and pick the 3DS: it "
+            "asks for the address (the Rosalina menu of Luma3DS shows it under Misc. settings, InputRedirection)."
         );
     }
 }
@@ -650,8 +650,8 @@ const std::string NEEDS =
     "<b>What it needs:</b> a 3DS with Luma3DS (a New 3DS or New 2DS is best: on the older ones the picture comes "
     "at a few frames a second). For the buttons, turn on InputRedirection in the Rosalina menu (L, DOWN and "
     "SELECT, then Misc. settings). For the picture, <a href=\"https://github.com/xzn/ntr-hr\">NTR-HR</a> "
-    "(GPL-2.0, a separate project), started with BootNTR Selector. Then the 3DS's address under \"Nintendo 3DS, "
-    "address\" in the settings. The 3DS and the computer on the same home network, and the firewall of this "
+    "(GPL-2.0, a separate project), started with BootNTR Selector. Then the 3DS's address in the setup (Settings, "
+    "\"Open the setup\"). The 3DS and the computer on the same home network, and the firewall of this "
     "computer letting UDP port 8001 in (Windows asks the first time). Close other 3DS viewers: only one program "
     "can take the stream.";
 

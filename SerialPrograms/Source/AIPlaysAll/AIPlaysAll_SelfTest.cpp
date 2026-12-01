@@ -2251,22 +2251,22 @@ int check_settings_search(MainWindow& window, Logger& logger){
     };
 
     check(search->text().isEmpty() && none->isHidden(), "the field starts empty, without the message");
-    check(option_with("Holds off") != nullptr && option_with("The language of the menus") != nullptr, "the settings have the options the test looks for");
-    check(shown("Holds off") && shown("The language of the menus"), "every option is shown to begin with");
+    check(option_with("Holds off") != nullptr && option_with("Night and Day are") != nullptr, "the settings have the options the test looks for");
+    check(shown("Holds off") && shown("Night and Day are"), "every option is shown to begin with");
     const int hidden_before = hidden_by_program();
 
     search->setText("holds off");
-    check(shown("Holds off") && !shown("The language of the menus"), "a word of the explanation finds the option and hides the others");
+    check(shown("Holds off") && !shown("Night and Day are"), "a word of the explanation finds the option and hides the others");
     check(none->isHidden(), "no message when something is found");
     search->setText("  HOLDS   Off ");
-    check(shown("Holds off") && !shown("The language of the menus"), "capitals and extra spaces do not matter");
-    search->setText("francais");
-    check(shown("The language of the menus") && !shown("Holds off"), "a word without the accent finds the language (Français in its list)");
+    check(shown("Holds off") && !shown("Night and Day are"), "capitals and extra spaces do not matter");
+    search->setText("pokemon automation");
+    check(shown("Night and Day are") && !shown("Holds off"), "a word without the accent finds the theme (Pok\u00e9mon Automation in its explanation)");
     search->setText("qqqq zzzz");
-    check(!shown("Holds off") && !shown("The language of the menus"), "nothing is shown for words that nothing has");
+    check(!shown("Holds off") && !shown("Night and Day are"), "nothing is shown for words that nothing has");
     check(!none->isHidden(), "the message comes when nothing is found");
     search->clear();
-    check(shown("Holds off") && shown("The language of the menus") && none->isHidden(), "clearing shows everything again, without the message");
+    check(shown("Holds off") && shown("Night and Day are") && none->isHidden(), "clearing shows everything again, without the message");
     check(hidden_by_search() == 0, "nothing stays hidden by the search once it is cleared");
     check(hidden_by_program() == hidden_before, "what the program hides is the same before and after");
 
@@ -7689,7 +7689,7 @@ int check_app_interface(const QString& out, Logger& logger){
     view->wait(2.5);
     check(view->page() == "games", "the window starts on the games");
     check(menu_there(), "the buttons of the top bar are along the top");
-    check(view->has_button("app:games"), "Games is there on the games too: the top bar does not move");
+    check(!view->has_button("app:games"), "no Games in the top bar: the same bar on every page");
     check(!view->has_button("app:log"), "and no Output in the top bar");
     check(!view->has_button("later"), "no 'Choose later': there is nothing to leave");
     check(has_content(save("games", true)), "the games are drawn");
@@ -7711,7 +7711,7 @@ int check_app_interface(const QString& out, Logger& logger){
     if (view->page() != "programs"){
         return wrong;
     }
-    check(menu_there() && view->has_button("app:games"), "the buttons of the top bar are on the programs too");
+    check(menu_there() && view->has_button("all"), "the buttons of the top bar are on the programs too, and All games");
     check(view->has_button("app:log"), "the name of the Output log opens the whole log");
     check(view->has_button("all") && !view->has_button("later"), "back to the games, and no 'Choose later'");
     check(has_content(save("programs", true)), "the programs are drawn");
@@ -7735,8 +7735,8 @@ int check_app_interface(const QString& out, Logger& logger){
     }
     check(view->page() == "host" && view->hosting(), "'Open its page' opens the program in the window, it does not leave");
     check(view->has_button("host-back") && view->has_button("host-sleep"), "the way back and the sleep switch are there");
-    check(menu_there() && view->has_button("app:games"), "the buttons of the top bar are on the program too");
-    check(view->has_button("app:log"), "with Output: a program's own page has no log of its own");
+    check(menu_there() && !view->has_button("app:games"), "the buttons of the top bar are on the program too");
+    check(!view->has_button("app:log"), "without Output: the top bar is the same on every page");
     check(has_content(save("program", true)), "the program is drawn");
     let_run(300);
 
@@ -7756,7 +7756,7 @@ int check_app_interface(const QString& out, Logger& logger){
     view->click("app:settings");
     view->wait(1.8);
     check(view->page() == "host" && view->hosting(), "the settings open in the window");
-    check(menu_there() && view->has_button("app:games") && !view->has_button("app:log"),
+    check(menu_there() && !view->has_button("app:games") && !view->has_button("app:log"),
         "with the same top bar as the games: no Output (they are no program)");
     check(has_content(save("settings", true)), "the settings are drawn");
 
@@ -7766,13 +7766,6 @@ int check_app_interface(const QString& out, Logger& logger){
     view->wait(1.8);
     check(view->page() == "games" && !view->hosting(), "back from the settings leads to the games");
 
-    //  The games button closes a program that is open.
-    check(view->click("app:settings"), "the settings can be opened from the games");
-    view->wait(1.8);
-    check(view->hosting(), "they are open");
-    check(view->click("app:games"), "the games button can be pressed");
-    view->wait(1.8);
-    check(view->page() == "games" && !view->hosting(), "and it closes them");
 
     logger.log(
         "App interface test: " + std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",

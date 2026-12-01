@@ -602,8 +602,8 @@ public:
         , ADDRESS(
             false,
             "<b>Address of sys-botbase (optional):</b><br>The Switch's IP address, with the port if it is not "
-            "6000 (System Settings, Internet, shows the IP address). Empty: the address of the modded Switch in the "
-            "settings (\"Modded Switch, address of sys-botbase\", filled in by the setup).",
+            "6000 (System Settings, Internet, shows the IP address). Empty: the address of the modded Switch that the "
+            "setup asks for (Settings, \"Open the setup\").",
             LockMode::LOCK_WHILE_RUNNING,
             "", "192.168.1.90:6000"
         )
@@ -719,7 +719,7 @@ private:
                 throw UserSetupError(
                     env.logger(),
                     "No address of the modded Switch: fill in \"Address of sys-botbase\" here, or connect the modded "
-                    "Switch in the setup (its address goes to \"Modded Switch, address of sys-botbase\" in the settings)."
+                    "Switch in the setup (Settings, \"Open the setup\")."
                 );
             }
             host = kept_host.toStdString();

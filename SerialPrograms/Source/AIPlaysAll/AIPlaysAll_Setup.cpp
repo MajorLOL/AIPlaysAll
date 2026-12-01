@@ -436,9 +436,9 @@ public:
     virtual QWidget* covered() const{
         return nullptr;
     }
-    //  The top bar has the button Output on this page: a program on its own
-    //  page, which has no log of its own.
-    virtual bool shows_output_button() const{
+    //  A program is on this page (its own page, "Open its page"): the
+    //  header shows whether it is ready, runs or stopped.
+    virtual bool is_program() const{
         return false;
     }
     //  A button, a row ... of the page was pressed.
@@ -3951,7 +3951,9 @@ private:
     double card_height(Action action) const{
         switch (action){
         case Action::DEVICE:
-            return 420 + (double)std::min<size_t>(4, std::max<size_t>(1, m_hw.ports.size())) * 66;
+            //  (Room for two rows of buttons; more when the words are long.)
+            return 420 + (double)std::min<size_t>(4, std::max<size_t>(1, m_hw.ports.size())) * 66 +
+                (double)std::max(0, device_button_rows(m_canvas) - 2) * 76;
         case Action::BOOTSEL:
             return 380;
         case Action::FIRMWARE:
@@ -4031,17 +4033,42 @@ private:
             draw_text(painter, lines[c], x + 4, y + 6 + c * 31, hint_font, white(0.56 * a));
         }
         y += 6 + (double)lines.size() * 31 + 14;
+        //  The buttons in rows: one that does not fit goes to the next row
+        //  (the words are longer in other languages).
         double bx = x;
+        for (const auto& button : device_buttons(canvas)){
+            const double w = button_width(T(button.second), ButtonKind::SECONDARY);
+            if (bx > x && bx + w > card.right() - 34){
+                bx = x;
+                y += 76;
+            }
+            bx += draw_button(canvas, painter, button.first, T(button.second), bx, y, ButtonKind::SECONDARY, a) + 16;
+        }
+    }
+    static std::vector<std::pair<QString, const char*>> device_buttons(const Canvas& canvas){
+        std::vector<std::pair<QString, const char*>> buttons;
         if (canvas.test_mode() || windows_host()){
-            bx += draw_button(canvas, painter, "devmgr", T("Open Device Manager"), bx, y, ButtonKind::SECONDARY, a) + 16;
+            buttons.emplace_back("devmgr", "Open Device Manager");
         }
-        draw_button(canvas, painter, "driver_cp210x", T("CP210x driver"), bx, y, ButtonKind::SECONDARY, a);
-        const double bx2 = bx + button_width(T("CP210x driver"), ButtonKind::SECONDARY) + 16;
-        if (bx2 + button_width(T("CH340 driver"), ButtonKind::SECONDARY) < card.right() - 20){
-            draw_button(canvas, painter, "driver_ch340", T("CH340 driver"), bx2, y, ButtonKind::SECONDARY, a);
-        }else{
-            draw_button(canvas, painter, "driver_ch340", T("CH340 driver"), x, y + 76, ButtonKind::SECONDARY, a);
+        buttons.emplace_back("driver_cp210x", "CP210x driver");
+        buttons.emplace_back("driver_ch340", "CH340 driver");
+        return buttons;
+    }
+    //  How many rows those buttons take in the card (780 wide, 34 inside on
+    //  each side).
+    static int device_button_rows(const Canvas& canvas){
+        const double room = 780 - 2 * 34;
+        int rows = 1;
+        double used = 0;
+        for (const auto& button : device_buttons(canvas)){
+            const double w = button_width(T(button.second), ButtonKind::SECONDARY);
+            if (used > 0 && used + w > room){
+                rows++;
+                used = 0;
+            }
+            used += w + 16;
         }
+        return rows;
     }
 
     static bool windows_host(){
@@ -6754,9 +6781,81 @@ private:
         }
     }
 
+    //  The lines of the log for the report, newest last, in at most "budget"
+    //  characters: a line that comes again and again with only other numbers
+    //  in it (the keyboard, the audio formats, a counter) once, with how many
+    //  more there were. When not all fit, the newest are kept, and every
+    //  warning and error from before them still comes, in a list of its own.
+    static void report_log(
+        const std::vector<const LogEntry*>& lines, int budget,
+        QStringList& out, QStringList& earlier, size_t& kept
+    ){
+        struct Group{
+            const LogEntry* first;
+            const LogEntry* last;
+            size_t more;
+        };
+        std::vector<Group> groups;
+        QString last_shape;
+        for (const LogEntry* entry : lines){
+            QString shape = entry->text;
+            for (QChar& ch : shape){
+                if (ch.isDigit()){
+                    ch = '#';
+                }
+            }
+            if (!groups.empty() && groups.back().first->level == entry->level && shape == last_shape){
+                groups.back().last = entry;
+                groups.back().more++;
+                continue;
+            }
+            groups.push_back(Group{entry, entry, 0});
+            last_shape = shape;
+        }
+        const auto text_of = [](const Group& group){
+            QString text = line_text(*group.first);
+            if (group.more > 0){
+                text += "\n" + time_text(group.last->msec) + " (the same line " +
+                    QString::number(group.more) + " more times, with other numbers)";
+            }
+            return text;
+        };
+        //  From the newest back, as long as it fits.
+        size_t first = groups.size();
+        int used = 0;
+        while (first > 0){
+            const int size = (int)text_of(groups[first - 1]).size() + 1;
+            if (used + size > budget){
+                break;
+            }
+            used += size;
+            first--;
+        }
+        //  The warnings and errors before that: the newest of them, in a
+        //  quarter of the room.
+        int room = budget / 4;
+        for (size_t c = first; c-- > 0;){
+            if (groups[c].first->level < 1){
+                continue;
+            }
+            const QString text = text_of(groups[c]);
+            if (room - (int)text.size() - 1 < 0){
+                break;
+            }
+            room -= (int)text.size() + 1;
+            earlier.prepend(text);
+        }
+        kept = 0;
+        for (size_t c = first; c < groups.size(); c++){
+            out << text_of(groups[c]);
+            kept += 1 + groups[c].more;
+        }
+    }
+
     //  What "Copy for Claude" and "Save .txt" give: where the program is,
-    //  what it sees, what was chosen, and the log (the selected range, or the
-    //  last 200 lines).
+    //  what it sees, what was chosen, and the log (the selected range, or as
+    //  much of the log as this screen has, repeats folded, in about 60,000
+    //  characters: a chat takes that in one piece).
     QString report() const{
         QStringList out;
         out << "# AIPlaysAll debug report";
@@ -6809,19 +6908,30 @@ private:
             }
             what = "the selected " + QString::number((int)std::lround(std::fabs(m_sel_a - m_sel_b))) + " s";
         }else{
-            const size_t first = m_log.size() > 200 ? m_log.size() - 200 : 0;
-            for (size_t c = first; c < m_log.size(); c++){
-                lines.push_back(&m_log[c]);
+            for (const LogEntry& entry : m_log){
+                lines.push_back(&entry);
             }
-            what = "the last " + QString::number(lines.size()) + " lines";
+        }
+        QStringList log;
+        QStringList earlier;
+        size_t kept = 0;
+        report_log(lines, 60000, log, earlier, kept);
+        if (!m_selection){
+            what = kept == lines.size()
+                ? "all " + QString::number(lines.size()) + " lines"
+                : "the last " + QString::number(kept) + " of " + QString::number(lines.size()) + " lines";
+            what += " (a line that comes again with other numbers: once, with how many more)";
+        }
+        if (!earlier.isEmpty()){
+            out << "## Warnings and errors before that";
+            out << earlier;
+            out << "";
         }
         out << "## Output log, " + what;
         if (lines.empty()){
             out << "(empty)";
         }
-        for (const LogEntry* entry : lines){
-            out << line_text(*entry);
-        }
+        out << log;
         //  Without what is private: it goes to Claude, a file, a forum.
         return scrub_private_text(out.join("\n")) + "\n";
     }
@@ -7688,8 +7798,8 @@ private:
         }
         panel(painter, m_log_rect, 26, with_alpha(PANEL, 0.80 * a), white(0.24 * a), 1.6);
         const double x = m_log_rect.left() + 24;
-        //  The name opens the whole log (the Output panel, with its search and
-        //  the long lines in full): the top bar has no Output of its own here.
+        //  The name opens the whole log: the file on disk (MainWindow::
+        //  open_log_file()), with the long lines in full.
         {
             const QString title = T("Output log");
             const QFont font = ui_font(22, 600);
@@ -10707,8 +10817,8 @@ public:
     virtual QWidget* covered() const override{
         return m_holder.data();
     }
-    //  Not on the settings: they are no program, and have no log.
-    virtual bool shows_output_button() const override{
+    //  Not the settings: they are no program.
+    virtual bool is_program() const override{
         return !(m_game < 0 && m_title == "Settings");
     }
 
@@ -10739,7 +10849,7 @@ public:
         const bool busy = canvas.app_busy();
         //  The settings are no program: "Ready" says nothing there. Only a
         //  program that runs meanwhile (or stopped with an error) is shown.
-        const bool program = shows_output_button();
+        const bool program = is_program();
         m_title_room = std::min(right, canvas.corner_left() - 24) - 24 - x;
         if (program || busy || !canvas.app_error().isEmpty()){
             //  The state: ready, or the program that runs. Left of the square
@@ -13755,20 +13865,17 @@ void Canvas::paint_app_menu(QPainter& painter){
         const char* text;
     };
     static const Entry ENTRIES[] = {
-        {"app:games", "Games"},
         {"app:settings", "Settings"},
         {"app:claude", "Claude"},
-        {"app:log", "Output"},
         {"app:buttons", "Buttons"},
         {"app:consoles", "Consoles"},
         {"app:about", "About"},
     };
-    //  The same buttons on every page, in the same place: Games is there on
-    //  the games too (it does nothing there), so that the bar does not move
-    //  from one page to the next. The log has no button of its own up here:
-    //  the name of the Output log on the page with the programs opens it.
-    //  Only a program on its own page (no log on it) keeps the button.
-    const bool with_output = m_page != nullptr && m_page->shows_output_button();
+    //  The same buttons on every page, in the same place, so that the bar
+    //  does not move from one page to the next. No Games: every page has its
+    //  own way back to the games ("All games"). The log has no button up here: Copy for
+    //  Claude on the page with the programs has what matters, and the name of
+    //  the Output log there opens the whole log file.
     double edge = std::min(1880.0, app_right_edge() - 10);
     //  Left of the square button of the overview, when it is there.
     if (shows_overview_button()){
@@ -13777,9 +13884,6 @@ void Canvas::paint_app_menu(QPainter& painter){
     double right = edge;
     for (size_t c = sizeof(ENTRIES) / sizeof(ENTRIES[0]); c-- > 0;){
         const Entry& entry = ENTRIES[c];
-        if (!with_output && QString(entry.id) == "app:log"){
-            continue;
-        }
         //  (In a window of its own the main window opens the guide of the
         //  consoles: always there.)
         if (QString(entry.id) == "app:consoles" && m_app_mode && !m_app.consoles){
@@ -15870,8 +15974,8 @@ int run_setup_test(QApplication& application, const QString& folder){
         mini.wait(2.5);
         checker.check(mini.page_name() == "games" && mini.has_hit("app:settings") && mini.hit_enabled("app:settings")
             && mini.has_hit("app:claude") && !mini.has_hit("app:log") && mini.has_hit("app:buttons")
-            && mini.has_hit("app:consoles") && mini.has_hit("app:about") && mini.has_hit("app:games"),
-            "the games have the top bar of the main window (Games too, so that the bar does not move)");
+            && mini.has_hit("app:consoles") && mini.has_hit("app:about") && !mini.has_hit("app:games"),
+            "the games have the top bar of the main window (without Games: the same on every page)");
         checker.check(mini.buttons_left() == DW, "nothing else is in the corner: the page uses the same room as in the main window");
         save_preview(mini, folder, "preview-own-window-top-bar");
         checker.check(mini.click("app:settings"), "'Settings' can be pressed");
@@ -15897,11 +16001,11 @@ int run_setup_test(QApplication& application, const QString& folder){
         own.wait(0.2);
         own.click("start");
         own.wait(1.8);
-        checker.check(own.page_name() == "programs" && own.has_hit("app:games") && own.has_hit("app:settings") && own.has_hit("app:claude"),
-            "the programs of a window of its own have the same top bar, with Games");
-        own.click("app:games");
+        checker.check(own.page_name() == "programs" && !own.has_hit("app:games") && own.has_hit("app:settings") && own.has_hit("app:claude"),
+            "the programs of a window of its own have the same top bar");
+        own.click("all");
         own.wait(1.8);
-        checker.check(!own.finished() && own.page_name() == "games", "'Games' goes back to the games");
+        checker.check(!own.finished() && own.page_name() == "games", "'All games' goes back to the games");
         own.click("game:0");
         own.wait(0.2);
         own.click("start");
@@ -17161,6 +17265,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         checker.check(report.contains("Video: USB3 Video") && report.contains("Audio: USB3 Audio") && report.contains("Board: COM4"), "it says what the checks saw");
         checker.check(report.contains("ERROR Video: black frame, signal lost?") && report.contains("WARN Board: no answer after 1.2 s"), "it has the lines of the log, with their levels");
         checker.check(report.contains("System:"), "it says what computer it is");
+        checker.check(report.contains("## Output log, all "), "it has all the lines this screen has, not only the last 200");
         programs_canvas.wait(0.3);
         save(programs_canvas, folder, "setup-46-programs-copied");
 
@@ -17630,7 +17735,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         checker.check(window_screen.has_hit("app:settings") && window_screen.has_hit("app:claude")
             && window_screen.has_hit("app:buttons") && window_screen.has_hit("app:about"), "the buttons of the top bar are along the top");
         checker.check(!window_screen.has_hit("app:log"), "without Output: the log is on the page with the programs");
-        checker.check(window_screen.has_hit("app:games"), "Games is there on the games too: the top bar does not move");
+        checker.check(!window_screen.has_hit("app:games"), "no Games in the top bar: the same bar on every page");
         checker.check(window_screen.has_hit("instances") && !window_screen.has_hit("app:installations"), "the way to the overview of the installations is the button with four squares in the corner (not in the top bar)");
         checker.check(!window_screen.has_hit("later"), "there is no 'Choose later' to leave with");
         save(window_screen, folder, "setup-60-window-games");
@@ -17643,11 +17748,11 @@ int run_setup_test(QApplication& application, const QString& folder){
         window_screen.click("start");
         window_screen.wait(1.8);
         checker.check(window_screen.page_name() == "programs", "a game with programs leads to its programs");
-        checker.check(!window_screen.has_hit("later") && window_screen.has_hit("all") && window_screen.has_hit("app:games"), "with the way back, and no 'Choose later'");
+        checker.check(!window_screen.has_hit("later") && window_screen.has_hit("all") && !window_screen.has_hit("app:games"), "with the way back, and no 'Choose later'");
         save(window_screen, folder, "setup-61-window-programs");
         checker.check(window_screen.has_hit("app:log"), "the name of the Output log opens the whole log");
         window_screen.click("app:log");
-        checker.check(record.output == 1 && window_screen.page_name() == "programs", "it asks the window for the Output panel, and the page stays");
+        checker.check(record.output == 1 && window_screen.page_name() == "programs", "it asks the window for the whole log (the file), and the page stays");
         window_screen.click("prog:3");
         window_screen.wait(0.2);
         window_screen.click("start");
@@ -17669,9 +17774,9 @@ int run_setup_test(QApplication& application, const QString& folder){
         window_screen.press_key(Qt::Key_Down);
         window_screen.wait(0.2);
         checker.check(window_screen.page_state().startsWith("selected=Push Joy Sticks;"), "the list stays on the program that runs");
-        window_screen.click("app:games");
+        window_screen.click("all");
         window_screen.wait(1.0);
-        checker.check(window_screen.page_name() == "programs" && window_screen.hosting(), "and the games button does not close it");
+        checker.check(window_screen.page_name() == "programs" && window_screen.hosting(), "and All games does not close it");
         window_screen.click("start");
         window_screen.wait(0.2);
         checker.check(record.stopped == 1 && window_screen.page_state().contains(";run=stopping;"), "Stop stops it");
@@ -17686,7 +17791,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         window_screen.wait(1.8);
         checker.check(record.opened == 2 && record.started == 1, "it asks the window to open the program, without starting it");
         checker.check(window_screen.page_name() == "host" && window_screen.hosting(), "and the program is on the screen, under a header");
-        checker.check(window_screen.has_hit("host-back") && window_screen.has_hit("host-sleep") && window_screen.has_hit("app:games"), "with the way back, the sleep switch and the games");
+        checker.check(window_screen.has_hit("host-back") && window_screen.has_hit("host-sleep"), "with the way back and the sleep switch");
         checker.check(!content.isNull() && content->isVisible(), "its widget is visible");
         checker.check(!content.isNull() && content->window() == &window_screen, "inside the screen");
         save(window_screen, folder, "setup-62-window-program");
@@ -17696,9 +17801,9 @@ int run_setup_test(QApplication& application, const QString& folder){
         //  The buttons of the top bar.
         window_screen.click("app:settings");
         window_screen.click("app:about");
-        window_screen.click("app:log");
         window_screen.click("app:buttons");
-        checker.check(record.settings == 1 && record.about == 1 && record.output == 2 && record.buttons == 1, "each button of the top bar does its own thing (Output only on a program's own page)");
+        checker.check(record.settings == 1 && record.about == 1 && record.output == 1 && record.buttons == 1 && !window_screen.has_hit("app:log"),
+            "each button of the top bar does its own thing (no Output: the same bar on every page)");
         window_screen.click("instances");
         checker.check(record.installations == 1 && window_screen.overview_requests() == 1, "the button with four squares shows the overview");
         checker.check(window_screen.page_name() == "host", "and leaves the program that is open as it was");
@@ -17800,9 +17905,9 @@ int run_setup_test(QApplication& application, const QString& folder){
         window_screen.set_state(true, "Running Push Joy Sticks");
         window_screen.wait(0.3);
         checker.check(!window_screen.hit_enabled("host-back"), "while a program runs there is no way back");
-        window_screen.click("app:games");
+        window_screen.click("host-back");
         window_screen.wait(0.2);
-        checker.check(window_screen.hosting() && window_screen.page_name() == "host", "and the games button does not close it");
+        checker.check(window_screen.hosting() && window_screen.page_name() == "host", "and pressing it does not close it");
         save(window_screen, folder, "setup-64-window-running");
         window_screen.set_state(false, "Ready");
         window_screen.wait(0.3);
@@ -17844,13 +17949,19 @@ int run_setup_test(QApplication& application, const QString& folder){
         checker.check(window_screen.page_name() == "programs" && record.opened == 3 && window_screen.page_state().contains(";run=none;"),
             "a program that cannot be opened leaves the programs on the screen");
 
-        //  The games button closes a program that is open but does not run yet.
+        //  It opens the next time; while it is open there is no way to the
+        //  games (the top bar has no Games), only Stop.
         window_screen.click("start");
         window_screen.wait(1.0);
         checker.check(window_screen.hosting() && record.opened == 4 && record.started == 3, "it opens the next time");
-        window_screen.click("app:games");
-        window_screen.wait(1.8);
-        checker.check(record.closed == 4 && window_screen.page_name() == "games" && !window_screen.hosting(), "the games button closes it and shows the games");
+        checker.check(!window_screen.hit_enabled("all") && !window_screen.has_hit("app:games"), "and the way to the games waits for it");
+        window_screen.set_state(true, "Running Push Joy Sticks 0:01");
+        window_screen.wait(0.3);
+        window_screen.click("start");
+        window_screen.wait(0.2);
+        window_screen.set_state(false, "Ready");
+        window_screen.wait(0.6);
+        checker.check(record.closed == 4 && window_screen.page_name() == "programs" && !window_screen.hosting(), "Stop closes it, and the programs stay");
 
         //  The settings opened just as a program that ran on the page stopped:
         //  they stay (the page closes only its own program, not what is open now).
@@ -17874,7 +17985,7 @@ int run_setup_test(QApplication& application, const QString& folder){
             window_screen.wait(1.8);
             checker.check(ran && record.closed == closed && !content.isNull() && window_screen.hosting() && window_screen.page_name() == "host",
                 "the settings opened as a program on the page stops stay open (not an empty page)");
-            checker.check(!window_screen.has_hit("app:log") && window_screen.has_hit("app:games"),
+            checker.check(!window_screen.has_hit("app:log") && !window_screen.has_hit("app:games"),
                 "the settings have the same top bar as the games: no Output (they are no program)");
             window_screen.click("host-back");
             window_screen.wait(1.8);
@@ -17923,7 +18034,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         window_screen.press_key(Qt::Key_Return);
         window_screen.wait(1.8);
         checker.check(window_screen.page_name() == "programs" && window_screen.page_state().startsWith("selected=Turbo Button;"), "the arrows pick one and Enter shows it");
-        window_screen.click("app:games");
+        window_screen.click("all");
         window_screen.wait(1.8);
         checker.check(window_screen.page_state().contains(";query=;"), "the search starts empty again");
         window_screen.type_text("xyz");
@@ -17940,7 +18051,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         window_screen.click("found:5");
         window_screen.wait(1.8);
         checker.check(window_screen.page_name() == "programs" && window_screen.page_state().startsWith("selected=Program 6 of Sword and Shield;"), "a program of another game is shown with its own game");
-        window_screen.click("app:games");
+        window_screen.click("all");
         window_screen.wait(1.8);
     }
 

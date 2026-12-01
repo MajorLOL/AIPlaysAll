@@ -222,8 +222,8 @@ public:
         if (m_host.isEmpty()){
             throw UserSetupError(
                 m_logger,
-                "The address of the Vita is not set: fill in \"PlayStation Vita, address\" in the settings "
-                "(Settings, Network, Wi-Fi Settings on the Vita shows it)."
+                "The address of the Vita is not set. Open the setup (Settings, \"Open the setup\") and pick the Vita: "
+                "it asks for the address (Settings, Network, Wi-Fi Settings on the Vita shows it)."
             );
         }
         if (m_token.empty()){

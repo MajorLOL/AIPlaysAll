@@ -408,8 +408,8 @@ const std::string EXPERIMENTAL =
 
 const std::string NEEDS =
     "<b>What it needs:</b> the Raspberry Pi with the agent of AIPlaysAll and the phone on its USB cable, as for "
-    "Pokemon GO (the setup, console \"Android phone\"): USB debugging on, and the Pi's address under \"Raspberry "
-    "Pi\" in the settings. No board and no capture card: the picture is a screenshot of the phone.";
+    "Pokemon GO (the setup, console \"Android phone\"): USB debugging on, and the Pi's address in the setup (Settings, "
+    "\"Open the setup\"). No board and no capture card: the picture is a screenshot of the phone.";
 
 
 //  ---- Connect the phone
