@@ -634,6 +634,12 @@ public:
         }
         return DW;
     }
+    //  Where the square button in the top right corner begins (the right end
+    //  of the screen when it is not there): the head of a page stops short of
+    //  it, also in the main window, where buttons_left() gives the whole width.
+    double corner_left() const{
+        return shows_overview_button() ? square_button_right() - 56 : DW;
+    }
     //  The mouse pointer is not drawn (a picture in full screen, while nobody
     //  moves the mouse); it comes back with the next movement.
     void set_cursor_hidden(bool hidden){
@@ -1185,6 +1191,7 @@ private:
     void queue_page(std::function<std::unique_ptr<Page>()> make);
     void paint_background(QPainter& painter);
     void paint_own_background(QPainter& painter, double fade);
+    void paint_top_shade(QPainter& painter);
     QPointF to_design(const QPointF& point) const{
         return QPointF((point.x() - m_offset.x()) / m_scale, (point.y() - m_offset.y()) / m_scale);
     }
@@ -10692,7 +10699,11 @@ public:
         }
         const double right = std::min(1860.0, canvas.app_right_edge() - 20);
         {
-            //  The state: ready, or the program that runs.
+            //  The state: ready, or the program that runs. Left of the square
+            //  button in the corner, which comes down to y 86.
+            const double right_head = std::min(right, canvas.corner_left() - 24);
+            //  Its bottom (y 101) above the frame of the program (y 102).
+            const double chip_cy = cy + 15;
             const bool busy = canvas.app_busy();
             QString text = canvas.app_state_text().isEmpty() ? (busy ? T("Running") : T("Ready")) : canvas.app_state_text();
             ChipKind state_kind = busy ? ChipKind::ORANGE_FILL : ChipKind::RING;
@@ -10703,14 +10714,14 @@ public:
                 );
                 state_kind = ChipKind::ORANGE_RING;
             }
-            const double w = draw_chip(painter, text, right, cy + 22, state_kind, a_head);
-            m_title_room = right - w - 24 - x;
+            const double w = draw_chip(painter, text, right_head, chip_cy, state_kind, a_head);
+            m_title_room = right_head - w - 24 - x;
             //  Left of it: whether the program's controller is connected.
             const std::vector<AppController>& controllers = canvas.app_controllers();
             if (!controllers.empty()){
                 ChipKind kind = ChipKind::DIM;
                 const QString summary = controller_summary(controllers, kind);
-                const double cw = draw_chip(painter, summary, right - w - 12, cy + 22, kind, a_head);
+                const double cw = draw_chip(painter, summary, right_head - w - 12, chip_cy, kind, a_head);
                 m_title_room -= cw + 12;
             }
         }
@@ -12891,6 +12902,28 @@ void Canvas::paint_own_background(QPainter& painter, double fade){
     painter.setOpacity(1.0);
 }
 
+//  Under the top bar (its words at y 8 to 52, the square button at 30 to 86):
+//  the background darker, so that the lines of the controllers in the picture
+//  do not run through the words and the buttons. Over the whole width of the
+//  screen, in the window's own pixels, then fading out under the bar.
+void Canvas::paint_top_shade(QPainter& painter){
+    const double w = view_width();
+    if (w < 2 || m_scale <= 0){
+        return;
+    }
+    const double band = m_offset.y() + 100 * m_scale;
+    const double end = band + 60 * m_scale;
+    QLinearGradient gradient(0, 0, 0, end);
+    gradient.setColorAt(0.0, QColor(0, 0, 0, 235));
+    gradient.setColorAt(band / end, QColor(0, 0, 0, 205));
+    gradient.setColorAt(1.0, QColor(0, 0, 0, 0));
+    painter.save();
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(gradient);
+    painter.drawRect(QRectF(0, 0, w, end));
+    painter.restore();
+}
+
 void Canvas::paintEvent(QPaintEvent*){
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing, true);
@@ -12907,13 +12940,19 @@ void Canvas::paintEvent(QPaintEvent*){
         }
         return;
     }
-    if (!m_intro_keep || m_intro != IntroState::FADE){
-        paint_background(painter);
-    }
-
     //  Left of Claude's panel when it is shown: the panel takes its own room.
     m_scale = window_scale();
     m_offset = QPointF((view_width() - DW * m_scale) / 2.0, (height() - DH * m_scale) / 2.0);
+    if (!m_intro_keep || m_intro != IntroState::FADE){
+        paint_background(painter);
+        //  The top bar over a calm strip of the background.
+        const bool menu = m_page != nullptr && m_page->shows_menu()
+            && (m_app_mode || (shows_own_menu() && m_page->shows_buttons()));
+        if (menu || shows_overview_button()){
+            paint_top_shade(painter);
+        }
+    }
+
     painter.translate(m_offset);
     painter.scale(m_scale, m_scale);
 
