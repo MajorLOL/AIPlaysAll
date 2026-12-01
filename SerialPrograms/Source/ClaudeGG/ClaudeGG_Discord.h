@@ -49,8 +49,11 @@ namespace Discord{
 
 
 //  Pokemon Automation's Discord application: the status says "Playing
-//  Pokemon Automation" with it. Used while no application of your own is set.
+//  Pokemon Automation" with it. With its ID set, its pictures are used.
 extern const char* const PA_APPLICATION_ID;
+//  AIPlaysAll's own Discord application (made 30 November 2026): the status
+//  says "Playing AIPlaysAll". Used while no other ID is set.
+extern const char* const OWN_APPLICATION_ID;
 //  AIPlaysAll's logo, for the status of an application of your own (Discord
 //  takes an image address in place of an uploaded picture).
 extern const char* const LOGO_URL;

@@ -11,7 +11,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 | `IconResource` | 3 | 6 | 0 |
 | `SerialPrograms (build files)` | 0 | 1 | 0 |
 | `SerialPrograms/Scripts` | 76 | 0 | 0 |
-| `SerialPrograms/Source/CommonFramework` | 2 | 44 | 0 |
+| `SerialPrograms/Source/CommonFramework` | 2 | 44 | 2 |
 | `SerialPrograms/Source/CommonTools` | 0 | 3 | 0 |
 | `SerialPrograms/Source/ComputerPrograms` | 0 | 2 | 0 |
 | `SerialPrograms/Source/Controllers` | 0 | 2 | 0 |
@@ -21,7 +21,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 | `SerialPrograms/Source/NintendoSwitch` | 0 | 2 | 0 |
 | `SerialPrograms/Source/PanelLists.cpp` | 0 | 1 | 0 |
 | `SerialPrograms/Source/PanelLists.h` | 0 | 1 | 0 |
-| `SerialPrograms/Source/ClaudeGG` | 129 | 0 | 0 |
+| `SerialPrograms/Source/ClaudeGG` | 131 | 0 | 0 |
 | `SerialPrograms/Source/PokemonBDSP` | 0 | 2 | 0 |
 | `SerialPrograms/Source/Tests` | 0 | 1 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonFRLG` | 95 | 23 | 0 |
@@ -222,6 +222,8 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoPipelineOptions.h`
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSession.cpp`
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSession.h`
+- D `SerialPrograms/Source/CommonFramework/Windows/ButtonDiagram.cpp`
+- D `SerialPrograms/Source/CommonFramework/Windows/ButtonDiagram.h`
 - M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp`
 - M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.h`
 
@@ -320,6 +322,8 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/ClaudeGG/OTHERS.md`
 - A `SerialPrograms/Source/ClaudeGG/ClaudeGG_About.cpp`
 - A `SerialPrograms/Source/ClaudeGG/ClaudeGG_About.h`
+- A `SerialPrograms/Source/ClaudeGG/ClaudeGG_ButtonMap.cpp`
+- A `SerialPrograms/Source/ClaudeGG/ClaudeGG_ButtonMap.h`
 - A `SerialPrograms/Source/ClaudeGG/ClaudeGG_CaptureCards.cpp`
 - A `SerialPrograms/Source/ClaudeGG/ClaudeGG_CaptureCards.h`
 - A `SerialPrograms/Source/ClaudeGG/ClaudeGG_Checkup.cpp`
