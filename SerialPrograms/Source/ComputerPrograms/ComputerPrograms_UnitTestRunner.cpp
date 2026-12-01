@@ -23,20 +23,20 @@
 #include "Common/Qt/QtThreadPool_Tests.h"
 #include "Kernels/Kernels_Tests.h"
 #include "Pokemon/AutoStory/Pokemon_AutoStorySelect_Tests.h"
-#include "ClaudeGG/ClaudePlays/ClaudePlays_Sees_Tests.h"
-#include "ClaudeGG/ClaudeGG_FrameReplay.h"
-#include "ClaudeGG/ClaudeGG_LASeedFinder.h"
-#include "ClaudeGG/ClaudeGG_Macro.h"
-#include "ClaudeGG/ClaudeGG_SplatoonPost.h"
-#include "ClaudeGG/ClaudeGG_AnimalCrossing.h"
-#include "ClaudeGG/ClaudeGG_TasMovie.h"
-#include "ClaudeGG/ClaudeGG_Tableturf.h"
-#include "ClaudeGG/ClaudeGG_Forza.h"
-#include "ClaudeGG/ClaudeGG_3DS.h"
-#include "ClaudeGG/ClaudeGG_Android.h"
-#include "ClaudeGG/ClaudeGG_MoreCheckups.h"
-#include "ClaudeGG/ClaudeGG_Twitch.h"
-#include "ClaudeGG/ClaudeGG_Watch.h"
+#include "AIPlaysAll/ClaudePlays/ClaudePlays_Sees_Tests.h"
+#include "AIPlaysAll/AIPlaysAll_FrameReplay.h"
+#include "AIPlaysAll/AIPlaysAll_LASeedFinder.h"
+#include "AIPlaysAll/AIPlaysAll_Macro.h"
+#include "AIPlaysAll/AIPlaysAll_SplatoonPost.h"
+#include "AIPlaysAll/AIPlaysAll_AnimalCrossing.h"
+#include "AIPlaysAll/AIPlaysAll_TasMovie.h"
+#include "AIPlaysAll/AIPlaysAll_Tableturf.h"
+#include "AIPlaysAll/AIPlaysAll_Forza.h"
+#include "AIPlaysAll/AIPlaysAll_3DS.h"
+#include "AIPlaysAll/AIPlaysAll_Android.h"
+#include "AIPlaysAll/AIPlaysAll_MoreCheckups.h"
+#include "AIPlaysAll/AIPlaysAll_Twitch.h"
+#include "AIPlaysAll/AIPlaysAll_Watch.h"
 #include "CommonFramework/AudioPipeline/AudioInfo_Tests.h"
 #include "CommonFramework/AudioPipeline/Tools/ChannelMixer.h"
 #include "CommonFramework/AudioPipeline/SinkPipeline_Tests.h"
@@ -105,20 +105,20 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     OCR::add_tests(ret);
     Kernels::add_tests(ret);
     Pokemon::add_tests_AutoStorySelect(ret);
-    ClaudeGG::ClaudePlays::add_tests_Sees(ret);
-    ClaudeGG::add_tests_Macro(ret);
-    ClaudeGG::LegendsArceus::add_tests_LASeedFinder(ret);
-    ClaudeGG::add_tests_SplatoonPost(ret);
-    ClaudeGG::add_tests_AnimalCrossing(ret);
-    ClaudeGG::add_tests_TasMovie(ret);
-    ClaudeGG::add_tests_Tableturf(ret);
-    ClaudeGG::add_tests_Forza(ret);
-    ClaudeGG::ThreeDS::add_tests_ThreeDS(ret);
-    ClaudeGG::Android::add_tests_Android(ret);
-    ClaudeGG::add_tests_MoreCheckups(ret);
-    ClaudeGG::Twitch::add_tests_Twitch(ret);
-    ClaudeGG::add_tests_Watch(ret);
-    ClaudeGG::add_tests_FrameReplay(ret);
+    AIPlaysAll::ClaudePlays::add_tests_Sees(ret);
+    AIPlaysAll::add_tests_Macro(ret);
+    AIPlaysAll::LegendsArceus::add_tests_LASeedFinder(ret);
+    AIPlaysAll::add_tests_SplatoonPost(ret);
+    AIPlaysAll::add_tests_AnimalCrossing(ret);
+    AIPlaysAll::add_tests_TasMovie(ret);
+    AIPlaysAll::add_tests_Tableturf(ret);
+    AIPlaysAll::add_tests_Forza(ret);
+    AIPlaysAll::ThreeDS::add_tests_ThreeDS(ret);
+    AIPlaysAll::Android::add_tests_Android(ret);
+    AIPlaysAll::add_tests_MoreCheckups(ret);
+    AIPlaysAll::Twitch::add_tests_Twitch(ret);
+    AIPlaysAll::add_tests_Watch(ret);
+    AIPlaysAll::add_tests_FrameReplay(ret);
     NintendoSwitch::add_tests_CheckOnlineDetector(ret);
     NintendoSwitch::add_tests_FailedToConnectDetector(ret);
     NintendoSwitch::add_tests_UpdatePopupDetector(ret);

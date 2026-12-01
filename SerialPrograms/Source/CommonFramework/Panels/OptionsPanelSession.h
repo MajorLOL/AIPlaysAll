@@ -23,7 +23,7 @@ public:
     const OptionsPanelDescriptor& descriptor() const{ return m_descriptor; }
 
     ConfigOption& options();
-    //  ClaudeGG: the options without the panel (see PanelSession).
+    //  AIPlaysAll: the options without the panel (see PanelSession).
     virtual ConfigOption* config_options() override{ return &options(); }
 
 

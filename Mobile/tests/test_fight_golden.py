@@ -1,6 +1,6 @@
 """The file that the C++ port of battle_fight is tested against is what battle_fight.py answers now.  If this
 fails, battle_fight.py changed: run  python3 tools/make_fight_golden.py  and port the change to
-SerialPrograms/Source/ClaudeGG/ClaudeGG_PokemonGoFight.cpp (its test then says what differs)."""
+SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoFight.cpp (its test then says what differs)."""
 import os
 import subprocess
 import sys

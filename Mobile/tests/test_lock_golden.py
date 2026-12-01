@@ -1,7 +1,7 @@
 """The file that the C++ port of the lock screen and the dimmed game (is_dimmed(), unlock() and unlock_game() of spin_stop.py: the brightest pixels of the
 picture, the swipe lock screen of the phone that is dismissed and swiped away, the little lock of the game that is dragged up, to the right or down - played
 on a pretend phone with a pretend clock) is tested against is what the Python code does now.  If this fails, one of those changed: run
-python3 tools/make_lock_golden.py  and port the change to SerialPrograms/Source/ClaudeGG/ClaudeGG_PokemonGoLock.cpp (its test then says what differs).  The
+python3 tools/make_lock_golden.py  and port the change to SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoLock.cpp (its test then says what differs).  The
 file holds, for every little story, what the code was given (what the phone says of its lock screen, the screenshots, the pictures drawn with a few ops)
 and what it did (log lines, sleeps, taps, swipes, `wm dismiss-keyguard`) in order, every event with the time of the pretend clock, and at the end of
 every call what it returned."""

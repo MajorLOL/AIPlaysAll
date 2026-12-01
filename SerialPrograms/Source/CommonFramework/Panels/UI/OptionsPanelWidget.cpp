@@ -5,7 +5,7 @@
  */
 
 #include "CommonFramework/Panels/UI/PanelElements.h"
-#include "ClaudeGG/ClaudeGG_SettingsSearch.h"
+#include "AIPlaysAll/AIPlaysAll_SettingsSearch.h"
 #include "OptionsPanelWidget.h"
 
 namespace PokemonAutomation{
@@ -28,8 +28,8 @@ OptionsPanelWidget::OptionsPanelWidget(
         session.options(),
         {make_actions_bar(*this, session)}
     );
-    //  ClaudeGG: a search field above the options.
-    ClaudeGG::add_options_search(*this);
+    //  AIPlaysAll: a search field above the options.
+    AIPlaysAll::add_options_search(*this);
 }
 
 

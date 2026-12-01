@@ -23,20 +23,20 @@ shares no git history with Pokémon Automation.
 
 | Path | What |
 |---|---|
-| `SerialPrograms/Source/ClaudeGG/` | All of AIPlaysAll's own C++: interface (Setup, Home, Panel, Theme, Intro), installations, languages, firmware, Claude panel (`Assistant/`), Claude Plays (`ClaudePlays/`), phone/Pokémon GO port (`ClaudeGG_PokemonGo*.cpp`, `*Check.cpp` = checks against the Python golden files). Notes: `ASSISTANT.md`, `FIXES.md`, `ISSUES.md`, `OTHERS.md`. |
-| `SerialPrograms/Source/ClaudeGG/Resources/lang/` | Translations `nl.json`, `de.json`, `fr.json`, `es.json` (English text -> translation), plus small files per change in `nl/`, `de/`, `fr/`, `es/`. |
+| `SerialPrograms/Source/AIPlaysAll/` | All of AIPlaysAll's own C++: interface (Setup, Home, Panel, Theme, Intro), installations, languages, firmware, Claude panel (`Assistant/`), Claude Plays (`ClaudePlays/`), phone/Pokémon GO port (`AIPlaysAll_PokemonGo*.cpp`, `*Check.cpp` = checks against the Python golden files). Notes: `ASSISTANT.md`, `FIXES.md`, `ISSUES.md`, `OTHERS.md`. |
+| `SerialPrograms/Source/AIPlaysAll/Resources/lang/` | Translations `nl.json`, `de.json`, `fr.json`, `es.json` (English text -> translation), plus small files per change in `nl/`, `de/`, `fr/`, `es/`. |
 | `SerialPrograms/Source/VideoGames/PokemonFRLG/` | FRLG programs, including the fork's AutoStory. Its route data/scripts: `SerialPrograms/Scripts/PokemonFRLG/`. |
 | `SerialPrograms/cmake/SourceFiles.cmake` | Explicit list of source files: **every new .cpp/.h must be added here.** |
 | `Mobile/` | Python Pokémon GO bot for a Raspberry Pi + Android phone (ADB). `Mobile/agent/` is the small HTTP agent on the Pi that the C++ program talks to. `Mobile/tests/fixtures/*_golden.json.qz` are the answers the C++ port is held to. |
-| `WiiU/vanilla-bridge/` | C bridge for a Raspberry Pi as Wii U GamePad (Vanilla); the C++ side is `ClaudeGG_WiiU.cpp`. |
+| `WiiU/vanilla-bridge/` | C bridge for a Raspberry Pi as Wii U GamePad (Vanilla); the C++ side is `AIPlaysAll_WiiU.cpp`. |
 | `Common/`, the rest of `SerialPrograms/Source/` | Pokémon Automation's code. Change it only for a real fix; keeping it close to upstream keeps syncing easy. |
-| `.github/workflows/` | `claudegg-windows.yml` (build, tests, release), `mobile-python.yml`, `tabs.yml`. |
+| `.github/workflows/` | `aiplaysall-windows.yml` (build, tests, release), `mobile-python.yml`, `tabs.yml`. |
 
 ## Build and test
 
 There is no Windows machine or Qt 6.10 here. The real build and the tests run in CI.
 
-- **CI on every PR into `main`:** `claudegg-windows.yml` builds with MSVC/Ninja/ccache,
+- **CI on every PR into `main`:** `aiplaysall-windows.yml` builds with MSVC/Ninja/ccache,
   then runs the program's own tests (`--setup-test`, `--language-test`, `--intro-test`,
   `--tutorial-test`, `--installation-test`, `--embed-test`, `--host-test`,
   `--mobile-test`, `--self-test`) and upstream's `--command-line-test-mode`. A run takes about

@@ -1,6 +1,6 @@
 """The file that the C++ port of battle_nav is tested against is what battle_nav.py answers now.  If this
 fails, battle_nav.py changed: run  python3 tools/make_nav_golden.py  and port the change to
-SerialPrograms/Source/ClaudeGG/ClaudeGG_PokemonGoNav.cpp (its test then says what differs)."""
+SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoNav.cpp (its test then says what differs)."""
 import os
 import subprocess
 import sys

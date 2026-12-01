@@ -2,7 +2,7 @@
 """Makes tests/fixtures/quests_golden.json.qz (JSON, packed the way qCompress() of Qt does: the length, then zlib): what gamebot.py does with the
 GO PASS rewards - the check whether the quest button on the map is gold (quest_gold()), whether it is time to look at it (quests_due()) and the visit
 itself (claim_quests(): the quest screen, the tab GO PASS, its pages, down to VIEW REWARDS, CLAIM ALL, the Pokémon that may come as a reward, the X
-that closes it) - the file that the C++ port, SerialPrograms/Source/ClaudeGG/ClaudeGG_PokemonGoQuests.cpp, is tested against.
+that closes it) - the file that the C++ port, SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoQuests.cpp, is tested against.
 
     python3 tools/make_quests_golden.py            writes the file
     python3 tools/make_quests_golden.py --check    says whether the file is what the code does now (the stories stored in it are played again)

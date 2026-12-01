@@ -1,0 +1,558 @@
+/*  AIPlaysAll Card Feed: the picture of the capture card for OBS
+ *
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
+ *  (https://github.com/PokemonAutomation/).
+ *
+ */
+
+#include <atomic>
+#include <memory>
+#include <mutex>
+#include <vector>
+#include <QBuffer>
+#include <QCoreApplication>
+#include <QDateTime>
+#include <QHostAddress>
+#include <QImage>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QList>
+#include <QPointer>
+#include <QTcpSocket>
+#include <QThreadPool>
+#include <QVideoFrame>
+#include "Common/Cpp/Color.h"
+#include "CommonFramework/Logging/Logger.h"
+#include "CommonFramework/VideoPipeline/VideoFeed.h"
+#include "CommonFramework/VideoPipeline/Backends/VideoFrameQt.h"
+#include "AIPlaysAll_Language.h"
+#include "AIPlaysAll_PhoneFeed.h"
+#include "AIPlaysAll_CardFeed.h"
+
+namespace PokemonAutomation{
+namespace AIPlaysAll{
+namespace CardFeed{
+
+namespace{
+
+//  The port is let go when no picture of the card came for this long.
+const qint64 RELEASE_MS = 10000;
+//  The card is "there" when a picture came in this long.
+const qint64 RECENT_MS = 3000;
+//  A picture is sent again after this long (a still game), so OBS sees the
+//  connection is alive.
+const qint64 REPEAT_MS = 1000;
+const qint64 MAX_WAITING = 4 * 1024 * 1024;
+const qsizetype MAX_HEAD = 8192;
+const size_t MAX_CLIENTS = 16;
+const int JPEG_QUALITY = 80;
+
+qint64 now_ms(){
+    return QDateTime::currentMSecsSinceEpoch();
+}
+
+bool is_local(const QHostAddress& address){
+    if (address.isLoopback()){
+        return true;
+    }
+    bool ok = false;
+    const quint32 v4 = address.toIPv4Address(&ok);
+    return ok && (v4 >> 24) == 127;
+}
+
+//  What the threads share.
+std::atomic<int> g_viewers{0};
+std::atomic<qint64> g_last_offer_ms{0};
+std::atomic<qint64> g_last_encode_ms{0};
+std::atomic<bool> g_busy{false};
+std::atomic<int> g_quality{(int)Quality::LIGHT};
+std::atomic<bool> g_server_made{false};
+
+std::mutex g_lock;
+QByteArray g_jpeg;
+quint64 g_serial = 0;
+
+bool latest_jpeg(QByteArray& jpeg, quint64& serial){
+    std::lock_guard<std::mutex> lg(g_lock);
+    if (g_jpeg.isEmpty()){
+        return false;
+    }
+    jpeg = g_jpeg;
+    serial = g_serial;
+    return true;
+}
+
+void encode(QVideoFrame frame, int width, int height){
+    QImage image = frame.toImage();
+    frame = QVideoFrame();
+    if (!image.isNull()){
+        if (image.width() > width || image.height() > height){
+            image = image.scaled(width, height, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        }
+        QByteArray jpeg;
+        QBuffer buffer(&jpeg);
+        if (buffer.open(QIODevice::WriteOnly) && image.save(&buffer, "JPG", JPEG_QUALITY) && !jpeg.isEmpty()){
+            std::lock_guard<std::mutex> lg(g_lock);
+            g_jpeg = std::move(jpeg);
+            g_serial++;
+        }
+    }
+    g_busy.store(false);
+}
+
+struct Listener : public VideoFrameListener{
+    virtual void on_frame(std::shared_ptr<const VideoFrame> frame) override{
+        if (frame && frame->is_valid()){
+            offer(frame->frame);
+        }
+    }
+};
+
+Server& server(){
+    static QPointer<Server> instance;
+    if (instance.isNull()){
+        instance = new Server(QCoreApplication::instance());
+    }
+    return *instance;
+}
+
+QString status_text(bool* ok){
+    QByteArray jpeg;
+    quint64 serial = 0;
+    const bool shown = has_card() && latest_jpeg(jpeg, serial);
+    if (ok != nullptr){
+        *ok = shown;
+    }
+    if (shown){
+        return tr_ui("The capture card is shown.");
+    }
+    if (has_card()){
+        return tr_ui("Waiting for the capture card...");
+    }
+    return tr_ui("AIPlaysAll has no picture of the capture card now: open a page with the card (the programs page or a program).");
+}
+
+}
+
+
+
+QString page_url(){
+    return QString("http://127.0.0.1:%1/card").arg(CARD_PORT);
+}
+
+const QByteArray& card_page(){
+    static const QByteArray page = R"PAGE(<!doctype html>
+<html><head><meta charset="utf-8"><title>AIPlaysAll: the capture card</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:transparent;}
+#card{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;visibility:hidden;}
+#hint{position:absolute;left:0;top:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;
+  padding:40px;text-align:center;color:#fff;font:600 28px "Segoe UI",Arial,sans-serif;text-shadow:0 2px 6px #000;}
+</style></head>
+<body><div id="hint">AIPlaysAll</div><img id="card" alt="">
+<script>
+(function(){
+  var img = document.getElementById("card");
+  var hint = document.getElementById("hint");
+  var lost = false;
+  function start(){
+    img.src = "/card.mjpg?n=" + Date.now();
+  }
+  img.onerror = function(){ img.style.visibility = "hidden"; setTimeout(start, 2000); };
+  function check(){
+    var showing = img.naturalWidth > 0 && !lost;
+    img.style.visibility = showing ? "visible" : "hidden";
+    hint.style.display = showing ? "none" : "flex";
+    fetch("/status", {cache: "no-store"}).then(function(r){ return r.json(); }).then(function(s){
+      if (lost){ lost = false; start(); }
+      if (!s.ok){ hint.textContent = s.text; }
+    }).catch(function(){
+      lost = true;
+      hint.textContent = "AIPlaysAll does not answer.";
+    });
+  }
+  start();
+  check();
+  setInterval(check, 2000);
+})();
+</script></body></html>
+)PAGE";
+    return page;
+}
+
+void set_quality(Quality quality){
+    g_quality.store((int)quality);
+}
+
+void quality_limits(Quality quality, int& width, int& height, int& interval_ms){
+    switch (quality){
+    case Quality::FULL_60:
+        width = 1920;
+        height = 1080;
+        interval_ms = 15;
+        return;
+    case Quality::FULL_30:
+        width = 1920;
+        height = 1080;
+        interval_ms = 32;
+        return;
+    case Quality::LIGHT:
+        break;
+    }
+    width = 1280;
+    height = 720;
+    interval_ms = 32;
+}
+
+void offer(const QVideoFrame& frame){
+    const qint64 now = now_ms();
+    g_last_offer_ms.store(now);
+    if (!g_server_made.exchange(true)){
+        QCoreApplication* app = QCoreApplication::instance();
+        if (app != nullptr){
+            QMetaObject::invokeMethod(app, []{ server(); }, Qt::QueuedConnection);
+        }
+    }
+    if (g_viewers.load() <= 0 || !frame.isValid()){
+        return;
+    }
+    int width = 1280;
+    int height = 720;
+    int interval_ms = 32;
+    quality_limits((Quality)g_quality.load(), width, height, interval_ms);
+    if (now - g_last_encode_ms.load() < interval_ms){
+        return;
+    }
+    if (g_busy.exchange(true)){
+        return;     //  (the last one is still being made: this one is skipped)
+    }
+    g_last_encode_ms.store(now);
+    QVideoFrame copy = frame;
+    QThreadPool::globalInstance()->start([copy, width, height]{
+        encode(copy, width, height);
+    });
+}
+
+VideoFrameListener& frame_listener(){
+    static Listener listener;
+    return listener;
+}
+
+bool has_card(){
+    const qint64 last = g_last_offer_ms.load();
+    return last != 0 && now_ms() - last <= RECENT_MS;
+}
+
+Route route_of(const QByteArray& head, bool local){
+    const qsizetype end = head.indexOf("\r\n");
+    const QList<QByteArray> parts = head.left(end < 0 ? head.size() : end).split(' ');
+    if (parts.size() < 3 || !parts[2].startsWith("HTTP/")){
+        return Route::BAD;
+    }
+    if (parts[0] != "GET"){
+        return Route::BAD;
+    }
+    if (!local){
+        return Route::FORBIDDEN;
+    }
+    const QByteArray target = parts[1];
+    const qsizetype mark = target.indexOf('?');
+    const QByteArray path = mark < 0 ? target : target.left(mark);
+    if (path == "/" || path == "/card"){
+        return Route::PAGE;
+    }
+    if (path == "/card.mjpg"){
+        return Route::STREAM;
+    }
+    if (path == "/card.jpg"){
+        return Route::PICTURE;
+    }
+    if (path == "/status"){
+        return Route::STATUS;
+    }
+    return Route::NOT_FOUND;
+}
+
+
+
+Server::Server(QObject* parent)
+    : QObject(parent)
+{
+    connect(&m_server, &QTcpServer::newConnection, this, [this]{
+        on_connection();
+    });
+    m_check.setInterval(1000);
+    connect(&m_check, &QTimer::timeout, this, [this]{
+        on_check();
+    });
+    m_check.start();
+    m_tick.setInterval(15);
+    connect(&m_tick, &QTimer::timeout, this, [this]{
+        on_tick();
+    });
+    on_check();
+}
+
+Server::~Server(){
+    m_tick.stop();
+    m_check.stop();
+    drop_all();
+    g_viewers.store(0);
+}
+
+bool Server::listening() const{
+    return m_server.isListening();
+}
+
+int Server::viewers() const{
+    int count = 0;
+    for (const auto& item : m_clients){
+        count += item.second.streaming ? 1 : 0;
+    }
+    return count;
+}
+
+void Server::on_check(){
+    const qint64 last = g_last_offer_ms.load();
+    const qint64 now = now_ms();
+    if (!m_server.isListening()){
+        if (last == 0 || now - last > RECENT_MS){
+            return;
+        }
+        if (!m_server.listen(QHostAddress(QHostAddress::LocalHost), CARD_PORT)){
+            if (!m_said_busy){
+                m_said_busy = true;
+                global_logger_tagged().log(
+                    "Card for OBS: port " + std::to_string(CARD_PORT) + " cannot be used (" +
+                    m_server.errorString().toStdString() + "); most likely another AIPlaysAll window "
+                    "had the card open a moment ago. Trying again every second.",
+                    COLOR_ORANGE
+                );
+            }
+            return;
+        }
+        m_said_busy = false;
+        global_logger_tagged().log(
+            "Card for OBS: the picture of the capture card is at " + page_url().toStdString() + ".",
+            COLOR_BLUE
+        );
+        return;
+    }
+    if (last != 0 && now - last > RELEASE_MS){
+        global_logger_tagged().log(
+            "Card for OBS: no picture of the capture card for " + std::to_string(RELEASE_MS / 1000) +
+            " s; port " + std::to_string(CARD_PORT) + " is let go.",
+            COLOR_BLUE
+        );
+        drop_all();
+        m_server.close();
+        m_tick.stop();
+    }
+}
+
+void Server::on_connection(){
+    while (m_server.hasPendingConnections()){
+        QTcpSocket* socket = m_server.nextPendingConnection();
+        if (socket == nullptr){
+            return;
+        }
+        if (m_clients.size() >= MAX_CLIENTS){
+            socket->abort();
+            socket->deleteLater();
+            continue;
+        }
+        m_clients[socket] = Client();
+        connect(socket, &QTcpSocket::readyRead, this, [this, socket]{
+            on_read(socket);
+        });
+        connect(socket, &QTcpSocket::disconnected, this, [this, socket]{
+            if (m_clients.erase(socket) > 0){
+                socket->deleteLater();
+            }
+            update_viewers();
+        });
+    }
+}
+
+void Server::reply(QTcpSocket* socket, int status, const char* type, const QByteArray& body){
+    const char* reason = status == 200 ? "OK" : status == 403 ? "Forbidden" : status == 404 ? "Not Found" :
+        status == 503 ? "Service Unavailable" : "Bad Request";
+    QByteArray out = "HTTP/1.1 " + QByteArray::number(status) + " " + reason + "\r\n";
+    out += "Content-Type: " + QByteArray(type) + "\r\n";
+    out += "Content-Length: " + QByteArray::number(body.size()) + "\r\n";
+    out += "Cache-Control: no-store\r\nConnection: close\r\n\r\n";
+    out += body;
+    socket->write(out);
+    socket->disconnectFromHost();
+}
+
+void Server::on_read(QTcpSocket* socket){
+    auto iter = m_clients.find(socket);
+    if (iter == m_clients.end()){
+        return;
+    }
+    Client& client = iter->second;
+    if (client.streaming){
+        socket->readAll();      //  (nothing more is asked on a stream)
+        return;
+    }
+    client.head += socket->readAll();
+    if (client.head.indexOf("\r\n\r\n") < 0){
+        if (client.head.size() > MAX_HEAD){
+            reply(socket, 400, "text/plain", "Too long.");
+        }
+        return;
+    }
+    switch (route_of(client.head, is_local(socket->peerAddress()))){
+    case Route::PAGE:
+        reply(socket, 200, "text/html; charset=utf-8", card_page());
+        return;
+    case Route::STATUS:{
+        bool ok = false;
+        QJsonObject object;
+        object["text"] = status_text(&ok);
+        object["ok"] = ok;
+        reply(socket, 200, "application/json", QJsonDocument(object).toJson(QJsonDocument::Compact));
+        return;
+    }
+    case Route::PICTURE:{
+        QByteArray jpeg;
+        quint64 serial = 0;
+        if (has_card() && latest_jpeg(jpeg, serial)){
+            reply(socket, 200, "image/jpeg", jpeg);
+        }else{
+            reply(socket, 503, "text/plain", status_text(nullptr).toUtf8());
+        }
+        return;
+    }
+    case Route::STREAM:
+        client.streaming = true;
+        client.head.clear();
+        socket->write(
+            "HTTP/1.1 200 OK\r\n"
+            "Content-Type: multipart/x-mixed-replace; boundary=frame\r\n"
+            "Cache-Control: no-store\r\n"
+            "Connection: close\r\n\r\n"
+        );
+        update_viewers();
+        m_tick.start();
+        return;
+    case Route::FORBIDDEN:
+        reply(socket, 403, "text/plain", "Only this computer may look.");
+        return;
+    case Route::NOT_FOUND:
+        reply(socket, 404, "text/plain", "Not here.");
+        return;
+    case Route::BAD:
+        reply(socket, 400, "text/plain", "Only GET.");
+        return;
+    }
+}
+
+void Server::update_viewers(){
+    const int count = viewers();
+    const int before = g_viewers.exchange(count);
+    if (before == 0 && count > 0){
+        global_logger_tagged().log("Card for OBS: OBS looks; the pictures of the card are made for it.", COLOR_BLUE);
+    }else if (before > 0 && count == 0){
+        global_logger_tagged().log("Card for OBS: nobody looks; no more pictures are made for OBS.", COLOR_BLUE);
+        std::lock_guard<std::mutex> lg(g_lock);
+        g_jpeg.clear();
+    }
+}
+
+void Server::on_tick(){
+    if (viewers() == 0){
+        m_tick.stop();
+        return;
+    }
+    QByteArray jpeg;
+    quint64 serial = 0;
+    if (!has_card() || !latest_jpeg(jpeg, serial)){
+        return;
+    }
+    const qint64 now = now_ms();
+    QByteArray part;
+    for (auto& item : m_clients){
+        Client& client = item.second;
+        if (!client.streaming){
+            continue;
+        }
+        if (client.sent == serial && now - client.sent_ms < REPEAT_MS){
+            continue;
+        }
+        QTcpSocket* socket = item.first;
+        if (socket->bytesToWrite() > MAX_WAITING){
+            continue;       //  (a slow viewer skips pictures; it gets the newest when it can)
+        }
+        if (part.isEmpty()){
+            part = PhoneFeed::stream_part(jpeg);
+        }
+        socket->write(part);
+        client.sent = serial;
+        client.sent_ms = now;
+    }
+}
+
+void Server::drop_all(){
+    std::vector<QTcpSocket*> sockets;
+    for (const auto& item : m_clients){
+        sockets.push_back(item.first);
+    }
+    m_clients.clear();
+    for (QTcpSocket* socket : sockets){
+        socket->disconnect(this);
+        socket->abort();
+        socket->deleteLater();
+    }
+    update_viewers();
+}
+
+
+
+//  ---------------------------------------------------------------------
+//  The checks
+//  ---------------------------------------------------------------------
+
+int run_card_feed_self_check(QString& log){
+    int failed = 0;
+    const auto check = [&](bool ok, const QString& what){
+        log += (ok ? "  OK      " : "  FAILED  ") + what + "\n";
+        if (!ok){
+            failed++;
+        }
+    };
+    check(route_of("GET /card HTTP/1.1\r\nHost: x\r\n\r\n", true) == Route::PAGE, "card feed: the page");
+    check(route_of("GET / HTTP/1.1\r\n\r\n", true) == Route::PAGE, "card feed: the page at /");
+    check(route_of("GET /card.mjpg?n=5 HTTP/1.1\r\n\r\n", true) == Route::STREAM, "card feed: the stream, with a query");
+    check(route_of("GET /card.jpg HTTP/1.1\r\n\r\n", true) == Route::PICTURE, "card feed: one picture");
+    check(route_of("GET /status HTTP/1.1\r\n\r\n", true) == Route::STATUS, "card feed: the status");
+    check(route_of("GET /phone HTTP/1.1\r\n\r\n", true) == Route::NOT_FOUND, "card feed: the phone is not here");
+    check(route_of("GET /card HTTP/1.1\r\n\r\n", false) == Route::FORBIDDEN, "card feed: another computer is refused");
+    check(route_of("POST /card HTTP/1.1\r\n\r\n", true) == Route::BAD, "card feed: only GET");
+    check(card_page().contains("/card.mjpg") && card_page().contains("/status"), "card feed: the page asks for the stream and the status");
+    check(page_url() == "http://127.0.0.1:8767/card", "card feed: the address for OBS");
+    int width = 0;
+    int height = 0;
+    int interval = 0;
+    quality_limits(Quality::LIGHT, width, height, interval);
+    check(width == 1280 && height == 720 && interval >= 30, "card feed: light is 720p, 30 a second");
+    quality_limits(Quality::FULL_60, width, height, interval);
+    check(width == 1920 && height == 1080 && interval < 17, "card feed: full is 1080p, 60 a second");
+    //  A picture made the way offer() makes it.
+    {
+        QImage image(1920, 1080, QImage::Format_RGB32);
+        image.fill(Qt::darkGreen);
+        image = image.scaled(1280, 720, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        QByteArray jpeg;
+        QBuffer buffer(&jpeg);
+        const bool saved = buffer.open(QIODevice::WriteOnly) && image.save(&buffer, "JPG", JPEG_QUALITY);
+        check(saved && jpeg.startsWith("\xFF\xD8"), "card feed: a picture is made JPEG");
+    }
+    return failed;
+}
+
+
+}
+}
+}

@@ -31,7 +31,7 @@ struct DownloadedResourceMetadata{
     //  "AIPlaysAll": true in the list. AIPlaysAll hosts the resource itself (on
     //  its own release): the list in the package says where, and the list of
     //  Pokemon Automation online is not asked.
-    bool claudegg = false;
+    bool self_hosted = false;
 };
 
 enum class ResourceVersionStatus{
@@ -91,7 +91,7 @@ DownloadedResourceMetadata get_remote_resource_metadata_from_resource_slug(const
 //  for, what to check, and how to get it by hand. "reason" may be empty.
 std::string resource_download_failed_message(const std::string& resource_slug, const std::string& reason);
 
-//  ClaudeGG: why the last download of a resource failed ("" if none did), so
+//  AIPlaysAll: why the last download of a resource failed ("" if none did), so
 //  that the message at a program's start can say it.
 void set_last_resource_download_error(const std::string& resource_slug, const std::string& reason);
 std::string last_resource_download_error(const std::string& resource_slug);

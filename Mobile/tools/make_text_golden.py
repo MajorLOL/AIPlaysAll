@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Makes tests/fixtures/text_golden.json.qz (JSON, packed the way qCompress() of Qt does: the length, then zlib):
 what gamebot.ocr_lines() and gamebot.ocr_line() make of what Tesseract wrote, as the file that the C++ port of the
-text reader (SerialPrograms/Source/ClaudeGG/ClaudeGG_PokemonGoText.cpp) is tested against.
+text reader (SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoText.cpp) is tested against.
 
     python3 tools/make_text_golden.py            writes the file (reads pictures with the tesseract program for the
                                                  tables that the file does not have yet: sudo apt install tesseract-ocr)

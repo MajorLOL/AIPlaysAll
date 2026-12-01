@@ -5,7 +5,7 @@ phone awake, the screenshot (or the one that was handed on), which screen it is,
 a tap that did nothing, Team Rocket, the layout check and the quests of a first look at the map, and then the map, the stop, the catch screen,
 an egg, the summary, a news card, a group question, the safety notice, a full storage, the passenger pop-up, a result screen - with heat_wait(),
 leave_group_screen(), is_rocket_text(), storage_full() and pause_catching() that it uses (the file that the C++ port,
-SerialPrograms/Source/ClaudeGG/ClaudeGG_PokemonGoStep.cpp, is tested against).
+SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoStep.cpp, is tested against).
 
     python3 tools/make_step_golden.py            writes the file
     python3 tools/make_step_golden.py --check    says whether the file is what the code does now (the stories stored in it are played again)

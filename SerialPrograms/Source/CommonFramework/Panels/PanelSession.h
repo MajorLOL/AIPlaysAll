@@ -44,17 +44,17 @@ public:
 
 
 public:
-    //  ClaudeGG: the options of the panel, for the setup, which shows them
+    //  AIPlaysAll: the options of the panel, for the setup, which shows them
     //  next to its list of programs without opening the panel. Null: the panel
     //  has no options of its own.
     virtual ConfigOption* config_options(){ return nullptr; }
 
-    //  ClaudeGG: the video of console number "index" (0 is the first) of the
+    //  AIPlaysAll: the video of console number "index" (0 is the first) of the
     //  panel, for the chat, which can be asked to look at the game. Null: the
     //  panel has no console, or not that many (or none is started).
     virtual VideoFeed* console_video(size_t index){ (void)index; return nullptr; }
 
-    //  ClaudeGG: the controllers of the panel's consoles, with the number of
+    //  AIPlaysAll: the controllers of the panel's consoles, with the number of
     //  the console each belongs to (1 is the first), for the header of the main
     //  window, which shows which controller is open and whether it is
     //  connected. Empty: the panel has no console.
@@ -64,7 +64,7 @@ public:
     };
     virtual std::vector<ConsoleController> console_controllers(){ return {}; }
 
-    //  ClaudeGG: the video of console number "index" (0 is the first) with its
+    //  AIPlaysAll: the video of console number "index" (0 is the first) with its
     //  source, for that header: which capture card is chosen and whether
     //  pictures come in. Null as console_video().
     virtual VideoSession* console_video_session(size_t index){ (void)index; return nullptr; }

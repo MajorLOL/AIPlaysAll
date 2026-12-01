@@ -1,0 +1,9 @@
+{
+ "@what": "AIPlaysAll: the download of Pokémon Automation's files at the start (AIPlaysAll_Packages.cpp).",
+ "Go on without them": "Doorgaan zonder",
+ "%1 of %2 MB, %3 of %4 files": "%1 van %2 MB, %3 van %4 bestanden",
+ "Downloading the files of Pokémon Automation that its programs read the games with. This happens once.": "De bestanden van Pokémon Automation worden gedownload, waarmee de programma's de games lezen. Dit gebeurt één keer.",
+ "The download of Pokémon Automation's files was stopped.": "Het downloaden van de bestanden van Pokémon Automation is gestopt.",
+ "%1 files of Pokémon Automation could not be downloaded.": "%1 bestanden van Pokémon Automation konden niet worden gedownload.",
+ "Without them, Pokémon Automation's programs cannot read the games. Check the internet connection and try again.": "Zonder deze bestanden kunnen de programma's van Pokémon Automation de games niet lezen. Controleer de internetverbinding en probeer het opnieuw."
+}

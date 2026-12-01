@@ -1,6 +1,6 @@
 /*  Shiny Hunt - Wild
  *
- *  Part of ClaudeGG, which is based on Pokemon Automation
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  */
@@ -12,7 +12,7 @@
 #include "CommonTools/Async/InferenceRoutines.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "Pokemon/Pokemon_Strings.h"
-#include "ClaudeGG/ClaudeGG_ShinyClip.h"
+#include "AIPlaysAll/AIPlaysAll_ShinyClip.h"
 #include "VideoGames/PokemonRSE/Inference/Dialogs/PokemonRSE_BattleDialogs.h"
 #include "VideoGames/PokemonRSE/Inference/Dialogs/PokemonRSE_DialogDetector.h"
 #include "VideoGames/PokemonRSE/PokemonRSE_Navigation.h"
@@ -198,8 +198,8 @@ void ShinyHuntWild::program(SingleSwitchProgramEnvironment& env, ProControllerCo
                 env.console.video().snapshot(),
                 true
             );
-            //  ClaudeGG: a clip of the last seconds, in Screenshots/ShinyClips and in a message.
-            ClaudeGG::send_shiny_clip(env, env.console, NOTIFICATION_SHINY, "ShinyHunt-Wild");
+            //  AIPlaysAll: a clip of the last seconds, in Screenshots/ShinyClips and in a message.
+            AIPlaysAll::send_shiny_clip(env, env.console, NOTIFICATION_SHINY, "ShinyHunt-Wild");
             break;
         }
 

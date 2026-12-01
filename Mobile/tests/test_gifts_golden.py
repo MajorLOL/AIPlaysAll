@@ -1,6 +1,6 @@
 """The file that the C++ port of the gifts (the friend list that is read, the readers of the gift screens, the memory of the day, a visit to one friend
 and the whole round: gamebot.py, played on a pretend phone with a pretend clock) is tested against is what the Python code does now.  If this fails, one
-of those changed: run  python3 tools/make_gifts_golden.py  and port the change to SerialPrograms/Source/ClaudeGG/ClaudeGG_PokemonGoGifts.cpp (its test
+of those changed: run  python3 tools/make_gifts_golden.py  and port the change to SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoGifts.cpp (its test
 then says what differs).  The file holds, for every little story, what the phone was asked for (screenshots, the text reader's lines and strips, the
 file of the gift memory) and what the code did (every tap, press, swipe, BACK, wait, log line, kept picture and write of the gift memory, what it
 returned or raised and what it remembers) in order."""

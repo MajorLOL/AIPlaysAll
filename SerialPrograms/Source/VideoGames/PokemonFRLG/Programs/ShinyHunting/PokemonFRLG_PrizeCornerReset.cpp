@@ -13,7 +13,7 @@
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "VideoGames/PokemonFRLG/Inference/Dialogs/PokemonFRLG_DialogDetector.h"
-#include "ClaudeGG/ClaudeGG_ShinyClip.h"
+#include "AIPlaysAll/AIPlaysAll_ShinyClip.h"
 #include "VideoGames/PokemonFRLG/Inference/Dialogs/PokemonFRLG_PrizeSelectDetector.h"
 #include "VideoGames/PokemonFRLG/Inference/PokemonFRLG_ShinySymbolDetector.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Navigation.h"
@@ -240,8 +240,8 @@ void PrizeCornerReset::program(SingleSwitchProgramEnvironment& env, ProControlle
                 if (TAKE_VIDEO){
                     pbf_press_button(context, BUTTON_CAPTURE, 2000ms, 0ms);
                 }
-                //  ClaudeGG: a clip of the last seconds, in Screenshots/ShinyClips and in a message.
-                ClaudeGG::send_shiny_clip(env, env.console, NOTIFICATION_SHINY, "PrizeCornerReset");
+                //  AIPlaysAll: a clip of the last seconds, in Screenshots/ShinyClips and in a message.
+                AIPlaysAll::send_shiny_clip(env, env.console, NOTIFICATION_SHINY, "PrizeCornerReset");
                 shiny_found = true;
             }else{
                 env.log("Prize is not shiny.");

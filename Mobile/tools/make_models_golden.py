@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Makes tests/fixtures/models_golden.json: what the RegiBot models say through gamebot.py (LiteRT, the TFLite files the
-Raspberry Pi runs), as the file that the C++ port of them (SerialPrograms/Source/ClaudeGG/ClaudeGG_PokemonGoModels.cpp,
+Raspberry Pi runs), as the file that the C++ port of them (SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoModels.cpp,
 ONNX Runtime, the ONNX copies made by tools/convert_models_to_onnx.py) is tested against.
 
     python3 tools/make_models_golden.py --models DIR            writes the file
     python3 tools/make_models_golden.py --models DIR --check    says whether the file is what the models say now
 
 DIR holds the five .tflite files (the folder that install.sh fills; the default is ~/models, or the folder in the
-environment variable CLAUDEGG_TFLITE).
+environment variable AIPLAYSALL_TFLITE).
 
 The answers are the ones of Brain in gamebot.py: the screen classifier (all nine certainties), the map detector and the
 clickable-object detector (what Brain._ssd makes of them: the 27621 boxes decoded with the anchors, the size filter and
@@ -112,7 +112,7 @@ class MadeUpNetwork:
 def models_dir(argv):
     if "--models" in argv:
         return argv[argv.index("--models") + 1]
-    return os.environ.get("CLAUDEGG_TFLITE") or os.path.expanduser("~/models")
+    return os.environ.get("AIPLAYSALL_TFLITE") or os.path.expanduser("~/models")
 
 
 def make_brain(folder):

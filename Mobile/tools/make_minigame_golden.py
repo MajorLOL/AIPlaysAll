@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Makes tests/fixtures/minigame_golden.json.qz (JSON, packed the way qCompress() of Qt does: the length, then zlib):
 what battle_minigame.py (the little game of a charged attack) answers, as the file that the C++ port of it
-(SerialPrograms/Source/ClaudeGG/ClaudeGG_PokemonGoMinigame.cpp) is tested against.
+(SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoMinigame.cpp) is tested against.
 
     python3 tools/make_minigame_golden.py            writes the file
     python3 tools/make_minigame_golden.py --check    says whether the file is what battle_minigame.py answers now

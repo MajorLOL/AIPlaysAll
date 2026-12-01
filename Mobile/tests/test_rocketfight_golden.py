@@ -1,7 +1,7 @@
 """The file that the C++ port of the fight against Team GO Rocket (rocket_fight() of gamebot.py: the fast taps, the shield question, the little game of the
 type of a charged attack, until the HUD is gone for good - played on a pretend phone with a pretend clock and the real pictures of fights) is tested against is
 what the Python code does now.  If this fails, one of those changed: run  python3 tools/make_rocketfight_golden.py  and port the change to
-SerialPrograms/Source/ClaudeGG/ClaudeGG_PokemonGoRocketFight.cpp (its test then says what differs).  The file holds, for every little story, what the phone
+SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoRocketFight.cpp (its test then says what differs).  The file holds, for every little story, what the phone
 was asked for (pictures, the text reader's lines, the stop of the person) and what the code did (every aim, go, pause, shield tap, swipe of the little game,
 log line, and at the end the seconds the fight took) in order, every event with the time of the pretend clock."""
 import json

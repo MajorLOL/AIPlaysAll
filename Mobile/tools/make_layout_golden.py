@@ -4,7 +4,7 @@ find out whether the game is DRAWN THE WAY THE BOT EXPECTS, and to put that righ
 _normalize() (the size of a screenshot is noticed), find_menu_button() and menu_button_check() (the Poké Ball button of the map, where it is, how wide),
 display_plan(), adapt_display() and restore_display() (let Android draw the game on a canvas of the right shape: `wm size`, and put it back),
 wait_unsupported(), and layout_init(), layout_adapt(), layout_undo(), layout_tap_test(), layout_verify() and layout_watch() of the bot - the file that the
-C++ port, SerialPrograms/Source/ClaudeGG/ClaudeGG_PokemonGoLayout.cpp, is tested against.
+C++ port, SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoLayout.cpp, is tested against.
 
     python3 tools/make_layout_golden.py            writes the file
     python3 tools/make_layout_golden.py --check    says whether the file is what the code does now (the stories stored in it are played again)

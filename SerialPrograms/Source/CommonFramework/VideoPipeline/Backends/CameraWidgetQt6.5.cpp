@@ -12,7 +12,7 @@
 #include "QFormatAggregator.h"
 #include "MediaServicesQt6.h"
 #include "CameraWidgetQt6.5.h"
-#include "ClaudeGG/ClaudeGG_CaptureCards.h"
+#include "AIPlaysAll/AIPlaysAll_CaptureCards.h"
 
 //#include <iostream>
 //using std::cout;
@@ -123,7 +123,7 @@ void CameraVideoSource::init(
     }
     m_logger.log("Camera: " + device->description().toStdString());
     //  What AIPlaysAll knows of the card: does it need a driver, what is best, what it gives.
-    m_logger.log(ClaudeGG::capture_log_line(device->description(), ClaudeGG::capture_modes(*device)));
+    m_logger.log(AIPlaysAll::capture_log_line(device->description(), AIPlaysAll::capture_modes(*device)));
 
     QCameraFormat format = build_format_set(
         m_logger,

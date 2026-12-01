@@ -1,6 +1,6 @@
 """The file that the C++ port of the quests (the check whether the quest button on the map is gold, whether it is time to look at it, and the visit to
 the GO PASS: gamebot.py, played on a pretend phone with a pretend clock) is tested against is what the Python code does now.  If this fails, one of those
-changed: run  python3 tools/make_quests_golden.py  and port the change to SerialPrograms/Source/ClaudeGG/ClaudeGG_PokemonGoQuests.cpp (its test then
+changed: run  python3 tools/make_quests_golden.py  and port the change to SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoQuests.cpp (its test then
 says what differs).  The file holds, for every little story, what the phone was asked for (screenshots, the text reader's lines, the screen classifier)
 and what the code did (every tap, swipe, wait, log line and kept picture, what it returned or raised and what it remembers) in order."""
 import json

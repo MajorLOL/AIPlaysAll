@@ -2,10 +2,10 @@
 // claudegg-wiiu-bridge
 //
 // Runs on a Raspberry Pi (or another Linux machine) next to vanilla-pipe and
-// acts as the Wii U GamePad for ClaudeGG:
+// acts as the Wii U GamePad for AIPlaysAll:
 //
-//   ClaudeGG (Windows) --TCP commands--> bridge --libvanilla--> vanilla-pipe --5 GHz Wi-Fi--> Wii U
-//   ClaudeGG (Windows) <--JPEG pictures-- bridge <--------------------------------------------- Wii U
+//   AIPlaysAll (Windows) --TCP commands--> bridge --libvanilla--> vanilla-pipe --5 GHz Wi-Fi--> Wii U
+//   AIPlaysAll (Windows) <--JPEG pictures-- bridge <--------------------------------------------- Wii U
 //
 // Command port (default 51200): one ASCII command per line, see README.md.
 // Video port   (default 51201): raw Annex-B H.264 of the GamePad screen
@@ -13,11 +13,11 @@
 // HTTP port    (default 51202): GET /v1/video gives the GamePad screen as JPEG
 //                               pictures (multipart/x-mixed-replace, boundary
 //                               "frame"), the same stream as the agent of
-//                               ClaudeGG's Mobile/, so ClaudeGG reads it the
+//                               AIPlaysAll's Mobile/, so AIPlaysAll reads it the
 //                               same way. Decoded by an ffmpeg child process.
 //
 // This program links Vanilla's library, which is GPL-2.0, so this program is
-// GPL-2.0 as well. ClaudeGG only talks to it over sockets.
+// GPL-2.0 as well. AIPlaysAll only talks to it over sockets.
 
 #define _GNU_SOURCE
 
@@ -679,7 +679,7 @@ static void handle_vanilla_events(void)
             continue;
         }
         default:
-            // Audio, vibration, mic and brightness are not used by ClaudeGG yet.
+            // Audio, vibration, mic and brightness are not used by AIPlaysAll yet.
             break;
         }
         vanilla_free_event(&ev);
@@ -783,7 +783,7 @@ static void usage(const char *argv0)
         "  --bind <ip>         address to listen on (default 0.0.0.0)\n"
         "  --cmd-port <port>   command port (default 51200)\n"
         "  --video-port <port> H.264 video port (default 51201)\n"
-        "  --http-port <port>  JPEG pictures over HTTP, for ClaudeGG (default 51202)\n"
+        "  --http-port <port>  JPEG pictures over HTTP, for AIPlaysAll (default 51202)\n"
         "  --fps <n>           JPEG pictures a second, 1 to 30 (default 10)\n"
         "  --quality <q>       JPEG quality as ffmpeg's -q:v, 2 (best) to 31 (default 5)\n"
         "  --region <r>        GamePad region: EUR USA JPN AUS KOR CHN TWN (default EUR)\n"
@@ -791,7 +791,7 @@ static void usage(const char *argv0)
         "                      (default ~/.config/claudegg-wiiu/console.bin)\n"
         "  --verbose           print Vanilla's log\n"
         "  --test-h264 <file>  no Wii U: play this raw H.264 file (in a loop) as the GamePad\n"
-        "                      screen, to try the pictures for ClaudeGG\n"
+        "                      screen, to try the pictures for AIPlaysAll\n"
         "Run 'sudo vanilla-pipe -local <wifi-interface>' first.\n", argv0);
 }
 
