@@ -1,0 +1,10 @@
+{
+ "<b>Output Window log level:</b>": "<b>Niveau de journal de la fenêtre de sortie :</b>",
+ "Verbose: show every possible log line": "Verbeux : afficher toutes les lignes possibles",
+ "Debug: show debug and other logs below": "Débogage : afficher le débogage et les niveaux ci-dessous",
+ "Info: (default) show info and other logs below": "Info : (par défaut) afficher l'info et les niveaux ci-dessous",
+ "Warning: show warning and other logs below": "Avertissement : afficher les avertissements et les niveaux ci-dessous",
+ "Error: show error and critical logs": "Erreur : afficher les erreurs et les lignes critiques",
+ "Critical: show only critical logs": "Critique : afficher seulement les lignes critiques",
+ "Log level:": "Niveau de journal :"
+}
