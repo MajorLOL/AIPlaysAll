@@ -311,8 +311,8 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
     window.resize(PICTURE_WIDTH, PICTURE_HEIGHT);
     let_run(500);
 
-    //  Night in the color of Fire, the look of a new installation: every
-    //  page.
+    //  Night in the color of Fire (the look of a new installation until 30
+    //  November 2026; now that is Blue, below): every page.
     set_look(UiThemeMode::POCKET_NIGHT, Starter::FIRE);
     window.show_games();
     save(window, "night-fire-games");
@@ -624,6 +624,8 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
         Starter starter;
     };
     const Look LOOKS[] = {
+        {"night-blue-games",    "night-blue-program",       UiThemeMode::POCKET_NIGHT,  Starter::BLUE},
+        {"day-blue-games",      "day-blue-program",         UiThemeMode::POCKET_DAY,    Starter::BLUE},
         {"day-water-games",     "day-water-program",        UiThemeMode::POCKET_DAY,    Starter::WATER},
         {"night-grass-games",   "night-grass-program",      UiThemeMode::POCKET_NIGHT,  Starter::GRASS},
         {"day-fire-games",      "day-fire-program",         UiThemeMode::POCKET_DAY,    Starter::FIRE},
