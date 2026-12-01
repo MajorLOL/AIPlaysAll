@@ -13838,16 +13838,15 @@ void Canvas::paint_app_menu(QPainter& painter){
         const char* text;
     };
     static const Entry ENTRIES[] = {
-        {"app:games", "Games"},
         {"app:settings", "Settings"},
         {"app:claude", "Claude"},
         {"app:buttons", "Buttons"},
         {"app:consoles", "Consoles"},
         {"app:about", "About"},
     };
-    //  The same buttons on every page, in the same place: Games is there on
-    //  the games too (it does nothing there), so that the bar does not move
-    //  from one page to the next. The log has no button up here: Copy for
+    //  The same buttons on every page, in the same place, so that the bar
+    //  does not move from one page to the next. No Games: every page has its
+    //  own way back to the games ("All games"). The log has no button up here: Copy for
     //  Claude on the page with the programs has what matters, and the name of
     //  the Output log there opens the whole log file.
     double edge = std::min(1880.0, app_right_edge() - 10);
@@ -15948,8 +15947,8 @@ int run_setup_test(QApplication& application, const QString& folder){
         mini.wait(2.5);
         checker.check(mini.page_name() == "games" && mini.has_hit("app:settings") && mini.hit_enabled("app:settings")
             && mini.has_hit("app:claude") && !mini.has_hit("app:log") && mini.has_hit("app:buttons")
-            && mini.has_hit("app:consoles") && mini.has_hit("app:about") && mini.has_hit("app:games"),
-            "the games have the top bar of the main window (Games too, so that the bar does not move)");
+            && mini.has_hit("app:consoles") && mini.has_hit("app:about") && !mini.has_hit("app:games"),
+            "the games have the top bar of the main window (without Games: the same on every page)");
         checker.check(mini.buttons_left() == DW, "nothing else is in the corner: the page uses the same room as in the main window");
         save_preview(mini, folder, "preview-own-window-top-bar");
         checker.check(mini.click("app:settings"), "'Settings' can be pressed");
@@ -15975,11 +15974,11 @@ int run_setup_test(QApplication& application, const QString& folder){
         own.wait(0.2);
         own.click("start");
         own.wait(1.8);
-        checker.check(own.page_name() == "programs" && own.has_hit("app:games") && own.has_hit("app:settings") && own.has_hit("app:claude"),
-            "the programs of a window of its own have the same top bar, with Games");
-        own.click("app:games");
+        checker.check(own.page_name() == "programs" && !own.has_hit("app:games") && own.has_hit("app:settings") && own.has_hit("app:claude"),
+            "the programs of a window of its own have the same top bar");
+        own.click("all");
         own.wait(1.8);
-        checker.check(!own.finished() && own.page_name() == "games", "'Games' goes back to the games");
+        checker.check(!own.finished() && own.page_name() == "games", "'All games' goes back to the games");
         own.click("game:0");
         own.wait(0.2);
         own.click("start");
@@ -17709,7 +17708,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         checker.check(window_screen.has_hit("app:settings") && window_screen.has_hit("app:claude")
             && window_screen.has_hit("app:buttons") && window_screen.has_hit("app:about"), "the buttons of the top bar are along the top");
         checker.check(!window_screen.has_hit("app:log"), "without Output: the log is on the page with the programs");
-        checker.check(window_screen.has_hit("app:games"), "Games is there on the games too: the top bar does not move");
+        checker.check(!window_screen.has_hit("app:games"), "no Games in the top bar: the same bar on every page");
         checker.check(window_screen.has_hit("instances") && !window_screen.has_hit("app:installations"), "the way to the overview of the installations is the button with four squares in the corner (not in the top bar)");
         checker.check(!window_screen.has_hit("later"), "there is no 'Choose later' to leave with");
         save(window_screen, folder, "setup-60-window-games");
@@ -17722,7 +17721,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         window_screen.click("start");
         window_screen.wait(1.8);
         checker.check(window_screen.page_name() == "programs", "a game with programs leads to its programs");
-        checker.check(!window_screen.has_hit("later") && window_screen.has_hit("all") && window_screen.has_hit("app:games"), "with the way back, and no 'Choose later'");
+        checker.check(!window_screen.has_hit("later") && window_screen.has_hit("all") && !window_screen.has_hit("app:games"), "with the way back, and no 'Choose later'");
         save(window_screen, folder, "setup-61-window-programs");
         checker.check(window_screen.has_hit("app:log"), "the name of the Output log opens the whole log");
         window_screen.click("app:log");
@@ -17748,9 +17747,9 @@ int run_setup_test(QApplication& application, const QString& folder){
         window_screen.press_key(Qt::Key_Down);
         window_screen.wait(0.2);
         checker.check(window_screen.page_state().startsWith("selected=Push Joy Sticks;"), "the list stays on the program that runs");
-        window_screen.click("app:games");
+        window_screen.click("all");
         window_screen.wait(1.0);
-        checker.check(window_screen.page_name() == "programs" && window_screen.hosting(), "and the games button does not close it");
+        checker.check(window_screen.page_name() == "programs" && window_screen.hosting(), "and All games does not close it");
         window_screen.click("start");
         window_screen.wait(0.2);
         checker.check(record.stopped == 1 && window_screen.page_state().contains(";run=stopping;"), "Stop stops it");
@@ -17765,7 +17764,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         window_screen.wait(1.8);
         checker.check(record.opened == 2 && record.started == 1, "it asks the window to open the program, without starting it");
         checker.check(window_screen.page_name() == "host" && window_screen.hosting(), "and the program is on the screen, under a header");
-        checker.check(window_screen.has_hit("host-back") && window_screen.has_hit("host-sleep") && window_screen.has_hit("app:games"), "with the way back, the sleep switch and the games");
+        checker.check(window_screen.has_hit("host-back") && window_screen.has_hit("host-sleep"), "with the way back and the sleep switch");
         checker.check(!content.isNull() && content->isVisible(), "its widget is visible");
         checker.check(!content.isNull() && content->window() == &window_screen, "inside the screen");
         save(window_screen, folder, "setup-62-window-program");
@@ -17879,9 +17878,9 @@ int run_setup_test(QApplication& application, const QString& folder){
         window_screen.set_state(true, "Running Push Joy Sticks");
         window_screen.wait(0.3);
         checker.check(!window_screen.hit_enabled("host-back"), "while a program runs there is no way back");
-        window_screen.click("app:games");
+        window_screen.click("host-back");
         window_screen.wait(0.2);
-        checker.check(window_screen.hosting() && window_screen.page_name() == "host", "and the games button does not close it");
+        checker.check(window_screen.hosting() && window_screen.page_name() == "host", "and pressing it does not close it");
         save(window_screen, folder, "setup-64-window-running");
         window_screen.set_state(false, "Ready");
         window_screen.wait(0.3);
@@ -17923,13 +17922,13 @@ int run_setup_test(QApplication& application, const QString& folder){
         checker.check(window_screen.page_name() == "programs" && record.opened == 3 && window_screen.page_state().contains(";run=none;"),
             "a program that cannot be opened leaves the programs on the screen");
 
-        //  The games button closes a program that is open but does not run yet.
+        //  The way back closes a program that is open but does not run yet.
         window_screen.click("start");
         window_screen.wait(1.0);
         checker.check(window_screen.hosting() && record.opened == 4 && record.started == 3, "it opens the next time");
-        window_screen.click("app:games");
+        window_screen.click("host-back");
         window_screen.wait(1.8);
-        checker.check(record.closed == 4 && window_screen.page_name() == "games" && !window_screen.hosting(), "the games button closes it and shows the games");
+        checker.check(record.closed == 4 && window_screen.page_name() != "host" && !window_screen.hosting(), "the way back closes it");
 
         //  The settings opened just as a program that ran on the page stopped:
         //  they stay (the page closes only its own program, not what is open now).
@@ -17953,7 +17952,7 @@ int run_setup_test(QApplication& application, const QString& folder){
             window_screen.wait(1.8);
             checker.check(ran && record.closed == closed && !content.isNull() && window_screen.hosting() && window_screen.page_name() == "host",
                 "the settings opened as a program on the page stops stay open (not an empty page)");
-            checker.check(!window_screen.has_hit("app:log") && window_screen.has_hit("app:games"),
+            checker.check(!window_screen.has_hit("app:log") && !window_screen.has_hit("app:games"),
                 "the settings have the same top bar as the games: no Output (they are no program)");
             window_screen.click("host-back");
             window_screen.wait(1.8);
@@ -18002,7 +18001,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         window_screen.press_key(Qt::Key_Return);
         window_screen.wait(1.8);
         checker.check(window_screen.page_name() == "programs" && window_screen.page_state().startsWith("selected=Turbo Button;"), "the arrows pick one and Enter shows it");
-        window_screen.click("app:games");
+        window_screen.click("all");
         window_screen.wait(1.8);
         checker.check(window_screen.page_state().contains(";query=;"), "the search starts empty again");
         window_screen.type_text("xyz");
@@ -18019,7 +18018,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         window_screen.click("found:5");
         window_screen.wait(1.8);
         checker.check(window_screen.page_name() == "programs" && window_screen.page_state().startsWith("selected=Program 6 of Sword and Shield;"), "a program of another game is shown with its own game");
-        window_screen.click("app:games");
+        window_screen.click("all");
         window_screen.wait(1.8);
     }
 
