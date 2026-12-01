@@ -176,6 +176,10 @@ We pin DPP to version 10.1.6 for compatibility and stability. To install this ex
 ```shell
 brew tap-new --no-git <yourname>/libdpp # change <yourname> to any desired name, e.g. "my"
 ```
+The formula is not in the repository of Claude GG: fetch it first (it is downloaded from Pokémon Automation's repository and its SHA-256 is checked):
+```shell
+cmake -DFILES=libdpp@10.1.6.rb -P <SOURCE_DIR_ROOT>/SerialPrograms/cmake/FetchDiscordBinaries.cmake
+```
 Copy the formula into the tap:
 ```shell
 cp <SOURCE_DIR_ROOT>/3rdPartyBinaries/libdpp@10.1.6.rb $(brew --prefix)/Library/Taps/<yourname>/homebrew-libdpp/Formula/ # change <SOURCE_DIR_ROOT> to where *Arduino-Source* located

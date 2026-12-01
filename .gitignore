@@ -81,3 +81,15 @@ Packages/*
 
 # ClaudeGG: the number of the build, written by the workflow that makes the builds
 SerialPrograms/Source/ClaudeGG/ClaudeGG_Build.h
+# The Discord SDK and D++ files: downloaded by SerialPrograms/cmake/FetchDiscordBinaries.cmake
+3rdPartyBinaries/discord_social_sdk_*.zip
+3rdPartyBinaries/dpp.lib
+3rdPartyBinaries/dpp_debug/
+3rdPartyBinaries/dpp_release/
+3rdPartyBinaries/libcrypto-1_1-x64.dll
+3rdPartyBinaries/libssl-1_1-x64.dll
+3rdPartyBinaries/libsodium.dll
+3rdPartyBinaries/opus.dll
+3rdPartyBinaries/libdpp-10.1.6-linux-x64.deb
+3rdPartyBinaries/libdpp@10.1.6.rb
+3rdPartyBinaries/*.part
