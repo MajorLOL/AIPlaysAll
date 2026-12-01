@@ -129,6 +129,12 @@ const QColor YELLOW(0xa9, 0xc8, 0xff);
 //  What an AI (Claude) does is always in Claude's orange, so that it is seen
 //  at a glance: the program Claude Plays, its tag "AI Play", its section.
 const QColor AI_ORANGE(0xe8, 0x87, 0x5b);
+//  A warning and an error stand out from the blue: amber and red (the
+//  warning and danger of the dark theme, ClaudeGG_Theme.cpp). Until 1
+//  December 2026 both were YELLOW, which the blue look made a light blue
+//  that was hard to tell from the other lines.
+const QColor WARN_AMBER(0xf2, 0xc1, 0x4e);
+const QColor ERROR_RED(0xff, 0x70, 0x70);
 const QColor GREEN(120, 200, 130);          //  a controller that is connected
 const QColor PANEL(20, 20, 22);
 const QColor LIST_PANEL(12, 12, 13);
@@ -5950,7 +5956,7 @@ void draw_light(QPainter& painter, Light light, const QPointF& c, double radius,
         painter.drawEllipse(c, radius * 0.36, radius * 0.36);
         break;
     case Light::BAD:
-        painter.setBrush(with_alpha(YELLOW, alpha));
+        painter.setBrush(with_alpha(WARN_AMBER, alpha));
         painter.drawEllipse(c, radius, radius);
         painter.setPen(QPen(with_alpha(Qt::black, alpha), 2.6, Qt::SolidLine, Qt::RoundCap));
         painter.drawLine(QPointF(c.x(), c.y() - radius * 0.5), QPointF(c.x(), c.y() + radius * 0.12));
@@ -7461,7 +7467,7 @@ private:
             const QRectF badge(box.left() + 16, box.top() + 16, w, 38);
             panel(painter, badge, 19, with_alpha(QColor(20, 20, 22), 0.85 * a));
             painter.setPen(Qt::NoPen);
-            painter.setBrush(with_alpha(live ? ORANGE : YELLOW, a));
+            painter.setBrush(with_alpha(live ? ORANGE : WARN_AMBER, a));
             painter.drawEllipse(QPointF(badge.left() + 20, badge.center().y()), 6, 6);
             draw_text_cy(painter, text, badge.left() + 34, badge.center().y() + 1, font, white(a));
             if (live){
@@ -7605,7 +7611,7 @@ private:
             const QRectF badge(x, top, w, 42);
             panel(painter, badge, 21, ground);
             painter.setPen(Qt::NoPen);
-            painter.setBrush(with_alpha(live ? ORANGE : YELLOW, a));
+            painter.setBrush(with_alpha(live ? ORANGE : WARN_AMBER, a));
             painter.drawEllipse(QPointF(badge.left() + 22, badge.center().y()), 6.5, 6.5);
             draw_text_cy(painter, text, badge.left() + 38, badge.center().y() + 1, font, white(a));
             x += w + 12;
@@ -7697,7 +7703,7 @@ private:
                 row.left() + (grid.left() - row.left()) * p, row.top() + (grid.top() - row.top()) * p,
                 row.width() + (grid.width() - row.width()) * p, row.height() + (grid.height() - row.height()) * p
             );
-            panel(painter, rect, 20, with_alpha(PANEL, 0.8 * a), checks[c].light == Light::BAD ? with_alpha(YELLOW, 0.9 * a) : white(0.24 * a), 1.8);
+            panel(painter, rect, 20, with_alpha(PANEL, 0.8 * a), checks[c].light == Light::BAD ? with_alpha(WARN_AMBER, 0.9 * a) : white(0.24 * a), 1.8);
             const QFont font = ui_font(20, 600);
             const QString label = T(checks[c].name);
             const double total = 24 + 8 + text_width(font, label);
@@ -7743,14 +7749,15 @@ private:
             const QRectF chip(right - w, m_log_rect.top() + 27, w, 36);
             const bool on = m_level == c;
             const bool warn = c >= 2;
+            const QColor tint = c == 3 ? ERROR_RED : WARN_AMBER;
             if (on){
-                panel(painter, chip, 18, with_alpha(warn ? YELLOW : ORANGE, a));
+                panel(painter, chip, 18, with_alpha(warn ? tint : ORANGE, a));
             }else{
                 panel(painter, chip, 18, canvas.hovered("lvl:" + QString::number(c)) ? white(0.08 * a) : QColor(),
-                    warn ? with_alpha(YELLOW, 0.9 * a) : white(0.34 * a), 1.6);
+                    warn ? with_alpha(tint, 0.9 * a) : white(0.34 * a), 1.6);
             }
             draw_text_cy(painter, text, chip.center().x(), chip.center().y() + 1, font,
-                on ? with_alpha(Qt::black, a) : (warn ? with_alpha(YELLOW, a) : white(a)), Qt::AlignHCenter);
+                on ? with_alpha(Qt::black, a) : (warn ? with_alpha(tint, a) : white(a)), Qt::AlignHCenter);
             canvas.add_hit("lvl:" + QString::number(c), chip);
             right = chip.left() - (narrow ? 8 : 10);
         }
@@ -7775,18 +7782,19 @@ private:
             draw_text_cy(painter, narrow ? QDateTime::fromMSecsSinceEpoch(entry.msec).toString("HH:mm:ss") : time_text(entry.msec),
                 x, cy, ui_font(18, 500), white(0.5 * a));
             const bool bad = entry.level >= 1;
+            const QColor tint = entry.level >= 2 ? ERROR_RED : WARN_AMBER;
             const QRectF badge(x + (narrow ? 88 : 128), cy - 11, 66, 22);
             if (entry.level >= 2){
-                panel(painter, badge, 6, with_alpha(YELLOW, a));
+                panel(painter, badge, 6, with_alpha(tint, a));
             }else{
-                panel(painter, badge, 6, QColor(), bad ? with_alpha(YELLOW, 0.95 * a) : white(0.34 * a), 1.5);
+                panel(painter, badge, 6, QColor(), bad ? with_alpha(tint, 0.95 * a) : white(0.34 * a), 1.5);
             }
             draw_text_cy(painter, level_name(entry.level), badge.center().x(), badge.center().y() + 1, ui_font(15, 700),
-                entry.level >= 2 ? with_alpha(Qt::black, a) : (bad ? with_alpha(YELLOW, a) : white(0.8 * a)), Qt::AlignHCenter);
+                entry.level >= 2 ? with_alpha(Qt::black, a) : (bad ? with_alpha(tint, a) : white(0.8 * a)), Qt::AlignHCenter);
             const QFont font = ui_font(20, 500);
             const double room = m_log_rect.right() - 22 - (badge.right() + 14);
             draw_text_cy(painter, QFontMetricsF(font).elidedText(entry.text, Qt::ElideRight, room), badge.right() + 14, cy + 1, font,
-                bad ? with_alpha(YELLOW, a) : white(0.88 * a));
+                bad ? with_alpha(tint, a) : white(0.88 * a));
         }
         if (count > LOG_ROWS){
             //  How far back the lines are read.
@@ -7915,7 +7923,7 @@ private:
             draw_text_cy(painter, T(names[c]), lx + 36, y + 12, ui_font(22, 600), white(a));
             draw_text_cy(painter,
                 QFontMetricsF(ui_font(17, 500)).elidedText(lane_note(lane), Qt::ElideRight, m_cx0 - 14 - (lx + 36)),
-                lx + 36, y + 36, ui_font(17, 500), white(0.5 * a));
+                lx + 36, y + 36, ui_font(17, 500), lane_note_color(lane, a));
             paint_lane(painter, lane, chart, a);
         }
 
@@ -7925,6 +7933,26 @@ private:
         draw_text_cy(painter, note, m_cx1, m_lanes_rect.bottom() - 26, ui_font(19, 600),
             m_selection ? with_alpha(ORANGE, a) : white(0.45 * a), Qt::AlignRight);
         canvas.add_hit("drag:lanes", QRectF(m_cx0, LANE_Y0 - 6, m_cx1 - m_cx0, LANE_H * LANE_COUNT));
+    }
+
+    //  The note under a lane's name: the log's counts in red when there was
+    //  an error in the last minute, in amber for a warning.
+    QColor lane_note_color(Lane lane, double a) const{
+        if (lane == Lane::LOG){
+            int worst = 0;
+            for (const LogEntry& entry : m_log){
+                if (m_clock - entry.at <= 60.0){
+                    worst = std::max(worst, entry.level);
+                }
+            }
+            if (worst >= 2){
+                return with_alpha(ERROR_RED, a);
+            }
+            if (worst == 1){
+                return with_alpha(WARN_AMBER, a);
+            }
+        }
+        return white(0.5 * a);
     }
 
     QString lane_note(Lane lane) const{
@@ -8031,7 +8059,7 @@ private:
                     continue;
                 }
                 const double h = entry.level >= 2 ? chart.height() - 10 : entry.level == 1 ? 24 : 12;
-                painter.setPen(QPen(entry.level >= 1 ? with_alpha(YELLOW, a) : white(0.5 * a), entry.level >= 1 ? 3.4 : 2.0, Qt::SolidLine, Qt::RoundCap));
+                painter.setPen(QPen(entry.level >= 2 ? with_alpha(ERROR_RED, a) : entry.level == 1 ? with_alpha(WARN_AMBER, a) : white(0.5 * a), entry.level >= 1 ? 3.4 : 2.0, Qt::SolidLine, Qt::RoundCap));
                 painter.drawLine(QPointF(x_at(age), mid - h / 2.0), QPointF(x_at(age), mid + h / 2.0));
             }
             break;
@@ -10291,9 +10319,9 @@ public:
 
         //  The terms of the game.
         const QRectF warning(140, 846, 1640, 84);
-        panel(painter, warning, 22, with_alpha(QColor(52, 38, 16), 0.9 * shown), with_alpha(YELLOW, 0.7 * shown), 1.6);
+        panel(painter, warning, 22, with_alpha(QColor(52, 38, 16), 0.9 * shown), with_alpha(WARN_AMBER, 0.7 * shown), 1.6);
         painter.setPen(Qt::NoPen);
-        painter.setBrush(with_alpha(YELLOW, shown));
+        painter.setBrush(with_alpha(WARN_AMBER, shown));
         const QRectF mark(warning.left() + 24, warning.center().y() - 20, 40, 40);
         painter.drawEllipse(mark);
         draw_text_cy(painter, "!", mark.center().x(), mark.center().y() + 1, ui_font(28, 700), with_alpha(Qt::black, shown), Qt::AlignHCenter);
@@ -11182,9 +11210,9 @@ public:
             if (m_spec.warning != nullptr){
                 const QStringList warning_lines = wrap_text(note_font, T(m_spec.warning), 780 - 112);
                 const QRectF warning(140, note.bottom() + 14, 780, 40 + (double)warning_lines.size() * note_line);
-                panel(painter, warning, 22, with_alpha(QColor(52, 38, 16), 0.9 * shown), with_alpha(YELLOW, 0.7 * shown), 1.6);
+                panel(painter, warning, 22, with_alpha(QColor(52, 38, 16), 0.9 * shown), with_alpha(WARN_AMBER, 0.7 * shown), 1.6);
                 painter.setPen(Qt::NoPen);
-                painter.setBrush(with_alpha(YELLOW, shown));
+                painter.setBrush(with_alpha(WARN_AMBER, shown));
                 const QRectF mark(warning.left() + 22, warning.center().y() - 18, 36, 36);
                 painter.drawEllipse(mark);
                 draw_text_cy(painter, "!", mark.center().x(), mark.center().y() + 1, ui_font(26, 700), with_alpha(Qt::black, shown), Qt::AlignHCenter);
