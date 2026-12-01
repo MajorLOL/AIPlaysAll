@@ -23,6 +23,7 @@
 #include "CommonFramework/ImageTypes/ImageRGB32_Qt.h"
 #include "CommonFramework/Windows/DpiScaler.h"
 #include "CommonFramework/Panels/UI/PanelListWidget.h"
+#include "AIPlaysAll/AIPlaysAll_CaptureCards.h"
 #include "ML/ML_Panels.h"
 #include "NintendoSwitch/NintendoSwitch_Panels.h"
 #include "VideoGames/PokemonSwSh/PokemonSwSh_Panels.h"
@@ -279,6 +280,9 @@ std::unique_ptr<AIPlaysAll::SetupProgramOptions> make_setup_options(
         return nullptr;
     }
     try{
+        //  Only its options: it takes no card, sound or board of the setup
+        //  page (its video, audio and controller stay "none").
+        AIPlaysAll::SetupChoicesOff only_options;
         PanelListDescriptor::ProgramPanel panel = lists[(size_t)game]->make_program_panel(program.toStdString());
         if (panel.session == nullptr){
             return nullptr;

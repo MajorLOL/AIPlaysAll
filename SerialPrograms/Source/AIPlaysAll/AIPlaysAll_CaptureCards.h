@@ -139,6 +139,21 @@ struct SetupCard{
 };
 SetupCard setup_capture_card();
 
+//  While one of these lives, a program takes nothing of the setup page (no
+//  card, no sound, no board: setup_capture_card(), setup_card_audio_id() and
+//  setup_board_port() answer empty). For the programs that the page with the
+//  programs makes only to show their options (PanelLists.cpp): with the card
+//  such a program opened the camera that the page itself shows, again with
+//  each program that was picked (build 120: no picture, "Stopping Camera...").
+class SetupChoicesOff{
+public:
+    SetupChoicesOff();
+    ~SetupChoicesOff();
+    SetupChoicesOff(const SetupChoicesOff&) = delete;
+    void operator=(const SetupChoicesOff&) = delete;
+};
+bool setup_choices_off();
+
 
 //  The sound of a capture card: of the audio inputs ("audio_names", with the
 //  physical device of each in "audio_containers", empty when not known), the

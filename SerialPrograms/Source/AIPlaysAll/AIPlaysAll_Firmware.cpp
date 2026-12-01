@@ -25,6 +25,7 @@
 #include <QStorageInfo>
 #include <QDesktopServices>
 #include <QUrl>
+#include "AIPlaysAll_CaptureCards.h"
 #include "AIPlaysAll_Firmware.h"
 
 namespace PokemonAutomation{
@@ -484,6 +485,9 @@ QString port_chip(int vendor, int product){
 }
 
 QString setup_board_port(){
+    if (setup_choices_off()){
+        return QString();
+    }
     for (const PortInfo& port : find_ports()){
         if (!port.chip.isEmpty() || port.vendor == 0x2E8A){
             //  find_ports() gives the path on Linux and macOS; a controller
