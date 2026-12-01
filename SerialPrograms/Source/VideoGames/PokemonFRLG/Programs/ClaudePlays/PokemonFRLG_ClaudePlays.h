@@ -1,6 +1,6 @@
 /*  Pokemon FRLG Claude Plays
  *
- *  ClaudeGG's own program (experimental: not tested on a console yet,
+ *  AIPlaysAll's own program (experimental: not tested on a console yet,
  *  and not against the real Claude API).
  *
  *  Claude, the AI model of Anthropic, plays toward a goal the user writes
@@ -23,12 +23,12 @@
 #include "CommonFramework/Notifications/EventNotificationsTable.h"
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
 #include "NintendoSwitch/Options/NintendoSwitch_GoHomeWhenDoneOption.h"
-#include "ClaudeGG/Assistant/Assistant_Play.h"
-#include "ClaudeGG/ClaudePlays/ClaudePlays_Engine.h"
-#include "ClaudeGG/ClaudePlays/ClaudePlays_External.h"
+#include "AIPlaysAll/Assistant/Assistant_Play.h"
+#include "AIPlaysAll/ClaudePlays/ClaudePlays_Engine.h"
+#include "AIPlaysAll/ClaudePlays/ClaudePlays_External.h"
 
 namespace PokemonAutomation{
-namespace ClaudeGG{
+namespace AIPlaysAll{
 namespace Twitch{
     class Stream;
     class TwitchStreamOption;
@@ -44,11 +44,11 @@ namespace PokemonFRLG{
 //  Code, through the program's server), whose conversation the program
 //  does not start over. (Here for the test of the interface as well, which
 //  checks that they are what the API takes.)
-std::vector<ClaudeGG::Assistant::PlayTool> claude_plays_tools(bool allow_save);
+std::vector<AIPlaysAll::Assistant::PlayTool> claude_plays_tools(bool allow_save);
 std::string claude_plays_instructions(bool allow_save, bool external = false);
 
 
-//  A deviation of a Twitch stream (ClaudeGG_TwitchStream.h), from a program
+//  A deviation of a Twitch stream (AIPlaysAll_TwitchStream.h), from a program
 //  with an auto play (the AutoStory): if the chat's vote has a winner, Claude
 //  plays it from where the player is, with this program's tools, without
 //  saving, until it is done, its time is up or a moderator ends it. The
@@ -68,7 +68,7 @@ struct ChatDeviationResult{
 //  the limit, which this adds); empty: the chat's detour.
 ChatDeviationResult play_chat_deviation(
     SingleSwitchProgramEnvironment& env, ProControllerContext& context,
-    ClaudeGG::Twitch::Stream& stream, const ClaudeGG::Twitch::TwitchStreamOption& option,
+    AIPlaysAll::Twitch::Stream& stream, const AIPlaysAll::Twitch::TwitchStreamOption& option,
     const std::function<std::string(int64_t limit_ms)>& rescue_goal = nullptr
 );
 
@@ -91,7 +91,7 @@ public:
         FeedbackType feedback_type
     ) override{}
 
-    using Model = ClaudeGG::ClaudePlays::Model;
+    using Model = AIPlaysAll::ClaudePlays::Model;
 
     //  How large the pictures are that go to Claude.
     enum class Picture{
@@ -103,7 +103,7 @@ public:
 private:
     StaticTextOption SETUP_TEXT;
     //  Who plays: the program asks Claude, or Claude Code does.
-    ClaudeGG::ClaudePlays::WhoPlays WHO;
+    AIPlaysAll::ClaudePlays::WhoPlays WHO;
     TextEditOption GOAL;
     EnumDropdownOption<Model> MODEL;
     SimpleIntegerOption<uint32_t> MAX_ACTIONS;

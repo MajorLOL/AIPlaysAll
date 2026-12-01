@@ -3,7 +3,7 @@
 and the full-storage checks - the clean-up of a full bag (clean_bag() with bag_plan(), bag_keep(), bag_rows(), the question 'Discard <item>?' that is read
 and set to the number wanted, the way to the bag and back to the map, the readers of the bag with their ways of looking at a picture), what the bag keeps
 (bag_rules.rules()), the red FULL marks in the main menu (check_menu_full()) and closing the game when storage and bag are both full (check_all_full(),
-close_game_completely()): the file that the C++ port, SerialPrograms/Source/ClaudeGG/ClaudeGG_PokemonGoBag.cpp, is tested against.
+close_game_completely()): the file that the C++ port, SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoBag.cpp, is tested against.
 
     python3 tools/make_bag_golden.py            writes the file
     python3 tools/make_bag_golden.py --check    says whether the file is what the code does now (the stories stored in it are played again)

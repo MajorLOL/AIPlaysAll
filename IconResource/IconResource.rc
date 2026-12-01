@@ -1,4 +1,4 @@
-IDI_ICON1 ICON "claudegg.ico"
+IDI_ICON1 ICON "aiplaysall.ico"
 
 //  What Windows shows for the program (Task Manager, the file's properties,
 //  the firewall's questions). Without it only the file name AIPlaysAll.exe is

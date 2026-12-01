@@ -8,7 +8,7 @@
 #include "CommonFramework/GlobalAutoPaths.h"
 
 #include "PokemonBDSP_Panels.h"
-#include "ClaudeGG/ClaudePlays/ClaudePlays_Program.h"
+#include "AIPlaysAll/ClaudePlays/ClaudePlays_Program.h"
 #include "PokemonBDSP_Settings.h"
 
 #include "Programs/General/PokemonBDSP_MassRelease.h"
@@ -64,9 +64,9 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     ret.emplace_back("---- Settings ----");
     ret.emplace_back(make_OptionsPanel<GameSettingsPanel>());
 
-    //  ClaudeGG: Claude plays toward a goal the user writes down.
+    //  AIPlaysAll: Claude plays toward a goal the user writes down.
     ret.emplace_back("---- Claude ----");
-    ret.emplace_back(ClaudeGG::ClaudePlays::make_claude_plays(ClaudeGG::ClaudePlays::GameId::BRILLIANT_DIAMOND_SHINING_PEARL));
+    ret.emplace_back(AIPlaysAll::ClaudePlays::make_claude_plays(AIPlaysAll::ClaudePlays::GameId::BRILLIANT_DIAMOND_SHINING_PEARL));
 
     ret.emplace_back("---- General ----");
     ret.emplace_back(make_SingleSwitchProgram<MassRelease>());

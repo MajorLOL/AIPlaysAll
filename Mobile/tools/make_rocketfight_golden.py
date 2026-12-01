@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Makes tests/fixtures/rocketfight_golden.json.qz (JSON, packed the way qCompress() of Qt does: the length, then zlib): fights against Team GO Rocket played
-by rocket_fight() of gamebot.py, the file that the C++ port, SerialPrograms/Source/ClaudeGG/ClaudeGG_PokemonGoRocketFight.cpp, is tested against.
+by rocket_fight() of gamebot.py, the file that the C++ port, SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoRocketFight.cpp, is tested against.
 
     python3 tools/make_rocketfight_golden.py            writes the file
     python3 tools/make_rocketfight_golden.py --check    says whether the file is what the code does now (the stories stored in it are played again)

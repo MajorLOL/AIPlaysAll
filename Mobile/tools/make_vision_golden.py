@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Makes tests/fixtures/vision_golden.json.qz (JSON, packed the way qCompress() of Qt does: the length, then zlib):
 what battle_vision.py reads from a lot of pictures, as the file that the C++ port of it
-(SerialPrograms/Source/ClaudeGG/ClaudeGG_PokemonGoVision.cpp) is tested against.
+(SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoVision.cpp) is tested against.
 
     python3 tools/make_vision_golden.py            writes the file
     python3 tools/make_vision_golden.py --check    says whether the file is what battle_vision.py reads now

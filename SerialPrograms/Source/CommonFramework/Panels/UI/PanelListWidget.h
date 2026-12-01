@@ -9,16 +9,16 @@
 
 #include <QListWidget>
 #include "CommonFramework/Panels/PanelList.h"
-#include "ClaudeGG/ClaudeGG_ProgramList.h"
+#include "AIPlaysAll/AIPlaysAll_ProgramList.h"
 
 namespace PokemonAutomation{
 
 
 
-//  ClaudeGG: on a list that can be locked while a program runs and
-//  still scrolls then (ClaudeGG::ProgramList), in place of one that is
+//  AIPlaysAll: on a list that can be locked while a program runs and
+//  still scrolls then (AIPlaysAll::ProgramList), in place of one that is
 //  disabled.
-class PanelListWidget : public ClaudeGG::ProgramList{
+class PanelListWidget : public AIPlaysAll::ProgramList{
 public:
     static const std::string JSON_PROGRAM_PANEL;
 

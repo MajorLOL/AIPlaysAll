@@ -1,0 +1,1484 @@
+name: AIPlaysAll - Windows build
+
+# Builds a ready-to-run Windows version of AIPlaysAll (Qt DLLs, resources and
+# firmware included), starts it once to take pictures of its interface, and
+# publishes the zip as a pre-release of this repository (with its SHA-256);
+# the pictures stay in the workflow artifact. A build that fails that test (it
+# does not start, crashes or cannot take its pictures) is not published.
+#
+# Two jobs: "build" only reads the repository, so that what a pull request
+# changes (the changes Claude makes arrive that way) cannot use a token that
+# may write; "publish" has the right to write and does nothing but check the
+# zip against the hash the build made of it, and put it on a release. What
+# comes from outside is pinned: the actions by their commit, Packages by its
+# commit, esptool by its version and its SHA-256, the firmware by a list of
+# hashes that the program checks before it flashes.
+#
+# It runs
+#
+# - for every push to the branch main: built, tested and published;
+# - for every pull request into main (the changes Claude makes from
+#   inside the program arrive that way, on a branch claude/...): built and
+#   tested as it will be once merged, not published. The build is the
+#   artifact "AIPlaysAll-Windows" of the run;
+# - by hand, published or not.
+#
+# The build itself follows the upstream workflow for Windows
+# (cpp-ci-serial-programs-base.yml): Ninja, and ccache to keep the compiler's
+# output between runs, so that a build only recompiles what a change affects.
+# (A pull request's build uses what the last build of main left.)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish the build as a pre-release'
+        type: boolean
+        default: true
+      qt_version:
+        description: 'The version of Qt to build with (6.8.3 to try the one of the build guide; then do not publish)'
+        type: string
+        default: '6.10.2'
+
+permissions:
+  contents: read
+
+#  A pull request's build makes way for its newer push. A build of main is
+#  not stopped: it finishes and publishes, and the newest push after it waits
+#  (GitHub keeps one waiting run per group, the newest). With main stopped
+#  at every merge, no release came out while merges came in faster than a
+#  build takes (about 25 minutes).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: windows-2025
+    permissions:
+      contents: read
+    outputs:
+      build_number: ${{ steps.number.outputs.build_number }}
+      publish: ${{ steps.number.outputs.publish }}
+      sha256: ${{ steps.hash.outputs.sha256 }}
+      sha256_legacy: ${{ steps.hash.outputs.sha256_legacy }}
+    steps:
+      #  As in the upstream workflow, for Windows with the MSVC compiler.
+      #  "Ninja Multi-Config" keeps Visual Studio's output layout
+      #  (bin/RelWithDebInfo/). ccache can't cache assembly listings or
+      #  separate debug info, so both are off: RelWithDebInfo's optimization
+      #  without its debug info. (The linker's flags are in the Build step:
+      #  they have spaces.)
+      - name: Set variables
+        shell: bash
+        run: |
+          CMAKE_ADDITIONAL_FLAGS="-DCMAKE_POLICY_DEFAULT_CMP0141=NEW -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT= -DPA_ASSEMBLY_LISTINGS=OFF"
+          CMAKE_ADDITIONAL_FLAGS="$CMAKE_ADDITIONAL_FLAGS -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl"
+          #  Without the Discord bot (D++, with OpenSSL 1.1.1k that nobody maintains any more) and the Discord
+          #  Social SDK: AIPlaysAll uses neither. The webhooks stay.
+          CMAKE_ADDITIONAL_FLAGS="$CMAKE_ADDITIONAL_FLAGS -DPA_DISCORD_BOT=OFF"
+          CMAKE_ADDITIONAL_FLAGS="$CMAKE_ADDITIONAL_FLAGS -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache"
+          echo "CMAKE_GENERATOR=Ninja Multi-Config" >> $GITHUB_ENV
+          echo "CMAKE_ADDITIONAL_FLAGS=$CMAKE_ADDITIONAL_FLAGS" >> $GITHUB_ENV
+          echo "BUILD_PARALLEL=$(( $(nproc) + 2 ))" >> $GITHUB_ENV
+
+      - name: Checkout Arduino-Source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          path: 'Arduino-Source'
+          submodules: 'recursive'
+
+      #  Pokemon Automation's files exactly as they are in its repository, as
+      #  the program downloads them (raw.githubusercontent.com serves the
+      #  bytes of the repository): without this, git on Windows writes its
+      #  text files with CRLF, and their SHA-256 in the list of the package
+      #  would not be the one of the file that is downloaded.
+      - name: Keep the line endings of Packages
+        shell: bash
+        run: git config --global core.autocrlf false
+
+      #  The resources, firmware and scripts (Pokemon Automation's Packages).
+      - name: Checkout Packages
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          repository: 'PokemonAutomation/Packages'
+          ref: 'c4603991d0240cfd91a92021c9957c9c6803cda9'  # master on 25 November 2026; move it on purpose
+          path: 'Arduino-Source/Packages'
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06  # v4.5.0
+        with:
+          aqtsource: 'git+https://github.com/miurahr/aqtinstall@4c759852b1108cc801d8e24979136b895b5155d4'
+          version: ${{ inputs.qt_version || '6.10.2' }}
+          modules: 'qtmultimedia qtserialport'
+          cache: true
+
+      #  Ninja needs the MSVC build environment (cl and link on PATH, INCLUDE,
+      #  LIB, ...). Run vcvars64.bat from the newest Visual Studio and pass
+      #  every variable it adds or changes to the later steps.
+      - name: Set up MSVC environment
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          $vcvars = cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && set"
+          if ($LASTEXITCODE -ne 0) {
+            throw "vcvars64.bat failed with exit code $LASTEXITCODE"
+          }
+          foreach ($line in $vcvars) {
+            # Skip anything that isn't a NAME=value line.
+            if ($line -notmatch '^([^=]+)=(.*)$') {
+              continue
+            }
+            $name = $Matches[1]
+            $value = $Matches[2]
+            if ([Environment]::GetEnvironmentVariable($name) -ne $value) {
+              "$name=$value" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+              [Environment]::SetEnvironmentVariable($name, $value)
+            }
+          }
+          if (-not (Get-Command cl -ErrorAction SilentlyContinue)) {
+            throw "cl.exe isn't on PATH after vcvars64.bat"
+          }
+          Get-Command cl, link, ninja, cmake -ErrorAction SilentlyContinue | Format-Table Name, Version, Source -AutoSize
+
+      #  The compiler's output of the last build of this branch. max-size is
+      #  only a cap: evict-old-files drops everything this build didn't use.
+      #  The action's own ccache: the runner's Strawberry Perl has an older
+      #  one on PATH. A pull request's build reads it and leaves none of its
+      #  own, which would only take the room of the branch's.
+      - name: Set up ccache
+        uses: hendrikmuhs/ccache-action@f09c25b45002a07be2955cbe52e8cee55643f89d  # v1.2.24
+        with:
+          key: aiplaysall-windows-2025
+          max-size: 5G
+          evict-old-files: job
+          save: ${{ github.event_name != 'pull_request' }}
+          install: binary
+
+      #  The version of the build, in the window's title, the "About" window
+      #  and the programs' logs ("AIPlaysAll build 0.2.0.N"). A build that is
+      #  published counts up: it gets the N after the highest N of the
+      #  published releases "v0.2.0.N" (the first one is 0.2.0.0; the series
+      #  0.2.0 is changed here, on purpose, when a new one starts: 0.1.0.0 to
+      #  0.1.0.10 came before it). A pull
+      #  request's build is named after the pull request.
+      - name: Build number
+        id: number
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISH: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish) }}
+        run: |
+          if [ "$PUBLISH" = "true" ]; then
+            SERIES="0.2.0"
+            LAST=$(gh api "repos/${{ github.repository }}/releases?per_page=100" --jq "[.[].tag_name | select(startswith(\"v$SERIES.\")) | ltrimstr(\"v$SERIES.\") | tonumber?] | max // -1")
+            if ! [[ "$LAST" =~ ^-?[0-9]+$ ]]; then
+              echo "::error::The number of the last published build could not be read: '$LAST'."
+              exit 1
+            fi
+            #  The builds before the versions (build 102 and lower in
+            #  MajorLOL/arduino-source, builds 103 and 104 here, tagged
+            #  pocketpilot-build-103 and claudegg-build-104) do not count: the
+            #  versions start at 0.1.0.0 (and the series 0.2.0 at 0.2.0.0).
+            NUMBER="$SERIES.$((LAST + 1))"
+          elif [ "${{ github.event_name }}" = "pull_request" ]; then
+            NUMBER="pr${{ github.event.number }}"
+          else
+            NUMBER="test${{ github.run_number }}"
+          fi
+          echo "This build: $NUMBER (published: $PUBLISH)"
+          echo "BUILD_NUMBER=$NUMBER" >> $GITHUB_ENV
+          echo "PUBLISH=$PUBLISH" >> $GITHUB_ENV
+          echo "build_number=$NUMBER" >> $GITHUB_OUTPUT
+          echo "publish=$PUBLISH" >> $GITHUB_OUTPUT
+          echo "#define AIPLAYSALL_BUILD \"$NUMBER\"" > Arduino-Source/SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Build.h
+          cat Arduino-Source/SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Build.h
+
+      #  The linker: no incremental linking, as upstream. /DEBUG makes a
+      #  .pdb with the names of the functions (the compiler adds no debug
+      #  info, see above), so that the stack of a crash in the interface
+      #  test can be read; /OPT:REF and /OPT:ICF keep the program itself as
+      #  it is without /DEBUG. The .pdb is not in the package.
+      - name: Build
+        env:
+          #  On a cache miss, ccache takes the include files from the
+          #  compiler's own report instead of preprocessing a second time.
+          CCACHE_DEPEND: 1
+        run: |
+          cd Arduino-Source/SerialPrograms
+          mkdir bin
+          cd bin
+          cmake .. -DQT_MAJOR:STRING=6 -DPA_SDL=ON "-DCMAKE_EXE_LINKER_FLAGS_RELWITHDEBINFO=/INCREMENTAL:NO /DEBUG /OPT:REF /OPT:ICF" ${{env.CMAKE_ADDITIONAL_FLAGS}}
+          cmake --build . --config RelWithDebInfo --parallel ${{env.BUILD_PARALLEL}}
+
+      #  On GitHub Actions the CMake project skips windeployqt (it expects
+      #  the developer's Qt next to the build). Deploy the Qt DLLs here so
+      #  the folder runs on its own.
+      - name: Deploy Qt and package
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $out = "Arduino-Source/SerialPrograms/bin/RelWithDebInfo"
+          #  The Visual C++ runtime goes in as its DLLs next to the program
+          #  (about 1.5 MB, so it runs without installing anything), not as
+          #  the 18 MB installer vc_redist.x64.exe that windeployqt adds.
+          #  Of Qt's own translations (7.5 MB for 30 languages) only the
+          #  languages the program has: it loads them for the buttons of
+          #  message boxes and the file dialog (AIPlaysAll_Language.cpp).
+          $crt = $null
+          if ($env:VCToolsRedistDir) {
+            $crt = Get-ChildItem "$env:VCToolsRedistDir/x64" -Directory -Filter "Microsoft.VC*.CRT" -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 1
+          }
+          if ($null -ne $crt) {
+            windeployqt --release --translations nl,de,fr,es --no-compiler-runtime --dir $out "$out/AIPlaysAll.exe"
+            Copy-Item "$($crt.FullName)/*.dll" $out
+            Write-Host "The Visual C++ runtime from $($crt.FullName):"
+            Get-ChildItem "$($crt.FullName)/*.dll" | Format-Table Name, Length
+          } else {
+            Write-Host "::warning::No Visual C++ runtime DLLs in VCToolsRedistDir: the package has vc_redist.x64.exe instead."
+            windeployqt --release --translations nl,de,fr,es --dir $out "$out/AIPlaysAll.exe"
+          }
+          #  What only a developer needs: the QML debugger, and the debug
+          #  build of the Qt Multimedia QML plugin (the CMake project copies
+          #  the folder whole).
+          Remove-Item -Recurse -Force "$out/qmltooling" -ErrorAction SilentlyContinue
+          Remove-Item "$out/qml/QtMultimedia/quickmultimediaplugind.dll" -ErrorAction SilentlyContinue
+          #  What Windows shows for the program (Task Manager, the file's
+          #  properties) comes from IconResource/IconResource.rc.
+          $info = (Get-Item "$out/AIPlaysAll.exe").VersionInfo
+          Write-Host "AIPlaysAll.exe: $($info.FileDescription), $($info.ProductName) $($info.ProductVersion)"
+          if ($info.FileDescription -ne "AIPlaysAll" -or $info.ProductName -ne "AIPlaysAll") {
+            throw "AIPlaysAll.exe has not the name AIPlaysAll in its properties."
+          }
+          #  The function names for reading a crash: kept aside, not packaged.
+          New-Item -ItemType Directory -Force -Path "symbols" | Out-Null
+          Get-ChildItem "$out/*.pdb" -ErrorAction SilentlyContinue | Move-Item -Destination "symbols"
+          Get-ChildItem "symbols" | Format-Table Name, Length
+          Remove-Item "$out/*.lib", "$out/*.exp", "$out/*.pdb", "$out/*.ilk" -ErrorAction SilentlyContinue
+          #  The program only adds to an existing stats file ("Unable to save stats." otherwise).
+          New-Item -ItemType Directory -Force -Path "$out/UserSettings" | Out-Null
+          if (-not (Test-Path "$out/UserSettings/PA-Stats.txt")) { New-Item -ItemType File -Path "$out/UserSettings/PA-Stats.txt" | Out-Null }
+          #  The OCR model the AutoStory needs. Without it, the program
+          #  downloads it at the first start, which fails on a slow or
+          #  filtered connection to raw.githubusercontent.com.
+          $res = "$out/DownloadedResources/PaddleOCRDetection"
+          New-Item -ItemType Directory -Force -Path $res | Out-Null
+          Expand-Archive -Path "Arduino-Source/Packages/DownloadedResources/PaddleOCRDetection.zip" -DestinationPath $res -Force
+          Get-ChildItem $res | Format-Table Name, Length
+          #  The licenses: of Pokemon Automation, which AIPlaysAll is built
+          #  on, and of what AIPlaysAll adds.
+          Copy-Item -Recurse "Arduino-Source/SerialPrograms/Source/AIPlaysAll/Licenses" "$out/Licenses"
+          Copy-Item "Arduino-Source/LICENSE" "$out/Licenses/PokemonAutomation-MIT-License.txt"
+          Copy-Item "Arduino-Source/SerialPrograms/Source/AIPlaysAll/Resources/Jersey20-OFL.txt" "$out/Licenses/Jersey20-OFL.txt"
+          Copy-Item "Arduino-Source/SerialPrograms/Source/AIPlaysAll/Resources/setup/Newsreader-OFL.txt" "$out/Licenses/Newsreader-OFL.txt"
+          Copy-Item "Arduino-Source/SerialPrograms/Source/AIPlaysAll/Resources/setup/Fredoka-OFL.txt" "$out/Licenses/Fredoka-OFL.txt"
+          #  The Lua script that lets AIPlaysAll drive the emulator mGBA
+          #  (experimental, mGBA/README.md).
+          New-Item -ItemType Directory -Force -Path "$out/mGBA" | Out-Null
+          Copy-Item "Arduino-Source/mGBA/bridge.lua", "Arduino-Source/mGBA/README.md", "Arduino-Source/mGBA/PROTOCOL.md" "$out/mGBA"
+          $sha = git -C Arduino-Source rev-parse HEAD
+          "https://github.com/${{ github.repository }}/commit/$sha" | Out-File "$out/version.txt"
+          #  Where the firmware in the package comes from: the commit of
+          #  Packages it was taken from. The setup of the program builds the
+          #  download link of the version that is picked from it.
+          $packages = git -C Arduino-Source/Packages rev-parse HEAD
+          New-Item -ItemType Directory -Force -Path "$out/Firmware" | Out-Null
+          "https://github.com/PokemonAutomation/Packages/tree/$packages/Firmware" | Out-File "$out/Firmware/SOURCE.txt" -Encoding ascii
+          #  The hash of each firmware file that goes along: the program checks
+          #  a file against this list before it flashes it.
+          Get-ChildItem "$out/Firmware" -File | Where-Object { $_.Extension -in ".uf2", ".bin" } | Sort-Object Name | ForEach-Object {
+            "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)"
+          } | Out-File "$out/Firmware/SHA256SUMS.txt" -Encoding ascii
+          if (Test-Path "$out/Firmware/SHA256SUMS.txt") { Get-Content "$out/Firmware/SHA256SUMS.txt" }
+          Get-ChildItem "$out/Firmware" | Format-Table Name, Length
+          #  The tool that flashes the ESP32 boards from the setup: esptool of
+          #  Espressif, its stand-alone Windows build (no Python needed). It is
+          #  a separate program that AIPlaysAll starts. If it cannot be
+          #  fetched the build goes on: the setup then looks for esptool on
+          #  the computer of the user and says what to do when it is not there.
+          #  Pinned: the version, and the SHA-256 of its Windows zip. A newer
+          #  esptool is taken by changing both here, on purpose. A zip that is
+          #  not the one pinned is not packaged.
+          $esptoolTag = "v5.7.0"
+          $esptoolSha256 = "c97911246149141eab535b3a6dd5367cd3c16ba17098bce27ac6af780708c9e9"
+          try {
+            $release = gh api "repos/espressif/esptool/releases/tags/$esptoolTag" | ConvertFrom-Json
+            $asset = $release.assets | Where-Object { $_.name -match 'windows-amd64\.zip$' } | Select-Object -First 1
+            if ($null -eq $asset) { throw "No Windows build in release $($release.tag_name)." }
+            Write-Host "esptool $($release.tag_name): $($asset.name) ($($asset.size) bytes)"
+            $zip = Join-Path $env:RUNNER_TEMP $asset.name
+            Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $zip
+            $actual = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+            Write-Host "esptool zip SHA-256: $actual (GitHub lists: $($asset.digest))"
+            if ($asset.digest -and $asset.digest -ne "sha256:$actual") {
+              throw "The zip that was downloaded is not the one GitHub lists for $($asset.name)."
+            }
+            if ($actual -ne $esptoolSha256) {
+              throw "The SHA-256 of $($asset.name) is $actual, not the pinned $esptoolSha256."
+            }
+            $tools = "$out/Tools/esptool"
+            New-Item -ItemType Directory -Force -Path $tools | Out-Null
+            Expand-Archive -Path $zip -DestinationPath $tools -Force
+            $exe = Get-ChildItem $tools -Recurse -Filter "esptool.exe" | Select-Object -First 1
+            if ($null -eq $exe) { throw "No esptool.exe in $($asset.name)." }
+            Write-Host "esptool.exe: $($exe.FullName)"
+            & $exe.FullName version
+            if ($LASTEXITCODE -ne 0) { throw "esptool.exe version failed with exit code $LASTEXITCODE." }
+            #  AIPlaysAll starts only esptool.exe. The other programs of the
+            #  release (espefuse, espsecure, esp_rfc2217_server) are each a
+            #  whole Python of their own: 51 MB in the zip for nothing.
+            Get-ChildItem $exe.DirectoryName -Filter "*.exe" | Where-Object { $_.Name -ne "esptool.exe" } | ForEach-Object {
+              Write-Host "Left out: $($_.Name) ($($_.Length) bytes)"
+              Remove-Item $_.FullName
+            }
+            #  Its license (GPL-2.0-or-later) goes with it, with where its source is.
+            Get-ChildItem $tools -Recurse -File | Where-Object { $_.Name -match '^(LICENSE|COPYING)' } | Select-Object -First 1 | ForEach-Object {
+              Copy-Item $_.FullName "$out/Licenses/esptool-LICENSE.txt"
+            }
+            @(
+              "esptool $($release.tag_name) (Espressif Systems), stand-alone Windows build.",
+              "License: GPL-2.0-or-later. Source code: https://github.com/espressif/esptool",
+              "esptool is a separate program in the folder Tools/esptool. AIPlaysAll starts it to flash the",
+              "firmware onto an ESP32 board; it is not part of AIPlaysAll itself."
+            ) | Out-File "$out/Licenses/esptool-NOTICE.txt" -Encoding ascii
+          } catch {
+            Write-Host "::warning::esptool is not in this package: $_"
+            if (Test-Path "$out/Tools") { Remove-Item -Recurse -Force "$out/Tools" }
+          }
+          #  Nothing of the Discord bot may be in the package: D++ and the Social
+          #  SDK are left out of the build, and with them the OpenSSL 1.1.1k,
+          #  libsodium and opus that came with them. If one of them comes back
+          #  (a change in the CMake files, a new package), the build stops here.
+          $banned = Get-ChildItem $out -Recurse -File | Where-Object { $_.Name -match '^(libssl-1_1|libcrypto-1_1|libsodium|opus|dpp|discord_partner_sdk)' }
+          if ($banned) {
+            $banned | ForEach-Object { Write-Host "::error::In the package, but left out of the build on purpose: $($_.FullName)" }
+            throw "Files of the Discord bot are in the package."
+          }
+          #  Debug builds do not belong in the package (the debug OpenCV alone
+          #  was 127 MB): a release build does not load them.
+          $debug = Get-ChildItem $out -Recurse -File -Filter "*d.dll" | Where-Object {
+            Test-Path (Join-Path $_.DirectoryName ($_.Name -replace 'd\.dll$', '.dll'))
+          }
+          if ($debug) {
+            $debug | ForEach-Object { Write-Host "::error::A debug build in the package: $($_.FullName)" }
+            throw "Debug builds are in the package."
+          }
+          New-Item -ItemType Directory -Path "package" | Out-Null
+          Copy-Item -Recurse $out "package/AIPlaysAll"
+          #  Pokemon Automation's files (its repository Packages: the pictures
+          #  and models its programs read the games with, the firmware of the
+          #  boards) are not passed on: that repository has no license that
+          #  allows it. The package lists them instead, in
+          #  Resources/PackagesManifest.json (the commit of Packages, and the
+          #  path, size and SHA-256 of each file), and the program downloads
+          #  them from Pokemon Automation's GitHub at its first start
+          #  (Source/AIPlaysAll/AIPlaysAll_Packages.h). A file that the build
+          #  changed is AIPlaysAll's and stays in the package. The model that
+          #  reads Japanese and Chinese (85 MB) is fetched only when a program
+          #  needs it. The folder of the build ($out) keeps all of them: the
+          #  tests below run there.
+          $pkg = "package/AIPlaysAll"
+          $packagesRoot = (Resolve-Path "Arduino-Source/Packages").Path
+          $packagesCommit = (git -C Arduino-Source/Packages rev-parse HEAD).Trim()
+          $onDemand = @("Resources/PaddleOCR/chinese/rec.onnx")
+          $listed = @()
+          $kept = 0
+          foreach ($folder in "Resources", "Firmware") {
+            Get-ChildItem (Join-Path $packagesRoot $folder) -Recurse -File | Sort-Object FullName | ForEach-Object {
+              $rel = $_.FullName.Substring($packagesRoot.Length + 1).Replace('\', '/')
+              $inPackage = Join-Path $pkg $rel
+              if (-not (Test-Path -LiteralPath $inPackage)) { return }
+              $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLower()
+              if ((Get-FileHash -LiteralPath $inPackage -Algorithm SHA256).Hash.ToLower() -ne $hash) {
+                Write-Host "Changed by the build, stays in the package: $rel"
+                $script:kept++
+                return
+              }
+              $script:listed += [ordered]@{
+                Path     = $rel
+                Size     = [int64]$_.Length
+                SHA256   = $hash
+                OnDemand = ($onDemand -contains $rel)
+              }
+              Remove-Item -LiteralPath $inPackage
+            }
+          }
+          #  Pokemon Automation's scripts for its developers, which the
+          #  program does not use, and the OCR model that the program
+          #  downloads from Pokemon Automation itself, as its own program does
+          #  (Resources/ResourceDownloadList.json, which is in the list).
+          Remove-Item -Recurse -Force "$pkg/Scripts", "$pkg/DownloadedResources" -ErrorAction SilentlyContinue
+          #  Folders that are empty now.
+          Get-ChildItem $pkg -Recurse -Directory | Sort-Object { $_.FullName.Length } -Descending | Where-Object {
+            -not (Get-ChildItem -LiteralPath $_.FullName -Force)
+          } | ForEach-Object { Remove-Item -LiteralPath $_.FullName }
+          New-Item -ItemType Directory -Force -Path "$pkg/Resources" | Out-Null
+          $manifest = [ordered]@{
+            Commit = $packagesCommit
+            Source = "https://github.com/PokemonAutomation/Packages/tree/$packagesCommit"
+            Files  = $listed
+          }
+          $manifest | ConvertTo-Json -Depth 4 | Out-File "$pkg/Resources/PackagesManifest.json" -Encoding utf8NoBOM
+          $listedBytes = ($listed | ForEach-Object { $_.Size } | Measure-Object -Sum).Sum
+          $atStart = ($listed | Where-Object { -not $_.OnDemand } | ForEach-Object { $_.Size } | Measure-Object -Sum).Sum
+          Write-Host "Pokemon Automation's files: $($listed.Count) listed ($([math]::Round($listedBytes / 1MB)) MB, of which $([math]::Round($atStart / 1MB)) MB at the first start), $kept changed by the build and kept."
+          if ($listed.Count -lt 100) { throw "Only $($listed.Count) files of Pokemon Automation were listed: the checkout of Packages looks wrong." }
+          #  The list must read back with whole numbers (the program skips an entry it cannot read).
+          foreach ($entry in (Get-Content "$pkg/Resources/PackagesManifest.json" -Raw | ConvertFrom-Json).Files) {
+            if (-not ($entry.Size -is [int] -or $entry.Size -is [long])) {
+              throw "In PackagesManifest.json, the size of $($entry.Path) is not an integer: $($entry.Size)."
+            }
+          }
+          #  Nothing of the firmware itself is left (SOURCE.txt and SHA256SUMS.txt are the build's own).
+          $firmwareLeft = Get-ChildItem "$pkg/Firmware" -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in ".uf2", ".bin" }
+          if ($firmwareLeft) { throw "Firmware of Pokemon Automation is still in the package: $($firmwareLeft.Name -join ', ')." }
+          Compress-Archive -Path "package/AIPlaysAll" -DestinationPath "AIPlaysAll-Windows.zip"
+          Get-Item "AIPlaysAll-Windows.zip" | Format-List Name, Length
+          #  What takes the room, so that a change in size can be traced.
+          Get-ChildItem "package/AIPlaysAll" -Recurse -File | Sort-Object Length -Descending | Select-Object -First 15 |
+            Format-Table @{ n = "MB"; e = { [math]::Round($_.Length / 1MB, 1) } }, @{ n = "File"; e = { $_.FullName.Substring((Resolve-Path "package/AIPlaysAll").Path.Length + 1) } } -AutoSize
+          $total = (Get-ChildItem "package/AIPlaysAll" -Recurse -File | Measure-Object Length -Sum).Sum
+          Write-Host "Unpacked: $([math]::Round($total / 1MB)) MB; the zip: $([math]::Round((Get-Item 'AIPlaysAll-Windows.zip').Length / 1MB)) MB."
+          #  The same build for the builds from before the rename (Claude GG,
+          #  until 30 November 2026): their updater downloads ClaudeGG-Windows.zip
+          #  and starts the ClaudeGG.exe in it. The new build then puts itself in
+          #  place as AIPlaysAll.exe (Source/AIPlaysAll/AIPlaysAll_Updater.h). Only
+          #  the name of the folder and of the program differ. Can go once no
+          #  build with the old name is in use.
+          New-Item -ItemType Directory -Path "legacy" | Out-Null
+          Copy-Item -Recurse "package/AIPlaysAll" "legacy/ClaudeGG"
+          Rename-Item "legacy/ClaudeGG/AIPlaysAll.exe" "ClaudeGG.exe"
+          Compress-Archive -Path "legacy/ClaudeGG" -DestinationPath "ClaudeGG-Windows.zip"
+          Get-Item "ClaudeGG-Windows.zip" | Format-List Name, Length
+
+      #  The hash of the zip, made here and checked again by the job that
+      #  publishes it: what goes on the release is what was built and tested.
+      - name: Hash of the zip
+        id: hash
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash "AIPlaysAll-Windows.zip" -Algorithm SHA256).Hash.ToLower()
+          Write-Host "SHA-256 of AIPlaysAll-Windows.zip: $hash"
+          "sha256=$hash" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          $legacy = (Get-FileHash "ClaudeGG-Windows.zip" -Algorithm SHA256).Hash.ToLower()
+          Write-Host "SHA-256 of ClaudeGG-Windows.zip: $legacy"
+          "sha256_legacy=$legacy" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      #  Start the build once: it opens its main window, goes through its
+      #  pages and themes, saves a picture of each and exits (see
+      #  Source/AIPlaysAll/AIPlaysAll_SelfTest.h). After the package is
+      #  made, so that what the run writes is not in it. The machine is new
+      #  to the program: no settings, as on a first start after unzipping.
+      #  If the test fails, the build is not published; what the program
+      #  logged and, after a crash, where it crashed are printed here.
+      - name: Interface test
+        shell: pwsh
+        run: |
+          $dir = (Resolve-Path "Arduino-Source/SerialPrograms/bin/RelWithDebInfo").Path
+          New-Item -ItemType Directory -Force -Path "ui-screenshots", "ui-test-diagnostics", "symbols" | Out-Null
+          $shots = (Resolve-Path "ui-screenshots").Path
+          $diagnostics = (Resolve-Path "ui-test-diagnostics").Path
+          $symbols = (Resolve-Path "symbols").Path
+          $started = Get-Date
+          $process = Start-Process -FilePath "$dir/AIPlaysAll.exe" -WorkingDirectory $dir -ArgumentList "--ui-screenshots", "`"$shots`"" -PassThru
+          #  Keep the handle, or the exit code is not there afterwards.
+          $handle = $process.Handle
+          if ($process.WaitForExit(300000)) {
+            $code = $process.ExitCode
+            $result = "it exited with code $code ($('0x{0:X8}' -f $code))"
+          } else {
+            $process.Kill()
+            $code = -1
+            $result = "it did not finish within 5 minutes and was stopped"
+          }
+          Write-Host "The interface test: $result."
+          Get-ChildItem $shots | Format-Table Name, Length
+          #  The window as the screens of the setup: a few small pictures, as
+          #  text in the log (base64 of a JPEG), to see them without the artifact.
+          Get-ChildItem "$shots/app/preview-*.jpg", "$shots/preview-*.jpg" -ErrorAction SilentlyContinue | ForEach-Object {
+            Write-Host "PP-PREVIEW-BEGIN $($_.Name)"
+            Write-Host ([Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)))
+            Write-Host "PP-PREVIEW-END $($_.Name)"
+          }
+
+          #  What the program logged.
+          $log = "$dir/AIPlaysAll.log"
+          if (Test-Path $log) {
+            Copy-Item $log $diagnostics
+            Write-Host "---- the end of AIPlaysAll.log ----"
+            Get-Content $log -Tail 150
+            #  The checks of the tests that run inside the interface test: they
+            #  are logged before the end of the log.
+            Write-Host "---- the checks that the interface test ran ----"
+            Get-Content $log | Select-String -Pattern "checks passed|test: FAILED" | ForEach-Object { Write-Host $_.Line }
+          } else {
+            Write-Host "No AIPlaysAll.log in $dir."
+          }
+
+          if ($code -ne 0) {
+            #  What Windows noted about a crash: the module and the offset in it.
+            Start-Sleep -Seconds 3
+            try {
+              Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Id = 1000; StartTime = $started } -MaxEvents 5 -ErrorAction Stop |
+                Where-Object { $_.Message -match 'AIPlaysAll' } |
+                ForEach-Object { Write-Host "---- Windows event log ----"; Write-Host $_.Message }
+            } catch {
+              Write-Host "No crash in the Windows event log."
+            }
+            #  What the program left behind when it crashed: a report and a
+            #  dump of its memory. The debugger of the Windows SDK, if this
+            #  machine has it, reads the stack of the crash from the dump.
+            $reports = "$dir/ErrorReportsLocal"
+            if (Test-Path $reports) {
+              Copy-Item -Recurse $reports $diagnostics
+              $cdb = "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64\cdb.exe"
+              Get-ChildItem $reports -Recurse -File | ForEach-Object {
+                Write-Host "---- $($_.FullName) ($($_.Length) bytes) ----"
+                if ($_.Extension -eq ".json") {
+                  Get-Content $_.FullName -TotalCount 60
+                }
+                if ($_.Extension -eq ".dmp") {
+                  if (Test-Path $cdb) {
+                    #  No input for the debugger: it quits where it would ask.
+                    $null | & $cdb -z $_.FullName -y $symbols -i $dir -c ".ecxr; kn 60; q" 2>&1 | Select-Object -Last 100 | ForEach-Object { Write-Host $_ }
+                  } else {
+                    Write-Host "No cdb.exe on this machine: the dump is in the artifact 'interface-test-diagnostics'."
+                  }
+                }
+              }
+            } else {
+              Write-Host "The program left no crash report (no folder ErrorReportsLocal)."
+            }
+            throw "The interface test failed: $result."
+          }
+          if (-not (Get-ChildItem $shots -Filter "*.png")) {
+            throw "The interface test saved no pictures."
+          }
+          #  The setup ends with the choice of a game, and lists the games
+          #  before the main window exists: check that it could (the test
+          #  logs the number right before it makes the window).
+          $listed = $null
+          if (Test-Path $log) {
+            $listed = Select-String -Path $log -Pattern "Setup: the games before the window: (\d+)" | Select-Object -First 1
+          }
+          if ($null -eq $listed) {
+            throw "The interface test did not log the games of the setup."
+          }
+          $count = [int]$listed.Matches[0].Groups[1].Value
+          Write-Host "The setup can list $count games before the main window exists."
+          if ($count -lt 8) {
+            throw "The setup can list only $count games before the main window exists (at least 8 expected)."
+          }
+          #  And the programs of those games, for the screen that asks which
+          #  program to start after the game.
+          $programs = $null
+          if (Test-Path $log) {
+            $programs = Select-String -Path $log -Pattern "Setup: the programs before the window: (\d+)" | Select-Object -First 1
+          }
+          if ($null -eq $programs) {
+            throw "The interface test did not log the programs of the setup."
+          }
+          $program_count = [int]$programs.Matches[0].Groups[1].Value
+          Write-Host "The setup can list $program_count programs before the main window exists."
+          if ($program_count -lt 50) {
+            throw "The setup can list only $program_count programs before the main window exists (at least 50 expected)."
+          }
+          #  And the options of a program, as widgets (the panel next to the
+          #  list of programs): made for the first program of each game, before
+          #  the main window exists.
+          $options = $null
+          if (Test-Path $log) {
+            $options = Select-String -Path $log -Pattern "Setup: the options before the window: (\d+)" | Select-Object -First 1
+          }
+          if ($null -eq $options) {
+            throw "The interface test did not log the options of the setup."
+          }
+          $option_count = [int]$options.Matches[0].Groups[1].Value
+          Write-Host "The setup can make the options of $option_count programs before the main window exists."
+          if ($option_count -lt 1) {
+            throw "The setup could make the options of no program before the main window exists."
+          }
+          exit 0
+
+      #  The intro that plays first when the program starts (see
+      #  Source/AIPlaysAll/AIPlaysAll_Intro.h): decode the film that is in
+      #  the build, without a window and without sound output, and check
+      #  that all its pictures and its sound come through. The intro never
+      #  stops the program (if it cannot play, the program goes on), so this
+      #  step reports and does not stop the build.
+      - name: Intro test
+        id: intro_test
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $dir = (Resolve-Path "Arduino-Source/SerialPrograms/bin/RelWithDebInfo").Path
+          $log = "$dir/AIPlaysAll.log"
+          if (Test-Path $log) { Remove-Item $log }
+          $process = Start-Process -FilePath "$dir/AIPlaysAll.exe" -WorkingDirectory $dir -ArgumentList "--intro-test" -PassThru
+          $handle = $process.Handle
+          if ($process.WaitForExit(120000)) {
+            $code = $process.ExitCode
+          } else {
+            $process.Kill()
+            $code = -1
+          }
+          $passed = $false
+          if (Test-Path $log) {
+            Get-Content $log | Select-String "Intro" | ForEach-Object { Write-Host $_.Line }
+            $passed = [bool](Select-String -Path $log -Pattern "Intro test: passed" -Quiet)
+          }
+          Write-Host "The intro test: exit code $code."
+          if (-not $passed) {
+            throw "The intro test failed (exit code $code): the film did not come through whole."
+          }
+          #  The decoder of the film sometimes crashes when the program ends, after
+          #  the film came through (seen on this machine also in builds that did
+          #  not touch the intro): the verdict is what the test logged.
+          if ($code -ne 0) {
+            Write-Host "::warning::The intro test passed, but the program ended with exit code $code."
+          }
+
+      #  The films of the video tutorials (see Source/AIPlaysAll/AIPlaysAll_Setup.h):
+      #  decode each one that is in the build, without a window and without
+      #  sound output: its picture size, its sound, its length, and that it
+      #  plays to the end. Reports and does not stop the build.
+      - name: Tutorial film test
+        id: tutorial_test
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $dir = (Resolve-Path "Arduino-Source/SerialPrograms/bin/RelWithDebInfo").Path
+          $log = "$dir/AIPlaysAll.log"
+          if (Test-Path $log) { Remove-Item $log }
+          $process = Start-Process -FilePath "$dir/AIPlaysAll.exe" -WorkingDirectory $dir -ArgumentList "--tutorial-test" -PassThru
+          $handle = $process.Handle
+          if ($process.WaitForExit(240000)) {
+            $code = $process.ExitCode
+          } else {
+            $process.Kill()
+            $code = -1
+          }
+          $passed = $false
+          if (Test-Path $log) {
+            Get-Content $log | Select-String "Tutorial" | ForEach-Object { Write-Host $_.Line }
+            $passed = [bool](Select-String -Path $log -Pattern "Tutorial test: passed" -Quiet)
+          }
+          Write-Host "The tutorial film test: exit code $code."
+          if (-not $passed) {
+            throw "The tutorial film test failed (exit code $code): a film did not come through whole."
+          }
+          #  As for the intro: the verdict is what the test logged, not how the
+          #  decoder ends.
+          if ($code -ne 0) {
+            Write-Host "::warning::The tutorial film test passed, but the program ended with exit code $code."
+          }
+
+      #  The languages (see Source/AIPlaysAll/AIPlaysAll_Language.h): every
+      #  dictionary that comes with the program is read and checked (what must
+      #  not change in a translation did not change, every language has the
+      #  same texts) and a few windows are translated and brought back. Without
+      #  a window of its own on screen; reports and does not stop the build.
+      - name: Language test
+        id: language_test
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $dir = (Resolve-Path "Arduino-Source/SerialPrograms/bin/RelWithDebInfo").Path
+          $log = "$dir/AIPlaysAll.log"
+          if (Test-Path $log) { Remove-Item $log }
+          $process = Start-Process -FilePath "$dir/AIPlaysAll.exe" -WorkingDirectory $dir -ArgumentList "--language-test" -PassThru
+          $handle = $process.Handle
+          if ($process.WaitForExit(120000)) {
+            $code = $process.ExitCode
+          } else {
+            $process.Kill()
+            $code = -1
+          }
+          if (Test-Path $log) {
+            Get-Content $log | Select-String "Language" | ForEach-Object { Write-Host $_.Line }
+          }
+          Write-Host "The language test: exit code $code."
+          if ($code -ne 0) {
+            throw "The language test failed (exit code $code): see the lines above."
+          }
+
+      #  The setup that comes after the intro (see
+      #  Source/AIPlaysAll/AIPlaysAll_Setup.h): goes through the language, the
+      #  microcontroller, the steps and the end like a user would (clicks and
+      #  keys), saves a picture of each screen and checks what was answered.
+      #  The pictures go with the build to look at.
+      - name: Setup test
+        id: setup_test
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $dir = (Resolve-Path "Arduino-Source/SerialPrograms/bin/RelWithDebInfo").Path
+          New-Item -ItemType Directory -Force -Path "setup-screenshots" | Out-Null
+          $shots = (Resolve-Path "setup-screenshots").Path
+          #  The cartridges of the game choice show the real logos of the program
+          #  (CategoryIcons of the resources that are copied next to it).
+          $logos = "$dir/Resources/CategoryIcons"
+          if (Test-Path $logos) {
+            Write-Host "The setup test shows the logos of $((Get-ChildItem $logos -Filter *.png).Count) games."
+            $env:PP_SETUP_TEST_LOGO_DIR = (Resolve-Path $logos).Path
+          } else {
+            Write-Host "::warning::No CategoryIcons next to the program: the setup test shows its own pictures."
+          }
+          $process = Start-Process -FilePath "$dir/AIPlaysAll.exe" -WorkingDirectory $dir -ArgumentList "--setup-test", "`"$shots`"" -PassThru
+          $handle = $process.Handle
+          if ($process.WaitForExit(300000)) {
+            $code = $process.ExitCode
+          } else {
+            $process.Kill()
+            $code = -1
+          }
+          if (Test-Path "$shots/setup-test.txt") {
+            Get-Content "$shots/setup-test.txt" | ForEach-Object { Write-Host $_ }
+          }
+          #  Two small pictures, as text in the log (base64 of a JPEG): how the
+          #  screens look on this machine, without downloading the artifact.
+          Get-ChildItem "$shots/preview-*.jpg" -ErrorAction SilentlyContinue | ForEach-Object {
+            Write-Host "PP-PREVIEW-BEGIN $($_.Name)"
+            Write-Host ([Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)))
+            Write-Host "PP-PREVIEW-END $($_.Name)"
+          }
+          Write-Host "The setup test: exit code $code."
+          if ($code -ne 0) {
+            throw "The setup test failed (exit code $code): see the lines above."
+          }
+
+      #  Several installations (see Source/AIPlaysAll/AIPlaysAll_Instances.h):
+      #  every installation is a process of its own, with a folder of its own
+      #  (its settings, its capture card, its microcontroller). Two tests: an
+      #  installation that is not the first (its folder, its lock, its status,
+      #  its miniature and its connection), and the overview that shows the
+      #  miniatures. Neither may touch the settings of installation 1.
+      - name: Installations test
+        id: installations_test
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $dir = (Resolve-Path "Arduino-Source/SerialPrograms/bin/RelWithDebInfo").Path
+          New-Item -ItemType Directory -Force -Path "installations-screenshots" | Out-Null
+          $shots = (Resolve-Path "installations-screenshots").Path
+          New-Item -ItemType Directory -Force -Path "symbols" | Out-Null
+          $symbols = (Resolve-Path "symbols").Path
+          #  What a crash left behind: the reports in every folder that holds
+          #  one (the installations have their own) and the stack from the dump.
+          function Show-Crash($what) {
+            Write-Host "---- $what crashed: what it left behind ----"
+            $cdb = "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64\cdb.exe"
+            Get-ChildItem $dir -Recurse -Directory -Filter "ErrorReportsLocal" -ErrorAction SilentlyContinue | ForEach-Object {
+              Get-ChildItem $_.FullName -Recurse -File | ForEach-Object {
+                Write-Host "---- $($_.FullName) ($($_.Length) bytes) ----"
+                if ($_.Extension -eq ".json") {
+                  Get-Content $_.FullName -TotalCount 60
+                }
+                if ($_.Extension -eq ".dmp" -and (Test-Path $cdb)) {
+                  $null | & $cdb -z $_.FullName -y $symbols -i $dir -c ".ecxr; kn 40; q" 2>&1 | Select-Object -Last 70 | ForEach-Object { Write-Host $_ }
+                }
+              }
+            }
+          }
+          $main_settings = "$dir/UserSettings/AIPlaysAll-Settings.json"
+          $main_before = $null
+          if (Test-Path $main_settings) {
+            $main_before = (Get-FileHash $main_settings).Hash
+          }
+          $failed = $false
+
+          #  1. An installation that is not the first.
+          $process = Start-Process -FilePath "$dir/AIPlaysAll.exe" -WorkingDirectory $dir -ArgumentList "--installation", "ci-test", "--installation-test" -PassThru
+          $handle = $process.Handle
+          if ($process.WaitForExit(120000)) {
+            $code = $process.ExitCode
+          } else {
+            $process.Kill()
+            $code = -1
+          }
+          Write-Host "The installation test: exit code $code."
+          $log = "$dir/Installations/ci-test/AIPlaysAll.log"
+          if (Test-Path $log) {
+            Write-Host "---- the end of Installations/ci-test/AIPlaysAll.log ----"
+            Get-Content $log -Tail 60
+            Get-Content $log | Select-String -Pattern "Installation test" | ForEach-Object { Write-Host $_.Line }
+          } else {
+            Write-Host "No log in Installations/ci-test."
+            $failed = $true
+          }
+          if ($code -ne 0) {
+            $failed = $true
+            Show-Crash "The installation test"
+          }
+          if (-not (Test-Path "$dir/Installations/ci-test/UserSettings/AIPlaysAll-Settings.json")) {
+            Write-Host "::error::The installation wrote no settings in its own folder."
+            $failed = $true
+          }
+
+          #  2. The overview of the installations (a window of its own).
+          $process = Start-Process -FilePath "$dir/AIPlaysAll.exe" -WorkingDirectory $dir -ArgumentList "--installations-hub-test", "`"$shots`"" -PassThru
+          $handle = $process.Handle
+          if ($process.WaitForExit(180000)) {
+            $code = $process.ExitCode
+          } else {
+            $process.Kill()
+            $code = -1
+          }
+          Write-Host "The test of the overview: exit code $code."
+          Get-ChildItem $shots | Format-Table Name, Length
+          Get-ChildItem "$shots/preview-*.jpg" -ErrorAction SilentlyContinue | ForEach-Object {
+            Write-Host "PP-PREVIEW-BEGIN $($_.Name)"
+            Write-Host ([Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)))
+            Write-Host "PP-PREVIEW-END $($_.Name)"
+          }
+          $hub_log = "$dir/AIPlaysAll-Installations.log"
+          if (Test-Path $hub_log) {
+            Write-Host "---- the end of AIPlaysAll-Installations.log ----"
+            Get-Content $hub_log -Tail 40
+          }
+          if ($code -ne 0) {
+            $failed = $true
+            Show-Crash "The test of the overview"
+          }
+
+          #  3. Installation 1 is as it was.
+          if ($null -ne $main_before) {
+            $main_after = (Get-FileHash $main_settings).Hash
+            if ($main_after -ne $main_before) {
+              Write-Host "::error::The tests of the installations changed the settings of installation 1."
+              $failed = $true
+            }
+          }
+          if ($failed) {
+            throw "The installations test failed: see the lines above."
+          }
+          Write-Host "The installations test passed."
+
+      #  An update from the program itself (Source/AIPlaysAll/AIPlaysAll_Updater.h):
+      #  the new build, unpacked as the program unpacks it, puts itself over an
+      #  older copy with --apply-update. The program files are replaced, the
+      #  user's are not; and with a file of the old copy held open, nothing is
+      #  changed at all and the old copy stays whole.
+      - name: Update test
+        id: update_test
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $failed = $false
+          function Fail($why) { Write-Host "::error::Update test: $why"; $script:failed = $true }
+          function New-Copy($name) {
+            $old = Join-Path $env:RUNNER_TEMP $name
+            Remove-Item -Recurse -Force $old -ErrorAction SilentlyContinue
+            Copy-Item -Recurse "package/AIPlaysAll" $old
+            "OLD-COPY-MARKER build" | Out-File "$old/version.txt" -Encoding ascii
+            "OLD-COPY-MARKER license" | Out-File "$old/Licenses/PokemonAutomation-MIT-License.txt" -Encoding ascii
+            New-Item -ItemType Directory -Force -Path "$old/UserSettings", "$old/Installations/2" | Out-Null
+            "my stats" | Out-File "$old/UserSettings/PA-Stats.txt" -Encoding ascii
+            "my settings" | Out-File "$old/UserSettings/AIPlaysAll-Settings.json" -Encoding ascii
+            "my second installation" | Out-File "$old/Installations/2/installation.json" -Encoding ascii
+            return (Resolve-Path $old).Path
+          }
+          function Apply($old) {
+            #  Where the program puts a download: Updates/<version>/package/AIPlaysAll.
+            $new = Join-Path $old "Updates/0.0.0.1/package/AIPlaysAll"
+            Remove-Item -Recurse -Force (Join-Path $old "Updates") -ErrorAction SilentlyContinue
+            New-Item -ItemType Directory -Force -Path (Split-Path $new) | Out-Null
+            Copy-Item -Recurse "package/AIPlaysAll" $new
+            $p = Start-Process -FilePath "$new/AIPlaysAll.exe" -WorkingDirectory $new -PassThru -ArgumentList @(
+              "--apply-update", "--target", $old, "--data", $old, "--wait-pid", "0", "--build", "0.0.0.1", "--no-restart"
+            )
+            if (-not $p.WaitForExit(180000)) { $p.Kill(); return -1 }
+            Write-Host "---- Updates/update.log ----"
+            #  To the screen, not into what the function returns.
+            Get-Content (Join-Path $old "Updates/update.log") -ErrorAction SilentlyContinue | Out-Host
+            return $p.ExitCode
+          }
+          function Outcome($old) {
+            $file = Join-Path $old "Updates/last-update.json"
+            if (-not (Test-Path $file)) { return $null }
+            return Get-Content $file -Raw | ConvertFrom-Json
+          }
+          $expected = (Get-FileHash "package/AIPlaysAll/version.txt").Hash
+
+          #  0. The zip of the release, unpacked by the program as a download is.
+          $unpacked = Join-Path $env:RUNNER_TEMP "update-unpacked"
+          Remove-Item -Recurse -Force $unpacked -ErrorAction SilentlyContinue
+          $p = Start-Process -FilePath "package/AIPlaysAll/AIPlaysAll.exe" -PassThru -ArgumentList @("--unpack-update", (Resolve-Path "AIPlaysAll-Windows.zip").Path, $unpacked)
+          if (-not $p.WaitForExit(300000)) { $p.Kill() }
+          Write-Host "Unpacking the zip: exit code $($p.ExitCode)."
+          $want = (Get-ChildItem "package/AIPlaysAll" -Recurse -File | Measure-Object).Count
+          $got = (Get-ChildItem "$unpacked/AIPlaysAll" -Recurse -File -ErrorAction SilentlyContinue | Measure-Object).Count
+          Write-Host "Files in the package: $want; unpacked: $got."
+          if ($p.ExitCode -ne 0 -or $got -ne $want) { Fail "the zip of the release was not unpacked whole." }
+          elseif ((Get-FileHash "$unpacked/AIPlaysAll/AIPlaysAll.exe").Hash -ne (Get-FileHash "package/AIPlaysAll/AIPlaysAll.exe").Hash) { Fail "AIPlaysAll.exe from the zip is not the one that was packed." }
+          #  The zip for the builds with the old name: its program is ClaudeGG.exe.
+          $legacyUnpacked = Join-Path $env:RUNNER_TEMP "update-unpacked-legacy"
+          Remove-Item -Recurse -Force $legacyUnpacked -ErrorAction SilentlyContinue
+          $p = Start-Process -FilePath "package/AIPlaysAll/AIPlaysAll.exe" -PassThru -ArgumentList @("--unpack-update", (Resolve-Path "ClaudeGG-Windows.zip").Path, $legacyUnpacked)
+          if (-not $p.WaitForExit(300000)) { $p.Kill() }
+          if ($p.ExitCode -ne 0 -or -not (Test-Path "$legacyUnpacked/ClaudeGG/ClaudeGG.exe")) { Fail "the zip for the builds with the old name was not unpacked, or has no ClaudeGG.exe." }
+
+          #  1. An update that works.
+          $old = New-Copy "update-test-1"
+          $code = Apply $old
+          Write-Host "The update: exit code $code."
+          if ($code -ne 0) { Fail "the update did not finish (exit code $code)." }
+          if ((Get-FileHash "$old/version.txt").Hash -ne $expected) { Fail "version.txt of the program was not replaced." }
+          if ((Get-Content "$old/Licenses/PokemonAutomation-MIT-License.txt" -Raw) -match "OLD-COPY-MARKER") { Fail "a file in a folder of the program was not replaced." }
+          if ((Get-Content "$old/UserSettings/PA-Stats.txt" -Raw).Trim() -ne "my stats") { Fail "the user's stats were overwritten." }
+          if ((Get-Content "$old/UserSettings/AIPlaysAll-Settings.json" -Raw).Trim() -ne "my settings") { Fail "the user's settings were touched." }
+          if (-not (Test-Path "$old/Installations/2/installation.json")) { Fail "the other installation is gone." }
+          $outcome = Outcome $old
+          if ($null -eq $outcome -or -not $outcome.ok -or $outcome.build -ne "0.0.0.1") { Fail "the note for the next start does not say that it worked." }
+
+          #  2. A file of the old copy is in use: everything is put back.
+          $old = New-Copy "update-test-2"
+          $before = (Get-FileHash "$old/AIPlaysAll.exe").Hash
+          $held = [System.IO.File]::Open("$old/version.txt", "Open", "Read", "None")
+          try {
+            $code = Apply $old
+          } finally {
+            $held.Close()
+          }
+          Write-Host "The update with a file in use: exit code $code."
+          if ($code -ne 1) { Fail "an update with a file in use did not fail as it should (exit code $code)." }
+          if ((Get-Content "$old/version.txt" -Raw) -notmatch "OLD-COPY-MARKER") { Fail "the file in use was changed." }
+          if ((Get-Content "$old/Licenses/PokemonAutomation-MIT-License.txt" -Raw) -notmatch "OLD-COPY-MARKER") { Fail "what was replaced before the file in use was not put back." }
+          if ((Get-FileHash "$old/AIPlaysAll.exe").Hash -ne $before) { Fail "the program of the old copy was changed." }
+          $outcome = Outcome $old
+          if ($null -eq $outcome -or $outcome.ok) { Fail "the note for the next start does not say that it failed." } else { Write-Host "What the program will say: $($outcome.message)" }
+
+          #  3. A copy from before the rename (ClaudeGG.exe, ClaudeGG-Settings.json),
+          #  updated as its own updater does it: from ClaudeGG-Windows.zip, by the
+          #  ClaudeGG.exe in it. Afterwards the program is AIPlaysAll.exe, and the
+          #  old ClaudeGG.exe is in the backup.
+          $old = New-Copy "update-test-3"
+          Rename-Item "$old/AIPlaysAll.exe" "ClaudeGG.exe"
+          "OLD-COPY-MARKER program" | Out-File "$old/ClaudeGG.exe" -Encoding ascii
+          Move-Item "$old/UserSettings/AIPlaysAll-Settings.json" "$old/UserSettings/ClaudeGG-Settings.json"
+          $new = Join-Path $old "Updates/0.0.0.1/package/ClaudeGG"
+          New-Item -ItemType Directory -Force -Path (Split-Path $new) | Out-Null
+          Copy-Item -Recurse "$legacyUnpacked/ClaudeGG" $new
+          $p = Start-Process -FilePath "$new/ClaudeGG.exe" -WorkingDirectory $new -PassThru -ArgumentList @(
+            "--apply-update", "--target", $old, "--data", $old, "--wait-pid", "0", "--build", "0.0.0.1", "--no-restart"
+          )
+          if (-not $p.WaitForExit(180000)) { $p.Kill() }
+          Get-Content (Join-Path $old "Updates/update.log") -ErrorAction SilentlyContinue | Out-Host
+          Write-Host "The update of a copy with the old name: exit code $($p.ExitCode)."
+          if ($p.ExitCode -ne 0) { Fail "the update of a copy with the old name did not finish (exit code $($p.ExitCode))." }
+          if (-not (Test-Path "$old/AIPlaysAll.exe") -or (Get-FileHash "$old/AIPlaysAll.exe").Hash -ne (Get-FileHash "package/AIPlaysAll/AIPlaysAll.exe").Hash) { Fail "the copy with the old name has no new AIPlaysAll.exe." }
+          if (Test-Path "$old/ClaudeGG.exe") { Fail "the old ClaudeGG.exe is still in the program's folder." }
+          if (-not (Test-Path "$old/Updates/0.0.0.1/backup/ClaudeGG.exe")) { Fail "the old ClaudeGG.exe is not in the backup." }
+          if ((Get-Content "$old/UserSettings/ClaudeGG-Settings.json" -Raw).Trim() -ne "my settings") { Fail "the user's settings with the old name were touched." }
+
+          if ($failed) { exit 1 }
+          Write-Host "Update test: passed."
+
+      #  One main window, the installations in it (see Source/AIPlaysAll/AIPlaysAll_Embed.h):
+      #  the proof that a window of another process can be made a child of a
+      #  window of this one, here with a window that is only a colour, and
+      #  that typing in a field of an installation arrives (the page of the SD
+      #  card of the Pi). A failure stops the publication (Summary of the tests):
+      #  from #119 to #126 typing failed here and nobody saw it.
+      - name: Embedding test
+        id: embedding_test
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $dir = (Resolve-Path "Arduino-Source/SerialPrograms/bin/RelWithDebInfo").Path
+          New-Item -ItemType Directory -Force -Path "embed-screenshots" | Out-Null
+          $shots = (Resolve-Path "embed-screenshots").Path
+          $process = Start-Process -FilePath "$dir/AIPlaysAll.exe" -WorkingDirectory $dir -ArgumentList "--embed-test", "`"$shots`"" -PassThru
+          $handle = $process.Handle
+          if ($process.WaitForExit(300000)) {
+            $code = $process.ExitCode
+          } else {
+            $process.Kill()
+            $code = -1
+          }
+          Write-Host "The embedding test: exit code $code."
+          if (Test-Path "$shots/embed-test.txt") {
+            Get-Content "$shots/embed-test.txt" | ForEach-Object { Write-Host $_ }
+          } else {
+            Write-Host "The test wrote no report."
+          }
+          Get-ChildItem "$shots/embed-test.png" -ErrorAction SilentlyContinue | ForEach-Object {
+            Write-Host "PP-PREVIEW-BEGIN $($_.Name)"
+            Write-Host ([Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)))
+            Write-Host "PP-PREVIEW-END $($_.Name)"
+          }
+          Get-ChildItem $dir -Filter "AIPlaysAll*.log" -ErrorAction SilentlyContinue | ForEach-Object {
+            Write-Host "---- the end of $($_.Name) ----"
+            Get-Content $_.FullName -Tail 30
+          }
+          if ($code -ne 0) {
+            throw "The embedding test failed (exit code $code): see the lines above."
+          }
+          Write-Host "The embedding test passed."
+
+      #  The main window with the installations in it (see
+      #  Source/AIPlaysAll/AIPlaysAll_Host.h): installations are processes with no
+      #  window of their own, shown inside one window. A colour as an installation
+      #  first, to check what Windows says, then the program itself twice (its
+      #  setup, and its main window). Reports and does not stop the build until it
+      #  has been seen to pass; the pictures go with the build.
+      - name: Host test
+        id: host_test
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $dir = (Resolve-Path "Arduino-Source/SerialPrograms/bin/RelWithDebInfo").Path
+          New-Item -ItemType Directory -Force -Path "host-screenshots" | Out-Null
+          $shots = (Resolve-Path "host-screenshots").Path
+          $process = Start-Process -FilePath "$dir/AIPlaysAll.exe" -WorkingDirectory $dir -ArgumentList "--host-test", "`"$shots`"" -PassThru
+          $handle = $process.Handle
+          if ($process.WaitForExit(1200000)) {
+            $code = $process.ExitCode
+          } else {
+            $process.Kill()
+            $code = -1
+          }
+          Write-Host "The host test: exit code $code."
+          if (Test-Path "$shots/host-test.txt") {
+            Get-Content "$shots/host-test.txt" | ForEach-Object { Write-Host $_ }
+          } else {
+            Write-Host "The test wrote no report."
+          }
+          Get-ChildItem $shots -Filter "*.jpg" -ErrorAction SilentlyContinue | ForEach-Object {
+            Write-Host "PP-PREVIEW-BEGIN $($_.Name)"
+            Write-Host ([Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)))
+            Write-Host "PP-PREVIEW-END $($_.Name)"
+          }
+          foreach ($name in "AIPlaysAll-Installations.log", "Installations/ci-host-b/AIPlaysAll.log", "Installations/ci-host-c/AIPlaysAll.log") {
+            $log = Join-Path $dir $name
+            if (Test-Path $log) {
+              Write-Host "---- the end of $name ----"
+              Get-Content $log -Tail 40
+            }
+          }
+          Get-Process AIPlaysAll -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "Still running: $($_.Id)"; $_.Kill() }
+          if ($code -ne 0) {
+            throw "The host test failed (exit code $code): see the lines above."
+          }
+          Write-Host "The host test passed."
+
+      #  The self-test of the setup (AIPlaysAll_Checkup.h), as Claude Code runs it
+      #  on a user's computer: no window, a report in JSON and as text, exit code
+      #  0 when nothing FAILED. Here there is no capture card, board, key or Pi,
+      #  so those are warnings or skipped; what has to hold is the rest (the
+      #  folders, the list of the resources, the program's own checks) and that
+      #  the report can be read. For now it only warns in the summary.
+      #  The zip as a user gets it: without Pokemon Automation's files. The
+      #  program downloads all of them from Pokemon Automation's GitHub at the
+      #  commit of its list (also the ones fetched at their first use) and
+      #  checks each against its SHA-256 (--packages-test, in
+      #  Source/AIPlaysAll/AIPlaysAll_Packages.h). Then what came down must be
+      #  what the folder of the build has. A failure stops the publication:
+      #  a build whose files cannot be fetched cannot read the games.
+      - name: Packages test
+        id: packages_test
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP "packages-test"
+          Remove-Item -Recurse -Force $root -ErrorAction SilentlyContinue
+          Expand-Archive -Path "AIPlaysAll-Windows.zip" -DestinationPath $root
+          $dir = Join-Path $root "AIPlaysAll"
+          if (-not (Test-Path "$dir/Resources/PackagesManifest.json")) { throw "The zip has no Resources/PackagesManifest.json." }
+          $before = (Get-ChildItem $dir -Recurse -File | Measure-Object Length -Sum).Sum
+          $report = Join-Path $env:RUNNER_TEMP "packages-test.txt"
+          $started = Get-Date
+          $process = Start-Process -FilePath "$dir/AIPlaysAll.exe" -WorkingDirectory $dir -ArgumentList "--packages-test", "`"$report`"" -PassThru
+          $handle = $process.Handle
+          if ($process.WaitForExit(600000)) {
+            $code = $process.ExitCode
+          } else {
+            $process.Kill()
+            $code = -1
+          }
+          Write-Host "The packages test: exit code $code, $([math]::Round(((Get-Date) - $started).TotalSeconds)) s."
+          if (Test-Path $report) { Get-Content $report | ForEach-Object { Write-Host $_ } } else { Write-Host "It wrote no report." }
+          $after = (Get-ChildItem $dir -Recurse -File | Measure-Object Length -Sum).Sum
+          Write-Host "The folder: $([math]::Round($before / 1MB)) MB unzipped, $([math]::Round($after / 1MB)) MB after the download."
+          if ($code -ne 0) { throw "The packages test FAILED (exit code $code): see the lines above." }
+          #  The same files as the folder of the build, byte for byte.
+          $out = (Resolve-Path "Arduino-Source/SerialPrograms/bin/RelWithDebInfo").Path
+          $list = (Get-Content "$dir/Resources/PackagesManifest.json" -Raw | ConvertFrom-Json).Files
+          $differ = 0
+          foreach ($entry in $list) {
+            $a = Join-Path $dir $entry.Path
+            $b = Join-Path $out $entry.Path
+            if (-not (Test-Path -LiteralPath $b)) { continue }
+            if ((Get-FileHash -LiteralPath $a -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $b -Algorithm SHA256).Hash) {
+              if ($differ -lt 10) { Write-Host "::error::Not the file of the build: $($entry.Path)" }
+              $differ++
+            }
+          }
+          if ($differ -gt 0) { throw "$differ downloaded files differ from the folder of the build." }
+          Write-Host "The packages test passed: $($list.Count) files of Pokemon Automation downloaded and the same as in the build."
+
+      - name: Self test
+        id: self_test
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $dir = (Resolve-Path "Arduino-Source/SerialPrograms/bin/RelWithDebInfo").Path
+          New-Item -ItemType Directory -Force -Path "self-test" | Out-Null
+          $report = Join-Path (Resolve-Path "self-test").Path "self-test.json"
+          $process = Start-Process -FilePath "$dir/AIPlaysAll.exe" -WorkingDirectory $dir -ArgumentList "--self-test", "`"$report`"" -PassThru
+          $handle = $process.Handle
+          if ($process.WaitForExit(300000)) {
+            $code = $process.ExitCode
+          } else {
+            $process.Kill()
+            $code = -1
+          }
+          Write-Host "The self-test: exit code $code."
+          $text = [IO.Path]::ChangeExtension($report, ".txt")
+          if (Test-Path $text) {
+            Get-Content $text | ForEach-Object { Write-Host $_ }
+          } else {
+            Write-Host "The self-test wrote no report."
+          }
+          if (-not (Test-Path $report)) {
+            throw "The self-test wrote no report (exit code $code)."
+          }
+          $json = Get-Content $report -Raw | ConvertFrom-Json
+          if ($json.checks.Count -lt 11) {
+            throw "The report has $($json.checks.Count) checks, not 11 or more."
+          }
+          if ($code -ne 0) {
+            throw "The self-test found something that FAILED (exit code $code): see the lines above."
+          }
+          Write-Host "The self-test passed."
+
+      #  The networks of the Pokemon GO bot (RegiBot, Mobile/install.sh fetches the
+      #  same files): the program runs ONNX copies of them with its own ONNX Runtime
+      #  and the Mobile test holds them to what the TFLite originals say
+      #  (Mobile/tests/fixtures/models_golden.json). The files are checked against
+      #  their SHA-256, so that a changed file stops the step instead of changing
+      #  the answers; the copies are made here by tools/convert_models_to_onnx.py
+      #  (that they agree with the originals is checked by the workflow Mobile
+      #  Python tests). When this step fails the Mobile test leaves the models out
+      #  and the summary says so, so that a RegiBot that is down does not stop a build.
+      - name: Python 3.12 for the models
+        id: models_python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.12'
+          update-environment: false
+
+      - name: Models of the Pokemon GO bot
+        id: models
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP "models"
+          $tflite = Join-Path $dir "tflite"
+          $onnx = Join-Path $dir "onnx"
+          New-Item -ItemType Directory -Force -Path $tflite, $onnx | Out-Null
+          $base = "https://media.githubusercontent.com/media/Juancavr6/RegiBot/main/app/app/src/main/assets"
+          $files = [ordered]@{
+            "model_classifier_screen_v5.tflite" = "6ef82b3185b39c1f777ac54db0a1498527c5d26f16eb575c2e21cb246172fa32"
+            "model_detector_clickable_v2.tflite" = "ec4e3aeb614cfaf58e7d5385aad0fc2a8cd97a689eb7e37f7be180771a746027"
+            "model_detector_encounter.tflite" = "02ca77129978855dedb57dbaa01e59b8e48ddcaadff0b5a6944c1e68268633ae"
+            "model_detector_map_v2.tflite" = "a6d282845cd09bd4d09d611493b33d87a614174d3baeb2387309710d81b0a352"
+            "predictor.tflite" = "6011bb3529b0726fb700bb82a7d89cb6e1e41bbc955a52f913de230bb0713874"
+          }
+          foreach ($name in $files.Keys) {
+            Invoke-WebRequest -Uri "$base/$name" -OutFile (Join-Path $tflite $name) -MaximumRetryCount 3 -RetryIntervalSec 10
+            $hash = (Get-FileHash (Join-Path $tflite $name) -Algorithm SHA256).Hash.ToLower()
+            if ($hash -ne $files[$name]) {
+              throw "$name is not the file that was pinned (SHA-256 $hash)."
+            }
+          }
+          $python = "${{ steps.models_python.outputs.python-path }}"
+          & $python -m venv (Join-Path $dir "venv")
+          $venv = Join-Path $dir "venv/Scripts/python.exe"
+          & $venv -m pip install --disable-pip-version-check --quiet numpy==2.2.6 ai-edge-litert==2.4.1 tflite==2.18.0 tflite2onnx==0.4.1 onnx==1.23.2
+          if ($LASTEXITCODE -ne 0) {
+            throw "The tools for the models could not be installed."
+          }
+          & $venv (Resolve-Path "Arduino-Source/Mobile/tools/convert_models_to_onnx.py").Path $tflite $onnx --no-check
+          if ($LASTEXITCODE -ne 0) {
+            throw "The models could not be converted to ONNX."
+          }
+          Add-Content -Path $env:GITHUB_ENV -Value "AIPLAYSALL_MODELS=$($onnx -replace '\\', '/')"
+          Write-Host "The models are in $onnx."
+
+      #  A phone through a Raspberry Pi (Mobile/agent, Source/AIPlaysAll/AIPlaysAll_Mobile.h):
+      #  first the tests of the agent itself (Python, with a phone that is not
+      #  there), then the program's side of the connection against that agent.
+      - name: Mobile test
+        id: mobile_test
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $agent = (Resolve-Path "Arduino-Source/Mobile/agent").Path
+          python -m unittest discover -s "$agent/tests" -v
+          if ($LASTEXITCODE -ne 0) {
+            throw "The tests of the agent failed: see the lines above."
+          }
+          $dir = (Resolve-Path "Arduino-Source/SerialPrograms/bin/RelWithDebInfo").Path
+          #  (The test takes several minutes: it replays the Python bot's stories and starts the agent with a fake phone, one process per adb call.
+          #  It writes each check to the report as it goes, so a test that is stopped here still shows where it was.)
+          $process = Start-Process -FilePath "$dir/AIPlaysAll.exe" -WorkingDirectory $dir -ArgumentList "--mobile-test", "`"$agent`"" -PassThru
+          $handle = $process.Handle
+          if ($process.WaitForExit(1500000)) {
+            $code = $process.ExitCode
+          } else {
+            $process.Kill()
+            $code = -1
+          }
+          Write-Host "The mobile test: exit code $code."
+          if (Test-Path "$agent/mobile-test.txt") {
+            Get-Content "$agent/mobile-test.txt" | ForEach-Object { Write-Host $_ }
+          } else {
+            Write-Host "The test wrote no report."
+          }
+          Get-Process python -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "Still running: python $($_.Id)" }
+          if ($code -ne 0) {
+            throw "The mobile test failed (exit code $code): see the lines above."
+          }
+          Write-Host "The mobile test passed."
+
+      #  Pokemon Automation's own tests (its repository CommandLineTests, pinned
+      #  by its commit), run by the program itself with --command-line-test-mode,
+      #  as its own workflow does. They passed in every run since they were
+      #  added (27,599 tests, 0 failed, on 27 November 2026), so a failure now
+      #  keeps the build from being published, as for the setup test: the step
+      #  goes on (continue-on-error) so that the summary below still names
+      #  every test that failed, and the summary fails the job. The program finds
+      #  the test repository by walking up from its folder, so it is checked
+      #  out next to Arduino-Source, and the OCR model goes where the program
+      #  looks for downloadable resources: bin/DownloadedResources.
+      - name: Checkout CommandLineTests
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          repository: 'PokemonAutomation/CommandLineTests'
+          ref: '86b058c968902d9330615477a7791bf620c4be75'  # master on 28 November 2026 (MMO points for #1983); move it on purpose
+          path: 'CommandLineTests'
+
+      #  The pictures of the FRLG readers taken from dayfine's fork of Pokemon
+      #  Automation (MIT): PcScreenReader, ItemListReader and the others are
+      #  tested on captures from dayfine's own Switch, kept in dayfine's
+      #  CommandLineTests. Only those folders are checked out (pinned by the
+      #  commit) and copied next to the upstream pictures; none of them exists
+      #  in the upstream repository.
+      - name: Checkout dayfine's FRLG test pictures
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          repository: 'dayfine/CommandLineTests'
+          ref: 'd69428e7be8ad01475367f6495a9117c4b0a4e57'  # frlg/upstream-sync-b79ca7f on 20 November 2026
+          path: 'dayfine-CommandLineTests'
+          sparse-checkout: |
+            PokemonFRLG/BattleTextBoxDetector
+            PokemonFRLG/ItemListReader
+            PokemonFRLG/OptionMenuReader
+            PokemonFRLG/PartyMemberMenuReader
+            PokemonFRLG/PcScreenReader
+            PokemonFRLG/PokemonCenterFloorReader
+            PokemonFRLG/SaveCardReader
+            PokemonFRLG/SummaryMovesReader
+            PokemonFRLG/TeachScreenReader
+          sparse-checkout-cone-mode: true
+
+      - name: Add dayfine's FRLG test pictures
+        shell: pwsh
+        run: |
+          foreach ($dir in Get-ChildItem "dayfine-CommandLineTests/PokemonFRLG" -Directory) {
+            $to = "CommandLineTests/PokemonFRLG/$($dir.Name)"
+            if (Test-Path $to) { throw "$to is already in the upstream test repository" }
+            Copy-Item $dir.FullName $to -Recurse
+            Write-Host "Added $to ($((Get-ChildItem $to -File).Count) files)"
+          }
+
+      - name: Pokemon Automation's tests
+        id: pokemon_tests
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $bin = (Resolve-Path "Arduino-Source/SerialPrograms/bin").Path
+          $res = "$bin/DownloadedResources/PaddleOCRDetection"
+          New-Item -ItemType Directory -Force -Path $res | Out-Null
+          Expand-Archive -Path "Arduino-Source/Packages/DownloadedResources/PaddleOCRDetection.zip" -DestinationPath $res -Force
+          $process = Start-Process -FilePath "$bin/RelWithDebInfo/AIPlaysAll.exe" -WorkingDirectory $bin -ArgumentList "--command-line-test-mode" -NoNewWindow -PassThru
+          $handle = $process.Handle
+          if ($process.WaitForExit(1200000)) {
+            $code = $process.ExitCode
+          } else {
+            $process.Kill()
+            $code = -1
+            Write-Host "The tests did not finish within 20 minutes and were stopped."
+          }
+          Write-Host "Pokemon Automation's tests: exit code $code."
+          if ($code -ne 0) {
+            throw "Pokemon Automation's tests failed (exit code $code): see the lines above."
+          }
+
+      #  What the steps that may fail without stopping the build said, in one
+      #  place: a warning on the page of the run for each, so that a failure
+      #  does not hide in a long log. The tests of the setup and of the
+      #  installations are this program's own and passed before, as did
+      #  Pokemon Automation's tests: when one of them fails the build is not
+      #  published.
+      - name: Summary of the tests
+        if: always()
+        shell: bash
+        env:
+          INTRO: ${{ steps.intro_test.outcome }}
+          TUTORIAL: ${{ steps.tutorial_test.outcome }}
+          LANGUAGE: ${{ steps.language_test.outcome }}
+          SETUP: ${{ steps.setup_test.outcome }}
+          INSTALLATIONS: ${{ steps.installations_test.outcome }}
+          EMBEDDING: ${{ steps.embedding_test.outcome }}
+          HOST: ${{ steps.host_test.outcome }}
+          SELFTEST: ${{ steps.self_test.outcome }}
+          PACKAGES: ${{ steps.packages_test.outcome }}
+          MOBILE: ${{ steps.mobile_test.outcome }}
+          UPDATE: ${{ steps.update_test.outcome }}
+          MODELS: ${{ steps.models.outcome }}
+          POKEMON: ${{ steps.pokemon_tests.outcome }}
+        run: |
+          for pair in "Intro test=$INTRO" "Tutorial film test=$TUTORIAL" "Language test=$LANGUAGE" "Setup test=$SETUP" "Installations test=$INSTALLATIONS" "Update test=$UPDATE" "Embedding test=$EMBEDDING" "Host test=$HOST" "Self test=$SELFTEST" "Packages test=$PACKAGES" "Mobile test=$MOBILE" "Models of the Pokemon GO bot=$MODELS" "Pokemon Automation's tests=$POKEMON"; do
+            if [ "${pair#*=}" = "failure" ]; then
+              echo "::warning::${pair%%=*} failed: see its step."
+            fi
+          done
+          if [ "$SETUP" = "failure" ] || [ "$PACKAGES" = "failure" ] || [ "$INSTALLATIONS" = "failure" ] || [ "$EMBEDDING" = "failure" ] || [ "$UPDATE" = "failure" ] || [ "$HOST" = "failure" ] || [ "$MOBILE" = "failure" ] || [ "$POKEMON" = "failure" ]; then
+            echo "::error::The test of the setup, of the download of Pokemon Automation's files, of the installations, of the embedding (typing in an installation), of the update, of the main window, of the phone or Pokemon Automation's tests failed: the build is not published."
+            exit 1
+          fi
+
+      #  Also for a build that failed the interface test: to look at.
+      - name: Upload artifact
+        if: success() || failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+        with:
+          name: AIPlaysAll-Windows
+          path: |
+            AIPlaysAll-Windows.zip
+            ClaudeGG-Windows.zip
+            ui-screenshots/*.png
+            setup-screenshots/*.png
+            embed-screenshots/*.png
+            host-screenshots/*.jpg
+            host-screenshots/*.txt
+
+      - name: Upload what a failed interface test left behind
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+        with:
+          name: interface-test-diagnostics
+          if-no-files-found: ignore
+          path: |
+            ui-test-diagnostics/**
+            symbols/*.pdb
+
+  #  The only job that may write to the repository. It runs only for a build
+  #  that is to be published and that passed its tests ("needs"), and it does
+  #  not run what the build made: it takes the zip, checks it against the hash
+  #  the build made, and puts it on a release.
+  publish:
+    needs: build
+    if: needs.build.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Fetch the zip of the build
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "${{ github.run_id }}" --repo "${{ github.repository }}" --name AIPlaysAll-Windows --dir artifact
+          ZIP=$(find artifact -name AIPlaysAll-Windows.zip | head -n 1)
+          if [ -z "$ZIP" ]; then
+            echo "::error::The artifact of the build has no AIPlaysAll-Windows.zip."
+            exit 1
+          fi
+          mv "$ZIP" AIPlaysAll-Windows.zip
+          ls -l AIPlaysAll-Windows.zip
+          #  The same build for the builds with the old name (Claude GG).
+          LEGACY=$(find artifact -name ClaudeGG-Windows.zip | head -n 1)
+          if [ -z "$LEGACY" ]; then
+            echo "::error::The artifact of the build has no ClaudeGG-Windows.zip."
+            exit 1
+          fi
+          mv "$LEGACY" ClaudeGG-Windows.zip
+          ls -l ClaudeGG-Windows.zip
+
+      - name: Check the zip against its hash
+        shell: bash
+        env:
+          EXPECTED: ${{ needs.build.outputs.sha256 }}
+          EXPECTED_LEGACY: ${{ needs.build.outputs.sha256_legacy }}
+        run: |
+          ACTUAL=$(sha256sum AIPlaysAll-Windows.zip | cut -d' ' -f1)
+          echo "built:   $EXPECTED"
+          echo "fetched: $ACTUAL"
+          if [ -z "$EXPECTED" ] || [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "::error::The zip is not the one the build made. It is not published."
+            exit 1
+          fi
+          ACTUAL_LEGACY=$(sha256sum ClaudeGG-Windows.zip | cut -d' ' -f1)
+          echo "built (old name):   $EXPECTED_LEGACY"
+          echo "fetched (old name): $ACTUAL_LEGACY"
+          if [ -z "$EXPECTED_LEGACY" ] || [ "$ACTUAL_LEGACY" != "$EXPECTED_LEGACY" ]; then
+            echo "::error::The zip for the builds with the old name is not the one the build made. It is not published."
+            exit 1
+          fi
+
+      - name: Publish pre-release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_NUMBER: ${{ needs.build.outputs.build_number }}
+          SHA256: ${{ needs.build.outputs.sha256 }}
+          SHA256_LEGACY: ${{ needs.build.outputs.sha256_legacy }}
+        run: |
+          TAG="v$BUILD_NUMBER"
+          REPO="${{ github.repository }}"
+          #  "What's new": the pull requests since the last published build,
+          #  as GitHub lists them. The program shows this section before it
+          #  installs a build (Source/AIPlaysAll/AIPlaysAll_Update.h), so it comes
+          #  first; without pull requests, the title of the commit.
+          PREV=$(gh api "repos/$REPO/releases?per_page=100" --jq '[.[] | select(.draft | not) | .tag_name | select(test("^v[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+$"))] | first // empty' || true)
+          ARGS=(-f "tag_name=$TAG" -f "target_commitish=${{ github.sha }}")
+          if [ -n "$PREV" ]; then
+            ARGS+=(-f "previous_tag_name=$PREV")
+          fi
+          NEWS=$(gh api -X POST "repos/$REPO/releases/generate-notes" "${ARGS[@]}" --jq .body 2>/dev/null | grep -E '^[*-] ' | grep -v 'made their first contribution' || true)
+          if [ -z "$NEWS" ]; then
+            NEWS="* $(gh api "repos/$REPO/commits/${{ github.sha }}" --jq '.commit.message' | head -n 1)"
+          fi
+          {
+            echo "## What's new"
+            echo
+            echo "$NEWS"
+            echo
+            if [ -n "$PREV" ]; then
+              echo "Since $PREV: https://github.com/$REPO/compare/$PREV...$TAG"
+              echo
+            fi
+            echo "## About this build"
+            echo
+            echo "AIPlaysAll, a personal fork of Pokemon Automation's SerialPrograms. Unzip, then run AIPlaysAll.exe; a later build can be installed from the program itself (About, or the question at its start). Pokemon Automation's files (the pictures and OCR models its programs read the games with, and the firmware of the boards) are not in the zip: the program downloads them from Pokemon Automation's GitHub at its first start (about 120 MB, once, while the intro and the setup run), and the model for Japanese and Chinese the first time a program needs it. This build passed its interface test: it started on the build machine, without settings, and took pictures of its own interface. For non-commercial use. Built from ${{ github.sha }}. The program is not signed with a certificate, so Windows may warn when you start it: compare the SHA-256 of the zip you downloaded with this one before you do. SHA-256 of AIPlaysAll-Windows.zip: $SHA256"
+            echo
+            echo "ClaudeGG-Windows.zip is the same build for the copies from before the rename (Claude GG): their update downloads it, and the program then has its new name AIPlaysAll.exe. Download AIPlaysAll-Windows.zip yourself. SHA-256 of ClaudeGG-Windows.zip: $SHA256_LEGACY"
+          } > release-notes.md
+          cat release-notes.md
+          # Only the program itself goes on the release. The pictures of the
+          # interface test stay in the workflow artifact, to look at there.
+          gh release create "$TAG" AIPlaysAll-Windows.zip ClaudeGG-Windows.zip \
+            --repo "$REPO" \
+            --target "${{ github.sha }}" \
+            --prerelease \
+            --title "AIPlaysAll - V $BUILD_NUMBER" \
+            --notes-file release-notes.md

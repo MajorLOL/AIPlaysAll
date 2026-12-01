@@ -13,7 +13,7 @@
 #include "Backends/VideoFrameQt.h"
 #include "Sources/VideoSource_Null.h"
 #include "Sources/VideoSource_Camera.h"
-#include "ClaudeGG/ClaudeGG_CaptureCards.h"
+#include "AIPlaysAll/AIPlaysAll_CaptureCards.h"
 #include "VideoSession.h"
 
 //#include <iostream>
@@ -51,7 +51,7 @@ static std::shared_ptr<VideoSourceDescriptor> source_or_setup_card(Logger& logge
         //  A camera was chosen before and "None" after it: keep that.
         return descriptor;
     }
-    const ClaudeGG::SetupCard card = ClaudeGG::setup_capture_card();
+    const AIPlaysAll::SetupCard card = AIPlaysAll::setup_capture_card();
     if (card.id.empty()){
         logger.log("Video input: none is chosen and there is no capture card.", COLOR_ORANGE);
         return descriptor;

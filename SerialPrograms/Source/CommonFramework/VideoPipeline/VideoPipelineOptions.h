@@ -31,7 +31,7 @@ public:
             LockMode::UNLOCK_WHILE_RUNNING,
             false
         )
-        //  ClaudeGG: the frame rate of the capture card, the user's choice
+        //  AIPlaysAll: the frame rate of the capture card, the user's choice
         //  (QFormatAggregator.cpp). Off: the fastest the card gives.
         , MAX_60_FPS(
             "<b>At most 60 fps from the capture card:</b><br>A card that gives more (an Elgato HD60 X gives 1080p at 120 fps) brings each picture in sooner, about 8 ms, but the computer does twice the work, also for a console that sends only 60 pictures a second. Tick this on a less powerful computer. It counts from the next start of the video.",

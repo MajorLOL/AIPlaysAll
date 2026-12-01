@@ -33,7 +33,7 @@
 #include "CommonFramework/VideoPipeline/VideoPipelineOptions.h"
 #include "CommonFramework/ErrorReports/ErrorReports.h"
 #include "Controllers/ControllerSettings.h"
-#include "ClaudeGG/ClaudeGG_Language.h"
+#include "AIPlaysAll/AIPlaysAll_Language.h"
 //#include "CommonFramework/Environment/Environment.h"
 #include "Integrations/DiscordSettingsOption.h"
 #include "CommonFramework/Options/DeviceDropdownAliases.h"
@@ -528,7 +528,7 @@ void GlobalSettings::on_press(ButtonCell& button){
         //  Later, not inside the button: the setup runs its own window.
         if (qApp != nullptr){
             QMetaObject::invokeMethod(qApp, []{
-                ClaudeGG::open_setup();
+                AIPlaysAll::open_setup();
             }, Qt::QueuedConnection);
         }
         return;

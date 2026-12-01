@@ -102,7 +102,7 @@ void DownloadThread::run_download(DownloadedResourceMetadata resource_metadata){
         Filesystem::remove_all(resource_directory);
 
         // download
-        //  ClaudeGG: a network error is tried again twice, after 3 and 10
+        //  AIPlaysAll: a network error is tried again twice, after 3 and 10
         //  seconds (a timeout on a busy PC or a short drop of the Wi-Fi need
         //  not end a program before it starts).
         std::string zip_path = resource_directory + "/temp.zip";

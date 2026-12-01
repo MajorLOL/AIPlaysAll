@@ -34,7 +34,7 @@ public:
     const MultiConsoleProgramDescriptor& descriptor() const{ return m_descriptor; }
     MultiConsoleSystemSession& system(){ return m_system; }
     ConfigOption& options();
-    //  ClaudeGG: the options without the panel (see PanelSession).
+    //  AIPlaysAll: the options without the panel (see PanelSession).
     virtual ConfigOption* config_options() override{ return &options(); }
     virtual VideoFeed* console_video(size_t index) override{
         return index < m_system.active_consoles() ? &m_system[index].video() : nullptr;

@@ -1,6 +1,6 @@
 """The file that the C++ port of the throw itself (throw_touch, throw_ball, humanize, aim, ring_track and watch_flight of gamebot.py, played on
 a pretend phone with a pretend clock) is tested against is what the Python code does now.  If this fails, one of those changed: run
-python3 tools/make_throwplay_golden.py  and port the change to SerialPrograms/Source/ClaudeGG/ClaudeGG_PokemonGoThrowPlay.cpp (its test then
+python3 tools/make_throwplay_golden.py  and port the change to SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoThrowPlay.cpp (its test then
 says what differs).  The file holds, for every little story, what the phone was asked for (screenshots, pictures of the live video, the
 detector's boxes, random numbers) and what the throw did (every command, wait, log line and what it learned) in order."""
 import json
@@ -20,7 +20,7 @@ class ThrowPlayGolden(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stdout.decode() + done.stderr.decode())
 
     def test_the_file_of_what_was_learned(self):
-        """save_cal() and load_cal() of gamebot.py: what the C++ port checks by hand in check_cal_file() (ClaudeGG_PokemonGoThrowPlayCheck.cpp) -
+        """save_cal() and load_cal() of gamebot.py: what the C++ port checks by hand in check_cal_file() (AIPlaysAll_PokemonGoThrowPlayCheck.cpp) -
         the same numbers, the same answers.  The stories do not play these two: they only say what is written (save_cal events)."""
         sys.path.insert(0, os.path.join(HERE, ".."))
         import gamebot as G

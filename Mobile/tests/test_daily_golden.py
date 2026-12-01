@@ -1,7 +1,7 @@
 """The file that the C++ port of the daily run (daily_cycle(), run_one_game(), finish_catch(), last_slot(), daily_limit() and daily_order() of gamebot.py: the
 start time of the day, the apps one after the other, the time of the run, the battles and the teams first, the catch that is finished, the battles that go on
 after a reward - played on a pretend phone with a pretend clock) is tested against is what the Python code does now.  If this fails, one of those changed: run
-python3 tools/make_daily_golden.py  and port the change to SerialPrograms/Source/ClaudeGG/ClaudeGG_PokemonGoDaily.cpp (its test then says what differs).  The
+python3 tools/make_daily_golden.py  and port the change to SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoDaily.cpp (its test then says what differs).  The
 file holds, for every little story, what the code was given (the file of the run, the apps, the choices for the battles, the steps and how long they took,
 the screenshots) and what it did (log lines, sleeps, writes of the file, the calls to reset, close, battle and teams) in order, every event with the time of
 the pretend clock, and at the end of every call what it returned and what the run remembers."""

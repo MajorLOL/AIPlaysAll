@@ -1,6 +1,6 @@
 """The file that the C++ port of one step of the bot (step(), heat_wait(), leave_group_screen(), is_rocket_text(), storage_full() and pause_catching()
 of gamebot.py, played on a pretend phone with a pretend clock) is tested against is what the Python code does now.  If this fails, one of those
-changed: run  python3 tools/make_step_golden.py  and port the change to SerialPrograms/Source/ClaudeGG/ClaudeGG_PokemonGoStep.cpp (its test then
+changed: run  python3 tools/make_step_golden.py  and port the change to SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoStep.cpp (its test then
 says what differs).  The file holds, for every little story, what the phone was asked for (screenshots, the screen classifier, the detector of
 buttons, the text readers, the temperatures, the power state, and what the parts that are not in the port answered and how long they took) and what
 the code did (every tap, BACK, wait, log line and kept picture, every call of those parts, what it returned or raised and what it remembers) in

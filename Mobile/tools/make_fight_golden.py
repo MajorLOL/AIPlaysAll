@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Makes tests/fixtures/fight_golden.json.qz (JSON, packed the way qCompress() of Qt does: the length, then zlib): fights played with battle_fight.py, every call with its answer, the lines
 it logged and the state after it, as the file that the C++ port of it
-(SerialPrograms/Source/ClaudeGG/ClaudeGG_PokemonGoFight.cpp) is played against.
+(SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoFight.cpp) is played against.
 
     python3 tools/make_fight_golden.py            writes the file
     python3 tools/make_fight_golden.py --check    says whether the file is what battle_fight.py does now

@@ -79,8 +79,8 @@ build_*/
 Packages/*
 
 
-# ClaudeGG: the number of the build, written by the workflow that makes the builds
-SerialPrograms/Source/ClaudeGG/ClaudeGG_Build.h
+# AIPlaysAll: the number of the build, written by the workflow that makes the builds
+SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Build.h
 # The Discord SDK and D++ files: downloaded by SerialPrograms/cmake/FetchDiscordBinaries.cmake
 3rdPartyBinaries/discord_social_sdk_*.zip
 3rdPartyBinaries/dpp.lib

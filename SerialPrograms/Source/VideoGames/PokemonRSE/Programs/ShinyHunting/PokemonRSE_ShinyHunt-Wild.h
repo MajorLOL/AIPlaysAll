@@ -1,6 +1,6 @@
 /*  Shiny Hunt - Wild
  *
- *  Part of ClaudeGG, which is based on Pokemon Automation
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  A shiny hunt of wild Pokémon in Ruby, Sapphire and Emerald, where the

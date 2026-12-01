@@ -1,6 +1,6 @@
 /*  Shiny Hunt - Sweet Scent
  *
- *  Part of ClaudeGG, which is based on Pokemon Automation
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  */
@@ -13,7 +13,7 @@
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "VideoGames/PokemonFRLG/Inference/Dialogs/PokemonFRLG_DialogDetector.h"
-#include "ClaudeGG/ClaudeGG_ShinyClip.h"
+#include "AIPlaysAll/AIPlaysAll_ShinyClip.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Navigation.h"
 #include "PokemonFRLG_ShinyHunt-SweetScent.h"
 
@@ -147,8 +147,8 @@ void ShinyHuntSweetScent::program(SingleSwitchProgramEnvironment& env, ProContro
                 env.console.video().snapshot(),
                 true
             );
-            //  ClaudeGG: a clip of the last seconds, in Screenshots/ShinyClips and in a message.
-            ClaudeGG::send_shiny_clip(env, env.console, NOTIFICATION_SHINY, "ShinyHunt-SweetScent");
+            //  AIPlaysAll: a clip of the last seconds, in Screenshots/ShinyClips and in a message.
+            AIPlaysAll::send_shiny_clip(env, env.console, NOTIFICATION_SHINY, "ShinyHunt-SweetScent");
             break;
         }
 

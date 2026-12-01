@@ -3,7 +3,7 @@
 of Team GO Rocket between the first speech bubble and the map (or the Shadow Pokémon to catch) - rocket_battle(): the speech bubbles, BATTLE, 'Use your
 Rocket Radar?', 'Recommended Battle Party' (a slot without a Pokémon is filled from the list of Pokémon: the first one, DONE), USE THIS PARTY, the fight
 (which is played by rocket_fight(): a story of its own, see make_rocketfight_golden.py), the speech bubble and SUMMARY after it, and the Shadow Pokémon -
-the file that the C++ port, SerialPrograms/Source/ClaudeGG/ClaudeGG_PokemonGoRocket.cpp, is tested against.
+the file that the C++ port, SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoRocket.cpp, is tested against.
 
     python3 tools/make_rocket_golden.py            writes the file
     python3 tools/make_rocket_golden.py --check    says whether the file is what the code does now (the stories stored in it are played again)
