@@ -87,6 +87,7 @@
 #include "CommonFramework/Logging/Logger.h"
 #include "CommonFramework/VideoPipeline/VideoPipelineOptions.h"
 #include "AIPlaysAll_CaptureCards.h"
+#include "AIPlaysAll_CardFeed.h"
 #include "AIPlaysAll_ConsoleGuide.h"
 #include "AIPlaysAll_Discord.h"
 #include "AIPlaysAll_Obs.h"
@@ -5638,6 +5639,8 @@ private:
     }
 
     void on_frame(const QVideoFrame& frame){
+        //  (OBS may look at it too: the card is open only here.)
+        CardFeed::offer(frame);
         const double now = (double)m_clock.elapsed() / 1000.0;
         m_window_frames++;
         m_last_frame = now;

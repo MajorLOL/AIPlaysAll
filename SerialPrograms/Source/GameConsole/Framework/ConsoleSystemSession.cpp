@@ -12,6 +12,7 @@
 #include "CommonFramework/VideoPipeline/Stats/CpuUtilizationStats.h"
 #include "CommonFramework/VideoPipeline/Stats/ThreadUtilizationStats.h"
 #include "Integrations/ProgramTracker.h"
+#include "AIPlaysAll/AIPlaysAll_CardFeed.h"
 #include "ConsoleSystemSession.h"
 
 //#include <iostream>
@@ -29,6 +30,8 @@ bool ConsoleSystemSession::try_shutdown() noexcept{
 
     m_video.remove_state_listener(m_history);
     m_video.remove_state_listener(m_history);
+    //  AIPlaysAll: the picture of the capture card for OBS.
+    m_video.remove_frame_listener(AIPlaysAll::CardFeed::frame_listener());
     m_audio.remove_working_stream_listener(m_history);
     m_audio.remove_state_listener(m_history);
 
@@ -92,6 +95,9 @@ ConsoleSystemSession::ConsoleSystemSession(
         m_audio.add_state_listener(m_history);
         m_video.add_state_listener(m_history);
         m_video.add_frame_listener(m_history);
+        //  AIPlaysAll: the picture of the capture card for OBS (Windows gives
+        //  a card to one program only, so OBS gets it from here).
+        m_video.add_frame_listener(AIPlaysAll::CardFeed::frame_listener());
 
         m_overlay.add_hid_listener(*this);
     }catch (...){

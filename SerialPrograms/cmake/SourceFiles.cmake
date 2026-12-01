@@ -1544,6 +1544,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_ButtonMap.h
     Source/AIPlaysAll/AIPlaysAll_CaptureCards.cpp
     Source/AIPlaysAll/AIPlaysAll_CaptureCards.h
+    Source/AIPlaysAll/AIPlaysAll_CardFeed.cpp
+    Source/AIPlaysAll/AIPlaysAll_CardFeed.h
     Source/AIPlaysAll/AIPlaysAll_Checkup.cpp
     Source/AIPlaysAll/AIPlaysAll_Checkup.h
     Source/AIPlaysAll/AIPlaysAll_MoreCheckups.cpp

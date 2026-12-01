@@ -1,0 +1,15 @@
+{
+ "@what": "AIPlaysAll: das Bild der Capture-Karte über AIPlaysAll an OBS, in dieser Sprache.",
+ "The capture card is shown.": "Die Capture-Karte wird gezeigt.",
+ "Waiting for the capture card...": "Warten auf die Capture-Karte...",
+ "AIPlaysAll has no picture of the capture card now: open a page with the card (the programs page or a program).": "AIPlaysAll hat gerade kein Bild der Capture-Karte: Öffne eine Seite mit der Karte (die Programmseite oder ein Programm).",
+ "\"%1\" of OBS lets the capture card go, so that AIPlaysAll keeps it: hidden here, and shown only while visible.": "\"%1\" von OBS gibt die Capture-Karte frei, damit AIPlaysAll sie behält: hier ausgeblendet und nur aktiv, solange sichtbar.",
+ "OBS is on another computer: the capture card through AIPlaysAll works only with OBS on this computer.": "OBS läuft auf einem anderen Computer: Die Capture-Karte über AIPlaysAll geht nur mit OBS auf diesem Computer.",
+ "The game: the capture card through AIPlaysAll (%1). Its sound: add the card's audio device in OBS (Audio Input Capture).": "Das Spiel: die Capture-Karte über AIPlaysAll (%1). Der Ton: Füge in OBS das Audiogerät der Karte hinzu (Audioeingabeaufnahme).",
+ "OBS did not add the game: %1": "OBS hat das Spiel nicht hinzugefügt: %1",
+ "<b>Capture card through AIPlaysAll:</b><br>Windows gives a capture card to one program at a time. With this on, AIPlaysAll keeps the card and Prepare everything shows its picture in OBS (a Browser source), so both have the game. Off: OBS opens the card itself, and AIPlaysAll has no picture while OBS has it.": "<b>Capture-Karte über AIPlaysAll:</b><br>Windows gibt eine Capture-Karte immer nur einem Programm. Ist dies an, behält AIPlaysAll die Karte und Prepare everything zeigt ihr Bild in OBS (eine Browser-Quelle), sodass beide das Spiel haben. Aus: OBS öffnet die Karte selbst, und AIPlaysAll hat kein Bild, solange OBS sie hat.",
+ "<b>Quality of the game for OBS:</b><br>The pictures are made for OBS only while it looks. Higher costs more of the processor.": "<b>Qualität des Spiels für OBS:</b><br>Die Bilder werden nur für OBS gemacht, solange es zusieht. Höher kostet mehr Prozessor.",
+ "720p, 30 fps (light)": "720p, 30 fps (leicht)",
+ "1080p, 30 fps": "1080p, 30 fps",
+ "1080p, 60 fps (heavy)": "1080p, 60 fps (schwer)"
+}

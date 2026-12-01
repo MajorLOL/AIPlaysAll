@@ -1,0 +1,15 @@
+{
+ "@what": "AIPlaysAll: het beeld van de capture card via AIPlaysAll naar OBS, in deze taal.",
+ "The capture card is shown.": "De capture card wordt getoond.",
+ "Waiting for the capture card...": "Wachten op de capture card...",
+ "AIPlaysAll has no picture of the capture card now: open a page with the card (the programs page or a program).": "AIPlaysAll heeft nu geen beeld van de capture card: open een pagina met de kaart (de programmapagina of een programma).",
+ "\"%1\" of OBS lets the capture card go, so that AIPlaysAll keeps it: hidden here, and shown only while visible.": "\"%1\" van OBS laat de capture card los, zodat AIPlaysAll hem houdt: hier verborgen, en alleen actief als hij zichtbaar is.",
+ "OBS is on another computer: the capture card through AIPlaysAll works only with OBS on this computer.": "OBS staat op een andere computer: de capture card via AIPlaysAll werkt alleen met OBS op deze computer.",
+ "The game: the capture card through AIPlaysAll (%1). Its sound: add the card's audio device in OBS (Audio Input Capture).": "Het spel: de capture card via AIPlaysAll (%1). Het geluid: voeg in OBS het audioapparaat van de kaart toe (Audioinvoer Opname).",
+ "OBS did not add the game: %1": "OBS heeft het spel niet toegevoegd: %1",
+ "<b>Capture card through AIPlaysAll:</b><br>Windows gives a capture card to one program at a time. With this on, AIPlaysAll keeps the card and Prepare everything shows its picture in OBS (a Browser source), so both have the game. Off: OBS opens the card itself, and AIPlaysAll has no picture while OBS has it.": "<b>Capture card via AIPlaysAll:</b><br>Windows geeft een capture card aan één programma tegelijk. Staat dit aan, dan houdt AIPlaysAll de kaart en zet Prepare everything het beeld ervan in OBS (een Browser-bron), zodat ze allebei het spel hebben. Uit: OBS opent de kaart zelf, en AIPlaysAll heeft geen beeld zolang OBS hem heeft.",
+ "<b>Quality of the game for OBS:</b><br>The pictures are made for OBS only while it looks. Higher costs more of the processor.": "<b>Kwaliteit van het spel voor OBS:</b><br>De beelden worden alleen voor OBS gemaakt terwijl het kijkt. Hoger kost meer van de processor.",
+ "720p, 30 fps (light)": "720p, 30 fps (licht)",
+ "1080p, 30 fps": "1080p, 30 fps",
+ "1080p, 60 fps (heavy)": "1080p, 60 fps (zwaar)"
+}

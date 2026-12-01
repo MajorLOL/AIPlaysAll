@@ -61,6 +61,7 @@
 #include "Common/Cpp/Options/SimpleIntegerOption.h"
 #include "Common/Cpp/Options/StaticTextOption.h"
 #include "Common/Cpp/Options/StringOption.h"
+#include "AIPlaysAll_CardFeed.h"
 
 class QWidget;
 
@@ -113,6 +114,8 @@ public:
     StringOption SCENE_NAME;
     EnumDropdownOption<ScenePicture> SCENE_PICTURE;
     StringOption CAPTURE_DEVICE;
+    BooleanCheckBoxOption GAME_FROM_AIPLAYSALL;
+    EnumDropdownOption<CardFeed::Quality> GAME_QUALITY;
     BooleanCheckBoxOption SCENE_CHAT;
 };
 //  The one of the program, read from its file at the first call.
@@ -250,6 +253,11 @@ private:
     void prepare_capture_device(const std::shared_ptr<PrepareJob>& job, bool created);
     void prepare_capture_use(const std::shared_ptr<PrepareJob>& job, const QString& input, const QString& device);
     void prepare_phone(const std::shared_ptr<PrepareJob>& job);
+    //  The capture card through AIPlaysAll (AIPlaysAll_CardFeed): OBS's own
+    //  sources of that card let it go, the page of AIPlaysAll shows it.
+    void prepare_card_feed(const std::shared_ptr<PrepareJob>& job);
+    void prepare_card_feed_release(const std::shared_ptr<PrepareJob>& job, std::shared_ptr<QStringList> inputs, int index);
+    void prepare_card_feed_source(const std::shared_ptr<PrepareJob>& job);
     void prepare_overlay(const std::shared_ptr<PrepareJob>& job);
     void prepare_chat(const std::shared_ptr<PrepareJob>& job);
     void prepare_finish(const std::shared_ptr<PrepareJob>& job);
