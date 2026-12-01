@@ -24,16 +24,7 @@ public:
     virtual void load_json(const JsonValue& json) override;
 };
 
-//  The color of the ClaudeGG themes: that of a starter.
-class StarterColorOption : public EnumDropdownOption<ClaudeGG::Starter>{
-public:
-    StarterColorOption();
-
-    virtual bool set_value(size_t value) override;
-    virtual void load_json(const JsonValue& json) override;
-};
-
-//  Applies what the two options above are set to. The options apply a
+//  Applies what the option above is set to. The options apply a
 //  change themselves; this is for the start of the program, where settings
 //  that were never saved have nothing to load. Only on the main thread,
 //  once the QApplication exists.

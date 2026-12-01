@@ -11,9 +11,8 @@ namespace PokemonAutomation{
 
 namespace{
 
-//  What the two options are set to.
+//  What the option is set to.
 UiThemeMode current_mode = UiThemeMode::POCKET_NIGHT;
-ClaudeGG::Starter current_starter = ClaudeGG::Starter::BLUE;
 
 void apply(){
     //  Options can be made before the application is: the main window
@@ -21,7 +20,7 @@ void apply(){
     if (QCoreApplication::instance() == nullptr){
         return;
     }
-    ClaudeGG::apply_theme(current_mode, current_starter);
+    ClaudeGG::apply_theme(current_mode);
 }
 
 }
@@ -61,37 +60,6 @@ bool ThemeSelectorOption::set_value(size_t value){
 void ThemeSelectorOption::load_json(const JsonValue& json){
     IntegerEnumDropdownOption::load_json(json);
     current_mode = static_cast<UiThemeMode>(current_value());
-    apply();
-}
-
-
-
-StarterColorOption::StarterColorOption()
-    : EnumDropdownOption<ClaudeGG::Starter>(
-        "<b>Starter color:</b><br>"
-        "The color of the Night and Day themes: the blue of the logo, or your starter.",
-        {
-            {ClaudeGG::Starter::BLUE,    "blue",     "Blue"},
-            {ClaudeGG::Starter::FIRE,    "fire",     "Fire"},
-            {ClaudeGG::Starter::WATER,   "water",    "Water"},
-            {ClaudeGG::Starter::GRASS,   "grass",    "Grass"},
-        },
-        LockMode::LOCK_WHILE_RUNNING,
-        ClaudeGG::Starter::BLUE
-    )
-{}
-
-bool StarterColorOption::set_value(size_t value){
-    if (!IntegerEnumDropdownOption::set_value(value)){
-        return false;
-    }
-    current_starter = static_cast<ClaudeGG::Starter>(value);
-    apply();
-    return true;
-}
-void StarterColorOption::load_json(const JsonValue& json){
-    IntegerEnumDropdownOption::load_json(json);
-    current_starter = static_cast<ClaudeGG::Starter>(current_value());
     apply();
 }
 

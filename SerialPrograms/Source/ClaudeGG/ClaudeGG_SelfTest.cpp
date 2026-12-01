@@ -245,12 +245,9 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
     //  (The window is not on the screen in this test: it can have any size.)
     const int PICTURE_WIDTH = 1600;
     const int PICTURE_HEIGHT = 900;
-    auto set_look = [&](UiThemeMode mode, Starter starter){
-        logger.log(
-            "UI test: theme " + std::to_string((int)mode) + " in starter color " + std::to_string((int)starter)
-        );
+    auto set_look = [&](UiThemeMode mode){
+        logger.log("UI test: theme " + std::to_string((int)mode));
         GlobalSettings::instance().THEME->set(mode);
-        GlobalSettings::instance().STARTER_COLOR->set(starter);
         let_run(300);
     };
     const std::string GAME = Pokemon::STRING_POKEMON + " FireRed and LeafGreen";
@@ -313,7 +310,7 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
 
     //  Night in the blue of the logo, the look of a new installation: every
     //  page.
-    set_look(UiThemeMode::POCKET_NIGHT, Starter::BLUE);
+    set_look(UiThemeMode::POCKET_NIGHT);
     window.show_games();
     save(window, "night-blue-games");
     //  The setup ends with the choice of a game: it lists the games without
@@ -621,19 +618,14 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
         const char* games;
         const char* program;
         UiThemeMode mode;
-        Starter starter;
     };
     const Look LOOKS[] = {
-        {"night-fire-games",    "night-fire-program",       UiThemeMode::POCKET_NIGHT,  Starter::FIRE},
-        {"day-blue-games",      "day-blue-program",         UiThemeMode::POCKET_DAY,    Starter::BLUE},
-        {"day-water-games",     "day-water-program",        UiThemeMode::POCKET_DAY,    Starter::WATER},
-        {"night-grass-games",   "night-grass-program",      UiThemeMode::POCKET_NIGHT,  Starter::GRASS},
-        {"day-fire-games",      "day-fire-program",         UiThemeMode::POCKET_DAY,    Starter::FIRE},
-        {"classic-light-games", "classic-light-program",    UiThemeMode::DEFAULT_MODE,  Starter::FIRE},
-        {"classic-dark-games",  "classic-dark-program",     UiThemeMode::DARK_MODE,     Starter::FIRE},
+        {"day-blue-games",      "day-blue-program",         UiThemeMode::POCKET_DAY},
+        {"classic-light-games", "classic-light-program",    UiThemeMode::DEFAULT_MODE},
+        {"classic-dark-games",  "classic-dark-program",     UiThemeMode::DARK_MODE},
     };
     for (const Look& look : LOOKS){
-        set_look(look.mode, look.starter);
+        set_look(look.mode);
         window.show_games();
         save(window, look.games);
         open_program();
@@ -645,16 +637,15 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
     struct ListLook{
         const char* name;
         UiThemeMode mode;
-        Starter starter;
     };
     const ListLook LIST_LOOKS[] = {
-        {"classic-dark-lists",  UiThemeMode::DARK_MODE,     Starter::FIRE},
-        {"classic-light-lists", UiThemeMode::DEFAULT_MODE,  Starter::FIRE},
-        {"day-water-lists",     UiThemeMode::POCKET_DAY,    Starter::WATER},
-        {"night-blue-lists",    UiThemeMode::POCKET_NIGHT,  Starter::BLUE},
+        {"classic-dark-lists",  UiThemeMode::DARK_MODE},
+        {"classic-light-lists", UiThemeMode::DEFAULT_MODE},
+        {"day-blue-lists",      UiThemeMode::POCKET_DAY},
+        {"night-blue-lists",    UiThemeMode::POCKET_NIGHT},
     };
     for (const ListLook& look : LIST_LOOKS){
-        set_look(look.mode, look.starter);
+        set_look(look.mode);
         open_program();
         let_run(500);
         save_lists(look.name);
@@ -662,7 +653,7 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
 
     //  An experimental program: its tag in the list, the note in its
     //  header, its options.
-    set_look(UiThemeMode::POCKET_NIGHT, Starter::BLUE);
+    set_look(UiThemeMode::POCKET_NIGHT);
     open_named("Level Trainer");
     let_run(500);
     save(window, "night-blue-level-trainer");
@@ -1389,9 +1380,9 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
         panel.show_page(Assistant::Panel::Page::SETTINGS);
         save(window, "night-blue-claude-settings");
         panel.show_start_page();
-        set_look(UiThemeMode::POCKET_DAY, Starter::WATER);
-        save(window, "day-water-claude");
-        set_look(UiThemeMode::POCKET_NIGHT, Starter::BLUE);
+        set_look(UiThemeMode::POCKET_DAY);
+        save(window, "day-blue-claude");
+        set_look(UiThemeMode::POCKET_NIGHT);
 
         //  The made-up connection ends with this block: back to the
         //  network, with the files still in the test's folder and without
@@ -1903,7 +1894,7 @@ int check_text_colors(Logger& logger){
     const UiThemeMode before = CURRENT_THEME;
 
     //  Night: blue does not read on it.
-    apply_theme(UiThemeMode::POCKET_NIGHT, Starter::FIRE);
+    apply_theme(UiThemeMode::POCKET_NIGHT);
     show_all();
     check(readable(blue.text()) && readable(orange.text()) && readable(red.text()) && readable(twice.text()), "at night every color of a text reads on the background");
     check(blue.text() != BLUE, "at night blue is lightened");
@@ -1916,7 +1907,7 @@ int check_text_colors(Logger& logger){
     check(colors_of(twice.text()).size() == 2, "both colors of a text are changed");
 
     //  Day: orange does not read on it.
-    apply_theme(UiThemeMode::POCKET_DAY, Starter::WATER);
+    apply_theme(UiThemeMode::POCKET_DAY);
     check(readable(blue.text()) && readable(orange.text()) && readable(red.text()) && readable(twice.text()), "by day every color reads, after the theme changed while the labels were open");
     check(orange.text() != ORANGE, "by day orange is darkened");
     check(blue.text() == BLUE, "by day blue is as written again: it reads already");
@@ -1928,7 +1919,7 @@ int check_text_colors(Logger& logger){
     check(readable(blue.text()) && without_colors(blue.text()) == without_colors(ORANGE), "a new text is changed as well");
 
     //  The classic themes: as written.
-    apply_theme(UiThemeMode::DEFAULT_MODE, Starter::FIRE);
+    apply_theme(UiThemeMode::DEFAULT_MODE);
     blue.setText(BLUE);
     show_all();
     check(
@@ -1936,7 +1927,7 @@ int check_text_colors(Logger& logger){
         "in the classic theme the texts are as the programs wrote them"
     );
 
-    apply_theme(before, Starter::BLUE);
+    apply_theme(before);
 
     logger.log(
         "Color test: " + std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",

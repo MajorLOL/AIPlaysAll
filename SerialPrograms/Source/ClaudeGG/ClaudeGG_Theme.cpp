@@ -58,38 +58,19 @@ double contrast_ratio(const QColor& a, const QColor& b){
 
 
 
-ThemeColors make_theme_colors(bool dark, Starter starter){
+ThemeColors make_theme_colors(bool dark){
     ThemeColors colors;
     colors.dark = dark;
 
-    //  The starter: the shell at night and by day, and the color of what is
-    //  pressed and selected at night (by day that is the shell's color).
-    QColor night_shell;
-    QColor night_accent;
-    QColor day_shell;
-    switch (starter){
-    case Starter::FIRE:
-        night_shell  = QColor(0x6c, 0x2b, 0x1e);
-        night_accent = QColor(0xff, 0x8f, 0x61);
-        day_shell    = QColor(0xb0, 0x3f, 0x27);
-        break;
-    case Starter::WATER:
-        night_shell  = QColor(0x1d, 0x3f, 0x6c);
-        night_accent = QColor(0x6a, 0xb8, 0xff);
-        day_shell    = QColor(0x21, 0x5a, 0xa0);
-        break;
-    case Starter::GRASS:
-        night_shell  = QColor(0x21, 0x52, 0x3a);
-        night_accent = QColor(0x78, 0xd8, 0x8e);
-        day_shell    = QColor(0x27, 0x72, 0x45);
-        break;
-    case Starter::BLUE:
-        //  The keys of the logo are 0x4c8dff (LOGO_BLUE in ClaudeGG_Logo.h).
-        night_shell  = QColor(0x17, 0x2b, 0x55);
-        night_accent = QColor(0x4c, 0x8d, 0xff);
-        day_shell    = QColor(0x24, 0x5c, 0xc4);
-        break;
-    }
+    //  The shell (the buttons along the top, the screens of the shell) in a
+    //  quiet gray, near the panels of the main window (ClaudeGG_Setup.cpp).
+    //  The blue of the logo (0x4c8dff, LOGO_BLUE in ClaudeGG_Logo.h) is only
+    //  for what is pressed and selected; by day a darker blue of it, so that
+    //  it reads on white.
+    const QColor night_shell(0x1f, 0x21, 0x26);
+    const QColor night_accent(0x4c, 0x8d, 0xff);
+    const QColor day_shell(0x3a, 0x3e, 0x48);
+    const QColor day_accent(0x24, 0x5c, 0xc4);
 
     const QColor white(0xff, 0xff, 0xff);
     const QColor black(0x00, 0x00, 0x00);
@@ -100,7 +81,7 @@ ThemeColors make_theme_colors(bool dark, Starter starter){
         colors.shell_text   = mix_colors(white, night_shell, 0.05);
         colors.shell_muted  = mix_colors(colors.shell_text, night_shell, 0.30);
 
-        //  The grays of the screen, with a little of the starter in them.
+        //  The grays of the screen, a little toward the shell.
         const double TINT = 0.07;
         colors.screen       = mix_colors(QColor(0x1e, 0x20, 0x27), night_shell, TINT);
         colors.surface      = mix_colors(QColor(0x28, 0x2b, 0x34), night_shell, TINT);
@@ -134,8 +115,8 @@ ThemeColors make_theme_colors(bool dark, Starter starter){
         colors.muted        = QColor(0x58, 0x5e, 0x70);
         colors.disabled     = QColor(0x9a, 0x9f, 0xae);
 
-        colors.accent       = day_shell;
-        colors.accent_hover = mix_colors(day_shell, black, 0.14);
+        colors.accent       = day_accent;
+        colors.accent_hover = mix_colors(day_accent, black, 0.14);
         colors.accent_text  = white;
 
         colors.ok           = QColor(0x1f, 0x82, 0x45);
@@ -280,7 +261,7 @@ struct ThemeState{
     //  A ClaudeGG theme changed them.
     bool changed = false;
 
-    ThemeColors colors = make_theme_colors(true, Starter::BLUE);
+    ThemeColors colors = make_theme_colors(true);
 
     bool font_loaded = false;
     QString font_family;
@@ -375,7 +356,7 @@ const ThemeColors& theme_colors(){
     return theme_state().colors;
 }
 
-void apply_theme(UiThemeMode mode, Starter starter){
+void apply_theme(UiThemeMode mode){
     QApplication* app = qobject_cast<QApplication*>(QCoreApplication::instance());
     if (app == nullptr){
         return;
@@ -391,7 +372,7 @@ void apply_theme(UiThemeMode mode, Starter starter){
 
     QString sheet;
     if (pocket){
-        state.colors = make_theme_colors(mode == UiThemeMode::POCKET_NIGHT, starter);
+        state.colors = make_theme_colors(mode == UiThemeMode::POCKET_NIGHT);
         state.changed = true;
         set_frame_scheme(state.colors.dark ? FrameScheme::DARK : FrameScheme::LIGHT);
         if (app->style()->objectName().compare("fusion", Qt::CaseInsensitive) != 0){
