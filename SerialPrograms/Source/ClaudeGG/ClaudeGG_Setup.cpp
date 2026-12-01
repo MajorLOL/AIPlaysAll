@@ -119,7 +119,9 @@ constexpr double DH = 1080.0;
 //  ClaudeGG_Logo.h). Until 30 November 2026 it was the orange of the Joy-Cons;
 //  the name stayed so that the many lines that use it did not change.
 const QColor ORANGE(0x4c, 0x8d, 0xff);
-const QColor YELLOW(255, 224, 102);         //  the chat bubble
+//  The chips (a board's serial, a file): a light blue with the blue of the
+//  logo. Until 1 December 2026 the yellow of the old logo's chat bubble.
+const QColor YELLOW(0xa9, 0xc8, 0xff);
 const QColor GREEN(120, 200, 130);          //  a controller that is connected
 const QColor PANEL(20, 20, 22);
 const QColor LIST_PANEL(12, 12, 13);
@@ -8908,7 +8910,7 @@ QPixmap phone_picture(){
     QPainterPath clip;
     clip.addRoundedRect(screen, 30, 30);
     p.setClipPath(clip);
-    const QColor apps[4] = {QColor(217, 119, 87), QColor(84, 184, 214), QColor(255, 224, 102), QColor(120, 200, 140)};
+    const QColor apps[4] = {ORANGE, QColor(84, 184, 214), QColor(255, 224, 102), QColor(120, 200, 140)};
     for (int row = 0; row < 5; row++){
         for (int column = 0; column < 4; column++){
             p.setBrush(with_alpha(apps[(row + column) % 4], 0.82));

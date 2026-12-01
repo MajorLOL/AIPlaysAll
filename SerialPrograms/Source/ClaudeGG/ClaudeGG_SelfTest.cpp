@@ -232,8 +232,8 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
         }
         //  A few small pictures, for the log of the build (see the workflow).
         const QString base = QString::fromLatin1(name);
-        if (base == "night-fire-about-update" || base == "night-fire-output-log" || base == "night-fire-settings-search" ||
-            base == "night-fire-panel-about" || base == "night-fire-panel-output" || base == "night-fire-panel-consoles"
+        if (base == "night-blue-about-update" || base == "night-blue-output-log" || base == "night-blue-settings-search" ||
+            base == "night-blue-panel-about" || base == "night-blue-panel-output" || base == "night-blue-panel-consoles"
         ){
             picture.scaledToWidth(960, Qt::SmoothTransformation).save(out + "/preview-" + base + ".jpg", "JPG", 72);
         }
@@ -311,11 +311,11 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
     window.resize(PICTURE_WIDTH, PICTURE_HEIGHT);
     let_run(500);
 
-    //  Night in the color of Fire (the look of a new installation until 30
-    //  November 2026; now that is Blue, below): every page.
-    set_look(UiThemeMode::POCKET_NIGHT, Starter::FIRE);
+    //  Night in the blue of the logo, the look of a new installation: every
+    //  page.
+    set_look(UiThemeMode::POCKET_NIGHT, Starter::BLUE);
     window.show_games();
-    save(window, "night-fire-games");
+    save(window, "night-blue-games");
     //  The setup ends with the choice of a game: it lists the games without
     //  a window, and the game it returns is shown as a click on its
     //  cartridge does.
@@ -555,20 +555,20 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
             failed++;
             logger.log("UI test: the game that the setup chose could not be shown", COLOR_RED);
         }
-        save(window, "night-fire-chosen-game");
+        save(window, "night-blue-chosen-game");
         window.show_games();
     }
     open_program();
-    save(window, "night-fire-program");
+    save(window, "night-blue-program");
     logger.log("UI test: opening the settings");
     window.show_settings();
-    save(window, "night-fire-settings");
+    save(window, "night-blue-settings");
     //  The search of the settings page: a picture with a word in it, and the
     //  checks.
     if (QLineEdit* search = window.findChild<QLineEdit*>("ppOptionsSearch")){
         search->setText("screen");
         let_run(100);
-        save(window, "night-fire-settings-search");
+        save(window, "night-blue-settings-search");
         search->clear();
         let_run(50);
     }
@@ -587,11 +587,11 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
         std::unique_ptr<QDialog> about = make_about(&window, window.about_info(), &transport);
         about->setAttribute(Qt::WA_DontShowOnScreen, true);
         about->show();
-        save(*about, "night-fire-about");
+        save(*about, "night-blue-about");
         if (QPushButton* update = about->findChild<QPushButton*>("ppAboutUpdateButton")){
             update->click();
             let_run(100);
-            save(*about, "night-fire-about-update");
+            save(*about, "night-blue-about-update");
         }
         about->close();
         about.reset();
@@ -602,11 +602,11 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
         if (!output.isVisible()){
             output.setAttribute(Qt::WA_DontShowOnScreen, true);
             output.show();
-            save(output, "night-fire-output-log");
+            save(output, "night-blue-output-log");
             output.hide();
             output.setAttribute(Qt::WA_DontShowOnScreen, false);
         }else{
-            save(output, "night-fire-output-log");
+            save(output, "night-blue-output-log");
         }
     }
 
@@ -624,7 +624,7 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
         Starter starter;
     };
     const Look LOOKS[] = {
-        {"night-blue-games",    "night-blue-program",       UiThemeMode::POCKET_NIGHT,  Starter::BLUE},
+        {"night-fire-games",    "night-fire-program",       UiThemeMode::POCKET_NIGHT,  Starter::FIRE},
         {"day-blue-games",      "day-blue-program",         UiThemeMode::POCKET_DAY,    Starter::BLUE},
         {"day-water-games",     "day-water-program",        UiThemeMode::POCKET_DAY,    Starter::WATER},
         {"night-grass-games",   "night-grass-program",      UiThemeMode::POCKET_NIGHT,  Starter::GRASS},
@@ -651,7 +651,7 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
         {"classic-dark-lists",  UiThemeMode::DARK_MODE,     Starter::FIRE},
         {"classic-light-lists", UiThemeMode::DEFAULT_MODE,  Starter::FIRE},
         {"day-water-lists",     UiThemeMode::POCKET_DAY,    Starter::WATER},
-        {"night-fire-lists",    UiThemeMode::POCKET_NIGHT,  Starter::FIRE},
+        {"night-blue-lists",    UiThemeMode::POCKET_NIGHT,  Starter::BLUE},
     };
     for (const ListLook& look : LIST_LOOKS){
         set_look(look.mode, look.starter);
@@ -662,16 +662,16 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
 
     //  An experimental program: its tag in the list, the note in its
     //  header, its options.
-    set_look(UiThemeMode::POCKET_NIGHT, Starter::FIRE);
+    set_look(UiThemeMode::POCKET_NIGHT, Starter::BLUE);
     open_named("Level Trainer");
     let_run(500);
-    save(window, "night-fire-level-trainer");
+    save(window, "night-blue-level-trainer");
     open_named("Box Namer");
     let_run(500);
-    save(window, "night-fire-box-namer");
+    save(window, "night-blue-box-namer");
     open_named("Claude Plays");
     let_run(500);
-    save(window, "night-fire-claude-plays");
+    save(window, "night-blue-claude-plays");
     //  The Claude Plays of every other list, here of "Other Games".
     logger.log(std::string("UI test: opening ") + ClaudePlays::OTHER_GAMES_LIST + ", Claude Plays");
     if (!window.open_program(ClaudePlays::OTHER_GAMES_LIST, "Claude Plays")){
@@ -679,7 +679,7 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
         logger.log(std::string("UI test: could not open ") + ClaudePlays::OTHER_GAMES_LIST + ", Claude Plays", COLOR_RED);
     }
     let_run(500);
-    save(window, "night-fire-claude-plays-any-game");
+    save(window, "night-blue-claude-plays-any-game");
 
     //  Claude: its panel next to a program. The test answers for Claude
     //  and for GitHub itself (Assistant/Assistant_SelfTest.h): the build
@@ -694,7 +694,7 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
         window.remake_assistant(backend.make_transport(), (folder + "/").toStdString());
         open_program();
         window.show_assistant(true);
-        save(window, "night-fire-claude-connect");
+        save(window, "night-blue-claude-connect");
 
         Assistant::Service& service = window.assistant();
         Assistant::Panel& panel = window.assistant_panel();
@@ -702,7 +702,7 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
         service.secrets().set(Assistant::Secret::CLAUDE_API_KEY, "a-key-made-up-for-the-test", error);
         service.secrets().set(Assistant::Secret::GITHUB_TOKEN, "a-token-made-up-for-the-test", error);
         panel.show_start_page();
-        save(window, "night-fire-claude-empty");
+        save(window, "night-blue-claude-empty");
 
         //  The keys can be kept in memory only: the box is on the page of the
         //  first key and in the settings, and both follow the switch.
@@ -770,7 +770,7 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
         );
         panel.send("Why did the last run stop?");
         wait_until([&]{ return !service.agent().busy(); }, "the end of an answer");
-        save(window, "night-fire-claude-answer");
+        save(window, "night-blue-claude-answer");
 
         //  A change: made, and committed once the user says so.
         backend.claude_calls(
@@ -791,11 +791,11 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
         );
         panel.send("Make it ten losses.");
         if (wait_until([&]{ return find_button("Commit") != nullptr; }, "the question whether to commit")){
-            save(window, "night-fire-claude-commit-question");
+            save(window, "night-blue-claude-commit-question");
             find_button("Commit")->click();
         }
         wait_until([&]{ return !service.agent().busy(); }, "the end of the commit");
-        save(window, "night-fire-claude-committed");
+        save(window, "night-blue-claude-committed");
 
         const QString branch = "claude/league-loss-limit";
         const bool committed =
@@ -1387,11 +1387,11 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
         }
 
         panel.show_page(Assistant::Panel::Page::SETTINGS);
-        save(window, "night-fire-claude-settings");
+        save(window, "night-blue-claude-settings");
         panel.show_start_page();
         set_look(UiThemeMode::POCKET_DAY, Starter::WATER);
         save(window, "day-water-claude");
-        set_look(UiThemeMode::POCKET_NIGHT, Starter::FIRE);
+        set_look(UiThemeMode::POCKET_NIGHT, Starter::BLUE);
 
         //  The made-up connection ends with this block: back to the
         //  network, with the files still in the test's folder and without
@@ -1936,7 +1936,7 @@ int check_text_colors(Logger& logger){
         "in the classic theme the texts are as the programs wrote them"
     );
 
-    apply_theme(before, Starter::FIRE);
+    apply_theme(before, Starter::BLUE);
 
     logger.log(
         "Color test: " + std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
@@ -1979,10 +1979,10 @@ int check_window_panels(MainWindow& window, Logger& logger, const std::function<
         const char* picture;
     };
     const Case CASES[] = {
-        {MainWindow::WindowPanel::OUTPUT,   "Output",   "night-fire-panel-output"},
-        {MainWindow::WindowPanel::BUTTONS,  "Buttons",  "night-fire-panel-buttons"},
-        {MainWindow::WindowPanel::CONSOLES, "Consoles", "night-fire-panel-consoles"},
-        {MainWindow::WindowPanel::ABOUT,    "About",    "night-fire-panel-about"},
+        {MainWindow::WindowPanel::OUTPUT,   "Output",   "night-blue-panel-output"},
+        {MainWindow::WindowPanel::BUTTONS,  "Buttons",  "night-blue-panel-buttons"},
+        {MainWindow::WindowPanel::CONSOLES, "Consoles", "night-blue-panel-consoles"},
+        {MainWindow::WindowPanel::ABOUT,    "About",    "night-blue-panel-about"},
     };
     for (const Case& one : CASES){
         const std::string name = one.title;
