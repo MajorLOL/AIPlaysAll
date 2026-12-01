@@ -139,7 +139,7 @@ public:
         : m_who(std::move(who))
     {}
     void allow(int lines){
-        m_budget = lines;
+        m_budget = lines < m_total ? lines : m_total;
     }
     virtual bool nativeEventFilter(const QByteArray& type, void* message, qintptr*) override{
         if (m_budget <= 0 || type != "windows_generic_MSG"){
@@ -157,6 +157,7 @@ public:
         default: return false;
         }
         m_budget--;
+        m_total--;
         wchar_t kind[64] = {0};
         GetClassNameW(msg->hwnd, kind, 63);
         global_logger_tagged().log(
@@ -175,6 +176,9 @@ public:
 private:
     std::string m_who;
     int m_budget = 0;
+    //  Lines for the whole run: enough for the first clicks after the start, where typing broke before
+    //  (v0.2.0.79-87), without a dozen lines in the log for every click and key after that.
+    int m_total = 60;
 };
 KeyLog* g_key_log = nullptr;
 
@@ -733,10 +737,11 @@ public:
         , m_window(window)
     {}
     virtual bool eventFilter(QObject* object, QEvent* event) override{
-        if (event->type() == QEvent::KeyPress && m_keys > 0 && object->isWidgetType()){
+        if (event->type() == QEvent::KeyPress && m_keys > 0 && m_key_lines > 0 && object->isWidgetType()){
             //  Where Qt sends a key, a few after each click (v0.2.0.87: nothing could be typed in the search of the
             //  programs or in the goal of Claude Plays, and the log said nothing about the keys).
             m_keys--;
+            m_key_lines--;
             const QKeyEvent* key = static_cast<const QKeyEvent*>(event);
             global_logger_tagged().log(
                 QString("Keyboard (installation, Qt): key 0x%1 to %2, focus widget %3")
@@ -786,6 +791,7 @@ private:
 private:
     QPointer<QWidget> m_window;
     int m_keys = 0;
+    int m_key_lines = 30;   //  For the whole run, like the clicks.
     int m_clicks = 0;
 };
 

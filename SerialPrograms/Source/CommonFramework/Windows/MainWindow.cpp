@@ -1086,7 +1086,9 @@ void MainWindow::make_app_view(bool test){
             using Look = ClaudeGG::StreamButtonState::Look;
             const ClaudeGG::Obs::Status& status = ClaudeGG::Obs::obs().status();
             ClaudeGG::StreamButtonState out;
-            switch (status.state){
+            //  A new try on its own while OBS is closed: shown as before the try.
+            const State state = status.state == State::CONNECTING && status.quiet_retry ? State::NO_OBS : status.state;
+            switch (state){
             case State::LIVE:
                 out.look = Look::LIVE;
                 out.text = ClaudeGG::tr_ui("Live %1").arg(ClaudeGG::Obs::duration_text(status.live_ms));
