@@ -436,6 +436,11 @@ public:
     virtual QWidget* covered() const{
         return nullptr;
     }
+    //  The top bar has the button Output on this page: a program on its own
+    //  page, which has no log of its own.
+    virtual bool shows_output_button() const{
+        return false;
+    }
     //  A button, a row ... of the page was pressed.
     virtual void activate(Canvas& canvas, const QString& id) = 0;
     //  The same, pressed twice quickly (after activate() for the first
@@ -10702,6 +10707,10 @@ public:
     virtual QWidget* covered() const override{
         return m_holder.data();
     }
+    //  Not on the settings: they are no program, and have no log.
+    virtual bool shows_output_button() const override{
+        return !(m_game < 0 && m_title == "Settings");
+    }
 
     virtual void paint(Canvas& canvas, QPainter& painter, double t) override{
         const Intro in = intro_for(canvas);
@@ -10727,13 +10736,18 @@ public:
             x += 28;
         }
         const double right = std::min(1860.0, canvas.app_right_edge() - 20);
-        {
+        const bool busy = canvas.app_busy();
+        //  The settings are no program: "Ready" says nothing there. Only a
+        //  program that runs meanwhile (or stopped with an error) is shown.
+        const bool program = shows_output_button();
+        m_title_room = std::min(right, canvas.corner_left() - 24) - 24 - x;
+        if (program || busy || !canvas.app_error().isEmpty()){
             //  The state: ready, or the program that runs. Left of the square
-            //  button in the corner, which comes down to y 86.
+            //  button in the corner.
             const double right_head = std::min(right, canvas.corner_left() - 24);
-            //  Its bottom (y 101) above the frame of the program (y 102).
-            const double chip_cy = cy + 15;
-            const bool busy = canvas.app_busy();
+            //  On the line of the title (y 68), just below the top bar (its
+            //  buttons end at y 52): from y 52 to 88.
+            const double chip_cy = cy + 2;
             QString text = canvas.app_state_text().isEmpty() ? (busy ? T("Running") : T("Ready")) : canvas.app_state_text();
             ChipKind state_kind = busy ? ChipKind::ORANGE_FILL : ChipKind::RING;
             if (!busy && !canvas.app_error().isEmpty()){
@@ -13749,11 +13763,12 @@ void Canvas::paint_app_menu(QPainter& painter){
         {"app:consoles", "Consoles"},
         {"app:about", "About"},
     };
-    const bool on_games = m_page != nullptr && QString(m_page->name()) == "games";
-    //  The log has no button of its own up here: the name of the Output log
-    //  on the page with the programs opens it. Only a program on its own page
-    //  (no log on it) keeps the button.
-    const bool on_host = m_page != nullptr && QString(m_page->name()) == "host";
+    //  The same buttons on every page, in the same place: Games is there on
+    //  the games too (it does nothing there), so that the bar does not move
+    //  from one page to the next. The log has no button of its own up here:
+    //  the name of the Output log on the page with the programs opens it.
+    //  Only a program on its own page (no log on it) keeps the button.
+    const bool with_output = m_page != nullptr && m_page->shows_output_button();
     double edge = std::min(1880.0, app_right_edge() - 10);
     //  Left of the square button of the overview, when it is there.
     if (shows_overview_button()){
@@ -13762,10 +13777,7 @@ void Canvas::paint_app_menu(QPainter& painter){
     double right = edge;
     for (size_t c = sizeof(ENTRIES) / sizeof(ENTRIES[0]); c-- > 0;){
         const Entry& entry = ENTRIES[c];
-        if (on_games && QString(entry.id) == "app:games"){
-            continue;
-        }
-        if (!on_host && QString(entry.id) == "app:log"){
+        if (!with_output && QString(entry.id) == "app:log"){
             continue;
         }
         //  (In a window of its own the main window opens the guide of the
@@ -13986,6 +13998,9 @@ void Canvas::paint_stream_menu(QPainter& painter, double right){
 
 bool Canvas::app_activate(const QString& id){
     if (id == "app:games"){
+        if (m_page != nullptr && QString(m_page->name()) == "games"){
+            return true;
+        }
         if (m_hosting){
             if (m_app_busy){
                 return true;
@@ -14051,7 +14066,9 @@ bool Canvas::own_menu_activate(const QString& id){
         return false;
     }
     if (id == "app:games"){
-        go_games();
+        if (m_page == nullptr || QString(m_page->name()) != "games"){
+            go_games();
+        }
         return true;
     }
     if (id == "app:installations"){
@@ -15853,8 +15870,8 @@ int run_setup_test(QApplication& application, const QString& folder){
         mini.wait(2.5);
         checker.check(mini.page_name() == "games" && mini.has_hit("app:settings") && mini.hit_enabled("app:settings")
             && mini.has_hit("app:claude") && !mini.has_hit("app:log") && mini.has_hit("app:buttons")
-            && mini.has_hit("app:consoles") && mini.has_hit("app:about") && !mini.has_hit("app:games"),
-            "the games have the top bar of the main window (and no way to the games on the games)");
+            && mini.has_hit("app:consoles") && mini.has_hit("app:about") && mini.has_hit("app:games"),
+            "the games have the top bar of the main window (Games too, so that the bar does not move)");
         checker.check(mini.buttons_left() == DW, "nothing else is in the corner: the page uses the same room as in the main window");
         save_preview(mini, folder, "preview-own-window-top-bar");
         checker.check(mini.click("app:settings"), "'Settings' can be pressed");
@@ -17613,7 +17630,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         checker.check(window_screen.has_hit("app:settings") && window_screen.has_hit("app:claude")
             && window_screen.has_hit("app:buttons") && window_screen.has_hit("app:about"), "the buttons of the top bar are along the top");
         checker.check(!window_screen.has_hit("app:log"), "without Output: the log is on the page with the programs");
-        checker.check(!window_screen.has_hit("app:games"), "and the way to the games is not on the games");
+        checker.check(window_screen.has_hit("app:games"), "Games is there on the games too: the top bar does not move");
         checker.check(window_screen.has_hit("instances") && !window_screen.has_hit("app:installations"), "the way to the overview of the installations is the button with four squares in the corner (not in the top bar)");
         checker.check(!window_screen.has_hit("later"), "there is no 'Choose later' to leave with");
         save(window_screen, folder, "setup-60-window-games");
@@ -17857,6 +17874,8 @@ int run_setup_test(QApplication& application, const QString& folder){
             window_screen.wait(1.8);
             checker.check(ran && record.closed == closed && !content.isNull() && window_screen.hosting() && window_screen.page_name() == "host",
                 "the settings opened as a program on the page stops stay open (not an empty page)");
+            checker.check(!window_screen.has_hit("app:log") && window_screen.has_hit("app:games"),
+                "the settings have the same top bar as the games: no Output (they are no program)");
             window_screen.click("host-back");
             window_screen.wait(1.8);
         }

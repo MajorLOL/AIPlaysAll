@@ -11,7 +11,12 @@
 #include <mutex>
 #include <utility>
 #include <vector>
+#include <QAbstractScrollArea>
+#include <QAbstractSlider>
+#include <QAbstractSpinBox>
 #include <QApplication>
+#include <QComboBox>
+#include <QEvent>
 #include <QFile>
 #include <QFontDatabase>
 #include <QGuiApplication>
@@ -20,6 +25,7 @@
 #include <QStyleFactory>
 #include <QStyleHints>
 #include <QTextStream>
+#include <QWidget>
 #include "CommonFramework/Logging/Logger.h"
 #include "CommonFramework/Windows/DpiScaler.h"
 #include "AIPlaysAll_Language.h"
@@ -356,11 +362,111 @@ const ThemeColors& theme_colors(){
     return theme_state().colors;
 }
 
+
+namespace{
+
+
+//  The mouse wheel changes a choice (a drop-down list, a number box, a
+//  slider) only once that field has the focus: a click or Tab. Over a field
+//  without the focus, the wheel scrolls the page the field is on, so that
+//  scrolling through a page of settings does not change what the mouse
+//  happens to pass. For every window of the program, also Pokemon
+//  Automation's own.
+class WheelGuard : public QObject{
+public:
+    using QObject::QObject;
+
+    static bool is_field(const QWidget& widget){
+        if (qobject_cast<const QComboBox*>(&widget) != nullptr){
+            return true;
+        }
+        if (qobject_cast<const QAbstractSpinBox*>(&widget) != nullptr){
+            return true;
+        }
+        //  A scroll bar is a slider too, and it should scroll.
+        const QAbstractSlider* slider = qobject_cast<const QAbstractSlider*>(&widget);
+        return slider != nullptr && widget.inherits("QScrollBar") == false;
+    }
+
+    //  The field the widget is or is part of (the text box in a number box),
+    //  within its own window: a drop-down list that is open is a window of
+    //  its own, and scrolls as usual.
+    static QWidget* field_of(QWidget* widget){
+        while (widget != nullptr){
+            if (is_field(*widget)){
+                return widget;
+            }
+            if (widget->isWindow()){
+                return nullptr;
+            }
+            widget = widget->parentWidget();
+        }
+        return nullptr;
+    }
+
+    static void no_wheel_focus(QWidget& widget){
+        if (is_field(widget) && widget.focusPolicy() == Qt::WheelFocus){
+            widget.setFocusPolicy(Qt::StrongFocus);
+        }
+    }
+
+    bool eventFilter(QObject* object, QEvent* event) override{
+        if (event->type() == QEvent::Polish){
+            QWidget* widget = qobject_cast<QWidget*>(object);
+            if (widget != nullptr){
+                no_wheel_focus(*widget);
+            }
+            return false;
+        }
+        if (event->type() != QEvent::Wheel){
+            return false;
+        }
+        QWidget* field = field_of(qobject_cast<QWidget*>(object));
+        if (field == nullptr || !field->isEnabled()){
+            return false;
+        }
+        QWidget* focus = QApplication::focusWidget();
+        if (focus != nullptr && (focus == field || field->isAncestorOf(focus))){
+            return false;
+        }
+        //  To the page around the field.
+        for (QWidget* parent = field->parentWidget(); parent != nullptr; parent = parent->parentWidget()){
+            QAbstractScrollArea* area = qobject_cast<QAbstractScrollArea*>(parent);
+            if (area != nullptr){
+                QCoreApplication::sendEvent(area->viewport(), event);
+                return true;
+            }
+            if (parent->isWindow()){
+                break;
+            }
+        }
+        event->ignore();
+        return true;
+    }
+};
+
+void install_wheel_guard(QApplication& app){
+    static bool installed = false;
+    if (installed){
+        return;
+    }
+    installed = true;
+    app.installEventFilter(new WheelGuard(&app));
+    //  The widgets that were polished before the guard was there.
+    for (QWidget* widget : QApplication::allWidgets()){
+        WheelGuard::no_wheel_focus(*widget);
+    }
+}
+
+
+}
+
 void apply_theme(UiThemeMode mode){
     QApplication* app = qobject_cast<QApplication*>(QCoreApplication::instance());
     if (app == nullptr){
         return;
     }
+    install_wheel_guard(*app);
     ThemeState& state = theme_state();
     if (!state.captured){
         state.captured = true;
