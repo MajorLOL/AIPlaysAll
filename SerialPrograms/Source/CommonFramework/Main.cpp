@@ -58,6 +58,7 @@
 #include "ClaudeGG/ClaudeGG_Language.h"
 #include "ClaudeGG/ClaudeGG_MemoryWatch.h"
 #include "ClaudeGG/ClaudeGG_OldSettings.h"
+#include "ClaudeGG/ClaudeGG_Packages.h"
 #include "ClaudeGG/ClaudeGG_Setup.h"
 #include "ClaudeGG/ClaudeGG_SelfTest.h"
 #include "ClaudeGG/ClaudeGG_Updater.h"
@@ -131,6 +132,7 @@ int run_program(int argc, char *argv[]){
                 strcmp(argv[i], ClaudeGG::EMBED_TEST_OPTION) == 0 ||
                 strcmp(argv[i], ClaudeGG::EMBED_PROBE_OPTION) == 0 ||
                 strcmp(argv[i], ClaudeGG::MOBILE_TEST_OPTION) == 0 ||
+                strcmp(argv[i], ClaudeGG::PACKAGES_TEST_OPTION) == 0 ||
                 //  (Also while the program is open: it only looks.)
                 strcmp(argv[i], ClaudeGG::SELF_TEST_OPTION) == 0 ||
                 strcmp(argv[i], "--command-line-test-mode") == 0
@@ -250,6 +252,25 @@ int run_program(int argc, char *argv[]){
     if (!check_resource_folder(logger)){
         return 1;
     }
+
+    //  Pokemon Automation's files are not in the package: the program fetches
+    //  them from Pokemon Automation (ClaudeGG_Packages.h). The test of that
+    //  fetches all of them and checks each, without a window.
+    for (int i = 1; i < argc; i++){
+        if (strcmp(argv[i], ClaudeGG::PACKAGES_TEST_OPTION) == 0){
+            return ClaudeGG::run_packages_test(application, argc, argv);
+        }
+    }
+    //  Else they are fetched in the background while the intro and the setup
+    //  run; the program waits for them only where they are needed (below,
+    //  before the main window). Not for the tests and not for the overview of
+    //  the installations, which reads none of them.
+    if (!ClaudeGG::is_test_run() && !ClaudeGG::is_overview_process()){
+        ClaudeGG::start_packages_download(logger);
+    }
+    ScopeExit stop_packages([]{
+        ClaudeGG::stop_packages_download();
+    });
 
     //  An installation runs once: starting one that already runs shows the
     //  overview of the installations instead (where it can be opened, and a new
@@ -504,6 +525,15 @@ int run_program(int argc, char *argv[]){
         //  The intro and the setup: one screen. It stays up until the main
         //  window is shown (see below).
         ClaudeGG::show_start_screens(play_intro, ask_setup);
+    }
+
+    //  Pokemon Automation's files must be there before the panels and the
+    //  main window read them. Usually the download is done during the intro
+    //  and the setup; if not, a small window shows how far it is.
+    if (!ClaudeGG::wait_for_packages(true)){
+        logger.log("Pokemon Automation's files are missing and the user chose to close the program.", COLOR_ORANGE);
+        ClaudeGG::release_setup_curtain();
+        return 0;
     }
 
     //  Load the Switch framework settings now, not only when their panel is opened.

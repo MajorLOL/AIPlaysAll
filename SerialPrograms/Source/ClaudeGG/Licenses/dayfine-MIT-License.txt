@@ -1,6 +1,9 @@
 MIT License
 
-Copyright (c) 2026 dayfine
+Copyright (c) 2021 Alexander J. Yee (dayfine/Arduino-Source is a fork of Pokemon Automation
+under this license; the mGBA bridge, the mGBA controller and video source and
+the FRLG readers and RNG search come from it)
+Copyright (c) 2026 dayfine (Di Fan) (GamePilot, whose ideas are used)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
