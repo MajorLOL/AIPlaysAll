@@ -9,6 +9,7 @@
 
 #include <memory>
 #include <deque>
+#include <atomic>
 #include "Common/Cpp/EventRateTracker.h"
 #include "Common/Cpp/Concurrency/SpinLock.h"
 #include "Common/Cpp/Concurrency/Watchdog.h"
@@ -233,6 +234,10 @@ private:
     mutable SpinLock m_reset_lock;
     mutable SpinLock m_state_lock;
 //    bool m_shutting_down = false;
+
+    //  Watchdog timeouts in a row without a frame. Resets back off while it
+    //  grows (see on_watchdog_timeout()). Cleared by the next frame.
+    std::atomic<uint32_t> m_watchdog_misses{0};
 
     Logger& m_logger;
     VideoSourceOption& m_option;

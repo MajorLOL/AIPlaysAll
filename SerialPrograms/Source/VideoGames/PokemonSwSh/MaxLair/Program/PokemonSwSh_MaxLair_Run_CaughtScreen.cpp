@@ -76,9 +76,17 @@ StateMachineAction process_entrance(
 
         switch (ret){
         case 0:
-        case 1:
             stream.log("Detected entrance.");
             return StateMachineAction::KEEP_GOING;
+        case 1:
+            //  Already out in the overworld (the dialogs after the adventure
+            //  were all pressed away). The state machine looks for the
+            //  entrance screen and nothing else matches the overworld, so
+            //  KEEP_GOING here waited 5 minutes for "Program hang" and a
+            //  reset of the game. The adventure is over: end it like the
+            //  entrance state does once it reaches the overworld.
+            stream.log("Detected overworld. The adventure is over.");
+            return StateMachineAction::DONE_WITH_ADVENTURE;
         case 2:
             stream.log("Detected prompt.");
             pbf_press_button(context, BUTTON_A, 80ms, 320ms);
