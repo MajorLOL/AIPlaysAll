@@ -664,7 +664,9 @@ void Connection::connect_now(){
     m_close_code = 0;
     m_stuck.start(LOGIN_WAIT_MS);
     if (m_status.state != State::OPENING_OBS){
+        const bool quiet = m_status.state == State::NO_OBS;
         set_state(State::CONNECTING);
+        m_status.quiet_retry = quiet;
     }
     std::string host = obs_settings().HOST;
     if (host.empty()){
@@ -1063,6 +1065,7 @@ void Connection::poll(){
 
 void Connection::set_state(State state){
     m_status.state = state;
+    m_status.quiet_retry = false;
 }
 
 bool Connection::open_obs(){

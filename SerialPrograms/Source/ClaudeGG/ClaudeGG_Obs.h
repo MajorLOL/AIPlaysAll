@@ -157,6 +157,10 @@ struct Status{
     //  Live, OBS looks at the phone (ClaudeGG_PhoneFeed), and its picture is
     //  gone: the top bar says so (the page in OBS says it over the picture).
     bool phone_lost = false;
+    //  Connecting again on its own, every few seconds, after OBS did not
+    //  answer: the top bar keeps saying "Start stream" instead of flipping to
+    //  "Connecting to OBS..." and back while OBS is closed.
+    bool quiet_retry = false;
 };
 
 //  "Live", "Starting...", for the top bar and the panel (translated).
