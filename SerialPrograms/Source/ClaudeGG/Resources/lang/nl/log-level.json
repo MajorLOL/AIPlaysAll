@@ -1,0 +1,10 @@
+{
+ "<b>Output Window log level:</b>": "<b>Logniveau van het uitvoervenster:</b>",
+ "Verbose: show every possible log line": "Alles: toon elke mogelijke logregel",
+ "Debug: show debug and other logs below": "Debug: toon debug en de niveaus hieronder",
+ "Info: (default) show info and other logs below": "Info: (standaard) toon info en de niveaus hieronder",
+ "Warning: show warning and other logs below": "Waarschuwing: toon waarschuwingen en de niveaus hieronder",
+ "Error: show error and critical logs": "Fout: toon fouten en kritieke regels",
+ "Critical: show only critical logs": "Kritiek: toon alleen kritieke regels",
+ "Log level:": "Logniveau:"
+}

@@ -1,0 +1,10 @@
+{
+ "<b>Output Window log level:</b>": "<b>Log-Stufe des Ausgabefensters:</b>",
+ "Verbose: show every possible log line": "Ausführlich: jede mögliche Log-Zeile zeigen",
+ "Debug: show debug and other logs below": "Debug: Debug und die Stufen darunter zeigen",
+ "Info: (default) show info and other logs below": "Info: (Standard) Info und die Stufen darunter zeigen",
+ "Warning: show warning and other logs below": "Warnung: Warnungen und die Stufen darunter zeigen",
+ "Error: show error and critical logs": "Fehler: Fehler und kritische Zeilen zeigen",
+ "Critical: show only critical logs": "Kritisch: nur kritische Zeilen zeigen",
+ "Log level:": "Log-Stufe:"
+}
