@@ -5,6 +5,7 @@
  */
 
 #include "CommonFramework/GlobalSettingsPanel.h"
+#include "CommonFramework/VideoPipeline/VideoPipelineOptions.h"
 #include "VideoFrameQt.h"
 #include "QFormatAggregator.h"
 #include "ClaudeGG/ClaudeGG_CaptureCards.h"
@@ -125,6 +126,29 @@ QCameraFormat build_format_set(
 
     if (GlobalSettings::instance().DUMP_VIDEO_FORMATS){
         logger.log("Video Formats:" + aggregator.m_format_dump_str);
+    }
+
+    //  ClaudeGG: "At most 60 fps from the capture card" (a less powerful
+    //  computer): of each resolution and format, the rates above 60 are left
+    //  out when there is one of 60 or less. Everything after this (the
+    //  default, a saved choice, the list under the video) then keeps to it.
+    if (GlobalSettings::instance().VIDEO_PIPELINE->MAX_60_FPS){
+        size_t removed = 0;
+        for (auto& res : aggregator.m_formats){
+            for (auto& format : res.second){
+                auto& rates = format.second;
+                if (rates.empty() || rates.rbegin()->first > 60){
+                    continue;       //  (none of 60 or less: kept as it is)
+                }
+                for (auto iter = rates.begin(); iter != rates.end() && iter->first > 60;){
+                    iter = rates.erase(iter);
+                    removed++;
+                }
+            }
+        }
+        if (removed > 0){
+            logger.log("Video: at most 60 fps (Settings, Video Pipeline): " + std::to_string(removed) + " faster formats left out.");
+        }
     }
 
 //    cout << "Chosen: " << resolution_map[Resolution(3840, 2160)]->maxFrameRate() << endl;
