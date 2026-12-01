@@ -1,0 +1,9 @@
+{
+ "@what": "Claude GG: the download of Pokémon Automation's files at the start (ClaudeGG_Packages.cpp).",
+ "Go on without them": "Continuar sin ellos",
+ "%1 of %2 MB, %3 of %4 files": "%1 de %2 MB, %3 de %4 archivos",
+ "Downloading the files of Pokémon Automation that its programs read the games with. This happens once.": "Descargando los archivos de Pokémon Automation con los que sus programas leen los juegos. Esto ocurre una sola vez.",
+ "The download of Pokémon Automation's files was stopped.": "La descarga de los archivos de Pokémon Automation se ha detenido.",
+ "%1 files of Pokémon Automation could not be downloaded.": "No se pudieron descargar %1 archivos de Pokémon Automation.",
+ "Without them, Pokémon Automation's programs cannot read the games. Check the internet connection and try again.": "Sin ellos, los programas de Pokémon Automation no pueden leer los juegos. Comprueba la conexión a Internet y vuelve a intentarlo."
+}

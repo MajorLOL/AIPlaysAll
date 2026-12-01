@@ -590,10 +590,10 @@ protected:
         p.setClipPath(clip);
         p.setPen(Qt::NoPen);
         QLinearGradient fill(x, 0, x + w, 0);
-        fill.setColorAt(0, QColor(232, 135, 91, 0));
-        fill.setColorAt(0.35, QColor(232, 135, 91));
-        fill.setColorAt(0.65, QColor(232, 135, 91));
-        fill.setColorAt(1, QColor(232, 135, 91, 0));
+        fill.setColorAt(0, QColor(76, 141, 255, 0));
+        fill.setColorAt(0.35, QColor(76, 141, 255));
+        fill.setColorAt(0.65, QColor(76, 141, 255));
+        fill.setColorAt(1, QColor(76, 141, 255, 0));
         p.setBrush(fill);
         p.drawRect(QRectF(x, track.top(), w, track.height()));
     }
@@ -639,19 +639,19 @@ public:
             "QWidget#pi-card-panel{background: transparent;}"
             "QScrollArea, QWidget#pi-card-manual{background: transparent; border: none;}"
             "QLineEdit[readOnly=\"true\"]{background: rgba(10,10,12,235); border-color: rgba(255,255,255,50); font-family: Consolas, 'Courier New', monospace;}"
-            "QPushButton#pi-card-manual-done{background: #E8875B; color: black; border-color: #E8875B; font-weight: 600;}"
+            "QPushButton#pi-card-manual-done{background: #4C8DFF; color: black; border-color: #4C8DFF; font-weight: 600;}"
             "QLabel, QCheckBox{color: white; background: transparent;}"
             //  Nearly opaque: the drawings of the background do not run through the text.
             "QLineEdit, QComboBox{background: rgba(24,24,28,235); color: white; border: 2px solid rgba(255,255,255,80);"
             " border-radius: 10px; padding: 2px 10px;}"
-            "QLineEdit:focus, QComboBox:focus{border-color: #E8875B;}"
-            "QComboBox QAbstractItemView{background: #1d1d1d; color: white; selection-background-color: #E8875B;}"
+            "QLineEdit:focus, QComboBox:focus{border-color: #4C8DFF;}"
+            "QComboBox QAbstractItemView{background: #1d1d1d; color: white; selection-background-color: #4C8DFF;}"
             "QPushButton{background: rgba(38,38,44,235); color: white; border: 2px solid rgba(255,255,255,90); border-radius: 10px; padding: 4px 16px;}"
             "QPushButton:disabled{color: rgba(255,255,255,90); border-color: rgba(255,255,255,40);}"
-            "QPushButton#pi-card-run{background: #E8875B; color: black; border-color: #E8875B; font-weight: 600;}"
-            "QPushButton#pi-card-run:disabled{background: rgba(232,135,91,90);}"
+            "QPushButton#pi-card-run{background: #4C8DFF; color: black; border-color: #4C8DFF; font-weight: 600;}"
+            "QPushButton#pi-card-run:disabled{background: rgba(76,141,255,90);}"
             "QProgressBar{background: rgba(24,24,28,235); border: 1px solid rgba(255,255,255,80); border-radius: 6px; color: white; text-align: center;}"
-            "QProgressBar::chunk{background: #E8875B; border-radius: 5px;}"
+            "QProgressBar::chunk{background: #4C8DFF; border-radius: 5px;}"
         ));
         QVBoxLayout* layout = new QVBoxLayout(this);
         layout->setContentsMargins(0, 0, 0, 0);

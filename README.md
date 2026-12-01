@@ -1,6 +1,6 @@
 # AIPlaysAll
 
-<img src="IconResource/claudegg-logo.png" width="420" alt="AIPlaysAll: a handheld Nintendo Switch with orange Joy-Cons and a chat bubble that says GG on its screen">
+<img src="IconResource/claudegg-logo.png" width="560" alt="AIPlaysAll: four blue direction keys around a round button with a play sign, and the name AIPlaysAll">
 
 Automatic controller input for every console, and for a phone. Run programs, record macros, let Claude play, or build and fix programs with Claude.
 
@@ -132,18 +132,18 @@ AIPlaysAll's own code is in [SerialPrograms/Source/ClaudeGG](SerialPrograms/Sour
 ## Licenses
 
 - The source code is under the MIT license: see [LICENSE](LICENSE). Pokémon Automation's code is Copyright (c) 2021 Alexander J. Yee; AIPlaysAll's own changes and additions are Copyright (c) 2026 MajorLOL, under the same license. Folders with a license of their own keep it: the Wii U bridge [WiiU/vanilla-bridge](WiiU/vanilla-bridge) is GPL-2.0, and the third-party code and files below keep their own licenses.
-- The builds bring along precompiled libraries and the resources of Pokémon Automation ([Packages](https://github.com/PokemonAutomation/Packages)), which that project gives for non-commercial use only. Use the builds for non-commercial purposes.
+- The builds bring along precompiled libraries (the table below). Pokémon Automation's resources ([Packages](https://github.com/PokemonAutomation/Packages)) are not in them; the program downloads them (see below).
 - The typeface of the name and the headings is Jersey 20 by Sarah Cadigan-Fried, under the [SIL Open Font License 1.1](SerialPrograms/Source/ClaudeGG/Resources/Jersey20-OFL.txt). The setup uses Newsreader and Fredoka, also under the SIL Open Font License 1.1: [Newsreader](SerialPrograms/Source/ClaudeGG/Resources/setup/Newsreader-OFL.txt), [Fredoka](SerialPrograms/Source/ClaudeGG/Resources/setup/Fredoka-OFL.txt).
-- The Windows builds also bring along [esptool](https://github.com/espressif/esptool) of Espressif Systems (GPL-2.0-or-later) in the folder `Tools/esptool`, as a separate program that the setup starts to flash the ESP32 boards; its license and where its source is are in the `Licenses` folder of the build. The firmware in the `Firmware` folder is Pokémon Automation's, for non-commercial use.
+- The Windows builds also bring along [esptool](https://github.com/espressif/esptool) of Espressif Systems (GPL-2.0-or-later) in the folder `Tools/esptool`, as a separate program that the setup starts to flash the ESP32 boards; its license and where its source is are in the `Licenses` folder of the build. Pokémon Automation's files (its repository [Packages](https://github.com/PokemonAutomation/Packages): the pictures and models its programs read the games with, and the firmware of the boards, which is for non-commercial use) are not in the builds: the program downloads them from Pokémon Automation's GitHub at its first start, at the commit the build lists, and checks each by its SHA-256.
 - The folder [Mobile](Mobile) is the repository pokemon-go-automation, under the MIT license (Copyright (c) 2026 MajorLOL: [Mobile/LICENSE](Mobile/LICENSE)). It uses models and data of [RegiBot](https://github.com/Juancavr6/RegiBot) and [PvPoke](https://github.com/pvpoke/pvpoke), both MIT: see [Mobile/NOTICE.md](Mobile/NOTICE.md). It is not part of the builds.
-- The Claude wordmark in the intro is Anthropic's: see the notice above. The names of the games belong to their owners and are used only to say which game a program is for.
+- The intro shows AIPlaysAll's own logo and name (Jersey 20), in the blue of the logo; it uses no logo of Anthropic. "Claude" is the name of Anthropic's AI, which the program talks to; AIPlaysAll is not made or endorsed by Anthropic (see the notice at the top). The names of the games belong to their owners and are used only to say which game a program is for.
 
 Dependencies, as in Pokémon Automation:
 
 | **Dependency** | **License** |
 | --- | --- |
 | Qt6 | LGPLv3 |
-| [QDarkStyleSheet](https://github.com/ColinDuquesnoy/QDarkStyleSheet) | MIT |
+| [QDarkStyleSheet](https://github.com/ColinDuquesnoy/QDarkStyleSheet) | MIT (code), CC BY 4.0 (its pictures: QDarkStyle (c) 2013-2019 Colin Duquesnoy, (c) 2019 Daniel Cosmo Pizetta) |
 | [Qt Wav Reader](https://code.qt.io/cgit/qt/qtmultimedia.git/tree/examples/multimedia/spectrum/app/wavfile.cpp?h=5.15) | BSD |
 | [nlohmann json](https://github.com/nlohmann/json) | MIT |
 | [D++](https://github.com/brainboxdotcc/DPP) (in the source; the Windows build leaves it out) | Apache 2.0 |
@@ -153,5 +153,9 @@ Dependencies, as in Pokémon Automation:
 | [ONNX](https://github.com/microsoft/onnxruntime) | MIT |
 | [sdbus-c++](https://github.com/Kistler-Group/sdbus-cpp) | LGPLv2.1 |
 | [SDL](https://github.com/libsdl-org/SDL) | zlib |
+| [miniz](https://github.com/richgel999/miniz) | MIT |
+| [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) (the OCR models of the Packages) | Apache 2.0 |
+
+The full text of each license goes with the builds, in the folder `Licenses` ([SerialPrograms/Source/ClaudeGG/Licenses](SerialPrograms/Source/ClaudeGG/Licenses)).
 
 A tiny part of Pokémon Automation is not open source: by its own README, "mostly related to telemetry and internal research experiments". That part is not in this repository, so a build of AIPlaysAll does not contain it.

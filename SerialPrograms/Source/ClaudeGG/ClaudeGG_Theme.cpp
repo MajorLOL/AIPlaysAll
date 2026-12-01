@@ -83,6 +83,12 @@ ThemeColors make_theme_colors(bool dark, Starter starter){
         night_accent = QColor(0x78, 0xd8, 0x8e);
         day_shell    = QColor(0x27, 0x72, 0x45);
         break;
+    case Starter::BLUE:
+        //  The keys of the logo are 0x4c8dff (LOGO_BLUE in ClaudeGG_Logo.h).
+        night_shell  = QColor(0x17, 0x2b, 0x55);
+        night_accent = QColor(0x4c, 0x8d, 0xff);
+        day_shell    = QColor(0x24, 0x5c, 0xc4);
+        break;
     }
 
     const QColor white(0xff, 0xff, 0xff);
@@ -274,7 +280,7 @@ struct ThemeState{
     //  A ClaudeGG theme changed them.
     bool changed = false;
 
-    ThemeColors colors = make_theme_colors(true, Starter::FIRE);
+    ThemeColors colors = make_theme_colors(true, Starter::BLUE);
 
     bool font_loaded = false;
     QString font_family;
