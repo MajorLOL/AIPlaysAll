@@ -1312,7 +1312,7 @@ int run_discord_self_check(QString& log){
         running.stats = "Encounters: 120\nShinies: 1";
         running.since = 1790000000;
         running.live = true;
-        running.channel = "ClaudeGGtv";
+        running.channel = "AIPlaysAll";
         running.pa_application = false;
         const QJsonObject b = presence_activity(running);
         check(b.value("details").toString() == "Pokemon FRLG: AutoStory" &&
@@ -1321,7 +1321,7 @@ int run_discord_self_check(QString& log){
         check(b.value("timestamps").toObject().value("start").toInteger() == 1790000000, "the time it started");
         check(b.value("assets").toObject().value("large_image").toString() == LOGO_URL, "AIPlaysAll's logo with an application of your own");
         const QJsonArray buttons = b.value("buttons").toArray();
-        check(buttons.size() == 2 && buttons[1].toObject().value("url").toString() == "https://www.twitch.tv/ClaudeGGtv",
+        check(buttons.size() == 2 && buttons[1].toObject().value("url").toString() == "https://www.twitch.tv/AIPlaysAll",
             "Watch on Twitch while live");
 
         running.stats_on = false;
