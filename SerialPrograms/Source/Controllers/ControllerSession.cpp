@@ -10,7 +10,9 @@
 //#include "ControllerTypeStrings.h"
 #include "Common/Cpp/ColoredText.h"
 #include "Controllers/PABotBase2/SerialPABotBase2_Descriptor.h"
+#ifdef QT_CORE_LIB
 #include "ClaudeGG/ClaudeGG_Firmware.h"
+#endif
 #include "ControllerSession.h"
 
 //#include <iostream>
@@ -48,8 +50,13 @@ ControllerSession::~ControllerSession(){
 //  AIPlaysAll: a program whose controller was never chosen (none, and no port
 //  in its saved settings, as on a new computer) takes the board that the
 //  setup page shows. Before, every new program started with no controller.
+//  (Only in the program with Qt: CoreLib, the core without Qt, has no setup page.)
 static std::shared_ptr<ControllerDescriptor> device_or_setup_board(Logger& logger, const ControllerOption& option){
     std::shared_ptr<ControllerDescriptor> descriptor = option.descriptor();
+#ifndef QT_CORE_LIB
+    (void)logger;
+    return descriptor;
+#else
     if (descriptor == nullptr || descriptor->interface_type != ControllerInterface::SerialPABotBase2){
         return descriptor;
     }
@@ -67,6 +74,7 @@ static std::shared_ptr<ControllerDescriptor> device_or_setup_board(Logger& logge
     }
     logger.log("Controller: none was chosen for this program, so it takes the board of the setup page: " + port, COLOR_BLUE);
     return std::make_shared<SerialPABotBase::SerialPABotBase2_Descriptor>(port);
+#endif
 }
 
 
