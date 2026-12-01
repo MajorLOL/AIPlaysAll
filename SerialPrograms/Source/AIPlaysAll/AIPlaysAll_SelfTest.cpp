@@ -7689,7 +7689,7 @@ int check_app_interface(const QString& out, Logger& logger){
     view->wait(2.5);
     check(view->page() == "games", "the window starts on the games");
     check(menu_there(), "the buttons of the top bar are along the top");
-    check(!view->has_button("app:games"), "no way to the games on the games");
+    check(view->has_button("app:games"), "Games is there on the games too: the top bar does not move");
     check(!view->has_button("app:log"), "and no Output in the top bar");
     check(!view->has_button("later"), "no 'Choose later': there is nothing to leave");
     check(has_content(save("games", true)), "the games are drawn");
@@ -7756,6 +7756,8 @@ int check_app_interface(const QString& out, Logger& logger){
     view->click("app:settings");
     view->wait(1.8);
     check(view->page() == "host" && view->hosting(), "the settings open in the window");
+    check(menu_there() && view->has_button("app:games") && !view->has_button("app:log"),
+        "with the same top bar as the games: no Output (they are no program)");
     check(has_content(save("settings", true)), "the settings are drawn");
 
     //  Back.
