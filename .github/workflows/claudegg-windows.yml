@@ -92,6 +92,15 @@ jobs:
           path: 'Arduino-Source'
           submodules: 'recursive'
 
+      #  Pokemon Automation's files exactly as they are in its repository, as
+      #  the program downloads them (raw.githubusercontent.com serves the
+      #  bytes of the repository): without this, git on Windows writes its
+      #  text files with CRLF, and their SHA-256 in the list of the package
+      #  would not be the one of the file that is downloaded.
+      - name: Keep the line endings of Packages
+        shell: bash
+        run: git config --global core.autocrlf false
+
       #  The resources, firmware and scripts (Pokemon Automation's Packages).
       - name: Checkout Packages
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
@@ -361,59 +370,73 @@ jobs:
           }
           New-Item -ItemType Directory -Path "package" | Out-Null
           Copy-Item -Recurse $out "package/AIPlaysAll"
-          #  The two big OCR models (165 MB of the 375 MB zip) go on the
-          #  release as files of their own, and the program downloads them
-          #  at their first use (download_resource_now, in DownloadThread.cpp;
-          #  the SHA-256 is checked). The list in the package says where they
-          #  are ("AIPlaysAll": true: Pokemon Automation's list online is not
-          #  asked). A build that is not published keeps them in the folder,
-          #  as its release does not exist.
-          New-Item -ItemType Directory -Force -Path "resources" | Out-Null
-          if ($env:PUBLISH -eq "true") {
-            $pkg = "package/AIPlaysAll"
-            $base = "https://github.com/${{ github.repository }}/releases/download/v$env:BUILD_NUMBER"
-            $listPath = "$pkg/Resources/ResourceDownloadList.json"
-            $list = Get-Content $listPath -Raw | ConvertFrom-Json
-            function Set-Resource($name, $zip, $decompressed) {
-              $entry = [ordered]@{
-                ResourceName      = $name
-                Version           = 1
-                CompressedBytes   = [int64](Get-Item $zip).Length
-                DecompressedBytes = [int64]$decompressed
-                URL               = "$base/$name.zip"
-                SHA256            = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
-                ClaudeGG          = $true
+          #  Pokemon Automation's files (its repository Packages: the pictures
+          #  and models its programs read the games with, the firmware of the
+          #  boards) are not passed on: that repository has no license that
+          #  allows it. The package lists them instead, in
+          #  Resources/PackagesManifest.json (the commit of Packages, and the
+          #  path, size and SHA-256 of each file), and the program downloads
+          #  them from Pokemon Automation's GitHub at its first start
+          #  (Source/ClaudeGG/ClaudeGG_Packages.h). A file that the build
+          #  changed is Claude GG's and stays in the package. The model that
+          #  reads Japanese and Chinese (85 MB) is fetched only when a program
+          #  needs it. The folder of the build ($out) keeps all of them: the
+          #  tests below run there.
+          $pkg = "package/AIPlaysAll"
+          $packagesRoot = (Resolve-Path "Arduino-Source/Packages").Path
+          $packagesCommit = (git -C Arduino-Source/Packages rev-parse HEAD).Trim()
+          $onDemand = @("Resources/PaddleOCR/chinese/rec.onnx")
+          $listed = @()
+          $kept = 0
+          foreach ($folder in "Resources", "Firmware") {
+            Get-ChildItem (Join-Path $packagesRoot $folder) -Recurse -File | Sort-Object FullName | ForEach-Object {
+              $rel = $_.FullName.Substring($packagesRoot.Length + 1).Replace('\', '/')
+              $inPackage = Join-Path $pkg $rel
+              if (-not (Test-Path -LiteralPath $inPackage)) { return }
+              $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLower()
+              if ((Get-FileHash -LiteralPath $inPackage -Algorithm SHA256).Hash.ToLower() -ne $hash) {
+                Write-Host "Changed by the build, stays in the package: $rel"
+                $script:kept++
+                return
               }
-              $script:list.ResourceList = @($script:list.ResourceList | Where-Object { $_.ResourceName -ne $name }) + [pscustomobject]$entry
-              Write-Host "$name at its first use: $($entry.CompressedBytes) bytes, $($entry.URL), SHA-256 $($entry.SHA256)"
-            }
-            #  The text detection: Pokemon Automation's zip as it is.
-            Copy-Item "Arduino-Source/Packages/DownloadedResources/PaddleOCRDetection.zip" "resources/PaddleOCRDetection.zip"
-            $detBytes = (Get-ChildItem "$pkg/DownloadedResources/PaddleOCRDetection" -File | Measure-Object Length -Sum).Sum
-            Set-Resource "PaddleOCRDetection" "resources/PaddleOCRDetection.zip" $detBytes
-            Remove-Item -Recurse -Force "$pkg/DownloadedResources/PaddleOCRDetection"
-            #  The reading of Japanese and Chinese; its dictionary stays.
-            $cj = Join-Path $env:RUNNER_TEMP "PaddleOCRChineseJapanese"
-            New-Item -ItemType Directory -Force -Path $cj | Out-Null
-            Move-Item "$pkg/Resources/PaddleOCR/chinese/rec.onnx" "$cj/rec.onnx"
-            '{ "version" : 1 }' | Out-File "$cj/version.json" -Encoding ascii
-            Compress-Archive -Path "$cj/*" -DestinationPath "resources/PaddleOCRChineseJapanese.zip"
-            $cjBytes = (Get-ChildItem $cj -File | Measure-Object Length -Sum).Sum
-            Set-Resource "PaddleOCRChineseJapanese" "resources/PaddleOCRChineseJapanese.zip" $cjBytes
-            $list | ConvertTo-Json -Depth 5 | Out-File $listPath -Encoding utf8NoBOM
-            Get-Content $listPath
-            #  The program reads these numbers as integers only: a number
-            #  written as 88030990.0 (what Measure-Object's sum gives) makes it
-            #  drop the whole list, and every program that needs a resource
-            #  stops at its start. So the list is read back and checked here.
-            foreach ($entry in (Get-Content $listPath -Raw | ConvertFrom-Json).ResourceList) {
-              foreach ($field in "Version", "CompressedBytes", "DecompressedBytes") {
-                if (-not ($entry.$field -is [int] -or $entry.$field -is [long])) {
-                  throw "In ResourceDownloadList.json, $field of $($entry.ResourceName) is not an integer: $($entry.$field)."
-                }
+              $script:listed += [ordered]@{
+                Path     = $rel
+                Size     = [int64]$_.Length
+                SHA256   = $hash
+                OnDemand = ($onDemand -contains $rel)
               }
+              Remove-Item -LiteralPath $inPackage
             }
           }
+          #  Pokemon Automation's scripts for its developers, which the
+          #  program does not use, and the OCR model that the program
+          #  downloads from Pokemon Automation itself, as its own program does
+          #  (Resources/ResourceDownloadList.json, which is in the list).
+          Remove-Item -Recurse -Force "$pkg/Scripts", "$pkg/DownloadedResources" -ErrorAction SilentlyContinue
+          #  Folders that are empty now.
+          Get-ChildItem $pkg -Recurse -Directory | Sort-Object { $_.FullName.Length } -Descending | Where-Object {
+            -not (Get-ChildItem -LiteralPath $_.FullName -Force)
+          } | ForEach-Object { Remove-Item -LiteralPath $_.FullName }
+          New-Item -ItemType Directory -Force -Path "$pkg/Resources" | Out-Null
+          $manifest = [ordered]@{
+            Commit = $packagesCommit
+            Source = "https://github.com/PokemonAutomation/Packages/tree/$packagesCommit"
+            Files  = $listed
+          }
+          $manifest | ConvertTo-Json -Depth 4 | Out-File "$pkg/Resources/PackagesManifest.json" -Encoding utf8NoBOM
+          $listedBytes = ($listed | ForEach-Object { $_.Size } | Measure-Object -Sum).Sum
+          $atStart = ($listed | Where-Object { -not $_.OnDemand } | ForEach-Object { $_.Size } | Measure-Object -Sum).Sum
+          Write-Host "Pokemon Automation's files: $($listed.Count) listed ($([math]::Round($listedBytes / 1MB)) MB, of which $([math]::Round($atStart / 1MB)) MB at the first start), $kept changed by the build and kept."
+          if ($listed.Count -lt 100) { throw "Only $($listed.Count) files of Pokemon Automation were listed: the checkout of Packages looks wrong." }
+          #  The list must read back with whole numbers (the program skips an entry it cannot read).
+          foreach ($entry in (Get-Content "$pkg/Resources/PackagesManifest.json" -Raw | ConvertFrom-Json).Files) {
+            if (-not ($entry.Size -is [int] -or $entry.Size -is [long])) {
+              throw "In PackagesManifest.json, the size of $($entry.Path) is not an integer: $($entry.Size)."
+            }
+          }
+          #  Nothing of the firmware itself is left (SOURCE.txt and SHA256SUMS.txt are the build's own).
+          $firmwareLeft = Get-ChildItem "$pkg/Firmware" -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in ".uf2", ".bin" }
+          if ($firmwareLeft) { throw "Firmware of Pokemon Automation is still in the package: $($firmwareLeft.Name -join ', ')." }
           Compress-Archive -Path "package/AIPlaysAll" -DestinationPath "AIPlaysAll-Windows.zip"
           Get-Item "AIPlaysAll-Windows.zip" | Format-List Name, Length
           #  What takes the room, so that a change in size can be traced.
@@ -1050,6 +1073,55 @@ jobs:
       #  so those are warnings or skipped; what has to hold is the rest (the
       #  folders, the list of the resources, the program's own checks) and that
       #  the report can be read. For now it only warns in the summary.
+      #  The zip as a user gets it: without Pokemon Automation's files. The
+      #  program downloads all of them from Pokemon Automation's GitHub at the
+      #  commit of its list (also the ones fetched at their first use) and
+      #  checks each against its SHA-256 (--packages-test, in
+      #  Source/ClaudeGG/ClaudeGG_Packages.h). Then what came down must be
+      #  what the folder of the build has. A failure stops the publication:
+      #  a build whose files cannot be fetched cannot read the games.
+      - name: Packages test
+        id: packages_test
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP "packages-test"
+          Remove-Item -Recurse -Force $root -ErrorAction SilentlyContinue
+          Expand-Archive -Path "AIPlaysAll-Windows.zip" -DestinationPath $root
+          $dir = Join-Path $root "AIPlaysAll"
+          if (-not (Test-Path "$dir/Resources/PackagesManifest.json")) { throw "The zip has no Resources/PackagesManifest.json." }
+          $before = (Get-ChildItem $dir -Recurse -File | Measure-Object Length -Sum).Sum
+          $report = Join-Path $env:RUNNER_TEMP "packages-test.txt"
+          $started = Get-Date
+          $process = Start-Process -FilePath "$dir/AIPlaysAll.exe" -WorkingDirectory $dir -ArgumentList "--packages-test", "`"$report`"" -PassThru
+          $handle = $process.Handle
+          if ($process.WaitForExit(600000)) {
+            $code = $process.ExitCode
+          } else {
+            $process.Kill()
+            $code = -1
+          }
+          Write-Host "The packages test: exit code $code, $([math]::Round(((Get-Date) - $started).TotalSeconds)) s."
+          if (Test-Path $report) { Get-Content $report | ForEach-Object { Write-Host $_ } } else { Write-Host "It wrote no report." }
+          $after = (Get-ChildItem $dir -Recurse -File | Measure-Object Length -Sum).Sum
+          Write-Host "The folder: $([math]::Round($before / 1MB)) MB unzipped, $([math]::Round($after / 1MB)) MB after the download."
+          if ($code -ne 0) { throw "The packages test FAILED (exit code $code): see the lines above." }
+          #  The same files as the folder of the build, byte for byte.
+          $out = (Resolve-Path "Arduino-Source/SerialPrograms/bin/RelWithDebInfo").Path
+          $list = (Get-Content "$dir/Resources/PackagesManifest.json" -Raw | ConvertFrom-Json).Files
+          $differ = 0
+          foreach ($entry in $list) {
+            $a = Join-Path $dir $entry.Path
+            $b = Join-Path $out $entry.Path
+            if (-not (Test-Path -LiteralPath $b)) { continue }
+            if ((Get-FileHash -LiteralPath $a -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $b -Algorithm SHA256).Hash) {
+              if ($differ -lt 10) { Write-Host "::error::Not the file of the build: $($entry.Path)" }
+              $differ++
+            }
+          }
+          if ($differ -gt 0) { throw "$differ downloaded files differ from the folder of the build." }
+          Write-Host "The packages test passed: $($list.Count) files of Pokemon Automation downloaded and the same as in the build."
+
       - name: Self test
         id: self_test
         continue-on-error: true
@@ -1267,18 +1339,19 @@ jobs:
           EMBEDDING: ${{ steps.embedding_test.outcome }}
           HOST: ${{ steps.host_test.outcome }}
           SELFTEST: ${{ steps.self_test.outcome }}
+          PACKAGES: ${{ steps.packages_test.outcome }}
           MOBILE: ${{ steps.mobile_test.outcome }}
           UPDATE: ${{ steps.update_test.outcome }}
           MODELS: ${{ steps.models.outcome }}
           POKEMON: ${{ steps.pokemon_tests.outcome }}
         run: |
-          for pair in "Intro test=$INTRO" "Tutorial film test=$TUTORIAL" "Language test=$LANGUAGE" "Setup test=$SETUP" "Installations test=$INSTALLATIONS" "Update test=$UPDATE" "Embedding test=$EMBEDDING" "Host test=$HOST" "Self test=$SELFTEST" "Mobile test=$MOBILE" "Models of the Pokemon GO bot=$MODELS" "Pokemon Automation's tests=$POKEMON"; do
+          for pair in "Intro test=$INTRO" "Tutorial film test=$TUTORIAL" "Language test=$LANGUAGE" "Setup test=$SETUP" "Installations test=$INSTALLATIONS" "Update test=$UPDATE" "Embedding test=$EMBEDDING" "Host test=$HOST" "Self test=$SELFTEST" "Packages test=$PACKAGES" "Mobile test=$MOBILE" "Models of the Pokemon GO bot=$MODELS" "Pokemon Automation's tests=$POKEMON"; do
             if [ "${pair#*=}" = "failure" ]; then
               echo "::warning::${pair%%=*} failed: see its step."
             fi
           done
-          if [ "$SETUP" = "failure" ] || [ "$INSTALLATIONS" = "failure" ] || [ "$EMBEDDING" = "failure" ] || [ "$UPDATE" = "failure" ] || [ "$HOST" = "failure" ] || [ "$MOBILE" = "failure" ] || [ "$POKEMON" = "failure" ]; then
-            echo "::error::The test of the setup, of the installations, of the embedding (typing in an installation), of the update, of the main window, of the phone or Pokemon Automation's tests failed: the build is not published."
+          if [ "$SETUP" = "failure" ] || [ "$PACKAGES" = "failure" ] || [ "$INSTALLATIONS" = "failure" ] || [ "$EMBEDDING" = "failure" ] || [ "$UPDATE" = "failure" ] || [ "$HOST" = "failure" ] || [ "$MOBILE" = "failure" ] || [ "$POKEMON" = "failure" ]; then
+            echo "::error::The test of the setup, of the download of Pokemon Automation's files, of the installations, of the embedding (typing in an installation), of the update, of the main window, of the phone or Pokemon Automation's tests failed: the build is not published."
             exit 1
           fi
 
@@ -1291,7 +1364,6 @@ jobs:
           path: |
             AIPlaysAll-Windows.zip
             ClaudeGG-Windows.zip
-            resources/*.zip
             ui-screenshots/*.png
             setup-screenshots/*.png
             embed-screenshots/*.png
@@ -1341,10 +1413,6 @@ jobs:
           fi
           mv "$LEGACY" ClaudeGG-Windows.zip
           ls -l ClaudeGG-Windows.zip
-          #  The OCR models that the program downloads at their first use.
-          mkdir -p resources
-          find artifact -path '*resources/*.zip' -exec mv {} resources/ \;
-          ls -l resources
 
       - name: Check the zip against its hash
         shell: bash
@@ -1401,14 +1469,14 @@ jobs:
             fi
             echo "## About this build"
             echo
-            echo "AIPlaysAll, a personal fork of Pokemon Automation's SerialPrograms. Unzip, then run AIPlaysAll.exe; a later build can be installed from the program itself (About, or the question at its start). The two OCR models (PaddleOCRDetection.zip, PaddleOCRChineseJapanese.zip) are downloaded by the program itself the first time a program needs them; download them by hand only if that fails (it says where to unpack them). This build passed its interface test: it started on the build machine, without settings, and took pictures of its own interface. For non-commercial use. Built from ${{ github.sha }}. The program is not signed with a certificate, so Windows may warn when you start it: compare the SHA-256 of the zip you downloaded with this one before you do. SHA-256 of AIPlaysAll-Windows.zip: $SHA256"
+            echo "AIPlaysAll, a personal fork of Pokemon Automation's SerialPrograms. Unzip, then run AIPlaysAll.exe; a later build can be installed from the program itself (About, or the question at its start). Pokemon Automation's files (the pictures and OCR models its programs read the games with, and the firmware of the boards) are not in the zip: the program downloads them from Pokemon Automation's GitHub at its first start (about 120 MB, once, while the intro and the setup run), and the model for Japanese and Chinese the first time a program needs it. This build passed its interface test: it started on the build machine, without settings, and took pictures of its own interface. For non-commercial use. Built from ${{ github.sha }}. The program is not signed with a certificate, so Windows may warn when you start it: compare the SHA-256 of the zip you downloaded with this one before you do. SHA-256 of AIPlaysAll-Windows.zip: $SHA256"
             echo
             echo "ClaudeGG-Windows.zip is the same build for the copies from before the rename (Claude GG): their update downloads it, and the program then has its new name AIPlaysAll.exe. Download AIPlaysAll-Windows.zip yourself. SHA-256 of ClaudeGG-Windows.zip: $SHA256_LEGACY"
           } > release-notes.md
           cat release-notes.md
           # Only the program itself goes on the release. The pictures of the
           # interface test stay in the workflow artifact, to look at there.
-          gh release create "$TAG" AIPlaysAll-Windows.zip ClaudeGG-Windows.zip resources/*.zip \
+          gh release create "$TAG" AIPlaysAll-Windows.zip ClaudeGG-Windows.zip \
             --repo "$REPO" \
             --target "${{ github.sha }}" \
             --prerelease \

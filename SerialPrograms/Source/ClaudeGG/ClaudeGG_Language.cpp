@@ -63,6 +63,7 @@
 #include "ClaudeGG_Language.h"
 #include "ClaudeGG_Mobile.h"
 #include "ClaudeGG_NetConsoles.h"
+#include "ClaudeGG_Packages.h"
 #include "ClaudeGG_Setup.h"
 
 namespace PokemonAutomation{
@@ -976,7 +977,15 @@ void run_and_keep(bool ask_language, bool ask_board, bool play_intro = false, co
         setup_log_tap().poll(after, out);
     };
     request.build = QString::fromStdString(PROGRAM_NAME + " " + PROGRAM_VERSION + ", build " + PROGRAM_BUILD);
-    request.make_options = g_options_maker;
+    //  The options of a program can show Pokemon Automation's pictures: they
+    //  wait for its files, which are downloaded in the background at the start
+    //  (ClaudeGG_Packages.h). Usually they are there long before.
+    if (g_options_maker){
+        request.make_options = [](QWidget* parent, int game, const QString& program){
+            wait_for_packages(false);
+            return g_options_maker(parent, game, program);
+        };
+    }
     //  The way back to the overview of the installations, in the corner.
     request.show_overview = []{
         show_instances_overview();

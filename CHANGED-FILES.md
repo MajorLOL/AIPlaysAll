@@ -1,6 +1,6 @@
 # AIPlaysAll: the files that differ from Pokémon Automation
 
-Every file that was added (A), changed (M) or removed (D) compared with Pokémon Automation's Arduino-Source at commit `743ac0d225d1d7a756d4b861e901c0fc4217eaee` ("run distortion augmentation on test UI (#1949)", `main` of 21 November 2026), the base of this code; as of build 102. 276 added, 125 changed, 0 removed, 401 in all. The reasons are in [CHANGES.md](CHANGES.md). The lines of each change: `git remote add upstream https://github.com/PokemonAutomation/Arduino-Source.git`, `git fetch upstream`, then `git diff 743ac0d225d1d7a756d4b861e901c0fc4217eaee HEAD`.
+Every file that was added (A), changed (M) or removed (D) compared with Pokémon Automation's Arduino-Source at commit `743ac0d225d1d7a756d4b861e901c0fc4217eaee` ("run distortion augmentation on test UI (#1949)", `main` of 21 November 2026), the base of this code; as of build 102. 278 added, 126 changed, 0 removed, 404 in all. The reasons are in [CHANGES.md](CHANGES.md). The lines of each change: `git remote add upstream https://github.com/PokemonAutomation/Arduino-Source.git`, `git fetch upstream`, then `git diff 743ac0d225d1d7a756d4b861e901c0fc4217eaee HEAD`.
 
 | Where | Added | Changed | Removed |
 |---|---|---|---|
@@ -11,17 +11,17 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 | `IconResource` | 3 | 6 | 0 |
 | `SerialPrograms (build files)` | 0 | 1 | 0 |
 | `SerialPrograms/Scripts` | 76 | 0 | 0 |
-| `SerialPrograms/Source/CommonFramework` | 2 | 43 | 0 |
+| `SerialPrograms/Source/CommonFramework` | 2 | 43 | 2 |
 | `SerialPrograms/Source/CommonTools` | 0 | 3 | 0 |
 | `SerialPrograms/Source/ComputerPrograms` | 0 | 2 | 0 |
 | `SerialPrograms/Source/Controllers` | 0 | 2 | 0 |
 | `SerialPrograms/Source/GameConsole` | 0 | 4 | 0 |
 | `SerialPrograms/Source/Integrations` | 0 | 2 | 0 |
-| `SerialPrograms/Source/ML` | 0 | 1 | 0 |
+| `SerialPrograms/Source/ML` | 0 | 2 | 0 |
 | `SerialPrograms/Source/NintendoSwitch` | 0 | 2 | 0 |
 | `SerialPrograms/Source/PanelLists.cpp` | 0 | 1 | 0 |
 | `SerialPrograms/Source/PanelLists.h` | 0 | 1 | 0 |
-| `SerialPrograms/Source/ClaudeGG` | 129 | 0 | 0 |
+| `SerialPrograms/Source/ClaudeGG` | 131 | 0 | 0 |
 | `SerialPrograms/Source/PokemonBDSP` | 0 | 2 | 0 |
 | `SerialPrograms/Source/Tests` | 0 | 1 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonFRLG` | 95 | 23 | 0 |
@@ -221,6 +221,8 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/UI/VideoSourceSelectorWidget.cpp`
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSession.cpp`
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSession.h`
+- D `SerialPrograms/Source/CommonFramework/Windows/ButtonDiagram.cpp`
+- D `SerialPrograms/Source/CommonFramework/Windows/ButtonDiagram.h`
 - M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp`
 - M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.h`
 
@@ -255,6 +257,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 
 ## `SerialPrograms/Source/ML`
 
+- M `SerialPrograms/Source/ML/Inference/ML_PaddleOCRPipeline.cpp`
 - M `SerialPrograms/Source/ML/Models/ML_ONNXRuntimeHelpers.cpp`
 
 ## `SerialPrograms/Source/NintendoSwitch`
@@ -319,6 +322,8 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/ClaudeGG/OTHERS.md`
 - A `SerialPrograms/Source/ClaudeGG/ClaudeGG_About.cpp`
 - A `SerialPrograms/Source/ClaudeGG/ClaudeGG_About.h`
+- A `SerialPrograms/Source/ClaudeGG/ClaudeGG_ButtonMap.cpp`
+- A `SerialPrograms/Source/ClaudeGG/ClaudeGG_ButtonMap.h`
 - A `SerialPrograms/Source/ClaudeGG/ClaudeGG_CaptureCards.cpp`
 - A `SerialPrograms/Source/ClaudeGG/ClaudeGG_CaptureCards.h`
 - A `SerialPrograms/Source/ClaudeGG/ClaudeGG_Checkup.cpp`
@@ -351,6 +356,8 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/ClaudeGG/ClaudeGG_TwitchStream.h`
 - A `SerialPrograms/Source/ClaudeGG/ClaudeGG_OldSettings.cpp`
 - A `SerialPrograms/Source/ClaudeGG/ClaudeGG_OldSettings.h`
+- A `SerialPrograms/Source/ClaudeGG/ClaudeGG_Packages.cpp`
+- A `SerialPrograms/Source/ClaudeGG/ClaudeGG_Packages.h`
 - A `SerialPrograms/Source/ClaudeGG/ClaudeGG_ProgramList.cpp`
 - A `SerialPrograms/Source/ClaudeGG/ClaudeGG_ProgramList.h`
 - A `SerialPrograms/Source/ClaudeGG/ClaudeGG_Scrub.cpp`

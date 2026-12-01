@@ -469,7 +469,7 @@ Panel::Panel(QWidget& parent, Service& service)
     m_run_line->setObjectName("ppAssistantRun");
     m_run_line->setWordWrap(true);
     m_run_line->setStyleSheet(
-        "QLabel#ppAssistantRun{background: rgba(217, 119, 87, 46); border-left: 3px solid #D97757; "
+        "QLabel#ppAssistantRun{background: rgba(76, 141, 255, 46); border-left: 3px solid #4C8DFF; "
         "padding: 6px 10px; margin: 0px 8px 4px 8px; font-weight: 600;}"
     );
     m_run_line->hide();

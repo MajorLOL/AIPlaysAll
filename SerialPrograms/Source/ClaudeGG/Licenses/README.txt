@@ -40,20 +40,44 @@ for non-commercial use only. Use the builds for non-commercial purposes.
 Libraries the builds use
 ------------------------
 
-  Qt 6                  LGPL version 3    https://www.qt.io/
+Each has its license text in this folder:
+
+  Qt 6                  LGPL version 3    Qt-LGPL-3.0.txt (with Qt-GPL-3.0.txt,
+                                          which the LGPL builds on)
+                        https://www.qt.io/
                         Used unmodified, as separate libraries (the Qt6*.dll
                         files next to the program), which can be replaced by
                         other builds of the same version of Qt. Its source:
                         https://download.qt.io/official_releases/qt/
-  QDarkStyleSheet       MIT               https://github.com/ColinDuquesnoy/QDarkStyleSheet
-  Qt Wav Reader         BSD               from the examples of Qt Multimedia
-  nlohmann json         MIT               https://github.com/nlohmann/json
+  QDarkStyleSheet       MIT (code),       QDarkStyleSheet-MIT-CC-BY-4.0.txt
+                        CC BY 4.0 (images)
+                        https://github.com/ColinDuquesnoy/QDarkStyleSheet
+                        The pictures of the dark style (arrows, check boxes and
+                        the like) are QDarkStyle (c) 2013-2019 Colin Duquesnoy
+                        and (c) 2019 Daniel Cosmo Pizetta, under the Creative
+                        Commons Attribution 4.0 International license
+                        (https://creativecommons.org/licenses/by/4.0/), with
+                        small changes by Pokemon Automation.
+  Qt Wav Reader         BSD               QtWavFile-BSD.txt (from the examples of Qt Multimedia)
+  nlohmann json         MIT               nlohmann-json-MIT.txt       https://github.com/nlohmann/json
   D++                   Apache 2.0        https://github.com/brainboxdotcc/DPP (in the source; not in the Windows build)
-  Tesseract             Apache 2.0        https://github.com/tesseract-ocr/tesseract
-  OpenCV                Apache 2.0        https://github.com/opencv/opencv
-  ONNX Runtime          MIT               https://github.com/microsoft/onnxruntime
-  SDL 3                 zlib              https://github.com/libsdl-org/SDL
-  miniz                 MIT               https://github.com/richgel999/miniz
+  Tesseract             Apache 2.0        Tesseract-Apache-2.0.txt    https://github.com/tesseract-ocr/tesseract
+                                          (the Windows library is built after
+                                          https://github.com/peirick/Tesseract-OCR_for_Windows, Apache 2.0)
+  OpenCV                Apache 2.0        OpenCV-Apache-2.0.txt       https://github.com/opencv/opencv
+  ONNX Runtime          MIT               ONNXRuntime-MIT.txt, ONNXRuntime-ThirdPartyNotices.txt
+                                          https://github.com/microsoft/onnxruntime
+  SDL 3                 zlib              SDL3-zlib.txt               https://github.com/libsdl-org/SDL
+  miniz                 MIT               miniz-MIT.txt               https://github.com/richgel999/miniz
+
+Models the builds bring along
+-----------------------------
+
+  PaddleOCR detection   Apache 2.0        PaddleOCR-Apache-2.0.txt    https://github.com/PaddlePaddle/PaddleOCR
+                        The text detection model in DownloadedResources/
+                        PaddleOCRDetection (and the recognition models the
+                        program downloads when a program needs them), as
+                        Pokemon Automation converted them for ONNX Runtime.
 
 The FRLG RNG target search (Source/VideoGames/PokemonFRLG/Programs/RngManipulation:
 PokemonFRLG_RngTargetSearch, PokemonFRLG_RngPlan, PokemonFRLG_RngPlanTracker and their

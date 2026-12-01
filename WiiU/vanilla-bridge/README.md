@@ -119,7 +119,7 @@ Kies in de setup de console **Nintendo Wii U** en vul in de instellingen **Wii U
 
 ## Licentie
 
-Deze brug linkt `libvanilla`, dat onder GPL-2.0 valt. Daarom valt dit programma ook onder GPL-2.0. AIPlaysAll zelf praat er alleen via sockets mee en blijft MIT.
+Deze brug linkt `libvanilla`, dat onder GPL-2.0 valt. Daarom valt dit programma ook onder GPL-2.0. AIPlaysAll zelf praat er alleen via sockets mee en blijft MIT. De volledige tekst van de GPL-2.0 staat in [COPYING](COPYING).
 
 ## Later
 

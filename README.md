@@ -1,6 +1,6 @@
 # AIPlaysAll
 
-<img src="IconResource/claudegg-logo.png" width="420" alt="AIPlaysAll: a handheld Nintendo Switch with orange Joy-Cons and a chat bubble that says GG on its screen">
+<img src="IconResource/claudegg-logo.png" width="560" alt="AIPlaysAll: four blue direction keys around a round button with a play sign, and the name AIPlaysAll">
 
 Automatic controller input for every console, and for a phone. Run programs, record macros, let Claude play, or build and fix programs with Claude.
 
@@ -27,7 +27,7 @@ AIPlaysAll is not made, endorsed or supported by Nintendo, Game Freak, Creatures
 | **Several installations** | Several consoles side by side, each in its own window and process, with its own settings, capture card and board. The button with four squares in the top right corner opens the overview, where an installation is closed ("Closing..." until it has ended) or removed. |
 | **Five languages** | English, Dutch, German, French and Spanish, and a file of your own. |
 | **Reaction time** | Where the time goes between a press and its picture on every route, and what AIPlaysAll does about it: [LATENCY.md](SerialPrograms/Source/ClaudeGG/LATENCY.md). Claude Plays measures the timing of a console first. |
-| **Twitch stream** (experimental) | A stream where the chat votes on a detour (`!detour <idea>`) from an auto play, Claude Plays carries it out for at most 10 minutes, then the auto play goes on. The top bar has **Start stream** (with the state of the stream, "Live 1:02:33") and the logos of OBS and Twitch, which open their settings, a tab **Steps** that shows what is still to do to connect (green when done), a tab **Debug** with a connection test and a **chat test** that reads the real chat for 10 minutes without a console (nothing is pressed). **Prepare everything** makes the whole scene in OBS in one click: the game (capture card or the phone on the Pi), the overlay and the chat; the phone's sound comes along, and the stream says so when the phone's picture is gone. How to set up OBS and Twitch: [docs/STREAMING.md](docs/STREAMING.md). Not tried on a real stream yet. |
+| **Twitch stream** (experimental) | A stream where the chat votes on a detour (`!detour <idea>`) from an auto play, Claude Plays carries it out for at most 10 minutes, then the auto play goes on. The top bar has **Start stream** (with the state of the stream, "Live 1:02:33") and the logos of OBS, Twitch and Discord, which open their settings, a tab **Steps** that shows what is still to do to connect (green when done), a tab **Debug** with a connection test and a **chat test** that reads the real chat for 10 minutes without a console (nothing is pressed). **Prepare everything** makes the whole scene in OBS in one click: the game (capture card or the phone on the Pi), the overlay and the chat; the phone's sound comes along, and the stream says so when the phone's picture is gone. How to set up OBS and Twitch: [docs/STREAMING.md](docs/STREAMING.md). Not tried on a real stream yet. |
 
 <img src="docs/images/consoles-panel.jpg" width="640" alt="The Consoles panel of AIPlaysAll: a table of the consoles with the board, the video, the reaction time and the status of each">
 
@@ -81,7 +81,7 @@ The Pokémon GO bot for a Raspberry Pi and an Android phone is part of this repo
 
 - **No Pi yet?** On the page of the Raspberry Pi in the setup, **Prepare an SD card** writes Raspberry Pi OS Lite to a card (with Raspberry Pi Imager), with the name, the password and the Wi-Fi you give. At its first start the Pi installs the agent itself, and AIPlaysAll fills in its address and token. (Experimental: writing a real card has not been tried yet.)
 - **Programs.** Auto play, spin, catch, gifts, the daily run, Team GO Rocket, the GO Pass rewards, GO Battle League, your Pokémon and teams, and one part of the bot at a time, with the live picture of the phone on the page.
-- **On stream.** The phone's picture and sound can go straight into OBS for a Twitch stream, without a capture card: see [docs/STREAMING.md](docs/STREAMING.md#the-phone-in-obs). The sound needs Android 11 or newer and agent 0.4.0, which the SD card's first start installs.
+- **On stream.** The phone's picture and sound can go straight into OBS for a Twitch stream, without a capture card: see [docs/STREAMING.md](docs/STREAMING.md#the-phone-in-obs). The sound needs Android 11 or newer and agent 0.4.0, which the SD card's first start installs; AIPlaysAll updates an older agent on the Pi itself.
 - **Who plays.** The bot was written in Python and runs on the Pi. More and more of it is ported to C++ and held to the Python bot's answers, so that AIPlaysAll plays it itself: GO Battle League, gifts, the bag, catching, Team GO Rocket, the GO Pass, the daily run and Auto play can already be played by AIPlaysAll. AIPlaysAll pauses when the phone or the Pi gets hot.
 
 Automating Pokémon GO is against Niantic's Terms of Service; use it at your own risk.
@@ -102,7 +102,7 @@ Automating Pokémon GO is against Niantic's Terms of Service; use it at your own
 | **Capture cards** (experimental, no card tried yet) | Every card Windows lists as a video input works. The program knows about 30 by name (Elgato HD60 X, HD60 S/S+, 4K X, Cam Link, the Pro cards; AVerMedia Live Gamer; Magewell; Razer Ripsaw; the cheap MS2130/MS2109 dongles; OBS Virtual Camera): the log and the self-test say whether it needs a driver and what is best for it, and a card that gives 4K at 30 and 1080p at 60 now gets 1080p at 60. The setup takes the card's sound from the audio input of the same USB device (on Windows), so an Elgato HD60 X is heard too. See [CAPTURE-CARDS.md](SerialPrograms/Source/ClaudeGG/CAPTURE-CARDS.md). |
 | **Video frames** | Pictures of the screen are made without Qt's `QVideoFrame::toImage()`, which on some computers grows the memory by up to 1.6 GB an hour. The video display (backend "Qt6: QQuickWidget") keeps at most one frame on its way and none while the window is hidden or minimized, and the log notes the memory every 10 minutes, with one red line and advice when the program keeps growing. |
 | **Builds** | Each build starts once on the build machine, as on a computer that never ran it, goes through its pages and saves a picture of each. A build that fails is not published. |
-| **Left out** | Pokémon Automation's check for a new version (it looks at their releases; AIPlaysAll updates from this repository instead), Discord Rich Presence by default, and the Discord bot and Social SDK in the Windows build. |
+| **Left out** | Pokémon Automation's check for a new version (it looks at their releases; AIPlaysAll updates from this repository instead), Discord Rich Presence by default (it is in the Discord panel now, off until you switch it on), and the Discord bot and Social SDK in the Windows build. |
 
 Everything that differs from Pokémon Automation, with the reason for each change and the faults of the original that were found and fixed: [CHANGES.md](CHANGES.md); every file that differs: [CHANGED-FILES.md](CHANGED-FILES.md). How to set this repository up on GitHub: [GITHUB-SETUP.md](GITHUB-SETUP.md). What is planned: [ROADMAP.md](ROADMAP.md).
 
@@ -132,18 +132,18 @@ AIPlaysAll's own code is in [SerialPrograms/Source/ClaudeGG](SerialPrograms/Sour
 ## Licenses
 
 - The source code is under the MIT license, like Pokémon Automation's: see [LICENSE](LICENSE) (Copyright (c) 2021 Alexander J. Yee). AIPlaysAll's own changes and additions are under the same license.
-- The builds bring along precompiled libraries and the resources of Pokémon Automation ([Packages](https://github.com/PokemonAutomation/Packages)), which that project gives for non-commercial use only. Use the builds for non-commercial purposes.
+- The builds bring along precompiled libraries (the table below). Pokémon Automation's resources ([Packages](https://github.com/PokemonAutomation/Packages)) are not in them; the program downloads them (see below).
 - The typeface of the name and the headings is Jersey 20 by Sarah Cadigan-Fried, under the [SIL Open Font License 1.1](SerialPrograms/Source/ClaudeGG/Resources/Jersey20-OFL.txt). The setup uses Newsreader and Fredoka, also under the SIL Open Font License 1.1: [Newsreader](SerialPrograms/Source/ClaudeGG/Resources/setup/Newsreader-OFL.txt), [Fredoka](SerialPrograms/Source/ClaudeGG/Resources/setup/Fredoka-OFL.txt).
-- The Windows builds also bring along [esptool](https://github.com/espressif/esptool) of Espressif Systems (GPL-2.0-or-later) in the folder `Tools/esptool`, as a separate program that the setup starts to flash the ESP32 boards; its license and where its source is are in the `Licenses` folder of the build. The firmware in the `Firmware` folder is Pokémon Automation's, for non-commercial use.
+- The Windows builds also bring along [esptool](https://github.com/espressif/esptool) of Espressif Systems (GPL-2.0-or-later) in the folder `Tools/esptool`, as a separate program that the setup starts to flash the ESP32 boards; its license and where its source is are in the `Licenses` folder of the build. Pokémon Automation's files (its repository [Packages](https://github.com/PokemonAutomation/Packages): the pictures and models its programs read the games with, and the firmware of the boards, which is for non-commercial use) are not in the builds: the program downloads them from Pokémon Automation's GitHub at its first start, at the commit the build lists, and checks each by its SHA-256.
 - The folder [Mobile](Mobile) is the repository pokemon-go-automation, under the MIT license (Copyright (c) 2026 MajorLOL: [Mobile/LICENSE](Mobile/LICENSE)). It uses models and data of [RegiBot](https://github.com/Juancavr6/RegiBot) and [PvPoke](https://github.com/pvpoke/pvpoke), both MIT: see [Mobile/NOTICE.md](Mobile/NOTICE.md). It is not part of the builds.
-- The Claude wordmark in the intro is Anthropic's: see the notice above. The names of the games belong to their owners and are used only to say which game a program is for.
+- The intro shows AIPlaysAll's own logo and name (Jersey 20), in the blue of the logo; it uses no logo of Anthropic. "Claude" is the name of Anthropic's AI, which the program talks to; AIPlaysAll is not made or endorsed by Anthropic (see the notice at the top). The names of the games belong to their owners and are used only to say which game a program is for.
 
 Dependencies, as in Pokémon Automation:
 
 | **Dependency** | **License** |
 | --- | --- |
 | Qt6 | LGPLv3 |
-| [QDarkStyleSheet](https://github.com/ColinDuquesnoy/QDarkStyleSheet) | MIT |
+| [QDarkStyleSheet](https://github.com/ColinDuquesnoy/QDarkStyleSheet) | MIT (code), CC BY 4.0 (its pictures: QDarkStyle (c) 2013-2019 Colin Duquesnoy, (c) 2019 Daniel Cosmo Pizetta) |
 | [Qt Wav Reader](https://code.qt.io/cgit/qt/qtmultimedia.git/tree/examples/multimedia/spectrum/app/wavfile.cpp?h=5.15) | BSD |
 | [nlohmann json](https://github.com/nlohmann/json) | MIT |
 | [D++](https://github.com/brainboxdotcc/DPP) (in the source; the Windows build leaves it out) | Apache 2.0 |
@@ -153,5 +153,9 @@ Dependencies, as in Pokémon Automation:
 | [ONNX](https://github.com/microsoft/onnxruntime) | MIT |
 | [sdbus-c++](https://github.com/Kistler-Group/sdbus-cpp) | LGPLv2.1 |
 | [SDL](https://github.com/libsdl-org/SDL) | zlib |
+| [miniz](https://github.com/richgel999/miniz) | MIT |
+| [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) (the OCR models of the Packages) | Apache 2.0 |
+
+The full text of each license goes with the builds, in the folder `Licenses` ([SerialPrograms/Source/ClaudeGG/Licenses](SerialPrograms/Source/ClaudeGG/Licenses)).
 
 A tiny part of Pokémon Automation is not open source: by its own README, "mostly related to telemetry and internal research experiments". That part is not in this repository, so a build of AIPlaysAll does not contain it.

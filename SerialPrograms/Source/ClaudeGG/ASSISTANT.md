@@ -169,7 +169,7 @@ A program that runs for hours can go on pressing buttons at a screen that is no 
 - checks that what the detectors of a game recognize ends the result, and only then;
 - checks the server that Claude Code plays through: the protocol (the handshake, the tools, a call with a picture, errors, batches, a call that takes time), the HTTP side (what is read from a socket, and what is refused: another host, a web page's origin, a missing or wrong token, another path or method), and the token and the file that tells how to connect; and plays a session of the game of the test through a real socket of this computer, with a client that is made up (the refusals first, then the handshake, a look as a JPEG, a press, a hold, done, and the port closed afterwards).
 
-It uses no key and sends nothing. The pictures `night-fire-claude-*.png` of a release show the panel and the pages of Claude Plays (of FireRed and LeafGreen, and of Other Games) as that build draws them.
+It uses no key and sends nothing. The pictures `night-blue-claude-*.png` of a release show the panel and the pages of Claude Plays (of FireRed and LeafGreen, and of Other Games) as that build draws them.
 
 ## For developers
 

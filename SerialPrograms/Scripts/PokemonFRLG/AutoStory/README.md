@@ -30,7 +30,8 @@ into once every walk is worked out tile by tile:
 | `engine.py` | The map model and the path search: collision, elevation, ledges, warps and map connections, people and how they move, trainer sight lines, wild-encounter tiles. Tiles a trainer can see, and grass, cost more, so routes go around them when they can. |
 | `frlg_data.py` | Reads the decompilation: map layouts, metatile behaviors, events, connections. |
 | `generate.py` | Builds the story for every starter and writes the header, `story.json` (everything, for inspection) and `STORY.md` (an overview per segment, optionally with every leg drawn on its maps). |
-| `render.py` | Draws the maps for those images (needs Pillow). |
+| `render.py` | Draws the maps for those images with the game's own graphics from your copy of the decompilation (needs Pillow). They are for checking by eye on your own computer: the graphics are Nintendo's and Game Freak's, so these pictures are not committed. |
+| `start_positions.py` | Writes `guide/START-POSITIONS.md` and its pictures. The pictures are a plan drawn from the game data (blocked, grass, water, ledges, doors, people as dots), not the game's graphics, so they can be in the repository. |
 | `gen_dex.py` | Writes `PokemonFRLG_AutoStoryDex.h`. |
 | `battle_sim.py`, `team_sim.py` | Simulate the big fights with the decompilation's damage formula. They were used to choose the level targets in `story_spec.LEVELS` and the team; the generator does not run them. |
 | `league_again_sim.py` | The League again for prize money (chapters 13 and 15), played the way the program plays it: what its healing items cost and bring, and whether a lost room is better played again from its save or left as a whiteout. The items `league_again()` buys and the rules of `story_heal_with_items()` come from it. |
