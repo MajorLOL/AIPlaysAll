@@ -21,7 +21,6 @@ class QVBoxLayout;
 
 namespace PokemonAutomation{
 
-class ButtonDiagram;
 class LoggerWindow;
 class WallpaperWidget;
 namespace ClaudeGG{
@@ -178,7 +177,6 @@ private:
     //  children are.)
     ClaudeGG::PanelOverlay* m_panel = nullptr;
     WindowPanel m_window_panel = WindowPanel::NONE;
-    std::unique_ptr<ButtonDiagram> m_button_diagram;
     std::unique_ptr<LoggerWindow> m_output_window;
 
     std::unique_ptr<SleepSuppressScope> m_sleep_scope;

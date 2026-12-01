@@ -47,6 +47,7 @@
 #include "CommonFramework/Windows/DpiScaler.h"
 #include "ClaudeGG/ClaudeGG_About.h"
 #include "ClaudeGG/ClaudeGG_Watch.h"
+#include "ClaudeGG/ClaudeGG_ButtonMap.h"
 #include "ClaudeGG/ClaudeGG_ConsoleGuide.h"
 #include "ClaudeGG/ClaudeGG_Discord.h"
 #include "ClaudeGG/ClaudeGG_Obs.h"
@@ -64,7 +65,6 @@
 #include "ClaudeGG/Assistant/Assistant_Play.h"
 #include "ClaudeGG/Assistant/Assistant_Service.h"
 #include "WindowTracker.h"
-#include "ButtonDiagram.h"
 #include "MainWindow.h"
 
 //#include <iostream>
@@ -135,7 +135,6 @@ MainWindow::MainWindow(QWidget* parent, bool app_test)
 
     //  The log and the diagram of the buttons, for the panel (they are no windows: the panel
     //  holds them, see show_window_panel()).
-    m_button_diagram.reset(new ButtonDiagram());
     m_output_window.reset(new LoggerWindow(nullptr));
     global_multi_logger().add_listener(*m_output_window);
 
@@ -530,8 +529,15 @@ void MainWindow::show_window_panel(WindowPanel panel){
         m_panel->show_panel(ClaudeGG::tr_ui("Output"), m_output_window.get(), options);
         break;
     case WindowPanel::BUTTONS:
+        //  Made anew each time, with the keys as they are in the settings now,
+        //  on the pad of the console in use.
         options.wide = true;
-        m_panel->show_panel(ClaudeGG::tr_ui("Buttons"), m_button_diagram.get(), options);
+        options.own = true;
+        m_panel->show_panel(
+            ClaudeGG::tr_ui("Buttons"),
+            ClaudeGG::make_button_map(m_panel, nullptr, ClaudeGG::current_console_code() == "switch" ? 1 : 0),
+            options
+        );
         break;
     case WindowPanel::CONSOLES:{
         //  Made anew each time, on the page of the console in use; the panel

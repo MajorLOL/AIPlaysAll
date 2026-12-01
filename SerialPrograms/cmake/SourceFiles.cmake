@@ -836,8 +836,6 @@ file(GLOB LIBRARY_SOURCES
     Source/CommonFramework/VideoPipeline/Sources/VideoSource_Null.h
     Source/CommonFramework/VideoPipeline/Sources/VideoSource_StillImage.cpp
     Source/CommonFramework/VideoPipeline/Sources/VideoSource_StillImage.h
-    Source/CommonFramework/Windows/ButtonDiagram.cpp
-    Source/CommonFramework/Windows/ButtonDiagram.h
     Source/CommonFramework/Windows/DpiScaler.cpp
     Source/CommonFramework/Windows/DpiScaler.h
     Source/CommonFramework/Windows/MainWindow.cpp
@@ -1542,6 +1540,8 @@ file(GLOB LIBRARY_SOURCES
     Source/ClaudeGG/ClaudeGG_AnimalCrossing.h
     Source/ClaudeGG/ClaudeGG_Android.cpp
     Source/ClaudeGG/ClaudeGG_Android.h
+    Source/ClaudeGG/ClaudeGG_ButtonMap.cpp
+    Source/ClaudeGG/ClaudeGG_ButtonMap.h
     Source/ClaudeGG/ClaudeGG_CaptureCards.cpp
     Source/ClaudeGG/ClaudeGG_CaptureCards.h
     Source/ClaudeGG/ClaudeGG_Checkup.cpp
