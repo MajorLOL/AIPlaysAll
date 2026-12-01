@@ -40,7 +40,6 @@
 #include "AIPlaysAll/AIPlaysAll_Language.h"
 #include "AIPlaysAll/AIPlaysAll_Panel.h"
 #include "AIPlaysAll/AIPlaysAll_Theme.h"
-#include "AIPlaysAll/AIPlaysAll_TwitchStream.h"
 #include "CommonFramework/Logging/Logger.h"
 #include "Assistant_Panel.h"
 
@@ -1218,53 +1217,6 @@ QWidget* Panel::make_settings_page(){
     ));
     layout->addWidget(make_link(page, "Make a token on GitHub", TOKEN_HELP_URL));
 
-    //  Twitch.
-    section("Twitch stream");
-    layout->addWidget(make_label(
-        page, "ppCardText",
-        "For a stream in which the chat may deviate from the program's own path (the option \"Twitch stream\" "
-        "of the AutoStory). The chat is read without a token too; to answer in the chat, the program needs a "
-        "token of the account that answers, with the scopes chat:read and chat:edit. It is kept like the keys "
-        "above, never in the settings or the log."
-    ));
-    m_twitch_state = make_label(page, "ppCardText", QString());
-    layout->addWidget(m_twitch_state);
-    m_twitch_field = field("A Twitch token (oauth:...)", "Twitch token");
-    m_twitch_field->setEchoMode(QLineEdit::Password);
-    layout->addWidget(m_twitch_field);
-    {
-        QHBoxLayout* buttons = new QHBoxLayout();
-        buttons->setSpacing(8);
-        QPushButton* save = make_button(page, "ppSecondary", "Save");
-        QPushButton* forget = make_button(page, "ppSecondary", "Forget the token");
-        buttons->addWidget(save);
-        buttons->addWidget(forget);
-        buttons->addStretch(1);
-        layout->addLayout(buttons);
-        const auto save_now = [this]{
-            const QString token = m_twitch_field->text().trimmed();
-            if (token.isEmpty()){
-                return;
-            }
-            std::string error;
-            Twitch::set_twitch_token(token.toStdString(), error);
-            m_twitch_field->clear();
-            refresh_settings_page();
-            if (!error.empty()){
-                m_twitch_state->setText(QString::fromStdString(error));
-            }
-        };
-        connect(save, &QPushButton::clicked, this, [save_now](bool){
-            save_now();
-        });
-        connect(m_twitch_field, &QLineEdit::returnPressed, this, save_now);
-        connect(forget, &QPushButton::clicked, this, [this](bool){
-            std::string error;
-            Twitch::set_twitch_token(std::string(), error);
-            refresh_settings_page();
-        });
-    }
-    layout->addWidget(make_link(page, "How to get a Twitch token", Twitch::TWITCH_TOKEN_HELP_URL));
     layout->addStretch(1);
     return scroll;
 }
@@ -1519,14 +1471,6 @@ void Panel::refresh_settings_page(){
         m_token_state->setText("A token was saved by another Windows account and cannot be read here. Enter it again.");
     }else{
         m_token_state->setText("No token is saved: Claude can read the source, not commit.");
-    }
-    {
-        const std::string twitch = Twitch::twitch_token();
-        if (twitch.size() >= 4){
-            m_twitch_state->setText(tr_ui("A token is saved (it ends in ...%1).").arg(QString::fromStdString(twitch.substr(twitch.size() - 4))));
-        }else{
-            m_twitch_state->setText("No Twitch token is saved: the chat is only read.");
-        }
     }
     m_api_workspace->setText(m_service.settings().api_workspace_id);
     refresh_workspace_note();
