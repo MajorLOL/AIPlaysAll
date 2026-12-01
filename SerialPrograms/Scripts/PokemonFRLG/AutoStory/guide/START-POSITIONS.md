@@ -6,7 +6,7 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 - The coordinates are the map's tile coordinates of the game data (x to the right, y down, from the top left corner of the map); the picture is the easier way to find the tile.
 - Steps after healing are only save points with **Save after healing** on (the default).
 - Segment starts marked *No save here* are not places the program stops at: the game cannot always be saved there by hand (a scene goes on), so start from the last save before it instead.
-- The pictures show the map and the people that are always there; people that come and go with the story are not drawn.
+- The pictures are a plan of the map, drawn from the game data (not the game's own graphics): light = floor, gray = blocked, green = grass or cave floor with wild Pokémon, blue = water, brown bar = ledge, orange = door or stairs, dark = outside the map. Blue dots are the people that are always there (people that come and go with the story are not drawn); the red arrow is the player and the way it faces.
 
 ## Segments
 
