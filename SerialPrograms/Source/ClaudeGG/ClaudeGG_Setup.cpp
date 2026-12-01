@@ -125,6 +125,9 @@ const QColor ORANGE(0x4c, 0x8d, 0xff);
 //  The chips (a board's serial, a file): a light blue with the blue of the
 //  logo. Until 1 December 2026 the yellow of the old logo's chat bubble.
 const QColor YELLOW(0xa9, 0xc8, 0xff);
+//  What an AI (Claude) does is always in Claude's orange, so that it is seen
+//  at a glance: the program Claude Plays, its tag "AI Play", its section.
+const QColor AI_ORANGE(0xe8, 0x87, 0x5b);
 const QColor GREEN(120, 200, 130);          //  a controller that is connected
 const QColor PANEL(20, 20, 22);
 const QColor LIST_PANEL(12, 12, 13);
@@ -1382,11 +1385,22 @@ private:
 enum class ChipKind{
     ORANGE_FILL,
     ORANGE_RING,
+    AI_RING,
     RING,
     DIM,
     YELLOW_FILL,
     GREEN_RING,
 };
+
+//  The program in which an AI (Claude) plays: its tag is "AI Play" (see
+//  PanelList.cpp), and it is shown in AI_ORANGE.
+bool is_ai_program(const HomeProgram& program){
+    return program.tag == "AI Play";
+}
+//  The tag of a program in the list: quiet, but Claude's in its orange.
+ChipKind tag_chip_kind(const HomeProgram& program){
+    return is_ai_program(program) ? ChipKind::AI_RING : ChipKind::RING;
+}
 
 //  A chip with its right end at x; returns its width.
 double draw_chip(
@@ -1408,6 +1422,10 @@ double draw_chip(
     case ChipKind::ORANGE_RING:
         panel(painter, rect, height / 2, QColor(), with_alpha(ORANGE, 0.9 * alpha), 1.6);
         text_color = ORANGE;
+        break;
+    case ChipKind::AI_RING:
+        panel(painter, rect, height / 2, QColor(), with_alpha(AI_ORANGE, 0.9 * alpha), 1.6);
+        text_color = AI_ORANGE;
         break;
     case ChipKind::RING:
         panel(painter, rect, height / 2, QColor(), white(0.34 * alpha), 1.6);
@@ -4974,7 +4992,7 @@ private:
         panel(painter, rect, 25, with_alpha(PANEL, 0.8 * a), hot ? with_alpha(ORANGE, 0.95 * a) : white(0.30 * a), 2.0);
         canvas.add_hit("gsearch", rect, true, false);
         const QPointF glass(rect.left() + 32, rect.center().y() - 2);
-        painter.setPen(QPen(with_alpha(ORANGE, a), 2.2, Qt::SolidLine, Qt::RoundCap));
+        painter.setPen(QPen(white(0.6 * a), 2.2, Qt::SolidLine, Qt::RoundCap));
         painter.setBrush(Qt::NoBrush);
         painter.drawEllipse(glass, 8, 8);
         painter.drawLine(QPointF(glass.x() + 6, glass.y() + 6), QPointF(glass.x() + 13, glass.y() + 13));
@@ -7126,7 +7144,7 @@ private:
         canvas.add_hit("search", SEARCH_RECT, true, false);
         //  The magnifying glass.
         const QPointF glass(SEARCH_RECT.left() + 32, SEARCH_RECT.center().y() - 2);
-        painter.setPen(QPen(with_alpha(ORANGE, a), 2.2, Qt::SolidLine, Qt::RoundCap));
+        painter.setPen(QPen(white(0.6 * a), 2.2, Qt::SolidLine, Qt::RoundCap));
         painter.setBrush(Qt::NoBrush);
         painter.drawEllipse(glass, 8, 8);
         painter.drawLine(QPointF(glass.x() + 6, glass.y() + 6), QPointF(glass.x() + 13, glass.y() + 13));
@@ -7174,22 +7192,25 @@ private:
                 continue;
             }
             if (item.header){
-                draw_text_cy(painter, item.text, LIST_RECT.left() + 20, y + item.h / 2.0 + 6, ui_font(20, 600), with_alpha(ORANGE, 0.85 * a));
+                //  The headers quiet, so that the programs are what is seen; Claude's in its orange.
+                const bool ai = item.text.contains("Claude");
+                draw_text_cy(painter, item.text, LIST_RECT.left() + 20, y + item.h / 2.0 + 6, ui_font(20, 600), ai ? with_alpha(AI_ORANGE, 0.85 * a) : white(0.5 * a));
                 continue;
             }
             const QRectF row(LIST_RECT.left(), y, LIST_RECT.width(), ROW_PITCH - 5);
             const QString id = "prog:" + QString::number(item.view);
             const bool selected = item.view == m_selected;
             const bool hover = canvas.hovered(id);
+            const HomeProgram& program = m_programs[(size_t)m_view[(size_t)item.view]];
+            const bool ai = is_ai_program(program);
             if (selected){
-                panel(painter, row, 16, with_alpha(QColor(44, 29, 24), 0.95 * a), with_alpha(ORANGE, a), 2.2);
+                panel(painter, row, 16, white(0.10 * a), with_alpha(ai ? AI_ORANGE : ORANGE, 0.8 * a), 1.8);
             }else if (hover){
                 panel(painter, row, 16, white(0.09 * a));
             }
-            const HomeProgram& program = m_programs[(size_t)m_view[(size_t)item.view]];
             double right = row.right() - 14;
             if (!program.tag.isEmpty()){
-                const double w = draw_chip(painter, program.tag, right, row.center().y(), ChipKind::ORANGE_RING, a, 17, 28, 12);
+                const double w = draw_chip(painter, program.tag, right, row.center().y(), tag_chip_kind(program), a, 17, 28, 12);
                 right -= w + 10;
             }
             const QFont font = ui_font(24, selected ? 600 : 500);
@@ -7231,7 +7252,7 @@ private:
         QStringList tag_lines;
         double tag_h = 0;
         if (!program->tag.isEmpty()){
-            chip_w = draw_chip(painter, program->tag, 0, 0, ChipKind::ORANGE_RING, a, 17, 28, 12, true);
+            chip_w = draw_chip(painter, program->tag, 0, 0, tag_chip_kind(*program), a, 17, 28, 12, true);
             tag_lines = wrap_text(ui_font(19, 500), program->tag_meaning, w - chip_w - 12);
             if (tag_lines.size() > 2){
                 tag_lines = tag_lines.mid(0, 2);
@@ -7282,7 +7303,7 @@ private:
             }
         }
         if (!program->tag.isEmpty()){
-            draw_chip(painter, program->tag, x + chip_w, tag_top + 17, ChipKind::ORANGE_RING, a, 17, 28, 12);
+            draw_chip(painter, program->tag, x + chip_w, tag_top + 17, tag_chip_kind(*program), a, 17, 28, 12);
             for (int c = 0; c < tag_lines.size(); c++){
                 draw_text_cy(painter, tag_lines[c], x + chip_w + 12, tag_top + 17 + c * 24, ui_font(19, 500), white(0.6 * a));
             }
