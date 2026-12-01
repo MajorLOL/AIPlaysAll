@@ -12682,9 +12682,44 @@ QString Canvas::intro_state() const{
     }
 }
 
+namespace{
+//  Each step of the start of the setup's screen, in the log, and a watch on
+//  another thread that says in the log where the start stands when it takes
+//  long: the start of build 110-112 stayed black on a PC, with nothing in the
+//  log after the window was put in the main window.
+std::atomic<const char*> g_start_step{nullptr};
+std::atomic<bool> g_start_done{false};
+void start_step(const char* step){
+    g_start_step.store(step);
+    global_logger_tagged().log(std::string("Start: ") + step + ".");
+}
+void watch_start(){
+    g_start_done.store(false);
+    std::thread([]{
+        int waited = 0;
+        for (int seconds : {5, 10, 15, 30, 60}){
+            std::this_thread::sleep_for(std::chrono::seconds(seconds - waited));
+            waited = seconds;
+            if (g_start_done.load()){
+                return;
+            }
+            const char* step = g_start_step.load();
+            global_logger_tagged().log(
+                std::string("Start: the window's thread has not come further than \"") + (step == nullptr ? "(none)" : step) +
+                "\" (" + std::to_string(seconds) + " s after the start of the screen).",
+                COLOR_RED
+            );
+        }
+    }).detach();
+}
+}
+
 void Canvas::start_intro(){
     if (m_intro != IntroState::NONE){
         return;
+    }
+    if (!m_test_mode){
+        start_step("the intro: the film is written to the temporary folder");
     }
     const QString path = extract_film("intro");
     if (path.isEmpty()){
@@ -12734,12 +12769,21 @@ void Canvas::start_intro(){
         }
     });
 
+    if (!m_test_mode){
+        start_step("the intro: the player is made");
+    }
     m_intro_player = std::make_unique<QMediaPlayer>();
+    if (!m_test_mode){
+        start_step("the intro: the sound devices are listed");
+    }
     //  The sound only where there is something to play it on.
     if (!QMediaDevices::audioOutputs().isEmpty()){
         m_intro_audio = std::make_unique<QAudioOutput>();
         m_intro_audio->setVolume(0.8f);
         m_intro_player->setAudioOutput(m_intro_audio.get());
+    }
+    if (!m_test_mode){
+        start_step("the intro: the picture goes to its window");
     }
     if (m_test_mode){
         m_intro_player->setVideoSink(sink);
@@ -14294,8 +14338,16 @@ SetupResult run_setup(const SetupRequest& request){
     if (!request.ask_language && !request.ask_board && !ask_game && !request.play_intro){
         return result;
     }
+    const bool watch = !is_test_run();
+    if (watch){
+        watch_start();
+        start_step("the screen is made");
+    }
     std::unique_ptr<Canvas> canvas(new Canvas(request, false));
     QEventLoop loop;
+    if (watch){
+        start_step("the screen is made; it goes in the main window");
+    }
     //  In the main window (the installation is shown there): the window is a
     //  child of it and as large as it is, not a screen of its own.
     const bool embedded = is_embedded() && embed_instance_window(canvas.get());
@@ -14308,19 +14360,40 @@ SetupResult run_setup(const SetupRequest& request){
         canvas->setScreen(screen);
         canvas->setGeometry(screen->geometry());
     }
+    if (watch){
+        start_step(embedded ? "in the main window; the first page" : "full screen; the first page");
+    }
     canvas->start(&loop);
+    if (watch){
+        start_step("the first page is there; the screen is shown");
+    }
     if (embedded){
         canvas->show();
     }else{
         canvas->showFullScreen();
     }
+    if (watch){
+        start_step("the screen is raised and given the keyboard");
+    }
     canvas->raise();
     canvas->activateWindow();
     canvas->setFocus();
     if (request.play_intro){
+        if (watch){
+            start_step("the intro");
+        }
         canvas->start_intro();
     }
+    if (watch){
+        start_step("the screen runs");
+        //  The first turn of the loop: the window's thread runs.
+        QTimer::singleShot(0, &loop, []{
+            start_step("the first turn of the screen's loop");
+            g_start_done.store(true);
+        });
+    }
     loop.exec();
+    g_start_done.store(true);
     result = canvas->result();
     result.intro_note = canvas->intro_note();
 
