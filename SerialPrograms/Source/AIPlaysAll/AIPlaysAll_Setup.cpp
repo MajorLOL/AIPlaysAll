@@ -4746,17 +4746,8 @@ public:
         //  As the window's screen a game with no programs has nothing to open.
         const bool can_start = m_selected >= 0 && !searching && (!canvas.app_mode() || canvas.has_programs(m_selected));
         draw_button(canvas, painter, "start", start_text, 1780 - start_w, 950, ButtonKind::PRIMARY, b, can_start);
-        if (canvas.app_mode() && !searching){
-            //  The program of the last time, one press away.
-            const HomeProgram* resume = resume_program(canvas);
-            if (resume != nullptr){
-                const QString text = QFontMetricsF(ui_font(28, 600)).elidedText(
-                    tr_ui("Continue with %1").arg(resume->name), Qt::ElideRight, 560
-                );
-                const double w = button_width(text, ButtonKind::SECONDARY);
-                draw_button(canvas, painter, "resume", text, 1780 - start_w - 26 - w, 950, ButtonKind::SECONDARY, b);
-            }
-        }
+        //  (No "Continue with" the program of the last time: Dennis had it
+        //  taken away, 1 December 2026.)
     }
 
     virtual void step(double dt) override{
@@ -4772,10 +4763,6 @@ public:
     virtual void activate(Canvas& canvas, const QString& id) override{
         if (id == "console"){
             canvas.go_console_again(m_selected);
-            return;
-        }
-        if (id == "resume"){
-            open_program(canvas, resume_program(canvas));
             return;
         }
         if (id == "gsearch"){
@@ -4896,21 +4883,6 @@ private:
     static constexpr int FOUND_ROWS = 10;
     static constexpr int FOUND_COLUMNS = 2;
 
-    //  The program of the last time, if it is in the list.
-    const HomeProgram* resume_program(const Canvas& canvas) const{
-        if (canvas.resume_game().isEmpty() || canvas.resume_program().isEmpty()){
-            return nullptr;
-        }
-        for (const HomeProgram& program : canvas.request().programs){
-            if (shown(program.game) &&
-                m_games[(size_t)program.game].name == canvas.resume_game() &&
-                program.name == canvas.resume_program()
-            ){
-                return &program;
-            }
-        }
-        return nullptr;
-    }
     void open_program(Canvas& canvas, const HomeProgram* program){
         if (program == nullptr || program->game < 0 || program->game >= (int)m_games.size()){
             return;
@@ -17885,21 +17857,10 @@ int run_setup_test(QApplication& application, const QString& folder){
         window_screen.wait(1.5);
         checker.check(window_screen.page_name() == "games" && !window_screen.finished(), "and the games are back");
 
-        //  The program of the last time is one press away.
-        checker.check(!window_screen.has_hit("resume"), "no 'Continue with' when there is no program of the last time");
+        //  No "Continue with" the program of the last time on the games.
         window_screen.set_resume(request_app.games[0].name, "Turbo Macro");
         window_screen.wait(0.3);
-        checker.check(window_screen.has_hit("resume"), "the program of the last time is on the games");
-        save(window_screen, folder, "setup-65-window-resume");
-        checker.check(window_screen.click("resume"), "it can be pressed");
-        window_screen.wait(1.8);
-        checker.check(window_screen.page_name() == "programs" && window_screen.page_state().startsWith("selected=Turbo Macro;") && !window_screen.hosting(),
-            "and it shows that program with its game, ready to start");
-        window_screen.click("app:games");
-        window_screen.wait(1.8);
-        window_screen.set_resume("No such game", "Turbo Macro");
-        window_screen.wait(0.3);
-        checker.check(!window_screen.has_hit("resume"), "a program that is not in the list is not offered");
+        checker.check(!window_screen.has_hit("resume"), "no 'Continue with' on the games");
 
         //  The search over all programs: what is typed turns the cartridges into a list.
         checker.check(window_screen.has_hit("gsearch") && window_screen.has_hit("game:0"), "the games have a search field");
