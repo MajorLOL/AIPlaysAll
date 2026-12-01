@@ -1,6 +1,6 @@
 # AIPlaysAll
 
-<img src="IconResource/claudegg-logo.png" width="420" alt="AIPlaysAll: a handheld Nintendo Switch with orange Joy-Cons and a chat bubble that says GG on its screen">
+<img src="IconResource/claudegg-logo.png" width="560" alt="AIPlaysAll: four blue direction keys around a round button with a play sign, and the name AIPlaysAll">
 
 Automatic controller input for every console, and for a phone. Run programs, record macros, let Claude play, or build and fix programs with Claude.
 
