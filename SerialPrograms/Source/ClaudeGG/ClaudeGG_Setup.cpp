@@ -83,6 +83,7 @@
 #include "Common/Cpp/Json/JsonValue.h"
 #include "Common/Cpp/Options/StringOption.h"
 #include "CommonFramework/GlobalSettingsPanel.h"
+#include "CommonFramework/Logging/Logger.h"
 #include "CommonFramework/VideoPipeline/VideoPipelineOptions.h"
 #include "ClaudeGG_CaptureCards.h"
 #include "ClaudeGG_ConsoleGuide.h"
@@ -413,7 +414,6 @@ public:
     //  Draws the page; t is the time since it came up.
     virtual void paint(Canvas& canvas, QPainter& painter, double t) = 0;
     virtual void step(double dt){
-        (void)dt;
     }
     //  Nothing on the page moves by itself at time t (no animation): the
     //  window then draws it a few times a second, not sixty (see
@@ -1318,6 +1318,9 @@ private:
     //  The choice of a game comes when the film is over: its games are listed then.
     bool m_games_after_intro = false;
     double m_intro_clock = 0;
+    //  The time of the film on the clock of the wall: m_intro_clock follows it, so that the
+    //  ends below (6 s, 20 s) also come when the window ticks slowly (dt is capped at 0.05 s).
+    QElapsedTimer m_intro_wall;
     double m_intro_ended = -1;
     double m_intro_fade = 1;
     //  Nothing follows the film: its last picture stays.
@@ -12258,7 +12261,8 @@ void Canvas::advance(double dt){
     }
     if (m_intro == IntroState::FILM){
         //  The first page waits: its time starts when the film fades.
-        m_intro_clock += dt;
+        (void)dt;
+        m_intro_clock = m_intro_wall.isValid() ? m_intro_wall.elapsed() / 1000.0 : m_intro_clock + 0.016;
         //  Paused just before its end: a player that reaches the end clears
         //  its picture (black), and the last picture has to stay.
         bool near_end = false;
@@ -12665,6 +12669,7 @@ void Canvas::start_intro(){
     }
     m_intro = IntroState::FILM;
     m_intro_clock = 0;
+    m_intro_wall.start();
     m_intro_ended = -1;
     m_intro_frames = 0;
     m_intro_note.clear();
@@ -12692,6 +12697,9 @@ void Canvas::start_intro(){
             return;
         }
         m_intro_frames++;
+        if (m_intro_frames == 1 && !m_test_mode){
+            global_logger_tagged().log("Intro: the first picture of the film after " + std::to_string(m_intro_wall.elapsed()) + " ms.");
+        }
         m_intro_last = frame;
         if (m_test_mode){
             m_intro_image = frame.toImage();
@@ -12727,6 +12735,9 @@ void Canvas::start_intro(){
             end_intro("the player failed: " + message);
         });
     });
+    if (!m_test_mode){
+        global_logger_tagged().log("Intro: the film starts (" + path.toStdString() + ").");
+    }
     m_intro_player->setSource(QUrl::fromLocalFile(path));
     if (m_intro_overlay != nullptr){
         m_intro_overlay->show();
@@ -12762,6 +12773,11 @@ void Canvas::end_intro(const QString& note){
         return;
     }
     m_intro_note = note;
+    //  Each step in the log: a start that stayed black (v0.2.0.110) said nothing after the start.
+    Logger& logger = global_logger_tagged();
+    if (!m_test_mode){
+        logger.log("Intro: ends after " + std::to_string(m_intro_wall.elapsed()) + " ms, " + std::to_string(m_intro_frames) + " pictures: " + note.toStdString() + ".");
+    }
     //  The film stands still on its last picture: the games are listed now,
     //  not before the film (it would start late) or while it plays (it would
     //  jerk).
@@ -12776,6 +12792,9 @@ void Canvas::end_intro(const QString& note){
         m_intro_still = m_intro_image;
     }
     m_intro_last = QVideoFrame();
+    if (!m_test_mode){
+        logger.log("Intro: the last picture is kept (" + std::to_string(m_intro_still.width()) + "x" + std::to_string(m_intro_still.height()) + ").");
+    }
     m_intro_still_scaled = QPixmap();
     m_intro_still_for = QSize();
 
@@ -12794,6 +12813,9 @@ void Canvas::end_intro(const QString& note){
         }
     }
     drop_intro_player();
+    if (!m_test_mode){
+        logger.log("Intro: the player is closed.");
+    }
     if (m_intro_keep){
         //  Nothing follows: the picture stays until the program is there.
         finish();
