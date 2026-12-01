@@ -32,7 +32,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 | `SerialPrograms/Source/VideoGames/PokemonPokopia` | 0 | 1 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonRSE` | 2 | 1 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonSV` | 0 | 6 | 0 |
-| `SerialPrograms/Source/VideoGames/PokemonSwSh` | 0 | 3 | 0 |
+| `SerialPrograms/Source/VideoGames/PokemonSwSh` | 0 | 4 | 0 |
 | `SerialPrograms/Source/VideoGames/ZeldaTotK` | 0 | 1 | 0 |
 | `SerialPrograms/cmake` | 0 | 1 | 0 |
 
@@ -592,6 +592,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 
 ## `SerialPrograms/Source/VideoGames/PokemonSwSh`
 
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/MaxLair/Program/PokemonSwSh_MaxLair_Run_CaughtScreen.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonSwSh/PkmnLib/PokemonSwSh_PkmnLib_Battle.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonSwSh/PokemonSwSh_Panels.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/DateSpamFarmers/PokemonSwSh_DateSpam-PokeJobsFarmer.cpp`

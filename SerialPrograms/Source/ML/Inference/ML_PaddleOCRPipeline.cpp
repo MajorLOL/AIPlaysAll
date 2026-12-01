@@ -807,6 +807,12 @@ std::string PaddleOCRPipeline::decode_CTC(float* data, const std::vector<int64_t
                                " (Character resolved: '" + dict[dict_idx] + "')");
                 }
                 text += dict[dict_idx];
+            }else if (dict_idx == dict.size() && static_cast<size_t>(num_cls) == dict.size() + 2){
+                //  PaddleOCR's recognition models with "use_space_char" have
+                //  one class more than the dictionary file: the space, added
+                //  after the last line (blank + dictionary + space). The
+                //  Korean model predicts it between words.
+                text += " ";
             }else {
                 m_logger.log("[OCR-CTC-ERROR] Step " + std::to_string(i) + 
                             ": Predicted Argmax = " + std::to_string(argmax) + 
