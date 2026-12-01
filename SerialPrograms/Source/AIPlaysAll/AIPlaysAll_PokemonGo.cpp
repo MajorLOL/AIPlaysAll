@@ -563,7 +563,7 @@ public:
         const QString host = QString::fromStdString(std::string(global.MOBILE_HOST)).trimmed();
         const int port = (int)global.MOBILE_PORT.current_value();
         if (host.isEmpty()){
-            throw UserSetupError(env.logger(), "The address of the Raspberry Pi is not set. Pick the Android phone as the console and fill in the Raspberry Pi (Settings).");
+            throw UserSetupError(env.logger(), "The address of the Raspberry Pi is not set. Open the setup (Settings, \"Open the setup\") and pick the Android phone as the console: it asks for the Raspberry Pi.");
         }
         const MobileAgent agent(host, port, mobile_token());
         if (m_preset.kind == Kind::BATTLES && PLAYER == Player::AIPLAYSALL){

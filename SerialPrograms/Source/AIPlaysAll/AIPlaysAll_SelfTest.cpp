@@ -2251,22 +2251,22 @@ int check_settings_search(MainWindow& window, Logger& logger){
     };
 
     check(search->text().isEmpty() && none->isHidden(), "the field starts empty, without the message");
-    check(option_with("Holds off") != nullptr && option_with("The language of the menus") != nullptr, "the settings have the options the test looks for");
-    check(shown("Holds off") && shown("The language of the menus"), "every option is shown to begin with");
+    check(option_with("Holds off") != nullptr && option_with("Night and Day are") != nullptr, "the settings have the options the test looks for");
+    check(shown("Holds off") && shown("Night and Day are"), "every option is shown to begin with");
     const int hidden_before = hidden_by_program();
 
     search->setText("holds off");
-    check(shown("Holds off") && !shown("The language of the menus"), "a word of the explanation finds the option and hides the others");
+    check(shown("Holds off") && !shown("Night and Day are"), "a word of the explanation finds the option and hides the others");
     check(none->isHidden(), "no message when something is found");
     search->setText("  HOLDS   Off ");
-    check(shown("Holds off") && !shown("The language of the menus"), "capitals and extra spaces do not matter");
-    search->setText("francais");
-    check(shown("The language of the menus") && !shown("Holds off"), "a word without the accent finds the language (Français in its list)");
+    check(shown("Holds off") && !shown("Night and Day are"), "capitals and extra spaces do not matter");
+    search->setText("pokemon automation");
+    check(shown("Night and Day are") && !shown("Holds off"), "a word without the accent finds the theme (Pok\u00e9mon Automation in its explanation)");
     search->setText("qqqq zzzz");
-    check(!shown("Holds off") && !shown("The language of the menus"), "nothing is shown for words that nothing has");
+    check(!shown("Holds off") && !shown("Night and Day are"), "nothing is shown for words that nothing has");
     check(!none->isHidden(), "the message comes when nothing is found");
     search->clear();
-    check(shown("Holds off") && shown("The language of the menus") && none->isHidden(), "clearing shows everything again, without the message");
+    check(shown("Holds off") && shown("Night and Day are") && none->isHidden(), "clearing shows everything again, without the message");
     check(hidden_by_search() == 0, "nothing stays hidden by the search once it is cleared");
     check(hidden_by_program() == hidden_before, "what the program hides is the same before and after");
 
