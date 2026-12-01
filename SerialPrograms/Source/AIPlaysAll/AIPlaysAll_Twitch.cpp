@@ -163,7 +163,7 @@ bool chat_message_of(const IrcLine& line, ChatMessage& out){
         return iter == line.tags.end() ? std::string() : iter->second;
     };
     //  An answer made with Twitch's "Reply" starts with "@name " of the one
-    //  it answers: "@claudeggtv !1" is a vote.
+    //  it answers: "@aiplaysall !1" is a vote.
     if (!tag("reply-parent-msg-id").empty() && !out.text.empty() && out.text[0] == '@'){
         const size_t space = out.text.find(' ');
         out.text = space == std::string::npos ? std::string() : out.text.substr(space + 1);
@@ -1383,12 +1383,12 @@ std::string twitch_test_failures(){
 
         //  An answer with Twitch's "Reply", and Chatterino's invisible letter.
         check(parse_irc_line(
-            "@reply-parent-msg-id=abc;reply-parent-user-login=claudeggtv :ash!ash@x PRIVMSG #claudeggtv :@ClaudeGGtv !1", line
+            "@reply-parent-msg-id=abc;reply-parent-user-login=aiplaysall :ash!ash@x PRIVMSG #aiplaysall :@AIPlaysAll !1", line
         ) && chat_message_of(line, message) && message.text == "!1", "a reply: " + message.text);
         check(parse_command(message.text).kind == CommandKind::VOTE, "a reply is a vote");
-        check(parse_irc_line(":ash!ash@x PRIVMSG #claudeggtv :@someone hi", line) &&
+        check(parse_irc_line(":ash!ash@x PRIVMSG #aiplaysall :@someone hi", line) &&
             chat_message_of(line, message) && message.text == "@someone hi", "a mention that is no reply");
-        check(parse_irc_line(":ash!ash@x PRIVMSG #claudeggtv :!2 \xF3\xA0\x80\x80", line) &&
+        check(parse_irc_line(":ash!ash@x PRIVMSG #aiplaysall :!2 \xF3\xA0\x80\x80", line) &&
             chat_message_of(line, message) && message.text == "!2", "U+E0000: " + message.text);
 
         //  Cut in UTF-8.

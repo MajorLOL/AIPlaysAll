@@ -496,7 +496,7 @@ int run_obs_self_check(QString& log){
             "Prepare everything: a 720p canvas holds everything");
         const SceneLayout layout_none = scene_layout(0, 0, true);
         check(layout_none.game.width() > 0 && layout_none.overlay.width() > 0, "Prepare everything: a canvas without a size gives no empty boxes");
-        check(chat_url(" #ClaudeGGtv ") == "https://www.twitch.tv/popout/claudeggtv/chat?popout=&darkpopout=" && chat_url("").isEmpty(),
+        check(chat_url(" #AIPlaysAll ") == "https://www.twitch.tv/popout/aiplaysall/chat?popout=&darkpopout=" && chat_url("").isEmpty(),
             "Prepare everything: the address of the chat");
     }
     //  The explanations of the tab Debug.
