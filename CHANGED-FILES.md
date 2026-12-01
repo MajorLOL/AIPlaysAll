@@ -627,3 +627,9 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 ## A program without a video input takes the card of the setup page (after build 118)
 
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSession.cpp`, `VideoSourceOption.h`, `UI/VideoSourceSelectorWidget.cpp`
+
+## A program without a controller or audio input takes those of the setup page; downloads at the first start (after build 118)
+
+- M `SerialPrograms/Source/Controllers/ControllerSession.cpp`
+- M `SerialPrograms/Source/CommonFramework/AudioPipeline/AudioSession.cpp`, `AudioOption.h`
+- M `SerialPrograms/Source/CommonFramework/ResourceDownload/SettingsResourceDownloadTable.cpp`, `SettingsResourceDownloadTable.h`

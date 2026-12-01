@@ -83,6 +83,29 @@ void SettingsResourceDownloadTable::connect_row_with_download(const std::string&
         }
     }
 
+    //  AIPlaysAll: at the first start of a new installation the resource list
+    //  (Resources/ResourceDownloadList.json) comes with Pokemon Automation's
+    //  files, after this table was made, so it had no rows and every download
+    //  stopped here ("The program did not start: a resource it needs could not
+    //  be downloaded"). The row is made now, from the list as it is now; the
+    //  table shows it after a restart (a finished table takes no new rows).
+    {
+        std::lock_guard<Mutex> lg(m_late_lock);
+        for (const auto& row_ptr : m_late_rows){
+            if (row_ptr->get_resource_slug() == resource_slug){
+                row_ptr->connect_with_download(download_ptr);
+                return;
+            }
+        }
+        for (std::unique_ptr<SettingsResourceDownloadRow>& row_ptr : get_resource_download_rows()){
+            if (row_ptr->get_resource_slug() == resource_slug){
+                row_ptr->connect_with_download(download_ptr);
+                m_late_rows.emplace_back(std::move(row_ptr));
+                return;
+            }
+        }
+    }
+
     // resource_slug not found within m_resource_rows
     throw InternalProgramError(nullptr, PA_CURRENT_FUNCTION, "connect_row_with_download: resource_slug not found within m_resource_rows.");
 }

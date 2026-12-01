@@ -207,6 +207,11 @@ struct PortInfo{
 QString port_chip(int vendor, int product);
 std::vector<PortInfo> find_ports();
 
+//  The board that the setup page shows (the first port with a known chip, or a
+//  Raspberry Pi Pico), as a controller names its port ("COM4"); a program whose
+//  controller was never chosen takes it. Empty: no board is plugged in.
+QString setup_board_port();
+
 
 
 //  ---------------------------------------------------------------------

@@ -6,8 +6,10 @@
  */
 
 #include <algorithm>
+#include <QAudioDevice>
 #include <QCameraDevice>
 #include <QCameraFormat>
+#include <QMediaDevices>
 #include <QRegularExpression>
 #include <QSettings>
 #include "CommonFramework/VideoPipeline/Backends/VideoFrameQt.h"
@@ -474,6 +476,68 @@ SetupCard setup_capture_card(){
 }
 
 
+int card_audio_index(
+    const QString& camera_name, const QByteArray& camera_container,
+    const QStringList& audio_names, const QList<QByteArray>& audio_containers
+){
+    //  First the sound of the same USB device (Windows: its container id),
+    //  whatever its name: the name of the sound of an Elgato HD60 X did not
+    //  share a word with the name of its video ("Audio: no input found"), nor
+    //  does "Digital Audio Interface" with "USB Video".
+    if (!camera_container.isEmpty()){
+        for (int c = 0; c < (int)audio_containers.size() && c < (int)audio_names.size(); c++){
+            if (audio_containers[c] == camera_container){
+                return c;
+            }
+        }
+    }
+    static const QStringList GENERIC{"video", "audio", "capture", "camera", "webcam", "device", "digital", "interface", "input", "usb", "microphone"};
+    auto words = [](const QString& text){
+        QStringList found;
+        for (const QString& word : text.toLower().split(QRegularExpression("[^a-z0-9]+"), Qt::SkipEmptyParts)){
+            if (word.size() >= 3 && !GENERIC.contains(word)){
+                found << word;
+            }
+        }
+        return found;
+    };
+    const QStringList wanted = words(camera_name);
+    int best = -1;
+    int best_score = 0;
+    for (int c = 0; c < (int)audio_names.size(); c++){
+        int score = 0;
+        for (const QString& word : words(audio_names[c])){
+            if (wanted.contains(word)){
+                score++;
+            }
+        }
+        if (score > best_score){
+            best_score = score;
+            best = c;
+        }
+    }
+    return best;
+}
+std::string setup_card_audio_id(){
+    const SetupCard card = setup_capture_card();
+    if (card.id.empty()){
+        return std::string();
+    }
+    QStringList names;
+    QList<QByteArray> containers;
+    const QList<QAudioDevice> inputs = QMediaDevices::audioInputs();
+    for (const QAudioDevice& device : inputs){
+        names << device.description();
+        containers << audio_container(device.id());
+    }
+    const int index = card_audio_index(
+        QString::fromStdString(card.name), camera_container(QByteArray::fromStdString(card.id)),
+        names, containers
+    );
+    return index < 0 ? std::string() : inputs[index].id().toStdString();
+}
+
+
 
 int capture_card_tests(QStringList& report){
     int failures = 0;
@@ -565,6 +629,14 @@ int capture_card_tests(QStringList& report){
     check(setup_card_index(inputs, "Elgato HD60 S") == 2, "the chosen card is not there: the first capture card");
     check(setup_card_index({"Integrated Webcam", "Some Card"}, "") == 0, "no card known by name: the first input");
     check(setup_card_index({}, "USB Video") == -1, "no video input at all");
+
+    //  The sound of the card.
+    const QStringList sounds{"Microphone (Realtek Audio)", "Digital Audio Interface (3- USB Digital Audio)", "Game Capture HD60 X Audio"};
+    const QList<QByteArray> places{"{a}", "{b}", "{c}"};
+    check(card_audio_index("USB Video", "{b}", sounds, places) == 1, "the sound of the same USB device, whatever its name");
+    check(card_audio_index("Game Capture HD60 X", "", sounds, {}) == 2, "no device known: the name that shares a word");
+    check(card_audio_index("USB Video", "", sounds, {}) == -1, "only words like USB and Video in common: none");
+    check(card_audio_index("USB Video", "{z}", sounds, places) == -1, "another device and no word: none");
     return failures;
 }
 

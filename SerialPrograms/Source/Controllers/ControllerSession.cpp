@@ -9,6 +9,8 @@
 #include "CommonFramework/StaticGlobals.h"
 //#include "ControllerTypeStrings.h"
 #include "Common/Cpp/ColoredText.h"
+#include "Controllers/PABotBase2/SerialPABotBase2_Descriptor.h"
+#include "ClaudeGG/ClaudeGG_Firmware.h"
 #include "ControllerSession.h"
 
 //#include <iostream>
@@ -43,6 +45,31 @@ ControllerSession::~ControllerSession(){
     controller.reset();
     connection.reset();
 }
+//  AIPlaysAll: a program whose controller was never chosen (none, and no port
+//  in its saved settings, as on a new computer) takes the board that the
+//  setup page shows. Before, every new program started with no controller.
+static std::shared_ptr<ControllerDescriptor> device_or_setup_board(Logger& logger, const ControllerOption& option){
+    std::shared_ptr<ControllerDescriptor> descriptor = option.descriptor();
+    if (descriptor == nullptr || descriptor->interface_type != ControllerInterface::SerialPABotBase2){
+        return descriptor;
+    }
+    if (!static_cast<const SerialPABotBase::SerialPABotBase2_Descriptor&>(*descriptor).name().empty()){
+        return descriptor;
+    }
+    std::shared_ptr<ControllerDescriptor> cached = option.get_descriptor_from_cache(ControllerInterface::SerialPABotBase2);
+    if (cached && !static_cast<const SerialPABotBase::SerialPABotBase2_Descriptor&>(*cached).name().empty()){
+        //  A port was chosen before and "none" after it: keep that.
+        return descriptor;
+    }
+    const std::string port = ClaudeGG::setup_board_port().toStdString();
+    if (port.empty()){
+        return descriptor;
+    }
+    logger.log("Controller: none was chosen for this program, so it takes the board of the setup page: " + port, COLOR_BLUE);
+    return std::make_shared<SerialPABotBase::SerialPABotBase2_Descriptor>(port);
+}
+
+
 ControllerSession::ControllerSession(
     Logger& logger,
     ControllerOption& option,
@@ -52,9 +79,12 @@ ControllerSession::ControllerSession(
     , m_option(option)
     , m_index(index)
     , m_options_locked(false)
-    , m_descriptor(option.descriptor())
+    , m_descriptor(device_or_setup_board(logger, option))
     , m_connection(m_descriptor->open_connection(logger))
 {
+    if (m_descriptor != option.descriptor()){
+        m_option.set_descriptor(m_descriptor);
+    }
     if (!m_connection){
         return;
     }
@@ -131,7 +161,7 @@ void ControllerSession::save(ControllerOption& option) const{
     option = m_option;
 }
 void ControllerSession::load(const ControllerOption& option){
-    set_device(option.descriptor());
+    set_device(device_or_setup_board(m_logger, option));
 }
 
 

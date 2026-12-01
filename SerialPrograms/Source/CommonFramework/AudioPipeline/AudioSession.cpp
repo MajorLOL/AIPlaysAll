@@ -11,6 +11,7 @@
 #include "Sources/AudioSource_Null.h"
 #include "Sources/AudioSource_Device.h"
 #include "AudioPipelineOptions.h"
+#include "ClaudeGG/ClaudeGG_CaptureCards.h"
 #include "AudioSession.h"
 
 //#include <iostream>
@@ -47,11 +48,41 @@ void AudioSession::remove_spectrum_listener(AudioSpectrumHolder::Listener& liste
 
 
 
+//  AIPlaysAll: a program whose audio input was never chosen (none, and no
+//  device in its saved settings, as on a new computer) takes the sound of the
+//  setup page's capture card. Null: keep what there is.
+static std::shared_ptr<AudioSourceDescriptor> setup_card_audio(Logger& logger, const AudioOption& option){
+    const std::shared_ptr<AudioSourceDescriptor> source = option.input_source();
+    if (source && source->type != AudioSourceType::None){
+        return nullptr;
+    }
+    if (option.has_cached_input(AudioSourceType::Device)){
+        //  A device was chosen before and "None" after it: keep that.
+        return nullptr;
+    }
+    const std::string id = ClaudeGG::setup_card_audio_id();
+    if (id.empty()){
+        return nullptr;
+    }
+    std::shared_ptr<AudioSourceDescriptor_Device> device = std::make_shared<AudioSourceDescriptor_Device>(id);
+    if (!device->device_info()){
+        return nullptr;
+    }
+    logger.log("Audio input: none was chosen for this program, so it takes the sound of the setup page's card: " + device->display_name(), COLOR_BLUE);
+    return device;
+}
+
+
 AudioSession::AudioSession(Logger& logger, AudioOption& option)
      : m_logger(logger)
      , m_option(option)
      , m_devices(new AudioPassthroughPairQtThread(logger))
 {
+    if (std::shared_ptr<AudioSourceDescriptor> device = setup_card_audio(logger, m_option)){
+        m_option.set_input(device);
+        m_option.m_input_choice = AudioInputChoice();
+        device->sanitize_desired_format(m_logger, m_option.m_input_choice);
+    }
     AudioSession::reset();
     m_devices->add_listener(*this);
 
@@ -76,6 +107,10 @@ void AudioSession::load(const AudioOption& option){
         signal_pre_input_change();
 
         m_option = option;
+        if (std::shared_ptr<AudioSourceDescriptor> device = setup_card_audio(m_logger, m_option)){
+            m_option.set_input(device);
+            m_option.m_input_choice = AudioInputChoice();
+        }
 
         if (sanitize_choice()){
             m_devices->set_audio_source(
