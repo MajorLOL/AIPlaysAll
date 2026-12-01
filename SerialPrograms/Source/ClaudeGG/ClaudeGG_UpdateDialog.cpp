@@ -13,6 +13,7 @@
 #include <QDesktopServices>
 #include <QDialog>
 #include <QDir>
+#include <QEventLoop>
 #include <QFileInfo>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -101,6 +102,11 @@ public:
 //  True on the window while its download runs or the update is being
 //  installed: the panel it is in does not close then (ClaudeGG_Panel.h).
 const char* BUSY_PROPERTY = "ppUpdateBusy";
+
+//  The check before the start ran in this process (update_before_start()),
+//  and whether it started an update.
+bool g_checked_before_start = false;
+bool g_update_started = false;
 
 void log_line(const std::string& text, Color color = COLOR_BLUE){
     global_logger_tagged().log("Updates: " + text, color);
@@ -409,6 +415,7 @@ std::unique_ptr<QDialog> make_update_dialog(
                     beside->setEnabled(true);
                     return;
                 }
+                g_update_started = true;
                 status->setText(tr_ui("Ready: AIPlaysAll closes now and starts again as build %1.").arg(latest).toHtmlEscaped());
                 log_line("closing for the update to build " + latest.toStdString());
                 //  The other installations of this folder and the overview use
@@ -553,7 +560,7 @@ void start_update_check_at_start(QWidget* window, const QString& project_url, co
         });
     }
 
-    if (!update_check_at_start()){
+    if (!update_check_at_start() || g_checked_before_start){
         return;
     }
     const int current = build_of_this_program(build);
@@ -598,6 +605,60 @@ void start_update_check_at_start(QWidget* window, const QString& project_url, co
     });
 }
 
+
+
+bool update_before_start(const QString& project_url, const QString& build){
+    if (is_test_run() || !is_main_instance() || is_overview_process() || !update_check_at_start()){
+        return false;
+    }
+    if (build_of_this_program(build) == 0){
+        return false;     //  A local build or one of a pull request: nothing to compare.
+    }
+    g_checked_before_start = true;
+
+    //  The answer, or nothing after a few seconds (no network): the start goes on.
+    std::unique_ptr<HttpTransport> transport = make_network_transport();
+    UpdateCheck check(*transport, project_url, build);
+    UpdateResult result;
+    bool answered = false;
+    QEventLoop loop;
+    check.start([&](const UpdateResult& answer){
+        result = answer;
+        answered = true;
+        loop.quit();
+    });
+    QTimer::singleShot(4000, &loop, &QEventLoop::quit);
+    loop.exec();
+    if (!answered){
+        log_line("the check before the start got no answer within 4 s: the start goes on.");
+        return false;
+    }
+    if (result.state == UpdateState::FAILED){
+        log_line("the check before the start failed: " + result.error.toStdString());
+        return false;
+    }
+    if (result.state != UpdateState::NEWER_AVAILABLE){
+        log_line("the check before the start found nothing newer.");
+        return false;
+    }
+    const QString latest = version_text(result.latest.build);
+    log_line("build " + latest.toStdString() + " is out (checked before the start).");
+    if (latest == skipped_update()){
+        log_line("build " + latest.toStdString() + " was skipped: not offered.");
+        return false;
+    }
+
+    //  A window of its own: there is no main window yet.
+    std::unique_ptr<QDialog> dialog = make_update_dialog(nullptr, result, this_program(), transport.get(), true);
+    dialog->setMinimumWidth(600);
+    dialog->setWindowFlag(Qt::WindowStaysOnTopHint, true);
+    dialog->exec();
+    dialog.reset();
+    if (g_update_started){
+        log_line("the program ends for the update, before the start.");
+    }
+    return g_update_started;
+}
 
 
 }

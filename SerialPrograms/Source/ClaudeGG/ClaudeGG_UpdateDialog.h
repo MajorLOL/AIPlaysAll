@@ -70,6 +70,14 @@ void show_update_dialog(QWidget* parent, const UpdateResult& result, bool at_sta
 //  build (see above). Does nothing in a test run.
 void start_update_check_at_start(QWidget* window, const QString& project_url, const QString& build);
 
+//  Before the intro and the setup, in installation 1: asks GitHub (at most a
+//  few seconds) whether a newer build is out, and offers it in a window of its
+//  own. So a build whose start is broken (the black screen of build 110) can
+//  always be updated. True when the update was started: the program then has
+//  to end at once, so that the new files can take the place of the old ones.
+//  The check a few seconds after the main window is up is then not done again.
+bool update_before_start(const QString& project_url, const QString& build);
+
 
 
 }

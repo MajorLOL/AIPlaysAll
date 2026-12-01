@@ -62,6 +62,8 @@
 #include "ClaudeGG/ClaudeGG_Setup.h"
 #include "ClaudeGG/ClaudeGG_SelfTest.h"
 #include "ClaudeGG/ClaudeGG_Updater.h"
+#include "CommonFramework/Globals.h"
+#include "ClaudeGG/ClaudeGG_UpdateDialog.h"
 #include "ClaudeGG/ClaudeGG_MoreCheckups.h"
 #include "GlobalSettingsPanel.h"
 #include "GlobalServices.h"
@@ -493,6 +495,14 @@ int run_program(int argc, char *argv[]){
         }
         if (ClaudeGG::is_overview_process()){
             return ClaudeGG::run_instances_hub(application, QString());
+        }
+        //  First a newer build, before the intro and the setup: when the start
+        //  of a build is broken (build 110 stayed black in its intro), the update
+        //  that fixes it can still come in (ClaudeGG_UpdateDialog.h).
+        if (!settings_probe && ClaudeGG::update_before_start(
+            QString::fromStdString(PROJECT_HOME_URL), QString::fromStdString(PROGRAM_BUILD)
+        )){
+            return 0;
         }
         //  The setup ends with the choice of a game: these are the games.
         ClaudeGG::set_game_lister([](std::vector<ClaudeGG::HomeGame>& games, std::vector<ClaudeGG::HomeProgram>& programs){
