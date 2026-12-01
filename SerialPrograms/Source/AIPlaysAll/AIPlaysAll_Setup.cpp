@@ -436,9 +436,9 @@ public:
     virtual QWidget* covered() const{
         return nullptr;
     }
-    //  The top bar has the button Output on this page: a program on its own
-    //  page, which has no log of its own.
-    virtual bool shows_output_button() const{
+    //  A program is on this page (its own page, "Open its page"): the
+    //  header shows whether it is ready, runs or stopped.
+    virtual bool is_program() const{
         return false;
     }
     //  A button, a row ... of the page was pressed.
@@ -6754,9 +6754,81 @@ private:
         }
     }
 
+    //  The lines of the log for the report, newest last, in at most "budget"
+    //  characters: a line that comes again and again with only other numbers
+    //  in it (the keyboard, the audio formats, a counter) once, with how many
+    //  more there were. When not all fit, the newest are kept, and every
+    //  warning and error from before them still comes, in a list of its own.
+    static void report_log(
+        const std::vector<const LogEntry*>& lines, int budget,
+        QStringList& out, QStringList& earlier, size_t& kept
+    ){
+        struct Group{
+            const LogEntry* first;
+            const LogEntry* last;
+            size_t more;
+        };
+        std::vector<Group> groups;
+        QString last_shape;
+        for (const LogEntry* entry : lines){
+            QString shape = entry->text;
+            for (QChar& ch : shape){
+                if (ch.isDigit()){
+                    ch = '#';
+                }
+            }
+            if (!groups.empty() && groups.back().first->level == entry->level && shape == last_shape){
+                groups.back().last = entry;
+                groups.back().more++;
+                continue;
+            }
+            groups.push_back(Group{entry, entry, 0});
+            last_shape = shape;
+        }
+        const auto text_of = [](const Group& group){
+            QString text = line_text(*group.first);
+            if (group.more > 0){
+                text += "\n" + time_text(group.last->msec) + " (the same line " +
+                    QString::number(group.more) + " more times, with other numbers)";
+            }
+            return text;
+        };
+        //  From the newest back, as long as it fits.
+        size_t first = groups.size();
+        int used = 0;
+        while (first > 0){
+            const int size = (int)text_of(groups[first - 1]).size() + 1;
+            if (used + size > budget){
+                break;
+            }
+            used += size;
+            first--;
+        }
+        //  The warnings and errors before that: the newest of them, in a
+        //  quarter of the room.
+        int room = budget / 4;
+        for (size_t c = first; c-- > 0;){
+            if (groups[c].first->level < 1){
+                continue;
+            }
+            const QString text = text_of(groups[c]);
+            if (room - (int)text.size() - 1 < 0){
+                break;
+            }
+            room -= (int)text.size() + 1;
+            earlier.prepend(text);
+        }
+        kept = 0;
+        for (size_t c = first; c < groups.size(); c++){
+            out << text_of(groups[c]);
+            kept += 1 + groups[c].more;
+        }
+    }
+
     //  What "Copy for Claude" and "Save .txt" give: where the program is,
-    //  what it sees, what was chosen, and the log (the selected range, or the
-    //  last 200 lines).
+    //  what it sees, what was chosen, and the log (the selected range, or as
+    //  much of the log as this screen has, repeats folded, in about 60,000
+    //  characters: a chat takes that in one piece).
     QString report() const{
         QStringList out;
         out << "# AIPlaysAll debug report";
@@ -6809,19 +6881,30 @@ private:
             }
             what = "the selected " + QString::number((int)std::lround(std::fabs(m_sel_a - m_sel_b))) + " s";
         }else{
-            const size_t first = m_log.size() > 200 ? m_log.size() - 200 : 0;
-            for (size_t c = first; c < m_log.size(); c++){
-                lines.push_back(&m_log[c]);
+            for (const LogEntry& entry : m_log){
+                lines.push_back(&entry);
             }
-            what = "the last " + QString::number(lines.size()) + " lines";
+        }
+        QStringList log;
+        QStringList earlier;
+        size_t kept = 0;
+        report_log(lines, 60000, log, earlier, kept);
+        if (!m_selection){
+            what = kept == lines.size()
+                ? "all " + QString::number(lines.size()) + " lines"
+                : "the last " + QString::number(kept) + " of " + QString::number(lines.size()) + " lines";
+            what += " (a line that comes again with other numbers: once, with how many more)";
+        }
+        if (!earlier.isEmpty()){
+            out << "## Warnings and errors before that";
+            out << earlier;
+            out << "";
         }
         out << "## Output log, " + what;
         if (lines.empty()){
             out << "(empty)";
         }
-        for (const LogEntry* entry : lines){
-            out << line_text(*entry);
-        }
+        out << log;
         //  Without what is private: it goes to Claude, a file, a forum.
         return scrub_private_text(out.join("\n")) + "\n";
     }
@@ -7688,8 +7771,8 @@ private:
         }
         panel(painter, m_log_rect, 26, with_alpha(PANEL, 0.80 * a), white(0.24 * a), 1.6);
         const double x = m_log_rect.left() + 24;
-        //  The name opens the whole log (the Output panel, with its search and
-        //  the long lines in full): the top bar has no Output of its own here.
+        //  The name opens the whole log: the file on disk (MainWindow::
+        //  open_log_file()), with the long lines in full.
         {
             const QString title = T("Output log");
             const QFont font = ui_font(22, 600);
@@ -10707,8 +10790,8 @@ public:
     virtual QWidget* covered() const override{
         return m_holder.data();
     }
-    //  Not on the settings: they are no program, and have no log.
-    virtual bool shows_output_button() const override{
+    //  Not the settings: they are no program.
+    virtual bool is_program() const override{
         return !(m_game < 0 && m_title == "Settings");
     }
 
@@ -10739,7 +10822,7 @@ public:
         const bool busy = canvas.app_busy();
         //  The settings are no program: "Ready" says nothing there. Only a
         //  program that runs meanwhile (or stopped with an error) is shown.
-        const bool program = shows_output_button();
+        const bool program = is_program();
         m_title_room = std::min(right, canvas.corner_left() - 24) - 24 - x;
         if (program || busy || !canvas.app_error().isEmpty()){
             //  The state: ready, or the program that runs. Left of the square
@@ -13758,17 +13841,15 @@ void Canvas::paint_app_menu(QPainter& painter){
         {"app:games", "Games"},
         {"app:settings", "Settings"},
         {"app:claude", "Claude"},
-        {"app:log", "Output"},
         {"app:buttons", "Buttons"},
         {"app:consoles", "Consoles"},
         {"app:about", "About"},
     };
     //  The same buttons on every page, in the same place: Games is there on
     //  the games too (it does nothing there), so that the bar does not move
-    //  from one page to the next. The log has no button of its own up here:
-    //  the name of the Output log on the page with the programs opens it.
-    //  Only a program on its own page (no log on it) keeps the button.
-    const bool with_output = m_page != nullptr && m_page->shows_output_button();
+    //  from one page to the next. The log has no button up here: Copy for
+    //  Claude on the page with the programs has what matters, and the name of
+    //  the Output log there opens the whole log file.
     double edge = std::min(1880.0, app_right_edge() - 10);
     //  Left of the square button of the overview, when it is there.
     if (shows_overview_button()){
@@ -13777,9 +13858,6 @@ void Canvas::paint_app_menu(QPainter& painter){
     double right = edge;
     for (size_t c = sizeof(ENTRIES) / sizeof(ENTRIES[0]); c-- > 0;){
         const Entry& entry = ENTRIES[c];
-        if (!with_output && QString(entry.id) == "app:log"){
-            continue;
-        }
         //  (In a window of its own the main window opens the guide of the
         //  consoles: always there.)
         if (QString(entry.id) == "app:consoles" && m_app_mode && !m_app.consoles){
@@ -17161,6 +17239,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         checker.check(report.contains("Video: USB3 Video") && report.contains("Audio: USB3 Audio") && report.contains("Board: COM4"), "it says what the checks saw");
         checker.check(report.contains("ERROR Video: black frame, signal lost?") && report.contains("WARN Board: no answer after 1.2 s"), "it has the lines of the log, with their levels");
         checker.check(report.contains("System:"), "it says what computer it is");
+        checker.check(report.contains("## Output log, all "), "it has all the lines this screen has, not only the last 200");
         programs_canvas.wait(0.3);
         save(programs_canvas, folder, "setup-46-programs-copied");
 
@@ -17647,7 +17726,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         save(window_screen, folder, "setup-61-window-programs");
         checker.check(window_screen.has_hit("app:log"), "the name of the Output log opens the whole log");
         window_screen.click("app:log");
-        checker.check(record.output == 1 && window_screen.page_name() == "programs", "it asks the window for the Output panel, and the page stays");
+        checker.check(record.output == 1 && window_screen.page_name() == "programs", "it asks the window for the whole log (the file), and the page stays");
         window_screen.click("prog:3");
         window_screen.wait(0.2);
         window_screen.click("start");

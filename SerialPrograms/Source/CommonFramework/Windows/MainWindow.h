@@ -87,6 +87,10 @@ public:
         DISCORD,    //  messages to Discord and the status (AIPlaysAll_Discord.h)
     };
     void show_window_panel(WindowPanel panel);
+    //  AIPlaysAll: the whole log, the file on disk, in the editor that
+    //  opens .log files (the button "Output" is gone: Copy for Claude has
+    //  what matters).
+    void open_log_file();
     WindowPanel window_panel() const{ return m_window_panel; }
     AIPlaysAll::PanelOverlay& panel_overlay(){ return *m_panel; }
 

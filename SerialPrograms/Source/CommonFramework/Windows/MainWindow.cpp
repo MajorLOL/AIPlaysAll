@@ -15,6 +15,8 @@
 #include <QTextDocumentFragment>
 #include <QTimer>
 #include <QDialog>
+#include <QDesktopServices>
+#include <QUrl>
 #include <QVBoxLayout>
 #include "Common/Cpp/ScopeExit.h"
 #include "Common/Cpp/Exceptions.h"
@@ -255,13 +257,25 @@ AIPlaysAll::AboutInfo MainWindow::about_info() const{
     return info;
 }
 
+void MainWindow::open_log_file(){
+    //  The same name as the file logger's (Main.cpp, global_file_logger()).
+    const QString path = QString::fromStdString(
+        USER_FILE_PATH() + Filesystem::application_binary_name().stem().string() +
+        (AIPlaysAll::is_overview_process() ? "-Installations" : "") + ".log"
+    );
+    if (!QFileInfo::exists(path) || !QDesktopServices::openUrl(QUrl::fromLocalFile(path))){
+        //  No file (--disable-file-logger) or nothing that opens it: the panel.
+        show_window_panel(WindowPanel::OUTPUT);
+    }
+}
+
 void MainWindow::open_start_panel(const QString& panel){
     if (panel == "settings"){
         show_settings();
     }else if (panel == "claude"){
         show_assistant(true);
     }else if (panel == "log"){
-        show_window_panel(WindowPanel::OUTPUT);
+        open_log_file();
     }else if (panel == "buttons"){
         show_window_panel(WindowPanel::BUTTONS);
     }else if (panel == "consoles"){
@@ -1062,7 +1076,7 @@ void MainWindow::make_app_view(bool test){
         show_window_panel(WindowPanel::ABOUT);
     };
     actions.output = [this]{
-        show_window_panel(WindowPanel::OUTPUT);
+        open_log_file();
     };
     actions.buttons = [this]{
         show_window_panel(WindowPanel::BUTTONS);

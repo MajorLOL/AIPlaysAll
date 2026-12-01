@@ -7736,7 +7736,7 @@ int check_app_interface(const QString& out, Logger& logger){
     check(view->page() == "host" && view->hosting(), "'Open its page' opens the program in the window, it does not leave");
     check(view->has_button("host-back") && view->has_button("host-sleep"), "the way back and the sleep switch are there");
     check(menu_there() && view->has_button("app:games"), "the buttons of the top bar are on the program too");
-    check(view->has_button("app:log"), "with Output: a program's own page has no log of its own");
+    check(!view->has_button("app:log"), "without Output: the top bar is the same on every page");
     check(has_content(save("program", true)), "the program is drawn");
     let_run(300);
 
