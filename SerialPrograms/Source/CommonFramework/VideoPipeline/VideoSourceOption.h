@@ -34,6 +34,11 @@ public:
     void set_descriptor(std::shared_ptr<VideoSourceDescriptor> descriptor);
     std::shared_ptr<VideoSourceDescriptor> get_descriptor_from_cache(VideoSourceType type);
 
+    //  AIPlaysAll: a source of this type was used before (it is in the cache).
+    bool has_cached_descriptor(VideoSourceType type) const{
+        return m_descriptor_cache.find(type) != m_descriptor_cache.end();
+    }
+
 
 public:
     void load_json(const JsonValue& json);

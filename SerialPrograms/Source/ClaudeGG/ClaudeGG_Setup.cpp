@@ -5278,16 +5278,9 @@ public:
             m_device_ids << QByteArray() << QByteArray();
             return;
         }
-        //  (Each installation remembers its own capture card.)
-        const QString wanted = QSettings(QSettings::IniFormat, QSettings::UserScope, "ClaudeGG", "Setup")
-            .value(instance_setting_key("capture_device")).toString();
-        int index = 0;
-        for (int c = 0; c < m_video_names.size(); c++){
-            if (m_video_names[c] == wanted){
-                index = c;
-            }
-        }
-        select_video(index, false);
+        //  (Each installation remembers its own capture card.) A program whose
+        //  video input was never chosen takes the same one (VideoSession.cpp).
+        select_video(std::max(0, setup_card_index(m_video_names, setup_card_name())), false);
     }
     ~LiveInput(){
         stop();
