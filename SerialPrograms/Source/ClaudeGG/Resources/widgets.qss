@@ -312,3 +312,39 @@ QToolTip {
     border: 1px solid @line@;
     padding: 4px 6px;
 }
+
+/* ---- The page Settings of the main window ----
+ *
+ * Pokemon Automation's list of options (the page has the property
+ * ppSettingsPage, MainWindow.cpp): larger letters and more room, like the
+ * program's own pages. The options of the programs keep their size.
+ */
+
+QWidget[ppSettingsPage="true"] QWidget {
+    font-size: 11pt;
+}
+QWidget[ppSettingsPage="true"] QLabel {
+    padding: 5px 0px;
+}
+QWidget[ppSettingsPage="true"] QLineEdit,
+QWidget[ppSettingsPage="true"] QComboBox,
+QWidget[ppSettingsPage="true"] QSpinBox,
+QWidget[ppSettingsPage="true"] QDoubleSpinBox {
+    padding: 5px 10px;
+    border-radius: 6px;
+}
+QWidget[ppSettingsPage="true"] QPushButton {
+    padding: 6px 14px;
+    border-radius: 6px;
+}
+QWidget[ppSettingsPage="true"] QLineEdit#ppOptionsSearch {
+    padding: 8px 12px;
+    border-radius: 8px;
+    margin: 6px 0px 8px 0px;
+}
+QWidget[ppSettingsPage="true"] QGroupBox {
+    padding: 16px 10px 8px 10px;
+}
+QWidget[ppSettingsPage="true"] QGroupBox::title {
+    color: @text@;
+}

@@ -719,6 +719,9 @@ void MainWindow::load_panel(
         int game = -1;
         QString game_name;
         QString title = "Settings";
+        //  ClaudeGG: the settings page has larger letters and more room
+        //  (widgets.qss, "ppSettingsPage"); a program's options do not.
+        m_current_panel_widget->setProperty("ppSettingsPage", &current == &GlobalSettings_Descriptor::instance());
         if (&current != &GlobalSettings_Descriptor::instance()){
             title = QString::fromStdString(current.display_name());
             const QString name = QString::fromStdString(m_program_list->current_game());
