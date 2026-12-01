@@ -34,6 +34,10 @@ private:
     // and so can't be moved
     std::vector<std::unique_ptr<SettingsResourceDownloadRow>> m_resource_rows;
 
+    //  AIPlaysAll: rows made after the table (see connect_row_with_download()).
+    Mutex m_late_lock;
+    std::vector<std::unique_ptr<SettingsResourceDownloadRow>> m_late_rows;
+
 };
 
 

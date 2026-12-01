@@ -54,6 +54,11 @@ public:
     void set_input(std::shared_ptr<AudioSourceDescriptor> descriptor);
     std::shared_ptr<AudioSourceDescriptor> get_input_from_cache(AudioSourceType type);
 
+    //  AIPlaysAll: an input of this type was used before (it is in the cache).
+    bool has_cached_input(AudioSourceType type) const{
+        return m_input_cache.find(type) != m_input_cache.end();
+    }
+
     const AudioDeviceInfo& output_device() const{ return m_output_device; }
     AudioDisplayType display_type() const{ return m_display_type; }
     double volume() const{ return m_volume; }

@@ -483,6 +483,16 @@ QString port_chip(int vendor, int product){
     }
 }
 
+QString setup_board_port(){
+    for (const PortInfo& port : find_ports()){
+        if (!port.chip.isEmpty() || port.vendor == 0x2E8A){
+            //  find_ports() gives the path on Linux and macOS; a controller
+            //  keeps the port's name.
+            return QSerialPortInfo(port.name).portName();
+        }
+    }
+    return QString();
+}
 std::vector<PortInfo> find_ports(){
     std::vector<PortInfo> ports;
     const QList<QSerialPortInfo> list = QSerialPortInfo::availablePorts();

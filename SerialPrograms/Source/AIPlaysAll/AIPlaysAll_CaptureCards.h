@@ -140,6 +140,21 @@ struct SetupCard{
 SetupCard setup_capture_card();
 
 
+//  The sound of a capture card: of the audio inputs ("audio_names", with the
+//  physical device of each in "audio_containers", empty when not known), the
+//  one of the same USB device as the video ("camera_container"), else the one
+//  that shares the most words of its name with "camera_name" (words such as
+//  "USB", "Video" or "Audio" do not count). -1: none.
+int card_audio_index(
+    const QString& camera_name, const QByteArray& camera_container,
+    const QStringList& audio_names, const QList<QByteArray>& audio_containers
+);
+
+//  The audio input (QAudioDevice::id()) of the setup page's card, which a
+//  program also takes when its own audio input was never chosen. Empty: none.
+std::string setup_card_audio_id();
+
+
 //  The checks of this file: the number that failed, what failed in "report".
 int capture_card_tests(QStringList& report);
 

@@ -5688,44 +5688,17 @@ private:
 
     //  The sound of the card is the input that has a word of its name.
     void start_audio(int index){
-        static const QStringList GENERIC{"video", "audio", "capture", "camera", "webcam", "device", "digital", "interface", "input", "usb", "microphone"};
-        auto words = [&](const QString& text){
-            QStringList found;
-            for (const QString& word : text.toLower().split(QRegularExpression("[^a-z0-9]+"), Qt::SkipEmptyParts)){
-                if (word.size() >= 3 && !GENERIC.contains(word)){
-                    found << word;
-                }
-            }
-            return found;
-        };
-        const QStringList wanted = words(m_video_names[index]);
+        //  The same rule as for a program (AIPlaysAll_CaptureCards.h).
         const QList<QAudioDevice> inputs = QMediaDevices::audioInputs();
-        QAudioDevice best;
-        //  First the sound of the same USB device (Windows: its container id),
-        //  whatever its name: the name of the sound of an Elgato HD60 X did not
-        //  share a word with the name of its video ("Audio: no input found").
+        QStringList names;
+        QList<QByteArray> containers;
+        for (const QAudioDevice& device : inputs){
+            names << device.description();
+            containers << audio_container(device.id());
+        }
         const QByteArray container = index < m_device_ids.size() ? camera_container(m_device_ids[index]) : QByteArray();
-        if (!container.isEmpty()){
-            for (const QAudioDevice& device : inputs){
-                if (audio_container(device.id()) == container){
-                    best = device;
-                    break;
-                }
-            }
-        }
-        int best_score = 0;
-        for (const QAudioDevice& device : best.isNull() ? inputs : QList<QAudioDevice>()){
-            int score = 0;
-            for (const QString& word : words(device.description())){
-                if (wanted.contains(word)){
-                    score++;
-                }
-            }
-            if (score > best_score){
-                best_score = score;
-                best = device;
-            }
-        }
+        const int chosen = card_audio_index(m_video_names[index], container, names, containers);
+        const QAudioDevice best = chosen < 0 ? QAudioDevice() : inputs[chosen];
         if (best.isNull()){
             return;
         }
