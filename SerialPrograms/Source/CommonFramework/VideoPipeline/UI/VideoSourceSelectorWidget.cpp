@@ -244,6 +244,17 @@ void VideoSourceSelectorWidget::update_resolution_list(){
         }
         m_resolution_box->setCurrentIndex(resolution_index);
 
+        if (m_formats.empty()){
+            //  AIPlaysAll: not "Unable to find entry for this resolution" when
+            //  there is no video at all; say what to do.
+            const std::shared_ptr<const VideoSourceDescriptor> descriptor = m_session.descriptor();
+            if (!descriptor || descriptor->type == VideoSourceType::None){
+                m_logger.log("No video input is chosen: pick the capture card under \"Video Input\".", COLOR_RED);
+            }else if (descriptor->type == VideoSourceType::Camera){
+                m_logger.log("The capture card gives no picture: is another program (OBS, the camera app) using it? Close that and press \"Reset Video\".", COLOR_RED);
+            }
+            return;
+        }
         if (resolution_index < 0){
             m_logger.log("Unable to find entry for this resolution.", COLOR_RED);
             return;

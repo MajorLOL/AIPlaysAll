@@ -12,6 +12,8 @@
 #include "CommonFramework/VideoPipeline/VideoPipelineOptions.h"
 #include "Backends/VideoFrameQt.h"
 #include "Sources/VideoSource_Null.h"
+#include "Sources/VideoSource_Camera.h"
+#include "AIPlaysAll/AIPlaysAll_CaptureCards.h"
 #include "VideoSession.h"
 
 //#include <iostream>
@@ -34,6 +36,28 @@ std::set<VideoSession*>& session_list(){
     return list;
 }
 
+}
+
+//  AIPlaysAll: a program whose video input was never chosen (none, and no
+//  camera in its saved settings, as on a new computer) takes the capture card
+//  of the setup page. Before, it started with no video input at all: no
+//  picture, and "Unable to find entry for this resolution" in the log.
+static std::shared_ptr<VideoSourceDescriptor> source_or_setup_card(Logger& logger, const VideoSourceOption& option){
+    std::shared_ptr<VideoSourceDescriptor> descriptor = option.descriptor();
+    if (descriptor && descriptor->type != VideoSourceType::None){
+        return descriptor;
+    }
+    if (option.has_cached_descriptor(VideoSourceType::Camera)){
+        //  A camera was chosen before and "None" after it: keep that.
+        return descriptor;
+    }
+    const AIPlaysAll::SetupCard card = AIPlaysAll::setup_capture_card();
+    if (card.id.empty()){
+        logger.log("Video input: none is chosen and there is no capture card.", COLOR_ORANGE);
+        return descriptor;
+    }
+    logger.log("Video input: none was chosen for this program, so it takes the card of the setup page: " + card.name, COLOR_BLUE);
+    return std::make_shared<VideoSourceDescriptor_Camera>(CameraInfo(card.id));
 }
 
 VideoSnapshot latest_video_snapshot(WallClock::duration max_age){
@@ -97,7 +121,7 @@ VideoSession::VideoSession(Logger& logger, VideoSourceOption& option)
     if (watchdog_timeout != 0){
         global_watchdog().add(*this, std::chrono::seconds(watchdog_timeout));
     }
-    set_source(option.descriptor(), option.m_resolution, option.m_format, option.m_fps);
+    set_source(source_or_setup_card(m_logger, option), option.m_resolution, option.m_format, option.m_fps);
 
     //  Only now it is whole enough to be asked for a picture.
     LockGuard<Mutex> lg(session_list_lock());
@@ -176,7 +200,7 @@ void VideoSession::save(VideoSourceOption& option) const{
 void VideoSession::load(const VideoSourceOption& option){
     auto scope = m_sanitizer.check_scope();
     set_source(
-        option.descriptor(),
+        source_or_setup_card(m_logger, option),
         option.m_resolution,
         option.m_format,
         option.m_fps

@@ -9,9 +9,13 @@
 #include <QCameraDevice>
 #include <QCameraFormat>
 #include <QRegularExpression>
+#include <QSettings>
 #include "CommonFramework/VideoPipeline/Backends/VideoFrameQt.h"
+#include "CommonFramework/VideoPipeline/Backends/MediaServicesQt6.h"
+#include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_CaptureCards.h"
+#include "AIPlaysAll_OldSettings.h"
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -437,6 +441,41 @@ QByteArray audio_container(const QByteArray& audio_id){
 
 
 
+int setup_card_index(const QStringList& names, const QString& wanted){
+    if (!wanted.isEmpty()){
+        const int index = (int)names.indexOf(wanted);
+        if (index >= 0){
+            return index;
+        }
+    }
+    for (int c = 0; c < (int)names.size(); c++){
+        const KnownCaptureCard* card = recognize_capture_card(names[c]);
+        if (card != nullptr && card->link != CaptureLink::CAMERA && card->link != CaptureLink::VIRTUAL){
+            return c;
+        }
+    }
+    return names.isEmpty() ? -1 : 0;
+}
+QString setup_card_name(){
+    //  Where the setup page keeps it (AIPlaysAll_Setup.cpp, LiveInput).
+    return QSettings(QString::fromStdString(settings_store("Setup")), QSettings::IniFormat)
+        .value(instance_setting_key("capture_device")).toString();
+}
+SetupCard setup_capture_card(){
+    const QList<QCameraDevice> cameras = GlobalMediaServices::instance().get_all_cameras_blocking();
+    QStringList names;
+    for (const QCameraDevice& camera : cameras){
+        names << camera.description();
+    }
+    const int index = setup_card_index(names, setup_card_name());
+    if (index < 0){
+        return {};
+    }
+    return {cameras[index].id().toStdString(), names[index].toStdString()};
+}
+
+
+
 int capture_card_tests(QStringList& report){
     int failures = 0;
     auto check = [&](bool ok, const QString& what){
@@ -519,6 +558,14 @@ int capture_card_tests(QStringList& report){
     check(advice.not_a_card && !advice.slow, "a camera is not slow, it is not a card");
     check(QString::fromStdString(capture_log_line("USB3 Video", hd60x)).startsWith("Capture card: USB3 Video: USB 3 HDMI dongle"),
         "the line of the log");
+
+    //  The card of the setup page (and of a program that has none chosen).
+    const QStringList inputs{"Integrated Webcam", "OBS Virtual Camera", "USB Video", "Game Capture HD60 X"};
+    check(setup_card_index(inputs, "Game Capture HD60 X") == 3, "the card chosen on the setup page");
+    check(setup_card_index(inputs, "") == 2, "none chosen: the first capture card, not the webcam or OBS");
+    check(setup_card_index(inputs, "Elgato HD60 S") == 2, "the chosen card is not there: the first capture card");
+    check(setup_card_index({"Integrated Webcam", "Some Card"}, "") == 0, "no card known by name: the first input");
+    check(setup_card_index({}, "USB Video") == -1, "no video input at all");
     return failures;
 }
 
