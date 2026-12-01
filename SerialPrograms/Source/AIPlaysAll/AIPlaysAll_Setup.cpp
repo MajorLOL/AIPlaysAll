@@ -5275,6 +5275,7 @@ public:
         if (m_phone_mode){
             return;
         }
+        m_released = false;
         stop();
         m_picture = QImage();
         m_has_picture = false;
@@ -5333,6 +5334,20 @@ public:
     }
     bool borrowed() const{
         return (bool)m_borrowed;
+    }
+    //  The program's own page opens instead of this one ("Open its page"):
+    //  the page lets go of the card and its sound before the program takes
+    //  them, and does not take them again (a new page does). With both open
+    //  on one card the program got a black picture.
+    void release(){
+        if (m_phone_mode || m_synthetic || m_borrowed || m_released){
+            return;
+        }
+        stop();
+        m_released = true;
+        m_audio_ok = false;
+        m_level = 0;
+        m_fps = 0;
     }
     //  A touch of the person on the phone's picture: a tap at "from" (held
     //  "ms"), or a swipe from "from" to "to" over "ms". The places are parts
@@ -5433,6 +5448,9 @@ public:
         }
         if (m_borrowed){
             step_borrowed(dt);
+            return;
+        }
+        if (m_released){
             return;
         }
         if (m_since_fps >= 1.0){
@@ -5787,6 +5805,8 @@ private:
     QString m_error;
     //  The picture of the program that runs (see borrow()).
     std::function<QImage(double& fps)> m_borrowed;
+    //  Let go for good (see release()).
+    bool m_released = false;
     double m_since_borrow = 0;
 
     std::unique_ptr<QAudioSource> m_audio_source;
@@ -6149,6 +6169,7 @@ public:
             const HomeProgram* program = selected_program();
             if (program != nullptr && canvas.app_mode() && !running_here()){
                 flush_options();
+                m_input.release();
                 canvas.open_program_page(m_game, program->name, false);
             }
         }

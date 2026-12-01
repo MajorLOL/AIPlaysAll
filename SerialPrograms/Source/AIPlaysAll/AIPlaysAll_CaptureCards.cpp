@@ -6,6 +6,7 @@
  */
 
 #include <algorithm>
+#include <atomic>
 #include <QAudioDevice>
 #include <QCameraDevice>
 #include <QCameraFormat>
@@ -463,7 +464,23 @@ QString setup_card_name(){
     return QSettings(QString::fromStdString(settings_store("Setup")), QSettings::IniFormat)
         .value(instance_setting_key("capture_device")).toString();
 }
+namespace{
+std::atomic<int> setup_choices_off_count{0};
+}
+SetupChoicesOff::SetupChoicesOff(){
+    setup_choices_off_count++;
+}
+SetupChoicesOff::~SetupChoicesOff(){
+    setup_choices_off_count--;
+}
+bool setup_choices_off(){
+    return setup_choices_off_count.load() > 0;
+}
+
 SetupCard setup_capture_card(){
+    if (setup_choices_off()){
+        return SetupCard();
+    }
     const QList<QCameraDevice> cameras = GlobalMediaServices::instance().get_all_cameras_blocking();
     QStringList names;
     for (const QCameraDevice& camera : cameras){
@@ -552,6 +569,15 @@ int capture_card_tests(QStringList& report){
         const KnownCaptureCard* card = recognize_capture_card(name);
         return card == nullptr ? QString() : QString::fromUtf8(card->slug);
     };
+
+    //  A program made only for its options takes nothing of the setup page.
+    check(!setup_choices_off(), "the setup page's choices are taken");
+    {
+        SetupChoicesOff only_options;
+        check(setup_choices_off(), "not by a program made only for its options");
+        check(setup_capture_card().id.empty() && setup_card_audio_id().empty(), "which gets no card and no sound");
+    }
+    check(!setup_choices_off(), "and after it they are taken again");
 
     //  The names as Windows gives them.
     check(slug("Game Capture HD60 X") == "elgato-hd60x", "the HD60 X");
