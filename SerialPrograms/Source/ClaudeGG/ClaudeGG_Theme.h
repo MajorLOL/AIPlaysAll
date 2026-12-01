@@ -3,10 +3,12 @@
  *  Part of ClaudeGG, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  The look of the program. Two themes (Night and Day), each in the blue of
- *  the logo or the color of a starter (Fire, Water or Grass): the screens of the shell (the games, the
- *  programs, the buttons along the top) take the starter's color, the rest (the
- *  "screen") stays quiet. Qt's Fusion style with a palette of these colors
+ *  The look of the program. Two themes (Night and Day) in quiet grays, with
+ *  the blue of the logo only for what is pressed and selected, like the main
+ *  window; Claude's orange is kept for what an AI does. (Until 1 December
+ *  2026 the themes could also take the color of a starter: Fire, Water or
+ *  Grass. Fire was too close to that orange, and the main window never took
+ *  the starter's color.) Qt's Fusion style with a palette of these colors
  *  draws the standard widgets, with a style sheet (Resources/theme.qss) on
  *  top of it. The two classic looks of Pokemon Automation stay available.
  *
@@ -25,15 +27,6 @@
 
 namespace PokemonAutomation{
 namespace ClaudeGG{
-
-
-enum class Starter{
-    FIRE,
-    WATER,
-    GRASS,
-    //  The blue of the logo: the default.
-    BLUE,
-};
 
 
 struct ThemeColors{
@@ -65,7 +58,7 @@ struct ThemeColors{
     QColor danger;
 };
 
-ThemeColors make_theme_colors(bool dark, Starter starter);
+ThemeColors make_theme_colors(bool dark);
 QPalette make_palette(const ThemeColors& colors);
 QString make_style_sheet(const ThemeColors& colors);
 
@@ -76,7 +69,7 @@ const ThemeColors& theme_colors();
 //  Applies a theme to the whole application: the style, the palette, the
 //  style sheet and (Qt 6.8 and later) the color of the window frames.
 //  Only on the main thread, once the QApplication exists.
-void apply_theme(UiThemeMode mode, Starter starter);
+void apply_theme(UiThemeMode mode);
 
 //  The typeface of the name and the headings (Jersey 20, in the program's
 //  resources). The application's font in bold if it cannot be loaded.

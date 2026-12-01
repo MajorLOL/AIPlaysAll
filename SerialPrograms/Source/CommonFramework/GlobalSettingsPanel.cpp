@@ -241,7 +241,6 @@ GlobalSettings::GlobalSettings()
 #endif
     )
     , THEME(CONSTRUCT_TOKEN)
-    , STARTER_COLOR(CONSTRUCT_TOKEN)
     , OCR_LIBRARY(
         "<b>OCR library:",
         {
@@ -379,7 +378,6 @@ GlobalSettings::GlobalSettings()
     PA_ADD_OPTION(STATS_FILE);
     PA_ADD_OPTION(TEMP_FOLDER);
     PA_ADD_OPTION(THEME);
-    PA_ADD_OPTION(STARTER_COLOR);
     PA_ADD_OPTION(WALLPAPER);
     PA_ADD_OPTION(OCR_LIBRARY);
 
