@@ -1,0 +1,10 @@
+{
+ "<b>Output Window log level:</b>": "<b>Nivel de registro de la ventana de salida:</b>",
+ "Verbose: show every possible log line": "Detallado: mostrar todas las líneas posibles",
+ "Debug: show debug and other logs below": "Depuración: mostrar depuración y los niveles de abajo",
+ "Info: (default) show info and other logs below": "Info: (predeterminado) mostrar info y los niveles de abajo",
+ "Warning: show warning and other logs below": "Advertencia: mostrar advertencias y los niveles de abajo",
+ "Error: show error and critical logs": "Error: mostrar errores y líneas críticas",
+ "Critical: show only critical logs": "Crítico: mostrar solo líneas críticas",
+ "Log level:": "Nivel de registro:"
+}
