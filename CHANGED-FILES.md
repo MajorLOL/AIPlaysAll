@@ -1,6 +1,6 @@
 # AIPlaysAll: the files that differ from Pokémon Automation
 
-Every file that was added (A), changed (M) or removed (D) compared with Pokémon Automation's Arduino-Source at commit `743ac0d225d1d7a756d4b861e901c0fc4217eaee` ("run distortion augmentation on test UI (#1949)", `main` of 21 November 2026), the base of this code; as of build 102. 278 added, 127 changed, 0 removed, 405 in all. The reasons are in [CHANGES.md](CHANGES.md). The lines of each change: `git remote add upstream https://github.com/PokemonAutomation/Arduino-Source.git`, `git fetch upstream`, then `git diff 743ac0d225d1d7a756d4b861e901c0fc4217eaee HEAD`.
+Every file that was added (A), changed (M) or removed (D) compared with Pokémon Automation's Arduino-Source at commit `743ac0d225d1d7a756d4b861e901c0fc4217eaee` ("run distortion augmentation on test UI (#1949)", `main` of 21 November 2026), the base of this code; as of build 102. 278 added, 128 changed, 0 removed, 406 in all. The reasons are in [CHANGES.md](CHANGES.md). The lines of each change: `git remote add upstream https://github.com/PokemonAutomation/Arduino-Source.git`, `git fetch upstream`, then `git diff 743ac0d225d1d7a756d4b861e901c0fc4217eaee HEAD`.
 
 | Where | Added | Changed | Removed |
 |---|---|---|---|
@@ -15,7 +15,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 | `SerialPrograms/Source/CommonTools` | 0 | 3 | 0 |
 | `SerialPrograms/Source/ComputerPrograms` | 0 | 2 | 0 |
 | `SerialPrograms/Source/Controllers` | 0 | 2 | 0 |
-| `SerialPrograms/Source/GameConsole` | 0 | 4 | 0 |
+| `SerialPrograms/Source/GameConsole` | 0 | 5 | 0 |
 | `SerialPrograms/Source/Integrations` | 0 | 2 | 0 |
 | `SerialPrograms/Source/ML` | 0 | 2 | 0 |
 | `SerialPrograms/Source/NintendoSwitch` | 0 | 2 | 0 |
@@ -247,6 +247,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 ## `SerialPrograms/Source/GameConsole`
 
 - M `SerialPrograms/Source/GameConsole/Framework/ConsolePanelSession.h`
+- M `SerialPrograms/Source/GameConsole/Framework/ConsoleSystemSession.cpp`
 - M `SerialPrograms/Source/GameConsole/Framework/ConsoleProgramSession.h`
 - M `SerialPrograms/Source/GameConsole/Framework/MultiConsolePanelSession.h`
 - M `SerialPrograms/Source/GameConsole/Framework/MultiConsoleProgramSession.h`

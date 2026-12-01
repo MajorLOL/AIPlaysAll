@@ -87,6 +87,7 @@
 #include "CommonFramework/Logging/Logger.h"
 #include "CommonFramework/VideoPipeline/VideoPipelineOptions.h"
 #include "ClaudeGG_CaptureCards.h"
+#include "ClaudeGG_CardFeed.h"
 #include "ClaudeGG_ConsoleGuide.h"
 #include "ClaudeGG_Discord.h"
 #include "ClaudeGG_Obs.h"
@@ -5672,6 +5673,8 @@ private:
     }
 
     void on_frame(const QVideoFrame& frame){
+        //  (OBS may look at it too: the card is open only here.)
+        CardFeed::offer(frame);
         const double now = (double)m_clock.elapsed() / 1000.0;
         m_window_frames++;
         m_last_frame = now;

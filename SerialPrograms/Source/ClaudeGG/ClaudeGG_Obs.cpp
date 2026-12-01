@@ -24,6 +24,8 @@
 #include <QJsonDocument>
 #include <QLabel>
 #include <QLineEdit>
+#include <QCameraDevice>
+#include <QMediaDevices>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
@@ -69,6 +71,8 @@ const char* const OVERLAY_SOURCE = "AIPlaysAll overlay";
 const char* const PHONE_SOURCE = "AIPlaysAll phone";
 //  The other sources of "Prepare everything".
 const char* const CAPTURE_SOURCE = "AIPlaysAll capture card";
+//  The capture card through AIPlaysAll (a Browser source of ClaudeGG_CardFeed).
+const char* const GAME_SOURCE = "AIPlaysAll game";
 const char* const CHAT_SOURCE = "AIPlaysAll chat";
 //  The names of these sources before 30 November 2026, when the program was
 //  Claude GG: renamed in OBS when it connects, so that they keep their place
@@ -201,6 +205,23 @@ ObsOption::ObsOption()
         "",
         "HD60 X"
     )
+    , GAME_FROM_AIPLAYSALL(
+        "<b>Capture card through AIPlaysAll:</b><br>Windows gives a capture card to one program at a time. "
+        "With this on, AIPlaysAll keeps the card and Prepare everything shows its picture in OBS (a Browser source), "
+        "so both have the game. Off: OBS opens the card itself, and AIPlaysAll has no picture while OBS has it.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        true
+    )
+    , GAME_QUALITY(
+        "<b>Quality of the game for OBS:</b><br>The pictures are made for OBS only while it looks. Higher costs more of the processor.",
+        {
+            {CardFeed::Quality::LIGHT,      "light",    "720p, 30 fps (light)"},
+            {CardFeed::Quality::FULL_30,    "full30",   "1080p, 30 fps"},
+            {CardFeed::Quality::FULL_60,    "full60",   "1080p, 60 fps (heavy)"},
+        },
+        LockMode::UNLOCK_WHILE_RUNNING,
+        CardFeed::Quality::LIGHT
+    )
     , SCENE_CHAT(
         "<b>Chat in that scene:</b><br>The chat of your Twitch channel (panel Twitch) as a column on the right; "
         "the game gets the rest.",
@@ -219,6 +240,8 @@ ObsOption::ObsOption()
     PA_ADD_OPTION(SCENE_NAME);
     PA_ADD_OPTION(SCENE_PICTURE);
     PA_ADD_OPTION(CAPTURE_DEVICE);
+    PA_ADD_OPTION(GAME_FROM_AIPLAYSALL);
+    PA_ADD_OPTION(GAME_QUALITY);
     PA_ADD_OPTION(SCENE_CHAT);
     PA_ADD_STATIC(TEXT);
 }
@@ -234,6 +257,7 @@ ObsOption& obs_settings(){
         }catch (...){
             global_logger_tagged().log("OBS: its settings could not be read; the standard ones are used.", COLOR_ORANGE);
         }
+        CardFeed::set_quality((CardFeed::Quality)option->GAME_QUALITY);
         return option;
     }();
     return *settings;
@@ -243,6 +267,7 @@ void save_obs_settings(){
     try{
         QDir().mkpath(QString::fromStdString(SETTINGS_PATH()));
         obs_settings().to_json().dump(settings_file().toStdString());
+        CardFeed::set_quality((CardFeed::Quality)obs_settings().GAME_QUALITY);
     }catch (...){
         global_logger_tagged().log("OBS: its settings could not be written.", COLOR_RED);
     }
@@ -528,6 +553,11 @@ int run_obs_self_check(QString& log){
     const int phone_failed = PhoneFeed::run_phone_feed_self_check(phone_log);
     log += phone_log;
     failed += phone_failed;
+    //  The picture of the capture card for OBS.
+    QString card_log;
+    const int card_failed = CardFeed::run_card_feed_self_check(card_log);
+    log += card_log;
+    failed += card_failed;
     return failed;
 }
 
@@ -1305,6 +1335,10 @@ void Connection::add_phone_source(bool automatic, std::function<void(bool ok, bo
                 if (name == OVERLAY_SOURCE){
                     overlay_index = item.value("sceneItemIndex").toInt(-1);
                 }
+                //  (The capture card through AIPlaysAll is a capture card too.)
+                if (name == GAME_SOURCE){
+                    capture_card = true;
+                }
                 if (kind == "dshow_input" || kind == "av_capture_input" || kind == "av_capture_input_v2" ||
                     kind == "v4l2_input" || kind == "macos-avcapture"
                 ){
@@ -1609,6 +1643,10 @@ void Connection::prepare_game(const std::shared_ptr<PrepareJob>& job){
     case ScenePicture::CAPTURE_CARD:
         break;
     }
+    if (obs_settings().GAME_FROM_AIPLAYSALL){
+        prepare_card_feed(job);
+        return;
+    }
     //  A capture card that OBS has already is used again: OBS opens a card
     //  only once, and a second source of the same card stays black.
     QJsonObject list;
@@ -1789,6 +1827,108 @@ void Connection::prepare_capture_use(const std::shared_ptr<PrepareJob>& job, con
     });
 }
 
+void Connection::prepare_card_feed(const std::shared_ptr<PrepareJob>& job){
+    const bool automatic = (ScenePicture)obs_settings().SCENE_PICTURE == ScenePicture::AUTOMATIC;
+    if (automatic && QMediaDevices::videoInputs().isEmpty()){
+        //  This computer has no capture card: the phone, when there is one.
+        prepare_phone(job);
+        return;
+    }
+    //  OBS's own sources of the card let it go (they would keep it from
+    //  AIPlaysAll): each is shown only while visible, and hidden in this scene.
+    QJsonObject list;
+    list["inputKind"] = "dshow_input";
+    ask("GetInputList", list, [this, job](bool ok, const QString&, const QJsonObject& data){
+        if (!prepare_alive(job)){
+            return;
+        }
+        auto inputs = std::make_shared<QStringList>();
+        if (ok){
+            for (const QJsonValue& value : data.value("inputs").toArray()){
+                const QString name = value.toObject().value("inputName").toString();
+                if (!name.isEmpty()){
+                    inputs->append(name);
+                }
+            }
+        }
+        prepare_card_feed_release(job, inputs, 0);
+    });
+}
+
+void Connection::prepare_card_feed_release(const std::shared_ptr<PrepareJob>& job, std::shared_ptr<QStringList> inputs, int index){
+    if (index >= inputs->size()){
+        prepare_card_feed_source(job);
+        return;
+    }
+    const QString input = inputs->at(index);
+    QJsonObject which;
+    which["inputName"] = input;
+    ask("GetInputSettings", which, [this, job, inputs, index, input](bool ok, const QString&, const QJsonObject& data){
+        if (!prepare_alive(job)){
+            return;
+        }
+        const QString device = ok ? data.value("inputSettings").toObject().value("video_device_id").toString() : QString();
+        const QString name = device_name(device);
+        const bool card = input == CAPTURE_SOURCE || is_wanted_card(name, wanted_card()) ||
+            (wanted_card().isEmpty() && recognize_capture_card(name) != nullptr);
+        if (!card){
+            prepare_card_feed_release(job, inputs, index + 1);
+            return;
+        }
+        QJsonObject settings;
+        settings["deactivate_when_not_showing"] = true;
+        QJsonObject update;
+        update["inputName"] = input;
+        update["inputSettings"] = settings;
+        request("SetInputSettings", update);
+        QJsonObject find;
+        find["sceneName"] = job->scene;
+        find["sourceName"] = input;
+        ask("GetSceneItemId", find, [this, job, inputs, index, input](bool found, const QString&, const QJsonObject& item){
+            if (!prepare_alive(job)){
+                return;
+            }
+            if (found){
+                QJsonObject hide;
+                hide["sceneName"] = job->scene;
+                hide["sceneItemId"] = item.value("sceneItemId").toInt(-1);
+                hide["sceneItemEnabled"] = false;
+                request("SetSceneItemEnabled", hide);
+            }
+            job->line(tr_ui("\"%1\" of OBS lets the capture card go, so that AIPlaysAll keeps it: hidden here, and shown only while visible.").arg(input));
+            prepare_card_feed_release(job, inputs, index + 1);
+        });
+    });
+}
+
+void Connection::prepare_card_feed_source(const std::shared_ptr<PrepareJob>& job){
+    const std::string host = obs_settings().HOST;
+    if (!host.empty() && host != "127.0.0.1" && host != "localhost" && host != "::1"){
+        job->line(tr_ui("OBS is on another computer: the capture card through AIPlaysAll works only with OBS on this computer."), true);
+        prepare_overlay(job);
+        return;
+    }
+    QJsonObject settings;
+    settings["url"] = CardFeed::page_url();
+    settings["width"] = job->layout.game.width();
+    settings["height"] = job->layout.game.height();
+    //  Not shown: the page closes, and AIPlaysAll makes no pictures for it.
+    settings["shutdown"] = true;
+    settings["restart_when_active"] = true;
+    browser_source(job, GAME_SOURCE, settings, job->layout.game, [this, job](bool ok, const QString& why){
+        if (!prepare_alive(job)){
+            return;
+        }
+        if (ok){
+            job->game_source = GAME_SOURCE;
+            job->line(tr_ui("The game: the capture card through AIPlaysAll (%1). Its sound: add the card's audio device in OBS (Audio Input Capture).").arg(CardFeed::page_url()));
+        }else{
+            job->line(tr_ui("OBS did not add the game: %1").arg(why), true);
+        }
+        prepare_overlay(job);
+    });
+}
+
 void Connection::prepare_phone(const std::shared_ptr<PrepareJob>& job){
     const bool automatic = (ScenePicture)obs_settings().SCENE_PICTURE == ScenePicture::AUTOMATIC;
     const bool phone = !QString::fromStdString(std::string(GlobalSettings::instance().MOBILE_HOST)).trimmed().isEmpty();
@@ -1886,7 +2026,7 @@ void Connection::prepare_finish(const std::shared_ptr<PrepareJob>& job){
         }
         if (ok){
             const QJsonArray items = data.value("sceneItems").toArray();
-            const QStringList own{CAPTURE_SOURCE, PHONE_SOURCE, OVERLAY_SOURCE, CHAT_SOURCE};
+            const QStringList own{CAPTURE_SOURCE, GAME_SOURCE, PHONE_SOURCE, OVERLAY_SOURCE, CHAT_SOURCE};
             for (const QJsonValue& value : items){
                 const QJsonObject item = value.toObject();
                 const QString name = item.value("sourceName").toString();
