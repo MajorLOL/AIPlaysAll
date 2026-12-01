@@ -24,7 +24,7 @@ well as a 4, and the program that decides is one for all consoles. (The older bo
 On the Pi (Raspberry Pi OS, 64-bit is not needed for the agent):
 
 ```bash
-git clone --depth 1 https://github.com/MajorLOL/ClaudeGG.git
+git clone --depth 1 https://github.com/MajorLOL/AIPlaysAll.git ClaudeGG
 cd ClaudeGG/Mobile/agent
 bash install-agent.sh
 ```

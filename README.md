@@ -8,7 +8,7 @@ A program of AIPlaysAll plays a game by itself. It watches the game (through a c
 
 It is a personal fork of [Pokémon Automation](https://github.com/PokemonAutomation/Arduino-Source)'s "SerialPrograms", with a new interface, Claude built in, more consoles, a Pokémon GO bot, a program that plays the whole story of FireRed and LeafGreen, and fixes of its own. The programs for the other games are those of Pokémon Automation.
 
-AIPlaysAll is not made, endorsed or supported by Nintendo, Game Freak, Creatures or The Pokémon Company, nor by Niantic, Sony, Microsoft, Valve or Anthropic, nor by the Pokémon Automation project. Please do not ask the Pokémon Automation team for help with this fork: use the [issues of this repository](https://github.com/MajorLOL/ClaudeGG/issues).
+AIPlaysAll is not made, endorsed or supported by Nintendo, Game Freak, Creatures or The Pokémon Company, nor by Niantic, Sony, Microsoft, Valve or Anthropic, nor by the Pokémon Automation project. Please do not ask the Pokémon Automation team for help with this fork: use the [issues of this repository](https://github.com/MajorLOL/AIPlaysAll/issues).
 
 > **Tested, and not.** The Windows builds are built and tested by GitHub Actions on every change (the interface, the setup, every language, the installations, the update, the phone's connection against a simulated phone, and Pokémon Automation's own image tests). Nearly nothing new has run on real hardware yet: every console besides the Switch, the Raspberry Pi agent, the phone, the SD card of the Pi and the update on a real Windows PC are marked experimental until someone tries them.
 
@@ -37,7 +37,7 @@ AIPlaysAll is not made, endorsed or supported by Nintendo, Game Freak, Creatures
 
 ## Getting it
 
-Every push to the branch `main` makes a Windows build and tests it. A build that passes is published under [releases](https://github.com/MajorLOL/ClaudeGG/releases). Unzip `AIPlaysAll-Windows.zip` and run `AIPlaysAll.exe`.
+Every push to the branch `main` makes a Windows build and tests it. A build that passes is published under [releases](https://github.com/MajorLOL/AIPlaysAll/releases). Unzip `AIPlaysAll-Windows.zip` and run `AIPlaysAll.exe`.
 
 From then on the program offers each newer build itself (at the start, or with the button in the About window), with what is new in it. Your settings, installations, languages and logs are kept. A build older than v0.2.0.31 cannot update itself: download the newest one once by hand and copy the old `UserSettings` folder into it.
 

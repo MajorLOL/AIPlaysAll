@@ -204,7 +204,7 @@ const char RELEASES_JSON[] =
     "{\"tag_name\":\"v0.1.0.9\",\"draft\":false,\"prerelease\":true,\"published_at\":\"2026-10-01T08:00:00Z\"},"
     "{\"tag_name\":\"v1.2.3\",\"draft\":false,\"prerelease\":false,\"published_at\":\"2026-12-01T08:00:00Z\"}]";
 
-const char PROJECT_URL[] = "https://github.com/MajorLOL/ClaudeGG/tree/main";
+const char PROJECT_URL[] = "https://github.com/MajorLOL/AIPlaysAll/tree/main";
 
 }
 
@@ -2789,12 +2789,12 @@ int check_updates(Logger& logger){
     //  Where the releases are.
     const ReleaseLocation location = release_location(PROJECT_URL);
     check(
-        location.api_url == "https://api.github.com/repos/MajorLOL/ClaudeGG/releases?per_page=30" &&
-        location.page_url == "https://github.com/MajorLOL/ClaudeGG/releases" &&
-        location.tag_page_url == "https://github.com/MajorLOL/ClaudeGG/releases/tag/",
+        location.api_url == "https://api.github.com/repos/MajorLOL/AIPlaysAll/releases?per_page=30" &&
+        location.page_url == "https://github.com/MajorLOL/AIPlaysAll/releases" &&
+        location.tag_page_url == "https://github.com/MajorLOL/AIPlaysAll/releases/tag/",
         "the addresses of the releases"
     );
-    check(!release_location("https://example.com/MajorLOL/ClaudeGG/tree/x").valid(), "not another site's address");
+    check(!release_location("https://example.com/MajorLOL/AIPlaysAll/tree/x").valid(), "not another site's address");
     check(!release_location("https://github.com/../ClaudeGG/tree/x").valid(), "no \"..\" for an owner");
     check(!release_location("https://github.com/a b/c/tree/x").valid(), "no space in a name");
     check(!release_location("https://github.com/MajorLOL").valid(), "an address without a repository");
@@ -2853,7 +2853,7 @@ int check_updates(Logger& logger){
         UpdateResult result = verdict(200, RELEASES_JSON, V(80));
         check(result.state == UpdateState::NEWER_AVAILABLE && result.latest.build == V(88), "build 80 is told that 88 is out");
         check(
-            result.page_url == "https://github.com/MajorLOL/ClaudeGG/releases/tag/v0.1.0.88",
+            result.page_url == "https://github.com/MajorLOL/AIPlaysAll/releases/tag/v0.1.0.88",
             "the page is made from the number, not taken from the answer"
         );
         const QString text = update_text(result, "#123456");
@@ -3100,7 +3100,7 @@ int check_updater(const QString& out, Logger& logger){
     check(result.state == UpdateState::NEWER_AVAILABLE && result.latest.package_sha256 == A64, "the SHA-256 from GitHub's digest, in lower case");
     check(result.latest.package_size == 1234, "the size of the package");
     check(
-        result.package_url == "https://github.com/MajorLOL/ClaudeGG/releases/download/v0.2.0.12/AIPlaysAll-Windows.zip",
+        result.package_url == "https://github.com/MajorLOL/AIPlaysAll/releases/download/v0.2.0.12/AIPlaysAll-Windows.zip",
         "the package's address is made from the number, not taken from the answer"
     );
     check(
@@ -3251,7 +3251,7 @@ int check_updater(const QString& out, Logger& logger){
         QString root;
         std::vector<UpdateDownload::Stage> stages;
         download.start(
-            "https://github.com/MajorLOL/ClaudeGG/releases/download/v1/AIPlaysAll-Windows.zip", package_sha, package.size(), T + "download/",
+            "https://github.com/MajorLOL/AIPlaysAll/releases/download/v1/AIPlaysAll-Windows.zip", package_sha, package.size(), T + "download/",
             [&](UpdateDownload::Stage stage, qint64, qint64){ stages.push_back(stage); },
             [&](bool fine, const QString&, const QString& folder){ called = true; ok = fine; root = folder; }
         );

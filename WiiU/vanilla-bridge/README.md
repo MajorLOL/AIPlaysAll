@@ -35,7 +35,7 @@ cmake --build vanilla/build --parallel
 sudo cmake --install vanilla/build
 
 # 2. deze brug
-git clone https://github.com/MajorLOL/ClaudeGG.git
+git clone https://github.com/MajorLOL/AIPlaysAll.git ClaudeGG
 cmake -S ClaudeGG/WiiU/vanilla-bridge -B bridge-build
 cmake --build bridge-build --parallel
 ```

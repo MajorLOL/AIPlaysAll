@@ -31,7 +31,7 @@ git diff 743ac0d225d1d7a756d4b861e901c0fc4217eaee HEAD -- Common SerialPrograms/
 
 (The two histories have nothing in common, but `git diff` compares the two trees all the same.) This repository does not carry the history of Pokémon Automation: it starts as a snapshot (see below). The authors of Pokémon Automation are in its repository; its license (MIT, Copyright (c) 2021 Alexander J. Yee) is the file `LICENSE`, which stays, and the first lines of the readme say what this is a fork of.
 
-This repository (MajorLOL/ClaudeGG) continues MajorLOL/arduino-source, a GitHub fork of Pokémon Automation's repository where AIPlaysAll was made up to build 101. This repository starts as a snapshot of that code at build 102, without its history (the 326 commits of this fork, and the faults they fixed, are in that repository's history, and this file and CHANGED-FILES.md list them). The builds that were published there (up to build 102) stay there; the numbers of the builds here continue after 102.
+This repository (MajorLOL/AIPlaysAll, called MajorLOL/ClaudeGG until 1 December 2026) continues MajorLOL/arduino-source, a GitHub fork of Pokémon Automation's repository where AIPlaysAll was made up to build 101. This repository starts as a snapshot of that code at build 102, without its history (the 326 commits of this fork, and the faults they fixed, are in that repository's history, and this file and CHANGED-FILES.md list them). The builds that were published there (up to build 102) stay there; the numbers of the builds here continue after 102.
 
 ## 2. Why a fork at all
 
