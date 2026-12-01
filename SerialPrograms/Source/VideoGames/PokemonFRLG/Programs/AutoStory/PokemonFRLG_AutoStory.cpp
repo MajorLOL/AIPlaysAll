@@ -254,12 +254,20 @@ AutoStory::AutoStory()
     )
     , NEW_GAME(
         "<b>Start a new game:</b><br>From the title screen: NEW GAME, Professor Oak's intro with the two "
-        "names below, and the first save in the bedroom (<b>over the save on the cartridge</b>), then the "
-        "story from the very beginning (C0_01), whatever start is chosen below. Turns itself off once the "
-        "new game is saved. The game options of the old save are kept; without a save on the cartridge "
-        "the program stops after the first save, to set them (see Setup above).",
+        "names below, the game options (Text Speed: Fast, Battle Scene: Off, Battle Style: Set) and the "
+        "first save in the bedroom, then the story from the very beginning (C0_01), whatever start is "
+        "chosen below. <b>The save on the cartridge is lost</b> (deleted first, see below, or saved over). "
+        "Turns itself off once the new game is saved.",
         LockMode::LOCK_WHILE_RUNNING,
         false
+    )
+    , DELETE_SAVE(
+        "<b>Delete the save on the cartridge first (new game):</b><br>With \"Start a new game\" on: the "
+        "save on the cartridge is <b>deleted</b> on the title screen (UP + B + SELECT, YES) before NEW GAME, "
+        "so nothing of the old game is left. <b>It cannot be brought back.</b> Off: the first save of the "
+        "new game goes over it.",
+        LockMode::LOCK_WHILE_RUNNING,
+        true
     )
     , PLAYER_NAME(
         false,
@@ -451,6 +459,7 @@ AutoStory::AutoStory()
     PA_ADD_OPTION(STARTER);
     PA_ADD_OPTION(GAME_VERSION);
     PA_ADD_OPTION(NEW_GAME);
+    PA_ADD_OPTION(DELETE_SAVE);
     PA_ADD_OPTION(PLAYER_NAME);
     PA_ADD_OPTION(RIVAL_NAME);
     PA_ADD_OPTION(CONTINUE_FROM_SAVE);
@@ -3071,7 +3080,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     home_black_border_check(env.console, context);
 
     if (new_game){
-        const bool had_save = story_new_game(rt, player_name, rival_name);
+        const bool options_set = story_new_game(rt, player_name, rival_name, DELETE_SAVE);
         stats.resets++;
         env.update_stats();
         NEW_GAME = false;
@@ -3092,12 +3101,12 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             env.log("Could not write the program's files in " + SETTINGS_PATH() + ".", COLOR_ORANGE);
         }
         env.log("New game saved in the bedroom: the story from " + std::string(script.segments[0].id) + ", step 1.", COLOR_BLUE);
-        if (!had_save){
+        if (!options_set){
             throw ProgramFinishedException(
-                "New game made and saved in the bedroom. There was no save on the cartridge before, so the "
-                "game has its default options: in the game's OPTION set Text Speed: Fast, Battle Scene: Off, "
-                "Battle Style: Set, save again in the bedroom without moving, and start the program again "
-                "(segment " + std::string(script.segments[0].id) + ", step 1)."
+                "New game made and saved in the bedroom, but the game options could not be set (see the log): "
+                "in the game's OPTION set Text Speed: Fast, Battle Scene: Off, Battle Style: Set, save again "
+                "in the bedroom without moving, and start the program again (segment " +
+                std::string(script.segments[0].id) + ", step 1)."
             );
         }
     }else if (RESET_AT_START){
@@ -3105,6 +3114,21 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         story_soft_reset(rt);
         stats.resets++;
         env.update_stats();
+        //  The story's first segments start before the POKeDEX: a load menu
+        //  that shows one is the save of another game, not a new game's in
+        //  the bedroom. (Build 123: a save with 173 species, started at
+        //  C0_01 step 1; the walk out of the bedroom found walls.)
+        const std::string id = script.segments[first].id;
+        if (rt.dex_count_at_load > 0 && (id.rfind("C0_01", 0) == 0 || id.rfind("C0_02", 0) == 0)){
+            throw UserSetupError(
+                env.console,
+                "The save on the cartridge is not that of a new game: its POKeDEX has " +
+                std::to_string(rt.dex_count_at_load) + " species caught, and " + id + " starts before the "
+                "POKeDEX. To play the story from the very beginning, turn on \"Start a new game\" (the save "
+                "on the cartridge is deleted). To go on with this save, choose the segment and step where it "
+                "was saved."
+            );
+        }
     }
     {
         //  Once there is a starter, it must lead.

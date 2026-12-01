@@ -90,6 +90,7 @@ private:
     EnumDropdownOption<Starter> STARTER;
     EnumDropdownOption<GameVersion> GAME_VERSION;
     BooleanCheckBoxOption NEW_GAME;
+    BooleanCheckBoxOption DELETE_SAVE;
     StringOption PLAYER_NAME;
     StringOption RIVAL_NAME;
     BooleanCheckBoxOption CONTINUE_FROM_SAVE;
