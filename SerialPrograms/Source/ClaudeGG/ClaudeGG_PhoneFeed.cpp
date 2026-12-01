@@ -280,7 +280,18 @@ bool Server::ensure(uint16_t port, bool home_network, QString& error){
     m_home_network = home_network;
     if (!m_server.listen(home_network ? QHostAddress(QHostAddress::AnyIPv4) : QHostAddress(QHostAddress::LocalHost), port)){
         error = QString("port %1 cannot be used (%2)").arg(port).arg(m_server.errorString());
-        global_logger_tagged().log("Phone for OBS: " + error.toStdString(), COLOR_RED);
+        //  In use: most often another window of AIPlaysAll (the main window
+        //  next to an installation) serves the phone's picture there already.
+        //  That is not an error of this one, so a warning, which says so.
+        if (m_server.serverError() == QAbstractSocket::AddressInUseError){
+            global_logger_tagged().log(
+                "Phone for OBS: port " + std::to_string(port) +
+                " is in use, most likely by another AIPlaysAll window that serves the phone's picture already.",
+                COLOR_ORANGE
+            );
+        }else{
+            global_logger_tagged().log("Phone for OBS: " + error.toStdString(), COLOR_RED);
+        }
         return false;
     }
     global_logger_tagged().log(
