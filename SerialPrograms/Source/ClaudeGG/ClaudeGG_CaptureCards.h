@@ -122,6 +122,24 @@ QByteArray camera_container(const QByteArray& camera_id);
 QByteArray audio_container(const QByteArray& audio_id);
 
 
+//  The capture card of the setup page, which a program also takes when its
+//  own video input was never chosen. Of "names" (the video inputs, as Windows
+//  names them): the one called "wanted" (the card chosen on that page), else
+//  the first that is a capture card, else the first. -1: there is none.
+int setup_card_index(const QStringList& names, const QString& wanted);
+
+//  The name of the card chosen on the setup page (of this installation).
+QString setup_card_name();
+
+//  That card now: its id (QCameraDevice::id(), what CameraInfo holds) and
+//  name, from the list the video pipeline keeps. Empty: no video input.
+struct SetupCard{
+    std::string id;
+    std::string name;
+};
+SetupCard setup_capture_card();
+
+
 //  The checks of this file: the number that failed, what failed in "report".
 int capture_card_tests(QStringList& report);
 
