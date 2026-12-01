@@ -5,7 +5,7 @@ documents only for the part you need.
 
 ## What this is
 
-AIPlaysAll (MajorLOL/ClaudeGG) is a fork of Pokémon Automation's "SerialPrograms"
+AIPlaysAll (MajorLOL/AIPlaysAll) is a fork of Pokémon Automation's "SerialPrograms"
 (C++23, Qt 6.10.2, Windows release). Goal: automatic controller input for every console
 and for a phone. The repository starts as a snapshot of the fork at build 102, so it
 shares no git history with Pokémon Automation.

@@ -63,13 +63,13 @@ namespace Discord{
 
 const char* const PA_APPLICATION_ID = "1406867596585865326";
 const char* const OWN_APPLICATION_ID = "1577087709976207470";
-const char* const LOGO_URL = "https://raw.githubusercontent.com/MajorLOL/ClaudeGG/main/IconResource/claudegg.png";
+const char* const LOGO_URL = "https://raw.githubusercontent.com/MajorLOL/AIPlaysAll/main/IconResource/claudegg.png";
 
 
 namespace{
 
 const char* const SETTINGS_FILE = "AIPlaysAll-Discord.json";
-const char* const GITHUB_URL = "https://github.com/MajorLOL/ClaudeGG";
+const char* const GITHUB_URL = "https://github.com/MajorLOL/AIPlaysAll";
 const char* const WEBHOOK_HELP_URL = "https://support.discord.com/hc/en-us/articles/228383668-Intro-to-Webhooks";
 
 //  Discord takes 5 changes of the status in 20 seconds: one each 15

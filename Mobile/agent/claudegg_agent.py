@@ -73,7 +73,7 @@ taps, swipes and keys go through one `adb shell` that stays open (ShellSession):
                                         battle_seen.json, battle_minigame.json), read only; 404 when it is not there
 
 Only the standard library is used, so it runs on the Pi as it is. Part of AIPlaysAll
-(https://github.com/MajorLOL/ClaudeGG); MIT license like the rest of this folder.
+(https://github.com/MajorLOL/AIPlaysAll); MIT license like the rest of this folder.
 """
 
 import argparse

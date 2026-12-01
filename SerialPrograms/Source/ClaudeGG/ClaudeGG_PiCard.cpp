@@ -209,7 +209,7 @@ QString firstboot_script(){
         "fi\n"
         "if [ ! -d \"$H/ClaudeGG\" ]; then\n"
         "  for i in 1 2 3 4 5; do\n"
-        "    sudo -u \"$U\" -H git clone --depth 1 https://github.com/MajorLOL/ClaudeGG \"$H/ClaudeGG\" && break\n"
+        "    sudo -u \"$U\" -H git clone --depth 1 https://github.com/MajorLOL/AIPlaysAll \"$H/ClaudeGG\" && break\n"
         "    rm -rf \"$H/ClaudeGG\"; echo \"Download failed ($i of 5, $(date)): trying again in 30 seconds.\"; sleep 30\n"
         "  done\n"
         "  [ -d \"$H/ClaudeGG\" ] || { echo \"AIPlaysAll could not be downloaded. Is the date right? $(date)\"; exit 1; }\n"
@@ -240,7 +240,7 @@ std::vector<ManualStep> manual_steps(const QString& hostname, const QString& use
         {"Fetch the newest lists of packages and install git.",
          "sudo apt-get update && sudo apt-get install -y git"},
         {"Download AIPlaysAll to the Pi (a copy that is there already is updated).",
-         "if [ -d ~/ClaudeGG ]; then git -C ~/ClaudeGG pull --ff-only; else git clone --depth 1 https://github.com/MajorLOL/ClaudeGG ~/ClaudeGG; fi"},
+         "if [ -d ~/ClaudeGG ]; then git -C ~/ClaudeGG pull --ff-only; else git clone --depth 1 https://github.com/MajorLOL/AIPlaysAll ~/ClaudeGG; fi"},
         {"Give the agent the token of AIPlaysAll, so that only this AIPlaysAll can use the phone. Keep this command to yourself.",
          "install -d -m 700 ~/.claudegg-agent && (umask 077; echo " + token + " > ~/.claudegg-agent/token)"},
         {"Install the agent: adb and ffmpeg, the agent as a service that starts by itself, and the models of the Pokemon GO "
@@ -1496,7 +1496,7 @@ int run_checks(QStringList& report){
         check(one_line_each, "by hand: every step has a text and commands of one line");
         check(all.contains("ssh dennis@mypi.local\n"), "by hand: the login has the user and the name");
         check(all.contains("echo " + good.token + " > ~/.claudegg-agent/token"), "by hand: the token goes where the agent reads it");
-        check(all.contains("timedatectl") && all.contains("apt-get update") && all.contains("git clone --depth 1 https://github.com/MajorLOL/ClaudeGG ~/ClaudeGG")
+        check(all.contains("timedatectl") && all.contains("apt-get update") && all.contains("git clone --depth 1 https://github.com/MajorLOL/AIPlaysAll ~/ClaudeGG")
               && all.contains("bash ~/ClaudeGG/Mobile/agent/install-agent.sh") && all.contains("adb devices"),
               "by hand: the clock, the packages, the download, the agent and the phone");
         check(all.indexOf("timedatectl") < all.indexOf("git clone") && all.indexOf("/token") < all.indexOf("install-agent.sh"),

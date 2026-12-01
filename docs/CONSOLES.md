@@ -1,6 +1,6 @@
 # AIPlaysAll: the consoles, one by one
 
-How each console besides the Nintendo Switch is played: what goes between the computer and the console, which buttons Claude Plays gets, and what is not known yet. **Everything on this page is experimental:** it was written from the documentation and the source of the parts used, and has not run on the console itself. Testers are welcome: please say in an [issue](https://github.com/MajorLOL/ClaudeGG/issues) what you tried and what happened.
+How each console besides the Nintendo Switch is played: what goes between the computer and the console, which buttons Claude Plays gets, and what is not known yet. **Everything on this page is experimental:** it was written from the documentation and the source of the parts used, and has not run on the console itself. Testers are welcome: please say in an [issue](https://github.com/MajorLOL/AIPlaysAll/issues) what you tried and what happened.
 
 The same information, with the steps, a picture of how it connects and the reaction time, is in the program: the **Consoles** button at the top of the main window. A short overview is in the [README](../README.md#consoles).
 

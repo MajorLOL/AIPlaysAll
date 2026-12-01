@@ -69,4 +69,4 @@ It has to be the same. The program is not signed with a certificate, so Windows 
 
 ## Reporting
 
-Open an issue at https://github.com/MajorLOL/ClaudeGG/issues, or write to the owner of the repository. Do not put a key or a token in it.
+Open an issue at https://github.com/MajorLOL/AIPlaysAll/issues, or write to the owner of the repository. Do not put a key or a token in it.

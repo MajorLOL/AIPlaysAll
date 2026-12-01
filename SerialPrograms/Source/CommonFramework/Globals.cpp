@@ -74,8 +74,8 @@ const std::string PROGRAM_NAME = "AIPlaysAll";
 const std::string UPSTREAM_PROGRAM_NAME = "Pok\u00e9mon Automation";
 
 //  Where this fork lives: its source, its builds and its questions.
-const std::string PROJECT_HOME_URL = "https://github.com/MajorLOL/ClaudeGG/tree/main";
-const std::string PROJECT_HOME_TEXT = "github.com/MajorLOL/ClaudeGG";
+const std::string PROJECT_HOME_URL = "https://github.com/MajorLOL/AIPlaysAll/tree/main";
+const std::string PROJECT_HOME_TEXT = "github.com/MajorLOL/AIPlaysAll";
 
 //  The documentation of the programs is Pokemon Automation's.
 const std::string ONLINE_DOC_URL_BASE = "https://pokemonautomation.github.io/";

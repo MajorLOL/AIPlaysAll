@@ -1,6 +1,6 @@
 # AIPlaysAll: streaming to Twitch with OBS
 
-How to stream a game that AIPlaysAll plays on Twitch, with the chat voting on detours. **Everything on this page is experimental:** it is built and tested by GitHub Actions, but it has not run with a real OBS or on a real stream yet. Please say in an [issue](https://github.com/MajorLOL/ClaudeGG/issues) what you tried and what happened.
+How to stream a game that AIPlaysAll plays on Twitch, with the chat voting on detours. **Everything on this page is experimental:** it is built and tested by GitHub Actions, but it has not run with a real OBS or on a real stream yet. Please say in an [issue](https://github.com/MajorLOL/AIPlaysAll/issues) what you tried and what happened.
 
 A short overview is in the [README](../README.md#what-it-does).
 
@@ -103,7 +103,7 @@ Open the tab **Debug** of the panel and press **Test the connection**. Every fai
 | The secure connection to Twitch failed | Check the date and time of the computer; an antivirus or proxy that looks into secure connections can cause it. |
 | The overlay shows nothing in OBS | AIPlaysAll must run before OBS loads it; right-click the source, *Refresh cache of current page*. |
 
-Still stuck? **Copy** on the tab Debug, and paste it in an [issue](https://github.com/MajorLOL/ClaudeGG/issues).
+Still stuck? **Copy** on the tab Debug, and paste it in an [issue](https://github.com/MajorLOL/AIPlaysAll/issues).
 
 ## Where it is in the code
 
