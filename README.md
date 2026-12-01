@@ -8,6 +8,8 @@ A program of AIPlaysAll plays a game by itself. It watches the game (through a c
 
 It is a personal fork of [Pokémon Automation](https://github.com/PokemonAutomation/Arduino-Source)'s "SerialPrograms", with a new interface, Claude built in, more consoles, a Pokémon GO bot, a program that plays the whole story of FireRed and LeafGreen, and fixes of its own. The programs for the other games are those of Pokémon Automation.
 
+AIPlaysAll streams on Twitch, where the chat votes on what it does next: [twitch.tv/aiplaysall](https://www.twitch.tv/aiplaysall).
+
 AIPlaysAll is not made, endorsed or supported by Nintendo, Game Freak, Creatures or The Pokémon Company, nor by Niantic, Sony, Microsoft, Valve or Anthropic, nor by the Pokémon Automation project. Please do not ask the Pokémon Automation team for help with this fork: use the [issues of this repository](https://github.com/MajorLOL/AIPlaysAll/issues).
 
 > **Tested, and not.** The Windows builds are built and tested by GitHub Actions on every change (the interface, the setup, every language, the installations, the update, the phone's connection against a simulated phone, and Pokémon Automation's own image tests). Nearly nothing new has run on real hardware yet: every console besides the Switch, the Raspberry Pi agent, the phone, the SD card of the Pi and the update on a real Windows PC are marked experimental until someone tries them.
@@ -27,13 +29,13 @@ AIPlaysAll is not made, endorsed or supported by Nintendo, Game Freak, Creatures
 | **Several installations** | Several consoles side by side, each in its own window and process, with its own settings, capture card and board. The button with four squares in the top right corner opens the overview, where an installation is closed ("Closing..." until it has ended) or removed. |
 | **Five languages** | English, Dutch, German, French and Spanish, and a file of your own. |
 | **Reaction time** | Where the time goes between a press and its picture on every route, and what AIPlaysAll does about it: [LATENCY.md](SerialPrograms/Source/AIPlaysAll/LATENCY.md). Claude Plays measures the timing of a console first. |
-| **Twitch stream** (experimental) | A stream where the chat votes on a detour (`!detour <idea>`) from an auto play, Claude Plays carries it out for at most 10 minutes, then the auto play goes on. The top bar has **Start stream** (with the state of the stream, "Live 1:02:33") and the logos of OBS, Twitch and Discord, which open their settings, a tab **Steps** that shows what is still to do to connect (green when done), a tab **Debug** with a connection test and a **chat test** that reads the real chat for 10 minutes without a console (nothing is pressed). **Prepare everything** makes the whole scene in OBS in one click: the game (capture card or the phone on the Pi), the overlay and the chat; the phone's sound comes along, and the stream says so when the phone's picture is gone. How to set up OBS and Twitch: [docs/STREAMING.md](docs/STREAMING.md). Not tried on a real stream yet. |
+| **Twitch stream** (experimental) | A stream where the chat votes on a detour (`!detour <idea>`) from an auto play, Claude Plays carries it out for at most 10 minutes, then the auto play goes on. The top bar has **Start stream** (with the state of the stream, "Live 1:02:33") and the logos of OBS, Twitch and Discord, which open their settings, a tab **Steps** that shows what is still to do to connect (green when done), a tab **Debug** with a connection test and a **chat test** that reads the real chat for 10 minutes without a console (nothing is pressed). **Prepare everything** makes the whole scene in OBS in one click: the game (capture card or the phone on the Pi), the overlay and the chat; the phone's sound comes along, and the stream says so when the phone's picture is gone. How to set up OBS and Twitch: [docs/STREAMING.md](docs/STREAMING.md). Not tried on a real stream yet. AIPlaysAll's own channel: [twitch.tv/aiplaysall](https://www.twitch.tv/aiplaysall). |
 
-<img src="docs/images/consoles-panel.jpg" width="640" alt="The Consoles panel of AIPlaysAll: a table of the consoles with the board, the video, the reaction time and the status of each">
+<img src="docs/images/programs-page.jpg" width="720" alt="The programs of FireRed and LeafGreen in AIPlaysAll: the list with Claude Plays tagged AI Play, the place for the capture card's picture, the checks, the output log and a timeline">
 
-<img src="docs/images/tour-nl.jpg" width="640" alt="The first step of the tour in Dutch, over the games page with the Nintendo Switch games as tiles">
+<img src="docs/images/consoles-panel.jpg" width="720" alt="The Consoles panel of AIPlaysAll: a table of every console with the board, the video, the reaction time and the status of each">
 
-*The Consoles panel (an earlier build, before the Steam Deck, Vita and 3DS were added), and the first step of the tour in Dutch.*
+*The programs of a game, here FireRed and LeafGreen, and the Consoles panel. Pictures that the build itself takes on GitHub Actions (`--ui-screenshots`), on a machine without a capture card or board.*
 
 ## Getting it
 

@@ -2,14 +2,15 @@
 
 How to stream a game that AIPlaysAll plays on Twitch, with the chat voting on detours. **Everything on this page is experimental:** it is built and tested by GitHub Actions, but it has not run with a real OBS or on a real stream yet. Please say in an [issue](https://github.com/MajorLOL/AIPlaysAll/issues) what you tried and what happened.
 
-A short overview is in the [README](../README.md#what-it-does).
+A short overview is in the [README](../README.md#what-it-does). AIPlaysAll's own channel is [twitch.tv/aiplaysall](https://www.twitch.tv/aiplaysall).
 
 ## What you get
 
-- **Three buttons in the top bar** of the main window, left of Games:
+- **Four buttons in the top bar** of the main window, left of Games:
   - **Start stream** starts and stops OBS's stream and shows how it goes: "Ready, not live", "Starting...", a red "Live 1:02:33", "Reconnecting...". When OBS is closed, Start stream opens it and starts once OBS answers. Stopping asks first (an option).
   - **The OBS logo** opens the panel OBS: the connection, its password, the overlay and the phone.
   - **The Twitch logo** opens the panel Twitch: every setting of the chat stream (channel, voting, cooldowns, chaos coins, the model, the overlay's port) and the token. These settings count for the whole program.
+  - **The Discord logo** opens the panel Discord (see [Discord](#discord)).
 - **A tab Steps** in both panels: numbered cards with what to do to connect, green with a check mark when AIPlaysAll sees a step is done, the next step in the accent colour, red with the reason when a step went wrong. A panel opens on Steps until its required steps are done, and on Settings after that.
 - **A tab Debug** in both panels: what went wrong with the connection, newest last, each line with what to do about it, and a **Test the connection** button. **Copy** puts the list on the clipboard, to paste in an issue or to Claude.
 - **Prepare everything**: the whole scene in OBS in one click (the game, the overlay and, if you want, the chat).
