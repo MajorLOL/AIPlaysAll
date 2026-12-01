@@ -1,6 +1,6 @@
-/*  Claude GG Pokemon GO Fight (the state of one GO Battle League fight)
+/*  AIPlaysAll Pokemon GO Fight (the state of one GO Battle League fight)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  */

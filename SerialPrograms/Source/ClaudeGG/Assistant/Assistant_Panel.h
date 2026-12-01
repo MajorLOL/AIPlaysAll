@@ -116,6 +116,7 @@ private:
 
     void send_from_input();
     void start_new_chat();
+    void begin_new_chat();
     void save_key();
     void test_key();
     void refresh_workspace_note();

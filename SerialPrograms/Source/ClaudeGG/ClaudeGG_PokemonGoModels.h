@@ -1,6 +1,6 @@
-/*  Claude GG Pokemon GO Models (the RegiBot networks that read the screen of the game)
+/*  AIPlaysAll Pokemon GO Models (the RegiBot networks that read the screen of the game)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  A port to C++ of the way gamebot.py runs the models of RegiBot (issue #30):

@@ -133,7 +133,7 @@ CheckResult mgba_check_result(MgbaFound found, const std::string& game, const st
     case MgbaFound::NOT_RUNNING:
         return made(CheckState::SKIPPED,
             "mGBA is not open, or bridge.lua is not loaded in it. Only needed to play on the emulator.", {},
-            "To play on the emulator: open the game in mGBA 0.10 or newer, Tools, Scripting, File, Load script: bridge.lua from the folder mGBA next to ClaudeGG.exe."
+            "To play on the emulator: open the game in mGBA 0.10 or newer, Tools, Scripting, File, Load script: bridge.lua from the folder mGBA next to AIPlaysAll.exe."
         );
     case MgbaFound::BUSY:
         return made(CheckState::OK, "The bridge in mGBA is open and a program is connected to it.");
@@ -146,7 +146,7 @@ CheckResult mgba_check_result(MgbaFound found, const std::string& game, const st
     }
     return made(CheckState::FAILED, "Something answers on 127.0.0.1:47801, but not the bridge of this build: %1",
         {QString::fromStdString(error)},
-        "Load the bridge.lua that came with this build (the folder mGBA next to ClaudeGG.exe), or close the program that uses port 47801."
+        "Load the bridge.lua that came with this build (the folder mGBA next to AIPlaysAll.exe), or close the program that uses port 47801."
     );
 }
 

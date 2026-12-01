@@ -1,6 +1,6 @@
-# Claude GG: streaming to Twitch with OBS
+# AIPlaysAll: streaming to Twitch with OBS
 
-How to stream a game that Claude GG plays on Twitch, with the chat voting on detours. **Everything on this page is experimental:** it is built and tested by GitHub Actions, but it has not run with a real OBS or on a real stream yet. Please say in an [issue](https://github.com/MajorLOL/ClaudeGG/issues) what you tried and what happened.
+How to stream a game that AIPlaysAll plays on Twitch, with the chat voting on detours. **Everything on this page is experimental:** it is built and tested by GitHub Actions, but it has not run with a real OBS or on a real stream yet. Please say in an [issue](https://github.com/MajorLOL/ClaudeGG/issues) what you tried and what happened.
 
 A short overview is in the [README](../README.md#what-it-does).
 
@@ -10,12 +10,13 @@ A short overview is in the [README](../README.md#what-it-does).
   - **Start stream** starts and stops OBS's stream and shows how it goes: "Ready, not live", "Starting...", a red "Live 1:02:33", "Reconnecting...". When OBS is closed, Start stream opens it and starts once OBS answers. Stopping asks first (an option).
   - **The OBS logo** opens the panel OBS: the connection, its password, the overlay and the phone.
   - **The Twitch logo** opens the panel Twitch: every setting of the chat stream (channel, voting, cooldowns, chaos coins, the model, the overlay's port) and the token. These settings count for the whole program.
+- **A tab Steps** in both panels: numbered cards with what to do to connect, green with a check mark when AIPlaysAll sees a step is done, the next step in the accent colour, red with the reason when a step went wrong. A panel opens on Steps until its required steps are done, and on Settings after that.
 - **A tab Debug** in both panels: what went wrong with the connection, newest last, each line with what to do about it, and a **Test the connection** button. **Copy** puts the list on the clipboard, to paste in an issue or to Claude.
 - **Prepare everything**: the whole scene in OBS in one click (the game, the overlay and, if you want, the chat).
 - **The overlay**: a page for a Browser source of OBS with the chat's vote and the detour with its timer.
 - **The phone in OBS**: the picture of a phone on the Raspberry Pi as a source of its own, without a capture card.
 
-Claude GG talks to OBS through OBS's own WebSocket server; OBS does the streaming itself. Nothing of OBS or Twitch is built into Claude GG.
+AIPlaysAll talks to OBS through OBS's own WebSocket server; OBS does the streaming itself. Nothing of OBS or Twitch is built into AIPlaysAll.
 
 ## Once, in OBS
 
@@ -23,18 +24,21 @@ You need OBS Studio 28 or newer (it has the WebSocket server built in).
 
 1. **Link your Twitch account.** OBS: *Settings > Stream*, Service **Twitch**, then **Connect Account** and log in. (A stream key works too; the Debug test then says that OBS streams to "a server of its own".)
 2. **Turn the WebSocket server on.** OBS: *Tools > WebSocket Server Settings*, tick **Enable WebSocket server**. Keep **Enable Authentication** on.
-3. **Copy the password.** In the same window, **Show Connect Info** shows the port (4455) and the password. In Claude GG, open the OBS logo and paste the password under *Password of OBS's WebSocket server*. It is saved encrypted for your Windows account, in a file of its own, never in a log.
+3. **Copy the password.** In the same window, **Show Connect Info** shows the port (4455) and the password. In AIPlaysAll, open the OBS logo and paste the password under *Password of OBS's WebSocket server*. It is saved encrypted for your Windows account, in a file of its own, never in a log.
 4. **Output.** OBS: *Settings > Output*, Output Mode **Advanced**, tab Streaming:
-   - **Encoder:** the one of your graphics card, so the game and Claude GG keep the processor: **NVIDIA NVENC H.264** on an NVIDIA card, **QuickSync H.264** (QSV) on Intel graphics, **AMD HW H.264** (AMF) on an AMD card. Only without any of these: x264 with the preset *veryfast*.
+   - **Encoder:** the one of your graphics card, so the game and AIPlaysAll keep the processor: **NVIDIA NVENC H.264** on an NVIDIA card, **QuickSync H.264** (QSV) on Intel graphics, **AMD HW H.264** (AMF) on an AMD card. Only without any of these: x264 with the preset *veryfast*.
    - **Rate control** CBR, **Bitrate 6000 kbps** (Twitch's advice for 1080p at 60 frames; with a slow upload take 1280x720 and 3000 to 4500 kbps), **Keyframe interval** 2 s.
    - *Settings > Audio*: 160 kbps.
 5. **Video.** *Settings > Video*: base and output resolution 1920x1080 (or 1280x720), 30 or 60 frames a second. A GBA or DS game needs no more than 30.
 
-## Once, in Claude GG
+## Once, in AIPlaysAll
+
+The tab **Steps** of each panel walks you through the same, and checks each step itself. OBS: install OBS, turn on the WebSocket server, save the password, link Twitch in OBS, test the connection, add the overlay (optional). Twitch: the channel, a token with `chat:read` and `chat:edit`, test the connection, OBS set up, the program's Twitch option (optional). The fields for the password, the channel and the token are in the steps themselves.
 
 1. **OBS logo.** *Computer with OBS* is 127.0.0.1 for this computer, *Port* 4455. *Where OBS is* (`obs64.exe`) is needed for Start stream to open OBS. The panel should then say "Ready, not live". If it does not, open the tab **Debug** and press **Test the connection**.
-2. **Twitch logo.** Fill in *Your Twitch channel*. Without a token the chat is only read; to answer in the chat (for example `!help`), save a token of the account that answers (**How to get a Twitch token**, scopes `chat:read` and `chat:edit`). A separate bot account must be a moderator of your channel (`/mod <name>`). **Test the connection** on the tab Debug checks the token (whose it is, its scopes, how long it is valid) and joins the chat without saying anything in it.
-3. **The overlay.** In the OBS panel, **Add the overlay to OBS** puts a Browser source "Claude GG overlay" in the scene that is shown (600 x 300, transparent). **Copy the address** gives its address (`http://127.0.0.1:8765/overlay`) for a source by hand, and **Show a sample for 2 minutes** shows it without a stream. Other pages on the same port: `/hall` (the hall of fame of the detours) and `/info` (how it works, for viewers).
+2. **Twitch logo.** Fill in *Your Twitch channel*. Without a token the chat is only read; to answer in the chat (for example `!help`), save a token of the account that answers (**How to get a Twitch token**, scopes `chat:read` and `chat:edit`). A separate bot account must be a moderator of your channel (`/mod <name>`). **Test the connection** on the tab Debug checks the token (whose it is, its scopes, how long it is valid), joins the chat without saying anything in it, and tells the chat's modes (followers-only and such) and whether the answering account is the streamer or a moderator. AIPlaysAll checks the token again at the start and every hour, and warns when it expires within a day.
+   **Start the chat test** on the same tab reads your real chat for 10 minutes, the way a program does (`!help`, `!detour`, votes, the overlay, coins), without a console: a winning detour only runs its clock (at most 1 minute) and nothing is pressed. Use it before the first real stream.
+3. **The overlay.** In the OBS panel, **Add the overlay to OBS** puts a Browser source "AIPlaysAll overlay" in the scene that is shown (600 x 300, transparent). **Copy the address** gives its address (`http://127.0.0.1:8765/overlay`) for a source by hand, and **Show a sample for 2 minutes** shows it without a stream. Other pages on the same port: `/hall` (the hall of fame of the detours) and `/info` (how it works, for viewers).
 4. **The scene.** See [Prepare everything](#prepare-everything) below: one click makes the scene with the game, the overlay and the chat.
 5. **The game.** A program with an auto play uses the stream when its option *Twitch stream: the chat may deviate (experimental)* is turned on (for now the AutoStory of FireRed and LeafGreen).
 
@@ -42,32 +46,33 @@ You need OBS Studio 28 or newer (it has the WebSocket server built in).
 
 The button **Prepare everything** in the OBS panel (under *Everything in one click*) makes the whole scene in one click:
 
-- A scene **"Claude GG"** (the name is the option *Scene of Prepare everything*), made when OBS does not have it, and shown (not while you are live).
+- A scene **"AIPlaysAll"** (the name is the option *Scene of Prepare everything*), made when OBS does not have it, and shown (not while you are live).
 - **The picture of the game**, by the option *Picture of the game in that scene*: **Automatic** (the capture card when OBS sees one, otherwise the phone on the Raspberry Pi), the capture card, the phone, or nothing (you add the game yourself).
-  - A capture card that a scene of OBS already has is used again, not opened twice (a second source of the same card stays black). Otherwise it makes "Claude GG capture card" at 1080p. *Capture card for OBS* takes a piece of its name as OBS lists it, like `HD60 X`; empty takes the first one.
+  - A capture card that a scene of OBS already has is used again, not opened twice (a second source of the same card stays black). Otherwise it makes "AIPlaysAll capture card" at 1080p. *Capture card for OBS* takes a piece of its name as OBS lists it, like `HD60 X`; empty takes the first one.
 - **The overlay** of the Twitch stream on top, in the top right corner.
 - **The chat** of your channel (option *Chat in that scene*, off by default): Twitch's popout chat, dark, as a column on the right; the game keeps 16:9 beside it and the overlay goes under the game.
 - Everything is scaled to OBS's canvas (1080p, 720p or another size).
 
-Click it again to put Claude GG's sources back in their place; sources that are no longer wanted are hidden, and your own sources in the scene stay.
+Click it again to put AIPlaysAll's sources back in their place; sources that are no longer wanted are hidden, and your own sources in the scene stay.
 
-If OBS or Claude GG shows the capture card black: Windows can give a card to one program at a time. Then pick **OBS Virtual Camera** as the video in Claude GG and start the Virtual Camera in OBS.
+If OBS or AIPlaysAll shows the capture card black: Windows can give a card to one program at a time. Then pick **OBS Virtual Camera** as the video in AIPlaysAll and start the Virtual Camera in OBS.
 
 ## The phone in OBS
 
-A phone on the Raspberry Pi has no capture card. Claude GG passes the pictures of the Pi's agent on to OBS itself, as a Browser source at `http://127.0.0.1:8766/phone` ("Claude GG phone"), so there is no Window Capture and the overlay stays on top.
+A phone on the Raspberry Pi has no capture card. AIPlaysAll passes the pictures of the Pi's agent on to OBS itself, as a Browser source at `http://127.0.0.1:8766/phone` ("AIPlaysAll phone"), so there is no Window Capture and the overlay stays on top.
 
-- **Start stream** puts "Claude GG phone" in the scene that is shown, as big as the scene and under the overlay, when a phone is set up and the scene has no capture card (option *Phone in OBS*, on by default). A source you moved yourself stays where you put it.
+- **Start stream** puts "AIPlaysAll phone" in the scene that is shown, as big as the scene and under the overlay, when a phone is set up and the scene has no capture card (option *Phone in OBS*, on by default). A source you moved yourself stays where you put it.
 - **The OBS panel** has **Add the phone to OBS**, **Copy the address**, **Open in the browser**, and says whether OBS is looking at the phone right now.
-- The Pi does no extra work: the stream is opened only while OBS looks, and closed 5 seconds after it stops. Nothing changes on the SD card.
+- The Pi does no extra work, and neither does the computer much: AIPlaysAll passes the Pi's pictures on as they come, without unpacking them. The Pi's stream is opened only while OBS looks, and closed 5 seconds after it stops. Nothing changes on the SD card.
 - **OBS on another computer** in the home network can look too, with a key in the address made from the agent's token.
-- The phone sends no sound.
+- **The sound comes along** (agent 0.4.0, Android 11 or newer): the agent sends the phone's sound, AIPlaysAll passes it on at `/phone.pcm`, and the page plays it about a tenth of a second behind the picture. OBS treats it as the source's own sound, ("Control audio via OBS"), so it has its own fader in the mixer. The SD card's first start sets the sound up; on a Pi with an older agent, run its `install-agent.sh` again (the checkup says when the agent is older than 0.4.0). Without it the picture still works, without sound.
+- **When the picture is gone** for 3.5 seconds while OBS is looking, the page dims the last picture and shows a notice over it, the top bar says **Live, no phone** in red, and the tab Debug and the log say when it went and came back.
 
 ## Every stream
 
-1. Start Claude GG, then the program with its Twitch stream option on.
+1. Start AIPlaysAll, then the program with its Twitch stream option on.
 2. Press **Start stream** in the top bar (it opens OBS when needed).
-3. Type `!help` in your chat to see that the answer comes.
+3. Type `!help` in your chat to see that the answer comes. A vote also counts when it is sent with Twitch's *Reply*.
 4. Viewers propose a detour with `!detour <idea>` and vote with `!1`, `!2`, `!3`; Claude Plays carries out the winner for at most 10 minutes, then the auto play goes on. Moderators can refuse a proposal with `!no` (or `!veto`). With chaos coins: `!coins`, `!detour 3 <idea>` (asks for 3 minutes) and `!bet yes 10` / `!bet no 10`.
 5. Press the red live button to stop.
 
@@ -87,10 +92,10 @@ Open the tab **Debug** of the panel and press **Test the connection**. Every fai
 | The token is wrong or expired, or not of the account | Make a new token (How to get a Twitch token) and save it. |
 | The token lacks chat:read or chat:edit | Make a new token with both scopes. |
 | The secure connection to Twitch failed | Check the date and time of the computer; an antivirus or proxy that looks into secure connections can cause it. |
-| The overlay shows nothing in OBS | Claude GG must run before OBS loads it; right-click the source, *Refresh cache of current page*. |
+| The overlay shows nothing in OBS | AIPlaysAll must run before OBS loads it; right-click the source, *Refresh cache of current page*. |
 
 Still stuck? **Copy** on the tab Debug, and paste it in an [issue](https://github.com/MajorLOL/ClaudeGG/issues).
 
 ## Where it is in the code
 
-`SerialPrograms/Source/ClaudeGG/`: `ClaudeGG_Obs.h/.cpp` (the connection to OBS, the panel OBS, the connection tests), `ClaudeGG_TwitchStream.h/.cpp` (the settings, the panel Twitch, the debug list), `ClaudeGG_Twitch.h/.cpp` (chat rules, voting, coins), `ClaudeGG_TwitchOverlay.h/.cpp` (the overlay pages) and `ClaudeGG_PhoneFeed.h/.cpp` (the phone in OBS). Settings are saved in the settings folder as `ClaudeGG-OBS.json` and `ClaudeGG-Twitch.json`; the OBS password and the Twitch token in files of their own, encrypted.
+`SerialPrograms/Source/ClaudeGG/`: `ClaudeGG_Obs.h/.cpp` (the connection to OBS, the panel OBS, the connection tests), `ClaudeGG_TwitchStream.h/.cpp` (the settings, the panel Twitch, the debug list), `ClaudeGG_Twitch.h/.cpp` (chat rules, voting, coins), `ClaudeGG_TwitchOverlay.h/.cpp` (the overlay pages) and `ClaudeGG_PhoneFeed.h/.cpp` (the phone in OBS). Settings are saved in the settings folder as `AIPlaysAll-OBS.json` and `AIPlaysAll-Twitch.json`; the OBS password and the Twitch token in files of their own, encrypted.

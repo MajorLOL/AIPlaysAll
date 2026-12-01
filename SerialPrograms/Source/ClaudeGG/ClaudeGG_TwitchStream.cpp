@@ -1,6 +1,6 @@
-/*  Claude GG Twitch: the stream
+/*  AIPlaysAll Twitch: the stream
  *
- *  Part of Claude GG, which is based on Pokemon Automation
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  */
@@ -32,6 +32,7 @@
 #include "Common/Cpp/Logging/AbstractLogger.h"
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "ClaudeGG/Assistant/Assistant_Settings.h"
+#include "ClaudeGG_Discord.h"
 #include "ClaudeGG_TwitchStream.h"
 
 namespace PokemonAutomation{
@@ -43,7 +44,7 @@ const char* const TWITCH_TOKEN_HELP_URL = "https://dev.twitch.tv/docs/irc/authen
 
 namespace{
 
-const char* const TOKEN_FILE = "ClaudeGG-Twitch-Token.json";
+const char* const TOKEN_FILE = "AIPlaysAll-Twitch-Token.json";
 const char* const TWITCH_HOST = "irc.chat.twitch.tv";
 const quint16 TWITCH_PORT = 6697;
 //  Twitch lets an account that is not a moderator say 20 lines in 30
@@ -594,7 +595,7 @@ TwitchStreamOption::TwitchStreamOption()
 
 namespace{
 
-const char* const TWITCH_SETTINGS_FILE = "ClaudeGG-Twitch.json";
+const char* const TWITCH_SETTINGS_FILE = "AIPlaysAll-Twitch.json";
 
 std::string twitch_settings_path(){
     return SETTINGS_PATH() + TWITCH_SETTINGS_FILE;
@@ -1085,6 +1086,9 @@ void Stream::record(bool reached, bool timed_out, bool stopped){
     if (!save_hall(m_hall_path, m_hall)){
         m_logger.log("Twitch: the hall of fame could not be saved (" + m_hall_path + ").", COLOR_ORANGE);
     }
+    //  A message to the channels on Discord (ClaudeGG_Discord.h).
+    const DetourRecord& done = m_hall.back();
+    Discord::detour_done(m_game, done.idea, done.by, done.votes, reached, timed_out, stopped, done.used_ms);
 }
 
 int64_t Stream::next_limit() const{

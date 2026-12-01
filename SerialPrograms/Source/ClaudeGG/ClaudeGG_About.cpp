@@ -156,7 +156,7 @@ std::unique_ptr<QDialog> make_about(QWidget* parent, const AboutInfo& info, Assi
                 "SHA-256 its release lists, and your settings stay."
             )
         ));
-        QCheckBox* at_start = new QCheckBox(tr_ui("Check for updates when Claude GG starts"), &dialog);
+        QCheckBox* at_start = new QCheckBox(tr_ui("Check for updates when AIPlaysAll starts"), &dialog);
         at_start->setObjectName("ppAboutUpdateAtStart");
         at_start->setChecked(update_check_at_start());
         QObject::connect(at_start, &QCheckBox::toggled, [](bool on){

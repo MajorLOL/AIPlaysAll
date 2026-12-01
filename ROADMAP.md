@@ -1,12 +1,12 @@
-# Claude GG: roadmap
+# AIPlaysAll: roadmap
 
-What Claude GG has, what could make the FRLG AutoStory faster, what could be added and what could be modernized. The aim: games on every console that a program can watch and press the buttons of, starting with the Nintendo Switch. What is still open is also on the [issues page](https://github.com/MajorLOL/ClaudeGG/issues).
+What AIPlaysAll has, what could make the FRLG AutoStory faster, what could be added and what could be modernized. The aim: games on every console that a program can watch and press the buttons of, starting with the Nintendo Switch. What is still open is also on the [issues page](https://github.com/MajorLOL/ClaudeGG/issues).
 
 The roadmap is split into one file per section, so that each part can be read (and changed) on its own. The numbers of the sections stay as they were, so "section 2 of the roadmap" in the code still points to the right file.
 
 | Section | What is in it |
 |---|---|
-| [1. What Claude GG has](docs/roadmap/01-what-claude-gg-has.md) | what is there now: name, interface, programs, consoles, fixes |
+| [1. What AIPlaysAll has](docs/roadmap/01-what-claude-gg-has.md) | what is there now: name, interface, programs, consoles, fixes |
 | [2. Can the AutoStory match a speedrunner?](docs/roadmap/02-autostory-vs-speedrunners.md) | how fast the FRLG AutoStory is next to a speedrunner, and what makes it slower |
 | [3. What could be added](docs/roadmap/03-what-could-be-added.md) | the table of ideas and their status (other consoles, AutoStory, shiny signs, ...) |
 | [A phone as a console: the plan](docs/roadmap/03b-phone-as-console.md) | the plan for the phone: Pokémon GO bot, Raspberry Pi agent, the C++ port |

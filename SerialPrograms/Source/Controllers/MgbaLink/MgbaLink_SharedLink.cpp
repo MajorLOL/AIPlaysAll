@@ -70,7 +70,7 @@ LinkRegistry& link_registry(){
 
 bool lab_opt_in(){
     static const bool enabled = []{
-        //  Claude GG offers mGBA to everyone (experimental); PA_MGBA_LINK=0
+        //  AIPlaysAll offers mGBA to everyone (experimental); PA_MGBA_LINK=0
         //  hides it.
         const char* value = getenv("PA_MGBA_LINK");
         return value == nullptr || std::string_view(value) != "0";

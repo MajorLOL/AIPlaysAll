@@ -788,14 +788,14 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
         };
         write("PocketPilot-Assistant-Keys.json", "old keys");
         write("PocketPilot-Assistant.json", "old settings");
-        write("ClaudeGG-Assistant.json", "new settings");
+        write("AIPlaysAll-Assistant.json", "new settings");
         move_files_of_older_builds(older);
         check(
-            read("ClaudeGG-Assistant-Keys.json") == "old keys" && !QFile::exists(older + "/PocketPilot-Assistant-Keys.json"),
+            read("AIPlaysAll-Assistant-Keys.json") == "old keys" && !QFile::exists(older + "/PocketPilot-Assistant-Keys.json"),
             "the keys of an older build come along under their new name"
         );
         check(
-            read("ClaudeGG-Assistant.json") == "new settings" && QFile::exists(older + "/PocketPilot-Assistant.json"),
+            read("AIPlaysAll-Assistant.json") == "new settings" && QFile::exists(older + "/PocketPilot-Assistant.json"),
             "a file that has its new name already is not replaced"
         );
     }
@@ -1328,7 +1328,7 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
 
     //  The token of the server and the file that says how to use it.
     {
-        const QString token_file = folder + "/ClaudeGG-Mcp-Token.json";
+        const QString token_file = folder + "/AIPlaysAll-Mcp-Token.json";
         QFile::remove(token_file);
         const std::string folder_path = (folder + "/").toStdString();
         const auto is_hex = [](const std::string& text){

@@ -22,7 +22,7 @@ namespace ClaudeGG{
 
 using namespace Assistant;
 
-const char* const PACKAGE_FILE_NAME = "ClaudeGG-Windows.zip";
+const char* const PACKAGE_FILE_NAME = "AIPlaysAll-Windows.zip";
 
 namespace{
 
@@ -361,7 +361,7 @@ void UpdateCheck::start(std::function<void(const UpdateResult& result)> done){
     request.headers.push_back({"accept", "application/vnd.github+json"});
     request.headers.push_back({"x-github-api-version", "2022-11-28"});
     //  GitHub's API refuses a request without a user agent.
-    request.headers.push_back({"user-agent", "ClaudeGG"});
+    request.headers.push_back({"user-agent", "AIPlaysAll"});
     request.idle_timeout_ms = 20000;
     //  A renamed repository answers with a redirect. The request carries
     //  nothing that must not go along.

@@ -1,6 +1,6 @@
-/*  Claude GG Pokemon GO Loop (the fight loop of the Pokémon GO bot)
+/*  AIPlaysAll Pokemon GO Loop (the fight loop of the Pokémon GO bot)
  *
- *  Part of Claude GG (ClaudeGG before), which is based on Pokemon Automation
+ *  Part of AIPlaysAll (ClaudeGG before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  */

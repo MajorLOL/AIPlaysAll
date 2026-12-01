@@ -7,7 +7,7 @@
  *  (runs.tas.bot, the TAStm32 and TASLink replay devices): the inputs of
  *  every frame, as the dump scripts of BizHawk and FCEUX write them. Read
  *  here so that a run can be checked and shown before a replay device plays
- *  it; Claude GG cannot play one yet: that needs the TAStm32 (or TASLink) as
+ *  it; AIPlaysAll cannot play one yet: that needs the TAStm32 (or TASLink) as
  *  a controller, which is not built (docs/roadmap, section 3).
  *
  *  The layout, as TASLink's own replay script reads it

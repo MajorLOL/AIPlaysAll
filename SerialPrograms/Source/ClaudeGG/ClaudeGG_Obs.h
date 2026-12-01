@@ -1,9 +1,9 @@
-/*  Claude GG OBS: the stream in OBS Studio, from the top bar
+/*  AIPlaysAll OBS: the stream in OBS Studio, from the top bar
  *
- *  Part of Claude GG, which is based on Pokemon Automation
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  Claude GG talks to OBS Studio through the WebSocket server that is built
+ *  AIPlaysAll talks to OBS Studio through the WebSocket server that is built
  *  into OBS (version 28 and newer, protocol 5: "obs-websocket"), on this
  *  computer or another one. No plugin, and no Qt module for WebSockets: the
  *  few frames that the protocol needs are written and read here, on a plain
@@ -23,11 +23,11 @@
  *      a phone is set up and the scene shows no capture card. Its sound goes
  *      through OBS ("Control audio via OBS"). When its picture is gone while
  *      live, the top bar and the tab Debug say so.
- *    - "Prepare everything": one click makes a scene "Claude GG" with the
+ *    - "Prepare everything": one click makes a scene "AIPlaysAll" with the
  *      picture of the game (the capture card, or the phone), the overlay on
  *      top and, when wanted, the chat of the Twitch channel beside it, each
  *      scaled to the canvas of OBS (scene_layout()), and shows that scene.
- *      Sources of Claude GG that are there already are used again, so a
+ *      Sources of AIPlaysAll that are there already are used again, so a
  *      second click puts everything back in its place; a capture card that
  *      OBS has already (in a scene of the user) is used, not opened twice.
  *    - ObsOption: what the panel "OBS" sets (kept in ClaudeGG-OBS.json in the
@@ -186,15 +186,16 @@ public:
     bool start_stream();
     bool stop_stream();
 
-    //  A Browser source "Claude GG overlay" with "url" in the scene that is
+    //  A Browser source "AIPlaysAll overlay" with "url" in the scene that is
     //  shown (made anew or set to "url"). "done" gets a line for the user
     //  (English), once.
     void add_browser_source(const QString& url, int width, int height, std::function<void(bool ok, const QString& text)> done);
 
-    //  A Browser source "Claude GG phone" with the picture of the phone, as big
+    //  A Browser source "AIPlaysAll phone" with the picture of the phone, as big
     //  as the scene that is shown, under the overlay when the scene has it. A
-    //  scene that has it already keeps it where it is (its address is set
-    //  again). "automatic" (Start stream): nothing is added without a phone,
+    //  scene that has it already keeps it where it is with Start stream (its
+    //  address is set again); by hand it fills the scene again. A Window
+    //  Capture of AIPlaysAll in the scene is hidden. "automatic" (Start stream): nothing is added without a phone,
     //  or to a scene with a capture card. "done" gets a line for the user
     //  (translated), once; "added": the source was made or put in the scene.
     void add_phone_source(bool automatic, std::function<void(bool ok, bool added, const QString& text)> done);
@@ -210,6 +211,12 @@ public:
     bool open_obs();
 
 private:
+    //  The scene item "id" of "scene" as big as the canvas, in the middle.
+    void fit_to_canvas(const QString& scene, int id, const QSize& canvas);
+    //  Hides the Window and Game Captures of AIPlaysAll's own window in
+    //  "scene" (the phone and the capture card come straight from AIPlaysAll).
+    void hide_own_window_captures(const QString& scene, std::function<void(const QStringList& hidden)> done);
+
     void connect_now();
     void on_connected();
     void on_ready_read();
@@ -242,6 +249,7 @@ private:
     void prepare_overlay(const std::shared_ptr<PrepareJob>& job);
     void prepare_chat(const std::shared_ptr<PrepareJob>& job);
     void prepare_finish(const std::shared_ptr<PrepareJob>& job);
+    void prepare_show(const std::shared_ptr<PrepareJob>& job);
     //  Puts the source "name" in the scene of the job (when it is not there),
     //  shown, scaled into "rect".
     void place_source(const std::shared_ptr<PrepareJob>& job, const QString& name, const QRect& rect, std::function<void(bool ok, const QString& why)> then);
@@ -291,8 +299,31 @@ QString phone_url();
 //  Each has two tabs: "Settings", and "Debug" (what went wrong with the
 //  connection, Twitch::obs_debug() and Twitch::twitch_debug(), and a button
 //  that tests the connection step by step and says what to do about it).
+//  A third tab, "Steps", comes first: what to do once to connect, step by
+//  step, with whether each step is done (ClaudeGG_StreamSteps.cpp). The panel
+//  opens on it until all its steps are done, then on "Settings".
 QWidget* make_obs_panel(QWidget* parent);
 QWidget* make_twitch_panel(QWidget* parent);
+
+//  The tabs of a panel, for the buttons of the tab Steps.
+enum class PanelTab{ STEPS = 0, SETTINGS = 1, DEBUG = 2 };
+//  The tab Steps (ClaudeGG_StreamSteps.cpp). "show_tab" goes to another tab.
+QWidget* make_obs_steps(QWidget* parent, std::function<void(PanelTab)> show_tab);
+QWidget* make_twitch_steps(QWidget* parent, std::function<void(PanelTab)> show_tab);
+//  All the steps that are not optional are done.
+bool obs_steps_done();
+bool twitch_steps_done();
+
+//  The tests of the tab Debug (their steps go to its list). "done" gets
+//  whether it passed, also when the panel was put away by then.
+void run_obs_test(std::function<void(bool ok)> done);
+void run_twitch_test(std::function<void(bool ok)> done);
+//  The last test since the program started: -1 none, 0 failed, 1 passed.
+int last_obs_test();
+int last_twitch_test();
+//  What the last test of OBS saw: the service OBS streams to ("Twitch"), or
+//  "custom" for a server of its own. Empty: not seen yet.
+QString last_obs_service();
 
 
 //  What a failure means and what to do about it, for the status, the tab
