@@ -167,7 +167,7 @@ void download_file_to_disk(
 
     QNetworkRequest request(QUrl(QString::fromStdString(url)));
     // request.setAttribute(QNetworkRequest::AutoRedirectionPolicyAttribute, true);  // enable auto-redirects
-    //  ClaudeGG: 30 seconds without any data, not 5. A release on GitHub
+    //  AIPlaysAll: 30 seconds without any data, not 5. A release on GitHub
     //  first sends the program on to another server; on a busy or slow PC 5
     //  seconds ran out before the first bytes of the 79 MB model came in
     //  ("Network Error: Operation timed out"). It is not a limit on the
@@ -202,7 +202,7 @@ void download_file_to_disk(
     // 4. Handle completion and errors
     QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
 
-    //  ClaudeGG: Stop works at once, also while no data comes in (before,
+    //  AIPlaysAll: Stop works at once, also while no data comes in (before,
     //  only the next piece of data checked for it).
     QTimer cancel_check;
     QObject::connect(&cancel_check, &QTimer::timeout, [reply, &scope](){

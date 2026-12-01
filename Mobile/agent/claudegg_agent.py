@@ -122,7 +122,7 @@ VIDEO_REPEAT_SECONDS = 1.0  #  a screen that does not change gives no new pictur
 #  and version as its release (scrcpy-server-vX.Y), pushed to the phone and started there with app_process. It
 #  gives H.264 without the 180 s limit of `screenrecord` and with less delay; the agent reads it over an adb
 #  forward and gives it to ffmpeg as screenrecord's video. No window and no control: the touches stay `input`.
-SCRCPY_DEVICE_PATH = "/data/local/tmp/claudegg-scrcpy-server.jar"
+SCRCPY_DEVICE_PATH = "/data/local/tmp/aiplaysall-scrcpy-server.jar"
 SCRCPY_SERVER_FILE = os.path.expanduser("~/claudegg-agent/scrcpy-server")
 SCRCPY_CONNECT_SECONDS = 10     #  how long the server may take to start listening on the phone
 SCRCPY_BIT_RATE = 6000000
@@ -304,7 +304,7 @@ class ShellSession:
     started) goes the old way: `run()` gives None for that. A shell that broke off while a command
     was in it is an error of that command, never a second try: a tap must not be done twice."""
 
-    MARK = "__claudegg_done__"
+    MARK = "__aiplaysall_done__"
     RETRY_SECONDS = 2.0        #  after the shell could not be started, the old way for this long
 
     def __init__(self, adb, timeout=ADB_TIMEOUT):
@@ -1367,7 +1367,7 @@ class Bot:
             return []
         if self._chapters[0] != stamp:
             try:
-                spec = importlib.util.spec_from_file_location("claudegg_bot_chapters", path)
+                spec = importlib.util.spec_from_file_location("aiplaysall_bot_chapters", path)
                 module = importlib.util.module_from_spec(spec)
                 spec.loader.exec_module(module)
                 found = [dict(c) for c in module.as_list()]

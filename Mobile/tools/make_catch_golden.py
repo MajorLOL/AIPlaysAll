@@ -4,7 +4,7 @@ catch screen of Pokémon GO around the throw - do_encounter() (a Pokémon that i
 storage that is full, a screen that is not the catch screen any more), wait_for_result() (the ball that comes back, the result screen with the teal
 OK, another screen), fast_catch_leave() (BACK while the ball comes down), catch_result_button(), tap_catch_result(), tap_button(), pick_berry() with
 tray_labels() (the berry tray read by the tesseract program) and finish_catch() - as the file that the C++ port
-(SerialPrograms/Source/ClaudeGG/ClaudeGG_PokemonGoCatch.cpp) is tested against.
+(SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoCatch.cpp) is tested against.
 
     python3 tools/make_catch_golden.py            writes the file
     python3 tools/make_catch_golden.py --check    says whether the file is what the code does now (the stories stored in it are played again)

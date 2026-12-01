@@ -1,6 +1,6 @@
 /*  Secret Seal
  *
- *  Part of ClaudeGG, which is based on Pokemon Automation
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  Keeps a secret (a Discord token, a webhook address) in the settings file

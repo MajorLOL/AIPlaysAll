@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Makes tests/fixtures/flow_golden.json.qz (JSON, packed the way qCompress() of Qt does: the length, then zlib): stories of the
 walk around a fight of gamebot.py - battle_open_menu(), _battle_to_map() and battle_run() - as the file that the C++ port of
-that walk (SerialPrograms/Source/ClaudeGG/ClaudeGG_PokemonGoFlow.cpp) is tested against.
+that walk (SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoFlow.cpp) is tested against.
 
     python3 tools/make_flow_golden.py            writes the file
     python3 tools/make_flow_golden.py --check    says whether the file is what the walk does now (the stories stored in it are played again)

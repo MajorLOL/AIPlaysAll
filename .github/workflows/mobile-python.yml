@@ -77,7 +77,7 @@ jobs:
       - name: Run the tests
         working-directory: Mobile
         env:
-          CLAUDEGG_TFLITE: ${{ runner.temp }}/models
+          AIPLAYSALL_TFLITE: ${{ runner.temp }}/models
         run: |
           "$RUNNER_TEMP/venv/bin/python" -m unittest discover -s tests
 

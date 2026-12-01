@@ -2,7 +2,7 @@
 """Makes tests/fixtures/map_golden.json.qz (JSON, packed the way qCompress() of Qt does: the length, then zlib): what gamebot.py does at
 the map of Pokémon GO - the looks at the map (Brain.map_objects, Brain.second_look), do_map() (a Pokémon to catch, a PokéStop to open,
 turning the camera, the fast catch that is checked on the map) and do_pokestop() (spinning a stop, a bag that is full) - as the file
-that the C++ port (SerialPrograms/Source/ClaudeGG/ClaudeGG_PokemonGoMap.cpp and ..Brain.cpp) is tested against.
+that the C++ port (SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoMap.cpp and ..Brain.cpp) is tested against.
 
     python3 tools/make_map_golden.py            writes the file
     python3 tools/make_map_golden.py --check    says whether the file is what the code does now (the stories stored in it are played again)

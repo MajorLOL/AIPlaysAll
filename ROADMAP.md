@@ -6,7 +6,7 @@ The roadmap is split into one file per section, so that each part can be read (a
 
 | Section | What is in it |
 |---|---|
-| [1. What AIPlaysAll has](docs/roadmap/01-what-claude-gg-has.md) | what is there now: name, interface, programs, consoles, fixes |
+| [1. What AIPlaysAll has](docs/roadmap/01-what-aiplaysall-has.md) | what is there now: name, interface, programs, consoles, fixes |
 | [2. Can the AutoStory match a speedrunner?](docs/roadmap/02-autostory-vs-speedrunners.md) | how fast the FRLG AutoStory is next to a speedrunner, and what makes it slower |
 | [3. What could be added](docs/roadmap/03-what-could-be-added.md) | the table of ideas and their status (other consoles, AutoStory, shiny signs, ...) |
 | [A phone as a console: the plan](docs/roadmap/03b-phone-as-console.md) | the plan for the phone: Pokémon GO bot, Raspberry Pi agent, the C++ port |

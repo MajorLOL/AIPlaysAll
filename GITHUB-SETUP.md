@@ -1,6 +1,6 @@
 # Setting up AIPlaysAll on GitHub
 
-How the repository has to be set up for the build, the releases and Claude's panel to work. The workflow ([`.github/workflows/claudegg-windows.yml`](.github/workflows/claudegg-windows.yml)) needs no secrets and no token of yours: it uses the `GITHUB_TOKEN` that GitHub gives every run. What it needs are the settings below.
+How the repository has to be set up for the build, the releases and Claude's panel to work. The workflow ([`.github/workflows/aiplaysall-windows.yml`](.github/workflows/aiplaysall-windows.yml)) needs no secrets and no token of yours: it uses the `GITHUB_TOKEN` that GitHub gives every run. What it needs are the settings below.
 
 Written on 26 November 2026. GitHub moves its settings around; where a name below is not where you find it, the setting is the same one.
 
@@ -27,10 +27,10 @@ Written on 26 November 2026. GitHub moves its settings around; where a name belo
 The program has the address of its repository in one place: `PROJECT_HOME_URL` in [`SerialPrograms/Source/CommonFramework/Globals.cpp`](SerialPrograms/Source/CommonFramework/Globals.cpp), as `https://github.com/<owner>/<repo>/tree/<branch>`. The About window, the button "Check for updates" and Claude's panel (which repository it reads, and which branch is the base of its pull requests) take their owner, name and branch from it. Change it, and the links in the texts:
 
 ```
-sed -i 's#MajorLOL/\(AIPlaysAll\|[Aa]rduino-[Ss]ource\)#<owner>/<repo>#g' SerialPrograms/Source/CommonFramework/Globals.cpp SerialPrograms/Source/ClaudeGG/Assistant/Assistant_SelfTest.cpp SerialPrograms/Source/ClaudeGG/ClaudeGG_SelfTest.cpp README.md SECURITY.md
+sed -i 's#MajorLOL/\(AIPlaysAll\|[Aa]rduino-[Ss]ource\)#<owner>/<repo>#g' SerialPrograms/Source/CommonFramework/Globals.cpp SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_SelfTest.cpp SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SelfTest.cpp README.md SECURITY.md
 ```
 
-Check `Globals.cpp` afterwards: `PROJECT_HOME_URL` ends in `/tree/main` and `PROJECT_HOME_TEXT` is `github.com/<owner>/<repo>`. The self-tests have the repository's name in their made-up data as well (`TEST_REPOSITORY` in `Assistant_SelfTest.cpp`, `PROJECT_URL` in `ClaudeGG_SelfTest.cpp`): change it there too, or the interface test fails, because Claude's panel does not find its repository in the made-up GitHub.
+Check `Globals.cpp` afterwards: `PROJECT_HOME_URL` ends in `/tree/main` and `PROJECT_HOME_TEXT` is `github.com/<owner>/<repo>`. The self-tests have the repository's name in their made-up data as well (`TEST_REPOSITORY` in `Assistant_SelfTest.cpp`, `PROJECT_URL` in `AIPlaysAll_SelfTest.cpp`): change it there too, or the interface test fails, because Claude's panel does not find its repository in the made-up GitHub.
 
 ## 3. Settings of the repository
 
@@ -71,7 +71,7 @@ Do not add a rule that stops the workflow from pushing tags: `publish` makes the
 
 ## 4. The token that Claude's panel uses
 
-The panel needs two things from you, and neither is stored in the repository: your own **Claude API key**, and a **fine-grained personal access token** for this one repository (github.com/settings/personal-access-tokens/new): "Only select repositories" → this repository; permissions **Contents: Read and write** and **Actions: Read-only**; nothing else; an expiry (90 days). The program keeps both encrypted with your Windows account. The full explanation is in [ASSISTANT.md](SerialPrograms/Source/ClaudeGG/ASSISTANT.md).
+The panel needs two things from you, and neither is stored in the repository: your own **Claude API key**, and a **fine-grained personal access token** for this one repository (github.com/settings/personal-access-tokens/new): "Only select repositories" → this repository; permissions **Contents: Read and write** and **Actions: Read-only**; nothing else; an expiry (90 days). The program keeps both encrypted with your Windows account. The full explanation is in [ASSISTANT.md](SerialPrograms/Source/AIPlaysAll/ASSISTANT.md).
 
 The token can write to every branch the repository's rules let it; the rule of section 3 (pull request, status check) is what keeps a change of Claude's off `main` until you merge it. The program itself only commits to branches named `claude/...`.
 
@@ -101,7 +101,7 @@ All of it public; none of it needs a secret:
 | Resources, firmware and scripts | `PokemonAutomation/Packages` | A commit (in the workflow: "move it on purpose"). Also fetched at runtime by the program for firmware and OCR models. |
 | Qt 6.10.2 | `jurplel/install-qt-action`, with `aqtinstall` | The commit of both. |
 | esptool | Espressif's release | Its version and SHA-256. |
-| The compiler's cache | The repository's Actions cache (`claudegg-windows-2025`, 5 GB) | Written by pushes, read by pull requests. |
+| The compiler's cache | The repository's Actions cache (`aiplaysall-windows-2025`, 5 GB) | Written by pushes, read by pull requests. |
 
 The first build in a new repository has an empty cache and takes about 35 minutes; after that, 4 to 12 minutes. The Actions cache of a repository is 10 GB in total and old entries are removed by GitHub after 7 days without use: a pause of more than a week means a slow build again.
 
@@ -127,6 +127,6 @@ Resolve the conflicts (they are in the few files of [CHANGES.md](CHANGES.md), se
 
 ## 10. Licenses and what to say
 
-- The source is MIT (Pokémon Automation's license file stays, with its Copyright line; add yours below it, not instead). [`SerialPrograms/Source/ClaudeGG/Licenses/README.txt`](SerialPrograms/Source/ClaudeGG/Licenses/README.txt) lists the typefaces and the other licenses that come along.
+- The source is MIT (Pokémon Automation's license file stays, with its Copyright line; add yours below it, not instead). [`SerialPrograms/Source/AIPlaysAll/Licenses/README.txt`](SerialPrograms/Source/AIPlaysAll/Licenses/README.txt) lists the typefaces and the other licenses that come along.
 - The builds bring Pokémon Automation's precompiled libraries and resources (`Packages`), which that project gives **for non-commercial use only**: the readme and every release say to use the builds for non-commercial purposes. Keep that sentence.
 - The readme says that this is not made, endorsed or supported by Nintendo, Game Freak, Creatures, The Pokémon Company, Anthropic or the Pokémon Automation project, and that questions go to this repository's issues, not to theirs. Keep that too.

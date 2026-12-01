@@ -2,7 +2,7 @@
 #
 # The Discord Social SDK (Discord's own license) and D++ with what it needs (OpenSSL 1.1,
 # libsodium, opus) are only used by the Discord bot and the rich presence: PA_DISCORD_BOT
-# on Windows, PA_SOCIAL_SDK and D++ on Linux and macOS. The Windows builds of Claude GG
+# on Windows, PA_SOCIAL_SDK and D++ on Linux and macOS. The Windows builds of AIPlaysAll
 # leave them out. So they are not in this repository: when a build needs one, CMake
 # downloads it from Pokemon Automation's repository at the commit this fork is based on,
 # and checks its SHA-256. A file that is already there (and has the right hash) is used

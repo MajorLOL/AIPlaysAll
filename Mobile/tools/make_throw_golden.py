@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Makes tests/fixtures/throw_golden.json.qz (JSON, packed the way qCompress() of Qt does: the length, then zlib): what the readers and
 the sums of the throw of gamebot.py do - the part of catching a Pokémon that looks at a picture or at some numbers - as the file that the
-C++ port (SerialPrograms/Source/ClaudeGG/ClaudeGG_PokemonGoThrow.cpp) is tested against.
+C++ port (SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoThrow.cpp) is tested against.
 
     python3 tools/make_throw_golden.py            writes the file
     python3 tools/make_throw_golden.py --check    says whether the file is what the code does now (the cases stored in it are played again)

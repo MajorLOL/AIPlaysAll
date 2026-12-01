@@ -23,7 +23,7 @@ namespace PokemonAutomation{
 
 class LoggerWindow;
 class WallpaperWidget;
-namespace ClaudeGG{
+namespace AIPlaysAll{
     class AppView;
     class PanelOverlay;
     struct AboutInfo;
@@ -43,22 +43,22 @@ class MainWindow
 {
 public:
     //  The window's screen is the one of the setup: the games, the programs,
-    //  the program itself (see ClaudeGG_Setup.h).
+    //  the program itself (see AIPlaysAll_Setup.h).
     //  "app_test": the screens have no clock of their own and nothing opens
     //  outside the window (the test of the interface drives them).
     explicit MainWindow(QWidget* parent = nullptr, bool app_test = false);
     ~MainWindow();
 
     //  The screens.
-    ClaudeGG::AppView* app_view(){ return m_app; }
+    AIPlaysAll::AppView* app_view(){ return m_app; }
 
     //  What the buttons along the top do. Also for the test of the interface
-    //  (ClaudeGG_SelfTest.cpp).
+    //  (AIPlaysAll_SelfTest.cpp).
     void show_games();
     void show_settings();
     //  A button of the top bar of the screen at the start (a window of its
     //  own, before this one took over): "settings", "claude", "log",
-    //  "buttons", "consoles" or "about" (see ClaudeGG::SetupResult::open_panel).
+    //  "buttons", "consoles" or "about" (see AIPlaysAll::SetupResult::open_panel).
     void open_start_panel(const QString& panel);
     //  Opens a program by the name of its game and its own name. False if
     //  a program runs or there is no such game.
@@ -70,11 +70,11 @@ public:
     //  cartridge does. False if a program runs or there is no such game.
     bool open_game(const QString& game);
 
-    ClaudeGG::AboutInfo about_info() const;
+    AIPlaysAll::AboutInfo about_info() const;
     LoggerWindow& output_window(){ return *m_output_window; }
 
     //  What the buttons "About", "Output" and "Buttons" show: a panel that lies over this
-    //  window (ClaudeGG_Panel.h), not a window of its own. Everything is one program in one
+    //  window (AIPlaysAll_Panel.h), not a window of its own. Everything is one program in one
     //  window, and closes with it.
     enum class WindowPanel{
         NONE,
@@ -82,23 +82,23 @@ public:
         OUTPUT,
         BUTTONS,
         CONSOLES,   //  the guide of the consoles
-        OBS,        //  the stream in OBS (ClaudeGG_Obs.h)
+        OBS,        //  the stream in OBS (AIPlaysAll_Obs.h)
         TWITCH,     //  the settings of the Twitch stream
-        DISCORD,    //  messages to Discord and the status (ClaudeGG_Discord.h)
+        DISCORD,    //  messages to Discord and the status (AIPlaysAll_Discord.h)
     };
     void show_window_panel(WindowPanel panel);
     WindowPanel window_panel() const{ return m_window_panel; }
-    ClaudeGG::PanelOverlay& panel_overlay(){ return *m_panel; }
+    AIPlaysAll::PanelOverlay& panel_overlay(){ return *m_panel; }
 
     //  The panel with Claude at the right: shown or hidden.
     void show_assistant(bool show);
-    ClaudeGG::Assistant::Service& assistant(){ return *m_assistant; }
-    ClaudeGG::Assistant::Panel& assistant_panel(){ return *m_assistant_panel; }
+    AIPlaysAll::Assistant::Service& assistant(){ return *m_assistant; }
+    AIPlaysAll::Assistant::Panel& assistant_panel(){ return *m_assistant_panel; }
     //  Makes the assistant anew with another connection than the network
     //  and its files in another folder: for the test of the interface,
     //  which answers for Claude and GitHub itself and has no keys.
     void remake_assistant(
-        std::unique_ptr<ClaudeGG::Assistant::HttpTransport> transport,
+        std::unique_ptr<AIPlaysAll::Assistant::HttpTransport> transport,
         const std::string& settings_folder
     );
 
@@ -134,19 +134,19 @@ private:
     void make_app_view(bool test);
     //  The program of the last time, for "Continue with ..." on the games.
     void update_resume();
-    //  ClaudeGG: which controller the open program has and whether it is
+    //  AIPlaysAll: which controller the open program has and whether it is
     //  connected, for the header of its page (asked twice a second).
     void update_controllers();
-    //  ClaudeGG: "Running <program> 12:34" in the header and the title of
+    //  AIPlaysAll: "Running <program> 12:34" in the header and the title of
     //  the window (so that the taskbar says it too), once a second.
     void update_busy_text();
-    //  ClaudeGG: the program that is open is started, as with its Start
+    //  AIPlaysAll: the program that is open is started, as with its Start
     //  button (it was double-clicked in the list). While it is still getting
     //  ready, tried again a little later ("tries": how often so far).
     void start_open_program(int tries);
     void set_sleep_label(const QString& text);
     void make_assistant(
-        std::unique_ptr<ClaudeGG::Assistant::HttpTransport> transport,
+        std::unique_ptr<AIPlaysAll::Assistant::HttpTransport> transport,
         const std::string& settings_folder
     );
 
@@ -156,11 +156,11 @@ private:
 
     //  The window's own screen (a child of the central widget), and the games
     //  it shows (the same order as the list of programs has).
-    ClaudeGG::AppView* m_app = nullptr;
-    std::vector<ClaudeGG::HomeGame> m_game_list;
+    AIPlaysAll::AppView* m_app = nullptr;
+    std::vector<AIPlaysAll::HomeGame> m_game_list;
     //  Claude: what it needs to work, and its panel at the right.
-    std::unique_ptr<ClaudeGG::Assistant::Service> m_assistant;
-    ClaudeGG::Assistant::Panel* m_assistant_panel = nullptr;
+    std::unique_ptr<AIPlaysAll::Assistant::Service> m_assistant;
+    AIPlaysAll::Assistant::Panel* m_assistant_panel = nullptr;
 
     //  The programs and the panel of each, kept out of sight: the screens show
     //  them.
@@ -175,7 +175,7 @@ private:
     //  The panel over the window, and what it shows. (The diagram and the log are held in
     //  it while it shows them: they are made here and deleted here, before the window's
     //  children are.)
-    ClaudeGG::PanelOverlay* m_panel = nullptr;
+    AIPlaysAll::PanelOverlay* m_panel = nullptr;
     WindowPanel m_window_panel = WindowPanel::NONE;
     std::unique_ptr<LoggerWindow> m_output_window;
 
@@ -186,7 +186,7 @@ private:
     bool m_panel_transition = false;
     //  A program runs.
     bool m_busy = false;
-    //  ClaudeGG: since when the program runs (milliseconds since the epoch),
+    //  AIPlaysAll: since when the program runs (milliseconds since the epoch),
     //  and its name, for the state in the header and the window's title.
     qint64 m_busy_since = 0;
     QString m_busy_name;

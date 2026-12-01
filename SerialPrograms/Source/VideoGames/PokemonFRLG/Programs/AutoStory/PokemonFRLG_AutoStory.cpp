@@ -72,7 +72,7 @@ AutoStory_Descriptor::AutoStory_Descriptor()
         "Sapphire, the roaming legendary with the Master Ball, Mewtwo, then the Pokedex collection: "
         "what the chosen game can still register in the grass, caves and Safari Zone), "
         "on routes generated from the game's map data.",
-        //  ClaudeGG's own program, still being tested: it shows as "beta".
+        //  AIPlaysAll's own program, still being tested: it shows as "beta".
         PanelQualityStanding::OFFICIAL_BETA,
         ProgramControllerClass::StandardController_RequiresPrecision,
         FeedbackType::REQUIRED,
@@ -3185,18 +3185,18 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         rt.trip_wins = rt.trip_wins_at_save;
     };
 
-    //  A Twitch stream in which the chat may deviate (ClaudeGG_TwitchStream.h):
+    //  A Twitch stream in which the chat may deviate (AIPlaysAll_TwitchStream.h):
     //  the chat is read on a thread of its own while the program runs. A
     //  winner of the chat's vote is played at the end of a segment that was
     //  saved, and the program then goes back to that save.
-    std::unique_ptr<ClaudeGG::Twitch::Stream> twitch;
+    std::unique_ptr<AIPlaysAll::Twitch::Stream> twitch;
     if (TWITCH.enabled()){
-        twitch = std::make_unique<ClaudeGG::Twitch::Stream>(
-            env.logger(), ClaudeGG::Twitch::global_twitch_settings(),
+        twitch = std::make_unique<AIPlaysAll::Twitch::Stream>(
+            env.logger(), AIPlaysAll::Twitch::global_twitch_settings(),
             std::string(GAME_VERSION == GameVersion::LEAFGREEN ? "Pokemon LeafGreen" : "Pokemon FireRed") + ": AutoStory"
         );
         //  The shiny alarm: the chat decides whether a shiny is caught.
-        ClaudeGG::Twitch::Stream* stream = twitch.get();
+        AIPlaysAll::Twitch::Stream* stream = twitch.get();
         rt.battle.shiny_ask = [stream, &context](const std::string& what){
             return stream->shiny_alarm(what, context);
         };
@@ -3441,7 +3441,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             if (twitch && twitch->waiting() && current_segment <= last &&
                 resume_segment == current_segment && resume_step == 0 && current_step == 0
             ){
-                const ChatDeviationResult deviation = play_chat_deviation(env, context, *twitch, ClaudeGG::Twitch::global_twitch_settings());
+                const ChatDeviationResult deviation = play_chat_deviation(env, context, *twitch, AIPlaysAll::Twitch::global_twitch_settings());
                 if (deviation.played){
                     twitch->record(deviation.reached, deviation.timed_out, deviation.stopped);
                 }
@@ -3793,11 +3793,11 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                     }
                     env.log("Twitch: " + where + " failed twice. A rescue mission: the save is loaded, the chat gives a tip, and Claude tries.", COLOR_PURPLE);
                     reset_to_save();
-                    const ClaudeGG::Twitch::Choice tip = twitch->rescue_vote(where, context);
+                    const AIPlaysAll::Twitch::Choice tip = twitch->rescue_vote(where, context);
                     const ChatDeviationResult rescue = play_chat_deviation(
-                        env, context, *twitch, ClaudeGG::Twitch::global_twitch_settings(),
+                        env, context, *twitch, AIPlaysAll::Twitch::global_twitch_settings(),
                         [&](int64_t limit_ms){
-                            return ClaudeGG::Twitch::rescue_goal(where, path, tip, limit_ms);
+                            return AIPlaysAll::Twitch::rescue_goal(where, path, tip, limit_ms);
                         }
                     );
                     if (rescue.played){

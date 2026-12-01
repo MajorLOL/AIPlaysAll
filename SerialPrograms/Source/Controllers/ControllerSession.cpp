@@ -11,7 +11,7 @@
 #include "Common/Cpp/ColoredText.h"
 #include "Controllers/PABotBase2/SerialPABotBase2_Descriptor.h"
 #ifdef QT_CORE_LIB
-#include "ClaudeGG/ClaudeGG_Firmware.h"
+#include "AIPlaysAll/AIPlaysAll_Firmware.h"
 #endif
 #include "ControllerSession.h"
 
@@ -68,7 +68,7 @@ static std::shared_ptr<ControllerDescriptor> device_or_setup_board(Logger& logge
         //  A port was chosen before and "none" after it: keep that.
         return descriptor;
     }
-    const std::string port = ClaudeGG::setup_board_port().toStdString();
+    const std::string port = AIPlaysAll::setup_board_port().toStdString();
     if (port.empty()){
         return descriptor;
     }

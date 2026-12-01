@@ -33,7 +33,7 @@ public:
     const ConsoleProgramDescriptor& descriptor() const{ return m_descriptor; }
     ConsoleSystemSession& system(){ return m_system; }
     ConfigOption& options();
-    //  ClaudeGG: the options without the panel (see PanelSession).
+    //  AIPlaysAll: the options without the panel (see PanelSession).
     virtual ConfigOption* config_options() override{ return &options(); }
     virtual VideoFeed* console_video(size_t index) override{ return index == 0 ? &m_system.video() : nullptr; }
     virtual VideoSession* console_video_session(size_t index) override{ return index == 0 ? &m_system.video() : nullptr; }

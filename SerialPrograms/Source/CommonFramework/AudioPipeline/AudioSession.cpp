@@ -11,7 +11,7 @@
 #include "Sources/AudioSource_Null.h"
 #include "Sources/AudioSource_Device.h"
 #include "AudioPipelineOptions.h"
-#include "ClaudeGG/ClaudeGG_CaptureCards.h"
+#include "AIPlaysAll/AIPlaysAll_CaptureCards.h"
 #include "AudioSession.h"
 
 //#include <iostream>
@@ -60,7 +60,7 @@ static std::shared_ptr<AudioSourceDescriptor> setup_card_audio(Logger& logger, c
         //  A device was chosen before and "None" after it: keep that.
         return nullptr;
     }
-    const std::string id = ClaudeGG::setup_card_audio_id();
+    const std::string id = AIPlaysAll::setup_card_audio_id();
     if (id.empty()){
         return nullptr;
     }

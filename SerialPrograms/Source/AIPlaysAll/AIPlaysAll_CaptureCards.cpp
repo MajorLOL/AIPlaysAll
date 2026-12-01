@@ -1,0 +1,647 @@
+/*  AIPlaysAll Capture Cards
+ *
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
+ *  (https://github.com/PokemonAutomation/).
+ *
+ */
+
+#include <algorithm>
+#include <QAudioDevice>
+#include <QCameraDevice>
+#include <QCameraFormat>
+#include <QMediaDevices>
+#include <QRegularExpression>
+#include <QSettings>
+#include "CommonFramework/VideoPipeline/Backends/VideoFrameQt.h"
+#include "CommonFramework/VideoPipeline/Backends/MediaServicesQt6.h"
+#include "AIPlaysAll_Instances.h"
+#include "AIPlaysAll_Language.h"
+#include "AIPlaysAll_CaptureCards.h"
+#include "AIPlaysAll_OldSettings.h"
+
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <cfgmgr32.h>
+#include <mmdeviceapi.h>
+#include <propsys.h>
+#pragma comment(lib, "cfgmgr32.lib")
+#pragma comment(lib, "ole32.lib")
+#endif
+
+namespace PokemonAutomation{
+namespace AIPlaysAll{
+
+
+namespace{
+
+//  What to pick under the video.
+const char* const BEST_1080_60 = "1080p at 60 fps";
+const char* const BEST_4K_60 = "4K or 1080p at 60 fps";
+const char* const BEST_720_60 = "720p at 60 fps";
+const char* const BEST_60 = "60 fps";
+
+//  What to look out for; several cards share one.
+const char* const NOTE_HD60X =
+    "4K comes at 30 fps only: 1080p at 60 fps is quicker. Turn HDR off on the console: an HDR picture has other colors than the programs expect.";
+const char* const NOTE_4K30 =
+    "4K comes at 30 fps only: 1080p at 60 fps is quicker.";
+const char* const NOTE_USB3_ONLY =
+    "Plug it into a USB 3 port (blue, or USB-C): on USB 2 it gives no picture.";
+const char* const NOTE_ELGATO_DRIVER =
+    "Install Elgato 4K Capture Utility: it brings the driver. Without it Windows shows no card.";
+const char* const NOTE_4KX =
+    "For 4K at 60 fps it needs a USB port of 10 Gbit/s; 1080p at 60 fps works on any USB 3 port.";
+const char* const NOTE_CAMLINK =
+    "It has no HDMI out to a TV: play on the computer's screen, or put an HDMI splitter before it.";
+const char* const NOTE_OLD_ELGATO =
+    "An old card that compresses the picture itself, so the picture comes late: fine for slow programs, not for exact timing or Claude Plays.";
+const char* const NOTE_AVER_DRIVER =
+    "Install AVerMedia's driver (it comes with RECentral or Streaming Center). Without it Windows shows no card.";
+const char* const NOTE_USB2 =
+    "A USB 2 card: at 1080p the picture comes compressed or with fewer frames. 720p at 60 fps reacts quicker, if it offers that.";
+const char* const NOTE_MAGEWELL =
+    "Its own scaler gives every resolution at the full frame rate, with a short and steady delay.";
+const char* const NOTE_MS2130 =
+    "A cheap USB 3 dongle (most have the MS2130 chip): it takes up to 4K in and gives up to 1080p at 60 fps. Pick an uncompressed format (YUYV or NV12) at 60 fps; it is a few frames later than a branded card.";
+const char* const NOTE_MS2109 =
+    "A cheap USB 2 dongle (most have the MS2109 chip): 1080p comes compressed (MJPEG), often at 30 fps. 720p at 60 fps reacts quicker; a USB 3 dongle (MS2130) gives 1080p at 60.";
+const char* const NOTE_OBS =
+    "Set the video of OBS Studio to 60 fps (Settings, Video) and start its virtual camera before the program.";
+const char* const NOTE_CAMERA =
+    "A camera, not a capture card: pick the capture card under the video.";
+const char* const NOTE_BLACKMAGIC =
+    "Install Blackmagic Desktop Video: it brings the driver.";
+const char* const NOTE_RIPSAW =
+    "Take 1080p at 60 fps (the Ripsaw X gives 4K at 30 only).";
+
+QString normalized(const QString& description){
+    return description.toLower().replace(QRegularExpression("\\s+"), " ").trimmed();
+}
+
+const char* link_text(const KnownCaptureCard& card){
+    switch (card.link){
+    case CaptureLink::USB3:
+        return card.needs_driver ? "USB 3, with the maker's driver" : "USB 3, no driver needed";
+    case CaptureLink::USB2:
+        return card.needs_driver ? "USB 2, with the maker's driver" : "USB 2, no driver needed";
+    case CaptureLink::INTERNAL:
+        return "inside the computer, with the maker's driver";
+    case CaptureLink::VIRTUAL:
+        return "the picture of a program, not a card";
+    case CaptureLink::CAMERA:
+        return "a camera, not a capture card";
+    }
+    return "";
+}
+
+const char* format_name(VideoFormat format){
+    switch (format){
+    case VideoFormat::P010:     return "P010";
+    case VideoFormat::NV12:     return "NV12";
+    case VideoFormat::YUV420P:  return "YUV420P";
+    case VideoFormat::YUYV:     return "YUYV";
+    case VideoFormat::MJPEG:    return "MJPEG";
+    case VideoFormat::OTHER:    return "another format";
+    }
+    return "another format";
+}
+
+//  An English text and its translation, with %1, %2 filled in.
+struct Both{
+    QString en;
+    QString shown;
+};
+Both both(const char* text, const QStringList& args = QStringList()){
+    Both out{QString::fromUtf8(text), tr_ui(text)};
+    for (const QString& arg : args){
+        out.en = out.en.arg(arg);
+        out.shown = out.shown.arg(arg);
+    }
+    return out;
+}
+void append(Both& to, const Both& part){
+    if (part.en.isEmpty()){
+        return;
+    }
+    to.en += (to.en.isEmpty() ? "" : " ") + part.en;
+    to.shown += (to.shown.isEmpty() ? "" : " ") + part.shown;
+}
+
+}
+
+
+
+const std::vector<KnownCaptureCard>& known_capture_cards(){
+    static const std::vector<KnownCaptureCard> cards{
+        //  Elgato. Which ones are UVC and which need a driver: Elgato's
+        //  "Elgato Hardware Drivers - Windows 10/11".
+        {"elgato-hd60x",    "Elgato HD60 X",            {"hd60 x"},                             CaptureLink::USB3, false, BEST_1080_60, NOTE_HD60X},
+        {"elgato-hd60s+",   "Elgato HD60 S+",           {"hd60 s+"},                            CaptureLink::USB3, false, BEST_1080_60, NOTE_USB3_ONLY},
+        {"elgato-hd60s",    "Elgato HD60 S",            {"hd60 s"},                             CaptureLink::USB3, true,  BEST_1080_60, NOTE_ELGATO_DRIVER},
+        {"elgato-4k60s+",   "Elgato 4K60 S+",           {"4k60 s+"},                            CaptureLink::USB3, true,  BEST_4K_60,   NOTE_ELGATO_DRIVER},
+        {"elgato-hd60pro",  "Elgato HD60 Pro",          {"hd60 pro"},                           CaptureLink::INTERNAL, true, BEST_1080_60, NOTE_ELGATO_DRIVER},
+        {"elgato-4k60pro",  "Elgato 4K60 Pro",          {"4k60 pro"},                           CaptureLink::INTERNAL, true, BEST_4K_60, NOTE_ELGATO_DRIVER},
+        {"elgato-4kpro",    "Elgato 4K Pro",            {"4k pro"},                             CaptureLink::INTERNAL, true, BEST_4K_60, NOTE_ELGATO_DRIVER},
+        {"elgato-camlinkpro", "Elgato Cam Link Pro",    {"cam link pro"},                       CaptureLink::INTERNAL, true, BEST_1080_60, NOTE_ELGATO_DRIVER},
+        {"elgato-4kx",      "Elgato 4K X",              {"4k x"},                               CaptureLink::USB3, false, BEST_4K_60,   NOTE_4KX},
+        {"elgato-4ks",      "Elgato 4K S",              {"elgato 4k s", "=4k s"},               CaptureLink::USB3, false, BEST_1080_60, NOTE_4K30},
+        {"elgato-neo",      "Elgato Game Capture Neo",  {"capture neo", "elgato neo"},          CaptureLink::USB3, false, BEST_1080_60, NOTE_4K30},
+        {"elgato-camlink4k", "Elgato Cam Link 4K",      {"cam link 4k"},                        CaptureLink::USB3, false, BEST_1080_60, NOTE_CAMLINK},
+        {"elgato-camlink",  "Elgato Cam Link",          {"cam link"},                           CaptureLink::USB3, false, BEST_1080_60, NOTE_CAMLINK},
+        {"elgato-hd60",     "Elgato Game Capture HD60", {"=game capture hd60", "=elgato game capture hd60"}, CaptureLink::USB2, true, BEST_1080_60, NOTE_OLD_ELGATO},
+        {"elgato-hd",       "Elgato Game Capture HD",   {"=game capture hd", "=elgato game capture hd"},     CaptureLink::USB2, true, BEST_720_60, NOTE_OLD_ELGATO},
+
+        //  AVerMedia.
+        {"avermedia-gc553", "AVerMedia Live Gamer Ultra", {"live gamer ultra", "gc553"},        CaptureLink::USB3, false, BEST_1080_60, NOTE_4K30},
+        {"avermedia-gc551", "AVerMedia Live Gamer Extreme", {"live gamer extreme", "gc550", "gc551"}, CaptureLink::USB3, false, BEST_1080_60, ""},
+        {"avermedia-gc555", "AVerMedia Live Gamer Bolt", {"live gamer bolt", "gc555"},          CaptureLink::USB3, false, BEST_4K_60,   ""},
+        {"avermedia-gc311", "AVerMedia Live Gamer Mini", {"live gamer mini", "gc311"},          CaptureLink::USB2, false, BEST_1080_60, NOTE_USB2},
+        {"avermedia-gc513", "AVerMedia Live Gamer Portable 2", {"live gamer portable 2", "gc513", "gc510"}, CaptureLink::USB2, false, BEST_1080_60, NOTE_USB2},
+        {"avermedia-internal", "AVerMedia Live Gamer 4K or HD (internal)", {"live gamer 4k", "live gamer hd", "gc573", "gc575", "gc570", "gc571"}, CaptureLink::INTERNAL, true, BEST_1080_60, NOTE_AVER_DRIVER},
+        {"avermedia",       "AVerMedia",                {"avermedia", "live gamer", "live streamer"}, CaptureLink::USB3, false, BEST_1080_60, ""},
+
+        //  Others with a name of their own.
+        {"magewell",        "Magewell USB Capture",     {"usb capture hdmi", "usb capture sdi", "usb capture aio", "magewell"}, CaptureLink::USB3, false, BEST_1080_60, NOTE_MAGEWELL},
+        {"razer-ripsaw",    "Razer Ripsaw",             {"ripsaw"},                             CaptureLink::USB3, false, BEST_1080_60, NOTE_RIPSAW},
+        {"genki-shadowcast", "Genki ShadowCast",        {"shadowcast"},                         CaptureLink::USB3, false, BEST_1080_60, ""},
+        {"blackmagic",      "Blackmagic",               {"blackmagic", "decklink", "ultrastudio", "intensity"}, CaptureLink::INTERNAL, true, BEST_1080_60, NOTE_BLACKMAGIC},
+        {"elgato",          "Elgato",                   {"elgato", "game capture"},             CaptureLink::USB3, false, BEST_1080_60, ""},
+
+        //  The cheap dongles without a brand: they call themselves by what they are.
+        {"dongle-usb3",     "USB 3 HDMI dongle",        {"usb3 video", "usb3.0 video", "usb 3.0 video", "usb3 capture", "usb3.0 capture", "usb 3.0 capture", "ms2130"}, CaptureLink::USB3, false, BEST_1080_60, NOTE_MS2130},
+        {"dongle-usb2",     "USB 2 HDMI dongle",        {"=usb video", "usb2.0 capture", "usb 2.0 capture", "usb2.0 video", "ms2109"}, CaptureLink::USB2, false, BEST_720_60, NOTE_MS2109},
+
+        //  Not cards.
+        {"obs",             "OBS Virtual Camera",       {"obs virtual camera", "obs-camera"},   CaptureLink::VIRTUAL, false, BEST_60, NOTE_OBS},
+        {"camera",          "Camera",                   {"webcam", "integrated camera", "facetime", "brio", "c920", "c922", "front camera", "rear camera"}, CaptureLink::CAMERA, false, BEST_60, NOTE_CAMERA},
+    };
+    return cards;
+}
+
+const KnownCaptureCard* recognize_capture_card(const QString& description){
+    const QString name = normalized(description);
+    if (name.isEmpty()){
+        return nullptr;
+    }
+    for (const KnownCaptureCard& card : known_capture_cards()){
+        for (const char* piece : card.names){
+            if (piece[0] == '='){
+                if (name == QString::fromUtf8(piece + 1)){
+                    return &card;
+                }
+            }else if (name.contains(QString::fromUtf8(piece))){
+                return &card;
+            }
+        }
+    }
+    return nullptr;
+}
+
+
+
+std::vector<CaptureMode> capture_modes(const QCameraDevice& device){
+    std::vector<CaptureMode> modes;
+    for (const QCameraFormat& format : device.videoFormats()){
+        CaptureMode mode;
+        mode.width = format.resolution().width();
+        mode.height = format.resolution().height();
+        mode.fps = (int)(std::max<float>(format.maxFrameRate(), 0) + 0.5f);
+        mode.format = QVideoFrameFormat_to_VideoFormat(format.pixelFormat());
+        modes.push_back(mode);
+    }
+    return modes;
+}
+
+int capture_format_rank(VideoFormat format){
+    switch (format){
+    case VideoFormat::NV12:     return 0;
+    case VideoFormat::YUYV:     return 1;
+    case VideoFormat::YUV420P:  return 2;
+    case VideoFormat::MJPEG:    return 3;
+    case VideoFormat::P010:     return 4;
+    case VideoFormat::OTHER:    return 5;
+    }
+    return 5;
+}
+
+bool smooth_frame_rate(size_t fps){
+    return fps >= 50;
+}
+
+CaptureMode default_capture_mode(const std::vector<CaptureMode>& modes){
+    if (modes.empty()){
+        return CaptureMode();
+    }
+    auto fastest_at = [&](int width, int height, CaptureMode& out){
+        bool found = false;
+        for (const CaptureMode& mode : modes){
+            if (mode.width != width || mode.height != height){
+                continue;
+            }
+            if (!found || mode.fps > out.fps ||
+                (mode.fps == out.fps && capture_format_rank(mode.format) < capture_format_rank(out.format))
+            ){
+                out = mode;
+                found = true;
+            }
+        }
+        return found;
+    };
+    struct Size{
+        int width;
+        int height;
+    };
+    static const Size SMOOTH_FIRST[] = {{3840, 2160}, {1920, 1080}, {2560, 1440}};
+    static const Size PRIORITIES[] = {{3840, 2160}, {1920, 1080}, {2560, 1440}, {1280, 720}};
+    CaptureMode best;
+    for (const Size& size : SMOOTH_FIRST){
+        if (fastest_at(size.width, size.height, best) && smooth_frame_rate((size_t)best.fps)){
+            return best;
+        }
+    }
+    for (const Size& size : PRIORITIES){
+        if (fastest_at(size.width, size.height, best)){
+            return best;
+        }
+    }
+    //  The largest picture (as the aggregator: the last resolution in its order).
+    const CaptureMode* largest = &modes[0];
+    for (const CaptureMode& mode : modes){
+        if (mode.width > largest->width || (mode.width == largest->width && mode.height > largest->height)){
+            largest = &mode;
+        }
+    }
+    fastest_at(largest->width, largest->height, best);
+    return best;
+}
+
+
+
+CaptureAdvice capture_advice(const QString& description, const std::vector<CaptureMode>& modes){
+    CaptureAdvice advice;
+    advice.card = recognize_capture_card(description);
+    advice.chosen = default_capture_mode(modes);
+    Both text;
+    if (advice.card != nullptr){
+        const KnownCaptureCard& card = *advice.card;
+        advice.not_a_card = card.link == CaptureLink::CAMERA;
+        //  The kind of link and the best choice are texts of their own, in
+        //  English in the report and translated in the window.
+        const QString name = QString::fromUtf8(card.name);
+        append(text, Both{
+            QString("%1: %2 (%3).").arg(description, name, QString::fromUtf8(link_text(card))),
+            tr_ui("%1: %2 (%3).").arg(description, name, tr_ui(link_text(card))),
+        });
+        append(text, Both{
+            QString("Best: %1.").arg(QString::fromUtf8(card.best)),
+            tr_ui("Best: %1.").arg(tr_ui(card.best)),
+        });
+        if (card.note[0] != '\0'){
+            append(text, both(card.note));
+        }
+    }else{
+        append(text, both("%1: not one of the cards AIPlaysAll knows by name; it works like any other video input.", {description}));
+    }
+    if (advice.chosen.width > 0){
+        append(text, both("Without a choice under the video it takes %1p at %2 fps (%3).", {
+            QString::number(advice.chosen.height),
+            QString::number(advice.chosen.fps),
+            QString::fromUtf8(format_name(advice.chosen.format)),
+        }));
+        advice.slow = !advice.not_a_card && !smooth_frame_rate((size_t)advice.chosen.fps);
+        if (advice.slow){
+            append(text, both("That is few frames a second: plug the card into a USB 3 port (blue, or USB-C), or pick 720p at 60 fps under the video if it offers that."));
+        }else if (advice.chosen.format == VideoFormat::MJPEG){
+            append(text, both("Its fastest format is compressed (MJPEG): the computer decodes it first, which takes a little time."));
+        }else if (advice.chosen.format == VideoFormat::P010){
+            append(text, both("Its fastest format is HDR (P010): turn HDR off on the console for the colors the programs expect."));
+        }
+    }
+    advice.en = text.en;
+    advice.shown = text.shown;
+    return advice;
+}
+
+std::string capture_log_line(const QString& description, const std::vector<CaptureMode>& modes){
+    return ("Capture card: " + capture_advice(description, modes).en).toStdString();
+}
+
+QString cards_that_need_a_driver(){
+    QStringList names;
+    for (const KnownCaptureCard& card : known_capture_cards()){
+        if (card.needs_driver){
+            names += QString::fromUtf8(card.name);
+        }
+    }
+    return names.join(", ");
+}
+
+
+
+#ifdef _WIN32
+namespace{
+
+//  DEVPKEY_Device_InstanceId and DEVPKEY_Device_ContainerId (devpkey.h), here
+//  so that no GUID has to be defined for the linker.
+const DEVPROPKEY INSTANCE_ID_KEY = {
+    {0x78c34fc8, 0x104a, 0x4aca, {0x9e, 0xa4, 0x52, 0x4d, 0x52, 0x99, 0x6e, 0x57}}, 256
+};
+const DEVPROPKEY CONTAINER_ID_KEY = {
+    {0x8c7ed206, 0x3f8a, 0x4827, {0xb3, 0xab, 0xae, 0x9e, 0x1f, 0xae, 0xfc, 0x6c}}, 2
+};
+
+QByteArray guid_text(const GUID& guid){
+    wchar_t text[64] = {};
+    if (StringFromGUID2(guid, text, 64) <= 0){
+        return QByteArray();
+    }
+    return QString::fromWCharArray(text).toUpper().toUtf8();
+}
+
+}
+
+QByteArray camera_container(const QByteArray& camera_id){
+    if (camera_id.isEmpty()){
+        return QByteArray();
+    }
+    const std::wstring path = QString::fromUtf8(camera_id).toStdWString();
+    DEVPROPTYPE type = 0;
+    wchar_t instance[1024] = {};
+    ULONG size = sizeof(instance);
+    if (CM_Get_Device_Interface_PropertyW(path.c_str(), &INSTANCE_ID_KEY, &type, (PBYTE)instance, &size, 0) != CR_SUCCESS ||
+        type != DEVPROP_TYPE_STRING
+    ){
+        return QByteArray();
+    }
+    DEVINST node = 0;
+    if (CM_Locate_DevNodeW(&node, instance, CM_LOCATE_DEVNODE_NORMAL) != CR_SUCCESS){
+        return QByteArray();
+    }
+    GUID container = {};
+    size = sizeof(container);
+    if (CM_Get_DevNode_PropertyW(node, &CONTAINER_ID_KEY, &type, (PBYTE)&container, &size, 0) != CR_SUCCESS ||
+        type != DEVPROP_TYPE_GUID
+    ){
+        return QByteArray();
+    }
+    return guid_text(container);
+}
+
+QByteArray audio_container(const QByteArray& audio_id){
+    if (audio_id.isEmpty()){
+        return QByteArray();
+    }
+    //  (The window's thread has COM already: this only counts it once more,
+    //  or is told it has another kind, which is fine as well.)
+    const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    QByteArray result;
+    IMMDeviceEnumerator* devices = nullptr;
+    IMMDevice* device = nullptr;
+    IPropertyStore* store = nullptr;
+    const std::wstring id = QString::fromUtf8(audio_id).toStdWString();
+    if (SUCCEEDED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, __uuidof(IMMDeviceEnumerator), (void**)&devices)) &&
+        SUCCEEDED(devices->GetDevice(id.c_str(), &device)) &&
+        SUCCEEDED(device->OpenPropertyStore(STGM_READ, &store))
+    ){
+        PROPERTYKEY key;
+        key.fmtid = CONTAINER_ID_KEY.fmtid;
+        key.pid = CONTAINER_ID_KEY.pid;
+        PROPVARIANT value;
+        PropVariantInit(&value);
+        if (SUCCEEDED(store->GetValue(key, &value)) && value.vt == VT_CLSID && value.puuid != nullptr){
+            result = guid_text(*value.puuid);
+        }
+        PropVariantClear(&value);
+    }
+    if (store != nullptr){
+        store->Release();
+    }
+    if (device != nullptr){
+        device->Release();
+    }
+    if (devices != nullptr){
+        devices->Release();
+    }
+    if (SUCCEEDED(com)){
+        CoUninitialize();
+    }
+    return result;
+}
+#else
+QByteArray camera_container(const QByteArray& camera_id){
+    (void)camera_id;
+    return QByteArray();
+}
+QByteArray audio_container(const QByteArray& audio_id){
+    (void)audio_id;
+    return QByteArray();
+}
+#endif
+
+
+
+int setup_card_index(const QStringList& names, const QString& wanted){
+    if (!wanted.isEmpty()){
+        const int index = (int)names.indexOf(wanted);
+        if (index >= 0){
+            return index;
+        }
+    }
+    for (int c = 0; c < (int)names.size(); c++){
+        const KnownCaptureCard* card = recognize_capture_card(names[c]);
+        if (card != nullptr && card->link != CaptureLink::CAMERA && card->link != CaptureLink::VIRTUAL){
+            return c;
+        }
+    }
+    return names.isEmpty() ? -1 : 0;
+}
+QString setup_card_name(){
+    //  Where the setup page keeps it (AIPlaysAll_Setup.cpp, LiveInput).
+    return QSettings(QString::fromStdString(settings_store("Setup")), QSettings::IniFormat)
+        .value(instance_setting_key("capture_device")).toString();
+}
+SetupCard setup_capture_card(){
+    const QList<QCameraDevice> cameras = GlobalMediaServices::instance().get_all_cameras_blocking();
+    QStringList names;
+    for (const QCameraDevice& camera : cameras){
+        names << camera.description();
+    }
+    const int index = setup_card_index(names, setup_card_name());
+    if (index < 0){
+        return {};
+    }
+    return {cameras[index].id().toStdString(), names[index].toStdString()};
+}
+
+
+int card_audio_index(
+    const QString& camera_name, const QByteArray& camera_container,
+    const QStringList& audio_names, const QList<QByteArray>& audio_containers
+){
+    //  First the sound of the same USB device (Windows: its container id),
+    //  whatever its name: the name of the sound of an Elgato HD60 X did not
+    //  share a word with the name of its video ("Audio: no input found"), nor
+    //  does "Digital Audio Interface" with "USB Video".
+    if (!camera_container.isEmpty()){
+        for (int c = 0; c < (int)audio_containers.size() && c < (int)audio_names.size(); c++){
+            if (audio_containers[c] == camera_container){
+                return c;
+            }
+        }
+    }
+    static const QStringList GENERIC{"video", "audio", "capture", "camera", "webcam", "device", "digital", "interface", "input", "usb", "microphone"};
+    auto words = [](const QString& text){
+        QStringList found;
+        for (const QString& word : text.toLower().split(QRegularExpression("[^a-z0-9]+"), Qt::SkipEmptyParts)){
+            if (word.size() >= 3 && !GENERIC.contains(word)){
+                found << word;
+            }
+        }
+        return found;
+    };
+    const QStringList wanted = words(camera_name);
+    int best = -1;
+    int best_score = 0;
+    for (int c = 0; c < (int)audio_names.size(); c++){
+        int score = 0;
+        for (const QString& word : words(audio_names[c])){
+            if (wanted.contains(word)){
+                score++;
+            }
+        }
+        if (score > best_score){
+            best_score = score;
+            best = c;
+        }
+    }
+    return best;
+}
+std::string setup_card_audio_id(){
+    const SetupCard card = setup_capture_card();
+    if (card.id.empty()){
+        return std::string();
+    }
+    QStringList names;
+    QList<QByteArray> containers;
+    const QList<QAudioDevice> inputs = QMediaDevices::audioInputs();
+    for (const QAudioDevice& device : inputs){
+        names << device.description();
+        containers << audio_container(device.id());
+    }
+    const int index = card_audio_index(
+        QString::fromStdString(card.name), camera_container(QByteArray::fromStdString(card.id)),
+        names, containers
+    );
+    return index < 0 ? std::string() : inputs[index].id().toStdString();
+}
+
+
+
+int capture_card_tests(QStringList& report){
+    int failures = 0;
+    auto check = [&](bool ok, const QString& what){
+        if (!ok){
+            failures++;
+            report += "FAILED: " + what;
+        }
+    };
+    auto slug = [](const QString& name) -> QString{
+        const KnownCaptureCard* card = recognize_capture_card(name);
+        return card == nullptr ? QString() : QString::fromUtf8(card->slug);
+    };
+
+    //  The names as Windows gives them.
+    check(slug("Game Capture HD60 X") == "elgato-hd60x", "the HD60 X");
+    check(slug("Elgato HD60 X") == "elgato-hd60x", "the HD60 X by another name");
+    check(slug("Game Capture HD60 S+") == "elgato-hd60s+", "the HD60 S+ is not the HD60 S");
+    check(slug("Game Capture HD60 S") == "elgato-hd60s", "the HD60 S");
+    check(slug("Game Capture HD60 Pro") == "elgato-hd60pro", "the HD60 Pro");
+    check(slug("Game Capture 4K60 Pro MK.2") == "elgato-4k60pro", "the 4K60 Pro MK.2");
+    check(slug("Game Capture HD60") == "elgato-hd60", "the old HD60");
+    check(slug("Cam Link 4K") == "elgato-camlink4k", "the Cam Link 4K");
+    check(slug("Live Gamer ULTRA-Video") == "avermedia-gc553", "the Live Gamer Ultra");
+    check(slug("AVerMedia HD Capture GC573 1") == "avermedia-internal", "an internal AVerMedia");
+    check(slug("Live Gamer MINI") == "avermedia-gc311", "the Live Gamer Mini");
+    check(slug("USB Capture HDMI 4K+") == "magewell", "a Magewell");
+    check(slug("Razer Ripsaw HD") == "razer-ripsaw", "a Razer Ripsaw");
+    check(slug("USB3 Video") == "dongle-usb3", "a USB 3 dongle");
+    check(slug("USB Video") == "dongle-usb2", "a USB 2 dongle");
+    check(slug("USB Video Device") == "", "a name with USB Video in it is not a dongle by that alone");
+    check(slug("OBS Virtual Camera") == "obs", "OBS");
+    check(slug("Integrated Webcam") == "camera", "a webcam");
+    check(slug("Some Card") == "", "an unknown card");
+    check(recognize_capture_card("") == nullptr, "no name");
+    check(cards_that_need_a_driver().contains("Elgato HD60 S") && !cards_that_need_a_driver().contains("HD60 X"),
+        "the cards that need a driver");
+
+    //  The default format.
+    const std::vector<CaptureMode> hd60x{
+        {3840, 2160, 30, VideoFormat::NV12},
+        {1920, 1080, 60, VideoFormat::P010},
+        {1920, 1080, 60, VideoFormat::NV12},
+        {1920, 1080, 60, VideoFormat::YUYV},
+        {1280, 720, 60, VideoFormat::NV12},
+    };
+    CaptureMode chosen = default_capture_mode(hd60x);
+    check(chosen.height == 1080 && chosen.fps == 60 && chosen.format == VideoFormat::NV12,
+        "4K at 30 and 1080p at 60: 1080p at 60, NV12 before HDR");
+    const std::vector<CaptureMode> four_k{
+        {3840, 2160, 60, VideoFormat::NV12},
+        {1920, 1080, 60, VideoFormat::NV12},
+    };
+    check(default_capture_mode(four_k).height == 2160, "4K at 60 stays 4K");
+    const std::vector<CaptureMode> usb2{
+        {1920, 1080, 5, VideoFormat::YUYV},
+        {1920, 1080, 30, VideoFormat::MJPEG},
+        {1280, 720, 60, VideoFormat::MJPEG},
+    };
+    chosen = default_capture_mode(usb2);
+    check(chosen.height == 1080 && chosen.fps == 30 && chosen.format == VideoFormat::MJPEG,
+        "a USB 2 dongle: 1080p at its most frames (not 720p by itself)");
+    const std::vector<CaptureMode> odd{
+        {640, 480, 30, VideoFormat::YUYV},
+        {800, 600, 20, VideoFormat::YUYV},
+    };
+    check(default_capture_mode(odd).width == 800, "no usual resolution: the largest");
+    check(default_capture_mode({}).width == 0, "no formats");
+    check(capture_format_rank(VideoFormat::NV12) < capture_format_rank(VideoFormat::MJPEG) &&
+        capture_format_rank(VideoFormat::MJPEG) < capture_format_rank(VideoFormat::P010), "the order of the formats");
+
+    //  The advice.
+    CaptureAdvice advice = capture_advice("Game Capture HD60 X", hd60x);
+    check(advice.card != nullptr && !advice.slow && advice.en.contains("Elgato HD60 X") && advice.en.contains("1080p at 60 fps (NV12)") &&
+        advice.en.contains("Best: 1080p at 60 fps.") && advice.en.contains("HDR"), "the advice of the HD60 X: " + advice.en);
+    advice = capture_advice("USB Video", usb2);
+    check(advice.slow && advice.en.contains("USB 3 port"), "a slow card is worth a look: " + advice.en);
+    advice = capture_advice("Some Card", four_k);
+    check(advice.card == nullptr && !advice.slow && advice.en.contains("not one of the cards"), "an unknown card: " + advice.en);
+    advice = capture_advice("Integrated Webcam", usb2);
+    check(advice.not_a_card && !advice.slow, "a camera is not slow, it is not a card");
+    check(QString::fromStdString(capture_log_line("USB3 Video", hd60x)).startsWith("Capture card: USB3 Video: USB 3 HDMI dongle"),
+        "the line of the log");
+
+    //  The card of the setup page (and of a program that has none chosen).
+    const QStringList inputs{"Integrated Webcam", "OBS Virtual Camera", "USB Video", "Game Capture HD60 X"};
+    check(setup_card_index(inputs, "Game Capture HD60 X") == 3, "the card chosen on the setup page");
+    check(setup_card_index(inputs, "") == 2, "none chosen: the first capture card, not the webcam or OBS");
+    check(setup_card_index(inputs, "Elgato HD60 S") == 2, "the chosen card is not there: the first capture card");
+    check(setup_card_index({"Integrated Webcam", "Some Card"}, "") == 0, "no card known by name: the first input");
+    check(setup_card_index({}, "USB Video") == -1, "no video input at all");
+
+    //  The sound of the card.
+    const QStringList sounds{"Microphone (Realtek Audio)", "Digital Audio Interface (3- USB Digital Audio)", "Game Capture HD60 X Audio"};
+    const QList<QByteArray> places{"{a}", "{b}", "{c}"};
+    check(card_audio_index("USB Video", "{b}", sounds, places) == 1, "the sound of the same USB device, whatever its name");
+    check(card_audio_index("Game Capture HD60 X", "", sounds, {}) == 2, "no device known: the name that shares a word");
+    check(card_audio_index("USB Video", "", sounds, {}) == -1, "only words like USB and Video in common: none");
+    check(card_audio_index("USB Video", "{z}", sounds, places) == -1, "another device and no word: none");
+    return failures;
+}
+
+
+
+}
+}

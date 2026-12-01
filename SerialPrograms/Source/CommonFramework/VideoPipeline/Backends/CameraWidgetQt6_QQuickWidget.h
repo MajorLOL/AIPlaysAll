@@ -41,7 +41,7 @@ namespace CameraQt6_QQuickWidget{
 class CameraVideoSource;
 
 
-//  ClaudeGG: the way a frame goes from the camera to one display.
+//  AIPlaysAll: the way a frame goes from the camera to one display.
 //
 //  The camera's thread puts the newest frame here and asks the GUI thread to
 //  show it, but only when no such call is waiting yet. A frame that comes
@@ -148,7 +148,7 @@ private:
 
     VideoFormatSet m_formats;
 
-    //  ClaudeGG: the displays made by make_display_QtWidget(). Only touched
+    //  AIPlaysAll: the displays made by make_display_QtWidget(). Only touched
     //  on the GUI thread.
     std::vector<std::weak_ptr<DisplayMailbox>> m_display_mailboxes;
 

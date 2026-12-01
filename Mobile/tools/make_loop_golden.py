@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Makes tests/fixtures/loop_golden.json.qz (JSON, packed the way qCompress() of Qt does: the length, then zlib):
 fights played by the fight loop of gamebot.py (fight_battle), as the file that the C++ port of that loop
-(SerialPrograms/Source/ClaudeGG/ClaudeGG_PokemonGoLoop.cpp) is tested against.
+(SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoLoop.cpp) is tested against.
 
     python3 tools/make_loop_golden.py            writes the file (the fights are those that tests/test_fight_loop.py plays)
     python3 tools/make_loop_golden.py --check    says whether the file is what the loop does now (the fights stored in it are played again)

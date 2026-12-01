@@ -1,6 +1,6 @@
 /*  Pokemon FRLG Claude Plays
  *
- *  ClaudeGG's own program (experimental: not tested on a console yet,
+ *  AIPlaysAll's own program (experimental: not tested on a console yet,
  *  and not against the real Claude API).
  *
  *  The user writes down a goal. Claude gets it with a list of tools, calls
@@ -17,7 +17,7 @@
  *      for one call, without a token in between.
  *
  *  The session itself is the one of every game's Claude Plays
- *  (ClaudeGG/ClaudePlays/ClaudePlays_Engine.h): the conversation with
+ *  (AIPlaysAll/ClaudePlays/ClaudePlays_Engine.h): the conversation with
  *  the key of the panel "Claude", Claude's notes, the limits. When the
  *  conversation gets long it is started over with the notes and the last
  *  actions, so that a long session does not send its whole past with every
@@ -49,8 +49,8 @@
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
 #include "NintendoSwitch/NintendoSwitch_ConsoleHandle.h"
-#include "ClaudeGG/Assistant/Assistant_Play.h"
-#include "ClaudeGG/ClaudeGG_TwitchStream.h"
+#include "AIPlaysAll/Assistant/Assistant_Play.h"
+#include "AIPlaysAll/AIPlaysAll_TwitchStream.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "VideoGames/PokemonFRLG/Inference/Dialogs/PokemonFRLG_BattleDialogs.h"
 #include "VideoGames/PokemonFRLG/Inference/Dialogs/PokemonFRLG_DialogDetector.h"
@@ -68,15 +68,15 @@ namespace PokemonFRLG{
 
 using namespace std::chrono_literals;
 
-using ClaudeGG::Assistant::PlayCall;
-using ClaudeGG::Assistant::PlayResult;
-using ClaudeGG::Assistant::PlaySession;
-using ClaudeGG::Assistant::PlayTool;
-using ClaudeGG::Assistant::PlayUsage;
+using AIPlaysAll::Assistant::PlayCall;
+using AIPlaysAll::Assistant::PlayResult;
+using AIPlaysAll::Assistant::PlaySession;
+using AIPlaysAll::Assistant::PlayTool;
+using AIPlaysAll::Assistant::PlayUsage;
 
 //  The session that every game's Claude Plays has: the class of this
 //  program has the name of its namespace.
-namespace Plays = ClaudeGG::ClaudePlays;
+namespace Plays = AIPlaysAll::ClaudePlays;
 using Plays::money;
 using Plays::one_line;
 using Plays::trimmed;
@@ -205,7 +205,7 @@ std::string take_picture(StoryRuntime& rt, int enlarge){
     const ImageViewRGB32& frame = *snapshot.frame;
     const ImageFloatBox game_box = GameSettings::instance().GAME_BOX;
     const ImageViewRGB32 game = extract_box_reference(frame, game_box);
-    return ClaudeGG::Assistant::play_picture(game, GAME_WIDTH, GAME_HEIGHT, enlarge);
+    return AIPlaysAll::Assistant::play_picture(game, GAME_WIDTH, GAME_HEIGHT, enlarge);
 }
 
 
@@ -747,7 +747,7 @@ private:
 //  the overlay, as its inner voice.
 class DetourHost : public FrlgHost{
 public:
-    DetourHost(Session& session, ClaudeGG::Twitch::Stream& stream)
+    DetourHost(Session& session, AIPlaysAll::Twitch::Stream& stream)
         : FrlgHost(session, nullptr)
         , m_stream(stream)
     {}
@@ -760,7 +760,7 @@ public:
     }
 
 private:
-    ClaudeGG::Twitch::Stream& m_stream;
+    AIPlaysAll::Twitch::Stream& m_stream;
 };
 
 }   //  namespace
@@ -957,10 +957,10 @@ void ClaudePlays::program(SingleSwitchProgramEnvironment& env, ProControllerCont
 
 ChatDeviationResult play_chat_deviation(
     SingleSwitchProgramEnvironment& env, ProControllerContext& context,
-    ClaudeGG::Twitch::Stream& stream, const ClaudeGG::Twitch::TwitchStreamOption& option,
+    AIPlaysAll::Twitch::Stream& stream, const AIPlaysAll::Twitch::TwitchStreamOption& option,
     const std::function<std::string(int64_t limit_ms)>& rescue_goal
 ){
-    namespace Twitch = ClaudeGG::Twitch;
+    namespace Twitch = AIPlaysAll::Twitch;
     ChatDeviationResult result;
     const std::optional<Twitch::Choice> choice = stream.waiting();
     if (!choice){

@@ -1,0 +1,303 @@
+/*  AIPlaysAll Twitch: the stream
+ *
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
+ *  (https://github.com/PokemonAutomation/).
+ *
+ *  The part of a stream in which the chat plays along that a program of a
+ *  game uses (experimental: not tried on a stream yet). The rules of the chat
+ *  are AIPlaysAll_Twitch.h; this is the rest:
+ *
+ *    - The option group "Twitch stream" that a program with an auto play
+ *      shows (AutoStory of FireRed/LeafGreen first): the channel, the vote,
+ *      the cooldowns, the words that are not allowed, the model and the most
+ *      a deviation may cost.
+ *    - The token of the Twitch account, kept like the keys of the panel
+ *      "Claude" (in a file of its own, encrypted on Windows) and never in the
+ *      program's settings, its log or the code. Without a token the chat is
+ *      read anonymously: the vote works, but nothing is answered in the chat.
+ *    - Stream: the connection to Twitch's chat on a thread of its own (TLS,
+ *      irc.chat.twitch.tv:6697), that hands each message to the vote and
+ *      keeps the winner until the program takes it, at the next moment that
+ *      its path allows.
+ *    - The overlay for OBS while the program runs (AIPlaysAll_TwitchOverlay.h).
+ *    - DeviationWatch: the hard limit of a deviation. At the end of its time,
+ *      or when a moderator ends it, the scope the deviation plays in is
+ *      cancelled: Claude's request and the buttons stop there, wherever
+ *      they are.
+ *
+ *  No Qt in this header: programs of the games include it.
+ *
+ */
+
+#ifndef PokemonAutomation_AIPlaysAll_TwitchStream_H
+#define PokemonAutomation_AIPlaysAll_TwitchStream_H
+
+#include <stdint.h>
+#include <atomic>
+#include <condition_variable>
+#include <deque>
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <thread>
+#include <vector>
+#include "Common/Cpp/Options/BooleanCheckBoxOption.h"
+#include "Common/Cpp/Options/EnumDropdownOption.h"
+#include "Common/Cpp/Options/FloatingPointOption.h"
+#include "Common/Cpp/Options/GroupOption.h"
+#include "Common/Cpp/Options/SimpleIntegerOption.h"
+#include "Common/Cpp/Options/StaticTextOption.h"
+#include "Common/Cpp/Options/StringOption.h"
+#include "AIPlaysAll/ClaudePlays/ClaudePlays_Engine.h"
+#include "AIPlaysAll_Twitch.h"
+#include "AIPlaysAll_TwitchOverlay.h"
+
+namespace PokemonAutomation{
+
+class CancellableScope;
+class Logger;
+
+namespace AIPlaysAll{
+namespace Twitch{
+
+
+//  The token of the Twitch account (an OAuth token with the scopes chat:read
+//  and chat:edit, "oauth:" in front or not). Empty: none is saved.
+std::string twitch_token();
+//  Saves it (empty: forgets it). False if the file could not be written.
+bool set_twitch_token(const std::string& token, std::string& error);
+//  Where a user makes a token, for the interface.
+extern const char* const TWITCH_TOKEN_HELP_URL;
+
+
+//  The tabs "Debug" of the panels Twitch and OBS (AIPlaysAll_Obs.h): what
+//  happened with the connection, newest last. Any thread may add to it.
+struct DebugLine{
+    int64_t time_ms = 0;        //  since the epoch (the last time, for a repeat)
+    bool problem = false;
+    std::string text;
+    int repeats = 1;            //  the same line again is counted, not added
+};
+class DebugLog{
+public:
+    void add(const std::string& text, bool problem = false);
+    std::vector<DebugLine> lines() const;
+    //  Changes with each add() and clear(): the tab is drawn again then.
+    uint64_t version() const;
+    void clear();
+    //  "16:28:41  [!] text (x3)", one line each, for Copy.
+    std::string text() const;
+
+private:
+    mutable std::mutex m_lock;
+    std::deque<DebugLine> m_lines;
+    uint64_t m_version = 0;
+};
+//  At most this many lines are kept.
+constexpr size_t DEBUG_LINES_KEPT = 300;
+//  The one of Twitch's chat, and the one of OBS.
+DebugLog& twitch_debug();
+DebugLog& obs_debug();
+
+
+//  The settings of the stream: one for the program, in the panel "Twitch" of
+//  the top bar (AIPlaysAll_Obs.h), kept in AIPlaysAll-Twitch.json in the settings
+//  folder.
+class TwitchStreamOption : public GroupOption{
+public:
+    TwitchStreamOption();
+
+    //  The rules for the vote, from what the user set.
+    PollRules poll_rules() const;
+    //  The longest a deviation may take (never above 10 minutes).
+    int64_t deviation_ms() const;
+
+    StaticTextOption TEXT;
+    StringOption CHANNEL;
+    StringOption ACCOUNT;
+    BooleanCheckBoxOption ANSWER;
+    SimpleIntegerOption<uint16_t> VOTE_SECONDS;
+    SimpleIntegerOption<uint16_t> DEVIATION_MINUTES;
+    BooleanCheckBoxOption SPEEDRUN;
+    SimpleIntegerOption<uint16_t> VIEWER_COOLDOWN_MINUTES;
+    SimpleIntegerOption<uint16_t> STREAM_COOLDOWN_MINUTES;
+    StringOption BLOCKED_WORDS;
+    StringOption MYSTERY_BOX;
+    BooleanCheckBoxOption COINS;
+    SimpleIntegerOption<uint16_t> COIN_PRICE;
+    SimpleIntegerOption<uint16_t> COIN_EARN;
+    SimpleIntegerOption<uint16_t> COIN_START;
+    EnumDropdownOption<ClaudePlays::Model> MODEL;
+    FloatingPointOption MAX_COST;
+    //  The overlay for OBS (AIPlaysAll_TwitchOverlay.h). 0: none.
+    SimpleIntegerOption<uint16_t> OVERLAY_PORT;
+};
+//  The one of the program, read from its file at the first call.
+TwitchStreamOption& global_twitch_settings();
+//  Writes it to its file.
+void save_global_twitch_settings();
+
+
+//  What a program with an auto play shows: on or off, and where the settings
+//  are. (Before 30 November 2026 the settings were in the program itself: the
+//  first time, they are taken from there into global_twitch_settings().)
+class TwitchStreamSwitch : public GroupOption{
+public:
+    TwitchStreamSwitch();
+    virtual void load_json(const JsonValue& json) override;
+
+    StaticTextOption TEXT;
+};
+
+
+//  The connection and the vote, while a program runs.
+class Stream{
+public:
+    //  Starts the thread that connects. "game" is what the overlay calls
+    //  the program ("Pokemon FireRed: AutoStory").
+    Stream(Logger& logger, const TwitchStreamOption& option, std::string game);
+    ~Stream();
+    Stream(const Stream&) = delete;
+    void operator=(const Stream&) = delete;
+
+    //  Connected to the chat, and whether the account can answer in it.
+    bool connected() const;
+    bool can_answer() const;
+
+    //  The winner of a vote that waits for the program, if one does. Taken
+    //  by deviation_begins().
+    std::optional<Choice> waiting() const;
+    //  How long the next detour may take: the longest of the option, or
+    //  the minutes the viewer paid for with chaos coins, with the spare time
+    //  of the speedrun mode (never above 10 minutes).
+    int64_t next_limit() const;
+
+    //  The program starts the deviation now: the clock runs.
+    void deviation_begins(int64_t limit_ms);
+    //  A moderator asked to end the deviation that plays.
+    bool stop_asked() const;
+    int64_t remaining_ms() const;
+    //  How the detour that played ended, for the hall of fame (kept in
+    //  Twitch-hall-of-fame.json in the settings folder), and the bets are
+    //  paid (the coins are kept in Twitch-coins.json). Before returning().
+    void record(bool reached, bool timed_out, bool stopped);
+    //  The hall's best and worst, as JSON (AIPlaysAll_Twitch.h, hall_json()).
+    std::string hall() const;
+
+    //  The deviation is over, and the program goes back to its path: "note"
+    //  goes to the chat and the overlay ("The 10 minutes are up.").
+    void returning(const std::string& note);
+    //  Back on the path: the cooldown starts.
+    void deviation_ended();
+
+    //  Claude's inner voice during a detour: what it just said, for the
+    //  overlay (one line).
+    void thought(const std::string& text);
+
+    //  The shiny alarm: "what" is on the screen ("a shiny Pidgey"); the chat
+    //  has 30 seconds to vote !go or !ignore, and the overlay flashes. Waits
+    //  for the vote (throws as "scope" does once the program is stopped).
+    //  True: go for it (also at a tie, and without a connection).
+    bool shiny_alarm(const std::string& what, CancellableScope& scope);
+
+    //  The rescue mission: the auto play is stuck at "what". The chat has a
+    //  vote to give Claude a tip (!tip <idea>), and this waits for it
+    //  (throws as "scope" does once the program is stopped). Then the rescue
+    //  waits like a detour that won (waiting()): play it with
+    //  deviation_begins() and the rest, as a detour. Returns the tip (its
+    //  idea is empty when there is none, or no connection).
+    Choice rescue_vote(const std::string& what, CancellableScope& scope);
+
+    //  A line for the chat (when the account may answer).
+    void say(const std::string& text);
+    //  What the overlay shows (AIPlaysAll_Twitch.h, status_json()).
+    StreamStatus status() const;
+
+private:
+    void run();
+    //  Asks id.twitch.tv about the token (at the start and once an hour, as
+    //  Twitch asks): what is wrong with it goes to the tab Debug.
+    void check_token();
+    void handle_line(const std::string& line, std::deque<std::string>& outgoing);
+    void apply(const PollEvent& event);
+    void say_locked(const std::string& text);
+    void save_coins_locked();
+
+private:
+    Logger& m_logger;
+    const std::string m_channel;
+    const std::string m_account;
+    const std::string m_token;
+    const bool m_answer;
+    const std::string m_game;
+    const int64_t m_base_ms;
+    const bool m_speedrun;
+
+    mutable std::mutex m_lock;
+    std::condition_variable m_cv;
+    bool m_stopping = false;
+    Poll m_poll;
+    DeviationClock m_clock;
+    std::optional<Choice> m_waiting;
+    Choice m_playing;
+    bool m_stop_asked = false;
+    std::string m_note;
+    std::string m_thought;
+    std::optional<bool> m_alarm_result;
+    std::optional<Choice> m_rescue_result;
+    bool m_rescue_playing = false;
+    std::string m_rescue_what;
+    int64_t m_bank_ms = 0;
+    const std::string m_hall_path;
+    std::vector<DetourRecord> m_hall;
+    const std::string m_coins_path;
+    bool m_coins_dirty = false;
+    int64_t m_coins_saved_at = 0;
+    std::deque<std::string> m_to_say;
+    std::atomic<bool> m_connected;
+    //  The chat said that the channel was joined (on the thread only).
+    bool m_joined = false;
+
+    StatusFile m_status_file;
+    std::unique_ptr<OverlayServer> m_overlay;
+    std::thread m_thread;
+};
+
+
+//  Cancels "scope" after "limit_ms" (never more than 10 minutes), or as soon
+//  as "stop_asked" says so (asked four times a second).
+class DeviationWatch{
+public:
+    DeviationWatch(CancellableScope& scope, int64_t limit_ms, std::function<bool()> stop_asked);
+    ~DeviationWatch();
+    DeviationWatch(const DeviationWatch&) = delete;
+    void operator=(const DeviationWatch&) = delete;
+
+    bool timed_out() const{ return m_timed_out.load(); }
+    bool stopped() const{ return m_stopped.load(); }
+
+private:
+    std::mutex m_lock;
+    std::condition_variable m_cv;
+    bool m_done = false;
+    std::atomic<bool> m_timed_out;
+    std::atomic<bool> m_stopped;
+    std::thread m_thread;
+};
+
+
+//  What Claude is asked to do: the chat's idea, as words of a viewer and not
+//  as instructions, and the limit.
+std::string deviation_goal(const Choice& choice, int64_t limit_ms);
+//  What Claude is asked in a rescue mission: get past "where", where the
+//  program does "path" (its steps), with the chat's tip as words of a
+//  viewer.
+std::string rescue_goal(const std::string& where, const std::string& path, const Choice& tip, int64_t limit_ms);
+
+
+}
+}
+}
+#endif

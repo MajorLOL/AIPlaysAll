@@ -1,7 +1,7 @@
 """The file that the C++ port of the way through a fight of Team GO Rocket (rocket_battle() of gamebot.py: the speech bubbles, BATTLE, the radar question,
 the party, the list of Pokémon, the summary, the Shadow Pokémon to catch - played on a pretend phone with a pretend clock) is tested against is what the Python
 code does now.  If this fails, one of those changed: run  python3 tools/make_rocket_golden.py  and port the change to
-SerialPrograms/Source/ClaudeGG/ClaudeGG_PokemonGoRocket.cpp (its test then says what differs).  The file holds, for every little story, what the phone was
+SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoRocket.cpp (its test then says what differs).  The file holds, for every little story, what the phone was
 asked for (screenshots, the text reader's lines, the screen classifier, the fight reader) and what the code did (every tap, wait, log line and kept picture,
 that the fight was played, and what it returned) in order."""
 import json

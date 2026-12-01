@@ -1,7 +1,7 @@
 """The file that the C++ port of the item bag (what the bag keeps of each item, the rows of a page of the bag, the question 'Discard <item>?', the ways of
 looking at a page, the way to the bag and back, the clean-up of a full bag, the red FULL marks of the main menu and closing the game when storage and bag
 are both full: gamebot.py and bag_rules.py, played on a pretend phone with a pretend clock) is tested against is what the Python code does now.  If this
-fails, one of those changed: run  python3 tools/make_bag_golden.py  and port the change to SerialPrograms/Source/ClaudeGG/ClaudeGG_PokemonGoBag.cpp (its
+fails, one of those changed: run  python3 tools/make_bag_golden.py  and port the change to SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoBag.cpp (its
 test then says what differs).  The file holds, for every little story, what the phone was asked for (screenshots, the text reader's lines, the number in
 the box of the question, the answers of adb) and what the code did (every tap, swipe, BACK, wait, log line and kept picture, the daily run being told that
 it is over, what it returned or raised and what it remembers) in order."""
