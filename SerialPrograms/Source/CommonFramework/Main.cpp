@@ -108,6 +108,56 @@ FileLogger& global_file_logger(){
 }
 
 
+struct CommandLineParsedArgs{
+    bool command_line_test_mode = false;
+    bool augment_test_color_distortions = false;
+    std::string test_substring;
+    bool test_substring_missing_value = false;
+    std::string log_level_name;
+    bool log_level_missing_value = false;
+    bool disable_file_logger = false;
+    //  The test of the interface: the folder for its pictures.
+    std::string ui_screenshots_folder;
+    bool ui_screenshots_missing_value = false;
+};
+
+CommandLineParsedArgs parse_command_line_args(int argc, char *argv[]){
+    CommandLineParsedArgs args;
+    for (size_t i = 0; i < argc; i++){
+        if (strcmp(argv[i], "--command-line-test-mode") == 0){
+            args.command_line_test_mode = true;
+        }
+        else if (strcmp(argv[i], "--augment-color-distortions") == 0){
+            args.augment_test_color_distortions = true;
+        }
+        else if (strcmp(argv[i], "--test-substring") == 0){
+            if (i + 1 < argc){
+                args.test_substring = argv[++i];
+            }else{
+                args.test_substring_missing_value = true;
+            }
+        }
+        else if (strcmp(argv[i], "--log-level") == 0){
+            if (i + 1 < argc){
+                args.log_level_name = argv[++i];
+            }else{
+                args.log_level_missing_value = true;
+            }
+        }
+        else if (strcmp(argv[i], "--disable-file-logger") == 0){
+            args.disable_file_logger = true;
+        }
+        else if (strcmp(argv[i], AIPlaysAll::UI_SCREENSHOTS_OPTION) == 0){
+            if (i + 1 < (size_t)argc){
+                args.ui_screenshots_folder = argv[++i];
+            }else{
+                args.ui_screenshots_missing_value = true;
+            }
+        }
+    }
+    return args;
+}
+
 
 int run_program(int argc, char *argv[]){
 //    qputenv("QT_RHI_BACKEND", "opengl");
@@ -148,6 +198,9 @@ int run_program(int argc, char *argv[]){
     //  The folder of an installation that is not the first is made before the
     //  log is: the log is in it.
     Filesystem::create_directories(Filesystem::Path(RUNTIME_BASE_PATH()));
+
+    // Parse command line args:
+    const CommandLineParsedArgs args = parse_command_line_args(argc, argv);
 
 #ifdef PA_DPP
     // Configure OpenSSL before DPP or background tasks create a TLS context.
@@ -204,7 +257,9 @@ int run_program(int argc, char *argv[]){
     {
         MultiOutputLogger& logger = global_multi_logger();
         logger.add_listener(global_last_log_history());
-        logger.add_listener(global_file_logger());
+        if (!args.disable_file_logger){
+            logger.add_listener(global_file_logger());
+        }
     }
 
     Logger& logger = global_logger_tagged();
@@ -557,68 +612,29 @@ int run_program(int argc, char *argv[]){
     GlobalThreadPools::qt_worker_threadpool();
     GlobalThreadPools::qt_event_threadpool();
 
-    bool augment_test_color_distortions = false;
-    std::string test_substring;
-    bool test_substring_missing_value = false;
-    //  The test of the interface: the folder for its pictures.
-    std::string ui_screenshots_folder;
-    bool ui_screenshots_missing_value = false;
-    std::string log_level_name;
-    bool log_level_missing_value = false;
-    for (size_t i = 0; i < argc; i++){
-        constexpr const char* force_run_tests = "--command-line-test-mode";
-        constexpr const char* distort_test_images = "--augment-color-distortions";
-        constexpr const char* filter_tests_substring = "--test-substring";
-        constexpr const char* console_log_level = "--log-level";
-
-        if (strcmp(argv[i], AIPlaysAll::UI_SCREENSHOTS_OPTION) == 0){
-            if (i + 1 < (size_t)argc){
-                ui_screenshots_folder = argv[++i];
-                continue;
-            }else{
-                ui_screenshots_missing_value = true;
-            }
-        }
-
-        if (strcmp(argv[i], force_run_tests) == 0){
-            GlobalSettings::instance().COMMAND_LINE_TEST_MODE = true;
-        }
-        if (strcmp(argv[i], distort_test_images) == 0){
-            augment_test_color_distortions = true;
-        }
-        if (strcmp(argv[i], filter_tests_substring) == 0){
-            if (i + 1 < argc){
-                test_substring = argv[++i];
-            }else{
-                test_substring_missing_value = true;
-            }
-        }
-        if (strcmp(argv[i], console_log_level) == 0){
-            if (i + 1 < argc){
-                log_level_name = argv[++i];
-            }else{
-                log_level_missing_value = true;
-            }
-        }
+    // Handle command line args
+    if (args.command_line_test_mode){
+        GlobalSettings::instance().COMMAND_LINE_TEST_MODE = true;
     }
-    if (test_substring_missing_value){
+   
+    if (args.test_substring_missing_value){
         global_logger_command_line().log("--test-substring requires a value", COLOR_RED);
         return 1;
     }
-    if (ui_screenshots_missing_value){
+    if (args.ui_screenshots_missing_value){
         global_logger_command_line().log(std::string(AIPlaysAll::UI_SCREENSHOTS_OPTION) + " requires a folder", COLOR_RED);
         return 1;
     }
-    if (log_level_missing_value){
+    if (args.log_level_missing_value){
         global_logger_command_line().log("--log-level requires a value, one of: " + all_log_level_names(), LogLevel::Error);
         return 1;
     }
-    if (!log_level_name.empty()){
+    if (!args.log_level_name.empty()){
         //  Which log lines the command-line tests print, e.g. "verbose" to also print every OCR read.
-        const std::optional<LogLevel> log_level = parse_log_level(log_level_name);
+        const std::optional<LogLevel> log_level = parse_log_level(args.log_level_name);
         if (!log_level){
             global_logger_command_line().log(
-                "Unknown --log-level \"" + log_level_name + "\". Use one of: " + all_log_level_names(),
+                "Unknown --log-level \"" + args.log_level_name + "\". Use one of: " + all_log_level_names(),
                 LogLevel::Error
             );
             return 1;
@@ -627,7 +643,7 @@ int run_program(int argc, char *argv[]){
     }
 
     if (GlobalSettings::instance().COMMAND_LINE_TEST_MODE){
-        return run_command_line_tests(augment_test_color_distortions, test_substring);
+        return run_command_line_tests(args.augment_test_color_distortions, args.test_substring);
     }
 
     //  Check whether the hardware is powerful enough to run this program.
@@ -636,7 +652,7 @@ int run_program(int argc, char *argv[]){
     //  (Nor in an installation that runs in the main window: that window
     //  asks, once, before it opens, since a message of this check would be a
     //  window of its own, outside the main window.)
-    if (ui_screenshots_folder.empty() && !AIPlaysAll::is_embedded() && !check_hardware()){
+    if (args.ui_screenshots_folder.empty() && !AIPlaysAll::is_embedded() && !check_hardware()){
         return 1;
     }
 
@@ -691,7 +707,7 @@ int run_program(int argc, char *argv[]){
             }, Qt::QueuedConnection);
         }
     }
-    if (!ui_screenshots_folder.empty()){
+    if (!args.ui_screenshots_folder.empty()){
         //  The test of the interface draws the window without putting it
         //  on the screen: the screen of a build machine is small, and a
         //  window on the screen cannot be larger than it.
@@ -712,10 +728,10 @@ int run_program(int argc, char *argv[]){
 
     //  The test of the interface: pictures of every page, then exit. The
     //  settings are not written, since the test changes the theme.
-    if (!ui_screenshots_folder.empty()){
-        const int window_code = AIPlaysAll::run_ui_screenshots(application, w, ui_screenshots_folder);
+    if (!args.ui_screenshots_folder.empty()){
+        const int window_code = AIPlaysAll::run_ui_screenshots(application, w, args.ui_screenshots_folder);
         window.reset();
-        const int app_code = AIPlaysAll::run_app_screenshots(application, ui_screenshots_folder + "/app");
+        const int app_code = AIPlaysAll::run_app_screenshots(application, args.ui_screenshots_folder + "/app");
         return window_code != 0 ? window_code : app_code;
     }
 

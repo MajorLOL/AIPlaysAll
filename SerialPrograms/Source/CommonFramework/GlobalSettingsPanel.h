@@ -8,6 +8,7 @@
 #define PokemonAutomation_GlobalSettingsPanel_H
 
 #include "Common/Cpp/Containers/Pimpl.h"
+#include "Common/Cpp/Logging/LogLevel.h"
 #include "Common/Cpp/Options/EnumDropdownOption.h"
 #include "Common/Cpp/Options/ConfigOption.h"
 #include "Common/Cpp/Options/StaticTextOption.h"
@@ -163,6 +164,7 @@ public:
     BooleanCheckBoxOption LOG_WINDOW_STARTUP;
     //  AIPlaysAll: the short film that plays first when the program starts.
     BooleanCheckBoxOption PLAY_INTRO;
+    EnumDropdownOption<LogLevel> LOG_WINDOW_LEVEL;
 
     Pimpl<KeyboardLayoutOption> KEYBOARD_CONTROLS_LAYOUT;
 

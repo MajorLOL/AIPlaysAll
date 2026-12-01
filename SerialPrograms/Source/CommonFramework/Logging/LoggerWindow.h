@@ -53,7 +53,8 @@ public:
     // Callback function registered to the global logger.
     // The global logger's background thread call it to display a log to the window.
     // Thread-safe: emits a signal that is handled on the UI thread.
-    // The window shows lines of every level, ignoring arg `level`.
+    // The window keeps lines of every level and shows those at or above the
+    // level chosen by `GlobalSettings::LOG_WINDOW_LEVEL` (Pokemon Automation #1994).
     void log(
         const std::string& msg,
         Color color = Color(),
@@ -72,6 +73,7 @@ private:
     struct Line{
         QString html;
         bool problem = false;
+        LogLevel level = LogLevel::Info;
     };
 
     virtual void on_config_value_changed(void* object) override;

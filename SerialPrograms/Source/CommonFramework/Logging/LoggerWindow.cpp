@@ -20,6 +20,7 @@
 #include "Common/Cpp/ColoredText.h"
 #include "Common/Cpp/Logging/LastLogTracker.h"
 #include "Common/Cpp/Logging/GlobalLogger.h"
+#include "Common/Qt/Options/EnumDropdownWidget.h"
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/GlobalSettingsPanel.h"
 #include "CommonFramework/Windows/DpiScaler.h"
@@ -32,11 +33,12 @@
 namespace PokemonAutomation{
 
 
-void LoggerWindow::log(const std::string& msg, Color color, LogLevel){
+void LoggerWindow::log(const std::string& msg, Color color, LogLevel level){
     Line new_lines;
     new_lines.html = to_window_str(msg, color);
     //  What the program writes in red or in orange is an error or a warning.
     new_lines.problem = (uint32_t)color == (uint32_t)COLOR_RED || (uint32_t)color == (uint32_t)COLOR_ORANGE;
+    new_lines.level = level;
 
     bool pending_update = false;
     {
@@ -137,6 +139,9 @@ LoggerWindow::LoggerWindow(QWidget* parent)
     m_problems_only->setObjectName("ppLogProblems");
     m_problems_only->setToolTip("Shows only the lines in red and in orange: the errors and the warnings.");
     bar->addWidget(m_problems_only);
+    //  The lowest level of the lines that are shown (Pokemon Automation #1994).
+    bar->addWidget(new QLabel("Log level:", panel));
+    bar->addWidget(new EnumDropdownCellWidget(*panel, GlobalSettings::instance().LOG_WINDOW_LEVEL));
     //  What is shown (with the filter), to paste elsewhere.
     m_copy = new QPushButton("Copy", panel);
     m_copy->setObjectName("ppLogCopy");
@@ -195,6 +200,7 @@ LoggerWindow::LoggerWindow(QWidget* parent)
     GlobalSettings::instance().LOG_WINDOW_SIZE->HEIGHT.add_listener(*this);
     GlobalSettings::instance().LOG_WINDOW_SIZE->X_POS.add_listener(*this);
     GlobalSettings::instance().LOG_WINDOW_SIZE->Y_POS.add_listener(*this);
+    GlobalSettings::instance().LOG_WINDOW_LEVEL.add_listener(*this);
 
     for (const LogLine& item : global_last_log_history().get_recent(MAX_LINES)){
         log(item.text, item.color, item.level);
@@ -211,9 +217,13 @@ LoggerWindow::~LoggerWindow(){
     GlobalSettings::instance().LOG_WINDOW_SIZE->HEIGHT.remove_listener(*this);
     GlobalSettings::instance().LOG_WINDOW_SIZE->X_POS.remove_listener(*this);
     GlobalSettings::instance().LOG_WINDOW_SIZE->Y_POS.remove_listener(*this);
+    GlobalSettings::instance().LOG_WINDOW_LEVEL.remove_listener(*this);
 }
 
 bool LoggerWindow::shown(const Line& line) const{
+    if (line.level < (LogLevel)GlobalSettings::instance().LOG_WINDOW_LEVEL){
+        return false;
+    }
     return !m_problems_only->isChecked() || line.problem;
 }
 
@@ -344,6 +354,14 @@ void LoggerWindow::moveEvent(QMoveEvent* event){
 }
 
 void LoggerWindow::on_config_value_changed(void* object){
+    //  Another log level: the kept lines again, with the new level.
+    const IntegerEnumDropdownCell& level_cell = GlobalSettings::instance().LOG_WINDOW_LEVEL;
+    if (object == &level_cell){
+        QMetaObject::invokeMethod(this, [this]{
+            refill();
+        });
+        return;
+    }
     if (parentWidget() != nullptr){
         return;
     }
