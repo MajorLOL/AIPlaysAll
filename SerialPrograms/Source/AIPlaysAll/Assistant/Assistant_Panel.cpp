@@ -565,12 +565,14 @@ QWidget* Panel::make_header(){
     m_settings_button = make_button(header, "ppGhost", "Settings");
     m_settings_button->setToolTip("The API key, the model, and the repository Claude works on");
     layout->addWidget(m_settings_button);
+    //  Settings only opens the settings; it does not switch back and forth.
+    //  Pressed again on the settings, it used to jump to the chat or the
+    //  "Connect Claude" page, which looks almost the same, so the text
+    //  seemed to jump. Back to the chat is the link at the top of the page.
+    //  The button stays lit while the settings are open.
+    m_settings_button->setCheckable(true);
     connect(m_settings_button, &QPushButton::clicked, this, [this](bool){
-        if (page() == Page::SETTINGS){
-            show_start_page();
-        }else{
-            show_page(Page::SETTINGS);
-        }
+        show_page(Page::SETTINGS);
     });
 
     QPushButton* close = make_button(header, "ppGhost", QString::fromUtf8("\xc3\x97"));
@@ -1605,6 +1607,7 @@ Panel::Page Panel::page() const{
 }
 
 void Panel::show_page(Page target){
+    m_settings_button->setChecked(target == Page::SETTINGS);
     switch (target){
     case Page::CHAT:
         m_pages->setCurrentIndex(0);

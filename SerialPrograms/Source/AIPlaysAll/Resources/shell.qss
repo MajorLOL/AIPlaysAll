@@ -104,6 +104,10 @@ QPushButton#ppGhost:pressed {
 QPushButton#ppGhost:focus {
     border-color: @line@;
 }
+QPushButton#ppGhost:checked {
+    background-color: @surface_alt@;
+    color: @text@;
+}
 QPushButton#ppGhost:disabled {
     background: transparent;
     color: @disabled@;
