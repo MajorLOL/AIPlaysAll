@@ -17801,9 +17801,9 @@ int run_setup_test(QApplication& application, const QString& folder){
         //  The buttons of the top bar.
         window_screen.click("app:settings");
         window_screen.click("app:about");
-        window_screen.click("app:log");
         window_screen.click("app:buttons");
-        checker.check(record.settings == 1 && record.about == 1 && record.output == 2 && record.buttons == 1, "each button of the top bar does its own thing (Output only on a program's own page)");
+        checker.check(record.settings == 1 && record.about == 1 && record.output == 1 && record.buttons == 1 && !window_screen.has_hit("app:log"),
+            "each button of the top bar does its own thing (no Output: the same bar on every page)");
         window_screen.click("instances");
         checker.check(record.installations == 1 && window_screen.overview_requests() == 1, "the button with four squares shows the overview");
         checker.check(window_screen.page_name() == "host", "and leaves the program that is open as it was");
@@ -17949,13 +17949,19 @@ int run_setup_test(QApplication& application, const QString& folder){
         checker.check(window_screen.page_name() == "programs" && record.opened == 3 && window_screen.page_state().contains(";run=none;"),
             "a program that cannot be opened leaves the programs on the screen");
 
-        //  The way back closes a program that is open but does not run yet.
+        //  It opens the next time; while it is open there is no way to the
+        //  games (the top bar has no Games), only Stop.
         window_screen.click("start");
         window_screen.wait(1.0);
         checker.check(window_screen.hosting() && record.opened == 4 && record.started == 3, "it opens the next time");
-        window_screen.click("host-back");
-        window_screen.wait(1.8);
-        checker.check(record.closed == 4 && window_screen.page_name() != "host" && !window_screen.hosting(), "the way back closes it");
+        checker.check(!window_screen.hit_enabled("all") && !window_screen.has_hit("app:games"), "and the way to the games waits for it");
+        window_screen.set_state(true, "Running Push Joy Sticks 0:01");
+        window_screen.wait(0.3);
+        window_screen.click("start");
+        window_screen.wait(0.2);
+        window_screen.set_state(false, "Ready");
+        window_screen.wait(0.6);
+        checker.check(record.closed == 4 && window_screen.page_name() == "programs" && !window_screen.hosting(), "Stop closes it, and the programs stay");
 
         //  The settings opened just as a program that ran on the page stopped:
         //  they stay (the page closes only its own program, not what is open now).
