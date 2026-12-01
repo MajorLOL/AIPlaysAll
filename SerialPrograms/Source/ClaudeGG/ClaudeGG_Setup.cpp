@@ -39,6 +39,7 @@
 #include <QGuiApplication>
 #include <QFile>
 #include <QFileInfo>
+#include <QSaveFile>
 #include <QFontMetricsF>
 #include <QHash>
 #include <QImage>
@@ -12506,18 +12507,30 @@ private:
 };
 
 //  The film from the program to a file the player can open.
+//  The file is named after the size and checksum of the film, as the intro
+//  test does (ClaudeGG_Intro.cpp): a newer film never meets an older file.
+//  Before build 110 it was one name per film, written with QFile::copy, which
+//  gives the copy the read-only mark of the resource: the new film of build
+//  110 could not remove the old one, the film was "not in this build", and
+//  the start stayed black (see Canvas::start_intro()).
 QString extract_film(const QString& name){
     QFile resource(":/claudegg/" + name + ".mp4");
     if (!resource.open(QIODevice::ReadOnly)){
+        global_logger_tagged().log("Films: " + name.toStdString() + " is not in this build.", COLOR_RED);
         return QString();
     }
-    const QString path = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation)).filePath("ClaudeGG-" + name + ".mp4");
-    QFile existing(path);
-    if (existing.exists() && existing.size() == resource.size()){
+    const QByteArray data = resource.readAll();
+    const QString path = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation)).filePath(
+        "AIPlaysAll-" + name + "-" + QString::number(data.size()) + "-" + QString::number(qChecksum(data), 16) + ".mp4"
+    );
+    const QFileInfo info(path);
+    if (info.exists() && info.size() == data.size()){
         return path;
     }
-    QFile::remove(path);
-    if (!resource.copy(path)){
+    QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner);
+    QSaveFile out(path);
+    if (!out.open(QIODevice::WriteOnly) || out.write(data) != data.size() || !out.commit()){
+        global_logger_tagged().log("Films: cannot write " + name.toStdString() + " to " + path.toStdString() + ".", COLOR_RED);
         return QString();
     }
     return path;
@@ -12723,10 +12736,15 @@ void Canvas::start_intro(){
     }
     const QString path = extract_film("intro");
     if (path.isEmpty()){
-        m_intro_note = "the film is not in this build";
+        m_intro_note = "the film could not be put in the temporary folder";
         games_after_film();
         if (!asks_anything()){
-            finish();
+            //  Later, from the loop: this is called before the loop of the
+            //  screen runs, and a loop that is told to end before it runs
+            //  does not end (the black start of builds 110-116).
+            QTimer::singleShot(0, this, [this]{
+                finish();
+            });
         }
         return;
     }
