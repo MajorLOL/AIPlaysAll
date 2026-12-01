@@ -28,6 +28,8 @@
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QPainter>
+#include <QPainterPath>
 #include <QProcess>
 #include <QProgressBar>
 #include <QPushButton>
@@ -547,6 +549,64 @@ bool imager_progress(const QString& output, QString& step, int& percent){
     return false;
 }
 
+//  The bar of a step. While its percent is not known yet (range 0 to 0) it
+//  shows a short piece that goes from left to right, in the look of the
+//  setup; Qt's own busy bar under a style sheet is a row of loose blocks.
+class StepBar : public QProgressBar{
+public:
+    explicit StepBar(QWidget* parent)
+        : QProgressBar(parent)
+    {
+        m_clock.start();
+        m_tick.setInterval(33);
+        connect(&m_tick, &QTimer::timeout, this, [this]{
+            if (isVisible() && busy()){
+                update();
+            }
+        });
+        m_tick.start();
+    }
+
+protected:
+    virtual void paintEvent(QPaintEvent* event) override{
+        if (!busy()){
+            QProgressBar::paintEvent(event);
+            return;
+        }
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        const QRectF track = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+        const double r = std::min(6.0, track.height() / 2);
+        p.setPen(QPen(QColor(255, 255, 255, 80), 1));
+        p.setBrush(QColor(24, 24, 28, 235));
+        p.drawRoundedRect(track, r, r);
+        //  A piece a quarter of the width, 1.6 s from one end to the other, softly in and out.
+        const double t = std::fmod((double)m_clock.elapsed() / 1600.0, 1.0);
+        const double eased = t < 0.5 ? 2 * t * t : 1 - std::pow(-2 * t + 2, 2) / 2;
+        const double w = track.width() * 0.25;
+        const double x = track.left() - w + (track.width() + w) * eased;
+        QPainterPath clip;
+        clip.addRoundedRect(track.adjusted(1, 1, -1, -1), r, r);
+        p.setClipPath(clip);
+        p.setPen(Qt::NoPen);
+        QLinearGradient fill(x, 0, x + w, 0);
+        fill.setColorAt(0, QColor(76, 141, 255, 0));
+        fill.setColorAt(0.35, QColor(76, 141, 255));
+        fill.setColorAt(0.65, QColor(76, 141, 255));
+        fill.setColorAt(1, QColor(76, 141, 255, 0));
+        p.setBrush(fill);
+        p.drawRect(QRectF(x, track.top(), w, track.height()));
+    }
+
+private:
+    bool busy() const{
+        return minimum() == 0 && maximum() == 0;
+    }
+
+    QElapsedTimer m_clock;
+    QTimer m_tick;
+};
+
 QString time_left(int percent, double seconds){
     if (percent < 3 || percent >= 100 || seconds < 10){
         return QString();
@@ -578,18 +638,19 @@ public:
         setStyleSheet(QString(
             "QWidget#pi-card-panel{background: transparent;}"
             "QScrollArea, QWidget#pi-card-manual{background: transparent; border: none;}"
-            "QLineEdit[readOnly=\"true\"]{background: rgba(0,0,0,90); border-color: rgba(255,255,255,50); font-family: Consolas, 'Courier New', monospace;}"
+            "QLineEdit[readOnly=\"true\"]{background: rgba(10,10,12,235); border-color: rgba(255,255,255,50); font-family: Consolas, 'Courier New', monospace;}"
             "QPushButton#pi-card-manual-done{background: #4C8DFF; color: black; border-color: #4C8DFF; font-weight: 600;}"
             "QLabel, QCheckBox{color: white; background: transparent;}"
-            "QLineEdit, QComboBox{background: rgba(255,255,255,22); color: white; border: 2px solid rgba(255,255,255,80);"
+            //  Nearly opaque: the drawings of the background do not run through the text.
+            "QLineEdit, QComboBox{background: rgba(24,24,28,235); color: white; border: 2px solid rgba(255,255,255,80);"
             " border-radius: 10px; padding: 2px 10px;}"
             "QLineEdit:focus, QComboBox:focus{border-color: #4C8DFF;}"
             "QComboBox QAbstractItemView{background: #1d1d1d; color: white; selection-background-color: #4C8DFF;}"
-            "QPushButton{background: rgba(255,255,255,26); color: white; border: 2px solid rgba(255,255,255,90); border-radius: 10px; padding: 4px 16px;}"
+            "QPushButton{background: rgba(38,38,44,235); color: white; border: 2px solid rgba(255,255,255,90); border-radius: 10px; padding: 4px 16px;}"
             "QPushButton:disabled{color: rgba(255,255,255,90); border-color: rgba(255,255,255,40);}"
             "QPushButton#pi-card-run{background: #4C8DFF; color: black; border-color: #4C8DFF; font-weight: 600;}"
             "QPushButton#pi-card-run:disabled{background: rgba(76,141,255,90);}"
-            "QProgressBar{background: rgba(255,255,255,22); border: 1px solid rgba(255,255,255,80); border-radius: 6px; color: white; text-align: center;}"
+            "QProgressBar{background: rgba(24,24,28,235); border: 1px solid rgba(255,255,255,80); border-radius: 6px; color: white; text-align: center;}"
             "QProgressBar::chunk{background: #4C8DFF; border-radius: 5px;}"
         ));
         QVBoxLayout* layout = new QVBoxLayout(this);
@@ -654,7 +715,7 @@ public:
         m_run = new QPushButton(tr_ui("Run"), this);
         m_run->setObjectName("pi-card-run");
         run_row->addWidget(m_run);
-        m_bar = new QProgressBar(this);
+        m_bar = new StepBar(this);
         m_bar->setRange(0, 0);
         m_bar->setTextVisible(true);
         m_bar->hide();

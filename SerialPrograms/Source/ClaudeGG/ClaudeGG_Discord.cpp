@@ -62,6 +62,7 @@ namespace Discord{
 
 
 const char* const PA_APPLICATION_ID = "1406867596585865326";
+const char* const OWN_APPLICATION_ID = "1577087709976207470";
 const char* const LOGO_URL = "https://raw.githubusercontent.com/MajorLOL/ClaudeGG/main/IconResource/claudegg.png";
 
 
@@ -70,7 +71,6 @@ namespace{
 const char* const SETTINGS_FILE = "AIPlaysAll-Discord.json";
 const char* const GITHUB_URL = "https://github.com/MajorLOL/ClaudeGG";
 const char* const WEBHOOK_HELP_URL = "https://support.discord.com/hc/en-us/articles/228383668-Intro-to-Webhooks";
-const char* const DEVELOPER_PORTAL_URL = "https://discord.com/developers/applications";
 
 //  Discord takes 5 changes of the status in 20 seconds: one each 15
 //  seconds at most, and only when something changed.
@@ -201,9 +201,9 @@ PresenceOption::PresenceOption()
     )
     , APPLICATION_ID(
         false,
-        "<b>Discord application ID:</b><br>Empty: Pok\u00e9mon Automation's application, so the status says "
-        "\"Playing Pok\u00e9mon Automation\". With an application of your own (the steps are below), it says "
-        "its name, such as AIPlaysAll, with AIPlaysAll's logo.",
+        "<b>Discord application ID:</b><br>Empty: AIPlaysAll's own application, so the status says "
+        "\"Playing AIPlaysAll\". Another ID only for an application of your own, which then gives its name "
+        "(1406867596585865326 is Pok\u00e9mon Automation's).",
         LockMode::UNLOCK_WHILE_RUNNING,
         "",
         "1234567890123456789"
@@ -483,7 +483,7 @@ public:
 private:
     QString application_id() const{
         const QString own = QString::fromStdString((std::string)discord_settings().PRESENCE.APPLICATION_ID).trimmed();
-        return own.isEmpty() ? QString(PA_APPLICATION_ID) : own;
+        return own.isEmpty() ? QString(OWN_APPLICATION_ID) : own;
     }
 
     void tick(){
@@ -1140,17 +1140,6 @@ QWidget* status_page(QWidget* parent){
     section(page, layout, "Settings");
     layout->addWidget(&ConfigWidget::make_from_option(discord_settings().PRESENCE, page)->widget());
 
-    section(page, layout, "AIPlaysAll's own name in the status");
-    layout->addWidget(label(page, "ppCardText",
-        "Discord shows the name of an application: without one of your own it is Pok\u00e9mon Automation's. "
-        "For \"Playing AIPlaysAll\", once:\n"
-        "1. Open the Discord Developer Portal and log in.\n"
-        "2. New Application, with the name AIPlaysAll.\n"
-        "3. Copy the Application ID (General Information) into Discord application ID above.\n"
-        "AIPlaysAll's logo comes along by itself."
-    ));
-    QLabel* portal = label(page, "ppAssistantLink", QString(), true);
-    layout->addWidget(portal);
     layout->addStretch(1);
 
     QObject::connect(again, &QPushButton::clicked, page, [](bool){
@@ -1160,7 +1149,7 @@ QWidget* status_page(QWidget* parent){
         }
     });
 
-    const auto refresh = [state, preview, portal]{
+    const auto refresh = [state, preview]{
         const QPointer<Presence>& p = presence();
         state->setText(p.isNull() ? tr_ui("The status is off.") : p->status_text());
         const QString now = p.isNull() ? QString() : p->preview();
@@ -1168,7 +1157,6 @@ QWidget* status_page(QWidget* parent){
         if (!now.isEmpty()){
             preview->setText(tr_ui("Shown now:") + "\n" + now);
         }
-        portal->setText(link(DEVELOPER_PORTAL_URL, tr_ui("Discord Developer Portal")));
     };
     refresh();
     QTimer* timer = new QTimer(page);

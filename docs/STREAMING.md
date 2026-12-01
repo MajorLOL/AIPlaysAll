@@ -61,11 +61,12 @@ If OBS or AIPlaysAll shows the capture card black: Windows can give a card to on
 
 A phone on the Raspberry Pi has no capture card. AIPlaysAll passes the pictures of the Pi's agent on to OBS itself, as a Browser source at `http://127.0.0.1:8766/phone` ("AIPlaysAll phone"), so there is no Window Capture and the overlay stays on top.
 
-- **Start stream** puts "AIPlaysAll phone" in the scene that is shown, as big as the scene and under the overlay, when a phone is set up and the scene has no capture card (option *Phone in OBS*, on by default). A source you moved yourself stays where you put it.
+- **Start stream** puts "AIPlaysAll phone" in the scene that is shown, filling the scene, centered (upright or on its side) and under the overlay, when a phone is set up and the scene has no capture card (option *Phone in OBS*, on by default). A source you moved yourself stays where you put it; **Add the phone to OBS** puts it back to fill the scene. An old Window Capture or Game Capture of AIPlaysAll (or of the old ClaudeGG.exe) in that scene is hidden (not removed), so the phone is not shown twice.
 - **The OBS panel** has **Add the phone to OBS**, **Copy the address**, **Open in the browser**, and says whether OBS is looking at the phone right now.
+- The picture is 720 wide at 15 pictures a second while OBS looks (a still screen is sent once a second).
 - The Pi does no extra work, and neither does the computer much: AIPlaysAll passes the Pi's pictures on as they come, without unpacking them. The Pi's stream is opened only while OBS looks, and closed 5 seconds after it stops. Nothing changes on the SD card.
 - **OBS on another computer** in the home network can look too, with a key in the address made from the agent's token.
-- **The sound comes along** (agent 0.4.0, Android 11 or newer): the agent sends the phone's sound, AIPlaysAll passes it on at `/phone.pcm`, and the page plays it about a tenth of a second behind the picture. OBS treats it as the source's own sound, ("Control audio via OBS"), so it has its own fader in the mixer. The SD card's first start sets the sound up; on a Pi with an older agent, run its `install-agent.sh` again (the checkup says when the agent is older than 0.4.0). Without it the picture still works, without sound.
+- **The sound comes along** (agent 0.4.0, Android 11 or newer): the agent sends the phone's sound, AIPlaysAll passes it on at `/phone.pcm`, and the page plays it about a tenth of a second behind the picture. OBS treats it as the source's own sound, ("Control audio via OBS"), so it has its own fader in the mixer. The SD card's first start sets the sound up; on a Pi with an older agent, AIPlaysAll's checkup updates the agent itself (no PuTTY or login on the Pi needed). Without it the picture still works, without sound.
 - **When the picture is gone** for 3.5 seconds while OBS is looking, the page dims the last picture and shows a notice over it, the top bar says **Live, no phone** in red, and the tab Debug and the log say when it went and came back.
 
 ## Every stream
@@ -77,6 +78,14 @@ A phone on the Raspberry Pi has no capture card. AIPlaysAll passes the pictures 
 5. Press the red live button to stop.
 
 Try a short test stream first. Accept new Twitch terms yourself in the Twitch dashboard.
+
+## Discord
+
+The **Discord logo** in the top bar, beside OBS and Twitch, opens a panel with three tabs:
+
+- **Channels**: the webhooks of Discord channels that the programs' notifications already use, with the steps to make a webhook and what each tag does (Notifs, Showcase, LiveHost, Stream, ClaudePlays). New: a message when the stream goes live or ends (tag Stream) and one for each detour of the chat (tag ClaudePlays). **Send a test message** posts to every webhook that is on.
+- **Status**: what you play shown under your name in Discord (Rich Presence): the program, how it goes, its counters (shinies too) and the stream, with a button to Twitch while you are live. Off until you switch it on; it needs the Discord app on the same computer.
+- **Debug**: what was sent, and what Discord answered.
 
 ## When it does not work
 
