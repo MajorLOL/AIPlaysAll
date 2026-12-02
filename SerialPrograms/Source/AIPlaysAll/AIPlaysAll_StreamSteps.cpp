@@ -12,9 +12,16 @@
  *
  */
 
+#include <algorithm>
 #include <initializer_list>
 #include <vector>
 #include <QDesktopServices>
+#include <QDateTime>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
 #include <QFileInfo>
 #include <QFrame>
 #include <QHBoxLayout>
@@ -54,8 +61,7 @@ struct StepStatus{
 };
 
 bool obs_installed(){
-    const QString path = QString::fromStdString(obs_settings().OBS_PATH);
-    return obs().connected() || (!path.isEmpty() && QFileInfo::exists(path));
+    return obs().connected() || !find_obs().isEmpty();
 }
 
 //  OBS answered at all (with or without the right password).
@@ -95,6 +101,17 @@ std::vector<StepStatus> obs_steps(){
     }else if (s.state == State::NO_OBS && !s.error.isEmpty()){
         out[1].state = StepState::PROBLEM;
         out[1].note = s.error;
+    }
+    //  What OBS's own settings on this computer say (also while OBS is closed).
+    if (!obs_answers() && obs_is_on_this_computer()){
+        const ObsLocalConfig local = local_obs_config();
+        if (local.found && !local.enabled){
+            out[1].state = StepState::PROBLEM;
+            out[1].note = tr_ui("In the settings of OBS the WebSocket server is off: tick \"Enable WebSocket server\" and press Apply.");
+        }else if (local.found && local.port != 0 && local.port != (uint16_t)obs_settings().PORT){
+            out[1].state = StepState::PROBLEM;
+            out[1].note = tr_ui("OBS uses port %1, the tab Settings %2: make them the same.").arg(local.port).arg((uint16_t)obs_settings().PORT);
+        }
     }
 
     //  3. The password.
@@ -371,6 +388,262 @@ QLineEdit* saving_field(StepCard& step, QWidget* parent, const char* placeholder
     return field;
 }
 
+//  "Log in with Twitch": the device code flow. Twitch gives a code; the user
+//  approves it on twitch.tv/activate (logged in with the account that answers),
+//  and the token comes here without copying anything. Needs the Client ID of
+//  an app of the type Public.
+class DeviceLogin : public QObject{
+public:
+    DeviceLogin(QWidget* page, StepCard& step)
+        : QObject(page)
+    {
+        //  The Client ID, only when none is built in or saved.
+        m_client_note = new QLabel(tr_ui(
+            "Once: the Client ID of a Twitch app of the type Public. On dev.twitch.tv/console: Register Your "
+            "Application, name AIPlaysAll, OAuth Redirect URL http://localhost, Category Chat Bot, Client Type "
+            "Public. Copy its Client ID (never the Client Secret) and save it here."
+        ), page);
+        m_client_note->setObjectName("ppAssistantSmall");
+        m_client_note->setWordWrap(true);
+        step.add(m_client_note);
+        m_client_field = new QLineEdit(page);
+        m_client_field->setObjectName("ppAssistantField");
+        m_client_field->setPlaceholderText(tr_ui("Client ID of your Twitch app"));
+        m_client_save = step_button(page, "Save");
+        QPushButton* console = step_button(page, "Open dev.twitch.tv/console");
+        QHBoxLayout* client_row = new QHBoxLayout();
+        client_row->setSpacing(8);
+        client_row->addWidget(m_client_field, 1);
+        client_row->addWidget(m_client_save);
+        client_row->addWidget(console);
+        step.add(client_row);
+        m_client_widgets = {m_client_field, m_client_save, console};
+
+        m_login = step_button(page, "Log in with Twitch", true);
+        m_again = step_button(page, "Open twitch.tv/activate again");
+        m_cancel = step_button(page, "Cancel");
+        step.add(button_row({m_login, m_again, m_cancel}));
+        m_code = new QLabel(page);
+        m_code->setObjectName("ppAssistantTitle");
+        m_code->setTextInteractionFlags(Qt::TextSelectableByMouse);
+        m_state = new QLabel(page);
+        m_state->setObjectName("ppAssistantSmall");
+        m_state->setWordWrap(true);
+        step.add(m_code);
+        step.add(m_state);
+
+        m_poll.setSingleShot(true);
+        connect(&m_poll, &QTimer::timeout, this, [this]{ poll(); });
+        connect(m_client_save, &QPushButton::clicked, this, [this](bool){ save_client_id(); });
+        connect(m_client_field, &QLineEdit::returnPressed, this, [this]{ save_client_id(); });
+        connect(console, &QPushButton::clicked, this, [](bool){
+            QDesktopServices::openUrl(QUrl("https://dev.twitch.tv/console/apps/create"));
+        });
+        connect(m_login, &QPushButton::clicked, this, [this](bool){ start(); });
+        connect(m_again, &QPushButton::clicked, this, [this](bool){
+            QDesktopServices::openUrl(QUrl(m_url));
+        });
+        connect(m_cancel, &QPushButton::clicked, this, [this](bool){
+            stop(tr_ui("Cancelled."));
+        });
+        draw();
+    }
+
+private:
+    void draw(){
+        const bool has_client = !Twitch::twitch_client_id().empty();
+        const bool waiting = !m_device_code.isEmpty();
+        m_client_note->setVisible(!has_client);
+        for (QWidget* widget : m_client_widgets){
+            widget->setVisible(!has_client);
+        }
+        m_login->setEnabled(has_client && !waiting);
+        m_again->setVisible(waiting);
+        m_cancel->setVisible(waiting);
+        m_code->setVisible(waiting);
+        m_state->setVisible(!m_state->text().isEmpty());
+    }
+    void say(const QString& text){
+        m_state->setText(text);
+        draw();
+    }
+    void save_client_id(){
+        const QString value = m_client_field->text().trimmed();
+        if (value.isEmpty()){
+            return;
+        }
+        Twitch::global_twitch_settings().CLIENT_ID.set(value.toStdString());
+        Twitch::save_global_twitch_settings();
+        m_client_field->clear();
+        say(tr_ui("The Client ID is saved. Now press Log in with Twitch."));
+    }
+    void stop(const QString& text){
+        m_poll.stop();
+        m_device_code.clear();
+        say(text);
+    }
+    QNetworkReply* post(const char* url, const QList<QPair<QString, QString>>& fields){
+        QNetworkRequest request{QUrl(QString::fromLatin1(url))};
+        request.setHeader(QNetworkRequest::ContentTypeHeader, "application/x-www-form-urlencoded");
+        request.setTransferTimeout(10000);
+        QByteArray body;
+        for (const auto& field : fields){
+            if (!body.isEmpty()){
+                body += '&';
+            }
+            body += QUrl::toPercentEncoding(field.first) + '=' + QUrl::toPercentEncoding(field.second);
+        }
+        return m_network.post(request, body);
+    }
+
+    void start(){
+        m_client_id = QString::fromStdString(Twitch::twitch_client_id());
+        if (m_client_id.isEmpty()){
+            draw();
+            return;
+        }
+        say(tr_ui("Asking Twitch for a code..."));
+        m_login->setEnabled(false);
+        QNetworkReply* reply = post("https://id.twitch.tv/oauth2/device", {
+            {"client_id", m_client_id},
+            {"scopes", "chat:read chat:edit"},
+        });
+        connect(reply, &QNetworkReply::finished, this, [this, reply]{
+            reply->deleteLater();
+            const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            const QJsonObject answer = QJsonDocument::fromJson(reply->readAll()).object();
+            m_device_code = answer.value("device_code").toString();
+            if (status != 200 || m_device_code.isEmpty()){
+                const QString why = answer.value("message").toString();
+                stop(status == 0
+                    ? tr_ui("Twitch could not be reached: %1").arg(reply->errorString())
+                    : tr_ui("Twitch gave no code (%1). Is the Client ID right, and is the app of the type Public?")
+                        .arg(why.isEmpty() ? "HTTP " + QString::number(status) : why)
+                );
+                return;
+            }
+            m_url = answer.value("verification_uri").toString();
+            if (m_url.isEmpty()){
+                m_url = "https://www.twitch.tv/activate";
+            }
+            m_interval_ms = std::max(2, answer.value("interval").toInt(5)) * 1000;
+            m_deadline = QDateTime::currentMSecsSinceEpoch() + (int64_t)answer.value("expires_in").toInt(1800) * 1000;
+            m_code->setText(tr_ui("Code: %1").arg(answer.value("user_code").toString()));
+            say(tr_ui("twitch.tv/activate opens in your browser. Log in there with the account that answers in the chat, check the code above and press Authorize. AIPlaysAll waits for it."));
+            QDesktopServices::openUrl(QUrl(m_url));
+            m_poll.start(m_interval_ms);
+        });
+    }
+
+    void poll(){
+        if (m_device_code.isEmpty()){
+            return;
+        }
+        if (QDateTime::currentMSecsSinceEpoch() > m_deadline){
+            stop(tr_ui("The code expired: press Log in with Twitch again."));
+            return;
+        }
+        QNetworkReply* reply = post("https://id.twitch.tv/oauth2/token", {
+            {"client_id", m_client_id},
+            {"scopes", "chat:read chat:edit"},
+            {"device_code", m_device_code},
+            {"grant_type", "urn:ietf:params:oauth:grant-type:device_code"},
+        });
+        connect(reply, &QNetworkReply::finished, this, [this, reply]{
+            reply->deleteLater();
+            if (m_device_code.isEmpty()){
+                return;     //  cancelled meanwhile
+            }
+            const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            const QJsonObject answer = QJsonDocument::fromJson(reply->readAll()).object();
+            const QString access = answer.value("access_token").toString();
+            if (status == 200 && !access.isEmpty()){
+                finish(answer);
+                return;
+            }
+            const QString message = answer.value("message").toString().toLower();
+            if (status == 0 || message.contains("pending")){
+                m_poll.start(m_interval_ms);
+                return;
+            }
+            if (message.contains("slow")){
+                m_interval_ms += 5000;
+                m_poll.start(m_interval_ms);
+                return;
+            }
+            if (message.contains("denied")){
+                stop(tr_ui("Twitch says the login was refused on twitch.tv/activate."));
+                return;
+            }
+            stop(tr_ui("Twitch ended the login (%1): press Log in with Twitch again.").arg(answer.value("message").toString()));
+        });
+    }
+
+    void finish(const QJsonObject& answer){
+        m_device_code.clear();
+        m_poll.stop();
+        std::string error;
+        if (!Twitch::save_twitch_login(
+            answer.value("access_token").toString().toStdString(),
+            answer.value("refresh_token").toString().toStdString(),
+            (int64_t)answer.value("expires_in").toDouble(),
+            m_client_id.toStdString(), error
+        )){
+            say(QString::fromStdString(error));
+            return;
+        }
+        //  Whose token it is: that account answers in the chat.
+        QNetworkRequest request{QUrl("https://id.twitch.tv/oauth2/validate")};
+        request.setRawHeader("Authorization", "OAuth " + answer.value("access_token").toString().toUtf8());
+        request.setTransferTimeout(10000);
+        QNetworkReply* reply = m_network.get(request);
+        say(tr_ui("Logged in. Testing..."));
+        QPointer<QLabel> alive(m_state);
+        connect(reply, &QNetworkReply::finished, this, [this, reply, alive]{
+            reply->deleteLater();
+            const QString login = QJsonDocument::fromJson(reply->readAll()).object().value("login").toString().toLower();
+            if (!login.isEmpty()){
+                Twitch::TwitchStreamOption& settings = Twitch::global_twitch_settings();
+                const QString channel = QString::fromStdString((std::string)settings.CHANNEL).trimmed().toLower();
+                settings.ACCOUNT.set(login == channel ? std::string() : login.toStdString());
+                Twitch::save_global_twitch_settings();
+            }
+            const QString who = login.isEmpty() ? QString() : login;
+            run_twitch_test([this, alive, who](bool ok){
+                if (!alive){
+                    return;
+                }
+                if (ok){
+                    say(QString(QChar(0x2713)) + " " + (who.isEmpty()
+                        ? tr_ui("Logged in with Twitch, and the test passed.")
+                        : tr_ui("Logged in with Twitch as %1, and the test passed.").arg(who)));
+                }else{
+                    say(QString(QChar(0x2717)) + " " + tr_ui("Logged in, but the test failed: the tab Debug says why."));
+                }
+            });
+        });
+    }
+
+    QNetworkAccessManager m_network;
+    QTimer m_poll;
+    QString m_client_id;
+    QString m_device_code;
+    QString m_url;
+    int m_interval_ms = 5000;
+    int64_t m_deadline = 0;
+
+    QLabel* m_client_note;
+    QLineEdit* m_client_field;
+    QPushButton* m_client_save;
+    std::vector<QWidget*> m_client_widgets;
+    QPushButton* m_login;
+    QPushButton* m_again;
+    QPushButton* m_cancel;
+    QLabel* m_code;
+    QLabel* m_state;
+};
+
+
 //  The test button and the line for its outcome.
 void test_row(StepCard& step, QWidget* parent, std::function<void(std::function<void(bool)>)> run, std::function<void(PanelTab)> show_tab){
     QPushButton* test = step_button(parent, "Test the connection", true);
@@ -454,8 +727,10 @@ QWidget* make_obs_steps(QWidget* parent, std::function<void(PanelTab)> show_tab)
     );
 
     cards.emplace_back(page, layout, 3, "Save the password of OBS",
-        "In the same window of OBS: <b>Show Connect Info</b>, copy the <b>Server Password</b> and paste it here. "
-        "It is kept encrypted for your Windows account."
+        "With OBS on this computer, AIPlaysAll takes the password from OBS's own settings: press <b>Take it from "
+        "OBS</b> (it also happens by itself when it connects). Only for OBS on another computer: in OBS, "
+        "<b>Show Connect Info</b>, copy the <b>Server Password</b> and paste it here. It is kept encrypted for your "
+        "Windows account, and tested at once."
     );
     {
         QVBoxLayout* box = new QVBoxLayout();
@@ -518,12 +793,15 @@ QWidget* make_twitch_steps(QWidget* parent, std::function<void(PanelTab)> show_t
         field->setText(QString::fromStdString((std::string)Twitch::global_twitch_settings().CHANNEL));
     }
 
-    cards.emplace_back(page, layout, 2, "Make a token and save it",
+    cards.emplace_back(page, layout, 2, "Log in with Twitch",
         "To answer in the chat, AIPlaysAll needs a token of the account that answers (your channel, or a second "
-        "account for a bot), with the scopes <b>chat:read</b> and <b>chat:edit</b>. The link shows how to make "
-        "one; paste it here. It is kept encrypted, never in the settings or the log."
+        "account for a bot). Press <b>Log in with Twitch</b>: a code appears and twitch.tv/activate opens. Log in "
+        "there with that account, check the code and press <b>Authorize</b>. AIPlaysAll gets the token itself, "
+        "keeps it encrypted and renews it. Only if that does not work: paste a token by hand below (with "
+        "<b>chat:read</b> and <b>chat:edit</b>; never the Client ID or the Client Secret)."
     );
     {
+        new DeviceLogin(page, cards.back());
         QPushButton* help = step_button(page, "How to get a Twitch token");
         cards.back().add(button_row({help}));
         QObject::connect(help, &QPushButton::clicked, help, [](bool){

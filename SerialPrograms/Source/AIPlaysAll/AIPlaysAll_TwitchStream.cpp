@@ -9,6 +9,7 @@
 #include <cctype>
 #include <chrono>
 #include <memory>
+#include <mutex>
 #include <random>
 #include <QDateTime>
 #include <QDir>
@@ -459,9 +460,117 @@ std::string twitch_token(){
 bool set_twitch_token(const std::string& token, std::string& error){
     Assistant::SecretStore store = make_token_store();
     QString message;
+    //  A token pasted by hand (or none) has no refresh token.
+    store.set(Assistant::Secret::TWITCH_REFRESH, QString(), message);
+    message.clear();
     const bool ok = store.set(Assistant::Secret::TWITCH_TOKEN, QString::fromStdString(bare_token(token)), message);
     error = message.toStdString();
     return ok;
+}
+
+const char* const TWITCH_CLIENT_ID_BUILT_IN = "";
+
+std::string twitch_client_id(){
+    const std::string own = lower_trimmed(global_twitch_settings().CLIENT_ID);
+    return own.empty() ? std::string(TWITCH_CLIENT_ID_BUILT_IN) : own;
+}
+
+bool save_twitch_login(
+    const std::string& access_token, const std::string& refresh_token,
+    int64_t expires_in_seconds, const std::string& client_id, std::string& error,
+    int64_t since
+){
+    Assistant::SecretStore store = make_token_store();
+    QJsonObject refresh;
+    refresh["refresh_token"] = QString::fromStdString(refresh_token);
+    refresh["expires_at"] = (double)(QDateTime::currentSecsSinceEpoch() + expires_in_seconds);
+    refresh["client_id"] = QString::fromStdString(client_id);
+    refresh["since"] = (double)(since != 0 ? since : QDateTime::currentSecsSinceEpoch());
+    QString message;
+    if (!store.set(Assistant::Secret::TWITCH_TOKEN, QString::fromStdString(bare_token(access_token)), message) ||
+        !store.set(Assistant::Secret::TWITCH_REFRESH, QString::fromUtf8(QJsonDocument(refresh).toJson(QJsonDocument::Compact)), message)
+    ){
+        error = message.toStdString();
+        return false;
+    }
+    return true;
+}
+
+bool twitch_token_refreshes(){
+    return !make_token_store().get(Assistant::Secret::TWITCH_REFRESH).isEmpty();
+}
+
+std::string twitch_token_identity(){
+    const Assistant::SecretStore store = make_token_store();
+    const QJsonObject saved = QJsonDocument::fromJson(store.get(Assistant::Secret::TWITCH_REFRESH).toUtf8()).object();
+    if (saved.isEmpty()){
+        return bare_token(store.get(Assistant::Secret::TWITCH_TOKEN).toStdString());
+    }
+    return "login:" + saved.value("client_id").toString().toStdString() + ":" +
+        std::to_string((int64_t)saved.value("since").toDouble());
+}
+
+bool refresh_twitch_token(bool force, std::string& error){
+    static std::mutex lock;
+    std::lock_guard<std::mutex> lg(lock);
+    const QJsonObject saved = QJsonDocument::fromJson(
+        make_token_store().get(Assistant::Secret::TWITCH_REFRESH).toUtf8()
+    ).object();
+    const QString refresh_token = saved.value("refresh_token").toString();
+    const QString client_id = saved.value("client_id").toString();
+    if (refresh_token.isEmpty() || client_id.isEmpty()){
+        return true;
+    }
+    const int64_t expires_at = (int64_t)saved.value("expires_at").toDouble();
+    if (!force && QDateTime::currentSecsSinceEpoch() < expires_at - 75 * 60){
+        return true;
+    }
+    QNetworkAccessManager network;
+    QNetworkRequest request(QUrl("https://id.twitch.tv/oauth2/token"));
+    request.setHeader(QNetworkRequest::ContentTypeHeader, "application/x-www-form-urlencoded");
+    request.setTransferTimeout(10000);
+    const QByteArray body =
+        "grant_type=refresh_token&refresh_token=" + QUrl::toPercentEncoding(refresh_token) +
+        "&client_id=" + QUrl::toPercentEncoding(client_id);
+    QNetworkReply* reply = network.post(request, body);
+    QEventLoop loop;
+    QTimer timer;
+    timer.setSingleShot(true);
+    QObject::connect(&timer, &QTimer::timeout, &loop, &QEventLoop::quit);
+    QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
+    if (!reply->isFinished()){
+        timer.start(12000);
+        loop.exec();
+    }
+    if (!reply->isFinished()){
+        reply->abort();
+        reply->deleteLater();
+        error = "id.twitch.tv did not answer, so the token could not be renewed.";
+        return false;
+    }
+    const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    const std::string network_error = reply->errorString().toStdString();
+    const QJsonObject answer = QJsonDocument::fromJson(reply->readAll()).object();
+    reply->deleteLater();
+    const QString access = answer.value("access_token").toString();
+    if (status != 200 || access.isEmpty()){
+        if (status == 400 || status == 401){
+            error = "Twitch no longer renews the login (not used for 30 days, or taken back): press Log in with Twitch again.";
+        }else{
+            error = "The token could not be renewed (" + (status == 0 ? network_error : "HTTP " + std::to_string(status)) + ").";
+        }
+        return false;
+    }
+    const QString next = answer.value("refresh_token").toString();
+    if (!save_twitch_login(
+        access.toStdString(), (next.isEmpty() ? refresh_token : next).toStdString(),
+        (int64_t)answer.value("expires_in").toDouble(), client_id.toStdString(), error,
+        (int64_t)saved.value("since").toDouble()
+    )){
+        return false;
+    }
+    twitch_debug().add("The token of \"Log in with Twitch\" was renewed.");
+    return true;
 }
 
 
@@ -509,6 +618,15 @@ TwitchStreamOption::TwitchStreamOption()
         LockMode::LOCK_WHILE_RUNNING,
         "",
         "the same as the channel"
+    )
+    , CLIENT_ID(
+        false,
+        "<b>Client ID of your Twitch app:</b><br>For <i>Log in with Twitch</i> in the tab Steps: the Client ID "
+        "of an app of the type <b>Public</b> on dev.twitch.tv/console (never its secret). Empty: the one built "
+        "into AIPlaysAll.",
+        LockMode::LOCK_WHILE_RUNNING,
+        "",
+        "the one built in"
     )
     , ANSWER(
         "<b>Answer in the chat:</b><br>Say when a vote opens, who won and when the program is back on its "
@@ -613,6 +731,7 @@ TwitchStreamOption::TwitchStreamOption()
     PA_ADD_OPTION(CHAT_DETOURS);
     PA_ADD_OPTION(CHANNEL);
     PA_ADD_OPTION(ACCOUNT);
+    PA_ADD_OPTION(CLIENT_ID);
     PA_ADD_OPTION(ANSWER);
     PA_ADD_OPTION(VOTE_SECONDS);
     PA_ADD_OPTION(DEVIATION_MINUTES);
@@ -900,7 +1019,23 @@ void Stream::forget_locked(const ChatMessage& message){
 }
 
 void Stream::check_token(){
-    const TokenCheck check = validate_token(m_token);
+    {
+        std::string error;
+        if (!refresh_twitch_token(false, error)){
+            twitch_debug().add(error, true);
+        }
+        m_token = bare_token(twitch_token());
+    }
+    TokenCheck check = validate_token(m_token);
+    if (check.status == 401 && twitch_token_refreshes()){
+        std::string error;
+        if (refresh_twitch_token(true, error)){
+            m_token = bare_token(twitch_token());
+            check = validate_token(m_token);
+        }else{
+            twitch_debug().add(error, true);
+        }
+    }
     if (check.status == 401){
         m_logger.log("Twitch: the token is no longer valid (expired or taken back). Save a new one in the panel Twitch.", COLOR_RED);
         twitch_debug().add("Twitch says the token is no longer valid (expired or taken back): save a new one with chat:read and chat:edit.", true);
@@ -951,6 +1086,8 @@ void Stream::run(){
                 break;
             }
         }
+        //  (Each hour, and at the start: a token of "Log in with Twitch" is
+        //  renewed in time, as it lasts about 4 hours.)
         if (!m_token.empty() && now_ms() >= validate_at){
             validate_at = now_ms() + VALIDATE_EVERY_MS;
             check_token();

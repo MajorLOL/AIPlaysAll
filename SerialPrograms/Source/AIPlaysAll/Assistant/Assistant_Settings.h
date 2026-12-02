@@ -40,8 +40,11 @@ enum class Secret{
     //  The password of OBS's WebSocket server (AIPlaysAll_Obs.h): also in a
     //  file of its own.
     OBS_PASSWORD,
+    //  What "Log in with Twitch" gave besides the token (JSON: the refresh
+    //  token, when the token expires, the Client ID): in the file of the token.
+    TWITCH_REFRESH,
 };
-constexpr int SECRET_COUNT = 6;
+constexpr int SECRET_COUNT = 7;
 
 class SecretStore{
 public:
@@ -79,7 +82,7 @@ private:
 private:
     QString m_path;
     QString m_values[SECRET_COUNT];
-    bool m_unreadable[SECRET_COUNT] = {false, false, false, false, false, false};
+    bool m_unreadable[SECRET_COUNT] = {false, false, false, false, false, false, false};
     bool m_remember = true;
 };
 
