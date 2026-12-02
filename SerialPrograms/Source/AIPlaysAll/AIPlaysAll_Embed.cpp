@@ -234,6 +234,26 @@ void fit_windows(){
         if (window.isNull()){
             continue;
         }
+        //  Qt makes the native window anew at times (a program's page with
+        //  its video was put in it: build 122). The new one is not a child of
+        //  the main window: the installation had a window of its own on the
+        //  taskbar and the main window showed black. It is put back.
+        QWindow* handle = window->windowHandle();
+        if (handle != nullptr && g_foreign != nullptr && handle->handle() != nullptr){
+            const bool qt_parent = handle->parent() == g_foreign;
+            const bool native_parent = GetAncestor((HWND)handle->winId(), GA_PARENT) == (HWND)g_parent;
+            if (!qt_parent || !native_parent){
+                static int told = 0;
+                if (told < 5){
+                    told++;
+                    global_logger_tagged().log("Embedding: the window was made anew; it is put back in the main window.");
+                }
+                if (qt_parent){
+                    handle->setParent(nullptr);
+                }
+                handle->setParent(g_foreign);
+            }
+        }
         const qreal ratio = window->devicePixelRatioF();
         const QSize wanted(qRound(physical.width() / ratio), qRound(physical.height() / ratio));
         if (window->size() != wanted || window->pos() != QPoint(0, 0)){
