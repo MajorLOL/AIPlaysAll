@@ -256,6 +256,8 @@ jobs:
           echo "build_number=$NUMBER" >> $GITHUB_OUTPUT
           echo "publish=$PUBLISH" >> $GITHUB_OUTPUT
           echo "#define AIPLAYSALL_BUILD \"$NUMBER\"" > Arduino-Source/SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Build.h
+          #  The commit: the agent of the Pi updates itself to exactly this one.
+          echo "#define AIPLAYSALL_COMMIT \"${{ github.sha }}\"" >> Arduino-Source/SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Build.h
           cat Arduino-Source/SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Build.h
 
       #  The linker: no incremental linking, as upstream. /DEBUG makes a

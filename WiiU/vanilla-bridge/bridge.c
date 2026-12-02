@@ -16,6 +16,13 @@
 //                               AIPlaysAll's Mobile/, so AIPlaysAll reads it the
 //                               same way. Decoded by an ffmpeg child process.
 //
+// Token: when the Pi has the token of AIPlaysAll's agent (~/.aiplaysall-agent/token,
+// put there by the SD card that AIPlaysAll prepares; another file with
+// --token-file), every port asks for it: "AUTH <token>" as the first line on
+// the command port and on the H.264 port, "Authorization: Bearer <token>" for
+// /v1/video. Without a token the bridge listens on 127.0.0.1 only, unless
+// --bind says otherwise.
+//
 // This program links Vanilla's library, which is GPL-2.0, so this program is
 // GPL-2.0 as well. AIPlaysAll only talks to it over sockets.
 
@@ -52,11 +59,15 @@ typedef struct {
     int fd;
     char buf[LINE_MAX_LEN];
     size_t len;
+    int authed;         // sent the token (or none is needed)
 } cmd_client_t;
 
 typedef struct {
     int fd;
     int waiting_for_idr;
+    int authed;         // sent "AUTH <token>" (or none is needed); gets no video before
+    char buf[LINE_MAX_LEN];
+    size_t len;
 } video_client_t;
 
 typedef struct {
@@ -65,6 +76,8 @@ typedef struct {
     size_t len;
     int streaming;      // answered with the multipart header, gets pictures
 } http_client_t;
+
+static char token[129] = "";    // empty: no token is asked for
 
 static cmd_client_t cmd_clients[MAX_CLIENTS];
 static video_client_t video_clients[MAX_CLIENTS];
@@ -246,6 +259,51 @@ static const char *state_name(void)
     }
 }
 
+// The same answer for a wrong token whatever its length or its first
+// difference (no hint through the time it takes).
+static int token_ok(const char *given)
+{
+    size_t want = strlen(token), have = strlen(given);
+    unsigned char diff = (unsigned char) (want != have);
+    for (size_t i = 0; i < want; i++) {
+        diff |= (unsigned char) (token[i] ^ (i < have ? given[i] : 0));
+    }
+    return diff == 0;
+}
+
+// The first line of a client on the command or the H.264 port: "AUTH <token>".
+static int auth_line_ok(const char *line)
+{
+    if (strncasecmp(line, "AUTH ", 5)) return 0;
+    const char *t = line + 5;
+    while (*t == ' ') t++;
+    char given[sizeof(token)];
+    size_t n = 0;
+    while (t[n] && t[n] != '\r' && t[n] != ' ' && n < sizeof(given) - 1) { given[n] = t[n]; n++; }
+    given[n] = 0;
+    return token_ok(given);
+}
+
+// Reads the token: one line, letters and digits, 16 to 128 of them. 1: read,
+// 0: no such file, -1: a file that is not a token.
+static int load_token(const char *path)
+{
+    FILE *f = fopen(path, "r");
+    if (!f) return 0;
+    char line[256] = "";
+    if (!fgets(line, sizeof(line), f)) line[0] = 0;
+    fclose(f);
+    size_t n = strcspn(line, "\r\n");
+    line[n] = 0;
+    if (n < 16 || n > 128) return -1;
+    for (size_t i = 0; i < n; i++) {
+        char c = line[i];
+        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'))) return -1;
+    }
+    memcpy(token, line, n + 1);
+    return 1;
+}
+
 static void handle_command(int fd, char *line)
 {
     char *argv[4] = {0};
@@ -332,7 +390,7 @@ static void send_video(const uint8_t *data, size_t size)
     int key = is_keyframe(data, size);
     for (int i = 0; i < MAX_CLIENTS; i++) {
         video_client_t *vc = &video_clients[i];
-        if (vc->fd < 0) continue;
+        if (vc->fd < 0 || !vc->authed) continue;
         if (vc->waiting_for_idr) {
             if (!key) continue;
             vc->waiting_for_idr = 0;
@@ -555,6 +613,33 @@ static void handle_http_request(int i)
         http_reply(hc->fd, "200 OK", "{\"ok\": true}");
         close_http_client(i);
     } else if (!strncmp(hc->buf, "GET /v1/video", 13)) {
+        if (token[0]) {
+            // "Authorization: Bearer <token>", the header's name in any case.
+            int ok = 0;
+            for (char *h = strchr(hc->buf, '\n'); h && !ok; h = strchr(h, '\n')) {
+                h++;
+                if (!strncasecmp(h, "Authorization:", 14)) {
+                    char *v = h + 14;
+                    while (*v == ' ') v++;
+                    if (!strncasecmp(v, "Bearer ", 7)) {
+                        char given[sizeof(token)];
+                        size_t n = 0;
+                        v += 7;
+                        while (*v == ' ') v++;
+                        while (v[n] && v[n] != '\r' && v[n] != '\n' && v[n] != ' ' && n < sizeof(given) - 1) {
+                            given[n] = v[n]; n++;
+                        }
+                        given[n] = 0;
+                        ok = token_ok(given);
+                    }
+                }
+            }
+            if (!ok) {
+                http_reply(hc->fd, "401 Unauthorized", "{\"error\": \"the token is missing or wrong\"}");
+                close_http_client(i);
+                return;
+            }
+        }
         if (state != STATE_CONNECTED) {
             http_reply(hc->fd, "503 Service Unavailable",
                 "{\"error\": \"the Wii U is not connected to the bridge (run Connect the GamePad first)\"}");
@@ -721,7 +806,9 @@ static void accept_cmd_client(int lfd)
         if (cmd_clients[i].fd < 0) {
             cmd_clients[i].fd = fd;
             cmd_clients[i].len = 0;
-            send_line(fd, "HELLO aiplaysall-wiiu-bridge 1");
+            cmd_clients[i].authed = !token[0];
+            // "auth": send "AUTH <token>" first.
+            send_line(fd, token[0] ? "HELLO aiplaysall-wiiu-bridge 1 auth" : "HELLO aiplaysall-wiiu-bridge 1");
             return;
         }
     }
@@ -740,11 +827,40 @@ static void accept_video_client(int lfd)
         if (video_clients[i].fd < 0) {
             video_clients[i].fd = fd;
             video_clients[i].waiting_for_idr = 1;
-            if (state == STATE_CONNECTED) vanilla_request_idr();
+            video_clients[i].authed = !token[0];
+            video_clients[i].len = 0;
+            if (state == STATE_CONNECTED && video_clients[i].authed) vanilla_request_idr();
             return;
         }
     }
     close(fd);
+}
+
+// A client of the H.264 port that has not sent its token yet: its first line.
+static void read_video_client(int i)
+{
+    video_client_t *vc = &video_clients[i];
+    char tmp[LINE_MAX_LEN];
+    ssize_t n = recv(vc->fd, tmp, sizeof(tmp), 0);
+    if (n <= 0) {
+        close_video_client(i);
+        return;
+    }
+    if (vc->authed) return;     // nothing more is expected; ignore it
+    for (ssize_t k = 0; k < n; k++) {
+        if (tmp[k] == '\n') {
+            vc->buf[vc->len] = 0;
+            if (!auth_line_ok(vc->buf)) {
+                close_video_client(i);
+                return;
+            }
+            vc->authed = 1;
+            if (state == STATE_CONNECTED) vanilla_request_idr();
+            return;
+        }
+        if (vc->len < sizeof(vc->buf) - 1) vc->buf[vc->len++] = tmp[k];
+        else { close_video_client(i); return; }
+    }
 }
 
 static void read_cmd_client(int i)
@@ -761,8 +877,19 @@ static void read_cmd_client(int i)
         char ch = tmp[k];
         if (ch == '\n') {
             c->buf[c->len] = 0;
-            handle_command(c->fd, c->buf);
             c->len = 0;
+            if (!c->authed) {
+                if (!auth_line_ok(c->buf)) {
+                    send_line(c->fd, "ERR the token is missing or wrong: send AUTH <token> first");
+                    close(c->fd);
+                    c->fd = -1;
+                    return;
+                }
+                c->authed = 1;
+                send_line(c->fd, "OK AUTH");
+                continue;
+            }
+            handle_command(c->fd, c->buf);
             if (c->fd < 0) return;
         } else if (c->len < sizeof(c->buf) - 1) {
             c->buf[c->len++] = ch;
@@ -780,7 +907,11 @@ static void usage(const char *argv0)
 {
     fprintf(stderr,
         "Usage: %s [options]\n"
-        "  --bind <ip>         address to listen on (default 0.0.0.0)\n"
+        "  --bind <ip>         address to listen on (default 0.0.0.0 with a token,\n"
+        "                      127.0.0.1 without one)\n"
+        "  --token-file <file> the token every client has to send (default\n"
+        "                      ~/.aiplaysall-agent/token, the token of AIPlaysAll's agent)\n"
+        "  --no-token          ask no token (anyone who reaches the ports can use the GamePad)\n"
         "  --cmd-port <port>   command port (default 51200)\n"
         "  --video-port <port> H.264 video port (default 51201)\n"
         "  --http-port <port>  JPEG pictures over HTTP, for AIPlaysAll (default 51202)\n"
@@ -797,7 +928,9 @@ static void usage(const char *argv0)
 
 int main(int argc, char **argv)
 {
-    const char *bind_addr = "0.0.0.0";
+    const char *bind_addr = NULL;
+    const char *token_file = NULL;
+    int no_token = 0;
     int cmd_port = 51200, video_port = 51201, http_port = 51202;
     int region = VANILLA_REGION_EUROPE;
 
@@ -808,6 +941,8 @@ int main(int argc, char **argv)
         const char *a = argv[i];
         const char *next = (i + 1 < argc) ? argv[i + 1] : NULL;
         if (!strcmp(a, "--bind") && next) { bind_addr = next; i++; }
+        else if (!strcmp(a, "--token-file") && next) { token_file = next; i++; }
+        else if (!strcmp(a, "--no-token")) { no_token = 1; }
         else if (!strcmp(a, "--cmd-port") && next) { cmd_port = atoi(next); i++; }
         else if (!strcmp(a, "--video-port") && next) { video_port = atoi(next); i++; }
         else if (!strcmp(a, "--http-port") && next) { http_port = atoi(next); i++; }
@@ -836,6 +971,25 @@ int main(int argc, char **argv)
         else { usage(argv[0]); return 1; }
     }
 
+    if (!no_token) {
+        char default_file[512];
+        snprintf(default_file, sizeof(default_file), "%s/.aiplaysall-agent/token", home ? home : ".");
+        const char *path = token_file ? token_file : default_file;
+        int got = load_token(path);
+        if (got < 0 || (got == 0 && token_file)) {
+            fprintf(stderr, "%s is not a token (one line of 16 to 128 letters and digits)\n", path);
+            return 1;
+        }
+        if (got > 0) fprintf(stderr, "aiplaysall-wiiu-bridge: clients have to send the token of %s\n", path);
+    }
+    if (!bind_addr) bind_addr = token[0] ? "0.0.0.0" : "127.0.0.1";
+    if (!token[0] && !strcmp(bind_addr, "127.0.0.1")) {
+        fprintf(stderr, "aiplaysall-wiiu-bridge: no token, so only programs on this Pi can use the GamePad. For AIPlaysAll on "
+            "another computer: --token-file <file> (the token AIPlaysAll has), or --bind 0.0.0.0 --no-token\n");
+    } else if (!token[0]) {
+        fprintf(stderr, "aiplaysall-wiiu-bridge: WARNING: no token, so anyone who reaches %s can use the GamePad\n", bind_addr);
+    }
+
     for (int i = 0; i < MAX_CLIENTS; i++) {
         cmd_clients[i].fd = -1;
         video_clients[i].fd = -1;
@@ -862,9 +1016,10 @@ int main(int argc, char **argv)
 
     while (!quit_requested) {
         // idx: -1 command listener, -2 H.264 listener, -3 HTTP listener,
-        // -4 ffmpeg's output, 0.. a command client, 100.. an HTTP client.
-        struct pollfd pfds[4 + 2 * MAX_CLIENTS];
-        int idx[4 + 2 * MAX_CLIENTS];
+        // -4 ffmpeg's output, 0.. a command client, 100.. an HTTP client,
+        // 200.. an H.264 client (only its token is read).
+        struct pollfd pfds[4 + 3 * MAX_CLIENTS];
+        int idx[4 + 3 * MAX_CLIENTS];
         int n = 0;
         pfds[n].fd = cmd_lfd; pfds[n].events = POLLIN; idx[n++] = -1;
         pfds[n].fd = vid_lfd; pfds[n].events = POLLIN; idx[n++] = -2;
@@ -879,6 +1034,9 @@ int main(int argc, char **argv)
             if (http_clients[i].fd >= 0) {
                 pfds[n].fd = http_clients[i].fd; pfds[n].events = POLLIN; idx[n++] = 100 + i;
             }
+            if (video_clients[i].fd >= 0) {
+                pfds[n].fd = video_clients[i].fd; pfds[n].events = POLLIN; idx[n++] = 200 + i;
+            }
         }
 
         // Short timeout so video frames from Vanilla go out quickly.
@@ -891,6 +1049,9 @@ int main(int argc, char **argv)
             else if (idx[k] == -2) accept_video_client(vid_lfd);
             else if (idx[k] == -3) accept_http_client(http_lfd);
             else if (idx[k] == -4) read_decoder();
+            else if (idx[k] >= 200) {
+                if (video_clients[idx[k] - 200].fd == pfds[k].fd) read_video_client(idx[k] - 200);
+            }
             else if (idx[k] >= 100) {
                 if (http_clients[idx[k] - 100].fd == pfds[k].fd) read_http_client(idx[k] - 100);
             }

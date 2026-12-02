@@ -1051,6 +1051,18 @@ class UpdateTest(unittest.TestCase):
         with open(self.calls) as f:
             self.assertEqual(f.read().strip(), self.clone)
 
+    def test_a_commit_goes_along_and_is_checked(self):
+        with open(os.path.join(self.folder, "source"), "w") as f:
+            f.write(self.clone + "\n")
+        commit = "0123456789abcdef0123456789abcdef01234567"
+        self.assertEqual(self.updater.start(commit), {"started": True, "running": True})
+        with open(self.calls) as f:
+            self.assertEqual(f.read().strip(), self.clone + " " + commit)
+        for bad in ("main", "0123", commit.upper(), commit + "; reboot", 12):
+            with self.assertRaises(agent.AgentError) as caught:
+                self.updater.start(bad)
+            self.assertEqual(caught.exception.status, 400)
+
     def test_without_a_clone_it_says_why(self):
         with self.assertRaises(agent.AgentError) as caught:
             self.updater.start()

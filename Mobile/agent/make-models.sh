@@ -46,7 +46,7 @@ echo "== The tools to convert them (only for this; in $WORK/venv) =="
 [ -x "$WORK/venv/bin/python" ] || python3 -m venv "$WORK/venv" || { sudo apt-get install -y python3-venv && python3 -m venv "$WORK/venv"; }
 #  The versions of the build of AIPlaysAll; ai-edge-litert and flatbuffers read the encounter network (without them
 #  the conversion stops after the anchors).
-"$WORK/venv/bin/pip" install --disable-pip-version-check --quiet numpy tflite==2.18.0 tflite2onnx==0.4.1 onnx==1.23.2 ai-edge-litert flatbuffers
+"$WORK/venv/bin/pip" install --disable-pip-version-check --quiet numpy tflite==2.18.0 tflite2onnx==0.4.1 onnx==1.23.2 ai-edge-litert==2.4.1 flatbuffers
 
 echo "== Converting (a few minutes) =="
 rm -rf "$WORK/onnx"

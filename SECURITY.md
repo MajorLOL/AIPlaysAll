@@ -20,7 +20,17 @@ There is no telemetry and no analytics. At its start, installation 1 asks GitHub
 
 Error reports are not sent: the part that does it is in Pokémon Automation's official build only, and the setting is hidden. They are saved in `ErrorReportsLocal`, on your computer.
 
-The program does not listen on any port. The Discord bot and the Discord Social SDK (a remote control, and a rich presence) are out of the Windows build.
+The program listens only for what you switch on, and by default only on this computer (`127.0.0.1`):
+
+| What | Port | Who can reach it |
+| --- | --- | --- |
+| The picture of the capture card for OBS (CardFeed) | 8767 | Only this computer |
+| The MCP server for Claude Code | the one you set | Only this computer |
+| The page to watch along, and the overlay for the stream | the one you set (overlay 8765) | This computer; with the home network switched on, also the other computers of the network, with a key |
+| The picture of the phone for OBS (PhoneFeed) | 8766 | This computer; with the home network switched on, also the network, with a key |
+| The picture of a 3DS (UDP, from the 3DS itself) | the 3DS's stream port | The network, while that program runs |
+
+The key of the home network goes in the address (`?key=`), because a browser source of OBS cannot send a header: anyone who sees the address can look along, so do not show it on the stream. The Discord bot and the Discord Social SDK (a remote control, and a rich presence) are out of the Windows build.
 
 ## What is kept, and how
 
@@ -40,6 +50,18 @@ What does help, from the strongest:
 2. **Lock the keys with a passphrase** that Windows does not know. A program that runs as you then also needs the passphrase. Not in the program yet either; the second choice after not keeping the key.
 3. **Run AIPlaysAll under its own Windows account.** Other programs of your main account cannot open what that account sealed. This works today and costs nothing.
 4. **Make a stolen key cheap.** Give the Claude key its own workspace and a spend limit in the Claude Console, make the GitHub token a fine-grained one for this repository only, with an expiry date, and remember that a Discord webhook can be deleted in the channel settings.
+
+## The Raspberry Pi
+
+Looked at again on 2 December 2026, after a review of the code of the Pi.
+
+- **The agent of the phone** (port 8765 on the Pi) asks for its token (128 bits, compared in constant time) on everything but `/v1/ping` and its status page. It speaks plain HTTP: someone who can read the traffic of your network can read the token and the pictures. Use it on your own network only, and never forward its port to the internet.
+- **Updates of the agent** (`POST /v1/update`): AIPlaysAll asks for the commit it was built from, and the Pi fetches exactly that commit from GitHub (git checks the files against it) before it runs the installer. An SD card that AIPlaysAll prepares downloads that commit too. An AIPlaysAll that is older, or built by hand, gets the newest `main`.
+- **sudo:** the user of a card that AIPlaysAll prepares has sudo without a password, as Raspberry Pi OS sets up its first user. The installer and the updates need it. Whoever runs code as that user is therefore root on the Pi: the token is what keeps others out.
+- **SSH** is on with the password you chose when the card was prepared; choose a good one.
+- **The web interface of the Pokemon GO bot** (`Mobile/web.py`, port 8080, only when you installed it yourself) always has a password: without `~/.gamebot_web_password` it makes one at its start (`cat ~/.gamebot_web_password` on the Pi, login name `admin`). The file is kept at rights 600, the password is compared in constant time, an address that guesses wrong 10 times in 10 minutes waits, and a button pressed from another web site (CSRF) is refused. Plain HTTP as well.
+- **The Wii U bridge** (`WiiU/vanilla-bridge`) asks for the token of the agent (`~/.aiplaysall-agent/token`) on every port. Without a token it listens only on the Pi itself.
+- **Downloads on the Pi:** the networks of RegiBot are checked against their SHA-256, scrcpy's server against its SHA-256, and `ai-edge-litert` has a fixed version.
 
 ## What Claude may do
 

@@ -173,6 +173,27 @@ public:
                 hello.left(60).toStdString() + "\")."
             );
         }
+        //  "... auth": the bridge asks for the token of the Pi's agent first
+        //  (the one AIPlaysAll has for the phone).
+        if (hello.split(' ', Qt::SkipEmptyParts).contains("auth")){
+            const QString token = mobile_token().trimmed();
+            if (token.isEmpty()){
+                throw UserSetupError(
+                    m_logger,
+                    "The bridge at " + where() + " asks for the token of the Raspberry Pi, and AIPlaysAll has none. Enter "
+                    "the token of the Pi in the setup (the Raspberry Pi page), the one in ~/.aiplaysall-agent/token on the Pi."
+                );
+            }
+            try{
+                command("AUTH " + token);
+            }catch (OperationFailedException&){
+                throw UserSetupError(
+                    m_logger,
+                    "The bridge at " + where() + " does not accept the token of AIPlaysAll. Enter the token of this Pi in the "
+                    "setup (the Raspberry Pi page): it is in ~/.aiplaysall-agent/token on the Pi."
+                );
+            }
+        }
     }
 
     //  Sends one command; the answer without "OK" in front. An answer ERR
@@ -649,7 +670,7 @@ public:
 
         make_connected(env, scope, bridge);
 
-        MobileVideo video(bridge_host(), BRIDGE_PICTURE_PORT, QString(), 10, GAMEPAD_WIDTH);
+        MobileVideo video(bridge_host(), BRIDGE_PICTURE_PORT, mobile_token().trimmed(), 10, GAMEPAD_WIDTH);
         video.start();
         QImage picture;
         const bool got = video.wait_newer(picture, 0, 15000);
@@ -901,7 +922,7 @@ public:
         bridge.open();
         make_connected(env, scope, bridge);
 
-        MobileVideo video(bridge_host(), BRIDGE_PICTURE_PORT, QString(), 10, GAMEPAD_WIDTH);
+        MobileVideo video(bridge_host(), BRIDGE_PICTURE_PORT, mobile_token().trimmed(), 10, GAMEPAD_WIDTH);
         video.start();
         try{
             QImage first;

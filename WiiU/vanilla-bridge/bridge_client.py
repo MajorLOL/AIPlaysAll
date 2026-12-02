@@ -9,15 +9,29 @@ Examples (run on any PC in the same network as the Pi):
   python bridge_client.py <pi-ip> tap 427 240        # touch the middle of the screen
   python bridge_client.py <pi-ip> record gamepad.h264 10   # 10 seconds of GamePad video
 
-Play the video live with: ffplay -f h264 tcp://<pi-ip>:51201
+The bridge asks for the token of the Pi's agent when the Pi has one: give it in the
+environment variable AIPLAYSALL_TOKEN (on the Pi itself it is read from
+~/.aiplaysall-agent/token).
 """
 
+import os
 import socket
 import sys
 import time
 
 CMD_PORT = 51200
 VIDEO_PORT = 51201
+
+
+def token():
+    t = os.environ.get("AIPLAYSALL_TOKEN", "").strip()
+    if t:
+        return t
+    try:
+        with open(os.path.expanduser("~/.aiplaysall-agent/token"), encoding="ascii") as f:
+            return f.readline().strip()
+    except OSError:
+        return ""
 
 
 class Bridge:
@@ -27,6 +41,10 @@ class Bridge:
         hello = self.file.readline().strip()
         if not hello.startswith("HELLO"):
             raise RuntimeError(f"unexpected greeting: {hello!r}")
+        if "auth" in hello.split():
+            reply = self.command("AUTH " + token())
+            if reply != "OK AUTH":
+                raise RuntimeError(f"the bridge refused the token (set AIPLAYSALL_TOKEN): {reply!r}")
 
     def command(self, line):
         """Send one command and return its OK/ERR reply. EVENT lines are printed."""
@@ -64,6 +82,9 @@ class Bridge:
 
 def record(host, path, seconds):
     with socket.create_connection((host, VIDEO_PORT), timeout=10) as s, open(path, "wb") as f:
+        t = token()
+        if t:
+            s.sendall(("AUTH " + t + "\n").encode("ascii"))
         end = time.time() + seconds
         total = 0
         while time.time() < end:
