@@ -31,6 +31,7 @@
 #include "ClaudePlays_KnownGames.h"
 #include "ClaudePlays_Sees.h"
 #include "ClaudePlays_Sees_Tests.h"
+#include "ClaudePlays_Takeover.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -138,6 +139,13 @@ public:
         console_traits_tests(failures);
         calibration_tests(failures);
         known_games_tests(failures);
+        //  The player takes the controller with the keyboard.
+        {
+            const std::string takeover = takeover_self_test();
+            if (!takeover.empty()){
+                failures += takeover + " ";
+            }
+        }
         //  The buttons a known game's notes name (the words in capitals)
         //  are those of its list's pad.
         for (GameId list : all_games()){

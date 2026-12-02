@@ -1,0 +1,5 @@
+{
+ "<b>Take over with the keyboard:</b><br>While Claude plays, the keys that work the controller (the keyboard on the video) take it from Claude at once: what Claude has running stops, and Claude waits until you give the controller back with the button below. Through the API that wait costs nothing. Give it back by itself after this many seconds without a key; 0: only with the button.": "<b>Tomar el control con el teclado:</b><br>Mientras Claude juega, las teclas que manejan el mando (el teclado del vídeo) se lo quitan a Claude al instante: lo que Claude esté haciendo se detiene, y Claude espera hasta que le devuelvas el mando con el botón de abajo. Con la API esa espera no cuesta nada. Devolverlo solo tras estos segundos sin pulsar ninguna tecla; 0: solo con el botón.",
+ "<b>The controller:</b><br>After you took over with the keyboard: let Claude go on.": "<b>El mando:</b><br>Después de tomar el control con el teclado: deja que Claude siga.",
+ "Give control back to Claude": "Devolver el control a Claude"
+}

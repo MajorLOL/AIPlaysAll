@@ -245,15 +245,22 @@ void ConsoleSystemSession::on_focus_out(){
     m_listeners.run_method(&Listener::on_input_status_change, status);
 }
 void ConsoleSystemSession::run_controller_input(ControllerInputState& state){
+    {
+        std::lock_guard<Mutex> lg(m_lock);
+        if (!m_focused){
+            m_logger.log("Controller Input Suppressed: Not in focus.", COLOR_RED);
+            return;
+        }
+        if (!m_lock_controllers_reason.empty() && !allow_commands_while_locked()){
+            m_logger.log("Controller Input Suppressed: " + m_lock_controllers_reason, COLOR_RED);
+            return;
+        }
+    }
+    //  Outside the lock, and before the input is sent: a listener may stop
+    //  what a program has running, which the input would otherwise wait for.
+    m_listeners.run_method(&Listener::on_controller_input, state);
+
     std::lock_guard<Mutex> lg(m_lock);
-    if (!m_focused){
-        m_logger.log("Controller Input Suppressed: Not in focus.", COLOR_RED);
-        return;
-    }
-    if (!m_lock_controllers_reason.empty() && !allow_commands_while_locked()){
-        m_logger.log("Controller Input Suppressed: " + m_lock_controllers_reason, COLOR_RED);
-        return;
-    }
 
 //    cout << "ConsoleSystemSession::run_controller_input()" << endl;
     for (ControllerEntry& controller : m_controllers){

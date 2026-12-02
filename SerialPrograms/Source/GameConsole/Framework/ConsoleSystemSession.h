@@ -52,6 +52,14 @@ public:
         virtual void on_input_status_change(const std::string& status){}
         virtual void on_lock_controllers(){}
         virtual void on_unlock_controllers(){}
+
+        //  The user's keyboard (or other controller input) is about to go to
+        //  this console's controllers. Called before it is sent, so that a
+        //  program can stop the commands it has running and the input gets
+        //  through at once (AIPlaysAll: AI Plays, the user takes over). Not
+        //  called for input that is suppressed (console not in focus, or
+        //  controllers locked). Runs on the UI thread: keep it quick.
+        virtual void on_controller_input(const ControllerInputState& state){}
     };
 
     void add_listener(Listener& listener){

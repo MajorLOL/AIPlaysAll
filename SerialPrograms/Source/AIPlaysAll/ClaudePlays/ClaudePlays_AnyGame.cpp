@@ -1340,6 +1340,21 @@ std::string AnyGame::screen(){
 }
 
 PlayResult AnyGame::run(const PlayCall& call){
+    PlayResult result;
+    const bool whole = m_console.interruptible([&]{
+        result = run_on_console(call);
+    });
+    if (!whole){
+        result = PlayResult();
+        result.is_error = true;
+        result.text =
+            "Stopped: the player took the controller while this ran, and what it held was let go. It may be "
+            "half done.";
+    }
+    return result;
+}
+
+PlayResult AnyGame::run_on_console(const PlayCall& call){
     const QJsonObject input =
         QJsonDocument::fromJson(QByteArray(call.input.data(), (qsizetype)call.input.size())).object();
 

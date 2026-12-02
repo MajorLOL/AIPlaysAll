@@ -36,6 +36,8 @@ class CancellableScope;
 namespace AIPlaysAll{
 namespace ClaudePlays{
 
+class Takeover;
+
 using Assistant::McpSession;
 using Assistant::PlayCall;
 using Assistant::PlayEvent;
@@ -78,6 +80,9 @@ public:
     virtual void count(uint64_t actions, const PlayUsage& usage) = 0;
     //  Cancelled when the program is stopped.
     virtual CancellableScope& scope() = 0;
+    //  The user can take the controller from Claude (ClaudePlays_Takeover.h):
+    //  then no action is run until it is given back. Null: not here.
+    virtual Takeover* takeover(){ return nullptr; }
 };
 
 

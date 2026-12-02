@@ -7,6 +7,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <functional>
 #include <string>
 #include <QImage>
 #include <QPainter>
@@ -30,6 +31,7 @@
 #include "Controllers/StandardHid/StandardHid_Keyboard.h"
 #include "ControllerInput/Keyboard/KeyboardHidButtons.h"
 #include "NintendoSwitch/NintendoSwitch_ConsoleHandle.h"
+#include "GameConsole/Framework/ConsoleSystemSession.h"
 #include "PokemonBDSP/Programs/PokemonBDSP_GameNavigation.h"
 #include "VideoGames/PokemonLA/Programs/PokemonLA_GameSave.h"
 #include "VideoGames/PokemonLZA/Programs/PokemonLZA_BasicNavigation.h"
@@ -44,6 +46,7 @@
 #include "ClaudePlays_Measure.h"
 #include "ClaudePlays_Program.h"
 #include "ClaudePlays_Sees.h"
+#include "ClaudePlays_Takeover.h"
 #include "AIPlaysAll/AIPlaysAll_Macro.h"
 #include "AIPlaysAll/AIPlaysAll_SplatoonPost.h"
 #include "AIPlaysAll/AIPlaysAll_AnimalCrossing.h"
@@ -86,7 +89,9 @@ GameProgram_Descriptor::GameProgram_Descriptor(GameId game)
             ? ProgramControllerClass::SpecializedController
             : ProgramControllerClass::StandardController_NoRestrictions,
         FeedbackType::REQUIRED,
-        AllowCommandsWhenRunning::DISABLE_COMMANDS,
+        //  The keyboard works the controller while Claude plays: the user
+        //  takes over with it (ClaudePlays_Takeover.h).
+        AllowCommandsWhenRunning::ENABLE_COMMANDS,
         {
             //  Multi-line OCR (the text on the screen).
             "PaddleOCRDetection",
@@ -192,12 +197,67 @@ std::string read_picture(const ImageViewRGB32& picture, Language language){
 }
 
 
+//  The context a console's commands go to: the session's, or while an
+//  action of Claude's runs, a child of it that the player stops by taking
+//  the controller (ClaudePlays_Takeover.h). Stopping it lets go of what it
+//  held, and frees the controller for the keyboard at once, even in the
+//  middle of a long hold.
+template <typename ContextType>
+class InterruptibleContext{
+public:
+    InterruptibleContext(ContextType& session, Takeover* takeover)
+        : m_session(session)
+        , m_now(&session)
+        , m_takeover(takeover)
+    {}
+
+    ContextType& now(){
+        return *m_now;
+    }
+
+    //  PlayConsole::interruptible().
+    bool run(const std::function<void()>& action){
+        if (m_takeover == nullptr){
+            action();
+            return true;
+        }
+        ContextType child(m_session, m_session.controller());
+        if (!m_takeover->start_action([&child]{ child.cancel_now(); })){
+            return false;
+        }
+        //  Before the child goes: the player's key must not stop it then.
+        struct Back{
+            InterruptibleContext& self;
+            ~Back(){
+                self.m_takeover->end_action();
+                self.m_now = &self.m_session;
+            }
+        } back{*this};
+        m_now = &child;
+        try{
+            action();
+            child.wait_for_all_requests();
+        }catch (OperationCancelledException&){
+            //  The program was stopped: as always.
+            m_session.throw_if_cancelled();
+            return false;
+        }
+        return true;
+    }
+
+private:
+    ContextType& m_session;
+    ContextType* m_now;
+    Takeover* const m_takeover;
+};
+
+
 //  The console with a Pro Controller.
 class ProConsole : public PlayConsole{
 public:
-    ProConsole(SingleSwitchProgramEnvironment& env, ProControllerContext& context, GameId game, Language language)
+    ProConsole(SingleSwitchProgramEnvironment& env, ProControllerContext& context, GameId game, Language language, Takeover* takeover)
         : m_env(env)
-        , m_context(context)
+        , m_context(context, takeover)
         , m_game(game)
         , m_language(language)
     {}
@@ -226,7 +286,7 @@ public:
             }
         }
         pbf_controller_state(
-            m_context, buttons, dpad_of(up, down, left, right),
+            m_context.now(), buttons, dpad_of(up, down, left, right),
             JoystickPosition(input.stick_x, input.stick_y),
             JoystickPosition(input.stick2_x, input.stick2_y),
             duration
@@ -235,14 +295,14 @@ public:
     virtual void mash(const std::string& name, std::chrono::milliseconds duration) override{
         Button button = BUTTON_NONE;
         if (button_of(name, button)){
-            pbf_mash_button(m_context, button, duration);
+            pbf_mash_button(m_context.now(), button, duration);
         }
     }
     virtual void wait(std::chrono::milliseconds duration) override{
-        pbf_wait(m_context, duration);
+        pbf_wait(m_context.now(), duration);
     }
     virtual bool screen(const std::function<void(const ImageViewRGB32&)>& use) override{
-        m_context.wait_for_all_requests();
+        m_context.now().wait_for_all_requests();
         VideoSnapshot snapshot = m_env.console.video().snapshot();
         if (!snapshot){
             return false;
@@ -263,19 +323,19 @@ public:
     }
     virtual PlayResult save_game() override{
         PlayResult result;
-        m_context.wait_for_all_requests();
+        m_context.now().wait_for_all_requests();
         try{
             switch (m_game){
             case GameId::SWORD_SHIELD:
-                PokemonSwSh::save_game(m_env.console, m_context);
+                PokemonSwSh::save_game(m_env.console, m_context.now());
                 result.text = "The game is saved.";
                 break;
             case GameId::BRILLIANT_DIAMOND_SHINING_PEARL:
-                PokemonBDSP::save_game(m_env.console, m_context);
+                PokemonBDSP::save_game(m_env.console, m_context.now());
                 result.text = "The routine opened the menu and saved the game.";
                 break;
             case GameId::LEGENDS_ARCEUS:
-                if (PokemonLA::save_game_from_overworld(m_env, m_env.console, m_context)){
+                if (PokemonLA::save_game_from_overworld(m_env, m_env.console, m_context.now())){
                     result.text = "The game is saved.";
                 }else{
                     result.is_error = true;
@@ -284,11 +344,11 @@ public:
                 }
                 break;
             case GameId::SCARLET_VIOLET:
-                PokemonSV::save_game_from_menu_or_overworld(m_env.program_info(), m_env.console, m_context, true);
+                PokemonSV::save_game_from_menu_or_overworld(m_env.program_info(), m_env.console, m_context.now(), true);
                 result.text = "The game is saved, and the player is back in the overworld.";
                 break;
             case GameId::LEGENDS_ZA:
-                if (PokemonLZA::save_game_to_menu(m_env.console, m_context)){
+                if (PokemonLZA::save_game_to_menu(m_env.console, m_context.now())){
                     result.text = "The game is saved. Its main menu is open: B closes it.";
                 }else{
                     result.is_error = true;
@@ -309,13 +369,17 @@ public:
                 "The program's routine gave up: " + one_line(e.message(), 300) +
                 " The game is as that left it: look before you go on.";
         }
-        m_context.wait_for_all_requests();
+        m_context.now().wait_for_all_requests();
         return result;
+    }
+
+    virtual bool interruptible(const std::function<void()>& action) override{
+        return m_context.run(action);
     }
 
 private:
     SingleSwitchProgramEnvironment& m_env;
-    ProControllerContext& m_context;
+    InterruptibleContext<ProControllerContext> m_context;
     const GameId m_game;
     const Language m_language;
 };
@@ -557,11 +621,11 @@ public:
     using StickOf = bool (*)(const std::string& name, double& x, double& y);
 
     WiredPadConsole(
-        SingleSwitchProgramEnvironment& env, ProControllerContext& context, Language language,
+        SingleSwitchProgramEnvironment& env, ProControllerContext& context, Language language, Takeover* takeover,
         const PadLayout& layout, ButtonOf button_of, StickOf stick_of = nullptr
     )
         : m_env(env)
-        , m_context(context)
+        , m_context(context, takeover)
         , m_language(language)
         , m_layout(layout)
         , m_button_of(button_of)
@@ -599,7 +663,7 @@ public:
             }
         }
         pbf_controller_state(
-            m_context, buttons, dpad_of(up, down, left, right),
+            m_context.now(), buttons, dpad_of(up, down, left, right),
             JoystickPosition(input.stick_x, input.stick_y),
             JoystickPosition(stick2_x, stick2_y),
             duration
@@ -610,21 +674,21 @@ public:
         double x = 0;
         double y = 0;
         if (m_button_of(name, button)){
-            pbf_mash_button(m_context, button, duration);
+            pbf_mash_button(m_context.now(), button, duration);
         }else if (m_stick_of != nullptr && m_stick_of(name, x, y)){
             //  A push of the stick and a let go, again and again.
             const std::chrono::milliseconds STEP(50);
             for (std::chrono::milliseconds done(0); done < duration; done += 2 * STEP){
-                pbf_controller_state(m_context, BUTTON_NONE, DPAD_NONE, JoystickPosition(0, 0), JoystickPosition(x, y), STEP);
-                pbf_controller_state(m_context, BUTTON_NONE, DPAD_NONE, JoystickPosition(0, 0), JoystickPosition(0, 0), STEP);
+                pbf_controller_state(m_context.now(), BUTTON_NONE, DPAD_NONE, JoystickPosition(0, 0), JoystickPosition(x, y), STEP);
+                pbf_controller_state(m_context.now(), BUTTON_NONE, DPAD_NONE, JoystickPosition(0, 0), JoystickPosition(0, 0), STEP);
             }
         }
     }
     virtual void wait(std::chrono::milliseconds duration) override{
-        pbf_wait(m_context, duration);
+        pbf_wait(m_context.now(), duration);
     }
     virtual bool screen(const std::function<void(const ImageViewRGB32&)>& use) override{
-        m_context.wait_for_all_requests();
+        m_context.now().wait_for_all_requests();
         VideoSnapshot snapshot = m_env.console.video().snapshot();
         if (!snapshot){
             return false;
@@ -637,9 +701,13 @@ public:
         return read_picture(picture, m_language);
     }
 
+    virtual bool interruptible(const std::function<void()>& action) override{
+        return m_context.run(action);
+    }
+
 private:
     SingleSwitchProgramEnvironment& m_env;
-    ProControllerContext& m_context;
+    InterruptibleContext<ProControllerContext> m_context;
     const Language m_language;
     const PadLayout& m_layout;
     const ButtonOf m_button_of;
@@ -650,9 +718,9 @@ private:
 //  The console with a single right Joy-Con. A direction is its stick.
 class JoyconConsole : public PlayConsole{
 public:
-    JoyconConsole(SingleSwitchProgramEnvironment& env, JoyconContext& context, Language language)
+    JoyconConsole(SingleSwitchProgramEnvironment& env, JoyconContext& context, Language language, Takeover* takeover)
         : m_env(env)
-        , m_context(context)
+        , m_context(context, takeover)
         , m_language(language)
     {}
 
@@ -667,19 +735,19 @@ public:
                 buttons |= button;
             }
         }
-        pbf_controller_state(m_context, buttons, JoystickPosition(input.stick_x, input.stick_y), duration);
+        pbf_controller_state(m_context.now(), buttons, JoystickPosition(input.stick_x, input.stick_y), duration);
     }
     virtual void mash(const std::string& name, std::chrono::milliseconds duration) override{
         Button button = BUTTON_NONE;
         if (button_of(name, button)){
-            pbf_mash_button(m_context, button, duration);
+            pbf_mash_button(m_context.now(), button, duration);
         }
     }
     virtual void wait(std::chrono::milliseconds duration) override{
-        pbf_wait(m_context, duration);
+        pbf_wait(m_context.now(), duration);
     }
     virtual bool screen(const std::function<void(const ImageViewRGB32&)>& use) override{
-        m_context.wait_for_all_requests();
+        m_context.now().wait_for_all_requests();
         VideoSnapshot snapshot = m_env.console.video().snapshot();
         if (!snapshot){
             return false;
@@ -692,9 +760,13 @@ public:
         return read_picture(picture, m_language);
     }
 
+    virtual bool interruptible(const std::function<void()>& action) override{
+        return m_context.run(action);
+    }
+
 private:
     SingleSwitchProgramEnvironment& m_env;
-    JoyconContext& m_context;
+    InterruptibleContext<JoyconContext> m_context;
     const Language m_language;
 };
 
@@ -736,9 +808,9 @@ bool iphone_keys_of(const std::string& name, std::vector<KeyboardKey>& keys){
 
 class KeyboardConsole : public PlayConsole{
 public:
-    KeyboardConsole(SingleSwitchProgramEnvironment& env, StandardHid::KeyboardContext& context, Language language)
+    KeyboardConsole(SingleSwitchProgramEnvironment& env, StandardHid::KeyboardContext& context, Language language, Takeover* takeover)
         : m_env(env)
-        , m_context(context)
+        , m_context(context, takeover)
         , m_language(language)
     {}
 
@@ -754,7 +826,7 @@ public:
             wait(duration);
             return;
         }
-        m_context->issue_keys(&m_context, duration, duration, std::chrono::milliseconds(0), keys);
+        m_context.now()->issue_keys(&m_context.now(), duration, duration, std::chrono::milliseconds(0), keys);
     }
     virtual void mash(const std::string& name, std::chrono::milliseconds duration) override{
         std::vector<KeyboardKey> keys;
@@ -764,14 +836,14 @@ public:
         //  A press and a let go, again and again.
         const std::chrono::milliseconds STEP(60);
         for (std::chrono::milliseconds done(0); done < duration; done += 2 * STEP){
-            m_context->issue_keys(&m_context, 2 * STEP, STEP, std::chrono::milliseconds(0), keys);
+            m_context.now()->issue_keys(&m_context.now(), 2 * STEP, STEP, std::chrono::milliseconds(0), keys);
         }
     }
     virtual void wait(std::chrono::milliseconds duration) override{
-        m_context->issue_nop(&m_context, duration);
+        m_context.now()->issue_nop(&m_context.now(), duration);
     }
     virtual bool screen(const std::function<void(const ImageViewRGB32&)>& use) override{
-        m_context.wait_for_all_requests();
+        m_context.now().wait_for_all_requests();
         VideoSnapshot snapshot = m_env.console.video().snapshot();
         if (!snapshot){
             return false;
@@ -784,9 +856,13 @@ public:
         return read_picture(picture, m_language);
     }
 
+    virtual bool interruptible(const std::function<void()>& action) override{
+        return m_context.run(action);
+    }
+
 private:
     SingleSwitchProgramEnvironment& m_env;
-    StandardHid::KeyboardContext& m_context;
+    InterruptibleContext<StandardHid::KeyboardContext> m_context;
     const Language m_language;
 };
 
@@ -796,12 +872,13 @@ class ProgramHost : public Host{
 public:
     ProgramHost(
         SingleSwitchProgramEnvironment& env, CancellableScope& scope,
-        GameProgram_Descriptor::Stats& stats, bool overlay
+        GameProgram_Descriptor::Stats& stats, bool overlay, Takeover* user_takeover
     )
         : m_env(env)
         , m_scope(scope)
         , m_stats(stats)
         , m_overlay(overlay)
+        , m_takeover(user_takeover)
     {}
 
     virtual void log(const std::string& text, Color color) override{
@@ -824,12 +901,16 @@ public:
     virtual CancellableScope& scope() override{
         return m_scope;
     }
+    virtual Takeover* takeover() override{
+        return m_takeover;
+    }
 
 private:
     SingleSwitchProgramEnvironment& m_env;
     CancellableScope& m_scope;
     GameProgram_Descriptor::Stats& m_stats;
     const bool m_overlay;
+    Takeover* const m_takeover;
     //  What the numbers under the video have already.
     uint64_t m_actions = 0;
     uint64_t m_requests = 0;
@@ -1054,6 +1135,18 @@ GameProgram::GameProgram(GameId game)
         LockMode::LOCK_WHILE_RUNNING,
         true
     )
+    , GIVE_BACK_SECONDS(
+        "<b>Take over with the keyboard:</b><br>While Claude plays, the keys that work the controller (the "
+        "keyboard on the video) take it from Claude at once: what Claude has running stops, and Claude waits "
+        "until you give the controller back with the button below. Through the API that wait costs nothing. "
+        "Give it back by itself after this many seconds without a key; 0: only with the button.",
+        LockMode::LOCK_WHILE_RUNNING,
+        0, 0, 3600
+    )
+    , GIVE_BACK(
+        "<b>The controller:</b><br>After you took over with the keyboard: let Claude go on.",
+        "Give control back to Claude"
+    )
     , MEASURE_TIMING(
         MEASURE_TIMING_LABEL,
         LockMode::LOCK_WHILE_RUNNING,
@@ -1099,11 +1192,26 @@ GameProgram::GameProgram(GameId game)
     PA_ADD_OPTION(ALLOW_SAVE);
     PA_ADD_OPTION(ALLOW_HOME);
     PA_ADD_OPTION(OVERLAY_NOTES);
+    PA_ADD_OPTION(GIVE_BACK_SECONDS);
+    PA_ADD_OPTION(GIVE_BACK);
     PA_ADD_OPTION(MEASURE_TIMING);
     PA_ADD_OPTION(STEADINESS_TEST);
     PA_ADD_OPTION(PRESS_MS);
     PA_ADD_OPTION(VIDEO_DELAY_MS);
     PA_ADD_OPTION(NOTIFICATIONS);
+
+    GIVE_BACK.add_listener(*this);
+}
+GameProgram::~GameProgram(){
+    GIVE_BACK.remove_listener(*this);
+}
+
+void GameProgram::on_press(ButtonCell& button){
+    (void)button;
+    std::lock_guard<std::mutex> lg(m_takeover_lock);
+    if (m_takeover != nullptr){
+        m_takeover->give_back();
+    }
 }
 
 
@@ -1208,9 +1316,52 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
     limits.max_cost = MAX_COST;
     const Model model = MODEL;
 
+    //  The user takes the controller with the keyboard: Claude waits.
+    Takeover takeover(GIVE_BACK_SECONDS);
+    struct KeyWatch : public GameConsole::ConsoleSystemSession::Listener{
+        SingleSwitchProgramEnvironment& env;
+        Takeover& takeover;
+        KeyWatch(SingleSwitchProgramEnvironment& e, Takeover& t)
+            : env(e)
+            , takeover(t)
+        {}
+        virtual void on_controller_input(const ControllerInputState& state) override{
+            if (takeover.user_input(state.is_neutral())){
+                env.log(
+                    "AI Plays: you took the controller with the keyboard. Claude waits until you click "
+                    "\"Give control back to Claude\".",
+                    COLOR_ORANGE
+                );
+            }
+        }
+    } key_watch(env, takeover);
+    //  While the session runs: the listener, and the button that gives the
+    //  controller back.
+    struct Watching{
+        GameProgram& program;
+        GameConsole::ConsoleSystemSession& session;
+        KeyWatch& watch;
+        Watching(GameProgram& p, GameConsole::ConsoleSystemSession& s, KeyWatch& w, Takeover& t)
+            : program(p)
+            , session(s)
+            , watch(w)
+        {
+            {
+                std::lock_guard<std::mutex> lg(program.m_takeover_lock);
+                program.m_takeover = &t;
+            }
+            session.add_listener(watch);
+        }
+        ~Watching(){
+            session.remove_listener(watch);
+            std::lock_guard<std::mutex> lg(program.m_takeover_lock);
+            program.m_takeover = nullptr;
+        }
+    } watching(*this, env.console.system_session(), key_watch, takeover);
+
     //  The session, on the game's controller.
     auto session = [&](PlayConsole& console, CancellableScope& controller){
-        ProgramHost host(env, controller, stats, OVERLAY_NOTES);
+        ProgramHost host(env, controller, stats, OVERLAY_NOTES, &takeover);
         AnyGameOptions session_options = options;
         if (measure_timing){
             host.show("Measuring the timing (DOWN and UP in the menu)...", COLOR_PURPLE);
@@ -1275,7 +1426,7 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
         if (!context->is_ready()){
             throw UserSetupError(context->logger(), "Controller is not ready.");
         }
-        KeyboardConsole console(env, context, text_language);
+        KeyboardConsole console(env, context, text_language, &takeover);
         session(console, context);
     }else if (
         profile.pad == PadKind::XBOX360_CONTROLLER || profile.pad == PadKind::PS4_CONTROLLER ||
@@ -1305,7 +1456,7 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
             throw UserSetupError(context->logger(), "Controller is not ready.");
         }
         WiredPadConsole console(
-            env, context, text_language, pad_layout(profile.pad),
+            env, context, text_language, &takeover, pad_layout(profile.pad),
             profile.pad == PadKind::PS4_CONTROLLER ? &ps4_button_of
             //  OGX-Mini passes the Switch pad on by the places of the buttons,
             //  as the PlayStation 3 takes it (B is CROSS: its mode is START and
@@ -1332,7 +1483,7 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
             throw UserSetupError(context->logger(), "Controller is not ready.");
         }
         WiredPadConsole console(
-            env, context, text_language,
+            env, context, text_language, &takeover,
             pad_layout(profile.pad), xbox ? &xbox_button_of : &ps3_button_of
         );
         session(console, context);
@@ -1355,7 +1506,7 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
         }
         const PadKind pad = profile.pad;
         WiredPadConsole console(
-            env, context, text_language, pad_layout(pad),
+            env, context, text_language, &takeover, pad_layout(pad),
             pad == PadKind::GAMECUBE_CONTROLLER ? &gamecube_button_of
             : pad == PadKind::N64_CONTROLLER ? &n64_button_of
             : pad == PadKind::DREAMCAST_CONTROLLER ? &dreamcast_button_of
@@ -1368,14 +1519,14 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
         if (!context->is_ready()){
             throw UserSetupError(context->logger(), "Controller is not ready.");
         }
-        JoyconConsole console(env, context, text_language);
+        JoyconConsole console(env, context, text_language, &takeover);
         session(console, context);
     }else{
         ProControllerContext context(scope, env.console.controller<ProController>());
         if (!context->is_ready()){
             throw UserSetupError(context->logger(), "Controller is not ready.");
         }
-        ProConsole console(env, context, selected, text_language);
+        ProConsole console(env, context, selected, text_language, &takeover);
         session(console, context);
     }
 }

@@ -156,6 +156,16 @@ public:
     virtual bool can_save() const{ return false; }
     //  Saves the game with it, and says what came of it.
     virtual PlayResult save_game(){ return PlayResult(); }
+
+    //  Runs "action" (presses, holds, waits, looks) so that the player can
+    //  stop it by taking the controller (ClaudePlays_Takeover.h). False
+    //  when it was stopped that way, or not started because the player has
+    //  the controller: what it held is let go then. A console without a
+    //  player who can take over just runs it.
+    virtual bool interruptible(const std::function<void()>& action){
+        action();
+        return true;
+    }
 };
 
 
@@ -238,6 +248,8 @@ private:
     //  The small picture of the screen, of the game's part of it; and with
     //  it the box looked for again.
     ScreenThumb look_at_screen();
+    //  run(), inside PlayConsole::interruptible().
+    PlayResult run_on_console(const PlayCall& call);
 };
 
 
