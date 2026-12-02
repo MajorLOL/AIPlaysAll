@@ -188,6 +188,7 @@ public:
             return;
         }
         load();
+        m_kept = options_text();
         //  The phone is already live in the panel next to the options.
         AIPlaysAll::hide_phone_views(*m_options);
         m_options->add_listener(*this);
@@ -209,7 +210,14 @@ public:
         return m_widget.data();
     }
     virtual bool changed() const override{
-        return m_changed;
+        if (m_changed){
+            return true;
+        }
+        //  A program's options are a BatchOption, which tells its listeners
+        //  nothing of the options in it: what they hold now is compared with
+        //  what was kept. (Build 128: "Start a new game" ticked here was
+        //  never kept, and the program started without it, three times.)
+        return m_options != nullptr && options_text() != m_kept;
     }
     virtual void save() override{
         m_changed = false;
@@ -235,9 +243,26 @@ public:
         }
         PERSISTENT_SETTINGS().panels[m_id] = JsonValue(std::move(merged));
         PERSISTENT_SETTINGS().write();
+        m_kept = options_text();
     }
 
 private:
+    //  The options as text, without the console.
+    std::string options_text() const{
+        const JsonValue now = m_panel.session->to_json();
+        const JsonObject* object = now.to_object();
+        if (object == nullptr){
+            return std::string();
+        }
+        JsonObject options;
+        for (const auto& item : *object){
+            if (item.first != CONSOLE_KEY){
+                options[item.first] = item.second.clone();
+            }
+        }
+        return JsonValue(std::move(options)).dump(0);
+    }
+
     void load(){
         JsonValue* node = PERSISTENT_SETTINGS().panels.get_value(m_id);
         const JsonObject* stored = node == nullptr ? nullptr : node->to_object();
@@ -266,6 +291,7 @@ private:
     ConfigOption* m_options = nullptr;
     QPointer<QWidget> m_widget;
     std::atomic<bool> m_changed{false};
+    std::string m_kept;
 };
 
 }
