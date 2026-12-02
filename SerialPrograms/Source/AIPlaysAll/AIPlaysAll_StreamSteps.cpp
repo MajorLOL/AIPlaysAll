@@ -444,11 +444,12 @@ QWidget* make_obs_steps(QWidget* parent, std::function<void(PanelTab)> show_tab)
         "In the same window of OBS: <b>Show Connect Info</b>, copy the <b>Server Password</b> and paste it here. "
         "It is kept encrypted for your Windows account."
     );
-    saving_field(cards.back(), page, "The password of OBS's WebSocket server", true, [](const QString& value){
-        QString error;
-        set_obs_password(value, error);
-        obs().reconnect();
-    });
+    {
+        QVBoxLayout* box = new QVBoxLayout();
+        box->setSpacing(6);
+        add_obs_password_box(page, box);
+        cards.back().add(box);
+    }
 
     cards.emplace_back(page, layout, 4, "Link your Twitch account in OBS",
         "In OBS: <b>Settings &gt; Stream</b>, Service <b>Twitch</b>, then <b>Connect Account</b> and log in to "
