@@ -3490,8 +3490,8 @@ QWidget* make_twitch_panel(QWidget* parent){
     QLabel* state = label(page, "ppAssistantTitle", QString());
     layout->addWidget(state);
     layout->addWidget(label(page, "ppCardText",
-        "Everything of the Twitch stream is here: a program with an auto play (the AutoStory of FireRed and "
-        "LeafGreen) uses it when its option \"Twitch stream\" is on. The chat is read while that program runs. "
+        "Everything of the Twitch stream is here: with \"Let the chat deviate\" on (tab Settings), a program "
+        "with an auto play (the AutoStory of FireRed and LeafGreen) reads the chat while it runs. "
         "OBS, the overlay and Start stream are in the panel OBS."
     ));
     QLabel* channel_link = label(page, "ppAssistantLink", QString(), true);

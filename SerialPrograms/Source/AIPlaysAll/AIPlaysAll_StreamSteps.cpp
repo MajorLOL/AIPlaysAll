@@ -178,8 +178,8 @@ std::vector<StepStatus> twitch_steps(){
         out[3].state = StepState::DONE;
     }
 
-    //  5. The program (optional: it is in the program's own options).
-    out[4].state = StepState::OPTIONAL_STEP;
+    //  5. The chat may deviate (optional).
+    out[4].state = settings.CHAT_DETOURS ? StepState::DONE : StepState::OPTIONAL_STEP;
     return out;
 }
 
@@ -525,10 +525,9 @@ QWidget* make_twitch_steps(QWidget* parent, std::function<void(PanelTab)> show_t
         "OBS sends the picture to Twitch: click the OBS logo in the top bar and follow its steps."
     );
 
-    cards.emplace_back(page, layout, 5, "Turn on \"Twitch stream\" in a program",
-        "A program with an auto play (the AutoStory of FireRed and LeafGreen) has the option <b>Twitch stream</b>. "
-        "While it runs with that option on, the chat votes on detours. The rest of the stream is set in the tab "
-        "Settings."
+    cards.emplace_back(page, layout, 5, "Turn on \"Let the chat deviate\"",
+        "In the tab Settings: with <b>Let the chat deviate</b> on, the chat votes on detours while a program with "
+        "an auto play runs (the AutoStory of FireRed and LeafGreen). The rest of the stream is set there too."
     );
     {
         QPushButton* settings = step_button(page, "Open the tab Settings");

@@ -459,6 +459,12 @@ TwitchStreamOption::TwitchStreamOption()
         "the game (the program, Claude, the chat, resetting, the HOME menu, releasing or trading, buying). "
         "Claude only gets the game's buttons, and may not save."
     )
+    , CHAT_DETOURS(
+        "<b>Let the chat deviate (experimental):</b><br>While a program with an auto play runs (the AutoStory "
+        "of FireRed and LeafGreen), the chat votes on detours. Off: the chat is not read.",
+        LockMode::LOCK_WHILE_RUNNING,
+        false
+    )
     , CHANNEL(
         false,
         "<b>Your Twitch channel:</b><br>The name of the channel, as in twitch.tv/<i>name</i>.",
@@ -574,6 +580,7 @@ TwitchStreamOption::TwitchStreamOption()
     )
 {
     PA_ADD_STATIC(TEXT);
+    PA_ADD_OPTION(CHAT_DETOURS);
     PA_ADD_OPTION(CHANNEL);
     PA_ADD_OPTION(ACCOUNT);
     PA_ADD_OPTION(ANSWER);
@@ -600,13 +607,6 @@ const char* const TWITCH_SETTINGS_FILE = "AIPlaysAll-Twitch.json";
 std::string twitch_settings_path(){
     return SETTINGS_PATH() + TWITCH_SETTINGS_FILE;
 }
-//  The file was there when the settings were read: nothing is taken from a
-//  program's own settings any more.
-bool& twitch_settings_from_file(){
-    static bool from_file = false;
-    return from_file;
-}
-
 }
 
 TwitchStreamOption& global_twitch_settings(){
@@ -614,7 +614,6 @@ TwitchStreamOption& global_twitch_settings(){
         TwitchStreamOption* option = new TwitchStreamOption();
         const QString path = QString::fromStdString(twitch_settings_path());
         if (QFileInfo::exists(path)){
-            twitch_settings_from_file() = true;
             try{
                 option->load_json(load_json_file(twitch_settings_path()));
             }catch (...){}
@@ -628,40 +627,9 @@ void save_global_twitch_settings(){
     try{
         QDir().mkpath(QString::fromStdString(SETTINGS_PATH()));
         global_twitch_settings().to_json().dump(twitch_settings_path());
-        twitch_settings_from_file() = true;
     }catch (...){}
 }
 
-
-TwitchStreamSwitch::TwitchStreamSwitch()
-    : GroupOption(
-        "Twitch stream: the chat may deviate (experimental)",
-        LockMode::LOCK_WHILE_RUNNING,
-        GroupOption::EnableMode::DEFAULT_DISABLED,
-        false,
-        false
-    )
-    , TEXT(
-        "The chat of your Twitch channel proposes detours with <b>!detour</b> and votes; Claude plays the "
-        "winner, then the program goes back to its path. Everything of the stream is set with the button "
-        "<b>Twitch</b> at the top of the window: the channel, the vote, the chaos coins, the token and the "
-        "overlay for OBS. <b>Start stream</b> there starts OBS's stream."
-    )
-{
-    PA_ADD_STATIC(TEXT);
-}
-
-void TwitchStreamSwitch::load_json(const JsonValue& json){
-    GroupOption::load_json(json);
-    //  The settings of before, in the program: taken once.
-    const JsonObject* obj = json.to_object();
-    TwitchStreamOption& global = global_twitch_settings();
-    if (obj == nullptr || obj->get_value("CHANNEL") == nullptr || twitch_settings_from_file()){
-        return;
-    }
-    global.load_json(json);
-    save_global_twitch_settings();
-}
 
 
 PollRules TwitchStreamOption::poll_rules() const{
