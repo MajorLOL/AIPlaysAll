@@ -36,6 +36,7 @@
 #include <QRandomGenerator>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QStyle>
 #include <QTimer>
 #include <QSslSocket>
 #include <QTabWidget>
@@ -2351,6 +2352,23 @@ int& twitch_result(){
     static int result = -1;
     return result;
 }
+//  What each test was done with (a hash of the password or the token): an
+//  outcome only counts while the same one is saved. (A test that passed as a
+//  guest says nothing about a token saved after it.)
+QByteArray& obs_tested_with(){
+    static QByteArray hash;
+    return hash;
+}
+QByteArray& twitch_tested_with(){
+    static QByteArray hash;
+    return hash;
+}
+QByteArray secret_hash(const QString& secret){
+    return QCryptographicHash::hash(secret.toUtf8(), QCryptographicHash::Sha256);
+}
+QByteArray current_twitch_hash(){
+    return secret_hash(QString::fromStdString(Twitch::twitch_token()).trimmed());
+}
 QString& last_service(){
     static QString service;
     return service;
@@ -2882,36 +2900,229 @@ void section(QWidget* page, QVBoxLayout* layout, const char* text){
     layout->addWidget(label(page, "ppCardTitle", text));
 }
 
-//  A password-like field with Save and Forget.
-QLineEdit* secret_row(
-    QWidget* page, QVBoxLayout* layout, const char* placeholder,
-    std::function<void(const QString&)> save, std::function<void()> forget
-){
+//  A saved secret (a password or a token), so that one can see that it is
+//  there: once saved, the field shows dots and "Saved", with Change, Test and
+//  Forget. Change empties the field to type a new one (Show shows what is
+//  typed); Save saves it, shows "Saved" again and tests it at once, and the
+//  outcome of the test stays under the field.
+struct SecretBox{
+    const char* placeholder = "";
+    std::function<bool()> saved;
+    //  Saves "value" (not empty). Returns an error (English), empty when saved.
+    std::function<QString(const QString& value)> save;
+    std::function<void()> forget;
+    //  The test of the tab Debug, and where it writes its steps (for the
+    //  reason when it fails).
+    std::function<void(std::function<void(bool ok)>)> test;
+    Twitch::DebugLog* log = nullptr;
+    //  The texts of the box (English): when saved, when not, and when the
+    //  test passed.
+    const char* saved_text = "";
+    const char* none_text = "";
+    const char* passed_text = "";
+    //  Optional: what the live connection says about the saved secret now
+    //  (empty: nothing). "problem" makes it red.
+    std::function<QString(bool& problem)> live;
+};
+
+//  The line that says why a test failed: the last "FAILED" line of its log.
+QString failed_reason(Twitch::DebugLog* log){
+    if (log == nullptr){
+        return QString();
+    }
+    const std::string head = "Test: FAILED: ";
+    const std::vector<Twitch::DebugLine> lines = log->lines();
+    for (auto it = lines.rbegin(); it != lines.rend(); ++it){
+        if (it->text.rfind(head, 0) == 0){
+            return QString::fromStdString(it->text.substr(head.size()));
+        }
+    }
+    return QString();
+}
+
+void secret_box(QWidget* page, QVBoxLayout* layout, SecretBox box){
+    //  The dots shown for a saved secret (never the secret itself).
+    const QString DOTS(12, QChar('x'));
+
     QLineEdit* field = new QLineEdit(page);
     field->setObjectName("ppAssistantField");
-    field->setPlaceholderText(tr_ui(placeholder));
     field->setEchoMode(QLineEdit::Password);
-    layout->addWidget(field);
+    QPushButton* show = button(page, "ppSecondary", "Show");
+    show->setCheckable(true);
+    QHBoxLayout* field_row = new QHBoxLayout();
+    field_row->setSpacing(8);
+    field_row->addWidget(field, 1);
+    field_row->addWidget(show);
+    layout->addLayout(field_row);
+
+    QLabel* state = label(page, "ppAssistantSmall", QString());
+    QLabel* result = label(page, "ppAssistantSmall", QString());
+    QLabel* result_problem = label(page, "ppAssistantProblem", QString());
+    layout->addWidget(state);
+    layout->addWidget(result);
+    layout->addWidget(result_problem);
+    result->setVisible(false);
+    result_problem->setVisible(false);
+
+    QPushButton* save_button = button(page, "ppPrimary", "Save");
+    QPushButton* cancel_button = button(page, "ppSecondary", "Cancel");
+    QPushButton* change_button = button(page, "ppSecondary", "Change");
+    QPushButton* test_button = button(page, "ppSecondary", "Test");
+    QPushButton* forget_button = button(page, "ppSecondary", "Forget");
     QHBoxLayout* row = new QHBoxLayout();
     row->setSpacing(8);
-    QPushButton* save_button = button(page, "ppSecondary", "Save");
-    QPushButton* forget_button = button(page, "ppSecondary", "Forget");
     row->addWidget(save_button);
+    row->addWidget(cancel_button);
+    row->addWidget(change_button);
+    row->addWidget(test_button);
     row->addWidget(forget_button);
     row->addStretch(1);
     layout->addLayout(row);
-    const auto save_now = [field, save]{
+
+    //  Typing a new one (or none is saved): the field is open.
+    std::shared_ptr<bool> editing = std::make_shared<bool>(false);
+    //  What was shown last, so that the timer only draws a change.
+    std::shared_ptr<int> shown = std::make_shared<int>(-1);
+    std::shared_ptr<bool> testing = std::make_shared<bool>(false);
+
+    const auto draw = [=]{
+        const bool is_saved = box.saved();
+        const bool open = *editing || !is_saved;
+        const int now = (open ? 1 : 0) + (is_saved ? 2 : 0) + (*editing ? 4 : 0);
+        if (*shown != now){
+            *shown = now;
+            field->setReadOnly(!open);
+            if (open){
+                if (field->text() == DOTS){
+                    field->clear();
+                }
+                field->setPlaceholderText(tr_ui(box.placeholder));
+            }else{
+                field->setText(DOTS);
+                field->setEchoMode(QLineEdit::Password);
+                show->setChecked(false);
+            }
+            show->setVisible(open);
+            save_button->setVisible(open);
+            cancel_button->setVisible(*editing && is_saved);
+            change_button->setVisible(!open);
+            forget_button->setVisible(!open);
+        }
+        test_button->setVisible(!open || !is_saved);
+        test_button->setEnabled(!*testing);
+        test_button->setText(*testing ? tr_ui("Testing...") : tr_ui("Test"));
+
+        QString text = is_saved
+            ? QString(QChar(0x2713)) + " " + tr_ui(box.saved_text)
+            : tr_ui(box.none_text);
+        bool problem = false;
+        if (box.live && is_saved && !*testing){
+            const QString live = box.live(problem);
+            if (!live.isEmpty()){
+                text += "\n" + live;
+            }
+        }
+        if (state->text() != text){
+            state->setText(text);
+        }
+        const QString style = problem ? "ppAssistantProblem" : "ppAssistantSmall";
+        if (state->objectName() != style){
+            state->setObjectName(style);
+            state->style()->unpolish(state);
+            state->style()->polish(state);
+        }
+    };
+
+    const auto show_result = [=](bool ok, const QString& text){
+        result->setText(text);
+        result_problem->setText(text);
+        result->setVisible(ok && !text.isEmpty());
+        result_problem->setVisible(!ok && !text.isEmpty());
+    };
+
+    const auto run_test = [=]{
+        if (!box.test || *testing){
+            return;
+        }
+        *testing = true;
+        show_result(true, tr_ui("Testing..."));
+        draw();
+        QPointer<QLabel> alive(state);
+        Twitch::DebugLog* log = box.log;
+        const char* passed_text = box.passed_text;
+        const std::function<bool()> saved_now = box.saved;
+        box.test([=](bool ok){
+            *testing = false;
+            if (!alive){
+                return;
+            }
+            if (ok){
+                const QString passed = saved_now() ? tr_ui(passed_text) : tr_ui("Tested: the connection works.");
+                show_result(true, QString(QChar(0x2713)) + " " + passed);
+            }else{
+                QString reason = failed_reason(log);
+                if (reason.isEmpty()){
+                    reason = tr_ui("the tab Debug shows at which step.");
+                }
+                show_result(false, QString(QChar(0x2717)) + " " + tr_ui("The test failed: %1").arg(reason));
+            }
+            draw();
+        });
+    };
+
+    const auto save_now = [=]{
         const QString value = field->text().trimmed();
-        if (value.isEmpty()){
+        if (value.isEmpty() || value == DOTS || field->isReadOnly()){
+            return;
+        }
+        const QString error = box.save(value);
+        if (!error.isEmpty()){
+            show_result(false, error);
             return;
         }
         field->clear();
-        save(value);
+        *editing = false;
+        show_result(true, QString());
+        draw();
+        run_test();
     };
+
     QObject::connect(save_button, &QPushButton::clicked, field, [save_now](bool){ save_now(); });
     QObject::connect(field, &QLineEdit::returnPressed, field, save_now);
-    QObject::connect(forget_button, &QPushButton::clicked, field, [forget](bool){ forget(); });
-    return field;
+    QObject::connect(show, &QPushButton::toggled, field, [field](bool on){
+        field->setEchoMode(on ? QLineEdit::Normal : QLineEdit::Password);
+    });
+    QObject::connect(change_button, &QPushButton::clicked, field, [=](bool){
+        *editing = true;
+        field->clear();
+        show_result(true, QString());
+        draw();
+        field->setFocus();
+    });
+    QObject::connect(cancel_button, &QPushButton::clicked, field, [=](bool){
+        *editing = false;
+        field->clear();
+        draw();
+    });
+    QObject::connect(test_button, &QPushButton::clicked, field, [run_test](bool){ run_test(); });
+    QObject::connect(forget_button, &QPushButton::clicked, field, [=](bool){
+        box.forget();
+        *editing = false;
+        field->clear();
+        show_result(true, QString());
+        draw();
+    });
+
+    draw();
+    //  Saved in the other tab, or the connection changed: drawn again.
+    QTimer* timer = new QTimer(field);
+    timer->setInterval(1000);
+    QObject::connect(timer, &QTimer::timeout, field, draw);
+    timer->start();
+    on_language_changed(field, [shown, draw]{
+        *shown = -1;
+        draw();
+    });
 }
 
 QString overlay_url(){
@@ -3195,8 +3406,10 @@ QWidget* with_tabs(
 void run_obs_test(std::function<void(bool ok)> done){
     //  (What the tab Settings has now, also when it was not put away yet.)
     save_obs_settings();
-    (new ObsTest([done](bool passed){
+    const QByteArray tested = secret_hash(obs_password());
+    (new ObsTest([done, tested](bool passed){
         obs_result() = passed ? 1 : 0;
+        obs_tested_with() = tested;
         if (done){
             done(passed);
         }
@@ -3204,21 +3417,91 @@ void run_obs_test(std::function<void(bool ok)> done){
 }
 void run_twitch_test(std::function<void(bool ok)> done){
     Twitch::save_global_twitch_settings();
-    (new TwitchTest([done](bool passed){
+    const QByteArray tested = current_twitch_hash();
+    (new TwitchTest([done, tested](bool passed){
         twitch_result() = passed ? 1 : 0;
+        twitch_tested_with() = tested;
         if (done){
             done(passed);
         }
     }))->start();
 }
 int last_obs_test(){
-    return obs_result();
+    return obs_tested_with() == secret_hash(obs_password()) ? obs_result() : -1;
 }
 int last_twitch_test(){
-    return twitch_result();
+    return twitch_tested_with() == current_twitch_hash() ? twitch_result() : -1;
 }
 QString last_obs_service(){
     return last_service();
+}
+
+
+void add_obs_password_box(QWidget* parent, QVBoxLayout* layout){
+    SecretBox box;
+    box.placeholder = "The password (OBS: Tools > WebSocket Server Settings > Show Connect Info)";
+    box.saved = []{ return !obs_password().isEmpty(); };
+    box.save = [](const QString& value){
+        QString error;
+        set_obs_password(value, error);
+        obs().reconnect();
+        return error;
+    };
+    box.forget = []{
+        QString error;
+        set_obs_password(QString(), error);
+        obs().reconnect();
+    };
+    box.test = run_obs_test;
+    box.log = &Twitch::obs_debug();
+    box.saved_text = "A password is saved, encrypted for your Windows account.";
+    box.none_text = "No password is saved. (OBS asks for one unless \"Enable Authentication\" is off.)";
+    box.passed_text = "Tested: OBS accepted the password.";
+    box.live = [](bool& problem){
+        const State state = obs().status().state;
+        if (state == State::WRONG_PASSWORD){
+            problem = true;
+            return tr_ui("OBS says this password is wrong. Copy it again in OBS (Show Connect Info) and press Change.");
+        }
+        if (obs().connected()){
+            return tr_ui("OBS is connected with it.");
+        }
+        return QString();
+    };
+    secret_box(parent, layout, std::move(box));
+}
+
+
+void add_twitch_token_box(QWidget* parent, QVBoxLayout* layout){
+    SecretBox box;
+    box.placeholder = "A Twitch token (oauth:...)";
+    box.saved = []{ return !Twitch::twitch_token().empty(); };
+    box.save = [](const QString& value){
+        std::string error;
+        Twitch::set_twitch_token(value.toStdString(), error);
+        return QString::fromStdString(error);
+    };
+    box.forget = []{
+        std::string error;
+        Twitch::set_twitch_token(std::string(), error);
+    };
+    box.test = run_twitch_test;
+    box.log = &Twitch::twitch_debug();
+    box.saved_text = "A token is saved, encrypted for your Windows account.";
+    box.none_text = "No token is saved: the chat is only read.";
+    box.passed_text = "Tested: Twitch's chat works with this token.";
+    box.live = [](bool& problem){
+        switch (last_twitch_test()){
+        case 1:
+            return tr_ui("Tested: Twitch's chat works with this token.");
+        case 0:
+            problem = true;
+            return tr_ui("The test failed with this token: Twitch does not accept it. Make sure you pasted the token itself (not the Client ID or the Client Secret), and press Change.");
+        default:
+            return tr_ui("Not tested yet: press Test.");
+        }
+    };
+    secret_box(parent, layout, std::move(box));
 }
 
 
@@ -3352,23 +3635,7 @@ QWidget* make_obs_panel(QWidget* parent){
 
     //  The password.
     section(page, layout, "Password of OBS's WebSocket server");
-    QLabel* password_state = label(page, "ppAssistantSmall", QString());
-    layout->addWidget(password_state);
-    secret_row(page, layout, "The password (OBS: Tools > WebSocket Server Settings > Show Connect Info)",
-        [password_state](const QString& value){
-            QString error;
-            set_obs_password(value, error);
-            if (!error.isEmpty()){
-                password_state->setText(error);
-            }
-            obs().reconnect();
-        },
-        []{
-            QString error;
-            set_obs_password(QString(), error);
-            obs().reconnect();
-        }
-    );
+    add_obs_password_box(page, layout);
 
     //  The overlay.
     section(page, layout, "The overlay of the Twitch stream");
@@ -3519,7 +3786,7 @@ QWidget* make_obs_panel(QWidget* parent){
         });
     });
 
-    const auto refresh = [state, details, problem, start, open, password_state, address, phone_address, phone_state]{
+    const auto refresh = [state, details, problem, start, open, address, phone_address, phone_state]{
         const Status& s = obs().status();
         QString head = state_text(s.state);
         if (s.state == State::LIVE || s.state == State::RECONNECTING){
@@ -3554,9 +3821,6 @@ QWidget* make_obs_panel(QWidget* parent){
         start->setText(live ? tr_ui("Stop stream") : tr_ui("Start stream"));
         start->setEnabled(s.state != State::STOPPING && s.state != State::OFF);
         open->setVisible(!obs().connected());
-        password_state->setText(obs_password().isEmpty()
-            ? tr_ui("No password is saved. (OBS asks for one unless \"Enable Authentication\" is off.)")
-            : tr_ui("A password is saved, encrypted for your Windows account."));
         address->setText(overlay_url());
         const QString phone = phone_url();
         phone_address->setText(phone.isEmpty() ? tr_ui("OBS is on another computer, and this computer has no address in its network (or no phone is set up).") : phone);
@@ -3614,32 +3878,6 @@ QWidget* make_twitch_panel(QWidget* parent){
     channel_link->setOpenExternalLinks(true);
     layout->addWidget(channel_link);
 
-    //  The token.
-    section(page, layout, "The token of the account that answers");
-    layout->addWidget(label(page, "ppCardText",
-        "The chat is read without a token too; to answer in the chat, the program needs a token of the account "
-        "that answers, with the scopes chat:read and chat:edit. It is kept like the keys of the panel Claude, "
-        "never in the settings or the log."
-    ));
-    QLabel* token_state = label(page, "ppAssistantSmall", QString());
-    layout->addWidget(token_state);
-    secret_row(page, layout, "A Twitch token (oauth:...)",
-        [token_state](const QString& value){
-            std::string error;
-            Twitch::set_twitch_token(value.toStdString(), error);
-            if (!error.empty()){
-                token_state->setText(QString::fromStdString(error));
-            }
-        },
-        []{
-            std::string error;
-            Twitch::set_twitch_token(std::string(), error);
-        }
-    );
-    QLabel* help = label(page, "ppAssistantLink", QString(), true);
-    help->setOpenExternalLinks(true);
-    layout->addWidget(help);
-
     //  The settings.
     section(page, layout, "Settings");
     ConfigWidget* options = ConfigWidget::make_from_option(Twitch::global_twitch_settings(), page);
@@ -3650,7 +3888,7 @@ QWidget* make_twitch_panel(QWidget* parent){
         Twitch::save_global_twitch_settings();
     });
 
-    const auto refresh = [state, channel_link, token_state, help]{
+    const auto refresh = [state, channel_link]{
         const QString channel = QString::fromStdString((std::string)Twitch::global_twitch_settings().CHANNEL).trimmed().toLower();
         state->setText(channel.isEmpty() ? tr_ui("No channel set yet") : tr_ui("Channel: %1").arg(channel));
         channel_link->setVisible(!channel.isEmpty());
@@ -3663,10 +3901,6 @@ QWidget* make_twitch_panel(QWidget* parent){
                 channel_link->setText(text);
             }
         }
-        token_state->setText(Twitch::twitch_token().empty()
-            ? tr_ui("No token is saved: the chat is only read.")
-            : tr_ui("A token is saved, encrypted for your Windows account."));
-        help->setText("<a href=\"" + QString::fromLatin1(Twitch::TWITCH_TOKEN_HELP_URL) + "\">" + tr_ui("How to get a Twitch token").toHtmlEscaped() + "</a>");
     };
     refresh();
     QTimer* timer = new QTimer(page);
