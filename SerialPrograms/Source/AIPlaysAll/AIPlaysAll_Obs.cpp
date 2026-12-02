@@ -17,6 +17,7 @@
 #include <QDateTime>
 #include <QDesktopServices>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QFontDatabase>
 #include <QHostAddress>
@@ -280,6 +281,98 @@ QString obs_password(){
 bool set_obs_password(const QString& password, QString& error){
     Assistant::SecretStore store = make_password_store();
     return store.set(Assistant::Secret::OBS_PASSWORD, password.trimmed(), error);
+}
+
+bool obs_is_on_this_computer(){
+    const QString host = QString::fromStdString((std::string)obs_settings().HOST).trimmed().toLower();
+    return host.isEmpty() || host == "127.0.0.1" || host == "localhost" || host == "::1";
+}
+
+//  obs-websocket 5 keeps its settings in plugin_config/obs-websocket/config.json
+//  of OBS's folder (since 5.1); before that in the section [OBSWebSocket] of
+//  global.ini. OBS's folder is %APPDATA%\obs-studio (~/.config/obs-studio
+//  elsewhere); a portable OBS keeps it next to obs64.exe (config/obs-studio).
+ObsLocalConfig local_obs_config(){
+    ObsLocalConfig out;
+    QStringList folders;
+    const QString appdata = qEnvironmentVariable("APPDATA");
+    if (!appdata.isEmpty()){
+        folders << appdata + "/obs-studio";
+    }
+    folders << QDir::homePath() + "/.config/obs-studio";
+    const QString exe = QString::fromStdString((std::string)obs_settings().OBS_PATH);
+    if (!exe.isEmpty()){
+        //  ...\obs-studio\bin\64bit\obs64.exe -> ...\obs-studio\config\obs-studio
+        folders << QFileInfo(exe).absoluteDir().absoluteFilePath("../../config/obs-studio");
+    }
+    for (const QString& folder : folders){
+        QFile json(folder + "/plugin_config/obs-websocket/config.json");
+        if (json.open(QIODevice::ReadOnly)){
+            const QJsonObject o = QJsonDocument::fromJson(json.readAll()).object();
+            if (!o.isEmpty()){
+                out.found = true;
+                out.file = QDir::toNativeSeparators(json.fileName());
+                out.enabled = o.value("server_enabled").toBool(false);
+                out.auth = o.value("auth_required").toBool(true);
+                out.port = (uint16_t)o.value("server_port").toInt(0);
+                out.password = o.value("server_password").toString();
+                return out;
+            }
+        }
+        //  The older place: an .ini file, read by hand (QSettings would
+        //  need QtCore's ini support to be the same as OBS's).
+        QFile ini(folder + "/global.ini");
+        if (!ini.open(QIODevice::ReadOnly | QIODevice::Text)){
+            continue;
+        }
+        bool inside = false;
+        bool any = false;
+        while (!ini.atEnd()){
+            const QString line = QString::fromUtf8(ini.readLine()).trimmed();
+            if (line.startsWith('[')){
+                inside = line.compare("[OBSWebSocket]", Qt::CaseInsensitive) == 0;
+                continue;
+            }
+            const qsizetype eq = line.indexOf('=');
+            if (!inside || eq <= 0){
+                continue;
+            }
+            const QString key = line.left(eq).trimmed();
+            const QString value = line.mid(eq + 1).trimmed();
+            any = true;
+            if (key == "ServerEnabled"){
+                out.enabled = value == "true";
+            }else if (key == "AuthRequired"){
+                out.auth = value == "true";
+            }else if (key == "ServerPort"){
+                out.port = (uint16_t)value.toUInt();
+            }else if (key == "ServerPassword"){
+                out.password = value;
+            }
+        }
+        if (any){
+            out.found = true;
+            out.file = QDir::toNativeSeparators(ini.fileName());
+            return out;
+        }
+    }
+    return out;
+}
+
+QString password_for_obs(bool& taken){
+    taken = false;
+    const QString saved = obs_password();
+    if (!obs_is_on_this_computer()){
+        return saved;
+    }
+    const ObsLocalConfig local = local_obs_config();
+    if (!local.found || !local.auth || local.password.isEmpty() || local.password == saved){
+        return saved;
+    }
+    QString error;
+    set_obs_password(local.password, error);
+    taken = true;
+    return local.password;
 }
 
 
@@ -822,7 +915,11 @@ void Connection::on_message(const QJsonObject& message){
         identify["rpcVersion"] = 1;
         identify["eventSubscriptions"] = SUBSCRIBE_OUTPUTS;
         if (d.contains("authentication")){
-            const QString password = obs_password();
+            bool taken = false;
+            const QString password = password_for_obs(taken);
+            if (taken){
+                note(tr_ui("The password was taken from the settings of OBS on this computer, and saved."), false);
+            }
             if (password.isEmpty()){
                 note(tr_ui("OBS asks for a password, and none is saved. In OBS: Tools > WebSocket Server Settings > Show Connect Info, copy the password and save it in the tab Settings (or turn \"Enable Authentication\" off there)."), true);
                 drop(State::NO_PASSWORD);
@@ -2367,7 +2464,7 @@ QByteArray secret_hash(const QString& secret){
     return QCryptographicHash::hash(secret.toUtf8(), QCryptographicHash::Sha256);
 }
 QByteArray current_twitch_hash(){
-    return secret_hash(QString::fromStdString(Twitch::twitch_token()).trimmed());
+    return secret_hash(QString::fromStdString(Twitch::twitch_token_identity()));
 }
 QString& last_service(){
     static QString service;
@@ -2498,7 +2595,11 @@ private:
             identify["rpcVersion"] = 1;
             identify["eventSubscriptions"] = 0;
             if (d.contains("authentication")){
-                const QString password = obs_password();
+                bool taken = false;
+                const QString password = password_for_obs(taken);
+                if (taken){
+                    info(tr_ui("The password was taken from the settings of OBS on this computer, and saved."));
+                }
                 if (password.isEmpty()){
                     fail(tr_ui("OBS asks for a password, and none is saved. In OBS: Tools > WebSocket Server Settings > Show Connect Info, copy the password and save it in the tab Settings (or turn \"Enable Authentication\" off there)."));
                     return;
@@ -2923,6 +3024,12 @@ struct SecretBox{
     //  Optional: what the live connection says about the saved secret now
     //  (empty: nothing). "problem" makes it red.
     std::function<QString(bool& problem)> live;
+    //  Optional: a button that gets the secret by itself (OBS: from its own
+    //  settings on this computer). "fetch" returns it, or empty when it
+    //  cannot; "can_fetch" says whether to show the button now.
+    const char* fetch_text = "";
+    std::function<bool()> can_fetch;
+    std::function<QString()> fetch;
 };
 
 //  The line that says why a test failed: the last "FAILED" line of its log.
@@ -2969,8 +3076,11 @@ void secret_box(QWidget* page, QVBoxLayout* layout, SecretBox box){
     QPushButton* change_button = button(page, "ppSecondary", "Change");
     QPushButton* test_button = button(page, "ppSecondary", "Test");
     QPushButton* forget_button = button(page, "ppSecondary", "Forget");
+    QPushButton* fetch_button = button(page, "ppPrimary", box.fetch_text);
+    fetch_button->setVisible(false);
     QHBoxLayout* row = new QHBoxLayout();
     row->setSpacing(8);
+    row->addWidget(fetch_button);
     row->addWidget(save_button);
     row->addWidget(cancel_button);
     row->addWidget(change_button);
@@ -3009,6 +3119,7 @@ void secret_box(QWidget* page, QVBoxLayout* layout, SecretBox box){
             forget_button->setVisible(!open);
         }
         test_button->setVisible(!open || !is_saved);
+        fetch_button->setVisible(box.fetch && box.can_fetch && box.can_fetch());
         test_button->setEnabled(!*testing);
         test_button->setText(*testing ? tr_ui("Testing...") : tr_ui("Test"));
 
@@ -3105,6 +3216,26 @@ void secret_box(QWidget* page, QVBoxLayout* layout, SecretBox box){
         draw();
     });
     QObject::connect(test_button, &QPushButton::clicked, field, [run_test](bool){ run_test(); });
+    QObject::connect(fetch_button, &QPushButton::clicked, field, [=](bool){
+        if (!box.fetch){
+            return;
+        }
+        const QString value = box.fetch();
+        if (value.isEmpty()){
+            show_result(false, QString(QChar(0x2717)) + " " + tr_ui("It could not be found: type it in by hand."));
+            return;
+        }
+        const QString error = box.save(value);
+        if (!error.isEmpty()){
+            show_result(false, error);
+            return;
+        }
+        field->clear();
+        *editing = false;
+        show_result(true, QString());
+        draw();
+        run_test();
+    });
     QObject::connect(forget_button, &QPushButton::clicked, field, [=](bool){
         box.forget();
         *editing = false;
@@ -3417,6 +3548,13 @@ void run_obs_test(std::function<void(bool ok)> done){
 }
 void run_twitch_test(std::function<void(bool ok)> done){
     Twitch::save_global_twitch_settings();
+    {
+        //  A token of "Log in with Twitch" that (nearly) expired is renewed first.
+        std::string error;
+        if (!Twitch::refresh_twitch_token(false, error)){
+            Twitch::twitch_debug().add("Test: " + error, true);
+        }
+    }
     const QByteArray tested = current_twitch_hash();
     (new TwitchTest([done, tested](bool passed){
         twitch_result() = passed ? 1 : 0;
@@ -3457,6 +3595,18 @@ void add_obs_password_box(QWidget* parent, QVBoxLayout* layout){
     box.saved_text = "A password is saved, encrypted for your Windows account.";
     box.none_text = "No password is saved. (OBS asks for one unless \"Enable Authentication\" is off.)";
     box.passed_text = "Tested: OBS accepted the password.";
+    box.fetch_text = "Take it from OBS";
+    box.can_fetch = []{
+        if (!obs_is_on_this_computer()){
+            return false;
+        }
+        const ObsLocalConfig local = local_obs_config();
+        return local.found && local.auth && !local.password.isEmpty() && local.password != obs_password();
+    };
+    box.fetch = []{
+        const ObsLocalConfig local = local_obs_config();
+        return local.found && local.auth ? local.password : QString();
+    };
     box.live = [](bool& problem){
         const State state = obs().status().state;
         if (state == State::WRONG_PASSWORD){

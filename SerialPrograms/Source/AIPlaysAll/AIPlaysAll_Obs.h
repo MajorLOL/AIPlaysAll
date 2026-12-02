@@ -128,6 +128,24 @@ void save_obs_settings();
 QString obs_password();
 //  Saves it (empty: forgets it). False if the file could not be written.
 bool set_obs_password(const QString& password, QString& error);
+
+//  The settings of obs-websocket of the OBS on this computer, read from its
+//  files, so that the password need not be copied.
+struct ObsLocalConfig{
+    bool found = false;     //  a settings file was read
+    bool enabled = false;   //  "Enable WebSocket server"
+    bool auth = true;       //  "Enable Authentication"
+    uint16_t port = 0;
+    QString password;
+    QString file;           //  the file that was read
+};
+ObsLocalConfig local_obs_config();
+//  The tab Settings says OBS is on this computer (127.0.0.1, localhost).
+bool obs_is_on_this_computer();
+//  The password to log in with: when OBS is on this computer and its own
+//  settings have another password than the saved one, that one is saved and
+//  used ("taken" true). Otherwise the saved one.
+QString password_for_obs(bool& taken);
 //  The password as the panel shows it (in "layout"): dots and "Saved" once one
 //  is saved, with Change, Test and Forget; Save tests it at once and says
 //  whether OBS accepted it. The tab Steps and the tab Settings both use it.
