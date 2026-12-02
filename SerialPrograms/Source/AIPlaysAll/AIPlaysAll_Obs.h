@@ -164,6 +164,10 @@ struct Status{
     //  answer: the top bar keeps saying "Start stream" instead of flipping to
     //  "Connecting to OBS..." and back while OBS is closed.
     bool quiet_retry = false;
+    //  The game through AIPlaysAll ("AIPlaysAll game", AIPlaysAll_CardFeed) in
+    //  the scene that is shown: 1 shown, 0 hidden, -1 not there (or not
+    //  connected). The OBS logo of the top bar switches it (switch_game()).
+    int game_shown = -1;
 };
 
 //  "Live", "Starting...", for the top bar and the panel (translated).
@@ -217,6 +221,12 @@ public:
     //  Opens OBS (the path of the panel). False: it is not there.
     bool open_obs();
 
+    //  The OBS logo of the top bar: shows or hides the game through AIPlaysAll
+    //  in the scene that is shown (status().game_shown), and has OBS load its
+    //  page again when it is shown. False: not connected, or the scene has no
+    //  "AIPlaysAll game" (Prepare everything puts it there): the panel opens.
+    bool switch_game();
+
 private:
     //  The scene item "id" of "scene" as big as the canvas, in the middle.
     void fit_to_canvas(const QString& scene, int id, const QSize& canvas);
@@ -237,6 +247,13 @@ private:
     //  A request and what to do with its answer.
     void ask(const QString& type, const QJsonObject& data, std::function<void(bool ok, const QString& comment, const QJsonObject& data)> then);
     void poll();
+    //  Whether the scene that is shown has the game, and whether it is shown.
+    void poll_game();
+    //  Whether the page of the card answers (in this process or another
+    //  installation): OBS loads it again when it comes, since a Browser source
+    //  that found nobody stays black.
+    void probe_card_feed();
+    void refresh_game();
     void set_state(State state);
     void drop(State state);
     //  OBS took too long at a step of the login: says which, and drops.
@@ -291,6 +308,16 @@ private:
     //  For kbps.
     int64_t m_last_bytes = -1;
     int64_t m_last_bytes_ms = 0;
+    //  The scene and the item of "AIPlaysAll game" there (game_shown).
+    QString m_game_scene;
+    int m_game_item = -1;
+    bool m_game_asked = false;
+    //  When the logo switched it last (ms since epoch).
+    int64_t m_game_switched_ms = 0;
+    //  The page of the card: -1 not known yet, 0 nobody answers, 1 it answers.
+    QTcpSocket m_probe;
+    int m_feed_up = -1;
+    int64_t m_probe_ms = 0;
     //  What waits for an answer, by its id.
     std::map<QString, std::function<void(bool ok, const QString& comment, const QJsonObject& data)>> m_waiting;
 };

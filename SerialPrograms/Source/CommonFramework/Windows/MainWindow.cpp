@@ -47,12 +47,14 @@
 #include "CommonFramework/ImageTypes/ImageRGB32_Qt.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "CommonFramework/Windows/DpiScaler.h"
+#include "Common/Cpp/Color.h"
 #include "AIPlaysAll/AIPlaysAll_About.h"
 #include "AIPlaysAll/AIPlaysAll_Watch.h"
 #include "AIPlaysAll/AIPlaysAll_ButtonMap.h"
 #include "AIPlaysAll/AIPlaysAll_ConsoleGuide.h"
 #include "AIPlaysAll/AIPlaysAll_Discord.h"
 #include "AIPlaysAll/AIPlaysAll_Obs.h"
+#include "AIPlaysAll/AIPlaysAll_TwitchStream.h"
 #include "AIPlaysAll/AIPlaysAll_Embed.h"
 #include "AIPlaysAll/AIPlaysAll_Home.h"
 #include "AIPlaysAll/AIPlaysAll_Instances.h"
@@ -1095,6 +1097,47 @@ void MainWindow::make_app_view(bool test){
         };
         actions.discord = [this]{
             show_window_panel(WindowPanel::DISCORD);
+        };
+        //  A click on a logo switches it, with a dot for on or off; a right
+        //  click opens its panel (AppActions::obs_on). The panel opens too
+        //  when it cannot be switched (OBS not connected, no Twitch channel).
+        actions.obs_on = []{
+            return AIPlaysAll::Obs::obs().status().game_shown;
+        };
+        actions.obs_switch = []{
+            return AIPlaysAll::Obs::obs().switch_game();
+        };
+        actions.twitch_on = []{
+            return AIPlaysAll::Twitch::global_twitch_settings().CHAT_DETOURS ? 1 : 0;
+        };
+        actions.twitch_switch = []{
+            AIPlaysAll::Twitch::TwitchStreamOption& twitch = AIPlaysAll::Twitch::global_twitch_settings();
+            const bool on = !twitch.CHAT_DETOURS;
+            if (on && ((std::string)twitch.CHANNEL).empty()){
+                return false;
+            }
+            twitch.CHAT_DETOURS = on;
+            AIPlaysAll::Twitch::save_global_twitch_settings();
+            global_logger_tagged().log(
+                std::string("Twitch: the chat that may deviate is ") + (on ? "on" : "off") +
+                " (the Twitch logo); a program that runs takes it at its next start.",
+                COLOR_BLUE
+            );
+            return true;
+        };
+        actions.discord_on = []{
+            return AIPlaysAll::Discord::discord_settings().PRESENCE.ON ? 1 : 0;
+        };
+        actions.discord_switch = []{
+            AIPlaysAll::Discord::PresenceOption& presence = AIPlaysAll::Discord::discord_settings().PRESENCE;
+            const bool on = !presence.ON;
+            presence.ON = on;
+            AIPlaysAll::Discord::save_discord_settings();
+            global_logger_tagged().log(
+                std::string("Discord: the status is ") + (on ? "on" : "off") + " (the Discord logo).",
+                COLOR_BLUE
+            );
+            return true;
         };
         //  The status in Discord and the messages of the stream (once).
         AIPlaysAll::Discord::start();
