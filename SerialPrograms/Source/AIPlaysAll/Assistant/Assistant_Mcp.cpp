@@ -70,13 +70,13 @@ std::string mcp_token(const std::string& settings_folder, bool make_new, std::st
 std::string mcp_connect_text(int port, const std::string& token){
     const std::string url = "http://127.0.0.1:" + std::to_string(port) + "/mcp";
     return
-        "AIPlaysAll: connecting Claude Code to the program (Claude Plays, \"Claude Code plays\")\r\n"
+        "AIPlaysAll: connecting Claude Code to the program (AI Plays, \"Claude Code plays\")\r\n"
         "\r\n"
         "1. Once, in a terminal (Windows Terminal, PowerShell or cmd), add the program's server to Claude Code:\r\n"
         "\r\n"
         "   claude mcp add --transport http aiplaysall " + url + " --header \"Authorization: Bearer " + token + "\"\r\n"
         "\r\n"
-        "2. Start the program Claude Plays with \"Who plays\" set to Claude Code. The log says when it listens.\r\n"
+        "2. Start the program AI Plays with \"Who plays\" set to Claude Code. The log says when it listens.\r\n"
         "\r\n"
         "3. Start Claude Code and give it the goal, for example: \"Use the aiplaysall tools to play the game on the "
         "screen: ...\". Its tools are the game's (look, press, ...) and done.\r\n"

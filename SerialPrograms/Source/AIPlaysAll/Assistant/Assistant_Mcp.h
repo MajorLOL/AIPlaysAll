@@ -3,7 +3,7 @@
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  Claude Plays without the program's API key: a Claude that the user runs
+ *  AI Plays without the program's API key: a Claude that the user runs
  *  (Claude Code, on a Claude subscription) connects to a server of this
  *  program (Assistant_McpServer.h) and calls the tools of the game. The
  *  server lives in the thread of the interface; the program that plays

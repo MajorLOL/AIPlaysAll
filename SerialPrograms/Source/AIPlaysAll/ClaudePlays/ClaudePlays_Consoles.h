@@ -1,4 +1,4 @@
-/*  AIPlaysAll Claude Plays: what differs from console to console
+/*  AIPlaysAll AI Plays: what differs from console to console
  *
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).

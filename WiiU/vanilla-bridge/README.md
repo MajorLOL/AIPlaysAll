@@ -125,7 +125,7 @@ curl -s http://localhost:51202/v1/video --output - | head -c 200000 > beelden.bi
 Kies in de setup de console **Nintendo Wii U** en vul in de instellingen **Wii U, address of the Raspberry Pi** in. De lijst **Nintendo Wii U** heeft twee programma's:
 
 - **Connect the GamePad**: koppelt met de vier symbolen (alleen de eerste keer), verbindt, slaat een beeld van het GamePad-scherm op en drukt desgewenst één keer op HOME.
-- **Claude Plays**: Claude speelt met de knoppen, sticks en het touchscreen van de GamePad en ziet het GamePad-scherm.
+- **AI Plays**: Claude speelt met de knoppen, sticks en het touchscreen van de GamePad en ziet het GamePad-scherm.
 
 ## Licentie
 

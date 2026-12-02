@@ -251,7 +251,7 @@ CheckResult check_own_tests(){
     {
         std::string report;
         if (ClaudePlays::console_traits_tests(report) != 0){
-            failed += "the timing per console of Claude Plays";
+            failed += "the timing per console of AI Plays";
         }
     }
     if (!Twitch::twitch_test_failures().empty()){
@@ -367,7 +367,7 @@ CheckResult check_timing(const CheckupInputs& inputs){
     if (saved.isEmpty()){
         return result("timing", "Reaction time", CheckState::SKIPPED,
             say("Not measured yet on any console."),
-            say("Start Claude Plays once with \"Measure the timing first\" on, with a menu on the screen: the delay and the shortest press are then kept for that console.")
+            say("Start AI Plays once with \"Measure the timing first\" on, with a menu on the screen: the delay and the shortest press are then kept for that console.")
         );
     }
     QStringList lines;
@@ -396,7 +396,7 @@ CheckResult check_timing(const CheckupInputs& inputs){
     if (!slow.isEmpty()){
         return result("timing", "Reaction time", CheckState::WARNING,
             joined(detail, say("Slower than %1 ms on: %2.", {QString::number(SLOW_DELAY_MS), slow.join(", ")})),
-            say("Give the capture card 60 frames a second, use a wired board, put Remote Play on a cable, then measure again (Claude Plays, \"Measure the timing first\").")
+            say("Give the capture card 60 frames a second, use a wired board, put Remote Play on a cable, then measure again (AI Plays, \"Measure the timing first\").")
         );
     }
     return result("timing", "Reaction time", CheckState::OK, detail);
@@ -411,7 +411,7 @@ CheckResult check_claude(const CheckupInputs& inputs){
     }
     if (inputs.claude_key.isEmpty()){
         return result("claude_api", "Claude API key", CheckState::SKIPPED,
-            say("No API key is saved. Only Claude's panel and Claude Plays with a key of your own need one (Claude Plays through Claude Code does not)."),
+            say("No API key is saved. Only Claude's panel and AI Plays with a key of your own need one (AI Plays through Claude Code does not)."),
             say("Claude's panel, Connect: the steps to get a key.")
         );
     }

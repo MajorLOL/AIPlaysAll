@@ -234,6 +234,26 @@ void fit_windows(){
         if (window.isNull()){
             continue;
         }
+        //  Qt makes the native window anew at times (a program's page with
+        //  its video was put in it: build 122). The new one is not a child of
+        //  the main window: the installation had a window of its own on the
+        //  taskbar and the main window showed black. It is put back.
+        QWindow* handle = window->windowHandle();
+        if (handle != nullptr && g_foreign != nullptr && handle->handle() != nullptr){
+            const bool qt_parent = handle->parent() == g_foreign;
+            const bool native_parent = GetAncestor((HWND)handle->winId(), GA_PARENT) == (HWND)g_parent;
+            if (!qt_parent || !native_parent){
+                static int told = 0;
+                if (told < 5){
+                    told++;
+                    global_logger_tagged().log("Embedding: the window was made anew; it is put back in the main window.");
+                }
+                if (qt_parent){
+                    handle->setParent(nullptr);
+                }
+                handle->setParent(g_foreign);
+            }
+        }
         const qreal ratio = window->devicePixelRatioF();
         const QSize wanted(qRound(physical.width() / ratio), qRound(physical.height() / ratio));
         if (window->size() != wanted || window->pos() != QPoint(0, 0)){
@@ -481,7 +501,7 @@ bool typing_here(){
 //  Keys that come to this main window while an installation is shown go on to the installation, to the window that has
 //  its keyboard. Windows should send them there itself (the keyboards of both are joined), and in the tests it does; on
 //  a person's computer (v0.2.0.87 to 90) the installation got the clicks but not one key: the search of the programs,
-//  the search of the settings and the goal of Claude Plays could not be typed in.
+//  the search of the settings and the goal of AI Plays could not be typed in.
 class KeyForward : public QAbstractNativeEventFilter{
 public:
     virtual bool nativeEventFilter(const QByteArray& type, void* message, qintptr*) override{
@@ -739,7 +759,7 @@ public:
     virtual bool eventFilter(QObject* object, QEvent* event) override{
         if (event->type() == QEvent::KeyPress && m_keys > 0 && m_key_lines > 0 && object->isWidgetType()){
             //  Where Qt sends a key, a few after each click (v0.2.0.87: nothing could be typed in the search of the
-            //  programs or in the goal of Claude Plays, and the log said nothing about the keys).
+            //  programs or in the goal of AI Plays, and the log said nothing about the keys).
             m_keys--;
             m_key_lines--;
             const QKeyEvent* key = static_cast<const QKeyEvent*>(event);

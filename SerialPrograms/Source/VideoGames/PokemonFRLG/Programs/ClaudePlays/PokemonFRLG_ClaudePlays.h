@@ -1,4 +1,4 @@
-/*  Pokemon FRLG Claude Plays
+/*  Pokemon FRLG AI Plays
  *
  *  AIPlaysAll's own program (experimental: not tested on a console yet,
  *  and not against the real Claude API).

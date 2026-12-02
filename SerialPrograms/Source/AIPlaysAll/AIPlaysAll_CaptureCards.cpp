@@ -58,7 +58,7 @@ const char* const NOTE_4KX =
 const char* const NOTE_CAMLINK =
     "It has no HDMI out to a TV: play on the computer's screen, or put an HDMI splitter before it.";
 const char* const NOTE_OLD_ELGATO =
-    "An old card that compresses the picture itself, so the picture comes late: fine for slow programs, not for exact timing or Claude Plays.";
+    "An old card that compresses the picture itself, so the picture comes late: fine for slow programs, not for exact timing or AI Plays.";
 const char* const NOTE_AVER_DRIVER =
     "Install AVerMedia's driver (it comes with RECentral or Streaming Center). Without it Windows shows no card.";
 const char* const NOTE_USB2 =

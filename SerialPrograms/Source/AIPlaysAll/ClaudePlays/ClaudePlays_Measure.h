@@ -1,11 +1,11 @@
-/*  AIPlaysAll Claude Plays: measuring the timing on a console of a session
+/*  AIPlaysAll AI Plays: measuring the timing on a console of a session
  *
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  The measuring itself (ClaudePlays_Calibrate.h) on a PlayConsole, and the
  *  three options of the timing ("Measure the timing first", "Press of a
- *  direction", "Extra wait for the picture"), for Claude Plays and for the
+ *  direction", "Extra wait for the picture"), for AI Plays and for the
  *  consoles over Wi-Fi (Wii U, PlayStation Vita, Nintendo 3DS), which have
  *  their own programs.
  *

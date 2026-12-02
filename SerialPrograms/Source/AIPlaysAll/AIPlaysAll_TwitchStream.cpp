@@ -326,30 +326,60 @@ bool save_hall(const std::string& path, const std::vector<DetourRecord>& records
 }
 
 
-//  The chaos coins on disk: login -> coins.
-std::map<std::string, int64_t> load_coins(const std::string& path){
+//  The chaos coins on disk: login -> coins, and the day each viewer was last
+//  seen ("last", days since 1970). A viewer who did not come back for
+//  COINS_KEPT_DAYS is left out when the file is read: the coins and the name
+//  are gone (privacy: nothing is kept longer than the game needs it).
+const int64_t COINS_KEPT_DAYS = 180;
+
+int64_t today(){
+    return (int64_t)(QDateTime::currentSecsSinceEpoch() / 86400);
+}
+
+std::map<std::string, int64_t> load_coins(const std::string& path, std::map<std::string, int64_t>& last_day){
     std::map<std::string, int64_t> out;
     QFile file(QString::fromStdString(path));
     if (!file.open(QIODevice::ReadOnly)){
         return out;
     }
-    const QJsonObject coins = QJsonDocument::fromJson(file.readAll()).object().value("coins").toObject();
+    const QJsonObject root = QJsonDocument::fromJson(file.readAll()).object();
+    const QJsonObject coins = root.value("coins").toObject();
+    const QJsonObject last = root.value("last").toObject();
+    const int64_t now = today();
     for (auto iter = coins.begin(); iter != coins.end(); ++iter){
         const int64_t amount = iter.value().toInteger();
-        if (!iter.key().isEmpty() && amount > 0){
-            out[iter.key().toStdString()] = amount;
+        if (iter.key().isEmpty() || amount <= 0){
+            continue;
         }
+        //  A file from before the days were kept: counted from today.
+        const int64_t day = last.contains(iter.key()) ? (int64_t)last.value(iter.key()).toInteger() : now;
+        if (now - day > COINS_KEPT_DAYS){
+            continue;
+        }
+        const std::string login = iter.key().toStdString();
+        out[login] = amount;
+        last_day[login] = day;
     }
     return out;
 }
 
-bool save_coins(const std::string& path, const std::map<std::string, int64_t>& balances){
+bool save_coins(
+    const std::string& path,
+    const std::map<std::string, int64_t>& balances,
+    const std::map<std::string, int64_t>& last_day
+){
     QJsonObject coins;
+    QJsonObject last;
+    const int64_t now = today();
     for (const auto& item : balances){
-        coins[QString::fromStdString(item.first)] = (qint64)item.second;
+        const QString login = QString::fromStdString(item.first);
+        coins[login] = (qint64)item.second;
+        const auto day = last_day.find(item.first);
+        last[login] = (qint64)(day == last_day.end() ? now : day->second);
     }
     QJsonObject root;
     root["coins"] = coins;
+    root["last"] = last;
     QDir().mkpath(QFileInfo(QString::fromStdString(path)).absolutePath());
     QSaveFile file(QString::fromStdString(path));
     if (!file.open(QIODevice::WriteOnly)){
@@ -448,7 +478,7 @@ TwitchStreamOption::TwitchStreamOption()
     , TEXT(
         "<b>What it does:</b> while the program plays its own path, the chat of your Twitch channel can "
         "propose something else to do in the game, with <b>!detour</b> and an idea. The "
-        "chat votes with <b>!1 !2 !3</b>; the winner is played by Claude (Claude Plays) at the next moment "
+        "chat votes with <b>!1 !2 !3</b>; the winner is played by Claude (AI Plays) at the next moment "
         "that the path allows, for at most the minutes below (never more than 10). Then the program goes back "
         "to its path, which costs no tokens. You and your moderators can strike a proposal or end a deviation "
         "with <b>!no</b> (or <b>!nee</b>).<br>"
@@ -458,6 +488,12 @@ TwitchStreamOption::TwitchStreamOption()
         "<b>What is not allowed:</b> links, the words below, spam, and anything that is not about playing "
         "the game (the program, Claude, the chat, resetting, the HOME menu, releasing or trading, buying). "
         "Claude only gets the game's buttons, and may not save."
+    )
+    , CHAT_DETOURS(
+        "<b>Let the chat deviate (experimental):</b><br>While a program with an auto play runs (the AutoStory "
+        "of FireRed and LeafGreen), the chat votes on detours. Off: the chat is not read.",
+        LockMode::LOCK_WHILE_RUNNING,
+        false
     )
     , CHANNEL(
         false,
@@ -574,6 +610,7 @@ TwitchStreamOption::TwitchStreamOption()
     )
 {
     PA_ADD_STATIC(TEXT);
+    PA_ADD_OPTION(CHAT_DETOURS);
     PA_ADD_OPTION(CHANNEL);
     PA_ADD_OPTION(ACCOUNT);
     PA_ADD_OPTION(ANSWER);
@@ -600,13 +637,6 @@ const char* const TWITCH_SETTINGS_FILE = "AIPlaysAll-Twitch.json";
 std::string twitch_settings_path(){
     return SETTINGS_PATH() + TWITCH_SETTINGS_FILE;
 }
-//  The file was there when the settings were read: nothing is taken from a
-//  program's own settings any more.
-bool& twitch_settings_from_file(){
-    static bool from_file = false;
-    return from_file;
-}
-
 }
 
 TwitchStreamOption& global_twitch_settings(){
@@ -614,7 +644,6 @@ TwitchStreamOption& global_twitch_settings(){
         TwitchStreamOption* option = new TwitchStreamOption();
         const QString path = QString::fromStdString(twitch_settings_path());
         if (QFileInfo::exists(path)){
-            twitch_settings_from_file() = true;
             try{
                 option->load_json(load_json_file(twitch_settings_path()));
             }catch (...){}
@@ -628,40 +657,9 @@ void save_global_twitch_settings(){
     try{
         QDir().mkpath(QString::fromStdString(SETTINGS_PATH()));
         global_twitch_settings().to_json().dump(twitch_settings_path());
-        twitch_settings_from_file() = true;
     }catch (...){}
 }
 
-
-TwitchStreamSwitch::TwitchStreamSwitch()
-    : GroupOption(
-        "Twitch stream: the chat may deviate (experimental)",
-        LockMode::LOCK_WHILE_RUNNING,
-        GroupOption::EnableMode::DEFAULT_DISABLED,
-        false,
-        false
-    )
-    , TEXT(
-        "The chat of your Twitch channel proposes detours with <b>!detour</b> and votes; Claude plays the "
-        "winner, then the program goes back to its path. Everything of the stream is set with the button "
-        "<b>Twitch</b> at the top of the window: the channel, the vote, the chaos coins, the token and the "
-        "overlay for OBS. <b>Start stream</b> there starts OBS's stream."
-    )
-{
-    PA_ADD_STATIC(TEXT);
-}
-
-void TwitchStreamSwitch::load_json(const JsonValue& json){
-    GroupOption::load_json(json);
-    //  The settings of before, in the program: taken once.
-    const JsonObject* obj = json.to_object();
-    TwitchStreamOption& global = global_twitch_settings();
-    if (obj == nullptr || obj->get_value("CHANNEL") == nullptr || twitch_settings_from_file()){
-        return;
-    }
-    global.load_json(json);
-    save_global_twitch_settings();
-}
 
 
 PollRules TwitchStreamOption::poll_rules() const{
@@ -706,7 +704,7 @@ Stream::Stream(Logger& logger, const TwitchStreamOption& option, std::string gam
 {
     m_hall = load_hall(m_hall_path);
     if (m_poll.rules().coins.on){
-        m_poll.bank().load(load_coins(m_coins_path));
+        m_poll.bank().load(load_coins(m_coins_path, m_last_day));
     }
     const uint16_t port = option.OVERLAY_PORT;
     if (port != 0){
@@ -778,7 +776,7 @@ void Stream::say_locked(const std::string& text){
 void Stream::save_coins_locked(){
     m_coins_dirty = false;
     m_coins_saved_at = now_ms();
-    if (!save_coins(m_coins_path, m_poll.bank().balances())){
+    if (!save_coins(m_coins_path, m_poll.bank().balances(), m_last_day)){
         m_logger.log("Twitch: the chaos coins could not be saved (" + m_coins_path + ").", COLOR_ORANGE);
     }
 }
@@ -846,6 +844,7 @@ void Stream::handle_line(const std::string& line, std::deque<std::string>& outgo
         std::lock_guard<std::mutex> lg(m_lock);
         if (parsed.command == "JOIN"){
             m_poll.bank().joined(login, now_ms());
+            m_last_day[login] = today();
         }else{
             m_poll.bank().left(login);
         }
@@ -861,6 +860,43 @@ void Stream::handle_line(const std::string& line, std::deque<std::string>& outgo
     }
     std::lock_guard<std::mutex> lg(m_lock);
     apply(m_poll.handle(message, now_ms()));
+    if (parse_command(message.text).kind == CommandKind::FORGET){
+        forget_locked(message);
+    }else if (m_poll.rules().coins.on){
+        m_last_day[message.login] = today();
+    }
+}
+
+void Stream::forget_locked(const ChatMessage& message){
+    //  (Under the lock. The poll took the coins out of the bank already.)
+    m_last_day.erase(message.login);
+    if (m_poll.rules().coins.on){
+        save_coins_locked();
+    }else{
+        //  The bank is not loaded: take the viewer out of the file itself.
+        std::map<std::string, int64_t> days;
+        std::map<std::string, int64_t> coins = load_coins(m_coins_path, days);
+        if (coins.erase(message.login) > 0){
+            days.erase(message.login);
+            if (!save_coins(m_coins_path, coins, days)){
+                m_logger.log("Twitch: the chaos coins could not be saved (" + m_coins_path + ").", COLOR_ORANGE);
+            }
+        }
+    }
+    const std::string name = lower_trimmed(message.name);
+    bool changed = false;
+    for (DetourRecord& record : m_hall){
+        const std::string by = lower_trimmed(record.by);
+        if (!by.empty() && (by == message.login || by == name)){
+            record.by = "a viewer";
+            changed = true;
+        }
+    }
+    if (changed && !save_hall(m_hall_path, m_hall)){
+        m_logger.log("Twitch: the hall of fame could not be saved (" + m_hall_path + ").", COLOR_ORANGE);
+    }
+    //  (Without the name: that is what was asked.)
+    m_logger.log("Twitch: a viewer asked to be forgotten (!forgetme): the coins and the name are removed.", COLOR_BLUE);
 }
 
 void Stream::check_token(){

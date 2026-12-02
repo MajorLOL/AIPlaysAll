@@ -1,4 +1,4 @@
-/*  AIPlaysAll Claude Plays: measuring the timing of a console
+/*  AIPlaysAll AI Plays: measuring the timing of a console
  *
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).

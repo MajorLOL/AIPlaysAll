@@ -1,0 +1,7 @@
+{
+ "@what": "AIPlaysAll : l'interrupteur du chat Twitch dans le panneau Twitch, dans cette langue.",
+ "<b>Let the chat deviate (experimental):</b><br>While a program with an auto play runs (the AutoStory of FireRed and LeafGreen), the chat votes on detours. Off: the chat is not read.": "<b>Laisser le chat dévier (expérimental) :</b><br>Pendant qu'un programme à jeu automatique tourne (l'AutoStory de FireRed et LeafGreen), le chat vote pour des détours. Désactivé : le chat n'est pas lu.",
+ "Everything of the Twitch stream is here: with \"Let the chat deviate\" on (tab Settings), a program with an auto play (the AutoStory of FireRed and LeafGreen) reads the chat while it runs. OBS, the overlay and Start stream are in the panel OBS.": "Tout le stream Twitch est ici : avec \"Laisser le chat dévier\" activé (onglet Paramètres), un programme à jeu automatique (l'AutoStory de FireRed et LeafGreen) lit le chat pendant qu'il tourne. OBS, l'overlay et Start stream sont dans le panneau OBS.",
+ "Turn on \"Let the chat deviate\"": "Activer \"Laisser le chat dévier\"",
+ "In the tab Settings: with <b>Let the chat deviate</b> on, the chat votes on detours while a program with an auto play runs (the AutoStory of FireRed and LeafGreen). The rest of the stream is set there too.": "Dans l'onglet Paramètres : avec <b>Laisser le chat dévier</b> activé, le chat vote pour des détours pendant qu'un programme à jeu automatique tourne (l'AutoStory de FireRed et LeafGreen). Le reste du stream se règle là aussi."
+}

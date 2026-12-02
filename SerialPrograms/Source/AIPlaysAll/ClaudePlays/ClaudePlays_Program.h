@@ -1,9 +1,9 @@
-/*  AIPlaysAll Claude Plays: the program
+/*  AIPlaysAll AI Plays: the program
  *
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  "Claude Plays" as it stands in the list of every game, and in the list
+ *  "AI Plays" as it stands in the list of every game, and in the list
  *  "Other Games" for whatever else is on the screen (experimental: not
  *  tested on a console yet, and not against the real Claude API).
  *
@@ -44,7 +44,7 @@ namespace ClaudePlays{
 //  has no button by that name (and the iPhone's keyboard has none at all).
 bool button_of_pad(PadKind pad, const std::string& name, NintendoSwitch::Button& button);
 
-//  The program "Claude Plays" for the list of a game.
+//  The program "AI Plays" for the list of a game.
 std::unique_ptr<PanelDescriptor> make_claude_plays(GameId game);
 
 
@@ -120,10 +120,10 @@ private:
 
 
 //  The list of a game that has no program of its own yet (see
-//  has_only_claude_plays()): a section with Claude Plays and nothing else,
+//  has_only_claude_plays()): a section with AI Plays and nothing else,
 //  under a card that the program draws (ClaudePlays_GameCard.h). Splatoon 3
 //  has one too, with its own program between them (AIPlaysAll_SplatoonPost.h). A game that
-//  gets programs gets a list of its own in VideoGames/ and the Claude Plays
+//  gets programs gets a list of its own in VideoGames/ and the AI Plays
 //  stays on top of it, as in every other list.
 class GameOnlyList : public PanelListDescriptor{
 public:
@@ -137,7 +137,7 @@ private:
 };
 
 
-//  The list of games "Other Games": Claude Plays for a game that has no
+//  The list of games "Other Games": AI Plays for a game that has no
 //  list of its own.
 class OtherGamesList : public PanelListDescriptor{
 public:

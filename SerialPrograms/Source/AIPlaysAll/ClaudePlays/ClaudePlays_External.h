@@ -1,4 +1,4 @@
-/*  AIPlaysAll Claude Plays: Claude Code plays
+/*  AIPlaysAll AI Plays: Claude Code plays
  *
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).

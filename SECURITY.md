@@ -8,13 +8,14 @@ There is no telemetry and no analytics. At its start, installation 1 asks GitHub
 
 | What | Where to | When |
 | --- | --- | --- |
-| The conversation with Claude: your messages, pictures of the screen, text read from it, lines of the log and the options of the open program (cleaned, see below) | `api.anthropic.com` | Only with a Claude API key entered, and while you use Claude or Claude Plays |
+| The conversation with Claude: your messages, pictures of the screen, text read from it, lines of the log and the options of the open program (cleaned, see below) | `api.anthropic.com` | Only with a Claude API key entered, and while you use Claude or AI Plays |
 | Source files and branches of this repository | `api.github.com`, `raw.githubusercontent.com` | Only with Claude; a commit only when you press **Commit** |
 | The list of releases of this fork (the numbers of its builds), to say whether a newer build is out. No key, no token, nothing of yours; the request carries what any web request does: your address and the user agent `AIPlaysAll` | `api.github.com` | When you press **Check for updates** in the About window, and once a few seconds after the start (off with **Check for updates when AIPlaysAll starts**, in About) |
 | A newer build: its `AIPlaysAll-Windows.zip`, the same request without anything of yours. It is installed only when its SHA-256 is the one GitHub lists for the file; another file is deleted unused. The new build replaces the program's files and leaves the settings, installations, languages, pictures and logs alone; when a file cannot be replaced, everything is put back | `github.com` and GitHub's server for the files of releases | Only when you press **Install** in the window of the update |
 | The list of firmware, and a firmware file | GitHub, the repository `PokemonAutomation/Packages` | Only on the firmware step of the setup |
 | The list of downloads, and the files (the OCR model) | `raw.githubusercontent.com` (Packages) | Only when you press the button to download in the settings, or start a program that needs a file that is not there (the zip has the OCR model) |
 | The list of banned players and a stop switch of the Tera raid host | `raw.githubusercontent.com` (Pokémon Automation's `ServerConfigs-PA-SHA`) | Only when that program runs |
+| The ideas of a Twitch chat that win a vote (a few words of a viewer, after the filter), with the pictures of the game while Claude plays them | `api.anthropic.com` | Only while a program streams with *Let the chat deviate* on (see [docs/STREAMING.md](docs/STREAMING.md#privacy-of-viewers)) |
 | Messages, pictures and the clip of a shiny to a Discord channel | The webhook address that you enter | Only for the notifications that you switch on (the clip only with the notification for a shiny, and only a video of the console that the program looked at, under 8 MB) |
 
 Error reports are not sent: the part that does it is in Pokémon Automation's official build only, and the setting is hidden. They are saved in `ErrorReportsLocal`, on your computer.
@@ -65,7 +66,7 @@ Looked at again on 2 December 2026, after a review of the code of the Pi.
 ## What Claude may do
 
 - Commits only go to branches named `claude/...`, never with force, never to `main`; only text files, never `.github/`, `3rdParty` or `Packages/`; at most 40 files; nothing without your press on **Commit**. Claude cannot merge and cannot make the pull request. This is checked in the code, not only told to Claude.
-- In Claude Plays, HOME and saving are off unless you allow them, and the session ends at the number of actions and the cost that you set.
+- In AI Plays, HOME and saving are off unless you allow them, and the session ends at the number of actions and the cost that you set.
 - Read what Claude changes before you commit it: a change to a build file runs when the pull request is built.
 
 ## The build
@@ -85,8 +86,8 @@ It has to be the same. The program is not signed with a certificate, so Windows 
 ## Known limits
 
 - Not signed, so Windows SmartScreen may warn.
-- Claude Plays sends pictures of the game screen to Anthropic. Do not point it at a screen with something private on it.
-- The API of Claude is billed by Anthropic on its own: the cost limit of Claude Plays goes by the prices that this build knows.
+- AI Plays sends pictures of the game screen to Anthropic. Do not point it at a screen with something private on it.
+- The API of Claude is billed by Anthropic on its own: the cost limit of AI Plays goes by the prices that this build knows.
 - The code of Pokémon Automation that this is based on has its own history; its dependencies (Qt, OpenCV, ONNX Runtime, Tesseract) are the versions in the repository and in the workflow.
 
 ## Reporting

@@ -1,0 +1,7 @@
+{
+ "@what": "AIPlaysAll: der Schalter für den Twitch-Chat im Twitch-Bereich, in dieser Sprache.",
+ "<b>Let the chat deviate (experimental):</b><br>While a program with an auto play runs (the AutoStory of FireRed and LeafGreen), the chat votes on detours. Off: the chat is not read.": "<b>Den Chat abweichen lassen (experimentell):</b><br>Während ein Programm mit automatischem Spielen läuft (die AutoStory von FireRed und LeafGreen), stimmt der Chat über Umwege ab. Aus: Der Chat wird nicht gelesen.",
+ "Everything of the Twitch stream is here: with \"Let the chat deviate\" on (tab Settings), a program with an auto play (the AutoStory of FireRed and LeafGreen) reads the chat while it runs. OBS, the overlay and Start stream are in the panel OBS.": "Alles zum Twitch-Stream ist hier: Mit \"Den Chat abweichen lassen\" an (Tab Einstellungen) liest ein Programm mit automatischem Spielen (die AutoStory von FireRed und LeafGreen) den Chat, während es läuft. OBS, das Overlay und Start stream sind im Bereich OBS.",
+ "Turn on \"Let the chat deviate\"": "\"Den Chat abweichen lassen\" einschalten",
+ "In the tab Settings: with <b>Let the chat deviate</b> on, the chat votes on detours while a program with an auto play runs (the AutoStory of FireRed and LeafGreen). The rest of the stream is set there too.": "Im Tab Einstellungen: Mit <b>Den Chat abweichen lassen</b> an stimmt der Chat über Umwege ab, während ein Programm mit automatischem Spielen läuft (die AutoStory von FireRed und LeafGreen). Der Rest des Streams wird dort ebenfalls eingestellt."
+}

@@ -19,6 +19,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QFontDatabase>
+#include <QHostAddress>
 #include <QHBoxLayout>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -69,6 +70,14 @@ const char* const WEBSOCKET_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 const char* const OVERLAY_SOURCE = "AIPlaysAll overlay";
 //  The name of the Browser source with the picture of the phone.
 const char* const PHONE_SOURCE = "AIPlaysAll phone";
+
+//  Said whenever the phone goes into the scene: Pokémon GO played by a bot
+//  is against Niantic's terms and against Twitch's rule on cheating in online
+//  games, so it must not be on a stream (other phone games may).
+QString PHONE_GO_WARNING(){
+    return tr_ui("The phone is on the stream. Do not stream Pokémon GO played by AIPlaysAll or the bot: Niantic's terms forbid it, and Twitch does not allow cheating in online games. Other phone games are fine.");
+}
+
 //  The other sources of "Prepare everything".
 const char* const CAPTURE_SOURCE = "AIPlaysAll capture card";
 //  The capture card through AIPlaysAll (a Browser source of AIPlaysAll_CardFeed).
@@ -579,6 +588,19 @@ Connection::Connection(QObject* parent)
     connect(&m_socket, &QTcpSocket::connected, this, [this]{
         on_connected();
     });
+    //  The page of the card answers, or not (probe_card_feed()).
+    connect(&m_probe, &QTcpSocket::connected, this, [this]{
+        m_probe.abort();
+        const int before = m_feed_up;
+        m_feed_up = 1;
+        if (before != 1 && m_status.game_shown == 1){
+            refresh_game();
+        }
+    });
+    connect(&m_probe, &QTcpSocket::errorOccurred, this, [this](QAbstractSocket::SocketError){
+        m_probe.abort();
+        m_feed_up = 0;
+    });
     connect(&m_socket, &QTcpSocket::readyRead, this, [this]{
         on_ready_read();
     });
@@ -980,6 +1002,10 @@ void Connection::on_disconnected(){
     m_status.live_ms = 0;
     m_status.kbps = 0;
     m_last_bytes = -1;
+    m_status.game_shown = -1;
+    m_game_item = -1;
+    m_game_asked = false;
+    m_feed_up = -1;
     set_state(obs_settings().CONNECT ? next : State::OFF);
     //  A password that is wrong is not tried again and again: the panel
     //  connects again when a new one is saved.
@@ -1036,6 +1062,8 @@ void Connection::poll(){
     request("GetStreamStatus");
     request("GetRecordStatus");
     request("GetCurrentProgramScene");
+    poll_game();
+    probe_card_feed();
 
     //  The picture of the phone, while live: gone, or back.
     const bool live = m_status.state == State::LIVE || m_status.state == State::RECONNECTING;
@@ -1051,6 +1079,92 @@ void Connection::poll(){
             global_logger_tagged().log("OBS: the picture of the phone is back.", COLOR_BLUE);
         }
     }
+}
+
+void Connection::poll_game(){
+    const QString scene = m_status.scene;
+    if (!connected() || m_game_asked || scene.isEmpty()){
+        return;
+    }
+    m_game_asked = true;
+    const int64_t asked_ms = now_ms();
+    QJsonObject find;
+    find["sceneName"] = scene;
+    find["sourceName"] = GAME_SOURCE;
+    ask("GetSceneItemId", find, [this, scene, asked_ms](bool found, const QString&, const QJsonObject& data){
+        const int id = data.value("sceneItemId").toInt(-1);
+        if (!found || id < 0){
+            m_game_asked = false;
+            if (asked_ms >= m_game_switched_ms){
+                m_status.game_shown = -1;
+                m_game_item = -1;
+            }
+            return;
+        }
+        QJsonObject item;
+        item["sceneName"] = scene;
+        item["sceneItemId"] = id;
+        ask("GetSceneItemEnabled", item, [this, scene, id, asked_ms](bool ok, const QString&, const QJsonObject& state){
+            m_game_asked = false;
+            //  (An answer from before a click on the logo is old.)
+            if (!ok || asked_ms < m_game_switched_ms){
+                return;
+            }
+            m_game_scene = scene;
+            m_game_item = id;
+            m_status.game_shown = state.value("sceneItemEnabled").toBool() ? 1 : 0;
+        });
+    });
+}
+
+void Connection::probe_card_feed(){
+    //  Only while the game is shown: hidden, OBS's page is closed anyway.
+    if (!connected() || m_status.game_shown != 1){
+        m_feed_up = -1;
+        return;
+    }
+    const int64_t now = now_ms();
+    if (now - m_probe_ms < 2000 || m_probe.state() != QAbstractSocket::UnconnectedState){
+        return;
+    }
+    m_probe_ms = now;
+    m_probe.connectToHost(QHostAddress(QHostAddress::LocalHost), CardFeed::CARD_PORT);
+}
+
+void Connection::refresh_game(){
+    if (!connected()){
+        return;
+    }
+    QJsonObject press;
+    press["inputName"] = GAME_SOURCE;
+    press["propertyName"] = "refreshnocache";
+    request("PressInputPropertiesButton", press);
+    note(QString("The picture of the card answers: \"%1\" loads its page again.").arg(GAME_SOURCE));
+    global_logger_tagged().log("OBS: the picture of the card answers; \"" + std::string(GAME_SOURCE) + "\" loads its page again.", COLOR_BLUE);
+}
+
+bool Connection::switch_game(){
+    if (!connected() || m_status.game_shown < 0 || m_game_item < 0){
+        note(QString("The OBS logo: no \"%1\" in the scene that is shown (Prepare everything puts it there), or not connected; the panel opens.").arg(GAME_SOURCE));
+        return false;
+    }
+    const bool show = m_status.game_shown == 0;
+    QJsonObject enable;
+    enable["sceneName"] = m_game_scene;
+    enable["sceneItemId"] = m_game_item;
+    enable["sceneItemEnabled"] = show;
+    request("SetSceneItemEnabled", enable);
+    m_status.game_shown = show ? 1 : 0;
+    m_game_switched_ms = now_ms();
+    //  Shown: the next look at the page of the card loads it again when it
+    //  answers (a page that found nobody stays black).
+    m_feed_up = -1;
+    m_probe_ms = 0;
+    const std::string line = std::string("OBS: the game (\"") + GAME_SOURCE + "\") is " +
+        (show ? "shown" : "hidden") + " in \"" + m_game_scene.toStdString() + "\" (the OBS logo).";
+    global_logger_tagged().log(line, COLOR_BLUE);
+    note(QString::fromStdString(line.substr(5)));
+    return true;
 }
 
 void Connection::set_state(State state){
@@ -1097,6 +1211,7 @@ bool Connection::start_stream(){
                 }
                 if (added){
                     global_logger_tagged().log("OBS: the phone was put in the scene.", COLOR_BLUE);
+                    note(PHONE_GO_WARNING(), true);
                 }
             });
         }
@@ -1929,6 +2044,7 @@ void Connection::prepare_phone(const std::shared_ptr<PrepareJob>& job){
         if (ok){
             job->game_source = PHONE_SOURCE;
             job->line(tr_ui("The game: the phone on the Raspberry Pi."));
+            job->line(PHONE_GO_WARNING(), true);
         }else{
             job->line(tr_ui("OBS did not add the phone: %1").arg(why), true);
         }
@@ -3490,8 +3606,8 @@ QWidget* make_twitch_panel(QWidget* parent){
     QLabel* state = label(page, "ppAssistantTitle", QString());
     layout->addWidget(state);
     layout->addWidget(label(page, "ppCardText",
-        "Everything of the Twitch stream is here: a program with an auto play (the AutoStory of FireRed and "
-        "LeafGreen) uses it when its option \"Twitch stream\" is on. The chat is read while that program runs. "
+        "Everything of the Twitch stream is here: with \"Let the chat deviate\" on (tab Settings), a program "
+        "with an auto play (the AutoStory of FireRed and LeafGreen) reads the chat while it runs. "
         "OBS, the overlay and Start stream are in the panel OBS."
     ));
     QLabel* channel_link = label(page, "ppAssistantLink", QString(), true);

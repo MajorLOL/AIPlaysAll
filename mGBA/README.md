@@ -4,7 +4,7 @@ AIPlaysAll can drive the Game Boy Advance emulator [mGBA](https://mgba.io/) the 
 Switch: the picture comes in as a video source, and the buttons go out as a controller. A small
 Lua script inside mGBA (`bridge.lua`) holds the emulator frame by frame, so every press lands on
 the frame the program meant. It makes it possible to try FireRed and LeafGreen programs and
-Claude Plays without a console, a capture card or a board.
+AI Plays without a console, a capture card or a board.
 
 **Experimental.** The code comes from dayfine's fork of Pokémon Automation (MIT, see below), where
 it ran the FRLG AutoStory on mGBA. In AIPlaysAll it is only compiled and checked by the unit tests

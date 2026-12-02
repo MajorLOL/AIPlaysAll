@@ -746,7 +746,7 @@ public:
             env.log("Pressed HOME: the 3DS should show its HOME menu now. If not, is InputRedirection on in Rosalina?");
         }
         stream.stop();
-        env.log("The 3DS works. Claude Plays (Nintendo 3DS) can play now.", COLOR_GREEN);
+        env.log("The 3DS works. AI Plays (Nintendo 3DS) can play now.", COLOR_GREEN);
     }
 
 private:
@@ -761,14 +761,14 @@ std::unique_ptr<ComputerProgramInstance> ConnectProgram_Descriptor::make_instanc
 }
 
 
-//  ---- Claude Plays
+//  ---- AI Plays
 
 class PlayProgram_Descriptor : public ComputerProgramDescriptor{
 public:
     PlayProgram_Descriptor()
         : ComputerProgramDescriptor(
             "AIPlaysAll:3DSClaudePlays",
-            LIST_NAME, "Claude Plays",
+            LIST_NAME, "AI Plays",
             "",
             "Claude plays the game on the 3DS toward a goal you give it: it looks at both screens and works the "
             "buttons, the circle pad and the touch screen, over the network.",
@@ -878,7 +878,7 @@ public:
     }
 
     virtual void program(ProgramEnvironment& env, CancellableScope& scope) override{
-        env.log(PROGRAM_NAME + " build " + PROGRAM_BUILD + " (Nintendo 3DS: Claude Plays, experimental)", COLOR_BLUE);
+        env.log(PROGRAM_NAME + " build " + PROGRAM_BUILD + " (Nintendo 3DS: AI Plays, experimental)", COLOR_BLUE);
 
         const bool external = WHO.claude_code();
         const std::string goal = trimmed(GOAL);
@@ -969,7 +969,7 @@ public:
             }else{
                 PlaySession claude(make_setup(game, model));
                 env.log(
-                    std::string("Claude Plays: ") + model_id(model) + ", at most " + std::to_string(limits.max_actions) +
+                    std::string("AI Plays: ") + model_id(model) + ", at most " + std::to_string(limits.max_actions) +
                     " actions" + (limits.max_cost > 0 ? ", at most about " + money(limits.max_cost) : std::string(", no cost limit")) +
                     ". Goal: " + one_line(goal, 300),
                     COLOR_BLUE
@@ -979,7 +979,7 @@ public:
                     throw OperationFailedException(ErrorReportMode::NO_ERROR_REPORT, ending.summary);
                 }
             }
-            env.log("Claude Plays: " + ending.summary, ending.reached ? COLOR_BLUE : COLOR_ORANGE);
+            env.log("AI Plays: " + ending.summary, ending.reached ? COLOR_BLUE : COLOR_ORANGE);
         }catch (...){
             pad.release();
             stream.stop();

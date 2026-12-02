@@ -105,7 +105,7 @@ std::unique_ptr<QDialog> make_about(QWidget* parent, const AboutInfo& info, Assi
 
     layout->addWidget(paragraph(dialog,
         tr_ui(
-            "<b>Claude.</b> The panel \"Claude\" and the program \"Claude Plays\" talk to Claude, the AI "
+            "<b>Claude.</b> The panel \"Claude\" and the program \"AI Plays\" talk to Claude, the AI "
             "model of Anthropic, with an API key of your own, which Anthropic bills you for. What you "
             "write, what Claude looks up to answer (the log, the options, parts of the source) and, when "
             "it plays, pictures of the game and the text on its screen are sent to Anthropic, and nothing "

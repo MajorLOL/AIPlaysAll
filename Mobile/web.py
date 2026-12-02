@@ -51,7 +51,7 @@ VIDEO_WIDTH = 480                           # width of the frames sent to the br
 VIDEO_BITRATE = "2000000"
 OPTIONS = {                                 # key -> label (default: on)
     "daily_cycle": "Daily run: both Pokémon GO apps one after another until full",
-    "battle": "Battles: in the daily run the chosen app fights GO Battle League battles first",
+    "battle": "Battles: in the daily run the chosen app fights GO Battle League battles first (against real players: the likeliest to get the account banned; never on a stream)",
     "battle_give_up": "Battles: give up a battle that is lost (our last Pokémon cannot win any more)",
     "catch": "Catch wild Pokémon",
     "spin": "Spin PokéStops",
