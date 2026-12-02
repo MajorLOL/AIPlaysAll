@@ -62,6 +62,8 @@ QString problem(const Settings& settings);
 //  The files of the boot partition.
 QString user_data(const Settings& settings);
 QString settings_file(const Settings& settings);
+//  `commit`: the commit the Pi downloads (40 hex digits; empty: the newest main). By default the one this build was made from.
+QString firstboot_script(const QString& commit);
 QString firstboot_script();
 
 //  A new token for the agent (32 hex digits, as the agent makes them).

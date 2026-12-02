@@ -73,6 +73,10 @@
 #include "AIPlaysAll_PokemonGoVision.h"
 
 namespace PokemonAutomation{
+
+//  Globals.cpp: the commit this build was made from ("" for a build by hand).
+extern const std::string PROGRAM_COMMIT;
+
 namespace AIPlaysAll{
 
 
@@ -942,7 +946,15 @@ bool MobileAgent::wake(QString* error) const{
 }
 
 bool MobileAgent::update_agent(QString* error) const{
-    return post("/v1/update", "{}", error);
+    //  The agent updates itself to the commit of this build (0.5.1 and newer;
+    //  an older agent ignores it and takes the newest main, as before).
+    static const QRegularExpression COMMIT("^[0-9a-f]{40}$");
+    const QString commit = QString::fromStdString(PROGRAM_COMMIT);
+    QJsonObject body;
+    if (COMMIT.match(commit).hasMatch()){
+        body["commit"] = commit;
+    }
+    return post("/v1/update", QJsonDocument(body).toJson(QJsonDocument::Compact), error);
 }
 
 bool MobileAgent::touch(const std::vector<MobileTouch>& events, QString& out, QString* error) const{

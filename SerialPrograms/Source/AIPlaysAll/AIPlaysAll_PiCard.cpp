@@ -50,6 +50,10 @@
 #include "AIPlaysAll_OldSettings.h"
 
 namespace PokemonAutomation{
+
+//  Globals.cpp: the commit this build was made from ("" for a build by hand).
+extern const std::string PROGRAM_COMMIT;
+
 namespace AIPlaysAll{
 namespace PiCard{
 
@@ -151,6 +155,13 @@ QString settings_file(const Settings& settings){
 }
 
 QString firstboot_script(){
+    return firstboot_script(QString::fromStdString(PROGRAM_COMMIT));
+}
+
+QString firstboot_script(const QString& commit){
+    static const QRegularExpression COMMIT("^[0-9a-f]{40}$");
+    //  Only 40 hex digits ever go into the script.
+    const QString pinned = COMMIT.match(commit).hasMatch() ? commit : QString();
     return QString(
         "#!/bin/bash\n"
         "# AIPlaysAll: the first start of this Raspberry Pi (run once by cloud-init, as root).\n"
@@ -216,7 +227,18 @@ QString firstboot_script(){
         "  [ -d \"$H/AIPlaysAll\" ] || { echo \"AIPlaysAll could not be downloaded. Is the date right? $(date)\"; exit 1; }\n"
         "else\n"
         "  # The card was prepared again (only the settings): the newest agent and installer.\n"
-        "  sudo -u \"$U\" -H git -C \"$H/AIPlaysAll\" pull --ff-only || echo \"AIPlaysAll could not be updated: the one that is there is installed.\"\n"
+        "  ( sudo -u \"$U\" -H git -C \"$H/AIPlaysAll\" fetch --depth 1 origin main && sudo -u \"$U\" -H git -C \"$H/AIPlaysAll\" checkout --detach FETCH_HEAD ) \\\n"
+        "    || echo \"AIPlaysAll could not be updated: the one that is there is installed.\"\n"
+        "fi\n"
+        "# The code of the build of AIPlaysAll that prepared this card: exactly that commit (git checks the files against it).\n"
+        "COMMIT=\"" + pinned + "\"\n"
+        "if [ -n \"$COMMIT\" ]; then\n"
+        "  if sudo -u \"$U\" -H git -C \"$H/AIPlaysAll\" fetch --depth 1 origin \"$COMMIT\" && sudo -u \"$U\" -H git -C \"$H/AIPlaysAll\" checkout --detach FETCH_HEAD \\\n"
+        "      && [ \"$(sudo -u \"$U\" -H git -C \"$H/AIPlaysAll\" rev-parse HEAD)\" = \"$COMMIT\" ]; then\n"
+        "    echo \"AIPlaysAll is at commit $COMMIT, the one of the program that prepared the card.\"\n"
+        "  else\n"
+        "    echo \"Commit $COMMIT could not be fetched: the newest main is installed.\"\n"
+        "  fi\n"
         "fi\n"
         "# AIPLAYSALL_HIDE_TOKEN: the token is not written in install.log, which is on the card (AIPlaysAll has it already).\n"
         "cd \"$H\" && sudo -u \"$U\" -H env AIPLAYSALL_HIDE_TOKEN=1 bash \"$H/AIPlaysAll/Mobile/agent/install-agent.sh\"\n"
@@ -1404,6 +1426,15 @@ int run_checks(QStringList& report){
     check(script.indexOf("NTPSynchronized") >= 0 && script.indexOf("NTPSynchronized") < script.indexOf("git clone") && script.contains("Download failed ($i of 5"),
           "the script waits for the clock before it downloads (a Pi has none), and tries the download again");
     check(new_token().size() == 32 && new_token() != new_token(), "a new token is 32 hex digits, and new each time");
+    {
+        const QString commit = "0123456789abcdef0123456789abcdef01234567";
+        const QString pinned = firstboot_script(commit);
+        check(pinned.contains("COMMIT=\"" + commit + "\"\n") && pinned.contains("fetch --depth 1 origin \"$COMMIT\"")
+              && pinned.indexOf("COMMIT=") > pinned.indexOf("git clone") && pinned.indexOf("COMMIT=") < pinned.indexOf("install-agent.sh"),
+              "the Pi downloads the commit of the build that prepared the card, before the agent is installed");
+        check(firstboot_script("main; reboot").contains("COMMIT=\"\"\n") && firstboot_script(QString()).contains("COMMIT=\"\"\n"),
+              "anything but 40 hex digits is not put in the script (the newest main then)");
+    }
     {
         //  The Claude API key goes only into the settings (removed at the first start), never into user-data.
         Settings keyed = good;

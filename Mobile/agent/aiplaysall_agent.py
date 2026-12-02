@@ -33,10 +33,13 @@ taps, swipes and keys go through one `adb shell` that stays open (ShellSession):
                                         pattern stays)
     GET  /v1/video?fps=10&width=540     the screen live: JPEG pictures in a multipart/x-mixed-replace stream (from
                                         `screenrecord`, or from scrcpy's server with --video-source scrcpy)
-    POST /v1/update                     updates this agent from AIPlaysAll, without a login on the Pi: `git pull` in the clone
-                                        it was installed from, then its install-agent.sh, in a unit of its own (systemd-run,
-                                        so the restart of the agent does not end it). Needs sudo without a password (the SD
-                                        card of AIPlaysAll sets that up). {started, running}; 409: why it cannot.
+    POST /v1/update  {commit}           updates this agent from AIPlaysAll, without a login on the Pi: the clone it was
+                                        installed from is set to `commit` (the 40 hex digits of the commit AIPlaysAll was
+                                        built from; git checks that the files are that commit), then its install-agent.sh
+                                        runs, in a unit of its own (systemd-run, so the restart of the agent does not end
+                                        it). Without `commit` (an older AIPlaysAll, a build of your own): the newest main.
+                                        Needs sudo without a password (the SD card of AIPlaysAll sets that up).
+                                        {started, running}; 409: why it cannot.
     GET  /v1/update                     {running, log}: whether an update runs, and the end of its log
     GET  /v1/audio                      the sound of the phone live: raw PCM, 16-bit little-endian, 48000 Hz, two channels
                                         (header X-Audio-Format), from scrcpy's server; Android 11+. One listener at a time.
@@ -94,7 +97,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.5.0"
+VERSION = "0.5.1"
 #  What this agent can do that the first one (0.1.0) could not; AIPlaysAll asks for these before a program of its own plays.
 FEATURES = ("tap_kind", "app", "bot_file", "touch", "app_list", "heat", "power", "display", "models", "audio", "update")
 DISPLAY_SIZE = re.compile(r"[1-9][0-9]{2,4}x[1-9][0-9]{2,4}\Z")      #  the argument of `wm size`: two whole numbers, nothing else
@@ -899,25 +902,35 @@ class Updater:
             log = ""
         return {"running": self.running(), "log": log}
 
-    def start(self):
+    COMMIT = re.compile(r"[0-9a-f]{40}\Z")
+
+    def start(self, commit=None):
+        """`commit`: the commit to update to (40 hex digits), or None for the newest main."""
+        if commit is not None and (not isinstance(commit, str) or not self.COMMIT.match(commit)):
+            raise AgentError(400, "commit must be the 40 hex digits of a commit")
         source = self.source()
         if source is None:
             raise AgentError(409, "this agent was not installed from a clone of AIPlaysAll, so it cannot update itself "
                                   "(install it once with install-agent.sh from a clone)")
         if self.running():
             return {"started": False, "running": True}
-        #  "$0" is the folder of the clone: no text of a request is ever part of the command.
-        script = ('exec >"%s" 2>&1; echo "== $(date) update of the agent =="; '
-                  'git -C "$0" pull --ff-only && bash "$0/Mobile/agent/install-agent.sh"; '
+        #  "$0" is the folder of the clone, "$1" the commit (checked above, or empty): no text of a request is ever part
+        #  of the command itself. With a commit, git fetches exactly that one, and the check after the checkout makes
+        #  sure that HEAD is it: what runs as the installer is the code of the build of AIPlaysAll that asked.
+        script = ('exec >"%s" 2>&1; echo "== $(date) update of the agent to ${1:-the newest main} =="; '
+                  'git -C "$0" fetch --depth 1 origin "${1:-main}" && git -C "$0" checkout --detach FETCH_HEAD '
+                  '&& { [ -z "$1" ] || [ "$(git -C "$0" rev-parse HEAD)" = "$1" ]; } '
+                  '&& bash "$0/Mobile/agent/install-agent.sh"; '
                   'echo "== $(date) done ($?) =="') % self.log_file()
+        extra = [commit] if commit else []
         if self.command:
-            line = self.command + [source]
+            line = self.command + [source] + extra
         else:
             import pwd
             user = pwd.getpwuid(os.getuid())
             line = ["sudo", "-n", "systemd-run", "--unit", self.UNIT, "--collect", "--uid", user.pw_name,
                     "--setenv", "HOME=" + user.pw_dir, "--setenv", "AIPLAYSALL_HIDE_TOKEN=1",
-                    "--working-directory", user.pw_dir, "/bin/bash", "-c", script, source]
+                    "--working-directory", user.pw_dir, "/bin/bash", "-c", script, source] + extra
         try:
             done = subprocess.run(line, capture_output=True, timeout=30)
         except (OSError, subprocess.TimeoutExpired) as error:
@@ -2031,7 +2044,7 @@ def make_handler(phone, token, quiet=True, models=MODEL_FOLDERS, updater=None):
                     phone.unlock()
                     return self._send(200, {"ok": True})
                 if method == "POST" and path == "/v1/update":
-                    return self._send(200, updater.start())
+                    return self._send(200, updater.start(self._body().get("commit")))
                 if method == "GET" and path == "/v1/update":
                     return self._send(200, updater.state())
                 if method == "GET" and path == "/v1/audio":

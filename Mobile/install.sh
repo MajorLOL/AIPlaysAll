@@ -9,15 +9,31 @@ cd ~
 echo "== Python environment =="
 [ -d ~/gbvenv ] || python3 -m venv --system-site-packages ~/gbvenv
 ~/gbvenv/bin/pip uninstall -y mediapipe opencv-contrib-python 2>/dev/null || true   # does not work on the Pi 4
-~/gbvenv/bin/pip install ai-edge-litert
+~/gbvenv/bin/pip install ai-edge-litert==2.4.1     # the version of the tests in CI (mobile-python.yml)
 
 echo "== Models from RegiBot (MIT license) =="
 mkdir -p ~/models
 cd ~/models
-for m in model_classifier_screen_v5 model_detector_clickable_v2 model_detector_encounter model_detector_map_v2; do
-  [ -s "$m.tflite" ] || curl -fL -o "$m.tflite" \
-    "https://media.githubusercontent.com/media/Juancavr6/RegiBot/main/app/app/src/main/assets/$m.tflite"
-done
+#  Each file is checked against its SHA-256 (the same list as agent/make-models.sh): another file is not used.
+while read -r hash m; do
+  [ -n "$m" ] || continue
+  if ! echo "$hash  $m.tflite" | sha256sum --check --status - 2>/dev/null; then
+    curl -fL -o "$m.tflite.download" \
+      "https://media.githubusercontent.com/media/Juancavr6/RegiBot/main/app/app/src/main/assets/$m.tflite"
+    if echo "$hash  $m.tflite.download" | sha256sum --check --status -; then
+      mv "$m.tflite.download" "$m.tflite"
+    else
+      rm -f "$m.tflite.download"
+      echo "$m.tflite is not the file it should be (SHA-256): it is not used."
+      exit 1
+    fi
+  fi
+done <<'LIST'
+6ef82b3185b39c1f777ac54db0a1498527c5d26f16eb575c2e21cb246172fa32  model_classifier_screen_v5
+ec4e3aeb614cfaf58e7d5385aad0fc2a8cd97a689eb7e37f7be180771a746027  model_detector_clickable_v2
+02ca77129978855dedb57dbaa01e59b8e48ddcaadff0b5a6944c1e68268633ae  model_detector_encounter
+a6d282845cd09bd4d09d611493b33d87a614174d3baeb2387309710d81b0a352  model_detector_map_v2
+LIST
 cp "$REPO"/models/*.npz ~/models/     # anchors + throw predictor weights (derived from RegiBot, see NOTICE.md)
 cp "$REPO"/models/battle_data.json ~/models/     # battle data (from PvPoke, MIT, see NOTICE.md)
 ls -la ~/models
@@ -38,4 +54,5 @@ echo "Updating an existing installation? The running services still use the old 
 echo "    sudo systemctl restart gamebot-web spin-stop     (then reload the web page with Ctrl+F5)"
 echo "Testing by hand (gamebot.py fight / battle)? Then the bot itself must stay stopped:"
 echo "    sudo systemctl stop spin-stop && sudo systemctl restart gamebot-web"
-echo "Next: install the services, the sudoers rule and the web password (wiki page 'Installation')."
+echo "Next: install the services and the sudoers rule (wiki page 'Installation'). The web interface makes its own"
+echo "password at its first start if there is none: cat ~/.gamebot_web_password (login name admin)."

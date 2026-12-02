@@ -12,6 +12,8 @@ Open from a device on the same network:  http://gamebot.local:8080
 - options (on/off): catch wild Pokémon, spin PokéStops, open gifts, send gifts
 """
 import base64
+import hmac
+import secrets
 import sys
 import io
 import json
@@ -39,7 +41,7 @@ import spin_stop as S        # the phone's screen (which display, how big) is fo
 PORT = 8080
 APP_NAME = "Pokémon GO Automation"        # the name shown in the browser (tab, header)
 USER_FILE = os.path.expanduser("~/.gamebot_web_user")           # one line: the login name (default: admin)
-PASSWORD_FILE = os.path.expanduser("~/.gamebot_web_password")   # one line: the password (no file = no login)
+PASSWORD_FILE = os.path.expanduser("~/.gamebot_web_password")   # one line: the password (no file: one is made at the start)
 LOGFILE = os.path.expanduser("~/spin.log")
 CONTROL_FILE = os.path.expanduser("~/gamebot_control.json")
 SERVICE = "spin-stop"
@@ -83,12 +85,75 @@ def web_user():
         return "admin"
 
 
+_password = {"made": None}
+_password_lock = threading.Lock()
+
+
 def password():
-    try:
-        with open(PASSWORD_FILE) as f:
-            return f.read().strip()
-    except OSError:
-        return None
+    """The password of the web interface. There is always one: without the file (or with an empty one) a random password
+    is made and written to PASSWORD_FILE, so that nobody on the network can use the phone, start an update or change the
+    keys without it. The file is kept readable for its owner only (600)."""
+    with _password_lock:
+        try:
+            if os.stat(PASSWORD_FILE).st_mode & 0o077:
+                os.chmod(PASSWORD_FILE, 0o600)
+            with open(PASSWORD_FILE) as f:
+                pw = f.read().strip()
+            if pw:
+                return pw
+        except OSError:
+            pass
+        if _password["made"]:                  # made before, but it could not be written: the same one until a restart
+            return _password["made"]
+        pw = _password["made"] = secrets.token_urlsafe(12)
+        try:
+            new = PASSWORD_FILE + ".new"
+            fd = os.open(new, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w") as f:
+                f.write(pw + "\n")
+            os.replace(new, PASSWORD_FILE)
+            print(f"No password was set for the web interface: a new one is in {PASSWORD_FILE} "
+                  f"(cat {PASSWORD_FILE}); the login name is {web_user()}", flush=True)
+        except OSError as e:
+            print(f"WARNING: the password of the web interface could not be written ({e}): "
+                  f"put one in {PASSWORD_FILE} and restart", flush=True)
+        return pw
+
+
+# Wrong passwords: at most LOGIN_FAILS from one address in LOGIN_WINDOW seconds, then it waits until that time is over.
+LOGIN_FAILS = 10
+LOGIN_WINDOW = 600
+_logins = {}
+_logins_lock = threading.Lock()
+
+
+def login_wait(ip, now=None):
+    """Seconds that `ip` still has to wait before it may try a password again (0: it may)."""
+    now = time.time() if now is None else now
+    with _logins_lock:
+        fails = [t for t in _logins.get(ip, []) if now - t < LOGIN_WINDOW]
+        _logins[ip] = fails
+        return int(LOGIN_WINDOW - (now - fails[0])) + 1 if len(fails) >= LOGIN_FAILS else 0
+
+
+def login_failed(ip, now=None):
+    with _logins_lock:
+        _logins.setdefault(ip, []).append(time.time() if now is None else now)
+
+
+def same_site(headers):
+    """False for a request that a browser sends for another web site (CSRF): its Origin is not this server (the Host it
+    asked for), or Sec-Fetch-Site says cross-site. A request without either (curl, a script) is let through: it has to
+    have the password anyway."""
+    site = (headers.get("Sec-Fetch-Site") or "").strip().lower()
+    if site and site not in ("same-origin", "none"):
+        return False
+    origin = (headers.get("Origin") or "").strip()
+    if not origin:
+        return True
+    host = (headers.get("Host") or "").strip().lower()
+    parsed = urllib.parse.urlsplit(origin)
+    return parsed.scheme in ("http", "https") and bool(host) and parsed.netloc.lower() == host
 
 
 def publish(jpg, mode):
@@ -2149,12 +2214,20 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def _auth(self):
-        pw = password()
-        if not pw:
+        ip = self.client_address[0] if self.client_address else ""
+        wait = login_wait(ip)
+        if wait:
+            self.send_response(429)
+            self.send_header("Retry-After", str(wait))
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return False
+        expected = ("Basic " + base64.b64encode(f"{web_user()}:{password()}".encode()).decode()).encode()
+        given = self.headers.get("Authorization") or ""
+        if hmac.compare_digest(given.encode("utf-8", errors="replace"), expected):
             return True
-        expected = "Basic " + base64.b64encode(f"{web_user()}:{pw}".encode()).decode()
-        if self.headers.get("Authorization") == expected:
-            return True
+        if given:
+            login_failed(ip)
         self.send_response(401)
         self.send_header("WWW-Authenticate", 'Basic realm="Pokemon GO Automation"')
         self.end_headers()
@@ -2290,6 +2363,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self._auth():
             return
+        if not same_site(self.headers):              # another web site in the browser may not press buttons here
+            return self._send("refused: this request came from another web site", code=403)
         path = self.path.split("?")[0]
         m = re.fullmatch(r"/action/(start|stop|restart)", path)
         if m:
@@ -2377,6 +2452,8 @@ class Handler(BaseHTTPRequestHandler):
             chat.stop()
             return self._send("ok")
         if path == "/chat/settings":
+            if not password():                     # (the same rule as /chat/send: the keys of Claude and GitHub)
+                return self._send("set a password for the web interface first (wiki page Installation)", code=409)
             ok, msg = chat.set_settings(self._json_body())
             return self._send(msg, code=200 if ok else 400)
         if path == "/test/stop":
@@ -2469,7 +2546,6 @@ if __name__ == "__main__":
     read_control()                              # applies the standard profile once
     threading.Thread(target=video_loop, daemon=True).start()
     threading.Thread(target=watcher, daemon=True, name="watcher").start()
-    if not password():
-        print(f"WARNING: no password set ({PASSWORD_FILE}) - anyone on your network can watch")
+    password()                                  # makes one when there is none, and says where it is
     print(f"{APP_NAME} web on http://0.0.0.0:{PORT}")
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
