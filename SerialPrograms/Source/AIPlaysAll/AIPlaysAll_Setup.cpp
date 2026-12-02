@@ -10281,7 +10281,7 @@ public:
         m_port->setValidator(new QIntValidator(1, 65535, m_port));
         m_token = make_field(token, T("The token that the installer printed"));
         m_token->setEchoMode(QLineEdit::Password);
-        m_fetch_user = make_field("claudegg", "claudegg");
+        m_fetch_user = make_field("aiplaysall", "aiplaysall");
         m_fetch_password = make_field(QString(), T("The password of the Pi"));
         m_fetch_password->setEchoMode(QLineEdit::Password);
         for (PiField* field : {m_fetch_user, m_fetch_password}){
@@ -10569,6 +10569,12 @@ private:
             QString token;
             try{
                 token = fetch(host, user, password, error);
+                //  A card of before December 2026 made the user "claudegg": tried as well when the default is
+                //  left as it is and does not work.
+                if (token.isEmpty() && user == "aiplaysall"){
+                    QString old_error;
+                    token = fetch(host, "claudegg", password, old_error);
+                }
             }catch (...){
                 error = "The token could not be read from the Pi.";
             }
@@ -10686,8 +10692,8 @@ private:
         };
         static const Step STEPS[4] = {
             {"Plug the phone into the Raspberry Pi with its USB cable. On the phone, turn on Developer options and USB debugging, and allow the Pi when the phone asks.", nullptr},
-            {"On the Raspberry Pi, open a terminal and download AIPlaysAll:", "git clone --depth 1 https://github.com/MajorLOL/AIPlaysAll ClaudeGG"},
-            {"Then install the agent (as yourself, not with sudo):", "bash ClaudeGG/Mobile/agent/install-agent.sh"},
+            {"On the Raspberry Pi, open a terminal and download AIPlaysAll:", "git clone --depth 1 https://github.com/MajorLOL/AIPlaysAll"},
+            {"Then install the agent (as yourself, not with sudo):", "bash AIPlaysAll/Mobile/agent/install-agent.sh"},
             {"It prints the address and the token. Type them here and test the connection.", nullptr},
         };
         //  The SD card was prepared by AIPlaysAll: the Pi installs itself, nothing is typed on it.
@@ -10695,7 +10701,7 @@ private:
             {"Put the SD card in the Raspberry Pi and switch it on. The first time, it installs AIPlaysAll and the agent by itself: this takes 10 to 15 minutes.", nullptr},
             {"Plug the phone into the Raspberry Pi with its USB cable. On the phone, turn on Developer options and USB debugging, and allow the Pi when the phone asks.", nullptr},
             {"The address and the token are filled in already. Test the connection when the 15 minutes are over.", nullptr},
-            {"No answer? Put the SD card in this computer: the file claudegg/install.log on it says how far the Pi got.", nullptr},
+            {"No answer? Put the SD card in this computer: the file aiplaysall/install.log on it says how far the Pi got.", nullptr},
         };
         const Step* const steps = m_canvas->result().mobile_card ? CARD_STEPS : STEPS;
         const double left = place_rect.left();
@@ -11103,9 +11109,9 @@ const NetSpec& net_spec(const QString& console){
         "Address of the Raspberry Pi", "192.168.1.60",
         "On the Raspberry Pi",
         {
-            {"On a Raspberry Pi 4 or 5 with a 5 GHz USB Wi-Fi adapter from Vanilla's list, download AIPlaysAll and install the bridge as WiiU/vanilla-bridge/README.md says:", "git clone --depth 1 https://github.com/MajorLOL/AIPlaysAll ClaudeGG"},
+            {"On a Raspberry Pi 4 or 5 with a 5 GHz USB Wi-Fi adapter from Vanilla's list, download AIPlaysAll and install the bridge as WiiU/vanilla-bridge/README.md says:", "git clone --depth 1 https://github.com/MajorLOL/AIPlaysAll"},
             {"Start vanilla-pipe on the adapter (often wlan1) and leave it open:", "sudo vanilla-pipe -local wlan1"},
-            {"In a second terminal, start the bridge (USA or JPN for a console from there):", "./bridge-build/claudegg-wiiu-bridge --region EUR"},
+            {"In a second terminal, start the bridge (USA or JPN for a console from there):", "./bridge-build/aiplaysall-wiiu-bridge --region EUR"},
             {"Type the address of the Pi here and test the connection. Then run Connect the GamePad and press SYNC on the Wii U.", nullptr},
         },
         "Keep the Pi within a few meters of the Wii U, on a 5 GHz adapter from Vanilla's list. A press is quick; the picture over Wi-Fi is the slow part.",
@@ -16448,7 +16454,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         //  A stand-in for the Pi over SSH: the one password that works gives the token that was kept.
         phone_request.mobile_fetch_token = [](const QString& host, const QString& user, const QString& password, QString& error){
             QThread::msleep(150);
-            if (host == "192.168.7.7" && user == "claudegg" && password == "pi-password"){
+            if (host == "192.168.7.7" && user == "aiplaysall" && password == "pi-password"){
                 return QString("kept-token");
             }
             error = "The user or the password of the Pi is wrong.";

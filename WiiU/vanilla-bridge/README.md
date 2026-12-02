@@ -2,7 +2,7 @@
 
 > **Testers gezocht.** Dit is nog op geen enkele Wii U geprobeerd. Heb je een Wii U, een Raspberry Pi en een 5 GHz-wifiadapter? Probeer het en laat in de issue "Wii U: testers wanted" op GitHub weten wat werkt en wat niet (welke Pi, welke adapter, welke game).
 
-`claudegg-wiiu-bridge` laat een Raspberry Pi (of een andere Linux-machine) zich voordoen als de Wii U GamePad. AIPlaysAll kan daarna via het netwerk knoppen, sticks en touch sturen en het GamePad-scherm ophalen. De console hoeft niet gemod te worden.
+`aiplaysall-wiiu-bridge` laat een Raspberry Pi (of een andere Linux-machine) zich voordoen als de Wii U GamePad. AIPlaysAll kan daarna via het netwerk knoppen, sticks en touch sturen en het GamePad-scherm ophalen. De console hoeft niet gemod te worden.
 
 ```
 AIPlaysAll (Windows) --TCP 51200: commando's------> bridge --> vanilla-pipe --5 GHz-wifi--> Wii U
@@ -35,8 +35,8 @@ cmake --build vanilla/build --parallel
 sudo cmake --install vanilla/build
 
 # 2. deze brug
-git clone https://github.com/MajorLOL/AIPlaysAll.git ClaudeGG
-cmake -S ClaudeGG/WiiU/vanilla-bridge -B bridge-build
+git clone https://github.com/MajorLOL/AIPlaysAll.git
+cmake -S AIPlaysAll/WiiU/vanilla-bridge -B bridge-build
 cmake --build bridge-build --parallel
 ```
 
@@ -48,7 +48,7 @@ Twee terminals op de Pi:
 
 ```sh
 sudo vanilla-pipe -local wlan1
-./bridge-build/claudegg-wiiu-bridge          # --region EUR is de standaard
+./bridge-build/aiplaysall-wiiu-bridge          # --region EUR is de standaard
 ```
 
 Gebruik `--region USA` of `--region JPN` als de Wii U uit een andere regio komt, want de console controleert de regio van de GamePad.
@@ -62,7 +62,7 @@ Gebruik `--region USA` of `--region JPN` als de Wii U uit een andere regio komt,
    python bridge_client.py <ip-van-de-pi> SYNC SHDC --wait
    ```
 
-3. Bij `EVENT SYNCED` is de console opgeslagen in `~/.config/claudegg-wiiu/console.bin` op de Pi. Dit hoeft maar één keer.
+3. Bij `EVENT SYNCED` is de console opgeslagen in `~/.config/aiplaysall-wiiu/console.bin` op de Pi. Dit hoeft maar één keer (een console die vóór december 2026 is gekoppeld, in `~/.config/claudegg-wiiu/`, wordt nog gevonden).
 
 ## Verbinden en testen
 
@@ -106,7 +106,7 @@ Zonder Wii U kun je dit deel proberen met een testvideo:
 
 ```sh
 ffmpeg -f lavfi -i testsrc=size=854x480:rate=60 -t 10 -c:v libx264 -g 30 -f h264 test.h264
-./bridge-build/claudegg-wiiu-bridge --test-h264 test.h264
+./bridge-build/aiplaysall-wiiu-bridge --test-h264 test.h264
 curl -s http://localhost:51202/v1/video --output - | head -c 200000 > beelden.bin
 ```
 

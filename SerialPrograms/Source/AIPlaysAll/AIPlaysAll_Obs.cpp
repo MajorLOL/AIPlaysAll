@@ -1054,7 +1054,7 @@ void Connection::send_json(int op, const QJsonObject& data){
 }
 
 QString Connection::request(const QString& type, const QJsonObject& data){
-    const QString id = QString("claudegg-%1").arg(m_next_id++);
+    const QString id = QString("aiplaysall-%1").arg(m_next_id++);
     QJsonObject d;
     d["requestType"] = type;
     d["requestId"] = id;

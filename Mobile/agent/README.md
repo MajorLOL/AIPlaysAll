@@ -24,19 +24,19 @@ well as a 4, and the program that decides is one for all consoles. (The older bo
 On the Pi (Raspberry Pi OS, 64-bit is not needed for the agent):
 
 ```bash
-git clone --depth 1 https://github.com/MajorLOL/AIPlaysAll.git ClaudeGG
-cd ClaudeGG/Mobile/agent
+git clone --depth 1 https://github.com/MajorLOL/AIPlaysAll.git
+cd AIPlaysAll/Mobile/agent
 bash install-agent.sh
 ```
 
 (Run the installer as yourself, not with `sudo`: it asks for `sudo` where it needs it, and the service runs as you.)
-It installs `adb`, Python 3 and `ffmpeg` (for the live picture), copies the agent to `~/claudegg-agent`, starts it as a service on port 8765
+It installs `adb`, Python 3 and `ffmpeg` (for the live picture), copies the agent to `~/aiplaysall-agent`, starts it as a service on port 8765
 and prints the address and the token to enter in AIPlaysAll (under the setup of a Raspberry Pi). The token is
-made the first time and kept in `~/.claudegg-agent/token`; `claudegg_agent.py --print-token` shows it again.
+made the first time and kept in `~/.aiplaysall-agent/token`; `aiplaysall_agent.py --print-token` shows it again.
 
 **Updating** an agent that is installed: in the folder of the clone on the Pi, `git pull`, then `bash Mobile/agent/install-agent.sh`
-again. The token stays the same, and the service is restarted with the new file. `python3 ~/claudegg-agent/claudegg_agent.py --version`
-says which version is installed; AIPlaysAll's own GO Battle League needs 0.2.0 or later and says so when the agent is older; 0.2.1 taps faster (see *Speed*); AIPlaysAll's own daily run needs 0.2.3 (the list of the installed apps); 0.2.4 gives the temperatures, so that AIPlaysAll can pause when the phone or the Pi gets hot (without them it plays on, as before). 0.2.5 says whether the phone is awake and shows its lock screen, and takes that away, so that AIPlaysAll can do what the bot of the Pi does when the phone locks itself (without them it takes the phone as awake and unlocked). 0.2.6 can change the display size of the phone and put it back, and keeps the record of that, so that AIPlaysAll can let Android draw the game in the right shape on a phone whose screen is shaped differently from the one the bot is written for, as the bot of the Pi does (without it AIPlaysAll does not check the shape of the screen and plays as it did).
+again. The token stays the same, and the service is restarted with the new file. `python3 ~/aiplaysall-agent/aiplaysall_agent.py --version`
+says which version is installed; AIPlaysAll's own GO Battle League needs 0.2.0 or later and says so when the agent is older; 0.2.1 taps faster (see *Speed*); AIPlaysAll's own daily run needs 0.2.3 (the list of the installed apps); 0.2.4 gives the temperatures, so that AIPlaysAll can pause when the phone or the Pi gets hot (without them it plays on, as before). 0.2.5 says whether the phone is awake and shows its lock screen, and takes that away, so that AIPlaysAll can do what the bot of the Pi does when the phone locks itself (without them it takes the phone as awake and unlocked). 0.2.6 can change the display size of the phone and put it back, and keeps the record of that, so that AIPlaysAll can let Android draw the game in the right shape on a phone whose screen is shaped differently from the one the bot is written for, as the bot of the Pi does (without it AIPlaysAll does not check the shape of the screen and plays as it did). 0.5.0 has the new name: the service `aiplaysall-agent` in `~/aiplaysall-agent`, the token in `~/.aiplaysall-agent/token`; its `install-agent.sh` moves a Pi with the old `claudegg-agent` (service, folder and token) over by itself, so the address and the token stay the same.
 
 **A quicker live picture with scrcpy** (agent 0.3.0, experimental, not tried on a phone yet): the live picture can come from the server of
 [scrcpy](https://github.com/Genymobile/scrcpy) (Apache-2.0, a separate project) in place of Android's `screenrecord`: less delay, no
@@ -69,7 +69,7 @@ HTTP with JSON on the local network. Everything but `/v1/ping` and the status pa
 | `GET /v1/screen` | the screen as a PNG (`X-Screen-Width`, `X-Screen-Height`) |
 | `GET /v1/video?fps=10&width=540` | the screen live, about ten pictures a second (a screenshot takes one to three seconds): JPEG pictures in a `multipart/x-mixed-replace` stream (boundary `frame`, each part with its `Content-Length`). `screenrecord` (H.264) goes through `ffmpeg` on the Pi; one pipeline serves all who look, starts with the first and stops five seconds after the last, and is started again every 170 seconds (`screenrecord` ends after 180) without the viewer noticing. A screen that does not change gives the last picture again once a second. `fps` 1 to 30, `width` 100 to 2000 (a pipeline that is running keeps the values it started with) |
 | `GET /v1/audio` | the sound of the phone live, for the stream in OBS (agent 0.4.0, Android 11 or newer): raw PCM, 16-bit little-endian, 48000 Hz, two channels (header `X-Audio-Format`), from scrcpy's server with sound only. `install-agent.sh` downloads that server (scrcpy 3.3.3, its SHA-256 checked), also when the picture stays `screenrecord`'s. One listener at a time: a new one ends the one before (AIPlaysAll listens and passes it on). 501 without scrcpy's server, 502 with what went wrong when the phone gives no sound |
-| `POST /v1/update`, `GET /v1/update` | the agent updates itself when AIPlaysAll asks (the checkup does when the agent is older than the newest one it knows): `git pull` in the clone it was installed from (`install-agent.sh` writes its folder to `~/claudegg-agent/source`), then its `install-agent.sh`, in a unit of its own (`sudo -n systemd-run`, so the restart of the agent does not end it); the log is `~/claudegg-agent/update.log`. Needs sudo without a password, which the SD card of AIPlaysAll sets up. `GET` says whether it runs and gives the end of its log. An agent older than 0.4.0 has no update yet: update that one once by hand |
+| `POST /v1/update`, `GET /v1/update` | the agent updates itself when AIPlaysAll asks (the checkup does when the agent is older than the newest one it knows): `git pull` in the clone it was installed from (`install-agent.sh` writes its folder to `~/aiplaysall-agent/source`), then its `install-agent.sh`, in a unit of its own (`sudo -n systemd-run`, so the restart of the agent does not end it); the log is `~/aiplaysall-agent/update.log`. Needs sudo without a password, which the SD card of AIPlaysAll sets up. `GET` says whether it runs and gives the end of its log. An agent older than 0.4.0 has no update yet: update that one once by hand |
 | `POST /v1/tap` `{x, y, ms, kind}` | a press of `ms` milliseconds (120): a very short tap is missed by Unity games. `kind`: `"press"` (the default), `"tap"` (a plain `input tap`, finger down and up at once: some screens of a game take this and not a press) or `"motion"` (finger down, `ms`, finger up as separate touch events, Android 11 and newer) |
 | `POST /v1/swipe` `{x1, y1, x2, y2, ms}` | a swipe (300 ms) |
 | `POST /v1/swipes` `{strokes: [[x1, y1, x2, y2, ms], ...]}` | up to 50 swipes one after the other in ONE `adb` command: the phone starts the next the moment one is done |
@@ -91,7 +91,7 @@ off, not authorised, or not there) or 504 (`adb` does not answer).
 
 The bot is started and stopped with `sudo -n /usr/bin/systemctl`: the user of the agent needs a sudoers rule for
 `start`, `stop` and `restart` of `spin-stop`, and nothing else. `install-agent.sh` checks one with `visudo` and writes it
-to `/etc/sudoers.d/claudegg-agent` (the bot's web interface needs the same rule, see the page *Installation* of the wiki);
+to `/etc/sudoers.d/aiplaysall-agent` (the bot's web interface needs the same rule, see the page *Installation* of the wiki);
 without it the answer is a 502 that says so.
 
 What it will not do: run a program of its caller or write a file on the phone. Every argument is checked
@@ -110,7 +110,7 @@ has the phone start a shell before the tap itself begins: tens of milliseconds o
 - When the phone goes away, the command in the shell is an error (502, as before) and is never tried twice;
   the next one starts a new shell.
 - `--no-shell-session` goes back to a new `adb shell` for every command.
-- `claudegg_agent.py --measure` measures it on your own phone: it sends 20 times a key that does nothing
+- `aiplaysall_agent.py --measure` measures it on your own phone: it sends 20 times a key that does nothing
   (`input keyevent 0`) each way and prints the middle and slowest time. Leave the bot and AIPlaysAll stopped
   while it runs.
 
@@ -125,7 +125,7 @@ What else takes time with a phone:
 - Wi-Fi between the computer and the Pi: a cable (or the Pi and the computer on the same 5 GHz network)
   keeps each request to a few milliseconds.
 
-`claudegg_agent.py --help` lists the options (`--port`, `--serial` for more than one phone, `--display` for a
+`aiplaysall_agent.py --help` lists the options (`--port`, `--serial` for more than one phone, `--display` for a
 foldable's second screen, `--host 127.0.0.1` to listen on the Pi itself only).
 
 ## Tests

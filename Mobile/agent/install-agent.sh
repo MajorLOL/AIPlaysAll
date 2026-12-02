@@ -14,7 +14,8 @@ set -e
 SCRCPY_DEFAULT_VERSION="3.3.3"
 SCRCPY_DEFAULT_SHA256="7e70323ba7f259649dd4acce97ac4fefbae8102b2c6d91e2e7be613fd5354be0"
 HERE="$(cd "$(dirname "$0")" && pwd)"
-TARGET="$HOME/claudegg-agent"
+TARGET="$HOME/aiplaysall-agent"
+TOKEN_FOLDER="$HOME/.aiplaysall-agent"
 VIDEO_ARGS=""
 if [ "${1:-}" = "--scrcpy" ]; then
   SCRCPY_FILE="${2:?--scrcpy needs the file scrcpy-server-vX.Y.Z}"
@@ -33,12 +34,42 @@ for i in 1 2 3; do
   echo "Trying the packages again in 20 seconds..."; sleep 20
 done
 
+echo "== From the old name (claudegg-agent) =="
+#  Until agent 0.5.0 (December 2026) the agent was called claudegg-agent. A Pi that has it is moved over here, by its
+#  own update or by running this again: the old service stops and goes, its folder (scrcpy's server, the models)
+#  becomes ~/aiplaysall-agent, and the token moves along, so AIPlaysAll keeps the token it has. A card that an older
+#  AIPlaysAll prepared writes the token to the old place too. The clone keeps its folder (~/ClaudeGG on such a Pi).
+OLD_TARGET="$HOME/claudegg-agent"
+OLD_TOKEN_FOLDER="$HOME/.claudegg-agent"
+moved=""
+if [ -f /etc/systemd/system/claudegg-agent.service ]; then
+  sudo systemctl disable --now claudegg-agent >/dev/null 2>&1 || true
+  sudo rm -f /etc/systemd/system/claudegg-agent.service
+  sudo systemctl daemon-reload || true
+  moved="$moved service"
+fi
+for old in /etc/sudoers.d/claudegg-agent /etc/udev/rules.d/51-claudegg-adb.rules; do
+  if [ -e "$old" ]; then sudo rm -f "$old"; moved="$moved $old"; fi
+done
+if [ -d "$OLD_TARGET" ] && [ ! -e "$TARGET" ]; then
+  mv "$OLD_TARGET" "$TARGET"
+  rm -f "$TARGET/claudegg_agent.py"
+  moved="$moved folder"
+fi
+if [ -f "$OLD_TOKEN_FOLDER/token" ] && [ ! -f "$TOKEN_FOLDER/token" ]; then
+  install -d -m 700 "$TOKEN_FOLDER"
+  mv "$OLD_TOKEN_FOLDER/token" "$TOKEN_FOLDER/token"
+  rmdir "$OLD_TOKEN_FOLDER" 2>/dev/null || true
+  moved="$moved token"
+fi
+if [ -n "$moved" ]; then echo "Taken over from claudegg-agent:$moved"; else echo "Nothing of the old name here."; fi
+
 echo "== Permission to use the phone over USB (udev) =="
 #  Without a udev rule, adb on Linux says "insufficient permissions for device: missing udev rules?". This rule gives the
 #  group plugdev (which the user of Raspberry Pi OS is in) any USB device with an adb interface (class ff, subclass 42,
 #  protocol 01), whatever its make.
 sudo apt-get install -y android-sdk-platform-tools-common >/dev/null 2>&1 || true
-sudo tee /etc/udev/rules.d/51-claudegg-adb.rules >/dev/null <<'RULES'
+sudo tee /etc/udev/rules.d/51-aiplaysall-adb.rules >/dev/null <<'RULES'
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ENV{ID_USB_INTERFACES}=="*:ff4201:*", MODE="0660", GROUP="plugdev", TAG+="uaccess"
 RULES
 getent group plugdev >/dev/null && sudo usermod -aG plugdev "$USER" || true
@@ -46,12 +77,12 @@ sudo udevadm control --reload-rules || true
 sudo udevadm trigger --subsystem-match=usb || true
 #  An adb server that was started before the rule keeps its old view of the phone.
 adb kill-server >/dev/null 2>&1 || true
-echo "Written: /etc/udev/rules.d/51-claudegg-adb.rules"
+echo "Written: /etc/udev/rules.d/51-aiplaysall-adb.rules"
 
 echo "== The agent =="
 mkdir -p "$TARGET"
-cp "$HERE/claudegg_agent.py" "$TARGET/"
-chmod 755 "$TARGET/claudegg_agent.py"
+cp "$HERE/aiplaysall_agent.py" "$TARGET/"
+chmod 755 "$TARGET/aiplaysall_agent.py"
 #  Where this clone is: the agent updates itself from it when AIPlaysAll asks (POST /v1/update), no login on the Pi.
 ( cd "$HERE/../.." && pwd ) > "$TARGET/source"
 if [ -n "${SCRCPY_FILE:-}" ]; then
@@ -85,15 +116,15 @@ RULE="$USER ALL=(root) NOPASSWD: /usr/bin/systemctl start spin-stop, /usr/bin/sy
 RULE_FILE="$(mktemp)"
 echo "$RULE" > "$RULE_FILE"
 if sudo visudo -cf "$RULE_FILE" >/dev/null; then
-  sudo install -m 0440 -o root -g root "$RULE_FILE" /etc/sudoers.d/claudegg-agent
-  echo "Written: /etc/sudoers.d/claudegg-agent"
+  sudo install -m 0440 -o root -g root "$RULE_FILE" /etc/sudoers.d/aiplaysall-agent
+  echo "Written: /etc/sudoers.d/aiplaysall-agent"
 else
   echo "visudo did not accept the rule, so nothing was written: add the rule of the Installation page of the bot yourself."
 fi
 rm -f "$RULE_FILE"
 
 echo "== The service (starts by itself, restarts when it stops) =="
-sudo tee /etc/systemd/system/claudegg-agent.service >/dev/null <<UNIT
+sudo tee /etc/systemd/system/aiplaysall-agent.service >/dev/null <<UNIT
 [Unit]
 Description=AIPlaysAll agent (the hands and eyes of an Android phone)
 After=network-online.target
@@ -102,7 +133,7 @@ Wants=network-online.target
 [Service]
 User=$USER
 WorkingDirectory=$TARGET
-ExecStart=/usr/bin/python3 $TARGET/claudegg_agent.py$VIDEO_ARGS
+ExecStart=/usr/bin/python3 $TARGET/aiplaysall_agent.py$VIDEO_ARGS
 Restart=always
 RestartSec=5
 
@@ -110,11 +141,11 @@ RestartSec=5
 WantedBy=multi-user.target
 UNIT
 sudo systemctl daemon-reload
-sudo systemctl enable claudegg-agent
+sudo systemctl enable aiplaysall-agent
 #  restart, not start: an agent that runs already (an update) must load the new file.
-sudo systemctl restart claudegg-agent
+sudo systemctl restart aiplaysall-agent
 sleep 2
-echo "Agent $(python3 "$TARGET/claudegg_agent.py" --version 2>/dev/null || echo '?') runs."
+echo "Agent $(python3 "$TARGET/aiplaysall_agent.py" --version 2>/dev/null || echo '?') runs."
 
 echo
 echo "== The phone =="
@@ -125,12 +156,13 @@ echo "(A line with 'device' is a phone that works; 'unauthorized': accept the qu
 echo
 echo "== What to enter in AIPlaysAll =="
 echo "Address: $(hostname -I | awk '{print $1}')   Port: 8765"
-if [ -n "${CLAUDEGG_HIDE_TOKEN:-}" ]; then
+#  AIPLAYSALL_HIDE_TOKEN; CLAUDEGG_HIDE_TOKEN is the same from an agent or a card of before 0.5.0.
+if [ -n "${AIPLAYSALL_HIDE_TOKEN:-}${CLAUDEGG_HIDE_TOKEN:-}" ]; then
   # Run by the first start of a card that AIPlaysAll prepared: this goes to install.log on the card,
   # which any computer can read. AIPlaysAll has the token already.
-  echo "Token:   (not shown here; on the Pi: python3 $TARGET/claudegg_agent.py --print-token)"
+  echo "Token:   (not shown here; on the Pi: python3 $TARGET/aiplaysall_agent.py --print-token)"
 else
-  echo "Token:   $(python3 "$TARGET/claudegg_agent.py" --print-token)"
+  echo "Token:   $(python3 "$TARGET/aiplaysall_agent.py" --print-token)"
 fi
 echo "Anyone who has the token can use the phone: keep it to yourself."
 

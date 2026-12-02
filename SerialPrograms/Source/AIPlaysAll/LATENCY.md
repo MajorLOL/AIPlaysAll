@@ -19,7 +19,7 @@ Every route from AIPlaysAll to a game is the same chain: **the picture** comes i
 
 ## What AIPlaysAll does now
 
-- **Phone agent 0.2.1** (`Mobile/agent`): taps, swipes, keys and text go through one `adb shell` that stays open, instead of a new `adb shell` for every tap. The agent waits for each command to end as before, and never tries a tap twice when the phone goes away. `claudegg_agent.py --measure` measures the gain on your own phone. See [the agent's README](../../../Mobile/agent/README.md), *Speed*.
+- **Phone agent 0.2.1** (`Mobile/agent`): taps, swipes, keys and text go through one `adb shell` that stays open, instead of a new `adb shell` for every tap. The agent waits for each command to end as before, and never tries a tap twice when the phone goes away. `aiplaysall_agent.py --measure` measures the gain on your own phone. See [the agent's README](../../../Mobile/agent/README.md), *Speed*.
 - **TCP_NODELAY in the agent**: an answer is written in pieces, and without it the last small piece waits for an acknowledgement that Windows sends late on purpose (up to 200 ms). Every connection to the agent now has it, and a live picture goes out in one piece.
 - **Claude Plays, `wait` until the picture changes**: it looks every 50 ms instead of every 250 ms, so a change is seen about 100 ms sooner on average. Waiting until the picture is *still* still compares looks 250 ms apart, so slow motion is not taken for still, but it does so at every look of 50 ms: it ends when that held for 0.75 s in a row (three such steps, as before), and so within 50 ms of that point instead of up to 250 ms after it: on average about 100 ms sooner per wait.
 - **Claude Plays, already**: the answer comes as a stream, the conversation is cached on Anthropic's side (a cached request starts sooner and costs less), the effort is "low", and the pictures go as JPEG at the size you choose (384, 640 or 960 wide). A smaller picture is a faster answer.
@@ -33,13 +33,13 @@ Every route from AIPlaysAll to a game is the same chain: **the picture** comes i
 2. **Give the capture card 60 frames a second.** At 60 fps a new picture comes every 17 ms; at 10 fps every 100 ms. Uncompressed (YUY2/NV12) is a little faster than MJPEG, which the processor has to decode first, but only when the card gives it at the same frame rate: a card on USB 2 often gives 1080p uncompressed at only 5 or 10 fps. AIPlaysAll now picks, for a resolution, the format with the most frames a second, and of those the uncompressed one. The resolution, format and frame rate under the video can still be set by hand (the global setting *Show all FPS Options* shows every choice). 720p at 60 is often better than 1080p at 30.
 3. **Remote Play over a cable.** Console and computer on a wired network, or at least on 5 GHz Wi-Fi. In chiaki-ng a lower resolution (720p) and a higher frame rate (60) react faster than 1080p 30.
 4. **A board on a USB-to-serial adapter** (the Pico W setups): if the adapter has an FTDI chip, Windows waits 16 ms by default before it hands over a short answer. Device Manager → the COM port → *Port Settings* → *Advanced* → *Latency Timer* 1 ms. (The ESP32-S3 has its own USB and does not need this.)
-5. **Phone**: update the agent on the Pi (`git pull`, then `bash Mobile/agent/install-agent.sh`) and run `python3 ~/claudegg-agent/claudegg_agent.py --measure` with the bot stopped. A newer Android taps faster: older versions start a small Java program for every tap. Pi and computer on a cable, or on the same 5 GHz network.
+5. **Phone**: update the agent on the Pi (`git pull`, then `bash Mobile/agent/install-agent.sh`) and run `python3 ~/aiplaysall-agent/aiplaysall_agent.py --measure` with the bot stopped. A newer Android taps faster: older versions start a small Java program for every tap. Pi and computer on a cable, or on the same 5 GHz network.
 6. **Claude Plays**: Haiku for games that need quick turns, the smallest picture that still shows what matters, and let the program's readers do the looking (*The program sees: ...*): a turn with only text is faster than one with a picture.
 
 ## Measuring it yourself
 
 - Claude Plays: every action in the log says how long Claude's turn took and how long the console took (`(Claude 2.1 s, the console 0.6 s)`), every tenth action and the end of the session give the average and the slowest turn. Through the MCP server it is Claude Code's turn. That shows at once whether to choose a faster model or a smaller picture (Claude's part) or to look at the console's side.
-- The phone: `claudegg_agent.py --measure` (above).
+- The phone: `aiplaysall_agent.py --measure` (above).
 - The whole chain on a console: film the screen and the board's LED (or a press you can see) with a phone in slow motion (240 fps is 4 ms a frame) and count the frames from the press to the first change on screen. A streaming company measured its latency this way, with a 1000 fps camera.
 
 ## Sources

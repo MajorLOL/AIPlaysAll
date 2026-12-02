@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-// claudegg-wiiu-bridge
+// aiplaysall-wiiu-bridge
 //
 // Runs on a Raspberry Pi (or another Linux machine) next to vanilla-pipe and
 // acts as the Wii U GamePad for AIPlaysAll:
@@ -721,7 +721,7 @@ static void accept_cmd_client(int lfd)
         if (cmd_clients[i].fd < 0) {
             cmd_clients[i].fd = fd;
             cmd_clients[i].len = 0;
-            send_line(fd, "HELLO claudegg-wiiu-bridge 1");
+            send_line(fd, "HELLO aiplaysall-wiiu-bridge 1");
             return;
         }
     }
@@ -788,7 +788,7 @@ static void usage(const char *argv0)
         "  --quality <q>       JPEG quality as ffmpeg's -q:v, 2 (best) to 31 (default 5)\n"
         "  --region <r>        GamePad region: EUR USA JPN AUS KOR CHN TWN (default EUR)\n"
         "  --console <file>    where the synced console is stored\n"
-        "                      (default ~/.config/claudegg-wiiu/console.bin)\n"
+        "                      (default ~/.config/aiplaysall-wiiu/console.bin)\n"
         "  --verbose           print Vanilla's log\n"
         "  --test-h264 <file>  no Wii U: play this raw H.264 file (in a loop) as the GamePad\n"
         "                      screen, to try the pictures for AIPlaysAll\n"
@@ -802,7 +802,15 @@ int main(int argc, char **argv)
     int region = VANILLA_REGION_EUROPE;
 
     const char *home = getenv("HOME");
-    snprintf(console_path, sizeof(console_path), "%s/.config/claudegg-wiiu/console.bin", home ? home : ".");
+    snprintf(console_path, sizeof(console_path), "%s/.config/aiplaysall-wiiu/console.bin", home ? home : ".");
+    {
+        /* Paired before December 2026 (claudegg-wiiu-bridge): keep using that file. */
+        char old_path[sizeof(console_path)];
+        snprintf(old_path, sizeof(old_path), "%s/.config/claudegg-wiiu/console.bin", home ? home : ".");
+        if (access(console_path, F_OK) != 0 && access(old_path, F_OK) == 0) {
+            snprintf(console_path, sizeof(console_path), "%s", old_path);
+        }
+    }
 
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
@@ -857,7 +865,7 @@ int main(int argc, char **argv)
     int http_lfd = listen_on(bind_addr, http_port);
     if (cmd_lfd < 0 || vid_lfd < 0 || http_lfd < 0) return 1;
 
-    fprintf(stderr, "claudegg-wiiu-bridge: commands on %s:%d, H.264 on %d, JPEG over HTTP on %d, console file %s\n",
+    fprintf(stderr, "aiplaysall-wiiu-bridge: commands on %s:%d, H.264 on %d, JPEG over HTTP on %d, console file %s\n",
         bind_addr, cmd_port, video_port, http_port, console_path);
 
     while (!quit_requested) {

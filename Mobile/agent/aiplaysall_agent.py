@@ -7,7 +7,7 @@ only what it is asked: a picture of the screen, a tap, a swipe, a key. It is the
 phone, the way a Pico is that of a Nintendo Switch.
 
 It speaks HTTP with JSON, on the local network, and wants a token (made the first time it starts, kept
-in ~/.claudegg-agent/token) in the header "Authorization: Bearer <token>". What it can do is the list of
+in ~/.aiplaysall-agent/token) in the header "Authorization: Bearer <token>". What it can do is the list of
 the endpoints below, and the arguments are checked before an `adb` command is made (on the Pi a list of
 arguments, never a line for a shell; on the phone only checked numbers, key names and plain text). The
 taps, swipes and keys go through one `adb shell` that stays open (ShellSession): faster than a new one each.
@@ -94,7 +94,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 #  What this agent can do that the first one (0.1.0) could not; AIPlaysAll asks for these before a program of its own plays.
 FEATURES = ("tap_kind", "app", "bot_file", "touch", "app_list", "heat", "power", "display", "models", "audio", "update")
 DISPLAY_SIZE = re.compile(r"[1-9][0-9]{2,4}x[1-9][0-9]{2,4}\Z")      #  the argument of `wm size`: two whole numbers, nothing else
@@ -123,7 +123,7 @@ VIDEO_REPEAT_SECONDS = 1.0  #  a screen that does not change gives no new pictur
 #  gives H.264 without the 180 s limit of `screenrecord` and with less delay; the agent reads it over an adb
 #  forward and gives it to ffmpeg as screenrecord's video. No window and no control: the touches stay `input`.
 SCRCPY_DEVICE_PATH = "/data/local/tmp/aiplaysall-scrcpy-server.jar"
-SCRCPY_SERVER_FILE = os.path.expanduser("~/claudegg-agent/scrcpy-server")
+SCRCPY_SERVER_FILE = os.path.expanduser("~/aiplaysall-agent/scrcpy-server")
 SCRCPY_CONNECT_SECONDS = 10     #  how long the server may take to start listening on the phone
 SCRCPY_BIT_RATE = 6000000
 SCRCPY_VERSION = re.compile(r"^[0-9]+\.[0-9]+(\.[0-9]+)?$")
@@ -175,7 +175,7 @@ MODEL_FILES = (
     "model_detector_encounter.onnx", "predictor.onnx", "model_detector_map_v2_anchors.f32",
     "model_detector_clickable_v2_anchors.f32", "model_detector_encounter_anchors.f32",
 )
-MODEL_FOLDERS = ("~/claudegg-agent/models", "~/onnx")
+MODEL_FOLDERS = ("~/aiplaysall-agent/models", "~/onnx")
 MODEL_FILE_BYTES = 64 * 1024 * 1024
 
 #  The keys a program may press (Android's key events). Others by their number, 0 to 300.
@@ -246,7 +246,7 @@ class Adb:
 
 #  Without a udev rule adb on Linux says "insufficient permissions for device: missing udev rules?". The same rule as
 #  install-agent.sh: the group plugdev may use any USB device with an adb interface (class ff, subclass 42, protocol 01).
-UDEV_RULE_FILE = "/etc/udev/rules.d/51-claudegg-adb.rules"
+UDEV_RULE_FILE = "/etc/udev/rules.d/51-aiplaysall-adb.rules"
 UDEV_RULE = ('SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ENV{ID_USB_INTERFACES}=="*:ff4201:*", '
              'MODE="0660", GROUP="plugdev", TAG+="uaccess"\n')
 
@@ -279,16 +279,16 @@ class UsbRepair:
             for line, data in steps:
                 done = subprocess.run(line, input=data, capture_output=True, timeout=30)
                 if done.returncode != 0:
-                    sys.stderr.write("claudegg-agent: the udev rule for adb could not be put in place: %s\n"
+                    sys.stderr.write("aiplaysall-agent: the udev rule for adb could not be put in place: %s\n"
                                      % done.stderr.decode(errors="ignore").strip())
                     return False
             subprocess.run(self.adb_command + ["kill-server"], capture_output=True, timeout=30)
             time.sleep(1.5)
             subprocess.run(self.adb_command + ["start-server"], capture_output=True, timeout=30)
-            sys.stderr.write("claudegg-agent: the udev rule for adb is put in place (%s)\n" % self.rule_file)
+            sys.stderr.write("aiplaysall-agent: the udev rule for adb is put in place (%s)\n" % self.rule_file)
             return True
         except (OSError, subprocess.TimeoutExpired) as error:
-            sys.stderr.write("claudegg-agent: the udev rule for adb could not be put in place: %s\n" % error)
+            sys.stderr.write("aiplaysall-agent: the udev rule for adb could not be put in place: %s\n" % error)
             return False
 
 
@@ -861,12 +861,12 @@ class AudioRelay:
 
 class Updater:
     """POST /v1/update: the agent updates itself from the clone of AIPlaysAll that it was installed from (install-agent.sh
-    writes its folder to ~/claudegg-agent/source). It runs in a unit of its own (`sudo -n systemd-run`), because
+    writes its folder to ~/aiplaysall-agent/source). It runs in a unit of its own (`sudo -n systemd-run`), because
     install-agent.sh restarts the agent, which would end anything the agent started itself.
 
     `command` (a test) is run in place of systemd-run, with the folder of the clone as its last argument."""
 
-    UNIT = "claudegg-agent-update"
+    UNIT = "aiplaysall-agent-update"
 
     def __init__(self, folder=None, command=None, systemctl=("systemctl",)):
         self.folder = folder or os.path.dirname(os.path.abspath(__file__))
@@ -916,7 +916,7 @@ class Updater:
             import pwd
             user = pwd.getpwuid(os.getuid())
             line = ["sudo", "-n", "systemd-run", "--unit", self.UNIT, "--collect", "--uid", user.pw_name,
-                    "--setenv", "HOME=" + user.pw_dir, "--setenv", "CLAUDEGG_HIDE_TOKEN=1",
+                    "--setenv", "HOME=" + user.pw_dir, "--setenv", "AIPLAYSALL_HIDE_TOKEN=1",
                     "--working-directory", user.pw_dir, "/bin/bash", "-c", script, source]
         try:
             done = subprocess.run(line, capture_output=True, timeout=30)
@@ -1550,6 +1550,24 @@ class Bot:
         self.test.update(ok=ok, result=text, end=time.time())
 
 
+OLD_TOKEN_FILE = os.path.expanduser("~/.claudegg-agent/token")
+
+
+def take_over_old_token(path, old=OLD_TOKEN_FILE):
+    """Before 0.5.0 the agent was claudegg-agent and its token was in ~/.claudegg-agent/token: when the new file is
+    not there, the old one is moved to it, so that AIPlaysAll keeps the token it has. True when it was moved."""
+    if os.path.exists(path) or not os.path.isfile(old):
+        return False
+    try:
+        folder = os.path.dirname(path)
+        if folder:
+            os.makedirs(folder, mode=0o700, exist_ok=True)
+        os.replace(old, path)
+        return True
+    except OSError:
+        return False
+
+
 def read_or_make_token(path):
     """The token of this agent: made at the first start, readable by its user only."""
     try:
@@ -1626,7 +1644,7 @@ pre { margin: 0; max-height: 320px; overflow: auto; color: #cfd3df; font: 12.5px
 <main>
 <form id="login" hidden>
 <h1>AIPlaysAll phone</h1>
-<p class="muted">Type the token of this agent. It stays in this tab until the tab is closed. On the Raspberry Pi it is printed by <code>claudegg_agent.py --print-token</code>.</p>
+<p class="muted">Type the token of this agent. It stays in this tab until the tab is closed. On the Raspberry Pi it is printed by <code>aiplaysall_agent.py --print-token</code>.</p>
 <label for="token">Token</label>
 <input id="token" type="password" autocomplete="off" required>
 <button type="submit">Open</button>
@@ -1673,7 +1691,7 @@ pre { margin: 0; max-height: 320px; overflow: auto; color: #cfd3df; font: 12.5px
 <script>
 (function () {
   "use strict";
-  const KEY = "claudegg-agent-token";
+  const KEY = "aiplaysall-agent-token";
   const BOT_EVERY = 4000, SCREEN_EVERY = 10000, INFO_EVERY = 60000;
   const $ = (id) => document.getElementById(id);
   let token = "";
@@ -1886,7 +1904,7 @@ def model_file(name, folders=MODEL_FOLDERS):
 def make_handler(phone, token, quiet=True, models=MODEL_FOLDERS, updater=None):
     updater = updater if updater is not None else Updater()
     class Handler(BaseHTTPRequestHandler):
-        server_version = "ClaudeGGAgent/" + VERSION
+        server_version = "AIPlaysAllAgent/" + VERSION
         protocol_version = "HTTP/1.0"      #  one answer per connection: the end of the answer is the close
         #  TCP_NODELAY: an answer is written in pieces (the headers, then the body; a picture of the live stream,
         #  then the line after it). Without it the system holds back a small last piece until the computer has
@@ -2005,13 +2023,13 @@ def make_handler(phone, token, quiet=True, models=MODEL_FOLDERS, updater=None):
                 if method == "GET" and path in ("/", "/status"):
                     return self._send(200, STATUS_PAGE, "text/html; charset=utf-8", STATUS_PAGE_HEADERS)
                 if method == "GET" and path == "/v1/ping":
-                    return self._send(200, {"ok": True, "agent": "claudegg-agent", "version": VERSION,
+                    return self._send(200, {"ok": True, "agent": "aiplaysall-agent", "version": VERSION,
                                            "features": list(FEATURES)})
                 if not self._authorized():
                     return self._send(401, {"error": "the token is missing or wrong"})
                 #  No lock: a tap does not wait for a picture that is being taken.
                 if method == "GET" and path == "/v1/info":
-                    return self._send(200, dict(phone.info(), agent="claudegg-agent", version=VERSION,
+                    return self._send(200, dict(phone.info(), agent="aiplaysall-agent", version=VERSION,
                                                     features=list(FEATURES)))
                 if method == "GET" and path == "/v1/heat":
                     return self._send(200, dict(phone.heat(), ok=True))
@@ -2174,7 +2192,7 @@ def main(argv=None):
     parser.add_argument("--bot-home", default=None, help="where the Pokemon GO bot's files are (default: the home folder; for tests)")
     parser.add_argument("--systemctl", action="append", default=None, help="the command that starts and stops the bot's service, one argument at a time (for tests)")
     parser.add_argument("--bot-python", action="append", default=None, help="the python that runs a test of the bot, one argument at a time (for tests)")
-    parser.add_argument("--token-file", default=os.path.expanduser("~/.claudegg-agent/token"))
+    parser.add_argument("--token-file", default=os.path.expanduser("~/.aiplaysall-agent/token"))
     parser.add_argument("--print-token", action="store_true", help="print the token and end")
     parser.add_argument("--version", action="version", version=VERSION, help="print the version of the agent and end")
     parser.add_argument("--verbose", action="store_true", help="log every request")
@@ -2200,6 +2218,7 @@ def main(argv=None):
         if not os.path.isfile(args.scrcpy_server):
             parser.error("scrcpy's server is not at %s (--scrcpy-server)" % args.scrcpy_server)
         scrcpy = (args.scrcpy_server, args.scrcpy_version)
+    take_over_old_token(args.token_file)
     token = read_or_make_token(args.token_file)
     if args.print_token:
         print(token)
