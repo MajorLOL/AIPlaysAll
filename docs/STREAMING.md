@@ -60,6 +60,8 @@ If OBS or AIPlaysAll shows the capture card black: Windows can give a card to on
 
 ## The phone in OBS
 
+> **Not Pokémon GO.** Do not stream Pokémon GO played by AIPlaysAll or by the bot on the Pi. Automating it is against Niantic's Terms of Service, and Twitch's Community Guidelines do not allow content that promotes cheating in online games, so the channel can get a strike on top of a ban of the game account. GO Battle League is the worst case: the bot fights real people there. Other phone games are fine. Whenever the phone goes into the scene, AIPlaysAll says so in the panel and the tab Debug.
+
 A phone on the Raspberry Pi has no capture card. AIPlaysAll passes the pictures of the Pi's agent on to OBS itself, as a Browser source at `http://127.0.0.1:8766/phone` ("AIPlaysAll phone"), so there is no Window Capture and the overlay stays on top.
 
 - **Start stream** puts "AIPlaysAll phone" in the scene that is shown, filling the scene, centered (upright or on its side) and under the overlay, when a phone is set up and the scene has no capture card (option *Phone in OBS*, on by default). A source you moved yourself stays where you put it; **Add the phone to OBS** puts it back to fill the scene. An old Window Capture or Game Capture of AIPlaysAll (or of SerialPrograms.exe) in that scene is hidden (not removed), so the phone is not shown twice.
