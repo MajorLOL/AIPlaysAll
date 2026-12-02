@@ -1,4 +1,4 @@
-/*  AIPlaysAll Claude Plays: the session
+/*  AIPlaysAll AI Plays: the session
  *
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).

@@ -22,6 +22,7 @@
 #include "NintendoSwitch/NintendoSwitch_ConsoleHandle.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Settings.h"
 #include "VideoGames/PokemonFRLG/Inference/Dialogs/PokemonFRLG_DialogDetector.h"
+#include "VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_LoadMenuDetector.h"
 #include "VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_OptionMenuReader.h"
 #include "VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_StartMenuDetector.h"
 #include "VideoGames/PokemonFRLG/Programs/PokemonFRLG_StartMenuNavigation.h"
@@ -328,11 +329,30 @@ bool try_new_game(StoryRuntime& rt, const std::string& player, const std::string
     ProControllerContext& context = rt.context;
 
     //  The title screen, the load menu: NEW GAME (below CONTINUE when
-    //  there is a save; DOWN does nothing when NEW GAME is all there is).
-    soft_reset(
-        console, context,
-        [&](ConsoleHandle& console, ProControllerContext& context){
-            had_save = false;
+    //  there is a save). Not soft_reset(): it waits for the load menu of a
+    //  save, which a cartridge without one does not show (build 130, right
+    //  after the save was deleted: A went on into NEW GAME's controls guide,
+    //  and soft_reset() gave up). One A on the title screen: the load menu
+    //  of a save is seen, or there is none and the menu has NEW GAME on top,
+    //  which the A presses of the intro below choose.
+    had_save = false;
+    pbf_press_button(context, BUTTON_B | BUTTON_A | BUTTON_MINUS | BUTTON_PLUS, 360ms, 1440ms);
+    pbf_mash_button(context, BUTTON_MINUS, GameSettings::instance().SELECT_BUTTON_MASH0);
+    context.wait_for_all_requests();
+    {
+        WhiteScreenOverWatcher whitescreen(COLOR_RED);
+        LoadMenuWatcher load_menu(COLOR_BLUE);
+        const int ret = run_until<ProControllerContext>(
+            console, context,
+            [](ProControllerContext& context){
+                pbf_press_button(context, BUTTON_A, 160ms, 4840ms);
+            },
+            { whitescreen, load_menu }
+        );
+        context.wait_for_all_requests();
+        if (ret >= 0){
+            pbf_wait(context, 500ms);
+            context.wait_for_all_requests();
             for (int attempt = 0; attempt < 6 && !had_save; attempt++){
                 if (attempt > 0){
                     pbf_wait(context, 100ms);
@@ -341,14 +361,17 @@ bool try_new_game(StoryRuntime& rt, const std::string& player, const std::string
                 VideoSnapshot screen = console.video().snapshot();
                 had_save = screen && load_menu_has_save(screen);
             }
-            console.log(had_save
-                ? "Load menu: there is a save (it is overwritten at the first save of the new game)."
-                : "Load menu: no save on the cartridge."
-            );
-            pbf_press_dpad(context, DPAD_DOWN, 160ms, 600ms);
-            context.wait_for_all_requests();
         }
-    );
+    }
+    if (had_save){
+        console.log("Load menu: there is a save (it is overwritten at the first save of the new game).");
+        pbf_press_dpad(context, DPAD_DOWN, 160ms, 600ms);
+        pbf_press_button(context, BUTTON_A, 160ms, 600ms);
+    }else{
+        console.log("No load menu of a save: no save on the cartridge, NEW GAME.");
+        pbf_press_button(context, BUTTON_A, 160ms, 600ms);
+    }
+    context.wait_for_all_requests();
     console.log("NEW GAME: the intro.", COLOR_BLUE);
 
     //  The intro (oak_speech.c): A through the controls guide, the Pikachu

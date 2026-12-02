@@ -18,7 +18,7 @@
  *  theirs is in it.
  *
  *  The console's list ("Nintendo 3DS") has two programs: one that starts the
- *  stream and checks a button, and Claude Plays, with the tools of
+ *  stream and checks a button, and AI Plays, with the tools of
  *  ClaudePlays_AnyGame.h and a touch on the lower screen.
  *
  *  Experimental: not tried on a 3DS yet.

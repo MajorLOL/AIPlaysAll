@@ -7,7 +7,7 @@
  *  (an auto play: AutoStory of FireRed/LeafGreen, the Pokemon GO bot), and
  *  whose chat may ask for something else now and then: "catch that shiny",
  *  "go into the house". The chat proposes, the chat votes, and the winner is
- *  played by Claude (Claude Plays) for at most 10 minutes. After that the
+ *  played by Claude (AI Plays) for at most 10 minutes. After that the
  *  program always goes back to its own path, which costs no tokens.
  *
  *  This file is the part without Qt and without a connection, so that it can
@@ -99,6 +99,8 @@ enum class CommandKind{
     COINS,      //  !coins: how many chaos coins the viewer has
     BET,        //  !bet yes 20, !bet no 20: during the first minutes of a detour
     HELP,       //  !help, !how, !uitleg
+    PRIVACY,    //  !privacy: what the stream keeps of a viewer
+    FORGET,     //  !forgetme, !vergeetmij: the viewer's coins and name are removed
 };
 struct Command{
     CommandKind kind = CommandKind::NONE;
@@ -133,6 +135,7 @@ Rejection check_proposal(const std::string& text, const FilterRules& rules);
 extern const char* const HELP_TEXT;
 //  The second line of !help, when chaos coins are on.
 extern const char* const HELP_COINS_TEXT;
+extern const char* const PRIVACY_TEXT;
 //  For the chat, in a few words.
 const char* rejection_text(Rejection rejection);
 //  The words of a comma-separated list, trimmed and in lower case.
@@ -169,6 +172,8 @@ public:
     //  Takes what there is, up to "amount": what was taken.
     int64_t take_up_to(const std::string& login, int64_t amount);
     void give(const std::string& login, int64_t amount);
+    //  !forgetme: everything the bank knows of the viewer is gone.
+    void forget(const std::string& login);
 
     const std::map<std::string, int64_t>& balances() const{ return m_balances; }
     void load(std::map<std::string, int64_t> balances){ m_balances = std::move(balances); }

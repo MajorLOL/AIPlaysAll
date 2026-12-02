@@ -4,7 +4,7 @@
  *  (https://github.com/PokemonAutomation/).
  *
  *  The programs of Animal Crossing: New Horizons, in its own tile
- *  (ClaudePlays::GameOnlyList), next to Claude Plays and Macro:
+ *  (ClaudePlays::GameOnlyList), next to AI Plays and Macro:
  *
  *    - Wish on stars: on a night with shooting stars, the right stick is held
  *      up (the player looks at the sky) and A is pressed now and then; a

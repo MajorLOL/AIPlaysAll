@@ -96,7 +96,7 @@ const char* const TROUBLE_OGX_MODE = "The Pico is in the wrong mode: plug any US
 const char* const LIMIT_UNTESTED = "Not tried on this console yet: please tell us how it goes, so the steps can be made right.";
 const char* const LIMIT_POSITION = "The board sends the buttons of a Switch pad. The console reads them by position: B is the lowest face button (CROSS on a PlayStation, A on an Xbox), A the right one.";
 
-const char* const GAMES_CLAUDE_PLAYS = "Claude Plays plays any game on the screen: it looks at the video and presses the buttons of this console.";
+const char* const GAMES_CLAUDE_PLAYS = "AI Plays plays any game on the screen: it looks at the video and presses the buttons of this console.";
 const char* const GAMES_MACRO = "Macro: record what you press on the keyboard or a controller, and play it back as often and as fast as you want.";
 
 
@@ -232,7 +232,7 @@ const std::vector<Guide>& guides(){
             },
             "Direct USB to the console: as quick as a board gets.",
             {
-                "The list PlayStation 3 of Claude Plays.",
+                "The list PlayStation 3 of AI Plays.",
                 GAMES_CLAUDE_PLAYS,
                 GAMES_MACRO,
             },
@@ -272,7 +272,7 @@ const std::vector<Guide>& guides(){
             },
             "The Pico adds one short step in between; that is hardly noticeable.",
             {
-                "The list Original Xbox of Claude Plays.",
+                "The list Original Xbox of AI Plays.",
                 GAMES_CLAUDE_PLAYS,
                 GAMES_MACRO,
             },
@@ -310,7 +310,7 @@ const std::vector<Guide>& guides(){
             },
             "Bluetooth to the adapter, then wired to the console: quick, but a little slower than wired all the way. A cheap converter can add delay to the picture; a good upscaler adds almost none.",
             {
-                "Five lists of Claude Plays: PlayStation, PlayStation 2, GameCube, Nintendo 64 and Dreamcast.",
+                "Five lists of AI Plays: PlayStation, PlayStation 2, GameCube, Nintendo 64 and Dreamcast.",
                 GAMES_CLAUDE_PLAYS,
                 GAMES_MACRO,
             },
@@ -350,7 +350,7 @@ const std::vector<Guide>& guides(){
             },
             "The Pico adds one short step in between; that is hardly noticeable.",
             {
-                "The list Xbox 360 of Claude Plays.",
+                "The list Xbox 360 of AI Plays.",
                 GAMES_CLAUDE_PLAYS,
                 GAMES_MACRO,
             },
@@ -390,7 +390,7 @@ const std::vector<Guide>& guides(){
             },
             "The slowest way: the stream adds delay, often 50 to 100 ms or more, and it changes with the network. Use a cable, 720p and 60 frames per second in chiaki-ng for the least delay.",
             {
-                "The list PS4 and PS5 Remote Play of Claude Plays.",
+                "The list PS4 and PS5 Remote Play of AI Plays.",
                 GAMES_CLAUDE_PLAYS,
                 GAMES_MACRO,
             },
@@ -430,7 +430,7 @@ const std::vector<Guide>& guides(){
             },
             "The slowest way: the stream adds delay, often 50 to 100 ms or more, and it changes with the network. A cable for the Xbox and the computer helps most.",
             {
-                "The list Xbox One and Series Remote Play of Claude Plays.",
+                "The list Xbox One and Series Remote Play of AI Plays.",
                 GAMES_CLAUDE_PLAYS,
                 GAMES_MACRO,
             },
@@ -466,7 +466,7 @@ const std::vector<Guide>& guides(){
             },
             "Each key is quick, but reaching a button can take many presses of Tab. Good for menus and slow games, not for action games.",
             {
-                "The list iPhone of Claude Plays.",
+                "The list iPhone of AI Plays.",
                 GAMES_MACRO,
             },
             {
@@ -504,7 +504,7 @@ const std::vector<Guide>& guides(){
             },
             "The Pico adds one short step in between; that is hardly noticeable.",
             {
-                "The list PlayStation Classic of Claude Plays (its twenty games).",
+                "The list PlayStation Classic of AI Plays (its twenty games).",
                 GAMES_MACRO,
             },
             {
@@ -539,7 +539,7 @@ const std::vector<Guide>& guides(){
             },
             "Every press goes over the network to the Pi and then over Wi-Fi to the Wii U, and the picture of the GamePad comes back as a stream of pictures, not through a capture card. Fine for menus and turn-based games; how quick it is in action games is not known yet.",
             {
-                "The list Nintendo Wii U: Connect the GamePad, and Claude Plays with the touch screen.",
+                "The list Nintendo Wii U: Connect the GamePad, and AI Plays with the touch screen.",
             },
             {
                 LIMIT_UNTESTED,
@@ -577,7 +577,7 @@ const std::vector<Guide>& guides(){
             },
             "Wired all the way: the adapter adds a few milliseconds, far less than the stream of Remote Play.",
             {
-                "The list PS4 and PS5 games, direct of Claude Plays.",
+                "The list PS4 and PS5 games, direct of AI Plays.",
                 GAMES_CLAUDE_PLAYS,
                 GAMES_MACRO,
             },
@@ -617,7 +617,7 @@ const std::vector<Guide>& guides(){
             },
             "Wired all the way: the adapter adds a few milliseconds, far less than the stream of Remote Play.",
             {
-                "The list Xbox One and Series games, direct of Claude Plays.",
+                "The list Xbox One and Series games, direct of AI Plays.",
                 GAMES_CLAUDE_PLAYS,
                 GAMES_MACRO,
             },
@@ -655,7 +655,7 @@ const std::vector<Guide>& guides(){
             },
             "Wired all the way, and Steam reads the pad at once. A game on this same computer comes in through OBS, a frame or two late.",
             {
-                "The list Steam Deck and PC games of Claude Plays.",
+                "The list Steam Deck and PC games of AI Plays.",
                 GAMES_CLAUDE_PLAYS,
                 GAMES_MACRO,
             },
@@ -690,7 +690,7 @@ const std::vector<Guide>& guides(){
             },
             "Every press is a short message over Wi-Fi, but a picture takes a moment: the bridge sends about 2 MB a second, so a small picture takes about a quarter of a second and a full one about a second. Fine for menus and games that wait.",
             {
-                "The list PlayStation Vita: Connect the Vita, and Claude Plays with the touch screen.",
+                "The list PlayStation Vita: Connect the Vita, and AI Plays with the touch screen.",
             },
             {
                 LIMIT_UNTESTED,
@@ -725,7 +725,7 @@ const std::vector<Guide>& guides(){
             },
             "A press is one small message over Wi-Fi, a few milliseconds. The picture comes as a stream: on a New 3DS often 40 to 60 pictures a second with a little delay, on an older 3DS only a few.",
             {
-                "The list Nintendo 3DS: Connect the 3DS, and Claude Plays with the touch screen.",
+                "The list Nintendo 3DS: Connect the 3DS, and AI Plays with the touch screen.",
             },
             {
                 LIMIT_UNTESTED,
@@ -826,7 +826,7 @@ const Quickest* find_quickest(const QString& code){
 }
 
 
-//  The texts of the timing and the games of a console (from Claude Plays'
+//  The texts of the timing and the games of a console (from AI Plays'
 //  own tables: ClaudePlays_Consoles.h, ClaudePlays_Games.h and
 //  ClaudePlays_KnownGames.h).
 const char* const PLAY_TEXTS[] = {
@@ -843,20 +843,20 @@ const char* const PLAY_TEXTS[] = {
     "Upright: Claude sees only the strip of the screen in the middle",
     "Japanese PlayStation games",
     "CIRCLE is usually yes and CROSS no or back, the other way round from elsewhere",
-    "Claude Plays plays with this timing. Measure the timing first measures it on your own setup, and the options of Claude Plays change it for one game.",
+    "AI Plays plays with this timing. Measure the timing first measures it on your own setup, and the options of AI Plays change it for one game.",
     "Games on this console",
     "Game",
     "What runs",
     "Known games",
-    "Programs of its own and Claude Plays",
-    "Claude Plays, under Other Games",
-    "Claude Plays and Macro",
-    "Claude Plays and Macro, for any game",
+    "Programs of its own and AI Plays",
+    "AI Plays, under Other Games",
+    "AI Plays and Macro",
+    "AI Plays and Macro, for any game",
     "Any game",
-    "Claude Plays, over Wi-Fi",
+    "AI Plays, over Wi-Fi",
     "%1 frames a second: presses of %2 ms",
     "yes and no of its own",
-    "For a known game, pick it under Which game in Claude Plays: the presses and the yes and no buttons follow it.",
+    "For a known game, pick it under Which game in AI Plays: the presses and the yes and no buttons follow it.",
 };
 
 //  The texts of the headings and the table.
@@ -896,7 +896,7 @@ const char* const HEADINGS[] = {
     "The capture card in a USB 3 port of the computer itself, not in a hub, at 1080p and 60 frames per second.",
     "Close other programs that show the capture card: each one adds work.",
     "For Remote Play and the phone: a network cable instead of Wi-Fi.",
-    "In Claude Plays, turn on Measure the timing first once, with a menu on the screen, and keep the numbers the log gives.",
+    "In AI Plays, turn on Measure the timing first once, with a menu on the screen, and keep the numbers the log gives.",
     "One console, two ways",
     "The quickest way",
     "The quickest way on each console",
@@ -908,10 +908,10 @@ const char* const HEADINGS[] = {
     "Xbox One and Series: direct, through a Brook Wingman XB 3, is the quickest. Remote Play, through a Pico with OGX-Mini, needs no adapter to buy, but is slow.",
     "Nintendo Switch and Switch 2: the wired ESP32-S3 is the quickest and steadiest (8 ms between two presses, no variation). A wireless board over Bluetooth needs no cable to the console, but needs 15 ms and varies by about 10 ms.",
     "On every console",
-    "Claude Plays: Claude plays any game; it looks at the video and presses the buttons.",
+    "AI Plays: Claude plays any game; it looks at the video and presses the buttons.",
     "Macro: record what you press on the keyboard or a controller and play it back, as often and as fast as you want. In every list without programs of its own (not on the Wii U, the Vita and the 3DS).",
-    "Measure the timing first, an option of Claude Plays: with a menu on the screen, the program measures how late the picture is and how short a press can be, and plays with that.",
-    "Reaction time in the log: every action of Claude Plays says how long Claude took and how long the console took, so you see where the time goes.",
+    "Measure the timing first, an option of AI Plays: with a menu on the screen, the program measures how late the picture is and how short a press can be, and plays with that.",
+    "Reaction time in the log: every action of AI Plays says how long Claude took and how long the console took, so you see where the time goes.",
 };
 
 QString t(const char* english){
@@ -1061,7 +1061,7 @@ QString overview_html(){
         "The capture card in a USB 3 port of the computer itself, not in a hub, at 1080p and 60 frames per second.",
         "Close other programs that show the capture card: each one adds work.",
         "For Remote Play and the phone: a network cable instead of Wi-Fi.",
-        "In Claude Plays, turn on Measure the timing first once, with a menu on the screen, and keep the numbers the log gives.",
+        "In AI Plays, turn on Measure the timing first once, with a menu on the screen, and keep the numbers the log gives.",
     }, false);
     html += heading("One console, two ways", theme);
     html += list({
@@ -1071,10 +1071,10 @@ QString overview_html(){
     }, false);
     html += heading("On every console", theme);
     html += list({
-        "Claude Plays: Claude plays any game; it looks at the video and presses the buttons.",
+        "AI Plays: Claude plays any game; it looks at the video and presses the buttons.",
         "Macro: record what you press on the keyboard or a controller and play it back, as often and as fast as you want. In every list without programs of its own (not on the Wii U, the Vita and the 3DS).",
-        "Measure the timing first, an option of Claude Plays: with a menu on the screen, the program measures how late the picture is and how short a press can be, and plays with that.",
-        "Reaction time in the log: every action of Claude Plays says how long Claude took and how long the console took, so you see where the time goes.",
+        "Measure the timing first, an option of AI Plays: with a menu on the screen, the program measures how late the picture is and how short a press can be, and plays with that.",
+        "Reaction time in the log: every action of AI Plays says how long Claude took and how long the console took, so you see where the time goes.",
     }, false);
     html += "<p>";
     for (Status status : {Status::SUPPORTED, Status::EXPERIMENTAL, Status::COMING}){
@@ -1084,7 +1084,7 @@ QString overview_html(){
     return html + "</body>";
 }
 
-//  The code of Claude Plays' tables for a page: the two Switches share one;
+//  The code of AI Plays' tables for a page: the two Switches share one;
 //  the phone has none (its programs are its own).
 std::string play_code(const QString& code){
     if (code == "switch2"){
@@ -1105,7 +1105,7 @@ QString ms_text(int ms){
     return ms <= 0 ? t("none") : tr_ui("%1 ms").arg(ms).toHtmlEscaped();
 }
 
-//  How Claude Plays presses on this console and what it sees of the picture.
+//  How AI Plays presses on this console and what it sees of the picture.
 QString timing_html(const std::string& code, const ThemeColors& theme){
     using namespace ClaudePlays;
     const ConsoleTraits& traits = console_traits(code);
@@ -1135,7 +1135,7 @@ QString timing_html(const std::string& code, const ThemeColors& theme){
     }
     html += "</table>";
     html += "<p style=\"color: " + theme.muted.name() + ";\">"
-        + t("Claude Plays plays with this timing. Measure the timing first measures it on your own setup, and the options of Claude Plays change it for one game.")
+        + t("AI Plays plays with this timing. Measure the timing first measures it on your own setup, and the options of AI Plays change it for one game.")
         + "</p>";
     return html;
 }
@@ -1178,8 +1178,8 @@ QString games_html(const std::string& code, const ThemeColors& theme){
         Row row;
         row.game = tr_ui(QString::fromStdString(profile.title));
         row.runs = !has_only_claude_plays(id)
-            ? "Programs of its own and Claude Plays"
-            : is_other_games_choice(id) ? "Claude Plays, under Other Games" : "Claude Plays and Macro";
+            ? "Programs of its own and AI Plays"
+            : is_other_games_choice(id) ? "AI Plays, under Other Games" : "AI Plays and Macro";
         add_known(row, known_games(id));
         rows.push_back(std::move(row));
     }
@@ -1187,12 +1187,12 @@ QString games_html(const std::string& code, const ThemeColors& theme){
     //  games it knows.
     const std::vector<const KnownGame*> on_console = known_games_on(code);
     if (!on_console.empty()){
-        Row row{tr_ui("Any game"), "Claude Plays, over Wi-Fi", {}};
+        Row row{tr_ui("Any game"), "AI Plays, over Wi-Fi", {}};
         add_known(row, on_console);
         rows.push_back(std::move(row));
     }
     if (code == "switch"){
-        rows.push_back(Row{QString::fromUtf8(OTHER_GAMES_LIST), "Claude Plays and Macro, for any game", {}});
+        rows.push_back(Row{QString::fromUtf8(OTHER_GAMES_LIST), "AI Plays and Macro, for any game", {}});
     }
     if (rows.empty()){
         return QString();
@@ -1215,7 +1215,7 @@ QString games_html(const std::string& code, const ThemeColors& theme){
     html += "</table>";
     if (any_known){
         html += "<p style=\"color: " + theme.muted.name() + ";\">"
-            + t("For a known game, pick it under Which game in Claude Plays: the presses and the yes and no buttons follow it.")
+            + t("For a known game, pick it under Which game in AI Plays: the presses and the yes and no buttons follow it.")
             + "</p>";
     }
     return html;
@@ -1517,7 +1517,7 @@ int console_guide_self_test(){
     check(console_guide_html(QString()).contains(t("The quickest way on each console")), "the overview recommends the quickest way on each console");
     check(console_guide_html("switch2").contains(t("The quickest way")) && console_guide_html("switch2").contains("NS2: Wired Pro Controller"),
         "the page of the Switch 2 recommends its quickest type");
-    //  The timing and the games come from the tables of Claude Plays.
+    //  The timing and the games come from the tables of AI Plays.
     check(console_guide_html("retro").contains("Final Fantasy VII") && console_guide_html("retro").contains(t("Timing on this console")),
         "the page of the retro consoles has their timing and their known games");
     check(console_guide_html("switch2").contains(t("Games on this console")), "the Switch 2 has the games of the Switch");
@@ -1526,7 +1526,7 @@ int console_guide_self_test(){
     check(console_guide_html("wiiu").contains("Mario Kart 8") && console_guide_html("vita").contains("Persona 4 Golden") &&
         console_guide_html("3ds").contains("Mario Kart 7"),
         "the pages of the consoles over Wi-Fi have their known games");
-    check(!console_guide_html("mobile").contains(t("Timing on this console")), "the phone has no timing of Claude Plays");
+    check(!console_guide_html("mobile").contains(t("Timing on this console")), "the phone has no timing of AI Plays");
     check(all_texts().size() > 100, "the texts of the guide");
     logger.log(
         failures == 0 ? "Console guide test: passed." : "Console guide test: FAILED.",

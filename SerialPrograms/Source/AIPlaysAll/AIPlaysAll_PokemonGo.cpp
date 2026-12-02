@@ -566,6 +566,15 @@ public:
             throw UserSetupError(env.logger(), "The address of the Raspberry Pi is not set. Open the setup (Settings, \"Open the setup\") and pick the Android phone as the console: it asks for the Raspberry Pi.");
         }
         const MobileAgent agent(host, port, mobile_token());
+        //  GO Battle League is played against real people: the biggest risk of a ban, and not for a stream.
+        if (m_preset.kind == Kind::BATTLES || (m_preset.daily && (bool)BATTLE_DAILY)){
+            env.log(
+                "GO Battle League is played against real trainers. Niantic's Terms of Service forbid a bot, and a bot in "
+                "battles against other players is the likeliest to be reported and banned: use an account you can afford "
+                "to lose. Do not show this on a stream: Twitch does not allow cheating in online games either.",
+                COLOR_ORANGE
+            );
+        }
         if (m_preset.kind == Kind::BATTLES && PLAYER == Player::AIPLAYSALL){
             run_battles(env, scope, host, port);
             return;

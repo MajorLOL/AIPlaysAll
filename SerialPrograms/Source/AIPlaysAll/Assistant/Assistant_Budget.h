@@ -4,8 +4,8 @@
  *  (https://github.com/PokemonAutomation/).
  *
  *  The limit of a conversation (Settings::ask_at_usd) and of a session of
- *  Claude Plays end with the conversation or the session. A program that
- *  runs all night (a hunt watched by Claude, Claude Plays started again and
+ *  AI Plays end with the conversation or the session. A program that
+ *  runs all night (a hunt watched by Claude, AI Plays started again and
  *  again) needs a limit that holds across them: so much per day, so much
  *  per month, whatever asked for it. The idea is dayfine's lab
  *  (github.com/dayfine/Arduino-Source, branch agents, lab/scripts/

@@ -1,4 +1,4 @@
-/*  AIPlaysAll Claude Plays: Claude Code plays
+/*  AIPlaysAll AI Plays: Claude Code plays
  *
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
@@ -69,7 +69,7 @@ Ending serve_claude_code(
         throw UserSetupError(logger, "The server cannot start: it has no token (" + error + ").");
     }
     if (!error.empty()){
-        host.log("Claude Plays: " + error + " The token holds until the program closes.", COLOR_ORANGE);
+        host.log("AI Plays: " + error + " The token holds until the program closes.", COLOR_ORANGE);
     }
     setup.port = (int)wanted_port;
     const std::string token = setup.token;
@@ -88,7 +88,7 @@ Ending serve_claude_code(
     const std::string file = Assistant::write_mcp_connect_file(settings_folder, mcp.port(), token, file_error);
     const std::chrono::seconds idle(60 * (int64_t)idle_minutes);
     host.log(
-        "Claude Plays: listening on 127.0.0.1:" + std::to_string(mcp.port()) + " for Claude Code, at most " +
+        "AI Plays: listening on 127.0.0.1:" + std::to_string(mcp.port()) + " for Claude Code, at most " +
         std::to_string(limits.max_actions) + " actions" +
         (idle_minutes > 0 ? ", until " + std::to_string(idle_minutes) + " minutes pass without a call" : std::string()) +
         ". " + (file.empty()

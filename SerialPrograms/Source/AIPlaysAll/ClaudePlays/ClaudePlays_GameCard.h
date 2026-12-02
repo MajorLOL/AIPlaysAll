@@ -1,4 +1,4 @@
-/*  AIPlaysAll Claude Plays: the card of a game
+/*  AIPlaysAll AI Plays: the card of a game
  *
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).

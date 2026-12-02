@@ -482,7 +482,7 @@ public:
                 env.log("Could not save " + file.toStdString() + ".", COLOR_ORANGE);
             }
         }
-        env.log("The phone works. Claude Plays (Android games) can play now.", COLOR_GREEN);
+        env.log("The phone works. AI Plays (Android games) can play now.", COLOR_GREEN);
     }
 
 private:
@@ -495,7 +495,7 @@ std::unique_ptr<ComputerProgramInstance> ConnectProgram_Descriptor::make_instanc
 }
 
 
-//  ---- Claude Plays
+//  ---- AI Plays
 
 enum class Picture{
     SMALL,
@@ -510,7 +510,7 @@ public:
         : ComputerProgramDescriptor(
             pokemon_go ? "AIPlaysAll:PokemonGoClaudePlays" : "AIPlaysAll:AndroidClaudePlays",
             pokemon_go ? Pokemon::STRING_POKEMON + " GO" : std::string(ANDROID_LIST_NAME),
-            "Claude Plays",
+            "AI Plays",
             "",
             pokemon_go
                 ? "Claude plays Pokemon GO on the phone toward a goal you give it: it looks at the phone's screen "
@@ -645,7 +645,7 @@ public:
         env.log(
             PROGRAM_NAME + " build " + PROGRAM_BUILD + " (" +
             (m_pokemon_go ? Pokemon::STRING_POKEMON + " GO" : std::string("Android games")) +
-            ": Claude Plays, experimental)",
+            ": AI Plays, experimental)",
             COLOR_BLUE
         );
 
@@ -729,7 +729,7 @@ public:
         }else{
             PlaySession claude(make_setup(game, model));
             env.log(
-                std::string("Claude Plays: ") + model_id(model) + ", at most " + std::to_string(limits.max_actions) +
+                std::string("AI Plays: ") + model_id(model) + ", at most " + std::to_string(limits.max_actions) +
                 " actions" + (limits.max_cost > 0 ? ", at most about " + money(limits.max_cost) : std::string(", no cost limit")) +
                 ". Goal: " + one_line(goal, 300),
                 COLOR_BLUE
@@ -739,7 +739,7 @@ public:
                 throw OperationFailedException(ErrorReportMode::NO_ERROR_REPORT, ending.summary);
             }
         }
-        env.log("Claude Plays: " + ending.summary, ending.reached ? COLOR_BLUE : COLOR_ORANGE);
+        env.log("AI Plays: " + ending.summary, ending.reached ? COLOR_BLUE : COLOR_ORANGE);
     }
 
 private:

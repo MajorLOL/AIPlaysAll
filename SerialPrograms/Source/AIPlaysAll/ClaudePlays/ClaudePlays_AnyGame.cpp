@@ -1,4 +1,4 @@
-/*  AIPlaysAll Claude Plays: any game
+/*  AIPlaysAll AI Plays: any game
  *
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).

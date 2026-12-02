@@ -501,7 +501,7 @@ bool typing_here(){
 //  Keys that come to this main window while an installation is shown go on to the installation, to the window that has
 //  its keyboard. Windows should send them there itself (the keyboards of both are joined), and in the tests it does; on
 //  a person's computer (v0.2.0.87 to 90) the installation got the clicks but not one key: the search of the programs,
-//  the search of the settings and the goal of Claude Plays could not be typed in.
+//  the search of the settings and the goal of AI Plays could not be typed in.
 class KeyForward : public QAbstractNativeEventFilter{
 public:
     virtual bool nativeEventFilter(const QByteArray& type, void* message, qintptr*) override{
@@ -759,7 +759,7 @@ public:
     virtual bool eventFilter(QObject* object, QEvent* event) override{
         if (event->type() == QEvent::KeyPress && m_keys > 0 && m_key_lines > 0 && object->isWidgetType()){
             //  Where Qt sends a key, a few after each click (v0.2.0.87: nothing could be typed in the search of the
-            //  programs or in the goal of Claude Plays, and the log said nothing about the keys).
+            //  programs or in the goal of AI Plays, and the log said nothing about the keys).
             m_keys--;
             m_key_lines--;
             const QKeyEvent* key = static_cast<const QKeyEvent*>(event);
