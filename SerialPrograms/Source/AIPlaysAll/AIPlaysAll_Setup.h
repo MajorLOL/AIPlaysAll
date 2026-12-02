@@ -424,6 +424,20 @@ struct AppActions{
     std::function<void()> twitch;
     //  Discord (AIPlaysAll_Discord.h): its logo opens its panel.
     std::function<void()> discord;
+    //  The switch behind each of the three logos: a click on the logo turns
+    //  it on or off, and a dot on the logo says which (green: on, grey: off).
+    //  A right click opens the panel. OBS: the game in OBS (the source
+    //  "AIPlaysAll game" of AIPlaysAll_CardFeed); Twitch: the chat that may
+    //  deviate; Discord: the status under your name.
+    //  "*_on": 1 on, 0 off, -1 it cannot be switched now (a click opens the
+    //  panel then). "*_switch": false when it could not be switched: the
+    //  panel is opened. Empty: a click opens the panel, and no dot is drawn.
+    std::function<int()> obs_on;
+    std::function<bool()> obs_switch;
+    std::function<int()> twitch_on;
+    std::function<bool()> twitch_switch;
+    std::function<int()> discord_on;
+    std::function<bool()> discord_switch;
     std::function<StreamButtonState()> stream_state;
     std::function<void()> stream_pressed;
     //  Claude's panel: shown or hidden (the window calls AppView::show_claude()).
