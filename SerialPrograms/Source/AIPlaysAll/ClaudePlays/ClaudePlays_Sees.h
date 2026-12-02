@@ -1,10 +1,10 @@
-/*  AIPlaysAll Claude Plays: what the program's own readers see
+/*  AIPlaysAll AI Plays: what the program's own readers see
  *
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  The other programs of a game have picture readers (detectors) that know
- *  what a screen of that game shows: a dialog box, a menu. Claude Plays runs
+ *  what a screen of that game shows: a dialog box, a menu. AI Plays runs
  *  the readers of the games that have measured ones on every picture it takes
  *  of the screen, and puts what they found at the end of a result:
  *

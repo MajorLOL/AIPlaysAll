@@ -1,4 +1,4 @@
-/*  AIPlaysAll Claude Plays: what the program's own readers see
+/*  AIPlaysAll AI Plays: what the program's own readers see
  *
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).

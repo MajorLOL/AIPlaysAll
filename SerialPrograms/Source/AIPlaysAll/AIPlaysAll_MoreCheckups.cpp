@@ -179,7 +179,7 @@ CheckResult steadiness_check_result(const QJsonObject& saved){
     if (lines.isEmpty()){
         return made_as(STEADY_ID, STEADY_NAME, CheckState::SKIPPED,
             "Not run yet on any console.", {},
-            "Start Claude Plays once with \"Test the reaction time strictly\" on, with a menu on the screen."
+            "Start AI Plays once with \"Test the reaction time strictly\" on, with a menu on the screen."
         );
     }
     if (!failed.isEmpty()){

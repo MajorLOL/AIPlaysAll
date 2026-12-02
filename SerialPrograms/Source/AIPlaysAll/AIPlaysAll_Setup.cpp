@@ -130,7 +130,7 @@ const QColor ORANGE(0x4c, 0x8d, 0xff);
 //  logo. Until 1 December 2026 the yellow of the old logo's chat bubble.
 const QColor YELLOW(0xa9, 0xc8, 0xff);
 //  What an AI (Claude) does is always in Claude's orange, so that it is seen
-//  at a glance: the program Claude Plays, its tag "AI Play", its section.
+//  at a glance: the program AI Plays, its tag "AI Play", its section.
 const QColor AI_ORANGE(0xe8, 0x87, 0x5b);
 //  A warning and an error stand out from the blue: amber and red (the
 //  warning and danger of the dark theme, AIPlaysAll_Theme.cpp). Until 1
@@ -13641,7 +13641,7 @@ const std::vector<Canvas::TourStep>& Canvas::tour_steps(){
         {"app:settings", "Settings",
             "The capture card, the sound, the language, the theme and the console. Ctrl+F searches them."},
         {"app:claude", "Claude",
-            "Ask Claude about a program or the log, or let Claude Plays play a game. It needs an API key of your own."},
+            "Ask Claude about a program or the log, or let AI Plays play a game. It needs an API key of your own."},
     };
     return STEPS;
 }

@@ -1,4 +1,4 @@
-/*  AIPlaysAll Claude Plays: the games
+/*  AIPlaysAll AI Plays: the games
  *
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
@@ -434,7 +434,7 @@ bool has_only_claude_plays(GameId id){
     case GameId::OCTOPATH_TRAVELER_0:
     case GameId::MARIO_KART_8_DELUXE:
     //  (Splatoon 3 has a program of its own, Draw a post: it has a tile of
-    //  its own, GameOnlyList, with Claude Plays, that program and Macro.
+    //  its own, GameOnlyList, with AI Plays, that program and Macro.
     //  Animal Crossing: New Horizons the same, with Wish on stars and Craft in
     //  bulk.)
     case GameId::PLAYSTATION_3:

@@ -8,7 +8,7 @@ There is no telemetry and no analytics. At its start, installation 1 asks GitHub
 
 | What | Where to | When |
 | --- | --- | --- |
-| The conversation with Claude: your messages, pictures of the screen, text read from it, lines of the log and the options of the open program (cleaned, see below) | `api.anthropic.com` | Only with a Claude API key entered, and while you use Claude or Claude Plays |
+| The conversation with Claude: your messages, pictures of the screen, text read from it, lines of the log and the options of the open program (cleaned, see below) | `api.anthropic.com` | Only with a Claude API key entered, and while you use Claude or AI Plays |
 | Source files and branches of this repository | `api.github.com`, `raw.githubusercontent.com` | Only with Claude; a commit only when you press **Commit** |
 | The list of releases of this fork (the numbers of its builds), to say whether a newer build is out. No key, no token, nothing of yours; the request carries what any web request does: your address and the user agent `AIPlaysAll` | `api.github.com` | When you press **Check for updates** in the About window, and once a few seconds after the start (off with **Check for updates when AIPlaysAll starts**, in About) |
 | A newer build: its `AIPlaysAll-Windows.zip`, the same request without anything of yours. It is installed only when its SHA-256 is the one GitHub lists for the file; another file is deleted unused. The new build replaces the program's files and leaves the settings, installations, languages, pictures and logs alone; when a file cannot be replaced, everything is put back | `github.com` and GitHub's server for the files of releases | Only when you press **Install** in the window of the update |
@@ -43,7 +43,7 @@ What does help, from the strongest:
 ## What Claude may do
 
 - Commits only go to branches named `claude/...`, never with force, never to `main`; only text files, never `.github/`, `3rdParty` or `Packages/`; at most 40 files; nothing without your press on **Commit**. Claude cannot merge and cannot make the pull request. This is checked in the code, not only told to Claude.
-- In Claude Plays, HOME and saving are off unless you allow them, and the session ends at the number of actions and the cost that you set.
+- In AI Plays, HOME and saving are off unless you allow them, and the session ends at the number of actions and the cost that you set.
 - Read what Claude changes before you commit it: a change to a build file runs when the pull request is built.
 
 ## The build
@@ -63,8 +63,8 @@ It has to be the same. The program is not signed with a certificate, so Windows 
 ## Known limits
 
 - Not signed, so Windows SmartScreen may warn.
-- Claude Plays sends pictures of the game screen to Anthropic. Do not point it at a screen with something private on it.
-- The API of Claude is billed by Anthropic on its own: the cost limit of Claude Plays goes by the prices that this build knows.
+- AI Plays sends pictures of the game screen to Anthropic. Do not point it at a screen with something private on it.
+- The API of Claude is billed by Anthropic on its own: the cost limit of AI Plays goes by the prices that this build knows.
 - The code of Pokémon Automation that this is based on has its own history; its dependencies (Qt, OpenCV, ONNX Runtime, Tesseract) are the versions in the repository and in the workflow.
 
 ## Reporting

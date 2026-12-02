@@ -330,7 +330,7 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
             logger.log("UI test: the games of the setup do not have " + GAME, COLOR_RED);
         }
         //  Each console has its own games: Pokemon GO is the phone's, the
-        //  Claude Plays of the PlayStation 3 and of the original Xbox those
+        //  AI Plays of the PlayStation 3 and of the original Xbox those
         //  consoles', those of the retro consoles (BlueRetro) theirs, the
         //  others are the Switch's.
         {
@@ -374,7 +374,7 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                 const bool n3ds = listed_game.name == ThreeDS::LIST_NAME;
                 const bool usum = listed_game.name == ThreeDS::USUM_LIST_NAME;
                 const bool android = listed_game.name == Android::ANDROID_LIST_NAME;
-                //  A game of the PC with a program of its own: Claude Plays, Drive on its own and Macro.
+                //  A game of the PC with a program of its own: AI Plays, Drive on its own and Macro.
                 const bool forza = listed_game.name == "Forza Horizon";
                 const auto only = [&](const char* console){
                     bool fine = game_is_for_console(listed_game, console) &&
@@ -387,7 +387,7 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                     return fine;
                 };
                 if (go){
-                    go_ok = listed_game.programs == 12 && only("mobile");     //  (the eleven of AIPlaysAll_PokemonGo.cpp and Claude Plays)
+                    go_ok = listed_game.programs == 12 && only("mobile");     //  (the eleven of AIPlaysAll_PokemonGo.cpp and AI Plays)
                 }else if (ps3){
                     ps3_ok = listed_game.programs == 2 && only("ps3");
                 }else if (xbox){
@@ -428,7 +428,7 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
             }
             if (!go_ok || !ps3_ok || !xbox_ok || !wiiu_ok || !vita_ok || !n3ds_ok || !usum_ok || !android_ok || !forza_ok || retro_ok != 5 || later_ok != (int)LATER.size() || retro_wrong || !switch_ok){
                 failed++;
-                logger.log("UI test: the games are not divided over the consoles (Pokemon GO for the phone, Claude Plays of the PlayStation 3, the original Xbox, the five retro consoles, the Xbox 360, Remote Play, the iPhone, the PlayStation Classic and the Wii U for them, the rest for the Switch)", COLOR_RED);
+                logger.log("UI test: the games are not divided over the consoles (Pokemon GO for the phone, AI Plays of the PlayStation 3, the original Xbox, the five retro consoles, the Xbox 360, Remote Play, the iPhone, the PlayStation Classic and the Wii U for them, the rest for the Switch)", COLOR_RED);
             }
         }
         //  The Wii U: the symbols to pair, as typed, and a touch on Claude's
@@ -660,14 +660,14 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
     open_named("Box Namer");
     let_run(500);
     save(window, "night-blue-box-namer");
-    open_named("Claude Plays");
+    open_named("AI Plays");
     let_run(500);
     save(window, "night-blue-claude-plays");
-    //  The Claude Plays of every other list, here of "Other Games".
-    logger.log(std::string("UI test: opening ") + ClaudePlays::OTHER_GAMES_LIST + ", Claude Plays");
-    if (!window.open_program(ClaudePlays::OTHER_GAMES_LIST, "Claude Plays")){
+    //  The AI Plays of every other list, here of "Other Games".
+    logger.log(std::string("UI test: opening ") + ClaudePlays::OTHER_GAMES_LIST + ", AI Plays");
+    if (!window.open_program(ClaudePlays::OTHER_GAMES_LIST, "AI Plays")){
         failed++;
-        logger.log(std::string("UI test: could not open ") + ClaudePlays::OTHER_GAMES_LIST + ", Claude Plays", COLOR_RED);
+        logger.log(std::string("UI test: could not open ") + ClaudePlays::OTHER_GAMES_LIST + ", AI Plays", COLOR_RED);
     }
     let_run(500);
     save(window, "night-blue-claude-plays-any-game");
@@ -932,7 +932,7 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
             }
         }
 
-        //  The Claude Plays of every game (ClaudePlays/ClaudePlays_AnyGame.h):
+        //  The AI Plays of every game (ClaudePlays/ClaudePlays_AnyGame.h):
         //  a whole session through that same connection, with a console that
         //  is made up here. Its picture changes with every press, so what
         //  the program says about the screen is part of the test.
@@ -1057,7 +1057,7 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
             bool timed_lines = !host.lines.empty();
             size_t timed_actions = 0;
             for (const std::string& line : host.lines){
-                if (line.rfind("Claude Plays:   ", 0) == 0){
+                if (line.rfind("AI Plays:   ", 0) == 0){
                     timed_actions++;
                     timed_lines = timed_lines && line.find(" (Claude ") != std::string::npos &&
                         line.find(" s, the console ") != std::string::npos;
@@ -1657,7 +1657,7 @@ int check_assistant(const QString& out, Logger& logger){
         result.failed == 0 ? COLOR_BLUE : COLOR_RED
     );
 
-    //  What Claude gets in the program "Claude Plays": tools with a schema
+    //  What Claude gets in the program "AI Plays": tools with a schema
     //  the API takes (an object with its properties), each name once, and
     //  the one that saves only when the user allows it.
     int wrong = 0;
@@ -1676,7 +1676,7 @@ int check_assistant(const QString& out, Logger& logger){
                 names.insert(tool.name).second;
             if (!fine){
                 wrong++;
-                logger.log("Assistant test: failed: the tool \"" + tool.name + "\" of Claude Plays", COLOR_RED);
+                logger.log("Assistant test: failed: the tool \"" + tool.name + "\" of AI Plays", COLOR_RED);
             }
             saves = saves || tool.name == "save_game";
         }
@@ -1685,7 +1685,7 @@ int check_assistant(const QString& out, Logger& logger){
             (instructions.find("Do not save the game") != std::string::npos) == allow_save
         ){
             wrong++;
-            logger.log("Assistant test: failed: saving in Claude Plays, allowed or not", COLOR_RED);
+            logger.log("Assistant test: failed: saving in AI Plays, allowed or not", COLOR_RED);
         }
         //  Played by Claude Code: its goal is its own, and nothing is started
         //  over; the rest (saving) is as it is.
@@ -1697,10 +1697,10 @@ int check_assistant(const QString& out, Logger& logger){
             (external.find("Do not save the game") != std::string::npos) == allow_save
         ){
             wrong++;
-            logger.log("Assistant test: failed: what Claude Code is told in Claude Plays of FireRed and LeafGreen", COLOR_RED);
+            logger.log("Assistant test: failed: what Claude Code is told in AI Plays of FireRed and LeafGreen", COLOR_RED);
         }
     }
-    //  The same for the Claude Plays of the other games: for each game its
+    //  The same for the AI Plays of the other games: for each game its
     //  controller, with and without saving and HOME.
     int game_cases = 0;
     std::set<std::string> identifiers;
@@ -1735,7 +1735,7 @@ int check_assistant(const QString& out, Logger& logger){
                 if (!fine){
                     wrong++;
                     logger.log(
-                        "Assistant test: failed: the tool \"" + tool.name + "\" of Claude Plays for " + profile.identifier,
+                        "Assistant test: failed: the tool \"" + tool.name + "\" of AI Plays for " + profile.identifier,
                         COLOR_RED
                     );
                 }
@@ -1766,7 +1766,7 @@ int check_assistant(const QString& out, Logger& logger){
                 (external_instructions.find("Do not save the game") != std::string::npos) == allowed
             ){
                 wrong++;
-                logger.log("Assistant test: failed: what Claude Code is told in Claude Plays for " + profile.identifier, COLOR_RED);
+                logger.log("Assistant test: failed: what Claude Code is told in AI Plays for " + profile.identifier, COLOR_RED);
             }
             //  A game with readers: Claude is told what "The program sees" is
             //  worth (and only then).
@@ -1780,7 +1780,7 @@ int check_assistant(const QString& out, Logger& logger){
                 ClaudePlays::game_has_readers(profile.id) != (profile.id == ClaudePlays::GameId::LEGENDS_ZA)
             ){
                 wrong++;
-                logger.log("Assistant test: failed: what Claude is told of the readers in Claude Plays for " + profile.identifier, COLOR_RED);
+                logger.log("Assistant test: failed: what Claude is told of the readers in AI Plays for " + profile.identifier, COLOR_RED);
             }
             //  A game whose text is not English: Claude is told (and only then).
             ClaudePlays::GameFacts japanese = facts;
@@ -1795,7 +1795,7 @@ int check_assistant(const QString& out, Logger& logger){
             }
         }
     }
-    //  The games that have nothing but Claude Plays: their list is its name,
+    //  The games that have nothing but AI Plays: their list is its name,
     //  a card, that program and Macro (AIPlaysAll_Macro.h).
     int list_cases = 0;
     for (ClaudePlays::GameId id : ClaudePlays::all_games()){
@@ -1808,18 +1808,18 @@ int check_assistant(const QString& out, Logger& logger){
         const ImageViewRGB32& card = list.icon();
         const std::vector<PanelListDescriptor::ProgramSummary> programs = list.program_summaries();
         if (list.name() != profile.title || !card || card.width() != 256 || card.height() != 128 ||
-            programs.size() != 2 || programs[0].name != "Claude Plays" || programs[1].name != "Macro"
+            programs.size() != 2 || programs[0].name != "AI Plays" || programs[1].name != "Macro"
         ){
             wrong++;
-            logger.log("Assistant test: failed: the list of " + profile.title + " (a card, Claude Plays and Macro)", COLOR_RED);
+            logger.log("Assistant test: failed: the list of " + profile.title + " (a card, AI Plays and Macro)", COLOR_RED);
         }
     }
     logger.log(
         wrong == 0
-            ? "Assistant test: the tools of Claude Plays are what the API takes (FireRed and LeafGreen, and " +
+            ? "Assistant test: the tools of AI Plays are what the API takes (FireRed and LeafGreen, and " +
               std::to_string(game_cases) + " cases of the " + std::to_string(ClaudePlays::all_games().size()) +
               " other lists; " + std::to_string(list_cases) + " lists have nothing else)."
-            : std::string("Assistant test: the tools of Claude Plays are not right."),
+            : std::string("Assistant test: the tools of AI Plays are not right."),
         wrong == 0 ? COLOR_BLUE : COLOR_RED
     );
     return result.failed + wrong;

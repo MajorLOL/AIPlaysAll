@@ -10,7 +10,7 @@
  "AIPlaysAll's own messages": "Eigene Nachrichten von AIPlaysAll",
  "The programs send their own messages (a shiny, the program is done, an error) with their option Discord Notifications. AIPlaysAll adds these:": "Die Programme senden ihre eigenen Nachrichten (ein Shiny, das Programm ist fertig, ein Fehler) mit ihrer Option Discord Notifications. AIPlaysAll fügt diese hinzu:",
  "<b>The stream went live, and ended:</b><br>With the channel, the scene and how long it was live. Tags: Stream, Notifs. Pings when the webhook allows it.": "<b>Der Stream ging live und endete:</b><br>Mit dem Kanal, der Szene und wie lange er live war. Tags: Stream, Notifs. Pingt, wenn der Webhook es erlaubt.",
- "<b>Each detour of the chat (Claude Plays):</b><br>What the chat chose, who proposed it, the votes, and whether Claude made it in time. Tags: ClaudePlays, Notifs.": "<b>Jeder Umweg des Chats (Claude Plays):</b><br>Was der Chat gewählt hat, wer es vorgeschlagen hat, die Stimmen und ob Claude es rechtzeitig geschafft hat. Tags: ClaudePlays, Notifs.",
+ "<b>Each detour of the chat (AI Plays):</b><br>What the chat chose, who proposed it, the votes, and whether Claude made it in time. Tags: ClaudePlays, Notifs.": "<b>Jeder Umweg des Chats (AI Plays):</b><br>Was der Chat gewählt hat, wer es vorgeschlagen hat, die Stimmen und ob Claude es rechtzeitig geschafft hat. Tags: ClaudePlays, Notifs.",
  "The status is off.": "Der Status ist aus.",
  "The Discord app does not answer on this computer. Is it open?": "Die Discord-App antwortet auf diesem Computer nicht. Ist sie geöffnet?",
  "Connecting to the Discord app...": "Verbindung mit der Discord-App...",

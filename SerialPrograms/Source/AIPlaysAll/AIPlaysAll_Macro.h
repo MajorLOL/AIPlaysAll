@@ -25,7 +25,7 @@
  *      picture (UserSettings/Macros/<name>.png). Playing can then stop as
  *      soon as the screen looks like it, in the middle of a round too: the
  *      video is looked at every 50 ms while the steps play, and what is
- *      still to come is cancelled (the small picture of Claude Plays,
+ *      still to come is cancelled (the small picture of AI Plays,
  *      ClaudePlays_AnyGame.h, screen_thumb()).
  *
  *  For the reaction time: the steps go to the board ahead of time, and the

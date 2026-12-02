@@ -238,7 +238,7 @@ MessagesOption::MessagesOption()
         true
     )
     , DETOURS(
-        "<b>Each detour of the chat (Claude Plays):</b><br>What the chat chose, who proposed it, the votes, "
+        "<b>Each detour of the chat (AI Plays):</b><br>What the chat chose, who proposed it, the votes, "
         "and whether Claude made it in time. Tags: ClaudePlays, Notifs.",
         LockMode::UNLOCK_WHILE_RUNNING,
         true
