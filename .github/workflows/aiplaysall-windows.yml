@@ -6,10 +6,12 @@ name: AIPlaysAll - Windows build
 # the pictures stay in the workflow artifact. A build that fails that test (it
 # does not start, crashes or cannot take its pictures) is not published.
 #
-# Two jobs: "build" only reads the repository, so that what a pull request
+# Jobs: "build" only reads the repository, so that what a pull request
 # changes (the changes Claude makes arrive that way) cannot use a token that
-# may write; "publish" has the right to write and does nothing but check the
-# zip against the hash the build made of it, and put it on a release. What
+# may write. The jobs that may write run nothing of the build: "number"
+# reserves the build number with a tag before the build starts, "publish"
+# checks the zip against the hash the build made of it and puts it on a
+# release, and "unreserve" gives the number back if nothing was published. What
 # comes from outside is pinned: the actions by their commit, Packages by its
 # commit, esptool by its version and its SHA-256, the firmware by a list of
 # hashes that the program checks before it flashes.
@@ -57,7 +59,82 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  #  The number of a build that is to be published: the N after the highest
+  #  N of the tags "v0.2.0.N" (the first one is 0.2.0.0; the series 0.2.0 is
+  #  changed here, on purpose, when a new one starts: 0.1.0.0 to 0.1.0.10 came
+  #  before it; the builds before the versions, 102 and lower in
+  #  MajorLOL/arduino-source and 103 and 104 here, do not count).
+  #
+  #  The number is reserved at once by making its tag on this commit, before
+  #  the build starts: GitHub makes a tag only if it does not exist yet, so
+  #  two builds can never get the same number. Reading the last number was
+  #  not enough: on 2 December 2026 the list of releases still gave 128 two
+  #  minutes after 129 was published, the next build took 129 too, and it was
+  #  lost when "Publish pre-release" found that release. A tag that is taken
+  #  makes this job try the next number. A build that fails or is stopped
+  #  gives its tag back (the job "unreserve"), so the numbers stay without
+  #  gaps. A pull request's build is named after the pull request, and a
+  #  build by hand that is not published after its run.
+  number:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      build_number: ${{ steps.number.outputs.build_number }}
+      publish: ${{ steps.number.outputs.publish }}
+      reserved: ${{ steps.number.outputs.reserved }}
+    steps:
+      - name: Reserve the build number
+        id: number
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISH: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish) }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          RESERVED=false
+          if [ "$PUBLISH" = "true" ]; then
+            SERIES="0.2.0"
+            #  The tags, not the list of releases: every published build
+            #  has its tag, and a reserved number has one before its release.
+            LAST=$(gh api "repos/$REPO/git/matching-refs/tags/v$SERIES." --jq "[.[].ref | ltrimstr(\"refs/tags/v$SERIES.\") | tonumber?] | max // -1")
+            if ! [[ "$LAST" =~ ^-?[0-9]+$ ]]; then
+              echo "::error::The number of the last build could not be read: '$LAST'."
+              exit 1
+            fi
+            N=$((LAST + 1))
+            for TRY in $(seq 1 20); do
+              if gh api -X POST "repos/$REPO/git/refs" -f "ref=refs/tags/v$SERIES.$N" -f "sha=$SHA" --silent 2> error.txt; then
+                RESERVED=true
+                break
+              fi
+              #  Taken ("Reference already exists"), or another error.
+              if ! gh api "repos/$REPO/git/ref/tags/v$SERIES.$N" --silent 2> /dev/null; then
+                cat error.txt
+                echo "::error::The tag v$SERIES.$N could not be made."
+                exit 1
+              fi
+              echo "v$SERIES.$N is taken, trying the next number."
+              N=$((N + 1))
+            done
+            if [ "$RESERVED" != "true" ]; then
+              echo "::error::No free build number after v$SERIES.$N."
+              exit 1
+            fi
+            NUMBER="$SERIES.$N"
+          elif [ "${{ github.event_name }}" = "pull_request" ]; then
+            NUMBER="pr${{ github.event.number }}"
+          else
+            NUMBER="test${{ github.run_number }}"
+          fi
+          echo "This build: $NUMBER (published: $PUBLISH)"
+          echo "build_number=$NUMBER" >> $GITHUB_OUTPUT
+          echo "publish=$PUBLISH" >> $GITHUB_OUTPUT
+          echo "reserved=$RESERVED" >> $GITHUB_OUTPUT
+
   build:
+    needs: number
     runs-on: windows-2025
     permissions:
       contents: read
@@ -159,34 +236,19 @@ jobs:
           install: binary
 
       #  The version of the build, in the window's title, the "About" window
-      #  and the programs' logs ("AIPlaysAll build 0.2.0.N"). A build that is
-      #  published counts up: it gets the N after the highest N of the
-      #  published releases "v0.2.0.N" (the first one is 0.2.0.0; the series
-      #  0.2.0 is changed here, on purpose, when a new one starts: 0.1.0.0 to
-      #  0.1.0.10 came before it). A pull
-      #  request's build is named after the pull request.
+      #  and the programs' logs ("AIPlaysAll build 0.2.0.N"). The number
+      #  itself comes from the job "number" (a build to publish) or is named
+      #  after the pull request.
       - name: Build number
         id: number
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
-          PUBLISH: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish) }}
+          NUMBER: ${{ needs.number.outputs.build_number }}
+          PUBLISH: ${{ needs.number.outputs.publish }}
         run: |
-          if [ "$PUBLISH" = "true" ]; then
-            SERIES="0.2.0"
-            LAST=$(gh api "repos/${{ github.repository }}/releases?per_page=100" --jq "[.[].tag_name | select(startswith(\"v$SERIES.\")) | ltrimstr(\"v$SERIES.\") | tonumber?] | max // -1")
-            if ! [[ "$LAST" =~ ^-?[0-9]+$ ]]; then
-              echo "::error::The number of the last published build could not be read: '$LAST'."
-              exit 1
-            fi
-            #  The builds before the versions (build 102 and lower in
-            #  MajorLOL/arduino-source, builds 103 and 104 here) do not count: the
-            #  versions start at 0.1.0.0 (and the series 0.2.0 at 0.2.0.0).
-            NUMBER="$SERIES.$((LAST + 1))"
-          elif [ "${{ github.event_name }}" = "pull_request" ]; then
-            NUMBER="pr${{ github.event.number }}"
-          else
-            NUMBER="test${{ github.run_number }}"
+          if [ -z "$NUMBER" ]; then
+            echo "::error::The job \"number\" gave no build number."
+            exit 1
           fi
           echo "This build: $NUMBER (published: $PUBLISH)"
           echo "BUILD_NUMBER=$NUMBER" >> $GITHUB_ENV
@@ -1334,7 +1396,7 @@ jobs:
             ui-test-diagnostics/**
             symbols/*.pdb
 
-  #  The only job that may write to the repository. It runs only for a build
+  #  It may write to the repository. It runs only for a build
   #  that is to be published and that passed its tests ("needs"), and it does
   #  not run what the build made: it takes the zip, checks it against the hash
   #  the build made, and puts it on a release.
@@ -1417,3 +1479,33 @@ jobs:
             --prerelease \
             --title "AIPlaysAll - V $BUILD_NUMBER" \
             --notes-file release-notes.md
+
+  #  A reserved number whose build was not published (it failed, was
+  #  stopped, or "Publish pre-release" failed) gives its tag back, so that
+  #  the next build takes that number. A tag that has a release stays.
+  unreserve:
+    needs: [number, build, publish]
+    if: always() && needs.number.outputs.reserved == 'true' && needs.publish.result != 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Give the build number back
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: v${{ needs.number.outputs.build_number }}
+          SHA: ${{ github.sha }}
+        run: |
+          if gh api "repos/$REPO/releases/tags/$TAG" --silent 2> /dev/null; then
+            echo "$TAG has a release: it stays."
+            exit 0
+          fi
+          AT=$(gh api "repos/$REPO/git/ref/tags/$TAG" --jq .object.sha 2> /dev/null || true)
+          if [ "$AT" != "$SHA" ]; then
+            echo "$TAG is not this build's tag (it points at '$AT'): it stays."
+            exit 0
+          fi
+          gh api -X DELETE "repos/$REPO/git/refs/tags/$TAG"
+          echo "$TAG given back."

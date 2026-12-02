@@ -60,6 +60,8 @@ If OBS or AIPlaysAll shows the capture card black: Windows can give a card to on
 
 ## The phone in OBS
 
+> **Not Pokémon GO.** Do not stream Pokémon GO played by AIPlaysAll or by the bot on the Pi. Automating it is against Niantic's Terms of Service, and Twitch's Community Guidelines do not allow content that promotes cheating in online games, so the channel can get a strike on top of a ban of the game account. GO Battle League is the worst case: the bot fights real people there. Other phone games are fine. Whenever the phone goes into the scene, AIPlaysAll says so in the panel and the tab Debug.
+
 A phone on the Raspberry Pi has no capture card. AIPlaysAll passes the pictures of the Pi's agent on to OBS itself, as a Browser source at `http://127.0.0.1:8766/phone` ("AIPlaysAll phone"), so there is no Window Capture and the overlay stays on top.
 
 - **Start stream** puts "AIPlaysAll phone" in the scene that is shown, filling the scene, centered (upright or on its side) and under the overlay, when a phone is set up and the scene has no capture card (option *Phone in OBS*, on by default). A source you moved yourself stays where you put it; **Add the phone to OBS** puts it back to fill the scene. An old Window Capture or Game Capture of AIPlaysAll (or of SerialPrograms.exe) in that scene is hidden (not removed), so the phone is not shown twice.
@@ -79,6 +81,30 @@ A phone on the Raspberry Pi has no capture card. AIPlaysAll passes the pictures 
 5. Press the red live button to stop.
 
 Try a short test stream first. Accept new Twitch terms yourself in the Twitch dashboard.
+
+## The rules of a stream
+
+Not legal advice; what AIPlaysAll does about it, and what is left to you.
+
+- **Say that an AI plays.** The overlay says "Claude (AI) plays the winning idea", and AI Plays carries the tag "AI Play". Also put it in the stream's title or tags (for example the tag `AI`) and in the panel under the stream: viewers should know that they talk to an AI, as Anthropic's Usage Policy and the EU AI Act (article 50) ask.
+- **What goes to Claude.** Only an idea that passed the filter: at most 120 characters, no links, no spam, nothing outside the game (the program, Claude, the chat, the save, buying), none of *Words that are not allowed*, and a moderator can refuse it with `!no`. The chat votes; no single viewer steers Claude. Claude cannot write in the chat. A detour always runs on your own Claude API key (Anthropic's Commercial Terms); a Claude subscription through Claude Code is for your own use, not for a public stream.
+- **Chaos coins are worth nothing.** They are free, cannot be bought, sold or paid out, and are not tied to bits, subs or channel points; the help in the chat and the overlay say so. Keep it that way: coins that cost or pay money would make the bets gambling.
+- **Not Pokémon GO**, and no other online game where the bot plays against people: see [The phone in OBS](#the-phone-in-obs).
+
+### Privacy of viewers
+
+The stream keeps a little of its viewers, on your computer (in `UserSettings`):
+
+| What | File | How long |
+| --- | --- | --- |
+| The Twitch name with its chaos coins, and the day it was last seen | `Twitch-coins.json` | Until 180 days after the last visit |
+| The detours: the idea, who proposed it, how it went | `Twitch-hall-of-fame.json` | The last 1000 |
+
+The ideas that win a vote go to Anthropic's API, so that Claude can play them. In the chat, `!privacy` tells a viewer this, and `!forgetme` (or `!vergeetmij`) removes the viewer's coins and replaces the name in the Hall of Fame with "a viewer". The log says that someone asked, without the name.
+
+A text for the panel under the stream (Twitch: *Edit panels*), to copy:
+
+> **Privacy.** This stream is played by an AI (Claude, by Anthropic), and the chat votes on what it does. The stream keeps your Twitch name with your chaos coins (until 180 days after your last visit) and with the detours you proposed (the Hall of Fame). Ideas that win a vote are sent to Anthropic so that Claude can play them. Type `!privacy` in the chat for this, and `!forgetme` to remove your coins and your name. Chaos coins are free and worth nothing.
 
 ## Discord
 
