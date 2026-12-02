@@ -32,6 +32,12 @@
  *      OBS has already (in a scene of the user) is used, not opened twice.
  *    - ObsOption: what the panel "OBS" sets (kept in AIPlaysAll-OBS.json in the
  *      settings folder).
+ *    - The OBS logo of the top bar opens OBS (found by find_obs()) and
+ *      connects, or closes OBS the way its own close button does. With
+ *      "Start OBS in the background" OBS starts in the system tray: no
+ *      window, and no preview to draw. "Make OBS lighter" sets what costs
+ *      the most (the output size and frame rate, the Browser sources of
+ *      AIPlaysAll) and says which encoder OBS uses.
  *    - make_obs_panel(), make_twitch_panel(): the panels behind the buttons
  *      "OBS" and "Twitch" of the top bar.
  *
@@ -108,6 +114,7 @@ public:
     SimpleIntegerOption<uint16_t> PORT;
     BooleanCheckBoxOption OPEN_OBS;
     StringOption OBS_PATH;
+    BooleanCheckBoxOption IN_BACKGROUND;
     BooleanCheckBoxOption ASK_BEFORE_STOP;
     BooleanCheckBoxOption PHONE_IN_OBS;
     SimpleIntegerOption<uint16_t> PHONE_PORT;
@@ -122,6 +129,16 @@ public:
 ObsOption& obs_settings();
 //  Writes it to its file.
 void save_obs_settings();
+
+//  Where obs64.exe is: the path of the panel when it is there, else the
+//  place that the installer of OBS wrote in the registry, Program Files or
+//  Steam (that one is then kept in the panel). Empty: OBS is not found.
+QString find_obs();
+//  OBS runs on this computer (obs64.exe), looked at once a second at most.
+//  False on other systems than Windows.
+bool obs_running();
+//  OBS is on this computer (the panel's "Computer with OBS").
+bool obs_is_local();
 
 //  The password of OBS's WebSocket server. Empty: none is saved.
 QString obs_password();
@@ -218,10 +235,30 @@ public:
     //  once, also when OBS stops answering.
     void prepare_scene(std::function<void(bool ok, const QStringList& lines)> done);
 
-    //  Opens OBS (the path of the panel). False: it is not there.
+    //  Opens OBS (find_obs()), in the system tray when the panel says so
+    //  and OBS was set up once. False: it is not there.
     bool open_obs();
 
-    //  The OBS logo of the top bar: shows or hides the game through AIPlaysAll
+    //  The OBS logo of the top bar: 1 OBS runs (or is being opened), 0 it
+    //  does not, -1 OBS is on another computer (a click opens the panel).
+    int logo_state();
+    //  The OBS logo, when OBS does not run: opens it and connects once it
+    //  answers (the stream is not started). False: OBS is not found, or is
+    //  on another computer; status().error says why.
+    bool open_from_logo();
+    //  The OBS logo, when OBS runs: asks OBS to close, as its own close
+    //  button does (OBS saves its settings and stops what it does). False:
+    //  no window of OBS was found.
+    bool close_obs();
+
+    //  "Make OBS lighter": the output of OBS at most 720p and 30 fps (not
+    //  while live or recording), the Browser sources of AIPlaysAll at 15 fps
+    //  and closed while hidden, and which encoder OBS uses (the processor or
+    //  the graphics chip). "done" gets the lines for the user (translated).
+    void make_lighter(std::function<void(bool ok, const QStringList& lines)> done);
+
+    //  Shows or hides the game through AIPlaysAll (the OBS logo did this
+    //  before it opened and closed OBS; not used now)
     //  in the scene that is shown (status().game_shown), and has OBS load its
     //  page again when it is shown. False: not connected, or the scene has no
     //  "AIPlaysAll game" (Prepare everything puts it there): the panel opens.
@@ -305,6 +342,9 @@ private:
     Status m_status;
     //  Start once OBS answers (after open_obs()), until then (ms since epoch).
     int64_t m_start_when_ready_until = 0;
+    //  Opened by Start stream (it starts once OBS answers), or by the logo
+    //  (only connected).
+    bool m_start_after_open = false;
     //  For kbps.
     int64_t m_last_bytes = -1;
     int64_t m_last_bytes_ms = 0;

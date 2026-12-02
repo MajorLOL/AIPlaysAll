@@ -1100,12 +1100,35 @@ void MainWindow::make_app_view(bool test){
         };
         //  A click on a logo switches it, with a dot for on or off; a right
         //  click opens its panel (AppActions::obs_on). The panel opens too
-        //  when it cannot be switched (OBS not connected, no Twitch channel).
+        //  when it cannot be switched (OBS not found or on another computer,
+        //  no Twitch channel). OBS: the logo opens OBS and connects, or
+        //  closes OBS (asked first while live).
         actions.obs_on = []{
-            return AIPlaysAll::Obs::obs().status().game_shown;
+            return AIPlaysAll::Obs::obs().logo_state();
         };
-        actions.obs_switch = []{
-            return AIPlaysAll::Obs::obs().switch_game();
+        actions.obs_switch = [this]{
+            using AIPlaysAll::Obs::State;
+            AIPlaysAll::Obs::Connection& obs = AIPlaysAll::Obs::obs();
+            const int on = obs.logo_state();
+            if (on < 0){
+                return false;
+            }
+            if (on == 0){
+                //  The first time the panel opens too, with its steps.
+                return obs.open_from_logo() && AIPlaysAll::Obs::obs_steps_done();
+            }
+            const State state = obs.status().state;
+            if (state == State::LIVE || state == State::RECONNECTING || state == State::STARTING || obs.status().recording){
+                AIPlaysAll::confirm_in_panel(
+                    this, AIPlaysAll::tr_ui("Close OBS"),
+                    AIPlaysAll::tr_ui("OBS is streaming or recording. Close OBS? That stops the stream and the recording."),
+                    AIPlaysAll::tr_ui("Close OBS"),
+                    []{ (void)AIPlaysAll::Obs::obs().close_obs(); }
+                );
+                return true;
+            }
+            //  Not found: the panel opens, with why in its tab Debug.
+            return obs.close_obs();
         };
         actions.twitch_on = []{
             return AIPlaysAll::Twitch::global_twitch_settings().CHAT_DETOURS ? 1 : 0;
