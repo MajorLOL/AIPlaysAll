@@ -11,7 +11,7 @@
  *      Discord, GlobalSettings::DISCORD): every program that sends a
  *      notification already uses them. AIPlaysAll adds its own messages:
  *      the stream went live or ended, and each detour of the chat in
- *      Claude Plays. The panel has the steps to make a webhook and a test
+ *      AI Plays. The panel has the steps to make a webhook and a test
  *      that says, for each one, whether Discord took the message.
  *
  *    - The status under your name in Discord (Rich Presence): the program

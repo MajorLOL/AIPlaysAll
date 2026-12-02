@@ -77,7 +77,7 @@ A phone on the Raspberry Pi has no capture card. AIPlaysAll passes the pictures 
 1. Start AIPlaysAll, turn on *Let the chat deviate* in the Twitch panel, then start the program.
 2. Press **Start stream** in the top bar (it opens OBS when needed).
 3. Type `!help` in your chat to see that the answer comes. A vote also counts when it is sent with Twitch's *Reply*.
-4. Viewers propose a detour with `!detour <idea>` and vote with `!1`, `!2`, `!3`; Claude Plays carries out the winner for at most 10 minutes, then the auto play goes on. Moderators can refuse a proposal with `!no` (or `!veto`). With chaos coins: `!coins`, `!detour 3 <idea>` (asks for 3 minutes) and `!bet yes 10` / `!bet no 10`.
+4. Viewers propose a detour with `!detour <idea>` and vote with `!1`, `!2`, `!3`; AI Plays carries out the winner for at most 10 minutes, then the auto play goes on. Moderators can refuse a proposal with `!no` (or `!veto`). With chaos coins: `!coins`, `!detour 3 <idea>` (asks for 3 minutes) and `!bet yes 10` / `!bet no 10`.
 5. Press the red live button to stop.
 
 Try a short test stream first. Accept new Twitch terms yourself in the Twitch dashboard.

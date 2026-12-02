@@ -1,4 +1,4 @@
-/*  AIPlaysAll Claude Plays: the session
+/*  AIPlaysAll AI Plays: the session
  *
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
@@ -233,7 +233,7 @@ Ending play(
         if (!usage.cost_known && limits.max_cost > 0 && !warned_no_price){
             warned_no_price = true;
             host.log(
-                "Claude Plays: this build does not know the price of the model, so the cost limit cannot "
+                "AI Plays: this build does not know the price of the model, so the cost limit cannot "
                 "stop the session. The limit on actions still does.",
                 COLOR_ORANGE
             );
@@ -329,7 +329,7 @@ Ending play(
             continue;
         }
 
-        host.log("Claude Plays: " + call_words(call));
+        host.log("AI Plays: " + call_words(call));
         host.show(call_words(call), COLOR_CYAN);
         const Clock::time_point started = Clock::now();
         const PlayResult result = game.run(call);
@@ -338,7 +338,7 @@ Ending play(
         kept.actions++;
         counted();
         host.log(
-            std::string("Claude Plays:   ") + (result.is_error ? "(not done) " : "") + one_line(result.text, 500) +
+            std::string("AI Plays:   ") + (result.is_error ? "(not done) " : "") + one_line(result.text, 500) +
             (result.image.empty() ? "" : " [with a picture]") +
             " (Claude " + seconds_line(thinking) + ", the console " + seconds_line(acting) + ")",
             result.is_error ? COLOR_ORANGE : Color()
@@ -371,7 +371,7 @@ Ending play(
         }
         if (kept.actions % 10 == 0){
             host.log(
-                "Claude Plays: " + std::to_string(kept.actions) + " actions so far, " + usage_line(usage) + ". " +
+                "AI Plays: " + std::to_string(kept.actions) + " actions so far, " + usage_line(usage) + ". " +
                 timing_line(ending.timing, "Claude"),
                 COLOR_BLUE
             );
@@ -379,7 +379,7 @@ Ending play(
 
         if (starts_over){
             host.log(
-                "Claude Plays: the conversation has grown to " + std::to_string(usage.conversation_tokens) +
+                "AI Plays: the conversation has grown to " + std::to_string(usage.conversation_tokens) +
                 " tokens and " + std::to_string(picture_bytes / 1000) + " kB of pictures. Starting it over "
                 "with Claude's notes and the last actions.",
                 COLOR_BLUE
@@ -426,7 +426,7 @@ Ending serve_external(
         const uint64_t clients = mcp.clients();
         if (clients != clients_seen){
             clients_seen = clients;
-            host.log("Claude Plays: a client connected (" + std::to_string(clients) + " so far).", COLOR_BLUE);
+            host.log("AI Plays: a client connected (" + std::to_string(clients) + " so far).", COLOR_BLUE);
             //  Somebody is there: the wait for the first call starts over.
             last = Clock::now();
         }
@@ -458,7 +458,7 @@ Ending serve_external(
             break;
         }
 
-        host.log("Claude Plays: " + call_words(call));
+        host.log("AI Plays: " + call_words(call));
         host.show(call_words(call), COLOR_CYAN);
         const Clock::time_point started = Clock::now();
         PlayResult result = game.run(call);
@@ -467,7 +467,7 @@ Ending serve_external(
         actions++;
         host.count(actions, PlayUsage());
         host.log(
-            std::string("Claude Plays:   ") + (result.is_error ? "(not done) " : "") + one_line(result.text, 500) +
+            std::string("AI Plays:   ") + (result.is_error ? "(not done) " : "") + one_line(result.text, 500) +
             (result.image.empty() ? "" : " [with a picture]") +
             (thinking >= 0 ? " (Claude Code " + seconds_line(thinking) + ", the console " : " (the console ") +
             seconds_line(acting) + ")",
@@ -475,7 +475,7 @@ Ending serve_external(
         );
         if (actions % 10 == 0){
             host.log(
-                "Claude Plays: " + std::to_string(actions) + " actions so far. " + timing_line(ending.timing, "Claude Code"),
+                "AI Plays: " + std::to_string(actions) + " actions so far. " + timing_line(ending.timing, "Claude Code"),
                 COLOR_BLUE
             );
         }

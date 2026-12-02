@@ -1,4 +1,4 @@
-/*  AIPlaysAll Claude Plays: the program
+/*  AIPlaysAll AI Plays: the program
  *
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
@@ -78,7 +78,7 @@ std::string description_of(const GameProfile& profile){
 GameProgram_Descriptor::GameProgram_Descriptor(GameId game)
     : SingleSwitchProgramDescriptor(
         game_profile(game).identifier,
-        game_profile(game).category, "Claude Plays",
+        game_profile(game).category, "AI Plays",
         "",
         description_of(game_profile(game)),
         PanelQualityStanding::EXPERIMENTAL,
@@ -303,7 +303,7 @@ public:
         }catch (OperationFailedException& e){
             //  The routine did not understand the screen: for Claude to sort
             //  out, with a look at it.
-            m_env.log("Claude Plays: the routine that saves the game gave up: " + e.message(), COLOR_ORANGE);
+            m_env.log("AI Plays: the routine that saves the game gave up: " + e.message(), COLOR_ORANGE);
             result.is_error = true;
             result.text =
                 "The program's routine gave up: " + one_line(e.message(), 300) +
@@ -1114,7 +1114,7 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
     const GameProfile& profile = game_profile(selected);
 
     env.log(
-        PROGRAM_NAME + " build " + PROGRAM_BUILD + " (Claude Plays: " +
+        PROGRAM_NAME + " build " + PROGRAM_BUILD + " (AI Plays: " +
         (selected == GameId::OTHER_GAMES ? std::string(OTHER_GAMES_LIST) : profile.name) + ", experimental)",
         COLOR_BLUE
     );
@@ -1247,14 +1247,14 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
         AnyGame game(console, facts, session_options);
         if (external){
             const Ending ending = serve_claude_code(env.console, host, game, WHO, limits);
-            env.log("Claude Plays: " + ending.summary, ending.reached ? COLOR_BLUE : COLOR_ORANGE);
+            env.log("AI Plays: " + ending.summary, ending.reached ? COLOR_BLUE : COLOR_ORANGE);
             host.show(ending.summary, ending.reached ? COLOR_GREEN : COLOR_ORANGE);
             send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH, ending.summary);
             return;
         }
         PlaySession claude(make_setup(game, model));
         env.log(
-            std::string("Claude Plays: ") + model_id(model) + ", at most " + std::to_string(limits.max_actions) +
+            std::string("AI Plays: ") + model_id(model) + ", at most " + std::to_string(limits.max_actions) +
             " actions" + (limits.max_cost > 0 ? ", at most about " + money(limits.max_cost) : std::string(", no cost limit")) +
             ". Goal: " + one_line(goal, 300),
             COLOR_BLUE
@@ -1265,7 +1265,7 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
         if (ending.failed){
             throw OperationFailedException(ErrorReportMode::NO_ERROR_REPORT, ending.summary);
         }
-        env.log("Claude Plays: " + ending.summary, ending.reached ? COLOR_BLUE : COLOR_ORANGE);
+        env.log("AI Plays: " + ending.summary, ending.reached ? COLOR_BLUE : COLOR_ORANGE);
         host.show(ending.summary, ending.reached ? COLOR_GREEN : COLOR_ORANGE);
         send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH, ending.summary);
     };

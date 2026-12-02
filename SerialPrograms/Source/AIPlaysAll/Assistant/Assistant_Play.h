@@ -114,7 +114,7 @@ std::string play_picture(
 
 
 //  A part of the screen, as fractions of its width and height. The names are
-//  the ones the "look" of Claude Plays uses, and the chat uses them for
+//  the ones the "look" of AI Plays uses, and the chat uses them for
 //  "look_at_game".
 struct LookArea{
     const char* name;

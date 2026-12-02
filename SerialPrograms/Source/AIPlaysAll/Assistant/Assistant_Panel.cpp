@@ -1087,7 +1087,7 @@ QWidget* Panel::make_settings_page(){
             box->setSingleStep(step);
             box->setSpecialValueText("No limit");
             box->setToolTip(
-                "For everything that asks Claude together: the chat, Claude Plays and Claude's watch. Estimated "
+                "For everything that asks Claude together: the chat, AI Plays and Claude's watch. Estimated "
                 "from Anthropic's public prices; a limit in Anthropic's console is the one the bill keeps to. 0: no "
                 "limit."
             );

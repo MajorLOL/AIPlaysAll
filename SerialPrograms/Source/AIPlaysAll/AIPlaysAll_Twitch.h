@@ -7,7 +7,7 @@
  *  (an auto play: AutoStory of FireRed/LeafGreen, the Pokemon GO bot), and
  *  whose chat may ask for something else now and then: "catch that shiny",
  *  "go into the house". The chat proposes, the chat votes, and the winner is
- *  played by Claude (Claude Plays) for at most 10 minutes. After that the
+ *  played by Claude (AI Plays) for at most 10 minutes. After that the
  *  program always goes back to its own path, which costs no tokens.
  *
  *  This file is the part without Qt and without a connection, so that it can

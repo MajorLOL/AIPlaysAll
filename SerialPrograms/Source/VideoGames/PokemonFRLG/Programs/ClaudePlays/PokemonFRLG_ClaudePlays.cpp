@@ -1,4 +1,4 @@
-/*  Pokemon FRLG Claude Plays
+/*  Pokemon FRLG AI Plays
  *
  *  AIPlaysAll's own program (experimental: not tested on a console yet,
  *  and not against the real Claude API).
@@ -16,7 +16,7 @@
  *      AutoStory (PokemonFRLG_AutoStoryTools.h): a whole battle or scene
  *      for one call, without a token in between.
  *
- *  The session itself is the one of every game's Claude Plays
+ *  The session itself is the one of every game's AI Plays
  *  (AIPlaysAll/ClaudePlays/ClaudePlays_Engine.h): the conversation with
  *  the key of the panel "Claude", Claude's notes, the limits. When the
  *  conversation gets long it is started over with the notes and the last
@@ -74,7 +74,7 @@ using AIPlaysAll::Assistant::PlaySession;
 using AIPlaysAll::Assistant::PlayTool;
 using AIPlaysAll::Assistant::PlayUsage;
 
-//  The session that every game's Claude Plays has: the class of this
+//  The session that every game's AI Plays has: the class of this
 //  program has the name of its namespace.
 namespace Plays = AIPlaysAll::ClaudePlays;
 using Plays::money;
@@ -85,7 +85,7 @@ using Plays::trimmed;
 ClaudePlays_Descriptor::ClaudePlays_Descriptor()
     : SingleSwitchProgramDescriptor(
         "PokemonFRLG:ClaudePlays",
-        Pokemon::STRING_POKEMON + " FRLG", "Claude Plays",
+        Pokemon::STRING_POKEMON + " FRLG", "AI Plays",
         "",
         "Claude plays toward a goal you write down, on your own Claude API key: it looks at the screen and "
         "presses the buttons, and leaves battles, text and walking to the routines of the AutoStory.",
@@ -535,7 +535,7 @@ Outcome walk(Session& session, const JsonObject& input){
         bool moved = true;
         const StoryBattleResult result = story_checked_step(
             session.rt, direction, false, false, StoryBattleKind::WILD,
-            "Claude Plays", false, &moved
+            "AI Plays", false, &moved
         );
         if (!moved){
             outcome.text = "Walked " + std::to_string(made) + " of " + std::to_string(steps) + " steps " + name +
@@ -564,7 +564,7 @@ Outcome battle(Session& session, const JsonObject& input){
     const StoryBattleKind kind =
         kind_name == "trainer" ? StoryBattleKind::TRAINER :
         run ? StoryBattleKind::WILD_RUN : StoryBattleKind::WILD_FIGHT;
-    const StoryBattleResult result = story_battle(session.rt, kind, "Claude Plays", false);
+    const StoryBattleResult result = story_battle(session.rt, kind, "AI Plays", false);
     Outcome outcome;
     outcome.text = battle_text(result);
     if (result != StoryBattleResult::NO_BATTLE){
@@ -583,7 +583,7 @@ Outcome advance_text(Session& session, const JsonObject& input){
     if (answer == "yes" && !session.allow_save && before.asks_to_save()){
         return Outcome::error(NO_SAVING);
     }
-    const bool battle_started = story_cutscene(session.rt, 0ms, limit, answer == "yes", "Claude Plays");
+    const bool battle_started = story_cutscene(session.rt, 0ms, limit, answer == "yes", "AI Plays");
     Outcome outcome;
     outcome.text = "Before: " + before.text + " ";
     outcome.text += battle_started
@@ -610,13 +610,13 @@ Outcome run_tool(Session& session, const PlayCall& call, const JsonObject& input
         return advance_text(session, input);
     }
     if (call.name == "close_menus"){
-        story_back_to_overworld(session.rt, "Claude Plays");
+        story_back_to_overworld(session.rt, "AI Plays");
         outcome.text = "The player stands free in the overworld.";
         return outcome;
     }
     if (call.name == "heal_at_nurse"){
         //  The routine walks up to the counter, and ends in front of it.
-        story_heal(session.rt, "Claude Plays", true);
+        story_heal(session.rt, "AI Plays", true);
         outcome.text = "The nurse healed the party.";
         return outcome;
     }
@@ -648,7 +648,7 @@ PlayResult run_call(Session& session, const PlayCall& call){
     }catch (OperationFailedException& e){
         //  The routine did not understand the screen: for Claude to sort
         //  out, with a look at it.
-        session.env.log("Claude Plays: the routine of \"" + call.name + "\" gave up: " + e.message(), COLOR_ORANGE);
+        session.env.log("AI Plays: the routine of \"" + call.name + "\" gave up: " + e.message(), COLOR_ORANGE);
         outcome = Outcome::error(
             "The program's routine gave up: " + one_line(e.message(), 300) +
             " The game is as that left it: look before you go on."
@@ -700,7 +700,7 @@ private:
 //  numbers under it.
 class FrlgHost : public Plays::Host{
 public:
-    //  "stats": the numbers under the video, if the program is Claude Plays
+    //  "stats": the numbers under the video, if the program is AI Plays
     //  (a deviation of a stream plays in another program).
     FrlgHost(Session& session, ClaudePlays_Descriptor::Stats* stats)
         : m_session(session)
@@ -866,7 +866,7 @@ ClaudePlays::ClaudePlays()
 void ClaudePlays::program(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
     ClaudePlays_Descriptor::Stats& stats = env.current_stats<ClaudePlays_Descriptor::Stats>();
 
-    env.log(PROGRAM_NAME + " build " + PROGRAM_BUILD + " (FRLG Claude Plays, experimental)", COLOR_BLUE);
+    env.log(PROGRAM_NAME + " build " + PROGRAM_BUILD + " (FRLG AI Plays, experimental)", COLOR_BLUE);
 
     //  Claude Code plays: it has its own goal, and the program has no key to
     //  ask for.
@@ -888,7 +888,7 @@ void ClaudePlays::program(SingleSwitchProgramEnvironment& env, ProControllerCont
 
     StoryRuntime rt(env.console, context);
     rt.standalone = true;
-    rt.segment_id = "Claude Plays";
+    rt.segment_id = "AI Plays";
     rt.has_dex = true;
     //  The steps are checked on the video: that is how a walk knows that
     //  something is in the way.
@@ -922,7 +922,7 @@ void ClaudePlays::program(SingleSwitchProgramEnvironment& env, ProControllerCont
         external_limits.max_actions = max_actions;
         const Plays::Ending ending = Plays::serve_claude_code(env.console, host, game, WHO, external_limits);
         story_log_memory(rt, true);
-        env.log("Claude Plays: " + ending.summary, ending.reached ? COLOR_BLUE : COLOR_ORANGE);
+        env.log("AI Plays: " + ending.summary, ending.reached ? COLOR_BLUE : COLOR_ORANGE);
         session.show(ending.summary, ending.reached ? COLOR_GREEN : COLOR_ORANGE);
         send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH, ending.summary);
         GO_HOME_WHEN_DONE.run_end_of_program(context);
@@ -932,7 +932,7 @@ void ClaudePlays::program(SingleSwitchProgramEnvironment& env, ProControllerCont
     PlaySession claude(Plays::make_setup(game, model));
 
     env.log(
-        std::string("Claude Plays: ") + Plays::model_id(model) + ", at most " + std::to_string(max_actions) +
+        std::string("AI Plays: ") + Plays::model_id(model) + ", at most " + std::to_string(max_actions) +
         " actions" + (max_cost > 0 ? ", at most about " + money(max_cost) : std::string(", no cost limit")) +
         ". Goal: " + one_line(goal, 300),
         COLOR_BLUE
@@ -947,7 +947,7 @@ void ClaudePlays::program(SingleSwitchProgramEnvironment& env, ProControllerCont
     if (ending.failed){
         throw OperationFailedException(ErrorReportMode::NO_ERROR_REPORT, ending.summary);
     }
-    env.log("Claude Plays: " + ending.summary, ending.reached ? COLOR_BLUE : COLOR_ORANGE);
+    env.log("AI Plays: " + ending.summary, ending.reached ? COLOR_BLUE : COLOR_ORANGE);
     session.show(ending.summary, ending.reached ? COLOR_GREEN : COLOR_ORANGE);
 
     send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH, ending.summary);

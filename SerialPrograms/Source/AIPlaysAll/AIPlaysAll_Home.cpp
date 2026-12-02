@@ -45,7 +45,7 @@ QStringList consoles_of_game(const QString& name){
     if (name == ThreeDS::LIST_NAME || name == ThreeDS::USUM_LIST_NAME){
         return QStringList{"3ds"};
     }
-    //  The list of another console (the Claude Plays of the PlayStation 3 and
+    //  The list of another console (the AI Plays of the PlayStation 3 and
     //  of the original Xbox).
     const std::vector<std::string> others = ClaudePlays::consoles_of_list(name.toStdString());
     if (!others.empty()){

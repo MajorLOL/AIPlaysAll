@@ -5,7 +5,7 @@
  *
  *  A small server for the Model Context Protocol (MCP), so that a Claude that
  *  the user runs themselves (Claude Code on a subscription, for one) can use
- *  the tools of Claude Plays: it plays through the program without the
+ *  the tools of AI Plays: it plays through the program without the
  *  program's API key. Three layers, each testable on its own:
  *
  *  -   The HTTP side: a request is read from the bytes of a connection

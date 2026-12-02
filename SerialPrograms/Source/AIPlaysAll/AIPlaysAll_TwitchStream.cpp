@@ -478,7 +478,7 @@ TwitchStreamOption::TwitchStreamOption()
     , TEXT(
         "<b>What it does:</b> while the program plays its own path, the chat of your Twitch channel can "
         "propose something else to do in the game, with <b>!detour</b> and an idea. The "
-        "chat votes with <b>!1 !2 !3</b>; the winner is played by Claude (Claude Plays) at the next moment "
+        "chat votes with <b>!1 !2 !3</b>; the winner is played by Claude (AI Plays) at the next moment "
         "that the path allows, for at most the minutes below (never more than 10). Then the program goes back "
         "to its path, which costs no tokens. You and your moderators can strike a proposal or end a deviation "
         "with <b>!no</b> (or <b>!nee</b>).<br>"

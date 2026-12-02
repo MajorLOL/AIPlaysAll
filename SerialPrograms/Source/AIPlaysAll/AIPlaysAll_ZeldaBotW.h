@@ -4,7 +4,7 @@
  *  (https://github.com/PokemonAutomation/).
  *
  *  The programs of The Legend of Zelda: Breath of the Wild, in its own tile
- *  (ClaudePlays::GameOnlyList), next to Claude Plays and Macro.
+ *  (ClaudePlays::GameOnlyList), next to AI Plays and Macro.
  *
  *  Snowball bowling: Pondo's game at his lodge in Hebra (20 rupees a game; a
  *  strike pays a gold rupee of 300 after the first prize). A good throw

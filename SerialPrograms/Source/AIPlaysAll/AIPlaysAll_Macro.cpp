@@ -108,7 +108,7 @@ std::chrono::milliseconds scaled_ms(uint64_t ms, uint32_t speed_percent){
 namespace{
 
 
-//  The name of a Switch button on the pad, by the tables of Claude Plays.
+//  The name of a Switch button on the pad, by the tables of AI Plays.
 std::string button_name(PadKind pad, Button button){
     if (pad == PadKind::PRO_CONTROLLER || pad == PadKind::RIGHT_JOYCON){
         return button_to_string(button);

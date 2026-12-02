@@ -17,7 +17,7 @@
  *  format, size, little-endian) and its RGBA rows.
  *
  *  The console's list ("PlayStation Vita") has two programs: one that checks
- *  the connection and saves a picture, and Claude Plays, with the tools of
+ *  the connection and saves a picture, and AI Plays, with the tools of
  *  ClaudePlays_AnyGame.h and a touch on the screen.
  *
  *  Experimental: not tried on a Vita yet.

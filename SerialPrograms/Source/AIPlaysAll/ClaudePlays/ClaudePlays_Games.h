@@ -1,18 +1,18 @@
-/*  AIPlaysAll Claude Plays: the games
+/*  AIPlaysAll AI Plays: the games
  *
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  What the program "Claude Plays" of each game's list tells Claude about
+ *  What the program "AI Plays" of each game's list tells Claude about
  *  its game, and "Other Games" for whatever else is on the screen.
- *  (FireRed and LeafGreen have a Claude Plays of their own, with the
+ *  (FireRed and LeafGreen have a AI Plays of their own, with the
  *  routines of the AutoStory: VideoGames/PokemonFRLG/Programs/ClaudePlays.)
  *
- *  Every game that is added to the program gets a Claude Plays: a GameId and
+ *  Every game that is added to the program gets a AI Plays: a GameId and
  *  a profile here, and either a list of its own in VideoGames/ (like
  *  ZeldaTotK) or, while it has no programs, an entry in
  *  has_only_claude_plays(): it has no tile on the page with the games then,
- *  and is a choice of the option "Game" of Claude Plays in Other Games. The
+ *  and is a choice of the option "Game" of AI Plays in Other Games. The
  *  notes of a profile say only what is certain.
  *
  *  No Qt in this header.

@@ -1,4 +1,4 @@
-/*  AIPlaysAll Claude Plays: well-known games of the other consoles
+/*  AIPlaysAll AI Plays: well-known games of the other consoles
  *
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).

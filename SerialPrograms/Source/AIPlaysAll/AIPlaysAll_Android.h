@@ -3,7 +3,7 @@
  *  Part of AIPlaysAll (AIPlaysAll before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  Pokemon GO has a list of its own (AIPlaysAll_PokemonGo.h), with Claude Plays
+ *  Pokemon GO has a list of its own (AIPlaysAll_PokemonGo.h), with AI Plays
  *  of this file in it (make_pokemon_go_claude_plays). Every other game
  *  on the Android phone is in the list "Android games": the same Raspberry Pi
  *  with the agent of Mobile/agent (MobileAgent of AIPlaysAll_Mobile.h) gives the
@@ -46,7 +46,7 @@ protected:
 //  How many programs the list has (for the test).
 size_t android_program_count();
 
-//  Claude Plays for Pokemon GO: the same program, for the list of Pokemon GO.
+//  AI Plays for Pokemon GO: the same program, for the list of Pokemon GO.
 std::unique_ptr<PanelDescriptor> make_pokemon_go_claude_plays();
 
 //  The point of the phone's screen ("screen_width" x "screen_height", as it

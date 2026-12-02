@@ -76,7 +76,7 @@ std::vector<std::unique_ptr<PanelListDescriptor>> make_all_lists(){
 
     lists.emplace_back(std::make_unique<NintendoSwitch::ZeldaTotK::PanelListFactory>());
     //  AIPlaysAll: Splatoon 3, a tile of its own since it has a program of its
-    //  own (Draw a post, AIPlaysAll_SplatoonPost.h), with Claude Plays and Macro.
+    //  own (Draw a post, AIPlaysAll_SplatoonPost.h), with AI Plays and Macro.
     lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::SPLATOON_3));
     //  AIPlaysAll: Animal Crossing: New Horizons, the same (Wish on stars and
     //  Craft in bulk, AIPlaysAll_AnimalCrossing.h).
@@ -87,12 +87,12 @@ std::vector<std::unique_ptr<PanelListDescriptor>> make_all_lists(){
 
     //  AIPlaysAll: whatever game is on the screen, played by Claude. A game with
     //  no program of its own yet has no tile of its own: it is a choice of the
-    //  option "Game" of this list's Claude Plays (a GameId and its profile, see
+    //  option "Game" of this list's AI Plays (a GameId and its profile, see
     //  AIPlaysAll/ClaudePlays/ClaudePlays_Games.h) until it has programs.
     lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::OtherGamesList>());
 
     //  AIPlaysAll: the PlayStation 3 (a wired board it takes as a USB gamepad):
-    //  Claude Plays with its controller, for whatever game it shows. The page
+    //  AI Plays with its controller, for whatever game it shows. The page
     //  with the games shows it for that console only (consoles_of_game()).
     lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::PLAYSTATION_3));
     //  AIPlaysAll: the original Xbox (that board through a Pico with OGX-Mini),
@@ -133,11 +133,11 @@ std::vector<std::unique_ptr<PanelListDescriptor>> make_all_lists(){
     lists.emplace_back(std::make_unique<AIPlaysAll::Android::AndroidList>());
 
     //  AIPlaysAll: the Wii U, whose GamePad is a Raspberry Pi (WiiU/vanilla-bridge):
-    //  pairing and Claude Plays. Shown for that console only (consoles_of_game()).
+    //  pairing and AI Plays. Shown for that console only (consoles_of_game()).
     lists.emplace_back(std::make_unique<AIPlaysAll::WiiU::WiiUList>());
 
     //  AIPlaysAll: the PlayStation Vita, over the network with vita-agent-bridge:
-    //  a test of the connection and Claude Plays. Shown for that console only.
+    //  a test of the connection and AI Plays. Shown for that console only.
     lists.emplace_back(std::make_unique<AIPlaysAll::Vita::VitaList>());
 
     //  AIPlaysAll: the Nintendo 3DS, over the network with Luma3DS's

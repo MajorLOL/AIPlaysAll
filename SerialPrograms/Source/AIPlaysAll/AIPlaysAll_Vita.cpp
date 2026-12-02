@@ -674,7 +674,7 @@ public:
             bridge.timed(scope, "hold " + QString::number(button_bit("HOME")) + " 150", std::chrono::milliseconds(150));
             env.log("Pressed PS: the Vita should show its home screen or the LiveArea now.");
         }
-        env.log("The Vita works. Claude Plays (PlayStation Vita) can play now.", COLOR_GREEN);
+        env.log("The Vita works. AI Plays (PlayStation Vita) can play now.", COLOR_GREEN);
     }
 
 private:
@@ -688,7 +688,7 @@ std::unique_ptr<ComputerProgramInstance> ConnectProgram_Descriptor::make_instanc
 }
 
 
-//  ---- Claude Plays
+//  ---- AI Plays
 
 enum class Picture{
     HALF,
@@ -700,7 +700,7 @@ public:
     PlayProgram_Descriptor()
         : ComputerProgramDescriptor(
             "AIPlaysAll:VitaClaudePlays",
-            VITA_LIST_NAME, "Claude Plays",
+            VITA_LIST_NAME, "AI Plays",
             "",
             "Claude plays the game on the Vita toward a goal you give it: it looks at the Vita's screen and works "
             "its buttons, sticks and touch screen, over the network.",
@@ -817,7 +817,7 @@ public:
     }
 
     virtual void program(ProgramEnvironment& env, CancellableScope& scope) override{
-        env.log(PROGRAM_NAME + " build " + PROGRAM_BUILD + " (PlayStation Vita: Claude Plays, experimental)", COLOR_BLUE);
+        env.log(PROGRAM_NAME + " build " + PROGRAM_BUILD + " (PlayStation Vita: AI Plays, experimental)", COLOR_BLUE);
 
         const bool external = WHO.claude_code();
         const std::string goal = trimmed(GOAL);
@@ -903,7 +903,7 @@ public:
         }else{
             PlaySession claude(make_setup(game, model));
             env.log(
-                std::string("Claude Plays: ") + model_id(model) + ", at most " + std::to_string(limits.max_actions) +
+                std::string("AI Plays: ") + model_id(model) + ", at most " + std::to_string(limits.max_actions) +
                 " actions" + (limits.max_cost > 0 ? ", at most about " + money(limits.max_cost) : std::string(", no cost limit")) +
                 ". Goal: " + one_line(goal, 300),
                 COLOR_BLUE
@@ -913,7 +913,7 @@ public:
                 throw OperationFailedException(ErrorReportMode::NO_ERROR_REPORT, ending.summary);
             }
         }
-        env.log("Claude Plays: " + ending.summary, ending.reached ? COLOR_BLUE : COLOR_ORANGE);
+        env.log("AI Plays: " + ending.summary, ending.reached ? COLOR_BLUE : COLOR_ORANGE);
     }
 
 private:
