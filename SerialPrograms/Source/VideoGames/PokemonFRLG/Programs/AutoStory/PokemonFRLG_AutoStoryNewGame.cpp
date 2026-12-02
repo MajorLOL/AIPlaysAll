@@ -22,6 +22,9 @@
 #include "NintendoSwitch/NintendoSwitch_ConsoleHandle.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Settings.h"
 #include "VideoGames/PokemonFRLG/Inference/Dialogs/PokemonFRLG_DialogDetector.h"
+#include "VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_OptionMenuReader.h"
+#include "VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_StartMenuDetector.h"
+#include "VideoGames/PokemonFRLG/Programs/PokemonFRLG_StartMenuNavigation.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Navigation.h"
 #include "PokemonFRLG_AutoStoryMemory.h"
 #include "PokemonFRLG_AutoStoryNewGame.h"
@@ -482,6 +485,126 @@ bool try_new_game(StoryRuntime& rt, const std::string& player, const std::string
 }
 
 
+//  Deletes the save on the cartridge. The title screen checks the held
+//  buttons every frame: UP + B + SELECT (pokefirered title_screen.c,
+//  CLEAR_SAVE_BUTTON_COMBO) opens "Clear all save data areas?"
+//  (clear_save_data_screen.c) with YES above NO; YES clears the save and the
+//  game resets. The buttons go without looking: on another screen they do
+//  nothing that lasts (A on the title screen opens the load menu, which the
+//  soft reset of the new game leaves again). Whether the save is gone is told
+//  by that load menu: NEW GAME alone, without CONTINUE.
+void delete_save(StoryRuntime& rt){
+    ConsoleHandle& console = rt.console;
+    ProControllerContext& context = rt.context;
+    console.log("Deleting the save on the cartridge: UP + B + SELECT on the title screen, YES.", COLOR_ORANGE);
+    //  Soft reset (A + B + SELECT + START), SELECT through the intro to the
+    //  title screen (as soft_reset()).
+    pbf_press_button(context, BUTTON_B | BUTTON_A | BUTTON_MINUS | BUTTON_PLUS, 360ms, 1440ms);
+    pbf_mash_button(context, BUTTON_MINUS, GameSettings::instance().SELECT_BUTTON_MASH0);
+    pbf_wait(context, 1000ms);
+    pbf_controller_state(context, BUTTON_B | BUTTON_MINUS, DPAD_UP, {0, 0}, {0, 0}, 1500ms);
+    pbf_wait(context, 2000ms);
+    context.wait_for_all_requests();
+    console.log("After UP + B + SELECT: \"" + read_intro_text(rt) + "\"");
+    tap(context, DPAD_UP, 400ms);
+    tap(context, BUTTON_A, 6000ms);
+    context.wait_for_all_requests();
+}
+
+
+//  The game options the story needs, in the bedroom of the new game: START,
+//  OPTION (before the first Pokemon the fourth entry, where SAVE is in the
+//  menu with POKeMON), each row read and RIGHT pressed until it shows the
+//  value, B to keep them. `defaults`: the game has its own defaults (no save
+//  before the new game: MID, ON, SHIFT; one RIGHT each), so a row that is
+//  not read is set without looking. Returns whether all three are set.
+bool set_story_options(StoryRuntime& rt, bool defaults){
+    ConsoleHandle& console = rt.console;
+    ProControllerContext& context = rt.context;
+    struct Wanted{
+        OptionMenuItem item;
+        const char* value;
+    };
+    const Wanted wanted[] = {
+        {OptionMenuItem::TEXT_SPEED,   "fast"},
+        {OptionMenuItem::BATTLE_SCENE, "off"},
+        {OptionMenuItem::BATTLE_STYLE, "set"},
+    };
+    console.log("The game options: Text Speed Fast, Battle Scene Off, Battle Style Set.", COLOR_BLUE);
+
+    bool opened = false;
+    for (int attempt = 0; attempt < 5 && !opened; attempt++){
+        context.wait_for_all_requests();
+        StartMenuWatcher start_menu(COLOR_RED);
+        if (wait_until(console, context, 1000ms, { start_menu }) != 0){
+            pbf_press_button(context, BUTTON_PLUS, 200ms, 800ms);
+            continue;
+        }
+        if (!move_cursor_to_position(console, context, SelectionArrowPositionNoDexMenu::SAVE)){
+            pbf_mash_button(context, BUTTON_B, 500ms);
+            continue;
+        }
+        pbf_press_button(context, BUTTON_A, 160ms, 1500ms);
+        context.wait_for_all_requests();
+        opened = true;
+    }
+    if (!opened){
+        console.log("The start menu did not open: the game options are not set.", COLOR_RED);
+        pbf_mash_button(context, BUTTON_B, 1000ms);
+        context.wait_for_all_requests();
+        return false;
+    }
+
+    auto read_value = [&](OptionMenuItem item){
+        context.wait_for_all_requests();
+        VideoSnapshot screen = console.video().snapshot();
+        return screen ? read_option_value(console.logger(), Language::English, screen, item) : std::string();
+    };
+    bool all = true;
+    for (size_t i = 0; i < 3; i++){
+        const Wanted& want = wanted[i];
+        const std::string name(option_menu_name(want.item));
+        if (i > 0){
+            tap(context, DPAD_DOWN, 400ms);
+        }
+        std::string now = read_value(want.item);
+        if (now.empty()){
+            if (!defaults){
+                console.log(name + ": not read, left as it is.", COLOR_ORANGE);
+                all = false;
+                continue;
+            }
+            tap(context, DPAD_RIGHT, 400ms);
+            now = read_value(want.item);
+            if (now.empty()){
+                console.log(name + ": not read, set from the game's default with one RIGHT.", COLOR_ORANGE);
+            }else if (now != want.value){
+                console.log(name + ": " + now + " after one RIGHT from the default.", COLOR_ORANGE);
+                all = false;
+            }
+            continue;
+        }
+        const size_t count = option_menu_values(want.item).size();
+        for (size_t press = 0; press < count && !now.empty() && now != want.value; press++){
+            tap(context, DPAD_RIGHT, 400ms);
+            now = read_value(want.item);
+        }
+        if (now == want.value){
+            console.log(name + ": " + now + ".");
+        }else{
+            console.log(name + ": " + (now.empty() ? std::string("not read") : now) + ", not " + want.value + ".", COLOR_ORANGE);
+            all = false;
+        }
+    }
+    //  B keeps the options (option_menu.c) and goes back to the start menu;
+    //  B again to the bedroom.
+    pbf_press_button(context, BUTTON_B, 160ms, 1500ms);
+    pbf_mash_button(context, BUTTON_B, 1000ms);
+    context.wait_for_all_requests();
+    return all;
+}
+
+
 }   //  namespace
 
 
@@ -503,22 +626,35 @@ std::string story_name_problem(const std::string& name){
 }
 
 
-bool story_new_game(StoryRuntime& rt, const std::string& player, const std::string& rival){
+bool story_new_game(StoryRuntime& rt, const std::string& player, const std::string& rival, bool delete_save_first){
     StoryMemoryScope memory_scope("new game");
     ConsoleHandle& console = rt.console;
     console.log("A new game: player \"" + player + "\", rival \"" + rival + "\".", COLOR_BLUE);
+    if (delete_save_first){
+        delete_save(rt);
+    }
     bool had_save = false;
     for (int attempt = 0; attempt < 3; attempt++){
         if (attempt > 0){
             console.log("The new game again from the title screen (try " + std::to_string(attempt + 1) + ").", COLOR_ORANGE);
         }
         if (try_new_game(rt, player, rival, had_save)){
+            if (delete_save_first){
+                console.log(had_save
+                    ? "The save was still on the cartridge after UP + B + SELECT: the first save of the new game goes over it."
+                    : "The save on the cartridge is deleted.",
+                    had_save ? COLOR_ORANGE : COLOR_BLUE
+                );
+            }
+            //  The options before the first save, which keeps them. Without
+            //  a save before, the game has its defaults.
+            const bool options = set_story_options(rt, !had_save);
             //  The bedroom, where C0_01 starts: saved there (YES to "There
             //  is already a saved file..."). No Pokemon yet: a start menu
             //  without POKeMON.
             story_save(rt, false, false);
             rt.facing = DPAD_UP;
-            return had_save;
+            return options || had_save;
         }
     }
     OperationFailedExceptionWithScreenshot::fire(
