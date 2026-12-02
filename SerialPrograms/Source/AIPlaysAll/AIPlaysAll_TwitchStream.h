@@ -37,6 +37,7 @@
 #include <condition_variable>
 #include <deque>
 #include <functional>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -215,6 +216,8 @@ private:
     void apply(const PollEvent& event);
     void say_locked(const std::string& text);
     void save_coins_locked();
+    //  !forgetme: the viewer's coins, the day of the last visit and the name in the Hall of Fame.
+    void forget_locked(const ChatMessage& message);
 
 private:
     Logger& m_logger;
@@ -245,6 +248,8 @@ private:
     std::vector<DetourRecord> m_hall;
     const std::string m_coins_path;
     bool m_coins_dirty = false;
+    //  The day (since 1970) each viewer was last seen: coins are kept 180 days after it.
+    std::map<std::string, int64_t> m_last_day;
     int64_t m_coins_saved_at = 0;
     std::deque<std::string> m_to_say;
     std::atomic<bool> m_connected;
