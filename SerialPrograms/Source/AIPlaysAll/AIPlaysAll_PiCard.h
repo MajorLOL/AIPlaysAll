@@ -13,11 +13,11 @@
  *     of raspberrypi.com, "/S");
  *  3. puts on the boot partition (the drive with cmdline.txt and config.txt, "bootfs"):
  *     - user-data: the cloud-init file that Raspberry Pi OS 13 (Trixie) reads at its first start, with the name of the Pi and the user
- *       (no password in it), and one command: claudegg/firstboot.sh;
- *     - claudegg/settings: the password, the Wi-Fi and the token of the agent, one per line.  firstboot.sh reads it and removes it;
- *     - claudegg/firstboot.sh: sets the password, the Wi-Fi and SSH, waits for the network, clones AIPlaysAll and runs
+ *       (no password in it), and one command: aiplaysall/firstboot.sh;
+ *     - aiplaysall/settings: the password, the Wi-Fi and the token of the agent, one per line.  firstboot.sh reads it and removes it;
+ *     - aiplaysall/firstboot.sh: sets the password, the Wi-Fi and SSH, waits for the network, clones AIPlaysAll and runs
  *       Mobile/agent/install-agent.sh as the user, with the token that AIPlaysAll made or already had (so the connection that was
- *       set up keeps working).  What it says is written to claudegg/install.log on the card;
+ *       set up keeps working).  What it says is written to aiplaysall/install.log on the card;
  *  4. fills in "<name>.local" and the token on the page.
  *
  *  "By hand" at the top of the window shows the same setup as commands to run on the Pi over SSH, one by one with a button that
@@ -46,8 +46,8 @@ namespace PiCard{
 
 
 struct Settings{
-    QString hostname = "claudegg";
-    QString user = "claudegg";
+    QString hostname = "aiplaysall";
+    QString user = "aiplaysall";
     QString password;
     QString wifi_name;          //  empty: a network cable
     QString wifi_password;

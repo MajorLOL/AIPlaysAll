@@ -120,7 +120,7 @@ GlobalSettings::GlobalSettings()
         false,
         "<b>Wii U, address of the Raspberry Pi:</b><br>"
         "The name or the address of the Raspberry Pi that is the Wii U's GamePad (it runs vanilla-pipe and "
-        "claudegg-wiiu-bridge, see WiiU/vanilla-bridge), for example 192.168.1.50. Empty: the address of the "
+        "aiplaysall-wiiu-bridge, see WiiU/vanilla-bridge), for example 192.168.1.50. Empty: the address of the "
         "phone's Raspberry Pi above.",
         LockMode::UNLOCK_WHILE_RUNNING,
         "", "192.168.1.50"

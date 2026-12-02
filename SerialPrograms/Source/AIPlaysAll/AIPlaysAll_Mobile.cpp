@@ -82,7 +82,7 @@ const char* const MOBILE_TEST_OPTION = "--mobile-test";
 namespace{
 
 //  The address of the Raspberry Pi, looked up once and kept (5 minutes; again after a connection failed). Every request is a
-//  connection of its own, and a name like claudegg.local was looked up for each one: on Windows that can take seconds
+//  connection of its own, and a name like aiplaysall.local was looked up for each one: on Windows that can take seconds
 //  (mDNS, and an IPv6 address that the agent does not listen on before the IPv4 one). v0.2.0.86 on a person's computer:
 //  a touch took 2.4 s and a screenshot 4 s. An IPv4 address is taken when there is one (the agent listens on 0.0.0.0).
 std::mutex g_address_lock;
@@ -593,7 +593,7 @@ QString mobile_advice(const QString& error){
     if (e.contains("cannot reach") || e.contains("timed out") || e.contains("refused") || e.contains("in time")){
         return tr_ui("Just after its first start the Pi needs 10 to 15 minutes before it answers: wait and test again.") + "\n"
              + tr_ui("Still nothing? Check the Wi-Fi name and password on the SD card page, or use a network cable.") + "\n"
-             + tr_ui("Put the SD card in this computer: claudegg/install.log on it says how far the Pi got.");
+             + tr_ui("Put the SD card in this computer: aiplaysall/install.log on it says how far the Pi got.");
     }
     if (e.contains("adb")){
         return tr_ui("Check that the phone is plugged into the Pi, unlocked, with USB debugging on.");
@@ -677,7 +677,9 @@ QString fetch_pi_token(const QString& host, const QString& user, const QString& 
         "-o", "NumberOfPasswordPrompts=1",
         "-T",
         user.trimmed() + "@" + address,
-        "python3 ~/claudegg-agent/claudegg_agent.py --print-token"
+        //  An agent of before 0.5.0 (claudegg-agent) that has not updated itself yet: the old place.
+        "python3 ~/aiplaysall-agent/aiplaysall_agent.py --print-token 2>/dev/null"
+        " || python3 ~/claudegg-agent/claudegg_agent.py --print-token"
     });
     if (!process.waitForStarted(5000)){
         error = tr_ui("SSH could not be started.");
@@ -1407,7 +1409,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
         return wrong == 0 ? 0 : 1;
     };
 
-    const QString script = agent_folder + "/claudegg_agent.py";
+    const QString script = agent_folder + "/aiplaysall_agent.py";
     const QString fake = agent_folder + "/fake_adb.py";
     check(QFile::exists(script) && QFile::exists(fake), "the agent and the fake phone are in " + agent_folder);
     QString python = QStandardPaths::findExecutable("python");
@@ -1881,13 +1883,13 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
         check(!phone.bot_file("gamebot_control.json", data, found, &error) && !error.isEmpty(), "another file of the bot is refused (" + error + ")");
         QFile::remove(bot_home + "/battle_team.json");
     }
-    //  The models of the bot: the Pi makes them (make-models.sh, in ~/claudegg-agent/models), AIPlaysAll fetches them.
+    //  The models of the bot: the Pi makes them (make-models.sh, in ~/aiplaysall-agent/models), AIPlaysAll fetches them.
     {
         const QString pc_models = scratch.path() + "/pc-models";
         QString message;
         check(!fetch_mobile_models("127.0.0.1", port, token, pc_models, message) && message.contains("no models yet"),
               "a Pi without models says so: " + message);
-        const QString pi_models = home_folder + "/claudegg-agent/models";
+        const QString pi_models = home_folder + "/aiplaysall-agent/models";
         check(QDir().mkpath(pi_models), "a folder of models on the Pi");
         for (const QString& name : mobile_model_files()){
             QFile file(pi_models + "/" + name);

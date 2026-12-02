@@ -5,7 +5,7 @@
  *
  *  For a Nintendo Switch the picture comes from a capture card and the buttons go
  *  through a board. For a phone the Raspberry Pi is both: it has the phone on its
- *  USB cable and runs the small agent of Mobile/agent (claudegg_agent.py), that
+ *  USB cable and runs the small agent of Mobile/agent (aiplaysall_agent.py), that
  *  gives a picture of the screen and takes taps, swipes and keys. This is the
  *  other side: what a program of AIPlaysAll calls to see and to press.
  *
@@ -353,7 +353,7 @@ bool fetch_mobile_models(
 //  The files of those models (the names the agent gives them).
 const QStringList& mobile_model_files();
 
-//  The token of the agent, read on the Raspberry Pi over SSH ("claudegg_agent.py --print-token") with
+//  The token of the agent, read on the Raspberry Pi over SSH ("aiplaysall_agent.py --print-token") with
 //  its user and password: the ssh of the computer (Windows 10 and 11 have one) is given the password
 //  by this program (run_askpass). Waits up to 40 seconds: call it from a thread of its own. Empty and
 //  "error" (plain words) when it did not work.

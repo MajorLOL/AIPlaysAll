@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Small test client for claudegg-wiiu-bridge.
+"""Small test client for aiplaysall-wiiu-bridge.
 
 Examples (run on any PC in the same network as the Pi):
   python bridge_client.py <pi-ip> STATUS

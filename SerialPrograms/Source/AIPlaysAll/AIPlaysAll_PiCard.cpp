@@ -58,7 +58,7 @@ namespace{
 const char* const IMAGE_URL = "https://downloads.raspberrypi.com/raspios_lite_arm64_latest";
 const char* const IMAGER_PAGE = "https://www.raspberrypi.com/software/";
 const char* const IMAGER_INSTALLER = "https://downloads.raspberrypi.com/imager/imager_latest.exe";
-const char* const MARK = "claudegg/firstboot.sh";
+const char* const MARK = "aiplaysall/firstboot.sh";
 const int CARD_WAIT_SECONDS = 180;      //  after the image is written: how long the boot partition is waited for
 
 bool one_line(const QString& text){
@@ -126,10 +126,10 @@ QString problem(const Settings& settings){
 }
 
 QString user_data(const Settings& settings){
-    //  No password in here: firstboot.sh sets it from claudegg/settings, which it removes.
+    //  No password in here: firstboot.sh sets it from aiplaysall/settings, which it removes.
     return QString(
         "#cloud-config\n"
-        "# Written by AIPlaysAll: the agent of the phone installs itself at the first start (claudegg/firstboot.sh).\n"
+        "# Written by AIPlaysAll: the agent of the phone installs itself at the first start (aiplaysall/firstboot.sh).\n"
         "hostname: %1\n"
         "manage_etc_hosts: true\n"
         "users:\n"
@@ -177,13 +177,13 @@ QString firstboot_script(){
         "rfkill unblock wifi || true\n"
         "if [ -n \"$WIFI\" ]; then\n"
         "  for i in $(seq 1 30); do nmcli -t general status >/dev/null 2>&1 && break; sleep 2; done\n"
-        "  nmcli connection delete claudegg-wifi >/dev/null 2>&1 || true\n"
+        "  nmcli connection delete aiplaysall-wifi >/dev/null 2>&1 || true\n"
         "  if [ -n \"$WIFI_PASSWORD\" ]; then\n"
-        "    nmcli connection add type wifi ifname wlan0 con-name claudegg-wifi autoconnect yes ssid \"$WIFI\" wifi-sec.key-mgmt wpa-psk wifi-sec.psk \"$WIFI_PASSWORD\"\n"
+        "    nmcli connection add type wifi ifname wlan0 con-name aiplaysall-wifi autoconnect yes ssid \"$WIFI\" wifi-sec.key-mgmt wpa-psk wifi-sec.psk \"$WIFI_PASSWORD\"\n"
         "  else\n"
-        "    nmcli connection add type wifi ifname wlan0 con-name claudegg-wifi autoconnect yes ssid \"$WIFI\"\n"
+        "    nmcli connection add type wifi ifname wlan0 con-name aiplaysall-wifi autoconnect yes ssid \"$WIFI\"\n"
         "  fi\n"
-        "  nmcli connection up claudegg-wifi || true\n"
+        "  nmcli connection up aiplaysall-wifi || true\n"
         "fi\n"
         "systemctl enable --now ssh && echo \"SSH is on.\"\n"
         "echo \"Waiting for the network...\"\n"
@@ -195,10 +195,10 @@ QString firstboot_script(){
         "echo \"The time is $(date).\"\n"
         "apt-get update && apt-get install -y git || { echo \"git could not be installed: is the Pi on the network?\"; exit 1; }\n"
         "if [ -n \"$TOKEN\" ]; then\n"
-        "  install -d -m 700 -o \"$U\" -g \"$G\" \"$H/.claudegg-agent\"\n"
-        "  ( umask 077; printf '%s\\n' \"$TOKEN\" > \"$H/.claudegg-agent/token\" )\n"
-        "  chown \"$U:$G\" \"$H/.claudegg-agent/token\"\n"
-        "  chmod 600 \"$H/.claudegg-agent/token\"\n"
+        "  install -d -m 700 -o \"$U\" -g \"$G\" \"$H/.aiplaysall-agent\"\n"
+        "  ( umask 077; printf '%s\\n' \"$TOKEN\" > \"$H/.aiplaysall-agent/token\" )\n"
+        "  chown \"$U:$G\" \"$H/.aiplaysall-agent/token\"\n"
+        "  chmod 600 \"$H/.aiplaysall-agent/token\"\n"
         "fi\n"
         "if [ -n \"$CLAUDE_KEY\" ]; then\n"
         "  # The Claude API key of AIPlaysAll, for the chat with Claude of the bot on the Pi (Mobile/claude_chat.py).\n"
@@ -208,18 +208,18 @@ QString firstboot_script(){
         "  chmod 600 \"$H/.config/gamebot/anthropic_api_key\"\n"
         "  echo \"The Claude API key is put in ~/.config/gamebot.\"\n"
         "fi\n"
-        "if [ ! -d \"$H/ClaudeGG\" ]; then\n"
+        "if [ ! -d \"$H/AIPlaysAll\" ]; then\n"
         "  for i in 1 2 3 4 5; do\n"
-        "    sudo -u \"$U\" -H git clone --depth 1 https://github.com/MajorLOL/AIPlaysAll \"$H/ClaudeGG\" && break\n"
-        "    rm -rf \"$H/ClaudeGG\"; echo \"Download failed ($i of 5, $(date)): trying again in 30 seconds.\"; sleep 30\n"
+        "    sudo -u \"$U\" -H git clone --depth 1 https://github.com/MajorLOL/AIPlaysAll \"$H/AIPlaysAll\" && break\n"
+        "    rm -rf \"$H/AIPlaysAll\"; echo \"Download failed ($i of 5, $(date)): trying again in 30 seconds.\"; sleep 30\n"
         "  done\n"
-        "  [ -d \"$H/ClaudeGG\" ] || { echo \"AIPlaysAll could not be downloaded. Is the date right? $(date)\"; exit 1; }\n"
+        "  [ -d \"$H/AIPlaysAll\" ] || { echo \"AIPlaysAll could not be downloaded. Is the date right? $(date)\"; exit 1; }\n"
         "else\n"
         "  # The card was prepared again (only the settings): the newest agent and installer.\n"
-        "  sudo -u \"$U\" -H git -C \"$H/ClaudeGG\" pull --ff-only || echo \"AIPlaysAll could not be updated: the one that is there is installed.\"\n"
+        "  sudo -u \"$U\" -H git -C \"$H/AIPlaysAll\" pull --ff-only || echo \"AIPlaysAll could not be updated: the one that is there is installed.\"\n"
         "fi\n"
-        "# CLAUDEGG_HIDE_TOKEN: the token is not written in install.log, which is on the card (AIPlaysAll has it already).\n"
-        "cd \"$H\" && sudo -u \"$U\" -H env CLAUDEGG_HIDE_TOKEN=1 bash \"$H/ClaudeGG/Mobile/agent/install-agent.sh\"\n"
+        "# AIPLAYSALL_HIDE_TOKEN: the token is not written in install.log, which is on the card (AIPlaysAll has it already).\n"
+        "cd \"$H\" && sudo -u \"$U\" -H env AIPLAYSALL_HIDE_TOKEN=1 bash \"$H/AIPlaysAll/Mobile/agent/install-agent.sh\"\n"
         "echo \"== $(date) AIPlaysAll: done ($?) ==\"\n"
     );
 }
@@ -241,17 +241,17 @@ std::vector<ManualStep> manual_steps(const QString& hostname, const QString& use
         {"Fetch the newest lists of packages and install git.",
          "sudo apt-get update && sudo apt-get install -y git"},
         {"Download AIPlaysAll to the Pi (a copy that is there already is updated).",
-         "if [ -d ~/ClaudeGG ]; then git -C ~/ClaudeGG pull --ff-only; else git clone --depth 1 https://github.com/MajorLOL/AIPlaysAll ~/ClaudeGG; fi"},
+         "if [ -d ~/AIPlaysAll ]; then git -C ~/AIPlaysAll pull --ff-only; else git clone --depth 1 https://github.com/MajorLOL/AIPlaysAll ~/AIPlaysAll; fi"},
         {"Give the agent the token of AIPlaysAll, so that only this AIPlaysAll can use the phone. Keep this command to yourself.",
-         "install -d -m 700 ~/.claudegg-agent && (umask 077; echo " + token + " > ~/.claudegg-agent/token)"},
+         "install -d -m 700 ~/.aiplaysall-agent && (umask 077; echo " + token + " > ~/.aiplaysall-agent/token)"},
         {"Install the agent: adb and ffmpeg, the agent as a service that starts by itself, and the models of the Pokemon GO "
          "bot. This takes 5 to 15 minutes.",
-         "bash ~/ClaudeGG/Mobile/agent/install-agent.sh"},
+         "bash ~/AIPlaysAll/Mobile/agent/install-agent.sh"},
         {"Plug the phone into the Pi with USB debugging on. 'Allow USB debugging?' comes up on the phone: tick 'Always allow "
          "from this computer' and tap Allow. Then check it: a line that ends in 'device' is a phone that works.",
          "adb devices"},
         {"Check that the agent runs: the line Active says 'active (running)'.",
-         "systemctl status claudegg-agent --no-pager"},
+         "systemctl status aiplaysall-agent --no-pager"},
         {"Done? Press 'The Pi is set up' below. AIPlaysAll fills in the address %1.local and the token, and tests the "
          "connection on the next page.",
          ""},
@@ -283,14 +283,14 @@ bool write_boot_partition(const QString& root, const Settings& settings, QString
         error = root + ": this is not the boot partition of a Raspberry Pi.";
         return false;
     }
-    if (!dir.exists("claudegg") && !QDir(root).mkdir("claudegg")){
-        error = root + ": the folder claudegg could not be made.";
+    if (!dir.exists("aiplaysall") && !QDir(root).mkdir("aiplaysall")){
+        error = root + ": the folder aiplaysall could not be made.";
         return false;
     }
     //  A new instance-id: cloud-init takes the card for a new Pi and runs user-data again (also on a card that started before).
-    return write_file(dir.filePath("claudegg/firstboot.sh"), firstboot_script(), error)
-        && write_file(dir.filePath("claudegg/settings"), settings_file(settings), error)
-        && write_file(dir.filePath("meta-data"), "instance-id: claudegg-" + random_hex(8) + "\n", error)
+    return write_file(dir.filePath("aiplaysall/firstboot.sh"), firstboot_script(), error)
+        && write_file(dir.filePath("aiplaysall/settings"), settings_file(settings), error)
+        && write_file(dir.filePath("meta-data"), "instance-id: aiplaysall-" + random_hex(8) + "\n", error)
         && write_file(dir.filePath("user-data"), user_data(settings), error);
 }
 
@@ -664,8 +664,8 @@ public:
         m_mode->addItem(tr_ui("Automatic: AIPlaysAll writes the SD card"));
         m_mode->addItem(tr_ui("By hand: I run the commands myself"));
         form->addRow(tr_ui("How"), m_mode);
-        m_hostname = add_field(form, tr_ui("Name of the Raspberry Pi"), "claudegg");
-        m_user = add_field(form, tr_ui("User"), "claudegg");
+        m_hostname = add_field(form, tr_ui("Name of the Raspberry Pi"), "aiplaysall");
+        m_user = add_field(form, tr_ui("User"), "aiplaysall");
         m_password = add_field(form, tr_ui("Password"), "");
         m_password->setEchoMode(QLineEdit::Password);
         m_wifi = add_field(form, tr_ui("Wi-Fi name"), "");
@@ -1247,7 +1247,9 @@ private:
         m_waited++;
         for (const QString& root : find_boot_partitions()){
             QFile user(QDir(root).filePath("user-data"));
-            const bool ours = user.open(QIODevice::ReadOnly) && user.readAll().contains(MARK);
+            //  "claudegg/firstboot.sh": a card that AIPlaysAll prepared before December 2026.
+            const QByteArray written = user.open(QIODevice::ReadOnly) ? user.readAll() : QByteArray();
+            const bool ours = written.contains(MARK) || written.contains("claudegg/firstboot.sh");
             if (!ours){
                 m_timer.stop();
                 finish(root);
@@ -1288,7 +1290,7 @@ private:
         if (m_done){
             m_done(m_settings.hostname + ".local", m_settings.token);
         }
-        say(tr_ui("The card is ready. Put it in the Raspberry Pi, plug in the phone and switch the Pi on. After about 10 to 15 minutes, test the connection. If it does not work, claudegg/install.log on the card says why."));
+        say(tr_ui("The card is ready. Put it in the Raspberry Pi, plug in the phone and switch the Pi on. After about 10 to 15 minutes, test the connection. If it does not work, aiplaysall/install.log on the card says why."));
         eject(root);
     }
 
@@ -1392,13 +1394,13 @@ int run_checks(QStringList& report){
         check(problem(bad).isEmpty(), "no Wi-Fi (a cable) is fine");
     }
     const QString data = user_data(good);
-    check(data.startsWith("#cloud-config\n") && data.contains("hostname: claudegg\n") && data.contains("  - name: claudegg\n")
-          && data.contains("  - [bash, /boot/firmware/claudegg/firstboot.sh]\n"), "user-data names the Pi, the user and the first start");
+    check(data.startsWith("#cloud-config\n") && data.contains("hostname: aiplaysall\n") && data.contains("  - name: aiplaysall\n")
+          && data.contains("  - [bash, /boot/firmware/aiplaysall/firstboot.sh]\n"), "user-data names the Pi, the user and the first start");
     check(!data.contains(good.password) && !data.contains(good.wifi_password) && !data.contains(good.token), "user-data holds no password and no token");
     check(settings_file(good) == "secret pass\nHome Wi-Fi\nwifi-password\nNL\n0123456789abcdef0123456789abcdef\n\n", "the settings are one per line");
     const QString script = firstboot_script();
     check(script.startsWith("#!/bin/bash\n") && !script.contains('\r') && !script.contains('\t'), "the script is a bash script with Linux line ends");
-    check(script.contains("rm -f \"$CARD/settings\"") && script.contains("install-agent.sh") && script.contains(".claudegg-agent/token"),
+    check(script.contains("rm -f \"$CARD/settings\"") && script.contains("install-agent.sh") && script.contains(".aiplaysall-agent/token"),
           "the script removes the settings, puts the token in place and runs the installer of the agent");
     check(!script.contains("eval") && !script.contains("source "), "the script never runs what is in the settings");
     check(script.indexOf("NTPSynchronized") >= 0 && script.indexOf("NTPSynchronized") < script.indexOf("git clone") && script.contains("Download failed ($i of 5"),
@@ -1414,7 +1416,7 @@ int run_checks(QStringList& report){
         keyed.claude_key = "sk-ant\nrm -rf";
         check(!problem(keyed).isEmpty(), "a Claude API key of two lines is refused");
         check(script.contains("anthropic_api_key") && script.contains("chmod 600"), "the script puts the Claude API key where only the user reads it");
-        check(script.indexOf("shred -z") >= 0 && script.indexOf("shred -z") < script.indexOf("rm -f \"$CARD/settings\"") && script.contains("CLAUDEGG_HIDE_TOKEN=1"),
+        check(script.indexOf("shred -z") >= 0 && script.indexOf("shred -z") < script.indexOf("rm -f \"$CARD/settings\"") && script.contains("AIPLAYSALL_HIDE_TOKEN=1"),
               "the settings on the card are overwritten before they are removed, and the token is not written in the log on the card");
     }
     {
@@ -1468,11 +1470,11 @@ int run_checks(QStringList& report){
     error.clear();
     check(write_file(folder + "/cmdline.txt", "console=tty1\n", error) && write_file(folder + "/config.txt", "", error), "a made-up card (" + error + ")");
     check(write_boot_partition(folder, good, error), "the boot partition is written (" + error + ")");
-    for (const char* name : {"user-data", "meta-data", "claudegg/firstboot.sh", "claudegg/settings"}){
+    for (const char* name : {"user-data", "meta-data", "aiplaysall/firstboot.sh", "aiplaysall/settings"}){
         check(QFileInfo::exists(folder + "/" + name), QString("it has ") + name);
     }
     QFile meta(folder + "/meta-data");
-    check(meta.open(QIODevice::ReadOnly) && meta.readAll().startsWith("instance-id: claudegg-"), "meta-data gives the card a new instance-id");
+    check(meta.open(QIODevice::ReadOnly) && meta.readAll().startsWith("instance-id: aiplaysall-"), "meta-data gives the card a new instance-id");
     meta.close();
     //  Raspberry Pi Imager is found from what Windows keeps of it: a folder, the icon, the uninstaller with its arguments.
     const QString imager_folder = folder + "/Raspberry Pi Ltd/Imager";
@@ -1496,9 +1498,9 @@ int run_checks(QStringList& report){
         }
         check(one_line_each, "by hand: every step has a text and commands of one line");
         check(all.contains("ssh dennis@mypi.local\n"), "by hand: the login has the user and the name");
-        check(all.contains("echo " + good.token + " > ~/.claudegg-agent/token"), "by hand: the token goes where the agent reads it");
-        check(all.contains("timedatectl") && all.contains("apt-get update") && all.contains("git clone --depth 1 https://github.com/MajorLOL/AIPlaysAll ~/ClaudeGG")
-              && all.contains("bash ~/ClaudeGG/Mobile/agent/install-agent.sh") && all.contains("adb devices"),
+        check(all.contains("echo " + good.token + " > ~/.aiplaysall-agent/token"), "by hand: the token goes where the agent reads it");
+        check(all.contains("timedatectl") && all.contains("apt-get update") && all.contains("git clone --depth 1 https://github.com/MajorLOL/AIPlaysAll ~/AIPlaysAll")
+              && all.contains("bash ~/AIPlaysAll/Mobile/agent/install-agent.sh") && all.contains("adb devices"),
               "by hand: the clock, the packages, the download, the agent and the phone");
         check(all.indexOf("timedatectl") < all.indexOf("git clone") && all.indexOf("/token") < all.indexOf("install-agent.sh"),
               "by hand: the clock before the download, and the token before the agent");

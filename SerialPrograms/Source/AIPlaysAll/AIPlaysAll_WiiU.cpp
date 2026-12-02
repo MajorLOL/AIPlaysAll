@@ -162,14 +162,14 @@ public:
             throw UserSetupError(
                 m_logger,
                 "Cannot reach the bridge on the Raspberry Pi at " + where() + " (" + m_socket.errorString().toStdString() +
-                "). Start vanilla-pipe and claudegg-wiiu-bridge on the Pi first (see WiiU/vanilla-bridge/README.md)."
+                "). Start vanilla-pipe and aiplaysall-wiiu-bridge on the Pi first (see WiiU/vanilla-bridge/README.md)."
             );
         }
         const QString hello = read_line(5000);
-        if (!hello.startsWith("HELLO claudegg-wiiu-bridge")){
+        if (!hello.startsWith("HELLO aiplaysall-wiiu-bridge") && !hello.startsWith("HELLO claudegg-wiiu-bridge")){
             throw UserSetupError(
                 m_logger,
-                "Something answers at " + where() + ", but it is not claudegg-wiiu-bridge (it said \"" +
+                "Something answers at " + where() + ", but it is not aiplaysall-wiiu-bridge (it said \"" +
                 hello.left(60).toStdString() + "\")."
             );
         }
@@ -555,7 +555,7 @@ const std::string EXPERIMENTAL =
 
 const std::string NEEDS =
     "<b>What it needs:</b> a Raspberry Pi with a USB Wi-Fi adapter that does 5 GHz (one that Vanilla lists as "
-    "working), near the Wii U, running vanilla-pipe and claudegg-wiiu-bridge (the steps are in "
+    "working), near the Wii U, running vanilla-pipe and aiplaysall-wiiu-bridge (the steps are in "
     "WiiU/vanilla-bridge/README.md), and its address, which the setup asks for (Settings, \"Open the setup\"). "
     "The Wii U then takes the Pi as its GamePad: the real GamePad must be off, and is paired again with the "
     "SYNC button when you want it back.";

@@ -7,8 +7,8 @@
 set -e
 HERE="$(cd "$(dirname "$0")" && pwd)"
 MOBILE="$(dirname "$HERE")"
-TARGET="$HOME/claudegg-agent/models"
-WORK="$HOME/.claudegg-models-work"
+TARGET="$HOME/aiplaysall-agent/models"
+WORK="$HOME/.aiplaysall-models-work"
 FILES="model_classifier_screen_v5.onnx model_detector_map_v2.onnx model_detector_clickable_v2.onnx model_detector_encounter.onnx
 predictor.onnx model_detector_map_v2_anchors.f32 model_detector_clickable_v2_anchors.f32 model_detector_encounter_anchors.f32"
 

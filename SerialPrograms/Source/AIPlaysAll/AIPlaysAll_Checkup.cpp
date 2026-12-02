@@ -73,7 +73,7 @@ namespace{
 
 //  The newest agent of Mobile/agent (its VERSION). An older one works, but
 //  without what came after it.
-const char* const NEWEST_AGENT = "0.4.0";
+const char* const NEWEST_AGENT = "0.5.0";
 
 //  The files of Claude's panel (as Assistant_Service.cpp names them).
 const char* const ASSISTANT_KEYS_FILE = "AIPlaysAll-Assistant-Keys.json";
@@ -480,7 +480,7 @@ CheckResult check_phone(const CheckupInputs& inputs){
     if (!agent.ping(&error)){
         return result("phone", "Raspberry Pi and phone", CheckState::FAILED,
             say("No answer from the agent at %1: %2.", {where, error}),
-            say("Is the Pi on, in the same network, and is its address right (setup, the phone)? On the Pi, systemctl status claudegg-agent shows whether the agent runs.")
+            say("Is the Pi on, in the same network, and is its address right (setup, the phone)? On the Pi, systemctl status aiplaysall-agent shows whether the agent runs.")
         );
     }
     if (inputs.mobile_token.trimmed().isEmpty()){
@@ -1276,7 +1276,7 @@ int checkup_tests(QStringList& report){
         "no USB permission: plug the phone in again");
     check(mobile_advice("adb: device unauthorized.").contains("Allow"), "unauthorized: allow it on the phone");
     check(mobile_advice("adb: no devices/emulators found").contains("USB debugging"), "no phone: plug it in, USB debugging");
-    check(mobile_advice("cannot reach the Raspberry Pi at claudegg.local:8765 (Socket operation timed out)").contains("10 to 15 minutes"),
+    check(mobile_advice("cannot reach the Raspberry Pi at aiplaysall.local:8765 (Socket operation timed out)").contains("10 to 15 minutes"),
         "no answer: wait for the first start, then the Wi-Fi");
     check(mobile_advice("cannot reach the Raspberry Pi at pi.local:8765 (Host not found)").contains("IP address"), "a name that is not found: the IP address");
     check(mobile_advice("the agent says 401: the token is missing or wrong").contains("token"), "a wrong token");
