@@ -1097,6 +1097,15 @@ public:
         }
         return false;
     }
+    //  A right click on "id" (the logos of the stream: their panels).
+    bool right_click(const QString& id){
+        for (const Hit& hit : m_hits){
+            if (hit.id == id){
+                return open_stream_panel(hit.rect.center());
+            }
+        }
+        return false;
+    }
     bool hit_enabled(const QString& id) const{
         for (const Hit& hit : m_hits){
             if (hit.id == id){
@@ -1240,6 +1249,8 @@ private:
     void paint_close_button(QPainter& painter);
     void report_presence();
     bool app_activate(const QString& id);
+    //  A right click at "at" on a logo of the stream: its panel. False: not on one.
+    bool open_stream_panel(const QPointF& at);
     bool own_menu_activate(const QString& id);
     void place_claude();
     //  The tour (show_tour()): drawn over the games, its own buttons only.
@@ -13271,6 +13282,13 @@ void Canvas::mouseMoveEvent(QMouseEvent* event){
 }
 
 void Canvas::mousePressEvent(QMouseEvent* event){
+    if (event->button() == Qt::RightButton && m_intro != IntroState::FILM && !m_holding && !m_releasing){
+        //  A right click on a logo of the stream opens its panel (a left
+        //  click switches it: AppActions::obs_on).
+        if (open_stream_panel(to_design(event->position()))){
+            return;
+        }
+    }
     if (event->button() != Qt::LeftButton){
         return;
     }
@@ -14000,6 +14018,28 @@ void draw_discord_logo(QPainter& painter, const QRectF& box, const QColor& color
 const QColor TWITCH_PURPLE(145, 70, 255);
 const QColor DISCORD_BLURPLE(88, 101, 242);
 const QColor LIVE_RED(235, 64, 64);
+const QColor SWITCH_ON(67, 211, 111);
+
+//  The dot of a switch at the lower right of a logo (AppActions::obs_on):
+//  green when on, grey when off, a grey ring when it cannot be switched now.
+void draw_switch_dot(QPainter& painter, const QRectF& logo, int state){
+    const QPointF c(logo.right() - 1, logo.bottom() - 1);
+    const double r = 6.5;
+    painter.setPen(QPen(QColor(0, 0, 0), 2.4));
+    if (state > 0){
+        painter.setBrush(SWITCH_ON);
+    }else if (state == 0){
+        painter.setBrush(QColor(128, 128, 128));
+    }else{
+        painter.setBrush(QColor(0, 0, 0));
+    }
+    painter.drawEllipse(c, r, r);
+    if (state < 0){
+        painter.setPen(QPen(QColor(128, 128, 128), 1.6));
+        painter.setBrush(Qt::NoBrush);
+        painter.drawEllipse(c, r - 2.2, r - 2.2);
+    }
+}
 
 }
 
@@ -14015,10 +14055,17 @@ void Canvas::paint_stream_menu(QPainter& painter, double right){
     if (m_app.discord){
         const QRectF hit(right - ICON - 10, CY - 22, ICON + 10, 44);
         const bool hover = hovered("app:discord");
+        const QRectF logo(hit.center().x() - ICON / 2, CY - ICON / 2, ICON, ICON);
+        const int on = m_app.discord_on ? m_app.discord_on() : 1;
+        painter.setOpacity(on > 0 || hover ? 1.0 : 0.55);
         draw_discord_logo(
-            painter, QRectF(hit.center().x() - ICON / 2, CY - ICON / 2, ICON, ICON),
+            painter, logo,
             with_alpha(hover ? DISCORD_BLURPLE.lighter(125) : DISCORD_BLURPLE, 1.0), white(hover ? 1.0 : 0.9)
         );
+        painter.setOpacity(1.0);
+        if (m_app.discord_on){
+            draw_switch_dot(painter, logo, on);
+        }
         if (focused("app:discord")){
             panel(painter, hit.adjusted(-4, -2, 4, 2), 12, QColor(), with_alpha(YELLOW, 0.9), 2.4);
         }
@@ -14028,10 +14075,17 @@ void Canvas::paint_stream_menu(QPainter& painter, double right){
     if (m_app.twitch){
         const QRectF hit(right - ICON - 10, CY - 22, ICON + 10, 44);
         const bool hover = hovered("app:twitch");
+        const QRectF logo(hit.center().x() - ICON / 2, CY - ICON / 2 - 1, ICON, ICON);
+        const int on = m_app.twitch_on ? m_app.twitch_on() : 1;
+        painter.setOpacity(on > 0 || hover ? 1.0 : 0.55);
         draw_twitch_logo(
-            painter, QRectF(hit.center().x() - ICON / 2, CY - ICON / 2 - 1, ICON, ICON),
+            painter, logo,
             with_alpha(hover ? TWITCH_PURPLE.lighter(125) : TWITCH_PURPLE, 1.0), white(hover ? 1.0 : 0.85)
         );
+        painter.setOpacity(1.0);
+        if (m_app.twitch_on){
+            draw_switch_dot(painter, logo, on);
+        }
         if (focused("app:twitch")){
             panel(painter, hit.adjusted(-4, -2, 4, 2), 12, QColor(), with_alpha(YELLOW, 0.9), 2.4);
         }
@@ -14041,10 +14095,15 @@ void Canvas::paint_stream_menu(QPainter& painter, double right){
     if (m_app.obs){
         const QRectF hit(right - ICON - 10, CY - 22, ICON + 10, 44);
         const bool hover = hovered("app:obs");
+        const QRectF logo(hit.center().x() - ICON / 2, CY - ICON / 2, ICON, ICON);
+        const int on = m_app.obs_on ? m_app.obs_on() : 0;
         draw_obs_logo(
-            painter, QRectF(hit.center().x() - ICON / 2, CY - ICON / 2, ICON, ICON),
-            white(hover ? 0.95 : 0.62), QColor(0, 0, 0)
+            painter, logo,
+            white(hover || on > 0 ? 0.95 : 0.62), QColor(0, 0, 0)
         );
+        if (m_app.obs_on){
+            draw_switch_dot(painter, logo, on);
+        }
         if (focused("app:obs")){
             panel(painter, hit.adjusted(-4, -2, 4, 2), 12, QColor(), with_alpha(YELLOW, 0.9), 2.4);
         }
@@ -14100,6 +14159,26 @@ void Canvas::paint_stream_menu(QPainter& painter, double right){
     }
 }
 
+bool Canvas::open_stream_panel(const QPointF& at){
+    const Hit* hit = find_hit(at);
+    if (hit == nullptr || !hit->enabled){
+        return false;
+    }
+    std::function<void()> panel;
+    if (hit->id == "app:obs"){
+        panel = m_app.obs;
+    }else if (hit->id == "app:twitch"){
+        panel = m_app.twitch;
+    }else if (hit->id == "app:discord"){
+        panel = m_app.discord;
+    }
+    if (!panel){
+        return false;
+    }
+    panel();
+    return true;
+}
+
 bool Canvas::app_activate(const QString& id){
     if (id == "app:games"){
         if (m_page != nullptr && QString(m_page->name()) == "games"){
@@ -14141,15 +14220,16 @@ bool Canvas::app_activate(const QString& id){
             m_app.about();
         }
     }else if (id == "app:obs"){
-        if (m_app.obs){
+        //  A click switches; the panel when it cannot (AppActions::obs_on).
+        if (!(m_app.obs_switch && m_app.obs_switch()) && m_app.obs){
             m_app.obs();
         }
     }else if (id == "app:twitch"){
-        if (m_app.twitch){
+        if (!(m_app.twitch_switch && m_app.twitch_switch()) && m_app.twitch){
             m_app.twitch();
         }
     }else if (id == "app:discord"){
-        if (m_app.discord){
+        if (!(m_app.discord_switch && m_app.discord_switch()) && m_app.discord){
             m_app.discord();
         }
     }else if (id == "app:stream"){
@@ -17533,6 +17613,41 @@ int run_setup_test(QApplication& application, const QString& folder){
         stream.click("app:discord");
         stream.click("app:stream");
         checker.check(obs == 1 && twitch == 1 && discord == 1 && pressed == 1, "each opens its own panel, or starts the stream");
+
+        //  With their switches: a click switches, a right click opens the
+        //  panel, and a switch that cannot be switched now opens the panel.
+        {
+            int obs_state = 0;
+            int twitch_state = 1;
+            int discord_state = -1;
+            AppActions switched = actions;
+            switched.obs_on = [&]{ return obs_state; };
+            switched.obs_switch = [&]{ obs_state = obs_state > 0 ? 0 : 1; return true; };
+            switched.twitch_on = [&]{ return twitch_state; };
+            switched.twitch_switch = [&]{ twitch_state = twitch_state > 0 ? 0 : 1; return true; };
+            switched.discord_on = [&]{ return discord_state; };
+            switched.discord_switch = []{ return false; };
+            Canvas switches(request_stream, true, nullptr, &switched);
+            switches.resize(1920, 1080);
+            switches.set_app_folder(app);
+            switches.start(nullptr);
+            switches.show();
+            switches.wait(2.5);
+            const int obs_before = obs;
+            const int twitch_before = twitch;
+            const int discord_before = discord;
+            switches.click("app:obs");
+            switches.click("app:twitch");
+            checker.check(obs_state == 1 && twitch_state == 0 && obs == obs_before && twitch == twitch_before,
+                "a click on the logos of OBS and Twitch switches them, without the panel");
+            switches.click("app:discord");
+            checker.check(discord == discord_before + 1, "a switch that cannot be switched now opens its panel");
+            checker.check(switches.right_click("app:obs") && switches.right_click("app:twitch") &&
+                obs == obs_before + 1 && twitch == twitch_before + 1 && obs_state == 1,
+                "a right click on a logo opens its panel, and switches nothing");
+            switches.wait(0.2);
+            save(switches, folder, "setup-stream-top-bar-switches");
+        }
         save(stream, folder, "setup-stream-top-bar");
         state.look = StreamButtonState::Look::LIVE;
         state.text = "Live 1:02:33";
