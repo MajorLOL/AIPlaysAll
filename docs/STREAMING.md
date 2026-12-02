@@ -84,7 +84,7 @@ Try a short test stream first. Accept new Twitch terms yourself in the Twitch da
 
 Not legal advice; what AIPlaysAll does about it, and what is left to you.
 
-- **Say that an AI plays.** The overlay says "Claude (AI) plays the winning idea", and Claude Plays carries the tag "AI Play". Also put it in the stream's title or tags (for example the tag `AI`) and in the panel under the stream: viewers should know that they talk to an AI, as Anthropic's Usage Policy and the EU AI Act (article 50) ask.
+- **Say that an AI plays.** The overlay says "Claude (AI) plays the winning idea", and AI Plays carries the tag "AI Play". Also put it in the stream's title or tags (for example the tag `AI`) and in the panel under the stream: viewers should know that they talk to an AI, as Anthropic's Usage Policy and the EU AI Act (article 50) ask.
 - **What goes to Claude.** Only an idea that passed the filter: at most 120 characters, no links, no spam, nothing outside the game (the program, Claude, the chat, the save, buying), none of *Words that are not allowed*, and a moderator can refuse it with `!no`. The chat votes; no single viewer steers Claude. Claude cannot write in the chat. A detour always runs on your own Claude API key (Anthropic's Commercial Terms); a Claude subscription through Claude Code is for your own use, not for a public stream.
 - **Chaos coins are worth nothing.** They are free, cannot be bought, sold or paid out, and are not tied to bits, subs or channel points; the help in the chat and the overlay say so. Keep it that way: coins that cost or pay money would make the bets gambling.
 - **Not Pokémon GO**, and no other online game where the bot plays against people: see [The phone in OBS](#the-phone-in-obs).
