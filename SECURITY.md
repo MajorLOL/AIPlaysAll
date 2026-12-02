@@ -57,7 +57,7 @@ Looked at again on 2 December 2026, after a review of the code of the Pi.
 
 - **The agent of the phone** (port 8765 on the Pi) asks for its token (128 bits, compared in constant time) on everything but `/v1/ping` and its status page. It speaks plain HTTP: someone who can read the traffic of your network can read the token and the pictures. Use it on your own network only, and never forward its port to the internet.
 - **Updates of the agent** (`POST /v1/update`): AIPlaysAll asks for the commit it was built from, and the Pi fetches exactly that commit from GitHub (git checks the files against it) before it runs the installer. An SD card that AIPlaysAll prepares downloads that commit too. An AIPlaysAll that is older, or built by hand, gets the newest `main`.
-- **sudo:** the user of a card that AIPlaysAll prepares has sudo without a password, as Raspberry Pi OS sets up its first user. The installer and the updates need it. Whoever runs code as that user is therefore root on the Pi: the token is what keeps others out.
+- **sudo:** the user of the Pi has sudo without a password only for what the agent needs: start, stop and restart the bot, start the update (`aiplaysall-update`) and put back the USB rule for adb (`aiplaysall-usb`). Those two are services of root that run root's own clone in `/opt/aiplaysall`, which the user cannot change; the update reads only the 40 hex digits of a commit from the user. Any other sudo asks for the user's password. The installer turns off a line "sudo without a password for everything" (Raspberry Pi OS and older cards of AIPlaysAll have one) when the user has a password; `AIPLAYSALL_KEEP_SUDO=1` keeps it.
 - **SSH** is on with the password you chose when the card was prepared; choose a good one.
 - **The web interface of the Pokemon GO bot** (`Mobile/web.py`, port 8080, only when you installed it yourself) always has a password: without `~/.gamebot_web_password` it makes one at its start (`cat ~/.gamebot_web_password` on the Pi, login name `admin`). The file is kept at rights 600, the password is compared in constant time, an address that guesses wrong 10 times in 10 minutes waits, and a button pressed from another web site (CSRF) is refused. Plain HTTP as well.
 - **The Wii U bridge** (`WiiU/vanilla-bridge`) asks for the token of the agent (`~/.aiplaysall-agent/token`) on every port. Without a token it listens only on the Pi itself.
@@ -72,6 +72,7 @@ Looked at again on 2 December 2026, after a review of the code of the Pi.
 ## The build
 
 - The build job can only read the repository. The job that publishes can write, runs only for a build that passed, and checks the zip against the SHA-256 that the build made of it before it goes on the release.
+- The binaries that are linked into the program (`3rdPartyBinaries`) are checked against `3rdPartyBinaries/SHA256SUMS.txt` before each build; where they come from is in `3rdPartyBinaries/SOURCES.md`.
 - What comes from outside is pinned: the actions by their commit, the Packages repository by its commit, esptool by its version and the SHA-256 of its Windows zip. The firmware that goes in the zip has a list of hashes (`Firmware/SHA256SUMS.txt`), and the program does not flash a file that is not the one that was hashed.
 - To move one of them on, change it in `.github/workflows/aiplaysall-windows.yml` on purpose.
 

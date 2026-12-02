@@ -168,6 +168,19 @@ jobs:
           path: 'Arduino-Source'
           submodules: 'recursive'
 
+      #  The binaries that are linked into the program (3rdPartyBinaries) must
+      #  be the files whose SHA-256 is in its SHA256SUMS.txt; a file that is
+      #  changed, missing or not on that list stops the build. Where they come
+      #  from: 3rdPartyBinaries/SOURCES.md.
+      - name: Check the binaries
+        shell: bash
+        working-directory: Arduino-Source/3rdPartyBinaries
+        run: |
+          sha256sum --check --strict --quiet SHA256SUMS.txt
+          UNLISTED=$(git ls-files | grep -v -e '\.md$' -e '^SHA256SUMS\.txt$' | while read -r f; do grep -qF "  $f" SHA256SUMS.txt || echo "$f"; done)
+          if [ -n "$UNLISTED" ]; then echo "Not in SHA256SUMS.txt: $UNLISTED"; exit 1; fi
+          echo "The binaries are the ones in SHA256SUMS.txt."
+
       #  Pokemon Automation's files exactly as they are in its repository, as
       #  the program downloads them (raw.githubusercontent.com serves the
       #  bytes of the repository): without this, git on Windows writes its

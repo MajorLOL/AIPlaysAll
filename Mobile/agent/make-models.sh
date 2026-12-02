@@ -43,7 +43,8 @@ a6d282845cd09bd4d09d611493b33d87a614174d3baeb2387309710d81b0a352  model_detector
 LIST
 
 echo "== The tools to convert them (only for this; in $WORK/venv) =="
-[ -x "$WORK/venv/bin/python" ] || python3 -m venv "$WORK/venv" || { sudo apt-get install -y python3-venv && python3 -m venv "$WORK/venv"; }
+#  (python3-venv: install-agent.sh installs it.)
+[ -x "$WORK/venv/bin/python" ] || python3 -m venv "$WORK/venv" || { echo "python3 -m venv does not work: run install-agent.sh again (it installs python3-venv)."; exit 1; }
 #  The versions of the build of AIPlaysAll; ai-edge-litert and flatbuffers read the encounter network (without them
 #  the conversion stops after the anchors).
 "$WORK/venv/bin/pip" install --disable-pip-version-check --quiet numpy tflite==2.18.0 tflite2onnx==0.4.1 onnx==1.23.2 ai-edge-litert==2.4.1 flatbuffers

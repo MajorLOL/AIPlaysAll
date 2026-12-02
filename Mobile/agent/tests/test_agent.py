@@ -1095,7 +1095,36 @@ class UpdateTest(unittest.TestCase):
 
     def test_the_installer_writes_where_the_clone_is(self):
         with open(os.path.join(os.path.dirname(HERE), "install-agent.sh"), encoding="utf-8") as handle:
-            self.assertIn('> "$TARGET/source"', handle.read())
+            self.assertIn('tee "$TARGET/source"', handle.read())
+
+    def by_root(self, sudo_code=0):
+        services = os.path.join(self.folder, "services")
+        os.makedirs(services, exist_ok=True)
+        open(os.path.join(services, agent.UPDATE_SERVICE), "w").close()
+        fake = ("import sys\nopen(%r, 'a').write(' '.join(sys.argv[1:]) + '\\n')\n"
+                "sys.stderr.write('sudo: a password is required' if %d else '')\nsys.exit(%d)\n") % (self.calls, sudo_code, sudo_code)
+        return agent.Updater(self.folder, systemctl=[sys.executable, "-c", "print('inactive')"], service_folder=services,
+                             start=[sys.executable, "-c", fake], root_log=os.path.join(self.folder, "root.log"))
+
+    def test_by_root_only_the_service_is_started_and_the_commit_is_written(self):
+        updater = self.by_root()
+        commit = "0123456789abcdef0123456789abcdef01234567"
+        self.assertEqual(updater.start(commit), {"started": True, "running": True})
+        with open(self.calls) as f:
+            self.assertEqual(f.read().strip(), "start --no-block " + agent.UPDATE_SERVICE)
+        with open(os.path.join(self.folder, "update-commit")) as f:
+            self.assertEqual(f.read(), commit)
+        updater.start()
+        self.assertFalse(os.path.exists(os.path.join(self.folder, "update-commit")), "no commit: the newest main")
+        self.assertEqual(updater.log_file(), os.path.join(self.folder, "root.log"))
+        with self.assertRaises(agent.AgentError) as caught:
+            updater.start("main; reboot")
+        self.assertEqual(caught.exception.status, 400)
+
+    def test_by_root_a_missing_sudo_rule_is_told(self):
+        with self.assertRaises(agent.AgentError) as caught:
+            self.by_root(sudo_code=1).start()
+        self.assertIn("install-agent.sh", caught.exception.message)
 
 
 class BotTest(unittest.TestCase):
@@ -1613,6 +1642,25 @@ class UsbRepairTest(unittest.TestCase):
             now[0] += 61
             self.assertTrue(repair())
 
+    def test_a_service_of_root_writes_the_rule_when_it_is_there(self):
+        with tempfile.TemporaryDirectory() as folder:
+            log = os.path.join(folder, "log")
+            tool = os.path.join(folder, "tool.py")
+            with open(tool, "w") as handle:
+                handle.write("import sys\nopen(%r, 'a').write(' '.join(sys.argv[1:]) + '\\n')\n" % log)
+            open(os.path.join(folder, agent.USB_SERVICE), "w").close()
+            repair = agent.UsbRepair(adb_command=[sys.executable, tool, "adb"], sudo=[sys.executable, tool, "sudo"],
+                                     service_folder=folder)
+            self.assertTrue(repair())
+            with open(log) as handle:
+                lines = handle.read().splitlines()
+            self.assertEqual(lines[0], "sudo /usr/bin/systemctl start " + agent.USB_SERVICE, "no tee or udevadm as root")
+            self.assertIn("adb kill-server", lines)
+
+    def test_the_service_writes_the_same_rule(self):
+        with open(os.path.join(os.path.dirname(HERE), "aiplaysall-usb.sh"), encoding="utf-8") as handle:
+            self.assertIn(agent.UDEV_RULE.strip(), handle.read())
+
     def test_the_installer_writes_the_same_rule(self):
         with open(os.path.join(os.path.dirname(HERE), "install-agent.sh"), encoding="utf-8") as handle:
             self.assertIn(agent.UDEV_RULE.strip(), handle.read())
@@ -1634,6 +1682,31 @@ class InstallerTest(unittest.TestCase):
         self.assertEqual(rule[0].count("/usr/bin/systemctl"), 3, "no other command")
         self.assertEqual(agent.Bot().systemctl[:3], ["sudo", "-n", "/usr/bin/systemctl"], "that is how the agent calls it")
         self.assertIn("visudo -cf", text, "the rule is checked before it is installed")
+        #  With the services of root: exactly the two commands the agent runs, nothing with an argument of its own.
+        more = [line.strip() for line in text.splitlines() if line.strip().startswith('RULE="$RULE')]
+        self.assertEqual(more, ['RULE="$RULE, /usr/bin/systemctl start --no-block %s, /usr/bin/systemctl start %s"'
+                                % (agent.UPDATE_SERVICE, agent.USB_SERVICE)])
+        self.assertEqual(agent.Updater().start_command + ["start", "--no-block", agent.UPDATE_SERVICE],
+                         ["sudo", "-n", "/usr/bin/systemctl", "start", "--no-block", agent.UPDATE_SERVICE])
+
+    def test_no_sudo_for_everything(self):
+        text = self.script()
+        self.assertNotIn("NOPASSWD: ALL\n", text.replace("NOPASSWD: ALL\" in", ""))
+        self.assertIn("# AIPlaysAll: sudo asks for the password now", text, "an old line becomes a comment")
+        self.assertIn("passwd -S", text, "only for a user with a password, so that sudo still works")
+        self.assertIn('ExecStart=/bin/bash $REPO/Mobile/agent/aiplaysall-update.sh', text, "root runs root's clone")
+
+    @unittest.skipUnless(os.name == "posix", "needs a shell")
+    def test_the_update_reads_only_a_commit(self):
+        import subprocess
+        path = os.path.join(os.path.dirname(HERE), "aiplaysall-update.sh")
+        done = subprocess.run(["bash", "-n", path], capture_output=True)
+        self.assertEqual(done.returncode, 0, done.stderr.decode())
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
+        self.assertIn("^[0-9a-f]{40}$", text)
+        self.assertIn('sudo -u "$U" -H timeout 5 head -c 40', text, "the file of the user is read as the user")
+        self.assertTrue(text.rstrip().endswith("exit $?") and "main(){" in text, "read whole before git changes it")
 
     def test_adb_may_use_the_phone(self):
         text = self.script()
