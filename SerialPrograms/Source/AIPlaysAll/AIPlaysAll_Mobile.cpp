@@ -677,9 +677,7 @@ QString fetch_pi_token(const QString& host, const QString& user, const QString& 
         "-o", "NumberOfPasswordPrompts=1",
         "-T",
         user.trimmed() + "@" + address,
-        //  An agent of before 0.5.0 (claudegg-agent) that has not updated itself yet: the old place.
-        "python3 ~/aiplaysall-agent/aiplaysall_agent.py --print-token 2>/dev/null"
-        " || python3 ~/claudegg-agent/claudegg_agent.py --print-token"
+        "python3 ~/aiplaysall-agent/aiplaysall_agent.py --print-token"
     });
     if (!process.waitForStarted(5000)){
         error = tr_ui("SSH could not be started.");

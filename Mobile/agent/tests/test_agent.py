@@ -1634,13 +1634,6 @@ class InstallerTest(unittest.TestCase):
         text = self.script()
         self.assertIn("systemctl restart aiplaysall-agent", text, "an agent that runs already is started again with the new file")
 
-    def test_a_pi_with_the_old_name_is_moved_over(self):
-        text = self.script()
-        self.assertIn("systemctl disable --now claudegg-agent", text, "the old service stops and does not come back")
-        self.assertIn('mv "$OLD_TARGET" "$TARGET"', text, "the old folder (scrcpy's server, the models) is kept")
-        self.assertIn('mv "$OLD_TOKEN_FOLDER/token" "$TOKEN_FOLDER/token"', text, "AIPlaysAll keeps the token it has")
-        self.assertLess(text.index("From the old name"), text.index("== The service"), "before the new service starts")
-
     @unittest.skipUnless(os.name == "posix", "needs a shell")
     def test_the_script_is_a_script(self):
         import subprocess
@@ -1657,21 +1650,6 @@ class TokenTest(unittest.TestCase):
             self.assertEqual(agent.read_or_make_token(path), first)
             if os.name == "posix":
                 self.assertEqual(os.stat(path).st_mode & 0o077, 0)
-
-
-    def test_the_token_of_the_old_name_is_taken_over(self):
-        with tempfile.TemporaryDirectory() as folder:
-            old = os.path.join(folder, ".claudegg-agent", "token")
-            os.makedirs(os.path.dirname(old))
-            with open(old, "w", encoding="utf-8") as handle:
-                handle.write("0123456789abcdef0123456789abcdef\n")
-            path = os.path.join(folder, ".aiplaysall-agent", "token")
-            self.assertTrue(agent.take_over_old_token(path, old))
-            self.assertFalse(os.path.exists(old))
-            self.assertEqual(agent.read_or_make_token(path), "0123456789abcdef0123456789abcdef")
-            self.assertFalse(agent.take_over_old_token(path, old), "once")
-            if os.name == "posix":
-                self.assertEqual(os.stat(os.path.dirname(path)).st_mode & 0o077, 0)
 
 
 class ArgumentTest(unittest.TestCase):

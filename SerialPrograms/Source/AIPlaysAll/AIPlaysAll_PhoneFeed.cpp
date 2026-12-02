@@ -212,7 +212,7 @@ QString key_of(const QString& token){
         return QString();
     }
     const QByteArray hash = QCryptographicHash::hash(
-        "claudegg-phone-feed:" + token.trimmed().toUtf8(), QCryptographicHash::Sha256
+        "aiplaysall-phone-feed:" + token.trimmed().toUtf8(), QCryptographicHash::Sha256
     );
     return QString::fromLatin1(hash.toHex().left(24));
 }

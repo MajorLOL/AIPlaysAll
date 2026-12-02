@@ -67,12 +67,6 @@ extern const char* const UNPACK_UPDATE_OPTION;      //  --unpack-update
 
 //  The name of the program in a package.
 extern const char* const PROGRAM_FILE_NAME;         //  "AIPlaysAll.exe"
-//  Its name before 30 November 2026. The builds with that name download
-//  ClaudeGG-Windows.zip and look for ClaudeGG.exe in it, so every release
-//  also has that zip, with the new build in it under the old name. The new
-//  build puts itself in place as AIPlaysAll.exe, and moves an old
-//  ClaudeGG.exe in the program's folder to the backup.
-extern const char* const LEGACY_PROGRAM_FILE_NAME;  //  "ClaudeGG.exe"
 
 
 //  ---------------------------------------------------------------------
@@ -94,8 +88,7 @@ bool keep_users_file(const QString& relative_path);
 //  anything could not be read or written; "cancel" stops it between files.
 bool unpack_zip(const QString& zip, const QString& folder, QString& error, const std::atomic<bool>* cancel = nullptr);
 
-//  The folder in an unpacked package that has AIPlaysAll.exe (or, in the
-//  package for the builds with the old name, ClaudeGG.exe) in it: the folder
+//  The folder in an unpacked package that has AIPlaysAll.exe in it: the folder
 //  itself or one folder in it (the package has "AIPlaysAll/" at its top).
 //  Empty when there is none.
 QString package_root(const QString& unpacked);
@@ -114,7 +107,6 @@ struct CopyReport{
     int replaced = 0;   //  Files that were there and are new now.
     int added = 0;      //  Files that were not there.
     int kept = 0;       //  The user's files that were left as they were.
-    int retired = 0;    //  An old ClaudeGG.exe that went to the backup (0 or 1).
     QString error;      //  Why it stopped (everything was put back then).
 };
 

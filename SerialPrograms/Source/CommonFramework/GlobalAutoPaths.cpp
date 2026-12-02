@@ -113,11 +113,8 @@ static std::string& settings_taken_over_name(){
 const std::string& PROGRAM_SETTING_JSON_PATH(){
     static std::string path = [](){
         const std::string file = Filesystem::application_binary_name().replace_extension().string() + "-Settings.json";
-        //  The program was called SerialPrograms before build 98 and AIPlaysAll
-        //  before 30 November 2026: its first start under the new name takes
-        //  the old settings over, and the other files of the settings folder.
+        //  AIPlaysAll: the first start takes over the settings of SerialPrograms.
         AIPlaysAll::take_over_old_settings(SETTINGS_PATH(), file, &settings_taken_over_name());
-        AIPlaysAll::take_over_renamed_files(SETTINGS_PATH());
         return SETTINGS_PATH() + file;
     }();
     return path;

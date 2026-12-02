@@ -65,7 +65,6 @@ jobs:
       build_number: ${{ steps.number.outputs.build_number }}
       publish: ${{ steps.number.outputs.publish }}
       sha256: ${{ steps.hash.outputs.sha256 }}
-      sha256_legacy: ${{ steps.hash.outputs.sha256_legacy }}
     steps:
       #  As in the upstream workflow, for Windows with the MSVC compiler.
       #  "Ninja Multi-Config" keeps Visual Studio's output layout
@@ -181,8 +180,7 @@ jobs:
               exit 1
             fi
             #  The builds before the versions (build 102 and lower in
-            #  MajorLOL/arduino-source, builds 103 and 104 here, tagged
-            #  pocketpilot-build-103 and claudegg-build-104) do not count: the
+            #  MajorLOL/arduino-source, builds 103 and 104 here) do not count: the
             #  versions start at 0.1.0.0 (and the series 0.2.0 at 0.2.0.0).
             NUMBER="$SERIES.$((LAST + 1))"
           elif [ "${{ github.event_name }}" = "pull_request" ]; then
@@ -444,17 +442,6 @@ jobs:
             Format-Table @{ n = "MB"; e = { [math]::Round($_.Length / 1MB, 1) } }, @{ n = "File"; e = { $_.FullName.Substring((Resolve-Path "package/AIPlaysAll").Path.Length + 1) } } -AutoSize
           $total = (Get-ChildItem "package/AIPlaysAll" -Recurse -File | Measure-Object Length -Sum).Sum
           Write-Host "Unpacked: $([math]::Round($total / 1MB)) MB; the zip: $([math]::Round((Get-Item 'AIPlaysAll-Windows.zip').Length / 1MB)) MB."
-          #  The same build for the builds from before the rename (Claude GG,
-          #  until 30 November 2026): their updater downloads ClaudeGG-Windows.zip
-          #  and starts the ClaudeGG.exe in it. The new build then puts itself in
-          #  place as AIPlaysAll.exe (Source/AIPlaysAll/AIPlaysAll_Updater.h). Only
-          #  the name of the folder and of the program differ. Can go once no
-          #  build with the old name is in use.
-          New-Item -ItemType Directory -Path "legacy" | Out-Null
-          Copy-Item -Recurse "package/AIPlaysAll" "legacy/ClaudeGG"
-          Rename-Item "legacy/ClaudeGG/AIPlaysAll.exe" "ClaudeGG.exe"
-          Compress-Archive -Path "legacy/ClaudeGG" -DestinationPath "ClaudeGG-Windows.zip"
-          Get-Item "ClaudeGG-Windows.zip" | Format-List Name, Length
 
       #  The hash of the zip, made here and checked again by the job that
       #  publishes it: what goes on the release is what was built and tested.
@@ -465,9 +452,6 @@ jobs:
           $hash = (Get-FileHash "AIPlaysAll-Windows.zip" -Algorithm SHA256).Hash.ToLower()
           Write-Host "SHA-256 of AIPlaysAll-Windows.zip: $hash"
           "sha256=$hash" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          $legacy = (Get-FileHash "ClaudeGG-Windows.zip" -Algorithm SHA256).Hash.ToLower()
-          Write-Host "SHA-256 of ClaudeGG-Windows.zip: $legacy"
-          "sha256_legacy=$legacy" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
       #  Start the build once: it opens its main window, goes through its
       #  pages and themes, saves a picture of each and exits (see
@@ -916,12 +900,6 @@ jobs:
           Write-Host "Files in the package: $want; unpacked: $got."
           if ($p.ExitCode -ne 0 -or $got -ne $want) { Fail "the zip of the release was not unpacked whole." }
           elseif ((Get-FileHash "$unpacked/AIPlaysAll/AIPlaysAll.exe").Hash -ne (Get-FileHash "package/AIPlaysAll/AIPlaysAll.exe").Hash) { Fail "AIPlaysAll.exe from the zip is not the one that was packed." }
-          #  The zip for the builds with the old name: its program is ClaudeGG.exe.
-          $legacyUnpacked = Join-Path $env:RUNNER_TEMP "update-unpacked-legacy"
-          Remove-Item -Recurse -Force $legacyUnpacked -ErrorAction SilentlyContinue
-          $p = Start-Process -FilePath "package/AIPlaysAll/AIPlaysAll.exe" -PassThru -ArgumentList @("--unpack-update", (Resolve-Path "ClaudeGG-Windows.zip").Path, $legacyUnpacked)
-          if (-not $p.WaitForExit(300000)) { $p.Kill() }
-          if ($p.ExitCode -ne 0 -or -not (Test-Path "$legacyUnpacked/ClaudeGG/ClaudeGG.exe")) { Fail "the zip for the builds with the old name was not unpacked, or has no ClaudeGG.exe." }
 
           #  1. An update that works.
           $old = New-Copy "update-test-1"
@@ -952,29 +930,6 @@ jobs:
           if ((Get-FileHash "$old/AIPlaysAll.exe").Hash -ne $before) { Fail "the program of the old copy was changed." }
           $outcome = Outcome $old
           if ($null -eq $outcome -or $outcome.ok) { Fail "the note for the next start does not say that it failed." } else { Write-Host "What the program will say: $($outcome.message)" }
-
-          #  3. A copy from before the rename (ClaudeGG.exe, ClaudeGG-Settings.json),
-          #  updated as its own updater does it: from ClaudeGG-Windows.zip, by the
-          #  ClaudeGG.exe in it. Afterwards the program is AIPlaysAll.exe, and the
-          #  old ClaudeGG.exe is in the backup.
-          $old = New-Copy "update-test-3"
-          Rename-Item "$old/AIPlaysAll.exe" "ClaudeGG.exe"
-          "OLD-COPY-MARKER program" | Out-File "$old/ClaudeGG.exe" -Encoding ascii
-          Move-Item "$old/UserSettings/AIPlaysAll-Settings.json" "$old/UserSettings/ClaudeGG-Settings.json"
-          $new = Join-Path $old "Updates/0.0.0.1/package/ClaudeGG"
-          New-Item -ItemType Directory -Force -Path (Split-Path $new) | Out-Null
-          Copy-Item -Recurse "$legacyUnpacked/ClaudeGG" $new
-          $p = Start-Process -FilePath "$new/ClaudeGG.exe" -WorkingDirectory $new -PassThru -ArgumentList @(
-            "--apply-update", "--target", $old, "--data", $old, "--wait-pid", "0", "--build", "0.0.0.1", "--no-restart"
-          )
-          if (-not $p.WaitForExit(180000)) { $p.Kill() }
-          Get-Content (Join-Path $old "Updates/update.log") -ErrorAction SilentlyContinue | Out-Host
-          Write-Host "The update of a copy with the old name: exit code $($p.ExitCode)."
-          if ($p.ExitCode -ne 0) { Fail "the update of a copy with the old name did not finish (exit code $($p.ExitCode))." }
-          if (-not (Test-Path "$old/AIPlaysAll.exe") -or (Get-FileHash "$old/AIPlaysAll.exe").Hash -ne (Get-FileHash "package/AIPlaysAll/AIPlaysAll.exe").Hash) { Fail "the copy with the old name has no new AIPlaysAll.exe." }
-          if (Test-Path "$old/ClaudeGG.exe") { Fail "the old ClaudeGG.exe is still in the program's folder." }
-          if (-not (Test-Path "$old/Updates/0.0.0.1/backup/ClaudeGG.exe")) { Fail "the old ClaudeGG.exe is not in the backup." }
-          if ((Get-Content "$old/UserSettings/ClaudeGG-Settings.json" -Raw).Trim() -ne "my settings") { Fail "the user's settings with the old name were touched." }
 
           if ($failed) { exit 1 }
           Write-Host "Update test: passed."
@@ -1363,7 +1318,6 @@ jobs:
           name: AIPlaysAll-Windows
           path: |
             AIPlaysAll-Windows.zip
-            ClaudeGG-Windows.zip
             ui-screenshots/*.png
             setup-screenshots/*.png
             embed-screenshots/*.png
@@ -1405,33 +1359,17 @@ jobs:
           fi
           mv "$ZIP" AIPlaysAll-Windows.zip
           ls -l AIPlaysAll-Windows.zip
-          #  The same build for the builds with the old name (Claude GG).
-          LEGACY=$(find artifact -name ClaudeGG-Windows.zip | head -n 1)
-          if [ -z "$LEGACY" ]; then
-            echo "::error::The artifact of the build has no ClaudeGG-Windows.zip."
-            exit 1
-          fi
-          mv "$LEGACY" ClaudeGG-Windows.zip
-          ls -l ClaudeGG-Windows.zip
 
       - name: Check the zip against its hash
         shell: bash
         env:
           EXPECTED: ${{ needs.build.outputs.sha256 }}
-          EXPECTED_LEGACY: ${{ needs.build.outputs.sha256_legacy }}
         run: |
           ACTUAL=$(sha256sum AIPlaysAll-Windows.zip | cut -d' ' -f1)
           echo "built:   $EXPECTED"
           echo "fetched: $ACTUAL"
           if [ -z "$EXPECTED" ] || [ "$ACTUAL" != "$EXPECTED" ]; then
             echo "::error::The zip is not the one the build made. It is not published."
-            exit 1
-          fi
-          ACTUAL_LEGACY=$(sha256sum ClaudeGG-Windows.zip | cut -d' ' -f1)
-          echo "built (old name):   $EXPECTED_LEGACY"
-          echo "fetched (old name): $ACTUAL_LEGACY"
-          if [ -z "$EXPECTED_LEGACY" ] || [ "$ACTUAL_LEGACY" != "$EXPECTED_LEGACY" ]; then
-            echo "::error::The zip for the builds with the old name is not the one the build made. It is not published."
             exit 1
           fi
 
@@ -1441,7 +1379,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BUILD_NUMBER: ${{ needs.build.outputs.build_number }}
           SHA256: ${{ needs.build.outputs.sha256 }}
-          SHA256_LEGACY: ${{ needs.build.outputs.sha256_legacy }}
         run: |
           TAG="v$BUILD_NUMBER"
           REPO="${{ github.repository }}"
@@ -1470,13 +1407,11 @@ jobs:
             echo "## About this build"
             echo
             echo "AIPlaysAll, a personal fork of Pokemon Automation's SerialPrograms. Unzip, then run AIPlaysAll.exe; a later build can be installed from the program itself (About, or the question at its start). Pokemon Automation's files (the pictures and OCR models its programs read the games with, and the firmware of the boards) are not in the zip: the program downloads them from Pokemon Automation's GitHub at its first start (about 120 MB, once, while the intro and the setup run), and the model for Japanese and Chinese the first time a program needs it. This build passed its interface test: it started on the build machine, without settings, and took pictures of its own interface. For non-commercial use. Built from ${{ github.sha }}. The program is not signed with a certificate, so Windows may warn when you start it: compare the SHA-256 of the zip you downloaded with this one before you do. SHA-256 of AIPlaysAll-Windows.zip: $SHA256"
-            echo
-            echo "ClaudeGG-Windows.zip is the same build for the copies from before the rename (Claude GG): their update downloads it, and the program then has its new name AIPlaysAll.exe. Download AIPlaysAll-Windows.zip yourself. SHA-256 of ClaudeGG-Windows.zip: $SHA256_LEGACY"
           } > release-notes.md
           cat release-notes.md
           # Only the program itself goes on the release. The pictures of the
           # interface test stay in the workflow artifact, to look at there.
-          gh release create "$TAG" AIPlaysAll-Windows.zip ClaudeGG-Windows.zip \
+          gh release create "$TAG" AIPlaysAll-Windows.zip \
             --repo "$REPO" \
             --target "${{ github.sha }}" \
             --prerelease \

@@ -19,7 +19,7 @@ const std::string& RUNTIME_BASE_PATH();
 const std::string& SETTINGS_PATH();
 // The setting JSON file path. This path is a child of the folder SETTINGS_PATH().
 const std::string& PROGRAM_SETTING_JSON_PATH();
-// The old settings file (ClaudeGG-Settings.json, SerialPrograms-Settings.json) that was copied at this start
+// The old settings file (SerialPrograms-Settings.json) that was copied at this start
 // to make the settings file of the program's name; empty when none was.
 const std::string& settings_taken_over_from();
 

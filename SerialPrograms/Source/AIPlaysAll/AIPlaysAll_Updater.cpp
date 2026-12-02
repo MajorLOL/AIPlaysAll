@@ -45,7 +45,6 @@ using namespace Assistant;
 const char* const APPLY_UPDATE_OPTION = "--apply-update";
 const char* const UNPACK_UPDATE_OPTION = "--unpack-update";
 const char* const PROGRAM_FILE_NAME = "AIPlaysAll.exe";
-const char* const LEGACY_PROGRAM_FILE_NAME = "ClaudeGG.exe";
 
 namespace{
 
@@ -216,15 +215,9 @@ bool unpack_zip(const QString& zip, const QString& folder, QString& error, const
 
 namespace{
 
-//  The program in the folder "base" (ends with "/"), by its name now or its
-//  old one; empty when neither is there.
+//  The program in the folder "base" (ends with "/"); empty when it is not there.
 QString program_in(const QString& base){
-    for (const char* name : {PROGRAM_FILE_NAME, LEGACY_PROGRAM_FILE_NAME}){
-        if (QFileInfo(base + name).isFile()){
-            return base + name;
-        }
-    }
-    return QString();
+    return QFileInfo(base + PROGRAM_FILE_NAME).isFile() ? base + PROGRAM_FILE_NAME : QString();
 }
 
 }
@@ -268,13 +261,7 @@ bool copy_package(const QString& package, const QString& target, const QString& 
         files.push_back(QDir(from_base).relativeFilePath(it.next()));
     }
     files.sort(Qt::CaseInsensitive);
-    //  The package for the builds with the old name has the program as
-    //  ClaudeGG.exe: it is put in place under its name now.
-    const bool legacy_package = files.contains(LEGACY_PROGRAM_FILE_NAME) && !files.contains(PROGRAM_FILE_NAME);
-    if (legacy_package){
-        files.removeAll(LEGACY_PROGRAM_FILE_NAME);
-        files.push_back(LEGACY_PROGRAM_FILE_NAME);
-    }else if (files.removeAll(PROGRAM_FILE_NAME) > 0){
+    if (files.removeAll(PROGRAM_FILE_NAME) > 0){
         files.push_back(PROGRAM_FILE_NAME);
     }
     if (files.isEmpty()){
@@ -303,9 +290,8 @@ bool copy_package(const QString& package, const QString& target, const QString& 
         return false;
     };
 
-    for (const QString& source_file : files){
-        const QString file = legacy_package && source_file == LEGACY_PROGRAM_FILE_NAME ? QString(PROGRAM_FILE_NAME) : source_file;
-        const QString from = from_base + source_file;
+    for (const QString& file : files){
+        const QString from = from_base + file;
         const QString to = to_base + file;
         const QFileInfo existing(to);
         const bool exists = existing.exists();
@@ -334,19 +320,6 @@ bool copy_package(const QString& package, const QString& target, const QString& 
         }else{
             report.added++;
         }
-    }
-
-    //  The program of a build with the old name goes to the backup: what
-    //  starts it (a shortcut, the taskbar) would start the old build.
-    const QString legacy = to_base + LEGACY_PROGRAM_FILE_NAME;
-    if (QFileInfo(legacy).isFile()){
-        QDir().mkpath(backup_base);
-        if (!with_attempts(attempts, [&]{ return move_file(legacy, backup_base + LEGACY_PROGRAM_FILE_NAME); })){
-            return fail(tr_ui("%1 is in use or may not be changed.").arg(QDir::toNativeSeparators(legacy)));
-        }
-        //  Undone as a file that was there: put back from the backup.
-        done.push_back({LEGACY_PROGRAM_FILE_NAME, true});
-        report.retired++;
     }
     return true;
 }
@@ -580,9 +553,6 @@ int run_apply_update(int argc, char* argv[]){
         copy_package(package, target, backup, report, 40);
     if (ok){
         log.line(QString("Done: %1 files replaced, %2 added, %3 of the user's kept.").arg(report.replaced).arg(report.added).arg(report.kept));
-        if (report.retired > 0){
-            log.line(QString("The program is %1 now: the old %2 is in the backup.").arg(PROGRAM_FILE_NAME, LEGACY_PROGRAM_FILE_NAME));
-        }
         write_update_outcome(data, true, build, QString());
     }else{
         log.line("Failed, everything was put back: " + report.error);

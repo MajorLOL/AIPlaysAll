@@ -62,7 +62,7 @@ Gebruik `--region USA` of `--region JPN` als de Wii U uit een andere regio komt,
    python bridge_client.py <ip-van-de-pi> SYNC SHDC --wait
    ```
 
-3. Bij `EVENT SYNCED` is de console opgeslagen in `~/.config/aiplaysall-wiiu/console.bin` op de Pi. Dit hoeft maar één keer (een console die vóór december 2026 is gekoppeld, in `~/.config/claudegg-wiiu/`, wordt nog gevonden).
+3. Bij `EVENT SYNCED` is de console opgeslagen in `~/.config/aiplaysall-wiiu/console.bin` op de Pi. Dit hoeft maar één keer.
 
 ## Verbinden en testen
 

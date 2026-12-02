@@ -166,7 +166,7 @@ public:
             );
         }
         const QString hello = read_line(5000);
-        if (!hello.startsWith("HELLO aiplaysall-wiiu-bridge") && !hello.startsWith("HELLO claudegg-wiiu-bridge")){
+        if (!hello.startsWith("HELLO aiplaysall-wiiu-bridge")){
             throw UserSetupError(
                 m_logger,
                 "Something answers at " + where() + ", but it is not aiplaysall-wiiu-bridge (it said \"" +
@@ -567,7 +567,7 @@ class ConnectProgram_Descriptor : public ComputerProgramDescriptor{
 public:
     ConnectProgram_Descriptor()
         : ComputerProgramDescriptor(
-            "ClaudeGG:WiiUConnect",
+            "AIPlaysAll:WiiUConnect",
             WIIU_LIST_NAME, "Connect the GamePad",
             "",
             "Pairs the Raspberry Pi with the Wii U as its GamePad, connects, and checks the picture and a button.",
@@ -710,7 +710,7 @@ class PlayProgram_Descriptor : public ComputerProgramDescriptor{
 public:
     PlayProgram_Descriptor()
         : ComputerProgramDescriptor(
-            "ClaudeGG:WiiUClaudePlays",
+            "AIPlaysAll:WiiUClaudePlays",
             WIIU_LIST_NAME, "Claude Plays",
             "",
             "Claude plays the game on the Wii U toward a goal you give it: it looks at the GamePad's screen and "

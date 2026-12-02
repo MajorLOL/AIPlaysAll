@@ -15,7 +15,6 @@ SCRCPY_DEFAULT_VERSION="3.3.3"
 SCRCPY_DEFAULT_SHA256="7e70323ba7f259649dd4acce97ac4fefbae8102b2c6d91e2e7be613fd5354be0"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 TARGET="$HOME/aiplaysall-agent"
-TOKEN_FOLDER="$HOME/.aiplaysall-agent"
 VIDEO_ARGS=""
 if [ "${1:-}" = "--scrcpy" ]; then
   SCRCPY_FILE="${2:?--scrcpy needs the file scrcpy-server-vX.Y.Z}"
@@ -33,36 +32,6 @@ for i in 1 2 3; do
   if [ "$i" = 3 ]; then echo "The packages could not be installed: is the Pi on the network, and is its date right? $(date)"; exit 1; fi
   echo "Trying the packages again in 20 seconds..."; sleep 20
 done
-
-echo "== From the old name (claudegg-agent) =="
-#  Until agent 0.5.0 (December 2026) the agent was called claudegg-agent. A Pi that has it is moved over here, by its
-#  own update or by running this again: the old service stops and goes, its folder (scrcpy's server, the models)
-#  becomes ~/aiplaysall-agent, and the token moves along, so AIPlaysAll keeps the token it has. A card that an older
-#  AIPlaysAll prepared writes the token to the old place too. The clone keeps its folder (~/ClaudeGG on such a Pi).
-OLD_TARGET="$HOME/claudegg-agent"
-OLD_TOKEN_FOLDER="$HOME/.claudegg-agent"
-moved=""
-if [ -f /etc/systemd/system/claudegg-agent.service ]; then
-  sudo systemctl disable --now claudegg-agent >/dev/null 2>&1 || true
-  sudo rm -f /etc/systemd/system/claudegg-agent.service
-  sudo systemctl daemon-reload || true
-  moved="$moved service"
-fi
-for old in /etc/sudoers.d/claudegg-agent /etc/udev/rules.d/51-claudegg-adb.rules; do
-  if [ -e "$old" ]; then sudo rm -f "$old"; moved="$moved $old"; fi
-done
-if [ -d "$OLD_TARGET" ] && [ ! -e "$TARGET" ]; then
-  mv "$OLD_TARGET" "$TARGET"
-  rm -f "$TARGET/claudegg_agent.py"
-  moved="$moved folder"
-fi
-if [ -f "$OLD_TOKEN_FOLDER/token" ] && [ ! -f "$TOKEN_FOLDER/token" ]; then
-  install -d -m 700 "$TOKEN_FOLDER"
-  mv "$OLD_TOKEN_FOLDER/token" "$TOKEN_FOLDER/token"
-  rmdir "$OLD_TOKEN_FOLDER" 2>/dev/null || true
-  moved="$moved token"
-fi
-if [ -n "$moved" ]; then echo "Taken over from claudegg-agent:$moved"; else echo "Nothing of the old name here."; fi
 
 echo "== Permission to use the phone over USB (udev) =="
 #  Without a udev rule, adb on Linux says "insufficient permissions for device: missing udev rules?". This rule gives the
@@ -156,8 +125,7 @@ echo "(A line with 'device' is a phone that works; 'unauthorized': accept the qu
 echo
 echo "== What to enter in AIPlaysAll =="
 echo "Address: $(hostname -I | awk '{print $1}')   Port: 8765"
-#  AIPLAYSALL_HIDE_TOKEN; CLAUDEGG_HIDE_TOKEN is the same from an agent or a card of before 0.5.0.
-if [ -n "${AIPLAYSALL_HIDE_TOKEN:-}${CLAUDEGG_HIDE_TOKEN:-}" ]; then
+if [ -n "${AIPLAYSALL_HIDE_TOKEN:-}" ]; then
   # Run by the first start of a card that AIPlaysAll prepared: this goes to install.log on the card,
   # which any computer can read. AIPlaysAll has the token already.
   echo "Token:   (not shown here; on the Pi: python3 $TARGET/aiplaysall_agent.py --print-token)"

@@ -130,7 +130,7 @@ std::vector<ControllerType> ControllerSession::filter_controllers_for_display(
         ControllerType::NintendoSwitch_WirelessProController,
         ControllerType::NintendoSwitch_WirelessLeftJoycon,
         ControllerType::NintendoSwitch_WirelessRightJoycon,
-        //  Claude GG: the Switch 2 controllers stay in the list for everyone.
+        //  AIPlaysAll: the Switch 2 controllers stay in the list for everyone.
         //  The setup and the console guide recommend them for a Switch 2,
         //  marked experimental there.
         ControllerType::NintendoSwitch2_WiredController,

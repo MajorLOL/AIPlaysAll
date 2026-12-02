@@ -1415,7 +1415,7 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
 int check_settings_file(MainWindow& window, Logger& logger){
     const std::string GAME = Pokemon::STRING_POKEMON + " FireRed and LeafGreen";
     const std::string PROGRAM = "AutoStory";
-    const std::string KEY = "ClaudeGG:SettingsTest";
+    const std::string KEY = "AIPlaysAll:SettingsTest";
     int checks = 0;
     int wrong = 0;
     auto check = [&](bool fine, const std::string& what){
@@ -2648,9 +2648,8 @@ int check_periodic_runner(Logger& logger){
 }
 
 
-//  The program's name, and the settings that a computer has from the time
-//  the program was called SerialPrograms or AIPlaysAll: the first start under
-//  the new name takes them over. A folder with a letter outside ASCII in its name, as a
+//  The program's name, and the settings that a computer has from Pokemon
+//  Automation's SerialPrograms: the first start of AIPlaysAll takes them over. A folder with a letter outside ASCII in its name, as a
 //  user's folder can have.
 int check_old_settings(Logger& logger){
     int checks = 0;
@@ -2688,8 +2687,7 @@ int check_old_settings(Logger& logger){
     QDir().mkpath(folder);
     const std::string folder_utf8 = folder.toStdString();
     const std::string new_name = "AIPlaysAll-Settings.json";
-    const QString old_file = folder + AIPlaysAll::OLD_SETTINGS_FILE_NAMES[0];
-    const QString older_file = folder + AIPlaysAll::OLD_SETTINGS_FILE_NAMES[1];
+    const QString older_file = folder + AIPlaysAll::OLD_SETTINGS_FILE_NAMES[0];
     const QString new_file = folder + QString::fromStdString(new_name);
     const auto write = [](const QString& path, const char* text){
         QFile file(path);
@@ -2708,51 +2706,23 @@ int check_old_settings(Logger& logger){
     check(!QFile::exists(new_file), "and no file is made");
     check(taken_from == "(none)", "and no file is named");
 
-    //  The oldest file only (SerialPrograms): copied, and left where it is.
+    //  The file of SerialPrograms: copied, and left where it is.
     write(older_file, "{\"20-GlobalSettings\": {\"a\": 0}}");
     check(AIPlaysAll::take_over_old_settings(folder_utf8, new_name, &taken_from), "the file of SerialPrograms is taken over");
     check(taken_from == "SerialPrograms-Settings.json", "and named");
     check(read(new_file) == QByteArray("{\"20-GlobalSettings\": {\"a\": 0}}"), "the new file has what the old one had");
-    QFile::remove(new_file);
-
-    //  Both old files: the newer one (AIPlaysAll) is taken, and left where it is.
-    write(old_file, "{\"20-GlobalSettings\": {\"a\": 1}}");
-    check(AIPlaysAll::take_over_old_settings(folder_utf8, new_name, &taken_from), "the old file is taken over");
-    check(taken_from == "ClaudeGG-Settings.json", "the newest old file is the one taken");
-    check(read(new_file) == QByteArray("{\"20-GlobalSettings\": {\"a\": 1}}"), "the new file has what the newest old one had");
-    check(read(old_file) == QByteArray("{\"20-GlobalSettings\": {\"a\": 1}}"), "the old file is still there, unchanged");
+    check(read(older_file) == QByteArray("{\"20-GlobalSettings\": {\"a\": 0}}"), "the old file is still there, unchanged");
 
     //  Both: the new one is the settings now, and is never overwritten.
     write(new_file, "{\"20-GlobalSettings\": {\"a\": 2}}");
     check(!AIPlaysAll::take_over_old_settings(folder_utf8, new_name), "with both files, nothing is taken over");
     check(read(new_file) == QByteArray("{\"20-GlobalSettings\": {\"a\": 2}}"), "the new settings are not overwritten");
 
-    //  A program that still has an old name has nothing to take over: not
-    //  from itself, and not from a name older than its own.
+    //  SerialPrograms itself has nothing to take over.
     QFile::remove(new_file);
-    QFile::remove(old_file);
-    check(!AIPlaysAll::take_over_old_settings(folder_utf8, AIPlaysAll::OLD_SETTINGS_FILE_NAMES[0]), "the old name takes nothing from an older one");
-    check(!QFile::exists(old_file), "and makes no file");
-    check(!AIPlaysAll::take_over_old_settings(folder_utf8, AIPlaysAll::OLD_SETTINGS_FILE_NAMES[1]), "the oldest name takes nothing from itself");
+    check(!AIPlaysAll::take_over_old_settings(folder_utf8, AIPlaysAll::OLD_SETTINGS_FILE_NAMES[0]), "SerialPrograms takes nothing from itself");
     check(!AIPlaysAll::take_over_old_settings(folder_utf8, ""), "no name takes nothing");
     check(!QFile::exists(new_file), "and no file is made");
-
-    //  The other files of the folder: moved to their new names, never over a
-    //  file that has its new name already; the settings and the logs stay.
-    write(old_file, "old settings");
-    write(folder + "ClaudeGG-Assistant-Keys.json", "old keys");
-    write(folder + "ClaudeGG-OBS.json", "old obs");
-    write(folder + "AIPlaysAll-OBS.json", "new obs");
-    write(folder + "ClaudeGG.log", "old log");
-    write(folder + "claudegg-other.json", "not ours");
-    check(AIPlaysAll::take_over_renamed_files(folder_utf8) == 1, "one file is moved");
-    check(read(folder + "AIPlaysAll-Assistant-Keys.json") == QByteArray("old keys") && !QFile::exists(folder + "ClaudeGG-Assistant-Keys.json"),
-        "the keys of Claude's panel come along under their new name");
-    check(read(folder + "AIPlaysAll-OBS.json") == QByteArray("new obs") && read(folder + "ClaudeGG-OBS.json") == QByteArray("old obs"),
-        "a file that has its new name already is not replaced");
-    check(read(old_file) == QByteArray("old settings"), "the old settings file stays for an old build");
-    check(QFile::exists(folder + "ClaudeGG.log") && QFile::exists(folder + "claudegg-other.json"), "a log and other names stay");
-    check(AIPlaysAll::take_over_renamed_files(folder_utf8) == 0, "a second start moves nothing");
 
     logger.log(
         "Old settings test: " + std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
@@ -2800,7 +2770,7 @@ int check_updates(Logger& logger){
     check(build_of_tag("v0.1.0.8x") == 0 && build_of_tag("v0.1.0.8.1") == 0, "a name with something after the number");
     check(build_of_tag("v0.0.0.0") == 0 && version_number("0.0.0.0") == 0, "version 0.0.0.0 is none");
     check(build_of_tag("v0.1.0.12345") == 0 && build_of_tag("v10.1.0.1") == 0, "a number that is too long");
-    check(build_of_tag("0.1.0.88") == 0 && build_of_tag("claudegg-build-88") == 0, "a name without the v, or of the old numbering");
+    check(build_of_tag("0.1.0.88") == 0 && build_of_tag("pocketpilot-build-88") == 0, "a name without the v, or of the old numbering");
     check(build_of_tag("v1.2.3") == 0, "a release that is not a build");
     check(
         V(9) < V(10) && V(9999) < version_number("0.1.1.0") && version_number("0.1.99.9999") < version_number("0.2.0.0") &&
@@ -3158,41 +3128,6 @@ int check_updater(const QString& out, Logger& logger){
     check(read_test_file(old + "only-in-the-old.txt") == "stays", "nothing is deleted");
     check(read_test_file(T + "backup/AIPlaysAll.exe") == "OLD", "the old program is in the backup");
     check(report.replaced == 3 && report.added == 0 && report.kept == 1, "what the report counts");
-
-    //  The package for the builds with the old name: the program in it is
-    //  ClaudeGG.exe. It is found, put in place as AIPlaysAll.exe, and the old
-    //  ClaudeGG.exe of the program's folder goes to the backup.
-    {
-        write_test_file(T + "legacy.zip", make_test_zip({
-            {"ClaudeGG/ClaudeGG.exe", "NEW"}, {"ClaudeGG/Qt6Core.dll", "new core"},
-        }));
-        check(unpack_zip(T + "legacy.zip", T + "legacy", error), "the package with the old name is unpacked");
-        check(package_root(T + "legacy") == T + "legacy/ClaudeGG/", "and its program is found by the old name");
-        const QString renamed = T + "renamed/";
-        write_test_file(renamed + "ClaudeGG.exe", "OLD");
-        write_test_file(renamed + "Qt6Core.dll", "old core");
-        CopyReport legacy_report;
-        check(copy_package(T + "legacy/ClaudeGG/", renamed, T + "backup3/", legacy_report), "the build with the old name is updated");
-        check(
-            read_test_file(renamed + "AIPlaysAll.exe") == "NEW" && !QFile::exists(renamed + "ClaudeGG.exe") &&
-            read_test_file(T + "backup3/ClaudeGG.exe") == "OLD",
-            "the program has its new name, the old one is in the backup"
-        );
-        check(legacy_report.retired == 1 && legacy_report.added == 1 && legacy_report.replaced == 1, "what the report counts, with the old name");
-
-        //  When the old program cannot be moved, everything goes back.
-        const QString stuck = T + "stuck/";
-        write_test_file(stuck + "Qt6Core.dll", "old core");
-        QDir().mkpath(T + "backup4/ClaudeGG.exe/inside");
-        write_test_file(T + "backup4/ClaudeGG.exe/inside/x", "a folder where the backup would go");
-        write_test_file(stuck + "ClaudeGG.exe", "OLD");
-        check(!copy_package(T + "legacy/ClaudeGG/", stuck, T + "backup4/", legacy_report), "an old program that cannot be moved fails the update");
-        check(
-            read_test_file(stuck + "ClaudeGG.exe") == "OLD" && !QFile::exists(stuck + "AIPlaysAll.exe") &&
-            read_test_file(stuck + "Qt6Core.dll") == "old core",
-            "and everything is as it was"
-        );
-    }
 
     //  A file that cannot be written: everything goes back.
     const QString blocked = T + "blocked/";
