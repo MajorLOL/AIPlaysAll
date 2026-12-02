@@ -332,6 +332,14 @@ Command parse_command(const std::string& raw){
         command.kind = CommandKind::HELP;
         return command;
     }
+    if (word == "privacy"){
+        command.kind = CommandKind::PRIVACY;
+        return command;
+    }
+    if (word == "forgetme" || word == "vergeetmij"){
+        command.kind = CommandKind::FORGET;
+        return command;
+    }
     return command;
 }
 
@@ -528,11 +536,17 @@ const char* const HELP_TEXT =
     "secret path, something wild)? Type !detour <idea>, e.g. !detour catch that shiny. \xF0\x9F\x97\xB3 Chat "
     "votes on the ideas. Claude (AI) plays the winning idea live for up to 10 minutes, then the game carries "
     "on right where it left off. \xE2\x8F\xB3 Everyone has a cooldown, mods can veto ideas, and links or "
-    "inappropriate ideas are ignored.";
+    "inappropriate ideas are ignored. !privacy says what is kept.";
 const char* const HELP_COINS_TEXT =
     "\xF0\x9F\xAA\x99 Chaos coins: you earn them by watching (!coins). A detour costs coins a minute: "
     "!detour 3 <idea> asks for 3 minutes. When a detour starts, bet whether Claude makes it in time with "
-    "!bet yes 10 or !bet no 10; the winners share the coins.";
+    "!bet yes 10 or !bet no 10; the winners share the coins. Chaos coins are free and worth nothing: "
+    "they cannot be bought, sold or paid out.";
+//  What !privacy puts in the chat.
+const char* const PRIVACY_TEXT =
+    "This stream keeps your Twitch name with your chaos coins (gone after 180 days without a visit) and with "
+    "the detours you proposed (the Hall of Fame). Your ideas go to Anthropic's Claude, the AI that plays them. "
+    "Type !forgetme to remove your coins and your name.";
 
 const char* phase_name(Phase phase){
     switch (phase){
@@ -822,6 +836,14 @@ PollEvent Poll::handle(const ChatMessage& message, int64_t now){
             event.more = HELP_COINS_TEXT;
         }
         return event;
+    case CommandKind::PRIVACY:
+        event.reply = PRIVACY_TEXT;
+        return event;
+    case CommandKind::FORGET:
+        //  (The stream takes the name out of the Hall of Fame.)
+        m_bank.forget(message.login);
+        event.reply = "@" + message.name + " done: your chaos coins and your name in the Hall of Fame are removed.";
+        return event;
     }
     return event;
 }
@@ -963,6 +985,11 @@ void CoinBank::joined(const std::string& login, int64_t now){
     (void)now;
 }
 void CoinBank::left(const std::string& login){
+    m_joined.erase(login);
+}
+void CoinBank::forget(const std::string& login){
+    m_balances.erase(login);
+    m_seen.erase(login);
     m_joined.erase(login);
 }
 bool CoinBank::tick(int64_t now){
@@ -1653,6 +1680,10 @@ std::string twitch_test_failures(){
         check(bank.balance("a") == 32 && bank.balance("b") == 20 && bank.balance("c") == 20, "12 minutes for who is here: " + std::to_string(bank.balance("a")));
         check(!bank.charge("c", 21) && bank.balance("c") == 20 && bank.charge("c", 20) && bank.balance("c") == 0, "charge");
         check(bank.take_up_to("a", 100) == 32 && bank.balance("a") == 0, "take up to");
+        bank.forget("b");
+        check(bank.balance("b") == 0 && bank.balances().count("b") == 0, "!forgetme takes the viewer out of the bank");
+        check(parse_command("!forgetme").kind == CommandKind::FORGET && parse_command("!vergeetmij").kind == CommandKind::FORGET, "!forgetme");
+        check(parse_command("!privacy").kind == CommandKind::PRIVACY && std::string(PRIVACY_TEXT).size() <= 500, "!privacy");
 
         CoinBank betting(coins);
         for (const char* who : {"y1", "y2", "n1"}){

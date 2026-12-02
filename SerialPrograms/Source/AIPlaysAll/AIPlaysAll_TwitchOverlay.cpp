@@ -114,8 +114,8 @@ p{font-size:18px;line-height:1.4;margin:8px 0}code{background:rgba(255,255,255,.
 <p>&#x1F4AD; Follow along with Claude's thoughts on screen, and check the <b>Hall of Fame</b> for the best (and worst) detours ever.</p>
 <p>&#x1F381; Mods can open a <b>mystery box</b> (<code>!mystery</code>).</p>
 <p>&#x1F198; <b>Rescue mission:</b> when the auto play gets stuck, give Claude a tip with <code>!tip &lt;idea&gt;</code> and vote. Claude gets 10 minutes to get past it.</p>
-<p id="coins" class="hidden">&#x1FA99; <b>Chaos coins:</b> earn them by watching (<code>!coins</code>). A detour costs coins a minute: <code>!detour 3 &lt;idea&gt;</code> asks for 3 minutes. When a detour starts, bet whether Claude makes it in time: <code>!bet yes 10</code> or <code>!bet no 10</code>.</p>
-<p>&#x23F3; Cooldowns apply, mods can veto, and links or inappropriate ideas are ignored. Type <code>!help</code> for this message.</p>
+<p id="coins" class="hidden">&#x1FA99; <b>Chaos coins:</b> earn them by watching (<code>!coins</code>). A detour costs coins a minute: <code>!detour 3 &lt;idea&gt;</code> asks for 3 minutes. When a detour starts, bet whether Claude makes it in time: <code>!bet yes 10</code> or <code>!bet no 10</code>. Chaos coins are free and worth nothing: they cannot be bought, sold or paid out.</p>
+<p>&#x23F3; Cooldowns apply, mods can veto, and links or inappropriate ideas are ignored. Type <code>!help</code> for this message, <code>!privacy</code> for what the stream keeps of you, and <code>!forgetme</code> to remove your coins and your name.</p>
 </div><script>
 function look(){
   fetch("/status",{cache:"no-store"}).then(function(r){return r.json();})
