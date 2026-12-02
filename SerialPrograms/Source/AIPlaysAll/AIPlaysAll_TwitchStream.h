@@ -72,6 +72,32 @@ bool set_twitch_token(const std::string& token, std::string& error);
 //  Where a user makes a token, for the interface.
 extern const char* const TWITCH_TOKEN_HELP_URL;
 
+//  "Log in with Twitch" (the device code flow: a code to approve on
+//  twitch.tv/activate, AIPlaysAll_StreamSteps.cpp) needs the Client ID of a
+//  Twitch app of the type Public. Built in once the project has one (empty
+//  until then); "Client ID" in the tab Settings comes first.
+extern const char* const TWITCH_CLIENT_ID_BUILT_IN;
+std::string twitch_client_id();
+//  Saves what the login gave: the token, and with it the refresh token, its
+//  lifetime and the Client ID it belongs to.
+//  "since": when the login was made (0: now); a renewed token keeps it.
+bool save_twitch_login(
+    const std::string& access_token, const std::string& refresh_token,
+    int64_t expires_in_seconds, const std::string& client_id, std::string& error,
+    int64_t since = 0
+);
+//  The token of "Log in with Twitch" lasts about 4 hours: this gets a new one
+//  with the refresh token when it expires within 75 minutes (the stream checks
+//  each hour), or always with "force". Blocks for at most about 12 seconds, in an event loop of its own
+//  (any thread). True: the saved token is fresh, or was pasted by hand (that
+//  one cannot be refreshed). False: "error" says why (English).
+bool refresh_twitch_token(bool force, std::string& error);
+//  The saved token came from "Log in with Twitch" (it refreshes itself).
+bool twitch_token_refreshes();
+//  What a test of the token was done with: the token, or for a token of "Log
+//  in with Twitch" the login itself (a renewed token is still the same login).
+std::string twitch_token_identity();
+
 
 //  The tabs "Debug" of the panels Twitch and OBS (AIPlaysAll_Obs.h): what
 //  happened with the connection, newest last. Any thread may add to it.
@@ -121,6 +147,7 @@ public:
     BooleanCheckBoxOption CHAT_DETOURS;
     StringOption CHANNEL;
     StringOption ACCOUNT;
+    StringOption CLIENT_ID;
     BooleanCheckBoxOption ANSWER;
     SimpleIntegerOption<uint16_t> VOTE_SECONDS;
     SimpleIntegerOption<uint16_t> DEVIATION_MINUTES;
@@ -223,7 +250,7 @@ private:
     Logger& m_logger;
     const std::string m_channel;
     const std::string m_account;
-    const std::string m_token;
+    std::string m_token;        //  (a new one after a refresh)
     const bool m_answer;
     const std::string m_game;
     const int64_t m_base_ms;
