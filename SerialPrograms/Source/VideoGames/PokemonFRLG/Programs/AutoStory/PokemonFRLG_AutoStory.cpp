@@ -252,22 +252,16 @@ AutoStory::AutoStory()
         LockMode::LOCK_WHILE_RUNNING,
         GameVersion::FIRERED
     )
+    //  One box for both: a second box for deleting the save, under this one,
+    //  was turned off in build 128 where this one was meant.
     , NEW_GAME(
-        "<b>Start a new game:</b><br>From the title screen: NEW GAME, Professor Oak's intro with the two "
-        "names below, the game options (Text Speed: Fast, Battle Scene: Off, Battle Style: Set) and the "
-        "first save in the bedroom, then the story from the very beginning (C0_01), whatever start is "
-        "chosen below. <b>The save on the cartridge is lost</b> (deleted first, see below, or saved over). "
-        "Turns itself off once the new game is saved.",
+        "<b>Start a new game (deletes the save on the cartridge):</b><br>The save on the cartridge is "
+        "<b>deleted</b> on the title screen (UP + B + SELECT, YES); <b>it cannot be brought back.</b> Then "
+        "NEW GAME, Professor Oak's intro with the two names below, the game options (Text Speed: Fast, "
+        "Battle Scene: Off, Battle Style: Set) and the first save in the bedroom, then the story from the "
+        "very beginning (C0_01), whatever start is chosen below. Turns itself off once the new game is saved.",
         LockMode::LOCK_WHILE_RUNNING,
         false
-    )
-    , DELETE_SAVE(
-        "<b>Delete the save on the cartridge first (new game):</b><br>With \"Start a new game\" on: the "
-        "save on the cartridge is <b>deleted</b> on the title screen (UP + B + SELECT, YES) before NEW GAME, "
-        "so nothing of the old game is left. <b>It cannot be brought back.</b> Off: the first save of the "
-        "new game goes over it.",
-        LockMode::LOCK_WHILE_RUNNING,
-        true
     )
     , PLAYER_NAME(
         false,
@@ -459,7 +453,6 @@ AutoStory::AutoStory()
     PA_ADD_OPTION(STARTER);
     PA_ADD_OPTION(GAME_VERSION);
     PA_ADD_OPTION(NEW_GAME);
-    PA_ADD_OPTION(DELETE_SAVE);
     PA_ADD_OPTION(PLAYER_NAME);
     PA_ADD_OPTION(RIVAL_NAME);
     PA_ADD_OPTION(CONTINUE_FROM_SAVE);
@@ -2325,6 +2318,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
 
     //  A new game: the names checked before anything, the start is C0_01.
     const bool new_game = NEW_GAME;
+    env.log(std::string("\"Start a new game (deletes the save on the cartridge)\": ") + (new_game ? "on." : "off."));
     std::string player_name;
     std::string rival_name;
     //  Where the program's save file pointed right after the last new game
@@ -3080,7 +3074,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     home_black_border_check(env.console, context);
 
     if (new_game){
-        const bool options_set = story_new_game(rt, player_name, rival_name, DELETE_SAVE);
+        const bool options_set = story_new_game(rt, player_name, rival_name, true);
         stats.resets++;
         env.update_stats();
         NEW_GAME = false;
@@ -3124,8 +3118,8 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 env.console,
                 "The save on the cartridge is not that of a new game: its POKeDEX has " +
                 std::to_string(rt.dex_count_at_load) + " species caught, and " + id + " starts before the "
-                "POKeDEX. To play the story from the very beginning, turn on \"Start a new game\" (the save "
-                "on the cartridge is deleted). To go on with this save, choose the segment and step where it "
+                "POKeDEX. To play the story from the very beginning, turn on \"Start a new game (deletes the "
+                "save on the cartridge)\" at the top of the options. To go on with this save, choose the segment and step where it "
                 "was saved."
             );
         }
