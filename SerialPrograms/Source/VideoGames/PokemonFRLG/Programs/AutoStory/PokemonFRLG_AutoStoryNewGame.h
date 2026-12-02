@@ -23,11 +23,14 @@ namespace PokemonFRLG{
 //  space . , ! ? / - '), else what is wrong with it.
 std::string story_name_problem(const std::string& name);
 
-//  Soft reset, NEW GAME, the intro with the two names, and a save in the
-//  bedroom (over the save there was). Returns whether there was a save on
-//  the cartridge before (its game options are kept; without one the game
-//  has its default options).
-bool story_new_game(StoryRuntime& rt, const std::string& player, const std::string& rival);
+//  Soft reset, NEW GAME, the intro with the two names, the game options the
+//  story needs, and a save in the bedroom. With `delete_save` the save on
+//  the cartridge is deleted first (title screen: UP + B + SELECT, YES);
+//  without it, or when that did not work, the first save goes over it.
+//  Returns whether the game options are as the story wants them: set by the
+//  program, or kept from the save there was (false: neither, the user sets
+//  them by hand).
+bool story_new_game(StoryRuntime& rt, const std::string& player, const std::string& rival, bool delete_save);
 
 
 }
