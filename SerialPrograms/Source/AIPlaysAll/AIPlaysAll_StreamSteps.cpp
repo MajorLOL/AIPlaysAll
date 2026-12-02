@@ -61,8 +61,7 @@ struct StepStatus{
 };
 
 bool obs_installed(){
-    const QString path = QString::fromStdString(obs_settings().OBS_PATH);
-    return obs().connected() || (!path.isEmpty() && QFileInfo::exists(path));
+    return obs().connected() || !find_obs().isEmpty();
 }
 
 //  OBS answered at all (with or without the right password).

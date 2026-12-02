@@ -33,6 +33,7 @@
 #include <QNetworkRequest>
 #include <QPointer>
 #include <QProcess>
+#include <QSettings>
 #include <QPushButton>
 #include <QRandomGenerator>
 #include <QScrollArea>
@@ -58,6 +59,19 @@
 #include "AIPlaysAll_TwitchOverlay.h"
 #include "AIPlaysAll_TwitchStream.h"
 #include "AIPlaysAll_Obs.h"
+
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <tlhelp32.h>
+#include <wchar.h>
+//  windows.h makes TEXT a macro; ObsOption has a TEXT of its own.
+#ifdef TEXT
+#undef TEXT
+#endif
+#endif
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -165,6 +179,14 @@ ObsOption::ObsOption()
         "C:\\Program Files\\obs-studio\\bin\\64bit\\obs64.exe",
         "C:\\Program Files\\obs-studio\\bin\\64bit\\obs64.exe"
     )
+    , IN_BACKGROUND(
+        "<b>Start OBS in the background:</b><br>The OBS logo and Start stream open OBS in the system tray "
+        "(by the clock): no window, and OBS does not draw its preview, which saves the graphics chip and the "
+        "processor. The first time, while OBS is not set up yet, OBS opens with its window. A click on the "
+        "tray icon of OBS shows it.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        true
+    )
     , ASK_BEFORE_STOP(
         "<b>Ask before the stream stops:</b><br>A click on the live button in the top bar asks first.",
         LockMode::UNLOCK_WHILE_RUNNING,
@@ -236,6 +258,7 @@ ObsOption::ObsOption()
     PA_ADD_OPTION(PORT);
     PA_ADD_OPTION(OPEN_OBS);
     PA_ADD_OPTION(OBS_PATH);
+    PA_ADD_OPTION(IN_BACKGROUND);
     PA_ADD_OPTION(ASK_BEFORE_STOP);
     PA_ADD_OPTION(PHONE_IN_OBS);
     PA_ADD_OPTION(PHONE_PORT);
@@ -273,6 +296,103 @@ void save_obs_settings(){
     }catch (...){
         global_logger_tagged().log("OBS: its settings could not be written.", COLOR_RED);
     }
+}
+
+namespace{
+
+//  The obs64.exe in the folder of an installation of OBS.
+QString obs_exe_in(const QString& folder){
+    QString dir = folder.trimmed();
+    if (dir.startsWith('"')){
+        dir = dir.mid(1);
+    }
+    if (dir.endsWith('"')){
+        dir.chop(1);
+    }
+    if (dir.isEmpty()){
+        return QString();
+    }
+    if (dir.endsWith(".exe", Qt::CaseInsensitive)){
+        return dir;
+    }
+    return QDir(dir).filePath("bin/64bit/obs64.exe");
+}
+
+}
+
+QString find_obs(){
+    const QString configured = QString::fromStdString(obs_settings().OBS_PATH).trimmed();
+    if (!configured.isEmpty() && QFileInfo::exists(configured)){
+        return configured;
+    }
+    QStringList places;
+#ifdef _WIN32
+    //  The installer of OBS writes its folder here; Uninstall has its icon
+    //  (the path of obs64.exe, sometimes with ",0").
+    for (QSettings::Format format : {QSettings::Registry64Format, QSettings::Registry32Format}){
+        QSettings obs_key("HKEY_LOCAL_MACHINE\\SOFTWARE\\OBS Studio", format);
+        places << obs_exe_in(obs_key.value("Default").toString());
+        QSettings uninstall("HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\OBS Studio", format);
+        QString icon = uninstall.value("DisplayIcon").toString();
+        const int comma = icon.lastIndexOf(',');
+        if (comma > 0 && !icon.mid(comma + 1).contains('\\')){
+            icon = icon.left(comma);
+        }
+        places << obs_exe_in(icon);
+    }
+    for (const char* variable : {"ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"}){
+        const QString root = qEnvironmentVariable(variable);
+        if (!root.isEmpty()){
+            places << QDir(root).filePath("obs-studio/bin/64bit/obs64.exe");
+            places << QDir(root).filePath("Steam/steamapps/common/OBS Studio/bin/64bit/obs64.exe");
+        }
+    }
+#endif
+    for (const QString& place : places){
+        if (place.isEmpty() || !QFileInfo::exists(place)){
+            continue;
+        }
+        const QString found = QDir::toNativeSeparators(QFileInfo(place).absoluteFilePath());
+        obs_settings().OBS_PATH.set(found.toStdString());
+        save_obs_settings();
+        global_logger_tagged().log("OBS: found at " + found.toStdString() + ".", COLOR_BLUE);
+        return found;
+    }
+    return QString();
+}
+
+bool obs_running(){
+#ifdef _WIN32
+    static int64_t looked_ms = 0;
+    static bool running = false;
+    const int64_t now = now_ms();
+    if (now - looked_ms < 1000){
+        return running;
+    }
+    looked_ms = now;
+    running = false;
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snapshot == INVALID_HANDLE_VALUE){
+        return false;
+    }
+    PROCESSENTRY32W entry;
+    entry.dwSize = sizeof(entry);
+    for (BOOL more = Process32FirstW(snapshot, &entry); more; more = Process32NextW(snapshot, &entry)){
+        if (_wcsicmp(entry.szExeFile, L"obs64.exe") == 0){
+            running = true;
+            break;
+        }
+    }
+    CloseHandle(snapshot);
+    return running;
+#else
+    return false;
+#endif
+}
+
+bool obs_is_local(){
+    const std::string host = obs_settings().HOST;
+    return host.empty() || host == "127.0.0.1" || host == "localhost" || host == "::1";
 }
 
 QString obs_password(){
@@ -954,7 +1074,9 @@ void Connection::on_message(const QJsonObject& message){
         if (m_start_when_ready_until != 0){
             const bool in_time = now_ms() < m_start_when_ready_until;
             m_start_when_ready_until = 0;
-            if (in_time){
+            const bool start = m_start_after_open;
+            m_start_after_open = false;
+            if (in_time && start){
                 start_stream();
             }
         }
@@ -1271,21 +1393,273 @@ void Connection::set_state(State state){
 }
 
 bool Connection::open_obs(){
-    const QString path = QString::fromStdString(obs_settings().OBS_PATH);
-    if (path.isEmpty() || !QFileInfo::exists(path)){
-        m_status.error = "OBS is not at the place that the panel OBS says (" + path + ").";
+    const QString path = find_obs();
+    if (path.isEmpty()){
+        m_status.error = tr_ui("OBS is not found, also not at the place that the panel OBS says (%1). Install OBS, or set where obs64.exe is in the tab Settings.")
+            .arg(QString::fromStdString(obs_settings().OBS_PATH));
         note(m_status.error, true);
         return false;
+    }
+    //  In the system tray only once OBS was set up (a password is saved, or
+    //  it answered before): the first time its window is needed.
+    QStringList arguments;
+    const bool background = obs_settings().IN_BACKGROUND &&
+        (!obs_password().isEmpty() || !m_status.obs_version.isEmpty());
+    if (background){
+        arguments << "--minimize-to-tray";
     }
     //  OBS finds its files only when it starts in its own folder.
-    if (!QProcess::startDetached(path, QStringList(), QFileInfo(path).absolutePath())){
-        m_status.error = "OBS could not be opened.";
+    if (!QProcess::startDetached(path, arguments, QFileInfo(path).absolutePath())){
+        m_status.error = tr_ui("OBS could not be opened.");
         note(m_status.error, true);
         return false;
     }
-    global_logger_tagged().log("OBS: opened " + path.toStdString() + ".", COLOR_BLUE);
-    note("Opened " + path + ".");
+    const QString how = background ? " (in the system tray)" : "";
+    global_logger_tagged().log("OBS: opened " + path.toStdString() + how.toStdString() + ".", COLOR_BLUE);
+    note("Opened " + path + how + ".");
     return true;
+}
+
+int Connection::logo_state(){
+    if (!obs_is_local()){
+        return connected() ? 1 : -1;
+    }
+    if (connected() || m_status.state == State::OPENING_OBS || obs_running()){
+        return 1;
+    }
+    return 0;
+}
+
+bool Connection::open_from_logo(){
+    m_status.error.clear();
+    if (!obs_is_local()){
+        m_status.error = tr_ui("OBS is on another computer (%1): AIPlaysAll cannot open or close it there.")
+            .arg(QString::fromStdString(obs_settings().HOST));
+        return false;
+    }
+    if (!obs_settings().CONNECT){
+        obs_settings().CONNECT = true;
+        save_obs_settings();
+    }
+    if (!open_obs()){
+        return false;
+    }
+    m_start_when_ready_until = now_ms() + OPEN_WAIT_MS;
+    m_start_after_open = false;
+    set_state(State::OPENING_OBS);
+    m_retry.start(3000);
+    return true;
+}
+
+bool Connection::close_obs(){
+    m_start_when_ready_until = 0;
+    m_start_after_open = false;
+#ifdef _WIN32
+    //  The processes of OBS.
+    std::vector<DWORD> pids;
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snapshot != INVALID_HANDLE_VALUE){
+        PROCESSENTRY32W entry;
+        entry.dwSize = sizeof(entry);
+        for (BOOL more = Process32FirstW(snapshot, &entry); more; more = Process32NextW(snapshot, &entry)){
+            if (_wcsicmp(entry.szExeFile, L"obs64.exe") == 0){
+                pids.push_back(entry.th32ProcessID);
+            }
+        }
+        CloseHandle(snapshot);
+    }
+    //  Its main window ("OBS 31.0.0 - Profile: ..."), also when it is hidden
+    //  in the system tray: WM_CLOSE is its own close button, so OBS saves
+    //  its settings and does not think it crashed (no question about the
+    //  safe mode at its next start). Never killed.
+    struct Search{
+        std::vector<DWORD>* pids;
+        std::vector<HWND> windows;
+    } search{&pids, {}};
+    EnumWindows([](HWND hwnd, LPARAM param) -> BOOL{
+        Search& s = *reinterpret_cast<Search*>(param);
+        DWORD pid = 0;
+        GetWindowThreadProcessId(hwnd, &pid);
+        if (std::find(s.pids->begin(), s.pids->end(), pid) == s.pids->end()){
+            return TRUE;
+        }
+        if (GetWindow(hwnd, GW_OWNER) != nullptr){
+            return TRUE;
+        }
+        wchar_t title[256] = {};
+        GetWindowTextW(hwnd, title, 255);
+        if (wcsncmp(title, L"OBS ", 4) == 0){
+            s.windows.push_back(hwnd);
+        }
+        return TRUE;
+    }, reinterpret_cast<LPARAM>(&search));
+    if (search.windows.empty()){
+        m_status.error = pids.empty()
+            ? tr_ui("OBS does not run.")
+            : tr_ui("The window of OBS was not found: close OBS yourself.");
+        note(m_status.error, !pids.empty());
+        return false;
+    }
+    for (HWND hwnd : search.windows){
+        PostMessageW(hwnd, WM_CLOSE, 0, 0);
+    }
+    global_logger_tagged().log("OBS: asked to close (the OBS logo).", COLOR_BLUE);
+    note("Asked OBS to close (the OBS logo).");
+    return true;
+#else
+    m_status.error = tr_ui("AIPlaysAll can close OBS only on Windows.");
+    return false;
+#endif
+}
+
+namespace{
+
+//  The Browser sources of AIPlaysAll that show text (the overlay, the chat):
+//  15 pictures a second is plenty, and closed while hidden. Each Browser
+//  source is a small Chromium of its own in OBS.
+void make_browser_light(QJsonObject& settings){
+    settings["fps_custom"] = true;
+    settings["fps"] = 15;
+    settings["shutdown"] = true;
+}
+
+}
+
+void Connection::make_lighter(std::function<void(bool ok, const QStringList& lines)> done){
+    if (!connected()){
+        done(false, {tr_ui("Not connected to OBS.")});
+        return;
+    }
+    struct Job{
+        std::function<void(bool ok, const QStringList& lines)> done;
+        QStringList lines;
+        bool ok = true;
+        int waiting = 0;
+        void end(){
+            if (--waiting == 0 && done){
+                for (const QString& line : lines){
+                    Twitch::obs_debug().add(("Make OBS lighter: " + line).toStdString(), false);
+                }
+                done(ok, lines);
+                done = nullptr;
+            }
+        }
+    };
+    std::shared_ptr<Job> job = std::make_shared<Job>();
+    job->done = std::move(done);
+    job->waiting = 3;
+
+    //  1. The output: at most 720p and 30 fps. Encoding fewer and smaller
+    //  pictures is what saves the most; Twitch shows 720p30 well.
+    const bool busy = m_status.state == State::LIVE || m_status.state == State::STARTING ||
+        m_status.state == State::RECONNECTING || m_status.state == State::STOPPING || m_status.recording;
+    ask("GetVideoSettings", QJsonObject(), [this, job, busy](bool ok, const QString& comment, const QJsonObject& data){
+        if (!ok){
+            job->lines << tr_ui("OBS did not give its video settings: %1").arg(comment);
+            job->ok = false;
+            job->end();
+            return;
+        }
+        const int base_w = data.value("baseWidth").toInt();
+        const int base_h = data.value("baseHeight").toInt();
+        const int out_w = data.value("outputWidth").toInt();
+        const int out_h = data.value("outputHeight").toInt();
+        const int num = data.value("fpsNumerator").toInt();
+        const int den = (std::max)(1, data.value("fpsDenominator").toInt());
+        const double fps = (double)num / den;
+        const bool too_big = out_h > 720 && base_w > 0 && base_h > 0;
+        const bool too_fast = fps > 30.5;
+        if (!too_big && !too_fast){
+            job->lines << tr_ui("The output of OBS is %1x%2 at %3 fps already: light enough.")
+                .arg(out_w).arg(out_h).arg(QString::number(fps, 'g', 4));
+            job->end();
+            return;
+        }
+        if (busy){
+            job->lines << tr_ui("The output of OBS is %1x%2 at %3 fps; OBS changes it only while it does not stream or record. Try again after the stream.")
+                .arg(out_w).arg(out_h).arg(QString::number(fps, 'g', 4));
+            job->end();
+            return;
+        }
+        QJsonObject set;
+        int new_w = out_w;
+        int new_h = out_h;
+        if (too_big){
+            //  720 high, as wide as the canvas allows (even numbers).
+            new_h = 720;
+            new_w = (int)std::lround((double)base_w * 720 / base_h / 2) * 2;
+            set["outputWidth"] = new_w;
+            set["outputHeight"] = new_h;
+        }
+        int new_num = num;
+        int new_den = den;
+        if (too_fast){
+            new_num = 30;
+            new_den = 1;
+            set["fpsNumerator"] = new_num;
+            set["fpsDenominator"] = new_den;
+        }
+        ask("SetVideoSettings", set, [job, out_w, out_h, fps, new_w, new_h, new_num, new_den](bool set_ok, const QString& why, const QJsonObject&){
+            if (set_ok){
+                job->lines << tr_ui("The output of OBS: %1x%2 at %3 fps, was %4x%5 at %6 fps.")
+                    .arg(new_w).arg(new_h).arg(QString::number((double)new_num / new_den, 'g', 4))
+                    .arg(out_w).arg(out_h).arg(QString::number(fps, 'g', 4));
+            }else{
+                job->lines << tr_ui("OBS did not change its output: %1").arg(why);
+                job->ok = false;
+            }
+            job->end();
+        });
+    });
+
+    //  2. The Browser sources of AIPlaysAll with text.
+    std::shared_ptr<int> light = std::make_shared<int>(0);
+    std::shared_ptr<int> left = std::make_shared<int>(2);
+    for (const char* name : {OVERLAY_SOURCE, CHAT_SOURCE}){
+        QJsonObject settings;
+        make_browser_light(settings);
+        QJsonObject set;
+        set["inputName"] = name;
+        set["inputSettings"] = settings;
+        set["overlay"] = true;
+        ask("SetInputSettings", set, [job, light, left](bool ok, const QString&, const QJsonObject&){
+            if (ok){
+                ++*light;
+            }
+            if (--*left == 0){
+                if (*light > 0){
+                    job->lines << tr_ui("The overlay and the chat of AIPlaysAll in OBS: 15 fps, and closed while hidden.");
+                }
+                job->end();
+            }
+        });
+    }
+
+    //  3. The encoder: the processor (x264) or the graphics chip.
+    QJsonObject mode;
+    mode["parameterCategory"] = "Output";
+    mode["parameterName"] = "Mode";
+    ask("GetProfileParameter", mode, [this, job](bool ok, const QString&, const QJsonObject& data){
+        const bool advanced = ok && data.value("parameterValue").toString().compare("Advanced", Qt::CaseInsensitive) == 0;
+        QJsonObject encoder;
+        encoder["parameterCategory"] = advanced ? "AdvOut" : "SimpleOutput";
+        encoder["parameterName"] = advanced ? "Encoder" : "StreamEncoder";
+        ask("GetProfileParameter", encoder, [job](bool ok2, const QString&, const QJsonObject& data2){
+            QString value = data2.value("parameterValue").toString();
+            if (value.isEmpty()){
+                value = data2.value("defaultParameterValue").toString();
+            }
+            if (!ok2 || value.isEmpty()){
+                job->lines << tr_ui("Which encoder OBS uses is not known. In OBS: Settings > Output > Video Encoder: a hardware encoder (QuickSync, NVENC or AMD) takes the work off the processor.");
+            }else if (value.contains("x264", Qt::CaseInsensitive)){
+                job->lines << tr_ui("OBS encodes with the processor (x264): that is the heaviest part. In OBS: Settings > Output > Video Encoder: pick Hardware (QuickSync on an Intel processor, NVENC on NVIDIA, AMD on Radeon).");
+                job->ok = false;
+            }else{
+                job->lines << tr_ui("OBS encodes with the graphics chip (%1): light for the processor.").arg(value);
+            }
+            job->end();
+        });
+    });
 }
 
 bool Connection::start_stream(){
@@ -1333,6 +1707,7 @@ bool Connection::start_stream(){
         return false;
     }
     m_start_when_ready_until = now_ms() + OPEN_WAIT_MS;
+    m_start_after_open = true;
     set_state(State::OPENING_OBS);
     m_retry.start(3000);
     return true;
@@ -1359,6 +1734,7 @@ void Connection::add_browser_source(const QString& url, int width, int height, s
     settings["url"] = url;
     settings["width"] = width;
     settings["height"] = height;
+    make_browser_light(settings);
     const QString scene_id = request("GetCurrentProgramScene");
     m_waiting[scene_id] = [this, settings, done](bool ok, const QString& comment, const QJsonObject& data){
         if (!ok){
@@ -2155,6 +2531,7 @@ void Connection::prepare_overlay(const std::shared_ptr<PrepareJob>& job){
     settings["url"] = overlay_url();
     settings["width"] = 600;
     settings["height"] = 300;
+    make_browser_light(settings);
     browser_source(job, OVERLAY_SOURCE, settings, job->layout.overlay, [this, job](bool ok, const QString& why){
         if (!prepare_alive(job)){
             return;
@@ -2178,6 +2555,7 @@ void Connection::prepare_chat(const std::shared_ptr<PrepareJob>& job){
     settings["url"] = chat_url(channel);
     settings["width"] = job->layout.chat.width();
     settings["height"] = job->layout.chat.height();
+    make_browser_light(settings);
     browser_source(job, CHAT_SOURCE, settings, job->layout.chat, [this, job, channel](bool ok, const QString& why){
         if (!prepare_alive(job)){
             return;
@@ -3733,6 +4111,43 @@ QWidget* make_obs_panel(QWidget* parent){
             }
         });
         watch->start();
+    });
+
+    //  Lighter on the computer.
+    section(page, layout, "Lighter on the computer");
+    layout->addWidget(label(page, "ppCardText",
+        "OBS costs the most when it encodes with the processor, at a large size or more than 30 pictures a second. "
+        "Make OBS lighter sets the output to at most 720p and 30 fps (not while live), the overlay and the chat of "
+        "AIPlaysAll to 15 fps, and says which encoder OBS uses. The OBS logo in the top bar opens and closes OBS, so "
+        "it runs only when you stream; with Start OBS in the background (Settings below) it has no window."
+    ));
+    QHBoxLayout* lighter_row = new QHBoxLayout();
+    lighter_row->setSpacing(8);
+    QPushButton* lighter = button(page, "ppSecondary", "Make OBS lighter");
+    lighter_row->addWidget(lighter);
+    lighter_row->addStretch(1);
+    layout->addLayout(lighter_row);
+    QLabel* lighter_result = label(page, "ppAssistantSmall", QString());
+    lighter_result->setVisible(false);
+    lighter_result->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    layout->addWidget(lighter_result);
+    QPointer<QLabel> lighter_result_ptr(lighter_result);
+    QObject::connect(lighter, &QPushButton::clicked, page, [lighter_result_ptr](bool){
+        if (lighter_result_ptr){
+            lighter_result_ptr->setText(tr_ui("Asking OBS..."));
+            lighter_result_ptr->setVisible(true);
+        }
+        obs().make_lighter([lighter_result_ptr](bool, const QStringList& lines){
+            if (!lighter_result_ptr){
+                return;
+            }
+            QStringList shown;
+            for (const QString& line : lines){
+                shown << QString(QChar(0x2022)) + " " + line;
+            }
+            lighter_result_ptr->setText(shown.join("\n"));
+            lighter_result_ptr->setVisible(true);
+        });
     });
 
     //  Everything in one click.
