@@ -41,7 +41,7 @@ The tab **Steps** of each panel walks you through the same, and checks each step
    **Start the chat test** on the same tab reads your real chat for 10 minutes, the way a program does (`!help`, `!detour`, votes, the overlay, coins), without a console: a winning detour only runs its clock (at most 1 minute) and nothing is pressed. Use it before the first real stream.
 3. **The overlay.** In the OBS panel, **Add the overlay to OBS** puts a Browser source "AIPlaysAll overlay" in the scene that is shown (600 x 300, transparent). **Copy the address** gives its address (`http://127.0.0.1:8765/overlay`) for a source by hand, and **Show a sample for 2 minutes** shows it without a stream. Other pages on the same port: `/hall` (the hall of fame of the detours) and `/info` (how it works, for viewers).
 4. **The scene.** See [Prepare everything](#prepare-everything) below: one click makes the scene with the game, the overlay and the chat.
-5. **The game.** A program with an auto play uses the stream when its option *Twitch stream: the chat may deviate (experimental)* is turned on (for now the AutoStory of FireRed and LeafGreen).
+5. **The game.** Turn on *Let the chat deviate (experimental)* in the Twitch panel, tab Settings. A program with an auto play (for now the AutoStory of FireRed and LeafGreen) then reads the chat while it runs; the program's own page has no Twitch option any more.
 
 ## Prepare everything
 
@@ -72,7 +72,7 @@ A phone on the Raspberry Pi has no capture card. AIPlaysAll passes the pictures 
 
 ## Every stream
 
-1. Start AIPlaysAll, then the program with its Twitch stream option on.
+1. Start AIPlaysAll, turn on *Let the chat deviate* in the Twitch panel, then start the program.
 2. Press **Start stream** in the top bar (it opens OBS when needed).
 3. Type `!help` in your chat to see that the answer comes. A vote also counts when it is sent with Twitch's *Reply*.
 4. Viewers propose a detour with `!detour <idea>` and vote with `!1`, `!2`, `!3`; Claude Plays carries out the winner for at most 10 minutes, then the auto play goes on. Moderators can refuse a proposal with `!no` (or `!veto`). With chaos coins: `!coins`, `!detour 3 <idea>` (asks for 3 minutes) and `!bet yes 10` / `!bet no 10`.

@@ -115,8 +115,6 @@ private:
     StaticTextOption COLLECTION_SUMMARY;
     StoryCollectionTable COLLECTION;
     SimpleIntegerOption<uint16_t> MEMORY_TEST_MINUTES;
-    //  A Twitch stream in which the chat may deviate (AIPlaysAll).
-    AIPlaysAll::Twitch::TwitchStreamSwitch TWITCH;
     GoHomeWhenDoneOption GO_HOME_WHEN_DONE;
 
     EventNotificationOption NOTIFICATION_STATUS_UPDATE;

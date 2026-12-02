@@ -484,7 +484,6 @@ AutoStory::AutoStory()
     PA_ADD_STATIC(COLLECTION_SUMMARY);
     PA_ADD_OPTION(COLLECTION);
     PA_ADD_OPTION(MEMORY_TEST_MINUTES);
-    PA_ADD_OPTION(TWITCH);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
     PA_ADD_OPTION(NOTIFICATIONS);
 
@@ -3209,12 +3208,12 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         rt.trip_wins = rt.trip_wins_at_save;
     };
 
-    //  A Twitch stream in which the chat may deviate (AIPlaysAll_TwitchStream.h):
-    //  the chat is read on a thread of its own while the program runs. A
+    //  A Twitch stream in which the chat may deviate (AIPlaysAll_TwitchStream.h),
+    //  turned on in the panel Twitch of the top bar: the chat is read on a thread of its own while the program runs. A
     //  winner of the chat's vote is played at the end of a segment that was
     //  saved, and the program then goes back to that save.
     std::unique_ptr<AIPlaysAll::Twitch::Stream> twitch;
-    if (TWITCH.enabled()){
+    if (AIPlaysAll::Twitch::global_twitch_settings().CHAT_DETOURS){
         twitch = std::make_unique<AIPlaysAll::Twitch::Stream>(
             env.logger(), AIPlaysAll::Twitch::global_twitch_settings(),
             std::string(GAME_VERSION == GameVersion::LEAFGREEN ? "Pokemon LeafGreen" : "Pokemon FireRed") + ": AutoStory"

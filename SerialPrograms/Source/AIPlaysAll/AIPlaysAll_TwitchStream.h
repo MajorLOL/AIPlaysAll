@@ -115,6 +115,9 @@ public:
     int64_t deviation_ms() const;
 
     StaticTextOption TEXT;
+    //  On: a program with an auto play reads the chat and lets it deviate.
+    //  (Until 2 December 2026 this was an option of the program itself.)
+    BooleanCheckBoxOption CHAT_DETOURS;
     StringOption CHANNEL;
     StringOption ACCOUNT;
     BooleanCheckBoxOption ANSWER;
@@ -138,18 +141,6 @@ public:
 TwitchStreamOption& global_twitch_settings();
 //  Writes it to its file.
 void save_global_twitch_settings();
-
-
-//  What a program with an auto play shows: on or off, and where the settings
-//  are. (Before 30 November 2026 the settings were in the program itself: the
-//  first time, they are taken from there into global_twitch_settings().)
-class TwitchStreamSwitch : public GroupOption{
-public:
-    TwitchStreamSwitch();
-    virtual void load_json(const JsonValue& json) override;
-
-    StaticTextOption TEXT;
-};
 
 
 //  The connection and the vote, while a program runs.
