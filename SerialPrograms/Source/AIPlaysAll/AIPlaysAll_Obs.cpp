@@ -2342,6 +2342,23 @@ int& twitch_result(){
     static int result = -1;
     return result;
 }
+//  What each test was done with (a hash of the password or the token): an
+//  outcome only counts while the same one is saved. (A test that passed as a
+//  guest says nothing about a token saved after it.)
+QByteArray& obs_tested_with(){
+    static QByteArray hash;
+    return hash;
+}
+QByteArray& twitch_tested_with(){
+    static QByteArray hash;
+    return hash;
+}
+QByteArray secret_hash(const QString& secret){
+    return QCryptographicHash::hash(secret.toUtf8(), QCryptographicHash::Sha256);
+}
+QByteArray current_twitch_hash(){
+    return secret_hash(QString::fromStdString(Twitch::twitch_token()).trimmed());
+}
 QString& last_service(){
     static QString service;
     return service;
@@ -3379,8 +3396,10 @@ QWidget* with_tabs(
 void run_obs_test(std::function<void(bool ok)> done){
     //  (What the tab Settings has now, also when it was not put away yet.)
     save_obs_settings();
-    (new ObsTest([done](bool passed){
+    const QByteArray tested = secret_hash(obs_password());
+    (new ObsTest([done, tested](bool passed){
         obs_result() = passed ? 1 : 0;
+        obs_tested_with() = tested;
         if (done){
             done(passed);
         }
@@ -3388,18 +3407,20 @@ void run_obs_test(std::function<void(bool ok)> done){
 }
 void run_twitch_test(std::function<void(bool ok)> done){
     Twitch::save_global_twitch_settings();
-    (new TwitchTest([done](bool passed){
+    const QByteArray tested = current_twitch_hash();
+    (new TwitchTest([done, tested](bool passed){
         twitch_result() = passed ? 1 : 0;
+        twitch_tested_with() = tested;
         if (done){
             done(passed);
         }
     }))->start();
 }
 int last_obs_test(){
-    return obs_result();
+    return obs_tested_with() == secret_hash(obs_password()) ? obs_result() : -1;
 }
 int last_twitch_test(){
-    return twitch_result();
+    return twitch_tested_with() == current_twitch_hash() ? twitch_result() : -1;
 }
 QString last_obs_service(){
     return last_service();
@@ -3459,6 +3480,17 @@ void add_twitch_token_box(QWidget* parent, QVBoxLayout* layout){
     box.saved_text = "A token is saved, encrypted for your Windows account.";
     box.none_text = "No token is saved: the chat is only read.";
     box.passed_text = "Tested: Twitch's chat works with this token.";
+    box.live = [](bool& problem){
+        switch (last_twitch_test()){
+        case 1:
+            return tr_ui("Tested: Twitch's chat works with this token.");
+        case 0:
+            problem = true;
+            return tr_ui("The test failed with this token: Twitch does not accept it. Make sure you pasted the token itself (not the Client ID or the Client Secret), and press Change.");
+        default:
+            return tr_ui("Not tested yet: press Test.");
+        }
+    };
     secret_box(parent, layout, std::move(box));
 }
 
@@ -3836,18 +3868,6 @@ QWidget* make_twitch_panel(QWidget* parent){
     channel_link->setOpenExternalLinks(true);
     layout->addWidget(channel_link);
 
-    //  The token.
-    section(page, layout, "The token of the account that answers");
-    layout->addWidget(label(page, "ppCardText",
-        "The chat is read without a token too; to answer in the chat, the program needs a token of the account "
-        "that answers, with the scopes chat:read and chat:edit. It is kept like the keys of the panel Claude, "
-        "never in the settings or the log."
-    ));
-    add_twitch_token_box(page, layout);
-    QLabel* help = label(page, "ppAssistantLink", QString(), true);
-    help->setOpenExternalLinks(true);
-    layout->addWidget(help);
-
     //  The settings.
     section(page, layout, "Settings");
     ConfigWidget* options = ConfigWidget::make_from_option(Twitch::global_twitch_settings(), page);
@@ -3858,7 +3878,7 @@ QWidget* make_twitch_panel(QWidget* parent){
         Twitch::save_global_twitch_settings();
     });
 
-    const auto refresh = [state, channel_link, help]{
+    const auto refresh = [state, channel_link]{
         const QString channel = QString::fromStdString((std::string)Twitch::global_twitch_settings().CHANNEL).trimmed().toLower();
         state->setText(channel.isEmpty() ? tr_ui("No channel set yet") : tr_ui("Channel: %1").arg(channel));
         channel_link->setVisible(!channel.isEmpty());
@@ -3871,7 +3891,6 @@ QWidget* make_twitch_panel(QWidget* parent){
                 channel_link->setText(text);
             }
         }
-        help->setText("<a href=\"" + QString::fromLatin1(Twitch::TWITCH_TOKEN_HELP_URL) + "\">" + tr_ui("How to get a Twitch token").toHtmlEscaped() + "</a>");
     };
     refresh();
     QTimer* timer = new QTimer(page);

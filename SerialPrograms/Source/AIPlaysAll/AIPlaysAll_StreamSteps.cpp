@@ -153,9 +153,21 @@ std::vector<StepStatus> twitch_steps(){
         out[0].state = StepState::DONE;
     }
 
-    //  2. The token (optional: without one the chat is only read).
+    //  2. The token (optional: without one the chat is only read). Green only
+    //  once a test with this token passed: a saved token can be a wrong one.
     if (!Twitch::twitch_token().empty()){
-        out[1].state = StepState::DONE;
+        switch (last_twitch_test()){
+        case 1:
+            out[1].state = StepState::DONE;
+            break;
+        case 0:
+            out[1].state = StepState::PROBLEM;
+            out[1].note = tr_ui("Twitch does not accept this token. Make sure you pasted the token itself (not the Client ID or the Client Secret), and save it again.");
+            break;
+        default:
+            out[1].note = tr_ui("A token is saved: the test checks it.");
+            break;
+        }
     }else{
         out[1].note = tr_ui("Without a token the chat is only read, and AIPlaysAll says nothing in it.");
     }
@@ -408,6 +420,7 @@ bool obs_steps_done(){
 
 bool twitch_steps_done(){
     return !QString::fromStdString((std::string)Twitch::global_twitch_settings().CHANNEL).trimmed().isEmpty() &&
+        last_twitch_test() != 0 &&
         (!Twitch::twitch_token().empty() || last_twitch_test() == 1);
 }
 
@@ -486,6 +499,12 @@ QWidget* make_twitch_steps(QWidget* parent, std::function<void(PanelTab)> show_t
     );
     QWidget* page = static_cast<QScrollArea*>(root)->widget();
     std::vector<StepCard> cards;
+
+    //  A token that was saved but not tested since the program started (or
+    //  since it changed) is tested now, so that steps 2 and 3 say whether it works.
+    if (!Twitch::twitch_token().empty() && last_twitch_test() == -1){
+        run_twitch_test(nullptr);
+    }
 
     cards.emplace_back(page, layout, 1, "Fill in your Twitch channel",
         "The name of your channel, as in twitch.tv/<i>name</i>. AIPlaysAll reads its chat while a program with a "
