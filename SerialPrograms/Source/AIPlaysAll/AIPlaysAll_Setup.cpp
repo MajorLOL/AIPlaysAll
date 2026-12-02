@@ -10569,12 +10569,6 @@ private:
             QString token;
             try{
                 token = fetch(host, user, password, error);
-                //  A card of before December 2026 made the user "claudegg": tried as well when the default is
-                //  left as it is and does not work.
-                if (token.isEmpty() && user == "aiplaysall"){
-                    QString old_error;
-                    token = fetch(host, "claudegg", password, old_error);
-                }
             }catch (...){
                 error = "The token could not be read from the Pi.";
             }

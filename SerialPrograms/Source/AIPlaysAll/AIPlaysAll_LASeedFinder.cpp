@@ -542,7 +542,7 @@ class SeedFinder_Descriptor : public ComputerProgramDescriptor{
 public:
     SeedFinder_Descriptor()
         : ComputerProgramDescriptor(
-            "ClaudeGG:LASeedFinder",
+            "AIPlaysAll:LASeedFinder",
             Pokemon::STRING_POKEMON + " LA", "Seed Finder",
             "",
             "Finds the seed and the shiny rolls of a wild " + Pokemon::STRING_POKEMON + " from its EC, PID and "

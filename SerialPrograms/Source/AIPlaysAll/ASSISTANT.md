@@ -43,7 +43,7 @@ With every message goes one line that says which program is open and whether it 
 
 1. Say what to build or fix. Claude reads the code around it and makes the change with `edit_file` or `write_file`. At this point the change exists only in the conversation: nothing is written anywhere.
 2. Claude asks to commit: a card "Commit to claude/..." with **Commit**, **View changes** and **Not now**. "View changes" shows every line that goes out and comes in.
-3. **Commit** puts the change on the branch `claude/<topic>` of the repository, made from the newest base branch (`main`). The card that follows has **Open pull request**: it opens GitHub's page for a new pull request in your browser. Check that it says `base: claudegg` of this repository, and create it there.
+3. **Commit** puts the change on the branch `claude/<topic>` of the repository, made from the newest base branch (`main`). The card that follows has **Open pull request**: it opens GitHub's page for a new pull request in your browser. Check that it says `base: main` of this repository, and create it there.
 4. The pull request is built and tested like every build (about 7 minutes with a warm cache, longer for a change in a file that many others include). Ask Claude whether it passed: it reads the result and, if the build failed, the compiler's errors, and fixes them with a further commit on the same branch.
 5. Merge the pull request on GitHub. The push to `main` makes and publishes the next build.
 

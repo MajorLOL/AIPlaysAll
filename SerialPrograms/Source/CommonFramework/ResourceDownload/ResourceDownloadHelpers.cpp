@@ -64,8 +64,7 @@ std::vector<DownloadedResourceMetadata> deserialize_resource_list_json(const Jso
             size_t decompressed_bytes = (size_t)whole_number_throw(resource_obj, "DecompressedBytes");
             std::string url = resource_obj.get_string_throw("URL");
             std::string sha256 = resource_obj.get_string_throw("SHA256");
-            //  "ClaudeGG" is the name of the flag in lists from before the rename.
-            bool self_hosted = resource_obj.get_boolean_default("AIPlaysAll", resource_obj.get_boolean_default("ClaudeGG", false));
+            bool self_hosted = resource_obj.get_boolean_default("AIPlaysAll", false);
 
             DownloadedResourceMetadata resource = {
                 resource_name,

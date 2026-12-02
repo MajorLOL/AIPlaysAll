@@ -527,6 +527,14 @@ CheckResult check_phone(const CheckupInputs& inputs){
             }
         }
     }
+    //  Before 0.5.0 the agent had another name (service, folders): an update
+    //  would put a second agent next to it. Such a Pi gets a new SD card.
+    if (older_version(version, "0.5.0")){
+        return result("phone", "Raspberry Pi and phone", CheckState::WARNING,
+            joined(detail, say("This agent is older than 0.5.0 and cannot update itself to the newest one.")),
+            say("Set the Pi up again: Setup, Raspberry Pi, prepare a new SD card.")
+        );
+    }
     if (older_version(version, NEWEST_AGENT)){
         //  An agent that can update itself (0.4.0 and newer) is updated now:
         //  no login on the Pi. It restarts on its own in a few minutes.

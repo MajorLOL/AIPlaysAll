@@ -1247,9 +1247,7 @@ private:
         m_waited++;
         for (const QString& root : find_boot_partitions()){
             QFile user(QDir(root).filePath("user-data"));
-            //  "claudegg/firstboot.sh": a card that AIPlaysAll prepared before December 2026.
-            const QByteArray written = user.open(QIODevice::ReadOnly) ? user.readAll() : QByteArray();
-            const bool ours = written.contains(MARK) || written.contains("claudegg/firstboot.sh");
+            const bool ours = user.open(QIODevice::ReadOnly) && user.readAll().contains(MARK);
             if (!ours){
                 m_timer.stop();
                 finish(root);

@@ -74,15 +74,6 @@ const char* const CAPTURE_SOURCE = "AIPlaysAll capture card";
 //  The capture card through AIPlaysAll (a Browser source of AIPlaysAll_CardFeed).
 const char* const GAME_SOURCE = "AIPlaysAll game";
 const char* const CHAT_SOURCE = "AIPlaysAll chat";
-//  The names of these sources before 30 November 2026, when the program was
-//  Claude GG: renamed in OBS when it connects, so that they keep their place
-//  and settings in the scenes and are not made a second time.
-const char* const RENAMED_SOURCES[][2] = {
-    {"Claude GG overlay", OVERLAY_SOURCE},
-    {"Claude GG phone", PHONE_SOURCE},
-    {"Claude GG capture card", CAPTURE_SOURCE},
-    {"Claude GG chat", CHAT_SOURCE},
-};
 //  How long "Prepare everything" may take, at most.
 const int PREPARE_WAIT_MS = 30 * 1000;
 //  How long Start stream waits for an OBS that it opened.
@@ -463,13 +454,13 @@ QSize canvas_of(bool got, const QJsonObject& video){
 }
 
 //  A Window or Game Capture of the program's own window ("window" is
-//  "title:class:file" in OBS on Windows), by its name now or an old one.
+//  "title:class:file" in OBS on Windows), or of Pokemon Automation's.
 bool is_own_window_capture(const QString& kind, const QJsonObject& settings){
     if (kind != "window_capture" && kind != "game_capture"){
         return false;
     }
     const QString window = settings.value("window").toString().toLower();
-    return window.endsWith(":aiplaysall.exe") || window.endsWith(":claudegg.exe") || window.endsWith(":serialprograms.exe");
+    return window.endsWith(":aiplaysall.exe") || window.endsWith(":serialprograms.exe");
 }
 }
 
@@ -541,11 +532,11 @@ int run_obs_self_check(QString& log){
         debug.clear();
         check(debug.lines().empty() && debug.version() != version, "the tab Debug is cleared");
     }
-    check(is_own_window_capture("window_capture", QJsonObject{{"window", "Claude GG [Profile: x]:Qt6110QWindowIcon:ClaudeGG.exe"}}) &&
+    check(is_own_window_capture("window_capture", QJsonObject{{"window", "SerialPrograms [Profile: x]:Qt6110QWindowIcon:SerialPrograms.exe"}}) &&
         is_own_window_capture("game_capture", QJsonObject{{"window", "AIPlaysAll:Qt6110QWindowIcon:AIPlaysAll.exe"}}) &&
         !is_own_window_capture("window_capture", QJsonObject{{"window", "OBS:Qt6QWindowIcon:obs64.exe"}}) &&
-        !is_own_window_capture("browser_source", QJsonObject{{"window", "x:y:ClaudeGG.exe"}}),
-        "a Window Capture of the program (also of its old names) is found, and nothing else");
+        !is_own_window_capture("browser_source", QJsonObject{{"window", "x:y:AIPlaysAll.exe"}}),
+        "a Window Capture of the program (also of SerialPrograms) is found, and nothing else");
     check(canvas_of(true, QJsonObject{{"baseWidth", 1280}, {"baseHeight", 720}}) == QSize(1280, 720) && canvas_of(false, QJsonObject()) == QSize(1920, 1080),
         "the canvas of OBS for the phone");
     //  The picture of the phone for OBS.
@@ -837,37 +828,6 @@ void Connection::on_message(const QJsonObject& message){
                 note("OBS " + m_status.obs_version + ", obs-websocket " + data.value("obsWebSocketVersion").toString() + ".");
             }
         };
-        //  A source with its old name gets the new one. OBS answers with an
-        //  error when there is none of that name (or one of the new name
-        //  already): then nothing changes, and that is fine.
-        //  The scene of Prepare everything was "Claude GG" by default.
-        {
-            const QString scene = QString::fromStdString(std::string(obs_settings().SCENE_NAME)).trimmed();
-            if (scene == "Claude GG"){
-                obs_settings().SCENE_NAME.set("AIPlaysAll");
-                save_obs_settings();
-            }
-            if (scene.isEmpty() || scene == "Claude GG" || scene == "AIPlaysAll"){
-                QJsonObject rename;
-                rename["sceneName"] = "Claude GG";
-                rename["newSceneName"] = "AIPlaysAll";
-                ask("SetSceneName", rename, [](bool ok, const QString&, const QJsonObject&){
-                    if (ok){
-                        global_logger_tagged().log("OBS: the scene \"Claude GG\" is \"AIPlaysAll\" now.", COLOR_BLUE);
-                    }
-                });
-            }
-        }
-        for (const auto& names : RENAMED_SOURCES){
-            QJsonObject rename;
-            rename["inputName"] = names[0];
-            rename["newInputName"] = names[1];
-            ask("SetInputName", rename, [old_name = QString(names[0])](bool ok, const QString&, const QJsonObject&){
-                if (ok){
-                    global_logger_tagged().log("OBS: the source \"" + old_name.toStdString() + "\" has the new name of the program now.", COLOR_BLUE);
-                }
-            });
-        }
         poll();
         m_poll.start();
         //  Start stream was pressed while OBS was closed.

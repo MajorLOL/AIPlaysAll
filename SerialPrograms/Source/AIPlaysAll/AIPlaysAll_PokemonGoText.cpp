@@ -187,8 +187,7 @@ QString one_line(const QString& raw){
 
 
 QString Reader::find_program(){
-    //  CLAUDEGG_TESSERACT: the name of the setting before the rename.
-    const QString given = qEnvironmentVariable("AIPLAYSALL_TESSERACT", qEnvironmentVariable("CLAUDEGG_TESSERACT"));
+    const QString given = qEnvironmentVariable("AIPLAYSALL_TESSERACT");
     if (!given.isEmpty() && QFile::exists(given)){
         return given;
     }

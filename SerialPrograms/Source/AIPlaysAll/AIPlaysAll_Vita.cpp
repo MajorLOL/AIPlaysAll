@@ -604,7 +604,7 @@ class ConnectProgram_Descriptor : public ComputerProgramDescriptor{
 public:
     ConnectProgram_Descriptor()
         : ComputerProgramDescriptor(
-            "ClaudeGG:VitaConnect",
+            "AIPlaysAll:VitaConnect",
             VITA_LIST_NAME, "Connect the Vita",
             "",
             "Checks that the program reaches vita-agent-bridge on the Vita, and saves a picture of its screen.",
@@ -699,7 +699,7 @@ class PlayProgram_Descriptor : public ComputerProgramDescriptor{
 public:
     PlayProgram_Descriptor()
         : ComputerProgramDescriptor(
-            "ClaudeGG:VitaClaudePlays",
+            "AIPlaysAll:VitaClaudePlays",
             VITA_LIST_NAME, "Claude Plays",
             "",
             "Claude plays the game on the Vita toward a goal you give it: it looks at the Vita's screen and works "

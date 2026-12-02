@@ -803,14 +803,6 @@ int main(int argc, char **argv)
 
     const char *home = getenv("HOME");
     snprintf(console_path, sizeof(console_path), "%s/.config/aiplaysall-wiiu/console.bin", home ? home : ".");
-    {
-        /* Paired before December 2026 (claudegg-wiiu-bridge): keep using that file. */
-        char old_path[sizeof(console_path)];
-        snprintf(old_path, sizeof(old_path), "%s/.config/claudegg-wiiu/console.bin", home ? home : ".");
-        if (access(console_path, F_OK) != 0 && access(old_path, F_OK) == 0) {
-            snprintf(console_path, sizeof(console_path), "%s", old_path);
-        }
-    }
 
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];

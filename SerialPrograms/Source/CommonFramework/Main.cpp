@@ -362,12 +362,12 @@ int run_program(int argc, char *argv[]){
     }
 
     //  Read program settings from json file: AIPlaysAll-Settings.json (named
-    //  after the program; ClaudeGG-Settings.json or SerialPrograms-Settings.json
-    //  before, whose settings are taken over at the first start under the new name).
+    //  after the program; the settings of SerialPrograms-Settings.json are taken
+    //  over at the first start).
     if (!settings_taken_over_from().empty()){
         logger.log(
             "Settings: taken over from " + settings_taken_over_from() +
-            " (the file of an older build, when the program had another name). The old file is still there.",
+            " (the file of Pokemon Automation's program). The old file is still there.",
             COLOR_BLUE
         );
     }

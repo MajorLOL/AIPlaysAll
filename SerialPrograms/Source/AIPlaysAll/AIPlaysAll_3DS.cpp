@@ -669,7 +669,7 @@ class ConnectProgram_Descriptor : public ComputerProgramDescriptor{
 public:
     ConnectProgram_Descriptor()
         : ComputerProgramDescriptor(
-            "ClaudeGG:3DSConnect",
+            "AIPlaysAll:3DSConnect",
             LIST_NAME, "Connect the 3DS",
             "",
             "Starts the picture of NTR-HR, saves a picture of both screens, and can press a button as a test.",
@@ -767,7 +767,7 @@ class PlayProgram_Descriptor : public ComputerProgramDescriptor{
 public:
     PlayProgram_Descriptor()
         : ComputerProgramDescriptor(
-            "ClaudeGG:3DSClaudePlays",
+            "AIPlaysAll:3DSClaudePlays",
             LIST_NAME, "Claude Plays",
             "",
             "Claude plays the game on the 3DS toward a goal you give it: it looks at both screens and works the "
@@ -1032,7 +1032,7 @@ class UsumShinyReset_Descriptor : public ComputerProgramDescriptor{
 public:
     UsumShinyReset_Descriptor()
         : ComputerProgramDescriptor(
-            "ClaudeGG:USUMShinyReset",
+            "AIPlaysAll:USUMShinyReset",
             USUM_LIST_NAME, "Shiny Hunt - Soft Reset",
             "",
             "Soft-reset a Pokémon that stands in the world (a legendary, an Ultra Beast, a gift) until it is shiny, "
@@ -1213,7 +1213,7 @@ class UsumWonderTrade_Descriptor : public ComputerProgramDescriptor{
 public:
     UsumWonderTrade_Descriptor()
         : ComputerProgramDescriptor(
-            "ClaudeGG:USUMWonderTrade",
+            "AIPlaysAll:USUMWonderTrade",
             USUM_LIST_NAME, "Give away by Wonder Trade",
             "",
             "Give the Pokémon of a box away one after the other by Wonder Trade in the Festival Plaza.",

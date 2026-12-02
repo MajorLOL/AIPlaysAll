@@ -1550,24 +1550,6 @@ class Bot:
         self.test.update(ok=ok, result=text, end=time.time())
 
 
-OLD_TOKEN_FILE = os.path.expanduser("~/.claudegg-agent/token")
-
-
-def take_over_old_token(path, old=OLD_TOKEN_FILE):
-    """Before 0.5.0 the agent was claudegg-agent and its token was in ~/.claudegg-agent/token: when the new file is
-    not there, the old one is moved to it, so that AIPlaysAll keeps the token it has. True when it was moved."""
-    if os.path.exists(path) or not os.path.isfile(old):
-        return False
-    try:
-        folder = os.path.dirname(path)
-        if folder:
-            os.makedirs(folder, mode=0o700, exist_ok=True)
-        os.replace(old, path)
-        return True
-    except OSError:
-        return False
-
-
 def read_or_make_token(path):
     """The token of this agent: made at the first start, readable by its user only."""
     try:
@@ -2218,7 +2200,6 @@ def main(argv=None):
         if not os.path.isfile(args.scrcpy_server):
             parser.error("scrcpy's server is not at %s (--scrcpy-server)" % args.scrcpy_server)
         scrcpy = (args.scrcpy_server, args.scrcpy_version)
-    take_over_old_token(args.token_file)
     token = read_or_make_token(args.token_file)
     if args.print_token:
         print(token)

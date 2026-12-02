@@ -77,7 +77,7 @@ bool claude_can_play(const Preset& preset){
 
 const Preset PRESETS[] = {
     {
-        "ClaudeGG:PokemonGO:AutoPlay", "Auto play",
+        "AIPlaysAll:PokemonGO:AutoPlay", "Auto play",
         "Plays Pokémon GO on its own with the Pokémon GO bot on the Raspberry Pi of the phone, the way you choose "
         "below: spin PokéStops, catch Pokémon, open and send gifts, battle Team GO Rocket and claim the GO Pass "
         "rewards, each on or off, with all the options of the catch, the bag and the look. It is the normal play "
@@ -87,55 +87,55 @@ const Preset PRESETS[] = {
         true, true, true, false, false, false, Kind::SERVICE, true,
     },
     {
-        "ClaudeGG:PokemonGO:Spin", "Spin PokéStops",
+        "AIPlaysAll:PokemonGO:Spin", "Spin PokéStops",
         "Spins the PokéStops that the trainer stands at and walks to the next ones, with the Pokémon GO bot on the "
         "Raspberry Pi of the phone. Pokémon GO must be on the map. AIPlaysAll starts the bot, shows what it writes "
         "and stops it when this program is stopped.",
         true, false, false, false, false, false, Kind::SERVICE,
     },
     {
-        "ClaudeGG:PokemonGO:Catch", "Catch Pokémon",
+        "AIPlaysAll:PokemonGO:Catch", "Catch Pokémon",
         "Catches the wild Pokémon that show up on the map, with the Pokémon GO bot on the Raspberry Pi of the "
         "phone. Pokémon GO must be on the map. AIPlaysAll starts the bot, shows what it writes and stops it when "
         "this program is stopped.",
         false, true, false, false, false, false, Kind::SERVICE,
     },
     {
-        "ClaudeGG:PokemonGO:SpinAndCatch", "Spin PokéStops and catch Pokémon",
+        "AIPlaysAll:PokemonGO:SpinAndCatch", "Spin PokéStops and catch Pokémon",
         "Spins the PokéStops and catches the Pokémon that show up, with the Pokémon GO bot on the Raspberry Pi of "
         "the phone. Pokémon GO must be on the map. AIPlaysAll starts the bot, shows what it writes and stops it "
         "when this program is stopped.",
         true, true, false, false, false, false, Kind::SERVICE,
     },
     {
-        "ClaudeGG:PokemonGO:Gifts", "Gifts",
+        "AIPlaysAll:PokemonGO:Gifts", "Gifts",
         "Opens the gifts that friends sent and sends gifts to friends, with the Pokémon GO bot on the Raspberry Pi "
         "of the phone, or (under Who plays, experimental) with AIPlaysAll itself.",
         false, false, true, false, false, false, Kind::SERVICE,
     },
     {
-        "ClaudeGG:PokemonGO:Daily", "Daily run",
+        "AIPlaysAll:PokemonGO:Daily", "Daily run",
         "The whole day's play in one: at the time you give, both Pokémon GO apps one after the other (spin, catch, "
         "gifts), each until it is full or the time is up. Choose below to fight GO Battle League battles first, and "
         "to keep the teams up to date once a week. The program stays and waits for the next day until it is stopped.",
         true, true, true, true, false, false, Kind::SERVICE,
     },
     {
-        "ClaudeGG:PokemonGO:Rocket", "Team GO Rocket battles",
+        "AIPlaysAll:PokemonGO:Rocket", "Team GO Rocket battles",
         "Spins PokéStops and battles the Team GO Rocket grunts and leaders that show up there, with the "
         "recommended party (a missing third Pokémon is chosen); the Shadow Pokémon is caught afterwards. "
         "Experimental: not tried on a phone with AIPlaysAll yet.",
         true, false, false, false, true, false, Kind::SERVICE,
     },
     {
-        "ClaudeGG:PokemonGO:Quests", "Claim GO Pass rewards",
+        "AIPlaysAll:PokemonGO:Quests", "Claim GO Pass rewards",
         "Spins PokéStops, catches Pokémon, and claims the GO Pass rewards whenever the quest button on the map "
         "turns gold (a Pokémon as a reward is caught), with the Pokémon GO bot on the Raspberry Pi of the phone, or "
         "(under Who plays, experimental) with AIPlaysAll itself. Experimental: not tried on a phone with AIPlaysAll yet.",
         true, true, false, false, false, true, Kind::SERVICE,
     },
     {
-        "ClaudeGG:PokemonGO:Battles", "GO Battle League",
+        "AIPlaysAll:PokemonGO:Battles", "GO Battle League",
         "Fights GO Battle League battles on the phone of the Raspberry Pi: from the map to the party screen of the "
         "league (the rewards of a finished set and a new rank are collected on the way), the team of three, the "
         "fight (charged attacks, shields, switching, giving up a lost fight) and the result screen, as many battles "
@@ -146,7 +146,7 @@ const Preset PRESETS[] = {
         false, false, false, false, false, false, Kind::BATTLES,
     },
     {
-        "ClaudeGG:PokemonGO:Teams", "Your Pokémon and teams",
+        "AIPlaysAll:PokemonGO:Teams", "Your Pokémon and teams",
         "Reads your Pokémon and works out the best team of three for each league (the PvPoke rankings, how the "
         "IVs fit the CP cap), with the Pokémon GO bot on the Raspberry Pi of the phone: the leagues of now, a tag "
         "per league, the scan of the Pokémon storage, shadow, lucky and purified, the teams, their moves and "
@@ -155,7 +155,7 @@ const Preset PRESETS[] = {
         false, false, false, false, false, false, Kind::TEAMS,
     },
     {
-        "ClaudeGG:PokemonGO:Part", "One part of the bot",
+        "AIPlaysAll:PokemonGO:Part", "One part of the bot",
         "Runs one part of the Pokémon GO bot on its own, from the screen the game is on: a look at what the bot sees "
         "(no taps), the live video, one GO Battle League battle or the fight that is going on, a Team GO Rocket "
         "battle, one throw, the bag, the GO Pass rewards, the Pokémon storage, gifts. It is what Test in the bot's "
@@ -341,7 +341,7 @@ public:
             "picture and the taps (the team is taken from the bot on the Pi when it has one). The bot on the Pi: "
             "the Python bot plays, as before.",
             {
-                {Player::AIPLAYSALL, "claudegg", "AIPlaysAll (on this computer)"},
+                {Player::AIPLAYSALL, "aiplaysall", "AIPlaysAll (on this computer)"},
                 {Player::PI_BOT,    "pi",       "The Python bot on the Raspberry Pi"},
             },
             LockMode::LOCK_WHILE_RUNNING,

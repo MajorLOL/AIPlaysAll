@@ -418,7 +418,7 @@ class ConnectProgram_Descriptor : public ComputerProgramDescriptor{
 public:
     ConnectProgram_Descriptor()
         : ComputerProgramDescriptor(
-            "ClaudeGG:AndroidConnect",
+            "AIPlaysAll:AndroidConnect",
             ANDROID_LIST_NAME, "Connect the phone",
             "",
             "Checks that the program reaches the phone through the Raspberry Pi, and saves a picture of its screen.",
@@ -508,7 +508,7 @@ public:
     //  Claude should know about that game.
     PlayProgram_Descriptor(bool pokemon_go)
         : ComputerProgramDescriptor(
-            pokemon_go ? "ClaudeGG:PokemonGoClaudePlays" : "ClaudeGG:AndroidClaudePlays",
+            pokemon_go ? "AIPlaysAll:PokemonGoClaudePlays" : "AIPlaysAll:AndroidClaudePlays",
             pokemon_go ? Pokemon::STRING_POKEMON + " GO" : std::string(ANDROID_LIST_NAME),
             "Claude Plays",
             "",
