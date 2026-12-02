@@ -69,6 +69,14 @@ const char* const WEBSOCKET_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 const char* const OVERLAY_SOURCE = "AIPlaysAll overlay";
 //  The name of the Browser source with the picture of the phone.
 const char* const PHONE_SOURCE = "AIPlaysAll phone";
+
+//  Said whenever the phone goes into the scene: Pokémon GO played by a bot
+//  is against Niantic's terms and against Twitch's rule on cheating in online
+//  games, so it must not be on a stream (other phone games may).
+QString PHONE_GO_WARNING(){
+    return tr_ui("The phone is on the stream. Do not stream Pokémon GO played by AIPlaysAll or the bot: Niantic's terms forbid it, and Twitch does not allow cheating in online games. Other phone games are fine.");
+}
+
 //  The other sources of "Prepare everything".
 const char* const CAPTURE_SOURCE = "AIPlaysAll capture card";
 //  The capture card through AIPlaysAll (a Browser source of AIPlaysAll_CardFeed).
@@ -1097,6 +1105,7 @@ bool Connection::start_stream(){
                 }
                 if (added){
                     global_logger_tagged().log("OBS: the phone was put in the scene.", COLOR_BLUE);
+                    note(PHONE_GO_WARNING(), true);
                 }
             });
         }
@@ -1929,6 +1938,7 @@ void Connection::prepare_phone(const std::shared_ptr<PrepareJob>& job){
         if (ok){
             job->game_source = PHONE_SOURCE;
             job->line(tr_ui("The game: the phone on the Raspberry Pi."));
+            job->line(PHONE_GO_WARNING(), true);
         }else{
             job->line(tr_ui("OBS did not add the phone: %1").arg(why), true);
         }
