@@ -510,10 +510,10 @@ QWidget* make_twitch_steps(QWidget* parent, std::function<void(PanelTab)> show_t
         QObject::connect(help, &QPushButton::clicked, help, [](bool){
             QDesktopServices::openUrl(QUrl(Twitch::TWITCH_TOKEN_HELP_URL));
         });
-        saving_field(cards.back(), page, "A Twitch token (oauth:...)", true, [](const QString& value){
-            std::string error;
-            Twitch::set_twitch_token(value.toStdString(), error);
-        });
+        QVBoxLayout* box = new QVBoxLayout();
+        box->setSpacing(6);
+        add_twitch_token_box(page, box);
+        cards.back().add(box);
     }
 
     cards.emplace_back(page, layout, 3, "Test the connection",

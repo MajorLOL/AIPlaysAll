@@ -132,6 +132,8 @@ bool set_obs_password(const QString& password, QString& error);
 //  is saved, with Change, Test and Forget; Save tests it at once and says
 //  whether OBS accepted it. The tab Steps and the tab Settings both use it.
 void add_obs_password_box(QWidget* parent, QVBoxLayout* layout);
+//  The same for the Twitch token (panel Twitch, tabs Steps and Settings).
+void add_twitch_token_box(QWidget* parent, QVBoxLayout* layout);
 
 
 //  How it goes, for the top bar and the panel.

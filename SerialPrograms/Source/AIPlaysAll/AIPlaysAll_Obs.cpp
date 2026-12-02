@@ -3441,6 +3441,28 @@ void add_obs_password_box(QWidget* parent, QVBoxLayout* layout){
 }
 
 
+void add_twitch_token_box(QWidget* parent, QVBoxLayout* layout){
+    SecretBox box;
+    box.placeholder = "A Twitch token (oauth:...)";
+    box.saved = []{ return !Twitch::twitch_token().empty(); };
+    box.save = [](const QString& value){
+        std::string error;
+        Twitch::set_twitch_token(value.toStdString(), error);
+        return QString::fromStdString(error);
+    };
+    box.forget = []{
+        std::string error;
+        Twitch::set_twitch_token(std::string(), error);
+    };
+    box.test = run_twitch_test;
+    box.log = &Twitch::twitch_debug();
+    box.saved_text = "A token is saved, encrypted for your Windows account.";
+    box.none_text = "No token is saved: the chat is only read.";
+    box.passed_text = "Tested: Twitch's chat works with this token.";
+    secret_box(parent, layout, std::move(box));
+}
+
+
 QWidget* make_obs_panel(QWidget* parent){
     QVBoxLayout* layout = nullptr;
     QWidget* root = scrolling_page(parent, layout);
@@ -3821,26 +3843,7 @@ QWidget* make_twitch_panel(QWidget* parent){
         "that answers, with the scopes chat:read and chat:edit. It is kept like the keys of the panel Claude, "
         "never in the settings or the log."
     ));
-    {
-        SecretBox box;
-        box.placeholder = "A Twitch token (oauth:...)";
-        box.saved = []{ return !Twitch::twitch_token().empty(); };
-        box.save = [](const QString& value){
-            std::string error;
-            Twitch::set_twitch_token(value.toStdString(), error);
-            return QString::fromStdString(error);
-        };
-        box.forget = []{
-            std::string error;
-            Twitch::set_twitch_token(std::string(), error);
-        };
-        box.test = run_twitch_test;
-        box.log = &Twitch::twitch_debug();
-        box.saved_text = "A token is saved, encrypted for your Windows account.";
-        box.none_text = "No token is saved: the chat is only read.";
-        box.passed_text = "Tested: Twitch's chat works with this token.";
-        secret_box(page, layout, std::move(box));
-    }
+    add_twitch_token_box(page, layout);
     QLabel* help = label(page, "ppAssistantLink", QString(), true);
     help->setOpenExternalLinks(true);
     layout->addWidget(help);
