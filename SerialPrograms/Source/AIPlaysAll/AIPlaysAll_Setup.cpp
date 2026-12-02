@@ -84,7 +84,9 @@
 #include "Common/Cpp/Json/JsonValue.h"
 #include "Common/Cpp/Options/StringOption.h"
 #include "CommonFramework/GlobalSettingsPanel.h"
+#include "CommonFramework/ImageTypes/ImageRGB32_Qt.h"
 #include "CommonFramework/Logging/Logger.h"
+#include "CommonFramework/VideoPipeline/Backends/VideoFrameConversion.h"
 #include "CommonFramework/VideoPipeline/VideoPipelineOptions.h"
 #include "AIPlaysAll_CaptureCards.h"
 #include "AIPlaysAll_CardFeed.h"
@@ -5709,10 +5711,13 @@ private:
             return;
         }
         m_last_convert = now;
-        const QImage image = frame.toImage();
-        if (image.isNull()){
+        //  Not QVideoFrame::toImage(): on some computers the memory of the
+        //  process grows with each one (VideoFrameConversion.h).
+        const ImageRGB32 converted = m_converter.convert(frame);
+        if (!converted){
             return;
         }
+        const QImage image = to_QImage_owning(converted);
         m_size = image.size();
         m_picture = image.width() > 640 ? image.scaledToWidth(640, Qt::FastTransformation) : image;
         m_has_picture = true;
@@ -5828,6 +5833,7 @@ private:
     double m_synthetic_time = 0;
     QObject m_context;
     QElapsedTimer m_clock;
+    VideoFrameConverter m_converter{global_logger_tagged()};
 
     QStringList m_video_names;
     QList<QByteArray> m_device_ids;

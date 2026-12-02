@@ -22,8 +22,10 @@
 #include <QThreadPool>
 #include <QVideoFrame>
 #include "Common/Cpp/Color.h"
+#include "CommonFramework/ImageTypes/ImageRGB32_Qt.h"
 #include "CommonFramework/Logging/Logger.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
+#include "CommonFramework/VideoPipeline/Backends/VideoFrameConversion.h"
 #include "CommonFramework/VideoPipeline/Backends/VideoFrameQt.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_PhoneFeed.h"
@@ -82,9 +84,18 @@ bool latest_jpeg(QByteArray& jpeg, quint64& serial){
     return true;
 }
 
+//  Not QVideoFrame::toImage(): on some computers the memory of the process
+//  grows with each one (VideoFrameConversion.h), and OBS asks for 30-60
+//  pictures a second.
+VideoFrameConverter& converter(){
+    static VideoFrameConverter converter(global_logger_tagged());
+    return converter;
+}
+
 void encode(QVideoFrame frame, int width, int height){
-    QImage image = frame.toImage();
+    const ImageRGB32 converted = converter().convert(frame);
     frame = QVideoFrame();
+    QImage image = converted ? to_QImage_ref(converted) : QImage();
     if (!image.isNull()){
         if (image.width() > width || image.height() > height){
             image = image.scaled(width, height, Qt::KeepAspectRatio, Qt::SmoothTransformation);

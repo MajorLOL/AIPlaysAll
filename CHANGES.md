@@ -81,7 +81,7 @@ The cost of a fork is that it has to keep up with the original. The design follo
 
 ## 5. A change to how pictures are made (memory)
 
-Pictures of the screen are made with the program's own converter ([`VideoFrameConversion.h`](SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/VideoFrameConversion.h)) instead of Qt's `QVideoFrame::toImage()` in the stream history. **What was wrong:** on some computers `toImage()` made the program's memory grow by 0.3 to 1.6 GB an hour while a program ran (13 KB for each frame converted). **Why this way:** the snapshots already used a converter of their own; the stream history now uses the same one, and it keeps Qt's conversion where its own has not been matched. The build's test sends a made-up NV12 frame through both.
+Pictures of the screen are made with the program's own converter ([`VideoFrameConversion.h`](SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/VideoFrameConversion.h)) instead of Qt's `QVideoFrame::toImage()` in the stream history. **What was wrong:** on some computers `toImage()` made the program's memory grow by 0.3 to 1.6 GB an hour while a program ran (13 KB for each frame converted). **Why this way:** the snapshots already used a converter of their own; the stream history now uses the same one, and it keeps Qt's conversion where its own has not been matched. The build's test sends a made-up NV12 frame through both. AIPlaysAll's own picture of the card for OBS (`AIPlaysAll_CardFeed.cpp`, 30 to 60 frames a second while OBS looks) and the live picture on the setup page (`AIPlaysAll_Setup.cpp`) use the same converter (2 December 2026).
 
 ## 6. Faults in the original that were fixed
 
