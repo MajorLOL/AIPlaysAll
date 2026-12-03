@@ -19,7 +19,9 @@
 #define PokemonAutomation_AIPlaysAll_ClaudePlays_Program_H
 
 #include <memory>
+#include <mutex>
 #include "Common/Cpp/Options/BooleanCheckBoxOption.h"
+#include "Common/Cpp/Options/ButtonOption.h"
 #include "Common/Cpp/Options/EnumDropdownOption.h"
 #include "Common/Cpp/Options/FloatingPointOption.h"
 #include "Common/Cpp/Options/SimpleIntegerOption.h"
@@ -63,9 +65,13 @@ private:
 };
 
 
-class GameProgram : public NintendoSwitch::SingleSwitchProgramInstance{
+class GameProgram : public NintendoSwitch::SingleSwitchProgramInstance, public ButtonListener{
 public:
     explicit GameProgram(GameId game);
+    ~GameProgram();
+
+    //  "Give control back to Claude".
+    virtual void on_press(ButtonCell& button) override;
 
     virtual void program(
         NintendoSwitch::SingleSwitchProgramEnvironment& env, CancellableScope& scope
@@ -107,6 +113,9 @@ private:
     BooleanCheckBoxOption ALLOW_SAVE;
     BooleanCheckBoxOption ALLOW_HOME;
     BooleanCheckBoxOption OVERLAY_NOTES;
+    //  The user takes over with the keyboard (ClaudePlays_Takeover.h).
+    SimpleIntegerOption<uint32_t> GIVE_BACK_SECONDS;
+    ButtonOption GIVE_BACK;
     //  The timing of the console (ClaudePlays_Consoles.h), measured first or
     //  set by hand (ClaudePlays_Calibrate.h).
     BooleanCheckBoxOption MEASURE_TIMING;
@@ -116,6 +125,10 @@ private:
     SimpleIntegerOption<uint32_t> VIDEO_DELAY_MS;
 
     EventNotificationsOption NOTIFICATIONS;
+
+    //  The session's, while one runs: the button gives the controller back.
+    std::mutex m_takeover_lock;
+    Takeover* m_takeover = nullptr;
 };
 
 

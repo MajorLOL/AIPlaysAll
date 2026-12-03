@@ -17,6 +17,7 @@
 #include <QString>
 #include "Common/Cpp/CancellableScope.h"
 #include "ClaudePlays_Engine.h"
+#include "ClaudePlays_Takeover.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -176,6 +177,75 @@ const size_t NOTES_CHARACTERS = 2500;
 //  session.
 const int MAX_NUDGES = 3;
 
+//  How long a call of Claude Code waits for the player to give the
+//  controller back before it is refused (its client may give up on a call
+//  that takes longer). A session through the API waits as long as it takes:
+//  that costs nothing.
+const double EXTERNAL_WAIT_SECONDS = 20;
+
+//  Waits until the player gives the controller back: by the program's
+//  button, or by itself (auto return). False when "max_seconds" (< 0: no
+//  limit) went by first.
+bool wait_for_controller(Host& host, Takeover& takeover, double max_seconds){
+    using Clock = std::chrono::steady_clock;
+    const Clock::time_point start = Clock::now();
+    bool told = false;
+    while (takeover.user_has_control()){
+        if (takeover.check_auto_return()){
+            host.log("AI Plays: no key for a while: the controller goes back to Claude.", COLOR_BLUE);
+            break;
+        }
+        if (max_seconds >= 0 && std::chrono::duration<double>(Clock::now() - start).count() >= max_seconds){
+            return false;
+        }
+        if (!told){
+            told = true;
+            host.show("You have the controller. Claude waits until you give it back.", COLOR_ORANGE);
+        }
+        host.scope().wait_for(std::chrono::milliseconds(100));
+    }
+    host.show("Claude has the controller again.", COLOR_GREEN);
+    return true;
+}
+
+//  Runs a call of Claude's on the console, unless the player has taken the
+//  controller (ClaudePlays_Takeover.h): then it waits for it to be given
+//  back, at most "max_wait_seconds" (< 0: no limit), and tells Claude.
+//  "ran": the call was run (it counts as an action).
+PlayResult run_call(Host& host, Game& game, const PlayCall& call, double max_wait_seconds, bool& ran){
+    Takeover* takeover = host.takeover();
+    ran = false;
+    if (takeover != nullptr && takeover->user_has_control()){
+        const std::string refused = takeover->refused_text();
+        PlayResult result;
+        result.is_error = true;
+        if (!wait_for_controller(host, *takeover, max_wait_seconds)){
+            result.text = refused + " Call again in a while: each call waits up to " +
+                std::to_string((int)EXTERNAL_WAIT_SECONDS) + " s for it.";
+            return result;
+        }
+        result.text =
+            "Not done: the player took the controller, played by hand and has given it back now. The screen may "
+            "have changed: look before you go on.";
+        return result;
+    }
+
+    const uint64_t takeovers = takeover == nullptr ? 0 : takeover->takeovers();
+    PlayResult result = game.run(call);
+    ran = true;
+    if (takeover != nullptr && takeover->takeovers() != takeovers){
+        //  The player took over while it ran: the console stopped it.
+        if (wait_for_controller(host, *takeover, max_wait_seconds)){
+            result.text += " The player played by hand and has given the controller back now: look before you go "
+                "on.";
+        }else{
+            result.text += " The player still has the controller: your calls are not done until it is given back. "
+                "Call again in a while.";
+        }
+    }
+    return result;
+}
+
 //  What a session keeps while it runs: Claude's notes (one a line) and the
 //  last actions with what came of them. A conversation that starts over
 //  begins with them.
@@ -332,10 +402,13 @@ Ending play(
         host.log("AI Plays: " + call_words(call));
         host.show(call_words(call), COLOR_CYAN);
         const Clock::time_point started = Clock::now();
-        const PlayResult result = game.run(call);
+        bool ran = false;
+        const PlayResult result = run_call(host, game, call, -1, ran);
         const double acting = since(started);
-        ending.timing.acted(acting);
-        kept.actions++;
+        if (ran){
+            ending.timing.acted(acting);
+            kept.actions++;
+        }
         counted();
         host.log(
             std::string("AI Plays:   ") + (result.is_error ? "(not done) " : "") + one_line(result.text, 500) +
@@ -369,7 +442,7 @@ Ending play(
             summary = "Stopped after " + std::to_string(kept.actions) + " actions, the most this session may take.";
             break;
         }
-        if (kept.actions % 10 == 0){
+        if (ran && kept.actions % 10 == 0){
             host.log(
                 "AI Plays: " + std::to_string(kept.actions) + " actions so far, " + usage_line(usage) + ". " +
                 timing_line(ending.timing, "Claude"),
@@ -461,10 +534,13 @@ Ending serve_external(
         host.log("AI Plays: " + call_words(call));
         host.show(call_words(call), COLOR_CYAN);
         const Clock::time_point started = Clock::now();
-        PlayResult result = game.run(call);
+        bool ran = false;
+        PlayResult result = run_call(host, game, call, EXTERNAL_WAIT_SECONDS, ran);
         const double acting = std::chrono::duration<double>(Clock::now() - started).count();
-        ending.timing.acted(acting);
-        actions++;
+        if (ran){
+            ending.timing.acted(acting);
+            actions++;
+        }
         host.count(actions, PlayUsage());
         host.log(
             std::string("AI Plays:   ") + (result.is_error ? "(not done) " : "") + one_line(result.text, 500) +
@@ -473,7 +549,7 @@ Ending serve_external(
             seconds_line(acting) + ")",
             result.is_error ? COLOR_ORANGE : Color()
         );
-        if (actions % 10 == 0){
+        if (ran && actions % 10 == 0){
             host.log(
                 "AI Plays: " + std::to_string(actions) + " actions so far. " + timing_line(ending.timing, "Claude Code"),
                 COLOR_BLUE

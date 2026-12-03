@@ -1,0 +1,5 @@
+{
+ "<b>Take over with the keyboard:</b><br>While Claude plays, the keys that work the controller (the keyboard on the video) take it from Claude at once: what Claude has running stops, and Claude waits until you give the controller back with the button below. Through the API that wait costs nothing. Give it back by itself after this many seconds without a key; 0: only with the button.": "<b>Mit der Tastatur übernehmen:</b><br>Während Claude spielt, nehmen die Tasten, die den Controller bedienen (die Tastatur am Video), ihn Claude sofort ab: Was Claude gerade ausführt, stoppt, und Claude wartet, bis du den Controller mit der Schaltfläche unten zurückgibst. Über die API kostet dieses Warten nichts. Nach so vielen Sekunden ohne Taste von selbst zurückgeben; 0: nur mit der Schaltfläche.",
+ "<b>The controller:</b><br>After you took over with the keyboard: let Claude go on.": "<b>Der Controller:</b><br>Nachdem du mit der Tastatur übernommen hast: Claude weitermachen lassen.",
+ "Give control back to Claude": "Steuerung an Claude zurückgeben"
+}
