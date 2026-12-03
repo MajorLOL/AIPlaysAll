@@ -5382,19 +5382,20 @@ public:
 
     //  ---- while a program runs on the page
     //  A capture card gives its picture to one only, and the program that runs
-    //  needs it: the page lets go of the card and its sound, and shows the
+    //  needs it: the page lets go of the card's picture, and shows the
     //  program's own picture ("source": the newest picture, null when there is
-    //  no new one; "fps": how many come in a second). The phone's picture
+    //  no new one; "fps": how many come in a second). The sound of the card is
+    //  kept: Windows shares a sound input (OBS and the program read it too).
+    //  Before, the page let go of it as well and showed "no sound" with a
+    //  warning for as long as the program ran (build 145). The phone's picture
     //  comes from its Raspberry Pi to both: it is kept.
     void borrow(std::function<QImage(double& fps)> source){
         if (m_phone_mode || m_synthetic || !source || m_borrowed){
             return;
         }
-        stop();
+        stop_video();
         m_borrowed = std::move(source);
         m_since_borrow = 0;
-        m_audio_ok = false;
-        m_level = 0;
         m_fps = 0;
         m_error.clear();
     }
@@ -5508,6 +5509,7 @@ public:
         }
         if (m_borrowed){
             step_borrowed(dt);
+            poll_audio(dt);
             return;
         }
         if (m_since_fps >= 1.0){
@@ -5651,6 +5653,9 @@ private:
         }
         m_audio_io = nullptr;
         m_audio_source.reset();
+        stop_video();
+    }
+    void stop_video(){
         if (m_camera != nullptr){
             m_camera->stop();
         }
