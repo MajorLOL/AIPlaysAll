@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <functional>
 #include <string>
+#include <vector>
 #include "Common/Cpp/Exceptions.h"
 #include "Common/Cpp/Json/JsonArray.h"
 #include "Common/Cpp/Json/JsonObject.h"
@@ -256,7 +257,55 @@ int read_move_name(Logger& logger, const ImageViewRGB32& image, const std::vecto
     if (result.results.empty()){
         return -1;
     }
-    return token_to_move(result.results.begin()->second.token);
+    if (result.results.size() == 1){
+        return token_to_move(result.results.begin()->second.token);
+    }
+    //  Several moves about as likely: the one whose name is closest to the
+    //  letters read (then the most likely). The matcher's score gave GROWL
+    //  ("GROHL") and FLAIL ("IFILL", from another color filter) the same
+    //  value, and the first was taken: FLAIL, which Bulbasaur does not have,
+    //  over and over against a PIDGEY (build 0.2.0.137, four times fainted).
+    auto letters = [](const std::string& text){
+        std::string out;
+        for (char c : text){
+            if (std::isalpha((unsigned char)c)){
+                out += (char)std::toupper((unsigned char)c);
+            }
+        }
+        return out;
+    };
+    auto distance = [](const std::string& a, const std::string& b){
+        std::vector<size_t> row(b.size() + 1);
+        for (size_t j = 0; j <= b.size(); j++){
+            row[j] = j;
+        }
+        for (size_t i = 1; i <= a.size(); i++){
+            size_t diagonal = row[0];
+            row[0] = i;
+            for (size_t j = 1; j <= b.size(); j++){
+                const size_t above = row[j];
+                row[j] = std::min({row[j] + 1, row[j - 1] + 1, diagonal + (a[i - 1] == b[j - 1] ? 0 : 1)});
+                diagonal = above;
+            }
+        }
+        return row[b.size()];
+    };
+    int best = -1;
+    double best_distance = 0;
+    for (const auto& item : result.results){     //  (most likely first)
+        const int move = token_to_move(item.second.token);
+        if (move < 0){
+            continue;
+        }
+        const std::string name = letters(AutoStoryDex::moves()[(size_t)move].name);
+        const std::string read = letters(item.second.original_text);
+        const double d = (double)distance(read, name) / (double)std::max<size_t>(1, std::max(read.size(), name.size()));
+        if (best < 0 || d < best_distance){
+            best = move;
+            best_distance = d;
+        }
+    }
+    return best;
 }
 
 //  Whether at least one move name of the FIGHT menu can be read: the move

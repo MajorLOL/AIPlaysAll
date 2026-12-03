@@ -42,6 +42,7 @@
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Navigation.h"
+#include "AIPlaysAll/Assistant/Assistant_Play.h"
 #include "VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudePlays.h"
 #include "PokemonFRLG_AutoStoryScript.h"
 #include "PokemonFRLG_AutoStoryData.h"
@@ -3808,6 +3809,20 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 //  at most 10 minutes to get past it from the save; then the
                 //  game is saved there and the path goes on with the next
                 //  segment. Otherwise the program stops. Once a segment.
+                //  Not without Claude (no API key): no vote of the chat and
+                //  no reset for a rescue that cannot be played (build
+                //  0.2.0.137: a minute of voting, then "the deviation cannot
+                //  be played"). The retries go on as without the chat.
+                std::string no_rescue;
+                if (twitch && failures >= 2 && rescued_segment != current_segment &&
+                    resume_segment == current_segment && current_segment <= last
+                ){
+                    no_rescue = AIPlaysAll::Assistant::PlaySession::why_unavailable(context);
+                    if (!no_rescue.empty()){
+                        rescued_segment = current_segment;
+                        env.log("Twitch: no rescue mission by the chat: " + no_rescue, COLOR_ORANGE);
+                    }
+                }
                 if (twitch && failures >= 2 && rescued_segment != current_segment &&
                     resume_segment == current_segment && current_segment <= last
                 ){
