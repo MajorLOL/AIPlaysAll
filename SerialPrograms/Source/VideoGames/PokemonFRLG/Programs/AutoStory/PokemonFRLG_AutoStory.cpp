@@ -280,8 +280,9 @@ AutoStory::AutoStory()
         "<b>Check the start against the program's last save:</b><br>At each save the program writes where "
         "to go on into a file of its own (UserSettings/PokemonFRLG-AutoStory-Save.txt; with a new build, copy "
         "the UserSettings folder into its folder). With this on, a run whose segment and step below are not "
-        "that place stops at once and names it. Turn it off to start somewhere else: a new game, or a save "
-        "made by hand (the game must then be saved where that segment and step start).",
+        "that place stops at once and names it. Turn it off to start from a save made by hand (the game "
+        "must then be saved where that segment and step start). \"Start a new game\" goes first: it does not "
+        "need this turned off.",
         LockMode::LOCK_WHILE_RUNNING,
         true
     )
@@ -2353,21 +2354,18 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         if (!rival_problem.empty()){
             throw UserSetupError(env.console, "The rival name \"" + rival_name + "\" " + rival_problem + ".");
         }
-        //  The settings file is written only when the window closes: after
-        //  a crash, "Start a new game" can still be on in it although the
-        //  new game was made and played on. The program saved since then:
-        //  ask for a second word before the save is overwritten.
-        std::string marker;
+        //  "Start a new game" wins over "Check the start against the
+        //  program's last save": the box says the save is deleted, and it
+        //  turns itself off once the new game is saved (3 December 2026:
+        //  with both on, a run stopped at a message about a save at
+        //  C0_03_RIVAL_BATTLE although a new game was asked for). The
+        //  program's last save is only told in the log.
         std::string last;
-        if (CONTINUE_FROM_SAVE && read_text_file(new_game_file, marker) && read_text_file(save_file, last) &&
-            trimmed(marker) != trimmed(last)
-        ){
-            throw UserSetupError(
-                env.console,
-                "\"Start a new game\" is on, but the program has saved since the last new game it made "
-                "(it is at " + trimmed(last) + "): the setting may be left over from then. To really start "
-                "over (the save on the cartridge is overwritten), turn off \"Check the start against the "
-                "program's last save\" as well."
+        if (read_text_file(save_file, last)){
+            env.log(
+                "\"Start a new game\" is on: the program's last save (" + trimmed(last) + ") is not used, and "
+                "the save on the cartridge is deleted.",
+                COLOR_ORANGE
             );
         }
         START_SEGMENT.set_value(0);
