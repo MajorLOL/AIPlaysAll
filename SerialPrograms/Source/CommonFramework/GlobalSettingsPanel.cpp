@@ -480,6 +480,8 @@ JsonValue GlobalSettings::to_json() const{
     command_line_test_obj["RUN"] = COMMAND_LINE_TEST_MODE;
     obj["COMMAND_LINE_TESTS"] = std::move(command_line_test_obj);
     obj["DEBUG"] = STATIC_GLOBALS.to_json_debug();
+    //  AIPlaysAll: the stream history's frame rate was taken to 5 once.
+    obj["AIPlaysAll_StreamHistory5fps"] = true;
 
     return obj;
 }
@@ -491,6 +493,18 @@ void GlobalSettings::load_json(const JsonValue& json){
 
     STATIC_GLOBALS.load_json(json);
     BatchOption::load_json(json);
+
+    //  AIPlaysAll: the stream history's default went from 10 to 5 frames a
+    //  second; a settings file from before that has 10 in it (the old
+    //  default, saved with everything else): taken to 5 once. A setting
+    //  changed after that stays as it is.
+    bool fps_taken_down = false;
+    if (!obj->read_boolean(fps_taken_down, "AIPlaysAll_StreamHistory5fps") || !fps_taken_down){
+        StreamHistoryOption& history = STREAM_HISTORY;
+        if (history.VIDEO_FPS == StreamHistoryOption::VideoFPS::FPS_10){
+            history.VIDEO_FPS.set(StreamHistoryOption::VideoFPS::FPS_05);
+        }
+    }
 
     // cout << "DEVELOPER_MODE: " << STATIC_GLOBALS.DEVELOPER_MODE << endl;
     // cout << "INTERNAL_DEVELOPER_MODE: " << STATIC_GLOBALS.INTERNAL_DEVELOPER_MODE << endl;

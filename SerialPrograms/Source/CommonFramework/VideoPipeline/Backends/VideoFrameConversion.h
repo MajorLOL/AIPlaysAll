@@ -72,30 +72,29 @@ public:
     VideoFrameConverter(Logger& logger);
 
     //  The frame as an ARGB32 picture: the own conversion once it matched
-    //  toImage(), else toImage().
+    //  toImage(), else toImage(). The comparison is made once for the whole
+    //  program (one frame a second, by whichever converter has one), and its
+    //  choice for a video (size and format) is taken by every converter.
     ImageRGB32 convert(const QVideoFrame& frame);
+
+    static constexpr int DECIDING = -1;
+    static constexpr int USE_QT = -2;
 
 private:
     void compare(const QVideoFrame& frame, const ImageRGB32& qt);
+    bool matches(const QVideoFrame& frame) const;
+    void take_choice(const QVideoFrame& frame, int choice);
 
 private:
-    static constexpr int DECIDING = -1;
-    static constexpr int USE_QT = -2;
     static constexpr int FRAMES_TO_COMPARE = 8;
 
     Logger& m_logger;
     std::atomic<int> m_choice;
-
-    std::mutex m_lock;
-    WallClock m_last_compare = WallClock::min();
-    int m_compared = 0;
-    int m_tries = 0;
-    double m_mean[YUV_CONVERSION_COUNT];
-    int m_largest[YUV_CONVERSION_COUNT];
-    //  The frames the choice is for.
-    int m_width = 0;
-    int m_height = 0;
-    int m_format = 0;
+    bool m_forced_qt = false;
+    //  The video the choice is for.
+    std::atomic<int> m_width{0};
+    std::atomic<int> m_height{0};
+    std::atomic<int> m_format{0};
 };
 
 
