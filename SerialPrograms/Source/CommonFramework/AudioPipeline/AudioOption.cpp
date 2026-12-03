@@ -58,6 +58,9 @@ AudioOption::AudioOption()
 {}
 
 void AudioOption::set_input(std::shared_ptr<AudioSourceDescriptor> descriptor){
+    if (descriptor->type != AudioSourceType::None){
+        m_none_chosen = false;
+    }
     m_input_cache[descriptor->type] = descriptor;
     m_input_source = std::move(descriptor);
 }
@@ -94,6 +97,9 @@ void AudioOption::load_json(const JsonValue& json){
 //    std::unique_ptr<AudioSourceDescriptor> input_source;
 
     const std::string* str;
+
+    m_none_chosen = false;
+    obj->read_boolean(m_none_chosen, "NoneChosen");
 
     for (const auto& item : AUDIO_TYPE_STRINGS){
         const JsonValue* params = obj->get_value(AUDIO_TYPE_STRINGS.get_string(item.first));
@@ -160,6 +166,9 @@ JsonValue AudioOption::to_json() const{
     JsonObject root;
 
     root["InputSourceType"] = AUDIO_TYPE_STRINGS.get_string(m_input_source->type);
+    if (m_none_chosen){
+        root["NoneChosen"] = true;
+    }
 
     for (const auto& item : m_input_cache){
         root[AUDIO_TYPE_STRINGS.get_string(item.first)] = item.second->to_json();
