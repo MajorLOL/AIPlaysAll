@@ -89,6 +89,7 @@
 #include "CommonFramework/Logging/Logger.h"
 #include "CommonFramework/VideoPipeline/Backends/VideoFrameConversion.h"
 #include "CommonFramework/VideoPipeline/VideoPipelineOptions.h"
+#include "AIPlaysAll_BoardReady.h"
 #include "AIPlaysAll_CaptureCards.h"
 #include "AIPlaysAll_CardFeed.h"
 #include "AIPlaysAll_ConsoleGuide.h"
@@ -1043,6 +1044,16 @@ public:
     void go_console_again(int games_selected);
     void leave_console_again();
     void go_board();
+    //  The board that is plugged in is asked whether it works already (the
+    //  first installation, SetupRequest::board_ready_check).
+    void go_ready();
+    //  The check is not made again for this console: it found nothing, or
+    //  "Set it up anyway" was pressed.
+    void skip_ready_check(const QString& console){
+        if (!m_ready_skip.contains(console)){
+            m_ready_skip << console;
+        }
+    }
     //  The phone: the page of its Raspberry Pi, in place of the board.
     void go_pi();
     //  A new Raspberry Pi: its SD card first ("token": the token of the agent that is filled in already).
@@ -1183,7 +1194,15 @@ public:
                 end_installation();
             }
         }else if (m_request.ask_board){
-            go_board();
+            //  The first installation: a board that works already needs no
+            //  steps. It is asked first (only for the consoles of a board of
+            //  Pokemon Automation: the Switch and the Switch 2).
+            const QString code = console_code();
+            if (m_request.board_ready_check && (code == "switch" || code == "switch2") && !m_ready_skip.contains(code)){
+                go_ready();
+            }else{
+                go_board();
+            }
         }else{
             end_installation();
         }
@@ -1292,6 +1311,8 @@ private:
     bool m_first_page = true;
     bool m_console_again = false;
     int m_games_back = -1;
+    //  The consoles whose board is not asked again (skip_ready_check()).
+    QStringList m_ready_skip;
     bool m_finished = false;
     QEventLoop* m_loop = nullptr;
 
@@ -10087,6 +10108,194 @@ private:
 
 
 //  ---------------------------------------------------------------------
+//  A board that works already (the first installation only): it is asked
+//  before the page of the boards. When it answers and can be the console's
+//  controller, the steps of the board are left out: "Everything is already
+//  set up". Otherwise the page of the boards follows by itself.
+//  ---------------------------------------------------------------------
+
+//  What the check found, written by the thread that asks the board.
+struct ReadyCheck{
+    std::atomic<bool> done{false};
+    bool ok = false;
+    QString port;
+    QString device;
+};
+
+class ReadyPage : public Page{
+public:
+    explicit ReadyPage(Canvas& canvas)
+        : m_canvas(&canvas)
+        , m_console(canvas.console_code())
+    {
+        canvas.set_focus_id("ready-skip");
+        const std::function<bool(const QString&, QString&, QString&)> check = canvas.request().board_ready_check;
+        std::shared_ptr<ReadyCheck> state = std::make_shared<ReadyCheck>();
+        m_check = state;
+        const QString console = m_console;
+        std::thread([check, console, state]{
+            bool ok = false;
+            QString port;
+            QString device;
+            try{
+                ok = check && check(console, port, device);
+            }catch (...){
+                device = "The check could not be made.";
+            }
+            state->ok = ok;
+            state->port = port;
+            state->device = device;
+            state->done.store(true, std::memory_order_release);
+        }).detach();
+    }
+
+    virtual const char* name() const override{
+        return "ready";
+    }
+    virtual QString state() const override{
+        const char* stage = m_stage == 0 ? "checking" : m_stage == 1 ? "ok" : "none";
+        return QString("console=%1;check=%2;port=%3;device=%4").arg(m_console, QString(stage), m_port, m_device);
+    }
+
+    virtual void step(double dt) override{
+        m_clock += dt;
+        if (m_stage == 0 && m_check && m_check->done.load(std::memory_order_acquire)){
+            m_stage = m_check->ok ? 1 : 2;
+            m_port = m_check->port;
+            m_device = m_check->device;
+            m_check.reset();
+            m_since = 0;
+            if (m_stage == 1){
+                m_canvas->set_focus_id("continue");
+            }
+        }else if (m_stage == 2 && !m_left){
+            //  Nothing found: a moment to read it, then the boards (the usual setup).
+            m_since += dt;
+            if (m_since >= 1.4){
+                m_left = true;
+                m_canvas->skip_ready_check(m_console);
+                m_canvas->go_board();
+            }
+        }
+    }
+
+    virtual void paint(Canvas& canvas, QPainter& painter, double t) override{
+        const Intro in = intro_for(canvas);
+        const bool ok = m_stage == 1;
+        const int checking[3] = {1, 2, 2};
+        const int done[3] = {0, 0, 1};
+        if (ok){
+            draw_stepper(painter, done, prog(t, in.head - 0.05, in.head + 0.7));
+        }else{
+            draw_stepper(painter, checking, prog(t, in.head - 0.05, in.head + 0.7));
+        }
+
+        const QString console_name = m_console == "switch2" ? QString("Nintendo Switch 2") : QString("Nintendo Switch");
+        const QString heading = ok ? T("Everything is already set up")
+            : m_stage == 2 ? T("No controller that works yet")
+            : T("Looking for your controller...");
+        const double heading_px = ok ? 96 : 80;
+        draw_heading(painter, heading, 140, 280, heading_px, prog(t, in.head, in.head + 0.9), 1.0, 1640);
+        QString sub;
+        if (ok){
+            sub = T("The board on %1 answers and can be the controller of the %2. You can skip the steps of the board.").arg(m_port, console_name);
+        }else if (m_stage == 2){
+            sub = T("The steps of the board follow.");
+        }else{
+            sub = T("Is a board plugged in that works already? Then its steps are not needed.");
+        }
+        const double sub_y = 280 + heading_height(heading, heading_px, 1640) + 30;
+        draw_sub(painter, sub, 140, sub_y, prog(t, in.sub, in.sub + 0.8), 1.0, 34, 780);
+        const double reveal = eo(prog(t, in.bar, in.bar + 0.8));
+        if (ok && !m_device.isEmpty()){
+            const double y = sub_y + sub_height(sub, 34, 780) + 30;
+            draw_text(painter, m_device, 144, y, ui_font(26, 600), with_alpha(GREEN, reveal));
+        }
+
+        //  The console at the right; while it is asked, a turning arc under it.
+        const QPixmap picture = m_console == "switch2" ? switch2_picture() : plain_picture("switch-gg");
+        if (!picture.isNull()){
+            const double w = m_console == "switch2" ? 640.0 : 760.0;
+            const double h = w * picture.height() / picture.width();
+            const double bob = std::sin(m_clock * 1.6) * 5;
+            const double x = 1000;
+            const double y = 460;
+            if (ok){
+                glow(painter, QRectF(x + 60, y + bob + 30, w - 120, h - 60), 60, GREEN, 0.3 * reveal);
+            }
+            draw_picture(painter, picture, QRectF(x, y + bob + (1.0 - reveal) * 40, w, h), reveal * (m_stage == 0 ? 0.6 : 1.0));
+        }
+        if (m_stage == 0){
+            const QRectF ring(144, sub_y + sub_height(sub, 34, 780) + 40, 56, 56);
+            QPen pen(with_alpha(ORANGE, reveal), 5.0);
+            pen.setCapStyle(Qt::RoundCap);
+            painter.setPen(pen);
+            painter.setBrush(Qt::NoBrush);
+            painter.drawArc(ring, (int)(-m_clock * 360.0 * 16.0) % (360 * 16), 100 * 16);
+        }else if (ok){
+            const QRectF badge(140, 196, 56, 56);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(with_alpha(GREEN, reveal));
+            painter.drawEllipse(badge);
+            draw_check(painter, badge.adjusted(10, 10, -10, -10), with_alpha(Qt::black, reveal), 3.6);
+        }
+
+        const double b = eo(prog(t, in.buttons, in.buttons + 0.5));
+        draw_button(canvas, painter, "back", T("Back"), 136 + 26, 960, ButtonKind::LINK, std::min(1.0, b * 1.35));
+        draw_chevron_back(painter, QPointF(136 + 8, 982), white(0.7 * b));
+        const double back_w = 26 + button_width(T("Back"), ButtonKind::LINK);
+        //  The board can always be set up anyway (another board, new firmware).
+        const QString skip = ok ? T("Set it up anyway") : T("Skip the check");
+        if (m_stage != 2){
+            draw_button(canvas, painter, "ready-skip", skip, 136 + back_w + 40, 960, ButtonKind::LINK, std::min(1.0, b * 1.35));
+        }
+        if (ok){
+            const bool has_games = !canvas.request().games.empty();
+            const QString text = has_games ? T("Continue") : T("Start");
+            draw_button(canvas, painter, "continue", text, 1780 - button_width(text, ButtonKind::PRIMARY), 950, ButtonKind::PRIMARY, b);
+        }
+    }
+
+    virtual void activate(Canvas& canvas, const QString& id) override{
+        if (id == "continue" && m_stage == 1){
+            SetupResult& result = canvas.result();
+            result.board_done = true;
+            result.board_ready = true;
+            result.board_port = m_port;
+            canvas.end_installation();
+        }else if (id == "ready-skip" && m_stage != 2){
+            m_left = true;
+            canvas.skip_ready_check(m_console);
+            canvas.go_board();
+        }else if (id == "back"){
+            m_left = true;
+            canvas.go_console();
+        }
+    }
+    virtual void escape_pressed(Canvas& canvas) override{
+        activate(canvas, "back");
+    }
+    virtual void enter_pressed(Canvas& canvas) override{
+        if (m_stage == 1){
+            activate(canvas, "continue");
+        }
+    }
+
+private:
+    Canvas* m_canvas;
+    QString m_console;
+    std::shared_ptr<ReadyCheck> m_check;
+    //  0 asking the board, 1 it works, 2 nothing found.
+    int m_stage = 0;
+    QString m_port;
+    QString m_device;
+    double m_clock = 0;
+    double m_since = 0;
+    bool m_left = false;
+};
+
+
+//  ---------------------------------------------------------------------
 //  The phone: the Raspberry Pi that it is plugged into. It comes in place of
 //  the board (the Raspberry Pi is the microcontroller of a phone).
 //  ---------------------------------------------------------------------
@@ -12530,6 +12739,11 @@ void Canvas::leave_console_again(){
 void Canvas::go_board(){
     queue_page([this]{
         return std::unique_ptr<Page>(new BoardPage(*this));
+    });
+}
+void Canvas::go_ready(){
+    queue_page([this]{
+        return std::unique_ptr<Page>(new ReadyPage(*this));
     });
 }
 void Canvas::go_pi(){
@@ -16844,6 +17058,130 @@ int run_setup_test(QApplication& application, const QString& folder){
             const QString host = net.host[0] == 0 ? "192.168.7.22" : QString::fromLatin1(net.host);
             const QString token = QString::fromLatin1(net.code) == "vita" ? "abc" : "";
             checker.check(kept.size() == 1 && kept[0] == QString::fromLatin1(net.code) + "|" + host + "|" + token, name + ": what was typed is kept (" + kept.join(",") + ")");
+        }
+    }
+
+    //  ---- a board that works already (the first installation): asked before
+    //  the boards; it works: "Everything is already set up", no steps
+    {
+        checker.check(board_fits_console("switch", {ControllerType::NintendoSwitch_WiredProController}), "a Switch controller fits the Switch");
+        checker.check(!board_fits_console("switch", {ControllerType::NintendoSwitch2_WiredProController}), "a Switch 2 controller alone does not fit the first Switch");
+        checker.check(board_fits_console("switch2", {ControllerType::NintendoSwitch_WiredProController}), "the Switch 2 takes a controller of the first Switch");
+        checker.check(!board_fits_console("switch", {}) && !board_fits_console("ps3", {ControllerType::NintendoSwitch_WiredProController}), "no controllers, or another console: no");
+
+        auto ready_request = [](const char* console, bool works){
+            SetupRequest r;
+            r.ask_console = true;
+            r.ask_board = true;
+            r.console_code = console;
+            r.games = test_games_with_consoles();
+            r.board_ready_check = [works](const QString& console_code, QString& port, QString& device){
+                //  A real board takes some seconds: the page shows that it asks.
+                QThread::msleep(600);
+                if (!works){
+                    device = "no answer from the board on COM4";
+                    return false;
+                }
+                port = "COM4";
+                device = "PABotBase2-ESP32-S3 (2026101400) " + console_code;
+                return true;
+            };
+            return r;
+        };
+        auto wait_check = [](Canvas& c){
+            for (int i = 0; i < 80 && c.page_state().contains("check=checking"); i++){
+                QThread::msleep(50);
+                c.wait(0.1);
+            }
+        };
+        {
+            const SetupRequest r = ready_request("switch", true);
+            Canvas ready(r, true);
+            ready.resize(1280, 720);
+            QEventLoop ready_loop;
+            ready.start(&ready_loop);
+            ready.show();
+            ready.wait(2.5);
+            ready.click("continue");
+            ready.wait(0.8);
+            checker.check(ready.page_name() == "ready", "the first installation: the board is asked before the boards");
+            save(ready, folder, "setup-68-ready-checking");
+            wait_check(ready);
+            ready.wait(1.5);
+            checker.check(ready.page_state().startsWith("console=switch;check=ok;port=COM4"), "it works: the page says so (" + ready.page_state() + ")");
+            checker.check(ready.has_hit("continue") && ready.has_hit("ready-skip") && ready.has_hit("back"), "with Continue, Set it up anyway and Back");
+            checker.check(ready.focus_id() == "continue", "and the focus on Continue");
+            save(ready, folder, "setup-69-ready-ok");
+            save_preview(ready, folder, "preview-ready");
+            ready.press_key(Qt::Key_Return);
+            ready.wait(2.8);
+            checker.check(ready.page_name() == "games", "Continue skips the steps of the board");
+            checker.check(ready.result().board_done && ready.result().board_ready && ready.result().board_port == "COM4", "the setup counts as done, with the board that works");
+        }
+        {
+            const SetupRequest r = ready_request("switch2", true);
+            Canvas anyway(r, true);
+            anyway.resize(1280, 720);
+            QEventLoop anyway_loop;
+            anyway.start(&anyway_loop);
+            anyway.show();
+            anyway.wait(2.5);
+            anyway.click("continue");
+            anyway.wait(0.8);
+            wait_check(anyway);
+            anyway.wait(1.5);
+            checker.check(anyway.page_state().startsWith("console=switch2;check=ok"), "the Switch 2 is asked too");
+            anyway.click("ready-skip");
+            anyway.wait(2.8);
+            checker.check(anyway.page_name() == "board", "Set it up anyway: the boards");
+            checker.check(!anyway.result().board_ready && !anyway.result().board_done, "and nothing is set up yet");
+            anyway.click("back");
+            anyway.wait(2.8);
+            anyway.click("continue");
+            anyway.wait(2.8);
+            checker.check(anyway.page_name() == "board", "back and on again: the board is not asked a second time");
+        }
+        {
+            const SetupRequest r = ready_request("switch", false);
+            Canvas none(r, true);
+            none.resize(1280, 720);
+            QEventLoop none_loop;
+            none.start(&none_loop);
+            none.show();
+            none.wait(2.5);
+            none.click("continue");
+            none.wait(0.8);
+            wait_check(none);
+            none.wait(0.2);
+            checker.check(none.page_state().contains("check=none"), "no board that works: the page says so (" + none.page_state() + ")");
+            save(none, folder, "setup-70-ready-none");
+            none.wait(4.0);
+            checker.check(none.page_name() == "board", "and the steps of the board follow by themselves");
+        }
+        {
+            const SetupRequest r = ready_request("ps3", true);
+            Canvas other(r, true);
+            other.resize(1280, 720);
+            QEventLoop other_loop;
+            other.start(&other_loop);
+            other.show();
+            other.wait(2.5);
+            other.click("continue");
+            other.wait(2.8);
+            checker.check(other.page_name() == "board", "another console than a Switch: the boards at once");
+        }
+        {
+            SetupRequest r = ready_request("switch", true);
+            r.board_ready_check = nullptr;
+            Canvas second(r, true);
+            second.resize(1280, 720);
+            QEventLoop second_loop;
+            second.start(&second_loop);
+            second.show();
+            second.wait(2.5);
+            second.click("continue");
+            second.wait(2.8);
+            checker.check(second.page_name() == "board", "a second installation (no check): the boards, set up by the user");
         }
     }
 

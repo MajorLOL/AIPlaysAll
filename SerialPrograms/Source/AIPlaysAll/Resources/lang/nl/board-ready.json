@@ -1,0 +1,11 @@
+{
+ "@what": "AIPlaysAll: setup overslaan als het board al werkt, in deze taal.",
+ "Everything is already set up": "Alles is al ingesteld",
+ "No controller that works yet": "Nog geen controller die werkt",
+ "Looking for your controller...": "Je controller zoeken...",
+ "The board on %1 answers and can be the controller of the %2. You can skip the steps of the board.": "Het board op %1 antwoordt en kan de controller van de %2 zijn. Je kunt de stappen van het board overslaan.",
+ "The steps of the board follow.": "De stappen van het board volgen.",
+ "Is a board plugged in that works already? Then its steps are not needed.": "Zit er een board in dat al werkt? Dan zijn de stappen ervan niet nodig.",
+ "Set it up anyway": "Toch instellen",
+ "Skip the check": "Controle overslaan"
+}

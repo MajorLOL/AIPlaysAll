@@ -1,0 +1,11 @@
+{
+ "@what": "AIPlaysAll: omitir la configuración cuando la placa ya funciona, en este idioma.",
+ "Everything is already set up": "Ya está todo configurado",
+ "No controller that works yet": "Todavía no hay un mando que funcione",
+ "Looking for your controller...": "Buscando tu mando...",
+ "The board on %1 answers and can be the controller of the %2. You can skip the steps of the board.": "La placa en %1 responde y puede ser el mando de la %2. Puedes omitir los pasos de la placa.",
+ "The steps of the board follow.": "Siguen los pasos de la placa.",
+ "Is a board plugged in that works already? Then its steps are not needed.": "¿Hay conectada una placa que ya funciona? Entonces sus pasos no hacen falta.",
+ "Set it up anyway": "Configurarla de todos modos",
+ "Skip the check": "Omitir la comprobación"
+}

@@ -1,0 +1,11 @@
+{
+ "@what": "AIPlaysAll: Einrichtung überspringen, wenn das Board schon funktioniert, in dieser Sprache.",
+ "Everything is already set up": "Alles ist schon eingerichtet",
+ "No controller that works yet": "Noch kein Controller, der funktioniert",
+ "Looking for your controller...": "Ihr Controller wird gesucht...",
+ "The board on %1 answers and can be the controller of the %2. You can skip the steps of the board.": "Das Board an %1 antwortet und kann der Controller der %2 sein. Die Schritte des Boards können Sie überspringen.",
+ "The steps of the board follow.": "Die Schritte des Boards folgen.",
+ "Is a board plugged in that works already? Then its steps are not needed.": "Steckt ein Board, das schon funktioniert? Dann sind seine Schritte nicht nötig.",
+ "Set it up anyway": "Trotzdem einrichten",
+ "Skip the check": "Prüfung überspringen"
+}
