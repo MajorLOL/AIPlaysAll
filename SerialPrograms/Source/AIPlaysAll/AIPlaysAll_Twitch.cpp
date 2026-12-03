@@ -442,6 +442,12 @@ std::vector<std::string> mystery_ideas_for(const std::vector<std::string>& box, 
         if (rest.empty()){
             continue;
         }
+        //  Never an idea the chat could not propose either: the streamer's
+        //  own ideas go through the same filter (forbidden, outside the
+        //  game, links).
+        if (check_proposal(rest, FilterRules{1, 100000, {}}) != Rejection::NONE){
+            continue;
+        }
         all.emplace_back(rest);
         if (chapter.empty() || lower_part.compare(0, chapter.size() + 1, chapter + "_") == 0){
             fitting.emplace_back(rest);
@@ -677,7 +683,7 @@ const char* rejection_text(Rejection rejection){
     case Rejection::BLOCKED_WORD: return "that word is not allowed here.";
     case Rejection::SPAM: return "that looks like spam.";
     case Rejection::OUTSIDE_GAME: return "only something to do in the game itself.";
-    case Rejection::FORBIDDEN: return "Claude may not do that (release, buy, sell, trade, toss, nicknames, options, the PC).";
+    case Rejection::FORBIDDEN: return "that is not something Claude may do in this game.";
     }
     return "";
 }
@@ -1652,6 +1658,8 @@ std::string twitch_test_failures(){
             check(mystery_ideas_for(box, "C12_02_ROCK_SMASH").size() == 2, "C12 is not C1");
             check(mystery_ideas_for(box, "C5_01_HIDEOUT").size() == 1, "C5: only what is for anywhere");
             check(mystery_ideas_for(box, "").size() == 1, "no part: what is for anywhere");
+            const std::vector<std::string> bad = idea_list("release your starter; C1: buy a Magikarp; talk to Mom");
+            check(mystery_ideas_for(bad, "C1_01_VIRIDIAN_PC").size() == 1, "the box never draws a forbidden idea");
             const std::vector<std::string> frlg = idea_list(FRLG_MYSTERY_BOX);
             bool fine = frlg.size() >= 30;
             for (const std::string& idea : frlg){
