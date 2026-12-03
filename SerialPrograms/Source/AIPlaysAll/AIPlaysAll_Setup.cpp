@@ -11191,7 +11191,7 @@ const NetSpec& net_spec(const QString& console){
     //  buttons over Wi-Fi. Picked on the page of the boards of the Switch.
     static const NetSpec SYSBOT{
         "Connect a modded Switch",
-        "A Switch with custom firmware runs sys-botbase 3: it takes the buttons over Wi-Fi, so no board is needed. Later AIPlaysAll can also read the game's memory through it (for example for RNG); that is not built yet.",
+        "A Switch with custom firmware runs sys-botbase 3: it takes the buttons over Wi-Fi, so no board is needed. AIPlaysAll can also read the game's memory through it: the boxes of Scarlet/Violet and Legends: Z-A (Box Reader) and the seed finder of Legends: Arceus.",
         "Address of the Switch, with :6000", "192.168.1.90:6000",
         "On the Switch",
         {
