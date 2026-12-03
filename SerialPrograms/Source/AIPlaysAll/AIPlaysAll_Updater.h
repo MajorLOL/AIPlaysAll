@@ -122,8 +122,14 @@ bool copy_folder(const QString& from, const QString& to);
 
 //  Installs a package next to the program: moves (or copies) it to "folder"
 //  and copies the user's settings ("<data>UserSettings/" and the own
-//  languages) along. False, with a reason.
-bool install_side_by_side(const QString& package, const QString& folder, const QString& data, QString& error);
+//  languages) along. With "program" (the folder of this copy): the files it
+//  downloaded go along too (DownloadedResources/, and the files in Resources/
+//  that the new build does not bring, Pokemon Automation's), so that the new
+//  copy does not download them again. False, with a reason.
+bool install_side_by_side(
+    const QString& package, const QString& folder, const QString& data, QString& error,
+    const QString& program = QString()
+);
 
 
 //  ---------------------------------------------------------------------
