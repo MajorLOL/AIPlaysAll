@@ -1559,6 +1559,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_StreamSteps.cpp
     Source/AIPlaysAll/AIPlaysAll_ConsoleGuide.cpp
     Source/AIPlaysAll/AIPlaysAll_ConsoleGuide.h
+    Source/AIPlaysAll/AIPlaysAll_DirectStream.cpp
+    Source/AIPlaysAll/AIPlaysAll_DirectStream.h
     Source/AIPlaysAll/AIPlaysAll_Discord.cpp
     Source/AIPlaysAll/AIPlaysAll_Discord.h
     Source/AIPlaysAll/AIPlaysAll_Home.cpp

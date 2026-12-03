@@ -114,6 +114,16 @@ A text for the panel under the stream (Twitch: *Edit panels*), to copy:
 
 > **Privacy.** This stream is played by an AI (Claude, by Anthropic), and the chat votes on what it does. The stream keeps your Twitch name with your chaos coins (until 180 days after your last visit) and with the detours you proposed (the Hall of Fame). Ideas that win a vote are sent to Anthropic so that Claude can play them. Type `!privacy` in the chat for this, and `!forgetme` to remove your coins and your name. Chaos coins are free and worth nothing.
 
+## Without OBS (experimental)
+
+OBS is heavy on a small computer. AIPlaysAll can send the capture card and its sound to Twitch itself, with the FFmpeg that Qt already brings along (no download, no OBS):
+
+1. On Twitch: *Creator Dashboard > Settings > Stream*, copy the **Primary Stream key**.
+2. In AIPlaysAll: the **Twitch** logo, tab **Settings**, part **Stream without OBS**: paste the key, **Save** (it is encrypted for your Windows account, like the token) and **Test** (it connects to Twitch for a moment, without a picture).
+3. Pick the quality (720p 30 fps is the default and lightest) and turn on **Start stream without OBS**. Now **Start stream** in the top bar streams without OBS; the same part of the panel has its own Start/Stop and shows how it goes (frames and kilobits a second, the encoder, picture and sound).
+
+The picture is made H.264 on the graphics chip (Intel QuickSync, also NVIDIA or AMD) through Windows Media Foundation, else on the processor; the sound is the card's audio input. A lost connection is tried again every 5 seconds. **Not in it yet:** the overlay of the chat (vote, detour, timer), the chat column and the phone; for those, use OBS for now. Not tried with Twitch and a real card yet: the program's own test only encodes two seconds to a file.
+
 ## Discord
 
 The **Discord logo** in the top bar, beside OBS and Twitch, opens a panel with three tabs:
@@ -142,4 +152,4 @@ Still stuck? **Copy** on the tab Debug, and paste it in an [issue](https://githu
 
 ## Where it is in the code
 
-`SerialPrograms/Source/AIPlaysAll/`: `AIPlaysAll_Obs.h/.cpp` (the connection to OBS, the panel OBS, the connection tests), `AIPlaysAll_TwitchStream.h/.cpp` (the settings, the panel Twitch, the debug list), `AIPlaysAll_Twitch.h/.cpp` (chat rules, voting, coins), `AIPlaysAll_TwitchOverlay.h/.cpp` (the overlay pages) and `AIPlaysAll_PhoneFeed.h/.cpp` (the phone in OBS). Settings are saved in the settings folder as `AIPlaysAll-OBS.json` and `AIPlaysAll-Twitch.json`; the OBS password and the Twitch token in files of their own, encrypted.
+`SerialPrograms/Source/AIPlaysAll/`: `AIPlaysAll_Obs.h/.cpp` (the connection to OBS, the panel OBS, the connection tests), `AIPlaysAll_TwitchStream.h/.cpp` (the settings, the panel Twitch, the debug list), `AIPlaysAll_Twitch.h/.cpp` (chat rules, voting, coins), `AIPlaysAll_TwitchOverlay.h/.cpp` (the overlay pages) `AIPlaysAll_PhoneFeed.h/.cpp` (the phone in OBS) and `AIPlaysAll_DirectStream.h/.cpp` (the stream without OBS). Settings are saved in the settings folder as `AIPlaysAll-OBS.json` and `AIPlaysAll-Twitch.json`; the OBS password and the Twitch token in files of their own, encrypted.

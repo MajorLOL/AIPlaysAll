@@ -54,6 +54,7 @@
 #include "AIPlaysAll/AIPlaysAll_ConsoleGuide.h"
 #include "AIPlaysAll/AIPlaysAll_Discord.h"
 #include "AIPlaysAll/AIPlaysAll_Obs.h"
+#include "AIPlaysAll/AIPlaysAll_DirectStream.h"
 #include "AIPlaysAll/AIPlaysAll_TwitchStream.h"
 #include "AIPlaysAll/AIPlaysAll_Embed.h"
 #include "AIPlaysAll/AIPlaysAll_Home.h"
@@ -1167,6 +1168,31 @@ void MainWindow::make_app_view(bool test){
         actions.stream_state = []{
             using AIPlaysAll::Obs::State;
             using Look = AIPlaysAll::StreamButtonState::Look;
+            //  AIPlaysAll: the stream without OBS (panel Twitch), when it is on.
+            if (AIPlaysAll::DirectStream::in_use() || AIPlaysAll::DirectStream::running()){
+                using Direct = AIPlaysAll::DirectStream::State;
+                const AIPlaysAll::DirectStream::Status direct = AIPlaysAll::DirectStream::status();
+                AIPlaysAll::StreamButtonState out;
+                switch (direct.state){
+                case Direct::LIVE:
+                    out.look = direct.picture ? Look::LIVE : Look::PROBLEM;
+                    out.text = direct.picture
+                        ? AIPlaysAll::tr_ui("Live %1").arg(AIPlaysAll::Obs::duration_text(direct.live_ms))
+                        : AIPlaysAll::tr_ui("Live %1, no picture").arg(AIPlaysAll::Obs::duration_text(direct.live_ms));
+                    break;
+                case Direct::STARTING:
+                case Direct::RECONNECTING:
+                case Direct::STOPPING:
+                    out.look = Look::BUSY;
+                    out.text = AIPlaysAll::DirectStream::state_text(direct.state);
+                    break;
+                case Direct::OFF:
+                    out.look = direct.error.isEmpty() ? Look::IDLE : Look::PROBLEM;
+                    out.text = AIPlaysAll::tr_ui("Start stream");
+                    break;
+                }
+                return out;
+            }
             const AIPlaysAll::Obs::Status& status = AIPlaysAll::Obs::obs().status();
             AIPlaysAll::StreamButtonState out;
             //  A new try on its own while OBS is closed: shown as before the try.
@@ -1205,6 +1231,29 @@ void MainWindow::make_app_view(bool test){
         };
         actions.stream_pressed = [this]{
             using AIPlaysAll::Obs::State;
+            //  AIPlaysAll: the stream without OBS (panel Twitch), when it is on.
+            if (AIPlaysAll::DirectStream::in_use() || AIPlaysAll::DirectStream::running()){
+                if (AIPlaysAll::DirectStream::running()){
+                    const AIPlaysAll::DirectStream::Status direct = AIPlaysAll::DirectStream::status();
+                    if (direct.state == AIPlaysAll::DirectStream::State::LIVE && AIPlaysAll::Obs::obs_settings().ASK_BEFORE_STOP){
+                        AIPlaysAll::confirm_in_panel(
+                            this, AIPlaysAll::tr_ui("Stop stream"),
+                            AIPlaysAll::tr_ui("Stop the stream? It has been live for %1.").arg(AIPlaysAll::Obs::duration_text(direct.live_ms)),
+                            AIPlaysAll::tr_ui("Stop stream"),
+                            []{ AIPlaysAll::DirectStream::stop(); }
+                        );
+                        return;
+                    }
+                    AIPlaysAll::DirectStream::stop();
+                    return;
+                }
+                QString error;
+                if (!AIPlaysAll::DirectStream::start(error)){
+                    //  Something to set first (the key): the panel says what.
+                    show_window_panel(WindowPanel::TWITCH);
+                }
+                return;
+            }
             AIPlaysAll::Obs::Connection& obs = AIPlaysAll::Obs::obs();
             switch (obs.status().state){
             case State::LIVE:
