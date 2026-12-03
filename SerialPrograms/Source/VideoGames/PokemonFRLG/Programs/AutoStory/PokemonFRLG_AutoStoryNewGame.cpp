@@ -15,6 +15,9 @@
 #include "CommonTools/Async/InferenceRoutines.h"
 #include "CommonTools/Images/ImageFilter.h"
 #include "CommonTools/OCR/OCR_Routines.h"
+#include "CommonTools/OCR/OCR_PaddleOCR.h"
+#include "ML/Inference/ML_PaddleOCRPipeline.h"
+#include "CommonFramework/GlobalSettingsPanel.h"
 #include "CommonFramework/Language.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
@@ -527,6 +530,28 @@ bool try_new_game(StoryRuntime& rt, const std::string& player, const std::string
 }
 
 
+//  Loads the OCR models (PaddleOCR: the text recognition model and, for the
+//  multi-line reads of the intro, the detection model) before the first read.
+//  Loading them takes seconds on a slow PC; the caller does it while the
+//  controller waits anyway.
+static void warm_up_ocr(ConsoleHandle& console){
+    const WallClock start = current_time();
+    try{
+        OCR::ensure_ocr_instances(Language::English);
+        if (GlobalSettings::instance().OCR_LIBRARY == OcrLibrary::PADDLE_OCR){
+            OCR::ensure_paddle_ocr_instance(Language::English).detector();
+        }
+    }catch (const std::exception& e){
+        //  The first read loads them again and reports what is wrong.
+        console.log(std::string("OCR models not loaded ahead: ") + e.what(), COLOR_ORANGE);
+        return;
+    }
+    console.log("OCR models loaded ahead in " + std::to_string(
+        std::chrono::duration_cast<std::chrono::milliseconds>(current_time() - start).count()
+    ) + " ms.");
+}
+
+
 //  Deletes the save on the cartridge. The title screen checks the held
 //  buttons every frame: UP + B + SELECT (pokefirered title_screen.c,
 //  CLEAR_SAVE_BUTTON_COMBO) opens "Clear all save data areas?"
@@ -545,11 +570,15 @@ void delete_save(StoryRuntime& rt){
     pbf_mash_button(context, BUTTON_MINUS, GameSettings::instance().SELECT_BUTTON_MASH0);
     pbf_wait(context, 1000ms);
     pbf_controller_state(context, BUTTON_B | BUTTON_MINUS, DPAD_UP, {0, 0}, {0, 0}, 1500ms);
+    //  No OCR of "Clear all save data areas?": it only went to the log, and
+    //  as the first OCR of the program it loaded the OCR models there (build
+    //  144: the question stood 20 seconds on the screen, on the stream).
+    //  The load menu after the reset tells whether the save is gone.
     pbf_wait(context, 2000ms);
-    context.wait_for_all_requests();
-    console.log("After UP + B + SELECT: \"" + read_intro_text(rt) + "\"");
     tap(context, DPAD_UP, 400ms);
     tap(context, BUTTON_A, 6000ms);
+    //  The OCR models of the intro are loaded while the game resets.
+    warm_up_ocr(console);
     context.wait_for_all_requests();
 }
 
