@@ -379,6 +379,147 @@ std::vector<std::string> idea_list(const std::string& text){
 
 namespace{
 
+//  The words of a proposal that say what it asks: lower case, without signs
+//  and without the little words of English and Dutch.
+std::vector<std::string> idea_words(const std::string& text){
+    static const char* const LITTLE[] = {
+        "a", "an", "the", "to", "and", "please", "pls", "plz", "de", "het", "een", "en", "naar", "aub",
+    };
+    std::vector<std::string> out;
+    std::string word;
+    const std::string spaced = words_of(lower(text));
+    for (char c : spaced){
+        if (c != ' '){
+            word += c;
+            continue;
+        }
+        if (word.empty()){
+            continue;
+        }
+        bool little = false;
+        for (const char* entry : LITTLE){
+            little = little || word == entry;
+        }
+        if (!little){
+            out.emplace_back(word);
+        }
+        word.clear();
+    }
+    return out;
+}
+
+//  "C2" of "C2: idea", lower case; empty if the idea has no chapter.
+std::string idea_chapter(const std::string& idea, std::string* rest){
+    const size_t colon = idea.find(':');
+    if (colon == std::string::npos || colon < 2 || colon > 4 || (idea[0] != 'C' && idea[0] != 'c')){
+        return std::string();
+    }
+    for (size_t index = 1; index < colon; index++){
+        if (!std::isdigit((unsigned char)idea[index])){
+            return std::string();
+        }
+    }
+    if (rest != nullptr){
+        *rest = trim(idea.substr(colon + 1));
+    }
+    return lower(idea.substr(0, colon));
+}
+
+}
+
+bool same_idea(const std::string& a, const std::string& b){
+    const std::vector<std::string> first = idea_words(a);
+    return !first.empty() && first == idea_words(b);
+}
+
+std::vector<std::string> mystery_ideas_for(const std::vector<std::string>& box, const std::string& part){
+    const std::string lower_part = lower(part);
+    std::vector<std::string> fitting;
+    std::vector<std::string> all;
+    for (const std::string& idea : box){
+        std::string rest = idea;
+        const std::string chapter = idea_chapter(idea, &rest);
+        if (rest.empty()){
+            continue;
+        }
+        //  Never an idea the chat could not propose either: the streamer's
+        //  own ideas go through the same filter (forbidden, outside the
+        //  game, links).
+        if (check_proposal(rest, FilterRules{1, 100000, {}}) != Rejection::NONE){
+            continue;
+        }
+        all.emplace_back(rest);
+        if (chapter.empty() || lower_part.compare(0, chapter.size() + 1, chapter + "_") == 0){
+            fitting.emplace_back(rest);
+        }
+    }
+    return fitting.empty() ? all : fitting;
+}
+
+//  For each chapter of the AutoStory a few detours that can be done in a
+//  few minutes from where its segments start, and a few for anywhere. None
+//  needs to buy, sell, release, trade, save or change the party's order.
+const char* const FRLG_MYSTERY_BOX =
+    //  Anywhere.
+    "talk to the five people nearest to you and say their funniest line; "
+    "win the next wild battle with the second Pokemon of your party (switch in during the battle); "
+    "use only the first move of each Pokemon in the next two battles; "
+    "look at your trainer card and read out the play time; "
+    "find a hidden item with the help of the A button; "
+    //  C0: Pallet Town, Route 1, Viridian City.
+    "C0: talk to everyone in Pallet Town, Mom included; "
+    "C0: walk through every patch of tall grass on Route 1 once; "
+    "C0: read every sign in Viridian City; "
+    //  C1: Viridian Forest, Pewter City, Brock.
+    "C1: catch a Caterpie or a Weedle in Viridian Forest; "
+    "C1: beat every trainer in Viridian Forest; "
+    "C1: catch a Pikachu in Viridian Forest; "
+    "C1: walk around Pewter City and talk to the boy who wants to show you the gym; "
+    //  C2: Route 3, Mt. Moon, Cerulean City, Misty.
+    "C2: catch a Jigglypuff on Route 3; "
+    "C2: catch a Zubat or a Geodude in Mt. Moon; "
+    "C2: find an item on the floor of Mt. Moon; "
+    "C2: catch an Oddish or a Bellsprout on Route 24 or 25; "
+    "C2: look at every Pokemon in Bill's house; "
+    //  C3: Vermilion City, the S.S. Anne, Lt. Surge.
+    "C3: hear the chairman of the Pokemon Fan Club in Vermilion City out; "
+    "C3: catch a Diglett in Diglett's Cave; "
+    "C3: catch a Drowzee on Route 11; "
+    "C3: talk to every sailor on the S.S. Anne you can reach; "
+    //  C4: Rock Tunnel, Lavender Town, Celadon City, Erika.
+    "C4: catch a Pokemon you do not have yet on Route 8; "
+    "C4: go up to the roof of the Celadon Department Store and back down; "
+    "C4: talk to everyone in the Celadon Game Corner without playing; "
+    "C4: catch a Machop or a Geodude in Rock Tunnel; "
+    //  C5: the Rocket Hideout, the Pokemon Tower.
+    "C5: read the names on five graves in the Pokemon Tower; "
+    "C5: visit Mr. Fuji's house in Lavender Town and talk to everyone; "
+    "C5: beat a Rocket you have not fought yet; "
+    //  C6: Snorlax, Fuchsia City, the Safari Zone, Koga.
+    "C6: catch a new Pokemon in the tall grass of Route 14 or 15; "
+    "C6: look at every Pokemon in the zoo of Fuchsia City; "
+    "C6: talk to everyone in the Warden's house; "
+    //  C7: Saffron City, Silph Co., Sabrina.
+    "C7: visit the Fighting Dojo in Saffron City and beat its trainers; "
+    "C7: ride five different warp tiles in Silph Co.; "
+    "C7: talk to Mr. Psychic in Saffron City; "
+    //  C8: Cinnabar Island, the Pokemon Mansion, Blaine.
+    "C8: read every diary in the Pokemon Mansion; "
+    "C8: visit the Pokemon Lab on Cinnabar Island and talk to everyone; "
+    "C8: surf once around Cinnabar Island; "
+    //  C9: Viridian Gym, Route 22 and 23, Victory Road.
+    "C9: catch a Pokemon you do not have yet on Route 22 or 23; "
+    "C9: push one boulder in Victory Road onto a switch; "
+    //  C10: the Elite Four.
+    "C10: talk to everyone in the Pokemon Center of Indigo Plateau; "
+    //  C11, C12: Zapdos, Articuno, the Sevii Islands.
+    "C11: beat five wild Pokemon in the Power Plant; "
+    "C12: relax in the hot spring of the Ember Spa on One Island; "
+    "C12: catch a Ponyta or a Slugma on Kindle Road; "
+    "C12: break three rocks with Rock Smash on Kindle Road";
+
+namespace{
+
 //  A word with a dot in it and at least two letters after the dot: "bit.ly",
 //  "twitch.tv/x" (not "Mt." or "S.S.").
 bool has_link(const std::string& lower_text){
@@ -454,14 +595,26 @@ const char* const OUTSIDE_GAME[] = {
     "delete", "erase", "verwijder*", "wis", "reset*", "restart", "home menu", "home button", "home screen",
     "power off", "turn off", "uitzetten", "save the game", "save game", "save over", "opslaan", "sla op",
     "new game", "nieuw spel",
-    //  What cannot be undone, and money.
-    "release", "transfer", "trade", "vrijlaten", "laat vrij", "ruil*", "buy", "purchase", "koop", "kopen",
+    //  Money of the world outside the game.
     "pokecoin*", "spend", "uitgeven", "money", "geld", "credit*",
 };
 
-bool outside_game(const std::string& lower_text){
+//  What Claude may not do in the game (PokemonFRLG_ClaudeRules.h), even
+//  when the chat asks: refused before anything goes to Claude.
+const char* const FORBIDDEN_ACTIONS[] = {
+    "release*", "transfer", "vrijlaten", "laat vrij", "laat los",
+    "trade*", "ruil*", "cable club", "union room", "link",
+    "buy*", "purchase", "koop", "kopen", "sell*", "verkoop*", "mart", "winkel*",
+    "toss*", "throw away", "weggooi*", "gooi weg", "master ball", "masterball",
+    "nickname*", "bijnaam", "rename", "hernoem*", "name rater",
+    "option*", "optie*", "text speed", "tekstsnelheid",
+    "deposit", "withdraw", "pc box*",
+};
+
+bool has_entry(const std::string& lower_text, const char* const* list, size_t count){
     const std::string words = words_of(lower_text);
-    for (const char* entry : OUTSIDE_GAME){
+    for (size_t index = 0; index < count; index++){
+        const char* entry = list[index];
         std::string word = entry;
         const bool prefix = !word.empty() && word.back() == '*';
         if (prefix){
@@ -472,6 +625,13 @@ bool outside_game(const std::string& lower_text){
         }
     }
     return false;
+}
+
+bool outside_game(const std::string& lower_text){
+    return has_entry(lower_text, OUTSIDE_GAME, sizeof(OUTSIDE_GAME) / sizeof(OUTSIDE_GAME[0]));
+}
+bool forbidden_action(const std::string& lower_text){
+    return has_entry(lower_text, FORBIDDEN_ACTIONS, sizeof(FORBIDDEN_ACTIONS) / sizeof(FORBIDDEN_ACTIONS[0]));
 }
 
 }
@@ -508,6 +668,9 @@ Rejection check_proposal(const std::string& raw, const FilterRules& rules){
     if (outside_game(low)){
         return Rejection::OUTSIDE_GAME;
     }
+    if (forbidden_action(low)){
+        return Rejection::FORBIDDEN;
+    }
     return Rejection::NONE;
 }
 
@@ -520,6 +683,7 @@ const char* rejection_text(Rejection rejection){
     case Rejection::BLOCKED_WORD: return "that word is not allowed here.";
     case Rejection::SPAM: return "that looks like spam.";
     case Rejection::OUTSIDE_GAME: return "only something to do in the game itself.";
+    case Rejection::FORBIDDEN: return "that is not something Claude may do in this game.";
     }
     return "";
 }
@@ -618,6 +782,10 @@ PollEvent Poll::propose(const ChatMessage& message, const std::string& idea, int
         return event;
     default:;
     }
+    if (budget_spent() && !m_rescue){
+        event.reply = who + "the detours of this stream have used their budget: no more today.";
+        return event;
+    }
     if (!message.can_moderate() && !m_rescue){
         const auto iter = m_proposed_at.find(message.login);
         if (iter != m_proposed_at.end() && now < iter->second + m_rules.viewer_cooldown_ms){
@@ -632,7 +800,7 @@ PollEvent Poll::propose(const ChatMessage& message, const std::string& idea, int
     }
     const std::string text = trim(idea);
     for (size_t index = 0; index < m_choices.size(); index++){
-        if (lower(m_choices[index].idea) == lower(text)){
+        if (same_idea(m_choices[index].idea, text)){
             vote(message.login, index);
             event.reply = who + "that is choice " + std::to_string(index + 1) + " already: your vote is on it.";
             return event;
@@ -781,10 +949,20 @@ PollEvent Poll::handle(const ChatMessage& message, int64_t now){
             event.reply = "@" + message.name + " the mystery box opens after the vote or the detour that is on now.";
             return event;
         }
+        if (budget_spent()){
+            event.reply = "@" + message.name + " the detours of this stream have used their budget: the box stays shut.";
+            return event;
+        }
+        //  The ideas for the part of the story that plays now.
+        const std::vector<std::string> ideas = mystery_ideas_for(m_rules.mystery_box, m_story_part);
+        if (ideas.empty()){
+            event.reply = "The mystery box is empty: the streamer can fill it in the program's options.";
+            return event;
+        }
         //  Not a random number: a draw of its own, different every time and
         //  the same in a test.
         const uint64_t mixed = (uint64_t)now * 2654435761u + ++m_mystery_draws * 40503u;
-        const std::string& idea = m_rules.mystery_box[(size_t)(mixed % m_rules.mystery_box.size())];
+        const std::string idea = ideas[(size_t)(mixed % ideas.size())];
         event.winner = Choice{idea, "the mystery box", 0};
         m_deviation = true;
         m_returning = false;
@@ -1463,9 +1641,39 @@ std::string twitch_test_failures(){
         check(check_proposal("say hello in chat", rules) == Rejection::OUTSIDE_GAME, "the chat");
         check(check_proposal("go home to mom", rules) == Rejection::NONE, "home in the game is fine");
         check(check_proposal("go to the HOME menu", rules) == Rejection::OUTSIDE_GAME, "the HOME menu");
-        check(check_proposal("release all pokemon", rules) == Rejection::OUTSIDE_GAME, "release");
+        check(check_proposal("release all pokemon", rules) == Rejection::FORBIDDEN, "release");
+        check(check_proposal("sell all your potions", rules) == Rejection::FORBIDDEN, "sell");
+        check(check_proposal("buy a Magikarp in Mt. Moon", rules) == Rejection::FORBIDDEN, "buy");
+        check(check_proposal("nickname your starter Bob", rules) == Rejection::FORBIDDEN, "nickname");
+        check(check_proposal("throw away the master ball", rules) == Rejection::FORBIDDEN, "toss");
+        check(check_proposal("set the text speed to slow", rules) == Rejection::FORBIDDEN, "options");
+        check(check_proposal("beat Brock with only a Caterpie", rules) == Rejection::NONE, "a detour that may");
+        check(check_proposal("catch a Pidgey on Route 1", rules) == Rejection::NONE, "catching may");
+        check(same_idea("Catch the Pidgey!", "catch a pidgey"), "the same idea");
+        check(!same_idea("catch a Pidgey", "catch a Rattata"), "another idea");
+        {
+            const std::vector<std::string> box = idea_list("anywhere; C1: in the forest; C12: on Kindle Road");
+            const std::vector<std::string> c1 = mystery_ideas_for(box, "C1_03_VIRIDIAN_FOREST");
+            check(c1.size() == 2 && c1[1] == "in the forest", "the box for C1");
+            check(mystery_ideas_for(box, "C12_02_ROCK_SMASH").size() == 2, "C12 is not C1");
+            check(mystery_ideas_for(box, "C5_01_HIDEOUT").size() == 1, "C5: only what is for anywhere");
+            check(mystery_ideas_for(box, "").size() == 1, "no part: what is for anywhere");
+            const std::vector<std::string> bad = idea_list("release your starter; C1: buy a Magikarp; talk to Mom");
+            check(mystery_ideas_for(bad, "C1_01_VIRIDIAN_PC").size() == 1, "the box never draws a forbidden idea");
+            const std::vector<std::string> frlg = idea_list(FRLG_MYSTERY_BOX);
+            bool fine = frlg.size() >= 30;
+            for (const std::string& idea : frlg){
+                std::string rest = idea;
+                (void)idea_chapter(idea, &rest);
+                if (check_proposal(rest, FilterRules{4, 120, {}}) != Rejection::NONE){
+                    fine = false;
+                    check(false, "the FRLG box asks what is not allowed: " + rest);
+                }
+            }
+            check(fine, "the FRLG box");
+        }
         check(check_proposal("reset the game", rules) == Rejection::OUTSIDE_GAME, "reset");
-        check(check_proposal("laat vrij je starter", rules) == Rejection::OUTSIDE_GAME, "laat vrij");
+        check(check_proposal("laat vrij je starter", rules) == Rejection::FORBIDDEN, "laat vrij");
         check(check_proposal("verwijderen die save", rules) == Rejection::OUTSIDE_GAME, "verwijder*");
     }
 

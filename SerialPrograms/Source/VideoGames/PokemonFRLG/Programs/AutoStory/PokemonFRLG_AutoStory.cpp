@@ -3313,6 +3313,10 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
 
     while (current_segment <= last){
         const StorySegment& segment = script.segments[current_segment];
+        if (twitch){
+            //  For the mystery box: the detours of this part of the story.
+            twitch->set_story_part(segment.id);
+        }
         if (current_step == 0){
             send_program_status_notification(
                 env, NOTIFICATION_STATUS_UPDATE,

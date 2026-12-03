@@ -50,6 +50,7 @@
 #include "Assistant/Assistant_Service.h"
 #include "Assistant/Assistant_Settings.h"
 #include "ClaudePlays/ClaudePlays_Consoles.h"
+#include "VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudeRules.h"
 #include "AIPlaysAll_CaptureCards.h"
 #include "AIPlaysAll_ConsoleGuide.h"
 #include "AIPlaysAll_Instances.h"
@@ -256,6 +257,9 @@ CheckResult check_own_tests(){
     }
     if (!Twitch::twitch_test_failures().empty()){
         failed += "the rules of the Twitch chat";
+    }
+    if (!NintendoSwitch::PokemonFRLG::claude_rules_test_failures().empty()){
+        failed += "what Claude may not do in FireRed and LeafGreen";
     }
     {
         QStringList report;

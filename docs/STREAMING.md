@@ -82,6 +82,14 @@ A phone on the Raspberry Pi has no capture card. AIPlaysAll passes the pictures 
 
 Try a short test stream first. Accept new Twitch terms yourself in the Twitch dashboard.
 
+### What Claude may not do on stream (FireRed and LeafGreen)
+
+During a detour (and a rescue) Claude may not do what the AutoStory itself may: no releasing a Pokémon (and no PC boxes), no buying or selling, no trades or link play, no throwing items away and no MASTER BALL, no changes to the game's options, no nicknames, no changes to the order of the party, no saving, no new game or clearing the save. HOME, the console's menus and a soft reset cannot be pressed at all (the tool has no HOME button and presses one button at a time). Claude is told so, and the program checks it: before each press of A or START (and LEFT or RIGHT in the options) it reads the game screen, and refuses the press on a screen that leads there (the mart's BUY/SELL, RELEASE, "Toss out how many", the MASTER BALL's description, "Move to where?", the options). In AI Plays itself each rule is an option under *What Claude may not do*; a detour of the chat always has all of them. Experimental: the words are the game's English texts, not yet read off a console.
+
+The chat's proposals are checked before anything goes to Claude: links, the streamer's blocked words, spam, what is not about the game, and ideas that ask for something Claude may not do ("buy a Magikarp", "release your starter") are refused in the chat at once; an idea that is already in the vote with other words ("Catch the Pidgey!" and "catch a pidgey") becomes a vote for it. Only the winner goes to Claude, as a viewer's words between quotes. *Most all detours of a run may cost together* (5 US dollars by default) stops the detours once it is spent; *Most a deviation may cost* still holds for each.
+
+**Mystery box.** Left empty, the box has detours of its own for each part of the story of FireRed and LeafGreen (Pewter, Mt. Moon, Vermilion, ...), and `!mystery` draws one for the chapter the AutoStory is in. Your own ideas can do the same: start one with the chapter, `C2: catch a Zubat in Mt. Moon`; an idea without a chapter can be drawn anywhere.
+
 ## The rules of a stream
 
 Not legal advice; what AIPlaysAll does about it, and what is left to you.

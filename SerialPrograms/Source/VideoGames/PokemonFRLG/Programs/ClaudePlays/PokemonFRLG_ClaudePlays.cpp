@@ -62,6 +62,7 @@
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryBattle.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryMemory.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryTools.h"
+#include "PokemonFRLG_ClaudeRules.h"
 #include "PokemonFRLG_ClaudePlays.h"
 
 namespace PokemonAutomation{
@@ -145,6 +146,8 @@ struct ScreenRead{
     bool busy = false;
     //  What a text box or a question says (lower case, as it is read).
     std::string said;
+    //  A YES/NO question is open.
+    bool question = false;
 
     //  The game asks whether to save ("Would you like to save the game?",
     //  "There is already a saved file. Is it okay to overwrite it?").
@@ -178,6 +181,7 @@ ScreenRead read_screen(StoryRuntime& rt){
             one_line(read_story_text(rt.console, BATTLE_TEXT_BOX, true), 200) + "\".";
     }else if (question.detect(frame)){
         read.busy = true;
+        read.question = true;
         read.said = story_read_dialog(rt);
         read.text = "A YES/NO question: \"" + one_line(read.said, 200) + "\".";
     }else if (text_box.detect(frame)){
@@ -194,6 +198,19 @@ ScreenRead read_screen(StoryRuntime& rt){
         read.text = "No text box, menu or battle found: the overworld, or a screen the program does not know.";
     }
     return read;
+}
+
+//  All the text on the game screen, for the rules of what Claude may not
+//  do (PokemonFRLG_ClaudeRules.h): the dark text of the menus and text
+//  boxes on the whole screen, and the white text of the lower part (the
+//  bag's description of an item, the battle's text box).
+const ImageFloatBox WHOLE_GAME(0.0, 0.0, 1.0, 1.0);
+const ImageFloatBox LOWER_PART(0.0, 0.6, 1.0, 0.4);
+
+std::string read_for_rules(StoryRuntime& rt){
+    rt.context.wait_for_all_requests();
+    return read_story_text(rt.console, WHOLE_GAME, false) + " " +
+        read_story_text(rt.console, LOWER_PART, true);
 }
 
 //  The game's own picture (without the borders around it), as it goes to
@@ -303,7 +320,7 @@ std::vector<PlayTool> claude_plays_tools(bool allow_save){
     return tools;
 }
 
-std::string claude_plays_instructions(bool allow_save, bool external){
+std::string claude_plays_instructions(bool allow_save, bool external, const ClaudeRules& rules){
     std::string text =
         "You are Claude, playing Pokemon FireRed or LeafGreen (in English) on a real Nintendo Switch through " +
         std::string(external ? "the tools of the program " : "the program ") + PROGRAM_NAME + ". The program sees the "
@@ -336,9 +353,8 @@ std::string claude_plays_instructions(bool allow_save, bool external){
         ? "- Save the game only with save_game, and only when the goal asks for it or before something that "
           "could go wrong.\n"
         : "- Do not save the game: the user has not allowed it in this session.\n";
-    text +=
-        "- Never start a new game, delete the save file or release a Pokemon. Do not sell or throw away an "
-        "item, or teach a move over another, unless the goal says so.\n";
+    text += rule_instructions(rules);
+    text += "- Do not teach a move over another, unless the goal says so.\n";
     text += external
         ? "- When the goal is reached, or you see that it cannot be reached from here, call done: the program "
           "stops listening for calls then, and the user starts it again for another goal.\n"
@@ -394,6 +410,8 @@ struct Session{
 
     int enlarge = 2;
     bool allow_save = false;
+    //  What Claude may not do, checked on the screen before a press.
+    ClaudeRules rules;
     bool overlay = true;
     //  Claude Code plays, through the program's server.
     bool external = false;
@@ -439,6 +457,7 @@ Outcome press_buttons(Session& session, const JsonObject& input){
         bool dpad = false;
         Button button = BUTTON_A;
         DpadPosition direction = DPAD_NONE;
+        std::string name;
     };
     std::vector<Press> presses;
     std::string names;
@@ -483,6 +502,7 @@ Outcome press_buttons(Session& session, const JsonObject& input){
                 "\". The buttons are A, B, START, SELECT, L, R, UP, DOWN, LEFT, RIGHT. Nothing was pressed."
             );
         }
+        press.name = name;
         presses.push_back(press);
         names += (names.empty() ? "" : ", ") + name;
     }
@@ -491,11 +511,43 @@ Outcome press_buttons(Session& session, const JsonObject& input){
     if (presses_a && !session.allow_save && read_screen(session.rt).asks_to_save()){
         return Outcome::error(NO_SAVING);
     }
+    //  The rules (PokemonFRLG_ClaudeRules.h): the screen is read before a
+    //  press of A or START (or LEFT or RIGHT, for the options), and again
+    //  after a button that can change the screen.
+    const bool guarded = !session.allow_save || session.rules.any();
+    std::string screen;
+    bool screen_read = false;
+    std::string pressed;
     //  A direction held for less than 8 frames only turns a player who
     //  faces another way; held longer, a step follows the turn.
     const bool hold_given = input.get_value("hold_ms") != nullptr;
     const Milliseconds hold_asked(integer_between(input, "hold_ms", 160, 60, 3000));
-    for (const Press& press : presses){
+    for (size_t index = 0; index < presses.size(); index++){
+        const Press& press = presses[index];
+        const RulePress kind = press.dpad
+            ? (press.direction == DPAD_LEFT || press.direction == DPAD_RIGHT ? RulePress::SIDEWAYS : RulePress::OTHER)
+            : (press.button == BUTTON_A || press.button == BUTTON_PLUS ? RulePress::CONFIRM : RulePress::OTHER);
+        if (guarded && kind != RulePress::OTHER){
+            if (!screen_read){
+                screen = read_for_rules(session.rt);
+                screen_read = true;
+            }
+            const std::string why = rule_refusal(screen, kind, session.allow_save, session.rules);
+            if (!why.empty()){
+                session.env.log("AI Plays: a press refused: " + why + ". The screen: " + one_line(screen, 200), COLOR_ORANGE);
+                session.show("Not allowed: " + why, COLOR_ORANGE);
+                return Outcome::error(
+                    "Not pressed: " + press.name + ", because " + why + ". " +
+                    (pressed.empty() ? std::string("Nothing was pressed.") : "Pressed before it: " + pressed + ".") +
+                    " Press B to back out of this screen."
+                );
+            }
+        }
+        pressed += (pressed.empty() ? "" : ", ") + press.name;
+        if (!press.dpad){
+            //  A, B, START or SELECT can open or close a screen.
+            screen_read = false;
+        }
         if (press.dpad){
             pbf_press_dpad(session.context, press.direction, hold_given ? hold_asked : Milliseconds(100), 300ms);
             //  In a menu it moved the cursor, in the overworld it turned
@@ -615,6 +667,22 @@ Outcome advance_text(Session& session, const JsonObject& input){
     if (answer == "yes" && !session.allow_save && before.asks_to_save()){
         return Outcome::error(NO_SAVING);
     }
+    //  With rules, a YES goes only to a question that is on the screen now
+    //  and that the rules allow: a later one is not seen before it is said.
+    if (answer == "yes" && session.rules.any()){
+        if (!before.question){
+            return Outcome::error(
+                "In this session \"yes\" only goes to a YES/NO question that is on the screen now. Move the "
+                "text on to the question first (press B), then call advance_text with \"yes\". Nothing was pressed."
+            );
+        }
+        const std::string why = rule_refusal(read_for_rules(session.rt), RulePress::CONFIRM, session.allow_save, session.rules);
+        if (!why.empty()){
+            session.env.log("AI Plays: a YES refused: " + why, COLOR_ORANGE);
+            session.show("Not allowed: " + why, COLOR_ORANGE);
+            return Outcome::error("Not answered YES, because " + why + ". Answer \"no\". Nothing was pressed.");
+        }
+    }
     const bool battle_started = story_cutscene(session.rt, 0ms, limit, answer == "yes", "AI Plays");
     Outcome outcome;
     outcome.text = "Before: " + before.text + " ";
@@ -719,7 +787,7 @@ public:
         return game_tools(m_session.allow_save);
     }
     virtual std::string instructions() const override{
-        return claude_plays_instructions(m_session.allow_save, m_session.external);
+        return claude_plays_instructions(m_session.allow_save, m_session.external, m_session.rules);
     }
     virtual std::string screen() override{
         return read_screen(m_session.rt).text;
@@ -912,6 +980,7 @@ ClaudePlays::ClaudePlays()
         LockMode::LOCK_WHILE_RUNNING,
         false
     )
+    , RULES()
     , OVERLAY_NOTES(
         "<b>Show what Claude does on the video:</b><br>What Claude says and each action, in the log on the "
         "video (turn on \"Log\" above the video). The program's own log has all of it either way.",
@@ -934,6 +1003,7 @@ ClaudePlays::ClaudePlays()
     PA_ADD_OPTION(MAX_COST);
     PA_ADD_OPTION(PICTURE);
     PA_ADD_OPTION(ALLOW_SAVE);
+    PA_ADD_OPTION(RULES);
     PA_ADD_OPTION(OVERLAY_NOTES);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
     add_option(TAKEOVER.GIVE_BACK_SECONDS, "GIVE_BACK_SECONDS");
@@ -986,6 +1056,7 @@ void ClaudePlays::program(SingleSwitchProgramEnvironment& env, ProControllerCont
 
     Session session(env, layer.context(), rt);
     session.allow_save = ALLOW_SAVE;
+    session.rules = RULES.rules();
     session.overlay = OVERLAY_NOTES;
     session.external = external;
     switch ((Picture)PICTURE){
@@ -1089,6 +1160,8 @@ ChatDeviationResult play_chat_deviation(
 
     Session session(env, layer.context(), rt);
     session.allow_save = false;
+    //  A detour of the chat: every rule, whatever AI Plays has.
+    session.rules = ClaudeRules::all();
     session.overlay = true;
     session.external = false;
     session.enlarge = 2;
@@ -1126,6 +1199,8 @@ ChatDeviationResult play_chat_deviation(
             env.log("Twitch: " + result.note, COLOR_ORANGE);
         }
     }
+    //  What it cost, for the budget of the stream (also when it was cut off).
+    stream.add_cost(claude.usage().cost_usd);
     context.wait_for_all_requests();
     return result;
 }
