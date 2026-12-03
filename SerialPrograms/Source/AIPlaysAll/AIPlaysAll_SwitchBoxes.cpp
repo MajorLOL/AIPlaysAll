@@ -27,6 +27,7 @@
 #include "ComputerPrograms/ComputerProgram.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "Pokemon/Resources/Pokemon_PokemonNames.h"
+#include "Pokemon/Resources/Pokemon_PokemonSlugs.h"
 #include "AIPlaysAll_SysBot.h"
 #include "AIPlaysAll_SwitchBoxes.h"
 
@@ -43,14 +44,16 @@ const char* const ADDRESS_FIELD = "Address of sys-botbase";
 //  The name of the species, in English: from the Pokedex number, otherwise
 //  the name the game gave it (when not nicknamed), otherwise its number.
 std::string species_name(const Mon& mon){
-    if (mon.national != 0 && mon.national <= Pokemon::max_national_dex_number()){
+    if (mon.national != 0){
         try{
-            const std::string& slug = Pokemon::get_pokemon_from_national_dex_number(mon.national);
-            const Pokemon::PokemonNames* names = Pokemon::get_pokemon_name_nothrow(slug);
-            if (names != nullptr && !names->display_name().empty()){
-                return names->display_name();
+            const std::vector<std::string>& slugs = Pokemon::NATIONAL_DEX_SLUGS();
+            if (mon.national <= slugs.size()){
+                const Pokemon::PokemonNames* names = Pokemon::get_pokemon_name_nothrow(slugs[mon.national - 1]);
+                if (names != nullptr && !names->display_name().empty()){
+                    return names->display_name();
+                }
             }
-        }catch (...){}
+        }catch (...){}     //  the list could not be read: the other ways below
     }
     if (!mon.nicknamed && !mon.nickname.empty()){
         return mon.nickname;
