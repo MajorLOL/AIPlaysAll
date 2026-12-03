@@ -265,6 +265,10 @@ CheckResult check_own_tests(){
         QStringList report;
         if (checkup_tests(report) != 0){
             failed += "the self-test itself";
+            //  "The log says what": which of its checks.
+            for (const QString& line : report){
+                std::cerr << line.toStdString() << std::endl;
+            }
         }
     }
     {
@@ -1284,16 +1288,26 @@ int checkup_tests(QStringList& report){
         older_version("0.2", "0.2.1"), "the versions of the agent in their order");
     check(private_paths(QDir::homePath() + "/AIPlaysAll") == "~/AIPlaysAll" || QDir::homePath().size() <= 3, "the home folder as ~");
     //  What the test of the connection says to do, for the errors of the agent and of the network.
-    check(mobile_advice("adb: insufficient permissions for device: missing udev rules? user is in the plugdev group").contains("Unplug the phone"),
+    //  In the language of the interface: compared with the translation of the
+    //  same text, so this passes in every language (not only in English).
+    check(mobile_advice("adb: insufficient permissions for device: missing udev rules? user is in the plugdev group").startsWith(
+        tr_ui("Unplug the phone from the Raspberry Pi and plug it in again.")),
         "no USB permission: plug the phone in again");
-    check(mobile_advice("adb: device unauthorized.").contains("Allow"), "unauthorized: allow it on the phone");
-    check(mobile_advice("adb: no devices/emulators found").contains("USB debugging"), "no phone: plug it in, USB debugging");
-    check(mobile_advice("cannot reach the Raspberry Pi at aiplaysall.local:8765 (Socket operation timed out)").contains("10 to 15 minutes"),
+    check(mobile_advice("adb: device unauthorized.").contains(
+        tr_ui("It asks 'Allow USB debugging?': tick 'Always allow from this computer' and tap Allow.")), "unauthorized: allow it on the phone");
+    check(mobile_advice("adb: no devices/emulators found").contains(
+        tr_ui("On the phone, turn on USB debugging in the Developer options.")), "no phone: plug it in, USB debugging");
+    check(mobile_advice("cannot reach the Raspberry Pi at aiplaysall.local:8765 (Socket operation timed out)").startsWith(
+        tr_ui("Just after its first start the Pi needs 10 to 15 minutes before it answers: wait and test again.")),
         "no answer: wait for the first start, then the Wi-Fi");
-    check(mobile_advice("cannot reach the Raspberry Pi at pi.local:8765 (Host not found)").contains("IP address"), "a name that is not found: the IP address");
-    check(mobile_advice("the agent says 401: the token is missing or wrong").contains("token"), "a wrong token");
+    check(mobile_advice("cannot reach the Raspberry Pi at pi.local:8765 (Host not found)").contains(
+        tr_ui("Not found by its name? Look the Pi up in the list of devices of your router and type its IP address instead.")),
+        "a name that is not found: the IP address");
+    check(mobile_advice("the agent says 401: the token is missing or wrong") ==
+        tr_ui("The token is wrong. Use the token that AIPlaysAll put on the SD card (it is filled in after the card), or the one the installer printed."),
+        "a wrong token");
     check(mobile_advice("something else").isEmpty(), "nothing to say about the rest");
-    check(mobile_problem("adb: device unauthorized.\nThis adb server's $ADB_VENDOR_KEYS is not set\nTry 'adb kill-server' if that seems wrong.") == "the phone has not allowed the Raspberry Pi yet",
+    check(mobile_problem("adb: device unauthorized.\nThis adb server's $ADB_VENDOR_KEYS is not set\nTry 'adb kill-server' if that seems wrong.") == tr_ui("the phone has not allowed the Raspberry Pi yet"),
         "what went wrong, in plain words, without adb's own talk");
     check(mobile_problem("first line.\nsecond line") == "first line", "an error of several lines: its first");
     check(mobile_advice("adb: device unauthorized.").count('\n') == 3, "what to do: one step a line");
