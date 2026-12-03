@@ -38,7 +38,9 @@ taps, swipes and keys go through one `adb shell` that stays open (ShellSession):
                                         built from; git checks that the files are that commit), then its install-agent.sh
                                         runs, in a unit of its own (systemd-run, so the restart of the agent does not end
                                         it). Without `commit` (an older AIPlaysAll, a build of your own): the newest main.
-                                        Needs sudo without a password (the SD card of AIPlaysAll sets that up).
+                                        Since 0.5.2 root runs it (the service aiplaysall-update, from root's clone in
+                                        /opt/aiplaysall): the agent writes the commit to ~/aiplaysall-agent/update-commit
+                                        and may start only that service. An older installation: systemd-run with sudo.
                                         {started, running}; 409: why it cannot.
     GET  /v1/update                     {running, log}: whether an update runs, and the end of its log
     GET  /v1/audio                      the sound of the phone live: raw PCM, 16-bit little-endian, 48000 Hz, two channels
@@ -97,7 +99,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.5.1"
+VERSION = "0.5.2"
 #  What this agent can do that the first one (0.1.0) could not; AIPlaysAll asks for these before a program of its own plays.
 FEATURES = ("tap_kind", "app", "bot_file", "touch", "app_list", "heat", "power", "display", "models", "audio", "update")
 DISPLAY_SIZE = re.compile(r"[1-9][0-9]{2,4}x[1-9][0-9]{2,4}\Z")      #  the argument of `wm size`: two whole numbers, nothing else
@@ -250,6 +252,11 @@ class Adb:
 #  Without a udev rule adb on Linux says "insufficient permissions for device: missing udev rules?". The same rule as
 #  install-agent.sh: the group plugdev may use any USB device with an adb interface (class ff, subclass 42, protocol 01).
 UDEV_RULE_FILE = "/etc/udev/rules.d/51-aiplaysall-adb.rules"
+#  The services of root that install-agent.sh (0.5.2 and newer) writes; the user may start only these (and the bot).
+UPDATE_SERVICE = "aiplaysall-update.service"
+USB_SERVICE = "aiplaysall-usb.service"
+SERVICE_FOLDER = "/etc/systemd/system"
+UPDATE_LOG = "/var/log/aiplaysall-update.log"
 UDEV_RULE = ('SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ENV{ID_USB_INTERFACES}=="*:ff4201:*", '
              'MODE="0660", GROUP="plugdev", TAG+="uaccess"\n')
 
@@ -258,7 +265,9 @@ class UsbRepair:
     """Puts the udev rule in place (with sudo without a password, as the user of an SD card of AIPlaysAll has it) and starts
     the adb server again. At most once every `every` seconds; True when it was done."""
 
-    def __init__(self, adb_command=("adb",), sudo=("sudo", "-n"), rule_file=UDEV_RULE_FILE, every=60, clock=time.monotonic):
+    def __init__(self, adb_command=("adb",), sudo=("sudo", "-n"), rule_file=UDEV_RULE_FILE, every=60, clock=time.monotonic,
+                 service_folder=SERVICE_FOLDER):
+        self.service_folder = service_folder
         self.adb_command = list(adb_command)
         self.sudo = list(sudo)
         self.rule_file = rule_file
@@ -274,11 +283,15 @@ class UsbRepair:
                 return False
             self.last = now
         try:
-            steps = [
-                (self.sudo + ["tee", self.rule_file], UDEV_RULE.encode()),
-                (self.sudo + ["udevadm", "control", "--reload-rules"], None),
-                (self.sudo + ["udevadm", "trigger", "--subsystem-match=usb", "--action=add"], None),
-            ]
+            if os.path.exists(os.path.join(self.service_folder, USB_SERVICE)):
+                #  0.5.2 and newer: a service of root writes the rule; the user may only start it.
+                steps = [(self.sudo + ["/usr/bin/systemctl", "start", USB_SERVICE], None)]
+            else:
+                steps = [
+                    (self.sudo + ["tee", self.rule_file], UDEV_RULE.encode()),
+                    (self.sudo + ["udevadm", "control", "--reload-rules"], None),
+                    (self.sudo + ["udevadm", "trigger", "--subsystem-match=usb", "--action=add"], None),
+                ]
             for line, data in steps:
                 done = subprocess.run(line, input=data, capture_output=True, timeout=30)
                 if done.returncode != 0:
@@ -871,10 +884,18 @@ class Updater:
 
     UNIT = "aiplaysall-agent-update"
 
-    def __init__(self, folder=None, command=None, systemctl=("systemctl",)):
+    def __init__(self, folder=None, command=None, systemctl=("systemctl",), service_folder=SERVICE_FOLDER,
+                 start=("sudo", "-n", "/usr/bin/systemctl"), root_log=UPDATE_LOG):
         self.folder = folder or os.path.dirname(os.path.abspath(__file__))
         self.command = list(command) if command else None
         self.systemctl = list(systemctl)
+        self.service_folder = service_folder
+        self.start_command = list(start)
+        self.root_log = root_log
+
+    def by_root(self):
+        """True when install-agent.sh 0.5.2 or newer wrote the service of root that updates the agent."""
+        return os.path.exists(os.path.join(self.service_folder, UPDATE_SERVICE))
 
     def source(self):
         try:
@@ -885,14 +906,17 @@ class Updater:
         return source if source and os.path.isdir(os.path.join(source, ".git")) else None
 
     def log_file(self):
-        return os.path.join(self.folder, "update.log")
+        return self.root_log if self.by_root() else os.path.join(self.folder, "update.log")
 
     def running(self):
-        try:
-            done = subprocess.run(self.systemctl + ["is-active", self.UNIT], capture_output=True, timeout=10)
-        except (OSError, subprocess.TimeoutExpired):
-            return False
-        return done.stdout.decode(errors="ignore").strip() in ("active", "activating")
+        for unit in (UPDATE_SERVICE, self.UNIT):
+            try:
+                done = subprocess.run(self.systemctl + ["is-active", unit], capture_output=True, timeout=10)
+            except (OSError, subprocess.TimeoutExpired):
+                continue
+            if done.stdout.decode(errors="ignore").strip() in ("active", "activating"):
+                return True
+        return False
 
     def state(self):
         try:
@@ -908,6 +932,8 @@ class Updater:
         """`commit`: the commit to update to (40 hex digits), or None for the newest main."""
         if commit is not None and (not isinstance(commit, str) or not self.COMMIT.match(commit)):
             raise AgentError(400, "commit must be the 40 hex digits of a commit")
+        if self.by_root():
+            return self._start_by_root(commit)
         source = self.source()
         if source is None:
             raise AgentError(409, "this agent was not installed from a clone of AIPlaysAll, so it cannot update itself "
@@ -939,6 +965,31 @@ class Updater:
             why = done.stderr.decode(errors="ignore").strip()[-300:]
             if "password" in why:
                 why = "sudo asks for a password on this Pi (the SD card of AIPlaysAll sets up sudo without one): " + why
+            raise AgentError(409, "the update could not be started: " + (why or "exit %d" % done.returncode))
+        return {"started": True, "running": True}
+
+    def _start_by_root(self, commit):
+        if self.running():
+            return {"started": False, "running": True}
+        request = os.path.join(self.folder, "update-commit")
+        try:
+            if commit:
+                with open(request + ".new", "w", encoding="ascii") as handle:
+                    handle.write(commit)
+                os.replace(request + ".new", request)
+            elif os.path.exists(request):
+                os.remove(request)
+        except OSError as error:
+            raise AgentError(409, "the update could not be started: %s" % error)
+        line = self.start_command + ["start", "--no-block", UPDATE_SERVICE]
+        try:
+            done = subprocess.run(line, capture_output=True, timeout=30)
+        except (OSError, subprocess.TimeoutExpired) as error:
+            raise AgentError(409, "the update could not be started: %s" % error)
+        if done.returncode != 0:
+            why = done.stderr.decode(errors="ignore").strip()[-300:]
+            if "password" in why:
+                why = "sudo asks for a password: run install-agent.sh on the Pi once more (it writes the rule): " + why
             raise AgentError(409, "the update could not be started: " + (why or "exit %d" % done.returncode))
         return {"started": True, "running": True}
 

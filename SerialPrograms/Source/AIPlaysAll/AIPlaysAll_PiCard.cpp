@@ -141,7 +141,6 @@ QString user_data(const Settings& settings){
         "    groups: users,adm,dialout,audio,netdev,video,plugdev,input,gpio,sudo\n"
         "    shell: /bin/bash\n"
         "    lock_passwd: false\n"
-        "    sudo: ALL=(ALL) NOPASSWD:ALL\n"
         "ssh_pwauth: true\n"
         "runcmd:\n"
         "  - [bash, /boot/firmware/%3]\n"
@@ -219,29 +218,32 @@ QString firstboot_script(const QString& commit){
         "  chmod 600 \"$H/.config/gamebot/anthropic_api_key\"\n"
         "  echo \"The Claude API key is put in ~/.config/gamebot.\"\n"
         "fi\n"
-        "if [ ! -d \"$H/AIPlaysAll\" ]; then\n"
+        "# The code goes to /opt/aiplaysall, owned by root: the user cannot change what root runs (the updates of the agent\n"
+        "# run it too). The installer runs as root, for the user, so the user needs no sudo without a password.\n"
+        "R=/opt/aiplaysall\n"
+        "if [ ! -d \"$R/.git\" ]; then\n"
         "  for i in 1 2 3 4 5; do\n"
-        "    sudo -u \"$U\" -H git clone --depth 1 https://github.com/MajorLOL/AIPlaysAll \"$H/AIPlaysAll\" && break\n"
-        "    rm -rf \"$H/AIPlaysAll\"; echo \"Download failed ($i of 5, $(date)): trying again in 30 seconds.\"; sleep 30\n"
+        "    git clone --depth 1 https://github.com/MajorLOL/AIPlaysAll \"$R\" && break\n"
+        "    rm -rf \"$R\"; echo \"Download failed ($i of 5, $(date)): trying again in 30 seconds.\"; sleep 30\n"
         "  done\n"
-        "  [ -d \"$H/AIPlaysAll\" ] || { echo \"AIPlaysAll could not be downloaded. Is the date right? $(date)\"; exit 1; }\n"
+        "  [ -d \"$R/.git\" ] || { echo \"AIPlaysAll could not be downloaded. Is the date right? $(date)\"; exit 1; }\n"
         "else\n"
         "  # The card was prepared again (only the settings): the newest agent and installer.\n"
-        "  ( sudo -u \"$U\" -H git -C \"$H/AIPlaysAll\" fetch --depth 1 origin main && sudo -u \"$U\" -H git -C \"$H/AIPlaysAll\" checkout --detach FETCH_HEAD ) \\\n"
+        "  ( git -C \"$R\" fetch --depth 1 origin main && git -C \"$R\" checkout --detach --force FETCH_HEAD ) \\\n"
         "    || echo \"AIPlaysAll could not be updated: the one that is there is installed.\"\n"
         "fi\n"
         "# The code of the build of AIPlaysAll that prepared this card: exactly that commit (git checks the files against it).\n"
         "COMMIT=\"" + pinned + "\"\n"
         "if [ -n \"$COMMIT\" ]; then\n"
-        "  if sudo -u \"$U\" -H git -C \"$H/AIPlaysAll\" fetch --depth 1 origin \"$COMMIT\" && sudo -u \"$U\" -H git -C \"$H/AIPlaysAll\" checkout --detach FETCH_HEAD \\\n"
-        "      && [ \"$(sudo -u \"$U\" -H git -C \"$H/AIPlaysAll\" rev-parse HEAD)\" = \"$COMMIT\" ]; then\n"
+        "  if git -C \"$R\" fetch --depth 1 origin \"$COMMIT\" && git -C \"$R\" checkout --detach --force FETCH_HEAD \\\n"
+        "      && [ \"$(git -C \"$R\" rev-parse HEAD)\" = \"$COMMIT\" ]; then\n"
         "    echo \"AIPlaysAll is at commit $COMMIT, the one of the program that prepared the card.\"\n"
         "  else\n"
         "    echo \"Commit $COMMIT could not be fetched: the newest main is installed.\"\n"
         "  fi\n"
         "fi\n"
         "# AIPLAYSALL_HIDE_TOKEN: the token is not written in install.log, which is on the card (AIPlaysAll has it already).\n"
-        "cd \"$H\" && sudo -u \"$U\" -H env AIPLAYSALL_HIDE_TOKEN=1 bash \"$H/AIPlaysAll/Mobile/agent/install-agent.sh\"\n"
+        "cd \"$H\" && env AIPLAYSALL_USER=\"$U\" AIPLAYSALL_HIDE_TOKEN=1 bash \"$R/Mobile/agent/install-agent.sh\" </dev/null\n"
         "echo \"== $(date) AIPlaysAll: done ($?) ==\"\n"
     );
 }
@@ -1418,6 +1420,7 @@ int run_checks(QStringList& report){
           && data.contains("  - [bash, /boot/firmware/aiplaysall/firstboot.sh]\n"), "user-data names the Pi, the user and the first start");
     check(!data.contains(good.password) && !data.contains(good.wifi_password) && !data.contains(good.token), "user-data holds no password and no token");
     check(settings_file(good) == "secret pass\nHome Wi-Fi\nwifi-password\nNL\n0123456789abcdef0123456789abcdef\n\n", "the settings are one per line");
+    check(!data.contains("NOPASSWD"), "the user gets no sudo without a password (sudo asks for the password)");
     const QString script = firstboot_script();
     check(script.startsWith("#!/bin/bash\n") && !script.contains('\r') && !script.contains('\t'), "the script is a bash script with Linux line ends");
     check(script.contains("rm -f \"$CARD/settings\"") && script.contains("install-agent.sh") && script.contains(".aiplaysall-agent/token"),
@@ -1432,6 +1435,8 @@ int run_checks(QStringList& report){
         check(pinned.contains("COMMIT=\"" + commit + "\"\n") && pinned.contains("fetch --depth 1 origin \"$COMMIT\"")
               && pinned.indexOf("COMMIT=") > pinned.indexOf("git clone") && pinned.indexOf("COMMIT=") < pinned.indexOf("install-agent.sh"),
               "the Pi downloads the commit of the build that prepared the card, before the agent is installed");
+        check(pinned.contains("R=/opt/aiplaysall\n") && pinned.contains("AIPLAYSALL_USER=\"$U\"") && !pinned.contains("sudo -u \"$U\" -H git"),
+              "the code is root's own clone in /opt, and the installer runs as root for the user");
         check(firstboot_script("main; reboot").contains("COMMIT=\"\"\n") && firstboot_script(QString()).contains("COMMIT=\"\"\n"),
               "anything but 40 hex digits is not put in the script (the newest main then)");
     }
