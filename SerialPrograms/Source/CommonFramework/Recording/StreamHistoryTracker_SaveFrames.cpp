@@ -65,25 +65,19 @@ std::vector<uchar> compress_video_frame(VideoFrameConverter& converter, const QV
     // 1. Convert to a picture. The converter maps the frame to CPU memory
     // itself, and gives back its own conversion once that matched Qt's.
     const ImageRGB32 converted = converter.convert(frame);
-    if (!converted){
-        return {};
-    }
-
-    // 2. A 3-channel RGB888 picture is common for OpenCV. (The QImage of the
-    // converted picture points into it, which lives to the end of this
-    // function.)
-    QImage img = to_QImage_ref(converted).convertToFormat(QImage::Format_RGB888);
     //  A frame that could not be converted: nothing to compress (and its
     //  width of 0 would divide by zero below).
-    if (img.isNull()){
+    if (!converted || converted.width() == 0 || converted.height() == 0){
         return {};
     }
+    const int width = (int)converted.width();
+    const int height = (int)converted.height();
 
     int target_width;
     const StreamHistoryOption& settings = GlobalSettings::instance().STREAM_HISTORY;
     switch (settings.RESOLUTION){
     case StreamHistoryOption::Resolution::MATCH_INPUT:
-        target_width = img.width();
+        target_width = width;
         break;
     case StreamHistoryOption::Resolution::FORCE_720p:
         target_width = 1280;
@@ -94,27 +88,31 @@ std::vector<uchar> compress_video_frame(VideoFrameConverter& converter, const QV
     default:
         throw InternalProgramError(nullptr, PA_CURRENT_FUNCTION, "Resolution: Unknown enum.");                
     }
+    const int target_height = std::max(1, height * target_width / width);
 
-    // scale to target resolution
-    int target_height = img.height() * target_width / img.width();
-    img = img.scaled(target_width, target_height, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    // 2. The picture's own memory as an OpenCV matrix (no copy): ARGB32 is
+    // B, G, R, A in memory. Scaled and made BGR (what imencode expects) by
+    // OpenCV: the conversions to RGB888 and the smooth scaling of QImage
+    // took more time than the rest together, and at 1080p and 120 fps the
+    // worker could not keep up (build 0.2.0.137: "worker thread lagging"
+    // several times a second, with the CPU also busy with OCR).
+    cv::Mat bgra(height, width, CV_8UC4, const_cast<uint32_t*>(converted.data()), converted.bytes_per_row());
+    cv::Mat bgr;
+    if (target_width == width){
+        cv::cvtColor(bgra, bgr, cv::COLOR_BGRA2BGR);
+    }else{
+        cv::Mat scaled;
+        cv::resize(
+            bgra, scaled, cv::Size(target_width, target_height), 0, 0,
+            target_width < width ? cv::INTER_AREA : cv::INTER_LINEAR
+        );
+        cv::cvtColor(scaled, bgr, cv::COLOR_BGRA2BGR);
+    }
 
-
-    // 3. Wrap QImage memory into a cv::Mat (No-copy)
-    // Note: OpenCV expects BGR by default, but QImage is RGB. 
-    // we use cv::cvtColor later to fix this
-    cv::Mat mat(img.height(), img.width(), CV_8UC3, 
-                const_cast<unsigned char*>(img.bits()), img.bytesPerLine());
-
-    // 4. Compress using imencode
+    // 3. Compress using imencode
     std::vector<uchar> compressed_buffer;
     std::vector<int> params = {cv::IMWRITE_JPEG_QUALITY, settings.JPEG_QUALITY}; // 0-100
-    
-    // Convert RGB to BGR before encoding because imencode expects BGR
-    cv::Mat bgr_Mat;
-    cv::cvtColor(mat, bgr_Mat, cv::COLOR_RGB2BGR);
-    
-    cv::imencode(".jpg", bgr_Mat, compressed_buffer, params);
+    cv::imencode(".jpg", bgr, compressed_buffer, params);
 
     return compressed_buffer; // Store this in the circular buffer
 }
@@ -240,7 +238,21 @@ void StreamHistoryTracker::on_frame(std::shared_ptr<const VideoFrame> frame){
         // Drop oldest if we are falling behind
         if (m_pending_frames.size() >= MAX_PENDING_FRAMES){
             m_pending_frames.pop_front(); 
-            m_logger.log("StreamHistory worker thread lagging: Frame dropped.", COLOR_RED);
+            //  Not a line for each frame: at most one line in 10 seconds,
+            //  with how many were dropped (build 0.2.0.137 logged dozens a
+            //  second).
+            m_frames_dropped++;
+            const WallClock now = current_time();
+            if (m_last_drop_log == WallClock::min() || now - m_last_drop_log >= std::chrono::seconds(10)){
+                m_logger.log(
+                    "StreamHistory worker thread lagging: " + std::to_string(m_frames_dropped) +
+                    (m_frames_dropped == 1 ? " frame" : " frames") + " dropped" +
+                    (m_last_drop_log == WallClock::min() ? "." : " in the last 10 seconds or more."),
+                    COLOR_RED
+                );
+                m_last_drop_log = now;
+                m_frames_dropped = 0;
+            }
         }
         m_pending_frames.emplace_back(std::move(frame));
 
