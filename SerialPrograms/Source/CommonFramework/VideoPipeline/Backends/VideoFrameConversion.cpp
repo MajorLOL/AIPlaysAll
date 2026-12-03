@@ -9,6 +9,8 @@
 #include <cstdlib>
 #include <algorithm>
 #include <string>
+#include <map>
+#include <tuple>
 #include <vector>
 #include <QImage>
 #if defined(_M_X64) || defined(_M_AMD64) || defined(__SSE2__)
@@ -376,75 +378,137 @@ bool image_has_colors(const ImageViewRGB32& image){
 
 
 
+namespace{
+
+//  One comparison for all converters of the program: the program's
+//  snapshots, the stream history and AIPlaysAll's own pictures (OBS, the
+//  setup page) each had their own, each with 8 conversions a second for 8
+//  seconds, all at the start of a program (build 0.2.0.143: 50 ms for a
+//  picture, 14 frames of the history dropped). The choice for a video
+//  (size and format) is kept for every converter.
+struct SharedDecision{
+    std::mutex lock;
+    WallClock last_compare = WallClock::min();
+    int compared = 0;
+    int tries = 0;
+    double mean[YUV_CONVERSION_COUNT] = {};
+    int largest[YUV_CONVERSION_COUNT] = {};
+    //  The video being compared.
+    int width = 0;
+    int height = 0;
+    int format = 0;
+    //  The choices made: (width, height, format) -> conversion, or USE_QT.
+    std::map<std::tuple<int, int, int>, int> decided;
+};
+SharedDecision& shared_decision(){
+    static SharedDecision decision;
+    return decision;
+}
+
+}
+
+
 VideoFrameConverter::VideoFrameConverter(Logger& logger)
     : m_logger(logger)
     , m_choice(DECIDING)
 {
-    for (size_t i = 0; i < YUV_CONVERSION_COUNT; i++){
-        m_mean[i] = 0;
-        m_largest[i] = 0;
-    }
     const char* env = std::getenv("PA_QT_FRAME_CONVERSION");
     if (env != nullptr && env[0] == '1'){
         m_choice.store(USE_QT);
+        m_forced_qt = true;
         m_logger.log("Video frames: PA_QT_FRAME_CONVERSION=1, converted by Qt (QVideoFrame::toImage()).");
     }
 }
 
+bool VideoFrameConverter::matches(const QVideoFrame& frame) const{
+    return frame.width() == m_width.load(std::memory_order_relaxed) &&
+        frame.height() == m_height.load(std::memory_order_relaxed) &&
+        (int)frame.pixelFormat() == m_format.load(std::memory_order_relaxed);
+}
+void VideoFrameConverter::take_choice(const QVideoFrame& frame, int choice){
+    m_width.store(frame.width(), std::memory_order_relaxed);
+    m_height.store(frame.height(), std::memory_order_relaxed);
+    m_format.store((int)frame.pixelFormat(), std::memory_order_relaxed);
+    m_choice.store(choice, std::memory_order_release);
+}
+
 ImageRGB32 VideoFrameConverter::convert(const QVideoFrame& frame){
-    const int choice = m_choice.load(std::memory_order_acquire);
-    if (choice >= 0){
-        if (frame.width() == m_width && frame.height() == m_height && (int)frame.pixelFormat() == m_format){
-            ImageRGB32 image = yuv_frame_to_image_mapping(frame, YUV_CONVERSIONS[choice]);
-            if (image){
-                return image;
-            }
-        }
+    int choice = m_choice.load(std::memory_order_acquire);
+    //  (Qt's for this video; or always, by PA_QT_FRAME_CONVERSION.)
+    if (choice == USE_QT && (m_forced_qt || matches(frame))){
         return qt_frame_to_image(frame);
     }
-
-    ImageRGB32 qt = qt_frame_to_image(frame);
-    if (choice == DECIDING){
-        compare(frame, qt);
+    if (choice < 0 || !matches(frame)){
+        //  Not decided for this video here: the choice of another converter
+        //  for it, if there is one.
+        choice = DECIDING;
+        SharedDecision& shared = shared_decision();
+        //  (Not waiting while another converter compares: Qt's picture.)
+        std::unique_lock<std::mutex> lg(shared.lock, std::try_to_lock);
+        if (lg.owns_lock()){
+            auto iter = shared.decided.find({frame.width(), frame.height(), (int)frame.pixelFormat()});
+            if (iter != shared.decided.end()){
+                choice = iter->second;
+            }
+            lg.unlock();
+        }
+        if (choice == DECIDING){
+            ImageRGB32 qt = qt_frame_to_image(frame);
+            compare(frame, qt);
+            return qt;
+        }
+        take_choice(frame, choice);
+        if (choice < 0){
+            return qt_frame_to_image(frame);
+        }
     }
-    return qt;
+    ImageRGB32 image = yuv_frame_to_image_mapping(frame, YUV_CONVERSIONS[choice]);
+    if (image){
+        return image;
+    }
+    return qt_frame_to_image(frame);
 }
 
 void VideoFrameConverter::compare(const QVideoFrame& frame, const ImageRGB32& qt){
-    std::unique_lock<std::mutex> lg(m_lock, std::try_to_lock);
-    if (!lg.owns_lock() || m_choice.load(std::memory_order_acquire) != DECIDING){
+    SharedDecision& shared = shared_decision();
+    std::unique_lock<std::mutex> lg(shared.lock, std::try_to_lock);
+    if (!lg.owns_lock()){
         return;
+    }
+    const std::tuple<int, int, int> key{frame.width(), frame.height(), (int)frame.pixelFormat()};
+    if (shared.decided.find(key) != shared.decided.end()){
+        return;     //  (decided a moment ago: taken at the next frame)
     }
     //  At most one frame a second: a comparison takes 8 conversions.
     const WallClock now = current_time();
-    if (now < m_last_compare + std::chrono::seconds(1)){
+    if (now < shared.last_compare + std::chrono::seconds(1)){
         return;
     }
-    m_last_compare = now;
+    shared.last_compare = now;
     if (!image_has_colors(qt)){
         return;
     }
 
-    if (m_compared == 0){
-        m_width = frame.width();
-        m_height = frame.height();
-        m_format = (int)frame.pixelFormat();
-    }else if (frame.width() != m_width || frame.height() != m_height || (int)frame.pixelFormat() != m_format){
-        //  Another video: start again.
-        m_compared = 0;
-        m_width = frame.width();
-        m_height = frame.height();
-        m_format = (int)frame.pixelFormat();
+    if (shared.compared == 0 || frame.width() != shared.width || frame.height() != shared.height ||
+        (int)frame.pixelFormat() != shared.format
+    ){
+        //  The first frame, or another video: start (again).
+        shared.compared = 0;
+        shared.tries = 0;
+        shared.width = frame.width();
+        shared.height = frame.height();
+        shared.format = (int)frame.pixelFormat();
         for (size_t i = 0; i < YUV_CONVERSION_COUNT; i++){
-            m_mean[i] = 0;
-            m_largest[i] = 0;
+            shared.mean[i] = 0;
+            shared.largest[i] = 0;
         }
     }
 
     QVideoFrame copy = frame;
     if (!copy.map(QVideoFrame::ReadOnly)){
-        if (++m_tries >= 10){
-            m_choice.store(USE_QT, std::memory_order_release);
+        if (++shared.tries >= 10){
+            shared.decided[key] = USE_QT;
+            take_choice(frame, USE_QT);
             m_logger.log("Video frames: they cannot be mapped. Converted by Qt (QVideoFrame::toImage()).");
         }
         return;
@@ -455,12 +519,13 @@ void VideoFrameConverter::compare(const QVideoFrame& frame, const ImageRGB32& qt
         double mean = 0;
         int largest = 0;
         known = compare_images(own, qt, mean, largest);
-        m_mean[i] += mean;
-        m_largest[i] = std::max(m_largest[i], largest);
+        shared.mean[i] += mean;
+        shared.largest[i] = std::max(shared.largest[i], largest);
     }
     copy.unmap();
     if (!known){
-        m_choice.store(USE_QT, std::memory_order_release);
+        shared.decided[key] = USE_QT;
+        take_choice(frame, USE_QT);
         m_logger.log(
             "Video frames: " + QVideoFrameFormat::pixelFormatToString(frame.pixelFormat()).toStdString() +
             " " + std::to_string(frame.width()) + " x " + std::to_string(frame.height()) +
@@ -468,7 +533,7 @@ void VideoFrameConverter::compare(const QVideoFrame& frame, const ImageRGB32& qt
         );
         return;
     }
-    if (++m_compared < FRAMES_TO_COMPARE){
+    if (++shared.compared < FRAMES_TO_COMPARE){
         return;
     }
 
@@ -476,28 +541,30 @@ void VideoFrameConverter::compare(const QVideoFrame& frame, const ImageRGB32& qt
     std::string table;
     for (size_t i = 0; i < YUV_CONVERSION_COUNT; i++){
         char item[96];
-        snprintf(item, sizeof(item), "%s%s %.2f / %d", i == 0 ? "" : "; ", YUV_CONVERSIONS[i].name, m_mean[i] / m_compared, m_largest[i]);
+        snprintf(item, sizeof(item), "%s%s %.2f / %d", i == 0 ? "" : "; ", YUV_CONVERSIONS[i].name, shared.mean[i] / shared.compared, shared.largest[i]);
         table += item;
-        if (m_mean[i] < m_mean[best]){
+        if (shared.mean[i] < shared.mean[best]){
             best = i;
         }
     }
-    const double best_mean = m_mean[best] / m_compared;
+    const double best_mean = shared.mean[best] / shared.compared;
     const std::string what =
         QVideoFrameFormat::pixelFormatToString(frame.pixelFormat()).toStdString() + " " +
         std::to_string(frame.width()) + " x " + std::to_string(frame.height());
-    if (best_mean <= 1.5){
-        m_choice.store((int)best, std::memory_order_release);
+    const int choice = best_mean <= 1.5 ? (int)best : USE_QT;
+    shared.decided[key] = choice;
+    shared.compared = 0;
+    take_choice(frame, choice);
+    if (choice >= 0){
         m_logger.log(
-            "Video frames (" + what + "): converted without Qt from now on (" + YUV_CONVERSIONS[best].name +
-            "). Color difference with QVideoFrame::toImage() over " + std::to_string(m_compared) +
-            " frames, mean / largest: " + table + "."
+            "Video frames (" + what + "): converted without Qt from now on, in every part of the program (" +
+            YUV_CONVERSIONS[best].name + "). Color difference with QVideoFrame::toImage() over " +
+            std::to_string(FRAMES_TO_COMPARE) + " frames, mean / largest: " + table + "."
         );
     }else{
-        m_choice.store(USE_QT, std::memory_order_release);
         m_logger.log(
             "Video frames (" + what + "): the own conversion's colors differ from QVideoFrame::toImage(), "
-            "which converts them. Mean / largest difference over " + std::to_string(m_compared) +
+            "which converts them. Mean / largest difference over " + std::to_string(FRAMES_TO_COMPARE) +
             " frames: " + table + ".",
             COLOR_ORANGE
         );

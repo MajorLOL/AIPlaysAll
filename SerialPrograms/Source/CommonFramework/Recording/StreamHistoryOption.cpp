@@ -94,7 +94,11 @@ StreamHistoryOption::StreamHistoryOption()
             {VideoFPS::FPS_01,   "fps-01",    "1 FPS"},
         },
         LockMode::UNLOCK_WHILE_RUNNING,
-        VideoFPS::FPS_10
+        //  AIPlaysAll: 5, not 10. The history is only for error reports, and
+        //  each frame is converted and made a JPEG while the program, OCR
+        //  and OBS need the processor too (build 0.2.0.143, streaming: 13
+        //  to 60 frames dropped every 10 seconds at 10).
+        VideoFPS::FPS_05
     )
     , JPEG_QUALITY(
         "<b>JPEG Quality:</b><br>"
