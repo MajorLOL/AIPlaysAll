@@ -34,6 +34,7 @@
 #include <QDesktopServices>
 #include <QDir>
 #include <QElapsedTimer>
+#include <QMimeData>
 #include <QEventLoop>
 #include <QFontDatabase>
 #include <QGuiApplication>
@@ -575,8 +576,21 @@ public:
     }
     void copy_text(const QString& text){
         m_copied = text;
+        m_copied_file.clear();
         if (!m_test_mode){
             QGuiApplication::clipboard()->setText(text);
+        }
+    }
+    //  A file on the clipboard, the way Explorer copies one: Ctrl+V in the
+    //  chat adds it as an attachment (on Windows Qt hands the link over as
+    //  CF_HDROP). No text with it, or the chat would paste the path instead.
+    void copy_file(const QString& path){
+        m_copied.clear();
+        m_copied_file = path;
+        if (!m_test_mode){
+            QMimeData* data = new QMimeData();
+            data->setUrls({QUrl::fromLocalFile(path)});
+            QGuiApplication::clipboard()->setMimeData(data);
         }
     }
     void open_device_manager(){
@@ -951,6 +965,9 @@ public:
     const QString& copied() const{
         return m_copied;
     }
+    const QString& copied_file() const{
+        return m_copied_file;
+    }
     bool device_manager_opened() const{
         return m_device_manager_opened;
     }
@@ -1315,6 +1332,7 @@ private:
     QString m_last_url;
     QString m_last_folder;
     QString m_copied;
+    QString m_copied_file;
     bool m_device_manager_opened = false;
     int m_minimize_requests = 0;
     bool m_cursor_hidden = false;
@@ -6173,8 +6191,7 @@ public:
             m_level = id.mid(4).toInt();
             m_log_offset = 0;
         }else if (id == "copy-claude"){
-            canvas.copy_text(report());
-            toast(T("Copied. Paste it into Claude."));
+            copy_for_claude(canvas);
         }else if (id == "copy-log"){
             canvas.copy_text(visible_log_text());
             toast(T("Copied."));
@@ -6953,23 +6970,57 @@ private:
         return scrub_private_text(out.join("\n")) + "\n";
     }
 
-    void save_report(Canvas& canvas){
+    //  The report in a file of the folder Debug (next to the program, or in
+    //  the documents when that cannot be written): its path, or nothing.
+    QString write_report(const Canvas& canvas, const QString& text, const QString& extension){
         QString folder = QDir(canvas.app_folder().isEmpty() ? QDir::currentPath() : canvas.app_folder()).filePath("Debug");
         if (!QDir().mkpath(folder)){
             folder = QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)).filePath("AIPlaysAll Debug");
             QDir().mkpath(folder);
         }
-        const QString path = QDir(folder).filePath("AIPlaysAll-debug-" + QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss") + ".txt");
+        const QString path = QDir(folder).filePath("AIPlaysAll-debug-" + QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss") + extension);
         QFile file(path);
-        if (file.open(QIODevice::WriteOnly | QIODevice::Text)){
-            file.write(report().toUtf8());
-            file.close();
-            m_saved_path = QFileInfo(path).fileName();
+        if (!file.open(QIODevice::WriteOnly | QIODevice::Text)){
+            return QString();
+        }
+        file.write(text.toUtf8());
+        file.close();
+        m_saved_path = QFileInfo(path).fileName();
+        return path;
+    }
+    void save_report(Canvas& canvas){
+        const QString path = write_report(canvas, report(), ".txt");
+        if (!path.isEmpty()){
             toast(T("Saved in the folder Debug."));
-            canvas.open_folder(folder);
+            canvas.open_folder(QFileInfo(path).absolutePath());
         }else{
             toast(T("Could not save the file."));
         }
+    }
+    //  How much text "Copy for Claude" still puts on the clipboard as text.
+    //  A chat message cannot be as long as the whole report (Dennis got "the
+    //  message is too long" with ~60,000 characters) and Anthropic gives no
+    //  exact number, so the line is drawn well below that. A longer report
+    //  becomes a .md file that is on the clipboard as a file: Ctrl+V in the
+    //  chat attaches it, and the folder opens to drag it in from there.
+    static constexpr int CHAT_TEXT_LIMIT = 20000;
+    void copy_for_claude(Canvas& canvas){
+        const QString text = report();
+        if (text.size() <= CHAT_TEXT_LIMIT){
+            canvas.copy_text(text);
+            toast(T("Copied. Paste it into Claude."));
+            return;
+        }
+        const QString path = write_report(canvas, text, ".md");
+        if (path.isEmpty()){
+            //  Better too long than nothing: the chat may still take it as a file.
+            canvas.copy_text(text);
+            toast(T("Could not save the file."));
+            return;
+        }
+        canvas.copy_file(path);
+        canvas.open_folder(QFileInfo(path).absolutePath());
+        toast(T("Too long for a chat message: copied as a file. Paste it into Claude."));
     }
     void toast(const QString& text){
         m_toast = text;
@@ -17371,6 +17422,18 @@ int run_setup_test(QApplication& application, const QString& folder){
         const QString saved_name = programs_canvas.page_state().section("saved=", 1);
         checker.check(!saved_name.isEmpty() && QFile::exists(QDir(app + "/Debug").filePath(saved_name)), "Save .txt makes a file in the folder Debug");
         checker.check(programs_canvas.last_folder().endsWith("Debug"), "and shows where it is");
+
+        //  A report too long for a chat message: a file, on the clipboard as a file.
+        for (int c = 0; c < 500; c++){
+            log.add(0, c % 2 == 0
+                ? "Board: sent A down, one step of a long run of the test"
+                : "Video: a frame was looked at, nothing new on the screen");
+        }
+        programs_canvas.wait(1.2);
+        programs_canvas.click("copy-claude");
+        const QString long_file = programs_canvas.copied_file();
+        checker.check(long_file.endsWith(".md") && QFile::exists(long_file) && QFileInfo(long_file).size() > 20000, "Copy for Claude makes a .md file when the report is too long for a chat message");
+        checker.check(programs_canvas.copied().isEmpty() && programs_canvas.last_folder().endsWith("Debug"), "it copies the file, not the text, and shows where it is");
 
         //  The cards.
         checker.check(programs_canvas.has_hit("source"), "there is a list of cards to pick from");
