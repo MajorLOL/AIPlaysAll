@@ -389,6 +389,7 @@ bool try_new_game(StoryRuntime& rt, const std::string& player, const std::string
     WallClock rival_time = WallClock::min();
     std::string last_text;
     int checks = 0;
+    bool said_not_reading = false;
     const WallClock intro_start = current_time();
     const WallClock deadline = intro_start + 8min;
     while (current_time() < deadline){
@@ -417,11 +418,29 @@ bool try_new_game(StoryRuntime& rt, const std::string& player, const std::string
             continue;
         }
 
-        const std::string text = read_intro_text(rt);
-        if (text != last_text && simple(text).size() >= 4){
+        //  Oak's text is read only where it decides something: after a
+        //  naming screen (his question about the name, his last words).
+        //  Before the player's naming screen, and from the player's YES to
+        //  the rival's naming screen, A goes on without reading: a read
+        //  takes 2-3 seconds on the CPU, and made each page of the intro
+        //  take 3.4 seconds instead of 1 (build 0.2.0.137). The naming
+        //  screen is still looked for before each A (a picture, no OCR),
+        //  and type_name() clears letters an A typed there.
+        const bool read_text = (player_typed > 0 && !player_checked) || rival_typed > 0;
+        if (!read_text && !said_not_reading){
+            console.log("Intro: A through Oak's talk without reading it, up to the naming screen.");
+            said_not_reading = true;
+        }
+        if (read_text){
+            said_not_reading = false;
+        }
+        const std::string text = read_text ? read_intro_text(rt) : std::string();
+        if (read_text && text != last_text && simple(text).size() >= 4){
             console.log("Intro text: \"" + text + "\"");
         }
-        last_text = text;
+        if (read_text){
+            last_text = text;
+        }
 
         if (player_typed > 0 && !player_checked && has(text, "your name is")){
             const std::string full = read_intro_text(rt);

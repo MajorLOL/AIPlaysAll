@@ -3096,6 +3096,11 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             env.log("Could not write the program's files in " + SETTINGS_PATH() + ".", COLOR_ORANGE);
         }
         env.log("New game saved in the bedroom: the story from " + std::string(script.segments[0].id) + ", step 1.", COLOR_BLUE);
+        //  "Start a new game" is off now, also in the settings file: written
+        //  at once, not only when the window closes. (Build 0.2.0.137: the
+        //  box was still on at the next start, after a window that was not
+        //  closed, or settings that went along to the next build.)
+        request_panel_settings_save();
         if (!options_set){
             throw ProgramFinishedException(
                 "New game made and saved in the bedroom, but the game options could not be set (see the log): "
