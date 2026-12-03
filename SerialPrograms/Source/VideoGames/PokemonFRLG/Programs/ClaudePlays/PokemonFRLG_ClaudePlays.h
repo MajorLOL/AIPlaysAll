@@ -24,9 +24,9 @@
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
 #include "NintendoSwitch/Options/NintendoSwitch_GoHomeWhenDoneOption.h"
 #include "AIPlaysAll/Assistant/Assistant_Play.h"
+#include "AIPlaysAll/ClaudePlays/ClaudePlays_KeyboardTakeover.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_Engine.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_External.h"
-#include "AIPlaysAll/ClaudePlays/ClaudePlays_KeyboardTakeover.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
