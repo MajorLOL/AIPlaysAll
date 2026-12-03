@@ -635,7 +635,7 @@ public:
         int x, y, w, h;
         fit(width, height, out->width, out->height, x, y, w, h);
 #if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
-        const bool full_range = frame.surfaceFormat().colorRange() == QVideoFrameFormat::ColorRange_Video_Full;
+        const bool full_range = frame.surfaceFormat().colorRange() == QVideoFrameFormat::ColorRange_Full;
 #else
         const bool full_range = false;
 #endif
