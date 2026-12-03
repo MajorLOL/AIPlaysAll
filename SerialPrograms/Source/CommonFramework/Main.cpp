@@ -7,6 +7,7 @@
 #include <QApplication>
 #include <QFileInfo>
 #include <QTimer>
+#include <QQuickWidget>
 #include "Common/Cpp/Logging/LastLogTracker.h"
 #include "Common/Cpp/Logging/FileLogger.h"
 #include "Common/Cpp/Logging/GlobalLogger.h"
@@ -26,6 +27,7 @@
 #include "CommonFramework/Tools/GlobalThreadPools.h"
 #include "CommonFramework/Panels/OptionsPanel.h"
 #include "CommonFramework/VideoPipeline/Backends/CameraImplementations.h"
+#include "CommonFramework/VideoPipeline/Backends/CameraWidgetQt6_QQuickWidget.h"
 #include "CommonTools/OCR/OCR_Routines.h"
 #include "Tests/CommandLineTests.h"
 #include "ControllerInput/ControllerInput.h"
@@ -158,6 +160,27 @@ CommandLineParsedArgs parse_command_line_args(int argc, char *argv[]){
     return args;
 }
 
+
+//  AIPlaysAll: the video of a program (the backend "Qt6: QQuickWidget", the
+//  one on Windows) is drawn by the graphics card. The first time such a widget
+//  was put in the main window, Qt made the main window's native window anew
+//  for the graphics card: the whole window was black for about half a second
+//  at the first start of a program (build 145: "Embedding: the window was
+//  made anew"), and after that never again. A hidden one in the main window
+//  from the start makes its native window the right kind at once, as it is
+//  after the first program anyway. It is never shown and loads nothing.
+static void prepare_window_for_video(QWidget& window){
+    if (dynamic_cast<const CameraQt6_QQuickWidget::CameraBackend*>(&get_camera_backend()) == nullptr){
+        return;
+    }
+    QQuickWidget* seed = new QQuickWidget(&window);
+    seed->setObjectName("AIPlaysAllVideoSeed");
+    seed->setAttribute(Qt::WA_TransparentForMouseEvents, true);
+    seed->setFocusPolicy(Qt::NoFocus);
+    seed->setGeometry(0, 0, 1, 1);
+    seed->hide();
+    global_logger_tagged().log("Video: the main window is made for the video of the graphics card from the start.");
+}
 
 int run_program(int argc, char *argv[]){
 //    qputenv("QT_RHI_BACKEND", "opengl");
@@ -689,6 +712,10 @@ int run_program(int argc, char *argv[]){
     //  with a clock of its own, then through one that its pictures drive.
     std::unique_ptr<MainWindow> window = std::make_unique<MainWindow>();
     MainWindow& w = *window;
+    //  Before its native window is made (embedding makes it).
+    if (!AIPlaysAll::is_test_run() && args.ui_screenshots_folder.empty()){
+        prepare_window_for_video(w);
+    }
     //  An installation in the main window: its window is a child of that.
     if (AIPlaysAll::is_embedded()){
         if (!AIPlaysAll::embed_instance_window(&w)){
