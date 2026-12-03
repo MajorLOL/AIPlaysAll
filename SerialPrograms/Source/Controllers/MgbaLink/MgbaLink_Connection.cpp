@@ -4,6 +4,7 @@
  *
  */
 
+#include <algorithm>
 #include <format>
 #include "Common/Cpp/Color.h"
 #include "Common/Cpp/Exceptions.h"
@@ -177,6 +178,22 @@ uint64_t Connection::keys(uint64_t frame, uint16_t mask){
         );
     }
     return *late;
+}
+
+std::vector<uint8_t> Connection::read_memory(uint32_t address, size_t bytes){
+    std::vector<uint8_t> data;
+    data.reserve(bytes);
+    while (data.size() < bytes){
+        const size_t part = std::min(bytes - data.size(), READ_MAX_BYTES);
+        const uint64_t at = (uint64_t)address + data.size();
+        std::string reply = command(std::format("READ 0x{:08X} {}", at, part));
+        std::optional<std::vector<uint8_t>> read = parse_read_reply(reply);
+        if (!read || read->size() != part){
+            fail(std::format("Unexpected READ reply: {}", reply.substr(0, 80)));
+        }
+        data.insert(data.end(), read->begin(), read->end());
+    }
+    return data;
 }
 
 void Connection::fail(std::string message){

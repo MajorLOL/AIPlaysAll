@@ -30,6 +30,7 @@
  */
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <optional>
 #include <string>
@@ -48,9 +49,11 @@
 #include "CommonFramework/VideoPipeline/VideoOverlay.h"
 #include "CommonTools/VisualDetectors/BlackScreenDetector.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
+#include "NintendoSwitch/Controllers/MgbaLink/NintendoSwitch_MgbaLink_ProController.h"
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
 #include "NintendoSwitch/NintendoSwitch_ConsoleHandle.h"
 #include "AIPlaysAll/Assistant/Assistant_Play.h"
+#include "AIPlaysAll/AIPlaysAll_FrlgMemory.h"
 #include "AIPlaysAll/AIPlaysAll_TwitchStream.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_KeyboardTakeover.h"
 #include "Pokemon/Pokemon_Strings.h"
@@ -198,6 +201,46 @@ ScreenRead read_screen(StoryRuntime& rt){
         read.text = "No text box, menu or battle found: the overworld, or a screen the program does not know.";
     }
     return read;
+}
+
+//  AIPlaysAll: on mGBA, what the game's own memory says (the team, the
+//  other side of a battle, badges, Pokedex, money: AIPlaysAll_FrlgMemory.h).
+//  Empty on a Switch, or when mGBA's bridge.lua cannot read (older than 0.2).
+std::string game_memory(StoryRuntime& rt, bool in_battle){
+    ProController_MgbaLink* mgba = dynamic_cast<ProController_MgbaLink*>(&rt.context.controller());
+    if (mgba == nullptr){
+        return std::string();
+    }
+    //  Where the party was found last time: tried first.
+    static std::atomic<uint32_t> last_party{0};
+    static std::atomic<bool> warned{false};
+    try{
+        const uint32_t known = last_party.load();
+        AIPlaysAll::FrlgMemory::Snapshot snapshot = AIPlaysAll::FrlgMemory::read_snapshot(
+            [mgba](uint32_t address, size_t bytes){
+                return mgba->read_memory(address, bytes);
+            },
+            known != 0 ? std::optional<uint32_t>(known) : std::nullopt
+        );
+        if (snapshot.party_address){
+            last_party.store(*snapshot.party_address);
+        }
+        return AIPlaysAll::FrlgMemory::describe(snapshot, in_battle);
+    }catch (ConnectionException& e){
+        if (!warned.exchange(true)){
+            rt.console.log(
+                "AI Plays: the game's memory could not be read on mGBA (load bridge.lua 0.2 or later): " + e.message(),
+                COLOR_ORANGE
+            );
+        }
+        return std::string();
+    }
+}
+
+//  What a result says about the screen, with the game's memory on mGBA.
+std::string screen_words(StoryRuntime& rt, const ScreenRead& screen){
+    const std::string memory = game_memory(rt, screen.text.rfind("A battle", 0) == 0);
+    return memory.empty() ? screen.text : screen.text + " " + memory;
 }
 
 //  All the text on the game screen, for the rules of what Claude may not
@@ -761,7 +804,7 @@ PlayResult run_call(Session& session, const PlayCall& call){
     result.is_error = outcome.is_error;
     result.text = outcome.text;
     const ScreenRead screen = read_screen(session.rt);
-    result.text += (result.text.empty() ? "" : " ") + std::string("Screen: ") + screen.text;
+    result.text += (result.text.empty() ? "" : " ") + std::string("Screen: ") + screen_words(session.rt, screen);
     if (call.name == "look" || input.get_boolean_default("look", false)){
         result.image = take_picture(session.rt, session.enlarge);
         if (result.image.empty()){
@@ -790,7 +833,7 @@ public:
         return claude_plays_instructions(m_session.allow_save, m_session.external, m_session.rules);
     }
     virtual std::string screen() override{
-        return read_screen(m_session.rt).text;
+        return screen_words(m_session.rt, read_screen(m_session.rt));
     }
     virtual PlayResult run(const PlayCall& call) override{
         if (m_layer == nullptr || m_takeover == nullptr){

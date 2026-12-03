@@ -94,6 +94,30 @@ std::optional<FrameReply> parse_frame_reply(std::string_view reply){
 }
 
 
+std::optional<std::vector<uint8_t>> parse_read_reply(std::string_view reply){
+    std::vector<std::string_view> parts = split_spaces(reply, 3);
+    if (parts.size() != 2 || parts[0] != "OK" || parts[1].empty() || parts[1].size() % 2 != 0){
+        return std::nullopt;
+    }
+    auto digit = [](char c) -> int{
+        if (c >= '0' && c <= '9') return c - '0';
+        if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+        if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+        return -1;
+    };
+    std::vector<uint8_t> bytes;
+    bytes.reserve(parts[1].size() / 2);
+    for (size_t i = 0; i < parts[1].size(); i += 2){
+        int high = digit(parts[1][i]);
+        int low = digit(parts[1][i + 1]);
+        if (high < 0 || low < 0){
+            return std::nullopt;
+        }
+        bytes.push_back((uint8_t)(high * 16 + low));
+    }
+    return bytes;
+}
+
 
 std::vector<std::string> LineSplitter::push(std::string_view data){
     std::vector<std::string> lines;

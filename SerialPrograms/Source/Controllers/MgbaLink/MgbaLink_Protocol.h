@@ -54,6 +54,13 @@ std::optional<uint64_t> parse_keys_reply(std::string_view reply);
 //  "FRAME <frame> <w> <h> <path>"
 std::optional<FrameReply> parse_frame_reply(std::string_view reply);
 
+//  AIPlaysAll: "READ <address> <length>" (bridge-0.2 and later) reads GBA
+//  memory without changing it. The bridge reads at most this many bytes a
+//  command.
+constexpr size_t READ_MAX_BYTES = 1024;
+//  "OK <hex>": two hex digits a byte (at least one byte).
+std::optional<std::vector<uint8_t>> parse_read_reply(std::string_view reply);
+
 
 
 //  Splits a byte stream into lines: LF ends a line, a CR right before it is

@@ -7,7 +7,7 @@
 --
 -- Only the mGBA 0.10 scripting API is used: socket.bind/listen/accept/receive/send/poll,
 -- callbacks:add("frame"/"keysRead"), emu:currentFrame/getKeys/setKeys/getGameCode/screenshot/
--- saveStateFile/loadStateFile/reset, console:log/warn/error.
+-- saveStateFile/loadStateFile/reset/readRange/read8, console:log/warn/error.
 
 local CONFIG = {
     host = "127.0.0.1",
@@ -26,11 +26,12 @@ if type(MGBA_BRIDGE_CONFIG) == "table" then
 end
 
 local PROTOCOL_VERSION = "1"
-local BRIDGE_VERSION = "bridge-0.1"
+local BRIDGE_VERSION = "bridge-0.2"  -- 0.2: READ (AIPlaysAll)
 local STATE_FLAGS = 31          -- C.SAVESTATE.ALL; includes SAVEDATA (the load default 29 does not)
 local KEY_MASK_MAX = 0x3FF      -- 10 GBA keys
 local MAX_LINE = 4096
 local SCREEN_W, SCREEN_H = 240, 160
+local READ_MAX = 1024           -- READ: bytes per command (the reply is 2 hex digits a byte, under 4096)
 local SEND_MAX_ATTEMPTS = 100   -- cap retries on AGAIN/partial sends so a wedged peer cannot hang the emulator
 
 local server = nil
@@ -242,6 +243,41 @@ function handlers.RESET(_)
         grant = emu:currentFrame()
     end
     return "OK"
+end
+
+-- AIPlaysAll: reads memory of the GBA without changing it (the game's RAM, for what the program
+-- knows of the game: the team, the Pokedex). Only reads; nothing is ever written.
+local function parse_number(s)
+    if s == nil then
+        return nil
+    end
+    if s:match("^0[xX]%x+$") then
+        return math.tointeger(tonumber(s:sub(3), 16))
+    end
+    return to_int(s)
+end
+
+local function read_bytes(address, length)
+    if emu.readRange then
+        local ok, data = pcall(function() return emu:readRange(address, length) end)
+        if ok and type(data) == "string" and #data == length then
+            return data
+        end
+    end
+    local parts = {}
+    for i = 0, length - 1 do
+        parts[#parts + 1] = string.char(emu:read8(address + i) & 0xFF)
+    end
+    return table.concat(parts)
+end
+
+function handlers.READ(args)
+    local address, length = parse_number(args[1]), to_int(args[2])
+    if address == nil or length == nil or length < 1 or length > READ_MAX or address + length > 0x100000000 then
+        return "ERR usage READ <address> <length 1.." .. READ_MAX .. ">"
+    end
+    local data = read_bytes(address, length)
+    return "OK " .. (data:gsub(".", function(c) return string.format("%02X", c:byte()) end))
 end
 
 -- Clean goodbye: the bridge replies, then releases keys and grant and closes the connection.

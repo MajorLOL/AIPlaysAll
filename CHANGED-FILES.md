@@ -620,6 +620,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/README.md](mGBA/README.md).
 
 - A `mGBA/` (`bridge.lua`, `bridge_test.lua`, `PROTOCOL.md`, `README.md`)
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_FrlgMemory.*` (FRLG read from the game's memory, 3 December 2026; also `READ` in `bridge.lua` and the MgbaLink files, and `PokemonFRLG_ClaudePlays.cpp`)
 - A `SerialPrograms/Source/AIPlaysAll/Licenses/dayfine-MIT-License.txt`
 - A `SerialPrograms/Source/Controllers/MgbaLink/` (18 files)
 - A `SerialPrograms/Source/NintendoSwitch/Controllers/MgbaLink/` (10 files)

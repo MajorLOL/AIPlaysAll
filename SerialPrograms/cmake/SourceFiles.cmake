@@ -1716,6 +1716,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Forza.h
     Source/AIPlaysAll/AIPlaysAll_FrameReplay.cpp
     Source/AIPlaysAll/AIPlaysAll_FrameReplay.h
+    Source/AIPlaysAll/AIPlaysAll_FrlgMemory.cpp
+    Source/AIPlaysAll/AIPlaysAll_FrlgMemory.h
     Source/AIPlaysAll/AIPlaysAll_WiiU.cpp
     Source/AIPlaysAll/AIPlaysAll_WiiU.h
     Source/AIPlaysAll/AIPlaysAll_ZeldaBotW.cpp

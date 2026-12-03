@@ -276,6 +276,16 @@ uint64_t KeySender::jump(const JumpCommand& command){
     return frame;
 }
 
+std::vector<uint8_t> KeySender::read_memory(uint32_t address, size_t bytes) const{
+    //  Not under m_lock: a read must not hold up the keys. The connection
+    //  sends one command at a time by itself.
+    std::optional<LinkRegistry::Link> link = m_registry.find(m_address);
+    if (!link || !link->connection){
+        throw ConnectionException(&m_logger, std::format("MgbaLink: no connection to {}.", m_address));
+    }
+    return link->connection->read_memory(address, bytes);
+}
+
 std::string KeySender::input_log_text() const{
     std::lock_guard<Mutex> lg(m_lock);
     return m_input_log.to_text();

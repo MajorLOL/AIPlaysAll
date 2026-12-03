@@ -85,6 +85,7 @@ enum class ReplyKind{
     OK_FRAME,
     KEYS,
     FRAME,
+    READ,
 };
 struct ReplyInput{
     ReplyKind kind;
@@ -122,6 +123,17 @@ std::optional<std::string> describe_reply(const ReplyInput& input){
             return std::nullopt;
         }
         return std::format("{}|{}|{}|{}", frame->frame, frame->width, frame->height, frame->path);
+    }
+    case ReplyKind::READ:{
+        std::optional<std::vector<uint8_t>> bytes = parse_read_reply(input.reply);
+        if (!bytes){
+            return std::nullopt;
+        }
+        std::string text;
+        for (uint8_t byte : *bytes){
+            text += std::format("{:02X}", byte);
+        }
+        return text;
     }
     }
     return std::nullopt;
@@ -511,6 +523,12 @@ void add_framing_and_reply_tests(UnitTestDatabase& database){
         {.name = "FRAME without path", .input = {ReplyKind::FRAME, "FRAME 7 240 160"}, .expectation = {std::nullopt}},
         {.name = "FRAME negative number", .input = {ReplyKind::FRAME, "FRAME -7 240 160 /f.png"}, .expectation = {std::nullopt}},
         {.name = "FRAME no game", .input = {ReplyKind::FRAME, "ERR no-game"}, .expectation = {std::nullopt}},
+        {.name = "READ bytes", .input = {ReplyKind::READ, "OK 0AFF00"}, .expectation = {"0AFF00"}},
+        {.name = "READ lower case", .input = {ReplyKind::READ, "OK 0aff"}, .expectation = {"0AFF"}},
+        {.name = "READ odd digits", .input = {ReplyKind::READ, "OK 0AF"}, .expectation = {std::nullopt}},
+        {.name = "READ not hex", .input = {ReplyKind::READ, "OK 0G"}, .expectation = {std::nullopt}},
+        {.name = "READ empty", .input = {ReplyKind::READ, "OK"}, .expectation = {std::nullopt}},
+        {.name = "READ old bridge", .input = {ReplyKind::READ, "ERR unknown READ"}, .expectation = {std::nullopt}},
     };
     for (const ReplyCase& test_case : REPLY_CASES){
         database.add<Test_Reply>(test_case);
