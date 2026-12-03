@@ -343,7 +343,30 @@ bool copy_folder(const QString& from, const QString& to){
 }
 
 
-bool install_side_by_side(const QString& package, const QString& folder, const QString& data, QString& error){
+//  The files of "from" that "to" does not have. Best effort: a file that is
+//  not copied is downloaded again by the new copy.
+static void copy_missing_files(const QString& from, const QString& to){
+    const QString from_base = with_slash(from);
+    const QString to_base = with_slash(to);
+    if (!QFileInfo(from_base).isDir()){
+        return;
+    }
+    QDirIterator it(from_base, QDir::Files | QDir::Hidden | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
+    while (it.hasNext()){
+        const QString file = QDir(from_base).relativeFilePath(it.next());
+        if (QFileInfo::exists(to_base + file)){
+            continue;
+        }
+        QDir().mkpath(QFileInfo(to_base + file).absolutePath());
+        (void)QFile::copy(from_base + file, to_base + file);
+    }
+}
+
+
+bool install_side_by_side(
+    const QString& package, const QString& folder, const QString& data, QString& error,
+    const QString& program
+){
     const QString source = QDir::cleanPath(package);
     const QString destination = QDir::cleanPath(folder);
     if (QFileInfo::exists(destination)){
@@ -365,6 +388,20 @@ bool install_side_by_side(const QString& package, const QString& folder, const Q
         if (QFileInfo(from).isDir() && !copy_folder(from, destination + "/" + name)){
             error = tr_ui("The new build is in %1, but the settings could not all be copied along.").arg(QDir::toNativeSeparators(destination));
             return false;
+        }
+    }
+    //  What this copy downloaded: Pokemon Automation's files (126 MB, a
+    //  minute) and the resources of the programs (the OCR's model, half a
+    //  minute at the first start of a program). Build 0.2.0.137, next to
+    //  136: both were downloaded again. The new build's own files stay:
+    //  only what it does not have is copied, and the check at the start
+    //  still compares every file with the list of the new build.
+    if (!program.isEmpty()){
+        const QString old_base = with_slash(QDir::cleanPath(program));
+        if (QDir::cleanPath(old_base) != destination){
+            for (const char* name : {"Resources", "DownloadedResources"}){
+                copy_missing_files(old_base + name, destination + "/" + name);
+            }
         }
     }
     return true;

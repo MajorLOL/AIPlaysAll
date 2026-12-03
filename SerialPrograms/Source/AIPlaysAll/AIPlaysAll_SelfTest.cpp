@@ -3145,11 +3145,20 @@ int check_updater(const QString& out, Logger& logger){
     const QString beside = side_by_side_folder(old, version_number("0.2.0.12"));
     check(beside == T + "AIPlaysAll 0.2.0.12/", "the folder next to this one");
     write_test_file(T + "data/UserSettings/AIPlaysAll-Settings.json", "{\"x\":1}");
-    check(install_side_by_side(T + "unpacked/AIPlaysAll/", beside, T + "data/", error), "installed next to this copy");
+    write_test_file(old + "Resources/a.json", "old resource");
+    write_test_file(old + "Resources/PokemonFRLG/downloaded.png", "downloaded");
+    write_test_file(old + "DownloadedResources/PaddleOCRDetection/det.onnx", "model");
+    check(install_side_by_side(T + "unpacked/AIPlaysAll/", beside, T + "data/", error, old), "installed next to this copy");
     check(
         read_test_file(beside + "AIPlaysAll.exe") == "NEW" && read_test_file(beside + "UserSettings/AIPlaysAll-Settings.json") == "{\"x\":1}",
         "with the program and a copy of the settings"
     );
+    check(
+        read_test_file(beside + "DownloadedResources/PaddleOCRDetection/det.onnx") == "model" &&
+        read_test_file(beside + "Resources/PokemonFRLG/downloaded.png") == "downloaded",
+        "and the downloaded files, so they are not downloaded again"
+    );
+    check(read_test_file(beside + "Resources/a.json") == "new resource", "the new build's own resources stay");
     check(side_by_side_folder(old, version_number("0.2.0.12")) == T + "AIPlaysAll 0.2.0.12 (2)/", "a taken name gets a number");
 
     //  What the step of the new build leaves for the next start.

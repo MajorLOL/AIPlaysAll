@@ -372,7 +372,7 @@ std::unique_ptr<QDialog> make_update_dialog(
 
                 if (!in_place){
                     QString why;
-                    if (!install_side_by_side(package, beside_folder, target.data, why)){
+                    if (!install_side_by_side(package, beside_folder, target.data, why, target.program)){
                         log_line("installing next to this copy failed: " + why.toStdString(), COLOR_RED);
                         status->setText(tr_ui("Not installed: %1").arg(why).toHtmlEscaped());
                         dialog_pointer->setProperty(BUSY_PROPERTY, false);
