@@ -478,6 +478,8 @@ AutoStory::AutoStory()
     PA_ADD_OPTION(COLLECTION);
     PA_ADD_OPTION(MEMORY_TEST_MINUTES);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
+    add_option(TAKEOVER.GIVE_BACK_SECONDS, "GIVE_BACK_SECONDS");
+    add_option(TAKEOVER.GIVE_BACK, "GIVE_BACK");
     PA_ADD_OPTION(NOTIFICATIONS);
 
     AutoStory::on_config_value_changed(this);
@@ -3458,7 +3460,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             if (twitch && twitch->waiting() && current_segment <= last &&
                 resume_segment == current_segment && resume_step == 0 && current_step == 0
             ){
-                const ChatDeviationResult deviation = play_chat_deviation(env, context, *twitch, AIPlaysAll::Twitch::global_twitch_settings());
+                const ChatDeviationResult deviation = play_chat_deviation(env, context, *twitch, AIPlaysAll::Twitch::global_twitch_settings(), nullptr, &TAKEOVER);
                 if (deviation.played){
                     twitch->record(deviation.reached, deviation.timed_out, deviation.stopped);
                 }
@@ -3815,7 +3817,8 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                         env, context, *twitch, AIPlaysAll::Twitch::global_twitch_settings(),
                         [&](int64_t limit_ms){
                             return AIPlaysAll::Twitch::rescue_goal(where, path, tip, limit_ms);
-                        }
+                        },
+                        &TAKEOVER
                     );
                     if (rescue.played){
                         twitch->record(rescue.reached, rescue.timed_out, rescue.stopped);

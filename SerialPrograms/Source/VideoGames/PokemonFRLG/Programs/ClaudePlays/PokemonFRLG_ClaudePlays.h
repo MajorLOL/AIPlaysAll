@@ -26,6 +26,7 @@
 #include "AIPlaysAll/Assistant/Assistant_Play.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_Engine.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_External.h"
+#include "AIPlaysAll/ClaudePlays/ClaudePlays_KeyboardTakeover.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -69,7 +70,10 @@ struct ChatDeviationResult{
 ChatDeviationResult play_chat_deviation(
     SingleSwitchProgramEnvironment& env, ProControllerContext& context,
     AIPlaysAll::Twitch::Stream& stream, const AIPlaysAll::Twitch::TwitchStreamOption& option,
-    const std::function<std::string(int64_t limit_ms)>& rescue_goal = nullptr
+    const std::function<std::string(int64_t limit_ms)>& rescue_goal = nullptr,
+    //  The program's options for taking the controller with the keyboard
+    //  (ClaudePlays_KeyboardTakeover.h). Null: the streamer cannot.
+    AIPlaysAll::ClaudePlays::TakeoverOptions* takeover_options = nullptr
 );
 
 
@@ -112,6 +116,8 @@ private:
     BooleanCheckBoxOption ALLOW_SAVE;
     BooleanCheckBoxOption OVERLAY_NOTES;
     GoHomeWhenDoneOption GO_HOME_WHEN_DONE;
+    //  The user takes over with the keyboard.
+    AIPlaysAll::ClaudePlays::TakeoverOptions TAKEOVER;
 
     EventNotificationsOption NOTIFICATIONS;
 };

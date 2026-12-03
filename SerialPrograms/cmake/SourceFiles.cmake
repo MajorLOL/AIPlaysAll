@@ -1524,6 +1524,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_GameCard.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Games.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Games.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_KeyboardTakeover.cpp
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_KeyboardTakeover.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_KnownGames.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_KnownGames.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Measure.cpp

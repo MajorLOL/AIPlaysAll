@@ -20,6 +20,7 @@
 #ifndef PokemonAutomation_GameConsole_ConsoleSystemSession_H
 #define PokemonAutomation_GameConsole_ConsoleSystemSession_H
 
+#include <atomic>
 #include "Common/Cpp/UiWrapper.h"
 #include "Common/Cpp/EarlyShutdown.h"
 #include "Common/Cpp/Logging/TaggedLogger.h"
@@ -84,7 +85,11 @@ public:
 
 public:
     size_t console_number() const{ return m_console_number; }
-    bool allow_commands_while_locked() const{ return m_allow_commands_while_locked; }
+    bool allow_commands_while_locked() const{ return m_allow_commands_while_locked.load(std::memory_order_relaxed); }
+    //  AIPlaysAll: let the keyboard work the controllers while a program runs,
+    //  for a while, in a program that does not allow it otherwise (the
+    //  AutoStory during a detour of AI Plays: the user can take over).
+    void set_allow_commands_while_locked(bool allow);
     std::string status() const;
 
     Logger& logger(){ return m_logger; }
@@ -122,7 +127,7 @@ private:
 
 
 private:
-    const bool m_allow_commands_while_locked;
+    std::atomic<bool> m_allow_commands_while_locked;
 
     //  The console # within a program.
     const size_t m_console_number;

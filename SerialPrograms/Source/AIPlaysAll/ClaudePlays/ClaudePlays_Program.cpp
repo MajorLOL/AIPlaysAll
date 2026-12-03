@@ -1135,18 +1135,6 @@ GameProgram::GameProgram(GameId game)
         LockMode::LOCK_WHILE_RUNNING,
         true
     )
-    , GIVE_BACK_SECONDS(
-        "<b>Take over with the keyboard:</b><br>While Claude plays, the keys that work the controller (the "
-        "keyboard on the video) take it from Claude at once: what Claude has running stops, and Claude waits "
-        "until you give the controller back with the button below. Through the API that wait costs nothing. "
-        "Give it back by itself after this many seconds without a key; 0: only with the button.",
-        LockMode::LOCK_WHILE_RUNNING,
-        0, 0, 3600
-    )
-    , GIVE_BACK(
-        "<b>The controller:</b><br>After you took over with the keyboard: let Claude go on.",
-        "Give control back to Claude"
-    )
     , MEASURE_TIMING(
         MEASURE_TIMING_LABEL,
         LockMode::LOCK_WHILE_RUNNING,
@@ -1192,26 +1180,13 @@ GameProgram::GameProgram(GameId game)
     PA_ADD_OPTION(ALLOW_SAVE);
     PA_ADD_OPTION(ALLOW_HOME);
     PA_ADD_OPTION(OVERLAY_NOTES);
-    PA_ADD_OPTION(GIVE_BACK_SECONDS);
-    PA_ADD_OPTION(GIVE_BACK);
+    add_option(TAKEOVER.GIVE_BACK_SECONDS, "GIVE_BACK_SECONDS");
+    add_option(TAKEOVER.GIVE_BACK, "GIVE_BACK");
     PA_ADD_OPTION(MEASURE_TIMING);
     PA_ADD_OPTION(STEADINESS_TEST);
     PA_ADD_OPTION(PRESS_MS);
     PA_ADD_OPTION(VIDEO_DELAY_MS);
     PA_ADD_OPTION(NOTIFICATIONS);
-
-    GIVE_BACK.add_listener(*this);
-}
-GameProgram::~GameProgram(){
-    GIVE_BACK.remove_listener(*this);
-}
-
-void GameProgram::on_press(ButtonCell& button){
-    (void)button;
-    std::lock_guard<std::mutex> lg(m_takeover_lock);
-    if (m_takeover != nullptr){
-        m_takeover->give_back();
-    }
 }
 
 
@@ -1317,47 +1292,8 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
     const Model model = MODEL;
 
     //  The user takes the controller with the keyboard: Claude waits.
-    Takeover takeover(GIVE_BACK_SECONDS);
-    struct KeyWatch : public GameConsole::ConsoleSystemSession::Listener{
-        SingleSwitchProgramEnvironment& env;
-        Takeover& takeover;
-        KeyWatch(SingleSwitchProgramEnvironment& e, Takeover& t)
-            : env(e)
-            , takeover(t)
-        {}
-        virtual void on_controller_input(const ControllerInputState& state) override{
-            if (takeover.user_input(state.is_neutral())){
-                env.log(
-                    "AI Plays: you took the controller with the keyboard. Claude waits until you click "
-                    "\"Give control back to Claude\".",
-                    COLOR_ORANGE
-                );
-            }
-        }
-    } key_watch(env, takeover);
-    //  While the session runs: the listener, and the button that gives the
-    //  controller back.
-    struct Watching{
-        GameProgram& program;
-        GameConsole::ConsoleSystemSession& session;
-        KeyWatch& watch;
-        Watching(GameProgram& p, GameConsole::ConsoleSystemSession& s, KeyWatch& w, Takeover& t)
-            : program(p)
-            , session(s)
-            , watch(w)
-        {
-            {
-                std::lock_guard<std::mutex> lg(program.m_takeover_lock);
-                program.m_takeover = &t;
-            }
-            session.add_listener(watch);
-        }
-        ~Watching(){
-            session.remove_listener(watch);
-            std::lock_guard<std::mutex> lg(program.m_takeover_lock);
-            program.m_takeover = nullptr;
-        }
-    } watching(*this, env.console.system_session(), key_watch, takeover);
+    KeyboardTakeover keyboard(env.console, env.console.system_session(), TAKEOVER);
+    Takeover& takeover = keyboard.takeover();
 
     //  The session, on the game's controller.
     auto session = [&](PlayConsole& console, CancellableScope& controller){

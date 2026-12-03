@@ -22,6 +22,7 @@
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
 #include "NintendoSwitch/Options/NintendoSwitch_GoHomeWhenDoneOption.h"
 #include "AIPlaysAll/AIPlaysAll_TwitchStream.h"
+#include "AIPlaysAll/ClaudePlays/ClaudePlays_KeyboardTakeover.h"
 #include "PokemonFRLG_AutoStoryCollection.h"
 
 namespace PokemonAutomation{
@@ -115,6 +116,9 @@ private:
     StoryCollectionTable COLLECTION;
     SimpleIntegerOption<uint16_t> MEMORY_TEST_MINUTES;
     GoHomeWhenDoneOption GO_HOME_WHEN_DONE;
+    //  During a detour of a Twitch stream: the streamer takes the
+    //  controller from Claude with the keyboard.
+    AIPlaysAll::ClaudePlays::TakeoverOptions TAKEOVER;
 
     EventNotificationOption NOTIFICATION_STATUS_UPDATE;
     EventNotificationsOption NOTIFICATIONS;

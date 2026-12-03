@@ -244,6 +244,15 @@ void ConsoleSystemSession::on_focus_out(){
     }
     m_listeners.run_method(&Listener::on_input_status_change, status);
 }
+void ConsoleSystemSession::set_allow_commands_while_locked(bool allow){
+    std::string status;
+    {
+        std::lock_guard<Mutex> lg(m_lock);
+        m_allow_commands_while_locked.store(allow, std::memory_order_relaxed);
+        status = update_status();
+    }
+    m_listeners.run_method(&Listener::on_input_status_change, status);
+}
 void ConsoleSystemSession::run_controller_input(ControllerInputState& state){
     {
         std::lock_guard<Mutex> lg(m_lock);

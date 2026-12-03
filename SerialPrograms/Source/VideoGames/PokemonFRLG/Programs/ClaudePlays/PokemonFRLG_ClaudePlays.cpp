@@ -31,6 +31,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <optional>
 #include <string>
 #include <vector>
 #include "Common/Cpp/Exceptions.h"
@@ -51,6 +52,7 @@
 #include "NintendoSwitch/NintendoSwitch_ConsoleHandle.h"
 #include "AIPlaysAll/Assistant/Assistant_Play.h"
 #include "AIPlaysAll/AIPlaysAll_TwitchStream.h"
+#include "AIPlaysAll/ClaudePlays/ClaudePlays_KeyboardTakeover.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "VideoGames/PokemonFRLG/Inference/Dialogs/PokemonFRLG_BattleDialogs.h"
 #include "VideoGames/PokemonFRLG/Inference/Dialogs/PokemonFRLG_DialogDetector.h"
@@ -346,6 +348,36 @@ std::string claude_plays_instructions(bool allow_save, bool external){
 
 
 namespace{
+
+
+//  The context of Claude's actions, under the program's (or the detour's):
+//  the user stops the action that runs by taking the controller with the
+//  keyboard (ClaudePlays_Takeover.h), which cancels it. The AutoStory's
+//  routines hold on to it (StoryRuntime::context), so it is made anew in
+//  the same place afterwards: they go on with the new one.
+class ActionLayer{
+public:
+    explicit ActionLayer(ProControllerContext& parent_context)
+        : m_parent(parent_context)
+    {
+        m_context.emplace(m_parent, m_parent.controller());
+    }
+    ProControllerContext& context(){
+        return *m_context;
+    }
+    ProControllerContext& parent(){
+        return m_parent;
+    }
+    //  After it was cancelled: once nothing runs in it any more.
+    void renew(){
+        m_context.reset();
+        m_context.emplace(m_parent, m_parent.controller());
+    }
+
+private:
+    ProControllerContext& m_parent;
+    std::optional<ProControllerContext> m_context;
+};
 
 
 //  What a session keeps while it runs.
@@ -675,8 +707,12 @@ PlayResult run_call(Session& session, const PlayCall& call){
 //  This game for the session: its tools are the AutoStory's routines.
 class FrlgGame : public Plays::Game{
 public:
-    explicit FrlgGame(Session& session)
+    //  "takeover": the user can take the controller; then "layer" is what
+    //  the session's context is.
+    FrlgGame(Session& session, ActionLayer* layer = nullptr, Plays::Takeover* takeover = nullptr)
         : m_session(session)
+        , m_layer(layer)
+        , m_takeover(takeover)
     {}
 
     virtual std::vector<PlayTool> tools() const override{
@@ -689,11 +725,47 @@ public:
         return read_screen(m_session.rt).text;
     }
     virtual PlayResult run(const PlayCall& call) override{
-        return run_call(m_session, call);
+        if (m_layer == nullptr || m_takeover == nullptr){
+            return run_call(m_session, call);
+        }
+        ProControllerContext& action = m_layer->context();
+        if (!m_takeover->start_action([&action]{ action.cancel_now(); })){
+            return stopped();
+        }
+        //  Before the context goes: the user's key must not cancel it then.
+        struct End{
+            Plays::Takeover& takeover;
+            ~End(){
+                takeover.end_action();
+            }
+        } end{*m_takeover};
+        PlayResult result;
+        try{
+            result = run_call(m_session, call);
+            action.wait_for_all_requests();
+        }catch (OperationCancelledException&){
+            m_takeover->end_action();
+            //  The program was stopped (or the detour's time is up): as always.
+            m_layer->parent().throw_if_cancelled();
+            m_layer->renew();
+            return stopped();
+        }
+        return result;
     }
 
 private:
+    static PlayResult stopped(){
+        PlayResult result;
+        result.is_error = true;
+        result.text =
+            "Stopped: the player took the controller while this ran, and what it held was let go. It may be "
+            "half done: the AutoStory's routine did not finish.";
+        return result;
+    }
+
     Session& m_session;
+    ActionLayer* m_layer;
+    Plays::Takeover* m_takeover;
 };
 
 //  This program for the session: its log, the lines on the video, the
@@ -702,9 +774,10 @@ class FrlgHost : public Plays::Host{
 public:
     //  "stats": the numbers under the video, if the program is AI Plays
     //  (a deviation of a stream plays in another program).
-    FrlgHost(Session& session, ClaudePlays_Descriptor::Stats* stats)
+    FrlgHost(Session& session, ClaudePlays_Descriptor::Stats* stats, Plays::Takeover* user_takeover = nullptr)
         : m_session(session)
         , m_stats(stats)
+        , m_takeover(user_takeover)
     {}
 
     virtual void log(const std::string& text, Color color) override{
@@ -732,10 +805,14 @@ public:
     virtual CancellableScope& scope() override{
         return m_session.context;
     }
+    virtual Plays::Takeover* takeover() override{
+        return m_takeover;
+    }
 
 private:
     Session& m_session;
     ClaudePlays_Descriptor::Stats* m_stats;
+    Plays::Takeover* const m_takeover;
     //  What the numbers under the video have already.
     uint64_t m_actions = 0;
     uint64_t m_requests = 0;
@@ -747,8 +824,8 @@ private:
 //  the overlay, as its inner voice.
 class DetourHost : public FrlgHost{
 public:
-    DetourHost(Session& session, AIPlaysAll::Twitch::Stream& stream)
-        : FrlgHost(session, nullptr)
+    DetourHost(Session& session, AIPlaysAll::Twitch::Stream& stream, Plays::Takeover* user_takeover)
+        : FrlgHost(session, nullptr, user_takeover)
         , m_stream(stream)
     {}
     virtual void show(const std::string& text, Color color) override{
@@ -859,6 +936,8 @@ ClaudePlays::ClaudePlays()
     PA_ADD_OPTION(ALLOW_SAVE);
     PA_ADD_OPTION(OVERLAY_NOTES);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
+    add_option(TAKEOVER.GIVE_BACK_SECONDS, "GIVE_BACK_SECONDS");
+    add_option(TAKEOVER.GIVE_BACK, "GIVE_BACK");
     PA_ADD_OPTION(NOTIFICATIONS);
 }
 
@@ -886,7 +965,12 @@ void ClaudePlays::program(SingleSwitchProgramEnvironment& env, ProControllerCont
     const uint64_t max_actions = (uint64_t)(uint32_t)MAX_ACTIONS;
     const double max_cost = MAX_COST;
 
-    StoryRuntime rt(env.console, context);
+    //  The user takes the controller with the keyboard: Claude waits. The
+    //  keyboard works the controller while this program runs.
+    Plays::KeyboardTakeover keyboard(env.console, env.console.system_session(), TAKEOVER, true);
+    ActionLayer layer(context);
+
+    StoryRuntime rt(env.console, layer.context());
     rt.standalone = true;
     rt.segment_id = "AI Plays";
     rt.has_dex = true;
@@ -900,7 +984,7 @@ void ClaudePlays::program(SingleSwitchProgramEnvironment& env, ProControllerCont
     rt.party_order_final = true;
     rt.overlay_notes = OVERLAY_NOTES;
 
-    Session session(env, context, rt);
+    Session session(env, layer.context(), rt);
     session.allow_save = ALLOW_SAVE;
     session.overlay = OVERLAY_NOTES;
     session.external = external;
@@ -914,8 +998,8 @@ void ClaudePlays::program(SingleSwitchProgramEnvironment& env, ProControllerCont
     story_memory_reset();
     home_black_border_check(env.console, context);
 
-    FrlgGame game(session);
-    FrlgHost host(session, &stats);
+    FrlgGame game(session, &layer, &keyboard.takeover());
+    FrlgHost host(session, &stats, &keyboard.takeover());
 
     if (external){
         Plays::Limits external_limits;
@@ -958,7 +1042,8 @@ void ClaudePlays::program(SingleSwitchProgramEnvironment& env, ProControllerCont
 ChatDeviationResult play_chat_deviation(
     SingleSwitchProgramEnvironment& env, ProControllerContext& context,
     AIPlaysAll::Twitch::Stream& stream, const AIPlaysAll::Twitch::TwitchStreamOption& option,
-    const std::function<std::string(int64_t limit_ms)>& rescue_goal
+    const std::function<std::string(int64_t limit_ms)>& rescue_goal,
+    AIPlaysAll::ClaudePlays::TakeoverOptions* takeover_options
 ){
     namespace Twitch = AIPlaysAll::Twitch;
     ChatDeviationResult result;
@@ -984,7 +1069,15 @@ ChatDeviationResult play_chat_deviation(
     //  The deviation plays in a scope of its own, that the watch cancels at
     //  the end of its time: wherever Claude and the buttons are then.
     ProControllerContext sub(context);
-    StoryRuntime rt(env.console, sub);
+    //  The streamer takes the controller with the keyboard: Claude waits
+    //  (the detour's clock goes on). Only while the detour plays.
+    std::optional<Plays::KeyboardTakeover> keyboard;
+    if (takeover_options != nullptr){
+        keyboard.emplace(env.console, env.console.system_session(), *takeover_options, true);
+    }
+    Plays::Takeover* const takeover = keyboard ? &keyboard->takeover() : nullptr;
+    ActionLayer layer(sub);
+    StoryRuntime rt(env.console, layer.context());
     rt.standalone = true;
     rt.segment_id = "Twitch deviation";
     rt.has_dex = true;
@@ -994,14 +1087,14 @@ ChatDeviationResult play_chat_deviation(
     rt.party_order_final = true;
     rt.overlay_notes = true;
 
-    Session session(env, sub, rt);
+    Session session(env, layer.context(), rt);
     session.allow_save = false;
     session.overlay = true;
     session.external = false;
     session.enlarge = 2;
 
-    FrlgGame game(session);
-    DetourHost host(session, stream);
+    FrlgGame game(session, &layer, takeover);
+    DetourHost host(session, stream, takeover);
     const Plays::Model model = option.MODEL;
     PlaySession claude(Plays::make_setup(game, model));
     Plays::Limits limits;
