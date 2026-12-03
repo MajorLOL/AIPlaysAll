@@ -129,6 +129,7 @@ enum class Rejection{
     BLOCKED_WORD,
     SPAM,           //  mostly the same letter, mostly capitals, hardly a letter
     OUTSIDE_GAME,   //  about the program, Claude, the chat or the console, not the game
+    FORBIDDEN,      //  something Claude may not do in the game: release, buy, sell, trade...
 };
 Rejection check_proposal(const std::string& text, const FilterRules& rules);
 //  What !help says in the chat.
@@ -142,6 +143,19 @@ const char* rejection_text(Rejection rejection);
 std::vector<std::string> word_list(const std::string& text);
 //  The ideas of a list separated by ";", trimmed (case kept).
 std::vector<std::string> idea_list(const std::string& text);
+//  Two proposals that ask the same ("catch the pidgey!" and "Catch a
+//  Pidgey"): the same words, without case, signs and little words.
+bool same_idea(const std::string& a, const std::string& b);
+//  The ideas of the mystery box for a part of the story. An idea may start
+//  with the chapter of the AutoStory it is for ("C2: ..." for the segments
+//  C2_01 to C2_07); "part" is the id of the segment that plays now (empty:
+//  not known). Returns the ideas without that start: those of this chapter
+//  and those without a chapter, or all of them when none fits.
+std::vector<std::string> mystery_ideas_for(const std::vector<std::string>& box, const std::string& part);
+//  The mystery box of Pokemon FireRed and LeafGreen, for each part of the
+//  story, as the option has it when the user has not changed it. Nothing in
+//  it needs what Claude may not do (buy, sell, release, trade...).
+extern const char* const FRLG_MYSTERY_BOX;
 
 
 //  Chaos coins: viewers earn them by watching (a coin a minute while they
@@ -227,6 +241,9 @@ struct PollRules{
     CoinRules coins;
     //  How long the bets of a detour stay open.
     int64_t bets_ms = 90 * 1000;
+    //  The most the detours of one run of the program may cost together
+    //  (US dollars, estimated). 0: no limit.
+    double stream_budget = 0;
 };
 
 struct Choice{
@@ -299,6 +316,15 @@ public:
     size_t alarm_go_votes() const;
     size_t alarm_ignore_votes() const;
 
+    //  The part of the story that plays now (the AutoStory's segment), for
+    //  the mystery box.
+    void set_story_part(std::string part){ m_story_part = std::move(part); }
+    //  What the detours have cost so far: past rules().stream_budget, the
+    //  chat cannot propose any more, and the mystery box stays shut.
+    void add_cost(double usd){ m_spent += usd; }
+    double spent() const{ return m_spent; }
+    bool budget_spent() const{ return m_rules.stream_budget > 0 && m_spent >= m_rules.stream_budget; }
+
     //  The chaos coins and the bets.
     CoinBank& bank(){ return m_bank; }
     const CoinBank& bank() const{ return m_bank; }
@@ -334,6 +360,8 @@ private:
     int64_t m_alarm_end = 0;
     std::map<std::string, bool> m_alarm_votes;      //  login -> go
     uint64_t m_mystery_draws = 0;
+    std::string m_story_part;
+    double m_spent = 0;
     bool m_rescue = false;
     std::string m_rescue_what;
     CoinBank m_bank;

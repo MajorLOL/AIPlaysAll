@@ -162,6 +162,8 @@ public:
     SimpleIntegerOption<uint16_t> COIN_START;
     EnumDropdownOption<ClaudePlays::Model> MODEL;
     FloatingPointOption MAX_COST;
+    //  The most all detours of one run may cost together. 0: no limit.
+    FloatingPointOption STREAM_BUDGET;
     //  The overlay for OBS (AIPlaysAll_TwitchOverlay.h). 0: none.
     SimpleIntegerOption<uint16_t> OVERLAY_PORT;
 };
@@ -214,6 +216,13 @@ public:
     //  Claude's inner voice during a detour: what it just said, for the
     //  overlay (one line).
     void thought(const std::string& text);
+
+    //  The part of the story that plays now (the AutoStory's segment id,
+    //  "C2_02_MT_MOON"): the mystery box draws what fits it.
+    void set_story_part(const std::string& part);
+    //  What a detour (or a rescue) cost, estimated. Once the budget of the
+    //  run is spent the chat is told, and no more detours are taken.
+    void add_cost(double usd);
 
     //  The shiny alarm: "what" is on the screen ("a shiny Pidgey"); the chat
     //  has 30 seconds to vote !go or !ignore, and the overlay flashes. Waits

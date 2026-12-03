@@ -26,6 +26,7 @@
 #include "AIPlaysAll/Assistant/Assistant_Play.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_Engine.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_External.h"
+#include "PokemonFRLG_ClaudeRules.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -45,7 +46,11 @@ namespace PokemonFRLG{
 //  does not start over. (Here for the test of the interface as well, which
 //  checks that they are what the API takes.)
 std::vector<AIPlaysAll::Assistant::PlayTool> claude_plays_tools(bool allow_save);
-std::string claude_plays_instructions(bool allow_save, bool external = false);
+//  "rules": what Claude may not do (PokemonFRLG_ClaudeRules.h).
+std::string claude_plays_instructions(
+    bool allow_save, bool external = false,
+    const ClaudeRules& rules = ClaudeRules::all()
+);
 
 
 //  A deviation of a Twitch stream (AIPlaysAll_TwitchStream.h), from a program
@@ -110,6 +115,7 @@ private:
     FloatingPointOption MAX_COST;
     EnumDropdownOption<Picture> PICTURE;
     BooleanCheckBoxOption ALLOW_SAVE;
+    ClaudeRulesOption RULES;
     BooleanCheckBoxOption OVERLAY_NOTES;
     GoHomeWhenDoneOption GO_HOME_WHEN_DONE;
 

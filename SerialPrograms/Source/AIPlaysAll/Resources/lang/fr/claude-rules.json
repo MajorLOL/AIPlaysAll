@@ -1,0 +1,15 @@
+{
+ "@what": "AIPlaysAll : ce que Claude ne peut pas faire dans FireRed/LeafGreen, la boîte mystère par partie de l'histoire et le budget des détours Twitch, dans cette langue.",
+ "<b>Mystery box:</b><br>Detours of your own, separated by semicolons. A moderator types <b>!mystery</b> and one of them is played at once, without a vote. Empty: the box of FireRed and LeafGreen, with detours for each part of the story. An idea that starts with a chapter of the AutoStory (<b>C2:</b> catch a Zubat) is only drawn in that chapter.": "<b>Boîte mystère :</b><br>Vos propres détours, séparés par des points-virgules. Un modérateur tape <b>!mystery</b> et l'un d'eux est joué aussitôt, sans vote. Vide : la boîte de FireRed et LeafGreen, avec des détours pour chaque partie de l'histoire. Une idée qui commence par un chapitre de l'AutoStory (<b>C2:</b> attraper un Nosferapti) n'est tirée que dans ce chapitre.",
+ "C1: catch a Caterpie in Viridian Forest; talk to everyone in town; use only the first move": "C1: attraper une Chenipan dans la Forêt de Jade ; parler à tout le monde en ville ; n'utiliser que la première capacité",
+ "<b>Most all detours of a run may cost together (US dollars):</b><br>Estimated, as above. Once it is spent, the chat is told and the program plays its own path without detours until it is started again. 0: no limit.": "<b>Ce que tous les détours d'une partie peuvent coûter ensemble au plus (dollars US) :</b><br>Estimé, comme ci-dessus. Une fois dépensé, le chat est prévenu et le programme suit son propre chemin sans détours jusqu'à ce qu'il soit relancé. 0 : pas de limite.",
+ "What Claude may not do": "Ce que Claude ne peut pas faire",
+ "<b>No releasing Pokémon</b> (and no PC boxes)": "<b>Ne pas relâcher de Pokémon</b> (et pas de boîtes du PC)",
+ "<b>No buying or selling</b>": "<b>Ne rien acheter ni vendre</b>",
+ "<b>No trades or link play</b>": "<b>Pas d'échanges ni de jeu en link</b>",
+ "<b>No throwing items away, no Master Ball</b>": "<b>Ne pas jeter d'objets, pas de Master Ball</b>",
+ "<b>No changes to the game's options</b>": "<b>Ne pas modifier les options du jeu</b>",
+ "<b>No nicknames</b>": "<b>Pas de surnoms</b>",
+ "<b>No changes to the order of the party</b>": "<b>Ne pas changer l'ordre de l'équipe</b>",
+ "<b>No new game, no clearing the save</b>": "<b>Pas de nouvelle partie, ne pas effacer la sauvegarde</b>"
+}

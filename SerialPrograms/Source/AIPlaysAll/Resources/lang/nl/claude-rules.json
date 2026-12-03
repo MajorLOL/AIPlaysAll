@@ -1,0 +1,15 @@
+{
+ "@what": "AIPlaysAll: wat Claude niet mag doen in FireRed/LeafGreen, de mystery box per stuk van het verhaal en het budget van de Twitch-detours, in deze taal.",
+ "<b>Mystery box:</b><br>Detours of your own, separated by semicolons. A moderator types <b>!mystery</b> and one of them is played at once, without a vote. Empty: the box of FireRed and LeafGreen, with detours for each part of the story. An idea that starts with a chapter of the AutoStory (<b>C2:</b> catch a Zubat) is only drawn in that chapter.": "<b>Mystery box:</b><br>Je eigen detours, gescheiden door puntkomma's. Een moderator typt <b>!mystery</b> en een ervan wordt meteen gespeeld, zonder stemming. Leeg: de box van FireRed en LeafGreen, met detours voor elk stuk van het verhaal. Een idee dat begint met een hoofdstuk van de AutoStory (<b>C2:</b> vang een Zubat) wordt alleen in dat hoofdstuk getrokken.",
+ "C1: catch a Caterpie in Viridian Forest; talk to everyone in town; use only the first move": "C1: vang een Caterpie in Viridian Forest; praat met iedereen in de stad; gebruik alleen de eerste aanval",
+ "<b>Most all detours of a run may cost together (US dollars):</b><br>Estimated, as above. Once it is spent, the chat is told and the program plays its own path without detours until it is started again. 0: no limit.": "<b>Hooguit wat alle detours van een run samen mogen kosten (Amerikaanse dollar):</b><br>Geschat, zoals hierboven. Is het op, dan hoort de chat dat en speelt het programma zijn eigen pad zonder detours tot het opnieuw wordt gestart. 0: geen limiet.",
+ "What Claude may not do": "Wat Claude niet mag doen",
+ "<b>No releasing Pokémon</b> (and no PC boxes)": "<b>Geen Pokémon vrijlaten</b> (en geen pc-boxen)",
+ "<b>No buying or selling</b>": "<b>Niets kopen of verkopen</b>",
+ "<b>No trades or link play</b>": "<b>Niet ruilen of verbinden</b>",
+ "<b>No throwing items away, no Master Ball</b>": "<b>Geen items weggooien, geen Master Ball</b>",
+ "<b>No changes to the game's options</b>": "<b>De opties van het spel niet veranderen</b>",
+ "<b>No nicknames</b>": "<b>Geen bijnamen</b>",
+ "<b>No changes to the order of the party</b>": "<b>De volgorde van het team niet veranderen</b>",
+ "<b>No new game, no clearing the save</b>": "<b>Geen nieuw spel, de save niet wissen</b>"
+}
