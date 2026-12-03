@@ -7689,17 +7689,21 @@ int check_app_interface(const QString& out, Logger& logger){
     check(view->page() == "programs" && view->hosting(), "Start opens the program on the page with the programs, the screen stays");
     check(has_content(save("program-runs-here", true)), "the page is drawn while the program is open");
 
-    //  Its own page (its controller and its video): "Open its page". The
-    //  program that was started may still be getting ready (no controller
-    //  here), or have run and stopped: until the link can be pressed.
+    check(!view->has_button("program-page"), "no 'Open its page' on the programs: the program runs there");
+
+    //  Its own page (its controller and its video), as a game without a page
+    //  of programs opens it. The program that was started may still be
+    //  getting ready (no controller here), or have run and stopped: until the
+    //  window opens another.
+    const std::string HOST_GAME = Pokemon::STRING_POKEMON + " FireRed and LeafGreen";
     for (int c = 0; c < 40 && view->page() != "host"; c++){
-        if (view->click("program-page")){
+        if (window.open_program(HOST_GAME, "AutoStory")){
             view->wait(1.8);
         }else{
             view->wait(0.5);
         }
     }
-    check(view->page() == "host" && view->hosting(), "'Open its page' opens the program in the window, it does not leave");
+    check(view->page() == "host" && view->hosting(), "a program on its own page is in the window, it does not leave");
     check(view->has_button("host-back") && view->has_button("host-sleep"), "the way back and the sleep switch are there");
     check(menu_there() && !view->has_button("app:games"), "the buttons of the top bar are on the program too");
     check(!view->has_button("app:log"), "without Output: the top bar is the same on every page");

@@ -439,7 +439,7 @@ public:
     virtual QWidget* covered() const{
         return nullptr;
     }
-    //  A program is on this page (its own page, "Open its page"): the
+    //  A program is on this page (its own page): the
     //  header shows whether it is ready, runs or stopped.
     virtual bool is_program() const{
         return false;
@@ -5338,7 +5338,6 @@ public:
         if (m_phone_mode){
             return;
         }
-        m_released = false;
         stop();
         m_picture = QImage();
         m_has_picture = false;
@@ -5397,20 +5396,6 @@ public:
     }
     bool borrowed() const{
         return (bool)m_borrowed;
-    }
-    //  The program's own page opens instead of this one ("Open its page"):
-    //  the page lets go of the card and its sound before the program takes
-    //  them, and does not take them again (a new page does). With both open
-    //  on one card the program got a black picture.
-    void release(){
-        if (m_phone_mode || m_synthetic || m_borrowed || m_released){
-            return;
-        }
-        stop();
-        m_released = true;
-        m_audio_ok = false;
-        m_level = 0;
-        m_fps = 0;
     }
     //  A touch of the person on the phone's picture: a tap at "from" (held
     //  "ms"), or a swipe from "from" to "to" over "ms". The places are parts
@@ -5511,9 +5496,6 @@ public:
         }
         if (m_borrowed){
             step_borrowed(dt);
-            return;
-        }
-        if (m_released){
             return;
         }
         if (m_since_fps >= 1.0){
@@ -5872,8 +5854,6 @@ private:
     QString m_error;
     //  The picture of the program that runs (see borrow()).
     std::function<QImage(double& fps)> m_borrowed;
-    //  Let go for good (see release()).
-    bool m_released = false;
     double m_since_borrow = 0;
 
     std::unique_ptr<QAudioSource> m_audio_source;
@@ -6223,20 +6203,6 @@ public:
                 stop_here(canvas);
             }else{
                 start(canvas);
-            }
-        }else if (id == "program-page"){
-            //  The program's own page (its controller, its video and the rest
-            //  of what Pokemon Automation shows): opened, not started. Not
-            //  while it runs here; one that did not get going yet (its
-            //  controller is not there, say) is closed first.
-            if (m_run == RunState::STARTING){
-                end_run(canvas, true);
-            }
-            const HomeProgram* program = selected_program();
-            if (program != nullptr && canvas.app_mode() && !running_here()){
-                flush_options();
-                m_input.release();
-                canvas.open_program_page(m_game, program->name, false);
             }
         }
     }
@@ -8260,12 +8226,9 @@ private:
         if (!m_canvas->app_mode()){
             const double w = draw_button(canvas, painter, "later", T("Choose later"), x, 960, ButtonKind::LINK, std::min(1.0, a * 1.35));
             x += w + 34;
-        }else{
-            //  The program's own page: its controller, its video and the rest.
-            const double w = draw_button(canvas, painter, "program-page", T("Open its page"), x, 960, ButtonKind::LINK,
-                std::min(1.0, a * 1.35), (idle || m_run == RunState::STARTING) && m_selected >= 0);
-            x += w + 34;
         }
+        //  (No "Open its page": a program runs on this page, with its options,
+        //  its picture and its log.)
         //  Start, or Stop while the program runs here.
         const QString start_text = m_run == RunState::NONE ? T("Start") : T("Stop");
         const double start_w = button_width(start_text, ButtonKind::PRIMARY);
@@ -17951,7 +17914,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         window_screen.set_state(true, "Running Push Joy Sticks 0:01");
         window_screen.wait(0.6);
         checker.check(window_screen.page_state().contains(";run=running;") && window_screen.hit_enabled("start"), "it runs, and Start is Stop now");
-        checker.check(!window_screen.hit_enabled("all") && !window_screen.hit_enabled("program-page"), "no way away while it runs");
+        checker.check(!window_screen.hit_enabled("all"), "no way away while it runs");
         save(window_screen, folder, "setup-61b-window-program-runs-here");
         save_preview(window_screen, folder, "preview-window-program-runs-here");
         window_screen.click("prog:1");
@@ -17970,8 +17933,11 @@ int run_setup_test(QApplication& application, const QString& folder){
             "when it has stopped, it is closed again (the options count for the next start)");
         checker.check(window_screen.page_name() == "programs" && window_screen.hit_enabled("all"), "and the page is as it was");
 
-        //  Its own page, for its controller and its video: opened, not started.
-        checker.check(window_screen.click("program-page"), "'Open its page' can be pressed");
+        //  No "Open its page" on the programs (removed: the program runs there).
+        checker.check(!window_screen.has_hit("program-page"), "no 'Open its page' on the programs");
+        //  Its own page, for its controller and its video (a game without a
+        //  page of programs opens it so): opened, not started.
+        window_screen.open_program_page(0, "Push Joy Sticks", false);
         window_screen.wait(1.8);
         checker.check(record.opened == 2 && record.started == 1, "it asks the window to open the program, without starting it");
         checker.check(window_screen.page_name() == "host" && window_screen.hosting(), "and the program is on the screen, under a header");
