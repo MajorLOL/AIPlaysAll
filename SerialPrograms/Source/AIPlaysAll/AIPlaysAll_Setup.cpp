@@ -4857,6 +4857,18 @@ public:
             canvas.finish();
         }
     }
+    //  A game double-clicked: the first click picked it, the second opens it
+    //  (as Start does), so its programs come right away.
+    virtual void double_activate(Canvas& canvas, const QString& id) override{
+        if (!id.startsWith("game:") || !m_query.isEmpty()){
+            return;
+        }
+        const int index = id.mid(5).toInt();
+        if (!pickable(index) || m_selected != index){
+            return;
+        }
+        start(canvas);
+    }
     virtual bool key(Canvas& canvas, QKeyEvent& event) override{
         if (canvas.app_mode() && search_key(canvas, event)){
             return true;
@@ -17431,11 +17443,10 @@ int run_setup_test(QApplication& application, const QString& folder){
         second.start(&second_loop);
         second.show();
         second.wait(2.5);
-        second.click("game:3");
-        second.wait(0.2);
-        second.click("start");
+        //  A game double-clicked opens it, as a click and Start do.
+        second.double_click("game:3");
         second.wait(1.6);
-        checker.check(second.page_name() == "programs", "Sword and Shield has programs too");
+        checker.check(second.page_name() == "programs", "a double-click on a game opens it: Sword and Shield has programs too");
         checker.check(second.has_hit("prog:0") && !second.has_hit("prog:35"), "of a long list only the first rows are on the screen");
         save(second, folder, "setup-49-programs-long-list");
         second.press_key(Qt::Key_End);
