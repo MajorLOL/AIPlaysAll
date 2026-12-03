@@ -171,6 +171,18 @@ struct SetupRequest{
     //  Continue: what was typed is kept at once. Empty: nothing is kept (a test).
     std::function<bool(const QString& console, const QString& host, const QString& token, QString& error)> net_keep;
 
+    //  ---- a board that works already (the first installation only, see
+    //  AIPlaysAll_BoardReady.h): when a console with a board is picked (the
+    //  Switch, the Switch 2), the board that is plugged in is asked first. Does
+    //  it answer and can it be that console's controller, the page says
+    //  "Everything is already set up" and the steps of the board are left out.
+    //  Otherwise the page of the boards follows, as always. Called on a thread
+    //  of its own; it may take some seconds. "port": where it is ("COM4");
+    //  "device": what it says it is ("PABotBase2-ESP32-S3 (2026101400)"), or
+    //  why not. Empty: no check, the boards come at once (a second
+    //  installation sets its board up itself).
+    std::function<bool(const QString& console, QString& port, QString& device)> board_ready_check;
+
     //  ---- the phone (the console "mobile", see AIPlaysAll_Mobile.h): instead of
     //  the board comes a page for the Raspberry Pi that the phone is plugged
     //  into, with what was kept of it filled in.
@@ -302,6 +314,10 @@ struct SetupResult{
     //  The board that was chosen: "pico", "pico2", "esp32", "esp32s3", or
     //  "other"; empty when skipped.
     QString board;
+    //  The board that was plugged in works already (SetupRequest::board_ready_check):
+    //  its steps were left out. "board_port": where it is.
+    bool board_ready = false;
+    QString board_port;
 
     //  The game that was chosen at the end, by its name in the list of games
     //  (HomeGame::name). Empty: none was chosen ("Choose later", the setup

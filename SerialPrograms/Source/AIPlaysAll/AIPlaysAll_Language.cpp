@@ -58,6 +58,7 @@
 #include "CommonFramework/GlobalSettingsPanel.h"
 #include "CommonFramework/PersistentSettings.h"
 #include "AIPlaysAll_Instances.h"
+#include "AIPlaysAll_BoardReady.h"
 #include "CommonFramework/Logging/Logger.h"
 #include "AIPlaysAll_ConsoleGuide.h"
 #include "AIPlaysAll_Language.h"
@@ -953,7 +954,9 @@ QString g_chosen_program;
 std::function<void(const QString& panel)> g_panel_opener;
 QString g_open_panel;
 
-void run_and_keep(bool ask_language, bool ask_board, bool play_intro = false, const QString& console_code = QString()){
+//  "first_setup": the setup that comes by itself at the first start (not the
+//  one opened from the settings).
+void run_and_keep(bool ask_language, bool ask_board, bool play_intro = false, const QString& console_code = QString(), bool first_setup = false){
     GlobalSettings& settings = GlobalSettings::instance();
 
     SetupRequest request;
@@ -968,6 +971,14 @@ void run_and_keep(bool ask_language, bool ask_board, bool play_intro = false, co
     }
     fill_mobile(request);
     fill_net_consoles(request);
+    //  The first installation, at its first setup: a board that is plugged in
+    //  and works already (the one the user had before) needs no steps. A
+    //  second installation sets its own board up, as always.
+    if (first_setup && ask_board && is_main_instance()){
+        request.board_ready_check = [](const QString& console, QString& port, QString& device){
+            return check_board_ready(console, port, device);
+        };
+    }
     request.language_code = setting_code();
     request.play_intro = play_intro;
     //  The output log on the screen with the programs, and the build for the
@@ -1020,6 +1031,12 @@ void run_and_keep(bool ask_language, bool ask_board, bool play_intro = false, co
     if (result.mobile_done){
         keep_mobile(result.mobile_host, result.mobile_port, result.mobile_token);
     }
+    if (result.board_ready){
+        global_logger_tagged().log(
+            "Setup: the board on " + result.board_port.toStdString() + " works already; its steps were left out. "
+            "A program whose controller was never chosen takes it."
+        );
+    }
     try{
         PERSISTENT_SETTINGS().write();
     }catch (...){
@@ -1059,7 +1076,7 @@ void ask_setup_if_needed(){
     if (!ask_language && !ask_board){
         return;
     }
-    run_and_keep(ask_language, ask_board);
+    run_and_keep(ask_language, ask_board, false, QString(), true);
 }
 
 QString current_console_code(){
@@ -1129,7 +1146,7 @@ void show_start_screens(bool play_intro, bool ask_setup){
     if (!ask_language && !ask_board && !play_intro){
         return;
     }
-    run_and_keep(ask_language, ask_board, play_intro);
+    run_and_keep(ask_language, ask_board, play_intro, QString(), true);
 }
 
 size_t count_games_for_setup(){

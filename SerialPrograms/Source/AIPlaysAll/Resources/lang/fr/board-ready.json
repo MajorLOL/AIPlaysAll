@@ -1,0 +1,11 @@
+{
+ "@what": "AIPlaysAll : passer la configuration quand la carte fonctionne déjà, dans cette langue.",
+ "Everything is already set up": "Tout est déjà configuré",
+ "No controller that works yet": "Pas encore de manette qui fonctionne",
+ "Looking for your controller...": "Recherche de votre manette...",
+ "The board on %1 answers and can be the controller of the %2. You can skip the steps of the board.": "La carte sur %1 répond et peut être la manette de la %2. Vous pouvez passer les étapes de la carte.",
+ "The steps of the board follow.": "Les étapes de la carte suivent.",
+ "Is a board plugged in that works already? Then its steps are not needed.": "Une carte qui fonctionne déjà est-elle branchée ? Ses étapes ne sont alors pas nécessaires.",
+ "Set it up anyway": "La configurer quand même",
+ "Skip the check": "Passer la vérification"
+}
