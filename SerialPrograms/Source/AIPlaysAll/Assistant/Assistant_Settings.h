@@ -43,8 +43,11 @@ enum class Secret{
     //  What "Log in with Twitch" gave besides the token (JSON: the refresh
     //  token, when the token expires, the Client ID): in the file of the token.
     TWITCH_REFRESH,
+    //  The stream key of Twitch, for a stream without OBS
+    //  (AIPlaysAll_DirectStream.h): also in a file of its own.
+    TWITCH_STREAM_KEY,
 };
-constexpr int SECRET_COUNT = 7;
+constexpr int SECRET_COUNT = 8;
 
 class SecretStore{
 public:

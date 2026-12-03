@@ -6,6 +6,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 |---|---|---|---|
 | `(top folder)` | 4 | 2 | 0 |
 | `.github/workflows` | 1 | 0 | 8 |
+| `3rdParty/FFmpeg-7.1` | 41 | 0 | 0 |
 | `Common/Cpp` | 2 | 8 | 0 |
 | `Common/Qt` | 0 | 2 | 0 |
 | `IconResource` | 3 | 6 | 0 |
@@ -56,6 +57,10 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - D `.github/workflows/cpp-ci-serial-programs-windows-clang.yml`
 - D `.github/workflows/cpp-ci-serial-programs-windows-default.yml`
 - A `.github/workflows/aiplaysall-windows.yml`
+
+## `3rdParty/FFmpeg-7.1`
+
+- A `3rdParty/FFmpeg-7.1/` (39 public headers of FFmpeg 7.1, `README.md`, `COPYING.LGPLv2.1`: to compile against the FFmpeg that Qt Multimedia ships, for the stream without OBS)
 
 ## `Common/Cpp`
 

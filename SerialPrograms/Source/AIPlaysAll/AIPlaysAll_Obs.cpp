@@ -55,6 +55,7 @@
 #include "AIPlaysAll/Assistant/Assistant_Settings.h"
 #include "AIPlaysAll_CaptureCards.h"
 #include "AIPlaysAll_Language.h"
+#include "AIPlaysAll_DirectStream.h"
 #include "AIPlaysAll_PhoneFeed.h"
 #include "AIPlaysAll_TwitchOverlay.h"
 #include "AIPlaysAll_TwitchStream.h"
@@ -772,6 +773,11 @@ int run_obs_self_check(QString& log){
     const int card_failed = CardFeed::run_card_feed_self_check(card_log);
     log += card_log;
     failed += card_failed;
+    //  The stream without OBS.
+    QString direct_log;
+    const int direct_failed = DirectStream::run_direct_stream_self_check(direct_log);
+    log += direct_log;
+    failed += direct_failed;
     return failed;
 }
 
@@ -4427,6 +4433,105 @@ QWidget* make_obs_panel(QWidget* parent){
 }
 
 
+//  The stream without OBS: the key, its settings, and Start / Stop with how
+//  it goes (AIPlaysAll_DirectStream.h).
+void add_direct_stream_section(QWidget* page, QVBoxLayout* layout){
+    section(page, layout, "Stream without OBS (experimental)");
+    layout->addWidget(label(page, "ppCardText",
+        "AIPlaysAll sends the capture card and its sound to Twitch itself, without OBS, which is lighter for the "
+        "computer. The stream key is on Twitch: Creator Dashboard > Settings > Stream > Primary Stream key. "
+        "With \"Start stream without OBS\" on, the button Start stream of the top bar uses it. "
+        "Not in it yet: the overlay of the chat and the chat column."
+    ));
+
+    SecretBox box;
+    box.placeholder = "The stream key of Twitch (live_...)";
+    box.saved = []{ return !DirectStream::stream_key().isEmpty(); };
+    box.save = [](const QString& value){
+        QString error;
+        DirectStream::set_stream_key(value, error);
+        return error;
+    };
+    box.forget = []{
+        QString error;
+        DirectStream::set_stream_key(QString(), error);
+    };
+    box.test = DirectStream::test_connection;
+    box.log = &DirectStream::direct_debug();
+    box.saved_text = "A stream key is saved, encrypted for your Windows account.";
+    box.none_text = "No stream key is saved.";
+    box.passed_text = "Tested: Twitch's server takes the key.";
+    secret_box(page, layout, std::move(box));
+
+    ConfigWidget* options = ConfigWidget::make_from_option(DirectStream::direct_settings(), page);
+    layout->addWidget(&options->widget());
+
+    QPushButton* toggle = button(page, "ppPrimary", QString());
+    QLabel* state = label(page, "ppAssistantSmall", QString());
+    QLabel* problem = label(page, "ppAssistantProblem", QString());
+    QHBoxLayout* row = new QHBoxLayout();
+    row->setSpacing(8);
+    row->addWidget(toggle);
+    row->addWidget(state, 1);
+    layout->addLayout(row);
+    layout->addWidget(problem);
+
+    const auto redraw = [toggle, state, problem]{
+        const DirectStream::Status status = DirectStream::status();
+        const bool on = DirectStream::running();
+        const QString text = on ? tr_ui("Stop the stream") : tr_ui("Start the stream without OBS");
+        if (toggle->text() != text){
+            toggle->setText(text);
+        }
+        QStringList parts;
+        parts << (status.state == DirectStream::State::LIVE
+            ? tr_ui("Live %1").arg(duration_text(status.live_ms))
+            : DirectStream::state_text(status.state));
+        if (on){
+            parts << tr_ui("%1 fps").arg(QString::number(status.fps, 'f', 0));
+            parts << tr_ui("%1 kbps").arg(QString::number(status.kbps, 'f', 0));
+            if (!status.encoder.isEmpty()){
+                parts << tr_ui("H.264 on %1").arg(tr_ui(status.encoder));
+            }
+            parts << (status.picture ? tr_ui("picture of the card") : tr_ui("no picture of the card"));
+            parts << (status.sound ? tr_ui("with sound") : tr_ui("no sound"));
+            if (status.late > 0){
+                parts << tr_ui("%1 pictures late").arg(status.late);
+            }
+        }
+        const QString line = parts.join(QString(" \u00b7 "));
+        if (state->text() != line){
+            state->setText(line);
+        }
+        const QString error = status.error.isEmpty() ? QString() : QString(QChar(0x2717)) + " " + status.error;
+        if (problem->text() != error){
+            problem->setText(error);
+        }
+        problem->setVisible(!error.isEmpty());
+    };
+    QObject::connect(toggle, &QPushButton::clicked, page, [problem, redraw](bool){
+        if (DirectStream::running()){
+            DirectStream::stop();
+        }else{
+            DirectStream::save_direct_settings();
+            QString error;
+            if (!DirectStream::start(error)){
+                problem->setText(QString(QChar(0x2717)) + " " + tr_ui("The stream did not start: %1").arg(error));
+                problem->setVisible(true);
+                return;
+            }
+        }
+        redraw();
+    });
+    redraw();
+    QTimer* timer = new QTimer(page);
+    timer->setInterval(1000);
+    QObject::connect(timer, &QTimer::timeout, page, redraw);
+    timer->start();
+    on_language_changed(page, redraw);
+}
+
+
 QWidget* make_twitch_panel(QWidget* parent){
     QVBoxLayout* layout = nullptr;
     QWidget* root = scrolling_page(parent, layout);
@@ -4447,10 +4552,14 @@ QWidget* make_twitch_panel(QWidget* parent){
     section(page, layout, "Settings");
     ConfigWidget* options = ConfigWidget::make_from_option(Twitch::global_twitch_settings(), page);
     layout->addWidget(&options->widget());
+
+    //  The stream without OBS (AIPlaysAll_DirectStream.h).
+    add_direct_stream_section(page, layout);
     layout->addStretch(1);
 
     QObject::connect(root, &QObject::destroyed, []{
         Twitch::save_global_twitch_settings();
+        DirectStream::save_direct_settings();
     });
 
     const auto refresh = [state, channel_link]{

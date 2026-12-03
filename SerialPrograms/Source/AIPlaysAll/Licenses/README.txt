@@ -49,6 +49,14 @@ Each has its license text in this folder:
                         files next to the program), which can be replaced by
                         other builds of the same version of Qt. Its source:
                         https://download.qt.io/official_releases/qt/
+  FFmpeg 7.1            LGPL version 2.1  FFmpeg-LGPL-2.1.txt
+                        or later          https://ffmpeg.org/
+                        The avcodec, avformat, avutil, swscale and swresample
+                        DLLs that come with Qt Multimedia (FFmpeg n7.1.2), used
+                        unmodified and loaded as separate libraries; AIPlaysAll
+                        also uses them itself for "Stream without OBS". Its
+                        source: https://ffmpeg.org/releases/ and Qt's build
+                        steps in https://code.qt.io/cgit/qt/qtmultimedia.git
   QDarkStyleSheet       MIT (code),       QDarkStyleSheet-MIT-CC-BY-4.0.txt
                         CC BY 4.0 (images)
                         https://github.com/ColinDuquesnoy/QDarkStyleSheet

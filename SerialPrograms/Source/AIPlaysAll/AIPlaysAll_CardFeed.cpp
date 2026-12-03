@@ -29,6 +29,7 @@
 #include "CommonFramework/VideoPipeline/Backends/VideoFrameQt.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_PhoneFeed.h"
+#include "AIPlaysAll_DirectStream.h"
 #include "AIPlaysAll_CardFeed.h"
 
 namespace PokemonAutomation{
@@ -216,6 +217,8 @@ void quality_limits(Quality quality, int& width, int& height, int& interval_ms){
 }
 
 void offer(const QVideoFrame& frame){
+    //  The stream without OBS takes the same pictures.
+    DirectStream::offer(frame);
     const qint64 now = now_ms();
     g_last_offer_ms.store(now);
     if (!g_server_made.exchange(true)){

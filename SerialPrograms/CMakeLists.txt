@@ -329,6 +329,8 @@ function(apply_common_target_properties target_name)
 
     # more include directories
     target_include_directories(${target_name} SYSTEM PRIVATE ../3rdParty/)
+    # The headers of the FFmpeg that Qt Multimedia brings (AIPlaysAll_DirectStream.cpp loads it).
+    target_include_directories(${target_name} SYSTEM PRIVATE ../3rdParty/FFmpeg-7.1/include/)
     target_link_directories(${target_name} PRIVATE ../3rdPartyBinaries/)
 
 endfunction()
