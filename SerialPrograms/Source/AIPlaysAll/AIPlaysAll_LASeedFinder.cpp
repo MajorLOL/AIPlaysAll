@@ -22,7 +22,6 @@
 #include <QRegularExpression>
 #include <QString>
 #include <QStringList>
-#include <QTcpSocket>
 #include "Common/Cpp/CancellableScope.h"
 #include "Common/Cpp/Color.h"
 #include "Common/Cpp/Exceptions.h"
@@ -36,7 +35,7 @@
 #include "ComputerPrograms/ComputerProgram.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "Pokemon/Pokemon_Xoroshiro128Plus.h"
-#include "AIPlaysAll_NetConsoles.h"
+#include "AIPlaysAll_SysBot.h"
 #include "AIPlaysAll_LASeedFinder.h"
 
 namespace PokemonAutomation{
@@ -354,48 +353,13 @@ uint64_t box_pointer_for_version(const std::string& version){
 }
 
 bool split_address(const std::string& text, std::string& host, uint16_t& port){
-    const QString trimmed = QString::fromStdString(text).trimmed();
-    if (trimmed.isEmpty()){
-        return false;
-    }
-    const qsizetype colon = trimmed.lastIndexOf(':');
-    if (colon < 0){
-        host = trimmed.toStdString();
-        port = 6000;
-        return true;
-    }
-    bool ok = false;
-    const uint value = trimmed.mid(colon + 1).toUInt(&ok);
-    if (!ok || value == 0 || value > 65535 || colon == 0){
-        return false;
-    }
-    host = trimmed.left(colon).toStdString();
-    port = (uint16_t)value;
-    return true;
+    return SysBot::split_address(text, host, port);
 }
 
 bool parse_hex_reply(const std::string& line, std::vector<uint8_t>& bytes){
-    bytes.clear();
-    if (line.size() % 2 != 0){
-        return false;
-    }
-    auto digit = [](char ch) -> int{
-        if ('0' <= ch && ch <= '9') return ch - '0';
-        if ('a' <= ch && ch <= 'f') return ch - 'a' + 10;
-        if ('A' <= ch && ch <= 'F') return ch - 'A' + 10;
-        return -1;
-    };
-    for (size_t at = 0; at < line.size(); at += 2){
-        const int high = digit(line[at]);
-        const int low = digit(line[at + 1]);
-        if (high < 0 || low < 0){
-            bytes.clear();
-            return false;
-        }
-        bytes.push_back((uint8_t)(high * 16 + low));
-    }
-    return true;
+    return SysBot::parse_hex_reply(line, bytes);
 }
+
 
 
 namespace{
@@ -404,82 +368,6 @@ std::string hex(uint64_t value, int digits){
     return QString("%1").arg((qulonglong)value, digits, 16, QChar('0')).toUpper().toStdString();
 }
 
-//  A short connection to sys-botbase: a command, a line back.
-class SysBot{
-public:
-    SysBot(Logger& logger, CancellableScope& scope)
-        : m_logger(logger)
-        , m_scope(scope)
-    {}
-    ~SysBot(){
-        m_socket.abort();
-    }
-
-    void connect(const std::string& host, uint16_t port){
-        m_socket.connectToHost(QString::fromStdString(host), port);
-        if (!m_socket.waitForConnected(5000)){
-            throw UserSetupError(
-                m_logger,
-                "No connection to sys-botbase at " + host + ":" + std::to_string(port) + " (" +
-                m_socket.errorString().toStdString() + "). Is the Switch on, on the same network, and is "
-                "sys-botbase running (it listens on port 6000)?"
-            );
-        }
-        send("configure echoCommands 0");
-    }
-
-    void send(const std::string& command){
-        const QByteArray data = QByteArray::fromStdString(command + "\r\n");
-        m_socket.write(data);
-        (void)m_socket.waitForBytesWritten(2000);
-    }
-
-    std::string ask(const std::string& command, int timeout_ms = 5000){
-        send(command);
-        QElapsedTimer timer;
-        timer.start();
-        while (!m_socket.canReadLine()){
-            m_scope.throw_if_cancelled();
-            if (m_socket.state() != QAbstractSocket::ConnectedState){
-                throw OperationFailedException(
-                    ErrorReportMode::NO_ERROR_REPORT, "sys-botbase closed the connection after \"" + command + "\"."
-                );
-            }
-            if (timer.elapsed() > timeout_ms){
-                throw OperationFailedException(
-                    ErrorReportMode::NO_ERROR_REPORT, "sys-botbase gave no answer to \"" + command + "\"."
-                );
-            }
-            (void)m_socket.waitForReadyRead(100);
-        }
-        return m_socket.readLine().trimmed().toStdString();
-    }
-
-    std::vector<uint8_t> peek(const std::string& command, size_t bytes){
-        const std::string line = ask(command);
-        std::vector<uint8_t> data;
-        if (!parse_hex_reply(line, data) || data.size() != bytes){
-            throw OperationFailedException(
-                ErrorReportMode::NO_ERROR_REPORT,
-                "sys-botbase gave no memory for \"" + command + "\" (is the game running, not only the HOME menu?)."
-            );
-        }
-        return data;
-    }
-    uint64_t peek_u64(const std::string& command){
-        const std::vector<uint8_t> data = peek(command, 8);
-        uint64_t value = 0;
-        for (size_t c = 0; c < 8; c++){
-            value |= (uint64_t)data[c] << (8 * c);
-        }
-        return value;
-    }
-
-private:
-    Logger& m_logger;
-    CancellableScope& m_scope;
-    QTcpSocket m_socket;
-};
 
 }
 
@@ -710,34 +598,14 @@ private:
     Stats read_from_switch(ProgramEnvironment& env, CancellableScope& scope){
         std::string host;
         uint16_t port = 6000;
-        const std::string typed = ADDRESS;
-        if (QString::fromStdString(typed).trimmed().isEmpty()){
-            //  Nothing typed here: the modded Switch of the setup.
-            QString kept_host;
-            int kept_port = SYSBOT_PORT;
-            if (!sysbot_address(kept_host, kept_port) || kept_host.isEmpty() || kept_port <= 0 || kept_port > 65535){
-                throw UserSetupError(
-                    env.logger(),
-                    "No address of the modded Switch: fill in \"Address of sys-botbase\" here, or connect the modded "
-                    "Switch in the setup (Settings, \"Open the setup\")."
-                );
-            }
-            host = kept_host.toStdString();
-            port = (uint16_t)kept_port;
-            env.log("The address of the modded Switch from the settings: " + host + ":" + std::to_string(port) + ".");
-        }else if (!split_address(typed, host, port)){
-            throw UserSetupError(
-                env.logger(),
-                "\"Address of sys-botbase\" must be the Switch's IP address, like 192.168.1.90 (or 192.168.1.90:6000)."
-            );
-        }
-        SysBot bot(env.logger(), scope);
+        SysBot::resolve_address(env.logger(), ADDRESS, "Address of sys-botbase", host, port);
+        SysBot::Connection bot(env.logger(), scope);
         env.log("Connecting to sys-botbase at " + host + ":" + std::to_string(port) + "...");
         bot.connect(host, port);
         const std::string version_of_botbase = bot.ask("getVersion");
         env.log("sys-botbase " + version_of_botbase + ".");
 
-        const std::string title = QString::fromStdString(bot.ask("getTitleID")).toUpper().toStdString();
+        const std::string title = bot.title_id();
         if (title.empty()){
             throw UserSetupError(env.logger(), "No game is running on the Switch: start Legends: Arceus first.");
         }
@@ -747,7 +615,7 @@ private:
                 "The game on the Switch is " + title + ", not Legends: Arceus (" + TITLE_ID + ")."
             );
         }
-        const std::string version = bot.ask("game version");
+        const std::string version = bot.game_version();
         const uint64_t jump = box_pointer_for_version(version);
         if (jump == 0){
             throw UserSetupError(
@@ -758,14 +626,12 @@ private:
         }
         env.log("Legends: Arceus " + version + ".");
 
-        const uint64_t first = bot.peek_u64("peekMain 0x" + hex(jump, 1) + " 8");
-        const uint64_t second = bot.peek_u64("peekAbsolute 0x" + hex(first + 0x1F0, 1) + " 8");
+        const uint64_t first = bot.peek_main_u64(jump);
+        const uint64_t second = bot.peek_absolute_u64(first + 0x1F0);
         const uint64_t box = (uint32_t)BOX - 1;
         const uint64_t slot = (uint32_t)BOX_SLOT - 1;
         const uint64_t address = second + 0x68 + (box * 30 + slot) * PA8_STORED_SIZE;
-        std::vector<uint8_t> data = bot.peek(
-            "peekAbsolute 0x" + hex(address, 1) + " " + std::to_string(PA8_STORED_SIZE), PA8_STORED_SIZE
-        );
+        std::vector<uint8_t> data = bot.peek_absolute(address, PA8_STORED_SIZE);
         if (std::all_of(data.begin(), data.end(), [](uint8_t b){ return b == 0; })){
             throw UserSetupError(
                 env.logger(),

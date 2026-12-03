@@ -1680,6 +1680,11 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Instances.h
     Source/AIPlaysAll/AIPlaysAll_LASeedFinder.cpp
     Source/AIPlaysAll/AIPlaysAll_LASeedFinder.h
+    Source/AIPlaysAll/AIPlaysAll_SwitchBoxes.cpp
+    Source/AIPlaysAll/AIPlaysAll_SwitchBoxes.h
+    Source/AIPlaysAll/AIPlaysAll_SwitchBoxesData.cpp
+    Source/AIPlaysAll/AIPlaysAll_SysBot.cpp
+    Source/AIPlaysAll/AIPlaysAll_SysBot.h
     Source/AIPlaysAll/AIPlaysAll_Language.cpp
     Source/AIPlaysAll/AIPlaysAll_Language.h
     Source/AIPlaysAll/AIPlaysAll_SettingsSearch.cpp

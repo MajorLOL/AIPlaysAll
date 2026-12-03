@@ -8,6 +8,7 @@
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "PokemonSV_Panels.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_Program.h"
+#include "AIPlaysAll/AIPlaysAll_SwitchBoxes.h"
 
 #include "PokemonSV_Settings.h"
 
@@ -108,6 +109,10 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     ret.emplace_back("---- Boxes ----");
     ret.emplace_back(make_SingleSwitchProgram<MassRelease>());
     ret.emplace_back(make_SingleSwitchProgram<MassAttachItems>());
+
+    //  AIPlaysAll: only with a modded Switch (sys-botbase); not needed otherwise.
+    ret.emplace_back("---- Modded Switch only ----");
+    ret.emplace_back(AIPlaysAll::SwitchBoxes::make_BoxReader(AIPlaysAll::SwitchBoxes::Game::SCARLET_VIOLET));
 
     ret.emplace_back("---- Farming ----");
     ret.emplace_back(make_SingleSwitchProgram<LPFarmer>());

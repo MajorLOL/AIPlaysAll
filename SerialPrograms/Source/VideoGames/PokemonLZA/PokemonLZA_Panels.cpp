@@ -9,6 +9,7 @@
 #include "Pokemon/Pokemon_Strings.h"
 #include "PokemonLZA_Panels.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_Program.h"
+#include "AIPlaysAll/AIPlaysAll_SwitchBoxes.h"
 
 #include "PokemonLZA_Settings.h"
 
@@ -123,6 +124,10 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
 //    ret.emplace_back("---- Non-Shiny Hunting ----");
     if (IS_BETA_VERSION){
     }
+
+    //  AIPlaysAll: only with a modded Switch (sys-botbase); not needed otherwise.
+    ret.emplace_back("---- Modded Switch only ----");
+    ret.emplace_back(AIPlaysAll::SwitchBoxes::make_BoxReader(AIPlaysAll::SwitchBoxes::Game::LEGENDS_ZA));
 
     ret.emplace_back("---- Public Betas ----");
     ret.emplace_back(make_SingleSwitchProgram<StatsReset>());
