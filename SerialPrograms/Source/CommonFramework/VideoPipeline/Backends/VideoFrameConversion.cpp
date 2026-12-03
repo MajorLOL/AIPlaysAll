@@ -11,6 +11,10 @@
 #include <string>
 #include <vector>
 #include <QImage>
+#if defined(_M_X64) || defined(_M_AMD64) || defined(__SSE2__)
+#include <emmintrin.h>
+#define PA_YUV_SSE2
+#endif
 #include <QVideoFrameFormat>
 #include "Common/Cpp/Logging/AbstractLogger.h"
 #include "CommonFramework/ImageTypes/ImageRGB32_Qt.h"
@@ -150,6 +154,108 @@ bool yuv_layout(const QVideoFrame& frame, YuvLayout& layout){
     }
 }
 
+
+//  One row of pixels from their Y and their (mixed) U and V, all 0-255, to
+//  ARGB32: the same numbers as yuv_pixel(), 8 pixels at a time where SSE2
+//  is there (every x64 processor). The clamping to 0-255 is the saturation
+//  of the packing: (x + 512) >> 10 first, which is to_byte() for every x.
+void yuv_row(
+    const YuvConversion& m,
+    const int16_t* y, const int16_t* u, const int16_t* v,
+    uint32_t* out, int width
+){
+    int c = 0;
+#ifdef PA_YUV_SSE2
+    const __m128i offset = _mm_set1_epi16((short)m.y_offset);
+    const __m128i c128 = _mm_set1_epi16(128);
+    const __m128i one = _mm_set1_epi16(1);
+    const __m128i round = _mm_set1_epi32(512);
+    const __m128i alpha = _mm_set1_epi32(-1);
+    //  Pairs of 16-bit factors: the first for the first value of a pair.
+    auto pair = [](int first, int second){
+        return _mm_set1_epi32((int)(((uint32_t)(uint16_t)second << 16) | (uint32_t)(uint16_t)first));
+    };
+    const __m128i k_y_rv = pair(m.y, m.rv);
+    const __m128i k_y_bu = pair(m.y, m.bu);
+    const __m128i k_y_gu = pair(m.y, -m.gu);
+    const __m128i k_gv_round = pair(-m.gv, 512);
+    for (; c + 8 <= width; c += 8){
+        const __m128i Y = _mm_sub_epi16(_mm_loadu_si128((const __m128i*)(y + c)), offset);
+        const __m128i U = _mm_sub_epi16(_mm_loadu_si128((const __m128i*)(u + c)), c128);
+        const __m128i V = _mm_sub_epi16(_mm_loadu_si128((const __m128i*)(v + c)), c128);
+        const __m128i yv0 = _mm_unpacklo_epi16(Y, V);
+        const __m128i yv1 = _mm_unpackhi_epi16(Y, V);
+        const __m128i yu0 = _mm_unpacklo_epi16(Y, U);
+        const __m128i yu1 = _mm_unpackhi_epi16(Y, U);
+        const __m128i v10 = _mm_unpacklo_epi16(V, one);
+        const __m128i v11 = _mm_unpackhi_epi16(V, one);
+        const __m128i r = _mm_packs_epi32(
+            _mm_srai_epi32(_mm_add_epi32(_mm_madd_epi16(yv0, k_y_rv), round), 10),
+            _mm_srai_epi32(_mm_add_epi32(_mm_madd_epi16(yv1, k_y_rv), round), 10)
+        );
+        const __m128i g = _mm_packs_epi32(
+            _mm_srai_epi32(_mm_add_epi32(_mm_madd_epi16(yu0, k_y_gu), _mm_madd_epi16(v10, k_gv_round)), 10),
+            _mm_srai_epi32(_mm_add_epi32(_mm_madd_epi16(yu1, k_y_gu), _mm_madd_epi16(v11, k_gv_round)), 10)
+        );
+        const __m128i b = _mm_packs_epi32(
+            _mm_srai_epi32(_mm_add_epi32(_mm_madd_epi16(yu0, k_y_bu), round), 10),
+            _mm_srai_epi32(_mm_add_epi32(_mm_madd_epi16(yu1, k_y_bu), round), 10)
+        );
+        const __m128i r8 = _mm_packus_epi16(r, r);
+        const __m128i g8 = _mm_packus_epi16(g, g);
+        const __m128i b8 = _mm_packus_epi16(b, b);
+        const __m128i bg = _mm_unpacklo_epi8(b8, g8);
+        const __m128i ra = _mm_unpacklo_epi8(r8, alpha);
+        _mm_storeu_si128((__m128i*)(out + c), _mm_unpacklo_epi16(bg, ra));
+        _mm_storeu_si128((__m128i*)(out + c + 4), _mm_unpackhi_epi16(bg, ra));
+    }
+#endif
+    for (; c < width; c++){
+        out[c] = yuv_pixel(m, y[c], u[c], v[c]);
+    }
+}
+
+//  The color of each pixel of a row from the color samples of the row (times
+//  4): the sample of the pixel, or between the two samples around its center
+//  (chroma_tap()). The first and the last samples apart: the loop between
+//  them needs no bounds.
+void chroma_row(const int* line, int samples, int16_t* out, int width, bool bilinear){
+    const int pairs = width / 2;
+    if (!bilinear){
+        for (int k = 0; k < pairs; k++){
+            const int16_t value = (int16_t)((4 * line[k] + 8) >> 4);
+            out[2 * k] = value;
+            out[2 * k + 1] = value;
+        }
+        if (width & 1){
+            out[width - 1] = (int16_t)((4 * line[pairs] + 8) >> 4);
+        }
+        return;
+    }
+    auto pixel_pair = [&](int k){
+        const int before = line[std::max(k - 1, 0)];
+        const int here = line[k];
+        const int after = line[std::min(k + 1, samples - 1)];
+        out[2 * k] = (int16_t)((before + 3 * here + 8) >> 4);
+        if (2 * k + 1 < width){
+            out[2 * k + 1] = (int16_t)((3 * here + after + 8) >> 4);
+        }
+    };
+    const int inner_end = std::min(pairs, samples - 1);
+    int k = 0;
+    if (k < inner_end){
+        pixel_pair(k++);
+    }
+    for (; k < inner_end; k++){
+        const int here = 3 * line[k] + 8;
+        out[2 * k] = (int16_t)((line[k - 1] + here) >> 4);
+        out[2 * k + 1] = (int16_t)((here + line[k + 1]) >> 4);
+    }
+    for (; 2 * k < width; k++){
+        pixel_pair(k);
+    }
+}
+
 }
 
 
@@ -162,36 +268,41 @@ ImageRGB32 yuv_frame_to_image(const QVideoFrame& mapped, const YuvConversion& co
     const int width = mapped.width();
     const int height = mapped.height();
 
-    std::vector<ChromaTap> columns((size_t)width);
-    for (int c = 0; c < width; c++){
-        columns[(size_t)c] = chroma_tap(c, layout.uv_width, true, conversion.bilinear);
-    }
     //  The color samples of the row, mixed from the two sample rows (times
-    //  4).
+    //  4), and the Y, U and V of each pixel of the row. (8 more: the SSE2
+    //  loads stay inside.)
     std::vector<int> u_line((size_t)layout.uv_width);
     std::vector<int> v_line((size_t)layout.uv_width);
+    std::vector<int16_t> y_px((size_t)width + 8);
+    std::vector<int16_t> u_px((size_t)width + 8);
+    std::vector<int16_t> v_px((size_t)width + 8);
 
     ImageRGB32 image((size_t)width, (size_t)height);
+    ChromaTap last{-1, -1, 0, 0};
     for (int row = 0; row < height; row++){
         const ChromaTap rows = chroma_tap(row, layout.uv_height, layout.vertical_subsampled, conversion.bilinear);
-        const uchar* u0 = layout.u + (size_t)rows.i0 * layout.uv_stride;
-        const uchar* v0 = layout.v + (size_t)rows.i0 * layout.uv_stride;
-        const uchar* u1 = layout.u + (size_t)rows.i1 * layout.uv_stride;
-        const uchar* v1 = layout.v + (size_t)rows.i1 * layout.uv_stride;
-        for (int s = 0; s < layout.uv_width; s++){
-            const size_t at = (size_t)s * layout.uv_step;
-            u_line[(size_t)s] = rows.w0 * u0[at] + rows.w1 * u1[at];
-            v_line[(size_t)s] = rows.w0 * v0[at] + rows.w1 * v1[at];
+        //  (With nearest colors, two rows of pixels have the same colors.)
+        if (rows.i0 != last.i0 || rows.i1 != last.i1 || rows.w0 != last.w0 || rows.w1 != last.w1){
+            last = rows;
+            const uchar* u0 = layout.u + (size_t)rows.i0 * layout.uv_stride;
+            const uchar* v0 = layout.v + (size_t)rows.i0 * layout.uv_stride;
+            const uchar* u1 = layout.u + (size_t)rows.i1 * layout.uv_stride;
+            const uchar* v1 = layout.v + (size_t)rows.i1 * layout.uv_stride;
+            for (int s = 0; s < layout.uv_width; s++){
+                const size_t at = (size_t)s * layout.uv_step;
+                u_line[(size_t)s] = rows.w0 * u0[at] + rows.w1 * u1[at];
+                v_line[(size_t)s] = rows.w0 * v0[at] + rows.w1 * v1[at];
+            }
+            chroma_row(u_line.data(), layout.uv_width, u_px.data(), width, conversion.bilinear);
+            chroma_row(v_line.data(), layout.uv_width, v_px.data(), width, conversion.bilinear);
         }
 
         const uchar* y = layout.y + (size_t)row * layout.y_stride;
-        uint32_t* out = (uint32_t*)((char*)image.data() + (size_t)row * image.bytes_per_row());
         for (int c = 0; c < width; c++){
-            const ChromaTap& t = columns[(size_t)c];
-            const int u = (t.w0 * u_line[(size_t)t.i0] + t.w1 * u_line[(size_t)t.i1] + 8) >> 4;
-            const int v = (t.w0 * v_line[(size_t)t.i0] + t.w1 * v_line[(size_t)t.i1] + 8) >> 4;
-            out[c] = yuv_pixel(conversion, y[(size_t)c * layout.y_step], u, v);
+            y_px[(size_t)c] = y[(size_t)c * layout.y_step];
         }
+        uint32_t* out = (uint32_t*)((char*)image.data() + (size_t)row * image.bytes_per_row());
+        yuv_row(conversion, y_px.data(), u_px.data(), v_px.data(), out, width);
     }
     return image;
 }

@@ -103,6 +103,10 @@ private:
     Mutex m_queue_lock;
     ConditionVariable m_cv;
     std::deque<std::shared_ptr<const VideoFrame>> m_pending_frames;
+    //  Frames dropped since the last line about it in the log (under
+    //  m_queue_lock).
+    size_t m_frames_dropped = 0;
+    WallClock m_last_drop_log = WallClock::min();
 
     
 

@@ -2564,6 +2564,28 @@ int check_history_frames(Logger& logger){
     check(size_wrong == 0, "the picture keeps the shape of the frame");
     check(all_close, "the colors of the four quarters are Qt's, in the same places (red, green, blue, gray)");
 
+    //  The own conversion (8 pixels at a time with SSE2) against Qt's: one
+    //  of the eight is as close as the converter needs to take over, with
+    //  the channels in their places (a swap would be ~50 apart).
+    {
+        const ImageRGB32 qt_image = qt_frame_to_image(frame);
+        QVideoFrame mapped = frame;
+        double best = 1e9;
+        if (qt_image && mapped.map(QVideoFrame::ReadOnly)){
+            for (size_t i = 0; i < YUV_CONVERSION_COUNT; i++){
+                const ImageRGB32 own = yuv_frame_to_image(mapped, YUV_CONVERSIONS[i]);
+                double mean = 0;
+                int largest = 0;
+                if (compare_images(own, qt_image, mean, largest)){
+                    best = std::min(best, mean);
+                }
+            }
+            mapped.unmap();
+        }
+        logger.log("History frames test: the own conversion is " + std::to_string(best) + " from Qt's on average (the closest of the eight).");
+        check(best <= 4.0, "the own conversion of the frame has Qt's colors");
+    }
+
     //  A frame without anything in it is left out, not an error.
     check(compress_video_frame(converter, QVideoFrame()).empty(), "an empty frame gives nothing");
 
