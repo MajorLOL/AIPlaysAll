@@ -43,6 +43,8 @@ AIPlaysAll is not made, endorsed or supported by Nintendo, Game Freak, Creatures
 
 Every push to the branch `main` makes a Windows build and tests it. A build that passes is published under [releases](https://github.com/MajorLOL/AIPlaysAll/releases). Unzip `AIPlaysAll-Windows.zip` and run `AIPlaysAll.exe`.
 
+Testing a build? The [quick start for testers](docs/QUICKSTART.md) has the setup, a first program and how to report a problem on one page.
+
 From then on the program offers each newer build itself (at the start, or with the button in the About window), with what is new in it. Your settings, installations, languages and logs are kept. A build older than v0.2.0.31 cannot update itself: download the newest one once by hand and copy the old `UserSettings` folder into it.
 
 The hardware and its setup for the Switch are the same as for Pokémon Automation: see [its documentation](https://pokemonautomation.github.io/).
