@@ -711,6 +711,13 @@ public:
         const QString name = QString::fromLatin1(m_page->name());
         return name == "games" || name == "programs";
     }
+    //  The top bar (Start stream, the logos, Settings ... About) is drawn
+    //  over this page: the main window's screen, and the games and the
+    //  programs of a window of its own.
+    bool shows_top_bar() const{
+        return m_page != nullptr && m_page->shows_menu()
+            && (m_app_mode || (shows_own_menu() && m_page->shows_buttons()));
+    }
     //  The right end of the square button in the corner (the overview, or the
     //  one that closes it).
     double square_button_right() const{
@@ -1135,6 +1142,17 @@ public:
         return false;
     }
 
+    //  The place of a button, in the places of the 1920 x 1080 screen.
+    bool hit_rect(const QString& id, QRectF& rect) const{
+        for (const Hit& hit : m_hits){
+            if (hit.id == id){
+                rect = hit.rect;
+                return true;
+            }
+        }
+        return false;
+    }
+
     void go_language();
     void go_console();
     //  From the games: the choice of the console again. Continue and Back
@@ -1382,6 +1400,8 @@ private:
     void dispatch(const QString& id);
     void paint_app_menu(QPainter& painter);
     void paint_stream_menu(QPainter& painter, double right);
+    //  How wide paint_stream_menu() draws (0: nothing).
+    double stream_menu_width() const;
     void paint_overview_button(QPainter& painter);
     void paint_close_button(QPainter& painter);
     void report_presence();
@@ -1676,7 +1696,12 @@ double draw_button(
 //  The three steps of the Setup Guide at the top. state: 0 done, 1 active, 2 next.
 //  (The guide has a step in between, "General setup", that the program has no
 //  screen for: it is left out instead of being shown as done.)
-void draw_stepper(QPainter& painter, const int (&states)[3], double reveal){
+//  Where the top bar is drawn over the page (the setup in the main window), the
+//  steps go a little smaller under it, from y 62 to 110, instead of in the row
+//  of the bar: the bar is as wide as its words (other languages, the state of
+//  the stream), and the steps would run into it. The headings of the pages
+//  begin at y 130 or lower.
+void draw_stepper(Canvas& canvas, QPainter& painter, const int (&states)[3], double reveal){
     if (reveal < 0.004){
         return;
     }
@@ -1690,6 +1715,14 @@ void draw_stepper(QPainter& painter, const int (&states)[3], double reveal){
         widths[c] = text_width(font, T(NAMES[c])) + 36 + 18 + 28;
         total += widths[c];
     }
+    //  Smaller under the top bar, and smaller still when the words are so
+    //  long that the steps would reach the square button in the corner.
+    const bool under_bar = canvas.shows_top_bar();
+    const double size = std::min(under_bar ? 48.0 / 56.0 : 1.0, (DW - 240) / total);
+    painter.save();
+    painter.translate(DW / 2.0, under_bar ? 62 : 44);
+    painter.scale(size, size);
+    painter.translate(-DW / 2.0, -44);
     double x = (DW - total) / 2.0;
     const double y = 44 - (1.0 - eo(reveal)) * 26;
     for (int c = 0; c < 3; c++){
@@ -1728,6 +1761,7 @@ void draw_stepper(QPainter& painter, const int (&states)[3], double reveal){
         }
         x += widths[c] + GAP;
     }
+    painter.restore();
 }
 
 //  The yellow bubble with its tail on the right, pointing at (tip_x, cy).
@@ -2484,7 +2518,7 @@ public:
     virtual void paint(Canvas& canvas, QPainter& painter, double t) override{
         const Intro in = intro_for(canvas);
         const int states[3] = {1, 2, 2};
-        draw_stepper(painter, states, prog(t, in.head - 0.05, in.head + 0.7));
+        draw_stepper(canvas, painter, states, prog(t, in.head - 0.05, in.head + 0.7));
         const QString heading = T("Which microcontroller do you use?");
         draw_heading(painter, heading, 140, 250, 80, prog(t, in.head, in.head + 0.9), 1.0);
         const QString sub = T("Pick your board. The steps follow it.");
@@ -3382,7 +3416,7 @@ public:
     virtual void paint(Canvas& canvas, QPainter& painter, double t) override{
         const Intro in = intro_for(canvas);
         const int states[3] = {0, 1, 2};
-        draw_stepper(painter, states, prog(t, in.head - 0.05, in.head + 0.7));
+        draw_stepper(canvas, painter, states, prog(t, in.head - 0.05, in.head + 0.7));
         const QString heading = T("Set up your %1").arg(short_board_name(m_board));
         draw_heading(painter, heading, 140, 160, 84, prog(t, in.head, in.head + 0.9), 1.0);
         const QString sub = T(m_spec.lead);
@@ -4540,7 +4574,7 @@ public:
     virtual void paint(Canvas& canvas, QPainter& painter, double t) override{
         const Intro in = intro_for(canvas);
         const int states[3] = {1, 2, 2};
-        draw_stepper(painter, states, prog(t, in.head - 0.05, in.head + 0.7));
+        draw_stepper(canvas, painter, states, prog(t, in.head - 0.05, in.head + 0.7));
         const QString heading = T("The Setup Guide");
         draw_heading(painter, heading, 140, 160, 84, prog(t, in.head, in.head + 0.9), 1.0);
         const QString sub = T("Everything in one place. Pick the board you want to set up, and the steps open here.");
@@ -4661,7 +4695,7 @@ public:
     virtual void paint(Canvas& canvas, QPainter& painter, double t) override{
         const Intro in = intro_for(canvas);
         const int states[3] = {1, 2, 2};
-        draw_stepper(painter, states, prog(t, in.head - 0.05, in.head + 0.7));
+        draw_stepper(canvas, painter, states, prog(t, in.head - 0.05, in.head + 0.7));
         const QString heading = T("Your board is not supported yet");
         draw_heading(painter, heading, 140, 250, 80, prog(t, in.head, in.head + 0.9), 1.0);
         draw_sub(painter, T("The Setup Guide lists the boards that work. Pick one of those, or follow the guide of the closest one."), 140,
@@ -4721,7 +4755,7 @@ public:
     virtual void paint(Canvas& canvas, QPainter& painter, double t) override{
         const Intro in = intro_for(canvas);
         const int states[3] = {0, 0, 1};
-        draw_stepper(painter, states, prog(t, in.head - 0.05, in.head + 0.7));
+        draw_stepper(canvas, painter, states, prog(t, in.head - 0.05, in.head + 0.7));
         const QString heading = T("You are done!");
         draw_heading(painter, heading, 140, 300, 118, prog(t, in.head, in.head + 0.9), 1.0);
         const QString sub = m_phone
@@ -10163,7 +10197,7 @@ public:
         //  texts as the page of the board that follows.
         const int states[3] = {1, 2, 2};
         if (!m_again){
-            draw_stepper(painter, states, prog(t, in.head - 0.05, in.head + 0.7));
+            draw_stepper(canvas, painter, states, prog(t, in.head - 0.05, in.head + 0.7));
         }
         const QString heading = T("Which console do you use?");
         draw_heading(painter, heading, 140, 250, 80, prog(t, in.head, in.head + 0.9), 1.0, 1500);
@@ -10588,9 +10622,9 @@ public:
         const int checking[3] = {1, 2, 2};
         const int done[3] = {0, 0, 1};
         if (ok){
-            draw_stepper(painter, done, prog(t, in.head - 0.05, in.head + 0.7));
+            draw_stepper(canvas, painter, done, prog(t, in.head - 0.05, in.head + 0.7));
         }else{
-            draw_stepper(painter, checking, prog(t, in.head - 0.05, in.head + 0.7));
+            draw_stepper(canvas, painter, checking, prog(t, in.head - 0.05, in.head + 0.7));
         }
 
         const QString console_name = m_console == "switch2" ? QString("Nintendo Switch 2") : QString("Nintendo Switch");
@@ -10807,7 +10841,7 @@ public:
     virtual void paint(Canvas& canvas, QPainter& painter, double t) override{
         const Intro in = intro_for(canvas);
         const int states[3] = {0, 1, 2};
-        draw_stepper(painter, states, prog(t, in.head - 0.05, in.head + 0.7));
+        draw_stepper(canvas, painter, states, prog(t, in.head - 0.05, in.head + 0.7));
         const bool by_hand = manual();
         const QString heading = by_hand ? T("Set up the Raspberry Pi by hand") : T("Prepare the SD card of the Raspberry Pi");
         draw_heading(painter, heading, 140, 150, 72, prog(t, in.head, in.head + 0.9), 1.0, 1640);
@@ -11008,7 +11042,7 @@ public:
         const Intro in = intro_for(canvas);
         //  The Raspberry Pi is the controller of a phone.
         const int states[3] = {0, 1, 2};
-        draw_stepper(painter, states, prog(t, in.head - 0.05, in.head + 0.7));
+        draw_stepper(canvas, painter, states, prog(t, in.head - 0.05, in.head + 0.7));
         const QString heading = T("Connect the Raspberry Pi");
         draw_heading(painter, heading, 140, 150, 72, prog(t, in.head, in.head + 0.9), 1.0, 1640);
         const QString sub = T("The phone is plugged into a Raspberry Pi that runs the AIPlaysAll agent. AIPlaysAll sees the screen of the phone and taps it through the Pi.");
@@ -11888,7 +11922,7 @@ public:
         const Intro in = intro_for(canvas);
         //  The console's own connection is its controller.
         const int states[3] = {0, 1, 2};
-        draw_stepper(painter, states, prog(t, in.head - 0.05, in.head + 0.7));
+        draw_stepper(canvas, painter, states, prog(t, in.head - 0.05, in.head + 0.7));
         const QString heading = T(m_spec.heading);
         draw_heading(painter, heading, 140, 150, 72, prog(t, in.head, in.head + 0.9), 1.0, 1640);
         const QString sub = T(m_spec.sub);
@@ -12268,7 +12302,7 @@ public:
     virtual void paint(Canvas& canvas, QPainter& painter, double t) override{
         const Intro in = intro_for(canvas);
         const int states[3] = {1, 2, 2};
-        draw_stepper(painter, states, prog(t, in.head - 0.05, in.head + 0.7));
+        draw_stepper(canvas, painter, states, prog(t, in.head - 0.05, in.head + 0.7));
         const QString heading = T("Other controllers");
         draw_heading(painter, heading, 140, 130, 64, prog(t, in.head, in.head + 0.9), 1.0, 1640);
         const QString sub = T("People ask about these. AIPlaysAll cannot work them yet: here is what each one is, and what to use today.");
@@ -13910,9 +13944,7 @@ void Canvas::paintEvent(QPaintEvent*){
     if (!m_intro_keep || m_intro != IntroState::FADE){
         paint_background(painter);
         //  The top bar over a calm strip of the background.
-        const bool menu = m_page != nullptr && m_page->shows_menu()
-            && (m_app_mode || (shows_own_menu() && m_page->shows_buttons()));
-        if (menu || shows_overview_button()){
+        if (shows_top_bar() || shows_overview_button()){
             paint_top_shade(painter);
         }
     }
@@ -13926,7 +13958,7 @@ void Canvas::paintEvent(QPaintEvent*){
         m_page->paint(*this, painter, m_page_time);
         //  The top bar: the main window's screen, and the games and the
         //  programs of a window of its own (the same bar in the same place).
-        if ((m_app_mode || (shows_own_menu() && m_page->shows_buttons())) && m_page->shows_menu()){
+        if (shows_top_bar()){
             painter.setOpacity(1.0);
             paint_app_menu(painter);
         }
@@ -14625,12 +14657,37 @@ void Canvas::paint_app_menu(QPainter& painter){
     if (shows_overview_button()){
         edge = std::min(edge, square_button_right() - 56 - 24);
     }
+    //  (In a window of its own the main window opens the guide of the
+    //  consoles: always there.)
+    const auto shown = [this](const Entry& entry){
+        return !(QString(entry.id) == "app:consoles" && m_app_mode && !m_app.consoles);
+    };
+    //  The bar is as wide as its words, and these are longer in some languages
+    //  (and "Start stream" says how the stream goes): when it does not fit
+    //  between the left side of the screen and its right end, the whole bar is
+    //  drawn smaller, from its right end, instead of over what is left of it.
+    constexpr double LEFT = 40;
+    double natural = stream_menu_width();
+    for (const Entry& entry : ENTRIES){
+        if (shown(entry)){
+            natural += button_width(T(entry.text), ButtonKind::LINK) + 14;
+        }
+    }
+    const double room = edge - LEFT;
+    const double fit = natural > room ? std::max(0.5, room / natural) : 1.0;
+    QTransform squeeze;
+    if (fit < 1.0){
+        squeeze.translate(edge, 8);
+        squeeze.scale(fit, fit);
+        squeeze.translate(-edge, -8);
+    }
+    const size_t first_hit = m_hits.size();
+    painter.save();
+    painter.setTransform(squeeze, true);
     double right = edge;
     for (size_t c = sizeof(ENTRIES) / sizeof(ENTRIES[0]); c-- > 0;){
         const Entry& entry = ENTRIES[c];
-        //  (In a window of its own the main window opens the guide of the
-        //  consoles: always there.)
-        if (QString(entry.id) == "app:consoles" && m_app_mode && !m_app.consoles){
+        if (!shown(entry)){
             continue;
         }
         const QString text = T(entry.text);
@@ -14639,6 +14696,11 @@ void Canvas::paint_app_menu(QPainter& painter){
         right -= width + 14;
     }
     paint_stream_menu(painter, right);
+    painter.restore();
+    //  Where the smaller buttons are, for the mouse.
+    for (size_t c = first_hit; c < m_hits.size(); c++){
+        m_hits[c].rect = squeeze.mapRect(m_hits[c].rect);
+    }
 }
 
 namespace{
@@ -14769,6 +14831,42 @@ void draw_switch_dot(QPainter& painter, const QRectF& logo, int state){
 
 }
 
+namespace{
+
+constexpr double STREAM_ICON = 30;
+//  The longest text of "Start stream" (a longer one ends in "..."): how the
+//  stream goes can be long ("Live 1:02:03, no picture", in other languages).
+constexpr double STREAM_TEXT_MOST = 300;
+
+QFont stream_font(){
+    return ui_font(21, 600);
+}
+QString stream_text(const QString& text){
+    return QFontMetricsF(stream_font()).elidedText(text, Qt::ElideRight, STREAM_TEXT_MOST);
+}
+
+}
+
+double Canvas::stream_menu_width() const{
+    if (!m_app_mode){
+        return 0;
+    }
+    double width = 0;
+    if (m_app.discord){
+        width += STREAM_ICON + 10 + 10;
+    }
+    if (m_app.twitch){
+        width += STREAM_ICON + 10 + 10;
+    }
+    if (m_app.obs){
+        width += STREAM_ICON + 10 + 14;
+    }
+    if (m_app.stream_state && m_app.stream_pressed){
+        width += text_width(stream_font(), stream_text(m_app.stream_state().text)) + 56;
+    }
+    return width;
+}
+
 //  The stream, left of the buttons along the top: "Start stream" with how
 //  it goes, and the logos of OBS and Twitch (their panels). Only in the main
 //  window's screen, where the window gives them.
@@ -14776,7 +14874,7 @@ void Canvas::paint_stream_menu(QPainter& painter, double right){
     if (!m_app_mode){
         return;
     }
-    constexpr double ICON = 30;
+    constexpr double ICON = STREAM_ICON;
     constexpr double CY = 30;
     if (m_app.discord){
         const QRectF hit(right - ICON - 10, CY - 22, ICON + 10, 44);
@@ -14837,8 +14935,9 @@ void Canvas::paint_stream_menu(QPainter& painter, double right){
         right = hit.left() - 14;
     }
     if (m_app.stream_state && m_app.stream_pressed){
-        const StreamButtonState state = m_app.stream_state();
-        const QFont font = ui_font(21, 600);
+        StreamButtonState state = m_app.stream_state();
+        state.text = stream_text(state.text);
+        const QFont font = stream_font();
         const double width = text_width(font, state.text) + 56;
         const QRectF rect(right - width, CY - 19, width, 38);
         const bool hover = hovered("app:stream");
@@ -18620,6 +18719,33 @@ int run_setup_test(QApplication& application, const QString& folder){
         stream.wait(0.2);
         save(stream, folder, "setup-stream-top-bar-live");
         checker.check(stream.has_hit("app:stream"), "live, it still shows how the stream goes");
+
+        //  The setup in the main window: its steps (y 62 to 110) are under
+        //  the top bar, not in its row, and a long text of the stream ends in
+        //  "..." instead of making the bar run into the left side.
+        {
+            state.look = StreamButtonState::Look::PROBLEM;
+            state.text = "Live 1:02:33, no picture, and much more text that does not fit in the bar";
+            stream.go_console();
+            stream.wait(2.0);
+            save(stream, folder, "setup-stream-top-bar-steps");
+            bool above = stream.page_name() == "console";
+            double left = DW;
+            for (const char* id : {"app:stream", "app:obs", "app:twitch", "app:discord", "app:settings", "app:claude", "app:buttons", "app:consoles", "app:about"}){
+                QRectF rect;
+                if (stream.hit_rect(id, rect)){
+                    above = above && rect.bottom() <= 60;
+                    left = std::min(left, rect.left());
+                }else{
+                    above = false;
+                }
+            }
+            QRectF pill;
+            checker.check(above && left >= 40 && stream.hit_rect("app:stream", pill) && pill.width() <= 360,
+                "the top bar stays in its row over the steps of the setup, with a long text of the stream (left " + QString::number(left) + ")");
+            state.look = StreamButtonState::Look::IDLE;
+            state.text = "Start stream";
+        }
 
         //  Without them (a window that gives none): none are drawn.
         AppActions plain = actions;
