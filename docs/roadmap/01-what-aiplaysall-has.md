@@ -19,6 +19,7 @@ Part of the [AIPlaysAll roadmap](../../ROADMAP.md).
 - The FRLG hunts for a shiny save a clip of the last seconds when they find one and can send it. Not tried on a console.
 - Discord (30 November 2026, experimental: not tried against a real Discord yet): the logo in the top bar opens a panel with the webhooks of Pokémon Automation (messages to the channels of a server, with the steps and a test that says per webhook what Discord answered), AIPlaysAll's own messages (the stream went live or ended, each detour of the chat in AI Plays), and the status under your name (Rich Presence) through the Discord app's local pipe, without the Discord Social SDK.
 - The AutoStory says at the end of a run where its time went: the segments, the goes that did not come through and the longest chapters.
+- When the player does not move, the AutoStory first tries three ways out where it stands (B and a wait, a step back and forward again, a way around) before it resets to the save, and it says when a reset comes back to the same failure. Not tried on a console yet.
 - Pokémon Automation's `main` merged in, with gamepad support (`PA_SDL`, on in the builds).
 - 21 bug fixes from a review of the whole code, of Pokémon Automation's open issues and of what goes wrong in other controller programs: [FIXES.md](../../SerialPrograms/Source/AIPlaysAll/FIXES.md).
 - A faster build (Ninja and ccache): about 4 minutes when little changed, 35 minutes from nothing.
