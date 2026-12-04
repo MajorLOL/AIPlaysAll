@@ -174,6 +174,12 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/story.py`
 - A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/story_spec.py`
 - A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/team_sim.py`
+- A `SerialPrograms/Scripts/PokemonRSE/AutoStory/.gitignore`
+- A `SerialPrograms/Scripts/PokemonRSE/AutoStory/README.md`
+- A `SerialPrograms/Scripts/PokemonRSE/AutoStory/generate.py`
+- A `SerialPrograms/Scripts/PokemonRSE/AutoStory/rse_data.py`
+- A `SerialPrograms/Scripts/PokemonRSE/AutoStory/rse_engine.py`
+- A `SerialPrograms/Scripts/PokemonRSE/AutoStory/story_spec_emerald.py`
 
 ## `SerialPrograms/Source/CommonFramework`
 
@@ -235,6 +241,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 
 ## `SerialPrograms/Source/CommonTools`
 
+- M `SerialPrograms/Source/CommonTools/Async/InferenceRoutines.h`
 - M `SerialPrograms/Source/CommonTools/Async/InferenceSession.cpp`
 - M `SerialPrograms/Source/CommonTools/Audio/AudioPerSpectrumDetectorBase.cpp`
 - M `SerialPrograms/Source/CommonTools/Options/QtWidgets/StringSelectWidget.cpp`
@@ -257,8 +264,10 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - M `SerialPrograms/Source/GameConsole/Framework/ConsolePanelSession.h`
 - M `SerialPrograms/Source/GameConsole/Framework/ConsoleSystemSession.cpp`
 - M `SerialPrograms/Source/GameConsole/Framework/ConsoleSystemSession.h`
+- M `SerialPrograms/Source/GameConsole/Framework/ConsoleProgramSession.cpp`
 - M `SerialPrograms/Source/GameConsole/Framework/ConsoleProgramSession.h`
 - M `SerialPrograms/Source/GameConsole/Framework/MultiConsolePanelSession.h`
+- M `SerialPrograms/Source/GameConsole/Framework/MultiConsoleProgramSession.cpp`
 - M `SerialPrograms/Source/GameConsole/Framework/MultiConsoleProgramSession.h`
 
 ## `SerialPrograms/Source/Integrations`
@@ -543,6 +552,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/BoxOrganization/PokemonFRLG_BoxNamer.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudePlays.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudePlays.h`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EliteFourFarmer.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_LevelTrainer.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_LevelTrainer.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_NuggetBridgeFarmer.cpp`
@@ -571,6 +581,8 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-SweetScent.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/TestPrograms/PokemonFRLG_InputTimingTest.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/TestPrograms/PokemonFRLG_InputTimingTest.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/PokemonFRLG_BattleFaintCheck.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/PokemonFRLG_BattleFaintCheck.h`
 
 ## `SerialPrograms/Source/VideoGames/PokemonHome`
 
@@ -598,6 +610,9 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 ## `SerialPrograms/Source/VideoGames/PokemonRSE`
 
 - M `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_Panels.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStory.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStory.h`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryData.h`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_ShinyHunt-Wild.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_ShinyHunt-Wild.h`
 

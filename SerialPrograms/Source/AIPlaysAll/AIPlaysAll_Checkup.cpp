@@ -51,6 +51,7 @@
 #include "Assistant/Assistant_Settings.h"
 #include "ClaudePlays/ClaudePlays_Consoles.h"
 #include "VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudeRules.h"
+#include "AIPlaysAll_Brownout.h"
 #include "AIPlaysAll_CaptureCards.h"
 #include "AIPlaysAll_CardColors.h"
 #include "AIPlaysAll_ConsoleGuide.h"
@@ -63,6 +64,7 @@
 #include "AIPlaysAll_Theme.h"
 #include "AIPlaysAll_Twitch.h"
 #include "AIPlaysAll_Update.h"
+#include "AIPlaysAll_WaitTimes.h"
 #include "AIPlaysAll_Checkup.h"
 
 namespace PokemonAutomation{
@@ -273,6 +275,22 @@ CheckResult check_own_tests(){
         }
     }
     {
+        std::string report;
+        if (wait_times_tests(report) != 0){
+            failed += "the wait times";
+            std::cerr << report << std::endl;
+        }
+    }
+    {
+        QStringList report;
+        if (brownout_tests(report) != 0){
+            failed += "the lines of a board with too little power";
+            for (const QString& line : report){
+                std::cerr << line.toStdString() << std::endl;
+            }
+        }
+    }
+    {
         QStringList report;
         if (capture_card_tests(report) != 0){
             failed += "the list of the capture cards";
@@ -349,6 +367,20 @@ CheckResult check_capture(CheckupInputs inputs){
 }
 
 CheckResult check_board(const CheckupInputs& inputs){
+    //  An ESP32 that restarted from too little power (a tip of Pokemon
+    //  Automation's Discord: another USB port or cable).
+    if (!inputs.brownout_time.isEmpty()){
+        Said detail = inputs.brownout_not_connected_since
+            ? say("At %1 the board restarted because it gets too little power from its USB port (the log says ESP_RST_BROWNOUT), and no board connected after that.", {inputs.brownout_time})
+            : say("At %1 the board restarted because it gets too little power from its USB port (the log says ESP_RST_BROWNOUT). It connected again after that, but it can drop off again in the middle of a program.", {inputs.brownout_time});
+        if (!inputs.ports.isEmpty()){
+            detail = joined(detail, say("COM ports: %1.", {inputs.ports.join("; ")}));
+        }
+        return result("board", "Controller board",
+            inputs.brownout_not_connected_since ? CheckState::FAILED : CheckState::WARNING,
+            detail, say(BROWNOUT_FIX)
+        );
+    }
     if (inputs.ports.isEmpty()){
         return result("board", "Controller board", CheckState::WARNING,
             say("No COM port is seen: no board for a console is plugged in."),
@@ -418,6 +450,97 @@ CheckResult check_timing(const CheckupInputs& inputs){
         );
     }
     return result("timing", "Reaction time", CheckState::OK, detail);
+}
+
+//  The wait times (AIPlaysAll_WaitTimes.h): what the last program measured
+//  at its start, the advice for it, and the games that needed more time.
+Said wait_advice(const QString& code, const QJsonObject& hardware){
+    const QString fps = QString::number(hardware.value("fps").toDouble(), 'f', 0);
+    const QString convert = QString::number(hardware.value("convert_ms").toDouble(), 'f', 0);
+    const QString age = QString::number(hardware.value("age_ms").toDouble(), 'f', 0);
+    const QString size = QString("%1x%2").arg(hardware.value("width").toInt()).arg(hardware.value("height").toInt());
+    const QString busy = QString::number(hardware.value("cpu_busy").toDouble(), 'f', 0);
+    if (code == "no_picture"){
+        return say("No picture came from the capture card at the start of the program: choose it under the video.");
+    }
+    if (code == "above_1080p"){
+        return say("The picture is %1: set the capture card to 1080p under the video. The programs read 1080p, a larger picture is only more work.", {size});
+    }
+    if (code == "fps_high"){
+        return say("The capture card sends %1 frames a second and this computer needs %2 ms for each: set it to 1080p60 under the video (60 is enough for every console), that is half the work.", {fps, convert});
+    }
+    if (code == "low_fps"){
+        return say("The capture card sends only %1 frames a second: put it in a USB 3 port (blue), or a lower resolution under the video.", {fps});
+    }
+    if (code == "slow_convert"){
+        return say("This computer needs %1 ms to convert a picture: close the preview in OBS and other programs that use the card or the processor.", {convert});
+    }
+    if (code == "late_picture"){
+        return say("The picture is %1 ms old when the program can use it: a capture card without passthrough delay, 60 frames a second, and fewer programs on the computer help.", {age});
+    }
+    if (code == "cpu_busy"){
+        return say("The processor was %1% busy: close what is not needed (a browser with video, a game, OBS's preview).", {busy});
+    }
+    return plain(code);
+}
+
+CheckResult check_wait_times(const CheckupInputs& inputs){
+    QFile file(inputs.settings_folder + "AIPlaysAll-WaitTimes.json");
+    QJsonObject saved;
+    if (file.open(QIODevice::ReadOnly)){
+        saved = QJsonDocument::fromJson(file.readAll()).object();
+    }
+    const QJsonObject hardware = saved.value("hardware").toObject();
+    if (hardware.isEmpty()){
+        return result("wait_times", "Speed of the computer and the picture", CheckState::SKIPPED,
+            say("Not measured yet: it is measured at the start of each program (Settings, \"Wait times\" on Automatic).")
+        );
+    }
+    Said detail;
+    if (hardware.value("picture").toBool()){
+        detail = say("Last measured (%1): picture %2x%3 at %4 frames a second, %5 ms to get one, %6 ms old when used.", {
+            hardware.value("date").toString(),
+            QString::number(hardware.value("width").toInt()),
+            QString::number(hardware.value("height").toInt()),
+            QString::number(hardware.value("fps").toDouble(), 'f', 0),
+            QString::number(hardware.value("convert_ms").toDouble(), 'f', 0),
+            QString::number(hardware.value("age_ms").toDouble(), 'f', 0),
+        });
+    }else{
+        detail = say("Last measured (%1): no picture.", {hardware.value("date").toString()});
+    }
+    const QString cpu = hardware.value("cpu").toString().trimmed();
+    if (!cpu.isEmpty()){
+        detail = joined(detail, say("Processor: %1, %2 threads.", {cpu, QString::number(hardware.value("threads").toInt())}));
+    }
+    detail = joined(detail, say("The programs wait x%1 as long for this hardware.", {
+        QString::number(hardware.value("factor").toDouble(1.0), 'f', 2)
+    }));
+
+    //  The games that needed more time than their programs had.
+    QStringList slow_games;
+    const QJsonObject programs = saved.value("programs").toObject();
+    for (auto iter = programs.begin(); iter != programs.end(); ++iter){
+        const double factor = iter.value().toObject().value("factor").toDouble(1.0);
+        if (factor >= 1.05){
+            slow_games += QString("%1 x%2").arg(iter.key().section('|', 0, 0)).arg(QString::number(factor, 'f', 2));
+        }
+    }
+    if (!slow_games.isEmpty()){
+        detail = joined(detail, say("Learned longer waits: %1.", {slow_games.join(", ")}));
+    }
+
+    Said fix;
+    for (const QJsonValue& code : hardware.value("advice").toArray()){
+        fix = joined(fix, wait_advice(code.toString(), hardware));
+    }
+    if (!slow_games.isEmpty()){
+        fix = joined(fix, say("A game that needs longer waits often has its text speed on Slow or Mid: put it on Fast in the game's options."));
+    }
+    if (fix.en.isEmpty()){
+        return result("wait_times", "Speed of the computer and the picture", CheckState::OK, detail);
+    }
+    return result("wait_times", "Speed of the computer and the picture", CheckState::WARNING, detail, fix);
 }
 
 CheckResult check_claude(const CheckupInputs& inputs){
@@ -878,6 +1001,11 @@ CheckupInputs current_checkup_inputs(){
         inputs.ports += line;
         inputs.port_hints += hint;
     }
+    const BrownoutState brownout = current_brownout_state();
+    if (brownout.seen()){
+        inputs.brownout_time = brownout.brownout.toString("HH:mm");
+        inputs.brownout_not_connected_since = brownout.not_connected_since();
+    }
     return inputs;
 }
 
@@ -901,6 +1029,7 @@ CheckupReport run_checkups(const CheckupInputs& inputs, const std::function<void
         [&]{ return check_capture(inputs); },
         [&]{ return check_board(inputs); },
         [&]{ return check_timing(inputs); },
+        [&]{ return check_wait_times(inputs); },
         [&]{ return check_claude(inputs); },
         [&]{ return check_phone(inputs); },
         [&]{ return check_tesseract(inputs); },
@@ -1218,6 +1347,9 @@ void start_checkup_at_start(QWidget* window){
     if (is_test_run()){
         return;
     }
+    //  A board that restarts from too little power while the program runs: a
+    //  message with the fix at once (the check of the board says it too).
+    show_brownout_messages_in(window);
     QPointer<QWidget> pointer(window);
     //  A while after the window is up, after the check for updates (5 s).
     QTimer::singleShot(20000, window, [pointer]{
@@ -1342,6 +1474,24 @@ int checkup_tests(QStringList& report){
     check(new_failures(report_a, report_b) == QStringList{"board"}, "only what failed since the last time");
     check(new_failures(CheckupReport(), report_b).size() == 2, "everything that failed when there was no report");
     check(new_failures(report_b, report_a).isEmpty(), "nothing new when less failed");
+
+    //  A board that restarted from too little power: the check of the board says so.
+    {
+        CheckupInputs inputs;
+        inputs.ports = QStringList{"COM4 (USB VID 303A PID 1001, Espressif)"};
+        inputs.port_hints = QStringList{"esp32"};
+        check(check_board(inputs).state == CheckState::OK, "a board on its port: OK");
+        inputs.brownout_time = "14:02";
+        inputs.brownout_not_connected_since = true;
+        const CheckResult failed = check_board(inputs);
+        check(failed.state == CheckState::FAILED && failed.detail.contains("14:02") &&
+            failed.fix == QString::fromUtf8(BROWNOUT_FIX), "too little power and not connected since: FAILED, another USB port or cable");
+        inputs.brownout_not_connected_since = false;
+        check(check_board(inputs).state == CheckState::WARNING, "connected again after it: a warning");
+        inputs.ports.clear();
+        inputs.port_hints.clear();
+        check(check_board(inputs).state == CheckState::WARNING, "also when the board is not on a port now");
+    }
     return failures;
 }
 

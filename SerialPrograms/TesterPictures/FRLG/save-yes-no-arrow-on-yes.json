@@ -1,0 +1,11 @@
+{
+    "why": "FRLG AutoStory hung at the save: with Text Speed Slow the YES/NO came after the 2 s the program waited, so B closed it every time (build 0.2.0.151). The wait is 7 s now; this pins the arrow on YES that story_save() waits for, and that it is not taken for NO. A YES/NO box of FRLG is always in this place.",
+    "from": "external tester via Discord, 3 December 2026; the picture is Pokemon Automation's (the same box, a starter question)",
+    "fixed_in": "#273",
+    "picture": "CommandLineTests/PokemonFRLG/SelectionDialogDetector/Eng-Select_True.png",
+    "checks": {
+        "frlg_yes_arrow": true,
+        "frlg_no_arrow": false,
+        "frlg_selection_dialog": true
+    }
+}

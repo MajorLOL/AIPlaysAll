@@ -25,6 +25,7 @@
 #include "Pokemon/AutoStory/Pokemon_AutoStorySelect_Tests.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_Sees_Tests.h"
 #include "AIPlaysAll/AIPlaysAll_FrameReplay.h"
+#include "AIPlaysAll/AIPlaysAll_TesterPictures.h"
 #include "AIPlaysAll/AIPlaysAll_FrlgMemory.h"
 #include "AIPlaysAll/AIPlaysAll_LASeedFinder.h"
 #include "AIPlaysAll/AIPlaysAll_SwitchBoxes.h"
@@ -51,6 +52,7 @@
 #include "CommonTools/VisualDetectors/BlackBorderDetector.h"
 #include "CommonTools/OCR/OCR_Tests.h"
 #include "Controllers/JoystickTools_Tests.h"
+#include "ML/Models/ML_ModelCache.h"
 
 #include "NintendoSwitch/Inference/NintendoSwitch_CheckOnlineDetector.h"
 #include "NintendoSwitch/Inference/NintendoSwitch_FailedToConnectDetector.h"
@@ -104,6 +106,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     add_tests_AudioFileLoader(ret);
     add_tests_ImageStats(ret);
     add_tests_JoystickTools(ret);
+    ML::add_tests_ModelCache(ret);
     OCR::add_tests(ret);
     Kernels::add_tests(ret);
     Pokemon::add_tests_AutoStorySelect(ret);
@@ -123,6 +126,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::Twitch::add_tests_Twitch(ret);
     AIPlaysAll::add_tests_Watch(ret);
     AIPlaysAll::add_tests_FrameReplay(ret);
+    AIPlaysAll::add_tests_TesterPictures(ret);
     NintendoSwitch::add_tests_CheckOnlineDetector(ret);
     NintendoSwitch::add_tests_FailedToConnectDetector(ret);
     NintendoSwitch::add_tests_UpdatePopupDetector(ret);

@@ -1,0 +1,7 @@
+{
+ "@what": "AIPlaysAll: der Rat zur Capture-Karte auf der Seite mit den Programmen (Knopf i), in dieser Sprache.",
+ "The programs read 1080p: a larger picture is only more work for the computer. On a slower computer pick 1080p under the video.": "Die Programme lesen 1080p: ein größeres Bild ist nur mehr Arbeit für den Computer. Wähle auf einem langsameren Computer 1080p unter dem Video.",
+ "%1 fps is more than any console sends (60): each picture comes in a little sooner, but the computer does more work. On a slower computer tick \"At most 60 fps from the capture card\" in the settings (Video Pipeline).": "%1 fps ist mehr, als eine Konsole sendet (60): jedes Bild kommt etwas früher an, aber der Computer hat mehr Arbeit. Setze auf einem langsameren Computer in den Einstellungen (Video-Pipeline) den Haken bei \"Höchstens 60 fps von der Capture-Karte\".",
+ "A program takes the same format when nothing is chosen under its video.": "Ein Programm nimmt dasselbe Format, wenn unter seinem Video nichts gewählt ist.",
+ "Windows shows no video input. A card that needs no driver shows as soon as it is plugged in: use a USB 3 port (blue, or USB-C).": "Windows zeigt keinen Videoeingang. Eine Karte, die keinen Treiber braucht, erscheint, sobald sie angeschlossen ist: nimm einen USB-3-Anschluss (blau, oder USB-C)."
+}

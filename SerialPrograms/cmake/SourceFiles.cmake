@@ -143,7 +143,7 @@ file(GLOB CORE_LIBRARY_SOURCES
     ../Common/Cpp/Logging/LastLogTracker.h
     ../Common/Cpp/Logging/LogLevel.cpp
     ../Common/Cpp/Logging/LogLevel.h
-    ../Common/Cpp/Logging/LogWrapper.h
+    ../Common/Cpp/Logging/LoggerHolder.h
     ../Common/Cpp/Logging/MultiOutputLogger.h
     ../Common/Cpp/Logging/TaggedLogger.cpp
     ../Common/Cpp/Logging/TaggedLogger.h
@@ -1341,6 +1341,8 @@ file(GLOB LIBRARY_SOURCES
     Source/ML/Inference/ML_YOLODetector.h
     Source/ML/ML_Panels.cpp
     Source/ML/ML_Panels.h
+    Source/ML/Models/ML_ModelCache.cpp
+    Source/ML/Models/ML_ModelCache.h
     Source/ML/Models/ML_ONNXRuntimeHelpers.cpp
     Source/ML/Models/ML_ONNXRuntimeHelpers.h
     Source/ML/Models/ML_OrtEnv.cpp
@@ -1548,6 +1550,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Android.h
     Source/AIPlaysAll/AIPlaysAll_BoardReady.cpp
     Source/AIPlaysAll/AIPlaysAll_BoardReady.h
+    Source/AIPlaysAll/AIPlaysAll_Brownout.cpp
+    Source/AIPlaysAll/AIPlaysAll_Brownout.h
     Source/AIPlaysAll/AIPlaysAll_ButtonMap.cpp
     Source/AIPlaysAll/AIPlaysAll_ButtonMap.h
     Source/AIPlaysAll/AIPlaysAll_CaptureCards.cpp
@@ -1565,8 +1569,12 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_StreamSteps.cpp
     Source/AIPlaysAll/AIPlaysAll_ConsoleGuide.cpp
     Source/AIPlaysAll/AIPlaysAll_ConsoleGuide.h
+    Source/AIPlaysAll/AIPlaysAll_CrashReport.cpp
+    Source/AIPlaysAll/AIPlaysAll_CrashReport.h
     Source/AIPlaysAll/AIPlaysAll_DirectStream.cpp
     Source/AIPlaysAll/AIPlaysAll_DirectStream.h
+    Source/AIPlaysAll/AIPlaysAll_DirectStreamScene.cpp
+    Source/AIPlaysAll/AIPlaysAll_DirectStreamScene.h
     Source/AIPlaysAll/AIPlaysAll_Discord.cpp
     Source/AIPlaysAll/AIPlaysAll_Discord.h
     Source/AIPlaysAll/AIPlaysAll_Home.cpp
@@ -1583,10 +1591,14 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Tableturf.h
     Source/AIPlaysAll/AIPlaysAll_TasMovie.cpp
     Source/AIPlaysAll/AIPlaysAll_TasMovie.h
+    Source/AIPlaysAll/AIPlaysAll_TesterPictures.cpp
+    Source/AIPlaysAll/AIPlaysAll_TesterPictures.h
     Source/AIPlaysAll/AIPlaysAll_Twitch.cpp
     Source/AIPlaysAll/AIPlaysAll_Twitch.h
     Source/AIPlaysAll/AIPlaysAll_TwitchOverlay.cpp
     Source/AIPlaysAll/AIPlaysAll_TwitchOverlay.h
+    Source/AIPlaysAll/AIPlaysAll_StoryProgress.cpp
+    Source/AIPlaysAll/AIPlaysAll_StoryProgress.h
     Source/AIPlaysAll/AIPlaysAll_TwitchStream.cpp
     Source/AIPlaysAll/AIPlaysAll_TwitchStream.h
     Source/AIPlaysAll/AIPlaysAll_Firmware.cpp
@@ -1626,6 +1638,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PokemonGoDaily.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoDaily.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoDailyCheck.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoEvents.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoEvents.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoFight.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoFight.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoFlow.cpp
@@ -1721,6 +1735,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Vita.h
     Source/AIPlaysAll/AIPlaysAll_3DS.cpp
     Source/AIPlaysAll/AIPlaysAll_3DS.h
+    Source/AIPlaysAll/AIPlaysAll_WaitTimes.cpp
+    Source/AIPlaysAll/AIPlaysAll_WaitTimes.h
     Source/AIPlaysAll/AIPlaysAll_Watch.cpp
     Source/AIPlaysAll/AIPlaysAll_Watch.h
     Source/AIPlaysAll/AIPlaysAll_Forza.cpp
@@ -2204,6 +2220,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_NuggetBridgeFarmer.h
     Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_PickupFarmer.cpp
     Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_PickupFarmer.h
+    Source/VideoGames/PokemonFRLG/Programs/PokemonFRLG_BattleFaintCheck.cpp
+    Source/VideoGames/PokemonFRLG/Programs/PokemonFRLG_BattleFaintCheck.h
     Source/VideoGames/PokemonFRLG/Programs/PokemonFRLG_BattleMenuNavigation.cpp
     Source/VideoGames/PokemonFRLG/Programs/PokemonFRLG_BattleMenuNavigation.h
     Source/VideoGames/PokemonFRLG/Programs/PokemonFRLG_SafariOptimalAction.cpp
@@ -2778,6 +2796,9 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonRSE/PokemonRSE_Settings.h
     Source/VideoGames/PokemonRSE/PokemonRSE_Tests.cpp
     Source/VideoGames/PokemonRSE/PokemonRSE_Tests.h
+    Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStory.cpp
+    Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStory.h
+    Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryData.h
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_AudioStarterReset.cpp
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_AudioStarterReset.h
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_GiftReset.cpp

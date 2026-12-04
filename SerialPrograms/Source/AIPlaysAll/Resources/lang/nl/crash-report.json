@@ -1,0 +1,7 @@
+{
+ "The last run crashed": "De vorige keer is het programma gecrasht",
+ "AIPlaysAll closed unexpectedly the last time (%1). What went wrong is saved in the folder Debug/%2.": "AIPlaysAll is de vorige keer onverwacht gesloten (%1). Wat er misging staat in de map Debug/%2.",
+ "Copy it for Claude and paste it into the chat to find out why, or open the folder to send it.": "Kopieer het voor Claude en plak het in de chat om uit te zoeken waarom, of open de map om het te versturen.",
+ "Open the folder": "Open de map",
+ "Not now": "Niet nu"
+}

@@ -1,0 +1,54 @@
+# Quick start for testers
+
+One page to get AIPlaysAll running and to tell us what went wrong. It is Windows only. Almost everything besides the Nintendo Switch is experimental, so a report of what you tried is worth as much as a run that works.
+
+## 1. Download and install
+
+1. Download `AIPlaysAll-Windows.zip` from the newest build under [releases](https://github.com/MajorLOL/AIPlaysAll/releases).
+2. Unzip it into a folder of its own, for example `C:\AIPlaysAll`. Not in `Program Files` or a OneDrive folder: the program writes its settings, logs and error pictures next to itself.
+3. Run `AIPlaysAll.exe`. The build is not signed, so Windows may show "Windows protected your PC": click **More info**, then **Run anyway**.
+4. At the first start the program downloads Pokémon Automation's resources (the pictures it reads games with, and the board firmware). Leave it online for that.
+
+Newer builds are offered by the program itself (at the start, or in **About**), and your settings are kept.
+
+## 2. The setup
+
+The first start leads you through it. Have the console, the board and the capture card plugged in first.
+
+1. **Language.**
+2. **Console.** For the Switch, the programs detect the console themselves; the choice is only kept.
+3. **Board** (the microcontroller that acts as the controller: Pico W, Pico 2 W, ESP32 or ESP32-S3). Pick it, follow the steps, and let the setup install the drivers and flash the firmware. Pick the board's serial port. On a Switch whose board already works, the setup says "Everything is already set up" and skips this.
+4. **Game.** Its programs open right away.
+
+The capture card is chosen on the page with the programs: pick it in the video list next to the picture. Use 1080p at 60 fps (better than 4K at 30).
+
+To check everything at once: **About**, then **Run the self-test**. It checks the capture card, the board, the timing, the resources and more, without pressing anything.
+
+## 3. Your first program: FireRed / LeafGreen AutoStory
+
+AutoStory plays the story of Pokémon FireRed or LeafGreen on the Switch by itself. It is a beta.
+
+1. The game must be in **English** (the text is read with English OCR).
+2. Pick **FireRed and LeafGreen**, then **AutoStory**, and open its options.
+3. Choose the **Starter** and the **Game** (FireRed or LeafGreen).
+4. To play from the very beginning, turn on **Start a new game**. This **deletes the save on the cartridge**, and it cannot be brought back. The program then plays the intro, sets the game options itself (Text Speed Fast, Battle Scene Off, Battle Style Set) and saves in the bedroom.
+5. Press **Start**.
+
+The story is cut into **segments** (C0_01, C0_02, ...) of **steps**. After each save the program sets **Start at segment** and **Start at step** to that save, so to go on later, leave them as they are and press Start again. The log also says where the last save was: "Saved. To go on from this save later: ...".
+
+## 4. Reporting a problem
+
+When something goes wrong, please send us:
+
+1. **The debug report.** On the page with the programs, under the log: **Copy for Claude** (or **Save .txt**). It holds the build, your system, the program, its options and the log. Names in paths, keys and passwords are taken out.
+2. **The pictures of the error.** In the AIPlaysAll folder: `ErrorDumps` (for example `PlayerDoesNotMove_*.png`) and `ErrorReportsLocal`. Nothing is sent by itself.
+3. **What you saw.** The console, the board, the capture card, the game, and what happened on the screen. A phone video of the TV helps a lot.
+4. **The self-test**, if the problem is with the picture, the board or the sound: **About**, **Run the self-test**, then **Copy the report**.
+
+Open an issue on [GitHub](https://github.com/MajorLOL/AIPlaysAll/issues) with these, or send them to the person who gave you the build.
+
+## More
+
+- Every console and what it needs: [CONSOLES.md](CONSOLES.md).
+- Streaming with OBS and Twitch: [STREAMING.md](STREAMING.md).
+- Playing online with automation can get an account banned: read "At your own risk" in the [README](../README.md).

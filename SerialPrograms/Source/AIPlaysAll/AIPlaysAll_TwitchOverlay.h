@@ -14,6 +14,13 @@
  *    - /hall     the hall of fame: the best and the worst detours ever.
  *    - /status   the same as JSON (AIPlaysAll_Twitch.h, status_json()).
  *    - /status.txt  as lines, for a "Text" source or another tool.
+ *    - /progress  only where a story program is (AIPlaysAll_StoryProgress.h),
+ *                which /overlay shows at the top of its card too;
+ *                /progress.json and /progress.txt the same as data.
+ *
+ *  A story program without the chat serves the overlay too (an
+ *  OverlayServer without "status"): then the card shows only where the
+ *  program is.
  *
  *  The same lines are also written to a file (Twitch-status.txt in the
  *  settings folder), for a "Text (GDI+)" source with "Read from file".
@@ -50,6 +57,9 @@ const std::string& info_page();
 
 const std::string& hall_page();
 
+//  /progress, /progress.json, /progress.txt: false for another path.
+bool progress_response(const std::string& path, std::string& content_type, std::string& body);
+
 //  What is served at "path" (without the query): false if nothing is.
 //  "hall" gives the hall of fame as JSON (hall_json()).
 bool overlay_response(
@@ -58,7 +68,8 @@ bool overlay_response(
 );
 
 
-//  Serves the pages while it lives.
+//  Serves the pages while it lives. Without "status" (an empty function):
+//  only the overlay and the story's progress, no /status, /info or /hall.
 class OverlayServer{
 public:
     OverlayServer(
