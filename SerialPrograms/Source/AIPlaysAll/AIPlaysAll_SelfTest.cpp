@@ -449,6 +449,21 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                 failed++;
                 logger.log("UI test: the Wii U's symbols or touches are not read as they should be", COLOR_RED);
             }
+            //  The bridge's STATUS, old (bridge 1) and new, and Vanilla's codes.
+            const WiiU::BridgeStatus old_status = WiiU::parse_bridge_status("STATE connected CONSOLE yes");
+            const WiiU::BridgeStatus new_status =
+                WiiU::parse_bridge_status("STATE connecting CONSOLE no REGION USA FRAMES 42 LAST_ERROR -205");
+            const bool bridge_fine =
+                old_status.state == "connected" && old_status.paired && old_status.region.empty() && old_status.frames == -1 &&
+                new_status.state == "connecting" && !new_status.paired && new_status.region == "USA" &&
+                new_status.frames == 42 && new_status.last_error == -205 &&
+                WiiU::vanilla_error_text(-205).find("5 GHz") != std::string::npos &&
+                WiiU::vanilla_error_text(-4).find("vanilla-pipe") != std::string::npos &&
+                WiiU::vanilla_error_text(-999).find("-999") != std::string::npos;
+            if (!bridge_fine){
+                failed++;
+                logger.log("UI test: the Wii U bridge's STATUS or Vanilla's error codes are not read as they should be", COLOR_RED);
+            }
         }
         //  The PlayStation Vita: the bits of its buttons, its sticks, the token
         //  as typed, a touch on Claude's picture, and a picture of "shot" (the

@@ -5,6 +5,7 @@
  *
  */
 
+#include <stdio.h>
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -119,6 +120,61 @@ void touch_point(int x, int y, int width, int height, int& gamepad_x, int& gamep
     gamepad_y = std::clamp((int)std::lround(fy * (GAMEPAD_HEIGHT - 1)), 0, GAMEPAD_HEIGHT - 1);
 }
 
+std::string vanilla_error_text(int code){
+    //  The codes of vanilla.h (Vanilla, the commit that the bridge is built
+    //  against), with what Vanilla's own app says about them.
+    const char* text = nullptr;
+    switch (code){
+    case -2: text = "Vanilla's pipe does not know a command (a vanilla-pipe and a bridge of different versions?)"; break;
+    case -3: text = "Vanilla's pipe calls an argument invalid (a vanilla-pipe and a bridge of different versions?)"; break;
+    case -4: text = "vanilla-pipe does not answer: is \"sudo vanilla-pipe -local wlan1\" running on the same Pi as the bridge? Restart it, or the Pi"; break;
+    case -5: text = "out of memory on the Pi"; break;
+    case -6: text = "vanilla-pipe is busy: try again in a moment"; break;
+    case -7: text = "the ports that Vanilla needs on the Pi are taken (another Vanilla or bridge still running?)"; break;
+    case -9: text = "stopped"; break;
+    case -10: text = "already connected"; break;
+    case -11: text = "the Wii U ended the link: it was switched off, went to standby, is too far from the adapter, or the real GamePad took over"; break;
+    case -12: text = "vanilla-pipe could not read or write its files on the Pi (rights, or a full SD card)"; break;
+    case -13: text = "interrupted"; break;
+    case -14: text = "connected, but no data came from the Wii U for 5 seconds: a firewall on the Pi blocks UDP ports 50110, 50120 to 50123"; break;
+    case -200: text = "the Wi-Fi adapter could not be started (wpa_supplicant of vanilla-pipe): is it the right adapter, and is it free (not used by the Pi's own network)?"; break;
+    case -201: text = "the Pi got no address from the Wii U (DHCP): a weak signal, the Wii U off, or the adapter too far away"; break;
+    case -202: text = "the pairing failed: wrong symbols, or they ran out (press SYNC again and use the new symbols)"; break;
+    case -203: text = "the adapter found the Wii U but would not connect: this adapter may not work with Vanilla (see Vanilla's list of adapters)"; break;
+    case -204: text = "the Wii U refused the Pi: pair again (\"Connect the GamePad\" with new symbols)"; break;
+    case -205: text = "the Wi-Fi adapter cannot do 5 GHz: another adapter is needed"; break;
+    case -206: text = "the adapter's 5 GHz channels are off, likely the Wi-Fi country of the Pi: set it (sudo raspi-config, Localisation, WLAN Country) and try again"; break;
+    case -207: text = "the Wi-Fi adapter is not there: check its name with \"ip link\" (wlan1?) and start vanilla-pipe with that name"; break;
+    case -300: text = "the video decoder failed"; break;
+    case -301: text = "cleaning up failed"; break;
+    case -302: text = "a process could not be started on the Pi"; break;
+    case -303: text = "vanilla-pipe could not get the rights it needs: start it with sudo"; break;
+    default: break;
+    }
+    return "Vanilla error " + std::to_string(code) + ": " + (text ? text : "unknown to AIPlaysAll; see vanilla.h");
+}
+
+BridgeStatus parse_bridge_status(const std::string& reply){
+    BridgeStatus status;
+    const QStringList words = QString::fromStdString(reply).split(' ', Qt::SkipEmptyParts);
+    for (qsizetype c = 0; c + 1 < words.size(); c += 2){
+        const QString& key = words[c];
+        const QString& value = words[c + 1];
+        if (key == "STATE"){
+            status.state = value.toStdString();
+        }else if (key == "CONSOLE"){
+            status.paired = value == "yes";
+        }else if (key == "REGION"){
+            status.region = value.toStdString();
+        }else if (key == "FRAMES"){
+            status.frames = value.toLongLong();
+        }else if (key == "LAST_ERROR"){
+            status.last_error = value.toInt();
+        }
+    }
+    return status;
+}
+
 
 namespace{
 
@@ -166,6 +222,14 @@ public:
             );
         }
         const QString hello = read_line(5000);
+        m_logger.log("Bridge at " + where() + " says: " + hello.left(80).toStdString());
+        if (hello.startsWith("ERR")){
+            throw UserSetupError(
+                m_logger,
+                "The bridge at " + where() + " turned this connection away (\"" + hello.left(80).toStdString() + "\"). "
+                "Close other programs that use it, or restart aiplaysall-wiiu-bridge on the Pi."
+            );
+        }
         if (!hello.startsWith("HELLO aiplaysall-wiiu-bridge")){
             throw UserSetupError(
                 m_logger,
@@ -186,6 +250,7 @@ public:
             }
             try{
                 command("AUTH " + token);
+                m_logger.log("Bridge: the token was accepted.");
             }catch (OperationFailedException&){
                 throw UserSetupError(
                     m_logger,
@@ -200,20 +265,28 @@ public:
     //  throws, with what the bridge said.
     QString command(const QString& line){
         const QByteArray bytes = (line + "\n").toUtf8();
+        QElapsedTimer timer;
+        timer.start();
         if (m_socket.write(bytes) != bytes.size() || !m_socket.waitForBytesWritten(3000)){
             fail("the command could not be sent to the bridge");
         }
-        QElapsedTimer timer;
-        timer.start();
         for (;;){
             const int left = 5000 - (int)timer.elapsed();
             if (left <= 0){
-                fail("the bridge did not answer \"" + line.toStdString() + "\"");
+                fail("the bridge did not answer \"" + shown(line) + "\"");
             }
             const QString reply = read_line(left);
             if (reply.startsWith("EVENT")){
-                m_events.append(reply);
+                note_event(reply);
                 continue;
+            }
+            if (reply == "OK" || reply.startsWith("OK ") || reply.startsWith("ERR")){
+                //  How long a command takes there and back: the most a press
+                //  is late on top of the Wi-Fi of the Wii U.
+                const double ms = (double)timer.nsecsElapsed() / 1e6;
+                m_commands++;
+                m_total_ms += ms;
+                m_max_ms = std::max(m_max_ms, ms);
             }
             if (reply == "OK"){
                 return QString();
@@ -222,12 +295,71 @@ public:
                 return reply.mid(3);
             }
             if (reply.startsWith("ERR")){
+                m_logger.log("Bridge: \"" + shown(line) + "\" -> " + reply.toStdString(), COLOR_ORANGE);
                 throw OperationFailedException(
                     ErrorReportMode::NO_ERROR_REPORT,
-                    "The bridge says: " + reply.mid(4).toStdString() + " (to \"" + line.toStdString() + "\")"
+                    "The bridge says: " + reply.mid(4).toStdString() + " (to \"" + shown(line) + "\")"
                 );
             }
+            m_logger.log("Bridge: an answer it should not give: " + reply.left(80).toStdString(), COLOR_ORANGE);
         }
+    }
+
+    //  Takes in the lines that came without waiting: an EVENT ERROR while
+    //  playing says that the link to the Wii U ended.
+    void poll_events(){
+        if (m_socket.bytesAvailable() > 0 || m_socket.waitForReadyRead(0)){
+            m_buffer += m_socket.readAll();
+        }
+        for (;;){
+            const qsizetype end = m_buffer.indexOf('\n');
+            if (end < 0){
+                return;
+            }
+            const QString line = QString::fromUtf8(m_buffer.left(end)).trimmed();
+            m_buffer.remove(0, end + 1);
+            if (line.startsWith("EVENT")){
+                note_event(line);
+            }else if (!line.isEmpty()){
+                m_logger.log("Bridge: a line nobody asked for: " + line.left(80).toStdString(), COLOR_ORANGE);
+            }
+        }
+    }
+
+    //  Throws when the bridge said that the link to the Wii U ended (EVENT
+    //  ERROR), so that Claude does not go on with a picture that stands still.
+    void throw_if_lost(){
+        poll_events();
+        if (m_lost.isEmpty()){
+            return;
+        }
+        const QString event = m_lost;
+        m_lost.clear();
+        throw OperationFailedException(
+            ErrorReportMode::NO_ERROR_REPORT,
+            "The link to the Wii U ended (" + event.toStdString() + "). " + error_text_of(event) +
+            ". Run \"Connect the GamePad\" again."
+        );
+    }
+
+    //  "12 commands, there and back 3.1 ms on average, 9.4 ms at most".
+    std::string stats_text() const{
+        if (m_commands == 0){
+            return "no commands";
+        }
+        char text[128];
+        snprintf(
+            text, sizeof(text), "%llu commands, there and back %.1f ms on average, %.1f ms at most",
+            (unsigned long long)m_commands, m_total_ms / (double)m_commands, m_max_ms
+        );
+        return text;
+    }
+
+    //  The text of a Vanilla code in "EVENT ERROR <code>".
+    static std::string error_text_of(const QString& event){
+        bool number = false;
+        const int code = event.section(' ', 2, 2).toInt(&number);
+        return number ? vanilla_error_text(code) : "the bridge gave no code";
     }
 
     //  Waits up to "seconds" for an event that starts with one of "wanted"
@@ -239,6 +371,7 @@ public:
             while (!m_events.isEmpty()){
                 const QString event = m_events.takeFirst();
                 if (event.startsWith("EVENT ERROR")){
+                    m_lost.clear();     //  handed to the caller
                     return event;
                 }
                 for (const QString& prefix : wanted){
@@ -252,17 +385,25 @@ public:
                 return QString();
             }
             const QString line = read_line(250, true);
-            if (!line.isEmpty()){
-                m_events.append(line);
+            if (line.startsWith("EVENT")){
+                note_event(line);
+            }else if (!line.isEmpty()){
+                m_logger.log("Bridge: a line nobody asked for: " + line.left(80).toStdString(), COLOR_ORANGE);
             }
         }
     }
 
-    //  "idle", "syncing" or "connected", and whether a Wii U was paired.
-    void status(QString& state, bool& paired){
-        const QStringList words = command("STATUS").split(' ', Qt::SkipEmptyParts);
-        state = words.size() >= 2 ? words[1] : QString();
-        paired = words.size() >= 4 && words[3] == "yes";
+    //  The bridge's state (and the whole answer in the log).
+    BridgeStatus status(){
+        const QString reply = command("STATUS");
+        m_logger.log("Bridge STATUS: " + reply.toStdString());
+        return parse_bridge_status(reply.toStdString());
+    }
+
+    //  Forgets an earlier lost link (before a new SYNC or CONNECT).
+    void clear_lost(){
+        m_lost.clear();
+        m_events.clear();
     }
 
     void release_quietly(){
@@ -274,6 +415,23 @@ public:
     }
 
 private:
+    //  For the log: a command without the token.
+    static std::string shown(const QString& line){
+        return line.startsWith("AUTH ") ? std::string("AUTH ...") : line.toStdString();
+    }
+
+    void note_event(const QString& event){
+        m_logger.log(
+            "Bridge: " + event.toStdString() +
+            (event.startsWith("EVENT ERROR") ? " (" + error_text_of(event) + ")" : std::string()),
+            event.startsWith("EVENT ERROR") ? COLOR_ORANGE : COLOR_BLUE
+        );
+        if (event.startsWith("EVENT ERROR")){
+            m_lost = event;
+        }
+        m_events.append(event);
+    }
+
     [[noreturn]] void fail(const std::string& what){
         throw OperationFailedException(
             ErrorReportMode::NO_ERROR_REPORT,
@@ -314,19 +472,33 @@ private:
     QTcpSocket m_socket;
     QByteArray m_buffer;
     QStringList m_events;
+    QString m_lost;             //  an EVENT ERROR that nobody has handled yet
+    uint64_t m_commands = 0;
+    double m_total_ms = 0;
+    double m_max_ms = 0;
 };
 
 
 //  Connects the bridge to the Wii U, when it is not connected yet, and waits
 //  for the first picture of the Wii U.
 void make_connected(ProgramEnvironment& env, CancellableScope& scope, Bridge& bridge){
-    QString state;
-    bool paired = false;
-    bridge.status(state, paired);
-    if (state == "connected"){
+    const BridgeStatus status = bridge.status();
+    if (status.region.empty()){
+        env.log(
+            "The bridge on the Pi is older than this program (no \"connecting\" state, fewer lines in its log): update it "
+            "on the Pi (git pull and build it again, WiiU/vanilla-bridge/README.md).",
+            COLOR_ORANGE
+        );
+    }
+    if (status.last_error != 0){
+        env.log("The bridge's last error: " + vanilla_error_text(status.last_error), COLOR_ORANGE);
+    }
+    if (status.state == "connected"){
+        env.log("The bridge is connected to the Wii U already" +
+            (status.frames >= 0 ? " (" + std::to_string(status.frames) + " pictures of the Wii U since)" : std::string()) + ".");
         return;
     }
-    if (!paired){
+    if (!status.paired){
         throw UserSetupError(
             env.logger(),
             "The Raspberry Pi is not paired with a Wii U yet: run \"Connect the GamePad\" with the four symbols "
@@ -334,6 +506,9 @@ void make_connected(ProgramEnvironment& env, CancellableScope& scope, Bridge& br
         );
     }
     env.log("Connecting to the Wii U...", COLOR_BLUE);
+    bridge.clear_lost();
+    QElapsedTimer timer;
+    timer.start();
     bridge.command("CONNECT");
     const QString event = bridge.wait_event(scope, {"EVENT CONNECTED"}, 40);
     if (event.isEmpty()){
@@ -346,19 +521,22 @@ void make_connected(ProgramEnvironment& env, CancellableScope& scope, Bridge& br
     if (event.startsWith("EVENT ERROR")){
         throw OperationFailedException(
             ErrorReportMode::NO_ERROR_REPORT,
-            "The connection to the Wii U failed (" + event.toStdString() + "). The codes are those of Vanilla: -205 "
-            "and -206 mean that the adapter has no 5 GHz, -4 that vanilla-pipe does not answer."
+            "The connection to the Wii U failed (" + event.toStdString() + "). " + Bridge::error_text_of(event) + "."
         );
     }
-    env.log("Connected: the Wii U sends the GamePad's picture.", COLOR_BLUE);
+    env.log(
+        "Connected in " + QString::number((double)timer.elapsed() / 1000.0, 'f', 1).toStdString() + " s: the Wii U sends the GamePad's picture.",
+        COLOR_BLUE
+    );
 }
 
 
 //  The GamePad, worked through the bridge, and its screen.
 class WiiUConsole : public PlayConsole{
 public:
-    WiiUConsole(CancellableScope& scope, Bridge& bridge, MobileVideo& video, Language language)
-        : m_scope(scope)
+    WiiUConsole(Logger& logger, CancellableScope& scope, Bridge& bridge, MobileVideo& video, Language language)
+        : m_logger(logger)
+        , m_scope(scope)
         , m_bridge(bridge)
         , m_video(video)
         , m_language(language)
@@ -385,6 +563,7 @@ public:
         return gamepad_layout();
     }
     virtual void hold(const PadInput& input, std::chrono::milliseconds duration) override{
+        m_bridge.throw_if_lost();
         for (const std::string& name : input.buttons){
             m_bridge.command("BTN " + bridge_button(name) + " 1");
         }
@@ -395,12 +574,13 @@ public:
         try{
             m_scope.wait_for(duration);
         }catch (...){
-            m_bridge.release_quietly();
+            release_quietly();
             throw;
         }
-        m_bridge.command("RELEASE");
+        release();
     }
     virtual void mash(const std::string& name, std::chrono::milliseconds duration) override{
+        m_bridge.throw_if_lost();
         const QString button = bridge_button(name);
         const auto end = std::chrono::steady_clock::now() + duration;
         try{
@@ -411,7 +591,7 @@ public:
                 m_scope.wait_for(std::chrono::milliseconds(60));
             }
         }catch (...){
-            m_bridge.release_quietly();
+            release_quietly();
             throw;
         }
     }
@@ -421,11 +601,32 @@ public:
     virtual bool screen(const std::function<void(const ImageViewRGB32&)>& use) override{
         //  A picture that came after what was done: the stream is a tenth of
         //  a second behind at most.
+        m_bridge.throw_if_lost();
         QImage picture;
         quint64 serial = 0;
         m_video.latest(picture, &serial);
-        if (!m_video.wait_newer(picture, serial, 1500) && !m_video.latest(picture)){
-            return false;
+        if (m_video.wait_newer(picture, serial, 1500)){
+            if (m_stale > 0){
+                m_logger.log("The GamePad's picture moves again (after " + std::to_string(m_stale) + " looks without a new one).");
+                m_stale = 0;
+            }
+        }else{
+            //  The stream stands still: the Wi-Fi of the Wii U, ffmpeg on the
+            //  Pi or the network to this computer. Said once, then counted.
+            m_stale++;
+            m_stale_total++;
+            if (m_stale == 1){
+                const QString error = m_video.error();
+                m_logger.log(
+                    "No new picture of the GamePad for 1.5 s" +
+                    (error.isEmpty() ? std::string() : " (" + error.toStdString() + ")") +
+                    ": Claude gets the last one.",
+                    COLOR_ORANGE
+                );
+            }
+            if (!m_video.latest(picture)){
+                return false;
+            }
         }
         const ImageRGB32 frame = QImage_to_ImageRGB32(picture);
         use(frame);
@@ -437,14 +638,30 @@ public:
 
     //  Touches (x, y) of the GamePad's screen for "duration".
     void touch(int x, int y, std::chrono::milliseconds duration){
+        m_bridge.throw_if_lost();
         m_bridge.command("TOUCH " + QString::number(x) + " " + QString::number(y));
         try{
             m_scope.wait_for(duration);
         }catch (...){
-            m_bridge.release_quietly();
+            release_quietly();
             throw;
         }
         m_bridge.command("TOUCH OFF");
+    }
+
+    //  Lets go of everything (also of the sticks this side remembers).
+    void release(){
+        m_bridge.command("RELEASE");
+        std::fill(std::begin(m_axes), std::end(m_axes), 0);
+    }
+    void release_quietly(){
+        m_bridge.release_quietly();
+        std::fill(std::begin(m_axes), std::end(m_axes), 0);
+    }
+
+    //  For the log at the end.
+    uint64_t looks_without_new_picture() const{
+        return m_stale_total;
     }
 
 private:
@@ -458,15 +675,27 @@ private:
         }
         return QString::fromStdString(name);
     }
+    //  Only what changes is sent: a press of a button then waits for one
+    //  command, not five (the sticks stay where RELEASE left them, in the middle).
     void set_stick(const char* axis, double value){
         const int v = (int)std::lround(std::clamp(value, -1.0, 1.0) * 32767.0);
+        const int index =
+            axis[0] == 'L' ? (axis[1] == 'X' ? 0 : 1) : (axis[1] == 'X' ? 2 : 3);
+        if (m_axes[index] == v){
+            return;
+        }
         m_bridge.command(QString("AXIS ") + axis + " " + QString::number(v));
+        m_axes[index] = v;
     }
 
+    Logger& m_logger;
     CancellableScope& m_scope;
     Bridge& m_bridge;
     MobileVideo& m_video;
     const Language m_language;
+    int m_axes[4] = {0, 0, 0, 0};   //  LX, LY, RX, RY as last sent
+    uint64_t m_stale = 0;           //  looks in a row without a new picture
+    uint64_t m_stale_total = 0;
 };
 
 
@@ -582,6 +811,52 @@ const std::string NEEDS =
     "SYNC button when you want it back.";
 
 
+//  What the log needs to help from afar: where the bridge is, whether
+//  there is a token (never the token itself), and this program's build.
+void log_setup(ProgramEnvironment& env, const char* program){
+    GlobalSettings& settings = GlobalSettings::instance();
+    const bool own = !QString::fromStdString(std::string(settings.WIIU_HOST)).trimmed().isEmpty();
+    env.log(
+        PROGRAM_NAME + " build " + PROGRAM_BUILD + " (Wii U: " + program + ", experimental). Raspberry Pi: " +
+        (bridge_host().isEmpty() ? std::string("not set") : bridge_host().toStdString()) +
+        (own ? " (the Wii U's own setting)" : " (the phone's Pi, the Wii U has no address of its own)") +
+        ", token " + (mobile_token().trimmed().isEmpty() ? "none" : "set") + ".",
+        COLOR_BLUE
+    );
+}
+
+//  How much two pictures of the GamePad differ, 0 to 100: the mean
+//  difference of their grey levels at 64 x 36.
+double picture_difference(const QImage& a, const QImage& b){
+    if (a.isNull() || b.isNull()){
+        return 0;
+    }
+    const QImage x = a.scaled(64, 36, Qt::IgnoreAspectRatio, Qt::SmoothTransformation).convertToFormat(QImage::Format_Grayscale8);
+    const QImage y = b.scaled(64, 36, Qt::IgnoreAspectRatio, Qt::SmoothTransformation).convertToFormat(QImage::Format_Grayscale8);
+    double sum = 0;
+    for (int r = 0; r < 36; r++){
+        const uchar* p = x.constScanLine(r);
+        const uchar* q = y.constScanLine(r);
+        for (int c = 0; c < 64; c++){
+            sum += std::abs((int)p[c] - (int)q[c]);
+        }
+    }
+    return sum / (64.0 * 36.0) / 255.0 * 100.0;
+}
+
+//  Saves a picture of the GamePad in the folder WiiU of the user files.
+void save_gamepad_picture(ProgramEnvironment& env, const QImage& picture, const char* what){
+    const QString folder = QString::fromStdString(USER_FILE_PATH()) + "WiiU/";
+    QDir().mkpath(folder);
+    const QString file = folder + "GamePad-" + QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss") + "-" + what + ".png";
+    if (picture.save(file)){
+        env.log("Saved " + file.toStdString() + ".");
+    }else{
+        env.log("Could not save " + file.toStdString() + ".", COLOR_ORANGE);
+    }
+}
+
+
 //  ---- Connect the GamePad
 
 class ConnectProgram_Descriptor : public ComputerProgramDescriptor{
@@ -642,14 +917,21 @@ public:
     }
 
     virtual void program(ProgramEnvironment& env, CancellableScope& scope) override{
-        env.log(PROGRAM_NAME + " build " + PROGRAM_BUILD + " (Wii U: Connect the GamePad, experimental)", COLOR_BLUE);
+        log_setup(env, "Connect the GamePad");
         Bridge bridge(env.logger(), bridge_host());
         bridge.open();
         env.log("The bridge answers at " + bridge.where() + ".");
+        //  The network between this computer and the Pi: every press waits
+        //  for one of these.
+        for (int c = 0; c < 10; c++){
+            bridge.command("PING");
+        }
+        env.log("Network to the Pi: " + bridge.stats_text() + ".");
 
         const std::string code = sync_code_of(SYNC_CODE);
         if (!code.empty()){
             env.log("Pairing with the symbols " + code + "...", COLOR_BLUE);
+            bridge.clear_lost();
             bridge.command(QString::fromStdString("SYNC " + code));
             const QString event = bridge.wait_event(scope, {"EVENT SYNCED"}, 120);
             if (event.isEmpty()){
@@ -661,8 +943,7 @@ public:
             if (event.startsWith("EVENT ERROR")){
                 throw OperationFailedException(
                     ErrorReportMode::NO_ERROR_REPORT,
-                    "The pairing failed (" + event.toStdString() + "). -202 is a wrong code or a code that ran out: "
-                    "press SYNC again and type the new symbols."
+                    "The pairing failed (" + event.toStdString() + "). " + Bridge::error_text_of(event) + "."
                 );
             }
             env.log("Paired: the Pi is the Wii U's GamePad now.", COLOR_BLUE);
@@ -672,37 +953,76 @@ public:
 
         MobileVideo video(bridge_host(), BRIDGE_PICTURE_PORT, mobile_token().trimmed(), 10, GAMEPAD_WIDTH);
         video.start();
-        QImage picture;
-        const bool got = video.wait_newer(picture, 0, 15000);
-        const QString video_error = video.error();
-        video.stop();
-        if (!got){
-            throw OperationFailedException(
-                ErrorReportMode::NO_ERROR_REPORT,
-                "Connected, but no picture of the GamePad's screen came in 15 seconds" +
-                (video_error.isEmpty() ? std::string() : " (" + video_error.toStdString() + ")") +
-                ". Is ffmpeg installed on the Pi (sudo apt install ffmpeg)?"
-            );
-        }
-        env.log("The picture works: " + std::to_string(picture.width()) + " x " + std::to_string(picture.height()) + ".", COLOR_BLUE);
-        if (SAVE_PICTURE){
-            const QString folder = QString::fromStdString(USER_FILE_PATH()) + "WiiU/";
-            QDir().mkpath(folder);
-            const QString file = folder + "GamePad-" + QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss") + ".png";
-            if (picture.save(file)){
-                env.log("Saved " + file.toStdString() + ".");
-            }else{
-                env.log("Could not save " + file.toStdString() + ".", COLOR_ORANGE);
+        try{
+            QElapsedTimer timer;
+            timer.start();
+            QImage picture;
+            quint64 serial = 0;
+            if (!video.wait_newer(picture, 0, 15000, &serial)){
+                const QString video_error = video.error();
+                throw OperationFailedException(
+                    ErrorReportMode::NO_ERROR_REPORT,
+                    "Connected, but no picture of the GamePad's screen came in 15 seconds" +
+                    (video_error.isEmpty() ? std::string() : " (" + video_error.toStdString() + ")") +
+                    ". Is ffmpeg installed on the Pi (sudo apt install ffmpeg)? The bridge's own window on the Pi says more."
+                );
             }
-        }
+            env.log(
+                "The picture works: " + std::to_string(picture.width()) + " x " + std::to_string(picture.height()) +
+                ", the first after " + std::to_string(timer.elapsed()) + " ms.",
+                COLOR_BLUE
+            );
+            //  How many pictures a second come here (the bridge makes 10).
+            const quint64 first = serial;
+            scope.wait_for(std::chrono::seconds(3));
+            video.latest(picture, &serial);
+            const double fps = (double)(serial - first) / 3.0;
+            env.log(
+                "Pictures a second: " + QString::number(fps, 'f', 1).toStdString() + " (the bridge sends 10).",
+                fps >= 7 ? COLOR_BLUE : COLOR_ORANGE
+            );
+            if (SAVE_PICTURE){
+                save_gamepad_picture(env, picture, "connected");
+            }
 
-        if (PRESS_HOME){
-            env.log("Pressing HOME...");
-            bridge.command("BTN HOME 1");
-            scope.wait_for(std::chrono::milliseconds(150));
-            bridge.command("BTN HOME 0");
-            env.log("Pressed HOME: the HOME menu should be on the GamePad's screen now.");
+            if (PRESS_HOME){
+                const QImage before = picture;
+                env.log("Pressing HOME...");
+                bridge.throw_if_lost();
+                bridge.command("BTN HOME 1");
+                scope.wait_for(std::chrono::milliseconds(150));
+                bridge.command("BTN HOME 0");
+                //  The HOME menu takes a moment to open.
+                scope.wait_for(std::chrono::milliseconds(2000));
+                QImage after;
+                video.latest(after);
+                const double difference = picture_difference(before, after);
+                if (difference >= 3){
+                    env.log(
+                        "Pressed HOME: the GamePad's screen changed (" + QString::number(difference, 'f', 1).toStdString() +
+                        "%), so the press arrived. The HOME menu should be on it now (HOME again closes it).",
+                        COLOR_BLUE
+                    );
+                }else{
+                    env.log(
+                        "Pressed HOME, but the GamePad's screen hardly changed (" + QString::number(difference, 'f', 1).toStdString() +
+                        "%). Either the press did not arrive, or the screen was one where HOME does nothing. Look at the "
+                        "TV and the saved pictures.",
+                        COLOR_ORANGE
+                    );
+                }
+                if (SAVE_PICTURE){
+                    save_gamepad_picture(env, after, "after-home");
+                }
+            }
+            bridge.throw_if_lost();
+            bridge.status();
+            env.log("Bridge: " + bridge.stats_text() + ".");
+        }catch (...){
+            video.stop();
+            throw;
         }
+        video.stop();
 
         env.log("The GamePad works. AI Plays (Wii U) can play now.", COLOR_GREEN);
     }
@@ -850,7 +1170,7 @@ public:
     }
 
     virtual void program(ProgramEnvironment& env, CancellableScope& scope) override{
-        env.log(PROGRAM_NAME + " build " + PROGRAM_BUILD + " (Wii U: AI Plays, experimental)", COLOR_BLUE);
+        log_setup(env, "AI Plays");
 
         const bool external = WHO.claude_code();
         const std::string goal = trimmed(GOAL);
@@ -935,7 +1255,7 @@ public:
                 );
             }
 
-            WiiUConsole console(scope, bridge, video, text_language);
+            WiiUConsole console(env.logger(), scope, bridge, video, text_language);
             //  Measured on this setup first, when asked (a menu that DOWN and UP
             //  move in on the screen).
             if (MEASURE_TIMING){
@@ -970,7 +1290,12 @@ public:
                 }
             }
             env.log("AI Plays: " + ending.summary, ending.reached ? COLOR_BLUE : COLOR_ORANGE);
+            env.log(
+                "Bridge: " + bridge.stats_text() + "; " + std::to_string(console.looks_without_new_picture()) +
+                " looks without a new picture."
+            );
         }catch (...){
+            env.log("Bridge: " + bridge.stats_text() + ".");
             bridge.release_quietly();
             video.stop();
             throw;
