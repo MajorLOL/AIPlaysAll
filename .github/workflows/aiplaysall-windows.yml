@@ -1462,6 +1462,14 @@ jobs:
       contents: write
       actions: read
     steps:
+      #  Only the script that writes "What's new" (.github/scripts/release_notes.py).
+      - name: Check out the release-notes script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          sparse-checkout: .github/scripts
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
       - name: Fetch the zip of the build
         shell: bash
         env:
@@ -1498,16 +1506,23 @@ jobs:
         run: |
           TAG="v$BUILD_NUMBER"
           REPO="${{ github.repository }}"
-          #  "What's new": the pull requests since the last published build,
-          #  as GitHub lists them. The program shows this section before it
-          #  installs a build (Source/AIPlaysAll/AIPlaysAll_Update.h), so it comes
-          #  first; without pull requests, the title of the commit.
+          #  "What's new": every change since the last published build (pull
+          #  requests and commits pushed without one), for the testers: the
+          #  points of a pull request's "## For testers" ("Fixed:", "New:",
+          #  "Changed:"), else its title (.github/scripts/release_notes.py).
+          #  The program shows this section before it installs a build and
+          #  after it was updated (Source/AIPlaysAll/AIPlaysAll_Update.h), so it
+          #  comes first. When the script cannot read GitHub: GitHub's own
+          #  generated notes; without pull requests, the title of the commit.
           PREV=$(gh api "repos/$REPO/releases?per_page=100" --jq '[.[] | select(.draft | not) | .tag_name | select(test("^v[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+$"))] | first // empty' || true)
-          ARGS=(-f "tag_name=$TAG" -f "target_commitish=${{ github.sha }}")
-          if [ -n "$PREV" ]; then
-            ARGS+=(-f "previous_tag_name=$PREV")
+          NEWS=$(python3 .github/scripts/release_notes.py "$REPO" "$PREV" "${{ github.sha }}" | grep -E '^[*-] ' || true)
+          if [ -z "$NEWS" ]; then
+            ARGS=(-f "tag_name=$TAG" -f "target_commitish=${{ github.sha }}")
+            if [ -n "$PREV" ]; then
+              ARGS+=(-f "previous_tag_name=$PREV")
+            fi
+            NEWS=$(gh api -X POST "repos/$REPO/releases/generate-notes" "${ARGS[@]}" --jq .body 2>/dev/null | grep -E '^[*-] ' | grep -v 'made their first contribution' || true)
           fi
-          NEWS=$(gh api -X POST "repos/$REPO/releases/generate-notes" "${ARGS[@]}" --jq .body 2>/dev/null | grep -E '^[*-] ' | grep -v 'made their first contribution' || true)
           if [ -z "$NEWS" ]; then
             NEWS="* $(gh api "repos/$REPO/commits/${{ github.sha }}" --jq '.commit.message' | head -n 1)"
           fi
