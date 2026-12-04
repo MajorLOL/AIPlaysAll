@@ -143,7 +143,7 @@ file(GLOB CORE_LIBRARY_SOURCES
     ../Common/Cpp/Logging/LastLogTracker.h
     ../Common/Cpp/Logging/LogLevel.cpp
     ../Common/Cpp/Logging/LogLevel.h
-    ../Common/Cpp/Logging/LogWrapper.h
+    ../Common/Cpp/Logging/LoggerHolder.h
     ../Common/Cpp/Logging/MultiOutputLogger.h
     ../Common/Cpp/Logging/TaggedLogger.cpp
     ../Common/Cpp/Logging/TaggedLogger.h
@@ -1341,6 +1341,8 @@ file(GLOB LIBRARY_SOURCES
     Source/ML/Inference/ML_YOLODetector.h
     Source/ML/ML_Panels.cpp
     Source/ML/ML_Panels.h
+    Source/ML/Models/ML_ModelCache.cpp
+    Source/ML/Models/ML_ModelCache.h
     Source/ML/Models/ML_ONNXRuntimeHelpers.cpp
     Source/ML/Models/ML_ONNXRuntimeHelpers.h
     Source/ML/Models/ML_OrtEnv.cpp

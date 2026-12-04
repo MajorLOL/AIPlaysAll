@@ -9,7 +9,7 @@
 
 #include "Common/Compiler.h"
 #include "Common/Cpp/Logging/AbstractLogger.h"
-#include "Common/Cpp/Logging/LogWrapper.h"
+#include "Common/Cpp/Logging/LoggerHolder.h"
 
 namespace PokemonAutomation{
 
@@ -21,7 +21,7 @@ struct ProgramInfo;
 
 struct ProgramEnvironmentData;
 
-class ProgramEnvironment : public LogWrapper{
+class ProgramEnvironment : public LoggerHolder{
 public:
     virtual ~ProgramEnvironment() = default;
     ProgramEnvironment(
