@@ -263,7 +263,7 @@ class AgentTest(unittest.TestCase):
     def test_text_has_no_way_out_to_a_shell(self):
         self.assertEqual(self.json("POST", "/v1/text", {"text": "a b.c"})[0], 200)
         self.assertEqual(self.agent.calls(), ["shell input text a%sb.c"])
-        for bad in ("x; reboot", "$(id)", "a`b`", "a|b", "a&b", "a\nb", "é", "'", '"', "a>b"):
+        for bad in ("x; reboot", "$(id)", "a`b`", "a|b", "a&b", "a\nb", "ab\n", "é", "'", '"', "a>b"):
             self.assertEqual(self.json("POST", "/v1/text", {"text": bad})[0], 400, bad)
         self.assertEqual(self.json("POST", "/v1/text", {"text": "x" * 201})[0], 400)
         self.assertEqual(len(self.agent.calls()), 1)
@@ -1707,6 +1707,22 @@ class InstallerTest(unittest.TestCase):
         self.assertIn("^[0-9a-f]{40}$", text)
         self.assertIn('sudo -u "$U" -H timeout 5 head -c 40', text, "the file of the user is read as the user")
         self.assertTrue(text.rstrip().endswith("exit $?") and "main(){" in text, "read whole before git changes it")
+        self.assertIn("/compare/$COMMIT...main", text, "only a commit of main runs as root (GitHub also hands out the commits of forks)")
+        self.assertIn('[ "$STATUS" != ahead ] && [ "$STATUS" != identical ]', text)
+
+    def test_root_changes_no_file_of_the_user(self):
+        text = self.script()
+        self.assertIn('as_user chmod 755 "$TARGET/aiplaysall_agent.py"', text)
+        self.assertNotIn('\nchmod 755 "$TARGET', text)
+
+    def test_checks_take_no_newline_at_the_end(self):
+        for check in (agent.TEXT_ALLOWED, agent.APP_PACKAGE, agent.BOT_CHAPTER_KEY, agent.BOT_DAILY_TIME,
+                      agent.BOT_BATTLE_APP, agent.BOT_BATTLE_LEAGUE, agent.SCRCPY_VERSION):
+            good = {agent.TEXT_ALLOWED: "abc", agent.APP_PACKAGE: GAME, agent.BOT_CHAPTER_KEY: "spin",
+                    agent.BOT_DAILY_TIME: "08:30", agent.BOT_BATTLE_APP: GAME, agent.BOT_BATTLE_LEAGUE: "Great League",
+                    agent.SCRCPY_VERSION: "3.3.3"}[check]
+            self.assertTrue(check.match(good), good)
+            self.assertFalse(check.match(good + "\n"), check.pattern)
 
     def test_adb_may_use_the_phone(self):
         text = self.script()
