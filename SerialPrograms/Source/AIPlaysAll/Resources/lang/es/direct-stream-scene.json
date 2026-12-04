@@ -1,0 +1,15 @@
+{
+ "@what": "AIPlaysAll: transmitir sin OBS con overlay, columna de chat y teléfono, en este idioma.",
+ "<b>Start stream without OBS:</b><br>The button Start stream of the top bar sends the game to Twitch itself, with the overlay and the chat around it: no OBS. Its picture is made H.264 on the graphics chip (Intel QuickSync) when there is one.": "<b>Iniciar la transmisión sin OBS:</b><br>El botón Start stream de la barra superior envía el juego a Twitch por sí mismo, con el overlay y el chat alrededor: sin OBS. Su imagen se codifica en H.264 en el chip gráfico (Intel QuickSync) si lo hay.",
+ "<b>The game on the stream:</b><br>Automatic: the capture card while it gives pictures, else the phone (the Raspberry Pi of the setup). The phone's picture and sound come from the Pi.": "<b>El juego en la transmisión:</b><br>Automático: la capturadora mientras da imagen, si no el teléfono (la Raspberry Pi de la configuración). La imagen y el sonido del teléfono vienen de la Pi.",
+ "Automatic (capture card, else the phone)": "Automático (capturadora, si no el teléfono)",
+ "The capture card": "La capturadora",
+ "The phone": "El teléfono",
+ "<b>Overlay of the chat's game:</b><br>The vote, the detour and its timer on the picture, as the page /overlay shows them in OBS, while a program reads the chat.": "<b>Overlay del juego del chat:</b><br>La votación, el desvío y su temporizador sobre la imagen, como la página /overlay los muestra en OBS, mientras un programa lee el chat.",
+ "<b>Chat column:</b><br>The chat of the channel (tab Settings) as a column on the right, the game next to it. Read without an account; what a moderator deletes leaves the column too.": "<b>Columna del chat:</b><br>El chat del canal (pestaña Settings) como columna a la derecha, con el juego al lado. Se lee sin cuenta; lo que borra un moderador también sale de la columna.",
+ "AIPlaysAll sends the game and its sound to Twitch itself, with the overlay of the chat's game and the chat as a column next to it, as \"Prepare everything\" sets up OBS: no OBS, which is lighter for the computer. The game is the capture card, or the phone of the Raspberry Pi. The stream key is on Twitch: Creator Dashboard > Settings > Stream > Primary Stream key. With \"Start stream without OBS\" on, the button Start stream of the top bar uses it.": "AIPlaysAll envía por sí mismo el juego y su sonido a Twitch, con el overlay del juego del chat y el chat como columna al lado, como \"Prepare everything\" configura OBS: sin OBS, lo que es más ligero para el ordenador. El juego es la capturadora o el teléfono de la Raspberry Pi. La clave de transmisión está en Twitch: Creator Dashboard > Configuración > Stream > Clave de transmisión principal. Con \"Iniciar la transmisión sin OBS\" activado, el botón Start stream de la barra superior la usa.",
+ "picture of the phone": "imagen del teléfono",
+ "no picture of the phone": "sin imagen del teléfono",
+ "overlay": "overlay",
+ "chat column": "columna del chat"
+}

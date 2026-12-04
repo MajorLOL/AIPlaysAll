@@ -1,0 +1,10 @@
+{
+ "@what": "AIPlaysAll: melden dat het board te weinig stroom krijgt (brownout), in deze taal.",
+ "The board restarted because it gets too little power from its USB port (the log says ESP_RST_BROWNOUT).": "Het board is opnieuw opgestart omdat het te weinig stroom krijgt van zijn USB-poort (het log zegt ESP_RST_BROWNOUT).",
+ "Plug the board into another USB port, best one at the back of the PC and not in a hub, or use another, short USB cable that carries data.": "Steek het board in een andere USB-poort, het liefst een aan de achterkant van de pc en niet in een hub, of gebruik een andere, korte USB-kabel die data doorgeeft.",
+ "At %1 the board restarted because it gets too little power from its USB port (the log says ESP_RST_BROWNOUT), and no board connected after that.": "Om %1 is het board opnieuw opgestart omdat het te weinig stroom krijgt van zijn USB-poort (het log zegt ESP_RST_BROWNOUT), en daarna heeft geen board meer verbinding gemaakt.",
+ "At %1 the board restarted because it gets too little power from its USB port (the log says ESP_RST_BROWNOUT). It connected again after that, but it can drop off again in the middle of a program.": "Om %1 is het board opnieuw opgestart omdat het te weinig stroom krijgt van zijn USB-poort (het log zegt ESP_RST_BROWNOUT). Daarna maakte het weer verbinding, maar het kan midden in een programma opnieuw wegvallen.",
+ "Your board gets too little power": "Je board krijgt te weinig stroom",
+ "The board restarted because it gets too little power from its USB port. Plug it into another USB port, best one at the back of the PC and not in a hub, or use another, short USB cable. Then check again.": "Het board is opnieuw opgestart omdat het te weinig stroom krijgt van zijn USB-poort. Steek het in een andere USB-poort, het liefst een aan de achterkant van de pc en niet in een hub, of gebruik een andere, korte USB-kabel. Controleer daarna opnieuw.",
+ "Check again": "Opnieuw controleren"
+}

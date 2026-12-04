@@ -59,6 +59,7 @@
 #include "CommonFramework/PersistentSettings.h"
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_BoardReady.h"
+#include "AIPlaysAll_Brownout.h"
 #include "CommonFramework/Logging/Logger.h"
 #include "AIPlaysAll_ConsoleGuide.h"
 #include "AIPlaysAll_Language.h"
@@ -977,6 +978,10 @@ void run_and_keep(bool ask_language, bool ask_board, bool play_intro = false, co
     if (first_setup && ask_board && is_main_instance()){
         request.board_ready_check = [](const QString& console, QString& port, QString& device){
             return check_board_ready(console, port, device);
+        };
+        watch_for_brownout();
+        request.board_brownouts = []{
+            return (quint64)brownouts_seen();
         };
     }
     request.language_code = setting_code();

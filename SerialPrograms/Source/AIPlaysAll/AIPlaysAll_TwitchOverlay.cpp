@@ -5,12 +5,14 @@
  *
  */
 
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include "Common/Cpp/Color.h"
 #include "Common/Cpp/HttpServer/HttpServer.h"
 #include "Common/Cpp/Logging/AbstractLogger.h"
 #include "CommonFramework/Tools/GlobalThreadPools.h"
+#include "AIPlaysAll_StoryProgress.h"
 #include "AIPlaysAll_TwitchOverlay.h"
 
 namespace PokemonAutomation{
@@ -20,6 +22,10 @@ namespace Twitch{
 
 //  The card. It asks for /status twice a second and counts the timer down
 //  by itself in between. Text from the chat goes in with textContent only.
+//  At its top: where a story program is (/progress.json, from
+//  AIPlaysAll_StoryProgress.h), also without the chat (no /status then:
+//  only that part shows). At /progress only that part, for a source of its
+//  own.
 const std::string& overlay_page(){
     static const std::string PAGE = R"HTML(<!DOCTYPE html>
 <html><head><meta charset="utf-8"><title>AIPlaysAll: Twitch overlay</title>
@@ -47,15 +53,57 @@ background:rgba(20,16,32,.82);box-shadow:0 6px 24px rgba(0,0,0,.35);border-left:
 background:linear-gradient(90deg,#ff3d7f,#ffd23f,#3dd6ff);color:#1a1020;animation:flash .5s steps(2) infinite}
 #alarm.on{display:block}#alarm small{display:block;font-size:15px;font-weight:600}
 @keyframes flash{50%{filter:brightness(1.6) saturate(1.4)}}
+#story{padding-bottom:2px}
+#chat:not(.hidden){margin-top:0}#story:not(.hidden)+#chat:not(.hidden){margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.15)}
+#storytop{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;opacity:.9}
+#chapter{padding:2px 8px;border-radius:999px;background:#2f6fd6}
+#partnum{opacity:.75}
+#badges{margin-left:auto;display:flex;align-items:center;gap:4px}
+#badges i{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid rgba(255,255,255,.45);box-sizing:border-box}
+#badges i.had{background:#ffd23f;border-color:#ffd23f;box-shadow:0 0 6px rgba(255,210,63,.7)}
+#badgecount{font-variant-numeric:tabular-nums;margin-left:2px}
+#storygame{font-size:13px;opacity:.75;margin-top:6px}
+#part{font-size:18px;font-weight:600;margin-top:4px;overflow-wrap:anywhere}
+#doing,#saved{font-size:14px;opacity:.85;margin-top:3px;overflow-wrap:anywhere}
+#storynote{font-size:14px;font-weight:600;margin-top:5px;padding:3px 9px;border-radius:8px;background:rgba(255,120,60,.25)}
+#storynote:empty{display:none}
+#story.compact #doing,#story.compact #saved,#story.compact #storynote{display:none}
 .hidden{display:none}
 </style></head><body>
-<div id="card"><div id="alarm"><span id="alarmtext"></span><small id="alarmvotes"></small></div><div id="top"><span id="phase">Auto play</span><span id="timer"></span></div>
-<div id="title"></div><div id="by"></div><div id="thought"></div><div id="bets"></div><ul id="choices"></ul><div id="note"></div><div id="hint"></div></div>
+<div id="card" class="hidden"><div id="alarm"><span id="alarmtext"></span><small id="alarmvotes"></small></div>
+<div id="story" class="hidden"><div id="storytop"><span id="chapter"></span><span id="partnum"></span><span id="badges"></span></div>
+<div id="storygame"></div><div id="part"></div><div id="doing"></div><div id="saved"></div><div id="storynote"></div></div>
+<div id="chat" class="hidden"><div id="top"><span id="phase">Auto play</span><span id="timer"></span></div>
+<div id="title"></div><div id="by"></div><div id="thought"></div><div id="bets"></div><ul id="choices"></ul><div id="note"></div><div id="hint"></div></div></div>
 <script>
-var state=null,got=0;
+var state=null,got=0,story=null,sgot=0,only=location.pathname==="/progress";
 function el(id){return document.getElementById(id);}
 function clock(ms){var s=Math.max(0,Math.ceil(ms/1000));var r=s%60;return Math.floor(s/60)+(r<10?":0":":")+r;}
+function ago(ms){var m=Math.floor(ms/60000);return m<1?"just now":(m<60?m+" min ago":Math.floor(m/60)+" h "+(m%60)+" min ago");}
+function showStory(){
+  //  While the chat votes or plays a detour: only the part (the card stays
+  //  inside the 300 pixels of the source "AIPlaysAll overlay").
+  var busy=state&&(state.phase==="voting"||state.phase==="deviation"||state.phase==="returning"||state.alarm);
+  var on=!!(story&&story.running);el("story").className=on?(busy?"compact":""):"hidden";
+  if(!on){return;}
+  el("chapter").textContent=story.chapter>0?"Chapter "+story.chapter:"Story";
+  el("partnum").textContent=story.part_count>0?"Part "+story.part_number+"/"+story.part_count:"";
+  var b=el("badges");b.textContent="";
+  if(story.badges.length>0){
+    var had=0;
+    story.badges.forEach(function(x){var i=document.createElement("i");i.className=x.had?"had":"";i.title=x.name+" Badge";b.appendChild(i);if(x.had){had++;}});
+    var n=document.createElement("span");n.id="badgecount";n.textContent=had+"/"+story.badges.length;b.appendChild(n);
+  }
+  el("storygame").textContent=state?"":story.game;
+  el("part").textContent=story.part;
+  el("doing").textContent=story.step_count>0?"Step "+story.step+" of "+story.step_count+(story.doing?" \u00B7 "+story.doing:""):"";
+  el("saved").textContent=story.saved_ago_ms>=0?"\uD83D\uDCBE Last save: "+story.saved_at+", "+ago(story.saved_ago_ms+(Date.now()-sgot)):"\uD83D\uDCBE Not saved yet in this run";
+  el("storynote").textContent=story.note;
+}
 function show(){
+  showStory();
+  el("chat").className=state?"":"hidden";
+  el("card").className=(state||(story&&story.running))?"":"hidden";
   if(!state){return;}
   var left=state.remaining_ms-(Date.now()-got), card=el("card"), p=state.phase;
   card.className=p==="voting"?"voting":(p==="deviation"?"detour":(p==="returning"?"returning":""));
@@ -87,10 +135,15 @@ function show(){
     (p==="cooldown"?"Next detour in "+clock(state.cooldown_ms-(Date.now()-got)):(p==="voting"?(state.rescue?"The auto play is stuck at "+state.rescue_what+". Give Claude a tip: !tip <idea>":"Vote with !1 !2 !3"):""));
 }
 function poll(){
-  fetch("/status",{cache:"no-store"}).then(function(r){return r.json();}).then(function(s){state=s;got=Date.now();show();})
-  .catch(function(){});
+  if(only){return;}
+  fetch("/status",{cache:"no-store"}).then(function(r){if(!r.ok){throw 0;}return r.json();}).then(function(s){state=s;got=Date.now();show();})
+  .catch(function(){state=null;show();});
 }
-poll();setInterval(poll,500);setInterval(show,200);
+function pollStory(){
+  fetch("/progress.json",{cache:"no-store"}).then(function(r){if(!r.ok){throw 0;}return r.json();}).then(function(s){story=s;sgot=Date.now();show();})
+  .catch(function(){story=null;show();});
+}
+poll();pollStory();setInterval(poll,500);setInterval(pollStory,1000);setInterval(show,200);
 </script></body></html>
 )HTML";
     return PAGE;
@@ -167,10 +220,35 @@ poll();setInterval(poll,10000);
     return PAGE;
 }
 
+bool progress_response(const std::string& path, std::string& content_type, std::string& body){
+    const int64_t now = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::system_clock::now().time_since_epoch()
+    ).count();
+    if (path == "/progress"){
+        content_type = "text/html; charset=utf-8";
+        body = overlay_page();
+        return true;
+    }
+    if (path == "/progress.json"){
+        content_type = "application/json; charset=utf-8";
+        body = story_progress_json(story_progress(), now);
+        return true;
+    }
+    if (path == "/progress.txt"){
+        content_type = "text/plain; charset=utf-8";
+        body = story_progress_text(story_progress(), now);
+        return true;
+    }
+    return false;
+}
+
 bool overlay_response(
     const std::string& path, const StreamStatus& status, const std::function<std::string()>& hall,
     std::string& content_type, std::string& body
 ){
+    if (progress_response(path, content_type, body)){
+        return true;
+    }
     if (path == "/hall"){
         content_type = "text/html; charset=utf-8";
         body = hall_page();
@@ -225,25 +303,48 @@ OverlayServer::OverlayServer(
                 response.headers.emplace_back("Cache-Control", "no-store");
                 std::string type;
                 std::string body;
-                if (request.method != "GET" || !overlay_response(request.path, m_status(), m_hall, type, body)){
+                //  Without the chat (only the story's progress): no /status,
+                //  and the card shows only the progress.
+                bool served = false;
+                if (request.method != "GET"){
+                }else if (m_status){
+                    served = overlay_response(request.path, m_status(), m_hall, type, body);
+                }else if (request.path == "/" || request.path == "/overlay"){
+                    type = "text/html; charset=utf-8";
+                    body = overlay_page();
+                    served = true;
+                }else{
+                    served = progress_response(request.path, type, body);
+                }
+                if (!served){
                     response.status = 404;
                     response.headers.emplace_back("Content-Type", "text/plain; charset=utf-8");
-                    response.body = "Not here. The overlay is at /overlay, what the chat can do at /info.";
+                    response.body = m_status
+                        ? "Not here. The overlay is at /overlay, what the chat can do at /info."
+                        : "Not here. The overlay is at /overlay (the chat is off: only where the program is).";
                     return;
                 }
                 response.headers.emplace_back("Content-Type", type);
                 response.body = std::move(body);
             }
         );
-        m_logger.log(
-            "Twitch: the overlay for OBS is at http://127.0.0.1:" + std::to_string(port) + "/overlay "
-            "(add it as a Browser source), what the chat can do at /info, the hall of fame at /hall.",
-            COLOR_BLUE
-        );
+        if (m_status){
+            m_logger.log(
+                "Twitch: the overlay for OBS is at http://127.0.0.1:" + std::to_string(port) + "/overlay "
+                "(add it as a Browser source), what the chat can do at /info, the hall of fame at /hall.",
+                COLOR_BLUE
+            );
+        }else{
+            m_logger.log(
+                "The overlay for OBS shows where the program is: http://127.0.0.1:" + std::to_string(port) +
+                "/overlay (the source \"AIPlaysAll overlay\"), or only that at /progress, as text at /progress.txt."
+            );
+        }
     }catch (const std::exception& e){
-        m_logger.log(std::string("Twitch: the overlay could not be served: ") + e.what(), COLOR_RED);
+        //  Without the chat it is only for a stream: not an error.
+        m_logger.log(std::string("Twitch: the overlay could not be served: ") + e.what(), m_status ? COLOR_RED : COLOR_ORANGE);
     }catch (...){
-        m_logger.log("Twitch: the overlay could not be served (is the port in use?).", COLOR_RED);
+        m_logger.log("Twitch: the overlay could not be served (is the port in use?).", m_status ? COLOR_RED : COLOR_ORANGE);
     }
 }
 

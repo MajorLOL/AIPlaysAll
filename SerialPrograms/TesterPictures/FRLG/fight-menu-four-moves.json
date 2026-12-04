@@ -1,0 +1,9 @@
+{
+    "why": "FRLG AutoStory read Bulbasaur's GROWL as FLAIL (the matcher gave \"GROHL\" and \"IFILL\" the same score) and picked FLAIL over and over (build 0.2.0.137). Since #259 the name closest to the letters read wins. This pins the four names of a FIGHT menu as the battle loop reads them; a real GROWL frame from a report is still to come.",
+    "from": "Dennis, debug report of 3 December 2026; the picture is Pokemon Automation's",
+    "fixed_in": "#259",
+    "picture": "CommandLineTests/PokemonFRLG/BattleMoveSelectionArrow/MoveArrow-TopLeft.png",
+    "checks": {
+        "frlg_fight_moves": ["ICE BEAM", "CALM MIND", "DREAM EATER", "LOVELY KISS"]
+    }
+}

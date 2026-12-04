@@ -35,6 +35,7 @@
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "AIPlaysAll/Assistant/Assistant_Settings.h"
 #include "AIPlaysAll_Discord.h"
+#include "AIPlaysAll_DirectStreamScene.h"
 #include "AIPlaysAll_TwitchStream.h"
 
 namespace PokemonAutomation{
@@ -469,8 +470,9 @@ bool set_twitch_token(const std::string& token, std::string& error){
     return ok;
 }
 
-//  The app "AIPlaysAll" of MajorLOL on dev.twitch.tv (type Public: no secret).
-const char* const TWITCH_CLIENT_ID_BUILT_IN = "og4h445qwnmh64wvo4jz6qu5vsq0ja";
+//  None: each user makes a Twitch app of their own (type Public) and fills in
+//  its Client ID in step 2 of the panel Twitch.
+const char* const TWITCH_CLIENT_ID_BUILT_IN = "";
 
 std::string twitch_client_id(){
     const std::string own = lower_trimmed(global_twitch_settings().CLIENT_ID);
@@ -840,6 +842,10 @@ Stream::Stream(Logger& logger, const TwitchStreamOption& option, std::string gam
     if (m_poll.rules().coins.on){
         m_poll.bank().load(load_coins(m_coins_path, m_last_day));
     }
+    //  The stream without OBS draws the same overlay itself.
+    m_direct_overlay = DirectStream::add_overlay_source([this]{
+        return status();
+    });
     const uint16_t port = option.OVERLAY_PORT;
     if (port != 0){
         m_overlay = std::make_unique<OverlayServer>(
@@ -875,6 +881,7 @@ Stream::Stream(Logger& logger, const TwitchStreamOption& option, std::string gam
 }
 
 Stream::~Stream(){
+    DirectStream::remove_overlay_source(m_direct_overlay);
     m_overlay.reset();
     {
         std::lock_guard<std::mutex> lg(m_lock);

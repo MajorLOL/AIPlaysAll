@@ -1,0 +1,8 @@
+{
+ "@what": "AIPlaysAll: de keuze bij de updates tussen betabuilds en elke build, in deze taal.",
+ "Beta builds: tried by hand first, about one a week": "Betabuilds: eerst met de hand geprobeerd, ongeveer één per week",
+ "Every build: each change, several a day": "Elke build: elke wijziging, meerdere per dag",
+ "No beta is published yet.": "Er is nog geen beta gepubliceerd.",
+ "Up to date: build %1 is the newest beta.": "Up-to-date: build %1 is de nieuwste beta.",
+ "This build (%1) is newer than the newest beta (%2).": "Deze build (%1) is nieuwer dan de nieuwste beta (%2)."
+}

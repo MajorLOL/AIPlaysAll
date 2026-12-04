@@ -40,7 +40,9 @@ bool board_fits_console(const QString& console, const std::vector<ControllerType
 //  a controller of this console. True: "port" is where it is ("COM4") and
 //  "device" what it says it is ("PABotBase2-ESP32-S3 (2026101400)"). False:
 //  "device" says why not. Takes some seconds for each board; call it on a
-//  thread of its own. What it does is in the log.
+//  thread of its own. What it does is in the log. A board that restarted
+//  from too little power while it was asked is counted by brownouts_seen()
+//  (AIPlaysAll_Brownout.h).
 bool check_board_ready(const QString& console, QString& port, QString& device);
 
 

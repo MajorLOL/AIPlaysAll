@@ -11,7 +11,9 @@
 #define PokemonAutomation_PokemonFRLG_AutoStoryWalkTracker_H
 
 #include <atomic>
+#include <optional>
 #include "Common/Cpp/Time.h"
+#include "CommonFramework/ImageTools/ImageBoxes.h"
 #include "CommonTools/InferenceCallbacks/VisualInferenceCallback.h"
 #include "CommonTools/VisualDetector.h"
 #include "NintendoSwitch/Controllers/NintendoSwitch_ControllerButtons.h"
@@ -25,7 +27,12 @@ namespace PokemonFRLG{
 class WalkTracker : public VisualInferenceCallback{
 public:
     //  "frames_per_tile": 16 walking (and jumping), 8 surfing.
-    WalkTracker(DpadPosition direction, double frames_per_tile);
+    //  "game_box": where the game is in the video; by default FRLG's
+    //  GAME_BOX setting (the Emerald AutoStory passes its own game's).
+    WalkTracker(
+        DpadPosition direction, double frames_per_tile,
+        std::optional<ImageFloatBox> game_box = std::nullopt
+    );
 
     //  Also stop the inference once the player has stood still this long
     //  (to let the video catch up with the end of a run).
@@ -48,6 +55,7 @@ public:
 
 private:
     AutoStoryScroll::Tracker m_tracker;
+    std::optional<ImageFloatBox> m_game_box;
     std::atomic<bool> m_moving{false};
     AutoStoryScroll::Screen m_screen;
     WallClock m_start;
@@ -95,7 +103,7 @@ private:
 //  changing would be measured wrong.
 class StableScreenWatcher : public VisualInferenceCallback{
 public:
-    StableScreenWatcher(Milliseconds duration);
+    StableScreenWatcher(Milliseconds duration, std::optional<ImageFloatBox> game_box = std::nullopt);
 
     using VisualInferenceCallback::process_frame;
     virtual void make_overlays(VideoOverlaySet& items) const override;
@@ -103,6 +111,7 @@ public:
 
 private:
     Milliseconds m_duration;
+    std::optional<ImageFloatBox> m_game_box;
     bool m_has_previous = false;
     AutoStoryScroll::Screen m_previous;
     AutoStoryScroll::Screen m_screen;

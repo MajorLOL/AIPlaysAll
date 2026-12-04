@@ -40,6 +40,7 @@
 #include "VideoGames/PokemonFRLG/Inference/Map/PokemonFRLG_PokemonLeagueDetectors.h"
 #include "VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_PartyMenuDetector.h"
 #include "VideoGames/PokemonFRLG/Inference/PokemonFRLG_BattlePokemonDetector.h"
+#include "VideoGames/PokemonFRLG/Programs/PokemonFRLG_BattleFaintCheck.h"
 #include "VideoGames/PokemonFRLG/Inference/PokemonFRLG_WildEncounterReader.h"
 #include "VideoGames/PokemonFRLG/Programs/PokemonFRLG_BattleMenuNavigation.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Navigation.h"
@@ -871,6 +872,19 @@ TrainerBattleResult run_battle(
                 return TrainerBattleResult::WON;
             }
             case 2:     //  Our attacker fainted. The run is lost; no need to wait it out.
+                //  AIPlaysAll: unless its box was only out of sight (Dig,
+                //  Fly, a box not recognised for a moment): checked first.
+                switch (confirm_battle_faint(console, context, BattleFaintSide::PLAYER)){
+                case BattleFaintCheck::NOBODY_FAINTED:
+                    continue;
+                case BattleFaintCheck::OPPONENT_FAINTED:
+                    console.log("Opponent left the field (fainted or switched out).");
+                    faint_seen = true;
+                    left_field++;
+                    continue;
+                case BattleFaintCheck::PLAYER_FAINTED:
+                    break;
+                }
                 console.log(
                     std::string("The attacker fainted against ") + trainer_name(trainer) +
                     ". Check its Sp. Atk, nature and moves against the requirements.",
