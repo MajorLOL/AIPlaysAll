@@ -26,6 +26,6 @@ Part of the [AIPlaysAll roadmap](../../ROADMAP.md).
 - 21 bug fixes from a review of the whole code, of Pokémon Automation's open issues and of what goes wrong in other controller programs: [FIXES.md](../../SerialPrograms/Source/AIPlaysAll/FIXES.md).
 - A faster build (Ninja and ccache): about 4 minutes when little changed, 35 minutes from nothing.
 - A security review: [SECURITY.md](../../SECURITY.md). Fixed after it: secrets sealed in the settings file, paths and tokens cleaned from what goes to Claude, firmware checked against hashes, a build that only reads, and the Discord bot out of the Windows build.
-- A test of the interface in every build, on a machine that never ran it. A build that fails is not published.
+- A test of the interface in every build, on a machine that never ran it. A build that fails is not published. Every published build is a pre-release, a dev build; one that was tried by hand on a console is made a beta by the workflow "AIPlaysAll - Beta" (nothing is rebuilt), and the program follows the betas unless About is set to every build (4 December 2026, [GITHUB-SETUP.md](../../GITHUB-SETUP.md), section 6).
 
 Not tested yet: the AutoStory on this new base (the test run with Charmander is on the branch `frlg-autostory` of the old repository, MajorLOL/arduino-source).

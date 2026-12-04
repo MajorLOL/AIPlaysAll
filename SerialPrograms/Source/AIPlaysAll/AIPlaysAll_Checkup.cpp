@@ -63,6 +63,7 @@
 #include "AIPlaysAll_Theme.h"
 #include "AIPlaysAll_Twitch.h"
 #include "AIPlaysAll_Update.h"
+#include "AIPlaysAll_UpdateDialog.h"
 #include "AIPlaysAll_WaitTimes.h"
 #include "AIPlaysAll_Checkup.h"
 
@@ -771,7 +772,7 @@ CheckResult check_updates(const CheckupInputs& inputs){
         );
     }
     std::unique_ptr<Assistant::HttpTransport> transport = Assistant::make_network_transport();
-    std::unique_ptr<UpdateCheck> check = std::make_unique<UpdateCheck>(*transport, inputs.project_url, inputs.build);
+    std::unique_ptr<UpdateCheck> check = std::make_unique<UpdateCheck>(*transport, inputs.project_url, inputs.build, update_channel());
     UpdateResult answer;
     const bool answered = wait_until(NETWORK_LIMIT_MS, [&](std::function<void()> finished){
         check->start([&answer, finished](const UpdateResult& update){
