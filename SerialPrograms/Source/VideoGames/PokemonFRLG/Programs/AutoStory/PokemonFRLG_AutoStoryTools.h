@@ -434,6 +434,9 @@ struct StoryRuntime{
     //  Called after each save with where to go on from it (the segment
     //  and its step, counted from 1).
     std::function<void(const std::string& segment_id, size_t step)> on_saved;
+    //  The game saved and story_saved() has not noted it yet: a stop in
+    //  between (see story_save_and_note()).
+    bool save_unnoted = false;
 
     //  Experimental (the option "Progress on the video"): the main events
     //  of the run (the step, each battle's result, a level, a heal, a save,
@@ -646,6 +649,13 @@ void story_memory_test(ConsoleHandle& console, ProControllerContext& context, ui
 //  has_pokemon: false only before the first Pokemon (the start menu then
 //  has no POKeMON entry either).
 void story_save(StoryRuntime& rt, bool has_pokedex, bool has_pokemon = true);
+//  story_save(), then story_saved(rt, resume_at). The Stop button pressed
+//  after the game saved, while its "saved the game" text closes (some
+//  seconds), still notes the save: "Start at segment" and "Start at step"
+//  are set to it, as with every save (a report of 4 December 2026: a stop
+//  right after a save at a Pokemon Center left the start at the save
+//  before, so the next run started in the wrong place).
+void story_save_and_note(StoryRuntime& rt, size_t resume_at, bool has_pokedex, bool has_pokemon = true);
 
 //  Soft reset to the last save. On the load menu, the number of species
 //  caught ("POKeDEX") is read into rt.dex_count_at_load.

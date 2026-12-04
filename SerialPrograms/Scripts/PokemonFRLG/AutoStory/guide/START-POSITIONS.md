@@ -109,6 +109,7 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 - [C18_01_SUICUNE](#c18_01_suicune) — The roaming Suicune: Route 10, the MASTER BALL
 - [C19_01_MEWTWO](#c19_01_mewtwo) — Mewtwo in Cerulean Cave (weakened, Ultra Balls)
 - [C20_01_START](#c20_01_start) — POKeDEX collection: out of the Cerulean City Pokemon Center
+- [C20_01B_MONEY](#c20_01b_money) — POKeDEX collection: prize money (the VS SEEKER, Lady Gillian on Five Island), POKe BALLs
 - [C20_02_CERULEAN](#c20_02_cerulean) — POKeDEX collection: Route 24, Route 4, Cerulean Cave
 - [C20_03_MT_MOON](#c20_03_mt_moon) — POKeDEX collection: Mt. Moon, Route 3
 - [C20_04_VIRIDIAN](#c20_04_viridian) — POKeDEX collection: Viridian Forest, Route 22, Route 23
@@ -119,6 +120,120 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 - [C20_09_FUCHSIA](#c20_09_fuchsia) — POKeDEX collection: Safari Zone, Routes 14, 15, 18, Seafoam Islands
 - [C20_10_CINNABAR](#c20_10_cinnabar) — POKeDEX collection: Pokemon Mansion, Route 21
 - [C20_11_VERMILION_SEVII](#c20_11_vermilion_sevii) — POKeDEX collection: Route 11, Diglett's Cave, Route 6, the Sevii Islands
+- [C20_12_GOOD_ROD](#c20_12_good_rod) — POKeDEX collection: the GOOD ROD (Fuchsia City)
+- [C20_13_SUPER_ROD](#c20_13_super_rod) — POKeDEX collection: the SUPER ROD (Route 12)
+- [C20_14_FISH_VIRIDIAN](#c20_14_fish_viridian) — POKeDEX collection: fishing in Viridian City
+- [C20_15_FISH_VERMILION](#c20_15_fish_vermilion) — POKeDEX collection: fishing in Vermilion City
+- [C20_16_FISH_FUCHSIA](#c20_16_fish_fuchsia) — POKeDEX collection: fishing in Fuchsia City
+- [C20_16B_SAFARI_FISH](#c20_16b_safari_fish) — POKeDEX collection: Super Rod fishing in the Safari Zone (DRATINI)
+- [C20_17_FIVE_ISLAND_WATER](#c20_17_five_island_water) — POKeDEX collection: fishing and surfing on Five Island
+- [C20_18_CAVE_ROCKS](#c20_18_cave_rocks) — POKeDEX collection: Rock Smash in Cerulean Cave
+- [C20_19_DOJO](#c20_19_dojo) — POKeDEX collection: HITMONLEE from the Fighting Dojo in Saffron City
+- [C20_20_SNORLAX](#c20_20_snorlax) — POKeDEX collection: SNORLAX on Route 16
+- [C20_21_KABUTO](#c20_21_kabuto) — POKeDEX collection: KABUTO from the DOME FOSSIL (Cinnabar Lab)
+- [C20_22_AERODACTYL](#c20_22_aerodactyl) — POKeDEX collection: AERODACTYL from the OLD AMBER (Pewter Museum, Cinnabar Lab)
+- [C20_23_THREE_ISLE_PORT](#c20_23_three_isle_port) — POKeDEX collection: Three Isle Port (behind the Dunsparce Tunnel)
+- [C20_24_PC_BOXES](#c20_24_pc_boxes) — POKeDEX collection: the PC's boxes are read (Viridian City)
+- [C20_25_STONES](#c20_25_stones) — POKeDEX collection: evolution stones (the Celadon Department Store, the PC in Viridian City)
+- [C20_26_TRADE_FARFETCHD](#c20_26_trade_farfetchd) — POKeDEX collection: the game's trades: Farfetch'd for a Spearow (Vermilion City)
+- [C20_27_TRADE_JYNX](#c20_27_trade_jynx) — POKeDEX collection: the game's trades: Jynx for a Poliwhirl (Cerulean City)
+- [C20_28_TRADE_MR_MIME](#c20_28_trade_mr_mime) — POKeDEX collection: the game's trades: Mr. Mime for an Abra (the house on Route 2)
+- [C20_29_TRADE_LICKITUNG](#c20_29_trade_lickitung) — POKeDEX collection: the game's trades: Lickitung for a Golduck (the gate of Route 18)
+- [C20_30_MOON_STONE_MANSION](#c20_30_moon_stone_mansion) — POKeDEX collection: a Moon Stone of the Pokemon Mansion, then evolving with it
+- [C20_32_MOON_STONE_MT_MOON_1F](#c20_32_moon_stone_mt_moon_1f) — POKeDEX collection: a Moon Stone of Mt. Moon 1F, then evolving with it
+- [C20_33_MOON_STONE_MT_MOON_B2F](#c20_33_moon_stone_mt_moon_b2f) — POKeDEX collection: a Moon Stone of Mt. Moon B2F (by Surf), then evolving with it
+- [C20_34_SUN_STONE_RUIN_VALLEY](#c20_34_sun_stone_ruin_valley) — POKeDEX collection: the Sun Stone of Ruin Valley (Six Island), then evolving with it
+- [C20_EXP_01_ELITE_FOUR](#c20_exp_01_elite_four) — POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)
+- [C20_EXP_02_ELITE_FOUR](#c20_exp_02_elite_four) — POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)
+- [C20_EXP_03_ELITE_FOUR](#c20_exp_03_elite_four) — POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)
+- [C20_EXP_04_ELITE_FOUR](#c20_exp_04_elite_four) — POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)
+- [C20_EXP_05_ELITE_FOUR](#c20_exp_05_elite_four) — POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)
+- [C20_EXP_06_ELITE_FOUR](#c20_exp_06_elite_four) — POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)
+- [C20_EXP_07_ELITE_FOUR](#c20_exp_07_elite_four) — POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)
+- [C20_EXP_08_ELITE_FOUR](#c20_exp_08_elite_four) — POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)
+- [C20_EXP_09_ELITE_FOUR](#c20_exp_09_elite_four) — POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)
+- [C20_EXP_10_ELITE_FOUR](#c20_exp_10_elite_four) — POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)
+- [C20_35_LEVEL_01](#c20_35_level_01) — POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)
+- [C20_36_LEVEL_02](#c20_36_level_02) — POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)
+- [C20_37_LEVEL_03](#c20_37_level_03) — POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)
+- [C20_38_LEVEL_04](#c20_38_level_04) — POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)
+- [C20_39_LEVEL_05](#c20_39_level_05) — POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)
+- [C20_40_LEVEL_06](#c20_40_level_06) — POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)
+- [C20_41_LEVEL_07](#c20_41_level_07) — POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)
+- [C20_42_LEVEL_08](#c20_42_level_08) — POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)
+- [C20_43_LEVEL_09](#c20_43_level_09) — POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)
+- [C20_44_LEVEL_10](#c20_44_level_10) — POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)
+- [C20_45_LEVEL_11](#c20_45_level_11) — POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)
+- [C20_46_LEVEL_12](#c20_46_level_12) — POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)
+- [C20_47_LEVEL_13](#c20_47_level_13) — POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)
+- [C20_48_LEVEL_14](#c20_48_level_14) — POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)
+- [C20_49_LEVEL_15](#c20_49_level_15) — POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)
+- [C20_50_LEVEL_16](#c20_50_level_16) — POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)
+- [C20_51_LEVEL_17](#c20_51_level_17) — POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)
+- [C20_52_LEVEL_18](#c20_52_level_18) — POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)
+- [C20_53_LEVEL_19](#c20_53_level_19) — POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)
+- [C20_EXP_11_ELITE_FOUR](#c20_exp_11_elite_four) — POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)
+- [C20_EXP_12_ELITE_FOUR](#c20_exp_12_elite_four) — POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)
+- [C20_EXP_13_ELITE_FOUR](#c20_exp_13_elite_four) — POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)
+- [C20_EXP_14_ELITE_FOUR](#c20_exp_14_elite_four) — POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)
+- [C20_EXP_15_ELITE_FOUR](#c20_exp_15_elite_four) — POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)
+- [C20_EXP_16_ELITE_FOUR](#c20_exp_16_elite_four) — POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)
+- [C20_EXP_17_ELITE_FOUR](#c20_exp_17_elite_four) — POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)
+- [C20_EXP_18_ELITE_FOUR](#c20_exp_18_elite_four) — POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)
+- [C20_EXP_19_ELITE_FOUR](#c20_exp_19_elite_four) — POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)
+- [C20_EXP_20_ELITE_FOUR](#c20_exp_20_elite_four) — POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)
+- [C20_EXP_21_ELITE_FOUR](#c20_exp_21_elite_four) — POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)
+- [C20_EXP_22_ELITE_FOUR](#c20_exp_22_elite_four) — POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)
+- [C20_54_FRIEND_01](#c20_54_friend_01) — POKeDEX collection: evolving by friendship (a Pokemon of the PC walked with, then trained a level)
+- [C20_55_FRIEND_02](#c20_55_friend_02) — POKeDEX collection: evolving by friendship (a Pokemon of the PC walked with, then trained a level)
+- [C20_56_FRIEND_03](#c20_56_friend_03) — POKeDEX collection: evolving by friendship (a Pokemon of the PC walked with, then trained a level)
+- [C20_57_FRIEND_04](#c20_57_friend_04) — POKeDEX collection: evolving by friendship (a Pokemon of the PC walked with, then trained a level)
+- [C20_58_FRIEND_05](#c20_58_friend_05) — POKeDEX collection: evolving by friendship (a Pokemon of the PC walked with, then trained a level)
+- [C20_59_FRIEND_06](#c20_59_friend_06) — POKeDEX collection: evolving by friendship (a Pokemon of the PC walked with, then trained a level)
+- [C20_60_FRIEND_07](#c20_60_friend_07) — POKeDEX collection: evolving by friendship (a Pokemon of the PC walked with, then trained a level)
+- [C20_61_FRIEND_08](#c20_61_friend_08) — POKeDEX collection: evolving by friendship (a Pokemon of the PC walked with, then trained a level)
+- [C20_62_TOGEPI_EGG](#c20_62_togepi_egg) — POKeDEX collection: the TOGEPI egg of Five Island (hatched on the Indigo Plateau's plaza)
+- [C20_63_FRIEND_09](#c20_63_friend_09) — POKeDEX collection: evolving by friendship (a Pokemon of the PC walked with, then trained a level)
+- [C20_64_FRIEND_10](#c20_64_friend_10) — POKeDEX collection: evolving by friendship (a Pokemon of the PC walked with, then trained a level)
+- [C20_65_FRIEND_11](#c20_65_friend_11) — POKeDEX collection: evolving by friendship (a Pokemon of the PC walked with, then trained a level)
+- [C20_66_DAYCARE_01_PICHU](#c20_66_daycare_01_pichu) — POKeDEX collection: PICHU bred at the Four Island Day Care (a DITTO and a parent, the egg hatched on the line outside)
+- [C20_67_DAYCARE_02_CLEFFA](#c20_67_daycare_02_cleffa) — POKeDEX collection: CLEFFA bred at the Four Island Day Care (a DITTO and a parent, the egg hatched on the line outside)
+- [C20_68_DAYCARE_03_IGGLYBUFF](#c20_68_daycare_03_igglybuff) — POKeDEX collection: IGGLYBUFF bred at the Four Island Day Care (a DITTO and a parent, the egg hatched on the line outside)
+- [C20_69_DAYCARE_04_TOGEPI](#c20_69_daycare_04_togepi) — POKeDEX collection: TOGEPI bred at the Four Island Day Care (a DITTO and a parent, the egg hatched on the line outside)
+- [C20_70_DAYCARE_05_SMOOCHUM](#c20_70_daycare_05_smoochum) — POKeDEX collection: SMOOCHUM bred at the Four Island Day Care (a DITTO and a parent, the egg hatched on the line outside)
+- [C20_71_DAYCARE_06_ELEKID](#c20_71_daycare_06_elekid) — POKeDEX collection: ELEKID bred at the Four Island Day Care (a DITTO and a parent, the egg hatched on the line outside)
+- [C20_72_DAYCARE_07_TYROGUE](#c20_72_daycare_07_tyrogue) — POKeDEX collection: TYROGUE bred at the Four Island Day Care (a DITTO and a parent, the egg hatched on the line outside)
+- [C20_73_DAYCARE_08_TYROGUE](#c20_73_daycare_08_tyrogue) — POKeDEX collection: TYROGUE bred at the Four Island Day Care (a DITTO and a parent, the egg hatched on the line outside)
+- [C20_74_DAYCARE_09_TYROGUE](#c20_74_daycare_09_tyrogue) — POKeDEX collection: TYROGUE bred at the Four Island Day Care (a DITTO and a parent, the egg hatched on the line outside)
+- [C20_75_DAYCARE_10_KABUTO](#c20_75_daycare_10_kabuto) — POKeDEX collection: KABUTO bred at the Four Island Day Care (a DITTO and a parent, the egg hatched on the line outside)
+- [C20_76_DAYCARE_11_EEVEE](#c20_76_daycare_11_eevee) — POKeDEX collection: EEVEE bred at the Four Island Day Care (a DITTO and a parent, the egg hatched on the line outside)
+- [C20_77_DAYCARE_12_EEVEE](#c20_77_daycare_12_eevee) — POKeDEX collection: EEVEE bred at the Four Island Day Care (a DITTO and a parent, the egg hatched on the line outside)
+- [C20_78_DAYCARE_13_EEVEE](#c20_78_daycare_13_eevee) — POKeDEX collection: EEVEE bred at the Four Island Day Care (a DITTO and a parent, the egg hatched on the line outside)
+- [C20_79_DAYCARE_14_WYNAUT](#c20_79_daycare_14_wynaut) — POKeDEX collection: WYNAUT bred at the Four Island Day Care (a DITTO and a parent, the egg hatched on the line outside)
+- [C20_79B_VITAMINS](#c20_79b_vitamins) — POKeDEX collection: vitamins for a HITMONTOP (Lady Gillian's prize money, the Celadon Department Store)
+- [C20_79C_DAYCARE_15_TYROGUE](#c20_79c_daycare_15_tyrogue) — POKeDEX collection: TYROGUE (for the HITMONTOP) bred at the Four Island Day Care (a DITTO and a parent, the egg hatched on the line outside)
+- [C20_75_LEVEL_20](#c20_75_level_20) — POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)
+- [C20_76_LEVEL_21](#c20_76_level_21) — POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)
+- [C20_77_LEVEL_22](#c20_77_level_22) — POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)
+- [C20_78_LEVEL_23](#c20_78_level_23) — POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)
+- [C20_79_LEVEL_24](#c20_79_level_24) — POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)
+- [C20_80_LEVEL_25](#c20_80_level_25) — POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)
+- [C20_81_LEVEL_26](#c20_81_level_26) — POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)
+- [C20_82_LEVEL_27](#c20_82_level_27) — POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)
+- [C20_83_LEVEL_28](#c20_83_level_28) — POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)
+- [C20_84_LEVEL_29](#c20_84_level_29) — POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)
+- [C20_EXP_23_ELITE_FOUR](#c20_exp_23_elite_four) — POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)
+- [C20_EXP_24_ELITE_FOUR](#c20_exp_24_elite_four) — POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)
+- [C20_EXP_25_ELITE_FOUR](#c20_exp_25_elite_four) — POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)
+- [C20_EXP_26_ELITE_FOUR](#c20_exp_26_elite_four) — POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)
+- [C20_EXP_27_ELITE_FOUR](#c20_exp_27_elite_four) — POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)
+- [C20_EXP_28_ELITE_FOUR](#c20_exp_28_elite_four) — POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)
+- [C20_85_STONES_2](#c20_85_stones_2) — POKeDEX collection: evolution stones (the Celadon Department Store, the PC in Viridian City)
+- [C20_86_HO_OH](#c20_86_ho_oh) — POKeDEX collection: Ho-Oh on the summit of Navel Rock (the Mystic Ticket; Gillian's prize money, Ultra Balls)
+- [C20_87_LUGIA](#c20_87_lugia) — POKeDEX collection: Lugia at the base of Navel Rock (the Mystic Ticket; Gillian's prize money, Ultra Balls)
+- [C20_88_DEOXYS](#c20_88_deoxys) — POKeDEX collection: Deoxys on Birth Island (the Aurora Ticket; the triangle; Gillian's prize money, Ultra Balls)
+- [C20_89_UNOWN](#c20_89_unown) — POKeDEX collection: Unown in the Monean Chamber (the Tanoby Key's seven boulders)
+- [C20_90_PORYGON](#c20_90_porygon) — POKeDEX collection: PORYGON for 9999 COINS (the Game Corner's slot machines)
 
 ## C0_01_BEDROOM_TO_LAB
 
@@ -1684,32 +1799,56 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 
 ![C20_01_START step 1](images/CeruleanCity_PokemonCenter_1F_7_4_up.png)
 
+## C20_01B_MONEY
+
+*POKeDEX collection: prize money (the VS SEEKER, Lady Gillian on Five Island), POKe BALLs*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Cerulean City | (22, 20) | down | Start of the segment. *No save here*: the segment before goes on into this one | FLY: C20_01B_MONEY_Fly_Fly |
+| **5** | Vermilion City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | WALK: VsSeekerWoman |
+| **25** | Five Island Pokemon Center 1F | (7, 4) | up | After a save | WALK: Gillian_ToShore |
+| **45** | Five Island Pokemon Center 1F | (7, 4) | up | After a save | WALK: GillianAgain_ToShore |
+| **65** | Five Island Pokemon Center 1F | (7, 4) | up | After a save | WALK: FerryToVermilion |
+| **85** | Vermilion City Pokemon Center 1F | (7, 4) | up | After a save | WALK: C20_01B_MONEY_Out |
+
+**Step 1:** Cerulean City (22, 20), facing down
+
+![C20_01B_MONEY step 1](images/CeruleanCity_22_20_down.png)
+
+**Step 5, 85:** Vermilion City Pokemon Center 1F (7, 4), facing up
+
+![C20_01B_MONEY step 5, 85](images/VermilionCity_PokemonCenter_1F_7_4_up.png)
+
+**Step 25, 45, 65:** Five Island Pokemon Center 1F (7, 4), facing up
+
+![C20_01B_MONEY step 25, 45, 65](images/FiveIsland_PokemonCenter_1F_7_4_up.png)
+
 ## C20_02_CERULEAN
 
 *POKeDEX collection: Route 24, Route 4, Cerulean Cave*
 
 | Start at step | Place | Tile (x, y) | Facing | Why | Next step |
 |---|---|---|---|---|---|
-| **1** | Cerulean City | (22, 20) | down | Start of the segment. *No save here*: the segment before goes on into this one | SKIP_IF_COLLECTED: Anything to catch here? |
-| **6** | Cerulean City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | WALK: C20_02_CERULEAN_BuyPokeBalls |
-| **14** | Cerulean City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | SKIP_IF_COLLECTED: CollectRoute24? |
-| **22** | Cerulean City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectRoute24_Visit2? |
-| **30** | Cerulean City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectRoute4? |
-| **38** | Cerulean City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectRoute4_Visit2? |
-| **46** | Cerulean City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectCeruleanCaveB1F? |
-| **74** | Cerulean City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectCeruleanCaveB1F_Visit2? |
-| **101** | Cerulean City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectCeruleanCaveB1F_Visit3? |
-| **126** | Cerulean City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectCeruleanCave1F? |
-| **139** | Cerulean City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectCeruleanCave1F_Visit2? |
-| **152** | Cerulean City Pokemon Center 1F | (7, 4) | up | After a save | WALK: C20_02_CERULEAN_Out |
+| **1** | Vermilion City | (15, 7) | down | Start of the segment. *No save here*: the segment before goes on into this one | SKIP_IF_COLLECTED: Anything to catch here? |
+| **6** | Cerulean City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | SKIP_IF_COLLECTED: CollectRoute24? |
+| **14** | Cerulean City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectRoute24_Visit2? |
+| **22** | Cerulean City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectRoute4? |
+| **30** | Cerulean City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectRoute4_Visit2? |
+| **38** | Cerulean City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectCeruleanCaveB1F? |
+| **66** | Cerulean City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectCeruleanCaveB1F_Visit2? |
+| **93** | Cerulean City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectCeruleanCaveB1F_Visit3? |
+| **118** | Cerulean City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectCeruleanCave1F? |
+| **131** | Cerulean City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectCeruleanCave1F_Visit2? |
+| **144** | Cerulean City Pokemon Center 1F | (7, 4) | up | After a save | WALK: C20_02_CERULEAN_Out |
 
-**Step 1:** Cerulean City (22, 20), facing down
+**Step 1:** Vermilion City (15, 7), facing down
 
-![C20_02_CERULEAN step 1](images/CeruleanCity_22_20_down.png)
+![C20_02_CERULEAN step 1](images/VermilionCity_15_7_down.png)
 
-**Step 6, 14, 22, 30, 38, 46, 74, 101, 126, 139, 152:** Cerulean City Pokemon Center 1F (7, 4), facing up
+**Step 6, 14, 22, 30, 38, 66, 93, 118, 131, 144:** Cerulean City Pokemon Center 1F (7, 4), facing up
 
-![C20_02_CERULEAN step 6, 14, 22, 30, 38, 46, 74, 101, 126, 139, 152](images/CeruleanCity_PokemonCenter_1F_7_4_up.png)
+![C20_02_CERULEAN step 6, 14, 22, 30, 38, 66, 93, 118, 131, 144](images/CeruleanCity_PokemonCenter_1F_7_4_up.png)
 
 ## C20_03_MT_MOON
 
@@ -1739,22 +1878,21 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 | Start at step | Place | Tile (x, y) | Facing | Why | Next step |
 |---|---|---|---|---|---|
 | **1** | Route 4 | (12, 6) | down | Start of the segment. *No save here*: the segment before goes on into this one | SKIP_IF_COLLECTED: Anything to catch here? |
-| **6** | Viridian City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | WALK: C20_04_VIRIDIAN_BuyPokeBalls |
-| **14** | Viridian City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | SKIP_IF_COLLECTED: CollectViridianForest? |
-| **25** | Viridian City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectViridianForest_Visit2? |
-| **36** | Viridian City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectRoute22? |
-| **44** | Viridian City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectRoute22_Visit2? |
-| **52** | Viridian City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectRoute23? |
-| **72** | Viridian City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectRoute23_Visit2? |
-| **92** | Viridian City Pokemon Center 1F | (7, 4) | up | After a save | WALK: C20_04_VIRIDIAN_Out |
+| **6** | Viridian City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | SKIP_IF_COLLECTED: CollectViridianForest? |
+| **17** | Viridian City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectViridianForest_Visit2? |
+| **28** | Viridian City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectRoute22? |
+| **36** | Viridian City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectRoute22_Visit2? |
+| **44** | Viridian City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectRoute23? |
+| **64** | Viridian City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectRoute23_Visit2? |
+| **84** | Viridian City Pokemon Center 1F | (7, 4) | up | After a save | WALK: C20_04_VIRIDIAN_Out |
 
 **Step 1:** Route 4 (12, 6), facing down
 
 ![C20_04_VIRIDIAN step 1](images/Route4_12_6_down.png)
 
-**Step 6, 14, 25, 36, 44, 52, 72, 92:** Viridian City Pokemon Center 1F (7, 4), facing up
+**Step 6, 17, 28, 36, 44, 64, 84:** Viridian City Pokemon Center 1F (7, 4), facing up
 
-![C20_04_VIRIDIAN step 6, 14, 25, 36, 44, 52, 72, 92](images/ViridianCity_PokemonCenter_1F_7_4_up.png)
+![C20_04_VIRIDIAN step 6, 17, 28, 36, 44, 64, 84](images/ViridianCity_PokemonCenter_1F_7_4_up.png)
 
 ## C20_05_VICTORY_ROAD
 
@@ -1899,84 +2037,3072 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 | Start at step | Place | Tile (x, y) | Facing | Why | Next step |
 |---|---|---|---|---|---|
 | **1** | Cinnabar Island | (14, 12) | down | Start of the segment. *No save here*: the segment before goes on into this one | SKIP_IF_COLLECTED: Anything to catch here? |
-| **6** | Vermilion City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | WALK: C20_11_VERMILION_SEVII_BuyPokeBalls |
-| **14** | Vermilion City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | SKIP_IF_COLLECTED: CollectRoute11? |
-| **22** | Vermilion City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectRoute11_Visit2? |
-| **30** | Vermilion City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectDiglettsCave? |
-| **42** | Vermilion City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectDiglettsCave_Visit2? |
-| **54** | Vermilion City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectRoute6? |
-| **62** | Vermilion City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectRoute6_Visit2? |
-| **70** | Vermilion City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: The Sevii Islands? |
-| **83** | One Island Pokemon Center 1F | (5, 4) | up | After healing (with "Save after healing" on) | SKIP_IF_COLLECTED: CollectKindleRoad? |
-| **97** | One Island Pokemon Center 1F | (5, 4) | up | After a save | SKIP_IF_COLLECTED: CollectKindleRoad_Visit2? |
-| **111** | One Island Pokemon Center 1F | (5, 4) | up | After a save | SKIP_IF_COLLECTED: CollectTreasureBeach? |
-| **125** | One Island Pokemon Center 1F | (5, 4) | up | After a save | SKIP_IF_COLLECTED: CollectTreasureBeach_Visit2? |
-| **139** | One Island Pokemon Center 1F | (5, 4) | up | After a save | SKIP_IF_COLLECTED: CollectRubyPath? |
-| **174** | One Island Pokemon Center 1F | (5, 4) | up | After a save | SKIP_IF_COLLECTED: CollectRubyPath_Visit2? |
-| **209** | One Island Pokemon Center 1F | (5, 4) | up | After a save | WALK: OneIsland_ToHarbor |
-| **222** | Two Island Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | SKIP_IF_COLLECTED: CollectCapeBrink? |
-| **230** | Two Island Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectCapeBrink_Visit2? |
-| **238** | Two Island Pokemon Center 1F | (7, 4) | up | After a save | WALK: TwoIsland_ToHarbor |
-| **251** | Three Island Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | SKIP_IF_COLLECTED: CollectBondBridge? |
-| **259** | Three Island Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectBondBridge_Visit2? |
-| **267** | Three Island Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectBerryForest? |
-| **286** | Three Island Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectBerryForest_Visit2? |
-| **305** | Three Island Pokemon Center 1F | (7, 4) | up | After a save | WALK: ThreeIsland_ToHarbor |
-| **318** | Four Island Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | SKIP_IF_COLLECTED: CollectIcefallCave? |
-| **342** | Four Island Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectIcefallCave_Visit2? |
-| **366** | Four Island Pokemon Center 1F | (7, 4) | up | After a save | WALK: FourIsland_ToHarbor |
-| **380** | Five Island Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | SKIP_IF_COLLECTED: CollectFiveIsleMeadow? |
-| **388** | Five Island Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectFiveIsleMeadow_Visit2? |
-| **396** | Five Island Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectLostCave? |
-| **427** | Five Island Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectLostCave_Visit2? |
-| **458** | Five Island Pokemon Center 1F | (7, 4) | up | After a save | WALK: FiveIsland_ToHarbor |
-| **473** | Six Island Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | SKIP_IF_COLLECTED: CollectRuinValley? |
-| **493** | Six Island Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectRuinValley_Visit2? |
-| **513** | Six Island Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectPatternBush? |
-| **529** | Six Island Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectPatternBush_Visit2? |
-| **545** | Six Island Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectWaterPath? |
-| **553** | Six Island Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectWaterPath_Visit2? |
-| **561** | Six Island Pokemon Center 1F | (7, 4) | up | After a save | WALK: SixIsland_ToHarbor |
-| **576** | Seven Island Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | SKIP_IF_COLLECTED: CollectCanyonEntrance? |
-| **584** | Seven Island Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectCanyonEntrance_Visit2? |
-| **592** | Seven Island Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectSevaultCanyon? |
-| **600** | Seven Island Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectSevaultCanyon_Visit2? |
-| **608** | Seven Island Pokemon Center 1F | (7, 4) | up | After a save | WALK: SevenIsland_ToHarbor |
-| **622** | Vermilion City Pokemon Center 1F | (7, 4) | up | After a save | WALK: C20_11_VERMILION_SEVII_Out |
+| **6** | Vermilion City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | SKIP_IF_COLLECTED: CollectRoute11? |
+| **14** | Vermilion City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectRoute11_Visit2? |
+| **22** | Vermilion City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectDiglettsCave? |
+| **34** | Vermilion City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectDiglettsCave_Visit2? |
+| **46** | Vermilion City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectRoute6? |
+| **54** | Vermilion City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectRoute6_Visit2? |
+| **62** | Vermilion City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: The Sevii Islands? |
+| **75** | One Island Pokemon Center 1F | (5, 4) | up | After healing (with "Save after healing" on) | SKIP_IF_COLLECTED: CollectKindleRoad? |
+| **89** | One Island Pokemon Center 1F | (5, 4) | up | After a save | SKIP_IF_COLLECTED: CollectKindleRoad_Visit2? |
+| **103** | One Island Pokemon Center 1F | (5, 4) | up | After a save | SKIP_IF_COLLECTED: CollectTreasureBeach? |
+| **117** | One Island Pokemon Center 1F | (5, 4) | up | After a save | SKIP_IF_COLLECTED: CollectTreasureBeach_Visit2? |
+| **131** | One Island Pokemon Center 1F | (5, 4) | up | After a save | SKIP_IF_COLLECTED: CollectRubyPath? |
+| **166** | One Island Pokemon Center 1F | (5, 4) | up | After a save | SKIP_IF_COLLECTED: CollectRubyPath_Visit2? |
+| **201** | One Island Pokemon Center 1F | (5, 4) | up | After a save | WALK: OneIsland_ToHarbor |
+| **214** | Two Island Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | SKIP_IF_COLLECTED: CollectCapeBrink? |
+| **222** | Two Island Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectCapeBrink_Visit2? |
+| **230** | Two Island Pokemon Center 1F | (7, 4) | up | After a save | WALK: TwoIsland_ToHarbor |
+| **243** | Three Island Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | SKIP_IF_COLLECTED: CollectBondBridge? |
+| **251** | Three Island Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectBondBridge_Visit2? |
+| **259** | Three Island Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectBerryForest? |
+| **278** | Three Island Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectBerryForest_Visit2? |
+| **297** | Three Island Pokemon Center 1F | (7, 4) | up | After a save | WALK: ThreeIsland_ToHarbor |
+| **310** | Four Island Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | SKIP_IF_COLLECTED: CollectIcefallCave? |
+| **334** | Four Island Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectIcefallCave_Visit2? |
+| **358** | Four Island Pokemon Center 1F | (7, 4) | up | After a save | WALK: FourIsland_ToHarbor |
+| **372** | Five Island Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | SKIP_IF_COLLECTED: CollectFiveIsleMeadow? |
+| **380** | Five Island Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectFiveIsleMeadow_Visit2? |
+| **388** | Five Island Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectLostCave? |
+| **426** | Five Island Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectLostCave_Visit2? |
+| **464** | Five Island Pokemon Center 1F | (7, 4) | up | After a save | WALK: FiveIsland_ToHarbor |
+| **479** | Six Island Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | SKIP_IF_COLLECTED: CollectRuinValley? |
+| **499** | Six Island Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectRuinValley_Visit2? |
+| **519** | Six Island Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectPatternBush? |
+| **535** | Six Island Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectPatternBush_Visit2? |
+| **551** | Six Island Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectWaterPath? |
+| **559** | Six Island Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectWaterPath_Visit2? |
+| **567** | Six Island Pokemon Center 1F | (7, 4) | up | After a save | WALK: SixIsland_ToHarbor |
+| **582** | Seven Island Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | SKIP_IF_COLLECTED: CollectCanyonEntrance? |
+| **590** | Seven Island Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectCanyonEntrance_Visit2? |
+| **598** | Seven Island Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectSevaultCanyon? |
+| **606** | Seven Island Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectSevaultCanyon_Visit2? |
+| **614** | Seven Island Pokemon Center 1F | (7, 4) | up | After a save | WALK: SevenIsland_ToHarbor |
+| **628** | Vermilion City Pokemon Center 1F | (7, 4) | up | After a save | WALK: C20_11_VERMILION_SEVII_Out |
 
 **Step 1:** Cinnabar Island (14, 12), facing down
 
 ![C20_11_VERMILION_SEVII step 1](images/CinnabarIsland_14_12_down.png)
 
-**Step 6, 14, 22, 30, 42, 54, 62, 70, 622:** Vermilion City Pokemon Center 1F (7, 4), facing up
+**Step 6, 14, 22, 34, 46, 54, 62, 628:** Vermilion City Pokemon Center 1F (7, 4), facing up
 
-![C20_11_VERMILION_SEVII step 6, 14, 22, 30, 42, 54, 62, 70, 622](images/VermilionCity_PokemonCenter_1F_7_4_up.png)
+![C20_11_VERMILION_SEVII step 6, 14, 22, 34, 46, 54, 62, 628](images/VermilionCity_PokemonCenter_1F_7_4_up.png)
 
-**Step 83, 97, 111, 125, 139, 174, 209:** One Island Pokemon Center 1F (5, 4), facing up
+**Step 75, 89, 103, 117, 131, 166, 201:** One Island Pokemon Center 1F (5, 4), facing up
 
-![C20_11_VERMILION_SEVII step 83, 97, 111, 125, 139, 174, 209](images/OneIsland_PokemonCenter_1F_5_4_up.png)
+![C20_11_VERMILION_SEVII step 75, 89, 103, 117, 131, 166, 201](images/OneIsland_PokemonCenter_1F_5_4_up.png)
 
-**Step 222, 230, 238:** Two Island Pokemon Center 1F (7, 4), facing up
+**Step 214, 222, 230:** Two Island Pokemon Center 1F (7, 4), facing up
 
-![C20_11_VERMILION_SEVII step 222, 230, 238](images/TwoIsland_PokemonCenter_1F_7_4_up.png)
+![C20_11_VERMILION_SEVII step 214, 222, 230](images/TwoIsland_PokemonCenter_1F_7_4_up.png)
 
-**Step 251, 259, 267, 286, 305:** Three Island Pokemon Center 1F (7, 4), facing up
+**Step 243, 251, 259, 278, 297:** Three Island Pokemon Center 1F (7, 4), facing up
 
-![C20_11_VERMILION_SEVII step 251, 259, 267, 286, 305](images/ThreeIsland_PokemonCenter_1F_7_4_up.png)
+![C20_11_VERMILION_SEVII step 243, 251, 259, 278, 297](images/ThreeIsland_PokemonCenter_1F_7_4_up.png)
 
-**Step 318, 342, 366:** Four Island Pokemon Center 1F (7, 4), facing up
+**Step 310, 334, 358:** Four Island Pokemon Center 1F (7, 4), facing up
 
-![C20_11_VERMILION_SEVII step 318, 342, 366](images/FourIsland_PokemonCenter_1F_7_4_up.png)
+![C20_11_VERMILION_SEVII step 310, 334, 358](images/FourIsland_PokemonCenter_1F_7_4_up.png)
 
-**Step 380, 388, 396, 427, 458:** Five Island Pokemon Center 1F (7, 4), facing up
+**Step 372, 380, 388, 426, 464:** Five Island Pokemon Center 1F (7, 4), facing up
 
-![C20_11_VERMILION_SEVII step 380, 388, 396, 427, 458](images/FiveIsland_PokemonCenter_1F_7_4_up.png)
+![C20_11_VERMILION_SEVII step 372, 380, 388, 426, 464](images/FiveIsland_PokemonCenter_1F_7_4_up.png)
 
-**Step 473, 493, 513, 529, 545, 553, 561:** Six Island Pokemon Center 1F (7, 4), facing up
+**Step 479, 499, 519, 535, 551, 559, 567:** Six Island Pokemon Center 1F (7, 4), facing up
 
-![C20_11_VERMILION_SEVII step 473, 493, 513, 529, 545, 553, 561](images/SixIsland_PokemonCenter_1F_7_4_up.png)
+![C20_11_VERMILION_SEVII step 479, 499, 519, 535, 551, 559, 567](images/SixIsland_PokemonCenter_1F_7_4_up.png)
 
-**Step 576, 584, 592, 600, 608:** Seven Island Pokemon Center 1F (7, 4), facing up
+**Step 582, 590, 598, 606, 614:** Seven Island Pokemon Center 1F (7, 4), facing up
 
-![C20_11_VERMILION_SEVII step 576, 584, 592, 600, 608](images/SevenIsland_PokemonCenter_1F_7_4_up.png)
+![C20_11_VERMILION_SEVII step 582, 590, 598, 606, 614](images/SevenIsland_PokemonCenter_1F_7_4_up.png)
+
+## C20_12_GOOD_ROD
+
+*POKeDEX collection: the GOOD ROD (Fuchsia City)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Vermilion City | (15, 7) | down | Start of the segment. *No save here*: the segment before goes on into this one | SKIP_IF_COLLECTED: Anything to fish for with the GOOD ROD? |
+
+**Step 1:** Vermilion City (15, 7), facing down
+
+![C20_12_GOOD_ROD step 1](images/VermilionCity_15_7_down.png)
+
+## C20_13_SUPER_ROD
+
+*POKeDEX collection: the SUPER ROD (Route 12)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Fuchsia City | (39, 28) | up | Start of the segment (the segment before saves here) | SKIP_IF_COLLECTED: Anything to fish for with the SUPER ROD? |
+
+**Step 1:** Fuchsia City (39, 28), facing up
+
+![C20_13_SUPER_ROD step 1](images/FuchsiaCity_39_28_up.png)
+
+## C20_14_FISH_VIRIDIAN
+
+*POKeDEX collection: fishing in Viridian City*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Route 12 | (12, 87) | down | Start of the segment (the segment before saves here) | SKIP_IF_COLLECTED: Anything to catch here? |
+| **6** | Viridian City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | SKIP_IF_COLLECTED: FishViridian? |
+| **14** | Viridian City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: FishViridian_Visit2? |
+| **22** | Viridian City Pokemon Center 1F | (7, 4) | up | After a save | WALK: C20_14_FISH_VIRIDIAN_Out |
+
+**Step 1:** Route 12 (12, 87), facing down
+
+![C20_14_FISH_VIRIDIAN step 1](images/Route12_12_87_down.png)
+
+**Step 6, 14, 22:** Viridian City Pokemon Center 1F (7, 4), facing up
+
+![C20_14_FISH_VIRIDIAN step 6, 14, 22](images/ViridianCity_PokemonCenter_1F_7_4_up.png)
+
+## C20_15_FISH_VERMILION
+
+*POKeDEX collection: fishing in Vermilion City*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Viridian City | (26, 27) | down | Start of the segment. *No save here*: the segment before goes on into this one | SKIP_IF_COLLECTED: Anything to catch here? |
+| **6** | Vermilion City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | SKIP_IF_COLLECTED: FishVermilionGoodRod? |
+| **14** | Vermilion City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: FishVermilionGoodRod_Visit2? |
+| **22** | Vermilion City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: FishVermilion? |
+| **30** | Vermilion City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: FishVermilion_Visit2? |
+| **38** | Vermilion City Pokemon Center 1F | (7, 4) | up | After a save | WALK: C20_15_FISH_VERMILION_Out |
+
+**Step 1:** Viridian City (26, 27), facing down
+
+![C20_15_FISH_VERMILION step 1](images/ViridianCity_26_27_down.png)
+
+**Step 6, 14, 22, 30, 38:** Vermilion City Pokemon Center 1F (7, 4), facing up
+
+![C20_15_FISH_VERMILION step 6, 14, 22, 30, 38](images/VermilionCity_PokemonCenter_1F_7_4_up.png)
+
+## C20_16_FISH_FUCHSIA
+
+*POKeDEX collection: fishing in Fuchsia City*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Vermilion City | (15, 7) | down | Start of the segment. *No save here*: the segment before goes on into this one | SKIP_IF_COLLECTED: Anything to catch here? |
+| **6** | Fuchsia City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | SKIP_IF_COLLECTED: FishFuchsia? |
+| **18** | Fuchsia City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: FishFuchsia_Visit2? |
+| **30** | Fuchsia City Pokemon Center 1F | (7, 4) | up | After a save | WALK: C20_16_FISH_FUCHSIA_Out |
+
+**Step 1:** Vermilion City (15, 7), facing down
+
+![C20_16_FISH_FUCHSIA step 1](images/VermilionCity_15_7_down.png)
+
+**Step 6, 18, 30:** Fuchsia City Pokemon Center 1F (7, 4), facing up
+
+![C20_16_FISH_FUCHSIA step 6, 18, 30](images/FuchsiaCity_PokemonCenter_1F_7_4_up.png)
+
+## C20_16B_SAFARI_FISH
+
+*POKeDEX collection: Super Rod fishing in the Safari Zone (DRATINI)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Fuchsia City | (25, 32) | down | Start of the segment. *No save here*: the segment before goes on into this one | SKIP_IF_COLLECTED: Anything to catch here? |
+| **6** | Fuchsia City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | SKIP_IF_COLLECTED: FishSafariCenter? |
+| **26** | Fuchsia City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: FishSafariCenter_Visit2? |
+| **46** | Fuchsia City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: FishSafariCenter_Visit3? |
+| **66** | Fuchsia City Pokemon Center 1F | (7, 4) | up | After a save | WALK: C20_16B_SAFARI_FISH_Out |
+
+**Step 1:** Fuchsia City (25, 32), facing down
+
+![C20_16B_SAFARI_FISH step 1](images/FuchsiaCity_25_32_down.png)
+
+**Step 6, 26, 46, 66:** Fuchsia City Pokemon Center 1F (7, 4), facing up
+
+![C20_16B_SAFARI_FISH step 6, 26, 46, 66](images/FuchsiaCity_PokemonCenter_1F_7_4_up.png)
+
+## C20_17_FIVE_ISLAND_WATER
+
+*POKeDEX collection: fishing and surfing on Five Island*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Fuchsia City | (25, 32) | down | Start of the segment. *No save here*: the segment before goes on into this one | SKIP_IF_COLLECTED: Anything to catch here? |
+| **6** | Vermilion City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | SKIP_IF_COLLECTED: Five Island's water? |
+| **25** | Five Island Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: FishFiveIsleMeadow? |
+| **33** | Five Island Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: FishFiveIsleMeadow_Visit2? |
+| **41** | Five Island Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: FishFiveIsland? |
+| **49** | Five Island Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: FishFiveIsland_Visit2? |
+| **57** | Five Island Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: SurfFiveIsland? |
+| **72** | Five Island Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: SurfFiveIsland_Visit2? |
+| **87** | Five Island Pokemon Center 1F | (7, 4) | up | After a save | WALK: FerryToVermilion |
+| **100** | Vermilion City Pokemon Center 1F | (7, 4) | up | After a save | WALK: C20_17_FIVE_ISLAND_WATER_Out |
+
+**Step 1:** Fuchsia City (25, 32), facing down
+
+![C20_17_FIVE_ISLAND_WATER step 1](images/FuchsiaCity_25_32_down.png)
+
+**Step 6, 100:** Vermilion City Pokemon Center 1F (7, 4), facing up
+
+![C20_17_FIVE_ISLAND_WATER step 6, 100](images/VermilionCity_PokemonCenter_1F_7_4_up.png)
+
+**Step 25, 33, 41, 49, 57, 72, 87:** Five Island Pokemon Center 1F (7, 4), facing up
+
+![C20_17_FIVE_ISLAND_WATER step 25, 33, 41, 49, 57, 72, 87](images/FiveIsland_PokemonCenter_1F_7_4_up.png)
+
+## C20_18_CAVE_ROCKS
+
+*POKeDEX collection: Rock Smash in Cerulean Cave*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Vermilion City | (15, 7) | down | Start of the segment. *No save here*: the segment before goes on into this one | SKIP_IF_COLLECTED: Anything to catch here? |
+| **6** | Cerulean City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | SKIP_IF_COLLECTED: SmashCeruleanCave? |
+| **52** | Cerulean City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: SmashCeruleanCave_Visit2? |
+| **98** | Cerulean City Pokemon Center 1F | (7, 4) | up | After a save | WALK: C20_18_CAVE_ROCKS_Out |
+
+**Step 1:** Vermilion City (15, 7), facing down
+
+![C20_18_CAVE_ROCKS step 1](images/VermilionCity_15_7_down.png)
+
+**Step 6, 52, 98:** Cerulean City Pokemon Center 1F (7, 4), facing up
+
+![C20_18_CAVE_ROCKS step 6, 52, 98](images/CeruleanCity_PokemonCenter_1F_7_4_up.png)
+
+## C20_19_DOJO
+
+*POKeDEX collection: HITMONLEE from the Fighting Dojo in Saffron City*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Cerulean City | (22, 20) | down | Start of the segment. *No save here*: the segment before goes on into this one | SKIP_IF_OWNED: HITMONLEE in the table? |
+| **7** | Saffron City Pokemon Center 1F | (7, 4) | up | After a save | WALK: BlackBeltHideki |
+
+**Step 1:** Cerulean City (22, 20), facing down
+
+![C20_19_DOJO step 1](images/CeruleanCity_22_20_down.png)
+
+**Step 7:** Saffron City Pokemon Center 1F (7, 4), facing up
+
+![C20_19_DOJO step 7](images/SaffronCity_PokemonCenter_1F_7_4_up.png)
+
+## C20_20_SNORLAX
+
+*POKeDEX collection: SNORLAX on Route 16*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Saffron City | (40, 13) | down | Start of the segment (the segment before saves here) | SKIP_IF_OWNED: SNORLAX in the table? |
+| **7** | Celadon City Pokemon Center 1F | (7, 4) | up | After a save | WALK: ToSnorlax |
+| **10** | Route 16 | (32, 13) | left | After a save | WALK: Snorlax |
+
+**Step 1:** Saffron City (40, 13), facing down
+
+![C20_20_SNORLAX step 1](images/SaffronCity_40_13_down.png)
+
+**Step 7:** Celadon City Pokemon Center 1F (7, 4), facing up
+
+![C20_20_SNORLAX step 7](images/CeladonCity_PokemonCenter_1F_7_4_up.png)
+
+**Step 10:** Route 16 (32, 13), facing left
+
+![C20_20_SNORLAX step 10](images/Route16_32_13_left.png)
+
+## C20_21_KABUTO
+
+*POKeDEX collection: KABUTO from the DOME FOSSIL (Cinnabar Lab)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Route 16 | (32, 13) | left | Start of the segment (the segment before saves here) | SKIP_IF_OWNED: KABUTO in the table? |
+
+**Step 1:** Route 16 (32, 13), facing left
+
+![C20_21_KABUTO step 1](images/Route16_32_13_left.png)
+
+## C20_22_AERODACTYL
+
+*POKeDEX collection: AERODACTYL from the OLD AMBER (Pewter Museum, Cinnabar Lab)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Cinnabar Island | (8, 10) | down | Start of the segment (the segment before saves here) | SKIP_IF_OWNED: AERODACTYL in the table? |
+| **11** | Pewter City | (25, 5) | down | After a save | FLY: C20_22_AERODACTYL_FlyToCinnabar_Fly |
+
+**Step 1:** Cinnabar Island (8, 10), facing down
+
+![C20_22_AERODACTYL step 1](images/CinnabarIsland_8_10_down.png)
+
+**Step 11:** Pewter City (25, 5), facing down
+
+![C20_22_AERODACTYL step 11](images/PewterCity_25_5_down.png)
+
+## C20_23_THREE_ISLE_PORT
+
+*POKeDEX collection: Three Isle Port (behind the Dunsparce Tunnel)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Cinnabar Island | (8, 10) | down | Start of the segment (the segment before saves here) | SKIP_IF_COLLECTED: Anything to catch here? |
+| **6** | Vermilion City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | SKIP_IF_COLLECTED: Three Isle Port? |
+| **24** | Three Island Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectThreeIslePort? |
+| **36** | Three Island Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectThreeIslePort_Visit2? |
+| **48** | Three Island Pokemon Center 1F | (7, 4) | up | After a save | WALK: FerryToVermilion |
+| **61** | Vermilion City Pokemon Center 1F | (7, 4) | up | After a save | WALK: C20_23_THREE_ISLE_PORT_Out |
+
+**Step 1:** Cinnabar Island (8, 10), facing down
+
+![C20_23_THREE_ISLE_PORT step 1](images/CinnabarIsland_8_10_down.png)
+
+**Step 6, 61:** Vermilion City Pokemon Center 1F (7, 4), facing up
+
+![C20_23_THREE_ISLE_PORT step 6, 61](images/VermilionCity_PokemonCenter_1F_7_4_up.png)
+
+**Step 24, 36, 48:** Three Island Pokemon Center 1F (7, 4), facing up
+
+![C20_23_THREE_ISLE_PORT step 24, 36, 48](images/ThreeIsland_PokemonCenter_1F_7_4_up.png)
+
+## C20_24_PC_BOXES
+
+*POKeDEX collection: the PC's boxes are read (Viridian City)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Vermilion City | (15, 7) | down | Start of the segment. *No save here*: the segment before goes on into this one | SKIP_IF_BOXES: The PC's boxes read? |
+
+**Step 1:** Vermilion City (15, 7), facing down
+
+![C20_24_PC_BOXES step 1](images/VermilionCity_15_7_down.png)
+
+## C20_25_STONES
+
+*POKeDEX collection: evolution stones (the Celadon Department Store, the PC in Viridian City)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Viridian City | (26, 27) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_STONES: Anything to evolve with a stone? |
+| **7** | Vermilion City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | WALK: ToTheSeagallop |
+| **24** | Five Island Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | WALK: GillianStones_ToShore |
+| **43** | Five Island Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | WALK: FerryToVermilion |
+| **56** | Vermilion City Pokemon Center 1F | (7, 4) | up | After a save | WALK: C20_25_STONES_OutVermilion |
+
+**Step 1:** Viridian City (26, 27), facing down
+
+![C20_25_STONES step 1](images/ViridianCity_26_27_down.png)
+
+**Step 7, 56:** Vermilion City Pokemon Center 1F (7, 4), facing up
+
+![C20_25_STONES step 7, 56](images/VermilionCity_PokemonCenter_1F_7_4_up.png)
+
+**Step 24, 43:** Five Island Pokemon Center 1F (7, 4), facing up
+
+![C20_25_STONES step 24, 43](images/FiveIsland_PokemonCenter_1F_7_4_up.png)
+
+## C20_26_TRADE_FARFETCHD
+
+*POKeDEX collection: the game's trades: Farfetch'd for a Spearow (Vermilion City)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Viridian City | (26, 27) | down | Start of the segment (the segment before saves here) | SKIP_IF_OWNED: FARFETCH-D in the table? |
+
+**Step 1:** Viridian City (26, 27), facing down
+
+![C20_26_TRADE_FARFETCHD step 1](images/ViridianCity_26_27_down.png)
+
+## C20_27_TRADE_JYNX
+
+*POKeDEX collection: the game's trades: Jynx for a Poliwhirl (Cerulean City)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Vermilion City | (15, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_OWNED: JYNX in the table? |
+
+**Step 1:** Vermilion City (15, 7), facing down
+
+![C20_27_TRADE_JYNX step 1](images/VermilionCity_15_7_down.png)
+
+## C20_28_TRADE_MR_MIME
+
+*POKeDEX collection: the game's trades: Mr. Mime for an Abra (the house on Route 2)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Cerulean City | (22, 20) | down | Start of the segment (the segment before saves here) | SKIP_IF_OWNED: MR-MIME in the table? |
+
+**Step 1:** Cerulean City (22, 20), facing down
+
+![C20_28_TRADE_MR_MIME step 1](images/CeruleanCity_22_20_down.png)
+
+## C20_29_TRADE_LICKITUNG
+
+*POKeDEX collection: the game's trades: Lickitung for a Golduck (the gate of Route 18)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Pewter City | (17, 26) | down | Start of the segment (the segment before saves here) | SKIP_IF_OWNED: LICKITUNG in the table? |
+
+**Step 1:** Pewter City (17, 26), facing down
+
+![C20_29_TRADE_LICKITUNG step 1](images/PewterCity_17_26_down.png)
+
+## C20_30_MOON_STONE_MANSION
+
+*POKeDEX collection: a Moon Stone of the Pokemon Mansion, then evolving with it*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Fuchsia City | (25, 32) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_STONES: A stone to fetch? |
+
+**Step 1:** Fuchsia City (25, 32), facing down
+
+![C20_30_MOON_STONE_MANSION step 1](images/FuchsiaCity_25_32_down.png)
+
+## C20_32_MOON_STONE_MT_MOON_1F
+
+*POKeDEX collection: a Moon Stone of Mt. Moon 1F, then evolving with it*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Viridian City | (26, 27) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_STONES: A stone to fetch? |
+
+**Step 1:** Viridian City (26, 27), facing down
+
+![C20_32_MOON_STONE_MT_MOON_1F step 1](images/ViridianCity_26_27_down.png)
+
+## C20_33_MOON_STONE_MT_MOON_B2F
+
+*POKeDEX collection: a Moon Stone of Mt. Moon B2F (by Surf), then evolving with it*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Viridian City | (26, 27) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_STONES: A stone to fetch? |
+
+**Step 1:** Viridian City (26, 27), facing down
+
+![C20_33_MOON_STONE_MT_MOON_B2F step 1](images/ViridianCity_26_27_down.png)
+
+## C20_34_SUN_STONE_RUIN_VALLEY
+
+*POKeDEX collection: the Sun Stone of Ruin Valley (Six Island), then evolving with it*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Viridian City | (26, 27) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_STONES: A stone to fetch? |
+| **6** | Vermilion City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | WALK: ToTheSeagallop |
+| **24** | Six Island Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | WALK: ToSunStoneBoulders |
+| **53** | Six Island Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | WALK: FerryToVermilion |
+
+**Step 1:** Viridian City (26, 27), facing down
+
+![C20_34_SUN_STONE_RUIN_VALLEY step 1](images/ViridianCity_26_27_down.png)
+
+**Step 6:** Vermilion City Pokemon Center 1F (7, 4), facing up
+
+![C20_34_SUN_STONE_RUIN_VALLEY step 6](images/VermilionCity_PokemonCenter_1F_7_4_up.png)
+
+**Step 24, 53:** Six Island Pokemon Center 1F (7, 4), facing up
+
+![C20_34_SUN_STONE_RUIN_VALLEY step 24, 53](images/SixIsland_PokemonCenter_1F_7_4_up.png)
+
+## C20_EXP_01_ELITE_FOUR
+
+*POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Viridian City | (26, 27) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level with a lot of experience to go? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: BuyRevives |
+| **13** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After a save | TEAM: Team play |
+| **14** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After putting the party back in order | WALK: ToLorelei |
+| **22** | Pokemon League Loreleis Room | (6, 6) | up | After a save | WALK: ToBruno |
+| **30** | Pokemon League Brunos Room | (6, 6) | up | After a save | WALK: ToAgatha |
+| **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
+| **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
+| **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_01_ELITE_FOUR_FlyBack_Fly |
+
+**Step 1:** Viridian City (26, 27), facing down
+
+![C20_EXP_01_ELITE_FOUR step 1](images/ViridianCity_26_27_down.png)
+
+**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_EXP_01_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+**Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
+
+![C20_EXP_01_ELITE_FOUR step 13, 14](images/IndigoPlateau_PokemonCenter_1F_0_9_up.png)
+
+**Step 22:** Pokemon League Loreleis Room (6, 6), facing up
+
+![C20_EXP_01_ELITE_FOUR step 22](images/PokemonLeague_LoreleisRoom_6_6_up.png)
+
+**Step 30:** Pokemon League Brunos Room (6, 6), facing up
+
+![C20_EXP_01_ELITE_FOUR step 30](images/PokemonLeague_BrunosRoom_6_6_up.png)
+
+**Step 38:** Pokemon League Agathas Room (6, 6), facing up
+
+![C20_EXP_01_ELITE_FOUR step 38](images/PokemonLeague_AgathasRoom_6_6_up.png)
+
+**Step 46:** Pokemon League Lances Room (6, 9), facing up
+
+![C20_EXP_01_ELITE_FOUR step 46](images/PokemonLeague_LancesRoom_6_9_up.png)
+
+**Step 52:** Pallet Town (6, 8), facing down
+
+![C20_EXP_01_ELITE_FOUR step 52](images/PalletTown_6_8_down.png)
+
+## C20_EXP_02_ELITE_FOUR
+
+*POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level with a lot of experience to go? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: BuyRevives |
+| **13** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After a save | TEAM: Team play |
+| **14** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After putting the party back in order | WALK: ToLorelei |
+| **22** | Pokemon League Loreleis Room | (6, 6) | up | After a save | WALK: ToBruno |
+| **30** | Pokemon League Brunos Room | (6, 6) | up | After a save | WALK: ToAgatha |
+| **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
+| **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
+| **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_02_ELITE_FOUR_FlyBack_Fly |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_EXP_02_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_EXP_02_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+**Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
+
+![C20_EXP_02_ELITE_FOUR step 13, 14](images/IndigoPlateau_PokemonCenter_1F_0_9_up.png)
+
+**Step 22:** Pokemon League Loreleis Room (6, 6), facing up
+
+![C20_EXP_02_ELITE_FOUR step 22](images/PokemonLeague_LoreleisRoom_6_6_up.png)
+
+**Step 30:** Pokemon League Brunos Room (6, 6), facing up
+
+![C20_EXP_02_ELITE_FOUR step 30](images/PokemonLeague_BrunosRoom_6_6_up.png)
+
+**Step 38:** Pokemon League Agathas Room (6, 6), facing up
+
+![C20_EXP_02_ELITE_FOUR step 38](images/PokemonLeague_AgathasRoom_6_6_up.png)
+
+**Step 46:** Pokemon League Lances Room (6, 9), facing up
+
+![C20_EXP_02_ELITE_FOUR step 46](images/PokemonLeague_LancesRoom_6_9_up.png)
+
+**Step 52:** Pallet Town (6, 8), facing down
+
+![C20_EXP_02_ELITE_FOUR step 52](images/PalletTown_6_8_down.png)
+
+## C20_EXP_03_ELITE_FOUR
+
+*POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level with a lot of experience to go? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: BuyRevives |
+| **13** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After a save | TEAM: Team play |
+| **14** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After putting the party back in order | WALK: ToLorelei |
+| **22** | Pokemon League Loreleis Room | (6, 6) | up | After a save | WALK: ToBruno |
+| **30** | Pokemon League Brunos Room | (6, 6) | up | After a save | WALK: ToAgatha |
+| **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
+| **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
+| **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_03_ELITE_FOUR_FlyBack_Fly |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_EXP_03_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_EXP_03_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+**Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
+
+![C20_EXP_03_ELITE_FOUR step 13, 14](images/IndigoPlateau_PokemonCenter_1F_0_9_up.png)
+
+**Step 22:** Pokemon League Loreleis Room (6, 6), facing up
+
+![C20_EXP_03_ELITE_FOUR step 22](images/PokemonLeague_LoreleisRoom_6_6_up.png)
+
+**Step 30:** Pokemon League Brunos Room (6, 6), facing up
+
+![C20_EXP_03_ELITE_FOUR step 30](images/PokemonLeague_BrunosRoom_6_6_up.png)
+
+**Step 38:** Pokemon League Agathas Room (6, 6), facing up
+
+![C20_EXP_03_ELITE_FOUR step 38](images/PokemonLeague_AgathasRoom_6_6_up.png)
+
+**Step 46:** Pokemon League Lances Room (6, 9), facing up
+
+![C20_EXP_03_ELITE_FOUR step 46](images/PokemonLeague_LancesRoom_6_9_up.png)
+
+**Step 52:** Pallet Town (6, 8), facing down
+
+![C20_EXP_03_ELITE_FOUR step 52](images/PalletTown_6_8_down.png)
+
+## C20_EXP_04_ELITE_FOUR
+
+*POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level with a lot of experience to go? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: BuyRevives |
+| **13** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After a save | TEAM: Team play |
+| **14** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After putting the party back in order | WALK: ToLorelei |
+| **22** | Pokemon League Loreleis Room | (6, 6) | up | After a save | WALK: ToBruno |
+| **30** | Pokemon League Brunos Room | (6, 6) | up | After a save | WALK: ToAgatha |
+| **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
+| **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
+| **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_04_ELITE_FOUR_FlyBack_Fly |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_EXP_04_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_EXP_04_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+**Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
+
+![C20_EXP_04_ELITE_FOUR step 13, 14](images/IndigoPlateau_PokemonCenter_1F_0_9_up.png)
+
+**Step 22:** Pokemon League Loreleis Room (6, 6), facing up
+
+![C20_EXP_04_ELITE_FOUR step 22](images/PokemonLeague_LoreleisRoom_6_6_up.png)
+
+**Step 30:** Pokemon League Brunos Room (6, 6), facing up
+
+![C20_EXP_04_ELITE_FOUR step 30](images/PokemonLeague_BrunosRoom_6_6_up.png)
+
+**Step 38:** Pokemon League Agathas Room (6, 6), facing up
+
+![C20_EXP_04_ELITE_FOUR step 38](images/PokemonLeague_AgathasRoom_6_6_up.png)
+
+**Step 46:** Pokemon League Lances Room (6, 9), facing up
+
+![C20_EXP_04_ELITE_FOUR step 46](images/PokemonLeague_LancesRoom_6_9_up.png)
+
+**Step 52:** Pallet Town (6, 8), facing down
+
+![C20_EXP_04_ELITE_FOUR step 52](images/PalletTown_6_8_down.png)
+
+## C20_EXP_05_ELITE_FOUR
+
+*POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level with a lot of experience to go? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: BuyRevives |
+| **13** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After a save | TEAM: Team play |
+| **14** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After putting the party back in order | WALK: ToLorelei |
+| **22** | Pokemon League Loreleis Room | (6, 6) | up | After a save | WALK: ToBruno |
+| **30** | Pokemon League Brunos Room | (6, 6) | up | After a save | WALK: ToAgatha |
+| **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
+| **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
+| **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_05_ELITE_FOUR_FlyBack_Fly |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_EXP_05_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_EXP_05_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+**Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
+
+![C20_EXP_05_ELITE_FOUR step 13, 14](images/IndigoPlateau_PokemonCenter_1F_0_9_up.png)
+
+**Step 22:** Pokemon League Loreleis Room (6, 6), facing up
+
+![C20_EXP_05_ELITE_FOUR step 22](images/PokemonLeague_LoreleisRoom_6_6_up.png)
+
+**Step 30:** Pokemon League Brunos Room (6, 6), facing up
+
+![C20_EXP_05_ELITE_FOUR step 30](images/PokemonLeague_BrunosRoom_6_6_up.png)
+
+**Step 38:** Pokemon League Agathas Room (6, 6), facing up
+
+![C20_EXP_05_ELITE_FOUR step 38](images/PokemonLeague_AgathasRoom_6_6_up.png)
+
+**Step 46:** Pokemon League Lances Room (6, 9), facing up
+
+![C20_EXP_05_ELITE_FOUR step 46](images/PokemonLeague_LancesRoom_6_9_up.png)
+
+**Step 52:** Pallet Town (6, 8), facing down
+
+![C20_EXP_05_ELITE_FOUR step 52](images/PalletTown_6_8_down.png)
+
+## C20_EXP_06_ELITE_FOUR
+
+*POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level with a lot of experience to go? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: BuyRevives |
+| **13** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After a save | TEAM: Team play |
+| **14** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After putting the party back in order | WALK: ToLorelei |
+| **22** | Pokemon League Loreleis Room | (6, 6) | up | After a save | WALK: ToBruno |
+| **30** | Pokemon League Brunos Room | (6, 6) | up | After a save | WALK: ToAgatha |
+| **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
+| **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
+| **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_06_ELITE_FOUR_FlyBack_Fly |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_EXP_06_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_EXP_06_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+**Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
+
+![C20_EXP_06_ELITE_FOUR step 13, 14](images/IndigoPlateau_PokemonCenter_1F_0_9_up.png)
+
+**Step 22:** Pokemon League Loreleis Room (6, 6), facing up
+
+![C20_EXP_06_ELITE_FOUR step 22](images/PokemonLeague_LoreleisRoom_6_6_up.png)
+
+**Step 30:** Pokemon League Brunos Room (6, 6), facing up
+
+![C20_EXP_06_ELITE_FOUR step 30](images/PokemonLeague_BrunosRoom_6_6_up.png)
+
+**Step 38:** Pokemon League Agathas Room (6, 6), facing up
+
+![C20_EXP_06_ELITE_FOUR step 38](images/PokemonLeague_AgathasRoom_6_6_up.png)
+
+**Step 46:** Pokemon League Lances Room (6, 9), facing up
+
+![C20_EXP_06_ELITE_FOUR step 46](images/PokemonLeague_LancesRoom_6_9_up.png)
+
+**Step 52:** Pallet Town (6, 8), facing down
+
+![C20_EXP_06_ELITE_FOUR step 52](images/PalletTown_6_8_down.png)
+
+## C20_EXP_07_ELITE_FOUR
+
+*POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level with a lot of experience to go? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: BuyRevives |
+| **13** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After a save | TEAM: Team play |
+| **14** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After putting the party back in order | WALK: ToLorelei |
+| **22** | Pokemon League Loreleis Room | (6, 6) | up | After a save | WALK: ToBruno |
+| **30** | Pokemon League Brunos Room | (6, 6) | up | After a save | WALK: ToAgatha |
+| **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
+| **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
+| **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_07_ELITE_FOUR_FlyBack_Fly |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_EXP_07_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_EXP_07_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+**Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
+
+![C20_EXP_07_ELITE_FOUR step 13, 14](images/IndigoPlateau_PokemonCenter_1F_0_9_up.png)
+
+**Step 22:** Pokemon League Loreleis Room (6, 6), facing up
+
+![C20_EXP_07_ELITE_FOUR step 22](images/PokemonLeague_LoreleisRoom_6_6_up.png)
+
+**Step 30:** Pokemon League Brunos Room (6, 6), facing up
+
+![C20_EXP_07_ELITE_FOUR step 30](images/PokemonLeague_BrunosRoom_6_6_up.png)
+
+**Step 38:** Pokemon League Agathas Room (6, 6), facing up
+
+![C20_EXP_07_ELITE_FOUR step 38](images/PokemonLeague_AgathasRoom_6_6_up.png)
+
+**Step 46:** Pokemon League Lances Room (6, 9), facing up
+
+![C20_EXP_07_ELITE_FOUR step 46](images/PokemonLeague_LancesRoom_6_9_up.png)
+
+**Step 52:** Pallet Town (6, 8), facing down
+
+![C20_EXP_07_ELITE_FOUR step 52](images/PalletTown_6_8_down.png)
+
+## C20_EXP_08_ELITE_FOUR
+
+*POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level with a lot of experience to go? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: BuyRevives |
+| **13** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After a save | TEAM: Team play |
+| **14** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After putting the party back in order | WALK: ToLorelei |
+| **22** | Pokemon League Loreleis Room | (6, 6) | up | After a save | WALK: ToBruno |
+| **30** | Pokemon League Brunos Room | (6, 6) | up | After a save | WALK: ToAgatha |
+| **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
+| **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
+| **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_08_ELITE_FOUR_FlyBack_Fly |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_EXP_08_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_EXP_08_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+**Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
+
+![C20_EXP_08_ELITE_FOUR step 13, 14](images/IndigoPlateau_PokemonCenter_1F_0_9_up.png)
+
+**Step 22:** Pokemon League Loreleis Room (6, 6), facing up
+
+![C20_EXP_08_ELITE_FOUR step 22](images/PokemonLeague_LoreleisRoom_6_6_up.png)
+
+**Step 30:** Pokemon League Brunos Room (6, 6), facing up
+
+![C20_EXP_08_ELITE_FOUR step 30](images/PokemonLeague_BrunosRoom_6_6_up.png)
+
+**Step 38:** Pokemon League Agathas Room (6, 6), facing up
+
+![C20_EXP_08_ELITE_FOUR step 38](images/PokemonLeague_AgathasRoom_6_6_up.png)
+
+**Step 46:** Pokemon League Lances Room (6, 9), facing up
+
+![C20_EXP_08_ELITE_FOUR step 46](images/PokemonLeague_LancesRoom_6_9_up.png)
+
+**Step 52:** Pallet Town (6, 8), facing down
+
+![C20_EXP_08_ELITE_FOUR step 52](images/PalletTown_6_8_down.png)
+
+## C20_EXP_09_ELITE_FOUR
+
+*POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level with a lot of experience to go? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: BuyRevives |
+| **13** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After a save | TEAM: Team play |
+| **14** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After putting the party back in order | WALK: ToLorelei |
+| **22** | Pokemon League Loreleis Room | (6, 6) | up | After a save | WALK: ToBruno |
+| **30** | Pokemon League Brunos Room | (6, 6) | up | After a save | WALK: ToAgatha |
+| **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
+| **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
+| **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_09_ELITE_FOUR_FlyBack_Fly |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_EXP_09_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_EXP_09_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+**Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
+
+![C20_EXP_09_ELITE_FOUR step 13, 14](images/IndigoPlateau_PokemonCenter_1F_0_9_up.png)
+
+**Step 22:** Pokemon League Loreleis Room (6, 6), facing up
+
+![C20_EXP_09_ELITE_FOUR step 22](images/PokemonLeague_LoreleisRoom_6_6_up.png)
+
+**Step 30:** Pokemon League Brunos Room (6, 6), facing up
+
+![C20_EXP_09_ELITE_FOUR step 30](images/PokemonLeague_BrunosRoom_6_6_up.png)
+
+**Step 38:** Pokemon League Agathas Room (6, 6), facing up
+
+![C20_EXP_09_ELITE_FOUR step 38](images/PokemonLeague_AgathasRoom_6_6_up.png)
+
+**Step 46:** Pokemon League Lances Room (6, 9), facing up
+
+![C20_EXP_09_ELITE_FOUR step 46](images/PokemonLeague_LancesRoom_6_9_up.png)
+
+**Step 52:** Pallet Town (6, 8), facing down
+
+![C20_EXP_09_ELITE_FOUR step 52](images/PalletTown_6_8_down.png)
+
+## C20_EXP_10_ELITE_FOUR
+
+*POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level with a lot of experience to go? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: BuyRevives |
+| **13** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After a save | TEAM: Team play |
+| **14** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After putting the party back in order | WALK: ToLorelei |
+| **22** | Pokemon League Loreleis Room | (6, 6) | up | After a save | WALK: ToBruno |
+| **30** | Pokemon League Brunos Room | (6, 6) | up | After a save | WALK: ToAgatha |
+| **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
+| **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
+| **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_10_ELITE_FOUR_FlyBack_Fly |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_EXP_10_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_EXP_10_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+**Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
+
+![C20_EXP_10_ELITE_FOUR step 13, 14](images/IndigoPlateau_PokemonCenter_1F_0_9_up.png)
+
+**Step 22:** Pokemon League Loreleis Room (6, 6), facing up
+
+![C20_EXP_10_ELITE_FOUR step 22](images/PokemonLeague_LoreleisRoom_6_6_up.png)
+
+**Step 30:** Pokemon League Brunos Room (6, 6), facing up
+
+![C20_EXP_10_ELITE_FOUR step 30](images/PokemonLeague_BrunosRoom_6_6_up.png)
+
+**Step 38:** Pokemon League Agathas Room (6, 6), facing up
+
+![C20_EXP_10_ELITE_FOUR step 38](images/PokemonLeague_AgathasRoom_6_6_up.png)
+
+**Step 46:** Pokemon League Lances Room (6, 9), facing up
+
+![C20_EXP_10_ELITE_FOUR step 46](images/PokemonLeague_LancesRoom_6_9_up.png)
+
+**Step 52:** Pallet Town (6, 8), facing down
+
+![C20_EXP_10_ELITE_FOUR step 52](images/PalletTown_6_8_down.png)
+
+## C20_35_LEVEL_01
+
+*POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | RAISE: C20_35_LEVEL_01_Raise |
+| **9** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | Training done: at the nurse | WALK: C20_35_LEVEL_01_BackToThePC |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_35_LEVEL_01 step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8, 9:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_35_LEVEL_01 step 8, 9](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+## C20_36_LEVEL_02
+
+*POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | RAISE: C20_36_LEVEL_02_Raise |
+| **9** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | Training done: at the nurse | WALK: C20_36_LEVEL_02_BackToThePC |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_36_LEVEL_02 step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8, 9:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_36_LEVEL_02 step 8, 9](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+## C20_37_LEVEL_03
+
+*POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | RAISE: C20_37_LEVEL_03_Raise |
+| **9** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | Training done: at the nurse | WALK: C20_37_LEVEL_03_BackToThePC |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_37_LEVEL_03 step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8, 9:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_37_LEVEL_03 step 8, 9](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+## C20_38_LEVEL_04
+
+*POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | RAISE: C20_38_LEVEL_04_Raise |
+| **9** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | Training done: at the nurse | WALK: C20_38_LEVEL_04_BackToThePC |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_38_LEVEL_04 step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8, 9:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_38_LEVEL_04 step 8, 9](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+## C20_39_LEVEL_05
+
+*POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | RAISE: C20_39_LEVEL_05_Raise |
+| **9** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | Training done: at the nurse | WALK: C20_39_LEVEL_05_BackToThePC |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_39_LEVEL_05 step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8, 9:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_39_LEVEL_05 step 8, 9](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+## C20_40_LEVEL_06
+
+*POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | RAISE: C20_40_LEVEL_06_Raise |
+| **9** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | Training done: at the nurse | WALK: C20_40_LEVEL_06_BackToThePC |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_40_LEVEL_06 step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8, 9:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_40_LEVEL_06 step 8, 9](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+## C20_41_LEVEL_07
+
+*POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | RAISE: C20_41_LEVEL_07_Raise |
+| **9** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | Training done: at the nurse | WALK: C20_41_LEVEL_07_BackToThePC |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_41_LEVEL_07 step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8, 9:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_41_LEVEL_07 step 8, 9](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+## C20_42_LEVEL_08
+
+*POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | RAISE: C20_42_LEVEL_08_Raise |
+| **9** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | Training done: at the nurse | WALK: C20_42_LEVEL_08_BackToThePC |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_42_LEVEL_08 step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8, 9:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_42_LEVEL_08 step 8, 9](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+## C20_43_LEVEL_09
+
+*POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | RAISE: C20_43_LEVEL_09_Raise |
+| **9** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | Training done: at the nurse | WALK: C20_43_LEVEL_09_BackToThePC |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_43_LEVEL_09 step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8, 9:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_43_LEVEL_09 step 8, 9](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+## C20_44_LEVEL_10
+
+*POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | RAISE: C20_44_LEVEL_10_Raise |
+| **9** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | Training done: at the nurse | WALK: C20_44_LEVEL_10_BackToThePC |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_44_LEVEL_10 step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8, 9:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_44_LEVEL_10 step 8, 9](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+## C20_45_LEVEL_11
+
+*POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | RAISE: C20_45_LEVEL_11_Raise |
+| **9** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | Training done: at the nurse | WALK: C20_45_LEVEL_11_BackToThePC |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_45_LEVEL_11 step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8, 9:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_45_LEVEL_11 step 8, 9](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+## C20_46_LEVEL_12
+
+*POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | RAISE: C20_46_LEVEL_12_Raise |
+| **9** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | Training done: at the nurse | WALK: C20_46_LEVEL_12_BackToThePC |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_46_LEVEL_12 step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8, 9:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_46_LEVEL_12 step 8, 9](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+## C20_47_LEVEL_13
+
+*POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | RAISE: C20_47_LEVEL_13_Raise |
+| **9** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | Training done: at the nurse | WALK: C20_47_LEVEL_13_BackToThePC |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_47_LEVEL_13 step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8, 9:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_47_LEVEL_13 step 8, 9](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+## C20_48_LEVEL_14
+
+*POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | RAISE: C20_48_LEVEL_14_Raise |
+| **9** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | Training done: at the nurse | WALK: C20_48_LEVEL_14_BackToThePC |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_48_LEVEL_14 step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8, 9:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_48_LEVEL_14 step 8, 9](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+## C20_49_LEVEL_15
+
+*POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | RAISE: C20_49_LEVEL_15_Raise |
+| **9** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | Training done: at the nurse | WALK: C20_49_LEVEL_15_BackToThePC |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_49_LEVEL_15 step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8, 9:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_49_LEVEL_15 step 8, 9](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+## C20_50_LEVEL_16
+
+*POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | RAISE: C20_50_LEVEL_16_Raise |
+| **9** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | Training done: at the nurse | WALK: C20_50_LEVEL_16_BackToThePC |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_50_LEVEL_16 step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8, 9:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_50_LEVEL_16 step 8, 9](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+## C20_51_LEVEL_17
+
+*POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | RAISE: C20_51_LEVEL_17_Raise |
+| **9** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | Training done: at the nurse | WALK: C20_51_LEVEL_17_BackToThePC |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_51_LEVEL_17 step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8, 9:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_51_LEVEL_17 step 8, 9](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+## C20_52_LEVEL_18
+
+*POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | RAISE: C20_52_LEVEL_18_Raise |
+| **9** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | Training done: at the nurse | WALK: C20_52_LEVEL_18_BackToThePC |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_52_LEVEL_18 step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8, 9:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_52_LEVEL_18 step 8, 9](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+## C20_53_LEVEL_19
+
+*POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | RAISE: C20_53_LEVEL_19_Raise |
+| **9** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | Training done: at the nurse | WALK: C20_53_LEVEL_19_BackToThePC |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_53_LEVEL_19 step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8, 9:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_53_LEVEL_19 step 8, 9](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+## C20_EXP_11_ELITE_FOUR
+
+*POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level with a lot of experience to go? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: BuyRevives |
+| **13** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After a save | TEAM: Team play |
+| **14** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After putting the party back in order | WALK: ToLorelei |
+| **22** | Pokemon League Loreleis Room | (6, 6) | up | After a save | WALK: ToBruno |
+| **30** | Pokemon League Brunos Room | (6, 6) | up | After a save | WALK: ToAgatha |
+| **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
+| **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
+| **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_11_ELITE_FOUR_FlyBack_Fly |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_EXP_11_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_EXP_11_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+**Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
+
+![C20_EXP_11_ELITE_FOUR step 13, 14](images/IndigoPlateau_PokemonCenter_1F_0_9_up.png)
+
+**Step 22:** Pokemon League Loreleis Room (6, 6), facing up
+
+![C20_EXP_11_ELITE_FOUR step 22](images/PokemonLeague_LoreleisRoom_6_6_up.png)
+
+**Step 30:** Pokemon League Brunos Room (6, 6), facing up
+
+![C20_EXP_11_ELITE_FOUR step 30](images/PokemonLeague_BrunosRoom_6_6_up.png)
+
+**Step 38:** Pokemon League Agathas Room (6, 6), facing up
+
+![C20_EXP_11_ELITE_FOUR step 38](images/PokemonLeague_AgathasRoom_6_6_up.png)
+
+**Step 46:** Pokemon League Lances Room (6, 9), facing up
+
+![C20_EXP_11_ELITE_FOUR step 46](images/PokemonLeague_LancesRoom_6_9_up.png)
+
+**Step 52:** Pallet Town (6, 8), facing down
+
+![C20_EXP_11_ELITE_FOUR step 52](images/PalletTown_6_8_down.png)
+
+## C20_EXP_12_ELITE_FOUR
+
+*POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level with a lot of experience to go? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: BuyRevives |
+| **13** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After a save | TEAM: Team play |
+| **14** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After putting the party back in order | WALK: ToLorelei |
+| **22** | Pokemon League Loreleis Room | (6, 6) | up | After a save | WALK: ToBruno |
+| **30** | Pokemon League Brunos Room | (6, 6) | up | After a save | WALK: ToAgatha |
+| **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
+| **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
+| **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_12_ELITE_FOUR_FlyBack_Fly |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_EXP_12_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_EXP_12_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+**Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
+
+![C20_EXP_12_ELITE_FOUR step 13, 14](images/IndigoPlateau_PokemonCenter_1F_0_9_up.png)
+
+**Step 22:** Pokemon League Loreleis Room (6, 6), facing up
+
+![C20_EXP_12_ELITE_FOUR step 22](images/PokemonLeague_LoreleisRoom_6_6_up.png)
+
+**Step 30:** Pokemon League Brunos Room (6, 6), facing up
+
+![C20_EXP_12_ELITE_FOUR step 30](images/PokemonLeague_BrunosRoom_6_6_up.png)
+
+**Step 38:** Pokemon League Agathas Room (6, 6), facing up
+
+![C20_EXP_12_ELITE_FOUR step 38](images/PokemonLeague_AgathasRoom_6_6_up.png)
+
+**Step 46:** Pokemon League Lances Room (6, 9), facing up
+
+![C20_EXP_12_ELITE_FOUR step 46](images/PokemonLeague_LancesRoom_6_9_up.png)
+
+**Step 52:** Pallet Town (6, 8), facing down
+
+![C20_EXP_12_ELITE_FOUR step 52](images/PalletTown_6_8_down.png)
+
+## C20_EXP_13_ELITE_FOUR
+
+*POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level with a lot of experience to go? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: BuyRevives |
+| **13** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After a save | TEAM: Team play |
+| **14** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After putting the party back in order | WALK: ToLorelei |
+| **22** | Pokemon League Loreleis Room | (6, 6) | up | After a save | WALK: ToBruno |
+| **30** | Pokemon League Brunos Room | (6, 6) | up | After a save | WALK: ToAgatha |
+| **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
+| **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
+| **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_13_ELITE_FOUR_FlyBack_Fly |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_EXP_13_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_EXP_13_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+**Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
+
+![C20_EXP_13_ELITE_FOUR step 13, 14](images/IndigoPlateau_PokemonCenter_1F_0_9_up.png)
+
+**Step 22:** Pokemon League Loreleis Room (6, 6), facing up
+
+![C20_EXP_13_ELITE_FOUR step 22](images/PokemonLeague_LoreleisRoom_6_6_up.png)
+
+**Step 30:** Pokemon League Brunos Room (6, 6), facing up
+
+![C20_EXP_13_ELITE_FOUR step 30](images/PokemonLeague_BrunosRoom_6_6_up.png)
+
+**Step 38:** Pokemon League Agathas Room (6, 6), facing up
+
+![C20_EXP_13_ELITE_FOUR step 38](images/PokemonLeague_AgathasRoom_6_6_up.png)
+
+**Step 46:** Pokemon League Lances Room (6, 9), facing up
+
+![C20_EXP_13_ELITE_FOUR step 46](images/PokemonLeague_LancesRoom_6_9_up.png)
+
+**Step 52:** Pallet Town (6, 8), facing down
+
+![C20_EXP_13_ELITE_FOUR step 52](images/PalletTown_6_8_down.png)
+
+## C20_EXP_14_ELITE_FOUR
+
+*POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level with a lot of experience to go? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: BuyRevives |
+| **13** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After a save | TEAM: Team play |
+| **14** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After putting the party back in order | WALK: ToLorelei |
+| **22** | Pokemon League Loreleis Room | (6, 6) | up | After a save | WALK: ToBruno |
+| **30** | Pokemon League Brunos Room | (6, 6) | up | After a save | WALK: ToAgatha |
+| **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
+| **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
+| **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_14_ELITE_FOUR_FlyBack_Fly |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_EXP_14_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_EXP_14_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+**Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
+
+![C20_EXP_14_ELITE_FOUR step 13, 14](images/IndigoPlateau_PokemonCenter_1F_0_9_up.png)
+
+**Step 22:** Pokemon League Loreleis Room (6, 6), facing up
+
+![C20_EXP_14_ELITE_FOUR step 22](images/PokemonLeague_LoreleisRoom_6_6_up.png)
+
+**Step 30:** Pokemon League Brunos Room (6, 6), facing up
+
+![C20_EXP_14_ELITE_FOUR step 30](images/PokemonLeague_BrunosRoom_6_6_up.png)
+
+**Step 38:** Pokemon League Agathas Room (6, 6), facing up
+
+![C20_EXP_14_ELITE_FOUR step 38](images/PokemonLeague_AgathasRoom_6_6_up.png)
+
+**Step 46:** Pokemon League Lances Room (6, 9), facing up
+
+![C20_EXP_14_ELITE_FOUR step 46](images/PokemonLeague_LancesRoom_6_9_up.png)
+
+**Step 52:** Pallet Town (6, 8), facing down
+
+![C20_EXP_14_ELITE_FOUR step 52](images/PalletTown_6_8_down.png)
+
+## C20_EXP_15_ELITE_FOUR
+
+*POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level with a lot of experience to go? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: BuyRevives |
+| **13** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After a save | TEAM: Team play |
+| **14** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After putting the party back in order | WALK: ToLorelei |
+| **22** | Pokemon League Loreleis Room | (6, 6) | up | After a save | WALK: ToBruno |
+| **30** | Pokemon League Brunos Room | (6, 6) | up | After a save | WALK: ToAgatha |
+| **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
+| **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
+| **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_15_ELITE_FOUR_FlyBack_Fly |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_EXP_15_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_EXP_15_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+**Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
+
+![C20_EXP_15_ELITE_FOUR step 13, 14](images/IndigoPlateau_PokemonCenter_1F_0_9_up.png)
+
+**Step 22:** Pokemon League Loreleis Room (6, 6), facing up
+
+![C20_EXP_15_ELITE_FOUR step 22](images/PokemonLeague_LoreleisRoom_6_6_up.png)
+
+**Step 30:** Pokemon League Brunos Room (6, 6), facing up
+
+![C20_EXP_15_ELITE_FOUR step 30](images/PokemonLeague_BrunosRoom_6_6_up.png)
+
+**Step 38:** Pokemon League Agathas Room (6, 6), facing up
+
+![C20_EXP_15_ELITE_FOUR step 38](images/PokemonLeague_AgathasRoom_6_6_up.png)
+
+**Step 46:** Pokemon League Lances Room (6, 9), facing up
+
+![C20_EXP_15_ELITE_FOUR step 46](images/PokemonLeague_LancesRoom_6_9_up.png)
+
+**Step 52:** Pallet Town (6, 8), facing down
+
+![C20_EXP_15_ELITE_FOUR step 52](images/PalletTown_6_8_down.png)
+
+## C20_EXP_16_ELITE_FOUR
+
+*POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level with a lot of experience to go? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: BuyRevives |
+| **13** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After a save | TEAM: Team play |
+| **14** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After putting the party back in order | WALK: ToLorelei |
+| **22** | Pokemon League Loreleis Room | (6, 6) | up | After a save | WALK: ToBruno |
+| **30** | Pokemon League Brunos Room | (6, 6) | up | After a save | WALK: ToAgatha |
+| **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
+| **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
+| **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_16_ELITE_FOUR_FlyBack_Fly |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_EXP_16_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_EXP_16_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+**Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
+
+![C20_EXP_16_ELITE_FOUR step 13, 14](images/IndigoPlateau_PokemonCenter_1F_0_9_up.png)
+
+**Step 22:** Pokemon League Loreleis Room (6, 6), facing up
+
+![C20_EXP_16_ELITE_FOUR step 22](images/PokemonLeague_LoreleisRoom_6_6_up.png)
+
+**Step 30:** Pokemon League Brunos Room (6, 6), facing up
+
+![C20_EXP_16_ELITE_FOUR step 30](images/PokemonLeague_BrunosRoom_6_6_up.png)
+
+**Step 38:** Pokemon League Agathas Room (6, 6), facing up
+
+![C20_EXP_16_ELITE_FOUR step 38](images/PokemonLeague_AgathasRoom_6_6_up.png)
+
+**Step 46:** Pokemon League Lances Room (6, 9), facing up
+
+![C20_EXP_16_ELITE_FOUR step 46](images/PokemonLeague_LancesRoom_6_9_up.png)
+
+**Step 52:** Pallet Town (6, 8), facing down
+
+![C20_EXP_16_ELITE_FOUR step 52](images/PalletTown_6_8_down.png)
+
+## C20_EXP_17_ELITE_FOUR
+
+*POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level with a lot of experience to go? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: BuyRevives |
+| **13** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After a save | TEAM: Team play |
+| **14** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After putting the party back in order | WALK: ToLorelei |
+| **22** | Pokemon League Loreleis Room | (6, 6) | up | After a save | WALK: ToBruno |
+| **30** | Pokemon League Brunos Room | (6, 6) | up | After a save | WALK: ToAgatha |
+| **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
+| **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
+| **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_17_ELITE_FOUR_FlyBack_Fly |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_EXP_17_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_EXP_17_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+**Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
+
+![C20_EXP_17_ELITE_FOUR step 13, 14](images/IndigoPlateau_PokemonCenter_1F_0_9_up.png)
+
+**Step 22:** Pokemon League Loreleis Room (6, 6), facing up
+
+![C20_EXP_17_ELITE_FOUR step 22](images/PokemonLeague_LoreleisRoom_6_6_up.png)
+
+**Step 30:** Pokemon League Brunos Room (6, 6), facing up
+
+![C20_EXP_17_ELITE_FOUR step 30](images/PokemonLeague_BrunosRoom_6_6_up.png)
+
+**Step 38:** Pokemon League Agathas Room (6, 6), facing up
+
+![C20_EXP_17_ELITE_FOUR step 38](images/PokemonLeague_AgathasRoom_6_6_up.png)
+
+**Step 46:** Pokemon League Lances Room (6, 9), facing up
+
+![C20_EXP_17_ELITE_FOUR step 46](images/PokemonLeague_LancesRoom_6_9_up.png)
+
+**Step 52:** Pallet Town (6, 8), facing down
+
+![C20_EXP_17_ELITE_FOUR step 52](images/PalletTown_6_8_down.png)
+
+## C20_EXP_18_ELITE_FOUR
+
+*POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level with a lot of experience to go? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: BuyRevives |
+| **13** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After a save | TEAM: Team play |
+| **14** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After putting the party back in order | WALK: ToLorelei |
+| **22** | Pokemon League Loreleis Room | (6, 6) | up | After a save | WALK: ToBruno |
+| **30** | Pokemon League Brunos Room | (6, 6) | up | After a save | WALK: ToAgatha |
+| **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
+| **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
+| **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_18_ELITE_FOUR_FlyBack_Fly |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_EXP_18_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_EXP_18_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+**Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
+
+![C20_EXP_18_ELITE_FOUR step 13, 14](images/IndigoPlateau_PokemonCenter_1F_0_9_up.png)
+
+**Step 22:** Pokemon League Loreleis Room (6, 6), facing up
+
+![C20_EXP_18_ELITE_FOUR step 22](images/PokemonLeague_LoreleisRoom_6_6_up.png)
+
+**Step 30:** Pokemon League Brunos Room (6, 6), facing up
+
+![C20_EXP_18_ELITE_FOUR step 30](images/PokemonLeague_BrunosRoom_6_6_up.png)
+
+**Step 38:** Pokemon League Agathas Room (6, 6), facing up
+
+![C20_EXP_18_ELITE_FOUR step 38](images/PokemonLeague_AgathasRoom_6_6_up.png)
+
+**Step 46:** Pokemon League Lances Room (6, 9), facing up
+
+![C20_EXP_18_ELITE_FOUR step 46](images/PokemonLeague_LancesRoom_6_9_up.png)
+
+**Step 52:** Pallet Town (6, 8), facing down
+
+![C20_EXP_18_ELITE_FOUR step 52](images/PalletTown_6_8_down.png)
+
+## C20_EXP_19_ELITE_FOUR
+
+*POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level with a lot of experience to go? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: BuyRevives |
+| **13** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After a save | TEAM: Team play |
+| **14** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After putting the party back in order | WALK: ToLorelei |
+| **22** | Pokemon League Loreleis Room | (6, 6) | up | After a save | WALK: ToBruno |
+| **30** | Pokemon League Brunos Room | (6, 6) | up | After a save | WALK: ToAgatha |
+| **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
+| **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
+| **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_19_ELITE_FOUR_FlyBack_Fly |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_EXP_19_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_EXP_19_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+**Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
+
+![C20_EXP_19_ELITE_FOUR step 13, 14](images/IndigoPlateau_PokemonCenter_1F_0_9_up.png)
+
+**Step 22:** Pokemon League Loreleis Room (6, 6), facing up
+
+![C20_EXP_19_ELITE_FOUR step 22](images/PokemonLeague_LoreleisRoom_6_6_up.png)
+
+**Step 30:** Pokemon League Brunos Room (6, 6), facing up
+
+![C20_EXP_19_ELITE_FOUR step 30](images/PokemonLeague_BrunosRoom_6_6_up.png)
+
+**Step 38:** Pokemon League Agathas Room (6, 6), facing up
+
+![C20_EXP_19_ELITE_FOUR step 38](images/PokemonLeague_AgathasRoom_6_6_up.png)
+
+**Step 46:** Pokemon League Lances Room (6, 9), facing up
+
+![C20_EXP_19_ELITE_FOUR step 46](images/PokemonLeague_LancesRoom_6_9_up.png)
+
+**Step 52:** Pallet Town (6, 8), facing down
+
+![C20_EXP_19_ELITE_FOUR step 52](images/PalletTown_6_8_down.png)
+
+## C20_EXP_20_ELITE_FOUR
+
+*POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level with a lot of experience to go? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: BuyRevives |
+| **13** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After a save | TEAM: Team play |
+| **14** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After putting the party back in order | WALK: ToLorelei |
+| **22** | Pokemon League Loreleis Room | (6, 6) | up | After a save | WALK: ToBruno |
+| **30** | Pokemon League Brunos Room | (6, 6) | up | After a save | WALK: ToAgatha |
+| **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
+| **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
+| **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_20_ELITE_FOUR_FlyBack_Fly |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_EXP_20_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_EXP_20_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+**Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
+
+![C20_EXP_20_ELITE_FOUR step 13, 14](images/IndigoPlateau_PokemonCenter_1F_0_9_up.png)
+
+**Step 22:** Pokemon League Loreleis Room (6, 6), facing up
+
+![C20_EXP_20_ELITE_FOUR step 22](images/PokemonLeague_LoreleisRoom_6_6_up.png)
+
+**Step 30:** Pokemon League Brunos Room (6, 6), facing up
+
+![C20_EXP_20_ELITE_FOUR step 30](images/PokemonLeague_BrunosRoom_6_6_up.png)
+
+**Step 38:** Pokemon League Agathas Room (6, 6), facing up
+
+![C20_EXP_20_ELITE_FOUR step 38](images/PokemonLeague_AgathasRoom_6_6_up.png)
+
+**Step 46:** Pokemon League Lances Room (6, 9), facing up
+
+![C20_EXP_20_ELITE_FOUR step 46](images/PokemonLeague_LancesRoom_6_9_up.png)
+
+**Step 52:** Pallet Town (6, 8), facing down
+
+![C20_EXP_20_ELITE_FOUR step 52](images/PalletTown_6_8_down.png)
+
+## C20_EXP_21_ELITE_FOUR
+
+*POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level with a lot of experience to go? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: BuyRevives |
+| **13** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After a save | TEAM: Team play |
+| **14** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After putting the party back in order | WALK: ToLorelei |
+| **22** | Pokemon League Loreleis Room | (6, 6) | up | After a save | WALK: ToBruno |
+| **30** | Pokemon League Brunos Room | (6, 6) | up | After a save | WALK: ToAgatha |
+| **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
+| **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
+| **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_21_ELITE_FOUR_FlyBack_Fly |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_EXP_21_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_EXP_21_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+**Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
+
+![C20_EXP_21_ELITE_FOUR step 13, 14](images/IndigoPlateau_PokemonCenter_1F_0_9_up.png)
+
+**Step 22:** Pokemon League Loreleis Room (6, 6), facing up
+
+![C20_EXP_21_ELITE_FOUR step 22](images/PokemonLeague_LoreleisRoom_6_6_up.png)
+
+**Step 30:** Pokemon League Brunos Room (6, 6), facing up
+
+![C20_EXP_21_ELITE_FOUR step 30](images/PokemonLeague_BrunosRoom_6_6_up.png)
+
+**Step 38:** Pokemon League Agathas Room (6, 6), facing up
+
+![C20_EXP_21_ELITE_FOUR step 38](images/PokemonLeague_AgathasRoom_6_6_up.png)
+
+**Step 46:** Pokemon League Lances Room (6, 9), facing up
+
+![C20_EXP_21_ELITE_FOUR step 46](images/PokemonLeague_LancesRoom_6_9_up.png)
+
+**Step 52:** Pallet Town (6, 8), facing down
+
+![C20_EXP_21_ELITE_FOUR step 52](images/PalletTown_6_8_down.png)
+
+## C20_EXP_22_ELITE_FOUR
+
+*POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level with a lot of experience to go? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: BuyRevives |
+| **13** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After a save | TEAM: Team play |
+| **14** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After putting the party back in order | WALK: ToLorelei |
+| **22** | Pokemon League Loreleis Room | (6, 6) | up | After a save | WALK: ToBruno |
+| **30** | Pokemon League Brunos Room | (6, 6) | up | After a save | WALK: ToAgatha |
+| **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
+| **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
+| **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_22_ELITE_FOUR_FlyBack_Fly |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_EXP_22_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_EXP_22_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+**Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
+
+![C20_EXP_22_ELITE_FOUR step 13, 14](images/IndigoPlateau_PokemonCenter_1F_0_9_up.png)
+
+**Step 22:** Pokemon League Loreleis Room (6, 6), facing up
+
+![C20_EXP_22_ELITE_FOUR step 22](images/PokemonLeague_LoreleisRoom_6_6_up.png)
+
+**Step 30:** Pokemon League Brunos Room (6, 6), facing up
+
+![C20_EXP_22_ELITE_FOUR step 30](images/PokemonLeague_BrunosRoom_6_6_up.png)
+
+**Step 38:** Pokemon League Agathas Room (6, 6), facing up
+
+![C20_EXP_22_ELITE_FOUR step 38](images/PokemonLeague_AgathasRoom_6_6_up.png)
+
+**Step 46:** Pokemon League Lances Room (6, 9), facing up
+
+![C20_EXP_22_ELITE_FOUR step 46](images/PokemonLeague_LancesRoom_6_9_up.png)
+
+**Step 52:** Pallet Town (6, 8), facing down
+
+![C20_EXP_22_ELITE_FOUR step 52](images/PalletTown_6_8_down.png)
+
+## C20_54_FRIEND_01
+
+*POKeDEX collection: evolving by friendship (a Pokemon of the PC walked with, then trained a level)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by friendship? |
+| **8** | Indigo Plateau Exterior | (7, 9) | left | Pacing up and down (eggs, friendship): saved on the way (this step again) | PACE: C20_54_FRIEND_01_Pace |
+| **9** | Indigo Plateau Exterior | (7, 9) | left | Pacing done | WALK: C20_54_FRIEND_01_Raise_FirstToNurse |
+| **12** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | RAISE: C20_54_FRIEND_01_Raise |
+| **13** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | Training done: at the nurse | WALK: C20_54_FRIEND_01_BackToThePC |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_54_FRIEND_01 step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8, 9:** Indigo Plateau Exterior (7, 9), facing left
+
+![C20_54_FRIEND_01 step 8, 9](images/IndigoPlateau_Exterior_7_9_left.png)
+
+**Step 12, 13:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_54_FRIEND_01 step 12, 13](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+## C20_55_FRIEND_02
+
+*POKeDEX collection: evolving by friendship (a Pokemon of the PC walked with, then trained a level)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by friendship? |
+| **8** | Indigo Plateau Exterior | (7, 9) | left | Pacing up and down (eggs, friendship): saved on the way (this step again) | PACE: C20_55_FRIEND_02_Pace |
+| **9** | Indigo Plateau Exterior | (7, 9) | left | Pacing done | WALK: C20_55_FRIEND_02_Raise_FirstToNurse |
+| **12** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | RAISE: C20_55_FRIEND_02_Raise |
+| **13** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | Training done: at the nurse | WALK: C20_55_FRIEND_02_BackToThePC |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_55_FRIEND_02 step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8, 9:** Indigo Plateau Exterior (7, 9), facing left
+
+![C20_55_FRIEND_02 step 8, 9](images/IndigoPlateau_Exterior_7_9_left.png)
+
+**Step 12, 13:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_55_FRIEND_02 step 12, 13](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+## C20_56_FRIEND_03
+
+*POKeDEX collection: evolving by friendship (a Pokemon of the PC walked with, then trained a level)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by friendship? |
+| **8** | Indigo Plateau Exterior | (7, 9) | left | Pacing up and down (eggs, friendship): saved on the way (this step again) | PACE: C20_56_FRIEND_03_Pace |
+| **9** | Indigo Plateau Exterior | (7, 9) | left | Pacing done | WALK: C20_56_FRIEND_03_Raise_FirstToNurse |
+| **12** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | RAISE: C20_56_FRIEND_03_Raise |
+| **13** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | Training done: at the nurse | WALK: C20_56_FRIEND_03_BackToThePC |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_56_FRIEND_03 step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8, 9:** Indigo Plateau Exterior (7, 9), facing left
+
+![C20_56_FRIEND_03 step 8, 9](images/IndigoPlateau_Exterior_7_9_left.png)
+
+**Step 12, 13:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_56_FRIEND_03 step 12, 13](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+## C20_57_FRIEND_04
+
+*POKeDEX collection: evolving by friendship (a Pokemon of the PC walked with, then trained a level)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by friendship? |
+| **8** | Indigo Plateau Exterior | (7, 9) | left | Pacing up and down (eggs, friendship): saved on the way (this step again) | PACE: C20_57_FRIEND_04_Pace |
+| **9** | Indigo Plateau Exterior | (7, 9) | left | Pacing done | WALK: C20_57_FRIEND_04_Raise_FirstToNurse |
+| **12** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | RAISE: C20_57_FRIEND_04_Raise |
+| **13** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | Training done: at the nurse | WALK: C20_57_FRIEND_04_BackToThePC |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_57_FRIEND_04 step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8, 9:** Indigo Plateau Exterior (7, 9), facing left
+
+![C20_57_FRIEND_04 step 8, 9](images/IndigoPlateau_Exterior_7_9_left.png)
+
+**Step 12, 13:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_57_FRIEND_04 step 12, 13](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+## C20_58_FRIEND_05
+
+*POKeDEX collection: evolving by friendship (a Pokemon of the PC walked with, then trained a level)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by friendship? |
+| **8** | Indigo Plateau Exterior | (7, 9) | left | Pacing up and down (eggs, friendship): saved on the way (this step again) | PACE: C20_58_FRIEND_05_Pace |
+| **9** | Indigo Plateau Exterior | (7, 9) | left | Pacing done | WALK: C20_58_FRIEND_05_Raise_FirstToNurse |
+| **12** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | RAISE: C20_58_FRIEND_05_Raise |
+| **13** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | Training done: at the nurse | WALK: C20_58_FRIEND_05_BackToThePC |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_58_FRIEND_05 step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8, 9:** Indigo Plateau Exterior (7, 9), facing left
+
+![C20_58_FRIEND_05 step 8, 9](images/IndigoPlateau_Exterior_7_9_left.png)
+
+**Step 12, 13:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_58_FRIEND_05 step 12, 13](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+## C20_59_FRIEND_06
+
+*POKeDEX collection: evolving by friendship (a Pokemon of the PC walked with, then trained a level)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by friendship? |
+| **8** | Indigo Plateau Exterior | (7, 9) | left | Pacing up and down (eggs, friendship): saved on the way (this step again) | PACE: C20_59_FRIEND_06_Pace |
+| **9** | Indigo Plateau Exterior | (7, 9) | left | Pacing done | WALK: C20_59_FRIEND_06_Raise_FirstToNurse |
+| **12** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | RAISE: C20_59_FRIEND_06_Raise |
+| **13** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | Training done: at the nurse | WALK: C20_59_FRIEND_06_BackToThePC |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_59_FRIEND_06 step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8, 9:** Indigo Plateau Exterior (7, 9), facing left
+
+![C20_59_FRIEND_06 step 8, 9](images/IndigoPlateau_Exterior_7_9_left.png)
+
+**Step 12, 13:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_59_FRIEND_06 step 12, 13](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+## C20_60_FRIEND_07
+
+*POKeDEX collection: evolving by friendship (a Pokemon of the PC walked with, then trained a level)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by friendship? |
+| **8** | Indigo Plateau Exterior | (7, 9) | left | Pacing up and down (eggs, friendship): saved on the way (this step again) | PACE: C20_60_FRIEND_07_Pace |
+| **9** | Indigo Plateau Exterior | (7, 9) | left | Pacing done | WALK: C20_60_FRIEND_07_Raise_FirstToNurse |
+| **12** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | RAISE: C20_60_FRIEND_07_Raise |
+| **13** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | Training done: at the nurse | WALK: C20_60_FRIEND_07_BackToThePC |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_60_FRIEND_07 step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8, 9:** Indigo Plateau Exterior (7, 9), facing left
+
+![C20_60_FRIEND_07 step 8, 9](images/IndigoPlateau_Exterior_7_9_left.png)
+
+**Step 12, 13:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_60_FRIEND_07 step 12, 13](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+## C20_61_FRIEND_08
+
+*POKeDEX collection: evolving by friendship (a Pokemon of the PC walked with, then trained a level)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by friendship? |
+| **8** | Indigo Plateau Exterior | (7, 9) | left | Pacing up and down (eggs, friendship): saved on the way (this step again) | PACE: C20_61_FRIEND_08_Pace |
+| **9** | Indigo Plateau Exterior | (7, 9) | left | Pacing done | WALK: C20_61_FRIEND_08_Raise_FirstToNurse |
+| **12** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | RAISE: C20_61_FRIEND_08_Raise |
+| **13** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | Training done: at the nurse | WALK: C20_61_FRIEND_08_BackToThePC |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_61_FRIEND_08 step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8, 9:** Indigo Plateau Exterior (7, 9), facing left
+
+![C20_61_FRIEND_08 step 8, 9](images/IndigoPlateau_Exterior_7_9_left.png)
+
+**Step 12, 13:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_61_FRIEND_08 step 12, 13](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+## C20_62_TOGEPI_EGG
+
+*POKeDEX collection: the TOGEPI egg of Five Island (hatched on the Indigo Plateau's plaza)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_OWNED: TOGEPI in the table? |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_62_TOGEPI_EGG step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+## C20_63_FRIEND_09
+
+*POKeDEX collection: evolving by friendship (a Pokemon of the PC walked with, then trained a level)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by friendship? |
+| **8** | Indigo Plateau Exterior | (7, 9) | left | Pacing up and down (eggs, friendship): saved on the way (this step again) | PACE: C20_63_FRIEND_09_Pace |
+| **9** | Indigo Plateau Exterior | (7, 9) | left | Pacing done | WALK: C20_63_FRIEND_09_Raise_FirstToNurse |
+| **12** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | RAISE: C20_63_FRIEND_09_Raise |
+| **13** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | Training done: at the nurse | WALK: C20_63_FRIEND_09_BackToThePC |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_63_FRIEND_09 step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8, 9:** Indigo Plateau Exterior (7, 9), facing left
+
+![C20_63_FRIEND_09 step 8, 9](images/IndigoPlateau_Exterior_7_9_left.png)
+
+**Step 12, 13:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_63_FRIEND_09 step 12, 13](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+## C20_64_FRIEND_10
+
+*POKeDEX collection: evolving by friendship (a Pokemon of the PC walked with, then trained a level)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by friendship? |
+| **8** | Indigo Plateau Exterior | (7, 9) | left | Pacing up and down (eggs, friendship): saved on the way (this step again) | PACE: C20_64_FRIEND_10_Pace |
+| **9** | Indigo Plateau Exterior | (7, 9) | left | Pacing done | WALK: C20_64_FRIEND_10_Raise_FirstToNurse |
+| **12** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | RAISE: C20_64_FRIEND_10_Raise |
+| **13** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | Training done: at the nurse | WALK: C20_64_FRIEND_10_BackToThePC |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_64_FRIEND_10 step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8, 9:** Indigo Plateau Exterior (7, 9), facing left
+
+![C20_64_FRIEND_10 step 8, 9](images/IndigoPlateau_Exterior_7_9_left.png)
+
+**Step 12, 13:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_64_FRIEND_10 step 12, 13](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+## C20_65_FRIEND_11
+
+*POKeDEX collection: evolving by friendship (a Pokemon of the PC walked with, then trained a level)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by friendship? |
+| **8** | Indigo Plateau Exterior | (7, 9) | left | Pacing up and down (eggs, friendship): saved on the way (this step again) | PACE: C20_65_FRIEND_11_Pace |
+| **9** | Indigo Plateau Exterior | (7, 9) | left | Pacing done | WALK: C20_65_FRIEND_11_Raise_FirstToNurse |
+| **12** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | RAISE: C20_65_FRIEND_11_Raise |
+| **13** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | Training done: at the nurse | WALK: C20_65_FRIEND_11_BackToThePC |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_65_FRIEND_11 step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8, 9:** Indigo Plateau Exterior (7, 9), facing left
+
+![C20_65_FRIEND_11 step 8, 9](images/IndigoPlateau_Exterior_7_9_left.png)
+
+**Step 12, 13:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_65_FRIEND_11 step 12, 13](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+## C20_66_DAYCARE_01_PICHU
+
+*POKeDEX collection: PICHU bred at the Four Island Day Care (a DITTO and a parent, the egg hatched on the line outside)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_OWNED: PICHU in the table? |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_66_DAYCARE_01_PICHU step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+## C20_67_DAYCARE_02_CLEFFA
+
+*POKeDEX collection: CLEFFA bred at the Four Island Day Care (a DITTO and a parent, the egg hatched on the line outside)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Vermilion City | (15, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_OWNED: CLEFFA in the table? |
+
+**Step 1:** Vermilion City (15, 7), facing down
+
+![C20_67_DAYCARE_02_CLEFFA step 1](images/VermilionCity_15_7_down.png)
+
+## C20_68_DAYCARE_03_IGGLYBUFF
+
+*POKeDEX collection: IGGLYBUFF bred at the Four Island Day Care (a DITTO and a parent, the egg hatched on the line outside)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Vermilion City | (15, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_OWNED: IGGLYBUFF in the table? |
+
+**Step 1:** Vermilion City (15, 7), facing down
+
+![C20_68_DAYCARE_03_IGGLYBUFF step 1](images/VermilionCity_15_7_down.png)
+
+## C20_69_DAYCARE_04_TOGEPI
+
+*POKeDEX collection: TOGEPI bred at the Four Island Day Care (a DITTO and a parent, the egg hatched on the line outside)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Vermilion City | (15, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_OWNED: TOGEPI in the table? |
+
+**Step 1:** Vermilion City (15, 7), facing down
+
+![C20_69_DAYCARE_04_TOGEPI step 1](images/VermilionCity_15_7_down.png)
+
+## C20_70_DAYCARE_05_SMOOCHUM
+
+*POKeDEX collection: SMOOCHUM bred at the Four Island Day Care (a DITTO and a parent, the egg hatched on the line outside)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Vermilion City | (15, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_OWNED: SMOOCHUM in the table? |
+
+**Step 1:** Vermilion City (15, 7), facing down
+
+![C20_70_DAYCARE_05_SMOOCHUM step 1](images/VermilionCity_15_7_down.png)
+
+## C20_71_DAYCARE_06_ELEKID
+
+*POKeDEX collection: ELEKID bred at the Four Island Day Care (a DITTO and a parent, the egg hatched on the line outside)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Vermilion City | (15, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_OWNED: ELEKID in the table? |
+
+**Step 1:** Vermilion City (15, 7), facing down
+
+![C20_71_DAYCARE_06_ELEKID step 1](images/VermilionCity_15_7_down.png)
+
+## C20_72_DAYCARE_07_TYROGUE
+
+*POKeDEX collection: TYROGUE bred at the Four Island Day Care (a DITTO and a parent, the egg hatched on the line outside)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Vermilion City | (15, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_OWNED: TYROGUE in the table? |
+
+**Step 1:** Vermilion City (15, 7), facing down
+
+![C20_72_DAYCARE_07_TYROGUE step 1](images/VermilionCity_15_7_down.png)
+
+## C20_73_DAYCARE_08_TYROGUE
+
+*POKeDEX collection: TYROGUE bred at the Four Island Day Care (a DITTO and a parent, the egg hatched on the line outside)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Vermilion City | (15, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_OWNED: TYROGUE in the table? |
+
+**Step 1:** Vermilion City (15, 7), facing down
+
+![C20_73_DAYCARE_08_TYROGUE step 1](images/VermilionCity_15_7_down.png)
+
+## C20_74_DAYCARE_09_TYROGUE
+
+*POKeDEX collection: TYROGUE bred at the Four Island Day Care (a DITTO and a parent, the egg hatched on the line outside)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Vermilion City | (15, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_OWNED: TYROGUE in the table? |
+
+**Step 1:** Vermilion City (15, 7), facing down
+
+![C20_74_DAYCARE_09_TYROGUE step 1](images/VermilionCity_15_7_down.png)
+
+## C20_75_DAYCARE_10_KABUTO
+
+*POKeDEX collection: KABUTO bred at the Four Island Day Care (a DITTO and a parent, the egg hatched on the line outside)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Vermilion City | (15, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_OWNED: KABUTO in the table? |
+
+**Step 1:** Vermilion City (15, 7), facing down
+
+![C20_75_DAYCARE_10_KABUTO step 1](images/VermilionCity_15_7_down.png)
+
+## C20_76_DAYCARE_11_EEVEE
+
+*POKeDEX collection: EEVEE bred at the Four Island Day Care (a DITTO and a parent, the egg hatched on the line outside)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Vermilion City | (15, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_OWNED: EEVEE in the table? |
+
+**Step 1:** Vermilion City (15, 7), facing down
+
+![C20_76_DAYCARE_11_EEVEE step 1](images/VermilionCity_15_7_down.png)
+
+## C20_77_DAYCARE_12_EEVEE
+
+*POKeDEX collection: EEVEE bred at the Four Island Day Care (a DITTO and a parent, the egg hatched on the line outside)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Vermilion City | (15, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_OWNED: EEVEE in the table? |
+
+**Step 1:** Vermilion City (15, 7), facing down
+
+![C20_77_DAYCARE_12_EEVEE step 1](images/VermilionCity_15_7_down.png)
+
+## C20_78_DAYCARE_13_EEVEE
+
+*POKeDEX collection: EEVEE bred at the Four Island Day Care (a DITTO and a parent, the egg hatched on the line outside)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Vermilion City | (15, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_OWNED: EEVEE in the table? |
+
+**Step 1:** Vermilion City (15, 7), facing down
+
+![C20_78_DAYCARE_13_EEVEE step 1](images/VermilionCity_15_7_down.png)
+
+## C20_79_DAYCARE_14_WYNAUT
+
+*POKeDEX collection: WYNAUT bred at the Four Island Day Care (a DITTO and a parent, the egg hatched on the line outside)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Vermilion City | (15, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_OWNED: WYNAUT in the table? |
+| **7** | Vermilion City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | WALK: C20_79_DAYCARE_14_WYNAUT_LaxIncense_ToTheSeagallop |
+| **24** | Five Island Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | WALK: C20_79_DAYCARE_14_WYNAUT_LaxIncense_ToShore |
+| **63** | Five Island Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | WALK: C20_79_DAYCARE_14_WYNAUT_LaxIncense_FerryToVermilion |
+
+**Step 1:** Vermilion City (15, 7), facing down
+
+![C20_79_DAYCARE_14_WYNAUT step 1](images/VermilionCity_15_7_down.png)
+
+**Step 7:** Vermilion City Pokemon Center 1F (7, 4), facing up
+
+![C20_79_DAYCARE_14_WYNAUT step 7](images/VermilionCity_PokemonCenter_1F_7_4_up.png)
+
+**Step 24, 63:** Five Island Pokemon Center 1F (7, 4), facing up
+
+![C20_79_DAYCARE_14_WYNAUT step 24, 63](images/FiveIsland_PokemonCenter_1F_7_4_up.png)
+
+## C20_79B_VITAMINS
+
+*POKeDEX collection: vitamins for a HITMONTOP (Lady Gillian's prize money, the Celadon Department Store)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Vermilion City | (15, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_OWNED: Hitmontop in the table? |
+| **8** | Vermilion City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | WALK: VsSeekerWoman |
+| **28** | Five Island Pokemon Center 1F | (7, 4) | up | After a save | WALK: Gillian_ToShore |
+| **48** | Five Island Pokemon Center 1F | (7, 4) | up | After a save | WALK: GillianAgain_ToShore |
+| **68** | Five Island Pokemon Center 1F | (7, 4) | up | After a save | WALK: Gillian2_ToShore |
+| **88** | Five Island Pokemon Center 1F | (7, 4) | up | After a save | WALK: GillianAgain2_ToShore |
+| **108** | Five Island Pokemon Center 1F | (7, 4) | up | After a save | WALK: FerryToVermilion |
+
+**Step 1:** Vermilion City (15, 7), facing down
+
+![C20_79B_VITAMINS step 1](images/VermilionCity_15_7_down.png)
+
+**Step 8:** Vermilion City Pokemon Center 1F (7, 4), facing up
+
+![C20_79B_VITAMINS step 8](images/VermilionCity_PokemonCenter_1F_7_4_up.png)
+
+**Step 28, 48, 68, 88, 108:** Five Island Pokemon Center 1F (7, 4), facing up
+
+![C20_79B_VITAMINS step 28, 48, 68, 88, 108](images/FiveIsland_PokemonCenter_1F_7_4_up.png)
+
+## C20_79C_DAYCARE_15_TYROGUE
+
+*POKeDEX collection: TYROGUE (for the HITMONTOP) bred at the Four Island Day Care (a DITTO and a parent, the egg hatched on the line outside)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Vermilion City | (15, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_OWNED: HITMONTOP in the table? |
+
+**Step 1:** Vermilion City (15, 7), facing down
+
+![C20_79C_DAYCARE_15_TYROGUE step 1](images/VermilionCity_15_7_down.png)
+
+## C20_75_LEVEL_20
+
+*POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Vermilion City | (15, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | RAISE: C20_75_LEVEL_20_Raise |
+| **9** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | Training done: at the nurse | WALK: C20_75_LEVEL_20_BackToThePC |
+
+**Step 1:** Vermilion City (15, 7), facing down
+
+![C20_75_LEVEL_20 step 1](images/VermilionCity_15_7_down.png)
+
+**Step 8, 9:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_75_LEVEL_20 step 8, 9](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+## C20_76_LEVEL_21
+
+*POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | RAISE: C20_76_LEVEL_21_Raise |
+| **9** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | Training done: at the nurse | WALK: C20_76_LEVEL_21_BackToThePC |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_76_LEVEL_21 step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8, 9:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_76_LEVEL_21 step 8, 9](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+## C20_77_LEVEL_22
+
+*POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | RAISE: C20_77_LEVEL_22_Raise |
+| **9** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | Training done: at the nurse | WALK: C20_77_LEVEL_22_BackToThePC |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_77_LEVEL_22 step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8, 9:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_77_LEVEL_22 step 8, 9](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+## C20_78_LEVEL_23
+
+*POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | RAISE: C20_78_LEVEL_23_Raise |
+| **9** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | Training done: at the nurse | WALK: C20_78_LEVEL_23_BackToThePC |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_78_LEVEL_23 step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8, 9:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_78_LEVEL_23 step 8, 9](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+## C20_79_LEVEL_24
+
+*POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | RAISE: C20_79_LEVEL_24_Raise |
+| **9** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | Training done: at the nurse | WALK: C20_79_LEVEL_24_BackToThePC |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_79_LEVEL_24 step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8, 9:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_79_LEVEL_24 step 8, 9](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+## C20_80_LEVEL_25
+
+*POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | RAISE: C20_80_LEVEL_25_Raise |
+| **9** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | Training done: at the nurse | WALK: C20_80_LEVEL_25_BackToThePC |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_80_LEVEL_25 step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8, 9:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_80_LEVEL_25 step 8, 9](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+## C20_81_LEVEL_26
+
+*POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | RAISE: C20_81_LEVEL_26_Raise |
+| **9** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | Training done: at the nurse | WALK: C20_81_LEVEL_26_BackToThePC |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_81_LEVEL_26 step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8, 9:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_81_LEVEL_26 step 8, 9](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+## C20_82_LEVEL_27
+
+*POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | RAISE: C20_82_LEVEL_27_Raise |
+| **9** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | Training done: at the nurse | WALK: C20_82_LEVEL_27_BackToThePC |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_82_LEVEL_27 step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8, 9:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_82_LEVEL_27 step 8, 9](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+## C20_83_LEVEL_28
+
+*POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | RAISE: C20_83_LEVEL_28_Raise |
+| **9** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | Training done: at the nurse | WALK: C20_83_LEVEL_28_BackToThePC |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_83_LEVEL_28 step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8, 9:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_83_LEVEL_28 step 8, 9](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+## C20_84_LEVEL_29
+
+*POKeDEX collection: evolving by level (a Pokemon of the PC trained at Victory Road)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | RAISE: C20_84_LEVEL_29_Raise |
+| **9** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | Training done: at the nurse | WALK: C20_84_LEVEL_29_BackToThePC |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_84_LEVEL_29 step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8, 9:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_84_LEVEL_29 step 8, 9](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+## C20_EXP_23_ELITE_FOUR
+
+*POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level with a lot of experience to go? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: BuyRevives |
+| **13** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After a save | TEAM: Team play |
+| **14** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After putting the party back in order | WALK: ToLorelei |
+| **22** | Pokemon League Loreleis Room | (6, 6) | up | After a save | WALK: ToBruno |
+| **30** | Pokemon League Brunos Room | (6, 6) | up | After a save | WALK: ToAgatha |
+| **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
+| **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
+| **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_23_ELITE_FOUR_FlyBack_Fly |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_EXP_23_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_EXP_23_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+**Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
+
+![C20_EXP_23_ELITE_FOUR step 13, 14](images/IndigoPlateau_PokemonCenter_1F_0_9_up.png)
+
+**Step 22:** Pokemon League Loreleis Room (6, 6), facing up
+
+![C20_EXP_23_ELITE_FOUR step 22](images/PokemonLeague_LoreleisRoom_6_6_up.png)
+
+**Step 30:** Pokemon League Brunos Room (6, 6), facing up
+
+![C20_EXP_23_ELITE_FOUR step 30](images/PokemonLeague_BrunosRoom_6_6_up.png)
+
+**Step 38:** Pokemon League Agathas Room (6, 6), facing up
+
+![C20_EXP_23_ELITE_FOUR step 38](images/PokemonLeague_AgathasRoom_6_6_up.png)
+
+**Step 46:** Pokemon League Lances Room (6, 9), facing up
+
+![C20_EXP_23_ELITE_FOUR step 46](images/PokemonLeague_LancesRoom_6_9_up.png)
+
+**Step 52:** Pallet Town (6, 8), facing down
+
+![C20_EXP_23_ELITE_FOUR step 52](images/PalletTown_6_8_down.png)
+
+## C20_EXP_24_ELITE_FOUR
+
+*POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level with a lot of experience to go? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: BuyRevives |
+| **13** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After a save | TEAM: Team play |
+| **14** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After putting the party back in order | WALK: ToLorelei |
+| **22** | Pokemon League Loreleis Room | (6, 6) | up | After a save | WALK: ToBruno |
+| **30** | Pokemon League Brunos Room | (6, 6) | up | After a save | WALK: ToAgatha |
+| **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
+| **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
+| **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_24_ELITE_FOUR_FlyBack_Fly |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_EXP_24_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_EXP_24_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+**Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
+
+![C20_EXP_24_ELITE_FOUR step 13, 14](images/IndigoPlateau_PokemonCenter_1F_0_9_up.png)
+
+**Step 22:** Pokemon League Loreleis Room (6, 6), facing up
+
+![C20_EXP_24_ELITE_FOUR step 22](images/PokemonLeague_LoreleisRoom_6_6_up.png)
+
+**Step 30:** Pokemon League Brunos Room (6, 6), facing up
+
+![C20_EXP_24_ELITE_FOUR step 30](images/PokemonLeague_BrunosRoom_6_6_up.png)
+
+**Step 38:** Pokemon League Agathas Room (6, 6), facing up
+
+![C20_EXP_24_ELITE_FOUR step 38](images/PokemonLeague_AgathasRoom_6_6_up.png)
+
+**Step 46:** Pokemon League Lances Room (6, 9), facing up
+
+![C20_EXP_24_ELITE_FOUR step 46](images/PokemonLeague_LancesRoom_6_9_up.png)
+
+**Step 52:** Pallet Town (6, 8), facing down
+
+![C20_EXP_24_ELITE_FOUR step 52](images/PalletTown_6_8_down.png)
+
+## C20_EXP_25_ELITE_FOUR
+
+*POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level with a lot of experience to go? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: BuyRevives |
+| **13** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After a save | TEAM: Team play |
+| **14** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After putting the party back in order | WALK: ToLorelei |
+| **22** | Pokemon League Loreleis Room | (6, 6) | up | After a save | WALK: ToBruno |
+| **30** | Pokemon League Brunos Room | (6, 6) | up | After a save | WALK: ToAgatha |
+| **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
+| **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
+| **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_25_ELITE_FOUR_FlyBack_Fly |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_EXP_25_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_EXP_25_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+**Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
+
+![C20_EXP_25_ELITE_FOUR step 13, 14](images/IndigoPlateau_PokemonCenter_1F_0_9_up.png)
+
+**Step 22:** Pokemon League Loreleis Room (6, 6), facing up
+
+![C20_EXP_25_ELITE_FOUR step 22](images/PokemonLeague_LoreleisRoom_6_6_up.png)
+
+**Step 30:** Pokemon League Brunos Room (6, 6), facing up
+
+![C20_EXP_25_ELITE_FOUR step 30](images/PokemonLeague_BrunosRoom_6_6_up.png)
+
+**Step 38:** Pokemon League Agathas Room (6, 6), facing up
+
+![C20_EXP_25_ELITE_FOUR step 38](images/PokemonLeague_AgathasRoom_6_6_up.png)
+
+**Step 46:** Pokemon League Lances Room (6, 9), facing up
+
+![C20_EXP_25_ELITE_FOUR step 46](images/PokemonLeague_LancesRoom_6_9_up.png)
+
+**Step 52:** Pallet Town (6, 8), facing down
+
+![C20_EXP_25_ELITE_FOUR step 52](images/PalletTown_6_8_down.png)
+
+## C20_EXP_26_ELITE_FOUR
+
+*POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level with a lot of experience to go? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: BuyRevives |
+| **13** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After a save | TEAM: Team play |
+| **14** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After putting the party back in order | WALK: ToLorelei |
+| **22** | Pokemon League Loreleis Room | (6, 6) | up | After a save | WALK: ToBruno |
+| **30** | Pokemon League Brunos Room | (6, 6) | up | After a save | WALK: ToAgatha |
+| **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
+| **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
+| **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_26_ELITE_FOUR_FlyBack_Fly |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_EXP_26_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_EXP_26_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+**Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
+
+![C20_EXP_26_ELITE_FOUR step 13, 14](images/IndigoPlateau_PokemonCenter_1F_0_9_up.png)
+
+**Step 22:** Pokemon League Loreleis Room (6, 6), facing up
+
+![C20_EXP_26_ELITE_FOUR step 22](images/PokemonLeague_LoreleisRoom_6_6_up.png)
+
+**Step 30:** Pokemon League Brunos Room (6, 6), facing up
+
+![C20_EXP_26_ELITE_FOUR step 30](images/PokemonLeague_BrunosRoom_6_6_up.png)
+
+**Step 38:** Pokemon League Agathas Room (6, 6), facing up
+
+![C20_EXP_26_ELITE_FOUR step 38](images/PokemonLeague_AgathasRoom_6_6_up.png)
+
+**Step 46:** Pokemon League Lances Room (6, 9), facing up
+
+![C20_EXP_26_ELITE_FOUR step 46](images/PokemonLeague_LancesRoom_6_9_up.png)
+
+**Step 52:** Pallet Town (6, 8), facing down
+
+![C20_EXP_26_ELITE_FOUR step 52](images/PalletTown_6_8_down.png)
+
+## C20_EXP_27_ELITE_FOUR
+
+*POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level with a lot of experience to go? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: BuyRevives |
+| **13** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After a save | TEAM: Team play |
+| **14** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After putting the party back in order | WALK: ToLorelei |
+| **22** | Pokemon League Loreleis Room | (6, 6) | up | After a save | WALK: ToBruno |
+| **30** | Pokemon League Brunos Room | (6, 6) | up | After a save | WALK: ToAgatha |
+| **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
+| **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
+| **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_27_ELITE_FOUR_FlyBack_Fly |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_EXP_27_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_EXP_27_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+**Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
+
+![C20_EXP_27_ELITE_FOUR step 13, 14](images/IndigoPlateau_PokemonCenter_1F_0_9_up.png)
+
+**Step 22:** Pokemon League Loreleis Room (6, 6), facing up
+
+![C20_EXP_27_ELITE_FOUR step 22](images/PokemonLeague_LoreleisRoom_6_6_up.png)
+
+**Step 30:** Pokemon League Brunos Room (6, 6), facing up
+
+![C20_EXP_27_ELITE_FOUR step 30](images/PokemonLeague_BrunosRoom_6_6_up.png)
+
+**Step 38:** Pokemon League Agathas Room (6, 6), facing up
+
+![C20_EXP_27_ELITE_FOUR step 38](images/PokemonLeague_AgathasRoom_6_6_up.png)
+
+**Step 46:** Pokemon League Lances Room (6, 9), facing up
+
+![C20_EXP_27_ELITE_FOUR step 46](images/PokemonLeague_LancesRoom_6_9_up.png)
+
+**Step 52:** Pallet Town (6, 8), facing down
+
+![C20_EXP_27_ELITE_FOUR step 52](images/PalletTown_6_8_down.png)
+
+## C20_EXP_28_ELITE_FOUR
+
+*POKeDEX collection: the Elite Four again for experience (a Pokemon of the PC rides along with the EXP. SHARE)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_LEVELS: Anything to evolve by a level with a lot of experience to go? |
+| **8** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: BuyRevives |
+| **13** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After a save | TEAM: Team play |
+| **14** | Indigo Plateau Pokemon Center 1F | (0, 9) | up | After putting the party back in order | WALK: ToLorelei |
+| **22** | Pokemon League Loreleis Room | (6, 6) | up | After a save | WALK: ToBruno |
+| **30** | Pokemon League Brunos Room | (6, 6) | up | After a save | WALK: ToAgatha |
+| **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
+| **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
+| **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_28_ELITE_FOUR_FlyBack_Fly |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_EXP_28_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_EXP_28_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+**Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
+
+![C20_EXP_28_ELITE_FOUR step 13, 14](images/IndigoPlateau_PokemonCenter_1F_0_9_up.png)
+
+**Step 22:** Pokemon League Loreleis Room (6, 6), facing up
+
+![C20_EXP_28_ELITE_FOUR step 22](images/PokemonLeague_LoreleisRoom_6_6_up.png)
+
+**Step 30:** Pokemon League Brunos Room (6, 6), facing up
+
+![C20_EXP_28_ELITE_FOUR step 30](images/PokemonLeague_BrunosRoom_6_6_up.png)
+
+**Step 38:** Pokemon League Agathas Room (6, 6), facing up
+
+![C20_EXP_28_ELITE_FOUR step 38](images/PokemonLeague_AgathasRoom_6_6_up.png)
+
+**Step 46:** Pokemon League Lances Room (6, 9), facing up
+
+![C20_EXP_28_ELITE_FOUR step 46](images/PokemonLeague_LancesRoom_6_9_up.png)
+
+**Step 52:** Pallet Town (6, 8), facing down
+
+![C20_EXP_28_ELITE_FOUR step 52](images/PalletTown_6_8_down.png)
+
+## C20_85_STONES_2
+
+*POKeDEX collection: evolution stones (the Celadon Department Store, the PC in Viridian City)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Indigo Plateau Exterior | (11, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_NO_STONES: Anything to evolve with a stone? |
+| **7** | Vermilion City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | WALK: ToTheSeagallop |
+| **24** | Five Island Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | WALK: GillianStones_ToShore |
+| **43** | Five Island Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | WALK: FerryToVermilion |
+| **56** | Vermilion City Pokemon Center 1F | (7, 4) | up | After a save | WALK: C20_85_STONES_2_OutVermilion |
+
+**Step 1:** Indigo Plateau Exterior (11, 7), facing down
+
+![C20_85_STONES_2 step 1](images/IndigoPlateau_Exterior_11_7_down.png)
+
+**Step 7, 56:** Vermilion City Pokemon Center 1F (7, 4), facing up
+
+![C20_85_STONES_2 step 7, 56](images/VermilionCity_PokemonCenter_1F_7_4_up.png)
+
+**Step 24, 43:** Five Island Pokemon Center 1F (7, 4), facing up
+
+![C20_85_STONES_2 step 24, 43](images/FiveIsland_PokemonCenter_1F_7_4_up.png)
+
+## C20_86_HO_OH
+
+*POKeDEX collection: Ho-Oh on the summit of Navel Rock (the Mystic Ticket; Gillian's prize money, Ultra Balls)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Viridian City | (26, 27) | down | Start of the segment (the segment before saves here) | SKIP_IF_OWNED: Ho-Oh in the table? |
+| **6** | Vermilion City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | WALK: VsSeekerWoman |
+| **26** | Five Island Pokemon Center 1F | (7, 4) | up | After a save | WALK: Gillian_ToShore |
+| **46** | Five Island Pokemon Center 1F | (7, 4) | up | After a save | WALK: GillianAgain_ToShore |
+| **66** | Five Island Pokemon Center 1F | (7, 4) | up | After a save | WALK: FerryToVermilion |
+| **76** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: BuyMaxPotionsForTheLegend |
+| **83** | Fuchsia City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | WALK: BuyUltraBalls |
+| **96** | Vermilion City Pokemon Center 1F | (7, 4) | up | After a save | WALK: ToTheSeagallop |
+| **114** | Navel Rock Summit | (9, 13) | up | After a save | WALK: Ho-Oh_Trigger |
+| **117** | Navel Rock Summit | (9, 12) | up | After a save | HEAL_ITEMS: Heal with items after Ho-Oh |
+| **137** | Vermilion City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | WALK: C20_86_HO_OH_Out |
+
+**Step 1:** Viridian City (26, 27), facing down
+
+![C20_86_HO_OH step 1](images/ViridianCity_26_27_down.png)
+
+**Step 6, 96, 137:** Vermilion City Pokemon Center 1F (7, 4), facing up
+
+![C20_86_HO_OH step 6, 96, 137](images/VermilionCity_PokemonCenter_1F_7_4_up.png)
+
+**Step 26, 46, 66:** Five Island Pokemon Center 1F (7, 4), facing up
+
+![C20_86_HO_OH step 26, 46, 66](images/FiveIsland_PokemonCenter_1F_7_4_up.png)
+
+**Step 76:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_86_HO_OH step 76](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+**Step 83:** Fuchsia City Pokemon Center 1F (7, 4), facing up
+
+![C20_86_HO_OH step 83](images/FuchsiaCity_PokemonCenter_1F_7_4_up.png)
+
+**Step 114:** Navel Rock Summit (9, 13), facing up
+
+![C20_86_HO_OH step 114](images/NavelRock_Summit_9_13_up.png)
+
+**Step 117:** Navel Rock Summit (9, 12), facing up
+
+![C20_86_HO_OH step 117](images/NavelRock_Summit_9_12_up.png)
+
+## C20_87_LUGIA
+
+*POKeDEX collection: Lugia at the base of Navel Rock (the Mystic Ticket; Gillian's prize money, Ultra Balls)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Vermilion City | (15, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_OWNED: Lugia in the table? |
+| **6** | Vermilion City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | WALK: VsSeekerWoman |
+| **26** | Five Island Pokemon Center 1F | (7, 4) | up | After a save | WALK: Gillian_ToShore |
+| **46** | Five Island Pokemon Center 1F | (7, 4) | up | After a save | WALK: GillianAgain_ToShore |
+| **66** | Five Island Pokemon Center 1F | (7, 4) | up | After a save | WALK: FerryToVermilion |
+| **76** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: BuyMaxPotionsForTheLegend |
+| **83** | Fuchsia City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | WALK: BuyUltraBalls |
+| **96** | Vermilion City Pokemon Center 1F | (7, 4) | up | After a save | WALK: ToTheSeagallop |
+| **121** | Navel Rock Base | (10, 16) | up | After a save | WALK: Lugia |
+| **125** | Navel Rock Base | (10, 16) | up | After a save | HEAL_ITEMS: Heal with items after Lugia |
+| **152** | Vermilion City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | WALK: C20_87_LUGIA_Out |
+
+**Step 1:** Vermilion City (15, 7), facing down
+
+![C20_87_LUGIA step 1](images/VermilionCity_15_7_down.png)
+
+**Step 6, 96, 152:** Vermilion City Pokemon Center 1F (7, 4), facing up
+
+![C20_87_LUGIA step 6, 96, 152](images/VermilionCity_PokemonCenter_1F_7_4_up.png)
+
+**Step 26, 46, 66:** Five Island Pokemon Center 1F (7, 4), facing up
+
+![C20_87_LUGIA step 26, 46, 66](images/FiveIsland_PokemonCenter_1F_7_4_up.png)
+
+**Step 76:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_87_LUGIA step 76](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+**Step 83:** Fuchsia City Pokemon Center 1F (7, 4), facing up
+
+![C20_87_LUGIA step 83](images/FuchsiaCity_PokemonCenter_1F_7_4_up.png)
+
+**Step 121, 125:** Navel Rock Base (10, 16), facing up
+
+![C20_87_LUGIA step 121, 125](images/NavelRock_Base_10_16_up.png)
+
+## C20_88_DEOXYS
+
+*POKeDEX collection: Deoxys on Birth Island (the Aurora Ticket; the triangle; Gillian's prize money, Ultra Balls)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Vermilion City | (15, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_OWNED: Deoxys in the table? |
+| **6** | Vermilion City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | WALK: VsSeekerWoman |
+| **26** | Five Island Pokemon Center 1F | (7, 4) | up | After a save | WALK: Gillian_ToShore |
+| **46** | Five Island Pokemon Center 1F | (7, 4) | up | After a save | WALK: GillianAgain_ToShore |
+| **66** | Five Island Pokemon Center 1F | (7, 4) | up | After a save | WALK: FerryToVermilion |
+| **76** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: BuyMaxPotionsForTheLegend |
+| **83** | Fuchsia City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | WALK: BuyUltraBalls |
+| **96** | Vermilion City Pokemon Center 1F | (7, 4) | up | After a save | WALK: ToTheSeagallop |
+| **106** | Birth Island Exterior | (15, 13) | up | After a save | PRESS: StonePress1 |
+| **129** | Birth Island Exterior | (15, 11) | up | After a save | HEAL_ITEMS: Heal with items after Deoxys |
+| **141** | Vermilion City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | WALK: C20_88_DEOXYS_Out |
+
+**Step 1:** Vermilion City (15, 7), facing down
+
+![C20_88_DEOXYS step 1](images/VermilionCity_15_7_down.png)
+
+**Step 6, 96, 141:** Vermilion City Pokemon Center 1F (7, 4), facing up
+
+![C20_88_DEOXYS step 6, 96, 141](images/VermilionCity_PokemonCenter_1F_7_4_up.png)
+
+**Step 26, 46, 66:** Five Island Pokemon Center 1F (7, 4), facing up
+
+![C20_88_DEOXYS step 26, 46, 66](images/FiveIsland_PokemonCenter_1F_7_4_up.png)
+
+**Step 76:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C20_88_DEOXYS step 76](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+
+**Step 83:** Fuchsia City Pokemon Center 1F (7, 4), facing up
+
+![C20_88_DEOXYS step 83](images/FuchsiaCity_PokemonCenter_1F_7_4_up.png)
+
+**Step 106:** Birth Island Exterior (15, 13), facing up
+
+![C20_88_DEOXYS step 106](images/BirthIsland_Exterior_15_13_up.png)
+
+**Step 129:** Birth Island Exterior (15, 11), facing up
+
+![C20_88_DEOXYS step 129](images/BirthIsland_Exterior_15_11_up.png)
+
+## C20_89_UNOWN
+
+*POKeDEX collection: Unown in the Monean Chamber (the Tanoby Key's seven boulders)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Vermilion City | (15, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_OWNED: Unown in the table? |
+| **6** | Vermilion City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | WALK: ToTheSeagallop |
+| **25** | Seven Island Pokemon Center 1F | (7, 4) | up | After a save | WALK: ToTanobyKey |
+| **137** | Seven Island Pokemon Center 1F | (7, 4) | up | After a save | WALK: ToHarbor |
+| **150** | Vermilion City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | WALK: C20_89_UNOWN_Out |
+
+**Step 1:** Vermilion City (15, 7), facing down
+
+![C20_89_UNOWN step 1](images/VermilionCity_15_7_down.png)
+
+**Step 6, 150:** Vermilion City Pokemon Center 1F (7, 4), facing up
+
+![C20_89_UNOWN step 6, 150](images/VermilionCity_PokemonCenter_1F_7_4_up.png)
+
+**Step 25, 137:** Seven Island Pokemon Center 1F (7, 4), facing up
+
+![C20_89_UNOWN step 25, 137](images/SevenIsland_PokemonCenter_1F_7_4_up.png)
+
+## C20_90_PORYGON
+
+*POKeDEX collection: PORYGON for 9999 COINS (the Game Corner's slot machines)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Vermilion City | (15, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_OWNED: Porygon in the table? |
+| **6** | Vermilion City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | WALK: VsSeekerWoman |
+| **26** | Five Island Pokemon Center 1F | (7, 4) | up | After a save | WALK: Gillian_ToShore |
+| **46** | Five Island Pokemon Center 1F | (7, 4) | up | After a save | WALK: GillianAgain_ToShore |
+| **66** | Five Island Pokemon Center 1F | (7, 4) | up | After a save | WALK: FerryToVermilion |
+| **76** | Vermilion City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | WALK: VsSeekerWoman |
+| **96** | Five Island Pokemon Center 1F | (7, 4) | up | After a save | WALK: Gillian_ToShore |
+| **116** | Five Island Pokemon Center 1F | (7, 4) | up | After a save | WALK: GillianAgain_ToShore |
+| **136** | Five Island Pokemon Center 1F | (7, 4) | up | After a save | WALK: FerryToVermilion |
+| **146** | Vermilion City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | WALK: VsSeekerWoman |
+| **166** | Five Island Pokemon Center 1F | (7, 4) | up | After a save | WALK: Gillian_ToShore |
+| **186** | Five Island Pokemon Center 1F | (7, 4) | up | After a save | WALK: FerryToVermilion |
+| **201** | Celadon City Game Corner | (6, 4) | up | After a save | WALK: ToTheCoinsClerkLook1 |
+| **226** | Celadon City Game Corner | (7, 6) | left | After a save | WALK: BackToTheCoinsClerk |
+| **233** | Celadon City Pokemon Center 1F | (7, 4) | up | After a save | WALK: ToThePrizeClerk |
+| **243** | Celadon City Game Corner | (7, 6) | left | After a save | WALK: BackToThePrizeClerk |
+| **253** | Celadon City Game Corner | (7, 6) | left | After a save | WALK: BackToThePrizeClerk |
+| **263** | Celadon City Game Corner | (7, 6) | left | After a save | WALK: BackToThePrizeClerk |
+| **273** | Celadon City Game Corner | (7, 6) | left | After a save | WALK: BackToThePrizeClerk |
+| **283** | Celadon City Game Corner | (7, 6) | left | After a save | WALK: BackToThePrizeClerk |
+| **293** | Celadon City Game Corner | (7, 6) | left | After a save | WALK: BackToThePrizeClerk |
+| **303** | Celadon City Game Corner | (7, 6) | left | After a save | WALK: BackToThePrizeClerk |
+| **313** | Celadon City Game Corner | (7, 6) | left | After a save | WALK: BackToThePrizeClerk |
+| **323** | Celadon City Game Corner | (7, 6) | left | After a save | WALK: BackToThePrizeClerk |
+| **333** | Celadon City Game Corner | (7, 6) | left | After a save | WALK: BackToThePrizeClerk |
+| **343** | Celadon City Game Corner | (7, 6) | left | After a save | WALK: BackToThePrizeClerk |
+| **353** | Celadon City Game Corner | (7, 6) | left | After a save | WALK: BackToThePrizeClerk |
+| **363** | Celadon City Game Corner | (7, 6) | left | After a save | WALK: BackToThePrizeClerk |
+| **373** | Celadon City Game Corner | (7, 6) | left | After a save | WALK: BackToThePrizeClerk |
+| **381** | Celadon City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | WALK: C20_90_PORYGON_Out |
+
+**Step 1:** Vermilion City (15, 7), facing down
+
+![C20_90_PORYGON step 1](images/VermilionCity_15_7_down.png)
+
+**Step 6, 76, 146:** Vermilion City Pokemon Center 1F (7, 4), facing up
+
+![C20_90_PORYGON step 6, 76, 146](images/VermilionCity_PokemonCenter_1F_7_4_up.png)
+
+**Step 26, 46, 66, 96, 116, 136, 166, 186:** Five Island Pokemon Center 1F (7, 4), facing up
+
+![C20_90_PORYGON step 26, 46, 66, 96, 116, 136, 166, 186](images/FiveIsland_PokemonCenter_1F_7_4_up.png)
+
+**Step 201:** Celadon City Game Corner (6, 4), facing up
+
+![C20_90_PORYGON step 201](images/CeladonCity_GameCorner_6_4_up.png)
+
+**Step 226, 243, 253, 263, 273, 283, 293, 303, 313, 323, 333, 343, 353, 363, 373:** Celadon City Game Corner (7, 6), facing left
+
+![C20_90_PORYGON step 226, 243, 253, 263, 273, 283, 293, 303, 313, 323, 333, 343, 353, 363, 373](images/CeladonCity_GameCorner_7_6_left.png)
+
+**Step 233, 381:** Celadon City Pokemon Center 1F (7, 4), facing up
+
+![C20_90_PORYGON step 233, 381](images/CeladonCity_PokemonCenter_1F_7_4_up.png)
 

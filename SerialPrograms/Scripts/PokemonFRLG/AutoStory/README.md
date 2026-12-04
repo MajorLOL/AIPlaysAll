@@ -32,6 +32,7 @@ into once every walk is worked out tile by tile:
 | `generate.py` | Builds the story for every starter and writes the header, `story.json` (everything, for inspection) and `STORY.md` (an overview per segment, optionally with every leg drawn on its maps). |
 | `render.py` | Draws the maps for those images with the game's own graphics from your copy of the decompilation (needs Pillow). They are for checking by eye on your own computer: the graphics are Nintendo's and Game Freak's, so these pictures are not committed. |
 | `start_positions.py` | Writes `guide/START-POSITIONS.md` and its pictures. The pictures are a plan drawn from the game data (blocked, grass, water, ledges, doors, people as dots), not the game's graphics, so they can be in the repository. |
+| `chapter_guide.py` | Writes `docs/FRLG-AUTOSTORY.md`, the guide for users: every segment as the "Start at segment" option names it, where it starts and what it does, with the plan pictures of `guide/START-POSITIONS.md`. Needs only `story_spec.py` and that page (no decompilation). `--check` says whether the page is up to date. |
 | `gen_dex.py` | Writes `PokemonFRLG_AutoStoryDex.h`. |
 | `battle_sim.py`, `team_sim.py` | Simulate the big fights with the decompilation's damage formula. They were used to choose the level targets in `story_spec.LEVELS` and the team; the generator does not run them. |
 | `league_again_sim.py` | The League again for prize money (chapters 13 and 15), played the way the program plays it: what its healing items cost and bring, and whether a lost room is better played again from its save or left as a whiteout. The items `league_again()` buys and the rules of `story_heal_with_items()` come from it. |
@@ -82,6 +83,8 @@ the change did to the routes.
    `talk("MAP_ROCK_TUNNEL_B1F", xy=[2, 6], mode="battle", label="PokeManiac Cooper")`.
 2. Run `generate.py` and read the step list of the segment in `out/STORY.md`.
 3. Copy the header, build, and test the segment on the console.
+4. Run `start_positions.py` (on the new `out/story.json`) and then `chapter_guide.py`, so the
+   guides for users show the changed story.
 
 Step numbers inside a segment are what the program's "Start at step"
 option counts. Adding or moving steps changes them for that segment.

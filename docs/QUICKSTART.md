@@ -34,7 +34,7 @@ AutoStory plays the story of Pokémon FireRed or LeafGreen on the Switch by itse
 4. To play from the very beginning, turn on **Start a new game**. This **deletes the save on the cartridge**, and it cannot be brought back. The program then plays the intro, sets the game options itself (Text Speed Fast, Battle Scene Off, Battle Style Set) and saves in the bedroom.
 5. Press **Start**.
 
-The story is cut into **segments** (C0_01, C0_02, ...) of **steps**. After each save the program sets **Start at segment** and **Start at step** to that save, so to go on later, leave them as they are and press Start again. The log also says where the last save was: "Saved. To go on from this save later: ...".
+The story is cut into **segments** (C0_01, C0_02, ...) of **steps**. After each save the program sets **Start at segment** and **Start at step** to that save, so to go on later, leave them as they are and press Start again. The log also says where the last save was: "Saved. To go on from this save later: ...". What each segment does and where the player stands when it starts: [FRLG-AUTOSTORY.md](FRLG-AUTOSTORY.md).
 
 ## 4. Reporting a problem
 
