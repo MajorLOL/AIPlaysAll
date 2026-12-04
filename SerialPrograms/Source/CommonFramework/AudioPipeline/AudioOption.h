@@ -59,6 +59,12 @@ public:
         return m_input_cache.find(type) != m_input_cache.end();
     }
 
+    //  AIPlaysAll: "None" was picked by hand under "Audio Input". Only then a
+    //  program keeps no sound; otherwise it takes the setup page's card. (The
+    //  cache is no sign of that: the setup page's card itself lands in it when
+    //  the session is made, before the saved settings are loaded.)
+    bool m_none_chosen = false;
+
     const AudioDeviceInfo& output_device() const{ return m_output_device; }
     AudioDisplayType display_type() const{ return m_display_type; }
     double volume() const{ return m_volume; }

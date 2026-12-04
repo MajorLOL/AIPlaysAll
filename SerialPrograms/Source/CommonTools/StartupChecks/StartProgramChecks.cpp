@@ -4,6 +4,8 @@
  *
  */
 
+#include <chrono>
+#include <thread>
 #include "Common/Cpp/Exceptions.h"
 //#include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
@@ -23,6 +25,14 @@ void check_feedback(VideoStream& stream, FeedbackType feedback){
         return;
     }
     VideoSnapshot screen = stream.video().snapshot();
+    //  AIPlaysAll: a program that is started at once (a double-click in the
+    //  list) asks for the picture while the capture card has only just been
+    //  opened (~0.1 s after "Starting Camera"). Give it up to 3 seconds for
+    //  its first picture before saying there is no video.
+    for (int c = 0; !screen && c < 60; c++){
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        screen = stream.video().snapshot();
+    }
     if (screen){
         return;
     }

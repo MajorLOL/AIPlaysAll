@@ -47,8 +47,8 @@ static std::shared_ptr<VideoSourceDescriptor> source_or_setup_card(Logger& logge
     if (descriptor && descriptor->type != VideoSourceType::None){
         return descriptor;
     }
-    if (option.has_cached_descriptor(VideoSourceType::Camera)){
-        //  A camera was chosen before and "None" after it: keep that.
+    if (option.m_none_chosen){
+        //  "None" was picked by hand: keep that.
         return descriptor;
     }
     const AIPlaysAll::SetupCard card = AIPlaysAll::setup_capture_card();
@@ -245,6 +245,14 @@ void VideoSession::set_source(
         );
     }
     run_commands();
+}
+void VideoSession::choose_source(const std::shared_ptr<VideoSourceDescriptor>& device){
+    auto scope = m_sanitizer.check_scope();
+    {
+        WriteSpinLock lg(m_state_lock, PA_CURRENT_FUNCTION);
+        m_option.m_none_chosen = device->type == VideoSourceType::None;
+    }
+    set_source(device);
 }
 void VideoSession::set_resolution(Resolution resolution){
     auto scope = m_sanitizer.check_scope();
