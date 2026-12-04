@@ -10118,6 +10118,8 @@ private:
 struct ReadyCheck{
     std::atomic<bool> done{false};
     bool ok = false;
+    //  A board restarted from too little power while it was asked.
+    bool low_power = false;
     QString port;
     QString device;
 };
@@ -10129,20 +10131,29 @@ public:
         , m_console(canvas.console_code())
     {
         canvas.set_focus_id("ready-skip");
-        const std::function<bool(const QString&, QString&, QString&)> check = canvas.request().board_ready_check;
+        start_check();
+    }
+
+    //  Asks the board, on a thread of its own (again with "Check again").
+    void start_check(){
+        const std::function<bool(const QString&, QString&, QString&)> check = m_canvas->request().board_ready_check;
+        const std::function<quint64()> brownouts = m_canvas->request().board_brownouts;
         std::shared_ptr<ReadyCheck> state = std::make_shared<ReadyCheck>();
         m_check = state;
+        m_stage = 0;
         const QString console = m_console;
-        std::thread([check, console, state]{
+        std::thread([check, brownouts, console, state]{
             bool ok = false;
             QString port;
             QString device;
+            const quint64 before = brownouts ? brownouts() : 0;
             try{
                 ok = check && check(console, port, device);
             }catch (...){
                 device = "The check could not be made.";
             }
             state->ok = ok;
+            state->low_power = !ok && brownouts && brownouts() != before;
             state->port = port;
             state->device = device;
             state->done.store(true, std::memory_order_release);
@@ -10153,20 +10164,23 @@ public:
         return "ready";
     }
     virtual QString state() const override{
-        const char* stage = m_stage == 0 ? "checking" : m_stage == 1 ? "ok" : "none";
+        const char* stage = m_stage == 0 ? "checking" : m_stage == 1 ? "ok" : m_stage == 3 ? "power" : "none";
         return QString("console=%1;check=%2;port=%3;device=%4").arg(m_console, QString(stage), m_port, m_device);
     }
 
     virtual void step(double dt) override{
         m_clock += dt;
         if (m_stage == 0 && m_check && m_check->done.load(std::memory_order_acquire)){
-            m_stage = m_check->ok ? 1 : 2;
+            m_stage = m_check->ok ? 1 : m_check->low_power ? 3 : 2;
             m_port = m_check->port;
             m_device = m_check->device;
             m_check.reset();
             m_since = 0;
             if (m_stage == 1){
                 m_canvas->set_focus_id("continue");
+            }else if (m_stage == 3){
+                //  Too little power: it stays, to be read and fixed.
+                m_canvas->set_focus_id("ready-again");
             }
         }else if (m_stage == 2 && !m_left){
             //  Nothing found: a moment to read it, then the boards (the usual setup).
@@ -10182,6 +10196,7 @@ public:
     virtual void paint(Canvas& canvas, QPainter& painter, double t) override{
         const Intro in = intro_for(canvas);
         const bool ok = m_stage == 1;
+        const bool power = m_stage == 3;
         const int checking[3] = {1, 2, 2};
         const int done[3] = {0, 0, 1};
         if (ok){
@@ -10192,6 +10207,7 @@ public:
 
         const QString console_name = m_console == "switch2" ? QString("Nintendo Switch 2") : QString("Nintendo Switch");
         const QString heading = ok ? T("Everything is already set up")
+            : power ? T("Your board gets too little power")
             : m_stage == 2 ? T("No controller that works yet")
             : T("Looking for your controller...");
         const double heading_px = ok ? 96 : 80;
@@ -10199,6 +10215,8 @@ public:
         QString sub;
         if (ok){
             sub = T("The board on %1 answers and can be the controller of the %2. You can skip the steps of the board.").arg(m_port, console_name);
+        }else if (power){
+            sub = T("The board restarted because it gets too little power from its USB port. Plug it into another USB port, best one at the back of the PC and not in a hub, or use another, short USB cable. Then check again.");
         }else if (m_stage == 2){
             sub = T("The steps of the board follow.");
         }else{
@@ -10207,9 +10225,9 @@ public:
         const double sub_y = 280 + heading_height(heading, heading_px, 1640) + 30;
         draw_sub(painter, sub, 140, sub_y, prog(t, in.sub, in.sub + 0.8), 1.0, 34, 780);
         const double reveal = eo(prog(t, in.bar, in.bar + 0.8));
-        if (ok && !m_device.isEmpty()){
+        if ((ok || power) && !m_device.isEmpty()){
             const double y = sub_y + sub_height(sub, 34, 780) + 30;
-            draw_text(painter, m_device, 144, y, ui_font(26, 600), with_alpha(GREEN, reveal));
+            draw_text(painter, m_device, 144, y, ui_font(26, 600), with_alpha(ok ? GREEN : ORANGE, reveal));
         }
 
         //  The console at the right; while it is asked, a turning arc under it.
@@ -10249,6 +10267,10 @@ public:
         if (m_stage != 2){
             draw_button(canvas, painter, "ready-skip", skip, 136 + back_w + 40, 960, ButtonKind::LINK, std::min(1.0, b * 1.35));
         }
+        if (power){
+            const QString again = T("Check again");
+            draw_button(canvas, painter, "ready-again", again, 1780 - button_width(again, ButtonKind::PRIMARY), 950, ButtonKind::PRIMARY, b);
+        }
         if (ok){
             const bool has_games = !canvas.request().games.empty();
             const QString text = has_games ? T("Continue") : T("Start");
@@ -10263,6 +10285,9 @@ public:
             result.board_ready = true;
             result.board_port = m_port;
             canvas.end_installation();
+        }else if (id == "ready-again" && m_stage == 3){
+            start_check();
+            m_canvas->set_focus_id("ready-skip");
         }else if (id == "ready-skip" && m_stage != 2){
             m_left = true;
             canvas.skip_ready_check(m_console);
@@ -10278,6 +10303,8 @@ public:
     virtual void enter_pressed(Canvas& canvas) override{
         if (m_stage == 1){
             activate(canvas, "continue");
+        }else if (m_stage == 3){
+            activate(canvas, "ready-again");
         }
     }
 
@@ -10285,7 +10312,8 @@ private:
     Canvas* m_canvas;
     QString m_console;
     std::shared_ptr<ReadyCheck> m_check;
-    //  0 asking the board, 1 it works, 2 nothing found.
+    //  0 asking the board, 1 it works, 2 nothing found, 3 a board restarted
+    //  from too little power (another USB port or cable, then check again).
     int m_stage = 0;
     QString m_port;
     QString m_device;
@@ -17157,6 +17185,46 @@ int run_setup_test(QApplication& application, const QString& folder){
             save(none, folder, "setup-70-ready-none");
             none.wait(4.0);
             checker.check(none.page_name() == "board", "and the steps of the board follow by themselves");
+        }
+        {
+            //  A board that restarts from too little power while it is asked
+            //  (an ESP32's brownout): the page says so and stays.
+            SetupRequest r = ready_request("switch", false);
+            std::shared_ptr<std::atomic<quint64>> brownouts = std::make_shared<std::atomic<quint64>>(0);
+            r.board_ready_check = [brownouts](const QString&, QString&, QString& device){
+                QThread::msleep(600);
+                brownouts->fetch_add(1);
+                device = "the board on COM4 restarted from too little power (brownout)";
+                return false;
+            };
+            r.board_brownouts = [brownouts]{
+                return brownouts->load();
+            };
+            Canvas power(r, true);
+            power.resize(1280, 720);
+            QEventLoop power_loop;
+            power.start(&power_loop);
+            power.show();
+            power.wait(2.5);
+            power.click("continue");
+            power.wait(0.8);
+            wait_check(power);
+            power.wait(1.5);
+            checker.check(power.page_state().contains("check=power"), "too little power: the page says so (" + power.page_state() + ")");
+            checker.check(power.has_hit("ready-again") && power.has_hit("ready-skip") && power.has_hit("back"), "with Check again, Skip the check and Back");
+            checker.check(power.focus_id() == "ready-again", "and the focus on Check again");
+            save(power, folder, "setup-70b-ready-power");
+            power.wait(3.0);
+            checker.check(power.page_name() == "ready", "it stays, to be fixed");
+            power.click("ready-again");
+            power.wait(0.2);
+            checker.check(power.page_state().contains("check=checking"), "Check again asks the board again");
+            wait_check(power);
+            power.wait(0.5);
+            checker.check(brownouts->load() == 2 && power.page_state().contains("check=power"), "and says it again");
+            power.click("ready-skip");
+            power.wait(2.8);
+            checker.check(power.page_name() == "board", "Skip the check: the boards");
         }
         {
             const SetupRequest r = ready_request("ps3", true);

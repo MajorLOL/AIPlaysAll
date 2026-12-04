@@ -51,6 +51,7 @@
 #include "Assistant/Assistant_Settings.h"
 #include "ClaudePlays/ClaudePlays_Consoles.h"
 #include "VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudeRules.h"
+#include "AIPlaysAll_Brownout.h"
 #include "AIPlaysAll_CaptureCards.h"
 #include "AIPlaysAll_ConsoleGuide.h"
 #include "AIPlaysAll_Instances.h"
@@ -281,6 +282,15 @@ CheckResult check_own_tests(){
     }
     {
         QStringList report;
+        if (brownout_tests(report) != 0){
+            failed += "the lines of a board with too little power";
+            for (const QString& line : report){
+                std::cerr << line.toStdString() << std::endl;
+            }
+        }
+    }
+    {
+        QStringList report;
         if (capture_card_tests(report) != 0){
             failed += "the list of the capture cards";
             for (const QString& line : report){
@@ -347,6 +357,20 @@ CheckResult check_capture(CheckupInputs inputs){
 }
 
 CheckResult check_board(const CheckupInputs& inputs){
+    //  An ESP32 that restarted from too little power (a tip of Pokemon
+    //  Automation's Discord: another USB port or cable).
+    if (!inputs.brownout_time.isEmpty()){
+        Said detail = inputs.brownout_not_connected_since
+            ? say("At %1 the board restarted because it gets too little power from its USB port (the log says ESP_RST_BROWNOUT), and no board connected after that.", {inputs.brownout_time})
+            : say("At %1 the board restarted because it gets too little power from its USB port (the log says ESP_RST_BROWNOUT). It connected again after that, but it can drop off again in the middle of a program.", {inputs.brownout_time});
+        if (!inputs.ports.isEmpty()){
+            detail = joined(detail, say("COM ports: %1.", {inputs.ports.join("; ")}));
+        }
+        return result("board", "Controller board",
+            inputs.brownout_not_connected_since ? CheckState::FAILED : CheckState::WARNING,
+            detail, say(BROWNOUT_FIX)
+        );
+    }
     if (inputs.ports.isEmpty()){
         return result("board", "Controller board", CheckState::WARNING,
             say("No COM port is seen: no board for a console is plugged in."),
@@ -967,6 +991,11 @@ CheckupInputs current_checkup_inputs(){
         inputs.ports += line;
         inputs.port_hints += hint;
     }
+    const BrownoutState brownout = current_brownout_state();
+    if (brownout.seen()){
+        inputs.brownout_time = brownout.brownout.toString("HH:mm");
+        inputs.brownout_not_connected_since = brownout.not_connected_since();
+    }
     return inputs;
 }
 
@@ -1308,6 +1337,9 @@ void start_checkup_at_start(QWidget* window){
     if (is_test_run()){
         return;
     }
+    //  A board that restarts from too little power while the program runs: a
+    //  message with the fix at once (the check of the board says it too).
+    show_brownout_messages_in(window);
     QPointer<QWidget> pointer(window);
     //  A while after the window is up, after the check for updates (5 s).
     QTimer::singleShot(20000, window, [pointer]{
@@ -1432,6 +1464,24 @@ int checkup_tests(QStringList& report){
     check(new_failures(report_a, report_b) == QStringList{"board"}, "only what failed since the last time");
     check(new_failures(CheckupReport(), report_b).size() == 2, "everything that failed when there was no report");
     check(new_failures(report_b, report_a).isEmpty(), "nothing new when less failed");
+
+    //  A board that restarted from too little power: the check of the board says so.
+    {
+        CheckupInputs inputs;
+        inputs.ports = QStringList{"COM4 (USB VID 303A PID 1001, Espressif)"};
+        inputs.port_hints = QStringList{"esp32"};
+        check(check_board(inputs).state == CheckState::OK, "a board on its port: OK");
+        inputs.brownout_time = "14:02";
+        inputs.brownout_not_connected_since = true;
+        const CheckResult failed = check_board(inputs);
+        check(failed.state == CheckState::FAILED && failed.detail.contains("14:02") &&
+            failed.fix == QString::fromUtf8(BROWNOUT_FIX), "too little power and not connected since: FAILED, another USB port or cable");
+        inputs.brownout_not_connected_since = false;
+        check(check_board(inputs).state == CheckState::WARNING, "connected again after it: a warning");
+        inputs.ports.clear();
+        inputs.port_hints.clear();
+        check(check_board(inputs).state == CheckState::WARNING, "also when the board is not on a port now");
+    }
     return failures;
 }
 
