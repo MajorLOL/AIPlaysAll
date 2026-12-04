@@ -65,7 +65,7 @@ Each is described in [CONSOLES.md](CONSOLES.md). For any of them: do the setup f
 - [ ] **6.7 Steam Deck and PC** (ESP32-S3 as a USB pad). Also *Forza Horizon > Drive on its own* on a track made for it.
 - [ ] **6.8 iPhone** (ESP32-S3 as a keyboard, Full Keyboard Access on).
 - [ ] **6.9 PlayStation Classic** (Pico with OGX-Mini in its PS Classic mode).
-- [ ] **6.10 Wii U** (Raspberry Pi with a 5 GHz USB Wi-Fi adapter as the GamePad). Testers wanted.
+- [ ] **6.10 Wii U** (Raspberry Pi with a 5 GHz USB Wi-Fi adapter as the GamePad). Testers wanted. Steps: [WiiU/vanilla-bridge/README.md](../WiiU/vanilla-bridge/README.md). Send with your report: the AIPlaysAll log, `~/wiiu-bridge.log` and `~/vanilla-pipe.log` from the Pi, and the two pictures in the folder `WiiU`.
 - [ ] **6.11 PlayStation Vita** (HENkaku with vita-agent-bridge).
 - [ ] **6.12 Titan Two.** Do: record a macro with a Pro Controller, then *Macro > Write a script for a Titan Two*, and compile the `.gpc` in Gtuner IV. Expect: it compiles without errors, and on the console ZL+MINUS starts and stops the macro.
 
