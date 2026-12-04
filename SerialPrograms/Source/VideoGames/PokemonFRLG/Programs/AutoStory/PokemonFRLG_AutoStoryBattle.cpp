@@ -2084,8 +2084,27 @@ StoryBattleResult run_story_battle(
             fade_index = (int)callbacks.size();
             callbacks.emplace_back(fade);
         }
+        //  The level-up window (stat gains, then the new stats) hides the
+        //  advance arrow, so none of the above sees it: without this the
+        //  wait ran out first, some 15 seconds for each of its two pages
+        //  (Dennis' build 158 log, 4 December 2026: 30 seconds a level).
+        BattleLevelUpWatcher level_up_window(COLOR_RED, BattleLevelUpDialog::either, Language::English);
+        const int level_up_index = (int)callbacks.size();
+        callbacks.emplace_back(level_up_window);
         context.wait_for_all_requests();
         int ret = wait_until(console, context, 6000ms, callbacks);
+        if (ret == level_up_index){
+            seen_battle = true;
+            battle_confirmed = true;
+            memory.level_up_seen = true;
+            memory.member_moves_known = false;
+            last_activity = current_time();
+            unknown_in_row = 0;
+            console.log("Level-up window.");
+            pbf_press_button(context, BUTTON_A, 160ms, 840ms);
+            context.wait_for_all_requests();
+            continue;
+        }
         if (fade_index >= 0 && ret == fade_index){
             //  Black. What comes after it, once the picture is back: the
             //  overworld (the battle is over), more of the battle (back from

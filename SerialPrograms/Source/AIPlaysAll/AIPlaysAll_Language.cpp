@@ -918,7 +918,12 @@ private:
             line.level = 2;
         }else if (color == COLOR_ORANGE || color == COLOR_YELLOW){
             line.level = 1;
-        }else if (text.contains("error", Qt::CaseInsensitive) || text.contains("exception", Qt::CaseInsensitive)){
+        }else if (
+            //  "Shiny sound detected! Error Coefficient = 0.67" is no error
+            //  (build 158: a shiny stood as ERROR in the debug report).
+            QString(text).remove("error coefficient", Qt::CaseInsensitive).contains("error", Qt::CaseInsensitive) ||
+            text.contains("exception", Qt::CaseInsensitive)
+        ){
             line.level = 2;
         }else if (text.contains("warning", Qt::CaseInsensitive)){
             line.level = 1;

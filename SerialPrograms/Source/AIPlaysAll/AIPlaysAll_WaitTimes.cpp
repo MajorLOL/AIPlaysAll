@@ -14,6 +14,7 @@
 #include <thread>
 #include "Common/Cpp/Color.h"
 #include "Common/Cpp/Time.h"
+#include "Common/Cpp/Filesystem/Filesystem.h"
 #include "Common/Cpp/Hardware/Hardware.h"
 #include "Common/Cpp/Json/JsonArray.h"
 #include "Common/Cpp/Json/JsonObject.h"
@@ -109,6 +110,13 @@ std::string file_path(){
     return SETTINGS_PATH() + FILE_NAME;
 }
 JsonObject read_file(){
+    //  Not there before the first run: no FileException (it went to stderr
+    //  as an error in each first run's log, build 158).
+    try{
+        if (!Filesystem::exists(Filesystem::Path(file_path()))){
+            return JsonObject();
+        }
+    }catch (...){}
     try{
         JsonValue json = load_json_file(file_path());
         JsonObject* object = json.to_object();
