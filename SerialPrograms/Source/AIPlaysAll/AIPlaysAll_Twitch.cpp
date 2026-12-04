@@ -9,6 +9,7 @@
 #include <cctype>
 #include <memory>
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
+#include "AIPlaysAll_StoryProgress.h"
 #include "AIPlaysAll_Twitch.h"
 
 namespace PokemonAutomation{
@@ -1553,7 +1554,8 @@ std::string hall_json(const std::vector<DetourRecord>& records, size_t count){
 //  ---------------------------------------------------------------------
 
 std::string twitch_test_failures(){
-    std::string failures;
+    //  The story's progress in the overlay (AIPlaysAll_StoryProgress.h).
+    std::string failures = story_progress_test_failures();
     auto check = [&](bool ok, const std::string& what){
         if (!ok){
             failures += what + "\n";

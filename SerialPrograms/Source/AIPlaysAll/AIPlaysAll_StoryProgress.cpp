@@ -1,0 +1,262 @@
+/*  AIPlaysAll: where a story program is, for the stream
+ *
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
+ *  (https://github.com/PokemonAutomation/).
+ *
+ */
+
+#include <algorithm>
+#include <cctype>
+#include <chrono>
+#include <mutex>
+#include "AIPlaysAll_Twitch.h"
+#include "AIPlaysAll_StoryProgress.h"
+
+namespace PokemonAutomation{
+namespace AIPlaysAll{
+
+
+namespace{
+
+std::mutex& progress_lock(){
+    static std::mutex lock;
+    return lock;
+}
+StoryProgress& progress_now(){
+    static StoryProgress progress;
+    return progress;
+}
+int64_t now_ms(){
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::system_clock::now().time_since_epoch()
+    ).count();
+}
+
+}
+
+
+void story_progress_start(const std::string& game, const std::vector<std::string>& badges){
+    std::lock_guard<std::mutex> lg(progress_lock());
+    StoryProgress& progress = progress_now();
+    progress = StoryProgress();
+    progress.running = true;
+    progress.game = game;
+    progress.badges = badges;
+    progress.badges_had.assign(badges.size(), false);
+    progress.started_when = now_ms();
+}
+
+void story_progress_part(
+    int chapter, const std::string& id, const std::string& title,
+    size_t number, size_t count, size_t badges_had
+){
+    std::lock_guard<std::mutex> lg(progress_lock());
+    StoryProgress& progress = progress_now();
+    progress.chapter = chapter;
+    progress.part_id = id;
+    progress.part = title;
+    progress.part_number = number;
+    progress.part_count = count;
+    progress.step = 0;
+    progress.step_count = 0;
+    progress.doing.clear();
+    for (size_t i = 0; i < progress.badges_had.size(); i++){
+        progress.badges_had[i] = i < badges_had;
+    }
+}
+
+void story_progress_step(size_t step, size_t count, const std::string& doing){
+    std::lock_guard<std::mutex> lg(progress_lock());
+    StoryProgress& progress = progress_now();
+    progress.step = step;
+    progress.step_count = count;
+    progress.doing = doing;
+}
+
+void story_progress_saved(const std::string& where){
+    std::lock_guard<std::mutex> lg(progress_lock());
+    StoryProgress& progress = progress_now();
+    progress.saved_at = where;
+    progress.saved_when = now_ms();
+    //  Saved: whatever went wrong before is behind.
+    progress.note.clear();
+}
+
+void story_progress_note(const std::string& note){
+    std::lock_guard<std::mutex> lg(progress_lock());
+    progress_now().note = note;
+}
+
+void story_progress_end(){
+    std::lock_guard<std::mutex> lg(progress_lock());
+    progress_now() = StoryProgress();
+}
+
+StoryProgress story_progress(){
+    std::lock_guard<std::mutex> lg(progress_lock());
+    return progress_now();
+}
+
+
+std::string badge_of_title(const std::string& title){
+    const std::string BADGE = " Badge";
+    size_t at = title.find(BADGE);
+    while (at != std::string::npos){
+        //  " Badge" as a word ("Badges" too, not "Badger").
+        const size_t after = at + BADGE.size();
+        const bool word_end = after >= title.size() || !std::isalpha((unsigned char)title[after]) || title[after] == 's';
+        size_t begin = at;
+        while (begin > 0 && std::isalpha((unsigned char)title[begin - 1])){
+            begin--;
+        }
+        if (word_end && begin < at && std::isupper((unsigned char)title[begin])){
+            return title.substr(begin, at - begin);
+        }
+        at = title.find(BADGE, at + 1);
+    }
+    return "";
+}
+
+
+namespace{
+
+std::string number(size_t value){
+    return std::to_string(value);
+}
+
+std::string ago(int64_t ms){
+    const int64_t minutes = ms / 60000;
+    if (minutes < 1){
+        return "just now";
+    }
+    if (minutes < 60){
+        return std::to_string(minutes) + " min ago";
+    }
+    return std::to_string(minutes / 60) + " h " + std::to_string(minutes % 60) + " min ago";
+}
+
+}
+
+std::string story_progress_json(const StoryProgress& progress, int64_t now){
+    using Twitch::json_escaped;
+    std::string out = "{\"running\":";
+    out += progress.running ? "true" : "false";
+    if (!progress.running){
+        return out + "}";
+    }
+    out += ",\"game\":\"" + json_escaped(progress.game) + "\"";
+    out += ",\"chapter\":" + std::to_string(progress.chapter);
+    out += ",\"part\":\"" + json_escaped(progress.part) + "\"";
+    out += ",\"part_id\":\"" + json_escaped(progress.part_id) + "\"";
+    out += ",\"part_number\":" + number(progress.part_number);
+    out += ",\"part_count\":" + number(progress.part_count);
+    out += ",\"step\":" + number(progress.step);
+    out += ",\"step_count\":" + number(progress.step_count);
+    out += ",\"doing\":\"" + json_escaped(progress.doing) + "\"";
+    out += ",\"saved_at\":\"" + json_escaped(progress.saved_at) + "\"";
+    out += ",\"saved_ago_ms\":" + std::to_string(progress.saved_when > 0 ? std::max<int64_t>(0, now - progress.saved_when) : -1);
+    out += ",\"running_ms\":" + std::to_string(progress.started_when > 0 ? std::max<int64_t>(0, now - progress.started_when) : 0);
+    out += ",\"badges\":[";
+    for (size_t i = 0; i < progress.badges.size(); i++){
+        out += i == 0 ? "" : ",";
+        out += "{\"name\":\"" + json_escaped(progress.badges[i]) + "\",\"had\":";
+        out += i < progress.badges_had.size() && progress.badges_had[i] ? "true}" : "false}";
+    }
+    out += "]";
+    out += ",\"note\":\"" + json_escaped(progress.note) + "\"";
+    return out + "}";
+}
+
+std::string story_progress_text(const StoryProgress& progress, int64_t now){
+    if (!progress.running){
+        return "";
+    }
+    std::string out = progress.game + "\n";
+    if (!progress.part.empty()){
+        out += (progress.chapter > 0 ? "Chapter " + std::to_string(progress.chapter) + ": " : std::string()) + progress.part;
+        if (progress.step_count > 0){
+            out += " (step " + number(progress.step) + " of " + number(progress.step_count) + ")";
+        }
+        out += "\n";
+    }
+    if (!progress.doing.empty()){
+        out += progress.doing + "\n";
+    }
+    if (!progress.badges.empty()){
+        size_t had = 0;
+        std::string names;
+        for (size_t i = 0; i < progress.badges.size(); i++){
+            if (i < progress.badges_had.size() && progress.badges_had[i]){
+                had++;
+                names += (names.empty() ? ": " : ", ") + progress.badges[i];
+            }
+        }
+        out += "Badges " + number(had) + "/" + number(progress.badges.size()) + names + "\n";
+    }
+    out += progress.saved_when > 0
+        ? "Last save: " + progress.saved_at + ", " + ago(now - progress.saved_when) + "\n"
+        : std::string("Not saved yet in this run\n");
+    if (!progress.note.empty()){
+        out += progress.note + "\n";
+    }
+    return out;
+}
+
+
+std::string story_progress_test_failures(){
+    std::string failures;
+    auto check = [&](bool ok, const std::string& what){
+        if (!ok){
+            failures += "Story progress: " + what + "\n";
+        }
+    };
+
+    check(badge_of_title("Defeat Brock (Boulder Badge)") == "Boulder", "badge in brackets");
+    check(badge_of_title("Lt. Surge: trainers, trash can puzzle, Thunder Badge") == "Thunder", "badge at the end");
+    check(badge_of_title("Quiz and Blaine (Volcano Badge); decline Bill's invitation") == "Volcano", "badge in the middle");
+    check(badge_of_title("Boulder Badge + TM39") == "Boulder", "badge at the start");
+    check(badge_of_title("Rival on Route 22, the badge guards on Route 23").empty(), "\"the badge guards\" is no badge");
+    check(badge_of_title("Champion again, Hall of Fame").empty(), "no badge");
+    check(badge_of_title(" Badge").empty(), "a badge without a name");
+
+    {
+        StoryProgress progress;
+        check(story_progress_json(progress, 0) == "{\"running\":false}", "nothing runs: " + story_progress_json(progress, 0));
+        check(story_progress_text(progress, 0).empty(), "nothing runs: no text");
+    }
+    {
+        StoryProgress progress;
+        progress.running = true;
+        progress.game = "Pokemon FireRed: AutoStory";
+        progress.chapter = 1;
+        progress.part = "Defeat Brock (Boulder Badge)";
+        progress.part_id = "C1_05_BROCK";
+        progress.part_number = 12;
+        progress.part_count = 150;
+        progress.step = 5;
+        progress.step_count = 12;
+        progress.doing = "Battle: \"Brock\" <b>";
+        progress.saved_at = "Train on Route 2, step 3";
+        progress.saved_when = 1000;
+        progress.started_when = 500;
+        progress.badges = {"Boulder", "Cascade"};
+        progress.badges_had = {true, false};
+        const std::string json = story_progress_json(progress, 1000 + 3 * 60000);
+        check(json.find("\"part\":\"Defeat Brock (Boulder Badge)\"") != std::string::npos, "json part: " + json);
+        check(json.find("\"step\":5,\"step_count\":12") != std::string::npos, "json step: " + json);
+        check(json.find("\"saved_ago_ms\":180000") != std::string::npos, "json saved: " + json);
+        check(json.find("{\"name\":\"Boulder\",\"had\":true},{\"name\":\"Cascade\",\"had\":false}") != std::string::npos, "json badges: " + json);
+        check(json.find("<") == std::string::npos && json.find("\\\"Brock\\\"") != std::string::npos, "json escaped: " + json);
+        const std::string text = story_progress_text(progress, 1000 + 3 * 60000);
+        check(text.find("Chapter 1: Defeat Brock (Boulder Badge) (step 5 of 12)") != std::string::npos, "text part: " + text);
+        check(text.find("Badges 1/2: Boulder") != std::string::npos, "text badges: " + text);
+        check(text.find("Last save: Train on Route 2, step 3, 3 min ago") != std::string::npos, "text save: " + text);
+        progress.saved_when = 0;
+        check(story_progress_json(progress, 5000).find("\"saved_ago_ms\":-1") != std::string::npos, "not saved yet");
+    }
+    return failures;
+}
+
+
+}
+}
