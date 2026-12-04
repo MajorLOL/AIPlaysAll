@@ -1,0 +1,16 @@
+{
+ "@what": "AIPlaysAll: die Farbprüfung der Capture Card auf dem Bild der Programmseite, in dieser Sprache.",
+ "Check colors": "Farben prüfen",
+ "Check the colors of the card": "Prüfe die Farben der Karte",
+ "On the Switch, open your user page from HOME, then Edit Profile and the icon. Pick any character and stop on the page with the background colors.": "Öffne auf der Switch über HOME deine Benutzerseite, dann Profil bearbeiten und das Symbol. Wähle eine beliebige Figur und bleib auf der Seite mit den Hintergrundfarben.",
+ "Got the first colors": "Erste Farben erfasst",
+ "Now scroll the colors on the Switch all the way down.": "Scrolle die Farben auf der Switch jetzt ganz nach unten.",
+ "Now scroll the colors on the Switch all the way up.": "Scrolle die Farben auf der Switch jetzt ganz nach oben.",
+ "The colors are right": "Die Farben stimmen",
+ "The card shows the colors as they are (%1). Programs that look at colors see what you see.": "Die Karte zeigt die Farben, wie sie sind (%1). Programme, die auf Farben achten, sehen, was du siehst.",
+ "The card changes the colors": "Die Karte verändert die Farben",
+ "It shows them like %1: brighter, with more contrast or more green. Most programs cope. If one misses things, turn off HDR and extra contrast or color in the card's settings.": "Sie zeigt sie wie %1: heller, mit mehr Kontrast oder grüner. Die meisten Programme kommen damit zurecht. Übersieht eines etwas, schalte HDR und zusätzlichen Kontrast oder Farbe in den Einstellungen der Karte aus.",
+ "Colors of an unknown card": "Farben einer unbekannten Karte",
+ "They are %1 levels off the closest known card. The log has the numbers: give them to Claude to add this card.": "Sie weichen %1 Stufen von der nächsten bekannten Karte ab. Die Zahlen stehen im Log: gib sie Claude, um diese Karte hinzuzufügen.",
+ "Only one end of the list was read.": "Nur ein Ende der Liste wurde gelesen."
+}

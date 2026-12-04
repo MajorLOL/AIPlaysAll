@@ -1,0 +1,16 @@
+{
+ "@what": "AIPlaysAll: la comprobación de colores de la capturadora en la imagen de la página de programas, en este idioma.",
+ "Check colors": "Comprobar colores",
+ "Check the colors of the card": "Comprobar los colores de la capturadora",
+ "On the Switch, open your user page from HOME, then Edit Profile and the icon. Pick any character and stop on the page with the background colors.": "En la Switch, abre tu página de usuario desde HOME, luego Editar perfil y el icono. Elige cualquier personaje y quédate en la página de los colores de fondo.",
+ "Got the first colors": "Primeros colores leídos",
+ "Now scroll the colors on the Switch all the way down.": "Ahora desplaza los colores de la Switch hasta abajo del todo.",
+ "Now scroll the colors on the Switch all the way up.": "Ahora desplaza los colores de la Switch hasta arriba del todo.",
+ "The colors are right": "Los colores son correctos",
+ "The card shows the colors as they are (%1). Programs that look at colors see what you see.": "La capturadora muestra los colores tal como son (%1). Los programas que miran los colores ven lo mismo que tú.",
+ "The card changes the colors": "La capturadora cambia los colores",
+ "It shows them like %1: brighter, with more contrast or more green. Most programs cope. If one misses things, turn off HDR and extra contrast or color in the card's settings.": "Los muestra como %1: más claros, con más contraste o más verdes. La mayoría de los programas se las arreglan. Si alguno se pierde cosas, desactiva el HDR y el contraste o color extra en los ajustes de la capturadora.",
+ "Colors of an unknown card": "Colores de una capturadora desconocida",
+ "They are %1 levels off the closest known card. The log has the numbers: give them to Claude to add this card.": "Se desvían %1 niveles de la capturadora conocida más cercana. Los números están en el registro: dáselos a Claude para añadir esta capturadora.",
+ "Only one end of the list was read.": "Solo se leyó un extremo de la lista."
+}

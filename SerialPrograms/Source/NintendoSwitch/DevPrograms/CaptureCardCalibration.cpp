@@ -32,6 +32,7 @@
 #include "Common/Cpp/Json/JsonValue.h"
 #include "Common/Cpp/TestRunners/TestImageDistortionManager.h"
 #include "CommonFramework/GlobalAutoPaths.h"
+#include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "CommonFramework/ImageTypes/ImageViewRGB32.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "CaptureCardCalibration.h"
@@ -581,7 +582,167 @@ std::string format_transform(const ColorTransform3x4& m){
     return s;
 }
 
+using Profiles = std::vector<std::pair<std::string, ColorTransform3x4>>;
+
+//  The measured profiles: the file of CommandLineTests when it is there (a developer's
+//  setup), else the built-in copy. Read once.
+struct LoadedProfiles{
+    Profiles profiles;
+    std::string source;
+};
+LoadedProfiles load_profiles(){
+    LoadedProfiles ret;
+    const std::string filename = UNIT_TEST_RESOURCE_PATH() + "CaptureCardCalibration/color_profile_to_transform.json";
+    if (Filesystem::exists(Filesystem::Path(filename))){
+        try{
+            const JsonValue json = load_json_file(filename);
+            for (const auto& item : json.to_object_throw(filename)){
+                const JsonArray& rows = item.second.to_array_throw(filename);
+                if (rows.size() != 3){
+                    throw ParseException("The transform of \"" + item.first + "\" in " + filename + " must have 3 rows.");
+                }
+                ColorTransform3x4 m = {};
+                for (size_t r = 0; r < 3; r++){
+                    const JsonArray& row = rows[r].to_array_throw(filename);
+                    if (row.size() != 4){
+                        throw ParseException("Each row of the transform of \"" + item.first + "\" in " + filename + " must have 4 numbers.");
+                    }
+                    for (size_t c = 0; c < 4; c++){
+                        m[r][c] = row[c].to_double_throw(filename);
+                    }
+                }
+                ret.profiles.emplace_back(item.first, m);
+            }
+            if (!ret.profiles.empty()){
+                ret.source = "Loaded " + std::to_string(ret.profiles.size()) + " capture card profiles from " + filename + ".";
+                return ret;
+            }
+        }catch (const Exception& e){
+            ret.source = "Could not read " + filename + " (" + e.message() + "); ";
+        }
+        ret.profiles.clear();
+    }
+    //  A normal installation has no CommandLineTests folder: use the built-in copy.
+    for (const BuiltInProfile& profile : BUILT_IN_PROFILES){
+        ret.profiles.emplace_back(profile.label, profile.transform);
+    }
+    ret.source += "Using the " + std::to_string(ret.profiles.size()) + " built-in capture card profiles.";
+    return ret;
+}
+const LoadedProfiles& profiles(){
+    static const LoadedProfiles loaded = load_profiles();
+    return loaded;
+}
+
+//  A page whose best profile is further off than this is not the color picker (a black or
+//  still screen is flat too). An unknown card is usually within ~15 levels of some profile.
+constexpr double PICKER_MAX_ERROR = 30.0;
+
 } //  anonymous namespace
+
+
+
+std::string capture_card_profiles_source(){
+    return profiles().source;
+}
+
+CaptureCardColorPage capture_card_read_page(const ImageViewRGB32& image){
+    CaptureCardColorPage ret;
+    if (!image || image.width() == 0 || image.height() == 0){
+        return ret;
+    }
+    const Detection det = detect(image, profiles().profiles);
+    ret.flat = det.flat();
+    ret.switch2 = det.combo->layout == &LAYOUT_SWITCH2;
+    ret.up = det.combo->up;
+    ret.max_stddev = det.max_stddev;
+    ret.best_error = det.best_err;
+    ret.colors = det.captured;
+    ret.found = ret.flat && det.best_err <= PICKER_MAX_ERROR && ret.colors.size() == 30;
+    return ret;
+}
+
+ImageRGB32 capture_card_test_page(bool switch2, bool up, size_t width, size_t height, const std::string& profile){
+    ColorTransform3x4 m = BUILT_IN_PROFILES[0].transform;
+    for (const auto& item : profiles().profiles){
+        if (item.first == profile){
+            m = item.second;
+        }
+    }
+    ImageRGB32 image(width, height);
+    image.fill(0xff1e1e1e);
+    const PatchLayout& layout = switch2 ? LAYOUT_SWITCH2 : LAYOUT_SWITCH1;
+    const double (*rows)[2] = up ? layout.up_rows : layout.down_rows;
+    const double sx = (double)width / 1920.0;
+    const double sy = (double)height / 1080.0;
+    for (int row = 0; row < 5; row++){
+        for (int col = 0; col < 6; col++){
+            const Color3 c = apply_transform(m, REFERENCE_COLORS[(up ? 0 : 30) + row * 6 + col]);
+            const uint32_t argb = 0xff000000
+                | ((uint32_t)std::lround(c[0]) << 16)
+                | ((uint32_t)std::lround(c[1]) << 8)
+                | (uint32_t)std::lround(c[2]);
+            const double left = layout.left + col * layout.pitch_x;
+            const size_t x0 = (size_t)std::max(0.0, std::floor(left * sx));
+            const size_t x1 = std::min(width, (size_t)std::ceil((left + layout.patch_size) * sx));
+            const size_t y0 = (size_t)std::max(0.0, std::floor(rows[row][0] * sy));
+            const size_t y1 = std::min(height, (size_t)std::ceil(rows[row][1] * sy));
+            for (size_t y = y0; y < y1; y++){
+                for (size_t x = x0; x < x1; x++){
+                    image.pixel(x, y) = argb;
+                }
+            }
+        }
+    }
+    return image;
+}
+
+bool capture_card_other_page(const CaptureCardColorPage& first, const CaptureCardColorPage& second){
+    return second.found && second.switch2 == first.switch2 && second.up != first.up;
+}
+
+CaptureCardColorResult capture_card_match(
+    const CaptureCardColorPage& first, const CaptureCardColorPage* second,
+    double threshold
+){
+    CaptureCardColorResult ret;
+    ret.console = first.switch2 ? "Switch 2" : "Switch 1";
+    const Profiles& list = profiles().profiles;
+    if (list.empty() || first.colors.size() != 30){
+        return ret;
+    }
+
+    //  Build the (reference, captured) alignment used for matching.
+    std::vector<Color3> reference;
+    std::vector<Color3> captured;
+    if (second != nullptr && second->colors.size() == 30 && second->up != first.up){
+        //  All 60, in REFERENCE_COLORS order: the Up page first (0..29), the Down page after (30..59).
+        reference.assign(REFERENCE_COLORS, REFERENCE_COLORS + 60);
+        const CaptureCardColorPage& up = first.up ? first : *second;
+        const CaptureCardColorPage& down = first.up ? *second : first;
+        captured = up.colors;
+        captured.insert(captured.end(), down.colors.begin(), down.colors.end());
+    }else{
+        const Color3* ref = first.up ? REFERENCE_COLORS : (REFERENCE_COLORS + 30);
+        reference.assign(ref, ref + 30);
+        captured = first.colors;
+    }
+    ret.colors = captured.size();
+
+    for (const auto& profile : list){
+        const double err = clip_aware_rms(profile.second, reference.data(), captured.data(), captured.size());
+        ret.ranking.emplace_back(err, profile.first);
+    }
+    std::sort(ret.ranking.begin(), ret.ranking.end());
+    ret.label = ret.ranking[0].second;
+    ret.error = ret.ranking[0].first;
+    ret.matched = ret.error <= threshold;
+    if (!ret.matched){
+        const ColorTransform3x4 raw = fit_raw_transform(reference.data(), captured.data(), captured.size());
+        ret.raw_transform = "\"" + ret.console + "-Unknown\":" + format_transform(raw);
+    }
+    return ret;
+}
 
 
 
@@ -606,38 +767,9 @@ CaptureCardCalibration::CaptureCardCalibration()
 }
 
 void CaptureCardCalibration::program(GameConsole::ConsoleProgramEnvironment& env, CancellableScope& scope){
-    //  Load the measured capture card profiles.
-    const std::string filename = UNIT_TEST_RESOURCE_PATH() + "CaptureCardCalibration/color_profile_to_transform.json";
-    std::vector<std::pair<std::string, ColorTransform3x4>> profiles;
-    if (!Filesystem::exists(Filesystem::Path(filename))){
-        //  A normal installation has no CommandLineTests folder: use the built-in copy.
-        for (const BuiltInProfile& profile : BUILT_IN_PROFILES){
-            profiles.emplace_back(profile.label, profile.transform);
-        }
-        env.log("Using the " + std::to_string(profiles.size()) + " built-in capture card profiles.");
-    }else{
-        const JsonValue json = load_json_file(filename);
-        for (const auto& item : json.to_object_throw(filename)){
-            const JsonArray& rows = item.second.to_array_throw(filename);
-            if (rows.size() != 3){
-                throw ParseException("The transform of \"" + item.first + "\" in " + filename + " must have 3 rows.");
-            }
-            ColorTransform3x4 m = {};
-            for (size_t r = 0; r < 3; r++){
-                const JsonArray& row = rows[r].to_array_throw(filename);
-                if (row.size() != 4){
-                    throw ParseException("Each row of the transform of \"" + item.first + "\" in " + filename + " must have 4 numbers.");
-                }
-                for (size_t c = 0; c < 4; c++){
-                    m[r][c] = row[c].to_double_throw(filename);
-                }
-            }
-            profiles.emplace_back(item.first, m);
-        }
-        env.log("Loaded " + std::to_string(profiles.size()) + " capture card profiles from " + filename + ".");
-    }
-    if (profiles.empty()){
-        env.log("No capture card profiles found in " + filename + ".", COLOR_RED);
+    env.log(capture_card_profiles_source());
+    if (profiles().profiles.empty()){
+        env.log("No capture card profiles found.", COLOR_RED);
         return;
     }
 
@@ -647,7 +779,7 @@ void CaptureCardCalibration::program(GameConsole::ConsoleProgramEnvironment& env
     //  Phase 1: grab the page that is currently shown and detect which console / page it is.
     //  A frame taken while the list is still scrolling (or before the picker is open) samples
     //  across patch edges, so wait a little for a flat frame before using one that isn't.
-    Detection det1;
+    CaptureCardColorPage det1;
     bool have_frame = false;
     {
         const std::chrono::steady_clock::time_point deadline =
@@ -656,9 +788,9 @@ void CaptureCardCalibration::program(GameConsole::ConsoleProgramEnvironment& env
             scope.throw_if_cancelled();
             const VideoSnapshot snapshot = env.console().video().snapshot_latest_blocking();
             if (snapshot.frame && snapshot.frame->width() != 0 && snapshot.frame->height() != 0){
-                det1 = detect(*snapshot.frame, profiles);
+                det1 = capture_card_read_page(*snapshot.frame);
                 have_frame = true;
-                if (det1.flat()){
+                if (det1.flat){
                     break;
                 }
             }
@@ -676,21 +808,20 @@ void CaptureCardCalibration::program(GameConsole::ConsoleProgramEnvironment& env
         );
         return;
     }
-    if (!det1.flat()){
+    if (!det1.flat){
         env.log(
             "Warning: the sampled patches aren't flat (max stddev " + fnum(det1.max_stddev, 1) +
             "). Make sure the frame is showing the color picker grid.",
             COLOR_RED
         );
     }
-    const char* console = det1.combo->console;
-    const char* page1 = det1.combo->up ? "Up" : "Down";
-    const char* page2 = det1.combo->up ? "Down" : "Up";
+    const std::string console = det1.switch2 ? "Switch 2" : "Switch 1";
+    const std::string page1 = det1.up ? "Up" : "Down";
+    const std::string page2 = det1.up ? "Down" : "Up";
 
     //  Phase 2: keep grabbing frames until the user scrolls the picker to the other page.
-    env.log("Captured the " + std::string(page1) + " rows on " + console +
-            ". Now scroll the color list to its " + std::string(page2) + " end.");
-    Detection det2;
+    env.log("Captured the " + page1 + " rows on " + console + ". Now scroll the color list to its " + page2 + " end.");
+    CaptureCardColorPage det2;
     bool have2 = false;
     const std::chrono::steady_clock::time_point deadline =
         std::chrono::steady_clock::now() + std::chrono::seconds(SECOND_PAGE_TIMEOUT_S);
@@ -704,79 +835,51 @@ void CaptureCardCalibration::program(GameConsole::ConsoleProgramEnvironment& env
         if (!snap2.frame || snap2.frame->width() == 0 || snap2.frame->height() == 0){
             continue;
         }
-        const Detection det = detect(*snap2.frame, profiles);
-        if (det.flat() && det.combo->layout == det1.combo->layout && det.combo->up != det1.combo->up){
+        const CaptureCardColorPage det = capture_card_read_page(*snap2.frame);
+        if (det.flat && det.switch2 == det1.switch2 && det.up != det1.up){
             det2 = det;
             have2 = true;
         }
     }
-
-    //  Build the (reference, captured) alignment used for matching.
-    std::vector<Color3> reference;
-    std::vector<Color3> captured;
     if (have2){
-        //  All 60, in REFERENCE_COLORS order: the Up page first (0..29), the Down page after (30..59).
-        reference.assign(REFERENCE_COLORS, REFERENCE_COLORS + 60);
-        const Detection& up = det1.combo->up ? det1 : det2;
-        const Detection& down = det1.combo->up ? det2 : det1;
-        captured.reserve(60);
-        for (const Color3& c : up.captured){
-            captured.push_back(c);
-        }
-        for (const Color3& c : down.captured){
-            captured.push_back(c);
-        }
-        env.log("Captured the " + std::string(page2) + " rows as well; matching on all 60 colors.", COLOR_BLUE);
+        env.log("Captured the " + page2 + " rows as well; matching on all 60 colors.", COLOR_BLUE);
     }else{
         env.log(
-            "The " + std::string(page2) + " page was not shown in time; matching on the "
-            + std::string(page1) + " rows only (30 colors).",
+            "The " + page2 + " page was not shown in time; matching on the " + page1 + " rows only (30 colors).",
             COLOR_YELLOW
         );
-        const Color3* ref = det1.combo->up ? REFERENCE_COLORS : (REFERENCE_COLORS + 30);
-        reference.assign(ref, ref + 30);
-        captured = det1.captured;
     }
 
-    //  Match against every profile, and log the closest ones so a near tie is visible.
-    std::vector<std::pair<double, std::string>> ranking;
-    for (const auto& profile : profiles){
-        const double err = clip_aware_rms(profile.second, reference.data(), captured.data(), captured.size());
-        ranking.emplace_back(err, profile.first);
-    }
-    std::sort(ranking.begin(), ranking.end());
-    const std::string best_label = ranking[0].second;
-    const double best_err = ranking[0].first;
+    const double threshold = THRESHOLD;
+    const CaptureCardColorResult result = capture_card_match(det1, have2 ? &det2 : nullptr, threshold);
+
+    //  Log the closest ones so a near tie is visible.
     {
         std::string closest = "Closest profiles:";
-        for (size_t i = 0; i < ranking.size() && i < 3; i++){
-            closest += "\n    " + ranking[i].second + ": " + fnum(ranking[i].first, 2) + " levels";
+        for (size_t i = 0; i < result.ranking.size() && i < 3; i++){
+            closest += "\n    " + result.ranking[i].second + ": " + fnum(result.ranking[i].first, 2) + " levels";
         }
         env.log(closest);
     }
 
-    const double threshold = THRESHOLD;
-    if (best_err <= threshold){
+    if (result.matched){
         env.log(
-            "Capture card: " + best_label +
-            "  (clip-aware color error " + fnum(best_err, 2) + " levels, " + std::to_string(captured.size()) +
+            "Capture card: " + result.label +
+            "  (clip-aware color error " + fnum(result.error, 2) + " levels, " + std::to_string(result.colors) +
             " colors on " + console + ")",
             COLOR_GREEN
         );
     }else{
-        const ColorTransform3x4 raw = fit_raw_transform(reference.data(), captured.data(), captured.size());
         env.log(
-            "No profile matched (closest: " + best_label + ", clip-aware color error " +
-            fnum(best_err, 2) + " levels > threshold " + fnum(threshold, 1) + ").",
+            "No profile matched (closest: " + result.label + ", clip-aware color error " +
+            fnum(result.error, 2) + " levels > threshold " + fnum(threshold, 1) + ").",
             COLOR_YELLOW
         );
-        std::string raw_msg =
+        env.log(
             "Fitted raw transform captured = clip(M @ reference + b, 0, 255), as a new "
-            "color_profile_to_transform.json entry:\n    \"";
-        raw_msg += console;
-        raw_msg += "-Unknown\":";
-        raw_msg += format_transform(raw);
-        env.log(raw_msg, COLOR_YELLOW);
+            "color_profile_to_transform.json entry:\n    " + result.raw_transform,
+            COLOR_YELLOW
+        );
     }
 }
 
