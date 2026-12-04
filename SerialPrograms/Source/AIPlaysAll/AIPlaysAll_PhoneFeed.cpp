@@ -12,6 +12,7 @@
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDateTime>
+#include <QEventLoop>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QNetworkInterface>
@@ -239,6 +240,89 @@ QString address_for(const QString& other){
     return first;
 }
 
+Holder holder_of_reply(const QByteArray& reply){
+    const qsizetype end = reply.indexOf("\r\n\r\n");
+    if (end < 0){
+        return reply.isEmpty() ? Holder::SILENT : Holder::OTHER;
+    }
+    const QByteArray head = reply.left(end);
+    const qsizetype line_end = head.indexOf("\r\n");
+    const QByteArray status_line = line_end < 0 ? head : head.left(line_end);
+    if (!status_line.startsWith("HTTP/1.") || !status_line.contains(" 200")){
+        return Holder::OTHER;
+    }
+    QJsonParseError parse_error;
+    const QJsonDocument document = QJsonDocument::fromJson(reply.mid(end + 4), &parse_error);
+    if (parse_error.error != QJsonParseError::NoError || !document.isObject()){
+        return Holder::OTHER;
+    }
+    const QJsonObject object = document.object();
+    //  The /status of PhoneFeed and of CardFeed: {"ok": ..., "text": ...}.
+    if (object.value("ok").isBool() && object.value("text").isString()){
+        return Holder::AIPLAYSALL;
+    }
+    return Holder::OTHER;
+}
+
+Holder ask_holder(uint16_t port, int timeout_ms){
+    //  (A timer of the window may ask again while this waits.)
+    static bool asking = false;
+    if (asking){
+        return Holder::CHECKING;
+    }
+    asking = true;
+    QByteArray data;
+    QEventLoop loop;
+    QTimer timer;
+    timer.setSingleShot(true);
+    QTcpSocket socket;
+    QObject::connect(&timer, &QTimer::timeout, &loop, &QEventLoop::quit);
+    QObject::connect(&socket, &QTcpSocket::connected, &loop, [&socket, port]{
+        socket.write("GET /status HTTP/1.1\r\nHost: 127.0.0.1:" + QByteArray::number(port) + "\r\nConnection: close\r\n\r\n");
+    });
+    QObject::connect(&socket, &QTcpSocket::readyRead, &loop, [&socket, &data, &loop]{
+        data += socket.readAll();
+        if (data.size() > 64 * 1024 || holder_of_reply(data) == Holder::AIPLAYSALL){
+            loop.quit();
+        }
+    });
+    QObject::connect(&socket, &QTcpSocket::disconnected, &loop, &QEventLoop::quit);
+    QObject::connect(&socket, &QAbstractSocket::errorOccurred, &loop, &QEventLoop::quit);
+    socket.connectToHost(QHostAddress(QHostAddress::LocalHost), port);
+    timer.start(timeout_ms);
+    if (socket.state() != QAbstractSocket::UnconnectedState){
+        loop.exec(QEventLoop::ExcludeUserInputEvents);
+    }
+    timer.stop();
+    data += socket.readAll();
+    socket.disconnect();
+    socket.abort();
+    asking = false;
+    return holder_of_reply(data);
+}
+
+QString holder_advice(uint16_t port, Holder holder, bool translated){
+    const char* text = nullptr;
+    switch (holder){
+    case Holder::SILENT:
+        text =
+            "Port %1 is held by a program that does not answer, most likely an old AIPlaysAll that hangs. "
+            "Close it: open Task Manager (Ctrl+Shift+Esc) and end the AIPlaysAll that says \"Not responding\" "
+            "or has no window; or type \"netstat -ano | findstr :%1\" in a command prompt: the last number is "
+            "the process id (the PID column of Task Manager). Then try again.";
+        break;
+    case Holder::OTHER:
+        text =
+            "Port %1 is held by another program, not by AIPlaysAll. Close that program: "
+            "\"netstat -ano | findstr :%1\" in a command prompt shows its process id (the last number, "
+            "the PID column of Task Manager). Then try again.";
+        break;
+    default:
+        return QString();
+    }
+    return (translated ? tr_ui(text) : QString::fromUtf8(text)).arg(port);
+}
+
 
 
 //  ---------------------------------------------------------------------
@@ -279,21 +363,33 @@ bool Server::ensure(uint16_t port, bool home_network, QString& error){
     m_port = port;
     m_home_network = home_network;
     if (!m_server.listen(home_network ? QHostAddress(QHostAddress::AnyIPv4) : QHostAddress(QHostAddress::LocalHost), port)){
-        error = QString("port %1 cannot be used (%2)").arg(port).arg(m_server.errorString());
+        if (m_server.serverError() != QAbstractSocket::AddressInUseError){
+            error = QString("port %1 cannot be used (%2)").arg(port).arg(m_server.errorString());
+            global_logger_tagged().log("Phone for OBS: " + error.toStdString(), COLOR_RED);
+            return false;
+        }
         //  In use: most often another window of AIPlaysAll (the main window
         //  next to an installation) serves the phone's picture there already.
-        //  That is not an error of this one, so a warning, which says so.
-        if (m_server.serverError() == QAbstractSocket::AddressInUseError){
-            global_logger_tagged().log(
-                "Phone for OBS: port " + std::to_string(port) +
-                " is in use, most likely by another AIPlaysAll window that serves the phone's picture already.",
-                COLOR_ORANGE
-            );
-        }else{
-            global_logger_tagged().log("Phone for OBS: " + error.toStdString(), COLOR_RED);
+        //  When it answers, OBS gets the picture from there: nothing to do.
+        //  When it does not, it hangs (or is not AIPlaysAll): an error, with
+        //  what to do.
+        switch (holder_now(port)){
+        case Holder::AIPLAYSALL:
+            return true;
+        case Holder::CHECKING:
+            error = tr_ui("Port %1 is in use; AIPlaysAll is still asking who holds it. Try again in a moment.").arg(port);
+            return false;
+        case Holder::OTHER:
+            error = holder_advice(port, Holder::OTHER, true) + " " +
+                tr_ui("Or choose another port for the phone in the settings of OBS.");
+            return false;
+        case Holder::SILENT:
+            error = holder_advice(port, Holder::SILENT, true);
+            return false;
         }
         return false;
     }
+    m_holder_ms = 0;
     global_logger_tagged().log(
         QString("Phone for OBS: the picture of the phone is at http://127.0.0.1:%1/phone%2.")
             .arg(port).arg(home_network ? " (and on the home network)" : "").toStdString(),
@@ -304,6 +400,46 @@ bool Server::ensure(uint16_t port, bool home_network, QString& error){
 
 bool Server::listening() const{
     return m_server.isListening();
+}
+
+bool Server::shared() const{
+    return !m_server.isListening() && m_holder_ms != 0 && m_holder_port == m_port && m_holder == Holder::AIPLAYSALL;
+}
+
+QString Server::port_problem() const{
+    if (m_server.isListening() || m_holder_ms == 0 || m_holder_port != m_port){
+        return QString();
+    }
+    return holder_advice(m_port, m_holder, true);
+}
+
+Holder Server::holder_now(uint16_t port){
+    //  Asked again after a while: the other window may have closed, or hang now.
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    if (m_holder_ms != 0 && m_holder_port == port && now - m_holder_ms < 10000){
+        return m_holder;
+    }
+    const Holder holder = ask_holder(port);
+    if (holder == Holder::CHECKING){
+        return holder;
+    }
+    const bool changed = m_holder_ms == 0 || m_holder_port != port || m_holder != holder;
+    m_holder = holder;
+    m_holder_port = port;
+    m_holder_ms = now;
+    if (!changed){
+        return holder;
+    }
+    if (holder == Holder::AIPLAYSALL){
+        global_logger_tagged().log(
+            "Phone for OBS: port " + std::to_string(port) + " is held by another AIPlaysAll window that answers; "
+            "OBS gets the phone's picture from there.",
+            COLOR_BLUE
+        );
+    }else{
+        global_logger_tagged().log("Phone for OBS: " + holder_advice(port, holder, false).toStdString(), COLOR_RED);
+    }
+    return holder;
 }
 
 QString Server::page_url(const QString& obs_host) const{
@@ -718,6 +854,14 @@ int run_phone_feed_self_check(QString& log){
     check(phone_page().contains("/phone.mjpg") && phone_page().contains("location.search"), "the page shows the stream");
     check(phone_page().contains("/phone.pcm") && phone_page().contains("AudioContext"), "the page plays the sound");
     check(phone_page().contains("s.lost"), "the page says when the picture is gone");
+    //  Who holds the port: another AIPlaysAll answers its /status; something else does not.
+    check(holder_of_reply("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n{\"ok\":true,\"text\":\"x\",\"lost\":false}") == Holder::AIPLAYSALL,
+        "the port: another AIPlaysAll answers");
+    check(holder_of_reply("HTTP/1.1 200 OK\r\n\r\n<html></html>") == Holder::OTHER, "the port: another program answers");
+    check(holder_of_reply("HTTP/1.1 404 Not Found\r\n\r\n{\"ok\":true,\"text\":\"x\"}") == Holder::OTHER, "the port: not found is not AIPlaysAll");
+    check(holder_of_reply("") == Holder::SILENT, "the port: no answer");
+    check(holder_advice(8766, Holder::SILENT, false).contains("8766") && holder_advice(8766, Holder::AIPLAYSALL, false).isEmpty(),
+        "the port: advice when it does not answer, none when it does");
     return failed;
 }
 

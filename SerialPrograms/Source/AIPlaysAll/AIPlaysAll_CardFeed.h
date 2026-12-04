@@ -133,6 +133,10 @@ private:
     QTimer m_check;
     QTimer m_tick;
     bool m_said_busy = false;
+    //  While the port is held by another: who holds it (asked again every
+    //  30 s), and when it was asked.
+    int m_busy_holder = -1;
+    qint64 m_busy_asked_ms = 0;
 };
 
 
