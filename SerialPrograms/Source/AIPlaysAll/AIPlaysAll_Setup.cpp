@@ -1393,6 +1393,13 @@ private:
     bool m_intro_keep = false;
     //  How long the last picture stays before it fades (a film that played to its end).
     double m_intro_hold = 0;
+    //  The hold counts only once this window has drawn itself after the film:
+    //  the first picture after the film's window goes can take a while (4 Dec 2026:
+    //  the screen stood still ~0.7 s and the half-faded page popped up).
+    //  Until then the last picture of the film is all that shows.
+    bool m_intro_drawn = false;
+    QElapsedTimer m_intro_since_end;
+    int m_intro_stalls = 0;
     int m_intro_frames = 0;
     QString m_intro_note;
     QVideoFrame m_intro_last;
@@ -12583,8 +12590,25 @@ void Canvas::start(QEventLoop* loop){
 
 void Canvas::tick(){
     double dt = 0.016;
+    double real = dt;
     if (m_clock_started){
-        dt = std::min(0.05, (double)m_clock.restart() / 1000.0);
+        real = (double)m_clock.restart() / 1000.0;
+        dt = std::min(0.05, real);
+    }
+    if (m_intro == IntroState::FADE && !m_intro_keep && !m_test_mode && real > 0.12){
+        //  The screen stood still while the last picture of the film was up:
+        //  it stays a moment longer, so that the page does not pop up half
+        //  faded in after the pause.
+        if (m_intro_stalls < 8){
+            global_logger_tagged().log(
+                "Intro: the screen stood still for " + std::to_string((int)std::lround(real * 1000)) +
+                " ms, " + std::to_string(m_intro_since_end.isValid() ? m_intro_since_end.elapsed() : 0) + " ms after the film."
+            );
+        }
+        m_intro_stalls++;
+        if (m_intro_fade >= 0.98){
+            m_intro_hold = std::max(m_intro_hold, 0.25);
+        }
     }
     advance(dt);
     //  While the film plays its window covers this one: drawing this one
@@ -12656,18 +12680,37 @@ void Canvas::advance(double dt){
         }
         return;
     }
+    if (m_intro == IntroState::FADE && !m_intro_keep && !m_holding && !m_pending && (!m_intro_drawn || m_intro_hold > 0)){
+        //  The last picture covers the window: a beat on it (counted from the
+        //  first time this window is drawn after the film), then it fades. The
+        //  page under it waits, so that it comes in as a whole as the picture
+        //  goes, not half there already.
+        if (m_intro_drawn){
+            m_intro_hold -= dt;
+            if (m_intro_hold <= 0 && !m_test_mode){
+                global_logger_tagged().log("Intro: the last picture fades, " + std::to_string(m_intro_since_end.elapsed()) + " ms after the film.");
+            }
+        }
+        if (m_page){
+            m_page->step(0);
+        }
+        return;
+    }
     m_now += dt;
     m_page_time += dt;
-    if (m_intro == IntroState::FADE && !m_intro_keep && m_intro_hold > 0){
-        //  A beat on the last picture, then it fades.
-        m_intro_hold -= dt;
-    }else if (m_intro == IntroState::FADE && !m_intro_keep){
+    if (m_intro == IntroState::FADE && !m_intro_keep){
         m_intro_fade -= dt / 0.9;
         if (m_intro_fade <= 0){
             m_intro_fade = 0;
             m_intro = IntroState::NONE;
             m_intro_still = QImage();
             m_intro_still_scaled = QPixmap();
+            if (!m_test_mode){
+                global_logger_tagged().log(
+                    "Intro: the first question is there, " + std::to_string(m_intro_since_end.elapsed()) + " ms after the film (" +
+                    std::to_string(m_intro_stalls) + " pauses of the screen)."
+                );
+            }
         }
     }
     if (m_holding){
@@ -13231,11 +13274,28 @@ void Canvas::end_intro(const QString& note){
         m_intro_still = m_intro_image;
     }
     m_intro_last = QVideoFrame();
+    //  Opaque: the picture covers the page while it is held. A frame of the
+    //  graphics card can come with an alpha channel that is not full, and the
+    //  page showed through the held picture (4 Dec 2026).
+    if (!m_intro_still.isNull() && m_intro_still.hasAlphaChannel()){
+        m_intro_still = m_intro_still.convertToFormat(QImage::Format_RGB32);
+    }
     if (!m_test_mode){
         logger.log("Intro: the last picture is kept (" + std::to_string(m_intro_still.width()) + "x" + std::to_string(m_intro_still.height()) + ").");
     }
     m_intro_still_scaled = QPixmap();
     m_intro_still_for = QSize();
+    m_intro_since_end.start();
+    m_intro_stalls = 0;
+    //  In the test nothing draws the window between the steps.
+    m_intro_drawn = m_test_mode;
+    //  The background scaled now, while the film's window still shows the
+    //  last picture: not in the first picture of the page after it.
+    if (!m_test_mode && width() >= 2 && height() >= 2){
+        QImage scratch(size(), QImage::Format_RGB32);
+        QPainter warm(&scratch);
+        paint_background(warm);
+    }
 
     m_intro = IntroState::FADE;
     m_intro_fade = 1.0;
@@ -13473,6 +13533,12 @@ void Canvas::paintEvent(QPaintEvent*){
         }
     }
     if (m_intro == IntroState::FADE){
+        if (!m_intro_drawn){
+            m_intro_drawn = true;
+            if (!m_test_mode){
+                global_logger_tagged().log("Intro: the window is drawn again, " + std::to_string(m_intro_since_end.elapsed()) + " ms after the film.");
+            }
+        }
         //  The last picture of the film over the page, going away.
         const double fade = clamp01(m_intro_fade);
         draw_fitted(painter, m_intro_still, m_intro_still_scaled, m_intro_still_for,
