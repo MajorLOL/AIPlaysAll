@@ -1227,8 +1227,7 @@ int story_stones(StoryRuntime& rt, const std::string& label, const std::function
         }
         rt.dex_new_since_load.insert(target.slug);
         rt.boxes.put(target.box, target.cell, target.slug, level > 0 ? level : target.level);
-        story_save(rt, true);
-        story_saved(rt, rt.step_index);
+        story_save_and_note(rt, rt.step_index, true);
         evolved++;
         console.log(
             "Evolved for the POKeDEX: " + target.slug + " (" + from + " with a " + kind->item + "). It lies in " +
@@ -2075,8 +2074,7 @@ void story_level_in(StoryRuntime& rt, const std::string& label, const std::funct
             COLOR_ORANGE
         );
     }
-    story_save(rt, true);
-    story_saved(rt, rt.step_index + 1);
+    story_save_and_note(rt, rt.step_index + 1, true);
     if (changed){
         changed();
     }

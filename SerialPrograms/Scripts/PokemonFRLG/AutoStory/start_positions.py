@@ -279,6 +279,8 @@ WHY_EN = {
     "grind": "Training: the party fainted or healed here (this step again)",
     "grind_done": "Training done: at the nurse",
     "team": "After putting the party back in order",
+    "pace": "Pacing up and down (eggs, friendship): saved on the way (this step again)",
+    "pace_done": "Pacing done",
 }
 
 images = {}

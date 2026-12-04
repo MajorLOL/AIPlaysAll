@@ -1,0 +1,79 @@
+/*  AIPlaysAll Test Log
+ *
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
+ *  (https://github.com/PokemonAutomation/).
+ *
+ *  One zip for a tester to send after a program stopped: the debug report
+ *  ("Copy for Claude"), the error pictures of that run (ErrorDumps/,
+ *  Screenshots/AutoStory/failures/, ErrorReportsLocal/, a crash report in
+ *  Debug/Crash-<time>/), the end of the
+ *  program's log file and the last save or checkpoint the log names. Before
+ *  this a tester had to look for the pictures in three folders and copy the
+ *  report on its own.
+ *
+ *  Made by the programs page when a program stops with an error, and by its
+ *  button "Save .zip"; by the screen of a program that runs in the classic
+ *  panel when that stops with an error. The zip goes to the folder Debug and
+ *  Explorer shows it there.
+ *
+ */
+
+#ifndef PokemonAutomation_AIPlaysAll_TestLog_H
+#define PokemonAutomation_AIPlaysAll_TestLog_H
+
+#include <QString>
+#include <QStringList>
+
+namespace PokemonAutomation{
+namespace AIPlaysAll{
+
+
+struct TestLogRequest{
+    //  The debug report as the programs page makes it (it is cleaned of what
+    //  is private once more here).
+    QString report;
+    //  The lines of the log this screen has, oldest first: where the last
+    //  save or checkpoint is looked for first (then in the log file).
+    QStringList log_lines;
+    //  Why the program stopped; empty: no error (the button).
+    QString error;
+    //  Pictures from this time on (ms since the epoch): the start of the run.
+    //  0: those of the last two hours.
+    qint64 since_msec = 0;
+    //  Where ErrorDumps/, Screenshots/ and ErrorReportsLocal/ are. Empty: the
+    //  program's own folder (RUNTIME_BASE_PATH()).
+    QString base_folder;
+    //  The program's log file. Empty: the one of this program (next to it);
+    //  "-": none.
+    QString log_file;
+    //  Where the zip goes (made when missing).
+    QString out_folder;
+    //  Folders that go in whole, whatever their time (a crash report:
+    //  Debug/Crash-<time>/), each under its own name in the zip.
+    QStringList extra_folders;
+};
+
+struct TestLogResult{
+    QString path;           //  of the zip; empty: it could not be made
+    int pictures = 0;       //  how many error pictures are in it
+    QString last_save;      //  the line of the last save or checkpoint; empty: none
+    QString problem;        //  why it could not be made
+};
+
+TestLogResult make_test_log(const TestLogRequest& request);
+
+//  The newest line that says where the program last saved, or its last
+//  checkpoint: "The last save of this run: ..." first, then "Saved. To go on
+//  from this save later: ...", then a line with "checkpoint", then one with
+//  "saved". Empty: none.
+QString last_save_line(const QStringList& lines);
+
+//  For the tests: the names of the files in a zip, and the text of one of
+//  them. False when the zip cannot be read.
+bool read_zip(const QString& path, QStringList& names, const QString& text_name, QString& text);
+
+
+
+}
+}
+#endif
