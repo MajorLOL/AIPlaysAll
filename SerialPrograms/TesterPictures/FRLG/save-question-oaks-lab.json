@@ -1,0 +1,11 @@
+{
+    "why": "FRLG AutoStory waits for the arrow on YES of \"Would you like to save the game?\" before it saves (story_save()); with Text Speed Slow it waited too short and the save hung (build 0.2.0.151, #273). This is the frame AutoStory kept of a save on a real Switch with a Game Capture HD60 X: the arrow on YES must be seen, not on NO.",
+    "from": "Dennis' own run, build 0.2.0.158, 4 December 2026 (Screenshots/AutoStory/saves)",
+    "fixed_in": "#273",
+    "checks": {
+        "frlg_yes_arrow": true,
+        "frlg_no_arrow": false,
+        "frlg_selection_dialog": true,
+        "frlg_white_dialog": false
+    }
+}
