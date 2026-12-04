@@ -128,7 +128,7 @@ The picture is made H.264 on the graphics chip (Intel QuickSync, also NVIDIA or 
 
 The **Discord logo** in the top bar, beside OBS and Twitch, opens a panel with three tabs:
 
-- **Channels**: the webhooks of Discord channels that the programs' notifications already use, with the steps to make a webhook and what each tag does (Notifs, Showcase, LiveHost, Stream, ClaudePlays). New: a message when the stream goes live or ends (tag Stream) and one for each detour of the chat (tag ClaudePlays). **Send a test message** posts to every webhook that is on.
+- **Channels**: the webhooks of Discord channels that the programs' notifications already use, with the steps to make a webhook and what each tag does (Notifs, Showcase, LiveHost, Stream, AIPlays). New: a message when the stream goes live or ends (tag Stream) and one for each detour of the chat (tag AIPlays). **Send a test message** posts to every webhook that is on.
 - **Status**: what you play shown under your name in Discord (Rich Presence): the program, how it goes, its counters (shinies too) and the stream, with a button to Twitch while you are live. Off until you switch it on; it needs the Discord app on the same computer.
 - **Debug**: what was sent, and what Discord answered.
 
