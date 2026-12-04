@@ -15,6 +15,8 @@
 #include <QSettings>
 #include "CommonFramework/VideoPipeline/Backends/VideoFrameQt.h"
 #include "CommonFramework/VideoPipeline/Backends/MediaServicesQt6.h"
+#include "CommonFramework/VideoPipeline/VideoPipelineOptions.h"
+#include "CommonFramework/GlobalSettingsPanel.h"
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_CaptureCards.h"
@@ -123,12 +125,15 @@ Both both(const char* text, const QStringList& args = QStringList()){
     }
     return out;
 }
-void append(Both& to, const Both& part){
+void append(Both& to, const Both& part, QStringList* lines = nullptr){
     if (part.en.isEmpty()){
         return;
     }
     to.en += (to.en.isEmpty() ? "" : " ") + part.en;
     to.shown += (to.shown.isEmpty() ? "" : " ") + part.shown;
+    if (lines != nullptr){
+        lines->append(part.shown);
+    }
 }
 
 }
@@ -213,7 +218,35 @@ std::vector<CaptureMode> capture_modes(const QCameraDevice& device){
         mode.format = QVideoFrameFormat_to_VideoFormat(format.pixelFormat());
         modes.push_back(mode);
     }
+    //  (As the programs: the setting counts from the next start of the video.)
+    if (GlobalSettings::instance().VIDEO_PIPELINE->MAX_60_FPS){
+        modes = limit_to_60_fps(modes);
+    }
     return modes;
+}
+
+std::vector<CaptureMode> limit_to_60_fps(const std::vector<CaptureMode>& modes){
+    std::vector<CaptureMode> out;
+    for (const CaptureMode& mode : modes){
+        if (mode.fps <= 60){
+            out.push_back(mode);
+            continue;
+        }
+        //  Kept when this resolution and format has nothing of 60 or less.
+        bool slower = false;
+        for (const CaptureMode& other : modes){
+            if (other.width == mode.width && other.height == mode.height &&
+                other.format == mode.format && other.fps <= 60
+            ){
+                slower = true;
+                break;
+            }
+        }
+        if (!slower){
+            out.push_back(mode);
+        }
+    }
+    return out;
 }
 
 int capture_format_rank(VideoFormat format){
@@ -295,35 +328,52 @@ CaptureAdvice capture_advice(const QString& description, const std::vector<Captu
         append(text, Both{
             QString("%1: %2 (%3).").arg(description, name, QString::fromUtf8(link_text(card))),
             tr_ui("%1: %2 (%3).").arg(description, name, tr_ui(link_text(card))),
-        });
+        }, &advice.shown_lines);
         append(text, Both{
             QString("Best: %1.").arg(QString::fromUtf8(card.best)),
             tr_ui("Best: %1.").arg(tr_ui(card.best)),
-        });
+        }, &advice.shown_lines);
         if (card.note[0] != '\0'){
-            append(text, both(card.note));
+            append(text, both(card.note), &advice.shown_lines);
         }
     }else{
-        append(text, both("%1: not one of the cards AIPlaysAll knows by name; it works like any other video input.", {description}));
+        append(text, both("%1: not one of the cards AIPlaysAll knows by name; it works like any other video input.", {description}), &advice.shown_lines);
     }
     if (advice.chosen.width > 0){
         append(text, both("Without a choice under the video it takes %1p at %2 fps (%3).", {
             QString::number(advice.chosen.height),
             QString::number(advice.chosen.fps),
             QString::fromUtf8(format_name(advice.chosen.format)),
-        }));
+        }), &advice.shown_lines);
         advice.slow = !advice.not_a_card && !smooth_frame_rate((size_t)advice.chosen.fps);
         if (advice.slow){
-            append(text, both("That is few frames a second: plug the card into a USB 3 port (blue, or USB-C), or pick 720p at 60 fps under the video if it offers that."));
+            append(text, both("That is few frames a second: plug the card into a USB 3 port (blue, or USB-C), or pick 720p at 60 fps under the video if it offers that."), &advice.shown_lines);
         }else if (advice.chosen.format == VideoFormat::MJPEG){
-            append(text, both("Its fastest format is compressed (MJPEG): the computer decodes it first, which takes a little time."));
+            append(text, both("Its fastest format is compressed (MJPEG): the computer decodes it first, which takes a little time."), &advice.shown_lines);
         }else if (advice.chosen.format == VideoFormat::P010){
-            append(text, both("Its fastest format is HDR (P010): turn HDR off on the console for the colors the programs expect."));
+            append(text, both("Its fastest format is HDR (P010): turn HDR off on the console for the colors the programs expect."), &advice.shown_lines);
+        }
+        //  The same as the advice of the wait times (AIPlaysAll_WaitTimes.cpp):
+        //  the programs read 1080p, and no console sends more than 60 fps.
+        advice.above_1080p = !advice.not_a_card && advice.chosen.height > 1080;
+        advice.above_60 = !advice.not_a_card && advice.chosen.fps > 60;
+        if (advice.above_1080p){
+            append(text, both("The programs read 1080p: a larger picture is only more work for the computer. On a slower computer pick 1080p under the video."), &advice.shown_lines);
+        }
+        if (advice.above_60){
+            append(text, both("%1 fps is more than any console sends (60): each picture comes in a little sooner, but the computer does more work. On a slower computer tick \"At most 60 fps from the capture card\" in the settings (Video Pipeline).", {
+                QString::number(advice.chosen.fps),
+            }), &advice.shown_lines);
         }
     }
     advice.en = text.en;
     advice.shown = text.shown;
     return advice;
+}
+
+bool CaptureAdvice::worth_a_look() const{
+    return slow || above_60 || above_1080p ||
+        (!not_a_card && (chosen.format == VideoFormat::MJPEG || chosen.format == VideoFormat::P010));
 }
 
 std::string capture_log_line(const QString& description, const std::vector<CaptureMode>& modes){
@@ -633,6 +683,20 @@ int capture_card_tests(QStringList& report){
     };
     check(default_capture_mode(odd).width == 800, "no usual resolution: the largest");
     check(default_capture_mode({}).width == 0, "no formats");
+
+    //  At most 60 fps (the setting), as QFormatAggregator.cpp.
+    const std::vector<CaptureMode> hd60x_120{
+        {3840, 2160, 30, VideoFormat::NV12},
+        {1920, 1080, 120, VideoFormat::NV12},
+        {1920, 1080, 60, VideoFormat::NV12},
+        {1920, 1080, 120, VideoFormat::MJPEG},
+    };
+    chosen = default_capture_mode(hd60x_120);
+    check(chosen.height == 1080 && chosen.fps == 120 && chosen.format == VideoFormat::NV12, "1080p at 120 when it may");
+    const std::vector<CaptureMode> limited = limit_to_60_fps(hd60x_120);
+    chosen = default_capture_mode(limited);
+    check(chosen.height == 1080 && chosen.fps == 60 && chosen.format == VideoFormat::NV12, "at most 60: 1080p at 60");
+    check(limited.size() == 3, "a format with nothing of 60 or less is kept as it is");
     check(capture_format_rank(VideoFormat::NV12) < capture_format_rank(VideoFormat::MJPEG) &&
         capture_format_rank(VideoFormat::MJPEG) < capture_format_rank(VideoFormat::P010), "the order of the formats");
 
@@ -640,6 +704,12 @@ int capture_card_tests(QStringList& report){
     CaptureAdvice advice = capture_advice("Game Capture HD60 X", hd60x);
     check(advice.card != nullptr && !advice.slow && advice.en.contains("Elgato HD60 X") && advice.en.contains("1080p at 60 fps (NV12)") &&
         advice.en.contains("Best: 1080p at 60 fps.") && advice.en.contains("HDR"), "the advice of the HD60 X: " + advice.en);
+    check(!advice.above_60 && !advice.above_1080p && advice.worth_a_look() && advice.shown_lines.size() >= 3,
+        "the HD60 X at 1080p60: HDR is worth a look, in lines of its own");
+    advice = capture_advice("Game Capture HD60 X", hd60x_120);
+    check(advice.above_60 && !advice.above_1080p && advice.en.contains("At most 60 fps"), "120 fps: the setting is named: " + advice.en);
+    advice = capture_advice("Some Card", four_k);
+    check(advice.above_1080p && advice.en.contains("1080p under the video"), "4K: 1080p is enough: " + advice.en);
     advice = capture_advice("USB Video", usb2);
     check(advice.slow && advice.en.contains("USB 3 port"), "a slow card is worth a look: " + advice.en);
     advice = capture_advice("Some Card", four_k);

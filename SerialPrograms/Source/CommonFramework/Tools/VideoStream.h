@@ -19,7 +19,7 @@
 
 #include <string>
 #include "Common/Cpp/Logging/AbstractLogger.h"
-#include "Common/Cpp/Logging/LogWrapper.h"
+#include "Common/Cpp/Logging/LoggerHolder.h"
 #include "Common/Cpp/Containers/Pimpl.h"
 
 namespace PokemonAutomation{
@@ -34,7 +34,7 @@ class VisualInferencePivot;
 class AudioInferencePivot;
 
 
-class VideoStream : public LogWrapper{
+class VideoStream : public LoggerHolder{
 public:
     VideoStream(VideoStream&& x);
     void operator=(VideoStream&& x) = delete;

@@ -1587,6 +1587,15 @@ BagUse heal_in_battle(ConsoleHandle& console, ProControllerContext& context, boo
 }   //  namespace
 
 
+std::string read_fight_menu_move(Logger& logger, const ImageViewRGB32& frame, size_t slot){
+    if (slot >= 4){
+        return std::string();
+    }
+    const int move = read_move_name(logger, game_box(frame, MOVE_NAME_BOXES[slot]), DARK_TEXT_FILTERS());
+    return move < 0 ? std::string() : std::string(AutoStoryDex::moves()[(size_t)move].name);
+}
+
+
 
 struct StoryShinyWatch::Data{
     class Detector : public ShinySoundDetector{

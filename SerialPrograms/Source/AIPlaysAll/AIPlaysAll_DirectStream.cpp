@@ -23,6 +23,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QImage>
 #include <QIODevice>
 #include <QLibrary>
 #include <QMediaDevices>
@@ -31,11 +32,14 @@
 #include "Common/Cpp/Color.h"
 #include "Common/Cpp/Json/JsonValue.h"
 #include "CommonFramework/GlobalAutoPaths.h"
+#include "CommonFramework/GlobalSettingsPanel.h"
 #include "CommonFramework/Logging/Logger.h"
 #include "AIPlaysAll/Assistant/Assistant_Settings.h"
 #include "AIPlaysAll_CaptureCards.h"
 #include "AIPlaysAll_Language.h"
+#include "AIPlaysAll_Mobile.h"
 #include "AIPlaysAll_TwitchStream.h"
+#include "AIPlaysAll_DirectStreamScene.h"
 #include "AIPlaysAll_DirectStream.h"
 
 //  FFmpeg 7.1 (the headers of 3rdParty/FFmpeg-7.1; the libraries are the
@@ -129,9 +133,9 @@ DirectStreamOption::DirectStreamOption()
         GroupOption::EnableMode::ALWAYS_ENABLED, false
     )
     , USE(
-        "<b>Start stream without OBS:</b><br>The button Start stream of the top bar sends the capture card "
-        "to Twitch itself: no OBS. Its picture is made H.264 on the graphics chip (Intel QuickSync) when "
-        "there is one. Not in it yet: the overlay of the chat and the chat column.",
+        "<b>Start stream without OBS:</b><br>The button Start stream of the top bar sends the game "
+        "to Twitch itself, with the overlay and the chat around it: no OBS. Its picture is made H.264 on the "
+        "graphics chip (Intel QuickSync) when there is one.",
         LockMode::UNLOCK_WHILE_RUNNING,
         false
     )
@@ -162,8 +166,31 @@ DirectStreamOption::DirectStreamOption()
         LockMode::UNLOCK_WHILE_RUNNING,
         EncoderChoice::AUTOMATIC
     )
+    , PICTURE(
+        "<b>The game on the stream:</b><br>Automatic: the capture card while it gives pictures, else the phone "
+        "(the Raspberry Pi of the setup). The phone's picture and sound come from the Pi.",
+        {
+            {PictureChoice::AUTOMATIC,      "auto",     "Automatic (capture card, else the phone)"},
+            {PictureChoice::CAPTURE_CARD,   "card",     "The capture card"},
+            {PictureChoice::PHONE,          "phone",    "The phone"},
+        },
+        LockMode::UNLOCK_WHILE_RUNNING,
+        PictureChoice::AUTOMATIC
+    )
     , SOUND(
         "<b>Sound of the capture card:</b><br>Off: the stream is silent.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        true
+    )
+    , OVERLAY(
+        "<b>Overlay of the chat's game:</b><br>The vote, the detour and its timer on the picture, as the page "
+        "/overlay shows them in OBS, while a program reads the chat.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        true
+    )
+    , CHAT(
+        "<b>Chat column:</b><br>The chat of the channel (tab Settings) as a column on the right, the game "
+        "next to it. Read without an account; what a moderator deletes leaves the column too.",
         LockMode::UNLOCK_WHILE_RUNNING,
         true
     )
@@ -172,7 +199,10 @@ DirectStreamOption::DirectStreamOption()
     PA_ADD_OPTION(SERVER);
     PA_ADD_OPTION(QUALITY);
     PA_ADD_OPTION(ENCODER);
+    PA_ADD_OPTION(PICTURE);
     PA_ADD_OPTION(SOUND);
+    PA_ADD_OPTION(OVERLAY);
+    PA_ADD_OPTION(CHAT);
 }
 
 DirectStreamOption& direct_settings(){
@@ -259,6 +289,7 @@ namespace{
     X(avutil,       av_frame_free)                      \
     X(avutil,       av_frame_get_buffer)                \
     X(avutil,       av_frame_make_writable)             \
+    X(avutil,       av_frame_copy)                      \
     X(avutil,       av_dict_set)                        \
     X(avutil,       av_dict_free)                       \
     X(avutil,       av_strerror)                        \
@@ -607,7 +638,8 @@ void fill_black(AVFrame* frame){
     }
 }
 
-//  Makes the frames of the card NV12 of the size of the stream.
+//  Makes the frames of the card (or the pictures of the phone) NV12, in the
+//  part "area" of the picture of the stream.
 class Scaler{
 public:
     ~Scaler(){
@@ -616,8 +648,7 @@ public:
         }
     }
     //  False: this frame could not be used ("problem" says why, once).
-    bool scale(const QVideoFrame& source, AVFrame* out, QString& problem){
-        const FFmpeg& ff = ffmpeg();
+    bool scale(const QVideoFrame& source, AVFrame* out, const QRect& area, QString& problem){
         QVideoFrame frame = source;
         bool swap = false;
         const AVPixelFormat format = av_format_of(frame.pixelFormat(), swap);
@@ -630,22 +661,65 @@ public:
             problem = "a picture of the card could not be read.";
             return false;
         }
-        const int width = frame.width();
-        const int height = frame.height();
-        int x, y, w, h;
-        fit(width, height, out->width, out->height, x, y, w, h);
 #if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
         const bool full_range = frame.surfaceFormat().colorRange() == QVideoFrameFormat::ColorRange_Full;
 #else
         const bool full_range = false;
 #endif
+        const uint8_t* planes[4] = {};
+        int strides[4] = {};
+        const int count = std::min(frame.planeCount(), 3);
+        for (int c = 0; c < count; c++){
+            planes[c] = frame.bits(c);
+            strides[c] = frame.bytesPerLine(c);
+        }
+        if (swap){
+            std::swap(planes[1], planes[2]);
+            std::swap(strides[1], strides[2]);
+        }
+        const bool ok = scale_planes(format, planes, strides, frame.width(), frame.height(), full_range, out, area, problem);
+        frame.unmap();
+        return ok;
+    }
+    //  A picture of the phone (any format of QImage).
+    bool scale(const QImage& source, AVFrame* out, const QRect& area, QString& problem){
+        const QImage image = source.format() == QImage::Format_RGB32 || source.format() == QImage::Format_ARGB32
+            ? source
+            : source.convertToFormat(QImage::Format_RGB32);
+        if (image.isNull()){
+            problem = "a picture of the phone could not be read.";
+            return false;
+        }
+        //  0xffRRGGBB in memory: B, G, R, A.
+        const uint8_t* planes[4] = {image.constBits(), nullptr, nullptr, nullptr};
+        int strides[4] = {(int)image.bytesPerLine(), 0, 0, 0};
+        return scale_planes(AV_PIX_FMT_BGR0, planes, strides, image.width(), image.height(), true, out, area, problem);
+    }
+
+private:
+    bool scale_planes(
+        AVPixelFormat format, const uint8_t* const planes[4], const int strides[4],
+        int width, int height, bool full_range,
+        AVFrame* out, const QRect& area, QString& problem
+    ){
+        const FFmpeg& ff = ffmpeg();
+        const int area_x = std::max(0, area.x()) & ~1;
+        const int area_y = std::max(0, area.y()) & ~1;
+        const int area_w = std::min(area.width(), out->width - area_x);
+        const int area_h = std::min(area.height(), out->height - area_y);
+        if (area_w < 2 || area_h < 2){
+            return true;
+        }
+        int x, y, w, h;
+        fit(width, height, area_w, area_h, x, y, w, h);
+        x += area_x;
+        y += area_y;
         m_context = ff.sws_getCachedContext(
             m_context, width, height, format, w, h, AV_PIX_FMT_NV12,
             SWS_BILINEAR, nullptr, nullptr, nullptr
         );
         if (m_context == nullptr){
-            frame.unmap();
-            problem = "the pictures of the card could not be scaled.";
+            problem = "the pictures could not be scaled.";
             return false;
         }
         const bool rgb = is_rgb(format);
@@ -660,19 +734,11 @@ public:
                 0, 1 << 16, 1 << 16
             );
         }
-        const uint8_t* planes[4] = {};
-        int strides[4] = {};
-        const int count = std::min(frame.planeCount(), 3);
-        for (int c = 0; c < count; c++){
-            planes[c] = frame.bits(c);
-            strides[c] = frame.bytesPerLine(c);
-        }
-        if (swap){
-            std::swap(planes[1], planes[2]);
-            std::swap(strides[1], strides[2]);
-        }
-        if (w != out->width || h != out->height){
-            fill_black(out);
+        if (w != area_w || h != area_h){
+            fill_nv12(
+                QRect(area_x, area_y, area_w, area_h), Qt::black,
+                out->data[0], out->linesize[0], out->data[1], out->linesize[1], out->width, out->height
+            );
         }
         uint8_t* targets[4] = {
             out->data[0] + (ptrdiff_t)y * out->linesize[0] + x,
@@ -681,7 +747,6 @@ public:
         };
         const int target_strides[4] = {out->linesize[0], out->linesize[1], 0, 0};
         ff.sws_scale(m_context, planes, strides, 0, height, targets, target_strides);
-        frame.unmap();
         return true;
     }
 
@@ -1159,7 +1224,24 @@ struct Plan{
     int test_frames = 0;
     //  The test makes its own pictures and sound (no card).
     bool test_pattern = false;
+    //  The scene (AIPlaysAll_DirectStreamScene.h).
+    PictureChoice picture = PictureChoice::CAPTURE_CARD;
+    bool overlay = false;
+    bool chat = false;
+    std::string channel;
+    //  The phone: the agent on the Pi (empty host: no phone is set up).
+    QString phone_host;
+    int phone_port = 0;
+    QString phone_token;
 };
+
+//  The phone's picture is asked of the agent at this rate and width at most.
+const int PHONE_FPS = 30;
+const int PHONE_WIDTH = 720;
+//  How often the overlay is drawn again (its timer counts seconds).
+const int64_t OVERLAY_REDRAW_MS = 200;
+//  The chat column is drawn again at least this often (and at each message).
+const int64_t CHAT_REDRAW_MS = 5000;
 
 class Streamer{
 public:
@@ -1196,6 +1278,23 @@ public:
         plan.shown = shown_url(QString::fromStdString(settings.SERVER));
         plan.spec = quality_spec(settings.QUALITY);
         plan.encoder = settings.ENCODER;
+        plan.picture = settings.PICTURE;
+        plan.overlay = settings.OVERLAY;
+        plan.chat = settings.CHAT;
+        plan.channel = Twitch::global_twitch_settings().CHANNEL;
+        plan.phone_host = QString::fromStdString(std::string(GlobalSettings::instance().MOBILE_HOST)).trimmed();
+        plan.phone_port = (int)GlobalSettings::instance().MOBILE_PORT.current_value();
+        if (!plan.phone_host.isEmpty()){
+            plan.phone_token = mobile_token();
+        }
+        if (plan.picture == PictureChoice::PHONE && plan.phone_host.isEmpty()){
+            error = "no phone is set up (the Raspberry Pi in the setup), and the panel asks for the phone.";
+            log_line("cannot start: " + error.toStdString(), true);
+            return false;
+        }
+        if (plan.chat && plan.channel.empty()){
+            log_line("no channel is set (panel Twitch, tab Settings): the stream has no chat column.", true);
+        }
         if (m_thread.joinable()){
             m_thread.join();
         }
@@ -1215,7 +1314,9 @@ public:
             m_status = Status();
             m_status.state = State::STARTING;
             m_status.sound = m_audio != nullptr;
+            m_card_sound = m_audio != nullptr;
         }
+        m_phone_ms.store(0);
         m_stop.store(false);
         m_running.store(true);
         g_wanted.store(true);
@@ -1260,8 +1361,9 @@ public:
         if (out.state == State::LIVE || out.state == State::RECONNECTING){
             out.live_ms = m_live_since > 0 ? now_ms() - m_live_since : 0;
         }
-        const int64_t last = g_frame_ms.load();
+        const int64_t last = out.phone ? m_phone_ms.load() : g_frame_ms.load();
         out.picture = last != 0 && now_ms() - last <= PICTURE_RECENT_MS;
+        out.chat = out.chat && m_chat.connected();
         return out;
     }
 
@@ -1276,6 +1378,9 @@ public:
         plan.spec = {640, 360, 30, 1000, 128};
         plan.test_frames = 60;
         plan.test_pattern = true;
+        plan.overlay = true;
+        plan.chat = true;
+        plan.channel = "aiplaysall";
         std::atomic<bool> stop{false};
         Session session(plan, stop, nullptr, nullptr);
         QString error;
@@ -1347,6 +1452,11 @@ private:
     class Session;
 
     void run(Plan plan){
+        if (plan.chat && !plan.channel.empty()){
+            m_chat.start(plan.channel);
+            std::lock_guard<std::mutex> lg(m_lock);
+            m_status.chat = true;
+        }
         bool first = true;
         while (!m_stop.load()){
             set_state(first ? State::STARTING : State::RECONNECTING);
@@ -1377,6 +1487,7 @@ private:
             std::unique_lock<std::mutex> lg(m_wait_lock);
             m_wake.wait_for(lg, std::chrono::milliseconds(RETRY_MS), [this]{ return m_stop.load(); });
         }
+        m_chat.stop();
         g_wanted.store(false);
         {
             std::lock_guard<std::mutex> lg(g_frame_lock);
@@ -1461,20 +1572,44 @@ private:
                 log_line("connected to " + m_plan.shown.toStdString() + ".");
             }
 
+            //  "base": the game and the chat column, as they last came;
+            //  "picture": a copy of it with the overlay, for the encoder.
+            FramePtr base(ff.av_frame_alloc());
             FramePtr picture(ff.av_frame_alloc());
-            if (!picture){
+            if (!base || !picture){
                 error = "out of memory.";
                 return Result::FATAL;
             }
-            picture->format = AV_PIX_FMT_NV12;
-            picture->width = m_plan.spec.width;
-            picture->height = m_plan.spec.height;
-            int result = ff.av_frame_get_buffer(picture.get(), 0);
-            if (result < 0){
-                error = "a picture: " + ff_error(result);
-                return Result::FATAL;
+            int result = 0;
+            for (AVFrame* frame : {base.get(), picture.get()}){
+                frame->format = AV_PIX_FMT_NV12;
+                frame->width = m_plan.spec.width;
+                frame->height = m_plan.spec.height;
+                result = ff.av_frame_get_buffer(frame, 0);
+                if (result < 0){
+                    error = "a picture: " + ff_error(result);
+                    return Result::FATAL;
+                }
+                fill_black(frame);
             }
-            fill_black(picture.get());
+            const SceneParts parts = scene_parts(
+                m_plan.spec.width, m_plan.spec.height,
+                m_plan.chat && !m_plan.channel.empty(), m_plan.overlay
+            );
+            const QString channel = QString::fromStdString(m_plan.channel);
+            QImage overlay_image;
+            int64_t overlay_drawn = 0;
+            uint64_t chat_serial = 0;
+            bool chat_connected = false;
+            int64_t chat_drawn = 0;
+            //  The phone, opened when its picture is wanted.
+            std::unique_ptr<MobileVideo> phone_video;
+            std::unique_ptr<MobileAudio> phone_audio;
+            quint64 phone_serial = 0;
+            quint64 phone_sound_at = 0;
+            int64_t phone_unused_since = 0;
+            bool showing_phone = false;
+            const int64_t session_start = now_ms();
 
             SoundTrack sound(audio.get());
             Scaler scaler;
@@ -1514,9 +1649,75 @@ private:
                     }
                 }
 
-                //  The picture.
+                const int64_t now_tick = now_ms();
+
+                //  The game: the card or the phone.
+                bool use_phone = false;
+                if (!m_plan.test_pattern && !m_plan.phone_host.isEmpty()){
+                    switch (m_plan.picture){
+                    case PictureChoice::PHONE:
+                        use_phone = true;
+                        break;
+                    case PictureChoice::CAPTURE_CARD:
+                        break;
+                    case PictureChoice::AUTOMATIC:{
+                        const int64_t last = g_frame_ms.load();
+                        const bool card = last != 0 && now_tick - last <= PICTURE_RECENT_MS;
+                        use_phone = !card && now_tick - session_start >= PICTURE_RECENT_MS;
+                        break;
+                    }
+                    }
+                }
+                if (use_phone && !phone_video){
+                    log_line("the phone's picture and sound, from the agent on " + m_plan.phone_host.toStdString() + ".");
+                    phone_video = std::make_unique<MobileVideo>(
+                        m_plan.phone_host, m_plan.phone_port, m_plan.phone_token,
+                        std::min(PHONE_FPS, m_plan.spec.fps), PHONE_WIDTH, true
+                    );
+                    phone_video->start();
+                    phone_audio = std::make_unique<MobileAudio>(m_plan.phone_host, m_plan.phone_port, m_plan.phone_token);
+                    phone_audio->start();
+                    phone_serial = 0;
+                    phone_sound_at = 0;
+                }
+                if (use_phone){
+                    phone_unused_since = 0;
+                }else if (phone_video){
+                    //  The card is back: the Pi rests after a while.
+                    if (phone_unused_since == 0){
+                        phone_unused_since = now_tick;
+                    }else if (now_tick - phone_unused_since > 30000){
+                        log_line("the capture card gives pictures again: the phone is closed.");
+                        phone_video.reset();
+                        phone_audio.reset();
+                    }
+                }
+                if (use_phone != showing_phone){
+                    showing_phone = use_phone;
+                    last_frame_ms = -1;
+                    phone_serial = 0;
+                    fill_nv12(parts.game, Qt::black, base->data[0], base->linesize[0], base->data[1], base->linesize[1], base->width, base->height);
+                    if (m_owner != nullptr){
+                        m_owner->set_phone(use_phone, phone_audio != nullptr);
+                    }
+                }
+
                 if (m_plan.test_pattern){
-                    draw_test_pattern(picture.get(), index);
+                    draw_test_pattern(base.get(), parts.game, index);
+                }else if (use_phone){
+                    QImage image;
+                    quint64 serial = 0;
+                    if (phone_video->latest(image, &serial) && serial != phone_serial){
+                        phone_serial = serial;
+                        QString problem;
+                        if (!scaler.scale(image, base.get(), parts.game, problem) && problem != said_problem){
+                            said_problem = problem;
+                            log_line(problem.toStdString(), true);
+                        }
+                        if (m_owner != nullptr){
+                            m_owner->phone_picture();
+                        }
+                    }
                 }else{
                     QVideoFrame frame;
                     int64_t frame_ms = 0;
@@ -1527,19 +1728,68 @@ private:
                     }
                     if (frame.isValid() && frame_ms != last_frame_ms){
                         last_frame_ms = frame_ms;
-                        result = ff.av_frame_make_writable(picture.get());
-                        if (result < 0){
-                            error = "a picture: " + ff_error(result);
-                            return Result::FATAL;
-                        }
                         QString problem;
-                        if (!scaler.scale(frame, picture.get(), problem) && problem != said_problem){
+                        if (!scaler.scale(frame, base.get(), parts.game, problem) && problem != said_problem){
                             said_problem = problem;
                             log_line(problem.toStdString(), true);
                             if (m_owner != nullptr){
                                 m_owner->set_error(problem);
                             }
                         }
+                    }
+                }
+
+                //  The chat column: at each change, and now and then.
+                if (!parts.chat.isEmpty()){
+                    uint64_t serial = 0;
+                    std::vector<ChatLine> lines;
+                    bool connected = m_plan.test_pattern;
+                    if (m_owner != nullptr){
+                        serial = m_owner->chat().serial();
+                        connected = m_owner->chat().connected();
+                    }
+                    if (chat_drawn == 0 || serial != chat_serial || connected != chat_connected || now_tick - chat_drawn >= CHAT_REDRAW_MS){
+                        if (m_owner != nullptr){
+                            lines = m_owner->chat().lines(serial);
+                        }
+                        chat_serial = serial;
+                        chat_connected = connected;
+                        chat_drawn = now_tick;
+                        const QImage column = draw_chat(lines, channel, connected, parts.chat.size());
+                        blend_nv12(
+                            column, parts.chat.x(), parts.chat.y(),
+                            base->data[0], base->linesize[0], base->data[1], base->linesize[1], base->width, base->height
+                        );
+                    }
+                }
+
+                //  The picture for the encoder: the base with the overlay on it.
+                result = ff.av_frame_make_writable(picture.get());
+                if (result < 0){
+                    error = "a picture: " + ff_error(result);
+                    return Result::FATAL;
+                }
+                result = ff.av_frame_copy(picture.get(), base.get());
+                if (result < 0){
+                    error = "a picture: " + ff_error(result);
+                    return Result::FATAL;
+                }
+                if (!parts.overlay.isEmpty()){
+                    if (now_tick - overlay_drawn >= OVERLAY_REDRAW_MS){
+                        overlay_drawn = now_tick;
+                        Twitch::StreamStatus game;
+                        const bool have = m_plan.test_pattern ? (game = test_status(index), true) : overlay_status(game);
+                        overlay_image = have ? draw_overlay(game, parts.overlay.size()) : QImage();
+                        if (m_owner != nullptr){
+                            m_owner->set_overlay(have);
+                        }
+                    }
+                    if (!overlay_image.isNull()){
+                        blend_nv12(
+                            overlay_image, parts.overlay.x(), parts.overlay.y(),
+                            picture->data[0], picture->linesize[0], picture->data[1], picture->linesize[1],
+                            picture->width, picture->height
+                        );
                     }
                 }
                 picture->pts = index;
@@ -1561,8 +1811,21 @@ private:
                     }
                 }else{
                     if (m_sound != nullptr){
+                        //  (Taken also while the phone is shown: none piles up.)
                         const std::vector<float> samples = m_sound->take();
-                        if (!sound.add(samples, m_sound->rate(), m_sound->channels(), error)){
+                        if (!showing_phone && !sound.add(samples, m_sound->rate(), m_sound->channels(), error)){
+                            return Result::FATAL;
+                        }
+                    }
+                    if (showing_phone && phone_audio){
+                        const QByteArray bytes = phone_audio->read_after(phone_sound_at);
+                        std::vector<float> samples((size_t)bytes.size() / 2);
+                        for (size_t c = 0; c < samples.size(); c++){
+                            int16_t sample;
+                            std::memcpy(&sample, bytes.constData() + 2 * c, 2);
+                            samples[c] = (float)sample / 32768.0f;
+                        }
+                        if (!sound.add(samples, MobileAudio::SAMPLE_RATE, MobileAudio::CHANNELS, error)){
                             return Result::FATAL;
                         }
                     }
@@ -1619,22 +1882,38 @@ private:
             return m_plan.network ? Result::LOST : Result::FATAL;
         }
 
-        //  A picture that moves, for the test.
-        static void draw_test_pattern(AVFrame* frame, int64_t index){
-            ffmpeg().av_frame_make_writable(frame);
-            for (int y = 0; y < frame->height; y++){
+        //  A picture that moves in "area", for the test.
+        static void draw_test_pattern(AVFrame* frame, const QRect& area, int64_t index){
+            const int x0 = std::max(0, area.left()) & ~1;
+            const int y0 = std::max(0, area.top()) & ~1;
+            const int x1 = std::min(frame->width, area.left() + area.width()) & ~1;
+            const int y1 = std::min(frame->height, area.top() + area.height()) & ~1;
+            for (int y = y0; y < y1; y++){
                 uint8_t* row = frame->data[0] + (ptrdiff_t)y * frame->linesize[0];
-                for (int x = 0; x < frame->width; x++){
+                for (int x = x0; x < x1; x++){
                     row[x] = (uint8_t)(16 + ((x + y + index * 4) % 220));
                 }
             }
-            for (int y = 0; y < frame->height / 2; y++){
+            for (int y = y0 / 2; y < y1 / 2; y++){
                 uint8_t* row = frame->data[1] + (ptrdiff_t)y * frame->linesize[1];
-                for (int x = 0; x < frame->width; x += 2){
+                for (int x = x0; x < x1; x += 2){
                     row[x] = (uint8_t)(64 + (x % 128));
                     row[x + 1] = (uint8_t)(64 + (y % 128));
                 }
             }
+        }
+        //  The chat's game for the test: a vote that counts down.
+        static Twitch::StreamStatus test_status(int64_t index){
+            Twitch::StreamStatus status;
+            status.phase = Twitch::Phase::VOTING;
+            status.game = "Test: the stream without OBS";
+            status.remaining_ms = std::max<int64_t>(0, 30000 - index * 1000 / 30);
+            Twitch::Choice choice;
+            choice.idea = "catch a Pikachu";
+            choice.by = "ash";
+            choice.votes = 2;
+            status.choices.push_back(choice);
+            return status;
         }
 
     private:
@@ -1662,6 +1941,22 @@ private:
         m_status.fps = fps;
         m_status.kbps = kbps;
     }
+    //  The picture is the phone's (true) or the card's.
+    void set_phone(bool phone, bool sound){
+        std::lock_guard<std::mutex> lg(m_lock);
+        m_status.phone = phone;
+        m_status.sound = phone ? sound : m_card_sound;
+    }
+    void phone_picture(){
+        m_phone_ms.store(now_ms());
+    }
+    void set_overlay(bool on){
+        std::lock_guard<std::mutex> lg(m_lock);
+        m_status.overlay = on;
+    }
+    const ChatReader& chat() const{
+        return m_chat;
+    }
 
 private:
     std::mutex m_lock;
@@ -1677,6 +1972,11 @@ private:
     //  The sound: made and stopped in the window's thread.
     SoundBuffer m_sound;
     std::unique_ptr<QAudioSource> m_audio;
+    bool m_card_sound = false;
+    //  When the last picture of the phone was taken.
+    std::atomic<int64_t> m_phone_ms{0};
+    //  The chat column: started and stopped in the thread of the stream.
+    ChatReader m_chat;
 };
 
 }
@@ -1811,6 +2111,14 @@ int run_direct_stream_self_check(QString& log){
         check(ok, "a 4:3 picture gets black bars at the sides");
     }
 
+    //  The scene: overlay, chat column, laying them on NV12.
+    {
+        QString scene_log;
+        const int scene_failed = run_scene_self_check(scene_log);
+        check(scene_failed == 0, "the scene (overlay, chat column) is drawn and laid on the picture");
+        log += scene_log;
+    }
+
     //  The libraries, and two seconds to a file (in a thread of its own:
     //  Media Foundation does not work in the window's thread, whose COM is
     //  single-threaded).
@@ -1835,7 +2143,7 @@ int run_direct_stream_self_check(QString& log){
         QFile::remove(file);
         return failed;
     }
-    check(error.isEmpty(), "two seconds of a made-up picture and a tone are encoded to FLV");
+    check(error.isEmpty(), "two seconds of a made-up picture with the overlay and the chat column, and a tone, are encoded to FLV");
     if (!error.isEmpty()){
         log += "    " + error + "\n";
     }else{

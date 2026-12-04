@@ -131,7 +131,7 @@ SCRCPY_DEVICE_PATH = "/data/local/tmp/aiplaysall-scrcpy-server.jar"
 SCRCPY_SERVER_FILE = os.path.expanduser("~/aiplaysall-agent/scrcpy-server")
 SCRCPY_CONNECT_SECONDS = 10     #  how long the server may take to start listening on the phone
 SCRCPY_BIT_RATE = 6000000
-SCRCPY_VERSION = re.compile(r"^[0-9]+\.[0-9]+(\.[0-9]+)?$")
+SCRCPY_VERSION = re.compile(r"^[0-9]+\.[0-9]+(\.[0-9]+)?\Z")
 
 #  The sound of the phone (GET /v1/audio), for the stream in OBS: scrcpy's server with sound only, as raw PCM
 #  (16-bit little-endian, 48000 Hz, two channels, what scrcpy calls "raw"). Android 11 or newer. install-agent.sh
@@ -151,16 +151,16 @@ BOT_SWITCHES = (
 #  The ones that start unticked (as the bot itself reads a switch that was never set).
 BOT_SWITCHES_OFF = ("curveball", "buddy", "fast_catch", "battle", "teams_weekly")
 #  GO Battle League: the app (empty: the Play Store one), the league as the game names it, battles per run.
-BOT_BATTLE_APP = re.compile(r"^(|com\.nianticlabs\.pokemongo[A-Za-z0-9._]{0,60})$")
-BOT_BATTLE_LEAGUE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 '\-]{0,39}$")
+BOT_BATTLE_APP = re.compile(r"^(|com\.nianticlabs\.pokemongo[A-Za-z0-9._]{0,60})\Z")
+BOT_BATTLE_LEAGUE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 '\-]{0,39}\Z")
 BOT_BATTLE_COUNT = (1, 50)
 #  The apps that /v1/app may close and start: the Pokemon GO of the Play Store and the other stores.
-APP_PACKAGE = re.compile(r"^com\.nianticlabs\.pokemongo[A-Za-z0-9._]{0,60}$")
+APP_PACKAGE = re.compile(r"^com\.nianticlabs\.pokemongo[A-Za-z0-9._]{0,60}\Z")
 APP_ACTIONS = ("stop", "start", "state", "end", "list")
 APP_MAIN = "com.nianticlabs.pokemongo"      #  the Play Store version: always first in the list
 PI_TEMPERATURE_FILE = "/sys/class/thermal/thermal_zone0/temp"   #  the processor of the Pi, in thousandths of a degree
 APP_ERROR_BYTES = 2000      #  how much of what the start command wrote as an error is told
-BOT_CHAPTER_KEY = re.compile(r"^[a-z][a-z_]{0,29}$")
+BOT_CHAPTER_KEY = re.compile(r"^[a-z][a-z_]{0,29}\Z")
 BOT_TEST_STOP_WAIT = 20          #  seconds the service has to stop before a test begins
 BOT_BATTLE_DONE = re.compile(r"battle: battle \d+ done: (win|loss)( \(given up\))?")
 BOT_BATTLE_SET = re.compile(r"battle: \d+ battle\(s\) in '([^']*)'")
@@ -169,7 +169,7 @@ BOT_THROW_TARGETS = ("realistic", "off", "nice", "great", "excellent")
 BOT_LOG_LINES = (1, 200, 40)
 BOT_TODAY = re.compile(r"\(today: ([^)]*)\)")
 BOT_TODAY_COUNTERS = ("caught", "fled", "stops", "won", "lost")
-BOT_DAILY_TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+BOT_DAILY_TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d\Z")
 #  The files of the bot that AIPlaysAll may read (/v1/bot/file): the team and what the bot learned in its battles.
 BOT_FILES = ("battle_team.json", "battle_seen.json", "battle_minigame.json")
 BOT_FILE_BYTES = 4 * 1024 * 1024
@@ -190,7 +190,9 @@ KEYS = {
     "DPAD_UP": 19, "DPAD_DOWN": 20, "DPAD_LEFT": 21, "DPAD_RIGHT": 22, "DPAD_CENTER": 23,
     "VOLUME_UP": 24, "VOLUME_DOWN": 25,
 }
-TEXT_ALLOWED = re.compile(r"^[A-Za-z0-9 ._@:,/+-]*$")
+#  \Z, not $, in every check of what a request sends: $ also matches before a newline at the end, and a newline would end
+#  the line of the adb shell that stays open (ShellSession).
+TEXT_ALLOWED = re.compile(r"^[A-Za-z0-9 ._@:,/+-]*\Z")
 
 
 class AgentError(Exception):

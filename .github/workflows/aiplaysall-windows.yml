@@ -1189,6 +1189,44 @@ jobs:
           }
           Write-Host "The self-test passed."
 
+      #  The report of a crash (Source/AIPlaysAll/AIPlaysAll_CrashReport.h): the
+      #  program starts itself three times and crashes on purpose (an access
+      #  violation, a C++ exception that nobody catches, abort()); each crash
+      #  must leave Debug/Crash-<time>/ with Crash.txt, the end of the log and a
+      #  minidump, and Copy for Claude must read it. New: it only warns for now.
+      - name: Crash test
+        id: crash_test
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $dir = (Resolve-Path "Arduino-Source/SerialPrograms/bin/RelWithDebInfo").Path
+          $root = Join-Path $env:RUNNER_TEMP "crash-test"
+          Remove-Item -Recurse -Force $root -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path $root | Out-Null
+          $process = Start-Process -FilePath "$dir/AIPlaysAll.exe" -WorkingDirectory $dir -ArgumentList "--crash-test", "`"$root`"" -PassThru
+          $handle = $process.Handle
+          if ($process.WaitForExit(900000)) {
+            $code = $process.ExitCode
+          } else {
+            $process.Kill()
+            $code = -1
+          }
+          Write-Host "The crash test: exit code $code."
+          $report = Join-Path $root "crash-test.txt"
+          if (Test-Path $report) {
+            Get-Content $report | ForEach-Object { Write-Host $_ }
+          } else {
+            throw "The crash test wrote no report (exit code $code)."
+          }
+          Get-ChildItem $root -Recurse -Filter "Crash.txt" -ErrorAction SilentlyContinue | ForEach-Object {
+            Write-Host "---- $($_.FullName) ----"
+            Get-Content $_.FullName | ForEach-Object { Write-Host $_ }
+          }
+          if ($code -ne 0) {
+            throw "The crash test FAILED (exit code $code): see the lines above."
+          }
+          Write-Host "The crash test passed."
+
       #  The networks of the Pokemon GO bot (RegiBot, Mobile/install.sh fetches the
       #  same files): the program runs ONNX copies of them with its own ONNX Runtime
       #  and the Mobile test holds them to what the TFLite originals say
@@ -1371,13 +1409,14 @@ jobs:
           EMBEDDING: ${{ steps.embedding_test.outcome }}
           HOST: ${{ steps.host_test.outcome }}
           SELFTEST: ${{ steps.self_test.outcome }}
+          CRASH: ${{ steps.crash_test.outcome }}
           PACKAGES: ${{ steps.packages_test.outcome }}
           MOBILE: ${{ steps.mobile_test.outcome }}
           UPDATE: ${{ steps.update_test.outcome }}
           MODELS: ${{ steps.models.outcome }}
           POKEMON: ${{ steps.pokemon_tests.outcome }}
         run: |
-          for pair in "Intro test=$INTRO" "Tutorial film test=$TUTORIAL" "Language test=$LANGUAGE" "Setup test=$SETUP" "Installations test=$INSTALLATIONS" "Update test=$UPDATE" "Embedding test=$EMBEDDING" "Host test=$HOST" "Self test=$SELFTEST" "Packages test=$PACKAGES" "Mobile test=$MOBILE" "Models of the Pokemon GO bot=$MODELS" "Pokemon Automation's tests=$POKEMON"; do
+          for pair in "Intro test=$INTRO" "Tutorial film test=$TUTORIAL" "Language test=$LANGUAGE" "Setup test=$SETUP" "Installations test=$INSTALLATIONS" "Update test=$UPDATE" "Embedding test=$EMBEDDING" "Host test=$HOST" "Self test=$SELFTEST" "Crash test=$CRASH" "Packages test=$PACKAGES" "Mobile test=$MOBILE" "Models of the Pokemon GO bot=$MODELS" "Pokemon Automation's tests=$POKEMON"; do
             if [ "${pair#*=}" = "failure" ]; then
               echo "::warning::${pair%%=*} failed: see its step."
             fi

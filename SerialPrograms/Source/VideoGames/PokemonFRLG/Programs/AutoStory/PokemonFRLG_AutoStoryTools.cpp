@@ -32,6 +32,7 @@
 #include "VideoGames/PokemonFRLG/Inference/Dialogs/PokemonFRLG_DialogDetector.h"
 #include "VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_StartMenuDetector.h"
 #include "VideoGames/PokemonFRLG/Inference/PokemonFRLG_BattlePokemonDetector.h"
+#include "VideoGames/PokemonFRLG/Programs/PokemonFRLG_BattleFaintCheck.h"
 #include "VideoGames/PokemonFRLG/Inference/PokemonFRLG_SelectionArrowDetector.h"
 #include "VideoGames/PokemonFRLG/Programs/PokemonFRLG_StartMenuNavigation.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Navigation.h"
@@ -1367,6 +1368,8 @@ bool walk_run(
     int not_moving = 0;
     const uint64_t battles_at_start = rt.trainer_battles + rt.wild_battles;
     bool walked_around = false;
+    int recoveries = 0;     //  the recoveries below, before the player does not move is given up
+    std::string recovered;  //  what they did, for the failure
     int box_talks = 0;      //  text boxes without the arrow taken for someone talking
     int no_progress = 0;    //  tries in a row that did not move, whatever stopped them
     while (remaining > 0){
@@ -1731,11 +1734,99 @@ bool walk_run(
                 story_save_picture(rt, "PlayerDoesNotMove-" + label);
                 story_back_to_overworld(rt, "the player does not move: " + label);
             }
+            if (not_moving >= 10 && recoveries < 3){
+                //  Before giving up: three ways out of a stop that the tries
+                //  above did not get past. The failure resets the game to the
+                //  last save, and that often comes back to the same stop (a
+                //  start menu or text the video did not see, someone that
+                //  stepped into the way and stays, a press the game lost).
+                //  Each one, then three more tries of the run.
+                recoveries++;
+                const bool plain = track && !leg.dark && !surf && !approach && !scene_at_end &&
+                    (run.kind == RunKind::WALK || run.kind == RunKind::CHECKED);
+                const std::string head = "Recovery " + std::to_string(recoveries) + " of 3 (" + label + "): ";
+                auto went = [](const RunAttempt& r){
+                    return r.event == RunEvent::NONE && !r.lost && r.moves == 1;
+                };
+                if (recoveries == 1){
+                    rt.console.log(head + "B to close a menu or text, turning anew, and a wait for someone in the way.", COLOR_ORANGE);
+                    pbf_mash_button(rt.context, BUTTON_B, 1500ms);
+                    rt.context.wait_for_all_requests();
+                    story_back_to_overworld(rt, "recovery: " + label);
+                    rt.facing = DPAD_NONE;
+                    pbf_wait(rt.context, 3000ms);
+                    rt.context.wait_for_all_requests();
+                    recovered += "B and a wait";
+                }else if (recoveries == 2 && plain){
+                    rt.console.log(head + "one step back, and " + dpad_name(run.direction) + " again.", COLOR_ORANGE);
+                    recovered += ", a step back";
+                    RunAttempt back = attempt_moves(rt, opposite(run.direction), 1, WALK_FRAMES, 1, false, false, true);
+                    if (went(back)){
+                        RunAttempt again = attempt_moves(rt, run.direction, 1, WALK_FRAMES, 1, false, false, true);
+                        if (went(again)){
+                            rt.console.log(head + "the step back and the step forward went: the player is where they were.", COLOR_ORANGE);
+                        }else{
+                            //  One tile further from the end of the run now.
+                            remaining++;
+                            rt.console.log(head + "the step back went, the step forward did not: one move more to go.", COLOR_ORANGE);
+                        }
+                    }else{
+                        rt.console.log(head + "the step back does not go either.", COLOR_ORANGE);
+                    }
+                    rt.facing = DPAD_NONE;
+                }else if (recoveries == 2){
+                    rt.console.log(head + "no step back here (not a plain walk). A wait.", COLOR_ORANGE);
+                    recovered += ", a wait";
+                    pbf_wait(rt.context, 3000ms);
+                    rt.context.wait_for_all_requests();
+                }else if (plain && !walked_around){
+                    //  Someone in the way that stays (a trainer that came,
+                    //  someone that wandered into the line).
+                    walked_around = true;
+                    recovered += ", a way around";
+                    rt.console.log(head + "a way around.", COLOR_ORANGE);
+                    const int around = walk_around(rt, run.direction, remaining, next_direction, next_reduce);
+                    rt.facing = DPAD_NONE;
+                    if (around > 0){
+                        rt.console.log(head + "walked around: the run goes on.", COLOR_ORANGE);
+                        remaining -= around;
+                        rt.steps += (uint64_t)around;
+                        not_moving = 0;
+                        no_progress = 0;
+                        continue;
+                    }
+                }else if (plain && !stepped_back && direction_before != DPAD_NONE &&
+                    direction_before != run.direction && direction_before != opposite(run.direction)
+                ){
+                    //  The run before may have ended a tile off.
+                    stepped_back = true;
+                    recovered += ", a tile along the run before";
+                    rt.console.log(head + "a tile along the run before, either way.", COLOR_ORANGE);
+                    rt.facing = DPAD_NONE;
+                    if (step_back_onto_route(rt, run.direction, off_before > 0)){
+                        rt.console.log(head + "back on the route: the run goes on.", COLOR_ORANGE);
+                        remaining--;
+                        not_moving = 0;
+                        no_progress = 0;
+                        continue;
+                    }
+                }else{
+                    recovered += ", a wait";
+                    rt.console.log(head + "a wait.", COLOR_ORANGE);
+                    pbf_wait(rt.context, 3000ms);
+                    rt.context.wait_for_all_requests();
+                }
+                //  Three more tries of the run.
+                not_moving = 7;
+                no_progress = std::min(no_progress, 7);
+                continue;
+            }
             if (not_moving >= 10){
                 OperationFailedExceptionWithScreenshot::fire(
                     ErrorReportMode::SEND_ERROR_REPORT,
                     "walk_leg(): The player does not move: " + label +
-                    ", " + std::to_string(remaining) + " of " + std::to_string(count) + " moves left. "
+                    ", " + std::to_string(remaining) + " of " + std::to_string(count) + " moves left" +
+                    (recovered.empty() ? std::string() : " (also after " + recovered + ")") + ". "
                     "Something is in the way, or the player is not where the route expects.",
                     rt.console
                 );
@@ -3196,16 +3287,41 @@ bool story_scripted_battle(StoryRuntime& rt, const std::string& opponent){
 
     //  A on the battle menu picks FIGHT, A on the move list picks the move
     //  under the cursor (the first move), A also advances battle text.
-    BattleOpponentFaintWatcher opponent_fainted(COLOR_RED);
-    BattleFaintWatcher player_fainted(COLOR_RED);
-    context.wait_for_all_requests();
-    ret = run_until<ProControllerContext>(
-        console, context,
-        [](ProControllerContext& context){
-            pbf_mash_button(context, BUTTON_A, 300000ms);
-        },
-        { opponent_fainted, player_fainted }
-    );
+    //  A box out of sight is not always a faint (Fly, Dig, a box not
+    //  recognised for a moment): each one is checked, and the battle goes
+    //  on if nobody fainted. Five minutes in all, as before.
+    const WallClock battle_end = current_time() + std::chrono::minutes(5);
+    ret = -1;
+    while (ret < 0 && current_time() < battle_end){
+        BattleOpponentFaintWatcher opponent_fainted(COLOR_RED);
+        BattleFaintWatcher player_fainted(COLOR_RED);
+        context.wait_for_all_requests();
+        const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(battle_end - current_time());
+        const int seen = run_until<ProControllerContext>(
+            console, context,
+            [left](ProControllerContext& context){
+                pbf_mash_button(context, BUTTON_A, left);
+            },
+            { opponent_fainted, player_fainted }
+        );
+        if (seen < 0){
+            break;
+        }
+        switch (confirm_battle_faint(
+            console, context,
+            seen == 0 ? BattleFaintSide::OPPONENT : BattleFaintSide::PLAYER
+        )){
+        case BattleFaintCheck::OPPONENT_FAINTED:
+            ret = 0;
+            break;
+        case BattleFaintCheck::PLAYER_FAINTED:
+            ret = 1;
+            break;
+        case BattleFaintCheck::NOBODY_FAINTED:
+            console.log("Nobody fainted against " + opponent + " yet. The battle goes on.");
+            break;
+        }
+    }
     rt.trainer_battles++;
     switch (ret){
     case 0:
