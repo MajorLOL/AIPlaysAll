@@ -1,0 +1,16 @@
+{
+ "@what": "AIPlaysAll : la vérification des couleurs de la carte d'acquisition sur l'image de la page des programmes, dans cette langue.",
+ "Check colors": "Vérifier les couleurs",
+ "Check the colors of the card": "Vérifier les couleurs de la carte",
+ "On the Switch, open your user page from HOME, then Edit Profile and the icon. Pick any character and stop on the page with the background colors.": "Sur la Switch, ouvre ta page d'utilisateur depuis HOME, puis Modifier le profil et l'icône. Choisis un personnage au hasard et arrête-toi sur la page des couleurs de fond.",
+ "Got the first colors": "Premières couleurs lues",
+ "Now scroll the colors on the Switch all the way down.": "Fais maintenant défiler les couleurs sur la Switch tout en bas.",
+ "Now scroll the colors on the Switch all the way up.": "Fais maintenant défiler les couleurs sur la Switch tout en haut.",
+ "The colors are right": "Les couleurs sont justes",
+ "The card shows the colors as they are (%1). Programs that look at colors see what you see.": "La carte montre les couleurs telles qu'elles sont (%1). Les programmes qui regardent les couleurs voient ce que tu vois.",
+ "The card changes the colors": "La carte modifie les couleurs",
+ "It shows them like %1: brighter, with more contrast or more green. Most programs cope. If one misses things, turn off HDR and extra contrast or color in the card's settings.": "Elle les montre comme %1 : plus claires, avec plus de contraste ou plus vertes. La plupart des programmes s'en sortent. Si l'un d'eux rate des choses, désactive le HDR et le contraste ou la couleur en plus dans les réglages de la carte.",
+ "Colors of an unknown card": "Couleurs d'une carte inconnue",
+ "They are %1 levels off the closest known card. The log has the numbers: give them to Claude to add this card.": "Elles s'écartent de %1 niveaux de la carte connue la plus proche. Les chiffres sont dans le journal : donne-les à Claude pour ajouter cette carte.",
+ "Only one end of the list was read.": "Une seule extrémité de la liste a été lue."
+}

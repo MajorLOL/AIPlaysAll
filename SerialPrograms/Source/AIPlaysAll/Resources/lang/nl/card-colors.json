@@ -1,0 +1,16 @@
+{
+ "@what": "AIPlaysAll: de kleurcontrole van de capture card op het beeld van de programmapagina, in deze taal.",
+ "Check colors": "Kleuren controleren",
+ "Check the colors of the card": "Controleer de kleuren van de kaart",
+ "On the Switch, open your user page from HOME, then Edit Profile and the icon. Pick any character and stop on the page with the background colors.": "Open op de Switch vanuit HOME je gebruikerspagina, dan Profiel bewerken en het icoon. Kies een willekeurig figuur en blijf staan op de pagina met de achtergrondkleuren.",
+ "Got the first colors": "Eerste kleuren binnen",
+ "Now scroll the colors on the Switch all the way down.": "Scroll nu de kleuren op de Switch helemaal naar beneden.",
+ "Now scroll the colors on the Switch all the way up.": "Scroll nu de kleuren op de Switch helemaal naar boven.",
+ "The colors are right": "De kleuren kloppen",
+ "The card shows the colors as they are (%1). Programs that look at colors see what you see.": "De kaart toont de kleuren zoals ze zijn (%1). Programma's die naar kleuren kijken zien wat jij ziet.",
+ "The card changes the colors": "De kaart verandert de kleuren",
+ "It shows them like %1: brighter, with more contrast or more green. Most programs cope. If one misses things, turn off HDR and extra contrast or color in the card's settings.": "Hij toont ze zoals %1: lichter, met meer contrast of groener. De meeste programma's kunnen daarmee overweg. Mist er een iets, zet dan HDR en extra contrast of kleur uit in de instellingen van de kaart.",
+ "Colors of an unknown card": "Kleuren van een onbekende kaart",
+ "They are %1 levels off the closest known card. The log has the numbers: give them to Claude to add this card.": "Ze wijken %1 niveaus af van de dichtstbijzijnde bekende kaart. De getallen staan in het log: geef ze aan Claude om deze kaart toe te voegen.",
+ "Only one end of the list was read.": "Alleen één kant van de lijst is gelezen."
+}

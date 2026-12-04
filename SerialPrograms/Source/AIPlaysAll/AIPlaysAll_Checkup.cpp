@@ -53,6 +53,7 @@
 #include "VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudeRules.h"
 #include "AIPlaysAll_Brownout.h"
 #include "AIPlaysAll_CaptureCards.h"
+#include "AIPlaysAll_CardColors.h"
 #include "AIPlaysAll_ConsoleGuide.h"
 #include "AIPlaysAll_HardwareOverview.h"
 #include "AIPlaysAll_Instances.h"
@@ -295,6 +296,15 @@ CheckResult check_own_tests(){
         QStringList report;
         if (capture_card_tests(report) != 0){
             failed += "the list of the capture cards";
+            for (const QString& line : report){
+                std::cerr << line.toStdString() << std::endl;
+            }
+        }
+    }
+    {
+        QStringList report;
+        if (card_color_tests(report) != 0){
+            failed += "the color check of the capture card";
             for (const QString& line : report){
                 std::cerr << line.toStdString() << std::endl;
             }

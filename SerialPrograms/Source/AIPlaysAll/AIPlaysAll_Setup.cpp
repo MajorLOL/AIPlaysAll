@@ -93,6 +93,7 @@
 #include "CommonFramework/VideoPipeline/VideoPipelineOptions.h"
 #include "AIPlaysAll_BoardReady.h"
 #include "AIPlaysAll_CaptureCards.h"
+#include "AIPlaysAll_CardColors.h"
 #include "AIPlaysAll_CardFeed.h"
 #include "AIPlaysAll_ConsoleGuide.h"
 #include "AIPlaysAll_Discord.h"
@@ -6232,6 +6233,9 @@ public:
         m_since_sample += dt;
         m_since_poll += dt;
         m_input.step(dt);
+        if (m_colors.step() == CardColorCheck::Step::FIRST || m_colors.step() == CardColorCheck::Step::SECOND){
+            (void)m_colors.look(m_input.picture(), m_clock);
+        }
         m_full.target = m_video_full ? 1.0 : 0.0;
         m_full.step(dt, 14.0);
         //  What is over the picture in full screen (the way out, live and the
@@ -6361,6 +6365,13 @@ public:
         }else if (id.startsWith("src:")){
             m_input.select_video(id.mid(4).toInt());
             m_source_open = false;
+            m_colors.stop();
+        }else if (id == "colors"){
+            start_colors();
+            canvas.set_focus_id("colors-close");
+        }else if (id == "colors-close"){
+            m_colors.stop();
+            canvas.set_focus_id("start");
         }else if (id == "all"){
             canvas.go_games(m_game);
         }else if (id == "later"){
@@ -7799,6 +7810,22 @@ private:
                 const QRectF pill(box.right() - 16 - 46 - sw, box.top() + 16, sw, 38);
                 panel(painter, pill, 19, with_alpha(QColor(20, 20, 22), 0.85 * a));
                 draw_text_cy(painter, size, pill.center().x(), pill.center().y() + 1, font, white(a), Qt::AlignHCenter);
+                //  "Check colors", under "Live" (AIPlaysAll_CardColors.h):
+                //  only for the Switch.
+                if (colors_offered() && m_colors.step() == CardColorCheck::Step::OFF){
+                    const QString check = T("Check colors");
+                    const double cw = text_width(font, check) + 32;
+                    const QRectF button(box.left() + 16, box.top() + 62, cw, 38);
+                    if (button.right() + 16 <= box.right() && button.bottom() + 70 <= box.bottom()){
+                        const bool over = canvas.hovered("colors");
+                        panel(painter, button, 19, with_alpha(QColor(20, 20, 22), (over ? 0.95 : 0.85) * a), white((over ? 0.7 : 0.3) * a), 1.4);
+                        draw_text_cy(painter, check, button.center().x(), button.center().y() + 1, font, white(a), Qt::AlignHCenter);
+                        canvas.add_hit("colors", button, true, true);
+                        if (canvas.focused("colors")){
+                            panel(painter, button.adjusted(-3, -3, 3, 3), 22, QColor(), with_alpha(YELLOW, 0.9 * a), 2.2);
+                        }
+                    }
+                }
             }
         }
 
@@ -7844,6 +7871,87 @@ private:
             const bool lit = level > (double)c / 8.0 + 0.02;
             panel(painter, QRectF(box.right() - 22 - (8 - c) * 11, box.bottom() - 22 - h, 6, h), 3,
                 lit ? with_alpha(ORANGE, a) : white(0.22 * a));
+        }
+        paint_colors(canvas, painter, box, a);
+    }
+    //  ---- the check of the card's colors (AIPlaysAll_CardColors.h)
+    //  The Switch shows the color picker of a user icon's background; the
+    //  check reads it from this picture. Only for the Switch 1 and 2: the
+    //  picker is theirs.
+    bool colors_offered() const{
+        if (m_canvas == nullptr || m_input.phone()){
+            return false;
+        }
+        const QString console = m_canvas->console_code();
+        return console.isEmpty() || console == "switch" || console == "switch2";
+    }
+    void start_colors(){
+        m_colors.start(m_clock);
+        m_source_open = false;
+    }
+    //  Over the picture while it runs and with its answer, until it is closed.
+    void paint_colors(Canvas& canvas, QPainter& painter, const QRectF& box, double a){
+        const CardColorCheck::Step step = m_colors.step();
+        if (step == CardColorCheck::Step::OFF){
+            return;
+        }
+        QString title;
+        QString text;
+        QColor accent = white(1.0);
+        if (step == CardColorCheck::Step::FIRST){
+            title = T("Check the colors of the card");
+            text = T("On the Switch, open your user page from HOME, then Edit Profile and the icon. Pick any character and stop on the page with the background colors.");
+        }else if (step == CardColorCheck::Step::SECOND){
+            title = T("Got the first colors");
+            text = m_colors.first_up()
+                ? T("Now scroll the colors on the Switch all the way down.")
+                : T("Now scroll the colors on the Switch all the way up.");
+        }else{
+            const NintendoSwitch::CaptureCardColorResult& result = m_colors.result();
+            const QString card = QString::fromStdString(result.label);
+            if (m_colors.true_colors()){
+                title = T("The colors are right");
+                text = T("The card shows the colors as they are (%1). Programs that look at colors see what you see.").arg(card);
+                accent = GREEN;
+            }else if (result.matched){
+                title = T("The card changes the colors");
+                text = T("It shows them like %1: brighter, with more contrast or more green. Most programs cope. If one misses things, turn off HDR and extra contrast or color in the card's settings.").arg(card);
+                accent = WARN_AMBER;
+            }else{
+                title = T("Colors of an unknown card");
+                text = T("They are %1 levels off the closest known card. The log has the numbers: give them to Claude to add this card.").arg(QString::number(result.error, 'f', 1));
+                accent = WARN_AMBER;
+            }
+            if (result.colors < 60){
+                text += " " + T("Only one end of the list was read.");
+            }
+        }
+        const QRectF card_rect(box.left() + 12, box.top() + 62, box.width() - 24, box.height() - 62 - 64);
+        panel(painter, card_rect, 18, with_alpha(QColor(14, 14, 16), 0.88 * a), with_alpha(accent, 0.55 * a), 1.4);
+        const QFont title_font = ui_font(21, 700);
+        const QFont body_font = ui_font(18, 500);
+        //  "Close" at the top right; the title beside it.
+        const QString close = step == CardColorCheck::Step::DONE ? T("Close") : T("Stop");
+        const double close_w = text_width(body_font, close) + 26;
+        const QRectF close_rect(card_rect.right() - 10 - close_w, card_rect.top() + 10, close_w, 32);
+        const bool over = canvas.hovered("colors-close");
+        panel(painter, close_rect, 16, white((over ? 0.16 : 0.06) * a), white((over ? 0.6 : 0.3) * a), 1.2);
+        draw_text_cy(painter, close, close_rect.center().x(), close_rect.center().y() + 1, body_font, white(a), Qt::AlignHCenter);
+        canvas.add_hit("colors-close", close_rect, true, true);
+        if (canvas.focused("colors-close")){
+            panel(painter, close_rect.adjusted(-3, -3, 3, 3), 19, QColor(), with_alpha(YELLOW, 0.9 * a), 2.2);
+        }
+        draw_elided(painter, title, card_rect.left() + 16, close_rect.center().y() + 1, close_rect.left() - card_rect.left() - 28, title_font, with_alpha(accent, a));
+        double y = close_rect.bottom() + 20;
+        const QStringList lines = wrap_text(body_font, text, card_rect.width() - 32);
+        for (int c = 0; c < lines.size(); c++){
+            if (y > card_rect.bottom() - 8){
+                break;
+            }
+            //  The last line that fits ends in an ellipsis when there is more.
+            const bool last = y + 24 > card_rect.bottom() - 8 && c + 1 < lines.size();
+            draw_elided(painter, last ? lines[c] + " ..." : lines[c], card_rect.left() + 16, y, card_rect.width() - 32, body_font, white(0.85 * a));
+            y += 24;
         }
     }
     //  Four corners: apart for "full screen", together to leave it.
@@ -8577,6 +8685,7 @@ private:
 
     //  The picture, the sound, the board.
     LiveInput m_input;
+    CardColorCheck m_colors;
     HardwareProbe m_probe;
     bool m_test_probe;
     bool m_board_ok = false;
@@ -18062,6 +18171,16 @@ int run_setup_test(QApplication& application, const QString& folder){
             "the log panel has its filters and its three buttons");
         checker.check(programs_canvas.has_hit("app:log"), "and its name opens the whole log");
         checker.check(programs_canvas.has_hit("drag:lanes"), "the timeline can be dragged over");
+        //  The check of the card's colors (AIPlaysAll_CardColors.h): the made-up
+        //  picture is not the color picker, so it waits for it.
+        checker.check(programs_canvas.has_hit("colors"), "the picture of a Switch has Check colors");
+        programs_canvas.click("colors");
+        programs_canvas.wait(0.4);
+        checker.check(programs_canvas.has_hit("colors-close") && !programs_canvas.has_hit("colors"), "Check colors shows its steps over the picture");
+        save(programs_canvas, folder, "setup-40b-programs-colors");
+        programs_canvas.click("colors-close");
+        programs_canvas.wait(0.3);
+        checker.check(programs_canvas.has_hit("colors") && !programs_canvas.has_hit("colors-close"), "and Stop takes them away");
 
         //  A program picked with the mouse and with the keyboard.
         programs_canvas.click("prog:2");

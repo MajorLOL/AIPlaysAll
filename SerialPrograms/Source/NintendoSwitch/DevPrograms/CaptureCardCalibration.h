@@ -23,11 +23,62 @@
 #ifndef PokemonAutomation_NintendoSwitch_CaptureCardCalibration_H
 #define PokemonAutomation_NintendoSwitch_CaptureCardCalibration_H
 
+#include <array>
+#include <string>
+#include <utility>
+#include <vector>
 #include "Common/Cpp/Options/FloatingPointOption.h"
 #include "GameConsole/ConsoleProgram.h"
 
 namespace PokemonAutomation{
+
+class ImageViewRGB32;
+class ImageRGB32;
+
 namespace NintendoSwitch{
+
+
+
+//  The color check without the program around it, so that AIPlaysAll's page with the
+//  programs can do it on the picture it already shows (CHANGES.md): one picture at a time.
+
+//  What one picture shows: the 30 colors of the page of the picker that is on it.
+struct CaptureCardColorPage{
+    //  The picture is still (not scrolling) and looks like the color picker.
+    bool found = false;
+    bool flat = false;
+    bool switch2 = false;
+    bool up = true;
+    double max_stddev = 0.0;
+    double best_error = 1e300;
+    std::vector<std::array<double, 3>> colors;
+};
+CaptureCardColorPage capture_card_read_page(const ImageViewRGB32& image);
+
+//  The second picture shows the other page of the same picker.
+bool capture_card_other_page(const CaptureCardColorPage& first, const CaptureCardColorPage& second);
+
+struct CaptureCardColorResult{
+    std::string console;            //  "Switch 1" or "Switch 2"
+    size_t colors = 0;              //  60 with both pages, 30 with one
+    bool matched = false;
+    std::string label;              //  the closest profile
+    double error = 0.0;             //  its clip-aware color error, in levels (0-255)
+    std::vector<std::pair<double, std::string>> ranking;  //  closest first
+    std::string raw_transform;      //  when nothing matched: the fitted transform, as a json entry
+};
+//  "second" may be null: then the colors of one page only.
+CaptureCardColorResult capture_card_match(
+    const CaptureCardColorPage& first, const CaptureCardColorPage* second,
+    double threshold = 5.0
+);
+
+//  A made-up picture of one page of the picker, as the card of profile "profile" would show
+//  it (the reference colors when the name is unknown), for the tests.
+ImageRGB32 capture_card_test_page(bool switch2, bool up, size_t width, size_t height, const std::string& profile);
+
+//  Where the profiles came from, for the log: the built-in ones or the file of CommandLineTests.
+std::string capture_card_profiles_source();
 
 
 

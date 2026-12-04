@@ -349,6 +349,8 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ButtonMap.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_CaptureCards.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_CaptureCards.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_CardColors.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_CardColors.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Checkup.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Checkup.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Firmware.cpp`
