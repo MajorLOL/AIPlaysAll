@@ -97,6 +97,7 @@
 #include "AIPlaysAll_Obs.h"
 #include "AIPlaysAll_Embed.h"
 #include "AIPlaysAll_Firmware.h"
+#include "AIPlaysAll_HardwareOverview.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_Logo.h"
 #include "AIPlaysAll_Mobile.h"
@@ -6935,6 +6936,10 @@ private:
         out << "Serial ports: " + (m_ports.isEmpty() ? QString("none") : m_ports.join(", "));
         out << "Video inputs: " + (m_input.video_names().isEmpty() ? QString("none") : m_input.video_names().join(", "));
         out << "Audio inputs: " + (m_input.audio_inputs().isEmpty() ? QString("none") : m_input.audio_inputs().join(", "));
+        out << "";
+        //  Good/Fair/Poor for the computer and the card, from the last program's start.
+        out << "## Hardware";
+        out << hardware_overview(last_hardware_measurement()).text_lines();
         out << "";
         std::vector<const LogEntry*> lines;
         QString what;

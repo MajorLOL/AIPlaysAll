@@ -53,6 +53,7 @@
 #include "VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudeRules.h"
 #include "AIPlaysAll_CaptureCards.h"
 #include "AIPlaysAll_ConsoleGuide.h"
+#include "AIPlaysAll_HardwareOverview.h"
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_Mobile.h"
@@ -283,6 +284,15 @@ CheckResult check_own_tests(){
         QStringList report;
         if (capture_card_tests(report) != 0){
             failed += "the list of the capture cards";
+            for (const QString& line : report){
+                std::cerr << line.toStdString() << std::endl;
+            }
+        }
+    }
+    {
+        QStringList report;
+        if (hardware_overview_tests(report) != 0){
+            failed += "the hardware overview";
             for (const QString& line : report){
                 std::cerr << line.toStdString() << std::endl;
             }
@@ -852,6 +862,9 @@ QString CheckupReport::text() const{
         QString::number(count(CheckState::OK)), QString::number(count(CheckState::SKIPPED))
     );
     lines += QString();
+    //  The hardware next: whether the computer or the capture card is slow.
+    lines += hardware_overview(hardware).text_lines();
+    lines += QString();
     //  The ones that need something first.
     for (CheckState state : {CheckState::FAILED, CheckState::WARNING, CheckState::OK, CheckState::SKIPPED}){
         for (const CheckResult& check : checks){
@@ -888,6 +901,8 @@ QJsonObject CheckupReport::json() const{
     object["computer"] = computer;
     object["failed"] = count(CheckState::FAILED);
     object["warnings"] = count(CheckState::WARNING);
+    object["hardware"] = hardware;
+    object["hardware_overview"] = hardware_overview(hardware).json();
     object["checks"] = list;
     return object;
 }
@@ -897,6 +912,7 @@ CheckupReport CheckupReport::from_json(const QJsonObject& json){
     report.build = json.value("build").toString();
     report.time = json.value("time").toString();
     report.computer = json.value("computer").toString();
+    report.hardware = json.value("hardware").toObject();
     for (const QJsonValue& value : json.value("checks").toArray()){
         const QJsonObject entry = value.toObject();
         CheckResult check;
@@ -982,6 +998,7 @@ CheckupReport run_checkups(const CheckupInputs& inputs, const std::function<void
     report.build = inputs.build;
     report.time = QDateTime::currentDateTime().toString(Qt::ISODate);
     report.computer = QSysInfo::prettyProductName();
+    report.hardware = last_hardware_measurement(inputs.settings_folder);
 
     std::vector<std::function<CheckResult()>> checks{
         [&]{ return check_folders(inputs); },
@@ -1157,6 +1174,14 @@ QString report_html(const CheckupReport& report, bool running){
         return html + (running ? QString() : "<p>" + tr_ui("Not run yet.").toHtmlEscaped() + "</p>");
     }
     html += "<p>" + tr_ui("Build %1, %2.").arg(report.build, report.time).toHtmlEscaped() + "</p>";
+    {
+        //  The hardware first, in colour: a look says whether the computer or
+        //  the capture card is slow.
+        const ThemeColors& colors = theme_colors();
+        html += hardware_overview(report.hardware).html(
+            colors.ok.name(), colors.warning.name(), colors.danger.name(), colors.muted.name()
+        );
+    }
     html += "<table cellspacing='0' cellpadding='4'>";
     for (CheckState state : {CheckState::FAILED, CheckState::WARNING, CheckState::OK, CheckState::SKIPPED}){
         for (const CheckResult& check : report.checks){
@@ -1426,6 +1451,23 @@ int checkup_tests(QStringList& report){
     const CheckupReport back = CheckupReport::from_json(report_a.json());
     check(back.checks.size() == 3 && back.checks[0].id == "phone" && back.checks[0].state == CheckState::FAILED &&
         back.checks[2].state == CheckState::SKIPPED && back.build == "0.2.0.99", "the JSON there and back");
+
+    //  The hardware overview: in the text and back from the JSON.
+    CheckupReport report_hw = report_a;
+    report_hw.hardware["picture"] = true;
+    report_hw.hardware["width"] = 1920;
+    report_hw.hardware["height"] = 1080;
+    report_hw.hardware["fps"] = 60.0;
+    report_hw.hardware["convert_ms"] = 40.0;
+    report_hw.hardware["age_ms"] = 50.0;
+    report_hw.hardware["cpu_busy"] = 30.0;
+    report_hw.hardware["threads"] = 8;
+    report_hw.hardware["factor"] = 1.4;
+    check(report_hw.text().contains("[POOR] Computer, Time to get a picture: 40.0 ms") &&
+        report_hw.text().contains("Most likely cause: the computer."), "the report has the hardware, Good/Fair/Poor per part");
+    check(CheckupReport::from_json(report_hw.json()).hardware == report_hw.hardware &&
+        report_hw.json().value("hardware_overview").toObject().value("computer").toString() == "poor", "the hardware in the JSON there and back");
+    check(report_a.text().contains("Hardware: not measured yet"), "no measurement is said");
 
     CheckupReport report_b = report_a;
     report_b.checks[1].state = CheckState::FAILED;

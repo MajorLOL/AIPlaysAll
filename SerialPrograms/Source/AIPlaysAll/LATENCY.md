@@ -46,6 +46,8 @@ Every route from AIPlaysAll to a game is the same chain: **the picture** comes i
 
 A slow computer does not only react later: the timeouts of the programs can run out before what they wait for is seen. Each program now measures at its start how long this computer needs to get a new picture of the card, how old the picture is when it can be used, the card's frames a second and size, and (Windows) how busy the processor is. From that comes a factor of 1 to 2 for every timeout of `wait_until()`; each wait that sees its thing late (after 70% of its timeout) raises the factor of that program on that console to give it 30% to spare, up to 3, and that is kept for the next run. The measurement, the advice (1080p60 instead of 1080p120 on a slow computer, OBS's preview off, ...) and the factor are in the log and in the self-test ("Speed of the computer and the picture"). Settings, "Wait times": Automatic, as written, or a fixed x1.5, x2, x3. See `AIPlaysAll_WaitTimes.h`.
 
+The self-test shows that measurement at the top as an overview: each part of the capture card (picture size, frames a second, age of the picture) and of the computer (time to get a picture, processor load, threads) is Good, Fair or Poor, in colour, with the most likely cause (the computer, the card or its setting, or neither). The same overview is in "Copy the report", the self-test's JSON (`hardware`, `hardware_overview`) and the debug report of "Copy for Claude" ("## Hardware"), so a tester's report shows at once whether the computer or the card is slow. See `AIPlaysAll_HardwareOverview.h`.
+
 ## Sources
 
 - Pokémon Automation, controller list: https://pokemonautomation.github.io/ControllerList.html (wired under 1 ms, wireless 2 to 10 ms; ESP32-S3 the best wired setup)
