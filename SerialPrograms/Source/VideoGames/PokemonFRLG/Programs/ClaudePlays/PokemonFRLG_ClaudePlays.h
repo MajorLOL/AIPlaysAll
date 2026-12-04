@@ -50,7 +50,7 @@ namespace PokemonFRLG{
 //  checks that they are what the API takes.)
 std::vector<AIPlaysAll::Assistant::PlayTool> claude_plays_tools(bool allow_save);
 //  "rules": what Claude may not do (PokemonFRLG_ClaudeRules.h). "language":
-//  the game's (English or Spanish).
+//  the game's (English, Spanish, French, German, Italian or Japanese).
 std::string claude_plays_instructions(
     bool allow_save, bool external = false,
     const ClaudeRules& rules = ClaudeRules::all(),

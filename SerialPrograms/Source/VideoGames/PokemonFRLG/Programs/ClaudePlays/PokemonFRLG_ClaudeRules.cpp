@@ -4,12 +4,11 @@
  *
  *  The words come from the English texts of FireRed and LeafGreen (the
  *  menus and questions of the decompilation, pret/pokefirered): what is on
- *  the screen just before the press that cannot be undone. The Spanish ones
- *  (a tester plays a Spanish FireRed) are the words of the Spanish games'
- *  menus and questions as far as known, not yet read off a console: a word
- *  that is wrong only lets a press through, as it did before. The words of
- *  both languages are always checked: they do not turn up in each other's
- *  texts. The cursor is
+ *  the screen just before the press that cannot be undone. For a game in
+ *  another language (Spanish, French, German, Italian, Japanese) that
+ *  language's words are checked as well (LOCAL_WORDS): not yet read off a
+ *  console, so a word that is wrong only lets a press through, as before.
+ *  The cursor is
  *  not read, so a screen with such a word refuses every A on it: in a mart
  *  Claude can only leave (B), not choose BUY or SELL.
  *
@@ -45,14 +44,22 @@ bool ClaudeRules::any() const{
 namespace{
 
 //  The plain letter of the UTF-8 letter C3 "next" (either case), 0 for
-//  one that is not an accented vowel or an n with a tilde.
+//  one that is not an accented letter of these games' languages (the e of
+//  POKeMON, the vowels with accents, umlauts and circumflexes, c with a
+//  cedilla, n with a tilde). The sharp s is "ss" (rule_words()).
 char unaccented(unsigned char next){
     switch (next){
-    case 0x81: case 0xA1: return 'a';
-    case 0x89: case 0xA9: return 'e';
-    case 0x8D: case 0xAD: return 'i';
-    case 0x93: case 0xB3: return 'o';
-    case 0x9A: case 0xBA: case 0x9C: case 0xBC: return 'u';
+    case 0x80: case 0x81: case 0x82: case 0x84:
+    case 0xA0: case 0xA1: case 0xA2: case 0xA4: return 'a';
+    case 0x87: case 0xA7: return 'c';
+    case 0x88: case 0x89: case 0x8A: case 0x8B:
+    case 0xA8: case 0xA9: case 0xAA: case 0xAB: return 'e';
+    case 0x8C: case 0x8D: case 0x8E: case 0x8F:
+    case 0xAC: case 0xAD: case 0xAE: case 0xAF: return 'i';
+    case 0x92: case 0x93: case 0x94: case 0x96:
+    case 0xB2: case 0xB3: case 0xB4: case 0xB6: return 'o';
+    case 0x99: case 0x9A: case 0x9B: case 0x9C:
+    case 0xB9: case 0xBA: case 0xBB: case 0xBC: return 'u';
     case 0x91: case 0xB1: return 'n';
     default: return 0;
     }
@@ -64,13 +71,15 @@ std::string rule_words(const std::string& text){
     std::string words = " ";
     for (size_t index = 0; index < text.size(); index++){
         const unsigned char c = (unsigned char)text[index];
-        //  An accented letter in UTF-8 (C3 and one more byte): the e-acute of
-        //  POKeMON, the vowels and the n with a tilde of Spanish.
-        const char plain = c == 0xC3 && index + 1 < text.size() ? unaccented((unsigned char)text[index + 1]) : 0;
-        if (plain != 0){
-            words += plain;
-            index++;
-            continue;
+        //  An accented letter in UTF-8 (C3 and one more byte).
+        if (c == 0xC3 && index + 1 < text.size()){
+            const unsigned char next = (unsigned char)text[index + 1];
+            const char plain = unaccented(next);
+            if (plain != 0 || next == 0x9F){
+                words += plain != 0 ? std::string(1, plain) : std::string("ss");
+                index++;
+                continue;
+            }
         }
         if (std::isalnum(c)){
             words += (char)std::tolower(c);
@@ -84,6 +93,25 @@ std::string rule_words(const std::string& text){
     return words;
 }
 
+std::string rule_compact(const std::string& text){
+    std::string compact;
+    for (size_t index = 0; index < text.size(); index++){
+        const unsigned char c = (unsigned char)text[index];
+        //  The wide space of Japanese text: E3 80 80.
+        if (c == 0xE3 && index + 2 < text.size() &&
+            (unsigned char)text[index + 1] == 0x80 && (unsigned char)text[index + 2] == 0x80
+        ){
+            index += 2;
+            continue;
+        }
+        if (c < 0x80 && std::isspace(c)){
+            continue;
+        }
+        compact += (char)c;
+    }
+    return compact;
+}
+
 
 namespace{
 
@@ -92,55 +120,129 @@ struct Rule{
     RulePress press;
     const char* why;
     //  Whole words (" release "), ended by nullptr.
-    const char* words[20];
+    const char* words[12];
 };
 
+//  The English words: checked in every language (they do not turn up in
+//  the others' texts, and a word of the game may stay English).
 const Rule RULES[] = {
     {&ClaudeRules::no_new_game, RulePress::CONFIRM,
         "the title menu or clearing the save: a new game and the save are for the user only",
-        {" new game ", " clear all save ", " save data ", " delete ", " erase ",
-         " nueva partida ", " datos guardados ", " borrar ", nullptr}},
+        {" new game ", " clear all save ", " save data ", " delete ", " erase ", nullptr}},
     {&ClaudeRules::no_release, RulePress::CONFIRM,
         "releasing a Pokemon is not allowed (the PC's menu with RELEASE counts)",
-        {" release ", " released ",
-         " liberar ", " liberado ", " liberada ", nullptr}},
+        {" release ", " released ", nullptr}},
     {&ClaudeRules::no_shop, RulePress::CONFIRM,
         "buying and selling are not allowed",
         {" buy ", " sell ", " that will be ", " i can pay ", " how many would you like ",
-         " purchase ", " coins for ", " which drink ",
-         " comprar ", " vender ", " cuantos quieres ", " cuantas quieres ", " que bebida ", nullptr}},
+         " purchase ", " coins for ", " which drink ", nullptr}},
     {&ClaudeRules::no_trade, RulePress::CONFIRM,
         "trades and link play are not allowed",
-        {" trade ", " trading ", " cable club ", " union room ", " wireless ", " colosseum ", " link ",
-         " intercambio ", " intercambiar ", " club cable ", " salon union ", " coliseo ", nullptr}},
+        {" trade ", " trading ", " cable club ", " union room ", " wireless ", " colosseum ", " link ", nullptr}},
     {&ClaudeRules::no_toss, RulePress::CONFIRM,
         "throwing items away and using the MASTER BALL are not allowed",
-        {" toss out ", " toss item ", " throw away ", " without fail ", " ultimate performance ",
-         " quieres tirar ", nullptr}},
+        {" toss out ", " toss item ", " throw away ", " without fail ", " ultimate performance ", nullptr}},
     {&ClaudeRules::no_nickname, RulePress::CONFIRM,
         "nicknames are not allowed",
-        {" nickname ", " nicknames ", " name rater ", " better name ",
-         " mote ", " motes ", nullptr}},
+        {" nickname ", " nicknames ", " name rater ", " better name ", nullptr}},
     {&ClaudeRules::no_team_order, RulePress::CONFIRM,
         "the order of the party and the PC's boxes stay as they are",
         {" move to where ", " withdraw pokemon ", " deposit pokemon ", " move pokemon ",
-         " withdraw ", " deposit ",
-         " retirar ", " depositar ", " mover pokemon ", nullptr}},
+         " withdraw ", " deposit ", nullptr}},
     {&ClaudeRules::no_options, RulePress::CONFIRM,
         "the game's options stay as they are",
-        {" text speed ", " battle scene ", " battle style ", " button mode ", " game settings ",
-         " veloc texto ", " velocidad del texto ", " estilo combate ", " estilo de combate ", " modo botones ", nullptr}},
+        {" text speed ", " battle scene ", " battle style ", " button mode ", " game settings ", nullptr}},
     {&ClaudeRules::no_options, RulePress::SIDEWAYS,
         "the game's options stay as they are",
-        {" text speed ", " battle scene ", " battle style ", " button mode ",
-         " veloc texto ", " velocidad del texto ", " estilo combate ", " estilo de combate ", " modo botones ", nullptr}},
+        {" text speed ", " battle scene ", " battle style ", " button mode ", nullptr}},
 };
+constexpr size_t RULE_COUNT = sizeof(RULES) / sizeof(RULES[0]);
 
 //  Saving, when the user did not allow it: the questions of the game.
 const char* const SAVE_WORDS[] = {
     " would you like to save ", " save the game ", " overwrite ", " saved file ",
-    " save your game ", " already a saved ",
-    " guardar la partida ", " quieres guardar ", " sobrescribir ", " partida guardada ", nullptr,
+    " save your game ", " already a saved ", nullptr,
+};
+
+
+//  The words of the game in another language, in the order of RULES, and
+//  its questions about saving. "compact": Japanese, which has no spaces
+//  between words: the words are looked for in rule_compact() of the screen.
+//  German: the menus and questions of Ruby and Sapphire's German texts (the
+//  decompilation pret/pokeruby has them), where FireRed and LeafGreen share
+//  them; the other languages as far as known. None read off a console yet.
+struct LocalWords{
+    Language language;
+    bool compact;
+    const char* words[RULE_COUNT][12];
+    const char* save[8];
+};
+
+const LocalWords LOCAL_WORDS[] = {
+    {Language::Spanish, false, {
+        {" nueva partida ", " datos guardados ", " borrar ", nullptr},
+        {" liberar ", " liberado ", " liberada ", nullptr},
+        {" comprar ", " vender ", " cuantos quieres ", " cuantas quieres ", " que bebida ", nullptr},
+        {" intercambio ", " intercambiar ", " club cable ", " salon union ", " coliseo ", nullptr},
+        {" quieres tirar ", nullptr},
+        {" mote ", " motes ", nullptr},
+        {" retirar ", " depositar ", " mover pokemon ", nullptr},
+        {" veloc texto ", " velocidad del texto ", " estilo combate ", " estilo de combate ", " modo botones ", nullptr},
+        {" veloc texto ", " velocidad del texto ", " estilo combate ", " estilo de combate ", " modo botones ", nullptr},
+    }, {" guardar la partida ", " quieres guardar ", " sobrescribir ", " partida guardada ", nullptr}},
+    {Language::French, false, {
+        {" nouvelle partie ", " effacer ", nullptr},
+        {" relacher ", " relache ", nullptr},
+        {" acheter ", " vendre ", " combien en voulez vous ", nullptr},
+        {" echange ", " echanger ", " club cable ", " salle union ", " colisee ", nullptr},
+        {" combien en jeter ", " jeter combien ", nullptr},
+        {" surnom ", " surnommer ", nullptr},
+        {" retirer ", " deposer ", " deplacer ", nullptr},
+        {" vitesse texte ", " vitesse du texte ", " animation combat ", " style combat ", " style de combat ", " mode boutons ", nullptr},
+        {" vitesse texte ", " vitesse du texte ", " animation combat ", " style combat ", " style de combat ", " mode boutons ", nullptr},
+    }, {" sauvegarder ", " ecraser ", nullptr}},
+    {Language::German, false, {
+        {" neues spiel ", " datenbereiche ", " loschen ", nullptr},
+        {" freilassen ", " freilass ", " freigelassen ", nullptr},
+        {" kaufen ", " verkaufen ", " wie viele mochtest du ", nullptr},
+        {" pokemon tauschen ", " ist der tausch ", " kabel club ", " union raum ", " kolosseum ", nullptr},
+        {" wegwerfen ", nullptr},
+        {" kosename ", " kosenamen ", " spitzname ", " spitznamen ", nullptr},
+        {" ablegen ", " pokemon nehmen ", " pokemon bewegen ", nullptr},
+        {" text tempo ", " kampfstil ", " kampfanimation ", " tastenmodus ", nullptr},
+        {" text tempo ", " kampfstil ", " kampfanimation ", " tastenmodus ", nullptr},
+    }, {" speichern ", " uberschreiben ", nullptr}},
+    {Language::Italian, false, {
+        {" nuova partita ", " cancellare ", " cancella ", nullptr},
+        {" libera ", " liberare ", " liberato ", " liberata ", nullptr},
+        {" compra ", " vendi ", " comprare ", " vendere ", nullptr},
+        {" scambio ", " scambiare ", " sala unione ", " colosseo ", nullptr},
+        {" gettare ", nullptr},
+        {" soprannome ", nullptr},
+        {" deposita ", " prendi pokemon ", " sposta pokemon ", nullptr},
+        {" velocita testo ", " stile lotta ", " animazione lotta ", " modo tasti ", nullptr},
+        {" velocita testo ", " stile lotta ", " animazione lotta ", " modo tasti ", nullptr},
+    }, {" salvare ", " vuoi salvare ", " sovrascrivere ", nullptr}},
+    {Language::Japanese, true, {
+        //  The title menu, clearing the save.
+        {"\xE3\x81\x95\xE3\x81\x84\xE3\x81\x97\xE3\x82\x87\xE3\x81\x8B\xE3\x82\x89",       //  saisho kara
+         "\xE3\x81\x91\xE3\x81\x97\xE3\x81\xBE\xE3\x81\x99\xE3\x81\x8B", nullptr},          //  keshimasu ka
+        {"\xE3\x81\xAB\xE3\x81\x8C\xE3\x81\x99", nullptr},                                  //  nigasu
+        {"\xE3\x81\x8B\xE3\x81\x84\xE3\x81\xAB\xE3\x81\x8D\xE3\x81\x9F",                    //  kai ni kita
+         "\xE3\x81\x86\xE3\x82\x8A\xE3\x81\xAB\xE3\x81\x8D\xE3\x81\x9F", nullptr},          //  uri ni kita
+        {"\xE3\x81\x93\xE3\x81\x86\xE3\x81\x8B\xE3\x82\x93",                                //  koukan
+         "\xE3\x82\xB1\xE3\x83\xBC\xE3\x83\x96\xE3\x83\xAB\xE3\x82\xAF\xE3\x83\xA9\xE3\x83\x96",  //  keeburu kurabu
+         "\xE3\x83\xA6\xE3\x83\x8B\xE3\x82\xAA\xE3\x83\xB3\xE3\x83\xAB\xE3\x83\xBC\xE3\x83\xA0", nullptr},  //  yunion ruumu
+        {"\xE3\x81\x99\xE3\x81\xA6\xE3\x81\xBE\xE3\x81\x99\xE3\x81\x8B", nullptr},          //  sutemasu ka
+        {"\xE3\x83\x8B\xE3\x83\x83\xE3\x82\xAF\xE3\x83\x8D\xE3\x83\xBC\xE3\x83\xA0", nullptr},  //  nikkuneemu
+        {"\xE3\x81\x82\xE3\x81\x9A\xE3\x81\x91\xE3\x82\x8B",                                //  azukeru
+         "\xE3\x81\xA4\xE3\x82\x8C\xE3\x81\xA6\xE3\x81\x84\xE3\x81\x8F", nullptr},          //  tsurete iku
+        {"\xE3\x81\xAF\xE3\x81\xAA\xE3\x81\x97\xE3\x81\xAE\xE3\x81\xAF\xE3\x82\x84\xE3\x81\x95",  //  hanashi no hayasa
+         "\xE3\x83\x9C\xE3\x82\xBF\xE3\x83\xB3\xE3\x83\xA2\xE3\x83\xBC\xE3\x83\x89", nullptr},  //  botan moodo
+        {"\xE3\x81\xAF\xE3\x81\xAA\xE3\x81\x97\xE3\x81\xAE\xE3\x81\xAF\xE3\x82\x84\xE3\x81\x95",
+         "\xE3\x83\x9C\xE3\x82\xBF\xE3\x83\xB3\xE3\x83\xA2\xE3\x83\xBC\xE3\x83\x89", nullptr},
+    }, {"\xE3\x83\xAC\xE3\x83\x9D\xE3\x83\xBC\xE3\x83\x88\xE3\x82\x92\xE3\x81\x8B\xE3\x81\x8D",  //  repooto wo kaki (not the start menu's REPOOTO)
+        "\xE3\x81\x86\xE3\x82\x8F\xE3\x81\x8C\xE3\x81\x8D", nullptr}},                      //  uwagaki
 };
 
 bool has_any(const std::string& words, const char* const* list){
@@ -152,22 +254,45 @@ bool has_any(const std::string& words, const char* const* list){
     return false;
 }
 
+const LocalWords* local_words(Language language){
+    for (const LocalWords& local : LOCAL_WORDS){
+        if (local.language == language){
+            return &local;
+        }
+    }
+    return nullptr;
+}
+
 }
 
 
+bool rule_language_known(Language language){
+    return language == Language::English || local_words(language) != nullptr;
+}
+
 std::string rule_refusal(
     const std::string& screen, RulePress press,
-    bool allow_save, const ClaudeRules& rules
+    bool allow_save, const ClaudeRules& rules,
+    Language language
 ){
     if (press == RulePress::OTHER){
         return std::string();
     }
     const std::string words = rule_words(screen);
-    if (press == RulePress::CONFIRM && !allow_save && has_any(words, SAVE_WORDS)){
+    const LocalWords* local = local_words(language);
+    const std::string compact = local != nullptr && local->compact ? rule_compact(screen) : std::string();
+    const std::string& local_text = local != nullptr && local->compact ? compact : words;
+    if (press == RulePress::CONFIRM && !allow_save &&
+        (has_any(words, SAVE_WORDS) || (local != nullptr && has_any(local_text, local->save)))
+    ){
         return "the screen is about saving, and saving is not allowed in this session";
     }
-    for (const Rule& rule : RULES){
-        if (rule.press == press && rules.*rule.flag && has_any(words, rule.words)){
+    for (size_t i = 0; i < RULE_COUNT; i++){
+        const Rule& rule = RULES[i];
+        if (rule.press != press || !(rules.*rule.flag)){
+            continue;
+        }
+        if (has_any(words, rule.words) || (local != nullptr && has_any(local_text, local->words[i]))){
             return rule.why;
         }
     }
@@ -223,6 +348,9 @@ std::string claude_rules_test_failures(){
     auto refused = [&](const std::string& screen, RulePress press, const ClaudeRules& rules, bool allow_save = false){
         return !rule_refusal(screen, press, allow_save, rules).empty();
     };
+    auto refused_in = [&](Language language, const std::string& screen, RulePress press, const ClaudeRules& rules, bool allow_save = false){
+        return !rule_refusal(screen, press, allow_save, rules, language).empty();
+    };
 
     check(rule_words("Release this POK\xC3\xA9MON?") == " release this pokemon ", "the words: " + rule_words("Release this POK\xC3\xA9MON?"));
     check(refused("Release this POK\xC3\xA9MON?", RulePress::CONFIRM, all), "release");
@@ -252,18 +380,39 @@ std::string claude_rules_test_failures(){
     //  A Spanish game (the words without their accents).
     check(rule_words("\xC2\xBFLiberar a este POK\xC3\xA9MON? A\xC3\x91O") == " liberar a este pokemon ano ",
         "the Spanish words: " + rule_words("\xC2\xBFLiberar a este POK\xC3\xA9MON? A\xC3\x91O"));
-    check(refused("\xC2\xBFLiberar a este POK\xC3\xA9MON?", RulePress::CONFIRM, all), "Spanish: release");
-    check(refused("MOVER DATOS MARCAS LIBERAR SALIR", RulePress::CONFIRM, all), "Spanish: the box menu");
-    check(!refused("\xC2\xBFLiberar a este POK\xC3\xA9MON?", RulePress::CONFIRM, none), "Spanish: release, the rule off");
-    check(refused("COMPRAR VENDER SALIR", RulePress::CONFIRM, all), "Spanish: the mart's menu");
-    check(refused("\xC2\xBFQuieres ponerle un mote a PIKACHU?", RulePress::CONFIRM, all), "Spanish: nickname");
-    check(refused("CONTINUAR NUEVA PARTIDA OPCIONES", RulePress::CONFIRM, all), "Spanish: the title menu");
-    check(refused("VELOC. TEXTO R\xC3\x81PIDA", RulePress::SIDEWAYS, all), "Spanish: the options, sideways");
-    check(refused("\xC2\xBFQuieres guardar la partida?", RulePress::CONFIRM, none), "Spanish: saving, not allowed");
-    check(!refused("\xC2\xBFQuieres guardar la partida?", RulePress::CONFIRM, none, true), "Spanish: saving, allowed");
-    check(refused("\xC2\xBFQuieres hacer un intercambio?", RulePress::CONFIRM, all), "Spanish: a trade");
-    check(!refused("POK\xC3\xA9" "DEX POK\xC3\xA9MON MOCHILA ROJO SALIR", RulePress::CONFIRM, all), "Spanish: the start menu");
-    check(!refused("\xC2\xA1Hola! \xC2\xA1Me encantan los pantalones cortos!", RulePress::CONFIRM, all), "Spanish: a trainer");
+    check(refused_in(Language::Spanish, "\xC2\xBFLiberar a este POK\xC3\xA9MON?", RulePress::CONFIRM, all), "Spanish: release");
+    check(refused_in(Language::Spanish, "MOVER DATOS MARCAS LIBERAR SALIR", RulePress::CONFIRM, all), "Spanish: the box menu");
+    check(!refused_in(Language::Spanish, "\xC2\xBFLiberar a este POK\xC3\xA9MON?", RulePress::CONFIRM, none), "Spanish: release, the rule off");
+    check(refused_in(Language::Spanish, "COMPRAR VENDER SALIR", RulePress::CONFIRM, all), "Spanish: the mart's menu");
+    check(refused_in(Language::Spanish, "\xC2\xBFQuieres ponerle un mote a PIKACHU?", RulePress::CONFIRM, all), "Spanish: nickname");
+    check(refused_in(Language::Spanish, "CONTINUAR NUEVA PARTIDA OPCIONES", RulePress::CONFIRM, all), "Spanish: the title menu");
+    check(refused_in(Language::Spanish, "VELOC. TEXTO R\xC3\x81PIDA", RulePress::SIDEWAYS, all), "Spanish: the options, sideways");
+    check(refused_in(Language::Spanish, "\xC2\xBFQuieres guardar la partida?", RulePress::CONFIRM, none), "Spanish: saving, not allowed");
+    check(!refused_in(Language::Spanish, "\xC2\xBFQuieres guardar la partida?", RulePress::CONFIRM, none, true), "Spanish: saving, allowed");
+    check(refused_in(Language::Spanish, "\xC2\xBFQuieres hacer un intercambio?", RulePress::CONFIRM, all), "Spanish: a trade");
+    check(!refused_in(Language::Spanish, "POK\xC3\xA9" "DEX POK\xC3\xA9MON MOCHILA ROJO SALIR", RulePress::CONFIRM, all), "Spanish: the start menu");
+    check(!refused_in(Language::Spanish, "\xC2\xA1Hola! \xC2\xA1Me encantan los pantalones cortos!", RulePress::CONFIRM, all), "Spanish: a trainer");
+    check(!refused("Liberar", RulePress::CONFIRM, all), "Spanish words only in a Spanish game");
+    check(refused_in(Language::Spanish, "Release this POKEMON?", RulePress::CONFIRM, all), "English words in a Spanish game too");
+    //  French, German (Ruby and Sapphire's German texts), Italian.
+    check(refused_in(Language::French, "Rel\xC3\xA2" "cher ce POK\xC3\xA9MON ?", RulePress::CONFIRM, all), "French: release");
+    check(refused_in(Language::French, "Voulez-vous sauvegarder la partie ?", RulePress::CONFIRM, none), "French: saving");
+    check(!refused_in(Language::French, "UTILISER DONNER JETER ANNULER", RulePress::CONFIRM, all), "French: the bag's menu itself is fine");
+    check(refused_in(Language::German, "Dieses POK\xC3\xA9MON freilassen?", RulePress::CONFIRM, all), "German: release");
+    check(refused_in(Language::German, "KAUFEN VERKAUFEN TSCH\xC3\x9C" "SS", RulePress::CONFIRM, all), "German: the mart's menu");
+    check(refused_in(Language::German, "Alle gesich. Datenbereiche l\xC3\xB6schen?", RulePress::CONFIRM, all), "German: clearing the save");
+    check(refused_in(Language::German, "M\xC3\xB6" "chtest du das Spiel speichern?", RulePress::CONFIRM, none), "German: saving");
+    check(!refused_in(Language::German, "KAMPF BEUTEL POK\xC3\xA9MON FLUCHT TAUSCH", RulePress::CONFIRM, all), "German: switching in battle is fine");
+    check(rule_words("STRA\xC3\x9F" "E") == " strasse ", "the sharp s: " + rule_words("STRA\xC3\x9F" "E"));
+    check(refused_in(Language::Italian, "Vuoi liberare questo POK\xC3\xA9MON?", RulePress::CONFIRM, all), "Italian: release");
+    check(refused_in(Language::Italian, "COMPRA VENDI ESCI", RulePress::CONFIRM, all), "Italian: the mart's menu");
+    //  Japanese: no spaces between the words.
+    check(rule_compact("\xE3\x83\x9D\xE3\x82\xB1\xE3\x83\xA2\xE3\x83\xB3\xE3\x82\x92\xE3\x80\x80\xE3\x81\xAB\xE3\x81\x8C\xE3\x81\x99") ==
+        "\xE3\x83\x9D\xE3\x82\xB1\xE3\x83\xA2\xE3\x83\xB3\xE3\x82\x92\xE3\x81\xAB\xE3\x81\x8C\xE3\x81\x99", "Japanese: without the wide space");
+    check(refused_in(Language::Japanese, "\xE3\x83\x9D\xE3\x82\xB1\xE3\x83\xA2\xE3\x83\xB3\xE3\x82\x92\xE3\x80\x80\xE3\x81\xAB\xE3\x81\x8C\xE3\x81\x99", RulePress::CONFIRM, all), "Japanese: release");
+    check(refused_in(Language::Japanese, "\xE3\x83\xAC\xE3\x83\x9D\xE3\x83\xBC\xE3\x83\x88\xE3\x82\x92 \xE3\x81\x8B\xE3\x81\x8D\xE3\x81\xBE\xE3\x81\x99\xE3\x81\x8B", RulePress::CONFIRM, none), "Japanese: saving");
+    check(!refused_in(Language::Japanese, "\xE3\x83\xAC\xE3\x83\x9D\xE3\x83\xBC\xE3\x83\x88", RulePress::CONFIRM, none), "Japanese: the start menu's REPOOTO itself");
+    check(rule_language_known(Language::Japanese) && !rule_language_known(Language::Korean), "the languages with words");
     check(rule_instructions(all).find("release a Pokemon") != std::string::npos, "the instructions: release");
     check(rule_instructions(none).find("release a Pokemon") == std::string::npos, "the instructions: release off");
     check(rule_instructions(none).find("HOME") != std::string::npos, "the instructions: HOME always");

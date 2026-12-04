@@ -364,9 +364,10 @@ std::vector<PlayTool> claude_plays_tools(bool allow_save){
 }
 
 std::string claude_plays_instructions(bool allow_save, bool external, const ClaudeRules& rules, Language language){
-    const bool spanish = language == Language::Spanish;
+    const bool english = language == Language::English || language == Language::None;
+    const std::string language_name = english ? std::string("English") : language_data(language).name;
     std::string text =
-        "You are Claude, playing Pokemon FireRed or LeafGreen (" + std::string(spanish ? "in Spanish" : "in English") +
+        "You are Claude, playing Pokemon FireRed or LeafGreen (" + std::string("in ") + language_name +
         ") on a real Nintendo Switch through " +
         std::string(external ? "the tools of the program " : "the program ") + PROGRAM_NAME + ". The program sees the "
         "game through a capture card and presses the buttons you ask for. " +
@@ -386,11 +387,12 @@ std::string claude_plays_instructions(bool allow_save, bool external, const Clau
         "advance_text gets through text and scenes, walk takes several steps and fights what comes on the way, "
         "close_menus gets back to the overworld. Use press for everything else, several buttons in one call "
         "when you are sure of them.\n"
-        + std::string(spanish
-            ? "- The game is the Spanish one. The program's own reading of the screen (after \"Screen:\") and its "
-              "routines were made for the English game: what it reads may be wrong or missing, so look at a "
-              "picture whenever a result is unclear. The menus are in Spanish: SI is yes, NO is no.\n"
-            : "")
+        + (english
+            ? std::string()
+            : "- The game is the " + language_name + " one. The program's own reading of the screen (after "
+              "\"Screen:\") and its routines were made for the English game: what it reads may be wrong or "
+              "missing, so look at a picture whenever a result is unclear. The menus and questions are in " +
+              language_name + "; YES is the first choice of a question, NO the second.\n")
         + std::string(external
             ? ""
             : "- The program starts the conversation over now and then to save tokens. Only your notes and the "
@@ -584,7 +586,7 @@ Outcome press_buttons(Session& session, const JsonObject& input){
                 screen = read_for_rules(session.rt, session.language);
                 screen_read = true;
             }
-            const std::string why = rule_refusal(screen, kind, session.allow_save, session.rules);
+            const std::string why = rule_refusal(screen, kind, session.allow_save, session.rules, session.language);
             if (!why.empty()){
                 session.env.log("AI Plays: a press refused: " + why + ". The screen: " + one_line(screen, 200), COLOR_ORANGE);
                 session.show("Not allowed: " + why, COLOR_ORANGE);
@@ -728,7 +730,7 @@ Outcome advance_text(Session& session, const JsonObject& input){
                 "text on to the question first (press B), then call advance_text with \"yes\". Nothing was pressed."
             );
         }
-        const std::string why = rule_refusal(read_for_rules(session.rt, session.language), RulePress::CONFIRM, session.allow_save, session.rules);
+        const std::string why = rule_refusal(read_for_rules(session.rt, session.language), RulePress::CONFIRM, session.allow_save, session.rules, session.language);
         if (!why.empty()){
             session.env.log("AI Plays: a YES refused: " + why, COLOR_ORANGE);
             session.show("Not allowed: " + why, COLOR_ORANGE);
@@ -978,15 +980,19 @@ ClaudePlays::ClaudePlays()
         "a session used is in the log and under the video. Without a key: set \"Who plays\" to Claude Code, "
         "and play with a Claude Code of your own, which calls this program's tools (see that option).<br>"
         "<b>Setup:</b> as for the AutoStory. In the game options: Text Speed: Fast. Battle Scene: Off. Battle "
-        "Style: Set. Button Mode: not L=A. The game in English or Spanish (see \"Game language\")."
+        "Style: Set. Button Mode: not L=A. The game in any of its languages (see \"Game language\")."
     )
     , WHO()
     , GAME_LANGUAGE(
         "<b>Game language:</b><br>The language of your game. The program reads the screen in it to keep Claude "
-        "from what it may not do (below), and Claude is told. Spanish is new and experimental: the program's "
-        "own routines (walking, battles, text) were made for the English game, so Claude looks at the "
-        "pictures more often.",
-        LanguageSet{Language::English, Language::Spanish},
+        "from what it may not do (below), and Claude is told. Every language but English is new and "
+        "experimental: the program's own routines (walking, battles, text) were made for the English game, "
+        "so Claude looks at the pictures more often. Japanese needs the program's OCR model for Japanese, "
+        "which it downloads the first time.",
+        LanguageSet{
+            Language::English, Language::Spanish, Language::French,
+            Language::German, Language::Italian, Language::Japanese,
+        },
         LockMode::LOCK_WHILE_RUNNING,
         true
     )
