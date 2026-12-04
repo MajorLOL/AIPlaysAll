@@ -649,3 +649,9 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 - M `SerialPrograms/Source/Controllers/ControllerSession.cpp`
 - M `SerialPrograms/Source/CommonFramework/AudioPipeline/AudioSession.cpp`, `AudioOption.h`
 - M `SerialPrograms/Source/CommonFramework/ResourceDownload/SettingsResourceDownloadTable.cpp`, `SettingsResourceDownloadTable.h`
+
+## A program keeps "None" for video or audio only when it was picked by hand (after build 149)
+
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSourceOption.cpp`, `VideoSourceOption.h`, `VideoSession.cpp`, `VideoSession.h`, `UI/VideoSourceSelectorWidget.cpp`
+- M `SerialPrograms/Source/CommonFramework/AudioPipeline/AudioOption.cpp`, `AudioOption.h`, `AudioSession.cpp`
+- M `SerialPrograms/Source/CommonTools/StartupChecks/StartProgramChecks.cpp`

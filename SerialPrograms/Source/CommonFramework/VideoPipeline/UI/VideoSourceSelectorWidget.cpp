@@ -77,12 +77,12 @@ VideoSourceSelectorWidget::VideoSourceSelectorWidget(Logger& logger, VideoSessio
         this, [this](int index){
             if (0 <= index && index < (int)m_sources.size()){
                 m_sources[index]->run_post_select();
-                m_session.set_source(m_sources[index]);
+                m_session.choose_source(m_sources[index]);
             }else if (m_missing_shown && index == (int)m_sources.size()){
                 //  The saved camera, still not connected: keep it.
                 return;
             }else{
-                m_session.set_source(std::make_unique<VideoSourceDescriptor_Null>());
+                m_session.choose_source(std::make_unique<VideoSourceDescriptor_Null>());
             }
         }
     );

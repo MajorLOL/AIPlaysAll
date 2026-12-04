@@ -56,8 +56,8 @@ static std::shared_ptr<AudioSourceDescriptor> setup_card_audio(Logger& logger, c
     if (source && source->type != AudioSourceType::None){
         return nullptr;
     }
-    if (option.has_cached_input(AudioSourceType::Device)){
-        //  A device was chosen before and "None" after it: keep that.
+    if (option.m_none_chosen){
+        //  "None" was picked by hand: keep that.
         return nullptr;
     }
     const std::string id = AIPlaysAll::setup_card_audio_id();
@@ -163,6 +163,8 @@ void AudioSession::set_audio_input(const std::shared_ptr<AudioSourceDescriptor>&
 
     m_option.set_input(source);
     m_option.m_input_source = source;
+    //  AIPlaysAll: only the dropdown comes here, so this is a choice by hand.
+    m_option.m_none_chosen = source->type == AudioSourceType::None;
     m_option.m_input_choice = AudioInputChoice();
 
     if (source->sanitize_desired_format(m_logger, m_option.m_input_choice)){

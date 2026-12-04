@@ -169,6 +169,11 @@ public:
         size_t fps = 0
     );
 
+    //  AIPlaysAll: set_source() for a choice by hand under "Video Input". A
+    //  program keeps "None" only when it was chosen this way; otherwise it
+    //  takes the setup page's capture card.
+    void choose_source(const std::shared_ptr<VideoSourceDescriptor>& device);
+
     //  Change video resolution.
     //  This will trigger a video source reset.
     //  Change of resolution will be reflected on the internal referenced video

@@ -39,6 +39,12 @@ public:
         return m_descriptor_cache.find(type) != m_descriptor_cache.end();
     }
 
+    //  AIPlaysAll: "None" was picked by hand under "Video Input". Only then a
+    //  program keeps no video; otherwise it takes the setup page's card. (The
+    //  cache is no sign of that: the setup page's card itself lands in it when
+    //  the session is made, before the saved settings are loaded.)
+    bool m_none_chosen = false;
+
 
 public:
     void load_json(const JsonValue& json);

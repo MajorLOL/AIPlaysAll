@@ -2711,6 +2711,8 @@ void story_saved(StoryRuntime& rt, size_t resume_at){
         rt.console.log("The shiny Pokemon caught is saved.", COLOR_BLUE);
     }
     rt.shiny_unsaved = false;
+    //  Game options changed in this run are in the save now.
+    rt.options_unsaved = false;
     story_note(rt, "The game is saved");
     if (rt.battle.fast_end){
         rt.console.log(story_fast_end_summary(rt));
@@ -2949,9 +2951,12 @@ void story_save(StoryRuntime& rt, bool has_pokedex, bool has_pokemon){
         pbf_press_button(context, BUTTON_A, 320ms, 400ms);
         context.wait_for_all_requests();
 
-        //  "Would you like to save the game?"
+        //  "Would you like to save the game?" The YES/NO comes once the
+        //  text is out: with Text Speed Slow that is about 4 seconds (a
+        //  report of 3 December 2026: with 2 seconds here B closed the
+        //  question each time and the save never happened).
         SelectionArrowWatcher save_arrow(COLOR_RED, &console.overlay(), SelectionArrowPositionConfirmationMenu::YES);
-        if (wait_until(console, context, 2000ms, { save_arrow }) != 0){
+        if (wait_until(console, context, 7000ms, { save_arrow }) != 0){
             console.log("Unable to detect Save Arrow. Attempting to open start menu again.");
             pbf_mash_button(context, BUTTON_B, 500ms);
             continue;
