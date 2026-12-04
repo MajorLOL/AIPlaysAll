@@ -469,8 +469,9 @@ bool set_twitch_token(const std::string& token, std::string& error){
     return ok;
 }
 
-//  The app "AIPlaysAll" of MajorLOL on dev.twitch.tv (type Public: no secret).
-const char* const TWITCH_CLIENT_ID_BUILT_IN = "og4h445qwnmh64wvo4jz6qu5vsq0ja";
+//  None: each user makes a Twitch app of their own (type Public) and fills in
+//  its Client ID in step 2 of the panel Twitch.
+const char* const TWITCH_CLIENT_ID_BUILT_IN = "";
 
 std::string twitch_client_id(){
     const std::string own = lower_trimmed(global_twitch_settings().CLIENT_ID);
