@@ -20,7 +20,9 @@
 #include "Common/Cpp/Options/SimpleIntegerOption.h"
 #include "Common/Cpp/Options/StaticTextOption.h"
 #include "Common/Cpp/Options/TextEditOption.h"
+#include "CommonFramework/Language.h"
 #include "CommonFramework/Notifications/EventNotificationsTable.h"
+#include "CommonTools/Options/LanguageOCROption.h"
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
 #include "NintendoSwitch/Options/NintendoSwitch_GoHomeWhenDoneOption.h"
 #include "AIPlaysAll/Assistant/Assistant_Play.h"
@@ -47,10 +49,12 @@ namespace PokemonFRLG{
 //  does not start over. (Here for the test of the interface as well, which
 //  checks that they are what the API takes.)
 std::vector<AIPlaysAll::Assistant::PlayTool> claude_plays_tools(bool allow_save);
-//  "rules": what Claude may not do (PokemonFRLG_ClaudeRules.h).
+//  "rules": what Claude may not do (PokemonFRLG_ClaudeRules.h). "language":
+//  the game's (English or Spanish).
 std::string claude_plays_instructions(
     bool allow_save, bool external = false,
-    const ClaudeRules& rules = ClaudeRules::all()
+    const ClaudeRules& rules = ClaudeRules::all(),
+    Language language = Language::English
 );
 
 
@@ -113,6 +117,9 @@ private:
     StaticTextOption SETUP_TEXT;
     //  Who plays: the program asks Claude, or Claude Code does.
     AIPlaysAll::ClaudePlays::WhoPlays WHO;
+    //  The game's language: the program reads the screen in it for the
+    //  rules, and Claude is told.
+    OCR::LanguageOCROption GAME_LANGUAGE;
     TextEditOption GOAL;
     EnumDropdownOption<Model> MODEL;
     SimpleIntegerOption<uint32_t> MAX_ACTIONS;

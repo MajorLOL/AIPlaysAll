@@ -520,7 +520,7 @@ const SpeciesInfo* read_opponent(
     return info;
 }
 
-std::string read_text(ConsoleHandle& console, const ImageFloatBox& box, bool bright){
+std::string read_text(ConsoleHandle& console, const ImageFloatBox& box, bool bright, Language language = Language::English){
     StoryMemoryScope memory_scope("reading text");
     VideoSnapshot screen = console.video().snapshot();
     ImageViewRGB32 image = game_box(screen, box);
@@ -529,7 +529,7 @@ std::string read_text(ConsoleHandle& console, const ImageFloatBox& box, bool bri
     ImageRGB32 bw = bright
         ? to_blackwhite_rgb32_range(image, true, combine_rgb(180, 180, 180), combine_rgb(255, 255, 255))
         : to_blackwhite_rgb32_range(image, true, combine_rgb(0, 0, 0), combine_rgb(128, 128, 128));
-    std::string text = OCR::ocr_read(Language::English, bw, OCR::PageSegMode::SINGLE_BLOCK);
+    std::string text = OCR::ocr_read(language, bw, OCR::PageSegMode::SINGLE_BLOCK);
     std::string lower;
     for (char c : text){
         lower += c == '\n' ? ' ' : (char)std::tolower((unsigned char)c);
@@ -1660,9 +1660,9 @@ void StoryShinyWatch::restart(){
 
 
 std::string read_story_text(
-    ConsoleHandle& console, const ImageFloatBox& box, bool bright
+    ConsoleHandle& console, const ImageFloatBox& box, bool bright, Language language
 ){
-    return read_text(console, box, bright);
+    return read_text(console, box, bright, language);
 }
 
 std::string read_people_text(ConsoleHandle& console, const ImageFloatBox& box){

@@ -4,7 +4,12 @@
  *
  *  The words come from the English texts of FireRed and LeafGreen (the
  *  menus and questions of the decompilation, pret/pokefirered): what is on
- *  the screen just before the press that cannot be undone. The cursor is
+ *  the screen just before the press that cannot be undone. The Spanish ones
+ *  (a tester plays a Spanish FireRed) are the words of the Spanish games'
+ *  menus and questions as far as known, not yet read off a console: a word
+ *  that is wrong only lets a press through, as it did before. The words of
+ *  both languages are always checked: they do not turn up in each other's
+ *  texts. The cursor is
  *  not read, so a screen with such a word refuses every A on it: in a mart
  *  Claude can only leave (B), not choose BUY or SELL.
  *
@@ -37,15 +42,33 @@ bool ClaudeRules::any() const{
 }
 
 
+namespace{
+
+//  The plain letter of the UTF-8 letter C3 "next" (either case), 0 for
+//  one that is not an accented vowel or an n with a tilde.
+char unaccented(unsigned char next){
+    switch (next){
+    case 0x81: case 0xA1: return 'a';
+    case 0x89: case 0xA9: return 'e';
+    case 0x8D: case 0xAD: return 'i';
+    case 0x93: case 0xB3: return 'o';
+    case 0x9A: case 0xBA: case 0x9C: case 0xBC: return 'u';
+    case 0x91: case 0xB1: return 'n';
+    default: return 0;
+    }
+}
+
+}
+
 std::string rule_words(const std::string& text){
     std::string words = " ";
     for (size_t index = 0; index < text.size(); index++){
         const unsigned char c = (unsigned char)text[index];
-        //  An e-acute (POKeMON) in UTF-8: C3 A9, or C3 89 for the capital.
-        if (c == 0xC3 && index + 1 < text.size() &&
-            ((unsigned char)text[index + 1] == 0xA9 || (unsigned char)text[index + 1] == 0x89)
-        ){
-            words += 'e';
+        //  An accented letter in UTF-8 (C3 and one more byte): the e-acute of
+        //  POKeMON, the vowels and the n with a tilde of Spanish.
+        const char plain = c == 0xC3 && index + 1 < text.size() ? unaccented((unsigned char)text[index + 1]) : 0;
+        if (plain != 0){
+            words += plain;
             index++;
             continue;
         }
@@ -69,45 +92,55 @@ struct Rule{
     RulePress press;
     const char* why;
     //  Whole words (" release "), ended by nullptr.
-    const char* words[12];
+    const char* words[20];
 };
 
 const Rule RULES[] = {
     {&ClaudeRules::no_new_game, RulePress::CONFIRM,
         "the title menu or clearing the save: a new game and the save are for the user only",
-        {" new game ", " clear all save ", " save data ", " delete ", " erase ", nullptr}},
+        {" new game ", " clear all save ", " save data ", " delete ", " erase ",
+         " nueva partida ", " datos guardados ", " borrar ", nullptr}},
     {&ClaudeRules::no_release, RulePress::CONFIRM,
         "releasing a Pokemon is not allowed (the PC's menu with RELEASE counts)",
-        {" release ", " released ", nullptr}},
+        {" release ", " released ",
+         " liberar ", " liberado ", " liberada ", nullptr}},
     {&ClaudeRules::no_shop, RulePress::CONFIRM,
         "buying and selling are not allowed",
         {" buy ", " sell ", " that will be ", " i can pay ", " how many would you like ",
-         " purchase ", " coins for ", " which drink ", nullptr}},
+         " purchase ", " coins for ", " which drink ",
+         " comprar ", " vender ", " cuantos quieres ", " cuantas quieres ", " que bebida ", nullptr}},
     {&ClaudeRules::no_trade, RulePress::CONFIRM,
         "trades and link play are not allowed",
-        {" trade ", " trading ", " cable club ", " union room ", " wireless ", " colosseum ", " link ", nullptr}},
+        {" trade ", " trading ", " cable club ", " union room ", " wireless ", " colosseum ", " link ",
+         " intercambio ", " intercambiar ", " club cable ", " salon union ", " coliseo ", nullptr}},
     {&ClaudeRules::no_toss, RulePress::CONFIRM,
         "throwing items away and using the MASTER BALL are not allowed",
-        {" toss out ", " toss item ", " throw away ", " without fail ", " ultimate performance ", nullptr}},
+        {" toss out ", " toss item ", " throw away ", " without fail ", " ultimate performance ",
+         " quieres tirar ", nullptr}},
     {&ClaudeRules::no_nickname, RulePress::CONFIRM,
         "nicknames are not allowed",
-        {" nickname ", " nicknames ", " name rater ", " better name ", nullptr}},
+        {" nickname ", " nicknames ", " name rater ", " better name ",
+         " mote ", " motes ", nullptr}},
     {&ClaudeRules::no_team_order, RulePress::CONFIRM,
         "the order of the party and the PC's boxes stay as they are",
         {" move to where ", " withdraw pokemon ", " deposit pokemon ", " move pokemon ",
-         " withdraw ", " deposit ", nullptr}},
+         " withdraw ", " deposit ",
+         " retirar ", " depositar ", " mover pokemon ", nullptr}},
     {&ClaudeRules::no_options, RulePress::CONFIRM,
         "the game's options stay as they are",
-        {" text speed ", " battle scene ", " battle style ", " button mode ", " game settings ", nullptr}},
+        {" text speed ", " battle scene ", " battle style ", " button mode ", " game settings ",
+         " veloc texto ", " velocidad del texto ", " estilo combate ", " estilo de combate ", " modo botones ", nullptr}},
     {&ClaudeRules::no_options, RulePress::SIDEWAYS,
         "the game's options stay as they are",
-        {" text speed ", " battle scene ", " battle style ", " button mode ", nullptr}},
+        {" text speed ", " battle scene ", " battle style ", " button mode ",
+         " veloc texto ", " velocidad del texto ", " estilo combate ", " estilo de combate ", " modo botones ", nullptr}},
 };
 
 //  Saving, when the user did not allow it: the questions of the game.
 const char* const SAVE_WORDS[] = {
     " would you like to save ", " save the game ", " overwrite ", " saved file ",
-    " save your game ", " already a saved ", nullptr,
+    " save your game ", " already a saved ",
+    " guardar la partida ", " quieres guardar ", " sobrescribir ", " partida guardada ", nullptr,
 };
 
 bool has_any(const std::string& words, const char* const* list){
@@ -216,6 +249,21 @@ std::string claude_rules_test_failures(){
     check(refused("Do you want to trade your ABRA for my MR. MIME?", RulePress::CONFIRM, all), "a trade");
     check(!refused("POKeDEX POKeMON BAG RED EXIT", RulePress::CONFIRM, all), "the start menu");
     check(!refused("Hi! I like shorts! They're comfy and easy to wear!", RulePress::CONFIRM, all), "a trainer");
+    //  A Spanish game (the words without their accents).
+    check(rule_words("\xC2\xBFLiberar a este POK\xC3\xA9MON? A\xC3\x91O") == " liberar a este pokemon ano ",
+        "the Spanish words: " + rule_words("\xC2\xBFLiberar a este POK\xC3\xA9MON? A\xC3\x91O"));
+    check(refused("\xC2\xBFLiberar a este POK\xC3\xA9MON?", RulePress::CONFIRM, all), "Spanish: release");
+    check(refused("MOVER DATOS MARCAS LIBERAR SALIR", RulePress::CONFIRM, all), "Spanish: the box menu");
+    check(!refused("\xC2\xBFLiberar a este POK\xC3\xA9MON?", RulePress::CONFIRM, none), "Spanish: release, the rule off");
+    check(refused("COMPRAR VENDER SALIR", RulePress::CONFIRM, all), "Spanish: the mart's menu");
+    check(refused("\xC2\xBFQuieres ponerle un mote a PIKACHU?", RulePress::CONFIRM, all), "Spanish: nickname");
+    check(refused("CONTINUAR NUEVA PARTIDA OPCIONES", RulePress::CONFIRM, all), "Spanish: the title menu");
+    check(refused("VELOC. TEXTO R\xC3\x81PIDA", RulePress::SIDEWAYS, all), "Spanish: the options, sideways");
+    check(refused("\xC2\xBFQuieres guardar la partida?", RulePress::CONFIRM, none), "Spanish: saving, not allowed");
+    check(!refused("\xC2\xBFQuieres guardar la partida?", RulePress::CONFIRM, none, true), "Spanish: saving, allowed");
+    check(refused("\xC2\xBFQuieres hacer un intercambio?", RulePress::CONFIRM, all), "Spanish: a trade");
+    check(!refused("POK\xC3\xA9" "DEX POK\xC3\xA9MON MOCHILA ROJO SALIR", RulePress::CONFIRM, all), "Spanish: the start menu");
+    check(!refused("\xC2\xA1Hola! \xC2\xA1Me encantan los pantalones cortos!", RulePress::CONFIRM, all), "Spanish: a trainer");
     check(rule_instructions(all).find("release a Pokemon") != std::string::npos, "the instructions: release");
     check(rule_instructions(none).find("release a Pokemon") == std::string::npos, "the instructions: release off");
     check(rule_instructions(none).find("HOME") != std::string::npos, "the instructions: HOME always");

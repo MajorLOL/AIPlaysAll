@@ -1,7 +1,7 @@
 /*  Pokemon FRLG: what Claude may not do
  *
  *  AIPlaysAll's own (experimental: the words below are FireRed's and
- *  LeafGreen's English texts, not yet read off a console).
+ *  LeafGreen's English and Spanish texts, not yet read off a console).
  *
  *  The AutoStory may sell, buy, save and reset: it knows what it does.
  *  Claude (AI Plays, and a detour of the Twitch chat) may not do what cannot
@@ -54,7 +54,8 @@ enum class RulePress{
     OTHER,      //  B, SELECT, L, R, UP, DOWN
 };
 
-//  The words of "text" for the rules: lower case, an e-acute as e, each
+//  The words of "text" for the rules: lower case, an accented letter
+//  without its accent (the e of POKeMON, the Spanish vowels and n), each
 //  sign that is not a letter or a digit a space, and a space at both ends
 //  (" release this pokemon ").
 std::string rule_words(const std::string& text);

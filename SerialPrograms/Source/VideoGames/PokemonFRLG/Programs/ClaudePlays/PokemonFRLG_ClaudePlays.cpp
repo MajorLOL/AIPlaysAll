@@ -250,10 +250,10 @@ std::string screen_words(StoryRuntime& rt, const ScreenRead& screen){
 const ImageFloatBox WHOLE_GAME(0.0, 0.0, 1.0, 1.0);
 const ImageFloatBox LOWER_PART(0.0, 0.6, 1.0, 0.4);
 
-std::string read_for_rules(StoryRuntime& rt){
+std::string read_for_rules(StoryRuntime& rt, Language language){
     rt.context.wait_for_all_requests();
-    return read_story_text(rt.console, WHOLE_GAME, false) + " " +
-        read_story_text(rt.console, LOWER_PART, true);
+    return read_story_text(rt.console, WHOLE_GAME, false, language) + " " +
+        read_story_text(rt.console, LOWER_PART, true, language);
 }
 
 //  The game's own picture (without the borders around it), as it goes to
@@ -363,9 +363,11 @@ std::vector<PlayTool> claude_plays_tools(bool allow_save){
     return tools;
 }
 
-std::string claude_plays_instructions(bool allow_save, bool external, const ClaudeRules& rules){
+std::string claude_plays_instructions(bool allow_save, bool external, const ClaudeRules& rules, Language language){
+    const bool spanish = language == Language::Spanish;
     std::string text =
-        "You are Claude, playing Pokemon FireRed or LeafGreen (in English) on a real Nintendo Switch through " +
+        "You are Claude, playing Pokemon FireRed or LeafGreen (" + std::string(spanish ? "in Spanish" : "in English") +
+        ") on a real Nintendo Switch through " +
         std::string(external ? "the tools of the program " : "the program ") + PROGRAM_NAME + ". The program sees the "
         "game through a capture card and presses the buttons you ask for. " +
         (external
@@ -384,6 +386,11 @@ std::string claude_plays_instructions(bool allow_save, bool external, const Clau
         "advance_text gets through text and scenes, walk takes several steps and fights what comes on the way, "
         "close_menus gets back to the overworld. Use press for everything else, several buttons in one call "
         "when you are sure of them.\n"
+        + std::string(spanish
+            ? "- The game is the Spanish one. The program's own reading of the screen (after \"Screen:\") and its "
+              "routines were made for the English game: what it reads may be wrong or missing, so look at a "
+              "picture whenever a result is unclear. The menus are in Spanish: SI is yes, NO is no.\n"
+            : "")
         + std::string(external
             ? ""
             : "- The program starts the conversation over now and then to save tokens. Only your notes and the "
@@ -455,6 +462,8 @@ struct Session{
     bool allow_save = false;
     //  What Claude may not do, checked on the screen before a press.
     ClaudeRules rules;
+    //  The game's language: the screen is read in it for the rules.
+    Language language = Language::English;
     bool overlay = true;
     //  Claude Code plays, through the program's server.
     bool external = false;
@@ -572,7 +581,7 @@ Outcome press_buttons(Session& session, const JsonObject& input){
             : (press.button == BUTTON_A || press.button == BUTTON_PLUS ? RulePress::CONFIRM : RulePress::OTHER);
         if (guarded && kind != RulePress::OTHER){
             if (!screen_read){
-                screen = read_for_rules(session.rt);
+                screen = read_for_rules(session.rt, session.language);
                 screen_read = true;
             }
             const std::string why = rule_refusal(screen, kind, session.allow_save, session.rules);
@@ -719,7 +728,7 @@ Outcome advance_text(Session& session, const JsonObject& input){
                 "text on to the question first (press B), then call advance_text with \"yes\". Nothing was pressed."
             );
         }
-        const std::string why = rule_refusal(read_for_rules(session.rt), RulePress::CONFIRM, session.allow_save, session.rules);
+        const std::string why = rule_refusal(read_for_rules(session.rt, session.language), RulePress::CONFIRM, session.allow_save, session.rules);
         if (!why.empty()){
             session.env.log("AI Plays: a YES refused: " + why, COLOR_ORANGE);
             session.show("Not allowed: " + why, COLOR_ORANGE);
@@ -830,7 +839,7 @@ public:
         return game_tools(m_session.allow_save);
     }
     virtual std::string instructions() const override{
-        return claude_plays_instructions(m_session.allow_save, m_session.external, m_session.rules);
+        return claude_plays_instructions(m_session.allow_save, m_session.external, m_session.rules, m_session.language);
     }
     virtual std::string screen() override{
         return screen_words(m_session.rt, read_screen(m_session.rt));
@@ -969,9 +978,18 @@ ClaudePlays::ClaudePlays()
         "a session used is in the log and under the video. Without a key: set \"Who plays\" to Claude Code, "
         "and play with a Claude Code of your own, which calls this program's tools (see that option).<br>"
         "<b>Setup:</b> as for the AutoStory. In the game options: Text Speed: Fast. Battle Scene: Off. Battle "
-        "Style: Set. Button Mode: not L=A. The game in English."
+        "Style: Set. Button Mode: not L=A. The game in English or Spanish (see \"Game language\")."
     )
     , WHO()
+    , GAME_LANGUAGE(
+        "<b>Game language:</b><br>The language of your game. The program reads the screen in it to keep Claude "
+        "from what it may not do (below), and Claude is told. Spanish is new and experimental: the program's "
+        "own routines (walking, battles, text) were made for the English game, so Claude looks at the "
+        "pictures more often.",
+        LanguageSet{Language::English, Language::Spanish},
+        LockMode::LOCK_WHILE_RUNNING,
+        true
+    )
     , GOAL(
         "<b>Goal:</b><br>What Claude should do, in your own words (any language). Say where the player is "
         "if that helps, and when it is done. (Not used when \"Claude Code plays\": give the goal to Claude "
@@ -1041,6 +1059,7 @@ ClaudePlays::ClaudePlays()
     add_option(WHO.PORT, "MCP_PORT");
     add_option(WHO.IDLE, "MCP_IDLE");
     PA_ADD_OPTION(GOAL);
+    PA_ADD_OPTION(GAME_LANGUAGE);
     PA_ADD_OPTION(MODEL);
     PA_ADD_OPTION(MAX_ACTIONS);
     PA_ADD_OPTION(MAX_COST);
@@ -1100,6 +1119,10 @@ void ClaudePlays::program(SingleSwitchProgramEnvironment& env, ProControllerCont
     Session session(env, layer.context(), rt);
     session.allow_save = ALLOW_SAVE;
     session.rules = RULES.rules();
+    session.language = GAME_LANGUAGE;
+    if (session.language == Language::None){
+        session.language = Language::English;
+    }
     session.overlay = OVERLAY_NOTES;
     session.external = external;
     switch ((Picture)PICTURE){
