@@ -1,7 +1,6 @@
 {
  "@what": "AIPlaysAll : diffuser sur Twitch sans OBS, dans cette langue.",
  "Stream without OBS (experimental)": "Diffuser sans OBS (expérimental)",
- "<b>Start stream without OBS:</b><br>The button Start stream of the top bar sends the capture card to Twitch itself: no OBS. Its picture is made H.264 on the graphics chip (Intel QuickSync) when there is one. Not in it yet: the overlay of the chat and the chat column.": "<b>Lancer le stream sans OBS :</b><br>Le bouton Lancer le stream de la barre du haut envoie lui-même la carte de capture à Twitch : pas d'OBS. Son image est encodée en H.264 sur la puce graphique (Intel QuickSync) s'il y en a une. Pas encore inclus : l'overlay du chat et la colonne du chat.",
  "<b>Server:</b><br>Twitch's ingest. The standard one picks the nearest server by itself.": "<b>Serveur :</b><br>L'ingest de Twitch. Celui par défaut choisit lui-même le serveur le plus proche.",
  "<b>Quality of the stream:</b><br>Higher needs a faster internet upload.": "<b>Qualité du stream :</b><br>Plus haut demande un envoi internet plus rapide.",
  "720p, 30 fps, 3000 kbps (light)": "720p, 30 fps, 3000 kbps (léger)",
@@ -12,7 +11,6 @@
  "Automatic (graphics chip first)": "Automatique (puce graphique d'abord)",
  "The processor only": "Le processeur seulement",
  "<b>Sound of the capture card:</b><br>Off: the stream is silent.": "<b>Son de la carte de capture :</b><br>Désactivé : le stream est muet.",
- "AIPlaysAll sends the capture card and its sound to Twitch itself, without OBS, which is lighter for the computer. The stream key is on Twitch: Creator Dashboard > Settings > Stream > Primary Stream key. With \"Start stream without OBS\" on, the button Start stream of the top bar uses it. Not in it yet: the overlay of the chat and the chat column.": "AIPlaysAll envoie lui-même la carte de capture et son son à Twitch, sans OBS, ce qui est plus léger pour l'ordinateur. La clé de stream est sur Twitch : Tableau de bord du créateur > Paramètres > Stream > Clé de stream principale. Avec \"Lancer le stream sans OBS\" activé, le bouton Lancer le stream de la barre du haut l'utilise. Pas encore inclus : l'overlay du chat et la colonne du chat.",
  "The stream key of Twitch (live_...)": "La clé de stream de Twitch (live_...)",
  "A stream key is saved, encrypted for your Windows account.": "Une clé de stream est enregistrée, chiffrée pour votre compte Windows.",
  "No stream key is saved.": "Aucune clé de stream n'est enregistrée.",
