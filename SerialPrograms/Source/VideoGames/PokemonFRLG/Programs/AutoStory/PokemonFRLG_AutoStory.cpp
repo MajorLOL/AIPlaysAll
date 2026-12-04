@@ -2296,6 +2296,11 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     AutoStoryTimes::Times segment_times;
     const WallClock run_started = current_time();
     bool times_reported = false;
+    //  The last save of this run ("C1_05_BROCK, step 8"), said again as the
+    //  run ends: the "Saved. To go on ..." lines are thousands of lines up by
+    //  then, out of the debug report's tail (a report of 3 December 2026:
+    //  the user tried segments until one fit).
+    std::string last_save_where;
     auto report_times = [&]{
         if (times_reported){
             return;
@@ -2304,6 +2309,13 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         const Milliseconds run_time = std::chrono::duration_cast<Milliseconds>(current_time() - run_started);
         for (const std::string& line : segment_times.report(run_time)){
             env.log(line, COLOR_BLUE);
+        }
+        if (!last_save_where.empty()){
+            env.log(
+                "The last save of this run: segment " + last_save_where + ". \"Start at segment\" and \"Start at "
+                "step\" are set to it: to go on from this save, start the program again without changing them.",
+                COLOR_BLUE
+            );
         }
     };
     ScopeExit report_times_at_exit([&]{
@@ -2727,6 +2739,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     bool saved_since_start = false;
     rt.on_saved = [&](const std::string& segment_id, size_t step){
         saved_since_start = true;
+        last_save_where = segment_id + ", step " + std::to_string(step);
         {
             std::string list;
             for (const std::string& slug : rt.caught_at_save){
@@ -3135,6 +3148,14 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         if (id.rfind("C0_01", 0) != 0 && id.rfind("C0_02", 0) != 0){
             story_check_lead(rt);
         }
+        //  The game options of a save made elsewhere (by hand, or by
+        //  another program): a slow text held up the first save (a report
+        //  of 3 December 2026, Switch: "stuck on the save"). A new game
+        //  has set them already.
+        if (!rt.options_checked){
+            rt.has_dex = script.segments[first].has_dex;
+            story_check_options(rt, id.rfind("C0_01", 0) != 0 && id.rfind("C0_02", 0) != 0);
+        }
     }
 
     //  Where the current save is: the segment and the step to continue
@@ -3149,6 +3170,13 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         story_soft_reset(rt);
         stats.resets++;
         env.update_stats();
+        if (rt.options_unsaved){
+            //  The options set in this run were not saved yet: the reset
+            //  brought the save's own back.
+            const std::string id = script.segments[resume_segment].id;
+            rt.has_dex = script.segments[resume_segment].has_dex;
+            story_check_options(rt, id.rfind("C0_01", 0) != 0 && id.rfind("C0_02", 0) != 0);
+        }
         rt.facing = DPAD_NONE;
         rt.arrived_by_warp = false;
         rt.lead_fainted = false;

@@ -423,6 +423,8 @@ struct StoryRuntime{
     size_t segment_steps = 0;       //  Steps of the running segment.
     std::string next_segment_id;    //  The segment after it ("" if none).
     bool has_dex = true;            //  The start menu has the POKeDEX entry.
+    bool options_checked = false;   //  The game options were checked in this run.
+    bool options_unsaved = false;   //  ... and changed, but not saved yet: a reset loses them.
     size_t step_index = 0;          //  The running step, in its segment.
     bool next_is_save = false;      //  The next step saves anyway.
 
