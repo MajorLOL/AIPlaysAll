@@ -221,6 +221,20 @@ std::vector<ReleaseNotes> release_news(const QByteArray& json, int after){
 }
 
 
+int news_shown_after(int seen, int current, bool updated){
+    if (current <= 0){
+        return -1;
+    }
+    if (seen > 0 && seen < current){
+        return seen;
+    }
+    if (seen <= 0 && updated){
+        return current - 1;     //  The build it came from is not known: only this one.
+    }
+    return -1;
+}
+
+
 UpdateResult update_result(const HttpResponse& response, const ReleaseLocation& location, int current_build){
     UpdateResult result;
     result.current = current_build;

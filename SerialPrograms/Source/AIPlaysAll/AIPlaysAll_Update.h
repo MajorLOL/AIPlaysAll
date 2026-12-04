@@ -110,6 +110,14 @@ bool newest_build(const QByteArray& json, LatestBuild& latest, QString& error);
 //  count. Empty when the answer cannot be read.
 std::vector<ReleaseNotes> release_news(const QByteArray& json, int after);
 
+//  After an update (by the program, or a newer build unpacked by hand): the
+//  builds whose "What's new" to show once, as "after" of release_news(): the
+//  ones after it, up to "current". "seen": the build that last showed it (0:
+//  none yet); "updated": the program was updated just now (its last-update
+//  outcome said so). -1: nothing to show (a local build, the same build, an
+//  older one, or the first start of the program).
+int news_shown_after(int seen, int current, bool updated);
+
 
 enum class UpdateState{
     FAILED,             //  "error" says why.

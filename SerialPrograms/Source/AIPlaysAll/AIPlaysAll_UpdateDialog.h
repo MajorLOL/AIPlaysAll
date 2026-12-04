@@ -13,6 +13,10 @@
  *  Without an answer (no network, GitHub limits) nothing is shown: the check
  *  only writes to the log.
  *
+ *  After an update (by the program, or a newer build unpacked by hand), the
+ *  first start shows once what is new in the builds since the one that ran
+ *  before (the "What's new" of their releases), so testers see what it fixes.
+ *
  */
 
 #ifndef PokemonAutomation_AIPlaysAll_UpdateDialog_H

@@ -6,6 +6,7 @@
  */
 
 #include "Common/Compiler.h"
+#include <algorithm>
 #include <QButtonGroup>
 #include <QCheckBox>
 #include <QCoreApplication>
@@ -111,6 +112,16 @@ bool g_update_started = false;
 
 void log_line(const std::string& text, Color color = COLOR_BLUE){
     global_logger_tagged().log("Updates: " + text, color);
+}
+
+//  The build that last showed what is new in it (news_shown_after()), as a
+//  version_number(); 0: none yet.
+int news_seen_build(){
+    return version_number(update_settings().value("news_seen", QString()).toString());
+}
+void set_news_seen_build(int build){
+    QSettings settings = update_settings();
+    settings.setValue("news_seen", version_text(build));
 }
 
 }
@@ -483,6 +494,62 @@ void show_notice(QWidget* window, const QString& text, bool warning){
     }
 }
 
+//  After an update: "text" and what is new in the builds of "news" (the
+//  points of their releases), in the panel of the window. So a tester sees
+//  what the build that runs now fixes, without asking.
+void show_whats_new(QWidget* window, const QString& text, const UpdateResult& news){
+    PanelOverlay* panel = PanelOverlay::of(window);
+    if (panel == nullptr){
+        show_notice(window, text, false);
+        return;
+    }
+    QWidget* notice = new QWidget();
+    notice->setObjectName("ppUpdateNotice");
+    QVBoxLayout* layout = new QVBoxLayout(notice);
+    layout->setContentsMargins(8, 4, 8, 4);
+    layout->setSpacing(10);
+    QLabel* label = new QLabel(text, notice);
+    label->setTextFormat(Qt::PlainText);
+    label->setWordWrap(true);
+    layout->addWidget(label);
+
+    QLabel* heading = new QLabel(tr_ui("What's new"), notice);
+    heading->setObjectName("ppSectionTitle");
+    QFont heading_font = heading->font();
+    heading_font.setBold(true);
+    heading->setFont(heading_font);
+    layout->addWidget(heading);
+    QScrollArea* area = new QScrollArea(notice);
+    area->setWidgetResizable(true);
+    area->setFrameShape(QFrame::NoFrame);
+    area->setMinimumHeight(150);
+    area->setMaximumHeight(400);
+    QLabel* points = paragraph(*notice, news_html(news));
+    points->setObjectName("ppUpdateNews");
+    points->setAlignment(Qt::AlignTop | Qt::AlignLeft);
+    area->setWidget(points);
+    layout->addWidget(area, 1);
+
+    QHBoxLayout* buttons = new QHBoxLayout();
+    buttons->addStretch(1);
+    QPushButton* ok = new QPushButton(tr_ui("OK"), notice);
+    ok->setDefault(true);
+    buttons->addWidget(ok);
+    layout->addLayout(buttons);
+    QPointer<PanelOverlay> panel_pointer(panel);
+    QObject::connect(ok, &QPushButton::clicked, panel, [panel_pointer]{
+        if (panel_pointer != nullptr){
+            panel_pointer->hide_panel();
+        }
+    });
+    PanelOverlay::Options options;
+    options.own = true;
+    panel->show_panel(tr_ui("Update AIPlaysAll"), notice, options);
+    if (panel->content() != notice){
+        delete notice;      //  An update is busy in the panel: it stays.
+    }
+}
+
 }
 
 
@@ -544,20 +611,78 @@ void start_update_check_at_start(QWidget* window, const QString& project_url, co
     bool ok = false;
     QString updated_build;
     QString message;
-    if (take_update_outcome(data, ok, updated_build, message)){
+    const bool had_outcome = take_update_outcome(data, ok, updated_build, message);
+    if (had_outcome){
         clean_old_updates(data);
+        if (ok){
+            log_line("this is build " + updated_build.toStdString() + " now: the update worked.");
+        }else{
+            log_line("the update to build " + updated_build.toStdString() + " failed: " + message.toStdString(), COLOR_RED);
+            QPointer<QWidget> pointer(window);
+            QTimer::singleShot(1500, window, [pointer, message]{
+                if (pointer != nullptr){
+                    show_notice(pointer, message, true);
+                }
+            });
+        }
+    }
+
+    //  What is new since the build that ran before (updated by the program,
+    //  or unpacked by hand), once: from the releases, so a tester sees which
+    //  problems this build fixes. Without an answer: the short message only,
+    //  and the news comes at the next start.
+    const int this_build = build_of_this_program(build);
+    const bool updated = had_outcome && ok;
+    const int after = news_shown_after(news_seen_build(), this_build, updated);
+    const QString done_text = updated
+        ? tr_ui("AIPlaysAll is updated to build %1.").arg(updated_build)
+        : tr_ui("This is build %1 now.").arg(version_text(this_build));
+    if (after < 0){
+        if (this_build > 0 && news_seen_build() != this_build){
+            set_news_seen_build(this_build);    //  The first start: nothing to show.
+        }
+        if (updated){
+            QPointer<QWidget> pointer(window);
+            QTimer::singleShot(1500, window, [pointer, done_text]{
+                if (pointer != nullptr){
+                    show_notice(pointer, done_text, false);
+                }
+            });
+        }
+    }else{
         QPointer<QWidget> pointer(window);
-        QTimer::singleShot(1500, window, [pointer, ok, updated_build, message]{
+        QTimer::singleShot(1500, window, [pointer, project_url, after, this_build, updated, done_text]{
             if (pointer == nullptr){
                 return;
             }
-            if (ok){
-                log_line("this is build " + updated_build.toStdString() + " now: the update worked.");
-                show_notice(pointer, tr_ui("AIPlaysAll is updated to build %1.").arg(updated_build), false);
-            }else{
-                log_line("the update to build " + updated_build.toStdString() + " failed: " + message.toStdString(), COLOR_RED);
-                show_notice(pointer, message, true);
-            }
+            DownloadHolder* holder = new DownloadHolder(pointer);
+            holder->transport = make_network_transport();
+            holder->check = std::make_unique<UpdateCheck>(*holder->transport, project_url, version_text(after));
+            QPointer<QObject> holder_pointer(holder);
+            holder->check->start([pointer, holder_pointer, this_build, updated, done_text](const UpdateResult& answer){
+                if (holder_pointer != nullptr){
+                    holder_pointer->deleteLater();
+                }
+                UpdateResult news = answer;
+                news.news.erase(
+                    std::remove_if(news.news.begin(), news.news.end(), [this_build](const ReleaseNotes& notes){
+                        return notes.build > this_build;
+                    }),
+                    news.news.end()
+                );
+                if (answer.state == UpdateState::FAILED || news.news.empty()){
+                    log_line("what is new in build " + version_text(this_build).toStdString() + " could not be read: " + answer.error.toStdString());
+                    if (updated && pointer != nullptr){
+                        show_notice(pointer, done_text, false);
+                    }
+                    return;
+                }
+                set_news_seen_build(this_build);
+                log_line("shows what is new in " + std::to_string(news.news.size()) + " build(s) up to " + version_text(this_build).toStdString() + ".");
+                if (pointer != nullptr){
+                    show_whats_new(pointer, done_text, news);
+                }
+            });
         });
     }
 
