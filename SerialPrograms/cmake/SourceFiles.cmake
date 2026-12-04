@@ -1719,6 +1719,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Vita.h
     Source/AIPlaysAll/AIPlaysAll_3DS.cpp
     Source/AIPlaysAll/AIPlaysAll_3DS.h
+    Source/AIPlaysAll/AIPlaysAll_WaitTimes.cpp
+    Source/AIPlaysAll/AIPlaysAll_WaitTimes.h
     Source/AIPlaysAll/AIPlaysAll_Watch.cpp
     Source/AIPlaysAll/AIPlaysAll_Watch.h
     Source/AIPlaysAll/AIPlaysAll_Forza.cpp

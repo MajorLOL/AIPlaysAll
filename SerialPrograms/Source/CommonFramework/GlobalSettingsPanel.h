@@ -83,6 +83,17 @@ enum class SetupConsole{
 };
 
 
+//  AIPlaysAll: how long programs wait for what they look for (see
+//  AIPlaysAll/AIPlaysAll_WaitTimes.h). AUTO: fitted to the hardware and the game.
+enum class WaitTimesMode{
+    AUTO,
+    AS_WRITTEN,
+    X1_5,
+    X2,
+    X3,
+};
+
+
 class FolderInputOption : public StringOption{
 public:
     using StringOption::StringOption;
@@ -143,6 +154,7 @@ public:
     BooleanCheckBoxOption ASK_GAME;
     BooleanCheckBoxOption ASK_PROGRAM;
     BooleanCheckBoxOption KEEP_SCREEN_ON;
+    EnumDropdownOption<WaitTimesMode> WAIT_TIMES;
     //  AIPlaysAll: the watch page in the browser (see AIPlaysAll/AIPlaysAll_Watch.h).
     BooleanCheckBoxOption WATCH_PAGE;
     BooleanCheckBoxOption WATCH_HOME_NETWORK;

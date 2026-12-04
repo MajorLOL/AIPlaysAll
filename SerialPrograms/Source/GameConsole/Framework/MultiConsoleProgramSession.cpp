@@ -6,6 +6,7 @@
 
 #include "Common/Cpp/ScopeExit.h"
 #include "Common/Cpp/Json/JsonObject.h"
+#include "AIPlaysAll/AIPlaysAll_WaitTimes.h"
 #include "MultiConsoleProgramSession.h"
 
 namespace PokemonAutomation{
@@ -132,6 +133,13 @@ void MultiConsoleProgramSession::internal_run_program(ProgramEnvironment& env){
             lenv.console(c).cancel_all_controllers();
         }
     });
+
+    //  AIPlaysAll: the timeouts fitted to this hardware (the first console's
+    //  picture) and this game.
+    AIPlaysAll::ProgramWaitTimes wait_times(
+        logger(), identifier(),
+        total_consoles > 0 ? &lenv.console(0).video() : nullptr
+    );
 
     instance.program(lenv, *m_scope);
     for (size_t c = 0; c < total_consoles; c++){

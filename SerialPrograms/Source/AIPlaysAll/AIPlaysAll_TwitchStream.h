@@ -74,7 +74,7 @@ extern const char* const TWITCH_TOKEN_HELP_URL;
 
 //  "Log in with Twitch" (the device code flow: a code to approve on
 //  twitch.tv/activate, AIPlaysAll_StreamSteps.cpp) needs the Client ID of a
-//  Twitch app of the type Public. Built in (the app AIPlaysAll); "Client ID" in the tab Settings comes first.
+//  Twitch app of the type Public, the user's own (none is built in); "Client ID" in the tab Settings comes first.
 extern const char* const TWITCH_CLIENT_ID_BUILT_IN;
 std::string twitch_client_id();
 //  Saves what the login gave: the token, and with it the refresh token, its

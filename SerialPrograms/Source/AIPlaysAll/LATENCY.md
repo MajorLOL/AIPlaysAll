@@ -42,6 +42,10 @@ Every route from AIPlaysAll to a game is the same chain: **the picture** comes i
 - The phone: `aiplaysall_agent.py --measure` (above).
 - The whole chain on a console: film the screen and the board's LED (or a press you can see) with a phone in slow motion (240 fps is 4 ms a frame) and count the frames from the press to the first change on screen. A streaming company measured its latency this way, with a 1000 fps camera.
 
+## Wait times that fit the hardware and the game
+
+A slow computer does not only react later: the timeouts of the programs can run out before what they wait for is seen. Each program now measures at its start how long this computer needs to get a new picture of the card, how old the picture is when it can be used, the card's frames a second and size, and (Windows) how busy the processor is. From that comes a factor of 1 to 2 for every timeout of `wait_until()`; each wait that sees its thing late (after 70% of its timeout) raises the factor of that program on that console to give it 30% to spare, up to 3, and that is kept for the next run. The measurement, the advice (1080p60 instead of 1080p120 on a slow computer, OBS's preview off, ...) and the factor are in the log and in the self-test ("Speed of the computer and the picture"). Settings, "Wait times": Automatic, as written, or a fixed x1.5, x2, x3. See `AIPlaysAll_WaitTimes.h`.
+
 ## Sources
 
 - Pokémon Automation, controller list: https://pokemonautomation.github.io/ControllerList.html (wired under 1 ms, wireless 2 to 10 ms; ESP32-S3 the best wired setup)
