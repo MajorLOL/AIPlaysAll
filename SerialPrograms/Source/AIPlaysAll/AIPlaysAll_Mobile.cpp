@@ -69,6 +69,7 @@
 #include "AIPlaysAll_PokemonGoRocket.h"
 #include "AIPlaysAll_PokemonGoRocketFight.h"
 #include "AIPlaysAll_PokemonGoDaily.h"
+#include "AIPlaysAll_PokemonGoEvents.h"
 #include "AIPlaysAll_PokemonGoThrowPlay.h"
 #include "AIPlaysAll_PokemonGoVision.h"
 
@@ -1691,6 +1692,18 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
             }
         }
         check(differ == 0, daily_report.isEmpty() ? QString("the daily run is played as gamebot.py plays it") : daily_report.last());
+    }
+    //  The events of Pokémon GO for the daily run (only in the C++ port): the calendar of ScrapedDuck read, Community Day and Spotlight Hour found, the
+    //  file kept and used when the download fails.
+    {
+        QStringList events_report;
+        const int differ = PokemonGo::Events::run_event_checks(events_report);
+        for (const QString& line : events_report){
+            if (line.startsWith("FAILED: ")){
+                check(false, line.mid(8));
+            }
+        }
+        check(differ == 0, events_report.isEmpty() ? QString("the events of Pokémon GO are read") : events_report.last());
     }
     //  The lock screen of the phone and the game that dims and locks itself, ported to C++ (issue #31): held to what the Python code did on the
     //  stories of tests/fixtures/lock_golden.json.qz.

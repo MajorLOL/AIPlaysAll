@@ -12,6 +12,7 @@
 
 #include "PokemonRSE_Settings.h"
 
+#include "Programs/AutoStory/PokemonRSE_AutoStory.h"
 #include "Programs/ShinyHunting/PokemonRSE_AudioStarterReset.h"
 #include "Programs/ShinyHunting/PokemonRSE_GiftReset.h"
 #include "Programs/ShinyHunting/PokemonRSE_LegendaryReset.h"
@@ -47,6 +48,10 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     //  AIPlaysAll: Claude plays toward a goal the user writes down.
     ret.emplace_back("---- AI ----");
     ret.emplace_back(AIPlaysAll::ClaudePlays::make_claude_plays(AIPlaysAll::ClaudePlays::GameId::RUBY_SAPPHIRE_EMERALD));
+
+    //  AIPlaysAll: the Emerald story on generated routes (experimental).
+    ret.emplace_back("---- Story ----");
+    ret.emplace_back(make_SingleSwitchProgram<AutoStory>());
 
     ret.emplace_back("---- Shiny Hunting (Ruby/Sapphire) ----"); //Remove RS only if E is fixed
     ret.emplace_back(make_SingleSwitchProgram<AudioStarterReset>());

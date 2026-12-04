@@ -13,11 +13,22 @@
 #include "CommonFramework/VideoPipeline/VideoOverlayScopes.h"
 #include "CommonTools/VisualDetector.h"
 #include "CommonTools/InferenceCallbacks/VisualInferenceCallback.h"
+#include "Pokemon/Options/Pokemon_StatsHuntFilter.h"
 
 namespace PokemonAutomation{
     class Logger;
+    class UnitTestDatabase;
 namespace NintendoSwitch{
 namespace PokemonLZA{
+
+// Read gender symbol when viewing a Pokemon in the box system
+class BoxGenderReader{
+public:
+    void make_overlays(VideoOverlaySet& items) const;
+
+    Pokemon::StatsHuntGenderFilter read(const ImageViewRGB32& screen) const;
+};
+
 
 // Detect shiny sparkles when viewing a Pokemon in the box system
 class BoxShinyDetector : public StaticScreenDetector{
@@ -157,6 +168,8 @@ private:
     double m_dex_type_color_ratio = 0.0;
     int m_dex_number_when_error = 0;
 };
+
+void add_tests_BoxDexNumberBounds(UnitTestDatabase& database);
 
 
 }

@@ -1,0 +1,15 @@
+{
+ "@what": "AIPlaysAll: streamen zonder OBS met overlay, chatkolom en telefoon, in deze taal.",
+ "<b>Start stream without OBS:</b><br>The button Start stream of the top bar sends the game to Twitch itself, with the overlay and the chat around it: no OBS. Its picture is made H.264 on the graphics chip (Intel QuickSync) when there is one.": "<b>Stream starten zonder OBS:</b><br>De knop Stream starten in de bovenbalk stuurt de game zelf naar Twitch, met de overlay en de chat eromheen: geen OBS. Het beeld wordt H.264 gemaakt op de grafische chip (Intel QuickSync) als die er is.",
+ "<b>The game on the stream:</b><br>Automatic: the capture card while it gives pictures, else the phone (the Raspberry Pi of the setup). The phone's picture and sound come from the Pi.": "<b>De game op de stream:</b><br>Automatisch: de capture card zolang die beeld geeft, anders de telefoon (de Raspberry Pi van de setup). Beeld en geluid van de telefoon komen van de Pi.",
+ "Automatic (capture card, else the phone)": "Automatisch (capture card, anders de telefoon)",
+ "The capture card": "De capture card",
+ "The phone": "De telefoon",
+ "<b>Overlay of the chat's game:</b><br>The vote, the detour and its timer on the picture, as the page /overlay shows them in OBS, while a program reads the chat.": "<b>Overlay van het chatspel:</b><br>De stemming, de omweg en de timer op het beeld, zoals de pagina /overlay ze in OBS toont, terwijl een programma de chat leest.",
+ "<b>Chat column:</b><br>The chat of the channel (tab Settings) as a column on the right, the game next to it. Read without an account; what a moderator deletes leaves the column too.": "<b>Chatkolom:</b><br>De chat van het kanaal (tab Settings) als kolom rechts, met de game ernaast. Gelezen zonder account; wat een moderator verwijdert, verdwijnt ook uit de kolom.",
+ "AIPlaysAll sends the game and its sound to Twitch itself, with the overlay of the chat's game and the chat as a column next to it, as \"Prepare everything\" sets up OBS: no OBS, which is lighter for the computer. The game is the capture card, or the phone of the Raspberry Pi. The stream key is on Twitch: Creator Dashboard > Settings > Stream > Primary Stream key. With \"Start stream without OBS\" on, the button Start stream of the top bar uses it.": "AIPlaysAll stuurt de game en het geluid zelf naar Twitch, met de overlay van het chatspel en de chat als kolom ernaast, zoals \"Prepare everything\" OBS inricht: geen OBS, wat lichter is voor de computer. De game is de capture card, of de telefoon van de Raspberry Pi. De streamsleutel staat op Twitch: Creator Dashboard > Instellingen > Stream > Primaire streamsleutel. Met \"Stream starten zonder OBS\" aan gebruikt de knop Stream starten in de bovenbalk dit.",
+ "picture of the phone": "beeld van de telefoon",
+ "no picture of the phone": "geen beeld van de telefoon",
+ "overlay": "overlay",
+ "chat column": "chatkolom"
+}

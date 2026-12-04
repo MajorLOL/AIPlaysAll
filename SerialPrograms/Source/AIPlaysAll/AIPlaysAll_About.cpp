@@ -6,6 +6,7 @@
  */
 
 #include "Common/Compiler.h"
+#include <QButtonGroup>
 #include <QCheckBox>
 #include <QDialog>
 #include <QDialogButtonBox>
@@ -13,6 +14,7 @@
 #include <QLabel>
 #include <QPointer>
 #include <QPushButton>
+#include <QRadioButton>
 #include <QVBoxLayout>
 #include "Assistant/Assistant_Http.h"
 #include "AIPlaysAll_Language.h"
@@ -163,6 +165,17 @@ std::unique_ptr<QDialog> make_about(QWidget* parent, const AboutInfo& info, Assi
             set_update_check_at_start(on);
         });
         layout->addWidget(at_start);
+        //  Which builds: the betas (tried by hand first), or every build.
+        QRadioButton* beta = new QRadioButton(tr_ui("Beta builds: tried by hand first, about one a week"), &dialog);
+        beta->setObjectName("ppAboutChannelBeta");
+        QRadioButton* dev = new QRadioButton(tr_ui("Every build: each change, several a day"), &dialog);
+        dev->setObjectName("ppAboutChannelDev");
+        QButtonGroup* channels = new QButtonGroup(&dialog);
+        channels->addButton(beta);
+        channels->addButton(dev);
+        (update_channel() == UpdateChannel::DEV ? dev : beta)->setChecked(true);
+        layout->addWidget(beta);
+        layout->addWidget(dev);
         QHBoxLayout* update_row = new QHBoxLayout();
         update_row->setSpacing(12);
         layout->addLayout(update_row);
@@ -193,7 +206,12 @@ std::unique_ptr<QDialog> make_about(QWidget* parent, const AboutInfo& info, Assi
         });
 
         //  The check goes with the button: it stops when the window is closed.
-        std::shared_ptr<UpdateCheck> check = std::make_shared<UpdateCheck>(*transport, info.project_url, info.build);
+        std::shared_ptr<UpdateCheck> check = std::make_shared<UpdateCheck>(*transport, info.project_url, info.build, update_channel());
+        QObject::connect(dev, &QRadioButton::toggled, check_button, [check](bool on){
+            const UpdateChannel channel = on ? UpdateChannel::DEV : UpdateChannel::BETA;
+            set_update_channel(channel);
+            check->set_channel(channel);
+        });
         const QString color = link_color.name();
         QPointer<QPushButton> button_pointer(check_button);
         QPointer<QLabel> result_pointer(update_result);

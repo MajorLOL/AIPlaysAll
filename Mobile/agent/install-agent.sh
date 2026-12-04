@@ -102,7 +102,9 @@ fi
 echo "== The agent =="
 as_user mkdir -p "$TARGET"
 as_user cp "$HERE/aiplaysall_agent.py" "$TARGET/"
-chmod 755 "$TARGET/aiplaysall_agent.py"
+#  As the user, like everything in the folder of the user: root never changes a file there (it could be a link to a file
+#  of the system by then).
+as_user chmod 755 "$TARGET/aiplaysall_agent.py"
 #  Where the clone is that the agent is updated from (POST /v1/update), no login on the Pi.
 if [ -n "$ROOT_OK" ]; then echo "$REPO"; else echo "$SOURCE_DIR"; fi | as_user tee "$TARGET/source" >/dev/null
 if [ -n "${SCRCPY_FILE:-}" ]; then
@@ -121,7 +123,7 @@ else
     as_user mv "$SERVER.download" "$SERVER"
     echo "Downloaded scrcpy's server $SCRCPY_DEFAULT_VERSION (the sound of the phone)."
   else
-    rm -f "$SERVER.download"
+    as_user rm -f "$SERVER.download"
     echo "scrcpy's server could not be downloaded: the agent works, without the sound of the phone. Run this again later."
   fi
   if [ -f "$SERVER" ] && echo "$SCRCPY_DEFAULT_SHA256  $SERVER" | sha256sum -c --status; then

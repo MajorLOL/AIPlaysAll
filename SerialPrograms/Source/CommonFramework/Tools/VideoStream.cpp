@@ -27,7 +27,7 @@ VideoStream::VideoStream(
     const StreamHistorySession& history,
     VideoOverlay& overlay
 )
-    : LogWrapper(logger)
+    : LoggerHolder(logger)
     , m_audio(audio)
     , m_video(video)
     , m_history(history)

@@ -1,0 +1,8 @@
+{
+ "@what": "AIPlaysAll: la elección, en las actualizaciones, entre las compilaciones beta y cada compilación, en este idioma.",
+ "Beta builds: tried by hand first, about one a week": "Compilaciones beta: probadas primero a mano, más o menos una por semana",
+ "Every build: each change, several a day": "Cada compilación: cada cambio, varias al día",
+ "No beta is published yet.": "Todavía no hay ninguna beta publicada.",
+ "Up to date: build %1 is the newest beta.": "Al día: la compilación %1 es la beta más reciente.",
+ "This build (%1) is newer than the newest beta (%2).": "Esta compilación (%1) es más reciente que la beta más reciente (%2)."
+}

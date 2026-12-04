@@ -28,8 +28,11 @@ Let op: de Wii U koppelt maar één GamePad tegelijk. Na het koppelen van de Pi 
 ```sh
 sudo apt install build-essential cmake git ffmpeg libnl-genl-3-dev libnl-route-3-dev libglib2.0-dev libpolkit-agent-1-dev libxml2-dev
 
-# 1. vanilla-pipe (de wifi-kant), zonder de grafische app
+# 1. vanilla-pipe (de wifi-kant), zonder de grafische app, van dezelfde
+#    commit als de bibliotheek in de brug (CMakeLists.txt, VANILLA_COMMIT):
+#    een andere versie van vanilla-pipe kan een ander protocol spreken.
 git clone https://github.com/vanilla-wiiu/vanilla.git
+git -C vanilla checkout 01114a668ac85f4ef3d3c4433753d48c8792d903
 cmake -S vanilla -B vanilla/build -DVANILLA_BUILD_GUI=OFF
 cmake --build vanilla/build --parallel
 sudo cmake --install vanilla/build
@@ -42,14 +45,20 @@ cmake --build bridge-build --parallel
 
 Zoek de naam van de USB-wifiadapter op met `ip link` (meestal `wlan1`; `wlan0` is de ingebouwde wifi).
 
+Zet ook het wifiland van de Pi (`sudo raspi-config`, *Localisation Options*, *WLAN Country*, bijvoorbeeld NL). Zonder land staan de 5 GHz-kanalen vaak uit, en dan geeft Vanilla fout -206.
+
+Deze stappen zijn op 4 december 2026 nagebouwd op Ubuntu 24.04 (x86, geen Pi): vanilla-pipe en de brug bouwen zonder waarschuwingen, en de brug zelf (commando's, token, `STATUS`, JPEG-beelden met `--test-h264`) werkt. Met een echte adapter en Wii U is het nog niet geprobeerd.
+
 ## Starten
 
 Twee terminals op de Pi:
 
 ```sh
-sudo vanilla-pipe -local wlan1
-./bridge-build/aiplaysall-wiiu-bridge          # --region EUR is de standaard
+sudo vanilla-pipe -local wlan1 2>&1 | tee ~/vanilla-pipe.log
+./bridge-build/aiplaysall-wiiu-bridge --verbose 2>&1 | tee ~/wiiu-bridge.log   # --region EUR is de standaard
 ```
+
+`--verbose` zet ook het logboek van Vanilla erbij. Met `tee` blijft alles in een bestand staan, zodat je het kunt opsturen. Elke regel van de brug begint met de tijd, zodat hij naast het logboek van AIPlaysAll te leggen is. Zolang de Wii U verbonden is, schrijft de brug elke 30 seconden hoeveel beelden er van de Wii U kwamen en hoeveel JPEG-beelden er naar AIPlaysAll gingen.
 
 Gebruik `--region USA` of `--region JPN` als de Wii U uit een andere regio komt, want de console controleert de regio van de GamePad.
 
@@ -91,7 +100,7 @@ Eén commando per regel. De brug antwoordt met `OK ...` of `ERR ...`. Gebeurteni
 | Commando | Betekenis |
 | --- | --- |
 | `PING` | Antwoordt `OK PONG` |
-| `STATUS` | `OK STATE idle\|syncing\|connected CONSOLE yes\|no` |
+| `STATUS` | `OK STATE idle\|syncing\|connecting\|connected CONSOLE yes\|no REGION <regio> FRAMES <n> LAST_ERROR <code>`. `connecting`: CONNECT is gestuurd, maar er kwam nog geen beeld van de Wii U. `FRAMES`: beelden van de Wii U sinds CONNECT. `LAST_ERROR`: de laatste foutcode van Vanilla (0: nog geen). |
 | `SYNC SHDC` | Koppelen met de vier symbolen; later `EVENT SYNCED` of `EVENT ERROR <code>` |
 | `CONNECT` | Verbinden met de opgeslagen console; bij het eerste beeld `EVENT CONNECTED` |
 | `DISCONNECT` | Verbinding verbreken |
@@ -102,7 +111,21 @@ Eén commando per regel. De brug antwoordt met `OK ...` of `ERR ...`. Gebeurteni
 | `RELEASE` | Alle knoppen, sticks en touch loslaten |
 | `IDR` | Vraag de Wii U om een volledig beeld (keyframe) |
 
-Foutcodes komen uit `vanilla.h` van Vanilla. Bijvoorbeeld -4 betekent dat `vanilla-pipe` niet antwoordt, en -205 dat de adapter geen 5 GHz heeft.
+Foutcodes komen uit `vanilla.h` van Vanilla. AIPlaysAll zet in zijn logboek wat elke code betekent. De belangrijkste:
+
+| Code | Betekenis | Wat te doen |
+| --- | --- | --- |
+| -4 | `vanilla-pipe` antwoordt niet | Draait `sudo vanilla-pipe -local wlan1` op dezelfde Pi? Herstart het. |
+| -11 | De Wii U verbrak de verbinding | Wii U uit of in slaap, te ver weg, of de echte GamePad nam het over. |
+| -14 | Geen data van de Wii U na 5 seconden | Een firewall op de Pi blokkeert UDP 50110 en 50120-50123. |
+| -200 | De wifiadapter start niet | Verkeerde adapter, of hij wordt al door het netwerk van de Pi gebruikt. |
+| -201 | Geen adres van de Wii U (DHCP) | Zwak signaal: zet de adapter dichter bij de Wii U. |
+| -202 | Koppelen mislukt | Verkeerde of verlopen symbolen: druk opnieuw op SYNC. |
+| -203 | Adapter weigert te verbinden | Deze adapter werkt waarschijnlijk niet met Vanilla. |
+| -204 | De Wii U weigert de Pi | Opnieuw koppelen. |
+| -205 | Geen 5 GHz | Een andere adapter is nodig. |
+| -206 | 5 GHz staat uit | Wifiland van de Pi instellen (zie boven). |
+| -207 | Adapter niet gevonden | Controleer de naam met `ip link`. |
 
 ## Video (poort 51201)
 

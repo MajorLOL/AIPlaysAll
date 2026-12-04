@@ -1,0 +1,10 @@
+{
+ "@what": "AIPlaysAll: melden, dass das Board zu wenig Strom bekommt (Brownout), in dieser Sprache.",
+ "The board restarted because it gets too little power from its USB port (the log says ESP_RST_BROWNOUT).": "Das Board hat neu gestartet, weil es von seinem USB-Anschluss zu wenig Strom bekommt (das Log sagt ESP_RST_BROWNOUT).",
+ "Plug the board into another USB port, best one at the back of the PC and not in a hub, or use another, short USB cable that carries data.": "Stecke das Board in einen anderen USB-Anschluss, am besten hinten am PC und nicht in einen Hub, oder nimm ein anderes, kurzes USB-Kabel, das Daten überträgt.",
+ "At %1 the board restarted because it gets too little power from its USB port (the log says ESP_RST_BROWNOUT), and no board connected after that.": "Um %1 hat das Board neu gestartet, weil es von seinem USB-Anschluss zu wenig Strom bekommt (das Log sagt ESP_RST_BROWNOUT), und danach hat sich kein Board mehr verbunden.",
+ "At %1 the board restarted because it gets too little power from its USB port (the log says ESP_RST_BROWNOUT). It connected again after that, but it can drop off again in the middle of a program.": "Um %1 hat das Board neu gestartet, weil es von seinem USB-Anschluss zu wenig Strom bekommt (das Log sagt ESP_RST_BROWNOUT). Danach hat es sich wieder verbunden, aber es kann mitten in einem Programm wieder ausfallen.",
+ "Your board gets too little power": "Dein Board bekommt zu wenig Strom",
+ "The board restarted because it gets too little power from its USB port. Plug it into another USB port, best one at the back of the PC and not in a hub, or use another, short USB cable. Then check again.": "Das Board hat neu gestartet, weil es von seinem USB-Anschluss zu wenig Strom bekommt. Stecke es in einen anderen USB-Anschluss, am besten hinten am PC und nicht in einen Hub, oder nimm ein anderes, kurzes USB-Kabel. Prüfe dann erneut.",
+ "Check again": "Erneut prüfen"
+}

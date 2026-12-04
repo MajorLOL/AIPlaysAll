@@ -45,6 +45,18 @@ public:
     Replay(const QJsonObject& test_case, double start, std::vector<Story::Scene>& cache)
         : Story::Host(test_case, start + test_case.value("spec").toObject().value("at").toDouble(8 * 3600.0), cache)
     {
+        //  The events of Pokémon GO that the story knows (only the stories "events_..." have them).
+        for (const QJsonValue& v : test_case.value("spec").toObject().value("events").toArray()){
+            const QJsonObject o = v.toObject();
+            Events::Window w;
+            w.id = o.value("id").toString();
+            w.name = o.value("name").toString();
+            w.type = o.value("type").toString();
+            w.start = o.value("start").toDouble();
+            w.end = o.value("end").toDouble();
+            w.catching = o.value("catching").toBool();
+            m_events.push_back(w);
+        }
     }
 
     State run;                                          //  what the run remembers
@@ -221,6 +233,12 @@ public:
     QString local_text(double moment) override{
         return QDateTime::fromSecsSinceEpoch((qint64)std::floor(moment + OFFSET), QTimeZone::utc()).toString("yyyy-MM-dd HH:mm");
     }
+    std::vector<Events::Window> event_windows(double) override{
+        return m_events;
+    }
+    QStringList event_notes(double now) override{
+        return Events::today_notes(m_events, now, QTimeZone(OFFSET));
+    }
 
 private:
     //  The questions that the battles or the teams ask of the run while they go on, as the story has them, until the end of them.
@@ -254,6 +272,7 @@ private:
     }
 
     QString m_package;
+    std::vector<Events::Window> m_events;
 };
 
 
