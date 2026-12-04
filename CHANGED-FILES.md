@@ -235,6 +235,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 
 ## `SerialPrograms/Source/CommonTools`
 
+- M `SerialPrograms/Source/CommonTools/Async/InferenceRoutines.h`
 - M `SerialPrograms/Source/CommonTools/Async/InferenceSession.cpp`
 - M `SerialPrograms/Source/CommonTools/Audio/AudioPerSpectrumDetectorBase.cpp`
 - M `SerialPrograms/Source/CommonTools/Options/QtWidgets/StringSelectWidget.cpp`
@@ -257,8 +258,10 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - M `SerialPrograms/Source/GameConsole/Framework/ConsolePanelSession.h`
 - M `SerialPrograms/Source/GameConsole/Framework/ConsoleSystemSession.cpp`
 - M `SerialPrograms/Source/GameConsole/Framework/ConsoleSystemSession.h`
+- M `SerialPrograms/Source/GameConsole/Framework/ConsoleProgramSession.cpp`
 - M `SerialPrograms/Source/GameConsole/Framework/ConsoleProgramSession.h`
 - M `SerialPrograms/Source/GameConsole/Framework/MultiConsolePanelSession.h`
+- M `SerialPrograms/Source/GameConsole/Framework/MultiConsoleProgramSession.cpp`
 - M `SerialPrograms/Source/GameConsole/Framework/MultiConsoleProgramSession.h`
 
 ## `SerialPrograms/Source/Integrations`

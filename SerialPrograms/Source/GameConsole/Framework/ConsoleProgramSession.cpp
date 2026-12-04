@@ -7,6 +7,7 @@
 #include "Common/Cpp/ScopeExit.h"
 #include "Common/Cpp/Json/JsonObject.h"
 #include "Common/Cpp/Containers/FixedLimitVector.tpp"
+#include "AIPlaysAll/AIPlaysAll_WaitTimes.h"
 #include "ConsoleProgramSession.h"
 
 namespace PokemonAutomation{
@@ -106,6 +107,9 @@ void ConsoleProgramSession::internal_run_program(ProgramEnvironment& env){
     ScopeExit on_exit([&]{
         lenv.console().cancel_all_controllers();
     });
+
+    //  AIPlaysAll: the timeouts fitted to this hardware and this game.
+    AIPlaysAll::ProgramWaitTimes wait_times(logger(), identifier(), &lenv.console().video());
 
     instance.program(lenv, *m_scope);
     lenv.console().wait_for_all_controllers();

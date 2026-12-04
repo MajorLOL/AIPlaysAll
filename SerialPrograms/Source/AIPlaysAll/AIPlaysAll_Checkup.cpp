@@ -62,6 +62,7 @@
 #include "AIPlaysAll_Theme.h"
 #include "AIPlaysAll_Twitch.h"
 #include "AIPlaysAll_Update.h"
+#include "AIPlaysAll_WaitTimes.h"
 #include "AIPlaysAll_Checkup.h"
 
 namespace PokemonAutomation{
@@ -272,6 +273,13 @@ CheckResult check_own_tests(){
         }
     }
     {
+        std::string report;
+        if (wait_times_tests(report) != 0){
+            failed += "the wait times";
+            std::cerr << report << std::endl;
+        }
+    }
+    {
         QStringList report;
         if (capture_card_tests(report) != 0){
             failed += "the list of the capture cards";
@@ -408,6 +416,97 @@ CheckResult check_timing(const CheckupInputs& inputs){
         );
     }
     return result("timing", "Reaction time", CheckState::OK, detail);
+}
+
+//  The wait times (AIPlaysAll_WaitTimes.h): what the last program measured
+//  at its start, the advice for it, and the games that needed more time.
+Said wait_advice(const QString& code, const QJsonObject& hardware){
+    const QString fps = QString::number(hardware.value("fps").toDouble(), 'f', 0);
+    const QString convert = QString::number(hardware.value("convert_ms").toDouble(), 'f', 0);
+    const QString age = QString::number(hardware.value("age_ms").toDouble(), 'f', 0);
+    const QString size = QString("%1x%2").arg(hardware.value("width").toInt()).arg(hardware.value("height").toInt());
+    const QString busy = QString::number(hardware.value("cpu_busy").toDouble(), 'f', 0);
+    if (code == "no_picture"){
+        return say("No picture came from the capture card at the start of the program: choose it under the video.");
+    }
+    if (code == "above_1080p"){
+        return say("The picture is %1: set the capture card to 1080p under the video. The programs read 1080p, a larger picture is only more work.", {size});
+    }
+    if (code == "fps_high"){
+        return say("The capture card sends %1 frames a second and this computer needs %2 ms for each: set it to 1080p60 under the video (60 is enough for every console), that is half the work.", {fps, convert});
+    }
+    if (code == "low_fps"){
+        return say("The capture card sends only %1 frames a second: put it in a USB 3 port (blue), or a lower resolution under the video.", {fps});
+    }
+    if (code == "slow_convert"){
+        return say("This computer needs %1 ms to convert a picture: close the preview in OBS and other programs that use the card or the processor.", {convert});
+    }
+    if (code == "late_picture"){
+        return say("The picture is %1 ms old when the program can use it: a capture card without passthrough delay, 60 frames a second, and fewer programs on the computer help.", {age});
+    }
+    if (code == "cpu_busy"){
+        return say("The processor was %1% busy: close what is not needed (a browser with video, a game, OBS's preview).", {busy});
+    }
+    return plain(code);
+}
+
+CheckResult check_wait_times(const CheckupInputs& inputs){
+    QFile file(inputs.settings_folder + "AIPlaysAll-WaitTimes.json");
+    QJsonObject saved;
+    if (file.open(QIODevice::ReadOnly)){
+        saved = QJsonDocument::fromJson(file.readAll()).object();
+    }
+    const QJsonObject hardware = saved.value("hardware").toObject();
+    if (hardware.isEmpty()){
+        return result("wait_times", "Speed of the computer and the picture", CheckState::SKIPPED,
+            say("Not measured yet: it is measured at the start of each program (Settings, \"Wait times\" on Automatic).")
+        );
+    }
+    Said detail;
+    if (hardware.value("picture").toBool()){
+        detail = say("Last measured (%1): picture %2x%3 at %4 frames a second, %5 ms to get one, %6 ms old when used.", {
+            hardware.value("date").toString(),
+            QString::number(hardware.value("width").toInt()),
+            QString::number(hardware.value("height").toInt()),
+            QString::number(hardware.value("fps").toDouble(), 'f', 0),
+            QString::number(hardware.value("convert_ms").toDouble(), 'f', 0),
+            QString::number(hardware.value("age_ms").toDouble(), 'f', 0),
+        });
+    }else{
+        detail = say("Last measured (%1): no picture.", {hardware.value("date").toString()});
+    }
+    const QString cpu = hardware.value("cpu").toString().trimmed();
+    if (!cpu.isEmpty()){
+        detail = joined(detail, say("Processor: %1, %2 threads.", {cpu, QString::number(hardware.value("threads").toInt())}));
+    }
+    detail = joined(detail, say("The programs wait x%1 as long for this hardware.", {
+        QString::number(hardware.value("factor").toDouble(1.0), 'f', 2)
+    }));
+
+    //  The games that needed more time than their programs had.
+    QStringList slow_games;
+    const QJsonObject programs = saved.value("programs").toObject();
+    for (auto iter = programs.begin(); iter != programs.end(); ++iter){
+        const double factor = iter.value().toObject().value("factor").toDouble(1.0);
+        if (factor >= 1.05){
+            slow_games += QString("%1 x%2").arg(iter.key().section('|', 0, 0)).arg(QString::number(factor, 'f', 2));
+        }
+    }
+    if (!slow_games.isEmpty()){
+        detail = joined(detail, say("Learned longer waits: %1.", {slow_games.join(", ")}));
+    }
+
+    Said fix;
+    for (const QJsonValue& code : hardware.value("advice").toArray()){
+        fix = joined(fix, wait_advice(code.toString(), hardware));
+    }
+    if (!slow_games.isEmpty()){
+        fix = joined(fix, say("A game that needs longer waits often has its text speed on Slow or Mid: put it on Fast in the game's options."));
+    }
+    if (fix.en.isEmpty()){
+        return result("wait_times", "Speed of the computer and the picture", CheckState::OK, detail);
+    }
+    return result("wait_times", "Speed of the computer and the picture", CheckState::WARNING, detail, fix);
 }
 
 CheckResult check_claude(const CheckupInputs& inputs){
@@ -891,6 +990,7 @@ CheckupReport run_checkups(const CheckupInputs& inputs, const std::function<void
         [&]{ return check_capture(inputs); },
         [&]{ return check_board(inputs); },
         [&]{ return check_timing(inputs); },
+        [&]{ return check_wait_times(inputs); },
         [&]{ return check_claude(inputs); },
         [&]{ return check_phone(inputs); },
         [&]{ return check_tesseract(inputs); },

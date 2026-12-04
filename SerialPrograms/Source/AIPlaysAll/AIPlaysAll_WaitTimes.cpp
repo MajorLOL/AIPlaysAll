@@ -1,0 +1,569 @@
+/*  AIPlaysAll Wait Times
+ *
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
+ *  (https://github.com/PokemonAutomation/).
+ *
+ */
+
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <ctime>
+#include <map>
+#include <mutex>
+#include <thread>
+#include "Common/Cpp/Color.h"
+#include "Common/Cpp/Time.h"
+#include "Common/Cpp/Hardware/Hardware.h"
+#include "Common/Cpp/Json/JsonArray.h"
+#include "Common/Cpp/Json/JsonObject.h"
+#include "Common/Cpp/Json/JsonValue.h"
+#include "Common/Cpp/Logging/AbstractLogger.h"
+#include "CommonFramework/GlobalAutoPaths.h"
+#include "CommonFramework/GlobalSettingsPanel.h"
+#include "CommonFramework/ImageTypes/ImageRGB32.h"
+#include "CommonFramework/VideoPipeline/VideoFeed.h"
+#include "AIPlaysAll_WaitTimes.h"
+
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
+namespace PokemonAutomation{
+namespace AIPlaysAll{
+
+
+namespace{
+
+//  The factor of the hardware and of a game stay within these.
+const double MAX_HARDWARE_FACTOR = 2.0;
+const double MAX_FACTOR = 3.0;
+//  A wait that used more of its timeout than this raises the factor.
+const double CLOSE_PART = 0.7;
+//  Shorter timeouts are left out of what is learned: they are a look
+//  whether something is there, not a wait for it.
+const std::chrono::milliseconds SHORTEST_LEARNED(400);
+
+const char* const FILE_NAME = "AIPlaysAll-WaitTimes.json";
+
+
+//  What runs now. One program at a time is the usual case; with more, the
+//  last one that started sets the factor, and it is 1 again when none runs.
+struct RunState{
+    std::mutex lock;
+    int programs = 0;
+    double hardware = 1.0;
+    double learned = 1.0;       //  Of the program that started last.
+    double fixed = 0;           //  > 0: the setting has a fixed factor.
+    //  For what is kept at the end.
+    size_t waits = 0;
+    size_t close = 0;
+    double most_used = 0;
+};
+RunState& state(){
+    static RunState state;
+    return state;
+}
+std::atomic<double>& current_factor(){
+    static std::atomic<double> factor(1.0);
+    return factor;
+}
+
+double clamp(double x, double low, double high){
+    return std::max(low, std::min(high, x));
+}
+
+void update_factor_locked(RunState& run){
+    double factor = 1.0;
+    if (run.programs > 0){
+        factor = run.fixed > 0
+            ? run.fixed
+            : clamp(std::max(run.hardware, run.learned), 1.0, MAX_FACTOR);
+    }
+    current_factor().store(factor, std::memory_order_relaxed);
+}
+
+std::string number(double x, int decimals = 0){
+    char text[32];
+    snprintf(text, sizeof(text), "%.*f", decimals, x);
+    return text;
+}
+
+std::string today(){
+    const std::time_t now = std::time(nullptr);
+    std::tm local{};
+#ifdef _WIN32
+    localtime_s(&local, &now);
+#else
+    localtime_r(&now, &local);
+#endif
+    char text[24] = {};
+    std::strftime(text, sizeof(text), "%Y-%m-%d %H:%M", &local);
+    return text;
+}
+
+std::string file_path(){
+    return SETTINGS_PATH() + FILE_NAME;
+}
+JsonObject read_file(){
+    try{
+        JsonValue json = load_json_file(file_path());
+        JsonObject* object = json.to_object();
+        if (object != nullptr){
+            return std::move(*object);
+        }
+    }catch (...){}
+    return JsonObject();
+}
+void write_file(JsonObject&& object){
+    try{
+        JsonValue(std::move(object)).dump(file_path());
+    }catch (...){}
+}
+
+double middle(std::vector<double> values){
+    if (values.empty()){
+        return 0;
+    }
+    std::sort(values.begin(), values.end());
+    return values[values.size() / 2];
+}
+
+
+#ifdef _WIN32
+uint64_t file_time(const FILETIME& time){
+    return ((uint64_t)time.dwHighDateTime << 32) | time.dwLowDateTime;
+}
+struct CpuTimes{
+    uint64_t idle = 0;
+    uint64_t total = 0;
+    bool known = false;
+};
+CpuTimes cpu_times(){
+    CpuTimes times;
+    FILETIME idle, kernel, user;
+    if (GetSystemTimes(&idle, &kernel, &user)){
+        times.idle = file_time(idle);
+        //  The kernel's time has the idle time in it.
+        times.total = file_time(kernel) + file_time(user);
+        times.known = true;
+    }
+    return times;
+}
+#endif
+
+
+HardwareMeasurement measure(VideoFeed& video){
+    HardwareMeasurement measured;
+    try{
+        ProcessorSpecs specs = get_processor_specs();
+        measured.cpu = specs.name;
+        measured.threads = specs.threads;
+    }catch (...){}
+
+#ifdef _WIN32
+    const CpuTimes before = cpu_times();
+#endif
+    std::vector<double> convert, age;
+    const WallClock limit = current_time() + std::chrono::milliseconds(1500);
+    for (int c = 0; c < 8 && current_time() < limit; c++){
+        //  A new frame each time: at 30 frames a second one comes every 33 ms.
+        std::this_thread::sleep_for(std::chrono::milliseconds(45));
+        const WallClock start = current_time();
+        VideoSnapshot snapshot = video.snapshot_latest_blocking();
+        const WallClock done = current_time();
+        if (!snapshot){
+            continue;
+        }
+        measured.picture = true;
+        measured.width = (int)snapshot->width();
+        measured.height = (int)snapshot->height();
+        convert.push_back(std::chrono::duration<double, std::milli>(done - start).count());
+        if (snapshot.timestamp != WallClock::min() && snapshot.timestamp <= done){
+            age.push_back(std::chrono::duration<double, std::milli>(done - snapshot.timestamp).count());
+        }
+    }
+#ifdef _WIN32
+    const CpuTimes after = cpu_times();
+    if (before.known && after.known && after.total > before.total){
+        const double total = (double)(after.total - before.total);
+        const double idle = (double)(after.idle - before.idle);
+        measured.cpu_busy = clamp(100.0 * (1.0 - idle / total), 0, 100);
+    }
+#endif
+    measured.convert_ms = middle(convert);
+    measured.age_ms = middle(age);
+    try{
+        measured.fps = video.fps_source();
+    }catch (...){}
+    return measured;
+}
+
+JsonObject measurement_json(const HardwareMeasurement& measured, double factor, const std::string& program){
+    JsonObject json;
+    json["date"] = today();
+    json["program"] = program;
+    json["picture"] = measured.picture;
+    json["cpu"] = measured.cpu;
+    json["threads"] = (int64_t)measured.threads;
+    json["fps"] = std::round(measured.fps * 10) / 10;
+    json["width"] = (int64_t)measured.width;
+    json["height"] = (int64_t)measured.height;
+    json["convert_ms"] = std::round(measured.convert_ms * 10) / 10;
+    json["age_ms"] = std::round(measured.age_ms);
+    json["cpu_busy"] = std::round(measured.cpu_busy);
+    json["factor"] = std::round(factor * 100) / 100;
+    JsonArray advice;
+    for (const std::string& code : hardware_advice(measured)){
+        advice.push_back(code);
+    }
+    json["advice"] = std::move(advice);
+    return json;
+}
+
+std::string console_slug(){
+    try{
+        const auto& option = GlobalSettings::instance().GAME_CONSOLE;
+        const EnumEntry* entry = option.database().find(option.current_value());
+        if (entry != nullptr){
+            return entry->slug;
+        }
+    }catch (...){}
+    return "none";
+}
+
+}   //  namespace
+
+
+
+std::chrono::milliseconds wait_timeout(std::chrono::milliseconds timeout){
+    const double factor = current_factor().load(std::memory_order_relaxed);
+    //  (A day or more is a wait without an end: left as it is.)
+    if (factor <= 1.0 || timeout.count() <= 0 || timeout >= std::chrono::hours(24)){
+        return timeout;
+    }
+    return std::chrono::milliseconds((int64_t)std::ceil((double)timeout.count() * factor));
+}
+double wait_factor(){
+    return current_factor().load(std::memory_order_relaxed);
+}
+
+double factor_for_wait(double used_part){
+    if (!(used_part > CLOSE_PART)){
+        return 1.0;
+    }
+    return clamp(used_part / CLOSE_PART, 1.0, MAX_FACTOR);
+}
+
+void wait_ended(std::chrono::milliseconds timeout, std::chrono::milliseconds took){
+    if (timeout < SHORTEST_LEARNED){
+        return;
+    }
+    RunState& run = state();
+    std::lock_guard<std::mutex> lg(run.lock);
+    if (run.programs <= 0){
+        return;
+    }
+    const double used = (double)took.count() / (double)timeout.count();
+    run.waits++;
+    run.most_used = std::max(run.most_used, used);
+    const double needed = factor_for_wait(used);
+    if (needed > 1.0){
+        run.close++;
+        if (needed > run.learned){
+            run.learned = needed;
+            update_factor_locked(run);
+        }
+    }
+}
+
+
+double hardware_factor(const HardwareMeasurement& measured){
+    if (!measured.picture){
+        return 1.0;
+    }
+    double factor = 1.0;
+    //  A picture that comes late: everything that is looked for is seen later.
+    factor += clamp((measured.age_ms - 60) / 300, 0, 0.5);
+    //  A slow conversion: the looks of the program come further apart.
+    factor += clamp((measured.convert_ms - 15) / 60, 0, 0.5);
+    if (measured.fps > 0 && measured.fps < 25){
+        factor += 0.25;
+    }
+    if (measured.cpu_busy > 85){
+        factor += 0.25;
+    }
+    if (measured.threads > 0 && measured.threads <= 4){
+        factor += 0.1;
+    }
+    return clamp(factor, 1.0, MAX_HARDWARE_FACTOR);
+}
+
+std::vector<std::string> hardware_advice(const HardwareMeasurement& measured){
+    std::vector<std::string> advice;
+    if (!measured.picture){
+        advice.emplace_back("no_picture");
+        return advice;
+    }
+    if (measured.height > 1080){
+        advice.emplace_back("above_1080p");
+    }
+    //  120 frames a second is twice the work for each second, and no console
+    //  sends more than 60: only worth it on a computer that has time to spare.
+    if (measured.fps > 65 && measured.convert_ms > 15){
+        advice.emplace_back("fps_high");
+    }
+    if (measured.fps > 0 && measured.fps < 25){
+        advice.emplace_back("low_fps");
+    }
+    if (measured.convert_ms > 25){
+        advice.emplace_back("slow_convert");
+    }
+    if (measured.age_ms > 150){
+        advice.emplace_back("late_picture");
+    }
+    if (measured.cpu_busy > 85){
+        advice.emplace_back("cpu_busy");
+    }
+    return advice;
+}
+
+std::string hardware_advice_text(const std::string& code, const HardwareMeasurement& measured){
+    if (code == "no_picture"){
+        return "No picture came from the capture card: choose it under the video (the program waits as written).";
+    }
+    if (code == "above_1080p"){
+        return "The picture is " + std::to_string(measured.width) + "x" + std::to_string(measured.height) +
+            ": set the capture card to 1080p under the video. The programs read 1080p, a larger picture is only more work.";
+    }
+    if (code == "fps_high"){
+        return "The capture card sends " + number(measured.fps) + " frames a second and this computer needs " +
+            number(measured.convert_ms) + " ms for each: set it to 1080p60 under the video (60 is enough for every console), that is half the work.";
+    }
+    if (code == "low_fps"){
+        return "The capture card sends only " + number(measured.fps) +
+            " frames a second: put it in a USB 3 port (blue), or a lower resolution under the video.";
+    }
+    if (code == "slow_convert"){
+        return "This computer needs " + number(measured.convert_ms) +
+            " ms to convert a picture: close the preview in OBS and other programs that use the card or the processor.";
+    }
+    if (code == "late_picture"){
+        return "The picture is " + number(measured.age_ms) +
+            " ms old when the program can use it: a capture card without passthrough delay, 60 frames a second, and fewer programs on the computer help.";
+    }
+    if (code == "cpu_busy"){
+        return "The processor was " + number(measured.cpu_busy) +
+            "% busy: close what is not needed (a browser with video, a game, OBS's preview).";
+    }
+    return code;
+}
+
+
+
+ProgramWaitTimes::ProgramWaitTimes(Logger& logger, const std::string& program_id, VideoFeed* video)
+    : m_logger(logger)
+{
+    try{
+        GlobalSettings& settings = GlobalSettings::instance();
+        const WaitTimesMode mode = settings.WAIT_TIMES;
+        double fixed = 0;
+        switch (mode){
+        case WaitTimesMode::AS_WRITTEN: fixed = 1.0; break;
+        case WaitTimesMode::X1_5:       fixed = 1.5; break;
+        case WaitTimesMode::X2:         fixed = 2.0; break;
+        case WaitTimesMode::X3:         fixed = 3.0; break;
+        default: break;
+        }
+
+        m_key = program_id + "|" + console_slug();
+        JsonObject saved = read_file();
+
+        double hardware = 1.0;
+        if (fixed == 0 && video != nullptr){
+            const HardwareMeasurement measured = measure(*video);
+            hardware = hardware_factor(measured);
+            std::string line = "Wait times, this computer: ";
+            if (measured.picture){
+                line += "picture " + std::to_string(measured.width) + "x" + std::to_string(measured.height) +
+                    " at " + number(measured.fps) + " fps, " + number(measured.convert_ms) + " ms to get, " +
+                    number(measured.age_ms) + " ms old when used";
+            }else{
+                line += "no picture";
+            }
+            if (!measured.cpu.empty()){
+                line += "; " + measured.cpu;
+                if (measured.threads > 0){
+                    line += ", " + std::to_string(measured.threads) + " threads";
+                }
+            }
+            if (measured.cpu_busy >= 0){
+                line += ", " + number(measured.cpu_busy) + "% busy";
+            }
+            line += ". Factor of the hardware: x" + number(hardware, 2) + ".";
+            logger.log(line, COLOR_BLUE);
+            for (const std::string& code : hardware_advice(measured)){
+                logger.log("Advice: " + hardware_advice_text(code, measured), COLOR_ORANGE);
+            }
+            saved["hardware"] = measurement_json(measured, hardware, program_id);
+            write_file(saved.clone());
+        }
+
+        double learned = 1.0;
+        if (const JsonObject* programs = saved.get_object("programs")){
+            if (const JsonObject* entry = programs->get_object(m_key)){
+                learned = clamp(entry->get_double_default("factor", 1.0), 1.0, MAX_FACTOR);
+            }
+        }
+
+        RunState& run = state();
+        {
+            std::lock_guard<std::mutex> lg(run.lock);
+            run.programs++;
+            run.hardware = hardware;
+            run.learned = learned;
+            run.fixed = fixed;
+            run.waits = 0;
+            run.close = 0;
+            run.most_used = 0;
+            update_factor_locked(run);
+        }
+        m_active = true;
+        if (fixed > 0){
+            logger.log("Wait times: fixed at x" + number(fixed, 1) + " (Settings, \"Wait times\").", COLOR_BLUE);
+        }else{
+            logger.log(
+                "Wait times: x" + number(wait_factor(), 2) + " (hardware x" + number(hardware, 2) +
+                ", learned for this program on this console x" + number(learned, 2) +
+                "). The timeouts of the program are this much longer; it grows by itself when the game is slower.",
+                COLOR_BLUE
+            );
+        }
+    }catch (...){
+        //  Never a reason not to run the program: it waits as written.
+    }
+}
+
+ProgramWaitTimes::~ProgramWaitTimes(){
+    if (!m_active){
+        return;
+    }
+    try{
+        RunState& run = state();
+        double learned;
+        size_t waits, close;
+        double most_used;
+        bool fixed;
+        {
+            std::lock_guard<std::mutex> lg(run.lock);
+            learned = run.learned;
+            waits = run.waits;
+            close = run.close;
+            most_used = run.most_used;
+            fixed = run.fixed > 0;
+            run.programs = std::max(0, run.programs - 1);
+            if (run.programs == 0){
+                run.hardware = 1.0;
+                run.learned = 1.0;
+                run.fixed = 0;
+            }
+            update_factor_locked(run);
+        }
+        if (fixed){
+            return;
+        }
+
+        //  A run with many waits that were all quick: the game is not slow
+        //  (any more), the factor comes down a bit.
+        if (close == 0 && waits >= 30 && most_used < 0.5){
+            learned = std::max(1.0, learned * 0.9);
+        }
+
+        JsonObject saved = read_file();
+        JsonObject* programs = saved.get_object("programs");
+        if (programs == nullptr){
+            saved["programs"] = JsonObject();
+            programs = saved.get_object("programs");
+        }
+        JsonObject entry;
+        if (const JsonObject* old = programs->get_object(m_key)){
+            entry = old->clone();
+        }
+        const double before = entry.get_double_default("factor", 1.0);
+        entry["factor"] = std::round(learned * 100) / 100;
+        entry["runs"] = entry.get_integer_default("runs", 0) + 1;
+        entry["waits"] = (int64_t)waits;
+        entry["close"] = (int64_t)close;
+        entry["date"] = today();
+        (*programs)[m_key] = std::move(entry);
+        write_file(std::move(saved));
+
+        if (std::abs(learned - before) >= 0.01){
+            m_logger.log(
+                "Wait times: " + std::to_string(close) + " of " + std::to_string(waits) +
+                " waits needed most of their time; kept for this program on this console: x" +
+                number(learned, 2) + " (was x" + number(before, 2) + ").",
+                COLOR_BLUE
+            );
+        }
+    }catch (...){}
+}
+
+
+
+int wait_times_tests(std::string& report){
+    int failures = 0;
+    auto check = [&](bool ok, const char* what){
+        if (!ok){
+            failures++;
+            report += std::string("WaitTimes: ") + what + "\n";
+        }
+    };
+
+    check(factor_for_wait(0.2) == 1.0, "a quick wait changes nothing");
+    check(factor_for_wait(0.7) == 1.0, "70% of the timeout changes nothing");
+    check(std::abs(factor_for_wait(1.4) - 2.0) < 1e-9, "140% of the timeout needs x2");
+    check(factor_for_wait(10) == MAX_FACTOR, "the factor of a game stops at x3");
+
+    HardwareMeasurement fast;
+    fast.picture = true;
+    fast.fps = 60;
+    fast.width = 1920;
+    fast.height = 1080;
+    fast.convert_ms = 6;
+    fast.age_ms = 40;
+    fast.threads = 12;
+    fast.cpu_busy = 30;
+    check(hardware_factor(fast) == 1.0, "a fast computer waits as written");
+    check(hardware_advice(fast).empty(), "a fast computer gets no advice");
+
+    //  The build 0.2.0.137 report: an i5-9500T and an HD60 X at 1080p120.
+    HardwareMeasurement slow = fast;
+    slow.fps = 120;
+    slow.convert_ms = 37;
+    slow.age_ms = 120;
+    slow.threads = 6;
+    slow.cpu_busy = 90;
+    const double factor = hardware_factor(slow);
+    check(factor > 1.5 && factor <= MAX_HARDWARE_FACTOR, "a slow computer waits longer, at most x2");
+    const std::vector<std::string> advice = hardware_advice(slow);
+    check(std::find(advice.begin(), advice.end(), "fps_high") != advice.end(), "120 fps on a slow computer: advise 60");
+    check(std::find(advice.begin(), advice.end(), "slow_convert") != advice.end(), "a slow conversion is said");
+    check(std::find(advice.begin(), advice.end(), "cpu_busy") != advice.end(), "a busy processor is said");
+
+    HardwareMeasurement none;
+    check(hardware_factor(none) == 1.0, "no picture: as written");
+    check(hardware_advice(none) == std::vector<std::string>{"no_picture"}, "no picture is said");
+
+    //  No program runs: the timeouts stay as written.
+    check(wait_timeout(std::chrono::milliseconds(2000)) == std::chrono::milliseconds(2000), "no program: as written");
+
+    return failures;
+}
+
+
+}
+}

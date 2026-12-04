@@ -13,6 +13,7 @@
 #include "Common/Cpp/Time.h"
 #include "CommonFramework/Tools/VideoStream.h"
 #include "CommonTools/InferenceCallbacks/InferenceCallback.h"
+#include "AIPlaysAll/AIPlaysAll_WaitTimes.h"
 
 //#include <iostream>
 //using std::cout;
@@ -106,12 +107,20 @@ inline int wait_until(
     std::chrono::milliseconds default_video_period = std::chrono::milliseconds(50),
     std::chrono::milliseconds default_audio_period = std::chrono::milliseconds(20)
 ){
-    return wait_until(
+    //  AIPlaysAll: the timeout fitted to the hardware and the game (never
+    //  shorter), and what of it a wait that saw its thing used. See
+    //  AIPlaysAll/AIPlaysAll_WaitTimes.h.
+    const WallClock start = current_time();
+    const int ret = wait_until(
         stream, scope,
-        current_time() + timeout,
+        start + AIPlaysAll::wait_timeout(timeout),
         callbacks,
         default_video_period, default_audio_period
     );
+    if (ret >= 0){
+        AIPlaysAll::wait_ended(timeout, std::chrono::duration_cast<std::chrono::milliseconds>(current_time() - start));
+    }
+    return ret;
 }
 
 //
