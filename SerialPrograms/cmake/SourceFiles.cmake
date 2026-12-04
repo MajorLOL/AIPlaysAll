@@ -1723,6 +1723,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Scrub.h
     Source/AIPlaysAll/AIPlaysAll_SelfTest.cpp
     Source/AIPlaysAll/AIPlaysAll_SelfTest.h
+    Source/AIPlaysAll/AIPlaysAll_TestLog.cpp
+    Source/AIPlaysAll/AIPlaysAll_TestLog.h
     Source/AIPlaysAll/AIPlaysAll_Theme.cpp
     Source/AIPlaysAll/AIPlaysAll_Theme.h
     Source/AIPlaysAll/AIPlaysAll_Update.cpp
