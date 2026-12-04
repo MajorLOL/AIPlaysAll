@@ -88,6 +88,7 @@
 #include "CommonFramework/ImageTypes/ImageRGB32_Qt.h"
 #include "CommonFramework/Logging/Logger.h"
 #include "CommonFramework/VideoPipeline/Backends/VideoFrameConversion.h"
+#include "CommonFramework/VideoPipeline/Backends/QFormatAggregator.h"
 #include "CommonFramework/VideoPipeline/VideoPipelineOptions.h"
 #include "AIPlaysAll_BoardReady.h"
 #include "AIPlaysAll_CaptureCards.h"
@@ -5346,6 +5347,7 @@ public:
             m_video_index = 0;
             m_device_ids.clear();
             m_device_ids << QByteArray() << QByteArray();
+            synthetic_advice(0);
             return;
         }
         //  (Each installation remembers its own capture card.) A program whose
@@ -5380,6 +5382,8 @@ public:
         m_audio_name.clear();
         m_audio_ok = false;
         m_level = 0;
+        m_advice = CaptureAdvice();
+        m_has_advice = false;
         if (index < 0 || index >= m_video_names.size()){
             m_video_index = -1;
             return;
@@ -5387,6 +5391,7 @@ public:
         m_video_index = index;
         if (m_synthetic){
             m_audio_name = index == 0 ? "USB3 Audio" : "HD60 X Audio";
+            synthetic_advice(index);
             return;
         }
         if (remember){
@@ -5490,6 +5495,20 @@ public:
     }
     const QString& error() const{
         return m_error;
+    }
+    //  The test's made-up cards: the formats of a USB 3 dongle, and of an
+    //  HD60 X that gives 1080p at 120.
+    void synthetic_advice(int index){
+        const std::vector<CaptureMode> modes = index == 0
+            ? std::vector<CaptureMode>{{1920, 1080, 60, VideoFormat::YUYV}, {1280, 720, 60, VideoFormat::YUYV}}
+            : std::vector<CaptureMode>{{3840, 2160, 30, VideoFormat::NV12}, {1920, 1080, 120, VideoFormat::NV12}, {1920, 1080, 60, VideoFormat::NV12}};
+        m_advice = capture_advice(m_video_names[index], modes);
+        m_has_advice = true;
+    }
+    //  What AIPlaysAll knows of the card and its formats (AIPlaysAll_CaptureCards.h),
+    //  null for the phone or when no card is picked.
+    const CaptureAdvice* advice() const{
+        return m_has_advice && !m_phone_mode ? &m_advice : nullptr;
     }
 
     const QString& audio_name() const{
@@ -5704,28 +5723,19 @@ private:
             return;
         }
         m_camera.reset(new QCamera(device));
-        //  The largest picture up to 1080p, the fastest of those (at most 60
-        //  fps when the settings say so, as the programs do).
-        const bool max_60 = GlobalSettings::instance().VIDEO_PIPELINE->MAX_60_FPS;
-        QCameraFormat best;
-        double best_score = -1;
-        for (const QCameraFormat& format : device.videoFormats()){
-            const double area = (double)format.resolution().width() * format.resolution().height();
-            if (area > 1920.0 * 1080.0 + 1){
-                continue;
-            }
-            if (max_60 && format.maxFrameRate() > 60.5f){
-                continue;
-            }
-            const double score = area + format.maxFrameRate() * 1000.0;
-            if (score > best_score){
-                best_score = score;
-                best = format;
-            }
-        }
+        //  The format a program takes when nothing was chosen under its video,
+        //  by the same rule (QFormatAggregator.cpp: 1080p at 60 before 4K at
+        //  30, at most 60 fps when the settings say so). Before, the page took
+        //  the largest up to 1080p by a rule of its own: another format than
+        //  the program's, which the card then had to switch to at the start.
+        VideoFormatSet formats;
+        const QCameraFormat best = build_format_set(global_logger_tagged(), formats, device, Resolution(), VideoFormat::OTHER, 0);
         if (!best.isNull()){
             m_camera->setCameraFormat(best);
         }
+        //  And what to tell about the card (the button "i" on the picture).
+        m_advice = capture_advice(device.description(), capture_modes(device));
+        m_has_advice = true;
         m_sink.reset(new QVideoSink());
         m_session.reset(new QMediaCaptureSession());
         m_session->setCamera(m_camera.get());
@@ -5890,6 +5900,8 @@ private:
     double m_last_convert = -10;
     double m_fps = 0;
     QString m_error;
+    CaptureAdvice m_advice;
+    bool m_has_advice = false;
     //  The picture of the program that runs (see borrow()).
     std::function<QImage(double& fps)> m_borrowed;
     double m_since_borrow = 0;
@@ -6188,6 +6200,9 @@ public:
         if (m_source_open && right > 0.01){
             paint_sources(canvas, painter);
         }
+        if (m_advice_open && right > 0.01){
+            paint_card_advice(canvas, painter);
+        }
         if (m_full.value > 0.004){
             paint_video_full(canvas, painter);
         }
@@ -6226,6 +6241,12 @@ public:
             toggle_video_full();
         }else if (id == "source"){
             m_source_open = !m_source_open;
+            m_advice_open = false;
+        }else if (id == "card-advice"){
+            m_advice_open = !m_advice_open;
+            m_source_open = false;
+        }else if (id == "card-advice-close"){
+            m_advice_open = false;
         }else if (id.startsWith("src:")){
             m_input.select_video(id.mid(4).toInt());
             m_source_open = false;
@@ -6376,6 +6397,8 @@ public:
             toggle_video_full();
         }else if (m_source_open){
             m_source_open = false;
+        }else if (m_advice_open){
+            m_advice_open = false;
         }else if (running_here()){
             //  (The page stays while a program runs here.)
         }else if (!m_query.isEmpty()){
@@ -6465,6 +6488,7 @@ public:
             ";rows=" + QString::number(m_view.size()) + ";options=" + options_state_name() +
             ";host=" + (m_host != nullptr && !m_host->isHidden() ? "shown" : "hidden") +
             ";full=" + (m_video_full ? "yes" : "no") + ";wide=" + (m_wide.target > 0.5 ? "yes" : "no") +
+            ";advice=" + (m_advice_open ? "open" : "closed") +
             ";source=" + (m_input.phone() ? "phone" : "card") + ";touches=" + QString::number(m_touches_sent) + ";badge=" + QString::number((int)std::lround(m_badge_right)) +
             ";run=" + run_state_name() + ";running=" + m_run_program +
             ";saved=" + m_saved_path;   //  Last: the tests read everything after "saved=".
@@ -6923,6 +6947,9 @@ private:
                 video += ", no picture" + (m_input.error().isEmpty() ? QString() : " (" + m_input.error() + ")");
             }
             out << video;
+            if (const CaptureAdvice* advice = m_input.advice()){
+                out << "Capture card: " + advice->en;
+            }
         }else{
             out << "Video: no capture card found";
         }
@@ -7645,7 +7672,10 @@ private:
         //  The name of the card (a list when there are more), and the sound.
         const QString source = m_input.video_index() >= 0 ? m_input.video_names()[m_input.video_index()] : T("No capture card");
         const QFont font = ui_font(25, 600);
-        const double name_w = std::min(text_width(font, source), std::max(60.0, box.width() - 200.0));
+        //  The button "i" after the name: what AIPlaysAll knows of the card,
+        //  or which cards need a driver when Windows shows none.
+        const bool info = has_card_advice();
+        const double name_w = std::min(text_width(font, source), std::max(60.0, box.width() - (info ? 246.0 : 200.0)));
         const QRectF source_rect(box.left() + 12, box.bottom() - 58, name_w + 76, 48);
         const bool hot = canvas.hovered("source");
         if (hot){
@@ -7657,6 +7687,11 @@ private:
         if (m_input.video_names().size() > 1){
             draw_chevron(painter, QRectF(source_rect.left() + 46 + text_width(font, shown) + 8, source_rect.center().y() - 11, 26, 22), white(0.9 * a), 2.4);
             canvas.add_hit("source", source_rect, true, true);
+        }
+        if (info){
+            const double after = m_input.video_names().size() > 1 ? source_rect.right() : source_rect.left() + 46 + text_width(font, shown);
+            const QRectF button(after + 10, source_rect.center().y() - 17, 34, 34);
+            paint_info_button(canvas, painter, button, a);
         }
         const double level = m_input.audio_ok() ? m_input.level() : 0;
         for (int c = 0; c < 8; c++){
@@ -7692,6 +7727,7 @@ private:
     void toggle_video_full(){
         m_video_full = !m_video_full;
         m_source_open = false;
+        m_advice_open = false;
         m_idle = 0;
         m_chrome.jump(1.0);
         if (m_video_full){
@@ -7806,6 +7842,75 @@ private:
             draw_text_cy(painter, QFontMetricsF(font).elidedText(source, Qt::ElideRight, w - 60), name.left() + 46, name.center().y() + 1, font, white(a));
         }
         painter.restore();
+    }
+    //  ---- what AIPlaysAll knows of the capture card
+    //  The advice of the card that is shown (AIPlaysAll_CaptureCards.h), and
+    //  with no card at all the cards that need their maker's driver.
+    bool has_card_advice() const{
+        if (m_input.phone()){
+            return false;
+        }
+        return m_input.advice() != nullptr || m_input.video_names().isEmpty();
+    }
+    void paint_info_button(Canvas& canvas, QPainter& painter, const QRectF& button, double a){
+        const bool over = canvas.hovered("card-advice") || m_advice_open;
+        //  Amber when there is something to look at (few frames, more than 60
+        //  fps or 1080p, compressed, HDR) or no card at all.
+        const CaptureAdvice* advice = m_input.advice();
+        const bool look = advice == nullptr || advice->worth_a_look();
+        const QColor ring = look ? with_alpha(WARN_AMBER, 0.95 * a) : white((over ? 0.85 : 0.55) * a);
+        panel(painter, button, button.height() / 2.0, with_alpha(QColor(20, 20, 22), (over ? 0.95 : 0.8) * a), ring, 1.8);
+        draw_text_cy(painter, "i", button.center().x(), button.center().y() + 1, serif_font(22), look ? with_alpha(WARN_AMBER, a) : white(0.95 * a), Qt::AlignHCenter);
+        canvas.add_hit("card-advice", button, true, true);
+        if (canvas.focused("card-advice")){
+            panel(painter, button.adjusted(-3, -3, 3, 3), button.height() / 2.0 + 3, QColor(), with_alpha(YELLOW, 0.9 * a), 2.2);
+        }
+    }
+    void paint_card_advice(Canvas& canvas, QPainter& painter){
+        const CaptureAdvice* advice = m_input.advice();
+        QString title;
+        QStringList lines;
+        if (advice != nullptr){
+            title = advice->card != nullptr ? QString::fromUtf8(advice->card->name)
+                : m_input.video_index() >= 0 ? m_input.video_names()[m_input.video_index()] : T("Capture card");
+            lines = advice->shown_lines;
+            lines << T("A program takes the same format when nothing is chosen under its video.");
+        }else if (m_input.video_names().isEmpty()){
+            title = T("No capture card");
+            lines << T("Windows shows no video input. A card that needs no driver shows as soon as it is plugged in: use a USB 3 port (blue, or USB-C).");
+            lines << T("These cards need the maker's driver first: %1.").arg(cards_that_need_a_driver());
+        }else{
+            m_advice_open = false;
+            return;
+        }
+        //  Over the picture, and below it when it needs the room.
+        const double w = std::max(440.0, m_video_rect.width() - 24);
+        const double text_w = w - 48;
+        const QFont title_font = ui_font(24, 700);
+        const QFont font = ui_font(19, 500);
+        const double line_h = 25;
+        std::vector<QStringList> wrapped;
+        double h = 24 + 34 + 8;
+        for (const QString& line : lines){
+            wrapped.push_back(wrap_text(font, line, text_w));
+            h += wrapped.back().size() * line_h + 10;
+        }
+        h += 14;
+        const QRectF box(m_video_rect.left() + 12, m_video_rect.top() + 64, w, h);
+        panel(painter, box, 18, QColor(16, 16, 18), white(0.3), 1.8);
+        draw_text_cy(painter, QFontMetricsF(title_font).elidedText(title, Qt::ElideRight, text_w), box.left() + 24, box.top() + 24 + 15, title_font, white(0.95));
+        double y = box.top() + 24 + 34 + 8 + line_h / 2.0;
+        for (size_t c = 0; c < wrapped.size(); c++){
+            //  The last line (how the programs take it) quieter.
+            const bool last = advice != nullptr && c + 1 == wrapped.size();
+            for (const QString& text : wrapped[c]){
+                draw_text_cy(painter, text, box.left() + 24, y, font, white(last ? 0.5 : 0.85));
+                y += line_h;
+            }
+            y += 10;
+        }
+        //  A click on it closes it.
+        canvas.add_hit("card-advice-close", box, true, false);
     }
     void paint_sources(Canvas& canvas, QPainter& painter){
         const QStringList& names = m_input.video_names();
@@ -8354,6 +8459,7 @@ private:
     double m_toast_left = 0;
     QString m_saved_path;
     bool m_source_open = false;
+    bool m_advice_open = false;     //  What AIPlaysAll knows of the card (the button "i").
 
     //  The options of the selected program, next to the list.
     QPointer<QScrollArea> m_host;           //  over the picture; a child of the canvas
@@ -17762,6 +17868,17 @@ int run_setup_test(QApplication& application, const QString& folder){
         programs_canvas.click("src:1");
         programs_canvas.wait(0.2);
         checker.check(!programs_canvas.has_hit("src:0"), "and closes once one is picked");
+
+        //  What AIPlaysAll knows of the card: the HD60 X (made up) gives 1080p
+        //  at 120, the advice names the setting for at most 60 fps.
+        checker.check(programs_canvas.has_hit("card-advice"), "the card has its button i");
+        programs_canvas.click("card-advice");
+        programs_canvas.wait(0.3);
+        checker.check(programs_canvas.page_state().contains(";advice=open;") && programs_canvas.has_hit("card-advice-close"), "it opens the advice of the card");
+        save(programs_canvas, folder, "setup-48b-programs-card-advice");
+        programs_canvas.press_key(Qt::Key_Escape);
+        programs_canvas.wait(0.2);
+        checker.check(programs_canvas.page_state().contains(";advice=closed;"), "Escape closes it");
 
         //  Start: the answer is the game and the program.
         programs_canvas.click("prog:3");
