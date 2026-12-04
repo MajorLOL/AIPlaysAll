@@ -1,0 +1,119 @@
+name: Bug report (testers)
+description: Something went wrong in a build of AIPlaysAll. The form asks for everything we need to find the cause.
+title: "[Bug] "
+labels: ["bug", "testing"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for testing AIPlaysAll. Almost everything besides the Nintendo Switch is experimental, so a report of what you tried is worth as much as a run that works.
+
+        **Before you send:** the debug report takes out names in paths, keys and passwords, but please look over what you paste. Never paste your Claude API key, an OBS or Twitch password, or a Wi-Fi password.
+
+  - type: input
+    id: build
+    attributes:
+      label: Build
+      description: The build you ran. It is in **About**, and on the first line of the debug report ("Build:").
+      placeholder: "0.2.0.151"
+    validations:
+      required: true
+
+  - type: input
+    id: program
+    attributes:
+      label: Game and program
+      description: The game you picked and the program you ran, with the options you changed.
+      placeholder: "FireRed / LeafGreen, AutoStory, Starter Charmander, Start a new game on"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: console
+    attributes:
+      label: Console
+      options:
+        - Nintendo Switch
+        - Nintendo Switch 2
+        - Android phone (Pokémon GO, with a Raspberry Pi)
+        - PlayStation 3
+        - PlayStation 4 or 5
+        - Original Xbox or Xbox 360
+        - Xbox One or Series
+        - PlayStation, PS2, GameCube, N64 or Dreamcast (BlueRetro)
+        - PlayStation Classic
+        - Steam Deck or PC
+        - iPhone
+        - Nintendo Wii U
+        - PlayStation Vita
+        - Nintendo 3DS
+        - Other (write it below)
+    validations:
+      required: true
+
+  - type: input
+    id: hardware
+    attributes:
+      label: Board and capture card
+      description: The board that presses the buttons (Pico W, Pico 2 W, ESP32, ESP32-S3, Raspberry Pi, none) and the capture card with its resolution and frame rate.
+      placeholder: "ESP32-S3, Elgato HD60 X at 1080p60"
+    validations:
+      required: true
+
+  - type: textarea
+    id: did
+    attributes:
+      label: What you did
+      description: The steps, from opening the program to the problem. Where in the game were you?
+      placeholder: |
+        1. Picked FireRed / LeafGreen, AutoStory
+        2. Start at segment C2_03, step 1
+        3. Pressed Start
+    validations:
+      required: true
+
+  - type: textarea
+    id: saw
+    attributes:
+      label: What you saw, and what you expected
+      description: What happened on the screen and in the log, and what should have happened. A short phone video of the TV helps a lot (drag it in here).
+    validations:
+      required: true
+
+  - type: textarea
+    id: debug_report
+    attributes:
+      label: Debug report
+      description: |
+        On the page with the programs, under the log: **Save .txt**, then drag the file in here. A short report can also be pasted (**Copy for Claude**); a long one is copied as a file (`AIPlaysAll-debug-....md`), drag that in. GitHub takes at most 65,536 characters in an issue, so a long log goes in as a file.
+      placeholder: "Drag the .txt or .md file in here, or paste a short report."
+    validations:
+      required: true
+
+  - type: textarea
+    id: error_pictures
+    attributes:
+      label: Error pictures
+      description: |
+        Drag in the pictures of the error from the AIPlaysAll folder: `ErrorDumps` (for example `PlayerDoesNotMove_*.png`) and `ErrorReportsLocal`. Take the ones with the time of the problem. Nothing is sent by the program itself.
+      placeholder: "Drag the .png files in here."
+    validations:
+      required: false
+
+  - type: textarea
+    id: self_test
+    attributes:
+      label: Self-test (for problems with the picture, the board or the sound)
+      description: "**About**, **Run the self-test**, then **Copy the report**, and paste it here."
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send
+      options:
+        - label: I ran the newest build, or I wrote above why not.
+          required: false
+        - label: I looked over what I pasted, and there is no key or password in it.
+          required: true

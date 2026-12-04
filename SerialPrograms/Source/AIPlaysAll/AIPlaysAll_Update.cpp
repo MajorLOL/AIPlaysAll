@@ -24,6 +24,13 @@ using namespace Assistant;
 
 const char* const PACKAGE_FILE_NAME = "AIPlaysAll-Windows.zip";
 
+const char* channel_name(UpdateChannel channel){
+    return channel == UpdateChannel::DEV ? "dev" : "beta";
+}
+UpdateChannel channel_of_name(const QString& name){
+    return name.trimmed().toLower() == "dev" ? UpdateChannel::DEV : UpdateChannel::BETA;
+}
+
 namespace{
 
 //  A name of an owner or a repository on GitHub.
@@ -97,7 +104,7 @@ int build_of_this_program(const QString& build){
 }
 
 
-bool newest_build(const QByteArray& json, LatestBuild& latest, QString& error){
+bool newest_build(const QByteArray& json, LatestBuild& latest, QString& error, UpdateChannel channel){
     latest = LatestBuild();
     QJsonParseError parse;
     const QJsonDocument document = QJsonDocument::fromJson(json, &parse);
@@ -109,6 +116,9 @@ bool newest_build(const QByteArray& json, LatestBuild& latest, QString& error){
     for (const QJsonValue& value : document.array()){
         const QJsonObject release = value.toObject();
         if (release.value("draft").toBool()){
+            continue;
+        }
+        if (channel == UpdateChannel::BETA && release.value("prerelease").toBool()){
             continue;
         }
         const int build = build_of_tag(release.value("tag_name").toString());
@@ -187,7 +197,7 @@ QString package_sha256_of(const QJsonObject& release){
     return match.hasMatch() ? match.captured(1).toLower() : QString();
 }
 
-std::vector<ReleaseNotes> release_news(const QByteArray& json, int after){
+std::vector<ReleaseNotes> release_news(const QByteArray& json, int after, int up_to){
     std::vector<ReleaseNotes> news;
     const QJsonDocument document = QJsonDocument::fromJson(json);
     if (!document.isArray()){
@@ -201,7 +211,7 @@ std::vector<ReleaseNotes> release_news(const QByteArray& json, int after){
         }
         ReleaseNotes notes;
         notes.build = build_of_tag(release.value("tag_name").toString());
-        if (notes.build <= after){
+        if (notes.build <= after || (up_to > 0 && notes.build > up_to)){
             continue;
         }
         const QRegularExpressionMatch date = date_pattern.match(release.value("published_at").toString());
@@ -221,9 +231,12 @@ std::vector<ReleaseNotes> release_news(const QByteArray& json, int after){
 }
 
 
-UpdateResult update_result(const HttpResponse& response, const ReleaseLocation& location, int current_build){
+UpdateResult update_result(
+    const HttpResponse& response, const ReleaseLocation& location, int current_build, UpdateChannel channel
+){
     UpdateResult result;
     result.current = current_build;
+    result.channel = channel;
     result.page_url = location.page_url;
     if (!response.error.isEmpty()){
         result.error = response.error;
@@ -241,7 +254,7 @@ UpdateResult update_result(const HttpResponse& response, const ReleaseLocation& 
         result.error = tr_ui("GitHub answered with the status %1.").arg(response.status);
         return result;
     }
-    if (!newest_build(response.body, result.latest, result.error)){
+    if (!newest_build(response.body, result.latest, result.error, channel)){
         return result;
     }
     if (result.latest.build == 0){
@@ -249,7 +262,7 @@ UpdateResult update_result(const HttpResponse& response, const ReleaseLocation& 
         return result;
     }
     result.page_url = location.tag_page_url + "v" + version_text(result.latest.build);
-    result.news = release_news(response.body, current_build);
+    result.news = release_news(response.body, current_build, result.latest.build);
     if (current_build == 0){
         result.state = UpdateState::LOCAL_BUILD;
         //  A local build has no number to compare: only what is new in the newest.
@@ -307,15 +320,21 @@ QString update_text(const UpdateResult& result, const QString& link_color){
     case UpdateState::FAILED:
         return tr_ui("Could not check for updates: %1").arg(result.error.toHtmlEscaped());
     case UpdateState::NO_BUILDS:
-        return tr_ui("No build is published yet.") + " " +
-            link(result.page_url, tr_ui("Open the page of the releases"), link_color);
+        return (result.channel == UpdateChannel::BETA ? tr_ui("No beta is published yet.") : tr_ui("No build is published yet.")) +
+            " " + link(result.page_url, tr_ui("Open the page of the releases"), link_color);
     case UpdateState::LOCAL_BUILD:
         return tr_ui("This is a local build, without a number. The newest published build is build %1.").arg(latest) + " " +
             link(result.page_url, tr_ui("Open its page"), link_color);
     case UpdateState::UP_TO_DATE:
-        return tr_ui("Up to date: build %1 is the newest published build.").arg(current);
+        return (result.channel == UpdateChannel::BETA
+            ? tr_ui("Up to date: build %1 is the newest beta.")
+            : tr_ui("Up to date: build %1 is the newest published build.")
+        ).arg(current);
     case UpdateState::NEWER_THAN_PUBLISHED:
-        return tr_ui("This build (%1) is newer than the newest published build (%2).").arg(current, latest);
+        return (result.channel == UpdateChannel::BETA
+            ? tr_ui("This build (%1) is newer than the newest beta (%2).")
+            : tr_ui("This build (%1) is newer than the newest published build (%2).")
+        ).arg(current, latest);
     case UpdateState::NEWER_AVAILABLE:
         break;
     }
@@ -326,10 +345,11 @@ QString update_text(const UpdateResult& result, const QString& link_color){
 }
 
 
-UpdateCheck::UpdateCheck(HttpTransport& transport, const QString& project_url, const QString& build)
+UpdateCheck::UpdateCheck(HttpTransport& transport, const QString& project_url, const QString& build, UpdateChannel channel)
     : m_transport(transport)
     , m_location(release_location(project_url))
     , m_current(build_of_this_program(build))
+    , m_channel(channel)
 {}
 
 UpdateCheck::~UpdateCheck(){
@@ -347,6 +367,7 @@ void UpdateCheck::start(std::function<void(const UpdateResult& result)> done){
     if (!m_location.valid()){
         UpdateResult result;
         result.current = m_current;
+        result.channel = m_channel;
         result.error = tr_ui("The address of this program's releases is not known.");
         QTimer::singleShot(0, &m_context, [this, result, done]{
             m_running = false;
@@ -369,19 +390,21 @@ void UpdateCheck::start(std::function<void(const UpdateResult& result)> done){
 
     const ReleaseLocation location = m_location;
     const int current = m_current;
+    const UpdateChannel channel = m_channel;
     m_call = m_transport.send(
         request,
         nullptr,
-        [this, location, current, done](const HttpResponse& response){
+        [this, location, current, channel, done](const HttpResponse& response){
             //  Kept until the end of this handler: it is the handler of the call.
             std::shared_ptr<HttpCall> call = std::move(m_call);
             m_running = false;
-            done(update_result(response, location, current));
+            done(update_result(response, location, current, channel));
         }
     );
     if (!m_call){
         UpdateResult result;
         result.current = m_current;
+        result.channel = m_channel;
         result.error = tr_ui("There is no connection to use.");
         QTimer::singleShot(0, &m_context, [this, result, done]{
             m_running = false;
