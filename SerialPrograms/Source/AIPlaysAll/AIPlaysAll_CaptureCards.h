@@ -72,7 +72,13 @@ struct CaptureMode{
     int fps = 0;
     VideoFormat format = VideoFormat::OTHER;
 };
+//  The formats of a card as the programs see them: with "At most 60 fps from
+//  the capture card" (Settings, Video Pipeline) through limit_to_60_fps().
 std::vector<CaptureMode> capture_modes(const QCameraDevice& device);
+
+//  The rule of that setting (QFormatAggregator.cpp): of each resolution and
+//  format the rates above 60 are left out when there is one of 60 or less.
+std::vector<CaptureMode> limit_to_60_fps(const std::vector<CaptureMode>& modes);
 
 //  Of two formats at the same frame rate, the one with the lower number is
 //  taken: NV12, YUYV and YUV420P need no decoding; MJPEG has to be decoded by
@@ -100,8 +106,13 @@ struct CaptureAdvice{
     CaptureMode chosen;                 //  The default (width 0: the card gave no formats).
     bool slow = false;                  //  Less than 50 fps at the default: worth a look.
     bool not_a_card = false;            //  A camera.
+    bool above_60 = false;              //  More than 60 fps: more than any console sends.
+    bool above_1080p = false;           //  Larger than 1080p: more than the programs read.
     QString en;                         //  In English (the log, the report for Claude).
     QString shown;                      //  In the language of the program.
+    QStringList shown_lines;            //  The same, one sentence or two a line (the setup page).
+    //  Something to look at: slow, compressed, HDR, above 60 fps or 1080p.
+    bool worth_a_look() const;
 };
 CaptureAdvice capture_advice(const QString& description, const std::vector<CaptureMode>& modes);
 
