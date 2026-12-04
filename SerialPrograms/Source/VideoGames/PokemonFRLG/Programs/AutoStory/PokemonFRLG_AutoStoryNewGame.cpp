@@ -583,13 +583,24 @@ void delete_save(StoryRuntime& rt){
 }
 
 
+//  Where OPTION is in the start menu: before the first Pokemon (BAG, the
+//  player, SAVE, OPTION: the fourth entry, SAVE's place in the menu with
+//  POKeMON), without POKeDEX, and with it.
+enum class StoryOptionsMenu{
+    NO_POKEMON,
+    NO_DEX,
+    WITH_DEX,
+};
+
 //  The game options the story needs, in the bedroom of the new game: START,
 //  OPTION (before the first Pokemon the fourth entry, where SAVE is in the
 //  menu with POKeMON), each row read and RIGHT pressed until it shows the
 //  value, B to keep them. `defaults`: the game has its own defaults (no save
 //  before the new game: MID, ON, SHIFT; one RIGHT each), so a row that is
 //  not read is set without looking. Returns whether all three are set.
-bool set_story_options(StoryRuntime& rt, bool defaults){
+//  `menu`: which start menu (OPTION is in another place in each).
+//  `changed`: set when a row was changed (the game keeps it only once saved).
+bool set_story_options(StoryRuntime& rt, bool defaults, StoryOptionsMenu menu, bool* changed){
     ConsoleHandle& console = rt.console;
     ProControllerContext& context = rt.context;
     struct Wanted{
@@ -611,7 +622,13 @@ bool set_story_options(StoryRuntime& rt, bool defaults){
             pbf_press_button(context, BUTTON_PLUS, 200ms, 800ms);
             continue;
         }
-        if (!move_cursor_to_position(console, context, SelectionArrowPositionNoDexMenu::SAVE)){
+        const bool at_option =
+            menu == StoryOptionsMenu::WITH_DEX
+                ? move_cursor_to_position(console, context, SelectionArrowPositionStartMenu::OPTION) :
+            menu == StoryOptionsMenu::NO_DEX
+                ? move_cursor_to_position(console, context, SelectionArrowPositionNoDexMenu::OPTION)
+                : move_cursor_to_position(console, context, SelectionArrowPositionNoDexMenu::SAVE);
+        if (!at_option){
             pbf_mash_button(context, BUTTON_B, 500ms);
             continue;
         }
@@ -646,6 +663,9 @@ bool set_story_options(StoryRuntime& rt, bool defaults){
                 continue;
             }
             tap(context, DPAD_RIGHT, 400ms);
+            if (changed != nullptr){
+                *changed = true;
+            }
             now = read_value(want.item);
             if (now.empty()){
                 console.log(name + ": not read, set from the game's default with one RIGHT.", COLOR_ORANGE);
@@ -659,6 +679,9 @@ bool set_story_options(StoryRuntime& rt, bool defaults){
         for (size_t press = 0; press < count && !now.empty() && now != want.value; press++){
             tap(context, DPAD_RIGHT, 400ms);
             now = read_value(want.item);
+            if (changed != nullptr){
+                *changed = true;
+            }
         }
         if (now == want.value){
             console.log(name + ": " + now + ".");
@@ -719,12 +742,14 @@ bool story_new_game(StoryRuntime& rt, const std::string& player, const std::stri
             }
             //  The options before the first save, which keeps them. Without
             //  a save before, the game has its defaults.
-            const bool options = set_story_options(rt, !had_save);
+            const bool options = set_story_options(rt, !had_save, StoryOptionsMenu::NO_POKEMON, nullptr);
             //  The bedroom, where C0_01 starts: saved there (YES to "There
             //  is already a saved file..."). No Pokemon yet: a start menu
             //  without POKeMON.
             story_save(rt, false, false);
             rt.facing = DPAD_UP;
+            rt.options_checked = options;
+            rt.options_unsaved = false;
             return options || had_save;
         }
     }
@@ -733,6 +758,32 @@ bool story_new_game(StoryRuntime& rt, const std::string& player, const std::stri
         "story_new_game(): The new game did not get to the bedroom in three tries.",
         console
     );
+}
+
+
+bool story_check_options(StoryRuntime& rt, bool has_pokemon){
+    StoryMemoryScope memory_scope("game options");
+    const StoryOptionsMenu menu =
+        !has_pokemon ? StoryOptionsMenu::NO_POKEMON :
+        rt.has_dex ? StoryOptionsMenu::WITH_DEX : StoryOptionsMenu::NO_DEX;
+    rt.console.log("Checking the game options of this save (Text Speed Fast: a slow text holds up saving and talking).");
+    bool changed = false;
+    const bool all = set_story_options(rt, false, menu, &changed);
+    rt.options_checked = true;
+    if (changed){
+        //  The game keeps them in the save: until the next save, a reset
+        //  brings the old ones back.
+        rt.options_unsaved = true;
+        rt.console.log("Game options changed: kept by the game from the next save on.", COLOR_BLUE);
+    }
+    if (!all){
+        rt.console.log(
+            "Not all game options could be read: if the text is slow, set Text Speed: Fast, Battle Scene: Off, "
+            "Battle Style: Set in the game's OPTION by hand.",
+            COLOR_ORANGE
+        );
+    }
+    return all;
 }
 
 
