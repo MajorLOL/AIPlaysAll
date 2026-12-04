@@ -42,6 +42,7 @@
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Navigation.h"
+#include "AIPlaysAll/AIPlaysAll_StoryProgress.h"
 #include "AIPlaysAll/Assistant/Assistant_Play.h"
 #include "VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudePlays.h"
 #include "PokemonFRLG_AutoStoryScript.h"
@@ -188,6 +189,44 @@ const IntegerEnumDropdownDatabase& segment_database(){
 
 std::string segment_name(const StorySegment& segment){
     return std::string(segment.id) + " (" + segment.title + ")";
+}
+
+//  What a step does, for the overlay on the stream. Many names are the
+//  route data's ("LabToViridianMart_1", "Heal at ViridianCity_PokemonCenter_1F"),
+//  not for viewers: only a name with spaces and without "_" is shown.
+std::string step_for_viewers(const StoryStep& step){
+    const std::string label = step.label == nullptr ? std::string() : std::string(step.label);
+    const bool readable = label.find(' ') != std::string::npos && label.find('_') == std::string::npos;
+    switch (step.type){
+    case StepType::WALK:
+    case StepType::WAIT:
+    case StepType::OSCILLATE:
+        return "On the way";
+    case StepType::SAVE:
+        return "Saving the game";
+    case StepType::HEAL:
+        return "Healing at the Pokemon Center";
+    case StepType::BATTLE:
+    case StepType::SCRIPTED_BATTLE:
+        return readable ? "Battle: " + label : "Battle";
+    case StepType::GRIND:
+        return "Training";
+    case StepType::CATCH:
+        return "Catching Pokemon";
+    case StepType::PUSH:
+        return "Pushing a boulder";
+    case StepType::TALK:
+    case StepType::TALK_YES:
+    case StepType::TALK_NO:
+        if (label.rfind("Pick up item", 0) == 0){
+            return "Picking up an item";
+        }
+        return readable ? label : "Talking";
+    case StepType::CUTSCENE:
+        return readable ? label : "Cutscene";
+    default:
+        return readable ? label : "";
+    }
 }
 
 }   //  namespace
@@ -955,6 +994,7 @@ void AutoStory::run_segment(
             std::string(segment.id) + " " + std::to_string(i + 1) + "/" +
             std::to_string(segment.step_count) + ": " + label
         );
+        AIPlaysAll::story_progress_step(i + 1, segment.step_count, step_for_viewers(step));
         if (step.type != StepType::WALK && step.type != StepType::WAIT){
             //  Only right after the warp is the facing the game's.
             rt.arrived_by_warp = false;
@@ -2741,6 +2781,17 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         saved_since_start = true;
         last_save_where = segment_id + ", step " + std::to_string(step);
         {
+            //  For the overlay on the stream: the part by its title.
+            std::string title = segment_id;
+            for (size_t i = 0; i < script.segment_count; i++){
+                if (segment_id == script.segments[i].id){
+                    title = script.segments[i].title;
+                    break;
+                }
+            }
+            AIPlaysAll::story_progress_saved(title + ", step " + std::to_string(step));
+        }
+        {
             std::string list;
             for (const std::string& slug : rt.caught_at_save){
                 list += (list.empty() ? "" : ",") + slug;
@@ -3252,6 +3303,31 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             return stream->shiny_alarm(what, context);
         };
     }
+    //  Where the program is, for the overlay on the stream
+    //  (AIPlaysAll_StoryProgress.h): the part, the step, the last save and
+    //  the badges. Without the chat the overlay is served for that alone.
+    //  The badges in the order of the story: the parts that win one.
+    std::vector<std::string> badge_names;
+    std::vector<size_t> badge_segments;
+    for (size_t i = 0; i < script.segment_count; i++){
+        const std::string badge = AIPlaysAll::badge_of_title(script.segments[i].title);
+        if (!badge.empty() && std::find(badge_names.begin(), badge_names.end(), badge) == badge_names.end()){
+            badge_names.push_back(badge);
+            badge_segments.push_back(i);
+        }
+    }
+    AIPlaysAll::StoryProgressScope progress_scope(
+        std::string(GAME_VERSION == GameVersion::LEAFGREEN ? "Pokemon LeafGreen" : "Pokemon FireRed") + ": AutoStory",
+        badge_names
+    );
+    std::unique_ptr<AIPlaysAll::Twitch::OverlayServer> progress_server;
+    if (!twitch){
+        const uint16_t port = AIPlaysAll::Twitch::global_twitch_settings().OVERLAY_PORT;
+        progress_server = std::make_unique<AIPlaysAll::Twitch::OverlayServer>(
+            env.logger(), port == 0 ? AIPlaysAll::Twitch::OVERLAY_PORT_DEFAULT : port,
+            nullptr, nullptr
+        );
+    }
     size_t current_segment = first;
     size_t current_step = first_step;
     uint16_t failures = 0;
@@ -3349,6 +3425,17 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         if (twitch){
             //  For the mystery box: the detours of this part of the story.
             twitch->set_story_part(segment.id);
+        }
+        {
+            //  The badges of the parts before this one.
+            size_t badges_had = 0;
+            while (badges_had < badge_segments.size() && badge_segments[badges_had] < current_segment){
+                badges_had++;
+            }
+            AIPlaysAll::story_progress_part(
+                segment.chapter, segment.id, segment.title,
+                current_segment + 1, script.segment_count, badges_had
+            );
         }
         if (current_step == 0){
             send_program_status_notification(
@@ -3938,6 +4025,10 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 "Segment " + segment_name(segment) + " failed. Soft resetting to the last save and "
                 "continuing from " + script.segments[resume_segment].id + " step " + std::to_string(resume_step + 1) + ".",
                 COLOR_RED
+            );
+            AIPlaysAll::story_progress_note(
+                "Something went wrong: back to the last save" +
+                (failures > 0 ? " (retry " + std::to_string(failures) + " of " + std::to_string((uint16_t)RETRIES) + ")" : std::string())
             );
             reset_to_save();
             current_segment = resume_segment;

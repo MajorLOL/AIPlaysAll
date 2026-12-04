@@ -14,7 +14,7 @@ A short overview is in [FEATURES.md](FEATURES.md). AIPlaysAll's own channel is [
 - **A tab Steps** in both panels: numbered cards with what to do to connect, green with a check mark when AIPlaysAll sees a step is done, the next step in the accent colour, red with the reason when a step went wrong. A panel opens on Steps until its required steps are done, and on Settings after that.
 - **A tab Debug** in both panels: what went wrong with the connection, newest last, each line with what to do about it, and a **Test the connection** button. **Copy** puts the list on the clipboard, to paste in an issue or to Claude.
 - **Prepare everything**: the whole scene in OBS in one click (the game, the overlay and, if you want, the chat).
-- **The overlay**: a page for a Browser source of OBS with the chat's vote and the detour with its timer.
+- **The overlay**: a page for a Browser source of OBS with the chat's vote and the detour with its timer, and where AutoStory is (chapter, part, step, last save, badges).
 - **The phone in OBS**: the picture of a phone on the Raspberry Pi as a source of its own, without a capture card.
 
 AIPlaysAll talks to OBS through OBS's own WebSocket server; OBS does the streaming itself. Nothing of OBS or Twitch is built into AIPlaysAll.
@@ -40,6 +40,8 @@ The tab **Steps** of each panel walks you through the same, and checks each step
 2. **Twitch logo.** Fill in *Your Twitch channel*. Without a token the chat is only read; to answer in the chat (for example `!help`), save a token of the account that answers (**How to get a Twitch token**, scopes `chat:read` and `chat:edit`). A separate bot account must be a moderator of your channel (`/mod <name>`). **Test the connection** on the tab Debug checks the token (whose it is, its scopes, how long it is valid), joins the chat without saying anything in it, and tells the chat's modes (followers-only and such) and whether the answering account is the streamer or a moderator. AIPlaysAll checks the token again at the start and every hour, and warns when it expires within a day.
    **Start the chat test** on the same tab reads your real chat for 10 minutes, the way a program does (`!help`, `!detour`, votes, the overlay, coins), without a console: a winning detour only runs its clock (at most 1 minute) and nothing is pressed. Use it before the first real stream.
 3. **The overlay.** In the OBS panel, **Add the overlay to OBS** puts a Browser source "AIPlaysAll overlay" in the scene that is shown (600 x 300, transparent). **Copy the address** gives its address (`http://127.0.0.1:8765/overlay`) for a source by hand, and **Show a sample for 2 minutes** shows it without a stream. Other pages on the same port: `/hall` (the hall of fame of the detours) and `/info` (how it works, for viewers).
+
+   **Where AutoStory is** (experimental, not tried in OBS yet): while FRLG AutoStory runs, the top of the overlay's card shows the chapter, the part of the story (with its number), the step and what it does ("Battle", "On the way", "Saving the game"), the last save and how long ago it was, the badges (8 dots, gold when had, counted from the story, not read from the game) and a line when the program goes back to the last save after a failure. It works without the Twitch chat too: AutoStory then serves the same address with only that part. While the chat votes or plays a detour, only the chapter, part and badges are shown, so the card stays in its 300 pixels. `/progress` shows only this part (for a source of its own), `/progress.txt` the same as lines (for a Text source), `/progress.json` as data.
 4. **The scene.** See [Prepare everything](#prepare-everything) below: one click makes the scene with the game, the overlay and the chat.
 5. **The game.** Turn on *Let the chat deviate (experimental)* in the Twitch panel, tab Settings. A program with an auto play (for now the AutoStory of FireRed and LeafGreen) then reads the chat while it runs; the program's own page has no Twitch option any more.
 
@@ -116,13 +118,21 @@ A text for the panel under the stream (Twitch: *Edit panels*), to copy:
 
 ## Without OBS (experimental)
 
-OBS is heavy on a small computer. AIPlaysAll can send the capture card and its sound to Twitch itself, with the FFmpeg that Qt already brings along (no download, no OBS):
+OBS is heavy on a small computer. AIPlaysAll can send the game and its sound to Twitch itself, with the FFmpeg that Qt already brings along (no download, no OBS), and draws the overlay and the chat column on the picture as **Prepare everything** would in OBS:
 
 1. On Twitch: *Creator Dashboard > Settings > Stream*, copy the **Primary Stream key**.
 2. In AIPlaysAll: the **Twitch** logo, tab **Settings**, part **Stream without OBS**: paste the key, **Save** (it is encrypted for your Windows account, like the token) and **Test** (it connects to Twitch for a moment, without a picture).
 3. Pick the quality (720p 30 fps is the default and lightest) and turn on **Start stream without OBS**. Now **Start stream** in the top bar streams without OBS; the same part of the panel has its own Start/Stop and shows how it goes (frames and kilobits a second, the encoder, picture and sound).
 
-The picture is made H.264 on the graphics chip (Intel QuickSync, also NVIDIA or AMD) through Windows Media Foundation, else on the processor; the sound is the card's audio input. A lost connection is tried again every 5 seconds. **Not in it yet:** the overlay of the chat (vote, detour, timer), the chat column and the phone; for those, use OBS for now. Not tried with Twitch and a real card yet: the program's own test only encodes two seconds to a file.
+The picture is made H.264 on the graphics chip (Intel QuickSync, also NVIDIA or AMD) through Windows Media Foundation, else on the processor; the sound is the card's audio input. A lost connection is tried again every 5 seconds.
+
+What is on the picture (options in the same part of the panel):
+
+- **The game on the stream:** *Automatic* takes the capture card while it gives pictures and the phone (the Raspberry Pi of the setup) when it does not; or always one of them. The phone's picture and sound come from the agent on the Pi, the same pipeline its program uses; after 30 seconds of the card again the phone is closed.
+- **Overlay of the chat's game:** the vote, the detour and its timer, Claude's thought, the bets and the shiny alarm, drawn like the page /overlay, while a program reads the chat. No program: no overlay.
+- **Chat column:** the chat of the channel (tab Settings) on the right, the game next to it and the overlay under the game, as in OBS. AIPlaysAll reads the chat without an account; a message a moderator deletes, and the messages of a viewer who gets a timeout or ban, leave the column too.
+
+The game itself stays YUV (NV12) all the way: only the parts of the overlay and the chat are drawn and laid on it. Not tried with Twitch, a real card or a phone yet: the program's own test encodes two seconds of a made-up picture with the overlay and the chat column to a file.
 
 ## Discord
 
@@ -152,4 +162,4 @@ Still stuck? **Copy** on the tab Debug, and paste it in an [issue](https://githu
 
 ## Where it is in the code
 
-`SerialPrograms/Source/AIPlaysAll/`: `AIPlaysAll_Obs.h/.cpp` (the connection to OBS, the panel OBS, the connection tests), `AIPlaysAll_TwitchStream.h/.cpp` (the settings, the panel Twitch, the debug list), `AIPlaysAll_Twitch.h/.cpp` (chat rules, voting, coins), `AIPlaysAll_TwitchOverlay.h/.cpp` (the overlay pages) `AIPlaysAll_PhoneFeed.h/.cpp` (the phone in OBS) and `AIPlaysAll_DirectStream.h/.cpp` (the stream without OBS). Settings are saved in the settings folder as `AIPlaysAll-OBS.json` and `AIPlaysAll-Twitch.json`; the OBS password and the Twitch token in files of their own, encrypted.
+`SerialPrograms/Source/AIPlaysAll/`: `AIPlaysAll_Obs.h/.cpp` (the connection to OBS, the panel OBS, the connection tests), `AIPlaysAll_TwitchStream.h/.cpp` (the settings, the panel Twitch, the debug list), `AIPlaysAll_Twitch.h/.cpp` (chat rules, voting, coins), `AIPlaysAll_TwitchOverlay.h/.cpp` (the overlay pages) `AIPlaysAll_PhoneFeed.h/.cpp` (the phone in OBS) and `AIPlaysAll_DirectStream.h/.cpp` with `AIPlaysAll_DirectStreamScene.h/.cpp` (the stream without OBS, and its overlay and chat column). Settings are saved in the settings folder as `AIPlaysAll-OBS.json` and `AIPlaysAll-Twitch.json`; the OBS password and the Twitch token in files of their own, encrypted.

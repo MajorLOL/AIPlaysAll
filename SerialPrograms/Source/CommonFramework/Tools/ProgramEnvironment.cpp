@@ -22,7 +22,7 @@ ProgramEnvironment::ProgramEnvironment(
     StatsTracker* current_stats,
     const StatsTracker* historical_stats
 )
-    : LogWrapper(session.logger())
+    : LoggerHolder(session.logger())
     , m_program_info(program_info)
     , m_session(session)
     , m_current_stats(current_stats)

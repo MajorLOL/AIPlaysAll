@@ -19,6 +19,7 @@
 #include <set>
 #include <string>
 #include <vector>
+#include "Common/Cpp/Logging/AbstractLogger.h"
 #include "Common/Cpp/Time.h"
 #include "CommonFramework/ImageTools/ImageBoxes.h"
 #include "PokemonFRLG_AutoStoryDex.h"
@@ -432,6 +433,10 @@ double read_foe_hp(const ImageViewRGB32& frame);
 //  The ball mark in the foe's box (the species is caught already): 1 the mark,
 //  0 the box without it, -1 no box to be read.
 int read_caught_mark(const ImageViewRGB32& frame);
+//  The move name in the FIGHT menu's slot "slot" (0 top left, 1 top right,
+//  2 bottom left, 3 bottom right), as the battle loop reads it; empty if
+//  none is read. (The tester pictures pin it: GROWL read as FLAIL, #259.)
+std::string read_fight_menu_move(Logger& logger, const ImageViewRGB32& frame, size_t slot);
 
 
 }

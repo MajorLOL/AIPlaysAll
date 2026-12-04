@@ -4448,10 +4448,11 @@ QWidget* make_obs_panel(QWidget* parent){
 void add_direct_stream_section(QWidget* page, QVBoxLayout* layout){
     section(page, layout, "Stream without OBS (experimental)");
     layout->addWidget(label(page, "ppCardText",
-        "AIPlaysAll sends the capture card and its sound to Twitch itself, without OBS, which is lighter for the "
-        "computer. The stream key is on Twitch: Creator Dashboard > Settings > Stream > Primary Stream key. "
-        "With \"Start stream without OBS\" on, the button Start stream of the top bar uses it. "
-        "Not in it yet: the overlay of the chat and the chat column."
+        "AIPlaysAll sends the game and its sound to Twitch itself, with the overlay of the chat's game and the "
+        "chat as a column next to it, as \"Prepare everything\" sets up OBS: no OBS, which is lighter for the "
+        "computer. The game is the capture card, or the phone of the Raspberry Pi. The stream key is on Twitch: "
+        "Creator Dashboard > Settings > Stream > Primary Stream key. With \"Start stream without OBS\" on, the "
+        "button Start stream of the top bar uses it."
     ));
 
     SecretBox box;
@@ -4503,8 +4504,18 @@ void add_direct_stream_section(QWidget* page, QVBoxLayout* layout){
             if (!status.encoder.isEmpty()){
                 parts << tr_ui("H.264 on %1").arg(tr_ui(status.encoder));
             }
-            parts << (status.picture ? tr_ui("picture of the card") : tr_ui("no picture of the card"));
+            if (status.phone){
+                parts << (status.picture ? tr_ui("picture of the phone") : tr_ui("no picture of the phone"));
+            }else{
+                parts << (status.picture ? tr_ui("picture of the card") : tr_ui("no picture of the card"));
+            }
             parts << (status.sound ? tr_ui("with sound") : tr_ui("no sound"));
+            if (status.overlay){
+                parts << tr_ui("overlay");
+            }
+            if (status.chat){
+                parts << tr_ui("chat column");
+            }
             if (status.late > 0){
                 parts << tr_ui("%1 pictures late").arg(status.late);
             }
