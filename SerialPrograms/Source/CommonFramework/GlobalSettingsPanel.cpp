@@ -188,6 +188,22 @@ GlobalSettings::GlobalSettings()
         LockMode::UNLOCK_WHILE_RUNNING,
         false
     )
+    , WAIT_TIMES(
+        "<b>Wait times:</b><br>"
+        "How long the programs wait for what they look for, such as a menu or the YES/NO box. "
+        "Automatic: measured at the start of each program (how fast this computer gets the picture of the capture card) "
+        "and learned per game and console (a game that needs longer, such as slow text, gets more time the next waits). "
+        "Never shorter than the program's own times. The measurement and its advice are in the log and in the self-test.",
+        {
+            {WaitTimesMode::AUTO,       "auto",       "Automatic (hardware and game)"},
+            {WaitTimesMode::AS_WRITTEN, "as-written", "As written in the programs"},
+            {WaitTimesMode::X1_5,       "x1.5",       "1.5 times as long"},
+            {WaitTimesMode::X2,         "x2",         "2 times as long"},
+            {WaitTimesMode::X3,         "x3",         "3 times as long"},
+        },
+        LockMode::LOCK_WHILE_RUNNING,
+        WaitTimesMode::AUTO
+    )
     , WATCH_PAGE(
         "<b>Watch page in the browser:</b><br>"
         "A page with the picture of each console, the log and a Stop button of the programs that run. "
@@ -383,6 +399,7 @@ GlobalSettings::GlobalSettings()
     //  programs are the main window's own screen, there is no screen of their
     //  own at the start any more.)
     PA_ADD_OPTION(KEEP_SCREEN_ON);
+    PA_ADD_OPTION(WAIT_TIMES);
     PA_ADD_OPTION(WATCH_PAGE);
     PA_ADD_OPTION(WATCH_HOME_NETWORK);
     PA_ADD_OPTION(WATCH_PORT);
