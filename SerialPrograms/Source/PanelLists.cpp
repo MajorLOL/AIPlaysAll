@@ -70,9 +70,10 @@ std::vector<std::unique_ptr<PanelListDescriptor>> make_all_lists(){
     lists.emplace_back(std::make_unique<NintendoSwitch::PokemonLZA::PanelListFactory>());
     lists.emplace_back(std::make_unique<NintendoSwitch::PokemonFRLG::PanelListFactory>());
     lists.emplace_back(std::make_unique<NintendoSwitch::PokemonPokopia::PanelListFactory>());
-    if (STATIC_GLOBALS.DEVELOPER_MODE){
-        lists.emplace_back(std::make_unique<NintendoSwitch::PokemonRSE::PanelListFactory>());
-    }
+    //  AIPlaysAll: Ruby, Sapphire and Emerald for everyone (upstream shows them
+    //  in developer mode only): the Emerald AutoStory is there (Dennis chose
+    //  this on 4 December 2026). Its programs are marked experimental.
+    lists.emplace_back(std::make_unique<NintendoSwitch::PokemonRSE::PanelListFactory>());
 
     lists.emplace_back(std::make_unique<NintendoSwitch::ZeldaTotK::PanelListFactory>());
     //  AIPlaysAll: Splatoon 3, a tile of its own since it has a program of its

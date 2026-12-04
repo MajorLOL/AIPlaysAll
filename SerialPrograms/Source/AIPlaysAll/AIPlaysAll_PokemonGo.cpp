@@ -6,6 +6,7 @@
  */
 
 #include <chrono>
+#include <stdexcept>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -21,9 +22,11 @@
 #include "Common/Cpp/Options/SimpleIntegerOption.h"
 #include "Common/Cpp/Options/StaticTextOption.h"
 #include "Common/Cpp/Options/StringOption.h"
+#include "CommonFramework/Exceptions/OperationFailedException.h"
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/GlobalSettingsPanel.h"
 #include "CommonFramework/ImageTypes/ImageRGB32_Qt.h"
+#include "CommonFramework/Tools/FileDownloader.h"
 #include "ComputerPrograms/ComputerProgram.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "AIPlaysAll_Mobile.h"
@@ -31,6 +34,7 @@
 #include "AIPlaysAll_PokemonGo.h"
 #include "AIPlaysAll_PokemonGoBot.h"
 #include "AIPlaysAll_PokemonGoChapter.h"
+#include "AIPlaysAll_PokemonGoEvents.h"
 #include "AIPlaysAll_PokemonGoFlow.h"
 #include "AIPlaysAll_PokemonGoPhone.h"
 #include "AIPlaysAll_PokemonGoText.h"
@@ -378,6 +382,11 @@ public:
             480, 5, 1440
         )
         , DAILY_NOW("Begin a run right away (otherwise it waits for the daily start)", LockMode::LOCK_WHILE_RUNNING, true)
+        , EVENTS_ON(
+            "Also play during Pokémon GO events (Community Day, Spotlight Hour): a run of its own when none is going, past the time limit when one is. "
+            "The events come from the public calendar of LeekDuck.",
+            LockMode::LOCK_WHILE_RUNNING, true
+        )
         , CLOSE_WHEN_FULL("Close the game when the Pokémon storage and the bag are both full", LockMode::LOCK_WHILE_RUNNING, true)
         , BAG_CLEAN("Clean up a full bag (discards the Potions, Super and Hyper Potions; keeps 30 Max Potion, 30 Max Revive, 400 Poké Ball, 100 Great Ball and 30 of each berry)", LockMode::LOCK_WHILE_RUNNING, true)
         , HEAT_PAUSE("Pause when the phone (43 °C) or the Pi (82 °C) gets too hot, until it has cooled down", LockMode::LOCK_WHILE_RUNNING, true)
@@ -415,6 +424,7 @@ public:
                 PA_ADD_OPTION(DAILY_TIME);
                 PA_ADD_OPTION(DAILY_MAX_MIN);
                 PA_ADD_OPTION(DAILY_NOW);
+                PA_ADD_OPTION(EVENTS_ON);
                 PA_ADD_OPTION(BATTLE_DAILY);
                 PA_ADD_OPTION(BATTLE_LEAGUE);
                 PA_ADD_OPTION(BATTLE_COUNT);
@@ -943,7 +953,21 @@ private:
                 texts["battle_count"] = QString::number(start.battle_count);
             }
         }
+        //  The events of the game (only here: the bot on the Pi does not know them).  Not one of start.options, which go to the Pi.
+        switches["events"] = m_preset.daily && (bool)EVENTS_ON;
+        PokemonGo::Events::Calendar calendar(
+            [&](const QString& url){
+                try{
+                    return QByteArray::fromStdString(FileDownloader::download_file(env.logger(), url.toStdString(), std::chrono::seconds(20)));
+                }catch (const OperationFailedException& e){
+                    throw std::runtime_error(e.message());     //  (Calendar knows std::exception)
+                }
+            },
+            folder,
+            [&](const QString& line){ env.log(line.toStdString()); }
+        );
         PokemonGo::Bot::PhoneBot bot(phone, switches, texts, folder);
+        bot.set_events(&calendar);
         if (switches["heat_pause"] && !phone.reads_heat()){
             env.log(
                 "The agent on the Raspberry Pi is older than 0.2.4 and cannot tell the temperatures: AIPlaysAll plays without a pause when the phone "
@@ -958,6 +982,9 @@ private:
         if (switches["daily_cycle"]){
             add_part(("plays the daily run (from " + std::string(DAILY_TIME) + ", at most " + std::to_string(DAILY_MAX_MIN.current_value()) +
                 " min, the apps of the phone one after the other)").c_str());
+        }
+        if (switches["events"]){
+            add_part("also plays during Community Day and Spotlight Hour (the calendar of LeekDuck)");
         }
         if (switches["battle"]){
             add_part("fights GO Battle League battles first");
@@ -1161,6 +1188,7 @@ private:
     StringOption DAILY_TIME;
     SimpleIntegerOption<uint32_t> DAILY_MAX_MIN;
     BooleanCheckBoxOption DAILY_NOW;
+    BooleanCheckBoxOption EVENTS_ON;
     BooleanCheckBoxOption CLOSE_WHEN_FULL;
     BooleanCheckBoxOption BAG_CLEAN;
     BooleanCheckBoxOption HEAT_PAUSE;

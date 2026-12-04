@@ -199,10 +199,20 @@ Assistant::HttpResponse releases_answer(int status, const QByteArray& body){
 
 const char RELEASES_JSON[] =
     "[{\"tag_name\":\"v0.1.0.99\",\"draft\":true,\"prerelease\":true,\"published_at\":\"2026-11-26T08:00:00Z\"},"
-    "{\"tag_name\":\"v0.1.0.88\",\"draft\":false,\"prerelease\":true,\"published_at\":\"2026-11-25T20:13:48Z\","
+    "{\"tag_name\":\"v0.1.0.88\",\"draft\":false,\"prerelease\":false,\"published_at\":\"2026-11-25T20:13:48Z\","
     "\"html_url\":\"https://evil.example/v0.1.0.88\"},"
     "{\"tag_name\":\"v0.1.0.9\",\"draft\":false,\"prerelease\":true,\"published_at\":\"2026-10-01T08:00:00Z\"},"
     "{\"tag_name\":\"v1.2.3\",\"draft\":false,\"prerelease\":false,\"published_at\":\"2026-12-01T08:00:00Z\"}]";
+
+//  The channels: every build is a pre-release, a beta (50, 40) is a release.
+const char CHANNELS_JSON[] =
+    "[{\"tag_name\":\"v0.1.0.88\",\"draft\":false,\"prerelease\":true,\"published_at\":\"2026-11-25T20:13:48Z\","
+    "\"body\":\"## What's new\\n\\n* Eighty-eight\\n\"},"
+    "{\"tag_name\":\"v0.1.0.50\",\"draft\":false,\"prerelease\":false,\"published_at\":\"2026-11-20T08:00:00Z\","
+    "\"body\":\"## Beta\\n\\nTried by hand on 2026-11-21.\\n\\n## What's new\\n\\n* Fifty\\n\"},"
+    "{\"tag_name\":\"v0.1.0.45\",\"draft\":false,\"prerelease\":true,\"published_at\":\"2026-11-19T08:00:00Z\","
+    "\"body\":\"## What's new\\n\\n* Forty-five\\n\"},"
+    "{\"tag_name\":\"v0.1.0.40\",\"draft\":false,\"prerelease\":false,\"published_at\":\"2026-11-10T08:00:00Z\"}]";
 
 const char PROJECT_URL[] = "https://github.com/MajorLOL/AIPlaysAll/tree/main";
 
@@ -448,6 +458,21 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
             if (!fine){
                 failed++;
                 logger.log("UI test: the Wii U's symbols or touches are not read as they should be", COLOR_RED);
+            }
+            //  The bridge's STATUS, old (bridge 1) and new, and Vanilla's codes.
+            const WiiU::BridgeStatus old_status = WiiU::parse_bridge_status("STATE connected CONSOLE yes");
+            const WiiU::BridgeStatus new_status =
+                WiiU::parse_bridge_status("STATE connecting CONSOLE no REGION USA FRAMES 42 LAST_ERROR -205");
+            const bool bridge_fine =
+                old_status.state == "connected" && old_status.paired && old_status.region.empty() && old_status.frames == -1 &&
+                new_status.state == "connecting" && !new_status.paired && new_status.region == "USA" &&
+                new_status.frames == 42 && new_status.last_error == -205 &&
+                WiiU::vanilla_error_text(-205).find("5 GHz") != std::string::npos &&
+                WiiU::vanilla_error_text(-4).find("vanilla-pipe") != std::string::npos &&
+                WiiU::vanilla_error_text(-999).find("-999") != std::string::npos;
+            if (!bridge_fine){
+                failed++;
+                logger.log("UI test: the Wii U bridge's STATUS or Vanilla's error codes are not read as they should be", COLOR_RED);
             }
         }
         //  The PlayStation Vita: the bits of its buttons, its sticks, the token
@@ -2818,20 +2843,65 @@ int check_updates(Logger& logger){
     {
         LatestBuild latest;
         QString error;
-        check(newest_build(RELEASES_JSON, latest, error), "the list of releases was read");
+        check(newest_build(RELEASES_JSON, latest, error, UpdateChannel::DEV), "the list of releases was read");
         check(latest.build == V(88) && latest.date == "2026-11-25", "the newest build is 0.1.0.88, from the 25th");
-        check(newest_build("[]", latest, error) && latest.build == 0, "an empty list has no build");
-        check(newest_build("[{\"tag_name\":\"v1\"},5,\"x\",null]", latest, error) && latest.build == 0, "odd entries are passed over");
+        check(newest_build("[]", latest, error, UpdateChannel::DEV) && latest.build == 0, "an empty list has no build");
+        check(newest_build("[{\"tag_name\":\"v1\"},5,\"x\",null]", latest, error, UpdateChannel::DEV) && latest.build == 0, "odd entries are passed over");
         error.clear();
-        check(!newest_build("not json", latest, error) && !error.isEmpty(), "text that is not JSON");
+        check(!newest_build("not json", latest, error, UpdateChannel::DEV) && !error.isEmpty(), "text that is not JSON");
         error.clear();
-        check(!newest_build("{\"message\":\"Not Found\"}", latest, error) && !error.isEmpty(), "an object is not a list");
+        check(!newest_build("{\"message\":\"Not Found\"}", latest, error, UpdateChannel::DEV) && !error.isEmpty(), "an object is not a list");
+    }
+
+    //  The channels: a beta is a release that is not a pre-release; every
+    //  build counts in the dev channel.
+    {
+        LatestBuild latest;
+        QString error;
+        check(newest_build(CHANNELS_JSON, latest, error, UpdateChannel::DEV) && latest.build == V(88), "the dev channel takes every build");
+        check(
+            newest_build(CHANNELS_JSON, latest, error, UpdateChannel::BETA) && latest.build == V(50) && latest.date == "2026-11-20",
+            "the beta channel takes the newest beta"
+        );
+        const char ONLY_DEV[] = "[{\"tag_name\":\"v0.1.0.9\",\"draft\":false,\"prerelease\":true,\"published_at\":\"2026-10-01T08:00:00Z\"}]";
+        check(newest_build(ONLY_DEV, latest, error, UpdateChannel::BETA) && latest.build == 0, "no beta among pre-releases");
+        check(newest_build(RELEASES_JSON, latest, error, UpdateChannel::BETA) && latest.build == V(88), "a beta is found among pre-releases");
+        UpdateResult result = update_result(releases_answer(200, CHANNELS_JSON), location, V(40), UpdateChannel::BETA);
+        check(
+            result.state == UpdateState::NEWER_AVAILABLE && result.latest.build == V(50) && result.channel == UpdateChannel::BETA &&
+            result.page_url.endsWith("/v0.1.0.50") && result.package_url.contains("/v0.1.0.50/"),
+            "beta 40 is told that beta 50 is out, not build 88"
+        );
+        check(
+            result.news.size() == 2 && result.news[0].build == V(50) && result.news[1].build == V(45),
+            "what is new up to the beta: builds 50 and 45, not 88"
+        );
+        check(result.news.size() == 2 && result.news[0].items == QStringList{"Fifty"}, "the section Beta is not what is new");
+        result = update_result(releases_answer(200, CHANNELS_JSON), location, V(60), UpdateChannel::BETA);
+        check(result.state == UpdateState::NEWER_THAN_PUBLISHED && result.latest.build == V(50), "build 60 is newer than the newest beta");
+        result = update_result(releases_answer(200, ONLY_DEV), location, V(5), UpdateChannel::BETA);
+        check(result.state == UpdateState::NO_BUILDS && result.channel == UpdateChannel::BETA, "no beta yet: nothing to offer");
+        result = update_result(releases_answer(200, CHANNELS_JSON), location, V(40), UpdateChannel::DEV);
+        check(
+            result.state == UpdateState::NEWER_AVAILABLE && result.latest.build == V(88) && result.news.size() == 3,
+            "the dev channel: build 88, and what is new in 88, 50 and 45"
+        );
+        check(
+            channel_of_name("dev") == UpdateChannel::DEV && channel_of_name(" Dev ") == UpdateChannel::DEV &&
+            channel_of_name("beta") == UpdateChannel::BETA && channel_of_name(QString()) == UpdateChannel::BETA &&
+            channel_of_name("x") == UpdateChannel::BETA,
+            "the names of the channels: dev, or else beta"
+        );
+        check(
+            QString(channel_name(UpdateChannel::DEV)) == "dev" && QString(channel_name(UpdateChannel::BETA)) == "beta",
+            "and the name of each channel"
+        );
     }
 
     //  The verdict.
     {
         const auto verdict = [&](int status, const QByteArray& body, int current){
-            return update_result(releases_answer(status, body), location, current);
+            return update_result(releases_answer(status, body), location, current, UpdateChannel::DEV);
         };
         UpdateResult result = verdict(200, RELEASES_JSON, V(80));
         check(result.state == UpdateState::NEWER_AVAILABLE && result.latest.build == V(88), "build 80 is told that 88 is out");
@@ -2859,7 +2929,7 @@ int check_updates(Logger& logger){
         check(verdict(200, "not json", V(80)).state == UpdateState::FAILED, "an answer that cannot be read");
         Assistant::HttpResponse broken;
         broken.error = "Host not found <b>";
-        result = update_result(broken, location, V(80));
+        result = update_result(broken, location, V(80), UpdateChannel::DEV);
         const QString failed_text = update_text(result, "#123456");
         check(
             result.state == UpdateState::FAILED && failed_text.contains("Host not found") &&
@@ -2872,7 +2942,7 @@ int check_updates(Logger& logger){
     {
         ScriptedTransport transport;
         transport.answer = releases_answer(200, RELEASES_JSON);
-        UpdateCheck update(transport, PROJECT_URL, "0.1.0.80");
+        UpdateCheck update(transport, PROJECT_URL, "0.1.0.80", UpdateChannel::DEV);
         check(transport.requests.empty() && !update.running(), "nothing is asked before start");
         int done_calls = 0;
         UpdateResult got;
@@ -2917,7 +2987,7 @@ int check_updates(Logger& logger){
         transport.answer = releases_answer(200, RELEASES_JSON);
         int done_calls = 0;
         {
-            UpdateCheck update(transport, PROJECT_URL, "0.1.0.80");
+            UpdateCheck update(transport, PROJECT_URL, "0.1.0.80", UpdateChannel::DEV);
             update.start([&](const UpdateResult&){
                 done_calls++;
             });
@@ -2928,7 +2998,7 @@ int check_updates(Logger& logger){
     {
         //  A fork without an address on github.com.
         ScriptedTransport transport;
-        UpdateCheck update(transport, "https://example.com/x/y/tree/z", "0.1.0.80");
+        UpdateCheck update(transport, "https://example.com/x/y/tree/z", "0.1.0.80", UpdateChannel::DEV);
         UpdateResult got;
         int done_calls = 0;
         update.start([&](const UpdateResult& result){
@@ -2982,6 +3052,12 @@ int check_updates(Logger& logger){
             QPushButton* install = about->findChild<QPushButton*>("ppAboutInstallButton");
             check(install != nullptr && !install->isHidden(), "a newer build: the button to install it");
             check(about->findChild<QCheckBox*>("ppAboutUpdateAtStart") != nullptr, "the choice to check at the start");
+            QRadioButton* beta_choice = about->findChild<QRadioButton*>("ppAboutChannelBeta");
+            QRadioButton* dev_choice = about->findChild<QRadioButton*>("ppAboutChannelDev");
+            check(
+                beta_choice != nullptr && dev_choice != nullptr && beta_choice->isChecked() != dev_choice->isChecked(),
+                "the choice of the builds to follow, one of the two picked"
+            );
 
             //  A window closed while the check runs.
             transport.silent = true;
@@ -3097,7 +3173,7 @@ int check_updater(const QString& out, Logger& logger){
         "{\"tag_name\":\"v0.2.0.13\",\"draft\":true}]";
     const ReleaseLocation location = release_location(PROJECT_URL);
     Assistant::HttpResponse answer = releases_answer(200, releases);
-    UpdateResult result = update_result(answer, location, version_number("0.2.0.10"));
+    UpdateResult result = update_result(answer, location, version_number("0.2.0.10"), UpdateChannel::DEV);
     check(result.state == UpdateState::NEWER_AVAILABLE && result.latest.package_sha256 == A64, "the SHA-256 from GitHub's digest, in lower case");
     check(result.latest.package_size == 1234, "the size of the package");
     check(
@@ -3118,7 +3194,7 @@ int check_updater(const QString& out, Logger& logger){
 #ifdef _WIN32
     check(can_install(result), "a newer build with a SHA-256 can be installed");
 #endif
-    check(!can_install(update_result(answer, location, version_number("0.2.0.12"))), "nothing to install when it is up to date");
+    check(!can_install(update_result(answer, location, version_number("0.2.0.12"), UpdateChannel::DEV)), "nothing to install when it is up to date");
 
     //  What is the user's.
     check(

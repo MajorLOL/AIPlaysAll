@@ -1,0 +1,105 @@
+name: AIPlaysAll - Beta
+
+# Makes a published build a beta, by hand, once it was tried on a real
+# console. Every merge into main is built, tested and published as a
+# pre-release by aiplaysall-windows.yml: the dev channel, several builds a
+# day. A beta is one of those builds, marked as a release (no longer a
+# pre-release) and as the latest. Nothing is rebuilt: the zip and its SHA-256
+# stay as they are, so the build that was tried is the build that is offered.
+# The program follows the betas unless About is set to every build
+# (Source/AIPlaysAll/AIPlaysAll_Update.h), so testers get about one build a
+# week. The same workflow takes a beta back when it turns out bad.
+#
+# Run it from Actions, "Run workflow": the build (empty: the newest published
+# build), a line on what was tried, and whether the build becomes a beta or
+# stops being one.
+
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: 'The build (0.2.0.155); empty: the newest published build'
+        type: string
+        default: ''
+      tried:
+        description: 'What was tried by hand (the console, the capture card, the program, how far it got)'
+        type: string
+        default: ''
+      beta:
+        description: 'On: the build becomes a beta. Off: it goes back to a dev build'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  beta:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Mark the build
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BUILD: ${{ inputs.build }}
+          TRIED: ${{ inputs.tried }}
+          BETA: ${{ inputs.beta }}
+        run: |
+          set -euo pipefail
+          BUILD="${BUILD// /}"
+          BUILD="${BUILD#v}"
+          if [ -z "$BUILD" ]; then
+            #  The newest published build: the releases come newest first,
+            #  and the builds of main are made one after the other.
+            BUILD=$(gh api "repos/$REPO/releases?per_page=100" --jq '[.[] | select(.draft | not) | .tag_name | select(test("^v[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+$")) | ltrimstr("v")] | first // empty')
+            if [ -z "$BUILD" ]; then
+              echo "::error::No published build was found."
+              exit 1
+            fi
+          fi
+          if ! [[ "$BUILD" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$BUILD' is not the number of a build (0.2.0.155)."
+            exit 1
+          fi
+          TAG="v$BUILD"
+          if ! gh api "repos/$REPO/releases/tags/$TAG" > release.json 2> /dev/null; then
+            echo "::error::There is no release $TAG."
+            exit 1
+          fi
+          DRAFT=$(jq -r '.draft' release.json)
+          PRE=$(jq -r '.prerelease' release.json)
+          HAS_ZIP=$(jq -r '[.assets[].name] | index("AIPlaysAll-Windows.zip") != null' release.json)
+          if [ "$DRAFT" = "true" ] || [ "$HAS_ZIP" != "true" ]; then
+            echo "::error::$TAG is a draft or has no AIPlaysAll-Windows.zip: it is not a build to offer."
+            exit 1
+          fi
+          #  The text without its section "Beta", so that there is one at most.
+          #  The program reads the section "What's new" of the text
+          #  (Source/AIPlaysAll/AIPlaysAll_Update.cpp); "Beta" goes before it.
+          jq -r '.body // ""' release.json | awk 'BEGIN{skip=0} /^## /{skip=($0=="## Beta")} !skip{print}' > rest.md
+          if [ "$BETA" = "true" ]; then
+            if [ "$PRE" != "true" ]; then
+              echo "$TAG was a beta already; its text is written again."
+            fi
+            {
+              echo "## Beta"
+              echo
+              if [ -n "$TRIED" ]; then
+                echo "Tried by hand on $(date -u +%Y-%m-%d): $TRIED"
+              else
+                echo "Tried by hand on $(date -u +%Y-%m-%d)."
+              fi
+              echo
+              cat rest.md
+            } > notes.md
+            gh release edit "$TAG" --repo "$REPO" --prerelease=false --latest \
+              --title "AIPlaysAll - V $BUILD (beta)" --notes-file notes.md
+            echo "$TAG is a beta now: the program offers it to everyone who follows the betas."
+          else
+            gh release edit "$TAG" --repo "$REPO" --prerelease \
+              --title "AIPlaysAll - V $BUILD" --notes-file rest.md
+            echo "$TAG is a dev build again: only those who follow every build see it."
+          fi

@@ -334,18 +334,48 @@ void Server::on_check(){
             return;
         }
         if (!m_server.listen(QHostAddress(QHostAddress::LocalHost), CARD_PORT)){
-            if (!m_said_busy){
-                m_said_busy = true;
+            //  In use: ask who holds it. Another AIPlaysAll that answers had
+            //  the card open a moment ago and lets the port go by itself; one
+            //  that does not answer hangs (or it is not AIPlaysAll): an error,
+            //  with what to do. Asked again every 30 s, said when it changes.
+            const bool in_use = m_server.serverError() == QAbstractSocket::AddressInUseError;
+            if (m_said_busy && (!in_use || now - m_busy_asked_ms < 30000)){
+                return;
+            }
+            const PhoneFeed::Holder holder = in_use ? PhoneFeed::ask_holder(CARD_PORT) : PhoneFeed::Holder::OTHER;
+            if (holder == PhoneFeed::Holder::CHECKING){
+                return;
+            }
+            m_busy_asked_ms = now_ms();
+            const bool changed = !m_said_busy || m_busy_holder != (int)holder;
+            m_said_busy = true;
+            m_busy_holder = (int)holder;
+            if (!changed){
+                return;
+            }
+            if (!in_use){
                 global_logger_tagged().log(
                     "Card for OBS: port " + std::to_string(CARD_PORT) + " cannot be used (" +
-                    m_server.errorString().toStdString() + "); most likely another AIPlaysAll window "
-                    "had the card open a moment ago. Trying again every second.",
+                    m_server.errorString().toStdString() + "). Trying again every second.",
+                    COLOR_RED
+                );
+            }else if (holder == PhoneFeed::Holder::AIPLAYSALL){
+                global_logger_tagged().log(
+                    "Card for OBS: port " + std::to_string(CARD_PORT) + " is held by another AIPlaysAll window "
+                    "that answers; it had the card open a moment ago and lets the port go " +
+                    std::to_string(RELEASE_MS / 1000) + " s after its card is closed. Trying again every second.",
                     COLOR_ORANGE
+                );
+            }else{
+                global_logger_tagged().log(
+                    "Card for OBS: " + PhoneFeed::holder_advice(CARD_PORT, holder, false).toStdString(),
+                    COLOR_RED
                 );
             }
             return;
         }
         m_said_busy = false;
+        m_busy_holder = -1;
         global_logger_tagged().log(
             "Card for OBS: the picture of the capture card is at " + page_url().toStdString() + ".",
             COLOR_BLUE

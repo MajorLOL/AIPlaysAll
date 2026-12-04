@@ -408,6 +408,20 @@ QString PhoneBot::local_text(double moment){
     return QDateTime::fromSecsSinceEpoch((qint64)std::floor(moment), QTimeZone::systemTimeZone()).toString("yyyy-MM-dd HH:mm");
 }
 
+std::vector<Events::Window> PhoneBot::event_windows(double now){
+    if (m_events == nullptr || !setting("events", false)){
+        return {};
+    }
+    return m_events->windows(now);
+}
+
+QStringList PhoneBot::event_notes(double now){
+    if (m_events == nullptr || !setting("events", false)){
+        return {};
+    }
+    return Events::today_notes(m_events->windows(now), now, m_events->zone());
+}
+
 
 double PhoneBot::throw_ball(std::optional<bool>& hit){
     const double t = Throw::throw_ball(*this, m_memory);

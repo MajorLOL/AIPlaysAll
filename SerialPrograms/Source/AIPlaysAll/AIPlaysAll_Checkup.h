@@ -113,6 +113,11 @@ struct CheckupInputs{
     //  The serial ports: "COM3 (USB VID 303A PID 1001, Espressif)".
     QStringList ports;
     QStringList port_hints;     //  For each port: "esp32", "pico", "usb-serial", "ftdi" or "".
+    //  The last time a board restarted from too little power in the last day
+    //  ("14:02", see AIPlaysAll_Brownout.h), or empty; and whether no board
+    //  connected after it.
+    QString brownout_time;
+    bool brownout_not_connected_since = false;
     //  The network is asked (the API key, the updates). Off: those checks are skipped.
     bool network = true;
     //  The check for updates (off at the start: the program asks then already).

@@ -44,7 +44,9 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <sys/uio.h>
+#include <sys/time.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <arpa/inet.h>
 #include <unistd.h>
 
@@ -52,6 +54,9 @@
 
 #define MAX_CLIENTS 8
 #define LINE_MAX_LEN 256
+// In the HELLO line. 2: STATUS says "connecting" until the first picture,
+// and gives REGION, FRAMES and LAST_ERROR after STATE and CONSOLE.
+#define BRIDGE_VERSION 2
 
 enum BridgeState { STATE_IDLE, STATE_SYNCING, STATE_CONNECTED };
 
@@ -87,6 +92,14 @@ static int jpeg_quality = 5;  // ffmpeg -q:v, 2 (best) to 31
 static int state = STATE_IDLE;
 static int got_first_frame = 0;
 static int verbose = 0;
+static int region_id = VANILLA_REGION_EUROPE;
+static int last_error = 0;           // the last EVENT ERROR code (0: none yet)
+static unsigned long frames_since_connect = 0;  // video frames from the Wii U
+static unsigned long jpegs_sent = 0;            // JPEG pictures sent to viewers
+static double connect_started = 0;   // when CONNECT was sent (seconds)
+// For the log line every 30 seconds while connected.
+static unsigned long stats_frames = 0, stats_jpegs = 0;
+static double stats_since = 0;
 static char console_path[512];
 static volatile sig_atomic_t quit_requested = 0;
 // --test-h264: plays a file of raw H.264 as if it came from the Wii U, to try
@@ -131,6 +144,37 @@ static int lookup(const name_map_t *map, const char *name)
     return -1;
 }
 
+static const char *name_of(const name_map_t *map, int id)
+{
+    for (int i = 0; map[i].name; i++) {
+        if (map[i].id == id) return map[i].name;
+    }
+    return "?";
+}
+
+static double now_seconds(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return t.tv_sec + t.tv_nsec / 1e9;
+}
+
+// One line of the bridge's own log (stderr), with the time of day in front,
+// so that it can be laid next to AIPlaysAll's log.
+static void log_line(const char *fmt, ...)
+{
+    struct timeval tv;
+    gettimeofday(&tv, NULL);
+    struct tm tm;
+    localtime_r(&tv.tv_sec, &tm);
+    fprintf(stderr, "%02d:%02d:%02d.%03d ", tm.tm_hour, tm.tm_min, tm.tm_sec, (int) (tv.tv_usec / 1000));
+    va_list va;
+    va_start(va, fmt);
+    vfprintf(stderr, fmt, va);
+    va_end(va);
+    fputc('\n', stderr);
+}
+
 // ---------------------------------------------------------------------------
 // Output to command clients
 
@@ -157,7 +201,7 @@ static void broadcast(const char *fmt, ...)
     va_start(va, fmt);
     vsnprintf(line, sizeof(line), fmt, va);
     va_end(va);
-    fprintf(stderr, "%s\n", line);
+    log_line("%s", line);
     for (int i = 0; i < MAX_CLIENTS; i++) {
         if (cmd_clients[i].fd >= 0) send_line(cmd_clients[i].fd, "%s", line);
     }
@@ -250,11 +294,12 @@ static void stop_vanilla(void)
 // ---------------------------------------------------------------------------
 // Commands
 
+// "connecting": CONNECT was sent, but no picture came from the Wii U yet.
 static const char *state_name(void)
 {
     switch (state) {
     case STATE_SYNCING: return "syncing";
-    case STATE_CONNECTED: return "connected";
+    case STATE_CONNECTED: return got_first_frame ? "connected" : "connecting";
     default: return "idle";
     }
 }
@@ -317,7 +362,10 @@ static void handle_command(int fd, char *line)
     if (!strcasecmp(cmd, "PING")) {
         send_line(fd, "OK PONG");
     } else if (!strcasecmp(cmd, "STATUS")) {
-        send_line(fd, "OK STATE %s CONSOLE %s", state_name(), has_console() ? "yes" : "no");
+        // STATE and CONSOLE first (older AIPlaysAll reads only those); the
+        // rest is for the log.
+        send_line(fd, "OK STATE %s CONSOLE %s REGION %s FRAMES %lu LAST_ERROR %d",
+            state_name(), has_console() ? "yes" : "no", name_of(REGIONS, region_id), frames_since_connect, last_error);
     } else if (!strcasecmp(cmd, "BTN") && argc == 3) {
         int id = lookup(BUTTONS, argv[1]);
         if (id < 0) { send_line(fd, "ERR unknown button %s", argv[1]); return; }
@@ -349,20 +397,29 @@ static void handle_command(int fd, char *line)
         uint16_t code;
         if (!parse_sync_code(argv[1], &code)) { send_line(fd, "ERR sync code is 4 of S,H,D,C (spade, heart, diamond, club)"); return; }
         stop_vanilla();
+        log_line("SYNC %s (code %u, region %s)", argv[1], (unsigned) code, name_of(REGIONS, region_id));
         int r = vanilla_sync(code, VANILLA_ADDRESS_LOCAL);
-        if (r != VANILLA_SUCCESS) { send_line(fd, "ERR sync failed to start (%d)", r); return; }
+        if (r != VANILLA_SUCCESS) { log_line("sync failed to start (%d)", r); send_line(fd, "ERR sync failed to start (%d)", r); return; }
         state = STATE_SYNCING;
         send_line(fd, "OK SYNCING");
     } else if (!strcasecmp(cmd, "CONNECT")) {
         vanilla_connection_t c;
         if (!load_console(&c)) { send_line(fd, "ERR no console saved, SYNC first"); return; }
         stop_vanilla();
+        log_line("CONNECT to the saved console %02x:%02x:%02x:%02x:%02x:%02x (region %s)",
+            c.bssid.bssid[0], c.bssid.bssid[1], c.bssid.bssid[2], c.bssid.bssid[3], c.bssid.bssid[4], c.bssid.bssid[5],
+            name_of(REGIONS, region_id));
         int r = vanilla_start(VANILLA_ADDRESS_LOCAL, c.bssid, c.psk);
-        if (r != VANILLA_SUCCESS) { send_line(fd, "ERR connect failed to start (%d)", r); return; }
+        if (r != VANILLA_SUCCESS) { log_line("connect failed to start (%d)", r); send_line(fd, "ERR connect failed to start (%d)", r); return; }
         state = STATE_CONNECTED;
         got_first_frame = 0;
+        frames_since_connect = 0;
+        connect_started = now_seconds();
+        stats_since = connect_started;
+        stats_frames = stats_jpegs = 0;
         send_line(fd, "OK CONNECTING");
     } else if (!strcasecmp(cmd, "DISCONNECT")) {
+        log_line("DISCONNECT");
         stop_vanilla();
         send_line(fd, "OK");
     } else {
@@ -404,7 +461,7 @@ static void send_video(const uint8_t *data, size_t size)
         }
         if (off < size) {
             // Too slow (or gone). A half-sent frame breaks the stream, so drop it.
-            fprintf(stderr, "video client too slow or closed, dropping it\n");
+            log_line("video client too slow or closed, dropping it");
             close_video_client(i);
         }
     }
@@ -482,7 +539,7 @@ static int start_decoder(void)
     decoder_need_key = 1;
     jpeg_len = 0;
     vanilla_request_idr();
-    fprintf(stderr, "started ffmpeg for the JPEG pictures\n");
+    log_line("started ffmpeg for the JPEG pictures");
     return 1;
 }
 
@@ -516,7 +573,7 @@ static void feed_decoder(const uint8_t *data, size_t size, int key)
             decoder_need_key = 1;
             vanilla_request_idr();
         } else {
-            fprintf(stderr, "ffmpeg stopped taking the video (is ffmpeg installed?)\n");
+            log_line("ffmpeg stopped taking the video (is ffmpeg installed?)");
             stop_decoder();
         }
     }
@@ -540,9 +597,10 @@ static void send_jpeg(const uint8_t *data, size_t size)
         msg.msg_iov = parts;
         msg.msg_iovlen = 3;
         ssize_t n = sendmsg(hc->fd, &msg, MSG_NOSIGNAL | MSG_DONTWAIT);
+        if (n == (ssize_t) total) jpegs_sent++;
         if (n != (ssize_t) total) {
             // A picture cut in two breaks the stream: let the client connect again.
-            fprintf(stderr, "picture client too slow or closed, dropping it\n");
+            log_line("picture client too slow or closed, dropping it");
             close_http_client(i);
         }
     }
@@ -568,7 +626,7 @@ static void read_decoder(void)
         }
         ssize_t n = read(decoder_out, jpeg_buf + jpeg_len, jpeg_cap - jpeg_len);
         if (n == 0) {
-            fprintf(stderr, "ffmpeg ended\n");
+            log_line("ffmpeg ended");
             stop_decoder();
             return;
         }
@@ -635,12 +693,14 @@ static void handle_http_request(int i)
                 }
             }
             if (!ok) {
+                log_line("a picture client sent no or a wrong token");
                 http_reply(hc->fd, "401 Unauthorized", "{\"error\": \"the token is missing or wrong\"}");
                 close_http_client(i);
                 return;
             }
         }
         if (state != STATE_CONNECTED) {
+            log_line("a picture client asked for pictures, but the Wii U is not connected (503)");
             http_reply(hc->fd, "503 Service Unavailable",
                 "{\"error\": \"the Wii U is not connected to the bridge (run Connect the GamePad first)\"}");
             close_http_client(i);
@@ -658,8 +718,9 @@ static void handle_http_request(int i)
             return;
         }
         hc->streaming = 1;
+        log_line("a picture client gets pictures (%d fps)", jpeg_fps);
         if (decoder_pid < 0 && !start_decoder()) {
-            fprintf(stderr, "could not start ffmpeg\n");
+            log_line("could not start ffmpeg");
             close_http_client(i);
         }
     } else {
@@ -722,6 +783,7 @@ static void play_test_h264(void)
     // About 1.5 MB/s, more than the GamePad sends; ffmpeg keeps up or skips.
     static uint8_t chunk[4096];
     state = STATE_CONNECTED;
+    got_first_frame = 1;
     size_t n = fread(chunk, 1, sizeof(chunk), test_h264);
     if (n == 0) {
         rewind(test_h264);
@@ -740,8 +802,10 @@ static void handle_vanilla_events(void)
     while (state != STATE_IDLE && vanilla_poll_event(&ev)) {
         switch (ev.type) {
         case VANILLA_EVENT_VIDEO:
+            frames_since_connect++;
             if (!got_first_frame) {
                 got_first_frame = 1;
+                log_line("first picture from the Wii U, %.1f s after CONNECT", now_seconds() - connect_started);
                 broadcast("EVENT CONNECTED");
             }
             send_video(ev.data, ev.size);
@@ -758,8 +822,14 @@ static void handle_vanilla_events(void)
         }
         case VANILLA_EVENT_ERROR: {
             int err = ev.data ? *(int *) ev.data : 0;
+            int was = state;
+            unsigned long frames = frames_since_connect;
             vanilla_free_event(&ev);
             stop_vanilla();
+            last_error = err;
+            if (was == STATE_CONNECTED) {
+                log_line("the link to the Wii U ended after %lu frames (%.1f s after CONNECT)", frames, now_seconds() - connect_started);
+            }
             broadcast("EVENT ERROR %d", err);
             continue;
         }
@@ -798,8 +868,13 @@ static int listen_on(const char *bind_addr, int port)
 
 static void accept_cmd_client(int lfd)
 {
-    int fd = accept(lfd, NULL, NULL);
+    struct sockaddr_in from = {0};
+    socklen_t from_len = sizeof(from);
+    int fd = accept(lfd, (struct sockaddr *) &from, &from_len);
     if (fd < 0) return;
+    char from_ip[INET_ADDRSTRLEN] = "?";
+    inet_ntop(AF_INET, &from.sin_addr, from_ip, sizeof(from_ip));
+    log_line("command client from %s (state %s)", from_ip, state_name());
     int one = 1;
     setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
     for (int i = 0; i < MAX_CLIENTS; i++) {
@@ -808,7 +883,8 @@ static void accept_cmd_client(int lfd)
             cmd_clients[i].len = 0;
             cmd_clients[i].authed = !token[0];
             // "auth": send "AUTH <token>" first.
-            send_line(fd, token[0] ? "HELLO aiplaysall-wiiu-bridge 1 auth" : "HELLO aiplaysall-wiiu-bridge 1");
+            if (token[0]) send_line(fd, "HELLO aiplaysall-wiiu-bridge %d auth", BRIDGE_VERSION);
+            else send_line(fd, "HELLO aiplaysall-wiiu-bridge %d", BRIDGE_VERSION);
             return;
         }
     }
@@ -880,6 +956,7 @@ static void read_cmd_client(int i)
             c->len = 0;
             if (!c->authed) {
                 if (!auth_line_ok(c->buf)) {
+                    log_line("a command client sent no or a wrong token: closed");
                     send_line(c->fd, "ERR the token is missing or wrong: send AUTH <token> first");
                     close(c->fd);
                     c->fd = -1;
@@ -932,7 +1009,6 @@ int main(int argc, char **argv)
     const char *token_file = NULL;
     int no_token = 0;
     int cmd_port = 51200, video_port = 51201, http_port = 51202;
-    int region = VANILLA_REGION_EUROPE;
 
     const char *home = getenv("HOME");
     snprintf(console_path, sizeof(console_path), "%s/.config/aiplaysall-wiiu/console.bin", home ? home : ".");
@@ -957,8 +1033,8 @@ int main(int argc, char **argv)
             i++;
         }
         else if (!strcmp(a, "--region") && next) {
-            region = lookup(REGIONS, next);
-            if (region < 0) { usage(argv[0]); return 1; }
+            region_id = lookup(REGIONS, next);
+            if (region_id < 0) { usage(argv[0]); return 1; }
             i++;
         }
         else if (!strcmp(a, "--console") && next) { snprintf(console_path, sizeof(console_path), "%s", next); i++; }
@@ -1003,7 +1079,7 @@ int main(int argc, char **argv)
     signal(SIGPIPE, SIG_IGN);
 
     vanilla_install_logger(vanilla_logger);
-    vanilla_set_region(region);
+    vanilla_set_region(region_id);
     vanilla_set_battery_status(VANILLA_BATTERY_STATUS_FULL);
 
     int cmd_lfd = listen_on(bind_addr, cmd_port);
@@ -1011,8 +1087,9 @@ int main(int argc, char **argv)
     int http_lfd = listen_on(bind_addr, http_port);
     if (cmd_lfd < 0 || vid_lfd < 0 || http_lfd < 0) return 1;
 
-    fprintf(stderr, "aiplaysall-wiiu-bridge: commands on %s:%d, H.264 on %d, JPEG over HTTP on %d, console file %s\n",
-        bind_addr, cmd_port, video_port, http_port, console_path);
+    log_line("aiplaysall-wiiu-bridge %d: commands on %s:%d, H.264 on %d, JPEG over HTTP on %d, region %s, console file %s (%s)",
+        BRIDGE_VERSION, bind_addr, cmd_port, video_port, http_port, name_of(REGIONS, region_id), console_path,
+        has_console() ? "paired" : "not paired yet");
 
     while (!quit_requested) {
         // idx: -1 command listener, -2 H.264 listener, -3 HTTP listener,
@@ -1062,6 +1139,20 @@ int main(int argc, char **argv)
             play_test_h264();
         } else {
             handle_vanilla_events();
+        }
+
+        // Every 30 seconds while connected: how many pictures came and went,
+        // so that a log shows when the Wi-Fi link gets slow.
+        if (state == STATE_CONNECTED && !test_h264) {
+            double t = now_seconds();
+            if (t - stats_since >= 30) {
+                log_line("last %.0f s: %lu frames from the Wii U (%.1f a second), %lu JPEG pictures sent, ffmpeg %s",
+                    t - stats_since, frames_since_connect - stats_frames, (frames_since_connect - stats_frames) / (t - stats_since),
+                    jpegs_sent - stats_jpegs, decoder_pid >= 0 ? "running" : "off");
+                stats_since = t;
+                stats_frames = frames_since_connect;
+                stats_jpegs = jpegs_sent;
+            }
         }
     }
 

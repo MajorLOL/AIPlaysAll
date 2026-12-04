@@ -119,6 +119,12 @@ struct Played{
     }
 };
 
+//  An event of Pokémon GO keeps a run that is going busy until it is over (only in this port: a file of gamebot.py has no "event_end").
+bool event_holds(Host& host, const QJsonObject& daily){
+    const QJsonValue end = daily.value("event_end");
+    return end.isDouble() && !truthy(daily.value("event_run")) && host.wall() < end.toDouble();
+}
+
 }
 
 
@@ -276,8 +282,12 @@ namespace{
 
 //  What run_one_game() does while the watchdog is on: the game is started again, the battles, the teams, the steps.  Says whether the run carries on
 //  (false: it was switched off).
-bool play_game(Host& host, State& state, const QString& package, QJsonObject& daily, Played& played, double& last, const std::function<void()>& save){
+//  `turn_end`: in a run of an event, when the turn of this app is over (the apps share the time of the event).
+bool play_game(Host& host, State& state, const QString& package, QJsonObject& daily, Played& played, double& last, const std::function<void()>& save,
+    std::optional<double> turn_end
+){
     host.restart_game();
+    const bool event_run = turn_end.has_value();
 
     const Beat beat = [&]{                              //  book the time so far; also tells the watchdog that the bot lives
         const double mono = host.monotonic();
@@ -288,7 +298,7 @@ bool play_game(Host& host, State& state, const QString& package, QJsonObject& da
         return state.done || !host.wanted("daily_cycle");
     };
     const Ask time_up = [&]{                            //  finish what is going on, start nothing new
-        return played.sum() + (host.monotonic() - last) > daily_limit(host) * 60;
+        return played.sum() + (host.monotonic() - last) > daily_limit(host) * 60 && !event_holds(host, daily);
     };
     const auto battles = [&]{
         try{
@@ -304,10 +314,10 @@ bool play_game(Host& host, State& state, const QString& package, QJsonObject& da
         beat();
     };
 
-    if (!state.done){
+    if (!state.done && !event_run){                     //  (a run of an event catches: no battles, no teams)
         battles();
     }
-    if (!state.done && host.teams_due(package)){
+    if (!state.done && !event_run && host.teams_due(package)){
         try{
             host.teams_refresh(package, [&]{ return stop() || time_up(); });
         }catch (const Flow::Interrupted&){
@@ -334,6 +344,16 @@ bool play_game(Host& host, State& state, const QString& package, QJsonObject& da
         const double before = slot.isDouble() ? slot.toDouble() : 0.0;
         const double after = last_slot(host, now);
         daily["slot"] = (after > before) ? after : before;
+        if (!event_run){                                //  an event that begins during the run: the run plays on until it is over
+            const std::optional<Events::Window> event = Events::catching_now(host.event_windows(now), now);
+            if (event.has_value() && daily.value("event").toString() != event->id){
+                daily["event"] = event->id;
+                daily["event_end"] = event->end;
+                host.log(QString("daily run: %1 is on until %2 - the run plays on until it is over").arg(event->name, host.local_text(event->end)));
+                save();
+                saved = now;
+            }
+        }
         if (now - saved > SAVE_EVERY){
             save();
             saved = now;
@@ -347,6 +367,16 @@ bool play_game(Host& host, State& state, const QString& package, QJsonObject& da
             host.log(QString("daily run: the run time of %1 min is up - closing the game, the run ends").arg(fmt0(daily_limit(host))));
             host.close_game_completely();
             daily["time_up"] = true;
+            break;
+        }
+        if (event_run && now >= *turn_end){
+            finish_catch(host, beat);
+            const bool over = now >= daily.value("event_end").toDouble();
+            host.log(QString("daily run: %1 - closing the game").arg(over ? "the event is over, the run ends" : "the turn of this app in the event is over"));
+            host.close_game_completely();
+            if (over){
+                daily["time_up"] = true;
+            }
             break;
         }
         double wait = 0.0;
@@ -403,7 +433,7 @@ bool run_one_game(Host& host, State& state, const QString& package, QJsonObject&
         daily["played"] = played.object();
         host.write_daily(daily);
     };
-    if (played.sum() > daily_limit(host) * 60){         //  (the bot was restarted after the time was up: nothing left to play)
+    if (played.sum() > daily_limit(host) * 60 && !event_holds(host, daily)){     //  (the bot was restarted after the time was up: nothing left to play)
         host.log(QString("daily run: the run time of %1 min is up - closing the game").arg(fmt0(daily_limit(host))));
         host.close_game_completely();
         daily["time_up"] = true;
@@ -415,12 +445,23 @@ bool run_one_game(Host& host, State& state, const QString& package, QJsonObject&
     if (host.battle_wanted() && package == pkgs_now.value(0) && !pkgs_now.contains(host.battle_app())){      //  (said once per run)
         host.log(QString("battle: the chosen app %1 is not installed - no battles in this run").arg(host.battle_app()));
     }
+    std::optional<double> turn_end;                     //  a run of an event: the apps that are left share the rest of its time
+    if (truthy(daily.value("event_run"))){
+        const double event_end = daily.value("event_end").toDouble();
+        const double now = host.wall();
+        qsizetype left = 0;
+        for (const QString& p : daily_order(host)){
+            left += has(daily.value("done").toArray(), p) ? 0 : 1;
+        }
+        turn_end = (left > 1) ? now + (event_end - now) / (double)left : event_end;
+        host.log(QString("daily run: %1 plays in the event until %2").arg(package, host.local_text(*turn_end)));
+    }
     double last = host.monotonic();                     //  all the time counts, also the start of the game and a long step
     host.watchdog(package, true);
     //  (what Python does in try: ... finally: watchdog.set())
     bool carries_on = false;
     try{
-        carries_on = play_game(host, state, package, daily, played, last, save);
+        carries_on = play_game(host, state, package, daily, played, last, save, turn_end);
     }catch (...){
         host.watchdog(package, false);
         throw;
@@ -478,6 +519,42 @@ double daily_cycle(Host& host, State& state){
         host.log("daily run started: " + daily_order(host).join(", "));
         state.waiting.reset();
     }
+    //  The events of Pokémon GO (only in this port): told once a day; one to play through starts a run of its own when no run is going.
+    const std::vector<Events::Window> events = host.event_windows(now);
+    if (!events.empty()){
+        const QString day = host.local_text(now).left(10);
+        if (state.events_told != day){
+            state.events_told = day;
+            for (const QString& line : host.event_notes(now)){
+                host.log("events today: " + line);
+            }
+        }
+        const std::optional<Events::Window> event = Events::catching_now(events, now);
+        if (event.has_value() && d.value("event").toString() != event->id){
+            bool going = false;
+            for (const QString& p : daily_order(host)){
+                going = going || !has(d.value("done").toArray(), p);
+            }
+            if (going){
+                d["event"] = event->id;
+                d["event_end"] = event->end;
+                host.write_daily(d);
+                host.log(QString("daily run: %1 is on until %2 - the run plays on until it is over").arg(event->name, host.local_text(event->end)));
+            }else{
+                QJsonObject fresh;
+                fresh["start"] = now;
+                fresh["done"] = QJsonArray();
+                fresh["slot"] = served;                     //  (the start time of the day is not used up by the event)
+                fresh["event"] = event->id;
+                fresh["event_end"] = event->end;
+                fresh["event_run"] = true;
+                d = fresh;
+                host.write_daily(d);
+                host.log(QString("daily run started for %1 (until %2): %3").arg(event->name, host.local_text(event->end), daily_order(host).join(", ")));
+                state.waiting.reset();
+            }
+        }
+    }
     QStringList pkgs;
     for (const QString& p : daily_order(host)){
         if (!d.contains("done")){
@@ -520,7 +597,9 @@ double daily_cycle(Host& host, State& state){
     key.append(d.contains("start") ? d.value("start") : QJsonValue(0));
     if (!state.waiting.has_value() || *state.waiting != key){
         const QString next = host.local_text(last_slot(host, now) + 86400);
-        host.log(QString("daily run %1 - next run at %2").arg(truthy(d.value("start")) ? "complete" : "waiting", next));
+        const std::optional<Events::Window> event = Events::next_catching(events, now);
+        host.log(QString("daily run %1 - next run at %2").arg(truthy(d.value("start")) ? "complete" : "waiting", next)
+            + (event.has_value() ? QString(", and for %1 at %2").arg(event->name, host.local_text(event->start)) : QString()));
         state.waiting = key;
     }
     return 60;

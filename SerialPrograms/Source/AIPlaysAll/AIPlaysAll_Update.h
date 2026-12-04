@@ -74,6 +74,21 @@ int build_of_this_program(const QString& build);
 //  The file of a release that is the program (what the workflow publishes).
 extern const char* const PACKAGE_FILE_NAME;     //  "AIPlaysAll-Windows.zip"
 
+//  Which builds count. Every merge into main is built, tested and published
+//  as a pre-release (.github/workflows/aiplaysall-windows.yml): the dev
+//  channel, several a day. A build that was tried by hand on a console is
+//  then marked as a release, no longer a pre-release, by the workflow
+//  "AIPlaysAll - Beta" (aiplaysall-beta.yml): the beta channel, about one a
+//  week. Nothing is rebuilt for it. The program follows the betas unless the
+//  user asks for every build (About; AIPlaysAll_UpdateDialog.h keeps the
+//  choice).
+enum class UpdateChannel{
+    BETA,       //  The releases that are not pre-releases.
+    DEV,        //  Every release.
+};
+const char* channel_name(UpdateChannel channel);        //  "beta" or "dev": the settings and the log.
+UpdateChannel channel_of_name(const QString& name);     //  BETA for anything but "dev".
+
 struct LatestBuild{
     int build = 0;          //  A version_number(); 0: no build is published.
     QString date;           //  "2026-11-25", or empty.
@@ -100,15 +115,17 @@ QStringList whats_new_items(const QString& body);
 //  The SHA-256 of the package in one release of the answer: see LatestBuild.
 QString package_sha256_of(const QJsonObject& release);
 
-//  The newest build in the answer of the list of releases. Drafts do not
-//  count; pre-releases do (the builds are published as pre-releases).
+//  The newest build of the channel in the answer of the list of releases.
+//  Drafts do not count; pre-releases do in the dev channel only (every build
+//  is published as a pre-release, a beta is one that was made a release).
 //  False, with a reason, when the answer is not a list of releases.
-bool newest_build(const QByteArray& json, LatestBuild& latest, QString& error);
+bool newest_build(const QByteArray& json, LatestBuild& latest, QString& error, UpdateChannel channel);
 
-//  What is new in the builds of the answer after "after" (a version_number();
-//  0: all of them), the newest first, at most MAX_RELEASE_NOTES. Drafts do not
-//  count. Empty when the answer cannot be read.
-std::vector<ReleaseNotes> release_news(const QByteArray& json, int after);
+//  What is new in the builds of the answer after "after" and up to "up_to"
+//  (version_number()s; 0: no bound), the newest first, at most
+//  MAX_RELEASE_NOTES. Drafts do not count; pre-releases do, since a beta has
+//  everything of the builds before it. Empty when the answer cannot be read.
+std::vector<ReleaseNotes> release_news(const QByteArray& json, int after, int up_to);
 
 //  After an update (by the program, or a newer build unpacked by hand): the
 //  builds whose "What's new" to show once, as "after" of release_news(): the
@@ -131,6 +148,7 @@ enum class UpdateState{
 struct UpdateResult{
     UpdateState state = UpdateState::FAILED;
     int current = 0;        //  A version_number(); 0: a local build.
+    UpdateChannel channel = UpdateChannel::DEV;     //  Which builds were looked at.
     LatestBuild latest;
     QString error;
     //  The page of the newest build (or of the releases when there is none).
@@ -157,19 +175,25 @@ QString news_html(const UpdateResult& result);
 QString update_text(const UpdateResult& result, const QString& link_color);
 
 //  The result of an answer of the list of releases to this program's build.
-UpdateResult update_result(const Assistant::HttpResponse& response, const ReleaseLocation& location, int current_build);
+UpdateResult update_result(
+    const Assistant::HttpResponse& response, const ReleaseLocation& location, int current_build, UpdateChannel channel
+);
 
 
 //  One check. It stops when it is destroyed: nothing is called after that.
 class UpdateCheck{
 public:
     //  "transport" has to stay for as long as the check.
-    UpdateCheck(Assistant::HttpTransport& transport, const QString& project_url, const QString& build);
+    UpdateCheck(Assistant::HttpTransport& transport, const QString& project_url, const QString& build, UpdateChannel channel);
     ~UpdateCheck();
     UpdateCheck(const UpdateCheck&) = delete;
     void operator=(const UpdateCheck&) = delete;
 
     bool running() const{ return m_running; }
+
+    //  Which builds the next check looks at; a check that runs keeps its own.
+    UpdateChannel channel() const{ return m_channel; }
+    void set_channel(UpdateChannel channel){ m_channel = channel; }
 
     //  Sends the request. "done" is called once, from the event loop, never
     //  from inside start(). Does nothing when a check is running.
@@ -179,6 +203,7 @@ private:
     Assistant::HttpTransport& m_transport;
     ReleaseLocation m_location;
     int m_current;
+    UpdateChannel m_channel;
     bool m_running = false;
     std::shared_ptr<Assistant::HttpCall> m_call;
     QObject m_context;      //  For the answer that has to come from the event loop.

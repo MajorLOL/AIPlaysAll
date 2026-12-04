@@ -13,6 +13,7 @@
 #include "Controllers/ControllerConnection.h"
 #include "Controllers/SerialPort/SerialPortPollerQt.h"
 #include "Controllers/PABotBase2/SerialPABotBase2_Connection.h"
+#include "AIPlaysAll_Brownout.h"
 #include "AIPlaysAll_Firmware.h"
 #include "AIPlaysAll_BoardReady.h"
 
@@ -79,6 +80,10 @@ bool ask_board(const QString& console, const QString& port, QString& device){
     }
 
     log_line("is the board on " + port + " a working controller already?");
+    //  A board that restarts from too little power says so in the log while
+    //  it is asked (AIPlaysAll_Brownout.h).
+    watch_for_brownout();
+    const uint64_t brownouts = brownouts_seen();
     std::unique_ptr<SerialPABotBase::SerialPABotBase2_Connection> connection =
         std::make_unique<SerialPABotBase::SerialPABotBase2_Connection>(global_logger_tagged(), name);
     //  The connection tries for about five seconds (two baud rates, then the
@@ -97,6 +102,8 @@ bool ask_board(const QString& console, const QString& port, QString& device){
         if (!ok){
             device += ": it cannot be a controller of this console";
         }
+    }else if (brownouts_seen() != brownouts){
+        device = "the board on " + port + " restarted from too little power (brownout)";
     }else{
         device = "no answer from the board on " + port;
     }

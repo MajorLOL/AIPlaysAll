@@ -1,0 +1,10 @@
+{
+ "@what": "AIPlaysAll : signaler que la carte reçoit trop peu de courant (brownout), dans cette langue.",
+ "The board restarted because it gets too little power from its USB port (the log says ESP_RST_BROWNOUT).": "La carte a redémarré parce qu'elle reçoit trop peu de courant de son port USB (le journal indique ESP_RST_BROWNOUT).",
+ "Plug the board into another USB port, best one at the back of the PC and not in a hub, or use another, short USB cable that carries data.": "Branchez la carte sur un autre port USB, de préférence à l'arrière du PC et pas sur un hub, ou utilisez un autre câble USB court qui transmet les données.",
+ "At %1 the board restarted because it gets too little power from its USB port (the log says ESP_RST_BROWNOUT), and no board connected after that.": "À %1, la carte a redémarré parce qu'elle reçoit trop peu de courant de son port USB (le journal indique ESP_RST_BROWNOUT), et aucune carte ne s'est connectée depuis.",
+ "At %1 the board restarted because it gets too little power from its USB port (the log says ESP_RST_BROWNOUT). It connected again after that, but it can drop off again in the middle of a program.": "À %1, la carte a redémarré parce qu'elle reçoit trop peu de courant de son port USB (le journal indique ESP_RST_BROWNOUT). Elle s'est reconnectée ensuite, mais elle peut à nouveau décrocher en plein programme.",
+ "Your board gets too little power": "Votre carte reçoit trop peu de courant",
+ "The board restarted because it gets too little power from its USB port. Plug it into another USB port, best one at the back of the PC and not in a hub, or use another, short USB cable. Then check again.": "La carte a redémarré parce qu'elle reçoit trop peu de courant de son port USB. Branchez-la sur un autre port USB, de préférence à l'arrière du PC et pas sur un hub, ou utilisez un autre câble USB court. Puis vérifiez à nouveau.",
+ "Check again": "Vérifier à nouveau"
+}

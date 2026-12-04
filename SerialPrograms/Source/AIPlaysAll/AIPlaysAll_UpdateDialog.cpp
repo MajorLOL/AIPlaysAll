@@ -134,6 +134,13 @@ void set_update_check_at_start(bool on){
     QSettings settings = update_settings();
     settings.setValue("check_at_start", on);
 }
+UpdateChannel update_channel(){
+    return channel_of_name(update_settings().value("channel", "beta").toString());
+}
+void set_update_channel(UpdateChannel channel){
+    QSettings settings = update_settings();
+    settings.setValue("channel", QString::fromLatin1(channel_name(channel)));
+}
 QString skipped_update(){
     return update_settings().value("skipped", QString()).toString();
 }
@@ -657,7 +664,7 @@ void start_update_check_at_start(QWidget* window, const QString& project_url, co
             }
             DownloadHolder* holder = new DownloadHolder(pointer);
             holder->transport = make_network_transport();
-            holder->check = std::make_unique<UpdateCheck>(*holder->transport, project_url, version_text(after));
+            holder->check = std::make_unique<UpdateCheck>(*holder->transport, project_url, version_text(after), UpdateChannel::DEV);
             QPointer<QObject> holder_pointer(holder);
             holder->check->start([pointer, holder_pointer, this_build, updated, done_text](const UpdateResult& answer){
                 if (holder_pointer != nullptr){
@@ -702,7 +709,7 @@ void start_update_check_at_start(QWidget* window, const QString& project_url, co
         }
         DownloadHolder* holder = new DownloadHolder(pointer);
         holder->transport = make_network_transport();
-        holder->check = std::make_unique<UpdateCheck>(*holder->transport, project_url, build);
+        holder->check = std::make_unique<UpdateCheck>(*holder->transport, project_url, build, update_channel());
         QPointer<QObject> holder_pointer(holder);
         holder->check->start([pointer, holder_pointer](const UpdateResult& result){
             //  Not here: this runs inside the connection.
@@ -714,7 +721,7 @@ void start_update_check_at_start(QWidget* window, const QString& project_url, co
                 return;
             }
             if (result.state != UpdateState::NEWER_AVAILABLE){
-                log_line("the check at the start found nothing newer.");
+                log_line(std::string("the check at the start found nothing newer (") + channel_name(result.channel) + " builds).");
                 return;
             }
             const QString latest = version_text(result.latest.build);
@@ -744,7 +751,7 @@ bool update_before_start(const QString& project_url, const QString& build){
 
     //  The answer, or nothing after a few seconds (no network): the start goes on.
     std::unique_ptr<HttpTransport> transport = make_network_transport();
-    UpdateCheck check(*transport, project_url, build);
+    UpdateCheck check(*transport, project_url, build, update_channel());
     UpdateResult result;
     bool answered = false;
     QEventLoop loop;

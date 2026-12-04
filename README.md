@@ -27,7 +27,7 @@ AIPlaysAll is not made, endorsed or supported by Nintendo, Game Freak, Creatures
 | **Pokémon GO bot** | A bot for an Android phone with a Raspberry Pi in between: auto play, spin, catch, gifts, the daily run, Team GO Rocket, GO Pass rewards, GO Battle League, and more. See [A phone](#a-phone-pokémon-go). |
 | **Consoles panel** | A page per console in the program: what you need, how it connects, the steps, the reaction time, the games, and what to do when it does not work. **Set up this console** opens the setup for it. |
 | **Setup and tour** | The first start leads through the language, the console, the board (with a video of each board, and the installation of its drivers and firmware from the menu) and the game. A tour of six steps then shows the screen. |
-| **Automatic updates** | The program finds a newer build of this repository, shows what is new in it, downloads it, checks it and installs it, keeping your settings and going back to the old build if something fails. |
+| **Automatic updates** | The program finds a newer build of this repository, shows what is new in it, downloads it, checks it and installs it, keeping your settings and going back to the old build if something fails. It follows the **betas**, builds that were tried by hand on a console first, about one a week; About can set it to **every build**, each change as soon as it is built and tested, several a day. |
 | **Several installations** | Several consoles side by side, each in its own window and process, with its own settings, capture card and board. The button with four squares in the top right corner opens the overview, where an installation is closed ("Closing..." until it has ended) or removed. |
 | **Five languages** | English, Dutch, German, French and Spanish, and a file of your own. |
 | **Reaction time** | Where the time goes between a press and its picture on every route, and what AIPlaysAll does about it: [LATENCY.md](SerialPrograms/Source/AIPlaysAll/LATENCY.md). AI Plays measures the timing of a console first. |
@@ -37,11 +37,13 @@ AIPlaysAll is not made, endorsed or supported by Nintendo, Game Freak, Creatures
 
 <img src="docs/images/consoles-panel.jpg" width="720" alt="The Consoles panel of AIPlaysAll: a table of every console with the board, the video, the reaction time and the status of each">
 
-*The programs of a game, here FireRed and LeafGreen, and the Consoles panel. Pictures that the build itself takes on GitHub Actions (`--ui-screenshots`), on a machine without a capture card or board.*
+*The programs of a game, here FireRed and LeafGreen, and the Consoles panel. Pictures that the build itself takes on GitHub Actions (`--ui-screenshots`), on a machine without a capture card or board. In the first picture the name AI Plays was put in by hand after the program was renamed from Claude Plays.*
 
 ## Getting it
 
 Every push to the branch `main` makes a Windows build and tests it. A build that passes is published under [releases](https://github.com/MajorLOL/AIPlaysAll/releases). Unzip `AIPlaysAll-Windows.zip` and run `AIPlaysAll.exe`.
+
+Testing a build? The [quick start for testers](docs/QUICKSTART.md) has the setup, a first program and how to report a problem on one page.
 
 From then on the program offers each newer build itself (at the start, or with the button in the About window), with what is new in it. Your settings, installations, languages and logs are kept. A build older than v0.2.0.31 cannot update itself: download the newest one once by hand and copy the old `UserSettings` folder into it.
 
