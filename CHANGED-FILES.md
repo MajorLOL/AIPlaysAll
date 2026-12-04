@@ -19,7 +19,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 | `SerialPrograms/Source/GameConsole` | 0 | 8 | 0 |
 | `SerialPrograms/Source/Integrations` | 0 | 2 | 0 |
 | `SerialPrograms/Source/ML` | 0 | 2 | 0 |
-| `SerialPrograms/Source/NintendoSwitch` | 0 | 2 | 0 |
+| `SerialPrograms/Source/NintendoSwitch` | 2 | 3 | 0 |
 | `SerialPrograms/Source/PanelLists.cpp` | 0 | 1 | 0 |
 | `SerialPrograms/Source/PanelLists.h` | 0 | 1 | 0 |
 | `SerialPrograms/Source/AIPlaysAll` | 131 | 0 | 0 |
@@ -282,6 +282,9 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 
 ## `SerialPrograms/Source/NintendoSwitch`
 
+- A `SerialPrograms/Source/NintendoSwitch/DevPrograms/CaptureCardCalibration.cpp`
+- A `SerialPrograms/Source/NintendoSwitch/DevPrograms/CaptureCardCalibration.h`
+- M `SerialPrograms/Source/NintendoSwitch/NintendoSwitch_Panels.cpp`
 - M `SerialPrograms/Source/NintendoSwitch/Programs/NintendoSwitch_TurboMacro.cpp`
 - M `SerialPrograms/Source/NintendoSwitch/Programs/NintendoSwitch_TurboMacro.h`
 
