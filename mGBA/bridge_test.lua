@@ -88,6 +88,8 @@ local function new_world(config, busy_ports)
         return true
     end
     function emu:reset() w.resets = w.resets + 1; w.frame = 0 end
+    w.memory = {}
+    function emu:read8(a) return w.memory[a] or 0 end
 
     config = config or {}
     config.clock = config.clock or function() return w.t end
@@ -118,7 +120,7 @@ local tests = {}
 
 function tests.hello_reports_game_code_and_mode()
     local w = new_world()
-    assert(cmd(w, "HELLO 1") == "OK 1 BPRE bridge-0.1 paced", cmd(w, "HELLO 1"))
+    assert(cmd(w, "HELLO 1") == "OK 1 BPRE bridge-0.2 paced", cmd(w, "HELLO 1"))
     assert(cmd(w, "HELLO 2") == "ERR version 1")
     assert(w.bound == "127.0.0.1:47801")
 end
@@ -353,6 +355,33 @@ function tests.handler_error_returns_err_internal()
     assert(reply:match("^ERR internal "), reply)
     assert(not reply:find("[\r\n]"), reply)
     assert(reply:find("boom line2", 1, true), reply)
+end
+
+function tests.read_returns_hex_bytes()
+    local w = new_world()
+    w.memory[0x02024284] = 0x0A
+    w.memory[0x02024285] = 0xFF
+    assert(cmd(w, "READ 0x02024284 3") == "OK 0AFF00", cmd(w, "READ 0x02024284 3"))
+    assert(cmd(w, "READ 33702532 2") == "OK 0AFF")
+end
+
+function tests.read_uses_read_range_when_there()
+    local w = new_world()
+    emu.readRange = function(_, a, n)
+        w.range = a .. "+" .. n
+        return string.rep("\1", n)
+    end
+    assert(cmd(w, "READ 0x03005008 4") == "OK 01010101")
+    assert(w.range == tostring(0x03005008) .. "+4", w.range)
+end
+
+function tests.read_refuses_bad_lengths()
+    local w = new_world()
+    assert(cmd(w, "READ 0x02000000 0"):match("^ERR usage READ"))
+    assert(cmd(w, "READ 0x02000000 1025"):match("^ERR usage READ"))
+    assert(cmd(w, "READ nope 4"):match("^ERR usage READ"))
+    assert(cmd(w, "READ 0x02000000"):match("^ERR usage READ"))
+    assert(cmd(w, "READ 0x02000000 1024"):sub(1, 3) == "OK ")
 end
 
 local names = {}

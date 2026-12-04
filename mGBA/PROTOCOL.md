@@ -27,13 +27,14 @@ a command between frames, the emulator is about to run frame `F`. Each frame las
 
 | Command | Reply | Meaning |
 |---|---|---|
-| `HELLO 1` | `OK 1 <code> <version> <mode>` | `code` is the cartridge game code without `AGB-` (FireRed US: `BPRE`); `version` is the bridge's (`bridge-0.1`); `mode` is `paced` or `free`. A version other than 1 gets `ERR version 1`. |
+| `HELLO 1` | `OK 1 <code> <version> <mode>` | `code` is the cartridge game code without `AGB-` (FireRed US: `BPRE`); `version` is the bridge's (`bridge-0.2`; 0.1 had no `READ`); `mode` is `paced` or `free`. A version other than 1 gets `ERR version 1`. |
 | `GRANT <F>` | `OK <current F>` | Paced mode: the emulator may run until `currentFrame() == F`, then stalls in its frame callback until a later grant arrives. Free mode: accepted and ignored. Before the first grant, the emulator runs free. |
 | `KEYS <F> <mask>` | `OK`, or `LATE <n>` | From frame `F` on, hold the GBA keys in `mask` (0..1023). A command for a frame that has already passed is applied at once, and the reply says by how many frames it was late. Commands queue in frame order. |
 | `FRAME` | `FRAME <F> 240 160 <path>` | Writes the last finished frame as a PNG to `path` (default `$TMPDIR/mgba-bridge-<port>.png`, overwritten each time) through `emu:screenshot`. The path is the rest of the line and may contain spaces. 0.11 may later add `FRAME <F> <w> <h> <bytes>` followed by raw pixels; v1 on 0.10.5 never sends that. |
 | `SAVE <file>` | `OK <F>` | `emu:saveStateFile(file, 31)`. The file is the rest of the line. `ERR save failed` on failure. |
 | `LOAD <file>` | `OK <F>` | `emu:loadStateFile(file, 31)` (flag 31 includes SAVEDATA; mGBA's load default of 29 does not). Clears queued `KEYS`. With a grant active, the bridge holds at the loaded frame until the next `GRANT`. |
 | `RESET` | `OK` | `emu:reset()`. Clears queued `KEYS`; with a grant active, holds at the new frame. |
+| `READ <address> <length>` | `OK <hex>` | AIPlaysAll, bridge-0.2: `length` bytes (1..1024) of GBA memory from `address` (decimal, or hex with `0x`), two upper-case hex digits a byte, through `emu:readRange` (or `emu:read8`). Only reads. A bridge older than 0.2 answers `ERR unknown READ`. |
 | `BYE` | `OK BYE` | The bridge replies, then closes the connection and releases keys and grant. |
 | `STATUS` | `OK frame=<F> keys=<getKeys> read_frame=<F> read_keys=<mask> applied_frame=<F> applied_mask=<mask> grant=<F> mode=<mode>` | Diagnostic for the smoke client; the app must not depend on it. `read_*` is `emu:getKeys()` right after the bridge set the keys in the last `keysRead` callback; `applied_*` is the last time the held mask changed. A field that is not known yet prints `-`. |
 

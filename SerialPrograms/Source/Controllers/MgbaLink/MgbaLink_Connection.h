@@ -23,6 +23,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 #include "Common/Cpp/Concurrency/ConditionVariable.h"
 #include "Common/Cpp/Concurrency/Mutex.h"
 #include "Common/Cpp/Concurrency/ThreadPool.h"
@@ -71,6 +72,12 @@ public:
     //  "KEYS <frame> <mask>": hold "mask" from "frame" on. Returns how many
     //  frames late the command arrived (0 = on time).
     uint64_t keys(uint64_t frame, uint16_t mask);
+
+    //  AIPlaysAll: "READ": "bytes" bytes of GBA memory from "address", in
+    //  as many commands as it takes (READ_MAX_BYTES each). Only reads.
+    //  Throws ConnectionException like command(); a bridge older than 0.2
+    //  answers "ERR unknown READ".
+    std::vector<uint8_t> read_memory(uint32_t address, size_t bytes);
 
 private:
     virtual void on_connect_finished(const std::string& error_message) override;

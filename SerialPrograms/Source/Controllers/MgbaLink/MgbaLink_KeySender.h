@@ -34,6 +34,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 #include "Common/Cpp/CancellableScope.h"
 #include "Common/Cpp/Concurrency/ConditionVariable.h"
 #include "Common/Cpp/Concurrency/Mutex.h"
@@ -121,6 +122,12 @@ public:
     //  the bridge refuses ("ERR load failed"); a refused command leaves the
     //  old clock running.
     uint64_t jump(const JumpCommand& command);
+
+    //  AIPlaysAll: reads GBA memory on the published connection (between
+    //  frames; the keys and the clock are left as they are). Throws
+    //  ConnectionException if no connection is published or the bridge
+    //  cannot read (older than bridge-0.2).
+    std::vector<uint8_t> read_memory(uint32_t address, size_t bytes) const;
 
     //  "<frame> <mask>" per change since the clock was anchored (at connect,
     //  or at the last LOAD or RESET).

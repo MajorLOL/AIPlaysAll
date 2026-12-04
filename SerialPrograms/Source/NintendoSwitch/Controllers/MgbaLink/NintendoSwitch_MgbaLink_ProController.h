@@ -18,6 +18,7 @@
 #include <stdint.h>
 #include <string>
 #include <string_view>
+#include <vector>
 #include "Controllers/ControllerTypes.h"
 #include "Controllers/MgbaLink/MgbaLink_KeySender.h"
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
@@ -47,6 +48,13 @@ public:
 
     //  Resets the GBA, like load_state() otherwise.
     uint64_t reset_console();
+
+    //  AIPlaysAll: "bytes" bytes of GBA memory from "address" (only read;
+    //  the game goes on as it was). Throws ConnectionException if mGBA
+    //  cannot be reached or its bridge.lua is older than bridge-0.2.
+    std::vector<uint8_t> read_memory(uint32_t address, size_t bytes) const{
+        return m_sender.read_memory(address, bytes);
+    }
 
 
     //  The ProController interface. Callers reach it through ProController

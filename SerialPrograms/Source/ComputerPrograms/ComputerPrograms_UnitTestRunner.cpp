@@ -25,6 +25,7 @@
 #include "Pokemon/AutoStory/Pokemon_AutoStorySelect_Tests.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_Sees_Tests.h"
 #include "AIPlaysAll/AIPlaysAll_FrameReplay.h"
+#include "AIPlaysAll/AIPlaysAll_FrlgMemory.h"
 #include "AIPlaysAll/AIPlaysAll_LASeedFinder.h"
 #include "AIPlaysAll/AIPlaysAll_SwitchBoxes.h"
 #include "AIPlaysAll/AIPlaysAll_Macro.h"
@@ -108,6 +109,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     Pokemon::add_tests_AutoStorySelect(ret);
     AIPlaysAll::ClaudePlays::add_tests_Sees(ret);
     AIPlaysAll::add_tests_Macro(ret);
+    AIPlaysAll::FrlgMemory::add_tests_FrlgMemory(ret);
     AIPlaysAll::LegendsArceus::add_tests_LASeedFinder(ret);
     AIPlaysAll::SwitchBoxes::add_tests_SwitchBoxes(ret);
     AIPlaysAll::add_tests_SplatoonPost(ret);
