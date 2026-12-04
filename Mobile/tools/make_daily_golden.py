@@ -42,6 +42,7 @@ import make_catch_golden as CG  # noqa: E402  (the frames and the fake screen cl
 import make_gifts_golden as GG  # noqa: E402  (the helpers of the frames)
 from make_start_golden import Clock, Rec  # noqa: E402
 import gamebot as G  # noqa: E402
+import go_events as E  # noqa: E402
 import spin_stop as S  # noqa: E402
 
 ROOT = os.path.dirname(HERE)
@@ -89,7 +90,8 @@ def record(spec):
     world = CG.World(spec)
     saved_time = {n: Clock.__dict__.get(n) for n in ("localtime", "mktime", "strftime")}
     names = ("time", "log", "setting", "wanted", "game_packages", "battle_wanted", "battle_app", "load_daily", "save_daily", "DAILY_FILE", "reset_for_game",
-             "close_game_completely", "auto_battle", "teams_due", "teams_refresh", "step", "start_watchdog", "finish_catch", "force_start", "run_state")
+             "close_game_completely", "auto_battle", "teams_due", "teams_refresh", "step", "start_watchdog", "finish_catch", "force_start", "run_state",
+             "event_windows", "event_notes")
     saved = {n: getattr(G, n) for n in names}
     saved_s = {n: getattr(S, n) for n in ("time", "log", "screenshot", "on_map", "restart_game", "PACKAGE")}
     folder = tempfile.mkdtemp()
@@ -107,6 +109,9 @@ def record(spec):
         G.wanted = lambda key: wanted.get(key, True)
         G.DAILY_FILE = path
         S.PACKAGE = MAIN
+        windows = [dict(w) for w in spec.get("events", [])]          # the events of Pokémon GO that are known (none: as before the events)
+        G.event_windows = lambda now: [dict(w) for w in windows]
+        G.event_notes = lambda now: E.today_notes(windows, now, Clock.localtime, Clock.mktime)
 
         def put_file(content):
             if os.path.exists(path):
@@ -567,6 +572,40 @@ def stories():
     story("resume_in_the_loop_not_set", [cycle], file=None, shots=[0], steps=[step(5), done()])
     story("resume_flag_stays_after_the_run", [cycle], file=None, shots=[1], steps=[step(5, resume=True), done()])
     story("resume_time_goes_on", [cycle], file=None, settings={"daily_max_min": 1}, shots=[0], battles=[{}, {"ops": [["dt", 50]]}], steps=[step(5, resume=True), step(5), step(5)])
+
+    # --- the events of Pokémon GO (only story "events" gives any): Community Day and Spotlight Hour played through, raids told
+    def window(wid, name, kind, start, end, catching=True):
+        return {"id": wid, "name": name, "type": kind, "start": DAY0 + start, "end": DAY0 + end, "catching": catching}
+    SPOT = window("spot", "Starly Spotlight Hour", "pokemon-spotlight-hour", at(18), at(19))
+    RAID = window("raid", "Ho-Oh Raid Hour", "raid-hour", at(18), at(19), False)
+    MAXB = window("max", "Max Battle Day", "max-battles", at(14), at(17), False)
+    WEEK = window("week", "Winter Holiday", "event", at(10), at(10) + 6 * 86400, False)
+    OLDW = window("old", "Last Week", "event", at(10) - 3 * 86400, at(20) + 2 * 86400, False)
+    CD = window("cd@2026-11-22", "November Community Day", "community-day", at(14), at(17))
+    NEXT = window("spot2", "Bergmite Spotlight Hour", "pokemon-spotlight-hour", at(18) + 7 * 86400, at(19) + 7 * 86400)
+    TODAY = file_of([MAIN, ARES])
+    story("events_start_a_run", [cycle, cycle, cycle, cycle], at=at(18, 10), packages=[MAIN, ARES], file=TODAY, battle={"wanted": True, "app": MAIN},
+          events=[SPOT, RAID, NEXT], shots=[0], steps=[step(5, dt=1200), step(5, dt=600), step(5, dt=900), step(5, dt=900)])
+    story("events_start_a_run_three_apps", [cycle, cycle, cycle, cycle], at=at(18), packages=[MAIN, ARES, "c.app"], file=file_of([MAIN, ARES, "c.app"]),
+          events=[SPOT], shots=[1, 0], steps=[step(5, dt=1250), step(5, dt=10), step(5, dt=1200), done(), step(5, dt=2000)])
+    story("events_run_plays_on", [cycle, cycle], at=at(13, 30), settings={"daily_time": "13:30", "daily_max_min": 60}, file=file_of([MAIN], start=YDAY, slot=YDAY),
+          events=[CD, MAXB, NEXT], shots=[0], steps=[step(5, dt=1500), step(5, dt=600), step(5, dt=1800), step(5, dt=3600), step(5, dt=5000), step(5, dt=600), step(5)])
+    story("events_cycle_marks_the_run", [cycle, cycle, cycle], at=at(13, 50), settings={"daily_time": "13:30", "daily_max_min": 20}, packages=[MAIN, ARES],
+          file=file_of([], start=DAY0 + at(13, 30), slot=DAY0 + at(13, 30)), events=[CD], shots=[0],
+          steps=[step(5, dt=600), done(), step(5, dt=1800), step(5, dt=6000), step(5, dt=3600), step(5)])
+    story("events_already_played", [cycle, dict(cycle, advance=60)], at=at(18, 30), file=file_of([MAIN], event="spot", event_end=DAY0 + at(19), event_run=True),
+          events=[SPOT, RAID])
+    story("events_after_the_event", [cycle], at=at(19), file=TODAY, events=[SPOT, NEXT])
+    story("events_notes_once_a_day", [cycle, dict(cycle, advance=3600), dict(cycle, advance=86400)], at=at(9), file=file_of([MAIN]),
+          events=[MAXB, RAID, WEEK, OLDW, window("tomorrow", "Tomorrow's Raid Day", "raid-day", at(11) + 86400, at(14) + 86400, False)])
+    story("events_start_button", [dict(cycle, force="button")], at=at(18, 20), file=TODAY, events=[SPOT], shots=[0], steps=[step(5, dt=900), step(5, dt=1800)])
+    story("events_off_hours_nothing", [cycle], at=at(12), file=TODAY, events=[SPOT, CD])
+    story("events_time_up_but_held", [{"fn": "run_one_game", "pkg": MAIN, "d": {"start": S0, "done": [], "slot": S0, "played": {MAIN: 30000.0},
+                                                                                 "event": "cd@2026-11-22", "event_end": DAY0 + at(17)}}],
+          at=at(15), shots=[0], steps=[step(5, dt=600), step(5, dt=7200)])
+    story("events_time_up_after_the_event", [{"fn": "run_one_game", "pkg": MAIN, "d": {"start": S0, "done": [], "slot": S0, "played": {MAIN: 30000.0},
+                                                                                       "event": "cd@2026-11-22", "event_end": DAY0 + at(17)}}],
+          at=at(17), steps=[step(5)])
 
     return out
 

@@ -299,6 +299,10 @@ public:
     void watchdog(const QString&, bool) override{}
     double slot_time(double now, int hours, int minutes) override;
     QString local_text(double moment) override;
+    //  The events of Pokémon GO from the calendar given with set_events() (none without one, or when the switch "events" is off).
+    std::vector<Events::Window> event_windows(double now) override;
+    QStringList event_notes(double now) override;
+    void set_events(Events::Calendar* calendar){ m_events = calendar; }
 
 private:
     //  The files of the bot (the memory of the day of the gifts, the file of the daily run): in the folder, or in the memory of the program.
@@ -329,6 +333,7 @@ private:
     Bag::State m_bag;
     Quests::State m_quests;                             //  when the quests were looked at last
     Daily::State m_daily;                               //  what the daily run remembers between two calls
+    Events::Calendar* m_events = nullptr;               //  the calendar of the events of the game (owned by the program)
     std::map<QString, QByteArray> m_files;              //  the files of the gifts and of the daily run when there is no folder
     QStringList m_team_names;                           //  the team of the battles
     int m_won = 0;

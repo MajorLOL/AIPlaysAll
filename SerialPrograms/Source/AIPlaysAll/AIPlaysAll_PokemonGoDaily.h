@@ -26,7 +26,11 @@
  *  - the time of each app is kept in the order the apps were played, but a file that was written by Qt has its keys sorted (the sum of the seconds of
  *    the apps may differ in the last bit of a double then);
  *  - hh:mm of the start time that has more than nine digits is taken for no start time (08:00), Python would fail in mktime();
- *  - a file of the run that is JSON but no object (a list) is taken for no file, Python would stop with an error.
+ *  - a file of the run that is JSON but no object (a list) is taken for no file, Python would stop with an error;
+ *  - the events of Pokémon GO (Community Day, Spotlight Hour: AIPlaysAll_PokemonGoEvents.h) are only in this port.  An event that begins while no run is
+ *    going starts a run of its own ("event_run" in the file): the apps share the time of the event, the battles and the teams are left out, the start time
+ *    of the day is not used up.  A run that is going when an event is on ("event_end" in the file) plays on until the event is over, also past its time
+ *    limit.  Without events (the host gives none) nothing of this happens, so the stories of the Python code still hold.
  *
  */
 
@@ -40,6 +44,7 @@
 #include <QJsonValue>
 #include <QString>
 #include <QStringList>
+#include "AIPlaysAll_PokemonGoEvents.h"
 #include "AIPlaysAll_PokemonGoMap.h"
 #include "AIPlaysAll_PokemonGoStart.h"
 
@@ -62,6 +67,7 @@ struct State{
     std::optional<QJsonArray> waiting;                  //  run_state['waiting_logged']: the (start time, start) that was last said to wait for
     bool battle_resume = false;                         //  run_state['battle_resume']: a Pokémon of a reward is to be caught, then the battles go on
     QString force;                                      //  force_start['pending']: 'button' (the Start button: a new run), 'start' (the bot was started), none
+    QString events_told;                                //  the day (yyyy-MM-dd) whose events were told in the log (not in the Python code)
 };
 
 
@@ -103,6 +109,11 @@ public:
     //  go to the next or the last day), and a moment as 'YYYY-MM-DD HH:MM' (time.strftime) in the local time.
     virtual double slot_time(double now, int hours, int minutes) = 0;
     virtual QString local_text(double moment) = 0;
+
+    //  The events of Pokémon GO (see AIPlaysAll_PokemonGoEvents.h; not in the Python code): the windows known at `now`, and the lines for the log of the
+    //  day of `now`.  None when the person switched it off, and none in the stories of the Python code: then the run is played as gamebot.py plays it.
+    virtual std::vector<Events::Window> event_windows(double){ return {}; }
+    virtual QStringList event_notes(double){ return {}; }
 };
 
 

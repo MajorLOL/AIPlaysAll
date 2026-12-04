@@ -40,6 +40,7 @@ import cv2
 import numpy as np
 
 import battle_nav as BN
+import go_events
 import spin_stop as S   # hergebruik van de bestaande functies
 
 # ============================== INSTELLINGEN ==============================
@@ -6554,6 +6555,35 @@ def auto_battle(pkg, beat, stop, no_more=None):
     return res["fought"]
 
 
+# The events of Pokémon GO (go_events.py): Community Day and Spotlight Hour are played through (option "events" of the
+# web interface, on by default); raids and Max Battles are only told in the log.
+EVENTS = None
+
+
+def event_windows(now):
+    global EVENTS
+    if not setting("events", True):
+        return []
+    if EVENTS is None:
+        EVENTS = go_events.Calendar(log=log)
+    return EVENTS.windows(now)
+
+
+def event_notes(now):
+    windows = event_windows(now)
+    return go_events.today_notes(windows, now) if windows else []
+
+
+def event_holds(d):
+    """An event keeps a run that is going busy until it is over (not a run of an event of its own)."""
+    end = d.get("event_end")
+    return isinstance(end, (int, float)) and not isinstance(end, bool) and not d.get("event_run") and time.time() < end
+
+
+def _local(moment):
+    return time.strftime("%Y-%m-%d %H:%M", time.localtime(moment))
+
+
 def load_daily():
     import json
     try:
@@ -6630,7 +6660,7 @@ def run_one_game(brain, pkg, d):
     S.PACKAGE = pkg
     reset_for_game()
     played = d.setdefault("played", {})            # seconds per game, kept when the bot restarts
-    if sum(played.values()) > daily_limit() * 60:  # (the bot was restarted after the time was up: nothing left to play)
+    if sum(played.values()) > daily_limit() * 60 and not event_holds(d):  # (the bot was restarted after the time was up: nothing left to play)
         log(f"daily run: the run time of {daily_limit():.0f} min is up - closing the game")
         close_game_completely()
         d["time_up"] = True
@@ -6640,6 +6670,12 @@ def run_one_game(brain, pkg, d):
     pkgs_now = game_packages()
     if battle_wanted() and pkg == pkgs_now[0] and battle_app() not in pkgs_now:      # said once per run
         log(f"battle: the chosen app {battle_app()} is not installed - no battles in this run")
+    turn_end = None                                # a run of an event: the apps that are left share the rest of its time
+    if d.get("event_run"):
+        event_end, now = float(d.get("event_end", 0)), time.time()
+        left = sum(1 for p in daily_order() if p not in d.get("done", []))
+        turn_end = now + (event_end - now) / left if left > 1 else event_end
+        log(f"daily run: {pkg} plays in the event until {_local(turn_end)}")
     clock = {"last": time.monotonic()}             # all the time counts, also the start of the game and a long step
     watchdog = start_watchdog(pkg, played, clock, d)
     try:
@@ -6654,15 +6690,15 @@ def run_one_game(brain, pkg, d):
             return run_state["done"] or not wanted("daily_cycle")
 
         def time_up():                             # finish what is going on, start nothing new
-            return sum(played.values()) + (time.monotonic() - clock["last"]) > daily_limit() * 60
+            return sum(played.values()) + (time.monotonic() - clock["last"]) > daily_limit() * 60 and not event_holds(d)
 
-        if not run_state["done"]:
+        if not run_state["done"] and turn_end is None:     # (a run of an event catches: no battles, no teams)
             try:
                 auto_battle(pkg, beat, stop, time_up)       # first the battles (when chosen), then spin and catch
             except Exception as e:  # noqa: BLE001
                 log(f"battle: error {e}")
             beat()
-        if not run_state["done"] and teams_due(pkg):
+        if not run_state["done"] and turn_end is None and teams_due(pkg):
             try:
                 teams_refresh(pkg, stop=lambda: stop() or time_up())
             except Exception as e:  # noqa: BLE001
@@ -6680,6 +6716,13 @@ def run_one_game(brain, pkg, d):
             played[pkg] = played.get(pkg, 0) + (mono - clock["last"])   # monotonic: a jump of the clock (NTP) does not count
             clock["last"] = mono
             d["slot"] = max(d.get("slot", 0), last_slot(now))     # a start time that passes during a run is used up by that run
+            if turn_end is None:                                  # an event that begins during the run: it plays on until it is over
+                ev = go_events.catching_now(event_windows(now), now)
+                if ev and d.get("event") != ev["id"]:
+                    d["event"], d["event_end"] = ev["id"], ev["end"]
+                    log(f"daily run: {ev['name']} is on until {_local(ev['end'])} - the run plays on until it is over")
+                    save_daily(d)
+                    saved = now
             if now - saved > 60:
                 save_daily(d)
                 saved = now
@@ -6691,6 +6734,14 @@ def run_one_game(brain, pkg, d):
                 log(f"daily run: the run time of {daily_limit():.0f} min is up - closing the game, the run ends")
                 close_game_completely()
                 d["time_up"] = True
+                break
+            if turn_end is not None and now >= turn_end:
+                finish_catch(brain, beat)
+                over = now >= d.get("event_end", 0)
+                log(f"daily run: {'the event is over, the run ends' if over else 'the turn of this app in the event is over'} - closing the game")
+                close_game_completely()
+                if over:
+                    d["time_up"] = True
                 break
             try:
                 wait = step(brain)
@@ -6782,6 +6833,24 @@ def daily_cycle(brain):
         pkgs = daily_order()
         log(f"daily run started: {', '.join(pkgs)}")
         run_state["waiting_logged"] = None
+    events = event_windows(now)                    # the events of Pokémon GO: told once a day; one to play through starts a run
+    if events:
+        day = time.strftime("%Y-%m-%d", time.localtime(now))
+        if run_state.get("events_told") != day:
+            run_state["events_told"] = day
+            for line in event_notes(now):
+                log("events today: " + line)
+        ev = go_events.catching_now(events, now)
+        if ev and d.get("event") != ev["id"]:
+            if any(p not in d.get("done", []) for p in daily_order()):
+                d["event"], d["event_end"] = ev["id"], ev["end"]
+                save_daily(d)
+                log(f"daily run: {ev['name']} is on until {_local(ev['end'])} - the run plays on until it is over")
+            else:
+                d = {"start": now, "done": [], "slot": served, "event": ev["id"], "event_end": ev["end"], "event_run": True}
+                save_daily(d)
+                log(f"daily run started for {ev['name']} (until {_local(ev['end'])}): {', '.join(daily_order())}")
+                run_state["waiting_logged"] = None
     pkgs = [p for p in daily_order() if p not in d["done"]]
     if pkgs:                                       # (also continues a run after a restart)
         pkg = pkgs[0]
@@ -6795,7 +6864,9 @@ def daily_cycle(brain):
     key = (setting("daily_time", "08:00"), d.get("start", 0))
     if run_state["waiting_logged"] != key:
         nxt = time.strftime("%Y-%m-%d %H:%M", time.localtime(last_slot(now) + 86400))
-        log(f"daily run {'complete' if d.get('start') else 'waiting'} - next run at {nxt}")
+        ev = go_events.next_catching(events, now)
+        log(f"daily run {'complete' if d.get('start') else 'waiting'} - next run at {nxt}"
+            + (f", and for {ev['name']} at {_local(ev['start'])}" if ev else ""))
         run_state["waiting_logged"] = key
     return 60
 
