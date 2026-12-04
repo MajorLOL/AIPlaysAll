@@ -104,7 +104,7 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     ret.emplace_back(make_OptionsPanel<GameSettingsPanel>());
 
     //  AIPlaysAll: Claude plays toward a goal the user writes down.
-    ret.emplace_back("---- Claude ----");
+    ret.emplace_back("---- AI ----");
     ret.emplace_back(AIPlaysAll::ClaudePlays::make_claude_plays(AIPlaysAll::ClaudePlays::GameId::SWORD_SHIELD));
 
     ret.emplace_back("---- QoL Macros ----");

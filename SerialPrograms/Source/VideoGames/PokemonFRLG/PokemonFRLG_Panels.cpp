@@ -74,7 +74,7 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     //  AIPlaysAll: Claude plays toward a goal the user writes down. Here
     //  with the routines of the AutoStory; the other lists have the one of
     //  AIPlaysAll/ClaudePlays.
-    ret.emplace_back("---- Claude ----");
+    ret.emplace_back("---- AI ----");
     ret.emplace_back(make_SingleSwitchProgram<ClaudePlays>());
 
     //  AIPlaysAll's own programs that have not been tested on a console

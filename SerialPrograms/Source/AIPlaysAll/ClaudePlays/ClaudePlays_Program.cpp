@@ -1614,7 +1614,7 @@ GameOnlyList::GameOnlyList(GameId game)
 
 std::vector<PanelEntry> GameOnlyList::make_panels() const{
     std::vector<PanelEntry> ret;
-    ret.emplace_back("---- Claude ----");
+    ret.emplace_back("---- AI ----");
     ret.emplace_back(make_claude_plays(m_game));
     //  Splatoon 3 has a program of its own: a picture drawn on a post.
     if (m_game == GameId::SPLATOON_3){
@@ -1645,7 +1645,7 @@ OtherGamesList::OtherGamesList()
 
 std::vector<PanelEntry> OtherGamesList::make_panels() const{
     std::vector<PanelEntry> ret;
-    ret.emplace_back("---- Claude ----");
+    ret.emplace_back("---- AI ----");
     ret.emplace_back(make_claude_plays(GameId::OTHER_GAMES));
     add_macro(ret, GameId::OTHER_GAMES);
     return ret;
