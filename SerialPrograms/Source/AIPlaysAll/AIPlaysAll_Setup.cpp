@@ -9964,6 +9964,15 @@ public:
             canvas.end_installation();
         }
     }
+    //  A console double-clicked: the first click picked it, the second goes on
+    //  with it (as Continue does), the same as a game on the next screen.
+    virtual void double_activate(Canvas& canvas, const QString& id) override{
+        const int index = index_of(id);
+        if (index < 0 || index >= CONSOLE_COUNT || !CONSOLES[index].supported || m_selected != index){
+            return;
+        }
+        proceed(canvas);
+    }
     virtual void escape_pressed(Canvas& canvas) override{
         if (m_again){
             canvas.leave_console_again();
@@ -17209,7 +17218,8 @@ int run_setup_test(QApplication& application, const QString& folder){
             net_canvas.wait(2.5);
             checker.check(net_canvas.page_name() == "console" && net_canvas.click(net.tile) && net_canvas.page_state() == "selected=" + QString::fromLatin1(net.code), name + " can be picked");
             net_canvas.wait(0.3);
-            net_canvas.click("continue");
+            //  A double-click on the console goes on, as Continue does.
+            checker.check(net_canvas.double_click(net.tile), name + ": a double-click on the console goes on");
             net_canvas.wait(2.8);
             const QString state = net_canvas.page_state();
             checker.check(net_canvas.page_name() == "net", name + " leads to the page of its connection, not to the boards");
