@@ -174,6 +174,12 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/story.py`
 - A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/story_spec.py`
 - A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/team_sim.py`
+- A `SerialPrograms/Scripts/PokemonRSE/AutoStory/.gitignore`
+- A `SerialPrograms/Scripts/PokemonRSE/AutoStory/README.md`
+- A `SerialPrograms/Scripts/PokemonRSE/AutoStory/generate.py`
+- A `SerialPrograms/Scripts/PokemonRSE/AutoStory/rse_data.py`
+- A `SerialPrograms/Scripts/PokemonRSE/AutoStory/rse_engine.py`
+- A `SerialPrograms/Scripts/PokemonRSE/AutoStory/story_spec_emerald.py`
 
 ## `SerialPrograms/Source/CommonFramework`
 
@@ -596,6 +602,9 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 ## `SerialPrograms/Source/VideoGames/PokemonRSE`
 
 - M `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_Panels.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStory.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStory.h`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryData.h`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_ShinyHunt-Wild.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_ShinyHunt-Wild.h`
 

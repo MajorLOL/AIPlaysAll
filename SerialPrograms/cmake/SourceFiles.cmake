@@ -2776,6 +2776,9 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonRSE/PokemonRSE_Settings.h
     Source/VideoGames/PokemonRSE/PokemonRSE_Tests.cpp
     Source/VideoGames/PokemonRSE/PokemonRSE_Tests.h
+    Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStory.cpp
+    Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStory.h
+    Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryData.h
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_AudioStarterReset.cpp
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_AudioStarterReset.h
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_GiftReset.cpp
