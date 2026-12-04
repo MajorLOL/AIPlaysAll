@@ -1622,6 +1622,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PokemonGoDaily.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoDaily.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoDailyCheck.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoEvents.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoEvents.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoFight.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoFight.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoFlow.cpp
