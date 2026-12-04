@@ -26,6 +26,7 @@
 #include "Common/Cpp/CancellableScope.h"
 #include "Common/Cpp/Color.h"
 #include "Common/Cpp/Exceptions.h"
+#include "Common/Cpp/Filesystem/Filesystem.h"
 #include "Common/Cpp/Json/JsonArray.h"
 #include "Common/Cpp/Json/JsonObject.h"
 #include "Common/Cpp/Json/JsonValue.h"
@@ -59,6 +60,9 @@ constexpr double FLATNESS_WARNING_STDDEV = 4.0;
 //  first page alone.
 constexpr int SECOND_PAGE_TIMEOUT_S = 120;
 
+//  How long to wait for the first page to show a flat (not scrolling) color picker.
+constexpr int FIRST_PAGE_TIMEOUT_S = 10;
+
 using Color3 = std::array<double, 3>;
 
 //  The 60 reference colors of the Switch user-icon "Edit Background" color picker, in the order
@@ -66,7 +70,7 @@ using Color3 = std::array<double, 3>;
 //  then Blue0..5, Purple0..5, Pink0..5, Gray0..5, BlueGray0..5. The "Up" page shows the first 30
 //  (the top 5 rows) and the "Down" page the last 30 (the bottom 5 rows).
 //
-//  These are the ground-trund colors, averaged from the undistorted "Reference" calibration pairs
+//  These are the ground-truth colors, averaged from the undistorted "Reference" calibration pairs
 //  in color_profile_labels.json (the CFW-BrightBG / CFW-DarkBG Switch 1 dumps). They are the same
 //  on every console, so a single table serves both layouts.
 const Color3 REFERENCE_COLORS[60] = {
@@ -182,6 +186,29 @@ const PatchLayout LAYOUT_SWITCH2 = {
         {600, 744},
         {760, 904},
     },
+};
+
+//  The measured profiles of color_profile_to_transform.json in PokemonAutomation/CommandLineTests
+//  (CaptureCardCalibration/, commit d85c7c9, 1 December 2026), built in so that the tool also works
+//  on a normal installation, where the CommandLineTests folder is not present. When that folder is
+//  there, its file is read instead, so new profiles are picked up without a rebuild.
+struct BuiltInProfile{
+    const char* label;
+    ColorTransform3x4 transform;
+};
+const BuiltInProfile BUILT_IN_PROFILES[] = {
+    {"Reference", {{{1.0, 0.0, 0.0, 0.0}, {0.0, 1.0, 0.0, 0.0}, {0.0, 0.0, 1.0, 0.0}}}},
+    {"Console-Screenshot", {{{0.99742, -0.00119, -0.00017, 0.61492}, {6e-05, 0.99585, 0.00057, 0.31412}, {-0.00162, 0.00069, 0.99705, 0.57427}}}},
+    {"Win-CheapCard", {{{1.4122, -0.21622, -0.04304, -12.67694}, {0.07505, 1.0146, 0.05472, -9.0462}, {-0.0788, -0.15477, 1.38583, -12.73906}}}},
+    {"Win-CheapCard-GreenShift", {{{1.3203, -0.15623, -0.01357, -12.8434}, {-0.04479, 1.21001, -0.01562, -10.04735}, {-0.05613, -0.15399, 1.35723, -12.67495}}}},
+    {"Win-CheapCard-HighContrast", {{{1.6304, -0.24962, -0.04612, -32.97919}, {0.08095, 1.18592, 0.07449, -31.31565}, {-0.10419, -0.19969, 1.62502, -32.67757}}}},
+    {"Win-MYPIN", {{{0.98086, -0.05106, -0.00127, -4.94545}, {0.03679, 0.89118, -0.00783, -3.77839}, {-0.00877, -0.06012, 0.99703, -7.10424}}}},
+    {"Win-Shadowcast", {{{1.35369, -0.29994, -0.06059, 5.67706}, {-0.00659, 0.92186, 0.06959, 7.87671}, {0.02159, 0.03354, 0.94281, 5.59027}}}},
+    {"Win-Shadowcast-GreenShift", {{{1.28694, -0.27326, -0.02687, 5.107}, {-0.11398, 1.09427, 0.00517, 6.84445}, {0.02134, 0.05613, 0.91827, 4.91989}}}},
+    {"Win-Elgato", {{{0.99861, 0.00213, -0.00128, -0.92259}, {0.00061, 0.99841, 0.00189, -0.04764}, {2e-05, 0.00507, 0.99862, -1.76288}}}},
+    {"Mac-Mirabox-HighContrast", {{{1.51067, -0.15809, -0.0213, -32.00621}, {-0.06806, 1.42838, -0.01734, -31.61054}, {-0.06685, -0.1788, 1.55569, -30.84256}}}},
+    {"Mac-Mirabox", {{{1.23276, -0.2002, -0.04275, 5.27863}, {0.05744, 0.87912, 0.04649, 8.08981}, {-0.07747, -0.15089, 1.21847, 4.87892}}}},
+    {"Mac-Mirabox-GreenShift", {{{1.16851, -0.16505, -0.01268, 4.13036}, {-0.04841, 1.0481, -0.0126, 6.95238}, {-0.05374, -0.16332, 1.20848, 3.91503}}}},
 };
 
 //  The (console layout, page) combinations to try when auto-detecting the layout.
@@ -337,8 +364,9 @@ Detection detect(const ImageViewRGB32& image, const std::vector<std::pair<std::s
 
 
 //  Solve a 4x4 linear system A x = b with Gaussian elimination and partial pivoting.
-//  On success, `b` is overwritten with the solution and true is returned.
-void solve4(double A[4][4], double b[4]){
+//  On success, `b` is overwritten with the solution and true is returned. A (near) singular
+//  system returns false and leaves `b` unusable.
+bool solve4(double A[4][4], double b[4]){
     for (int col = 0; col < 4; col++){
         int pivot = col;
         for (int r = col + 1; r < 4; r++){
@@ -347,7 +375,7 @@ void solve4(double A[4][4], double b[4]){
             }
         }
         if (std::abs(A[pivot][col]) < 1e-12){
-            return;
+            return false;
         }
         if (pivot != col){
             for (int c = col; c < 4; c++){
@@ -373,11 +401,13 @@ void solve4(double A[4][4], double b[4]){
         }
         b[r] = s / A[r][r];
     }
+    return true;
 }
 
 //  Least squares on a (n x 4) design matrix `D` (row-major): find c minimizing ||D c - y||^2.
 //  Solves the 4x4 normal equations. `y` and `c` have 4 / n entries respectively.
-void least_squares_4(const double* D, int n, const double* y, double c[4]){
+//  Returns false (and leaves `c` unchanged) when the samples don't determine the fit.
+bool least_squares_4(const double* D, int n, const double* y, double c[4]){
     double A[4][4] = {};
     for (int i = 0; i < 4; i++){
         for (int j = 0; j < 4; j++){
@@ -396,10 +426,13 @@ void least_squares_4(const double* D, int n, const double* y, double c[4]){
         }
         b[j] = s;
     }
-    solve4(A, b);
+    if (!solve4(A, b)){
+        return false;
+    }
     for (int j = 0; j < 4; j++){
         c[j] = b[j];
     }
+    return true;
 }
 
 //  Fit `captured = clip(M @ reference + b, 0, 255)` and return the (3, 4) matrix [M | b].
@@ -443,7 +476,7 @@ ColorTransform3x4 fit_raw_transform(const Color3* reference, const Color3* captu
             }
             return s;
         };
-        auto solve_subset = [&](const std::vector<int>& idx, double coef[4]){
+        auto solve_subset = [&](const std::vector<int>& idx, double coef[4]) -> bool{
             const int count = (int)idx.size();
             std::vector<double> Dsub((size_t)count * 4);
             std::vector<double> ysub((size_t)count);
@@ -453,10 +486,12 @@ ColorTransform3x4 fit_raw_transform(const Color3* reference, const Color3* captu
                 }
                 ysub[(size_t)k] = y[(size_t)idx[k]];
             }
-            least_squares_4(&Dsub[0], count, &ysub[0], coef);
+            return least_squares_4(&Dsub[0], count, &ysub[0], coef);
         };
 
-        double coef[4];
+        //  Identity for this channel: the starting point if even the first fit can't be solved.
+        double coef[4] = {0.0, 0.0, 0.0, 0.0};
+        coef[ch] = 1.0;
         {
             //  Start from a plain least-squares fit on the samples whose captured value is not clipped.
             std::vector<int> idx;
@@ -488,7 +523,9 @@ ColorTransform3x4 fit_raw_transform(const Color3* reference, const Color3* captu
                 break;
             }
             double candidate[4];
-            solve_subset(idx, candidate);
+            if (!solve_subset(idx, candidate)){
+                break;
+            }
 
             //  Step towards the candidate, halving until the loss decreases.
             double step = 1.0;
@@ -572,7 +609,13 @@ void CaptureCardCalibration::program(GameConsole::ConsoleProgramEnvironment& env
     //  Load the measured capture card profiles.
     const std::string filename = UNIT_TEST_RESOURCE_PATH() + "CaptureCardCalibration/color_profile_to_transform.json";
     std::vector<std::pair<std::string, ColorTransform3x4>> profiles;
-    {
+    if (!Filesystem::exists(Filesystem::Path(filename))){
+        //  A normal installation has no CommandLineTests folder: use the built-in copy.
+        for (const BuiltInProfile& profile : BUILT_IN_PROFILES){
+            profiles.emplace_back(profile.label, profile.transform);
+        }
+        env.log("Using the " + std::to_string(profiles.size()) + " built-in capture card profiles.");
+    }else{
         const JsonValue json = load_json_file(filename);
         for (const auto& item : json.to_object_throw(filename)){
             const JsonArray& rows = item.second.to_array_throw(filename);
@@ -591,6 +634,7 @@ void CaptureCardCalibration::program(GameConsole::ConsoleProgramEnvironment& env
             }
             profiles.emplace_back(item.first, m);
         }
+        env.log("Loaded " + std::to_string(profiles.size()) + " capture card profiles from " + filename + ".");
     }
     if (profiles.empty()){
         env.log("No capture card profiles found in " + filename + ".", COLOR_RED);
@@ -601,8 +645,30 @@ void CaptureCardCalibration::program(GameConsole::ConsoleProgramEnvironment& env
     //  patches) and compare all 60 captured colors against every profile.
 
     //  Phase 1: grab the page that is currently shown and detect which console / page it is.
-    VideoSnapshot snapshot = env.console().video().snapshot_latest_blocking();
-    if (!snapshot.frame || snapshot.frame->width() == 0 || snapshot.frame->height() == 0){
+    //  A frame taken while the list is still scrolling (or before the picker is open) samples
+    //  across patch edges, so wait a little for a flat frame before using one that isn't.
+    Detection det1;
+    bool have_frame = false;
+    {
+        const std::chrono::steady_clock::time_point deadline =
+            std::chrono::steady_clock::now() + std::chrono::seconds(FIRST_PAGE_TIMEOUT_S);
+        while (true){
+            scope.throw_if_cancelled();
+            const VideoSnapshot snapshot = env.console().video().snapshot_latest_blocking();
+            if (snapshot.frame && snapshot.frame->width() != 0 && snapshot.frame->height() != 0){
+                det1 = detect(*snapshot.frame, profiles);
+                have_frame = true;
+                if (det1.flat()){
+                    break;
+                }
+            }
+            if (std::chrono::steady_clock::now() >= deadline){
+                break;
+            }
+            scope.wait_for(std::chrono::milliseconds(200));
+        }
+    }
+    if (!have_frame){
         env.log(
             "No video frame available. Connect a capture card and put the Switch on the user-icon "
             "'Edit Background' color picker page, then run again.",
@@ -610,7 +676,6 @@ void CaptureCardCalibration::program(GameConsole::ConsoleProgramEnvironment& env
         );
         return;
     }
-    const Detection det1 = detect(*snapshot.frame, profiles);
     if (!det1.flat()){
         env.log(
             "Warning: the sampled patches aren't flat (max stddev " + fnum(det1.max_stddev, 1) +
@@ -673,15 +738,21 @@ void CaptureCardCalibration::program(GameConsole::ConsoleProgramEnvironment& env
         captured = det1.captured;
     }
 
-    //  Match against every profile.
-    std::string best_label;
-    double best_err = 1e300;
+    //  Match against every profile, and log the closest ones so a near tie is visible.
+    std::vector<std::pair<double, std::string>> ranking;
     for (const auto& profile : profiles){
         const double err = clip_aware_rms(profile.second, reference.data(), captured.data(), captured.size());
-        if (err < best_err){
-            best_err = err;
-            best_label = profile.first;
+        ranking.emplace_back(err, profile.first);
+    }
+    std::sort(ranking.begin(), ranking.end());
+    const std::string best_label = ranking[0].second;
+    const double best_err = ranking[0].first;
+    {
+        std::string closest = "Closest profiles:";
+        for (size_t i = 0; i < ranking.size() && i < 3; i++){
+            closest += "\n    " + ranking[i].second + ": " + fnum(ranking[i].first, 2) + " levels";
         }
+        env.log(closest);
     }
 
     const double threshold = THRESHOLD;
