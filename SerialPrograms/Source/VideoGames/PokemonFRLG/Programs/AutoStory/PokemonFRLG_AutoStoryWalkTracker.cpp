@@ -43,9 +43,13 @@ int axis_y(DpadPosition direction){
 }
 
 
-WalkTracker::WalkTracker(DpadPosition direction, double frames_per_tile)
+WalkTracker::WalkTracker(
+    DpadPosition direction, double frames_per_tile,
+    std::optional<ImageFloatBox> game_box
+)
     : VisualInferenceCallback("WalkTracker")
     , m_tracker(axis_x(direction), axis_y(direction), max_speed(frames_per_tile))
+    , m_game_box(game_box)
     , m_start(WallClock::min())
     , m_last(WallClock::min())
 {}
@@ -71,7 +75,9 @@ bool WalkTracker::process_frame(const VideoSnapshot& frame){
         m_start = frame.timestamp;
     }
 
-    ImageViewRGB32 game = extract_box_reference(*frame.frame, GameSettings::instance().GAME_BOX);
+    ImageViewRGB32 game = extract_box_reference(
+        *frame.frame, m_game_box ? *m_game_box : (ImageFloatBox)GameSettings::instance().GAME_BOX
+    );
     AutoStoryScroll::sample_screen(
         m_screen,
         game.data(), game.bytes_per_row(),
@@ -147,9 +153,10 @@ bool TurnsOnWatcher::process_frame(const VideoSnapshot& frame){
 
 
 
-StableScreenWatcher::StableScreenWatcher(Milliseconds duration)
+StableScreenWatcher::StableScreenWatcher(Milliseconds duration, std::optional<ImageFloatBox> game_box)
     : VisualInferenceCallback("StableScreenWatcher")
     , m_duration(duration)
+    , m_game_box(game_box)
     , m_last(WallClock::min())
     , m_stable_since(WallClock::min())
 {}
@@ -161,7 +168,9 @@ bool StableScreenWatcher::process_frame(const VideoSnapshot& frame){
         return false;
     }
     m_last = frame.timestamp;
-    ImageViewRGB32 game = extract_box_reference(*frame.frame, GameSettings::instance().GAME_BOX);
+    ImageViewRGB32 game = extract_box_reference(
+        *frame.frame, m_game_box ? *m_game_box : (ImageFloatBox)GameSettings::instance().GAME_BOX
+    );
     AutoStoryScroll::sample_screen(
         m_screen,
         game.data(), game.bytes_per_row(),
