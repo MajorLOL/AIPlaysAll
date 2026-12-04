@@ -37,7 +37,7 @@ AIPlaysAll is not made, endorsed or supported by Nintendo, Game Freak, Creatures
 
 <img src="docs/images/consoles-panel.jpg" width="720" alt="The Consoles panel of AIPlaysAll: a table of every console with the board, the video, the reaction time and the status of each">
 
-*The programs of a game, here FireRed and LeafGreen, and the Consoles panel. Pictures that the build itself takes on GitHub Actions (`--ui-screenshots`), on a machine without a capture card or board.*
+*The programs of a game, here FireRed and LeafGreen, and the Consoles panel. Pictures that the build itself takes on GitHub Actions (`--ui-screenshots`), on a machine without a capture card or board. In the first picture the name AI Plays was put in by hand after the program was renamed from Claude Plays.*
 
 ## Getting it
 
