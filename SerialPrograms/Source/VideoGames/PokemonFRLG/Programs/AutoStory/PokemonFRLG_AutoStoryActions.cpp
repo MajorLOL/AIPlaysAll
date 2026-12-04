@@ -2138,8 +2138,7 @@ void story_pace(
         if (rt.save_after_heal && (done || record.blocks - saved_at >= SAVE_EVERY)){
             //  The save and the file agree: after a reset, the walk goes on
             //  from here.
-            story_save(rt, rt.has_dex);
-            story_saved(rt, done ? rt.step_index + 1 : rt.step_index);
+            story_save_and_note(rt, done ? rt.step_index + 1 : rt.step_index, rt.has_dex);
             saved_at = record.blocks;
             if (on_saved){
                 on_saved();
@@ -2855,9 +2854,8 @@ void grind_front(
             console.log("The party fainted while training. Back to the grass.", COLOR_ORANGE);
             since_heal = 0;
             if (rt.save_after_heal){
-                story_save(rt, rt.has_dex);
+                story_save_and_note(rt, rt.step_index, rt.has_dex);
                 rt.facing = DPAD_UP;
-                story_saved(rt, rt.step_index);
             }
             walk(to_grass_again);
             spot.arrived();
@@ -3020,8 +3018,7 @@ void story_grind(
         story_swap_party(rt, 1, slot);
     }
     if (rt.save_after_heal){
-        story_save(rt, rt.has_dex);
-        story_saved(rt, rt.step_index + 1);
+        story_save_and_note(rt, rt.step_index + 1, rt.has_dex);
     }
 }
 
@@ -3258,8 +3255,7 @@ void story_raise(StoryRuntime& rt, const StoryScript& script, const StoryStep& s
             try{
                 if (aim_vitamins(rt, kind, where) && rt.save_after_heal){
                     //  Saved with the vitamins in it: a reset does not lose them.
-                    story_save(rt, rt.has_dex);
-                    story_saved(rt, rt.step_index);
+                    story_save_and_note(rt, rt.step_index, rt.has_dex);
                 }
             }catch (OperationFailedException&){
                 console.log(where + ": the vitamins failed (see the error above): the training goes on as it is.", COLOR_ORANGE);
@@ -3299,8 +3295,7 @@ void story_raise(StoryRuntime& rt, const StoryScript& script, const StoryStep& s
     }
     exp_share_to(rt, 6, 1, where);
     if (rt.save_after_heal){
-        story_save(rt, rt.has_dex);
-        story_saved(rt, rt.step_index + 1);
+        story_save_and_note(rt, rt.step_index + 1, rt.has_dex);
     }
 }
 
