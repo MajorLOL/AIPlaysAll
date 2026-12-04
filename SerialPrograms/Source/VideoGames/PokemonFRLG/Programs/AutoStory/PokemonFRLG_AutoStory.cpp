@@ -3260,6 +3260,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     size_t failed_segment = (size_t)-1;     //  the save the last failure went back to
     size_t rescued_segment = (size_t)-1;    //  the Twitch chat's rescue mission was played for it
     size_t failed_step = (size_t)-1;
+    std::string last_failure;   //  what the last failure from that save said
     //  A loss in the League: the training for it, and how often it was lost.
     size_t league_training = (size_t)-1;
     for (size_t i = 0; i < script.segment_count; i++){
@@ -3670,6 +3671,19 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 failed_segment = resume_segment;
                 failed_step = resume_step;
             }
+            //  The same failure as the try before from this save: the reset
+            //  brought the game back to the same stop (4 December: the
+            //  walks out of Brock's and Lt. Surge's gyms, each reload the
+            //  same). So the log tells a stop from bad luck.
+            if (failures > 0 && e.message() == last_failure){
+                env.log(
+                    "The same failure as the try before, from the same save: the reset does not get past it. "
+                    "The save is likely not where the route expects the player (see the pictures in "
+                    "ErrorDumps).",
+                    COLOR_RED
+                );
+            }
+            last_failure = e.message();
             //  The League again (C13, C15). A loss costs nothing when the
             //  save in front of the room is loaded again, and the next try
             //  goes another way (the Champion was won at the 5th try once):
