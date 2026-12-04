@@ -447,6 +447,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/AIPlaysAll/Resources/tutorial-pico.mp4`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/widgets.qss`
 - A `SerialPrograms/Source/AIPlaysAll/Tools/TutorialFilms.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/Tools/make_films.sh`
 - A `SerialPrograms/Source/AIPlaysAll/Tools/tutorial_audio.py`
 
 ## `SerialPrograms/Source/PokemonBDSP`

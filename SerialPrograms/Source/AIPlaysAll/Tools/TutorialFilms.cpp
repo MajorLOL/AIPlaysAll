@@ -22,6 +22,9 @@
  *  events.txt has the time of each click and of the end of the flash, for the
  *  sound. The films are 1920 x 1080 at 30 pictures a second, about 90 seconds.
  *
+ *  make_films.sh (next to this file) does all of this on Linux with Qt 6.4
+ *  and makes the three films in one go.
+ *
  */
 
 #include "AIPlaysAll/AIPlaysAll_Setup.cpp"
@@ -79,7 +82,7 @@ public:
         if (m_ripple >= 0 && m_ripple < 1){
             const QPointF c = m_cursor + QPointF(PAGE_X, 0);
             const double r = 18 + 46 * m_ripple;
-            p.setPen(QPen(QColor(232, 125, 93, (int)(200 * (1 - m_ripple))), 5));
+            p.setPen(QPen(QColor(ORANGE.red(), ORANGE.green(), ORANGE.blue(), (int)(200 * (1 - m_ripple))), 5));
             p.setBrush(Qt::NoBrush);
             p.drawEllipse(c, r, r);
         }
@@ -123,9 +126,9 @@ public:
                     QPainterPath chip;
                     chip.addRoundedRect(QRectF(x, PAGE_H + 30, w, 48), 24, 24);
                     p.setPen(Qt::NoPen);
-                    p.setBrush(QColor(232, 125, 93));
+                    p.setBrush(ORANGE);
                     p.drawPath(chip);
-                    p.setPen(QColor(24, 12, 8));
+                    p.setPen(QColor(255, 255, 255));
                     p.drawText(QRectF(x, PAGE_H + 30, w, 48), Qt::AlignCenter, m_label);
                     x += w + 24;
                 }

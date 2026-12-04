@@ -1,5 +1,7 @@
 # AIPlaysAll: what to test on real hardware
 
+New to AIPlaysAll? Install it first with [QUICKSTART.md](QUICKSTART.md).
+
 Most of AIPlaysAll is built and tested by GitHub Actions on every change, but on a build machine: no console, no capture card, no board, no phone. The items below have **only been compiled and checked against made-up input**. Each one says what to do and what you should see. Tick what works, and report what does not.
 
 Only test what you have. One item done well helps more than ten done in a hurry.
@@ -7,7 +9,7 @@ Only test what you have. One item done well helps more than ten done in a hurry.
 ## Before you start
 
 - Use the newest build (the program updates itself, or see the Releases page). Write the build number (`v0.2.0.N`, in the title bar) in your report.
-- **How to report:** in the program, the log's **Copy for Claude** button copies the log (a long one becomes a file). Open an issue on GitHub with: the item's number below, what you saw, the build number, and the log or the self-test report. A short screen recording helps a lot when something moves wrong.
+- **How to report:** in the program, the log's **Copy for Claude** button copies the log (a long one becomes a file). Open an issue on GitHub with the form **Bug report (testers)** ([new issue](https://github.com/MajorLOL/AIPlaysAll/issues/new?template=bug_report.yml)), with: the item's number below, what you saw, the build number, and the log or the self-test report. A short screen recording helps a lot when something moves wrong.
 - Nothing here changes your game's save, except where an item says so (marked **deletes the save**).
 
 ## 1. The computer, the capture card and the board

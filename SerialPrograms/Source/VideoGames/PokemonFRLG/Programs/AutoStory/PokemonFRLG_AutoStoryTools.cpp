@@ -2709,9 +2709,8 @@ void story_heal(StoryRuntime& rt, const std::string& where, bool mid_step){
         return;
     }
     //  In front of the nurse: a good place to come back to.
-    story_save(rt, rt.has_dex);
+    story_save_and_note(rt, mid_step ? rt.step_index : rt.step_index + 1, rt.has_dex);
     rt.facing = DPAD_UP;
-    story_saved(rt, mid_step ? rt.step_index : rt.step_index + 1);
 }
 
 namespace{
@@ -2781,6 +2780,7 @@ StoryPlaceWanted story_place_wanted(const StoryRuntime& rt, const StoryStep& ste
 
 
 void story_saved(StoryRuntime& rt, size_t resume_at){
+    rt.save_unnoted = false;
     rt.resume_at = resume_at;
     rt.caught_at_save = rt.caught;
     if (rt.collection != nullptr){
@@ -3069,12 +3069,29 @@ void story_save(StoryRuntime& rt, bool has_pokedex, bool has_pokemon){
         console.log("The game did not save (no \"SAVING...\" seen). Again.", COLOR_ORANGE);
         pbf_mash_button(context, BUTTON_B, 1500ms);
     }
+    //  The game is saving: from here on its save is this one.
+    rt.save_unnoted = true;
     //  Let "SAVING... DON'T TURN OFF THE POWER." finish, then close the
     //  "saved the game" text.
     pbf_wait(context, 4000ms);
     pbf_mash_button(context, BUTTON_B, 1500ms);
     context.wait_for_all_requests();
     story_back_to_overworld(rt, "after saving");
+}
+
+void story_save_and_note(StoryRuntime& rt, size_t resume_at, bool has_pokedex, bool has_pokemon){
+    try{
+        story_save(rt, has_pokedex, has_pokemon);
+    }catch (OperationCancelledException&){
+        if (rt.save_unnoted){
+            rt.console.log("Stopped right after the game saved: the save is noted all the same.", COLOR_BLUE);
+            try{
+                story_saved(rt, resume_at);
+            }catch (...){}
+        }
+        throw;
+    }
+    story_saved(rt, resume_at);
 }
 
 

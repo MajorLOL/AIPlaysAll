@@ -81,6 +81,10 @@ There is no Windows machine or Qt 6.10 here. The real build and the tests run in
   `CHANGED-FILES.md`); a new idea or its status goes in the right `docs/roadmap/` file.
 - **Experimental:** nearly nothing has run on real hardware (Switch, PS3, Xbox, Pi,
   phone). Mark new console or program support "experimental" and say what was tested.
+- **Release notes:** each pre-release lists what changed since the last build
+  (`.github/scripts/release_notes.py`). Give a PR that testers notice a section
+  `## For testers` with points `- Fixed: ...`, `- New: ...` or `- Changed: ...` in
+  plain English (see `.github/pull_request_template.md`); without it the PR title is used.
 - **Git:** one feature or fix per PR, branch `claude/...`, PR into `main`, squash merge
   (the PR number ends up in the commit title). Do not push or open a PR without asking.
 - **Parallel work:** several Claude threads work in this repository at once. Before

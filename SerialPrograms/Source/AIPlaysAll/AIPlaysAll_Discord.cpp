@@ -239,7 +239,7 @@ MessagesOption::MessagesOption()
     )
     , DETOURS(
         "<b>Each detour of the chat (AI Plays):</b><br>What the chat chose, who proposed it, the votes, "
-        "and whether Claude made it in time. Tags: ClaudePlays, Notifs.",
+        "and whether Claude made it in time. Tags: AIPlays, Notifs.",
         LockMode::UNLOCK_WHILE_RUNNING,
         true
     )
@@ -840,7 +840,7 @@ void detour_done(
             {"Chosen by:", by.empty() ? std::string() : by + " (" + std::to_string(votes) + (votes == 1 ? " vote)" : " votes)")},
             {"Time:", used_ms > 0 ? duration_text(used_ms) : std::string()},
         },
-        {"ClaudePlays"}, false
+        {"AIPlays"}, false
     );
 }
 
@@ -1064,7 +1064,7 @@ QWidget* channels_page(QWidget* parent){
         "Showcase: shinies and other rare finds of the programs.\n"
         "LiveHost: the raids that a program hosts.\n"
         "Stream: the stream went live, and ended.\n"
-        "ClaudePlays: each detour of the chat.\n"
+        "AIPlays: each detour of the chat.\n"
         "A channel such as #shinies gets only Showcase; a channel such as #live gets Stream."
     ));
 

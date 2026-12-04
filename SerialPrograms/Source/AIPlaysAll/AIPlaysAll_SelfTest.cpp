@@ -3141,6 +3141,24 @@ int check_updater(const QString& out, Logger& logger){
     );
     check(whats_new_items("## What’s Changed\r\n* A\r\n").size() == 1, "GitHub's own heading, with a curly quote");
     check(whats_new_items("* a point without a heading").isEmpty(), "no section, no points");
+    check(
+        whats_new_items(
+            "## What's new\n\n* Fixed: AutoStory saves with slow text (#273)\n* New: a button (#5)\n"
+            "* A title without a kind\n\nSince v0.2.0.1: https://x\n\n## About this build\n\ntext\n"
+        ) == QStringList({"Fixed: AutoStory saves with slow text (#273)", "New: a button (#5)", "A title without a kind"}),
+        "the points of .github/scripts/release_notes.py, kinds and numbers kept"
+    );
+    {
+        const int b10 = version_number("0.2.0.10");
+        const int b12 = version_number("0.2.0.12");
+        check(news_shown_after(b10, b12, true) == b10, "after an update: what is new since the build seen last");
+        check(news_shown_after(b10, b12, false) == b10, "a newer build unpacked by hand: the same");
+        check(news_shown_after(0, b12, true) == b12 - 1, "updated, no build seen yet: only this build");
+        check(news_shown_after(0, b12, false) == -1, "the first start: nothing");
+        check(news_shown_after(b12, b12, true) == -1, "seen already: nothing");
+        check(news_shown_after(b12, b10, false) == -1, "an older build: nothing");
+        check(news_shown_after(b10, 0, true) == -1, "a local build: nothing");
+    }
 
     const QString A64(64, 'a');
     const QString B64(64, 'b');

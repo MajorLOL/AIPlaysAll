@@ -1304,8 +1304,7 @@ void AutoStory::run_segment(
             story_scripted_battle(rt, label);
             break;
         case StepType::SAVE:
-            story_save(rt, step.p0 == 1);
-            story_saved(rt, i + 1);
+            story_save_and_note(rt, i + 1, step.p0 == 1);
             break;
         case StepType::GRIND:
             story_grind(rt, script, step, EXTRA_LEVELS);
@@ -3708,8 +3707,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 //  The nurse's words after the loss, if any are still up:
                 //  the start menu only opens once the player is free.
                 story_back_to_overworld(rt, "after the loss in " + id);
-                story_save(rt, rt.has_dex);
-                story_saved(rt, 0);
+                story_save_and_note(rt, 0, rt.has_dex);
                 resume_segment = current_segment;
                 resume_step = 0;
                 failures = 0;
@@ -3840,8 +3838,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                         //  still up: the start menu only opens once the
                         //  player is free.
                         story_back_to_overworld(rt, "after the loss in " + id);
-                        story_save(rt, rt.has_dex);
-                        story_saved(rt, after_nurse);
+                        story_save_and_note(rt, after_nurse, rt.has_dex);
                         saved = true;
                     }catch (OperationFailedException&){
                         league_save_failures++;
@@ -3986,8 +3983,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                             rt.has_dex = script.segments[current_segment].has_dex;
                         }
                         story_back_to_overworld(rt, "after the rescue mission");
-                        story_save(rt, rt.has_dex);
-                        story_saved(rt, 0);
+                        story_save_and_note(rt, 0, rt.has_dex);
                         resume_segment = current_segment;
                         resume_step = 0;
                         failures = 0;

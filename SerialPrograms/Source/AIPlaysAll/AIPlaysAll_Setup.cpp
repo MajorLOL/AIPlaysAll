@@ -59,6 +59,7 @@
 #include <QCursor>
 #include <QPixmap>
 #include <QPointer>
+#include <QProcess>
 #include <QPushButton>
 #include <QRadialGradient>
 #include <QRegularExpression>
@@ -107,6 +108,7 @@
 #include "AIPlaysAll_PiCard.h"
 #include "AIPlaysAll_Scrub.h"
 #include "AIPlaysAll_Setup.h"
+#include "AIPlaysAll_TestLog.h"
 #include "AIPlaysAll_Theme.h"
 #include "AIPlaysAll_OldSettings.h"
 
@@ -527,6 +529,14 @@ public:
     virtual QString about() const{
         return QString();
     }
+    //  A program stopped with this error: true when the page makes the test
+    //  log (the zip for testers, AIPlaysAll_TestLog.h) itself, with its own
+    //  debug report; otherwise the window makes one with what it knows.
+    virtual bool program_error(Canvas& canvas, const QString& error){
+        (void)canvas;
+        (void)error;
+        return false;
+    }
 };
 
 struct Hit{
@@ -595,6 +605,63 @@ public:
             data->setUrls({QUrl::fromLocalFile(path)});
             QGuiApplication::clipboard()->setMimeData(data);
         }
+    }
+    //  Explorer, with this file selected in its folder (elsewhere: the folder).
+    void show_in_folder(const QString& path){
+        m_last_folder = QFileInfo(path).absolutePath();
+        if (m_test_mode){
+            return;
+        }
+#ifdef _WIN32
+        if (QProcess::startDetached("explorer.exe", {"/select,", QDir::toNativeSeparators(path)})){
+            return;
+        }
+#endif
+        QDesktopServices::openUrl(QUrl::fromLocalFile(m_last_folder));
+    }
+    //  The folder Debug: next to the program, or in the documents when that
+    //  cannot be written.
+    QString debug_folder() const{
+        QString folder = QDir(m_app_folder.isEmpty() ? QDir::currentPath() : m_app_folder).filePath("Debug");
+        if (!QDir().mkpath(folder)){
+            folder = QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)).filePath("AIPlaysAll Debug");
+            QDir().mkpath(folder);
+        }
+        return folder;
+    }
+    //  ---- the test log: one zip with the debug report, the error pictures
+    //  of the run and the end of the log (AIPlaysAll_TestLog.h)
+    //  Not made yet for this error (once per error and run).
+    bool test_log_due(const QString& error) const{
+        return !error.isEmpty() && error != m_test_log_error;
+    }
+    //  Makes it in the folder Debug and, when "show", Explorer shows it there.
+    //  "since": the start of the run (ms since the epoch); 0: the start of the
+    //  last run of the window, or the last two hours.
+    TestLogResult make_test_log(const QString& report, const QStringList& log_lines, const QString& error, qint64 since, bool show){
+        TestLogRequest request;
+        request.report = report;
+        request.log_lines = log_lines;
+        request.error = error;
+        request.since_msec = since > 0 ? since : m_app_busy_since;
+        request.out_folder = debug_folder();
+        if (m_test_mode){
+            //  Only the test's own folder: nothing of this computer.
+            request.base_folder = m_app_folder.isEmpty() ? request.out_folder : m_app_folder;
+            request.log_file = m_app_folder.isEmpty() ? QString("-") : QDir(m_app_folder).filePath("AIPlaysAll.log");
+        }
+        if (!error.isEmpty()){
+            m_test_log_error = error;
+        }
+        TestLogResult result = AIPlaysAll::make_test_log(request);
+        m_last_test_log = result.path;
+        if (!result.path.isEmpty() && show){
+            show_in_folder(result.path);
+        }
+        return result;
+    }
+    const QString& last_test_log() const{
+        return m_last_test_log;
     }
     void open_device_manager(){
         m_device_manager_opened = true;
@@ -831,6 +898,12 @@ public:
         return m_resume_program;
     }
     virtual void set_state(bool busy, const QString& text) override{
+        if (busy && !m_app_busy){
+            //  A new run: its error gets a test log of its own, with the
+            //  pictures from now on.
+            m_app_busy_since = QDateTime::currentMSecsSinceEpoch();
+            m_test_log_error.clear();
+        }
         m_app_busy = busy;
         m_app_state = text;
         update();
@@ -869,6 +942,29 @@ public:
         }
         m_app_error = text;
         update();
+        //  The zip for testers, once for this error (see make_test_log()).
+        if (test_log_due(text) && (m_page == nullptr || !m_page->program_error(*this, text))){
+            make_test_log(basic_report(text), QStringList(), text, 0, true);
+        }
+    }
+    //  The debug report of a program that did not run on the programs page
+    //  (the classic panel): what the window knows; the log is in the zip.
+    QString basic_report(const QString& error) const{
+        QStringList out;
+        out << "# AIPlaysAll debug report";
+        out << "";
+        if (!m_request.build.isEmpty()){
+            out << "Build: " + m_request.build;
+        }
+        out << "Time: " + QDateTime::currentDateTime().toString("yyyy-MM-dd HH:mm:ss");
+        out << "System: " + QSysInfo::prettyProductName() + " (" + QSysInfo::currentCpuArchitecture() + "), Qt " + QString::fromLatin1(qVersion());
+        out << "Language: " + current_language_code();
+        out << "Screen: " + QString::fromLatin1(m_page == nullptr ? "none" : m_page->name()) +
+            (m_app_state.isEmpty() ? QString() : " (" + m_app_state + ")");
+        out << "Stopped with an error: " + error;
+        out << "";
+        out << "The output log of this run is in log-tail.txt.";
+        return out.join("\n") + "\n";
     }
     const QString& app_error() const{
         return m_app_error;
@@ -1440,6 +1536,11 @@ private:
     std::vector<AppController> m_app_controllers;
     std::vector<AppVideo> m_app_videos;
     QString m_app_error;
+    //  The test log: the error it was made for, the zip, and when the last
+    //  run started.
+    QString m_test_log_error;
+    QString m_last_test_log;
+    qint64 m_app_busy_since = 0;
     QPointer<QWidget> m_claude;
     bool m_claude_shown = false;
     bool m_run_after_open = false;
@@ -6238,6 +6339,8 @@ public:
             toast(T("Copied."));
         }else if (id == "save-log"){
             save_report(canvas);
+        }else if (id == "save-zip"){
+            save_test_log(canvas, canvas.app_error(), true);
         }else if (id == "opt-close"){
             close_options();
             canvas.take_focus();
@@ -6696,6 +6799,7 @@ private:
         }
         m_run = RunState::STARTING;
         m_run_program = program->name;
+        m_run_started_msec = QDateTime::currentMSecsSinceEpoch();
         m_run_wait = 0;
         m_run_spans.push_back({m_clock, -1.0});
         canvas.set_focus_id("start");
@@ -6770,7 +6874,40 @@ private:
         m_input.give_back();
         if (!error.isEmpty()){
             toast(QFontMetricsF(ui_font(21, 600)).elidedText(T("Stopped with an error: %1").arg(error), Qt::ElideRight, 640));
+            //  The zip for testers, and Explorer shows it.
+            if (canvas.test_log_due(error)){
+                save_test_log(canvas, error, false);
+            }
         }
+    }
+    //  The window was told of an error: while the program still runs here
+    //  end_run() makes the test log (it is still busy closing); otherwise now,
+    //  with this page's report.
+    virtual bool program_error(Canvas& canvas, const QString& error) override{
+        if (!running_here()){
+            save_test_log(canvas, error, false);
+        }
+        return true;
+    }
+    //  The debug report, the error pictures of the last run and the end of
+    //  the log in one zip in the folder Debug ("Save .zip", or after an
+    //  error). "by_hand": the button, which says what is in it.
+    void save_test_log(Canvas& canvas, const QString& error, bool by_hand){
+        poll_log();
+        QStringList lines;
+        for (const LogEntry& entry : m_log){
+            lines << entry.text;
+        }
+        const TestLogResult result = canvas.make_test_log(report(), lines, error, m_run_started_msec, true);
+        if (!by_hand){
+            return;
+        }
+        if (result.path.isEmpty()){
+            toast(T("Could not save the file."));
+            return;
+        }
+        m_saved_path = QFileInfo(result.path).fileName();
+        toast(T("Saved a .zip with %1 error pictures in the folder Debug.").arg(result.pictures));
     }
 
     //  ---- the log
@@ -7016,11 +7153,7 @@ private:
     //  The report in a file of the folder Debug (next to the program, or in
     //  the documents when that cannot be written): its path, or nothing.
     QString write_report(const Canvas& canvas, const QString& text, const QString& extension){
-        QString folder = QDir(canvas.app_folder().isEmpty() ? QDir::currentPath() : canvas.app_folder()).filePath("Debug");
-        if (!QDir().mkpath(folder)){
-            folder = QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)).filePath("AIPlaysAll Debug");
-            QDir().mkpath(folder);
-        }
+        const QString folder = canvas.debug_folder();
         const QString path = QDir(folder).filePath("AIPlaysAll-debug-" + QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss") + extension);
         QFile file(path);
         if (!file.open(QIODevice::WriteOnly | QIODevice::Text)){
@@ -8080,12 +8213,14 @@ private:
         const QString copy_claude_text = T("Copy for Claude");
         const QString copy_log_text = T("Copy log");
         const QString save_text = T("Save .txt");
+        const QString zip_text = T("Save .zip");
         double fs = 22;
         for (;; fs -= 1){
             const double k = fs / 22.0;
             const QFont f = ui_font(fs, 600);
             const double total = text_width(f, copy_claude_text) + 58 * k + 14 * k +
-                text_width(f, copy_log_text) + 50 * k + 22 * k + text_width(f, save_text) + 16 * k;
+                text_width(f, copy_log_text) + 50 * k + 22 * k + text_width(f, save_text) + 16 * k +
+                14 * k + text_width(f, zip_text) + 16 * k;
             if (total <= m_log_rect.width() - 36 || fs <= 14){
                 break;
             }
@@ -8137,6 +8272,20 @@ private:
                 panel(painter, rect.adjusted(-5, -5, 5, 5), 30, QColor(), with_alpha(YELLOW, 0.9 * a), 2.2);
             }
             canvas.add_hit("save-log", rect);
+            bx = rect.right() + 14 * k;
+        }
+        {
+            //  The test log: the report, the error pictures and the log in one
+            //  zip (AIPlaysAll_TestLog.h).
+            const QString text = zip_text;
+            const double w = text_width(button_font, text) + 16 * k;
+            const QRectF rect(bx, by, w, 50);
+            const bool hover = canvas.hovered("save-zip");
+            draw_text_cy(painter, text, rect.center().x(), rect.center().y() + 1, button_font, with_alpha(ORANGE, (hover ? 1.0 : 0.85) * a), Qt::AlignHCenter);
+            if (canvas.focused("save-zip")){
+                panel(painter, rect.adjusted(-5, -5, 5, 5), 30, QColor(), with_alpha(YELLOW, 0.9 * a), 2.2);
+            }
+            canvas.add_hit("save-zip", rect);
         }
         if (m_toast_left > 0){
             const QFont font = ui_font(21, 600);
@@ -8438,6 +8587,9 @@ private:
     //  The program that runs on this page (see run_here()).
     RunState m_run = RunState::NONE;
     QString m_run_program;
+    //  When the last run here started (ms since the epoch): the test log
+    //  takes the pictures from then on. 0: none yet.
+    qint64 m_run_started_msec = 0;
     double m_run_wait = 0;
     //  When it ran (start and end on the clock of the page; end -1: it runs).
     std::vector<std::pair<double, double>> m_run_spans;
@@ -9963,6 +10115,15 @@ public:
             canvas.result().board_done = true;
             canvas.end_installation();
         }
+    }
+    //  A console double-clicked: the first click picked it, the second goes on
+    //  with it (as Continue does), the same as a game on the next screen.
+    virtual void double_activate(Canvas& canvas, const QString& id) override{
+        const int index = index_of(id);
+        if (index < 0 || index >= CONSOLE_COUNT || !CONSOLES[index].supported || m_selected != index){
+            return;
+        }
+        proceed(canvas);
     }
     virtual void escape_pressed(Canvas& canvas) override{
         if (m_again){
@@ -17209,7 +17370,8 @@ int run_setup_test(QApplication& application, const QString& folder){
             net_canvas.wait(2.5);
             checker.check(net_canvas.page_name() == "console" && net_canvas.click(net.tile) && net_canvas.page_state() == "selected=" + QString::fromLatin1(net.code), name + " can be picked");
             net_canvas.wait(0.3);
-            net_canvas.click("continue");
+            //  A double-click on the console goes on, as Continue does.
+            checker.check(net_canvas.double_click(net.tile), name + ": a double-click on the console goes on");
             net_canvas.wait(2.8);
             const QString state = net_canvas.page_state();
             checker.check(net_canvas.page_name() == "net", name + " leads to the page of its connection, not to the boards");
@@ -17986,6 +18148,49 @@ int run_setup_test(QApplication& application, const QString& folder){
         checker.check(!saved_name.isEmpty() && QFile::exists(QDir(app + "/Debug").filePath(saved_name)), "Save .txt makes a file in the folder Debug");
         checker.check(programs_canvas.last_folder().endsWith("Debug"), "and shows where it is");
 
+        //  The test log: the report, the error pictures of the run, the end of
+        //  the log and the last save in one zip.
+        {
+            auto write = [](const QString& path, const QByteArray& data){
+                QDir().mkpath(QFileInfo(path).absolutePath());
+                QFile file(path);
+                if (file.open(QIODevice::WriteOnly)){
+                    file.write(data);
+                }
+            };
+            write(app + "/ErrorDumps/20261204-180000-NoOverworld.png", "png");
+            write(app + "/Screenshots/AutoStory/failures/20261204-180001_C1_05_BROCK.jpg", "jpg");
+            write(app + "/ErrorDumps/20200101-000000-old.png", "old");
+            {
+                QFile old(app + "/ErrorDumps/20200101-000000-old.png");
+                if (old.open(QIODevice::ReadWrite)){
+                    (void)old.setFileTime(QDateTime(QDate(2020, 1, 1), QTime(0, 0)), QFileDevice::FileModificationTime);
+                }
+            }
+            write(app + "/AIPlaysAll.log",
+                "Story: segment C1_05_BROCK, step 8\nSaved. To go on from this save later: start at segment C1_05_BROCK, step 8.\n"
+                "Story: walking to the gym, C:\\Users\\Dennis\\x\n");
+            programs_canvas.click("save-zip");
+            const QString zip = programs_canvas.last_test_log();
+            QStringList names;
+            QString text;
+            const bool read = read_zip(zip, names, "report.md", text);
+            checker.check(read && zip.endsWith(".zip") && QFileInfo(zip).absolutePath() == QDir(app + "/Debug").absolutePath(),
+                "Save .zip makes a zip in the folder Debug");
+            checker.check(names.contains("report.md") && names.contains("log-tail.txt") &&
+                names.contains("pictures/ErrorDumps/20261204-180000-NoOverworld.png") &&
+                names.contains("pictures/AutoStory-failures/20261204-180001_C1_05_BROCK.jpg"),
+                "with the report, the end of the log and the error pictures");
+            checker.check(!names.contains("pictures/ErrorDumps/20200101-000000-old.png"), "but not the pictures of long ago");
+            checker.check(text.contains("# AIPlaysAll debug report") &&
+                text.contains("Last save or checkpoint: Saved. To go on from this save later: start at segment C1_05_BROCK, step 8."),
+                "the report says where the program last saved");
+            QString tail;
+            (void)read_zip(zip, names, "log-tail.txt", tail);
+            checker.check(tail.contains("walking to the gym") && !tail.contains("Dennis"), "the log in it is cleaned of what is private");
+            checker.check(programs_canvas.last_folder().endsWith("Debug"), "and Explorer shows it");
+        }
+
         //  A report too long for a chat message: a file, on the clipboard as a file.
         for (int c = 0; c < 500; c++){
             log.add(0, c % 2 == 0
@@ -18680,6 +18885,13 @@ int run_setup_test(QApplication& application, const QString& folder){
             checker.check(window_screen.app_error() == "Unable to detect the overworld." && window_screen.picture() != ready,
                 "an error that stopped the program is shown in the header");
             save(window_screen, folder, "setup-64b-window-error");
+            //  The zip for testers is made once for that error, and shown.
+            const QString zip = window_screen.last_test_log();
+            checker.check(zip.endsWith(".zip") && QFile::exists(zip) && window_screen.last_folder().endsWith("Debug"),
+                "a program that stopped with an error leaves a test log (zip) in the folder Debug");
+            window_screen.set_error(QString());
+            window_screen.set_error("Unable to detect the overworld.");
+            checker.check(window_screen.last_test_log() == zip, "once for the same error");
             window_screen.set_error(QString());
             window_screen.wait(0.3);
             checker.check(window_screen.app_error().isEmpty(), "and goes when it is over");
