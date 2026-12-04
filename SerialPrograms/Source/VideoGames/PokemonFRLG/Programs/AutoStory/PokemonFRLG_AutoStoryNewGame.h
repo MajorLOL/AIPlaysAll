@@ -32,6 +32,14 @@ std::string story_name_problem(const std::string& name);
 //  them by hand).
 bool story_new_game(StoryRuntime& rt, const std::string& player, const std::string& rival, bool delete_save);
 
+//  The game options the story needs (Text Speed Fast, Battle Scene Off,
+//  Battle Style Set), checked and set from the overworld with START, OPTION,
+//  for a run that goes on from a save. A slow text held up saving: the
+//  program waits for the YES/NO of "Would you like to save the game?".
+//  has_pokemon: false before the first Pokemon (a shorter start menu).
+//  Returns whether all three were read as wanted.
+bool story_check_options(StoryRuntime& rt, bool has_pokemon = true);
+
 
 }
 }
