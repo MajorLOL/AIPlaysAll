@@ -1,0 +1,10 @@
+{
+ "@what": "AIPlaysAll: avisar de que la placa recibe poca corriente (brownout), en este idioma.",
+ "The board restarted because it gets too little power from its USB port (the log says ESP_RST_BROWNOUT).": "La placa se reinició porque recibe poca corriente de su puerto USB (el registro dice ESP_RST_BROWNOUT).",
+ "Plug the board into another USB port, best one at the back of the PC and not in a hub, or use another, short USB cable that carries data.": "Conecta la placa a otro puerto USB, mejor uno de la parte trasera del PC y no a un hub, o usa otro cable USB corto que transmita datos.",
+ "At %1 the board restarted because it gets too little power from its USB port (the log says ESP_RST_BROWNOUT), and no board connected after that.": "A las %1 la placa se reinició porque recibe poca corriente de su puerto USB (el registro dice ESP_RST_BROWNOUT), y después no se conectó ninguna placa.",
+ "At %1 the board restarted because it gets too little power from its USB port (the log says ESP_RST_BROWNOUT). It connected again after that, but it can drop off again in the middle of a program.": "A las %1 la placa se reinició porque recibe poca corriente de su puerto USB (el registro dice ESP_RST_BROWNOUT). Después volvió a conectarse, pero puede volver a caerse en mitad de un programa.",
+ "Your board gets too little power": "Tu placa recibe poca corriente",
+ "The board restarted because it gets too little power from its USB port. Plug it into another USB port, best one at the back of the PC and not in a hub, or use another, short USB cable. Then check again.": "La placa se reinició porque recibe poca corriente de su puerto USB. Conéctala a otro puerto USB, mejor uno de la parte trasera del PC y no a un hub, o usa otro cable USB corto. Luego comprueba de nuevo.",
+ "Check again": "Comprobar de nuevo"
+}
