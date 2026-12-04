@@ -21,6 +21,7 @@
 #include <vector>
 #include "Common/Cpp/Logging/AbstractLogger.h"
 #include "Common/Cpp/Time.h"
+#include "CommonFramework/Language.h"
 #include "CommonFramework/ImageTools/ImageBoxes.h"
 #include "PokemonFRLG_AutoStoryDex.h"
 
@@ -404,11 +405,14 @@ int choose_move_to_forget(
 //  same-type bonus). Used to decide what to learn.
 double move_value(int move, const StoryBattleSettings& settings);
 
-//  Read the (English) text in a box of the game screen with OCR (lower case,
-//  lines joined by spaces). "bright": white text on a dark background
-//  (battle text), otherwise dark text on a light background.
+//  Read the text in a box of the game screen with OCR (lower case, lines
+//  joined by spaces). "bright": white text on a dark background (battle
+//  text), otherwise dark text on a light background. "language": the
+//  game's; the AutoStory reads English games only (AI Plays every
+//  language of the game).
 std::string read_story_text(
-    ConsoleHandle& console, const ImageFloatBox& box, bool bright
+    ConsoleHandle& console, const ImageFloatBox& box, bool bright,
+    Language language = Language::English
 );
 
 //  The same for what people say, which read_story_text() does not see: a

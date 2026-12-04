@@ -520,7 +520,7 @@ const SpeciesInfo* read_opponent(
     return info;
 }
 
-std::string read_text(ConsoleHandle& console, const ImageFloatBox& box, bool bright){
+std::string read_text(ConsoleHandle& console, const ImageFloatBox& box, bool bright, Language language = Language::English){
     StoryMemoryScope memory_scope("reading text");
     VideoSnapshot screen = console.video().snapshot();
     ImageViewRGB32 image = game_box(screen, box);
@@ -529,7 +529,7 @@ std::string read_text(ConsoleHandle& console, const ImageFloatBox& box, bool bri
     ImageRGB32 bw = bright
         ? to_blackwhite_rgb32_range(image, true, combine_rgb(180, 180, 180), combine_rgb(255, 255, 255))
         : to_blackwhite_rgb32_range(image, true, combine_rgb(0, 0, 0), combine_rgb(128, 128, 128));
-    std::string text = OCR::ocr_read(Language::English, bw, OCR::PageSegMode::SINGLE_BLOCK);
+    std::string text = OCR::ocr_read(language, bw, OCR::PageSegMode::SINGLE_BLOCK);
     std::string lower;
     for (char c : text){
         lower += c == '\n' ? ' ' : (char)std::tolower((unsigned char)c);
@@ -1660,9 +1660,9 @@ void StoryShinyWatch::restart(){
 
 
 std::string read_story_text(
-    ConsoleHandle& console, const ImageFloatBox& box, bool bright
+    ConsoleHandle& console, const ImageFloatBox& box, bool bright, Language language
 ){
-    return read_text(console, box, bright);
+    return read_text(console, box, bright, language);
 }
 
 std::string read_people_text(ConsoleHandle& console, const ImageFloatBox& box){
@@ -2084,8 +2084,27 @@ StoryBattleResult run_story_battle(
             fade_index = (int)callbacks.size();
             callbacks.emplace_back(fade);
         }
+        //  The level-up window (stat gains, then the new stats) hides the
+        //  advance arrow, so none of the above sees it: without this the
+        //  wait ran out first, some 15 seconds for each of its two pages
+        //  (Dennis' build 158 log, 4 December 2026: 30 seconds a level).
+        BattleLevelUpWatcher level_up_window(COLOR_RED, BattleLevelUpDialog::either, Language::English);
+        const int level_up_index = (int)callbacks.size();
+        callbacks.emplace_back(level_up_window);
         context.wait_for_all_requests();
         int ret = wait_until(console, context, 6000ms, callbacks);
+        if (ret == level_up_index){
+            seen_battle = true;
+            battle_confirmed = true;
+            memory.level_up_seen = true;
+            memory.member_moves_known = false;
+            last_activity = current_time();
+            unknown_in_row = 0;
+            console.log("Level-up window.");
+            pbf_press_button(context, BUTTON_A, 160ms, 840ms);
+            context.wait_for_all_requests();
+            continue;
+        }
         if (fade_index >= 0 && ret == fade_index){
             //  Black. What comes after it, once the picture is back: the
             //  overworld (the battle is over), more of the battle (back from

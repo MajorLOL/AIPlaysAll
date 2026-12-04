@@ -1,7 +1,8 @@
 /*  Pokemon FRLG: what Claude may not do
  *
  *  AIPlaysAll's own (experimental: the words below are FireRed's and
- *  LeafGreen's English texts, not yet read off a console).
+ *  LeafGreen's texts in English, Spanish, French, German, Italian and
+ *  Japanese, not yet read off a console).
  *
  *  The AutoStory may sell, buy, save and reset: it knows what it does.
  *  Claude (AI Plays, and a detour of the Twitch chat) may not do what cannot
@@ -22,6 +23,7 @@
 #define PokemonAutomation_PokemonFRLG_ClaudeRules_H
 
 #include <string>
+#include "CommonFramework/Language.h"
 #include "Common/Cpp/Options/BooleanCheckBoxOption.h"
 #include "Common/Cpp/Options/GroupOption.h"
 
@@ -54,17 +56,27 @@ enum class RulePress{
     OTHER,      //  B, SELECT, L, R, UP, DOWN
 };
 
-//  The words of "text" for the rules: lower case, an e-acute as e, each
+//  The words of "text" for the rules: lower case, an accented letter
+//  without its accent (the e of POKeMON, the Spanish vowels and n), each
 //  sign that is not a letter or a digit a space, and a space at both ends
 //  (" release this pokemon ").
 std::string rule_words(const std::string& text);
 
+//  "text" without its spaces (the narrow ones and Japanese's wide one):
+//  for the Japanese words, which have no spaces between them.
+std::string rule_compact(const std::string& text);
+
+//  The rules have the words of the game in "language".
+bool rule_language_known(Language language);
+
 //  What the rules forbid of a press of "press" while the game screen shows
 //  "screen" (what the OCR read, any case). Empty: the press may be made.
-//  "allow_save": the user lets Claude save.
+//  "allow_save": the user lets Claude save. "language": the game's; its
+//  words are checked on top of the English ones.
 std::string rule_refusal(
     const std::string& screen, RulePress press,
-    bool allow_save, const ClaudeRules& rules
+    bool allow_save, const ClaudeRules& rules,
+    Language language = Language::English
 );
 
 //  The lines of Claude's instructions about them ("- ... Never:"). Saving

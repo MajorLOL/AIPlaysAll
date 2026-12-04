@@ -85,6 +85,10 @@ struct CheckupReport{
     QString time;           //  ISO 8601, local time.
     QString computer;       //  The system ("Windows 11 Version 24H2"), no name of the user.
     std::vector<CheckResult> checks;
+    //  What the hardware measured at the start of the last program ("hardware"
+    //  of AIPlaysAll-WaitTimes.json, empty: not measured): the report shows it
+    //  as an overview, Good/Fair/Poor per part (AIPlaysAll_HardwareOverview.h).
+    QJsonObject hardware;
 
     int count(CheckState state) const;
     bool any_failed() const{ return count(CheckState::FAILED) > 0; }
