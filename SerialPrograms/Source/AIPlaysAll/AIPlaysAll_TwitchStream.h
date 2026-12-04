@@ -293,6 +293,8 @@ private:
 
     StatusFile m_status_file;
     std::unique_ptr<OverlayServer> m_overlay;
+    //  The overlay of the stream without OBS (AIPlaysAll_DirectStreamScene.h).
+    uint64_t m_direct_overlay = 0;
     std::thread m_thread;
 };
 

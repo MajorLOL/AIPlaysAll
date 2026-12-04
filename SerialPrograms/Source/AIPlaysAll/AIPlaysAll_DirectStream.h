@@ -32,14 +32,16 @@
  *    - Lost connection: it tries again every few seconds until Stop.
  *    - The button "Start stream" of the top bar uses this instead of OBS
  *      when "Stream without OBS" is on (panel Twitch).
+ *    - Around the game, as "Prepare everything" does it in OBS: the overlay
+ *      of the chat's game (vote, detour, timer) and the chat as a column on
+ *      the right, drawn by AIPlaysAll itself (AIPlaysAll_DirectStreamScene.h).
+ *    - The phone instead of the card: its picture and sound come from the
+ *      agent on the Raspberry Pi (MobileVideo, MobileAudio), the same
+ *      pipeline the program of the phone uses.
  *
- *  Not in it yet: the overlay of the chat (vote, detour), the chat column
- *  and the phone. Those are pages for OBS (AIPlaysAll_TwitchOverlay.h); here
- *  they will have to be drawn on the picture.
- *
- *  Experimental: the encoding is checked by the program's own tests (to a
- *  file, where Windows has an H.264 encoder); not tried with Twitch and a
- *  real card yet.
+ *  Experimental: the encoding and the scene are checked by the program's
+ *  own tests (to a file, where Windows has an H.264 encoder); not tried with
+ *  Twitch and a real card or phone yet.
  *
  */
 
@@ -85,6 +87,13 @@ struct QualitySpec{
 };
 QualitySpec quality_spec(Quality quality);
 
+//  What the stream shows as the game.
+enum class PictureChoice{
+    AUTOMATIC,      //  the capture card while it gives pictures, else the phone (when one is set up)
+    CAPTURE_CARD,
+    PHONE,
+};
+
 //  Where the H.264 is made.
 enum class EncoderChoice{
     AUTOMATIC,      //  the graphics chip, else the processor
@@ -102,7 +111,10 @@ public:
     StringOption SERVER;
     EnumDropdownOption<Quality> QUALITY;
     EnumDropdownOption<EncoderChoice> ENCODER;
+    EnumDropdownOption<PictureChoice> PICTURE;
     BooleanCheckBoxOption SOUND;
+    BooleanCheckBoxOption OVERLAY;
+    BooleanCheckBoxOption CHAT;
 };
 DirectStreamOption& direct_settings();
 void save_direct_settings();
@@ -147,6 +159,12 @@ struct Status{
     //  A picture of the card in the last few seconds, and the sound is open.
     bool picture = false;
     bool sound = false;
+    //  The picture is the phone's (not the card's).
+    bool phone = false;
+    //  The overlay of the chat's game is on the picture now (a program reads the chat).
+    bool overlay = false;
+    //  The chat column is on, and reads the chat.
+    bool chat = false;
     //  The last problem (English), empty when there is none.
     QString error;
 };
