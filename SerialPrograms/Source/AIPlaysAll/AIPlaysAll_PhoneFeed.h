@@ -97,6 +97,23 @@ QString key_of(const QString& token);
 QString address_for(const QString& other);
 
 
+//  Who holds a port of this computer that AIPlaysAll could not listen on.
+enum class Holder{
+    AIPLAYSALL,     //  another AIPlaysAll that answers on /status: it serves there
+    OTHER,          //  something that answers, but not as AIPlaysAll
+    SILENT,         //  no answer in time: most often an old AIPlaysAll that hangs
+    CHECKING,       //  (asked again while asking: not known yet)
+};
+//  What an answer to "GET /status" says about who gave it.
+Holder holder_of_reply(const QByteArray& reply);
+//  Asks 127.0.0.1:"port" for /status and waits at most "timeout_ms" (an
+//  event loop without user input, in the thread of the window).
+Holder ask_holder(uint16_t port, int timeout_ms = 1000);
+//  What to do about it, translated or in English (for the log). Empty for
+//  AIPLAYSALL and CHECKING.
+QString holder_advice(uint16_t port, Holder holder, bool translated);
+
+
 //  The server. One for the program (server()), in the thread of the window.
 class Server : public QObject{
 public:
@@ -109,6 +126,12 @@ public:
     bool ensure(uint16_t port, bool home_network, QString& error);
     bool listening() const;
     uint16_t port() const{ return m_port; }
+    //  Not listening, because another AIPlaysAll that answers serves the
+    //  phone's picture on this port already: OBS gets it from there.
+    bool shared() const;
+    //  Why the port cannot be had, and what to do (translated); empty when
+    //  listening or shared.
+    QString port_problem() const;
 
     //  The address of the page for OBS on "obs_host" (127.0.0.1: this
     //  computer). Empty: OBS on another computer cannot reach this one.
@@ -144,10 +167,16 @@ private:
     void start_audio();
     void stop_audio();
     void drop_all();
+    //  Who holds "port" (asked again after a while), logged when it changes.
+    Holder holder_now(uint16_t port);
 
 private:
     QTcpServer m_server;
     uint16_t m_port = 0;
+    //  The last answer of holder_now(): for which port and when (0: none).
+    Holder m_holder = Holder::SILENT;
+    uint16_t m_holder_port = 0;
+    qint64 m_holder_ms = 0;
     bool m_home_network = false;
     QString m_key;
     std::map<QTcpSocket*, Client> m_clients;

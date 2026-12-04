@@ -182,6 +182,11 @@ struct SetupRequest{
     //  why not. Empty: no check, the boards come at once (a second
     //  installation sets its board up itself).
     std::function<bool(const QString& console, QString& port, QString& device)> board_ready_check;
+    //  How many times a board restarted from too little power (an ESP32's
+    //  brownout, AIPlaysAll_Brownout.h). Grew while the board was asked and
+    //  nothing works: the page says to use another USB port or cable, with
+    //  "Check again", instead of going on to the boards. Empty: not asked.
+    std::function<quint64()> board_brownouts;
 
     //  ---- the phone (the console "mobile", see AIPlaysAll_Mobile.h): instead of
     //  the board comes a page for the Raspberry Pi that the phone is plugged

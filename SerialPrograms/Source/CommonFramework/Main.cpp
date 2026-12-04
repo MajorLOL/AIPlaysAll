@@ -55,6 +55,7 @@
 #include "AIPlaysAll/AIPlaysAll_Host.h"
 #include "AIPlaysAll/AIPlaysAll_Mobile.h"
 #include "AIPlaysAll/AIPlaysAll_Checkup.h"
+#include "AIPlaysAll/AIPlaysAll_CrashReport.h"
 #include "AIPlaysAll/AIPlaysAll_Instances.h"
 #include "AIPlaysAll/AIPlaysAll_Intro.h"
 #include "AIPlaysAll/AIPlaysAll_Language.h"
@@ -210,6 +211,7 @@ int run_program(int argc, char *argv[]){
                 strcmp(argv[i], AIPlaysAll::PACKAGES_TEST_OPTION) == 0 ||
                 //  (Also while the program is open: it only looks.)
                 strcmp(argv[i], AIPlaysAll::SELF_TEST_OPTION) == 0 ||
+                strcmp(argv[i], AIPlaysAll::CRASH_TEST_OPTION) == 0 ||
                 strcmp(argv[i], "--command-line-test-mode") == 0
             ){
                 test_run = true;
@@ -221,6 +223,18 @@ int run_program(int argc, char *argv[]){
     //  The folder of an installation that is not the first is made before the
     //  log is: the log is in it.
     Filesystem::create_directories(Filesystem::Path(RUNTIME_BASE_PATH()));
+
+    //  A crash leaves Debug/Crash-<time>/ (what happened, the stack, the end of
+    //  the log, a minidump), which the next start offers to copy for Claude
+    //  (AIPlaysAll_CrashReport.h). In place of Pokemon Automation's handler
+    //  (ProgramDumper), whose reports in ErrorReportsLocal are only sent by
+    //  their official builds.
+    AIPlaysAll::install_crash_reporting(
+        RUNTIME_BASE_PATH() + "Debug/",
+        USER_FILE_PATH() + Filesystem::application_binary_name().stem().string() +
+            (AIPlaysAll::is_overview_process() ? "-Installations" : "") + ".log",
+        PROGRAM_BUILD
+    );
 
     // Parse command line args:
     const CommandLineParsedArgs args = parse_command_line_args(argc, argv);
@@ -555,6 +569,11 @@ int run_program(int argc, char *argv[]){
         if (AIPlaysAll::is_self_test(argc, argv)){
             return AIPlaysAll::run_self_test(application, argc, argv);
         }
+        //  The test of the crash report: the program crashes on purpose, three
+        //  ways, in a process of its own each time.
+        if (AIPlaysAll::is_crash_test(argc, argv)){
+            return AIPlaysAll::run_crash_test(argc, argv);
+        }
         //  The connection to a phone through a Raspberry Pi, against the agent
         //  of Mobile/agent with a phone that is not there.
         if (mobile_test){
@@ -762,6 +781,13 @@ int run_program(int argc, char *argv[]){
         return window_code != 0 ? window_code : app_code;
     }
 
+    //  When the last run crashed: offer its report, once the window is up.
+    if (!AIPlaysAll::is_test_run() && !settings_probe){
+        QTimer::singleShot(1500, &w, [&w]{
+            AIPlaysAll::offer_last_crash(&w, QString::fromStdString(RUNTIME_BASE_PATH() + "Debug"));
+        });
+    }
+
     //  The memory of the program in the log every 10 minutes, with a warning
     //  when it keeps on growing (long streams; AIPlaysAll_MemoryWatch.h).
     AIPlaysAll::start_memory_watch();
@@ -784,6 +810,12 @@ int main(int argc, char *argv[]){
     // Retrieve and store program name
     set_program_path(argv[0]);
 #endif
+
+    //  The test of the crash report (AIPlaysAll_CrashReport.h): this process
+    //  only crashes, on purpose, before anything else of the program runs.
+    if (AIPlaysAll::is_crash_child(argc, argv)){
+        return AIPlaysAll::run_crash_child(argc, argv);
+    }
 
     //  Started by ssh to give it the password of the Raspberry Pi (AIPlaysAll_Mobile.h,
     //  fetch_pi_token): it prints it and ends.

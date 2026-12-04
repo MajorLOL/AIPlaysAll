@@ -1546,6 +1546,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Android.h
     Source/AIPlaysAll/AIPlaysAll_BoardReady.cpp
     Source/AIPlaysAll/AIPlaysAll_BoardReady.h
+    Source/AIPlaysAll/AIPlaysAll_Brownout.cpp
+    Source/AIPlaysAll/AIPlaysAll_Brownout.h
     Source/AIPlaysAll/AIPlaysAll_ButtonMap.cpp
     Source/AIPlaysAll/AIPlaysAll_ButtonMap.h
     Source/AIPlaysAll/AIPlaysAll_CaptureCards.cpp
@@ -1561,8 +1563,12 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_StreamSteps.cpp
     Source/AIPlaysAll/AIPlaysAll_ConsoleGuide.cpp
     Source/AIPlaysAll/AIPlaysAll_ConsoleGuide.h
+    Source/AIPlaysAll/AIPlaysAll_CrashReport.cpp
+    Source/AIPlaysAll/AIPlaysAll_CrashReport.h
     Source/AIPlaysAll/AIPlaysAll_DirectStream.cpp
     Source/AIPlaysAll/AIPlaysAll_DirectStream.h
+    Source/AIPlaysAll/AIPlaysAll_DirectStreamScene.cpp
+    Source/AIPlaysAll/AIPlaysAll_DirectStreamScene.h
     Source/AIPlaysAll/AIPlaysAll_Discord.cpp
     Source/AIPlaysAll/AIPlaysAll_Discord.h
     Source/AIPlaysAll/AIPlaysAll_Home.cpp
@@ -1583,6 +1589,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Twitch.h
     Source/AIPlaysAll/AIPlaysAll_TwitchOverlay.cpp
     Source/AIPlaysAll/AIPlaysAll_TwitchOverlay.h
+    Source/AIPlaysAll/AIPlaysAll_StoryProgress.cpp
+    Source/AIPlaysAll/AIPlaysAll_StoryProgress.h
     Source/AIPlaysAll/AIPlaysAll_TwitchStream.cpp
     Source/AIPlaysAll/AIPlaysAll_TwitchStream.h
     Source/AIPlaysAll/AIPlaysAll_Firmware.cpp
@@ -2204,6 +2212,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_NuggetBridgeFarmer.h
     Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_PickupFarmer.cpp
     Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_PickupFarmer.h
+    Source/VideoGames/PokemonFRLG/Programs/PokemonFRLG_BattleFaintCheck.cpp
+    Source/VideoGames/PokemonFRLG/Programs/PokemonFRLG_BattleFaintCheck.h
     Source/VideoGames/PokemonFRLG/Programs/PokemonFRLG_BattleMenuNavigation.cpp
     Source/VideoGames/PokemonFRLG/Programs/PokemonFRLG_BattleMenuNavigation.h
     Source/VideoGames/PokemonFRLG/Programs/PokemonFRLG_SafariOptimalAction.cpp
@@ -2778,6 +2788,9 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonRSE/PokemonRSE_Settings.h
     Source/VideoGames/PokemonRSE/PokemonRSE_Tests.cpp
     Source/VideoGames/PokemonRSE/PokemonRSE_Tests.h
+    Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStory.cpp
+    Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStory.h
+    Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryData.h
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_AudioStarterReset.cpp
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_AudioStarterReset.h
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_GiftReset.cpp

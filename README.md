@@ -37,11 +37,13 @@ AIPlaysAll is not made, endorsed or supported by Nintendo, Game Freak, Creatures
 
 <img src="docs/images/consoles-panel.jpg" width="720" alt="The Consoles panel of AIPlaysAll: a table of every console with the board, the video, the reaction time and the status of each">
 
-*The programs of a game, here FireRed and LeafGreen, and the Consoles panel. Pictures that the build itself takes on GitHub Actions (`--ui-screenshots`), on a machine without a capture card or board.*
+*The programs of a game, here FireRed and LeafGreen, and the Consoles panel. Pictures that the build itself takes on GitHub Actions (`--ui-screenshots`), on a machine without a capture card or board. In the first picture the name AI Plays was put in by hand after the program was renamed from Claude Plays.*
 
 ## Getting it
 
 Every push to the branch `main` makes a Windows build and tests it. A build that passes is published under [releases](https://github.com/MajorLOL/AIPlaysAll/releases). Unzip `AIPlaysAll-Windows.zip` and run `AIPlaysAll.exe`.
+
+Testing a build? The [quick start for testers](docs/QUICKSTART.md) has the setup, a first program and how to report a problem on one page.
 
 From then on the program offers each newer build itself (at the start, or with the button in the About window), with what is new in it. Your settings, installations, languages and logs are kept. A build older than v0.2.0.31 cannot update itself: download the newest one once by hand and copy the old `UserSettings` folder into it.
 

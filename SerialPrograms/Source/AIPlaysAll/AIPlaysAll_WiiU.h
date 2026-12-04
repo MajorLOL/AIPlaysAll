@@ -62,6 +62,23 @@ size_t wiiu_program_count();
 //  symbols themselves; spaces are left out. Empty: not four symbols.
 std::string sync_code_of(const std::string& typed);
 
+//  What a code of Vanilla means (the bridge's "EVENT ERROR <code>", from
+//  vanilla.h), in plain words with what to try, for the log and the errors.
+std::string vanilla_error_text(int code);
+
+//  The bridge's answer to STATUS, without "OK": "STATE <state> CONSOLE
+//  yes|no", and from bridge 2 on "REGION <r> FRAMES <n> LAST_ERROR <code>".
+//  The state is "idle", "syncing", "connecting" (bridge 2: no picture of the
+//  Wii U yet) or "connected".
+struct BridgeStatus{
+    std::string state;
+    bool paired = false;
+    std::string region;         //  empty: an older bridge
+    long long frames = -1;      //  pictures of the Wii U since CONNECT; -1: not said
+    int last_error = 0;
+};
+BridgeStatus parse_bridge_status(const std::string& reply);
+
 //  A touch at (x, y) of a picture of "width" x "height" (what Claude saw), on
 //  the GamePad's screen (854 x 480), kept inside it.
 void touch_point(int x, int y, int width, int height, int& gamepad_x, int& gamepad_y);
