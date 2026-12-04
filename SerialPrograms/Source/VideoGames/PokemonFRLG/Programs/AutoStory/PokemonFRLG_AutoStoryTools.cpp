@@ -32,6 +32,7 @@
 #include "VideoGames/PokemonFRLG/Inference/Dialogs/PokemonFRLG_DialogDetector.h"
 #include "VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_StartMenuDetector.h"
 #include "VideoGames/PokemonFRLG/Inference/PokemonFRLG_BattlePokemonDetector.h"
+#include "VideoGames/PokemonFRLG/Programs/PokemonFRLG_BattleFaintCheck.h"
 #include "VideoGames/PokemonFRLG/Inference/PokemonFRLG_SelectionArrowDetector.h"
 #include "VideoGames/PokemonFRLG/Programs/PokemonFRLG_StartMenuNavigation.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Navigation.h"
@@ -3286,16 +3287,41 @@ bool story_scripted_battle(StoryRuntime& rt, const std::string& opponent){
 
     //  A on the battle menu picks FIGHT, A on the move list picks the move
     //  under the cursor (the first move), A also advances battle text.
-    BattleOpponentFaintWatcher opponent_fainted(COLOR_RED);
-    BattleFaintWatcher player_fainted(COLOR_RED);
-    context.wait_for_all_requests();
-    ret = run_until<ProControllerContext>(
-        console, context,
-        [](ProControllerContext& context){
-            pbf_mash_button(context, BUTTON_A, 300000ms);
-        },
-        { opponent_fainted, player_fainted }
-    );
+    //  A box out of sight is not always a faint (Fly, Dig, a box not
+    //  recognised for a moment): each one is checked, and the battle goes
+    //  on if nobody fainted. Five minutes in all, as before.
+    const WallClock battle_end = current_time() + std::chrono::minutes(5);
+    ret = -1;
+    while (ret < 0 && current_time() < battle_end){
+        BattleOpponentFaintWatcher opponent_fainted(COLOR_RED);
+        BattleFaintWatcher player_fainted(COLOR_RED);
+        context.wait_for_all_requests();
+        const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(battle_end - current_time());
+        const int seen = run_until<ProControllerContext>(
+            console, context,
+            [left](ProControllerContext& context){
+                pbf_mash_button(context, BUTTON_A, left);
+            },
+            { opponent_fainted, player_fainted }
+        );
+        if (seen < 0){
+            break;
+        }
+        switch (confirm_battle_faint(
+            console, context,
+            seen == 0 ? BattleFaintSide::OPPONENT : BattleFaintSide::PLAYER
+        )){
+        case BattleFaintCheck::OPPONENT_FAINTED:
+            ret = 0;
+            break;
+        case BattleFaintCheck::PLAYER_FAINTED:
+            ret = 1;
+            break;
+        case BattleFaintCheck::NOBODY_FAINTED:
+            console.log("Nobody fainted against " + opponent + " yet. The battle goes on.");
+            break;
+        }
+    }
     rt.trainer_battles++;
     switch (ret){
     case 0:

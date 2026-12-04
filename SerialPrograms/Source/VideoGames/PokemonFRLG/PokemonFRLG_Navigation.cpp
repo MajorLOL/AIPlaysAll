@@ -34,6 +34,7 @@
 #include "VideoGames/PokemonFRLG/Inference/Map/PokemonFRLG_MapDetector.h"
 #include "VideoGames/PokemonFRLG/Inference/PokemonFRLG_BattlePokemonDetector.h"
 #include "VideoGames/PokemonFRLG/Inference/PokemonFRLG_PokedexRegisteredDetector.h"
+#include "VideoGames/PokemonFRLG/Programs/PokemonFRLG_BattleFaintCheck.h"
 #include "VideoGames/PokemonFRLG/Programs/PokemonFRLG_BattleMenuNavigation.h"
 #include "VideoGames/PokemonFRLG/Programs/PokemonFRLG_SafariOptimalAction.h"
 #include "VideoGames/PokemonFRLG/Programs/PokemonFRLG_StartMenuNavigation.h"
@@ -483,11 +484,23 @@ BattleResult spam_first_move(ConsoleHandle& console, ProControllerContext& conte
             }
             continue;
         case 1:
-            console.log("Player Pokemon fainted.");
-            return BattleResult::playerfainted;
-        case 2:
-            console.log("Opponent fainted.");
-            return BattleResult::opponentfainted;
+        case 2:{
+            //  AIPlaysAll: a box out of sight is not always a faint (Fly,
+            //  Dig, a box not recognised for a moment): check it first.
+            const BattleFaintCheck check = confirm_battle_faint(
+                console, context,
+                ret == 1 ? BattleFaintSide::PLAYER : BattleFaintSide::OPPONENT
+            );
+            if (check == BattleFaintCheck::PLAYER_FAINTED){
+                console.log("Player Pokemon fainted.");
+                return BattleResult::playerfainted;
+            }
+            if (check == BattleFaintCheck::OPPONENT_FAINTED){
+                console.log("Opponent fainted.");
+                return BattleResult::opponentfainted;
+            }
+            continue;   //  Still in the battle: the menu comes back.
+        }
         case 3: 
             console.log("Battle ended"); // the opponent probably fled
             pbf_wait(context, 2000ms);
