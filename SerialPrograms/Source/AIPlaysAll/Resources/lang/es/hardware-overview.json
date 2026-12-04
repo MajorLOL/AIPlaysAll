@@ -1,0 +1,21 @@
+{
+ "Good": "Bien",
+ "Fair": "Regular",
+ "Poor": "Mal",
+ "Not known": "Desconocido",
+ "Picture": "Imagen",
+ "Frames a second": "Imágenes por segundo",
+ "Age of the picture": "Antigüedad de la imagen",
+ "Time to get a picture": "Tiempo para obtener una imagen",
+ "Processor load": "Carga del procesador",
+ "Processor": "Procesador",
+ "%1 threads": "%1 hilos",
+ "measured %1 at the start of %2": "medido el %1 al iniciar %2",
+ "Wait times x%1": "Tiempos de espera x%1",
+ "good: %1": "bien: %1",
+ "The computer and the capture card are fast enough: when a program is slow or stuck, the hardware is not the cause.": "El ordenador y la capturadora son lo bastante rápidos: si un programa va lento o se atasca, el hardware no es la causa.",
+ "Most likely cause: the capture card or its settings.": "Causa más probable: la capturadora o su configuración.",
+ "Most likely cause: the computer.": "Causa más probable: el ordenador.",
+ "Both the computer and the capture card are worth a look.": "Tanto el ordenador como la capturadora merecen un vistazo.",
+ "Most likely cause: the capture card sends more frames than this computer keeps up with. Set it to 60 frames a second under the video.": "Causa más probable: la capturadora envía más imágenes de las que este ordenador puede seguir. Ponla a 60 imágenes por segundo debajo del vídeo."
+}

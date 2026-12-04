@@ -1,0 +1,21 @@
+{
+ "Good": "Goed",
+ "Fair": "Matig",
+ "Poor": "Slecht",
+ "Not known": "Onbekend",
+ "Picture": "Beeld",
+ "Frames a second": "Beelden per seconde",
+ "Age of the picture": "Leeftijd van het beeld",
+ "Time to get a picture": "Tijd om een beeld te krijgen",
+ "Processor load": "Processorbelasting",
+ "Processor": "Processor",
+ "%1 threads": "%1 threads",
+ "measured %1 at the start of %2": "gemeten %1 bij de start van %2",
+ "Wait times x%1": "Wachttijden x%1",
+ "good: %1": "goed: %1",
+ "The computer and the capture card are fast enough: when a program is slow or stuck, the hardware is not the cause.": "De computer en de capture card zijn snel genoeg: als een programma traag is of vastloopt, ligt het niet aan de hardware.",
+ "Most likely cause: the capture card or its settings.": "Waarschijnlijke oorzaak: de capture card of de instellingen ervan.",
+ "Most likely cause: the computer.": "Waarschijnlijke oorzaak: de computer.",
+ "Both the computer and the capture card are worth a look.": "Zowel de computer als de capture card verdienen een blik.",
+ "Most likely cause: the capture card sends more frames than this computer keeps up with. Set it to 60 frames a second under the video.": "Waarschijnlijke oorzaak: de capture card stuurt meer beelden dan deze computer bijhoudt. Zet hem onder de video op 60 beelden per seconde."
+}

@@ -1603,6 +1603,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Firmware.h
     Source/AIPlaysAll/AIPlaysAll_Embed.cpp
     Source/AIPlaysAll/AIPlaysAll_Embed.h
+    Source/AIPlaysAll/AIPlaysAll_HardwareOverview.cpp
+    Source/AIPlaysAll/AIPlaysAll_HardwareOverview.h
     Source/AIPlaysAll/AIPlaysAll_Host.cpp
     Source/AIPlaysAll/AIPlaysAll_Host.h
     Source/AIPlaysAll/AIPlaysAll_Mobile.cpp
