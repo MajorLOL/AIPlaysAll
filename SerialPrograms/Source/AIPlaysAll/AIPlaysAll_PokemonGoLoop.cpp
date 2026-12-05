@@ -62,6 +62,7 @@ static const double THEIR_ATTACK = 12.0;
 static const double OUR_ATTACK = 4.0;
 static const double ATTACK_EDGES = 1.5;
 static const double PRE_FIGHT_TAPS = 25.0;
+static const double FIGHT_PICTURE_EVERY = 15.0;     //  in the fight a picture is kept this often (g_battle_fight_1.png ... _6)
 static const double FIGHT_WAIT_LOOK = 8.0;
 static const double SWEEP_SECONDS = 0.6;
 static const int FOE_CHECK_EVERY = 3;
@@ -107,6 +108,7 @@ std::vector<std::pair<QString, std::vector<double>>> loop_constants(){
         {"ATTACK_EDGES", {(double)ATTACK_EDGES}},
         {"PRE_FIGHT_TAPS", {(double)PRE_FIGHT_TAPS}},
         {"FIGHT_WAIT_LOOK", {(double)FIGHT_WAIT_LOOK}},
+        {"FIGHT_PICTURE_EVERY", {(double)FIGHT_PICTURE_EVERY}},
         {"SWEEP_SECONDS", {(double)SWEEP_SECONDS}},
         {"FOE_CHECK_EVERY", {(double)FOE_CHECK_EVERY}},
         {"SHIELDS_BACK", {(double)SHIELDS_BACK}},
@@ -1016,6 +1018,7 @@ private:
     ThrowState thr;
     std::shared_ptr<LittleGame> mini;
     std::pair<bool, bool> lit_prev{false, false};
+    struct{ double t = -100.0; int n = 0; } fight_pics;     //  the last picture of the fight that was kept (FIGHT_PICTURE_EVERY)
     std::optional<double> lit_t[2];
     std::optional<int> last_lit_b;
     double last_lit_t = 0.0;
@@ -1453,6 +1456,13 @@ Result Battle_Loop::run(){
                         }
                     }
                     looker.ask(shot);                   //  (names and labels are read next to this loop)
+                    if (now - fight_pics.t >= FIGHT_PICTURE_EVERY){
+                        fight_pics.t = now;
+                        fight_pics.n = fight_pics.n % 6 + 1;
+                        host.save_picture(QString("g_battle_fight_%1.png").arg(fight_pics.n), shot);
+                        log(QString("battle: g_battle_fight_%1.png kept - charged attack buttons ready: %2 / %3")
+                            .arg(fight_pics.n).arg(ready.first ? "yes" : "no", ready.second ? "yes" : "no"));
+                    }
                     ready_n = (!mini && feat.get_ready) ? ready_n + 1 : 0;
                     if (ready_n >= (eyes.video ? 2 : 1)){   //  our charged attack starts, and it was not thrown from here: a tap of the
                         ready_n = 0;                    //  fast attacks on its button did it

@@ -5194,6 +5194,8 @@ THEIR_ATTACK = 12.0            # s after a question: name boxes without an HP ba
 OUR_ATTACK = 4.0               # ... and this long after our little game the banner of ours - not the plain fight
 ATTACK_EDGES = 1.5             # s of plain fight that are counted for the time a charged attack took (its edges)
 PRE_FIGHT_TAPS = 25.0          # fast attacks start at the VS screen already (taps before the fight are ignored)
+FIGHT_PICTURE_EVERY = 15.0     # in the fight a picture is kept this often: g_battle_fight_1.png ... _6 (build 0.3.0.12:
+#                               a whole fight without a charged attack, and no picture to see why)
 FIGHT_WAIT_LOOK = 8.0          # unknown screen this long (before the fight / after it): read it
 
 
@@ -6100,6 +6102,7 @@ def fight_battle(beat=None, stop=None, team=None, use_spots=None, stream=None):
     # picture that counted, an HP bar was seen in this fight, when a little game of ours last ended
     bars = {"n": 0, "on": False}   # the fight is known by its HP bars only (see BARS_ONLY)
     learned = load_minigames()
+    fight_pics = {"t": -100.0, "n": 0}     # the last picture of the fight that was kept (FIGHT_PICTURE_EVERY)
     keys = {}                 # fingerprints of the two name boxes: side -> [the text now, a new one, times seen]
     versus_seen = 0.0         # when the VS screen was last seen
     tim = {"n": 0, "t": time.monotonic(), "feat": 0.0, "logged": 0}     # how long the pictures take
@@ -6372,6 +6375,12 @@ def fight_battle(beat=None, stop=None, team=None, use_spots=None, stream=None):
                                 with flock:
                                     fight.read_names(side)
                     looker.ask(shot)                         # (names and labels are read next to this loop)
+                    if now - fight_pics["t"] >= FIGHT_PICTURE_EVERY:
+                        fight_pics["t"] = now
+                        fight_pics["n"] = fight_pics["n"] % 6 + 1
+                        save_async(f"g_battle_fight_{fight_pics['n']}.png", shot)
+                        log(f"battle: g_battle_fight_{fight_pics['n']}.png kept - charged attack buttons ready: "
+                            f"{'yes' if ready[0] else 'no'} / {'yes' if ready[1] else 'no'}")
                     ready_n = ready_n + 1 if mini is None and feat.get("get_ready") else 0
                     if ready_n >= (2 if eyes.video else 1):  # our charged attack starts, and it was not thrown from
                         ready_n = 0                          # here: a tap of the fast attacks on its button did it
