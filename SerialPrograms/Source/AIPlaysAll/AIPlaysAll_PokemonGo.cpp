@@ -261,6 +261,12 @@ public:
             "options below and stops it when you press Stop. Use a spare account: automation is against "
             "Niantic's Terms of Service."
         )
+        , GUIDE_TEXT(
+            "<b>Guide:</b> what Auto play does, what each option means and what to do when it gets stuck: "
+            "<a href=\"https://github.com/MajorLOL/AIPlaysAll/blob/main/docs/GO-AUTOPLAY.md\">the Auto play guide</a>. "
+            "Every step of a run, with the log lines and the picture it saves in PokemonGo/pictures: "
+            "<a href=\"https://github.com/MajorLOL/AIPlaysAll/blob/main/docs/GO-AUTOPLAY-STEPS.md\">the steps</a>."
+        )
         , PART_CHOICE(
             "<b>Part:</b><br>Which part of the bot to run, from the screen the game is on now.",
             part_database(false),
@@ -377,6 +383,9 @@ public:
         , FAST_LOOK("Look around like a person", LockMode::LOCK_WHILE_RUNNING, true)
     {
         PA_ADD_OPTION(SETUP_TEXT);
+        if (preset.choose){
+            PA_ADD_OPTION(GUIDE_TEXT);     //  Auto play: its guide (docs/GO-AUTOPLAY.md) and its steps
+        }
         switch (preset.kind){
         case Kind::SERVICE:
             if (claude_can_play(preset)){
@@ -1202,6 +1211,7 @@ private:
 
     const Preset& m_preset;
     StaticTextOption SETUP_TEXT;
+    StaticTextOption GUIDE_TEXT;
     PhoneViewOption PHONE_VIEW;
     IntegerEnumDropdownOption PART_CHOICE;
     IntegerEnumDropdownOption TEAMS_CHOICE;

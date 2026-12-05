@@ -1,0 +1,653 @@
+#!/usr/bin/env python3
+"""The guide to Pokémon GO Auto play, made from the bot itself so that it does not fall behind.
+
+python3 tools/autoplay_guide.py            write docs/GO-AUTOPLAY-STEPS.md and the options in docs/GO-AUTOPLAY.md
+python3 tools/autoplay_guide.py --check    write nothing; exit 1 when a page is not what this script makes now
+python3 tools/autoplay_guide.py --local <folder>
+                                           a page for one computer: <folder>/AutoPlay-steps.html, with the
+                                           pictures that the program saved in <folder>/pictures next to each
+                                           step (<folder> is the program's PokemonGo folder)
+
+The steps (POINTS below) are written here by hand, in the order a run goes. What each step says the bot
+writes in the log and which picture it saves is checked against the code: every log line must be in
+Mobile/gamebot.py (or spin_stop.py) and in the C++ port (SerialPrograms/Source/AIPlaysAll/
+AIPlaysAll_PokemonGo*.cpp), every function named must be in gamebot.py, and every picture that the
+code saves (save_async / save_picture "g_....png") must belong to a step or to OTHER_PICTURES. So a
+change to the bot that the guide does not know turns --check (and tests/test_autoplay_guide.py) red.
+
+The options table of docs/GO-AUTOPLAY.md is read from the Auto play program
+(AIPlaysAll_PokemonGo.cpp): the options in the order the program shows them, with their defaults.
+
+No pictures of the game are in the repository (Dennis, 5 Dec 2026): each step names the picture the
+program saves on the user's computer, and --local shows those.
+"""
+import argparse
+import ast
+import glob
+import html
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+MOBILE = os.path.normpath(os.path.join(HERE, ".."))
+REPO = os.path.normpath(os.path.join(MOBILE, ".."))
+GAMEBOT = os.path.join(MOBILE, "gamebot.py")
+SPIN_STOP = os.path.join(MOBILE, "spin_stop.py")
+CPP_DIR = os.path.join(REPO, "SerialPrograms", "Source", "AIPlaysAll")
+PROGRAM = os.path.join(CPP_DIR, "AIPlaysAll_PokemonGo.cpp")
+STEPS_OUT = os.path.join(REPO, "docs", "GO-AUTOPLAY-STEPS.md")
+HANDBOOK = os.path.join(REPO, "docs", "GO-AUTOPLAY.md")
+OPTIONS_BEGIN = "<!-- options: made by Mobile/tools/autoplay_guide.py from AIPlaysAll_PokemonGo.cpp; do not edit by hand -->"
+OPTIONS_END = "<!-- end of the options -->"
+
+
+# ---------------------------------------------------------------- the steps
+#
+# part: the heading the step is under.  key: its anchor.  when: when it comes.  does: what the bot does.
+# log: pieces of the lines it writes (literal text, checked in Python and C++).  pictures: what it saves
+# (g_<name>.png; N stands for a number).  funcs: the functions of gamebot.py that do it.  stop: what to do
+# when the run stops or goes wrong here.
+
+PARTS = [
+    ("start", "Before the game"),
+    ("battles", "First: the battles (only when chosen)"),
+    ("first", "At the start of each app: GO Pass, bag, gifts"),
+    ("map", "On the map: Team GO Rocket, PokéStops and Pokémon"),
+    ("between", "What can come in between"),
+    ("end", "The end of an app and of the run"),
+]
+
+POINTS = [
+    {
+        "part": "start", "key": "program-start", "title": "The program starts",
+        "when": "You press Start on Auto play.",
+        "does": "AIPlaysAll reaches the agent on the Raspberry Pi, reads the phone's screen size and checks that "
+                "the game can be played on it (a foldable must be unfolded). It turns on the live video of the "
+                "phone when *Look with the live video* is on.",
+        "log": ["screen check: "],
+        "pictures": [],
+        "funcs": ["layout_init"],
+        "stop": "Nothing has been played yet. A message about the Pi or the agent: see the setup (Settings, "
+                "\"Open the setup\") and [the quick start](QUICKSTART.md).",
+    },
+    {
+        "part": "start", "key": "daily-wait", "title": "Waiting for the start time",
+        "when": "*Every Pokémon GO app* is on and *Begin a run right away* is off, or today's run is done.",
+        "does": "The run starts at *Daily start* and plays every Pokémon GO app of the phone (each one another "
+                "account) one after the other. The apps that are done are remembered in "
+                "`PokemonGo/gamebot_daily.json`. With *Also play during Pokémon GO events* on, a Community "
+                "Day or Spotlight Hour starts a run of its own.",
+        "log": ["daily run started: ", "Start pressed", " - next run at ", "events today: "],
+        "pictures": [],
+        "funcs": ["daily_cycle", "last_slot"],
+        "stop": "To go on with the same run, switch *Begin a run right away* off and press Start: the apps that "
+                "were finished are skipped. With it on, Start begins a fresh run with every app.",
+    },
+    {
+        "part": "start", "key": "app-start", "title": "Starting the app",
+        "when": "At the start of each app of the run (and after a restart).",
+        "does": "The game is closed and started again. While it starts, a news card is dismissed, the safety "
+                "notice gets OK and the Weekly Challenge screen is closed, until the map is there.",
+        "log": ["daily run: starting ", "restarting Pokémon GO", "news popup at start-up", "startup safety notice",
+                "Weekly Challenge screen at start-up", "did not reach the map within 100 s"],
+        "pictures": [],
+        "funcs": ["run_one_game", "startup_screen"],
+        "stop": "Open the app by hand, close what is in front of the map, and press Start. The run starts from "
+                "the map; nothing of the app has been done yet.",
+    },
+    {
+        "part": "start", "key": "layout", "title": "Layout check",
+        "when": "The first picture of the map in a run.",
+        "does": "The bot checks that the game is drawn where it expects it (the main menu opens when its button "
+                "is tapped). If not, it changes the display size of the phone for this run and puts it back "
+                "afterwards.",
+        "log": ["layout check: "],
+        "pictures": [],
+        "funcs": ["layout_verify"],
+        "stop": "The log says what was wrong. Check the phone's display size and font size (the defaults) and "
+                "press Start.",
+    },
+    {
+        "part": "battles", "key": "gbl", "title": "GO Battle League",
+        "when": "*GO Battle League: fight the battles first* is on: before anything else, on the app chosen "
+                "under *Pokémon GO app* (that app is played first).",
+        "does": "From the map to the party screen of the league (rewards of a finished set and a new rank are "
+                "collected on the way), then the fights, as many as *Battles*. When the BATTLE button is grey "
+                "the battles of today are done. A Pokémon as a reward is caught by the normal play, then the "
+                "battles go on.",
+        "log": ["battle: the battles of today are done", "battle: party screen '", "battle: battle ",
+                "battle: done - ", "battle: the party screen was not reached: ",
+                "battle: could not get back to the map - restarting the game"],
+        "pictures": ["g_battle_map", "g_battle_menu", "g_battle_home", "g_battle_home_top", "g_battle_welcome",
+                     "g_battle_leagues", "g_battle_claim", "g_battle_claim_N", "g_battle_collect_N",
+                     "g_battle_popup_N", "g_battle_sN", "g_battle_party", "g_battle_wait", "g_battle_bars",
+                     "g_battle_minigame", "g_battle_giveup", "g_battle_result", "g_battle_reward_catch"],
+        "funcs": ["auto_battle", "battle_run", "battle_open_menu", "fight_battle"],
+        "stop": "Start again: battles that were fought count for today (the BATTLE button turns grey after the "
+                "last set). To play on without battles, switch *GO Battle League* off.",
+    },
+    {
+        "part": "first", "key": "go-pass", "title": "GO Pass rewards",
+        "when": "*GO Pass* is on and the quest button on the map is gold (it can come at any time on the map).",
+        "does": "Opens the quests, goes to the GO PASS tab, VIEW REWARDS and CLAIM ALL. A Pokémon as a reward is "
+                "caught by the normal play.",
+        "log": ["quests: the quest button is gold", "quests: CLAIM ALL", "quests: the quest screen did not open"],
+        "pictures": ["g_quest_0", "g_quest_rewards"],
+        "funcs": ["quests_due", "claim_quests"],
+        "stop": "Close the quest screen (back to the map) and press Start. Rewards that were claimed stay "
+                "claimed.",
+    },
+    {
+        "part": "first", "key": "bag", "title": "The bag first",
+        "when": "The first map of a run and of each app, when *Clean up a full bag* is on.",
+        "does": "The main menu is opened to see whether the bag is full (the menu marks ITEMS as FULL). When "
+                "it is, the bag is cleaned up: of each potion, revive, ball and berry it keeps the number you "
+                "set under *What a clean-up keeps* and throws the rest away, never more. Opening the bag "
+                "writes \"daily incense: step ...\" lines: that is the same walk through the menu.",
+        "log": ["menu check: ", "the bag is full at the start", "bag clean-up: the bag is full - discarding: ",
+                "bag clean-up: done - ", "daily incense: step "],
+        "pictures": ["g_menu", "g_incense_menu", "g_incense_sN", "g_bag_discard_N"],
+        "funcs": ["bag_first", "check_menu_full", "clean_bag", "_open_bag"],
+        "stop": "Close the bag and the main menu (back to the map) and press Start. What was thrown away is "
+                "gone; the rest is counted again.",
+    },
+    {
+        "part": "first", "key": "gifts", "title": "Gifts",
+        "when": "Right after the bag, once per app in a daily run (otherwise once an hour), when *Open gifts* "
+                "or *Send gifts* is on.",
+        "does": "Goes through the friend list: opens the gifts that friends sent and sends one to friends who "
+                "have none from you yet (an arrow by the name). It stops opening at the daily limit and when "
+                "the bag is full. What was opened and sent today is remembered, so a new start does not visit "
+                "the same friends again.",
+        "log": ["gifts: checking friend list", "gift from ", "gift sent to ", "gifts: done (today: ",
+                "gifts: friend list not found"],
+        "pictures": ["g_gifts_start", "g_friend_profile", "g_gift_select", "g_gift_opened", "g_send_nobutton",
+                     "g_send_stuck", "g_send_failed"],
+        "funcs": ["gifts_round", "visit_friend"],
+        "stop": "Go back to the map and press Start: the gifts round starts again and skips the friends of "
+                "today.",
+    },
+    {
+        "part": "map", "key": "rocket", "title": "Team GO Rocket",
+        "when": "*Team GO Rocket at a PokéStop* is on and a Rocket stop is in view: it comes before catching.",
+        "does": "Opens that stop, talks to the grunt, chooses the recommended party (a third Pokémon when a "
+                "slot is empty) and fights: fast attacks, charged attacks with their little game, shields. "
+                "Afterwards the Shadow Pokémon is caught by the normal play. With the option off, a Rocket "
+                "stop is left alone for 30 minutes.",
+        "log": ["Team GO Rocket at the stop - battling", "rocket: USE THIS PARTY", "rocket: the fight has started",
+                "rocket: fight ended after ", "rocket: back on the map", "Team Rocket - not battling"],
+        "pictures": ["g_rocket", "g_rocket_sN"],
+        "funcs": ["rocket_battle", "rocket_fight"],
+        "stop": "Finish or leave the fight by hand, go back to the map and press Start. A stop that went wrong "
+                "is left alone for 30 minutes.",
+    },
+    {
+        "part": "map", "key": "find-pokemon", "title": "A Pokémon on the map",
+        "when": "*Catch wild Pokémon* is on and the map shows a Pokémon.",
+        "does": "The Pokémon is looked at a second time on a new picture (an effect that flashes by is gone "
+                "then) and tapped. When no catch screen opens (your buddy, a Pokémon that left), that place is "
+                "left alone for 5 minutes.",
+        "log": ["Pokémon on map (", "gone at second look", "no encounter after tapping"],
+        "pictures": ["g_pokemon_kaart", "g_look1", "g_look2", "g_pokemon_na_tik"],
+        "funcs": ["do_map"],
+        "stop": "Close what is open and press Start: the bot looks at the map again.",
+    },
+    {
+        "part": "map", "key": "catch", "title": "Catching",
+        "when": "The catch screen is open.",
+        "does": "Feeds a berry when one is allowed, aims at the ring (*Throw*: Realistic, Nice, Great, "
+                "Excellent) and throws, at most 8 balls, then runs away. With *Fast catch* it presses Back "
+                "after a clear hit to skip the animation and checks on the map whether it was caught.",
+        "log": ["encounter opened", " thrown", "too many misses - running away", "berry fed"],
+        "pictures": ["g_vangscherm", "g_berries", "g_richten", "g_ring_N", "g_ring_unreadable_N", "g_fast_back"],
+        "funcs": ["do_encounter", "throw_ball", "fast_catch_leave"],
+        "stop": "Finish the catch by hand (or run away) and press Start.",
+    },
+    {
+        "part": "map", "key": "spin", "title": "PokéStops",
+        "when": "*Spin PokéStops* is on and an unspun stop is in view (and no Pokémon to catch first).",
+        "does": "Opens the stop, swipes the photo until the ring turns purple and closes it. A stop that is "
+                "too far away is closed again. When the bag is full it is cleaned up (at most every 20 "
+                "minutes) or the spinning pauses for 30 minutes.",
+        "log": ["PokéStop on map (", "stop spun", "stop already spun", "spin failed (too far away?)",
+                "BAG FULL - clean up your bag"],
+        "pictures": [],
+        "funcs": ["do_pokestop"],
+        "stop": "Close the stop and press Start.",
+    },
+    {
+        "part": "map", "key": "look-around", "title": "Looking around",
+        "when": "Nothing to do in view.",
+        "does": "The camera is turned a little at a time, a bit more than a full circle per round, with swipes "
+                "of random length and speed (*Look around like a person*). After a round without anything the "
+                "bot waits a few seconds and starts a new one.",
+        "log": ["no Pokémon in view - rotating camera"],
+        "pictures": ["g_map_none"],
+        "funcs": ["do_map", "rotate_swipe"],
+        "stop": "Nothing to do: the bot is on the map. When it never finds anything, look at `g_map_none.png`: "
+                "is the map dark, is something in front of it?",
+    },
+    {
+        "part": "between", "key": "storage-full", "title": "Pokémon storage or bag full",
+        "when": "The Poké Ball button on the map turns gold (storage full), or a stop says the bag is full.",
+        "does": "With a full storage catching pauses for 30 minutes (and with *Spin PokéStops when the storage "
+                "is full* only stops are spun). When both are full the bag is cleaned up first; if that frees "
+                "nothing and *Close the game when both are full* is on, the game is closed: in a daily run the "
+                "next app comes, otherwise the bot waits until you open the game again.",
+        "log": ["POKÉMON STORAGE FULL", "POKÉMON STORAGE AND BAG FULL", "catching re-enabled"],
+        "pictures": ["g_opslag_vol"],
+        "funcs": ["pause_catching", "check_all_full", "storage_full", "box_full_ball"],
+        "stop": "Transfer Pokémon or make room in the bag, open the game and press Start.",
+    },
+    {
+        "part": "between", "key": "popups", "title": "Pop-ups",
+        "when": "Any time.",
+        "does": "A news card gets DISMISS, the safety notice OK, \"you are going too fast\" I'M A PASSENGER, a "
+                "group question CANCEL, and the Weekly Challenge or group screen is closed with its X (or Back "
+                "when the X does not work). Other menus are left with Back.",
+        "log": ["news popup - tapping DISMISS", "startup safety notice - tapping OK", "group question",
+                "Weekly Challenge / group screen"],
+        "pictures": ["g_group_screen"],
+        "funcs": ["news_popup", "safety_notice", "leave_group_screen", "tap_button"],
+        "stop": "Close the screen by hand and press Start. Send `g_group_screen.png` when a screen keeps "
+                "coming back.",
+    },
+    {
+        "part": "between", "key": "stuck", "title": "Stuck: the game is started again",
+        "when": "The same screen (not the map) 12 times in a row, or away from the map for 5 minutes.",
+        "does": "Pokémon GO is closed and started again (as in *Starting the app*), then play goes on. In a "
+                "daily run a step that hangs for 15 minutes restarts the bot.",
+        "log": ["stuck on '", "not back on the map for ", "restarting Pokémon GO"],
+        "pictures": ["g_stuck"],
+        "funcs": ["step", "start_watchdog"],
+        "stop": "Usually nothing: it carries on by itself. When it keeps happening, look at `g_stuck.png` "
+                "and the screen name in the line (the table below).",
+    },
+    {
+        "part": "between", "key": "heat", "title": "Too hot",
+        "when": "*Pause when the phone or the Pi gets too hot* is on and the phone reaches 43 °C or the Pi 82 °C.",
+        "does": "The bot waits until both have cooled down, then goes on.",
+        "log": ["heat: ", "pausing until it is below", "heat: going on after "],
+        "pictures": [],
+        "funcs": ["heat_wait"],
+        "stop": "Nothing: it goes on by itself. Take the phone out of its case or out of the sun.",
+    },
+    {
+        "part": "end", "key": "app-end", "title": "The end of an app",
+        "when": "The time of the run is up, an event is over, or both storage and bag are full.",
+        "does": "A catch that is going on is finished first (at most 2.5 minutes), then the game is closed. "
+                "The next app of the run starts (back to *Starting the app*), or the run ends and waits for "
+                "the next start time.",
+        "log": ["finished", "the run time of ", "finishing this catch first"],
+        "pictures": [],
+        "funcs": ["finish_catch", "close_game_completely"],
+        "stop": "Nothing to do. The log line \"daily run: ... of ... min played\" says how far the run is.",
+    },
+]
+
+# Pictures that the code saves outside Auto play (the other programs and the tests): they need no step.
+OTHER_PICTURES = {
+    "g_test": "One part of the bot",
+    "g_test_start": "One part of the bot",
+    "g_test_end": "One part of the bot",
+    "g_look_shot": "One part of the bot (looking: video against screenshots)",
+    "g_look_video": "One part of the bot (looking: video against screenshots)",
+    "g_leagues": "Your Pokémon and teams",
+    "g_moves": "Your Pokémon and teams",
+    "g_storage": "One part of the bot (Pokémon storage)",
+    "g_storage_result": "One part of the bot (Pokémon storage)",
+    "g_scan_appraise": "Your Pokémon and teams (scan)",
+    "g_scan_lost": "Your Pokémon and teams (scan)",
+    "g_scan_menu": "Your Pokémon and teams (scan)",
+    "g_scan_nocp": "Your Pokémon and teams (scan)",
+    "g_scan_page": "Your Pokémon and teams (scan)",
+    "g_scan_unreadN": "Your Pokémon and teams (scan)",
+    "g_tag_create": "Your Pokémon and teams (tags)",
+    "g_tag_done": "Your Pokémon and teams (tags)",
+    "g_tag_form": "Your Pokémon and teams (tags)",
+    "g_tag_page": "Your Pokémon and teams (tags)",
+    "g_tag_pick": "Your Pokémon and teams (tags)",
+    "g_tag_refusedN": "Your Pokémon and teams (tags)",
+    "g_incense_aN": "the daily incense of the Python bot",
+    "g_incense_bag": "the daily incense of the Python bot",
+    "g_incense_bag_end": "the daily incense of the Python bot",
+    "g_incense_card": "the daily incense of the Python bot",
+}
+
+# What the screen classifier's names mean (they are in the log: "stuck on 'menusScreen'").
+SCREEN_TEXT = {
+    "areneScreen": "a gym",
+    "eggScreen": "an egg hatching",
+    "encounterScreen": "the catch screen",
+    "mapScreen": "the map",
+    "menusScreen": "a menu (main menu, bag, friends, settings, ...)",
+    "pokestopScreen": "a PokéStop",
+    "rewardScreen": "a reward or result with a button (TOTAL XP after a catch, ...)",
+    "rocketScreen": "Team GO Rocket",
+    "summaryScreen": "the Pokémon's page after a catch",
+    "unknown screen": "a screen the classifier is not sure of",
+}
+
+
+# ---------------------------------------------------------------- reading the code
+
+def read(path):
+    with open(path, encoding="utf-8", newline="") as f:
+        return f.read()
+
+
+def picture_key(name):
+    """A picture name in the code: g_bag_discard_{len(done)} / g_bag_discard_%1 -> g_bag_discard_N."""
+    return re.sub(r"\{[^}]*\}|%\d", "N", name)
+
+
+def file_keys(name):
+    """The names in the code that a saved file can come from: g_look1 itself, or g_bag_discard_3 -> g_bag_discard_N."""
+    return [name, re.sub(r"\d+$", "N", name)]
+
+
+class Code:
+    def __init__(self):
+        self.gamebot = read(GAMEBOT)
+        self.python = self.gamebot + read(SPIN_STOP)
+        self.cpp = "".join(read(f) for f in sorted(glob.glob(os.path.join(CPP_DIR, "AIPlaysAll_PokemonGo*.cpp"))))
+        tree = ast.parse(self.gamebot)
+        self.functions = {n.name for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)}
+        self.screens = []
+        for n in tree.body:
+            if isinstance(n, ast.Assign) and any(getattr(t, "id", "") == "SCREENS" for t in n.targets):
+                self.screens = list(ast.literal_eval(n.value))
+        py = re.findall(r'save_async\(\s*f?"(g_[^"]+?)\.png"', self.python)
+        cpp = re.findall(r'save_picture\(\s*(?:QString\()?"(g_[^"]+?)\.png"', self.cpp)
+        self.pictures = {picture_key(p) for p in py + cpp}
+
+    def problems(self):
+        out = []
+        known = set()
+        for p in POINTS:
+            for f in p["funcs"]:
+                if f not in self.functions:
+                    out.append(f"step '{p['key']}': gamebot.py has no function {f}()")
+            for line in p["log"]:
+                if line not in self.python:
+                    out.append(f"step '{p['key']}': the log line \"{line}\" is not in gamebot.py / spin_stop.py")
+                if line not in self.cpp:
+                    out.append(f"step '{p['key']}': the log line \"{line}\" is not in the C++ port")
+            for pic in p["pictures"]:
+                known.add(pic)
+                if pic not in self.pictures:
+                    out.append(f"step '{p['key']}': no code saves {pic}.png")
+        for pic in sorted(self.pictures - known - set(OTHER_PICTURES)):
+            out.append(f"{pic}.png is saved by the code but belongs to no step (POINTS) and not to OTHER_PICTURES")
+        for name in self.screens:
+            if name not in SCREEN_TEXT:
+                out.append(f"the screen '{name}' of gamebot.SCREENS has no text in SCREEN_TEXT")
+        return out
+
+
+# ---------------------------------------------------------------- the options of the program
+
+def _balanced(text, start):
+    """The text inside the parentheses that open at text[start] ('(')."""
+    depth, i, quote = 0, start, False
+    while i < len(text):
+        c = text[i]
+        if quote:
+            if c == "\\":
+                i += 1
+            elif c == '"':
+                quote = False
+        elif c == '"':
+            quote = True
+        elif c == "(":
+            depth += 1
+        elif c == ")":
+            depth -= 1
+            if depth == 0:
+                return text[start + 1:i]
+        i += 1
+    raise ValueError("unbalanced parentheses")
+
+
+def _strings(args):
+    """The first group of string literals (C++ joins neighbours into one), and where it ends."""
+    m = re.search(r'"((?:[^"\\]|\\.)*)"(?:\s*"((?:[^"\\]|\\.)*)")*', args)
+    if not m:
+        return "", 0
+    parts = re.findall(r'"((?:[^"\\]|\\.)*)"', m.group(0))
+    return "".join(parts).replace('\\"', '"'), m.end()
+
+
+def _plain(text):
+    text = re.sub(r"<b>(.*?)</b>", r"**\1**", text).replace("<br>", " ")
+    return re.sub(r"<[^>]+>", "", text).strip()
+
+
+def program_options():
+    """[(name, label, default)] of Auto play, in the order the program shows them."""
+    src = read(PROGRAM)
+    body = src[src.index("case Kind::SERVICE:", src.index("PA_ADD_OPTION(SETUP_TEXT)")):]
+    body = body[:body.index("break;")]
+    names = re.findall(r"PA_ADD_OPTION\((\w+)\)", body)
+    rows = []
+    for name in names:
+        m = re.search(r"\n\s*,\s*" + name + r"\(", src)
+        if not m:
+            raise ValueError(f"the option {name} is not built in the constructor")
+        args = _balanced(src, m.end() - 1)
+        label, end = _strings(args)
+        rest = args[end:]
+        default = ""
+        d = re.search(r"LockMode::\w+\s*,\s*([^,\n]+)", rest)
+        if d:
+            value = re.sub(r"//.*", "", d.group(1)).strip()
+            if value in ("true", "false"):
+                default = "on" if value == "true" else "off"
+            elif re.fullmatch(r"-?\d+", value):
+                default = value
+            elif value.startswith('"'):
+                default = _strings(value)[0] or "(empty)"
+            elif "::" in value:
+                e = re.search(r"\{\s*" + re.escape(value) + r'\s*,\s*"[^"]*"\s*,\s*"([^"]*)"\s*\}', rest)
+                default = e.group(1) if e else value.split("::")[-1].title()
+        rows.append((name, _plain(label), default))
+    return rows
+
+
+def options_table():
+    L = [OPTIONS_BEGIN, "", "| Option, as the program shows it | Default |", "|---|---|"]
+    for _, label, default in program_options():
+        L.append(f"| {label.replace('|', '/')} | {default or '-'} |")
+    L += ["", OPTIONS_END]
+    return L
+
+
+# ---------------------------------------------------------------- the pages
+
+def anchor(p):
+    return p["key"]
+
+
+def pictures_text(p):
+    if not p["pictures"]:
+        return "none"
+    return ", ".join(f"`{x.replace('N', '<n>') if x.endswith('N') else x}.png`" for x in p["pictures"])
+
+
+def steps_page():
+    L = []
+    L.append("<!-- Made by Mobile/tools/autoplay_guide.py from gamebot.py and the C++ port. Do not edit by hand: "
+             "change the script and run it again. -->")
+    L.append("")
+    L.append("# Pokémon GO Auto play: the steps")
+    L.append("")
+    L.append("Every step that Auto play goes through, in the order of a run, with the lines it writes in the log "
+             "and the picture it saves at that point. Use it to see where the bot is, and where to go on after a "
+             "stop or something odd. How to set up Auto play and what the options mean: "
+             "[the Auto play guide](GO-AUTOPLAY.md).")
+    L.append("")
+    L.append("## Finding where the bot was")
+    L.append("")
+    L.append("1. **The log.** Each step below lists pieces of the lines it writes. Search the log (the Output "
+             "of the program, or the full log) for the last of them.")
+    L.append("2. **The pictures.** At each step the program saves what the phone showed, in the program's "
+             "folder under `PokemonGo/pictures/` (with the Python bot on the Pi: `~/debug/`). A picture is "
+             "overwritten the next time the same step comes, so the newest one is the last time. Sort the "
+             "folder by date: the newest pictures are the last steps. `<n>` in a name is a number "
+             "(`g_bag_discard_1.png`, `g_bag_discard_2.png`, ...).")
+    L.append("3. **Your own page with pictures.** `python3 Mobile/tools/autoplay_guide.py --local "
+             "<program folder>/PokemonGo` makes `AutoPlay-steps.html` there: this list with your own "
+             "pictures next to each step. Screenshots of the game are not in the repository.")
+    L.append("4. **Going on.** Auto play always starts again from the map. Bring the game back to the map "
+             "(close what is open), then press Start. What is already done is remembered: the gifts of "
+             "today, the battles of today (the BATTLE button is grey) and the GO Pass rewards. In a run of "
+             "every app, switch *Begin a run right away* off first: the run then goes on with the app that "
+             "was playing and skips the ones that were finished (with it on, Start begins a fresh run). The "
+             "step below says what else to do.")
+    L.append("")
+    L.append("## The steps")
+    L.append("")
+    for key, title in PARTS:
+        L.append(f"- **{title}**: " + ", ".join(f"[{p['title']}](#{anchor(p)})" for p in POINTS if p["part"] == key))
+    L.append("")
+    for key, title in PARTS:
+        L.append(f"## {title}")
+        L.append("")
+        for p in POINTS:
+            if p["part"] != key:
+                continue
+            L.append(f'<a id="{anchor(p)}"></a>')
+            L.append("")
+            L.append(f"### {p['title']}")
+            L.append("")
+            L.append(f"**When:** {p['when']}")
+            L.append("")
+            L.append(p["does"])
+            L.append("")
+            if p["log"]:
+                L.append("**In the log:** " + ", ".join(f"`{x.strip()}`" for x in p["log"]))
+                L.append("")
+            L.append("**Picture:** " + pictures_text(p))
+            L.append("")
+            L.append(f"**If it stops here:** {p['stop']}")
+            L.append("")
+    L.append("## The names of the screens in the log")
+    L.append("")
+    L.append("Lines like \"stuck on 'menusScreen'\" name the screen as the bot's screen classifier sees it.")
+    L.append("")
+    L.append("| In the log | The screen |")
+    L.append("|---|---|")
+    for name in Code().screens + ["unknown screen"]:
+        L.append(f"| `{name}` | {SCREEN_TEXT.get(name, '')} |")
+    L.append("")
+    L.append("## Pictures of other programs")
+    L.append("")
+    L.append("These are saved in the same folder by the other Pokémon GO programs, not by Auto play: "
+             + ", ".join(f"`{k.replace('N', '<n>') if k.endswith('N') else k}.png` ({v})"
+                         for k, v in sorted(OTHER_PICTURES.items())) + ".")
+    L.append("")
+    return "\r\n".join(L)
+
+
+def handbook_with_options(text):
+    if OPTIONS_BEGIN not in text or OPTIONS_END not in text:
+        raise ValueError(f"{HANDBOOK} has no options block ({OPTIONS_BEGIN} ... {OPTIONS_END})")
+    a = text.index(OPTIONS_BEGIN)
+    b = text.index(OPTIONS_END) + len(OPTIONS_END)
+    return text[:a] + "\r\n".join(options_table()) + text[b:]
+
+
+def _md(text):
+    """The little Markdown of the steps (*option*, `file`, [text](link)) as HTML."""
+    text = html.escape(text, quote=False)
+    text = re.sub(r"`([^`]+)`", r"<code>\1</code>", text)
+    text = re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", text)
+    text = re.sub(r"\*([^*]+)\*", r"<i>\1</i>", text)
+    return re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r"\1", text)
+
+
+def local_page(folder):
+    pics = os.path.join(folder, "pictures")
+    have = {}
+    if os.path.isdir(pics):
+        for f in os.listdir(pics):
+            if f.startswith("g_") and f.endswith(".png"):
+                for k in file_keys(f[:-4]):
+                    have.setdefault(k, []).append(f)
+    for k in have:
+        have[k] = sorted(set(have[k]))
+        have[k].sort(key=lambda f: -os.path.getmtime(os.path.join(pics, f)))
+    import time
+    H = ["<!DOCTYPE html>", '<html lang="en"><head><meta charset="utf-8">',
+         "<title>Pokémon GO Auto play: the steps</title>",
+         "<style>body{font-family:Segoe UI,Arial,sans-serif;max-width:1100px;margin:2em auto;padding:0 1em;"
+         "background:#f6f8fb;color:#1b2430}h2{border-bottom:2px solid #2f6fdb;padding-bottom:.2em}"
+         ".step{background:#fff;border-radius:8px;padding:1em 1.2em;margin:1em 0;box-shadow:0 1px 3px #0002}"
+         ".pics{display:flex;flex-wrap:wrap;gap:.8em}figure{margin:0;width:180px}"
+         "figure img{width:180px;border-radius:6px;border:1px solid #ccd}figcaption{font-size:.8em;"
+         "word-break:break-all}code{background:#eef2f8;padding:0 .2em;border-radius:3px}"
+         ".none{color:#777;font-size:.9em}</style></head><body>",
+         "<h1>Pokémon GO Auto play: the steps</h1>",
+         f"<p>Your own pictures from <code>{html.escape(pics)}</code>, newest first, next to each step of a run. "
+         f"Made {time.strftime('%Y-%m-%d %H:%M')}. Run the script again to see newer pictures.</p>"]
+    for key, title in PARTS:
+        H.append(f"<h2>{html.escape(title)}</h2>")
+        for p in POINTS:
+            if p["part"] != key:
+                continue
+            H.append(f'<div class="step" id="{anchor(p)}"><h3>{html.escape(p["title"])}</h3>')
+            H.append(f"<p><b>When:</b> {_md(p['when'])}</p><p>{_md(p['does'])}</p>")
+            if p["log"]:
+                H.append("<p><b>In the log:</b> " + ", ".join(f"<code>{html.escape(x.strip())}</code>" for x in p["log"]) + "</p>")
+            H.append(f"<p><b>If it stops here:</b> {_md(p['stop'])}</p>")
+            files = list(dict.fromkeys(f for pic in p["pictures"] for f in have.get(pic, [])))
+            if files:
+                H.append('<div class="pics">')
+                for f in files:
+                    when = time.strftime("%d %b %H:%M", time.localtime(os.path.getmtime(os.path.join(pics, f))))
+                    H.append(f'<figure><a href="pictures/{html.escape(f)}"><img src="pictures/{html.escape(f)}" '
+                             f'loading="lazy"></a><figcaption>{html.escape(f)}<br>{when}</figcaption></figure>')
+                H.append("</div>")
+            elif p["pictures"]:
+                H.append('<p class="none">No picture of this step yet: ' + _md(pictures_text(p)) + "</p>")
+            H.append("</div>")
+    H.append("</body></html>")
+    out = os.path.join(folder, "AutoPlay-steps.html")
+    with open(out, "w", encoding="utf-8") as f:
+        f.write("\n".join(H))
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--check", action="store_true", help="write nothing; exit 1 when a page is not up to date")
+    ap.add_argument("--local", metavar="FOLDER", help="the program's PokemonGo folder: write AutoPlay-steps.html there")
+    a = ap.parse_args()
+    problems = Code().problems()
+    for p in problems:
+        print("PROBLEM: " + p)
+    if a.local:
+        print(local_page(a.local))
+        return 1 if problems else 0
+    steps = steps_page()
+    handbook = handbook_with_options(read(HANDBOOK))
+    stale = []
+    for path, text in ((STEPS_OUT, steps), (HANDBOOK, handbook)):
+        old = read(path) if os.path.exists(path) else None
+        if old != text:
+            stale.append(path)
+            if not a.check:
+                with open(path, "w", encoding="utf-8", newline="") as f:
+                    f.write(text)
+    if a.check:
+        for path in stale:
+            print(os.path.relpath(path, REPO) + " is not up to date: run Mobile/tools/autoplay_guide.py.")
+        return 1 if problems or stale else 0
+    for path in stale:
+        print("written: " + os.path.relpath(path, REPO))
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
