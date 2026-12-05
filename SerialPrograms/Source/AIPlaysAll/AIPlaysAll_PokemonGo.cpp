@@ -353,11 +353,17 @@ public:
             LockMode::LOCK_WHILE_RUNNING, true
         )
         , CLOSE_WHEN_FULL("Close the game when the Pokémon storage and the bag are both full", LockMode::LOCK_WHILE_RUNNING, true)
-        , BAG_CLEAN("Clean up a full bag (discards the Potions, Super and Hyper Potions; keeps 30 Max Potion, 30 Max Revive, and of the balls and berries the numbers below)", LockMode::LOCK_WHILE_RUNNING, true)
+        , BAG_CLEAN("Clean up a full bag (throws away what is above the numbers below)", LockMode::LOCK_WHILE_RUNNING, true)
         , KEEP_TEXT(
-            "<b>What a clean-up keeps:</b> how many of each ball and berry stay in the bag; the rest is thrown away. 9999: all of them. "
+            "<b>What a clean-up keeps:</b> how many of each potion, revive, ball and berry stay in the bag; the rest is thrown away. 0: none, 9999: all of them. "
             "(When the bot on the Raspberry Pi plays, it keeps what its own web interface says.)"
         )
+        , KEEP_POTION("<b>Potion:</b>", LockMode::LOCK_WHILE_RUNNING, 0, 0, 9999)
+        , KEEP_SUPER_POTION("<b>Super Potion:</b>", LockMode::LOCK_WHILE_RUNNING, 0, 0, 9999)
+        , KEEP_HYPER_POTION("<b>Hyper Potion:</b>", LockMode::LOCK_WHILE_RUNNING, 0, 0, 9999)
+        , KEEP_MAX_POTION("<b>Max Potion:</b>", LockMode::LOCK_WHILE_RUNNING, 30, 0, 9999)
+        , KEEP_REVIVE("<b>Revive:</b>", LockMode::LOCK_WHILE_RUNNING, 9999, 0, 9999)
+        , KEEP_MAX_REVIVE("<b>Max Revive:</b>", LockMode::LOCK_WHILE_RUNNING, 30, 0, 9999)
         , KEEP_POKE("<b>Poké Ball:</b>", LockMode::LOCK_WHILE_RUNNING, 400, 0, 9999)
         , KEEP_GREAT("<b>Great Ball:</b>", LockMode::LOCK_WHILE_RUNNING, 100, 0, 9999)
         , KEEP_ULTRA("<b>Ultra Ball:</b>", LockMode::LOCK_WHILE_RUNNING, 9999, 0, 9999)
@@ -413,6 +419,12 @@ public:
             PA_ADD_OPTION(BAG_CLEAN);
             if (preset.choose){
                 PA_ADD_OPTION(KEEP_TEXT);
+                PA_ADD_OPTION(KEEP_POTION);
+                PA_ADD_OPTION(KEEP_SUPER_POTION);
+                PA_ADD_OPTION(KEEP_HYPER_POTION);
+                PA_ADD_OPTION(KEEP_MAX_POTION);
+                PA_ADD_OPTION(KEEP_REVIVE);
+                PA_ADD_OPTION(KEEP_MAX_REVIVE);
                 PA_ADD_OPTION(KEEP_POKE);
                 PA_ADD_OPTION(KEEP_GREAT);
                 PA_ADD_OPTION(KEEP_ULTRA);
@@ -638,10 +650,15 @@ private:
     bool daily_on() const{
         return m_preset.kind == Kind::SERVICE && m_preset.choose && (bool)SCHEDULE_ON;
     }
-    //  What the clean-up of the bag keeps of the balls and the berries ('bag_keep' of the bot: name -> number); the other items keep the
-    //  standard numbers of bag_rules.py.
+    //  What the clean-up of the bag keeps of the potions, revives, balls and berries ('bag_keep' of the bot: name -> number; 9999 keeps all).
     QString bag_keep() const{
         QJsonObject keep;
+        keep[QString::fromUtf8("Potion")] = (int)KEEP_POTION.current_value();
+        keep[QString::fromUtf8("Super Potion")] = (int)KEEP_SUPER_POTION.current_value();
+        keep[QString::fromUtf8("Hyper Potion")] = (int)KEEP_HYPER_POTION.current_value();
+        keep[QString::fromUtf8("Max Potion")] = (int)KEEP_MAX_POTION.current_value();
+        keep[QString::fromUtf8("Revive")] = (int)KEEP_REVIVE.current_value();
+        keep[QString::fromUtf8("Max Revive")] = (int)KEEP_MAX_REVIVE.current_value();
         keep[QString::fromUtf8("Poké Ball")] = (int)KEEP_POKE.current_value();
         keep[QString::fromUtf8("Great Ball")] = (int)KEEP_GREAT.current_value();
         keep[QString::fromUtf8("Ultra Ball")] = (int)KEEP_ULTRA.current_value();
@@ -1213,6 +1230,12 @@ private:
     BooleanCheckBoxOption CLOSE_WHEN_FULL;
     BooleanCheckBoxOption BAG_CLEAN;
     StaticTextOption KEEP_TEXT;
+    SimpleIntegerOption<uint32_t> KEEP_POTION;
+    SimpleIntegerOption<uint32_t> KEEP_SUPER_POTION;
+    SimpleIntegerOption<uint32_t> KEEP_HYPER_POTION;
+    SimpleIntegerOption<uint32_t> KEEP_MAX_POTION;
+    SimpleIntegerOption<uint32_t> KEEP_REVIVE;
+    SimpleIntegerOption<uint32_t> KEEP_MAX_REVIVE;
     SimpleIntegerOption<uint32_t> KEEP_POKE;
     SimpleIntegerOption<uint32_t> KEEP_GREAT;
     SimpleIntegerOption<uint32_t> KEEP_ULTRA;
