@@ -1619,6 +1619,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PhoneFeed.h
     Source/AIPlaysAll/AIPlaysAll_PhoneView.cpp
     Source/AIPlaysAll/AIPlaysAll_PhoneView.h
+    Source/AIPlaysAll/AIPlaysAll_PiFinder.cpp
+    Source/AIPlaysAll/AIPlaysAll_PiFinder.h
     Source/AIPlaysAll/AIPlaysAll_PiCard.cpp
     Source/AIPlaysAll/AIPlaysAll_PiCard.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGo.cpp

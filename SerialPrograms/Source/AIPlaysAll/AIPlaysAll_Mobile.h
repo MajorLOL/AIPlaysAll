@@ -341,7 +341,9 @@ bool set_mobile_token(const QString& token, QString& error);
 QString mobile_advice(const QString& error);
 //  What went wrong, in one line of plain words, without adb's own talk.
 QString mobile_problem(const QString& error);
-bool check_mobile(const QString& host, int port, const QString& token, QString& message);
+//  "found" (when not null): when nothing answers at "host", the agent is looked for on this computer's own
+//  network (a few seconds more); an address where it answers is put there, and the message says so.
+bool check_mobile(const QString& host, int port, const QString& token, QString& message, QString* found = nullptr);
 
 //  The models of the Pokémon GO bot that AIPlaysAll runs (PokemonGo/models), fetched from the agent when "folder" does not
 //  have them all: the Pi makes them at its first start, so nobody copies them by hand.  True when the folder has them all
