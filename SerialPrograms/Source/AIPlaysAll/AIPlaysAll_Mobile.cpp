@@ -63,6 +63,7 @@
 #include "AIPlaysAll_PokemonGoBot.h"
 #include "AIPlaysAll_PokemonGoChapter.h"
 #include "AIPlaysAll_PokemonGoCatch.h"
+#include "AIPlaysAll_PokemonGoCollection.h"
 #include "AIPlaysAll_PokemonGoStep.h"
 #include "AIPlaysAll_PokemonGoBag.h"
 #include "AIPlaysAll_PokemonGoGifts.h"
@@ -1724,6 +1725,20 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
             }
         }
         check(differ == 0, bag_report.isEmpty() ? QString("the item bag is handled as gamebot.py handles it") : bag_report.last());
+    }
+    //  Your Pokémon and the teams, ported to C++ (collection.py): the species and level of a scanned Pokémon, what each one is worth in each
+    //  league (every form it can evolve into, at the highest level under the cap from its level now, the fit of its IVs, the cost of powering
+    //  up), the teams of three with the simulator, the wanted list and the team file of the battles, held to what collection.py answered on
+    //  the data and questions of tests/fixtures/collection_golden.json.qz.
+    {
+        QStringList collection_report;
+        const int differ = PokemonGo::Collection::run_collection_checks(agent_folder + "/../tests/fixtures/collection_golden.json.qz", collection_report);
+        for (const QString& line : collection_report){
+            if (line.startsWith("FAILED: ")){
+                check(false, line.mid(8));
+            }
+        }
+        check(differ == 0, collection_report.last());
     }
     //  The gifts of the friends, ported to C++ (issue #31): the rows of the friend list with the pink bow of a gift that waits and the grey arrow
     //  of one that is on its way, the readers of the gift screens, the memory of the day, a visit to one friend (open the gift, scroll the profile
