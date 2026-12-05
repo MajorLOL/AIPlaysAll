@@ -397,7 +397,7 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                     return fine;
                 };
                 if (go){
-                    go_ok = listed_game.programs == 12 && only("mobile");     //  (the eleven of AIPlaysAll_PokemonGo.cpp and AI Plays)
+                    go_ok = listed_game.programs == 5 && only("mobile");      //  (the four of AIPlaysAll_PokemonGo.cpp and AI Plays)
                 }else if (ps3){
                     ps3_ok = listed_game.programs == 2 && only("ps3");
                 }else if (xbox){
