@@ -41,6 +41,8 @@ namespace Battle{
 //  Returns false, with the reason, when the file is not there or is not what it should be.
 bool load_data(const QString& path, QString& error);
 bool data_loaded();
+//  The copy of battle_data.json in the program (Resources/aiplaysall.qrc): load_team() loads it when nothing was loaded yet.
+inline const QString BUILT_IN_DATA = ":/aiplaysall/battle_data.json";
 
 
 //  A fast move (no energy to pay) or a charged one.
