@@ -14,7 +14,7 @@ Each idea in one row: what it is, how far it is, and what is next. **Experimenta
 | **Trading between two Switches** (trade evolutions, the other version) | Idea. Needs two consoles and two games. | Large |
 | **Egg hatcher and breeder** (Four Island Day Care) | Idea; the AutoStory's Day Care stage does the part the Pokédex needs. | Medium |
 | **The fanfare skip** in the farmers and shiny hunters | Idea. | Small |
-| **RNG target search when the SID is not known** (from dayfine's fork) | **Taken, not wired in**: `PokemonFRLG_RngTargetSearch`, `RngPlan`, `RngPlanTracker`, with unit tests. Next: an option "find the target myself" in Starter RNG. | Medium |
+| **RNG target search when the SID is not known** (from dayfine's fork) | **In Starter RNG, experimental** (5 December 2026): the option *Find the target myself* takes the TID and SID Helper's list, picks the shiny target with the shortest wait per shiny, and after a non-shiny hit drops the SIDs it was shiny for and picks the next. Tested with unit tests only. Next: a run on a console; the same option in Static and Gift RNG. | Medium |
 | **Counts per species** in hunts, a clip at a shiny | Idea. `WildEncounterReader` exists but no hunt calls it yet. | Medium |
 | **The emulator mGBA as a console** | **Started, experimental**: controller "TCP: mGBA Link" and video "mGBA Link" ([mGBA/README.md](../../mGBA/README.md)); the bridge reads memory (team, badges, Pokédex, money) for AI Plays (`AIPlaysAll_FrlgMemory.*`). Next: save states as checkpoints, recorded runs in CI, the AutoStory and the hunts reading memory. | Medium |
 | **Nugget Bridge as the story's source of money** | Idea. | Medium |

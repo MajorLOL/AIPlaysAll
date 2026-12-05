@@ -143,6 +143,19 @@ std::vector<RngTarget> search_rng_targets(
 void rank_rng_targets(std::vector<RngTarget>& targets);
 
 
+//  The SID candidates in a text, each with the same weight: the list SID Helper shows
+//  ("12345 Advances: 6789", one a line, the SID after the colon) or SIDs separated by
+//  commas, spaces or new lines. A SID given twice counts once. On anything that is not a
+//  SID from 0 to 65535, or no SID at all, returns nothing and says why in "error".
+std::vector<SidCandidate> parse_sid_candidates(const std::string& text, std::string& error);
+
+//  After "target" was hit and was not shiny: the SID is none of those it was shiny for.
+std::vector<SidCandidate> drop_wrong_candidates(
+    const std::vector<SidCandidate>& candidates,
+    const RngTarget& target
+);
+
+
 
 }
 }

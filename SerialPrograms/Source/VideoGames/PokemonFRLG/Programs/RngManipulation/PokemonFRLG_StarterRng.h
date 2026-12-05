@@ -10,6 +10,7 @@
 #include "Common/Cpp/Options/SimpleIntegerOption.h"
 #include "Common/Cpp/Options/BooleanCheckBoxOption.h"
 #include "Common/Cpp/Options/StaticTextOption.h"
+#include "Common/Cpp/Options/TextEditOption.h"
 #include "CommonFramework/Notifications/EventNotificationsTable.h"
 #include "CommonTools/Options/LanguageOCROption.h"
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
@@ -88,6 +89,13 @@ private:
     EnumDropdownOption<Starter> STARTER;
     StringOption SEED;
     SimpleIntegerOption<uint64_t>ADVANCES;
+
+    SectionDividerOption m_find_target;
+    BooleanCheckBoxOption FIND_TARGET;
+    SimpleIntegerOption<uint16_t> TID;
+    TextEditOption SIDS;
+    SimpleIntegerOption<uint64_t> FIND_MIN_ADVANCES;
+    SimpleIntegerOption<uint64_t> FIND_MAX_ADVANCES;
 
     SectionDividerOption m_program_settings;
     SimpleIntegerOption<uint16_t> SEED_RADIUS;

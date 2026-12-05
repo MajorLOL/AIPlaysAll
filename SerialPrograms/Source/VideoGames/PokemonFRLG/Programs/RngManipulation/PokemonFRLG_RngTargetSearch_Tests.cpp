@@ -430,6 +430,56 @@ public:
 }
 
 
+//  The SIDs Starter RNG takes when it finds its own target: SID Helper's list, or numbers.
+class Test_RngTargetSidList : public UnitTest{
+public:
+    Test_RngTargetSidList()
+        : UnitTest("PokemonFRLG::RngTargetSearch - SID list")
+    {}
+
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        auto sids = [](const std::string& text) -> std::string{
+            std::string error;
+            std::vector<SidCandidate> candidates = parse_sid_candidates(text, error);
+            if (!error.empty()){
+                return "error";
+            }
+            std::string ret;
+            for (const SidCandidate& item : candidates){
+                ret += (ret.empty() ? "" : " ") + std::to_string(item.sid);
+            }
+            return ret;
+        };
+        const std::pair<std::string, std::string> cases[] = {
+            {"64694", "64694"},
+            {"64694, 1234;7 65535", "64694 1234 7 65535"},
+            {"7337 Advances: 64694\r\n7339 Advances: 12\n\n7341 Advances: 64694\n", "64694 12"},
+            {"", "error"},
+            {" , \n", "error"},
+            {"65536", "error"},
+            {"123456", "error"},
+            {"12a", "error"},
+            {"-5", "error"},
+        };
+        for (const auto& item : cases){
+            std::string actual = sids(item.first);
+            if (actual != item.second){
+                return "\"" + item.first + "\": expected \"" + item.second + "\", got \"" + actual + "\"";
+            }
+        }
+
+        //  A target that was hit but was not shiny rules out the SIDs it is shiny for.
+        RngTarget target{};
+        target.shiny_for = {{0, AdvShinyType::Star}, {2, AdvShinyType::Square}};
+        std::vector<SidCandidate> remaining = drop_wrong_candidates({{10, 1}, {11, 1}, {12, 1}, {13, 2}}, target);
+        if (remaining.size() != 2 || remaining[0].sid != 11 || remaining[1].sid != 13 || remaining[1].weight != 2){
+            return "drop_wrong_candidates() kept the wrong SIDs";
+        }
+        return true;
+    }
+};
+
+
 void add_tests_RngTargetSearch(UnitTestDatabase& database){
     for (const TenLinesGroup& group : groups()){
         database.add<Test_RngTargetMethod1>(group);
@@ -438,6 +488,7 @@ void add_tests_RngTargetSearch(UnitTestDatabase& database){
     database.add<Test_RngTargetIvSearch>();
     database.add<Test_RngTargetCandidates>();
     database.add<Test_RngTargetRanking>();
+    database.add<Test_RngTargetSidList>();
 }
 
 
