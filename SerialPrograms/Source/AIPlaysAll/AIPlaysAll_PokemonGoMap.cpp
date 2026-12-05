@@ -363,12 +363,11 @@ std::optional<double> fast_verdict(Host& host, State& state, const std::vector<D
 //  The start of a run (Dennis, 5 Dec 2026): first the bag - is there room?  When it is full, it is cleaned up now
 //  (down to the numbers that are set, never all of it), before the gifts and before any catching.
 static void bag_first(Host& host, State& state){
-    host.check_menu_full();
-    if (!state.bag_is_full){
+    if (!host.setting("bag_clean", true)){              //  (the option 'Clean up a full bag' is off: nothing to do first)
         return;
     }
-    if (!host.setting("bag_clean", true)){
-        host.log("the bag is full at the start - the clean-up is switched off");
+    host.check_menu_full();
+    if (!state.bag_is_full){
         return;
     }
     state.bag_cleaned = host.wall();

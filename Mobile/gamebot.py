@@ -2597,11 +2597,10 @@ def close_game_completely():
 def bag_first():
     """The start of a run (Dennis, 5 Dec 2026): first the bag - is there room?  When it is full, it is cleaned up now
     (down to the numbers that are set, never all of it), before the gifts and before any catching."""
+    if not setting("bag_clean", True):          # (the option 'Clean up a full bag' is off: nothing to do first)
+        return
     check_menu_full()
     if not bag_state["full"]:
-        return
-    if not setting("bag_clean", True):
-        log("the bag is full at the start - the clean-up is switched off")
         return
     bag_state["cleaned"] = time.time()
     log("the bag is full at the start - cleaning it up first, then the gifts and the catching")

@@ -527,7 +527,6 @@ public:
             add("spin_only_when_full", catching && spin && (bool)SPIN_ONLY_WHEN_FULL);
             add("close_when_full", (bool)CLOSE_WHEN_FULL);
             add("bag_clean", (bool)BAG_CLEAN);
-            add("bag_first", (bool)BAG_CLEAN);           //  the bag is looked at (and cleaned up) first, before the gifts
             add("heat_pause", (bool)HEAT_PAUSE);
             add("live_look", (bool)LIVE_LOOK);
             add("fast_look", (bool)FAST_LOOK);
