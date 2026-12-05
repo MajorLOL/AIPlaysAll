@@ -787,13 +787,44 @@ struct PacketDeleter{
 using PacketPtr = std::unique_ptr<AVPacket, PacketDeleter>;
 
 
-//  H.264 of Media Foundation: on the graphics chip ("hardware") or with
-//  Windows' own encoder on the processor.
+//  The H.264 encoders to try, in order, on this system. All take NV12.
+//  Windows: Media Foundation (on the graphics chip, "hardware", or Windows'
+//  own encoder on the processor). macOS: VideoToolbox (Apple's encoder; with
+//  "hardware" off it may fall back to the processor). Linux: NVIDIA's
+//  encoder, then x264 if the FFmpeg that came with Qt has them (Linux and
+//  macOS: built, not tried on a real stream yet).
+std::vector<const char*> video_encoders(bool hardware){
+#if defined(_WIN32)
+    (void)hardware;
+    return {"h264_mf"};
+#elif defined(__APPLE__)
+    (void)hardware;
+    return {"h264_videotoolbox"};
+#else
+    if (hardware){
+        return {"h264_nvenc", "libx264"};
+    }
+    return {"libx264", "h264_nvenc"};
+#endif
+}
+
 CodecPtr open_video(const QualitySpec& spec, bool hardware, QString& error){
     const FFmpeg& ff = ffmpeg();
-    const AVCodec* codec = ff.avcodec_find_encoder_by_name("h264_mf");
+    const AVCodec* codec = nullptr;
+    std::string name;
+    for (const char* candidate : video_encoders(hardware)){
+        codec = ff.avcodec_find_encoder_by_name(candidate);
+        if (codec != nullptr){
+            name = candidate;
+            break;
+        }
+    }
     if (codec == nullptr){
-        error = "FFmpeg has no H.264 encoder of Media Foundation (h264_mf).";
+        QString names;
+        for (const char* candidate : video_encoders(hardware)){
+            names += (names.isEmpty() ? "" : ", ") + QString(candidate);
+        }
+        error = "FFmpeg has no H.264 encoder that AIPlaysAll can use here (" + names + ").";
         return nullptr;
     }
     CodecPtr context(ff.avcodec_alloc_context3(codec));
@@ -819,8 +850,22 @@ CodecPtr open_video(const QualitySpec& spec, bool hardware, QString& error){
     context->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
 
     AVDictionary* options = nullptr;
-    ff.av_dict_set(&options, "rate_control", "cbr", 0);
-    ff.av_dict_set(&options, "hw_encoding", hardware ? "1" : "0", 0);
+    if (name == "h264_mf"){
+        ff.av_dict_set(&options, "rate_control", "cbr", 0);
+        ff.av_dict_set(&options, "hw_encoding", hardware ? "1" : "0", 0);
+    }else if (name == "h264_videotoolbox"){
+        ff.av_dict_set(&options, "realtime", "1", 0);
+        ff.av_dict_set(&options, "allow_sw", hardware ? "0" : "1", 0);
+        ff.av_dict_set(&options, "constant_bit_rate", "1", 0);
+    }else if (name == "h264_nvenc"){
+        ff.av_dict_set(&options, "preset", "p4", 0);
+        ff.av_dict_set(&options, "tune", "ll", 0);
+        ff.av_dict_set(&options, "rc", "cbr", 0);
+    }else if (name == "libx264"){
+        ff.av_dict_set(&options, "preset", "veryfast", 0);
+        ff.av_dict_set(&options, "tune", "zerolatency", 0);
+        ff.av_dict_set(&options, "x264-params", "nal-hrd=cbr", 0);
+    }
     const int result = ff.avcodec_open2(context.get(), codec, &options);
     ff.av_dict_free(&options);
     if (result < 0){

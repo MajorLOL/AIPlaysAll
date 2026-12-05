@@ -2746,7 +2746,8 @@ private:
 private:
     Menu m_menu;
     //  What the console needs (console_needs()); empty for the Switches.
-    const std::vector<const char*>& m_needs;
+    //  A copy (the list is small): GCC sees a reference to a temporary.
+    const std::vector<const char*> m_needs;
     //  The first Switch: the way without a board, for a modded Switch.
     bool m_sysbot = false;
 };

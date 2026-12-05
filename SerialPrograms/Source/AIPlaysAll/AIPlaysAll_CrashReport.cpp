@@ -866,6 +866,7 @@ int run_crash_test(int argc, char* argv[]){
         }
     };
 #if !defined(_WIN32)
+    (void)check;
     report << "SKIP the crash handlers are only on Windows.";
 #else
     struct Case{
