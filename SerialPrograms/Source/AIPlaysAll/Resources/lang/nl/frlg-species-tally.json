@@ -1,0 +1,6 @@
+{
+ "@what": "AIPlaysAll: shiny hunts van FRLG tellen de ontmoetingen per soort.",
+ "Encounters per Species (experimental)": "Ontmoetingen per soort (experimenteel)",
+ "<b>Game Language:</b><br>Set it to count the encounters per species: the program reads the name in the foe's box after each battle starts. Leave it on None to count only the encounters.": "<b>Speltaal:</b><br>Zet hem om de ontmoetingen per soort te tellen: het programma leest de naam in het vak van de tegenstander nadat elk gevecht begint. Laat hem op None om alleen de ontmoetingen te tellen.",
+ "<b>Seen this run:</b>": "<b>Gezien deze run:</b>"
+}
