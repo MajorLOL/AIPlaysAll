@@ -52,7 +52,7 @@ const std::string PROGRAM_VERSION = IS_BETA_VERSION
 //  AIPlaysAll: without Pokemon Automation's "-user" (their mark for a build
 //  that is not theirs): the version only names the upstream version this
 //  fork is built on ("Build 0.3.0.1, on Pokemon Automation v0.72.1").
-//  AIPlaysAll's own version is its build (VERSION, MILESTONES.md).
+//  AIPlaysAll's own version is its build (VERSION.txt, MILESTONES.md).
 const std::string PROGRAM_VERSION = PROGRAM_VERSION_BASE;
 #endif
 
@@ -61,7 +61,7 @@ const std::string PROGRAM_VERSION = PROGRAM_VERSION_BASE;
 //  AIPlaysAll is a fork of Pokemon Automation's SerialPrograms. The version
 //  numbers above stay those of Pokemon Automation: they say which of its
 //  versions this fork is built on. The fork's own number is its build:
-//  "<VERSION>.0.N", the version from the file VERSION at the top of the
+//  "<version>.0.N", the version from the file VERSION.txt at the top of the
 //  repository (raised by hand at each milestone of MILESTONES.md), N the
 //  count of builds of that version.
 

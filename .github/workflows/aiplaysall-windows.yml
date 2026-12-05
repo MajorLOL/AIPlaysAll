@@ -60,7 +60,7 @@ concurrency:
 
 jobs:
   #  The number of a build that is to be published: "v<version>.0.N". The
-  #  version (0.3, 0.4, ..., 1.0) is read from the file VERSION at the top of
+  #  version (0.3, 0.4, ..., 1.0) is read from the file VERSION.txt at the top of
   #  the repository and is only changed there, on purpose, when a milestone
   #  of MILESTONES.md is reached; nothing else moves it. N counts the builds
   #  of that version and starts again at 1 with each new one (0.3.0.1,
@@ -70,7 +70,7 @@ jobs:
   #  program finds updates by comparing the four numbers in order
   #  (version_number() in Source/AIPlaysAll/AIPlaysAll_Update.cpp: one digit,
   #  then at most two, two and four), so 0.3.0.1 comes after 0.2.0.173, and a
-  #  VERSION lower than a published one is refused here.
+  #  VERSION.txt lower than a published one is refused here.
   #
   #  The number is reserved at once by making its tag on this commit, before
   #  the build starts: GitHub makes a tag only if it does not exist yet, so
@@ -91,11 +91,11 @@ jobs:
       publish: ${{ steps.number.outputs.publish }}
       reserved: ${{ steps.number.outputs.reserved }}
     steps:
-      #  Only the file VERSION: this job runs nothing of the repository.
-      - name: Check out VERSION
+      #  Only the file VERSION.txt (not VERSION: on Windows a file of that name in the include path is taken for the C++ header <version>): this job runs nothing of the repository.
+      - name: Check out VERSION.txt
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
-          sparse-checkout: VERSION
+          sparse-checkout: VERSION.txt
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
@@ -110,9 +110,9 @@ jobs:
         run: |
           RESERVED=false
           #  "0.3": one digit, a dot, one or two digits (MILESTONES.md).
-          VERSION=$(tr -d ' \r\n' < VERSION)
+          VERSION=$(tr -d ' \r\n' < VERSION.txt)
           if ! [[ "$VERSION" =~ ^[0-9]\.[0-9]{1,2}$ ]]; then
-            echo "::error::The file VERSION must hold a version like 0.3, not '$VERSION'."
+            echo "::error::The file VERSION.txt must hold a version like 0.3, not '$VERSION'."
             exit 1
           fi
           echo "Version: $VERSION"
@@ -127,7 +127,7 @@ jobs:
               exit 1
             fi
             if [ "$THIS" -lt "$HIGHEST" ]; then
-              echo "::error::VERSION $VERSION is lower than a version that has builds already: the program would not see these builds as updates."
+              echo "::error::VERSION.txt ($VERSION) is lower than a version that has builds already: the program would not see these builds as updates."
               exit 1
             fi
             #  The tags, not the list of releases: every published build

@@ -8,7 +8,7 @@ counts the builds of that version and starts again at 1 with each new version.
 
 1. Reach the milestone (the "Done when" line), and tick it here with the date
    and the build that did it.
-2. Change the one line in [`VERSION`](VERSION) (for example `0.3` to `0.4`) in
+2. Change the one line in [`VERSION.txt`](VERSION.txt) (for example `0.3` to `0.4`) in
    the same pull request. Nothing else moves the version: not a merge, not the
    number of builds.
 3. The next build of `main` is `0.4.0.1`. Programs on 0.3 see it as an update
@@ -16,7 +16,7 @@ counts the builds of that version and starts again at 1 with each new version.
    the four numbers in order (`version_number()` in
    `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Update.cpp`).
 
-Rules: the version never goes back (the workflow refuses a `VERSION` lower than
+Rules: the version never goes back (the workflow refuses a `VERSION.txt` lower than
 one that has builds), and it stays `<one digit>.<one or two digits>`. "Tried" means on real hardware by
 Dennis or a tester, with the item ticked in
 [docs/HARDWARE-TESTS.md](docs/HARDWARE-TESTS.md), unless the line says CI.
