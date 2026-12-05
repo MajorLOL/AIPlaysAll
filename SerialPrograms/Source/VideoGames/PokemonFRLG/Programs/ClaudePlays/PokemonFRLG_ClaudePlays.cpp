@@ -47,6 +47,7 @@
 #include "CommonFramework/ProgramStats/StatsTracking.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "CommonFramework/VideoPipeline/VideoOverlay.h"
+#include "CommonTools/Async/InferenceRoutines.h"
 #include "CommonTools/VisualDetectors/BlackScreenDetector.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "NintendoSwitch/Controllers/MgbaLink/NintendoSwitch_MgbaLink_ProController.h"
@@ -254,6 +255,44 @@ std::string read_for_rules(StoryRuntime& rt, Language language){
     rt.context.wait_for_all_requests();
     return read_story_text(rt.console, WHOLE_GAME, false, language) + " " +
         read_story_text(rt.console, LOWER_PART, true, language);
+}
+
+//  The game's language ("Game language": Automatic), from the words of its
+//  start menu (language_from_start_menu()). First what is on the screen
+//  now (two of the menu's words: it may be another screen); otherwise one
+//  press of START, read, and B to close it again. The menu does not open
+//  in a battle or a text: then nothing more is pressed. None: not found.
+Language find_game_language(StoryRuntime& rt){
+    ConsoleHandle& console = rt.console;
+    ProControllerContext& context = rt.context;
+    context.wait_for_all_requests();
+    Language found = language_from_start_menu(read_story_text(console, WHOLE_GAME, false, Language::English), "", 2);
+    if (found != Language::None){
+        return found;
+    }
+    StartMenuWatcher start_menu(COLOR_RED);
+    const int ret = run_until<ProControllerContext>(
+        console, context,
+        [](ProControllerContext& context){
+            pbf_press_button(context, BUTTON_PLUS, 200ms, 1800ms);
+        },
+        {start_menu}
+    );
+    if (ret < 0){
+        console.log("Game language: the start menu did not open (a battle or a text?).", COLOR_ORANGE);
+        return Language::None;
+    }
+    pbf_wait(context, 300ms);
+    context.wait_for_all_requests();
+    found = language_from_start_menu(read_story_text(console, WHOLE_GAME, false, Language::English), "", 1);
+    if (found == Language::None){
+        //  Japanese: the letters are not Latin ones (the Japanese OCR model
+        //  is downloaded the first time).
+        found = language_from_start_menu("", read_story_text(console, WHOLE_GAME, false, Language::Japanese), 1);
+    }
+    pbf_press_button(context, BUTTON_B, 200ms, 800ms);
+    context.wait_for_all_requests();
+    return found;
 }
 
 //  The game's own picture (without the borders around it), as it goes to
@@ -985,16 +1024,23 @@ ClaudePlays::ClaudePlays()
     , WHO()
     , GAME_LANGUAGE(
         "<b>Game language:</b><br>The language of your game. The program reads the screen in it to keep Claude "
-        "from what it may not do (below), and Claude is told. Every language but English is new and "
-        "experimental: the program's own routines (walking, battles, text) were made for the English game, "
-        "so Claude looks at the pictures more often. Japanese needs the program's OCR model for Japanese, "
-        "which it downloads the first time.",
-        LanguageSet{
-            Language::English, Language::Spanish, Language::French,
-            Language::German, Language::Italian, Language::Japanese,
+        "from what it may not do (below), and Claude is told. Automatic: at the start the program reads the "
+        "start menu (it presses START and B once, in the overworld) and takes the language of its words; if "
+        "that fails, English, and the log says so. Every language but English is new and experimental: the "
+        "program's own routines (walking, battles, text) were made for the English game, so Claude looks at "
+        "the pictures more often. Japanese needs the program's OCR model for Japanese, which it downloads "
+        "the first time.",
+        {
+            {GameLanguage::AUTOMATIC,   "auto", "Automatic (from the start menu)"},
+            {GameLanguage::ENGLISH,     "eng",  "English"},
+            {GameLanguage::SPANISH,     "spa",  "Spanish"},
+            {GameLanguage::FRENCH,      "fra",  "French"},
+            {GameLanguage::GERMAN,      "deu",  "German"},
+            {GameLanguage::ITALIAN,     "ita",  "Italian"},
+            {GameLanguage::JAPANESE,    "jpn",  "Japanese"},
         },
         LockMode::LOCK_WHILE_RUNNING,
-        true
+        GameLanguage::AUTOMATIC
     )
     , GOAL(
         "<b>Goal:</b><br>What Claude should do, in your own words (any language). Say where the player is "
@@ -1125,10 +1171,6 @@ void ClaudePlays::program(SingleSwitchProgramEnvironment& env, ProControllerCont
     Session session(env, layer.context(), rt);
     session.allow_save = ALLOW_SAVE;
     session.rules = RULES.rules();
-    session.language = GAME_LANGUAGE;
-    if (session.language == Language::None){
-        session.language = Language::English;
-    }
     session.overlay = OVERLAY_NOTES;
     session.external = external;
     switch ((Picture)PICTURE){
@@ -1140,6 +1182,28 @@ void ClaudePlays::program(SingleSwitchProgramEnvironment& env, ProControllerCont
     story_check_memory_at_start(rt);
     story_memory_reset();
     home_black_border_check(env.console, context);
+
+    //  The game's language: chosen, or found on the screen.
+    switch ((GameLanguage)GAME_LANGUAGE){
+    case GameLanguage::AUTOMATIC:{
+        const Language found = find_game_language(rt);
+        session.language = found == Language::None ? Language::English : found;
+        env.log(
+            found == Language::None
+                ? std::string("Game language: not found on the screen; English. Choose it under \"Game language\" if it is another.")
+                : "Game language: " + language_data(found).name + " (from the start menu).",
+            found == Language::None ? COLOR_ORANGE : COLOR_BLUE
+        );
+        session.show("Game language: " + language_data(session.language).name, found == Language::None ? COLOR_ORANGE : COLOR_WHITE);
+        break;
+    }
+    case GameLanguage::ENGLISH:     session.language = Language::English; break;
+    case GameLanguage::SPANISH:     session.language = Language::Spanish; break;
+    case GameLanguage::FRENCH:      session.language = Language::French; break;
+    case GameLanguage::GERMAN:      session.language = Language::German; break;
+    case GameLanguage::ITALIAN:     session.language = Language::Italian; break;
+    case GameLanguage::JAPANESE:    session.language = Language::Japanese; break;
+    }
 
     FrlgGame game(session, &layer, &keyboard.takeover());
     FrlgHost host(session, &stats, &keyboard.takeover());
