@@ -79,7 +79,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ccache libopencv-dev libsystemd-dev libtesseract-dev libleptonica-dev \
             libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
-            libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libfuse2 patchelf
+            libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libfuse2 patchelf \
+            libva2 libva-drm2 libva-x11-2 libvdpau1 libpulse0 libegl1 libgl1
           echo "PA_SDL=OFF" >> $GITHUB_ENV
 
       - name: Install dependencies (macOS)
@@ -119,6 +120,13 @@ jobs:
           #  -k 0: every file that fails, not only the first.
           cmake --build . --parallel $(( $(getconf _NPROCESSORS_ONLN) + 2 )) -- -k 0
           ls -la
+          #  Qt's FFmpeg media plugin (the films, the capture card): what it
+          #  needs that is not on this system.
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            for plugin in "$QT_ROOT_DIR"/plugins/multimedia/*.so; do
+              echo "$plugin:"; ldd "$plugin" | grep "not found" || echo "  (nothing missing)"
+            done
+          fi
 
       #  The program's own tests, without a screen (Qt's "offscreen"). Each
       #  writes its report to tests/; a test that fails fails the build.
@@ -143,7 +151,8 @@ jobs:
             else
               args=(--$test "tests/$test")
             fi
-            if timeout 900 "$EXE" "${args[@]}"; then
+            #  15 minutes at most (macOS has no "timeout": perl's alarm).
+            if perl -e 'alarm shift; exec @ARGV' 900 "$EXE" "${args[@]}"; then
               echo "--$test: passed"
             else
               echo "::error::--$test failed (exit code $?)"
@@ -159,11 +168,43 @@ jobs:
       #  Pokemon Automation's unit tests (--command-line-test-mode), with the
       #  same pictures as the Windows build.
       - name: Checkout CommandLineTests
+        if: always() && steps.own_tests.outcome != 'skipped'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
           repository: 'PokemonAutomation/CommandLineTests'
           ref: '86b058c968902d9330615477a7791bf620c4be75'  # the same as the Windows build
           path: 'CommandLineTests'
+
+      #  The FRLG readers taken from dayfine's fork have their pictures in
+      #  dayfine's copy of the test repository (as in the Windows build).
+      - name: Checkout dayfine's FRLG test pictures
+        if: always() && steps.own_tests.outcome != 'skipped'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          repository: 'dayfine/CommandLineTests'
+          ref: 'd69428e7be8ad01475367f6495a9117c4b0a4e57'  # the same as the Windows build
+          path: 'dayfine-CommandLineTests'
+          sparse-checkout: |
+            PokemonFRLG/BattleTextBoxDetector
+            PokemonFRLG/ItemListReader
+            PokemonFRLG/OptionMenuReader
+            PokemonFRLG/PartyMemberMenuReader
+            PokemonFRLG/PcScreenReader
+            PokemonFRLG/PokemonCenterFloorReader
+            PokemonFRLG/SaveCardReader
+            PokemonFRLG/SummaryMovesReader
+            PokemonFRLG/TeachScreenReader
+          sparse-checkout-cone-mode: true
+
+      - name: Add dayfine's FRLG test pictures
+        if: always() && steps.own_tests.outcome != 'skipped'
+        shell: bash
+        run: |
+          for dir in dayfine-CommandLineTests/PokemonFRLG/*/; do
+            name=$(basename "$dir")
+            if [ -e "CommandLineTests/PokemonFRLG/$name" ]; then echo "CommandLineTests/PokemonFRLG/$name is already there"; exit 1; fi
+            cp -R "$dir" "CommandLineTests/PokemonFRLG/$name"
+          done
 
       - name: Pokemon Automation's tests
         if: always() && steps.own_tests.outcome != 'skipped'
