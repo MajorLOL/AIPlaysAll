@@ -354,14 +354,15 @@ CaptureAdvice capture_advice(const QString& description, const std::vector<Captu
             append(text, both("Its fastest format is HDR (P010): turn HDR off on the console for the colors the programs expect."), &advice.shown_lines);
         }
         //  The same as the advice of the wait times (AIPlaysAll_WaitTimes.cpp):
-        //  the programs read 1080p, and no console sends more than 60 fps.
+        //  the programs read 1080p, and no console sends more than 60 fps
+        //  (above 60 only when "At most 60 fps" was turned off).
         advice.above_1080p = !advice.not_a_card && advice.chosen.height > 1080;
         advice.above_60 = !advice.not_a_card && advice.chosen.fps > 60;
         if (advice.above_1080p){
             append(text, both("The programs read 1080p: a larger picture is only more work for the computer. On a slower computer pick 1080p under the video."), &advice.shown_lines);
         }
         if (advice.above_60){
-            append(text, both("%1 fps is more than any console sends (60): each picture comes in a little sooner, but the computer does more work. On a slower computer tick \"At most 60 fps from the capture card\" in the settings (Video Pipeline).", {
+            append(text, both("%1 fps is more than any console sends (60): each picture comes in a little sooner, but the computer does twice the work. \"At most 60 fps from the capture card\" in the settings (Video Pipeline) is on unless it was turned off: on a slower computer tick it again.", {
                 QString::number(advice.chosen.fps),
             }), &advice.shown_lines);
         }
