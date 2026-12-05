@@ -108,6 +108,7 @@
 #include "AIPlaysAll_NetConsoles.h"
 #include "AIPlaysAll_Panel.h"
 #include "AIPlaysAll_PiCard.h"
+#include "AIPlaysAll_RunHealth.h"
 #include "AIPlaysAll_Scrub.h"
 #include "AIPlaysAll_Setup.h"
 #include "AIPlaysAll_TestLog.h"
@@ -5911,6 +5912,8 @@ private:
     void on_frame(const QVideoFrame& frame){
         //  (OBS may look at it too: the card is open only here.)
         CardFeed::offer(frame);
+        //  The frames a second of the run health (AIPlaysAll_RunHealth.h).
+        run_health_card_frame(frame.startTime());
         const double now = (double)m_clock.elapsed() / 1000.0;
         m_window_frames++;
         m_last_frame = now;
@@ -6888,6 +6891,8 @@ private:
         m_run = RunState::STARTING;
         m_run_program = program->name;
         m_run_started_msec = QDateTime::currentMSecsSinceEpoch();
+        //  The run health warns again for this run (once for each kind).
+        run_health_new_run(program->name.toStdString());
         m_run_wait = 0;
         m_run_spans.push_back({m_clock, -1.0});
         canvas.set_focus_id("start");
@@ -7392,6 +7397,13 @@ private:
             }
         }
         out << "";
+        //  Memory, processor, threads, disk and frames during the runs, and
+        //  what ran away (AIPlaysAll_RunHealth.h).
+        const QStringList health = run_health_report_lines();
+        if (!health.isEmpty()){
+            out << health;
+            out << "";
+        }
         std::vector<const LogEntry*> lines;
         QString what;
         if (m_selection){
@@ -8842,6 +8854,23 @@ private:
                 on ? with_alpha(Qt::black, a) : (warn ? with_alpha(tint, a) : white(a)), Qt::AlignHCenter);
             canvas.add_hit("lvl:" + QString::number(c), chip);
             right = chip.left() - (narrow ? 8 : 10);
+        }
+
+        //  The run health in one quiet line after the name (RAM, processor of
+        //  the PC, frames a second: AIPlaysAll_RunHealth.h). Orange while
+        //  something runs away; the log says what. Left out when it does not fit.
+        {
+            bool warning = false;
+            const QString health = run_health_status(warning);
+            if (!health.isEmpty()){
+                const QFont font = ui_font(18, 500);
+                const double left = x + text_width(ui_font(22, 600), T("Output log")) + 66;
+                const double end = two_lines ? m_log_rect.right() - 24 : right - 8;
+                if (end - left >= 140){
+                    draw_text_cy(painter, QFontMetricsF(font).elidedText(health, Qt::ElideRight, end - left),
+                        left, m_log_rect.top() + 45, font, warning ? with_alpha(WARN_AMBER, a) : white(0.45 * a));
+                }
+            }
         }
 
         //  The lines, the newest at the bottom.
