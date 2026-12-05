@@ -739,6 +739,23 @@ void MainWindow::load_panel(
         //  AIPlaysAll: the settings page has larger letters and more room
         //  (widgets.qss, "ppSettingsPage"); a program's options do not.
         m_current_panel_widget->setProperty("ppSettingsPage", &current == &GlobalSettings_Descriptor::instance());
+        //  The widgets of the page were styled when they were made, before the
+        //  property was there, so those rules of the application's sheet do not
+        //  reach them (v0.2.0.160: the settings kept their small letters). The
+        //  page gets the same rules as a sheet of its own, which styles it again.
+        if (&current == &GlobalSettings_Descriptor::instance()){
+            const QString sheet = qApp->styleSheet();
+            const qsizetype start = sheet.indexOf("/* ---- The page Settings");
+            if (start >= 0){
+                QString own = sheet.mid(start);
+                const qsizetype next = own.indexOf("/* ----", 10);
+                if (next > 0){
+                    own = own.left(next);
+                }
+                own.replace("QWidget[ppSettingsPage=\"true\"] ", "");
+                m_current_panel_widget->setStyleSheet(own);
+            }
+        }
         if (&current != &GlobalSettings_Descriptor::instance()){
             title = QString::fromStdString(current.display_name());
             const QString name = QString::fromStdString(m_program_list->current_game());
