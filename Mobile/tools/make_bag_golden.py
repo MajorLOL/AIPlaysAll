@@ -607,7 +607,7 @@ def stories():
     def dlg(number="12", title="DISCARD POTION?", yes=(884, YES_Y), no=(884, NO_Y), ty=TITLE_Y, ops=None, lines=None, **more):
         rows = lines if lines is not None else [line(title, 884, ty)] + ([line("YES", *yes)] if yes else []) + ([line("NO", *no)] if no else [])
         return frame(ops if ops is not None else [PLAIN, box], lines=rows, number=number, **more)
-    for i, number in enumerate(["12", "1O", "O", "", "abc", "x5", "1o", "007", "9 9", "١٢", "1,000", "O0O", "oo7"]):
+    for i, number in enumerate(["12", "1O", "O", "", "abc", "x5", "1o", "007", "9 9", "١٢", "1,000", "O0O", "oo7", "l", "|", "I", "!", "i", "l l", "Il", "1l", "l2"]):
         add("dialog_number_%02d" % i, [call("discard_dialog", img=0)], [dlg(number)])
     add("dialog_no_title", [call("discard_dialog", img=0)], [dlg(lines=[line("YES", 884, YES_Y), line("NO", 884, NO_Y)])])
     add("dialog_no_yes", [call("discard_dialog", img=0)], [dlg(yes=None)])
