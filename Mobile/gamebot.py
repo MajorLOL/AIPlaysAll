@@ -2110,8 +2110,18 @@ def _discard_dialog(img):
     box = img[max(0, ny - int(0.045 * h)):ny + int(0.045 * h), int(0.38 * w):int(0.62 * w)]
     gray = cv2.cvtColor(box, cv2.COLOR_BGR2GRAY)
     _t, bw = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-    digits = re.sub(r"\D", "", ocr_line(bw).replace("O", "0").replace("o", "0"))
+    digits = _discard_digits(ocr_line(bw))
+    if not digits:              # (build 0.3.0.11: a lone digit close to the edges was not read) - once more with white around it
+        digits = _discard_digits(ocr_line(cv2.copyMakeBorder(bw, 40, 40, 40, 40, cv2.BORDER_CONSTANT, value=255)))
     return title[0], (int(digits) if digits else None), yes, no, ny
+
+
+def _discard_digits(read):
+    """The digits of the number of 'Discard ...?' as read; one sign like l or | alone is a 1 (never more than one sign is guessed)."""
+    read = read.replace("O", "0").replace("o", "0")
+    if read.strip() in ("I", "l", "|", "!", "i"):
+        read = "1"
+    return re.sub(r"\D", "", read)
 
 
 def _canvas(img, x, y):
