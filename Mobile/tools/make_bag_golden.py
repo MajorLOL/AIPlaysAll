@@ -171,11 +171,13 @@ class Sim:
         if s == "bag":
             lines = [line("ITEMS", 884, 300), line("126/350", 1300, 300)]
             for name, y in self.rows():
-                lines.append(line(name.upper(), 600, y))
+                lines.append(line(name.upper() + p.get("trash_text", ""), 600, y))
                 if not p.get("hide_counts"):
                     lines.append(line("X%d" % dict((i[0], i[1]) for i in self.items)[name], 150, y + 160))
             lines.sort(key=lambda ln: (ln[2], ln[1]))
             f = frame([PLAIN, marker(n)], lines=lines)
+            if "badge" in p:
+                f["number"] = p["badge"]          # (what the badge under each picture reads on its own)
             if "variants_ok" in p:
                 f["lines_v"] = {str(v): (lines if v in p["variants_ok"] else []) for v in range(4)}
                 if 0 not in p["variants_ok"]:
@@ -538,6 +540,9 @@ def stories():
     add("rows_custom_plan", [call("bag_rows", lines=counted("Razz Berry", "X5") + counted("Potion", "X9", y=900), h=2208, plan=[["RAZZ*", 5]])])
     add("rows_with_the_setting", [call("bag_rows", lines=counted("Potion", "X5"), h=2208)], settings={"bag_keep": {"Potion": 1}})
     add("rows_empty", [call("bag_rows", lines=[], h=2208)])
+    for i, text in enumerate(["Hyper Potion WWW A", "Poke Ball FAT", "Max Revive U", "Potion WWWWW", "Potion A B C", "Super Potion A B", "Lucky Egg FAT",
+                              "Poke Balls", "Ultra Ball X", "A Potion", "Potion"]):
+        add("rows_trash_can_read_after_the_name_%02d" % i, [call("bag_rows", lines=[row(text, 600, 500), row("X5", 150, 660)], h=2208)])
     add("rows_a_word_with_spaces_around_it", [call("bag_rows", lines=[row("Potion", 600, 500), ["X5", 150, 660, [[" x5\t", 150, 660]]]], h=2208)])
 
     # ---- the daily incense in the bag: incense_tile()
@@ -683,6 +688,13 @@ def stories():
     sim("clean_basic", [call("clean_bag")], items=stock)
     sim("clean_nothing_to_do", [call("clean_bag")], items=[["Potion", 0], ["Poké Ball", 400], ["Great Ball", 100], ["Lucky Egg", 2]][1:])
     sim("clean_unreadable_counts", [call("clean_bag")], items=stock, hide_counts=True)
+    # (build 174: the page reading left out 'x1', and the trash can at the right of a row was read as letters after the name)
+    twelve = [["Potion", 12], ["Super Potion", 12], ["Lucky Egg", 2]]
+    sim("clean_counts_read_from_the_badge", [call("clean_bag")], items=twelve, hide_counts=True, badge="x12")
+    sim("clean_counts_read_from_the_badge_with_a_space", [call("clean_bag")], items=twelve, hide_counts=True, badge="X 12 &")
+    sim("clean_counts_the_badge_reads_no_x", [call("clean_bag")], items=twelve, hide_counts=True, badge="12")
+    sim("clean_names_with_the_trash_can_read", [call("clean_bag")], items=stock, trash_text=" WWW A")
+    sim("clean_names_with_the_trash_can_read_long", [call("clean_bag")], items=stock[:3], trash_text=" TRASH")
     sim("clean_wrong_item_in_the_question", [call("clean_bag")], items=stock, wrong_title={"Potion": "Revive"})
     sim("clean_wrong_number_in_the_question", [call("clean_bag")], items=stock[:2], stuck_at=5)
     sim("clean_the_question_does_not_come", [call("clean_bag")], items=stock[:3], trash_dead=True)

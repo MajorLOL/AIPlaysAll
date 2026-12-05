@@ -797,6 +797,36 @@ QString user_language_folder(){
 //  The setup at the first start
 //  ---------------------------------------------------------------------
 
+int setup_log_level(const QString& text, int by_color){
+    //  Lines that are no warning, whatever their colour: the time Pokemon
+    //  Automation's serial port list took to refresh comes in orange dozens of
+    //  times a run, and buried the real warnings of the debug report.
+    static const QRegularExpression HARMLESS("Serial port refresh took \\d+ ms");
+    if (text.contains(HARMLESS)){
+        return 0;
+    }
+    if (by_color > 0){
+        return by_color;
+    }
+    //  The words "error" and "exception" that are no error (build 158: "Shiny
+    //  sound detected! Error Coefficient = 0.67" stood as ERROR in the debug
+    //  report; the stats of a program count "Errors: 2" every round; Pokemon
+    //  Automation's error reports are sent, saved and skipped).
+    static const QRegularExpression NOT_ERRORS(
+        "error coefficient|error reports?\\b|\\berrors\\s*:\\s*\\d+|\\bno errors?\\b|\\b0 errors?\\b",
+        QRegularExpression::CaseInsensitiveOption
+    );
+    const QString rest = QString(text).remove(NOT_ERRORS);
+    if (rest.contains("error", Qt::CaseInsensitive) || rest.contains("exception", Qt::CaseInsensitive)){
+        return 2;
+    }
+    if (text.contains("warning", Qt::CaseInsensitive)){
+        return 1;
+    }
+    return 0;
+}
+
+
 namespace{
 
 
@@ -914,20 +944,10 @@ private:
         SetupLogLine line;
         line.msec = msec;
         line.text = text;
-        if (color == COLOR_RED){
-            line.level = 2;
-        }else if (color == COLOR_ORANGE || color == COLOR_YELLOW){
-            line.level = 1;
-        }else if (
-            //  "Shiny sound detected! Error Coefficient = 0.67" is no error
-            //  (build 158: a shiny stood as ERROR in the debug report).
-            QString(text).remove("error coefficient", Qt::CaseInsensitive).contains("error", Qt::CaseInsensitive) ||
-            text.contains("exception", Qt::CaseInsensitive)
-        ){
-            line.level = 2;
-        }else if (text.contains("warning", Qt::CaseInsensitive)){
-            line.level = 1;
-        }
+        line.level = setup_log_level(
+            text,
+            color == COLOR_RED ? 2 : color == COLOR_ORANGE || color == COLOR_YELLOW ? 1 : 0
+        );
         std::lock_guard<std::mutex> guard(m_lock);
         line.serial = ++m_serial;
         m_lines.push_back(std::move(line));
@@ -949,6 +969,7 @@ SetupLogTap& setup_log_tap(){
 std::function<void(std::vector<HomeGame>&, std::vector<HomeProgram>&)> g_game_lister;
 std::function<void(const QString&, const QString&)> g_game_opener;
 std::function<std::unique_ptr<SetupProgramOptions>(QWidget*, int, const QString&)> g_options_maker;
+std::function<QString(int, const QString&)> g_options_texter;
 //  A game (and the program in it) that was chosen while there was no window
 //  to open it.
 QString g_chosen_game;
@@ -1005,6 +1026,12 @@ void run_and_keep(bool ask_language, bool ask_board, bool play_intro = false, co
         request.make_options = [](QWidget* parent, int game, const QString& program){
             wait_for_packages(false);
             return g_options_maker(parent, game, program);
+        };
+    }
+    if (g_options_texter){
+        request.options_text = [](int game, const QString& program){
+            wait_for_packages(false);
+            return g_options_texter(game, program);
         };
     }
     //  The way back to the overview of the installations, in the corner.
@@ -1115,6 +1142,7 @@ AppView* make_main_view(
     };
     request.build = QString::fromStdString(PROGRAM_NAME + " " + PROGRAM_VERSION + ", build " + PROGRAM_BUILD);
     request.make_options = g_options_maker;
+    request.options_text = g_options_texter;
 
     //  A console that is picked on the way is kept at once, as the setup does
     //  when it is over.
@@ -1205,6 +1233,9 @@ void set_game_lister(std::function<void(std::vector<HomeGame>&, std::vector<Home
 }
 void set_options_maker(std::function<std::unique_ptr<SetupProgramOptions>(QWidget* parent, int game, const QString& program)> maker){
     g_options_maker = std::move(maker);
+}
+void set_options_texter(std::function<QString(int game, const QString& program)> texter){
+    g_options_texter = std::move(texter);
 }
 void set_game_opener(std::function<void(const QString& game, const QString& program)> opener){
     g_game_opener = std::move(opener);

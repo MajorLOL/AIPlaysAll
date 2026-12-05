@@ -42,6 +42,8 @@ const int LIVE_FPS = 10;            //  the pictures a second of the stream (str
 const double LIVE_WAIT = 0.3;       //  s: no newer picture in this time after asking = the screen did not change
 const double LIVE_REST = 300;       //  s: after the video failed, screenshots for this long before it is tried again
 const double LIVE_STALE = 10.0;     //  s: a last picture older than this is not trusted (a screenshot is taken)
+const int LIVE_BAR_DARK = 24;        //  a black bar of the video: a line where at most 1 % of the pixels reach this ...
+const double LIVE_BAR_MOST = 0.08;  //  ... at the top and the bottom (or left and right) alike, at most this share each
 
 
 double now_seconds(){
@@ -602,9 +604,52 @@ AgentStream* AgentHost::live_stream(){
 
 namespace{
 //  A picture of the video (smaller than the screen) brought to the size of the screen, then onto the canvas as a screenshot is.
+//  spin_stop.without_bars(): how many lines from one side are black (at most 1 % of their pixels reach LIVE_BAR_DARK), 0 when that reaches `most`.
+int bar_lines(const cv::Mat& lit, bool rows, bool from_end, int most){
+    const int count = rows ? lit.rows : lit.cols;
+    const int length = rows ? lit.cols : lit.rows;
+    int n = 0;
+    while (n < most && n < count){
+        const int i = from_end ? count - 1 - n : n;
+        const int on = cv::countNonZero(rows ? lit.row(i) : lit.col(i));
+        if ((double)on / length > 0.01){
+            break;
+        }
+        n++;
+    }
+    return n < most ? n : 0;                            //  (a black screen has no bars)
+}
+
+//  The picture of the video without the black bars that the encoder of some phones adds (Galaxy Z Fold3: ~11 lines at the top and the bottom of
+//  704x904): stretched to the screen they moved and squeezed everything (the ring, the ball).  Only bars on both sides of about the same size go.
+cv::Mat without_bars(const cv::Mat& frame){
+    cv::Mat most_channel;
+    cv::Mat channels[3];
+    cv::split(frame, channels);
+    cv::max(channels[0], channels[1], most_channel);
+    cv::max(most_channel, channels[2], most_channel);
+    const cv::Mat lit = most_channel >= LIVE_BAR_DARK;
+    const int h = frame.rows;
+    const int w = frame.cols;
+    int top = bar_lines(lit, true, false, (int)(LIVE_BAR_MOST * h));
+    int bottom = bar_lines(lit, true, true, (int)(LIVE_BAR_MOST * h));
+    int left = bar_lines(lit, false, false, (int)(LIVE_BAR_MOST * w));
+    int right = bar_lines(lit, false, true, (int)(LIVE_BAR_MOST * w));
+    if (!(top > 0 && bottom > 0 && std::abs(top - bottom) <= 2)){
+        top = bottom = 0;
+    }
+    if (!(left > 0 && right > 0 && std::abs(left - right) <= 2)){
+        left = right = 0;
+    }
+    if (top == 0 && left == 0){
+        return frame;
+    }
+    return frame(cv::Range(top, h - bottom), cv::Range(left, w - right));
+}
+
 cv::Mat live_on_canvas(const cv::Mat& frame, int width, int height){
     cv::Mat screen;
-    cv::resize(frame, screen, cv::Size(width, height), 0, 0, cv::INTER_LINEAR);
+    cv::resize(frame.channels() == 3 ? without_bars(frame) : frame, screen, cv::Size(width, height), 0, 0, cv::INTER_LINEAR);
     return canvas_of(screen);
 }
 }

@@ -924,6 +924,17 @@ bool MobileAgent::ping(QString* error) const{
     return QJsonDocument::fromJson(reply.body).object().value("ok").toBool();
 }
 
+namespace{
+std::mutex& last_seen_lock(){
+    static std::mutex lock;
+    return lock;
+}
+MobileSeen& last_seen(){
+    static MobileSeen seen;
+    return seen;
+}
+}
+
 bool MobileAgent::info(MobileInfo& result, QString* error) const{
     Reply reply;
     if (!request("GET", "/v1/info", QByteArray(), reply, error)){
@@ -939,6 +950,23 @@ bool MobileAgent::info(MobileInfo& result, QString* error) const{
     for (const QJsonValue& value : object.value("features").toArray()){
         result.features << value.toString();
     }
+    result.video_source = object.value("video_source").toString();
+    {
+        std::lock_guard<std::mutex> guard(last_seen_lock());
+        MobileSeen& seen = last_seen();
+        seen.info = result;
+        seen.where = m_host + ":" + QString::number(m_port);
+        seen.msec = QDateTime::currentMSecsSinceEpoch();
+    }
+    return true;
+}
+
+bool last_mobile_info(MobileSeen& seen){
+    std::lock_guard<std::mutex> guard(last_seen_lock());
+    if (last_seen().msec == 0){
+        return false;
+    }
+    seen = last_seen();
     return true;
 }
 

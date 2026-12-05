@@ -2052,7 +2052,14 @@ def bag_rows(lines, h, plan=None):
     words = _words(lines)
     plan = plan if plan is not None else bag_plan()
     for text, x, y, _ws in lines:
-        keep = bag_keep(text, plan)
+        name = _plain_name(text)
+        keep = bag_keep(name, plan)
+        tail = name.split()
+        while keep is None and len(tail) > 1 and len(tail[-1]) <= 4 and len(name.split()) - len(tail) < 2:
+            tail = tail[:-1]                    # the trash can at the right of the row, read as letters ('HYPER POTION WWW A')
+            keep = bag_keep(" ".join(tail), plan)
+            if keep is not None:
+                name = " ".join(tail)
         if keep is None:
             continue
         count = None
@@ -2061,8 +2068,24 @@ def bag_rows(lines, h, plan=None):
             if m and wx < x and BAG_COUNT_DY[0] * h < wy - y < BAG_COUNT_DY[1] * h:
                 count = int(m.group(1))
                 break
-        rows.append((_plain_name(text), keep, x, y, count))
+        rows.append((name, keep, x, y, count))
     return rows
+
+
+BAG_COUNT_BOX = (0.06, 0.15, 0.03, 0.17)   # the 'x487' badge under the picture: rows under the name, columns of the screen
+
+
+def bag_count(img, y):
+    """The number of the badge under the picture of a row whose name stands at y, read on its own when the
+    page reading missed it (Tesseract often leaves 'x1' out between the pictures)."""
+    h, w = img.shape[:2]
+    box = img[int(y + BAG_COUNT_BOX[0] * h):int(y + BAG_COUNT_BOX[1] * h), int(BAG_COUNT_BOX[2] * w):int(BAG_COUNT_BOX[3] * w)]
+    if box.size == 0:
+        return None
+    gray = cv2.cvtColor(box, cv2.COLOR_BGR2GRAY)
+    _t, bw = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    m = re.search(r"[XxKk×]\s?(\d{1,4})(?!\d)", ocr_line(bw))
+    return int(m.group(1)) if m else None
 
 
 def _discard_dialog(img):
@@ -2134,6 +2157,8 @@ def clean_bag():
         acted = False
         for name, keep, x, y, count in todo:
             done.add(name)
+            if count is None:
+                count = bag_count(img, y)
             if count is None:
                 log(f"bag clean-up: {name.title()}: its number was not read - left as it is")
                 continue
@@ -3841,6 +3866,10 @@ def do_encounter(brain, img):
         img = S.quick_screenshot()              # look once more before deciding it is over
         if ball_ready(img):
             return 0.2
+        if enc["throws"] > 0 and not enc["caught"]:
+            name, score = brain.screen(img)
+            if name == "encounterScreen" and score >= 0.8:      # still the catch screen: the Pokémon broke out and the ball
+                return 0.5                                      # is on its way back (the result screen counts a real catch)
         mark_caught()
         if tap_button(brain, img):
             return AFTER_TAP_WAIT
