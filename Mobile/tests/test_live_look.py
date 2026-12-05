@@ -166,5 +166,39 @@ class RingSpeed(unittest.TestCase):
             G.cal.update(saved)
 
 
+
+class Bars(unittest.TestCase):
+    """The black bars that the video of some phones has (Galaxy Z Fold3, build 174: 11 lines at the top and the bottom)."""
+
+    def picture(self, h=904, w=704, top=11, bottom=11, left=0, right=0):
+        img = np.zeros((h, w, 3), np.uint8)
+        img[top:h - bottom, left:w - right] = (40, 140, 60)
+        img[top:top + 3, left:w - right] = (255, 255, 255)          # (a line at the edge of the screen)
+        return img
+
+    def test_bars_at_the_top_and_the_bottom_go(self):
+        self.assertEqual(S.without_bars(self.picture()).shape, (882, 704, 3))
+        self.assertEqual(S.without_bars(self.picture(top=10, bottom=12)).shape, (882, 704, 3))
+
+    def test_bars_at_the_sides_go(self):
+        self.assertEqual(S.without_bars(self.picture(top=0, bottom=0, left=8, right=8)).shape, (904, 688, 3))
+
+    def test_a_dark_band_on_one_side_stays(self):
+        self.assertEqual(S.without_bars(self.picture(top=30, bottom=0)).shape, (904, 704, 3))
+        self.assertEqual(S.without_bars(self.picture(top=11, bottom=20)).shape, (904, 704, 3))
+
+    def test_no_bars_and_a_black_screen_stay(self):
+        self.assertEqual(S.without_bars(self.picture(top=0, bottom=0)).shape, (904, 704, 3))
+        self.assertEqual(S.without_bars(np.zeros((904, 704, 3), np.uint8)).shape, (904, 704, 3))
+
+    def test_bars_wider_than_8_percent_stay(self):
+        self.assertEqual(S.without_bars(self.picture(top=80, bottom=80)).shape, (904, 704, 3))
+
+    def test_a_few_lit_pixels_in_a_bar_are_noise(self):
+        img = self.picture()
+        img[5, :5] = 200                                            # (under 1 % of the line)
+        self.assertEqual(S.without_bars(img).shape, (882, 704, 3))
+
+
 if __name__ == "__main__":
     unittest.main()
