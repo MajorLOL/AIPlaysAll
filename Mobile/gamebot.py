@@ -3543,6 +3543,7 @@ def throw_touch(brain, curve, target, target_name, aim_dx=0, power=1.0):
                     log(f"  ring attempt {attempt + 1} not readable ({t_s - t_touch:.2f} s after touch-down; white ring "
                         f"fit {d.get('white')}, coloured ring score {d.get('colour')}, size {d.get('size')})")
             elif target is not None:
+                save_async(f"g_ring_none_{attempt + 1}.png", img)    # (build 0.3.0.6: most throws found no ring - to see why)
                 log(f"  ring attempt {attempt + 1}: no ring found ({t_s - t_touch:.2f} s after touch-down)")
             t_find += time.time() - t_f
             if ring and (target is None or measured is not None):
