@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
+  - name: AIPlaysAll Discord
+    url: https://discord.gg/Nph2NBR4cr
+    about: Questions and help with the setup (#help-setup), ideas (#development) and talk (#general).
   - name: Quick start for testers
     url: https://github.com/MajorLOL/AIPlaysAll/blob/main/docs/QUICKSTART.md
     about: How to install AIPlaysAll, run a first program and what to send when something goes wrong.

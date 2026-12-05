@@ -1,10 +1,11 @@
 # Contributing to the Pokemon Automation Codebase
 
 > **In AIPlaysAll.** This is Pokémon Automation's guide, kept as it is so that syncing
-> stays easy. For this fork, its rules are in [CLAUDE.md](CLAUDE.md), questions and bugs go
-> to [AIPlaysAll's issues](https://github.com/MajorLOL/AIPlaysAll/issues), and AI is welcome:
-> see [Using AI in AIPlaysAll](#using-ai-in-aiplaysall). What below names Pokémon
-> Automation (its Discord, its PR limits, its "Using AI") is about what you send to them.
+> stays easy, except that "Discord" below means [AIPlaysAll's own server](https://discord.gg/Nph2NBR4cr). For
+> this fork, its rules are in [CLAUDE.md](CLAUDE.md), bugs go to
+> [AIPlaysAll's issues](https://github.com/MajorLOL/AIPlaysAll/issues) or #bug-reports, and
+> AI is welcome: see [Using AI in AIPlaysAll](#using-ai-in-aiplaysall). What below names
+> Pokémon Automation (its PR limits, its "Using AI") is about what you send to them.
 
 Thanks for your interest in helping! This guide explains how to get help and send a change.
 For coding guidelines — how to build and test, and the project's hard rules (Qt, filesystem,
@@ -15,12 +16,15 @@ We welcome bug fixes, new programs, and new features to existing programs.
 
 ## Getting Help
 
-Ask questions on our [Discord server](https://discord.gg/cQ4gWxN). Discussion about the
-program is usually in #automation-chat and #automation-help.
+Ask questions on AIPlaysAll's [Discord server](https://discord.gg/Nph2NBR4cr): help with installing and setting
+up in #help-setup, general talk in #general, code and ideas for programs in #development,
+and bugs in #bug-reports (one post per bug, with the build and the test log zip). Please
+do not take questions about AIPlaysAll to Pokémon Automation's Discord: they do not
+support this fork.
 
 ## By Kind of Change
 
-- **New program:** pitch it in Discord first. A new program is a lot of code the
+- **New program:** pitch it in #development on Discord first. A new program is a lot of code the
   maintainers have to live with, so we want to agree on the idea and its scope before it
   is written. Follow the patterns in `CodingAgentContext/AutomationProgramPatterns.md`.
 - **Improvement to an existing program:** usually fine to just send as a PR.
@@ -28,7 +32,7 @@ program is usually in #automation-chat and #automation-help.
   `CommonFramework`, `Common/Cpp`, ...): shared code has a much higher quality bar because
   of its blast radius. Check which programs use the code you are touching, and make sure
   the change is correct for all of them.
-- **Big changes or refactors:** pitch them in Discord first, and keep them out of
+- **Big changes or refactors:** pitch them in #development first, and keep them out of
   behavior-change PRs — no unprompted refactoring of infra inside a fix or feature.
 
 ## Size and Shape
@@ -95,7 +99,7 @@ The build and test steps and the hard rules are in [CLAUDE.md](CLAUDE.md);
 
 **Sending something to Pokémon Automation is different.** Code or ideas that go to their
 repositories (`PokemonAutomation/Arduino-Source` and the others) fall under their policy
-below, not under ours: a person who understands and has tested the change sends it and
+below and their own [Discord server](https://discord.gg/cQ4gWxN), not under ours: a person who understands and has tested the change sends it and
 writes the description, and no agent opens a PR or answers a review there. An agent working
 in AIPlaysAll never opens a PR or issue, or comments, at Pokémon Automation; it may prepare
 the change, and a person sends it.

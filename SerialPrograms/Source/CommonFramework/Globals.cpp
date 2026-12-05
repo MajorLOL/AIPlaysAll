@@ -101,19 +101,20 @@ const std::string GITHUB_LINK_URL = "https://pokemonautomation.github.io";
 
 
 
+//  AIPlaysAll: all four point to AIPlaysAll's own Discord server.
 //  URL to display. (the vanity link)
 //  We don't actually use this URL for linking since the vanity link will go
 //  away if we lose too many nitro boosts.
-const std::string DISCORD_LINK_TEXT = "discord.gg/PokemonAutomation";
+const std::string DISCORD_LINK_TEXT = "discord.gg/Nph2NBR4cr";
 
 //  URL to use inside the program.
-const std::string DISCORD_LINK_URL_PROGRAM = "https://discord.gg/BSjDp27";
+const std::string DISCORD_LINK_URL_PROGRAM = "https://discord.gg/Nph2NBR4cr";
 
 //  URL to use in the Discord notifications/embeds.
-const std::string DISCORD_LINK_URL_EMBED = "https://discord.gg/xMJcveK";
+const std::string DISCORD_LINK_URL_EMBED = "https://discord.gg/Nph2NBR4cr";
 
 //  URL to use in the DiscordSocialSDK integration.
-const std::string DISCORD_LINK_URL_SDK = "https://discord.gg/gn9YEyjjAV";
+const std::string DISCORD_LINK_URL_SDK = "https://discord.gg/Nph2NBR4cr";
 
 
 
