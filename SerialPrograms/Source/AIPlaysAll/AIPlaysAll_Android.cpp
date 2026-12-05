@@ -32,6 +32,7 @@
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/GlobalSettingsPanel.h"
 #include "CommonFramework/Globals.h"
+#include "CommonFramework/ImageTools/ImageBoxes.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "CommonFramework/ImageTypes/ImageRGB32_Qt.h"
 #include "CommonFramework/Language.h"
@@ -45,6 +46,7 @@
 #include "ClaudePlays/ClaudePlays_External.h"
 #include "ClaudePlays/ClaudePlays_GameCard.h"
 #include "AIPlaysAll_Mobile.h"
+#include "AIPlaysAll_PhoneRules.h"
 #include "AIPlaysAll_Android.h"
 
 namespace PokemonAutomation{
@@ -188,6 +190,23 @@ public:
         return OCR::ocr_read(m_language, picture, OCR::PageSegMode::AUTO);
     }
 
+    //  For the rules (AIPlaysAll_PhoneRules.h): a new picture of the screen,
+    //  read twice, the button under (x, y) of the screen and the whole
+    //  screen. False: no picture came.
+    bool read_for_rules(int x, int y, std::string& button, std::string& whole){
+        const double fx = m_width > 1 ? (double)x / (double)(m_width - 1) : 0.5;
+        const double fy = m_height > 1 ? (double)y / (double)(m_height - 1) : 0.5;
+        return screen([&](const ImageViewRGB32& picture){
+            double bx = 0;
+            double by = 0;
+            double bw = 0;
+            double bh = 0;
+            phone_rule_button_box(fx, fy, bx, by, bw, bh);
+            button = OCR::ocr_read(m_language, extract_box_reference(picture, ImageFloatBox(bx, by, bw, bh)), OCR::PageSegMode::AUTO);
+            whole = OCR::ocr_read(m_language, picture, OCR::PageSegMode::AUTO);
+        });
+    }
+
     //  The screen as the last picture had it (0 before the first).
     int width() const{ return m_width; }
     int height() const{ return m_height; }
@@ -253,9 +272,11 @@ private:
 //  The tools of any game, a touch and a swipe.
 class PhoneGame : public Game{
 public:
-    PhoneGame(PhoneConsole& console, GameFacts facts, AnyGameOptions options)
-        : m_console(console)
+    PhoneGame(Logger& logger, PhoneConsole& console, GameFacts facts, AnyGameOptions options, PhoneRules rules)
+        : m_logger(logger)
+        , m_console(console)
         , m_options(options)
+        , m_rules(rules)
         , m_any(console, std::move(facts), options)
     {}
 
@@ -294,7 +315,7 @@ public:
         return m_any.instructions() +
             "\n\nThe pictures are of the phone's screen. Almost everything on a phone is done by touching: use the "
             "tools \"touch\" and \"swipe\". BACK is Android's back key; HOME leaves the game for the home screen. "
-            "Each picture is taken after your last action is done.";
+            "Each picture is taken after your last action is done." + phone_rule_instructions(m_rules);
     }
     virtual std::string screen() override{
         return m_any.screen();
@@ -336,6 +357,29 @@ public:
                 return result;
             }
             const int ms = std::clamp(input.contains("ms") ? input.value("ms").toInt() : 120, 50, 3000);
+            //  What Claude may not do: the button under the finger and the
+            //  screen are read first (AIPlaysAll_PhoneRules.h).
+            if (m_rules.any()){
+                std::string button;
+                std::string whole;
+                if (!m_console.read_for_rules(px, py, button, whole)){
+                    result.is_error = true;
+                    result.text = "Not touched: the program could not read the screen first. Look, and try again.";
+                    return result;
+                }
+                const std::string why = phone_rule_refusal(button, whole, m_rules);
+                if (!why.empty()){
+                    m_logger.log(
+                        "AI Plays: a touch refused: " + why + ". The button: " + one_line(button, 80) +
+                        ". The screen: " + one_line(whole, 200),
+                        COLOR_ORANGE
+                    );
+                    result.is_error = true;
+                    result.text = "Not touched: " + why + " (the button reads \"" + one_line(button, 60) +
+                        "\"). Touch something else, or press BACK to leave this screen.";
+                    return result;
+                }
+            }
             m_console.touch(px, py, ms);
             result.text = "Touched (" + std::to_string(input.value("x").toInt()) + ", " +
                 std::to_string(input.value("y").toInt()) + ") for " + std::to_string(ms) + " ms. Look to see what it did.";
@@ -369,8 +413,10 @@ private:
         return width > 0 && height > 0;
     }
 
+    Logger& m_logger;
     PhoneConsole& m_console;
     const AnyGameOptions m_options;
+    const PhoneRules m_rules;
     AnyGame m_any;
 };
 
@@ -625,6 +671,7 @@ public:
             LockMode::LOCK_WHILE_RUNNING,
             false
         )
+        , RULES(pokemon_go)
     {
         PA_ADD_OPTION(SETUP_TEXT);
         add_option(WHO.PLAYER, "PLAYER");
@@ -639,6 +686,7 @@ public:
         PA_ADD_OPTION(PICTURE);
         PA_ADD_OPTION(LIVE);
         PA_ADD_OPTION(ALLOW_HOME);
+        PA_ADD_OPTION(RULES);
     }
 
     virtual void program(ProgramEnvironment& env, CancellableScope& scope) override{
@@ -721,7 +769,14 @@ public:
         }
 
         PhoneConsole console(scope, agent, video.get(), info.width, info.height, text_language);
-        PhoneGame game(console, facts, options);
+        const PhoneRules rules = RULES.rules();
+        if (rules.any() && text_language != Language::English){
+            env.log("What Claude may not do: the program knows the English words of these screens only.", COLOR_ORANGE);
+        }
+        if (!rules.any()){
+            env.log("What Claude may not do: every rule is off. Claude can buy, delete and sign out.", COLOR_ORANGE);
+        }
+        PhoneGame game(env.logger(), console, facts, options, rules);
         PhoneHost host(env, scope);
         Ending ending;
         if (external){
@@ -755,6 +810,7 @@ private:
     EnumDropdownOption<Picture> PICTURE;
     BooleanCheckBoxOption LIVE;
     BooleanCheckBoxOption ALLOW_HOME;
+    PhoneRulesOption RULES;
 };
 
 std::unique_ptr<ComputerProgramInstance> PlayProgram_Descriptor::make_instance() const{
@@ -795,6 +851,21 @@ public:
 };
 
 
+class Test_PhoneRules : public UnitTest{
+public:
+    Test_PhoneRules()
+        : UnitTest("AIPlaysAll::Android - what Claude may not do on the phone")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        const std::string failures = phone_rules_test_failures();
+        if (failures.empty()){
+            return true;
+        }
+        return failures;
+    }
+};
+
+
 }   //  namespace
 
 
@@ -823,6 +894,7 @@ size_t android_program_count(){
 
 void add_tests_Android(UnitTestDatabase& database){
     database.add<Test_Android>();
+    database.add<Test_PhoneRules>();
 }
 
 
