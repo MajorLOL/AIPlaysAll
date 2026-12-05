@@ -348,3 +348,24 @@ QWidget[ppSettingsPage="true"] QGroupBox {
 QWidget[ppSettingsPage="true"] QGroupBox::title {
     color: @text@;
 }
+/* ---- The tabs of the panels OBS, Twitch and Discord (ppStreamTabs):
+   larger letters and an accent line under the open tab. */
+QTabWidget#ppStreamTabs QTabBar::tab {
+    background: transparent;
+    color: @muted@;
+    border: none;
+    border-bottom: 2px solid transparent;
+    border-radius: 0px;
+    font-size: 11pt;
+    padding: 8px 18px 6px 18px;
+    margin-right: 4px;
+}
+QTabWidget#ppStreamTabs QTabBar::tab:hover {
+    color: @text@;
+    border-bottom-color: @line@;
+}
+QTabWidget#ppStreamTabs QTabBar::tab:selected {
+    color: @text@;
+    font-weight: bold;
+    border-bottom-color: @accent@;
+}
