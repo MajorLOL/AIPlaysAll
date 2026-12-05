@@ -442,6 +442,12 @@ public:
         (void)t;
         return false;
     }
+    //  AIPlaysAll: on a calm page, a part that has to be drawn now (a new
+    //  picture of the video), in the coordinates of the design. The rest of
+    //  the page is drawn ten times a second. Empty: nothing new.
+    virtual QRectF changed_part(){
+        return QRectF();
+    }
     //  A widget of the page that draws itself (the program, with its video):
     //  the window leaves it out when it draws the page again by itself.
     virtual QWidget* covered() const{
@@ -1442,6 +1448,10 @@ private:
     double m_page_time = 0;
     //  The time since the window drew a calm page by itself (see tick()).
     double m_calm_wait = 0;
+    //  AIPlaysAll: since the last movement of the mouse, click, key or wheel:
+    //  a page is drawn sixty times a second for a moment after it, so that
+    //  what is under the mouse and what is typed shows at once.
+    QElapsedTimer m_since_input;
     double m_fade = 0;
     double m_now = 0;
 
@@ -5551,6 +5561,10 @@ public:
     bool has_picture() const{
         return m_has_picture;
     }
+    //  AIPlaysAll: counts up with each new picture (the page draws only then).
+    quint64 picture_serial() const{
+        return m_picture_serial;
+    }
     //  How wide the page draws the picture, in pixels of the screen (the
     //  layout picked, full screen). The picture is made that wide: before,
     //  it was always 640, which was blurry when it was drawn bigger.
@@ -5753,6 +5767,7 @@ private:
         m_last_frame = (double)m_clock.elapsed() / 1000.0;
         m_size = image.size();
         m_picture = shrink_picture(image);
+        m_picture_serial++;
         m_has_picture = true;
         m_error.clear();
     }
@@ -5784,6 +5799,7 @@ private:
             m_last_frame = (double)m_clock.elapsed() / 1000.0;
             m_size = picture.size();
             m_picture = picture;
+            m_picture_serial++;
             m_has_picture = true;
             m_error.clear();
             m_phone_reason.clear();
@@ -5930,6 +5946,7 @@ private:
         const QImage image = to_QImage_owning(converted);
         m_size = image.size();
         m_picture = shrink_picture(image);
+        m_picture_serial++;
         m_has_picture = true;
         m_error.clear();
     }
@@ -6056,6 +6073,7 @@ private:
     int m_preview_w = 640;
     QSize m_size;
     bool m_has_picture = false;
+    quint64 m_picture_serial = 0;
     int m_window_frames = 0;
     double m_since_fps = 0;
     double m_since_devices = 0;
@@ -6286,6 +6304,28 @@ public:
     virtual void person_active(Canvas& canvas) override{
         (void)canvas;
         m_idle = 0;
+    }
+    //  AIPlaysAll: nothing moves (no panel, layout, scroll or full screen on
+    //  its way, no message): the window draws the page ten times a second,
+    //  and the picture of the video when a new one comes (changed_part()).
+    //  Drawn sixty times a second as a whole, by the processor, the page
+    //  took most of a core in each installation, also with nothing running
+    //  and the phone's picture changing once a second (5 December 2026).
+    virtual bool calm(double t) const override{
+        auto still = [](const Smooth& smooth){
+            return smooth.value == smooth.target;
+        };
+        return t > 2.0 && m_toast_left <= 0 &&
+            still(m_scroll) && still(m_open) && still(m_wide) && still(m_shift) && still(m_away) &&
+            still(m_log_over) && still(m_lanes_over) && still(m_full) && still(m_chrome);
+    }
+    virtual QRectF changed_part() override{
+        const quint64 serial = m_input.picture_serial();
+        if (serial == m_drawn_serial || m_video_rect.isEmpty()){
+            return QRectF();
+        }
+        m_drawn_serial = serial;
+        return m_video_rect;
     }
 
     //  ---- time
@@ -9402,6 +9442,8 @@ private:
     //  The picture over the whole screen.
     bool m_video_full = false;
     Smooth m_full;                          //  0 to 1
+    //  The picture of the video that was last drawn (changed_part()).
+    quint64 m_drawn_serial = 0;
     //  What is over the picture in full screen: 1 shown, 0 gone (nobody moves
     //  the mouse); the seconds since somebody did.
     Smooth m_chrome;
@@ -13703,11 +13745,20 @@ void Canvas::tick(){
     //  processor, and with the video of the graphics card (QQuickWidget)
     //  every picture of the whole window went through the graphics card.
     const bool calm = m_page != nullptr && !m_pending && m_fade >= 1.0 && !m_holding && !m_releasing &&
-        m_intro == IntroState::NONE && m_drag_id.isEmpty() && !tour_active() && m_page->calm(m_page_time);
+        m_intro == IntroState::NONE && m_drag_id.isEmpty() && !tour_active() &&
+        (!m_since_input.isValid() || m_since_input.elapsed() > 1000) && m_page->calm(m_page_time);
     if (!calm){
         m_calm_wait = 0;
         update();
         return;
+    }
+    //  A new picture of the video: only its part, at once.
+    const QRectF part = m_page->changed_part();
+    if (!part.isEmpty()){
+        update(QRectF(
+            m_offset.x() + part.x() * m_scale, m_offset.y() + part.y() * m_scale,
+            part.width() * m_scale, part.height() * m_scale
+        ).toAlignedRect().adjusted(-2, -2, 2, 2));
     }
     m_calm_wait += dt;
     if (m_calm_wait < 0.1){
@@ -14661,6 +14712,7 @@ void Canvas::update_hover(const QPointF& window_point){
 }
 
 void Canvas::mouseMoveEvent(QMouseEvent* event){
+    m_since_input.start();
     if (m_intro == IntroState::FILM || m_holding || m_releasing){
         return;
     }
@@ -14678,6 +14730,7 @@ void Canvas::mouseMoveEvent(QMouseEvent* event){
 }
 
 void Canvas::mousePressEvent(QMouseEvent* event){
+    m_since_input.start();
     if (event->button() == Qt::RightButton && m_intro != IntroState::FILM && !m_holding && !m_releasing){
         //  A right click on a logo of the stream opens its panel (a left
         //  click switches it: AppActions::obs_on).
@@ -14722,6 +14775,7 @@ void Canvas::mousePressEvent(QMouseEvent* event){
 }
 
 void Canvas::mouseReleaseEvent(QMouseEvent* event){
+    m_since_input.start();
     if (event->button() != Qt::LeftButton || m_intro == IntroState::FILM || m_holding || m_releasing){
         return;
     }
@@ -14749,6 +14803,7 @@ void Canvas::mouseReleaseEvent(QMouseEvent* event){
 //  Twice quickly: the first press was a click (mouseReleaseEvent()); the page
 //  may do more with the second (the programs: start the program).
 void Canvas::mouseDoubleClickEvent(QMouseEvent* event){
+    m_since_input.start();
     if (event->button() != Qt::LeftButton || m_intro == IntroState::FILM || m_holding || m_releasing){
         return;
     }
@@ -14797,6 +14852,7 @@ void Canvas::move_focus(int direction){
 }
 
 void Canvas::keyPressEvent(QKeyEvent* event){
+    m_since_input.start();
     //  Ctrl+M minimizes the window of its own, whatever is on it (also the film).
     if (event->key() == Qt::Key_M && (event->modifiers() & Qt::ControlModifier) && can_minimize()){
         minimize();
@@ -14916,6 +14972,7 @@ bool Canvas::focusNextPrevChild(bool next){
 }
 
 void Canvas::wheelEvent(QWheelEvent* event){
+    m_since_input.start();
     if (m_intro == IntroState::FILM || m_holding || m_releasing || m_video_open || m_page == nullptr || m_pending){
         return;
     }

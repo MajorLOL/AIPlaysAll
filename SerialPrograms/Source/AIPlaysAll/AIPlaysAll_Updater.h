@@ -161,8 +161,9 @@ bool take_update_outcome(const QString& data, bool& ok, QString& build, QString&
 bool write_update_outcome(const QString& data, bool ok, const QString& build, const QString& message);
 
 //  Deletes what earlier updates left in Updates/ (the packages and backups;
-//  not the log). What is still in use stays, for the next time.
-void clean_old_updates(const QString& data);
+//  not the log). What is still in use stays, for the next time, and so does a
+//  folder changed less than "min_age_seconds" ago (a download going on).
+void clean_old_updates(const QString& data, qint64 min_age_seconds = 0);
 
 
 //  ---------------------------------------------------------------------

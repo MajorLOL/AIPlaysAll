@@ -1,0 +1,130 @@
+# Pokémon GO Auto play
+
+Auto play plays Pokémon GO on an Android phone by itself: it spins PokéStops, catches Pokémon, opens and sends gifts, battles Team GO Rocket, claims the GO Pass rewards and keeps the bag from filling up, and with *Every Pokémon GO app* it does all that for each Pokémon GO app on the phone, one after the other, every day. It is **experimental**: it has run on one phone (a Galaxy Z Fold3) so far.
+
+Use a spare account. Automating Pokémon GO is against Niantic's Terms of Service, and an account can be banned for it. GO Battle League is played against real people: never show it on a stream.
+
+Every step of a run, with the log lines and the pictures it saves: [the steps](GO-AUTOPLAY-STEPS.md).
+
+## What you need
+
+- An Android phone with Pokémon GO, plugged into a Raspberry Pi by USB, with USB debugging on.
+- The AIPlaysAll agent on the Pi. The setup makes the SD card for it: choose the Android phone as the console in the setup (Settings, *Open the setup*). See [the quick start](QUICKSTART.md).
+- Tesseract OCR on this computer, to read the text on the screens. **About**, *Run the self-test* checks it.
+
+## Starting it
+
+1. On the Pokémon GO tile, open **Auto play**.
+2. Set the options (below). They are kept for next time.
+3. Put Pokémon GO on the map, or let the program start it.
+4. Press **Start**. The phone is shown live under the options: a click on it is a tap, a drag a swipe, so you can help it by hand.
+
+Press **Stop** to stop. A catch or a fight that is going on is left as it is.
+
+**Who plays.** *AIPlaysAll (on this computer)* (the default) looks at the phone and decides here; the Pi only gives the picture and the taps. *The Python bot on the Raspberry Pi* lets the bot on the Pi play, as before; it then follows the settings of its own web interface for the bag.
+
+## What it does, in order
+
+1. **The battles first** (only with *GO Battle League* on). The app chosen under *Pokémon GO app* is played first: the GO Battle League battles of that run, as many as *Battles*. When the BATTLE button is grey, today's battles are done.
+2. **Starting the app.** Pokémon GO is closed and started again. News cards, the safety notice and the Weekly Challenge screen are closed until the map is there.
+3. **On the first map of the app**, before anything else:
+   1. **GO Pass rewards**, when *GO Pass* is on and the quest button is gold (this can also come later).
+   2. **The bag.** The main menu shows whether the bag is full. A full bag is cleaned up first, down to the numbers you set (it never throws everything away).
+   3. **The gifts.** The friend list: gifts are opened and sent.
+4. **The map**, until the time is up:
+   - **Team GO Rocket** at a stop in view comes first (with that option on).
+   - **A Pokémon** in view is caught.
+   - **A PokéStop** in view is spun.
+   - **Nothing** in view: the camera is turned to look around.
+5. **The next app.** When the time of the run (*Stop after*) is up, a catch that is going on is finished, the game is closed, and the next app starts at step 2. After the last app the run waits for the next *Daily start*.
+
+Without *Every Pokémon GO app*, only the app that is open is played (step 3 and 4), for as long as the program runs, and the gifts come round once an hour.
+
+Things that can come in between: a full Pokémon storage (catching pauses), pop-ups (closed), too much heat (a pause) and a screen it does not get away from (the game is started again). [The steps](GO-AUTOPLAY-STEPS.md) has all of them.
+
+## The options
+
+- **The battles** (*GO Battle League* to *Give up a battle that is lost*): off by default. They need *Every Pokémon GO app*, because they come at the start of a run.
+- **What to do** (*Team GO Rocket*, *Spin PokéStops*, *Catch wild Pokémon*, *GO Pass*, and the gifts): at least one must be on.
+- **Catching** (*Throw* to *My buddy walks along*): how it throws. *My buddy walks along* keeps it from tapping your buddy again and again.
+- **The run** (*Every Pokémon GO app* to *Keep the teams up to date*): when it plays and for how long, all apps together. *Begin a run right away* starts now instead of at the daily start.
+- **The bag** (*Clean up a full bag* and *What a clean-up keeps*): how many of each item stay. 0 throws all of that item away, 9999 keeps all of it. Items that are not in the list are never thrown away.
+- **The phone** (*Pause when ... too hot*, *Look with the live video*, *Look around like a person*): leave them on.
+
+All options, as the program shows them, with their defaults:
+
+<!-- options: made by Mobile/tools/autoplay_guide.py from AIPlaysAll_PokemonGo.cpp; do not edit by hand -->
+
+| Option, as the program shows it | Default |
+|---|---|
+| **Who plays:** AIPlaysAll: this program looks at the phone and decides, the Pi only gives the picture and the taps (the team is taken from the bot on the Pi when it has one). The bot on the Pi: the Python bot plays, as before. | AIPlaysAll (on this computer) |
+| GO Battle League: fight the battles first (the app below, then the rest). Against real trainers: the likeliest to be reported and banned, and never on a stream | off |
+| **League:** The league as the game names it (Great League, Ultra League, Master League, ...). | Great League |
+| **Battles:** How many battles in one run. | 5 |
+| **Pokémon GO app:** Which of the Pokémon GO apps on the phone fights (each one is another account). Empty: the Play Store app. Otherwise the name of the app as the bot's web interface lists it, like com.nianticlabs.pokemongo.ares. | (empty) |
+| Give up a battle that is lost (when the last Pokémon cannot win any more) | on |
+| Team GO Rocket at a PokéStop: go there first, before catching, and battle it with the recommended party (the Shadow Pokémon is caught afterwards) | off |
+| Spin PokéStops | on |
+| Catch wild Pokémon | on |
+| GO Pass: claim the rewards when the quest button on the map turns gold | off |
+| **Throw:** Where the ball is aimed. Realistic: like a person does, no matter what the ring says. The others aim for that kind of throw. | Realistic |
+| Always throw a curveball | off |
+| Fast catch: after a clear hit press Back to skip the catch animation | off |
+| My buddy walks along on the map | off |
+| Spin PokéStops when the Pokémon storage is full (catching pauses until there is room) | off |
+| Open gifts from friends | on |
+| Send gifts to friends | on |
+| Every Pokémon GO app of the phone (each one another account), one after the other: from the start time below, for at most the minutes below, and again the next day | on |
+| **Daily start (HH:MM):** When the day's run begins. | 08:00 |
+| **Stop after (minutes):** How long a run may take, all games together. | 480 |
+| Begin a run right away (otherwise it waits for the daily start) | on |
+| Also play during Pokémon GO events (Community Day, Spotlight Hour): a run of its own when none is going, past the time limit when one is. The events come from the public calendar of LeekDuck. | on |
+| Keep the teams up to date: once a week the leagues, tags, new Pokémon and teams of each game | off |
+| Close the game when the Pokémon storage and the bag are both full | on |
+| Clean up a full bag (throws away what is above the numbers below) | on |
+| **What a clean-up keeps:** how many of each potion, revive, ball and berry stay in the bag; the rest is thrown away. 0: none, 9999: all of them. (When the bot on the Raspberry Pi plays, it keeps what its own web interface says.) | - |
+| **Potion:** | 0 |
+| **Super Potion:** | 0 |
+| **Hyper Potion:** | 0 |
+| **Max Potion:** | 30 |
+| **Revive:** | 9999 |
+| **Max Revive:** | 30 |
+| **Poké Ball:** | 400 |
+| **Great Ball:** | 100 |
+| **Ultra Ball:** | 9999 |
+| **Razz Berry:** | 30 |
+| **Nanab Berry:** | 30 |
+| **Pinap Berry:** | 30 |
+| **Golden Razz Berry:** | 30 |
+| **Silver Pinap Berry:** | 30 |
+| Pause when the phone (43 °C) or the Pi (82 °C) gets too hot, until it has cooled down | on |
+| Look with the live video of the phone (a picture in a tenth of a second instead of 1 to 3 s) | on |
+| Look around like a person | on |
+
+<!-- end of the options -->
+
+## When it gets stuck
+
+**Most of the time it gets itself out.** The same screen 12 times in a row, or 5 minutes away from the map, and it starts Pokémon GO again. In a run of all apps, a step that hangs for 15 minutes restarts the bot, and the run goes on with the time already played.
+
+**Going on after a stop or an error:**
+
+1. Bring the game back to the map: close what is open (the bag, a stop, a menu), or finish a catch by hand. You can do that on the phone view in the program.
+2. Press **Start**. Auto play always starts from the map. What was done is remembered: today's gifts (those friends are not visited again), today's battles and the GO Pass rewards. A clean-up of the bag counts the bag again.
+3. **To go on with the same run of all apps**, switch *Begin a run right away* off before you press Start: the apps that were finished today are skipped and the run goes on with the next one (the app that was playing starts again). With it on, Start always begins a fresh run with every app. Where the run is, is kept in `PokemonGo/gamebot_daily.json`.
+
+**Finding where it was.** Search the log for the last lines and find them in [the steps](GO-AUTOPLAY-STEPS.md). The pictures of each step are in the program's folder under `PokemonGo/pictures/` (`g_<name>.png`, the newest is the last time that step came). To see your own pictures next to each step, run `python3 Mobile/tools/autoplay_guide.py --local <program folder>/PokemonGo` and open `AutoPlay-steps.html` in that folder.
+
+**Common problems:**
+
+| What you see | What to do |
+|---|---|
+| "Cannot reach the Raspberry Pi" | Is the Pi on and in the same network? Check the address in the setup. |
+| "layout check: ... not drawn the way this bot expects" | Set the phone's display size and font size to the defaults. A foldable must be unfolded. |
+| The bag is full and nothing is thrown away | Every item is at or below its number under *What a clean-up keeps*: lower a number. |
+| "gifts: friend list not found" | Close what is in front of the map. Send `g_gifts_start.png` if it keeps happening. |
+| "POKÉMON STORAGE FULL" | Transfer Pokémon. Catching goes on by itself when there is room. |
+| "heat: ... pausing" | Take the phone out of its case or out of the sun. It goes on when it has cooled down. |
+| The same screen keeps coming back | Close it by hand and send the picture of that step (see [the steps](GO-AUTOPLAY-STEPS.md)). |
+
+**Telling us.** Open a [bug report](https://github.com/MajorLOL/AIPlaysAll/issues/new/choose) with the end of the log and the pictures of the step where it went wrong. Look at the pictures first: they show your phone's screen (the names of friends and PokéStops near you).
