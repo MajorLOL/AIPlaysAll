@@ -1056,6 +1056,56 @@ bool MobileAgent::update_agent(QString* error) const{
     return post("/v1/update", QJsonDocument(body).toJson(QJsonDocument::Compact), error);
 }
 
+bool MobileAgent::update_state(bool& running, QString& log, QString* error) const{
+    Reply reply;
+    if (!request("GET", "/v1/update", QByteArray(), reply, error)){
+        return false;
+    }
+    const QJsonObject object = QJsonDocument::fromJson(reply.body).object();
+    running = object.value("running").toBool();
+    log = object.value("log").toString();
+    return true;
+}
+
+bool MobileAgent::ping_version(QString& version, QStringList& features, QString* error) const{
+    Reply reply;
+    if (!request("GET", "/v1/ping", QByteArray(), reply, error)){
+        return false;
+    }
+    const QJsonObject object = QJsonDocument::fromJson(reply.body).object();
+    if (!object.value("ok").toBool()){
+        if (error != nullptr){
+            *error = "the answer is not one of the agent of AIPlaysAll";
+        }
+        return false;
+    }
+    //  The very first agent (0.1.0) did not say its version.
+    version = object.value("version").toString();
+    if (version.isEmpty()){
+        version = "0.1.0";
+    }
+    features.clear();
+    for (const QJsonValue& value : object.value("features").toArray()){
+        features << value.toString();
+    }
+    return true;
+}
+
+const char* const NEWEST_AGENT = "0.5.4";
+
+bool older_agent(const QString& version, const QString& than){
+    const QStringList a = version.split('.');
+    const QStringList b = than.split('.');
+    for (qsizetype c = 0; c < std::max(a.size(), b.size()); c++){
+        const int x = c < a.size() ? a[c].toInt() : 0;
+        const int y = c < b.size() ? b[c].toInt() : 0;
+        if (x != y){
+            return x < y;
+        }
+    }
+    return false;
+}
+
 bool MobileAgent::touch(const std::vector<MobileTouch>& events, QString& out, QString* error) const{
     QJsonArray list;
     for (const MobileTouch& event : events){
