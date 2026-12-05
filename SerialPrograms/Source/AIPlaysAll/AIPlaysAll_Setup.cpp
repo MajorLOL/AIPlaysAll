@@ -11477,7 +11477,7 @@ public:
 
         //  The steps at the right.
         //  The steps at the right, or what to do when the test found something wrong.
-        const int cut = m_message.indexOf('\n');
+        const int cut = (int)m_message.indexOf('\n');
         if (m_fetch_open){
             paint_fetch(canvas, painter, QRectF(1000, top, 780, 0), shown);
         }else if (m_stage == 3 && cut >= 0){
@@ -11737,7 +11737,7 @@ private:
         QStringList steps;
         for (const QString& one : advice.split('\n')){
             QString step = one.trimmed();
-            const int colon = step.indexOf(':');
+            const int colon = (int)step.indexOf(':');
             if (steps.isEmpty() && colon > 0 && colon < 24 && step.startsWith(T("What to do"))){
                 step = step.mid(colon + 1).trimmed();
             }
@@ -12366,7 +12366,7 @@ public:
         }
 
         //  The steps at the right, or what to try when the test found something wrong.
-        const int cut = m_message.indexOf('\n');
+        const int cut = (int)m_message.indexOf('\n');
         if (m_stage == 3 && cut >= 0){
             paint_list(painter, QRectF(1000, top, 780, 0), T("What to do"), m_message.mid(cut + 1).split('\n', Qt::SkipEmptyParts), {}, shown, true);
         }else{
