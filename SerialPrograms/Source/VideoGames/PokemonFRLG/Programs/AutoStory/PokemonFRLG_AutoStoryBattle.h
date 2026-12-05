@@ -393,6 +393,11 @@ StoryBattleResult run_story_battle(
     StoryBattleMemory& memory
 );
 
+//  A move that does damage is left: false only when the lead's moves are
+//  known and every one of them that does damage is out of PP. (Then a wild
+//  battle is only a loss of HP: run from it.)
+bool damage_move_left(const StoryBattleMemory& memory);
+
 //  Decide whether to learn "new_move" instead of one of "moves".
 //  Returns the slot (0-3) to forget, or -1 to skip the new move.
 //  HM moves are never forgotten.

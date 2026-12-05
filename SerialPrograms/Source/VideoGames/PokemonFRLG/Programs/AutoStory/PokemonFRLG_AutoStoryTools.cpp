@@ -896,6 +896,23 @@ StoryBattleResult story_battle(
         }
         break;
     }
+    //  Worn out on the way (low on HP, the lead fainted, or no move that
+    //  does damage has PP left): no more wild fights until the next Pokemon
+    //  Center. Each one only costs what the trainers ahead need. (Mt. Moon,
+    //  5 December 2026: the party fainted to a wild PARAS after a long walk
+    //  of wild fights without PP for VINE WHIP.)
+    if (result != StoryBattleResult::LOST && !rt.battle.wild_run &&
+        (kind == StoryBattleKind::WILD || kind == StoryBattleKind::TRAINER) &&
+        (rt.lead_fainted || (rt.memory.player_hp >= 0 && rt.memory.player_hp < 0.35) || !damage_move_left(rt.memory))
+    ){
+        rt.flee_until_heal = true;
+        rt.battle.wild_run = true;
+        rt.console.log(
+            std::string(rt.lead_fainted ? "The lead fainted" : (!damage_move_left(rt.memory) ? "No move that does damage has PP left" : "Low on HP")) +
+            ": until the next Pokemon Center, running from wild battles.",
+            COLOR_ORANGE
+        );
+    }
     return result;
 }
 

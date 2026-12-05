@@ -3230,6 +3230,11 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         rt.facing = DPAD_NONE;
         rt.arrived_by_warp = false;
         rt.lead_fainted = false;
+        if (rt.flee_until_heal){
+            //  The save is from before the team wore out.
+            rt.flee_until_heal = false;
+            rt.battle.wild_run = WILD_BATTLES == WildBattles::FLEE;
+        }
         rt.caught = rt.caught_at_save;
         if (rt.collection != nullptr){
             //  The catches since the save are lost with it.
