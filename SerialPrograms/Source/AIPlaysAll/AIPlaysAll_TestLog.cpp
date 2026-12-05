@@ -20,6 +20,7 @@
 #include "miniz-3.1.1/miniz.h"
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "AIPlaysAll_Instances.h"
+#include "AIPlaysAll_RunHealth.h"
 #include "AIPlaysAll_Scrub.h"
 #include "AIPlaysAll_TestLog.h"
 
@@ -306,6 +307,13 @@ TestLogResult make_test_log(const TestLogRequest& request){
         result.problem = "The zip could not be made.";
         return result;
     }
+    //  The run health: memory, processor, threads, disk and frames, one row
+    //  a minute (AIPlaysAll_RunHealth.h). Nothing private is in it.
+    const QString health_csv = run_health_csv();
+    if (!health_csv.isEmpty() && !zip.add("run-health.csv", health_csv.toUtf8(), true)){
+        result.problem = "The zip could not be made.";
+        return result;
+    }
 
     QStringList head;
     head << "# AIPlaysAll test log";
@@ -322,6 +330,9 @@ TestLogResult make_test_log(const TestLogRequest& request){
     }else{
         head << "- (no log file could be read)";
     }
+    if (!health_csv.isEmpty()){
+        head << "- run-health.csv: memory, processor, threads, handles, disk and frames a second, one row a minute";
+    }
     head << QString::number(result.pictures) + " error pictures and " + QString::number(others) + " other files (error reports, a crash report):";
     head << contents;
     if (left_out > 0){
@@ -331,7 +342,15 @@ TestLogResult make_test_log(const TestLogRequest& request){
     head << "";
     head << "---";
     head << "";
-    const QString report = scrub_private_text(head.join("\n")) + "\n" + scrub_private_text(request.report);
+    QString report = scrub_private_text(head.join("\n")) + "\n" + scrub_private_text(request.report);
+    //  A report that does not have the run health yet (the phone's own
+    //  report, a report of the classic panel) gets it at the end.
+    if (!request.report.contains("## Run health")){
+        const QStringList health = run_health_report_lines();
+        if (!health.isEmpty()){
+            report += "\n\n" + health.join("\n") + "\n";
+        }
+    }
     if (!zip.add("report.md", report.toUtf8(), true)){
         result.problem = "The zip could not be made.";
         return result;

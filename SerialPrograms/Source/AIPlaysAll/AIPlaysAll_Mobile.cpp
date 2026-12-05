@@ -73,6 +73,7 @@
 #include "AIPlaysAll_PokemonGoEvents.h"
 #include "AIPlaysAll_PokemonGoThrowPlay.h"
 #include "AIPlaysAll_PokemonGoVision.h"
+#include "AIPlaysAll_RunHealth.h"
 
 namespace PokemonAutomation{
 
@@ -380,6 +381,11 @@ QString MobileVideo::read_stream(){
                     m_time = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
                 }
                 m_changed.notify_all();
+                //  The phone's pictures a second of the run health (only a
+                //  stream that unpacks them: the one for OBS passes the same on).
+                if (m_pictures){
+                    run_health_phone_frame();
+                }
             }
         }
     }
