@@ -324,6 +324,62 @@ class Builder:
                 return False
         return True
 
+    def is_wall(self, m, x, y, d):
+        """The player, standing at (x, y) of map m, cannot step on in
+        direction d whatever happens: a tile with collision (not a cut
+        tree, a rock to smash or a warp), a tile they may not enter from
+        here, or the edge of the map without a map beyond it. People and
+        boulders are not walls: they can move."""
+        v = self.engine.view(m.id)
+        if v.tile(x, y)[3] in self.engine.blocked_dirs[d]:
+            return True
+        t = self.engine.neighbor_tile(m, x, y, d)
+        if t is None:
+            return True
+        tm, nx, ny = t
+        tv = self.engine.view(tm.id)
+        _, col, _, tbeh, _ = tv.tile(nx, ny)
+        if (nx, ny) in tv.cut_trees or (nx, ny) in tv.smash_rocks or tm.warp_at(nx, ny)[0] is not None:
+            return False
+        return bool(col) or tbeh in self.engine.blocked_dirs[OPPOSITE[d]]
+
+    def wall_ends(self, leg):
+        """For each run of the leg: whether it ends against a wall (see
+        is_wall()), for the walked runs (WALK, CHECKED) only. A run like
+        that is over when the player stands and cannot go on: the C++ does
+        not look for a way around then (StoryRun::wall_end). In Mt. Moon,
+        on a computer at 100% load, the video counted runs of seven as six
+        (5 December 2026): the player stood against the rock at the end of
+        the run, and a walk around the "someone in the way" put the route a
+        tile off. Worked out as the leg is made, with the story's state of
+        that moment (doors, cut trees)."""
+        walls = []
+        m = self.d.maps[leg["start"][0]]
+        x, y = leg["start"][1], leg["start"][2]
+        known = True
+        last = len(leg["runs"]) - 1
+        for i, (d, count, kind) in enumerate(leg["runs"]):
+            wall = False
+            if known and kind in (RUN_WALK, RUN_CHECKED, RUN_CHECKED_TRAINER, RUN_APPROACH, RUN_BACK,
+                                  RUN_SURF, RUN_SURF_CHECKED, RUN_DISMOUNT, RUN_JUMP):
+                for _ in range(count * (2 if kind == RUN_JUMP else 1)):
+                    t = self.engine.neighbor_tile(m, x, y, d)
+                    if t is None:
+                        known = False
+                        break
+                    m, x, y = t
+                #  (The last run of a leg that ends on a warp or a trigger
+                #  is the step onto it: that end has its own checks.)
+                if known and kind in (RUN_WALK, RUN_CHECKED) and not (
+                        i == last and leg["end"] in ("WARP_STEP", "TRIGGER")):
+                    wall = self.is_wall(m, x, y, d)
+            else:
+                #  (Spinners, a surf until the way is shut: where the run
+                #  ends is not a straight count.)
+                known = False
+            walls.append(wall)
+        return walls
+
     def close_leg(self, leg, out):
         self.note_visited(leg)
         #  Thin ice walked on cracks (it breaks under the next step there).
@@ -334,6 +390,7 @@ class Builder:
                 self.state.ice_cracked.setdefault(mid, set()).add((x, y))
                 self.engine.invalidate()
         leg["run"] = self.can_run(leg)
+        leg["wall_end"] = self.wall_ends(leg)
         if leg["runs"] or leg["push"] or leg["face"] or leg["end"] != "STOP":
             self.legs.append(leg)
             out.append({"type": "WALK", "label": leg["name"], "leg": leg["id"]})
@@ -729,8 +786,8 @@ class Builder:
             m = self.d.maps[leg["start"][0]]
             x, y = leg["start"][1], leg["start"][2]
             before = (m.id, x, y)
-            runs, slow = [], []
-            for d, count, kind in leg["runs"]:
+            runs, slow, walls = [], [], []
+            for (d, count, kind), wall in zip(leg["runs"], leg.get("wall_end", [False] * len(leg["runs"]))):
                 if kind == RUN_SPIN:
                     #  (Spinners turn the player on the way: not a straight line.)
                     raise StoryError("rock stairs on a leg with spinner tiles: %s" % leg["name"])
@@ -757,6 +814,8 @@ class Builder:
                         part = Builder.SLOW_BITS
                     runs.append([d, part, kind])
                     slow.append(sum(1 << (s - base) for s in steps if base <= s < base + part))
+                    #  (Only the last part of a run ends where the run ends.)
+                    walls.append(wall and base + part >= count)
                     base += part
                     if base >= count:
                         break
@@ -769,6 +828,7 @@ class Builder:
                     leg["name"], (at,), (end,)))
             leg["runs"] = runs
             leg["slow"] = slow
+            leg["wall_end"] = walls
 
     def mark_approach(self, out, m, target_xy, target_key):
         """

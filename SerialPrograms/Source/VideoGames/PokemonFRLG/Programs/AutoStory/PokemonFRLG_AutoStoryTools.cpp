@@ -407,6 +407,7 @@ RunAttempt attempt_moves(
     }
     BlackScreenWatcher battle_starting(COLOR_RED);
     WalkTracker tracker(direction, frames / tiles_per_move);
+    tracker.plan(moves * tiles_per_move * AutoStoryScroll::TILE_PIXELS);
     //  Text boxes count when they appear with the player standing, not when
     //  the place looks like one (the white bottom of the S.S. Anne
     //  corridors), all the time or as it comes into view.
@@ -591,8 +592,10 @@ RunAttempt attempt_moves(
         //  A battle or a trainer starts after a whole step, but the frames
         //  of its first flash read as half a tile more ("264 px (17 tiles)"
         //  after 16 steps; 35 px after 2, 132 after 8): there, a tile is
-        //  counted from 10 px on.
-        const int counted = (int)std::floor((t.pixels() + 6) / (double)AutoStoryScroll::TILE_PIXELS);
+        //  counted from 10 px on. And when the last look at the map came a
+        //  while before the change, the step it was in was finished (see
+        //  AutoStoryScroll::Tracker::tiles_up_to_change()).
+        const int counted = t.tiles_up_to_change();
         if (counted != tiles){
             result.video += ", counted as " + std::to_string(counted) + " tiles (screen changed)";
             tiles = counted;
@@ -1677,6 +1680,29 @@ bool walk_run(
                 continue;
             }
             not_moving++;
+            if (!taken_as_made && run.wall_end && not_moving >= 2 && remaining == 1 && remaining < (int)count &&
+                track && !leg.dark && !surf && run.kind != RunKind::JUMP &&
+                !warp_at_end && !scene_at_end
+            ){
+                //  The run ends against a wall, and its last move does not go
+                //  (twice): the player stands at its end already, the video
+                //  counted one short. No way around: that is for someone in
+                //  the way, and here it would put the route a tile off. (Mt.
+                //  Moon, 5 December 2026, a computer at 100% load: "Ran left: 6
+                //  of 7" with the player against the rock at the end of the
+                //  run; the walk around went up a row, and the leg ended one
+                //  tile from the ladder. And "4 of 5" up into the rocks in
+                //  front of the Super Nerd: 1 of 24 moves left, the failure.)
+                taken_as_made = true;
+                rt.console.log(
+                    "The last move does not go, and the run ends against a wall: the player is at its end. "
+                    "Taking it as made (the video counted one short).",
+                    COLOR_ORANGE
+                );
+                remaining = 0;
+                rt.steps += (uint64_t)tiles_per_move;
+                continue;
+            }
             if (!taken_as_made && not_moving >= 2 && remaining == 1 && remaining < (int)count &&
                 moved_frames > 0 && moved_unsure * 10 >= moved_frames &&
                 track && !leg.dark && !surf && run.kind != RunKind::JUMP &&

@@ -116,12 +116,31 @@ public:
     //  tiles)" in 27 of 39 runs of three tiles, "80 px" in 8.)
     void input_over(){ m_input_over = true; }
 
+    //  The input is timed to take the player this many pixels on (the end
+    //  of the run), as far as nothing stops them. Where the picture does not
+    //  tell (ground that looks the same a tile further on, as in Mt. Moon),
+    //  the tracker goes by the walk's own speed up to there, not further.
+    //  (5 December 2026, Mt. Moon, a computer at 100% load: a look at the
+    //  video came late now and then, a run of seven read as six, and the
+    //  route went on a tile off.)
+    void plan(int pixels){ m_planned = pixels; }
+
     //  Pixels walked in the direction of the run, and to the side of it.
     int pixels() const{ return m_along; }
     int side_pixels() const{ return m_side; }
 
     //  round(pixels / 16)
     int tiles() const;
+
+    //  With the screen lost (a battle starting): the tiles walked up to the
+    //  change. A battle starts at the end of a step, after the last frame
+    //  that showed the map: a tile counts from 10 px on (the first flash of
+    //  a battle reads as half a tile more), and also when the walk, at its
+    //  own speed, had time to finish the step it was in before the first
+    //  frame that did not show the map. (5 December 2026, Mt. Moon, running
+    //  on a computer at 100% load: "278 px (17 tiles)" for 18, the last
+    //  look at the map a while before the battle.)
+    int tiles_up_to_change() const;
 
     //  The offset was measured well all along.
     bool reliable() const;
@@ -175,6 +194,9 @@ private:
     double m_last_time = 0;
     double m_seen_time = 0;     //  the last frame given, used or not
     double m_speed = 0;         //  pixels per ms, recent
+    double m_walk_speed;        //  pixels per ms of the walk (or run, or surf) itself
+    bool m_seen_moving = false; //  a frame that told well showed the map move on
+    int m_planned = -1;         //  see plan(); -1: not known
     double m_still_ms = 0;
     bool m_input_over = false;
 

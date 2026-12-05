@@ -40,6 +40,8 @@ public:
     //  Also stop the inference once the picture changes completely (a
     //  battle starting).
     void stop_when_lost(){ m_stop_when_lost = true; }
+    //  The input is timed for this many pixels (AutoStoryScroll::Tracker::plan()).
+    void plan(int pixels){ m_tracker.plan(pixels); }
     //  When the picture changed completely, in ms after the first frame
     //  (negative: not lost).
     double lost_at_ms() const{ return m_lost_at_ms; }
