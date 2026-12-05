@@ -89,6 +89,7 @@ ShinyHuntOverworld::ShinyHuntOverworld()
     PA_ADD_OPTION(TRIGGER_METHOD);
     PA_ADD_OPTION(MOVE_DURATION0);
     PA_ADD_OPTION(TAKE_VIDEO);
+    PA_ADD_OPTION(SPECIES_TALLY);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
     PA_ADD_OPTION(NOTIFICATIONS);
 }
@@ -97,6 +98,7 @@ void ShinyHuntOverworld::program(SingleSwitchProgramEnvironment& env, ProControl
     ShinyHuntOverworld_Descriptor::Stats& stats = env.current_stats<ShinyHuntOverworld_Descriptor::Stats>();
 
     home_black_border_check(env.console, context);
+    SPECIES_TALLY.reset();
 
     /*
     * Settings: Text Speed fast. Audio required.
@@ -132,9 +134,11 @@ void ShinyHuntOverworld::program(SingleSwitchProgramEnvironment& env, ProControl
             }
             //  AIPlaysAll: a clip of the last seconds, in Screenshots/ShinyClips and in a message.
             AIPlaysAll::send_shiny_clip(env, env.console, NOTIFICATION_SHINY, "ShinyHunt-Overworld");
+            SPECIES_TALLY.count(env.console, true);
             break;
         }
 
+        SPECIES_TALLY.count(env.console, false);
         flee_battle(env.console, context);
         context.wait_for_all_requests();
 

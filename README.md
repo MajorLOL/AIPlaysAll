@@ -14,7 +14,7 @@ Live on Twitch, where the chat votes on what it does next: [twitch.tv/aiplaysall
 2. **Follow the setup** at the first start: language, console, board, game.
 3. **Read the [quick start for testers](docs/QUICKSTART.md)**: the setup, a first program and how to report a problem, on one page.
 
-The program updates itself and keeps your settings. Problems and questions: [issues](https://github.com/MajorLOL/AIPlaysAll/issues), not the Pokémon Automation team.
+The program updates itself and keeps your settings. Problems and questions: [issues](https://github.com/MajorLOL/AIPlaysAll/issues) or the [AIPlaysAll Discord](https://discord.gg/Nph2NBR4cr), not the Pokémon Automation team.
 
 ## What works, and what is not tried yet
 
