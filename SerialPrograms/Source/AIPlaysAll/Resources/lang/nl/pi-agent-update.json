@@ -1,0 +1,21 @@
+{
+ "@what": "AIPlaysAll: de agent van de Raspberry Pi bijwerken vanaf de pagina van de updates, in deze taal.",
+ "<b>Raspberry Pi.</b> The phone plays through the agent on its Raspberry Pi, and each build of AIPlaysAll expects its own version of it. The button updates the Pi to the agent of this build, straight from GitHub; nothing has to be typed on the Pi.": "<b>Raspberry Pi.</b> De telefoon speelt via de agent op zijn Raspberry Pi, en elke build van AIPlaysAll verwacht zijn eigen versie daarvan. De knop werkt de Pi bij naar de agent van deze build, rechtstreeks van GitHub; op de Pi hoeft niets getypt te worden.",
+ "Ask the Pi again": "Vraag de Pi opnieuw",
+ "Asking the Raspberry Pi at %1 which agent it runs...": "De Raspberry Pi op %1 wordt gevraagd welke agent hij draait...",
+ "No token of the Pi is saved, so it cannot be asked to update. Type the token in the setup of the phone.": "Er is geen token van de Pi opgeslagen, dus hij kan niet gevraagd worden bij te werken. Typ het token in de setup van de telefoon.",
+ "Asking the Pi to update its agent to %1...": "De Pi wordt gevraagd zijn agent bij te werken naar %1...",
+ "The Raspberry Pi at %1 does not answer: %2. Is it on, and in the same network?": "De Raspberry Pi op %1 antwoordt niet: %2. Staat hij aan, en zit hij in hetzelfde netwerk?",
+ "The Pi runs agent %1; this build expects %2. This agent is too old to update itself: set the Pi up again (Setup, Raspberry Pi, prepare a new SD card).": "De Pi draait agent %1; deze build verwacht %2. Deze agent is te oud om zichzelf bij te werken: zet de Pi opnieuw op (Setup, Raspberry Pi, een nieuwe SD-kaart klaarmaken).",
+ "<b>The Pi is behind:</b> it runs agent %1, and this build expects %2. Without the newer agent some things are slower or missing.": "<b>De Pi loopt achter:</b> hij draait agent %1, en deze build verwacht %2. Zonder de nieuwere agent is een en ander trager of ontbreekt het.",
+ "Update the Pi to %1": "Werk de Pi bij naar %1",
+ "The Pi runs agent %1, newer than the %2 that this build expects. Update AIPlaysAll above.": "De Pi draait agent %1, nieuwer dan de %2 die deze build verwacht. Werk AIPlaysAll hierboven bij.",
+ "The Pi runs agent %1, the version this build expects.": "De Pi draait agent %1, de versie die deze build verwacht.",
+ "The Pi could not start the update: %1": "De Pi kon het bijwerken niet starten: %1",
+ "Updating...": "Bezig met bijwerken...",
+ "The Pi is updating its agent to %1. This takes a few minutes; the phone is back after that.": "De Pi werkt zijn agent bij naar %1. Dit duurt een paar minuten; daarna is de telefoon terug.",
+ "Done: the Pi runs agent %1 now.": "Klaar: de Pi draait nu agent %1.",
+ "The update on the Pi ended, but it still runs agent %1. The end of its log:": "Het bijwerken op de Pi is klaar, maar hij draait nog agent %1. Het einde van zijn log:",
+ "The Pi did not finish in %1 minutes. Turn it off and on again, then ask it again here.": "De Pi was niet klaar binnen %1 minuten. Zet hem uit en weer aan, en vraag het hier dan opnieuw.",
+ "The Pi is updating its agent to %1 (%2 s). This takes a few minutes; the phone is back after that.": "De Pi werkt zijn agent bij naar %1 (%2 s). Dit duurt een paar minuten; daarna is de telefoon terug."
+}
