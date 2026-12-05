@@ -5196,6 +5196,7 @@ ATTACK_EDGES = 1.5             # s of plain fight that are counted for the time 
 PRE_FIGHT_TAPS = 25.0          # fast attacks start at the VS screen already (taps before the fight are ignored)
 FIGHT_PICTURE_EVERY = 15.0     # in the fight a picture is kept this often: g_battle_fight_1.png ... _6 (build 0.3.0.12:
 #                               a whole fight without a charged attack, and no picture to see why)
+FIGHT_PICTURE_HIDE = 0.04      # ... with the top of it black: the status bar of the phone (clock, notifications)
 FIGHT_WAIT_LOOK = 8.0          # unknown screen this long (before the fight / after it): read it
 
 
@@ -6378,7 +6379,9 @@ def fight_battle(beat=None, stop=None, team=None, use_spots=None, stream=None):
                     if now - fight_pics["t"] >= FIGHT_PICTURE_EVERY:
                         fight_pics["t"] = now
                         fight_pics["n"] = fight_pics["n"] % 6 + 1
-                        save_async(f"g_battle_fight_{fight_pics['n']}.png", shot)
+                        pic = shot.copy()
+                        pic[:int(FIGHT_PICTURE_HIDE * pic.shape[0])] = 0
+                        save_async(f"g_battle_fight_{fight_pics['n']}.png", pic)
                         log(f"battle: g_battle_fight_{fight_pics['n']}.png kept - charged attack buttons ready: "
                             f"{'yes' if ready[0] else 'no'} / {'yes' if ready[1] else 'no'}")
                     ready_n = ready_n + 1 if mini is None and feat.get("get_ready") else 0
