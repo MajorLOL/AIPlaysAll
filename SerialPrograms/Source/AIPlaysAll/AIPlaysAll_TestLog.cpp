@@ -217,6 +217,14 @@ TestLogResult make_test_log(const TestLogRequest& request){
     collect(base + "ErrorDumps", "pictures/ErrorDumps/", dumps, false, from, found);
     collect(base + "Screenshots/AutoStory/failures", "pictures/AutoStory-failures/", pictures, false, from, found);
     collect(base + "ErrorReportsLocal", "ErrorReports/", reports, true, from, found);
+    //  The Pokemon GO bot of the phone: the pictures it keeps (g_stuck.png
+    //  and the others) and what it knows of the day (gamebot_daily.json,
+    //  battle_done.json ...), when they changed in this run.
+    const QString user = with_slash(!request.user_folder.isEmpty() ? request.user_folder
+        : !request.base_folder.isEmpty() ? request.base_folder
+        : QString::fromStdString(USER_FILE_PATH()));
+    collect(user + "PokemonGo/pictures", "pictures/PokemonGo/", pictures, false, from, found);
+    collect(user + "PokemonGo", "PokemonGo/", {"json"}, false, from, found);
     //  A crash report of this run (Debug/Crash-<time>/, next to the program).
     const QStringList crash{"md", "txt", "log", "json", "dmp"};
     QStringList debug_folders{QFileInfo(base + "Debug").absoluteFilePath()};
