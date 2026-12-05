@@ -1,6 +1,7 @@
 <RCC>
     <qresource prefix="/aiplaysall">
         <file>shell.qss</file>
+        <file alias="battle_data.json">../../../../Mobile/models/battle_data.json</file>
         <file>widgets.qss</file>
         <file>Jersey20-Regular.ttf</file>
         <file>intro.mp4</file>
