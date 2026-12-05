@@ -79,7 +79,7 @@ namespace{
 
 //  The newest agent of Mobile/agent (its VERSION). An older one works, but
 //  without what came after it.
-const char* const NEWEST_AGENT = "0.5.3";
+const char* const NEWEST_AGENT = "0.5.4";
 
 //  The files of Claude's panel (as Assistant_Service.cpp names them).
 const char* const ASSISTANT_KEYS_FILE = "AIPlaysAll-Assistant-Keys.json";
@@ -251,6 +251,12 @@ CheckResult check_resources(const CheckupInputs& inputs){
 
 CheckResult check_own_tests(){
     QStringList failed;
+    //  "The log says what": the failed checks go to the program's log (and
+    //  stderr). Before, they went to stderr only, which a window does not show.
+    auto tell = [](const std::string& line){
+        std::cerr << line << std::endl;
+        global_logger_tagged().log("Self-test, own checks: " + line, COLOR_RED);
+    };
     if (console_guide_self_test() != 0){
         failed += "the guide of the consoles";
     }
@@ -272,7 +278,7 @@ CheckResult check_own_tests(){
             failed += "the self-test itself";
             //  "The log says what": which of its checks.
             for (const QString& line : report){
-                std::cerr << line.toStdString() << std::endl;
+                tell(line.toStdString());
             }
         }
     }
@@ -280,7 +286,7 @@ CheckResult check_own_tests(){
         std::string report;
         if (wait_times_tests(report) != 0){
             failed += "the wait times";
-            std::cerr << report << std::endl;
+            tell(report);
         }
     }
     {
@@ -288,7 +294,7 @@ CheckResult check_own_tests(){
         if (brownout_tests(report) != 0){
             failed += "the lines of a board with too little power";
             for (const QString& line : report){
-                std::cerr << line.toStdString() << std::endl;
+                tell(line.toStdString());
             }
         }
     }
@@ -297,7 +303,7 @@ CheckResult check_own_tests(){
         if (capture_card_tests(report) != 0){
             failed += "the list of the capture cards";
             for (const QString& line : report){
-                std::cerr << line.toStdString() << std::endl;
+                tell(line.toStdString());
             }
         }
     }
@@ -306,7 +312,7 @@ CheckResult check_own_tests(){
         if (card_color_tests(report) != 0){
             failed += "the color check of the capture card";
             for (const QString& line : report){
-                std::cerr << line.toStdString() << std::endl;
+                tell(line.toStdString());
             }
         }
     }
@@ -315,7 +321,7 @@ CheckResult check_own_tests(){
         if (hardware_overview_tests(report) != 0){
             failed += "the hardware overview";
             for (const QString& line : report){
-                std::cerr << line.toStdString() << std::endl;
+                tell(line.toStdString());
             }
         }
     }

@@ -11174,6 +11174,7 @@ struct PiCheck{
     std::atomic<bool> done{false};
     bool ok = false;
     QString message;
+    QString found;      //  the agent did not answer at the address, but does at this one on the network
 };
 //  The token read on the Pi over SSH ("Get it from the Pi"), written by the thread that reads it.
 struct PiFetch{
@@ -11402,6 +11403,7 @@ public:
         (void)dt;
         if (m_check && m_check->done.load(std::memory_order_acquire)){
             m_message = m_check->message;
+            m_found = m_check->ok ? QString() : m_check->found;
             m_stage = m_check->ok ? 2 : 3;
             m_check.reset();
         }
@@ -11454,8 +11456,13 @@ public:
         const bool can_test = canvas.request().mobile_check && m_stage != 1 && !m_host->text().trimmed().isEmpty();
         const QString test_text = m_stage == 1 ? T("Testing...") : T("Test the connection");
         const double test_width = draw_button(canvas, painter, "pi-test", test_text, 140, top + 348, ButtonKind::SECONDARY, shown, can_test);
+        //  The agent was not at the address, but answers at another one on this network: take that one.
+        double card_x = 140;
+        if (m_stage == 3 && !m_found.isEmpty()){
+            card_x += draw_button(canvas, painter, "pi-use", T("Use %1").arg(m_found), 140, top + 424, ButtonKind::SECONDARY, shown) + 24;
+        }
         //  No Raspberry Pi set up yet: AIPlaysAll prepares its SD card (AIPlaysAll_PiCard).
-        draw_button(canvas, painter, "pi-card", T("No Pi yet? Prepare an SD card..."), 140, top + 424, ButtonKind::LINK, shown, m_stage != 1);
+        draw_button(canvas, painter, "pi-card", T("No Pi yet? Prepare an SD card..."), card_x, top + 424, ButtonKind::LINK, shown, m_stage != 1);
         if (m_stage != 0){
             //  What the test says is made of the answer of the Pi: not translated.
             //  Only what went wrong here: what to do about it (after a line break) is in the panel at the right.
@@ -11513,6 +11520,12 @@ public:
     virtual void activate(Canvas& canvas, const QString& id) override{
         if (id == "pi-test"){
             start_check();
+        }else if (id == "pi-use"){
+            if (m_stage == 3 && !m_found.isEmpty()){
+                m_host->setText(m_found);
+                edited();
+                start_check();
+            }
         }else if (id == "pi-fetch"){
             m_fetch_open = !m_fetch_open;
             m_fetch_message.clear();
@@ -11551,8 +11564,8 @@ public:
     virtual QString state() const override{
         const char* test = m_stage == 1 ? "running" : m_stage == 2 ? "ok" : m_stage == 3 ? "failed" : "idle";
         const char* fetch = m_fetching ? "running" : m_fetch_open ? "open" : "closed";
-        return QString("host=%1;port=%2;token=%3;test=%4;message=%5;fetch=%6;fetch_message=%7")
-            .arg(m_host->text(), m_port->text(), QString(m_token->text().isEmpty() ? "none" : "set"), QString(test), m_message, QString(fetch), m_fetch_message);
+        return QString("host=%1;port=%2;token=%3;test=%4;message=%5;fetch=%6;fetch_message=%7;found=%8")
+            .arg(m_host->text(), m_port->text(), QString(m_token->text().isEmpty() ? "none" : "set"), QString(test), m_message, QString(fetch), m_fetch_message, m_found);
     }
 
 private:
@@ -11574,6 +11587,7 @@ private:
         if (m_stage == 2 || m_stage == 3){
             m_stage = 0;
             m_message.clear();
+            m_found.clear();
         }
     }
     void place(const QRectF& host_box, const QRectF& port_box, const QRectF& token_box, bool visible){
@@ -11615,7 +11629,7 @@ private:
         if (!request.mobile_check || m_check || m_host->text().trimmed().isEmpty()){
             return;
         }
-        const std::function<bool(const QString&, int, const QString&, QString&)> check = request.mobile_check;
+        const std::function<bool(const QString&, int, const QString&, QString&, QString&)> check = request.mobile_check;
         const QString host = m_host->text().trimmed();
         const int port = port_value();
         const QString token = m_token->text().trimmed();
@@ -11627,14 +11641,16 @@ private:
         //  thread asks, the page reads the answer in step().
         std::thread([check, host, port, token, state]{
             QString message;
+            QString found;
             bool ok = false;
             try{
-                ok = check(host, port, token, message);
+                ok = check(host, port, token, message, found);
             }catch (...){
                 message = "The test could not be made.";
             }
             state->ok = ok;
             state->message = message;
+            state->found = found;
             state->done.store(true, std::memory_order_release);
         }).detach();
     }
@@ -11849,6 +11865,7 @@ private:
     //  0 not tested, 1 asking, 2 it works, 3 it does not.
     int m_stage = 0;
     QString m_message;
+    QString m_found;        //  where the agent answers on the network, when not at the address (pi-use)
     bool m_focused = false;
     std::shared_ptr<PiCheck> m_check;
 };
@@ -17724,11 +17741,17 @@ int run_setup_test(QApplication& application, const QString& folder){
         phone_request.mobile_port = 8765;
         phone_request.mobile_token = "kept-token";
         //  A stand-in for the agent: the one address that was kept works.
-        phone_request.mobile_check = [](const QString& host, int port, const QString& token, QString& message){
+        phone_request.mobile_check = [](const QString& host, int port, const QString& token, QString& message, QString& found){
             QThread::msleep(150);
             if (host == "192.168.7.7" && port == 8765 && token == "kept-token"){
                 message = "Connected to Test Phone, Android 14, 1080 x 2400.";
                 return true;
+            }
+            //  A name with a typo: the agent was found on the network instead.
+            if (host == "aiplayall.local"){
+                found = "192.168.7.7";
+                message = "aiplayall.local is not found, but the AIPlaysAll agent answers on this network at 192.168.7.7.\nPress 'Use 192.168.7.7' to take that address and test it.";
+                return false;
             }
             message = "No answer: cannot reach the Raspberry Pi at " + host + ".";
             return false;
@@ -17823,6 +17846,19 @@ int run_setup_test(QApplication& application, const QString& folder){
         wait_for_test(phone);
         checker.check(phone.page_state().contains("test=failed") && phone.page_state().contains("cannot reach the Raspberry Pi at 10.0.0.9"), "a Raspberry Pi that does not answer is told as it is");
         save(phone, folder, "setup-64-pi-failed");
+        checker.check(!phone.has_hit("pi-use") && phone.page_state().endsWith("found="), "nothing found on the network: nothing to use");
+
+        //  A name that is not found, but the agent answers elsewhere on the network: the page offers that address.
+        phone.set_field("host", "aiplayall.local");
+        phone.click("pi-test");
+        wait_for_test(phone);
+        checker.check(phone.page_state().contains("test=failed") && phone.page_state().endsWith("found=192.168.7.7")
+            && phone.has_hit("pi-use") && phone.hit_enabled("pi-use"), "the agent found on the network is offered (" + phone.page_state() + ")");
+        save(phone, folder, "setup-64a-pi-found");
+        phone.click("pi-use");
+        wait_for_test(phone);
+        checker.check(phone.page_state().startsWith("host=192.168.7.7;") && phone.page_state().contains("test=ok") && !phone.has_hit("pi-use"),
+            "Use takes that address and tests it (" + phone.page_state() + ")");
         phone.set_field("host", "");
         phone.wait(0.2);
         checker.check(!phone.hit_enabled("pi-test"), "no address, no test");
@@ -18762,6 +18798,8 @@ int run_setup_test(QApplication& application, const QString& folder){
             write(app + "/ErrorDumps/20261204-180000-NoOverworld.png", "png");
             write(app + "/Screenshots/AutoStory/failures/20261204-180001_C1_05_BROCK.jpg", "jpg");
             write(app + "/ErrorDumps/20200101-000000-old.png", "old");
+            write(app + "/PokemonGo/pictures/g_stuck.png", "png");
+            write(app + "/PokemonGo/gamebot_daily.json", "{}");
             {
                 QFile old(app + "/ErrorDumps/20200101-000000-old.png");
                 if (old.open(QIODevice::ReadWrite)){
@@ -18783,6 +18821,8 @@ int run_setup_test(QApplication& application, const QString& folder){
                 names.contains("pictures/AutoStory-failures/20261204-180001_C1_05_BROCK.jpg"),
                 "with the report, the end of the log and the error pictures");
             checker.check(!names.contains("pictures/ErrorDumps/20200101-000000-old.png"), "but not the pictures of long ago");
+            checker.check(names.contains("pictures/PokemonGo/g_stuck.png") && names.contains("PokemonGo/gamebot_daily.json"),
+                "and the pictures and the day of the Pokemon GO bot");
             checker.check(text.contains("# AIPlaysAll debug report") &&
                 text.contains("Last save or checkpoint: Saved. To go on from this save later: start at segment C1_05_BROCK, step 8."),
                 "the report says where the program last saved");

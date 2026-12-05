@@ -13,6 +13,7 @@
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
 #include <QDate>
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QImage>
@@ -23,6 +24,7 @@
 #include <QTemporaryDir>
 #include "AIPlaysAll_PokemonGoFlow.h"
 #include "AIPlaysAll_PokemonGoPhone.h"
+#include "AIPlaysAll_TestLog.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -726,7 +728,34 @@ void AgentHost::wake(){
     }
 }
 
+bool restarted_too_often(std::vector<double>& times, double now){
+    times.push_back(now);
+    times.erase(std::remove_if(times.begin(), times.end(), [&](double t){ return t < now - 30 * 60; }), times.end());
+    return times.size() >= 3;
+}
+
+void AgentHost::test_log_when_stuck(){
+    if (m_options.test_logs.isEmpty() || m_test_log_made || !restarted_too_often(m_restarts, now_seconds())){
+        return;
+    }
+    m_test_log_made = true;
+    const QString why = "Pokemon GO had to be started again 3 times in 30 minutes: the bot got stuck";
+    TestLogRequest request;
+    request.report = "# Pokemon GO on the phone\n\n" + why + ". The pictures the bot kept (pictures/PokemonGo/) show where; "
+        "the end of the log says what it saw before each start.\n";
+    request.error = why;
+    request.since_msec = QDateTime::currentMSecsSinceEpoch() - 35 * 60 * 1000;
+    request.out_folder = m_options.test_logs;
+    const TestLogResult result = make_test_log(request);
+    if (result.path.isEmpty()){
+        log("the test log zip could not be made: " + result.problem);
+    }else{
+        log(why + ". A test log zip for the testers: " + QDir::toNativeSeparators(result.path));
+    }
+}
+
 void AgentHost::restart_game(){
+    test_log_when_stuck();
     Start::restart_game(*this);
 }
 
@@ -822,6 +851,16 @@ int run_phone_checks(QStringList& report){
         }
     };
 
+    //  A test log zip when the game had to be started again 3 times in 30 minutes.
+    {
+        std::vector<double> times;
+        check(!restarted_too_often(times, 1000) && !restarted_too_often(times, 1600), "two starts again are not too often");
+        check(restarted_too_often(times, 2700), "a third within 30 minutes is");
+        std::vector<double> spread;
+        (void)restarted_too_often(spread, 0);
+        (void)restarted_too_often(spread, 1000);
+        check(!restarted_too_often(spread, 1801) && spread.size() == 2, "one of more than 30 minutes ago does not count");
+    }
     //  The picture of the agent as a picture of OpenCV: BGR.
     {
         QImage two(2, 1, QImage::Format_RGB888);

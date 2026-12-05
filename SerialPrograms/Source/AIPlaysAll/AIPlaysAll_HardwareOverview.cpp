@@ -23,7 +23,9 @@ namespace{
 //  so a part that gets advice there is Fair or Poor here.
 const double FPS_POOR_BELOW = 25;       //  "low_fps"
 const double FPS_GOOD_FROM = 50;        //  The card advice on the page of the programs: under 50 is worth a look.
-const double FPS_GOOD_UP_TO = 65;       //  "fps_high" above it (with a slow computer).
+//  More frames than that is never rated lower: a computer that cannot keep
+//  up with them shows in "Time to get a picture" (and "fps_high" names it).
+const double FPS_HIGH_ABOVE = 65;       //  "fps_high" above it (with a slow computer).
 const double CONVERT_GOOD_UP_TO = 15;   //  The factor grows from here.
 const double CONVERT_FAIR_UP_TO = 25;   //  "slow_convert" above it.
 const double AGE_GOOD_UP_TO = 80;
@@ -140,10 +142,10 @@ HardwareOverview hardware_overview(const QJsonObject& hardware){
             height > 1080 || height < 720 ? HardwareRating::FAIR : HardwareRating::GOOD
         );
         const double fps = hardware.value("fps").toDouble();
-        add(HardwarePart::CAPTURE_CARD, "Frames a second", number(fps) + " fps", "50 - 65 fps",
+        add(HardwarePart::CAPTURE_CARD, "Frames a second", number(fps) + " fps", ">= 50 fps",
             fps <= 0 ? HardwareRating::UNKNOWN :
             fps < FPS_POOR_BELOW ? HardwareRating::POOR :
-            fps < FPS_GOOD_FROM || fps > FPS_GOOD_UP_TO ? HardwareRating::FAIR : HardwareRating::GOOD
+            fps < FPS_GOOD_FROM ? HardwareRating::FAIR : HardwareRating::GOOD
         );
         const double age = hardware.value("age_ms").toDouble();
         add(HardwarePart::CAPTURE_CARD, "Age of the picture", number(age) + " ms", "<= 80 ms",
@@ -161,7 +163,7 @@ HardwareOverview hardware_overview(const QJsonObject& hardware){
             convert <= CONVERT_FAIR_UP_TO ? HardwareRating::FAIR : HardwareRating::POOR
         );
         //  As "fps_high" of the wait times' advice.
-        overview.too_many_frames = hardware.value("fps").toDouble() > FPS_GOOD_UP_TO && convert > CONVERT_GOOD_UP_TO;
+        overview.too_many_frames = hardware.value("fps").toDouble() > FPS_HIGH_ABOVE && convert > CONVERT_GOOD_UP_TO;
     }
     const double busy = hardware.value("cpu_busy").toDouble(-1);
     add(HardwarePart::COMPUTER, "Processor load", busy < 0 ? QString("-") : number(busy) + "%", "<= 60%",
@@ -356,11 +358,14 @@ int hardware_overview_tests(QStringList& report){
     check(rating_of(card, "Frames a second") == HardwareRating::POOR, "20 fps is poor");
     check(card.cause_en() == "Most likely cause: the capture card or its settings.", "the card is named as the cause");
 
-    //  120 fps: fair, in line with the card advice.
+    //  120 fps: more than needed is never rated lower (build 160 rated 250 fps "Fair").
     QJsonObject high = fast;
     high["fps"] = 120.0;
-    check(rating_of(hardware_overview(high), "Frames a second") == HardwareRating::FAIR, "120 fps is fair");
-    check(hardware_overview(high).cause_en() == "Most likely cause: the capture card or its settings.", "120 fps on a fast computer: only the card's setting");
+    check(rating_of(hardware_overview(high), "Frames a second") == HardwareRating::GOOD, "120 fps is good");
+    check(hardware_overview(high).card == HardwareRating::GOOD, "120 fps on a fast computer: the card is good");
+    QJsonObject fair = fast;
+    fair["fps"] = 40.0;
+    check(rating_of(hardware_overview(fair), "Frames a second") == HardwareRating::FAIR, "40 fps is fair");
     high["convert_ms"] = 30.0;
     check(hardware_overview(high).cause_en().contains("60 frames a second"), "120 fps on a slow computer: the card's setting is the cause");
 

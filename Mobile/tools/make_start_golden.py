@@ -328,6 +328,8 @@ SCENES = {
     "notice_driving": {"pic": rect(PILL), "notice": "DO NOT PLAY WHILE DRIVING"},
     "notice_dangerous": {"pic": rect(PILL), "notice": "AVOID DANGEROUS AREAS"},
     "notice_other": {"pic": rect(PILL), "notice": "WELCOME BACK TRAINER"},
+    "weekly": {"pic": ["white"], "weekly": "WEEKLY CHALLENGE\nENDS IN 3 DAYS AND 1 HOUR"},
+    "weekly_group": {"pic": ["white"], "weekly": "Find me a group!"},
     "notice_pale": {"pic": rect([0.86, 0.91, 0.25, 0.75, PALE]), "notice": NOTICE_TEXT},
     "notice_none": {"pic": ["white"], "notice": NOTICE_TEXT},
     "notice_dark": {"pic": rect([0.90, 0.95, 0.32, 0.68, DARK]), "notice": NOTICE_TEXT},
@@ -382,7 +384,7 @@ def tesseract(world, rec):
         if scene.get("fail") == "ocr":
             rec.add("ocr", grey.shape[0], grey.shape[1], mean(grey), None)
             raise RuntimeError("the text reader did not answer")
-        kind = {208: "news", 700: "notice"}.get(grey.shape[0], "?")
+        kind = {208: "news", 700: "notice", 600: "weekly"}.get(grey.shape[0], "?")
         raw = scene.get("raw_" + kind)
         if raw is None:
             raw = tess(scene.get(kind, ""))
@@ -527,7 +529,7 @@ def stories():
     for scene in ("loading", "news", "news_in_a_word", "news_misread", "notice", "notice_trespass", "notice_driving", "notice_dangerous",
                   "notice_other", "notice_pale", "notice_none", "notice_dark", "map", "map_news", "map_notice", "news_notice", "ocr_fail",
                   "notice_surroundings", "notice_wrapped_driving", "notice_wrapped_dangerous", "notice_wrapped_other", "notice_two_buttons",
-                  "news_mixed_case", "news_wrapped"):
+                  "news_mixed_case", "news_wrapped", "weekly", "weekly_group"):
         add("look_" + scene, {"call": "startup", "frames": [scene]})
     add("look_screenshot_fails", {"call": "startup", "frames": ["shot_fail"]})
     add("look_without_waiting", {"call": "startup", "frames": ["notice"], "shot_seconds": 0.0, "ocr_seconds": 0.0})
@@ -538,7 +540,8 @@ def stories():
                                     "launch": {"ends": 3.0, "code": 0}})
     add("start_news_then_map", {"call": "restart", "frames": ["loading", "news", "loading", "map", "map"], "stop_seconds": 1.2,
                                  "launch": {"ends": 9.0, "code": 0}})
-    add("start_notice_then_map", {"call": "restart", "frames": ["loading", "notice", "map", "map"], "stop_seconds": 1.3})
+    add("start_notice_then_map", {"call": "restart", "frames": ["loading", "notice", "map", "map"], "stop_seconds": 1.4})
+    add("start_weekly_then_map", {"call": "restart", "frames": ["loading", "weekly", "map", "map"], "stop_seconds": 1.4})
     add("start_every_card", {"call": "restart", "frames": ["loading", "news", "news", "notice_pale", "notice_none", "loading", "map", "map"],
                               "stop_seconds": 2.7, "shot_seconds": 1.3})
     add("start_map_once_only", {"call": "restart", "frames": ["map", "loading", "map", "map"], "launch": {"ends": 1.0, "code": 0}})

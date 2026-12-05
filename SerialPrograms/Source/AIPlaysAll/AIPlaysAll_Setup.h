@@ -197,8 +197,9 @@ struct SetupRequest{
     //  "Test the connection" was pressed: asks the agent with what was typed,
     //  and says in one line what it found or why not (see check_mobile()). It is
     //  called on a thread of its own and may take a few seconds. True: it works.
-    //  Empty: the button is not offered.
-    std::function<bool(const QString& host, int port, const QString& token, QString& message)> mobile_check;
+    //  Empty: the button is not offered. "found": when nothing answers there, an
+    //  address on this network where the agent does answer (the page offers it).
+    std::function<bool(const QString& host, int port, const QString& token, QString& message, QString& found)> mobile_check;
     //  "Get it from the Pi": reads the token on the Pi over SSH with its user and password (see
     //  fetch_pi_token()). Called on a thread of its own; empty and "error" when it did not work.
     //  Empty: the link is there, but does nothing.
