@@ -79,10 +79,13 @@ def write_cpp(results, path, decomp):
         n = 0
         for leg in legs:
             run_index.append(n)
-            for (d, c, k), slow in zip(leg["runs"], leg["slow"]):
-                #  (The steps on rock stairs, see Builder.mark_slow_steps():
+            for (d, c, k), slow, wall in zip(leg["runs"], leg["slow"], leg.get("wall_end", [False] * len(leg["runs"]))):
+                #  (The steps on rock stairs, see Builder.mark_slow_steps(),
+                #  and whether the run ends against a wall, Builder.wall_ends():
                 #  written only where there are any.)
-                if slow:
+                if wall:
+                    L.append("    {%s, %d, RunKind::%s, 0x%xull, true}," % (DPAD[d], c, k, slow))
+                elif slow:
                     L.append("    {%s, %d, RunKind::%s, 0x%xull}," % (DPAD[d], c, k, slow))
                 else:
                     L.append("    {%s, %d, RunKind::%s}," % (DPAD[d], c, k))

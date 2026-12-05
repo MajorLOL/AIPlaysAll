@@ -284,6 +284,8 @@ Tracker::Tracker(int dir_x, int dir_y, double max_pixels_per_ms)
     : m_dir_x(dir_x)
     , m_dir_y(dir_y)
     , m_max_speed(max_pixels_per_ms)
+    //  (The highest speed is the walk's own with 30% margin.)
+    , m_walk_speed(max_pixels_per_ms / 1.3)
 {}
 
 void Tracker::offset_to_shift(int along, int side, int& dx, int& dy) const{
@@ -294,6 +296,19 @@ void Tracker::offset_to_shift(int along, int side, int& dx, int& dy) const{
 
 int Tracker::tiles() const{
     return (int)std::floor((m_along + TILE_PIXELS / 2.0) / TILE_PIXELS);
+}
+
+int Tracker::tiles_up_to_change() const{
+    const int along = std::max(0, m_along);
+    int tiles = (along + 6) / TILE_PIXELS;
+    if (m_lost && m_seen_moving && !m_input_over){
+        const int next = (along + TILE_PIXELS - 1) / TILE_PIXELS;
+        const double gap = std::max(0.0, m_lost_since - m_last_time);
+        if (along + m_walk_speed * gap >= next * TILE_PIXELS){
+            tiles = std::max(tiles, next);
+        }
+    }
+    return tiles;
 }
 
 bool Tracker::reliable() const{
@@ -360,7 +375,16 @@ Tracker::Result Tracker::add(const Screen& screen, double time_ms){
     const int reach = (int)std::ceil(m_max_speed * dt) + 2;
     const int lo = prev - 1;
     int hi = std::min(prev + reach, lo + MAX_SPAN - 1);
-    const int predicted = prev + (int)std::lround(m_speed * dt);
+    //  Where walking on would be. Once the map was seen to move, the player
+    //  keeps the walk's own speed while the input lasts: a look that came
+    //  late (a busy computer) must not be guessed at a speed that is still
+    //  catching up from the standstill (that put a look 150 ms late on the
+    //  wrong tile, and every look after it). Not beyond the end of the run.
+    const double expected_speed = m_seen_moving && !m_input_over ? std::max(m_speed, m_walk_speed) : m_speed;
+    int predicted = prev + (int)std::lround(expected_speed * dt);
+    if (m_planned >= 0){
+        predicted = std::max(prev, std::min(predicted, m_planned - m_key_along));
+    }
 
     //  Mismatch at an offset along the run, the best of the side offsets.
     auto evaluate = [&](int a, int& side){
@@ -533,7 +557,14 @@ Tracker::Result Tracker::add(const Screen& screen, double time_ms){
         //  one closest to where walking on at the same speed would be, or,
         //  with the input over, to where the map stood.
         m_unsure++;
-        const int toward = m_input_over ? prev : predicted;
+        //  With the input over the map stands, unless the player was still
+        //  on the way to the planned end of the run: the last step is
+        //  finished (the input is let go of halfway through it), and the
+        //  video shows it a little later.
+        int toward = m_input_over ? prev : predicted;
+        if (m_input_over && m_planned >= 0 && m_seen_moving && m_still_ms <= 0){
+            toward = std::max(prev, std::min(prev + (int)std::lround(m_walk_speed * dt), m_planned - m_key_along));
+        }
         int closest = 1 << 30;
         for (int a = lo; a <= hi; a++){
             if (per_along[(size_t)(a - lo)] > best + margin){
@@ -552,6 +583,9 @@ Tracker::Result Tracker::add(const Screen& screen, double time_ms){
     const int new_side = m_key_side + chosen_s;
     const double moved = new_along - m_along;
     m_speed = 0.6 * m_speed + 0.4 * std::max(0.0, moved / dt);
+    if (!unsure && moved > 0){
+        m_seen_moving = true;
+    }
     if (new_along == m_along && new_side == m_side){
         m_still_ms += dt;
     }else{
