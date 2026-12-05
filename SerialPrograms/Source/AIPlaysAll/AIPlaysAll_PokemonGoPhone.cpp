@@ -37,6 +37,12 @@ using Loop::REF_W;
 using Loop::VIEW_H;
 using Loop::VIEW_W;
 
+//  spin_stop.py: the live video for looking (in place of a screenshot of 1 to 5 s).
+const int LIVE_FPS = 10;            //  the pictures a second of the stream (stream())
+const double LIVE_WAIT = 0.3;       //  s: no newer picture in this time after asking = the screen did not change
+const double LIVE_REST = 300;       //  s: after the video failed, screenshots for this long before it is tried again
+const double LIVE_STALE = 10.0;     //  s: a last picture older than this is not trusted (a screenshot is taken)
+
 
 double now_seconds(){
     return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -138,6 +144,51 @@ bool AgentStream::wait_new(long long seq, double timeout, double not_before, lon
         small = bgr;
         return true;
     }
+}
+
+bool AgentStream::wait_picture(long long seq, double timeout, long long& seq_out, double& t, cv::Mat& bgr){
+    const double end = now_seconds() + timeout;
+    const quint64 after = seq < 0 ? 0 : (quint64)seq;
+    for (;;){
+        const double left = end - now_seconds();
+        if (m_closed || left <= 0 || (m_stop && m_stop())){
+            return false;
+        }
+        QImage picture;
+        quint64 serial = 0;
+        double when = 0;
+        if (!m_video.wait_newer(picture, after, (int)std::min(200.0, left * 1000.0) + 1, &serial, &when)){
+            continue;
+        }
+        bgr = mat_of(picture);
+        if (bgr.empty()){
+            return false;
+        }
+        m_frames++;
+        m_last = when;
+        seq_out = (long long)serial;
+        t = when;
+        return true;
+    }
+}
+
+bool AgentStream::latest_picture(long long& seq_out, double& t, cv::Mat& bgr){
+    if (m_closed){
+        return false;
+    }
+    QImage picture;
+    quint64 serial = 0;
+    double when = 0;
+    if (!m_video.latest(picture, &serial, &when)){
+        return false;
+    }
+    bgr = mat_of(picture);
+    if (bgr.empty()){
+        return false;
+    }
+    seq_out = (long long)serial;
+    t = when;
+    return true;
 }
 
 QString AgentStream::describe(){
@@ -415,6 +466,7 @@ QString AgentHost::take_timing(){
     take(m_spent_models, "models");
     take(m_spent_touch, "touches");
     take(m_spent_wait, "waits");
+    take(m_spent_live, "live pictures");
     const long long saved = m_saved_us.exchange(0);
     if (saved >= 100000){
         parts << QString("%1 s not waited thanks to the live video").arg(saved / 1e6, 0, 'f', 1);
@@ -519,9 +571,96 @@ Stream* AgentHost::stream(){
         return nullptr;
     }
     if (!m_stream || m_stream->closed()){
-        m_stream = std::make_unique<AgentStream>(m_address, m_port, m_token, 10, [this]{ return stop(); });
+        m_stream = std::make_unique<AgentStream>(m_address, m_port, m_token, LIVE_FPS, [this]{ return stop(); });
     }
     return m_stream.get();
+}
+
+AgentStream* AgentHost::live_stream(){
+    if (!m_options.video || now_seconds() < m_live_off_until || m_width <= 0 || m_height <= 0){
+        return nullptr;
+    }
+    if (m_stream && !m_stream->closed() && !m_stream->healthy() && !m_stream->starting()){
+        const QString why = m_stream->describe();
+        m_stream->close();
+        m_live_off_until = now_seconds() + LIVE_REST;
+        log(QString("live video for looking stopped (%1) - screenshots for %2 min").arg(why).arg((int)(LIVE_REST / 60)));
+        return nullptr;
+    }
+    const bool fresh = !m_stream || m_stream->closed();
+    Stream* opened = stream();
+    if (opened == nullptr){
+        return nullptr;
+    }
+    if (fresh || !m_live_told){
+        m_live_told = true;
+        m_live_seq = -1;
+        log(QString("live video for looking started (%1 pictures a second)").arg(LIVE_FPS));
+    }
+    return m_stream.get();
+}
+
+namespace{
+//  A picture of the video (smaller than the screen) brought to the size of the screen, then onto the canvas as a screenshot is.
+cv::Mat live_on_canvas(const cv::Mat& frame, int width, int height){
+    cv::Mat screen;
+    cv::resize(frame, screen, cv::Size(width, height), 0, 0, cv::INTER_LINEAR);
+    return canvas_of(screen);
+}
+}
+
+std::optional<std::pair<cv::Mat, double>> AgentHost::live_picture(){
+    AgentStream* st = live_stream();
+    if (st == nullptr){
+        return std::nullopt;
+    }
+    SpentClock clock(m_spent_live);
+    long long seq = -1;
+    double when = 0;
+    cv::Mat frame;
+    bool got = st->wait_picture(m_live_seq, LIVE_WAIT, seq, when, frame);     //  a picture that comes after the question ...
+    if (!got){
+        if (st->starting() || st->frames() == 0){
+            got = st->wait_picture(m_live_seq, 2.5, seq, when, frame);     //  (the video (re)started: the first picture is on its way)
+        }else{
+            got = st->latest_picture(seq, when, frame);                     //  ... or none came: the screen stood still, the last is now
+            if (got && now_seconds() - when > LIVE_STALE){
+                got = false;
+            }
+        }
+    }
+    if (!got){
+        return std::nullopt;
+    }
+    m_live_seq = seq;
+    return std::make_pair(live_on_canvas(frame, m_width, m_height), when);
+}
+
+std::vector<std::pair<double, cv::Mat>> AgentHost::live_frames(double seconds, double every){
+    std::vector<std::pair<double, cv::Mat>> out;
+    AgentStream* st = live_stream();
+    if (st == nullptr){
+        return out;
+    }
+    SpentClock clock(m_spent_live);
+    long long seq = m_live_seq;
+    const double end = now_seconds() + seconds;
+    double last = 0;
+    while (now_seconds() < end){
+        long long next = -1;
+        double when = 0;
+        cv::Mat frame;
+        if (!st->wait_picture(seq, std::max(end - now_seconds(), 0.01), next, when, frame)){
+            break;
+        }
+        seq = next;
+        if (when - last >= every){
+            out.emplace_back(when, live_on_canvas(frame, m_width, m_height));
+            last = when;
+        }
+    }
+    m_live_seq = seq;
+    return out;
 }
 
 std::unique_ptr<Tapper> AgentHost::make_tapper(Point fast, int ms){
