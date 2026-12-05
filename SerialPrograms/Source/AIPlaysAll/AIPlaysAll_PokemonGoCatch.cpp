@@ -309,6 +309,12 @@ double do_encounter(Host& host, State& state, const cv::Mat& first){
         if (Throw::ball_ready(img)){
             return 0.2;
         }
+        if (state.enc.throws > 0 && !state.enc.caught){
+            const std::pair<QString, double> screen = host.screen_class(img);
+            if (screen.first == "encounterScreen" && screen.second >= 0.8){     //  still the catch screen: the Pokémon broke out and the ball
+                return 0.5;                                                     //  is on its way back (the result screen counts a real catch)
+            }
+        }
         mark_caught(host, state);
         if (tap_button(host, img)){
             return Throw::AFTER_TAP_WAIT;
