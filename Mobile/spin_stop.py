@@ -741,6 +741,38 @@ def live_stop():
 
 
 LIVE_STALE = 10.0              # s: a last picture older than this is not trusted (a screenshot is taken)
+LIVE_BAR_DARK = 24             # a black bar of the video: a line where at most 1 % of the pixels reach this ...
+LIVE_BAR_MOST = 0.08           # ... at the top and the bottom (or left and right) alike, at most this share each
+
+
+def _bar_lines(lines, most):
+    """How many lines from the start are black (lines: per line, the share of its pixels that are not)."""
+    n = 0
+    while n < most and lines[n] <= 0.01:
+        n += 1
+    return n if n < most else 0                         # (a black screen has no bars)
+
+
+def without_bars(frame):
+    """The picture of the video without the black bars that the encoder of some phones adds (Galaxy Z Fold3:
+    ~11 lines at the top and the bottom of 704x904): stretched to the screen they moved and squeezed
+    everything (the ring, the ball).  Only bars on both sides of about the same size are taken off."""
+    lit = frame.max(axis=2) >= LIVE_BAR_DARK
+    h, w = lit.shape
+    rows, cols = lit.mean(axis=1), lit.mean(axis=0)
+    top, bottom = _bar_lines(rows, int(LIVE_BAR_MOST * h)), _bar_lines(rows[::-1], int(LIVE_BAR_MOST * h))
+    left, right = _bar_lines(cols, int(LIVE_BAR_MOST * w)), _bar_lines(cols[::-1], int(LIVE_BAR_MOST * w))
+    if not (top and bottom and abs(top - bottom) <= 2):
+        top = bottom = 0
+    if not (left and right and abs(left - right) <= 2):
+        left = right = 0
+    if top or left:
+        frame = frame[top:h - bottom, left:w - right]
+    return frame
+
+
+def _to_screen(frame):
+    return cv2.resize(without_bars(frame), (screen["w"], screen["h"]), interpolation=cv2.INTER_LINEAR)
 
 
 def _live_picture(st, wait=LIVE_WAIT):
@@ -756,7 +788,7 @@ def _live_picture(st, wait=LIVE_WAIT):
     if got is None:
         return None
     _seq, t, frame = got
-    return cv2.resize(frame, (screen["w"], screen["h"]), interpolation=cv2.INTER_LINEAR), t
+    return _to_screen(frame), t
 
 
 def quick_screenshot(on_grab=None):
@@ -800,7 +832,7 @@ def live_frames(seconds, every=0.0):
             break
         seq, t, frame = got
         if t - last >= every:
-            out.append((t, cv2.resize(frame, (screen["w"], screen["h"]), interpolation=cv2.INTER_LINEAR)))
+            out.append((t, _to_screen(frame)))
             last = t
     return out
 
