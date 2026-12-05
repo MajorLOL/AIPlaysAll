@@ -125,9 +125,11 @@ void CardColorCheck::finish(bool both){
     m_step = Step::DONE;
     std::string text = "Card colors: ";
     if (m_result.matched){
-        text += "the card shows the colors as \"" + m_result.label + "\" (error " + number(m_result.error, 2) + " levels";
+        //  Not the word "error": the output log would count the line as one
+        //  (AIPlaysAll_Language.cpp), and so would Copy for Claude.
+        text += "the card shows the colors as \"" + m_result.label + "\" (" + number(m_result.error, 2) + " levels off";
     }else{
-        text += "no known profile (closest \"" + m_result.label + "\", error " + number(m_result.error, 2) + " levels";
+        text += "no known profile (closest \"" + m_result.label + "\", " + number(m_result.error, 2) + " levels off";
     }
     text += ", " + std::to_string(m_result.colors) + " colors on " + m_result.console + ").";
     for (size_t i = 0; i < m_result.ranking.size() && i < 3; i++){
