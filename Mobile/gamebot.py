@@ -2019,6 +2019,7 @@ BAG_TRASH_DY = -0.017       # ... a little above the middle of its name (fractio
 BAG_COUNT_DY = (0.04, 0.16)  # the count 'x487' stands under the left of the picture, this far under the name
 DISCARD_MINUS_X, DISCARD_PLUS_X = 0.26, 0.726   # 'Discard Poké Ball?': the - and + buttons ...
 DISCARD_NUMBER_AT = 0.458   # ... and the number between them: this far from the title down to YES
+DISCARD_YES_ABOVE_NO = 0.285  # YES when its white letters on the green button were not read: this far up from NO to the title
 BAG_CLEAN_EVERY = 20 * 60   # s: the bag is cleaned up at most this often (when one freed nothing, it waits)
 BAG_CLEAN_PAGES = 30        # pages of the bag that are looked through
 
@@ -2100,8 +2101,10 @@ def _discard_dialog(img):
         return None
     yes = next(((x, y) for w, x, y in _words(lines) if w.upper() == "YES" and y > title[2]), None)
     no = next(((x, y) for w, x, y in _words(lines) if w.upper() == "NO" and y > title[2]), None)
-    if not yes or not no:
+    if not no:
         return None
+    if not yes:     # (build 0.3.0.6: the white YES on the light green button was not read) - it stands right above NO
+        yes = (no[0], int(no[1] - DISCARD_YES_ABOVE_NO * (no[1] - title[2])))
     h, w = img.shape[:2]
     ny = int(title[2] + DISCARD_NUMBER_AT * (yes[1] - title[2]))
     box = img[max(0, ny - int(0.045 * h)):ny + int(0.045 * h), int(0.38 * w):int(0.62 * w)]

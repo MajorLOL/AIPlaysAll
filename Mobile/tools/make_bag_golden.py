@@ -611,6 +611,8 @@ def stories():
         add("dialog_number_%02d" % i, [call("discard_dialog", img=0)], [dlg(number)])
     add("dialog_no_title", [call("discard_dialog", img=0)], [dlg(lines=[line("YES", 884, YES_Y), line("NO", 884, NO_Y)])])
     add("dialog_no_yes", [call("discard_dialog", img=0)], [dlg(yes=None)])
+    add("dialog_yes_not_read_build_0306", [call("discard_dialog", img=0)],      # white YES on the light green button: placed above NO
+        [dlg(number="1", title="DISCARD SUPER POTION?", yes=None, no=(885, 1586), ty=629)])
     add("dialog_no_no", [call("discard_dialog", img=0)], [dlg(no=None)])
     add("dialog_yes_above_the_title", [call("discard_dialog", img=0)], [dlg(yes=(884, 800))])
     add("dialog_yes_level_with_the_title", [call("discard_dialog", img=0)], [dlg(yes=(884, TITLE_Y))])
