@@ -679,6 +679,25 @@ void check_all_full(Host& host, Map::State& state){
     if (!(state.storage_full && state.bag_is_full && (daily || host.wanted("close_when_full")))){
         return;
     }
+    if (host.setting("bag_clean", true) && state.bag_cleaned.value_or(0.0) + Map::BAG_CLEAN_EVERY < host.wall()){
+        state.bag_cleaned = host.wall();
+        host.log("POKÉMON STORAGE AND BAG FULL - cleaning up the bag first");
+        int gone;
+        try{
+            gone = host.clean_bag();
+        }catch (const Flow::Interrupted&){
+            throw;
+        }catch (const std::exception& e){
+            host.log(QString("bag clean-up: error ") + QString::fromUtf8(e.what()));
+            host.bag_to_map();
+            gone = 0;
+        }
+        if (gone != 0){
+            state.bag_is_full = false;
+            state.spin = true;
+            return;
+        }
+    }
     host.log("POKÉMON STORAGE AND BAG FULL - closing Pokémon GO and stopping the bot");
     close_game_completely(host);
     if (daily){                                                 //  daily run: next app / wait for tomorrow

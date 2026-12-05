@@ -993,7 +993,9 @@ private:
         }catch (const PokemonGo::Flow::Interrupted&){
             env.log("Stopped " + bot.counts().toStdString() + ".");
             scope.throw_if_cancelled();
-            throw;
+            //  The bot stopped itself (e.g. the storage and the bag are full and the game was closed): the log says why.
+            //  That is the end of the run, not an error.
+            return;
         }
     }
 

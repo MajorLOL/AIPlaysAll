@@ -34,9 +34,11 @@ struct Found{
 std::optional<Found> tap_word(Map::Host& host, const Nav::Lines& lines, const QStringList& words){
     for (const Nav::Line& line : lines){
         const QString upper = line.text.toUpper();
+        const QString joined = QString(upper).remove(' ');
         bool all = true;
         for (const QString& word : words){
-            if (!upper.contains(word)){
+            //  (the reader can write two words as one: GOPASS for GO PASS)
+            if (!upper.contains(word) && !joined.contains(QString(word).remove(' '))){
                 all = false;
                 break;
             }
@@ -106,7 +108,7 @@ QString claim_quests(Map::Host& host, State& state){
     lines = host.ocr_lines(shot, 100, 2150, 0.6);
     std::vector<std::optional<Found>> pages;
     for (const Nav::Line& line : lines){
-        if (line.text.toUpper().contains("GO PASS") && line.text.contains(':') && line.y < 0.35 * h){
+        if (line.text.toUpper().remove(' ').contains("GOPASS") && line.text.contains(':') && line.y < 0.35 * h){
             pages.push_back(Found{line.text, line.x, line.y});
         }
     }
