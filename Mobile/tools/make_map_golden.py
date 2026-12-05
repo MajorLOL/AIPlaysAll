@@ -404,7 +404,8 @@ def record(spec):
         G.log = S.log = lambda text: rec.add("log", text)
         G.random = FakeRandom(spec.get("seed", 1), rec, spec.get("random_script", ()))
         settings = dict(spec.get("settings", {}))
-        wanted = {"gifts_open": False, "gifts_send": False, "daily_cycle": False, "close_when_full": False, "spin_only_when_full": False}
+        wanted = {"gifts_open": False, "gifts_send": False, "daily_cycle": False, "close_when_full": False, "spin_only_when_full": False,
+                  "bag_first": False}
         wanted.update(spec.get("wanted", {}))
         G.setting = lambda key, default: settings.get(key, default)
         G.wanted = lambda key: bool(wanted.get(key, True))
@@ -721,6 +722,21 @@ def stories():
     add("map_gifts_daily_send_only", {"calls": [{"fn": "do_map", "img": 0}], "frames": [frame([])],
                                       "wanted": {"gifts_send": True, "daily_cycle": True}, "seed": 47})
     add("map_gifts_daily_off", {"calls": [{"fn": "do_map", "img": 0}], "frames": [frame([])], "wanted": {"daily_cycle": True}, "seed": 48})
+    # the start of a run (Dennis, 5 Dec 2026): first the bag (room? else clean it up), then the gifts, then catching
+    first = {"gifts_open": True, "daily_cycle": True, "bag_first": True}
+    two = [{"fn": "do_map", "img": 0}, {"fn": "do_map", "img": 0, "advance": 3.0}, {"fn": "do_map", "img": 0, "advance": 3.0}]
+    add("map_bag_first_room", {"calls": two, "frames": [frame([pokemon(500, 1100, all=0.6)])], "wanted": first, "seed": 60})
+    add("map_bag_first_full_cleaned", {"calls": two, "frames": [frame([pokemon(500, 1100, all=0.6)])], "wanted": first, "seed": 61,
+                                       "init": {"bag_state": {"full": True}}, "bag_gone": 120})
+    add("map_bag_first_full_nothing_gone", {"calls": two, "frames": [frame([])], "wanted": first, "seed": 62,
+                                            "init": {"bag_state": {"full": True}}})
+    add("map_bag_first_full_error", {"calls": two[:2], "frames": [frame([])], "wanted": first, "seed": 63,
+                                     "init": {"bag_state": {"full": True}}, "bag_error": "the bag did not open"})
+    add("map_bag_first_full_clean_off", {"calls": two[:2], "frames": [frame([])], "wanted": first, "seed": 64,
+                                         "init": {"bag_state": {"full": True}}, "settings": {"bag_clean": False}})
+    add("map_bag_first_done_already", {"calls": two[:1], "frames": [frame([])], "wanted": first, "seed": 65,
+                                       "init": {"bag_state": {"full": False, "start": 900.0}}})
+    add("map_bag_first_without_gifts", {"calls": two[:2], "frames": [frame([])], "wanted": {"bag_first": True}, "seed": 66})
     one("map_storage_full", "do_map", [frame([], GOLD_BUTTON)], seed=47)
     one("map_storage_full_menu", "do_map", [frame([], GOLD_BUTTON)], wanted={"close_when_full": True}, seed=48)
     one("map_storage_full_daily", "do_map", [frame([], GOLD_BUTTON)], wanted={"daily_cycle": True}, seed=49)

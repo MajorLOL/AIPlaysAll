@@ -347,6 +347,7 @@ void PhoneBot::reset_for_game(){
     m_map.bag_is_full = false;
     m_map.menu_check_last = 0.0;
     m_map.gift_last = 0.0;                              //  (the gifts round straight away)
+    m_map.bag_start.reset();                            //  (and before it, the bag: is there room?)
     m_map.rotation.steps = 0;
     m_map.cooldown.clear();
     m_spin_at.reset();                                  //  (the pauses of the last game are over)

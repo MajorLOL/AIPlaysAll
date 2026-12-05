@@ -360,6 +360,33 @@ std::optional<double> fast_verdict(Host& host, State& state, const std::vector<D
 
 //  ---- the map
 
+//  The start of a run (Dennis, 5 Dec 2026): first the bag - is there room?  When it is full, it is cleaned up now
+//  (down to the numbers that are set, never all of it), before the gifts and before any catching.
+static void bag_first(Host& host, State& state){
+    if (!host.setting("bag_clean", true)){              //  (the option 'Clean up a full bag' is off: nothing to do first)
+        return;
+    }
+    host.check_menu_full();
+    if (!state.bag_is_full){
+        return;
+    }
+    state.bag_cleaned = host.wall();
+    host.log("the bag is full at the start - cleaning it up first, then the gifts and the catching");
+    int gone;
+    try{
+        gone = host.clean_bag();
+    }catch (const Flow::Interrupted&){
+        throw;
+    }catch (const std::exception& e){
+        host.log(QString("bag clean-up: error ") + QString::fromUtf8(e.what()));
+        host.bag_to_map();
+        gone = 0;
+    }
+    if (gone != 0){
+        state.bag_is_full = false;
+    }
+}
+
 double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
     if (state.enc.caught && state.enc.t_throw != 0.0 && state.enc.t_result != 0.0){     //  how long did the catch take, start to finish?
         const double now = host.wall();
@@ -369,6 +396,11 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
     reset_encounter(host, state);
     std::optional<Fired> fired = state.rotation.fired;      //  fast looking: a swipe was started right after this picture was taken
     state.rotation.fired.reset();
+    if (host.wanted("bag_first") && !state.bag_start.has_value()){     //  first thing of a run (and of each app): room in the bag?
+        state.bag_start = host.wall();
+        bag_first(host, state);
+        return 3;
+    }
     const bool gifts_due = host.wanted("daily_cycle") ? state.gift_last == 0.0 : host.wall() - state.gift_last > GIFT_INTERVAL;
     if ((host.wanted("gifts_open") || host.wanted("gifts_send")) && gifts_due){
         state.gift_last = host.wall();

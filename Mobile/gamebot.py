@@ -613,6 +613,10 @@ def do_map(brain, img):
             f"-> back on the map {now - enc['t_result']:.1f} s ({now - enc['t_throw']:.1f} s in total)")
     reset_encounter()
     fired, rotation["fired"] = rotation["fired"], None   # fast looking: a swipe was started right after this picture was taken
+    if wanted("bag_first") and not bag_state.get("start"):     # first thing of a run (and of each app): room in the bag?
+        bag_state["start"] = time.time()
+        bag_first()
+        return 3
     gifts_due = (gift_timer["last"] == 0.0 if wanted("daily_cycle")      # daily run: once per app
                  else time.time() - gift_timer["last"] > GIFT_INTERVAL)
     if (wanted("gifts_open") or wanted("gifts_send")) and gifts_due:
@@ -2588,6 +2592,26 @@ def close_game_completely():
         log("Pokémon GO closed (also removed from recent apps)")
     except Exception as e:
         log(f"could not close Pokémon GO completely: {e}")
+
+
+def bag_first():
+    """The start of a run (Dennis, 5 Dec 2026): first the bag - is there room?  When it is full, it is cleaned up now
+    (down to the numbers that are set, never all of it), before the gifts and before any catching."""
+    if not setting("bag_clean", True):          # (the option 'Clean up a full bag' is off: nothing to do first)
+        return
+    check_menu_full()
+    if not bag_state["full"]:
+        return
+    bag_state["cleaned"] = time.time()
+    log("the bag is full at the start - cleaning it up first, then the gifts and the catching")
+    try:
+        gone = clean_bag()
+    except Exception as e:  # noqa: BLE001
+        log(f"bag clean-up: error {e}")
+        _bag_to_map()
+        gone = 0
+    if gone:
+        bag_state["full"] = False
 
 
 def check_all_full():
@@ -6686,6 +6710,7 @@ def reset_for_game():
     SPIN, CATCH = True, True
     storage_state["full"] = False
     bag_state["full"] = False
+    bag_state.pop("start", None)      # the bag first, then the gifts
     menu_check["last"] = 0.0
     gift_timer["last"] = 0.0          # gifts round straight away
     rotation["steps"] = 0
