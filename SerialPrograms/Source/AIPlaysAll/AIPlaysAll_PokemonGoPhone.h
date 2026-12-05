@@ -96,6 +96,12 @@ public:
     bool healthy() override;
     bool starting() override;
     bool wait_new(long long seq, double timeout, double not_before, long long& seq_out, double& t, cv::Mat& small) override;
+    //  As wait_new(), with the picture as the agent sent it (not made 704 x 880): for a look of the bot in place of a screenshot.
+    bool wait_picture(long long seq, double timeout, long long& seq_out, double& t, cv::Mat& bgr);
+    //  The newest picture as the agent sent it; false: none yet.
+    bool latest_picture(long long& seq_out, double& t, cv::Mat& bgr);
+    //  Pictures that came since it was made.
+    long long frames() const{ return m_frames; }
     QString describe() override;
     void close() override;
     bool closed() const{ return m_closed; }
@@ -155,6 +161,14 @@ public:
     void log(const QString& text) override;
     cv::Mat screenshot() override;
     Stream* stream() override;
+    //  spin_stop.live_stream(): the live video for the looks of the bot (Options::video), started the first time it is asked for; none
+    //  when it is off, or failed in the last 5 min (screenshots then).
+    AgentStream* live_stream();
+    //  spin_stop._live_picture(): a picture of the live video on the canvas and the moment it came in (monotonic()), or none.  A
+    //  picture that comes after the question, or the last one when none comes in 0.3 s (the screen stood still).
+    std::optional<std::pair<cv::Mat, double>> live_picture();
+    //  spin_stop.live_frames(): the pictures of the live video for `seconds`, at least `every` s apart, on the canvas.
+    std::vector<std::pair<double, cv::Mat>> live_frames(double seconds, double every);
     std::unique_ptr<Tapper> make_tapper(Point fast, int ms) override;
     bool on_map(const cv::Mat& canvas) override;
     Nav::Lines ocr_lines(const cv::Mat& img, int y0 = 0, std::optional<int> y1 = {}, double scale = 1.0) override;
@@ -246,6 +260,10 @@ private:
     Spent m_spent_models;
     Spent m_spent_touch;
     Spent m_spent_wait;
+    Spent m_spent_live;
+    long long m_live_seq = -1;                          //  the last picture of the live video that a look took
+    double m_live_off_until = 0;                        //  monotonic(): no live video before this (it failed)
+    bool m_live_told = false;
     std::atomic<long long> m_saved_us{0};               //  the time settle() did not wait
     std::atomic<double> m_last_touch{0};                //  now_seconds() when the last touch began
     void touched(){ m_last_touch = now_seconds(); }
@@ -275,6 +293,7 @@ private:
     void models_broke(const std::exception& e);
     std::vector<double> m_restarts;                 //  now_seconds() of the starts of the game again, the last 30 minutes
     bool m_test_log_made = false;
+    QString m_started_package;                      //  the app that restart_game() started last
     void test_log_when_stuck();
 };
 

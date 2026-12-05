@@ -53,7 +53,6 @@ const double SPIN_FIRST_LOOK = 0.8;                 //  s after the swipe until 
 const double SPIN_POLL_UNTIL = 4.5;                 //  ... then looking again straight away until this many s after the swipe
 const double STOP_CLOSE_DELAY = 0.4;                //  s between 'ring is purple' and closing the stop
 const double AFTER_STOP_TAP = 2.0;                  //  s between tapping a stop on the map and the next look
-const double BAG_CLEAN_EVERY = 1200;                //  s
 
 //  spin_stop.py
 const int PLAYER_X = 884;                           //  the place of the player on the map
@@ -361,6 +360,33 @@ std::optional<double> fast_verdict(Host& host, State& state, const std::vector<D
 
 //  ---- the map
 
+//  The start of a run (Dennis, 5 Dec 2026): first the bag - is there room?  When it is full, it is cleaned up now
+//  (down to the numbers that are set, never all of it), before the gifts and before any catching.
+static void bag_first(Host& host, State& state){
+    if (!host.setting("bag_clean", true)){              //  (the option 'Clean up a full bag' is off: nothing to do first)
+        return;
+    }
+    host.check_menu_full();
+    if (!state.bag_is_full){
+        return;
+    }
+    state.bag_cleaned = host.wall();
+    host.log("the bag is full at the start - cleaning it up first, then the gifts and the catching");
+    int gone;
+    try{
+        gone = host.clean_bag();
+    }catch (const Flow::Interrupted&){
+        throw;
+    }catch (const std::exception& e){
+        host.log(QString("bag clean-up: error ") + QString::fromUtf8(e.what()));
+        host.bag_to_map();
+        gone = 0;
+    }
+    if (gone != 0){
+        state.bag_is_full = false;
+    }
+}
+
 double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
     if (state.enc.caught && state.enc.t_throw != 0.0 && state.enc.t_result != 0.0){     //  how long did the catch take, start to finish?
         const double now = host.wall();
@@ -370,6 +396,11 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
     reset_encounter(host, state);
     std::optional<Fired> fired = state.rotation.fired;      //  fast looking: a swipe was started right after this picture was taken
     state.rotation.fired.reset();
+    if (host.wanted("bag_first") && !state.bag_start.has_value()){     //  first thing of a run (and of each app): room in the bag?
+        state.bag_start = host.wall();
+        bag_first(host, state);
+        return 3;
+    }
     const bool gifts_due = host.wanted("daily_cycle") ? state.gift_last == 0.0 : host.wall() - state.gift_last > GIFT_INTERVAL;
     if ((host.wanted("gifts_open") || host.wanted("gifts_send")) && gifts_due){
         state.gift_last = host.wall();
@@ -456,9 +487,18 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
         }
         return false;
     };
+    //  Team GO Rocket at a stop: with "rocket_fight" that stop is opened first (the grunt starts the battle), otherwise left alone.
+    const bool fight_rockets = host.wanted("rocket_fight");
     std::vector<Detection> stops;
+    if (fight_rockets){
+        for (const Detection& r : rockets){
+            if (!cooled(host, state, r.cx, r.cy)){
+                stops.push_back(r);
+            }
+        }
+    }
     for (const Detection& o : objs){
-        if (o.label == "pokestop" && o.score >= TH_STOP && !rocket_near(o) && !cooled(host, state, o.cx, o.cy) && !looks_spun(img, o)){
+        if (o.label == "pokestop" && o.score >= TH_STOP && (fight_rockets || !rocket_near(o)) && !cooled(host, state, o.cx, o.cy) && !looks_spun(img, o)){
             stops.push_back(o);
         }
     }
@@ -485,7 +525,8 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
     if (((catch_on && !pokemon.empty()) || (spin_on && !stops.empty())) && undo_rotation(host, state, fired)){
         return 0.3;
     }
-    if (catch_on && !pokemon.empty()){
+    const bool rocket_first = spin_on && !stops.empty() && stops[0].label == "rocket_pokestop";        //  the battles come first, then the catching
+    if (catch_on && !pokemon.empty() && !rocket_first){
         state.rotation.steps = 0;                       //  found: stop turning
         const double sc = pokemon[0].score;
         const int x = pokemon[0].cx;
@@ -535,7 +576,8 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
         const double sc = stops[0].score;
         const int x = stops[0].cx;
         const int y = stops[0].cy;
-        host.log(QString("PokéStop on map (%1, %2) [%3] - opening").arg(x).arg(y).arg(fixed(sc, 2)));
+        host.log(QString("PokéStop on map (%1, %2) [%3] - opening").arg(x).arg(y).arg(fixed(sc, 2))
+            + (stops[0].label == "rocket_pokestop" ? QString(" (Team GO Rocket is there: battling it)") : QString()));
         state.last_tap.kind = QString("stop");
         state.last_tap.xy = Point{x, y};
         host.tap(x, y);

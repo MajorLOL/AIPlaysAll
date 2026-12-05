@@ -1,0 +1,7 @@
+{
+ "@what": "AIPlaysAll: FRLG-Shiny-Jagden zählen die Begegnungen pro Art.",
+ "@quality": "machine translation",
+ "Encounters per Species (experimental)": "Begegnungen pro Art (experimentell)",
+ "<b>Game Language:</b><br>Set it to count the encounters per species: the program reads the name in the foe's box after each battle starts. Leave it on None to count only the encounters.": "<b>Spielsprache:</b><br>Stelle sie ein, um die Begegnungen pro Art zu zählen: Das Programm liest den Namen im Feld des Gegners, nachdem jeder Kampf beginnt. Lass sie auf None, um nur die Begegnungen zu zählen.",
+ "<b>Seen this run:</b>": "<b>In diesem Lauf gesehen:</b>"
+}

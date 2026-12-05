@@ -1,0 +1,5 @@
+{
+    "Clean up a full bag (throws away what is above the numbers below)": "Ranger un sac plein (jette ce qui dépasse les nombres ci-dessous)",
+    "<b>What a clean-up keeps:</b> how many of each potion, revive, ball and berry stay in the bag; the rest is thrown away. 0: none, 9999: all of them. (When the bot on the Raspberry Pi plays, it keeps what its own web interface says.)": "<b>Ce que le rangement garde :</b> combien de chaque potion, rappel, ball et baie restent dans le sac ; le reste est jeté. 0 : aucun, 9999 : tous. (Quand le bot sur le Raspberry Pi joue, il garde ce que dit sa propre interface web.)",
+    "Team GO Rocket at a PokéStop: go there first, before catching, and battle it with the recommended party (the Shadow Pokémon is caught afterwards)": "Team GO Rocket à un PokéStop : y aller d'abord, avant de capturer, et la combattre avec l'équipe recommandée (le Pokémon Obscur est capturé ensuite)"
+}

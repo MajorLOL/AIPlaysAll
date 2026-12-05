@@ -73,6 +73,7 @@
 #include "AIPlaysAll_PokemonGoEvents.h"
 #include "AIPlaysAll_PokemonGoThrowPlay.h"
 #include "AIPlaysAll_PokemonGoVision.h"
+#include "AIPlaysAll_RunHealth.h"
 
 namespace PokemonAutomation{
 
@@ -380,6 +381,11 @@ QString MobileVideo::read_stream(){
                     m_time = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
                 }
                 m_changed.notify_all();
+                //  The phone's pictures a second of the run health (only a
+                //  stream that unpacks them: the one for OBS passes the same on).
+                if (m_pictures){
+                    run_health_phone_frame();
+                }
             }
         }
     }
@@ -924,6 +930,17 @@ bool MobileAgent::ping(QString* error) const{
     return QJsonDocument::fromJson(reply.body).object().value("ok").toBool();
 }
 
+namespace{
+std::mutex& last_seen_lock(){
+    static std::mutex lock;
+    return lock;
+}
+MobileSeen& last_seen(){
+    static MobileSeen seen;
+    return seen;
+}
+}
+
 bool MobileAgent::info(MobileInfo& result, QString* error) const{
     Reply reply;
     if (!request("GET", "/v1/info", QByteArray(), reply, error)){
@@ -939,15 +956,34 @@ bool MobileAgent::info(MobileInfo& result, QString* error) const{
     for (const QJsonValue& value : object.value("features").toArray()){
         result.features << value.toString();
     }
+    result.video_source = object.value("video_source").toString();
+    {
+        std::lock_guard<std::mutex> guard(last_seen_lock());
+        MobileSeen& seen = last_seen();
+        seen.info = result;
+        seen.where = m_host + ":" + QString::number(m_port);
+        seen.msec = QDateTime::currentMSecsSinceEpoch();
+    }
+    return true;
+}
+
+bool last_mobile_info(MobileSeen& seen){
+    std::lock_guard<std::mutex> guard(last_seen_lock());
+    if (last_seen().msec == 0){
+        return false;
+    }
+    seen = last_seen();
     return true;
 }
 
 bool MobileAgent::screen(QImage& picture, QString* error) const{
     Reply reply;
-    if (!request("GET", "/v1/screen", QByteArray(), reply, error)){
+    //  A JPEG from agent 0.5.3 on (the phone makes no PNG and a quarter of the bytes go over the network);
+    //  an older agent leaves out the question and gives the PNG.
+    if (!request("GET", "/v1/screen?format=jpeg", QByteArray(), reply, error)){
         return false;
     }
-    picture = QImage::fromData(reply.body, "PNG");
+    picture = QImage::fromData(reply.body, reply.body.startsWith("\xff\xd8") ? "JPG" : "PNG");
     if (picture.isNull()){
         if (error != nullptr){
             *error = "the picture of the phone could not be read";
@@ -2942,6 +2978,9 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
             check(QFile::exists(options.folder + "/pictures/g_battle_test.png"), "a picture to look at afterwards is kept");
         }
         {
+            //  the data of the battles is in the program itself (build 0.3.0.6 had none: every team was "not in the data")
+            QString data_error;
+            check(PokemonGo::Battle::load_data(PokemonGo::Battle::BUILT_IN_DATA, data_error), "the data of the battles is in the program: " + data_error);
             //  the team: the preset where the folder has no file, the team of the file where it has one, an error where it has a file that cannot be used
             QFile::remove(options.folder + "/battle_team.json");
             check(host.load_team().size() == 3, "the team is the preset where the folder of the bot has no file");

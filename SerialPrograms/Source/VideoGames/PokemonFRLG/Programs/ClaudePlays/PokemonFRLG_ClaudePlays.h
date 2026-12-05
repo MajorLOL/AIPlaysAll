@@ -22,7 +22,6 @@
 #include "Common/Cpp/Options/TextEditOption.h"
 #include "CommonFramework/Language.h"
 #include "CommonFramework/Notifications/EventNotificationsTable.h"
-#include "CommonTools/Options/LanguageOCROption.h"
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
 #include "NintendoSwitch/Options/NintendoSwitch_GoHomeWhenDoneOption.h"
 #include "AIPlaysAll/Assistant/Assistant_Play.h"
@@ -106,6 +105,18 @@ public:
 
     using Model = AIPlaysAll::ClaudePlays::Model;
 
+    //  The game's language: found on the screen, or one of its six. The
+    //  slugs are the languages' codes (as the earlier choice saved them).
+    enum class GameLanguage{
+        AUTOMATIC,
+        ENGLISH,
+        SPANISH,
+        FRENCH,
+        GERMAN,
+        ITALIAN,
+        JAPANESE,
+    };
+
     //  How large the pictures are that go to Claude.
     enum class Picture{
         SMALL,
@@ -119,7 +130,7 @@ private:
     AIPlaysAll::ClaudePlays::WhoPlays WHO;
     //  The game's language: the program reads the screen in it for the
     //  rules, and Claude is told.
-    OCR::LanguageOCROption GAME_LANGUAGE;
+    EnumDropdownOption<GameLanguage> GAME_LANGUAGE;
     TextEditOption GOAL;
     EnumDropdownOption<Model> MODEL;
     SimpleIntegerOption<uint32_t> MAX_ACTIONS;

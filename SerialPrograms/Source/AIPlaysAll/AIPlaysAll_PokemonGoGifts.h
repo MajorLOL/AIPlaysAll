@@ -62,6 +62,9 @@ inline constexpr Point AVATAR{150, 1990};               //  the avatar of the tr
 inline constexpr Point FRIENDS_TAB{884, 230};           //  the FRIENDS tab at the top of the profile
 inline constexpr Point SEND_BTN{860, 1812};             //  SEND, right below ADD STICKER
 inline constexpr Point OPEN_BTN{860, 1815};             //  OPEN on the screen of a gift that was received
+inline constexpr int FRIEND_LAST_Y = 1750;              //  a name lower than this lies next to the floating buttons (X, A-Z): the row is tapped ...
+inline constexpr int FRIEND_AVATAR_X = 220;             //  ... on its avatar at the left instead (far from them)
+inline constexpr int FRIEND_AVATAR_DY = 40;
 inline constexpr Point CENTER{884, 1104};               //  S.CENTER: the middle of the screen
 inline constexpr Point GIFT_SPOTS[3] = {{340, 900}, {370, 640}, {340, 1150}};     //  the first gift of 'Which Gift do you want to send?': postcard, bow, place name
 inline constexpr int GIFT_PRESS_MS = 200;               //  the touch on a gift lasts this long
@@ -149,6 +152,8 @@ void save_gift_state(Host& host, const State& state);
 
 //  BACK up to three times until the friend list is on the screen again.
 bool back_to_list(Host& host);
+//  profile_name_ok(): the profile that opened is that of the friend that was tapped (or nothing was read at its top left).
+bool profile_name_ok(Host& host, const cv::Mat& img, const QString& name);
 //  Tap a friend, open the gift that waits (when wanted), send a gift (when wanted), write the memory and go back to the list.
 void visit_friend(Host& host, const Friend& f, bool want_open, bool want_send, State& state);
 //  The whole round: map, avatar, FRIENDS, the list from top to bottom, and back to the map.

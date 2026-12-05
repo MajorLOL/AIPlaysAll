@@ -69,6 +69,12 @@ std::string rule_compact(const std::string& text);
 //  The rules have the words of the game in "language".
 bool rule_language_known(Language language);
 
+//  The game's language from the text of its start menu: "latin" read as
+//  English, "japanese" read as Japanese (either may be empty). "needed":
+//  how many of the menu's words of one language must be there (more on a
+//  screen that may not be the menu). None: not known.
+Language language_from_start_menu(const std::string& latin, const std::string& japanese, int needed);
+
 //  What the rules forbid of a press of "press" while the game screen shows
 //  "screen" (what the OCR read, any case). Empty: the press may be made.
 //  "allow_save": the user lets Claude save. "language": the game's; its

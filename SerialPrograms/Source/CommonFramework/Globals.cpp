@@ -49,14 +49,21 @@ const std::string PROGRAM_VERSION = IS_BETA_VERSION
     ? PROGRAM_VERSION_BASE + "-beta"
     : PROGRAM_VERSION_BASE;
 #else
-const std::string PROGRAM_VERSION = PROGRAM_VERSION_BASE + "-user";
+//  AIPlaysAll: without Pokemon Automation's "-user" (their mark for a build
+//  that is not theirs): the version only names the upstream version this
+//  fork is built on ("Build 0.3.0.1, on Pokemon Automation v0.72.1").
+//  AIPlaysAll's own version is its build (VERSION.txt, MILESTONES.md).
+const std::string PROGRAM_VERSION = PROGRAM_VERSION_BASE;
 #endif
 
 
 
 //  AIPlaysAll is a fork of Pokemon Automation's SerialPrograms. The version
 //  numbers above stay those of Pokemon Automation: they say which of its
-//  versions this fork is built on. The fork's own number is its build.
+//  versions this fork is built on. The fork's own number is its build:
+//  "<version>.0.N", the version from the file VERSION.txt at the top of the
+//  repository (raised by hand at each milestone of MILESTONES.md), N the
+//  count of builds of that version.
 
 //  The number of the build, written by the workflow that makes the builds
 //  (.github/workflows/aiplaysall-windows.yml). "local" for a build made
@@ -101,19 +108,20 @@ const std::string GITHUB_LINK_URL = "https://pokemonautomation.github.io";
 
 
 
+//  AIPlaysAll: all four point to AIPlaysAll's own Discord server.
 //  URL to display. (the vanity link)
 //  We don't actually use this URL for linking since the vanity link will go
 //  away if we lose too many nitro boosts.
-const std::string DISCORD_LINK_TEXT = "discord.gg/PokemonAutomation";
+const std::string DISCORD_LINK_TEXT = "discord.gg/Nph2NBR4cr";
 
 //  URL to use inside the program.
-const std::string DISCORD_LINK_URL_PROGRAM = "https://discord.gg/BSjDp27";
+const std::string DISCORD_LINK_URL_PROGRAM = "https://discord.gg/Nph2NBR4cr";
 
 //  URL to use in the Discord notifications/embeds.
-const std::string DISCORD_LINK_URL_EMBED = "https://discord.gg/xMJcveK";
+const std::string DISCORD_LINK_URL_EMBED = "https://discord.gg/Nph2NBR4cr";
 
 //  URL to use in the DiscordSocialSDK integration.
-const std::string DISCORD_LINK_URL_SDK = "https://discord.gg/gn9YEyjjAV";
+const std::string DISCORD_LINK_URL_SDK = "https://discord.gg/Nph2NBR4cr";
 
 
 

@@ -2,7 +2,7 @@
 
 Source code for the "Computer Control" programs.
 
-[<img src="https://canary.discordapp.com/api/guilds/695809740428673034/widget.png?style=banner2">](https://discord.gg/cQ4gWxN)
+[Join the AIPlaysAll Discord server](https://discord.gg/Nph2NBR4cr)
 
 ## How to Build
 

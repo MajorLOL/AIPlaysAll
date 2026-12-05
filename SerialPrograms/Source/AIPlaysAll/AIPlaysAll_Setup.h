@@ -234,6 +234,9 @@ struct SetupRequest{
     //  program in it), made as children of "parent". Null when it cannot be
     //  made. Empty: the panel with the options is not offered.
     std::function<std::unique_ptr<SetupProgramOptions>(QWidget* parent, int game, const QString& program)> make_options;
+    //  The same options as text for the report that "Copy for Claude" makes:
+    //  the program's id, then one "NAME: value" a line. Empty: not known.
+    std::function<QString(int game, const QString& program)> options_text;
 
     //  Which program this is ("AIPlaysAll 1.2.3, build 76"), for the report
     //  that "Copy for Claude" makes.

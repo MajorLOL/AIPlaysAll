@@ -22,16 +22,23 @@ name: Mobile Python tests
 # outside it. (The likely cause is NumPy working in place on a name that that
 # Python does not count as held; this was not looked into further.) The
 # Raspberry Pi runs 3.11 to 3.13.
+#
+# It also runs when the Auto play program or its guide changes: tools/autoplay_guide.py
+# --check (tests/test_autoplay_guide.py) holds docs/GO-AUTOPLAY*.md to the C++ port and gamebot.py.
 
 on:
   push:
     branches: [main]
     paths:
       - 'Mobile/**'
+      - 'SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGo*'
+      - 'docs/GO-AUTOPLAY*'
       - '.github/workflows/mobile-python.yml'
   pull_request:
     paths:
       - 'Mobile/**'
+      - 'SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGo*'
+      - 'docs/GO-AUTOPLAY*'
       - '.github/workflows/mobile-python.yml'
   workflow_dispatch:
 

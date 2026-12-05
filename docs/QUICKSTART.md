@@ -20,7 +20,7 @@ The first start leads you through it. Have the console, the board and the captur
 3. **Board** (the microcontroller that acts as the controller: Pico W, Pico 2 W, ESP32 or ESP32-S3). Pick it, follow the steps, and let the setup install the drivers and flash the firmware. Pick the board's serial port. On a Switch whose board already works, the setup says "Everything is already set up" and skips this.
 4. **Game.** Its programs open right away.
 
-The capture card is chosen on the page with the programs: pick it in the video list next to the picture. Use 1080p at 60 fps (better than 4K at 30).
+The capture card is chosen on the page with the programs: pick it in the video list next to the picture. Use 1080p at 60 fps (better than 4K at 30). A card that can give 120 fps (Elgato HD60 X) is kept to 60 by default (Settings, Video Pipeline, *At most 60 fps from the capture card*): no console sends more, and 120 is twice the work for the computer.
 
 To check everything at once: **About**, then **Run the self-test**. It checks the capture card, the board, the timing, the resources and more, without pressing anything.
 
@@ -40,12 +40,13 @@ The story is cut into **segments** (C0_01, C0_02, ...) of **steps**. After each 
 
 When something goes wrong, please send us:
 
-1. **The debug report.** On the page with the programs, under the log: **Copy for Claude** (or **Save .txt**). It holds the build, your system, the program, its options and the log. Names in paths, keys and passwords are taken out.
-2. **The pictures of the error.** In the AIPlaysAll folder: `ErrorDumps` (for example `PlayerDoesNotMove_*.png`) and `ErrorReportsLocal`. Nothing is sent by itself.
-3. **What you saw.** The console, the board, the capture card, the game, and what happened on the screen. A phone video of the TV helps a lot.
-4. **The self-test**, if the problem is with the picture, the board or the sound: **About**, **Run the self-test**, then **Copy the report**.
+1. **The test log zip.** After a program stops with an error, Explorer shows a zip in the folder `Debug`: it holds the debug report, the pictures of the error, the end of the log and the last save. Send that zip, and items 2 and 3 are already in it. **Save .zip** under the output log makes one by hand.
+2. **The debug report.** On the page with the programs, under the log: **Copy for Claude** (or **Save .txt**). It holds the build, your system, the program, its options and the log. Names in paths, keys and passwords are taken out.
+3. **The pictures of the error.** In the AIPlaysAll folder: `ErrorDumps` (for example `PlayerDoesNotMove_*.png`) and `ErrorReportsLocal`. Nothing is sent by itself.
+4. **What you saw.** The console, the board, the capture card, the game, and what happened on the screen. A phone video of the TV helps a lot.
+5. **The self-test**, if the problem is with the picture, the board or the sound: **About**, **Run the self-test**, then **Copy the report**.
 
-Open a [bug report on GitHub](https://github.com/MajorLOL/AIPlaysAll/issues/new?template=bug_report.yml): its form asks for each of these, and you can drag the files and pictures into it. Or send them to the person who gave you the build.
+Open a [bug report on GitHub](https://github.com/MajorLOL/AIPlaysAll/issues/new?template=bug_report.yml): its form asks for each of these, and you can drag the files and pictures into it. Or post them in #bug-reports on the [AIPlaysAll Discord](https://discord.gg/Nph2NBR4cr), or send them to the person who gave you the build.
 
 ## More
 

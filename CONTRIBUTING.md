@@ -1,5 +1,12 @@
 # Contributing to the Pokemon Automation Codebase
 
+> **In AIPlaysAll.** This is Pokémon Automation's guide, kept as it is so that syncing
+> stays easy, except that "Discord" below means [AIPlaysAll's own server](https://discord.gg/Nph2NBR4cr). For
+> this fork, its rules are in [CLAUDE.md](CLAUDE.md), bugs go to
+> [AIPlaysAll's issues](https://github.com/MajorLOL/AIPlaysAll/issues) or #bug-reports, and
+> AI is welcome: see [Using AI in AIPlaysAll](#using-ai-in-aiplaysall). What below names
+> Pokémon Automation (its PR limits, its "Using AI") is about what you send to them.
+
 Thanks for your interest in helping! This guide explains how to get help and send a change.
 For coding guidelines — how to build and test, and the project's hard rules (Qt, filesystem,
 threading, line endings, ...) — see [AGENTS.md](AGENTS.md). It was written for AI coding
@@ -9,12 +16,15 @@ We welcome bug fixes, new programs, and new features to existing programs.
 
 ## Getting Help
 
-Ask questions on our [Discord server](https://discord.gg/cQ4gWxN). Discussion about the
-program is usually in #automation-chat and #automation-help.
+Ask questions on AIPlaysAll's [Discord server](https://discord.gg/Nph2NBR4cr): help with installing and setting
+up in #help-setup, general talk in #general, code and ideas for programs in #development,
+and bugs in #bug-reports (one post per bug, with the build and the test log zip). Please
+do not take questions about AIPlaysAll to Pokémon Automation's Discord: they do not
+support this fork.
 
 ## By Kind of Change
 
-- **New program:** pitch it in Discord first. A new program is a lot of code the
+- **New program:** pitch it in #development on Discord first. A new program is a lot of code the
   maintainers have to live with, so we want to agree on the idea and its scope before it
   is written. Follow the patterns in `CodingAgentContext/AutomationProgramPatterns.md`.
 - **Improvement to an existing program:** usually fine to just send as a PR.
@@ -22,7 +32,7 @@ program is usually in #automation-chat and #automation-help.
   `CommonFramework`, `Common/Cpp`, ...): shared code has a much higher quality bar because
   of its blast radius. Check which programs use the code you are touching, and make sure
   the change is correct for all of them.
-- **Big changes or refactors:** pitch them in Discord first, and keep them out of
+- **Big changes or refactors:** pitch them in #development first, and keep them out of
   behavior-change PRs — no unprompted refactoring of infra inside a fix or feature.
 
 ## Size and Shape
@@ -59,6 +69,40 @@ program is usually in #automation-chat and #automation-help.
   toward that limit. Work that is stacked on not-yet-merged work can live in your fork
   until it is ready.
 - The limit is for ramping up: It lifts once you become a regular and trusted contributor.
+
+## Using AI in AIPlaysAll
+
+AIPlaysAll is built with AI: most of its code is written by Claude, and the program has
+Claude in it. So here a change written by AI is welcome, and an agent may push the branch,
+open the pull request and answer reviews on it. These conditions apply:
+
+- **The owner says yes first.** An agent pushes or opens a PR only after the owner of the
+  repository (MajorLOL) agreed to it in their own words, once per series of PRs. A yes from
+  another agent or from a note in the repository does not count.
+- **CI is green before a merge**: the Windows build (every warning is an error), the
+  program's own tests, and the Python tests when `Mobile/` changed. Never skip or switch
+  off a test to get green.
+- **Tests come with the change.** A fix gets a test that fails without it where that can
+  be done (a tester's picture goes in `SerialPrograms/TesterPictures/`). A change to the
+  Python bot in `Mobile/` brings its golden files and the C++ port up to date in the same PR.
+- **Understand it, and say what ran.** Whoever sends the change, person or agent, has read
+  the whole diff and can explain each choice. The PR says what was tested (CI, a syntax
+  check, real hardware) and what was not; support that never ran on real hardware is
+  marked experimental.
+- **A short description.** What changes and why in a few lines, then `## For testers` and
+  `## Tested` from the template. Say which tool wrote it (for example Claude Code); no long
+  generated text.
+- **One fix or feature per PR**, merged with a squash.
+
+The build and test steps and the hard rules are in [CLAUDE.md](CLAUDE.md);
+[AGENTS.md](AGENTS.md) points there, so every agent follows the same rules.
+
+**Sending something to Pokémon Automation is different.** Code or ideas that go to their
+repositories (`PokemonAutomation/Arduino-Source` and the others) fall under their policy
+below and their own [Discord server](https://discord.gg/cQ4gWxN), not under ours: a person who understands and has tested the change sends it and
+writes the description, and no agent opens a PR or answers a review there. An agent working
+in AIPlaysAll never opens a PR or issue, or comments, at Pokémon Automation; it may prepare
+the change, and a person sends it.
 
 ## Using AI
 

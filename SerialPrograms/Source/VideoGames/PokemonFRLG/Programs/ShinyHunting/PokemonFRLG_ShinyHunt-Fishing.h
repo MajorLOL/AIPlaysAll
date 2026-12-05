@@ -10,6 +10,7 @@
 #include "CommonFramework/ProgramStats/StatsTracking.h"
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
 #include "NintendoSwitch/Options/NintendoSwitch_GoHomeWhenDoneOption.h"
+#include "PokemonFRLG_SpeciesTally.h"
 
 namespace PokemonAutomation {
 namespace NintendoSwitch {
@@ -40,6 +41,7 @@ public:
         ) override {}
 
 private:
+    SpeciesTallyOption SPECIES_TALLY;
     GoHomeWhenDoneOption GO_HOME_WHEN_DONE;
 
     EventNotificationOption NOTIFICATION_STATUS_UPDATE;

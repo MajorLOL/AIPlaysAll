@@ -22,6 +22,16 @@
  *  own, as before. Starting the program with no option, or with --host, makes
  *  this the main window.
  *
+ *  An installation that is started on its own, with only
+ *
+ *      AIPlaysAll.exe --installation <id>
+ *
+ *  (how an update starts the program again, and what the overview of a window of
+ *  its own did) makes no window: it asks the main window to open it ("open <id>"
+ *  on its connection), or starts the main window with --open-installation <id>,
+ *  and ends. In build 0.2.0.167 an update in installation 2 started it again as
+ *  a window of its own, next to a second window for the installations.
+ *
  *  The workflow runs
  *
  *      AIPlaysAll.exe --host-test <folder>
@@ -37,6 +47,7 @@
 #define PokemonAutomation_AIPlaysAll_Host_H
 
 #include <QString>
+#include <QStringList>
 
 class QApplication;
 
@@ -47,6 +58,7 @@ namespace AIPlaysAll{
 extern const char* const HOST_OPTION;           //  --host
 extern const char* const STANDALONE_OPTION;     //  --standalone
 extern const char* const HOST_TEST_OPTION;      //  --host-test <folder>
+extern const char* const OPEN_INSTALLATION_OPTION;  //  --open-installation <id>
 
 //  Reads what the program was started with (first thing in main()). Without an
 //  option at all, on Windows, this process is the main window.
@@ -57,6 +69,17 @@ bool is_host();
 
 //  The main window, until it is closed. 0 when it ends well.
 int run_host(QApplication& application);
+
+//  The command line of the main window that opens installation "id" first (on
+//  Windows; elsewhere the installation's own command line).
+QStringList host_arguments(const QString& id);
+//  The installation that a start with this command line (without the program)
+//  should give to the main window: its id when the command line is only
+//  "--installation <id>", on Windows; empty when the process goes on itself.
+QString installation_for_host(const QStringList& arguments);
+//  Gives this installation to the main window when it was started on its own
+//  (see above). True: it was given, this process ends without a window.
+bool hand_installation_to_host(int argc, char* argv[]);
 
 //  The test (see above).
 int run_host_test(QApplication& application, const QString& folder);

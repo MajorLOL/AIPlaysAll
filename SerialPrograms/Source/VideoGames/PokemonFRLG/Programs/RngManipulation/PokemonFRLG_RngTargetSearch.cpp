@@ -412,6 +412,82 @@ void rank_rng_targets(std::vector<RngTarget>& targets){
 }
 
 
+std::vector<SidCandidate> parse_sid_candidates(const std::string& text, std::string& error){
+    error.clear();
+    std::vector<SidCandidate> candidates;
+    auto fail = [&](const std::string& why){
+        error = why;
+        candidates.clear();
+        return candidates;
+    };
+
+    size_t line_start = 0;
+    while (line_start <= text.size()){
+        size_t line_end = text.find('\n', line_start);
+        if (line_end == std::string::npos){
+            line_end = text.size();
+        }
+        std::string line = text.substr(line_start, line_end - line_start);
+        line_start = line_end + 1;
+
+        //  SID Helper: "12345 Advances: 6789". The SID is after the colon.
+        size_t colon = line.rfind(':');
+        if (colon != std::string::npos){
+            line = line.substr(colon + 1);
+        }
+
+        size_t c = 0;
+        while (c < line.size()){
+            char ch = line[c];
+            if (ch == ' ' || ch == '\t' || ch == '\r' || ch == ',' || ch == ';'){
+                c++;
+                continue;
+            }
+            size_t start = c;
+            while (c < line.size() && line[c] >= '0' && line[c] <= '9'){
+                c++;
+            }
+            if (c == start){
+                return fail("\"" + line.substr(start) + "\" is not a SID: give numbers from 0 to 65535.");
+            }
+            std::string number = line.substr(start, c - start);
+            if (number.size() > 5 || std::stoul(number) > 0xffff){
+                return fail(number + " is not a SID: a SID is a number from 0 to 65535.");
+            }
+            uint16_t sid = uint16_t(std::stoul(number));
+            bool seen = std::any_of(candidates.begin(), candidates.end(), [&](const SidCandidate& item){
+                return item.sid == sid;
+            });
+            if (!seen){
+                candidates.push_back({sid, 1});
+            }
+        }
+    }
+
+    if (candidates.empty()){
+        return fail("No SID given.");
+    }
+    return candidates;
+}
+
+
+std::vector<SidCandidate> drop_wrong_candidates(
+    const std::vector<SidCandidate>& candidates,
+    const RngTarget& target
+){
+    std::vector<SidCandidate> remaining;
+    for (size_t c = 0; c < candidates.size(); c++){
+        bool shiny = std::any_of(target.shiny_for.begin(), target.shiny_for.end(), [&](const ShinyCandidate& item){
+            return item.candidate == c;
+        });
+        if (!shiny){
+            remaining.push_back(candidates[c]);
+        }
+    }
+    return remaining;
+}
+
+
 
 }
 }

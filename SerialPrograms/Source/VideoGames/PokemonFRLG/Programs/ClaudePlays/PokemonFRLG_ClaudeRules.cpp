@@ -266,6 +266,64 @@ const LocalWords* local_words(Language language){
 }
 
 
+namespace{
+
+//  The words of the start menu (POKeDEX POKeMON BAG <name> SAVE OPTION
+//  EXIT) that differ between the languages: the bag, saving, leaving. The
+//  German from Ruby and Sapphire's texts (BEUTEL SICHERN BEENDEN).
+struct MenuWords{
+    Language language;
+    const char* words[4];
+};
+const MenuWords MENU_WORDS[] = {
+    {Language::English, {" bag ", " save ", " exit ", nullptr}},
+    {Language::Spanish, {" mochila ", " guardar ", " salir ", nullptr}},
+    {Language::French,  {" sac ", " sauver ", " retour ", nullptr}},
+    {Language::German,  {" beutel ", " sichern ", " beenden ", nullptr}},
+    {Language::Italian, {" zaino ", " salva ", " esci ", nullptr}},
+};
+//  Japanese: BAGGU, REPOOTO, TOJIRU.
+const char* const JAPANESE_MENU_WORDS[] = {
+    "\xE3\x83\x90\xE3\x83\x83\xE3\x82\xB0",
+    "\xE3\x83\xAC\xE3\x83\x9D\xE3\x83\xBC\xE3\x83\x88",
+    "\xE3\x81\xA8\xE3\x81\x98\xE3\x82\x8B",
+    nullptr,
+};
+
+int count_in(const std::string& text, const char* const* list){
+    int count = 0;
+    for (; *list != nullptr; list++){
+        count += text.find(*list) != std::string::npos ? 1 : 0;
+    }
+    return count;
+}
+
+}
+
+Language language_from_start_menu(const std::string& latin, const std::string& japanese, int needed){
+    const std::string words = rule_words(latin);
+    Language best = Language::None;
+    int most = 0;
+    bool tie = false;
+    for (const MenuWords& menu : MENU_WORDS){
+        const int count = count_in(words, menu.words);
+        if (count > most){
+            best = menu.language;
+            most = count;
+            tie = false;
+        }else if (count == most && count > 0){
+            tie = true;
+        }
+    }
+    if (most >= needed && !tie){
+        return best;
+    }
+    if (count_in(rule_compact(japanese), JAPANESE_MENU_WORDS) >= needed){
+        return Language::Japanese;
+    }
+    return Language::None;
+}
+
 bool rule_language_known(Language language){
     return language == Language::English || local_words(language) != nullptr;
 }
@@ -413,6 +471,15 @@ std::string claude_rules_test_failures(){
     check(refused_in(Language::Japanese, "\xE3\x83\xAC\xE3\x83\x9D\xE3\x83\xBC\xE3\x83\x88\xE3\x82\x92 \xE3\x81\x8B\xE3\x81\x8D\xE3\x81\xBE\xE3\x81\x99\xE3\x81\x8B", RulePress::CONFIRM, none), "Japanese: saving");
     check(!refused_in(Language::Japanese, "\xE3\x83\xAC\xE3\x83\x9D\xE3\x83\xBC\xE3\x83\x88", RulePress::CONFIRM, none), "Japanese: the start menu's REPOOTO itself");
     check(rule_language_known(Language::Japanese) && !rule_language_known(Language::Korean), "the languages with words");
+    //  The game's language from its start menu (AI Plays, "Automatic").
+    check(language_from_start_menu("POK\xC3\xA9" "DEX POK\xC3\xA9MON BAG RED SAVE OPTION EXIT", "", 1) == Language::English, "the start menu: English");
+    check(language_from_start_menu("POK\xC3\xA9" "DEX POK\xC3\xA9MON MOCHILA ROJO GUARDAR OPCIONES SALIR", "", 1) == Language::Spanish, "the start menu: Spanish");
+    check(language_from_start_menu("POK\xC3\xA9" "DEX POK\xC3\xA9MON SAC ROUGE SAUVER OPTIONS RETOUR", "", 1) == Language::French, "the start menu: French");
+    check(language_from_start_menu("POK\xC3\xA9" "DEX POK\xC3\xA9MON BEUTEL ROT SICHERN OPTION. BEENDEN", "", 1) == Language::German, "the start menu: German");
+    check(language_from_start_menu("POK\xC3\xA9" "DEX POK\xC3\xA9MON ZAINO ROSSO SALVA OPZIONI ESCI", "", 1) == Language::Italian, "the start menu: Italian");
+    check(language_from_start_menu("", "\xE3\x83\x90\xE3\x83\x83\xE3\x82\xB0 \xE3\x83\xAC\xE3\x83\x9D\xE3\x83\xBC\xE3\x83\x88", 1) == Language::Japanese, "the start menu: Japanese");
+    check(language_from_start_menu("Hi! I like shorts!", "", 1) == Language::None, "no start menu: not known");
+    check(language_from_start_menu("Put it in the BAG", "", 2) == Language::None, "one word is not enough on any screen");
     check(rule_instructions(all).find("release a Pokemon") != std::string::npos, "the instructions: release");
     check(rule_instructions(none).find("release a Pokemon") == std::string::npos, "the instructions: release off");
     check(rule_instructions(none).find("HOME") != std::string::npos, "the instructions: HOME always");

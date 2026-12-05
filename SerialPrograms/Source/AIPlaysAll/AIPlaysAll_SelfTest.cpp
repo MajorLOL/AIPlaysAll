@@ -2821,7 +2821,9 @@ int check_updates(Logger& logger){
     check(build_of_tag("v1.2.3") == 0, "a release that is not a build");
     check(
         V(9) < V(10) && V(9999) < version_number("0.1.1.0") && version_number("0.1.99.9999") < version_number("0.2.0.0") &&
-        version_number("0.9.9.9") < version_number("1.0.0.0") && version_number("9.99.99.9999") > 0,
+        version_number("0.9.9.9") < version_number("1.0.0.0") && version_number("9.99.99.9999") > 0 &&
+        //  A new version of MILESTONES.md starts its builds again at 1: still after the last of the one before.
+        version_number("0.2.0.173") < version_number("0.3.0.1") && version_number("0.9.0.9999") < version_number("1.0.0.1"),
         "versions are in their order, 9 before 10"
     );
     check(
@@ -4387,6 +4389,8 @@ int check_poison_flash(Logger& logger){
         bool plain = false;
         int band = 0;           //  see make_map(); it looks different once the player stands
         bool settle = false;    //  as a run does: the input over, then looked at until the player stands
+        int late_every = 0;     //  every so many looks at the video, one comes late (a busy computer)
+        int late_ms = 0;        //  ... by this much
         uint32_t seed = 1;
     };
     struct Outcome{
@@ -4403,6 +4407,7 @@ int check_poison_flash(Logger& logger){
         Dice noise{walk.seed * 31 + 5};
         Dice jitter{walk.seed + 9};
         Tracker tracker(walk.dir_x, walk.dir_y, 16.0 / (16.0 / walk.speed) / 16.74 * 1.3);
+        tracker.plan(walk.tiles * 16);
         Screen screen;
         const int step_frames = 16 / walk.speed;
         const int walk_frames = walk.tiles * step_frames;
@@ -4431,6 +4436,9 @@ int check_poison_flash(Logger& logger){
             }
             //  (The tracker looks every 45 ms or so, not at every frame.)
             next_look = time_ms + 40 + jitter.below(11);
+            if (walk.late_every > 0 && looks % walk.late_every == 0){
+                next_look += walk.late_ms;
+            }
             const int pixels = std::min(frame, stop_frame) * walk.speed;
             int mosaic = 0;
             const int step = frame / step_frames;
@@ -4487,8 +4495,8 @@ int check_poison_flash(Logger& logger){
         }
         Outcome outcome;
         outcome.lost = tracker.lost();
-        //  (attempt_moves(): a tile from 10 px on when the screen changed.)
-        outcome.tiles = outcome.lost ? (tracker.pixels() + 6) / 16 : tracker.tiles();
+        //  (attempt_moves(): see Tracker::tiles_up_to_change().)
+        outcome.tiles = outcome.lost ? tracker.tiles_up_to_change() : tracker.tiles();
         outcome.followed = !tracker.lost() && tracker.reliable();
         outcome.believed = AutoStoryScroll::counts_run(tracker.lost(), tracker.reliable(), tracker.flashes());
         outcome.flashes = tracker.flashes();
@@ -4609,6 +4617,54 @@ int check_poison_flash(Logger& logger){
         stands_right == walks,
         "the input over and frames that do not tell where the map is: the player stands, the count stays"
     );
+    //  Running (two pixels a frame) on a computer that is busy: every
+    //  fifth look at the video comes 100 ms late. On ground that looks the
+    //  same a tile further on (Mt. Moon) the video alone cannot tell a tile
+    //  from the next then: the walk's own speed and the end of the run tell.
+    //  And a battle that starts after a late look is counted at its step.
+    //  (5 December 2026, Mt. Moon, a computer at 100% load: runs of seven
+    //  read as six, "278 px (17 tiles)" at a battle for 18, and the route
+    //  went on a tile off until a rock stood in the way.)
+    int late_runs = 0;
+    int late_runs_right = 0;
+    int late_battles_all = 0;
+    int late_battles_counted = 0;
+    for (uint32_t seed = 1; seed <= 2; seed++){
+        for (int way = 0; way < 4; way++){
+            for (int tiles = 4; tiles <= 10; tiles += 3){
+                for (int plain = 0; plain <= 1; plain++){
+                    Walk walk;
+                    walk.seed = seed * 11 + (uint32_t)tiles;
+                    walk.dir_x = WAYS[way][0];
+                    walk.dir_y = WAYS[way][1];
+                    walk.tiles = tiles;
+                    walk.speed = 2;
+                    walk.plain = plain == 1;
+                    walk.settle = true;
+                    walk.late_every = 5;
+                    walk.late_ms = 100;
+                    late_runs++;
+                    Outcome outcome = take(walk);
+                    if (!outcome.lost && outcome.tiles == tiles){
+                        late_runs_right++;
+                    }
+
+                    walk.settle = false;
+                    walk.battle_after = tiles - 1;
+                    walk.watched = 40;
+                    late_battles_all++;
+                    outcome = take(walk);
+                    if (outcome.lost && outcome.tiles == tiles - 1){
+                        late_battles_counted++;
+                    }
+                }
+            }
+        }
+    }
+    check(
+        late_runs_right == late_runs && late_battles_counted == late_battles_all,
+        "running with late looks at the video, also over plain ground: the runs and the battles on the way are counted right"
+    );
     {
         //  A fade is known by its contrast, the mosaic keeps it.
         const std::vector<uint8_t> map = make_map(3, false, 3, 0, 0);
@@ -4636,7 +4692,9 @@ int check_poison_flash(Logger& logger){
         std::to_string(battles_right + late_battles_right) + " counted at their step; of " +
         std::to_string(walks) + " runs ending where the picture does not tell, " + std::to_string(stands_right) +
         " seen to stand at their tile; the flash after the last step, plain ground; a walk that nothing stopped "
-        "goes by its timing when the map was lost on the way): " +
+        "goes by its timing when the map was lost on the way; running with late looks: " +
+        std::to_string(late_runs_right) + " of " + std::to_string(late_runs) + " runs and " +
+        std::to_string(late_battles_counted) + " of " + std::to_string(late_battles_all) + " battles counted right): " +
         std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
         wrong == 0 ? COLOR_BLUE : COLOR_RED
     );

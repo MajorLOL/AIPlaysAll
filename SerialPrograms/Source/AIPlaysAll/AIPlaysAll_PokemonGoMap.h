@@ -44,6 +44,8 @@ namespace Map{
 
 using Loop::Point;
 
+inline constexpr double BAG_CLEAN_EVERY = 1200;     //  s: the bag is cleaned up at most this often (gamebot.BAG_CLEAN_EVERY)
+
 
 //  ---- the readers of pixels (spin_stop.py and gamebot.py)
 
@@ -154,6 +156,7 @@ struct State{
     bool storage_full = false;
     bool bag_is_full = false;           //  bag_state['full']
     std::optional<double> bag_cleaned;  //  bag_state['cleaned']
+    std::optional<double> bag_start;    //  bag_state['start']: the bag was looked at at the start of the run (or of this app)
     double menu_check_last = 0.0;
     double gift_last = 0.0;
 };

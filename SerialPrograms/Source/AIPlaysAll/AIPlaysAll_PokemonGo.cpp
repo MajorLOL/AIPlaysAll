@@ -11,6 +11,8 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QImage>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QPainter>
 #include <QRegularExpression>
 #include <QString>
@@ -259,6 +261,12 @@ public:
             "options below and stops it when you press Stop. Use a spare account: automation is against "
             "Niantic's Terms of Service."
         )
+        , GUIDE_TEXT(
+            "<b>Guide:</b> what Auto play does, what each option means and what to do when it gets stuck: "
+            "<a href=\"https://github.com/MajorLOL/AIPlaysAll/blob/main/docs/GO-AUTOPLAY.md\">the Auto play guide</a>. "
+            "Every step of a run, with the log lines and the picture it saves in PokemonGo/pictures: "
+            "<a href=\"https://github.com/MajorLOL/AIPlaysAll/blob/main/docs/GO-AUTOPLAY-STEPS.md\">the steps</a>."
+        )
         , PART_CHOICE(
             "<b>Part:</b><br>Which part of the bot to run, from the screen the game is on now.",
             part_database(false),
@@ -333,7 +341,7 @@ public:
         , BUDDY("My buddy walks along on the map", LockMode::LOCK_WHILE_RUNNING, false)
         , SPIN_ON("Spin PokéStops", LockMode::LOCK_WHILE_RUNNING, true)
         , CATCH_ON("Catch wild Pokémon", LockMode::LOCK_WHILE_RUNNING, true)
-        , ROCKET_ON("Team GO Rocket at a PokéStop: battle it with the recommended party (the Shadow Pokémon is caught afterwards)", LockMode::LOCK_WHILE_RUNNING, false)
+        , ROCKET_ON("Team GO Rocket at a PokéStop: go there first, before catching, and battle it with the recommended party (the Shadow Pokémon is caught afterwards)", LockMode::LOCK_WHILE_RUNNING, false)
         , QUESTS_ON("GO Pass: claim the rewards when the quest button on the map turns gold", LockMode::LOCK_WHILE_RUNNING, false)
         , SPIN_ONLY_WHEN_FULL("Spin PokéStops when the Pokémon storage is full (catching pauses until there is room)", LockMode::LOCK_WHILE_RUNNING, false)
         , GIFTS_OPEN("Open gifts from friends", LockMode::LOCK_WHILE_RUNNING, true)
@@ -351,23 +359,48 @@ public:
             LockMode::LOCK_WHILE_RUNNING, true
         )
         , CLOSE_WHEN_FULL("Close the game when the Pokémon storage and the bag are both full", LockMode::LOCK_WHILE_RUNNING, true)
-        , BAG_CLEAN("Clean up a full bag (discards the Potions, Super and Hyper Potions; keeps 30 Max Potion, 30 Max Revive, 400 Poké Ball, 100 Great Ball and 30 of each berry)", LockMode::LOCK_WHILE_RUNNING, true)
+        , BAG_CLEAN("Clean up a full bag (throws away what is above the numbers below)", LockMode::LOCK_WHILE_RUNNING, true)
+        , KEEP_TEXT(
+            "<b>What a clean-up keeps:</b> how many of each potion, revive, ball and berry stay in the bag; the rest is thrown away. 0: none, 9999: all of them. "
+            "(When the bot on the Raspberry Pi plays, it keeps what its own web interface says.)"
+        )
+        , KEEP_POTION("<b>Potion:</b>", LockMode::LOCK_WHILE_RUNNING, 0, 0, 9999)
+        , KEEP_SUPER_POTION("<b>Super Potion:</b>", LockMode::LOCK_WHILE_RUNNING, 0, 0, 9999)
+        , KEEP_HYPER_POTION("<b>Hyper Potion:</b>", LockMode::LOCK_WHILE_RUNNING, 0, 0, 9999)
+        , KEEP_MAX_POTION("<b>Max Potion:</b>", LockMode::LOCK_WHILE_RUNNING, 30, 0, 9999)
+        , KEEP_REVIVE("<b>Revive:</b>", LockMode::LOCK_WHILE_RUNNING, 9999, 0, 9999)
+        , KEEP_MAX_REVIVE("<b>Max Revive:</b>", LockMode::LOCK_WHILE_RUNNING, 30, 0, 9999)
+        , KEEP_POKE("<b>Poké Ball:</b>", LockMode::LOCK_WHILE_RUNNING, 400, 0, 9999)
+        , KEEP_GREAT("<b>Great Ball:</b>", LockMode::LOCK_WHILE_RUNNING, 100, 0, 9999)
+        , KEEP_ULTRA("<b>Ultra Ball:</b>", LockMode::LOCK_WHILE_RUNNING, 9999, 0, 9999)
+        , KEEP_RAZZ("<b>Razz Berry:</b>", LockMode::LOCK_WHILE_RUNNING, 30, 0, 9999)
+        , KEEP_NANAB("<b>Nanab Berry:</b>", LockMode::LOCK_WHILE_RUNNING, 30, 0, 9999)
+        , KEEP_PINAP("<b>Pinap Berry:</b>", LockMode::LOCK_WHILE_RUNNING, 30, 0, 9999)
+        , KEEP_GOLDEN_RAZZ("<b>Golden Razz Berry:</b>", LockMode::LOCK_WHILE_RUNNING, 30, 0, 9999)
+        , KEEP_SILVER_PINAP("<b>Silver Pinap Berry:</b>", LockMode::LOCK_WHILE_RUNNING, 30, 0, 9999)
         , HEAT_PAUSE("Pause when the phone (43 °C) or the Pi (82 °C) gets too hot, until it has cooled down", LockMode::LOCK_WHILE_RUNNING, true)
         , LIVE_LOOK("Look with the live video of the phone (a picture in a tenth of a second instead of 1 to 3 s)", LockMode::LOCK_WHILE_RUNNING, true)
         , FAST_LOOK("Look around like a person", LockMode::LOCK_WHILE_RUNNING, true)
     {
         PA_ADD_OPTION(SETUP_TEXT);
+        if (preset.choose){
+            PA_ADD_OPTION(GUIDE_TEXT);     //  Auto play: its guide (docs/GO-AUTOPLAY.md) and its steps
+        }
         switch (preset.kind){
         case Kind::SERVICE:
             if (claude_can_play(preset)){
                 PA_ADD_OPTION(PLAYER);
             }
             if (preset.choose){
+                //  The battles first (Dennis, 5 December 2026): they come first in the run as well.
+                PA_ADD_OPTION(BATTLE_AUTO);
+                PA_ADD_OPTION(BATTLE_LEAGUE);
+                PA_ADD_OPTION(BATTLE_COUNT);
+                PA_ADD_OPTION(BATTLE_APP);
+                PA_ADD_OPTION(BATTLE_GIVE_UP);
+                PA_ADD_OPTION(ROCKET_ON);
                 PA_ADD_OPTION(SPIN_ON);
                 PA_ADD_OPTION(CATCH_ON);
-            }
-            if (preset.choose){
-                PA_ADD_OPTION(ROCKET_ON);
                 PA_ADD_OPTION(QUESTS_ON);
             }
             if (preset.catching){
@@ -389,15 +422,27 @@ public:
                 PA_ADD_OPTION(DAILY_MAX_MIN);
                 PA_ADD_OPTION(DAILY_NOW);
                 PA_ADD_OPTION(EVENTS_ON);
-                PA_ADD_OPTION(BATTLE_AUTO);
-                PA_ADD_OPTION(BATTLE_LEAGUE);
-                PA_ADD_OPTION(BATTLE_COUNT);
-                PA_ADD_OPTION(BATTLE_APP);
-                PA_ADD_OPTION(BATTLE_GIVE_UP);
                 PA_ADD_OPTION(TEAMS_WEEKLY);
             }
             PA_ADD_OPTION(CLOSE_WHEN_FULL);
             PA_ADD_OPTION(BAG_CLEAN);
+            if (preset.choose){
+                PA_ADD_OPTION(KEEP_TEXT);
+                PA_ADD_OPTION(KEEP_POTION);
+                PA_ADD_OPTION(KEEP_SUPER_POTION);
+                PA_ADD_OPTION(KEEP_HYPER_POTION);
+                PA_ADD_OPTION(KEEP_MAX_POTION);
+                PA_ADD_OPTION(KEEP_REVIVE);
+                PA_ADD_OPTION(KEEP_MAX_REVIVE);
+                PA_ADD_OPTION(KEEP_POKE);
+                PA_ADD_OPTION(KEEP_GREAT);
+                PA_ADD_OPTION(KEEP_ULTRA);
+                PA_ADD_OPTION(KEEP_RAZZ);
+                PA_ADD_OPTION(KEEP_NANAB);
+                PA_ADD_OPTION(KEEP_PINAP);
+                PA_ADD_OPTION(KEEP_GOLDEN_RAZZ);
+                PA_ADD_OPTION(KEEP_SILVER_PINAP);
+            }
             PA_ADD_OPTION(HEAT_PAUSE);
             PA_ADD_OPTION(LIVE_LOOK);
             PA_ADD_OPTION(FAST_LOOK);
@@ -613,6 +658,25 @@ private:
     //  The daily run: Auto play with "Every Pokémon GO app" (the apps one after the other, from the start time; it was the program Daily run).
     bool daily_on() const{
         return m_preset.kind == Kind::SERVICE && m_preset.choose && (bool)SCHEDULE_ON;
+    }
+    //  What the clean-up of the bag keeps of the potions, revives, balls and berries ('bag_keep' of the bot: name -> number; 9999 keeps all).
+    QString bag_keep() const{
+        QJsonObject keep;
+        keep[QString::fromUtf8("Potion")] = (int)KEEP_POTION.current_value();
+        keep[QString::fromUtf8("Super Potion")] = (int)KEEP_SUPER_POTION.current_value();
+        keep[QString::fromUtf8("Hyper Potion")] = (int)KEEP_HYPER_POTION.current_value();
+        keep[QString::fromUtf8("Max Potion")] = (int)KEEP_MAX_POTION.current_value();
+        keep[QString::fromUtf8("Revive")] = (int)KEEP_REVIVE.current_value();
+        keep[QString::fromUtf8("Max Revive")] = (int)KEEP_MAX_REVIVE.current_value();
+        keep[QString::fromUtf8("Poké Ball")] = (int)KEEP_POKE.current_value();
+        keep[QString::fromUtf8("Great Ball")] = (int)KEEP_GREAT.current_value();
+        keep[QString::fromUtf8("Ultra Ball")] = (int)KEEP_ULTRA.current_value();
+        keep[QString::fromUtf8("Razz Berry")] = (int)KEEP_RAZZ.current_value();
+        keep[QString::fromUtf8("Nanab Berry")] = (int)KEEP_NANAB.current_value();
+        keep[QString::fromUtf8("Pinap Berry")] = (int)KEEP_PINAP.current_value();
+        keep[QString::fromUtf8("Golden Razz Berry")] = (int)KEEP_GOLDEN_RAZZ.current_value();
+        keep[QString::fromUtf8("Silver Pinap Berry")] = (int)KEEP_SILVER_PINAP.current_value();
+        return QString::fromUtf8(QJsonDocument(keep).toJson(QJsonDocument::Compact));
     }
     //  GO Battle League battles at the start of the run of each day.
     bool battles_on() const{
@@ -915,6 +979,9 @@ private:
         if (!start.throw_target.isEmpty()){
             texts["throw_target"] = start.throw_target;
         }
+        if (m_preset.choose){
+            texts["bag_keep"] = bag_keep();             //  what a clean-up of the bag keeps of the balls and berries (bag_rules.py)
+        }
         if (daily_on()){
             //  The daily run: when it starts, how long it may take, whether it begins at once, and what the battles are.
             texts["daily_time"] = start.daily_time;
@@ -993,7 +1060,9 @@ private:
         }catch (const PokemonGo::Flow::Interrupted&){
             env.log("Stopped " + bot.counts().toStdString() + ".");
             scope.throw_if_cancelled();
-            throw;
+            //  The bot stopped itself (e.g. the storage and the bag are full and the game was closed): the log says why.
+            //  That is the end of the run, not an error.
+            return;
         }
     }
 
@@ -1141,6 +1210,7 @@ private:
 
     const Preset& m_preset;
     StaticTextOption SETUP_TEXT;
+    StaticTextOption GUIDE_TEXT;
     PhoneViewOption PHONE_VIEW;
     IntegerEnumDropdownOption PART_CHOICE;
     IntegerEnumDropdownOption TEAMS_CHOICE;
@@ -1169,6 +1239,21 @@ private:
     BooleanCheckBoxOption EVENTS_ON;
     BooleanCheckBoxOption CLOSE_WHEN_FULL;
     BooleanCheckBoxOption BAG_CLEAN;
+    StaticTextOption KEEP_TEXT;
+    SimpleIntegerOption<uint32_t> KEEP_POTION;
+    SimpleIntegerOption<uint32_t> KEEP_SUPER_POTION;
+    SimpleIntegerOption<uint32_t> KEEP_HYPER_POTION;
+    SimpleIntegerOption<uint32_t> KEEP_MAX_POTION;
+    SimpleIntegerOption<uint32_t> KEEP_REVIVE;
+    SimpleIntegerOption<uint32_t> KEEP_MAX_REVIVE;
+    SimpleIntegerOption<uint32_t> KEEP_POKE;
+    SimpleIntegerOption<uint32_t> KEEP_GREAT;
+    SimpleIntegerOption<uint32_t> KEEP_ULTRA;
+    SimpleIntegerOption<uint32_t> KEEP_RAZZ;
+    SimpleIntegerOption<uint32_t> KEEP_NANAB;
+    SimpleIntegerOption<uint32_t> KEEP_PINAP;
+    SimpleIntegerOption<uint32_t> KEEP_GOLDEN_RAZZ;
+    SimpleIntegerOption<uint32_t> KEEP_SILVER_PINAP;
     BooleanCheckBoxOption HEAT_PAUSE;
     BooleanCheckBoxOption LIVE_LOOK;
     BooleanCheckBoxOption FAST_LOOK;

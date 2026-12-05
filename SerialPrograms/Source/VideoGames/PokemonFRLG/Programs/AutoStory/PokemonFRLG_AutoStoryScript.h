@@ -76,6 +76,10 @@ struct StoryRun{
     //  or down onto them, 23 frames instead of 16): bit i = step i. See
     //  AutoStorySlowSteps.
     uint64_t slow = 0;
+    //  The run ends against a wall (the generator's Builder.wall_ends()): when
+    //  the player stands and cannot go on with the last move left, they are
+    //  at its end already, and the video counted one short.
+    bool wall_end = false;
 };
 
 struct StoryLeg{

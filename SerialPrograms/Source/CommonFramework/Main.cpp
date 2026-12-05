@@ -355,6 +355,13 @@ int run_program(int argc, char *argv[]){
             return AIPlaysAll::run_packages_test(application, argc, argv);
         }
     }
+    //  An installation that was started on its own ("--installation <id>" and
+    //  nothing more: how an update starts the program again) goes in the main
+    //  window instead of making a window of its own (AIPlaysAll_Host.h). In build
+    //  0.2.0.167 it was a second window, next to one of the installations.
+    if (AIPlaysAll::hand_installation_to_host(argc, argv)){
+        return 0;
+    }
     //  Else they are fetched in the background while the intro and the setup
     //  run; the program waits for them only where they are needed (below,
     //  before the main window). Not for the tests and not for the overview of
@@ -613,6 +620,10 @@ int run_program(int argc, char *argv[]){
         //  panel next to the list of programs.
         AIPlaysAll::set_options_maker([](QWidget* parent, int game, const QString& program){
             return make_setup_options(parent, game, program);
+        });
+        //  And as text, for the debug report of that page.
+        AIPlaysAll::set_options_texter([](int game, const QString& program){
+            return setup_options_text(game, program);
         });
         //  The test of the interface also checks that the games can be listed
         //  now, before the main window is made, as the setup needs.

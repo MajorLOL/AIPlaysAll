@@ -145,7 +145,7 @@ private:
     //  the window (so that the taskbar says it too), once a second.
     void update_busy_text();
     //  AIPlaysAll: the program that is open is started, as with its Start
-    //  button (it was double-clicked in the list). While it is still getting
+    //  button (Start, or a double-click, on the page with the programs). While it is still getting
     //  ready, tried again a little later ("tries": how often so far).
     void start_open_program(int tries);
     void set_sleep_label(const QString& text);

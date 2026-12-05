@@ -14,7 +14,7 @@ Live on Twitch, where the chat votes on what it does next: [twitch.tv/aiplaysall
 2. **Follow the setup** at the first start: language, console, board, game.
 3. **Read the [quick start for testers](docs/QUICKSTART.md)**: the setup, a first program and how to report a problem, on one page.
 
-The program updates itself and keeps your settings. Problems and questions: [issues](https://github.com/MajorLOL/AIPlaysAll/issues), not the Pokémon Automation team.
+The program updates itself and keeps your settings. Problems and questions: [issues](https://github.com/MajorLOL/AIPlaysAll/issues) or the [AIPlaysAll Discord](https://discord.gg/Nph2NBR4cr), not the Pokémon Automation team.
 
 ## What works, and what is not tried yet
 
@@ -26,7 +26,7 @@ Every change is built and tested by GitHub Actions (the interface, the setup, ev
 | FireRed / LeafGreen **AutoStory** on a Switch | **Beta**: runs on a real Switch, still stops at some places |
 | The setup, the self-test, the updates, the OBS panel, an Elgato HD60 X capture card | Used on a real PC |
 | **AI Plays** (Claude plays toward a goal) and **Macro**, on every console | Experimental |
-| Android phone with a Raspberry Pi (Pokémon GO bot) | Experimental |
+| Android phone with a Raspberry Pi: Pokémon GO **Auto play** (every GO app in turn, GO Battle League) | Experimental, first runs on a real phone |
 | PlayStation 3, Xbox, Xbox 360, retro consoles (BlueRetro), PS4/PS5 and Xbox One/Series, Steam Deck, iPhone, PlayStation Classic, Wii U, Vita, 3DS | Experimental, **not tried on the console yet** |
 | Twitch stream with chat votes, streaming without OBS | Experimental |
 | **Linux** (AppImage) and **macOS** (Apple Silicon, not signed by Apple), and remote control in the browser | Experimental, built and tested without a screen only: [Linux and macOS](docs/LINUX-MAC.md) |
@@ -53,9 +53,11 @@ Until the first stable build, take the newest beta, or the newest build when the
 | [Hardware tests](docs/HARDWARE-TESTS.md) | What to try on real hardware, item by item |
 | [Streaming](docs/STREAMING.md) | OBS, Twitch and Discord |
 | [Linux and macOS](docs/LINUX-MAC.md) | The experimental builds, how to open the unsigned Mac app, and the remote control in the browser |
+| [Pokémon GO Auto play](docs/GO-AUTOPLAY.md) | What Auto play does, its options, and what to do when it gets stuck; [every step](docs/GO-AUTOPLAY-STEPS.md) of a run |
 | [The phone](Mobile) | The Pokémon GO bot for a Raspberry Pi and an Android phone |
 | [Claude in the program](SerialPrograms/Source/AIPlaysAll/ASSISTANT.md) | The Claude panel and AI Plays, and what Claude may and may not do |
 | [Developing](docs/DEVELOPING.md) | Building, the tests, where the code is, translations |
+| [Milestones](MILESTONES.md) | What each version (0.3, 0.4, ... 1.0) stands for, and what is left for 1.0 |
 | [Roadmap](ROADMAP.md) and [changes](CHANGES.md) | What is planned, and everything that differs from Pokémon Automation |
 | [Licenses](docs/LICENSES.md) | The licenses of the code, the fonts and the libraries |
 

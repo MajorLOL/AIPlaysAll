@@ -1,5 +1,18 @@
 # AGENTS.md
 
+> **AIPlaysAll (this fork): read [CLAUDE.md](CLAUDE.md) first.** It is the one source of
+> this fork's rules, its build and its tests, and wins where it differs from this file.
+> The rest of this file is Pokémon Automation's, kept as it is for syncing: its Qt,
+> filesystem, thread and style rules apply, but this fork builds and tests in its own CI
+> (`aiplaysall-windows.yml`), not in `cpp-ci-*`. The fork's hard rules in short (details in
+> CLAUDE.md): keep each file's line endings (mostly CRLF), no tabs; interface text in a
+> small file per change in all four languages (nl/de/fr/es); upstream taken with
+> `git cherry-pick -x`; one change per PR, squash merge; the Python bot in `Mobile/` and
+> its C++ port stay equal; a game's feature goes on that game's tile; panels open in the
+> main window; no push or PR without the owner's yes. AI-written changes are welcome here,
+> but code for Pokémon Automation itself falls under their policy: see
+> [Using AI in AIPlaysAll](CONTRIBUTING.md#using-ai-in-aiplaysall).
+
 Guidance for AI coding agents working in this repository.
 For how to write a new automation program, see also `CodingAgentContext/AutomationProgramPatterns.md`.
 

@@ -8,7 +8,7 @@ Note we don't have all the optimization for M1 yet. So running on M1 macbook cou
 The guide involves some program development processes.
 But the guide is aimed for any Mac user. You don't need to know programming to follow the guide.
 
-If you have any questions regarding the documentation or find any errors in the doc, feel free to contact us directly in [our Discord server](https://discord.gg/cQ4gWxN).
+If you have any questions regarding the documentation or find any errors in the doc, feel free to contact us directly in [our Discord server](https://discord.gg/Nph2NBR4cr).
 
 Warning: if you don't have software development experience and deviate from the guide steps, you are at your own risk.
 
@@ -47,7 +47,7 @@ To install it, the instruction on Homebrew [home page](https://brew.sh/) is to u
 ```
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 ```
-> Note: if the current Homebrew home page has a different instruction than the one above, follow that from the home page. If you don't know how to do that, contact [us](https://discord.gg/cQ4gWxN).
+> Note: if the current Homebrew home page has a different instruction than the one above, follow that from the home page. If you don't know how to do that, contact [us](https://discord.gg/Nph2NBR4cr).
 
 Follow the prompted texts in Terminal to finish the installation.
 - You will need to type your macOS password to give permission to install Homebrew.
@@ -66,7 +66,7 @@ You need to copy one line, press Enter to execute it, then move on to the next l
 These commands make the installed Homebrew and future packages it will install, accessible in Terminal.
 
 > Note: if the prompted text after installation finishes has a different set of commands than the one above, follow that from your Terminal.
-If you don't know how to do that, contact [us](https://discord.gg/cQ4gWxN).
+If you don't know how to do that, contact [us](https://discord.gg/Nph2NBR4cr).
 
 You can verify Homebrew installation is successful by executing `brew help` in Terminal.
 You should see a screen of Homebrew instruction shows up like
@@ -148,7 +148,7 @@ run in Terminal
 brew install tesseract-lang
 ```
 to install other languages.
-Contact [us](https://discord.gg/cQ4gWxN) if you have questions when installing other languages.
+Contact [us](https://discord.gg/Nph2NBR4cr) if you have questions when installing other languages.
 
 ### Install OpenCV
 
@@ -322,7 +322,7 @@ Each line starts with a counter like `[25/1613]`. If successful, the counter rea
 We have built the program on our mac computers, so in most cases you won't see any error during building.
 But in case your machine has very different hardware or software environment as ours,
 and as a result it prints out error messages about the code,
-please reach out to us in [our Discord server](https://discord.gg/cQ4gWxN) for help.
+please reach out to us in [our Discord server](https://discord.gg/Nph2NBR4cr) for help.
 
 ## Part 5: Running the Program
 
@@ -398,7 +398,7 @@ Guide Written by: Gin, jw098
 
 **Discord Server:** 
 
-[<img src="https://canary.discordapp.com/api/guilds/695809740428673034/widget.png?style=banner2">](https://discord.gg/cQ4gWxN)
+[Join the AIPlaysAll Discord server](https://discord.gg/Nph2NBR4cr)
 
 
 

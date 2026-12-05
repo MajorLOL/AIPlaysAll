@@ -25,6 +25,11 @@ QString whole(double x){
     return QString::fromLatin1(buffer);
 }
 
+//  gamebot._shown(): the name of a screen in the log ("onbekend", the screen that is not recognised, in English).
+QString shown(const QString& name){
+    return name == "onbekend" ? QString("unknown screen") : name;
+}
+
 bool is_menu_like(const QString& name){
     return name == "menusScreen" || name == "rewardScreen" || name == "onbekend";
 }
@@ -87,7 +92,7 @@ double heat_wait(Host& host, State& state){
 }
 
 
-bool leave_group_screen(Host& host, const cv::Mat& img){
+bool leave_group_screen(Host& host, const cv::Mat& img, int tries){
     const Nav::Lines lines = host.ocr_lines(img, 150, 2150);
     QStringList parts;
     for (const Nav::Line& line : lines){
@@ -112,6 +117,12 @@ bool leave_group_screen(Host& host, const cv::Mat& img){
         host.tap(cancel->x, cancel->y);
     }else if (question){
         host.log("group question - going back (not joining)");
+        host.back();
+    }else if (tries >= 2 && tries % 2 == 0){
+        if (tries == 2){
+            host.save_picture("g_group_screen.png", img);
+        }
+        host.log("Weekly Challenge / group screen - the X did not close it, going back (debug/g_group_screen.png)");
         host.back();
     }else{
         host.log("Weekly Challenge / group screen - closing it");
@@ -217,7 +228,7 @@ double step(Host& host, Map::State& map, State& state){
     }else if (!state.away_since.has_value()){
         state.away_since = host.wall();
     }else if (host.wall() - *state.away_since > AWAY_LIMIT){
-        host.log(QString("not back on the map for %1 min (now '%2') - restarting Pokémon GO").arg((int)(AWAY_LIMIT / 60)).arg(name));
+        host.log(QString("not back on the map for %1 min (now '%2') - restarting Pokémon GO").arg((int)(AWAY_LIMIT / 60)).arg(shown(name)));
         host.save_picture("g_stuck.png", img);
         host.restart_game();
         state.away_since.reset();
@@ -228,7 +239,7 @@ double step(Host& host, Map::State& map, State& state){
 
     //  stuck?  (not the map, and the same screen 12 times already)
     if (name != "mapScreen" && state.same_screen.count > STUCK_COUNT){
-        host.log(QString("stuck on '%1' - restarting Pokémon GO").arg(name));
+        host.log(QString("stuck on '%1' - restarting Pokémon GO").arg(shown(name)));
         host.restart_game();
         state.same_screen.name.reset();
         state.same_screen.count = 0;
@@ -248,7 +259,7 @@ double step(Host& host, Map::State& map, State& state){
     if (tapped_pokemon && name != "encounterScreen"){
         const Point xy = *last.xy;
         map.cooldown.push_back(Map::Cool{xy.x, xy.y, host.wall() + COOLDOWN});
-        host.log(QString("no encounter after tapping (%1, %2) [%3] - skipping for %4 min").arg(xy.x).arg(xy.y).arg(name).arg((int)(COOLDOWN / 60)));
+        host.log(QString("no encounter after tapping (%1, %2) [%3] - skipping for %4 min").arg(xy.x).arg(xy.y).arg(shown(name)).arg((int)(COOLDOWN / 60)));
         if (last.near && host.setting("buddy", false)){     //  probably your buddy, not a wild Pokémon
             map.near_until = host.wall() + NEAR_BLOCK;
             host.log(QString("that was next to the trainer - leaving Pokémon there alone for %1 min").arg((int)(NEAR_BLOCK / 60)));
@@ -351,7 +362,7 @@ double step(Host& host, Map::State& map, State& state){
         host.tap(Start::DISMISS_BTN.x, Start::DISMISS_BTN.y);
         return 1.5;                                 //  (several cards can follow each other)
     }
-    if ((is_menu_like(name) || name == "summaryScreen") && leave_group_screen(host, img)){
+    if ((is_menu_like(name) || name == "summaryScreen") && leave_group_screen(host, img, state.same_screen.count)){
         return 3;
     }
     if (is_menu_like(name) && Start::safety_notice(host, img)){

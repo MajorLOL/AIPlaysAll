@@ -613,6 +613,10 @@ def do_map(brain, img):
             f"-> back on the map {now - enc['t_result']:.1f} s ({now - enc['t_throw']:.1f} s in total)")
     reset_encounter()
     fired, rotation["fired"] = rotation["fired"], None   # fast looking: a swipe was started right after this picture was taken
+    if wanted("bag_first") and not bag_state.get("start"):     # first thing of a run (and of each app): room in the bag?
+        bag_state["start"] = time.time()
+        bag_first()
+        return 3
     gifts_due = (gift_timer["last"] == 0.0 if wanted("daily_cycle")      # daily run: once per app
                  else time.time() - gift_timer["last"] > GIFT_INTERVAL)
     if (wanted("gifts_open") or wanted("gifts_send")) and gifts_due:
@@ -664,8 +668,12 @@ def do_map(brain, img):
     def rocket_near(o):
         return any(abs(o[2] - r[2]) < 250 and abs(o[3] - r[3]) < 350 for r in rockets)
 
-    stops = [o for o in objs if o[0] == "pokestop" and o[1] >= TH_STOP and not rocket_near(o)
+    # Team GO Rocket at a stop: with 'rocket_fight' that stop is opened first (the grunt starts the battle), otherwise left alone
+    fight_rockets = wanted("rocket_fight")
+    stops = [o for o in objs if o[0] == "pokestop" and o[1] >= TH_STOP and (fight_rockets or not rocket_near(o))
              and not cooled(o[2], o[3]) and not looks_spun(img, o)]
+    if fight_rockets:
+        stops = [r for r in rockets if not cooled(r[2], r[3])] + stops
 
     full = box_full_ball(img)
     if full != storage_state["full"]:
@@ -683,7 +691,8 @@ def do_map(brain, img):
     spin_on = SPIN and wanted("spin")
     if ((catch_on and pokemon) or (spin_on and stops)) and undo_rotation(fired):
         return 0.3
-    if catch_on and pokemon:
+    rocket_first = spin_on and stops and stops[0][0] == "rocket_pokestop"     # the battles come first, then the catching
+    if catch_on and pokemon and not rocket_first:
         rotation["steps"] = 0                          # found: stop turning
         _, sc, x, y, *_ = pokemon[0]
         t_2 = time.time()
@@ -717,8 +726,9 @@ def do_map(brain, img):
         return 3
     if spin_on and stops:
         rotation["steps"] = 0
-        _, sc, x, y, *_ = stops[0]
-        log(f"PokéStop on map ({x}, {y}) [{sc:.2f}] - opening")
+        label, sc, x, y, *_ = stops[0]
+        log(f"PokéStop on map ({x}, {y}) [{sc:.2f}] - opening"
+            + (" (Team GO Rocket is there: battling it)" if label == "rocket_pokestop" else ""))
         last_tap.update(kind="stop", xy=(x, y))
         S.tap(x, y)
         cooldown.append((x, y, time.time() + 60))
@@ -2009,6 +2019,7 @@ BAG_TRASH_DY = -0.017       # ... a little above the middle of its name (fractio
 BAG_COUNT_DY = (0.04, 0.16)  # the count 'x487' stands under the left of the picture, this far under the name
 DISCARD_MINUS_X, DISCARD_PLUS_X = 0.26, 0.726   # 'Discard Poké Ball?': the - and + buttons ...
 DISCARD_NUMBER_AT = 0.458   # ... and the number between them: this far from the title down to YES
+DISCARD_YES_ABOVE_NO = 0.285  # YES when its white letters on the green button were not read: this far up from NO to the title
 BAG_CLEAN_EVERY = 20 * 60   # s: the bag is cleaned up at most this often (when one freed nothing, it waits)
 BAG_CLEAN_PAGES = 30        # pages of the bag that are looked through
 
@@ -2046,7 +2057,14 @@ def bag_rows(lines, h, plan=None):
     words = _words(lines)
     plan = plan if plan is not None else bag_plan()
     for text, x, y, _ws in lines:
-        keep = bag_keep(text, plan)
+        name = _plain_name(text)
+        keep = bag_keep(name, plan)
+        tail = name.split()
+        while keep is None and len(tail) > 1 and len(tail[-1]) <= 4 and len(name.split()) - len(tail) < 2:
+            tail = tail[:-1]                    # the trash can at the right of the row, read as letters ('HYPER POTION WWW A')
+            keep = bag_keep(" ".join(tail), plan)
+            if keep is not None:
+                name = " ".join(tail)
         if keep is None:
             continue
         count = None
@@ -2055,8 +2073,24 @@ def bag_rows(lines, h, plan=None):
             if m and wx < x and BAG_COUNT_DY[0] * h < wy - y < BAG_COUNT_DY[1] * h:
                 count = int(m.group(1))
                 break
-        rows.append((_plain_name(text), keep, x, y, count))
+        rows.append((name, keep, x, y, count))
     return rows
+
+
+BAG_COUNT_BOX = (0.06, 0.15, 0.03, 0.17)   # the 'x487' badge under the picture: rows under the name, columns of the screen
+
+
+def bag_count(img, y):
+    """The number of the badge under the picture of a row whose name stands at y, read on its own when the
+    page reading missed it (Tesseract often leaves 'x1' out between the pictures)."""
+    h, w = img.shape[:2]
+    box = img[int(y + BAG_COUNT_BOX[0] * h):int(y + BAG_COUNT_BOX[1] * h), int(BAG_COUNT_BOX[2] * w):int(BAG_COUNT_BOX[3] * w)]
+    if box.size == 0:
+        return None
+    gray = cv2.cvtColor(box, cv2.COLOR_BGR2GRAY)
+    _t, bw = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    m = re.search(r"[XxKk×]\s?(\d{1,4})(?!\d)", ocr_line(bw))
+    return int(m.group(1)) if m else None
 
 
 def _discard_dialog(img):
@@ -2067,8 +2101,10 @@ def _discard_dialog(img):
         return None
     yes = next(((x, y) for w, x, y in _words(lines) if w.upper() == "YES" and y > title[2]), None)
     no = next(((x, y) for w, x, y in _words(lines) if w.upper() == "NO" and y > title[2]), None)
-    if not yes or not no:
+    if not no:
         return None
+    if not yes:     # (build 0.3.0.6: the white YES on the light green button was not read) - it stands right above NO
+        yes = (no[0], int(no[1] - DISCARD_YES_ABOVE_NO * (no[1] - title[2])))
     h, w = img.shape[:2]
     ny = int(title[2] + DISCARD_NUMBER_AT * (yes[1] - title[2]))
     box = img[max(0, ny - int(0.045 * h)):ny + int(0.045 * h), int(0.38 * w):int(0.62 * w)]
@@ -2128,6 +2164,8 @@ def clean_bag():
         acted = False
         for name, keep, x, y, count in todo:
             done.add(name)
+            if count is None:
+                count = bag_count(img, y)
             if count is None:
                 log(f"bag clean-up: {name.title()}: its number was not read - left as it is")
                 continue
@@ -2559,13 +2597,47 @@ def close_game_completely():
         log(f"could not close Pokémon GO completely: {e}")
 
 
+def bag_first():
+    """The start of a run (Dennis, 5 Dec 2026): first the bag - is there room?  When it is full, it is cleaned up now
+    (down to the numbers that are set, never all of it), before the gifts and before any catching."""
+    if not setting("bag_clean", True):          # (the option 'Clean up a full bag' is off: nothing to do first)
+        return
+    check_menu_full()
+    if not bag_state["full"]:
+        return
+    bag_state["cleaned"] = time.time()
+    log("the bag is full at the start - cleaning it up first, then the gifts and the catching")
+    try:
+        gone = clean_bag()
+    except Exception as e:  # noqa: BLE001
+        log(f"bag clean-up: error {e}")
+        _bag_to_map()
+        gone = 0
+    if gone:
+        bag_state["full"] = False
+
+
 def check_all_full():
     """Pokémon storage AND bag full (option 'close_when_full'): close Pokémon GO.
     The bot keeps running but waits; as soon as you open Pokémon GO again yourself
-    (after making room), it carries on."""
+    (after making room), it carries on.  With the option 'bag_clean' the bag is cleaned up first."""
+    global SPIN
     daily = wanted("daily_cycle")
     if not (storage_state["full"] and bag_state["full"] and (daily or wanted("close_when_full"))):
         return
+    if setting("bag_clean", True) and bag_state.get("cleaned", 0) + BAG_CLEAN_EVERY < time.time():
+        bag_state["cleaned"] = time.time()
+        log("POKÉMON STORAGE AND BAG FULL - cleaning up the bag first")
+        try:
+            gone = clean_bag()
+        except Exception as e:  # noqa: BLE001
+            log(f"bag clean-up: error {e}")
+            _bag_to_map()
+            gone = 0
+        if gone:
+            bag_state["full"] = False
+            SPIN = True
+            return
     log("POKÉMON STORAGE AND BAG FULL - closing Pokémon GO and stopping the bot")
     close_game_completely()
     if daily:                                     # daily run: next app / wait for tomorrow
@@ -2580,7 +2652,6 @@ def check_all_full():
             pass
     storage_state["full"] = False
     bag_state["full"] = False
-    global SPIN
     SPIN = True
     log("Pokémon GO opened again - bot continues")
     time.sleep(20)                                # let the game load
@@ -2895,11 +2966,35 @@ def is_gift_screen(img):
     return int(bow.sum()) > 40000
 
 
+FRIEND_LAST_Y = 1750        # a name lower than this lies next to the floating buttons (X, A-Z): the row is tapped ...
+FRIEND_AVATAR_X, FRIEND_AVATAR_DY = 220, 40     # ... on its avatar at the left instead (far from them)
+PROFILE_WORDS = {"SEND", "GIFT", "TRADE", "BATTLE", "LEVEL", "FRIENDSHIP", "TOTAL", "ACTIVITY", "REMOVE", "FRIEND"}
+
+
+def profile_name_ok(img, name):
+    """The profile that opened is that of `name` (build 0.3.0.6: a tap on the last row opened another friend).
+    The name stands at the top left ('CrypticAura & Solgaleo'); nothing read there is no reason to doubt the tap."""
+    words = [w for _t, _x, _y, ws in ocr_lines(img, 150, 550) for w, wx, _wy in ws
+             if wx < 1000 and re.fullmatch(r"[A-Z0-9_]{4,15}", w) and w not in PROFILE_WORDS]
+    return not words or any(_like(w, name, 0.75) for w in words)
+
+
 def visit_friend(f, want_open, want_send, st):
     name = f["name"]
-    S.tap(f["x"], f["y"])
+    if f["y"] > FRIEND_LAST_Y:                     # (the last row: its name can stand right next to the X button)
+        S.tap(FRIEND_AVATAR_X, f["y"] + FRIEND_AVATAR_DY)
+    else:
+        S.tap(f["x"], f["y"])
     time.sleep(3.5)
     img = S.screenshot()
+    if not (f["gift"] or is_gift_screen(img)) and not profile_name_ok(img, name):
+        save_async("g_friend_wrong.png", img)
+        if is_friend_list(img):
+            log(f"gifts: the tap on {name} opened nothing")
+            return
+        log(f"gifts: tapped {name} but another profile opened - going back")
+        back_to_list()
+        return
 
     if f["gift"] or is_gift_screen(img):           # tapping a friend with a gift opens the gift
         btn = find_pill_button(img) or (OPEN_BTN if is_gift_screen(img) else None)
@@ -3037,6 +3132,20 @@ def gifts_round():
     S.tap(*FRIENDS_TAB)
     time.sleep(3)
     img = S.screenshot()
+    if not is_friend_list(img):
+        # The tap on FRIENDS did not come through: the profile opened on SOCIAL with the card of the
+        # Weekly Challenge over it (close the card), or the profile did not open at all (open it again).
+        if S.on_map(img):
+            log("gifts: the profile did not open - trying once more")
+            S.tap(*AVATAR)
+            time.sleep(3)
+        elif weekly_challenge(img):
+            log("gifts: the Weekly Challenge card is in front - closing it")
+            S.tap(*PARTY_CLOSE_BTN)
+            time.sleep(2)
+        S.tap(*FRIENDS_TAB)
+        time.sleep(3)
+        img = S.screenshot()
     save_async("g_gifts_start.png", img)
     if not is_friend_list(img):
         log("gifts: friend list not found - aborting (see debug/g_gifts_start.png)")
@@ -3485,6 +3594,7 @@ def throw_touch(brain, curve, target, target_name, aim_dx=0, power=1.0):
                     log(f"  ring attempt {attempt + 1} not readable ({t_s - t_touch:.2f} s after touch-down; white ring "
                         f"fit {d.get('white')}, coloured ring score {d.get('colour')}, size {d.get('size')})")
             elif target is not None:
+                save_async(f"g_ring_none_{attempt + 1}.png", img)    # (build 0.3.0.6: most throws found no ring - to see why)
                 log(f"  ring attempt {attempt + 1}: no ring found ({t_s - t_touch:.2f} s after touch-down)")
             t_find += time.time() - t_f
             if ring and (target is None or measured is not None):
@@ -3745,8 +3855,19 @@ RESULT_FIRST_LOOK = 2.0        # s after the throw until the first look (a miss 
 RESULT_WINDOW = 20.0           # s after the throw during which we keep looking (flight + up to 3 shakes + catch animation)
 POLL_PAUSE = 0.3               # s between two looks (a screenshot itself already takes ~2 s on the Pi, so no more waiting than this)
 POLL_PAUSE_LIVE = 0.05         # ... with the live video (a picture takes a tenth of a second; the classifier ~0.3 s)
+RESULT_BUTTON_AFTER = 5.0      # s after the throw from when the detector of buttons also looks for the OK of the result screen ...
+RESULT_BUTTON_Y = 1700         # ... a wide button in the middle, below this (build 0.3.0.6: the teal OK was not recognised and the
+                               # result screen was only tapped after the 20 s of looking, 24-25 s after the last ball)
 AFTER_OK_WAIT = 1.5            # s after the tap on OK of the result screen until the map has been drawn again
 AFTER_TAP_WAIT = 2.0           # s after another tap on the way back to the map (a button, closing a summary)
+
+
+def result_button_seen(brain, img):
+    """The OK of the result screen as the detector of buttons sees it: a wide button in the middle, low on the screen."""
+    for name, sc, x, y, bw, _bh in brain.buttons(img):
+        if name == "clickable" and sc >= TH_CLICK and abs(x - W // 2) < 250 and bw > 500 and y > RESULT_BUTTON_Y:
+            return (x, y)
+    return None
 
 
 def tap_catch_result(btn, how):
@@ -3775,6 +3896,12 @@ def wait_for_result(brain, t_throw):
         if name != "encounterScreen" and score >= TH_CLASS:
             handoff.update(img=img, t=time.time())
             return False
+        if time.time() - t_throw > RESULT_BUTTON_AFTER:
+            btn = result_button_seen(brain, img)
+            if btn:
+                save_async("g_catch_result.png", img)        # (to learn what the teal OK looks like there)
+                tap_catch_result(btn, "its button seen while waiting")
+                return False
         if time.time() - t_throw > RESULT_WINDOW:
             return False
         time.sleep(POLL_PAUSE_LIVE if S.quick_screenshot.live else POLL_PAUSE)
@@ -3808,6 +3935,10 @@ def do_encounter(brain, img):
         img = S.quick_screenshot()              # look once more before deciding it is over
         if ball_ready(img):
             return 0.2
+        if enc["throws"] > 0 and not enc["caught"]:
+            name, score = brain.screen(img)
+            if name == "encounterScreen" and score >= 0.8:      # still the catch screen: the Pokémon broke out and the ball
+                return 0.5                                      # is on its way back (the result screen counts a real catch)
         mark_caught()
         if tap_button(brain, img):
             return AFTER_TAP_WAIT
@@ -3874,12 +4005,19 @@ def news_popup(img):
     return "DISMISS" in ocr_text(img, 2000, 2208)
 
 
+def _shown(name):
+    """The name of a screen in the log: "onbekend" (the screen that is not recognised) in English."""
+    return "unknown screen" if name == "onbekend" else name
+
+
 PARTY_CLOSE_BTN = (884, 1990)   # X at the bottom of the Weekly Challenge / group screen
 
 
-def leave_group_screen(img):
+def leave_group_screen(img, tries=0):
     """Weekly Challenge screen ('Find me a group!') and its question 'Are you sure you want
-    to join a group?': never join. Tap CANCEL on the question, the X on the screen itself."""
+    to join a group?': never join. Tap CANCEL on the question, the X on the screen itself.
+    tries: how many steps in a row this screen was seen already; when the X did not close it
+    (build 174: 12 taps in a row), every second step goes back instead."""
     lines = ocr_lines(img, 150, 2150)
     text = " ".join(t for t, *_ in lines)
     question = "GROUP WITH OTHER TRAINERS" in text or ("ARE YOU SURE" in text and "GROUP" in text)
@@ -3893,10 +4031,22 @@ def leave_group_screen(img):
     elif question:
         log("group question - going back (not joining)")
         S.back()
+    elif tries >= 2 and tries % 2 == 0:
+        if tries == 2:
+            save_async("g_group_screen.png", img)
+        log("Weekly Challenge / group screen - the X did not close it, going back (debug/g_group_screen.png)")
+        S.back()
     else:
         log("Weekly Challenge / group screen - closing it")
         S.tap(*PARTY_CLOSE_BTN)
     return True
+
+
+def weekly_challenge(img):
+    """The card of the Weekly Challenge ('Complete a weekly challenge with other Trainers'), which the
+    game can show after a start and over the SOCIAL tab of the profile: it only goes away with its X."""
+    t = ocr_text(img, 1150, 1750)
+    return "WEEKLY CHALLENGE" in t or "FIND ME A GROUP" in t
 
 
 NOTICE_OK_BTN = (884, 2005)   # OK on the safety notice shown when the game starts
@@ -4087,7 +4237,8 @@ def _tap_word(lines, *words, below=0.0, h=2208):
     """Tap the first OCR line that holds all `words` (upper case), lower than `below` (fraction).  Returns it."""
     for t, x, y, _ws in lines:
         u = t.upper()
-        if all(wd in u for wd in words) and y >= below * h:
+        # (the reader can write two words as one: GOPASS for GO PASS)
+        if all(wd in u or wd.replace(" ", "") in u.replace(" ", "") for wd in words) and y >= below * h:
             S.tap(x, y)
             return (t, x, y)
     return None
@@ -4113,7 +4264,7 @@ def claim_quests():
         return "failed"
     shot = _settled(1.5)
     lines = ocr_lines(shot, 100, 2150, 0.6)
-    pages = [(t, x, y) for t, x, y, _ws in lines if "GO PASS" in t.upper() and ":" in t and y < 0.35 * h] or [None]
+    pages = [(t, x, y) for t, x, y, _ws in lines if "GOPASS" in t.upper().replace(" ", "") and ":" in t and y < 0.35 * h] or [None]
     claimed = 0
     for page in pages[:3]:
         if page is not None:
@@ -4262,7 +4413,7 @@ def step(brain):
     elif away["since"] is None:
         away["since"] = time.time()
     elif time.time() - away["since"] > AWAY_LIMIT:
-        log(f"not back on the map for {AWAY_LIMIT // 60} min (now '{name}') - restarting Pokémon GO")
+        log(f"not back on the map for {AWAY_LIMIT // 60} min (now '{_shown(name)}') - restarting Pokémon GO")
         save_async("g_stuck.png", img)
         S.restart_game()
         away["since"] = None
@@ -4271,7 +4422,7 @@ def step(brain):
 
     # stuck? (not the map, and the same screen 12 times already)
     if name != "mapScreen" and same_screen["count"] > 12:
-        log(f"stuck on '{name}' - restarting Pokémon GO")
+        log(f"stuck on '{_shown(name)}' - restarting Pokémon GO")
         S.restart_game()
         same_screen.update(name=None, count=0)
         return 5
@@ -4286,7 +4437,7 @@ def step(brain):
     if last_tap["kind"] == "pokemon" and name != "encounterScreen":
         x, y = last_tap["xy"]
         cooldown.append((x, y, time.time() + COOLDOWN))
-        log(f"no encounter after tapping ({x}, {y}) [{name}] - skipping for {COOLDOWN // 60} min")
+        log(f"no encounter after tapping ({x}, {y}) [{_shown(name)}] - skipping for {COOLDOWN // 60} min")
         if last_tap.get("near") and setting("buddy", False):   # probably your buddy, not a wild Pokémon
             near_state["until"] = time.time() + NEAR_BLOCK
             log(f"that was next to the trainer - leaving Pokémon there alone for {NEAR_BLOCK // 60} min")
@@ -4357,7 +4508,7 @@ def step(brain):
         log("news popup - tapping DISMISS")
         S.tap(*DISMISS_BTN)
         return 1.5                               # (several cards can follow each other)
-    if name in ("menusScreen", "onbekend", "rewardScreen", "summaryScreen") and leave_group_screen(img):
+    if name in ("menusScreen", "onbekend", "rewardScreen", "summaryScreen") and leave_group_screen(img, same_screen["count"]):
         return 3
     if name in ("menusScreen", "onbekend", "rewardScreen") and safety_notice(img):
         btn = find_pill_button(img) or S.find_green_button(img) or NOTICE_OK_BTN
@@ -6604,6 +6755,7 @@ def reset_for_game():
     SPIN, CATCH = True, True
     storage_state["full"] = False
     bag_state["full"] = False
+    bag_state.pop("start", None)      # the bag first, then the gifts
     menu_check["last"] = 0.0
     gift_timer["last"] = 0.0          # gifts round straight away
     rotation["steps"] = 0
@@ -6895,7 +7047,13 @@ def startup_screen(img):
         log("startup safety notice - tapping OK")
         S.tap(btn[0], btn[1])
         return "handled"
-    return "map" if S.on_map(img) else None
+    if S.on_map(img):
+        return "map"
+    if weekly_challenge(img):
+        log("Weekly Challenge screen at start-up - closing it")
+        S.tap(*PARTY_CLOSE_BTN)
+        return "handled"
+    return None
 
 
 S.startup_hook = startup_screen

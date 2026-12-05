@@ -99,6 +99,16 @@ std::optional<Point> catch_result_button(Host& host, State& state, const cv::Mat
 }
 
 
+std::optional<Point> result_button_seen(Host& host, const cv::Mat& img){
+    for (const Detection& b : host.buttons(img)){
+        if (b.label == "clickable" && b.score >= TH_CLICK && std::abs(b.cx - Loop::REF_W / 2) < 250 && b.w > 500 && b.cy > RESULT_BUTTON_Y){
+            return Point{b.cx, b.cy};
+        }
+    }
+    return std::nullopt;
+}
+
+
 void tap_catch_result(Host& host, State& state, Point btn, const QString& how){
     host.log(QString("catch result screen (%1) - tapping OK").arg(how));
     mark_caught(host, state);
@@ -155,6 +165,14 @@ bool wait_for_result(Host& host, State& state, double t_throw){
             state.handoff.img = img;
             state.handoff.t = host.wall();
             return false;
+        }
+        if (host.wall() - t_throw > RESULT_BUTTON_AFTER){
+            const std::optional<Point> seen = result_button_seen(host, img);
+            if (seen.has_value()){
+                host.save_picture("g_catch_result.png", img);       //  (to learn what the teal OK looks like there)
+                tap_catch_result(host, state, *seen, "its button seen while waiting");
+                return false;
+            }
         }
         if (host.wall() - t_throw > Throw::RESULT_WINDOW){
             return false;
@@ -308,6 +326,12 @@ double do_encounter(Host& host, State& state, const cv::Mat& first){
         img = host.quick_screenshot();                      //  look once more before deciding it is over
         if (Throw::ball_ready(img)){
             return 0.2;
+        }
+        if (state.enc.throws > 0 && !state.enc.caught){
+            const std::pair<QString, double> screen = host.screen_class(img);
+            if (screen.first == "encounterScreen" && screen.second >= 0.8){     //  still the catch screen: the Pokémon broke out and the ball
+                return 0.5;                                                     //  is on its way back (the result screen counts a real catch)
+            }
         }
         mark_caught(host, state);
         if (tap_button(host, img)){

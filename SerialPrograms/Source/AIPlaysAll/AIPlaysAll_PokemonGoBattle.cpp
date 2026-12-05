@@ -1058,6 +1058,12 @@ TeamEntry team_entry(const QJsonValue& item){
 
 
 std::vector<Mon> load_team(const QString& given){
+    //  (build 0.3.0.6: the program never loaded the data of the Pokémon and moves, so every team, the preset too, was "not in the
+    //  data" and no battle was fought.  The data is in the program itself: Mobile/models/battle_data.json, from PvPoke, MIT.)
+    QString data_error;
+    if (!data_loaded() && !load_data(BUILT_IN_DATA, data_error)){
+        throw std::runtime_error(("the data of the battles could not be loaded: " + data_error).toStdString());
+    }
     const QString path = given.isEmpty() ? team_file() : given;
     std::vector<TeamEntry> entries = default_team();
     QFile file(path);

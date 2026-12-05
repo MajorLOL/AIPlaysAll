@@ -37,6 +37,14 @@ using Loop::REF_W;
 using Loop::VIEW_H;
 using Loop::VIEW_W;
 
+//  spin_stop.py: the live video for looking (in place of a screenshot of 1 to 5 s).
+const int LIVE_FPS = 10;            //  the pictures a second of the stream (stream())
+const double LIVE_WAIT = 0.3;       //  s: no newer picture in this time after asking = the screen did not change
+const double LIVE_REST = 300;       //  s: after the video failed, screenshots for this long before it is tried again
+const double LIVE_STALE = 10.0;     //  s: a last picture older than this is not trusted (a screenshot is taken)
+const int LIVE_BAR_DARK = 24;        //  a black bar of the video: a line where at most 1 % of the pixels reach this ...
+const double LIVE_BAR_MOST = 0.08;  //  ... at the top and the bottom (or left and right) alike, at most this share each
+
 
 double now_seconds(){
     return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -138,6 +146,51 @@ bool AgentStream::wait_new(long long seq, double timeout, double not_before, lon
         small = bgr;
         return true;
     }
+}
+
+bool AgentStream::wait_picture(long long seq, double timeout, long long& seq_out, double& t, cv::Mat& bgr){
+    const double end = now_seconds() + timeout;
+    const quint64 after = seq < 0 ? 0 : (quint64)seq;
+    for (;;){
+        const double left = end - now_seconds();
+        if (m_closed || left <= 0 || (m_stop && m_stop())){
+            return false;
+        }
+        QImage picture;
+        quint64 serial = 0;
+        double when = 0;
+        if (!m_video.wait_newer(picture, after, (int)std::min(200.0, left * 1000.0) + 1, &serial, &when)){
+            continue;
+        }
+        bgr = mat_of(picture);
+        if (bgr.empty()){
+            return false;
+        }
+        m_frames++;
+        m_last = when;
+        seq_out = (long long)serial;
+        t = when;
+        return true;
+    }
+}
+
+bool AgentStream::latest_picture(long long& seq_out, double& t, cv::Mat& bgr){
+    if (m_closed){
+        return false;
+    }
+    QImage picture;
+    quint64 serial = 0;
+    double when = 0;
+    if (!m_video.latest(picture, &serial, &when)){
+        return false;
+    }
+    bgr = mat_of(picture);
+    if (bgr.empty()){
+        return false;
+    }
+    seq_out = (long long)serial;
+    t = when;
+    return true;
 }
 
 QString AgentStream::describe(){
@@ -415,6 +468,7 @@ QString AgentHost::take_timing(){
     take(m_spent_models, "models");
     take(m_spent_touch, "touches");
     take(m_spent_wait, "waits");
+    take(m_spent_live, "live pictures");
     const long long saved = m_saved_us.exchange(0);
     if (saved >= 100000){
         parts << QString("%1 s not waited thanks to the live video").arg(saved / 1e6, 0, 'f', 1);
@@ -519,9 +573,139 @@ Stream* AgentHost::stream(){
         return nullptr;
     }
     if (!m_stream || m_stream->closed()){
-        m_stream = std::make_unique<AgentStream>(m_address, m_port, m_token, 10, [this]{ return stop(); });
+        m_stream = std::make_unique<AgentStream>(m_address, m_port, m_token, LIVE_FPS, [this]{ return stop(); });
     }
     return m_stream.get();
+}
+
+AgentStream* AgentHost::live_stream(){
+    if (!m_options.video || now_seconds() < m_live_off_until || m_width <= 0 || m_height <= 0){
+        return nullptr;
+    }
+    if (m_stream && !m_stream->closed() && !m_stream->healthy() && !m_stream->starting()){
+        const QString why = m_stream->describe();
+        m_stream->close();
+        m_live_off_until = now_seconds() + LIVE_REST;
+        log(QString("live video for looking stopped (%1) - screenshots for %2 min").arg(why).arg((int)(LIVE_REST / 60)));
+        return nullptr;
+    }
+    const bool fresh = !m_stream || m_stream->closed();
+    Stream* opened = stream();
+    if (opened == nullptr){
+        return nullptr;
+    }
+    if (fresh || !m_live_told){
+        m_live_told = true;
+        m_live_seq = -1;
+        log(QString("live video for looking started (%1 pictures a second)").arg(LIVE_FPS));
+    }
+    return m_stream.get();
+}
+
+namespace{
+//  A picture of the video (smaller than the screen) brought to the size of the screen, then onto the canvas as a screenshot is.
+//  spin_stop.without_bars(): how many lines from one side are black (at most 1 % of their pixels reach LIVE_BAR_DARK), 0 when that reaches `most`.
+int bar_lines(const cv::Mat& lit, bool rows, bool from_end, int most){
+    const int count = rows ? lit.rows : lit.cols;
+    const int length = rows ? lit.cols : lit.rows;
+    int n = 0;
+    while (n < most && n < count){
+        const int i = from_end ? count - 1 - n : n;
+        const int on = cv::countNonZero(rows ? lit.row(i) : lit.col(i));
+        if ((double)on / length > 0.01){
+            break;
+        }
+        n++;
+    }
+    return n < most ? n : 0;                            //  (a black screen has no bars)
+}
+
+//  The picture of the video without the black bars that the encoder of some phones adds (Galaxy Z Fold3: ~11 lines at the top and the bottom of
+//  704x904): stretched to the screen they moved and squeezed everything (the ring, the ball).  Only bars on both sides of about the same size go.
+cv::Mat without_bars(const cv::Mat& frame){
+    cv::Mat most_channel;
+    cv::Mat channels[3];
+    cv::split(frame, channels);
+    cv::max(channels[0], channels[1], most_channel);
+    cv::max(most_channel, channels[2], most_channel);
+    const cv::Mat lit = most_channel >= LIVE_BAR_DARK;
+    const int h = frame.rows;
+    const int w = frame.cols;
+    int top = bar_lines(lit, true, false, (int)(LIVE_BAR_MOST * h));
+    int bottom = bar_lines(lit, true, true, (int)(LIVE_BAR_MOST * h));
+    int left = bar_lines(lit, false, false, (int)(LIVE_BAR_MOST * w));
+    int right = bar_lines(lit, false, true, (int)(LIVE_BAR_MOST * w));
+    if (!(top > 0 && bottom > 0 && std::abs(top - bottom) <= 2)){
+        top = bottom = 0;
+    }
+    if (!(left > 0 && right > 0 && std::abs(left - right) <= 2)){
+        left = right = 0;
+    }
+    if (top == 0 && left == 0){
+        return frame;
+    }
+    return frame(cv::Range(top, h - bottom), cv::Range(left, w - right));
+}
+
+cv::Mat live_on_canvas(const cv::Mat& frame, int width, int height){
+    cv::Mat screen;
+    cv::resize(frame.channels() == 3 ? without_bars(frame) : frame, screen, cv::Size(width, height), 0, 0, cv::INTER_LINEAR);
+    return canvas_of(screen);
+}
+}
+
+std::optional<std::pair<cv::Mat, double>> AgentHost::live_picture(){
+    AgentStream* st = live_stream();
+    if (st == nullptr){
+        return std::nullopt;
+    }
+    SpentClock clock(m_spent_live);
+    long long seq = -1;
+    double when = 0;
+    cv::Mat frame;
+    bool got = st->wait_picture(m_live_seq, LIVE_WAIT, seq, when, frame);     //  a picture that comes after the question ...
+    if (!got){
+        if (st->starting() || st->frames() == 0){
+            got = st->wait_picture(m_live_seq, 2.5, seq, when, frame);     //  (the video (re)started: the first picture is on its way)
+        }else{
+            got = st->latest_picture(seq, when, frame);                     //  ... or none came: the screen stood still, the last is now
+            if (got && now_seconds() - when > LIVE_STALE){
+                got = false;
+            }
+        }
+    }
+    if (!got){
+        return std::nullopt;
+    }
+    m_live_seq = seq;
+    return std::make_pair(live_on_canvas(frame, m_width, m_height), when);
+}
+
+std::vector<std::pair<double, cv::Mat>> AgentHost::live_frames(double seconds, double every){
+    std::vector<std::pair<double, cv::Mat>> out;
+    AgentStream* st = live_stream();
+    if (st == nullptr){
+        return out;
+    }
+    SpentClock clock(m_spent_live);
+    long long seq = m_live_seq;
+    const double end = now_seconds() + seconds;
+    double last = 0;
+    while (now_seconds() < end){
+        long long next = -1;
+        double when = 0;
+        cv::Mat frame;
+        if (!st->wait_picture(seq, std::max(end - now_seconds(), 0.01), next, when, frame)){
+            break;
+        }
+        seq = next;
+        if (when - last >= every){
+            out.emplace_back(when, live_on_canvas(frame, m_width, m_height));
+            last = when;
+        }
+    }
+    m_live_seq = seq;
+    return out;
 }
 
 std::unique_ptr<Tapper> AgentHost::make_tapper(Point fast, int ms){
@@ -755,7 +939,12 @@ void AgentHost::test_log_when_stuck(){
 }
 
 void AgentHost::restart_game(){
-    test_log_when_stuck();
+    //  The first start of an app (the start of the run, the daily run going to the next app) is planned, not a sign of being stuck: only a
+    //  start again of the same app counts (build 174: the starts of both apps and one real one made a "stuck" test log).
+    if (m_options.package == m_started_package){
+        test_log_when_stuck();
+    }
+    m_started_package = m_options.package;
     Start::restart_game(*this);
 }
 

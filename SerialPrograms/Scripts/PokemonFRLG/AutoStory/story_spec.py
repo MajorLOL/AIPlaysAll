@@ -455,8 +455,15 @@ def fly(heal_location, label=None, force=False):
 CHAPTER1 = [
     {
         "id": "C1_01_VIRIDIAN_PC", "chapter": 1,
-        "title": "To the Viridian City Pokemon Center",
+        "title": "Mom heals the team, then to the Viridian City Pokemon Center",
         "steps": [
+            #  Route 1 there and back (C0_04, C0_05) wears the lead down, and
+            #  nothing heals it on the way: a third walk through the grass at
+            #  level 6 or so lost to a Pidgey (5 December 2026, build 163).
+            #  Mom heals once the rival is beaten
+            #  (PalletTown_PlayersHouse_1F_EventScript_MomHeal).
+            talk("MAP_PALLET_TOWN_PLAYERS_HOUSE_1F", "LOCALID_MOM", mode="talk", label="MomHeal"),
+            cutscene(3000, 30000, "Mom heals the team"),
             heal(PC["VIRIDIAN"], "LabToViridianPC"),
             save(),
         ],

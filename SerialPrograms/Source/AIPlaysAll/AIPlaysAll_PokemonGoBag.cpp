@@ -15,6 +15,7 @@
 #include <stdexcept>
 #include <opencv2/imgproc.hpp>
 #include <QJsonObject>
+#include <QRegularExpression>
 #include "AIPlaysAll_PokemonGoBag.h"
 #include "AIPlaysAll_PokemonGoFlow.h"
 #include "AIPlaysAll_PokemonGoPy.h"
@@ -236,7 +237,17 @@ std::vector<Row> rows(const Nav::Lines& lines, int h, const std::vector<Rule>& p
     std::vector<Row> out;
     const std::vector<Nav::Word> words = words_of(lines);
     for (const Nav::Line& line : lines){
-        const std::optional<int> keep = keep_for(line.text, plan);
+        QString name = plain_name(line.text);
+        std::optional<int> keep = keep_for(name, plan);
+        QStringList tail = py_split(name);
+        const qsizetype all = tail.size();
+        while (!keep.has_value() && tail.size() > 1 && tail.back().size() <= 4 && all - tail.size() < 2){
+            tail.removeLast();                          //  the trash can at the right of the row, read as letters ('HYPER POTION WWW A')
+            keep = keep_for(tail.join(' '), plan);
+            if (keep.has_value()){
+                name = tail.join(' ');
+            }
+        }
         if (!keep.has_value()){
             continue;
         }
@@ -249,9 +260,35 @@ std::vector<Row> rows(const Nav::Lines& lines, int h, const std::vector<Rule>& p
                 break;
             }
         }
-        out.push_back(Row{plain_name(line.text), *keep, line.x, line.y, count});
+        out.push_back(Row{name, *keep, line.x, line.y, count});
     }
     return out;
+}
+
+
+std::optional<int> badge_count(Host& host, const cv::Mat& img, int y){
+    const int h = img.rows;
+    const int w = img.cols;
+    const int top = std::max(0, (int)(y + COUNT_BOX[0] * h));
+    const int bottom = std::min(h, (int)(y + COUNT_BOX[1] * h));
+    const int left = (int)(COUNT_BOX[2] * w);
+    const int right = (int)(COUNT_BOX[3] * w);
+    if (bottom <= top || right <= left){
+        return std::nullopt;
+    }
+    cv::Mat gray, bw;
+    cv::cvtColor(img(cv::Range(top, bottom), cv::Range(left, right)), gray, cv::COLOR_BGR2GRAY);
+    cv::threshold(gray, bw, 0, 255, cv::THRESH_BINARY | cv::THRESH_OTSU);
+    static const QRegularExpression badge(QString("[XxKk") + QChar(0xD7) + "]\\s?(\\d{1,4})(?!\\d)", QRegularExpression::UseUnicodePropertiesOption);
+    const QRegularExpressionMatch m = badge.match(host.ocr_line(bw, 1));
+    if (!m.hasMatch()){
+        return std::nullopt;
+    }
+    int value = 0;
+    for (const QChar c : m.captured(1)){
+        value = value * 10 + c.digitValue();
+    }
+    return value;
 }
 
 
@@ -278,10 +315,13 @@ std::optional<Dialog> discard_dialog(Host& host, const cv::Mat& img){
         }
         return std::nullopt;
     };
-    const std::optional<Spot> yes = find("YES");
+    std::optional<Spot> yes = find("YES");
     const std::optional<Spot> no = find("NO");
-    if (!yes.has_value() || !no.has_value()){
+    if (!no.has_value()){
         return std::nullopt;
+    }
+    if (!yes.has_value()){      //  (build 0.3.0.6: the white YES on the light green button was not read) - it stands right above NO
+        yes = Spot(no->first, (int)(no->second - DISCARD_YES_ABOVE_NO * (no->second - title->y)));
     }
     const int h = img.rows;
     const int w = img.cols;
@@ -547,11 +587,12 @@ int clean_bag(Host& host, State& state){
         for (const Row& r : todo){
             done.insert(r.name);
             const QString shown = py_title(r.name);
-            if (!r.count.has_value()){
+            const std::optional<int> counted = r.count.has_value() ? r.count : badge_count(host, img, r.y);
+            if (!counted.has_value()){
                 host.log(QString("bag clean-up: %1: its number was not read - left as it is").arg(shown));
                 continue;
             }
-            const int count = *r.count;
+            const int count = *counted;
             if (count <= r.keep){
                 host.log(QString("bag clean-up: %1: %2 - kept").arg(shown).arg(count));
                 continue;
@@ -678,6 +719,25 @@ void check_all_full(Host& host, Map::State& state){
     const bool daily = host.wanted("daily_cycle");
     if (!(state.storage_full && state.bag_is_full && (daily || host.wanted("close_when_full")))){
         return;
+    }
+    if (host.setting("bag_clean", true) && state.bag_cleaned.value_or(0.0) + Map::BAG_CLEAN_EVERY < host.wall()){
+        state.bag_cleaned = host.wall();
+        host.log("POKÉMON STORAGE AND BAG FULL - cleaning up the bag first");
+        int gone;
+        try{
+            gone = host.clean_bag();
+        }catch (const Flow::Interrupted&){
+            throw;
+        }catch (const std::exception& e){
+            host.log(QString("bag clean-up: error ") + QString::fromUtf8(e.what()));
+            host.bag_to_map();
+            gone = 0;
+        }
+        if (gone != 0){
+            state.bag_is_full = false;
+            state.spin = true;
+            return;
+        }
     }
     host.log("POKÉMON STORAGE AND BAG FULL - closing Pokémon GO and stopping the bot");
     close_game_completely(host);

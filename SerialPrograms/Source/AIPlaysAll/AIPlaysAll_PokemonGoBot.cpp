@@ -71,6 +71,11 @@ PhoneBot::PhoneBot(Phone::AgentHost& phone, const Switches& switches, const Text
 {
     m_map.catching = m_switches["catch"];
     m_map.spin = m_switches["spin"];
+    //  The data of the Pokémon and their moves (battles, Team GO Rocket): in the program itself (build 0.3.0.6 never loaded it).
+    QString data_error;
+    if (!Battle::data_loaded() && !Battle::load_data(Battle::BUILT_IN_DATA, data_error)){
+        m_phone.log("battle: the data of the battles could not be loaded (" + data_error + ")");
+    }
     //  The layout check tells the log of a new size of the screen (and judges its shape) when it is on.
     m_phone.watch_size(layout_active());
     //  The Start button of the program: a new run right away ("button"); otherwise (the bot was started again) a run that is still going carries on.
@@ -99,9 +104,7 @@ PhoneBot::~PhoneBot(){
 }
 
 cv::Mat PhoneBot::quick_screenshot(){
-    cv::Mat img = m_phone.screenshot();
-    m_quick_t = monotonic();
-    return img;
+    return quick_screenshot_grab(std::function<void()>());
 }
 
 void PhoneBot::timers(){
@@ -349,6 +352,7 @@ void PhoneBot::reset_for_game(){
     m_map.bag_is_full = false;
     m_map.menu_check_last = 0.0;
     m_map.gift_last = 0.0;                              //  (the gifts round straight away)
+    m_map.bag_start.reset();                            //  (and before it, the bag: is there room?)
     m_map.rotation.steps = 0;
     m_map.cooldown.clear();
     m_spin_at.reset();                                  //  (the pauses of the last game are over)
@@ -762,7 +766,26 @@ void PhoneBot::dismiss_keyguard(){
 }
 
 cv::Mat PhoneBot::quick_screenshot_grab(const std::function<void()>& on_grab){
-    cv::Mat img = m_phone.screenshot();
+    //  spin_stop.quick_screenshot(): a picture of the live video (a tenth of a second) when it runs, else a screenshot.  For looking
+    //  at the map, the ring and the ball; text that has to be read sharply wants screenshot().
+    cv::Mat img;
+    std::optional<std::pair<cv::Mat, double>> live;
+    try{
+        live = m_phone.live_picture();
+    }catch (const Flow::Interrupted&){
+        throw;
+    }catch (const std::exception& e){
+        log(QString("live video picture failed: ") + QString::fromUtf8(e.what()));
+    }
+    if (live.has_value()){
+        img = live->first;
+        m_quick_live = true;
+        m_quick_t = live->second;
+    }else{
+        m_quick_live = false;
+        m_quick_t = monotonic();
+        img = m_phone.screenshot();
+    }
     if (on_grab){
         try{
             on_grab();

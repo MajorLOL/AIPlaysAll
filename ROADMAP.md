@@ -2,6 +2,8 @@
 
 What AIPlaysAll has, what could make the FRLG AutoStory faster, what could be added and what could be modernized. The aim: games on every console that a program can watch and press the buttons of, starting with the Nintendo Switch. What is still open is also on the [issues page](https://github.com/MajorLOL/AIPlaysAll/issues).
 
+The versions follow the milestones in [MILESTONES.md](MILESTONES.md): what has to work for 0.4, 0.5, ... and 1.0.
+
 The roadmap is split into one file per section, so that each part can be read (and changed) on its own. The numbers of the sections stay as they were, so "section 2 of the roadmap" in the code still points to the right file.
 
 | Section | What is in it |

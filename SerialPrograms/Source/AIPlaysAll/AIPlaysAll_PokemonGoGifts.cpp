@@ -403,11 +403,43 @@ std::optional<int> label_y(const Nav::Lines& lines){
 
 }
 
+//  The profile that opened is that of `name` (build 0.3.0.6: a tap on the last row opened another friend).  The name stands
+//  at the top left ('CrypticAura & Solgaleo'); nothing read there is no reason to doubt the tap.
+bool profile_name_ok(Host& host, const cv::Mat& img, const QString& name){
+    static const std::set<QString> PROFILE_WORDS{"SEND", "GIFT", "TRADE", "BATTLE", "LEVEL", "FRIENDSHIP", "TOTAL", "ACTIVITY", "REMOVE", "FRIEND"};
+    bool any = false;
+    for (const Nav::Line& line : host.ocr_lines(img, 150, 550)){
+        for (const Nav::Word& w : line.words){
+            if (w.x < 1000 && name_like(w.text, 4, 15) && PROFILE_WORDS.count(w.text) == 0){
+                any = true;
+                if (Nav::similarity(w.text, name) >= 0.75){
+                    return true;
+                }
+            }
+        }
+    }
+    return !any;
+}
+
 void visit_friend(Host& host, const Friend& f, bool want_open, bool want_send, State& state){
     const QString& name = f.name;
-    host.tap(f.x, f.y);
+    if (f.y > FRIEND_LAST_Y){                           //  (the last row: its name can stand right next to the X button)
+        host.tap(FRIEND_AVATAR_X, f.y + FRIEND_AVATAR_DY);
+    }else{
+        host.tap(f.x, f.y);
+    }
     host.sleep(3.5);
     cv::Mat img = host.screenshot();
+    if (!(f.gift || is_gift_screen(img)) && !profile_name_ok(host, img, name)){
+        host.save_picture("g_friend_wrong.png", img);
+        if (is_friend_list(host, img)){
+            host.log("gifts: the tap on " + name + " opened nothing");
+            return;
+        }
+        host.log("gifts: tapped " + name + " but another profile opened - going back");
+        back_to_list(host);
+        return;
+    }
 
     if (f.gift || is_gift_screen(img)){                 //  tapping a friend with a gift opens the gift
         std::optional<Button> btn = pill_button(img);
@@ -574,6 +606,22 @@ void gifts_round(Host& host){
     host.tap(FRIENDS_TAB.x, FRIENDS_TAB.y);
     host.sleep(3);
     cv::Mat img = host.screenshot();
+    if (!is_friend_list(host, img)){
+        //  The tap on FRIENDS did not come through: the profile opened on SOCIAL with the card of the Weekly Challenge over it
+        //  (close the card), or the profile did not open at all (open it again).
+        if (host.on_map(img)){
+            host.log("gifts: the profile did not open - trying once more");
+            host.tap(AVATAR.x, AVATAR.y);
+            host.sleep(3);
+        }else if (Start::weekly_challenge(host, img)){
+            host.log("gifts: the Weekly Challenge card is in front - closing it");
+            host.tap(Start::WEEKLY_CLOSE_BTN.x, Start::WEEKLY_CLOSE_BTN.y);
+            host.sleep(2);
+        }
+        host.tap(FRIENDS_TAB.x, FRIENDS_TAB.y);
+        host.sleep(3);
+        img = host.screenshot();
+    }
     host.save_picture("g_gifts_start.png", img);
     if (!is_friend_list(host, img)){
         host.log("gifts: friend list not found - aborting (see debug/g_gifts_start.png)");
