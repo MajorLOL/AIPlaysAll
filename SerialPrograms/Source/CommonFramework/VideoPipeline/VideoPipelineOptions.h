@@ -31,12 +31,14 @@ public:
             LockMode::UNLOCK_WHILE_RUNNING,
             false
         )
-        //  AIPlaysAll: the frame rate of the capture card, the user's choice
-        //  (QFormatAggregator.cpp). Off: the fastest the card gives.
+        //  AIPlaysAll: the frame rate of the capture card (QFormatAggregator.cpp).
+        //  On by default: no console sends more than 60, and 120 from an HD60 X
+        //  doubled the work for at most 8 ms (an i5-9500T at 100%, pictures too
+        //  late for AutoStory in Mt. Moon). Off: the fastest the card gives.
         , MAX_60_FPS(
-            "<b>At most 60 fps from the capture card:</b><br>A card that gives more (an Elgato HD60 X gives 1080p at 120 fps) brings each picture in sooner, about 8 ms, but the computer does twice the work, also for a console that sends only 60 pictures a second. Tick this on a less powerful computer. It counts from the next start of the video.",
+            "<b>At most 60 fps from the capture card:</b><br>On unless you turn it off: no console sends more than 60 pictures a second. A card that gives more (an Elgato HD60 X gives 1080p at 120 fps) brings each picture in a little sooner, at most 8 ms, but the computer does twice the work. Untick this only on a fast computer with time to spare. It counts from the next start of the video.",
             LockMode::LOCK_WHILE_RUNNING,
-            false
+            true
         )
         , AUTO_RESET_SECONDS(
             "<b>Video Auto-Reset:</b><br>"
@@ -52,7 +54,9 @@ public:
     {
         PA_ADD_OPTION(SHOW_ALL_FPS);
         PA_ADD_OPTION(VIDEO_BACKEND0);
-        PA_ADD_OPTION(MAX_60_FPS);
+        //  A key of its own since it is on by default: the settings of
+        //  earlier builds saved "MAX_60_FPS": false, the old default.
+        add_option(MAX_60_FPS, "MAX_60_FPS_DEFAULT_ON");
 
         PA_ADD_OPTION(AUTO_RESET_SECONDS);
     }

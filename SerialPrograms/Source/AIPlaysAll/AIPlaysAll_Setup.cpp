@@ -12654,13 +12654,16 @@ struct OtherRoute{
     const char* name;
     const char* what;
     const char* instead;
+    //  Not null: the part of it that the program does already, for the chip.
+    const char* partly = nullptr;
 };
 const std::vector<OtherRoute>& other_routes(){
     static const std::vector<OtherRoute> ROUTES{
         {
             "Titan Two",
-            "A bought adapter for every console that passes a real controller's check. It has no interface that a program on the computer can drive, so AIPlaysAll cannot work it yet.",
-            "PS4, PS5, Xbox One and Series: the direct tiles with a Brook Wingman, or Remote Play.",
+            "A bought adapter for every console that passes a real controller's check. A program cannot drive it live, but Macro writes a recorded macro as a script that the Titan Two plays by itself, without the computer.",
+            "PS4, PS5, Xbox One and Series: a Brook Wingman, or Remote Play. A fixed routine on any console: Macro, then the Titan Two.",
+            "Macros only",
         },
         {
             "TAStm32",
@@ -12718,8 +12721,8 @@ public:
         const double text_x = 140 + 350;
         const double text_w = 1780 - 28 - text_x;
         double y = sub_y + sub_height(sub, 28, 1640) + 18;
-        const QString not_yet = T("Not in the program yet");
         for (const OtherRoute& route : routes){
+            const QString not_yet = route.partly != nullptr ? T(route.partly) : T("Not in the program yet");
             const QStringList what = wrap_text(text_font, T(route.what), text_w);
             const QString use = T("Use now:") + " " + T(route.instead);
             const QStringList instead = wrap_text(use_font, use, text_w);
@@ -12727,8 +12730,9 @@ public:
             const QRectF box(140, y, 1640, height);
             panel(painter, box, 20, with_alpha(PANEL, 0.88 * shown), white(0.18 * shown), 1.4);
             draw_text(painter, T(route.name), 168, y + 14, name_font, white(shown));
-            const double chip_w = draw_chip(painter, not_yet, 0, 0, ChipKind::DIM, shown, 18, 30, 12, true);
-            draw_chip(painter, not_yet, 168 + chip_w, y + 14 + 50, ChipKind::DIM, shown, 18, 30, 12);
+            const ChipKind chip = route.partly != nullptr ? ChipKind::GREEN_RING : ChipKind::DIM;
+            const double chip_w = draw_chip(painter, not_yet, 0, 0, chip, shown, 18, 30, 12, true);
+            draw_chip(painter, not_yet, 168 + chip_w, y + 14 + 50, chip, shown, 18, 30, 12);
             double ty = y + 16;
             for (const QString& one : what){
                 draw_text(painter, one, text_x, ty, text_font, white(0.8 * shown));

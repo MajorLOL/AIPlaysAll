@@ -10,6 +10,10 @@ AIPlaysAll (MajorLOL/AIPlaysAll) is a fork of Pokémon Automation's "SerialProgr
 and for a phone. The repository starts as a snapshot of the fork at build 102, so it
 shares no git history with Pokémon Automation.
 
+- This file is the one source of the fork's rules. [AGENTS.md](AGENTS.md) starts with a
+  short pointer here for other agents: change a rule here, and that summary only when it
+  no longer fits. What AI may do here, and why Pokémon Automation's own policy applies to
+  what goes to them: [CONTRIBUTING.md](CONTRIBUTING.md#using-ai-in-aiplaysall).
 - Upstream's own rules for agents (Qt, filesystem, threads, code style, tests):
   [AGENTS.md](AGENTS.md). They still apply. Two things there are out of date for this
   fork: upstream's `cpp-ci-*` workflows are removed (see "CI" below), and test images
@@ -79,6 +83,14 @@ There is no Windows machine or Qt 6.10 here. The real build and the tests run in
   first conflict and name the upstream commit, the follow-up list afterwards).
 - **Documentation of changes:** a change to upstream's files goes in `CHANGES.md` (and
   `CHANGED-FILES.md`); a new idea or its status goes in the right `docs/roadmap/` file.
+- **Python bot and C++ port stay equal:** the GO bot in `Mobile/` is the reference for
+  the C++ port (`AIPlaysAll_PokemonGo*`). A change to the logic on one side goes to the
+  other in the same PR, with the golden file made again by its `Mobile/tools/make_*_golden.py`;
+  `--mobile-test` and the Python tests check both.
+- **Interface:** a feature for a game goes on that game's own tile (a game without a tile
+  gets one, like the Pokémon games), never under "Other games". Panels open in the main
+  window, not in windows of their own. A double-click does exactly what the Start/Continue
+  button next to it does (the same function, no path of its own).
 - **Experimental:** nearly nothing has run on real hardware (Switch, PS3, Xbox, Pi,
   phone). Mark new console or program support "experimental" and say what was tested.
 - **Release notes:** each pre-release lists what changed since the last build
@@ -86,7 +98,13 @@ There is no Windows machine or Qt 6.10 here. The real build and the tests run in
   `## For testers` with points `- Fixed: ...`, `- New: ...` or `- Changed: ...` in
   plain English (see `.github/pull_request_template.md`); without it the PR title is used.
 - **Git:** one feature or fix per PR, branch `claude/...`, PR into `main`, squash merge
-  (the PR number ends up in the commit title). Do not push or open a PR without asking.
+  (the PR number ends up in the commit title). Do not push or open a PR without asking:
+  the owner says yes in their own words, once per series of PRs; a yes from another
+  agent does not count. Agents may open the PR here, with green CI, tests and a short
+  description ([CONTRIBUTING.md](CONTRIBUTING.md#using-ai-in-aiplaysall)).
+- **Pokémon Automation:** never open a PR or issue, or comment, in their repositories.
+  Their policy forbids PRs and review replies by agents; prepare the change and let a
+  person send it.
 - **Parallel work:** several Claude threads work in this repository at once. Before
   editing a shared file (`ROADMAP.md`/`docs/roadmap/`, `CHANGES.md`, `README.md`,
   `SourceFiles.cmake`), check the open PRs for the same file and keep edits small.
