@@ -62,10 +62,23 @@ struct DisplayMailbox{
     QWidget* display = nullptr;
     CameraVideoSource* source = nullptr;
     QMetaObject::Connection connection;
+    //  AIPlaysAll: the time in the stream of the last frame shown, and the
+    //  rate the source was opened with (surplus_frame()).
+    qint64 kept_time = -1;
+    size_t fps = 0;
 
     //  On the GUI thread: no frame goes to this display any more.
     void close();
 };
+
+
+//  AIPlaysAll: true for a frame that comes sooner than "fps" allows after the
+//  last one kept ("kept_time", the time in the stream in us, updated when it
+//  is kept). A card can send more frames than the format it was opened with
+//  (the Elgato HD60 X sends 120 a second when opened at 60): those are left
+//  out, for the programs and the display alike, so a choice of 60 (or "At
+//  most 60 fps") halves the work as it says. Above 60 nothing is left out.
+bool surplus_frame(qint64& kept_time, qint64 time, size_t fps);
 
 
 class CameraBackend : public PokemonAutomation::CameraBackend{
@@ -151,6 +164,10 @@ private:
     //  AIPlaysAll: the displays made by make_display_QtWidget(). Only touched
     //  on the GUI thread.
     std::vector<std::weak_ptr<DisplayMailbox>> m_display_mailboxes;
+
+    //  AIPlaysAll: surplus_frame(), on the camera's thread.
+    qint64 m_kept_time = -1;
+    bool m_surplus_logged = false;
 
 
 private:
