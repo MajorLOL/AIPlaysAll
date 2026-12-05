@@ -870,6 +870,7 @@ private:
         if (!app().isEmpty()){
             options.package = app();
         }
+        options.test_logs = QString::fromStdString(RUNTIME_BASE_PATH()) + "Debug";
         options.models = qEnvironmentVariable("AIPLAYSALL_MODELS");
         if (options.models.isEmpty() && QDir(folder + "/models").exists()){
             options.models = folder + "/models";

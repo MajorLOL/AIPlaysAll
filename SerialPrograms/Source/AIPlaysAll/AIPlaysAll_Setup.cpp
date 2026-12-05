@@ -18754,6 +18754,8 @@ int run_setup_test(QApplication& application, const QString& folder){
             write(app + "/ErrorDumps/20261204-180000-NoOverworld.png", "png");
             write(app + "/Screenshots/AutoStory/failures/20261204-180001_C1_05_BROCK.jpg", "jpg");
             write(app + "/ErrorDumps/20200101-000000-old.png", "old");
+            write(app + "/PokemonGo/pictures/g_stuck.png", "png");
+            write(app + "/PokemonGo/gamebot_daily.json", "{}");
             {
                 QFile old(app + "/ErrorDumps/20200101-000000-old.png");
                 if (old.open(QIODevice::ReadWrite)){
@@ -18775,6 +18777,8 @@ int run_setup_test(QApplication& application, const QString& folder){
                 names.contains("pictures/AutoStory-failures/20261204-180001_C1_05_BROCK.jpg"),
                 "with the report, the end of the log and the error pictures");
             checker.check(!names.contains("pictures/ErrorDumps/20200101-000000-old.png"), "but not the pictures of long ago");
+            checker.check(names.contains("pictures/PokemonGo/g_stuck.png") && names.contains("PokemonGo/gamebot_daily.json"),
+                "and the pictures and the day of the Pokemon GO bot");
             checker.check(text.contains("# AIPlaysAll debug report") &&
                 text.contains("Last save or checkpoint: Saved. To go on from this save later: start at segment C1_05_BROCK, step 8."),
                 "the report says where the program last saved");
