@@ -123,6 +123,8 @@ GREY30 = rect([0.0, 1.0, 0.0, 1.0, [225, 225, 225]])   # every pixel 30 levels d
 GREY20 = rect([0.0, 1.0, 0.0, 1.0, [235, 235, 235]])   # ... 20 levels
 
 
+FRAMED = [[0.682, 0.707, 0.158, 0.842, ORANGE], [0.725, 0.747, 0.158, 0.842, ORANGE]]   # (the two strips of a framed button)
+SEASON = [ln("SEASON RESULTS", 600, 470), ln("WINS BATTLES STREAK", 400, 1060)]
 HOME = [ln("GO BATTLE LEAGUE", 600, 900), ln("BASIC REWARDS", 650, 1700)]
 PARTY = [ln("GREAT LEAGUE", 600, 300), ln("MAX CP PER POKEMON: 1500", 500, 380), ln("MEDICHAM AZUMARILL", 500, 600),
          ln("CHOOSE YOUR PARTY", 500, 800), ln("USE THIS PARTY", 700, 1930)]
@@ -184,6 +186,9 @@ SCREENS = {
     "popup_faint": {"pic": rect(POPUP, [0.855, 0.865, 0.45, 0.55, [130, 205, 132]]), "label": "OK", "lines": [ln("THANK YOU FOR PLAYING", 500, 900)]},
     "popup_collect_coins": {"pic": rect(POPUP), "label": "COLLECT POKECOINS", "lines": [ln("THANK YOU FOR PLAYING", 500, 900)]},
     "orange_busy": {"pic": rect([0.95, 0.99, 0.32, 0.71, ORANGE], [0.9566, 0.9600, 0.45, 0.55, WHITE]), "label": "", "lines": HOME},
+    # (SEASON RESULTS of build 0.3.0.11: CLAIM REWARDS! in orange, with a white line around the inside of its edge)
+    "season": {"pic": rect(*FRAMED), "label": "CLAIM REWARDS!", "lines": SEASON},
+    "season_coins": {"pic": rect(*FRAMED), "label": "100 POKECOINS", "lines": SEASON},
     "popup_coins": {"pic": rect(POPUP), "label": "100 POKECOINS", "lines": [ln("THANK YOU FOR PLAYING", 500, 900)]},
     "reward_coins": {"pic": rect(POPUP), "label": "100 POKECOINS", "lines": [ln("REWARDS", 600, 600)]},
     "home_label_premium": {"pic": rect(UPPER), "label": "PREMIUM BATTLE", "lines": [ln("GO BATTLE LEAGUE", 600, 860)]},
@@ -391,6 +396,9 @@ def stories():
     add("a_popup_button_that_collects_coins", walk("popup_collect_coins", [["popup_collect_coins", "tap", [0.33, 0.67, 0.83, 0.89], "party"]], back=False))
     add("a_claim_button_that_is_cut_off_and_busy", walk("orange_busy", [["orange_busy", "tap", [0.3, 0.5, 0.95, 2.0], "home_battle"],
                                                                       ["home_battle", "tap", [0.32, 0.71, 0.972, 2.0], "party"]]))
+    add("the_claim_of_the_season_results", walk("season", [["season", "tap", [0.4, 0.6, 0.69, 0.74], "home_battle"],
+                                                         ["home_battle", "tap", [0.32, 0.71, 0.972, 2.0], "party"]]))
+    add("an_orange_button_of_the_season_that_costs_coins", walk("season_coins", back=False))
     add("a_claim_button_that_costs_coins", walk("home_claim", claim_rules(after="reward_coins")))
     add("a_battle_button_of_the_premium_rewards_by_its_label", walk("home_label_premium", [["home_label_premium", "swipe_up", None, "home_scrolled"],
                                                                                          ["home_scrolled", "tap", [0.32, 0.71, 0.80, 0.85], "party"]]))
@@ -743,7 +751,8 @@ def record(spec):
 
 
 CONSTANTS = ("BATTLE_NAV_STEPS", "BATTLE_NAV_SECONDS", "COLLECT_TAPS", "CLAIM_TAPS", "CLAIM_STEPS", "CLAIM_SECONDS", "CLAIM_TAP_ON",
-             "HOME_SCROLL", "HOME_SCROLL_MS", "HOME_TAPS", "POPUP_TAPS", "WELCOME_BUTTON", "MENU_BTN", "TH_CLASS")
+             "HOME_SCROLL", "HOME_SCROLL_MS", "HOME_TAPS", "POPUP_TAPS", "WELCOME_BUTTON", "MENU_BTN", "TH_CLASS",
+             "FRAME_X", "FRAME_GAP")
 
 
 def constants():

@@ -2815,6 +2815,21 @@ def white_words(pic, x0, y0, x1, y1, lines=1, wide=1900.0):
     return ocr_line(cv2.copyMakeBorder(img, 20, 20, 20, 20, cv2.BORDER_CONSTANT, value=255), lines)
 
 
+def framed_buttons(buttons):
+    """battle_vision.wide_buttons() with a button that has a white line around the inside of its edge (CLAIM
+    REWARDS! of SEASON RESULTS) made whole again: that line cuts it into an upper and a lower strip of the same
+    width, close above each other.  Those two become one button (lowest first, as before)."""
+    out = []
+    for b in sorted(buttons, key=lambda b: b["y0"]):
+        last = out[-1] if out else None
+        if (last and last["color"] == b["color"] and abs(last["x0"] - b["x0"]) <= FRAME_X and abs(last["x1"] - b["x1"]) <= FRAME_X
+                and 0.0 <= b["y0"] - last["y1"] <= FRAME_GAP):
+            out[-1] = dict(last, y1=b["y1"])
+        else:
+            out.append(dict(b))
+    return sorted(out, key=lambda b: -b["y1"])
+
+
 def button_label(img, button):
     """The white text on a button of battle_vision.wide_buttons() ('CLAIM RANK REWARDS!', 'LET'S GO!', 'OK'),
     '' when it is not read.  ocr_lines() does not read white letters on a green or orange button.  Here the
@@ -4651,6 +4666,7 @@ COLLECT_TAPS = 6             # gold COLLECT tiles of a Battle screen with a grey
 CLAIM_TAPS = 4               # the claim button of the Battle screen is tapped this often at most
 CLAIM_STEPS = 14             # screens looked at after it (the rank-up and its rewards) ...
 CLAIM_SECONDS = 150          # ... and the most time that may take
+FRAME_X, FRAME_GAP = 0.01, 0.03   # two strips of one framed button: the same left and right ends, at most this far apart
 CLAIM_NOT = ("SHOP", "BUY", "COIN", "SHARE", "EXCHANGE", "PREMIUM", "PASS", "PURCHASE")   # buttons never tapped there
 CLAIM_TAP_ON = (0.5, 0.30)   # where a screen with nothing to tap on it is tapped to go on (tap to continue)
 # When a new set of five battles starts, the card of the Battle screen is longer ('Choose a reward tier ...') and
@@ -4787,8 +4803,13 @@ def battle_open_menu(beat=None, stop=None, restart=False, stay=False, leagues_on
         screen is about buying, leaving or giving something away.  None: do not tap."""
         if BN.danger_words(lines):
             return None
-        green = [b for b in BV.wide_buttons(shot) if b["color"] == "green"]
+        buttons = framed_buttons(BV.wide_buttons(shot))
+        green = [b for b in buttons if b["color"] == "green"]
         if not green:                                # (not found as a button, but the place of NEXT BATTLE is green)
+            for b in (b for b in buttons if b["color"] == "orange"):   # (SEASON RESULTS: CLAIM REWARDS! in orange -
+                text = button_label(shot, b)                            #  only tapped when its label is read and goes on)
+                if BN.go_on_label(text) and not BN.keep_off_label(text) and not any(bad in text for bad in CLAIM_NOT):
+                    return _frac_xy(BV.button_spot(b)) + (text,)
             if BV.result_button(shot):
                 return _frac_xy(BV.TAP_NEXT) + ("label not read",)
             if BV.done_button(shot) and (BN.result_word(_result_words(shot)) or BN.result_kind(lines)):
