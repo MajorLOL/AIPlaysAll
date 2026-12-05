@@ -870,6 +870,7 @@ private:
         if (!app().isEmpty()){
             options.package = app();
         }
+        options.test_logs = QString::fromStdString(RUNTIME_BASE_PATH()) + "Debug";
         options.models = qEnvironmentVariable("AIPLAYSALL_MODELS");
         if (options.models.isEmpty() && QDir(folder + "/models").exists()){
             options.models = folder + "/models";
@@ -992,7 +993,9 @@ private:
         }catch (const PokemonGo::Flow::Interrupted&){
             env.log("Stopped " + bot.counts().toStdString() + ".");
             scope.throw_if_cancelled();
-            throw;
+            //  The bot stopped itself (e.g. the storage and the bag are full and the game was closed): the log says why.
+            //  That is the end of the run, not an error.
+            return;
         }
     }
 

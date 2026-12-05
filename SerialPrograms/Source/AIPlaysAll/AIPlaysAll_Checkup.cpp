@@ -79,7 +79,7 @@ namespace{
 
 //  The newest agent of Mobile/agent (its VERSION). An older one works, but
 //  without what came after it.
-const char* const NEWEST_AGENT = "0.5.2";
+const char* const NEWEST_AGENT = "0.5.4";
 
 //  The files of Claude's panel (as Assistant_Service.cpp names them).
 const char* const ASSISTANT_KEYS_FILE = "AIPlaysAll-Assistant-Keys.json";

@@ -44,6 +44,7 @@
 #include "Assistant/Assistant_Settings.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_Mobile.h"
+#include "AIPlaysAll_PiFinder.h"
 #include "AIPlaysAll_PokemonGo.h"
 #include "AIPlaysAll_PokemonGoBattle.h"
 #include "AIPlaysAll_PokemonGoFight.h"
@@ -720,7 +721,65 @@ QString fetch_pi_token(const QString& host, const QString& user, const QString& 
     return QString();
 }
 
-bool check_mobile(const QString& host, int port, const QString& token, QString& message){
+namespace{
+
+//  The agent did not answer at the address that was typed (its name is not found, or nothing answers there):
+//  it is looked for on this computer's own network (AIPlaysAll_PiFinder). Always false: an address that was
+//  found is proposed in "found", the page asks before it takes it.
+bool look_on_network(const QString& host, int port, const QString& error, QString& message, QString& found){
+    const bool name_unknown = error.toLower().contains("host not found");
+    QStringList searched;
+    QElapsedTimer clock;
+    clock.start();
+    std::vector<FoundAgent> agents = find_pi_agents(port, 3500, &searched);
+    agents.erase(std::remove_if(agents.begin(), agents.end(), [&](const FoundAgent& one){
+        return one.address == host;
+    }), agents.end());
+    global_logger_tagged().log(
+        QString("Phone: %1:%2 does not answer (%3); looked on %4 for the agent in %5 ms: %6.")
+            .arg(host).arg(port).arg(error, searched.isEmpty() ? QString("no network") : searched.join(", "))
+            .arg(clock.elapsed())
+            .arg(agents.empty() ? QString("not found") : agents.front().address + " (agent " + agents.front().version + ")")
+            .toStdString()
+    );
+    const QString meant = meant_pi_name(host);
+    if (!agents.empty()){
+        found = agents.front().address;
+        message = name_unknown
+            ? tr_ui("%1 is not found, but the AIPlaysAll agent answers on this network at %2.").arg(host, found)
+            : tr_ui("No answer at %1, but the AIPlaysAll agent answers on this network at %2.").arg(host, found);
+        message += "\n" + tr_ui("Press 'Use %1' to take that address and test it.").arg(found);
+        if (!meant.isEmpty()){
+            message += "\n" + tr_ui("Did you mean %1? That is the name the SD card gives the Pi.").arg(meant);
+        }
+        if (agents.size() > 1){
+            message += "\n" + tr_ui("More than one agent answers: %1. Each Pi has its own token, so check that this is the right one.")
+                .arg([&]{
+                    QStringList all;
+                    for (const FoundAgent& one : agents){
+                        all << one.address;
+                    }
+                    return all.join(", ");
+                }());
+        }
+        return false;
+    }
+    message = name_unknown
+        ? tr_ui("%1 is not found, and no AIPlaysAll agent answers anywhere on this network.").arg(host)
+        : tr_ui("No answer at %1, and no AIPlaysAll agent answers anywhere on this network.").arg(host);
+    if (!meant.isEmpty()){
+        message += "\n" + tr_ui("Did you mean %1? That is the name the SD card gives the Pi.").arg(meant);
+    }
+    message += "\n" + tr_ui("Check that the Pi has power and that the SD card is pushed all the way in: with a card that is not in properly the Pi does not start at all.");
+    message += "\n" + tr_ui("Just after its first start the Pi needs 10 to 15 minutes before it answers: wait and test again.");
+    message += "\n" + tr_ui("Still nothing? Check the Wi-Fi name and password on the SD card page, or use a network cable.");
+    message += "\n" + tr_ui("Put the SD card in this computer: aiplaysall/install.log on it says how far the Pi got.");
+    return false;
+}
+
+}
+
+bool check_mobile(const QString& host, int port, const QString& token, QString& message, QString* found){
     if (host.trimmed().isEmpty()){
         message = tr_ui("Type the address of the Raspberry Pi first.");
         return false;
@@ -733,6 +792,9 @@ bool check_mobile(const QString& host, int port, const QString& token, QString& 
     const MobileAgent agent(host.trimmed(), port, token.trimmed(), 4000);
     QString error;
     if (!agent.ping(&error)){
+        if (found != nullptr && error.contains("cannot reach")){
+            return look_on_network(host.trimmed(), port, error, message, *found);
+        }
         message = tr_ui("No answer: %1.").arg(mobile_problem(error));
         const QString advice = mobile_advice(error);
         if (!advice.isEmpty()){
@@ -882,10 +944,12 @@ bool MobileAgent::info(MobileInfo& result, QString* error) const{
 
 bool MobileAgent::screen(QImage& picture, QString* error) const{
     Reply reply;
-    if (!request("GET", "/v1/screen", QByteArray(), reply, error)){
+    //  A JPEG from agent 0.5.3 on (the phone makes no PNG and a quarter of the bytes go over the network);
+    //  an older agent leaves out the question and gives the PNG.
+    if (!request("GET", "/v1/screen?format=jpeg", QByteArray(), reply, error)){
         return false;
     }
-    picture = QImage::fromData(reply.body, "PNG");
+    picture = QImage::fromData(reply.body, reply.body.startsWith("\xff\xd8") ? "JPG" : "PNG");
     if (picture.isNull()){
         if (error != nullptr){
             *error = "the picture of the phone could not be read";
@@ -1864,6 +1928,19 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
     QString error;
 
     check(phone.ping(&error), "ping: " + error);
+
+    //  Looking for the Pi on the network (AIPlaysAll_PiFinder): the agent is found by its answer.
+    {
+        QStringList finder;
+        const int finder_failures = run_pi_finder_checks(finder);
+        for (const QString& line : finder){
+            check(line.startsWith("ok:"), "Pi finder: " + line.mid(8));
+        }
+        check(finder_failures == 0, "the checks of the Pi finder");
+        const std::vector<FoundAgent> agents = probe_agents(QStringList{"127.0.0.1"}, port, 5000, true);
+        check(agents.size() == 1 && agents[0].address == "127.0.0.1" && !agents[0].version.isEmpty(),
+            "the agent is found by its answer to /v1/ping (" + QString::number(agents.size()) + ")");
+    }
 
     //  The token.
     {

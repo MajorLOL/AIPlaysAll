@@ -22,6 +22,7 @@ namespace Start{
 
 const Point DISMISS_BTN = {884, 2098};
 const Point NOTICE_OK_BTN = {884, 2005};
+const Point WEEKLY_CLOSE_BTN = {884, 1990};
 const char* const MAIN_PACKAGE = "com.nianticlabs.pokemongo";
 const char* const BATTLE_LEAGUE = "Great League";
 const int BATTLE_COUNT = 5;
@@ -128,6 +129,12 @@ bool safety_notice(Loop::Host& host, const cv::Mat& img){
 }
 
 
+bool weekly_challenge(Loop::Host& host, const cv::Mat& img){
+    const QString t = ocr_text(host, img, 1150, 1750);
+    return t.contains("WEEKLY CHALLENGE") || t.contains("FIND ME A GROUP");
+}
+
+
 Look startup_screen(Flow::Host& host, const cv::Mat& img){
     if (news_popup(host, img)){
         host.log("news popup at start-up - tapping DISMISS");
@@ -147,7 +154,15 @@ Look startup_screen(Flow::Host& host, const cv::Mat& img){
         }
         return Look::Handled;
     }
-    return host.on_map(img) ? Look::Map : Look::Nothing;
+    if (host.on_map(img)){
+        return Look::Map;
+    }
+    if (weekly_challenge(host, img)){
+        host.log("Weekly Challenge screen at start-up - closing it");
+        host.tap(WEEKLY_CLOSE_BTN.x, WEEKLY_CLOSE_BTN.y);
+        return Look::Handled;
+    }
+    return Look::Nothing;
 }
 
 

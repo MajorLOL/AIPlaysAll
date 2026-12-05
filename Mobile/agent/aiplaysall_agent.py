@@ -99,9 +99,9 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.5.2"
+VERSION = "0.5.4"
 #  What this agent can do that the first one (0.1.0) could not; AIPlaysAll asks for these before a program of its own plays.
-FEATURES = ("tap_kind", "app", "bot_file", "touch", "app_list", "heat", "power", "display", "models", "audio", "update")
+FEATURES = ("tap_kind", "app", "bot_file", "touch", "app_list", "heat", "power", "display", "models", "audio", "update", "screen_jpeg")
 DISPLAY_SIZE = re.compile(r"[1-9][0-9]{2,4}x[1-9][0-9]{2,4}\Z")      #  the argument of `wm size`: two whole numbers, nothing else
 DISPLAY_WAS = re.compile(r"[0-9]{1,5}x[0-9]{1,5}\Z")
 DISPLAY_RECORD_BYTES = 64 * 1024
@@ -122,6 +122,7 @@ VIDEO_WIDTH = (100, 2000, 540)
 VIDEO_IDLE_SECONDS = 5      #  the pipeline stops this long after the last viewer left
 VIDEO_FIRST_PICTURE_SECONDS = 12
 VIDEO_REPEAT_SECONDS = 1.0  #  a screen that does not change gives no new picture: the last one is sent again
+VIDEO_SCRCPY_TRIES = 2      #  runs of scrcpy's server without a picture before the pipeline goes back to screenrecord
 
 #  scrcpy's server as the live picture (--video-source scrcpy): the server of scrcpy 2.0 or newer, the same file
 #  and version as its release (scrcpy-server-vX.Y), pushed to the phone and started there with app_process. It
@@ -429,6 +430,25 @@ def png_size(data):
     return width, height
 
 
+#  The pixel formats of a raw `screencap` (Android's PixelFormat) that ffmpeg can read: 4 bytes a pixel.
+RAW_FORMATS = {1: "rgba", 2: "rgb0", 5: "bgra"}
+
+
+def raw_screen(data):
+    """(width, height, ffmpeg pixel format, pixels) of a raw `screencap` (no -p), or None. The header is
+    width, height and format (and since Android 12 also the colour space): 12 or 16 bytes, after any noise."""
+    for start in range(0, min(len(data), 64)):
+        if len(data) < start + 12:
+            break
+        width, height, form = struct.unpack("<III", data[start:start + 12])
+        if form not in RAW_FORMATS or not (0 < width <= 10000 and 0 < height <= 10000):
+            continue
+        for header in (16, 12):
+            if len(data) - start - header == width * height * 4:
+                return width, height, RAW_FORMATS[form], data[start + header:]
+    return None
+
+
 def scrcpy_server_args(version, scid, max_size, fps, display=None, audio=False):
     """The command line of scrcpy's server on the phone (after `adb shell`): video only, H.264, no control,
     over a forward tunnel. raw_stream leaves out scrcpy's own headers (the video is plain H.264, as
@@ -452,11 +472,14 @@ def scrcpy_socket_name(scid):
     return "scrcpy_%08x" % scid
 
 
-def scrcpy_connect(port, deadline, sleep=time.sleep):
+def scrcpy_connect(port, deadline, sleep=time.sleep, alive=None):
     """A connection to the server through the forward on `port`, once it has sent its dummy byte. adb takes
     the connection at once even while nothing listens on the phone yet, and then closes it: tried again
-    until the deadline. None: the server did not come."""
+    until the deadline. None: the server did not come. `alive` (if given) says whether the server still
+    runs: one that has ended is not waited for."""
     while time.monotonic() < deadline:
+        if alive is not None and not alive():
+            return None
         try:
             connection = socket.create_connection(("127.0.0.1", port), timeout=2)
         except OSError:
@@ -502,7 +525,7 @@ def scrcpy_relay(adb, server_file, version, max_size, fps, display=None, out=Non
         adb.run("forward", "tcp:%d" % port, "localabstract:" + scrcpy_socket_name(scid))
         server = subprocess.Popen(adb.line("shell", *scrcpy_server_args(version, scid, max_size, fps, display, audio)),
                                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-        connection = scrcpy_connect(port, time.monotonic() + connect_seconds)
+        connection = scrcpy_connect(port, time.monotonic() + connect_seconds, alive=lambda: server.poll() is None)
         if connection is None:
             why = ""
             if server.poll() is not None:
@@ -543,6 +566,11 @@ class VideoPipeline:
     `screenrecord` ends by itself after three minutes: the pipeline starts it again (the viewers
     keep their stream). A screen that does not change gives no new pictures.
 
+    With scrcpy's server (`scrcpy`) the phone makes the video small itself and repeats its picture every
+    100 ms when the screen stands still: the Pi decodes far less and a still screen still gives ~10 pictures
+    a second. When that server gives no picture (VIDEO_SCRCPY_TRIES runs), this run of the pipeline goes back
+    to `screenrecord`; the next start tries scrcpy's server again.
+
     `command` (a test) is a program that writes the JPEG pictures to its standard output, in place
     of `screenrecord` and ffmpeg."""
 
@@ -569,11 +597,12 @@ class VideoPipeline:
         self.params = (VIDEO_FPS[2], VIDEO_WIDTH[2])     #  the fps and the width the pipeline runs with
         self.pending = None         #  a picture that came too soon: it goes out when its time comes
         self.pending_timer = None
+        self.scrcpy_off = None      #  why scrcpy's server gave no picture: screenrecord is used for this run
 
     def _commands(self, fps, width):
         if self.command:
             return [self.command]
-        if self.scrcpy:
+        if self.scrcpy and self.scrcpy_off is None:
             record = self._scrcpy_command(fps, width)
         else:
             record = self._screenrecord_command()
@@ -606,6 +635,11 @@ class VideoPipeline:
             line += ["--display", str(self.display)]
         return line
 
+    @property
+    def source(self):
+        """Where the picture comes from now: "scrcpy" or "screenrecord"."""
+        return "scrcpy" if self.scrcpy and self.scrcpy_off is None else "screenrecord"
+
     def _screenrecord_command(self):
         record = self.adb.line("exec-out", "screenrecord", "--output-format=h264",
                                "--bit-rate", "6000000", "--time-limit", str(RECORD_SECONDS))
@@ -627,6 +661,7 @@ class VideoPipeline:
                 self.running = True
                 self.error = None
                 self.frame = None
+                self.scrcpy_off = None
                 self.params = (fps, width)
                 threading.Thread(target=self._run, args=(fps, width), daemon=True).start()
             elif fps > self.params[0] or width > self.params[1]:
@@ -718,6 +753,7 @@ class VideoPipeline:
 
     def _run(self, fps, width):
         failures = 0
+        scrcpy_failures = 0
         try:
             while True:
                 with self.cond:
@@ -728,8 +764,19 @@ class VideoPipeline:
                 with self.cond:
                     if self.stopping:
                         return
+                    asked_more = self.params != (fps, width)
                 if pictures:
                     failures = 0
+                    scrcpy_failures = 0
+                elif asked_more:
+                    continue        #  (stopped before its first picture because more was asked: not a failure)
+                elif self.source == "scrcpy":
+                    #  (an older phone, a server that does not start: screenrecord still works)
+                    scrcpy_failures += 1
+                    if scrcpy_failures >= VIDEO_SCRCPY_TRIES:
+                        self.scrcpy_off = note or "scrcpy's server gave no picture"
+                        print("The live picture goes back to screenrecord: %s" % self.scrcpy_off, file=sys.stderr, flush=True)
+                        continue
                 else:
                     failures += 1
                     self.error = note or "the picture stopped at once"
@@ -745,13 +792,17 @@ class VideoPipeline:
     def _once(self, fps, width):
         """One run of the pipeline: how many pictures it gave, and what it said when it ended."""
         commands = self._commands(fps, width)
+        #  (scrcpy's relay says on its standard error why the server did not start: that is told, not ffmpeg's
+        #  complaint about the empty video. It says little, so its pipe does not fill up.)
+        relay_says = self.source == "scrcpy" and not self.command
         processes = []
         try:
             previous = None
             for index, command in enumerate(commands):
                 last = index == len(commands) - 1
+                told = last or (index == 0 and relay_says)
                 process = subprocess.Popen(command, stdin=previous.stdout if previous else subprocess.DEVNULL,
-                                           stdout=subprocess.PIPE, stderr=subprocess.PIPE if last else subprocess.DEVNULL)
+                                           stdout=subprocess.PIPE, stderr=subprocess.PIPE if told else subprocess.DEVNULL)
                 if previous:
                     previous.stdout.close()
                 processes.append(process)
@@ -797,6 +848,8 @@ class VideoPipeline:
             for process in processes:
                 process.kill()
             note = processes[-1].stderr.read().decode(errors="ignore").strip() if processes[-1].stderr else ""
+            if relay_says and not pictures and len(processes) > 1 and processes[0].stderr:
+                note = processes[0].stderr.read().decode(errors="ignore").strip() or note
             for process in processes:
                 process.wait()
                 for pipe in (process.stdout, process.stderr):
@@ -1035,7 +1088,7 @@ class Phone:
             if kind == "Override":
                 break
         return {"model": model, "android": android, "width": width, "height": height,
-                "display": self.display, "video_source": "scrcpy" if self.video.scrcpy else "screenrecord",
+                "display": self.display, "video_source": self.video.source,
                 "audio": self.audio.available()}
 
     def heat(self):
@@ -1140,6 +1193,38 @@ class Phone:
     def unlock(self):
         """`wm dismiss-keyguard`: the swipe lock screen goes away (a PIN or a pattern does not)."""
         self.adb.run("shell", "wm", "dismiss-keyguard")
+
+    def screen_jpeg(self):
+        """(JPEG, width, height) of the screen, or None when it cannot be made (then the PNG of screen() is used).
+        Much faster than the PNG: the phone does not compress (a PNG of a big screen takes it about a second),
+        the Pi makes a JPEG of it with ffmpeg, and that is about a quarter of the PNG over the network.
+        Full colour (4:4:4) and a high quality, so that the text and the colours stay as they are."""
+        if getattr(self, "_jpeg_failed", False):
+            return None
+        args = ["exec-out", "screencap"]
+        if self.display:
+            args += ["-d", str(self.display)]
+        raw = self.adb.run(*args, binary=True)
+        found = raw_screen(raw)
+        if found is None:
+            if raw.find(b"\x89PNG") >= 0:
+                self._jpeg_failed = True            #  (an adb that gives a PNG anyway: no use trying again)
+            return None
+        width, height, pixels, data = found
+        ffmpeg = getattr(self.video, "ffmpeg", None) or "ffmpeg"
+        try:
+            done = subprocess.run([ffmpeg, "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", pixels,
+                                   "-s", "%dx%d" % (width, height), "-i", "-", "-frames:v", "1",
+                                   "-pix_fmt", "yuvj444p", "-q:v", "2", "-f", "mjpeg", "-"],
+                                  input=data, capture_output=True, timeout=20)
+        except FileNotFoundError:
+            self._jpeg_failed = True
+            return None
+        except subprocess.TimeoutExpired:
+            return None
+        if done.returncode != 0 or not done.stdout.startswith(b"\xff\xd8"):
+            return None
+        return done.stdout, width, height
 
     def screen(self):
         args = ["exec-out", "screencap"]
@@ -2105,6 +2190,12 @@ def make_handler(phone, token, quiet=True, models=MODEL_FOLDERS, updater=None):
                 if method == "GET" and path == "/v1/video":
                     return self._video()
                 if method == "GET" and path == "/v1/screen":
+                    query = self.path.split("?", 1)[1] if "?" in self.path else ""
+                    if "format=jpeg" in query.split("&"):
+                        jpeg = phone.screen_jpeg()
+                        if jpeg is not None:
+                            return self._send(200, jpeg[0], "image/jpeg",
+                                              {"X-Screen-Width": str(jpeg[1]), "X-Screen-Height": str(jpeg[2])})
                     png = phone.screen()
                     size = png_size(png) or (0, 0)
                     return self._send(200, png, "image/png",
@@ -2229,8 +2320,10 @@ def main(argv=None):
     parser.add_argument("--ffmpeg", default="ffmpeg", help="the ffmpeg program (for the live picture)")
     parser.add_argument("--video-cmd", default=None, help="a program that writes JPEG pictures to its output, in place of screenrecord and ffmpeg (for tests)")
     parser.add_argument("--video-arg", action="append", default=[], help="an argument of --video-cmd")
-    parser.add_argument("--video-source", choices=("screenrecord", "scrcpy"), default="screenrecord",
-                        help="where the live picture comes from: Android's screenrecord, or scrcpy's server (2.0 or newer: quicker, no 3-minute limit)")
+    parser.add_argument("--video-source", choices=("auto", "screenrecord", "scrcpy"), default="auto",
+                        help="where the live picture comes from: Android's screenrecord, or scrcpy's server (2.0 or newer: quicker, "
+                             "no 3-minute limit, the phone makes it small). auto (the default): scrcpy's server when it is there "
+                             "(--scrcpy-server and --scrcpy-version, as install-agent.sh sets them), with screenrecord when it fails")
     parser.add_argument("--scrcpy-server", default=SCRCPY_SERVER_FILE, help="the file scrcpy-server of the scrcpy release")
     parser.add_argument("--scrcpy-version", default=None, help="the version of that file, like 3.3.1 (it must be exact)")
     parser.add_argument("--scrcpy-relay", action="store_true", help=argparse.SUPPRESS)
@@ -2259,7 +2352,7 @@ def main(argv=None):
     sound = None
     if args.scrcpy_version and SCRCPY_VERSION.match(args.scrcpy_version) and os.path.isfile(args.scrcpy_server):
         sound = (args.scrcpy_server, args.scrcpy_version)
-    scrcpy = None
+    scrcpy = sound if args.video_source == "auto" else None
     if args.video_source == "scrcpy":
         if not args.scrcpy_version or not SCRCPY_VERSION.match(args.scrcpy_version):
             parser.error("--video-source scrcpy needs --scrcpy-version, the exact version of the server file (like 3.3.1)")
@@ -2283,8 +2376,8 @@ def main(argv=None):
     phone = Phone(adb, args.display, video, bot, audio=AudioRelay(adb, sound))
     server = make_server(phone, token, args.host, args.port, quiet=not args.verbose)
     print("AIPlaysAll agent %s listening on port %d" % (VERSION, server.server_address[1]), flush=True)
-    if scrcpy:
-        print("The live picture comes from scrcpy's server %s" % scrcpy[1], flush=True)
+    print(("The live picture comes from scrcpy's server %s (screenrecord when it fails)" % scrcpy[1]) if scrcpy else
+          "The live picture comes from screenrecord", flush=True)
     print(("The sound comes from scrcpy's server %s" % sound[1]) if sound else
           "No sound: scrcpy's server is not there (install-agent.sh downloads it)", flush=True)
     print("The token is in %s" % args.token_file, flush=True)

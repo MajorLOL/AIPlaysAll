@@ -53,7 +53,6 @@ const double SPIN_FIRST_LOOK = 0.8;                 //  s after the swipe until 
 const double SPIN_POLL_UNTIL = 4.5;                 //  ... then looking again straight away until this many s after the swipe
 const double STOP_CLOSE_DELAY = 0.4;                //  s between 'ring is purple' and closing the stop
 const double AFTER_STOP_TAP = 2.0;                  //  s between tapping a stop on the map and the next look
-const double BAG_CLEAN_EVERY = 1200;                //  s
 
 //  spin_stop.py
 const int PLAYER_X = 884;                           //  the place of the player on the map

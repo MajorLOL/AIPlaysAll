@@ -44,6 +44,7 @@ using Loop::Point;
 
 extern const Point DISMISS_BTN;             //  DISMISS under a news card
 extern const Point NOTICE_OK_BTN;           //  OK on the safety notice of the start
+extern const Point WEEKLY_CLOSE_BTN;        //  X at the bottom of the Weekly Challenge card (gamebot.PARTY_CLOSE_BTN)
 extern const char* const MAIN_PACKAGE;      //  the Pokémon GO of the Play Store (the first app)
 extern const char* const BATTLE_LEAGUE;     //  the league of the battles when none is chosen
 extern const int BATTLE_COUNT;              //  the battles of a run when no number is chosen
@@ -70,6 +71,8 @@ QString ocr_text(Loop::Host& host, const cv::Mat& img, int y0, int y1);
 bool news_popup(Loop::Host& host, const cv::Mat& img);
 //  The notice of the start ('Stay Aware of Your Surroundings', 'Do not trespass ...'): it only goes away with OK.
 bool safety_notice(Loop::Host& host, const cv::Mat& img);
+//  The card of the Weekly Challenge, after a start or over the SOCIAL tab of the profile: it only goes away with its X.
+bool weekly_challenge(Loop::Host& host, const cv::Mat& img);
 
 
 //  ---- starting the game

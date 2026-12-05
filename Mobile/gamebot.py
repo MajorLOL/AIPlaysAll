@@ -2562,10 +2562,24 @@ def close_game_completely():
 def check_all_full():
     """Pokémon storage AND bag full (option 'close_when_full'): close Pokémon GO.
     The bot keeps running but waits; as soon as you open Pokémon GO again yourself
-    (after making room), it carries on."""
+    (after making room), it carries on.  With the option 'bag_clean' the bag is cleaned up first."""
+    global SPIN
     daily = wanted("daily_cycle")
     if not (storage_state["full"] and bag_state["full"] and (daily or wanted("close_when_full"))):
         return
+    if setting("bag_clean", True) and bag_state.get("cleaned", 0) + BAG_CLEAN_EVERY < time.time():
+        bag_state["cleaned"] = time.time()
+        log("POKÉMON STORAGE AND BAG FULL - cleaning up the bag first")
+        try:
+            gone = clean_bag()
+        except Exception as e:  # noqa: BLE001
+            log(f"bag clean-up: error {e}")
+            _bag_to_map()
+            gone = 0
+        if gone:
+            bag_state["full"] = False
+            SPIN = True
+            return
     log("POKÉMON STORAGE AND BAG FULL - closing Pokémon GO and stopping the bot")
     close_game_completely()
     if daily:                                     # daily run: next app / wait for tomorrow
@@ -2580,7 +2594,6 @@ def check_all_full():
             pass
     storage_state["full"] = False
     bag_state["full"] = False
-    global SPIN
     SPIN = True
     log("Pokémon GO opened again - bot continues")
     time.sleep(20)                                # let the game load
@@ -3037,6 +3050,20 @@ def gifts_round():
     S.tap(*FRIENDS_TAB)
     time.sleep(3)
     img = S.screenshot()
+    if not is_friend_list(img):
+        # The tap on FRIENDS did not come through: the profile opened on SOCIAL with the card of the
+        # Weekly Challenge over it (close the card), or the profile did not open at all (open it again).
+        if S.on_map(img):
+            log("gifts: the profile did not open - trying once more")
+            S.tap(*AVATAR)
+            time.sleep(3)
+        elif weekly_challenge(img):
+            log("gifts: the Weekly Challenge card is in front - closing it")
+            S.tap(*PARTY_CLOSE_BTN)
+            time.sleep(2)
+        S.tap(*FRIENDS_TAB)
+        time.sleep(3)
+        img = S.screenshot()
     save_async("g_gifts_start.png", img)
     if not is_friend_list(img):
         log("gifts: friend list not found - aborting (see debug/g_gifts_start.png)")
@@ -3874,6 +3901,11 @@ def news_popup(img):
     return "DISMISS" in ocr_text(img, 2000, 2208)
 
 
+def _shown(name):
+    """The name of a screen in the log: "onbekend" (the screen that is not recognised) in English."""
+    return "unknown screen" if name == "onbekend" else name
+
+
 PARTY_CLOSE_BTN = (884, 1990)   # X at the bottom of the Weekly Challenge / group screen
 
 
@@ -3897,6 +3929,13 @@ def leave_group_screen(img):
         log("Weekly Challenge / group screen - closing it")
         S.tap(*PARTY_CLOSE_BTN)
     return True
+
+
+def weekly_challenge(img):
+    """The card of the Weekly Challenge ('Complete a weekly challenge with other Trainers'), which the
+    game can show after a start and over the SOCIAL tab of the profile: it only goes away with its X."""
+    t = ocr_text(img, 1150, 1750)
+    return "WEEKLY CHALLENGE" in t or "FIND ME A GROUP" in t
 
 
 NOTICE_OK_BTN = (884, 2005)   # OK on the safety notice shown when the game starts
@@ -4087,7 +4126,8 @@ def _tap_word(lines, *words, below=0.0, h=2208):
     """Tap the first OCR line that holds all `words` (upper case), lower than `below` (fraction).  Returns it."""
     for t, x, y, _ws in lines:
         u = t.upper()
-        if all(wd in u for wd in words) and y >= below * h:
+        # (the reader can write two words as one: GOPASS for GO PASS)
+        if all(wd in u or wd.replace(" ", "") in u.replace(" ", "") for wd in words) and y >= below * h:
             S.tap(x, y)
             return (t, x, y)
     return None
@@ -4113,7 +4153,7 @@ def claim_quests():
         return "failed"
     shot = _settled(1.5)
     lines = ocr_lines(shot, 100, 2150, 0.6)
-    pages = [(t, x, y) for t, x, y, _ws in lines if "GO PASS" in t.upper() and ":" in t and y < 0.35 * h] or [None]
+    pages = [(t, x, y) for t, x, y, _ws in lines if "GOPASS" in t.upper().replace(" ", "") and ":" in t and y < 0.35 * h] or [None]
     claimed = 0
     for page in pages[:3]:
         if page is not None:
@@ -4262,7 +4302,7 @@ def step(brain):
     elif away["since"] is None:
         away["since"] = time.time()
     elif time.time() - away["since"] > AWAY_LIMIT:
-        log(f"not back on the map for {AWAY_LIMIT // 60} min (now '{name}') - restarting Pokémon GO")
+        log(f"not back on the map for {AWAY_LIMIT // 60} min (now '{_shown(name)}') - restarting Pokémon GO")
         save_async("g_stuck.png", img)
         S.restart_game()
         away["since"] = None
@@ -4271,7 +4311,7 @@ def step(brain):
 
     # stuck? (not the map, and the same screen 12 times already)
     if name != "mapScreen" and same_screen["count"] > 12:
-        log(f"stuck on '{name}' - restarting Pokémon GO")
+        log(f"stuck on '{_shown(name)}' - restarting Pokémon GO")
         S.restart_game()
         same_screen.update(name=None, count=0)
         return 5
@@ -4286,7 +4326,7 @@ def step(brain):
     if last_tap["kind"] == "pokemon" and name != "encounterScreen":
         x, y = last_tap["xy"]
         cooldown.append((x, y, time.time() + COOLDOWN))
-        log(f"no encounter after tapping ({x}, {y}) [{name}] - skipping for {COOLDOWN // 60} min")
+        log(f"no encounter after tapping ({x}, {y}) [{_shown(name)}] - skipping for {COOLDOWN // 60} min")
         if last_tap.get("near") and setting("buddy", False):   # probably your buddy, not a wild Pokémon
             near_state["until"] = time.time() + NEAR_BLOCK
             log(f"that was next to the trainer - leaving Pokémon there alone for {NEAR_BLOCK // 60} min")
@@ -6895,7 +6935,13 @@ def startup_screen(img):
         log("startup safety notice - tapping OK")
         S.tap(btn[0], btn[1])
         return "handled"
-    return "map" if S.on_map(img) else None
+    if S.on_map(img):
+        return "map"
+    if weekly_challenge(img):
+        log("Weekly Challenge screen at start-up - closing it")
+        S.tap(*PARTY_CLOSE_BTN)
+        return "handled"
+    return None
 
 
 S.startup_hook = startup_screen

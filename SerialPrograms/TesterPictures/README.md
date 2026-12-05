@@ -11,7 +11,7 @@ For a fault that takes a few seconds (a fade, a black screen that does not end),
 
 ## A case
 
-A JSON file, in a folder per game (`FRLG/`), with the picture next to it under the same name:
+A JSON file, in a folder per game (`FRLG/`, `GO/`), with the picture next to it under the same name:
 
 ```json
 {
@@ -66,6 +66,23 @@ To run only these tests on a Windows build:
 `AIPlaysAll.exe --command-line-test-mode --test-substring TesterPictures`, from a folder where
 `TesterPictures` is in the folder or up to four above it (as in the repository), or with the
 environment variable `AIPLAYSALL_TESTER_PICTURES` set to this folder.
+
+## Pokémon GO
+
+A case in `GO/` is a screenshot of the phone, upright, not a capture frame: the bot of the phone keeps
+the pictures of its trouble in `PokemonGo/pictures/` of the program's user files (`g_stuck.png`,
+`g_send_stuck.png` ...), and a test log zip has them under `pictures/PokemonGo/`. The checks are the
+bot's own readers (`go_map`, `go_encounter`, `go_dimmed`, `go_stop_spun`, `go_bag_full`,
+`go_gift_screen`, `go_quest_gold`, `go_versus`, `go_fight_hud`; the list is in
+[AIPlaysAll_TesterPictures.h](../Source/AIPlaysAll/AIPlaysAll_TesterPictures.h)), each true or false:
+
+```sh
+python3 SerialPrograms/TesterPictures/add_picture.py GO/stuck-on-gift g_send_stuck.png \
+    --why "Stuck on a gift (build 160)" --check go_gift_screen=true --check go_map=false
+```
+
+Look at the picture first: the map shows where the player is, and the profile and friend screens show
+names. Leave such a picture out, or keep it only when its owner agreed that it is public.
 
 ## What goes in here
 
