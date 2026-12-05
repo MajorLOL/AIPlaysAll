@@ -3841,6 +3841,10 @@ def do_encounter(brain, img):
         img = S.quick_screenshot()              # look once more before deciding it is over
         if ball_ready(img):
             return 0.2
+        if enc["throws"] > 0 and not enc["caught"]:
+            name, score = brain.screen(img)
+            if name == "encounterScreen" and score >= 0.8:      # still the catch screen: the Pokémon broke out and the ball
+                return 0.5                                      # is on its way back (the result screen counts a real catch)
         mark_caught()
         if tap_button(brain, img):
             return AFTER_TAP_WAIT

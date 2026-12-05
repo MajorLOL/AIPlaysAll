@@ -713,7 +713,12 @@ def stories():
     enc("the_catch_is_over_and_the_screen_has_a_green_button", [fs, gs], init={"enc": {"throws": 1}}, shots=[1])
     enc("the_catch_is_over_and_the_screen_has_a_green_button_and_a_button", [fs, frame(TG.buttons_ops(berry=False, ball=False) + [["rect", 504, 1900, 760, 150, GREEN]],
         buttons=[("clickable", 0.6, 884, 1000, 700, 150)], text="OK")], init={"enc": {"throws": 1}}, shots=[1])
-    enc("the_catch_is_over_and_nothing_can_be_tapped", [fs, fs], init={"enc": {"throws": 1}}, shots=[1])
+    enc("the_catch_is_over_and_nothing_can_be_tapped", [fs, frame(TG.buttons_ops(berry=False, ball=False), screen=("otherScreen", 0.7))],
+        init={"enc": {"throws": 1}}, shots=[1])
+    # no ball twice on what is still the catch screen: the Pokémon broke out and the ball comes back (not caught; build 172, 14:19)
+    enc("the_pokemon_broke_out", [fs, fs], init={"enc": {"throws": 1}}, shots=[1])
+    enc("the_pokemon_broke_out_says_the_classifier_not_quite", [fs, frame(TG.buttons_ops(berry=False, ball=False), screen=("encounterScreen", 0.79))],
+        init={"enc": {"throws": 1}}, shots=[1])
     enc("the_catch_is_over_already_counted", [fs, fs], init={"enc": {"throws": 1, "caught": True}}, shots=[1])
     enc("the_second_look_fails", [fs, fs], init={"enc": {"throws": 1}}, shots=["error: no screen"])
 
