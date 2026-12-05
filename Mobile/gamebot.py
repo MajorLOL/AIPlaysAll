@@ -3944,9 +3944,11 @@ def _shown(name):
 PARTY_CLOSE_BTN = (884, 1990)   # X at the bottom of the Weekly Challenge / group screen
 
 
-def leave_group_screen(img):
+def leave_group_screen(img, tries=0):
     """Weekly Challenge screen ('Find me a group!') and its question 'Are you sure you want
-    to join a group?': never join. Tap CANCEL on the question, the X on the screen itself."""
+    to join a group?': never join. Tap CANCEL on the question, the X on the screen itself.
+    tries: how many steps in a row this screen was seen already; when the X did not close it
+    (build 174: 12 taps in a row), every second step goes back instead."""
     lines = ocr_lines(img, 150, 2150)
     text = " ".join(t for t, *_ in lines)
     question = "GROUP WITH OTHER TRAINERS" in text or ("ARE YOU SURE" in text and "GROUP" in text)
@@ -3959,6 +3961,11 @@ def leave_group_screen(img):
         S.tap(*cancel[0])
     elif question:
         log("group question - going back (not joining)")
+        S.back()
+    elif tries >= 2 and tries % 2 == 0:
+        if tries == 2:
+            save_async("g_group_screen.png", img)
+        log("Weekly Challenge / group screen - the X did not close it, going back (debug/g_group_screen.png)")
         S.back()
     else:
         log("Weekly Challenge / group screen - closing it")
@@ -4432,7 +4439,7 @@ def step(brain):
         log("news popup - tapping DISMISS")
         S.tap(*DISMISS_BTN)
         return 1.5                               # (several cards can follow each other)
-    if name in ("menusScreen", "onbekend", "rewardScreen", "summaryScreen") and leave_group_screen(img):
+    if name in ("menusScreen", "onbekend", "rewardScreen", "summaryScreen") and leave_group_screen(img, same_screen["count"]):
         return 3
     if name in ("menusScreen", "onbekend", "rewardScreen") and safety_notice(img):
         btn = find_pill_button(img) or S.find_green_button(img) or NOTICE_OK_BTN

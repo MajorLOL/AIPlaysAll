@@ -293,6 +293,7 @@ private:
     void models_broke(const std::exception& e);
     std::vector<double> m_restarts;                 //  now_seconds() of the starts of the game again, the last 30 minutes
     bool m_test_log_made = false;
+    QString m_started_package;                      //  the app that restart_game() started last
     void test_log_when_stuck();
 };
 

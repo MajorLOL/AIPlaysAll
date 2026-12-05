@@ -329,7 +329,7 @@ def record(spec):
                 elif fn == "heat_wait":
                     result = G.heat_wait()
                 elif fn == "leave_group_screen":
-                    result = G.leave_group_screen(img)
+                    result = G.leave_group_screen(img, *([call["tries"]] if "tries" in call else []))
                 elif fn == "is_rocket_text":
                     result = G.is_rocket_text(img)
                 elif fn == "storage_full":
@@ -448,6 +448,12 @@ def stories():
             ("a_line_above_row_150_is_not_read", group_lines(("WEEKLY CHALLENGE", 884, 149, [])), False),
             ("the_line_at_row_150_is_read", group_lines(("WEEKLY CHALLENGE", 884, 150, [])), True)):
         add("group_%s" % name, [call("leave_group_screen", img=0)], [frame(lines=lines)])
+    # the X did not close the Weekly Challenge screen (build 174: 12 taps in a row): every second step goes back
+    for tries in (1, 2, 3, 4, 5, 13):
+        add("group_screen_seen_%d_times_already" % tries, [call("leave_group_screen", img=0, tries=tries)],
+            [frame(lines=group_lines(("WEEKLY CHALLENGE", 884, 300, [])))])
+    add("group_question_seen_4_times_already", [call("leave_group_screen", img=0, tries=4)],
+        [frame(lines=group_lines(("GROUP WITH OTHER TRAINERS", 884, 900, [])))])
 
     # ---- pause_catching(): the Pokémon storage is full
     add("pause_catching", [call("pause_catching")], [mp])

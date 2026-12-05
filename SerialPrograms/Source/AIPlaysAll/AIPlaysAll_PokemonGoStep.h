@@ -131,8 +131,9 @@ public:
 double heat_wait(Host& host, State& state);
 
 //  Weekly Challenge screen ('Find me a group!') and its question 'Are you sure you want to join a group?': never join.  Taps CANCEL on the
-//  question, the X on the screen itself.  True when it was one of them.
-bool leave_group_screen(Host& host, const cv::Mat& img);
+//  question, the X on the screen itself.  True when it was one of them.  `tries`: how many steps in a row this screen was seen already; when the X
+//  did not close it (build 174: 12 taps in a row), every second step goes back instead.
+bool leave_group_screen(Host& host, const cv::Mat& img, int tries = 0);
 //  Team Rocket dialogue / battle screen recognised by its text.
 bool is_rocket_text(Host& host, const cv::Mat& img);
 //  The notice 'Your Pokémon storage is full.'
