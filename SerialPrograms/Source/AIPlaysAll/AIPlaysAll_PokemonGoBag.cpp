@@ -315,10 +315,13 @@ std::optional<Dialog> discard_dialog(Host& host, const cv::Mat& img){
         }
         return std::nullopt;
     };
-    const std::optional<Spot> yes = find("YES");
+    std::optional<Spot> yes = find("YES");
     const std::optional<Spot> no = find("NO");
-    if (!yes.has_value() || !no.has_value()){
+    if (!no.has_value()){
         return std::nullopt;
+    }
+    if (!yes.has_value()){      //  (build 0.3.0.6: the white YES on the light green button was not read) - it stands right above NO
+        yes = Spot(no->first, (int)(no->second - DISCARD_YES_ABOVE_NO * (no->second - title->y)));
     }
     const int h = img.rows;
     const int w = img.cols;
