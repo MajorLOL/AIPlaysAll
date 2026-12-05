@@ -664,8 +664,12 @@ def do_map(brain, img):
     def rocket_near(o):
         return any(abs(o[2] - r[2]) < 250 and abs(o[3] - r[3]) < 350 for r in rockets)
 
-    stops = [o for o in objs if o[0] == "pokestop" and o[1] >= TH_STOP and not rocket_near(o)
+    # Team GO Rocket at a stop: with 'rocket_fight' that stop is opened first (the grunt starts the battle), otherwise left alone
+    fight_rockets = wanted("rocket_fight")
+    stops = [o for o in objs if o[0] == "pokestop" and o[1] >= TH_STOP and (fight_rockets or not rocket_near(o))
              and not cooled(o[2], o[3]) and not looks_spun(img, o)]
+    if fight_rockets:
+        stops = [r for r in rockets if not cooled(r[2], r[3])] + stops
 
     full = box_full_ball(img)
     if full != storage_state["full"]:
@@ -683,7 +687,8 @@ def do_map(brain, img):
     spin_on = SPIN and wanted("spin")
     if ((catch_on and pokemon) or (spin_on and stops)) and undo_rotation(fired):
         return 0.3
-    if catch_on and pokemon:
+    rocket_first = spin_on and stops and stops[0][0] == "rocket_pokestop"     # the battles come first, then the catching
+    if catch_on and pokemon and not rocket_first:
         rotation["steps"] = 0                          # found: stop turning
         _, sc, x, y, *_ = pokemon[0]
         t_2 = time.time()
@@ -717,8 +722,9 @@ def do_map(brain, img):
         return 3
     if spin_on and stops:
         rotation["steps"] = 0
-        _, sc, x, y, *_ = stops[0]
-        log(f"PokéStop on map ({x}, {y}) [{sc:.2f}] - opening")
+        label, sc, x, y, *_ = stops[0]
+        log(f"PokéStop on map ({x}, {y}) [{sc:.2f}] - opening"
+            + (" (Team GO Rocket is there: battling it)" if label == "rocket_pokestop" else ""))
         last_tap.update(kind="stop", xy=(x, y))
         S.tap(x, y)
         cooldown.append((x, y, time.time() + 60))
