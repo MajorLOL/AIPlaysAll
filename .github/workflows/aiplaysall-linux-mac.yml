@@ -126,9 +126,6 @@ jobs:
             for plugin in "$QT_ROOT_DIR"/plugins/multimedia/*.so; do
               echo "$plugin:"; ldd "$plugin" | grep "not found" || echo "  (nothing missing)"
             done
-            #  Why Qt does or does not take that plugin.
-            QT_QPA_PLATFORM=offscreen QT_DEBUG_PLUGINS=1 perl -e 'alarm shift; exec @ARGV' 60 ./AIPlaysAll --intro-test /tmp/intro-debug 2>&1 \
-              | grep -i -B2 -A6 "multimedia" | head -80 || true
           fi
 
       #  The program's own tests, without a screen (Qt's "offscreen"). Each
