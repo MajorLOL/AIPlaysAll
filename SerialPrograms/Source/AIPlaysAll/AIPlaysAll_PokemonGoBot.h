@@ -182,7 +182,7 @@ public:
 
     //  ---- Catch::Host
     std::vector<Detection> buttons(const cv::Mat& img) override{ return m_phone.buttons(img); }
-    bool quick_live() override{ return false; }
+    bool quick_live() override{ return m_quick_live; }
     double throw_ball(std::optional<bool>& hit) override;
     QString ball() override;
     QStringList berry_order() override;
@@ -195,8 +195,8 @@ public:
     double gauss(double mu, double sigma) override;
     QString setting_text(const QString& key, const QString& fallback) override;
     double quick_time() override{ return m_quick_t; }
-    bool live_on() override{ return false; }
-    std::vector<std::pair<double, cv::Mat>> live_frames(double, double) override{ return {}; }
+    bool live_on() override{ return m_phone.live_stream() != nullptr; }
+    std::vector<std::pair<double, cv::Mat>> live_frames(double seconds, double every) override{ return m_phone.live_frames(seconds, every); }
     Throw::Later screenshot_later() override;
     int adb_start(const QStringList& argv, bool capture) override;
     QString adb_communicate(int handle) override;
@@ -323,6 +323,7 @@ private:
     QString m_folder;
     Throw::Memory m_memory;
     double m_quick_t = 0.0;
+    bool m_quick_live = false;          //  the last quick look was a picture of the live video (spin_stop.quick_screenshot.live)
     std::mutex m_running_lock;
     std::map<int, std::unique_ptr<Running>> m_running;
     int m_next_handle = 1;

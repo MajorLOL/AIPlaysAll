@@ -99,9 +99,7 @@ PhoneBot::~PhoneBot(){
 }
 
 cv::Mat PhoneBot::quick_screenshot(){
-    cv::Mat img = m_phone.screenshot();
-    m_quick_t = monotonic();
-    return img;
+    return quick_screenshot_grab(std::function<void()>());
 }
 
 void PhoneBot::timers(){
@@ -762,7 +760,26 @@ void PhoneBot::dismiss_keyguard(){
 }
 
 cv::Mat PhoneBot::quick_screenshot_grab(const std::function<void()>& on_grab){
-    cv::Mat img = m_phone.screenshot();
+    //  spin_stop.quick_screenshot(): a picture of the live video (a tenth of a second) when it runs, else a screenshot.  For looking
+    //  at the map, the ring and the ball; text that has to be read sharply wants screenshot().
+    cv::Mat img;
+    std::optional<std::pair<cv::Mat, double>> live;
+    try{
+        live = m_phone.live_picture();
+    }catch (const Flow::Interrupted&){
+        throw;
+    }catch (const std::exception& e){
+        log(QString("live video picture failed: ") + QString::fromUtf8(e.what()));
+    }
+    if (live.has_value()){
+        img = live->first;
+        m_quick_live = true;
+        m_quick_t = live->second;
+    }else{
+        m_quick_live = false;
+        m_quick_t = monotonic();
+        img = m_phone.screenshot();
+    }
     if (on_grab){
         try{
             on_grab();
