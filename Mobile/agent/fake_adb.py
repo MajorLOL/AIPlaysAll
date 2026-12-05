@@ -84,9 +84,12 @@ def main(argv):
     if os.environ.get("FAKE_ADB_FAIL") or (off_file and os.path.exists(off_file)):
         sys.stderr.write("error: device offline\n")
         return 1
-    if args[:2] == ["exec-out", "screencap"]:
+    if args[:2] == ["exec-out", "screencap"] and "-p" in args:
         #  Some noise before the picture, as a real adb can give.
         sys.stdout.buffer.write(b"noise\n" + png(48, 96, (200, 30, 30)))
+    elif args[:2] == ["exec-out", "screencap"]:
+        #  The raw picture: width, height, format (1 = RGBA), colour space, then the pixels.
+        sys.stdout.buffer.write(struct.pack("<IIII", 48, 96, 1, 0) + bytes((200, 30, 30, 255)) * (48 * 96))
     elif args[:2] == ["exec-out", "screenrecord"]:
         #  A moving test picture as H.264, when ffmpeg can make one (a test of the whole live pipeline).
         import subprocess

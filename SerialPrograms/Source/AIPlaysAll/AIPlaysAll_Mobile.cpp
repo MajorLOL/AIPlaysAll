@@ -882,10 +882,12 @@ bool MobileAgent::info(MobileInfo& result, QString* error) const{
 
 bool MobileAgent::screen(QImage& picture, QString* error) const{
     Reply reply;
-    if (!request("GET", "/v1/screen", QByteArray(), reply, error)){
+    //  A JPEG from agent 0.5.3 on (the phone makes no PNG and a quarter of the bytes go over the network);
+    //  an older agent leaves out the question and gives the PNG.
+    if (!request("GET", "/v1/screen?format=jpeg", QByteArray(), reply, error)){
         return false;
     }
-    picture = QImage::fromData(reply.body, "PNG");
+    picture = QImage::fromData(reply.body, reply.body.startsWith("\xff\xd8") ? "JPG" : "PNG");
     if (picture.isNull()){
         if (error != nullptr){
             *error = "the picture of the phone could not be read";

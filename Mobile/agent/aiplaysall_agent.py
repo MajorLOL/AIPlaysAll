@@ -99,9 +99,9 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.5.2"
+VERSION = "0.5.3"
 #  What this agent can do that the first one (0.1.0) could not; AIPlaysAll asks for these before a program of its own plays.
-FEATURES = ("tap_kind", "app", "bot_file", "touch", "app_list", "heat", "power", "display", "models", "audio", "update")
+FEATURES = ("tap_kind", "app", "bot_file", "touch", "app_list", "heat", "power", "display", "models", "audio", "update", "screen_jpeg")
 DISPLAY_SIZE = re.compile(r"[1-9][0-9]{2,4}x[1-9][0-9]{2,4}\Z")      #  the argument of `wm size`: two whole numbers, nothing else
 DISPLAY_WAS = re.compile(r"[0-9]{1,5}x[0-9]{1,5}\Z")
 DISPLAY_RECORD_BYTES = 64 * 1024
@@ -427,6 +427,25 @@ def png_size(data):
         return None
     width, height = struct.unpack(">II", data[start + 16:start + 24])
     return width, height
+
+
+#  The pixel formats of a raw `screencap` (Android's PixelFormat) that ffmpeg can read: 4 bytes a pixel.
+RAW_FORMATS = {1: "rgba", 2: "rgb0", 5: "bgra"}
+
+
+def raw_screen(data):
+    """(width, height, ffmpeg pixel format, pixels) of a raw `screencap` (no -p), or None. The header is
+    width, height and format (and since Android 12 also the colour space): 12 or 16 bytes, after any noise."""
+    for start in range(0, min(len(data), 64)):
+        if len(data) < start + 12:
+            break
+        width, height, form = struct.unpack("<III", data[start:start + 12])
+        if form not in RAW_FORMATS or not (0 < width <= 10000 and 0 < height <= 10000):
+            continue
+        for header in (16, 12):
+            if len(data) - start - header == width * height * 4:
+                return width, height, RAW_FORMATS[form], data[start + header:]
+    return None
 
 
 def scrcpy_server_args(version, scid, max_size, fps, display=None, audio=False):
@@ -1140,6 +1159,38 @@ class Phone:
     def unlock(self):
         """`wm dismiss-keyguard`: the swipe lock screen goes away (a PIN or a pattern does not)."""
         self.adb.run("shell", "wm", "dismiss-keyguard")
+
+    def screen_jpeg(self):
+        """(JPEG, width, height) of the screen, or None when it cannot be made (then the PNG of screen() is used).
+        Much faster than the PNG: the phone does not compress (a PNG of a big screen takes it about a second),
+        the Pi makes a JPEG of it with ffmpeg, and that is about a quarter of the PNG over the network.
+        Full colour (4:4:4) and a high quality, so that the text and the colours stay as they are."""
+        if getattr(self, "_jpeg_failed", False):
+            return None
+        args = ["exec-out", "screencap"]
+        if self.display:
+            args += ["-d", str(self.display)]
+        raw = self.adb.run(*args, binary=True)
+        found = raw_screen(raw)
+        if found is None:
+            if raw.find(b"\x89PNG") >= 0:
+                self._jpeg_failed = True            #  (an adb that gives a PNG anyway: no use trying again)
+            return None
+        width, height, pixels, data = found
+        ffmpeg = getattr(self.video, "ffmpeg", None) or "ffmpeg"
+        try:
+            done = subprocess.run([ffmpeg, "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", pixels,
+                                   "-s", "%dx%d" % (width, height), "-i", "-", "-frames:v", "1",
+                                   "-pix_fmt", "yuvj444p", "-q:v", "2", "-f", "mjpeg", "-"],
+                                  input=data, capture_output=True, timeout=20)
+        except FileNotFoundError:
+            self._jpeg_failed = True
+            return None
+        except subprocess.TimeoutExpired:
+            return None
+        if done.returncode != 0 or not done.stdout.startswith(b"\xff\xd8"):
+            return None
+        return done.stdout, width, height
 
     def screen(self):
         args = ["exec-out", "screencap"]
@@ -2105,6 +2156,12 @@ def make_handler(phone, token, quiet=True, models=MODEL_FOLDERS, updater=None):
                 if method == "GET" and path == "/v1/video":
                     return self._video()
                 if method == "GET" and path == "/v1/screen":
+                    query = self.path.split("?", 1)[1] if "?" in self.path else ""
+                    if "format=jpeg" in query.split("&"):
+                        jpeg = phone.screen_jpeg()
+                        if jpeg is not None:
+                            return self._send(200, jpeg[0], "image/jpeg",
+                                              {"X-Screen-Width": str(jpeg[1]), "X-Screen-Height": str(jpeg[2])})
                     png = phone.screen()
                     size = png_size(png) or (0, 0)
                     return self._send(200, png, "image/png",

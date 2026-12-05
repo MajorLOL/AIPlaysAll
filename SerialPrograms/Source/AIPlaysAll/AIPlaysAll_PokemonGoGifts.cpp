@@ -574,6 +574,22 @@ void gifts_round(Host& host){
     host.tap(FRIENDS_TAB.x, FRIENDS_TAB.y);
     host.sleep(3);
     cv::Mat img = host.screenshot();
+    if (!is_friend_list(host, img)){
+        //  The tap on FRIENDS did not come through: the profile opened on SOCIAL with the card of the Weekly Challenge over it
+        //  (close the card), or the profile did not open at all (open it again).
+        if (host.on_map(img)){
+            host.log("gifts: the profile did not open - trying once more");
+            host.tap(AVATAR.x, AVATAR.y);
+            host.sleep(3);
+        }else if (Start::weekly_challenge(host, img)){
+            host.log("gifts: the Weekly Challenge card is in front - closing it");
+            host.tap(Start::WEEKLY_CLOSE_BTN.x, Start::WEEKLY_CLOSE_BTN.y);
+            host.sleep(2);
+        }
+        host.tap(FRIENDS_TAB.x, FRIENDS_TAB.y);
+        host.sleep(3);
+        img = host.screenshot();
+    }
     host.save_picture("g_gifts_start.png", img);
     if (!is_friend_list(host, img)){
         host.log("gifts: friend list not found - aborting (see debug/g_gifts_start.png)");

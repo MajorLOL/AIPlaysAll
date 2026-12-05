@@ -19,6 +19,7 @@
 #ifndef PokemonAutomation_AIPlaysAll_PokemonGoText_H
 #define PokemonAutomation_AIPlaysAll_PokemonGoText_H
 
+#include <memory>
 #include <optional>
 #include <vector>
 #include <opencv2/core.hpp>
@@ -67,7 +68,13 @@ public:
     static QString find_program();
 
 private:
+    struct Cache;
+    //  The program with a grey picture on its standard input; what it wrote.  The same picture read the same way a moment
+    //  ago (several checks of one step read the same part of one screenshot) is not read again.  false: it did not start.
+    bool run(const QStringList& arguments, const cv::Mat& grey, int timeout_msec, QByteArray& output) const;
+
     QString m_program;
+    std::shared_ptr<Cache> m_cache;
 };
 
 

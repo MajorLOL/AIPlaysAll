@@ -7,6 +7,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <deque>
+#include <mutex>
 #include <stdexcept>
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
@@ -16,6 +19,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QProcess>
+#include <QProcessEnvironment>
 #include <QStandardPaths>
 #include "AIPlaysAll_PokemonGoText.h"
 
@@ -211,15 +215,47 @@ QString Reader::find_program(){
     return QString();
 }
 
+struct Reader::Cache{
+    struct Entry{
+        QString key;
+        QByteArray output;
+    };
+    std::mutex lock;
+    std::deque<Entry> entries;          //  the newest at the back
+};
+
 Reader::Reader(const QString& program)
     : m_program(program.isEmpty() ? find_program() : program)
+    , m_cache(std::make_shared<Cache>())
 {}
 
 namespace{
 
+const size_t CACHE_ENTRIES = 24;
+
+//  A fingerprint of the pixels (FNV-1a, row by row: a part of a picture need not be one block).
+uint64_t fingerprint(const cv::Mat& img){
+    uint64_t hash = 14695981039346656037ull;
+    const size_t row_bytes = (size_t)img.cols * img.elemSize();
+    for (int r = 0; r < img.rows; r++){
+        const uchar* p = img.ptr<uchar>(r);
+        for (size_t i = 0; i < row_bytes; i++){
+            hash = (hash ^ p[i]) * 1099511628211ull;
+        }
+    }
+    return hash;
+}
+
 //  Runs the program with a picture on its standard input.  false: it did not start.
 bool run_program(const QString& program, const QStringList& arguments, const std::vector<uchar>& png, int timeout_msec, QByteArray& output){
     QProcess process;
+    //  One thread for each reading: the pictures are small, and with OpenMP's many threads on a busy computer a
+    //  reading took several times as long (Tesseract's own advice for many small pictures).
+    QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+    if (!environment.contains("OMP_THREAD_LIMIT")){
+        environment.insert("OMP_THREAD_LIMIT", "1");
+    }
+    process.setProcessEnvironment(environment);
     process.start(program, arguments);
     if (!process.waitForStarted(10000)){
         return false;
@@ -250,6 +286,31 @@ cv::Mat grey_of(const cv::Mat& crop, double scale){
 
 }
 
+bool Reader::run(const QStringList& arguments, const cv::Mat& grey, int timeout_msec, QByteArray& output) const{
+    const QString key = arguments.join(' ') + QString(" %1x%2x%3 %4").arg(grey.cols).arg(grey.rows).arg(grey.type())
+        .arg(QString::number((qulonglong)fingerprint(grey), 16));
+    {
+        std::lock_guard<std::mutex> lg(m_cache->lock);
+        for (const Cache::Entry& entry : m_cache->entries){
+            if (entry.key == key){
+                output = entry.output;
+                return true;
+            }
+        }
+    }
+    std::vector<uchar> png;
+    cv::imencode(".png", grey, png);
+    if (!run_program(m_program, arguments, png, timeout_msec, output)){
+        return false;
+    }
+    std::lock_guard<std::mutex> lg(m_cache->lock);
+    m_cache->entries.push_back(Cache::Entry{key, output});
+    while (m_cache->entries.size() > CACHE_ENTRIES){
+        m_cache->entries.pop_front();
+    }
+    return true;
+}
+
 Nav::Lines Reader::lines(const cv::Mat& img, int y0, std::optional<int> y1, double scale) const{
     if (!available()){
         return {};
@@ -260,10 +321,8 @@ Nav::Lines Reader::lines(const cv::Mat& img, int y0, std::optional<int> y1, doub
     if (to <= from || img.cols <= 0){
         return {};
     }
-    std::vector<uchar> png;
-    cv::imencode(".png", grey_of(img.rowRange(from, to), scale), png);
     QByteArray output;
-    if (!run_program(m_program, {"stdin", "stdout", "--psm", "11", "tsv"}, png, 40000, output)){
+    if (!run({"stdin", "stdout", "--psm", "11", "tsv"}, grey_of(img.rowRange(from, to), scale), 40000, output)){
         return {};
     }
     return lines_from_tsv(QString::fromUtf8(output), scale, y0);
@@ -273,10 +332,8 @@ std::optional<QString> Reader::table(const cv::Mat& img) const{
     if (!available() || img.empty()){
         return std::nullopt;
     }
-    std::vector<uchar> png;
-    cv::imencode(".png", img.channels() == 1 ? img : grey_of(img, 1.0), png);
     QByteArray output;
-    if (!run_program(m_program, {"stdin", "stdout", "--psm", "11", "tsv"}, png, 30000, output)){
+    if (!run({"stdin", "stdout", "--psm", "11", "tsv"}, img.channels() == 1 ? img : grey_of(img, 1.0), 30000, output)){
         return std::nullopt;
     }
     return QString::fromUtf8(output);
@@ -286,11 +343,9 @@ QString Reader::line(const cv::Mat& img, int lines) const{
     if (!available() || img.empty()){
         return QString();
     }
-    std::vector<uchar> png;
-    cv::imencode(".png", img.channels() == 1 ? img : grey_of(img, 1.0), png);
     QByteArray output;
     try{
-        if (!run_program(m_program, {"stdin", "stdout", "--psm", lines == 1 ? "7" : "6"}, png, 20000, output)){
+        if (!run({"stdin", "stdout", "--psm", lines == 1 ? "7" : "6"}, img.channels() == 1 ? img : grey_of(img, 1.0), 20000, output)){
             return QString();
         }
     }catch (const std::runtime_error&){

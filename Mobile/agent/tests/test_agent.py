@@ -215,6 +215,22 @@ class AgentTest(unittest.TestCase):
         self.assertEqual((headers["X-Screen-Width"], headers["X-Screen-Height"]), ("48", "96"))
         self.assertEqual(self.agent.calls(), ["exec-out screencap -p"])
 
+    @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is not installed")
+    def test_screen_as_jpeg_comes_from_the_raw_picture(self):
+        status, data, headers = self.agent.ask("GET", "/v1/screen?format=jpeg")
+        self.assertEqual(status, 200)
+        self.assertTrue(data.startswith(b"\xff\xd8"))
+        self.assertEqual(headers["Content-Type"], "image/jpeg")
+        self.assertEqual((headers["X-Screen-Width"], headers["X-Screen-Height"]), ("48", "96"))
+        self.assertEqual(self.agent.calls(), ["exec-out screencap"])
+
+    def test_raw_screen_is_read_with_both_headers(self):
+        pixels = bytes(4 * 2 * 3)
+        for header in (struct.pack("<III", 2, 3, 1), struct.pack("<IIII", 2, 3, 5, 0)):
+            width, height, form, data = agent.raw_screen(b"noise\n" + header + pixels)
+            self.assertEqual((width, height, len(data)), (2, 3, len(pixels)))
+        self.assertIsNone(agent.raw_screen(b"\x89PNG not raw"))
+
     def test_tap_is_a_press(self):
         self.assertEqual(self.json("POST", "/v1/tap", {"x": 300, "y": 400})[0], 200)
         self.assertEqual(self.json("POST", "/v1/tap", {"x": 5, "y": 6, "ms": 80})[0], 200)
