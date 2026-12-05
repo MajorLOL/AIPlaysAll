@@ -46,6 +46,18 @@
  *                               "battle_style": "shift|set"}, any of the three
  *      frlg_fight_moves        read_fight_menu_move(), 4 slots     ["GROWL", ...]
  *                              ("" = nothing read, "*" = not checked)
+ *  Pokemon GO (the readers of the bot of the phone, on a screenshot of the
+ *  phone, upright, as the bot keeps it in PokemonGo/pictures/), each
+ *  true/false:
+ *      go_map                  Loop::map_visible(): the map
+ *      go_encounter            Throw::in_encounter(): the catch screen
+ *      go_dimmed               Lock::is_dimmed(): the game's own dim lock
+ *      go_stop_spun            Map::ring_spun(): a PokeStop already spun
+ *      go_bag_full             Map::bag_full(): "Your Item Bag is full."
+ *      go_gift_screen          Gifts::is_gift_screen(): a gift's screen
+ *      go_quest_gold           Quests::quest_gold(): the quest button gold
+ *      go_versus               Vision::is_versus(): the VS of a battle
+ *      go_fight_hud            Vision::hud_visible(): the fight's name boxes
  *  An unknown check, a case without checks or a picture that is not there
  *  fails, so that a mistake in a case is not a silent pass.
  *

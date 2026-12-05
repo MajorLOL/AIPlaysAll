@@ -25,12 +25,22 @@
 #include "VideoGames/PokemonFRLG/Inference/PokemonFRLG_BattleTextBoxDetector.h"
 #include "VideoGames/PokemonFRLG/Inference/PokemonFRLG_SelectionArrowDetector.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryBattle.h"
+#include <opencv2/imgproc.hpp>
+#include "AIPlaysAll_PokemonGoGifts.h"
+#include "AIPlaysAll_PokemonGoLock.h"
+#include "AIPlaysAll_PokemonGoLoop.h"
+#include "AIPlaysAll_PokemonGoMap.h"
+#include "AIPlaysAll_PokemonGoPhone.h"
+#include "AIPlaysAll_PokemonGoQuests.h"
+#include "AIPlaysAll_PokemonGoThrow.h"
+#include "AIPlaysAll_PokemonGoVision.h"
 #include "AIPlaysAll_TesterPictures.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
 
 namespace FRLG = NintendoSwitch::PokemonFRLG;
+namespace GO = PokemonGo;
 
 
 namespace{
@@ -106,6 +116,32 @@ std::string check_fight_moves(Logger& logger, const ImageViewRGB32& frame, const
     return out;
 }
 
+//  A picture of the phone as the Pokemon GO bot sees it: BGR, on its canvas
+//  (Phone::canvas_of(), as AgentHost::screenshot() gives it to the readers).
+cv::Mat go_canvas(const ImageViewRGB32& frame){
+    //  ImageRGB32's pixels are 0xAARRGGBB: in memory B, G, R, A.
+    const cv::Mat bgra((int)frame.height(), (int)frame.width(), CV_8UC4, (void*)frame.data(), frame.bytes_per_row());
+    cv::Mat bgr;
+    cv::cvtColor(bgra, bgr, cv::COLOR_BGRA2BGR);
+    return GO::Phone::canvas_of(bgr);
+}
+
+//  The readers of the Pokemon GO bot that say yes or no about a picture.
+bool go_check(const std::string& check, const cv::Mat& canvas, bool& known){
+    known = true;
+    if (check == "go_map")          return GO::Loop::map_visible(canvas);
+    if (check == "go_encounter")    return GO::Throw::in_encounter(canvas);
+    if (check == "go_dimmed")       return GO::Lock::is_dimmed(canvas);
+    if (check == "go_stop_spun")    return GO::Map::ring_spun(canvas);
+    if (check == "go_bag_full")     return GO::Map::bag_full(canvas);
+    if (check == "go_gift_screen")  return GO::Gifts::is_gift_screen(canvas);
+    if (check == "go_quest_gold")   return GO::Quests::quest_gold(canvas);
+    if (check == "go_versus")       return GO::Vision::is_versus(canvas);
+    if (check == "go_fight_hud")    return GO::Vision::hud_visible(canvas);
+    known = false;
+    return false;
+}
+
 }   //  namespace
 
 
@@ -121,6 +157,15 @@ const std::vector<std::string>& tester_picture_checks(){
         "frlg_battle_text_box",
         "frlg_option_menu",
         "frlg_fight_moves",
+        "go_map",
+        "go_encounter",
+        "go_dimmed",
+        "go_stop_spun",
+        "go_bag_full",
+        "go_gift_screen",
+        "go_quest_gold",
+        "go_versus",
+        "go_fight_hud",
     };
     return CHECKS;
 }
@@ -167,6 +212,13 @@ std::string run_tester_picture_check(
     }
     if (check == "frlg_fight_moves"){
         return check_fight_moves(logger, frame, expected);
+    }
+    if (check.starts_with("go_")){
+        bool known = false;
+        const bool read = go_check(check, go_canvas(frame), known);
+        if (known){
+            return compare_bool(check, read, expected);
+        }
     }
     return "Unknown check \"" + check + "\".";
 }
@@ -309,7 +361,7 @@ public:
     Test_TesterPictureChecks()
         : UnitTest("AIPlaysAll::TesterPictures - the checks")
     {
-        m_memory = 2 * 1920ull * 1080ull * 4;
+        m_memory = 2 * 1920ull * 1080ull * 4 + 3 * 1080ull * 2340ull * 4;
     }
     virtual UnitTestResult run(Logger& logger, CancellableScope&) const override{
         ImageRGB32 black(1920, 1080);
@@ -358,6 +410,26 @@ public:
         typo["text_sped"] = JsonValue("fast");
         if (run_tester_picture_check(logger, black, "frlg_option_menu", JsonValue(std::move(typo))).empty()){
             return "frlg_option_menu with an unknown option passed.";
+        }
+        //  The readers of the Pokemon GO bot, on a phone's black screen
+        //  (what Mobile/spin_stop.py and battle_vision.py say of it).
+        ImageRGB32 phone(1080, 2340);
+        phone.fill(0xff000000);
+        for (const char* check : {"go_map", "go_encounter", "go_stop_spun", "go_bag_full", "go_versus", "go_fight_hud"}){
+            const std::string result = run_tester_picture_check(logger, phone, check, JsonValue(false));
+            if (!result.empty()){
+                return "On a black phone screen: " + result;
+            }
+        }
+        if (!run_tester_picture_check(logger, phone, "go_dimmed", JsonValue(true)).empty()){
+            return "A black phone screen is not dimmed.";
+        }
+        phone.fill(0xff808080);
+        if (!run_tester_picture_check(logger, phone, "go_dimmed", JsonValue(false)).empty()){
+            return "A grey phone screen is dimmed.";
+        }
+        if (run_tester_picture_check(logger, phone, "go_no_such_check", JsonValue(true)).empty()){
+            return "An unknown check of Pokemon GO passed.";
         }
         if (run_tester_picture_case(logger, "TesterPictures/no such case.json").empty()){
             return "A case that is not there passed.";
