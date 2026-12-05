@@ -930,6 +930,28 @@ void use_best_move(
     if ((excluded & 0x0f) == 0x0f){
         excluded = memory.no_pp;
     }
+    //  Nothing left that does damage once the "useless" moves are left
+    //  out, but one of them does damage and has PP: its "took none" was a
+    //  turn without moving (paralyzed, asleep, confused) or a miss, not a
+    //  move that does nothing to the foe. Mt. Moon, 5 December 2026: TACKLE
+    //  "took none" of a PARAS (STUN SPORE) twice and was left out, VINE WHIP
+    //  ran out of PP, and GROWL was used 16 turns in a row until the party
+    //  fainted.
+    {
+        auto does_damage = [&](uint8_t left_out){
+            for (int i = 0; i < 4; i++){
+                if ((left_out & (1 << i)) == 0 && move_score(memory.moves[i], settings, opponent) > 0){
+                    return true;
+                }
+            }
+            return false;
+        };
+        if (!does_damage(excluded) && does_damage(memory.no_pp)){
+            console.log("Only moves without damage are left: trying the moves that \"took none\" again.", COLOR_ORANGE);
+            memory.useless = 0;
+            excluded = memory.no_pp;
+        }
+    }
     memory.probe = 0;
     int cursor_slot = 0;
     for (int attempt = 0; attempt < 4; attempt++){
@@ -1585,6 +1607,22 @@ BagUse heal_in_battle(ConsoleHandle& console, ProControllerContext& context, boo
 
 
 }   //  namespace
+
+
+bool damage_move_left(const StoryBattleMemory& memory){
+    bool known = false;
+    for (int i = 0; i < 4; i++){
+        const int move = memory.moves[i];
+        if (move < 0){
+            continue;
+        }
+        known = true;
+        if ((memory.no_pp & (1 << i)) == 0 && base_damage(AutoStoryDex::moves()[(size_t)move]) > 0){
+            return true;
+        }
+    }
+    return !known;
+}
 
 
 std::string read_fight_menu_move(Logger& logger, const ImageViewRGB32& frame, size_t slot){
@@ -2716,6 +2754,21 @@ StoryBattleResult run_story_battle(
                 }else if (kind == StoryBattleKind::WILD_RUN || (kind == StoryBattleKind::WILD && settings.wild_run)){
                     run = true;
                 }else if (kind == StoryBattleKind::CATCH || wanted){
+                    run = true;
+                }
+            }
+            //  A wild battle on the way that can only cost the team: low on
+            //  HP, or no move left that does damage. Running keeps what is
+            //  left for the trainers ahead. (Mt. Moon, 5 December 2026: a
+            //  BULBASAUR without PP for VINE WHIP fought every ZUBAT and
+            //  PARAS on the way and fainted.)
+            if (!run && kind == StoryBattleKind::WILD){
+                const bool low = memory.player_hp >= 0 && memory.player_hp < 0.25;
+                if (low || !damage_move_left(memory)){
+                    console.log(
+                        low ? "Low on HP in a wild battle: running." : "No move that does damage has PP left: running from the wild battle.",
+                        COLOR_ORANGE
+                    );
                     run = true;
                 }
             }
