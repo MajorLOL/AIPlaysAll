@@ -2966,11 +2966,35 @@ def is_gift_screen(img):
     return int(bow.sum()) > 40000
 
 
+FRIEND_LAST_Y = 1750        # a name lower than this lies next to the floating buttons (X, A-Z): the row is tapped ...
+FRIEND_AVATAR_X, FRIEND_AVATAR_DY = 220, 40     # ... on its avatar at the left instead (far from them)
+PROFILE_WORDS = {"SEND", "GIFT", "TRADE", "BATTLE", "LEVEL", "FRIENDSHIP", "TOTAL", "ACTIVITY", "REMOVE", "FRIEND"}
+
+
+def profile_name_ok(img, name):
+    """The profile that opened is that of `name` (build 0.3.0.6: a tap on the last row opened another friend).
+    The name stands at the top left ('CrypticAura & Solgaleo'); nothing read there is no reason to doubt the tap."""
+    words = [w for _t, _x, _y, ws in ocr_lines(img, 150, 550) for w, wx, _wy in ws
+             if wx < 1000 and re.fullmatch(r"[A-Z0-9_]{4,15}", w) and w not in PROFILE_WORDS]
+    return not words or any(_like(w, name, 0.75) for w in words)
+
+
 def visit_friend(f, want_open, want_send, st):
     name = f["name"]
-    S.tap(f["x"], f["y"])
+    if f["y"] > FRIEND_LAST_Y:                     # (the last row: its name can stand right next to the X button)
+        S.tap(FRIEND_AVATAR_X, f["y"] + FRIEND_AVATAR_DY)
+    else:
+        S.tap(f["x"], f["y"])
     time.sleep(3.5)
     img = S.screenshot()
+    if not (f["gift"] or is_gift_screen(img)) and not profile_name_ok(img, name):
+        save_async("g_friend_wrong.png", img)
+        if is_friend_list(img):
+            log(f"gifts: the tap on {name} opened nothing")
+            return
+        log(f"gifts: tapped {name} but another profile opened - going back")
+        back_to_list()
+        return
 
     if f["gift"] or is_gift_screen(img):           # tapping a friend with a gift opens the gift
         btn = find_pill_button(img) or (OPEN_BTN if is_gift_screen(img) else None)

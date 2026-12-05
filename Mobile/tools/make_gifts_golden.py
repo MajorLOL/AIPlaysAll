@@ -126,7 +126,7 @@ def friend(name, **kw):
     the place the bot taps on the icon (336, label - 140); remove_dy: how far below the icon the words REMOVE FRIEND are."""
     f = {"name": name, "when": "TODAY", "gift": None, "pending": None, "arrow": False, "open": "ok", "open_pill": True, "profile": "sendable",
          "button_y": 1500, "scroll0": 0, "after_icon": "which", "fail": "nogift", "spot": 0, "send": "ok", "sticker": "yes", "was_sent": False,
-         "icon_px": None, "icon_color": None, "icon_extra": [], "remove_dy": 100}
+         "icon_px": None, "icon_color": None, "icon_extra": [], "remove_dy": 100, "shown_name": None}
     f.update(kw)
     if f["pending"] is None:
         f["pending"] = f["gift"] is not None
@@ -165,7 +165,7 @@ class Sim:
         if s == "friends":
             key = ("friends", self.scroll, tuple((x["name"], x["when"], x["gift"], x["arrow"]) for x in self.friends))
         elif s == "profile":
-            key = ("profile", self.cur, self.prof_scroll, f["profile"], f["was_sent"], f["button_y"], f["icon_px"], str(f["icon_color"]), str(f["icon_extra"]), f["remove_dy"])
+            key = ("profile", self.cur, self.prof_scroll, f["profile"], f["was_sent"], f["button_y"], f["icon_px"], str(f["icon_color"]), str(f["icon_extra"]), f["remove_dy"], f["shown_name"])
         elif s == "gift_open":
             key = ("gift_open", f["open_pill"])
         elif s in ("gift_result", "gift_stuck_limit"):
@@ -214,7 +214,7 @@ class Sim:
             return frame([PLAIN, marker(n)], lines=[line(text, 300, 700)], texts={})
         if s == "profile":
             by = f["button_y"] - self.prof_scroll
-            ops, lines = [PLAIN, marker(n)], [line(f["name"], 884, 300 - self.prof_scroll)]
+            ops, lines = [PLAIN, marker(n)], [line(f["shown_name"] or f["name"], 884, 300 - self.prof_scroll)]
             if f["was_sent"] or f["profile"] == "sent":
                 lines.append(line("GIFT SENT", 336, by))
             elif f["profile"] == "trade":
@@ -265,7 +265,7 @@ class Sim:
                 self.screen = "friends"
         elif s == "friends":
             for i, row in enumerate(self.friends):
-                if near(520, self.row_y(i), 250, 100):
+                if near(520, self.row_y(i), 250, 100) or near(G.FRIEND_AVATAR_X, self.row_y(i) + G.FRIEND_AVATAR_DY, 120, 100):
                     self.cur, self.result_taps = i, 0
                     self.prof_scroll = row["scroll0"]
                     self.screen = "gift_open" if row["pending"] else "profile"
@@ -712,7 +712,7 @@ def stories():
     # ---- a visit to one friend: visit_friend()
     def visit(name, friends, want_open=True, want_send=True, st=None, **p):
         i = p.pop("who", 0)
-        f = {"name": friends[i]["name"], "x": 520, "y": 600 + 400 * i, "gift": friends[i].get("gift") is not None, "arrow": bool(friends[i].get("arrow"))}
+        f = {"name": friends[i]["name"], "x": p.pop("tap_x", 520), "y": 600 + 400 * i, "gift": friends[i].get("gift") is not None, "arrow": bool(friends[i].get("arrow"))}
         sim(name, [call("visit_friend", f=f, want_open=want_open, want_send=want_send, st=st if st is not None else new_state())], friends, start="friends", **p)
 
     anna = {"name": "ANNA"}
@@ -723,6 +723,13 @@ def stories():
     visit("visit_send_the_third_gift", [dict(anna, spot=2)])
     visit("visit_send_no_gift_place_works", [dict(anna, spot=None)])
     visit("visit_send_is_stuck", [dict(anna, send="stuck")])
+    # build 0.3.0.6: the profile of another friend opened - back to the list; a name misread a little is the same friend
+    visit("visit_another_profile_opens", [dict(anna, shown_name="CRYPTICAURA")])
+    visit("visit_the_name_is_misread_a_little", [dict(anna, shown_name="ANNAA")])
+    visit("visit_the_name_is_not_read", [dict(anna, shown_name="&")])
+    four = [{"name": n} for n in ("ANNA", "BERT", "CARL", "DIRK")]
+    visit("visit_the_last_row_is_tapped_on_its_avatar", four, who=3)
+    visit("visit_the_tap_opens_nothing", [dict(anna)], tap_x=1600)
     visit("visit_send_is_stuck_with_a_green_button", [dict(anna, send="stuck", sticker="pill")])
     visit("visit_send_grey_icon", [dict(anna, profile="grey")])
     visit("visit_send_near_remove", [dict(anna, profile="remove")])
