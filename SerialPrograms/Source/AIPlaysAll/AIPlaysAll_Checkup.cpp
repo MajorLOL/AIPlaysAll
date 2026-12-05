@@ -44,6 +44,7 @@
 #include "CommonFramework/GlobalSettingsPanel.h"
 #include "CommonFramework/Logging/Logger.h"
 #include "CommonFramework/ResourceDownload/ResourceDownloadHelpers.h"
+#include "CommonFramework/VideoPipeline/Backends/CameraWidgetQt6_QQuickWidget.h"
 #include "CommonFramework/VideoPipeline/Backends/MediaServicesQt6.h"
 #include "Assistant/Assistant_Claude.h"
 #include "Assistant/Assistant_Http.h"
@@ -333,6 +334,25 @@ CheckResult check_own_tests(){
             for (const QString& line : report){
                 tell(line.toStdString());
             }
+        }
+    }
+    {
+        //  A card that sends 120 frames a second when opened at 60 (HD60 X):
+        //  every other one is left out; at 60, or opened at 120, none.
+        auto kept = [](qint64 step_us, size_t fps){
+            qint64 last = -1;
+            int count = 0;
+            for (int c = 0; c < 120; c++){
+                if (!CameraQt6_QQuickWidget::surplus_frame(last, c * step_us, fps)){
+                    count++;
+                }
+            }
+            return count;
+        };
+        if (kept(8333, 60) != 60 || kept(16667, 60) != 120 || kept(8333, 120) != 120 || kept(16667, 30) != 60){
+            failed += "leaving out the frames a card sends above the chosen rate";
+            tell("surplus_frame: kept " + std::to_string(kept(8333, 60)) + ", " + std::to_string(kept(16667, 60)) + ", " +
+                std::to_string(kept(8333, 120)) + ", " + std::to_string(kept(16667, 30)));
         }
     }
     if (!failed.isEmpty()){
