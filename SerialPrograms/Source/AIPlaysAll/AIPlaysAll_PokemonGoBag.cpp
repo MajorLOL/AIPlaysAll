@@ -294,6 +294,22 @@ std::optional<int> badge_count(Host& host, const cv::Mat& img, int y){
 
 //  ---- the question 'Discard <item>?'
 
+//  The digits of the number of 'Discard ...?' as read; one sign like l or | alone is a 1 (never more than one sign is guessed).
+static QString discard_digits(QString read){
+    read.replace("O", "0").replace("o", "0");
+    const QString bare = read.trimmed();
+    if (bare == "I" || bare == "l" || bare == "|" || bare == "!" || bare == "i"){
+        read = "1";
+    }
+    QString digits;
+    for (const QChar c : read){
+        if (c.isDigit()){
+            digits += c;
+        }
+    }
+    return digits;
+}
+
 std::optional<Dialog> discard_dialog(Host& host, const cv::Mat& img){
     const Nav::Lines lines = host.ocr_lines(img, 100, 2150, 0.6);
     const Nav::Line* title = nullptr;
@@ -337,8 +353,12 @@ std::optional<Dialog> discard_dialog(Host& host, const cv::Mat& img){
     cv::Mat gray, bw;
     cv::cvtColor(img(cv::Range(top, bottom), cv::Range(left, right)), gray, cv::COLOR_BGR2GRAY);
     cv::threshold(gray, bw, 0, 255, cv::THRESH_BINARY | cv::THRESH_OTSU);
-    QString read = host.ocr_line(bw, 1);
-    read.replace("O", "0").replace("o", "0");
+    QString read = discard_digits(host.ocr_line(bw, 1));
+    if (read.isEmpty()){        //  (build 0.3.0.11: a lone digit close to the edges was not read) - once more with white around it
+        cv::Mat padded;
+        cv::copyMakeBorder(bw, padded, 40, 40, 40, 40, cv::BORDER_CONSTANT, cv::Scalar(255));
+        read = discard_digits(host.ocr_line(padded, 1));
+    }
     Dialog d;
     d.title = title->text;
     number_of(read, d.n, d.n_text);
