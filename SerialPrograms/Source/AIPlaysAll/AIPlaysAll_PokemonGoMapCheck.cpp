@@ -145,6 +145,9 @@ QJsonObject state_json(const State& st){
     if (st.bag_cleaned.has_value()){
         bag["cleaned"] = *st.bag_cleaned;
     }
+    if (st.bag_start.has_value()){
+        bag["start"] = *st.bag_start;
+    }
     out["bag_state"] = bag;
     out["catch"] = st.catching;
     QJsonArray cooldown;
@@ -298,6 +301,9 @@ State state_of(const QJsonObject& init){
             if (o.contains("cleaned")){
                 st.bag_cleaned = o.value("cleaned").toDouble();
             }
+            if (o.contains("start")){
+                st.bag_start = o.value("start").toDouble();
+            }
         }else if (key == "menu_check"){
             st.menu_check_last = o.value("last").toDouble(st.menu_check_last);
         }else if (key == "gift_timer"){
@@ -327,6 +333,7 @@ public:
         m_settings = m_spec.value("settings").toObject();
         m_wanted = QJsonObject{
             {"gifts_open", false}, {"gifts_send", false}, {"daily_cycle", false}, {"close_when_full", false}, {"spin_only_when_full", false},
+            {"bag_first", false},
         };
         const QJsonObject wanted = m_spec.value("wanted").toObject();
         for (auto it = wanted.begin(); it != wanted.end(); ++it){
