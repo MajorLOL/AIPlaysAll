@@ -1,0 +1,7 @@
+{
+ "@what": "AIPlaysAll: las cazas de variocolores de FRLG cuentan los encuentros por especie.",
+ "@quality": "machine translation",
+ "Encounters per Species (experimental)": "Encuentros por especie (experimental)",
+ "<b>Game Language:</b><br>Set it to count the encounters per species: the program reads the name in the foe's box after each battle starts. Leave it on None to count only the encounters.": "<b>Idioma del juego:</b><br>Elígelo para contar los encuentros por especie: el programa lee el nombre en el recuadro del rival al empezar cada combate. Déjalo en None para contar solo los encuentros.",
+ "<b>Seen this run:</b>": "<b>Vistos en esta partida:</b>"
+}

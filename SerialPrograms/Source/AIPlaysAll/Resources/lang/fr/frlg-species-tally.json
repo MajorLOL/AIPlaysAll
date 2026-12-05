@@ -1,0 +1,7 @@
+{
+ "@what": "AIPlaysAll : les chasses aux chromatiques de FRLG comptent les rencontres par espèce.",
+ "@quality": "machine translation",
+ "Encounters per Species (experimental)": "Rencontres par espèce (expérimental)",
+ "<b>Game Language:</b><br>Set it to count the encounters per species: the program reads the name in the foe's box after each battle starts. Leave it on None to count only the encounters.": "<b>Langue du jeu :</b><br>Réglez-la pour compter les rencontres par espèce : le programme lit le nom dans la case de l'adversaire après le début de chaque combat. Laissez-la sur None pour ne compter que les rencontres.",
+ "<b>Seen this run:</b>": "<b>Vus pendant cette partie :</b>"
+}
