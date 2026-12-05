@@ -47,7 +47,19 @@ struct MobileInfo{
     int height = 0;
     QString version;            //  of the agent ("0.1.0" did not say what it can do)
     QStringList features;       //  what it can do beyond 0.1.0: "tap_kind", "app", "bot_file", "touch", "app_list", "heat", "power", "display"
+    QString video_source;       //  where its live picture comes from now: "scrcpy" or "screenrecord" (empty: an agent before 0.5.3)
 };
+
+//  What an agent said the last time any part of the program asked it
+//  (MobileAgent::info()), for the debug report ("Copy for Claude"): the phone,
+//  the agent's version and the source of the live picture, without fishing
+//  them out of the log. False: no agent answered since the start.
+struct MobileSeen{
+    MobileInfo info;
+    QString where;              //  "aiplaysall.local:8765"
+    qint64 msec = 0;            //  when (ms since the epoch)
+};
+bool last_mobile_info(MobileSeen& seen);
 
 //  What the agent keeps for the change of the display (/v1/display?only=files): the record of what was changed (its text; nothing when there is none),
 //  whether the two switch files exist on the Pi, and where the three files are.

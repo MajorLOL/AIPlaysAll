@@ -13,6 +13,7 @@
 #include <QStandardItemModel>
 #include <QVBoxLayout>
 #include "Common/Cpp/Color.h"
+#include "Common/Cpp/Json/JsonArray.h"
 #include "Common/Cpp/Json/JsonObject.h"
 #include "Common/Cpp/Options/ConfigOption.h"
 #include "Common/Qt/NoWheelComboBox.h"
@@ -298,11 +299,90 @@ private:
 }
 
 
+namespace{
+
+//  The lists for the setup, made once: their pictures are loaded then.
+const std::vector<std::unique_ptr<PanelListDescriptor>>& setup_lists(){
+    static const std::vector<std::unique_ptr<PanelListDescriptor>> lists = make_all_lists();
+    return lists;
+}
+
+//  One option of a program as it goes in the debug report: its value as JSON
+//  on one line, or only how many there are when that is long (a list of 386
+//  Pokemon says nothing that helps).
+std::string report_option_value(const JsonValue& value){
+    std::string text = value.dump(0);
+    for (char& ch : text){
+        if (ch == '\r' || ch == '\n'){
+            ch = ' ';
+        }
+    }
+    if (text.size() <= 160){
+        return text;
+    }
+    if (const JsonArray* array = value.to_array()){
+        return "(a list of " + std::to_string(array->size()) + ")";
+    }
+    if (const JsonObject* object = value.to_object()){
+        return "(" + std::to_string(object->size()) + " settings)";
+    }
+    return text.substr(0, 157) + "...";
+}
+
+}
+
+
+QString setup_options_text(int game, const QString& program){
+    const std::vector<std::unique_ptr<PanelListDescriptor>>& lists = setup_lists();
+    if (game < 0 || (size_t)game >= lists.size()){
+        return QString();
+    }
+    try{
+        //  As make_setup_options(): the page is made, not shown, and takes no
+        //  card, sound or board.
+        AIPlaysAll::SetupChoicesOff only_options;
+        PanelListDescriptor::ProgramPanel panel = lists[(size_t)game]->make_program_panel(program.toStdString());
+        if (panel.session == nullptr || panel.descriptor == nullptr){
+            return QString();
+        }
+        const std::string id = panel.descriptor->identifier();
+        JsonValue* node = PERSISTENT_SETTINGS().panels.get_value(id);
+        const JsonObject* stored = node == nullptr ? nullptr : node->to_object();
+        if (stored != nullptr){
+            JsonObject options;
+            for (const auto& item : *stored){
+                if (item.first != "ConsoleSetup"){
+                    options[item.first] = item.second.clone();
+                }
+            }
+            panel.session->load_json(JsonValue(std::move(options)));
+        }
+        const JsonValue now = panel.session->to_json();
+        const JsonObject* object = now.to_object();
+        if (object == nullptr){
+            return QString();
+        }
+        std::string text = id;
+        for (const auto& item : *object){
+            //  The console is in Devices; the notifications are where the
+            //  webhooks are, and say nothing about how a run went.
+            const QString key = QString::fromStdString(item.first);
+            if (key == "ConsoleSetup" || key.contains("NOTIF", Qt::CaseInsensitive)){
+                continue;
+            }
+            text += "\n" + item.first + ": " + report_option_value(item.second);
+        }
+        return QString::fromStdString(text);
+    }catch (...){
+        return QString();
+    }
+}
+
+
 std::unique_ptr<AIPlaysAll::SetupProgramOptions> make_setup_options(
     QWidget* parent, int game, const QString& program
 ){
-    //  The lists are made once: their pictures are loaded then.
-    static const std::vector<std::unique_ptr<PanelListDescriptor>> lists = make_all_lists();
+    const std::vector<std::unique_ptr<PanelListDescriptor>>& lists = setup_lists();
     if (game < 0 || (size_t)game >= lists.size()){
         return nullptr;
     }

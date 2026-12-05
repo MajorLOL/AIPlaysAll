@@ -101,6 +101,7 @@
 #include "AIPlaysAll_Embed.h"
 #include "AIPlaysAll_Firmware.h"
 #include "AIPlaysAll_HardwareOverview.h"
+#include "AIPlaysAll_InstancePaths.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_Logo.h"
 #include "AIPlaysAll_Mobile.h"
@@ -7013,6 +7014,7 @@ private:
             entry.level = line.level;
             entry.text = line.text;
             entry.at = m_clock - (double)(now - line.msec) / 1000.0;
+            note_run(entry);
             m_log.push_back(entry);
             m_last_serial = std::max(m_last_serial, line.serial);
         }
@@ -7023,6 +7025,106 @@ private:
             //  What is read stays where it is.
             m_log_offset += (int)lines.size();
         }
+    }
+    //  The runs of programs that the log tells of (here or on the page of the
+    //  program, by Pokemon Automation's lines), for the report: a report of
+    //  only the start-up says so at its top. They stay when the log is cut.
+    void note_run(const LogEntry& entry){
+        const QString& text = entry.text;
+        const qsizetype start = text.indexOf("Starting Program: ");
+        if (start >= 0){
+            if (!m_runs.empty() && m_runs.back().end == 0){
+                m_runs.back().end = entry.msec;
+                m_runs.back().how = "the log does not say how it ended";
+            }
+            RunSeen run;
+            run.program = text.mid(start + 18).remove("</b>").trimmed();
+            run.start = entry.msec;
+            m_runs.push_back(run);
+            if (m_runs.size() > 20){
+                m_runs.erase(m_runs.begin());
+            }
+            return;
+        }
+        if (m_runs.empty() || m_runs.back().end != 0){
+            return;
+        }
+        //  (Pokemon Automation's lines, ProgramSession.cpp. A page that is made
+        //  for its options only says nothing of a run: "STOPPED" ends one only
+        //  after one of the others.)
+        RunSeen& run = m_runs.back();
+        if (text.contains("Received Stop Request")){
+            run.stop_pressed = true;
+            run.ending = true;
+        }else if (text.contains("Program finished normally!")){
+            run.how = "finished";
+            run.ending = true;
+        }else if (text.contains("Program finished early!")){
+            run.how = "finished early";
+            run.ending = true;
+        }else if (text.contains("Program stopped with an exception!") || text.contains("Program stopped due to connection issue.")){
+            run.how = "error";
+            run.ending = true;
+            return;
+        }else if (text.contains("Program State: STOPPING")){
+            run.ending = true;
+        }else if (text.contains("Program State: STOPPED") && run.ending){
+            run.end = entry.msec;
+        }
+        if (entry.level >= 2 && run.error.isEmpty()){
+            run.error = text.left(300);
+        }
+    }
+    static QString duration_text(qint64 msec){
+        const qint64 seconds = std::max<qint64>(0, msec / 1000);
+        if (seconds < 60){
+            return QString::number(seconds) + " s";
+        }
+        if (seconds < 3600){
+            return QString::number(seconds / 60) + " min " + QString::number(seconds % 60) + " s";
+        }
+        return QString::number(seconds / 3600) + " h " + QString::number(seconds / 60 % 60) + " min";
+    }
+    QStringList runs_text() const{
+        QStringList out;
+        if (m_runs.empty()){
+            out << "No program ran since AIPlaysAll started: this report has only the start-up. "
+                "For a problem in a program, start it and press Copy for Claude once it went wrong.";
+            return out;
+        }
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        const size_t from = m_runs.size() > 5 ? m_runs.size() - 5 : 0;
+        if (from > 0){
+            out << "(" + QString::number(from) + " runs before these)";
+        }
+        for (size_t c = from; c < m_runs.size(); c++){
+            const RunSeen& run = m_runs[c];
+            QString line = "- " + QDateTime::fromMSecsSinceEpoch(run.start).toString("HH:mm:ss");
+            if (run.end == 0){
+                line += ", still running (" + duration_text(now - run.start) + " now)";
+            }else{
+                line += " to " + QDateTime::fromMSecsSinceEpoch(run.end).toString("HH:mm:ss") + " (" + duration_text(run.end - run.start) + ")";
+            }
+            line += ": " + run.program;
+            if (run.end != 0){
+                if (run.how == "error"){
+                    line += ", stopped with an error";
+                }else if (run.how.startsWith("the log")){
+                    line += " (" + run.how + ")";
+                }else if (run.stop_pressed){
+                    line += ", stopped with Stop";
+                }else if (!run.how.isEmpty()){
+                    line += ", " + run.how;
+                }else{
+                    line += ", stopped";
+                }
+            }
+            out << line;
+            if (!run.error.isEmpty()){
+                out << "  First error: " + run.error;
+            }
+        }
+        return out;
     }
     std::vector<const LogEntry*> visible_lines() const{
         std::vector<const LogEntry*> shown;
@@ -7075,6 +7177,31 @@ private:
         }
     }
 
+    //  Whether the report folds two lines of the log (their digits made '#')
+    //  into one: -1 they are the same; the index of the one word that is
+    //  another in lines of six words or more (the Pokemon GO bot names each
+    //  friend that has a gift already: fifty lines that say one thing); -2 not.
+    static qsizetype same_shape(const QString& a, const QString& b){
+        if (a == b){
+            return -1;
+        }
+        const QStringList x = a.split(' ');
+        const QStringList y = b.split(' ');
+        if (x.size() != y.size() || x.size() < 6){
+            return -2;
+        }
+        qsizetype other = -2;
+        for (qsizetype c = 0; c < x.size(); c++){
+            if (x[c] != y[c]){
+                if (other >= 0){
+                    return -2;
+                }
+                other = c;
+            }
+        }
+        return other;
+    }
+
     //  The lines of the log for the report, newest last, in at most "budget"
     //  characters: a line that comes again and again with only other numbers
     //  in it (the keyboard, the audio formats, a counter) once, with how many
@@ -7088,6 +7215,10 @@ private:
             const LogEntry* first;
             const LogEntry* last;
             size_t more;
+            //  The other words of the folded lines (the first few), and where
+            //  in the line that word is (-1: none yet).
+            QStringList words;
+            qsizetype word_at = -1;
         };
         std::vector<Group> groups;
         QString last_shape;
@@ -7098,19 +7229,32 @@ private:
                     ch = '#';
                 }
             }
-            if (!groups.empty() && groups.back().first->level == entry->level && shape == last_shape){
-                groups.back().last = entry;
-                groups.back().more++;
-                continue;
+            if (!groups.empty() && groups.back().first->level == entry->level){
+                Group& group = groups.back();
+                const qsizetype other = same_shape(shape, last_shape);
+                if (other == -1 || (other >= 0 && (group.word_at < 0 || group.word_at == other))){
+                    group.last = entry;
+                    group.more++;
+                    if (other >= 0){
+                        group.word_at = other;
+                        if (group.words.size() < 8){
+                            group.words << entry->text.split(' ').value(other);
+                        }
+                    }
+                    continue;
+                }
             }
-            groups.push_back(Group{entry, entry, 0});
+            groups.push_back(Group{entry, entry, 0, QStringList(), -1});
             last_shape = shape;
         }
         const auto text_of = [](const Group& group){
             QString text = line_text(*group.first);
             if (group.more > 0){
-                text += "\n" + time_text(group.last->msec) + " (the same line " +
-                    QString::number(group.more) + " more times, with other numbers)";
+                text += "\n" + time_text(group.last->msec) + " (the same line " + QString::number(group.more) + " more times";
+                if (!group.words.isEmpty()){
+                    text += ", once each with " + group.words.join(", ") + ((size_t)group.words.size() < group.more ? ", ..." : "") + " in its place";
+                }
+                text += group.words.isEmpty() ? ", with other numbers)" : ")";
             }
             return text;
         };
@@ -7160,14 +7304,41 @@ private:
         out << "Time: " + QDateTime::currentDateTime().toString("yyyy-MM-dd HH:mm:ss");
         out << "System: " + QSysInfo::prettyProductName() + " (" + QSysInfo::currentCpuArchitecture() + "), Qt " + QString::fromLatin1(qVersion());
         out << "Language: " + current_language_code();
+        //  Each installation has its own settings, and so its own options and
+        //  start point (installation 2 once began AutoStory at C0_01).
+        out << "Installation: " + QString::fromStdString(current_instance()) +
+            (m_request->console_code.isEmpty() ? QString() : ", console " + m_request->console_code);
+        out << "";
+        //  Whether a program ran at all, and how it ended: a report of only
+        //  the start-up is no use for a problem in a program.
+        out << "## Runs";
+        out << runs_text();
         out << "";
         out << "## What was chosen";
-        if (const HomeProgram* program = selected_program()){
-            out << "Program: " + program->name + (program->tag.isEmpty() ? QString() : " (" + program->tag + ": " + program->tag_meaning + ")");
+        const HomeProgram* program = selected_program();
+        if (program != nullptr){
+            out << "Program: " + program->name + (program->tag.isEmpty() ? QString() : " [" + program->tag + "]");
         }else{
             out << "Program: none";
         }
         out << "Game: " + m_game_name;
+        //  Its options as they are kept (what the next start uses): they often
+        //  explain what happened (the start segment of AutoStory, the apps,
+        //  battles and times of GO Auto play).
+        QString program_id;
+        if (program != nullptr && m_request->options_text){
+            QStringList options = m_request->options_text(program->game, program->name).split('\n', Qt::SkipEmptyParts);
+            if (!options.isEmpty()){
+                program_id = options.takeFirst();
+                out << "Program id: " + program_id;
+            }
+            if (!options.isEmpty()){
+                out << "Options (as kept now):";
+                for (const QString& option : options){
+                    out << "  " + option;
+                }
+            }
+        }
         out << "";
         out << "## Devices";
         if (m_input.video_index() >= 0){
@@ -7190,6 +7361,19 @@ private:
         }else{
             out << "Audio: " + (m_input.audio_name().isEmpty() ? QString("no input found for this card") : m_input.audio_name() + ", cannot be read");
         }
+        //  The phone: what its agent on the Pi said the last time it was asked.
+        const bool phone = m_request->console_code == "mobile" ||
+            (m_input.video_index() >= 0 && m_input.video_names()[m_input.video_index()].startsWith("Phone"));
+        MobileSeen seen;
+        if (last_mobile_info(seen)){
+            out << "Phone: " + seen.info.model + ", Android " + seen.info.android + ", " +
+                QString::number(seen.info.width) + "x" + QString::number(seen.info.height) +
+                "; agent " + (seen.info.version.isEmpty() ? QString("?") : seen.info.version) + " at " + seen.where +
+                "; live picture from " + (seen.info.video_source.isEmpty() ? QString("? (the agent does not say: before 0.5.3)") : seen.info.video_source) +
+                " (asked " + QDateTime::fromMSecsSinceEpoch(seen.msec).toString("HH:mm:ss") + ")";
+        }else if (phone){
+            out << "Phone: its agent on the Pi did not answer since the start (or was not asked)";
+        }
         out << "Board: " + (m_board_ok ? m_board_name : QString("not found"));
         out << "Serial ports: " + (m_ports.isEmpty() ? QString("none") : m_ports.join(", "));
         out << "Video inputs: " + (m_input.video_names().isEmpty() ? QString("none") : m_input.video_names().join(", "));
@@ -7197,7 +7381,16 @@ private:
         out << "";
         //  Good/Fair/Poor for the computer and the card, from the last program's start.
         out << "## Hardware";
-        out << hardware_overview(last_hardware_measurement()).text_lines();
+        const HardwareOverview hardware = hardware_overview(last_hardware_measurement());
+        if (phone && hardware.measured){
+            //  It is measured with the capture card: of no use for the phone.
+            out << "Hardware: measured with a capture card, not for the phone (last: " + hardware.date + ", " + hardware.program + ").";
+        }else{
+            out << hardware.text_lines();
+            if (hardware.measured && !program_id.isEmpty() && hardware.program != program_id){
+                out << "  (Measured for another program than " + program_id + ".)";
+            }
+        }
         out << "";
         std::vector<const LogEntry*> lines;
         QString what;
@@ -7226,7 +7419,7 @@ private:
             what = kept == lines.size()
                 ? "all " + QString::number(lines.size()) + " lines"
                 : "the last " + QString::number(kept) + " of " + QString::number(lines.size()) + " lines";
-            what += " (a line that comes again with other numbers: once, with how many more)";
+            what += " (a line that comes again with other numbers or one other word: once, with how many more)";
             if (empty_range){
                 what = range + " held no line, so " + what;
             }
@@ -9094,6 +9287,18 @@ private:
     double m_run_wait = 0;
     //  When it ran (start and end on the clock of the page; end -1: it runs).
     std::vector<std::pair<double, double>> m_run_spans;
+    //  The runs the log told of, here or on the page of the program (see
+    //  note_run()), the last 20.
+    struct RunSeen{
+        QString program;        //  its id: "PokemonFRLG:AutoStory"
+        qint64 start = 0;       //  ms since the epoch
+        qint64 end = 0;         //  0: it runs
+        QString how;            //  "finished", "finished early", "error"; empty: not said
+        QString error;          //  the first error line in it
+        bool stop_pressed = false;
+        bool ending = false;    //  the log said it ends (Stop, finished, an error)
+    };
+    std::vector<RunSeen> m_runs;
     //  To start once the page is there.
     QString m_autostart;
     std::deque<double> m_key_times;
@@ -18652,6 +18857,12 @@ int run_setup_test(QApplication& application, const QString& folder){
         with_programs.programs = test_programs();
         with_programs.log_poll = log.source();
         with_programs.build = "AIPlaysAll test build";
+        //  The options of the program as text, for the report (one is private).
+        with_programs.options_text = [](int, const QString& program){
+            return program == "Turbo A"
+                ? QString("NintendoSwitch:TurboA\nSTART_SEGMENT: \"c2_02_mt_moon\"\nTWITCH_TOKEN: \"abcdef123456\"")
+                : QString();
+        };
         Canvas programs_canvas(with_programs, true);
         programs_canvas.resize(1920, 1080);
         programs_canvas.set_app_folder(app);
@@ -18769,6 +18980,33 @@ int run_setup_test(QApplication& application, const QString& folder){
         checker.check(report.contains("ERROR Video: black frame, signal lost?") && report.contains("WARN Board: no answer after 1.2 s"), "it has the lines of the log, with their levels");
         checker.check(report.contains("System:"), "it says what computer it is");
         checker.check(report.contains("## Output log, all "), "it has all the lines this screen has, not only the last 200");
+        checker.check(report.contains("Installation: 1"), "it says which installation it is");
+        checker.check(report.contains("No program ran since AIPlaysAll started"), "a report of only the start-up says so");
+        checker.check(report.contains("Program id: NintendoSwitch:TurboA") && report.contains("  START_SEGMENT: \"c2_02_mt_moon\""),
+            "it has the options of the program");
+        checker.check(report.contains("TWITCH_TOKEN: <hidden>") && !report.contains("abcdef123456"), "without what is private in them");
+        //  A run, and lines that say one thing with another name each.
+        log.add(0, "[Program]: <b>Starting Program: NintendoSwitch:TurboA</b>");
+        log.add(0, "[Program]: gifts: ANNA already has a gift from you - not visiting");
+        log.add(0, "[Program]: gifts: BOB already has a gift from you - not visiting");
+        log.add(0, "[Program]: gifts: CARL already has a gift from you - not visiting");
+        log.add(2, "[Program]: Turbo A: the console did not answer");
+        log.add(0, "[Program]: Received Stop Request");
+        log.add(0, "[Program]: Program finished early!");
+        log.add(0, "[Program]: Program State: STOPPED");
+        programs_canvas.wait(1.2);
+        programs_canvas.click("copy-claude");
+        const QString after_run = programs_canvas.copied();
+        checker.check(after_run.contains(": NintendoSwitch:TurboA, stopped with Stop") && !after_run.contains("No program ran"),
+            "after a run it says what ran, how long and how it ended");
+        checker.check(after_run.contains("  First error: [Program]: Turbo A: the console did not answer"), "and its first error");
+        checker.check(after_run.contains("once each with BOB, CARL in its place") && !after_run.contains("BOB already"),
+            "lines with only another name are folded");
+        checker.check(setup_log_level("[Global]: Serial port refresh took 250 ms. Further updates shorter than this will be suppressed.", 1) == 0 &&
+            setup_log_level("Current Stats: Runs: 3 - Errors: 1 - Wins: 2", 0) == 0 &&
+            setup_log_level("Found 2 unsent error reports.", 0) == 0 &&
+            setup_log_level("ConnectionException: GetCommState() failed. Error = 5", 0) == 2,
+            "harmless lines are no warning or error, real ones still are");
         programs_canvas.wait(0.3);
         save(programs_canvas, folder, "setup-46-programs-copied");
 

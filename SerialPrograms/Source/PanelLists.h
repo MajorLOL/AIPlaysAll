@@ -45,6 +45,12 @@ std::unique_ptr<AIPlaysAll::SetupProgramOptions> make_setup_options(
     QWidget* parent, int game, const QString& program
 );
 
+// The options of that program as its page keeps them, for the debug report
+// ("Copy for Claude"): its id on the first line, then one "NAME: value" a
+// line (a long list as how many there are; without its console and its
+// notifications). Empty when there is no such program.
+QString setup_options_text(int game, const QString& program);
+
 
 // The program selection UI on the left side of the program window.
 // It has a dropdown menu to select which Switch game's program list to show, a
