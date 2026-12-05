@@ -284,12 +284,9 @@ Language find_game_language(StoryRuntime& rt){
     }
     pbf_wait(context, 300ms);
     context.wait_for_all_requests();
+    //  Not Japanese: that needs the Japanese OCR model (85 MB), so a
+    //  Japanese game is chosen by hand.
     found = language_from_start_menu(read_story_text(console, WHOLE_GAME, false, Language::English), "", 1);
-    if (found == Language::None){
-        //  Japanese: the letters are not Latin ones (the Japanese OCR model
-        //  is downloaded the first time).
-        found = language_from_start_menu("", read_story_text(console, WHOLE_GAME, false, Language::Japanese), 1);
-    }
     pbf_press_button(context, BUTTON_B, 200ms, 800ms);
     context.wait_for_all_requests();
     return found;
@@ -1026,7 +1023,7 @@ ClaudePlays::ClaudePlays()
         "<b>Game language:</b><br>The language of your game. The program reads the screen in it to keep Claude "
         "from what it may not do (below), and Claude is told. Automatic: at the start the program reads the "
         "start menu (it presses START and B once, in the overworld) and takes the language of its words; if "
-        "that fails, English, and the log says so. Every language but English is new and experimental: the "
+        "that fails, English, and the log says so. Japanese is not found automatically: choose it here. Every language but English is new and experimental: the "
         "program's own routines (walking, battles, text) were made for the English game, so Claude looks at "
         "the pictures more often. Japanese needs the program's OCR model for Japanese, which it downloads "
         "the first time.",
