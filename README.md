@@ -51,6 +51,7 @@ Until the first stable build, take the newest beta, or the newest build when the
 | [Consoles](docs/CONSOLES.md) | Every console: what goes in between, which buttons, what is not known yet |
 | [Hardware tests](docs/HARDWARE-TESTS.md) | What to try on real hardware, item by item |
 | [Streaming](docs/STREAMING.md) | OBS, Twitch and Discord |
+| [Pokémon GO Auto play](docs/GO-AUTOPLAY.md) | What Auto play does, its options, and what to do when it gets stuck; [every step](docs/GO-AUTOPLAY-STEPS.md) of a run |
 | [The phone](Mobile) | The Pokémon GO bot for a Raspberry Pi and an Android phone |
 | [Claude in the program](SerialPrograms/Source/AIPlaysAll/ASSISTANT.md) | The Claude panel and AI Plays, and what Claude may and may not do |
 | [Developing](docs/DEVELOPING.md) | Building, the tests, where the code is, translations |
