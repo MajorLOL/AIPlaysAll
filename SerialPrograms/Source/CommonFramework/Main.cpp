@@ -621,6 +621,10 @@ int run_program(int argc, char *argv[]){
         AIPlaysAll::set_options_maker([](QWidget* parent, int game, const QString& program){
             return make_setup_options(parent, game, program);
         });
+        //  And as text, for the debug report of that page.
+        AIPlaysAll::set_options_texter([](int game, const QString& program){
+            return setup_options_text(game, program);
+        });
         //  The test of the interface also checks that the games can be listed
         //  now, before the main window is made, as the setup needs.
         for (int i = 1; i < argc; i++){

@@ -33,12 +33,19 @@ const std::vector<Rule>& rules(){
         list.push_back({QRegularExpression("\\bgh[pousr]_[A-Za-z0-9]{20,}"), "<token>"});
         //  A Discord bot token: three parts with dots.
         list.push_back({QRegularExpression("\\b[MNO][A-Za-z0-9_-]{23,27}\\.[A-Za-z0-9_-]{6}\\.[A-Za-z0-9_-]{27,}"), "<token>"});
+        //  A Twitch stream key, alone or at the end of the address of the
+        //  stream (rtmp://live.twitch.tv/app/<key>), and a chat token.
+        list.push_back({QRegularExpression("(rtmps?://[^\\s/]+(?::\\d+)?/[^\\s/]+/)[^\\s\"']+", I), "\\1<stream key>"});
+        list.push_back({QRegularExpression("\\blive_\\d+_[A-Za-z0-9]{10,}"), "<stream key>"});
+        list.push_back({QRegularExpression("oauth:[A-Za-z0-9]{10,}", I), "oauth:<hidden>"});
+        //  An e-mail address.
+        list.push_back({QRegularExpression("\\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}\\b"), "<e-mail>"});
         //  "Authorization: Bearer abc", "Bearer abc".
         list.push_back({QRegularExpression("\\bBearer\\s+[A-Za-z0-9._~+/=-]{8,}", I), "Bearer <hidden>"});
         //  token = value, "password": "value", api key: value.
         list.push_back({
             QRegularExpression(
-                "(\\b(?:[A-Za-z_]*token|[A-Za-z_]*secret|password|passwd|api[ _-]?key|authorization)\\b[\"']?\\s*[:=]\\s*)(?:\"[^\"]*\"|'[^']*'|[^\\s,;]+)",
+                "(\\b(?:[A-Za-z_]*token|[A-Za-z_]*secret|password|passwd|psk|stream[ _-]?key|api[ _-]?key|authorization)\\b[\"']?\\s*[:=]\\s*)(?:\"[^\"]*\"|'[^']*'|[^\\s,;]+)",
                 I
             ),
             "\\1<hidden>"

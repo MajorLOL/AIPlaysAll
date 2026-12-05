@@ -183,6 +183,15 @@ void set_game_lister(std::function<void(std::vector<HomeGame>&, std::vector<Home
 //  They are kept where the page keeps them. Without it the panel is not
 //  offered.
 void set_options_maker(std::function<std::unique_ptr<SetupProgramOptions>(QWidget* parent, int game, const QString& program)> maker);
+//  The same options as text, for the debug report ("Copy for Claude"): see
+//  SetupRequest::options_text.
+void set_options_texter(std::function<QString(int game, const QString& program)> texter);
+
+//  The level of a line of the output log on the screen with the programs
+//  (0 information, 1 warning, 2 error), from its text and what its colour
+//  says ("by_color": 2 red, 1 orange or yellow, 0 other). Lines that are known
+//  to be harmless are information whatever their colour.
+int setup_log_level(const QString& text, int by_color);
 
 //  What the main window does with a game that was chosen when the setup is
 //  opened from its settings (the window is there then): shows the game, as a
