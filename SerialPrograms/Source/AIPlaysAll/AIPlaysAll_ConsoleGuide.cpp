@@ -199,7 +199,7 @@ const std::vector<Guide>& guides(){
             },
             "Slower than a board: the screen goes over the network and every tap goes through ADB. Fine for Pokemon GO, not for games where a fraction of a second counts. A wired network for the Pi helps.",
             {
-                "Pokemon GO: Auto play (spinning, catching, gifts, Team GO Rocket and the GO Pass, each one to choose), the Daily run, the GO Battle League and more.",
+                "Pokemon GO: Auto play (spinning, catching, gifts, Team GO Rocket, the GO Pass and GO Battle League, each one to choose; every Pokemon GO app of the phone one after the other, from a start time and for at most the minutes you give), and more.",
             },
             {
                 "Not tried with a real phone yet.",

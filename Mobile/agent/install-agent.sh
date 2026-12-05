@@ -14,7 +14,8 @@
 # you have sudo without a password only for the few commands the agent needs (the bot, an update, the USB rule); any
 # other sudo asks for your password (AIPLAYSALL_KEEP_SUDO=1 keeps sudo as it was).
 # Without --scrcpy, scrcpy's server is downloaded anyway (the version below, checked against its SHA-256): it gives
-# the sound of the phone for the stream in OBS (GET /v1/audio, Android 11+). The picture stays screenrecord's.
+# the sound of the phone for the stream in OBS (GET /v1/audio, Android 11+), and since agent 0.5.3 the live picture
+# too (the phone makes it small and repeats it when the screen stands still; screenrecord when it gives none).
 set -e
 SCRCPY_DEFAULT_VERSION="3.3.3"
 SCRCPY_DEFAULT_SHA256="7e70323ba7f259649dd4acce97ac4fefbae8102b2c6d91e2e7be613fd5354be0"

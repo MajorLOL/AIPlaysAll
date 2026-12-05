@@ -1,0 +1,11 @@
+{
+ "%1 is not found, but the AIPlaysAll agent answers on this network at %2.": "%1 wurde nicht gefunden, aber der AIPlaysAll-Agent antwortet in diesem Netzwerk unter %2.",
+ "No answer at %1, but the AIPlaysAll agent answers on this network at %2.": "Keine Antwort unter %1, aber der AIPlaysAll-Agent antwortet in diesem Netzwerk unter %2.",
+ "Press 'Use %1' to take that address and test it.": "Drücke 'Verwende %1', um diese Adresse zu übernehmen und zu testen.",
+ "Did you mean %1? That is the name the SD card gives the Pi.": "Meintest du %1? Diesen Namen gibt die SD-Karte dem Pi.",
+ "More than one agent answers: %1. Each Pi has its own token, so check that this is the right one.": "Mehr als ein Agent antwortet: %1. Jeder Pi hat sein eigenes Token, prüfe also, ob dies der richtige ist.",
+ "%1 is not found, and no AIPlaysAll agent answers anywhere on this network.": "%1 wurde nicht gefunden, und nirgends in diesem Netzwerk antwortet ein AIPlaysAll-Agent.",
+ "No answer at %1, and no AIPlaysAll agent answers anywhere on this network.": "Keine Antwort unter %1, und nirgends in diesem Netzwerk antwortet ein AIPlaysAll-Agent.",
+ "Check that the Pi has power and that the SD card is pushed all the way in: with a card that is not in properly the Pi does not start at all.": "Prüfe, ob der Pi Strom hat und die SD-Karte ganz eingesteckt ist: Mit einer Karte, die nicht richtig sitzt, startet der Pi gar nicht.",
+ "Use %1": "Verwende %1"
+}

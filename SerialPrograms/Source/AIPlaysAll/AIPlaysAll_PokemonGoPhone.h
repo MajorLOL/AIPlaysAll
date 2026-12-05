@@ -70,6 +70,7 @@ struct Options{
     QString tesseract;                  //  the tesseract program; empty: it is looked for
     QString package = "com.nianticlabs.pokemongo";   //  the Pokémon GO app that is closed and started
     QString models;                     //  the folder of the ONNX models of the screen classifier (AIPLAYSALL_MODELS); empty: none
+    QString test_logs;                  //  where a test log zip goes when the game had to be started again 3 times in 30 minutes (once); empty: none
 };
 
 //  What only the program that runs the bot knows.  Every one may be empty.
@@ -272,6 +273,9 @@ private:
     bool m_models_failed = false;
     Models::Models* models_locked();               //  (with m_models_lock held) opened the first time; nothing when it cannot be
     void models_broke(const std::exception& e);
+    std::vector<double> m_restarts;                 //  now_seconds() of the starts of the game again, the last 30 minutes
+    bool m_test_log_made = false;
+    void test_log_when_stuck();
 };
 
 
@@ -288,6 +292,10 @@ cv::Mat mat_of(const QImage& picture);
 //  INTER_LINEAR (spin_stop._normalize).
 cv::Mat canvas_of(const cv::Mat& screen);
 
+
+//  Adds a start of the game again at `now` (seconds) to `times` and drops those older than 30 minutes.  True: 3 or more in
+//  those 30 minutes, the bot is stuck again and again (time for a test log zip).
+bool restarted_too_often(std::vector<double>& times, double now);
 
 //  The day of battle_done.json of gamebot.py: "YYYY-MM-DD" of the local time.
 QString today_text();

@@ -65,7 +65,6 @@ struct Preset{
     bool spin;
     bool catching;
     bool gifts;
-    bool daily;
     bool rocket;
     bool quests;
     Kind kind;
@@ -87,56 +86,11 @@ const Preset PRESETS[] = {
         "rewards, each on or off, with all the options of the catch, the bag and the look. It is the normal play "
         "of the bot's own web interface. Pokémon GO must be on the map. AIPlaysAll starts the bot, shows what it "
         "writes and stops it when this program is stopped. Under Who plays AIPlaysAll can play itself instead "
-        "(experimental): spin, catch, gifts, Team GO Rocket and the GO Pass, with the clean-up of a full bag.",
-        true, true, true, false, false, false, Kind::SERVICE, true,
-    },
-    {
-        "AIPlaysAll:PokemonGO:Spin", "Spin PokéStops",
-        "Spins the PokéStops that the trainer stands at and walks to the next ones, with the Pokémon GO bot on the "
-        "Raspberry Pi of the phone. Pokémon GO must be on the map. AIPlaysAll starts the bot, shows what it writes "
-        "and stops it when this program is stopped.",
-        true, false, false, false, false, false, Kind::SERVICE,
-    },
-    {
-        "AIPlaysAll:PokemonGO:Catch", "Catch Pokémon",
-        "Catches the wild Pokémon that show up on the map, with the Pokémon GO bot on the Raspberry Pi of the "
-        "phone. Pokémon GO must be on the map. AIPlaysAll starts the bot, shows what it writes and stops it when "
-        "this program is stopped.",
-        false, true, false, false, false, false, Kind::SERVICE,
-    },
-    {
-        "AIPlaysAll:PokemonGO:SpinAndCatch", "Spin PokéStops and catch Pokémon",
-        "Spins the PokéStops and catches the Pokémon that show up, with the Pokémon GO bot on the Raspberry Pi of "
-        "the phone. Pokémon GO must be on the map. AIPlaysAll starts the bot, shows what it writes and stops it "
-        "when this program is stopped.",
-        true, true, false, false, false, false, Kind::SERVICE,
-    },
-    {
-        "AIPlaysAll:PokemonGO:Gifts", "Gifts",
-        "Opens the gifts that friends sent and sends gifts to friends, with the Pokémon GO bot on the Raspberry Pi "
-        "of the phone, or (under Who plays, experimental) with AIPlaysAll itself.",
-        false, false, true, false, false, false, Kind::SERVICE,
-    },
-    {
-        "AIPlaysAll:PokemonGO:Daily", "Daily run",
-        "The whole day's play in one: at the time you give, both Pokémon GO apps one after the other (spin, catch, "
-        "gifts), each until it is full or the time is up. Choose below to fight GO Battle League battles first, and "
-        "to keep the teams up to date once a week. The program stays and waits for the next day until it is stopped.",
-        true, true, true, true, false, false, Kind::SERVICE,
-    },
-    {
-        "AIPlaysAll:PokemonGO:Rocket", "Team GO Rocket battles",
-        "Spins PokéStops and battles the Team GO Rocket grunts and leaders that show up there, with the "
-        "recommended party (a missing third Pokémon is chosen); the Shadow Pokémon is caught afterwards. "
-        "Experimental: not tried on a phone with AIPlaysAll yet.",
-        true, false, false, false, true, false, Kind::SERVICE,
-    },
-    {
-        "AIPlaysAll:PokemonGO:Quests", "Claim GO Pass rewards",
-        "Spins PokéStops, catches Pokémon, and claims the GO Pass rewards whenever the quest button on the map "
-        "turns gold (a Pokémon as a reward is caught), with the Pokémon GO bot on the Raspberry Pi of the phone, or "
-        "(under Who plays, experimental) with AIPlaysAll itself. Experimental: not tried on a phone with AIPlaysAll yet.",
-        true, true, false, false, false, true, Kind::SERVICE,
+        "(experimental): spin, catch, gifts, Team GO Rocket and the GO Pass, with the clean-up of a full bag. "
+        "With \"Every Pokémon GO app\" on, it plays each Pokémon GO app of the phone (each one another account) "
+        "one after the other, from a start time and for at most the minutes you give, and can fight GO Battle "
+        "League battles first.",
+        true, true, true, false, false, Kind::SERVICE, true,
     },
     {
         "AIPlaysAll:PokemonGO:Battles", "GO Battle League",
@@ -147,7 +101,7 @@ const Preset PRESETS[] = {
         "on this computer), or, as before, the Python bot on the Pi. Pokémon GO must be on the map. Experimental: "
         "not tried on a real phone with AIPlaysAll yet. Fighting real trainers with a bot is against Niantic's Terms "
         "of Service.",
-        false, false, false, false, false, false, Kind::BATTLES,
+        false, false, false, false, false, Kind::BATTLES,
     },
     {
         "AIPlaysAll:PokemonGO:Teams", "Your Pokémon and teams",
@@ -156,7 +110,7 @@ const Preset PRESETS[] = {
         "per league, the scan of the Pokémon storage, shadow, lucky and purified, the teams, their moves and "
         "candy, and the tags of the team members. Pick the step; the weekly round does them all. Scanning "
         "everything takes an hour or more. Pokémon GO must be on the map. Experimental.",
-        false, false, false, false, false, false, Kind::TEAMS,
+        false, false, false, false, false, Kind::TEAMS,
     },
     {
         "AIPlaysAll:PokemonGO:Part", "One part of the bot",
@@ -166,7 +120,7 @@ const Preset PRESETS[] = {
         "own web interface does; the settings that are not shown here stay as the bot has them. Under Who plays, "
         "AIPlaysAll itself can run some of the parts (experimental): what the bot sees, normal play, catching, one "
         "throw, a Team GO Rocket battle and its fight, the bag, the GO Pass rewards and gifts.",
-        false, false, false, false, false, false, Kind::PART,
+        false, false, false, false, false, Kind::PART,
     },
 };
 constexpr size_t PRESET_COUNT = sizeof(PRESETS) / sizeof(PRESETS[0]);
@@ -319,7 +273,16 @@ public:
             LockMode::LOCK_WHILE_RUNNING,
             part_index("refresh")
         )
-        , BATTLE_DAILY("Fight GO Battle League battles first in the daily run (the app below, then spin and catch)", LockMode::LOCK_WHILE_RUNNING, false)
+        , BATTLE_AUTO(
+            "GO Battle League: fight the battles first (the app below, then the rest). Against real trainers: the likeliest to be "
+            "reported and banned, and never on a stream",
+            LockMode::LOCK_WHILE_RUNNING, false
+        )
+        , SCHEDULE_ON(
+            "Every Pokémon GO app of the phone (each one another account), one after the other: from the start time below, "
+            "for at most the minutes below, and again the next day",
+            LockMode::LOCK_WHILE_RUNNING, true
+        )
         , TEAMS_WEEKLY("Keep the teams up to date: once a week the leagues, tags, new Pokémon and teams of each game", LockMode::LOCK_WHILE_RUNNING, false)
         , BATTLE_LEAGUE(
             false,
@@ -403,7 +366,7 @@ public:
                 PA_ADD_OPTION(SPIN_ON);
                 PA_ADD_OPTION(CATCH_ON);
             }
-            if (preset.choose || preset.daily){
+            if (preset.choose){
                 PA_ADD_OPTION(ROCKET_ON);
                 PA_ADD_OPTION(QUESTS_ON);
             }
@@ -416,16 +379,17 @@ public:
             if (preset.catching && preset.spin){
                 PA_ADD_OPTION(SPIN_ONLY_WHEN_FULL);
             }
-            if (preset.gifts && !preset.daily){
+            if (preset.gifts){
                 PA_ADD_OPTION(GIFTS_OPEN);
                 PA_ADD_OPTION(GIFTS_SEND);
             }
-            if (preset.daily){
+            if (preset.choose){
+                PA_ADD_OPTION(SCHEDULE_ON);
                 PA_ADD_OPTION(DAILY_TIME);
                 PA_ADD_OPTION(DAILY_MAX_MIN);
                 PA_ADD_OPTION(DAILY_NOW);
                 PA_ADD_OPTION(EVENTS_ON);
-                PA_ADD_OPTION(BATTLE_DAILY);
+                PA_ADD_OPTION(BATTLE_AUTO);
                 PA_ADD_OPTION(BATTLE_LEAGUE);
                 PA_ADD_OPTION(BATTLE_COUNT);
                 PA_ADD_OPTION(BATTLE_APP);
@@ -473,10 +437,13 @@ public:
         if (m_preset.choose && !SPIN_ON && !CATCH_ON && !GIFTS_OPEN && !GIFTS_SEND && !ROCKET_ON && !QUESTS_ON){
             return "Choose at least one thing to do: spin, catch, gifts, Team GO Rocket or the GO Pass.";
         }
-        if (m_preset.gifts && !m_preset.daily && !GIFTS_OPEN && !GIFTS_SEND){
+        if (m_preset.gifts && !GIFTS_OPEN && !GIFTS_SEND){
             return "Choose to open gifts, to send gifts, or both.";
         }
-        if (m_preset.daily && !time_pattern().match(QString::fromStdString(std::string(DAILY_TIME)).trimmed()).hasMatch()){
+        if (m_preset.choose && (bool)BATTLE_AUTO && !SCHEDULE_ON){
+            return "The GO Battle League battles are fought at the start of a run: switch on \"Every Pokémon GO app\" as well.";
+        }
+        if (daily_on() && !time_pattern().match(QString::fromStdString(std::string(DAILY_TIME)).trimmed()).hasMatch()){
             return "The daily start must be a time as HH:MM, like 08:00.";
         }
         if (has_battle_options()){
@@ -500,12 +467,13 @@ public:
         case Kind::SERVICE:{
             const bool spin = m_preset.choose ? (bool)SPIN_ON : m_preset.spin;
             const bool catching = m_preset.choose ? (bool)CATCH_ON : m_preset.catching;
-            const bool chosen = m_preset.choose || m_preset.daily;
+            const bool chosen = m_preset.choose;
+            const bool daily = daily_on();
             add("spin", spin);
             add("catch", catching);
-            add("gifts_open", m_preset.gifts && (m_preset.daily || (bool)GIFTS_OPEN));
-            add("gifts_send", m_preset.gifts && (m_preset.daily || (bool)GIFTS_SEND));
-            add("daily_cycle", m_preset.daily);
+            add("gifts_open", m_preset.gifts && (bool)GIFTS_OPEN);
+            add("gifts_send", m_preset.gifts && (bool)GIFTS_SEND);
+            add("daily_cycle", daily);
             add("rocket_fight", m_preset.rocket || (chosen && (bool)ROCKET_ON));
             add("quests", m_preset.quests || (chosen && (bool)QUESTS_ON));
             add("curveball", catching && (bool)CURVEBALL);
@@ -517,13 +485,13 @@ public:
             add("heat_pause", (bool)HEAT_PAUSE);
             add("live_look", (bool)LIVE_LOOK);
             add("fast_look", (bool)FAST_LOOK);
-            add("battle", m_preset.daily && (bool)BATTLE_DAILY);
-            add("battle_give_up", !m_preset.daily || (bool)BATTLE_GIVE_UP);
-            add("teams_weekly", m_preset.daily && (bool)TEAMS_WEEKLY);
+            add("battle", battles_on());
+            add("battle_give_up", !has_battle_options() || (bool)BATTLE_GIVE_UP);
+            add("teams_weekly", daily_on() && (bool)TEAMS_WEEKLY);
             if (catching){
                 start.throw_target = QString::fromLatin1(throw_slug(THROW_TARGET.get()));
             }
-            if (m_preset.daily){
+            if (daily){
                 start.daily_time = QString::fromStdString(std::string(DAILY_TIME)).trimmed();
                 start.daily_max_min = (int)DAILY_MAX_MIN.current_value();
                 start.daily_now = (bool)DAILY_NOW;
@@ -577,7 +545,7 @@ public:
         }
         const MobileAgent agent(host, port, mobile_token());
         //  GO Battle League is played against real people: the biggest risk of a ban, and not for a stream.
-        if (m_preset.kind == Kind::BATTLES || (m_preset.daily && (bool)BATTLE_DAILY)){
+        if (m_preset.kind == Kind::BATTLES || battles_on()){
             env.log(
                 "GO Battle League is played against real trainers. Niantic's Terms of Service forbid a bot, and a bot in "
                 "battles against other players is the likeliest to be reported and banned: use an account you can afford "
@@ -640,7 +608,15 @@ public:
 
 private:
     bool has_battle_options() const{
-        return m_preset.kind != Kind::SERVICE || m_preset.daily;
+        return m_preset.kind != Kind::SERVICE || m_preset.choose;
+    }
+    //  The daily run: Auto play with "Every Pokémon GO app" (the apps one after the other, from the start time; it was the program Daily run).
+    bool daily_on() const{
+        return m_preset.kind == Kind::SERVICE && m_preset.choose && (bool)SCHEDULE_ON;
+    }
+    //  GO Battle League battles at the start of the run of each day.
+    bool battles_on() const{
+        return m_preset.choose && daily_on() && (bool)BATTLE_AUTO;
     }
     QString league() const{
         return QString::fromStdString(std::string(BATTLE_LEAGUE)).trimmed();
@@ -894,6 +870,7 @@ private:
         if (!app().isEmpty()){
             options.package = app();
         }
+        options.test_logs = QString::fromStdString(RUNTIME_BASE_PATH()) + "Debug";
         options.models = qEnvironmentVariable("AIPLAYSALL_MODELS");
         if (options.models.isEmpty() && QDir(folder + "/models").exists()){
             options.models = folder + "/models";
@@ -909,7 +886,7 @@ private:
         for (const std::pair<QString, bool>& option : start.options){
             catching = catching || (option.first == "catch" && option.second);
         }
-        const QString tesseract = prepare_phone(env, address, port, token, false, catching, m_preset.daily);
+        const QString tesseract = prepare_phone(env, address, port, token, false, catching, daily_on());
         const QString folder = QString::fromStdString(USER_FILE_PATH()) + "PokemonGo";
         QDir().mkpath(folder);
         fetch_models(env, scope, address, port, token, folder);
@@ -938,7 +915,7 @@ private:
         if (!start.throw_target.isEmpty()){
             texts["throw_target"] = start.throw_target;
         }
-        if (m_preset.daily){
+        if (daily_on()){
             //  The daily run: when it starts, how long it may take, whether it begins at once, and what the battles are.
             texts["daily_time"] = start.daily_time;
             texts["daily_max_min"] = QString::number(start.daily_max_min);
@@ -954,7 +931,7 @@ private:
             }
         }
         //  The events of the game (only here: the bot on the Pi does not know them).  Not one of start.options, which go to the Pi.
-        switches["events"] = m_preset.daily && (bool)EVENTS_ON;
+        switches["events"] = daily_on() && (bool)EVENTS_ON;
         PokemonGo::Events::Calendar calendar(
             [&](const QString& url){
                 try{
@@ -1167,7 +1144,8 @@ private:
     PhoneViewOption PHONE_VIEW;
     IntegerEnumDropdownOption PART_CHOICE;
     IntegerEnumDropdownOption TEAMS_CHOICE;
-    BooleanCheckBoxOption BATTLE_DAILY;
+    BooleanCheckBoxOption BATTLE_AUTO;
+    BooleanCheckBoxOption SCHEDULE_ON;
     BooleanCheckBoxOption TEAMS_WEEKLY;
     StringOption BATTLE_LEAGUE;
     SimpleIntegerOption<uint32_t> BATTLE_COUNT;

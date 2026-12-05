@@ -44,6 +44,7 @@
 #include "Assistant/Assistant_Settings.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_Mobile.h"
+#include "AIPlaysAll_PiFinder.h"
 #include "AIPlaysAll_PokemonGo.h"
 #include "AIPlaysAll_PokemonGoBattle.h"
 #include "AIPlaysAll_PokemonGoFight.h"
@@ -720,7 +721,65 @@ QString fetch_pi_token(const QString& host, const QString& user, const QString& 
     return QString();
 }
 
-bool check_mobile(const QString& host, int port, const QString& token, QString& message){
+namespace{
+
+//  The agent did not answer at the address that was typed (its name is not found, or nothing answers there):
+//  it is looked for on this computer's own network (AIPlaysAll_PiFinder). Always false: an address that was
+//  found is proposed in "found", the page asks before it takes it.
+bool look_on_network(const QString& host, int port, const QString& error, QString& message, QString& found){
+    const bool name_unknown = error.toLower().contains("host not found");
+    QStringList searched;
+    QElapsedTimer clock;
+    clock.start();
+    std::vector<FoundAgent> agents = find_pi_agents(port, 3500, &searched);
+    agents.erase(std::remove_if(agents.begin(), agents.end(), [&](const FoundAgent& one){
+        return one.address == host;
+    }), agents.end());
+    global_logger_tagged().log(
+        QString("Phone: %1:%2 does not answer (%3); looked on %4 for the agent in %5 ms: %6.")
+            .arg(host).arg(port).arg(error, searched.isEmpty() ? QString("no network") : searched.join(", "))
+            .arg(clock.elapsed())
+            .arg(agents.empty() ? QString("not found") : agents.front().address + " (agent " + agents.front().version + ")")
+            .toStdString()
+    );
+    const QString meant = meant_pi_name(host);
+    if (!agents.empty()){
+        found = agents.front().address;
+        message = name_unknown
+            ? tr_ui("%1 is not found, but the AIPlaysAll agent answers on this network at %2.").arg(host, found)
+            : tr_ui("No answer at %1, but the AIPlaysAll agent answers on this network at %2.").arg(host, found);
+        message += "\n" + tr_ui("Press 'Use %1' to take that address and test it.").arg(found);
+        if (!meant.isEmpty()){
+            message += "\n" + tr_ui("Did you mean %1? That is the name the SD card gives the Pi.").arg(meant);
+        }
+        if (agents.size() > 1){
+            message += "\n" + tr_ui("More than one agent answers: %1. Each Pi has its own token, so check that this is the right one.")
+                .arg([&]{
+                    QStringList all;
+                    for (const FoundAgent& one : agents){
+                        all << one.address;
+                    }
+                    return all.join(", ");
+                }());
+        }
+        return false;
+    }
+    message = name_unknown
+        ? tr_ui("%1 is not found, and no AIPlaysAll agent answers anywhere on this network.").arg(host)
+        : tr_ui("No answer at %1, and no AIPlaysAll agent answers anywhere on this network.").arg(host);
+    if (!meant.isEmpty()){
+        message += "\n" + tr_ui("Did you mean %1? That is the name the SD card gives the Pi.").arg(meant);
+    }
+    message += "\n" + tr_ui("Check that the Pi has power and that the SD card is pushed all the way in: with a card that is not in properly the Pi does not start at all.");
+    message += "\n" + tr_ui("Just after its first start the Pi needs 10 to 15 minutes before it answers: wait and test again.");
+    message += "\n" + tr_ui("Still nothing? Check the Wi-Fi name and password on the SD card page, or use a network cable.");
+    message += "\n" + tr_ui("Put the SD card in this computer: aiplaysall/install.log on it says how far the Pi got.");
+    return false;
+}
+
+}
+
+bool check_mobile(const QString& host, int port, const QString& token, QString& message, QString* found){
     if (host.trimmed().isEmpty()){
         message = tr_ui("Type the address of the Raspberry Pi first.");
         return false;
@@ -733,6 +792,9 @@ bool check_mobile(const QString& host, int port, const QString& token, QString& 
     const MobileAgent agent(host.trimmed(), port, token.trimmed(), 4000);
     QString error;
     if (!agent.ping(&error)){
+        if (found != nullptr && error.contains("cannot reach")){
+            return look_on_network(host.trimmed(), port, error, message, *found);
+        }
         message = tr_ui("No answer: %1.").arg(mobile_problem(error));
         const QString advice = mobile_advice(error);
         if (!advice.isEmpty()){
@@ -1865,6 +1927,19 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
 
     check(phone.ping(&error), "ping: " + error);
 
+    //  Looking for the Pi on the network (AIPlaysAll_PiFinder): the agent is found by its answer.
+    {
+        QStringList finder;
+        const int finder_failures = run_pi_finder_checks(finder);
+        for (const QString& line : finder){
+            check(line.startsWith("ok:"), "Pi finder: " + line.mid(8));
+        }
+        check(finder_failures == 0, "the checks of the Pi finder");
+        const std::vector<FoundAgent> agents = probe_agents(QStringList{"127.0.0.1"}, port, 5000, true);
+        check(agents.size() == 1 && agents[0].address == "127.0.0.1" && !agents[0].version.isEmpty(),
+            "the agent is found by its answer to /v1/ping (" + QString::number(agents.size()) + ")");
+    }
+
     //  The token.
     {
         const MobileAgent stranger("127.0.0.1", port, "not-the-token", 20000);
@@ -2956,7 +3031,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
     //  The programs of the game "Pokémon GO": presets of that bot. What each asks for must be
     //  what the agent knows (it refuses a switch that it does not know), and be what it is called.
     {
-        check(PokemonGo::pokemon_go_program_count() == 11, "the game has its eleven programs");
+        check(PokemonGo::pokemon_go_program_count() == 4, "the game has its four programs (Auto play does what the separate ones did)");
         auto asks = [&](const std::string& program, const std::string& key){
             for (const std::pair<std::string, bool>& option : PokemonGo::pokemon_go_switches(program)){
                 if (option.first == key){
@@ -2965,33 +3040,26 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
             }
             return false;
         };
-        const std::string spin = "Spin Pok\xc3\xa9Stops";
-        const std::string catching = "Catch Pok\xc3\xa9mon";
-        const std::string daily = "Daily run";
-        const std::string rocket = "Team GO Rocket battles";
-        const std::string quests = "Claim GO Pass rewards";
         const std::string battles = "GO Battle League";
         const std::string teams = "Your Pok\xc3\xa9mon and teams";
         const std::string part = "One part of the bot";
         const std::string autoplay = "Auto play";
         check(asks(autoplay, "spin") && asks(autoplay, "catch") && asks(autoplay, "gifts_open") && asks(autoplay, "gifts_send")
-              && !asks(autoplay, "daily_cycle") && !asks(autoplay, "rocket_fight") && !asks(autoplay, "quests") && !asks(autoplay, "battle"),
+              && !asks(autoplay, "rocket_fight") && !asks(autoplay, "quests"),
               "Auto play spins, catches and does the gifts until more is chosen");
-        check(asks(spin, "spin") && !asks(spin, "catch") && !asks(spin, "daily_cycle") && !asks(spin, "rocket_fight"), "Spin PokeStops only spins");
-        check(!asks(catching, "spin") && asks(catching, "catch") && !asks(catching, "gifts_open"), "Catch Pokemon only catches");
-        check(asks(daily, "daily_cycle") && asks(daily, "spin") && asks(daily, "catch") && asks(daily, "gifts_open") && asks(daily, "gifts_send"), "the daily run is the whole day");
-        check(asks(rocket, "rocket_fight") && asks(rocket, "spin") && !asks(rocket, "quests") && !asks(rocket, "catch"), "the Team GO Rocket battles are only those");
-        check(asks(quests, "quests") && asks(quests, "catch") && !asks(quests, "rocket_fight"), "the GO Pass rewards are claimed while it plays");
-        check(!asks(daily, "battle") && !asks(daily, "teams_weekly") && asks(daily, "battle_give_up"), "the daily run fights no battles and keeps no teams unless it is told to");
-        check(!asks(spin, "battle") && !asks(quests, "teams_weekly"), "the other programs of the day fight none either");
+        check(asks(autoplay, "daily_cycle") && asks(autoplay, "battle_give_up"), "Auto play plays every app of the phone, one after the other, from the start time");
+        check(!asks(autoplay, "battle") && !asks(autoplay, "teams_weekly"), "Auto play fights no GO Battle League battles and keeps no teams unless it is told to");
+        for (const char* gone : {"Spin Pok\xc3\xa9Stops", "Catch Pok\xc3\xa9mon", "Gifts", "Daily run", "Team GO Rocket battles", "Claim GO Pass rewards"}){
+            check(PokemonGo::pokemon_go_switches(gone).empty(), "the separate program " + QString::fromUtf8(gone) + " is gone: Auto play does it");
+        }
         check(asks(battles, "battle") && asks(battles, "battle_give_up") && !asks(battles, "spin") && !asks(battles, "catch"), "GO Battle League only fights");
         check(!asks(teams, "spin") && !asks(teams, "battle") && PokemonGo::pokemon_go_switches(teams).size() == 2, "Your Pokemon and teams changes next to nothing of the bot");
         check(!asks(part, "spin") && !asks(part, "daily_cycle"), "One part of the bot leaves what it does to the part");
         check(PokemonGo::pokemon_go_switches("Not a program").empty(), "a program that is not there asks nothing");
-        for (const std::string& program : {autoplay, spin, catching, std::string("Spin Pok\xc3\xa9Stops and catch Pok\xc3\xa9mon"), std::string("Gifts"), daily, rocket, quests, battles, teams, part}){
+        for (const std::string& program : {autoplay, battles, teams, part}){
             MobileBotStart ask;
             const std::vector<std::pair<std::string, bool>> switches = PokemonGo::pokemon_go_switches(program);
-            const bool service = program != battles && program != teams && program != part;
+            const bool service = program == autoplay;
             check(service ? switches.size() == 19 : !switches.empty(), "each program says what it asks of the bot's switches (" + QString::fromStdString(program) + ")");
             for (const std::pair<std::string, bool>& option : switches){
                 ask.options.emplace_back(QString::fromStdString(option.first), option.second);
@@ -3006,7 +3074,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                 control = QJsonDocument::fromJson(file.readAll()).object();
             }
         }
-        check(control.value("quests").toBool() && control.value("catch").toBool() && !control.value("rocket_fight").toBool(true), "and it keeps what the last one asked");
+        check(control.value("daily_cycle").toBool() && control.value("catch").toBool() && !control.value("rocket_fight").toBool(true), "and it keeps what the last one asked");
         error.clear();
         check(phone.bot_stop(&error), "the bot is stopped again: " + error);
     }

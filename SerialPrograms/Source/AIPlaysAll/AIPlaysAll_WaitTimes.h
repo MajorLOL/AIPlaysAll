@@ -68,7 +68,8 @@ struct HardwareMeasurement{
     bool picture = false;       //  A picture came.
     std::string cpu;
     size_t threads = 0;
-    double fps = 0;             //  Frames a second that the card sends.
+    double fps = 0;             //  Frames a second that the card sends (each picture once).
+    double fps_nominal = 0;     //  Frames a second the card is set to, 0: not known.
     int width = 0;
     int height = 0;
     double convert_ms = 0;      //  Middle of the times to get a new picture.

@@ -14,7 +14,12 @@ start, or from the end when negative (default: the last frame). Videos need
 ffmpeg. The picture is kept as PNG next to the case.
 
 It refuses a picture that is not 16:9: that is a screenshot of the program's
-window or of a part of it, and the readers look at whole capture frames.
+window or of a part of it, and the readers look at whole capture frames. A
+Pokemon GO case (GO/<what-went-wrong>) is a screenshot of the phone instead,
+upright, as the bot keeps it (PokemonGo/pictures/g_stuck.png and the others):
+
+    python3 add_picture.py GO/stuck-on-gift PokemonGo/pictures/g_send_stuck.png \
+        --check go_gift_screen=true --check go_map=false
 Without --check it writes the case with every check set to null: fill in
 what a person sees on the picture before committing (the test fails on null).
 
@@ -43,6 +48,19 @@ CHECKS = [
     "frlg_battle_text_box",
     "frlg_option_menu",
     "frlg_fight_moves",
+]
+
+#  The checks of a Pokemon GO case (GO/...): the readers of the bot of the phone.
+GO_CHECKS = [
+    "go_map",
+    "go_encounter",
+    "go_dimmed",
+    "go_stop_spun",
+    "go_bag_full",
+    "go_gift_screen",
+    "go_quest_gold",
+    "go_versus",
+    "go_fight_hud",
 ]
 
 VIDEO_EXTENSIONS = (".mp4", ".mkv", ".mov", ".avi", ".webm")
@@ -114,7 +132,13 @@ def main():
         if size is None:
             sys.exit("The frame could not be read as PNG.")
         width, height = size
-        if abs(width / height - 16 / 9) > 0.01:
+        phone = args.name.replace("\\", "/").startswith("GO/")
+        if phone and width >= height:
+            sys.exit(
+                f"The picture is {width} x {height}: a Pokemon GO case is a screenshot of the phone, "
+                "upright (PokemonGo/pictures/ of the program's user files)."
+            )
+        if not phone and abs(width / height - 16 / 9) > 0.01:
             sys.exit(
                 f"The picture is {width} x {height}, not 16:9: it looks like a screenshot of the "
                 "program's window. Use the ErrorDumps picture or the debug report's Video.mp4."
@@ -123,7 +147,7 @@ def main():
 
     checks = dict(parse_check(text) for text in args.check)
     if not checks:
-        checks = {name: None for name in CHECKS}
+        checks = {name: None for name in (GO_CHECKS if phone else CHECKS)}
     data = {
         "why": args.why,
         "from": args.source_of,

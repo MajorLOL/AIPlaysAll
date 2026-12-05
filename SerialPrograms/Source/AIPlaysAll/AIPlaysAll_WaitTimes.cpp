@@ -24,6 +24,8 @@
 #include "CommonFramework/GlobalSettingsPanel.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
+#include "CommonFramework/VideoPipeline/VideoSession.h"
+#include "CommonFramework/VideoPipeline/Backends/VideoFrameQt.h"
 #include "AIPlaysAll_WaitTimes.h"
 
 #ifdef _WIN32
@@ -141,6 +143,105 @@ double middle(std::vector<double> values){
 }
 
 
+//  One frame that the source handed on: when (ms from the start of the
+//  measurement) and its own time in the stream (QVideoFrame::startTime(),
+//  -1 when the driver gives none).
+struct FrameSeen{
+    double ms;
+    int64_t start;
+};
+
+//  The frames a second that the card really sends, from the frames handed on
+//  while it was measured. The count of the session (fps_source()) counts each
+//  call: a frame handed on twice counts twice (build 160 logged 250 and 295
+//  fps for an HD60 X set to 120). Here a frame counts once:
+//  -   one with the same or an older time in the stream as the last one
+//      counted is the same picture again;
+//  -   without a time in the stream, one that comes less than half a frame
+//      after the last one counted (at the fps the card is set to) is too.
+//  And it is never more than the card is set to ("nominal", 0: not known).
+double unique_frames_a_second(const std::vector<FrameSeen>& frames, double nominal){
+    const double shortest = nominal > 0 ? 500.0 / nominal : 2.0;
+    size_t count = 0;
+    double first = 0;
+    FrameSeen last{0, -1};
+    for (const FrameSeen& frame : frames){
+        if (count > 0){
+            if (frame.start >= 0 && last.start >= 0){
+                if (frame.start <= last.start){
+                    continue;
+                }
+            }else if (frame.ms - last.ms < shortest){
+                continue;
+            }
+        }else{
+            first = frame.ms;
+        }
+        last = frame;
+        count++;
+    }
+    if (count < 3 || last.ms <= first){
+        return 0;
+    }
+    const double fps = (double)(count - 1) * 1000.0 / (last.ms - first);
+    return nominal > 0 ? std::min(fps, nominal) : fps;
+}
+
+//  Keeps the frames the source hands on while the hardware is measured.
+class FrameCounter : public VideoFrameListener{
+public:
+    FrameCounter(VideoFeed& video)
+        : m_video(video)
+        , m_origin(current_time())
+    {
+        m_video.add_frame_listener(*this);
+    }
+    ~FrameCounter(){
+        m_video.remove_frame_listener(*this);
+    }
+    FrameCounter(const FrameCounter&) = delete;
+    void operator=(const FrameCounter&) = delete;
+
+    virtual void on_frame(std::shared_ptr<const VideoFrame> frame) override{
+        if (!frame){
+            return;
+        }
+        FrameSeen seen;
+        seen.ms = std::chrono::duration<double, std::milli>(frame->timestamp - m_origin).count();
+        seen.start = frame->frame.startTime();
+        std::lock_guard<std::mutex> lg(m_lock);
+        if (m_frames.size() < 4000){
+            m_frames.push_back(seen);
+        }
+    }
+    std::vector<FrameSeen> frames(){
+        std::lock_guard<std::mutex> lg(m_lock);
+        return m_frames;
+    }
+
+private:
+    VideoFeed& m_video;
+    const WallClock m_origin;
+    std::mutex m_lock;
+    std::vector<FrameSeen> m_frames;
+};
+
+//  The frames a second the card is set to (0: not known).
+double nominal_fps(VideoFeed& video){
+    try{
+        VideoSession* session = dynamic_cast<VideoSession*>(&video);
+        if (session != nullptr){
+            Resolution resolution;
+            VideoFormat format = VideoFormat::OTHER;
+            FramesPerSecond fps = 0;
+            session->current_stream_format(resolution, format, fps);
+            return (double)fps;
+        }
+    }catch (...){}
+    return 0;
+}
+
+
 #ifdef _WIN32
 uint64_t file_time(const FILETIME& time){
     return ((uint64_t)time.dwHighDateTime << 32) | time.dwLowDateTime;
@@ -176,6 +277,7 @@ HardwareMeasurement measure(VideoFeed& video){
     const CpuTimes before = cpu_times();
 #endif
     std::vector<double> convert, age;
+    FrameCounter counter(video);
     const WallClock limit = current_time() + std::chrono::milliseconds(1500);
     for (int c = 0; c < 8 && current_time() < limit; c++){
         //  A new frame each time: at 30 frames a second one comes every 33 ms.
@@ -194,6 +296,7 @@ HardwareMeasurement measure(VideoFeed& video){
             age.push_back(std::chrono::duration<double, std::milli>(done - snapshot.timestamp).count());
         }
     }
+    const std::vector<FrameSeen> frames = counter.frames();
 #ifdef _WIN32
     const CpuTimes after = cpu_times();
     if (before.known && after.known && after.total > before.total){
@@ -204,9 +307,18 @@ HardwareMeasurement measure(VideoFeed& video){
 #endif
     measured.convert_ms = middle(convert);
     measured.age_ms = middle(age);
-    try{
-        measured.fps = video.fps_source();
-    }catch (...){}
+    measured.fps_nominal = nominal_fps(video);
+    measured.fps = unique_frames_a_second(frames, measured.fps_nominal);
+    if (measured.fps <= 0){
+        //  Too few frames in the time measured: the count of the session,
+        //  never above what the card is set to.
+        try{
+            measured.fps = video.fps_source();
+        }catch (...){}
+        if (measured.fps_nominal > 0){
+            measured.fps = std::min(measured.fps, measured.fps_nominal);
+        }
+    }
     return measured;
 }
 
@@ -218,6 +330,7 @@ JsonObject measurement_json(const HardwareMeasurement& measured, double factor, 
     json["cpu"] = measured.cpu;
     json["threads"] = (int64_t)measured.threads;
     json["fps"] = std::round(measured.fps * 10) / 10;
+    json["fps_nominal"] = std::round(measured.fps_nominal);
     json["width"] = (int64_t)measured.width;
     json["height"] = (int64_t)measured.height;
     json["convert_ms"] = std::round(measured.convert_ms * 10) / 10;
@@ -397,7 +510,8 @@ ProgramWaitTimes::ProgramWaitTimes(Logger& logger, const std::string& program_id
             std::string line = "Wait times, this computer: ";
             if (measured.picture){
                 line += "picture " + std::to_string(measured.width) + "x" + std::to_string(measured.height) +
-                    " at " + number(measured.fps) + " fps, " + number(measured.convert_ms) + " ms to get, " +
+                    " at " + number(measured.fps) + " fps" +
+                    (measured.fps_nominal > 0 ? " (card set to " + number(measured.fps_nominal) + ")" : std::string()) + ", " + number(measured.convert_ms) + " ms to get, " +
                     number(measured.age_ms) + " ms old when used";
             }else{
                 line += "no picture";
@@ -565,6 +679,30 @@ int wait_times_tests(std::string& report){
     HardwareMeasurement none;
     check(hardware_factor(none) == 1.0, "no picture: as written");
     check(hardware_advice(none) == std::vector<std::string>{"no_picture"}, "no picture is said");
+
+    //  Frames counted once (build 160: 250-295 fps on an HD60 X set to 120).
+    {
+        //  Each frame handed on twice, with its time in the stream: 60 a second.
+        std::vector<FrameSeen> twice;
+        for (int c = 0; c < 30; c++){
+            twice.push_back({c * 1000.0 / 60, c * 16667LL});
+            twice.push_back({c * 1000.0 / 60 + 0.3, c * 16667LL});
+        }
+        check(std::abs(unique_frames_a_second(twice, 120) - 60) < 0.5, "a frame handed on twice counts once");
+        //  The same without a time in the stream.
+        for (FrameSeen& frame : twice){
+            frame.start = -1;
+        }
+        check(std::abs(unique_frames_a_second(twice, 120) - 60) < 0.5, "a frame handed on twice counts once, without a stream time");
+        //  Never above what the card is set to.
+        std::vector<FrameSeen> fast_frames;
+        for (int c = 0; c < 60; c++){
+            fast_frames.push_back({c * 4.0, c * 4000LL});
+        }
+        check(unique_frames_a_second(fast_frames, 120) == 120, "never above the fps the card is set to");
+        check(std::abs(unique_frames_a_second(fast_frames, 0) - 250) < 0.5, "not known: as counted");
+        check(unique_frames_a_second({}, 60) == 0, "no frames: not known");
+    }
 
     //  No program runs: the timeouts stay as written.
     check(wait_timeout(std::chrono::milliseconds(2000)) == std::chrono::milliseconds(2000), "no program: as written");

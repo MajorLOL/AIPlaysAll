@@ -46,6 +46,10 @@ struct TestLogRequest{
     //  The program's log file. Empty: the one of this program (next to it);
     //  "-": none.
     QString log_file;
+    //  Where the program's user files are (PokemonGo/ with the pictures and
+    //  the day of the phone's bot). Empty: base_folder when that is given,
+    //  otherwise the program's own (USER_FILE_PATH()).
+    QString user_folder;
     //  Where the zip goes (made when missing).
     QString out_folder;
     //  Folders that go in whole, whatever their time (a crash report:

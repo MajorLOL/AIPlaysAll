@@ -1335,7 +1335,8 @@ void MainWindow::make_app_view(bool test){
         }
     };
     //  The program's picture for that page while it runs there (it has the
-    //  capture card): the newest one, made smaller, once.
+    //  capture card): the newest one, once, up to 1920 wide (the page makes
+    //  it as big as it draws it: its large layouts were blurry at 960).
     {
         std::shared_ptr<WallClock> last = std::make_shared<WallClock>(WallClock::min());
         actions.program_picture = [this, last](double& fps) -> QImage{
@@ -1353,7 +1354,7 @@ void MainWindow::make_app_view(bool test){
                 return QImage();
             }
             *last = snapshot.timestamp;
-            const size_t width = std::min<size_t>(960, snapshot.frame->width());
+            const size_t width = std::min<size_t>(1920, snapshot.frame->width());
             const size_t height = std::max<size_t>(1, snapshot.frame->height() * width / snapshot.frame->width());
             return scaled_to_QImage(*snapshot.frame, width, height);
         };
