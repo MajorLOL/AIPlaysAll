@@ -186,6 +186,11 @@ public:
     //  feature "update"; git pull and install-agent.sh, in a few minutes, the
     //  agent restarts on its own). False: it could not start ("error" says why).
     bool update_agent(QString* error = nullptr) const;
+    //  How the update goes (GET /v1/update): whether it still runs, and the end of its log.
+    bool update_state(bool& running, QString& log, QString* error = nullptr) const;
+    //  The version and the features of the agent (GET /v1/ping): no token and no phone needed,
+    //  so it also answers while the phone is away.
+    bool ping_version(QString& version, QStringList& features, QString* error = nullptr) const;
     //  Touch events one after another in one command (/v1/touch, the feature "touch"); `out` is what the phone wrote (an Android that does
     //  not know these events says so there).
     bool touch(const std::vector<MobileTouch>& events, QString& out, QString* error = nullptr) const;
@@ -341,6 +346,12 @@ private:
 //  the log). The address and the port are in the settings (MOBILE_HOST and
 //  MOBILE_PORT of GlobalSettings).
 QString mobile_token();
+
+//  The agent of Mobile/agent that this build expects (its VERSION). An older one works, but without
+//  what came after it; the self-test and the page of the updates bring the Pi to this one.
+extern const char* const NEWEST_AGENT;
+//  "0.2.4" before "0.2.6" (a missing part counts as 0).
+bool older_agent(const QString& version, const QString& than);
 //  False if it could not be saved ("error" says why); it is then kept until
 //  the program closes. An empty token forgets it.
 bool set_mobile_token(const QString& token, QString& error);
