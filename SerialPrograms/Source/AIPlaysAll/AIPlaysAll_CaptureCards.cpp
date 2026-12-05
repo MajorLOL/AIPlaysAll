@@ -232,12 +232,12 @@ std::vector<CaptureMode> limit_to_60_fps(const std::vector<CaptureMode>& modes){
             out.push_back(mode);
             continue;
         }
-        //  Kept when this resolution and format has nothing of 60 or less.
+        //  Kept when this resolution has nothing of 60 or less, in any format:
+        //  else 1080p at 120 as MJPEG (with no MJPEG of 60) stayed and, with
+        //  the most frames, became the default over 1080p at 60 as NV12.
         bool slower = false;
         for (const CaptureMode& other : modes){
-            if (other.width == mode.width && other.height == mode.height &&
-                other.format == mode.format && other.fps <= 60
-            ){
+            if (other.width == mode.width && other.height == mode.height && other.fps <= 60){
                 slower = true;
                 break;
             }
@@ -696,7 +696,12 @@ int capture_card_tests(QStringList& report){
     const std::vector<CaptureMode> limited = limit_to_60_fps(hd60x_120);
     chosen = default_capture_mode(limited);
     check(chosen.height == 1080 && chosen.fps == 60 && chosen.format == VideoFormat::NV12, "at most 60: 1080p at 60");
-    check(limited.size() == 3, "a format with nothing of 60 or less is kept as it is");
+    check(limited.size() == 2, "at most 60: also no 1080p at 120 as MJPEG, when 1080p comes at 60 in another format");
+    const std::vector<CaptureMode> only_fast{
+        {1920, 1080, 60, VideoFormat::NV12},
+        {1280, 720, 120, VideoFormat::MJPEG},
+    };
+    check(limit_to_60_fps(only_fast).size() == 2, "a resolution with nothing of 60 or less is kept as it is");
     check(capture_format_rank(VideoFormat::NV12) < capture_format_rank(VideoFormat::MJPEG) &&
         capture_format_rank(VideoFormat::MJPEG) < capture_format_rank(VideoFormat::P010), "the order of the formats");
 
@@ -704,8 +709,15 @@ int capture_card_tests(QStringList& report){
     CaptureAdvice advice = capture_advice("Game Capture HD60 X", hd60x);
     check(advice.card != nullptr && !advice.slow && advice.en.contains("Elgato HD60 X") && advice.en.contains("1080p at 60 fps (NV12)") &&
         advice.en.contains("Best: 1080p at 60 fps.") && advice.en.contains("HDR"), "the advice of the HD60 X: " + advice.en);
-    check(!advice.above_60 && !advice.above_1080p && advice.worth_a_look() && advice.shown_lines.size() >= 3,
-        "the HD60 X at 1080p60: HDR is worth a look, in lines of its own");
+    check(!advice.above_60 && !advice.above_1080p && !advice.worth_a_look() && advice.shown_lines.size() >= 3,
+        "the HD60 X at 1080p60 (NV12): nothing to look at (no amber), its note in lines of its own");
+    const std::vector<CaptureMode> hdr_first{
+        {1920, 1080, 60, VideoFormat::P010},
+        {1920, 1080, 30, VideoFormat::NV12},
+    };
+    advice = capture_advice("Game Capture HD60 X", hdr_first);
+    check(advice.chosen.format == VideoFormat::P010 && advice.worth_a_look() && advice.en.contains("HDR (P010)"),
+        "HDR as the fastest format is worth a look: " + advice.en);
     advice = capture_advice("Game Capture HD60 X", hd60x_120);
     check(advice.above_60 && !advice.above_1080p && advice.en.contains("At most 60 fps"), "120 fps: the setting is named: " + advice.en);
     advice = capture_advice("Some Card", four_k);

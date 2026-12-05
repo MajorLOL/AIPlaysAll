@@ -76,8 +76,8 @@ struct CaptureMode{
 //  the capture card" (Settings, Video Pipeline) through limit_to_60_fps().
 std::vector<CaptureMode> capture_modes(const QCameraDevice& device);
 
-//  The rule of that setting (QFormatAggregator.cpp): of each resolution and
-//  format the rates above 60 are left out when there is one of 60 or less.
+//  The rule of that setting (QFormatAggregator.cpp): of each resolution the
+//  rates above 60 are left out when it has one of 60 or less (in any format).
 std::vector<CaptureMode> limit_to_60_fps(const std::vector<CaptureMode>& modes);
 
 //  Of two formats at the same frame rate, the one with the lower number is
