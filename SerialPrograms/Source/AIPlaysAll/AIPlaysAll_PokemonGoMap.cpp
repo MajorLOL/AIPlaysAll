@@ -455,9 +455,18 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
         }
         return false;
     };
+    //  Team GO Rocket at a stop: with "rocket_fight" that stop is opened first (the grunt starts the battle), otherwise left alone.
+    const bool fight_rockets = host.wanted("rocket_fight");
     std::vector<Detection> stops;
+    if (fight_rockets){
+        for (const Detection& r : rockets){
+            if (!cooled(host, state, r.cx, r.cy)){
+                stops.push_back(r);
+            }
+        }
+    }
     for (const Detection& o : objs){
-        if (o.label == "pokestop" && o.score >= TH_STOP && !rocket_near(o) && !cooled(host, state, o.cx, o.cy) && !looks_spun(img, o)){
+        if (o.label == "pokestop" && o.score >= TH_STOP && (fight_rockets || !rocket_near(o)) && !cooled(host, state, o.cx, o.cy) && !looks_spun(img, o)){
             stops.push_back(o);
         }
     }
@@ -484,7 +493,8 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
     if (((catch_on && !pokemon.empty()) || (spin_on && !stops.empty())) && undo_rotation(host, state, fired)){
         return 0.3;
     }
-    if (catch_on && !pokemon.empty()){
+    const bool rocket_first = spin_on && !stops.empty() && stops[0].label == "rocket_pokestop";        //  the battles come first, then the catching
+    if (catch_on && !pokemon.empty() && !rocket_first){
         state.rotation.steps = 0;                       //  found: stop turning
         const double sc = pokemon[0].score;
         const int x = pokemon[0].cx;
@@ -534,7 +544,8 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
         const double sc = stops[0].score;
         const int x = stops[0].cx;
         const int y = stops[0].cy;
-        host.log(QString("PokéStop on map (%1, %2) [%3] - opening").arg(x).arg(y).arg(fixed(sc, 2)));
+        host.log(QString("PokéStop on map (%1, %2) [%3] - opening").arg(x).arg(y).arg(fixed(sc, 2))
+            + (stops[0].label == "rocket_pokestop" ? QString(" (Team GO Rocket is there: battling it)") : QString()));
         state.last_tap.kind = QString("stop");
         state.last_tap.xy = Point{x, y};
         host.tap(x, y);

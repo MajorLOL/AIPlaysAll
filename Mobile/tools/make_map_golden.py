@@ -621,9 +621,22 @@ def stories():
     one("map_stop_spun", "do_map", [frame([stop(900, 900)], rect(STOP_PURPLE(900, 900)))], seed=13)
     one("map_stop_blue", "do_map", [frame([stop(900, 900)], rect(STOP_BLUE(900, 900)))])
     one("map_stop_cooled", "do_map", [frame([stop(900, 900)])], init={"cooldown": [[900, 900, 1000.0 + 50]]}, seed=14)
-    one("map_stop_rocket_near", "do_map", [frame([stop(900, 900), obj("rocket_pokestop", 1000, 1100, 120, 140, all=0.5)])], seed=15)
-    one("map_stop_rocket_far", "do_map", [frame([stop(900, 900), obj("rocket_pokestop", 1200, 900, 120, 140, all=0.5)])])
-    one("map_stop_rocket_weak", "do_map", [frame([stop(900, 900), obj("rocket_pokestop", 1000, 1100, 120, 140, all=0.39)])])
+    no_rocket = {"rocket_fight": False}                 # (Team GO Rocket switched off: a stop with a grunt is left alone)
+    one("map_stop_rocket_near", "do_map", [frame([stop(900, 900), obj("rocket_pokestop", 1000, 1100, 120, 140, all=0.5)])], seed=15, wanted=no_rocket)
+    one("map_stop_rocket_far", "do_map", [frame([stop(900, 900), obj("rocket_pokestop", 1200, 900, 120, 140, all=0.5)])], wanted=no_rocket)
+    one("map_stop_rocket_weak", "do_map", [frame([stop(900, 900), obj("rocket_pokestop", 1000, 1100, 120, 140, all=0.39)])], wanted=no_rocket)
+    # Team GO Rocket switched on: the stop with the grunt is opened first, to battle
+    one("map_rocket_fight_near", "do_map", [frame([stop(900, 900), obj("rocket_pokestop", 1000, 1100, 120, 140, all=0.5)])], seed=15)
+    one("map_rocket_fight_far", "do_map", [frame([stop(900, 900), obj("rocket_pokestop", 1200, 900, 120, 140, all=0.5)])])
+    one("map_rocket_fight_weak", "do_map", [frame([stop(900, 900), obj("rocket_pokestop", 1000, 1100, 120, 140, all=0.39)])])
+    one("map_rocket_fight_alone", "do_map", [frame([obj("rocket_pokestop", 1000, 1100, 120, 140, all=0.6)])])
+    one("map_rocket_fight_cooled", "do_map", [frame([stop(900, 900), obj("rocket_pokestop", 1000, 1100, 120, 140, all=0.6)])],
+        init={"cooldown": [[1000, 1100, 1000.0 + 50]]})
+    one("map_rocket_fight_spin_off", "do_map", [frame([obj("rocket_pokestop", 1000, 1100, 120, 140, all=0.6)])], wanted={"spin": False})
+    one("map_rocket_fight_before_the_pokemon", "do_map", [frame([pokemon(500, 1100, all=0.8), obj("rocket_pokestop", 1000, 1100, 120, 140, all=0.6)]),
+                                                          frame([pokemon(500, 1100, second=0.5)])])
+    one("map_rocket_off_pokemon_first", "do_map", [frame([pokemon(500, 1100, all=0.8), obj("rocket_pokestop", 1000, 1100, 120, 140, all=0.6)]),
+                                                   frame([pokemon(500, 1100, second=0.5)])], wanted=no_rocket)
     one("map_stop_next_to_the_trainer", "do_map", [frame([stop(884, 1500)])], seed=16)
     one("map_stop_beside_the_trainer", "do_map", [frame([stop(1030, 1500)])])
     one("map_stop_off", "do_map", [frame([stop(900, 900)])], wanted={"spin": False}, seed=17)
@@ -825,7 +838,8 @@ def stories():
     for name, x, y, score in (("score_04", 900, 900, 0.4), ("score_0399", 900, 900, 0.3999), ("x249", 900 + 249, 900, 0.6), ("x250", 900 + 250, 900, 0.6),
                               ("x_249", 900 - 249, 900, 0.6), ("x_250", 900 - 250, 900, 0.6), ("y349", 900, 900 + 349, 0.6),
                               ("y350", 900, 900 + 350, 0.6), ("y_349", 900, 900 - 349, 0.6), ("y_350", 900, 900 - 350, 0.6)):
-        one("rocket_edge_" + name, "do_map", [frame([stop(900, 900), obj("rocket_pokestop", x, y, 120, 140, all=score)])], seed=186)
+        one("rocket_edge_" + name, "do_map", [frame([stop(900, 900), obj("rocket_pokestop", x, y, 120, 140, all=score)])], seed=186, wanted=no_rocket)
+        one("rocket_fight_edge_" + name, "do_map", [frame([stop(900, 900), obj("rocket_pokestop", x, y, 120, 140, all=score)])], seed=186)
     one("not_looking_for_a_pokemon", "do_map", [frame([])], init={"catch": False}, seed=187)
     one("not_looking_when_full_in_a_daily_run", "do_map", [frame([], GOLD_BUTTON)], wanted={"daily_cycle": True},
         init={"storage_state": {"full": True}, "menu_check": {"last": 1000.0 - 100}}, seed=188)
