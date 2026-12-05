@@ -66,6 +66,7 @@ inline constexpr double TRASH_X = 0.80;                 //  the trash can of a r
 inline constexpr double TRASH_DY = -0.017;              //  ... a little above the middle of its name (fraction of the height)
 inline constexpr double COUNT_DY_FROM = 0.04;           //  the count 'x487' stands under the left of the picture, this far under the name (fraction of the height)
 inline constexpr double COUNT_DY_TO = 0.16;
+inline constexpr double COUNT_BOX[4] = {0.06, 0.15, 0.03, 0.17};    //  the badge 'x487' read on its own: rows under the name, columns (fractions)
 inline constexpr double DISCARD_MINUS_X = 0.26;         //  'Discard <item>?': the - and + buttons ...
 inline constexpr double DISCARD_PLUS_X = 0.726;
 inline constexpr double DISCARD_NUMBER_AT = 0.458;      //  ... and the number between them: this far from the title down to YES
@@ -134,6 +135,8 @@ struct Row{
     std::optional<int> count;           //  the number under the picture ('x487') when it was read
 };
 std::vector<Row> rows(const Nav::Lines& lines, int h, const std::vector<Rule>& plan);
+//  bag_count(img, y): the number of the badge under the picture of the row whose name is at y, read on its own (the page reading often misses it).
+std::optional<int> badge_count(Host& host, const cv::Mat& img, int y);
 
 //  The question 'Discard <item>?' (_discard_dialog()).
 struct Dialog{
