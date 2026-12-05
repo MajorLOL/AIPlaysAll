@@ -606,11 +606,23 @@ int run_apply_update(int argc, char* argv[]){
 }
 
 
-void clean_old_updates(const QString& data){
+void clean_old_updates(const QString& data, qint64 min_age_seconds){
     const QString folder = updates_folder(data);
+    const QString running = with_slash(QDir::cleanPath(QCoreApplication::applicationDirPath()));
+    const QDateTime now = QDateTime::currentDateTime();
     const QStringList entries = QDir(folder).entryList(QDir::Dirs | QDir::NoDotAndDotDot);
     for (const QString& entry : entries){
-        QDir(folder + entry).removeRecursively();
+        const QString path = with_slash(QDir::cleanPath(folder + entry));
+        //  The program itself runs from here (an --apply-update that has not
+        //  ended yet): its files are in use.
+        if (running.startsWith(path, Qt::CaseInsensitive)){
+            continue;
+        }
+        //  Just made: a download or an update that is still going on.
+        if (min_age_seconds > 0 && QFileInfo(path).lastModified().secsTo(now) < min_age_seconds){
+            continue;
+        }
+        QDir(path).removeRecursively();
     }
 }
 
