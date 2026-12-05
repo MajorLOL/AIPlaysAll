@@ -48,7 +48,7 @@ W, H = TG.W, TG.H
 
 # ---------------------------------------------------------------------- what the code remembers
 
-STATE = ("cal", "ring_shots", "throw_stats", "throw_info")
+STATE = ("cal", "ring_shots", "throw_stats", "throw_info", "throw_mem")
 _defaults = {name: json.loads(json.dumps(getattr(G, name))) for name in STATE}
 
 
@@ -303,8 +303,8 @@ def record(spec):
                     points, box = G.ring_track(brain, first, call.get("t_first"))
                     result = [[list(p) for p in points], None if box is None else list(box)]
                 elif fn == "watch_flight":
-                    first, land = G.watch_flight(world.picture(call["before"]), None if call.get("ring") is None else tuple(call["ring"]))
-                    result = [None if first is None else world.index_of(first), land]
+                    first, land, last_y = G.watch_flight(world.picture(call["before"]), None if call.get("ring") is None else tuple(call["ring"]))
+                    result = [None if first is None else world.index_of(first), land, last_y]
                 else:
                     raise ValueError(call)
                 rec.add("result", jsonable(result))
@@ -402,6 +402,26 @@ def stories():
     for name, x in (("left", 500), ("right", 1250), ("a_bit_right", 940), ("hit_edge_95", 884 + 95), ("hit_edge_96", 884 + 96),
                     ("at_the_limit_112", 884 + 112), ("over_the_limit_113", 884 + 113), ("a_bit_left", 884 - 60)):
         out.append(story("touch_straight_lands_%s" % name, [throw()], flights(x), shots=shots5, **common))
+    # ---- how long the throw is (build 0.3.0.11: the balls fell short): the ball seen last below 900 + 0.5 * 320 = 1060 is a short throw
+    for name, y in (("short", 1150), ("just_short", 1061), ("not_quite_short", 1060), ("above", 600)):
+        out.append(story("touch_length_%s" % name, [throw()], flights(884, y), shots=shots5, **common))
+    recent = {"power": 1.06, "t": START - 5.0, "ring": [320, 884], "flights": 0}
+    out.append(story("touch_length_short_again_at_the_same_pokemon", [throw()], flights(884, 1150), shots=shots5, init={"throw_mem": recent}, **common))
+    out.append(story("touch_length_same_pokemon_not_short", [throw()], flights(884), shots=shots5,
+                     init={"throw_mem": recent, "cal": {"power": 1.04}}, **common))
+    out.append(story("touch_length_a_new_pokemon_later", [throw()], flights(884), shots=shots5,
+                     init={"throw_mem": dict(recent, t=START - 41.0), "cal": {"power": 1.04}}, **common))
+    out.append(story("touch_length_a_new_pokemon_with_another_ring", [throw()], flights(884), shots=shots5,
+                     init={"throw_mem": dict(recent, ring=[450, 884]), "cal": {"power": 1.02}}, **common))
+    out.append(story("touch_length_a_new_pokemon_elsewhere", [throw()], flights(884), shots=shots5,
+                     init={"throw_mem": dict(recent, ring=[320, 1040]), "cal": {"power": 1.02}}, **common))
+    out.append(story("touch_length_at_most", [throw()], flights(884, 1150), shots=shots5,
+                     init={"throw_mem": dict(recent, power=1.27), "cal": {"power": 1.29}}, **common))
+    out.append(story("touch_length_no_ring_same_pokemon", [throw()], [empty_frame(), empty_frame(), land_on, land_on, land_on], shots=shots5,
+                     init={"throw_mem": recent}, **common))
+    out.append(story("touch_length_ball_not_seen", [throw()], [ring_hi, empty_frame(), empty_frame(), empty_frame(), empty_frame()], shots=shots5,
+                     init={"throw_mem": recent, "cal": {"power": 1.04}}, **common))
+    out.append(story("touch_length_seventh_flight_picture", [throw()], flights(884), shots=shots5, init={"throw_mem": dict(recent, flights=6)}, **common))
     # the size of the ring at the release is called Excellent below 0.3, Great below 0.7 and Nice from there: the pictures are made so that the
     # size that measure_ring() reads is exactly 0.3 (48 / 160) or 0.7 (112 / 160), or in the step just under or over it
     for name, radius, ratio in (("exactly_0_3", 153, 0.32), ("just_under_0_3", 160, 0.315), ("just_over_0_3", 160, 0.32), ("exactly_0_7", 153, 0.735),

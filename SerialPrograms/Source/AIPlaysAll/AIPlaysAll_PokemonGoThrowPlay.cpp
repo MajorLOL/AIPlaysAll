@@ -160,11 +160,20 @@ QString capitalized(const QString& text){
     return text.isEmpty() ? text : text.left(1).toUpper() + text.mid(1).toLower();
 }
 
-//  _landing(): the first picture, and where the ball came down.
-Flight landing(const std::vector<cv::Mat>& imgs, const cv::Mat& before, const std::optional<Detection>& ring){
+//  _flight(): the first picture, where the ball came down and the y where it was seen last.  The last picture of the flight is kept as
+//  g_flight_1.png ... g_flight_6.png (to see afterwards how far a ball went).
+Flight landing(Host& host, Memory& memory, const std::vector<cv::Mat>& imgs, const cv::Mat& before, const std::optional<Detection>& ring){
     Flight flight;
     flight.first = imgs.front();
     flight.land = landing_x(imgs, before, ring.has_value() ? &*ring : nullptr);
+    for (const cv::Mat& im : imgs){
+        const std::optional<Ball> ball = find_ball(im, before);
+        if (ball.has_value()){
+            flight.last_y = ball->y;
+        }
+    }
+    memory.flights = memory.flights % 6 + 1;
+    host.save_picture(QString("g_flight_%1.png").arg(memory.flights), imgs.back());
     return flight;
 }
 
@@ -188,6 +197,7 @@ QJsonObject cal_json(const Cal& cal, bool rounded){
     out.insert("lat", number(cal.lat));
     out.insert("rel", number(cal.rel));
     out.insert("aim", number(cal.aim));
+    out.insert("power", number(cal.power));
     out.insert("obs", rows(cal.obs));
     out.insert("c_live", number(cal.c_live));
     out.insert("obs_live", rows(cal.obs_live));
@@ -231,6 +241,7 @@ bool cal_load(Cal& cal, const QJsonObject& file){
     number("lat", cal.lat);
     number("rel", cal.rel);
     number("aim", cal.aim);
+    number("power", cal.power);
     number("c_live", cal.c_live);
     rows(file.value("obs"), cal.obs);
     rows(file.value("obs_live"), cal.obs_live);
@@ -291,7 +302,7 @@ Track ring_track(Host& host, const cv::Mat& first, std::optional<double> t_first
     return track;
 }
 
-Flight watch_flight(Host& host, const cv::Mat& before, const std::optional<Detection>& ring){
+Flight watch_flight(Host& host, Memory& memory, const cv::Mat& before, const std::optional<Detection>& ring){
     std::vector<cv::Mat> imgs;
     if (host.live_on()){                                    //  the live video: a picture every tenth of a second
         host.sleep(0.15);
@@ -300,7 +311,7 @@ Flight watch_flight(Host& host, const cv::Mat& before, const std::optional<Detec
             imgs.push_back(live[i].second);
         }
         if (!imgs.empty()){
-            return landing(imgs, before, ring);
+            return landing(host, memory, imgs, before, ring);
         }
     }
     std::vector<Later> shots;
@@ -318,7 +329,41 @@ Flight watch_flight(Host& host, const cv::Mat& before, const std::optional<Detec
     if (imgs.empty()){
         return Flight();
     }
-    return landing(imgs, before, ring);
+    return landing(host, memory, imgs, before, ring);
+}
+
+double throw_power(Memory& memory, const std::optional<Detection>& ring, double now){
+    const std::optional<std::array<int, 2>>& last = memory.power_ring;
+    //  (no ring seen: the same Pokémon when the last throw was just before)
+    const bool same = memory.power.has_value() && now - memory.power_t <= SAME_POKEMON_S && (!ring.has_value() || !last.has_value()
+        || (std::abs(ring->w - (*last)[0]) <= SAME_RING * std::max((*last)[0], 1) && std::abs(ring->cx - (*last)[1]) <= 150));
+    if (!same){
+        memory.power = memory.cal.power;
+    }
+    memory.power_t = now;
+    if (ring.has_value()){
+        memory.power_ring = std::array<int, 2>{ring->w, ring->cx};
+    }
+    return *memory.power;
+}
+
+void learn_power(Host& host, Memory& memory, const std::optional<Detection>& ring, const std::optional<int>& last_y){
+    if (!ring.has_value() || !last_y.has_value()){
+        return;
+    }
+    Cal& cal = memory.cal;
+    const double rel = (double)(*last_y - ring->cy) / std::max(ring->h, 1);
+    if (rel > SHORT_BELOW){
+        memory.power = std::min(*memory.power + POWER_STEP, POWER_MAX);
+        cal.power = std::min(cal.power + POWER_LEARN, POWER_MAX);
+        host.log(QString("ball seen last %1 ring heights below the middle of the ring: the throw fell SHORT - the next throw at this "
+                         "Pokémon %2x as long (new Pokémon start at %3x)").arg(fixed(rel, 2), fixed(*memory.power, 2), fixed(cal.power, 2)));
+    }else{
+        if (cal.power > 1.0){
+            cal.power = std::max(cal.power - POWER_EASE, 1.0);
+        }
+        host.log(QString("ball seen last %1 ring heights from the middle of the ring (not short)").arg(signed_fixed(rel, 2)));
+    }
 }
 
 std::optional<Detection> aim(Host& host){
@@ -475,8 +520,12 @@ std::optional<double> throw_touch(Host& host, Memory& memory, bool curve, std::o
         tx = W / 2;
         host.log("target ring not found - default throw");
     }
+    const double length = throw_power(memory, ring, host.wall());
+    if (length != 1.0){
+        host.log(QString("throw %1x as long as the predictor says (learned from balls that fell short)").arg(fixed(length, 2)));
+    }
     tx = tx + aim_dx;                                       //  'realistic throwing': not dead centre every time
-    dy = dy * power;
+    dy = mul(dy * power, length);
     const int dur_ms = std::max((int)(dur * THROW_BOOST), 60);
     const int steps = std::min(std::max((int)std::nearbyint(dur_ms / std::max(cal.lat, 5.0)), 2), 8);
     const int lean = curve ? curve_lean(cal, tx) : 0;
@@ -535,7 +584,7 @@ std::optional<double> throw_touch(Host& host, Memory& memory, bool curve, std::o
     host.log(QString("  hold time: %1 %2 s + ring search %3 s + spin still going %4 s + ring wait %5 s + release %6 s")
         .arg(live_timed ? QString("live video") : QString("screenshot"), fixed(t_grab, 1), fixed(t_find, 1), fixed(t_spin, 1), fixed(wait, 1), fixed(t_rel - t_b, 1)));
 
-    const Flight flight = watch_flight(host, before, ring);    //  where does the ball go, and how big was the ring?
+    const Flight flight = watch_flight(host, memory, before, ring);    //  where does the ball go, and how big was the ring?
     if (!flight.first.empty() && expect.has_value()){
         const std::optional<Ring> m = measure_ring(flight.first, *ring);
         if (m.has_value()){
@@ -584,6 +633,7 @@ std::optional<double> throw_touch(Host& host, Memory& memory, bool curve, std::o
             host.log(QString("ball came down %1 px %2 of the Pokémon").arg(std::abs(err)).arg(side) + (aim_dx != 0 ? meant : QString()) + verdict);
         }
     }
+    learn_power(host, memory, ring, flight.last_y);
     host.save_cal(cal);
     return t_rel;
 }
@@ -637,7 +687,8 @@ double throw_ball(Host& host, Memory& memory){
         host.log("target ring not found - default throw");
         tx = BALL_XY.x;
     }
-    host.swipe(BALL_XY.x, BALL_XY.y, std::min(std::max(tx + aim_dx, 20), W - 20), std::max((int)(BALL_XY.y + mul(dy, power)), 50),
+    host.swipe(BALL_XY.x, BALL_XY.y, std::min(std::max(tx + aim_dx, 20), W - 20),
+               std::max((int)(BALL_XY.y + mul(mul(dy, power), throw_power(memory, ring, host.wall()))), 50),
                std::max((int)(dur * THROW_BOOST), 60));
     return host.wall();
 }

@@ -66,6 +66,13 @@ inline constexpr double RING_SPEED = 0.55;              //  the ring shrinks thi
 inline constexpr double RING_TRACK_S = 0.8;             //  s the ring is followed in the live video before the throw is timed
 inline constexpr double RING_TRACK_EVERY = 0.1;         //  s at least between two pictures of the ring
 inline constexpr int RING_LINE_MAX = 30;                //  px: the ring line is thin; thicker coloured bands are the Pokémon
+inline constexpr double SHORT_BELOW = 0.5;             //  ball seen last this many ring heights below the middle of the ring: short
+inline constexpr double POWER_STEP = 0.06;              //  after a short throw the next one at the same Pokémon is this much longer ...
+inline constexpr double POWER_LEARN = 0.02;             //  ... and the length every Pokémon starts with this much (cal.power, kept)
+inline constexpr double POWER_EASE = 0.005;             //  a throw that was not short: the kept length goes back towards 1.0 this much
+inline constexpr double POWER_MAX = 1.3;                //  never longer than this
+inline constexpr double SAME_POKEMON_S = 40.0;          //  a throw this soon after the last one, at a ring of about the same size and place ...
+inline constexpr double SAME_RING = 0.25;               //  ... (width at most this share different, middle at most 150 px away): the same Pokémon
 inline constexpr double HIT_SHARE = 0.35;               //  a ball that lands within this share of the ring width from the middle is on the Pokémon
 inline constexpr double TH_RING = 0.35;                 //  minimum certainty for the target ring while catching
 inline constexpr int MAX_THROWS = 8;
@@ -175,6 +182,7 @@ struct Cal{
     double lat = 55.0;                  //  ms per injected touch event
     double rel = 0.3;                   //  s the throw itself takes
     double aim = 0.0;                   //  px correction of the curveball landing point
+    double power = 1.0;                 //  factor for the length of the throw, learned from balls that fell short (learn_power)
     std::vector<std::array<double, 3>> obs;         //  last throws: (ring measured, s until release, ring at release)
     double c_live = -0.12;              //  the same as c for a picture of the live video
     std::vector<std::array<double, 3>> obs_live;    //  ... and the throws that were timed with the live video

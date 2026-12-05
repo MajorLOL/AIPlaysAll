@@ -3242,6 +3242,7 @@ cal = {"k": RING_SPEED,       # ring shrink per second of holding
        "lat": 55.0,           # ms per injected touch event (learned)
        "rel": 0.3,            # s the throw itself takes (learned)
        "aim": 0.0,            # px correction of the curveball landing point (learned)
+       "power": 1.0,          # factor for the length of the throw, learned from balls that fell short (see learn_power)
        "obs": [],             # last throws: (ring measured, s until release, ring at release)
        "c_live": -0.12,       # the same as c for a picture of the live video: it came in a little after it was taken
        "obs_live": []}        # ... and the throws that were timed with the live video
@@ -3523,14 +3524,28 @@ def find_ball(img, before):
     return x, y, a
 
 
+def _flight(imgs, before, ring):
+    """(first picture, x where the ball came down next to the Pokémon or None, y where the ball was seen last or None).
+    The last picture of the flight is kept as g_flight_1.png ... g_flight_6.png (to see afterwards how far a ball went)."""
+    first, land_x = _landing(imgs, before, ring)
+    last_y = None
+    for im in imgs:
+        b = find_ball(im, before)
+        if b:
+            last_y = b[1]
+    throw_mem["flights"] = throw_mem["flights"] % 6 + 1
+    save_async(f"g_flight_{throw_mem['flights']}.png", imgs[-1])
+    return first, land_x, last_y
+
+
 def watch_flight(before, ring):
     """Screenshots while the ball flies. Returns (first screenshot, x where the ball came down
-    next to the Pokémon or None)."""
+    next to the Pokémon or None, y where the ball was seen last or None)."""
     if S.live_stream() is not None:               # the live video: a picture every tenth of a second
         time.sleep(0.15)
         imgs = [im for _t, im in S.live_frames(1.0, 0.12)][:8]
         if imgs:
-            return _landing(imgs, before, ring)
+            return _flight(imgs, before, ring)
     shots = []
     with ThreadPoolExecutor(4) as pool:
         time.sleep(0.2)
@@ -3544,8 +3559,8 @@ def watch_flight(before, ring):
             except Exception:  # noqa: BLE001
                 pass
     if not imgs:
-        return None, None
-    return _landing(imgs, before, ring)
+        return None, None, None
+    return _flight(imgs, before, ring)
 
 
 def _landing(imgs, before, ring):
@@ -3559,6 +3574,50 @@ def _landing(imgs, before, ring):
         if near:
             land_x = min(near, key=lambda b: abs(b[1] - want_y))[0]
     return imgs[0], land_x
+
+
+# How long a throw is: the predictor gives it from the ring, but it hardly looks at the size of the ring - a Pokémon
+# that stands further away (a small ring) gets nearly the same throw as one close by (build 0.3.0.11: the balls fell
+# short).  So the length is learned from where the ball ends: a ball that hits rises into the air and stays there
+# (the Pokémon goes in), a ball that falls short comes down on the ground in front of it, below the ring.
+SHORT_BELOW = 0.5             # ball seen last this many ring heights below the middle of the ring: the throw fell short
+POWER_STEP = 0.06             # after a short throw the next one at the same Pokémon is this much longer ...
+POWER_LEARN = 0.02            # ... and the length every Pokémon starts with this much (cal["power"], kept)
+POWER_EASE = 0.005            # a throw that was not short: the kept length goes back towards 1.0 this much
+POWER_MAX = 1.3               # never longer than this
+SAME_POKEMON_S = 40.0         # a throw this soon after the last one, at a ring of about the same size and place ...
+SAME_RING = 0.25              # ... (width at most this share different, middle at most 150 px away) is at the same Pokémon
+throw_mem = {"power": None, "t": 0.0, "ring": None, "flights": 0}   # the length for the Pokémon of the last throw
+
+
+def throw_power(ring, now):
+    """The factor for the length of this throw: the one of the Pokémon of the last throw when this is the same one,
+    otherwise the learned one (cal["power"])."""
+    last = throw_mem["ring"]
+    same = throw_mem["power"] is not None and now - throw_mem["t"] <= SAME_POKEMON_S and (
+        ring is None or last is None or (abs(ring[4] - last[0]) <= SAME_RING * max(last[0], 1) and abs(ring[2] - last[1]) <= 150))
+    if not same:                                  # (no ring seen: the same Pokémon when the last throw was just before)
+        throw_mem["power"] = cal["power"]
+    throw_mem["t"] = now
+    if ring is not None:
+        throw_mem["ring"] = [ring[4], ring[2]]
+    return throw_mem["power"]
+
+
+def learn_power(ring, last_y):
+    """After a throw: where the ball was seen last says whether it fell short (log, and the next throw longer)."""
+    if ring is None or last_y is None:
+        return
+    rel = (last_y - ring[3]) / max(ring[5], 1)
+    if rel > SHORT_BELOW:
+        throw_mem["power"] = min(throw_mem["power"] + POWER_STEP, POWER_MAX)
+        cal["power"] = min(cal["power"] + POWER_LEARN, POWER_MAX)
+        log(f"ball seen last {rel:.2f} ring heights below the middle of the ring: the throw fell SHORT - the next throw at this "
+            f"Pokémon {throw_mem['power']:.2f}x as long (new Pokémon start at {cal['power']:.2f}x)")
+    else:
+        if cal["power"] > 1.0:
+            cal["power"] = max(cal["power"] - POWER_EASE, 1.0)
+        log(f"ball seen last {rel:+.2f} ring heights from the middle of the ring (not short)")
 
 
 throw_stats = {"n": 0, "on": 0}   # timed throws and how many got the ring size that was wanted (for the log)
@@ -3652,7 +3711,10 @@ def throw_touch(brain, curve, target, target_name, aim_dx=0, power=1.0):
         dy, dur = THROW_FALLBACK
         tx = W // 2
         log("target ring not found - default throw")
-    tx, dy = tx + aim_dx, dy * power              # 'realistic throwing': not dead centre every time
+    length = throw_power(ring, time.time())
+    if length != 1.0:
+        log(f"throw {length:.2f}x as long as the predictor says (learned from balls that fell short)")
+    tx, dy = tx + aim_dx, dy * power * length     # 'realistic throwing': not dead centre every time
     dur_ms = max(int(dur * THROW_BOOST), 60)
     steps = int(min(max(round(dur_ms / max(cal["lat"], 5.0)), 2), 8))
     lean = curve_lean(tx) if curve else 0
@@ -3697,7 +3759,7 @@ def throw_touch(brain, curve, target, target_name, aim_dx=0, power=1.0):
     log(f"  hold time: {'live video' if live_timed else 'screenshot'} {t_grab:.1f} s + ring search {t_find:.1f} s + "
         f"spin still going {t_spin:.1f} s + ring wait {wait:.1f} s + release {t_rel - t_b:.1f} s")
 
-    first, land_x = watch_flight(before, ring)     # where does the ball go, and how big was the ring?
+    first, land_x, last_y = watch_flight(before, ring)   # where does the ball go, and how big was the ring?
     if first is not None and expect is not None:
         m = measure_ring(first, ring)
         if m:
@@ -3734,6 +3796,7 @@ def throw_touch(brain, curve, target, target_name, aim_dx=0, power=1.0):
                 f"by {step_px:+.0f} px (correction now {cal['aim']:.0f} px)")
         else:
             log(f"ball came down {abs(err)} px {side} of the Pokémon" + (f" (meant {aim_dx:+d})" if aim_dx else "") + verdict)
+    learn_power(ring, last_y)
     save_cal()
     return t_rel
 
@@ -3818,7 +3881,7 @@ def throw_ball(brain):
         dy, dur = THROW_FALLBACK
         tx = BALL_XY[0]
         log("target ring not found - default throw")
-    S.swipe(BALL_XY[0], BALL_XY[1], int(min(max(tx + aim_dx, 20), W - 20)), max(int(BALL_XY[1] + dy * power), 50),
+    S.swipe(BALL_XY[0], BALL_XY[1], int(min(max(tx + aim_dx, 20), W - 20)), max(int(BALL_XY[1] + dy * power * throw_power(ring, time.time())), 50),
             max(int(dur * THROW_BOOST), 60))
     return time.time()
 
