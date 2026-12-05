@@ -54,11 +54,14 @@ namespace AIPlaysAll{
 const char* const HOST_OPTION = "--host";
 const char* const STANDALONE_OPTION = "--standalone";
 const char* const HOST_TEST_OPTION = "--host-test";
+const char* const OPEN_INSTALLATION_OPTION = "--open-installation";
 
 
 namespace{
 
 bool g_host = false;
+//  The installation that the main window opens first (empty: number 1).
+QString g_open_first;
 
 }
 
@@ -72,6 +75,13 @@ void read_host_options(int argc, char* argv[]){
             host = true;
         }else if (argument == STANDALONE_OPTION){
             standalone = true;
+        }else if (argument == OPEN_INSTALLATION_OPTION && c + 1 < argc){
+            const QString id = QString::fromUtf8(argv[c + 1]);
+            if (valid_instance_id(id)){
+                g_open_first = id;
+            }
+            c++;
+            others++;
         }else{
             others++;
         }
@@ -89,6 +99,54 @@ void read_host_options(int argc, char* argv[]){
 
 bool is_host(){
     return g_host;
+}
+
+
+QStringList host_arguments(const QString& id){
+#ifdef _WIN32
+    return QStringList{HOST_OPTION, OPEN_INSTALLATION_OPTION, id};
+#else
+    return instance_arguments(id);
+#endif
+}
+
+QString installation_for_host(const QStringList& arguments){
+#ifdef _WIN32
+    //  Only what the overview of a window of its own and an update start an
+    //  installation with: anything more (a test, --standalone, --embed-in) is
+    //  left as it is.
+    if (arguments.size() == 2 && arguments[0] == INSTANCE_OPTION && valid_instance_id(arguments[1])){
+        return arguments[1];
+    }
+    return QString();
+#else
+    (void)arguments;
+    return QString();
+#endif
+}
+
+bool hand_installation_to_host(int argc, char* argv[]){
+    QStringList arguments;
+    for (int c = 1; c < argc; c++){
+        arguments << QString::fromLocal8Bit(argv[c]);
+    }
+    const QString id = installation_for_host(arguments);
+    if (id.isEmpty() || is_host() || is_embedded() || is_overview_process() || is_test_run()){
+        return false;
+    }
+    Logger& logger = global_logger_tagged();
+    //  The main window is there: it opens it.
+    if (send_instance_command(instance_link_name(shared_base_path(), "hub"), "open " + id, 3000)){
+        logger.log("Installation " + id.toStdString() + " was started on its own: the main window opens it (no window of its own).", COLOR_BLUE);
+        return true;
+    }
+    //  It is not: it is started, with this installation in it.
+    if (QProcess::startDetached(QCoreApplication::applicationFilePath(), host_arguments(id), QString::fromStdString(shared_base_path()))){
+        logger.log("Installation " + id.toStdString() + " was started on its own: the main window is started with it in it (no window of its own).", COLOR_BLUE);
+        return true;
+    }
+    logger.log("Installation " + id.toStdString() + " was started on its own and the main window could not be started: it is a window of its own.", COLOR_RED);
+    return false;
 }
 
 
@@ -261,6 +319,25 @@ public:
             }
         }
         return false;
+    }
+
+    //  "open <id>" on its connection (an installation that was started on its
+    //  own, see hand_installation_to_host()): it is opened in this window, and
+    //  the window comes forward.
+    void open_from_outside(const QString& id){
+        if (!valid_instance_id(id)){
+            return;
+        }
+        global_logger_tagged().log("Installations: installation " + id.toStdString() + " was started on its own: it is opened in the main window.", COLOR_BLUE);
+        if (isMinimized()){
+            showNormal();
+        }
+        raise();
+        activateWindow();
+        //  After the answer: the installation that asked waits for it.
+        QTimer::singleShot(0, this, [this, id]{
+            open(id);
+        });
     }
 
     //  The overview is shown, the installations are hidden (they run on).
@@ -537,7 +614,7 @@ int run_host(QApplication& application){
     const QString link_name = instance_link_name(scratch, "hub");
     InstanceGuard guard(QString::fromStdString(instances_root_path(scratch)), "hub.lock");
     if (!guard.acquired()){
-        send_instance_command(link_name, "show");
+        send_instance_command(link_name, g_open_first.isEmpty() ? QString("show") : "open " + g_open_first);
         return 0;
     }
 
@@ -551,6 +628,8 @@ int run_host(QApplication& application){
     InstanceLink link(link_name, [&window](const QString& command){
         if (command == "show"){
             window.show_overview();
+        }else if (command.startsWith("open ")){
+            window.open_from_outside(command.mid(5).trimmed());
         }else if (command == "close"){
             //  An update closes the program (close_instances_overview()):
             //  this window goes too, with the installations in it. Before, it
@@ -561,8 +640,10 @@ int run_host(QApplication& application){
     window.showMaximized();
     window.raise();
     window.activateWindow();
-    //  The first installation is what the program has always opened: in this window.
-    window.open_first(QString::fromStdString(MAIN_INSTANCE));
+    //  The first installation is what the program has always opened: in this
+    //  window. Started for another one (--open-installation: an update in it,
+    //  or that one started on its own), that one.
+    window.open_first(g_open_first.isEmpty() ? QString::fromStdString(MAIN_INSTANCE) : g_open_first);
     return application.exec();
 }
 
@@ -896,6 +977,92 @@ int run_host_test(QApplication& application, const QString& folder){
     };
     typing_in("ci-host-d", "Test typing", "pi-card", "D: the page of the SD card", "host-d-pi-card.png");
     typing_in("ci-host-e", "Test the settings", "settings", "E: the search of the settings", "host-e-settings.png");
+
+    //  ---- F. An installation that is started on its own, as an update starts the program again
+    //  ("--installation <id>" and nothing more). In build 0.2.0.167 that was a window of its own ("Running...") next
+    //  to a second window for the installations. It must make no window: the main window opens it.
+    {
+        check(installation_for_host(QStringList{INSTANCE_OPTION, "2"}) == "2", "F: '--installation 2' goes to the main window");
+        check(installation_for_host(QStringList{INSTANCE_OPTION, "2", STANDALONE_OPTION}).isEmpty(), "F: not with --standalone");
+        check(installation_for_host(QStringList{INSTANCE_OPTION, "2", EMBED_IN_OPTION, "12"}).isEmpty(), "F: not when it is already in the main window");
+        check(installation_for_host(QStringList{INSTANCE_OPTION, "ci-test", INSTANCE_TEST_OPTION}).isEmpty(), "F: not for a test");
+        check(installation_for_host(QStringList()).isEmpty(), "F: not with nothing (that is the main window itself)");
+        check(host_arguments("2") == QStringList({HOST_OPTION, OPEN_INSTALLATION_OPTION, "2"}), "F: an update in installation 2 starts the main window again, with installation 2 in it");
+
+        const QString id = "ci-host-f";
+        registry->rename(id, "Test on its own");
+        HostWindow window(registry, true);
+        window.set_arguments([](const QString& installation, quintptr place){
+            return QStringList{
+                EMBED_PROBE_OPTION, INSTANCE_OPTION, installation,
+                EMBED_IN_OPTION, QString::number((qulonglong)place),
+            };
+        });
+        window.resize(900, 560);
+        window.show();
+        window.raise();
+        window.activateWindow();
+        QStringList commands;
+        InstanceLink link(hub_name, [&window, &commands](const QString& command){
+            commands << command;
+            if (command == "show"){
+                window.show_overview();
+            }else if (command.startsWith("open ")){
+                window.open_from_outside(command.mid(5).trimmed());
+            }
+        });
+        check(link.listening(), "F: the main window listens");
+        wait_for(1500);
+
+        //  Exactly what the update starts.
+        QProcess alone;
+        alone.setProgram(QCoreApplication::applicationFilePath());
+        alone.setArguments(instance_arguments(id));
+        alone.setWorkingDirectory(QString::fromStdString(shared_base_path()));
+        alone.setStandardOutputFile(QProcess::nullDevice());
+        alone.setStandardErrorFile(QProcess::nullDevice());
+        alone.start();
+        const bool started = alone.waitForStarted(10000);
+        check(started, "F: the installation on its own starts");
+        const qint64 alone_pid = started ? (qint64)alone.processId() : 0;
+        int most_windows = 0;
+        QElapsedTimer time;
+        time.start();
+        while (started && alone.state() != QProcess::NotRunning && time.elapsed() < 60000){
+            most_windows = std::max(most_windows, count_top_level_windows(alone_pid));
+            wait_for(50);
+        }
+        const bool ended = alone.state() == QProcess::NotRunning;
+        if (!ended){
+            note("its windows: " + describe_process_windows(alone_pid));
+            alone.kill();
+            alone.waitForFinished(3000);
+        }
+        check(ended && alone.exitCode() == 0, "F: it ends by itself, once it has given itself to the main window");
+        check(most_windows == 0, "F: it never had a window of its own on the taskbar (" + QString::number(most_windows) + ")");
+        check(commands.contains("open " + id), "F: it asked the main window to open it (" + commands.join(", ") + ")");
+
+        bool shown = false;
+        for (int tries = 0; tries < 300 && !shown; tries++){
+            wait_for(200);
+            shown = window.current() == id;
+        }
+        check(shown, "F: the main window shows it");
+        if (shown){
+            wait_for(600);
+            const qint64 child = window.process_id(id);
+            QSize child_size, parent_size;
+            bool visible = false;
+            bool child_style = false;
+            const bool described = describe_child_window(window.container(id), child, &child_size, &parent_size, &visible, &child_style);
+            check(described && visible && child_style, "F: as a child window of the main window");
+            check(count_top_level_windows(child) == 0, "F: with no window of its own on the taskbar (" + QString::number(count_top_level_windows(child)) + ")");
+        }
+        check(count_top_level_windows(own_pid) == 1, "F: the program has one window on the taskbar (" + QString::number(count_top_level_windows(own_pid)) + ")");
+        save(grab_window(window), "host-f-on-its-own");
+        window.close();
+        check(!window.running(id), "F: closing the main window ends it");
+    }
 
     return finish();
 #endif

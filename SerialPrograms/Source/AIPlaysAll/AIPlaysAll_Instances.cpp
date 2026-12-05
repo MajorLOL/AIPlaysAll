@@ -702,7 +702,14 @@ bool start_overview_process(){
     if (g_test_run){
         return false;
     }
+#ifdef _WIN32
+    //  The overview is the main window, with the installations in it
+    //  (AIPlaysAll_Host.h): a window of its own for it (--installations) was a
+    //  second window, that opened each installation as a window of its own too.
+    return start_detached(QStringList{HOST_OPTION});
+#else
     return start_detached(overview_arguments());
+#endif
 }
 
 bool show_instances_overview(){

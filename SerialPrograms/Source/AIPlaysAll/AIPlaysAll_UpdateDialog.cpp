@@ -32,6 +32,7 @@
 #include "Common/Cpp/Color.h"
 #include "CommonFramework/Logging/Logger.h"
 #include "Assistant/Assistant_Http.h"
+#include "AIPlaysAll_Host.h"
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_Panel.h"
@@ -154,8 +155,10 @@ UpdateTarget this_program(){
     UpdateTarget target;
     target.program = with_slash(QCoreApplication::applicationDirPath());
     target.data = with_slash(QString::fromStdString(shared_base_path()));
+    //  Another installation than number 1 comes back in the main window, not as
+    //  a window of its own (build 0.2.0.167 made two windows after an update).
     if (!is_main_instance()){
-        target.restart = instance_arguments(QString::fromStdString(current_instance()));
+        target.restart = host_arguments(QString::fromStdString(current_instance()));
     }
     return target;
 }
