@@ -49,6 +49,29 @@ Point frac_xy(const Vision::Spot& p){
     return frac_xy(p.x, p.y);
 }
 
+//  Vision::wide_buttons() with a button that has a white line around the inside of its edge (CLAIM REWARDS! of SEASON
+//  RESULTS) made whole again: that line cuts it into an upper and a lower strip of the same width, close above each other.
+//  Those two become one button (lowest first, as before).
+const double FRAME_X = 0.01;                //  two strips of one framed button: the same left and right ends ...
+const double FRAME_GAP = 0.03;              //  ... at most this far apart
+std::vector<Vision::Button> framed_buttons(std::vector<Vision::Button> buttons){
+    std::stable_sort(buttons.begin(), buttons.end(), [](const Vision::Button& a, const Vision::Button& b){ return a.y0 < b.y0; });
+    std::vector<Vision::Button> out;
+    for (const Vision::Button& b : buttons){
+        if (!out.empty()){
+            Vision::Button& last = out.back();
+            if (last.color == b.color && std::abs(last.x0 - b.x0) <= FRAME_X && std::abs(last.x1 - b.x1) <= FRAME_X
+                && b.y0 - last.y1 >= 0.0 && b.y0 - last.y1 <= FRAME_GAP){
+                last.y1 = b.y1;
+                continue;
+            }
+        }
+        out.push_back(b);
+    }
+    std::stable_sort(out.begin(), out.end(), [](const Vision::Button& a, const Vision::Button& b){ return a.y1 > b.y1; });
+    return out;
+}
+
 bool claim_not(const QString& text){
     for (const char* bad : CLAIM_NOT){
         if (text.contains(QLatin1String(bad))){
@@ -323,13 +346,23 @@ Info open_menu(Host& host, bool restart, bool stay, bool leagues_only){
         if (!Nav::danger_words(lines).isEmpty()){
             return std::nullopt;
         }
+        const std::vector<Vision::Button> buttons = framed_buttons(Vision::wide_buttons(shot));
         std::vector<Vision::Button> green;
-        for (const Vision::Button& b : Vision::wide_buttons(shot)){
+        for (const Vision::Button& b : buttons){
             if (b.color == "green"){
                 green.push_back(b);
             }
         }
         if (green.empty()){                     //  (not found as a button, but the place of NEXT BATTLE is green)
+            for (const Vision::Button& b : buttons){
+                if (b.color != "orange"){       //  (SEASON RESULTS: CLAIM REWARDS! in orange - only tapped when its
+                    continue;                   //   label is read and goes on)
+                }
+                const QString text = host.button_label(shot, b);
+                if (Nav::go_on_label(text) && !Nav::keep_off_label(text) && !claim_not(text)){
+                    return Popup{frac_xy(Vision::button_spot(b)), text};
+                }
+            }
             if (Vision::result_button(shot)){
                 return Popup{frac_xy(Vision::TAP_NEXT[0], Vision::TAP_NEXT[1]), "label not read"};
             }
@@ -837,6 +870,8 @@ std::vector<std::pair<QString, std::vector<double>>> flow_constants(){
         {"WELCOME_BUTTON", {WELCOME_BUTTON[0], WELCOME_BUTTON[1]}},
         {"MENU_BTN", {(double)MENU_BTN.x, (double)MENU_BTN.y}},
         {"TH_CLASS", {TH_CLASS}},
+        {"FRAME_X", {FRAME_X}},
+        {"FRAME_GAP", {FRAME_GAP}},
     };
 }
 
