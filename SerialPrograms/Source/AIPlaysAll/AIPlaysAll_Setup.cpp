@@ -7208,7 +7208,11 @@ private:
                 }
             }
             what = "the selected " + QString::number((int)std::lround(std::fabs(m_sel_a - m_sel_b))) + " s";
-        }else{
+        }
+        //  A range of the timeline without a line in it (e.g. a quiet moment when no program ran) would give a
+        //  report without a log: then the whole log, and the report says so.
+        const bool empty_range = m_selection && lines.empty();
+        if (!m_selection || empty_range){
             for (const LogEntry& entry : m_log){
                 lines.push_back(&entry);
             }
@@ -7217,11 +7221,15 @@ private:
         QStringList earlier;
         size_t kept = 0;
         report_log(lines, 60000, log, earlier, kept);
-        if (!m_selection){
+        if (!m_selection || empty_range){
+            const QString range = what;
             what = kept == lines.size()
                 ? "all " + QString::number(lines.size()) + " lines"
                 : "the last " + QString::number(kept) + " of " + QString::number(lines.size()) + " lines";
             what += " (a line that comes again with other numbers: once, with how many more)";
+            if (empty_range){
+                what = range + " held no line, so " + what;
+            }
         }
         if (!earlier.isEmpty()){
             out << "## Warnings and errors before that";
