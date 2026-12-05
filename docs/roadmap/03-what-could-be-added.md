@@ -15,7 +15,7 @@ Each idea in one row: what it is, how far it is, and what is next. **Experimenta
 | **Egg hatcher and breeder** (Four Island Day Care) | Idea; the AutoStory's Day Care stage does the part the Pokédex needs. | Medium |
 | **The fanfare skip** in the farmers and shiny hunters | Idea. | Small |
 | **RNG target search when the SID is not known** (from dayfine's fork) | **Taken, not wired in**: `PokemonFRLG_RngTargetSearch`, `RngPlan`, `RngPlanTracker`, with unit tests. Next: an option "find the target myself" in Starter RNG. | Medium |
-| **Counts per species** in hunts, a clip at a shiny | Idea. `WildEncounterReader` exists but no hunt calls it yet. | Medium |
+| **Counts per species** in hunts, a clip at a shiny | **Done, experimental** (5 December 2026): with a game language set, Shiny Hunt Overworld, Fishing and Sweet Scent read each species from the foe's box and count it on the page and in the log (`PokemonFRLG_SpeciesTally`); the clip at a shiny was already there. Not tried on a console. | - |
 | **The emulator mGBA as a console** | **Started, experimental**: controller "TCP: mGBA Link" and video "mGBA Link" ([mGBA/README.md](../../mGBA/README.md)); the bridge reads memory (team, badges, Pokédex, money) for AI Plays (`AIPlaysAll_FrlgMemory.*`). Next: save states as checkpoints, recorded runs in CI, the AutoStory and the hunts reading memory. | Medium |
 | **Nugget Bridge as the story's source of money** | Idea. | Medium |
 | **A second sign of a shiny**, next to its sound | Idea: the sparkles, or the species' colours. | Medium |
