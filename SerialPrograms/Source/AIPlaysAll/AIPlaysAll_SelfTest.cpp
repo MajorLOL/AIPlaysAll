@@ -3290,6 +3290,11 @@ int check_updater(const QString& out, Logger& logger){
         QDir().mkpath(T + "data/Updates/0.2.0.12/package");
         clean_old_updates(T + "data/");
         check(!QFileInfo::exists(T + "data/Updates/0.2.0.12"), "what an update left is cleaned up");
+        QDir().mkpath(T + "data/Updates/0.2.0.13/package");
+        clean_old_updates(T + "data/", 10 * 60);
+        check(QFileInfo::exists(T + "data/Updates/0.2.0.13/package"), "a folder of a download going on stays");
+        clean_old_updates(T + "data/");
+        check(!QFileInfo::exists(T + "data/Updates/0.2.0.13"), "and goes once it is old");
     }
 
     //  The download.
