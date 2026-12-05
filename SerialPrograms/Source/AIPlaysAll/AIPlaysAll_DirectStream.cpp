@@ -26,6 +26,7 @@
 #include <QImage>
 #include <QIODevice>
 #include <QLibrary>
+#include <QLibraryInfo>
 #include <QMediaDevices>
 #include <QVideoFrame>
 #include <QVideoFrameFormat>
@@ -353,6 +354,28 @@ void set_library(QLibrary& library, const char* name, int major){
     //  As Qt brings them: "avcodec-61.dll" next to the program.
     library.setFileName(QString("%1-%2").arg(name).arg(major));
 #else
+    //  Linux and macOS: the copies that came with Qt first, wherever the
+    //  package put them (macOS: the app's Frameworks; the AppImage: usr/lib
+    //  next to the program's bin; else Qt's own lib folder), then what the
+    //  system finds. A plain name only searches the system's folders, where
+    //  another major version of FFmpeg may be (Ubuntu 24.04 has 6.1).
+#if defined(__APPLE__)
+    const QString file = QString("lib%1.%2.dylib").arg(name).arg(major);
+#else
+    const QString file = QString("lib%1.so.%2").arg(name).arg(major);
+#endif
+    const QString app = QCoreApplication::applicationDirPath();
+    for (const QString& folder : {
+        app + "/../Frameworks",
+        app + "/../lib",
+        app,
+        QLibraryInfo::path(QLibraryInfo::LibrariesPath),
+    }){
+        if (QFileInfo::exists(folder + "/" + file)){
+            library.setFileName(QDir::cleanPath(folder + "/" + file));
+            return;
+        }
+    }
     library.setFileNameAndVersion(name, major);
 #endif
 }
