@@ -26,7 +26,7 @@ Every change is built and tested by GitHub Actions (the interface, the setup, ev
 | FireRed / LeafGreen **AutoStory** on a Switch | **Beta**: runs on a real Switch, still stops at some places |
 | The setup, the self-test, the updates, the OBS panel, an Elgato HD60 X capture card | Used on a real PC |
 | **AI Plays** (Claude plays toward a goal) and **Macro**, on every console | Experimental |
-| Android phone with a Raspberry Pi (Pokémon GO bot) | Experimental |
+| Android phone with a Raspberry Pi: Pokémon GO **Auto play** (every GO app in turn, GO Battle League) | Experimental, first runs on a real phone |
 | PlayStation 3, Xbox, Xbox 360, retro consoles (BlueRetro), PS4/PS5 and Xbox One/Series, Steam Deck, iPhone, PlayStation Classic, Wii U, Vita, 3DS | Experimental, **not tried on the console yet** |
 | Twitch stream with chat votes, streaming without OBS | Experimental |
 

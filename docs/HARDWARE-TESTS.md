@@ -51,8 +51,10 @@ Only test what you have. One item done well helps more than ten done in a hurry.
 
 - [ ] **5.1 SD card, Automatic.** Do: in the setup, *Prepare an SD card*, write it, put it in the Pi and power it with the phone plugged in. Expect: the Pi sets itself up with no typing and the setup finds it.
 - [ ] **5.2 Connect the phone.** Do: run *Android games > Connect the phone*. Expect: a picture of the phone's screen saved.
-- [ ] **5.3 scrcpy picture** (agent 0.3.0+). Do: install the agent with `--scrcpy <scrcpy-server file>` (see [Mobile/agent/README.md](../Mobile/agent/README.md)). Expect: `/v1/info` says `video_source` is scrcpy; the live picture lags less than before and keeps going past three minutes and on a still screen.
+- [ ] **5.3 scrcpy picture** (the default since agent 0.5.3; see [Mobile/agent/README.md](../Mobile/agent/README.md)). Do: let the Pi update itself, then open a phone program and watch the live picture. Expect: `/v1/info` says `video_source` is scrcpy; the picture lags less than before, about ten pictures a second also on a still screen, and keeps going past three minutes.
 - [ ] **5.4 Phone picture in OBS.** Do: *Prepare everything* in the OBS panel while the phone runs. Expect: the phone's picture shows in the scene (browser source on port 8766).
+- [ ] **5.5 Find the Pi without its name.** Do: in the setup, fill in a wrong name for the Pi and press *Test the connection*. Expect: the program finds the Pi on your network and offers *Use <address>*.
+- [ ] **5.6 Pokémon GO Auto play.** Do: run *Auto play* with a start time of now and a limit of 30 minutes (GO Battle League first off). Expect: it goes through every Pokémon GO app on the phone in turn, stops by itself at the limit without an error window, and a stuck game gives a test log zip in `Debug`.
 
 ## 6. Other consoles
 
