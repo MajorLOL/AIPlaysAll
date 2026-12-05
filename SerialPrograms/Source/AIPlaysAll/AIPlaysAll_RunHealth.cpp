@@ -604,13 +604,13 @@ int64_t thread_count(){
     const DWORD self = GetCurrentProcessId();
     int64_t count = 0;
     THREADENTRY32 entry;
-    entry.dwSize = sizeof(entry);
+    entry.dwSize = (DWORD)sizeof(entry);
     if (Thread32First(snapshot, &entry)){
         do{
             if (entry.th32OwnerProcessID == self){
                 count++;
             }
-            entry.dwSize = sizeof(entry);
+            entry.dwSize = (DWORD)sizeof(entry);
         }while (Thread32Next(snapshot, &entry));
     }
     CloseHandle(snapshot);
