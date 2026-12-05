@@ -162,7 +162,7 @@ POINTS = [
                 "the same friends again.",
         "log": ["gifts: checking friend list", "gift from ", "gift sent to ", "gifts: done (today: ",
                 "gifts: friend list not found"],
-        "pictures": ["g_gifts_start", "g_friend_profile", "g_gift_select", "g_gift_opened", "g_send_nobutton",
+        "pictures": ["g_gifts_start", "g_friend_profile", "g_friend_wrong", "g_gift_select", "g_gift_opened", "g_send_nobutton",
                      "g_send_stuck", "g_send_failed"],
         "funcs": ["gifts_round", "visit_friend"],
         "stop": "Go back to the map and press Start: the gifts round starts again and skips the friends of "
@@ -200,7 +200,8 @@ POINTS = [
                 "Excellent) and throws, at most 8 balls, then runs away. With *Fast catch* it presses Back "
                 "after a clear hit to skip the animation and checks on the map whether it was caught.",
         "log": ["encounter opened", " thrown", "too many misses - running away", "berry fed"],
-        "pictures": ["g_vangscherm", "g_berries", "g_richten", "g_ring_N", "g_ring_unreadable_N", "g_fast_back"],
+        "pictures": ["g_vangscherm", "g_berries", "g_richten", "g_ring_N", "g_ring_unreadable_N",
+                     "g_ring_none_N", "g_catch_result", "g_fast_back"],
         "funcs": ["do_encounter", "throw_ball", "fast_catch_leave"],
         "stop": "Finish the catch by hand (or run away) and press Start.",
     },

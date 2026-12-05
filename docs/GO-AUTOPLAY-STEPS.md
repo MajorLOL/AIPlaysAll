@@ -134,7 +134,7 @@ Goes through the friend list: opens the gifts that friends sent and sends one to
 
 **In the log:** `gifts: checking friend list`, `gift from`, `gift sent to`, `gifts: done (today:`, `gifts: friend list not found`
 
-**Picture:** `g_gifts_start.png`, `g_friend_profile.png`, `g_gift_select.png`, `g_gift_opened.png`, `g_send_nobutton.png`, `g_send_stuck.png`, `g_send_failed.png`
+**Picture:** `g_gifts_start.png`, `g_friend_profile.png`, `g_friend_wrong.png`, `g_gift_select.png`, `g_gift_opened.png`, `g_send_nobutton.png`, `g_send_stuck.png`, `g_send_failed.png`
 
 **If it stops here:** Go back to the map and press Start: the gifts round starts again and skips the friends of today.
 
@@ -178,7 +178,7 @@ Feeds a berry when one is allowed, aims at the ring (*Throw*: Realistic, Nice, G
 
 **In the log:** `encounter opened`, `thrown`, `too many misses - running away`, `berry fed`
 
-**Picture:** `g_vangscherm.png`, `g_berries.png`, `g_richten.png`, `g_ring_<n>.png`, `g_ring_unreadable_<n>.png`, `g_fast_back.png`
+**Picture:** `g_vangscherm.png`, `g_berries.png`, `g_richten.png`, `g_ring_<n>.png`, `g_ring_unreadable_<n>.png`, `g_ring_none_<n>.png`, `g_catch_result.png`, `g_fast_back.png`
 
 **If it stops here:** Finish the catch by hand (or run away) and press Start.
 
