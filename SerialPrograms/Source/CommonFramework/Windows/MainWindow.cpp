@@ -798,7 +798,7 @@ void MainWindow::start_open_program(int tries){
     }
     switch (program->current_state()){
     case ProgramState::STOPPED:{
-        global_logger_tagged().log("Starting " + m_current_panel->descriptor().display_name() + ": it was double-clicked in the list.");
+        global_logger_tagged().log("Starting " + m_current_panel->descriptor().display_name() + ": Start was pressed (or the program was double-clicked).");
         const std::string error = program->start_program();
         if (!error.empty()){
             program->report_error(error);
