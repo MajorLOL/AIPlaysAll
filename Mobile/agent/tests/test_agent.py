@@ -882,6 +882,34 @@ class VideoTest(unittest.TestCase):
         self.assertEqual((width, height), (135, 240))
         self.assertTrue(any("screenrecord" in line and "--output-format=h264" in line for line in running.calls()))
 
+    @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is not installed here")
+    def test_scrcpy_that_gives_no_picture_falls_back_to_screenrecord(self):
+        #  scrcpy's server is the first choice; one that does not start (here: its file is not there) is
+        #  tried VIDEO_SCRCPY_TRIES times, then screenrecord gives the picture.
+        running = Running()
+        running.phone.video.command = None
+        running.phone.video.scrcpy = ("/no/such/scrcpy-server", "3.3.3")
+        self.addCleanup(running.close)
+        self.assertEqual(running.phone.video.source, "scrcpy")
+        watching = running.watch("?fps=8&width=135")
+        self.addCleanup(watching.close)
+        self.assertEqual(watching.response.status, 200)
+        self.assertTrue(watching.next().startswith(b"\xff\xd8"))
+        self.assertEqual(running.phone.video.source, "screenrecord")
+        self.assertIn("scrcpy's server is not at", running.phone.video.scrcpy_off, "the relay's own words are kept")
+        self.assertTrue(any("screenrecord" in line for line in running.calls()))
+        #  The next start of the pipeline tries scrcpy's server again.
+        running.phone.video._idle_now()
+        for _ in range(60):
+            if not running.phone.video.running:
+                break
+            time.sleep(0.1)
+        running.phone.video.stopping = False
+        running.phone.video.viewers = 0
+        running.phone.video.open(8, 135)
+        self.addCleanup(running.phone.video.close)
+        self.assertEqual(running.phone.video.source, "scrcpy")
+
     def test_ffmpeg_that_is_not_there_is_told(self):
         adb = agent.Adb([sys.executable, FAKE])
         video = agent.VideoPipeline(adb, None, None, ffmpeg="no-such-ffmpeg-here", retry_delay=0.05)
@@ -970,6 +998,14 @@ class ScrcpyTest(unittest.TestCase):
         self.assertEqual(agent.scrcpy_relay(agent.Adb(), "/no/such/server", "3.3.1", 1760, 10, out=out), 1)
         self.assertEqual(agent.scrcpy_relay(agent.Adb(), "/no/such/server", "latest", 1760, 10, out=out), 1)
         self.assertEqual(out.getvalue(), b"")
+
+    def test_the_server_that_ended_is_not_waited_for(self):
+        listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        listener.bind(("127.0.0.1", 0))
+        self.addCleanup(listener.close)
+        started = time.monotonic()
+        self.assertIsNone(agent.scrcpy_connect(listener.getsockname()[1], started + 5, alive=lambda: False))
+        self.assertLess(time.monotonic() - started, 1)
 
     def test_the_agent_wants_the_exact_version(self):
         with self.assertRaises(SystemExit):
