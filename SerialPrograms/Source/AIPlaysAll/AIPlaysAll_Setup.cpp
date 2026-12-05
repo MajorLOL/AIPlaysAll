@@ -5549,6 +5549,20 @@ public:
     bool has_picture() const{
         return m_has_picture;
     }
+    //  How wide the page draws the picture, in pixels of the screen (the
+    //  layout picked, full screen). The picture is made that wide: before,
+    //  it was always 640, which was blurry when it was drawn bigger.
+    void set_preview_width(int width){
+        m_preview_w = std::clamp(width, 320, 3840);
+    }
+    //  A picture as wide as it is drawn, no wider than it came. Smoothed when
+    //  it is large (the text of the game stays sharp), fast when it is small.
+    QImage shrink_picture(const QImage& image) const{
+        if (image.width() <= m_preview_w){
+            return image;
+        }
+        return image.scaledToWidth(m_preview_w, m_preview_w <= 640 ? Qt::FastTransformation : Qt::SmoothTransformation);
+    }
 
     //  ---- while a program runs on the page
     //  A capture card gives its picture to one only, and the program that runs
@@ -5736,7 +5750,7 @@ private:
         }
         m_last_frame = (double)m_clock.elapsed() / 1000.0;
         m_size = image.size();
-        m_picture = image.width() > 640 ? image.scaledToWidth(640, Qt::FastTransformation) : image;
+        m_picture = shrink_picture(image);
         m_has_picture = true;
         m_error.clear();
     }
@@ -5911,7 +5925,7 @@ private:
         }
         const QImage image = to_QImage_owning(converted);
         m_size = image.size();
-        m_picture = image.width() > 640 ? image.scaledToWidth(640, Qt::FastTransformation) : image;
+        m_picture = shrink_picture(image);
         m_has_picture = true;
         m_error.clear();
     }
@@ -6035,6 +6049,7 @@ private:
     std::unique_ptr<QMediaCaptureSession> m_session;
     std::unique_ptr<QVideoSink> m_sink;
     QImage m_picture;
+    int m_preview_w = 640;
     QSize m_size;
     bool m_has_picture = false;
     int m_window_frames = 0;
@@ -6229,6 +6244,15 @@ public:
         look_at_board();
         poll_log();
         canvas.set_focus_id("start");
+        //  The layout of the picture, the log and the timeline that was picked
+        //  last time (the test always starts from the same one).
+        if (!canvas.test_mode()){
+            const int kept = QSettings(QString::fromStdString(settings_store("Setup")), QSettings::IniFormat)
+                .value("program_page_layout", DEFAULT_LAYOUT).toInt();
+            m_layout = kept >= 0 && kept < LAYOUTS ? kept : DEFAULT_LAYOUT;
+        }
+        m_layout_from = m_layout;
+        m_shift.jump(1.0);
     }
     virtual ~ProgramsPage() override{
         if (m_canvas != nullptr){
@@ -6282,6 +6306,13 @@ public:
             m_canvas->set_cursor_hidden(m_video_full && m_chrome.target < 0.5 && m_chrome.value < 0.05);
         }
         m_scroll.step(dt, 16.0);
+        m_shift.step(dt, 9.0);
+        m_away.target = list_away_wanted() ? 1.0 : 0.0;
+        m_away.step(dt, 9.0);
+        m_log_over.target = m_show_log ? 1.0 : 0.0;
+        m_log_over.step(dt, 14.0);
+        m_lanes_over.target = m_show_lanes ? 1.0 : 0.0;
+        m_lanes_over.step(dt, 14.0);
         if (m_toast_left > 0){
             m_toast_left -= dt;
         }
@@ -6322,7 +6353,7 @@ public:
 
         //  The head, under the top bar: the question at the left, the game at
         //  the right, on one line between the top bar and the search.
-        const double badge_left = paint_game_badge(canvas, painter, a_head);
+        const double badge_left = paint_layouts(canvas, painter, paint_game_badge(canvas, painter, a_head), a_head);
         const QString heading = T("Which program do you want to start?");
         double heading_px = 52;
         const double heading_room = std::max(300.0, badge_left - 48 - 138);
@@ -6330,19 +6361,22 @@ public:
             heading_px -= 2;
         }
         draw_heading(painter, heading, 138, HEAD_CY - text_height(serif_font(heading_px)) / 2.0, heading_px, prog(t, in.head, in.head + 0.9), 1.0, heading_room + 1);
-        paint_search(canvas, painter, a_body);
-        paint_list(canvas, painter, a_body);
-        paint_detail(painter, a_body);
-        const double wide = clamp01(m_wide.value * m_open.value);
+        //  The list, the search, the details and the options make room for the
+        //  picture in the layouts that ask for it while a program runs here.
+        const double stay = a_body * (1.0 - eo(m_away.value));
+        paint_search(canvas, painter, stay);
+        paint_list(canvas, painter, stay);
+        paint_detail(painter, stay);
+        const double wide = clamp01(m_wide.value * m_open.value) * (1.0 - m_away.value);
         const double right = a_body * (1.0 - wide);
         if (right > 0.01){
             paint_video(canvas, painter, right);
-            paint_checks(painter, right);
-            paint_log(canvas, painter, right);
-            paint_lanes(canvas, painter, right);
+            paint_checks(canvas, painter, right);
+            paint_log(canvas, painter, right * m_log_alpha);
+            paint_lanes(canvas, painter, right * m_lanes_alpha);
         }
         //  Over the rest when it is wide.
-        paint_options(canvas, painter, a_body);
+        paint_options(canvas, painter, stay);
         paint_footer(canvas, painter, a_foot);
         if (m_source_open && right > 0.01){
             paint_sources(canvas, painter);
@@ -6350,6 +6384,7 @@ public:
         if (m_advice_open && right > 0.01){
             paint_card_advice(canvas, painter);
         }
+        paint_layout_name(painter, a_head);
         if (m_full.value > 0.004){
             paint_video_full(canvas, painter);
         }
@@ -6386,6 +6421,12 @@ public:
             focus_options();
         }else if (id == "opt-wide"){
             toggle_wide();
+        }else if (id.startsWith("layout:")){
+            set_layout(id.mid(7).toInt());
+        }else if (id == "show-log"){
+            m_show_log = !m_show_log;
+        }else if (id == "show-lanes"){
+            m_show_lanes = !m_show_lanes;
         }else if (id == "video-full" || id == "video-exit"){
             toggle_video_full();
         }else if (id == "source"){
@@ -6574,7 +6615,7 @@ public:
             return true;
         }
         if (m_log_rect.contains(at)){
-            m_log_offset = std::max(0, std::min(std::max(0, (int)visible_lines().size() - LOG_ROWS), m_log_offset + (int)std::lround(notches * 3)));
+            m_log_offset = std::max(0, std::min(std::max(0, (int)visible_lines().size() - log_rows()), m_log_offset + (int)std::lround(notches * 3)));
             return true;
         }
         return false;
@@ -6644,6 +6685,7 @@ public:
             ";rows=" + QString::number(m_view.size()) + ";options=" + options_state_name() +
             ";host=" + (m_host != nullptr && !m_host->isHidden() ? "shown" : "hidden") +
             ";full=" + (m_video_full ? "yes" : "no") + ";wide=" + (m_wide.target > 0.5 ? "yes" : "no") +
+            ";layout=" + QString::number(m_layout) + ";list=" + (m_away.target > 0.5 ? "away" : "shown") +
             ";advice=" + (m_advice_open ? "open" : "closed") +
             ";source=" + (m_input.phone() ? "phone" : "card") + ";touches=" + QString::number(m_touches_sent) + ";badge=" + QString::number((int)std::lround(m_badge_right)) +
             ";run=" + run_state_name() + ";running=" + m_run_program +
@@ -6654,9 +6696,9 @@ private:
     //  ---- the places, in the 1920 x 1080 of the screen
     static constexpr double ROW_PITCH = 51;
     static constexpr double HEAD_PITCH = 40;
-    static constexpr int LOG_ROWS = 6;
-    static constexpr double LANE_Y0 = 574;
-    static constexpr double LANE_H = 52;
+    //  The left edge of the search and the list: the picture's room begins
+    //  there when the list makes room for it.
+    static constexpr double LIST_X = 135;
     //  The middle of the head (the question and the game), under the top bar.
     static constexpr double HEAD_CY = 92;
     const QRectF SEARCH_RECT{135, 138, 375, 50};
@@ -7437,7 +7479,7 @@ private:
             m_host->setEnabled(!running_here());
         }
         const bool show = m_options != nullptr && m_open.target >= 1.0 && m_open.value >= 0.995 && m_canvas->page_fade() >= 0.98
-            && m_wide.value == m_wide.target && !m_video_full && m_full.value < 0.01;
+            && m_wide.value == m_wide.target && !m_video_full && m_full.value < 0.01 && m_away.value < 0.01;
         if (!show){
             if (!m_host->isHidden()){
                 m_host->hide();
@@ -7458,24 +7500,281 @@ private:
             m_host->show();
         }
     }
-    //  The places that go with how far the panel is open: it takes room from
-    //  the picture, the checks, the log and the timeline, which get narrower.
+    //  ---- the layouts of the picture, the log and the timeline
+    //  The person picks one with the four little pictures in the head, left of
+    //  the game; it is kept for the next time (Dennis, 4 dec 2026: "the screen
+    //  must be bigger"). The picture keeps 16:9 in each: nothing of it is cut
+    //  off and nothing is stretched.
+    //  0 Classic: as it was, a small picture, the log next to it, the timeline under both.
+    //  1 Large picture: a picture about one and a half times as wide; the log
+    //    next to it and the timeline under both, with lower lanes.
+    //  2 Picture and log: the picture as wide as a column with the log and the
+    //    timeline leaves it. While a program runs here the list of programs
+    //    makes room for the picture (it is locked then anyway).
+    //  3 Biggest picture: as big as fits; the log and the timeline come over it
+    //    with the buttons Log and Timeline at the end of the checks. The list
+    //    makes room too while a program runs here.
+    static constexpr int LAYOUTS = 4;
+    static constexpr int DEFAULT_LAYOUT = 1;
+    static constexpr double RATIO = 9.0 / 16.0;
+    static const char* layout_name(int layout){
+        switch (layout){
+        case 0:
+            return "Classic";
+        case 1:
+            return "Large picture";
+        case 2:
+            return "Picture and log";
+        default:
+            return "Biggest picture";
+        }
+    }
+    bool list_away_wanted() const{
+        return (m_layout == 2 || m_layout == 3) && running_here();
+    }
+    void set_layout(int layout){
+        if (layout < 0 || layout >= LAYOUTS || layout == m_layout){
+            return;
+        }
+        //  From where it is now, also when the last change is still under way.
+        m_layout_from = m_shift.value < 0.5 ? m_layout_from : m_layout;
+        m_layout = layout;
+        m_shift.jump(0.0);
+        m_shift.target = 1.0;
+        if (m_canvas != nullptr && !m_canvas->test_mode()){
+            QSettings(QString::fromStdString(settings_store("Setup")), QSettings::IniFormat).setValue("program_page_layout", layout);
+        }
+    }
+    //  The levels of the log (All, Info, Warn, Error) go under its name when
+    //  the log is too narrow for both on one line (a column next to the picture).
+    bool log_two_lines() const{
+        const bool narrow = m_log_rect.width() < 600;
+        const QFont font = ui_font(narrow ? 18 : 20, 600);
+        const char* const names[4] = {"All", "Info", "Warn", "Error"};
+        double chips_w = 0;
+        for (int c = 0; c < 4; c++){
+            chips_w += text_width(font, T(names[c])) + (narrow ? 22 : 30) + (narrow ? 8 : 10);
+        }
+        const double title_right = m_log_rect.left() + 24 - 10 + text_width(ui_font(22, 600), T("Output log")) + 56;
+        return m_log_rect.right() - 20 - chips_w < title_right + 12;
+    }
+    //  The lines of the log that fit (6 in the classic layout).
+    int log_rows() const{
+        const double head = log_two_lines() ? 116 : 72;
+        return std::max(2, (int)std::floor((m_log_rect.height() - head - 90) / 30.0 + 0.05));
+    }
+
+    struct Places{
+        QRectF video;
+        QRectF checks;
+        QRectF log;
+        QRectF lanes;
+        double grid = 0;        //  the checks in two rows of two
+        double toggles = 0;     //  the buttons Log and Timeline after the checks
+        double log_alpha = 1;
+        double lanes_alpha = 1;
+        double over = 0;        //  the log and the timeline are over the picture
+    };
+    static QRectF mix_rect(const QRectF& a, const QRectF& b, double t){
+        return QRectF(
+            a.left() + (b.left() - a.left()) * t, a.top() + (b.top() - a.top()) * t,
+            a.width() + (b.width() - a.width()) * t, a.height() + (b.height() - a.height()) * t
+        );
+    }
+    //  The places in a layout, in the room from "rx" to the right edge (1785),
+    //  from 138 to 942; "p": how far the options are open (the classic layout
+    //  turns its checks into a grid with them).
+    Places places_for(int layout, double rx, double p) const{
+        const double rw = 1785 - rx;
+        constexpr double TOP = 138;
+        constexpr double BOTTOM = 942;
+        constexpr double H = BOTTOM - TOP;
+        constexpr double GAP = 18;
+        Places out;
+        switch (layout){
+        case 0:{
+            const double checks_h = 46 + p * 52;
+            const double video_w = 510 - p * 170;
+            const double video_h = 345 - 12 - checks_h;
+            out.video = QRectF(rx, TOP, video_w, video_h);
+            out.checks = QRectF(rx, TOP + video_h + 12, video_w, checks_h);
+            out.log = QRectF(rx + video_w + GAP, TOP, rw - video_w - GAP, 345);
+            out.lanes = QRectF(rx, 497, rw, 445);
+            out.grid = p;
+            break;
+        }
+        case 1:{
+            const double side = std::clamp(rw * 0.34, 360.0, 440.0);
+            double video_w = rw - side - GAP;
+            double video_h = video_w * RATIO;
+            //  The timeline keeps room for its six lanes.
+            const double most_h = H - 12 - 290 - 58;
+            if (video_h > most_h){
+                video_h = most_h;
+                video_w = video_h / RATIO;
+            }
+            out.grid = video_w < 480 ? 1.0 : 0.0;
+            const double checks_h = 46 + out.grid * 52;
+            out.video = QRectF(rx, TOP, video_w, video_h);
+            out.checks = QRectF(rx, TOP + video_h + 12, video_w, checks_h);
+            out.log = QRectF(rx + video_w + GAP, TOP, rw - video_w - GAP, video_h + 12 + checks_h);
+            const double lanes_top = out.log.bottom() + 12;
+            out.lanes = QRectF(rx, lanes_top, rw, BOTTOM - lanes_top);
+            break;
+        }
+        case 2:{
+            const double side = std::clamp(rw * 0.28, 380.0, 460.0);
+            double video_w = rw - side - GAP;
+            double video_h = video_w * RATIO;
+            if (video_h > H - 58){
+                video_h = H - 58;
+                video_w = video_h / RATIO;
+            }
+            out.grid = video_w < 480 ? 1.0 : 0.0;
+            out.video = QRectF(rx, TOP, video_w, video_h);
+            out.checks = QRectF(rx, TOP + video_h + 12, video_w, 46 + out.grid * 52);
+            const double column_x = rx + video_w + GAP;
+            const double lanes_h = 330;
+            out.log = QRectF(column_x, TOP, 1785 - column_x, H - 12 - lanes_h);
+            out.lanes = QRectF(column_x, BOTTOM - lanes_h, 1785 - column_x, lanes_h);
+            break;
+        }
+        default:{
+            const double video_h = std::min(rw * RATIO, H - 58);
+            const double video_w = video_h / RATIO;
+            const double vx = rx + (rw - video_w) / 2.0;
+            out.video = QRectF(vx, TOP, video_w, video_h);
+            out.checks = QRectF(vx, TOP + video_h + 12, video_w, 46);
+            out.toggles = 1;
+            out.over = 1;
+            //  The timeline over the bottom of the picture, the log over its
+            //  right side, under "Live" and the size, above the timeline (or
+            //  the name of the card).
+            const double lanes_h = std::min(330.0, video_h * 0.46);
+            out.lanes = QRectF(vx + 12, TOP + video_h - 12 - lanes_h, video_w - 24, lanes_h);
+            const double log_w = std::min(660.0, std::max(420.0, video_w * 0.48));
+            const double log_top = TOP + 66;
+            const double lanes_part = clamp01(m_lanes_over.value);
+            const double log_bottom = (TOP + video_h - 72) + (out.lanes.top() - 12 - (TOP + video_h - 72)) * lanes_part;
+            out.log = QRectF(vx + video_w - 12 - log_w, log_top, log_w, std::max(200.0, log_bottom - log_top));
+            out.log_alpha = clamp01(m_log_over.value);
+            out.lanes_alpha = clamp01(m_lanes_over.value);
+            break;
+        }
+        }
+        return out;
+    }
+
+    //  The places that go with the layout, and with how far the panel with
+    //  the options is open: it takes room from the picture, the checks, the
+    //  log and the timeline, which get narrower.
     void relayout(){
         const double p = m_open.value;
-        const double rx = OPT_X + p * (OPT_W + OPT_GAP);
-        const double rw = 1785 - rx;
         //  Wide: it goes over the rest, which fades away under it.
         m_options_rect = QRectF(OPT_X, OPT_Y, (OPT_W + (WIDE_W - OPT_W) * m_wide.value) * p, OPT_H);
-        //  The checks go from one row of four to two rows of two.
-        const double checks_h = 46 + p * 52;
-        const double video_w = 510 - p * 170;
-        const double video_h = 345 - 12 - checks_h;
-        m_video_rect = QRectF(rx, 138, video_w, video_h);
-        m_checks_rect = QRectF(rx, 138 + video_h + 12, video_w, checks_h);
-        m_log_rect = QRectF(rx + video_w + 18, 138, rw - video_w - 18, 345);
-        m_lanes_rect = QRectF(rx, 497, rw, 445);
-        m_cx0 = rx + 278 - p * 28;
-        m_cx1 = 1762;
+        //  The list (and with it the options) makes room for the picture.
+        const double away = eo(clamp01(m_away.value));
+        const double p_here = p * (1.0 - away);
+        const double beside = OPT_X + p_here * (OPT_W + OPT_GAP);
+        const double rx = beside + (LIST_X - beside) * away;
+        const double t = eo(clamp01(m_shift.value));
+        const Places to = places_for(m_layout, rx, p_here);
+        const Places from = t >= 1.0 ? to : places_for(m_layout_from, rx, p_here);
+        m_video_rect = mix_rect(from.video, to.video, t);
+        m_checks_rect = mix_rect(from.checks, to.checks, t);
+        m_log_rect = mix_rect(from.log, to.log, t);
+        m_lanes_rect = mix_rect(from.lanes, to.lanes, t);
+        m_checks_grid = from.grid + (to.grid - from.grid) * t;
+        m_toggles = from.toggles + (to.toggles - from.toggles) * t;
+        m_log_alpha = from.log_alpha + (to.log_alpha - from.log_alpha) * t;
+        m_lanes_alpha = from.lanes_alpha + (to.lanes_alpha - from.lanes_alpha) * t;
+        m_over = from.over + (to.over - from.over) * t;
+        //  The lanes: the height of the timeline is shared by the time above,
+        //  the six lanes and the note under them (52 high in the classic layout).
+        const double height = m_lanes_rect.height();
+        const double head = height >= 400 ? 77 : 56;
+        const double foot = height >= 400 ? 56 : 40;
+        m_lane_h = std::min(52.0, std::max(24.0, (height - head - foot) / LANE_COUNT));
+        m_lane_y0 = m_lanes_rect.top() + head;
+        //  The names of the lanes: less room in a narrow timeline.
+        const double names_w = m_lanes_rect.width() < 760 ? 172 : 278 - p_here * 28;
+        m_cx0 = m_lanes_rect.left() + names_w;
+        m_cx1 = m_lanes_rect.right() - 23;
+        //  The picture is made as big as it is drawn on the screen (no bigger
+        //  than it came): sharp in a large layout, cheap in a small one.
+        if (m_canvas != nullptr){
+            const double scale = m_canvas->window_scale() * m_canvas->devicePixelRatioF();
+            const double drawn = m_video_full ? m_canvas->screen_rect().width() : m_video_rect.width();
+            m_input.set_preview_width((int)std::ceil(drawn * scale));
+        }
+    }
+
+    //  The four layouts, left of the game: a little picture of each (the
+    //  picture filled in, the log and the timeline drawn round). The name of
+    //  the one under the mouse is under them. Returns where they begin.
+    double paint_layouts(Canvas& canvas, QPainter& painter, double badge_left, double a){
+        constexpr double W = 50;
+        constexpr double H = 38;
+        constexpr double GAP = 8;
+        const double right = badge_left - 28;
+        const double left = right - LAYOUTS * W - (LAYOUTS - 1) * GAP;
+        if (a < 0.004){
+            return left;
+        }
+        int hovered = -1;
+        for (int c = 0; c < LAYOUTS; c++){
+            const QString id = "layout:" + QString::number(c);
+            const QRectF button(left + c * (W + GAP), HEAD_CY - H / 2.0, W, H);
+            const bool on = c == m_layout;
+            const bool over = canvas.hovered(id);
+            if (over || canvas.focused(id)){
+                hovered = c;
+            }
+            panel(painter, button, 10, on ? with_alpha(ORANGE, 0.22 * a) : white((over ? 0.10 : 0.04) * a),
+                on ? with_alpha(ORANGE, 0.95 * a) : white((over ? 0.6 : 0.3) * a), 1.6);
+            //  The room of the page (the list away for 2 and 3), small.
+            const Places places = places_for(c, c >= 2 ? LIST_X : OPT_X, 0);
+            const QRectF inner = button.adjusted(7, 7, -7, -7);
+            const double sx = inner.width() / (1785.0 - LIST_X);
+            const double sy = inner.height() / 804.0;
+            const auto shrink = [&](const QRectF& r){
+                return QRectF(inner.left() + (r.left() - LIST_X) * sx, inner.top() + (r.top() - 138) * sy, r.width() * sx, r.height() * sy);
+            };
+            const QColor ink = on ? with_alpha(ORANGE, a) : white((over ? 0.9 : 0.6) * a);
+            painter.setPen(Qt::NoPen);
+            if (c < 2){
+                //  The list.
+                painter.setBrush(with_alpha(ink, 0.35 * ink.alphaF()));
+                painter.drawRoundedRect(shrink(QRectF(LIST_X, 138, 375, 804)), 1, 1);
+            }
+            painter.setBrush(ink);
+            painter.drawRoundedRect(shrink(places.video), 1.5, 1.5);
+            painter.setBrush(with_alpha(ink, 0.35 * ink.alphaF()));
+            painter.drawRoundedRect(shrink(places.log), 1, 1);
+            painter.drawRoundedRect(shrink(places.lanes), 1, 1);
+            if (canvas.focused(id)){
+                panel(painter, button.adjusted(-4, -4, 4, 4), 13, QColor(), with_alpha(YELLOW, 0.9 * a), 2.2);
+            }
+            canvas.add_hit(id, button, true, true);
+        }
+        //  Which one is which: the one under the mouse, else the one picked
+        //  for a moment after it was picked (drawn last: it is over the picture).
+        m_layout_named = hovered >= 0 ? hovered : (m_shift.value < 0.999 ? m_layout : -1);
+        m_layout_named_x = m_layout_named >= 0 ? left + m_layout_named * (W + GAP) + W / 2.0 : 0;
+        m_layout_named_right = right;
+        m_layout_named_y = HEAD_CY + H / 2.0 + 8;
+        return left;
+    }
+    void paint_layout_name(QPainter& painter, double a){
+        if (m_layout_named < 0 || a < 0.004){
+            return;
+        }
+        const QFont font = ui_font(18, 600);
+        const QString text = T(layout_name(m_layout_named));
+        const double w = text_width(font, text) + 28;
+        const QRectF pill(std::min(m_layout_named_x - w / 2.0, m_layout_named_right - w), m_layout_named_y, w, 32);
+        panel(painter, pill, 16, with_alpha(QColor(20, 20, 22), 0.94 * a), white(0.3 * a), 1.2);
+        draw_text_cy(painter, text, pill.center().x(), pill.center().y() + 1, font, white(a), Qt::AlignHCenter);
     }
 
     //  ---- painting
@@ -7797,6 +8096,9 @@ private:
             const QRectF target(box.center().x() - w / 2.0, box.center().y() - h / 2.0, w, h);
             const double base = painter.opacity();
             painter.setOpacity(base * (m_input.live() ? 1.0 : 0.45));
+            //  The picture is made about as big as it is drawn (see
+            //  relayout()): smoothed, not blocky, where it is a little off.
+            painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
             painter.drawImage(target, image);
             painter.setOpacity(base);
             //  The phone's picture can be touched: a click is a tap, a drag a
@@ -8219,9 +8521,42 @@ private:
         }
     }
 
-    void paint_checks(QPainter& painter, double a){
+    void paint_checks(Canvas& canvas, QPainter& painter, double a){
         if (a < 0.004){
             return;
+        }
+        //  The biggest picture: the log and the timeline are over it when
+        //  asked for, with the two buttons at the end of the row.
+        QRectF row_rect = m_checks_rect;
+        if (m_toggles > 0.004){
+            const QFont font = ui_font(20, 600);
+            const QString names[2] = {T("Log"), T("Timeline")};
+            const char* const ids[2] = {"show-log", "show-lanes"};
+            const bool on[2] = {m_show_log, m_show_lanes};
+            double right = m_checks_rect.right();
+            for (int c = 1; c >= 0; c--){
+                const double w = text_width(font, names[c]) + 64;
+                const QRectF rect(right - w, m_checks_rect.top(), w, 46);
+                const bool over = canvas.hovered(ids[c]);
+                const double ta = a * m_toggles;
+                if (on[c]){
+                    panel(painter, rect, 23, with_alpha(ORANGE, (over ? 1.0 : 0.9) * ta));
+                }else{
+                    panel(painter, rect, 23, with_alpha(PANEL, 0.8 * ta), white((over ? 0.6 : 0.34) * ta), 1.8);
+                }
+                const QColor ink = on[c] ? with_alpha(Qt::black, ta) : white(ta);
+                lane_icon(painter, c == 0 ? Lane::LOG : Lane::PROGRAM, QPointF(rect.left() + 24, rect.center().y()), ink);
+                draw_text_cy(painter, names[c], rect.left() + 44, rect.center().y() + 1, font, ink);
+                if (canvas.focused(ids[c])){
+                    panel(painter, rect.adjusted(-4, -4, 4, 4), 27, QColor(), with_alpha(YELLOW, 0.9 * ta), 2.2);
+                }
+                if (m_toggles > 0.5){
+                    canvas.add_hit(ids[c], rect);
+                }
+                right = rect.left() - 10;
+            }
+            const double reserved = m_checks_rect.right() - right;
+            row_rect.setWidth(std::max(200.0, m_checks_rect.width() - reserved * m_toggles));
         }
         const Light video = m_input.live() ? Light::OK : (m_input.video_names().isEmpty() ? Light::BAD : Light::WAIT);
         //  A phone sends no sound (the agent's live picture has none): that is
@@ -8235,13 +8570,13 @@ private:
             Light light;
         } checks[4] = {{"Video", video}, {"Audio", audio}, {"Board", board}, {"Keys", keys}};
         const double gap = 10;
-        const double p = m_open.value;
-        const double row_w = (m_checks_rect.width() - 3 * gap) / 4.0;
-        const double grid_w = (m_checks_rect.width() - gap) / 2.0;
+        const double p = m_checks_grid;
+        const double row_w = (row_rect.width() - 3 * gap) / 4.0;
+        const double grid_w = (row_rect.width() - gap) / 2.0;
         for (int c = 0; c < 4; c++){
             //  From the place in the row to the place in the grid.
-            const QRectF row(m_checks_rect.left() + c * (row_w + gap), m_checks_rect.top(), row_w, 46);
-            const QRectF grid(m_checks_rect.left() + (c % 2) * (grid_w + gap), m_checks_rect.top() + (c / 2) * (44 + gap), grid_w, 44);
+            const QRectF row(row_rect.left() + c * (row_w + gap), row_rect.top(), row_w, 46);
+            const QRectF grid(row_rect.left() + (c % 2) * (grid_w + gap), row_rect.top() + (c / 2) * (44 + gap), grid_w, 44);
             const QRectF rect(
                 row.left() + (grid.left() - row.left()) * p, row.top() + (grid.top() - row.top()) * p,
                 row.width() + (grid.width() - row.width()) * p, row.height() + (grid.height() - row.height()) * p
@@ -8260,7 +8595,8 @@ private:
         if (a < 0.004){
             return;
         }
-        panel(painter, m_log_rect, 26, with_alpha(PANEL, 0.80 * a), white(0.24 * a), 1.6);
+        //  Over the picture (the biggest picture) it hides more of what is behind.
+        panel(painter, m_log_rect, 26, with_alpha(PANEL, (0.80 + 0.14 * m_over) * a), white(0.24 * a), 1.6);
         const double x = m_log_rect.left() + 24;
         //  The name opens the whole log: the file on disk (MainWindow::
         //  open_log_file()), with the long lines in full.
@@ -8282,14 +8618,16 @@ private:
 
         //  With the options open the log is narrow: smaller type, less room.
         const bool narrow = m_log_rect.width() < 600;
-        //  The levels to show.
+        //  The levels to show: next to the name, or under it (log_two_lines()).
         const char* const names[4] = {"All", "Info", "Warn", "Error"};
+        const bool two_lines = log_two_lines();
+        const double chips_y = m_log_rect.top() + (two_lines ? 72 : 27);
         double right = m_log_rect.right() - 20;
         for (int c = 3; c >= 0; c--){
             const QString text = T(names[c]);
             const QFont font = ui_font(narrow ? 18 : 20, 600);
             const double w = text_width(font, text) + (narrow ? 22 : 30);
-            const QRectF chip(right - w, m_log_rect.top() + 27, w, 36);
+            const QRectF chip(right - w, chips_y, w, 36);
             const bool on = m_level == c;
             const bool warn = c >= 2;
             const QColor tint = c == 3 ? ERROR_RED : WARN_AMBER;
@@ -8308,14 +8646,15 @@ private:
         //  The lines, the newest at the bottom.
         const std::vector<const LogEntry*> lines = visible_lines();
         const int count = (int)lines.size();
-        const int offset = std::max(0, std::min(std::max(0, count - LOG_ROWS), m_log_offset));
-        const double top = m_log_rect.top() + 72;
+        const int rows = log_rows();
+        const int offset = std::max(0, std::min(std::max(0, count - rows), m_log_offset));
+        const double top = m_log_rect.top() + (two_lines ? 116 : 72);
         const double pitch = 30;
         if (lines.empty()){
             draw_text_cy(painter, T("No log lines yet."), x + 6, top + 60, ui_font(23, 500), white(0.5 * a));
         }
-        const int first = std::max(0, count - LOG_ROWS - offset);
-        for (int c = 0; c < LOG_ROWS && first + c < count; c++){
+        const int first = std::max(0, count - rows - offset);
+        for (int c = 0; c < rows && first + c < count; c++){
             const LogEntry& entry = *lines[(size_t)(first + c)];
             const double cy = top + c * pitch + pitch / 2.0;
             const QRectF band(m_log_rect.left() + 12, cy - pitch / 2.0 + 2, m_log_rect.width() - 24, pitch - 4);
@@ -8339,11 +8678,11 @@ private:
             draw_text_cy(painter, QFontMetricsF(font).elidedText(entry.text, Qt::ElideRight, room), badge.right() + 14, cy + 1, font,
                 bad ? with_alpha(tint, a) : white(0.88 * a));
         }
-        if (count > LOG_ROWS){
+        if (count > rows){
             //  How far back the lines are read.
-            const double track = LOG_ROWS * pitch - 8;
-            const double thumb = std::max(24.0, track * LOG_ROWS / count);
-            const double thumb_y = top + 4 + (track - thumb) * (1.0 - (double)offset / (double)std::max(1, count - LOG_ROWS));
+            const double track = rows * pitch - 8;
+            const double thumb = std::max(24.0, track * rows / count);
+            const double thumb_y = top + 4 + (track - thumb) * (1.0 - (double)offset / (double)std::max(1, count - rows));
             panel(painter, QRectF(m_log_rect.right() - 14, thumb_y, 4, thumb), 2, white(0.28 * a));
         }
 
@@ -8444,8 +8783,10 @@ private:
         if (a < 0.004){
             return;
         }
-        panel(painter, m_lanes_rect, 26, with_alpha(PANEL, 0.80 * a), white(0.24 * a), 1.6);
+        panel(painter, m_lanes_rect, 26, with_alpha(PANEL, (0.80 + 0.14 * m_over) * a), white(0.24 * a), 1.6);
         const double lx = m_lanes_rect.left() + 28;
+        const double lane_y0 = m_lane_y0;
+        const double lane_h = m_lane_h;
 
         //  The time.
         const QFont axis = ui_font(19, 500);
@@ -8453,14 +8794,14 @@ private:
             const double age = 60.0 - c * 15.0;
             const QString text = c == 4 ? T("now") : "-" + QString::number((int)age) + " s";
             const double x = x_at(age);
-            draw_text_cy(painter, text, x, m_lanes_rect.top() + 34, axis, white(0.5 * a), c == 4 ? Qt::AlignRight : Qt::AlignHCenter);
+            draw_text_cy(painter, text, x, m_lanes_rect.top() + (lane_y0 - m_lanes_rect.top()) * 0.44, axis, white(0.5 * a), c == 4 ? Qt::AlignRight : Qt::AlignHCenter);
         }
 
         //  The selection goes behind the lanes.
         if (m_selection){
             const double xa = x_at(std::max(m_sel_a, m_sel_b));
             const double xb = x_at(std::min(m_sel_a, m_sel_b));
-            const QRectF band(xa, LANE_Y0 - 6, xb - xa, LANE_H * LANE_COUNT + 8);
+            const QRectF band(xa, lane_y0 - 6, xb - xa, lane_h * LANE_COUNT + 8);
             painter.setPen(Qt::NoPen);
             painter.setBrush(with_alpha(ORANGE, 0.14 * a));
             painter.drawRect(band);
@@ -8472,26 +8813,35 @@ private:
         const char* const names[LANE_COUNT] = {"Video", "Audio", "Board", "Log", "Buttons", "Program"};
         for (int c = 0; c < LANE_COUNT; c++){
             const Lane lane = (Lane)c;
-            const double y = LANE_Y0 + c * LANE_H;
-            const QRectF chart(m_cx0, y, m_cx1 - m_cx0, LANE_H - 6);
+            const double y = lane_y0 + c * lane_h;
+            const QRectF chart(m_cx0, y, m_cx1 - m_cx0, lane_h - 6);
             if (c > 0){
                 painter.setPen(QPen(white(0.09 * a), 1.2));
                 painter.drawLine(QPointF(lx, y - 3), QPointF(m_cx1, y - 3));
             }
-            lane_icon(painter, lane, QPointF(lx + 10, y + 16), white(0.62 * a));
-            draw_text_cy(painter, T(names[c]), lx + 36, y + 12, ui_font(22, 600), white(a));
-            draw_text_cy(painter,
-                QFontMetricsF(ui_font(17, 500)).elidedText(lane_note(lane), Qt::ElideRight, m_cx0 - 14 - (lx + 36)),
-                lx + 36, y + 36, ui_font(17, 500), lane_note_color(lane, a));
+            //  Lower lanes (a smaller timeline): the name alone, in the middle.
+            const bool note = lane_h >= 46 && m_cx0 - 14 - (lx + 36) >= 120;
+            const double name_y = note ? y + 12 : y + (lane_h - 6) / 2.0;
+            const QFont name_font = ui_font(lane_h >= 40 ? 22 : 19, 600);
+            lane_icon(painter, lane, QPointF(lx + 10, note ? y + 16 : name_y), white(0.62 * a));
+            draw_text_cy(painter, QFontMetricsF(name_font).elidedText(T(names[c]), Qt::ElideRight, m_cx0 - 10 - (lx + 36)),
+                lx + 36, name_y, name_font, white(a));
+            if (note){
+                draw_text_cy(painter,
+                    QFontMetricsF(ui_font(17, 500)).elidedText(lane_note(lane), Qt::ElideRight, m_cx0 - 14 - (lx + 36)),
+                    lx + 36, y + 36, ui_font(17, 500), lane_note_color(lane, a));
+            }
             paint_lane(painter, lane, chart, a);
         }
 
         const QString note = m_selection
             ? T("%1 s selected: Copy for Claude copies this range.").arg((int)std::lround(std::fabs(m_sel_a - m_sel_b)))
             : T("Drag over the timeline to select a range for Copy for Claude.");
-        draw_text_cy(painter, note, m_cx1, m_lanes_rect.bottom() - 26, ui_font(19, 600),
+        const double foot = m_lanes_rect.bottom() - (lane_y0 + lane_h * LANE_COUNT);
+        draw_text_cy(painter, QFontMetricsF(ui_font(19, 600)).elidedText(note, Qt::ElideRight, m_cx1 - lx),
+            m_cx1, m_lanes_rect.bottom() - std::min(26.0, foot / 2.0), ui_font(19, 600),
             m_selection ? with_alpha(ORANGE, a) : white(0.45 * a), Qt::AlignRight);
-        canvas.add_hit("drag:lanes", QRectF(m_cx0, LANE_Y0 - 6, m_cx1 - m_cx0, LANE_H * LANE_COUNT));
+        canvas.add_hit("drag:lanes", QRectF(m_cx0, lane_y0 - 6, m_cx1 - m_cx0, lane_h * LANE_COUNT));
     }
 
     //  The note under a lane's name: the log's counts in red when there was
@@ -8782,6 +9132,31 @@ private:
     //  ("wide"): a program with many options reads better that way.
     Smooth m_wide;                          //  0 to 1
     bool m_wide_user = false;               //  the person chose: it stays for the other programs
+    //  The layout of the picture, the log and the timeline (see places_for()):
+    //  the one picked, the one before, and how far the change has come (0 to 1).
+    int m_layout = DEFAULT_LAYOUT;
+    int m_layout_from = DEFAULT_LAYOUT;
+    Smooth m_shift;
+    //  The list makes room for the picture (layouts 2 and 3 while a program runs here): 0 to 1.
+    Smooth m_away;
+    //  The biggest picture: the log and the timeline over it, when asked for.
+    bool m_show_log = false;
+    bool m_show_lanes = false;
+    Smooth m_log_over;
+    Smooth m_lanes_over;
+    //  What relayout() found for this frame.
+    double m_checks_grid = 0;               //  the checks: a row of four (0) or two rows of two (1)
+    double m_toggles = 0;                   //  the buttons Log and Timeline after the checks: 0 to 1
+    double m_log_alpha = 1;                 //  how much of the log and the timeline is shown
+    double m_lanes_alpha = 1;
+    double m_over = 0;                      //  they are over the picture: 0 to 1
+    double m_lane_y0 = 574;                 //  the top of the first lane
+    double m_lane_h = 52;                   //  the height of a lane
+    //  The name of the layout under the mouse (-1: none), and where it goes.
+    int m_layout_named = -1;
+    double m_layout_named_x = 0;
+    double m_layout_named_right = 0;
+    double m_layout_named_y = 0;
     //  The picture over the whole screen.
     bool m_video_full = false;
     Smooth m_full;                          //  0 to 1
@@ -18977,6 +19352,40 @@ int run_setup_test(QApplication& application, const QString& folder){
         checker.check(!window_screen.hit_enabled("all"), "no way away while it runs");
         save(window_screen, folder, "setup-61b-window-program-runs-here");
         save_preview(window_screen, folder, "preview-window-program-runs-here");
+
+        //  The four layouts of the picture, the log and the timeline, while it
+        //  runs (Dennis, 4 dec 2026: "the screen must be bigger").
+        checker.check(window_screen.has_hit("layout:0") && window_screen.has_hit("layout:1") && window_screen.has_hit("layout:2") && window_screen.has_hit("layout:3"),
+            "the four layouts can be picked in the head");
+        checker.check(window_screen.page_state().contains(";layout=1;"), "the large picture comes first");
+        for (int c = 0; c < 4; c++){
+            window_screen.click("layout:" + QString::number(c));
+            window_screen.wait(1.0);
+            checker.check(window_screen.page_state().contains(";layout=" + QString::number(c) + ";"), "layout " + QString::number(c) + " is picked");
+            checker.check(window_screen.has_hit("video-full"), "the picture is there in layout " + QString::number(c));
+            if (c >= 2){
+                checker.check(window_screen.page_state().contains(";list=away;") && !window_screen.has_hit("prog:0"),
+                    "the list makes room for the picture while the program runs (layout " + QString::number(c) + ")");
+            }else{
+                checker.check(window_screen.page_state().contains(";list=shown;") && window_screen.has_hit("prog:0"), "the list stays (layout " + QString::number(c) + ")");
+            }
+            if (c < 3){
+                checker.check(window_screen.has_hit("copy-claude") && window_screen.has_hit("drag:lanes"), "the log and the timeline are there (layout " + QString::number(c) + ")");
+            }
+            save(window_screen, folder, "setup-61c-layout-" + QString::number(c));
+        }
+        checker.check(!window_screen.has_hit("copy-claude") && !window_screen.has_hit("drag:lanes") && window_screen.has_hit("show-log") && window_screen.has_hit("show-lanes"),
+            "the biggest picture: the log and the timeline are behind two buttons");
+        window_screen.click("show-log");
+        window_screen.click("show-lanes");
+        window_screen.wait(0.8);
+        checker.check(window_screen.has_hit("copy-claude") && window_screen.has_hit("drag:lanes"), "and come over the picture when asked for");
+        save(window_screen, folder, "setup-61c-layout-3-over");
+        window_screen.click("show-log");
+        window_screen.click("show-lanes");
+        window_screen.click("layout:1");
+        window_screen.wait(1.0);
+        checker.check(window_screen.page_state().contains(";layout=1;list=shown;") && window_screen.has_hit("prog:0"), "back to the large picture, the list is back");
         window_screen.click("prog:1");
         window_screen.press_key(Qt::Key_Down);
         window_screen.wait(0.2);
