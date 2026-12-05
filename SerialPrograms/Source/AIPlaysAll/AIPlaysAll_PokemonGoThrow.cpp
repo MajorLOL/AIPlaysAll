@@ -837,8 +837,15 @@ QJsonObject throw_constants(){
     o["FAST_BACK_LATEST"] = FAST_BACK_LATEST;
     o["FAST_LOOK_AFTER"] = FAST_LOOK_AFTER;
     o["CAL_VERSION"] = CAL_VERSION;
+    o["SHORT_BELOW"] = SHORT_BELOW;
+    o["POWER_STEP"] = POWER_STEP;
+    o["POWER_LEARN"] = POWER_LEARN;
+    o["POWER_EASE"] = POWER_EASE;
+    o["POWER_MAX"] = POWER_MAX;
+    o["SAME_POKEMON_S"] = SAME_POKEMON_S;
+    o["SAME_RING"] = SAME_RING;
     const Cal cal;
-    o["cal"] = QJsonObject{{"k", cal.k}, {"c", cal.c}, {"lat", cal.lat}, {"rel", cal.rel}, {"aim", cal.aim}, {"c_live", cal.c_live}};
+    o["cal"] = QJsonObject{{"k", cal.k}, {"c", cal.c}, {"lat", cal.lat}, {"rel", cal.rel}, {"aim", cal.aim}, {"c_live", cal.c_live}, {"power", cal.power}};
     o["BALL_XY"] = numbers({(double)BALL_XY.x, (double)BALL_XY.y});
     o["ENC_BERRY_BTN"] = numbers({(double)ENC_BERRY_BTN.x, (double)ENC_BERRY_BTN.y});
     o["ENC_BALL_BTN"] = numbers({(double)ENC_BALL_BTN.x, (double)ENC_BALL_BTN.y});

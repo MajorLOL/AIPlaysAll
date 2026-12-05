@@ -178,7 +178,7 @@ Feeds a berry when one is allowed, aims at the ring (*Throw*: Realistic, Nice, G
 
 **In the log:** `encounter opened`, `thrown`, `too many misses - running away`, `berry fed`
 
-**Picture:** `g_vangscherm.png`, `g_berries.png`, `g_richten.png`, `g_ring_<n>.png`, `g_ring_unreadable_<n>.png`, `g_ring_none_<n>.png`, `g_catch_result.png`, `g_fast_back.png`
+**Picture:** `g_vangscherm.png`, `g_berries.png`, `g_richten.png`, `g_ring_<n>.png`, `g_ring_unreadable_<n>.png`, `g_ring_none_<n>.png`, `g_flight_<n>.png`, `g_catch_result.png`, `g_fast_back.png`
 
 **If it stops here:** Finish the catch by hand (or run away) and press Start.
 

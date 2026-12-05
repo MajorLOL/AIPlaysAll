@@ -558,6 +558,12 @@ QJsonObject memory_json(const Memory& memory){
     out.insert("ring_shots", QJsonObject{{"n", memory.ring_shots}});
     out.insert("throw_info", QJsonObject{{"hit", memory.hit.has_value() ? QJsonValue(*memory.hit) : QJsonValue(QJsonValue::Null)}});
     out.insert("throw_stats", QJsonObject{{"n", memory.stats_n}, {"on", memory.stats_on}});
+    out.insert("throw_mem", QJsonObject{
+        {"power", optional_num(memory.power)},
+        {"t", num(memory.power_t)},
+        {"ring", memory.power_ring.has_value() ? QJsonValue(QJsonArray{(*memory.power_ring)[0], (*memory.power_ring)[1]}) : QJsonValue(QJsonValue::Null)},
+        {"flights", memory.flights},
+    });
     return out;
 }
 
@@ -585,6 +591,8 @@ void apply_init(Memory& memory, const QJsonObject& init){
             memory.cal.rel = v.toDouble();
         }else if (key == "aim"){
             memory.cal.aim = v.toDouble();
+        }else if (key == "power"){
+            memory.cal.power = v.toDouble();
         }else if (key == "c_live"){
             memory.cal.c_live = v.toDouble();
         }else if (key == "obs"){
@@ -601,6 +609,23 @@ void apply_init(Memory& memory, const QJsonObject& init){
     if (init.contains("throw_stats")){
         memory.stats_n = init.value("throw_stats").toObject().value("n").toInt();
         memory.stats_on = init.value("throw_stats").toObject().value("on").toInt();
+    }
+    if (init.contains("throw_mem")){
+        const QJsonObject mem = init.value("throw_mem").toObject();
+        if (mem.contains("power")){
+            memory.power = mem.value("power").isDouble() ? std::optional<double>(mem.value("power").toDouble()) : std::nullopt;
+        }
+        if (mem.contains("t")){
+            memory.power_t = mem.value("t").toDouble();
+        }
+        if (mem.contains("ring")){
+            const QJsonArray ring = mem.value("ring").toArray();
+            memory.power_ring = mem.value("ring").isArray() ? std::optional<std::array<int, 2>>(std::array<int, 2>{ring.at(0).toInt(), ring.at(1).toInt()})
+                                                            : std::nullopt;
+        }
+        if (mem.contains("flights")){
+            memory.flights = mem.value("flights").toInt();
+        }
     }
     if (init.contains("throw_info") && init.value("throw_info").toObject().value("hit").isBool()){
         memory.hit = init.value("throw_info").toObject().value("hit").toBool();
@@ -646,8 +671,9 @@ QJsonValue run_call(Replay& host, Memory& memory, const QJsonObject& call){
         if (call.value("ring").isArray()){
             ring = detection_of(call.value("ring").toArray());
         }
-        const Flight flight = watch_flight(host, host.picture(call.value("before").toInt()), ring);
-        return QJsonArray{flight.first.empty() ? QJsonValue(QJsonValue::Null) : QJsonValue(host.index_of(flight.first)), optional_int(flight.land)};
+        const Flight flight = watch_flight(host, memory, host.picture(call.value("before").toInt()), ring);
+        return QJsonArray{flight.first.empty() ? QJsonValue(QJsonValue::Null) : QJsonValue(host.index_of(flight.first)), optional_int(flight.land),
+                          optional_int(flight.last_y)};
     }
     host.fail("the story asks for the call " + fn + ", which the check does not know");
 }
@@ -714,11 +740,12 @@ static int check_cal_file(QStringList& report){
     cal.obs = {{0.9, 1.0, 0.5}, {0.7, 1.2, 0.3}};
     cal.c_live = -0.08;
     cal.obs_live = {{0.6, 1.1, 0.2}};
+    cal.power = 1.12;
     //  json.dump(dict(cal, v=CAL_VERSION)): the numbers, and the version; no_curve only when it is set.
     QJsonObject want{
         {"k", 0.61}, {"c", 0.12}, {"lat", 47.5}, {"rel", 0.28}, {"aim", -130.5},
         {"obs", rows_of({{0.9, 1.0, 0.5}, {0.7, 1.2, 0.3}})},
-        {"c_live", -0.08}, {"obs_live", rows_of({{0.6, 1.1, 0.2}})}, {"v", 5},
+        {"c_live", -0.08}, {"obs_live", rows_of({{0.6, 1.1, 0.2}})}, {"power", 1.12}, {"v", 5},
     };
     expect(same(cal_file(cal), want), "what is written is " + describe(cal_file(cal)));
     cal.no_curve = true;
@@ -754,8 +781,10 @@ static int check_cal_file(QStringList& report){
     expect(part.k == 0.7 && part.c == Cal().c && part.lat == Cal().lat && part.rel == Cal().rel && part.aim == Cal().aim && part.c_live == Cal().c_live
            && part.obs.empty() && part.obs_live.empty(), "and the rest stays as it was");
     Cal kept = cal;
-    expect(cal_load(kept, QJsonObject{{"v", 5}, {"aim", 12.0}}) && kept.aim == 12.0 && kept.k == 0.61 && kept.no_curve && kept.obs.size() == 2,
-           "numbers that the file does not have are kept");
+    expect(cal_load(kept, QJsonObject{{"v", 5}, {"aim", 12.0}}) && kept.aim == 12.0 && kept.k == 0.61 && kept.no_curve && kept.obs.size() == 2
+           && kept.power == 1.12, "numbers that the file does not have are kept");
+    Cal longer;
+    expect(cal_load(longer, QJsonObject{{"v", 5}, {"power", 1.08}}) && longer.power == 1.08, "the learned length of the throw is taken");
     return failed;
 }
 

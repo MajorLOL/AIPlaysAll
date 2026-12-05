@@ -27,6 +27,7 @@
 #ifndef PokemonAutomation_AIPlaysAll_PokemonGoThrowPlay_H
 #define PokemonAutomation_AIPlaysAll_PokemonGoThrowPlay_H
 
+#include <array>
 #include <functional>
 #include <optional>
 #include <utility>
@@ -51,7 +52,14 @@ struct Memory{
     int stats_n = 0;                    //  timed throws since the last statistic in the log ...
     int stats_on = 0;                   //  ... and how many of them got the ring size that was wanted
     std::optional<bool> hit;            //  did the last ball clearly come down on the Pokémon? (nothing: not known)
+    //  throw_mem: the length of the throws at the Pokémon of the last throw (see throw_power), the time of that throw and its ring
+    //  (width, middle x; nothing: no ring seen yet), and the last flight pictures that are kept (g_flight_1.png ... g_flight_6.png).
+    std::optional<double> power;
+    double power_t = 0.0;
+    std::optional<std::array<int, 2>> power_ring;
+    int flights = 0;
 };
+
 
 //  A screenshot that was asked for and is being taken: calling it gives the picture (or throws what went wrong).
 using Later = std::function<cv::Mat()>;
@@ -129,13 +137,20 @@ struct Track{
 };
 Track ring_track(Host& host, const cv::Mat& first, std::optional<double> t_first = std::nullopt);
 
+//  How long a throw is: the predictor hardly looks at the size of the ring, so the length is learned from where the ball ends (a ball
+//  that hits rises into the air, one that falls short comes down below the ring).  throw_power(): the factor for this throw;
+//  learn_power(): after the throw, from the y where the ball was seen last.
+double throw_power(Memory& memory, const std::optional<Detection>& ring, double now);
+void learn_power(Host& host, Memory& memory, const std::optional<Detection>& ring, const std::optional<int>& last_y);
+
 //  watch_flight(): the pictures while the ball flies.  The first of them (empty: none came) and the x where the ball came down next to the
 //  Pokémon.
 struct Flight{
     cv::Mat first;
     std::optional<int> land;
+    std::optional<int> last_y;          //  the y where the ball was seen last (nothing: not seen)
 };
-Flight watch_flight(Host& host, const cv::Mat& before, const std::optional<Detection>& ring);
+Flight watch_flight(Host& host, Memory& memory, const cv::Mat& before, const std::optional<Detection>& ring);
 
 //  aim(): hold the ball (the ring appears then), take a screenshot and look for the ring.
 std::optional<Detection> aim(Host& host);
