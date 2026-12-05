@@ -129,20 +129,33 @@ QCameraFormat build_format_set(
     }
 
     //  AIPlaysAll: "At most 60 fps from the capture card" (a less powerful
-    //  computer): of each resolution and format, the rates above 60 are left
-    //  out when there is one of 60 or less. Everything after this (the
-    //  default, a saved choice, the list under the video) then keeps to it.
+    //  computer): of each resolution the rates above 60 are left out when it
+    //  has one of 60 or less, in any format (a format with only faster rates
+    //  goes as well: 1080p at 120 as MJPEG would else be the default over
+    //  1080p at 60 as NV12). Everything after this (the default, a saved
+    //  choice, the list under the video) then keeps to it.
     if (GlobalSettings::instance().VIDEO_PIPELINE->MAX_60_FPS){
         size_t removed = 0;
         for (auto& res : aggregator.m_formats){
-            for (auto& format : res.second){
-                auto& rates = format.second;
-                if (rates.empty() || rates.rbegin()->first > 60){
-                    continue;       //  (none of 60 or less: kept as it is)
+            bool has_60 = false;
+            for (const auto& format : res.second){
+                if (!format.second.empty() && format.second.rbegin()->first <= 60){
+                    has_60 = true;
                 }
+            }
+            if (!has_60){
+                continue;       //  (none of 60 or less: kept as it is)
+            }
+            for (auto format = res.second.begin(); format != res.second.end();){
+                auto& rates = format->second;
                 for (auto iter = rates.begin(); iter != rates.end() && iter->first > 60;){
                     iter = rates.erase(iter);
                     removed++;
+                }
+                if (rates.empty()){
+                    format = res.second.erase(format);
+                }else{
+                    ++format;
                 }
             }
         }
