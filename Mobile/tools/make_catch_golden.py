@@ -351,7 +351,7 @@ def catch_screen(**kw):
 
 def flying_screen(**kw):
     """The catch screen while the ball is in the air: no buttons."""
-    return frame(TG.buttons_ops(berry=False, ball=False), screen=("encounterScreen", 0.95), **kw)
+    return frame(TG.buttons_ops(berry=False, ball=False), screen=kw.pop("screen", ("encounterScreen", 0.95)), **kw)
 
 
 def result_screen(**kw):
@@ -442,6 +442,13 @@ def stories():
     add("wait_nothing_comes_live", [call("wait_for_result", ago=1.0)], [fs], shots=[0], init={"enc": {"throws": 1}}, shot_seconds=0.5, live=True)
     add("wait_the_window_ends_exactly", [call("wait_for_result", ago=0.0)], [fs], shots=[0], init={"enc": {"throws": 1}}, shot_seconds=5.0)
     add("wait_a_screenshot_fails", [call("wait_for_result", ago=1.0)], [fs], shots=["error: no screen"], init={"enc": {"throws": 1}})
+    # build 0.3.0.6: the teal OK was not recognised - from 5 s after the throw the detector of buttons finds the OK of the result screen
+    seen = flying_screen(buttons=[btn(x=875, y=1916, score=0.38)], screen=("encounterScreen", 0.9))
+    add("wait_the_result_button_is_seen", [call("wait_for_result", ago=1.0)], [seen], shots=[0], init={"enc": {"throws": 1}}, shot_seconds=1.0)
+    add("wait_the_result_button_is_seen_live", [call("wait_for_result", ago=1.0)], [seen], shots=[0], init={"enc": {"throws": 1}}, shot_seconds=0.5, live=True)
+    for name, b in (("too_high", btn(y=1700)), ("just_low_enough", btn(y=1701)), ("too_narrow", btn(w=500)), ("at_the_side", btn(x=1134)),
+                    ("too_unsure", btn(score=0.249)), ("not_clickable", btn(name="passenger"))):
+        add("wait_a_button_%s" % name, [call("wait_for_result", ago=1.0)], [flying_screen(buttons=[b])], shots=[0], init={"enc": {"throws": 1}}, shot_seconds=1.0)
 
     # ---- tray_labels(): the names of the berries in the tray, read by tesseract: {(row, column): text}
     def raw(text, cx, cy, width=120, height=40, conf="90"):

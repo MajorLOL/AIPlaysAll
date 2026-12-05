@@ -3803,8 +3803,19 @@ RESULT_FIRST_LOOK = 2.0        # s after the throw until the first look (a miss 
 RESULT_WINDOW = 20.0           # s after the throw during which we keep looking (flight + up to 3 shakes + catch animation)
 POLL_PAUSE = 0.3               # s between two looks (a screenshot itself already takes ~2 s on the Pi, so no more waiting than this)
 POLL_PAUSE_LIVE = 0.05         # ... with the live video (a picture takes a tenth of a second; the classifier ~0.3 s)
+RESULT_BUTTON_AFTER = 5.0      # s after the throw from when the detector of buttons also looks for the OK of the result screen ...
+RESULT_BUTTON_Y = 1700         # ... a wide button in the middle, below this (build 0.3.0.6: the teal OK was not recognised and the
+                               # result screen was only tapped after the 20 s of looking, 24-25 s after the last ball)
 AFTER_OK_WAIT = 1.5            # s after the tap on OK of the result screen until the map has been drawn again
 AFTER_TAP_WAIT = 2.0           # s after another tap on the way back to the map (a button, closing a summary)
+
+
+def result_button_seen(brain, img):
+    """The OK of the result screen as the detector of buttons sees it: a wide button in the middle, low on the screen."""
+    for name, sc, x, y, bw, _bh in brain.buttons(img):
+        if name == "clickable" and sc >= TH_CLICK and abs(x - W // 2) < 250 and bw > 500 and y > RESULT_BUTTON_Y:
+            return (x, y)
+    return None
 
 
 def tap_catch_result(btn, how):
@@ -3833,6 +3844,12 @@ def wait_for_result(brain, t_throw):
         if name != "encounterScreen" and score >= TH_CLASS:
             handoff.update(img=img, t=time.time())
             return False
+        if time.time() - t_throw > RESULT_BUTTON_AFTER:
+            btn = result_button_seen(brain, img)
+            if btn:
+                save_async("g_catch_result.png", img)        # (to learn what the teal OK looks like there)
+                tap_catch_result(btn, "its button seen while waiting")
+                return False
         if time.time() - t_throw > RESULT_WINDOW:
             return False
         time.sleep(POLL_PAUSE_LIVE if S.quick_screenshot.live else POLL_PAUSE)
