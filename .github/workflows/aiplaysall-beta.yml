@@ -18,7 +18,7 @@ on:
   workflow_dispatch:
     inputs:
       build:
-        description: 'The build (0.2.0.155); empty: the newest published build'
+        description: 'The build (0.3.0.12); empty: the newest published build'
         type: string
         default: ''
       tried:
@@ -61,7 +61,7 @@ jobs:
             fi
           fi
           if ! [[ "$BUILD" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::'$BUILD' is not the number of a build (0.2.0.155)."
+            echo "::error::'$BUILD' is not the number of a build (0.3.0.12)."
             exit 1
           fi
           TAG="v$BUILD"

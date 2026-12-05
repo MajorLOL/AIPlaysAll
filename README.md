@@ -54,6 +54,7 @@ Until the first stable build, take the newest beta, or the newest build when the
 | [The phone](Mobile) | The Pokémon GO bot for a Raspberry Pi and an Android phone |
 | [Claude in the program](SerialPrograms/Source/AIPlaysAll/ASSISTANT.md) | The Claude panel and AI Plays, and what Claude may and may not do |
 | [Developing](docs/DEVELOPING.md) | Building, the tests, where the code is, translations |
+| [Milestones](MILESTONES.md) | What each version (0.3, 0.4, ... 1.0) stands for, and what is left for 1.0 |
 | [Roadmap](ROADMAP.md) and [changes](CHANGES.md) | What is planned, and everything that differs from Pokémon Automation |
 | [Licenses](docs/LICENSES.md) | The licenses of the code, the fonts and the libraries |
 

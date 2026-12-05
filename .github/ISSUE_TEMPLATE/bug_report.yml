@@ -15,7 +15,7 @@ body:
     attributes:
       label: Build
       description: The build you ran. It is in **About**, and on the first line of the debug report ("Build:").
-      placeholder: "0.2.0.151"
+      placeholder: "0.3.0.12"
     validations:
       required: true
 
