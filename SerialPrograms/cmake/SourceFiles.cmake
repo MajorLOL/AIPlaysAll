@@ -1585,6 +1585,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Macro.h
     Source/AIPlaysAll/AIPlaysAll_MemoryWatch.cpp
     Source/AIPlaysAll/AIPlaysAll_MemoryWatch.h
+    Source/AIPlaysAll/AIPlaysAll_RunHealth.cpp
+    Source/AIPlaysAll/AIPlaysAll_RunHealth.h
     Source/AIPlaysAll/AIPlaysAll_SplatoonPost.cpp
     Source/AIPlaysAll/AIPlaysAll_SplatoonPost.h
     Source/AIPlaysAll/AIPlaysAll_Tableturf.cpp

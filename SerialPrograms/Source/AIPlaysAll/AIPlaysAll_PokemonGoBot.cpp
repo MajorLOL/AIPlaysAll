@@ -71,6 +71,11 @@ PhoneBot::PhoneBot(Phone::AgentHost& phone, const Switches& switches, const Text
 {
     m_map.catching = m_switches["catch"];
     m_map.spin = m_switches["spin"];
+    //  The data of the Pokémon and their moves (battles, Team GO Rocket): in the program itself (build 0.3.0.6 never loaded it).
+    QString data_error;
+    if (!Battle::data_loaded() && !Battle::load_data(Battle::BUILT_IN_DATA, data_error)){
+        m_phone.log("battle: the data of the battles could not be loaded (" + data_error + ")");
+    }
     //  The layout check tells the log of a new size of the screen (and judges its shape) when it is on.
     m_phone.watch_size(layout_active());
     //  The Start button of the program: a new run right away ("button"); otherwise (the bot was started again) a run that is still going carries on.

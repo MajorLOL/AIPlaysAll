@@ -2019,6 +2019,7 @@ BAG_TRASH_DY = -0.017       # ... a little above the middle of its name (fractio
 BAG_COUNT_DY = (0.04, 0.16)  # the count 'x487' stands under the left of the picture, this far under the name
 DISCARD_MINUS_X, DISCARD_PLUS_X = 0.26, 0.726   # 'Discard Poké Ball?': the - and + buttons ...
 DISCARD_NUMBER_AT = 0.458   # ... and the number between them: this far from the title down to YES
+DISCARD_YES_ABOVE_NO = 0.285  # YES when its white letters on the green button were not read: this far up from NO to the title
 BAG_CLEAN_EVERY = 20 * 60   # s: the bag is cleaned up at most this often (when one freed nothing, it waits)
 BAG_CLEAN_PAGES = 30        # pages of the bag that are looked through
 
@@ -2100,8 +2101,10 @@ def _discard_dialog(img):
         return None
     yes = next(((x, y) for w, x, y in _words(lines) if w.upper() == "YES" and y > title[2]), None)
     no = next(((x, y) for w, x, y in _words(lines) if w.upper() == "NO" and y > title[2]), None)
-    if not yes or not no:
+    if not no:
         return None
+    if not yes:     # (build 0.3.0.6: the white YES on the light green button was not read) - it stands right above NO
+        yes = (no[0], int(no[1] - DISCARD_YES_ABOVE_NO * (no[1] - title[2])))
     h, w = img.shape[:2]
     ny = int(title[2] + DISCARD_NUMBER_AT * (yes[1] - title[2]))
     box = img[max(0, ny - int(0.045 * h)):ny + int(0.045 * h), int(0.38 * w):int(0.62 * w)]
@@ -2963,11 +2966,35 @@ def is_gift_screen(img):
     return int(bow.sum()) > 40000
 
 
+FRIEND_LAST_Y = 1750        # a name lower than this lies next to the floating buttons (X, A-Z): the row is tapped ...
+FRIEND_AVATAR_X, FRIEND_AVATAR_DY = 220, 40     # ... on its avatar at the left instead (far from them)
+PROFILE_WORDS = {"SEND", "GIFT", "TRADE", "BATTLE", "LEVEL", "FRIENDSHIP", "TOTAL", "ACTIVITY", "REMOVE", "FRIEND"}
+
+
+def profile_name_ok(img, name):
+    """The profile that opened is that of `name` (build 0.3.0.6: a tap on the last row opened another friend).
+    The name stands at the top left ('CrypticAura & Solgaleo'); nothing read there is no reason to doubt the tap."""
+    words = [w for _t, _x, _y, ws in ocr_lines(img, 150, 550) for w, wx, _wy in ws
+             if wx < 1000 and re.fullmatch(r"[A-Z0-9_]{4,15}", w) and w not in PROFILE_WORDS]
+    return not words or any(_like(w, name, 0.75) for w in words)
+
+
 def visit_friend(f, want_open, want_send, st):
     name = f["name"]
-    S.tap(f["x"], f["y"])
+    if f["y"] > FRIEND_LAST_Y:                     # (the last row: its name can stand right next to the X button)
+        S.tap(FRIEND_AVATAR_X, f["y"] + FRIEND_AVATAR_DY)
+    else:
+        S.tap(f["x"], f["y"])
     time.sleep(3.5)
     img = S.screenshot()
+    if not (f["gift"] or is_gift_screen(img)) and not profile_name_ok(img, name):
+        save_async("g_friend_wrong.png", img)
+        if is_friend_list(img):
+            log(f"gifts: the tap on {name} opened nothing")
+            return
+        log(f"gifts: tapped {name} but another profile opened - going back")
+        back_to_list()
+        return
 
     if f["gift"] or is_gift_screen(img):           # tapping a friend with a gift opens the gift
         btn = find_pill_button(img) or (OPEN_BTN if is_gift_screen(img) else None)
@@ -3567,6 +3594,7 @@ def throw_touch(brain, curve, target, target_name, aim_dx=0, power=1.0):
                     log(f"  ring attempt {attempt + 1} not readable ({t_s - t_touch:.2f} s after touch-down; white ring "
                         f"fit {d.get('white')}, coloured ring score {d.get('colour')}, size {d.get('size')})")
             elif target is not None:
+                save_async(f"g_ring_none_{attempt + 1}.png", img)    # (build 0.3.0.6: most throws found no ring - to see why)
                 log(f"  ring attempt {attempt + 1}: no ring found ({t_s - t_touch:.2f} s after touch-down)")
             t_find += time.time() - t_f
             if ring and (target is None or measured is not None):
@@ -3827,8 +3855,19 @@ RESULT_FIRST_LOOK = 2.0        # s after the throw until the first look (a miss 
 RESULT_WINDOW = 20.0           # s after the throw during which we keep looking (flight + up to 3 shakes + catch animation)
 POLL_PAUSE = 0.3               # s between two looks (a screenshot itself already takes ~2 s on the Pi, so no more waiting than this)
 POLL_PAUSE_LIVE = 0.05         # ... with the live video (a picture takes a tenth of a second; the classifier ~0.3 s)
+RESULT_BUTTON_AFTER = 5.0      # s after the throw from when the detector of buttons also looks for the OK of the result screen ...
+RESULT_BUTTON_Y = 1700         # ... a wide button in the middle, below this (build 0.3.0.6: the teal OK was not recognised and the
+                               # result screen was only tapped after the 20 s of looking, 24-25 s after the last ball)
 AFTER_OK_WAIT = 1.5            # s after the tap on OK of the result screen until the map has been drawn again
 AFTER_TAP_WAIT = 2.0           # s after another tap on the way back to the map (a button, closing a summary)
+
+
+def result_button_seen(brain, img):
+    """The OK of the result screen as the detector of buttons sees it: a wide button in the middle, low on the screen."""
+    for name, sc, x, y, bw, _bh in brain.buttons(img):
+        if name == "clickable" and sc >= TH_CLICK and abs(x - W // 2) < 250 and bw > 500 and y > RESULT_BUTTON_Y:
+            return (x, y)
+    return None
 
 
 def tap_catch_result(btn, how):
@@ -3857,6 +3896,12 @@ def wait_for_result(brain, t_throw):
         if name != "encounterScreen" and score >= TH_CLASS:
             handoff.update(img=img, t=time.time())
             return False
+        if time.time() - t_throw > RESULT_BUTTON_AFTER:
+            btn = result_button_seen(brain, img)
+            if btn:
+                save_async("g_catch_result.png", img)        # (to learn what the teal OK looks like there)
+                tap_catch_result(btn, "its button seen while waiting")
+                return False
         if time.time() - t_throw > RESULT_WINDOW:
             return False
         time.sleep(POLL_PAUSE_LIVE if S.quick_screenshot.live else POLL_PAUSE)

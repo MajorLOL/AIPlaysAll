@@ -422,6 +422,7 @@ std::optional<double> throw_touch(Host& host, Memory& memory, bool curve, std::o
                                               repr_or_none(diag.has_size ? diag.size : std::nullopt)));
                 }
             }else if (target.has_value()){
+                host.save_picture(QString("g_ring_none_%1.png").arg(attempt + 1), img);     //  (build 0.3.0.6: most throws found no ring - to see why)
                 host.log(QString("  ring attempt %1: no ring found (%2 s after touch-down)").arg(attempt + 1).arg(fixed(t_s - t_touch, 2)));
             }
             t_find += host.wall() - t_f;

@@ -51,6 +51,8 @@ using Map::State;
 inline constexpr double TH_CLASS = 0.5;                 //  the least certainty of the screen classifier that is believed
 inline constexpr double TH_CLICK = 0.25;                //  the least certainty for a button
 inline constexpr double TH_PASSENGER = 0.8;             //  the least certainty for the 'I am a passenger' notice
+inline constexpr double RESULT_BUTTON_AFTER = 5.0;      //  s after the throw from when the detector of buttons also looks for the OK of the result screen ...
+inline constexpr int RESULT_BUTTON_Y = 1700;            //  ... a wide button in the middle, below this (build 0.3.0.6: the teal OK was not recognised)
 
 
 //  ---- the numbers of the catch screen (canvas of 1768 x 2208)
@@ -101,6 +103,8 @@ void tap_catch_result(Host& host, State& state, Point btn, const QString& how);
 //  Tap a wide button in the middle (OK, CLAIM REWARD, 'I am a passenger'); never small buttons or buttons at the side.  True when something was
 //  tapped (or BACK was pressed, for a button that starts a battle or joins a group).
 bool tap_button(Host& host, const cv::Mat& img, bool only_passenger = false);
+//  result_button_seen(): the OK of the result screen as the detector of buttons sees it (a wide button in the middle, low on the screen).
+std::optional<Point> result_button_seen(Host& host, const cv::Mat& img);
 //  After a throw: look until the ball is back (true: ready for the next throw), the result screen has been tapped or another screen is there
 //  (false; in that case the screen is kept in state.handoff).
 bool wait_for_result(Host& host, State& state, double t_throw);

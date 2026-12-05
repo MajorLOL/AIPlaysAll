@@ -70,6 +70,7 @@ inline constexpr double COUNT_BOX[4] = {0.06, 0.15, 0.03, 0.17};    //  the badg
 inline constexpr double DISCARD_MINUS_X = 0.26;         //  'Discard <item>?': the - and + buttons ...
 inline constexpr double DISCARD_PLUS_X = 0.726;
 inline constexpr double DISCARD_NUMBER_AT = 0.458;      //  ... and the number between them: this far from the title down to YES
+inline constexpr double DISCARD_YES_ABOVE_NO = 0.285;   //  YES when its white letters on the green button were not read: this far up from NO to the title
 inline constexpr int CLEAN_PAGES = 30;                  //  pages of the bag that are looked through
 inline constexpr double OCR_SCALE = 0.6;                //  the names in the bag list are big: a smaller picture reads them faster
 inline constexpr int SWIPE_PAGE[5] = {1150, 1800, 1150, 700, 900};     //  one page down (x1, y1, x2, y2, ms)

@@ -99,6 +99,16 @@ std::optional<Point> catch_result_button(Host& host, State& state, const cv::Mat
 }
 
 
+std::optional<Point> result_button_seen(Host& host, const cv::Mat& img){
+    for (const Detection& b : host.buttons(img)){
+        if (b.label == "clickable" && b.score >= TH_CLICK && std::abs(b.cx - Loop::REF_W / 2) < 250 && b.w > 500 && b.cy > RESULT_BUTTON_Y){
+            return Point{b.cx, b.cy};
+        }
+    }
+    return std::nullopt;
+}
+
+
 void tap_catch_result(Host& host, State& state, Point btn, const QString& how){
     host.log(QString("catch result screen (%1) - tapping OK").arg(how));
     mark_caught(host, state);
@@ -155,6 +165,14 @@ bool wait_for_result(Host& host, State& state, double t_throw){
             state.handoff.img = img;
             state.handoff.t = host.wall();
             return false;
+        }
+        if (host.wall() - t_throw > RESULT_BUTTON_AFTER){
+            const std::optional<Point> seen = result_button_seen(host, img);
+            if (seen.has_value()){
+                host.save_picture("g_catch_result.png", img);       //  (to learn what the teal OK looks like there)
+                tap_catch_result(host, state, *seen, "its button seen while waiting");
+                return false;
+            }
         }
         if (host.wall() - t_throw > Throw::RESULT_WINDOW){
             return false;

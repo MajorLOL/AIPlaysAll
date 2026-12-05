@@ -56,6 +56,7 @@
 #include "AIPlaysAll_CardColors.h"
 #include "AIPlaysAll_ConsoleGuide.h"
 #include "AIPlaysAll_HardwareOverview.h"
+#include "AIPlaysAll_RunHealth.h"
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_Mobile.h"
@@ -320,6 +321,15 @@ CheckResult check_own_tests(){
         QStringList report;
         if (hardware_overview_tests(report) != 0){
             failed += "the hardware overview";
+            for (const QString& line : report){
+                tell(line.toStdString());
+            }
+        }
+    }
+    {
+        QStringList report;
+        if (run_health_tests(report) != 0){
+            failed += "the run health (memory, processor, frames)";
             for (const QString& line : report){
                 tell(line.toStdString());
             }
