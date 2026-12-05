@@ -835,8 +835,8 @@ void fill_mobile(SetupRequest& request){
     request.mobile_host = QString::fromStdString(std::string(settings.MOBILE_HOST));
     request.mobile_port = (int)settings.MOBILE_PORT.current_value();
     request.mobile_token = mobile_token();
-    request.mobile_check = [](const QString& host, int port, const QString& token, QString& message){
-        return check_mobile(host, port, token, message);
+    request.mobile_check = [](const QString& host, int port, const QString& token, QString& message, QString& found){
+        return check_mobile(host, port, token, message, &found);
     };
     request.mobile_fetch_token = [](const QString& host, const QString& user, const QString& password, QString& error){
         return fetch_pi_token(host, user, password, error);
