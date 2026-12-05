@@ -92,7 +92,7 @@ double heat_wait(Host& host, State& state){
 }
 
 
-bool leave_group_screen(Host& host, const cv::Mat& img){
+bool leave_group_screen(Host& host, const cv::Mat& img, int tries){
     const Nav::Lines lines = host.ocr_lines(img, 150, 2150);
     QStringList parts;
     for (const Nav::Line& line : lines){
@@ -117,6 +117,12 @@ bool leave_group_screen(Host& host, const cv::Mat& img){
         host.tap(cancel->x, cancel->y);
     }else if (question){
         host.log("group question - going back (not joining)");
+        host.back();
+    }else if (tries >= 2 && tries % 2 == 0){
+        if (tries == 2){
+            host.save_picture("g_group_screen.png", img);
+        }
+        host.log("Weekly Challenge / group screen - the X did not close it, going back (debug/g_group_screen.png)");
         host.back();
     }else{
         host.log("Weekly Challenge / group screen - closing it");
@@ -356,7 +362,7 @@ double step(Host& host, Map::State& map, State& state){
         host.tap(Start::DISMISS_BTN.x, Start::DISMISS_BTN.y);
         return 1.5;                                 //  (several cards can follow each other)
     }
-    if ((is_menu_like(name) || name == "summaryScreen") && leave_group_screen(host, img)){
+    if ((is_menu_like(name) || name == "summaryScreen") && leave_group_screen(host, img, state.same_screen.count)){
         return 3;
     }
     if (is_menu_like(name) && Start::safety_notice(host, img)){

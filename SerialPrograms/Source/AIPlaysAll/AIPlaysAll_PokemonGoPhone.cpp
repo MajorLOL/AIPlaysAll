@@ -939,7 +939,12 @@ void AgentHost::test_log_when_stuck(){
 }
 
 void AgentHost::restart_game(){
-    test_log_when_stuck();
+    //  The first start of an app (the start of the run, the daily run going to the next app) is planned, not a sign of being stuck: only a
+    //  start again of the same app counts (build 174: the starts of both apps and one real one made a "stuck" test log).
+    if (m_options.package == m_started_package){
+        test_log_when_stuck();
+    }
+    m_started_package = m_options.package;
     Start::restart_game(*this);
 }
 

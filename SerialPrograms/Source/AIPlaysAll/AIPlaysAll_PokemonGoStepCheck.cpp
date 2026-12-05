@@ -375,7 +375,7 @@ QJsonValue run_call(Replay& host, Map::State& map, State& state, const QJsonObje
         return num(heat_wait(host, state));
     }
     if (fn == "leave_group_screen"){
-        return leave_group_screen(host, picture());
+        return leave_group_screen(host, picture(), call.contains("tries") ? call.value("tries").toInt() : 0);
     }
     if (fn == "is_rocket_text"){
         return is_rocket_text(host, picture());
