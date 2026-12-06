@@ -7954,13 +7954,23 @@ int check_app_interface(const QString& out, Logger& logger){
     for (int c = 0; c < 30 && view->hosting(); c++){
         view->wait(0.5);
     }
+    if (view->hosting()){
+        logger.log("App interface test: the program that was started is still open after 15 s (page " + view->page().toStdString() + ").", COLOR_RED);
+    }
     const std::string HOST_GAME = Pokemon::STRING_POKEMON + " FireRed and LeafGreen";
+    int refused = 0;
     for (int c = 0; c < 40 && view->page() != "host"; c++){
         if (window.open_program(HOST_GAME, "AutoStory")){
             view->wait(1.8);
         }else{
+            refused++;
             view->wait(0.5);
         }
+    }
+    if (view->page() != "host" || !view->hosting()){
+        //  What was in the way, for the log of the test.
+        logger.log("App interface test: its own page did not open: page " + view->page().toStdString() +
+            ", hosting " + (view->hosting() ? "yes" : "no") + ", the window refused " + std::to_string(refused) + " times.", COLOR_RED);
     }
     check(view->page() == "host" && view->hosting(), "a program on its own page is in the window, it does not leave");
     check(view->has_button("host-back") && view->has_button("host-sleep"), "the way back and the sleep switch are there");
