@@ -1014,6 +1014,103 @@ class ScrcpyTest(unittest.TestCase):
                 agent.main(["--video-source", "scrcpy", "--token-file", os.devnull])
 
 
+class FingerTest(unittest.TestCase):
+    """The real finger (POST /v1/finger): scrcpy's control messages, the reports of the touch screen, the plan of a
+    gesture, and a gesture played to a made-up server."""
+
+    def test_the_create_message_is_scrcpys(self):
+        message = agent.uhid_create_message()
+        kind, device, vendor, product, name_len = struct.unpack(">BHHHB", message[:8])
+        self.assertEqual((kind, device, name_len), (12, agent.FINGER_ID, len(agent.FINGER_NAME)))
+        rest = message[8 + name_len:]
+        self.assertEqual(struct.unpack(">H", rest[:2])[0], len(agent.FINGER_DESCRIPTOR))
+        self.assertEqual(rest[2:], agent.FINGER_DESCRIPTOR)
+        self.assertEqual(agent.uhid_input_message(b"\x03abcd"), b"\x0d\x00\x07\x00\x05\x03abcd")
+
+    def test_the_descriptor_is_a_touch_screen_with_balanced_collections(self):
+        d = agent.FINGER_DESCRIPTOR
+        self.assertEqual(d[:4], bytes([0x05, 0x0D, 0x09, 0x04]))
+        self.assertEqual(d.count(0xA1), 2)
+        self.assertEqual(d[-2:], bytes([0xC0, 0xC0]))
+
+    def test_reports_scale_to_the_range(self):
+        self.assertEqual(agent.finger_report(True, 0, 0, 1768, 2208), b"\x03\x00\x00\x00\x00")
+        self.assertEqual(struct.unpack("<BHH", agent.finger_report(False, 1767, 2207, 1768, 2208)), (0, 32767, 32767))
+        self.assertEqual(struct.unpack("<BHH", agent.finger_report(True, 884, 1104, 1768, 2208))[1:], (16393, 16391))
+
+    def test_a_throw_glides_in_steps(self):
+        plan = agent.finger_plan([["DOWN", 884, 1500], ["WAIT", 100], ["MOVE", 884, 700, 80], ["UP", 884, 700]], 1768, 2208)
+        self.assertEqual(len(plan), 1 + 10 + 1)
+        self.assertAlmostEqual(plan[1][0], 0.1 + 0.008)
+        self.assertEqual(plan[0][1][0], 3)
+        self.assertEqual(plan[-1][1][0], 0)
+        self.assertEqual(struct.unpack("<BHH", plan[10][1])[2], struct.unpack("<BHH", plan[-1][1])[2])
+
+    def test_bad_gestures_are_refused(self):
+        for events in ([], [["UP", 1, 1]], [["DOWN", 1, 1]], [["DOWN", 1, 1], ["DOWN", 1, 1], ["UP", 1, 1]],
+                       [["DOWN", 5000, 1], ["UP", 1, 1]], [["TAP", 1, 1]], [["DOWN", 1, 1, 5], ["UP", 1, 1]],
+                       [["DOWN", 1, 1], ["WAIT", 6000], ["UP", 1, 1]], "DOWN"):
+            with self.assertRaises(agent.AgentError, msg=str(events)):
+                agent.finger_plan(events, 1768, 2208)
+
+    def test_without_scrcpys_server_there_is_no_finger(self):
+        finger = agent.Finger(agent.Adb(["adb"]))
+        self.assertFalse(finger.available())
+        with self.assertRaises(agent.AgentError) as caught:
+            finger.gesture([["DOWN", 1, 1], ["UP", 1, 1]], 1768, 2208)
+        self.assertEqual(caught.exception.status, 501)
+
+    def test_a_gesture_goes_to_the_server(self):
+        here, there = socket.socketpair()
+        self.addCleanup(there.close)
+        commands = []
+
+        class FakeAdb:
+            command = ["adb"]
+            serial = None
+
+            def run(self, *args, binary=False):
+                commands.append(args)
+                return ""
+
+            def line(self, *args):
+                commands.append(("shell-line",) + args[1:6])
+                return [sys.executable, "-c", "import time; time.sleep(30)"]
+
+        class Wrapped:
+            """socketpair has no TCP: the option is left out."""
+            def __init__(self, s):
+                self.s = s
+
+            def setsockopt(self, *a):
+                pass
+
+            def sendall(self, data):
+                self.s.sendall(data)
+
+            def close(self):
+                self.s.close()
+        finger = agent.Finger(FakeAdb(), ("/tmp/server", "3.3.3"), connect=lambda port, deadline, alive=None: Wrapped(here),
+                              sleep=lambda s: None)
+        answer = finger.gesture([["DOWN", 884, 1500], ["MOVE", 884, 900, 16], ["UP", 884, 900]], 1768, 2208)
+        self.assertEqual(answer, {"reports": 4})
+        sent = b""
+        there.settimeout(1)
+        while True:
+            chunk = there.recv(4096)
+            if not chunk:
+                break
+            sent += chunk
+        create = agent.uhid_create_message()
+        self.assertTrue(sent.startswith(create))
+        self.assertEqual(len(sent) - len(create), 4 * (5 + 5))
+        self.assertEqual(commands[0][0], "push")
+        self.assertEqual(commands[1][0], "forward")
+        self.assertIn("control=true", agent.finger_server_args("3.3.3", 1))
+        self.assertIn("video=false", agent.finger_server_args("3.3.3", 1))
+        self.assertEqual(commands[-1][:2], ("forward", "--remove"))
+
+
 class AudioTest(unittest.TestCase):
     """The sound of the phone (/v1/audio): scrcpy's server with sound only, through this agent as its relay (here a
     made-up relay that writes bytes)."""

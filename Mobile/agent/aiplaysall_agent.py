@@ -52,6 +52,10 @@ taps, swipes and keys go through one `adb shell` that stays open (ShellSession):
     POST /v1/touch   {events: [[action, x, y], ...]}   touch events one after another in ONE adb command (action DOWN,
                                         MOVE or UP; Android 11+): a finger that is held, moved and let go, as a throw of a ball
                                         needs; answers {out}: what the phone wrote (an old phone says it does not know them)
+    POST /v1/finger  {events: [[DOWN, x, y], [MOVE, x, y, ms], [WAIT, ms], [UP, x, y]]}   a REAL finger (agent 0.5.6): a
+                                        touch screen of its own that scrcpy's server adds through /dev/uhid, for screens
+                                        that take no made-up touch (the Daily Adventure Incense); answers {reports}; 501
+                                        without scrcpy's server
     POST /v1/key     {key: "BACK"}      or {keycode: 4}
     POST /v1/text    {text: "..."}      letters, digits and . , _ @ : / + - & and spaces
     POST /v1/wake                       wakes the screen
@@ -99,9 +103,9 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.5.5"
+VERSION = "0.5.6"
 #  What this agent can do that the first one (0.1.0) could not; AIPlaysAll asks for these before a program of its own plays.
-FEATURES = ("tap_kind", "app", "bot_file", "touch", "app_list", "heat", "power", "display", "models", "audio", "update", "screen_jpeg")
+FEATURES = ("tap_kind", "app", "bot_file", "touch", "app_list", "heat", "power", "display", "models", "audio", "update", "screen_jpeg", "finger")
 DISPLAY_SIZE = re.compile(r"[1-9][0-9]{2,4}x[1-9][0-9]{2,4}\Z")      #  the argument of `wm size`: two whole numbers, nothing else
 DISPLAY_WAS = re.compile(r"[0-9]{1,5}x[0-9]{1,5}\Z")
 DISPLAY_RECORD_BYTES = 64 * 1024
@@ -558,6 +562,177 @@ def scrcpy_relay(adb, server_file, version, max_size, fps, display=None, out=Non
         except AgentError:
             pass
     return 0 if sent > 0 else 1
+
+
+#  A real finger (POST /v1/finger, agent 0.5.6).  Pokemon GO takes no touch that Android is asked to make up (`input`,
+#  scrcpy's injected events) on some of its screens: the card of the Daily Adventure Incense moves for a finger only.
+#  So the finger here is a touchscreen of its own: scrcpy's server (the same file as the live picture) adds a HID
+#  device to the phone through /dev/uhid (what `scrcpy --keyboard=uhid` does, no root), and that device says it is a
+#  touch screen.  Android reads it as it reads its own screen: the touches come from a device, nothing is injected.
+#  The server is started for one gesture and ends with it (its device goes away with it).
+SCRCPY_UHID_CREATE = 12
+SCRCPY_UHID_INPUT = 13
+FINGER_ID = 7                   #  the number of the device for the server (any; one device at a time)
+FINGER_VENDOR, FINGER_PRODUCT = 0x18D1, 0x4EE7
+FINGER_NAME = b"AIPlaysAll finger"
+FINGER_RANGE = 32767            #  X and Y of a report: 0 .. FINGER_RANGE over the width and the height of the screen
+#  The report descriptor: a touch screen (usage page Digitizer, usage Touch Screen) with one finger: Tip Switch and In
+#  Range (one bit each, six bits padding), then X and Y (16 bits each, 0 .. 32767).  Linux makes BTN_TOUCH, ABS_X, ABS_Y
+#  and INPUT_PROP_DIRECT of it, which Android takes as a touch screen on the display.
+FINGER_DESCRIPTOR = bytes([
+    0x05, 0x0D, 0x09, 0x04, 0xA1, 0x01,             #  Digitizer, Touch Screen, Collection (Application)
+    0x09, 0x22, 0xA1, 0x02,                         #    Finger, Collection (Logical)
+    0x09, 0x42, 0x09, 0x32,                         #      Tip Switch, In Range
+    0x15, 0x00, 0x25, 0x01, 0x75, 0x01, 0x95, 0x02, 0x81, 0x02,     #  2 bits, Input (Data, Var, Abs)
+    0x95, 0x06, 0x81, 0x03,                         #      6 bits padding, Input (Const)
+    0x05, 0x01, 0x09, 0x30, 0x09, 0x31,             #      Generic Desktop, X, Y
+    0x15, 0x00, 0x26, 0xFF, 0x7F, 0x75, 0x10, 0x95, 0x02, 0x81, 0x02,   #  0..32767, 16 bits, 2, Input (Data, Var, Abs)
+    0xC0, 0xC0])
+FINGER_ACTIONS = ("DOWN", "MOVE", "UP", "WAIT")
+FINGER_STEP_MS = 8              #  a MOVE that takes a while is sent as a report every this many ms
+FINGER_SETTLE = 0.8             #  s that Android takes to add the new touch screen before it reads its reports
+FINGER_MAX_EVENTS = 64
+FINGER_MAX_MS = 5000            #  a whole gesture takes at most this long
+
+
+def finger_server_args(version, scid):
+    """scrcpy's server with control only (no video, no sound): the socket it listens on takes its messages."""
+    return ["CLASSPATH=" + SCRCPY_DEVICE_PATH, "app_process", "/", "com.genymobile.scrcpy.Server", version,
+            "scid=%08x" % scid, "log_level=warn", "tunnel_forward=true", "video=false", "audio=false", "control=true",
+            "cleanup=false", "send_device_meta=false", "send_dummy_byte=true"]
+
+
+def uhid_create_message(device_id=FINGER_ID, name=FINGER_NAME, descriptor=FINGER_DESCRIPTOR):
+    """scrcpy's control message UHID_CREATE (ControlMessageReader.parseUhidCreate, big-endian): type, id, vendor,
+    product, the name (1 byte length) and the report descriptor (2 bytes length)."""
+    return (struct.pack(">BHHHB", SCRCPY_UHID_CREATE, device_id, FINGER_VENDOR, FINGER_PRODUCT, len(name)) + name
+            + struct.pack(">H", len(descriptor)) + descriptor)
+
+
+def uhid_input_message(report, device_id=FINGER_ID):
+    """scrcpy's control message UHID_INPUT: type, id, the report (2 bytes length)."""
+    return struct.pack(">BHH", SCRCPY_UHID_INPUT, device_id, len(report)) + report
+
+
+def finger_report(down, x, y, width, height):
+    """One report of the touch screen: down (Tip Switch and In Range), X and Y scaled to 0 .. FINGER_RANGE."""
+    fx = min(max(int(round(x * FINGER_RANGE / max(width - 1, 1))), 0), FINGER_RANGE)
+    fy = min(max(int(round(y * FINGER_RANGE / max(height - 1, 1))), 0), FINGER_RANGE)
+    return struct.pack("<BHH", 3 if down else 0, fx, fy)
+
+
+def finger_plan(events, width, height):
+    """The reports of a gesture with the s to wait before each: [(wait, report)].  events: [action, x, y] for DOWN
+    and UP, [MOVE, x, y, ms] (the finger glides there in ms, 0: at once), [WAIT, ms].  Checked: AgentError 400."""
+    if not isinstance(events, list) or not events or len(events) > FINGER_MAX_EVENTS:
+        raise AgentError(400, "events must be a list of 1 to %d finger events" % FINGER_MAX_EVENTS)
+    plan, at, down, wait, total = [], None, False, 0.0, 0.0
+
+    def number(value, name, high):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or value != int(value) or not 0 <= value <= high:
+            raise AgentError(400, "%s must be a whole number from 0 to %d" % (name, high))
+        return int(value)
+    for event in events:
+        if not isinstance(event, list) or not event or event[0] not in FINGER_ACTIONS:
+            raise AgentError(400, "a finger event is [DOWN|UP, x, y], [MOVE, x, y, ms] or [WAIT, ms]")
+        action = event[0]
+        if action == "WAIT":
+            if len(event) != 2:
+                raise AgentError(400, "a finger event is [WAIT, ms]")
+            ms = number(event[1], "ms", FINGER_MAX_MS)
+            wait += ms / 1000.0
+            total += ms
+            continue
+        if len(event) not in (3, 4) or (len(event) == 4 and action != "MOVE"):
+            raise AgentError(400, "a finger event is [DOWN|UP, x, y] or [MOVE, x, y, ms]")
+        x, y = number(event[1], "x", width - 1), number(event[2], "y", height - 1)
+        ms = number(event[3], "ms", FINGER_MAX_MS) if len(event) == 4 else 0
+        if action == "DOWN":
+            if down:
+                raise AgentError(400, "the finger is down already")
+            down = True
+        elif not down:
+            raise AgentError(400, "the finger is not down")
+        if action == "MOVE" and ms > 0 and at is not None:
+            steps = max(1, ms // FINGER_STEP_MS)
+            for k in range(1, steps + 1):
+                px = at[0] + (x - at[0]) * k / steps
+                py = at[1] + (y - at[1]) * k / steps
+                plan.append((wait + ms / 1000.0 / steps, finger_report(True, px, py, width, height)))
+                wait = 0.0
+        else:
+            plan.append((wait, finger_report(action != "UP", x, y, width, height)))
+            wait = 0.0
+        total += ms
+        at = (x, y)
+        if action == "UP":
+            down = False
+    if down:
+        raise AgentError(400, "the finger must be up at the end (UP)")
+    if total > FINGER_MAX_MS:
+        raise AgentError(400, "a gesture takes at most %d ms" % FINGER_MAX_MS)
+    return plan
+
+
+class Finger:
+    """The touch screen of its own (see FINGER_DESCRIPTOR).  `scrcpy` is (the server file, its version), None: no finger.
+    One gesture at a time."""
+
+    def __init__(self, adb, scrcpy=None, connect=None, sleep=time.sleep, settle=FINGER_SETTLE):
+        self.adb = adb
+        self.scrcpy = scrcpy
+        self.connect = connect or scrcpy_connect
+        self.sleep = sleep
+        self.settle = settle
+        self.lock = threading.Lock()
+
+    def available(self):
+        return self.scrcpy is not None
+
+    def gesture(self, events, width, height):
+        """Plays the events (finger_plan) on the phone: {reports}.  501 without scrcpy's server, 502 when it did not start."""
+        if not self.available():
+            raise AgentError(501, "the finger needs scrcpy's server on the Pi: run install-agent.sh again (it downloads it)")
+        if width <= 0 or height <= 0:
+            raise AgentError(502, "the size of the phone's screen is not known (wm size)")
+        plan = finger_plan(events, width, height)
+        server_file, version = self.scrcpy
+        with self.lock:
+            scid = secrets.randbelow(0x7FFFFFFF - 1) + 1
+            port = free_port()
+            server = connection = None
+            try:
+                self.adb.run("push", server_file, SCRCPY_DEVICE_PATH)
+                self.adb.run("forward", "tcp:%d" % port, "localabstract:" + scrcpy_socket_name(scid))
+                server = subprocess.Popen(self.adb.line("shell", *finger_server_args(version, scid)), stdin=subprocess.DEVNULL,
+                                          stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+                connection = self.connect(port, time.monotonic() + SCRCPY_CONNECT_SECONDS, alive=lambda: server.poll() is None)
+                if connection is None:
+                    why = server.stderr.read().decode(errors="ignore").strip()[-400:] if server.poll() is not None else ""
+                    raise AgentError(502, "scrcpy's server did not start on the phone" + (": " + why if why else ""))
+                connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+                connection.sendall(uhid_create_message())
+                self.sleep(self.settle)
+                for wait, report in plan:
+                    if wait > 0:
+                        self.sleep(wait)
+                    connection.sendall(uhid_input_message(report))
+                self.sleep(0.2)             #  the last report is read before the device goes away
+            except OSError as error:
+                raise AgentError(502, "the finger lost scrcpy's server: %s" % error)
+            finally:
+                if connection is not None:
+                    connection.close()
+                if server is not None:
+                    server.kill()
+                    server.wait()
+                    if server.stderr is not None:
+                        server.stderr.close()
+                try:
+                    self.adb.run("forward", "--remove", "tcp:%d" % port)
+                except AgentError:
+                    pass
+        return {"reports": len(plan)}
 
 
 class VideoPipeline:
@@ -1052,8 +1227,9 @@ class Updater:
 class Phone:
     """What can be done with the phone: the endpoints, with their arguments checked."""
 
-    def __init__(self, adb, display=None, video=None, bot=None, heat_file=PI_TEMPERATURE_FILE, audio=None):
+    def __init__(self, adb, display=None, video=None, bot=None, heat_file=PI_TEMPERATURE_FILE, audio=None, finger=None):
         self.adb = adb
+        self.finger = finger if finger is not None else Finger(adb)
         self.heat_file = heat_file
         #  The files of the bot of the Pi for the change of the display (spin_stop.py: WM_FILE, ALLOW_FILE, NO_ADAPT_FILE).
         home = os.path.expanduser("~")
@@ -1089,7 +1265,7 @@ class Phone:
                 break
         return {"model": model, "android": android, "width": width, "height": height,
                 "display": self.display, "video_source": self.video.source,
-                "audio": self.audio.available()}
+                "audio": self.audio.available(), "finger": self.finger.available()}
 
     def heat(self):
         """The temperatures that the bot of the Pi watches (read_heat() of gamebot.py): `phone`, the battery of the phone
@@ -1296,6 +1472,11 @@ class Phone:
         except AgentError as e:
             out = str(e)
         return {"out": out if isinstance(out, str) else out.decode(errors="ignore")}
+
+    def finger_gesture(self, body):
+        """POST /v1/finger: a gesture of the touch screen of its own (Finger), in the pixels that `input` takes."""
+        size = self.info()
+        return self.finger.gesture(body.get("events"), size["width"], size["height"])
 
     def key(self, body):
         if "keycode" in body:
@@ -2208,6 +2389,8 @@ def make_handler(phone, token, quiet=True, models=MODEL_FOLDERS, updater=None):
                     return self._send(200, {"ok": True})
                 if method == "POST" and path == "/v1/touch":
                     return self._send(200, dict(phone.touch(self._body()), ok=True))
+                if method == "POST" and path == "/v1/finger":
+                    return self._send(200, dict(phone.finger_gesture(self._body()), ok=True))
                 if method == "POST" and path == "/v1/app":
                     return self._send(200, dict(phone.app(self._body()), ok=True))
                 if method == "GET" and path == "/v1/bot":
@@ -2374,7 +2557,7 @@ def main(argv=None):
                           scrcpy=scrcpy)
     python = tuple(args.bot_python) if args.bot_python else None
     bot = Bot(args.bot_home, tuple(args.systemctl), tuple(args.systemctl), python) if args.systemctl else Bot(args.bot_home, python=python)
-    phone = Phone(adb, args.display, video, bot, audio=AudioRelay(adb, sound))
+    phone = Phone(adb, args.display, video, bot, audio=AudioRelay(adb, sound), finger=Finger(adb, sound))
     server = make_server(phone, token, args.host, args.port, quiet=not args.verbose)
     print("AIPlaysAll agent %s listening on port %d" % (VERSION, server.server_address[1]), flush=True)
     print(("The live picture comes from scrcpy's server %s (screenrecord when it fails)" % scrcpy[1]) if scrcpy else
