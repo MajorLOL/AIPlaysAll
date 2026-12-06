@@ -90,6 +90,7 @@
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryBoxes.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryBump.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryCoins.h"
+#include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryCollection.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryCollectionText.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryData.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDex.h"
@@ -5198,8 +5199,8 @@ int check_next_steps(Logger& logger){
     check(fishing_places == 15 && fishing_fine, "the places fished at, in the story's data");
     check(lap_places == 4 && laps_fine, "the laps and their steps, in the story's data");
     check(rod_ways == 2 && rod_ways_fine, "the ways to the fishing rods");
-    check(gifts == 3 && gifts_fine, "the Pokemon that are given, and their scenes");
-    check(patient_talks == 4 && patient_fine, "the talks with someone who walks around");
+    check(gifts == 4 && gifts_fine, "the Pokemon that are given, and their scenes");
+    check(patient_talks == 6 && patient_fine, "the talks with someone who walks around");
     check(woken == 1, "the SNORLAX that may be left asleep");
 
     //  The towns before the next steps: as many steps as in build 31 (a
@@ -5232,7 +5233,7 @@ int check_next_steps(Logger& logger){
             next_steps += std::string(script.segments[s].id).rfind("C20_", 0) == 0 ? 1 : 0;
         }
         check(found == std::size(towns) && same, "the towns of the collection have the steps they had in build 31");
-        check(next_steps == 114 && last_town + 1 + next_steps == script.segment_count, "the next steps come after the towns");
+        check(next_steps == 116 && last_town + 1 + next_steps == script.segment_count, "the next steps come after the towns");
     }
 
     logger.log(
@@ -5551,9 +5552,9 @@ int check_vitamins_and_coins(Logger& logger){
                 fourth != nullptr && story_once_segment(script, *fourth) &&
                 script.step(*fourth, 0).type == StepType::SKIP_IF_OWNED &&
                 std::string(script.step(*fourth, 0).text) == "hitmontop" && script.step(*fourth, 0).p1 == 1 &&
-                day_care_outs == 15 && outs_with_boxes_check == 1 && fourth_is_tyrogue_check,
+                day_care_outs == 16 && outs_with_boxes_check == 1 && fourth_is_tyrogue_check,
                 "the fourth TYROGUE (build 64): a once segment for HITMONTOP; its Day Care trip is the only one "
-                "of the fifteen that is left out when the boxes hold a TYROGUE"
+                "of the sixteen that is left out when the boxes hold a TYROGUE"
             );
         }
         if (vitamins != nullptr){
@@ -5893,8 +5894,8 @@ int check_leave_out(Logger& logger){
         }
     }
     check(
-        once == 105 && exp_leave_no &&
-        once_ids == "C20_19_DOJO, C20_20_SNORLAX, C20_21_KABUTO, C20_22_AERODACTYL, C20_24_PC_BOXES, C20_25_STONES, "
+        once == 107 && exp_leave_no &&
+        once_ids == "C20_19_DOJO, C20_20_SNORLAX, C20_21_KABUTO, C20_21_OMANYTE, C20_22_AERODACTYL, C20_24_PC_BOXES, C20_25_STONES, "
             "C20_26_TRADE_FARFETCHD, C20_27_TRADE_JYNX, C20_28_TRADE_MR_MIME, C20_29_TRADE_LICKITUNG, "
             "C20_30_MOON_STONE_MANSION, C20_32_MOON_STONE_MT_MOON_1F, "
             "C20_33_MOON_STONE_MT_MOON_B2F, C20_34_SUN_STONE_RUIN_VALLEY, C20_EXP_01_ELITE_FOUR, "
@@ -5916,7 +5917,7 @@ int check_leave_out(Logger& logger){
             "C20_66_DAYCARE_01_PICHU, C20_67_DAYCARE_02_CLEFFA, C20_68_DAYCARE_03_IGGLYBUFF, "
             "C20_69_DAYCARE_04_TOGEPI, C20_70_DAYCARE_05_SMOOCHUM, C20_71_DAYCARE_06_ELEKID, "
             "C20_72_DAYCARE_07_TYROGUE, C20_73_DAYCARE_08_TYROGUE, C20_74_DAYCARE_09_TYROGUE, "
-            "C20_75_DAYCARE_10_KABUTO, C20_76_DAYCARE_11_EEVEE, C20_77_DAYCARE_12_EEVEE, "
+            "C20_75_DAYCARE_10_KABUTO, C20_75_DAYCARE_10_OMANYTE, C20_76_DAYCARE_11_EEVEE, C20_77_DAYCARE_12_EEVEE, "
             "C20_78_DAYCARE_13_EEVEE, C20_79_DAYCARE_14_WYNAUT, C20_79B_VITAMINS, "
             "C20_79C_DAYCARE_15_TYROGUE, "
             "C20_75_LEVEL_20, C20_76_LEVEL_21, C20_77_LEVEL_22, C20_78_LEVEL_23, C20_79_LEVEL_24, "
@@ -5937,7 +5938,8 @@ int check_leave_out(Logger& logger){
         "Day Care's) for what comes out of them with a lot of experience to go, and PORYGON (the Game Corner's "
         "slot machines for 9999 coins) at the end; build 57 (experimental) adds the segment of the vitamins for "
         "a HITMONTOP between the Day Care's eggs and the levels; build 64 (experimental) adds a fourth "
-        "TYROGUE after it, for the HITMONTOP that is still missing when none is left in the boxes"
+        "TYROGUE after it, for the HITMONTOP that is still missing when none is left in the boxes; the option "
+        "\"Fossil at Mt. Moon\" adds OMANYTE's two (the HELIX FOSSIL, its second egg), next to KABUTO's"
     );
     check(
         sevii_saves == 16 && sevii_saves_wrong == 0 && porygon_nurse_saves == 1 && porygon_sevii == 8,
@@ -6196,6 +6198,7 @@ int check_leave_out(Logger& logger){
                 {"C20_73_DAYCARE_08_TYROGUE", "tyrogue", 2},
                 {"C20_74_DAYCARE_09_TYROGUE", "tyrogue", 3},
                 {"C20_75_DAYCARE_10_KABUTO", "kabuto", 2},
+                {"C20_75_DAYCARE_10_OMANYTE", "omanyte", 2},
                 {"C20_76_DAYCARE_11_EEVEE", "eevee", 2},
                 {"C20_77_DAYCARE_12_EEVEE", "eevee", 3},
                 {"C20_78_DAYCARE_13_EEVEE", "eevee", 4},
@@ -6264,7 +6267,7 @@ int check_leave_out(Logger& logger){
             }
             check(
                 day_cares_ok == std::size(day_cares),
-                "the fourteen eggs of the Day Care (build 54: five more): the parents out, to the woman, 24 rounds at most, the hatching, the baby into a box, the parents back, no save between"
+                "the fifteen eggs of the Day Care (build 54: five more; a second OMANYTE after the HELIX FOSSIL): the parents out, to the woman, 24 rounds at most, the hatching, the baby into a box, the parents back, no save between"
             );
         }
         left_open.clear();
@@ -6607,11 +6610,14 @@ int check_boxes(Logger& logger){
         if ((entries[k].available & (1 << 2)) == 0){
             continue;
         }
+        //  Charmander takes the DOME FOSSIL (the option "Fossil at Mt.
+        //  Moon", automatic): OMANYTE's line is not to get.
+        const bool other_fossil = story_fossil_excluded(entries[k].slug, (int)StoryFossil::DOME);
         Boxes::TableRow row;
         row.slug = entries[k].slug;
         row.name = entries[k].name;
-        row.needed = entries[k].copies[0];
-        row.how = entries[k].how[0];
+        row.needed = other_fossil ? 0 : entries[k].copies[0];
+        row.how = other_fossil ? story_fossil_excluded_text(entries[k].slug, (int)StoryFossil::DOME) : entries[k].how[0];
         table.push_back(row);
     }
     int by_level = 0;

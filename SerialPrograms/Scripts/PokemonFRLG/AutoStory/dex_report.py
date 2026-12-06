@@ -33,12 +33,12 @@ for _combo in d["combos"].values():
         if _entry is not None:
             _entry["direct"] = None
             _entry["direct_how"] = []
-#  The program takes the Dome Fossil at Mt. Moon (KABUTO): the Helix Fossil is
-#  taken by someone else and never comes back, and no other way gives OMANYTE
-#  (its egg needs an OMANYTE to breed; the other game of a trade is not part
-#  of this). The rows stay in the table, but there is nothing to get.
-_FOSSIL_TEXT = "Not in this save: the Helix Fossil is gone once the Dome Fossil is taken (one fossil per save)"
-NOT_IN_THIS_SAVE = {"OMANYTE": _FOSSIL_TEXT, "OMASTAR": _FOSSIL_TEXT}
+#  One fossil per save at Mt. Moon: the Helix Fossil (OMANYTE) or the Dome
+#  Fossil (KABUTO), the other is taken by someone else and never comes back.
+#  The table has the rows of both as if each were taken; the program leaves
+#  out the line of the one its option "Fossil at Mt. Moon" does not take
+#  (PokemonFRLG_AutoStoryCollection.cpp, fossil_excluded()).
+NOT_IN_THIS_SAVE = {}
 SHORT = {"FireRed": "FR", "LeafGreen": "LG", "BULBASAUR": "Bulb.", "CHARMANDER": "Char.", "SQUIRTLE": "Squi."}
 
 

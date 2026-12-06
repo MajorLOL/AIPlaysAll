@@ -96,6 +96,23 @@ def only(variants, steps):
     return {"only": {"variants": variants, "steps": steps}}
 
 
+#  The fossil of Mt. Moon (the option "Fossil at Mt. Moon", "Automatic"):
+#  Bulbasaur and Squirtle take the HELIX FOSSIL (OMANYTE), Charmander the
+#  DOME FOSSIL (KABUTO), so that runs with different starters fill the
+#  POKeDEX with both. The two fossils are the same types (ROCK/WATER) and
+#  neither joins the team, so the starter does not need one or the other.
+FOSSILS = ["DOME", "HELIX"]
+FOSSIL_FOR_STARTER = {"BULBASAUR": "HELIX", "SQUIRTLE": "HELIX", "CHARMANDER": "DOME"}
+
+
+def fossil_choice(dome, helix, blocked=None, label="Which fossil?"):
+    """The steps of each fossil (story.py: both are planned from the same
+    spot and must end on the same tile, facing the same way; the program
+    runs the ones of the fossil the option chooses: SKIP_UNLESS_FOSSIL).
+    blocked: tiles that stay blocked after either way (map -> [[x, y]])."""
+    return {"fossil": {"DOME": dome, "HELIX": helix, "blocked": blocked or {}}, "label": label}
+
+
 def grind(map_id, tiles, pc, level, label, every=6, slot=None, line=None, candies=False, raise_=False):
     """Train until a level. slot/line: a team member (party slot, its
     evolution line as slugs) trains in front instead of the lead. candies:
@@ -550,13 +567,35 @@ CHAPTER2 = [
             setst(vars={"VAR_MAP_SCENE_MT_MOON_B2F": 1}),
             pos("MAP_MT_MOON_B2F", 14, 11, "left"),
             #  The fossils block the way to the B1F ladder that leads to the
-            #  exit. MtMoon_B2F_EventScript_DomeFossil.
-            talk("MAP_MT_MOON_B2F", "LOCALID_DOME_FOSSIL", mode="yes", dirs=["up"], label="DomeFossil"),
-            cutscene(4000, 60000, "Miguel takes the Helix Fossil"),
-            setst(flags=["FLAG_HIDE_DOME_FOSSIL", "FLAG_HIDE_HELIX_FOSSIL", "FLAG_GOT_DOME_FOSSIL",
-                         "FLAG_GOT_FOSSIL_FROM_MT_MOON"],
-                  objects={"MAP_MT_MOON_B2F": {"LOCALID_MIGUEL": {"x": 14, "y": 8}}}),
-            heal(PC["CERULEAN"], "MtMoonToCeruleanPC"),
+            #  exit. Which one is the option "Fossil at Mt. Moon" (by default
+            #  the starter's: FOSSIL_FOR_STARTER); Miguel takes the other and
+            #  stays next to the player (copyobjectxytoperm). Both ways walk
+            #  on to the Pokemon Center of Cerulean City.
+            fossil_choice(
+                dome=[
+                    #  MtMoon_B2F_EventScript_DomeFossil: Miguel walks right
+                    #  and up to the Helix Fossil (MiguelToHelixFossil).
+                    talk("MAP_MT_MOON_B2F", "LOCALID_DOME_FOSSIL", mode="yes", dirs=["up"], label="DomeFossil"),
+                    cutscene(4000, 60000, "Miguel takes the Helix Fossil"),
+                    setst(flags=["FLAG_HIDE_DOME_FOSSIL", "FLAG_HIDE_HELIX_FOSSIL", "FLAG_GOT_DOME_FOSSIL",
+                                 "FLAG_GOT_FOSSIL_FROM_MT_MOON"],
+                          objects={"MAP_MT_MOON_B2F": {"LOCALID_MIGUEL": {"x": 14, "y": 8}}}),
+                    heal(PC["CERULEAN"], "MtMoonToCeruleanPC"),
+                ],
+                helix=[
+                    #  MtMoon_B2F_EventScript_HelixFossil: Miguel walks up to
+                    #  the Dome Fossil (MiguelToDomeFossil).
+                    talk("MAP_MT_MOON_B2F", "LOCALID_HELIX_FOSSIL", mode="yes", dirs=["up"], label="HelixFossil"),
+                    cutscene(4000, 60000, "Miguel takes the Dome Fossil"),
+                    setst(flags=["FLAG_HIDE_DOME_FOSSIL", "FLAG_HIDE_HELIX_FOSSIL", "FLAG_GOT_HELIX_FOSSIL",
+                                 "FLAG_GOT_FOSSIL_FROM_MT_MOON"],
+                          objects={"MAP_MT_MOON_B2F": {"LOCALID_MIGUEL": {"x": 13, "y": 8}}}),
+                    heal(PC["CERULEAN"], "MtMoonToCeruleanPC_Helix"),
+                ],
+                #  Miguel stays on one of these two tiles for good: later
+                #  walks through Mt. Moon B2F keep off both.
+                blocked={"MAP_MT_MOON_B2F": [[13, 8], [14, 8]]},
+            ),
             save(),
         ],
     },
@@ -2992,13 +3031,17 @@ def cave_rocks_lap(name):
     return steps + cave_ladder(name)
 
 
-def gift_segment(seg_id, title, species, fly_to, steps):
+def gift_segment(seg_id, title, species, fly_to, steps, fossil=None):
     """A Pokemon that is there once (a gift, one that stands on the map):
-    FLY, the steps, out, a save. Skipped when the table has the species."""
+    FLY, the steps, out, a save. Skipped when the table has the species.
+    fossil ("DOME", "HELIX"): skipped as well when the fossil taken at Mt.
+    Moon is the other one (the option "Fossil at Mt. Moon")."""
     body = [fly(fly_to, seg_id + "_Fly", force=True)] + steps + [{"outside": True, "label": seg_id + "_Out"}, save()]
+    u = {"species": species, "count": 1, "steps": body, "segment": True}
+    if fossil:
+        u["fossil"] = fossil
     return {"id": seg_id, "chapter": 20, "no_repel": True, "title": "POKeDEX collection: " + title,
-            "steps": [{"unless_owned": {"species": species, "count": 1, "steps": body, "segment": True},
-                       "label": "%s in the table?" % species.upper()}]}
+            "steps": [{"unless_owned": u, "label": "%s in the table?" % species.upper()}]}
 
 
 DOJO = "MAP_SAFFRON_CITY_DOJO"
@@ -3134,10 +3177,14 @@ CHAPTER20 += [
         {"battle": 60000, "label": "Snorlax", "legendary": True, "weaken": False, "later": True},
         setst(flags=["FLAG_HIDE_ROUTE_16_SNORLAX"]),
     ]),
-    #  The DOME FOSSIL of Mt. Moon (C2), brought to life in the Cinnabar Lab.
+    #  The fossil of Mt. Moon (C2), brought to life in the Cinnabar Lab: the
+    #  segment of the other one is skipped (the option "Fossil at Mt. Moon").
     gift_segment("C20_21_KABUTO", "KABUTO from the DOME FOSSIL (Cinnabar Lab)", "kabuto",
                  "HEAL_LOCATION_CINNABAR_ISLAND",
-                 revive("DOME FOSSIL", "kabuto", "Kabuto") + [setst(flags=["FLAG_REVIVED_DOME"])]),
+                 revive("DOME FOSSIL", "kabuto", "Kabuto") + [setst(flags=["FLAG_REVIVED_DOME"])], fossil="DOME"),
+    gift_segment("C20_21_OMANYTE", "OMANYTE from the HELIX FOSSIL (Cinnabar Lab)", "omanyte",
+                 "HEAL_LOCATION_CINNABAR_ISLAND",
+                 revive("HELIX FOSSIL", "omanyte", "Omanyte") + [setst(flags=["FLAG_REVIVED_HELIX"])], fossil="HELIX"),
     #  The OLD AMBER: from the man in the back room of the Pewter Museum
     #  (behind the tree to cut, PewterCity_Museum_1F_EventScript_OldAmberScientist),
     #  then the same doctor.
@@ -3813,8 +3860,10 @@ def lax_incense_way(label):
     return steps
 
 
-def daycare_segment(seg_id, name, baby, cycles, count, held=None, owned=None, boxes_have=0):
-    """held: the words of an item of the bag that the parent which is not the
+def daycare_segment(seg_id, name, baby, cycles, count, held=None, owned=None, boxes_have=0, fossil=None):
+    """fossil ("DOME", "HELIX"): the second one of that fossil's Pokemon,
+    skipped when Mt. Moon's fossil was the other one.
+    held: the words of an item of the bag that the parent which is not the
     DITTO holds in the Day Care (WYNAUT: the LAX INCENSE, fetched first).
     owned (build 64): (species, count) the table must have for the segment to
     be skipped, when it is not the baby's own (the 4th TYROGUE: a HITMONTOP).
@@ -3865,14 +3914,25 @@ def daycare_segment(seg_id, name, baby, cycles, count, held=None, owned=None, bo
         {"outside": True, "label": seg_id + "_Out"},
         save(),
     ]
+    u = {"species": owned_species, "count": owned_count, "steps": steps, "segment": True}
+    if fossil:
+        u["fossil"] = fossil
     return {"id": seg_id, "chapter": 20, "no_repel": True,
             "title": "POKeDEX collection: %s bred at the Four Island Day Care (a DITTO and a parent, the egg hatched on the line outside)" % name,
-            "steps": [{"unless_owned": {"species": owned_species, "count": owned_count, "steps": steps, "segment": True},
-                       "label": "%s in the table?" % owned_species.upper()}]}
+            "steps": [{"unless_owned": u, "label": "%s in the table?" % owned_species.upper()}]}
 
 
-CHAPTER20 += [daycare_segment("C20_%d_DAYCARE_%02d_%s" % (66 + k, k + 1, name), name, baby, cycles, count)
+#  The second KABUTO is bred only after the DOME FOSSIL; after the HELIX
+#  FOSSIL the second OMANYTE instead (its own segment, after KABUTO's, so the
+#  names of the segments after it stay as they were).
+FOSSIL_BABIES = {"KABUTO": "DOME"}
+CHAPTER20 += [daycare_segment("C20_%d_DAYCARE_%02d_%s" % (66 + k, k + 1, name), name, baby, cycles, count,
+                              fossil=FOSSIL_BABIES.get(name))
               for k, (name, baby, cycles, count) in enumerate(DAYCARE_BABIES)]
+_KABUTO_K = [name for name, _, _, _ in DAYCARE_BABIES].index("KABUTO")
+CHAPTER20.insert([seg["id"] for seg in CHAPTER20].index("C20_%d_DAYCARE_%02d_KABUTO" % (66 + _KABUTO_K, _KABUTO_K + 1)) + 1,
+                 daycare_segment("C20_%d_DAYCARE_%02d_OMANYTE" % (66 + _KABUTO_K, _KABUTO_K + 1),
+                                 "OMANYTE", "omanyte", 30, 2, fossil="HELIX"))
 #  Build 54 (experimental): WYNAUT (20 cycles), the egg of a WOBBUFFET and a
 #  DITTO with the LAX INCENSE of the Lost Cave.
 CHAPTER20 += [daycare_segment("C20_%d_DAYCARE_%02d_WYNAUT" % (66 + len(DAYCARE_BABIES), len(DAYCARE_BABIES) + 1),

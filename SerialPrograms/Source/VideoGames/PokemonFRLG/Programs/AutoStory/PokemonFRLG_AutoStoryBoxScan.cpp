@@ -1043,7 +1043,9 @@ std::vector<AutoStoryBoxes::TableRow> story_evolve_table(StoryRuntime& rt){
         row.name = entry.name;
         row.needed = needed;
         row.have = rt.collection->caught(entry.slug);
-        row.how = entry.how[game];
+        //  The line of the fossil Mt. Moon did not give: nothing to evolve.
+        row.how = story_fossil_excluded(entry.slug, rt.collection->fossil())
+            ? story_fossil_excluded_text(entry.slug, rt.collection->fossil()) : entry.how[game];
         table.push_back(row);
     }
     return table;
@@ -1535,6 +1537,11 @@ std::vector<std::string> daycare_family(const std::string& baby){
     if (baby == "kabuto"){
         return {"kabuto", "kabutops"};
     }
+    //  The second OMANYTE, after the HELIX FOSSIL (the option "Fossil at Mt.
+    //  Moon"), the same way.
+    if (baby == "omanyte"){
+        return {"omanyte", "omastar"};
+    }
     if (baby == "eevee"){
         return {"eevee", "vaporeon", "jolteon", "flareon"};
     }
@@ -1652,7 +1659,7 @@ bool story_daycare_out(StoryRuntime& rt, const std::string& label, const std::st
     if (!have_ditto && !pick_of({"ditto"}, ditto_pick, false)){
         return skip("no DITTO in the boxes (as they were read)");
     }
-    if (!have_parent && !pick_of(family, parent_pick, baby == "kabuto")){
+    if (!have_parent && !pick_of(family, parent_pick, baby == "kabuto" || baby == "omanyte")){
         std::string names;
         for (const std::string& name : family){
             names += (names.empty() ? "" : " or ") + upper(name);

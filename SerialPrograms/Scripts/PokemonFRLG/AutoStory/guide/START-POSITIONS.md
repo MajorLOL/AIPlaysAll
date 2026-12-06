@@ -15,7 +15,7 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 - [C0_03_RIVAL_BATTLE](#c0_03_rival_battle) — First rival battle
 - [C0_04_TO_VIRIDIAN_MART](#c0_04_to_viridian_mart) — Route 1 -> Viridian City -> Poke Mart (Oak's Parcel)
 - [C0_05_PARCEL_TO_OAK](#c0_05_parcel_to_oak) — Parcel to Oak -> Pokedex
-- [C1_01_VIRIDIAN_PC](#c1_01_viridian_pc) — To the Viridian City Pokemon Center
+- [C1_01_VIRIDIAN_PC](#c1_01_viridian_pc) — Mom heals the team, then to the Viridian City Pokemon Center
 - [C1_02_GRIND_ROUTE2](#c1_02_grind_route2) — Old man's catching tutorial, train on Route 2 (south)
 - [C1_03_VIRIDIAN_FOREST](#c1_03_viridian_forest) — Through Viridian Forest to Pewter City
 - [C1_04_GRIND_BROCK](#c1_04_grind_brock) — Train on Route 2 (north) for Brock
@@ -131,6 +131,7 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 - [C20_19_DOJO](#c20_19_dojo) — POKeDEX collection: HITMONLEE from the Fighting Dojo in Saffron City
 - [C20_20_SNORLAX](#c20_20_snorlax) — POKeDEX collection: SNORLAX on Route 16
 - [C20_21_KABUTO](#c20_21_kabuto) — POKeDEX collection: KABUTO from the DOME FOSSIL (Cinnabar Lab)
+- [C20_21_OMANYTE](#c20_21_omanyte) — POKeDEX collection: OMANYTE from the HELIX FOSSIL (Cinnabar Lab)
 - [C20_22_AERODACTYL](#c20_22_aerodactyl) — POKeDEX collection: AERODACTYL from the OLD AMBER (Pewter Museum, Cinnabar Lab)
 - [C20_23_THREE_ISLE_PORT](#c20_23_three_isle_port) — POKeDEX collection: Three Isle Port (behind the Dunsparce Tunnel)
 - [C20_24_PC_BOXES](#c20_24_pc_boxes) — POKeDEX collection: the PC's boxes are read (Viridian City)
@@ -206,6 +207,7 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 - [C20_73_DAYCARE_08_TYROGUE](#c20_73_daycare_08_tyrogue) — POKeDEX collection: TYROGUE bred at the Four Island Day Care (a DITTO and a parent, the egg hatched on the line outside)
 - [C20_74_DAYCARE_09_TYROGUE](#c20_74_daycare_09_tyrogue) — POKeDEX collection: TYROGUE bred at the Four Island Day Care (a DITTO and a parent, the egg hatched on the line outside)
 - [C20_75_DAYCARE_10_KABUTO](#c20_75_daycare_10_kabuto) — POKeDEX collection: KABUTO bred at the Four Island Day Care (a DITTO and a parent, the egg hatched on the line outside)
+- [C20_75_DAYCARE_10_OMANYTE](#c20_75_daycare_10_omanyte) — POKeDEX collection: OMANYTE bred at the Four Island Day Care (a DITTO and a parent, the egg hatched on the line outside)
 - [C20_76_DAYCARE_11_EEVEE](#c20_76_daycare_11_eevee) — POKeDEX collection: EEVEE bred at the Four Island Day Care (a DITTO and a parent, the egg hatched on the line outside)
 - [C20_77_DAYCARE_12_EEVEE](#c20_77_daycare_12_eevee) — POKeDEX collection: EEVEE bred at the Four Island Day Care (a DITTO and a parent, the egg hatched on the line outside)
 - [C20_78_DAYCARE_13_EEVEE](#c20_78_daycare_13_eevee) — POKeDEX collection: EEVEE bred at the Four Island Day Care (a DITTO and a parent, the egg hatched on the line outside)
@@ -297,11 +299,11 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 
 ## C1_01_VIRIDIAN_PC
 
-*To the Viridian City Pokemon Center*
+*Mom heals the team, then to the Viridian City Pokemon Center*
 
 | Start at step | Place | Tile (x, y) | Facing | Why | Next step |
 |---|---|---|---|---|---|
-| **1** | Pallet Town Professor Oaks Lab | (6, 4) | up | Start of the segment (the segment before saves here) | WALK: LabToViridianPC |
+| **1** | Pallet Town Professor Oaks Lab | (6, 4) | up | Start of the segment (the segment before saves here) | WALK: MomHeal |
 
 **Step 1:** Pallet Town Professor Oaks Lab (6, 4), facing up
 
@@ -382,10 +384,15 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 | Start at step | Place | Tile (x, y) | Facing | Why | Next step |
 |---|---|---|---|---|---|
 | **1** | Route 4 Pokemon Center 1F | (7, 4) | up | Start of the segment (the segment before saves here) | WALK: RareCandyMtMoon |
+| **20** | Cerulean City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | SKIP_UNLESS_FOSSIL: HELIX FOSSIL? |
 
 **Step 1:** Route 4 Pokemon Center 1F (7, 4), facing up
 
 ![C2_02_MT_MOON step 1](images/Route4_PokemonCenter_1F_7_4_up.png)
+
+**Step 20:** Cerulean City Pokemon Center 1F (7, 4), facing up
+
+![C2_02_MT_MOON step 20](images/CeruleanCity_PokemonCenter_1F_7_4_up.png)
 
 ## C2_03_GRIND_RIVAL
 
@@ -2318,6 +2325,18 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 **Step 1:** Route 16 (32, 13), facing left
 
 ![C20_21_KABUTO step 1](images/Route16_32_13_left.png)
+
+## C20_21_OMANYTE
+
+*POKeDEX collection: OMANYTE from the HELIX FOSSIL (Cinnabar Lab)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Cinnabar Island | (8, 10) | down | Start of the segment (the segment before saves here) | SKIP_IF_OWNED: OMANYTE in the table? |
+
+**Step 1:** Cinnabar Island (8, 10), facing down
+
+![C20_21_OMANYTE step 1](images/CinnabarIsland_8_10_down.png)
 
 ## C20_22_AERODACTYL
 
@@ -4297,6 +4316,18 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 **Step 1:** Vermilion City (15, 7), facing down
 
 ![C20_75_DAYCARE_10_KABUTO step 1](images/VermilionCity_15_7_down.png)
+
+## C20_75_DAYCARE_10_OMANYTE
+
+*POKeDEX collection: OMANYTE bred at the Four Island Day Care (a DITTO and a parent, the egg hatched on the line outside)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Vermilion City | (15, 7) | down | Start of the segment (the segment before saves here) | SKIP_IF_OWNED: OMANYTE in the table? |
+
+**Step 1:** Vermilion City (15, 7), facing down
+
+![C20_75_DAYCARE_10_OMANYTE step 1](images/VermilionCity_15_7_down.png)
 
 ## C20_76_DAYCARE_11_EEVEE
 
