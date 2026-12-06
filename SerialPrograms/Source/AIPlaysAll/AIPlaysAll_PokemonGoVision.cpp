@@ -38,6 +38,7 @@ namespace Vision{
 
 const double BTN_Y = 0.816;
 const double BTN_X[2] = {0.307, 0.690};
+const double BTN_MID = 0.50;
 const double TAP_FAST[2] = {0.50, 0.45};
 const double TAP_SHIELD[2] = {0.50, 0.70};
 const double TAP_NOT_NOW[2] = {0.50, 0.91};
@@ -435,6 +436,13 @@ std::pair<bool, bool> charge_ready(const cv::Mat& img){
         return {false, false};
     }
     return {label_text(img, BTN_X[0]), label_text(img, BTN_X[1])};
+}
+
+bool charge_one(const cv::Mat& img, std::pair<bool, bool> ready){
+    if (!valid(img)){
+        return false;
+    }
+    return !ready.first && !ready.second && label_text(img, BTN_MID);
 }
 
 bool get_ready(const cv::Mat& img){
@@ -1268,7 +1276,9 @@ Seen features(const cv::Mat& img){
     out.white = is_white_screen(img);
     out.versus = is_versus(img);
     //  (the buttons only count with the HUD on the picture: a charged attack's zoom has bright sparks too)
-    out.ready = out.hud ? charge_ready(img) : std::pair<bool, bool>(false, false);
+    const std::pair<bool, bool> two = out.hud ? charge_ready(img) : std::pair<bool, bool>(false, false);
+    out.one = out.hud && charge_one(img, two);
+    out.ready = out.one ? std::pair<bool, bool>(true, false) : two;
     out.ring = !out.count.isEmpty();
     out.shields = shield_icon_slots(img);
     out.result = result_button(img);
@@ -1339,7 +1349,7 @@ QJsonObject answers(const cv::Mat& img, const cv::Mat& ref_me, const cv::Mat& re
     const Seen f = features(img);
     QJsonObject features_json{
         {"white", f.white}, {"versus", f.versus}, {"hud", f.hud},
-        {"ready", pair_json(f.ready.first, f.ready.second)},
+        {"ready", pair_json(f.ready.first, f.ready.second)}, {"one", f.one},
         {"ring", f.ring}, {"count", f.count}, {"shields", shields_json(f.shields)}, {"hp", hp_json(f.hp)},
         {"result", f.result}, {"hex", f.hex}, {"done", f.done}, {"get_ready", f.get_ready},
         {"balls", f.balls ? QJsonValue(balls_json(*f.balls)) : QJsonValue(QJsonValue::Null)},

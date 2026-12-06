@@ -232,6 +232,16 @@ void Fight::see(const Features& feat){
         see_shields(feat.shields_me, feat.shields_foe);
         lit[0] = feat.lit[0];
         lit[1] = feat.lit[1];
+        if (feat.one && !one){
+            one = true;
+            log("fight: " + me_mon().label() + " has one charged attack - its button is in the middle");
+            if (!labels_ok){                        //  (its name was read as two halves, left and right: again)
+                need_labels = true;
+                label_tries = 0;
+            }
+        }else if ((feat.lit[0] || feat.lit[1]) && !feat.one && one){
+            one = false;                            //  (two buttons after all)
+        }
         calibrate();
         if (feat.has_balls && feat.balls[0] + feat.balls[1] == 3){      //  (all three are seen: none under a banner)
             see_balls(feat.balls[0]);
@@ -729,6 +739,35 @@ void Fight::buttons_swapped(int mon_pos){
 #endif
 void Fight::set_buttons(const QString& left, const QString& right){
     label_tries++;
+    if (one){
+        //  One button in the middle: its name is split at the middle of the screen, both halves are its name, and the Pokémon
+        //  has that move alone (any charged move of its species is looked for).
+        QStringList parts;
+        for (const QString& t : {left, right}){
+            if (!t.isEmpty()){
+                parts << t;
+            }
+        }
+        const QString text = parts.join(' ');
+        std::optional<QString> mid = find_mine(text);
+        if (!mid.has_value() || mid->isEmpty()){
+            mid = find_species_move(text);
+        }
+        if (mid.has_value() && !mid->isEmpty()){
+            Move move;
+            Battle::move_by_id(*mid, move);
+            me_mon().charged = {move};
+            button_slots[0] = *mid;
+            button_slots[1].reset();
+            labels_ok = true;
+            need_labels = false;
+            log("fight: the button in the middle is " + move.name);
+        }else if (label_tries >= LABEL_TRIES){
+            need_labels = false;
+            log("fight: the move under the button in the middle was not read ('" + text + "') - " + me_mon().charged.at(0).name + " is taken");
+        }
+        return;
+    }
     QStringList ids;
     for (const Move& m : me_mon().charged){
         ids << m.id;
@@ -799,6 +838,31 @@ std::optional<QString> Fight::find_mine(const QString& text) const{
             if (r > best){
                 best = r;
                 found = m.id;
+            }
+        }
+    }
+    if (best >= 0.8){
+        return found;
+    }
+    return {};
+}
+
+//  Which charged move of the species of our Pokémon is named in a text (as find_mine()).
+std::optional<QString> Fight::find_species_move(const QString& text) const{
+    const QStringList words = Battle::norm(text).split(' ', Qt::SkipEmptyParts);
+    double best = 0.0;
+    QString found;
+    for (const QString& id : Battle::species_charged(me_mon().species)){
+        Move m;
+        Battle::move_by_id(id, m);
+        const QString target = Battle::norm(m.name);
+        const int n = (int)target.split(' ', Qt::SkipEmptyParts).size();
+        const int last = std::max((int)words.size() - n + 1, 0);
+        for (int i = 0; i < last; i++){
+            const double r = Nav::similarity(words.mid(i, n).join(' '), target);
+            if (r > best){
+                best = r;
+                found = id;
             }
         }
     }
@@ -1346,6 +1410,7 @@ void Fight::enter(int mon, bool keep_hp){
     label_tries = 0;
     lit[0] = false;
     lit[1] = false;
+    one = false;
     m_pending_me.reset();
 }
 
@@ -1435,6 +1500,7 @@ Features features_of(const QJsonObject& f){
     const QJsonArray ready = f.value("ready").toArray();
     out.lit[0] = ready.at(0).toBool();
     out.lit[1] = ready.at(1).toBool();
+    out.one = f.value("one").toBool();
     const QJsonObject balls = f.value("balls").toObject();
     if (balls.contains("me")){
         const QJsonArray me = balls.value("me").toArray();
@@ -1511,6 +1577,10 @@ QJsonArray strings_json(const QStringList& list){
 
 QJsonArray snap(const Fight& f){
     const Mon& me = f.me_mon();
+    QJsonArray mine;
+    for (const Move& m : me.charged){
+        mine.append(m.id);
+    }
     QJsonArray dead;
     for (const int pos : f.dead){
         dead.append(pos);
@@ -1529,7 +1599,7 @@ QJsonArray snap(const Fight& f){
         f.foe.has_value() ? QJsonValue(charged) : QJsonValue(QJsonValue::Null),
         f.foe.has_value() ? QJsonValue(f.foe->hp) : QJsonValue(QJsonValue::Null),
         me.hp, dead, f.throws, f.clock, f.tile.first, f.tile.second, f.learned, (double)f.since_foe, f.energy(),
-        number_or_null(f.foe_energy()),
+        number_or_null(f.foe_energy()), f.one, mine,
     };
 }
 

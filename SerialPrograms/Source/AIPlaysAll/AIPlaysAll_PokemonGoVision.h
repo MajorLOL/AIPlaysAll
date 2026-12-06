@@ -42,6 +42,7 @@ namespace Vision{
 
 extern const double BTN_Y;                  //  the centre of the two charged attack buttons
 extern const double BTN_X[2];               //  ... left and right
+extern const double BTN_MID;                //  ... the only one, in the middle: a Pokémon with one charged attack (build 0.3.0.20)
 extern const double TAP_FAST[2];            //  a tap here is a fast attack (nothing is under it)
 extern const double TAP_SHIELD[2];          //  the shield on "Attack incoming! Use a Protect Shield?"
 extern const double TAP_NOT_NOW[2];         //  NOT NOW on the same question
@@ -78,6 +79,9 @@ bool hud_visible(const cv::Mat& img);
 
 //  (left, right): can the charged attack of a button be thrown (the name under it is bright white text)?
 std::pair<bool, bool> charge_ready(const cv::Mat& img);
+//  A single button in the middle (one charged attack) that is ready: white text under the middle while neither of the two
+//  buttons (`ready`: charge_ready() of the picture) is.
+bool charge_one(const cv::Mat& img, std::pair<bool, bool> ready = {false, false});
 
 //  The banner "Get Ready!" between the name boxes: an attack of ours was thrown.
 bool get_ready(const cv::Mat& img);
@@ -164,7 +168,8 @@ struct Seen{
     bool white = false;
     bool versus = false;
     bool hud = false;
-    std::pair<bool, bool> ready{false, false};
+    std::pair<bool, bool> ready{false, false};      //  (the single button in the middle counts as the left one ...)
+    bool one = false;                               //  (... and this says that it is there)
     bool ring = false;
     QString count;
     ShieldSlots shields;

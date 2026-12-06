@@ -69,7 +69,8 @@ def snap(f):
     return [f.me.pos, f.my_hp, f.foe_hp, f.my_shields, f.foe_shields, f.lit[0], f.lit[1], f.slots[0], f.slots[1],
             f.labels_ok, f.need_labels, f.label_tries, foe.species if foe else None, f.foe_cp,
             [m.id for m in foe.charged] if foe else None, foe.hp if foe else None, f.me.hp, sorted(f.dead), f.throws,
-            f.clock, f.tile[0], f.tile[1], f.learned, f.since_foe, f.energy, f.foe_energy()]
+            f.clock, f.tile[0], f.tile[1], f.learned, f.since_foe, f.energy, f.foe_energy(), f.one,
+            [m.id for m in f.me.charged]]
 
 
 def internals(f):
@@ -279,9 +280,37 @@ def one_fight(rnd, index, species_ranked, names_by_species, streams, feats_table
             fight.set_buttons(texts[0], texts[1])
             add("set_buttons", texts, None)
 
+    def burst_one():
+        """One charged attack: a single button in the middle, ready; its name read in two halves (a move of the
+        species that may not be the one the bot had in mind, or a misread), then a throw."""
+        for i in range(3):
+            feat = {"hud": True, "white": False, "versus": False, "ring": False, "count": "", "hex": False,
+                    "result": False, "ready": [True, False], "one": True, "shields": {"me": 2, "foe": 2},
+                    "hp": [fight.my_hp, fight.foe_hp], "get_ready": False, "balls": None}
+            key = json.dumps(feat, sort_keys=True)
+            if key not in feats_index:
+                feats_index[key] = len(feats_table)
+                feats_table.append(feat)
+            fight.see(feat)
+            add("see", [feats_index[key]], None)
+            if i == 0:
+                pool = be.load()["mons"][fight.me.species][6]
+                name = be.Move(rnd.choice(pool)).name if pool and rnd.random() < 0.8 else rnd.choice(["Xqz", ""])
+                if rnd.random() < 0.15:
+                    name = mutate(name, rnd)
+                half = name.split(" ")
+                texts = [" ".join(half[:1]), " ".join(half[1:])] if rnd.random() < 0.7 else [name, ""]
+                fight.set_buttons(texts[0], texts[1])
+                add("set_buttons", texts, None)
+        res = fight.throw()
+        add("throw", [], None if res is None else [res[0], res[1].id, res[2]])
+
     for _ in range(STEPS):
         r = rnd.random()
         q = rnd.random()
+        if 0.036 <= q < 0.042:
+            burst_one()
+            continue
         if q < 0.012:
             burst_rise()
             continue

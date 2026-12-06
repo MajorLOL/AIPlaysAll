@@ -6294,7 +6294,9 @@ def fight_battle(beat=None, stop=None, team=None, use_spots=None, stream=None):
                             "fighting on the HP bars (a recording of this fight would show why)")
                         save_async("g_battle_bars.png", shot)
                     if bars["on"] and st == "other" and (feat["hp"][0] is not None or feat["hp"][1] is not None):
-                        feat = dict(feat, hud=True, ready=BV.charge_ready(small))
+                        two = BV.charge_ready(small)
+                        one = BV.charge_one(small, two)
+                        feat = dict(feat, hud=True, ready=(True, False) if one else two, one=one)
                         st = "fight"
                 six = feat.get("balls")                      # the Poké Balls of the name boxes: who can still fight
                 if six and sum(six["me"]) == 3 and sum(six["foe"]) == 3:       # (all six: none under a banner)
@@ -6417,6 +6419,7 @@ def fight_battle(beat=None, stop=None, team=None, use_spots=None, stream=None):
                 ready = feat["ready"]                        # what this picture says about the two buttons
                 if eyes.video:                               # on the video a button is lit when two pictures in a
                     feat = dict(feat, ready=tuple(a and b for a, b in zip(ready, lit_prev)))   # row say so (one can
+                    feat["one"] = bool(feat.get("one")) and feat["ready"][0]
                 lit_prev = ready if st == "fight" else (False, False)   # be a flash or a banner over the label)
                 for b in (0, 1):
                     lit_t[b] = (lit_t[b] or t_seen) if st == "fight" and ready[b] else None
@@ -6458,7 +6461,8 @@ def fight_battle(beat=None, stop=None, team=None, use_spots=None, stream=None):
                         pic[:int(FIGHT_PICTURE_HIDE * pic.shape[0])] = 0
                         save_async(f"g_battle_fight_{fight_pics['n']}.png", pic)
                         log(f"battle: g_battle_fight_{fight_pics['n']}.png kept - charged attack buttons ready: "
-                            f"{'yes' if ready[0] else 'no'} / {'yes' if ready[1] else 'no'}")
+                            + (f"{'yes' if ready[0] else 'no'} (one button, in the middle)" if fight.one else
+                               f"{'yes' if ready[0] else 'no'} / {'yes' if ready[1] else 'no'}"))
                     ready_n = ready_n + 1 if mini is None and feat.get("get_ready") else 0
                     if ready_n >= (2 if eyes.video else 1):  # our charged attack starts, and it was not thrown from
                         ready_n = 0                          # here: a tap of the fast attacks on its button did it
@@ -6494,14 +6498,17 @@ def fight_battle(beat=None, stop=None, team=None, use_spots=None, stream=None):
                         if throw:
                             end_minigame()                   # (one that was given up: this throw takes its place)
                             button, move, why = throw
-                            xy = _frac_xy((BV.BTN_X[button], BV.BTN_Y))
+                            with flock:
+                                bx = BV.BTN_MID if fight.one else BV.BTN_X[button]
+                            xy = _frac_xy((bx, BV.BTN_Y))
                             t_tap = time.monotonic()
                             tapper.tap(*xy, 90)
                             thr.update(b=button, xy=xy, t=time.monotonic(), tries=0, dark=0)
                             thr["until"] = thr["t"] + CHARGE_HOLD
                             # (for the log: how old the first picture of the ready button was when the tap went
                             # out, and how long the tap itself took - together the time the throw came late)
-                            log(f"battle: throwing {move.name} on the {'left' if button == 0 else 'right'} button - "
+                            log(f"battle: throwing {move.name} on the "
+                                f"{'middle' if bx == BV.BTN_MID else 'left' if button == 0 else 'right'} button - "
                                 f"{why} (seen ready {max(t_tap - (lit_t[button] or t_tap), 0.0):.1f} s before, "
                                 f"the tap took {thr['t'] - t_tap:.1f} s)")
                             mini = Minigame(move, thr["t"], learned, button)   # its little game: swipe the icons
@@ -6546,7 +6553,9 @@ def fight_battle(beat=None, stop=None, team=None, use_spots=None, stream=None):
                                         "middle of the screen is tapped again (GAMEBOT_FIGHT_AIM=0 switches this off "
                                         "for good)")
                             arm.update(b=spot, t=now)
-                    tapper.aim(_frac_xy((BV.BTN_X[spot], BV.BTN_Y)) if spot is not None else None)
+                    with flock:
+                        one = fight.one
+                    tapper.aim(_frac_xy((BV.BTN_MID if one else BV.BTN_X[spot], BV.BTN_Y)) if spot is not None else None)
                     # A fight that is lost is given up: our last Pokémon against two or more, and it loses the duel
                     # it is in (the same answer several times in a row - one reading of an HP bar is not enough)
                     if out["gave_up"] and now - give["yes"] > 8.0:
