@@ -1623,6 +1623,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PhoneRules.h
     Source/AIPlaysAll/AIPlaysAll_PhoneView.cpp
     Source/AIPlaysAll/AIPlaysAll_PhoneView.h
+    Source/AIPlaysAll/AIPlaysAll_PiAgentUpdate.cpp
+    Source/AIPlaysAll/AIPlaysAll_PiAgentUpdate.h
     Source/AIPlaysAll/AIPlaysAll_PiFinder.cpp
     Source/AIPlaysAll/AIPlaysAll_PiFinder.h
     Source/AIPlaysAll/AIPlaysAll_PiCard.cpp

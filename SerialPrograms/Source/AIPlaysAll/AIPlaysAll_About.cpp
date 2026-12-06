@@ -23,6 +23,7 @@
 #include "AIPlaysAll_Update.h"
 #include "AIPlaysAll_UpdateDialog.h"
 #include "AIPlaysAll_Checkup.h"
+#include "AIPlaysAll_PiAgentUpdate.h"
 #include "AIPlaysAll_About.h"
 
 namespace PokemonAutomation{
@@ -238,6 +239,10 @@ std::unique_ptr<QDialog> make_about(QWidget* parent, const AboutInfo& info, Assi
                 }
             });
         });
+
+        //  The agent on the Raspberry Pi of the phone: its version, and a button
+        //  that brings it to the one of this build (only with a Pi in the setup).
+        add_pi_agent_update(dialog, layout, saved_pi_agent());
     }
 
     //  The self-test of the setup (AIPlaysAll_Checkup.h).

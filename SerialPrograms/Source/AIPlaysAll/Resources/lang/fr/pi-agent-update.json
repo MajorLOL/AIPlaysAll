@@ -1,0 +1,21 @@
+{
+ "@what": "AIPlaysAll : mettre à jour l'agent du Raspberry Pi depuis la page des mises à jour, dans cette langue.",
+ "<b>Raspberry Pi.</b> The phone plays through the agent on its Raspberry Pi, and each build of AIPlaysAll expects its own version of it. The button updates the Pi to the agent of this build, straight from GitHub; nothing has to be typed on the Pi.": "<b>Raspberry Pi.</b> Le téléphone joue via l'agent de son Raspberry Pi, et chaque build d'AIPlaysAll attend sa propre version de celui-ci. Le bouton met le Pi à jour vers l'agent de ce build, directement depuis GitHub ; rien n'est à taper sur le Pi.",
+ "Ask the Pi again": "Redemander au Pi",
+ "Asking the Raspberry Pi at %1 which agent it runs...": "Demande au Raspberry Pi à %1 quel agent il exécute...",
+ "No token of the Pi is saved, so it cannot be asked to update. Type the token in the setup of the phone.": "Aucun jeton du Pi n'est enregistré, il ne peut donc pas être invité à se mettre à jour. Saisissez le jeton dans la configuration du téléphone.",
+ "Asking the Pi to update its agent to %1...": "Demande au Pi de mettre son agent à jour vers %1...",
+ "The Raspberry Pi at %1 does not answer: %2. Is it on, and in the same network?": "Le Raspberry Pi à %1 ne répond pas : %2. Est-il allumé, et sur le même réseau ?",
+ "The Pi runs agent %1; this build expects %2. This agent is too old to update itself: set the Pi up again (Setup, Raspberry Pi, prepare a new SD card).": "Le Pi exécute l'agent %1 ; ce build attend %2. Cet agent est trop ancien pour se mettre à jour lui-même : configurez de nouveau le Pi (Setup, Raspberry Pi, préparer une nouvelle carte SD).",
+ "<b>The Pi is behind:</b> it runs agent %1, and this build expects %2. Without the newer agent some things are slower or missing.": "<b>Le Pi est en retard :</b> il exécute l'agent %1, et ce build attend %2. Sans l'agent plus récent, certaines choses sont plus lentes ou manquent.",
+ "Update the Pi to %1": "Mettre le Pi à jour vers %1",
+ "The Pi runs agent %1, newer than the %2 that this build expects. Update AIPlaysAll above.": "Le Pi exécute l'agent %1, plus récent que le %2 attendu par ce build. Mettez AIPlaysAll à jour ci-dessus.",
+ "The Pi runs agent %1, the version this build expects.": "Le Pi exécute l'agent %1, la version attendue par ce build.",
+ "The Pi could not start the update: %1": "Le Pi n'a pas pu démarrer la mise à jour : %1",
+ "Updating...": "Mise à jour...",
+ "The Pi is updating its agent to %1. This takes a few minutes; the phone is back after that.": "Le Pi met son agent à jour vers %1. Cela prend quelques minutes ; le téléphone revient ensuite.",
+ "Done: the Pi runs agent %1 now.": "Terminé : le Pi exécute maintenant l'agent %1.",
+ "The update on the Pi ended, but it still runs agent %1. The end of its log:": "La mise à jour sur le Pi est terminée, mais il exécute encore l'agent %1. La fin de son journal :",
+ "The Pi did not finish in %1 minutes. Turn it off and on again, then ask it again here.": "Le Pi n'a pas terminé en %1 minutes. Éteignez-le puis rallumez-le, puis redemandez ici.",
+ "The Pi is updating its agent to %1 (%2 s). This takes a few minutes; the phone is back after that.": "Le Pi met son agent à jour vers %1 (%2 s). Cela prend quelques minutes ; le téléphone revient ensuite."
+}

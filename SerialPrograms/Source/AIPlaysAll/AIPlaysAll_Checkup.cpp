@@ -79,10 +79,6 @@ const char* const SELF_TEST_OPTION = "--self-test";
 
 namespace{
 
-//  The newest agent of Mobile/agent (its VERSION). An older one works, but
-//  without what came after it.
-const char* const NEWEST_AGENT = "0.5.4";
-
 //  The files of Claude's panel (as Assistant_Service.cpp names them).
 const char* const ASSISTANT_KEYS_FILE = "AIPlaysAll-Assistant-Keys.json";
 const char* const ASSISTANT_SETTINGS_FILE = "AIPlaysAll-Assistant.json";
@@ -643,16 +639,7 @@ CheckResult check_claude(const CheckupInputs& inputs){
 
 //  "0.2.4" before "0.2.6".
 bool older_version(const QString& version, const QString& than){
-    const QStringList a = version.split('.');
-    const QStringList b = than.split('.');
-    for (qsizetype c = 0; c < std::max(a.size(), b.size()); c++){
-        const int x = c < a.size() ? a[c].toInt() : 0;
-        const int y = c < b.size() ? b[c].toInt() : 0;
-        if (x != y){
-            return x < y;
-        }
-    }
-    return false;
+    return older_agent(version, than);
 }
 
 CheckResult check_phone(const CheckupInputs& inputs){
