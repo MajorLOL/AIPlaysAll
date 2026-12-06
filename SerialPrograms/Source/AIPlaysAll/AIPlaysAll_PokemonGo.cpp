@@ -6,6 +6,7 @@
  */
 
 #include <chrono>
+#include <thread>
 #include <stdexcept>
 #include <QDir>
 #include <QFile>
@@ -35,6 +36,7 @@
 #include "AIPlaysAll_PhoneView.h"
 #include "AIPlaysAll_PokemonGo.h"
 #include "AIPlaysAll_PokemonGoBot.h"
+#include "AIPlaysAll_PokemonGoLayout.h"
 #include "AIPlaysAll_PokemonGoChapter.h"
 #include "AIPlaysAll_PokemonGoEvents.h"
 #include "AIPlaysAll_PokemonGoFlow.h"
@@ -784,6 +786,24 @@ private:
             env.log("Pokémon GO is closed on the phone (" + phone.package().toStdString() + "), because the program was stopped.");
         }catch (const std::exception& e){
             env.log(std::string("Pokémon GO could not be closed on the phone: ") + e.what(), COLOR_ORANGE);
+            return;
+        }
+        //  Dennis (6 Dec 2026): its card in the recent apps goes too.  The game that was just closed is the newest card, in the middle of
+        //  the overview: swiped up it is gone (the other apps stay).  The host's own sleep stops at once after Stop: a plain wait here.
+        try{
+            QString error;
+            if (!phone.agent().key("APP_SWITCH", &error)){
+                throw std::runtime_error(error.toStdString());
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+            phone.swipe(PokemonGo::Layout::REF_W / 2, (int)(0.45 * PokemonGo::Layout::REF_H), PokemonGo::Layout::REF_W / 2, (int)(0.05 * PokemonGo::Layout::REF_H), 250);
+            std::this_thread::sleep_for(std::chrono::milliseconds(800));
+            if (!phone.agent().key("HOME", &error)){
+                throw std::runtime_error(error.toStdString());
+            }
+            env.log("Pokémon GO is also taken out of the recent apps.");
+        }catch (const std::exception& e){
+            env.log(std::string("Pokémon GO could not be taken out of the recent apps: ") + e.what(), COLOR_ORANGE);
         }
     }
 
