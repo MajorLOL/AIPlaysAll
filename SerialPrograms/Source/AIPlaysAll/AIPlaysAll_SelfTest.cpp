@@ -7928,7 +7928,15 @@ int check_app_interface(const QString& out, Logger& logger){
 
     //  Start: the program runs on the page with the programs.
     logger.log("App interface test: the program.");
-    check(view->click("start"), "Start can be pressed");
+    //  (Settings, such as the game's "Game Settings" at the top of its list,
+    //  have no Start: the first entry that can be started.)
+    bool pressed = view->click("start");
+    for (int c = 0; c < 40 && !pressed && view->has_button("prog:" + QString::number(c)); c++){
+        view->click("prog:" + QString::number(c));
+        view->wait(0.2);
+        pressed = view->click("start");
+    }
+    check(pressed, "Start can be pressed");
     view->wait(1.8);
     check(view->page() == "programs" && view->hosting(), "Start opens the program on the page with the programs, the screen stays");
     check(has_content(save("program-runs-here", true)), "the page is drawn while the program is open");
