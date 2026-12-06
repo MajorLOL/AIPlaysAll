@@ -64,6 +64,8 @@ static const double ATTACK_EDGES = 1.5;
 static const double PRE_FIGHT_TAPS = 25.0;
 static const double FIGHT_PICTURE_EVERY = 15.0;     //  in the fight a picture is kept this often (g_battle_fight_1.png ... _6) ...
 static const double FIGHT_PICTURE_HIDE = 0.04;      //  ... with the top of it black: the status bar of the phone (clock, notifications)
+static const int FIGHT_PICTURES = 12;               //  ... numbered on through the battles of a run (build 0.3.0.25: the second battle wrote over the first)
+static const int QUESTION_PICTURES = 12;            //  every question that is answered is kept too: g_battle_question_1.png ... _12
 static const double FIGHT_WAIT_LOOK = 8.0;
 static const double SWEEP_SECONDS = 0.6;
 static const int FOE_CHECK_EVERY = 3;
@@ -1464,7 +1466,7 @@ Result Battle_Loop::run(){
                     looker.ask(shot);                   //  (names and labels are read next to this loop)
                     if (now - fight_pics.t >= FIGHT_PICTURE_EVERY){
                         fight_pics.t = now;
-                        fight_pics.n = fight_pics.n % 6 + 1;
+                        fight_pics.n = host.next_battle_picture("fight", FIGHT_PICTURES);
                         cv::Mat pic = shot.clone();
                         pic.rowRange(0, (int)(FIGHT_PICTURE_HIDE * pic.rows)).setTo(cv::Scalar::all(0));
                         host.save_picture(QString("g_battle_fight_%1.png").arg(fight_pics.n), pic);
@@ -1681,6 +1683,13 @@ Result Battle_Loop::run(){
                             ask.seen = now_();
                             ask.kind = res->kind;
                             log(QString("battle: answered %1 s after the question was seen").arg(fixed(ask.tapped - ask.since, 1)));
+                            {
+                                const int q = host.next_battle_picture("question", QUESTION_PICTURES);
+                                cv::Mat qpic = shot.clone();    //  (what the question looked like: build 0.3.0.25 took questions for others)
+                                qpic.rowRange(0, (int)(FIGHT_PICTURE_HIDE * qpic.rows)).setTo(cv::Scalar::all(0));
+                                host.save_picture(QString("g_battle_question_%1.png").arg(q), qpic);
+                                log(QString("battle: g_battle_question_%1.png kept - taken for the %2 question").arg(q).arg(res->kind));
+                            }
                             if (res->kind == "switch"){     //  (ours fainted: its charged attack does not come)
                                 end_minigame("another Pokémon comes in");
                             }else{                      //  (their attack: its banner will say which one it is)

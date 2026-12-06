@@ -5604,9 +5604,20 @@ THEIR_ATTACK = 12.0            # s after a question: name boxes without an HP ba
 OUR_ATTACK = 4.0               # ... and this long after our little game the banner of ours - not the plain fight
 ATTACK_EDGES = 1.5             # s of plain fight that are counted for the time a charged attack took (its edges)
 PRE_FIGHT_TAPS = 25.0          # fast attacks start at the VS screen already (taps before the fight are ignored)
-FIGHT_PICTURE_EVERY = 15.0     # in the fight a picture is kept this often: g_battle_fight_1.png ... _6 (build 0.3.0.12:
+FIGHT_PICTURE_EVERY = 15.0     # in the fight a picture is kept this often: g_battle_fight_1.png ... _12 (build 0.3.0.12:
 #                               a whole fight without a charged attack, and no picture to see why)
 FIGHT_PICTURE_HIDE = 0.04      # ... with the top of it black: the status bar of the phone (clock, notifications)
+FIGHT_PICTURES = 12            # ... numbered on through the battles of a run, 1 to 12 (build 0.3.0.25: the second
+#                               battle wrote over the pictures of the first one)
+QUESTION_PICTURES = 12         # every question that is answered is kept too: g_battle_question_1.png ... _12
+battle_pictures = {}           # the last number of each kind of picture (next_battle_picture())
+
+
+def next_battle_picture(kind, cycle):
+    """The number of the next picture of this kind (1 .. cycle, then 1 again), on through the battles."""
+    battle_pictures[kind] = battle_pictures.get(kind, 0) % cycle + 1
+    return battle_pictures[kind]
+
 FIGHT_WAIT_LOOK = 8.0          # unknown screen this long (before the fight / after it): read it
 
 
@@ -6791,7 +6802,7 @@ def fight_battle(beat=None, stop=None, team=None, use_spots=None, stream=None):
                     looker.ask(shot)                         # (names and labels are read next to this loop)
                     if now - fight_pics["t"] >= FIGHT_PICTURE_EVERY:
                         fight_pics["t"] = now
-                        fight_pics["n"] = fight_pics["n"] % 6 + 1
+                        fight_pics["n"] = next_battle_picture("fight", FIGHT_PICTURES)
                         pic = shot.copy()
                         pic[:int(FIGHT_PICTURE_HIDE * pic.shape[0])] = 0
                         save_async(f"g_battle_fight_{fight_pics['n']}.png", pic)
@@ -6936,6 +6947,11 @@ def fight_battle(beat=None, stop=None, team=None, use_spots=None, stream=None):
                             ask.update(done=True, xy=res["xy"], tapped=time.monotonic(), seen=time.monotonic(),
                                        kind=res["kind"])
                             log(f"battle: answered {ask['tapped'] - ask['since']:.1f} s after the question was seen")
+                            q = next_battle_picture("question", QUESTION_PICTURES)
+                            pic = shot.copy()                # (what the question looked like: build 0.3.0.25 took
+                            pic[:int(FIGHT_PICTURE_HIDE * pic.shape[0])] = 0     # questions for others)
+                            save_async(f"g_battle_question_{q}.png", pic)
+                            log(f"battle: g_battle_question_{q}.png kept - taken for the {res['kind']} question")
                             if res["kind"] == "switch":      # (ours fainted: its charged attack does not come)
                                 end_minigame("another Pokémon comes in")
                             else:                            # (their attack: its banner will say which one it is)

@@ -889,8 +889,8 @@ const Move* Fight::move_of(int button) const{
 
 //  Without labels: when only one button is lit it is the cheaper move.
 void Fight::calibrate(){
-    if (labels_ok || (int)lit[0] + (int)lit[1] != 1 || me_mon().charged.size() != 2){
-        return;
+    if (labels_ok || one || (int)lit[0] + (int)lit[1] != 1 || me_mon().charged.size() != 2){
+        return;                                     //  (one button in the middle: its name tells, not which side is lit)
     }
     const Move& a = me_mon().charged[0];
     const Move& b = me_mon().charged[1];
@@ -940,6 +940,9 @@ Thrown Fight::thrown(int button, const Move& move, const QString& why){
 std::optional<Thrown> Fight::throw_now(){
     if (!lit[0] && !lit[1]){
         return {};
+    }
+    if (one && need_labels){                        //  one button in the middle and its name not read yet: PvPoke's guess may be another move
+        return {};                                  //  (Night Slash thrown, Dig it was: its little game swiped for the wrong type, build 0.3.0.25)
     }
     std::vector<std::pair<int, Move>> lit_moves;
     for (int i = 0; i < 2; i++){

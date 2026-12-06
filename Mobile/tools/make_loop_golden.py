@@ -243,6 +243,7 @@ def record(spec):
         with open(G.MINIGAME_FILE, "w", encoding="utf-8") as handle:
             json.dump(spec["minigames"], handle)
         G.save_async = lambda name, img: rec.add("save", name)
+        G.battle_pictures.clear()                       # (the numbers of the pictures start again in each story)
         G.save_seen = lambda d: rec.add("save_seen", json.loads(json.dumps(d, sort_keys=True)))
         G.save_minigames = lambda d: rec.add("save_minigames", json.loads(json.dumps(d, sort_keys=True)))
         G.FastTapper = lambda xy, ms=G.FIGHT_TAP_MS: FakeTapper(rec, xy, ms)

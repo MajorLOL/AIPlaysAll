@@ -898,7 +898,10 @@ std::optional<std::vector<Mon>> team_from_party(const std::vector<std::pair<QStr
     std::vector<bool> taken(team.size(), false);
     int pos = 0;
     for (const std::pair<QString, int>& one : seen){
-        const QString sid = find_species(one.first);
+        QString sid = find_species(one.first);
+        if (sid.isEmpty()){
+            sid = find_species(one.first, PARTY_CUTOFF);    //  (a name of the party screen may be read with two letters wrong: 'GOREHVSS')
+        }
         if (sid.isEmpty()){
             return std::nullopt;
         }
