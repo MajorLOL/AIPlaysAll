@@ -64,6 +64,7 @@
 #include "AIPlaysAll_PokemonGoChapter.h"
 #include "AIPlaysAll_PokemonGoCatch.h"
 #include "AIPlaysAll_PokemonGoCollection.h"
+#include "AIPlaysAll_PokemonGoTeams.h"
 #include "AIPlaysAll_PokemonGoStep.h"
 #include "AIPlaysAll_PokemonGoBag.h"
 #include "AIPlaysAll_PokemonGoGifts.h"
@@ -1739,6 +1740,19 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
             }
         }
         check(differ == 0, collection_report.last());
+    }
+    //  Your Pokémon on the phone, ported to C++ (gamebot.py): the readers of a Pokémon's page and appraisal, the way to the storage, the scan of
+    //  the storage, the tags of the leagues, the tags of the team members and their moves, held to what the Python code did on the little stories
+    //  of tests/fixtures/teams_golden.json.qz.
+    {
+        QStringList teams_report;
+        const int differ = PokemonGo::Teams::run_teams_checks(agent_folder + "/../tests/fixtures/teams_golden.json.qz", teams_report);
+        for (const QString& line : teams_report){
+            if (line.startsWith("FAILED: ")){
+                check(false, line.mid(8));
+            }
+        }
+        check(differ == 0, teams_report.last());
     }
     //  The gifts of the friends, ported to C++ (issue #31): the rows of the friend list with the pink bow of a gift that waits and the grey arrow
     //  of one that is on its way, the readers of the gift screens, the memory of the day, a visit to one friend (open the gift, scroll the profile
