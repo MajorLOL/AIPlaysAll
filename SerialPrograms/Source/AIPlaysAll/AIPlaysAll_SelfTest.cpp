@@ -2675,6 +2675,28 @@ int check_periodic_runner(Logger& logger){
         runner.stop();
     }
 
+    //  "Run now" brings a runnable that waits for its turn forward. It looked
+    //  for "busy" the wrong way round, so it only did so while the runnable ran:
+    //  the serial port poller, which waits 30 s on Windows between two looks,
+    //  needs it when a device comes or goes.
+    {
+        PeriodicRunner runner;
+        CountingRunnable slow;
+        runner.add_runnable(slow, std::chrono::seconds(60));
+        for (int c = 0; c < 100 && slow.count == 0; c++){
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        const int first = slow.count;
+        runner.trigger_run_now(slow);
+        for (int c = 0; c < 100 && slow.count == first; c++){
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        check(first == 1 && slow.count == 2, "\"run now\" runs a runnable that waits for its turn at once, once");
+        runner.remove_runnable(slow);
+        runner.stop();
+    }
+
     //  A runner that is stopped at any moment ends: the thread looked at the stop without the lock, and a stop that came between that look and its
     //  wait (nothing scheduled) was lost (it waited for ever; a test of the interface did not end and was killed by the CI).
     {

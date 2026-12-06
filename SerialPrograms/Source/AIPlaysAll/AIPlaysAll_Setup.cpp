@@ -19114,6 +19114,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         checker.check(after_run.contains("once each with BOB, CARL in its place") && !after_run.contains("BOB already"),
             "lines with only another name are folded");
         checker.check(setup_log_level("[Global]: Serial port refresh took 250 ms. Further updates shorter than this will be suppressed.", 1) == 0 &&
+            setup_log_level("[Global]: Serial port refresh took 2,333 ms. Further updates shorter than this will be suppressed.", 1) == 0 &&
             setup_log_level("Current Stats: Runs: 3 - Errors: 1 - Wins: 2", 0) == 0 &&
             setup_log_level("Found 2 unsent error reports.", 0) == 0 &&
             setup_log_level("ConnectionException: GetCommState() failed. Error = 5", 0) == 2,
