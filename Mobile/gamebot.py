@@ -2526,6 +2526,14 @@ def bag_first():
         bag_state["full"] = False
 
 
+def bag_before_battles():
+    """Dennis, 6 December: the bag is looked at (and cleaned up when it is full) BEFORE the battles, so the rewards of the
+    battles fit in it.  It is the same look as the first one on the map, so that one is not done twice."""
+    if wanted("bag_first") and not bag_state.get("start"):
+        bag_state["start"] = time.time()
+        bag_first()
+
+
 def check_all_full():
     """Pokémon storage AND bag full (option 'close_when_full'): close Pokémon GO.
     The bot keeps running but waits; as soon as you open Pokémon GO again yourself
@@ -7009,6 +7017,7 @@ def auto_battle(pkg, beat, stop, no_more=None):
         if setting("battle", False) and pkg == battle_app() and battles_done_today():
             log("battle: the battles of today are done (the BATTLE button was grey) - spinning and catching")
         return 0
+    bag_before_battles()
     try:
         import battle_engine as BE
         team = BE.load_team()

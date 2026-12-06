@@ -412,7 +412,7 @@ Start::AutoBattle PhoneBot::auto_battle(const QString& package, const Daily::Bea
             m_team_names << mon.name;
         }
         return team;
-    });
+    }, Start::Runner(), [this]{ Map::bag_before_battles(*this, m_map); });
 }
 
 bool PhoneBot::teams_due(const QString&){

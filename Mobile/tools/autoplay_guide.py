@@ -159,7 +159,8 @@ POINTS = [
     },
     {
         "part": "first", "key": "bag", "title": "The bag first",
-        "when": "The first map of a run and of each app, when *Clean up a full bag* is on.",
+        "when": "Before the battles (on the battle app, so the rewards fit), otherwise the first map of a run and of each "
+                "app, when *Clean up a full bag* is on.",
         "does": "The main menu is opened to see whether the bag is full (the menu marks ITEMS as FULL). When "
                 "it is, the bag is cleaned up: of each potion, revive, ball and berry it keeps the number you "
                 "set under *What a clean-up keeps* and throws the rest away, never more. It goes on until 50 "
@@ -350,7 +351,7 @@ MORE = {
 NEXT = {
     "program-start": "Waiting for the start time, or straight to the battles / starting the app.",
     "daily-wait": "Starting the app (the first app that is not done today).",
-    "app-start": "The layout check, then the battles (only on the battle app) or the GO Pass, the bag and the gifts.",
+    "app-start": "The layout check, then the bag and the battles (only on the battle app) or the GO Pass, the bag and the gifts.",
     "layout": "The GO Pass, the bag and the gifts.",
     "parties": "The battles (only when chosen), then the GO Pass, the bag and the gifts.",
     "gbl": "Starting the app again for the normal play of this app.",

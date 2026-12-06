@@ -214,6 +214,7 @@ public:
     void save_minigames(const std::map<QString, Minigame::Learned>&) override{ fail("the start saved what was learned of a little game"); }
     void save_picture(const QString& name, const cv::Mat&) override{ fail("the start saved the picture " + name); }
     void beat() override{ out("beat", "a beat"); }
+    void bag_first(){ out("bag_first", "the bag before the battles"); }
     bool stop() override{ fail("the start asked whether the person stopped"); }
     bool threads() override{ return false; }
 
@@ -429,7 +430,7 @@ int run_start_checks(const QString& golden, QStringList& report){
                     const Runner runner = [&](Flow::Host&, const std::vector<Battle::Mon>& mons, int count){
                         return host.run(mons, count);
                     };
-                    const AutoBattle result = auto_battle(host, spec.value("package").toString(), settings_of(s), spec.value("done").toBool(), load, runner);
+                    const AutoBattle result = auto_battle(host, spec.value("package").toString(), settings_of(s), spec.value("done").toBool(), load, runner, [&]{ host.bag_first(); });
                     host.finish(QJsonArray{result.fought, optional_bool(result.resume)});
                 }else{
                     host.fail("a story of a kind that is not known: " + call);

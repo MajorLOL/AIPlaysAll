@@ -387,6 +387,13 @@ static void bag_first(Host& host, State& state){
     }
 }
 
+void bag_before_battles(Host& host, State& state){
+    if (host.wanted("bag_first") && !state.bag_start.has_value()){
+        state.bag_start = host.wall();
+        bag_first(host, state);
+    }
+}
+
 double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
     if (state.enc.caught && state.enc.t_throw != 0.0 && state.enc.t_result != 0.0){     //  how long did the catch take, start to finish?
         const double now = host.wall();

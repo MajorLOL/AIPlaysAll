@@ -513,6 +513,7 @@ def auto(spec, rec):
         rec.add("run", count, [m.label for m in team])
         return dict(spec["run"])
     G.battle_run = battle_run
+    G.bag_before_battles = lambda: rec.add("bag_first")
     fought = G.auto_battle(spec["package"], lambda: rec.add("beat"), lambda: False, lambda: False)
     return [fought, G.run_state.get("battle_resume")]
 

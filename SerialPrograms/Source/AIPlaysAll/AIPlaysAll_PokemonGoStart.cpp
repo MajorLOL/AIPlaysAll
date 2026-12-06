@@ -239,7 +239,7 @@ Choice choose(const Settings& settings, bool done_today){
 }
 
 AutoBattle auto_battle(Flow::Host& host, const QString& package, const Settings& settings, bool done_today,
-                       const TeamLoader& load_team, const Runner& run){
+                       const TeamLoader& load_team, const Runner& run, const std::function<void()>& before){
     AutoBattle out;
     const Choice choice = choose(settings, done_today);
     if (!choice.wanted || package != choice.app){
@@ -247,6 +247,9 @@ AutoBattle auto_battle(Flow::Host& host, const QString& package, const Settings&
             host.log("battle: the battles of today are done (the BATTLE button was grey) - spinning and catching");
         }
         return out;
+    }
+    if (before){
+        before();
     }
     std::vector<Battle::Mon> team;
     try{
