@@ -82,7 +82,22 @@ All options, as the program shows them, with their defaults:
 | Keep the teams up to date: once a week the leagues, tags, new Pokémon and teams of each game | off |
 | Close the game when the Pokémon storage and the bag are both full | on |
 | Clean up a full bag (throws away what is above the numbers below) | on |
-| **What a clean-up keeps:** how many of each potion, revive, ball and berry stay in the bag; the rest is thrown away. 0: none, 9999: all of them. (When the bot on the Raspberry Pi plays, it keeps what its own web interface says.) | - |
+| **What a clean-up keeps:** how many of each potion, revive, ball and berry stay in the bag; the rest is thrown away. 0: none, 9999: all of them. Each Pokémon GO app has its own numbers. **First app** (Play Store, com.nianticlabs.pokemongo, and any other app): (When the bot on the Raspberry Pi plays, it keeps what its own web interface says.) | - |
+| **Potion:** | 0 |
+| **Super Potion:** | 0 |
+| **Hyper Potion:** | 0 |
+| **Max Potion:** | 30 |
+| **Revive:** | 9999 |
+| **Max Revive:** | 30 |
+| **Poké Ball:** | 400 |
+| **Great Ball:** | 100 |
+| **Ultra Ball:** | 9999 |
+| **Razz Berry:** | 30 |
+| **Nanab Berry:** | 30 |
+| **Pinap Berry:** | 30 |
+| **Golden Razz Berry:** | 30 |
+| **Silver Pinap Berry:** | 30 |
+| **Second app** (Galaxy Store, com.nianticlabs.pokemongo.ares): what a clean-up keeps there. | - |
 | **Potion:** | 0 |
 | **Super Potion:** | 0 |
 | **Hyper Potion:** | 0 |

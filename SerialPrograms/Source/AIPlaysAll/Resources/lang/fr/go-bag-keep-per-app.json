@@ -1,0 +1,4 @@
+{
+    "<b>What a clean-up keeps:</b> how many of each potion, revive, ball and berry stay in the bag; the rest is thrown away. 0: none, 9999: all of them. Each Pokémon GO app has its own numbers. <b>First app</b> (Play Store, com.nianticlabs.pokemongo, and any other app):<br>(When the bot on the Raspberry Pi plays, it keeps what its own web interface says.)": "<b>Ce que le rangement garde :</b> combien de chaque potion, rappel, ball et baie restent dans le sac ; le reste est jeté. 0 : aucun, 9999 : tous. Chaque application Pokémon GO a ses propres nombres. <b>Première application</b> (Play Store, com.nianticlabs.pokemongo, et toute autre application) :<br>(Quand le bot sur le Raspberry Pi joue, il garde ce que dit sa propre interface web.)",
+    "<b>Second app</b> (Galaxy Store, com.nianticlabs.pokemongo.ares): what a clean-up keeps there.": "<b>Deuxième application</b> (Galaxy Store, com.nianticlabs.pokemongo.ares) : ce que le rangement y garde."
+}
