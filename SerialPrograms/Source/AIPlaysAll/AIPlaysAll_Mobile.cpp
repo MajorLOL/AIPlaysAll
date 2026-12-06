@@ -1094,7 +1094,7 @@ bool MobileAgent::ping_version(QString& version, QStringList& features, QString*
     return true;
 }
 
-const char* const NEWEST_AGENT = "0.5.5";
+const char* const NEWEST_AGENT = "0.5.6";
 
 bool older_agent(const QString& version, const QString& than){
     const QStringList a = version.split('.');
@@ -1122,6 +1122,13 @@ bool MobileAgent::touch(const std::vector<MobileTouch>& events, QString& out, QS
     }
     out = QJsonDocument::fromJson(reply.body).object().value("out").toString();
     return true;
+}
+
+bool MobileAgent::finger(const QJsonArray& events, QString* error) const{
+    QJsonObject body;
+    body["events"] = events;
+    Reply reply;
+    return request("POST", "/v1/finger", QJsonDocument(body).toJson(QJsonDocument::Compact), reply, error);
 }
 
 bool MobileAgent::app(const char* action, const QString& package, Reply& reply, QString* error) const{

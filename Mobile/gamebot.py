@@ -21,6 +21,7 @@ Usage:
 """
 import atexit
 import csv
+import datetime
 import difflib
 import io
 import json
@@ -930,40 +931,31 @@ def check_menu_full():
 
 
 # ----------------------------- daily incense ------------------------------
-# Option 'Use the daily incense': once a day per Pokémon GO app (each app is its own account)
-# the item bag is opened, the 'Daily Adventure Incense' is looked up (OCR on its name, scrolling
-# through the bag) and used. Nothing else in the bag is ever tapped.
-# NOTE: the daily-incense routine below is not called any more (option removed from the web interface): the game
-# does not accept injected touches (adb / scrcpy) on the incense card, only a real finger.
-INCENSE_FILE = os.path.expanduser("~/gamebot_incense.json")
+# The Daily Adventure Incense (6 December 2026, Dennis): once a day per Pokémon GO app (each app is its own account) the
+# item bag is opened, the 'Daily Adventure Incense' is looked up (OCR on its name, scrolling through the bag) and used.
+# Nothing else in the bag is ever tapped, never the ordinary Incense.  Its card takes no made-up touch (adb, scrcpy: 22
+# taps and 20 throws did nothing), so the incense on it is touched with a REAL finger: a touch screen of its own that the
+# agent of the Pi adds to the phone (S.finger, agent 0.5.6).  Without it the incense is left for that day.
 INCENSE_TRIES = 2              # visits to the bag per app per day when something went wrong
-INCENSE_RETRY = 15 * 60        # s between two visits
+INCENSE_RETRY = 30 * 60        # s between two visits
 BAG_SCROLLS = 45               # how many pages down the bag is searched (it is a long list)
-INCENSE_VERSION = 10            # visits recorded by an older version of this routine do not count
+incense_days = {}              # package -> {day, tries, done, last}: what was done today (the day of the phone's clock)
 
 
-def incense_state():
-    try:
-        with open(INCENSE_FILE) as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return {}
-
-
-def save_incense_state(st):
-    with open(INCENSE_FILE, "w") as f:
-        json.dump(st, f)
+def local_day(t):
+    """The day of a time (the computer's own clock and zone), as 2026-12-06."""
+    return datetime.date.fromtimestamp(t).isoformat()
 
 
 def incense_due():
     """Option on, and this app has not had its incense yet today (or a visit went wrong a while ago)."""
-    if not setting("daily_incense", False):
+    if not setting("daily_incense", True):
         return False
-    rec = incense_state().get(S.PACKAGE, {})
-    if rec.get("date") != time.strftime("%Y-%m-%d") or rec.get("v") != INCENSE_VERSION:
+    rec = incense_days.get(S.PACKAGE)
+    now = time.time()
+    if rec is None or rec["day"] != local_day(now):
         return True
-    return (not rec.get("done") and rec.get("tries", 0) < INCENSE_TRIES
-            and time.time() - rec.get("last", 0) > INCENSE_RETRY)
+    return not rec["done"] and rec["tries"] < INCENSE_TRIES and now - rec["last"] >= INCENSE_RETRY
 
 
 def _like(word, target, th=0.8):
@@ -982,14 +974,6 @@ def incense_tile(lines):
             if abs(ax - dx) < 450 and abs(ay - dy) < 130:
                 return (dx + ax) // 2, (dy + ay) // 2
     return None
-
-
-def incense_use_button(img, lines):
-    """A button that uses the incense on its card: the word USE / ACTIVATE in the lower half (OCR).
-    (The real card has no button: see incense_gesture().)"""
-    cands = [(wx, wy) for _, _, _, ws in lines for w, wx, wy in ws
-             if w in ("USE", "ACTIVATE", "START") and wy > 1100 and abs(wx - 884) < 400]
-    return max(cands, key=lambda c: c[1]) if cands else None
 
 
 def incense_card(lines):
@@ -1053,91 +1037,34 @@ def find_incense(img):
     return {"cx": cx, "cy": cy, "x": bx + x0, "y": by + y0, "w": bw, "h": bh, "button": None}
 
 
-def steady_incense(inc, dots, s=1.0):
-    """The incense sways by up to ~50 px between two pictures, and a screenshot is ~1 s old when the finger
-    lands. So the aim is the dot of the fresh picture pulled halfway to the median of the last pictures
-    (ignored when the incense is somewhere else, e.g. hopping)."""
-    if not inc or not inc.get("button"):
-        return inc
-    bx, by = inc["button"]
-    if len(dots) >= 3:
-        mx, my = float(np.median([d[0] for d in dots])), float(np.median([d[1] for d in dots]))
-        if abs(bx - mx) < 90 * s and abs(by - my) < 90 * s:
-            bx, by = int((bx + mx) / 2), int((by + my) / 2)
-    inc = dict(inc, button=(bx, by))
-    inc["cx"], inc["cy"] = int(bx + INC_BODY_FROM_DOT[0] * s), int(by + INC_BODY_FROM_DOT[1] * s)
-    return inc
+# What the real finger does on the card, one after the other until the card is gone (each aimed at a fresh screenshot:
+# the incense floats and sways).  Seen in a screen recording of a hand-made activation: the incense is THROWN UP with a
+# quick swipe that starts on it; a tap may do as well.
+INCENSE_FINGER = ["a throw up from the middle of the incense", "a tap on the middle of the incense",
+                  "a slow drag up from the middle of the incense", "a tap on its little button"]
 
 
-# The real card has no USE button and a TAP does nothing (22 tries with every press length from 20 ms to 2 s,
-# on the body and on the button, 4 ways of sending a touch: none worked). What works - seen in a screen
-# recording of a hand-made activation - is to THROW the incense UP with a quick swipe starting on it: the
-# card closes and the incense flies into the sky ("swipe on the Daily Adventure Incense to use it"). Like a
-# Poké Ball, a throw needs speed, so the gestures differ in speed, length and way of sending. The list is
-# FIXED (the number of a gesture never depends on one picture) and is gone through twice, because the
-# incense hops and sways and a gesture may start beside it; every gesture is aimed at a fresh screenshot.
-# After each one a picture is kept (debug/g_incense_a1.png ...) and one of where it was aimed
-# (debug/g_incense_t1.jpg ...).
-_THROWS = [
-    ("a throw up like a Poké Ball (finger down, 2 moves, up, ~1000 px)", "touch", "ball", 0),
-    ("a fast swipe up (600 px in 100 ms)", "swipe", "up_fast", 100),
-    ("a swipe up (800 px in 150 ms)", "swipe", "up_mid", 150),
-    ("a very fast swipe up (500 px in 60 ms)", "swipe", "up_vfast", 60),
-    ("grab the incense for a moment, then throw it up", "touch", "grab", 0),
-    ("a fast swipe up starting low on the incense", "swipe", "up_low", 120),
-    ("a long throw up like a Poké Ball (~1400 px)", "touch", "ball_far", 0),
-    ("a swipe up (700 px in 250 ms)", "swipe", "up_slow", 250),
-    ("a slow drag up (600 px in 500 ms)", "swipe", "up_drag", 500),
-    ("a fast swipe up, a bit to the right", "swipe", "up_right", 100),
-]
-INCENSE_GESTURES = _THROWS + _THROWS + [
-    ("a tap on its little button", "tap", "button", 120),
-    ("a tap on the middle of the incense", "tap", "middle", 120),
-]
-
-
-def incense_gesture(n, img, inc=None):
-    """Gesture number n (0, 1, ...) of INCENSE_GESTURES aimed at the incense inc (find_incense of img, or the
-    last one seen): (text, kind, args), kind 'tap' (x, y, ms), 'swipe' (x1, y1, x2, y2, ms) or 'touch' (a list
-    of (action, x, y) for _touch); None when there are no more gestures; kind 'skip' (args None) when this one
-    cannot be aimed (no yellow dot seen for the button)."""
-    if n >= len(INCENSE_GESTURES):
+def incense_finger(n, img, inc=None):
+    """Gesture number n of INCENSE_FINGER aimed at the incense inc (find_incense of img), as finger events on the canvas;
+    None when there are no more.  Not found: where it usually hangs."""
+    if n >= len(INCENSE_FINGER):
         return None
-    what, kind, key, ms = INCENSE_GESTURES[n]
     h, w = img.shape[:2]
     s = w / 1768.0
-    if inc is None:                                   # not found at all: where it usually hangs
+    if inc is None:
         inc = {"cx": int(0.5 * w), "cy": int(0.57 * h), "button": None}
     cx, cy, btn = inc["cx"], inc["cy"], inc.get("button")
     up = lambda d: max(100, cy - int(d * s))          # the end of a throw, never off the top of the screen
-    if key == "button":
-        if not btn:
-            return what, "skip", None
-        return what, "tap", (int(btn[0] + INC_BUTTON_FROM_DOT[0] * s), int(btn[1] + INC_BUTTON_FROM_DOT[1] * s), ms)
-    if key == "middle":
-        return what, "tap", (cx, cy, ms)
-    if key == "ball":
-        return what, "touch", [("DOWN", cx, cy), ("MOVE", cx, (cy + up(1000)) // 2), ("UP", cx, up(1000))]
-    if key == "ball_far":
-        return what, "touch", [("DOWN", cx, cy), ("MOVE", cx, (cy + up(1400)) // 2), ("UP", cx, up(1400))]
-    if key == "grab":
-        return what, "touch", [("DOWN", cx, cy), ("SLEEP", 0.4, 0), ("MOVE", cx, cy - int(300 * s)),
-                               ("MOVE", cx, cy - int(600 * s)), ("UP", cx, up(900))]
-    if key == "up_fast":
-        return what, "swipe", (cx, cy, cx, up(600), ms)
-    if key == "up_mid":
-        return what, "swipe", (cx, cy + int(30 * s), cx, up(770), ms)
-    if key == "up_vfast":
-        return what, "swipe", (cx, cy, cx, up(500), ms)
-    if key == "up_low":
-        return what, "swipe", (cx, cy + int(90 * s), cx, up(610), ms)
-    if key == "up_slow":
-        return what, "swipe", (cx, cy, cx, up(700), ms)
-    if key == "up_drag":
-        return what, "swipe", (cx, cy, cx, up(600), ms)
-    if key == "up_right":
-        return what, "swipe", (cx, cy, min(w - 60, cx + int(200 * s)), up(600), ms)
-    return what, "tap", (cx, cy, ms)
+    if n == 0:
+        events = [["DOWN", cx, cy], ["WAIT", 60], ["MOVE", cx, up(900), 120], ["UP", cx, up(900)]]
+    elif n == 1:
+        events = [["DOWN", cx, cy], ["WAIT", 120], ["UP", cx, cy]]
+    elif n == 2:
+        events = [["DOWN", cx, cy], ["WAIT", 200], ["MOVE", cx, up(600), 450], ["UP", cx, up(600)]]
+    else:
+        bx, by = (int(btn[0] + INC_BUTTON_FROM_DOT[0] * s), int(btn[1] + INC_BUTTON_FROM_DOT[1] * s)) if btn else (cx, cy)
+        events = [["DOWN", bx, by], ["WAIT", 120], ["UP", bx, by]]
+    return INCENSE_FINGER[n], events
 
 
 def _bag_to_map():
@@ -2498,125 +2425,75 @@ def _incense_visit():
         log("daily incense: the tap did not open the incense (see debug/g_incense_card.png)")
         _bag_to_map()
         return "failed"
-    btn = incense_use_button(img, lines)
-    if btn:                                            # a USE / ACTIVATE button (not on the usual card)
-        log(f"daily incense: tapping {btn} (USE)")
-        S.tap(*btn)
-        time.sleep(3)
-        img = S.screenshot()
-        if S.on_map(img) or not incense_card(bag_ocr(img, 100)):
-            _bag_to_map()
-            return "activated"
-    n, shot_n, last, dots = 0, 0, None, []
-    for _ in range(2):                                 # a first look at how it sways
-        b = find_button(S.screenshot())
-        if b:
-            dots.append(b)
-    while True:
-        fresh = S.screenshot()                         # aimed at what the incense looks like RIGHT NOW
+    for n in range(len(INCENSE_FINGER)):
+        fresh = S.screenshot()                         # aimed at where the incense is RIGHT NOW
         inc = find_incense(fresh)
-        if inc and not inc.get("button") and last and last.get("button"):
-            inc = dict(inc, button=last["button"])     # (the dot hidden for a moment: use the last one seen)
-        if inc is None and last:
-            inc = last
-        if inc and inc.get("button"):
-            dots = (dots + [inc["button"]])[-7:]
-            inc = steady_incense(inc, dots, fresh.shape[1] / 1768.0)
-        if inc:
-            last = inc
-        g = incense_gesture(n, fresh, inc)
-        if g is None:
-            log("daily incense: still on the incense card after every gesture (pictures: debug/g_incense_a1.png ...)")
-            break
-        what, kind, args = g
-        n += 1
-        if kind == "skip":
-            log(f"daily incense: gesture {n} skipped: {what} (the yellow dot of the button is not visible)")
-            continue
-        shot_n += 1
-        log(f"daily incense: attempt {shot_n}: {what} {args}"
-            + ("" if inc else " (incense not found in the picture: usual place)"))
-        marked = fresh.copy()
-        x1, y1 = (args[0][1], args[0][2]) if kind == "touch" else (args[0], args[1])
-        cv2.circle(marked, (x1, y1), 30, (0, 0, 255), 6)
-        if kind == "swipe":
-            cv2.arrowedLine(marked, (args[0], args[1]), (args[2], args[3]), (0, 0, 255), 6)
-        elif kind == "touch":
-            cv2.arrowedLine(marked, (x1, y1), (args[-1][1], args[-1][2]), (0, 0, 255), 6)
-        save_async(f"g_incense_t{shot_n}.jpg", marked)
-        if kind == "tap":
-            S.tap(*args)
-        elif kind == "swipe":
-            S.swipe(*args)
-        else:
-            try:
-                out = S.adb("shell", _touch(args))
-            except Exception as e:  # noqa: BLE001
-                out = str(e)
-            if "rror" in out or "nknown" in out or "Usage" in out:     # never leave the finger 'down'
-                log(f"daily incense: touch events failed ({out.strip()[:80]})")
-                try:
-                    S.adb("shell", *S.INPUT, "motionevent", "UP", *map(str, S.to_real(args[-1][1], args[-1][2])))
-                except Exception:  # noqa: BLE001
-                    pass
+        what, events = incense_finger(n, fresh, inc)
+        log(f"daily incense: real finger {n + 1}: {what} at ({events[0][1]}, {events[0][2]})"
+            + ("" if inc else " (the incense is not seen in the picture: its usual place)"))
+        why = S.finger(events)
+        if why:
+            log(f"daily incense: the Pi has no real finger ({why}) - update the Pi (agent 0.5.6)")
+            _bag_to_map()
+            return "nofinger"
         time.sleep(2.5)
         img = S.screenshot()
-        lines = None
-        if not S.on_map(img):
-            lines = bag_ocr(img, 100)
-            if incense_card(lines):
-                time.sleep(2.0)                        # lighting it may take a moment before the card closes
-                img, lines = S.screenshot(), None
-        save_async(f"g_incense_a{shot_n}.png", img)
+        save_async(f"g_incense_a{n + 1}.png", img)
         if S.on_map(img):
             log("daily incense: ACTIVATED (the card closed, the map is back)")
             return "activated"
-        if lines is None:
-            lines = bag_ocr(img, 100)
+        lines = bag_ocr(img, 100)
         kind = _screen_kind(img, lines)
         if kind in ("exit", "discard"):
             _leave_question(kind, lines)
             break
         if kind == "bag":                              # the gesture only went back to the bag
-            log(f"daily incense: that went back to the bag, not used (see debug/g_incense_a{shot_n}.png)")
+            log(f"daily incense: that went back to the bag, not used (see debug/g_incense_a{n + 1}.png)")
             break
         if not incense_card(lines):
             log(f"daily incense: the card is gone (the screen reads: {_reads(lines, 80)}) - "
-                f"see debug/g_incense_a{shot_n}.png")
+                f"see debug/g_incense_a{n + 1}.png")
             _bag_to_map()                              # (a reward notice may need a moment: step() clears those)
             return "activated"
+    else:
+        log("daily incense: still on the incense card after every touch of the real finger "
+            "(pictures: debug/g_incense_a1.png ...)")
     _bag_to_map()
     return "failed"
 
 
 def use_daily_incense():
-    """Called from the map when incense_due(). Keeps the day's state per app in INCENSE_FILE."""
-    today = time.strftime("%Y-%m-%d")
-    st = incense_state()
-    rec = st.get(S.PACKAGE, {})
-    if rec.get("date") != today or rec.get("v") != INCENSE_VERSION:
-        rec = {"date": today, "v": INCENSE_VERSION, "tries": 0, "done": False, "last": 0}
-    rec.update(tries=rec.get("tries", 0) + 1, last=time.time())
-    st[S.PACKAGE] = rec
-    save_incense_state(st)
+    """Called from the map when incense_due(): one visit to the bag for the incense of this app today.
+    Returns 'activated', 'absent', 'nofinger' or 'failed'."""
+    now = time.time()
+    day = local_day(now)
+    rec = incense_days.get(S.PACKAGE)
+    if rec is None or rec["day"] != day:
+        rec = {"day": day, "tries": 0, "done": False, "last": 0.0}
+        incense_days[S.PACKAGE] = rec
+    rec["tries"] += 1
+    rec["last"] = now
     log(f"daily incense: opening the item bag ({S.PACKAGE.split('.')[-1]}, visit {rec['tries']} of {INCENSE_TRIES})")
     try:
         result = _incense_visit()
     except Exception as e:  # noqa: BLE001
         log(f"daily incense: error {e}")
+        _bag_to_map()
         result = "failed"
     if result == "activated":
         rec["done"] = True
-        log("daily incense: ACTIVATED - it burns for 30 minutes (15 in older versions of the game)")
+        log("daily incense: ACTIVATED - it draws Pokémon to you for 15 minutes; catching goes on")
     elif result == "absent":
         rec["done"] = True
-        log("daily incense: not in the item bag (already used today, or not unlocked yet) - not looking again today")
+        log("daily incense: not in the item bag (used today already, or not there) - not looking again today")
+    elif result == "nofinger":
+        rec["done"] = True
     elif rec["tries"] >= INCENSE_TRIES:
         rec["done"] = True
-        log("daily incense: did not work - giving up for today (the pictures are in ~/debug, g_incense_*.png)")
+        log("daily incense: did not work - giving up for today (the pictures are g_incense_*.png)")
     else:
         log(f"daily incense: did not work - trying again in {INCENSE_RETRY // 60} min")
-    save_incense_state(st)
+    return result
 
 
 def close_game_completely():
@@ -4799,6 +4676,14 @@ def step(brain):
             res = incubate_eggs()
         except Exception as e:  # noqa: BLE001
             log(f"eggs: error {e}")
+            res = "failed"
+        if res != "failed":
+            return 1.0
+    if name == "mapScreen" and incense_due():
+        try:
+            res = use_daily_incense()
+        except Exception as e:  # noqa: BLE001
+            log(f"daily incense: error {e}")
             res = "failed"
         if res != "failed":
             return 1.0
