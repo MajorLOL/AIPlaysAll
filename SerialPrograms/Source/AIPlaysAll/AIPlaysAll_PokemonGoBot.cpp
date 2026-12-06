@@ -382,6 +382,7 @@ void PhoneBot::reset_for_game(){
     m_map.bag_start.reset();                            //  (and before it, the bag: is there room?)
     m_map.rotation.steps = 0;
     m_map.cooldown.clear();
+    m_map.misses.clear();
     m_spin_at.reset();                                  //  (the pauses of the last game are over)
     m_catch_at.reset();
     m_daily.done = false;

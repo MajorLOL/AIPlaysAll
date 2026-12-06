@@ -65,6 +65,7 @@ def snapshot(world):
     state = {name: jsonable(getattr(G, name)) for name in STATE}
     state["perf"] = {k: jsonable(G.perf.get(k)) for k in ("shot", "t_step", "total")}
     state["cooldown"] = jsonable([list(c) for c in G.cooldown])
+    state["misses"] = jsonable([list(m) for m in G.misses])
     img = G.handoff["img"]
     state["handoff"] = {"img": None if img is None else world.index_of(img), "t": jsonable(G.handoff["t"])}
     state["catch"] = bool(G.CATCH)
@@ -79,6 +80,7 @@ def restore(init, world=None):
         target.clear()
         target.update(copy.deepcopy(_defaults[name]))
     G.cooldown[:] = _cooldown
+    G.misses.clear()
     G.handoff.update(img=None, t=0.0)
     G.CATCH = _catch
     G.layout["state"] = "confirmed"
@@ -93,6 +95,8 @@ def apply(name, value, world=None):
         getattr(G, name).update(copy.deepcopy(value))
     elif name == "cooldown":
         G.cooldown[:] = [tuple(c) for c in value]
+    elif name == "misses":
+        G.misses[:] = [tuple(m) for m in value]
     elif name == "handoff":
         G.handoff.update(img=None if value["img"] is None else world.picture(value["img"]), t=value["t"])
     elif name == "catch":
@@ -585,6 +589,12 @@ def stories():
     add("pokemon_tap_with_encounter_near_is_kept", [step()], [enc], init={"last_tap": dict(tap_pokemon, near=True)}, encounters=[{"wait": 1.0}])
     add("stop_tap_is_forgotten", [step()], [mp], init={"last_tap": {"kind": "stop", "xy": [500, 600], "alt": None, "near": True}}, maps=[{"wait": 1.0}])
     add("pokemon_tap_cooldown_grows", [step()], [other("menusScreen")], init={"last_tap": tap_pokemon, "cooldown": [[1, 2, 3.0]]})
+    add("pokemon_tap_nothing_there_the_second_time_skips_longer", [step()], [other("menusScreen")],
+        init={"last_tap": tap_pokemon, "misses": [[tap_pokemon["xy"][0] + 40, tap_pokemon["xy"][1] - 30, START - 600.0]]})
+    add("pokemon_tap_an_old_miss_is_forgotten", [step()], [other("menusScreen")],
+        init={"last_tap": tap_pokemon, "misses": [[tap_pokemon["xy"][0], tap_pokemon["xy"][1], START - 3700.0]]})
+    add("pokemon_tap_a_miss_elsewhere_does_not_count", [step()], [other("menusScreen")],
+        init={"last_tap": tap_pokemon, "misses": [[tap_pokemon["xy"][0] + 400, tap_pokemon["xy"][1], START - 60.0]]})
 
     # ---- Team Rocket
     rocket_frame = lambda screen="rocketScreen", **kw: other(screen, **kw)

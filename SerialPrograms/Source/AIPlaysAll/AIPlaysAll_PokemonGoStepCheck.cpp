@@ -190,6 +190,11 @@ QJsonObject state_json(Replay& host, const Map::State& map, const State& st){
         cooldown.append(QJsonArray{c.x, c.y, num(c.until)});
     }
     out.insert("cooldown", cooldown);
+    QJsonArray misses;
+    for (const Map::Cool& m : map.misses){
+        misses.append(QJsonArray{m.x, m.y, num(m.until)});
+    }
+    out.insert("misses", misses);
     out.insert("enc", QJsonObject{
         {"ball_set", map.enc.ball_set}, {"berry", map.enc.berry}, {"caught", map.enc.caught}, {"start", num(map.enc.start)},
         {"t_result", num(map.enc.t_result)}, {"t_tap", num(map.enc.t_tap)}, {"t_throw", num(map.enc.t_throw)}, {"throws", map.enc.throws},
@@ -352,6 +357,12 @@ void apply_init(Replay& host, Map::State& map, State& st, const QJsonObject& ini
             for (const QJsonValue& c : value.toArray()){
                 const QJsonArray a = c.toArray();
                 map.cooldown.push_back(Map::Cool{a.at(0).toInt(), a.at(1).toInt(), a.at(2).toDouble()});
+            }
+        }else if (key == "misses"){
+            map.misses.clear();
+            for (const QJsonValue& m : value.toArray()){
+                const QJsonArray a = m.toArray();
+                map.misses.push_back(Map::Cool{a.at(0).toInt(), a.at(1).toInt(), a.at(2).toDouble()});
             }
         }else if (key == "handoff"){
             const int img = o.value("img").isNull() ? -1 : o.value("img").toInt();

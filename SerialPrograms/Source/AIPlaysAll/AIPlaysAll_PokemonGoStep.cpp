@@ -5,6 +5,8 @@
  *
  */
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <stdexcept>
 #include "AIPlaysAll_PokemonGoStart.h"
@@ -258,8 +260,16 @@ double step(Host& host, Map::State& map, State& state){
     }
     if (tapped_pokemon && name != "encounterScreen"){
         const Point xy = *last.xy;
-        map.cooldown.push_back(Map::Cool{xy.x, xy.y, host.wall() + COOLDOWN});
-        host.log(QString("no encounter after tapping (%1, %2) [%3] - skipping for %4 min").arg(xy.x).arg(xy.y).arg(shown(name)).arg((int)(COOLDOWN / 60)));
+        const double now = host.wall();
+        std::erase_if(map.misses, [&](const Map::Cool& m){ return now - m.until >= MISS_MEMORY; });
+        const bool again = std::any_of(map.misses.begin(), map.misses.end(), [&](const Map::Cool& m){
+            return std::abs(xy.x - m.x) < 150 && std::abs(xy.y - m.y) < 150;
+        });
+        map.misses.push_back(Map::Cool{xy.x, xy.y, now});
+        const double wait = again ? MISS_COOLDOWN : COOLDOWN;
+        map.cooldown.push_back(Map::Cool{xy.x, xy.y, now + wait});
+        host.log(QString("no encounter after tapping (%1, %2) [%3] - skipping for %4 min").arg(xy.x).arg(xy.y).arg(shown(name)).arg((int)(wait / 60))
+            + (again ? " (nothing opened there before either)" : ""));
         if (last.near && host.setting("buddy", false)){     //  probably your buddy, not a wild Pokémon
             map.near_until = host.wall() + NEAR_BLOCK;
             host.log(QString("that was next to the trainer - leaving Pokémon there alone for %1 min").arg((int)(NEAR_BLOCK / 60)));
