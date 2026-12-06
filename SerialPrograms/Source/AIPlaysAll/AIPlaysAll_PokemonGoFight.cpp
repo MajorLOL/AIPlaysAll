@@ -779,17 +779,17 @@ void Fight::set_buttons(const QString& left, const QString& right){
         found[0].reset();
         found[1].reset();
     }
-    const bool one = found[0].has_value() && !found[0]->isEmpty();
-    const bool two = found[1].has_value() && !found[1]->isEmpty();
+    const bool got_left = found[0].has_value() && !found[0]->isEmpty();
+    const bool got_right = found[1].has_value() && !found[1]->isEmpty();
     if (ids.size() == 2){
-        if (one && !two){
+        if (got_left && !got_right){
             for (const QString& id : ids){
                 if (id != *found[0]){
                     found[1] = id;
                     break;
                 }
             }
-        }else if (two && !one){
+        }else if (got_right && !got_left){
             for (const QString& id : ids){
                 if (id != *found[1]){
                     found[0] = id;
