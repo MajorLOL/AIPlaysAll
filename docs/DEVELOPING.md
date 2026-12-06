@@ -4,7 +4,7 @@ How AIPlaysAll is built and tested, where its code is, and how its translations 
 
 ## Building
 
-AIPlaysAll builds like Pokémon Automation's SerialPrograms: see [SerialPrograms/BuildInstructions](../SerialPrograms/BuildInstructions). The Windows builds are made by [this workflow](../.github/workflows/aiplaysall-windows.yml) with Qt 6.10.2. Every push to `main` is built, tested and published as a dev build (`v0.3.0.N`; the version comes from [VERSION.txt](../VERSION.txt) and goes up with the [milestones](../MILESTONES.md)) under [releases](https://github.com/MajorLOL/AIPlaysAll/releases).
+AIPlaysAll builds like Pokémon Automation's SerialPrograms: see [SerialPrograms/BuildInstructions](../SerialPrograms/BuildInstructions). The Windows builds are made by [this workflow](../.github/workflows/aiplaysall-windows.yml) with Qt 6.10.2; experimental Linux and macOS builds by [another one](../.github/workflows/aiplaysall-linux-mac.yml) ([LINUX-MAC.md](LINUX-MAC.md)). Every push to `main` is built, tested and published as a dev build (`v0.3.0.N`; the version comes from [VERSION.txt](../VERSION.txt) and goes up with the [milestones](../MILESTONES.md)) under [releases](https://github.com/MajorLOL/AIPlaysAll/releases).
 
 ## Tests
 

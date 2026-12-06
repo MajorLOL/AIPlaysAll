@@ -1,6 +1,6 @@
 # Quick start for testers
 
-One page to get AIPlaysAll running and to tell us what went wrong. It is Windows only. Almost everything besides the Nintendo Switch is experimental, so a report of what you tried is worth as much as a run that works.
+One page to get AIPlaysAll running and to tell us what went wrong. It is written for Windows; the Linux and macOS builds are experimental and have their own page, [LINUX-MAC.md](LINUX-MAC.md). Almost everything besides the Nintendo Switch is experimental, so a report of what you tried is worth as much as a run that works.
 
 ## 1. Download and install
 

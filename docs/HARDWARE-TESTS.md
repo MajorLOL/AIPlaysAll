@@ -38,6 +38,7 @@ Only test what you have. One item done well helps more than ten done in a hurry.
 - [ ] **2.12 FRLG Starter RNG, Find the target myself.** Do: turn on *Find the target myself*, give your TID and the SID list of SID Helper, and run it. Expect: it picks a target, and after a starter that is not shiny the log says which SIDs are ruled out (*SIDs Ruled Out*) and it picks the next; it stops at a shiny or when no SID is left.
 - [ ] **2.13 FRLG shiny hunts, Encounters per Species.** Do: in Shiny Hunt Overworld, Fishing or Sweet Scent, set the game language under *Encounters per Species* and run it. Expect: *Seen this run* on the page and the log count each species that appears, and the names match the game.
 - [ ] **2.14 FRLG AI Plays in another language** (Spanish, French, German or Italian game). Do: leave *Game language* on *Automatic* and start AI Plays in the overworld. Expect: it presses START and B once at the start and the log names your game's language; Claude is not let through a menu it may not use (for example the PC's release).
+- [ ] **2.15 FRLG AutoStory, Mt. Moon.** Do: run the AutoStory from the save before Mt. Moon. Expect: it runs from wild battles when its attacks run low (the log counts the PP), beats Super Nerd Miguel, and takes the fossil that fits the starter (or the one set under *Fossil at Mt. Moon*).
 
 ## 3. FireRed and LeafGreen on mGBA (no Switch needed)
 
@@ -59,6 +60,10 @@ Only test what you have. One item done well helps more than ten done in a hurry.
 - [ ] **5.4 Phone picture in OBS.** Do: *Prepare everything* in the OBS panel while the phone runs. Expect: the phone's picture shows in the scene (browser source on port 8766).
 - [ ] **5.5 Find the Pi without its name.** Do: in the setup, fill in a wrong name for the Pi and press *Test the connection*. Expect: the program finds the Pi on your network and offers *Use <address>*.
 - [ ] **5.6 Pokémon GO Auto play.** Do: run *Auto play* with a start time of now and a limit of 30 minutes (GO Battle League first off). Expect: it goes through every Pokémon GO app on the phone in turn, stops by itself at the limit without an error window, and a stuck game gives a test log zip in `Debug`.
+- [ ] **5.7 Eggs and reward Pokémon.** Do: have an egg and a free incubator, and a GO Pass reward that is a Pokémon; run *Auto play*. Expect: within 30 minutes the egg with the fewest km is in the free incubator (never one that costs PokéCoins), and the reward Pokémon is met with START ENCOUNTER and caught.
+- [ ] **5.8 Your Pokémon and teams** (Who plays: AIPlaysAll). Do: run it once. Expect: it searches the storage, and the log gives the best team for each league; a GO Battle League run then uses that team.
+- [ ] **5.9 GO Battle League party.** Do: run *GO Battle League* with a party that has a Pokémon with only one charged attack. Expect: the log names the Pokémon of the party screen, and that charged attack (the one button in the middle) is thrown.
+- [ ] **5.10 Update the Pi.** Do: open **About** with a Pi whose agent is behind. Expect: its version is shown with *Update the Pi*; after a press, the new version.
 
 ## 6. Other consoles
 

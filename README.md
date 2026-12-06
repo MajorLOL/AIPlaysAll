@@ -4,7 +4,7 @@
 
 **AIPlaysAll plays games for you.** It watches the screen through a capture card and presses the buttons through a small controller board (or a Raspberry Pi, or the network). Run a ready-made program, record and replay a macro, or let Claude, Anthropic's AI, play toward a goal you write down.
 
-It is a Windows program and a personal fork of [Pokémon Automation](https://github.com/PokemonAutomation/Arduino-Source)'s SerialPrograms. On the Nintendo Switch it has all of Pokémon Automation's programs, plus a program that plays the whole story of Pokémon FireRed and LeafGreen. More than a dozen other consoles and an Android phone are new and **experimental**.
+It is a Windows program (with experimental builds for Linux and macOS) and a personal fork of [Pokémon Automation](https://github.com/PokemonAutomation/Arduino-Source)'s SerialPrograms. On the Nintendo Switch it has all of Pokémon Automation's programs, plus a program that plays the whole story of Pokémon FireRed and LeafGreen. More than a dozen other consoles and an Android phone are new and **experimental**.
 
 Live on Twitch, where the chat votes on what it does next: [twitch.tv/aiplaysall](https://www.twitch.tv/aiplaysall).
 
@@ -23,13 +23,15 @@ Every change is built and tested by GitHub Actions (the interface, the setup, ev
 | | Status |
 |---|---|
 | Nintendo Switch and Switch 2 with Pokémon Automation's programs (Pico W, Pico 2 W, ESP32, ESP32-S3) | **Works**, as in Pokémon Automation |
-| FireRed / LeafGreen **AutoStory** on a Switch | **Beta**: runs on a real Switch, still stops at some places |
+| FireRed / LeafGreen **AutoStory** on a Switch | **Beta**: runs on a real Switch to Mt. Moon, still stops at some places |
 | The setup, the self-test, the updates, the OBS panel, an Elgato HD60 X capture card | Used on a real PC |
 | **AI Plays** (Claude plays toward a goal) and **Macro**, on every console | Experimental |
-| Android phone with a Raspberry Pi: Pokémon GO **Auto play** (every GO app in turn, GO Battle League) | Experimental, first runs on a real phone |
+| Android phone with a Raspberry Pi: Pokémon GO **Auto play** (every GO app in turn, eggs, GO Battle League, the best teams) | Experimental, first runs on a real phone |
 | PlayStation 3, Xbox, Xbox 360, retro consoles (BlueRetro), PS4/PS5 and Xbox One/Series, Steam Deck, iPhone, PlayStation Classic, Wii U, Vita, 3DS | Experimental, **not tried on the console yet** |
 | Twitch stream with chat votes, streaming without OBS | Experimental |
 | **Linux** (AppImage) and **macOS** (Apple Silicon, not signed by Apple), and remote control in the browser | Experimental, built and tested without a screen only: [Linux and macOS](docs/LINUX-MAC.md) |
+
+**In development** (open pull requests, not in a build yet): Pokémon GO's free Daily Adventure Incense once a day, a bag clean-up set for each GO app, and making the best team a Battle Party in the game. What comes next: the [roadmap](ROADMAP.md) and the [milestones](MILESTONES.md).
 
 Have one of these? The [hardware test list](docs/HARDWARE-TESTS.md) says what to try and what you should see.
 
