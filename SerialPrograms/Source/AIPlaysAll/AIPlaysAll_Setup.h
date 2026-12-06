@@ -506,6 +506,9 @@ public:
     //  The programs of a game with one of them picked, and that one started
     //  on that page (the choice of the screen at the start).
     virtual void run_program(int game, const QString& program) = 0;
+    //  The programs of a game with one of them picked, its options shown, not
+    //  started (the program of the last time, at the start).
+    virtual void pick_program(int game, const QString& program) = 0;
 
     //  A program (or the settings: game -1) is open: its widget goes under a
     //  header with the way back. "content" is the window's own widget; it

@@ -183,6 +183,13 @@ MainWindow::MainWindow(QWidget* parent, bool app_test)
             QMetaObject::invokeMethod(this, [this, chosen, chosen_program]{
                 open_game(chosen, chosen_program);
             }, Qt::QueuedConnection);
+        }else if (!app_test && !AIPlaysAll::is_test_run()){
+            //  Dennis (6 December 2026): the program of the last time is open
+            //  again at the start, on the page with its game's programs, with
+            //  its options. It is not started.
+            QMetaObject::invokeMethod(this, [this]{
+                open_last_program();
+            }, Qt::QueuedConnection);
         }
         AIPlaysAll::set_game_opener([this](const QString& game, const QString& program){
             open_game(game, program);
@@ -340,6 +347,26 @@ bool MainWindow::open_game(const QString& game){
         }
     }
     return false;
+}
+void MainWindow::open_last_program(){
+    if (m_app == nullptr || m_busy || m_panel_transition || m_current_panel_widget != nullptr){
+        return;
+    }
+    std::string game, program;
+    m_program_list->persistent_panel(game, program);
+    if (game.empty() || program.empty()){
+        return;
+    }
+    for (size_t c = 0; c < m_game_list.size(); c++){
+        if (m_game_list[c].name.toStdString() == game){
+            if (!m_game_list[c].enabled){
+                return;
+            }
+            global_logger_tagged().log("The program of the last time is open again: " + game + ", " + program + ".");
+            m_app->pick_program((int)c, QString::fromStdString(program));
+            return;
+        }
+    }
 }
 bool MainWindow::open_game(const QString& game, const QString& program){
     if (!open_game(game)){

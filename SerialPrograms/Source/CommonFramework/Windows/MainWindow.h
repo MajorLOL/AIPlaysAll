@@ -69,6 +69,9 @@ public:
     //  Shows a game by its name in the list of games, as a click on its
     //  cartridge does. False if a program runs or there is no such game.
     bool open_game(const QString& game);
+    //  The program of the last time, picked on the page with its game's
+    //  programs (not started). Nothing when there is none or one is open.
+    void open_last_program();
 
     AIPlaysAll::AboutInfo about_info() const;
     LoggerWindow& output_window(){ return *m_output_window; }
