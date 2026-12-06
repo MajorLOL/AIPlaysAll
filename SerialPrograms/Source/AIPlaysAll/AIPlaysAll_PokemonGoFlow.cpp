@@ -38,6 +38,9 @@ const int HOME_SCROLL_MS = 900;
 const int HOME_TAPS = 4;                    //  the BATTLE button is tapped this often at most
 const int POPUP_TAPS = 4;                   //  pop-ups on the way tapped away at most
 const double WELCOME_BUTTON[2] = {0.5, 0.916};  //  where LET'S GO! is when the button itself is not seen
+const int HATCH_TAPS = 10;                  //  an egg hatches ('Oh?'): the middle of the screen is tapped this often at most ...
+const double HATCH_EVERY = 2.5;             //  ... this many seconds apart, until the page of the new Pokémon (closed with BACK) or the map
+const int HATCH_SEEN = 2;                   //  the hatching is gone through this often at most in one walk to the battles
 const Point MENU_BTN = {884, 1985};         //  Poké Ball button on the map -> main menu
 const double TH_CLASS = 0.5;                //  minimal certainty of the screen classifier
 
@@ -215,8 +218,34 @@ QString button_label(Loop::Host& host, const cv::Mat& img, const Vision::Button&
 
 //  ---- the walk
 
+//  hatch_egg(): 'Oh?' on the screen, an egg hatches.  It goes on with taps, not with BACK: tap the middle of the screen until the page of
+//  the new Pokémon is there (closed with BACK) or the map.  True when the hatching is over.
+bool hatch_egg(Host& host){
+    host.log("egg: an egg hatches ('Oh?') - tapping the screen until the Pokémon is there");
+    for (int i = 0; i < HATCH_TAPS; i++){
+        const Point middle = frac_xy(0.5, 0.5);
+        host.tap(middle.x, middle.y);
+        host.sleep(HATCH_EVERY);
+        host.beat();
+        const cv::Mat shot = host.screenshot();
+        if (host.on_map(shot)){
+            host.log(QString("egg: hatched after %1 tap(s) - the map is back").arg(i + 1));
+            return true;
+        }
+        if (Nav::hatched_page(host.ocr_lines(shot, 100, std::nullopt, 0.6))){
+            host.log(QString("egg: hatched after %1 tap(s) - closing the page of the new Pokémon with BACK").arg(i + 1));
+            host.back();
+            host.sleep(2.0);
+            return true;
+        }
+    }
+    host.log(QString("egg: still hatching after %1 taps").arg(HATCH_TAPS));
+    return false;
+}
+
 bool to_map(Host& host, bool leaving_setup){
     int yes_taps = 0;
+    bool hatch_tried = false;
     for (int i = 0; i < 10; i++){
         const cv::Mat shot = host.screenshot();
         if (host.on_map(shot)){
@@ -241,6 +270,9 @@ bool to_map(Host& host, bool leaving_setup){
             }
         }else if (kind == "menu"){
             host.tap(MENU_BTN.x, MENU_BTN.y);           //  the X of the main menu
+        }else if (kind == "other" && Nav::hatching(lines) && !hatch_tried){
+            hatch_tried = true;                         //  (an egg hatches: BACK does not end that; tapped through once)
+            (void)hatch_egg(host);
         }else{
             host.back();
         }
@@ -273,6 +305,7 @@ Info open_menu(Host& host, bool restart, bool stay, bool leagues_only){
     int scroll_down = 0;                        //  how often the Battle screen was scrolled
     int scroll_up = 0;
     int popups = 0;                             //  pop-ups that were tapped away
+    int hatches = 0;                            //  eggs that hatched on the way
     int max_steps = BATTLE_NAV_STEPS;
     double max_seconds = BATTLE_NAV_SECONDS;
     int step = -1;
@@ -418,6 +451,17 @@ Info open_menu(Host& host, bool restart, bool stay, bool leagues_only){
             const QString kind = battle_kind(host, shot, lines);
             if (kind != "party"){                           //  (the party screen gets its own picture below)
                 host.save_picture(QString("g_battle_s%1.png").arg(step), shot);
+            }
+            if (kind == "other" && Nav::hatching(lines)){  //  an egg hatches ('Oh?'): tapped through, then on as before
+                hatches++;
+                if (hatches > HATCH_SEEN){
+                    info.why = "an egg hatches ('Oh?') and the screen does not go on";
+                    break;
+                }
+                max_steps += 1;
+                max_seconds += HATCH_TAPS * HATCH_EVERY;
+                (void)hatch_egg(host);
+                continue;
             }
             if (collect_taps != 0 && kind != "home" && kind != "party" && kind != "league" && kind != "map" && claim.since == 0.0){
                 //  a reward tile was collected and something else is on the screen: a Pokémon to catch (the rewards of a set can be
@@ -872,6 +916,9 @@ std::vector<std::pair<QString, std::vector<double>>> flow_constants(){
         {"TH_CLASS", {TH_CLASS}},
         {"FRAME_X", {FRAME_X}},
         {"FRAME_GAP", {FRAME_GAP}},
+        {"HATCH_TAPS", {(double)HATCH_TAPS}},
+        {"HATCH_EVERY", {HATCH_EVERY}},
+        {"HATCH_SEEN", {(double)HATCH_SEEN}},
     };
 }
 

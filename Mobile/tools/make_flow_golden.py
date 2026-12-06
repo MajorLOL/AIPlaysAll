@@ -164,6 +164,10 @@ SCREENS = {
     "home_max": {"pic": ["battle", "home_battle"], "label": "BATTLE",
                  "lines": HOME + [ln("YOU'VE REACHED THE MAXIMUM NUMBER OF BATTLES FOR", 300, 1180), ln("TODAY.", 800, 1250)]},
     "wrong": {"pic": ["white"], "lines": []},
+    # (an egg hatches, 6 December: 'Oh?', the egg that cracks, the page of the new Pokémon)
+    "hatch": {"pic": ["white"], "lines": [ln("Oh?", 860, 500)]},
+    "hatching": {"pic": ["white"], "lines": []},
+    "hatched": {"pic": ["white"], "lines": [ln("CP 512", 800, 300), ln("NOCTOWL", 800, 900), ln("WEIGHT HEIGHT", 600, 1500)]},
     # (the screens around them)
     "map": {"pic": ["white"], "lines": [], "map": True},
     "menu": {"pic": ["white"], "lines": MENU},
@@ -421,6 +425,13 @@ def stories():
     add("the_menu_has_no_battle_tile", walk("menu_no_battle", close_menu + [["map", "tap", [0.4, 0.6, 0.85, 0.95], "menu"]]))
     add("the_menu_never_opens_the_battle_screen", walk("menu", close_menu))
     add("the_menu_does_not_stay_open", walk("map"))
+    hatch_rules = [["hatch", "tap", [0.45, 0.55, 0.45, 0.55], "hatching"], ["hatching", "tap", [0.45, 0.55, 0.45, 0.55], "hatched"],
+                   ["hatched", "back", None, "map"]]
+    add("an_egg_hatches_on_the_way", walk("hatch", hatch_rules + menu_rules))
+    add("an_egg_hatches_and_the_map_comes_back", walk("hatch", [["hatch", "tap", [0.45, 0.55, 0.45, 0.55], "map"]] + menu_rules))
+    add("an_egg_that_does_not_hatch", walk("hatch"))
+    add("an_egg_hatches_on_the_way_back", leave("hatch", hatch_rules))
+    add("an_egg_that_does_not_hatch_on_the_way_back", leave("hatch"))
     add("the_league_list", walk("league", [["league", "tap", [0.40, 0.50, 0.30, 0.33], "party"]]))
     add("the_league_is_not_on_the_list", walk("league", [], league="Master League"))
     add("the_league_tap_does_not_work", walk("league"))
@@ -752,7 +763,7 @@ def record(spec):
 
 CONSTANTS = ("BATTLE_NAV_STEPS", "BATTLE_NAV_SECONDS", "COLLECT_TAPS", "CLAIM_TAPS", "CLAIM_STEPS", "CLAIM_SECONDS", "CLAIM_TAP_ON",
              "HOME_SCROLL", "HOME_SCROLL_MS", "HOME_TAPS", "POPUP_TAPS", "WELCOME_BUTTON", "MENU_BTN", "TH_CLASS",
-             "FRAME_X", "FRAME_GAP")
+             "FRAME_X", "FRAME_GAP", "HATCH_TAPS", "HATCH_EVERY", "HATCH_SEEN")
 
 
 def constants():

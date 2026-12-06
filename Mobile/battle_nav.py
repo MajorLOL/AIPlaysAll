@@ -57,6 +57,20 @@ def reads(lines, n=150):
     return " ".join(seen)[:n] or "nothing"
 
 
+HATCH_PAGE_WORDS = 3         # the page of a Pokémon that has just hatched: at least this many words are read on it
+
+
+def hatching(lines):
+    """'Oh?': an egg hatches (6 December: this screen stood in the way of the battles for a minute).  Only that
+    word is on the screen."""
+    return "".join(c for c in text_of(lines) if c.isalpha()).upper() == "OH"
+
+
+def hatched_page(lines):
+    """After 'Oh?': the screen of the Pokémon that came out of the egg (its name, CP, ...), not the egg itself."""
+    return not hatching(lines) and len(words_of(lines)) >= HATCH_PAGE_WORDS
+
+
 PRIVATE_AFTER = "STARTING"   # 'BATTLE STARTING...': the names of the two trainers follow it on the screen
 
 
