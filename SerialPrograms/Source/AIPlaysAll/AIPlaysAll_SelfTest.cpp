@@ -7947,6 +7947,13 @@ int check_app_interface(const QString& out, Logger& logger){
     //  of programs opens it. The program that was started may still be
     //  getting ready (no controller here), or have run and stopped: until the
     //  window opens another.
+    //  The program that was started (the first that can be: settings have no
+    //  Start) stops by itself without a controller here: the page closes it
+    //  and takes the card back. Its own page is opened after that, not in the
+    //  middle of it (at most 15 s: the page gives up on a start after 12).
+    for (int c = 0; c < 30 && view->hosting(); c++){
+        view->wait(0.5);
+    }
     const std::string HOST_GAME = Pokemon::STRING_POKEMON + " FireRed and LeafGreen";
     for (int c = 0; c < 40 && view->page() != "host"; c++){
         if (window.open_program(HOST_GAME, "AutoStory")){
