@@ -62,6 +62,11 @@ QString reads(const Lines& lines, int count = 150);
 //  reads_private(): reads() for a screen that can show the names of the trainers (BATTLE STARTING... and both names, above and below
 //  it): only BATTLE STARTING... is said, so that no name ends up in a log.
 inline constexpr const char* PRIVATE_AFTER = "STARTING";
+//  hatching(): 'Oh?', an egg hatches (only that word is on the screen).  hatched_page(): after it, the screen of the Pokémon that came
+//  out of the egg (at least HATCH_PAGE_WORDS words: its name, CP, ...), not the egg itself.
+inline constexpr int HATCH_PAGE_WORDS = 3;
+bool hatching(const Lines& lines);
+bool hatched_page(const Lines& lines);
 QString reads_private(const Lines& lines, int count = 150);
 
 //  The words of a league name ("Great League" is GREAT LEAGUE).

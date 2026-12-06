@@ -269,6 +269,20 @@ QString reads_private(const Lines& lines, int count){
     return QString("BATTLE ") + PRIVATE_AFTER + "... (the other words, the names of the trainers, are left out)";
 }
 
+bool hatching(const Lines& lines){
+    QString letters;
+    for (const QChar c : text_of(lines)){
+        if (c.isLetter()){
+            letters += c;
+        }
+    }
+    return letters.toUpper() == "OH";
+}
+
+bool hatched_page(const Lines& lines){
+    return !hatching(lines) && (int)words_of(lines).size() >= HATCH_PAGE_WORDS;
+}
+
 QStringList league_words(const QString& league){
     QStringList out;
     for (const QString& word : norm(league)){
@@ -931,6 +945,12 @@ QJsonValue answer(const QString& fn, const QJsonObject& c, const Lines& lines, b
     }
     if (fn == "reads"){
         return reads(lines, c.value("n").toInt());
+    }
+    if (fn == "hatching"){
+        return hatching(lines);
+    }
+    if (fn == "hatched_page"){
+        return hatched_page(lines);
     }
     if (fn == "reads_private"){
         return reads_private(lines, c.value("n").toInt());

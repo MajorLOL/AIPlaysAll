@@ -4776,6 +4776,31 @@ HOME_SCROLL_MS = 900
 HOME_TAPS = 4                # the BATTLE button is tapped this often at most
 POPUP_TAPS = 4               # pop-ups on the way (Welcome to the GO Battle League: LET'S GO!) tapped away at most
 WELCOME_BUTTON = (0.5, 0.916)   # where LET'S GO! is when the button itself is not seen
+HATCH_TAPS = 10              # an egg hatches ('Oh?'): the middle of the screen is tapped this often at most ...
+HATCH_EVERY = 2.5            # ... this many seconds apart, until the page of the new Pokémon (closed with BACK) or the map
+HATCH_SEEN = 2               # the hatching is gone through this often at most in one walk to the battles
+
+
+def hatch_egg(beat=None):
+    """'Oh?' on the screen: an egg hatches.  It goes on with taps, not with BACK: tap the middle of the screen
+    until the page of the new Pokémon is there (closed with BACK) or the map.  True when the hatching is over."""
+    log("egg: an egg hatches ('Oh?') - tapping the screen until the Pokémon is there")
+    for i in range(HATCH_TAPS):
+        S.tap(*_frac_xy((0.5, 0.5)))
+        time.sleep(HATCH_EVERY)
+        if beat:
+            beat()
+        shot = S.screenshot()
+        if S.on_map(shot):
+            log(f"egg: hatched after {i + 1} tap(s) - the map is back")
+            return True
+        if BN.hatched_page(ocr_lines(shot, 100, None, 0.6)):
+            log(f"egg: hatched after {i + 1} tap(s) - closing the page of the new Pokémon with BACK")
+            S.back()
+            time.sleep(2.0)
+            return True
+    log(f"egg: still hatching after {HATCH_TAPS} taps")
+    return False
 
 
 def _battle_kind(shot, lines):
@@ -4788,6 +4813,7 @@ def _battle_to_map(beat=None, leaving_setup=False):
     BACK on the league list or the party screen asks 'Exit the Trainer Battle?': with leaving_setup (we
     only looked at those screens, no fight was started) it is answered with YES, otherwise with NO."""
     yes_taps = 0
+    hatch_tried = False
     for i in range(10):
         shot = S.screenshot()
         if S.on_map(shot):
@@ -4811,6 +4837,9 @@ def _battle_to_map(beat=None, leaving_setup=False):
                 S.back()
         elif kind == "menu":
             S.tap(*MENU_BTN)                         # the X of the main menu
+        elif kind == "other" and BN.hatching(lines) and not hatch_tried:
+            hatch_tried = True                       # (an egg hatches: BACK does not end that; tapped through once)
+            hatch_egg(beat)
         else:
             S.back()
         time.sleep(2.5)
@@ -4849,6 +4878,7 @@ def battle_open_menu(beat=None, stop=None, restart=False, stay=False, leagues_on
     collect = {"taps": 0}     # the gold COLLECT tiles of the rewards of a set (tapped when the BATTLE button is grey)
     scroll = {"down": 0, "up": 0}                # how often the Battle screen was scrolled
     popups = 0                                   # pop-ups that were tapped away
+    hatches = 0                                  # eggs that hatched on the way
     max_steps, max_seconds = BATTLE_NAV_STEPS, BATTLE_NAV_SECONDS
     step = -1
 
@@ -4938,6 +4968,15 @@ def battle_open_menu(beat=None, stop=None, restart=False, stay=False, leagues_on
             kind = _battle_kind(shot, lines)
             if kind != "party":                          # (the party screen gets its own picture below)
                 save_async(f"g_battle_s{step}.png", shot)
+            if kind == "other" and BN.hatching(lines):  # an egg hatches ('Oh?'): tapped through, then on as before
+                hatches += 1
+                if hatches > HATCH_SEEN:
+                    info["why"] = "an egg hatches ('Oh?') and the screen does not go on"
+                    break
+                max_steps += 1
+                max_seconds += HATCH_TAPS * HATCH_EVERY
+                hatch_egg(beat)
+                continue
             if collect["taps"] and kind not in ("home", "party", "league", "map") and not claim["since"]:
                 # a reward tile was collected and something else is on the screen: a Pokémon to catch (the
                 # rewards of a set can be an encounter, 22 November) - leave it as it is, BACK would run away
