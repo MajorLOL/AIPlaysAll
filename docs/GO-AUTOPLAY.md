@@ -25,7 +25,7 @@ Press **Stop** to stop. Pokémon GO is closed on the phone too; a catch or a fig
 
 ## What it does, in order
 
-1. **The battles first** (only with *GO Battle League* on). The app chosen under *Pokémon GO app* is played first: the GO Battle League battles of that run, as many as *Battles*. When the BATTLE button is grey, today's battles are done.
+1. **The teams, then the battles.** With *Keep the teams up to date* on, the weekly round comes first when it is due (the leagues, a scan of your Pokémon, the best team of each league). Each team is then saved in the game as a battle party named AIPlaysAll, so the battles fight with it. Then **the battles** (only with *GO Battle League* on). The app chosen under *Pokémon GO app* is played first: the GO Battle League battles of that run, as many as *Battles*. When the BATTLE button is grey, today's battles are done.
 2. **Starting the app.** Pokémon GO is closed and started again. News cards, the safety notice and the Weekly Challenge screen are closed until the map is there.
 3. **On the first map of the app**, before anything else:
    1. **GO Pass rewards**, when *GO Pass* is on and the quest button is gold (this can also come later). A reward that is a Pokémon is met with START ENCOUNTER and caught.

@@ -506,6 +506,10 @@ def stories():
     story("game_battles_see_the_time_up", [cycle], file=None, settings={"daily_max_min": 1}, battle={"wanted": True, "app": MAIN},
           battles=[{"ops": [["time_up"], ["dt", 39], ["time_up"], ["dt", 1], ["time_up"], ["dt", 1], ["time_up"]], "fought": 1}], steps=[step(5)])
     story("game_teams_not_after_done", [cycle], file=None, teams_due=[True], battle={"wanted": True, "app": MAIN}, battles=[{"ops": [["effects", {"done": True}]]}])
+    story("game_teams_before_the_battles", [cycle], file=None, teams_due=[True], parties_due=[True], battle={"wanted": True, "app": MAIN}, teams=[{}],
+          steps=[done()])
+    story("game_no_battles_after_done_in_teams", [cycle], file=None, teams_due=[True], battle={"wanted": True, "app": MAIN},
+          teams=[{"ops": [["effects", {"done": True}]]}])
     story("game_teams_take_long", [cycle], file=None, teams_due=[True], teams=[{"ops": [["dt", 1800]]}], steps=[done()])
     story("game_battles_take_long", [cycle], file=None, battle={"wanted": True, "app": MAIN}, battles=[{"fought": 1, "ops": [["dt", 1800]]}], steps=[done()])
     story("slot_at_the_dawn_of_time", [cycle], at=-DAY0 + at(5), file=None, steps=[done()])
