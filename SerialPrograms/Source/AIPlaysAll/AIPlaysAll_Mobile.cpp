@@ -2774,10 +2774,10 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                     //  The parts of the bot on their own (Chapter::run, run_chapter() of gamebot.py): the list, the words of the log, a part that is
                     //  stopped, and parts that find the game on another screen than the one they need (no models here: every screen is 'onbekend').
                     {
-                        check(PokemonGo::Chapter::keys() == "screen, play, rocket, rocket_fight, catch, throw, bag, quests, gifts",
+                        check(PokemonGo::Chapter::keys() == "screen, play, rocket, rocket_fight, catch, throw, bag, quests, storage, gifts",
                               "the parts that AIPlaysAll can run on its own are those of chapters.py that are ported (" + PokemonGo::Chapter::keys() + ")");
                         check(PokemonGo::Chapter::find("bag") != nullptr && PokemonGo::Chapter::find("video") == nullptr && PokemonGo::Chapter::find("") == nullptr
-                              && PokemonGo::Chapter::find("battle_one") == nullptr, "the live video and the battles are not among them");
+                              && PokemonGo::Chapter::find("battle_one") == nullptr, "the live video and the battles (run_battles of the program) are not among them");
                         std::mutex chapter_lock;
                         QStringList chapter_told;
                         std::atomic<bool> chapter_stop{false};

@@ -641,6 +641,107 @@ std::optional<std::pair<cv::Mat, Nav::Lines>> open_storage(Host& host, const QSt
     return std::nullopt;
 }
 
+namespace{
+StorageLook storage_steps(Host& host, const QString& search){
+    StorageLook out;
+    host.tap(Bag::MENU_BTN.x, Bag::MENU_BTN.y);
+    std::optional<std::vector<std::pair<int, int>>> spots;
+    static const QRegularExpression COUNT("^\\d{1,4}/\\d{3,4}$", UCP);
+    for (int step = 0; step < 7; step++){
+        const cv::Mat shot = Flow::settled(host, 2.5);
+        const Nav::Lines lines = host.ocr_lines(shot, 100, 2150);
+        const std::vector<Word> ws = words_of(lines);
+        const double k = shot.rows / 2208.0;
+        QString count;
+        bool top_pokemon = false;
+        bool top_items = false;
+        for (const Word& w : ws){
+            if (count.isEmpty() && w.y < 500 * k && COUNT.match(w.w).hasMatch()){
+                count = w.w;
+            }
+            if (like(w.w, "POKEMON") && w.y < 450 * k){
+                top_pokemon = true;
+            }
+            if (like(w.w, "ITEMS") && w.y < 450 * k){
+                top_items = true;
+            }
+        }
+        host.log(QString("storage: step %1: %2").arg(step).arg(reads_of(lines, 90)));
+        if ((!count.isEmpty() || top_pokemon) && !top_items){
+            if (!count.isEmpty()){
+                const QStringList parts = count.split('/');
+                out.used = parts[0].toInt();
+                out.max = parts[1].toInt();
+            }
+            host.save_picture("g_storage.png", shot);
+            std::optional<std::pair<int, int>> field;
+            for (const Word& w : ws){
+                if (like(w.w, "SEARCH") && w.y < 700 * k){
+                    field = std::make_pair(w.x, w.y);
+                    break;
+                }
+            }
+            const std::pair<int, int> at = field.value_or(std::make_pair(shot.cols / 2, (int)(STORAGE_SEARCH_Y * shot.rows)));
+            host.log(QString("storage: the Pokémon storage is open (%1) - searching at (%2, %3)")
+                .arg(count.isEmpty() ? QString("count not read") : count).arg(at.first).arg(at.second));
+            tap_at(host, at);
+            host.sleep(1.5);
+            type_text(host, search);
+            host.sleep(0.8);
+            host.shell({"shell", "input", "keyevent", "66"});
+            const cv::Mat res = Flow::settled(host, 2.5);
+            host.save_picture("g_storage_result.png", res);
+            host.log(QString("storage: searched '%1' - what came up is in debug/g_storage_result.png (%2)")
+                .arg(search, reads_of(host.ocr_lines(res, 100, 2150), 120)));
+            out.ok = true;
+            return out;
+        }
+        if (host.on_map(shot)){
+            host.tap(Bag::MENU_BTN.x, Bag::MENU_BTN.y);
+            continue;
+        }
+        if (Catch::screen_kind(host, shot, lines) == "menu"){
+            if (!spots.has_value()){
+                std::vector<std::pair<int, int>> found;
+                for (const Word& w : ws){
+                    if (like(w.w, "POKEMON", 0.75) && 1250 * k < w.y && w.y < 1700 * k && w.x < shot.cols / 2){
+                        found.emplace_back(w.x, w.y);
+                    }
+                }
+                std::stable_sort(found.begin(), found.end(), [](const std::pair<int, int>& a, const std::pair<int, int>& b){ return a.first < b.first; });
+                if (found.empty()){
+                    out.why = "POKEMON is not in the main menu";
+                    break;
+                }
+                spots = std::vector<std::pair<int, int>>{{found[0].first, found[0].second + (int)(Bag::ITEMS_ICON_DY * k)}, found[0]};
+            }
+            if (spots->empty()){
+                out.why = "the storage did not open";
+                break;
+            }
+            tap_at(host, spots->front());
+            spots->erase(spots->begin());
+        }else{
+            host.back();
+        }
+    }
+    if (out.why.isEmpty()){
+        out.why = "the storage was not reached";
+    }
+    return out;
+}
+}
+
+StorageLook storage_look(Host& host, const QString& search){
+    //  (_bag_to_map() in a finally, and the count of the places after it.)
+    const StorageLook out = with_way_back(host, [&]{ return storage_steps(host, search); });
+    Bag::bag_to_map(host);
+    if (out.used.has_value()){
+        host.log(QString("storage: %1 of %2 places used").arg(*out.used).arg(out.max.value_or(0)));
+    }
+    return out;
+}
+
 std::vector<Collection::League> read_leagues(Host& host){
     const Flow::Info info = Flow::open_menu(host, false, false, true);
     if (info.leagues.empty()){
