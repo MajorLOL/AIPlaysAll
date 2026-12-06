@@ -892,6 +892,7 @@ public:
         go_programs(game);
     }
     virtual void run_program(int game, const QString& program) override;
+    virtual void pick_program(int game, const QString& program) override;
     virtual void host(QWidget* content, int game, const QString& game_name, const QString& title) override;
     virtual void unhost(QWidget* content) override;
     virtual bool hosting() const override{
@@ -15862,6 +15863,19 @@ void Canvas::run_program(int game, const QString& program){
     }
     queue_page([this, game, program]{
         return std::unique_ptr<Page>(new ProgramsPage(*this, game, program, true));
+    });
+}
+
+void Canvas::pick_program(int game, const QString& program){
+    if (game < 0 || game >= (int)m_request.games.size()){
+        return;
+    }
+    if (!has_programs(game)){
+        open_program_page(game, program, false);
+        return;
+    }
+    queue_page([this, game, program]{
+        return std::unique_ptr<Page>(new ProgramsPage(*this, game, program, false));
     });
 }
 
