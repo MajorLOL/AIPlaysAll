@@ -314,6 +314,18 @@ bool play_game(Host& host, State& state, const QString& package, QJsonObject& da
         beat();
     };
 
+    //  (a run of an event catches: no teams, no battles.)  First the teams (the weekly round, when it is due: it makes the battle parties too),
+    //  then the battle parties, then the battles: they fight with the best team.
+    if (!state.done && !event_run && host.teams_due(package)){
+        try{
+            host.teams_refresh(package, [&]{ return stop() || time_up(); });
+        }catch (const Flow::Interrupted&){
+            throw;
+        }catch (const std::exception& e){
+            host.log(QString("teams: error %1").arg(QString::fromUtf8(e.what())));
+        }
+        beat();
+    }
     if (!state.done && !event_run && host.parties_due(package)){
         try{                                            //  (the battles fight with the saved party: first that one)
             host.make_parties(package, beat, [&]{ return stop() || time_up(); });
@@ -324,18 +336,8 @@ bool play_game(Host& host, State& state, const QString& package, QJsonObject& da
         }
         beat();
     }
-    if (!state.done && !event_run){                     //  (a run of an event catches: no battles, no teams)
+    if (!state.done && !event_run){
         battles();
-    }
-    if (!state.done && !event_run && host.teams_due(package)){
-        try{
-            host.teams_refresh(package, [&]{ return stop() || time_up(); });
-        }catch (const Flow::Interrupted&){
-            throw;
-        }catch (const std::exception& e){
-            host.log(QString("teams: error %1").arg(QString::fromUtf8(e.what())));
-        }
-        beat();
     }
     double saved = host.wall();
     double reported = played.get(package);

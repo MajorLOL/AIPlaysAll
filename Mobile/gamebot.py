@@ -7384,23 +7384,25 @@ def run_one_game(brain, pkg, d):
         def time_up():                             # finish what is going on, start nothing new
             return sum(played.values()) + (time.monotonic() - clock["last"]) > daily_limit() * 60 and not event_holds(d)
 
+        # (a run of an event catches: no teams, no battles.)  First the teams (the weekly round, when it is due: it
+        # makes the battle parties too), then the battle parties, then the battles: they fight with the best team.
+        if not run_state["done"] and turn_end is None and teams_due(pkg):
+            try:
+                teams_refresh(pkg, stop=lambda: stop() or time_up())
+            except Exception as e:  # noqa: BLE001
+                log(f"teams: error {e}")
+            beat()
         if not run_state["done"] and turn_end is None and parties_due(pkg):
             try:                                   # (the battles fight with the saved party: first that one)
                 make_battle_parties(game=pkg, beat=beat, stop=lambda: stop() or time_up())
             except Exception as e:  # noqa: BLE001
                 log(f"party: error {e}")
             beat()
-        if not run_state["done"] and turn_end is None:     # (a run of an event catches: no battles, no teams)
+        if not run_state["done"] and turn_end is None:
             try:
                 auto_battle(pkg, beat, stop, time_up)       # first the battles (when chosen), then spin and catch
             except Exception as e:  # noqa: BLE001
                 log(f"battle: error {e}")
-            beat()
-        if not run_state["done"] and turn_end is None and teams_due(pkg):
-            try:
-                teams_refresh(pkg, stop=lambda: stop() or time_up())
-            except Exception as e:  # noqa: BLE001
-                log(f"teams: error {e}")
             beat()
         saved = time.time()
         reported = played.get(pkg, 0)
