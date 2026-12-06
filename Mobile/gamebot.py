@@ -55,6 +55,8 @@ THROW_BOOST = 0.8             # duration factor of the throw (RegiBot default 0.
 THROW_FALLBACK = (-1300, 250) # (deltaY, ms) when the target ring is not found
 IDLE_WAIT = 8                 # wait (s) when there is nothing to do on the map
 COOLDOWN = 5 * 60             # spot where tapping gave nothing: skip it this long
+MISS_COOLDOWN = 30 * 60       # ... and this long when nothing opened there before too (within MISS_MEMORY): no Pokémon there
+MISS_MEMORY = 60 * 60         # (build 0.3.0.32: a spot just under the trainer was "a Pokémon" every 10 min, 10 s each time)
 STORAGE_FULL_WAIT = 30 * 60   # storage full: do not catch for this long
 GIFT_INTERVAL = 60 * 60       # how often to go through the friend list (seconds)
 ROCKET_COOLDOWN = 30 * 60     # Team Rocket at a stop: leave that stop alone this long
@@ -354,6 +356,7 @@ def wanted(key):
 
 # ------------------------------- toestand ---------------------------------
 cooldown = []          # [(x, y, verloopt_op)]
+misses = []            # [(x, y, when)]: the spots where tapping a "Pokémon" opened nothing
 enc = {"start": 0.0, "throws": 0, "berry": False, "ball_set": False, "caught": False,
        "t_throw": 0.0, "t_result": 0.0, "t_tap": 0.0}    # clock times of the last ball, the result screen and the tap on OK
 handoff = {"img": None, "t": 0.0}   # a screenshot that was already taken (and looked at) while waiting for the catch result: the next step() reuses it
@@ -4626,8 +4629,14 @@ def step(brain):
         return 3
     if last_tap["kind"] == "pokemon" and name != "encounterScreen":
         x, y = last_tap["xy"]
-        cooldown.append((x, y, time.time() + COOLDOWN))
-        log(f"no encounter after tapping ({x}, {y}) [{_shown(name)}] - skipping for {COOLDOWN // 60} min")
+        now = time.time()
+        misses[:] = [m for m in misses if now - m[2] < MISS_MEMORY]
+        again = any(abs(x - mx) < 150 and abs(y - my) < 150 for mx, my, _ in misses)
+        misses.append((x, y, now))
+        wait = MISS_COOLDOWN if again else COOLDOWN
+        cooldown.append((x, y, now + wait))
+        log(f"no encounter after tapping ({x}, {y}) [{_shown(name)}] - skipping for {wait // 60} min"
+            + (" (nothing opened there before either)" if again else ""))
         if last_tap.get("near") and setting("buddy", False):   # probably your buddy, not a wild Pokémon
             near_state["until"] = time.time() + NEAR_BLOCK
             log(f"that was next to the trainer - leaving Pokémon there alone for {NEAR_BLOCK // 60} min")
@@ -7072,6 +7081,7 @@ def reset_for_game():
     gift_timer["last"] = 0.0          # gifts round straight away
     rotation["steps"] = 0
     cooldown.clear()
+    misses.clear()
     run_state["done"] = False
 
 

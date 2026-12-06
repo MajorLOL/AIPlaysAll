@@ -142,6 +142,7 @@ struct State{
     bool spin = true;                   //  SPIN: spinning stops is on (the full bag pauses it)
     bool catching = true;               //  CATCH: catching is on (the full storage pauses it)
     std::vector<Cool> cooldown;
+    std::vector<Cool> misses;           //  gamebot.misses: where tapping a "Pokémon" opened nothing (`until` = when that was)
     Encounter enc;
     std::optional<Point> enc_xy;
     std::optional<bool> throw_hit;      //  throw_info['hit']
