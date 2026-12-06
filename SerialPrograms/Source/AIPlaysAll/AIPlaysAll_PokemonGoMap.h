@@ -45,6 +45,7 @@ namespace Map{
 using Loop::Point;
 
 inline constexpr double BAG_CLEAN_EVERY = 1200;     //  s: the bag is cleaned up at most this often (gamebot.BAG_CLEAN_EVERY)
+inline constexpr int BAG_FREE = 50;                 //  a clean-up goes on until this many places are free, never below what is kept (gamebot.BAG_FREE)
 
 
 //  ---- the readers of pixels (spin_stop.py and gamebot.py)

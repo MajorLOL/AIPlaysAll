@@ -2066,6 +2066,8 @@ BAG_COUNT_DY = (0.04, 0.16)  # the count 'x487' stands under the left of the pic
 DISCARD_MINUS_X, DISCARD_PLUS_X = 0.26, 0.726   # 'Discard Poké Ball?': the - and + buttons ...
 DISCARD_NUMBER_AT = 0.458   # ... and the number between them: this far from the title down to YES
 DISCARD_YES_ABOVE_NO = 0.285  # YES when its white letters on the green button were not read: this far up from NO to the title
+BAG_FREE = 50               # a clean-up goes on until this many places are free (Dennis, 6 December: it stopped at 1622/1625
+                            # and the bag was full again after a few stops) - never below the numbers that are kept
 BAG_CLEAN_EVERY = 20 * 60   # s: the bag is cleaned up at most this often (when one freed nothing, it waits)
 BAG_CLEAN_PAGES = 30        # pages of the bag that are looked through
 
@@ -2274,13 +2276,13 @@ def clean_bag():
                 S.tap(*_canvas(shot, *yes))
                 gone += want
                 log(f"bag clean-up: discarded {want} {name.title()}")
-                if room is not None and room[0] - gone < room[1]:
-                    log(f"bag clean-up: the bag is not full any more ({room[0] - gone}/{room[1]}) - stopping")
+                if room is not None and room[0] - gone <= room[1] - BAG_FREE:
+                    log(f"bag clean-up: the bag is not full any more ({room[0] - gone}/{room[1]}, at least {BAG_FREE} free) - stopping")
             time.sleep(2.0)
             acted = True
             break                                    # (the list changed: read this page again)
         if acted:
-            if room is not None and room[0] - gone < room[1]:
+            if room is not None and room[0] - gone <= room[1] - BAG_FREE:
                 break
             acts += 1
             continue
