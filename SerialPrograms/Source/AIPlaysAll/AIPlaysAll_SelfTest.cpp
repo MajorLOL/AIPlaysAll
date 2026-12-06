@@ -25,6 +25,7 @@
 #include <QColor>
 #include <QComboBox>
 #include <QDialog>
+#include <QMessageBox>
 #include <QDir>
 #include <QEventLoop>
 #include <QFile>
@@ -7928,6 +7929,31 @@ int check_app_interface(const QString& out, Logger& logger){
 
     //  Start: the program runs on the page with the programs.
     logger.log("App interface test: the program.");
+    //  The program that is started stops with an error here (no controller),
+    //  which Pokemon Automation's code shows in a message box: a box that
+    //  waits for a person, from whatever drew the screen next. It is closed as
+    //  a person would, for as long as the program is open.
+    int boxes = 0;
+    QTimer box_closer;
+    box_closer.setInterval(150);
+    QObject::connect(&box_closer, &QTimer::timeout, [&boxes]{
+        QWidget* modal = QApplication::activeModalWidget();
+        for (QWidget* top : QApplication::topLevelWidgets()){
+            if (modal == nullptr && top->isVisible() && qobject_cast<QMessageBox*>(top) != nullptr){
+                modal = top;
+            }
+        }
+        if (modal == nullptr){
+            return;
+        }
+        boxes++;
+        if (QDialog* dialog = qobject_cast<QDialog*>(modal)){
+            dialog->reject();
+        }else{
+            modal->close();
+        }
+    });
+    box_closer.start();
     //  (Settings, such as the game's "Game Settings" at the top of its list,
     //  have no Start: the first entry that can be started.)
     bool pressed = view->click("start");
@@ -7950,26 +7976,13 @@ int check_app_interface(const QString& out, Logger& logger){
     //  The program that was started (the first that can be: settings have no
     //  Start) stops by itself without a controller here: the page closes it
     //  and takes the card back. Its own page is opened after that, not in the
-    //  middle of it (at most 15 s: the page gives up on a start after 12).
-    //  It stops with an error ("Incompatible Controller"), which the program
-    //  shows in a message box of its own (Pokemon Automation's): the box is
-    //  closed here as a person would, and the window's events are let through
-    //  (view->wait() only moves the screen's time on).
-    int boxes = 0;
+    //  middle of it. The window's events are let through for it (view->wait()
+    //  only moves the screen's time on).
     for (int c = 0; c < 30 && view->hosting(); c++){
-        QTimer::singleShot(100, [&boxes]{
-            if (QWidget* modal = QApplication::activeModalWidget()){
-                boxes++;
-                if (QDialog* dialog = qobject_cast<QDialog*>(modal)){
-                    dialog->reject();
-                }else{
-                    modal->close();
-                }
-            }
-        });
         let_run(300);
         view->wait(0.5);
     }
+    box_closer.stop();
     logger.log("App interface test: the program that was started is closed again (" + std::to_string(boxes) + " message boxes closed).");
     if (view->hosting()){
         logger.log("App interface test: the program that was started is still open after 15 s (page " + view->page().toStdString() + ").", COLOR_RED);
