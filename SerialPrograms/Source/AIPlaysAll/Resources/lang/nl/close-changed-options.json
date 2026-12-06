@@ -1,0 +1,6 @@
+{
+ "@what": "AIPlaysAll: vraag bij het sluiten van een programma waarvan de opties veranderd zijn en dat niet gestart is.",
+ "Close the program": "Programma sluiten",
+ "You changed the options of %1 but did not start it. Close it anyway? The options are kept for the next time.": "Je hebt de opties van %1 veranderd maar het niet gestart. Toch sluiten? De opties blijven bewaard voor de volgende keer.",
+ "Close": "Sluiten"
+}
