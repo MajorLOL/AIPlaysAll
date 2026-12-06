@@ -7177,6 +7177,13 @@ def run_one_game(brain, pkg, d):
         def time_up():                             # finish what is going on, start nothing new
             return sum(played.values()) + (time.monotonic() - clock["last"]) > daily_limit() * 60 and not event_holds(d)
 
+        # First the bag (Dennis, 6 December): when it is full, the rewards of the teams round and the battles do not fit.
+        if not run_state["done"] and turn_end is None:
+            try:
+                bag_before_battles()
+            except Exception as e:  # noqa: BLE001
+                log(f"bag clean-up: error {e}")
+            beat()
         # (a run of an event catches: no teams, no battles.)  First the teams (the weekly round, when it is due: it
         # makes the battle parties too), then the battle parties, then the battles: they fight with the best team.
         if not run_state["done"] and turn_end is None and teams_due(pkg):

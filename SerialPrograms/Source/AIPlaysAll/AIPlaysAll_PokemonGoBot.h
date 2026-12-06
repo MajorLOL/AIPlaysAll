@@ -298,6 +298,7 @@ public:
     Start::AutoBattle auto_battle(const QString& package, const Daily::Beat& beat, const Daily::Ask& stop, const Daily::Ask& time_up) override;
     //  The weekly teams (Teams::teams_refresh()): due when "teams_weekly" is on and the last round of the game is 6.5 days ago (never without
     //  PvPoke's data, see set_pvpoke()).
+    void bag_before_battles() override{ Map::bag_before_battles(*this, m_map); }
     bool teams_due(const QString& package) override;
     void teams_refresh(const QString& package, const Daily::Ask& stop) override;
     //  The battle parties (Teams::make_battle_parties()): due when "battle_parties" is not off and a team has no party that holds it.

@@ -241,6 +241,7 @@ def record(spec):
             rec.add("battle_result", script.get("fought", 0), script.get("resume"))
             return script.get("fought", 0)
         G.auto_battle = auto_battle
+        G.bag_before_battles = lambda: rec.add("bag_first")
         due = list(spec.get("teams_due", [False]))
         teams = list(spec.get("teams", []))
 

@@ -314,6 +314,17 @@ bool play_game(Host& host, State& state, const QString& package, QJsonObject& da
         beat();
     };
 
+    //  First the bag (Dennis, 6 December): when it is full, the rewards of the teams round and the battles do not fit.
+    if (!state.done && !event_run){
+        try{
+            host.bag_before_battles();
+        }catch (const Flow::Interrupted&){
+            throw;
+        }catch (const std::exception& e){
+            host.log(QString("bag clean-up: error %1").arg(QString::fromUtf8(e.what())));
+        }
+        beat();
+    }
     //  (a run of an event catches: no teams, no battles.)  First the teams (the weekly round, when it is due: it makes the battle parties too),
     //  then the battle parties, then the battles: they fight with the best team.
     if (!state.done && !event_run && host.teams_due(package)){

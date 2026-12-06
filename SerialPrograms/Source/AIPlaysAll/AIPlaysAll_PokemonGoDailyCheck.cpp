@@ -205,6 +205,9 @@ public:
         }
         return result;
     }
+    void bag_before_battles() override{
+        out("bag_first", "the bag before the teams and the battles");
+    }
     bool teams_due(const QString& package) override{
         const QJsonArray event = out("teams_due", "is it time for the teams");
         if (event.at(2).toString() != package){
