@@ -15342,6 +15342,11 @@ void Canvas::report_presence(){
     }else if (m_page != nullptr && QString(m_page->name()) == "host"){
         state = m_app_busy ? "running" : "program";
         title = m_page->about();
+    }else if (m_app_busy){
+        //  A program runs on the page with the programs (where they run since
+        //  its layouts): it said "games" there, and the main window did not
+        //  see that a program started (AIPlaysAll_Host.cpp, watch_program_start()).
+        state = "running";
     }else{
         state = "games";
     }

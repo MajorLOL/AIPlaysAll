@@ -698,6 +698,54 @@ bool close_instance(const QString& id){
     return send_instance_command(instance_link_name(shared_base_path(), "i" + id), "close");
 }
 
+const char* const CLOSE_IF_IDLE_COMMAND = "close-if-idle";
+
+bool close_instance_if_idle(const QString& id){
+    if (!valid_instance_id(id) || g_test_run){
+        return false;
+    }
+    return send_instance_command(instance_link_name(shared_base_path(), "i" + id), CLOSE_IF_IDLE_COMMAND, 500);
+}
+
+namespace{
+std::function<QString()>& idle_check(){
+    static std::function<QString()> check;
+    return check;
+}
+}
+
+void set_idle_check(std::function<QString()> check){
+    idle_check() = std::move(check);
+}
+
+QString instance_not_idle_reason(){
+    if (g_test_run){
+        return "a run of the tests";
+    }
+    const std::function<QString()>& check = idle_check();
+    if (!check){
+        return "no main window yet (the intro or the setup)";
+    }
+    return check();
+}
+
+void handle_close_if_idle(){
+    const QString reason = instance_not_idle_reason();
+    if (!reason.isEmpty()){
+        global_logger_tagged().log(
+            "Installations: a program started in another installation; this one stays open: " + reason.toStdString() + ".",
+            COLOR_BLUE
+        );
+        return;
+    }
+    global_logger_tagged().log(
+        "Installations: a program started in another installation and nothing runs here: this one closes "
+        "(its options are saved; open it again from the overview).",
+        COLOR_BLUE
+    );
+    close_instance_windows();
+}
+
 bool start_overview_process(){
     if (g_test_run){
         return false;
@@ -1031,6 +1079,25 @@ int run_instances_checks(Logger& logger){
         check(timer.elapsed() < 1000, "and it does not wait for it");
         InstanceLink again(name, nullptr);
         check(again.listening(), "the name is free again when the first has ended");
+    }
+
+    //  An installation that does nothing closes when another one starts a
+    //  program: only when its main window says nothing is lost, never in a
+    //  run of the tests, never without a main window (the intro, the setup).
+    {
+        const bool was_test_run = g_test_run;
+        std::function<QString()> before = idle_check();
+        g_test_run = false;
+        set_idle_check(nullptr);
+        check(!instance_not_idle_reason().isEmpty(), "idle: no main window, it stays open");
+        set_idle_check([]{ return QString("a program runs"); });
+        check(instance_not_idle_reason() == "a program runs", "idle: the main window says why it stays open");
+        set_idle_check([]{ return QString(); });
+        check(instance_not_idle_reason().isEmpty(), "idle: the main window says nothing is lost, it may close");
+        g_test_run = true;
+        check(!instance_not_idle_reason().isEmpty(), "idle: never in a run of the tests");
+        g_test_run = was_test_run;
+        set_idle_check(std::move(before));
     }
 
     logger.log(

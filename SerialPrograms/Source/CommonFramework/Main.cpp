@@ -401,6 +401,11 @@ int run_program(int argc, char *argv[]){
                     AIPlaysAll::bring_instance_forward();
                 }else if (command == "close"){
                     AIPlaysAll::close_instance_windows();
+                }else if (command == AIPlaysAll::CLOSE_IF_IDLE_COMMAND){
+                    //  Later, not inside the answer: the main window waits for it.
+                    QTimer::singleShot(0, qApp, []{
+                        AIPlaysAll::handle_close_if_idle();
+                    });
                 }
             }
         );
