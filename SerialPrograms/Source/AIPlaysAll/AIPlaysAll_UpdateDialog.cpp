@@ -622,8 +622,18 @@ void start_update_check_at_start(QWidget* window, const QString& project_url, co
     QString updated_build;
     QString message;
     const bool had_outcome = take_update_outcome(data, ok, updated_build, message);
+
+    //  What earlier updates left in Updates/ (about 500 MB a build): at every
+    //  start, not only right after an update. Right after one the step that
+    //  installed it can still hold its files (they stayed then, build after
+    //  build), so once more a while later. A folder changed in the last 10
+    //  minutes is a download going on: it stays.
+    clean_old_updates(data, 10 * 60);
+    QTimer::singleShot(15 * 60 * 1000, window, [data]{
+        clean_old_updates(data, 10 * 60);
+    });
+
     if (had_outcome){
-        clean_old_updates(data);
         if (ok){
             log_line("this is build " + updated_build.toStdString() + " now: the update worked.");
         }else{

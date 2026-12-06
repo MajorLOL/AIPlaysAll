@@ -62,6 +62,8 @@ static const double THEIR_ATTACK = 12.0;
 static const double OUR_ATTACK = 4.0;
 static const double ATTACK_EDGES = 1.5;
 static const double PRE_FIGHT_TAPS = 25.0;
+static const double FIGHT_PICTURE_EVERY = 15.0;     //  in the fight a picture is kept this often (g_battle_fight_1.png ... _6) ...
+static const double FIGHT_PICTURE_HIDE = 0.04;      //  ... with the top of it black: the status bar of the phone (clock, notifications)
 static const double FIGHT_WAIT_LOOK = 8.0;
 static const double SWEEP_SECONDS = 0.6;
 static const int FOE_CHECK_EVERY = 3;
@@ -107,6 +109,8 @@ std::vector<std::pair<QString, std::vector<double>>> loop_constants(){
         {"ATTACK_EDGES", {(double)ATTACK_EDGES}},
         {"PRE_FIGHT_TAPS", {(double)PRE_FIGHT_TAPS}},
         {"FIGHT_WAIT_LOOK", {(double)FIGHT_WAIT_LOOK}},
+        {"FIGHT_PICTURE_EVERY", {(double)FIGHT_PICTURE_EVERY}},
+        {"FIGHT_PICTURE_HIDE", {FIGHT_PICTURE_HIDE}},
         {"SWEEP_SECONDS", {(double)SWEEP_SECONDS}},
         {"FOE_CHECK_EVERY", {(double)FOE_CHECK_EVERY}},
         {"SHIELDS_BACK", {(double)SHIELDS_BACK}},
@@ -167,6 +171,7 @@ Fight::Features fight_features(const Vision::Seen& s){
     f.shields_foe = s.shields.foe;
     f.lit[0] = s.ready.first;
     f.lit[1] = s.ready.second;
+    f.one = s.one;
     if (s.balls.has_value()){
         f.has_balls = true;
         f.balls[0] = s.balls->me.red;
@@ -1016,6 +1021,7 @@ private:
     ThrowState thr;
     std::shared_ptr<LittleGame> mini;
     std::pair<bool, bool> lit_prev{false, false};
+    struct{ double t = -100.0; int n = 0; } fight_pics;     //  the last picture of the fight that was kept (FIGHT_PICTURE_EVERY)
     std::optional<double> lit_t[2];
     std::optional<int> last_lit_b;
     double last_lit_t = 0.0;
@@ -1239,7 +1245,9 @@ Result Battle_Loop::run(){
                     }
                     if (bars.on && st == "other" && (feat.hp.me.has_value() || feat.hp.foe.has_value())){
                         feat.hud = true;
-                        feat.ready = Vision::charge_ready(small);
+                        const std::pair<bool, bool> two = Vision::charge_ready(small);
+                        feat.one = Vision::charge_one(small, two);
+                        feat.ready = feat.one ? std::make_pair(true, false) : two;
                         st = "fight";
                     }
                 }
@@ -1395,6 +1403,7 @@ Result Battle_Loop::run(){
                 const std::pair<bool, bool> ready = feat.ready;     //  what this picture says about the two buttons
                 if (eyes.video){                        //  on the video a button is lit when two pictures in a row say so (one can be a
                     feat.ready = {ready.first && lit_prev.first, ready.second && lit_prev.second};  //  flash or a banner over the label)
+                    feat.one = feat.one && feat.ready.first;
                 }
                 lit_prev = st == "fight" ? ready : std::make_pair(false, false);    //  (a flash or a banner)
                 for (int b = 0; b < 2; b++){
@@ -1453,6 +1462,18 @@ Result Battle_Loop::run(){
                         }
                     }
                     looker.ask(shot);                   //  (names and labels are read next to this loop)
+                    if (now - fight_pics.t >= FIGHT_PICTURE_EVERY){
+                        fight_pics.t = now;
+                        fight_pics.n = fight_pics.n % 6 + 1;
+                        cv::Mat pic = shot.clone();
+                        pic.rowRange(0, (int)(FIGHT_PICTURE_HIDE * pic.rows)).setTo(cv::Scalar::all(0));
+                        host.save_picture(QString("g_battle_fight_%1.png").arg(fight_pics.n), pic);
+                        log(fight.one
+                            ? QString("battle: g_battle_fight_%1.png kept - charged attack buttons ready: %2 (one button, in the middle)")
+                                  .arg(fight_pics.n).arg(ready.first ? "yes" : "no")
+                            : QString("battle: g_battle_fight_%1.png kept - charged attack buttons ready: %2 / %3")
+                                  .arg(fight_pics.n).arg(ready.first ? "yes" : "no", ready.second ? "yes" : "no"));
+                    }
                     ready_n = (!mini && feat.get_ready) ? ready_n + 1 : 0;
                     if (ready_n >= (eyes.video ? 2 : 1)){   //  our charged attack starts, and it was not thrown from here: a tap of the
                         ready_n = 0;                    //  fast attacks on its button did it
@@ -1500,7 +1521,14 @@ Result Battle_Loop::run(){
                             end_minigame();             //  (one that was given up: this throw takes its place)
                             const int button = throw_->button;
                             const Move move = throw_->move;
-                            const Point xy = frac_xy(Vision::BTN_X[button], Vision::BTN_Y);
+                            double bx = Vision::BTN_X[button];
+                            {
+                                std::lock_guard<std::recursive_mutex> g(flock);
+                                if (fight.one){
+                                    bx = Vision::BTN_MID;
+                                }
+                            }
+                            const Point xy = frac_xy(bx, Vision::BTN_Y);
                             const double t_tap = now_();
                             tapper.tap(xy.x, xy.y, 90);
                             thr.b = button;
@@ -1513,7 +1541,7 @@ Result Battle_Loop::run(){
                             //  itself took - together the time the throw came late)
                             const double lit_since = (lit_t[button].has_value() && *lit_t[button] != 0.0) ? *lit_t[button] : t_tap;
                             log(QString("battle: throwing %1 on the %2 button - %3 (seen ready %4 s before, the tap took %5 s)")
-                                .arg(move.name, button == 0 ? "left" : "right", throw_->why)
+                                .arg(move.name, bx == Vision::BTN_MID ? "middle" : button == 0 ? "left" : "right", throw_->why)
                                 .arg(fixed(std::max(t_tap - lit_since, 0.0), 1)).arg(fixed(thr.t - t_tap, 1)));
                             mini = std::make_shared<LittleGame>(move, thr.t, learned, button);     //  its little game: swipe the icons
                             std::optional<Move> other;
@@ -1577,7 +1605,12 @@ Result Battle_Loop::run(){
                         }
                     }
                     if (spot.has_value()){
-                        tapper.aim(frac_xy(Vision::BTN_X[*spot], Vision::BTN_Y));
+                        bool one = false;
+                        {
+                            std::lock_guard<std::recursive_mutex> g(flock);
+                            one = fight.one;
+                        }
+                        tapper.aim(frac_xy(one ? Vision::BTN_MID : Vision::BTN_X[*spot], Vision::BTN_Y));
                     }else{
                         tapper.aim(std::nullopt);
                     }
@@ -1804,8 +1837,9 @@ Result Battle_Loop::run(){
                     if (kind == "party"){
                         versus_seen = 0.0;              //  (no VS screen: this is still the party screen)
                     }
-                    log("battle: waiting - screen is " + kind + " (" + Nav::reads(lines, 90) + ")");
-                    if (look_.n == 2){
+                    const QString seen_text = Nav::reads_private(lines, 90);
+                    log("battle: waiting - screen is " + kind + " (" + seen_text + ")");
+                    if (look_.n == 2 && !seen_text.contains(Nav::PRIVATE_AFTER)){     //  (no picture with the names of the trainers)
                         host.save_picture("g_battle_wait.png", real);
                     }
                     QString res = Nav::result_word(result_words(host, real));

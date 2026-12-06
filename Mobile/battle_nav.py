@@ -57,6 +57,32 @@ def reads(lines, n=150):
     return " ".join(seen)[:n] or "nothing"
 
 
+HATCH_PAGE_WORDS = 3         # the page of a Pokémon that has just hatched: at least this many words are read on it
+
+
+def hatching(lines):
+    """'Oh?': an egg hatches (6 December: this screen stood in the way of the battles for a minute).  Only that
+    word is on the screen."""
+    return "".join(c for c in text_of(lines) if c.isalpha()).upper() == "OH"
+
+
+def hatched_page(lines):
+    """After 'Oh?': the screen of the Pokémon that came out of the egg (its name, CP, ...), not the egg itself."""
+    return not hatching(lines) and len(words_of(lines)) >= HATCH_PAGE_WORDS
+
+
+PRIVATE_AFTER = "STARTING"   # 'BATTLE STARTING...': the names of the two trainers follow it on the screen
+
+
+def reads_private(lines, n=150):
+    """reads() for a screen that can show the names of the trainers (the screen before a fight: BATTLE
+    STARTING... and both names, above and below it): only BATTLE STARTING... is said, so that no name ends up in a log."""
+    text = reads(lines, 100000)
+    if PRIVATE_AFTER not in text:
+        return text[:n]
+    return "BATTLE " + PRIVATE_AFTER + "... (the other words, the names of the trainers, are left out)"
+
+
 def _phrase(lines, phrase, th=0.8):
     """True when the words of `phrase` follow each other in one OCR line (each
     word may be misread a little)."""
@@ -316,6 +342,49 @@ def party_title(lines, k=1.0):
         if "MAX CP" in t and i > 0:
             return lines[i - 1][0]
     return ""
+
+
+# The party screen with the party the game chose ("Recommended Battle Party"): a row with the CP of the three
+# Pokémon ('CP 1476 CP 1468 CP 1423') and, under their pictures, their names.  The names stand right above the
+# USE THIS PARTY button, which hides a part of them, and the reading of the whole screen leaves them out (build
+# 0.3.0.20): they are read again from a band of their own, PARTY_NAMES below the row of the CP.
+PARTY_NAMES = (0.09, 0.185)             # the band of the names: this far under the row of the CP (in screen heights)
+PARTY_NAME_X = 0.12                     # a name belongs to the CP above it: no farther from it (in screen widths)
+
+
+def party_cps(lines, h=2208):
+    """The CP of the Pokémon on the party screen: [(cp, x, y), ...] from left to right, at most three.  Only
+    a line in the lower half that says CP (or has two numbers or more: 'CE 1423' is a CP too) and only numbers
+    of 10 to 9999."""
+    for t, _x, y, ws in lines:
+        if y < 0.5 * h:
+            continue
+        found = []
+        for w, wx, wy in ws:
+            digits = re.sub(r"[^0-9]", "", w)
+            if 2 <= len(digits) <= 4 and len(digits) >= len(re.sub(r"[^A-Z0-9]", "", w.upper())) - 2:
+                cp = int(digits)
+                if 10 <= cp <= 9999:
+                    found.append((cp, wx, wy))
+        if found and (len(found) >= 2 or "CP" in t.replace(" ", "")):
+            return sorted(found, key=lambda c: c[1])[:3]
+    return []
+
+
+def party_names(cps, lines, w=1768):
+    """The names under the CP of the party screen (`lines`: the band of the names): [(name, cp), ...] in the
+    order of `cps`, only those with a name (a word of three letters or more, no farther than PARTY_NAME_X from
+    its CP)."""
+    words = [(t, x) for t, x, _y in words_of(lines) if len(re.sub(r"[^A-Z]", "", _plain(t))) >= 3]
+    pairs = sorted((abs(x - cx), i, j) for i, (_cp, cx, _cy) in enumerate(cps) for j, (_t, x) in enumerate(words)
+                   if abs(x - cx) <= PARTY_NAME_X * w)
+    name = {}
+    used = set()
+    for _d, i, j in pairs:                       # (the nearest first, every name and every CP once)
+        if i not in name and j not in used:
+            name[i] = words[j][0]
+            used.add(j)
+    return [(name[i], cp) for i, (cp, _cx, _cy) in enumerate(cps) if i in name]
 
 
 def party_members(lines, names):

@@ -196,6 +196,8 @@ struct StoryRuntime{
     //  The POKeDEX table (the program's option): what is caught, what is
     //  still wanted in the chosen game. Not null while the program runs.
     StoryCollectionTable* collection = nullptr;
+    //  The fossil of Mt. Moon (the option "Fossil at Mt. Moon").
+    StoryFossil fossil = StoryFossil::DOME;
     //  Its counts at the last save (a reset goes back to them).
     std::map<std::string, StoryCollectionCount> collection_at_save;
     //  Said once in a run: the table is far behind the game's own count.

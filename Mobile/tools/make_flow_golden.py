@@ -123,6 +123,8 @@ GREY30 = rect([0.0, 1.0, 0.0, 1.0, [225, 225, 225]])   # every pixel 30 levels d
 GREY20 = rect([0.0, 1.0, 0.0, 1.0, [235, 235, 235]])   # ... 20 levels
 
 
+FRAMED = [[0.682, 0.707, 0.158, 0.842, ORANGE], [0.725, 0.747, 0.158, 0.842, ORANGE]]   # (the two strips of a framed button)
+SEASON = [ln("SEASON RESULTS", 600, 470), ln("WINS BATTLES STREAK", 400, 1060)]
 HOME = [ln("GO BATTLE LEAGUE", 600, 900), ln("BASIC REWARDS", 650, 1700)]
 PARTY = [ln("GREAT LEAGUE", 600, 300), ln("MAX CP PER POKEMON: 1500", 500, 380), ln("MEDICHAM AZUMARILL", 500, 600),
          ln("CHOOSE YOUR PARTY", 500, 800), ln("USE THIS PARTY", 700, 1930)]
@@ -154,6 +156,17 @@ SCREENS = {
     "rewards": {"pic": ["fight", "result_loss"], "label": "OK", "lines": [ln("RANK 7 REWARDS", 600, 600)]},
     "shop": {"pic": ["fight", "result_loss"], "label": "BUY 100 COINS", "lines": [ln("SPECIAL OFFER", 600, 600)]},
     "party": {"pic": ["white"], "lines": PARTY},
+    # the party the game chose, with its CP and, under the pictures, the names (build 0.3.0.20)
+    "party_cp": {"pic": ["white"], "lines": PARTY[:4] + [["CP 1476 CP 1468 CE 1423", 462, 1494, [["CP", 462, 1500], ["1476", 586, 1489], ["CP", 793, 1500],
+                                                                                    ["1468", 916, 1489], ["CE", 1124, 1500],
+                                                                                    ["1423", 1247, 1489]]],
+                                                         ["GOREBYSS SCIZOR TOGETIC", 552, 1819,
+                                                          [["GOREBYSS", 552, 1821], ["SCIZOR", 884, 1815], ["TOGETIC", 1215, 1822]]]]
+                                                + PARTY[4:]},
+    "party_cp_odd": {"pic": ["white"], "lines": PARTY[:4] + [["CP 1476 CP 1468", 462, 1494, [["CP", 462, 1500], ["1476", 586, 1489], ["CP", 793, 1500],
+                                                                            ["1468", 916, 1489]]],
+                                                             ["XQZWV SCIZOR", 552, 1819, [["XQZWV", 552, 1821], ["SCIZOR", 884, 1815]]]]
+                                                    + PARTY[4:]},
     "catch": {"pic": ["fight", "versus"], "lines": [], "class": ["encounterScreen", 0.9]},
     "stuck": {"pic": ["fight", "versus"], "lines": []},
     "home_done2": {"pic": ["done", False], "lines": HOME + [ln("COLLECT COLLECT", 230, 1985)]},
@@ -162,6 +175,10 @@ SCREENS = {
     "home_max": {"pic": ["battle", "home_battle"], "label": "BATTLE",
                  "lines": HOME + [ln("YOU'VE REACHED THE MAXIMUM NUMBER OF BATTLES FOR", 300, 1180), ln("TODAY.", 800, 1250)]},
     "wrong": {"pic": ["white"], "lines": []},
+    # (an egg hatches, 6 December: 'Oh?', the egg that cracks, the page of the new Pokémon)
+    "hatch": {"pic": ["white"], "lines": [ln("Oh?", 860, 500)]},
+    "hatching": {"pic": ["white"], "lines": []},
+    "hatched": {"pic": ["white"], "lines": [ln("CP 512", 800, 300), ln("NOCTOWL", 800, 900), ln("WEIGHT HEIGHT", 600, 1500)]},
     # (the screens around them)
     "map": {"pic": ["white"], "lines": [], "map": True},
     "menu": {"pic": ["white"], "lines": MENU},
@@ -184,6 +201,9 @@ SCREENS = {
     "popup_faint": {"pic": rect(POPUP, [0.855, 0.865, 0.45, 0.55, [130, 205, 132]]), "label": "OK", "lines": [ln("THANK YOU FOR PLAYING", 500, 900)]},
     "popup_collect_coins": {"pic": rect(POPUP), "label": "COLLECT POKECOINS", "lines": [ln("THANK YOU FOR PLAYING", 500, 900)]},
     "orange_busy": {"pic": rect([0.95, 0.99, 0.32, 0.71, ORANGE], [0.9566, 0.9600, 0.45, 0.55, WHITE]), "label": "", "lines": HOME},
+    # (SEASON RESULTS of build 0.3.0.11: CLAIM REWARDS! in orange, with a white line around the inside of its edge)
+    "season": {"pic": rect(*FRAMED), "label": "CLAIM REWARDS!", "lines": SEASON},
+    "season_coins": {"pic": rect(*FRAMED), "label": "100 POKECOINS", "lines": SEASON},
     "popup_coins": {"pic": rect(POPUP), "label": "100 POKECOINS", "lines": [ln("THANK YOU FOR PLAYING", 500, 900)]},
     "reward_coins": {"pic": rect(POPUP), "label": "100 POKECOINS", "lines": [ln("REWARDS", 600, 600)]},
     "home_label_premium": {"pic": rect(UPPER), "label": "PREMIUM BATTLE", "lines": [ln("GO BATTLE LEAGUE", 600, 860)]},
@@ -261,8 +281,8 @@ class World:
             return self.queue.pop(0)
         return scene_of(self, "pic")
 
-    def lines(self, y0):
-        return [ln_ for ln_ in scene_of(self, "lines", None) or [] if ln_[2] >= y0]
+    def lines(self, y0, y1=None):
+        return [ln_ for ln_ in scene_of(self, "lines", None) or [] if ln_[2] >= y0 and (y1 is None or ln_[2] < y1)]
 
 
 # ---------------------------------------------------------------------- the rules of the screens of the tests
@@ -391,6 +411,9 @@ def stories():
     add("a_popup_button_that_collects_coins", walk("popup_collect_coins", [["popup_collect_coins", "tap", [0.33, 0.67, 0.83, 0.89], "party"]], back=False))
     add("a_claim_button_that_is_cut_off_and_busy", walk("orange_busy", [["orange_busy", "tap", [0.3, 0.5, 0.95, 2.0], "home_battle"],
                                                                       ["home_battle", "tap", [0.32, 0.71, 0.972, 2.0], "party"]]))
+    add("the_claim_of_the_season_results", walk("season", [["season", "tap", [0.4, 0.6, 0.69, 0.74], "home_battle"],
+                                                         ["home_battle", "tap", [0.32, 0.71, 0.972, 2.0], "party"]]))
+    add("an_orange_button_of_the_season_that_costs_coins", walk("season_coins", back=False))
     add("a_claim_button_that_costs_coins", walk("home_claim", claim_rules(after="reward_coins")))
     add("a_battle_button_of_the_premium_rewards_by_its_label", walk("home_label_premium", [["home_label_premium", "swipe_up", None, "home_scrolled"],
                                                                                          ["home_scrolled", "tap", [0.32, 0.71, 0.80, 0.85], "party"]]))
@@ -413,6 +436,13 @@ def stories():
     add("the_menu_has_no_battle_tile", walk("menu_no_battle", close_menu + [["map", "tap", [0.4, 0.6, 0.85, 0.95], "menu"]]))
     add("the_menu_never_opens_the_battle_screen", walk("menu", close_menu))
     add("the_menu_does_not_stay_open", walk("map"))
+    hatch_rules = [["hatch", "tap", [0.45, 0.55, 0.45, 0.55], "hatching"], ["hatching", "tap", [0.45, 0.55, 0.45, 0.55], "hatched"],
+                   ["hatched", "back", None, "map"]]
+    add("an_egg_hatches_on_the_way", walk("hatch", hatch_rules + menu_rules))
+    add("an_egg_hatches_and_the_map_comes_back", walk("hatch", [["hatch", "tap", [0.45, 0.55, 0.45, 0.55], "map"]] + menu_rules))
+    add("an_egg_that_does_not_hatch", walk("hatch"))
+    add("an_egg_hatches_on_the_way_back", leave("hatch", hatch_rules))
+    add("an_egg_that_does_not_hatch_on_the_way_back", leave("hatch"))
     add("the_league_list", walk("league", [["league", "tap", [0.40, 0.50, 0.30, 0.33], "party"]]))
     add("the_league_is_not_on_the_list", walk("league", [], league="Master League"))
     add("the_league_tap_does_not_work", walk("league"))
@@ -478,6 +508,10 @@ def stories():
     battle_rules = [["home_battle", "tap", [0.32, 0.71, 0.972, 2.0], "party"], ["party", "tap", [0.4, 0.6, 0.85, 0.9], "wrong"],
                     ["wrong", "any", None, "wrong"]]
     add("three_battles", run("home_battle", 3, battle_rules, fights))
+    for scene in ("party_cp", "party_cp_odd"):
+        rules = [[r[0].replace("party", scene) if r[0] == "party" else r[0], r[1], r[2], scene if r[3] == "party" else r[3]]
+                 for r in battle_rules]
+        add("the_party_on_the_screen_" + scene, run("home_battle", 2, rules, fights))
     add("battles_that_end_on_the_map", run("home_battle", 2, battle_rules,
                                            [dict(f, scene="map") for f in fights]))
     add("a_fight_without_a_result_then_the_fight_is_still_on", run("home_battle", 3, battle_rules, [
@@ -619,7 +653,7 @@ def record(spec):
         BE.load_team = lambda: [types.SimpleNamespace(name=n, label=n) for n in spec["names"]]
 
         def ocr_lines(img, y0=0, y1=None, scale=1.0):
-            lines = world.lines(y0)
+            lines = world.lines(y0, y1)
             rec.add("ocr", img.shape[0], img.shape[1], y0, y1, scale, mean(img), lines)
             return lines
 
@@ -649,14 +683,15 @@ def record(spec):
             f = spec["fights"][min(rec.fights, len(spec["fights"]) - 1)]
             rec.fights += 1
             spots = None if use_spots is None else [list(p) for p in use_spots]
+            mons = [[m.label, m.cp] for m in team or [] if hasattr(m, "cp")]       # (the team it fights with)
             if f.get("raise") == "interrupt":
-                rec.add("fight", spots, None, "interrupt")
+                rec.add("fight", spots, None, "interrupt", mons)
                 raise KeyboardInterrupt()
             if f.get("raise") == "error":
-                rec.add("fight", spots, None, "error")
+                rec.add("fight", spots, None, "error", mons)
                 raise RuntimeError("boom")
             res = {"result": f["result"], "why": f.get("why", ""), "seconds": f["seconds"], "gave_up": bool(f.get("gave_up"))}
-            rec.add("fight", spots, res, "")
+            rec.add("fight", spots, res, "", mons)
             Clock.t += f["seconds"]
             if "scene" in f:
                 world.go(f["scene"])
@@ -743,7 +778,8 @@ def record(spec):
 
 
 CONSTANTS = ("BATTLE_NAV_STEPS", "BATTLE_NAV_SECONDS", "COLLECT_TAPS", "CLAIM_TAPS", "CLAIM_STEPS", "CLAIM_SECONDS", "CLAIM_TAP_ON",
-             "HOME_SCROLL", "HOME_SCROLL_MS", "HOME_TAPS", "POPUP_TAPS", "WELCOME_BUTTON", "MENU_BTN", "TH_CLASS")
+             "HOME_SCROLL", "HOME_SCROLL_MS", "HOME_TAPS", "POPUP_TAPS", "WELCOME_BUTTON", "MENU_BTN", "TH_CLASS",
+             "FRAME_X", "FRAME_GAP", "HATCH_TAPS", "HATCH_EVERY", "HATCH_SEEN")
 
 
 def constants():

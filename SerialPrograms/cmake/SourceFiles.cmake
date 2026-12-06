@@ -1623,6 +1623,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PhoneRules.h
     Source/AIPlaysAll/AIPlaysAll_PhoneView.cpp
     Source/AIPlaysAll/AIPlaysAll_PhoneView.h
+    Source/AIPlaysAll/AIPlaysAll_PiAgentUpdate.cpp
+    Source/AIPlaysAll/AIPlaysAll_PiAgentUpdate.h
     Source/AIPlaysAll/AIPlaysAll_PiFinder.cpp
     Source/AIPlaysAll/AIPlaysAll_PiFinder.h
     Source/AIPlaysAll/AIPlaysAll_PiCard.cpp
@@ -1641,6 +1643,14 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PokemonGoCatch.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoCatch.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoCatchCheck.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoCollection.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoCollection.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoCollectionCheck.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoTeams.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoTeams.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoTeamsCheck.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoTeamsFiles.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoTeamsFiles.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoChapter.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoChapter.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoDaily.cpp

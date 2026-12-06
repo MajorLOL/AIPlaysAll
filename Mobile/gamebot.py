@@ -2050,6 +2050,15 @@ def bag_keep(name, plan=None):
     return None
 
 
+def bag_room(lines):
+    """[items in the bag, room in it] from 'ITEMS 664/625' at the top of the bag, or None when it is not read."""
+    for w, _x, y in _words(lines):
+        m = re.fullmatch(r"([0-9]{1,4})/([0-9]{1,4})", w)
+        if m and y < 450 and int(m.group(2)) > 0:
+            return [int(m.group(1)), int(m.group(2))]
+    return None
+
+
 def bag_rows(lines, h, plan=None):
     """[(name, keep, x, y, count or None)]: the rows of a bag page whose item has a rule (see bag_plan).
     count: the number under the item's picture ('x487'), when it was read."""
@@ -2110,8 +2119,26 @@ def _discard_dialog(img):
     box = img[max(0, ny - int(0.045 * h)):ny + int(0.045 * h), int(0.38 * w):int(0.62 * w)]
     gray = cv2.cvtColor(box, cv2.COLOR_BGR2GRAY)
     _t, bw = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-    digits = re.sub(r"\D", "", ocr_line(bw).replace("O", "0").replace("o", "0"))
+    digits = _discard_digits(ocr_line(bw))
+    if not digits:              # (build 0.3.0.11: a lone digit close to the edges was not read) - once more with white around it
+        digits = _discard_digits(ocr_line(cv2.copyMakeBorder(bw, 40, 40, 40, 40, cv2.BORDER_CONSTANT, value=255)))
     return title[0], (int(digits) if digits else None), yes, no, ny
+
+
+DISCARD_LOOKALIKE = {"A": "4", "S": "5", "B": "8", "Z": "2", "G": "6", "T": "7", "D": "0"}   # letters the thin digits are read as
+
+
+def _discard_digits(read):
+    """The digits of the number of 'Discard ...?' as read; one sign like l or | alone is a 1, and in a short read (3 signs at most)
+    one letter that looks like a digit is that digit (build 0.3.0.14: the thin 4 was read as A).  Never more than one sign is
+    guessed; a wrong guess gets NO, because the number has to be the one that was set."""
+    read = read.replace("O", "0").replace("o", "0")
+    bare = read.strip()
+    if bare in ("I", "l", "|", "!", "i"):
+        read = "1"
+    elif 0 < len(bare) <= 3 and sum(c in DISCARD_LOOKALIKE for c in bare) == 1 and all(c.isdigit() or c in DISCARD_LOOKALIKE for c in bare):
+        read = "".join(DISCARD_LOOKALIKE.get(c, c) for c in bare)
+    return re.sub(r"\D", "", read)
 
 
 def _canvas(img, x, y):
@@ -2152,6 +2179,12 @@ def clean_bag():
     gone, done, prev, still = 0, set(), None, 0
     plan = bag_plan()
     log("bag clean-up: the bag is full - discarding: " + ", ".join(f"{r.title()} down to {k}" for r, k in plan))
+    # (build 0.3.0.14: after the last item that could be discarded the whole rest of the bag was scrolled through)
+    order = [r for r, _k in plan]
+    last = max((i for i, (_r, k) in enumerate(plan) if k < bag_rules.MAX_KEEP), default=-1)   # the last kind that may go
+    seen = -1                                        # the furthest kind of the list that was seen in the bag
+    berries = min([i for i, r in enumerate(order) if "BERRY" in r.split()], default=None)   # the last group of the list
+    room = None                                      # [items in the bag, room in it] as read at the top
     pages = acts = 0
     while pages < BAG_CLEAN_PAGES and acts < 3 * len(plan) + 10:
         img = S.screenshot()
@@ -2160,7 +2193,12 @@ def clean_bag():
         if S.on_map(img):
             log("bag clean-up: the bag closed - stopping")
             break
-        todo = [r for r in bag_rows(lines, h, plan) if r[0] not in done and 0.12 * h < r[3] < 0.86 * h]
+        if room is None:
+            room = bag_room(lines)
+        rows = bag_rows(lines, h, plan)
+        here = [order.index(r[0]) for r in rows if r[0] in order and 0.12 * h < r[3] < 0.86 * h]
+        seen = max([seen] + here)
+        todo = [r for r in rows if r[0] not in done and 0.12 * h < r[3] < 0.86 * h]
         acted = False
         for name, keep, x, y, count in todo:
             done.add(name)
@@ -2190,12 +2228,20 @@ def clean_bag():
                 S.tap(*_canvas(shot, *yes))
                 gone += want
                 log(f"bag clean-up: discarded {want} {name.title()}")
+                if room is not None and room[0] - gone < room[1]:
+                    log(f"bag clean-up: the bag is not full any more ({room[0] - gone}/{room[1]}) - stopping")
             time.sleep(2.0)
             acted = True
             break                                    # (the list changed: read this page again)
         if acted:
+            if room is not None and room[0] - gone < room[1]:
+                break
             acts += 1
             continue
+        if (last < 0 or seen > last or order[last] in done
+                or (berries is not None and seen >= berries and not here)):   # (a page after the berries: none of the list is left)
+            log("bag clean-up: past the last kind that may be discarded - not scrolling further")
+            break
         pages += 1
         if prev is not None and not screen_changed(img, prev, 0.003):
             still += 1
@@ -2805,6 +2851,21 @@ def white_words(pic, x0, y0, x1, y1, lines=1, wide=1900.0):
     return ocr_line(cv2.copyMakeBorder(img, 20, 20, 20, 20, cv2.BORDER_CONSTANT, value=255), lines)
 
 
+def framed_buttons(buttons):
+    """battle_vision.wide_buttons() with a button that has a white line around the inside of its edge (CLAIM
+    REWARDS! of SEASON RESULTS) made whole again: that line cuts it into an upper and a lower strip of the same
+    width, close above each other.  Those two become one button (lowest first, as before)."""
+    out = []
+    for b in sorted(buttons, key=lambda b: b["y0"]):
+        last = out[-1] if out else None
+        if (last and last["color"] == b["color"] and abs(last["x0"] - b["x0"]) <= FRAME_X and abs(last["x1"] - b["x1"]) <= FRAME_X
+                and 0.0 <= b["y0"] - last["y1"] <= FRAME_GAP):
+            out[-1] = dict(last, y1=b["y1"])
+        else:
+            out.append(dict(b))
+    return sorted(out, key=lambda b: -b["y1"])
+
+
 def button_label(img, button):
     """The white text on a button of battle_vision.wide_buttons() ('CLAIM RANK REWARDS!', 'LET'S GO!', 'OK'),
     '' when it is not read.  ocr_lines() does not read white letters on a green or orange button.  Here the
@@ -3217,6 +3278,7 @@ cal = {"k": RING_SPEED,       # ring shrink per second of holding
        "lat": 55.0,           # ms per injected touch event (learned)
        "rel": 0.3,            # s the throw itself takes (learned)
        "aim": 0.0,            # px correction of the curveball landing point (learned)
+       "power": 1.0,          # factor for the length of the throw, learned from balls that fell short (see learn_power)
        "obs": [],             # last throws: (ring measured, s until release, ring at release)
        "c_live": -0.12,       # the same as c for a picture of the live video: it came in a little after it was taken
        "obs_live": []}        # ... and the throws that were timed with the live video
@@ -3498,14 +3560,28 @@ def find_ball(img, before):
     return x, y, a
 
 
+def _flight(imgs, before, ring):
+    """(first picture, x where the ball came down next to the Pokémon or None, y where the ball was seen last or None).
+    The last picture of the flight is kept as g_flight_1.png ... g_flight_6.png (to see afterwards how far a ball went)."""
+    first, land_x = _landing(imgs, before, ring)
+    last_y = None
+    for im in imgs:
+        b = find_ball(im, before)
+        if b:
+            last_y = b[1]
+    throw_mem["flights"] = throw_mem["flights"] % 6 + 1
+    save_async(f"g_flight_{throw_mem['flights']}.png", imgs[-1])
+    return first, land_x, last_y
+
+
 def watch_flight(before, ring):
     """Screenshots while the ball flies. Returns (first screenshot, x where the ball came down
-    next to the Pokémon or None)."""
+    next to the Pokémon or None, y where the ball was seen last or None)."""
     if S.live_stream() is not None:               # the live video: a picture every tenth of a second
         time.sleep(0.15)
         imgs = [im for _t, im in S.live_frames(1.0, 0.12)][:8]
         if imgs:
-            return _landing(imgs, before, ring)
+            return _flight(imgs, before, ring)
     shots = []
     with ThreadPoolExecutor(4) as pool:
         time.sleep(0.2)
@@ -3519,8 +3595,8 @@ def watch_flight(before, ring):
             except Exception:  # noqa: BLE001
                 pass
     if not imgs:
-        return None, None
-    return _landing(imgs, before, ring)
+        return None, None, None
+    return _flight(imgs, before, ring)
 
 
 def _landing(imgs, before, ring):
@@ -3534,6 +3610,50 @@ def _landing(imgs, before, ring):
         if near:
             land_x = min(near, key=lambda b: abs(b[1] - want_y))[0]
     return imgs[0], land_x
+
+
+# How long a throw is: the predictor gives it from the ring, but it hardly looks at the size of the ring - a Pokémon
+# that stands further away (a small ring) gets nearly the same throw as one close by (build 0.3.0.11: the balls fell
+# short).  So the length is learned from where the ball ends: a ball that hits rises into the air and stays there
+# (the Pokémon goes in), a ball that falls short comes down on the ground in front of it, below the ring.
+SHORT_BELOW = 0.5             # ball seen last this many ring heights below the middle of the ring: the throw fell short
+POWER_STEP = 0.06             # after a short throw the next one at the same Pokémon is this much longer ...
+POWER_LEARN = 0.02            # ... and the length every Pokémon starts with this much (cal["power"], kept)
+POWER_EASE = 0.005            # a throw that was not short: the kept length goes back towards 1.0 this much
+POWER_MAX = 1.3               # never longer than this
+SAME_POKEMON_S = 40.0         # a throw this soon after the last one, at a ring of about the same size and place ...
+SAME_RING = 0.25              # ... (width at most this share different, middle at most 150 px away) is at the same Pokémon
+throw_mem = {"power": None, "t": 0.0, "ring": None, "flights": 0}   # the length for the Pokémon of the last throw
+
+
+def throw_power(ring, now):
+    """The factor for the length of this throw: the one of the Pokémon of the last throw when this is the same one,
+    otherwise the learned one (cal["power"])."""
+    last = throw_mem["ring"]
+    same = throw_mem["power"] is not None and now - throw_mem["t"] <= SAME_POKEMON_S and (
+        ring is None or last is None or (abs(ring[4] - last[0]) <= SAME_RING * max(last[0], 1) and abs(ring[2] - last[1]) <= 150))
+    if not same:                                  # (no ring seen: the same Pokémon when the last throw was just before)
+        throw_mem["power"] = cal["power"]
+    throw_mem["t"] = now
+    if ring is not None:
+        throw_mem["ring"] = [ring[4], ring[2]]
+    return throw_mem["power"]
+
+
+def learn_power(ring, last_y):
+    """After a throw: where the ball was seen last says whether it fell short (log, and the next throw longer)."""
+    if ring is None or last_y is None:
+        return
+    rel = (last_y - ring[3]) / max(ring[5], 1)
+    if rel > SHORT_BELOW:
+        throw_mem["power"] = min(throw_mem["power"] + POWER_STEP, POWER_MAX)
+        cal["power"] = min(cal["power"] + POWER_LEARN, POWER_MAX)
+        log(f"ball seen last {rel:.2f} ring heights below the middle of the ring: the throw fell SHORT - the next throw at this "
+            f"Pokémon {throw_mem['power']:.2f}x as long (new Pokémon start at {cal['power']:.2f}x)")
+    else:
+        if cal["power"] > 1.0:
+            cal["power"] = max(cal["power"] - POWER_EASE, 1.0)
+        log(f"ball seen last {rel:+.2f} ring heights from the middle of the ring (not short)")
 
 
 throw_stats = {"n": 0, "on": 0}   # timed throws and how many got the ring size that was wanted (for the log)
@@ -3627,7 +3747,10 @@ def throw_touch(brain, curve, target, target_name, aim_dx=0, power=1.0):
         dy, dur = THROW_FALLBACK
         tx = W // 2
         log("target ring not found - default throw")
-    tx, dy = tx + aim_dx, dy * power              # 'realistic throwing': not dead centre every time
+    length = throw_power(ring, time.time())
+    if length != 1.0:
+        log(f"throw {length:.2f}x as long as the predictor says (learned from balls that fell short)")
+    tx, dy = tx + aim_dx, dy * power * length     # 'realistic throwing': not dead centre every time
     dur_ms = max(int(dur * THROW_BOOST), 60)
     steps = int(min(max(round(dur_ms / max(cal["lat"], 5.0)), 2), 8))
     lean = curve_lean(tx) if curve else 0
@@ -3672,7 +3795,7 @@ def throw_touch(brain, curve, target, target_name, aim_dx=0, power=1.0):
     log(f"  hold time: {'live video' if live_timed else 'screenshot'} {t_grab:.1f} s + ring search {t_find:.1f} s + "
         f"spin still going {t_spin:.1f} s + ring wait {wait:.1f} s + release {t_rel - t_b:.1f} s")
 
-    first, land_x = watch_flight(before, ring)     # where does the ball go, and how big was the ring?
+    first, land_x, last_y = watch_flight(before, ring)   # where does the ball go, and how big was the ring?
     if first is not None and expect is not None:
         m = measure_ring(first, ring)
         if m:
@@ -3709,6 +3832,7 @@ def throw_touch(brain, curve, target, target_name, aim_dx=0, power=1.0):
                 f"by {step_px:+.0f} px (correction now {cal['aim']:.0f} px)")
         else:
             log(f"ball came down {abs(err)} px {side} of the Pokémon" + (f" (meant {aim_dx:+d})" if aim_dx else "") + verdict)
+    learn_power(ring, last_y)
     save_cal()
     return t_rel
 
@@ -3793,7 +3917,7 @@ def throw_ball(brain):
         dy, dur = THROW_FALLBACK
         tx = BALL_XY[0]
         log("target ring not found - default throw")
-    S.swipe(BALL_XY[0], BALL_XY[1], int(min(max(tx + aim_dx, 20), W - 20)), max(int(BALL_XY[1] + dy * power), 50),
+    S.swipe(BALL_XY[0], BALL_XY[1], int(min(max(tx + aim_dx, 20), W - 20)), max(int(BALL_XY[1] + dy * power * throw_power(ring, time.time())), 50),
             max(int(dur * THROW_BOOST), 60))
     return time.time()
 
@@ -4244,6 +4368,17 @@ def _tap_word(lines, *words, below=0.0, h=2208):
     return None
 
 
+def _reward_encounter(lines):
+    """'A Pokémon has appeared!' (a Pokémon of the GO Pass, 6 December): START ENCOUNTER, never LATER - the normal bot
+    catches it, and the quests are looked at again a minute after it."""
+    found = _tap_word(lines, "START", "ENCOUNTER")
+    if not found:
+        return False
+    log(f"quests: a Pokémon came as a reward - START ENCOUNTER at ({found[1]}, {found[2]}), the normal bot catches it")
+    quest_state["t"] = time.time() - QUEST_EVERY + 60
+    return True
+
+
 def claim_quests():
     """The quest button is gold: claim what the GO Pass has (VIEW REWARDS -> CLAIM ALL), close with the X.
     Returns 'claimed', 'nothing', 'catch' (a Pokémon came as a reward: the normal bot catches it) or
@@ -4257,6 +4392,8 @@ def claim_quests():
     if S.on_map(shot):
         log("quests: the quest screen did not open")
         return "failed"
+    if _reward_encounter(lines):
+        return "catch"
     h = shot.shape[0]
     if not _tap_word(lines, "GO PASS"):
         log(f"quests: no GO PASS tab ({_reads(lines, 80)})")
@@ -4294,6 +4431,8 @@ def claim_quests():
         log("quests: CLAIM ALL")
         time.sleep(4.0)
         shot = S.screenshot()
+        if _reward_encounter(ocr_lines(shot, 300, 2150, 0.6)):
+            return "catch"
         name, score = screen_class(shot)
         if name == "encounterScreen" and score >= TH_CLASS:
             log("quests: a Pokémon came as a reward - the normal bot catches it")
@@ -4309,6 +4448,174 @@ def claim_quests():
     if not claimed:                                      # (the button stays gold for something else: research)
         quest_state["t"] = time.time() + QUEST_NOTHING - QUEST_EVERY
     return "claimed" if claimed else "nothing"
+
+
+# The eggs (6 December, Dennis): an egg that has no incubator yet goes into one - always the egg with the fewest km, and
+# never into an incubator that costs PokéCoins (only one with 'N USE' under it, or the infinite one).  The way:
+# map -> main menu -> POKÉMON -> tab EGGS -> the egg -> its page ('Use an Incubator to hatch this Egg.') -> an incubator
+# of the row INCUBATORS -> (INCUBATE) -> back to the map.  The eggs of Bonus Storage cannot be incubated: left alone.
+EGG_EVERY = 30 * 60           # s: the eggs are looked at at most this often
+EGG_NONE = 2 * 60 * 60        # s: after a look that found no free incubator, the next one waits this long
+EGG_TRIES = 4                 # eggs tapped at most in one look (one that is in an incubator already: the next one)
+EGG_TAP_UP = 0.10             # an egg is tapped this far (a fraction of the WIDTH: the game scales by it) above its km label
+EGG_TILE_UP = 0.10            # an incubator is tapped this far above its label ('1 USE', the infinity sign)
+EGG_KM = re.compile(r"(\d+(?:[.,]\d+)?) ?/ ?(\d+) ?KM")
+EGG_USES = re.compile(r"(\d+) ?USES?\b")
+EGG_INFINITE = ("∞", "OO", "CO", "0O", "O0", "C0")   # how the reader writes the infinity sign of the infinite incubator
+egg_state = {"t": 0.0}
+
+
+def _matches(line, pattern):
+    """The places of a pattern in one OCR line, by its words: [(match, x, y)], x the middle of the first and the last
+    word of the match.  (The reader puts the labels of a row of eggs in one line.)"""
+    _t, _x, y, ws = line
+    text, owner = "", []
+    for i, (w, _wx, _wy) in enumerate(ws):
+        if text:
+            text += " "
+            owner.append(i)
+        text += w.upper()
+        owner += [i] * len(w)
+    out = []
+    for m in pattern.finditer(text):
+        first, last = ws[owner[m.start()]], ws[owner[m.end() - 1]]
+        out.append((m, (first[1] + last[1]) // 2, first[2]))
+    return out
+
+
+def egg_labels(lines, h):
+    """The km labels of the eggs of the tab EGGS, above Bonus Storage: [(walked, km, x, y)] ('0 / 2 km': '0', 2)."""
+    bonus = min([y for t, _x, y, _ws in lines if "BONUS" in t.upper()] or [10 * h])
+    out = []
+    for line in lines:
+        if line[2] >= bonus:
+            continue
+        for m, x, y in _matches(line, EGG_KM):
+            out.append((m.group(1), int(m.group(2)), x, y))
+    return out
+
+
+def egg_incubators(lines):
+    """The incubators of the row INCUBATORS of the page of an egg that may be used: the infinite one first, then those
+    with 'N USE' under them, left to right.  Never one with a price in PokéCoins (it has no such label).
+    [(name, x, y)]."""
+    tops = [y for t, _x, y, _ws in lines if "INCUBATORS" in t.upper().replace(" ", "")]
+    if not tops:
+        return []
+    top = min(tops)
+    infinite, uses = [], []
+    for line in lines:
+        if line[2] <= top:
+            continue
+        for w, x, y in line[3]:
+            if w.upper() in EGG_INFINITE:
+                infinite.append(("the infinite one", x, y))
+        for m, x, y in _matches(line, EGG_USES):
+            uses.append(("'%s'" % m.group(0), x, y))
+    return infinite + sorted(uses, key=lambda u: u[1])
+
+
+def _egg_unhatched(lines):
+    """The page of an egg that has no incubator: 'Use an Incubator to hatch this Egg.'"""
+    return "USEANINCUBATOR" in "".join(t.upper().replace(" ", "") for t, _x, _y, _ws in lines)
+
+
+EGG_BUY = ("BUY", "PURCHASE", "POKECOIN", "POKÉCOIN", "SHOP")   # a screen with these words is never touched (it sells something)
+
+
+def _egg_buying(lines):
+    """A screen that sells something (an incubator for PokéCoins): the eggs go back, nothing is tapped on it."""
+    text = " ".join(t.upper() for t, _x, _y, _ws in lines)
+    return any(word in text for word in EGG_BUY)
+
+
+def eggs_due():
+    return setting("eggs", True) and time.time() - egg_state["t"] >= EGG_EVERY
+
+
+def _tap_menu_word(lines, target, below=0.0, above=1.0, h=2208):
+    """Tap the first word that is like `target` (capitals, an accent may be read or not) between `below` and `above`."""
+    for w, x, y in BN.words_of(lines):
+        if below * h <= y < above * h and BN.like(w.upper(), target, 0.8):
+            S.tap(x, y)
+            return True
+    return False
+
+
+def incubate_eggs():
+    """Put the egg with the fewest km that has no incubator into a free incubator that costs nothing (see EGG_EVERY).
+    Returns 'incubated', 'nothing' (no egg without one, or no free incubator) or 'failed'."""
+    egg_state["t"] = time.time()
+    log("eggs: looking for an egg without an incubator")
+    S.tap(*MENU_BTN)
+    shot = _settled(2.0)
+    h, w = shot.shape[:2]
+    result, why = "failed", ""
+    if not _tap_menu_word(ocr_lines(shot, 100, None, 0.6), "POKEMON", 0.3, 0.9, h):
+        why = "no POKÉMON in the main menu"
+    else:
+        shot = _settled(2.5)
+        if not _tap_menu_word(ocr_lines(shot, 100, None, 0.6), "EGGS", 0.0, 0.15, h):
+            why = "no tab EGGS"
+        else:
+            shot = _settled(2.0)
+            tried = set()
+            why = f"every egg that was tapped ({EGG_TRIES}) is in an incubator already"
+            result = "nothing"
+            for _ in range(EGG_TRIES):
+                lines = ocr_lines(shot, 100, None, 0.6)
+                eggs = sorted((km, y, x) for walked, km, x, y in egg_labels(lines, h)
+                              if walked == "0" and (km, x // 40, y // 40) not in tried)
+                if not eggs:
+                    result, why = "nothing", "no egg without an incubator"
+                    break
+                km, y, x = eggs[0]
+                tried.add((km, x // 40, y // 40))
+                log(f"eggs: the egg of {km} km at ({x}, {y})")
+                S.tap(x, int(y - EGG_TAP_UP * w))
+                shot = _settled(2.0)
+                lines = ocr_lines(shot, 100, None, 0.6)
+                if not _egg_unhatched(lines):
+                    log(f"eggs: that egg is in an incubator already ({_reads(lines, 60)})")
+                    S.back()
+                    shot = _settled(2.0)
+                    continue
+                tiles = egg_incubators(lines)
+                if not tiles:
+                    result, why = "nothing", "no free incubator that costs no PokéCoins"
+                    egg_state["t"] = time.time() + EGG_NONE - EGG_EVERY
+                    break
+                for name, tx, ty in tiles:
+                    log(f"eggs: the incubator {name} at ({tx}, {ty})")
+                    S.tap(tx, int(ty - EGG_TILE_UP * w))
+                    shot = _settled(2.0)
+                    lines = ocr_lines(shot, 100, None, 0.6)
+                    if _egg_buying(lines):
+                        break
+                    if _egg_unhatched(lines):
+                        for word, wx, wy in BN.words_of(lines):
+                            if word.upper() == "INCUBATE":
+                                log(f"eggs: INCUBATE at ({wx}, {wy})")
+                                S.tap(wx, wy)
+                                shot = _settled(2.0)
+                                lines = ocr_lines(shot, 100, None, 0.6)
+                                break
+                    if _egg_buying(lines):
+                        break
+                    if not _egg_unhatched(lines):
+                        result, why = "incubated", f"the egg of {km} km is in the incubator {name}"
+                        break
+                if result != "incubated":
+                    result, why = "failed", ("a screen to buy something came up - not touching it" if _egg_buying(lines)
+                                             else "the incubators did not take the egg")
+                break
+    log(f"eggs: {why}")
+    for _ in range(4):                                   # back to the map
+        if S.on_map(S.screenshot()):
+            break
+        S.back()
+        time.sleep(1.5)
+    return result
 
 
 HEAT_EVERY = 60              # s between two looks at the temperatures
@@ -4487,6 +4794,14 @@ def step(brain):
             res = "failed"
         if res != "failed":
             return 1.0
+    if name == "mapScreen" and eggs_due():
+        try:
+            res = incubate_eggs()
+        except Exception as e:  # noqa: BLE001
+            log(f"eggs: error {e}")
+            res = "failed"
+        if res != "failed":
+            return 1.0
     if name == "mapScreen":
         perf["shot"] += shot_cost
         perf["t_step"] = t_step
@@ -4641,6 +4956,7 @@ COLLECT_TAPS = 6             # gold COLLECT tiles of a Battle screen with a grey
 CLAIM_TAPS = 4               # the claim button of the Battle screen is tapped this often at most
 CLAIM_STEPS = 14             # screens looked at after it (the rank-up and its rewards) ...
 CLAIM_SECONDS = 150          # ... and the most time that may take
+FRAME_X, FRAME_GAP = 0.01, 0.03   # two strips of one framed button: the same left and right ends, at most this far apart
 CLAIM_NOT = ("SHOP", "BUY", "COIN", "SHARE", "EXCHANGE", "PREMIUM", "PASS", "PURCHASE")   # buttons never tapped there
 CLAIM_TAP_ON = (0.5, 0.30)   # where a screen with nothing to tap on it is tapped to go on (tap to continue)
 # When a new set of five battles starts, the card of the Battle screen is longer ('Choose a reward tier ...') and
@@ -4651,6 +4967,31 @@ HOME_SCROLL_MS = 900
 HOME_TAPS = 4                # the BATTLE button is tapped this often at most
 POPUP_TAPS = 4               # pop-ups on the way (Welcome to the GO Battle League: LET'S GO!) tapped away at most
 WELCOME_BUTTON = (0.5, 0.916)   # where LET'S GO! is when the button itself is not seen
+HATCH_TAPS = 10              # an egg hatches ('Oh?'): the middle of the screen is tapped this often at most ...
+HATCH_EVERY = 2.5            # ... this many seconds apart, until the page of the new Pokémon (closed with BACK) or the map
+HATCH_SEEN = 2               # the hatching is gone through this often at most in one walk to the battles
+
+
+def hatch_egg(beat=None):
+    """'Oh?' on the screen: an egg hatches.  It goes on with taps, not with BACK: tap the middle of the screen
+    until the page of the new Pokémon is there (closed with BACK) or the map.  True when the hatching is over."""
+    log("egg: an egg hatches ('Oh?') - tapping the screen until the Pokémon is there")
+    for i in range(HATCH_TAPS):
+        S.tap(*_frac_xy((0.5, 0.5)))
+        time.sleep(HATCH_EVERY)
+        if beat:
+            beat()
+        shot = S.screenshot()
+        if S.on_map(shot):
+            log(f"egg: hatched after {i + 1} tap(s) - the map is back")
+            return True
+        if BN.hatched_page(ocr_lines(shot, 100, None, 0.6)):
+            log(f"egg: hatched after {i + 1} tap(s) - closing the page of the new Pokémon with BACK")
+            S.back()
+            time.sleep(2.0)
+            return True
+    log(f"egg: still hatching after {HATCH_TAPS} taps")
+    return False
 
 
 def _battle_kind(shot, lines):
@@ -4663,6 +5004,7 @@ def _battle_to_map(beat=None, leaving_setup=False):
     BACK on the league list or the party screen asks 'Exit the Trainer Battle?': with leaving_setup (we
     only looked at those screens, no fight was started) it is answered with YES, otherwise with NO."""
     yes_taps = 0
+    hatch_tried = False
     for i in range(10):
         shot = S.screenshot()
         if S.on_map(shot):
@@ -4686,6 +5028,9 @@ def _battle_to_map(beat=None, leaving_setup=False):
                 S.back()
         elif kind == "menu":
             S.tap(*MENU_BTN)                         # the X of the main menu
+        elif kind == "other" and BN.hatching(lines) and not hatch_tried:
+            hatch_tried = True                       # (an egg hatches: BACK does not end that; tapped through once)
+            hatch_egg(beat)
         else:
             S.back()
         time.sleep(2.5)
@@ -4724,6 +5069,7 @@ def battle_open_menu(beat=None, stop=None, restart=False, stay=False, leagues_on
     collect = {"taps": 0}     # the gold COLLECT tiles of the rewards of a set (tapped when the BATTLE button is grey)
     scroll = {"down": 0, "up": 0}                # how often the Battle screen was scrolled
     popups = 0                                   # pop-ups that were tapped away
+    hatches = 0                                  # eggs that hatched on the way
     max_steps, max_seconds = BATTLE_NAV_STEPS, BATTLE_NAV_SECONDS
     step = -1
 
@@ -4777,8 +5123,13 @@ def battle_open_menu(beat=None, stop=None, restart=False, stay=False, leagues_on
         screen is about buying, leaving or giving something away.  None: do not tap."""
         if BN.danger_words(lines):
             return None
-        green = [b for b in BV.wide_buttons(shot) if b["color"] == "green"]
+        buttons = framed_buttons(BV.wide_buttons(shot))
+        green = [b for b in buttons if b["color"] == "green"]
         if not green:                                # (not found as a button, but the place of NEXT BATTLE is green)
+            for b in (b for b in buttons if b["color"] == "orange"):   # (SEASON RESULTS: CLAIM REWARDS! in orange -
+                text = button_label(shot, b)                            #  only tapped when its label is read and goes on)
+                if BN.go_on_label(text) and not BN.keep_off_label(text) and not any(bad in text for bad in CLAIM_NOT):
+                    return _frac_xy(BV.button_spot(b)) + (text,)
             if BV.result_button(shot):
                 return _frac_xy(BV.TAP_NEXT) + ("label not read",)
             if BV.done_button(shot) and (BN.result_word(_result_words(shot)) or BN.result_kind(lines)):
@@ -4808,6 +5159,15 @@ def battle_open_menu(beat=None, stop=None, restart=False, stay=False, leagues_on
             kind = _battle_kind(shot, lines)
             if kind != "party":                          # (the party screen gets its own picture below)
                 save_async(f"g_battle_s{step}.png", shot)
+            if kind == "other" and BN.hatching(lines):  # an egg hatches ('Oh?'): tapped through, then on as before
+                hatches += 1
+                if hatches > HATCH_SEEN:
+                    info["why"] = "an egg hatches ('Oh?') and the screen does not go on"
+                    break
+                max_steps += 1
+                max_seconds += HATCH_TAPS * HATCH_EVERY
+                hatch_egg(beat)
+                continue
             if collect["taps"] and kind not in ("home", "party", "league", "map") and not claim["since"]:
                 # a reward tile was collected and something else is on the screen: a Pokémon to catch (the
                 # rewards of a set can be an encounter, 22 November) - leave it as it is, BACK would run away
@@ -4843,6 +5203,12 @@ def battle_open_menu(beat=None, stop=None, restart=False, stay=False, leagues_on
                 info["title"] = BN.party_title(lines, k)
                 info["members"] = BN.party_members(lines, names)
                 info["use_spots"] = BN.party_use_spots(lines, k)
+                cps = BN.party_cps(lines, shot.shape[0])
+                if cps:                                  # (the names under the CP: a band of their own, see there)
+                    y = min(c[2] for c in cps)
+                    h = shot.shape[0]
+                    info["seen"] = BN.party_names(cps, ocr_lines(shot, y + int(BN.PARTY_NAMES[0] * h),
+                                                                 y + int(BN.PARTY_NAMES[1] * h)), shot.shape[1])
                 save_async("g_battle_party.png", shot)
                 break
             if kind == "map":
@@ -5100,6 +5466,9 @@ THEIR_ATTACK = 12.0            # s after a question: name boxes without an HP ba
 OUR_ATTACK = 4.0               # ... and this long after our little game the banner of ours - not the plain fight
 ATTACK_EDGES = 1.5             # s of plain fight that are counted for the time a charged attack took (its edges)
 PRE_FIGHT_TAPS = 25.0          # fast attacks start at the VS screen already (taps before the fight are ignored)
+FIGHT_PICTURE_EVERY = 15.0     # in the fight a picture is kept this often: g_battle_fight_1.png ... _6 (build 0.3.0.12:
+#                               a whole fight without a charged attack, and no picture to see why)
+FIGHT_PICTURE_HIDE = 0.04      # ... with the top of it black: the status bar of the phone (clock, notifications)
 FIGHT_WAIT_LOOK = 8.0          # unknown screen this long (before the fight / after it): read it
 
 
@@ -6006,6 +6375,7 @@ def fight_battle(beat=None, stop=None, team=None, use_spots=None, stream=None):
     # picture that counted, an HP bar was seen in this fight, when a little game of ours last ended
     bars = {"n": 0, "on": False}   # the fight is known by its HP bars only (see BARS_ONLY)
     learned = load_minigames()
+    fight_pics = {"t": -100.0, "n": 0}     # the last picture of the fight that was kept (FIGHT_PICTURE_EVERY)
     keys = {}                 # fingerprints of the two name boxes: side -> [the text now, a new one, times seen]
     versus_seen = 0.0         # when the VS screen was last seen
     tim = {"n": 0, "t": time.monotonic(), "feat": 0.0, "logged": 0}     # how long the pictures take
@@ -6121,7 +6491,9 @@ def fight_battle(beat=None, stop=None, team=None, use_spots=None, stream=None):
                             "fighting on the HP bars (a recording of this fight would show why)")
                         save_async("g_battle_bars.png", shot)
                     if bars["on"] and st == "other" and (feat["hp"][0] is not None or feat["hp"][1] is not None):
-                        feat = dict(feat, hud=True, ready=BV.charge_ready(small))
+                        two = BV.charge_ready(small)
+                        one = BV.charge_one(small, two)
+                        feat = dict(feat, hud=True, ready=(True, False) if one else two, one=one)
                         st = "fight"
                 six = feat.get("balls")                      # the Poké Balls of the name boxes: who can still fight
                 if six and sum(six["me"]) == 3 and sum(six["foe"]) == 3:       # (all six: none under a banner)
@@ -6244,6 +6616,7 @@ def fight_battle(beat=None, stop=None, team=None, use_spots=None, stream=None):
                 ready = feat["ready"]                        # what this picture says about the two buttons
                 if eyes.video:                               # on the video a button is lit when two pictures in a
                     feat = dict(feat, ready=tuple(a and b for a, b in zip(ready, lit_prev)))   # row say so (one can
+                    feat["one"] = bool(feat.get("one")) and feat["ready"][0]
                 lit_prev = ready if st == "fight" else (False, False)   # be a flash or a banner over the label)
                 for b in (0, 1):
                     lit_t[b] = (lit_t[b] or t_seen) if st == "fight" and ready[b] else None
@@ -6278,6 +6651,15 @@ def fight_battle(beat=None, stop=None, team=None, use_spots=None, stream=None):
                                 with flock:
                                     fight.read_names(side)
                     looker.ask(shot)                         # (names and labels are read next to this loop)
+                    if now - fight_pics["t"] >= FIGHT_PICTURE_EVERY:
+                        fight_pics["t"] = now
+                        fight_pics["n"] = fight_pics["n"] % 6 + 1
+                        pic = shot.copy()
+                        pic[:int(FIGHT_PICTURE_HIDE * pic.shape[0])] = 0
+                        save_async(f"g_battle_fight_{fight_pics['n']}.png", pic)
+                        log(f"battle: g_battle_fight_{fight_pics['n']}.png kept - charged attack buttons ready: "
+                            + (f"{'yes' if ready[0] else 'no'} (one button, in the middle)" if fight.one else
+                               f"{'yes' if ready[0] else 'no'} / {'yes' if ready[1] else 'no'}"))
                     ready_n = ready_n + 1 if mini is None and feat.get("get_ready") else 0
                     if ready_n >= (2 if eyes.video else 1):  # our charged attack starts, and it was not thrown from
                         ready_n = 0                          # here: a tap of the fast attacks on its button did it
@@ -6313,14 +6695,17 @@ def fight_battle(beat=None, stop=None, team=None, use_spots=None, stream=None):
                         if throw:
                             end_minigame()                   # (one that was given up: this throw takes its place)
                             button, move, why = throw
-                            xy = _frac_xy((BV.BTN_X[button], BV.BTN_Y))
+                            with flock:
+                                bx = BV.BTN_MID if fight.one else BV.BTN_X[button]
+                            xy = _frac_xy((bx, BV.BTN_Y))
                             t_tap = time.monotonic()
                             tapper.tap(*xy, 90)
                             thr.update(b=button, xy=xy, t=time.monotonic(), tries=0, dark=0)
                             thr["until"] = thr["t"] + CHARGE_HOLD
                             # (for the log: how old the first picture of the ready button was when the tap went
                             # out, and how long the tap itself took - together the time the throw came late)
-                            log(f"battle: throwing {move.name} on the {'left' if button == 0 else 'right'} button - "
+                            log(f"battle: throwing {move.name} on the "
+                                f"{'middle' if bx == BV.BTN_MID else 'left' if button == 0 else 'right'} button - "
                                 f"{why} (seen ready {max(t_tap - (lit_t[button] or t_tap), 0.0):.1f} s before, "
                                 f"the tap took {thr['t'] - t_tap:.1f} s)")
                             mini = Minigame(move, thr["t"], learned, button)   # its little game: swipe the icons
@@ -6365,7 +6750,9 @@ def fight_battle(beat=None, stop=None, team=None, use_spots=None, stream=None):
                                         "middle of the screen is tapped again (GAMEBOT_FIGHT_AIM=0 switches this off "
                                         "for good)")
                             arm.update(b=spot, t=now)
-                    tapper.aim(_frac_xy((BV.BTN_X[spot], BV.BTN_Y)) if spot is not None else None)
+                    with flock:
+                        one = fight.one
+                    tapper.aim(_frac_xy((BV.BTN_MID if one else BV.BTN_X[spot], BV.BTN_Y)) if spot is not None else None)
                     # A fight that is lost is given up: our last Pokémon against two or more, and it loses the duel
                     # it is in (the same answer several times in a row - one reading of an HP bar is not enough)
                     if out["gave_up"] and now - give["yes"] > 8.0:
@@ -6521,8 +6908,9 @@ def fight_battle(beat=None, stop=None, team=None, use_spots=None, stream=None):
                     kind = _battle_kind(real, lines)
                     if kind == "party":
                         versus_seen = 0.0                    # (no VS screen: this is still the party screen)
-                    log(f"battle: waiting - screen is {kind} ({BN.reads(lines, 90)})")
-                    if look["n"] == 2:
+                    seen_text = BN.reads_private(lines, 90)
+                    log(f"battle: waiting - screen is {kind} ({seen_text})")
+                    if look["n"] == 2 and BN.PRIVATE_AFTER not in seen_text:   # (no picture with the names of the trainers)
                         save_async("g_battle_wait.png", real)
                     res = BN.result_word(_result_words(real)) or BN.result_kind(lines)
                     if res and (BV.result_button(real) or BV.done_button(real)):
@@ -6592,6 +6980,7 @@ def battle_run(beat, stop, count, team=None, no_more=None):
     """Fights `count` battles one after the other: map -> party screen -> USE THIS PARTY -> fight -> NEXT
     BATTLE (or the check mark when that is all there is: it leads to the Battle screen) -> party screen again
     ... and goes back to the map at the end.  Returns {"fought": n, "wins": n}."""
+    import battle_engine as BE
     res = {"fought": 0, "wins": 0}
     failures = 0
     league = battle_league()
@@ -6644,10 +7033,23 @@ def battle_run(beat, stop, count, team=None, no_more=None):
                 + ("" if title_ok else f" - this is not '{league}', not fighting"))
             if not title_ok:
                 break
+            fighting = team
+            if info.get("seen"):
+                party = BE.team_from_party(info["seen"], team if team is not None else BE.load_team())
+                said = ", ".join(f"{name} (CP {cp})" for name, cp in info["seen"])
+                if party is None:
+                    log(f"battle: the party on the screen is {said} - a name is not known, fighting with the team "
+                        "in mind")
+                else:
+                    mind = team if team is not None else BE.load_team()
+                    if [(m.species, m.cp) for m in party] != [(m.species, m.cp) for m in mind]:
+                        log("battle: the party on the screen is " + ", ".join(f"{m.label} (CP {m.cp})" for m in party)
+                            + " - fighting with it" + (" (not " + ", ".join(m.label for m in mind) + ")" if mind else ""))
+                    fighting = party
             x, y = info["use_spots"][0]
             log(f"battle: battle {n} of {count} - tapping USE THIS PARTY at ({x}, {y})")
             S.tap(x, y)
-            fought = fight_battle(beat, stop, team, info["use_spots"])
+            fought = fight_battle(beat, stop, fighting, info["use_spots"])
             if fought["result"]:
                 res["fought"] += 1
                 res["wins"] += fought["result"] == "win"

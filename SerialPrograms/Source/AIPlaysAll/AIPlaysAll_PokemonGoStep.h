@@ -113,6 +113,10 @@ public:
     //  throws std::runtime_error).
     virtual bool quests_due(const cv::Mat& img) = 0;
     virtual QString claim_quests() = 0;
+    //  Is it time to look for an egg without an incubator (eggs_due()), and put the egg of the fewest km in a free incubator (incubate_eggs():
+    //  'incubated', 'nothing' or 'failed'; never an incubator that costs PokéCoins; throws std::runtime_error).
+    virtual bool eggs_due() = 0;
+    virtual QString incubate_eggs() = 0;
     //  The Team GO Rocket battle: 'failed' when it did not work out (throws std::runtime_error).
     virtual QString rocket_battle() = 0;
     //  What is done at the map, the stop and the catch screen: the seconds to wait.  (The host calls Map::do_map(), Map::do_pokestop() and

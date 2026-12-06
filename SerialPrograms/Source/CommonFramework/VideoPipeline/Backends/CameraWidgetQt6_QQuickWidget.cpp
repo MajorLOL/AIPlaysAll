@@ -165,6 +165,16 @@ void CameraVideoSource::init(
         &m_camera->camera(), [&](const QVideoFrame& frame){
             //  This runs on the QCamera's thread. So it is off the critical path.
 
+            if (surplus_frame(m_kept_time, frame.startTime(), m_fps)){
+                if (!m_surplus_logged){
+                    m_surplus_logged = true;
+                    m_logger.log(
+                        "Video: the card sends more than the " + std::to_string(m_fps) +
+                        " frames a second it was opened with: the extra frames are left out."
+                    );
+                }
+                return;
+            }
             WallClock now = current_time();
             if (!m_last_frame.push_frame(frame, now)){
                 return;
@@ -172,6 +182,21 @@ void CameraVideoSource::init(
             report_source_frame(std::make_shared<VideoFrame>(now, frame));
         }
     );
+}
+
+
+bool surplus_frame(qint64& kept_time, qint64 time, size_t fps){
+    if (fps == 0 || fps > 60 || time < 0){
+        return false;
+    }
+    //  At 60 a frame every 16.7 ms: one within three quarters of that after
+    //  the last kept is one too many. (A step back in time is a new stream.)
+    const qint64 shortest = (qint64)(750000 / fps);
+    if (kept_time >= 0 && time > kept_time && time - kept_time < shortest){
+        return true;
+    }
+    kept_time = time;
+    return false;
 }
 
 
@@ -206,6 +231,7 @@ QWidget* CameraVideoSource::make_display_QtWidget(QWidget* parent){
     mailbox->sink = qml_sink;
     mailbox->display = display;
     mailbox->source = this;
+    mailbox->fps = m_fps;
     display->set_mailbox(mailbox);
 
     //  Forget displays that are gone.
@@ -220,6 +246,10 @@ QWidget* CameraVideoSource::make_display_QtWidget(QWidget* parent){
         m_video_sink.get(), [mailbox](const QVideoFrame& frame){
             std::lock_guard<std::mutex> lg0(mailbox->lock);
             if (mailbox->sink == nullptr){
+                return;
+            }
+            //  Not more frames than the source was opened with.
+            if (surplus_frame(mailbox->kept_time, frame.startTime(), mailbox->fps)){
                 return;
             }
             mailbox->frame = frame;

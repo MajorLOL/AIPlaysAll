@@ -25,6 +25,7 @@
 #include <QColor>
 #include <QComboBox>
 #include <QDialog>
+#include <QMessageBox>
 #include <QDir>
 #include <QEventLoop>
 #include <QFile>
@@ -46,6 +47,7 @@
 #include <QScrollBar>
 #include <QStyle>
 #include <QStyleOptionSlider>
+#include <QTcpServer>
 #include <QTcpSocket>
 #include <QTextEdit>
 #include <QTemporaryDir>
@@ -88,6 +90,7 @@
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryBoxes.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryBump.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryCoins.h"
+#include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryCollection.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryCollectionText.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryData.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDex.h"
@@ -131,6 +134,8 @@
 #include "AIPlaysAll_UpdateDialog.h"
 #include "AIPlaysAll_Panel.h"
 #include "AIPlaysAll_Updater.h"
+#include "AIPlaysAll_Mobile.h"
+#include "AIPlaysAll_PiAgentUpdate.h"
 #include "miniz-3.1.1/miniz.h"
 
 namespace PokemonAutomation{
@@ -2671,6 +2676,28 @@ int check_periodic_runner(Logger& logger){
         runner.stop();
     }
 
+    //  "Run now" brings a runnable that waits for its turn forward. It looked
+    //  for "busy" the wrong way round, so it only did so while the runnable ran:
+    //  the serial port poller, which waits 30 s on Windows between two looks,
+    //  needs it when a device comes or goes.
+    {
+        PeriodicRunner runner;
+        CountingRunnable slow;
+        runner.add_runnable(slow, std::chrono::seconds(60));
+        for (int c = 0; c < 100 && slow.count == 0; c++){
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        const int first = slow.count;
+        runner.trigger_run_now(slow);
+        for (int c = 0; c < 100 && slow.count == first; c++){
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        check(first == 1 && slow.count == 2, "\"run now\" runs a runnable that waits for its turn at once, once");
+        runner.remove_runnable(slow);
+        runner.stop();
+    }
+
     //  A runner that is stopped at any moment ends: the thread looked at the stop without the lock, and a stop that came between that look and its
     //  wait (nothing scheduled) was lost (it waited for ever; a test of the interface did not end and was killed by the CI).
     {
@@ -3071,6 +3098,90 @@ int check_updates(Logger& logger){
         check(transport.calls.size() == 2 && transport.calls[1]->aborted, "closing the window stops the check");
     }
 
+    //  The agent on the Raspberry Pi (AIPlaysAll_PiAgentUpdate.h): a fake agent
+    //  on this computer that runs 0.5.0 until it is asked to update.
+    {
+        QWidget none;
+        QVBoxLayout* none_layout = new QVBoxLayout(&none);
+        add_pi_agent_update(none, none_layout, PiAgentAddress());
+        check(none.findChild<QPushButton*>("ppAboutPiAgentButton") == nullptr, "no Raspberry Pi in the setup: nothing about it");
+
+        QTcpServer server;
+        check(server.listen(QHostAddress::LocalHost), "the fake agent listens");
+        QString version = "0.5.0";
+        int update_posts = 0;
+        QString commit_asked;
+        QObject::connect(&server, &QTcpServer::newConnection, &server, [&]{
+            while (QTcpSocket* socket = server.nextPendingConnection()){
+                std::shared_ptr<QByteArray> data = std::make_shared<QByteArray>();
+                QObject::connect(socket, &QTcpSocket::readyRead, socket, [&, socket, data]{
+                    *data += socket->readAll();
+                    const qsizetype end = data->indexOf("\r\n\r\n");
+                    if (end < 0){
+                        return;
+                    }
+                    static const QRegularExpression LENGTH("Content-Length: *([0-9]+)", QRegularExpression::CaseInsensitiveOption);
+                    const QRegularExpressionMatch length = LENGTH.match(QString::fromLatin1(data->left(end)));
+                    const qsizetype need = length.hasMatch() ? length.captured(1).toLongLong() : 0;
+                    if (data->size() < end + 4 + need){
+                        return;
+                    }
+                    const QByteArray line = data->left(data->indexOf("\r\n"));
+                    const QByteArray body = data->mid(end + 4, need);
+                    QByteArray answer = "{}";
+                    if (line.startsWith("GET /v1/ping ")){
+                        answer = "{\"ok\": true, \"agent\": \"aiplaysall-agent\", \"version\": \"" + version.toUtf8() +
+                            "\", \"features\": [\"update\"]}";
+                    }else if (line.startsWith("POST /v1/update ")){
+                        update_posts++;
+                        commit_asked = QJsonDocument::fromJson(body).object().value("commit").toString();
+                        version = NEWEST_AGENT;
+                        answer = "{\"started\": true, \"running\": true}";
+                    }else if (line.startsWith("GET /v1/update ")){
+                        answer = "{\"running\": false, \"log\": \"== done (0) ==\"}";
+                    }
+                    socket->write(
+                        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " +
+                        QByteArray::number(answer.size()) + "\r\nConnection: close\r\n\r\n" + answer
+                    );
+                    socket->disconnectFromHost();
+                });
+                QObject::connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+            }
+        });
+
+        PiAgentAddress address;
+        address.host = "127.0.0.1";
+        address.port = server.serverPort();
+        address.token = "test";
+        QWidget page;
+        QVBoxLayout* page_layout = new QVBoxLayout(&page);
+        add_pi_agent_update(page, page_layout, address);
+        QPushButton* button = page.findChild<QPushButton*>("ppAboutPiAgentButton");
+        QLabel* status = page.findChild<QLabel*>("ppAboutPiAgentStatus");
+        check(button != nullptr && status != nullptr, "a Raspberry Pi in the setup: the button and its answer");
+        if (button != nullptr && status != nullptr){
+            for (int c = 0; c < 50 && !button->isEnabled(); c++){
+                let_run(100);
+            }
+            check(
+                button->isEnabled() && status->text().contains("0.5.0") && status->text().contains(NEWEST_AGENT) &&
+                button->text().contains(NEWEST_AGENT),
+                "an older agent: its version, the one of this build, and the button to update"
+            );
+            button->click();
+            for (int c = 0; c < 150 && !button->isEnabled(); c++){
+                let_run(100);
+            }
+            check(update_posts == 1, "the button asks the Pi once to update");
+            check(commit_asked.isEmpty() || QRegularExpression("^[0-9a-f]{40}$").match(commit_asked).hasMatch(), "with the commit of this build, or none");
+            check(
+                button->isEnabled() && status->text().contains(NEWEST_AGENT) && !button->text().contains(NEWEST_AGENT),
+                "the new agent answers: done"
+            );
+        }
+    }
+
     logger.log(
         "Update test: " + std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
         wrong == 0 ? COLOR_BLUE : COLOR_RED
@@ -3290,6 +3401,11 @@ int check_updater(const QString& out, Logger& logger){
         QDir().mkpath(T + "data/Updates/0.2.0.12/package");
         clean_old_updates(T + "data/");
         check(!QFileInfo::exists(T + "data/Updates/0.2.0.12"), "what an update left is cleaned up");
+        QDir().mkpath(T + "data/Updates/0.2.0.13/package");
+        clean_old_updates(T + "data/", 10 * 60);
+        check(QFileInfo::exists(T + "data/Updates/0.2.0.13/package"), "a folder of a download going on stays");
+        clean_old_updates(T + "data/");
+        check(!QFileInfo::exists(T + "data/Updates/0.2.0.13"), "and goes once it is old");
     }
 
     //  The download.
@@ -5083,8 +5199,8 @@ int check_next_steps(Logger& logger){
     check(fishing_places == 15 && fishing_fine, "the places fished at, in the story's data");
     check(lap_places == 4 && laps_fine, "the laps and their steps, in the story's data");
     check(rod_ways == 2 && rod_ways_fine, "the ways to the fishing rods");
-    check(gifts == 3 && gifts_fine, "the Pokemon that are given, and their scenes");
-    check(patient_talks == 4 && patient_fine, "the talks with someone who walks around");
+    check(gifts == 4 && gifts_fine, "the Pokemon that are given, and their scenes");
+    check(patient_talks == 6 && patient_fine, "the talks with someone who walks around");
     check(woken == 1, "the SNORLAX that may be left asleep");
 
     //  The towns before the next steps: as many steps as in build 31 (a
@@ -5117,7 +5233,7 @@ int check_next_steps(Logger& logger){
             next_steps += std::string(script.segments[s].id).rfind("C20_", 0) == 0 ? 1 : 0;
         }
         check(found == std::size(towns) && same, "the towns of the collection have the steps they had in build 31");
-        check(next_steps == 114 && last_town + 1 + next_steps == script.segment_count, "the next steps come after the towns");
+        check(next_steps == 116 && last_town + 1 + next_steps == script.segment_count, "the next steps come after the towns");
     }
 
     logger.log(
@@ -5436,9 +5552,9 @@ int check_vitamins_and_coins(Logger& logger){
                 fourth != nullptr && story_once_segment(script, *fourth) &&
                 script.step(*fourth, 0).type == StepType::SKIP_IF_OWNED &&
                 std::string(script.step(*fourth, 0).text) == "hitmontop" && script.step(*fourth, 0).p1 == 1 &&
-                day_care_outs == 15 && outs_with_boxes_check == 1 && fourth_is_tyrogue_check,
+                day_care_outs == 16 && outs_with_boxes_check == 1 && fourth_is_tyrogue_check,
                 "the fourth TYROGUE (build 64): a once segment for HITMONTOP; its Day Care trip is the only one "
-                "of the fifteen that is left out when the boxes hold a TYROGUE"
+                "of the sixteen that is left out when the boxes hold a TYROGUE"
             );
         }
         if (vitamins != nullptr){
@@ -5778,8 +5894,8 @@ int check_leave_out(Logger& logger){
         }
     }
     check(
-        once == 105 && exp_leave_no &&
-        once_ids == "C20_19_DOJO, C20_20_SNORLAX, C20_21_KABUTO, C20_22_AERODACTYL, C20_24_PC_BOXES, C20_25_STONES, "
+        once == 107 && exp_leave_no &&
+        once_ids == "C20_19_DOJO, C20_20_SNORLAX, C20_21_KABUTO, C20_21_OMANYTE, C20_22_AERODACTYL, C20_24_PC_BOXES, C20_25_STONES, "
             "C20_26_TRADE_FARFETCHD, C20_27_TRADE_JYNX, C20_28_TRADE_MR_MIME, C20_29_TRADE_LICKITUNG, "
             "C20_30_MOON_STONE_MANSION, C20_32_MOON_STONE_MT_MOON_1F, "
             "C20_33_MOON_STONE_MT_MOON_B2F, C20_34_SUN_STONE_RUIN_VALLEY, C20_EXP_01_ELITE_FOUR, "
@@ -5801,7 +5917,7 @@ int check_leave_out(Logger& logger){
             "C20_66_DAYCARE_01_PICHU, C20_67_DAYCARE_02_CLEFFA, C20_68_DAYCARE_03_IGGLYBUFF, "
             "C20_69_DAYCARE_04_TOGEPI, C20_70_DAYCARE_05_SMOOCHUM, C20_71_DAYCARE_06_ELEKID, "
             "C20_72_DAYCARE_07_TYROGUE, C20_73_DAYCARE_08_TYROGUE, C20_74_DAYCARE_09_TYROGUE, "
-            "C20_75_DAYCARE_10_KABUTO, C20_76_DAYCARE_11_EEVEE, C20_77_DAYCARE_12_EEVEE, "
+            "C20_75_DAYCARE_10_KABUTO, C20_75_DAYCARE_10_OMANYTE, C20_76_DAYCARE_11_EEVEE, C20_77_DAYCARE_12_EEVEE, "
             "C20_78_DAYCARE_13_EEVEE, C20_79_DAYCARE_14_WYNAUT, C20_79B_VITAMINS, "
             "C20_79C_DAYCARE_15_TYROGUE, "
             "C20_75_LEVEL_20, C20_76_LEVEL_21, C20_77_LEVEL_22, C20_78_LEVEL_23, C20_79_LEVEL_24, "
@@ -5822,7 +5938,8 @@ int check_leave_out(Logger& logger){
         "Day Care's) for what comes out of them with a lot of experience to go, and PORYGON (the Game Corner's "
         "slot machines for 9999 coins) at the end; build 57 (experimental) adds the segment of the vitamins for "
         "a HITMONTOP between the Day Care's eggs and the levels; build 64 (experimental) adds a fourth "
-        "TYROGUE after it, for the HITMONTOP that is still missing when none is left in the boxes"
+        "TYROGUE after it, for the HITMONTOP that is still missing when none is left in the boxes; the option "
+        "\"Fossil at Mt. Moon\" adds OMANYTE's two (the HELIX FOSSIL, its second egg), next to KABUTO's"
     );
     check(
         sevii_saves == 16 && sevii_saves_wrong == 0 && porygon_nurse_saves == 1 && porygon_sevii == 8,
@@ -6081,6 +6198,7 @@ int check_leave_out(Logger& logger){
                 {"C20_73_DAYCARE_08_TYROGUE", "tyrogue", 2},
                 {"C20_74_DAYCARE_09_TYROGUE", "tyrogue", 3},
                 {"C20_75_DAYCARE_10_KABUTO", "kabuto", 2},
+                {"C20_75_DAYCARE_10_OMANYTE", "omanyte", 2},
                 {"C20_76_DAYCARE_11_EEVEE", "eevee", 2},
                 {"C20_77_DAYCARE_12_EEVEE", "eevee", 3},
                 {"C20_78_DAYCARE_13_EEVEE", "eevee", 4},
@@ -6149,7 +6267,7 @@ int check_leave_out(Logger& logger){
             }
             check(
                 day_cares_ok == std::size(day_cares),
-                "the fourteen eggs of the Day Care (build 54: five more): the parents out, to the woman, 24 rounds at most, the hatching, the baby into a box, the parents back, no save between"
+                "the fifteen eggs of the Day Care (build 54: five more; a second OMANYTE after the HELIX FOSSIL): the parents out, to the woman, 24 rounds at most, the hatching, the baby into a box, the parents back, no save between"
             );
         }
         left_open.clear();
@@ -6492,11 +6610,14 @@ int check_boxes(Logger& logger){
         if ((entries[k].available & (1 << 2)) == 0){
             continue;
         }
+        //  Charmander takes the DOME FOSSIL (the option "Fossil at Mt.
+        //  Moon", automatic): OMANYTE's line is not to get.
+        const bool other_fossil = story_fossil_excluded(entries[k].slug, (int)StoryFossil::DOME);
         Boxes::TableRow row;
         row.slug = entries[k].slug;
         row.name = entries[k].name;
-        row.needed = entries[k].copies[0];
-        row.how = entries[k].how[0];
+        row.needed = other_fossil ? 0 : entries[k].copies[0];
+        row.how = other_fossil ? story_fossil_excluded_text(entries[k].slug, (int)StoryFossil::DOME) : entries[k].how[0];
         table.push_back(row);
     }
     int by_level = 0;
@@ -7836,7 +7957,40 @@ int check_app_interface(const QString& out, Logger& logger){
 
     //  Start: the program runs on the page with the programs.
     logger.log("App interface test: the program.");
-    check(view->click("start"), "Start can be pressed");
+    //  The program that is started stops with an error here (no controller),
+    //  which Pokemon Automation's code shows in a message box: a box that
+    //  waits for a person, from whatever drew the screen next. It is closed as
+    //  a person would, for as long as the program is open.
+    int boxes = 0;
+    QTimer box_closer;
+    box_closer.setInterval(150);
+    QObject::connect(&box_closer, &QTimer::timeout, [&boxes]{
+        QWidget* modal = QApplication::activeModalWidget();
+        for (QWidget* top : QApplication::topLevelWidgets()){
+            if (modal == nullptr && top->isVisible() && qobject_cast<QMessageBox*>(top) != nullptr){
+                modal = top;
+            }
+        }
+        if (modal == nullptr){
+            return;
+        }
+        boxes++;
+        if (QDialog* dialog = qobject_cast<QDialog*>(modal)){
+            dialog->reject();
+        }else{
+            modal->close();
+        }
+    });
+    box_closer.start();
+    //  (Settings, such as the game's "Game Settings" at the top of its list,
+    //  have no Start: the first entry that can be started.)
+    bool pressed = view->click("start");
+    for (int c = 0; c < 40 && !pressed && view->has_button("prog:" + QString::number(c)); c++){
+        view->click("prog:" + QString::number(c));
+        view->wait(0.2);
+        pressed = view->click("start");
+    }
+    check(pressed, "Start can be pressed");
     view->wait(1.8);
     check(view->page() == "programs" && view->hosting(), "Start opens the program on the page with the programs, the screen stays");
     check(has_content(save("program-runs-here", true)), "the page is drawn while the program is open");
@@ -7847,13 +8001,34 @@ int check_app_interface(const QString& out, Logger& logger){
     //  of programs opens it. The program that was started may still be
     //  getting ready (no controller here), or have run and stopped: until the
     //  window opens another.
+    //  The program that was started (the first that can be: settings have no
+    //  Start) stops by itself without a controller here: the page closes it
+    //  and takes the card back. Its own page is opened after that, not in the
+    //  middle of it. The window's events are let through for it (view->wait()
+    //  only moves the screen's time on).
+    for (int c = 0; c < 30 && view->hosting(); c++){
+        let_run(300);
+        view->wait(0.5);
+    }
+    box_closer.stop();
+    logger.log("App interface test: the program that was started is closed again (" + std::to_string(boxes) + " message boxes closed).");
+    if (view->hosting()){
+        logger.log("App interface test: the program that was started is still open after 15 s (page " + view->page().toStdString() + ").", COLOR_RED);
+    }
     const std::string HOST_GAME = Pokemon::STRING_POKEMON + " FireRed and LeafGreen";
+    int refused = 0;
     for (int c = 0; c < 40 && view->page() != "host"; c++){
         if (window.open_program(HOST_GAME, "AutoStory")){
             view->wait(1.8);
         }else{
+            refused++;
             view->wait(0.5);
         }
+    }
+    if (view->page() != "host" || !view->hosting()){
+        //  What was in the way, for the log of the test.
+        logger.log("App interface test: its own page did not open: page " + view->page().toStdString() +
+            ", hosting " + (view->hosting() ? "yes" : "no") + ", the window refused " + std::to_string(refused) + " times.", COLOR_RED);
     }
     check(view->page() == "host" && view->hosting(), "a program on its own page is in the window, it does not leave");
     check(view->has_button("host-back") && view->has_button("host-sleep"), "the way back and the sleep switch are there");

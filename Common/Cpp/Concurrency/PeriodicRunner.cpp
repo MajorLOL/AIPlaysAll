@@ -61,8 +61,9 @@ void PeriodicRunner::trigger_run_now(Runnable& runnable) noexcept{
             return;
         }
 
-        //  Already running right now!
-        if (!runnable_iter->second.busy){
+        //  Already running right now! (It said "!busy": a runnable that waited
+        //  for its turn was never brought forward.)
+        if (runnable_iter->second.busy){
             return;
         }
 

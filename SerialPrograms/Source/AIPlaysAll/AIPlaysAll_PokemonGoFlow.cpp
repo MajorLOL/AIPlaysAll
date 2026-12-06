@@ -38,6 +38,9 @@ const int HOME_SCROLL_MS = 900;
 const int HOME_TAPS = 4;                    //  the BATTLE button is tapped this often at most
 const int POPUP_TAPS = 4;                   //  pop-ups on the way tapped away at most
 const double WELCOME_BUTTON[2] = {0.5, 0.916};  //  where LET'S GO! is when the button itself is not seen
+const int HATCH_TAPS = 10;                  //  an egg hatches ('Oh?'): the middle of the screen is tapped this often at most ...
+const double HATCH_EVERY = 2.5;             //  ... this many seconds apart, until the page of the new Pokémon (closed with BACK) or the map
+const int HATCH_SEEN = 2;                   //  the hatching is gone through this often at most in one walk to the battles
 const Point MENU_BTN = {884, 1985};         //  Poké Ball button on the map -> main menu
 const double TH_CLASS = 0.5;                //  minimal certainty of the screen classifier
 
@@ -47,6 +50,29 @@ Point frac_xy(double fx, double fy){
 }
 Point frac_xy(const Vision::Spot& p){
     return frac_xy(p.x, p.y);
+}
+
+//  Vision::wide_buttons() with a button that has a white line around the inside of its edge (CLAIM REWARDS! of SEASON
+//  RESULTS) made whole again: that line cuts it into an upper and a lower strip of the same width, close above each other.
+//  Those two become one button (lowest first, as before).
+const double FRAME_X = 0.01;                //  two strips of one framed button: the same left and right ends ...
+const double FRAME_GAP = 0.03;              //  ... at most this far apart
+std::vector<Vision::Button> framed_buttons(std::vector<Vision::Button> buttons){
+    std::stable_sort(buttons.begin(), buttons.end(), [](const Vision::Button& a, const Vision::Button& b){ return a.y0 < b.y0; });
+    std::vector<Vision::Button> out;
+    for (const Vision::Button& b : buttons){
+        if (!out.empty()){
+            Vision::Button& last = out.back();
+            if (last.color == b.color && std::abs(last.x0 - b.x0) <= FRAME_X && std::abs(last.x1 - b.x1) <= FRAME_X
+                && b.y0 - last.y1 >= 0.0 && b.y0 - last.y1 <= FRAME_GAP){
+                last.y1 = b.y1;
+                continue;
+            }
+        }
+        out.push_back(b);
+    }
+    std::stable_sort(out.begin(), out.end(), [](const Vision::Button& a, const Vision::Button& b){ return a.y1 > b.y1; });
+    return out;
 }
 
 bool claim_not(const QString& text){
@@ -192,8 +218,34 @@ QString button_label(Loop::Host& host, const cv::Mat& img, const Vision::Button&
 
 //  ---- the walk
 
+//  hatch_egg(): 'Oh?' on the screen, an egg hatches.  It goes on with taps, not with BACK: tap the middle of the screen until the page of
+//  the new Pokémon is there (closed with BACK) or the map.  True when the hatching is over.
+bool hatch_egg(Host& host){
+    host.log("egg: an egg hatches ('Oh?') - tapping the screen until the Pokémon is there");
+    for (int i = 0; i < HATCH_TAPS; i++){
+        const Point middle = frac_xy(0.5, 0.5);
+        host.tap(middle.x, middle.y);
+        host.sleep(HATCH_EVERY);
+        host.beat();
+        const cv::Mat shot = host.screenshot();
+        if (host.on_map(shot)){
+            host.log(QString("egg: hatched after %1 tap(s) - the map is back").arg(i + 1));
+            return true;
+        }
+        if (Nav::hatched_page(host.ocr_lines(shot, 100, std::nullopt, 0.6))){
+            host.log(QString("egg: hatched after %1 tap(s) - closing the page of the new Pokémon with BACK").arg(i + 1));
+            host.back();
+            host.sleep(2.0);
+            return true;
+        }
+    }
+    host.log(QString("egg: still hatching after %1 taps").arg(HATCH_TAPS));
+    return false;
+}
+
 bool to_map(Host& host, bool leaving_setup){
     int yes_taps = 0;
+    bool hatch_tried = false;
     for (int i = 0; i < 10; i++){
         const cv::Mat shot = host.screenshot();
         if (host.on_map(shot)){
@@ -218,6 +270,9 @@ bool to_map(Host& host, bool leaving_setup){
             }
         }else if (kind == "menu"){
             host.tap(MENU_BTN.x, MENU_BTN.y);           //  the X of the main menu
+        }else if (kind == "other" && Nav::hatching(lines) && !hatch_tried){
+            hatch_tried = true;                         //  (an egg hatches: BACK does not end that; tapped through once)
+            (void)hatch_egg(host);
         }else{
             host.back();
         }
@@ -250,6 +305,7 @@ Info open_menu(Host& host, bool restart, bool stay, bool leagues_only){
     int scroll_down = 0;                        //  how often the Battle screen was scrolled
     int scroll_up = 0;
     int popups = 0;                             //  pop-ups that were tapped away
+    int hatches = 0;                            //  eggs that hatched on the way
     int max_steps = BATTLE_NAV_STEPS;
     double max_seconds = BATTLE_NAV_SECONDS;
     int step = -1;
@@ -323,13 +379,23 @@ Info open_menu(Host& host, bool restart, bool stay, bool leagues_only){
         if (!Nav::danger_words(lines).isEmpty()){
             return std::nullopt;
         }
+        const std::vector<Vision::Button> buttons = framed_buttons(Vision::wide_buttons(shot));
         std::vector<Vision::Button> green;
-        for (const Vision::Button& b : Vision::wide_buttons(shot)){
+        for (const Vision::Button& b : buttons){
             if (b.color == "green"){
                 green.push_back(b);
             }
         }
         if (green.empty()){                     //  (not found as a button, but the place of NEXT BATTLE is green)
+            for (const Vision::Button& b : buttons){
+                if (b.color != "orange"){       //  (SEASON RESULTS: CLAIM REWARDS! in orange - only tapped when its
+                    continue;                   //   label is read and goes on)
+                }
+                const QString text = host.button_label(shot, b);
+                if (Nav::go_on_label(text) && !Nav::keep_off_label(text) && !claim_not(text)){
+                    return Popup{frac_xy(Vision::button_spot(b)), text};
+                }
+            }
             if (Vision::result_button(shot)){
                 return Popup{frac_xy(Vision::TAP_NEXT[0], Vision::TAP_NEXT[1]), "label not read"};
             }
@@ -386,6 +452,17 @@ Info open_menu(Host& host, bool restart, bool stay, bool leagues_only){
             if (kind != "party"){                           //  (the party screen gets its own picture below)
                 host.save_picture(QString("g_battle_s%1.png").arg(step), shot);
             }
+            if (kind == "other" && Nav::hatching(lines)){  //  an egg hatches ('Oh?'): tapped through, then on as before
+                hatches++;
+                if (hatches > HATCH_SEEN){
+                    info.why = "an egg hatches ('Oh?') and the screen does not go on";
+                    break;
+                }
+                max_steps += 1;
+                max_seconds += HATCH_TAPS * HATCH_EVERY;
+                (void)hatch_egg(host);
+                continue;
+            }
             if (collect_taps != 0 && kind != "home" && kind != "party" && kind != "league" && kind != "map" && claim.since == 0.0){
                 //  a reward tile was collected and something else is on the screen: a Pokémon to catch (the rewards of a set can be
                 //  an encounter, 22 November) - leave it as it is, BACK would run away
@@ -432,6 +509,16 @@ Info open_menu(Host& host, bool restart, bool stay, bool leagues_only){
                 info.title = Nav::party_title(lines, k);
                 info.members = Nav::party_members(lines, names);
                 info.use_spots = Nav::party_use_spots(lines, k);
+                const std::vector<Nav::PartyCp> cps = Nav::party_cps(lines, shot.rows);
+                if (!cps.empty()){                  //  (the names under the CP: a band of their own, see there)
+                    int y = cps[0].y;
+                    for (const Nav::PartyCp& c : cps){
+                        y = std::min(y, c.y);
+                    }
+                    const int h = shot.rows;
+                    info.seen = Nav::party_names(cps, host.ocr_lines(shot, y + (int)(Nav::PARTY_NAMES[0] * h), y + (int)(Nav::PARTY_NAMES[1] * h)),
+                                                 shot.cols);
+                }
                 host.save_picture("g_battle_party.png", shot);
                 break;
             }
@@ -785,6 +872,34 @@ Run battle_run(Host& host, const std::vector<Battle::Mon>& team, int count){
             if (!title_ok){
                 break;
             }
+            std::vector<Battle::Mon> fighting = team;
+            if (!info.seen.empty()){
+                QStringList said;
+                for (const std::pair<QString, int>& one : info.seen){
+                    said << QString("%1 (CP %2)").arg(one.first).arg(one.second);
+                }
+                const std::optional<std::vector<Battle::Mon>> party = Battle::team_from_party(info.seen, team);
+                if (!party.has_value()){
+                    host.log("battle: the party on the screen is " + said.join(", ") + " - a name is not known, fighting with the team in mind");
+                }else{
+                    bool same = party->size() == team.size();
+                    for (size_t i = 0; same && i < team.size(); i++){
+                        same = (*party)[i].species == team[i].species && (*party)[i].cp == team[i].cp;
+                    }
+                    if (!same){
+                        QStringList now, mind;
+                        for (const Battle::Mon& m : *party){
+                            now << QString("%1 (CP %2)").arg(m.label()).arg(m.cp);
+                        }
+                        for (const Battle::Mon& m : team){
+                            mind << m.label();
+                        }
+                        host.log("battle: the party on the screen is " + now.join(", ") + " - fighting with it"
+                                 + (mind.isEmpty() ? QString() : " (not " + mind.join(", ") + ")"));
+                    }
+                    fighting = *party;
+                }
+            }
             const Spot use = info.use_spots.at(0);
             host.log(QString("battle: battle %1 of %2 - tapping USE THIS PARTY at (%3, %4)").arg(n).arg(count).arg(use.first).arg(use.second));
             host.tap(use.first, use.second);
@@ -792,7 +907,7 @@ Run battle_run(Host& host, const std::vector<Battle::Mon>& team, int count){
             for (const Spot& s : info.use_spots){
                 spots.push_back(Point{s.first, s.second});
             }
-            const Loop::Result fought = host.fight(team, spots);
+            const Loop::Result fought = host.fight(fighting, spots);
             if (!fought.result.isEmpty()){
                 res.fought++;
                 res.wins += fought.result == "win" ? 1 : 0;
@@ -837,6 +952,11 @@ std::vector<std::pair<QString, std::vector<double>>> flow_constants(){
         {"WELCOME_BUTTON", {WELCOME_BUTTON[0], WELCOME_BUTTON[1]}},
         {"MENU_BTN", {(double)MENU_BTN.x, (double)MENU_BTN.y}},
         {"TH_CLASS", {TH_CLASS}},
+        {"FRAME_X", {FRAME_X}},
+        {"FRAME_GAP", {FRAME_GAP}},
+        {"HATCH_TAPS", {(double)HATCH_TAPS}},
+        {"HATCH_EVERY", {HATCH_EVERY}},
+        {"HATCH_SEEN", {(double)HATCH_SEEN}},
     };
 }
 

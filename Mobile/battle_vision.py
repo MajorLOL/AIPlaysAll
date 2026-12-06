@@ -25,6 +25,8 @@ import numpy as np
 # ---- where things are (fractions of the screen width / height) --------------------------------------
 BTN_Y = 0.816                     # centre of the two charged attack buttons
 BTN_X = (0.307, 0.690)            # ... left and right
+BTN_MID = 0.50                    # ... the only one, in the middle: a Pokémon with one charged attack (build 0.3.0.20:
+                                  # Scizor with Iron Head; the bot looked left and right and never threw it)
 LABEL_Y = (0.895, 0.935)          # the name of the move under a button (bright white when it is ready)
 LABEL_HALF = 0.11                 # ... the zone that is looked at reaches this far to both sides of the button
 LABEL_RUNS = 4                    # ... a row of text: this many short white stretches or more, and no long one
@@ -165,6 +167,13 @@ def charge_ready(img):
     the fight, so the ring is not waited for), and it is still there while a tapped button waits for its turn:
     the name has moved down by then, so a button that was tapped does not count as ready any more."""
     return tuple(_label_text(img, bx) for bx in BTN_X)
+
+
+def charge_one(img, ready=(False, False)):
+    """A single charged attack button in the middle (the Pokémon has one charged attack) that is ready: its name
+    is white text under the middle while neither of the two buttons is (`ready`: charge_ready() of the picture).
+    Only a button that is ready shows it - one that is not looks like two that are not."""
+    return not any(ready) and _label_text(img, BTN_MID)
 
 
 # The banner "Get Ready!" as it is drawn on the screen: the white of its letters between the two name boxes
@@ -631,10 +640,13 @@ def features(img):
     mine, foe = hp_of_sides(img)
     hud = hud_visible(img)
     count = countdown_kind(img)
+    ready = charge_ready(img) if hud else (False, False)
+    one = hud and charge_one(img, ready)
     return {
         "white": is_white_screen(img), "versus": is_versus(img), "hud": hud,
-        # (the buttons only count with the HUD on the picture: a charged attack's zoom has bright sparks too)
-        "ready": charge_ready(img) if hud else (False, False),
+        # (the buttons only count with the HUD on the picture: a charged attack's zoom has bright sparks too;
+        # the single button in the middle counts as the left one, "one" says where it is)
+        "ready": (True, False) if one else ready, "one": one,
         "ring": bool(count), "count": count, "shields": shield_icon_slots(img),
         "hp": (mine, foe), "result": result_button(img), "hex": shield_question(img),
         "done": not hud and done_button(img),            # (the check mark of a result screen without NEXT BATTLE)

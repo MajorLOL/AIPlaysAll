@@ -861,7 +861,7 @@ StoryBattleResult story_battle(
     case StoryBattleResult::LOST:
         //  The player is back at the last Pokemon Center, healed.
         rt.lead_fainted = false;
-        rt.memory.no_pp = 0;
+        rt.memory.pp_restored();
         rt.memory.team_down.clear();
         for (double& hp : rt.memory.team_hp){
             hp = -1;
@@ -895,6 +895,28 @@ StoryBattleResult story_battle(
             rt.lead_fainted = true;
         }
         break;
+    }
+    //  Worn out on the way (low on HP, the lead fainted, or no move that
+    //  does damage has PP left): no more wild fights until the next Pokemon
+    //  Center. Each one only costs what the trainers ahead need. (Mt. Moon,
+    //  5 December 2026: the party fainted to a wild PARAS after a long walk
+    //  of wild fights without PP for VINE WHIP.)
+    if (result != StoryBattleResult::LOST && !rt.battle.wild_run &&
+        (kind == StoryBattleKind::WILD || kind == StoryBattleKind::TRAINER) &&
+        (rt.lead_fainted || (rt.memory.player_hp >= 0 && rt.memory.player_hp < 0.35) || low_on_damage_pp(rt.memory))
+    ){
+        int left = 0;
+        int total = 0;
+        const bool few = low_on_damage_pp(rt.memory, &left, &total);
+        rt.flee_until_heal = true;
+        rt.battle.wild_run = true;
+        rt.console.log(
+            (rt.lead_fainted ? std::string("The lead fainted")
+                : few ? "Few attacks left (" + std::to_string(left) + " of " + std::to_string(total) + " PP)"
+                : std::string("Low on HP")) +
+            ": until the next Pokemon Center, running from wild battles.",
+            COLOR_ORANGE
+        );
     }
     return result;
 }
@@ -2724,7 +2746,7 @@ void story_heal(StoryRuntime& rt, const std::string& where, bool mid_step){
     heal_at_pokecenter(rt.console, rt.context);
     story_cutscene(rt, 0ms, 30s, false, "Nurse at " + where);
     rt.lead_fainted = false;
-    rt.memory.no_pp = 0;
+    rt.memory.pp_restored();
     //  Everyone is up again, at full HP.
     rt.memory.team_down.clear();
     for (double& hp : rt.memory.team_hp){

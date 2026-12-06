@@ -718,7 +718,8 @@ CONSTANTS = ("THROW_TARGETS", "TOUCH_SHOT", "CURVE_SPINS", "CURVE_RADIUS", "CURV
              "CURVE_POWER", "RING_SPEED", "RING_TRACK_S", "RING_TRACK_EVERY", "RING_LINE_MAX", "HIT_SHARE", "TH_RING", "MAX_THROWS", "THROW_BOOST",
              "THROW_FALLBACK", "REAL_BASE", "REAL_KEEP", "REAL_LOWER", "REAL_BANDS", "REAL_LOWER_OF", "REAL_CURVE", "REAL_AIM", "REAL_SLOPPY",
              "REAL_POWER", "REAL_PAUSE", "REAL_LONG_PAUSE", "RESULT_FIRST_LOOK", "RESULT_WINDOW", "POLL_PAUSE", "POLL_PAUSE_LIVE", "AFTER_OK_WAIT",
-             "AFTER_TAP_WAIT", "FAST_BACK_AFTER", "FAST_BACK_LATEST", "FAST_LOOK_AFTER", "CAL_VERSION")
+             "AFTER_TAP_WAIT", "FAST_BACK_AFTER", "FAST_BACK_LATEST", "FAST_LOOK_AFTER", "CAL_VERSION",
+             "SHORT_BELOW", "POWER_STEP", "POWER_LEARN", "POWER_EASE", "POWER_MAX", "SAME_POKEMON_S", "SAME_RING")
 
 
 def constants():
@@ -733,7 +734,7 @@ def constants():
             out[name] = value
         else:
             out[name] = float(value)
-    out["cal"] = {k: v for k, v in G.cal.items() if k in ("k", "c", "lat", "rel", "aim", "c_live")}
+    out["cal"] = {k: v for k, v in G.cal.items() if k in ("k", "c", "lat", "rel", "aim", "c_live", "power")}
     out["BALL_XY"] = [int(v) for v in G.BALL_XY]
     out["ENC_BERRY_BTN"] = [int(v) for v in S.ENC_BERRY_BTN]
     out["ENC_BALL_BTN"] = [int(v) for v in S.ENC_BALL_BTN]

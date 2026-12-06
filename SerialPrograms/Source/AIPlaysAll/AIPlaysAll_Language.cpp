@@ -800,8 +800,9 @@ QString user_language_folder(){
 int setup_log_level(const QString& text, int by_color){
     //  Lines that are no warning, whatever their colour: the time Pokemon
     //  Automation's serial port list took to refresh comes in orange dozens of
-    //  times a run, and buried the real warnings of the debug report.
-    static const QRegularExpression HARMLESS("Serial port refresh took \\d+ ms");
+    //  times a run, and buried the real warnings of the debug report. Above a
+    //  second it has a comma ("2,333 ms") and came in as WARN (build 0.3.0.15).
+    static const QRegularExpression HARMLESS("Serial port refresh took [\\d,]+ ms");
     if (text.contains(HARMLESS)){
         return 0;
     }

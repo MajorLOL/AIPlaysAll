@@ -917,6 +917,7 @@ void use_best_move(
         if (memory.moves[i] != before[i]){
             //  A new move in this slot: its PP is full.
             memory.no_pp &= (uint8_t)~(1 << i);
+            memory.pp_used[i] = 0;
         }
     }
     if ((memory.no_pp & 0x0f) == 0x0f){
@@ -929,6 +930,28 @@ void use_best_move(
     }
     if ((excluded & 0x0f) == 0x0f){
         excluded = memory.no_pp;
+    }
+    //  Nothing left that does damage once the "useless" moves are left
+    //  out, but one of them does damage and has PP: its "took none" was a
+    //  turn without moving (paralyzed, asleep, confused) or a miss, not a
+    //  move that does nothing to the foe. Mt. Moon, 5 December 2026: TACKLE
+    //  "took none" of a PARAS (STUN SPORE) twice and was left out, VINE WHIP
+    //  ran out of PP, and GROWL was used 16 turns in a row until the party
+    //  fainted.
+    {
+        auto does_damage = [&](uint8_t left_out){
+            for (int i = 0; i < 4; i++){
+                if ((left_out & (1 << i)) == 0 && move_score(memory.moves[i], settings, opponent) > 0){
+                    return true;
+                }
+            }
+            return false;
+        };
+        if (!does_damage(excluded) && does_damage(memory.no_pp)){
+            console.log("Only moves without damage are left: trying the moves that \"took none\" again.", COLOR_ORANGE);
+            memory.useless = 0;
+            excluded = memory.no_pp;
+        }
     }
     memory.probe = 0;
     int cursor_slot = 0;
@@ -973,6 +996,9 @@ void use_best_move(
             //  count as the move doing nothing to the foe.
             memory.no_pp |= (uint8_t)(1 << slot);
             excluded |= (uint8_t)(1 << slot);
+            if (memory.moves[slot] >= 0){
+                memory.pp_used[slot] = AutoStoryDex::moves()[(size_t)memory.moves[slot]].pp;
+            }
             if (excluded == 0x0f){
                 break;      //  Struggle: any move.
             }
@@ -982,6 +1008,9 @@ void use_best_move(
     }
     memory.last_slot = cursor_slot;
     memory.foe_hp = foe_hp;
+    if (cursor_slot >= 0 && cursor_slot < 4 && memory.pp_used[cursor_slot] < 255){
+        memory.pp_used[cursor_slot]++;
+    }
     pbf_press_button(context, BUTTON_A, 160ms, 840ms);
     context.wait_for_all_requests();
 }
@@ -1585,6 +1614,33 @@ BagUse heal_in_battle(ConsoleHandle& console, ProControllerContext& context, boo
 
 
 }   //  namespace
+
+
+bool low_on_damage_pp(const StoryBattleMemory& memory, int* left, int* total){
+    int sum_left = 0;
+    int sum_total = 0;
+    for (int i = 0; i < 4; i++){
+        const int move = memory.moves[i];
+        if (move < 0){
+            continue;
+        }
+        const MoveInfo& info = AutoStoryDex::moves()[(size_t)move];
+        if (base_damage(info) <= 0){
+            continue;
+        }
+        sum_total += info.pp;
+        if ((memory.no_pp & (1 << i)) == 0){
+            sum_left += std::max(0, (int)info.pp - (int)memory.pp_used[i]);
+        }
+    }
+    if (left != nullptr){
+        *left = sum_left;
+    }
+    if (total != nullptr){
+        *total = sum_total;
+    }
+    return sum_total > 0 && sum_left * 3 <= sum_total;
+}
 
 
 std::string read_fight_menu_move(Logger& logger, const ImageViewRGB32& frame, size_t slot){
@@ -2716,6 +2772,26 @@ StoryBattleResult run_story_battle(
                 }else if (kind == StoryBattleKind::WILD_RUN || (kind == StoryBattleKind::WILD && settings.wild_run)){
                     run = true;
                 }else if (kind == StoryBattleKind::CATCH || wanted){
+                    run = true;
+                }
+            }
+            //  A wild battle on the way that can only cost the team: low on
+            //  HP, or few attacks left. Running keeps what is left for the
+            //  trainers ahead. (Mt. Moon, 5 December 2026: a BULBASAUR
+            //  without PP for VINE WHIP fought every ZUBAT and PARAS on the
+            //  way and fainted; 6 December: TACKLE and VINE WHIP both ran out
+            //  of PP on the way, and SUPER NERD MIGUEL's VOLTORB got GROWL.)
+            if (!run && kind == StoryBattleKind::WILD){
+                const bool low = memory.player_hp >= 0 && memory.player_hp < 0.25;
+                int left = 0;
+                int total = 0;
+                if (low || low_on_damage_pp(memory, &left, &total)){
+                    console.log(
+                        low ? "Low on HP in a wild battle: running."
+                            : "Few attacks left (" + std::to_string(left) + " of " + std::to_string(total) +
+                              " PP): running from the wild battle.",
+                        COLOR_ORANGE
+                    );
                     run = true;
                 }
             }

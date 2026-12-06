@@ -63,6 +63,9 @@
 #include "AIPlaysAll_PokemonGoBot.h"
 #include "AIPlaysAll_PokemonGoChapter.h"
 #include "AIPlaysAll_PokemonGoCatch.h"
+#include "AIPlaysAll_PokemonGoCollection.h"
+#include "AIPlaysAll_PokemonGoTeams.h"
+#include "AIPlaysAll_PokemonGoTeamsFiles.h"
 #include "AIPlaysAll_PokemonGoStep.h"
 #include "AIPlaysAll_PokemonGoBag.h"
 #include "AIPlaysAll_PokemonGoGifts.h"
@@ -653,7 +656,7 @@ int run_askpass(){
 
 QString fetch_pi_token(const QString& host, const QString& user, const QString& password, QString& error){
     QString address = host.trimmed();
-    const int colon = address.lastIndexOf(':');
+    const int colon = (int)address.lastIndexOf(':');
     if (colon > 0 && !address.contains("]") && address.count(':') == 1){
         address = address.left(colon);
     }
@@ -1054,6 +1057,56 @@ bool MobileAgent::update_agent(QString* error) const{
         body["commit"] = commit;
     }
     return post("/v1/update", QJsonDocument(body).toJson(QJsonDocument::Compact), error);
+}
+
+bool MobileAgent::update_state(bool& running, QString& log, QString* error) const{
+    Reply reply;
+    if (!request("GET", "/v1/update", QByteArray(), reply, error)){
+        return false;
+    }
+    const QJsonObject object = QJsonDocument::fromJson(reply.body).object();
+    running = object.value("running").toBool();
+    log = object.value("log").toString();
+    return true;
+}
+
+bool MobileAgent::ping_version(QString& version, QStringList& features, QString* error) const{
+    Reply reply;
+    if (!request("GET", "/v1/ping", QByteArray(), reply, error)){
+        return false;
+    }
+    const QJsonObject object = QJsonDocument::fromJson(reply.body).object();
+    if (!object.value("ok").toBool()){
+        if (error != nullptr){
+            *error = "the answer is not one of the agent of AIPlaysAll";
+        }
+        return false;
+    }
+    //  The very first agent (0.1.0) did not say its version.
+    version = object.value("version").toString();
+    if (version.isEmpty()){
+        version = "0.1.0";
+    }
+    features.clear();
+    for (const QJsonValue& value : object.value("features").toArray()){
+        features << value.toString();
+    }
+    return true;
+}
+
+const char* const NEWEST_AGENT = "0.5.5";
+
+bool older_agent(const QString& version, const QString& than){
+    const QStringList a = version.split('.');
+    const QStringList b = than.split('.');
+    for (qsizetype c = 0; c < std::max(a.size(), b.size()); c++){
+        const int x = c < a.size() ? a[c].toInt() : 0;
+        const int y = c < b.size() ? b[c].toInt() : 0;
+        if (x != y){
+            return x < y;
+        }
+    }
+    return false;
 }
 
 bool MobileAgent::touch(const std::vector<MobileTouch>& events, QString& out, QString* error) const{
@@ -1725,6 +1778,41 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
         }
         check(differ == 0, bag_report.isEmpty() ? QString("the item bag is handled as gamebot.py handles it") : bag_report.last());
     }
+    //  Your Pokémon and the teams, ported to C++ (collection.py): the species and level of a scanned Pokémon, what each one is worth in each
+    //  league (every form it can evolve into, at the highest level under the cap from its level now, the fit of its IVs, the cost of powering
+    //  up), the teams of three with the simulator, the wanted list and the team file of the battles, held to what collection.py answered on
+    //  the data and questions of tests/fixtures/collection_golden.json.qz.
+    {
+        QStringList collection_report;
+        const int differ = PokemonGo::Collection::run_collection_checks(agent_folder + "/../tests/fixtures/collection_golden.json.qz", collection_report);
+        for (const QString& line : collection_report){
+            if (line.startsWith("FAILED: ")){
+                check(false, line.mid(8));
+            }
+        }
+        check(differ == 0, collection_report.last());
+    }
+    //  Your Pokémon on the phone, ported to C++ (gamebot.py): the readers of a Pokémon's page and appraisal, the way to the storage, the scan of
+    //  the storage, the tags of the leagues, the tags of the team members and their moves, held to what the Python code did on the little stories
+    //  of tests/fixtures/teams_golden.json.qz.
+    {
+        QStringList teams_report;
+        const int differ = PokemonGo::Teams::run_teams_checks(agent_folder + "/../tests/fixtures/teams_golden.json.qz", teams_report);
+        for (const QString& line : teams_report){
+            if (line.startsWith("FAILED: ")){
+                check(false, line.mid(8));
+            }
+        }
+        check(differ == 0, teams_report.last());
+        QStringList files_report;
+        const int files_failed = PokemonGo::Teams::run_teams_files_checks(files_report);
+        for (const QString& line : files_report){
+            if (line.startsWith("FAILED: ")){
+                check(false, line.mid(8));
+            }
+        }
+        check(files_failed == 0, files_report.last());
+    }
     //  The gifts of the friends, ported to C++ (issue #31): the rows of the friend list with the pink bow of a gift that waits and the grey arrow
     //  of one that is on its way, the readers of the gift screens, the memory of the day, a visit to one friend (open the gift, scroll the profile
     //  to SEND GIFT, choose a gift, SEND) and the whole round, held to what the Python code did on the little stories of
@@ -2073,7 +2161,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
         "shell input swipe 1 2 3 4 300",
         "shell input swipe 1 2 3 4 100; input swipe 5 6 7 8 200",
         "shell input keyevent 4",
-        "shell input text a%sb",
+        "shell input text 'a%sb'",
         "shell input keyevent 224",
         "shell { input motionevent DOWN 1 2; input motionevent MOVE 3 4; input motionevent UP 5 6; } 2>&1",
     };

@@ -55,6 +55,7 @@ struct Features{
     std::optional<int> shields_me;  //  the shield icons
     std::optional<int> shields_foe;
     bool lit[2] = {false, false};   //  the charged attack buttons that are lit
+    bool one = false;               //  the single button in the middle is lit (it counts as the left one)
     bool has_balls = false;         //  the red and the grey Poké Balls of our name box
     int balls[2] = {0, 0};
 };
@@ -135,6 +136,7 @@ public:
     double my_hp = 1.0;
     double foe_hp = 1.0;
     bool lit[2] = {false, false};
+    bool one = false;                                       //  one charged attack: one button, in the middle (seen ready)
     std::optional<QString> button_slots[2];
     bool labels_ok = false;
     std::optional<int> foe_cp;
@@ -190,6 +192,7 @@ private:
     Thrown thrown(int button, const Battle::Move& move, const QString& why);
     void enter(int mon, bool keep_hp = false);
     std::optional<QString> find_mine(const QString& text) const;
+    std::optional<QString> find_species_move(const QString& text) const;
     void log(const QString& text) const;
 
     Log m_log;

@@ -44,6 +44,7 @@
 #include "CommonFramework/GlobalSettingsPanel.h"
 #include "CommonFramework/Logging/Logger.h"
 #include "CommonFramework/ResourceDownload/ResourceDownloadHelpers.h"
+#include "CommonFramework/VideoPipeline/Backends/CameraWidgetQt6_QQuickWidget.h"
 #include "CommonFramework/VideoPipeline/Backends/MediaServicesQt6.h"
 #include "Assistant/Assistant_Claude.h"
 #include "Assistant/Assistant_Http.h"
@@ -77,10 +78,6 @@ namespace AIPlaysAll{
 const char* const SELF_TEST_OPTION = "--self-test";
 
 namespace{
-
-//  The newest agent of Mobile/agent (its VERSION). An older one works, but
-//  without what came after it.
-const char* const NEWEST_AGENT = "0.5.4";
 
 //  The files of Claude's panel (as Assistant_Service.cpp names them).
 const char* const ASSISTANT_KEYS_FILE = "AIPlaysAll-Assistant-Keys.json";
@@ -333,6 +330,25 @@ CheckResult check_own_tests(){
             for (const QString& line : report){
                 tell(line.toStdString());
             }
+        }
+    }
+    {
+        //  A card that sends 120 frames a second when opened at 60 (HD60 X):
+        //  every other one is left out; at 60, or opened at 120, none.
+        auto kept = [](qint64 step_us, size_t fps){
+            qint64 last = -1;
+            int count = 0;
+            for (int c = 0; c < 120; c++){
+                if (!CameraQt6_QQuickWidget::surplus_frame(last, c * step_us, fps)){
+                    count++;
+                }
+            }
+            return count;
+        };
+        if (kept(8333, 60) != 60 || kept(16667, 60) != 120 || kept(8333, 120) != 120 || kept(16667, 30) != 60){
+            failed += "leaving out the frames a card sends above the chosen rate";
+            tell("surplus_frame: kept " + std::to_string(kept(8333, 60)) + ", " + std::to_string(kept(16667, 60)) + ", " +
+                std::to_string(kept(8333, 120)) + ", " + std::to_string(kept(16667, 30)));
         }
     }
     if (!failed.isEmpty()){
@@ -623,16 +639,7 @@ CheckResult check_claude(const CheckupInputs& inputs){
 
 //  "0.2.4" before "0.2.6".
 bool older_version(const QString& version, const QString& than){
-    const QStringList a = version.split('.');
-    const QStringList b = than.split('.');
-    for (qsizetype c = 0; c < std::max(a.size(), b.size()); c++){
-        const int x = c < a.size() ? a[c].toInt() : 0;
-        const int y = c < b.size() ? b[c].toInt() : 0;
-        if (x != y){
-            return x < y;
-        }
-    }
-    return false;
+    return older_agent(version, than);
 }
 
 CheckResult check_phone(const CheckupInputs& inputs){

@@ -90,6 +90,7 @@
 #include "CommonFramework/Logging/Logger.h"
 #include "CommonFramework/VideoPipeline/Backends/VideoFrameConversion.h"
 #include "CommonFramework/VideoPipeline/Backends/QFormatAggregator.h"
+#include "CommonFramework/VideoPipeline/Backends/CameraWidgetQt6_QQuickWidget.h"
 #include "CommonFramework/VideoPipeline/VideoPipelineOptions.h"
 #include "AIPlaysAll_BoardReady.h"
 #include "AIPlaysAll_CaptureCards.h"
@@ -441,6 +442,12 @@ public:
     virtual bool calm(double t) const{
         (void)t;
         return false;
+    }
+    //  AIPlaysAll: on a calm page, a part that has to be drawn now (a new
+    //  picture of the video), in the coordinates of the design. The rest of
+    //  the page is drawn ten times a second. Empty: nothing new.
+    virtual QRectF changed_part(){
+        return QRectF();
     }
     //  A widget of the page that draws itself (the program, with its video):
     //  the window leaves it out when it draws the page again by itself.
@@ -1442,6 +1449,10 @@ private:
     double m_page_time = 0;
     //  The time since the window drew a calm page by itself (see tick()).
     double m_calm_wait = 0;
+    //  AIPlaysAll: since the last movement of the mouse, click, key or wheel:
+    //  a page is drawn sixty times a second for a moment after it, so that
+    //  what is under the mouse and what is typed shows at once.
+    QElapsedTimer m_since_input;
     double m_fade = 0;
     double m_now = 0;
 
@@ -2748,7 +2759,8 @@ private:
 private:
     Menu m_menu;
     //  What the console needs (console_needs()); empty for the Switches.
-    const std::vector<const char*>& m_needs;
+    //  A copy (the list is small): GCC sees a reference to a temporary.
+    const std::vector<const char*> m_needs;
     //  The first Switch: the way without a board, for a modded Switch.
     bool m_sysbot = false;
 };
@@ -5551,6 +5563,10 @@ public:
     bool has_picture() const{
         return m_has_picture;
     }
+    //  AIPlaysAll: counts up with each new picture (the page draws only then).
+    quint64 picture_serial() const{
+        return m_picture_serial;
+    }
     //  How wide the page draws the picture, in pixels of the screen (the
     //  layout picked, full screen). The picture is made that wide: before,
     //  it was always 640, which was blurry when it was drawn bigger.
@@ -5753,6 +5769,7 @@ private:
         m_last_frame = (double)m_clock.elapsed() / 1000.0;
         m_size = image.size();
         m_picture = shrink_picture(image);
+        m_picture_serial++;
         m_has_picture = true;
         m_error.clear();
     }
@@ -5784,6 +5801,7 @@ private:
             m_last_frame = (double)m_clock.elapsed() / 1000.0;
             m_size = picture.size();
             m_picture = picture;
+            m_picture_serial++;
             m_has_picture = true;
             m_error.clear();
             m_phone_reason.clear();
@@ -5893,6 +5911,13 @@ private:
         if (!best.isNull()){
             m_camera->setCameraFormat(best);
         }
+        //  The rate it was opened with: a card that sends more (the HD60 X
+        //  sends 120 a second when opened at 60) has the extra frames left
+        //  out, as for a program (surplus_frame(), PR #361). Before, this page
+        //  took all 120: twice the work, and the run health said "normal 120
+        //  fps" with "At most 60 fps" on.
+        m_open_fps = best.isNull() ? 0 : (size_t)std::lround(best.maxFrameRate());
+        m_kept_time = -1;
         //  And what to tell about the card (the button "i" on the picture).
         m_advice = capture_advice(device.description(), capture_modes(device));
         m_has_advice = true;
@@ -5910,6 +5935,9 @@ private:
     }
 
     void on_frame(const QVideoFrame& frame){
+        if (CameraQt6_QQuickWidget::surplus_frame(m_kept_time, frame.startTime(), m_open_fps)){
+            return;
+        }
         //  (OBS may look at it too: the card is open only here.)
         CardFeed::offer(frame);
         //  The frames a second of the run health (AIPlaysAll_RunHealth.h).
@@ -5930,6 +5958,7 @@ private:
         const QImage image = to_QImage_owning(converted);
         m_size = image.size();
         m_picture = shrink_picture(image);
+        m_picture_serial++;
         m_has_picture = true;
         m_error.clear();
     }
@@ -6056,7 +6085,10 @@ private:
     int m_preview_w = 640;
     QSize m_size;
     bool m_has_picture = false;
+    quint64 m_picture_serial = 0;
     int m_window_frames = 0;
+    size_t m_open_fps = 0;      //  0: not known, every frame is kept
+    qint64 m_kept_time = -1;
     double m_since_fps = 0;
     double m_since_devices = 0;
     double m_last_frame = -10;
@@ -6286,6 +6318,28 @@ public:
     virtual void person_active(Canvas& canvas) override{
         (void)canvas;
         m_idle = 0;
+    }
+    //  AIPlaysAll: nothing moves (no panel, layout, scroll or full screen on
+    //  its way, no message): the window draws the page ten times a second,
+    //  and the picture of the video when a new one comes (changed_part()).
+    //  Drawn sixty times a second as a whole, by the processor, the page
+    //  took most of a core in each installation, also with nothing running
+    //  and the phone's picture changing once a second (5 December 2026).
+    virtual bool calm(double t) const override{
+        auto still = [](const Smooth& smooth){
+            return smooth.value == smooth.target;
+        };
+        return t > 2.0 && m_toast_left <= 0 &&
+            still(m_scroll) && still(m_open) && still(m_wide) && still(m_shift) && still(m_away) &&
+            still(m_log_over) && still(m_lanes_over) && still(m_full) && still(m_chrome);
+    }
+    virtual QRectF changed_part() override{
+        const quint64 serial = m_input.picture_serial();
+        if (serial == m_drawn_serial || m_video_rect.isEmpty()){
+            return QRectF();
+        }
+        m_drawn_serial = serial;
+        return m_video_rect;
     }
 
     //  ---- time
@@ -6840,6 +6894,13 @@ private:
         }
         flush_options();
         if (canvas.app_mode()){
+            //  Settings ("Game Settings"): nothing to start. Their options are
+            //  on this page and kept as they change. Before, Start opened them
+            //  out of sight as if they ran: the page let go of the capture
+            //  card (no picture, OBS too), and 12 s later closed them again.
+            if (!program->runs){
+                return;
+            }
             //  The main window's screen: the program runs here, on this page.
             run_here(canvas);
             return;
@@ -9258,10 +9319,15 @@ private:
         //  Start, or Stop while the program runs here.
         const QString start_text = m_run == RunState::NONE ? T("Start") : T("Stop");
         const double start_w = button_width(start_text, ButtonKind::PRIMARY);
-        const bool can_press = m_run == RunState::NONE ? m_selected >= 0 : m_run == RunState::RUNNING;
+        const HomeProgram* chosen = selected_program();
+        const bool settings_only = chosen != nullptr && !chosen->runs && m_canvas->app_mode();
+        const bool can_press = m_run == RunState::NONE ? m_selected >= 0 && !settings_only : m_run == RunState::RUNNING;
         const QFont hint = ui_font(21, 500);
         const double room = 1780 - start_w - 40 - x;
         QString line = T("Type to search · Up/Down to choose · Enter to start");
+        if (settings_only && m_run == RunState::NONE){
+            line = T("Nothing to start here: these options are kept as you change them.");
+        }
         if (m_run != RunState::NONE){
             //  What the main window says of it ("Running Spin PokeStops 2:18").
             line = m_canvas->app_state_text().isEmpty() ? T("Running") : m_canvas->app_state_text();
@@ -9402,6 +9468,8 @@ private:
     //  The picture over the whole screen.
     bool m_video_full = false;
     Smooth m_full;                          //  0 to 1
+    //  The picture of the video that was last drawn (changed_part()).
+    quint64 m_drawn_serial = 0;
     //  What is over the picture in full screen: 1 shown, 0 gone (nobody moves
     //  the mouse); the seconds since somebody did.
     Smooth m_chrome;
@@ -11718,7 +11786,7 @@ public:
 
         //  The steps at the right.
         //  The steps at the right, or what to do when the test found something wrong.
-        const int cut = m_message.indexOf('\n');
+        const int cut = (int)m_message.indexOf('\n');
         if (m_fetch_open){
             paint_fetch(canvas, painter, QRectF(1000, top, 780, 0), shown);
         }else if (m_stage == 3 && cut >= 0){
@@ -11978,7 +12046,7 @@ private:
         QStringList steps;
         for (const QString& one : advice.split('\n')){
             QString step = one.trimmed();
-            const int colon = step.indexOf(':');
+            const int colon = (int)step.indexOf(':');
             if (steps.isEmpty() && colon > 0 && colon < 24 && step.startsWith(T("What to do"))){
                 step = step.mid(colon + 1).trimmed();
             }
@@ -12607,7 +12675,7 @@ public:
         }
 
         //  The steps at the right, or what to try when the test found something wrong.
-        const int cut = m_message.indexOf('\n');
+        const int cut = (int)m_message.indexOf('\n');
         if (m_stage == 3 && cut >= 0){
             paint_list(painter, QRectF(1000, top, 780, 0), T("What to do"), m_message.mid(cut + 1).split('\n', Qt::SkipEmptyParts), {}, shown, true);
         }else{
@@ -13703,11 +13771,20 @@ void Canvas::tick(){
     //  processor, and with the video of the graphics card (QQuickWidget)
     //  every picture of the whole window went through the graphics card.
     const bool calm = m_page != nullptr && !m_pending && m_fade >= 1.0 && !m_holding && !m_releasing &&
-        m_intro == IntroState::NONE && m_drag_id.isEmpty() && !tour_active() && m_page->calm(m_page_time);
+        m_intro == IntroState::NONE && m_drag_id.isEmpty() && !tour_active() &&
+        (!m_since_input.isValid() || m_since_input.elapsed() > 1000) && m_page->calm(m_page_time);
     if (!calm){
         m_calm_wait = 0;
         update();
         return;
+    }
+    //  A new picture of the video: only its part, at once.
+    const QRectF part = m_page->changed_part();
+    if (!part.isEmpty()){
+        update(QRectF(
+            m_offset.x() + part.x() * m_scale, m_offset.y() + part.y() * m_scale,
+            part.width() * m_scale, part.height() * m_scale
+        ).toAlignedRect().adjusted(-2, -2, 2, 2));
     }
     m_calm_wait += dt;
     if (m_calm_wait < 0.1){
@@ -14661,6 +14738,7 @@ void Canvas::update_hover(const QPointF& window_point){
 }
 
 void Canvas::mouseMoveEvent(QMouseEvent* event){
+    m_since_input.start();
     if (m_intro == IntroState::FILM || m_holding || m_releasing){
         return;
     }
@@ -14678,6 +14756,7 @@ void Canvas::mouseMoveEvent(QMouseEvent* event){
 }
 
 void Canvas::mousePressEvent(QMouseEvent* event){
+    m_since_input.start();
     if (event->button() == Qt::RightButton && m_intro != IntroState::FILM && !m_holding && !m_releasing){
         //  A right click on a logo of the stream opens its panel (a left
         //  click switches it: AppActions::obs_on).
@@ -14722,6 +14801,7 @@ void Canvas::mousePressEvent(QMouseEvent* event){
 }
 
 void Canvas::mouseReleaseEvent(QMouseEvent* event){
+    m_since_input.start();
     if (event->button() != Qt::LeftButton || m_intro == IntroState::FILM || m_holding || m_releasing){
         return;
     }
@@ -14749,6 +14829,7 @@ void Canvas::mouseReleaseEvent(QMouseEvent* event){
 //  Twice quickly: the first press was a click (mouseReleaseEvent()); the page
 //  may do more with the second (the programs: start the program).
 void Canvas::mouseDoubleClickEvent(QMouseEvent* event){
+    m_since_input.start();
     if (event->button() != Qt::LeftButton || m_intro == IntroState::FILM || m_holding || m_releasing){
         return;
     }
@@ -14797,6 +14878,7 @@ void Canvas::move_focus(int direction){
 }
 
 void Canvas::keyPressEvent(QKeyEvent* event){
+    m_since_input.start();
     //  Ctrl+M minimizes the window of its own, whatever is on it (also the film).
     if (event->key() == Qt::Key_M && (event->modifiers() & Qt::ControlModifier) && can_minimize()){
         minimize();
@@ -14916,6 +14998,7 @@ bool Canvas::focusNextPrevChild(bool next){
 }
 
 void Canvas::wheelEvent(QWheelEvent* event){
+    m_since_input.start();
     if (m_intro == IntroState::FILM || m_holding || m_releasing || m_video_open || m_page == nullptr || m_pending){
         return;
     }
@@ -19032,6 +19115,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         checker.check(after_run.contains("once each with BOB, CARL in its place") && !after_run.contains("BOB already"),
             "lines with only another name are folded");
         checker.check(setup_log_level("[Global]: Serial port refresh took 250 ms. Further updates shorter than this will be suppressed.", 1) == 0 &&
+            setup_log_level("[Global]: Serial port refresh took 2,333 ms. Further updates shorter than this will be suppressed.", 1) == 0 &&
             setup_log_level("Current Stats: Runs: 3 - Errors: 1 - Wins: 2", 0) == 0 &&
             setup_log_level("Found 2 unsent error reports.", 0) == 0 &&
             setup_log_level("ConnectionException: GetCommState() failed. Error = 5", 0) == 2,
@@ -19613,6 +19697,15 @@ int run_setup_test(QApplication& application, const QString& folder){
         SetupRequest request_app;
         request_app.games = test_games();
         request_app.programs = test_programs();
+        {
+            //  Settings, as "Game Settings" of a game: nothing to start.
+            HomeProgram settings;
+            settings.game = 0;
+            settings.name = "Game Settings";
+            settings.description = "The settings of the programs of this game.";
+            settings.runs = false;
+            request_app.programs.push_back(settings);
+        }
         request_app.build = "AIPlaysAll test build";
         Canvas window_screen(request_app, true, nullptr, &actions);
         screen = &window_screen;
@@ -19720,6 +19813,21 @@ int run_setup_test(QApplication& application, const QString& folder){
         checker.check(record.closed == 1 && content.isNull() && !window_screen.hosting() && window_screen.page_state().contains(";run=none;"),
             "when it has stopped, it is closed again (the options count for the next start)");
         checker.check(window_screen.page_name() == "programs" && window_screen.hit_enabled("all"), "and the page is as it was");
+
+        //  Settings ("Game Settings"): nothing to start. Start, Enter and a
+        //  double-click leave them on the page: before, they were opened out
+        //  of sight, the page let go of the capture card, and 12 s later they
+        //  were closed again (Dennis, build 0.3.0.15).
+        window_screen.click("prog:9");
+        window_screen.wait(0.2);
+        checker.check(window_screen.page_state().startsWith("selected=Game Settings;") && !window_screen.hit_enabled("start"),
+            "settings can be picked, and Start is off for them");
+        window_screen.click("start");
+        window_screen.press_key(Qt::Key_Return);
+        window_screen.double_click("prog:9");
+        window_screen.wait(0.6);
+        checker.check(record.opened == 1 && record.started == 1 && !window_screen.hosting() && window_screen.page_state().contains(";run=none;"),
+            "and nothing opens them out of sight (the page keeps the card)");
 
         //  No "Open its page" on the programs (removed: the program runs there).
         checker.check(!window_screen.has_hit("program-page"), "no 'Open its page' on the programs");

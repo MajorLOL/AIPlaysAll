@@ -49,6 +49,11 @@ namespace{
 //  the same name is taken, and QJsonObject sorts its keys
 //  ---------------------------------------------------------------------
 
+//  A member of an object: its own struct (std::pair of a type that is not
+//  complete yet does not compile with every standard library: clang with
+//  libstdc++).
+struct JsonMember;
+
 struct Json{
     enum Type{Null, Bool, Number, String, Array, Object};
     Type type = Null;
@@ -56,17 +61,24 @@ struct Json{
     double number = 0;
     QString string;
     std::vector<Json> array;
-    std::vector<std::pair<QString, Json>> object;
+    std::vector<JsonMember> object;
 
-    const Json* get(const QString& key) const{
-        for (const std::pair<QString, Json>& item : object){
-            if (item.first == key){
-                return &item.second;
-            }
-        }
-        return nullptr;
-    }
+    const Json* get(const QString& key) const;
 };
+
+struct JsonMember{
+    QString first;
+    Json second;
+};
+
+const Json* Json::get(const QString& key) const{
+    for (const JsonMember& item : object){
+        if (item.first == key){
+            return &item.second;
+        }
+    }
+    return nullptr;
+}
 
 class JsonReader{
 public:
@@ -167,7 +179,7 @@ private:
                 if (!value(item)){
                     return false;
                 }
-                out.object.emplace_back(key, std::move(item));
+                out.object.push_back(JsonMember{key, std::move(item)});
                 skip();
                 if (m_at >= m_text.size()){
                     return false;
@@ -304,7 +316,7 @@ bool fill_data(const Json& root, Data& data, QString& error){
         error = "battle_data.json has no types, moves, mons or cpm";
         return false;
     }
-    for (const std::pair<QString, Json>& item : types->object){
+    for (const JsonMember& item : types->object){
         const Json& row = item.second;
         if (row.array.size() != 3){
             error = "battle_data.json: a type is not (resists, weak, immune)";
@@ -312,7 +324,7 @@ bool fill_data(const Json& root, Data& data, QString& error){
         }
         data.types.insert(item.first, TypeRow{strings_of(row.array[0]), strings_of(row.array[1]), strings_of(row.array[2])});
     }
-    for (const std::pair<QString, Json>& item : moves->object){
+    for (const JsonMember& item : moves->object){
         const Json& row = item.second;
         if (row.array.size() != 6){
             error = "battle_data.json: a move is not (name, type, power, energy, gain, turns)";
@@ -329,7 +341,7 @@ bool fill_data(const Json& root, Data& data, QString& error){
         data.move_index.insert(move.id, (int)data.moves.size());
         data.moves.push_back(move);
     }
-    for (const std::pair<QString, Json>& item : mons->object){
+    for (const JsonMember& item : mons->object){
         const Json& row = item.second;
         if (row.array.size() != 9 || row.array[7].array.size() != 4){
             error = "battle_data.json: a species is not what it should be";
@@ -359,9 +371,9 @@ bool fill_data(const Json& root, Data& data, QString& error){
         return false;
     }
     if (const Json* sets = root.get("sets")){
-        for (const std::pair<QString, Json>& cap : sets->object){
+        for (const JsonMember& cap : sets->object){
             QHash<QString, QStringList> by_species;
-            for (const std::pair<QString, Json>& species : cap.second.object){
+            for (const JsonMember& species : cap.second.object){
                 by_species.insert(species.first, strings_of(species.second));
             }
             data.sets.insert(cap.first, by_species);
@@ -879,6 +891,61 @@ std::vector<Mon> build_team(const std::vector<TeamEntry>& entries){
         }
     }
     return team;
+}
+
+std::optional<std::vector<Mon>> team_from_party(const std::vector<std::pair<QString, int>>& seen, const std::vector<Mon>& team){
+    std::vector<Mon> out;
+    std::vector<bool> taken(team.size(), false);
+    int pos = 0;
+    for (const std::pair<QString, int>& one : seen){
+        const QString sid = find_species(one.first);
+        if (sid.isEmpty()){
+            return std::nullopt;
+        }
+        const int cp = one.second;
+        Mon mon;
+        bool kept = false;
+        for (size_t i = 0; i < team.size(); i++){
+            if (team[i].species == sid && std::abs(team[i].cp - cp) <= 1 && !taken[i]){
+                taken[i] = true;
+                mon = team[i];
+                kept = true;
+                break;
+            }
+        }
+        if (!kept){
+            const MonRow* row = mon_row(sid);
+            if (row == nullptr){
+                return std::nullopt;
+            }
+            const int ivs[3] = {row->ivs[0], row->ivs[1], row->ivs[2]};
+            const int base[3] = {row->attack, row->defense, row->hp};
+            double level = 1.0;
+            int best = -1;
+            for (int i = 0; i < 99; i++){               //  (the level that gives that CP with these IVs: the lowest of the nearest)
+                const double lv = 1 + i / 2.0;
+                const int d = std::abs(calc_cp(base, ivs, lv) - cp);
+                if (best < 0 || d < best){
+                    best = d;
+                    level = lv;
+                }
+            }
+            MonSpec spec;
+            spec.species = sid;
+            spec.level = level;
+            spec.ivs = std::vector<int>{ivs[0], ivs[1], ivs[2]};
+            if (!make_mon(spec, mon)){
+                return std::nullopt;
+            }
+            mon.cp = cp;
+        }
+        mon.pos = pos++;
+        out.push_back(mon);
+    }
+    if (out.empty()){
+        return std::nullopt;
+    }
+    return out;
 }
 
 QString team_file(){
@@ -1842,7 +1909,7 @@ QJsonValue answer(const QString& fn, const QJsonObject& in, bool& known){
         return QJsonArray{fit.level, QJsonArray{fit.ivs[0], fit.ivs[1], fit.ivs[2]},
             QJsonArray{fit.stats[0], fit.stats[1], fit.stats[2]}};
     }
-    if (fn == "build_team"){
+    if (fn == "build_team" || fn == "team_from_party"){
         std::vector<TeamEntry> entries;
         for (const QJsonValue& v : in.value("entries").toArray()){
             const QJsonObject e = v.toObject();
@@ -1870,6 +1937,20 @@ QJsonValue answer(const QString& fn, const QJsonObject& in, bool& known){
             entries.push_back(entry);
         }
         QJsonArray out;
+        if (fn == "team_from_party"){
+            std::vector<std::pair<QString, int>> seen;
+            for (const QJsonValue& v : in.value("seen").toArray()){
+                seen.emplace_back(v.toArray().at(0).toString(), v.toArray().at(1).toInt());
+            }
+            const std::optional<std::vector<Mon>> party = team_from_party(seen, build_team(entries));
+            if (!party.has_value()){
+                return QJsonValue(QJsonValue::Null);
+            }
+            for (const Mon& m : *party){
+                out.append(mon_json(m));
+            }
+            return out;
+        }
         for (const Mon& m : build_team(entries)){
             out.append(mon_json(m));
         }

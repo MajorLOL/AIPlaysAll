@@ -249,6 +249,18 @@ struct StoryBattleMemory{
     //  the move list back ("There's no PP left for this move!"). Cleared
     //  when the party is healed.
     uint8_t no_pp = 0;
+    //  How often each slot's move was picked since the party was last healed
+    //  (a pick that did not happen counts too: rather too few PP than too
+    //  many). With the move's PP it tells how many attacks are left before
+    //  the FIGHT menu shows a move in red. Cleared with no_pp.
+    uint8_t pp_used[4] = {0, 0, 0, 0};
+    //  The party was healed (or the save reloaded): all PP back.
+    void pp_restored(){
+        no_pp = 0;
+        for (uint8_t& used : pp_used){
+            used = 0;
+        }
+    }
     //  Moves that do nothing to the foe (bit per slot): an ability absorbs
     //  them (WATER ABSORB, FLASH FIRE; also on a DITTO that took the form of
     //  the player's Pokemon) or the foe is immune. Left out until the foe
@@ -284,7 +296,7 @@ struct StoryBattleMemory{
     //  LAPRAS's STRENGTH, and ZAPDOS and ARTICUNO, whose only attacks are in
     //  slot 4, used THUNDER WAVE six times and MIST fifteen times.)
     void reset_active(){
-        no_pp = 0;
+        pp_restored();
         last_slot = -1;
         list_back = 0;
         for (int& m : moves){
@@ -392,6 +404,11 @@ StoryBattleResult run_story_battle(
     const StoryBattleSettings& settings,
     StoryBattleMemory& memory
 );
+
+//  Few attacks left: the PP of the moves that do damage, counted from what
+//  was used since the last heal, is down to a third. Wild battles then only
+//  cost what the trainers ahead need. False while the moves are not known.
+bool low_on_damage_pp(const StoryBattleMemory& memory, int* left = nullptr, int* total = nullptr);
 
 //  Decide whether to learn "new_move" instead of one of "moves".
 //  Returns the slot (0-3) to forget, or -1 to skip the new move.
