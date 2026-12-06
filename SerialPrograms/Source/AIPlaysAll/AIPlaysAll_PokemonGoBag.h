@@ -72,7 +72,8 @@ inline constexpr double DISCARD_NUMBER_AT = 0.458;      //  ... and the number b
 inline constexpr double DISCARD_YES_ABOVE_NO = 0.285;   //  YES when its white letters on the green button were not read: this far up from NO to the title
 inline constexpr int CLEAN_PAGES = 30;                  //  pages of the bag that are looked through
 inline constexpr double OCR_SCALE = 0.6;                //  the names in the bag list are big: a smaller picture reads them faster
-inline constexpr int SWIPE_PAGE[5] = {1150, 1800, 1150, 700, 900};     //  one page down (x1, y1, x2, y2, ms)
+inline constexpr int SWIPE_PAGE[5] = {1150, 1600, 1150, 900, 900};     //  one page down (x1, y1, x2, y2, ms): ~700 px, so no row is skipped
+                                                                        //  (build 0.3.0.33: with 1100 px the list flew on past Poke Ball)
 inline constexpr int DISCARD_TRIES = 14;                //  rounds of taps that set the number of the question
 inline constexpr int MAX_TAPS_AT_ONCE = 40;             //  taps of - or + in one command
 

@@ -16,6 +16,7 @@
 #include <vector>
 #include <QRegularExpression>
 #include <opencv2/imgproc.hpp>
+#include "AIPlaysAll_PokemonGoBag.h"
 #include "AIPlaysAll_PokemonGoCatch.h"
 #include "AIPlaysAll_PokemonGoFlow.h"
 #include "AIPlaysAll_PokemonGoQuests.h"
@@ -126,12 +127,13 @@ bool egg_buying(const Nav::Lines& lines){
     return false;
 }
 
-//  _tap_menu_word(): tap the first word that is like `target` between `below` and `above` (fractions of the height).
-bool tap_menu_word(Map::Host& host, const Nav::Lines& lines, const QString& target, double below, double above, int h){
+//  _tap_menu_word(): tap the first word that is like `target` between `below` and `above` (fractions of the height), `down` px below it
+//  (a button of the main menu is the round icon under its label: the label itself closes the menu).
+bool tap_menu_word(Map::Host& host, const Nav::Lines& lines, const QString& target, double below, double above, int h, double down = 0){
     for (const Nav::Line& line : lines){
         for (const Nav::Word& word : line.words){
             if (below * h <= word.y && word.y < above * h && Nav::like(word.text.toUpper(), target, 0.8)){
-                host.tap(word.x, word.y);
+                host.tap(word.x, (int)(word.y + down));
                 return true;
             }
         }
@@ -364,7 +366,7 @@ QString incubate_eggs(Map::Host& host, EggState& state){
     const int w = shot.cols;
     QString result = "failed";
     QString why;
-    if (!tap_menu_word(host, host.ocr_lines(shot, 100, std::nullopt, 0.6), "POKEMON", 0.3, 0.9, h)){
+    if (!tap_menu_word(host, host.ocr_lines(shot, 100, std::nullopt, 0.6), "POKEMON", 0.3, 0.9, h, Bag::ITEMS_ICON_DY * h / 2208.0)){
         why = "no POKÉMON in the main menu";
     }else{
         shot = Flow::settled(host, 2.5);
