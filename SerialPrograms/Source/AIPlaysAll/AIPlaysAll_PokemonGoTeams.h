@@ -124,6 +124,21 @@ int check_team(Host& host, const Stop& stop = Stop());
 //  The tag of its league on each team member and reserve.  Returns how many got it.
 int tag_team_members(Host& host, const QJsonObject& teams);
 
+//  STORAGE_SEARCH of gamebot.py: the Pokémon that may go (two or more of the kind, nothing special, under 1500 CP).
+inline const char* const STORAGE_SEARCH =
+    "count2-&!shiny&!legendary&!mythical&!ultra beasts&!4*&!3*&!favorite&!#&!costume&!lucky&!shadow&!purified&!traded&!background"
+    "&!dynamax&!gigantamax&!xxl&!xxs&cp-1500";
+inline constexpr double STORAGE_SEARCH_Y = 0.15;    //  the search field near the top of the storage (fraction of the height), when not read
+struct StorageLook{
+    bool ok = false;
+    std::optional<int> used;
+    std::optional<int> max;
+    QString why;
+};
+//  storage_look(): from the map, main menu -> POKÉMON -> search with `search` -> a picture of what came up (debug/g_storage_result.png)
+//  -> back to the map.  Nothing is selected and nothing is sent away: this shows which Pokémon the search would pick.
+StorageLook storage_look(Host& host, const QString& search = QString::fromUtf8(STORAGE_SEARCH));
+
 
 //  ---- the battle parties (gamebot.make_battle_parties()): the game fights with the saved party of a league, so the team of each league becomes a
 //  saved party named AIPlaysAll on the PARTY tab of the Battle screen (see Nav: party_*).  The player's own parties are left alone: the bot fills

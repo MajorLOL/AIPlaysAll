@@ -13,6 +13,7 @@
 #include "AIPlaysAll_PokemonGoChapter.h"
 #include "AIPlaysAll_PokemonGoFlow.h"
 #include "AIPlaysAll_PokemonGoRocketFight.h"
+#include "AIPlaysAll_PokemonGoTeams.h"
 #include "AIPlaysAll_PokemonGoThrow.h"
 
 namespace PokemonAutomation{
@@ -32,6 +33,7 @@ const std::vector<Info> CHAPTERS{
     {"throw",        "One throw",                            "An encounter"},
     {"bag",          "Clean up the bag",                     "The map"},
     {"quests",       "Claim GO Pass rewards",                "The map"},
+    {"storage",      "Pokémon storage: look",                "The map"},
     {"gifts",        "Gifts",                                "The map"},
 };
 
@@ -197,6 +199,12 @@ Result run(Bot::PhoneBot& bot, const QString& key){
             const QString res = bot.claim_quests();
             result.ok = res != "failed";
             result.how = res;
+        }else if (key == "storage"){
+            const Teams::StorageLook res = Teams::storage_look(bot);
+            result.ok = res.ok;
+            result.how = !res.ok ? res.why
+                : (res.used.has_value() ? QString("searched; %1 of %2 places used").arg(*res.used).arg(res.max.value_or(0)) : QString("searched"))
+                    + " - see debug/g_storage_result.png";
         }else if (key == "gifts"){
             bot.gifts_round();
             result.ok = true;

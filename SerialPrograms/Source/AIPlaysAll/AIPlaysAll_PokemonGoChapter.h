@@ -9,8 +9,10 @@
  *  start and at the end (g_test_start.png, g_test_end.png).
  *
  *  The parts that the C++ bot has: screen (what the bot sees: one screenshot, no taps), play (the normal bot for 3 minutes), catch, throw,
- *  rocket, rocket_fight, bag, quests and gifts.  Not here (they stay on the Pi): the live video, looking (video against screenshots), the checks
- *  that contain these, the leagues, the Pokémon and the teams, the storage.  The battles are the program 'GO Battle League'.
+ *  rocket, rocket_fight, bag, quests, storage (a look with the search, Teams::storage_look) and gifts.  The battle parts (battle_menu,
+ *  battle_one, battle_fight, battle_set) need the team and the hooks of the battles: the program runs them with Flow (run_battles of
+ *  AIPlaysAll_PokemonGo.cpp), and the leagues, the Pokémon and the teams with Teams (run_teams).  Not here (they stay on the Pi): the live
+ *  video, looking (video against screenshots) and the checks that contain these.
  *
  *  Where it differs from the Python code: the first screenshot of the run is not taken for a start picture that is not the screen of the
  *  agent's display (the layout check of the run does the looking), and the throw does not count itself as a throw of an encounter (the catch

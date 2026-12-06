@@ -128,8 +128,7 @@ const Preset PRESETS[] = {
         "(no taps), the live video, one GO Battle League battle or the fight that is going on, a Team GO Rocket "
         "battle, one throw, the bag, the GO Pass rewards, the Pokémon storage, gifts. It is what Test in the bot's "
         "own web interface does; the settings that are not shown here stay as the bot has them. Under Who plays, "
-        "AIPlaysAll itself can run some of the parts (experimental): what the bot sees, normal play, catching, one "
-        "throw, a Team GO Rocket battle and its fight, the bag, the GO Pass rewards and gifts.",
+        "AIPlaysAll itself can run all parts but the live video and the checks (experimental).",
         false, false, false, false, false, Kind::PART,
     },
 };
@@ -648,7 +647,11 @@ public:
             return;
         }
         if (m_preset.kind == Kind::PART && PLAYER == Player::AIPLAYSALL){
-            run_chapter(env, scope, host, port);
+            if (part_key().startsWith("battle_")){
+                run_battles(env, scope, host, port, part_key());
+            }else{
+                run_chapter(env, scope, host, port);
+            }
             return;
         }
         if (m_preset.kind == Kind::TEAMS && PLAYER == Player::AIPLAYSALL){
@@ -1172,14 +1175,14 @@ private:
     }
 
     //  One part of the bot on its own, run by AIPlaysAll itself (Chapter::run of AIPlaysAll_PokemonGoChapter, the C++ port of run_chapter() of gamebot.py).
-    //  Experimental.  The parts that need the live video, the Pokémon of the person or the storage stay with the Python bot on the Pi.
+    //  Experimental.  The battle parts go to run_battles(); the parts that need the live video stay with the Python bot on the Pi.
     void run_chapter(ProgramEnvironment& env, CancellableScope& scope, const QString& address, int port){
         const QString key = part_key();
         if (PokemonGo::Chapter::find(key) == nullptr){
             throw UserSetupError(
                 env.logger(),
                 "AIPlaysAll cannot run the part \"" + key.toStdString() + "\" itself yet (it can run: " + PokemonGo::Chapter::keys().toStdString() +
-                "; the battles are the program GO Battle League). Choose the Python bot on the Raspberry Pi under Who plays."
+                ", and the battle parts). Choose the Python bot on the Raspberry Pi under Who plays."
             );
         }
         const QString token = mobile_token();
@@ -1376,8 +1379,9 @@ private:
     }
 
     //  GO Battle League, played by AIPlaysAll itself (Flow::battle_run of AIPlaysAll_PokemonGoFlow, the C++ port of
-    //  gamebot.battle_run): the agent on the Pi gives the picture and the taps, nothing more.
-    void run_battles(ProgramEnvironment& env, CancellableScope& scope, const QString& address, int port){
+    //  gamebot.battle_run): the agent on the Pi gives the picture and the taps, nothing more.  `part`: one of the battle parts of
+    //  One part of the bot (battle_menu, battle_one, battle_fight, battle_set: what run_chapter() of gamebot.py does with them).
+    void run_battles(ProgramEnvironment& env, CancellableScope& scope, const QString& address, int port, const QString& part = QString()){
         const QString token = mobile_token();
         const MobileAgent agent(address, port, token);
         QString error;
@@ -1427,6 +1431,10 @@ private:
             [&](const QString& line){ env.log(line.toStdString()); },
             [&]{ return scope.cancelled(); }
         );
+        if (part == "battle_menu"){
+            run_battle_part(env, scope, phone, part, {});
+            return;
+        }
         std::vector<PokemonGo::Battle::Mon> team;
         try{
             team = phone.load_team();
@@ -1448,6 +1456,10 @@ private:
         };
         hooks.team_names = [names]{ return names; };
         phone.set_hooks(hooks);
+        if (!part.isEmpty()){
+            run_battle_part(env, scope, phone, part, team);
+            return;
+        }
 
         const int count = (int)BATTLE_COUNT.current_value();
         env.log(QString("battle: %1 battle(s) in '%2' with %3").arg(count).arg(league(), labels.join(", ")).toStdString());
@@ -1472,6 +1484,60 @@ private:
         if (run.fought == 0){
             throw UserSetupError(env.logger(), "No battle was fought: see the log above (the pictures are in " + folder.toStdString() + "/pictures).");
         }
+    }
+
+    //  One battle part of One part of the bot, with its 'TEST <key>: started' and 'TEST <key>: done' lines (run_chapter() of gamebot.py).
+    void run_battle_part(
+        ProgramEnvironment& env, CancellableScope& scope, PokemonGo::Phone::AgentHost& phone,
+        const QString& key, const std::vector<PokemonGo::Battle::Mon>& team
+    ){
+        const Part& part = PARTS[part_index(key.toLatin1().constData())];
+        env.log(QString("TEST %1: started - %2").arg(key, QString::fromUtf8(part.title)).toStdString());
+        QStringList labels;
+        for (const PokemonGo::Battle::Mon& mon : team){
+            labels << mon.label();
+        }
+        bool ok = false;
+        QString how;
+        try{
+            if (key == "battle_menu"){
+                const PokemonGo::Flow::Info info = PokemonGo::Flow::open_menu(phone);
+                ok = info.ok;
+                how = ok ? "on the party screen '" + info.title + "'" : "the party screen was not reached: " + info.why;
+            }else if (key == "battle_one" || key == "battle_set"){
+                const int count = key == "battle_one" ? 1 : (int)BATTLE_COUNT.current_value();
+                env.log(QString("battle: %1 battle(s) in '%2' with %3").arg(count).arg(league(), labels.join(", ")).toStdString());
+                const PokemonGo::Flow::Run run = PokemonGo::Flow::battle_run(phone, team, count);
+                ok = run.fought >= 1;
+                how = QString("%1 fought, %2 won").arg(run.fought).arg(run.wins)
+                    + (run.catch_reward.value_or(false) ? " - a Pokémon of the rewards is waiting to be caught" : "")
+                    + (run.done_today ? " - the battles are done for today" : "");
+            }else if (key == "battle_fight"){
+                env.log(QString("battle: 1 battle(s) in '%1' with %2").arg(league(), labels.join(", ")).toStdString());
+                const PokemonGo::Loop::Result fought = phone.fight(team, {});
+                ok = !fought.result.isEmpty();
+                how = ok
+                    ? QString("result %1").arg(fought.result) + (fought.gave_up ? " (given up)" : "") + QString(" after %1 s").arg(fought.seconds)
+                    : "no result: " + (fought.why.isEmpty() ? QString("?") : fought.why);
+                if (fought.result == "win" || fought.result == "loss"){
+                    env.log(("battle: battle 1 done: " + fought.result + (fought.gave_up ? " (given up)" : "") + " "
+                        + phone.day_count(fought.result == "win" ? "won" : "lost")).toStdString());
+                }
+            }
+        }catch (const PokemonGo::Flow::Interrupted&){
+            ok = false;
+            how = "stopped";
+        }catch (const std::runtime_error& e){
+            ok = false;
+            how = QString("error ") + QString::fromUtf8(e.what());
+        }
+        close_after_stop(env, scope, phone);
+        env.log(QString("TEST %1: %2 - %3").arg(key, ok ? "done" : "failed", how).toStdString());
+        scope.throw_if_cancelled();
+        if (!ok){
+            throw UserSetupError(env.logger(), "The part of the bot failed: " + how.toStdString());
+        }
+        env.log("The part is done: " + how.toStdString());
     }
 
     const Preset& m_preset;
