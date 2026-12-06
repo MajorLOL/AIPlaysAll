@@ -3230,6 +3230,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         rt.facing = DPAD_NONE;
         rt.arrived_by_warp = false;
         rt.lead_fainted = false;
+        rt.memory.pp_restored();    //  The save is from after a heal (the route saves there).
         if (rt.flee_until_heal){
             //  The save is from before the team wore out.
             rt.flee_until_heal = false;
@@ -3697,7 +3698,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 rt.battle.lead_type2 = rt.lead_type2;
                 rt.battle.share_position = 0;
                 rt.memory.member_moves_known = false;
-                rt.memory.no_pp = 0;
+                rt.memory.pp_restored();
                 rt.memory.no_heal_items = false;
                 for (double& hp : rt.memory.team_hp){
                     hp = -1;
@@ -3829,7 +3830,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                     rt.battle.lead_type2 = rt.lead_type2;
                     rt.battle.share_position = 0;
                     rt.memory.member_moves_known = false;
-                    rt.memory.no_pp = 0;
+                    rt.memory.pp_restored();
                     rt.memory.no_heal_items = false;
                     rt.segment_id = rooms.id;
                     rt.segment_steps = rooms.step_count;

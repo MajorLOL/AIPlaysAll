@@ -917,6 +917,7 @@ void use_best_move(
         if (memory.moves[i] != before[i]){
             //  A new move in this slot: its PP is full.
             memory.no_pp &= (uint8_t)~(1 << i);
+            memory.pp_used[i] = 0;
         }
     }
     if ((memory.no_pp & 0x0f) == 0x0f){
@@ -995,6 +996,9 @@ void use_best_move(
             //  count as the move doing nothing to the foe.
             memory.no_pp |= (uint8_t)(1 << slot);
             excluded |= (uint8_t)(1 << slot);
+            if (memory.moves[slot] >= 0){
+                memory.pp_used[slot] = AutoStoryDex::moves()[(size_t)memory.moves[slot]].pp;
+            }
             if (excluded == 0x0f){
                 break;      //  Struggle: any move.
             }
@@ -1004,6 +1008,9 @@ void use_best_move(
     }
     memory.last_slot = cursor_slot;
     memory.foe_hp = foe_hp;
+    if (cursor_slot >= 0 && cursor_slot < 4 && memory.pp_used[cursor_slot] < 255){
+        memory.pp_used[cursor_slot]++;
+    }
     pbf_press_button(context, BUTTON_A, 160ms, 840ms);
     context.wait_for_all_requests();
 }
@@ -1609,19 +1616,30 @@ BagUse heal_in_battle(ConsoleHandle& console, ProControllerContext& context, boo
 }   //  namespace
 
 
-bool damage_move_left(const StoryBattleMemory& memory){
-    bool known = false;
+bool low_on_damage_pp(const StoryBattleMemory& memory, int* left, int* total){
+    int sum_left = 0;
+    int sum_total = 0;
     for (int i = 0; i < 4; i++){
         const int move = memory.moves[i];
         if (move < 0){
             continue;
         }
-        known = true;
-        if ((memory.no_pp & (1 << i)) == 0 && base_damage(AutoStoryDex::moves()[(size_t)move]) > 0){
-            return true;
+        const MoveInfo& info = AutoStoryDex::moves()[(size_t)move];
+        if (base_damage(info) <= 0){
+            continue;
+        }
+        sum_total += info.pp;
+        if ((memory.no_pp & (1 << i)) == 0){
+            sum_left += std::max(0, (int)info.pp - (int)memory.pp_used[i]);
         }
     }
-    return !known;
+    if (left != nullptr){
+        *left = sum_left;
+    }
+    if (total != nullptr){
+        *total = sum_total;
+    }
+    return sum_total > 0 && sum_left * 3 <= sum_total;
 }
 
 
@@ -2758,15 +2776,20 @@ StoryBattleResult run_story_battle(
                 }
             }
             //  A wild battle on the way that can only cost the team: low on
-            //  HP, or no move left that does damage. Running keeps what is
-            //  left for the trainers ahead. (Mt. Moon, 5 December 2026: a
-            //  BULBASAUR without PP for VINE WHIP fought every ZUBAT and
-            //  PARAS on the way and fainted.)
+            //  HP, or few attacks left. Running keeps what is left for the
+            //  trainers ahead. (Mt. Moon, 5 December 2026: a BULBASAUR
+            //  without PP for VINE WHIP fought every ZUBAT and PARAS on the
+            //  way and fainted; 6 December: TACKLE and VINE WHIP both ran out
+            //  of PP on the way, and SUPER NERD MIGUEL's VOLTORB got GROWL.)
             if (!run && kind == StoryBattleKind::WILD){
                 const bool low = memory.player_hp >= 0 && memory.player_hp < 0.25;
-                if (low || !damage_move_left(memory)){
+                int left = 0;
+                int total = 0;
+                if (low || low_on_damage_pp(memory, &left, &total)){
                     console.log(
-                        low ? "Low on HP in a wild battle: running." : "No move that does damage has PP left: running from the wild battle.",
+                        low ? "Low on HP in a wild battle: running."
+                            : "Few attacks left (" + std::to_string(left) + " of " + std::to_string(total) +
+                              " PP): running from the wild battle.",
                         COLOR_ORANGE
                     );
                     run = true;
