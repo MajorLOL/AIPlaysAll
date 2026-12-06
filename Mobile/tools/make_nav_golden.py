@@ -109,6 +109,14 @@ def made_up():
                      line("SOLROCK DUBWOOL VOLBEAT", 900, 1820), line("USE THIS PARTY", 900, 1930)],
         "party_glued": [line("2026 GO LAIC CUP: GREAT LEAGUE EDITION", 900, 761), line("CHOOSE YOURPARTY", 900, 1161),
                         line("RECOMMENDED BATTLE PARTY =", 900, 1315), line("SOLROCK DUBWOOL VOLBEAT", 900, 1820)],
+        "party_cp": [line("GREAT LEAGUE: MEGA EDITION", 477, 757), line("CHOOSE YOUR PARTY", 900, 1161),
+                     ["CP 1476 CP 1468 CE 1423", 462, 1494, [["CP", 462, 1500], ["1476", 586, 1489], ["CP", 793, 1500],
+                                                             ["1468", 916, 1489], ["CE", 1124, 1500], ["1423", 1247, 1489]]],
+                     ["GOREBYSS SCIZOR TOGETIC", 552, 1819, [["GOREBYSS", 552, 1821], ["SCIZOR", 884, 1815],
+                                                             ["TOGETIC", 1215, 1822]]],
+                     line("USE THIS PARTY", 900, 1930)],
+        "party_cp_two": [["CP 1476 1468", 462, 1494, [["CP", 462, 1500], ["1476", 586, 1489], ["1468", 916, 1489]]],
+                         ["ANY GOREBYSS", 58, 1814, [["ANY", 58, 1800], ["GOREBYSS", 552, 1821]]]],
         "empty": [],
     }
 
@@ -176,6 +184,11 @@ def build():
             add("premium_above", bn.premium_above(t, y), screen=sid, y=y)
         add("battle_words", bn.battle_words(t), screen=sid)
         add("party_members", bn.party_members(t, names), screen=sid, names=names)
+        for h in (2208, 1104):
+            add("party_cps", bn.party_cps(t, h), screen=sid, height=h)
+        cps = bn.party_cps(t)
+        for w in (1768, 884):
+            add("party_names", bn.party_names(cps, t, w), screen=sid, cps=jsonable(cps), width=w)
         add("question_kind", bn.question_kind(t), screen=sid)
         add("name_box", bn.name_box(t), screen=sid)
         add("popup_tiles", bn.popup_tiles(t), screen=sid)

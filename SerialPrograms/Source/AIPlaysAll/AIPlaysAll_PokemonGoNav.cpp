@@ -8,6 +8,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdlib>
+#include <tuple>
 #include <QFile>
 #include <QHash>
 #include <QJsonArray>
@@ -684,6 +686,72 @@ QStringList party_members(const Lines& lines, const QStringList& names){
     return out;
 }
 
+std::vector<PartyCp> party_cps(const Lines& lines, int h){
+    static const QRegularExpression not_digit("[^0-9]");
+    static const QRegularExpression not_plain("[^A-Z0-9]");
+    for (const Line& line : lines){
+        if (line.y < 0.5 * h){
+            continue;
+        }
+        std::vector<PartyCp> found;
+        for (const Word& w : line.words){
+            const QString digits = QString(w.text).remove(not_digit);
+            const QString all = w.text.toUpper().remove(not_plain);
+            if (digits.size() >= 2 && digits.size() <= 4 && digits.size() >= all.size() - 2){
+                const int cp = digits.toInt();
+                if (cp >= 10 && cp <= 9999){
+                    found.push_back(PartyCp{cp, w.x, w.y});
+                }
+            }
+        }
+        if (!found.empty() && (found.size() >= 2 || QString(line.text).remove(' ').contains("CP"))){
+            std::stable_sort(found.begin(), found.end(), [](const PartyCp& a, const PartyCp& b){ return a.x < b.x; });
+            if (found.size() > 3){
+                found.resize(3);
+            }
+            return found;
+        }
+    }
+    return {};
+}
+
+std::vector<std::pair<QString, int>> party_names(const std::vector<PartyCp>& cps, const Lines& lines, int w){
+    static const QRegularExpression not_letter("[^A-Z]");
+    std::vector<std::pair<QString, int>> words;
+    for (const Word& word : words_of(lines)){
+        if (plain(word.text).remove(not_letter).size() >= 3){
+            words.emplace_back(word.text, word.x);
+        }
+    }
+    std::vector<std::tuple<int, size_t, size_t>> pairs;
+    for (size_t i = 0; i < cps.size(); i++){
+        for (size_t j = 0; j < words.size(); j++){
+            const int d = std::abs(words[j].second - cps[i].x);
+            if (d <= PARTY_NAME_X * w){
+                pairs.emplace_back(d, i, j);
+            }
+        }
+    }
+    std::sort(pairs.begin(), pairs.end());
+    std::vector<int> name(cps.size(), -1);
+    std::vector<bool> used(words.size(), false);
+    for (const std::tuple<int, size_t, size_t>& p : pairs){     //  (the nearest first, every name and every CP once)
+        const size_t i = std::get<1>(p);
+        const size_t j = std::get<2>(p);
+        if (name[i] < 0 && !used[j]){
+            name[i] = (int)j;
+            used[j] = true;
+        }
+    }
+    std::vector<std::pair<QString, int>> out;
+    for (size_t i = 0; i < cps.size(); i++){
+        if (name[i] >= 0){
+            out.emplace_back(words[(size_t)name[i]].first, cps[i].cp);
+        }
+    }
+    return out;
+}
+
 
 //  ---------------------------------------------------------------------
 //  The fight
@@ -1012,6 +1080,25 @@ QJsonValue answer(const QString& fn, const QJsonObject& c, const Lines& lines, b
     }
     if (fn == "party_title"){
         return party_title(lines, k);
+    }
+    if (fn == "party_cps"){
+        QJsonArray out;
+        for (const PartyCp& p : party_cps(lines, c.value("height").toInt())){
+            out.append(QJsonArray{p.cp, p.x, p.y});
+        }
+        return out;
+    }
+    if (fn == "party_names"){
+        std::vector<PartyCp> cps;
+        for (const QJsonValue& v : c.value("cps").toArray()){
+            const QJsonArray p = v.toArray();
+            cps.push_back(PartyCp{p.at(0).toInt(), p.at(1).toInt(), p.at(2).toInt()});
+        }
+        QJsonArray out;
+        for (const std::pair<QString, int>& n : party_names(cps, lines, c.value("width").toInt())){
+            out.append(QJsonArray{n.first, n.second});
+        }
+        return out;
     }
     if (fn == "party_members"){
         QStringList names;

@@ -5203,6 +5203,12 @@ def battle_open_menu(beat=None, stop=None, restart=False, stay=False, leagues_on
                 info["title"] = BN.party_title(lines, k)
                 info["members"] = BN.party_members(lines, names)
                 info["use_spots"] = BN.party_use_spots(lines, k)
+                cps = BN.party_cps(lines, shot.shape[0])
+                if cps:                                  # (the names under the CP: a band of their own, see there)
+                    y = min(c[2] for c in cps)
+                    h = shot.shape[0]
+                    info["seen"] = BN.party_names(cps, ocr_lines(shot, y + int(BN.PARTY_NAMES[0] * h),
+                                                                 y + int(BN.PARTY_NAMES[1] * h)), shot.shape[1])
                 save_async("g_battle_party.png", shot)
                 break
             if kind == "map":
@@ -6965,6 +6971,7 @@ def battle_run(beat, stop, count, team=None, no_more=None):
     """Fights `count` battles one after the other: map -> party screen -> USE THIS PARTY -> fight -> NEXT
     BATTLE (or the check mark when that is all there is: it leads to the Battle screen) -> party screen again
     ... and goes back to the map at the end.  Returns {"fought": n, "wins": n}."""
+    import battle_engine as BE
     res = {"fought": 0, "wins": 0}
     failures = 0
     league = battle_league()
@@ -7017,10 +7024,23 @@ def battle_run(beat, stop, count, team=None, no_more=None):
                 + ("" if title_ok else f" - this is not '{league}', not fighting"))
             if not title_ok:
                 break
+            fighting = team
+            if info.get("seen"):
+                party = BE.team_from_party(info["seen"], team if team is not None else BE.load_team())
+                said = ", ".join(f"{name} (CP {cp})" for name, cp in info["seen"])
+                if party is None:
+                    log(f"battle: the party on the screen is {said} - a name is not known, fighting with the team "
+                        "in mind")
+                else:
+                    mind = team if team is not None else BE.load_team()
+                    if [(m.species, m.cp) for m in party] != [(m.species, m.cp) for m in mind]:
+                        log("battle: the party on the screen is " + ", ".join(f"{m.label} (CP {m.cp})" for m in party)
+                            + " - fighting with it" + (" (not " + ", ".join(m.label for m in mind) + ")" if mind else ""))
+                    fighting = party
             x, y = info["use_spots"][0]
             log(f"battle: battle {n} of {count} - tapping USE THIS PARTY at ({x}, {y})")
             S.tap(x, y)
-            fought = fight_battle(beat, stop, team, info["use_spots"])
+            fought = fight_battle(beat, stop, fighting, info["use_spots"])
             if fought["result"]:
                 res["fought"] += 1
                 res["wins"] += fought["result"] == "win"
