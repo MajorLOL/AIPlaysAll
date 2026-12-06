@@ -90,6 +90,7 @@
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryBoxes.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryBump.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryCoins.h"
+#include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryCollection.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryCollectionText.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryData.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDex.h"
@@ -6196,6 +6197,7 @@ int check_leave_out(Logger& logger){
                 {"C20_73_DAYCARE_08_TYROGUE", "tyrogue", 2},
                 {"C20_74_DAYCARE_09_TYROGUE", "tyrogue", 3},
                 {"C20_75_DAYCARE_10_KABUTO", "kabuto", 2},
+                {"C20_75_DAYCARE_10_OMANYTE", "omanyte", 2},
                 {"C20_76_DAYCARE_11_EEVEE", "eevee", 2},
                 {"C20_77_DAYCARE_12_EEVEE", "eevee", 3},
                 {"C20_78_DAYCARE_13_EEVEE", "eevee", 4},
@@ -6264,7 +6266,7 @@ int check_leave_out(Logger& logger){
             }
             check(
                 day_cares_ok == std::size(day_cares),
-                "the fourteen eggs of the Day Care (build 54: five more): the parents out, to the woman, 24 rounds at most, the hatching, the baby into a box, the parents back, no save between"
+                "the fifteen eggs of the Day Care (build 54: five more; a second OMANYTE after the HELIX FOSSIL): the parents out, to the woman, 24 rounds at most, the hatching, the baby into a box, the parents back, no save between"
             );
         }
         left_open.clear();
@@ -6607,11 +6609,14 @@ int check_boxes(Logger& logger){
         if ((entries[k].available & (1 << 2)) == 0){
             continue;
         }
+        //  Charmander takes the DOME FOSSIL (the option "Fossil at Mt.
+        //  Moon", automatic): OMANYTE's line is not to get.
+        const bool other_fossil = story_fossil_excluded(entries[k].slug, (int)StoryFossil::DOME);
         Boxes::TableRow row;
         row.slug = entries[k].slug;
         row.name = entries[k].name;
-        row.needed = entries[k].copies[0];
-        row.how = entries[k].how[0];
+        row.needed = other_fossil ? 0 : entries[k].copies[0];
+        row.how = other_fossil ? story_fossil_excluded_text(entries[k].slug, (int)StoryFossil::DOME) : entries[k].how[0];
         table.push_back(row);
     }
     int by_level = 0;

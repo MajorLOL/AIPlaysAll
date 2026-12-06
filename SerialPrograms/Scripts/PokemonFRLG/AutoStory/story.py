@@ -1569,9 +1569,60 @@ class Builder:
                 self.run_step(s, sub)
             if not u.get("segment") and self.pos[:3] != start[:3]:
                 raise StoryError("unless_owned: the steps end at %s, not %s" % (self.pos, start))
-            out.append({"type": "SKIP_IF_OWNED", "label": step.get("label", "Owned already?"), "p0": len(sub),
-                        "p1": u.get("count", 1), "text": u["species"]})
+            #  p2 (the fossil of Mt. Moon): 1 skipped as well unless it was
+            #  the DOME FOSSIL, 2 unless it was the HELIX FOSSIL.
+            check = {"type": "SKIP_IF_OWNED", "label": step.get("label", "Owned already?"), "p0": len(sub),
+                     "p1": u.get("count", 1), "text": u["species"]}
+            if u.get("fossil"):
+                check["p2"] = {"DOME": 1, "HELIX": 2}[u["fossil"]]
+            out.append(check)
             out.extend(sub)
+            return
+        if "fossil" in step:
+            #  The fossil of Mt. Moon, as the option "Fossil at Mt. Moon"
+            #  chooses it: the steps of each fossil, each behind a
+            #  SKIP_UNLESS_FOSSIL (text: the fossil, p0: its steps). Both are
+            #  planned from the same spot and the same state, and must end
+            #  on the same tile facing the same way with the same trainers
+            #  beaten, so that the story goes on the same after either. The
+            #  state after them is the DOME FOSSIL's, with the flags of both
+            #  and the "blocked" tiles closed for good (where the one who
+            #  takes the other fossil may stand).
+            u = step["fossil"]
+            saved = (self.state.clone(), self.pos, self.surfing, copy.deepcopy(self.maybe_came),
+                     copy.deepcopy(self.maybe_at), self.strength_used)
+            ends = {}
+            for which in ("DOME", "HELIX"):
+                (state, self.pos, self.surfing, maybe_came, maybe_at, self.strength_used) = saved
+                self.state = state.clone()
+                self.maybe_came = copy.deepcopy(maybe_came)
+                self.maybe_at = copy.deepcopy(maybe_at)
+                self.engine.state = self.state
+                self.engine.invalidate()
+                sub = []
+                for s in u[which]:
+                    self.run_step(s, sub)
+                out.append({"type": "SKIP_UNLESS_FOSSIL", "label": "%s FOSSIL?" % which, "p0": len(sub),
+                            "text": which})
+                out.extend(sub)
+                ends[which] = (self.state, self.pos, self.surfing, self.strength_used)
+            dome, helix = ends["DOME"], ends["HELIX"]
+            if dome[1:] != helix[1:]:
+                raise StoryError("fossil: the two ways end at %s and %s" % (dome[1:], helix[1:]))
+            if (dome[0].defeated != helix[0].defeated or dome[0].items != helix[0].items or
+                    dome[0].repel_left != helix[0].repel_left or dome[0].escape != helix[0].escape):
+                raise StoryError("fossil: the two ways leave the game in different states (trainers, items, REPEL)")
+            self.state = dome[0]
+            self.state.flags |= helix[0].flags
+            for map_id, tiles in u.get("blocked", {}).items():
+                mt = self.state.tile_overrides.setdefault(map_id, {})
+                for x, y in tiles:
+                    mt[(x, y)] = {"collision": 1}
+                #  The one who took the other fossil is one of these tiles:
+                #  the map's object is not used for walking any more.
+                self.state.object_overrides.setdefault(map_id, {}).setdefault("LOCALID_MIGUEL", {})["hidden"] = True
+            self.engine.state = self.state
+            self.engine.invalidate()
             return
         if "unless_boxes" in step:
             #  The steps that read the PC's boxes (a whole segment: it starts

@@ -30,6 +30,14 @@ namespace NintendoSwitch{
 namespace PokemonFRLG{
 
 
+//  The fossil of Mt. Moon (StoryFossil: 1 the DOME FOSSIL, 2 the HELIX
+//  FOSSIL): the line of the other one (OMANYTE, OMASTAR or KABUTO,
+//  KABUTOPS) cannot be registered in that save. The table's text for it
+//  then (empty: a species of no fossil, or of the one taken).
+bool story_fossil_excluded(const std::string& slug, int fossil);
+const char* story_fossil_excluded_text(const std::string& slug, int fossil);
+
+
 class StoryCollectionRow : public EditableTableRow{
 public:
     StoryCollectionRow(EditableTableOption& parent_table);
@@ -65,9 +73,11 @@ public:
     //  game: 0 FireRed, 1 LeafGreen. starter: 0 Bulbasaur, 1 Squirtle,
     //  2 Charmander. The rows change to that game and starter (the counts
     //  of the species in both stay).
-    void set_game(int game, int starter);
+    //  fossil: Mt. Moon's (1 DOME, 2 HELIX), the other one's line is not to get.
+    void set_game(int game, int starter, int fossil);
     int game() const{ return m_game.load(std::memory_order_relaxed); }
     int starter() const{ return m_starter.load(std::memory_order_relaxed); }
+    int fossil() const{ return m_fossil.load(std::memory_order_relaxed); }
     std::string game_name() const;
 
     //  Only shiny ones count (the option "shiny only"): what is wanted is
@@ -114,6 +124,7 @@ private:
     StaticTextOption& m_summary;
     std::atomic<int> m_game;
     std::atomic<int> m_starter;
+    std::atomic<int> m_fossil;
     std::atomic<bool> m_shiny_only;
     mutable std::mutex m_lock;
 };

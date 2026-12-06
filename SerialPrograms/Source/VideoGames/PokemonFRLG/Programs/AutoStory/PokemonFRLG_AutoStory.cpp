@@ -292,6 +292,23 @@ AutoStory::AutoStory()
         LockMode::LOCK_WHILE_RUNNING,
         GameVersion::FIRERED
     )
+    , FOSSIL(
+        "<b>Fossil at Mt. Moon:</b><br>Super Nerd Miguel lets you take one of two fossils (C2_02) and keeps "
+        "the other: one per save. Both become ROCK/WATER Pokemon at the Cinnabar Lab after the Hall of Fame, "
+        "for the POKeDEX; neither joins the team.<br>"
+        "<b>Automatic</b>: by the starter, so that runs with different starters get both: Bulbasaur and "
+        "Squirtle take the Helix Fossil, Charmander the Dome Fossil.<br>"
+        "<b>Helix Fossil</b>: OMANYTE, OMASTAR at level 40 (high Special Attack and Defense: Surf, Ice Beam).<br>"
+        "<b>Dome Fossil</b>: KABUTO, KABUTOPS at level 40 (high Attack: Slash, Rock Slide).<br>"
+        "Change it only before Mt. Moon: a save past it already has the fossil it took.",
+        {
+            {Fossil::AUTOMATIC, "automatic", "Automatic (by the starter)"},
+            {Fossil::HELIX,     "helix",     "Helix Fossil (Omanyte)"},
+            {Fossil::DOME,      "dome",      "Dome Fossil (Kabuto)"},
+        },
+        LockMode::LOCK_WHILE_RUNNING,
+        Fossil::AUTOMATIC
+    )
     //  One box for both: a second box for deleting the save, under this one,
     //  was turned off in build 128 where this one was meant.
     , NEW_GAME(
@@ -493,6 +510,7 @@ AutoStory::AutoStory()
     PA_ADD_OPTION(STOP_AFTER_CURRENT);
     PA_ADD_OPTION(STARTER);
     PA_ADD_OPTION(GAME_VERSION);
+    PA_ADD_OPTION(FOSSIL);
     PA_ADD_OPTION(NEW_GAME);
     PA_ADD_OPTION(PLAYER_NAME);
     PA_ADD_OPTION(RIVAL_NAME);
@@ -526,15 +544,34 @@ AutoStory::AutoStory()
     AutoStory::on_config_value_changed(this);
     STARTER.add_listener(*this);
     GAME_VERSION.add_listener(*this);
+    FOSSIL.add_listener(*this);
     COLLECTION_SHINY.add_listener(*this);
 }
 AutoStory::~AutoStory(){
     COLLECTION_SHINY.remove_listener(*this);
+    FOSSIL.remove_listener(*this);
     GAME_VERSION.remove_listener(*this);
     STARTER.remove_listener(*this);
 }
+//  The fossil the option "Fossil at Mt. Moon" takes. Automatic: as
+//  story_spec.py's FOSSIL_FOR_STARTER (the HELIX FOSSIL with Bulbasaur and
+//  Squirtle, the DOME FOSSIL with Charmander).
+static StoryFossil story_fossil_for(AutoStory::Fossil fossil, AutoStory::Starter starter){
+    switch (fossil){
+    case AutoStory::Fossil::HELIX:
+        return StoryFossil::HELIX;
+    case AutoStory::Fossil::DOME:
+        return StoryFossil::DOME;
+    case AutoStory::Fossil::AUTOMATIC:
+        break;
+    }
+    return starter == AutoStory::Starter::CHARMANDER ? StoryFossil::DOME : StoryFossil::HELIX;
+}
 void AutoStory::on_config_value_changed(void* object){
-    COLLECTION.set_game(GAME_VERSION == GameVersion::LEAFGREEN ? 1 : 0, (int)(Starter)STARTER);
+    COLLECTION.set_game(
+        GAME_VERSION == GameVersion::LEAFGREEN ? 1 : 0, (int)(Starter)STARTER,
+        (int)story_fossil_for(FOSSIL, STARTER)
+    );
     COLLECTION.set_shiny_only(COLLECTION_SHINY);
 }
 
@@ -1528,13 +1565,35 @@ void AutoStory::run_segment(
             }
             break;
         }
+        case StepType::SKIP_UNLESS_FOSSIL:
+            //  Mt. Moon: the steps of the fossil the option does not take.
+            if (story_other_fossil(step, rt.fossil)){
+                env.log(
+                    label + " No, the " + story_fossil_name(rt.fossil) + " FOSSIL (option \"Fossil at Mt. Moon\"): "
+                    "the next " + std::to_string(step.p0) + " steps are skipped.",
+                    COLOR_BLUE
+                );
+                i += (size_t)std::max(0, (int)step.p0);
+            }else{
+                env.log(label + " Yes (option \"Fossil at Mt. Moon\").", COLOR_BLUE);
+            }
+            break;
         case StepType::SKIP_IF_OWNED:{
             //  A Pokemon that is there once (a gift, one that stands on the
             //  map): the table has it from a run before.
             const std::string slug = step.text;
             const int need = std::max(1, (int)step.p1);
             const int have = rt.collection != nullptr ? rt.collection->caught(slug) : (rt.caught.count(slug) != 0 ? 1 : 0);
-            if (have >= need){
+            if (story_other_fossil(step, rt.fossil)){
+                //  KABUTO's or OMANYTE's: Mt. Moon's fossil was the other one.
+                env.log(
+                    label + ": " + slug + " comes of the fossil Mt. Moon did not give (the " +
+                    story_fossil_name(rt.fossil) + " FOSSIL was taken): the next " + std::to_string(step.p0) +
+                    " steps are skipped.",
+                    COLOR_BLUE
+                );
+                i += (size_t)std::max(0, (int)step.p0);
+            }else if (have >= need){
                 env.log(
                     label + ": the POKeDEX table has " + std::to_string(have) + " " + slug + ": the next " +
                     std::to_string(step.p0) + " steps are skipped.",
@@ -2363,6 +2422,11 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
 
     const Starter starter = STARTER;
     const StoryScript& script = script_for(starter);
+    const StoryFossil fossil = story_fossil_for(FOSSIL, starter);
+    env.log(
+        std::string("\"Fossil at Mt. Moon\": the ") + story_fossil_name(fossil) + " FOSSIL" +
+        (FOSSIL == Fossil::AUTOMATIC ? " (automatic, by the starter)." : ".")
+    );
 
     //  Where the program's last save was (written at each save): the start
     //  options can lag behind it (the settings file is written only when
@@ -2629,7 +2693,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 auto iter = table_at_start.find(slug);
                 return iter == table_at_start.end() ? 0 : (int)iter->second.caught;
             },
-            &left_open
+            &left_open, fossil
         );
         if (back < at){
             std::string ids;
@@ -2691,6 +2755,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     env.log(std::string("Story data: ") + AutoStoryData::DATA_ID, COLOR_BLUE);
 
     StoryRuntime rt(env.console, context);
+    rt.fossil = fossil;
     rt.battle.wild_run = WILD_BATTLES == WildBattles::FLEE;
     switch (starter){
     case Starter::BULBASAUR:
@@ -2989,7 +3054,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     //  The POKeDEX table: its game and starter, and what the program knows
     //  to be caught by the start (the team, the legendary Pokemon, the
     //  catches of the runs before).
-    COLLECTION.set_game(GAME_VERSION == GameVersion::LEAFGREEN ? 1 : 0, (int)starter);
+    COLLECTION.set_game(GAME_VERSION == GameVersion::LEAFGREEN ? 1 : 0, (int)starter, (int)rt.fossil);
     COLLECTION.set_shiny_only(COLLECTION_SHINY);
     rt.collection = &COLLECTION;
     //  The places of the collection: where each species comes most, in this
