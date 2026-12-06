@@ -7951,9 +7951,26 @@ int check_app_interface(const QString& out, Logger& logger){
     //  Start) stops by itself without a controller here: the page closes it
     //  and takes the card back. Its own page is opened after that, not in the
     //  middle of it (at most 15 s: the page gives up on a start after 12).
+    //  It stops with an error ("Incompatible Controller"), which the program
+    //  shows in a message box of its own (Pokemon Automation's): the box is
+    //  closed here as a person would, and the window's events are let through
+    //  (view->wait() only moves the screen's time on).
+    int boxes = 0;
     for (int c = 0; c < 30 && view->hosting(); c++){
+        QTimer::singleShot(100, [&boxes]{
+            if (QWidget* modal = QApplication::activeModalWidget()){
+                boxes++;
+                if (QDialog* dialog = qobject_cast<QDialog*>(modal)){
+                    dialog->reject();
+                }else{
+                    modal->close();
+                }
+            }
+        });
+        let_run(300);
         view->wait(0.5);
     }
+    logger.log("App interface test: the program that was started is closed again (" + std::to_string(boxes) + " message boxes closed).");
     if (view->hosting()){
         logger.log("App interface test: the program that was started is still open after 15 s (page " + view->page().toStdString() + ").", COLOR_RED);
     }
