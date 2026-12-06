@@ -945,6 +945,235 @@ std::vector<Spot> party_use_spots(const Lines& lines, double k){
 }
 
 
+//  ---- the battle parties
+
+namespace{
+
+//  _line_is(): the letters (and &) of a line against those of a name.
+QString letters_and(const QString& text){
+    static const QRegularExpression other("[^A-Z&]+");
+    return text.toUpper().remove(other);
+}
+bool line_is(const QString& text, const QString& name, double threshold = 0.85){
+    return like(letters_and(text), letters_and(name), threshold);
+}
+
+//  re.fullmatch(r"[A-Z]{0,3}(\d{2,4})", _plain(word)): a CP number (with what OCR makes of the small CP in front), 10 to 9999.
+std::optional<int> cp_word(const QString& word){
+    static const QRegularExpression cp("^[A-Z]{0,3}([0-9]{2,4})$");
+    const QRegularExpressionMatch m = cp.match(plain(word));
+    if (!m.hasMatch()){
+        return std::nullopt;
+    }
+    const int value = m.captured(1).toInt();
+    if (value < 10 || value > 9999){
+        return std::nullopt;
+    }
+    return value;
+}
+
+std::vector<int> cps_of(const std::vector<Word>& words){
+    std::vector<std::pair<int, int>> found;
+    for (const Word& w : words){
+        const std::optional<int> cp = cp_word(w.text);
+        if (cp.has_value()){
+            found.emplace_back(*cp, w.x);
+        }
+    }
+    std::stable_sort(found.begin(), found.end(), [](const std::pair<int, int>& a, const std::pair<int, int>& b){ return a.second < b.second; });
+    std::vector<int> out;
+    for (const auto& f : found){
+        out.push_back(f.first);
+    }
+    return out;
+}
+
+}   //  namespace
+
+const std::vector<std::pair<QString, int>>& party_section_names(){
+    static const std::vector<std::pair<QString, int>> names = {
+        {"GREAT LEAGUE", 1500}, {"ULTRA LEAGUE", 2500}, {"MASTER LEAGUE", 10000}, {"GYMS & RAIDS", 0}, {"POWER SPOTS", 0},
+    };
+    return names;
+}
+
+int section_cap(const QString& title){
+    const QStringList words = norm(title);
+    for (const auto& s : party_section_names()){
+        if (s.second == 0){
+            continue;
+        }
+        bool all = true;
+        for (const QString& w : norm(s.first)){
+            if (!words.contains(w)){
+                all = false;
+                break;
+            }
+        }
+        if (all){
+            return s.second;
+        }
+    }
+    return 0;
+}
+
+std::vector<PartySection> party_sections(const Lines& lines){
+    std::vector<PartySection> out;
+    for (const Line& line : lines){
+        for (const auto& s : party_section_names()){
+            if (line_is(line.text, s.first)){
+                out.push_back(PartySection{s.first, s.second, line.y});
+                break;
+            }
+        }
+    }
+    std::stable_sort(out.begin(), out.end(), [](const PartySection& a, const PartySection& b){ return a.y < b.y; });
+    return out;
+}
+
+QString party_screen(const Lines& lines, int h){
+    if (phrase(lines, "SET BATTLE PARTY NAME", 0.75) || glued(lines, "SETBATTLEPARTYNAME")){
+        return "name";
+    }
+    bool search = false;
+    bool cancel = false;
+    for (const Word& w : words_of(lines)){
+        if (like(plain(w.text), "SEARCH", 0.8)){
+            search = true;
+        }
+        if (like(plain(w.text), "CANCEL", 0.8) && w.y > 0.85 * h){
+            cancel = true;
+        }
+    }
+    if (search && cancel){
+        return "picker";
+    }
+    if (!party_sections(lines).empty() && !phrase(lines, "GO BATTLE LEAGUE")){
+        return "tab";
+    }
+    return "";
+}
+
+bool battle_tabs(const Lines& lines){
+    return phrase(lines, "BATTLE PARTY") || glued(lines, "BATTLEPARTY");
+}
+
+Spot party_tab_spot(const Lines& lines, int w, int h){
+    for (const Word& word : words_of(lines)){
+        if (word.y < 0.12 * h && word.x > 0.5 * w && like(plain(word.text), "PARTY", 0.8)){
+            return {word.x, word.y};
+        }
+    }
+    return {truncated(PARTY_TAB[0] * w), truncated(PARTY_TAB[1] * h)};
+}
+
+QString party_name(const QString& text){
+    static const QRegularExpression not_letter("[^A-Z]");
+    QStringList words = py_split(text);
+    while (words.size() > 1 && QString(plain(words.last())).remove(not_letter).size() <= 1){
+        words.removeLast();
+    }
+    return words.join(' ');
+}
+
+bool is_own_party(const QString& name){
+    return line_is(name, QString(PARTY_NAME).toUpper(), 0.8);
+}
+
+std::vector<PartyCard> party_cards(const Lines& lines, double top, double bottom, int h){
+    struct Row{
+        QString text;
+        int y;
+        std::vector<int> cps;
+    };
+    std::vector<Row> rows;
+    for (const Line& line : lines){
+        if (top < line.y && line.y < bottom){
+            rows.push_back(Row{line.text, line.y, cps_of(line.words)});
+        }
+    }
+    std::vector<PartyCard> cards;
+    std::vector<int> used;
+    for (const Row& row : rows){
+        if (row.cps.empty() || (!QString(row.text).remove(' ').contains("CP") && row.cps.size() < 2)){
+            continue;
+        }
+        const Row* best = nullptr;
+        for (const Row& r2 : rows){
+            const int d = row.y - r2.y;
+            if (PARTY_CP_BELOW[0] * h <= d && d <= PARTY_CP_BELOW[1] * h && r2.cps.empty()){
+                //  min() of (distance, text, y): the nearest, then the text, then the height
+                if (best == nullptr || std::make_tuple(d, r2.text, r2.y) < std::make_tuple(row.y - best->y, best->text, best->y)){
+                    best = &r2;
+                }
+            }
+        }
+        if (best == nullptr){
+            continue;
+        }
+        used.push_back(best->y);
+        PartyCard card{party_name(best->text), best->y, row.cps};
+        if (card.cps.size() > 3){
+            card.cps.resize(3);
+        }
+        cards.push_back(card);
+    }
+    for (const Row& row : rows){
+        if (std::find(used.begin(), used.end(), row.y) != used.end() || !row.cps.empty()){
+            continue;
+        }
+        const QString name = party_name(row.text);
+        if (line_is(name, "NEW PARTY") || line_is(name, QString(PARTY_NAME).toUpper())){
+            cards.push_back(PartyCard{name, row.y, {}});
+        }
+    }
+    std::stable_sort(cards.begin(), cards.end(), [](const PartyCard& a, const PartyCard& b){ return a.y < b.y; });
+    return cards;
+}
+
+std::vector<Spot> slot_spots(int card_y, int w, int h){
+    std::vector<Spot> out;
+    for (double x : PARTY_SLOT_X){
+        out.emplace_back(truncated(x * w), truncated(card_y + PARTY_SLOT_BELOW * h));
+    }
+    return out;
+}
+
+std::optional<Spot> picker_first(const Lines& lines, int w, int h){
+    double search = PICKER_SEARCH[1] * h;
+    for (const Word& word : words_of(lines)){
+        if (like(plain(word.text), "SEARCH", 0.8)){
+            search = word.y;
+            break;
+        }
+    }
+    std::vector<std::pair<int, int>> found;     //  (y of the line, x of the number)
+    for (const Line& line : lines){
+        if (line.y <= search + 0.02 * h || line.y > 0.88 * h){
+            continue;
+        }
+        for (const Word& word : line.words){
+            if (cp_word(word.text).has_value()){
+                found.emplace_back(line.y, word.x);
+            }
+        }
+    }
+    if (found.empty()){
+        return std::nullopt;
+    }
+    //  min() with the key (round(y / (0.03 h)), x): the first of the top row, from the left
+    size_t best = 0;
+    auto key = [&](size_t i){ return std::make_pair(std::nearbyint(found[i].first / (0.03 * h)), (double)found[i].second); };
+    for (size_t i = 1; i < found.size(); i++){
+        if (key(i) < key(best)){
+            best = i;
+        }
+    }
+    const double x = std::min((double)found[best].second, 0.85 * w);
+    return Spot{truncated(x), truncated(found[best].first + 0.05 * h)};
+}
+
+
 //  ---------------------------------------------------------------------
 //  The test: the answers of battle_nav.py
 //  ---------------------------------------------------------------------
@@ -1001,6 +1230,12 @@ QJsonValue answer(const QString& fn, const QJsonObject& c, const Lines& lines, b
     }
     if (fn == "league_words"){
         return strings_json(league_words(text));
+    }
+    if (fn == "section_cap"){
+        return section_cap(text);
+    }
+    if (fn == "is_own_party"){
+        return is_own_party(text);
     }
     if (fn == "keep_off_label"){
         return keep_off_label(text);
@@ -1099,6 +1334,37 @@ QJsonValue answer(const QString& fn, const QJsonObject& c, const Lines& lines, b
             out.append(QJsonArray{n.first, n.second});
         }
         return out;
+    }
+    if (fn == "party_screen"){
+        return party_screen(lines, c.value("height").toInt());
+    }
+    if (fn == "party_sections"){
+        QJsonArray out;
+        for (const PartySection& s : party_sections(lines)){
+            out.append(QJsonArray{s.name, s.cap, s.y});
+        }
+        return out;
+    }
+    if (fn == "party_cards"){
+        QJsonArray out;
+        for (const PartyCard& card : party_cards(lines, c.value("top").toDouble(), c.value("bottom").toDouble(), c.value("height").toInt())){
+            QJsonArray cps;
+            for (int cp : card.cps){
+                cps.append(cp);
+            }
+            out.append(QJsonObject{{"name", card.name}, {"y", card.y}, {"cps", cps}});
+        }
+        return out;
+    }
+    if (fn == "battle_tabs"){
+        return battle_tabs(lines);
+    }
+    if (fn == "party_tab_spot"){
+        return spot_json(party_tab_spot(lines, c.value("width").toInt(), c.value("height").toInt()));
+    }
+    if (fn == "picker_first"){
+        const std::optional<Spot> spot = picker_first(lines, c.value("width").toInt(), c.value("height").toInt());
+        return spot.has_value() ? QJsonValue(spot_json(*spot)) : QJsonValue();
     }
     if (fn == "party_members"){
         QStringList names;

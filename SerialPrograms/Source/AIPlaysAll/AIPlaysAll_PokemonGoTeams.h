@@ -125,6 +125,24 @@ int check_team(Host& host, const Stop& stop = Stop());
 int tag_team_members(Host& host, const QJsonObject& teams);
 
 
+//  ---- the battle parties (gamebot.make_battle_parties()): the game fights with the saved party of a league, so the team of each league becomes a
+//  saved party named AIPlaysAll on the PARTY tab of the Battle screen (see Nav: party_*).  The player's own parties are left alone: the bot fills
+//  its own card, or makes one with the + of the section; each member is searched by name and CP ("Lapras&cp1489") in the list of the Pokémon,
+//  in the order lead, switch, closer; DONE; the card is named AIPlaysAll.
+
+struct PartyWant{
+    QString section;                                    //  GREAT LEAGUE, ULTRA LEAGUE or MASTER LEAGUE
+    QString title;                                      //  the team's league
+    std::vector<std::pair<QString, int>> members;       //  (the name to search, CP) of lead, switch, closer
+};
+//  party_wanted(): the leagues of a teams file with a whole team (the first team of a section counts).
+std::vector<PartyWant> party_wanted(const QJsonObject& teams, const Collection::Table& table);
+//  parties_due(): a team changed since its party was made (the collection keeps "parties": {section: [cp, cp, cp]}).
+bool parties_due(Host& host);
+//  make_battle_parties(): returns how many parties hold their team afterwards.
+int make_battle_parties(Host& host, const QJsonObject& teams, const std::function<void()>& beat = {}, const Stop& stop = Stop());
+
+
 //  The titles of the teams of a teams file in the order of its leagues (the object of Qt sorts its keys).
 QStringList team_titles(const QJsonObject& teams);
 //  collection.battle_team_entries() on a teams file: the team of the league that is fought in (lead, switch, closer), empty when there is no

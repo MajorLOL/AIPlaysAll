@@ -21,6 +21,7 @@
 #include "AIPlaysAll_PokemonGoFlow.h"
 #include "AIPlaysAll_PokemonGoPy.h"
 #include "AIPlaysAll_PokemonGoTeams.h"
+#include "AIPlaysAll_PokemonGoVision.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -1369,6 +1370,429 @@ int tag_team_members(Host& host, const QJsonObject& teams){
 
 
 
+//  ---------------------------------------------------------------------
+//  the battle parties
+//  ---------------------------------------------------------------------
+
+namespace{
+
+typedef std::function<void()> Beat;
+
+QString py_spot(const std::pair<int, int>& p){
+    return QString("(%1, %2)").arg(p.first).arg(p.second);
+}
+QString py_ints(const std::vector<int>& v){
+    QStringList parts;
+    for (int x : v){
+        parts.append(QString::number(x));
+    }
+    return "[" + parts.join(", ") + "]";
+}
+std::pair<int, int> xy_of(const cv::Mat& img, const double frac[2]){
+    return xy(img, frac[0], frac[1]);
+}
+std::pair<int, int> green_or(const cv::Mat& shot, double top, const double fallback[2]){
+    for (const Vision::Button& b : Vision::wide_buttons(shot, top)){
+        if (b.color == "green"){
+            const Vision::Spot s = Vision::button_spot(b);
+            return xy(shot, s.x, s.y);
+        }
+    }
+    return xy_of(shot, fallback);
+}
+
+//  _party_clear_and_type(): the field that has the focus emptied (end, then 40 x delete) and the text typed.
+void party_clear_and_type(Host& host, const QString& text){
+    QStringList keys{"123"};
+    for (int i = 0; i < 40; i++){
+        keys.append("67");
+    }
+    host.shell({"shell", "input keyevent " + keys.join(' ')});
+    host.sleep(0.4);
+    type_text(host, text);
+    host.sleep(0.6);
+}
+
+std::optional<std::pair<cv::Mat, Nav::Lines>> party_tab(Host& host, const Beat& beat){
+    host.tap(Bag::MENU_BTN.x, Bag::MENU_BTN.y);
+    std::optional<std::vector<Nav::Spot>> menu_spots;
+    for (int step = 0; step < 10; step++){
+        const cv::Mat shot = Flow::settled(host, 2.0);
+        const Nav::Lines lines = host.ocr_lines(shot, 0, std::nullopt);
+        const int h = shot.rows;
+        const int w = shot.cols;
+        const QString kind = Nav::party_screen(lines, h);
+        if (beat){
+            beat();
+        }
+        if (kind == "tab"){
+            return std::make_pair(shot, lines);
+        }
+        if (!kind.isEmpty()){
+            host.back();
+            continue;
+        }
+        const double k = h / 2208.0;
+        const QString bk = Nav::screen_kind(lines, host.on_map(shot), QString(), k);
+        if (bk == "map"){
+            host.tap(Bag::MENU_BTN.x, Bag::MENU_BTN.y);
+        }else if (bk == "menu"){
+            if (!menu_spots.has_value()){
+                menu_spots = Nav::menu_battle_spots(lines, k);
+            }
+            if (menu_spots->empty()){
+                host.save_picture("g_party_menu.png", shot);
+                host.log("party: the BATTLE tile is not found in the main menu (see debug/g_party_menu.png)");
+                return std::nullopt;
+            }
+            tap_at(host, menu_spots->front());
+            menu_spots->erase(menu_spots->begin());
+        }else if (bk == "home" || Nav::battle_tabs(lines)){
+            const Nav::Spot p = Nav::party_tab_spot(lines, w, h);
+            host.log(QString("party: tapping the tab PARTY at (%1, %2)").arg(p.first).arg(p.second));
+            tap_at(host, p);
+        }else if (bk == "exit"){
+            Bag::cancel_exit(host, lines);
+        }else{
+            host.back();
+        }
+    }
+    host.log("party: the PARTY tab of the Battle screen did not open");
+    return std::nullopt;
+}
+
+struct SectionView{
+    cv::Mat shot;
+    Nav::Lines lines;
+    int top = 0;
+    int bottom = 0;
+};
+
+std::optional<SectionView> party_section(Host& host, const QString& name, cv::Mat shot, Nav::Lines lines, const Beat& beat){
+    QStringList order;
+    for (const auto& s : Nav::party_section_names()){
+        order.append(s.first);
+    }
+    for (int i = 0; i < 8; i++){
+        const int h = shot.rows;
+        const int w = shot.cols;
+        const std::vector<Nav::PartySection> secs = Nav::party_sections(lines);
+        const Nav::PartySection* here = nullptr;
+        for (const Nav::PartySection& s : secs){
+            if (s.name == name){
+                here = &s;
+                break;
+            }
+        }
+        bool below = false;
+        std::optional<int> lower;
+        if (here != nullptr){
+            for (const Nav::PartySection& s : secs){
+                if (s.y > here->y){
+                    below = true;
+                    lower = lower.has_value() ? std::min(*lower, s.y) : s.y;
+                }
+            }
+        }
+        if (here != nullptr && (here->y + 0.42 * h < h * 0.95 || below)){
+            return SectionView{shot, lines, here->y, lower.has_value() ? *lower : (int)(0.95 * h)};
+        }
+        bool all_later = !secs.empty();
+        for (const Nav::PartySection& s : secs){
+            if (order.indexOf(s.name) <= order.indexOf(name)){
+                all_later = false;
+            }
+        }
+        if (here != nullptr){
+            host.swipe(w / 2, here->y, w / 2, (int)(0.2 * h), 600);
+        }else if (all_later){
+            host.swipe(w / 2, (int)(0.3 * h), w / 2, (int)(0.8 * h), 600);
+        }else{
+            host.swipe(w / 2, (int)(0.8 * h), w / 2, (int)(0.35 * h), 600);
+        }
+        shot = Flow::settled(host, 1.2);
+        lines = host.ocr_lines(shot, 0, std::nullopt);
+        if (beat){
+            beat();
+        }
+    }
+    host.log(QString("party: the section %1 is not found on the PARTY tab (%2)").arg(name, reads_of(lines, 80)));
+    return std::nullopt;
+}
+
+bool party_fill(Host& host, const std::vector<std::pair<QString, int>>& members, const Beat& beat){
+    for (size_t i = 0; i < members.size(); i++){
+        const QString& name = members[i].first;
+        const int cp = members[i].second;
+        const cv::Mat shot = host.screenshot();
+        const Nav::Lines lines = host.ocr_lines(shot, 0, std::nullopt);
+        const int h = shot.rows;
+        const int w = shot.cols;
+        std::pair<int, int> field = xy_of(shot, Nav::PICKER_SEARCH);
+        for (const Word& word : words_of(lines)){
+            if (like(Nav::plain(word.w), "SEARCH", 0.8)){
+                field = {word.x, word.y};
+                break;
+            }
+        }
+        tap_at(host, field);
+        host.sleep(1.2);
+        party_clear_and_type(host, QString("%1&cp%2").arg(name).arg(cp));
+        host.shell({"shell", "input", "keyevent", "66"});
+        const cv::Mat res = Flow::settled(host, 2.0);
+        const Nav::Lines rl = host.ocr_lines(res, 0, std::nullopt);
+        const std::optional<Nav::Spot> spot = Nav::picker_first(rl, w, h);
+        if (beat){
+            beat();
+        }
+        if (!spot.has_value()){
+            host.save_picture("g_party_search.png", res);
+            host.log(QString("party: %1 CP %2 is not in the list (%3) - see debug/g_party_search.png").arg(name).arg(cp).arg(reads_of(rl, 80)));
+            std::pair<int, int> cancel = xy(res, 0.28, Nav::PICKER_DONE[1]);
+            for (const Word& word : words_of(rl)){
+                if (like(Nav::plain(word.w), "CANCEL", 0.8) && word.y > 0.85 * h){
+                    cancel = {word.x, word.y};
+                    break;
+                }
+            }
+            tap_at(host, cancel);
+            host.sleep(1.5);
+            return false;
+        }
+        host.log(QString("party: slot %1: %2 CP %3 at %4").arg(i + 1).arg(name).arg(cp).arg(py_spot(*spot)));
+        tap_at(host, *spot);
+        host.sleep(1.2);
+    }
+    const cv::Mat shot = host.screenshot();
+    const std::pair<int, int> done = green_or(shot, 0.8, Nav::PICKER_DONE);
+    host.log(QString("party: DONE at %1").arg(py_spot(done)));
+    tap_at(host, done);
+    return true;
+}
+
+bool party_rename(Host& host, int card_y){
+    cv::Mat shot = host.screenshot();
+    const int h = shot.rows;
+    const int w = shot.cols;
+    host.tap((int)(Nav::PARTY_PENCIL_X * w), card_y);
+    shot = Flow::settled(host, 1.5);
+    Nav::Lines lines = host.ocr_lines(shot, 0, std::nullopt);
+    if (Nav::party_screen(lines, h) != "name"){
+        host.save_picture("g_party_name.png", shot);
+        host.log(QString("party: the pencil did not open 'Set battle party name' (%1) - see debug/g_party_name.png").arg(reads_of(lines, 80)));
+        return false;
+    }
+    tap_at(host, xy_of(shot, Nav::PARTY_NAME_FIELD));
+    host.sleep(1.2);
+    party_clear_and_type(host, Nav::PARTY_NAME);
+    host.shell({"shell", "input", "keyevent", "66"});
+    shot = Flow::settled(host, 1.5);
+    lines = host.ocr_lines(shot, 0, std::nullopt);
+    if (Nav::party_screen(lines, h) == "name"){         //  (ENTER only closed the keyboard: OK)
+        tap_at(host, green_or(shot, 0.3, Nav::PARTY_NAME_OK));
+        host.sleep(1.5);
+    }
+    shot = Flow::settled(host, 1.0);
+    lines = host.ocr_lines(shot, 0, std::nullopt);
+    QStringList close_by;
+    bool own = false;
+    for (const Nav::Line& line : lines){
+        if (std::abs(line.y - card_y) < 0.03 * h){
+            close_by.append(line.text);
+            own = own || Nav::is_own_party(Nav::party_name(line.text));
+        }
+    }
+    if (!own){
+        host.save_picture("g_party_name.png", shot);
+        host.log(QString("party: the card did not take the name %1 (%2) - see debug/g_party_name.png")
+            .arg(Nav::PARTY_NAME, close_by.isEmpty() ? QString("nothing read") : close_by.join(", ")));
+        return false;
+    }
+    host.log(QString("party: the card is named %1").arg(Nav::PARTY_NAME));
+    return true;
+}
+
+QJsonArray cps_json(const std::vector<std::pair<QString, int>>& members){
+    QJsonArray out;
+    for (const auto& m : members){
+        out.append(m.second);
+    }
+    return out;
+}
+
+QString members_text(const std::vector<std::pair<QString, int>>& members){
+    QStringList parts;
+    for (const auto& m : members){
+        parts.append(QString("%1 CP %2").arg(m.first).arg(m.second));
+    }
+    return parts.join(", ");
+}
+
+}   //  namespace
+
+std::vector<PartyWant> party_wanted(const QJsonObject& teams, const Collection::Table& table){
+    static const QRegularExpression form(" [(].*", UCP);
+    std::vector<PartyWant> out;
+    const QJsonObject all = teams.value("teams").toObject();
+    for (const QString& title : team_titles(teams)){
+        const int cap = Nav::section_cap(title);
+        QString name;
+        for (const auto& s : Nav::party_section_names()){
+            if (s.second != 0 && s.second == cap){
+                name = s.first;
+                break;
+            }
+        }
+        const QJsonArray team = all.value(title).toObject().value("team").toArray();
+        bool seen = false;
+        for (const PartyWant& p : out){
+            seen = seen || p.section == name;
+        }
+        if (name.isEmpty() || seen || team.size() < 3){
+            continue;
+        }
+        PartyWant want{name, title, {}};
+        for (qsizetype i = 0; i < 3; i++){
+            const QJsonObject m = team.at(i).toObject().value("mon").toObject();
+            const Collection::Species* row = table.get(m.value("species").toString());
+            QString search = row != nullptr ? row->name : m.value("name").toString();
+            search.replace(form, "");
+            want.members.emplace_back(search, m.value("cp").toInt());
+        }
+        out.push_back(want);
+    }
+    return out;
+}
+
+bool parties_due(Host& host){
+    QJsonObject want;
+    for (const PartyWant& p : party_wanted(host.load_teams(), host.table())){
+        want[p.section] = cps_json(p.members);
+    }
+    return !want.isEmpty() && host.load_collection().value("parties") != QJsonValue(want);
+}
+
+int make_battle_parties(Host& host, const QJsonObject& teams, const std::function<void()>& beat, const Stop& stop){
+    const std::vector<PartyWant> want = party_wanted(teams, host.table());
+    if (want.empty()){
+        return 0;
+    }
+    const std::optional<std::pair<cv::Mat, Nav::Lines>> got = party_tab(host, beat);
+    if (!got.has_value()){
+        Bag::bag_to_map(host);
+        return 0;
+    }
+    cv::Mat shot = got->first;
+    Nav::Lines lines = got->second;
+    QJsonObject made;
+    with_way_back(host, [&]{
+        for (const PartyWant& p : want){
+            if (stop && stop()){
+                break;
+            }
+            std::vector<int> cps;
+            for (const auto& m : p.members){
+                cps.push_back(m.second);
+            }
+            std::sort(cps.begin(), cps.end());
+            for (int attempt = 0; attempt < 2; attempt++){
+                const std::optional<SectionView> sec = party_section(host, p.section, shot, lines, beat);
+                if (!sec.has_value()){
+                    break;
+                }
+                shot = sec->shot;
+                lines = sec->lines;
+                const int top = sec->top;
+                const int bottom = sec->bottom;
+                const int h = shot.rows;
+                const int w = shot.cols;
+                const std::vector<Nav::PartyCard> cards = Nav::party_cards(lines, top, bottom, h);
+                std::vector<Nav::PartyCard> own;
+                std::vector<Nav::PartyCard> same;
+                for (const Nav::PartyCard& c : cards){
+                    if (Nav::is_own_party(c.name)){
+                        own.push_back(c);
+                    }
+                    std::vector<int> have = c.cps;
+                    std::sort(have.begin(), have.end());
+                    if (have == cps){
+                        same.push_back(c);
+                    }
+                }
+                bool right = false;
+                for (const Nav::PartyCard& c : same){
+                    right = right || Nav::is_own_party(c.name);
+                }
+                if (right){
+                    host.log(QString("party: %1: the party %2 holds the team of %3 already").arg(p.section, Nav::PARTY_NAME, p.title));
+                    made[p.section] = cps_json(p.members);
+                    break;
+                }
+                if (!same.empty() && attempt > 0){      //  (just filled: the new card still has the game's name)
+                    if (party_rename(host, same.back().y)){
+                        made[p.section] = cps_json(p.members);
+                    }
+                    break;
+                }
+                if (attempt > 0){
+                    host.save_picture("g_party_tab.png", shot);
+                    host.log(QString("party: %1: after DONE no card holds CP %2 (%3) - see debug/g_party_tab.png")
+                        .arg(p.section, py_ints(cps), reads_of(lines, 100)));
+                    break;
+                }
+                if (!own.empty()){
+                    host.log(QString("party: %1: filling the party %2 with %3").arg(p.section, Nav::PARTY_NAME, members_text(p.members)));
+                    tap_at(host, Nav::slot_spots(own[0].y, w, h)[0]);
+                }else{
+                    host.log(QString("party: %1: a new party (the + of the section) for %2").arg(p.section, members_text(p.members)));
+                    host.tap((int)(Nav::PARTY_PLUS_X * w), top);
+                    const cv::Mat nxt = Flow::settled(host, 1.8);
+                    const Nav::Lines nl = host.ocr_lines(nxt, 0, std::nullopt);
+                    if (Nav::party_screen(nl, h) == "tab"){     //  (the + made an empty card: its first slot)
+                        std::optional<Nav::PartyCard> empty;
+                        for (const Nav::PartyCard& c : Nav::party_cards(nl, top - 0.02 * h, bottom + 0.3 * h, h)){
+                            if (c.cps.empty() && !Nav::is_own_party(c.name)){
+                                empty = c;
+                                break;
+                            }
+                        }
+                        if (!empty.has_value()){
+                            host.save_picture("g_party_plus.png", nxt);
+                            host.log(QString("party: %1: the + made no empty card (%2) - see debug/g_party_plus.png").arg(p.section, reads_of(nl, 100)));
+                            break;
+                        }
+                        tap_at(host, Nav::slot_spots(empty->y, w, h)[0]);
+                    }
+                }
+                const cv::Mat pick = Flow::settled(host, 1.8);
+                const Nav::Lines pl = host.ocr_lines(pick, 0, std::nullopt);
+                if (Nav::party_screen(pl, h) != "picker"){
+                    host.save_picture("g_party_picker.png", pick);
+                    host.log(QString("party: %1: the list of the Pokémon did not open (%2) - see debug/g_party_picker.png").arg(p.section, reads_of(pl, 100)));
+                    break;
+                }
+                if (!party_fill(host, p.members, beat)){
+                    break;
+                }
+                shot = Flow::settled(host, 1.8);
+                lines = host.ocr_lines(shot, 0, std::nullopt);
+            }
+        }
+    });
+    Bag::bag_to_map(host);
+    if (!made.isEmpty()){
+        QJsonObject c = host.load_collection();
+        QJsonObject parties = c.value("parties").toObject();
+        for (auto it = made.begin(); it != made.end(); ++it){
+            parties[it.key()] = it.value();
+        }
+        c["parties"] = parties;
+        host.save_collection(c);
+    }
+    return (int)made.size();
+}
+
+
 QStringList team_titles(const QJsonObject& teams){
     const QJsonObject all = teams.value("teams").toObject();
     //  (the teams file keeps the leagues in their order: its "leagues" list says it, the object of Qt sorts its keys)
@@ -1472,6 +1896,9 @@ bool teams_refresh(Host& host, const Stop& stop){
         tag_team_members(host, t);
     }
     host.write_battle_team(t);
+    if (!stopped()){
+        make_battle_parties(host, t, {}, stop);
+    }
     c = host.load_collection();
     c["refreshed"] = host.now_text();
     host.save_collection(c);

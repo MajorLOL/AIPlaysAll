@@ -33,6 +33,7 @@ import make_catch_golden as CG  # noqa: E402
 from make_start_golden import START, Clock, Rec, mean  # noqa: E402
 import collection as COL  # noqa: E402
 import gamebot as G  # noqa: E402
+import battle_nav as BN  # noqa: E402
 import spin_stop as S  # noqa: E402
 
 ROOT = os.path.dirname(HERE)
@@ -134,6 +135,13 @@ class Sim:
         self.tags = list(self.p.get("tags", []))
         self.tagged = False
         self.low = False
+        # the battle parties: {section: [{"name", "slots": [[name, cp] or None] * 3}]}, the scroll of the PARTY tab, the open card
+        self.parties = copy.deepcopy(self.p.get("parties", {}))
+        self.scroll = 0
+        self.card = None                                              # (section, index) of the card of the list or the name
+        self.pink = 0
+        self.slots = None                                             # the slots while the list is open
+        self.pname = ""
 
     def mons(self):
         return self.p.get("mons", MONS)
@@ -152,6 +160,12 @@ class Sim:
             key = (s, tuple(self.tags))
         elif s == "form":
             key = (s, self.typed)
+        elif s == "ptab":
+            key = (s, self.scroll, json.dumps(self.parties, sort_keys=True))
+        elif s == "plist":
+            key = (s, self.typed, self.pink, json.dumps(self.slots))
+        elif s == "pname":
+            key = (s, self.pname)
         else:
             key = (s,)
         if key not in self.keys:
@@ -161,6 +175,8 @@ class Sim:
 
     def build(self, key, n):
         s, p = key[0], self.p
+        if s in PARTY_SCREENS:
+            return self.build_party(key, n)
         if s == "map":
             return {"pic": CG.map_screen()["pic"] + [marker(n)], "lines": []}
         if s == "menu":
@@ -222,6 +238,8 @@ class Sim:
     # ---- what a touch does
     def tap(self, x, y):
         s, p = self.screen, self.p
+        if s in PARTY_SCREENS or (s == "menu" and abs(x - 1300) < 150 and 850 < y < 1150):
+            return self.tap_party(x, y)
 
         def near(px, py, r=90):
             return abs(x - px) < r and abs(y - py) < r
@@ -281,10 +299,16 @@ class Sim:
                     self.screen = "tags"
 
     def back(self):
+        if self.screen in PARTY_SCREENS:
+            self.screen = {"battle": "map", "ptab": "map", "plist": "ptab", "pname": "ptab"}[self.screen]
+            return
         self.screen = {"map": "map", "menu": "map", "storage": "map", "tags": "map", "page": "storage", "pmenu": "page", "talk": "page",
                        "appraise": "page", "low": "storage", "pick": "page", "picked": "page", "form": "tags"}[self.screen]
 
     def swipe(self, x1, y1, x2, y2):
+        if self.screen == "ptab":
+            self.scroll = max(0, min(self.scroll + (y1 - y2), max(0, self.layout()[1] - int(0.8 * H))))
+            return
         if self.screen == "appraise" and x1 > x2:
             self.swipes += 1
             self.cur = min(self.cur + 1, len(self.order) - 1)
@@ -294,13 +318,145 @@ class Sim:
             self.screen = "low"
 
     def adb(self, args):
+        if self.screen == "pname" and args[-2:] == ["keyevent", "66"] and self.p.get("enter_ok"):
+            self.name_ok()
         if len(args) == 2 and args[1].startswith("input text "):
             text = args[1][len("input text "):].strip("'").replace("%s", " ")
-            if self.screen == "form":
+            if self.screen in ("plist", "pname"):
+                if self.screen == "plist":
+                    self.typed = text
+                else:
+                    self.pname = text
+            elif self.screen == "form":
                 self.typed = text
             elif self.screen == "storage":
                 found = self.p.get("search", {}).get(text)
                 self.order = list(found) if found is not None else []
+
+
+    # ---- the battle parties (Battle screen, tab PARTY, the list of the Pokémon, 'Set battle party name')
+    def layout(self):
+        """[(kind, section, index, y)] of the PARTY tab in the coordinates of the whole list, and its length."""
+        out, y = [], int(0.28 * H)
+        for name, cap in BN.PARTY_SECTIONS:
+            out.append(("title", name, -1, y))
+            cards = self.parties.get(name, [])
+            for i, _c in enumerate(cards):
+                out.append(("card", name, i, y + int(0.082 * H) + int(0.40 * H) * i))
+            y += int(0.15 * H) + (int(0.40 * H) * len(cards) + int(0.2 * H) if cards else 0)
+        return out, y
+
+    def results(self):
+        found = self.p.get("party_search", {})
+        return [tuple(r) for r in found.get(self.typed, [])] if self.typed else [tuple(r) for r in self.p.get("party_all", [])]
+
+    def build_party(self, key, n):
+        s, p = key[0], self.p
+        ops = [PLAIN, marker(n)]
+        if s == "battle":
+            lines = [line("BATTLE", int(0.30 * W), 150), line("PARTY", int(0.70 * W), 150), line("GO BATTLE LEAGUE", int(0.36 * W), 1080)]
+        elif s == "ptab":
+            lines = [line("BATTLE", int(0.30 * W), 150), line("PARTY", int(0.70 * W), 150)]
+            for kind, name, i, y in self.layout()[0]:
+                y -= self.scroll
+                if not int(0.1 * H) < y < int(0.97 * H):
+                    continue
+                if kind == "title":
+                    lines.append(line(name, int(0.42 * W), y))
+                    continue
+                card = self.parties[name][i]
+                lines.append(line(card["name"].upper() + " 7", int(0.45 * W), y))
+                cps = [(int(x * W), sl[1]) for x, sl in zip(BN.PARTY_SLOT_X, card["slots"]) if sl]
+                if cps and y + int(0.074 * H) < int(0.97 * H):
+                    words = []
+                    for x, cp in cps:
+                        words += [["CP", x - 80, y + int(0.074 * H)], [str(cp), x + 20, y + int(0.074 * H)]]
+                    lines.append([" ".join(w[0] for w in words), words[0][1], y + int(0.074 * H), words])
+        elif s == "plist":
+            lines = [line("TAGS", int(0.27 * W), 120), line("POKEMON", int(0.73 * W), 120), line("Q SEARCH", int(0.43 * W), int(0.248 * H))]
+            res = self.results()[:3]
+            if res:
+                words = []
+                for i, (_name, cp) in enumerate(res):
+                    words += [["CP", int((0.11 + 0.32 * i) * W), int(0.346 * H)], [str(cp), int((0.18 + 0.32 * i) * W), int(0.346 * H)]]
+                lines.append([" ".join(w[0] for w in words), words[0][1], int(0.346 * H), words])
+                lines.append(line("  ".join(r[0].upper() for r in res), int(0.18 * W), int(0.45 * H)))
+            lines.append(line("CANCEL", int(0.28 * W), int(0.93 * H)))
+            ops.append(["rect", int(0.543 * W), int(0.899 * H), int(0.376 * W), int(0.061 * H), [150, 205, 70]])
+        else:
+            lines = [line("SET BATTLE PARTY NAME", int(0.34 * W), int(0.38 * H)), line(key[1] or "New Party", int(0.4 * W), int(0.447 * H)),
+                     line("CANCEL", int(0.5 * W), int(0.61 * H))]
+            ops.append(["rect", int(0.181 * W), int(0.507 * H), int(0.697 * W), int(0.062 * H), [150, 205, 70]])
+        return {"pic": ops, "lines": lines}
+
+    def name_ok(self):
+        sec, i = self.card
+        if self.pname and len(self.pname) <= self.p.get("name_max", 99):
+            self.parties[sec][i]["name"] = self.pname
+        self.screen = "ptab"
+
+    def tap_party(self, x, y):
+        s, p = self.screen, self.p
+
+        def near(px, py, r=90):
+            return abs(x - px) < r and abs(y - py) < r
+        if s == "menu":
+            if not p.get("no_battle_tile"):
+                self.screen = "battle"
+        elif s == "battle":
+            if near(int(0.70 * W), 150, 120):
+                self.screen = "ptab"
+        elif s == "ptab":
+            for kind, name, i, cy in self.layout()[0]:
+                cy -= self.scroll
+                if kind == "title" and near(int(BN.PARTY_PLUS_X * W), cy):
+                    how = p.get("plus", "picker")
+                    if how == "nothing":
+                        return
+                    self.parties.setdefault(name, []).append({"name": "New Party", "slots": [None, None, None]})
+                    if how == "picker":
+                        self.open_list(name, len(self.parties[name]) - 1, 0, new=True)
+                    return
+                if kind == "card" and near(int(BN.PARTY_PENCIL_X * W), cy):
+                    self.card, self.pname, self.screen = (name, i), "", "pname"
+                    return
+                if kind == "card":
+                    for k, sx in enumerate(BN.PARTY_SLOT_X):
+                        if near(int(sx * W), cy + int(BN.PARTY_SLOT_BELOW * H), 130):
+                            self.open_list(name, i, k)
+                            return
+        elif s == "plist":
+            if near(int(0.18 * W), int(0.39 * H), 150) or near(int(0.18 * W), int(0.40 * H), 150):
+                res = self.results()
+                if res:
+                    self.slots[self.pink] = list(res[0])
+                    self.pink = (self.pink + 1) % 3
+            elif int(0.543 * W) < x < int(0.919 * W) and int(0.899 * H) < y < int(0.96 * H):
+                sec, i = self.card
+                self.parties[sec][i]["slots"] = self.slots
+                self.new, self.screen = False, "ptab"
+            elif near(int(0.28 * W), int(0.93 * H), 150):
+                self.close_list()
+        elif s == "pname":
+            if near(int(0.5 * W), int(0.447 * H), 120):
+                pass                                                  # (the field: the keyboard comes up)
+            elif int(0.181 * W) < x < int(0.878 * W) and int(0.507 * H) < y < int(0.569 * H):
+                self.name_ok()
+            elif near(int(0.5 * W), int(0.61 * H), 120):
+                self.screen = "ptab"
+
+    def open_list(self, sec, i, pink, new=False):
+        self.card, self.pink, self.typed, self.new = (sec, i), pink, "", new
+        self.slots = copy.deepcopy(self.parties[sec][i]["slots"])
+        self.screen = "plist"
+
+    def close_list(self):
+        if getattr(self, "new", False):
+            self.parties[self.card[0]].pop(self.card[1])
+        self.new, self.screen = False, "ptab"
+
+
+PARTY_SCREENS = ("battle", "ptab", "plist", "pname")
 
 
 # ---------------------------------------------------------------------- the fake phone
@@ -425,6 +581,10 @@ def record(spec):
                     result = G.tag_team_members(None, GAME)
                 elif fn == "check_team":
                     result = G.check_team(GAME)
+                elif fn == "make_battle_parties":
+                    result = G.make_battle_parties(None, GAME)
+                elif fn == "parties_due":
+                    result = G.parties_due(GAME)
                 else:
                     raise ValueError(call)
                 rec.add("result", jsonable(result))
@@ -546,6 +706,39 @@ def stories():
     sim("check_team", [call("check_team")], teams=teams, collection=owned, search=search)
     sim("check_team_no_moves", [call("check_team")], teams=teams, collection=owned, search=search, moves=["Nothing here"])
     sim("check_team_nothing", [call("check_team")], teams={}, collection=owned, search=search)
+
+    # ---- the battle parties
+    def team(*ks):
+        return {"team": [entry(k) for k in ks], "reserves": []}
+
+    def found(*ks):
+        return {"%s&cp%d" % (TABLE[MONS[k]["sid"]]["name"].split(" (")[0], MONS[k]["cp"]): [[MONS[k]["name"], MONS[k]["cp"]]] for k in ks}
+
+    def slots(*ks):
+        return [[MONS[k]["name"], MONS[k]["cp"]] for k in ks]
+    menu = [("POKEMON", 600, 1500), ("ITEMS", 1100, 1500), ("BATTLE", 1300, 900)]
+    two = {"leagues": [], "teams": {"Great League: Mega Edition": team(0, 2, 3), "Ultra League": team(1, 4, 5)}}
+    every = found(0, 1, 2, 3, 4, 5)
+    sim("parties_made_with_the_plus", [call("make_battle_parties")], teams=two, party_search=every, menu_lines=menu)
+    sim("parties_plus_makes_an_empty_card", [call("make_battle_parties")], teams=two, party_search=every, menu_lines=menu, plus="card")
+    sim("parties_name_with_enter", [call("make_battle_parties")], teams=two, party_search=every, menu_lines=menu, enter_ok=True)
+    sim("parties_own_card_filled_again", [call("make_battle_parties")], teams=two, party_search=every, menu_lines=menu,
+        parties={"GREAT LEAGUE": [{"name": "New Party", "slots": slots(0, 2, 3)[:1] + [None, None]},
+                                  {"name": "AIPlaysAll", "slots": slots(5, 4, 2)}]})
+    sim("parties_already_right", [call("make_battle_parties"), call("parties_due")], teams=two, party_search=every, menu_lines=menu,
+        parties={"GREAT LEAGUE": [{"name": "AIPlaysAll", "slots": slots(2, 0, 3)}], "ULTRA LEAGUE": [{"name": "AIPlaysAll", "slots": slots(1, 4, 5)}]})
+    sim("parties_same_team_other_name", [call("make_battle_parties")], teams=two, party_search=every, menu_lines=menu,
+        parties={"GREAT LEAGUE": [{"name": "New Party", "slots": slots(0, 2, 3)}]})
+    sim("parties_member_not_found", [call("make_battle_parties")], teams=two, party_search=found(1, 4, 5, 0, 2), menu_lines=menu)
+    sim("parties_master_league_scrolled", [call("make_battle_parties")], menu_lines=menu, party_search=every,
+        teams={"teams": {"Master League": team(0, 1, 4)}},
+        parties={"GREAT LEAGUE": [{"name": "Mine", "slots": slots(0, 2, 3)}, {"name": "Mine 2", "slots": slots(3, 2, 0)}],
+                 "ULTRA LEAGUE": [{"name": "Mine 3", "slots": slots(1, 4, 5)}]})
+    sim("parties_plus_does_nothing", [call("make_battle_parties")], teams=two, party_search=every, menu_lines=menu, plus="nothing")
+    sim("parties_no_battle_tile", [call("make_battle_parties")], teams=two, party_search=every)
+    sim("parties_name_too_long", [call("make_battle_parties")], teams=two, party_search=every, menu_lines=menu, name_max=5)
+    sim("parties_no_teams", [call("make_battle_parties"), call("parties_due")], teams={"teams": {"Great League": team(0, 2)}}, menu_lines=menu)
+    sim("parties_due", [call("parties_due")], teams=two, collection={"parties": {"GREAT LEAGUE": [MONS[0]["cp"], MONS[2]["cp"], MONS[3]["cp"]]}})
     return out
 
 

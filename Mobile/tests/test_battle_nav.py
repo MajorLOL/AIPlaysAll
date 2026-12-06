@@ -354,3 +354,56 @@ class PartyButton(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+with open(os.path.join(HERE, "fixtures", "battle_party_screens.json"), encoding="utf-8") as f:
+    PARTY = {k: [(t, x, y, [tuple(w) for w in ws]) for t, x, y, ws in v] for k, v in json.load(f).items()}
+
+
+class BattleParties(unittest.TestCase):
+    """The OCR lines of battle_party_screens.json were read on 6 December from screenshots of a phone of
+    1080 x 2340: the PARTY tab (top and lower part), the list of the Pokémon (before and after a tap) and
+    'Set battle party name'."""
+
+    def test_which_screen(self):
+        for name, kind in (("party_tab", "tab"), ("party_tab_lower", "tab"), ("party_picker", "picker"),
+                           ("party_picker_after_tap", "picker"), ("party_name_dialog", "name")):
+            self.assertEqual(bn.party_screen(PARTY[name], 2340), kind, name)
+        self.assertEqual(bn.party_screen(SCREENS["home"], 2208), "")
+        self.assertEqual(bn.party_screen(SCREENS["party"], 2208), "")
+
+    def test_sections(self):
+        self.assertEqual([(n, c) for n, c, _y in bn.party_sections(PARTY["party_tab"])],
+                         [("GREAT LEAGUE", 1500), ("ULTRA LEAGUE", 2500)])
+        self.assertEqual([n for n, _c, _y in bn.party_sections(PARTY["party_tab_lower"])], ["GYMS & RAIDS", "POWER SPOTS"])
+        # the Battle tab says GREAT LEAGUE: MEGA EDITION on its card: that is no section
+        self.assertEqual(bn.party_sections([line("GREAT LEAGUE: MEGA EDITION", 361, 1347)]), [])
+
+    def test_cards(self):
+        secs = bn.party_sections(PARTY["party_tab"])
+        great = bn.party_cards(PARTY["party_tab"], secs[0][2], secs[1][2], 2340)
+        self.assertEqual(great, [{"name": "NEW PARTY", "y": 846, "cps": [1497, 1489, 1494]}])
+        ultra = bn.party_cards(PARTY["party_tab"], secs[1][2], 2340, 2340)
+        self.assertEqual([c["name"] for c in ultra], ["NEW PARTY"])
+        own = [line("GREAT LEAGUE", 448, 653), line("AIPLAYSALL /", 482, 846)]
+        self.assertEqual(bn.party_cards(own, 653, 1787, 2340), [{"name": "AIPLAYSALL", "y": 846, "cps": []}])
+        self.assertTrue(bn.is_own_party("AIPLAYSALL"))
+        self.assertTrue(bn.is_own_party("AIPLAYSAL"))
+        self.assertFalse(bn.is_own_party("NEW PARTY"))
+
+    def test_spots(self):
+        self.assertEqual(bn.slot_spots(846, 1080, 2340), [(237, 1161), (537, 1161), (838, 1161)])
+        x, y = bn.party_tab_spot(PARTY["party_tab"], 1080, 2340)
+        self.assertTrue(x > 540 and y < 250)
+        self.assertEqual(bn.party_tab_spot([], 1080, 2340), (756, 159))
+
+    def test_first_in_the_list(self):
+        x, y = bn.picker_first(PARTY["party_picker"], 1080, 2340)
+        self.assertTrue(150 < x < 300 and 850 < y < 1000, (x, y))
+        self.assertIsNone(bn.picker_first([line("Q SEARCH", 469, 581), line("CANCEL", 300, 2176)], 1080, 2340))
+
+    def test_section_of_a_league(self):
+        self.assertEqual(bn.section_cap("Great League: Mega Edition"), 1500)
+        self.assertEqual(bn.section_cap("Ultra League"), 2500)
+        self.assertEqual(bn.section_cap("Master League: Mega Edition"), 10000)
+        self.assertEqual(bn.section_cap("Little Cup"), 0)

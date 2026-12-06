@@ -15,6 +15,7 @@ what the stories say.  What the code is GIVEN:
     packages        the Pokémon GO apps that are installed
     battle_wanted, battle_app    what the person chose for the battles (and whether they are done today)
     teams_due       is it time to bring the teams up to date
+    parties_due     is it time to make the battle parties (then: make_parties, one beat, parties_end with what stop said; or parties_error)
     step            what one step of the bot did: how long it took, how long it wants to wait, and what it changed (the run is done, the person switched
                     the run off, the Pokémon of a reward was caught, ...), or that it failed (step_error)
     restart         the game was started again (how long that took), or that it failed (restart_error)
@@ -90,7 +91,7 @@ def record(spec):
     world = CG.World(spec)
     saved_time = {n: Clock.__dict__.get(n) for n in ("localtime", "mktime", "strftime")}
     names = ("time", "log", "setting", "wanted", "game_packages", "battle_wanted", "battle_app", "load_daily", "save_daily", "DAILY_FILE", "reset_for_game",
-             "close_game_completely", "auto_battle", "teams_due", "teams_refresh", "step", "start_watchdog", "finish_catch", "force_start", "run_state",
+             "close_game_completely", "auto_battle", "teams_due", "teams_refresh", "parties_due", "make_battle_parties", "step", "start_watchdog", "finish_catch", "force_start", "run_state",
              "event_windows", "event_notes")
     saved = {n: getattr(G, n) for n in names}
     saved_s = {n: getattr(S, n) for n in ("time", "log", "screenshot", "on_map", "restart_game", "PACKAGE")}
@@ -256,6 +257,23 @@ def record(spec):
             run_script("teams", script, {"stop": stop})
             rec.add("teams_end")
         G.teams_refresh = teams_refresh
+        pdue = list(spec.get("parties_due", [False]))
+
+        def parties_due(pkg):
+            answer = pdue[min(count.setdefault("pdue", 0), len(pdue) - 1)]
+            count["pdue"] += 1
+            rec.add("parties_due", pkg, bool(answer))
+            return answer
+        G.parties_due = parties_due
+
+        def make_battle_parties(teams=None, game=None, beat=None, stop=None):
+            rec.add("make_parties", game)
+            if spec.get("parties_error"):
+                raise RuntimeError(spec["parties_error"])
+            beat()
+            rec.add("parties_end", bool(stop()))
+            return 1
+        G.make_battle_parties = make_battle_parties
         G.start_watchdog = lambda pkg, played, clock, d: (rec.add("watchdog", pkg, "start"), Stopper(rec, pkg))[1]
         brain = Brain(world, rec, spec)
 
@@ -491,6 +509,8 @@ def stories():
     story("game_teams_take_long", [cycle], file=None, teams_due=[True], teams=[{"ops": [["dt", 1800]]}], steps=[done()])
     story("game_battles_take_long", [cycle], file=None, battle={"wanted": True, "app": MAIN}, battles=[{"fought": 1, "ops": [["dt", 1800]]}], steps=[done()])
     story("slot_at_the_dawn_of_time", [cycle], at=-DAY0 + at(5), file=None, steps=[done()])
+    story("game_parties_before_the_battles", [cycle], file=None, parties_due=[True], battle={"wanted": True, "app": MAIN}, steps=[done()])
+    story("game_parties_error", [cycle], file=None, parties_due=[True], parties_error="the phone is gone", steps=[done()])
     story("game_teams_every_game", [cycle, cycle], file=None, packages=[MAIN, ARES], teams_due=[True, False], teams=[{}], steps=[done(), done()])
     story("game_switched_off_in_the_loop", [cycle, dict(cycle, wanted={"daily_cycle": True})], file=None,
           steps=[step(5, dt=10), step(5, dt=10, wanted={"daily_cycle": False}), step(5, dt=10), done()])

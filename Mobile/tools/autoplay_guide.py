@@ -110,6 +110,23 @@ POINTS = [
                 "press Start.",
     },
     {
+        "part": "battles", "key": "parties", "title": "Battle parties",
+        "when": "A team of a league (made by *Your Pokémon and teams*) is not yet in a saved battle party: before "
+                "the battles, on each app.",
+        "does": "The game fights with the saved party of a league; without one it makes a \"Recommended Battle "
+                "Party\" of its own. So the bot opens the main menu, BATTLE, the tab PARTY and, for Great, Ultra "
+                "and Master League, fills its own party named AIPlaysAll (or makes one with the green + of the "
+                "section): each Pokémon is searched by name and CP, in the order lead, switch, closer, then DONE "
+                "and the name. Your own parties are left alone.",
+        "log": ["party: ", "a new party (the + of the section) for ", "the card is named ", "holds the team of "],
+        "pictures": ["g_party_menu", "g_party_tab", "g_party_plus", "g_party_picker",
+                     "g_party_search", "g_party_name"],
+        "funcs": ["make_battle_parties", "parties_due"],
+        "stop": "Nothing is lost: the party is made again on the next run. A picture in the log shows the screen "
+                "that was not as expected; you can also make the party by hand on the PARTY tab and name it "
+                "AIPlaysAll.",
+    },
+    {
         "part": "battles", "key": "gbl", "title": "GO Battle League",
         "when": "*GO Battle League: fight the battles first* is on: before anything else, on the app chosen "
                 "under *Pokémon GO app* (that app is played first).",
@@ -323,6 +340,7 @@ NEXT = {
     "daily-wait": "Starting the app (the first app that is not done today).",
     "app-start": "The layout check, then the battles (only on the battle app) or the GO Pass, the bag and the gifts.",
     "layout": "The GO Pass, the bag and the gifts.",
+    "parties": "The battles (only when chosen), then the GO Pass, the bag and the gifts.",
     "gbl": "Starting the app again for the normal play of this app.",
     "go-pass": "The bag (at the start of an app), otherwise back to what it was doing on the map.",
     "bag": "The gifts.",

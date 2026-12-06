@@ -103,6 +103,9 @@ public:
     //  Is it time to bring the teams up to date (teams_due()), and doing it (teams_refresh()).
     virtual bool teams_due(const QString& package) = 0;
     virtual void teams_refresh(const QString& package, const Ask& stop) = 0;
+    //  Is a team without its battle party (parties_due()), and making them (make_battle_parties(): the game fights with the saved party).
+    virtual bool parties_due(const QString& package) = 0;
+    virtual void make_parties(const QString& package, const Beat& beat, const Ask& stop) = 0;
     //  The watchdog of one app starts and stops (start_watchdog()).
     virtual void watchdog(const QString& package, bool start) = 0;
     //  The time of the day: the moment of hh:mm on the day (the local day) of `now` (time.mktime(...), hours and minutes that are too big or too small

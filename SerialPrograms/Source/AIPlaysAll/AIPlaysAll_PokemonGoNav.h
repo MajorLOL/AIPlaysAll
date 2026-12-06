@@ -25,6 +25,7 @@
 #ifndef PokemonAutomation_AIPlaysAll_PokemonGoNav_H
 #define PokemonAutomation_AIPlaysAll_PokemonGoNav_H
 
+#include <optional>
 #include <utility>
 #include <vector>
 #include <QString>
@@ -140,6 +141,47 @@ std::pair<QString, QString> button_texts(const Lines& lines, int width);
 QString result_kind(const Lines& lines);
 QString result_word(const QString& text);
 std::vector<Spot> party_use_spots(const Lines& lines, double k = 1.0);
+
+
+//  ---- the battle parties (battle_nav.py: party_*): the PARTY tab of the Battle screen, a section for each league with a green + and the saved
+//  parties (cards: a name with a pencil, the CP of three Pokémon, their slots), the list of the Pokémon that a slot opens (Search, CANCEL, DONE)
+//  and 'Set battle party name'.  Seen on 6 December on a phone of 1080 x 2340; the places are fractions of the screen.
+inline const char* const PARTY_NAME = "AIPlaysAll";
+inline constexpr double PARTY_TAB[2] = {0.70, 0.068};
+inline constexpr double PARTY_PLUS_X = 0.866;
+inline constexpr double PARTY_PENCIL_X = 0.771;
+inline constexpr double PARTY_CP_BELOW[2] = {0.04, 0.11};
+inline constexpr double PARTY_SLOT_BELOW = 0.135;
+inline constexpr double PARTY_SLOT_X[3] = {0.22, 0.498, 0.776};
+inline constexpr double PARTY_NAME_FIELD[2] = {0.5, 0.447};
+inline constexpr double PARTY_NAME_OK[2] = {0.5, 0.538};
+inline constexpr double PICKER_SEARCH[2] = {0.5, 0.248};
+inline constexpr double PICKER_DONE[2] = {0.731, 0.93};
+struct PartySection{
+    QString name;           //  GREAT LEAGUE, ULTRA LEAGUE, MASTER LEAGUE, GYMS & RAIDS, POWER SPOTS
+    int cap = 0;            //  1500, 2500, 10000; 0 for the last two
+    int y = 0;
+};
+//  The sections in the order of the tab, with their caps.
+const std::vector<std::pair<QString, int>>& party_section_names();
+//  The league of a team title as a section: 1500, 2500, 10000 or 0.
+int section_cap(const QString& title);
+std::vector<PartySection> party_sections(const Lines& lines);
+//  "name", "picker", "tab" or "".
+QString party_screen(const Lines& lines, int h = 2340);
+Spot party_tab_spot(const Lines& lines, int w = 1080, int h = 2340);
+//  The tabs BATTLE and PARTY of the Battle screen are read.
+bool battle_tabs(const Lines& lines);
+struct PartyCard{
+    QString name;
+    int y = 0;
+    std::vector<int> cps;
+};
+std::vector<PartyCard> party_cards(const Lines& lines, double top, double bottom, int h = 2340);
+QString party_name(const QString& text);
+bool is_own_party(const QString& name);
+std::vector<Spot> slot_spots(int card_y, int w = 1080, int h = 2340);
+std::optional<Spot> picker_first(const Lines& lines, int w = 1080, int h = 2340);
 
 
 //  The checks against the file of answers of battle_nav.py ("golden": its path). One line in "report" for each
