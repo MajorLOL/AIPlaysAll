@@ -368,6 +368,7 @@ public:
         , BAG_CLEAN("Clean up a full bag (throws away what is above the numbers below)", LockMode::LOCK_WHILE_RUNNING, true)
         , KEEP_TEXT(
             "<b>What a clean-up keeps:</b> how many of each potion, revive, ball and berry stay in the bag; the rest is thrown away. 0: none, 9999: all of them. "
+            "Each Pokémon GO app has its own numbers. <b>First app</b> (Play Store, com.nianticlabs.pokemongo, and any other app):<br>"
             "(When the bot on the Raspberry Pi plays, it keeps what its own web interface says.)"
         )
         , KEEP_POTION("<b>Potion:</b>", LockMode::LOCK_WHILE_RUNNING, 0, 0, 9999)
@@ -384,6 +385,21 @@ public:
         , KEEP_PINAP("<b>Pinap Berry:</b>", LockMode::LOCK_WHILE_RUNNING, 30, 0, 9999)
         , KEEP_GOLDEN_RAZZ("<b>Golden Razz Berry:</b>", LockMode::LOCK_WHILE_RUNNING, 30, 0, 9999)
         , KEEP_SILVER_PINAP("<b>Silver Pinap Berry:</b>", LockMode::LOCK_WHILE_RUNNING, 30, 0, 9999)
+        , KEEP2_TEXT("<b>Second app</b> (Galaxy Store, com.nianticlabs.pokemongo.ares): what a clean-up keeps there.")
+        , KEEP2_POTION("<b>Potion:</b>", LockMode::LOCK_WHILE_RUNNING, 0, 0, 9999)
+        , KEEP2_SUPER_POTION("<b>Super Potion:</b>", LockMode::LOCK_WHILE_RUNNING, 0, 0, 9999)
+        , KEEP2_HYPER_POTION("<b>Hyper Potion:</b>", LockMode::LOCK_WHILE_RUNNING, 0, 0, 9999)
+        , KEEP2_MAX_POTION("<b>Max Potion:</b>", LockMode::LOCK_WHILE_RUNNING, 30, 0, 9999)
+        , KEEP2_REVIVE("<b>Revive:</b>", LockMode::LOCK_WHILE_RUNNING, 9999, 0, 9999)
+        , KEEP2_MAX_REVIVE("<b>Max Revive:</b>", LockMode::LOCK_WHILE_RUNNING, 30, 0, 9999)
+        , KEEP2_POKE("<b>Poké Ball:</b>", LockMode::LOCK_WHILE_RUNNING, 400, 0, 9999)
+        , KEEP2_GREAT("<b>Great Ball:</b>", LockMode::LOCK_WHILE_RUNNING, 100, 0, 9999)
+        , KEEP2_ULTRA("<b>Ultra Ball:</b>", LockMode::LOCK_WHILE_RUNNING, 9999, 0, 9999)
+        , KEEP2_RAZZ("<b>Razz Berry:</b>", LockMode::LOCK_WHILE_RUNNING, 30, 0, 9999)
+        , KEEP2_NANAB("<b>Nanab Berry:</b>", LockMode::LOCK_WHILE_RUNNING, 30, 0, 9999)
+        , KEEP2_PINAP("<b>Pinap Berry:</b>", LockMode::LOCK_WHILE_RUNNING, 30, 0, 9999)
+        , KEEP2_GOLDEN_RAZZ("<b>Golden Razz Berry:</b>", LockMode::LOCK_WHILE_RUNNING, 30, 0, 9999)
+        , KEEP2_SILVER_PINAP("<b>Silver Pinap Berry:</b>", LockMode::LOCK_WHILE_RUNNING, 30, 0, 9999)
         , HEAT_PAUSE("Pause when the phone (43 °C) or the Pi (82 °C) gets too hot, until it has cooled down", LockMode::LOCK_WHILE_RUNNING, true)
         , LIVE_LOOK("Look with the live video of the phone (a picture in a tenth of a second instead of 1 to 3 s)", LockMode::LOCK_WHILE_RUNNING, true)
         , FAST_LOOK("Look around like a person", LockMode::LOCK_WHILE_RUNNING, true)
@@ -449,6 +465,21 @@ public:
                 PA_ADD_OPTION(KEEP_PINAP);
                 PA_ADD_OPTION(KEEP_GOLDEN_RAZZ);
                 PA_ADD_OPTION(KEEP_SILVER_PINAP);
+                PA_ADD_OPTION(KEEP2_TEXT);
+                PA_ADD_OPTION(KEEP2_POTION);
+                PA_ADD_OPTION(KEEP2_SUPER_POTION);
+                PA_ADD_OPTION(KEEP2_HYPER_POTION);
+                PA_ADD_OPTION(KEEP2_MAX_POTION);
+                PA_ADD_OPTION(KEEP2_REVIVE);
+                PA_ADD_OPTION(KEEP2_MAX_REVIVE);
+                PA_ADD_OPTION(KEEP2_POKE);
+                PA_ADD_OPTION(KEEP2_GREAT);
+                PA_ADD_OPTION(KEEP2_ULTRA);
+                PA_ADD_OPTION(KEEP2_RAZZ);
+                PA_ADD_OPTION(KEEP2_NANAB);
+                PA_ADD_OPTION(KEEP2_PINAP);
+                PA_ADD_OPTION(KEEP2_GOLDEN_RAZZ);
+                PA_ADD_OPTION(KEEP2_SILVER_PINAP);
             }
             PA_ADD_OPTION(HEAT_PAUSE);
             PA_ADD_OPTION(LIVE_LOOK);
@@ -688,6 +719,25 @@ private:
         keep[QString::fromUtf8("Pinap Berry")] = (int)KEEP_PINAP.current_value();
         keep[QString::fromUtf8("Golden Razz Berry")] = (int)KEEP_GOLDEN_RAZZ.current_value();
         keep[QString::fromUtf8("Silver Pinap Berry")] = (int)KEEP_SILVER_PINAP.current_value();
+        QJsonObject second;
+        second[QString::fromUtf8("Potion")] = (int)KEEP2_POTION.current_value();
+        second[QString::fromUtf8("Super Potion")] = (int)KEEP2_SUPER_POTION.current_value();
+        second[QString::fromUtf8("Hyper Potion")] = (int)KEEP2_HYPER_POTION.current_value();
+        second[QString::fromUtf8("Max Potion")] = (int)KEEP2_MAX_POTION.current_value();
+        second[QString::fromUtf8("Revive")] = (int)KEEP2_REVIVE.current_value();
+        second[QString::fromUtf8("Max Revive")] = (int)KEEP2_MAX_REVIVE.current_value();
+        second[QString::fromUtf8("Poké Ball")] = (int)KEEP2_POKE.current_value();
+        second[QString::fromUtf8("Great Ball")] = (int)KEEP2_GREAT.current_value();
+        second[QString::fromUtf8("Ultra Ball")] = (int)KEEP2_ULTRA.current_value();
+        second[QString::fromUtf8("Razz Berry")] = (int)KEEP2_RAZZ.current_value();
+        second[QString::fromUtf8("Nanab Berry")] = (int)KEEP2_NANAB.current_value();
+        second[QString::fromUtf8("Pinap Berry")] = (int)KEEP2_PINAP.current_value();
+        second[QString::fromUtf8("Golden Razz Berry")] = (int)KEEP2_GOLDEN_RAZZ.current_value();
+        second[QString::fromUtf8("Silver Pinap Berry")] = (int)KEEP2_SILVER_PINAP.current_value();
+        QJsonObject apps;                               //  (bag_rules.for_app: one set per app; any other app uses the first)
+        apps[QString::fromUtf8("com.nianticlabs.pokemongo")] = keep;
+        apps[QString::fromUtf8("com.nianticlabs.pokemongo.ares")] = second;
+        keep[QString::fromUtf8("apps")] = apps;
         return QString::fromUtf8(QJsonDocument(keep).toJson(QJsonDocument::Compact));
     }
     //  GO Battle League battles at the start of the run of each day.
@@ -1450,6 +1500,21 @@ private:
     SimpleIntegerOption<uint32_t> KEEP_PINAP;
     SimpleIntegerOption<uint32_t> KEEP_GOLDEN_RAZZ;
     SimpleIntegerOption<uint32_t> KEEP_SILVER_PINAP;
+    StaticTextOption KEEP2_TEXT;
+    SimpleIntegerOption<uint32_t> KEEP2_POTION;
+    SimpleIntegerOption<uint32_t> KEEP2_SUPER_POTION;
+    SimpleIntegerOption<uint32_t> KEEP2_HYPER_POTION;
+    SimpleIntegerOption<uint32_t> KEEP2_MAX_POTION;
+    SimpleIntegerOption<uint32_t> KEEP2_REVIVE;
+    SimpleIntegerOption<uint32_t> KEEP2_MAX_REVIVE;
+    SimpleIntegerOption<uint32_t> KEEP2_POKE;
+    SimpleIntegerOption<uint32_t> KEEP2_GREAT;
+    SimpleIntegerOption<uint32_t> KEEP2_ULTRA;
+    SimpleIntegerOption<uint32_t> KEEP2_RAZZ;
+    SimpleIntegerOption<uint32_t> KEEP2_NANAB;
+    SimpleIntegerOption<uint32_t> KEEP2_PINAP;
+    SimpleIntegerOption<uint32_t> KEEP2_GOLDEN_RAZZ;
+    SimpleIntegerOption<uint32_t> KEEP2_SILVER_PINAP;
     BooleanCheckBoxOption HEAT_PAUSE;
     BooleanCheckBoxOption LIVE_LOOK;
     BooleanCheckBoxOption FAST_LOOK;

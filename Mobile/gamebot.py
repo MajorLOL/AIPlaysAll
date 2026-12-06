@@ -1957,9 +1957,9 @@ def _plain_name(text):
 
 
 def bag_plan():
-    """[(NAME, keep)] as the bag clean-up uses them now: the numbers set in the web interface (plain upper-case
-    names, 'POKE BALL'), or the standard ones."""
-    return [(_plain_name(n), k) for n, k in bag_rules.rules(setting("bag_keep", None))]
+    """[(NAME, keep)] as the bag clean-up uses them now: the numbers set in the web interface or in AIPlaysAll for
+    the app that is played (plain upper-case names, 'POKE BALL'), or the standard ones."""
+    return [(_plain_name(n), k) for n, k in bag_rules.rules(bag_rules.for_app(setting("bag_keep", None), S.PACKAGE))]
 
 
 def bag_keep(name, plan=None):

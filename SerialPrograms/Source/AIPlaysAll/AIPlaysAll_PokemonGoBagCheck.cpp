@@ -95,7 +95,7 @@ public:
         }
         return event.at(3).toString();
     }
-    QString package() override{ return "com.nianticlabs.pokemongo"; }
+    QString package() override{ return spec().value("package").toString("com.nianticlabs.pokemongo"); }
     QJsonValue bag_keep_saved() override{
         const QJsonValue v = m_settings.value("bag_keep");
         return v.isUndefined() ? QJsonValue(QJsonValue::Null) : v;

@@ -97,6 +97,10 @@ struct Rule{
 //  is infinity (Python's OverflowError).
 std::vector<std::pair<QString, int>> rules(const QJsonValue& saved);
 
+//  bag_rules.for_app(saved, package): the numbers of this Pokémon GO app - its own set under 'apps' ({package: numbers}) when there is one, else `saved`
+//  itself (an app without a set of its own uses the numbers at the top).
+QJsonValue for_app(const QJsonValue& saved, const QString& package);
+
 //  A name in capitals without accents or punctuation, one space between the words ('Poké Ball' is 'POKE BALL').
 QString plain_name(const QString& text);
 

@@ -208,9 +208,19 @@ QString plain_name(const QString& text){
     return py_split(letters).join(' ');
 }
 
+QJsonValue for_app(const QJsonValue& saved, const QString& package){
+    if (saved.isObject()){
+        const QJsonValue apps = saved.toObject().value("apps");
+        if (apps.isObject() && apps.toObject().contains(package)){
+            return apps.toObject().value(package);
+        }
+    }
+    return saved;
+}
+
 std::vector<Rule> plan(Host& host){
     std::vector<Rule> out;
-    for (const std::pair<QString, int>& r : rules(host.bag_keep_saved())){
+    for (const std::pair<QString, int>& r : rules(for_app(host.bag_keep_saved(), host.package()))){
         out.push_back(Rule{plain_name(r.first), r.second});
     }
     return out;
