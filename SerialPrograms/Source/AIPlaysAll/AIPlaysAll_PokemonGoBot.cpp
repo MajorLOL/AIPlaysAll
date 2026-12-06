@@ -49,10 +49,8 @@ std::vector<Detection> PhoneDetector::map(const cv::Mat& img, const cv::Rect& bo
 
 Switches playable(const Switches& asked, bool heat){
     Switches out = asked;
-    //  Not ported yet: off, so that the steps leave them alone.
-    for (const char* key : {"teams_weekly"}){
-        out[QString::fromLatin1(key)] = false;
-    }
+    //  (Everything is ported now: the weekly round of the teams too, #367 and #382.  Build 0.3.0.32 still switched it off here, so the
+    //  option "Keep the teams up to date" did nothing.)
     //  The pause for the heat needs the temperatures, and only an agent of 0.2.4 or later can give them.
     if (!heat){
         out["heat_pause"] = false;
@@ -420,7 +418,7 @@ bool PhoneBot::teams_due(const QString&){
     if (!wanted("teams_weekly")){
         return false;
     }
-    if (m_pvpoke == nullptr){
+    if (m_pvpoke == nullptr || m_pvpoke->table().empty()){
         if (!m_told_teams){
             m_told_teams = true;
             log("teams: keeping the teams up to date needs PvPoke's data, which this run does not have");

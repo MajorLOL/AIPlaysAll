@@ -2559,8 +2559,8 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                 PokemonGo::Bot::PhoneBot bot(host, asked, {{"throw_target", "great"}, {"berries", "razz, nanab"}});
                 check(bot.wanted("spin") && bot.setting("fast_look", false) && !bot.wanted("catch") && bot.setting("rocket_fight", false)
                       && bot.setting("quests", false) && bot.setting("bag_clean", false) && bot.setting("heat_pause", false) && bot.wanted("gifts_open")
-                      && bot.wanted("daily_cycle") && !bot.wanted("teams_weekly"),
-                      "AIPlaysAll plays with what is ported (the gifts, the GO Pass, Team GO Rocket, the clean-up of the bag and the daily run too), the rest is off");
+                      && bot.wanted("daily_cycle") && bot.wanted("teams_weekly"),
+                      "AIPlaysAll plays with what is ported (the gifts, the GO Pass, Team GO Rocket, the clean-up of the bag, the daily run and the weekly round of the teams too)");
                 {
                     //  The heat: the pause is played when the agent can tell the temperatures, and not when it cannot.
                     check(PokemonGo::Bot::playable(asked, true).at("heat_pause") && !PokemonGo::Bot::playable(asked).at("heat_pause")
