@@ -436,37 +436,6 @@ def swipe_async(x1, y1, x2, y2, ms=300):
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
 
 
-AGENT_URL = "http://127.0.0.1:8765"                                  # the agent of AIPlaysAll on this Pi
-AGENT_TOKEN_FILE = os.path.expanduser("~/.aiplaysall-agent/token")
-
-
-def finger(events):
-    """A REAL finger (agent 0.5.6 and newer, POST /v1/finger): a touch screen of its own that scrcpy's server adds to the
-    phone, for screens that take no made-up touch (the Daily Adventure Incense).  events on the canvas: [DOWN|UP, x, y],
-    [MOVE, x, y, ms], [WAIT, ms].  Returns '' when the gesture was played, else why it was not."""
-    import urllib.error
-    import urllib.request
-    real = []
-    for e in events:
-        if e[0] == "WAIT":
-            real.append(list(e))
-        else:
-            rx, ry = to_real(e[1], e[2])
-            real.append([e[0], rx, ry] + list(e[3:]))
-    try:
-        with open(AGENT_TOKEN_FILE) as f:
-            token = f.read().strip()
-        request = urllib.request.Request(AGENT_URL + "/v1/finger", data=json.dumps({"events": real}).encode(), method="POST",
-                                         headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"})
-        with urllib.request.urlopen(request, timeout=30) as answer:
-            answer.read()
-        return ""
-    except urllib.error.HTTPError as e:
-        return f"the agent answered {e.code}: {e.read().decode(errors='ignore')[:160]}"
-    except (OSError, ValueError) as e:
-        return f"no agent with a finger on this Pi ({e})"
-
-
 def back():
     adb("shell", *INPUT, "keyevent", "KEYCODE_BACK")
 

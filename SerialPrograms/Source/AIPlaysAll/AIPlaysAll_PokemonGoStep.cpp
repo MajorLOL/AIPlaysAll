@@ -349,20 +349,6 @@ double step(Host& host, Map::State& map, State& state){
             return 1.0;
         }
     }
-    if (name == "mapScreen" && host.incense_due()){
-        QString res;
-        try{
-            res = host.use_daily_incense();
-        }catch (const Flow::Interrupted&){
-            throw;
-        }catch (const std::exception& e){
-            host.log(QString("daily incense: error %1").arg(QString::fromUtf8(e.what())));
-            res = "failed";
-        }
-        if (res != "failed"){
-            return 1.0;
-        }
-    }
     if (name == "mapScreen"){
         map.perf.shot += shot_cost;
         map.perf.t_step = t_step;

@@ -16,7 +16,6 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QTime>
@@ -171,33 +170,6 @@ bool PhoneBot::eggs_due(){
 }
 QString PhoneBot::incubate_eggs(){
     return Quests::incubate_eggs(*this, m_eggs);
-}
-bool PhoneBot::incense_due(){
-    return Bag::incense_due(*this, m_incense);
-}
-QString PhoneBot::use_daily_incense(){
-    return Bag::use_daily_incense(*this, m_bag, m_incense);
-}
-QString PhoneBot::finger(const std::vector<Bag::FingerEvent>& events){
-    //  On the canvas: the agent wants the real screen (as `input` takes it), like every other touch.
-    QJsonArray list;
-    for (const Bag::FingerEvent& e : events){
-        if (e.action == "WAIT"){
-            list.append(QJsonArray{e.action, e.ms});
-            continue;
-        }
-        const Point at = to_real(e.x, e.y);
-        if (e.action == "MOVE"){
-            list.append(QJsonArray{e.action, at.x, at.y, e.ms});
-        }else{
-            list.append(QJsonArray{e.action, at.x, at.y});
-        }
-    }
-    QString error;
-    if (!m_phone.agent().finger(list, &error)){
-        return error.isEmpty() ? QString("the agent has no real finger") : error;
-    }
-    return QString();
 }
 QString PhoneBot::screen_state(const cv::Mat& small){
     return Loop::fight_state(*this, small);

@@ -20,10 +20,8 @@ changes the screen with every touch, so that the walk through the bag is what th
     ocr_text      the text reader read the number in the box of the question (the size and mean of the box, the text, and how many lines it was told to read)
     adb           what the adb command answered (or that it failed)
   what it DOES (the C++ port has to do the same, in this order):
-    tap, back, swipe, swipes (several taps one after the other in one command), finger (a gesture of the real finger of the agent, and what
-    went wrong: '' when nothing), sleep, log, save (a picture that is kept), run_state (the daily run is told
-    that it is over), then at the end of every call: result (what it returned) or raised, and state (what it remembers; with 'incense', the daily
-    incense of the app, when the call set it)."""
+    tap, back, swipe, swipes (several taps one after the other in one command), sleep, log, save (a picture that is kept), run_state (the
+    daily run is told that it is over), then at the end of every call: result (what it returned) or raised, and state (what it remembers)."""
 import argparse
 import copy
 import json
@@ -129,7 +127,6 @@ class Sim:
         self.keys = {}
         self.discards = 0
         self.came_from = "map"
-        self.fingers = 0
         self.ny = int(TITLE_Y + 0.458 * (YES_Y - TITLE_Y))
 
     # ---- what is on the screen
@@ -152,8 +149,6 @@ class Sim:
             key = ("bag", tuple(tuple(i) for i in self.items), self.top)
         elif s == "discard":
             key = ("discard", self.dialog[0], self.dialog[1])
-        elif s == "card":
-            key = ("card", self.fingers)
         else:
             key = (s,)
         if key not in self.keys:
@@ -197,15 +192,6 @@ class Sim:
         if s == "exit":
             lines = [line("DO YOU WANT TO EXIT POKEMON GO?", 884, 900), line("CANCEL", 600, 1300), line("EXIT", 1100, 1300)]
             return frame([PLAIN, marker(n)], lines=lines)
-        if s == "card":                     # the card of the Daily Adventure Incense, with the incense on the map (drawn: its white body and yellow dot)
-            lines = [line("DAILY ADVENTURE INCENSE", 100, 160), line("SPECIAL INCENSE WITH A MYSTERIOUS FRAGRANCE", 100, 260)]
-            ops = [PLAIN]
-            if p.get("drawn", True):
-                x = 630 + 40 * key[1]                       # (it sways a little between two looks)
-                ops += [["rect", x, 1150, 500, 300, [240, 240, 240]], ["rect", x + 390, 1200, 20, 20, [0, 220, 255]]]
-            return frame(ops + [marker(n)], lines=lines)
-        if s == "gone":                     # something else after the touch (a notice)
-            return frame([PLAIN, marker(n)], lines=[line("INCENSE ACTIVE", 600, 1000)])
         return frame([PLAIN, marker(n)], lines=[line("LOADING", 884, 1000)] + [line(t, 300, 1100 + 60 * i) for i, t in enumerate(p.get("other_text", []))])
 
     # ---- what a touch does
@@ -257,22 +243,7 @@ class Sim:
                 self.screen = "map"
 
     def back(self):
-        self.screen = {"map": "exit", "menu": "map", "bag": "menu", "discard": "bag", "exit": "map", "other": self.p.get("other_back_to", "map"),
-                       "card": "bag", "gone": "map"}[self.screen]
-
-    def finger(self, events):
-        """The real finger on the card: what the n-th gesture does (p['finger'], the last one again when the list is over)."""
-        if self.screen != "card":
-            return ""
-        does = self.p.get("finger", ["works"])
-        one = does[min(self.fingers, len(does) - 1)]
-        self.fingers += 1
-        if one.startswith("error"):
-            return one
-        self.screen = {"works": "map", "dead": "card", "bag": "bag", "gone": "gone", "discard": "discard"}[one]
-        if one == "discard":
-            self.dialog = ["Potion", 1]
-        return ""
+        self.screen = {"map": "exit", "menu": "map", "bag": "menu", "discard": "bag", "exit": "map", "other": self.p.get("other_back_to", "map")}[self.screen]
 
     def swipe(self, x1, y1, x2, y2):
         if self.screen == "bag":
@@ -290,9 +261,8 @@ def record(spec):
     world = World(spec)
     sim = Sim(spec, world) if spec.get("sim") else None
     saved_g = {n: getattr(G, n) for n in ("time", "log", "setting", "wanted", "save_async", "ocr_line", "ocr_lines", "_bag_image", "run_state", "SPIN")}
-    saved_s = {n: getattr(S, n) for n in ("time", "log", "tap", "back", "swipe", "swipes", "screenshot", "adb", "finger", "PACKAGE")}
+    saved_s = {n: getattr(S, n) for n in ("time", "log", "tap", "back", "swipe", "swipes", "screenshot", "adb", "PACKAGE")}
     saved_state = snapshot()
-    saved_incense = copy.deepcopy(G.incense_days)
     try:
         restore(spec.get("init", {}))
         G.time = S.time = Clock
@@ -334,12 +304,6 @@ def record(spec):
                 for s in strokes:
                     sim.tap(s[0], s[1])
         S.swipes = swipes
-
-        def finger(events):
-            why = sim.finger(events) if sim and hasattr(sim, "finger") else spec.get("finger_reply", "")
-            rec.add("finger", [list(e) for e in events], why)
-            return why
-        S.finger = finger
 
         shots = list(spec.get("shots", [0]))
 
@@ -412,10 +376,6 @@ def record(spec):
             for name, value in call.get("init", {}).items():
                 apply(name, value)
             rec.add("call", call["fn"], call.get("img"), None)
-            if "inc" in call:
-                G.incense_days.clear()
-                if call["inc"] is not None:
-                    G.incense_days[S.PACKAGE] = dict(call["inc"])
             try:
                 fn = call["fn"]
                 img = world.picture(call["img"]) if "img" in call else None
@@ -431,8 +391,6 @@ def record(spec):
                     result = [list(r) for r in G.bag_rows(lines_of(call), call["h"], plan_of(call))]
                 elif fn == "bag_like":
                     result = G.bag_like(lines_of(call))
-                elif fn == "incense_tile":
-                    result = G.incense_tile(lines_of(call))
                 elif fn == "canvas":
                     result = G._canvas(img, call["x"], call["y"])
                 elif fn == "discard_dialog":
@@ -468,24 +426,12 @@ def record(spec):
                 elif fn == "cancel_discard":
                     G._cancel_discard(lines_of(call))
                     result = None
-                elif fn == "incense_card":
-                    result = G.incense_card(lines_of(call))
-                elif fn == "find_incense":
-                    result = G.find_incense(img)
-                elif fn == "incense_finger":
-                    result = G.incense_finger(call["n"], img, call.get("found"))
-                elif fn == "incense_due":
-                    result = G.incense_due()
-                elif fn == "use_daily_incense":
-                    result = G.use_daily_incense()
                 else:
                     raise ValueError(call)
                 rec.add("result", jsonable(result))
             except Exception as e:  # noqa: BLE001
                 rec.add("raised", str(e))
             state = snapshot()
-            if "inc" in call:                                # (the daily incense of this app: day, tries, done, last)
-                state["incense"] = jsonable(G.incense_days.get(S.PACKAGE))
             rec.add("state", state)
         return rec.events
     finally:
@@ -494,8 +440,6 @@ def record(spec):
         for n, v in saved_s.items():
             setattr(S, n, v)
         restore(saved_state)
-        G.incense_days.clear()
-        G.incense_days.update(saved_incense)
 
 
 # ---------------------------------------------------------------------- the stories
@@ -612,28 +556,6 @@ def stories():
         add("rows_trash_can_read_after_the_name_%02d" % i, [call("bag_rows", lines=[row(text, 600, 500), row("X5", 150, 660)], h=2208)])
     add("rows_a_word_with_spaces_around_it", [call("bag_rows", lines=[row("Potion", 600, 500), ["X5", 150, 660, [[" x5\t", 150, 660]]]], h=2208)])
 
-    # ---- the daily incense in the bag: incense_tile()
-    def lines_with(*words):
-        return [line(w, x, y) for w, x, y in words]
-    add("incense_tile_both", [call("incense_tile", lines=lines_with(("DAILY", 500, 800), ("ADVENTURE", 800, 830)))])
-    add("incense_tile_odd_sum", [call("incense_tile", lines=lines_with(("DAILY", 501, 801), ("ADVENTURE", 800, 830)))])
-    add("incense_tile_misread", [call("incense_tile", lines=lines_with(("DAILI", 500, 800), ("ADVENTUR", 800, 830)))])
-    add("incense_tile_two_lines", [call("incense_tile", lines=lines_with(("DAILY", 500, 800), ("ADVENTURE", 520, 920)))])
-    add("incense_tile_far_apart_x", [call("incense_tile", lines=lines_with(("DAILY", 100, 800), ("ADVENTURE", 600, 800)))])
-    add("incense_tile_x_just_near", [call("incense_tile", lines=lines_with(("DAILY", 100, 800), ("ADVENTURE", 549, 800)))])
-    add("incense_tile_x_just_far", [call("incense_tile", lines=lines_with(("DAILY", 100, 800), ("ADVENTURE", 550, 800)))])
-    add("incense_tile_far_apart_y", [call("incense_tile", lines=lines_with(("DAILY", 500, 800), ("ADVENTURE", 500, 930)))])
-    add("incense_tile_y_just_near", [call("incense_tile", lines=lines_with(("DAILY", 500, 800), ("ADVENTURE", 500, 929)))])
-    add("incense_tile_adventure_above_daily", [call("incense_tile", lines=lines_with(("DAILY", 500, 800), ("ADVENTURE", 400, 750)))])
-    add("incense_tile_only_daily", [call("incense_tile", lines=lines_with(("DAILY", 500, 800)))])
-    add("incense_tile_only_adventure", [call("incense_tile", lines=lines_with(("ADVENTURE", 500, 800)))])
-    add("incense_tile_only_incense", [call("incense_tile", lines=lines_with(("INCENSE", 500, 800), ("LUCKY", 800, 800)))])
-    add("incense_tile_two_daily", [call("incense_tile", lines=lines_with(("DAILY", 100, 300), ("DAILY", 500, 800), ("ADVENTURE", 800, 830)))])
-    add("incense_tile_none", [call("incense_tile", lines=[])])
-    add("incense_tile_negative_odd_sums", [call("incense_tile", lines=lines_with(("DAILY", -201, -801), ("ADVENTURE", 200, -830)))])
-    add("incense_tile_negative_even_sums", [call("incense_tile", lines=lines_with(("DAILY", -200, -800), ("ADVENTURE", -400, -830)))])
-    add("incense_tile_in_one_line", [call("incense_tile", lines=[["DAILY ADVENTURE INCENSE", 500, 800, [["DAILY", 500, 800], ["ADVENTURE", 620, 800], ["INCENSE", 740, 800]]]])])
-
     # ---- is it the bag: bag_like()
     for i, words in enumerate([["BALL"], ["GREAT", "BALL"], ["BERRY"], ["BERRIES"], ["LUCKY", "EGG"], ["EGGS"], ["INCENSE"], ["HELLO", "WORLD"], [], ["ITEMS"], ["ADVENTURE"],
                                ["RAZZ"], ["PINAP"], ["NANAB"], ["LURE"], ["POTION"], ["REVIVE"], ["BAL"]]):
@@ -644,7 +566,6 @@ def stories():
     scene = [["fill", 200, 80, 40], ["rect", 100, 100, 600, 400, [30, 220, 90]], ["rect", 900, 800, 500, 700, [250, 250, 20]]]
     page = [line("ITEMS", 884, 300), line("POTION", 600, 500), line("X12", 150, 660)]
     junk = [line("HELLO WORLD", 600, 500)]
-    daily = [line("DAILY", 500, 800), line("ADVENTURE", 800, 830)]
     nothing = {str(v): [] for v in range(4)}
     colours = scene + [["rect", 100, 1000, 700, 600, [220, 20, 200]], ["rect", 1000, 1500, 600, 500, [20, 200, 230]]]      # (the darkest channel is each of the three somewhere)
     structure = [["vgrad", [10, 10, 10], [240, 240, 240]], ["rect", 100, 100, 900, 500, [90, 90, 90]], ["rect", 900, 1200, 700, 800, [200, 200, 200]],
@@ -662,7 +583,6 @@ def stories():
         [frame(scene, lines=[], lines_v={"0": junk, "1": [line("WORLD", 600, 500)], "2": [], "3": []})])
     add("bag_ocr_nothing_reads_the_remembered_way_is_first", [call("bag_ocr", img=0)],
         [frame(scene, lines=[], lines_v={"0": junk, "1": [line("WORLD", 600, 500)], "2": [], "3": []})], init={"ocr_variant": 1})
-    add("bag_ocr_only_the_incense_is_read", [call("bag_ocr", img=0)], [frame(scene, lines=[], lines_v=dict(nothing, **{"1": daily}))])
     add("bag_ocr_from_row_100", [call("bag_ocr", img=0, y0=100), call("bag_ocr", img=0)],
         [frame(scene, lines=[line("DAILY", 500, 150), line("POTION", 600, 500)])])
     add("bag_ocr_the_way_is_kept_for_the_next_page", [call("bag_ocr", img=0), call("bag_ocr", img=1)],
@@ -885,52 +805,6 @@ def stories():
     add("leave_question_exit", [call("leave_question", kind="exit", lines=[line("CANCEL", 600, 1300)])])
     add("leave_question_discard", [call("leave_question", kind="discard", lines=[line("NO", 884, 1400)])])
     add("leave_question_anything_else", [call("leave_question", kind="bag", lines=[line("NO", 884, 1400)]), call("leave_question", kind="map", lines=[])])
-
-    # ---- the Daily Adventure Incense (6 December 2026): found in the bag, its card opened, the incense touched with the REAL finger (S.finger)
-    day = G.local_day(START)
-    boosts = [["Potion", 3], ["Poke Ball", 40], ["Great Ball", 20], ["Razz Berry", 9], ["Incense", 29], ["Lucky Egg", 8], ["Star Piece", 28],
-              ["Daily Adventure Incense", 1], ["Max Mushroom", 1]]
-    fresh = {"inc": None}
-
-    def incense(name, finger=None, items=None, **p):
-        sim(name, [call("use_daily_incense", **p.pop("call", fresh))], items=items or boosts, finger=finger or ["works"], **p)
-    incense("incense_the_throw_works", ["works"])
-    incense("incense_the_second_touch_works", ["dead", "works"])
-    incense("incense_the_last_touch_works", ["dead", "dead", "dead", "works"])
-    incense("incense_no_touch_works", ["dead"])
-    incense("incense_no_touch_works_on_the_second_visit", ["dead"], call={"inc": {"day": day, "tries": 1, "done": False, "last": 0.0}})
-    incense("incense_a_visit_of_another_day", ["works"], call={"inc": {"day": "1969-12-30", "tries": 2, "done": True, "last": 0.0}})
-    incense("incense_the_pi_has_no_finger", ["error: the agent answered 404: not found"])
-    incense("incense_back_to_the_bag", ["bag"])
-    incense("incense_the_card_is_gone", ["gone"])
-    incense("incense_a_question_to_discard", ["discard"])
-    incense("incense_not_drawn", ["dead", "works"], drawn=False)
-    incense("incense_the_tile_opens_nothing", tile_opens="bag")
-    incense("incense_the_tile_uses_it_at_once", tile_opens="map")
-    incense("incense_not_in_the_bag", items=[i for i in boosts if not i[0].startswith("Daily")])
-    incense("incense_the_bag_does_not_open", items=boosts, items_label="STUFF")
-    for name, inc, settings in (("never", None, {}), ("done_today", {"day": day, "tries": 1, "done": True, "last": 900.0}, {}),
-                                ("failed_a_moment_ago", {"day": day, "tries": 1, "done": False, "last": 900.0}, {}),
-                                ("failed_30_min_ago", {"day": day, "tries": 1, "done": False, "last": 1000.0 - 1800}, {}),
-                                ("failed_29_min_ago", {"day": day, "tries": 1, "done": False, "last": 1000.0 - 1799}, {}),
-                                ("tried_twice", {"day": day, "tries": 2, "done": False, "last": 0.0}, {}),
-                                ("done_yesterday", {"day": "1969-12-31", "tries": 2, "done": True, "last": 0.0}, {}),
-                                ("switched_off", None, {"daily_incense": False})):
-        add("incense_due_" + name, [call("incense_due", inc=inc)], [], settings=settings)
-    card = [line("DAILY ADVENTURE INCENSE", 100, 160), line("SPECIAL INCENSE WITH A MYSTERIOUS FRAGRANCE", 100, 260)]
-    for name, lines in (("card", card), ("title", card[:1]), ("text", card[1:]), ("fragrant", [line("A FRAGRANT SMELL", 100, 260)]),
-                        ("incense_alone", [line("INCENSE", 100, 160)]), ("misread", [line("DAlLY ADVENTUR INCENSE", 100, 160)]), ("nothing", [])):
-        add("incense_card_" + name, [call("incense_card", lines=lines)])
-    drawn = [PLAIN, ["rect", 630, 1150, 500, 300, [240, 240, 240]], ["rect", 1020, 1200, 20, 20, [0, 220, 255]]]
-    pictures = {"drawn": drawn, "no_dot": drawn[:2], "only_the_dot": [PLAIN, drawn[2]], "nothing": [PLAIN], "small_body": [PLAIN, ["rect", 700, 1200, 100, 100, [240, 240, 240]]],
-                "big_dot": [PLAIN, ["rect", 900, 1200, 60, 60, [0, 220, 255]]], "noisy": drawn + [["noise", 5, 12]]}
-    for k, (name, ops) in enumerate(pictures.items()):
-        add("find_incense_" + name, [call("find_incense", img=0)], [{"pic": ops}])
-    for n in range(5):
-        add("incense_finger_%d_not_seen" % n, [call("incense_finger", img=0, n=n)], [{"pic": [PLAIN]}])
-        add("incense_finger_%d_seen" % n, [call("incense_finger", img=0, n=n, found={"cx": 700, "cy": 1300, "button": [1030, 1210]})], [{"pic": [PLAIN]}])
-    add("incense_finger_top", [call("incense_finger", img=0, n=0, found={"cx": 700, "cy": 300, "button": None})], [{"pic": [PLAIN]}])
-    add("incense_finger_button_not_seen", [call("incense_finger", img=0, n=3, found={"cx": 700, "cy": 1300, "button": None})], [{"pic": [PLAIN]}])
     return out
 
 

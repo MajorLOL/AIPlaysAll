@@ -54,8 +54,8 @@ taps, swipes and keys go through one `adb shell` that stays open (ShellSession):
                                         needs; answers {out}: what the phone wrote (an old phone says it does not know them)
     POST /v1/finger  {events: [[DOWN, x, y], [MOVE, x, y, ms], [WAIT, ms], [UP, x, y]]}   a REAL finger (agent 0.5.6): a
                                         touch screen of its own that scrcpy's server adds through /dev/uhid, for screens
-                                        that take no made-up touch (the Daily Adventure Incense); answers {reports}; 501
-                                        without scrcpy's server
+                                        that take no made-up touch; answers {reports}; 501 without scrcpy's server.
+                                        (Made for the Daily Adventure Incense, whose card did not take it either: unused)
     POST /v1/key     {key: "BACK"}      or {keycode: 4}
     POST /v1/text    {text: "..."}      letters, digits and . , _ @ : / + - & and spaces
     POST /v1/wake                       wakes the screen
@@ -570,6 +570,8 @@ def scrcpy_relay(adb, server_file, version, max_size, fps, display=None, out=Non
 #  device to the phone through /dev/uhid (what `scrcpy --keyboard=uhid` does, no root), and that device says it is a
 #  touch screen.  Android reads it as it reads its own screen: the touches come from a device, nothing is injected.
 #  The server is started for one gesture and ends with it (its device goes away with it).
+#  On a Galaxy Z Fold3 (6 December 2026) the incense card did not take this finger either, so nothing uses it now:
+#  see docs/roadmap/03b-phone-as-console.md.
 SCRCPY_UHID_CREATE = 12
 SCRCPY_UHID_INPUT = 13
 FINGER_ID = 7                   #  the number of the device for the server (any; one device at a time)

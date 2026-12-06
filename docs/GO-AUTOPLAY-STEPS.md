@@ -148,15 +148,15 @@ Opens the quests, goes to the GO PASS tab, VIEW REWARDS and CLAIM ALL. A Pokémo
 
 ### The bag first
 
-<img src="images/go-autoplay/g_incense_menu.jpg" width="220" alt="g_incense_menu.png"> <img src="images/go-autoplay/g_incense_s1.jpg" width="150" alt="g_incense_s1.png"> <img src="images/go-autoplay/g_bag_discard_1.jpg" width="150" alt="g_bag_discard_1.png">
+<img src="images/go-autoplay/g_bag_menu.jpg" width="220" alt="g_bag_menu.png"> <img src="images/go-autoplay/g_bag_s1.jpg" width="150" alt="g_bag_s1.png"> <img src="images/go-autoplay/g_bag_discard_1.jpg" width="150" alt="g_bag_discard_1.png">
 
 **When:** The first map of a run and of each app, when *Clean up a full bag* is on.
 
-The main menu is opened to see whether the bag is full (the menu marks ITEMS as FULL). When it is, the bag is cleaned up: of each potion, revive, ball and berry it keeps the number you set under *What a clean-up keeps* and throws the rest away, never more. Opening the bag writes "daily incense: step ..." lines: that is the same walk through the menu.
+The main menu is opened to see whether the bag is full (the menu marks ITEMS as FULL). When it is, the bag is cleaned up: of each potion, revive, ball and berry it keeps the number you set under *What a clean-up keeps* and throws the rest away, never more.
 
-**In the log:** `menu check:`, `the bag is full at the start`, `bag clean-up: the bag is full - discarding:`, `bag clean-up: done -`, `daily incense: step`
+**In the log:** `menu check:`, `the bag is full at the start`, `bag clean-up: the bag is full - discarding:`, `bag clean-up: done -`, `bag: step`
 
-**Picture:** `g_menu.png`, `g_incense_menu.png`, `g_incense_s<n>.png`, `g_bag_discard_<n>.png`
+**Picture:** `g_menu.png`, `g_bag_menu.png`, `g_bag_s<n>.png`, `g_bag_discard_<n>.png`
 
 **Then:** The gifts.
 
@@ -278,7 +278,7 @@ The camera is turned a little at a time, a bit more than a full circle per round
 
 ### Pokémon storage or bag full
 
-<img src="images/go-autoplay/g_incense_menu.jpg" width="220" alt="g_incense_menu.png">
+<img src="images/go-autoplay/g_bag_menu.jpg" width="220" alt="g_bag_menu.png">
 
 **When:** The Poké Ball button on the map turns gold (storage full), or a stop says the bag is full.
 
@@ -377,4 +377,4 @@ Lines like "stuck on 'menusScreen'" name the screen as the bot's screen classifi
 
 ## Pictures of other programs
 
-These are saved in the same folder by the other Pokémon GO programs, not by Auto play: `g_incense_a<n>.png` (the daily incense of the Python bot), `g_incense_bag.png` (the daily incense of the Python bot), `g_incense_bag_end.png` (the daily incense of the Python bot), `g_incense_card.png` (the daily incense of the Python bot), `g_leagues.png` (Your Pokémon and teams), `g_look_shot.png` (One part of the bot (looking: video against screenshots)), `g_look_video.png` (One part of the bot (looking: video against screenshots)), `g_moves.png` (Your Pokémon and teams), `g_scan_appraise.png` (Your Pokémon and teams (scan)), `g_scan_lost.png` (Your Pokémon and teams (scan)), `g_scan_menu.png` (Your Pokémon and teams (scan)), `g_scan_nocp.png` (Your Pokémon and teams (scan)), `g_scan_page.png` (Your Pokémon and teams (scan)), `g_scan_unread<n>.png` (Your Pokémon and teams (scan)), `g_storage.png` (One part of the bot (Pokémon storage)), `g_storage_result.png` (One part of the bot (Pokémon storage)), `g_tag_create.png` (Your Pokémon and teams (tags)), `g_tag_done.png` (Your Pokémon and teams (tags)), `g_tag_form.png` (Your Pokémon and teams (tags)), `g_tag_page.png` (Your Pokémon and teams (tags)), `g_tag_pick.png` (Your Pokémon and teams (tags)), `g_tag_refused<n>.png` (Your Pokémon and teams (tags)), `g_test.png` (One part of the bot), `g_test_end.png` (One part of the bot), `g_test_start.png` (One part of the bot).
+These are saved in the same folder by the other Pokémon GO programs, not by Auto play: `g_leagues.png` (Your Pokémon and teams), `g_look_shot.png` (One part of the bot (looking: video against screenshots)), `g_look_video.png` (One part of the bot (looking: video against screenshots)), `g_moves.png` (Your Pokémon and teams), `g_scan_appraise.png` (Your Pokémon and teams (scan)), `g_scan_lost.png` (Your Pokémon and teams (scan)), `g_scan_menu.png` (Your Pokémon and teams (scan)), `g_scan_nocp.png` (Your Pokémon and teams (scan)), `g_scan_page.png` (Your Pokémon and teams (scan)), `g_scan_unread<n>.png` (Your Pokémon and teams (scan)), `g_storage.png` (One part of the bot (Pokémon storage)), `g_storage_result.png` (One part of the bot (Pokémon storage)), `g_tag_create.png` (Your Pokémon and teams (tags)), `g_tag_done.png` (Your Pokémon and teams (tags)), `g_tag_form.png` (Your Pokémon and teams (tags)), `g_tag_page.png` (Your Pokémon and teams (tags)), `g_tag_pick.png` (Your Pokémon and teams (tags)), `g_tag_refused<n>.png` (Your Pokémon and teams (tags)), `g_test.png` (One part of the bot), `g_test_end.png` (One part of the bot), `g_test_start.png` (One part of the bot).

@@ -14,8 +14,8 @@
  *    when the question names that item and that number - anything else gets NO - and back to the map;
  *  - open_bag(), bag_to_map(), leave_question(): the way to the bag (looking at what is really on the screen at every step) and back from wherever the
  *    routine ended, never confirming a question to exit or to discard;
- *  - bag_ocr(), bag_like(), incense_tile(): reading a page of the bag with a second, third and fourth way of looking at the picture when the first
- *    reads nothing of the bag (the way that worked is tried first the next time), and the middle of the words DAILY ADVENTURE;
+ *  - bag_ocr(), bag_like(): reading a page of the bag with a second, third and fourth way of looking at the picture when the first
+ *    reads nothing of the bag (the way that worked is tried first the next time);
  *  - check_menu_full(): the red FULL marks in the main menu under POKÉMON and ITEMS;
  *  - close_game_completely() and check_all_full(): when the storage and the bag are both full, close Pokémon GO (also in the recent apps) and wait
  *    until the person opens it again (or tell the daily run that it is over).
@@ -26,10 +26,6 @@
  *  taps, swipes, log lines, sleeps and saved pictures out, in the same order and at the same moments of a fake clock, with the same things remembered
  *  afterwards.
  *
- *  - incense_due(), use_daily_incense(): the Daily Adventure Incense once a day per app (6 December 2026): found in the bag (scrolling), its card
- *    opened, and the incense on the card touched with the REAL finger of the agent (Host::finger, agent 0.5.6: the card takes no made-up touch);
- *    find_incense() looks for the incense on its card, incense_finger() says what the finger does.
- *
  *  Not ported: the summary sentence of bag_rules.py (it is for the web page).  Numbers that a question reads with more than 18 digits are all taken as the same huge number.
  *
  */
@@ -37,12 +33,10 @@
 #ifndef PokemonAutomation_AIPlaysAll_PokemonGoBag_H
 #define PokemonAutomation_AIPlaysAll_PokemonGoBag_H
 
-#include <map>
 #include <optional>
 #include <utility>
 #include <vector>
 #include <opencv2/core.hpp>
-#include <QJsonArray>
 #include <QJsonValue>
 #include <QString>
 #include <QStringList>
@@ -107,15 +101,6 @@ QString plain_name(const QString& text);
 
 //  ---- the phone, the person and the parts that come later
 
-//  One event of the real finger (S.finger, POST /v1/finger of agent 0.5.6), on the canvas: DOWN / UP at (x, y), MOVE to (x, y) in ms, WAIT ms.
-struct FingerEvent{
-    QString action;
-    int x = 0;
-    int y = 0;
-    int ms = 0;
-};
-QJsonArray finger_json(const std::vector<FingerEvent>& events);
-
 //  (virtual: the real host of the bot is also a Catch::Host and so on, and all of them are one Map::Host.)
 class Host : public virtual Map::Host{
 public:
@@ -130,12 +115,6 @@ public:
     virtual QJsonValue bag_keep_saved() = 0;
     //  run_state["done"] = True: the daily run is told that it is over.
     virtual void run_done() = 0;
-    //  S.finger(events): a gesture of the REAL finger of the agent (a touch screen of its own, agent 0.5.6).  An empty text when it was played,
-    //  else why not (a host without one says so).
-    virtual QString finger(const std::vector<FingerEvent>& events){
-        (void)events;
-        return "this host has no real finger";
-    }
 };
 
 //  What the bag routines remember (gamebot._ocr_variant).
@@ -182,24 +161,6 @@ std::pair<cv::Mat, std::optional<Dialog>> set_discard_number(Host& host, int tar
 //  ---- looking at the bag
 
 bool bag_like(const Nav::Lines& lines);
-//  The middle of the words DAILY ADVENTURE, or nothing.
-std::optional<Spot> incense_tile(const Nav::Lines& lines);
-//  The card of the daily incense: its title, or its text 'Special Incense with a mysterious fragrance ...'.
-bool incense_card(const Nav::Lines& lines);
-//  The 3D incense on its card (find_incense()): the middle of its body, its box, and the yellow dot of its little button when that is seen.
-struct Incense{
-    int cx = 0;
-    int cy = 0;
-    int x = 0;
-    int y = 0;
-    int w = 0;
-    int h = 0;
-    std::optional<Spot> button;
-};
-std::optional<Incense> find_incense(const cv::Mat& img);
-//  Touch number n of the real finger on the card (INCENSE_FINGER), aimed at `inc` (where it usually hangs when nothing): what it is and its events;
-//  nothing when there are no more.
-std::optional<std::pair<QString, std::vector<FingerEvent>>> incense_finger(int n, const cv::Mat& img, const std::optional<Incense>& inc);
 //  The page of the bag as the text reader reads it, with the way of looking that works (see the top).  From row y0 down.
 Nav::Lines bag_ocr(Host& host, State& state, const cv::Mat& img, int y0 = 250);
 
@@ -211,30 +172,6 @@ void bag_to_map(Host& host);
 void leave_question(Host& host, const QString& kind, const Nav::Lines& lines);
 void cancel_exit(Host& host, const Nav::Lines& lines);
 void cancel_discard(Host& host, const Nav::Lines& lines);
-
-
-//  ---- the daily incense (gamebot.incense_days: per app, what was done today)
-
-inline constexpr int INCENSE_TRIES = 2;                 //  visits to the bag per app per day when something went wrong
-inline constexpr double INCENSE_RETRY = 30 * 60;        //  s between two visits
-inline constexpr int INCENSE_SCROLLS = 45;              //  pages of the bag that are searched for it
-inline constexpr int INCENSE_TOUCHES = 4;               //  touches of the real finger on the card (INCENSE_FINGER)
-struct IncenseDay{
-    QString day;                                        //  the day of the computer's clock, as 2026-12-06
-    int tries = 0;
-    bool done = false;
-    double last = 0.0;                                  //  the wall clock of the last visit
-};
-struct IncenseState{
-    std::map<QString, IncenseDay> days;                 //  package -> what was done
-};
-//  local_day(): the day of a wall time in the computer's own zone.
-QString local_day(double t);
-//  The option is on and this app has not had its incense today (or a visit went wrong a while ago).
-bool incense_due(Host& host, const IncenseState& state);
-//  One visit to the bag for the incense of this app today: 'activated', 'absent' (not in the bag), 'nofinger' (the Pi has no real finger) or
-//  'failed'.
-QString use_daily_incense(Host& host, State& state, IncenseState& incense);
 
 
 //  ---- the steps

@@ -21,7 +21,6 @@ Usage:
 """
 import atexit
 import csv
-import datetime
 import difflib
 import io
 import json
@@ -930,141 +929,8 @@ def check_menu_full():
         log("menu check: main menu not recognised")
 
 
-# ----------------------------- daily incense ------------------------------
-# The Daily Adventure Incense (6 December 2026, Dennis): once a day per Pokémon GO app (each app is its own account) the
-# item bag is opened, the 'Daily Adventure Incense' is looked up (OCR on its name, scrolling through the bag) and used.
-# Nothing else in the bag is ever tapped, never the ordinary Incense.  Its card takes no made-up touch (adb, scrcpy: 22
-# taps and 20 throws did nothing), so the incense on it is touched with a REAL finger: a touch screen of its own that the
-# agent of the Pi adds to the phone (S.finger, agent 0.5.6).  Without it the incense is left for that day.
-INCENSE_TRIES = 2              # visits to the bag per app per day when something went wrong
-INCENSE_RETRY = 30 * 60        # s between two visits
-BAG_SCROLLS = 45               # how many pages down the bag is searched (it is a long list)
-incense_days = {}              # package -> {day, tries, done, last}: what was done today (the day of the phone's clock)
-
-
-def local_day(t):
-    """The day of a time (the computer's own clock and zone), as 2026-12-06."""
-    return datetime.date.fromtimestamp(t).isoformat()
-
-
-def incense_due():
-    """Option on, and this app has not had its incense yet today (or a visit went wrong a while ago)."""
-    if not setting("daily_incense", True):
-        return False
-    rec = incense_days.get(S.PACKAGE)
-    now = time.time()
-    if rec is None or rec["day"] != local_day(now):
-        return True
-    return not rec["done"] and rec["tries"] < INCENSE_TRIES and now - rec["last"] >= INCENSE_RETRY
-
-
 def _like(word, target, th=0.8):
     return difflib.SequenceMatcher(None, word, target).ratio() >= th
-
-
-def incense_tile(lines):
-    """Middle of the words 'DAILY ADVENTURE' (also when OCR misreads a letter or the name wraps
-    over two lines) in the OCR lines of a screen, or None. 'Incense' alone is not enough:
-    ordinary incense, Lucky Eggs etc. must never be tapped."""
-    words = [(w, x, y) for _, _, _, ws in lines for w, x, y in ws]
-    daily = [(x, y) for w, x, y in words if _like(w, "DAILY")]
-    adventure = [(x, y) for w, x, y in words if _like(w, "ADVENTURE")]
-    for dx, dy in daily:
-        for ax, ay in adventure:
-            if abs(ax - dx) < 450 and abs(ay - dy) < 130:
-                return (dx + ax) // 2, (dy + ay) // 2
-    return None
-
-
-def incense_card(lines):
-    """The card of the daily incense (title, or its text 'Special Incense with a mysterious fragrance ...')."""
-    ws = [w for w, _, _ in _words(lines)]
-    return bool(incense_tile(lines)) or any(_like(w, "FRAGRANCE", 0.8) or _like(w, "MYSTERIOUS", 0.8) for w in ws)
-
-
-def find_button(img):
-    """The little yellow dot on the button of the 3D incense (x, y), or None. The dot sits inside the round
-    button on the right of the incense; it is looked up in the whole area under the text panel because the
-    incense sometimes hops up, partly behind that panel."""
-    h, w = img.shape[:2]
-    s = w / 1768.0
-    hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
-    y0, y1, x0, x1 = int(h * 0.30), int(h * 0.85), int(w * 0.10), int(w * 0.90)
-    reg = hsv[y0:y1, x0:x1]
-    mask = ((reg[..., 0] >= 18) & (reg[..., 0] <= 38) & (reg[..., 1] > 110) & (reg[..., 2] > 170)).astype(np.uint8)
-    n, _, stats, cent = cv2.connectedComponentsWithStats(mask, connectivity=8)
-    best = None
-    for i in range(1, n):
-        bw, bh, area = int(stats[i][2]), int(stats[i][3]), int(stats[i][4])
-        if area < 8 * s * s or area > 900 * s * s or bw > 45 * s or bh > 45 * s:
-            continue
-        if best is None or area > best[0]:
-            best = (area, int(cent[i][0]) + x0, int(cent[i][1]) + y0)
-    return (best[1], best[2]) if best else None
-
-
-# Size of the incense in a 1768-px wide screenshot, and where its parts lie relative to the yellow dot of
-# its button (measured on real screenshots): body middle, blue top and button middle.
-INC_BODY_FROM_DOT = (-185, 58)      # the middle of the white body
-INC_BUTTON_FROM_DOT = (-18, 20)     # the middle of the round button (the dot sits in its upper right)
-
-
-def find_incense(img):
-    """The 3D incense on its card: {cx, cy (middle of its body), x, y, w, h, button (the yellow dot of its
-    little button, or None)}; None when it cannot be found. It floats, sways and sometimes hops up, so it is
-    looked up in a fresh screenshot before every gesture. The yellow dot gives the most reliable position."""
-    h, w = img.shape[:2]
-    s = w / 1768.0
-    btn = find_button(img)
-    if btn:
-        cx, cy = int(btn[0] + INC_BODY_FROM_DOT[0] * s), int(btn[1] + INC_BODY_FROM_DOT[1] * s)
-        bw, bh = int(510 * s), int(310 * s)
-        return {"cx": cx, "cy": cy, "x": cx - bw // 2, "y": cy - bh // 2, "w": bw, "h": bh, "button": btn}
-    hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
-    y0, y1, x0, x1 = int(h * 0.36), int(h * 0.82), int(w * 0.18), int(w * 0.82)    # below the text panel
-    reg = hsv[y0:y1, x0:x1]
-    mask = ((reg[..., 2] > 185) & (reg[..., 1] < 75)).astype(np.uint8) * 255
-    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((15, 15), np.uint8))
-    cnts, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    if not cnts:
-        return None
-    c = max(cnts, key=cv2.contourArea)
-    if cv2.contourArea(c) < 15000:
-        return None
-    bx, by, bw, bh = cv2.boundingRect(c)
-    m = cv2.moments(c)
-    cx, cy = int(m["m10"] / m["m00"]) + x0, int(m["m01"] / m["m00"]) + y0
-    return {"cx": cx, "cy": cy, "x": bx + x0, "y": by + y0, "w": bw, "h": bh, "button": None}
-
-
-# What the real finger does on the card, one after the other until the card is gone (each aimed at a fresh screenshot:
-# the incense floats and sways).  Seen in a screen recording of a hand-made activation: the incense is THROWN UP with a
-# quick swipe that starts on it; a tap may do as well.
-INCENSE_FINGER = ["a throw up from the middle of the incense", "a tap on the middle of the incense",
-                  "a slow drag up from the middle of the incense", "a tap on its little button"]
-
-
-def incense_finger(n, img, inc=None):
-    """Gesture number n of INCENSE_FINGER aimed at the incense inc (find_incense of img), as finger events on the canvas;
-    None when there are no more.  Not found: where it usually hangs."""
-    if n >= len(INCENSE_FINGER):
-        return None
-    h, w = img.shape[:2]
-    s = w / 1768.0
-    if inc is None:
-        inc = {"cx": int(0.5 * w), "cy": int(0.57 * h), "button": None}
-    cx, cy, btn = inc["cx"], inc["cy"], inc.get("button")
-    up = lambda d: max(100, cy - int(d * s))          # the end of a throw, never off the top of the screen
-    if n == 0:
-        events = [["DOWN", cx, cy], ["WAIT", 60], ["MOVE", cx, up(900), 120], ["UP", cx, up(900)]]
-    elif n == 1:
-        events = [["DOWN", cx, cy], ["WAIT", 120], ["UP", cx, cy]]
-    elif n == 2:
-        events = [["DOWN", cx, cy], ["WAIT", 200], ["MOVE", cx, up(600), 450], ["UP", cx, up(600)]]
-    else:
-        bx, by = (int(btn[0] + INC_BUTTON_FROM_DOT[0] * s), int(btn[1] + INC_BUTTON_FROM_DOT[1] * s)) if btn else (cx, cy)
-        events = [["DOWN", bx, by], ["WAIT", 120], ["UP", bx, by]]
-    return INCENSE_FINGER[n], events
 
 
 def _bag_to_map():
@@ -2525,7 +2391,7 @@ def _leave_question(kind, lines):
     if kind == "exit":
         _cancel_exit(lines)
     elif kind == "discard":
-        log("daily incense: a 'Discard ...?' question came up - answering NO")
+        log("bag: a 'Discard ...?' question came up - answering NO")
         _cancel_discard(lines)
 
 
@@ -2540,8 +2406,8 @@ def _open_bag():
         shot = _settled(2.5 if step == 0 or tapped else 1.5)
         lines = ocr_lines(shot, 100, 2150)
         kind = _screen_kind(shot, lines)
-        save_async(f"g_incense_s{step}.png", shot)
-        log(f"daily incense: step {step}: screen is {kind} ({_reads(lines, 90)})")
+        save_async(f"g_bag_s{step}.png", shot)
+        log(f"bag: step {step}: screen is {kind} ({_reads(lines, 90)})")
         if kind == "bag":
             return shot, lines
         if kind in ("exit", "discard"):
@@ -2558,20 +2424,20 @@ def _open_bag():
                 S.back()
         else:                                        # menu
             if spots is None:
-                save_async("g_incense_menu.png", shot)
+                save_async("g_bag_menu.png", shot)
                 items = sorted([(x, y) for w, x, y in _words(lines) if _like(w, "ITEMS", 0.75) and y > 1250],
                                key=lambda p: -p[0])
                 if not items:
-                    log("daily incense: the word ITEMS is not in the main menu (see debug/g_incense_menu.png)")
+                    log("bag: the word ITEMS is not in the main menu (see debug/g_bag_menu.png)")
                     break
                 x, y = items[0]
                 k = shot.shape[0] / 2208
                 spots = [(x, y + int(ITEMS_ICON_DY * k)), (x, y), (x, y + int((ITEMS_ICON_DY - 45) * k))]
             if not spots:
-                log("daily incense: tapped every spot of the ITEMS button and the bag did not open")
+                log("bag: tapped every spot of the ITEMS button and the bag did not open")
                 break
             x, y = spots.pop(0)
-            log(f"daily incense: tapping ITEMS at ({x}, {y})")
+            log(f"bag: tapping ITEMS at ({x}, {y})")
             S.tap(x, y)
             tapped += 1
     return None
@@ -2601,7 +2467,7 @@ def bag_ocr(img, y0=250):
         lines = ocr_lines(_bag_image(img, v), y0, 2150, BAG_OCR_SCALE)
         if first is None:
             first = lines
-        if bag_like(lines) or incense_tile(lines):
+        if bag_like(lines):
             _ocr_variant[0] = v
             return lines
     return first
@@ -2609,144 +2475,6 @@ def bag_ocr(img, y0=250):
 
 BAG_SWIPE = (1150, 1800, 1150, 700, 900)    # one page down (~1100 px; the list is ~1900 px high, so nothing
                                             # is skipped); slow, so the list does not fly on; away from the X button
-
-
-def _incense_visit():
-    """One visit to the item bag. Returns 'activated', 'absent' (not in the bag) or 'failed'.
-    The bag is a long list (medicine, balls, berries ...): the daily incense is not at the top, so
-    the list is scrolled page by page; every page is read (OCR) and kept as debug/g_incense_pN.jpg.
-    Only a row that reads DAILY ADVENTURE is ever tapped, on its name (the trash can is at the right)."""
-    page = _open_bag()
-    if not page:
-        _bag_to_map()
-        return "failed"
-    img, lines = page
-    save_async("g_incense_bag.png", img)
-    lines = bag_ocr(img)
-    if len(_words(lines)) < 4 and not (bag_like(lines) or incense_tile(lines)):
-        log(f"daily incense: the bag opened but no item names can be read on it ({_reads(lines, 100)}) - "
-            "see debug/g_incense_bag.png")
-        _bag_to_map()
-        return "failed"
-    tile, prev, still = None, None, 0
-    for i in range(BAG_SCROLLS + 1):
-        if i:
-            img = S.screenshot()
-            lines = bag_ocr(img)
-        save_async(f"g_incense_p{i}.jpg", img)
-        log(f"daily incense: bag page {i}: {_reads(lines, 100)}")
-        if S.on_map(img) or any("DISCARD" in t for t, _, _, _ in lines):
-            log("daily incense: the bag is not on the screen any more - stopping")
-            _bag_to_map()
-            return "failed"
-        tile = incense_tile(lines)
-        if tile and tile[0] < 1150 and 300 < tile[1] < 1850:       # on its name, clear of the X button
-            break
-        if prev is not None and not screen_changed(img, prev, 0.003):       # the list did not move
-            still += 1
-            if still >= 2:                                                   # twice in a row: the end
-                break
-        else:
-            still = 0
-        prev = img
-        tile = None
-        S.swipe(*BAG_SWIPE)
-        time.sleep(1.2)
-    if not tile:
-        log(f"daily incense: last page of the bag reads: {_reads(lines)}")
-        save_async("g_incense_bag_end.png", img)
-        _bag_to_map()
-        return "absent"
-    log(f"daily incense: found in the item bag at ({tile[0]}, {tile[1]}) - opening it")
-    bag_img = img
-    S.tap(*tile)
-    time.sleep(2.5)
-    img = S.screenshot()
-    if S.on_map(img):                                  # used by the tap alone
-        log("daily incense: ACTIVATED (the bag closed after the tap)")
-        return "activated"
-    lines = bag_ocr(img, 100)        # (the card's title is high up: from y=100)
-    save_async("g_incense_card.png", img)
-    log(f"daily incense: after the tap the screen reads: {_reads(lines, 110)}")
-    if any("DISCARD" in t for t, _, _, _ in lines):
-        _leave_question("discard", lines)
-        _bag_to_map()
-        return "failed"
-    small = lambda im: cv2.resize(im, (221, 276), interpolation=cv2.INTER_AREA).astype(np.int16)
-    unchanged = float((np.abs(small(img) - small(bag_img)).max(axis=2) > 25).mean()) < 0.004
-    if unchanged or not incense_card(lines):           # the tap opened nothing
-        log("daily incense: the tap did not open the incense (see debug/g_incense_card.png)")
-        _bag_to_map()
-        return "failed"
-    for n in range(len(INCENSE_FINGER)):
-        fresh = S.screenshot()                         # aimed at where the incense is RIGHT NOW
-        inc = find_incense(fresh)
-        what, events = incense_finger(n, fresh, inc)
-        log(f"daily incense: real finger {n + 1}: {what} at ({events[0][1]}, {events[0][2]})"
-            + ("" if inc else " (the incense is not seen in the picture: its usual place)"))
-        why = S.finger(events)
-        if why:
-            log(f"daily incense: the Pi has no real finger ({why}) - update the Pi (agent 0.5.6)")
-            _bag_to_map()
-            return "nofinger"
-        time.sleep(2.5)
-        img = S.screenshot()
-        save_async(f"g_incense_a{n + 1}.png", img)
-        if S.on_map(img):
-            log("daily incense: ACTIVATED (the card closed, the map is back)")
-            return "activated"
-        lines = bag_ocr(img, 100)
-        kind = _screen_kind(img, lines)
-        if kind in ("exit", "discard"):
-            _leave_question(kind, lines)
-            break
-        if kind == "bag":                              # the gesture only went back to the bag
-            log(f"daily incense: that went back to the bag, not used (see debug/g_incense_a{n + 1}.png)")
-            break
-        if not incense_card(lines):
-            log(f"daily incense: the card is gone (the screen reads: {_reads(lines, 80)}) - "
-                f"see debug/g_incense_a{n + 1}.png")
-            _bag_to_map()                              # (a reward notice may need a moment: step() clears those)
-            return "activated"
-    else:
-        log("daily incense: still on the incense card after every touch of the real finger "
-            "(pictures: debug/g_incense_a1.png ...)")
-    _bag_to_map()
-    return "failed"
-
-
-def use_daily_incense():
-    """Called from the map when incense_due(): one visit to the bag for the incense of this app today.
-    Returns 'activated', 'absent', 'nofinger' or 'failed'."""
-    now = time.time()
-    day = local_day(now)
-    rec = incense_days.get(S.PACKAGE)
-    if rec is None or rec["day"] != day:
-        rec = {"day": day, "tries": 0, "done": False, "last": 0.0}
-        incense_days[S.PACKAGE] = rec
-    rec["tries"] += 1
-    rec["last"] = now
-    log(f"daily incense: opening the item bag ({S.PACKAGE.split('.')[-1]}, visit {rec['tries']} of {INCENSE_TRIES})")
-    try:
-        result = _incense_visit()
-    except Exception as e:  # noqa: BLE001
-        log(f"daily incense: error {e}")
-        _bag_to_map()
-        result = "failed"
-    if result == "activated":
-        rec["done"] = True
-        log("daily incense: ACTIVATED - it draws Pokémon to you for 15 minutes; catching goes on")
-    elif result == "absent":
-        rec["done"] = True
-        log("daily incense: not in the item bag (used today already, or not there) - not looking again today")
-    elif result == "nofinger":
-        rec["done"] = True
-    elif rec["tries"] >= INCENSE_TRIES:
-        rec["done"] = True
-        log("daily incense: did not work - giving up for today (the pictures are g_incense_*.png)")
-    else:
-        log(f"daily incense: did not work - trying again in {INCENSE_RETRY // 60} min")
-    return result
 
 
 def close_game_completely():
@@ -4929,14 +4657,6 @@ def step(brain):
             res = incubate_eggs()
         except Exception as e:  # noqa: BLE001
             log(f"eggs: error {e}")
-            res = "failed"
-        if res != "failed":
-            return 1.0
-    if name == "mapScreen" and incense_due():
-        try:
-            res = use_daily_incense()
-        except Exception as e:  # noqa: BLE001
-            log(f"daily incense: error {e}")
             res = "failed"
         if res != "failed":
             return 1.0
