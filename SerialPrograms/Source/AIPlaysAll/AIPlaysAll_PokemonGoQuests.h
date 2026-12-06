@@ -27,6 +27,8 @@
 #ifndef PokemonAutomation_AIPlaysAll_PokemonGoQuests_H
 #define PokemonAutomation_AIPlaysAll_PokemonGoQuests_H
 
+#include <optional>
+#include <utility>
 #include <vector>
 #include <opencv2/core.hpp>
 #include <QString>
@@ -88,6 +90,7 @@ inline constexpr double EGG_NONE = 2 * 60 * 60;         //  s: after a look that
 inline constexpr int EGG_TRIES = 4;                     //  eggs tapped at most in one look
 inline constexpr double EGG_TAP_UP = 0.10;              //  an egg is tapped this far (a fraction of the WIDTH) above its km label
 inline constexpr double EGG_TILE_UP = 0.10;             //  an incubator is tapped this far above its label
+inline constexpr double EGG_TABS_BAND = 0.15;           //  the tabs TAGS / POKÉMON / EGGS are in the top 15 % of the screen
 
 //  gamebot.egg_state: when the eggs were looked at last (the wall clock).
 struct EggState{
@@ -109,6 +112,9 @@ struct Incubator{
     int y = 0;
 };
 std::vector<Incubator> egg_incubators(const Nav::Lines& lines);
+//  egg_tab(): where the tab EGGS is (read at full size from the very top); when only TAGS and POKÉMON are read, as far right of POKÉMON as TAGS
+//  is left of it.
+std::optional<std::pair<int, int>> egg_tab(const Nav::Lines& lines, int h);
 
 bool eggs_due(Map::Host& host, const EggState& state);
 //  Returns 'incubated', 'nothing' (no egg without an incubator, or no free incubator that costs nothing) or 'failed'.

@@ -228,7 +228,8 @@ class EggSim:
                 lines.append(line("POKEMON", 400, 1500))
             return frame([PLAIN, marker(n)], lines=lines, texts={})
         if s == "list":
-            lines = [line("TAGS POKEMON" + (" EGGS" if p.get("tab", True) else ""), 300, 150), line("CP590 CP432", 300, 500)]
+            tab = p.get("tab", True)                   # True: all three read; "pale": EGGS is not read; False: no tab at all
+            lines = ([line("TAGS POKEMON" + (" EGGS" if tab is True else ""), 300, 150)] if tab else []) + [line("CP590 CP432", 300, 500)]
             return frame([PLAIN, marker(n)], lines=lines, texts={})
         if s == "eggs":
             lines = [line("TAGS POKEMON EGGS", 300, 150)]
@@ -575,6 +576,7 @@ def stories():
     eggs("eggs_the_page_stays", {"eggs": row, "home": "page"})
     eggs("eggs_no_pokemon_in_the_menu", {"eggs": row, "menu": False})
     eggs("eggs_no_tab_eggs", {"eggs": row, "tab": False})
+    eggs("eggs_the_tab_eggs_is_not_read_but_tags_and_pokemon_are", {"eggs": row, "tab": "pale"})
     eggs("eggs_an_incubator_opens_the_shop", {"eggs": row, "shop": ["1 USE"]})
     eggs("eggs_3_uses", {"eggs": [["0", 7], ["0", 5]], "tiles": ["3 USES"], "works": ["3 USES"]})
     for name, t, settings in (("never", 0.0, {}), ("1799_s_ago", 1000.0 - 1799, {}), ("1800_s_ago", 1000.0 - 1800, {}), ("switched_off", 0.0, {"eggs": False})):

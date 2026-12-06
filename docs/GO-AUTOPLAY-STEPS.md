@@ -15,7 +15,7 @@ Every step that Auto play goes through, in the order of a run, with the lines it
 
 - **Before the game**: [The program starts](#program-start), [Waiting for the start time](#daily-wait), [Starting the app](#app-start), [Layout check](#layout)
 - **First: the battles (only when chosen)**: [Battle parties](#parties), [GO Battle League](#gbl)
-- **At the start of each app: GO Pass, bag, gifts**: [GO Pass rewards](#go-pass), [The bag first](#bag), [Gifts](#gifts)
+- **At the start of each app: GO Pass, bag, gifts**: [GO Pass rewards](#go-pass), [The bag first](#bag), [Eggs](#eggs), [Gifts](#gifts)
 - **On the map: Team GO Rocket, PokéStops and Pokémon**: [Team GO Rocket](#rocket), [A Pokémon on the map](#find-pokemon), [Catching](#catch), [PokéStops](#spin), [Looking around](#look-around)
 - **What can come in between**: [Pokémon storage or bag full](#storage-full), [Pop-ups](#popups), [Stuck: the game is started again](#stuck), [Too hot](#heat)
 - **The end of an app and of the run**: [The end of an app](#app-end)
@@ -161,6 +161,22 @@ The main menu is opened to see whether the bag is full (the menu marks ITEMS as 
 **Then:** The gifts.
 
 **If it stops here:** Close the bag and the main menu (back to the map) and press Start. What was thrown away is gone; the rest is counted again.
+
+<a id="eggs"></a>
+
+### Eggs
+
+**When:** On the map, at most every 30 minutes (2 hours after a look that found no free incubator).
+
+Main menu, POKEMON, tab EGGS: the egg with the fewest km that has no incubator goes into a free incubator (the infinite one or one with 'N USE'). An incubator that costs PokeCoins, or a screen that sells something, is never touched.
+
+**In the log:** `eggs: looking for an egg without an incubator`, `eggs: the egg of`, `eggs: the incubator`
+
+**Picture:** `g_eggs_tabs.png`
+
+**Then:** Back to the map.
+
+**If it stops here:** Go back to the map and press Start.
 
 <a id="gifts"></a>
 

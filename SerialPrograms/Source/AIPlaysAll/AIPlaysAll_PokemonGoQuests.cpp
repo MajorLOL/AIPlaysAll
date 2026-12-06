@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <optional>
 #include <set>
 #include <tuple>
@@ -326,6 +327,30 @@ std::vector<Incubator> egg_incubators(const Nav::Lines& lines){
     return infinite;
 }
 
+std::optional<std::pair<int, int>> egg_tab(const Nav::Lines& lines, int h){
+    std::map<QString, std::pair<int, int>> found;
+    for (const Nav::Line& line : lines){
+        for (const Nav::Word& word : line.words){
+            if (word.y >= EGG_TABS_BAND * h){
+                continue;
+            }
+            for (const char* name : {"EGGS", "POKEMON", "TAGS"}){
+                const QString target = QString::fromLatin1(name);
+                if (found.count(target) == 0 && Nav::like(word.text.toUpper(), target, 0.8)){
+                    found[target] = {word.x, word.y};
+                }
+            }
+        }
+    }
+    if (found.count("EGGS")){
+        return found["EGGS"];
+    }
+    if (found.count("POKEMON") && found.count("TAGS") && found["TAGS"].first < found["POKEMON"].first){
+        return std::make_pair(2 * found["POKEMON"].first - found["TAGS"].first, found["POKEMON"].second);
+    }
+    return std::nullopt;
+}
+
 bool eggs_due(Map::Host& host, const EggState& state){
     return host.setting("eggs", true) && host.wall() - state.t >= EGG_EVERY;
 }
@@ -343,9 +368,12 @@ QString incubate_eggs(Map::Host& host, EggState& state){
         why = "no POKÉMON in the main menu";
     }else{
         shot = Flow::settled(host, 2.5);
-        if (!tap_menu_word(host, host.ocr_lines(shot, 100, std::nullopt, 0.6), "EGGS", 0.0, 0.15, h)){
-            why = "no tab EGGS";
+        const std::optional<std::pair<int, int>> tab = egg_tab(host.ocr_lines(shot, 0, (int)(EGG_TABS_BAND * h), 1.0), h);
+        if (!tab.has_value()){
+            why = "no tab EGGS (debug/g_eggs_tabs.png)";
+            host.save_picture("g_eggs_tabs.png", shot);
         }else{
+            host.tap(tab->first, tab->second);
             shot = Flow::settled(host, 2.0);
             std::set<std::tuple<int, int, int>> tried;
             why = QString("every egg that was tapped (%1) is in an incubator already").arg(EGG_TRIES);

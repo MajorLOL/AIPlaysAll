@@ -171,6 +171,17 @@ POINTS = [
                 "gone; the rest is counted again.",
     },
     {
+        "part": "first", "key": "eggs", "title": "Eggs",
+        "when": "On the map, at most every 30 minutes (2 hours after a look that found no free incubator).",
+        "does": "Main menu, POKEMON, tab EGGS: the egg with the fewest km that has no incubator goes into a "
+                "free incubator (the infinite one or one with 'N USE'). An incubator that costs PokeCoins, or a "
+                "screen that sells something, is never touched.",
+        "log": ["eggs: looking for an egg without an incubator", "eggs: the egg of ", "eggs: the incubator "],
+        "pictures": ["g_eggs_tabs"],
+        "funcs": ["eggs_due", "incubate_eggs", "egg_tab"],
+        "stop": "Go back to the map and press Start.",
+    },
+    {
         "part": "first", "key": "gifts", "title": "Gifts",
         "when": "Right after the bag, once per app in a daily run (otherwise once an hour), when *Open gifts* "
                 "or *Send gifts* is on.",
@@ -344,6 +355,7 @@ NEXT = {
     "gbl": "Starting the app again for the normal play of this app.",
     "go-pass": "The bag (at the start of an app), otherwise back to what it was doing on the map.",
     "bag": "The gifts.",
+    "eggs": "Back to the map.",
     "gifts": "The map: Team GO Rocket, Pokémon, PokéStops.",
     "rocket": "Catching the Shadow Pokémon, then the map.",
     "find-pokemon": "Catching (or, when nothing opened, the map).",
