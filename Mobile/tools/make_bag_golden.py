@@ -259,11 +259,12 @@ def record(spec):
     world = World(spec)
     sim = Sim(spec, world) if spec.get("sim") else None
     saved_g = {n: getattr(G, n) for n in ("time", "log", "setting", "wanted", "save_async", "ocr_line", "ocr_lines", "_bag_image", "run_state", "SPIN")}
-    saved_s = {n: getattr(S, n) for n in ("time", "log", "tap", "back", "swipe", "swipes", "screenshot", "adb")}
+    saved_s = {n: getattr(S, n) for n in ("time", "log", "tap", "back", "swipe", "swipes", "screenshot", "adb", "PACKAGE")}
     saved_state = snapshot()
     try:
         restore(spec.get("init", {}))
         G.time = S.time = Clock
+        S.PACKAGE = spec.get("package", "com.nianticlabs.pokemongo")      # (the app that is played)
         G.log = S.log = lambda text: rec.add("log", text)
         settings = dict(spec.get("settings", {}))
         wanted = dict(spec.get("wanted", {}))
@@ -453,7 +454,7 @@ def stories():
         return dict({"fn": fn}, **kw)
 
     def sim(name, calls, **p):
-        spec = {k: p.pop(k) for k in ("shot_seconds", "settings", "wanted", "init") if k in p}
+        spec = {k: p.pop(k) for k in ("shot_seconds", "settings", "wanted", "init", "package") if k in p}
         add(name, calls, [], sim=p, **spec)
 
     # ---- the names: _plain_name()
@@ -486,6 +487,15 @@ def stories():
                         ("broken", "text")):
         add("plan_%s" % name, [call("bag_plan")], settings={"bag_keep": value} if value is not None else {})
     add("plan_without_setting", [call("bag_plan")])
+
+    # ---- a set of numbers per Pokémon GO app ('apps': {package: numbers}); an app without one uses the top numbers
+    main, ares = "com.nianticlabs.pokemongo", "com.nianticlabs.pokemongo.ares"
+    per_app = {"Potion": 5, "Poké Ball": 400, "apps": {main: {"Potion": 1, "Poké Ball": 300}, ares: {"Max Potion": 14, "Poké Ball": 235, "Great Ball": 66}}}
+    for name, value, package in (("main", per_app, main), ("ares", per_app, ares), ("other_app", per_app, "com.example.pokemongo"),
+                                 ("apps_not_an_object", {"Potion": 2, "apps": [1]}, ares), ("app_set_not_an_object", {"Potion": 2, "apps": {ares: "x"}}, ares),
+                                 ("app_set_null", {"Potion": 2, "apps": {ares: None}}, ares), ("only_apps", {"apps": {ares: {"Potion": 9}}}, main),
+                                 ("only_apps_ares", {"apps": {ares: {"Potion": 9}}}, ares)):
+        add("plan_app_%s" % name, [call("bag_plan")], settings={"bag_keep": value}, package=package)
 
     # ---- which items are touched: bag_keep()
     names = ["Potion", "POTION", "Poké Ball", "POKE BALL", "Great Ball", "GREAT  BALL", "Ultra Ball", "Max Potion", "Max Potions", "Hyper Potion", "Hyper Potlon",

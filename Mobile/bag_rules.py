@@ -2,7 +2,10 @@
 
 A number: the bag keeps that many and discards the rest (0: all of it goes). None: the item is not touched.
 Items that are not on the list are never touched. The user sets the numbers in the web interface
-(PokéStops and storage, 'What the bag keeps'); they are stored in ~/gamebot_control.json under 'bag_keep'."""
+(PokéStops and storage, 'What the bag keeps'); they are stored in ~/gamebot_control.json under 'bag_keep'.
+
+Each Pokémon GO app (account) can keep other numbers: 'bag_keep' then also has 'apps': {package: {name: number}}
+(AIPlaysAll's Auto play sends one set per app).  An app without a set of its own uses the numbers at the top."""
 
 # (name as the game shows it, how many are kept by default)
 ITEMS = [
@@ -36,6 +39,15 @@ def clean(d):
         except (TypeError, ValueError):
             pass
     return out
+
+
+def for_app(saved, package):
+    """The numbers of this app (package): its own set under 'apps' when there is one, else `saved` itself."""
+    if isinstance(saved, dict):
+        apps = saved.get("apps")
+        if isinstance(apps, dict) and isinstance(package, str) and package in apps:
+            return apps[package]
+    return saved
 
 
 def rules(saved=None):
