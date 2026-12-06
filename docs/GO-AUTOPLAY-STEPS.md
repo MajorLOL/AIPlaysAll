@@ -114,11 +114,11 @@ The game fights with the saved party of a league; without one it makes a "Recomm
 
 **When:** *GO Battle League: fight the battles first* is on: before anything else, on the app chosen under *Pokémon GO app* (that app is played first).
 
-From the map to the party screen of the league (rewards of a finished set and a new rank are collected on the way), then the fights, as many as *Battles*. When the BATTLE button is grey the battles of today are done. A Pokémon as a reward is caught by the normal play, then the battles go on.
+From the map to the party screen of the league (rewards of a finished set and a new rank are collected on the way), then the fights, as many as *Battles*. When the BATTLE button is grey the battles of today are done. A Pokémon as a reward is caught by the normal play, then the battles go on. When the reward does not fit (*Your Item Bag is full!*) that pop-up is closed with its X and there are no battles until the bag has room.
 
-**In the log:** `battle: the battles of today are done`, `battle: party screen '`, `battle: battle`, `battle: done -`, `battle: the party screen was not reached:`, `battle: could not get back to the map - restarting the game`
+**In the log:** `battle: the battles of today are done`, `battle: party screen '`, `battle: battle`, `battle: done -`, `battle: the party screen was not reached:`, `battle: 'Your Item Bag is full!'`, `battle: could not get back to the map - restarting the game`
 
-**Picture:** `g_battle_map.png`, `g_battle_menu.png`, `g_battle_home.png`, `g_battle_home_top.png`, `g_battle_welcome.png`, `g_battle_leagues.png`, `g_battle_claim.png`, `g_battle_claim_<n>.png`, `g_battle_collect_<n>.png`, `g_battle_popup_<n>.png`, `g_battle_s<n>.png`, `g_battle_party.png`, `g_battle_wait.png`, `g_battle_bars.png`, `g_battle_fight_<n>.png`, `g_battle_question_<n>.png`, `g_battle_minigame.png`, `g_battle_giveup.png`, `g_battle_result.png`, `g_battle_reward_catch.png`
+**Picture:** `g_battle_map.png`, `g_battle_menu.png`, `g_battle_home.png`, `g_battle_home_top.png`, `g_battle_welcome.png`, `g_battle_leagues.png`, `g_battle_claim.png`, `g_battle_claim_<n>.png`, `g_battle_collect_<n>.png`, `g_battle_bag_full.png`, `g_battle_popup_<n>.png`, `g_battle_s<n>.png`, `g_battle_party.png`, `g_battle_wait.png`, `g_battle_bars.png`, `g_battle_fight_<n>.png`, `g_battle_question_<n>.png`, `g_battle_minigame.png`, `g_battle_giveup.png`, `g_battle_result.png`, `g_battle_reward_catch.png`
 
 **Then:** Starting the app again for the normal play of this app.
 

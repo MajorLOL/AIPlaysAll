@@ -66,6 +66,13 @@ def hatching(lines):
     return "".join(c for c in text_of(lines) if c.isalpha()).upper() == "OH"
 
 
+def bag_full_popup(lines):
+    """'Your Item Bag is full!' with MANAGE ITEMS and UPGRADE ITEM BAG (6 December: it came up after COLLECT on the Battle
+    screen, the reward of the last set did not fit in the bag).  Its round X at the bottom closes it."""
+    words = set(re.findall(r"[A-Z]+", text_of(lines).upper()))
+    return {"ITEM", "BAG", "FULL"} <= words
+
+
 def hatched_page(lines):
     """After 'Oh?': the screen of the Pokémon that came out of the egg (its name, CP, ...), not the egg itself."""
     return not hatching(lines) and len(words_of(lines)) >= HATCH_PAGE_WORDS

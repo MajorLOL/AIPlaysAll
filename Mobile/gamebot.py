@@ -4825,6 +4825,7 @@ HOME_SCROLL_MS = 900
 HOME_TAPS = 4                # the BATTLE button is tapped this often at most
 POPUP_TAPS = 4               # pop-ups on the way (Welcome to the GO Battle League: LET'S GO!) tapped away at most
 WELCOME_BUTTON = (0.5, 0.916)   # where LET'S GO! is when the button itself is not seen
+BAG_FULL_CLOSE = (0.5, 0.912)   # the round X under 'Your Item Bag is full!' (6 December 2026, Fold3)
 HATCH_TAPS = 10              # an egg hatches ('Oh?'): the middle of the screen is tapped this often at most ...
 HATCH_EVERY = 2.5            # ... this many seconds apart, until the page of the new Pokémon (closed with BACK) or the map
 HATCH_SEEN = 2               # the hatching is gone through this often at most in one walk to the battles
@@ -5228,6 +5229,16 @@ def battle_open_menu(beat=None, stop=None, restart=False, stay=False, leagues_on
                 _cancel_exit(lines)
             elif kind == "exit_battle":
                 info["why"] = "a battle is going on (Exit the Trainer Battle?) - not touching it"
+                break
+            elif kind == "other" and BN.bag_full_popup(lines):
+                # 'Your Item Bag is full!' (6 December, after COLLECT): the reward does not fit, so the BATTLE button stays
+                # grey.  Its round X closes it - never MANAGE ITEMS (the bag) or UPGRADE ITEM BAG (it costs coins).
+                x, y = _frac_xy(BAG_FULL_CLOSE)
+                log(f"battle: 'Your Item Bag is full!' - the reward of the last set does not fit in the bag; closing it "
+                    f"with the X at ({x}, {y}) (never MANAGE ITEMS or UPGRADE) - no battles until the bag has room")
+                save_async("g_battle_bag_full.png", shot)
+                S.tap(x, y)
+                info["why"] = "the item bag is full: the reward of the last set cannot be collected"
                 break
             elif claim["since"] and kind == "other":             # the screens after the claim button
                 if after_claim(shot, lines, k):
