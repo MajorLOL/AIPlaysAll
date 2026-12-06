@@ -113,6 +113,18 @@ struct ExitSpots{
 ExitSpots exit_battle_spots(const Lines& lines, double k = 1.0);
 QString party_title(const Lines& lines, double k = 1.0);
 QStringList party_members(const Lines& lines, const QStringList& names);
+//  The party the game chose: the row with the CP of the Pokémon (party_cps(): cp, x, y from left to right, at most three) and their
+//  names under it, read again from a band of their own PARTY_NAMES under that row (party_names(): name and CP, in the order of the CP,
+//  only those with a name no farther than PARTY_NAME_X from it).  The reading of the whole screen leaves the names out (build 0.3.0.20).
+inline constexpr double PARTY_NAMES[2] = {0.09, 0.185};
+inline constexpr double PARTY_NAME_X = 0.12;
+struct PartyCp{
+    int cp = 0;
+    int x = 0;
+    int y = 0;
+};
+std::vector<PartyCp> party_cps(const Lines& lines, int h = 2208);
+std::vector<std::pair<QString, int>> party_names(const std::vector<PartyCp>& cps, const Lines& lines, int w = 1768);
 
 //  The fight: the question in the middle ("shield", "noshield", "switch" or ""), the name boxes, the
 //  tiles of the pop-up, the move names, the result ("win", "loss" or "").

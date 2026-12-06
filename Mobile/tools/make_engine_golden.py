@@ -292,6 +292,21 @@ def build():
             entries.append(e)
         add("build_team", {"entries": entries}, [mon_out(m) for m in be.build_team(entries)])
 
+    # ---- the party on the party screen (team_from_party): names and CP, against the team the bot has in mind
+    preset = be.build_team([dict(e) for e in be.DEFAULT_TEAM])
+    seens = [[["GOREBYSS", 1476], ["SCIZOR", 1468], ["TOGETIC", 1423]],
+             [["NOCTOWL", preset[0].cp], ["LAPRAS", preset[1].cp], ["LANTURN", preset[2].cp]],
+             [["Noctowl", preset[0].cp + 1], ["Lanturn", 1200]],
+             [["XQZWV", 1476], ["SCIZOR", 1468]],
+             [["Lanturn", preset[2].cp], ["Lanturn", preset[2].cp]],
+             []]
+    for _ in range(12):
+        seens.append([[be.load()["mons"][pick_species()][0], rnd.randrange(300, 2600)] for _p in range(rnd.randrange(1, 4))])
+    for seen in seens:
+        for team in ([dict(e) for e in be.DEFAULT_TEAM], []):
+            out = be.team_from_party([tuple(x) for x in seen], be.build_team(team))
+            add("team_from_party", {"seen": seen, "entries": team}, None if out is None else [mon_out(m) for m in out])
+
     # ---- the team file (load_team): what the engine makes of a file, or that it raises
     def team_file_case(label, content):
         """content: the bytes of the file, None (no file) or "dir" (a folder where the file should be)."""

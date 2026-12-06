@@ -105,6 +105,7 @@ struct Info{
     bool catch_reward = false;          //  ... because a Pokémon of a reward is to be caught
     bool done_today = false;            //  the battles of today are done
     std::vector<std::pair<QString, int>> leagues;
+    std::vector<std::pair<QString, int>> seen;      //  the party on the screen: name and CP (Nav::party_names())
 };
 
 //  Leave the battle screens: look at what is on the screen and go back, never blindly.  With leaving_setup (only the league

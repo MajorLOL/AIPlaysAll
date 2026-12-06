@@ -373,6 +373,34 @@ def load_team(path=None):
     return build_team(entries)
 
 
+def team_from_party(seen, team):
+    """The team that really fights: the party screen showed `seen` [(name, cp), ...] (the game chooses its
+    recommended party, build 0.3.0.20: Gorebyss, Scizor, Togetic while the bot had its preset in mind).  A
+    Pokémon of `team` with the same species and CP (one off at most) is taken as it is; any other one is made
+    from its name and CP: the level that gives that CP with the usual IVs, and PvPoke's moves.  None when a name
+    is not known (then nobody knows the team: `team` stays)."""
+    out = []
+    taken = set()
+    for pos, (name, cp) in enumerate(seen):
+        sid = find_species(name)
+        if not sid:
+            return None
+        same = next((i for i, m in enumerate(team) if m.species == sid and abs(m.cp - cp) <= 1 and i not in taken), None)
+        if same is not None:
+            taken.add(same)
+            mon = team[same].copy()
+        else:
+            ivs = load()["mons"][sid][7][1:4]
+            base = load()["mons"][sid][2:5]
+            level = min((1 + i / 2.0 for i in range(99)),
+                        key=lambda lv: (abs(calc_cp(base, ivs, lv) - cp), lv))
+            mon = Mon(sid, level=level, ivs=ivs)
+            mon.cp = cp
+        mon.pos = pos
+        out.append(mon)
+    return out or None
+
+
 def foe_from_text(name, shadow=False):
     """A guessed opponent from an on-screen name (None when unknown)."""
     sid = find_species(name)
