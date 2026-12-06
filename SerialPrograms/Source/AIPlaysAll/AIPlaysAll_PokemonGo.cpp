@@ -348,6 +348,7 @@ public:
         , CATCH_ON("Catch wild Pokémon", LockMode::LOCK_WHILE_RUNNING, true)
         , ROCKET_ON("Team GO Rocket at a PokéStop: go there first, before catching, and battle it with the recommended party (the Shadow Pokémon is caught afterwards)", LockMode::LOCK_WHILE_RUNNING, false)
         , QUESTS_ON("GO Pass: claim the rewards when the quest button on the map turns gold", LockMode::LOCK_WHILE_RUNNING, false)
+        , DAILY_INCENSE("Daily Adventure Incense: use the free one once a day in every Pokémon GO app, never an ordinary Incense (needs agent 0.5.6 on the Pi: it touches the incense with a real finger)", LockMode::LOCK_WHILE_RUNNING, true)
         , SPIN_ONLY_WHEN_FULL("Spin PokéStops when the Pokémon storage is full (catching pauses until there is room)", LockMode::LOCK_WHILE_RUNNING, false)
         , GIFTS_OPEN("Open gifts from friends", LockMode::LOCK_WHILE_RUNNING, true)
         , GIFTS_SEND("Send gifts to friends", LockMode::LOCK_WHILE_RUNNING, true)
@@ -407,6 +408,7 @@ public:
                 PA_ADD_OPTION(SPIN_ON);
                 PA_ADD_OPTION(CATCH_ON);
                 PA_ADD_OPTION(QUESTS_ON);
+                PA_ADD_OPTION(DAILY_INCENSE);
             }
             if (preset.catching){
                 PA_ADD_OPTION(THROW_TARGET);
@@ -527,6 +529,7 @@ public:
             add("daily_cycle", daily);
             add("rocket_fight", m_preset.rocket || (chosen && (bool)ROCKET_ON));
             add("quests", m_preset.quests || (chosen && (bool)QUESTS_ON));
+            add("daily_incense", chosen && (bool)DAILY_INCENSE);
             add("curveball", catching && (bool)CURVEBALL);
             add("fast_catch", catching && (bool)FAST_CATCH);
             add("buddy", catching && (bool)BUDDY);
@@ -1420,6 +1423,7 @@ private:
     BooleanCheckBoxOption CATCH_ON;
     BooleanCheckBoxOption ROCKET_ON;
     BooleanCheckBoxOption QUESTS_ON;
+    BooleanCheckBoxOption DAILY_INCENSE;
     BooleanCheckBoxOption SPIN_ONLY_WHEN_FULL;
     BooleanCheckBoxOption GIFTS_OPEN;
     BooleanCheckBoxOption GIFTS_SEND;

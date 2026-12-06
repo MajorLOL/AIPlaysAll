@@ -14,6 +14,7 @@
 #include <set>
 #include <stdexcept>
 #include <opencv2/imgproc.hpp>
+#include <QDateTime>
 #include <QJsonObject>
 #include <QRegularExpression>
 #include "AIPlaysAll_PokemonGoBag.h"
@@ -595,6 +596,365 @@ void bag_to_map(Host& host){
         }
         host.sleep(2);
     }
+}
+
+
+//  ---- the daily incense (6 December 2026, Dennis): once a day per app, with the REAL finger of the agent on its card
+
+QJsonArray finger_json(const std::vector<FingerEvent>& events){
+    QJsonArray out;
+    for (const FingerEvent& e : events){
+        if (e.action == "WAIT"){
+            out.append(QJsonArray{e.action, e.ms});
+        }else if (e.action == "MOVE"){
+            out.append(QJsonArray{e.action, e.x, e.y, e.ms});
+        }else{
+            out.append(QJsonArray{e.action, e.x, e.y});
+        }
+    }
+    return out;
+}
+
+bool incense_card(const Nav::Lines& lines){
+    if (incense_tile(lines).has_value()){
+        return true;
+    }
+    for (const Nav::Word& w : words_of(lines)){
+        if (Nav::like(w.text, "FRAGRANCE", 0.8) || Nav::like(w.text, "MYSTERIOUS", 0.8)){
+            return true;
+        }
+    }
+    return false;
+}
+
+namespace{
+
+//  Where the parts of the incense lie from the yellow dot of its button (1768 wide): the middle of the white body, the middle of the button.
+const int INC_BODY_FROM_DOT[2] = {-185, 58};
+const int INC_BUTTON_FROM_DOT[2] = {-18, 20};
+const char* const INCENSE_FINGER[INCENSE_TOUCHES] = {
+    "a throw up from the middle of the incense", "a tap on the middle of the incense",
+    "a slow drag up from the middle of the incense", "a tap on its little button",
+};
+
+//  find_button(): the little yellow dot on the button of the 3D incense, looked for under the text panel.
+std::optional<Spot> find_button(const cv::Mat& img){
+    const int h = img.rows;
+    const int w = img.cols;
+    const double s = w / 1768.0;
+    cv::Mat hsv;
+    cv::cvtColor(img, hsv, cv::COLOR_BGR2HSV);
+    const int y0 = (int)(h * 0.30), y1 = (int)(h * 0.85), x0 = (int)(w * 0.10), x1 = (int)(w * 0.90);
+    const cv::Mat reg = hsv(cv::Range(y0, y1), cv::Range(x0, x1));
+    cv::Mat mask(reg.rows, reg.cols, CV_8U);
+    for (int r = 0; r < reg.rows; r++){
+        const cv::Vec3b* in = reg.ptr<cv::Vec3b>(r);
+        uchar* o = mask.ptr<uchar>(r);
+        for (int c = 0; c < reg.cols; c++){
+            o[c] = (in[c][0] >= 18 && in[c][0] <= 38 && in[c][1] > 110 && in[c][2] > 170) ? 1 : 0;
+        }
+    }
+    cv::Mat labels, stats, cent;
+    const int n = cv::connectedComponentsWithStats(mask, labels, stats, cent, 8);
+    std::optional<std::pair<int, Spot>> best;
+    for (int i = 1; i < n; i++){
+        const int bw = stats.at<int>(i, cv::CC_STAT_WIDTH);
+        const int bh = stats.at<int>(i, cv::CC_STAT_HEIGHT);
+        const int area = stats.at<int>(i, cv::CC_STAT_AREA);
+        if (area < 8 * s * s || area > 900 * s * s || bw > 45 * s || bh > 45 * s){
+            continue;
+        }
+        if (!best.has_value() || area > best->first){
+            best = std::make_pair(area, Spot((int)cent.at<double>(i, 0) + x0, (int)cent.at<double>(i, 1) + y0));
+        }
+    }
+    if (!best.has_value()){
+        return std::nullopt;
+    }
+    return best->second;
+}
+
+//  One visit to the bag (_incense_visit()): 'activated', 'absent', 'nofinger' or 'failed'.
+QString incense_visit(Host& host, State& state){
+    const std::optional<std::pair<cv::Mat, Nav::Lines>> page = open_bag(host);
+    if (!page.has_value()){
+        bag_to_map(host);
+        return "failed";
+    }
+    cv::Mat img = page->first;
+    host.save_picture("g_incense_bag.png", img);
+    Nav::Lines lines = bag_ocr(host, state, img);
+    if (words_of(lines).size() < 4 && !(bag_like(lines) || incense_tile(lines).has_value())){
+        host.log("daily incense: the bag opened but no item names can be read on it (" + Nav::reads(lines, 100) + ") - see debug/g_incense_bag.png");
+        bag_to_map(host);
+        return "failed";
+    }
+    const auto discard_on = [](const Nav::Lines& ls){
+        for (const Nav::Line& line : ls){
+            if (line.text.contains("DISCARD")){
+                return true;
+            }
+        }
+        return false;
+    };
+    std::optional<Spot> tile;
+    cv::Mat prev;
+    bool has_prev = false;
+    int still = 0;
+    for (int i = 0; i < INCENSE_SCROLLS + 1; i++){
+        if (i){
+            img = host.screenshot();
+            lines = bag_ocr(host, state, img);
+        }
+        host.save_picture(QString("g_incense_p%1.jpg").arg(i), img);
+        host.log(QString("daily incense: bag page %1: %2").arg(i).arg(Nav::reads(lines, 100)));
+        if (host.on_map(img) || discard_on(lines)){
+            host.log("daily incense: the bag is not on the screen any more - stopping");
+            bag_to_map(host);
+            return "failed";
+        }
+        tile = incense_tile(lines);
+        if (tile.has_value() && tile->first < 1150 && 300 < tile->second && tile->second < 1850){     //  on its name, clear of the X button
+            break;
+        }
+        if (has_prev && !Flow::screen_changed(img, prev, 0.003)){       //  the list did not move
+            still++;
+            if (still >= 2){                                            //  twice in a row: the end
+                break;
+            }
+        }else{
+            still = 0;
+        }
+        prev = img;
+        has_prev = true;
+        tile.reset();
+        host.swipe(SWIPE_PAGE[0], SWIPE_PAGE[1], SWIPE_PAGE[2], SWIPE_PAGE[3], SWIPE_PAGE[4]);
+        host.sleep(1.2);
+    }
+    if (!tile.has_value()){
+        host.log("daily incense: last page of the bag reads: " + Nav::reads(lines));
+        host.save_picture("g_incense_bag_end.png", img);
+        bag_to_map(host);
+        return "absent";
+    }
+    host.log(QString("daily incense: found in the item bag at (%1, %2) - opening it").arg(tile->first).arg(tile->second));
+    const cv::Mat bag_img = img;
+    host.tap(tile->first, tile->second);
+    host.sleep(2.5);
+    img = host.screenshot();
+    if (host.on_map(img)){                                              //  used by the tap alone
+        host.log("daily incense: ACTIVATED (the bag closed after the tap)");
+        return "activated";
+    }
+    lines = bag_ocr(host, state, img, 100);                             //  (the card's title is high up: from y=100)
+    host.save_picture("g_incense_card.png", img);
+    host.log("daily incense: after the tap the screen reads: " + Nav::reads(lines, 110));
+    if (discard_on(lines)){
+        leave_question(host, "discard", lines);
+        bag_to_map(host);
+        return "failed";
+    }
+    const bool unchanged = !Flow::screen_changed(img, bag_img, 0.004);
+    if (unchanged || !incense_card(lines)){                             //  the tap opened nothing
+        host.log("daily incense: the tap did not open the incense (see debug/g_incense_card.png)");
+        bag_to_map(host);
+        return "failed";
+    }
+    bool stopped = false;
+    for (int n = 0; n < INCENSE_TOUCHES; n++){
+        const cv::Mat fresh = host.screenshot();                        //  aimed at where the incense is RIGHT NOW
+        const std::optional<Incense> inc = find_incense(fresh);
+        const std::pair<QString, std::vector<FingerEvent>> touch = *incense_finger(n, fresh, inc);
+        host.log(QString("daily incense: real finger %1: %2 at (%3, %4)").arg(n + 1).arg(touch.first).arg(touch.second[0].x).arg(touch.second[0].y)
+                 + (inc.has_value() ? QString() : QString(" (the incense is not seen in the picture: its usual place)")));
+        const QString why = host.finger(touch.second);
+        if (!why.isEmpty()){
+            host.log("daily incense: the Pi has no real finger (" + why + ") - update the Pi (agent 0.5.6)");
+            bag_to_map(host);
+            return "nofinger";
+        }
+        host.sleep(2.5);
+        img = host.screenshot();
+        host.save_picture(QString("g_incense_a%1.png").arg(n + 1), img);
+        if (host.on_map(img)){
+            host.log("daily incense: ACTIVATED (the card closed, the map is back)");
+            return "activated";
+        }
+        lines = bag_ocr(host, state, img, 100);
+        const QString kind = Catch::screen_kind(host, img, lines);
+        if (kind == "exit" || kind == "discard"){
+            leave_question(host, kind, lines);
+            stopped = true;
+            break;
+        }
+        if (kind == "bag"){                                             //  the touch only went back to the bag
+            host.log(QString("daily incense: that went back to the bag, not used (see debug/g_incense_a%1.png)").arg(n + 1));
+            stopped = true;
+            break;
+        }
+        if (!incense_card(lines)){
+            host.log(QString("daily incense: the card is gone (the screen reads: %1) - see debug/g_incense_a%2.png").arg(Nav::reads(lines, 80)).arg(n + 1));
+            bag_to_map(host);                                           //  (a reward notice may need a moment: step() clears those)
+            return "activated";
+        }
+    }
+    if (!stopped){
+        host.log("daily incense: still on the incense card after every touch of the real finger (pictures: debug/g_incense_a1.png ...)");
+    }
+    bag_to_map(host);
+    return "failed";
+}
+
+}
+
+std::optional<Incense> find_incense(const cv::Mat& img){
+    const int h = img.rows;
+    const int w = img.cols;
+    const double s = w / 1768.0;
+    const std::optional<Spot> btn = find_button(img);
+    if (btn.has_value()){
+        Incense inc;
+        inc.cx = (int)(btn->first + INC_BODY_FROM_DOT[0] * s);
+        inc.cy = (int)(btn->second + INC_BODY_FROM_DOT[1] * s);
+        inc.w = (int)(510 * s);
+        inc.h = (int)(310 * s);
+        inc.x = inc.cx - floor_div(inc.w, 2);
+        inc.y = inc.cy - floor_div(inc.h, 2);
+        inc.button = btn;
+        return inc;
+    }
+    cv::Mat hsv;
+    cv::cvtColor(img, hsv, cv::COLOR_BGR2HSV);
+    const int y0 = (int)(h * 0.36), y1 = (int)(h * 0.82), x0 = (int)(w * 0.18), x1 = (int)(w * 0.82);       //  below the text panel
+    const cv::Mat reg = hsv(cv::Range(y0, y1), cv::Range(x0, x1));
+    cv::Mat mask(reg.rows, reg.cols, CV_8U);
+    for (int r = 0; r < reg.rows; r++){
+        const cv::Vec3b* in = reg.ptr<cv::Vec3b>(r);
+        uchar* o = mask.ptr<uchar>(r);
+        for (int c = 0; c < reg.cols; c++){
+            o[c] = (in[c][2] > 185 && in[c][1] < 75) ? 255 : 0;
+        }
+    }
+    cv::Mat closed;
+    cv::morphologyEx(mask, closed, cv::MORPH_CLOSE, cv::Mat::ones(15, 15, CV_8U));
+    std::vector<std::vector<cv::Point>> contours;
+    cv::findContours(closed, contours, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
+    if (contours.empty()){
+        return std::nullopt;
+    }
+    size_t best = 0;
+    double best_area = cv::contourArea(contours[0]);
+    for (size_t i = 1; i < contours.size(); i++){
+        const double a = cv::contourArea(contours[i]);
+        if (a > best_area){
+            best = i;
+            best_area = a;
+        }
+    }
+    if (best_area < 15000){
+        return std::nullopt;
+    }
+    const cv::Rect box = cv::boundingRect(contours[best]);
+    const cv::Moments m = cv::moments(contours[best]);
+    Incense inc;
+    inc.cx = (int)(m.m10 / m.m00) + x0;
+    inc.cy = (int)(m.m01 / m.m00) + y0;
+    inc.x = box.x + x0;
+    inc.y = box.y + y0;
+    inc.w = box.width;
+    inc.h = box.height;
+    return inc;
+}
+
+std::optional<std::pair<QString, std::vector<FingerEvent>>> incense_finger(int n, const cv::Mat& img, const std::optional<Incense>& inc){
+    if (n < 0 || n >= INCENSE_TOUCHES){
+        return std::nullopt;
+    }
+    const int h = img.rows;
+    const int w = img.cols;
+    const double s = w / 1768.0;
+    int cx = (int)(0.5 * w);
+    int cy = (int)(0.57 * h);
+    std::optional<Spot> btn;
+    if (inc.has_value()){
+        cx = inc->cx;
+        cy = inc->cy;
+        btn = inc->button;
+    }
+    const auto up = [&](int d){ return std::max(100, cy - (int)(d * s)); };     //  the end of a throw, never off the top of the screen
+    std::vector<FingerEvent> events;
+    if (n == 0){
+        events = {{"DOWN", cx, cy, 0}, {"WAIT", 0, 0, 60}, {"MOVE", cx, up(900), 120}, {"UP", cx, up(900), 0}};
+    }else if (n == 1){
+        events = {{"DOWN", cx, cy, 0}, {"WAIT", 0, 0, 120}, {"UP", cx, cy, 0}};
+    }else if (n == 2){
+        events = {{"DOWN", cx, cy, 0}, {"WAIT", 0, 0, 200}, {"MOVE", cx, up(600), 450}, {"UP", cx, up(600), 0}};
+    }else{
+        int bx = cx;
+        int by = cy;
+        if (btn.has_value()){
+            bx = (int)(btn->first + INC_BUTTON_FROM_DOT[0] * s);
+            by = (int)(btn->second + INC_BUTTON_FROM_DOT[1] * s);
+        }
+        events = {{"DOWN", bx, by, 0}, {"WAIT", 0, 0, 120}, {"UP", bx, by, 0}};
+    }
+    return std::make_pair(QString(INCENSE_FINGER[n]), events);
+}
+
+QString local_day(double t){
+    return QDateTime::fromMSecsSinceEpoch((qint64)std::floor(t * 1000.0)).date().toString(Qt::ISODate);
+}
+
+bool incense_due(Host& host, const IncenseState& state){
+    if (!host.setting("daily_incense", true)){
+        return false;
+    }
+    const auto it = state.days.find(host.package());
+    const double now = host.wall();
+    if (it == state.days.end() || it->second.day != local_day(now)){
+        return true;
+    }
+    const IncenseDay& rec = it->second;
+    return !rec.done && rec.tries < INCENSE_TRIES && now - rec.last >= INCENSE_RETRY;
+}
+
+QString use_daily_incense(Host& host, State& state, IncenseState& incense){
+    const double now = host.wall();
+    const QString day = local_day(now);
+    const QString package = host.package();
+    auto it = incense.days.find(package);
+    if (it == incense.days.end() || it->second.day != day){
+        incense.days[package] = IncenseDay{day, 0, false, 0.0};
+    }
+    IncenseDay& rec = incense.days[package];
+    rec.tries++;
+    rec.last = now;
+    host.log(QString("daily incense: opening the item bag (%1, visit %2 of %3)").arg(package.section('.', -1)).arg(rec.tries).arg(INCENSE_TRIES));
+    QString result;
+    try{
+        result = incense_visit(host, state);
+    }catch (const Flow::Interrupted&){
+        throw;
+    }catch (const std::exception& e){
+        host.log(QString("daily incense: error %1").arg(QString::fromUtf8(e.what())));
+        bag_to_map(host);
+        result = "failed";
+    }
+    if (result == "activated"){
+        rec.done = true;
+        host.log("daily incense: ACTIVATED - it draws Pokémon to you for 15 minutes; catching goes on");
+    }else if (result == "absent"){
+        rec.done = true;
+        host.log("daily incense: not in the item bag (used today already, or not there) - not looking again today");
+    }else if (result == "nofinger"){
+        rec.done = true;
+    }else if (rec.tries >= INCENSE_TRIES){
+        rec.done = true;
+        host.log("daily incense: did not work - giving up for today (the pictures are g_incense_*.png)");
+    }else{
+        host.log(QString("daily incense: did not work - trying again in %1 min").arg((int)(INCENSE_RETRY / 60)));
+    }
+    return result;
 }
 
 

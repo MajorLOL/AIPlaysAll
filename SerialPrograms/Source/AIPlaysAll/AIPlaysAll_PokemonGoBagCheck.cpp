@@ -106,6 +106,15 @@ public:
             fail("the daily run was told something else: the Python code did " + describe(event));
         }
     }
+    QString finger(const std::vector<FingerEvent>& events) override{
+        const QJsonArray mine = finger_json(events);
+        const QString doing = "a gesture of the real finger " + QString::fromUtf8(QJsonDocument(mine).toJson(QJsonDocument::Compact));
+        const QJsonArray event = out("finger", doing);
+        if (event.at(2).toArray() != mine){
+            fail("the gesture of the real finger differs: the Python code did " + describe(event) + ", the port: " + doing);
+        }
+        return event.at(3).toString();
+    }
 };
 
 
@@ -175,9 +184,23 @@ std::vector<Rule> plan_of(Replay& host, const QJsonObject& call){
     return out;
 }
 
-//  What the code remembers.
-QJsonObject state_json(const Map::State& map, const State& state){
-    return QJsonObject{{"bag_full", map.bag_is_full}, {"ocr_variant", state.ocr_variant}, {"spin", map.spin}, {"storage_full", map.storage_full}};
+//  What the code remembers (with the daily incense of the app when the call set it).
+QJsonObject state_json(const Map::State& map, const State& state, const IncenseState* incense = nullptr, const QString& package = QString()){
+    QJsonObject out{{"bag_full", map.bag_is_full}, {"ocr_variant", state.ocr_variant}, {"spin", map.spin}, {"storage_full", map.storage_full}};
+    if (incense != nullptr){
+        const auto it = incense->days.find(package);
+        out.insert("incense", it == incense->days.end() ? QJsonValue(QJsonValue::Null)
+                                                        : QJsonValue(QJsonObject{{"day", it->second.day}, {"done", it->second.done},
+                                                                                 {"last", it->second.last}, {"tries", it->second.tries}}));
+    }
+    return out;
+}
+QJsonValue incense_json(const std::optional<Incense>& inc){
+    if (!inc.has_value()){
+        return QJsonValue(QJsonValue::Null);
+    }
+    return QJsonObject{{"button", inc->button.has_value() ? spot_json(*inc->button) : QJsonValue(QJsonValue::Null)}, {"cx", inc->cx}, {"cy", inc->cy},
+                       {"h", inc->h}, {"w", inc->w}, {"x", inc->x}, {"y", inc->y}};
 }
 void apply(Map::State& map, State& state, const QJsonObject& init, Replay& host){
     for (auto it = init.begin(); it != init.end(); ++it){
@@ -197,7 +220,7 @@ void apply(Map::State& map, State& state, const QJsonObject& init, Replay& host)
 }
 
 //  One call of a story; returns what it returned, as the stories hold it.
-QJsonValue run_call(Replay& host, Map::State& map, State& state, const QJsonObject& call){
+QJsonValue run_call(Replay& host, Map::State& map, State& state, IncenseState& incense, const QJsonObject& call){
     const QString fn = call.value("fn").toString();
     const auto picture = [&]{ return host.picture(call.value("img").toInt()); };
     const auto lines = [&]{ return lines_of(call.value("lines").toArray()); };
@@ -286,6 +309,34 @@ QJsonValue run_call(Replay& host, Map::State& map, State& state, const QJsonObje
         cancel_discard(host, lines());
         return null;
     }
+    if (fn == "incense_card"){
+        return incense_card(lines());
+    }
+    if (fn == "find_incense"){
+        return incense_json(find_incense(picture()));
+    }
+    if (fn == "incense_finger"){
+        std::optional<Incense> found;
+        const QJsonValue given = call.value("found");
+        if (given.isObject()){
+            const QJsonObject o = given.toObject();
+            Incense inc;
+            inc.cx = o.value("cx").toInt();
+            inc.cy = o.value("cy").toInt();
+            if (o.value("button").isArray()){
+                inc.button = Spot(o.value("button").toArray().at(0).toInt(), o.value("button").toArray().at(1).toInt());
+            }
+            found = inc;
+        }
+        const auto touch = incense_finger(call.value("n").toInt(), picture(), found);
+        return touch.has_value() ? QJsonValue(QJsonArray{touch->first, finger_json(touch->second)}) : null;
+    }
+    if (fn == "incense_due"){
+        return incense_due(host, incense);
+    }
+    if (fn == "use_daily_incense"){
+        return use_daily_incense(host, state, incense);
+    }
     host.fail("the story asks for the call " + fn + ", which the check does not know");
 }
 
@@ -300,11 +351,18 @@ QString play(const QJsonObject& test_case, double start, std::vector<Story::Scen
             const QJsonObject call = v.toObject();
             host.begin(call);
             apply(map, state, call.value("init").toObject(), host);
+            const bool has_incense = call.contains("inc");
+            IncenseState incense;
+            if (has_incense && call.value("inc").isObject()){
+                const QJsonObject o = call.value("inc").toObject();
+                incense.days[host.package()] = IncenseDay{o.value("day").toString(), o.value("tries").toInt(), o.value("done").toBool(),
+                                                          o.value("last").toDouble()};
+            }
             QJsonValue result;
             QString what;
             bool threw = false;
             try{
-                result = run_call(host, map, state, call);
+                result = run_call(host, map, state, incense, call);
             }catch (const Abort&){
                 throw;
             }catch (const std::exception& e){
@@ -316,7 +374,7 @@ QString play(const QJsonObject& test_case, double start, std::vector<Story::Scen
             }else{
                 host.result(result);
             }
-            host.state(state_json(map, state));
+            host.state(has_incense ? state_json(map, state, &incense, host.package()) : state_json(map, state));
         }
         host.finish_story();
     }catch (const Abort&){

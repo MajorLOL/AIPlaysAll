@@ -67,6 +67,7 @@ All options, as the program shows them, with their defaults:
 | Spin PokéStops | on |
 | Catch wild Pokémon | on |
 | GO Pass: claim the rewards when the quest button on the map turns gold | off |
+| Daily Adventure Incense: use the free one once a day in every Pokémon GO app, never an ordinary Incense (needs agent 0.5.6 on the Pi: it touches the incense with a real finger) | on |
 | **Throw:** Where the ball is aimed. Realistic: like a person does, no matter what the ring says. The others aim for that kind of throw. | Realistic |
 | Always throw a curveball | off |
 | Fast catch: after a clear hit press Back to skip the catch animation | off |

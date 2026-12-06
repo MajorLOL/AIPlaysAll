@@ -473,7 +473,7 @@ def read_control():
     except (OSError, ValueError):
         pass
     c.pop("realistic", None)                    # was a separate tick box for a short while
-    c.pop("daily_incense", None)                # option removed (the game does not accept injected touches on the incense)
+    c.pop("daily_incense", None)                # an old choice of the web page: the daily incense is on (real finger, agent 0.5.6)
     if c.get("profile_v") != 1:                 # once: 'Realistic' becomes the standard throw profile
         c["throw_target"] = "realistic"
         c["profile_v"] = 1
