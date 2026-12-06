@@ -90,7 +90,7 @@ From the map to the party screen of the league (rewards of a finished set and a 
 
 **In the log:** `battle: the battles of today are done`, `battle: party screen '`, `battle: battle`, `battle: done -`, `battle: the party screen was not reached:`, `battle: could not get back to the map - restarting the game`
 
-**Picture:** `g_battle_map.png`, `g_battle_menu.png`, `g_battle_home.png`, `g_battle_home_top.png`, `g_battle_welcome.png`, `g_battle_leagues.png`, `g_battle_claim.png`, `g_battle_claim_<n>.png`, `g_battle_collect_<n>.png`, `g_battle_popup_<n>.png`, `g_battle_s<n>.png`, `g_battle_party.png`, `g_battle_wait.png`, `g_battle_bars.png`, `g_battle_minigame.png`, `g_battle_giveup.png`, `g_battle_result.png`, `g_battle_reward_catch.png`
+**Picture:** `g_battle_map.png`, `g_battle_menu.png`, `g_battle_home.png`, `g_battle_home_top.png`, `g_battle_welcome.png`, `g_battle_leagues.png`, `g_battle_claim.png`, `g_battle_claim_<n>.png`, `g_battle_collect_<n>.png`, `g_battle_popup_<n>.png`, `g_battle_s<n>.png`, `g_battle_party.png`, `g_battle_wait.png`, `g_battle_bars.png`, `g_battle_fight_<n>.png`, `g_battle_minigame.png`, `g_battle_giveup.png`, `g_battle_result.png`, `g_battle_reward_catch.png`
 
 **If it stops here:** Start again: battles that were fought count for today (the BATTLE button turns grey after the last set). To play on without battles, switch *GO Battle League* off.
 
