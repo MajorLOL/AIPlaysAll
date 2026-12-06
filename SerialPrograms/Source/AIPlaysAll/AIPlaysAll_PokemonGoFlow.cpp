@@ -38,6 +38,7 @@ const int HOME_SCROLL_MS = 900;
 const int HOME_TAPS = 4;                    //  the BATTLE button is tapped this often at most
 const int POPUP_TAPS = 4;                   //  pop-ups on the way tapped away at most
 const double WELCOME_BUTTON[2] = {0.5, 0.916};  //  where LET'S GO! is when the button itself is not seen
+const double BAG_FULL_CLOSE[2] = {0.5, 0.912};  //  the round X under 'Your Item Bag is full!' (6 December 2026, Fold3)
 const int HATCH_TAPS = 10;                  //  an egg hatches ('Oh?'): the middle of the screen is tapped this often at most ...
 const double HATCH_EVERY = 2.5;             //  ... this many seconds apart, until the page of the new Pokémon (closed with BACK) or the map
 const int HATCH_SEEN = 2;                   //  the hatching is gone through this often at most in one walk to the battles
@@ -732,6 +733,16 @@ Info open_menu(Host& host, bool restart, bool stay, bool leagues_only){
             }else if (kind == "exit_battle"){
                 info.why = "a battle is going on (Exit the Trainer Battle?) - not touching it";
                 break;
+            }else if (kind == "other" && Nav::bag_full_popup(lines)){
+                //  'Your Item Bag is full!' (6 December, after COLLECT): the reward does not fit, so the BATTLE button stays grey.
+                //  Its round X closes it - never MANAGE ITEMS (the bag) or UPGRADE ITEM BAG (it costs coins).
+                const Point at = frac_xy(BAG_FULL_CLOSE[0], BAG_FULL_CLOSE[1]);
+                host.log(QString("battle: 'Your Item Bag is full!' - the reward of the last set does not fit in the bag; closing it "
+                                 "with the X at (%1, %2) (never MANAGE ITEMS or UPGRADE) - no battles until the bag has room").arg(at.x).arg(at.y));
+                host.save_picture("g_battle_bag_full.png", shot);
+                host.tap(at.x, at.y);
+                info.why = "the item bag is full: the reward of the last set cannot be collected";
+                break;
             }else if (claim.since != 0.0 && kind == "other"){       //  the screens after the claim button
                 if (after_claim(shot, lines, k)){
                     break;
@@ -950,6 +961,7 @@ std::vector<std::pair<QString, std::vector<double>>> flow_constants(){
         {"HOME_TAPS", {(double)HOME_TAPS}},
         {"POPUP_TAPS", {(double)POPUP_TAPS}},
         {"WELCOME_BUTTON", {WELCOME_BUTTON[0], WELCOME_BUTTON[1]}},
+        {"BAG_FULL_CLOSE", {BAG_FULL_CLOSE[0], BAG_FULL_CLOSE[1]}},
         {"MENU_BTN", {(double)MENU_BTN.x, (double)MENU_BTN.y}},
         {"TH_CLASS", {TH_CLASS}},
         {"FRAME_X", {FRAME_X}},

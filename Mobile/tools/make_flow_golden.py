@@ -199,6 +199,9 @@ SCREENS = {
     # (a green button with white marks on it where the label is read from and around it: the zone of the label picture)
     "popup_busy": {"pic": rect(POPUP, *BARS), "label": "OK", "lines": [ln("THANK YOU FOR PLAYING", 500, 900)]},
     "popup_faint": {"pic": rect(POPUP, [0.855, 0.865, 0.45, 0.55, [130, 205, 132]]), "label": "OK", "lines": [ln("THANK YOU FOR PLAYING", 500, 900)]},
+    # ('Your Item Bag is full!' after COLLECT, 6 December: its green MANAGE ITEMS is never tapped, only the X under it)
+    "bag_full": {"pic": rect([0.45, 0.56, 0.22, 0.78, GREEN]), "label": "MANAGE ITEMS",
+                 "lines": [ln("YOUR ITEM BAG IS FULL!", 600, 800), ln("UPGRADE ITEM BAG", 600, 1380)]},
     "popup_collect_coins": {"pic": rect(POPUP), "label": "COLLECT POKECOINS", "lines": [ln("THANK YOU FOR PLAYING", 500, 900)]},
     "orange_busy": {"pic": rect([0.95, 0.99, 0.32, 0.71, ORANGE], [0.9566, 0.9600, 0.45, 0.55, WHITE]), "label": "", "lines": HOME},
     # (SEASON RESULTS of build 0.3.0.11: CLAIM REWARDS! in orange, with a white line around the inside of its edge)
@@ -351,6 +354,8 @@ def stories():
     add("a_rank_is_claimed", walk("home_claim", claim_rules()))
     add("a_grey_battle_button_after_the_rewards", walk("home_done2", claim_rules(after_rewards="home_done")))
     add("a_reward_that_is_a_pokemon", walk("home_done2", claim_rules(collect_to="catch")))
+    add("the_bag_is_too_full_for_the_reward", walk("home_done2", claim_rules(collect_to="bag_full") + [["bag_full", "tap", [0.45, 0.55, 0.89, 0.94], "home_done"]]))
+    add("the_bag_full_popup_stays", walk("home_done2", claim_rules(collect_to="bag_full")))
     add("the_maximum_number_of_battles", walk("home_battle", claim_rules(then="home_max")))
     add("a_new_set_after_the_rewards", walk("home_done2", claim_rules(after_rewards="home_newset")))
     add("gold_tiles_not_read", walk("home_done2", claim_rules(after_rewards="home_done"), lines={"home_done2": SCREENS["home_done"]["lines"]}))
@@ -778,7 +783,7 @@ def record(spec):
 
 
 CONSTANTS = ("BATTLE_NAV_STEPS", "BATTLE_NAV_SECONDS", "COLLECT_TAPS", "CLAIM_TAPS", "CLAIM_STEPS", "CLAIM_SECONDS", "CLAIM_TAP_ON",
-             "HOME_SCROLL", "HOME_SCROLL_MS", "HOME_TAPS", "POPUP_TAPS", "WELCOME_BUTTON", "MENU_BTN", "TH_CLASS",
+             "HOME_SCROLL", "HOME_SCROLL_MS", "HOME_TAPS", "POPUP_TAPS", "WELCOME_BUTTON", "BAG_FULL_CLOSE", "MENU_BTN", "TH_CLASS",
              "FRAME_X", "FRAME_GAP", "HATCH_TAPS", "HATCH_EVERY", "HATCH_SEEN")
 
 
