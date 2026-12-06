@@ -5,7 +5,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 | Where | Added | Changed | Removed |
 |---|---|---|---|
 | `(top folder)` | 4 | 2 | 0 |
-| `.github/workflows` | 1 | 0 | 8 |
+| `.github/workflows` | 2 | 0 | 8 |
 | `3rdParty/FFmpeg-7.1` | 41 | 0 | 0 |
 | `Common/Cpp` | 2 | 8 | 0 |
 | `Common/Qt` | 0 | 2 | 0 |
@@ -57,6 +57,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - D `.github/workflows/cpp-ci-serial-programs-windows-clang.yml`
 - D `.github/workflows/cpp-ci-serial-programs-windows-default.yml`
 - A `.github/workflows/aiplaysall-windows.yml`
+- A `.github/workflows/aiplaysall-linux-mac.yml`
 
 ## `3rdParty/FFmpeg-7.1`
 
@@ -680,3 +681,7 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSourceOption.cpp`, `VideoSourceOption.h`, `VideoSession.cpp`, `VideoSession.h`, `UI/VideoSourceSelectorWidget.cpp`
 - M `SerialPrograms/Source/CommonFramework/AudioPipeline/AudioOption.cpp`, `AudioOption.h`, `AudioSession.cpp`
 - M `SerialPrograms/Source/CommonTools/StartupChecks/StartProgramChecks.cpp`
+
+## Start with no controller says that none is chosen, not "Incompatible Controller (none)" (5 December 2026)
+
+- M `SerialPrograms/Source/Controllers/Controller.cpp`

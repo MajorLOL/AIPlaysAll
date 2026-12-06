@@ -8,7 +8,7 @@ Every step that Auto play goes through, in the order of a run, with the lines it
 
 1. **The log.** Each step below lists pieces of the lines it writes. Search the log (the Output of the program, or the full log) for the last of them.
 2. **The pictures.** At each step the program saves what the phone showed, in the program's folder under `PokemonGo/pictures/` (with the Python bot on the Pi: `~/debug/`). A picture is overwritten the next time the same step comes, so the newest one is the last time. Sort the folder by date: the newest pictures are the last steps. `<n>` in a name is a number (`g_bag_discard_1.png`, `g_bag_discard_2.png`, ...).
-3. **Your own page with pictures.** `python3 Mobile/tools/autoplay_guide.py --local <program folder>/PokemonGo` makes `AutoPlay-steps.html` there: this list with your own pictures next to each step. Screenshots of the game are not in the repository.
+3. **Your own page with pictures.** `python3 Mobile/tools/autoplay_guide.py --local <program folder>/PokemonGo` makes `AutoPlay-steps.html` there: this list with your own pictures next to each step. The pictures on this page are from a real run, made small, with the names of PokéStops, friends and the trainer painted black.
 4. **Going on.** Auto play always starts again from the map. Bring the game back to the map (close what is open), then press Start. What is already done is remembered: the gifts of today, the battles of today (the BATTLE button is grey) and the GO Pass rewards. In a run of every app, switch *Begin a run right away* off first: the run then goes on with the app that was playing and skips the ones that were finished (with it on, Start begins a fresh run). The step below says what else to do.
 
 ## The steps
@@ -34,6 +34,8 @@ AIPlaysAll reaches the agent on the Raspberry Pi, reads the phone's screen size 
 
 **Picture:** none
 
+**Then:** Waiting for the start time, or straight to the battles / starting the app.
+
 **If it stops here:** Nothing has been played yet. A message about the Pi or the agent: see the setup (Settings, "Open the setup") and [the quick start](QUICKSTART.md).
 
 <a id="daily-wait"></a>
@@ -48,11 +50,15 @@ The run starts at *Daily start* and plays every Pokémon GO app of the phone (ea
 
 **Picture:** none
 
+**Then:** Starting the app (the first app that is not done today).
+
 **If it stops here:** To go on with the same run, switch *Begin a run right away* off and press Start: the apps that were finished are skipped. With it on, Start begins a fresh run with every app.
 
 <a id="app-start"></a>
 
 ### Starting the app
+
+<img src="images/go-autoplay/g_map_none.jpg" width="220" alt="g_map_none.png">
 
 **When:** At the start of each app of the run (and after a restart).
 
@@ -62,11 +68,15 @@ The game is closed and started again. While it starts, a news card is dismissed,
 
 **Picture:** none
 
+**Then:** The layout check, then the battles (only on the battle app) or the GO Pass, the bag and the gifts.
+
 **If it stops here:** Open the app by hand, close what is in front of the map, and press Start. The run starts from the map; nothing of the app has been done yet.
 
 <a id="layout"></a>
 
 ### Layout check
+
+<img src="images/go-autoplay/g_map_none.jpg" width="220" alt="g_map_none.png">
 
 **When:** The first picture of the map in a run.
 
@@ -75,6 +85,8 @@ The bot checks that the game is drawn where it expects it (the main menu opens w
 **In the log:** `layout check:`
 
 **Picture:** none
+
+**Then:** The GO Pass, the bag and the gifts.
 
 **If it stops here:** The log says what was wrong. Check the phone's display size and font size (the defaults) and press Start.
 
@@ -92,6 +104,8 @@ From the map to the party screen of the league (rewards of a finished set and a 
 
 **Picture:** `g_battle_map.png`, `g_battle_menu.png`, `g_battle_home.png`, `g_battle_home_top.png`, `g_battle_welcome.png`, `g_battle_leagues.png`, `g_battle_claim.png`, `g_battle_claim_<n>.png`, `g_battle_collect_<n>.png`, `g_battle_popup_<n>.png`, `g_battle_s<n>.png`, `g_battle_party.png`, `g_battle_wait.png`, `g_battle_bars.png`, `g_battle_fight_<n>.png`, `g_battle_minigame.png`, `g_battle_giveup.png`, `g_battle_result.png`, `g_battle_reward_catch.png`
 
+**Then:** Starting the app again for the normal play of this app.
+
 **If it stops here:** Start again: battles that were fought count for today (the BATTLE button turns grey after the last set). To play on without battles, switch *GO Battle League* off.
 
 ## At the start of each app: GO Pass, bag, gifts
@@ -99,6 +113,8 @@ From the map to the party screen of the league (rewards of a finished set and a 
 <a id="go-pass"></a>
 
 ### GO Pass rewards
+
+<img src="images/go-autoplay/g_quest_rewards.jpg" width="220" alt="g_quest_rewards.png"> <img src="images/go-autoplay/g_quest_0.jpg" width="150" alt="g_quest_0.png">
 
 **When:** *GO Pass* is on and the quest button on the map is gold (it can come at any time on the map).
 
@@ -108,11 +124,15 @@ Opens the quests, goes to the GO PASS tab, VIEW REWARDS and CLAIM ALL. A Pokémo
 
 **Picture:** `g_quest_0.png`, `g_quest_rewards.png`
 
+**Then:** The bag (at the start of an app), otherwise back to what it was doing on the map.
+
 **If it stops here:** Close the quest screen (back to the map) and press Start. Rewards that were claimed stay claimed.
 
 <a id="bag"></a>
 
 ### The bag first
+
+<img src="images/go-autoplay/g_incense_menu.jpg" width="220" alt="g_incense_menu.png"> <img src="images/go-autoplay/g_incense_s1.jpg" width="150" alt="g_incense_s1.png"> <img src="images/go-autoplay/g_bag_discard_1.jpg" width="150" alt="g_bag_discard_1.png">
 
 **When:** The first map of a run and of each app, when *Clean up a full bag* is on.
 
@@ -122,11 +142,15 @@ The main menu is opened to see whether the bag is full (the menu marks ITEMS as 
 
 **Picture:** `g_menu.png`, `g_incense_menu.png`, `g_incense_s<n>.png`, `g_bag_discard_<n>.png`
 
+**Then:** The gifts.
+
 **If it stops here:** Close the bag and the main menu (back to the map) and press Start. What was thrown away is gone; the rest is counted again.
 
 <a id="gifts"></a>
 
 ### Gifts
+
+<img src="images/go-autoplay/g_gifts_start.jpg" width="220" alt="g_gifts_start.png"> <img src="images/go-autoplay/g_friend_profile.jpg" width="150" alt="g_friend_profile.png">
 
 **When:** Right after the bag, once per app in a daily run (otherwise once an hour), when *Open gifts* or *Send gifts* is on.
 
@@ -136,6 +160,8 @@ Goes through the friend list: opens the gifts that friends sent and sends one to
 
 **Picture:** `g_gifts_start.png`, `g_friend_profile.png`, `g_friend_wrong.png`, `g_gift_select.png`, `g_gift_opened.png`, `g_send_nobutton.png`, `g_send_stuck.png`, `g_send_failed.png`
 
+**Then:** The map: Team GO Rocket, Pokémon, PokéStops.
+
 **If it stops here:** Go back to the map and press Start: the gifts round starts again and skips the friends of today.
 
 ## On the map: Team GO Rocket, PokéStops and Pokémon
@@ -143,6 +169,8 @@ Goes through the friend list: opens the gifts that friends sent and sends one to
 <a id="rocket"></a>
 
 ### Team GO Rocket
+
+<img src="images/go-autoplay/g_rocket_s0.jpg" width="220" alt="g_rocket_s0.png"> <img src="images/go-autoplay/g_rocket.jpg" width="150" alt="g_rocket.png">
 
 **When:** *Team GO Rocket at a PokéStop* is on and a Rocket stop is in view: it comes before catching.
 
@@ -152,11 +180,15 @@ Opens that stop, talks to the grunt, chooses the recommended party (a third Pok�
 
 **Picture:** `g_rocket.png`, `g_rocket_s<n>.png`
 
+**Then:** Catching the Shadow Pokémon, then the map.
+
 **If it stops here:** Finish or leave the fight by hand, go back to the map and press Start. A stop that went wrong is left alone for 30 minutes.
 
 <a id="find-pokemon"></a>
 
 ### A Pokémon on the map
+
+<img src="images/go-autoplay/g_pokemon_kaart.jpg" width="220" alt="g_pokemon_kaart.png"> <img src="images/go-autoplay/g_look1.jpg" width="150" alt="g_look1.png">
 
 **When:** *Catch wild Pokémon* is on and the map shows a Pokémon.
 
@@ -166,11 +198,15 @@ The Pokémon is looked at a second time on a new picture (an effect that flashes
 
 **Picture:** `g_pokemon_kaart.png`, `g_look1.png`, `g_look2.png`, `g_pokemon_na_tik.png`
 
+**Then:** Catching (or, when nothing opened, the map).
+
 **If it stops here:** Close what is open and press Start: the bot looks at the map again.
 
 <a id="catch"></a>
 
 ### Catching
+
+<img src="images/go-autoplay/g_vangscherm.jpg" width="220" alt="g_vangscherm.png"> <img src="images/go-autoplay/g_berries.jpg" width="150" alt="g_berries.png"> <img src="images/go-autoplay/g_ring_1.jpg" width="150" alt="g_ring_1.png"> <img src="images/go-autoplay/g_fast_back.jpg" width="150" alt="g_fast_back.png">
 
 **When:** The catch screen is open.
 
@@ -180,11 +216,15 @@ Feeds a berry when one is allowed, aims at the ring (*Throw*: Realistic, Nice, G
 
 **Picture:** `g_vangscherm.png`, `g_berries.png`, `g_richten.png`, `g_ring_<n>.png`, `g_ring_unreadable_<n>.png`, `g_ring_none_<n>.png`, `g_flight_<n>.png`, `g_catch_result.png`, `g_fast_back.png`
 
+**Then:** The map.
+
 **If it stops here:** Finish the catch by hand (or run away) and press Start.
 
 <a id="spin"></a>
 
 ### PokéStops
+
+<img src="images/go-autoplay/g_pokemon_na_tik.jpg" width="220" alt="g_pokemon_na_tik.png">
 
 **When:** *Spin PokéStops* is on and an unspun stop is in view (and no Pokémon to catch first).
 
@@ -194,11 +234,15 @@ Opens the stop, swipes the photo until the ring turns purple and closes it. A st
 
 **Picture:** none
 
+**Then:** The map.
+
 **If it stops here:** Close the stop and press Start.
 
 <a id="look-around"></a>
 
 ### Looking around
+
+<img src="images/go-autoplay/g_map_none.jpg" width="220" alt="g_map_none.png">
 
 **When:** Nothing to do in view.
 
@@ -208,6 +252,8 @@ The camera is turned a little at a time, a bit more than a full circle per round
 
 **Picture:** `g_map_none.png`
 
+**Then:** The map: whatever is in view after turning.
+
 **If it stops here:** Nothing to do: the bot is on the map. When it never finds anything, look at `g_map_none.png`: is the map dark, is something in front of it?
 
 ## What can come in between
@@ -216,6 +262,8 @@ The camera is turned a little at a time, a bit more than a full circle per round
 
 ### Pokémon storage or bag full
 
+<img src="images/go-autoplay/g_incense_menu.jpg" width="220" alt="g_incense_menu.png">
+
 **When:** The Poké Ball button on the map turns gold (storage full), or a stop says the bag is full.
 
 With a full storage catching pauses for 30 minutes (and with *Spin PokéStops when the storage is full* only stops are spun). When both are full the bag is cleaned up first; if that frees nothing and *Close the game when both are full* is on, the game is closed: in a daily run the next app comes, otherwise the bot waits until you open the game again.
@@ -223,6 +271,8 @@ With a full storage catching pauses for 30 minutes (and with *Spin PokéStops wh
 **In the log:** `POKÉMON STORAGE FULL`, `POKÉMON STORAGE AND BAG FULL`, `catching re-enabled`
 
 **Picture:** `g_opslag_vol.png`
+
+**Then:** The map (only spinning), the next app, or waiting until you open the game.
 
 **If it stops here:** Transfer Pokémon or make room in the bag, open the game and press Start.
 
@@ -238,6 +288,8 @@ A news card gets DISMISS, the safety notice OK, "you are going too fast" I'M A P
 
 **Picture:** `g_group_screen.png`
 
+**Then:** The map.
+
 **If it stops here:** Close the screen by hand and press Start. Send `g_group_screen.png` when a screen keeps coming back.
 
 <a id="stuck"></a>
@@ -252,6 +304,8 @@ Pokémon GO is closed and started again (as in *Starting the app*), then play go
 
 **Picture:** `g_stuck.png`
 
+**Then:** Starting the app, then the map.
+
 **If it stops here:** Usually nothing: it carries on by itself. When it keeps happening, look at `g_stuck.png` and the screen name in the line (the table below).
 
 <a id="heat"></a>
@@ -265,6 +319,8 @@ The bot waits until both have cooled down, then goes on.
 **In the log:** `heat:`, `pausing until it is below`, `heat: going on after`
 
 **Picture:** none
+
+**Then:** What it was doing.
 
 **If it stops here:** Nothing: it goes on by itself. Take the phone out of its case or out of the sun.
 
@@ -281,6 +337,8 @@ A catch that is going on is finished first (at most 2.5 minutes), then the game 
 **In the log:** `finished`, `the run time of`, `finishing this catch first`
 
 **Picture:** none
+
+**Then:** Starting the next app, or waiting for the next start time.
 
 **If it stops here:** Nothing to do. The log line "daily run: ... of ... min played" says how far the run is.
 
