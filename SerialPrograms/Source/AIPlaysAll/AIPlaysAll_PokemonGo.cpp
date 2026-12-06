@@ -348,6 +348,7 @@ public:
         , CATCH_ON("Catch wild Pokémon", LockMode::LOCK_WHILE_RUNNING, true)
         , ROCKET_ON("Team GO Rocket at a PokéStop: go there first, before catching, and battle it with the recommended party (the Shadow Pokémon is caught afterwards)", LockMode::LOCK_WHILE_RUNNING, false)
         , QUESTS_ON("GO Pass: claim the rewards when the quest button on the map turns gold", LockMode::LOCK_WHILE_RUNNING, false)
+        , DAILY_INCENSE("Daily Adventure Incense: use the free one once a day in every Pokémon GO app, never an ordinary Incense (needs agent 0.5.6 on the Pi: it touches the incense with a real finger)", LockMode::LOCK_WHILE_RUNNING, true)
         , SPIN_ONLY_WHEN_FULL("Spin PokéStops when the Pokémon storage is full (catching pauses until there is room)", LockMode::LOCK_WHILE_RUNNING, false)
         , GIFTS_OPEN("Open gifts from friends", LockMode::LOCK_WHILE_RUNNING, true)
         , GIFTS_SEND("Send gifts to friends", LockMode::LOCK_WHILE_RUNNING, true)
@@ -423,6 +424,7 @@ public:
                 PA_ADD_OPTION(SPIN_ON);
                 PA_ADD_OPTION(CATCH_ON);
                 PA_ADD_OPTION(QUESTS_ON);
+                PA_ADD_OPTION(DAILY_INCENSE);
             }
             if (preset.catching){
                 PA_ADD_OPTION(THROW_TARGET);
@@ -1049,6 +1051,9 @@ private:
         for (const std::pair<QString, bool>& option : start.options){
             switches[option.first] = option.second;
         }
+        //  The daily incense is not one of the switches that the agent passes to the bot of the Pi (an older agent refuses a switch it does not
+        //  know): only AIPlaysAll's own play is told, the bot of the Pi uses it by itself (its setting is on unless its web page said otherwise).
+        switches["daily_incense"] = m_preset.kind == Kind::SERVICE && m_preset.choose && (bool)DAILY_INCENSE;
         PokemonGo::Bot::Texts texts;
         if (!start.throw_target.isEmpty()){
             texts["throw_target"] = start.throw_target;
@@ -1470,6 +1475,7 @@ private:
     BooleanCheckBoxOption CATCH_ON;
     BooleanCheckBoxOption ROCKET_ON;
     BooleanCheckBoxOption QUESTS_ON;
+    BooleanCheckBoxOption DAILY_INCENSE;
     BooleanCheckBoxOption SPIN_ONLY_WHEN_FULL;
     BooleanCheckBoxOption GIFTS_OPEN;
     BooleanCheckBoxOption GIFTS_SEND;

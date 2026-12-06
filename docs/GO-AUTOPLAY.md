@@ -1,6 +1,6 @@
 # Pokémon GO Auto play
 
-Auto play plays Pokémon GO on an Android phone by itself: it spins PokéStops, catches Pokémon, opens and sends gifts, battles Team GO Rocket, claims the GO Pass rewards and keeps the bag from filling up, and with *Every Pokémon GO app* it does all that for each Pokémon GO app on the phone, one after the other, every day. It is **experimental**: it has run on one phone (a Galaxy Z Fold3) so far.
+Auto play plays Pokémon GO on an Android phone by itself: it spins PokéStops, catches Pokémon, opens and sends gifts, battles Team GO Rocket, claims the GO Pass rewards (and catches a reward Pokémon), puts an egg in a free incubator and keeps the bag from filling up, and with *Every Pokémon GO app* it does all that for each Pokémon GO app on the phone, one after the other, every day. It is **experimental**: it has run on one phone (a Galaxy Z Fold3) so far.
 
 Use a spare account. Automating Pokémon GO is against Niantic's Terms of Service, and an account can be banned for it. GO Battle League is played against real people: never show it on a stream.
 
@@ -19,7 +19,7 @@ Every step of a run, with the log lines and the pictures it saves: [the steps](G
 3. Put Pokémon GO on the map, or let the program start it.
 4. Press **Start**. The phone is shown live under the options: a click on it is a tap, a drag a swipe, so you can help it by hand.
 
-Press **Stop** to stop. A catch or a fight that is going on is left as it is.
+Press **Stop** to stop. Pokémon GO is closed on the phone too; a catch or a fight that is going on is not finished.
 
 **Who plays.** *AIPlaysAll (on this computer)* (the default) looks at the phone and decides here; the Pi only gives the picture and the taps. *The Python bot on the Raspberry Pi* lets the bot on the Pi play, as before; it then follows the settings of its own web interface for the bag.
 
@@ -28,7 +28,7 @@ Press **Stop** to stop. A catch or a fight that is going on is left as it is.
 1. **The battles first** (only with *GO Battle League* on). The app chosen under *Pokémon GO app* is played first: the GO Battle League battles of that run, as many as *Battles*. When the BATTLE button is grey, today's battles are done.
 2. **Starting the app.** Pokémon GO is closed and started again. News cards, the safety notice and the Weekly Challenge screen are closed until the map is there.
 3. **On the first map of the app**, before anything else:
-   1. **GO Pass rewards**, when *GO Pass* is on and the quest button is gold (this can also come later).
+   1. **GO Pass rewards**, when *GO Pass* is on and the quest button is gold (this can also come later). A reward that is a Pokémon is met with START ENCOUNTER and caught.
    2. **The bag.** The main menu shows whether the bag is full. A full bag is cleaned up first, down to the numbers you set (it never throws everything away).
    3. **The gifts.** The friend list: gifts are opened and sent.
 4. **The map**, until the time is up:
@@ -36,6 +36,7 @@ Press **Stop** to stop. A catch or a fight that is going on is left as it is.
    - **A Pokémon** in view is caught.
    - **A PokéStop** in view is spun.
    - **Nothing** in view: the camera is turned to look around.
+   - **Eggs**, every 30 minutes: the egg with the fewest km goes into a free incubator. An incubator that costs PokéCoins is never used. An egg that hatches on the way is tapped through.
 5. **The next app.** When the time of the run (*Stop after*) is up, a catch that is going on is finished, the game is closed, and the next app starts at step 2. After the last app the run waits for the next *Daily start*.
 
 Without *Every Pokémon GO app*, only the app that is open is played (step 3 and 4), for as long as the program runs, and the gifts come round once an hour.
@@ -67,6 +68,7 @@ All options, as the program shows them, with their defaults:
 | Spin PokéStops | on |
 | Catch wild Pokémon | on |
 | GO Pass: claim the rewards when the quest button on the map turns gold | off |
+| Daily Adventure Incense: use the free one once a day in every Pokémon GO app, never an ordinary Incense (needs agent 0.5.6 on the Pi: it touches the incense with a real finger) | on |
 | **Throw:** Where the ball is aimed. Realistic: like a person does, no matter what the ring says. The others aim for that kind of throw. | Realistic |
 | Always throw a curveball | off |
 | Fast catch: after a clear hit press Back to skip the catch animation | off |

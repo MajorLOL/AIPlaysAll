@@ -21,7 +21,7 @@ tools/make_throw_golden.py; the readers of pictures (on_map, find_green_button, 
     heat          the temperatures that were read (the phone's battery, the Pi)
     power         what Android says of the power state of the phone
     unlock_game   the picture that is left when a dimmed game was woken (the same one, or another)
-    layout_adapt, layout_watch, layout_verify, quests_due, claim_quests, eggs_due, incubate_eggs, rocket_battle, do_map, do_pokestop, do_encounter
+    layout_adapt, layout_watch, layout_verify, quests_due, claim_quests, eggs_due, incubate_eggs, incense_due, use_daily_incense, rocket_battle, do_map, do_pokestop, do_encounter
                   the parts that are not in this part: what they said (or that they failed) and how long they took
   what it DOES (the C++ port has to do the same, in this order):
     tap, back, sleep, log, save (a picture that is kept), swipe_async (the swipe of a camera step that was armed), wakeup (KEYCODE_WAKEUP),
@@ -121,7 +121,7 @@ def record(spec):
     Clock.rec = rec
     world = CG.World(spec)
     saved_g = {n: getattr(G, n) for n in ("time", "log", "setting", "wanted", "count", "save_async", "ocr_text", "ocr_lines", "read_heat", "layout_adapt",
-                                          "layout_watch", "layout_verify", "quests_due", "claim_quests", "eggs_due", "incubate_eggs", "rocket_battle", "do_map", "do_pokestop",
+                                          "layout_watch", "layout_verify", "quests_due", "claim_quests", "eggs_due", "incubate_eggs", "incense_due", "use_daily_incense", "rocket_battle", "do_map", "do_pokestop",
                                           "do_encounter", "CATCH")}
     saved_s = {n: getattr(S, n) for n in ("time", "log", "tap", "back", "quick_screenshot", "screenshot", "wait_unsupported", "unlock", "unlock_game",
                                           "adb", "restart_game", "swipe_async")}
@@ -196,7 +196,7 @@ def record(spec):
                 one = items[min(self.n, len(items) - 1)] if items else default
                 self.n += 1
                 return one
-        scripts = {k: Script(k) for k in ("heats", "powers", "unlocks", "adapts", "watches", "verifies", "rockets", "due", "claims", "eggs_due", "eggs", "maps", "stops",
+        scripts = {k: Script(k) for k in ("heats", "powers", "unlocks", "adapts", "watches", "verifies", "rockets", "due", "claims", "eggs_due", "eggs", "incense_due", "incense", "maps", "stops",
                                           "encounters")}
 
         def took(one):
@@ -295,6 +295,22 @@ def record(spec):
                 raise RuntimeError(one["error"])
             return one["result"]
         G.incubate_eggs = incubate_eggs
+
+        def incense_due():
+            one = scripts["incense_due"].next({"result": False})
+            took(one)
+            rec.add("incense_due", bool(one["result"]))
+            return bool(one["result"])
+        G.incense_due = incense_due
+
+        def use_daily_incense():
+            one = scripts["incense"].next({"result": "activated"})
+            took(one)
+            rec.add("use_daily_incense", one.get("result"), one.get("error"))
+            if one.get("error"):
+                raise RuntimeError(one["error"])
+            return one["result"]
+        G.use_daily_incense = use_daily_incense
 
         def rocket_battle(stop=None):
             one = scripts["rockets"].next({"result": "won"})
@@ -647,6 +663,15 @@ def stories():
     add("eggs_error", [step()], [mp], eggs_due=[{"result": True}], eggs=[{"error": "no tab EGGS"}], maps=[{"wait": 1.5}])
     add("eggs_after_the_quests", [step()], [mp], due=[{"result": True}], claims=[{"result": "failed"}], eggs_due=[{"result": True}], eggs=[{"result": "incubated"}])
     add("eggs_not_asked_on_a_stop", [step()], [stop], eggs_due=[{"result": True}], stops=[{"wait": 1.0}])
+    add("incense_not_due", [step()], [mp], incense_due=[{"result": False}], maps=[{"wait": 1.0}])
+    add("incense_activated", [step()], [mp], incense_due=[{"result": True}], incense=[{"result": "activated", "seconds": 30.0}])
+    add("incense_absent", [step()], [mp], incense_due=[{"result": True}], incense=[{"result": "absent"}])
+    add("incense_no_finger", [step()], [mp], incense_due=[{"result": True}], incense=[{"result": "nofinger"}])
+    add("incense_failed", [step()], [mp], incense_due=[{"result": True}], incense=[{"result": "failed"}], maps=[{"wait": 1.5}])
+    add("incense_error", [step()], [mp], incense_due=[{"result": True}], incense=[{"error": "no bag"}], maps=[{"wait": 1.5}])
+    add("incense_after_the_eggs", [step()], [mp], eggs_due=[{"result": True}], eggs=[{"result": "failed"}], incense_due=[{"result": True}],
+        incense=[{"result": "activated"}])
+    add("incense_not_asked_on_a_stop", [step()], [stop], incense_due=[{"result": True}], stops=[{"wait": 1.0}])
 
     # ---- the map, the stop, the catch screen
     add("map_step", [step()], [mp], maps=[{"wait": 2.5, "seconds": 1.5}], shot_seconds=0.25, screen_seconds=0.125)
