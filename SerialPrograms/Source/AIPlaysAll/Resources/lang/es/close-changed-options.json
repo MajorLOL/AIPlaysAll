@@ -1,0 +1,7 @@
+{
+ "@what": "AIPlaysAll: pregunta al cerrar un programa con opciones cambiadas.",
+ "@quality": "machine translation",
+ "Close the program": "Cerrar el programa",
+ "You changed the options of %1 but did not start it. Close it anyway? The options are kept for the next time.": "Has cambiado las opciones de %1 pero no lo has iniciado. ¿Cerrarlo de todos modos? Las opciones se guardan para la próxima vez.",
+ "Close": "Cerrar"
+}

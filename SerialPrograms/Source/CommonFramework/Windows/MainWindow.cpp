@@ -767,6 +767,10 @@ void MainWindow::load_panel(
             game_name = AIPlaysAll::short_game_name(name);
         }
         m_app->host(m_current_panel_widget, game, game_name, title);
+        //  AIPlaysAll: what the options are now, for the question on the way back.
+        m_opened_options = &current == &GlobalSettings_Descriptor::instance() || m_current_panel->config_options() == nullptr
+            ? std::string() : m_current_panel->config_options()->to_json().dump();
+        m_ran_since_open = false;
         update_resume();
         update_controllers();
         return;
@@ -785,6 +789,7 @@ void MainWindow::load_panel(
 }
 void MainWindow::on_busy(){
     m_busy = true;
+    m_ran_since_open = true;
     m_busy_since = QDateTime::currentMSecsSinceEpoch();
     m_busy_name = m_current_panel != nullptr
         ? QString::fromStdString(m_current_panel->descriptor().display_name())
@@ -1078,6 +1083,27 @@ void MainWindow::make_app_view(bool test){
     };
     actions.close_program = [this]{
         if (m_busy || m_panel_transition){
+            return false;
+        }
+        //  AIPlaysAll: options changed but the program never started with them
+        //  (Dennis asked for this, 6 December 2026): ask first. They are kept
+        //  either way. Not in a run of the tests, which close programs freely.
+        if (!m_close_confirmed && !m_ran_since_open && !m_opened_options.empty()
+            && m_current_panel != nullptr && !AIPlaysAll::is_test_run()
+            && m_current_panel->config_options() != nullptr
+            && m_current_panel->config_options()->to_json().dump() != m_opened_options
+        ){
+            const QString name = QString::fromStdString(m_current_panel->descriptor().display_name());
+            AIPlaysAll::confirm_in_panel(
+                this, AIPlaysAll::tr_ui("Close the program"),
+                AIPlaysAll::tr_ui("You changed the options of %1 but did not start it. Close it anyway? The options are kept for the next time.").arg(name),
+                AIPlaysAll::tr_ui("Close"),
+                [this]{
+                    m_close_confirmed = true;
+                    (void)m_app->click("host-back");
+                    m_close_confirmed = false;
+                }
+            );
             return false;
         }
         m_panel_transition = true;

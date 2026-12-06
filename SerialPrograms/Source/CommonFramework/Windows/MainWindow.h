@@ -194,6 +194,11 @@ private:
     //  and its name, for the state in the header and the window's title.
     qint64 m_busy_since = 0;
     QString m_busy_name;
+    //  AIPlaysAll: the options of the program as it was opened, and whether it
+    //  ran since: the way back asks first when they changed and it never ran.
+    std::string m_opened_options;
+    bool m_ran_since_open = false;
+    bool m_close_confirmed = false;
     QString m_base_title;
 };
 

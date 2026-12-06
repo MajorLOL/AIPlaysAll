@@ -1,0 +1,7 @@
+{
+ "@what": "AIPlaysAll: Frage beim Schließen eines Programms mit geänderten Optionen.",
+ "@quality": "machine translation",
+ "Close the program": "Programm schließen",
+ "You changed the options of %1 but did not start it. Close it anyway? The options are kept for the next time.": "Du hast die Optionen von %1 geändert, es aber nicht gestartet. Trotzdem schließen? Die Optionen bleiben für das nächste Mal erhalten.",
+ "Close": "Schließen"
+}
