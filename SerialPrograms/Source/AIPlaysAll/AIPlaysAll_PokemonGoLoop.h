@@ -195,6 +195,13 @@ public:
     //  A picture to keep for looking at afterwards.
     virtual void save_picture(const QString& name, const cv::Mat& img) = 0;
 
+    //  gamebot.next_battle_picture(): the number of the next picture of a kind (1 .. cycle, then 1 again), on through the battles of a run.
+    int next_battle_picture(const QString& kind, int cycle){
+        int& n = m_battle_pictures[kind];
+        n = n % cycle + 1;
+        return n;
+    }
+
     //  Called every picture; stop() true ends the loop.
     virtual void beat(){}
     virtual bool stop(){ return false; }
@@ -204,6 +211,9 @@ public:
     virtual std::function<void(const char*)> looker_trace(){ return std::function<void(const char*)>(); }
     //  No screen check and no screenshot test while the fight is on (the seconds it can take at most).
     virtual void busy(double seconds){ (void)seconds; }
+
+private:
+    std::map<QString, int> m_battle_pictures;
 };
 
 

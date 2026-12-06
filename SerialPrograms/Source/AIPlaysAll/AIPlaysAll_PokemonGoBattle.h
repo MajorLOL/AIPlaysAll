@@ -152,6 +152,7 @@ std::vector<Mon> build_team(const std::vector<TeamEntry>& entries);
 //  The team that really fights: the party screen showed `seen` (name, CP), the game's recommended party (build 0.3.0.20).  A Pokémon of
 //  `team` with the same species and CP (one off at most) is taken as it is; any other one is made from its name and CP (the level that
 //  gives that CP with the usual IVs, PvPoke's moves).  Nothing when a name is not known or nothing was seen (battle_engine.team_from_party).
+constexpr double PARTY_CUTOFF = 0.7;     //  battle_engine.PARTY_CUTOFF: how close a name of the party screen has to be
 std::optional<std::vector<Mon>> team_from_party(const std::vector<std::pair<QString, int>>& seen, const std::vector<Mon>& team);
 
 //  The team to fight with, as battle_engine.load_team() has it: battle_team.json (team_file(): in the home folder, or the

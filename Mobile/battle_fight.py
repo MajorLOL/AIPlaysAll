@@ -560,8 +560,8 @@ class Fight:
 
     def _calibrate(self):
         """Without labels: when only one button is lit it is the cheaper move."""
-        if self.labels_ok or sum(self.lit) != 1 or len(self.me.charged) != 2:
-            return
+        if self.labels_ok or self.one or sum(self.lit) != 1 or len(self.me.charged) != 2:
+            return                             # (one button in the middle: its name tells, not which side is lit)
         a, b = self.me.charged
         if a.energy == b.energy:
             return
@@ -584,6 +584,9 @@ class Fight:
         """(button, Move, why) of the charged attack to throw now, None to go on with the fast attack."""
         if not any(self.lit):
             return None
+        if self.one and self.need_labels:      # one button in the middle and its name not read yet: PvPoke's guess
+            return None                        # may be another move (Night Slash thrown, Dig it was: its little
+                                               # game was swiped for the wrong type, build 0.3.0.25)
         lit = [(i, self.move_of(i)) for i in (0, 1) if self.lit[i] and self.move_of(i)]
         if not lit:
             return None

@@ -298,6 +298,7 @@ def build():
              [["NOCTOWL", preset[0].cp], ["LAPRAS", preset[1].cp], ["LANTURN", preset[2].cp]],
              [["Noctowl", preset[0].cp + 1], ["Lanturn", 1200]],
              [["XQZWV", 1476], ["SCIZOR", 1468]],
+             [["ABSOL", 1499], ["GOREHVSS", 1476], ["SNORLAX", 1461]],
              [["Lanturn", preset[2].cp], ["Lanturn", preset[2].cp]],
              []]
     for _ in range(12):

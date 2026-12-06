@@ -123,7 +123,7 @@ POINTS = [
         "pictures": ["g_battle_map", "g_battle_menu", "g_battle_home", "g_battle_home_top", "g_battle_welcome",
                      "g_battle_leagues", "g_battle_claim", "g_battle_claim_N", "g_battle_collect_N",
                      "g_battle_popup_N", "g_battle_sN", "g_battle_party", "g_battle_wait", "g_battle_bars",
-                     "g_battle_fight_N", "g_battle_minigame", "g_battle_giveup", "g_battle_result", "g_battle_reward_catch"],
+                     "g_battle_fight_N", "g_battle_question_N", "g_battle_minigame", "g_battle_giveup", "g_battle_result", "g_battle_reward_catch"],
         "funcs": ["auto_battle", "battle_run", "battle_open_menu", "fight_battle"],
         "stop": "Start again: battles that were fought count for today (the BATTLE button turns grey after the "
                 "last set). To play on without battles, switch *GO Battle League* off.",

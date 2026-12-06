@@ -373,6 +373,9 @@ def load_team(path=None):
     return build_team(entries)
 
 
+PARTY_CUTOFF = 0.7     # a name of the party screen may be read with two letters wrong ('GOREHVSS': Gorebyss, build 0.3.0.25)
+
+
 def team_from_party(seen, team):
     """The team that really fights: the party screen showed `seen` [(name, cp), ...] (the game chooses its
     recommended party, build 0.3.0.20: Gorebyss, Scizor, Togetic while the bot had its preset in mind).  A
@@ -382,7 +385,7 @@ def team_from_party(seen, team):
     out = []
     taken = set()
     for pos, (name, cp) in enumerate(seen):
-        sid = find_species(name)
+        sid = find_species(name) or find_species(name, cutoff=PARTY_CUTOFF)
         if not sid:
             return None
         same = next((i for i, m in enumerate(team) if m.species == sid and abs(m.cp - cp) <= 1 and i not in taken), None)
