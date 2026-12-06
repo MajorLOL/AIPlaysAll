@@ -165,6 +165,12 @@ bool PhoneBot::quests_due(const cv::Mat& img){
 QString PhoneBot::claim_quests(){
     return Quests::claim_quests(*this, m_quests);
 }
+bool PhoneBot::eggs_due(){
+    return Quests::eggs_due(*this, m_eggs);
+}
+QString PhoneBot::incubate_eggs(){
+    return Quests::incubate_eggs(*this, m_eggs);
+}
 QString PhoneBot::screen_state(const cv::Mat& small){
     return Loop::fight_state(*this, small);
 }

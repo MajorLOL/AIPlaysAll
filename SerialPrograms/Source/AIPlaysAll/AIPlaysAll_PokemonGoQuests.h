@@ -27,6 +27,7 @@
 #ifndef PokemonAutomation_AIPlaysAll_PokemonGoQuests_H
 #define PokemonAutomation_AIPlaysAll_PokemonGoQuests_H
 
+#include <vector>
 #include <opencv2/core.hpp>
 #include <QString>
 #include <QStringList>
@@ -75,6 +76,43 @@ bool quests_due(Map::Host& host, const State& state, const cv::Mat& img);
 //  The quest button is gold: claim what the GO Pass has.  Returns 'claimed', 'nothing', 'catch' or 'failed'.  (Throws what the host throws: a phone that
 //  does not answer, the person who stops the bot.)
 QString claim_quests(Map::Host& host, State& state);
+
+
+//  ---- the eggs (6 December, Dennis): the egg with the fewest km that has no incubator goes into one that costs nothing (only one with 'N USE'
+//  under it, or the infinite one; never one with a price in PokéCoins, and a screen that sells something is never touched).  map -> main menu ->
+//  POKÉMON -> tab EGGS -> the egg -> its page ('Use an Incubator to hatch this Egg.') -> an incubator of the row INCUBATORS -> (INCUBATE) -> the map.
+//  The eggs of Bonus Storage cannot be incubated and are left alone.
+
+inline constexpr double EGG_EVERY = 30 * 60;            //  s: the eggs are looked at at most this often
+inline constexpr double EGG_NONE = 2 * 60 * 60;         //  s: after a look that found no free incubator, the next one waits this long
+inline constexpr int EGG_TRIES = 4;                     //  eggs tapped at most in one look
+inline constexpr double EGG_TAP_UP = 0.10;              //  an egg is tapped this far (a fraction of the WIDTH) above its km label
+inline constexpr double EGG_TILE_UP = 0.10;             //  an incubator is tapped this far above its label
+
+//  gamebot.egg_state: when the eggs were looked at last (the wall clock).
+struct EggState{
+    double t = 0.0;
+};
+
+//  The km labels of the eggs of the tab EGGS above Bonus Storage.
+struct EggLabel{
+    QString walked;                                     //  '0', '9,5'
+    int km = 0;
+    int x = 0;
+    int y = 0;
+};
+std::vector<EggLabel> egg_labels(const Nav::Lines& lines, int h);
+//  The incubators of the page of an egg that may be used: the infinite one first, then those with 'N USE', left to right.
+struct Incubator{
+    QString name;
+    int x = 0;
+    int y = 0;
+};
+std::vector<Incubator> egg_incubators(const Nav::Lines& lines);
+
+bool eggs_due(Map::Host& host, const EggState& state);
+//  Returns 'incubated', 'nothing' (no egg without an incubator, or no free incubator that costs nothing) or 'failed'.
+QString incubate_eggs(Map::Host& host, EggState& state);
 
 
 //  Plays the stories of tests/fixtures/quests_golden.json.qz (what the Python code did) on the port and says in `report` what went another way.

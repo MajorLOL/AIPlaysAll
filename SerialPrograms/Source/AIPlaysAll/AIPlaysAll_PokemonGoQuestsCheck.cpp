@@ -63,7 +63,7 @@ public:
 
 
 //  One call of a story; returns what it returned, as the stories hold it.
-QJsonValue run_call(Replay& host, State& state, const QJsonObject& call){
+QJsonValue run_call(Replay& host, State& state, EggState& eggs, const QJsonObject& call){
     const QString fn = call.value("fn").toString();
     if (fn == "quest_gold"){
         return quest_gold(host.picture(call.value("img").toInt()));
@@ -73,6 +73,12 @@ QJsonValue run_call(Replay& host, State& state, const QJsonObject& call){
     }
     if (fn == "claim_quests"){
         return claim_quests(host, state);
+    }
+    if (fn == "eggs_due"){
+        return eggs_due(host, eggs);
+    }
+    if (fn == "incubate_eggs"){
+        return incubate_eggs(host, eggs);
     }
     host.fail("the story has a call that the check does not know: " + fn);
 }
@@ -89,11 +95,16 @@ QString play(const QJsonObject& test_case, double start, std::vector<Story::Scen
             if (has_state){
                 state.t = call.value("st").toObject().value("t").toDouble();
             }
+            const bool has_eggs = call.contains("es");
+            EggState eggs;
+            if (has_eggs){
+                eggs.t = call.value("es").toObject().value("t").toDouble();
+            }
             QJsonValue result;
             QString what;
             bool threw = false;
             try{
-                result = run_call(host, state, call);
+                result = run_call(host, state, eggs, call);
             }catch (const Abort&){
                 throw;
             }catch (const std::exception& e){
@@ -105,7 +116,11 @@ QString play(const QJsonObject& test_case, double start, std::vector<Story::Scen
             }else{
                 host.result(result);
             }
-            host.state(QJsonObject{{"st", has_state ? QJsonValue(QJsonObject{{"t", state.t}}) : QJsonValue(QJsonValue::Null)}});
+            QJsonObject after{{"st", has_state ? QJsonValue(QJsonObject{{"t", state.t}}) : QJsonValue(QJsonValue::Null)}};
+            if (has_eggs){
+                after.insert("es", QJsonObject{{"t", eggs.t}});
+            }
+            host.state(after);
         }
         host.finish_story();
     }catch (const Abort&){

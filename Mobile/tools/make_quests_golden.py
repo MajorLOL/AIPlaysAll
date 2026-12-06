@@ -135,6 +135,11 @@ class Sim:
                 lines.append(line(p.get("claim_text", "CLAIM ALL"), 884, 1700))
             lines += [line(t, 884, 800 + 60 * k) for k, t in enumerate(p.get("rewards_extra", []))]
             return frame([PLAIN, marker(n)], lines=lines, texts={})
+        if s == "popup":                    # 'A Pokémon has appeared!' (a Pokémon of the GO Pass, 6 December)
+            return frame([PLAIN, marker(n)], lines=[line("A POKEMON HAS APPEARED!", 500, 700), line("YOU HAVE 5 POKEMON LEFT TO CATCH.", 400, 1200),
+                                                    line(p.get("start_text", "START ENCOUNTER"), 700, 1600), line("LATER", 884, 1800)], texts={})
+        if s == "encounter":
+            return frame([PLAIN, marker(n)], lines=[], texts={})
         return frame([PLAIN, marker(n)], lines=[line("THANK YOU", 884, 900)], texts={})          # (after CLAIM ALL, the quest screens)
 
     def klass(self):
@@ -148,6 +153,11 @@ class Sim:
             return abs(x - px) < rx and abs(y - py) < ry
         if s == "map":
             if near(*BUTTON, rx=80, ry=80) and p.get("opens", True):
+                self.screen = p.get("opens_on", "quest")
+        elif s == "popup":
+            if near(700, 1600, 300, 60) and not p.get("start_dead"):
+                self.screen = "encounter"
+            elif near(884, 1800, 300, 60):
                 self.screen = "quest"
         elif s == "quest":
             if near(884, 330) and p.get("tab", True) and not p.get("tab_dead"):
@@ -180,6 +190,130 @@ class Sim:
             self.scroll += 1
 
 
+class EggSim:
+    """A phone with Pokémon GO for the eggs: the map, the main menu, the list of the Pokémon, the tab EGGS, the page of an egg with its row of
+    INCUBATORS.  p: eggs (the labels of the eggs above Bonus Storage, three a row: [walked, km]), bonus (the km of the eggs of Bonus Storage),
+    inside (the numbers of the eggs that are in an incubator already: their page has no 'Use an Incubator'), tiles (the labels of the row of
+    incubators, left to right), works (the labels whose incubator takes the egg), incubate (a tap on an incubator only chooses it: INCUBATE takes
+    it), menu (the main menu has POKÉMON), tab (the list has the tab EGGS), home (after the egg went in: the tab EGGS again, or the page)."""
+
+    XS = (300, 884, 1468)
+
+    def __init__(self, spec, world):
+        self.p = spec["eggs"]
+        self.world = world
+        self.screen = "map"
+        self.egg = None
+        self.chosen = None
+        self.inside = set(self.p.get("inside", []))
+        self.keys = {}
+
+    def spot(self, k):
+        return self.XS[k % 3], 700 + 400 * (k // 3)
+
+    def frame(self):
+        key = (self.screen, self.egg, self.chosen, tuple(sorted(self.inside)))
+        if key not in self.keys:
+            self.keys[key] = len(self.world.frames)
+            self.world.frames.append(self.build(len(self.keys)))
+        return self.keys[key]
+
+    def build(self, n):
+        p, s = self.p, self.screen
+        if s == "map":
+            return frame(CG.map_screen()["pic"] + [marker(n)], lines=[], is_map=True)
+        if s == "menu":
+            lines = [line("SETTINGS", 300, 520), line("POKEDEX", 1300, 700), line("ITEMS", 1300, 1500)]
+            if p.get("menu", True):
+                lines.append(line("POKEMON", 400, 1500))
+            return frame([PLAIN, marker(n)], lines=lines, texts={})
+        if s == "list":
+            lines = [line("TAGS POKEMON" + (" EGGS" if p.get("tab", True) else ""), 300, 150), line("CP590 CP432", 300, 500)]
+            return frame([PLAIN, marker(n)], lines=lines, texts={})
+        if s == "eggs":
+            lines = [line("TAGS POKEMON EGGS", 300, 150)]
+            eggs = p.get("eggs", [])
+            for row in range(0, len(eggs), 3):
+                words = []
+                for k in range(row, min(row + 3, len(eggs))):
+                    walked, km = eggs[k]
+                    x, y = self.spot(k)
+                    words += [[walked, x - 100, y], ["/", x - 40, y], [str(km), x + 20, y], ["km", x + 100, y]]
+                lines.append([" ".join(w[0] for w in words), words[0][1], words[0][2], words])
+            if p.get("bonus"):
+                lines.append(line("BONUS STORAGE", 700, 1750))
+                words = []
+                for k, km in enumerate(p["bonus"]):
+                    words += [["0/%dkm" % km, self.XS[k], 1900]]
+                lines.append([" ".join(w[0] for w in words), words[0][1], 1900, words])
+            return frame([PLAIN, marker(n)], lines=lines, texts={})
+        if s == "page":
+            walked, km = p["eggs"][self.egg]
+            lines = [line("%s/%dKM" % (walked, km), 800, 900)]
+            if self.egg not in self.inside:
+                lines.append(line("USE AN INCUBATOR TO HATCH THIS EGG.", 300, 1050))
+                lines.append(line("INCUBATE", 800, 1250))
+            else:
+                lines.append(line("WALK TO HATCH", 600, 1050))
+            lines.append(line("INCUBATORS", 750, 1500))
+            tiles = p.get("tiles", ["1 USE", "2 USE", "200"])
+            words = []
+            for k, t in enumerate(tiles):
+                for i, w in enumerate(t.split()):
+                    words.append([w, 200 + 400 * k + 60 * i, 1850])
+            if words:
+                lines.append([" ".join(w[0] for w in words), words[0][1], 1850, words])
+            return frame([PLAIN, marker(n)], lines=lines, texts={})
+        if s == "shop":
+            return frame([PLAIN, marker(n)], lines=[line("SHOP", 884, 200), line("BUY 200 POKECOINS", 600, 1500)], texts={})
+        return frame([PLAIN, marker(n)], lines=[], texts={})
+
+    def tap(self, x, y):
+        p, s = self.p, self.screen
+
+        def near(px, py, rx=120, ry=100):
+            return abs(x - px) < rx and abs(y - py) < ry
+        if s == "map" and near(884, 1985):
+            self.screen = "menu"
+        elif s == "menu" and near(400, 1500) and p.get("menu", True):
+            self.screen = "list"
+        elif s in ("list", "eggs") and near(540, 150) and p.get("tab", True):
+            self.screen = "eggs"
+        elif s == "eggs":
+            for k in range(len(p.get("eggs", []))):
+                ex, ey = self.spot(k)
+                if near(ex, ey - 170, 150, 130):
+                    self.screen, self.egg, self.chosen = "page", k, None
+        elif s == "page":
+            tiles = p.get("tiles", ["1 USE", "2 USE", "200"])
+            for k, t in enumerate(tiles):
+                if near(200 + 400 * k, 1850 - 177, 150, 130):
+                    self.chosen = t
+                    if t in p.get("shop", []):
+                        self.screen = "shop"
+                    elif not p.get("incubate") and t in p.get("works", ["1 USE"]) and self.egg not in self.inside:
+                        self.take()
+            if near(800, 1250, 200, 60) and self.chosen in p.get("works", ["1 USE"]) and self.egg not in self.inside:
+                self.take()
+
+    def take(self):
+        self.inside.add(self.egg)
+        if self.p.get("home", "eggs") == "eggs":
+            self.screen, self.chosen = "eggs", None
+
+    def back(self):
+        if self.screen in ("page", "shop"):
+            self.screen, self.chosen = "eggs" if self.screen == "page" else "page", None
+        else:
+            self.screen = "map"
+
+    def swipe(self, *_):
+        pass
+
+    def klass(self):
+        return ["mapScreen", 0.9]
+
+
 # ---------------------------------------------------------------------- the fake phone
 
 def record(spec):
@@ -188,10 +322,11 @@ def record(spec):
     rec = Rec()
     Clock.rec = rec
     world = World(spec)
-    sim = Sim(spec, world) if spec.get("sim") is not None else None
+    sim = Sim(spec, world) if spec.get("sim") is not None else EggSim(spec, world) if spec.get("eggs") is not None else None
     saved_g = {n: getattr(G, n) for n in ("time", "log", "setting", "save_async", "ocr_lines", "screen_class") if hasattr(G, n)}
-    saved_s = {n: getattr(S, n) for n in ("time", "log", "tap", "swipe", "screenshot", "on_map")}
+    saved_s = {n: getattr(S, n) for n in ("time", "log", "tap", "swipe", "back", "screenshot", "on_map")}
     saved_state = dict(G.quest_state)
+    saved_eggs = dict(G.egg_state)
     try:
         G.time = S.time = Clock
         G.log = S.log = lambda text: rec.add("log", text)
@@ -212,6 +347,12 @@ def record(spec):
             if sim:
                 sim.swipe(x1, y1, x2, y2)
         S.swipe = swipe
+
+        def back():
+            rec.add("back")
+            if sim and hasattr(sim, "back"):
+                sim.back()
+        S.back = back
 
         shots = list(spec.get("shots", [0]))
 
@@ -244,6 +385,8 @@ def record(spec):
             rec.add("call", call["fn"], call.get("img"), None)
             if "st" in call:
                 G.quest_state["t"] = call["st"]["t"]
+            if "es" in call:
+                G.egg_state["t"] = call["es"]["t"]
             try:
                 fn = call["fn"]
                 img = world.picture(call["img"]) if "img" in call else None
@@ -253,12 +396,19 @@ def record(spec):
                     result = bool(G.quests_due(img))
                 elif fn == "claim_quests":
                     result = G.claim_quests()
+                elif fn == "eggs_due":
+                    result = bool(G.eggs_due())
+                elif fn == "incubate_eggs":
+                    result = G.incubate_eggs()
                 else:
                     raise ValueError(call)
                 rec.add("result", jsonable(result))
             except Exception as e:  # noqa: BLE001
                 rec.add("raised", str(e))
-            rec.add("state", {"st": {"t": G.quest_state["t"]} if "st" in call else None})
+            state = {"st": {"t": G.quest_state["t"]} if "st" in call else None}
+            if "es" in call:
+                state["es"] = {"t": G.egg_state["t"]}
+            rec.add("state", state)
         return rec.events
     finally:
         for n, v in saved_g.items():
@@ -267,6 +417,8 @@ def record(spec):
             setattr(S, n, v)
         G.quest_state.clear()
         G.quest_state.update(saved_state)
+        G.egg_state.clear()
+        G.egg_state.update(saved_eggs)
 
 
 # ---------------------------------------------------------------------- the stories
@@ -396,6 +548,37 @@ def stories():
     sim("claim_no_claim_all_the_screen_has_much_text",
         {"pages": [{"view_after": 1, "daily_after": None, "claim": False}],
          "rewards_extra": ["COMPLETED STAMPS TIERS", "PREMIUM UPGRADE BONUS REWARDS", "SEASONAL TROPHIES AND EXTRAS", "FREE TRACK ITEMS"]})
+
+    # ---- a Pokémon of the GO Pass: 'A Pokémon has appeared!' with START ENCOUNTER and LATER (6 December)
+    sim("claim_a_pokemon_has_appeared_after_claim_all", {"after_screen": "popup", "after": ["encounterScreen", 0.9]})
+    sim("claim_a_pokemon_has_appeared_when_the_quests_open", {"opens_on": "popup"})
+    sim("claim_a_pokemon_has_appeared_start_in_small_letters", {"after_screen": "popup", "start_text": "Start Encounter"})
+    sim("claim_a_pokemon_has_appeared_start_not_read", {"after_screen": "popup", "start_text": "START"})
+
+    # ---- the eggs (6 December): the egg with the fewest km into an incubator that costs nothing
+    def eggs(name, p, **spec):
+        add(name, [call("incubate_eggs", es={"t": 0.0})], [], eggs=p, **spec)
+    row = [["9,5", 10], ["0", 2], ["0", 2], ["0", 2], ["0", 5], ["0", 5], ["0", 5], ["0", 10], ["0", 12]]
+    eggs("eggs_the_fewest_km_into_1_use", {"eggs": row, "bonus": [12, 12, 12]})
+    eggs("eggs_the_first_is_inside_already", {"eggs": row, "inside": [1]})
+    eggs("eggs_the_first_two_are_inside_already", {"eggs": row, "inside": [1, 2]})
+    eggs("eggs_all_tried_are_inside", {"eggs": row, "inside": [1, 2, 3, 4, 5]})
+    eggs("eggs_only_the_one_in_progress", {"eggs": [["9,5", 10]]})
+    eggs("eggs_none", {"eggs": []})
+    eggs("eggs_only_bonus_storage", {"eggs": [], "bonus": [12, 12]})
+    eggs("eggs_the_second_incubator_takes_it", {"eggs": row, "works": ["2 USE"]})
+    eggs("eggs_none_takes_it", {"eggs": row, "works": []})
+    eggs("eggs_only_coins", {"eggs": row, "tiles": ["X0 200"]})
+    eggs("eggs_no_incubators_row", {"eggs": row, "tiles": []})
+    eggs("eggs_the_infinite_one_first", {"eggs": row, "tiles": ["1 USE", "200", "CO"], "works": ["CO"]})
+    eggs("eggs_incubate_button", {"eggs": row, "incubate": True})
+    eggs("eggs_the_page_stays", {"eggs": row, "home": "page"})
+    eggs("eggs_no_pokemon_in_the_menu", {"eggs": row, "menu": False})
+    eggs("eggs_no_tab_eggs", {"eggs": row, "tab": False})
+    eggs("eggs_an_incubator_opens_the_shop", {"eggs": row, "shop": ["1 USE"]})
+    eggs("eggs_3_uses", {"eggs": [["0", 7], ["0", 5]], "tiles": ["3 USES"], "works": ["3 USES"]})
+    for name, t, settings in (("never", 0.0, {}), ("1799_s_ago", 1000.0 - 1799, {}), ("1800_s_ago", 1000.0 - 1800, {}), ("switched_off", 0.0, {"eggs": False})):
+        add("eggs_due_" + name, [call("eggs_due", es={"t": t}, settings=settings)], [])
 
     add("claim_twice_in_a_row", [call("claim_quests", st={"t": 0.0}), call("claim_quests", st={"t": 5.0})], [], sim={"pages": [{"view_after": None, "daily_after": None, "claim": True}]})
     return out

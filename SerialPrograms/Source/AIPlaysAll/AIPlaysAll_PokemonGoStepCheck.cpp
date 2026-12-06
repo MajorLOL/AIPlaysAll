@@ -138,6 +138,11 @@ public:
         return event.at(3).toBool();
     }
     QString claim_quests() override{ return answer("claim_quests", "the quests are claimed"); }
+    bool eggs_due() override{
+        const QJsonArray event = input("eggs_due", "a look at whether it is time for the eggs");
+        return event.at(2).toBool();
+    }
+    QString incubate_eggs() override{ return answer("incubate_eggs", "an egg is put in an incubator"); }
     QString rocket_battle() override{ return answer("rocket_battle", "the Team GO Rocket battle"); }
     double do_map(const cv::Mat& img) override{ return part("do_map", img); }
     double do_pokestop(const cv::Mat& img) override{ return part("do_pokestop", img); }
