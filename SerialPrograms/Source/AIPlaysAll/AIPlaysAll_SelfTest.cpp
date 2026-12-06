@@ -25,6 +25,7 @@
 #include <QColor>
 #include <QComboBox>
 #include <QDialog>
+#include <QMessageBox>
 #include <QDir>
 #include <QEventLoop>
 #include <QFile>
@@ -7928,7 +7929,40 @@ int check_app_interface(const QString& out, Logger& logger){
 
     //  Start: the program runs on the page with the programs.
     logger.log("App interface test: the program.");
-    check(view->click("start"), "Start can be pressed");
+    //  The program that is started stops with an error here (no controller),
+    //  which Pokemon Automation's code shows in a message box: a box that
+    //  waits for a person, from whatever drew the screen next. It is closed as
+    //  a person would, for as long as the program is open.
+    int boxes = 0;
+    QTimer box_closer;
+    box_closer.setInterval(150);
+    QObject::connect(&box_closer, &QTimer::timeout, [&boxes]{
+        QWidget* modal = QApplication::activeModalWidget();
+        for (QWidget* top : QApplication::topLevelWidgets()){
+            if (modal == nullptr && top->isVisible() && qobject_cast<QMessageBox*>(top) != nullptr){
+                modal = top;
+            }
+        }
+        if (modal == nullptr){
+            return;
+        }
+        boxes++;
+        if (QDialog* dialog = qobject_cast<QDialog*>(modal)){
+            dialog->reject();
+        }else{
+            modal->close();
+        }
+    });
+    box_closer.start();
+    //  (Settings, such as the game's "Game Settings" at the top of its list,
+    //  have no Start: the first entry that can be started.)
+    bool pressed = view->click("start");
+    for (int c = 0; c < 40 && !pressed && view->has_button("prog:" + QString::number(c)); c++){
+        view->click("prog:" + QString::number(c));
+        view->wait(0.2);
+        pressed = view->click("start");
+    }
+    check(pressed, "Start can be pressed");
     view->wait(1.8);
     check(view->page() == "programs" && view->hosting(), "Start opens the program on the page with the programs, the screen stays");
     check(has_content(save("program-runs-here", true)), "the page is drawn while the program is open");
@@ -7939,13 +7973,34 @@ int check_app_interface(const QString& out, Logger& logger){
     //  of programs opens it. The program that was started may still be
     //  getting ready (no controller here), or have run and stopped: until the
     //  window opens another.
+    //  The program that was started (the first that can be: settings have no
+    //  Start) stops by itself without a controller here: the page closes it
+    //  and takes the card back. Its own page is opened after that, not in the
+    //  middle of it. The window's events are let through for it (view->wait()
+    //  only moves the screen's time on).
+    for (int c = 0; c < 30 && view->hosting(); c++){
+        let_run(300);
+        view->wait(0.5);
+    }
+    box_closer.stop();
+    logger.log("App interface test: the program that was started is closed again (" + std::to_string(boxes) + " message boxes closed).");
+    if (view->hosting()){
+        logger.log("App interface test: the program that was started is still open after 15 s (page " + view->page().toStdString() + ").", COLOR_RED);
+    }
     const std::string HOST_GAME = Pokemon::STRING_POKEMON + " FireRed and LeafGreen";
+    int refused = 0;
     for (int c = 0; c < 40 && view->page() != "host"; c++){
         if (window.open_program(HOST_GAME, "AutoStory")){
             view->wait(1.8);
         }else{
+            refused++;
             view->wait(0.5);
         }
+    }
+    if (view->page() != "host" || !view->hosting()){
+        //  What was in the way, for the log of the test.
+        logger.log("App interface test: its own page did not open: page " + view->page().toStdString() +
+            ", hosting " + (view->hosting() ? "yes" : "no") + ", the window refused " + std::to_string(refused) + " times.", COLOR_RED);
     }
     check(view->page() == "host" && view->hosting(), "a program on its own page is in the window, it does not leave");
     check(view->has_button("host-back") && view->has_button("host-sleep"), "the way back and the sleep switch are there");
