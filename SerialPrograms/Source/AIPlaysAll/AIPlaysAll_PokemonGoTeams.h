@@ -84,6 +84,8 @@ public:
     virtual QString game() = 0;
     //  time.strftime("%Y-%m-%d %H:%M").
     virtual QString now_text() = 0;
+    //  write_battle_team(): the team of the league that is fought in (of the app that fights) becomes battle_team.json.  `teams`: the teams file.
+    virtual bool write_battle_team(const QJsonObject& teams) = 0;
 };
 
 typedef std::function<bool()> Stop;
@@ -121,6 +123,22 @@ int scan_collection(Host& host, std::optional<int> limit = {}, const QString& se
 int check_team(Host& host, const Stop& stop = Stop());
 //  The tag of its league on each team member and reserve.  Returns how many got it.
 int tag_team_members(Host& host, const QJsonObject& teams);
+
+
+//  The titles of the teams of a teams file in the order of its leagues (the object of Qt sorts its keys).
+QStringList team_titles(const QJsonObject& teams);
+//  collection.battle_team_entries() on a teams file: the team of the league that is fought in (lead, switch, closer), empty when there is no
+//  team of three for it.
+QJsonArray battle_team_from_file(const QJsonObject& teams, const QString& league);
+
+//  TEAMS_EVERY: the weekly round is due this long after the last one.
+inline constexpr double TEAMS_EVERY = 6.5 * 24 * 3600;
+//  teams_due(): the weekly round is due for a collection whose last round ("refreshed", local time) is this long ago.
+bool teams_due(const QJsonObject& collection, double now);
+//  teams_refresh(): the weekly round of a game: the leagues; when they changed (or never), a tag for each; the Pokémon of the last week (or all,
+//  the first time); shadow, lucky and purified; the teams; their moves and candy; their tags (when the leagues changed); the battle team.
+//  false: the leagues were not read.
+bool teams_refresh(Host& host, const Stop& stop = Stop());
 
 
 //  Plays the stories of tests/fixtures/teams_golden.json.qz (what the Python code did) on the port and says in `report` what went another way.

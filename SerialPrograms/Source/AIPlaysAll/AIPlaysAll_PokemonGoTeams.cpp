@@ -13,7 +13,9 @@
 #include <set>
 #include <stdexcept>
 #include <opencv2/imgproc.hpp>
+#include <QDateTime>
 #include <QRegularExpression>
+#include <QSet>
 #include "AIPlaysAll_PokemonGoBattle.h"
 #include "AIPlaysAll_PokemonGoCatch.h"
 #include "AIPlaysAll_PokemonGoFlow.h"
@@ -1183,19 +1185,7 @@ QString py_value(const QJsonValue& v){
 std::vector<std::pair<QString, QJsonObject>> members_of(const QJsonObject& teams){
     std::vector<std::pair<QString, QJsonObject>> out;
     const QJsonObject all = teams.value("teams").toObject();
-    //  (the teams file keeps the leagues in their order: its "leagues" list says it, the object of Qt sorts its keys)
-    QStringList titles;
-    for (const QJsonValue& v : teams.value("leagues").toArray()){
-        const QString t = v.toObject().value("title").toString();
-        if (all.contains(t) && !titles.contains(t)){
-            titles.append(t);
-        }
-    }
-    for (auto it = all.begin(); it != all.end(); ++it){
-        if (!titles.contains(it.key())){
-            titles.append(it.key());
-        }
-    }
+    const QStringList titles = team_titles(teams);
     for (const QString& title : titles){
         const QJsonObject tm = all.value(title).toObject();
         for (const char* part : {"team", "reserves"}){
@@ -1376,6 +1366,128 @@ int tag_team_members(Host& host, const QJsonObject& teams){
     return done;
 }
 
+
+
+
+QStringList team_titles(const QJsonObject& teams){
+    const QJsonObject all = teams.value("teams").toObject();
+    //  (the teams file keeps the leagues in their order: its "leagues" list says it, the object of Qt sorts its keys)
+    QStringList titles;
+    for (const QJsonValue& v : teams.value("leagues").toArray()){
+        const QString t = v.toObject().value("title").toString();
+        if (all.contains(t) && !titles.contains(t)){
+            titles.append(t);
+        }
+    }
+    for (auto it = all.begin(); it != all.end(); ++it){
+        if (!titles.contains(it.key())){
+            titles.append(it.key());
+        }
+    }
+    return titles;
+}
+
+QJsonArray battle_team_from_file(const QJsonObject& teams, const QString& league){
+    const QStringList list = Collection::norm(league).split(' ', Qt::SkipEmptyParts);
+    const QSet<QString> words(list.begin(), list.end());
+    QJsonArray out;
+    if (words.isEmpty()){
+        return out;
+    }
+    QString title;
+    for (const QString& t : team_titles(teams)){
+        const QStringList tl = Collection::norm(t).split(' ', Qt::SkipEmptyParts);
+        if (QSet<QString>(tl.begin(), tl.end()).contains(words)){
+            title = t;
+            break;
+        }
+    }
+    const QJsonArray team = teams.value("teams").toObject().value(title).toObject().value("team").toArray();
+    if (title.isEmpty() || team.size() < 3){
+        return out;
+    }
+    for (const QJsonValue& v : team){
+        const QJsonObject ev = v.toObject().value("eval").toObject();
+        const QJsonObject m = v.toObject().value("mon").toObject();
+        const QJsonArray mv = ev.value("moveset").toArray();
+        QJsonObject o;
+        o["species"] = ev.value("form");
+        o["shadow"] = m.value("shadow").toBool();
+        o["level"] = ev.value("level");
+        o["ivs"] = m.value("ivs");
+        o["fast"] = mv.isEmpty() ? QJsonValue() : mv.at(0);
+        QJsonArray charged;
+        for (qsizetype i = 1; i < mv.size(); i++){
+            charged.append(mv.at(i));
+        }
+        o["charged"] = charged.isEmpty() ? QJsonValue() : QJsonValue(charged);
+        out.append(o);
+    }
+    return out;
+}
+
+bool teams_due(const QJsonObject& collection, double now){
+    QDateTime last = QDateTime::fromString(collection.value("refreshed").toString("2000-01-01 00:00"), "yyyy-MM-dd HH:mm");
+    const double then = last.isValid() ? (double)last.toSecsSinceEpoch() : 0.0;
+    return now - then > TEAMS_EVERY;
+}
+
+bool teams_refresh(Host& host, const Stop& stop){
+    const auto stopped = [&]{ return stop && stop(); };
+    QJsonObject c = host.load_collection();
+    QStringList before;
+    for (const QJsonValue& v : c.value("leagues").toArray()){
+        before.append(v.toObject().value("title").toString());
+    }
+    const std::vector<Collection::League> leagues = read_leagues(host);
+    if (leagues.empty()){
+        return false;
+    }
+    QStringList titles;
+    for (const Collection::League& lg : leagues){
+        titles.append(lg.title);
+    }
+    const bool changed = titles != before;
+    host.log(QString("teams: weekly round for %1 - the leagues %2").arg(host.game(), changed ? "changed" : "are the same"));
+    if (changed){
+        make_league_tags(host, leagues);
+    }
+    const bool first = c.value("mons").toArray().isEmpty();
+    if (!stopped()){
+        scan_collection(host, std::nullopt, first ? QString() : QString("age0-7"), stop);
+    }
+    for (const char* flag : {"shadow", "lucky", "purified"}){
+        if (stopped()){
+            break;
+        }
+        scan_collection(host, std::nullopt, QString(), stop, QString::fromLatin1(flag));
+    }
+    host.make_teams(host.load_collection());
+    QJsonObject t = host.load_teams();
+    if (!stopped()){
+        check_team(host, stop);
+        t = host.load_teams();
+    }
+    if (changed && !stopped()){
+        tag_team_members(host, t);
+    }
+    host.write_battle_team(t);
+    c = host.load_collection();
+    c["refreshed"] = host.now_text();
+    host.save_collection(c);
+    QStringList lines;
+    const QJsonObject all = t.value("teams").toObject();
+    for (const QString& title : team_titles(t)){
+        QStringList members;
+        for (const QJsonValue& e : all.value(title).toObject().value("team").toArray()){
+            const QJsonObject o = e.toObject();
+            members.append(o.value("role").toString() + " " + o.value("eval").toObject().value("form_name").toString());
+        }
+        lines.append(title + ": " + members.join(", "));
+    }
+    host.log("teams: " + lines.join(" | "));
+    return true;
+}
 
 }
 }

@@ -65,6 +65,7 @@
 #include "AIPlaysAll_PokemonGoCatch.h"
 #include "AIPlaysAll_PokemonGoCollection.h"
 #include "AIPlaysAll_PokemonGoTeams.h"
+#include "AIPlaysAll_PokemonGoTeamsFiles.h"
 #include "AIPlaysAll_PokemonGoStep.h"
 #include "AIPlaysAll_PokemonGoBag.h"
 #include "AIPlaysAll_PokemonGoGifts.h"
@@ -1093,7 +1094,7 @@ bool MobileAgent::ping_version(QString& version, QStringList& features, QString*
     return true;
 }
 
-const char* const NEWEST_AGENT = "0.5.4";
+const char* const NEWEST_AGENT = "0.5.5";
 
 bool older_agent(const QString& version, const QString& than){
     const QStringList a = version.split('.');
@@ -1803,6 +1804,14 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
             }
         }
         check(differ == 0, teams_report.last());
+        QStringList files_report;
+        const int files_failed = PokemonGo::Teams::run_teams_files_checks(files_report);
+        for (const QString& line : files_report){
+            if (line.startsWith("FAILED: ")){
+                check(false, line.mid(8));
+            }
+        }
+        check(files_failed == 0, files_report.last());
     }
     //  The gifts of the friends, ported to C++ (issue #31): the rows of the friend list with the pink bow of a gift that waits and the grey arrow
     //  of one that is on its way, the readers of the gift screens, the memory of the day, a visit to one friend (open the gift, scroll the profile

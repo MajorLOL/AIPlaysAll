@@ -114,6 +114,7 @@ public:
     QJsonArray formats() override{ fail("the code asked for the formats of PvPoke"); }
     QString game() override{ return m_game; }
     QString now_text() override{ return m_now; }
+    bool write_battle_team(const QJsonObject&) override{ fail("the code wrote the battle team"); }
 
 private:
     const Collection::Table& m_table;
