@@ -18,8 +18,9 @@ change to the bot that the guide does not know turns --check (and tests/test_aut
 The options table of docs/GO-AUTOPLAY.md is read from the Auto play program
 (AIPlaysAll_PokemonGo.cpp): the options in the order the program shows them, with their defaults.
 
-No pictures of the game are in the repository (Dennis, 5 Dec 2026): each step names the picture the
-program saves on the user's computer, and --local shows those.
+The screen of each step (SHOT, MORE) is a real picture of a run, made small and with names painted black by
+tools/autoplay_pictures.py (Dennis, 5 Dec 2026: small, private parts black, in the repository); --local shows the
+user's own pictures instead.
 """
 import argparse
 import ast
@@ -287,6 +288,59 @@ POINTS = [
     },
 ]
 
+# The screen of each step: the picture that shows where the bot stands (a g_*.png of a step; a step that saves
+# none of its own borrows the one of the same screen, e.g. the map). In the
+# repository it is docs/images/go-autoplay/<name>.jpg (made small, with names painted black, by tools/autoplay_pictures.py
+# from a real run); --local shows the user's own one.
+SHOT = {
+    "app-start": "g_map_none",
+    "layout": "g_map_none",
+    "bag": "g_incense_menu",
+    "go-pass": "g_quest_rewards",
+    "gifts": "g_gifts_start",
+    "rocket": "g_rocket_s0",
+    "find-pokemon": "g_pokemon_kaart",
+    "catch": "g_vangscherm",
+    "spin": "g_pokemon_na_tik",
+    "look-around": "g_map_none",
+    "storage-full": "g_incense_menu",
+    "popups": "g_group_screen",
+    "stuck": "g_stuck",
+    "gbl": "g_battle_party",
+}
+# More pictures of a step, after its screen.
+MORE = {
+    "bag": ["g_incense_s1", "g_bag_discard_1"],
+    "go-pass": ["g_quest_0"],
+    "gifts": ["g_friend_profile"],
+    "rocket": ["g_rocket"],
+    "find-pokemon": ["g_look1"],
+    "catch": ["g_berries", "g_ring_1", "g_fast_back"],
+}
+# Where the run goes on after the step (the start point when you press Start again is always the map).
+NEXT = {
+    "program-start": "Waiting for the start time, or straight to the battles / starting the app.",
+    "daily-wait": "Starting the app (the first app that is not done today).",
+    "app-start": "The layout check, then the battles (only on the battle app) or the GO Pass, the bag and the gifts.",
+    "layout": "The GO Pass, the bag and the gifts.",
+    "gbl": "Starting the app again for the normal play of this app.",
+    "go-pass": "The bag (at the start of an app), otherwise back to what it was doing on the map.",
+    "bag": "The gifts.",
+    "gifts": "The map: Team GO Rocket, Pokémon, PokéStops.",
+    "rocket": "Catching the Shadow Pokémon, then the map.",
+    "find-pokemon": "Catching (or, when nothing opened, the map).",
+    "catch": "The map.",
+    "spin": "The map.",
+    "look-around": "The map: whatever is in view after turning.",
+    "storage-full": "The map (only spinning), the next app, or waiting until you open the game.",
+    "popups": "The map.",
+    "stuck": "Starting the app, then the map.",
+    "heat": "What it was doing.",
+    "app-end": "Starting the next app, or waiting for the next start time.",
+}
+IMAGES = os.path.join(REPO, "docs", "images", "go-autoplay")
+
+
 # Pictures that the code saves outside Auto play (the other programs and the tests): they need no step.
 OTHER_PICTURES = {
     "g_test": "One part of the bot",
@@ -381,6 +435,20 @@ class Code:
                     out.append(f"step '{p['key']}': no code saves {pic}.png")
         for pic in sorted(self.pictures - known - set(OTHER_PICTURES)):
             out.append(f"{pic}.png is saved by the code but belongs to no step (POINTS) and not to OTHER_PICTURES")
+        steps = {p["key"]: p for p in POINTS}
+        for key, pic in list(SHOT.items()) + [(k, x) for k, v in MORE.items() for x in v]:
+            if key not in steps:
+                out.append(f"SHOT/MORE: no step '{key}'")
+            elif not any(pic in q["pictures"] or file_keys(pic)[1] in q["pictures"] for q in POINTS):
+                out.append(f"SHOT/MORE: {pic}.png is not a picture of any step")
+        for key in steps:
+            if key not in NEXT:
+                out.append(f"the step '{key}' has no NEXT")
+        if os.path.isdir(IMAGES):
+            named = set(SHOT.values()) | {x for v in MORE.values() for x in v}
+            for f in sorted(os.listdir(IMAGES)):
+                if os.path.splitext(f)[0] not in named:
+                    out.append(f"docs/images/go-autoplay/{f} is not the picture of any step (SHOT/MORE)")
         for name in self.screens:
             if name not in SCREEN_TEXT:
                 out.append(f"the screen '{name}' of gamebot.SCREENS has no text in SCREEN_TEXT")
@@ -499,7 +567,8 @@ def steps_page():
              "(`g_bag_discard_1.png`, `g_bag_discard_2.png`, ...).")
     L.append("3. **Your own page with pictures.** `python3 Mobile/tools/autoplay_guide.py --local "
              "<program folder>/PokemonGo` makes `AutoPlay-steps.html` there: this list with your own "
-             "pictures next to each step. Screenshots of the game are not in the repository.")
+             "pictures next to each step. The pictures on this page are from a real run, made small, with the "
+             "names of PokéStops, friends and the trainer painted black.")
     L.append("4. **Going on.** Auto play always starts again from the map. Bring the game back to the map "
              "(close what is open), then press Start. What is already done is remembered: the gifts of "
              "today, the battles of today (the BATTLE button is grey) and the GO Pass rewards. In a run of "
@@ -522,6 +591,12 @@ def steps_page():
             L.append("")
             L.append(f"### {p['title']}")
             L.append("")
+            pics = [x for x in [SHOT.get(p["key"])] + MORE.get(p["key"], [])
+                    if x and os.path.exists(os.path.join(IMAGES, x + ".jpg"))]
+            if pics:
+                L.append(" ".join(f'<img src="images/go-autoplay/{x}.jpg" width="{220 if i == 0 else 150}" '
+                                  f'alt="{x}.png">' for i, x in enumerate(pics)))
+                L.append("")
             L.append(f"**When:** {p['when']}")
             L.append("")
             L.append(p["does"])
@@ -530,6 +605,8 @@ def steps_page():
                 L.append("**In the log:** " + ", ".join(f"`{x.strip()}`" for x in p["log"]))
                 L.append("")
             L.append("**Picture:** " + pictures_text(p))
+            L.append("")
+            L.append(f"**Then:** {NEXT[p['key']]}")
             L.append("")
             L.append(f"**If it stops here:** {p['stop']}")
             L.append("")
@@ -588,7 +665,8 @@ def local_page(folder):
          ".pics{display:flex;flex-wrap:wrap;gap:.8em}figure{margin:0;width:180px}"
          "figure img{width:180px;border-radius:6px;border:1px solid #ccd}figcaption{font-size:.8em;"
          "word-break:break-all}code{background:#eef2f8;padding:0 .2em;border-radius:3px}"
-         ".none{color:#777;font-size:.9em}</style></head><body>",
+         ".none{color:#777;font-size:.9em}.main{display:flex;gap:1em;align-items:flex-start;margin:.5em 0 1em}"
+         ".main img{width:320px;border-radius:8px;border:2px solid #2f6fdb}</style></head><body>",
          "<h1>Pokémon GO Auto play: the steps</h1>",
          f"<p>Your own pictures from <code>{html.escape(pics)}</code>, newest first, next to each step of a run. "
          f"Made {time.strftime('%Y-%m-%d %H:%M')}. Run the script again to see newer pictures.</p>"]
@@ -601,8 +679,17 @@ def local_page(folder):
             H.append(f"<p><b>When:</b> {_md(p['when'])}</p><p>{_md(p['does'])}</p>")
             if p["log"]:
                 H.append("<p><b>In the log:</b> " + ", ".join(f"<code>{html.escape(x.strip())}</code>" for x in p["log"]) + "</p>")
+            H.append(f"<p><b>Then:</b> {_md(NEXT[p['key']])}</p>")
             H.append(f"<p><b>If it stops here:</b> {_md(p['stop'])}</p>")
-            files = list(dict.fromkeys(f for pic in p["pictures"] for f in have.get(pic, [])))
+            shot = SHOT.get(p["key"])
+            main = have.get(shot, [])[:1] if shot else []
+            if not main and shot and os.path.exists(os.path.join(IMAGES, shot + ".jpg")):
+                main = []
+            if main:
+                f = main[0]
+                H.append(f'<div class="main"><a href="pictures/{html.escape(f)}"><img src="pictures/{html.escape(f)}"></a>'
+                         f'<p><b>The screen here</b><br>{html.escape(f)}</p></div>')
+            files = list(dict.fromkeys(f for pic in p["pictures"] for f in have.get(pic, []) if f not in main))
             if files:
                 H.append('<div class="pics">')
                 for f in files:
