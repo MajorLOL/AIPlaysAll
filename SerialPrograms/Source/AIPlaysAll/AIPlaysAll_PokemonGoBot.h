@@ -270,6 +270,8 @@ public:
     cv::Mat quick_screenshot_grab(const std::function<void()>& on_grab) override;
     bool quests_due(const cv::Mat& img) override;
     QString claim_quests() override;
+    bool eggs_due() override;
+    QString incubate_eggs() override;
     QString rocket_battle() override{ return Rocket::rocket_battle(*this); }
     double do_map(const cv::Mat& img) override;
     double do_pokestop(const cv::Mat& img) override;
@@ -351,6 +353,7 @@ private:
     Step::State m_step;
     Bag::State m_bag;
     Quests::State m_quests;                             //  when the quests were looked at last
+    Quests::EggState m_eggs;                            //  when the eggs were looked at last
     Daily::State m_daily;                               //  what the daily run remembers between two calls
     Events::Calendar* m_events = nullptr;               //  the calendar of the events of the game (owned by the program)
     Teams::PvPoke* m_pvpoke = nullptr;                  //  PvPoke's species, formats and rankings (owned by the program)

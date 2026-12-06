@@ -4368,6 +4368,17 @@ def _tap_word(lines, *words, below=0.0, h=2208):
     return None
 
 
+def _reward_encounter(lines):
+    """'A Pokémon has appeared!' (a Pokémon of the GO Pass, 6 December): START ENCOUNTER, never LATER - the normal bot
+    catches it, and the quests are looked at again a minute after it."""
+    found = _tap_word(lines, "START", "ENCOUNTER")
+    if not found:
+        return False
+    log(f"quests: a Pokémon came as a reward - START ENCOUNTER at ({found[1]}, {found[2]}), the normal bot catches it")
+    quest_state["t"] = time.time() - QUEST_EVERY + 60
+    return True
+
+
 def claim_quests():
     """The quest button is gold: claim what the GO Pass has (VIEW REWARDS -> CLAIM ALL), close with the X.
     Returns 'claimed', 'nothing', 'catch' (a Pokémon came as a reward: the normal bot catches it) or
@@ -4381,6 +4392,8 @@ def claim_quests():
     if S.on_map(shot):
         log("quests: the quest screen did not open")
         return "failed"
+    if _reward_encounter(lines):
+        return "catch"
     h = shot.shape[0]
     if not _tap_word(lines, "GO PASS"):
         log(f"quests: no GO PASS tab ({_reads(lines, 80)})")
@@ -4418,6 +4431,8 @@ def claim_quests():
         log("quests: CLAIM ALL")
         time.sleep(4.0)
         shot = S.screenshot()
+        if _reward_encounter(ocr_lines(shot, 300, 2150, 0.6)):
+            return "catch"
         name, score = screen_class(shot)
         if name == "encounterScreen" and score >= TH_CLASS:
             log("quests: a Pokémon came as a reward - the normal bot catches it")
@@ -4433,6 +4448,174 @@ def claim_quests():
     if not claimed:                                      # (the button stays gold for something else: research)
         quest_state["t"] = time.time() + QUEST_NOTHING - QUEST_EVERY
     return "claimed" if claimed else "nothing"
+
+
+# The eggs (6 December, Dennis): an egg that has no incubator yet goes into one - always the egg with the fewest km, and
+# never into an incubator that costs PokéCoins (only one with 'N USE' under it, or the infinite one).  The way:
+# map -> main menu -> POKÉMON -> tab EGGS -> the egg -> its page ('Use an Incubator to hatch this Egg.') -> an incubator
+# of the row INCUBATORS -> (INCUBATE) -> back to the map.  The eggs of Bonus Storage cannot be incubated: left alone.
+EGG_EVERY = 30 * 60           # s: the eggs are looked at at most this often
+EGG_NONE = 2 * 60 * 60        # s: after a look that found no free incubator, the next one waits this long
+EGG_TRIES = 4                 # eggs tapped at most in one look (one that is in an incubator already: the next one)
+EGG_TAP_UP = 0.10             # an egg is tapped this far (a fraction of the WIDTH: the game scales by it) above its km label
+EGG_TILE_UP = 0.10            # an incubator is tapped this far above its label ('1 USE', the infinity sign)
+EGG_KM = re.compile(r"(\d+(?:[.,]\d+)?) ?/ ?(\d+) ?KM")
+EGG_USES = re.compile(r"(\d+) ?USES?\b")
+EGG_INFINITE = ("∞", "OO", "CO", "0O", "O0", "C0")   # how the reader writes the infinity sign of the infinite incubator
+egg_state = {"t": 0.0}
+
+
+def _matches(line, pattern):
+    """The places of a pattern in one OCR line, by its words: [(match, x, y)], x the middle of the first and the last
+    word of the match.  (The reader puts the labels of a row of eggs in one line.)"""
+    _t, _x, y, ws = line
+    text, owner = "", []
+    for i, (w, _wx, _wy) in enumerate(ws):
+        if text:
+            text += " "
+            owner.append(i)
+        text += w.upper()
+        owner += [i] * len(w)
+    out = []
+    for m in pattern.finditer(text):
+        first, last = ws[owner[m.start()]], ws[owner[m.end() - 1]]
+        out.append((m, (first[1] + last[1]) // 2, first[2]))
+    return out
+
+
+def egg_labels(lines, h):
+    """The km labels of the eggs of the tab EGGS, above Bonus Storage: [(walked, km, x, y)] ('0 / 2 km': '0', 2)."""
+    bonus = min([y for t, _x, y, _ws in lines if "BONUS" in t.upper()] or [10 * h])
+    out = []
+    for line in lines:
+        if line[2] >= bonus:
+            continue
+        for m, x, y in _matches(line, EGG_KM):
+            out.append((m.group(1), int(m.group(2)), x, y))
+    return out
+
+
+def egg_incubators(lines):
+    """The incubators of the row INCUBATORS of the page of an egg that may be used: the infinite one first, then those
+    with 'N USE' under them, left to right.  Never one with a price in PokéCoins (it has no such label).
+    [(name, x, y)]."""
+    tops = [y for t, _x, y, _ws in lines if "INCUBATORS" in t.upper().replace(" ", "")]
+    if not tops:
+        return []
+    top = min(tops)
+    infinite, uses = [], []
+    for line in lines:
+        if line[2] <= top:
+            continue
+        for w, x, y in line[3]:
+            if w.upper() in EGG_INFINITE:
+                infinite.append(("the infinite one", x, y))
+        for m, x, y in _matches(line, EGG_USES):
+            uses.append(("'%s'" % m.group(0), x, y))
+    return infinite + sorted(uses, key=lambda u: u[1])
+
+
+def _egg_unhatched(lines):
+    """The page of an egg that has no incubator: 'Use an Incubator to hatch this Egg.'"""
+    return "USEANINCUBATOR" in "".join(t.upper().replace(" ", "") for t, _x, _y, _ws in lines)
+
+
+EGG_BUY = ("BUY", "PURCHASE", "POKECOIN", "POKÉCOIN", "SHOP")   # a screen with these words is never touched (it sells something)
+
+
+def _egg_buying(lines):
+    """A screen that sells something (an incubator for PokéCoins): the eggs go back, nothing is tapped on it."""
+    text = " ".join(t.upper() for t, _x, _y, _ws in lines)
+    return any(word in text for word in EGG_BUY)
+
+
+def eggs_due():
+    return setting("eggs", True) and time.time() - egg_state["t"] >= EGG_EVERY
+
+
+def _tap_menu_word(lines, target, below=0.0, above=1.0, h=2208):
+    """Tap the first word that is like `target` (capitals, an accent may be read or not) between `below` and `above`."""
+    for w, x, y in BN.words_of(lines):
+        if below * h <= y < above * h and BN.like(w.upper(), target, 0.8):
+            S.tap(x, y)
+            return True
+    return False
+
+
+def incubate_eggs():
+    """Put the egg with the fewest km that has no incubator into a free incubator that costs nothing (see EGG_EVERY).
+    Returns 'incubated', 'nothing' (no egg without one, or no free incubator) or 'failed'."""
+    egg_state["t"] = time.time()
+    log("eggs: looking for an egg without an incubator")
+    S.tap(*MENU_BTN)
+    shot = _settled(2.0)
+    h, w = shot.shape[:2]
+    result, why = "failed", ""
+    if not _tap_menu_word(ocr_lines(shot, 100, None, 0.6), "POKEMON", 0.3, 0.9, h):
+        why = "no POKÉMON in the main menu"
+    else:
+        shot = _settled(2.5)
+        if not _tap_menu_word(ocr_lines(shot, 100, None, 0.6), "EGGS", 0.0, 0.15, h):
+            why = "no tab EGGS"
+        else:
+            shot = _settled(2.0)
+            tried = set()
+            why = f"every egg that was tapped ({EGG_TRIES}) is in an incubator already"
+            result = "nothing"
+            for _ in range(EGG_TRIES):
+                lines = ocr_lines(shot, 100, None, 0.6)
+                eggs = sorted((km, y, x) for walked, km, x, y in egg_labels(lines, h)
+                              if walked == "0" and (km, x // 40, y // 40) not in tried)
+                if not eggs:
+                    result, why = "nothing", "no egg without an incubator"
+                    break
+                km, y, x = eggs[0]
+                tried.add((km, x // 40, y // 40))
+                log(f"eggs: the egg of {km} km at ({x}, {y})")
+                S.tap(x, int(y - EGG_TAP_UP * w))
+                shot = _settled(2.0)
+                lines = ocr_lines(shot, 100, None, 0.6)
+                if not _egg_unhatched(lines):
+                    log(f"eggs: that egg is in an incubator already ({_reads(lines, 60)})")
+                    S.back()
+                    shot = _settled(2.0)
+                    continue
+                tiles = egg_incubators(lines)
+                if not tiles:
+                    result, why = "nothing", "no free incubator that costs no PokéCoins"
+                    egg_state["t"] = time.time() + EGG_NONE - EGG_EVERY
+                    break
+                for name, tx, ty in tiles:
+                    log(f"eggs: the incubator {name} at ({tx}, {ty})")
+                    S.tap(tx, int(ty - EGG_TILE_UP * w))
+                    shot = _settled(2.0)
+                    lines = ocr_lines(shot, 100, None, 0.6)
+                    if _egg_buying(lines):
+                        break
+                    if _egg_unhatched(lines):
+                        for word, wx, wy in BN.words_of(lines):
+                            if word.upper() == "INCUBATE":
+                                log(f"eggs: INCUBATE at ({wx}, {wy})")
+                                S.tap(wx, wy)
+                                shot = _settled(2.0)
+                                lines = ocr_lines(shot, 100, None, 0.6)
+                                break
+                    if _egg_buying(lines):
+                        break
+                    if not _egg_unhatched(lines):
+                        result, why = "incubated", f"the egg of {km} km is in the incubator {name}"
+                        break
+                if result != "incubated":
+                    result, why = "failed", ("a screen to buy something came up - not touching it" if _egg_buying(lines)
+                                             else "the incubators did not take the egg")
+                break
+    log(f"eggs: {why}")
+    for _ in range(4):                                   # back to the map
+        if S.on_map(S.screenshot()):
+            break
+        S.back()
+        time.sleep(1.5)
+    return result
 
 
 HEAT_EVERY = 60              # s between two looks at the temperatures
@@ -4608,6 +4791,14 @@ def step(brain):
             res = claim_quests()
         except Exception as e:  # noqa: BLE001
             log(f"quests: error {e}")
+            res = "failed"
+        if res != "failed":
+            return 1.0
+    if name == "mapScreen" and eggs_due():
+        try:
+            res = incubate_eggs()
+        except Exception as e:  # noqa: BLE001
+            log(f"eggs: error {e}")
             res = "failed"
         if res != "failed":
             return 1.0
