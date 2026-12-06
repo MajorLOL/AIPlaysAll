@@ -2161,7 +2161,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
         "shell input swipe 1 2 3 4 300",
         "shell input swipe 1 2 3 4 100; input swipe 5 6 7 8 200",
         "shell input keyevent 4",
-        "shell input text a%sb",
+        "shell input text 'a%sb'",
         "shell input keyevent 224",
         "shell { input motionevent DOWN 1 2; input motionevent MOVE 3 4; input motionevent UP 5 6; } 2>&1",
     };
