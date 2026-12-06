@@ -289,6 +289,10 @@ enum class StepType : uint8_t{
                         //  window and work out how many games of one COIN (p0 = 4, facing a
                         //  slot machine) bring the case to 49 modulo 50; each pack of p0 = 0 is
                         //  checked by that number too
+    SKIP_UNLESS_FOSSIL, //  text = DOME or HELIX: unless the option "Fossil at Mt. Moon" takes
+                        //  that fossil, skip the next p0 steps (Mt. Moon: the steps of the
+                        //  other fossil). Also SKIP_IF_OWNED with p2 = 1 (DOME) or 2 (HELIX):
+                        //  skipped as well when the fossil is the other one
 };
 
 struct StoryStep{
@@ -306,6 +310,24 @@ struct StoryStep{
     uint32_t legs_b;
     uint32_t legs_c;
 };
+
+//  The fossil of Mt. Moon, as SKIP_IF_OWNED's p2 has it: 1 the DOME FOSSIL
+//  (KABUTO), 2 the HELIX FOSSIL (OMANYTE).
+enum class StoryFossil : int{
+    DOME = 1,
+    HELIX = 2,
+};
+inline const char* story_fossil_name(StoryFossil fossil){
+    return fossil == StoryFossil::HELIX ? "HELIX" : "DOME";
+}
+//  A SKIP_UNLESS_FOSSIL, or a SKIP_IF_OWNED, for the fossil that was not
+//  taken: its steps are skipped.
+inline bool story_other_fossil(const StoryStep& step, StoryFossil fossil){
+    if (step.type == StepType::SKIP_UNLESS_FOSSIL){
+        return std::string(step.text) != story_fossil_name(fossil);
+    }
+    return step.type == StepType::SKIP_IF_OWNED && (step.p2 == 1 || step.p2 == 2) && step.p2 != (int)fossil;
+}
 
 struct StorySegment{
     const char* id;
@@ -465,7 +487,8 @@ inline bool story_once_segment(const StoryScript& script, const StorySegment& se
 //  on from that save: without this, it would never come by it again.)
 template <class Have>
 inline size_t story_once_open_before(
-    const StoryScript& script, size_t at, Have&& have, std::vector<size_t>* all = nullptr
+    const StoryScript& script, size_t at, Have&& have, std::vector<size_t>* all = nullptr,
+    StoryFossil fossil = StoryFossil::DOME
 ){
     at = at < script.segment_count ? at : script.segment_count;
     size_t block = at;
@@ -475,8 +498,8 @@ inline size_t story_once_open_before(
     size_t first = at;
     for (size_t s = block; s < at; s++){
         const StoryStep& check = script.step(script.segments[s], 0);
-        if (check.type != StepType::SKIP_IF_OWNED){
-            continue;
+        if (check.type != StepType::SKIP_IF_OWNED || story_other_fossil(check, fossil)){
+            continue;   //  (The line of the fossil not taken is not open.)
         }
         const int need = check.p1 > 1 ? (int)check.p1 : 1;
         if (have(std::string(check.text)) >= need){

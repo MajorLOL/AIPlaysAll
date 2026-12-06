@@ -35,6 +35,30 @@ const CollectionEntry* collection_entry(const std::string& slug){
     return iter == database.end() ? nullptr : iter->second;
 }
 
+}
+
+bool story_fossil_excluded(const std::string& slug, int fossil){
+    if (fossil == 1){
+        return slug == "omanyte" || slug == "omastar";
+    }
+    if (fossil == 2){
+        return slug == "kabuto" || slug == "kabutops";
+    }
+    return false;
+}
+const char* story_fossil_excluded_text(const std::string& slug, int fossil){
+    if (!story_fossil_excluded(slug, fossil)){
+        return "";
+    }
+    return fossil == 1
+        ? "Not in this save: the Helix Fossil is gone once the Dome Fossil is taken (one fossil per save; "
+          "option \"Fossil at Mt. Moon\")"
+        : "Not in this save: the Dome Fossil is gone once the Helix Fossil is taken (one fossil per save; "
+          "option \"Fossil at Mt. Moon\")";
+}
+
+namespace{
+
 bool available(const CollectionEntry& entry, int game, int starter){
     return ((entry.available >> (game * 3 + starter)) & 1) != 0;
 }
@@ -116,6 +140,15 @@ void StoryCollectionRow::set_species(const std::string& slug, int game){
     }
     number.set_text(dex_number(entry->dex));
     pokemon.set_text(entry->name);
+    const int fossil = static_cast<const StoryCollectionTable&>(parent()).fossil();
+    if (story_fossil_excluded(slug, fossil)){
+        //  The fossil that was not taken: nothing to get.
+        needed.set_text("evolve");
+        when.set_text(entry->post_game ? "after the Hall of Fame" : "story");
+        how.set_text(story_fossil_excluded_text(slug, fossil));
+        evolve.set_text("");
+        return;
+    }
     const int copies = entry->copies[game];
     needed.set_text(copies > 0 ? std::to_string(copies) : std::string("evolve"));
     when.set_text(entry->post_game ? "after the Hall of Fame" : "story");
@@ -138,7 +171,7 @@ StoryCollectionTable::StoryCollectionTable(StaticTextOption& summary)
         "the Safari Zone of Kanto and the Sevii Islands, and skips the places where nothing is needed. "
         "Experimental, after those places: fishing with the GOOD ROD and the SUPER ROD (it fetches them), "
         "the water off Five Island, ROCK SMASH in Cerulean Cave, and four Pokemon that are there once "
-        "(HITMONLEE from the Fighting Dojo, the SNORLAX of Route 16, KABUTO from the DOME FOSSIL, AERODACTYL "
+        "(HITMONLEE from the Fighting Dojo, the SNORLAX of Route 16, KABUTO or OMANYTE from the fossil, AERODACTYL "
         "from the OLD AMBER). Trades, the Game Corner, eggs and the evolving itself: not yet. "
         "A new game (\"Start a new game\" or the start at C0_01) sets all counts back to 0.",
         LockMode::LOCK_WHILE_RUNNING,
@@ -148,6 +181,7 @@ StoryCollectionTable::StoryCollectionTable(StaticTextOption& summary)
     , m_summary(summary)
     , m_game(0)
     , m_starter(0)
+    , m_fossil(1)
     , m_shiny_only(false)
 {
     rebuild({});
@@ -175,15 +209,17 @@ void StoryCollectionTable::load_json(const JsonValue& json){
     rebuild(saved);
 }
 
-void StoryCollectionTable::set_game(int game, int starter){
+void StoryCollectionTable::set_game(int game, int starter, int fossil){
     game = game == 1 ? 1 : 0;
     starter = std::max(0, std::min(2, starter));
-    if (m_game.load() == game && m_starter.load() == starter && current_rows() > 0){
+    fossil = fossil == 2 ? 2 : 1;
+    if (m_game.load() == game && m_starter.load() == starter && m_fossil.load() == fossil && current_rows() > 0){
         return;
     }
     std::map<std::string, StoryCollectionCount> kept = counts();
     m_game.store(game);
     m_starter.store(starter);
+    m_fossil.store(fossil);
     rebuild(kept);
 }
 std::string StoryCollectionTable::game_name() const{
@@ -249,6 +285,9 @@ int StoryCollectionTable::needed(const std::string& slug) const{
     const CollectionEntry* entry = collection_entry(slug);
     if (entry == nullptr || !available(*entry, game(), starter())){
         return -1;
+    }
+    if (story_fossil_excluded(slug, fossil())){
+        return 0;   //  The fossil that was not taken.
     }
     return entry->copies[game()];
 }

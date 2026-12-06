@@ -2819,7 +2819,7 @@ void grind_front(
                 );
             }else{
                 console.log(where + ": level " + std::to_string(level) + ". Fighting alone now.", COLOR_BLUE);
-                rt.memory.no_pp = 0;
+                rt.memory.pp_restored();
                 for (int& m : rt.memory.moves){
                     m = -1;
                 }
@@ -2987,7 +2987,7 @@ void story_grind(
     }
     //  Its moves are valued with its stats (its level: grind_front()).
     rt.battle.lead_species = info;
-    rt.memory.no_pp = 0;
+    rt.memory.pp_restored();
     for (int& m : rt.memory.moves){
         m = -1;
     }
@@ -3006,7 +3006,7 @@ void story_grind(
 
     rt.battle.lead_type1 = rt.lead_type1;
     rt.battle.lead_type2 = rt.lead_type2;
-    rt.memory.no_pp = 0;
+    rt.memory.pp_restored();
     for (int& m : rt.memory.moves){
         m = -1;
     }
@@ -3219,7 +3219,7 @@ void story_raise(StoryRuntime& rt, const StoryScript& script, const StoryStep& s
         rt.battle.lead_type2 = info->type2;
     }
     rt.battle.lead_species = info;
-    rt.memory.no_pp = 0;
+    rt.memory.pp_restored();
     for (int& m : rt.memory.moves){
         m = -1;
     }
@@ -3275,7 +3275,7 @@ void story_raise(StoryRuntime& rt, const StoryScript& script, const StoryStep& s
     rt.battle.lead_level = 0;
     rt.battle.lead_type1 = rt.lead_type1;
     rt.battle.lead_type2 = rt.lead_type2;
-    rt.memory.no_pp = 0;
+    rt.memory.pp_restored();
     for (int& m : rt.memory.moves){
         m = -1;
     }

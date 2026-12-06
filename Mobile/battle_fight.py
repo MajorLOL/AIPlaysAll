@@ -75,6 +75,8 @@ class Fight:
         self.my_hp = 1.0                       # fractions of the full HP bar
         self.foe_hp = 1.0
         self.lit = (False, False)              # charged attack buttons that are lit (enough energy)
+        self.one = False                       # the Pokémon on the field has one charged attack: one button, in the
+                                               # middle (seen when it was ready; it counts as the left button)
         self.slots = [None, None]              # move id under the left / right button, None: party order
         self.labels_ok = False
         self.foe_cp = None
@@ -160,6 +162,13 @@ class Fight:
             self.since_foe += 1
             self._see_shields(feat["shields"])
             self.lit = tuple(feat["ready"])
+            if feat.get("one") and not self.one:
+                self.one = True
+                self.log(f"fight: {self.me.label} has one charged attack - its button is in the middle")
+                if not self.labels_ok:         # (its name was read as two halves, left and right: again)
+                    self.need_labels, self.label_tries = True, 0
+            elif any(feat["ready"]) and not feat.get("one") and self.one:
+                self.one = False               # (two buttons after all)
             self._calibrate()
             balls = (feat.get("balls") or {}).get("me")
             if balls and sum(balls) == 3:          # (all three are seen: none under a banner)
@@ -483,8 +492,22 @@ class Fight:
 
     def set_buttons(self, left, right):
         """The texts under the buttons were read: which move is on which button.  One side is enough when
-        the Pokémon has two charged moves (the other button has the other move)."""
+        the Pokémon has two charged moves (the other button has the other move).  With one button in the
+        middle its name is split at the middle of the screen: both halves are its name, and the Pokémon has that
+        move alone (the moves PvPoke gave it may be others: any charged move of its species is looked for)."""
         self.label_tries += 1
+        if self.one:
+            text = " ".join(t for t in (left, right) if t)
+            mid = self._find_mine(text) or self._find_species_move(text)
+            if mid:
+                self.me.charged = [BE.Move(mid)]
+                self.slots, self.labels_ok, self.need_labels = [mid, None], True, False
+                self.log(f"fight: the button in the middle is {self.me.charged[0].name}")
+            elif self.label_tries >= LABEL_TRIES:
+                self.need_labels = False
+                self.log(f"fight: the move under the button in the middle was not read ('{text}') - "
+                         f"{self.me.charged[0].name} is taken")
+            return
         ids = [m.id for m in self.me.charged]
         slots = [self._find_mine(left), self._find_mine(right)]
         if slots[0] and slots[0] == slots[1]:
@@ -513,6 +536,19 @@ class Fight:
                 r = difflib.SequenceMatcher(None, " ".join(words[i:i + n]), target).ratio()
                 if r > best:
                     best, found = r, m.id
+        return found if best >= 0.8 else None
+
+    def _find_species_move(self, text):
+        """Which charged move of the species of our Pokémon is named in a text (as _find_mine())."""
+        words = BE._norm(text).split()
+        best, found = 0.0, None
+        for mid in BE.load()["mons"][self.me.species][6]:
+            target = BE._norm(BE.Move(mid).name)
+            n = len(target.split())
+            for i in range(max(len(words) - n + 1, 0)):
+                r = difflib.SequenceMatcher(None, " ".join(words[i:i + n]), target).ratio()
+                if r > best:
+                    best, found = r, mid
         return found if best >= 0.8 else None
 
     def move_of(self, button):
@@ -800,6 +836,7 @@ class Fight:
         self.slots, self.labels_ok = [None, None], False
         self.need_labels, self.label_tries = True, 0
         self.lit = (False, False)
+        self.one = False
         self._pending.pop("me", None)
 
 

@@ -893,6 +893,61 @@ std::vector<Mon> build_team(const std::vector<TeamEntry>& entries){
     return team;
 }
 
+std::optional<std::vector<Mon>> team_from_party(const std::vector<std::pair<QString, int>>& seen, const std::vector<Mon>& team){
+    std::vector<Mon> out;
+    std::vector<bool> taken(team.size(), false);
+    int pos = 0;
+    for (const std::pair<QString, int>& one : seen){
+        const QString sid = find_species(one.first);
+        if (sid.isEmpty()){
+            return std::nullopt;
+        }
+        const int cp = one.second;
+        Mon mon;
+        bool kept = false;
+        for (size_t i = 0; i < team.size(); i++){
+            if (team[i].species == sid && std::abs(team[i].cp - cp) <= 1 && !taken[i]){
+                taken[i] = true;
+                mon = team[i];
+                kept = true;
+                break;
+            }
+        }
+        if (!kept){
+            const MonRow* row = mon_row(sid);
+            if (row == nullptr){
+                return std::nullopt;
+            }
+            const int ivs[3] = {row->ivs[0], row->ivs[1], row->ivs[2]};
+            const int base[3] = {row->attack, row->defense, row->hp};
+            double level = 1.0;
+            int best = -1;
+            for (int i = 0; i < 99; i++){               //  (the level that gives that CP with these IVs: the lowest of the nearest)
+                const double lv = 1 + i / 2.0;
+                const int d = std::abs(calc_cp(base, ivs, lv) - cp);
+                if (best < 0 || d < best){
+                    best = d;
+                    level = lv;
+                }
+            }
+            MonSpec spec;
+            spec.species = sid;
+            spec.level = level;
+            spec.ivs = std::vector<int>{ivs[0], ivs[1], ivs[2]};
+            if (!make_mon(spec, mon)){
+                return std::nullopt;
+            }
+            mon.cp = cp;
+        }
+        mon.pos = pos++;
+        out.push_back(mon);
+    }
+    if (out.empty()){
+        return std::nullopt;
+    }
+    return out;
+}
+
 QString team_file(){
     return QDir::homePath() + "/battle_team.json";
 }
@@ -1854,7 +1909,7 @@ QJsonValue answer(const QString& fn, const QJsonObject& in, bool& known){
         return QJsonArray{fit.level, QJsonArray{fit.ivs[0], fit.ivs[1], fit.ivs[2]},
             QJsonArray{fit.stats[0], fit.stats[1], fit.stats[2]}};
     }
-    if (fn == "build_team"){
+    if (fn == "build_team" || fn == "team_from_party"){
         std::vector<TeamEntry> entries;
         for (const QJsonValue& v : in.value("entries").toArray()){
             const QJsonObject e = v.toObject();
@@ -1882,6 +1937,20 @@ QJsonValue answer(const QString& fn, const QJsonObject& in, bool& known){
             entries.push_back(entry);
         }
         QJsonArray out;
+        if (fn == "team_from_party"){
+            std::vector<std::pair<QString, int>> seen;
+            for (const QJsonValue& v : in.value("seen").toArray()){
+                seen.emplace_back(v.toArray().at(0).toString(), v.toArray().at(1).toInt());
+            }
+            const std::optional<std::vector<Mon>> party = team_from_party(seen, build_team(entries));
+            if (!party.has_value()){
+                return QJsonValue(QJsonValue::Null);
+            }
+            for (const Mon& m : *party){
+                out.append(mon_json(m));
+            }
+            return out;
+        }
         for (const Mon& m : build_team(entries)){
             out.append(mon_json(m));
         }

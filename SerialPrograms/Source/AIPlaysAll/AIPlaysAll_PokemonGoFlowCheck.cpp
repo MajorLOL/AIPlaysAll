@@ -342,8 +342,18 @@ public:
         return names;
     }
     bool no_more() override{ return out("no_more", "the question whether the time of the run is up").at(2).toBool(); }
-    Loop::Result fight(const std::vector<Battle::Mon>&, const std::vector<Point>& use_spots) override{
+    Loop::Result fight(const std::vector<Battle::Mon>& team, const std::vector<Point>& use_spots) override{
         const QJsonArray event = out("fight", QString("a fight (%1 places of USE THIS PARTY)").arg(use_spots.size()));
+        QJsonArray mons;                    //  (the team it fights with: the Pokémon of the stories have no CP, only a name)
+        for (const Battle::Mon& m : team){
+            if (!m.species.isEmpty()){
+                mons.append(QJsonArray{m.label(), m.cp});
+            }
+        }
+        if (event.at(5).toArray() != mons){
+            fail("the team of the fight differs: the Python walk fought with " + describe(event) + ", the port with "
+                 + QString::fromUtf8(QJsonDocument(mons).toJson(QJsonDocument::Compact)));
+        }
         const QJsonArray want = event.at(2).toArray();
         bool same_spots = (size_t)want.size() == use_spots.size();
         for (size_t i = 0; same_spots && i < use_spots.size(); i++){

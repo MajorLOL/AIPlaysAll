@@ -156,6 +156,17 @@ SCREENS = {
     "rewards": {"pic": ["fight", "result_loss"], "label": "OK", "lines": [ln("RANK 7 REWARDS", 600, 600)]},
     "shop": {"pic": ["fight", "result_loss"], "label": "BUY 100 COINS", "lines": [ln("SPECIAL OFFER", 600, 600)]},
     "party": {"pic": ["white"], "lines": PARTY},
+    # the party the game chose, with its CP and, under the pictures, the names (build 0.3.0.20)
+    "party_cp": {"pic": ["white"], "lines": PARTY[:4] + [["CP 1476 CP 1468 CE 1423", 462, 1494, [["CP", 462, 1500], ["1476", 586, 1489], ["CP", 793, 1500],
+                                                                                    ["1468", 916, 1489], ["CE", 1124, 1500],
+                                                                                    ["1423", 1247, 1489]]],
+                                                         ["GOREBYSS SCIZOR TOGETIC", 552, 1819,
+                                                          [["GOREBYSS", 552, 1821], ["SCIZOR", 884, 1815], ["TOGETIC", 1215, 1822]]]]
+                                                + PARTY[4:]},
+    "party_cp_odd": {"pic": ["white"], "lines": PARTY[:4] + [["CP 1476 CP 1468", 462, 1494, [["CP", 462, 1500], ["1476", 586, 1489], ["CP", 793, 1500],
+                                                                            ["1468", 916, 1489]]],
+                                                             ["XQZWV SCIZOR", 552, 1819, [["XQZWV", 552, 1821], ["SCIZOR", 884, 1815]]]]
+                                                    + PARTY[4:]},
     "catch": {"pic": ["fight", "versus"], "lines": [], "class": ["encounterScreen", 0.9]},
     "stuck": {"pic": ["fight", "versus"], "lines": []},
     "home_done2": {"pic": ["done", False], "lines": HOME + [ln("COLLECT COLLECT", 230, 1985)]},
@@ -270,8 +281,8 @@ class World:
             return self.queue.pop(0)
         return scene_of(self, "pic")
 
-    def lines(self, y0):
-        return [ln_ for ln_ in scene_of(self, "lines", None) or [] if ln_[2] >= y0]
+    def lines(self, y0, y1=None):
+        return [ln_ for ln_ in scene_of(self, "lines", None) or [] if ln_[2] >= y0 and (y1 is None or ln_[2] < y1)]
 
 
 # ---------------------------------------------------------------------- the rules of the screens of the tests
@@ -497,6 +508,10 @@ def stories():
     battle_rules = [["home_battle", "tap", [0.32, 0.71, 0.972, 2.0], "party"], ["party", "tap", [0.4, 0.6, 0.85, 0.9], "wrong"],
                     ["wrong", "any", None, "wrong"]]
     add("three_battles", run("home_battle", 3, battle_rules, fights))
+    for scene in ("party_cp", "party_cp_odd"):
+        rules = [[r[0].replace("party", scene) if r[0] == "party" else r[0], r[1], r[2], scene if r[3] == "party" else r[3]]
+                 for r in battle_rules]
+        add("the_party_on_the_screen_" + scene, run("home_battle", 2, rules, fights))
     add("battles_that_end_on_the_map", run("home_battle", 2, battle_rules,
                                            [dict(f, scene="map") for f in fights]))
     add("a_fight_without_a_result_then_the_fight_is_still_on", run("home_battle", 3, battle_rules, [
@@ -638,7 +653,7 @@ def record(spec):
         BE.load_team = lambda: [types.SimpleNamespace(name=n, label=n) for n in spec["names"]]
 
         def ocr_lines(img, y0=0, y1=None, scale=1.0):
-            lines = world.lines(y0)
+            lines = world.lines(y0, y1)
             rec.add("ocr", img.shape[0], img.shape[1], y0, y1, scale, mean(img), lines)
             return lines
 
@@ -668,14 +683,15 @@ def record(spec):
             f = spec["fights"][min(rec.fights, len(spec["fights"]) - 1)]
             rec.fights += 1
             spots = None if use_spots is None else [list(p) for p in use_spots]
+            mons = [[m.label, m.cp] for m in team or [] if hasattr(m, "cp")]       # (the team it fights with)
             if f.get("raise") == "interrupt":
-                rec.add("fight", spots, None, "interrupt")
+                rec.add("fight", spots, None, "interrupt", mons)
                 raise KeyboardInterrupt()
             if f.get("raise") == "error":
-                rec.add("fight", spots, None, "error")
+                rec.add("fight", spots, None, "error", mons)
                 raise RuntimeError("boom")
             res = {"result": f["result"], "why": f.get("why", ""), "seconds": f["seconds"], "gave_up": bool(f.get("gave_up"))}
-            rec.add("fight", spots, res, "")
+            rec.add("fight", spots, res, "", mons)
             Clock.t += f["seconds"]
             if "scene" in f:
                 world.go(f["scene"])

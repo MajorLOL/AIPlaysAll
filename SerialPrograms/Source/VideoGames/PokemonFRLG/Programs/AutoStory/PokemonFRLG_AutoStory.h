@@ -74,6 +74,12 @@ public:
         LEAFGREEN,
     };
 
+    enum class Fossil{
+        AUTOMATIC,
+        HELIX,
+        DOME,
+    };
+
 private:
     //  The game or the starter changed: the POKeDEX table follows.
     virtual void on_config_value_changed(void* object) override;
@@ -90,6 +96,7 @@ private:
     DeferredStopButtonOption STOP_AFTER_CURRENT;
     EnumDropdownOption<Starter> STARTER;
     EnumDropdownOption<GameVersion> GAME_VERSION;
+    EnumDropdownOption<Fossil> FOSSIL;
     BooleanCheckBoxOption NEW_GAME;
     StringOption PLAYER_NAME;
     StringOption RIVAL_NAME;
