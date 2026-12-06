@@ -702,8 +702,8 @@ int clean_bag(Host& host, State& state){
                 host.tap(yes.first, yes.second);
                 gone += want;
                 host.log(QString("bag clean-up: discarded %1 %2").arg(want).arg(shown));
-                if (room.has_value() && room->first - gone < room->second){
-                    host.log(QString("bag clean-up: the bag is not full any more (%1/%2) - stopping").arg(room->first - gone).arg(room->second));
+                if (room.has_value() && room->first - gone <= room->second - Map::BAG_FREE){
+                    host.log(QString("bag clean-up: the bag is not full any more (%1/%2, at least %3 free) - stopping").arg(room->first - gone).arg(room->second).arg(Map::BAG_FREE));
                 }
             }
             host.sleep(2.0);
@@ -711,7 +711,7 @@ int clean_bag(Host& host, State& state){
             break;                                              //  (the list changed: read this page again)
         }
         if (acted){
-            if (room.has_value() && room->first - gone < room->second){
+            if (room.has_value() && room->first - gone <= room->second - Map::BAG_FREE){
                 break;
             }
             acts++;

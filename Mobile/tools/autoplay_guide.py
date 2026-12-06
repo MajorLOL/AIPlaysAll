@@ -162,7 +162,8 @@ POINTS = [
         "when": "The first map of a run and of each app, when *Clean up a full bag* is on.",
         "does": "The main menu is opened to see whether the bag is full (the menu marks ITEMS as FULL). When "
                 "it is, the bag is cleaned up: of each potion, revive, ball and berry it keeps the number you "
-                "set under *What a clean-up keeps* and throws the rest away, never more.",
+                "set under *What a clean-up keeps* and throws the rest away, never more. It goes on until 50 "
+                "places are free (or nothing more may go).",
         "log": ["menu check: ", "the bag is full at the start", "bag clean-up: the bag is full - discarding: ",
                 "bag clean-up: done - ", "bag: step "],
         "pictures": ["g_menu", "g_bag_menu", "g_bag_sN", "g_bag_discard_N"],
