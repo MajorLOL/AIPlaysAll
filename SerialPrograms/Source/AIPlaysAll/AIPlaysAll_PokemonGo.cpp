@@ -112,7 +112,8 @@ const Preset PRESETS[] = {
         "Reads your Pokémon and works out the best team of three for each league (the PvPoke rankings, how the "
         "IVs fit the CP cap, Pokémon that can still be powered up or evolved under the cap): the leagues of now, a tag "
         "per league, the scan of the Pokémon storage, shadow, lucky and purified, the teams, their moves and "
-        "candy, and the tags of the team members; the team of the battle league becomes the team of GO Battle League. "
+        "candy, and the tags of the team members; the team of the battle league becomes the team of GO Battle League, "
+        "and the team of each league becomes a saved battle party named AIPlaysAll (the game fights with it). "
         "Pick the step; the weekly round does them all. Scanning everything takes an hour or more. Pokémon GO must "
         "be on the map. AIPlaysAll itself plays (the Pi only gives the picture and the taps; Tesseract must be "
         "installed on this computer, and the search of the storage needs agent 0.5.5 on the Pi), or the Python bot "
@@ -162,6 +163,7 @@ const Part PARTS[] = {
     {"teams",        TEAMS_GROUP,           "Make the teams"},
     {"check_team",   TEAMS_GROUP,           "Check the moves and candy of the teams"},
     {"tag_teams",    TEAMS_GROUP,           "Tag the team members"},
+    {"parties",      TEAMS_GROUP,           "Make the battle parties"},
     {"refresh",      TEAMS_GROUP,           "The weekly round"},
     {"catch",        "Catching",            "Catch this Pokémon"},
     {"throw",        "Catching",            "One throw"},
@@ -280,8 +282,8 @@ public:
         )
         , TEAMS_CHOICE(
             "<b>Step:</b><br>What to do with your Pokémon. The weekly round does the leagues, the tags, the Pokémon "
-            "of the last week, shadow, lucky and purified, the teams, their moves and candy, the tags and the "
-            "battle team in one go.",
+            "of the last week, shadow, lucky and purified, the teams, their moves and candy, the tags, the "
+            "battle team and the battle parties in one go.",
             part_database(true),
             LockMode::LOCK_WHILE_RUNNING,
             part_index("refresh")
@@ -1302,6 +1304,10 @@ private:
                 const int n = PokemonGo::Teams::tag_team_members(bot, bot.load_teams());
                 ok = n > 0;
                 how = QString("%1 Pokémon tagged").arg(n);
+            }else if (key == "parties"){
+                const int n = PokemonGo::Teams::make_battle_parties(bot, bot.load_teams(), {}, stop);
+                ok = n > 0;
+                how = QString("%1 battle parties named %2 hold their team").arg(n).arg(PokemonGo::Nav::PARTY_NAME);
             }else if (key == "refresh"){
                 ok = PokemonGo::Teams::teams_refresh(bot, stop);
                 how = ok ? QString("the weekly round is done") : QString("the leagues were not read");

@@ -314,6 +314,16 @@ bool play_game(Host& host, State& state, const QString& package, QJsonObject& da
         beat();
     };
 
+    if (!state.done && !event_run && host.parties_due(package)){
+        try{                                            //  (the battles fight with the saved party: first that one)
+            host.make_parties(package, beat, [&]{ return stop() || time_up(); });
+        }catch (const Flow::Interrupted&){
+            throw;
+        }catch (const std::exception& e){
+            host.log(QString("party: error %1").arg(QString::fromUtf8(e.what())));
+        }
+        beat();
+    }
     if (!state.done && !event_run){                     //  (a run of an event catches: no battles, no teams)
         battles();
     }

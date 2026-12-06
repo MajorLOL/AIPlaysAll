@@ -196,6 +196,12 @@ QJsonValue run_call(Replay& host, const QJsonObject& call){
     if (fn == "check_team"){
         return check_team(host);
     }
+    if (fn == "make_battle_parties"){
+        return make_battle_parties(host, host.load_teams());
+    }
+    if (fn == "parties_due"){
+        return parties_due(host);
+    }
     host.fail("the story asks for the call " + fn + ", which the check does not know");
 }
 

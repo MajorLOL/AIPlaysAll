@@ -1934,6 +1934,8 @@ def teams_refresh(game=None, stop=None):
     if changed and not (stop and stop()):
         tag_team_members(t, game)
     write_battle_team(t.get("teams"), game)
+    if setting("battle_parties", True) and not (stop and stop()):
+        make_battle_parties(t.get("teams"), game, stop=stop)
     c = COL.load_collection(game=game)
     c["refreshed"] = time.strftime("%Y-%m-%d %H:%M")
     COL.save_collection(c, game=game)
@@ -1945,6 +1947,257 @@ def teams_refresh(game=None, stop=None):
     log("teams: " + " | ".join(lines))
     return True
 
+
+# ------------------------------------------------------------------ battle parties ---
+# The game fights with the saved party of a league ('CHOOSE YOUR PARTY' shows it, 6 December); without one it
+# makes a 'Recommended Battle Party' of its own.  So the team of each league becomes a saved party named
+# AIPlaysAll on the PARTY tab of the Battle screen (see battle_nav: party_*).  The player's own parties are
+# left alone: the bot fills its own card, or makes one with the + of the section.
+
+def _party_clear_and_type(text):
+    """The field that has the focus: emptied (end, then 40 x delete) and `text` typed in it."""
+    S.adb("shell", "input keyevent 123 " + " ".join(["67"] * 40))
+    time.sleep(0.4)
+    _type_text(text)
+    time.sleep(0.6)
+
+
+def _party_tab(beat=None):
+    """From the map: main menu -> BATTLE -> the tab PARTY.  Returns (picture, lines) or None."""
+    S.tap(*MENU_BTN)
+    menu_spots = None
+    for step in range(10):
+        shot = _settled(2.0)
+        lines = ocr_lines(shot, 0, None)
+        h, w = shot.shape[:2]
+        kind = BN.party_screen(lines, h)
+        if beat:
+            beat()
+        if kind == "tab":
+            return shot, lines
+        if kind:                                     # (a list or a name from an earlier try: back out of it)
+            S.back()
+            continue
+        k = h / 2208
+        bk = BN.screen_kind(lines, S.on_map(shot), "", k)
+        if bk == "map":
+            S.tap(*MENU_BTN)
+        elif bk == "menu":
+            if menu_spots is None:
+                menu_spots = BN.menu_battle_spots(lines, k)
+            if not menu_spots:
+                save_async("g_party_menu.png", shot)
+                log("party: the BATTLE tile is not found in the main menu (see debug/g_party_menu.png)")
+                return None
+            S.tap(*menu_spots.pop(0))
+        elif bk == "home" or BN.battle_tabs(lines):
+            x, y = BN.party_tab_spot(lines, w, h)
+            log(f"party: tapping the tab PARTY at ({x}, {y})")
+            S.tap(x, y)
+        elif bk == "exit":
+            _cancel_exit(lines)
+        else:
+            S.back()
+    log("party: the PARTY tab of the Battle screen did not open")
+    return None
+
+
+def _party_section(name, shot, lines, beat=None):
+    """Scroll the PARTY tab until the section `name` and the space under it are in view.  Returns (picture,
+    lines, top, bottom) - the y of its title and of the next title (or the bottom of the screen) - or None."""
+    order = [n for n, _c in BN.PARTY_SECTIONS]
+    for i in range(8):
+        h, w = shot.shape[:2]
+        secs = BN.party_sections(lines)
+        here = next((s for s in secs if s[0] == name), None)
+        if here and (here[2] + 0.42 * h < h * 0.95 or any(s[2] > here[2] for s in secs)):
+            nxt = [s[2] for s in secs if s[2] > here[2]]
+            return shot, lines, here[2], (min(nxt) if nxt else int(0.95 * h))
+        if here:                                     # (the title is low on the screen: up with it)
+            S.swipe(w // 2, int(here[2]), w // 2, int(0.2 * h), 600)
+        elif secs and all(order.index(s[0]) > order.index(name) for s in secs):
+            S.swipe(w // 2, int(0.3 * h), w // 2, int(0.8 * h), 600)       # (further up the list)
+        else:
+            S.swipe(w // 2, int(0.8 * h), w // 2, int(0.35 * h), 600)
+        shot = _settled(1.2)
+        lines = ocr_lines(shot, 0, None)
+        if beat:
+            beat()
+    log(f"party: the section {name} is not found on the PARTY tab ({_reads(lines, 80)})")
+    return None
+
+
+def _party_fill(members, first_slot, beat=None):
+    """In the list of the Pokémon (opened from slot `first_slot`, the pink one): search each member by name and
+    CP and tap it, then DONE.  members: [(name, cp)].  False (and CANCEL) when one is not found."""
+    for i, (name, cp) in enumerate(members[first_slot:], start=first_slot):
+        shot = S.screenshot()
+        lines = ocr_lines(shot, 0, None)
+        h, w = shot.shape[:2]
+        field = next(((x, y) for t, x, y in BN.words_of(lines) if _like(BN._plain(t), "SEARCH", 0.8)),
+                     _xy(shot, BN.PICKER_SEARCH))
+        S.tap(*field)
+        time.sleep(1.2)
+        _party_clear_and_type(f"{name}&cp{cp}")
+        S.adb("shell", "input", "keyevent", "66")
+        res = _settled(2.0)
+        rl = ocr_lines(res, 0, None)
+        spot = BN.picker_first(rl, w, h)
+        if beat:
+            beat()
+        if spot is None:
+            save_async("g_party_search.png", res)
+            log(f"party: {name} CP {cp} is not in the list ({_reads(rl, 80)}) - see debug/g_party_search.png")
+            cancel = next(((x, y) for t, x, y in BN.words_of(rl) if _like(BN._plain(t), "CANCEL", 0.8)
+                           and y > 0.85 * h), _xy(res, (0.28, BN.PICKER_DONE[1])))
+            S.tap(*cancel)
+            time.sleep(1.5)
+            return False
+        log(f"party: slot {i + 1}: {name} CP {cp} at {spot}")
+        S.tap(*spot)
+        time.sleep(1.2)
+    import battle_vision as BV
+    shot = S.screenshot()
+    green = [b for b in BV.wide_buttons(shot, 0.8) if b["color"] == "green"]
+    x, y = _xy(shot, BV.button_spot(green[0]) if green else BN.PICKER_DONE)
+    log(f"party: DONE at ({x}, {y})")
+    S.tap(x, y)
+    return True
+
+
+def _party_rename(card_y):
+    """The pencil of the card at `card_y` -> 'Set battle party name' -> AIPlaysAll -> OK."""
+    shot = S.screenshot()
+    h, w = shot.shape[:2]
+    S.tap(int(BN.PARTY_PENCIL_X * w), int(card_y))
+    shot = _settled(1.5)
+    lines = ocr_lines(shot, 0, None)
+    if BN.party_screen(lines, h) != "name":
+        save_async("g_party_name.png", shot)
+        log(f"party: the pencil did not open 'Set battle party name' ({_reads(lines, 80)}) - see debug/g_party_name.png")
+        return False
+    S.tap(*_xy(shot, BN.PARTY_NAME_FIELD))
+    time.sleep(1.2)
+    _party_clear_and_type(BN.PARTY_NAME)
+    S.adb("shell", "input", "keyevent", "66")
+    shot = _settled(1.5)
+    lines = ocr_lines(shot, 0, None)
+    if BN.party_screen(lines, h) == "name":          # (ENTER only closed the keyboard: OK)
+        import battle_vision as BV
+        green = [b for b in BV.wide_buttons(shot, 0.3) if b["color"] == "green"]
+        x, y = _xy(shot, BV.button_spot(green[0]) if green else BN.PARTY_NAME_OK)
+        S.tap(x, y)
+        time.sleep(1.5)
+    shot = _settled(1.0)
+    lines = ocr_lines(shot, 0, None)
+    near = [t for t, _x, y, _w in lines if abs(y - card_y) < 0.03 * h]
+    if not any(BN.is_own_party(BN._party_name(t)) for t in near):
+        save_async("g_party_name.png", shot)
+        log(f"party: the card did not take the name {BN.PARTY_NAME} ({', '.join(near) or 'nothing read'}) - see debug/g_party_name.png")
+        return False
+    log(f"party: the card is named {BN.PARTY_NAME}")
+    return True
+
+
+def party_wanted(teams):
+    """{section name: (team title, [(search name, cp)] in the order lead, switch, closer)}: the leagues with a
+    whole team (the first team of a section counts)."""
+    table = COL.species_table()
+    out = {}
+    for title, tm in (teams or {}).items():
+        cap = BN.section_cap(title)
+        name = next((n for n, c in BN.PARTY_SECTIONS if c and c == cap), None)
+        team = tm.get("team") or []
+        if not name or name in out or len(team) < 3:
+            continue
+        out[name] = (title, [(re.sub(r" [(].*", "", table.get(e["mon"]["species"], {}).get("name", e["mon"]["name"])),
+                              int(e["mon"]["cp"])) for e in team[:3]])
+    return out
+
+
+def parties_due(game):
+    """Option 'Make a battle party of each team': a team changed since its party was made."""
+    if not setting("battle_parties", True):
+        return False
+    t = COL.load_teams(game=game).get("teams") or {}
+    want = {n: [cp for _s, cp in m] for n, (_t, m) in party_wanted(t).items()}
+    return bool(want) and COL.load_collection(game=game).get("parties") != want
+
+
+def make_battle_parties(teams=None, game=None, beat=None, stop=None):
+    """The team of each league as a saved battle party named AIPlaysAll (see above).  Returns how many parties
+    are right afterwards; the collection keeps which teams the parties hold ('parties')."""
+    game = game or current_game()
+    t = teams if teams is not None else COL.load_teams(game=game).get("teams") or {}
+    want = party_wanted(t)
+    if not want:
+        return 0
+    got = _party_tab(beat)
+    if got is None:
+        _bag_to_map()
+        return 0
+    shot, lines = got
+    made = {}
+    try:
+        for name, (title, members) in want.items():
+            if stop and stop():
+                break
+            cps = sorted(cp for _s, cp in members)
+            for attempt in range(2):
+                sec = _party_section(name, shot, lines, beat)
+                if sec is None:
+                    break
+                shot, lines, top, bottom = sec
+                h, w = shot.shape[:2]
+                cards = BN.party_cards(lines, top, bottom, h)
+                own = [c for c in cards if BN.is_own_party(c["name"])]
+                same = [c for c in cards if sorted(c["cps"]) == cps]
+                card = next((c for c in same if BN.is_own_party(c["name"])), None)
+                if card:
+                    log(f"party: {name}: the party {BN.PARTY_NAME} holds the team of {title} already")
+                    made[name] = [cp for _s, cp in members]
+                    break
+                if same and attempt:                 # (just filled: the new card still has the game's name)
+                    if _party_rename(same[-1]["y"]):
+                        made[name] = [cp for _s, cp in members]
+                    break
+                if attempt:
+                    save_async("g_party_tab.png", shot)
+                    log(f"party: {name}: after DONE no card holds CP {cps} ({_reads(lines, 100)}) - see debug/g_party_tab.png")
+                    break
+                if own:
+                    log(f"party: {name}: filling the party {BN.PARTY_NAME} with " + ", ".join(f"{s} CP {c}" for s, c in members))
+                    S.tap(*BN.slot_spots(own[0]["y"], w, h)[0])
+                else:
+                    log(f"party: {name}: a new party (the + of the section) for " + ", ".join(f"{s} CP {c}" for s, c in members))
+                    S.tap(int(BN.PARTY_PLUS_X * w), int(top))
+                    nxt = _settled(1.8)
+                    nl = ocr_lines(nxt, 0, None)
+                    if BN.party_screen(nl, h) == "tab":          # (the + made an empty card: its first slot)
+                        new = [c for c in BN.party_cards(nl, top - 0.02 * h, bottom + 0.3 * h, h)
+                               if not c["cps"] and not BN.is_own_party(c["name"])]
+                        if not new:
+                            save_async("g_party_plus.png", nxt)
+                            log(f"party: {name}: the + made no empty card ({_reads(nl, 100)}) - see debug/g_party_plus.png")
+                            break
+                        S.tap(*BN.slot_spots(new[0]["y"], w, h)[0])
+                pick = _settled(1.8)
+                pl = ocr_lines(pick, 0, None)
+                if BN.party_screen(pl, h) != "picker":
+                    save_async("g_party_picker.png", pick)
+                    log(f"party: {name}: the list of the Pokémon did not open ({_reads(pl, 100)}) - see debug/g_party_picker.png")
+                    break
+                if not _party_fill(members, 0, beat):
+                    break
+                shot = _settled(1.8)
+                lines = ocr_lines(shot, 0, None)
+    finally:
+        _bag_to_map()
+    if made:
+        c = COL.load_collection(game=game)
+        c["parties"] = {**(c.get("parties") or {}), **made}
+        COL.save_collection(c, game=game)
+    return len(made)
 
 def tag_team_members(teams=None, game=None):
     """Give the Pokémon of the teams (and their reserves) the tag of their league: storage -> search for the
@@ -7246,6 +7499,12 @@ def run_one_game(brain, pkg, d):
         def time_up():                             # finish what is going on, start nothing new
             return sum(played.values()) + (time.monotonic() - clock["last"]) > daily_limit() * 60 and not event_holds(d)
 
+        if not run_state["done"] and turn_end is None and parties_due(pkg):
+            try:                                   # (the battles fight with the saved party: first that one)
+                make_battle_parties(game=pkg, beat=beat, stop=lambda: stop() or time_up())
+            except Exception as e:  # noqa: BLE001
+                log(f"party: error {e}")
+            beat()
         if not run_state["done"] and turn_end is None:     # (a run of an event catches: no battles, no teams)
             try:
                 auto_battle(pkg, beat, stop, time_up)       # first the battles (when chosen), then spin and catch
@@ -7709,6 +7968,9 @@ def run_chapter(key):
             ok = any(tm["team"] for tm in t["teams"].values())
             how = (f"teams for {len(t['teams'])} leagues from {len(c.get('mons') or [])} Pokémon" if ok
                    else "no teams: scan your Pokémon first (and read the leagues)")
+        elif key == "parties":
+            n = make_battle_parties(stop=stop)
+            ok, how = n > 0, f"{n} battle parties named {BN.PARTY_NAME} hold their team"
         elif key == "tag_teams":
             n = tag_team_members()
             ok, how = n > 0, f"{n} Pokémon tagged"

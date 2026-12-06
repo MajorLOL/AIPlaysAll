@@ -33,6 +33,8 @@ SYNTHETIC_TEXTS = [
     "G00D EFF0RT", "Y0U W1N", "NEXT BATTLE", "POKÉMON", "Poké Ball", "ATTACK INCOMING", "NOT NOW", "O K", "CL AIM",
     "COLLECT 3", "CLAIM RANK REWARDS!", "CONT1NUE", "NEXT.", "d0ne", "LEAVE", "QUIT", "EXCHANGE", "TRANSFER",
     "Y", "?", "12", "CP1493", "CP 1493", "1493", "CPE1494",
+    "Great League: Mega Edition", "Ultra League", "Master League", "Master League: Mega Edition", "Little Cup", "Great Ultra",
+    "AIPlaysAll", "AIPLAYSAL", "A1PLAYSALL /", "New Party", "Recommended Battle Party",
 ]
 
 
@@ -131,6 +133,13 @@ def build():
         screens[name] = lines
         for i, m in enumerate(mutations(lines, rnd)):
             screens["%s#%d" % (name, i + 1)] = m
+    with open(os.path.join(FIXTURES, "battle_party_screens.json"), encoding="utf-8") as handle:
+        party = json.load(handle)
+    for name, lines in party.items():                   # (the PARTY tab, the list of the Pokémon, the name: 6 December, 1080 x 2340)
+        lines = [[t, x, y, [list(w) for w in ws]] for t, x, y, ws in lines]
+        screens[name] = lines
+        for i, m in enumerate(mutations(lines, rnd)[:3]):
+            screens["%s#%d" % (name, i + 1)] = m
     for name, lines in made_up().items():
         screens[name] = lines
         for i, m in enumerate(mutations(lines, rnd)[:2]):
@@ -195,12 +204,26 @@ def build():
         add("button_texts", bn.button_texts(t, 1768), screen=sid, width=1768)
         add("button_texts", bn.button_texts(t, 1080), screen=sid, width=1080)
         add("result_kind", bn.result_kind(t), screen=sid)
+        for h in (2340, 2208):
+            add("party_screen", bn.party_screen(t, h), screen=sid, height=h)
+        secs = bn.party_sections(t)
+        add("party_sections", secs, screen=sid)
+        for i, (_n, _c, top) in enumerate(secs):
+            bottom = secs[i + 1][2] if i + 1 < len(secs) else 2340
+            add("party_cards", bn.party_cards(t, top, bottom, 2340), screen=sid, top=top, bottom=bottom, height=2340)
+        add("party_cards", bn.party_cards(t, 0, 2340, 2340), screen=sid, top=0, bottom=2340, height=2340)
+        add("party_tab_spot", bn.party_tab_spot(t, 1080, 2340), screen=sid, width=1080, height=2340)
+        add("battle_tabs", bn.battle_tabs(t), screen=sid)
+        add("picker_first", bn.picker_first(t, 1080, 2340), screen=sid, width=1080, height=2340)
+        add("picker_first", bn.picker_first(t, 1768, 2208), screen=sid, width=1768, height=2208)
     for text in SYNTHETIC_TEXTS:
         add("keep_off_label", bn.keep_off_label(text), text=text)
         add("go_on_label", bn.go_on_label(text), text=text)
         add("result_word", bn.result_word(text), text=text)
         add("plain", bn._plain(text), text=text)
         add("league_words", bn.league_words(text), text=text)
+        add("section_cap", bn.section_cap(text), text=text)
+        add("is_own_party", bn.is_own_party(text), text=text)
     # like(): every word of every real screen against the words the bot looks for, and some misreadings
     words = sorted({w[0] for lines in real.values() for l in lines for w in l[3]})
     pairs = set()

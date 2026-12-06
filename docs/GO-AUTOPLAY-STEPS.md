@@ -14,7 +14,7 @@ Every step that Auto play goes through, in the order of a run, with the lines it
 ## The steps
 
 - **Before the game**: [The program starts](#program-start), [Waiting for the start time](#daily-wait), [Starting the app](#app-start), [Layout check](#layout)
-- **First: the battles (only when chosen)**: [GO Battle League](#gbl)
+- **First: the battles (only when chosen)**: [Battle parties](#parties), [GO Battle League](#gbl)
 - **At the start of each app: GO Pass, bag, gifts**: [GO Pass rewards](#go-pass), [The bag first](#bag), [Gifts](#gifts)
 - **On the map: Team GO Rocket, PokéStops and Pokémon**: [Team GO Rocket](#rocket), [A Pokémon on the map](#find-pokemon), [Catching](#catch), [PokéStops](#spin), [Looking around](#look-around)
 - **What can come in between**: [Pokémon storage or bag full](#storage-full), [Pop-ups](#popups), [Stuck: the game is started again](#stuck), [Too hot](#heat)
@@ -91,6 +91,22 @@ The bot checks that the game is drawn where it expects it (the main menu opens w
 **If it stops here:** The log says what was wrong. Check the phone's display size and font size (the defaults) and press Start.
 
 ## First: the battles (only when chosen)
+
+<a id="parties"></a>
+
+### Battle parties
+
+**When:** A team of a league (made by *Your Pokémon and teams*) is not yet in a saved battle party: before the battles, on each app.
+
+The game fights with the saved party of a league; without one it makes a "Recommended Battle Party" of its own. So the bot opens the main menu, BATTLE, the tab PARTY and, for Great, Ultra and Master League, fills its own party named AIPlaysAll (or makes one with the green + of the section): each Pokémon is searched by name and CP, in the order lead, switch, closer, then DONE and the name. Your own parties are left alone.
+
+**In the log:** `party:`, `a new party (the + of the section) for`, `the card is named`, `holds the team of`
+
+**Picture:** `g_party_menu.png`, `g_party_tab.png`, `g_party_plus.png`, `g_party_picker.png`, `g_party_search.png`, `g_party_name.png`
+
+**Then:** The battles (only when chosen), then the GO Pass, the bag and the gifts.
+
+**If it stops here:** Nothing is lost: the party is made again on the next run. A picture in the log shows the screen that was not as expected; you can also make the party by hand on the PARTY tab and name it AIPlaysAll.
 
 <a id="gbl"></a>
 

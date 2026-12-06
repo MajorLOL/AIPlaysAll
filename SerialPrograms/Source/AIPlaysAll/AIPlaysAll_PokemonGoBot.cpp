@@ -434,6 +434,17 @@ void PhoneBot::teams_refresh(const QString&, const Daily::Ask& stop){
     Teams::teams_refresh(*this, [&]{ return stop && stop(); });
 }
 
+bool PhoneBot::parties_due(const QString&){
+    if (!wanted("battle_parties") || m_pvpoke == nullptr){
+        return false;
+    }
+    return Teams::parties_due(*this);
+}
+
+void PhoneBot::make_parties(const QString&, const Daily::Beat& beat, const Daily::Ask& stop){
+    Teams::make_battle_parties(*this, load_teams(), [&]{ if (beat){ beat(); } }, [&]{ return stop && stop(); });
+}
+
 
 //  ---- your Pokémon and the teams
 

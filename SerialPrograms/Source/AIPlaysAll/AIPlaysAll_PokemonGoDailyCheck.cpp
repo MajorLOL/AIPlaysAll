@@ -220,6 +220,27 @@ public:
         script("teams", [&](const QString&) -> std::optional<bool>{ return on_stop(); });
         out("teams_end", "the end of the teams");
     }
+    bool parties_due(const QString& package) override{
+        const QJsonArray event = out("parties_due", "is it time for the battle parties");
+        if (event.at(2).toString() != package){
+            fail("the app differs: the Python code asked for " + event.at(2).toString() + ", the port: " + package);
+        }
+        return event.at(3).toBool();
+    }
+    void make_parties(const QString& package, const Beat& on_beat, const Ask& on_stop) override{
+        const QJsonArray event = out("make_parties", "the battle parties of " + package);
+        if (event.at(2).toString() != package){
+            fail("the app differs: the Python code made the parties of " + event.at(2).toString() + ", the port: " + package);
+        }
+        if (spec().contains("parties_error")){
+            throw std::runtime_error(spec().value("parties_error").toString().toStdString());
+        }
+        on_beat();
+        const QJsonArray end = out("parties_end", "the end of the battle parties");
+        if (end.at(2).toBool() != on_stop()){
+            fail("stop() differs at the end of the battle parties");
+        }
+    }
     void watchdog(const QString& package, bool start) override{
         const QJsonArray event = out("watchdog", "the watchdog");
         if (event.at(2).toString() != package || event.at(3).toString() != (start ? "start" : "stop")){

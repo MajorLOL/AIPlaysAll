@@ -509,3 +509,155 @@ def party_use_spots(lines, k=1.0):
         spots.append((int(PARTY_BUTTON_FALLBACK[0] * k), max(ys)))
     spots.append((int(PARTY_BUTTON_FALLBACK[0] * k), int(PARTY_BUTTON_FALLBACK[1] * k)))
     return spots
+
+
+# --------------------------------------------------------------- battle parties ---
+# The PARTY tab of the Battle screen (main menu -> BATTLE -> tab PARTY): a section for each league (GREAT LEAGUE,
+# ULTRA LEAGUE, MASTER LEAGUE, then GYMS & RAIDS and POWER SPOTS), each with a green + right of its title and
+# under it the saved parties of that league.  A party is a card: its name with a pencil and a bin on the right,
+# the CP of its three Pokémon, their pictures (an empty slot shows a +) and their names.  A tap on a slot opens
+# the list of the Pokémon storage with the three members on top (the pink one is the slot that a tap on a
+# Pokémon fills; after a tap the pink moves on to the next slot), a Search bar, CANCEL and DONE.  The pencil
+# opens 'Set battle party name' (a field, OK and CANCEL).  The GO Battle League's 'CHOOSE YOUR PARTY' shows the
+# saved party of the league.  Seen on 6 December (a phone of 1080 x 2340); all places in screen fractions.
+PARTY_NAME = "AIPlaysAll"
+PARTY_SECTIONS = (("GREAT LEAGUE", 1500), ("ULTRA LEAGUE", 2500), ("MASTER LEAGUE", 10000),
+                  ("GYMS & RAIDS", 0), ("POWER SPOTS", 0))
+PARTY_TAB = (0.70, 0.068)               # the tab PARTY at the top (when its word is not read)
+PARTY_PLUS_X = 0.866                    # the green + of a section: right of its title, at the same height
+PARTY_PENCIL_X = 0.771                  # the pencil of a card: right of its name
+PARTY_CP_BELOW = (0.04, 0.11)           # the row of the CP of a card: this far under its name
+PARTY_SLOT_BELOW = 0.135                # the pictures of the three slots: this far under the name of the card
+PARTY_SLOT_X = (0.22, 0.498, 0.776)
+PARTY_CARD_H = 0.25                     # a card from its name down to the names of its Pokémon
+PARTY_NAME_FIELD = (0.5, 0.447)         # 'Set battle party name': the field and the OK button
+PARTY_NAME_OK = (0.5, 0.538)
+PICKER_SEARCH = (0.5, 0.248)            # the list: the Search bar, the first Pokémon, DONE
+PICKER_FIRST = (0.18, 0.39)
+PICKER_DONE = (0.731, 0.93)
+
+
+def section_cap(title):
+    """The league of a team title as a section of the PARTY tab: 'Great League: Mega Edition' -> 1500,
+    'Ultra League' -> 2500, 'Master League ...' -> 10000, 0 for anything else."""
+    words = set(_norm(title))
+    for name, cap in PARTY_SECTIONS:
+        if cap and set(_norm(name)) <= words:
+            return cap
+    return 0
+
+
+def _line_is(text, name, th=0.85):
+    return like(re.sub(r"[^A-Z&]+", "", text.upper()), re.sub(r"[^A-Z&]+", "", name), th)
+
+
+def party_sections(lines):
+    """The titles of the sections on the PARTY tab: [(name, cap, y)] from top to bottom.  Only a line that is
+    the title and nothing else (the Battle tab has 'GREAT LEAGUE: MEGA EDITION' on its card)."""
+    out = []
+    for t, _x, y, _ws in lines:
+        for name, cap in PARTY_SECTIONS:
+            if _line_is(t, name):
+                out.append((name, cap, y))
+                break
+    return sorted(out, key=lambda s: s[2])
+
+
+def party_screen(lines, h=2340):
+    """Which screen of making a party is up?
+
+    name     'Set battle party name'
+    picker   the list of the Pokémon (Search, CANCEL at the bottom, no section titles)
+    tab      the PARTY tab (a section title, not the GO BATTLE LEAGUE card)
+    ''       something else
+    """
+    if _phrase(lines, "SET BATTLE PARTY NAME", 0.75) or _glued(lines, "SETBATTLEPARTYNAME"):
+        return "name"
+    ws = words_of(lines)
+    if (any(like(_plain(w), "SEARCH", 0.8) for w, _x, _y in ws)
+            and any(like(_plain(w), "CANCEL", 0.8) and y > 0.85 * h for w, _x, y in ws)):
+        return "picker"
+    if party_sections(lines) and not _phrase(lines, "GO BATTLE LEAGUE"):
+        return "tab"
+    return ""
+
+
+def battle_tabs(lines):
+    """The tabs BATTLE and PARTY at the top of the Battle screen are read ('BATTLE PARTY')."""
+    return _phrase(lines, "BATTLE PARTY") or _glued(lines, "BATTLEPARTY")
+
+
+def party_tab_spot(lines, w=1080, h=2340):
+    """Where to tap the tab PARTY at the top of the Battle screen."""
+    for t, x, y in words_of(lines):
+        if y < 0.12 * h and x > 0.5 * w and like(_plain(t), "PARTY", 0.8):
+            return (x, y)
+    return (int(PARTY_TAB[0] * w), int(PARTY_TAB[1] * h))
+
+
+def _cps_of(ws):
+    out = []
+    for w, x, _y in ws:
+        m = re.fullmatch(r"[A-Z]{0,3}(\d{2,4})", _plain(w))
+        if m and 10 <= int(m.group(1)) <= 9999:
+            out.append((int(m.group(1)), x))
+    return [cp for cp, _x in sorted(out, key=lambda c: c[1])]
+
+
+def party_cards(lines, top, bottom, h=2340):
+    """The cards of a section (between the y of its title and of the next one): [{"name", "y", "cps"}] from
+    top to bottom.  A card is a line with the CP of its Pokémon and its name just above it; a card without
+    Pokémon has no CP: then a line that reads like a party name ('NEW PARTY', the bot's own name) counts."""
+    rows = [(t, y, _cps_of(ws)) for t, _x, y, ws in lines if top < y < bottom]
+    cards = []
+    used = set()
+    for t, y, cps in rows:
+        if not cps or "CP" not in t.replace(" ", "") and len(cps) < 2:
+            continue
+        above = [(y - y2, t2, y2) for t2, y2, c2 in rows
+                 if PARTY_CP_BELOW[0] * h <= y - y2 <= PARTY_CP_BELOW[1] * h and not c2]
+        if not above:
+            continue
+        _d, name, ny = min(above)
+        used.add(ny)
+        cards.append({"name": _party_name(name), "y": ny, "cps": cps[:3]})
+    for t, y, cps in rows:
+        if y not in used and not cps and (_line_is(_party_name(t), "NEW PARTY")
+                                          or _line_is(_party_name(t), PARTY_NAME.upper())):
+            cards.append({"name": _party_name(t), "y": y, "cps": []})
+    return sorted(cards, key=lambda c: c["y"])
+
+
+def _party_name(text):
+    """The name of a card without what OCR makes of the pencil and the bin ('NEW PARTY 7' -> 'NEW PARTY')."""
+    words = text.split()
+    while len(words) > 1 and len(re.sub(r"[^A-Z]", "", _plain(words[-1]))) <= 1:
+        words.pop()
+    return " ".join(words)
+
+
+def is_own_party(name):
+    return _line_is(name, PARTY_NAME.upper(), 0.8)
+
+
+def slot_spots(card_y, w=1080, h=2340):
+    """Where to tap the three slots of a card."""
+    return [(int(x * w), int(card_y + PARTY_SLOT_BELOW * h)) for x in PARTY_SLOT_X]
+
+
+def picker_first(lines, w=1080, h=2340):
+    """The first Pokémon of the list after a search: (x, y) a bit under its CP, None when the list shows no CP
+    (nothing found).  The three members on top have no CP; the grid starts under the Search bar."""
+    search = next((y for t, _x, y in words_of(lines) if like(_plain(t), "SEARCH", 0.8)), PICKER_SEARCH[1] * h)
+    found = []
+    for t, _x, y, ws in lines:
+        if y <= search + 0.02 * h or y > 0.88 * h:
+            continue
+        for w2, x, _y in ws:
+            m = re.fullmatch(r"[A-Z]{0,3}(\d{2,4})", _plain(w2))
+            if m and 10 <= int(m.group(1)) <= 9999:
+                found.append((y, x))
+    if not found:
+        return None
+    y, x = min(found, key=lambda p: (round(p[0] / (0.03 * h)), p[1]))
+    return (int(min(x, 0.85 * w)), int(y + 0.05 * h))
