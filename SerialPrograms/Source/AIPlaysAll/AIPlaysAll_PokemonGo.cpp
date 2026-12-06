@@ -529,7 +529,6 @@ public:
             add("daily_cycle", daily);
             add("rocket_fight", m_preset.rocket || (chosen && (bool)ROCKET_ON));
             add("quests", m_preset.quests || (chosen && (bool)QUESTS_ON));
-            add("daily_incense", chosen && (bool)DAILY_INCENSE);
             add("curveball", catching && (bool)CURVEBALL);
             add("fast_catch", catching && (bool)FAST_CATCH);
             add("buddy", catching && (bool)BUDDY);
@@ -1002,6 +1001,9 @@ private:
         for (const std::pair<QString, bool>& option : start.options){
             switches[option.first] = option.second;
         }
+        //  The daily incense is not one of the switches that the agent passes to the bot of the Pi (an older agent refuses a switch it does not
+        //  know): only AIPlaysAll's own play is told, the bot of the Pi uses it by itself (its setting is on unless its web page said otherwise).
+        switches["daily_incense"] = m_preset.kind == Kind::SERVICE && m_preset.choose && (bool)DAILY_INCENSE;
         PokemonGo::Bot::Texts texts;
         if (!start.throw_target.isEmpty()){
             texts["throw_target"] = start.throw_target;
