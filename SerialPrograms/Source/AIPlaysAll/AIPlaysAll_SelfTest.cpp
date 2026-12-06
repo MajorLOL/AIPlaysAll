@@ -5200,7 +5200,7 @@ int check_next_steps(Logger& logger){
     check(lap_places == 4 && laps_fine, "the laps and their steps, in the story's data");
     check(rod_ways == 2 && rod_ways_fine, "the ways to the fishing rods");
     check(gifts == 4 && gifts_fine, "the Pokemon that are given, and their scenes");
-    check(patient_talks == 5 && patient_fine, "the talks with someone who walks around");
+    check(patient_talks == 6 && patient_fine, "the talks with someone who walks around");
     check(woken == 1, "the SNORLAX that may be left asleep");
 
     //  The towns before the next steps: as many steps as in build 31 (a
