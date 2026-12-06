@@ -456,8 +456,13 @@ void visit_friend(Host& host, const Friend& f, bool want_open, bool want_send, S
                 host.log(QString("gifts: tapped OPEN for %1 but the gift screen is still open").arg(name));
                 host.back();
                 host.sleep(2);
-            }else if (any_text(lines, {"MAXIMUM"}) || any_text(lines, {"LIMIT"}) || any_text(lines, {"BAG", "FULL"})){
-                host.log("gift limit reached or bag full - no more opening today");
+            }else if (any_text(lines, {"BAG", "FULL"})){  //  (build 0.3.0.32: this blocked the whole day, also after the bag had room)
+                host.log("gifts: the bag is full - no more opening in this round (the next round tries again)");
+                state.bag_full_round = true;
+                host.back();
+                host.sleep(2);
+            }else if (any_text(lines, {"MAXIMUM"}) || any_text(lines, {"LIMIT"})){
+                host.log("gift limit reached - no more opening today");
                 state.open_blocked = true;
                 host.back();
                 host.sleep(2);
@@ -653,7 +658,7 @@ void gifts_round(Host& host){
             }
             seen.insert(f.name);
             new_names = true;
-            const bool o = want_open && !state.open_blocked && f.gift;
+            const bool o = want_open && !state.open_blocked && !state.bag_full_round && f.gift;
             //  a friend with an unopened gift is only visited when opening is on (tapping that friend always opens the gift screen first)
             const bool snd = want_send && !state.send_blocked && !state.sent.contains(f.name) && !f.arrow && (!f.gift || o);
             if (want_send && f.arrow && !o){
