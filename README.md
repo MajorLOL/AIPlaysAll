@@ -31,7 +31,7 @@ Every change is built and tested by GitHub Actions (the interface, the setup, ev
 | Twitch stream with chat votes, streaming without OBS | Experimental |
 | **Linux** (AppImage) and **macOS** (Apple Silicon, not signed by Apple), and remote control in the browser | Experimental, built and tested without a screen only: [Linux and macOS](docs/LINUX-MAC.md) |
 
-**In development** (open pull requests, not in a build yet): Pokémon GO's free Daily Adventure Incense once a day, a bag clean-up set for each GO app, and making the best team a Battle Party in the game. What comes next: the [roadmap](ROADMAP.md) and the [milestones](MILESTONES.md).
+**In development** (open pull requests, not in a build yet): a bag clean-up set for each GO app, and making the best team a Battle Party in the game. What comes next: the [roadmap](ROADMAP.md) and the [milestones](MILESTONES.md).
 
 Have one of these? The [hardware test list](docs/HARDWARE-TESTS.md) says what to try and what you should see.
 

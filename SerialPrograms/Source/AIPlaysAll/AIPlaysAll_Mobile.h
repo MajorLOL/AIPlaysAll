@@ -194,10 +194,6 @@ public:
     //  Touch events one after another in one command (/v1/touch, the feature "touch"); `out` is what the phone wrote (an Android that does
     //  not know these events says so there).
     bool touch(const std::vector<MobileTouch>& events, QString& out, QString* error = nullptr) const;
-    //  A gesture of the REAL finger (/v1/finger, the feature "finger" of agent 0.5.6): a touch screen of its own that scrcpy's server adds to the
-    //  phone, for a screen that takes no made-up touch (the card of the Daily Adventure Incense).  `events` on the real screen: [DOWN|UP, x, y],
-    //  [MOVE, x, y, ms], [WAIT, ms].  False: it was not played ("error" says why: an older agent does not know /v1/finger).
-    bool finger(const QJsonArray& events, QString* error = nullptr) const;
 
     //  A Pokémon GO app ("package", for instance com.nianticlabs.pokemongo; /v1/app): close it, start it (the call does not wait for the
     //  game to be up), ask how that start is going, and let go of the start command that still runs.

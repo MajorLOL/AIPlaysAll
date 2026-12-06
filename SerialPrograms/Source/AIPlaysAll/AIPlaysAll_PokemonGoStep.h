@@ -117,10 +117,6 @@ public:
     //  'incubated', 'nothing' or 'failed'; never an incubator that costs PokéCoins; throws std::runtime_error).
     virtual bool eggs_due() = 0;
     virtual QString incubate_eggs() = 0;
-    //  Is it time for the Daily Adventure Incense of this app (incense_due()), and use it (use_daily_incense(): 'activated', 'absent', 'nofinger' or
-    //  'failed'; the incense on its card is touched with the real finger of the agent; throws std::runtime_error).
-    virtual bool incense_due() = 0;
-    virtual QString use_daily_incense() = 0;
     //  The Team GO Rocket battle: 'failed' when it did not work out (throws std::runtime_error).
     virtual QString rocket_battle() = 0;
     //  What is done at the map, the stop and the catch screen: the seconds to wait.  (The host calls Map::do_map(), Map::do_pokestop() and

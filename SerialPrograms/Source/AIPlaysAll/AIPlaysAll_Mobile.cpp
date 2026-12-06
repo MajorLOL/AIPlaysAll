@@ -1124,13 +1124,6 @@ bool MobileAgent::touch(const std::vector<MobileTouch>& events, QString& out, QS
     return true;
 }
 
-bool MobileAgent::finger(const QJsonArray& events, QString* error) const{
-    QJsonObject body;
-    body["events"] = events;
-    Reply reply;
-    return request("POST", "/v1/finger", QJsonDocument(body).toJson(QJsonDocument::Compact), reply, error);
-}
-
 bool MobileAgent::app(const char* action, const QString& package, Reply& reply, QString* error) const{
     QJsonObject body;
     body["action"] = QString::fromLatin1(action);

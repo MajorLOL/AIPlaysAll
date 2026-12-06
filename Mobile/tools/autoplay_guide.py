@@ -161,11 +161,10 @@ POINTS = [
         "when": "The first map of a run and of each app, when *Clean up a full bag* is on.",
         "does": "The main menu is opened to see whether the bag is full (the menu marks ITEMS as FULL). When "
                 "it is, the bag is cleaned up: of each potion, revive, ball and berry it keeps the number you "
-                "set under *What a clean-up keeps* and throws the rest away, never more. Opening the bag "
-                "writes \"daily incense: step ...\" lines: that is the same walk through the menu.",
+                "set under *What a clean-up keeps* and throws the rest away, never more.",
         "log": ["menu check: ", "the bag is full at the start", "bag clean-up: the bag is full - discarding: ",
-                "bag clean-up: done - ", "daily incense: step "],
-        "pictures": ["g_menu", "g_incense_menu", "g_incense_sN", "g_bag_discard_N"],
+                "bag clean-up: done - ", "bag: step "],
+        "pictures": ["g_menu", "g_bag_menu", "g_bag_sN", "g_bag_discard_N"],
         "funcs": ["bag_first", "check_menu_full", "clean_bag", "_open_bag"],
         "stop": "Close the bag and the main menu (back to the map) and press Start. What was thrown away is "
                 "gone; the rest is counted again.",
@@ -312,7 +311,7 @@ POINTS = [
 SHOT = {
     "app-start": "g_map_none",
     "layout": "g_map_none",
-    "bag": "g_incense_menu",
+    "bag": "g_bag_menu",
     "go-pass": "g_quest_rewards",
     "gifts": "g_gifts_start",
     "rocket": "g_rocket_s0",
@@ -320,14 +319,14 @@ SHOT = {
     "catch": "g_vangscherm",
     "spin": "g_pokemon_na_tik",
     "look-around": "g_map_none",
-    "storage-full": "g_incense_menu",
+    "storage-full": "g_bag_menu",
     "popups": "g_group_screen",
     "stuck": "g_stuck",
     "gbl": "g_battle_party",
 }
 # More pictures of a step, after its screen.
 MORE = {
-    "bag": ["g_incense_s1", "g_bag_discard_1"],
+    "bag": ["g_bag_s1", "g_bag_discard_1"],
     "go-pass": ["g_quest_0"],
     "gifts": ["g_friend_profile"],
     "rocket": ["g_rocket"],
@@ -382,10 +381,6 @@ OTHER_PICTURES = {
     "g_tag_page": "Your Pokémon and teams (tags)",
     "g_tag_pick": "Your Pokémon and teams (tags)",
     "g_tag_refusedN": "Your Pokémon and teams (tags)",
-    "g_incense_aN": "the daily incense of the Python bot",
-    "g_incense_bag": "the daily incense of the Python bot",
-    "g_incense_bag_end": "the daily incense of the Python bot",
-    "g_incense_card": "the daily incense of the Python bot",
 }
 
 # What the screen classifier's names mean (they are in the log: "stuck on 'menusScreen'").

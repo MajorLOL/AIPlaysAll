@@ -27,7 +27,7 @@ class BagGolden(unittest.TestCase):
         for story in M.all_stories():
             for call in story["spec"]["calls"]:
                 calls[call["fn"]] = calls.get(call["fn"], 0) + 1
-        for fn in ("plain_name", "rules", "bag_plan", "bag_keep", "bag_rows", "bag_like", "incense_tile", "bag_ocr", "discard_dialog", "canvas",
+        for fn in ("plain_name", "rules", "bag_plan", "bag_keep", "bag_rows", "bag_like", "bag_ocr", "discard_dialog", "canvas",
                    "set_discard_number", "open_bag", "bag_to_map", "clean_bag", "check_menu_full", "close_game_completely", "check_all_full",
                    "cancel_exit", "cancel_discard", "leave_question"):
             self.assertGreaterEqual(calls.get(fn, 0), 2, fn)
