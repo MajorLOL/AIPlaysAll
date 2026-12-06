@@ -4387,6 +4387,28 @@ def _egg_buying(lines):
     return any(word in text for word in EGG_BUY)
 
 
+EGG_TABS_BAND = 0.15         # the tabs TAGS / POKÉMON / EGGS are in the top 15 % of the screen
+
+
+def egg_tab(lines, h):
+    """Where the tab EGGS is: the word itself, read at full size from the very top (on the Fold3 the tabs are
+    above the 100 px the other reads leave out, and their pale grey letters are lost in a smaller picture);
+    when only TAGS and POKÉMON are read, as far right of POKÉMON as TAGS is left of it.  (x, y) or None."""
+    found = {}
+    for w, x, y in BN.words_of(lines):
+        if y >= EGG_TABS_BAND * h:
+            continue
+        for target in ("EGGS", "POKEMON", "TAGS"):
+            if target not in found and BN.like(w.upper(), target, 0.8):
+                found[target] = (x, y)
+    if "EGGS" in found:
+        return found["EGGS"]
+    if "POKEMON" in found and "TAGS" in found and found["TAGS"][0] < found["POKEMON"][0]:
+        (tx, _ty), (px, py) = found["TAGS"], found["POKEMON"]
+        return (2 * px - tx, py)
+    return None
+
+
 def eggs_due():
     return setting("eggs", True) and time.time() - egg_state["t"] >= EGG_EVERY
 
@@ -4413,9 +4435,12 @@ def incubate_eggs():
         why = "no POKÉMON in the main menu"
     else:
         shot = _settled(2.5)
-        if not _tap_menu_word(ocr_lines(shot, 100, None, 0.6), "EGGS", 0.0, 0.15, h):
-            why = "no tab EGGS"
+        tab = egg_tab(ocr_lines(shot, 0, int(EGG_TABS_BAND * h)), h)
+        if not tab:
+            why = "no tab EGGS (debug/g_eggs_tabs.png)"
+            save_async("g_eggs_tabs.png", shot)
         else:
+            S.tap(*tab)
             shot = _settled(2.0)
             tried = set()
             why = f"every egg that was tapped ({EGG_TRIES}) is in an incubator already"
