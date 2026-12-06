@@ -257,6 +257,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - M `SerialPrograms/Source/Controllers/ControllerSession.cpp`
 - M `SerialPrograms/Source/Controllers/ControllerStateTable.cpp`
 - M `SerialPrograms/Source/Controllers/StandardHid/StandardHid_Keyboard.cpp`
+- M `SerialPrograms/Source/Controllers/SerialPort/SerialPortPollerQt.cpp`, `SerialPortPollerQt.h`
 
 ## `SerialPrograms/Source/GameConsole`
 
