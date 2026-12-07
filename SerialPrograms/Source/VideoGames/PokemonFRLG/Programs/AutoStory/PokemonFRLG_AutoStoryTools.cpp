@@ -2080,11 +2080,28 @@ void walk_leg(StoryRuntime& rt, const StoryScript& script, int32_t leg_index){
     rt.console.log(std::string("Walking: ") + leg.name);
     //  (Build 62) Where no wild Pokemon can come (see battle_instead_of_warp()).
     rt.no_wild_here = false;
+    const std::vector<StoryRun> runs = merge_runs(script.leg_runs(leg), leg.run_count, rt.verify_walking);
     if (leg.start_map < script.map_name_count){
         const std::string here = script.map_names[leg.start_map];
         rt.no_wild_here = here.compare(0, 10, "Navel Rock") == 0 || here.compare(0, 12, "Birth Island") == 0;
+        //  (Build 0.3.0.43) A leg in a building without wild Pokemon, or in a
+        //  town, that is only plain walking (no tile the generator marked
+        //  for encounters, no water): the fade at its warp cannot be a wild
+        //  battle. Each door took the look of battle_instead_of_warp()
+        //  before: 3 s times the wait factor (7 s at x2.29), and 21 s at
+        //  the door of Celadon Gym, where the picture outside passed for a
+        //  battle's text box (report of 7 December, 20:14).
+        bool plain = true;
+        for (const StoryRun& run : runs){
+            if (run.kind != RunKind::WALK && run.kind != RunKind::JUMP){
+                plain = false;
+                break;
+            }
+        }
+        if (plain && (story_building_without_wild(here) || story_town(here))){
+            rt.no_wild_here = true;
+        }
     }
-    const std::vector<StoryRun> runs = merge_runs(script.leg_runs(leg), leg.run_count, rt.verify_walking);
 
     //  Which way the player faces is what our own last move left. The
     //  route only guesses it (a scene may have turned the player), so it is
