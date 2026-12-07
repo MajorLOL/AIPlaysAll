@@ -50,6 +50,7 @@
 #include "AIPlaysAll_PokemonGoFight.h"
 #include "AIPlaysAll_PokemonGoFlow.h"
 #include "AIPlaysAll_PokemonGoMinigame.h"
+#include "AIPlaysAll_Usage.h"
 #include "AIPlaysAll_PokemonGoLayout.h"
 #include "AIPlaysAll_PokemonGoLock.h"
 #include "AIPlaysAll_PokemonGoLoop.h"
@@ -252,6 +253,7 @@ QString MobileVideo::error() const{
 }
 
 void MobileVideo::run(){
+    usage_name_thread(m_pictures ? "Phone picture in (from the Pi)" : "Phone picture in, for OBS (JPEG only)");
     while (!m_stop){
         const QString why = read_stream();
         if (m_stop){
@@ -374,7 +376,11 @@ QString MobileVideo::read_stream(){
             const bool whole = jpeg.size() >= 4 &&
                 (unsigned char)jpeg[0] == 0xff && (unsigned char)jpeg[1] == 0xd8 &&
                 (unsigned char)jpeg[jpeg.size() - 2] == 0xff && (unsigned char)jpeg[jpeg.size() - 1] == 0xd9;
-            const QImage picture = m_pictures ? QImage::fromData(jpeg, "JPEG") : QImage();
+            QImage picture;
+            if (m_pictures){
+                UsageScope usage(UsagePart::PHONE_PICTURES);
+                picture = QImage::fromData(jpeg, "JPEG");
+            }
             if (m_pictures ? !picture.isNull() : whole){
                 {
                     std::lock_guard<std::mutex> lock(m_lock);

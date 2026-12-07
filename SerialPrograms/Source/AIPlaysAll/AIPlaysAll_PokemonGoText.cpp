@@ -22,6 +22,7 @@
 #include <QProcessEnvironment>
 #include <QStandardPaths>
 #include "AIPlaysAll_PokemonGoText.h"
+#include "AIPlaysAll_Usage.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -260,6 +261,9 @@ bool run_program(const QString& program, const QStringList& arguments, const std
     if (!process.waitForStarted(10000)){
         return false;
     }
+    //  Its processor time, in "where the processor goes" (AIPlaysAll_Usage.h):
+    //  a process of its own, outside the program's own number.
+    const UsageProcess measured((int64_t)process.processId());
     process.write(reinterpret_cast<const char*>(png.data()), (qint64)png.size());
     process.closeWriteChannel();
     if (!process.waitForFinished(timeout_msec)){
@@ -268,6 +272,10 @@ bool run_program(const QString& program, const QStringList& arguments, const std
         throw std::runtime_error("the tesseract program did not answer in " + std::to_string(timeout_msec / 1000) + " s");
     }
     output = process.readAllStandardOutput();
+    const double seconds = measured.seconds();
+    if (seconds >= 0){
+        usage_add(UsagePart::TEXT_PHONE, seconds);
+    }
     return true;
 }
 

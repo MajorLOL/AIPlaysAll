@@ -32,6 +32,7 @@
 #include "AIPlaysAll_DirectStream.h"
 #include "AIPlaysAll_CardClaim.h"
 #include "AIPlaysAll_CardFeed.h"
+#include "AIPlaysAll_Usage.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -95,6 +96,7 @@ VideoFrameConverter& converter(){
 }
 
 void encode(QVideoFrame frame, int width, int height){
+    UsageScope usage(UsagePart::OBS_CARD);
     const ImageRGB32 converted = converter().convert(frame);
     frame = QVideoFrame();
     QImage image = converted ? to_QImage_ref(converted) : QImage();

@@ -9,6 +9,7 @@
 #include "CommonFramework/ImageTypes/ImageViewRGB32.h"
 #include "ML/Inference/ML_PaddleOCRPipeline.h"
 #include "OCR_PaddleOCR.h"
+#include "AIPlaysAll/AIPlaysAll_Usage.h"
 
 namespace PokemonAutomation{
 namespace OCR{
@@ -104,6 +105,8 @@ std::string paddle_ocr_read(Language language, const ImageViewRGB32& image, Page
 //    image.save("ocr-" + std::to_string(c++) + ".png");
 
     ML::PaddleOCRPipeline& paddle_instance = ensure_paddle_ocr_instance(language);
+    //  AIPlaysAll: where the processor goes (AIPlaysAll_Usage.h).
+    AIPlaysAll::UsageScope usage(AIPlaysAll::UsagePart::TEXT);
     
     // Run inference with the paddle model. 
     // PaddleOCR with Onnx is threadsafe, so a single instance can be called by multiple threads.

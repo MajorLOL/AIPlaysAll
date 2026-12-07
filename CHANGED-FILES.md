@@ -223,6 +223,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - M `SerialPrograms/Source/CommonFramework/ResourceDownload/ResourceDownloadHelpers.h`
 - M `SerialPrograms/Source/CommonFramework/StaticGlobals.cpp`
 - M `SerialPrograms/Source/CommonFramework/Tools/FileDownloader.cpp`
+- M `SerialPrograms/Source/CommonFramework/Tools/GlobalThreadPools.cpp`
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/CameraWidgetQt6.5.cpp`
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/CameraWidgetQt6_QQuickWidget.cpp`
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/CameraWidgetQt6_QQuickWidget.h`
@@ -245,6 +246,9 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - M `SerialPrograms/Source/CommonTools/Async/InferenceRoutines.h`
 - M `SerialPrograms/Source/CommonTools/Async/InferenceSession.cpp`
 - M `SerialPrograms/Source/CommonTools/Audio/AudioPerSpectrumDetectorBase.cpp`
+- M `SerialPrograms/Source/CommonTools/InferencePivots/VisualInferencePivot.cpp`
+- M `SerialPrograms/Source/CommonTools/OCR/OCR_PaddleOCR.cpp`
+- M `SerialPrograms/Source/CommonTools/OCR/OCR_RawTesseractOCR.cpp`
 - M `SerialPrograms/Source/CommonTools/Options/QtWidgets/StringSelectWidget.cpp`
 
 ## `SerialPrograms/Source/ComputerPrograms`

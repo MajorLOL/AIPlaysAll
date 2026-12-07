@@ -21,6 +21,7 @@
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_RunHealth.h"
+#include "AIPlaysAll_Usage.h"
 #include "AIPlaysAll_Scrub.h"
 #include "AIPlaysAll_TestLog.h"
 
@@ -349,6 +350,13 @@ TestLogResult make_test_log(const TestLogRequest& request){
         const QStringList health = run_health_report_lines();
         if (!health.isEmpty()){
             report += "\n\n" + health.join("\n") + "\n";
+        }
+    }
+    //  And where the processor goes (AIPlaysAll_Usage.h).
+    if (!request.report.contains("## Where the processor goes")){
+        const QStringList usage = usage_report_lines();
+        if (!usage.isEmpty()){
+            report += "\n\n" + usage.join("\n") + "\n";
         }
     }
     if (!zip.add("report.md", report.toUtf8(), true)){

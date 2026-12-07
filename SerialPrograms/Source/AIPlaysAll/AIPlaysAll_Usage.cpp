@@ -1,0 +1,919 @@
+/*  AIPlaysAll Usage: where the processor goes
+ *
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
+ *  (https://github.com/PokemonAutomation/).
+ *
+ */
+
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <mutex>
+#include <set>
+#include <thread>
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QSaveFile>
+#include <QWidget>
+#include "AIPlaysAll_InstancePaths.h"
+#include "AIPlaysAll_Instances.h"
+#include "AIPlaysAll_Usage.h"
+
+#if defined(_WIN32)
+#include <Windows.h>
+#include <TlHelp32.h>
+#else
+#include <pthread.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+#endif
+#if defined(__linux__)
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+#endif
+
+namespace PokemonAutomation{
+namespace AIPlaysAll{
+
+
+namespace{
+
+constexpr size_t PARTS = (size_t)UsagePart::COUNT;
+constexpr size_t MINUTE_SAMPLES = 6;        //  a sample every 10 s
+constexpr size_t RECENT_SAMPLES = 60;       //  10 minutes
+constexpr const char* NO_NAME = "Threads without a name (Qt and Windows: the video, the sound, the graphics card)";
+
+struct PartText{
+    const char* code;
+    const char* name;
+    const char* short_name;
+};
+const PartText PART_TEXTS[PARTS] = {
+    {"window",          "Drawing the window",                       "drawing"},
+    {"page_picture",    "The picture on the programs page",         "page picture"},
+    {"program_picture", "Card frames made ready for the program",   "frames for the program"},
+    {"checks",          "The program's checks on the picture",      "picture checks"},
+    {"text",            "Reading text (OCR)",                       "reading text"},
+    {"text_phone",      "Reading text of the phone (tesseract, a process of its own)", "reading phone text"},
+    {"history",         "Video kept for error reports",             "error video"},
+    {"phone_pictures",  "Phone pictures unpacked",                  "phone pictures"},
+    {"obs_card",        "The card's picture for OBS",               "picture for OBS"},
+    {"status",          "Status and miniature for the installations", "status"},
+    {"watch",           "Run health and this meter",                "run health"},
+};
+
+std::atomic<int64_t> g_busy_ns[PARTS];
+std::atomic<uint64_t> g_calls[PARTS];
+
+int64_t steady_ns(){
+    return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+uint64_t current_thread_id(){
+#if defined(_WIN32)
+    return (uint64_t)GetCurrentThreadId();
+#elif defined(__linux__)
+    return (uint64_t)syscall(SYS_gettid);
+#else
+    return 0;
+#endif
+}
+
+//  The names that the program gave its threads.
+std::mutex& names_lock(){
+    static std::mutex lock;
+    return lock;
+}
+std::map<uint64_t, std::string>& names(){
+    static std::map<uint64_t, std::string>* map = new std::map<uint64_t, std::string>();
+    return *map;
+}
+
+#if defined(_WIN32)
+//  SetThreadDescription / GetThreadDescription: Windows 10 1607 and newer.
+//  Looked up, not linked: an older Windows still starts the program.
+using SetDescription = HRESULT (WINAPI*)(HANDLE, PCWSTR);
+using GetDescription = HRESULT (WINAPI*)(HANDLE, PWSTR*);
+SetDescription set_description(){
+    static SetDescription function = (SetDescription)(void*)GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "SetThreadDescription");
+    return function;
+}
+GetDescription get_description(){
+    static GetDescription function = (GetDescription)(void*)GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "GetThreadDescription");
+    return function;
+}
+double filetime_seconds(const FILETIME& time){
+    return (double)(((uint64_t)time.dwHighDateTime << 32) | time.dwLowDateTime) / 1e7;
+}
+#endif
+
+//  Every thread of this program, with its processor time and its name.
+std::vector<UsageThread> program_threads(){
+    std::vector<UsageThread> out;
+    std::map<uint64_t, std::string> given;
+    {
+        std::lock_guard<std::mutex> lg(names_lock());
+        given = names();
+    }
+#if defined(_WIN32)
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+    if (snapshot == INVALID_HANDLE_VALUE){
+        return out;
+    }
+    const DWORD self = GetCurrentProcessId();
+    THREADENTRY32 entry;
+    entry.dwSize = (DWORD)sizeof(entry);
+    if (Thread32First(snapshot, &entry)){
+        do{
+            if (entry.th32OwnerProcessID == self){
+                HANDLE thread = OpenThread(THREAD_QUERY_LIMITED_INFORMATION, FALSE, entry.th32ThreadID);
+                if (thread != nullptr){
+                    FILETIME created, exited, kernel, user;
+                    if (GetThreadTimes(thread, &created, &exited, &kernel, &user)){
+                        UsageThread item;
+                        item.id = (uint64_t)entry.th32ThreadID;
+                        item.cpu = filetime_seconds(kernel) + filetime_seconds(user);
+                        auto iter = given.find(item.id);
+                        if (iter != given.end()){
+                            item.name = iter->second;
+                        }else if (GetDescription get = get_description()){
+                            PWSTR text = nullptr;
+                            if (SUCCEEDED(get(thread, &text)) && text != nullptr){
+                                item.name = QString::fromWCharArray(text).trimmed().toStdString();
+                                LocalFree(text);
+                            }
+                        }
+                        out.push_back(std::move(item));
+                    }
+                    CloseHandle(thread);
+                }
+            }
+            entry.dwSize = (DWORD)sizeof(entry);
+        }while (Thread32Next(snapshot, &entry));
+    }
+    CloseHandle(snapshot);
+#elif defined(__linux__)
+    const double ticks = (double)sysconf(_SC_CLK_TCK);
+    std::error_code error;
+    for (std::filesystem::directory_iterator it("/proc/self/task", error), end; !error && it != end; it.increment(error)){
+        const std::string folder = it->path().string();
+        std::ifstream stat(folder + "/stat");
+        std::string text((std::istreambuf_iterator<char>(stat)), std::istreambuf_iterator<char>());
+        const size_t close = text.rfind(')');
+        if (close == std::string::npos){
+            continue;
+        }
+        std::istringstream fields(text.substr(close + 2));
+        std::string field;
+        double user = 0, system = 0;
+        for (int c = 3; c <= 15 && (fields >> field); c++){
+            if (c == 14){
+                user = std::atof(field.c_str());
+            }else if (c == 15){
+                system = std::atof(field.c_str());
+            }
+        }
+        UsageThread item;
+        item.id = (uint64_t)std::atoll(it->path().filename().string().c_str());
+        item.cpu = (user + system) / ticks;
+        auto iter = given.find(item.id);
+        if (iter != given.end()){
+            item.name = iter->second;
+        }else{
+            std::ifstream comm(folder + "/comm");
+            std::getline(comm, item.name);
+        }
+        out.push_back(std::move(item));
+    }
+#endif
+    return out;
+}
+
+std::string fixed1(double value){
+    char buffer[32];
+    std::snprintf(buffer, sizeof(buffer), "%.1f", value);
+    return buffer;
+}
+QString pct_text(double value){
+    return QString::fromStdString(fixed1(value)) + "%";
+}
+
+//  The book of this program, and the time of its last sample.
+struct Meter{
+    std::mutex lock;
+    UsageBook book;
+};
+Meter& meter(){
+    static Meter* instance = new Meter();
+    return *instance;
+}
+
+}
+
+
+const char* usage_part_name(UsagePart part){
+    const size_t index = (size_t)part;
+    return index < PARTS ? PART_TEXTS[index].name : "?";
+}
+const char* usage_part_code(UsagePart part){
+    const size_t index = (size_t)part;
+    return index < PARTS ? PART_TEXTS[index].code : "?";
+}
+const char* usage_part_short(UsagePart part){
+    const size_t index = (size_t)part;
+    return index < PARTS ? PART_TEXTS[index].short_name : "?";
+}
+
+
+UsageScope::UsageScope(UsagePart part) noexcept
+    : m_part(part)
+    , m_start(steady_ns())
+{}
+UsageScope::~UsageScope(){
+    const size_t index = (size_t)m_part;
+    if (index >= PARTS){
+        return;
+    }
+    g_busy_ns[index].fetch_add(std::max<int64_t>(0, steady_ns() - m_start), std::memory_order_relaxed);
+    g_calls[index].fetch_add(1, std::memory_order_relaxed);
+}
+
+void usage_add(UsagePart part, double seconds, uint64_t calls) noexcept{
+    const size_t index = (size_t)part;
+    if (index >= PARTS || !(seconds >= 0)){
+        return;
+    }
+    g_busy_ns[index].fetch_add((int64_t)(seconds * 1e9), std::memory_order_relaxed);
+    g_calls[index].fetch_add(calls, std::memory_order_relaxed);
+}
+
+void usage_name_thread(const char* name) noexcept{
+    if (name == nullptr){
+        return;
+    }
+    try{
+        const uint64_t id = current_thread_id();
+        {
+            std::lock_guard<std::mutex> lg(names_lock());
+            names()[id] = name;
+        }
+#if defined(_WIN32)
+        if (SetDescription set = set_description()){
+            const std::wstring wide = QString::fromUtf8(name).toStdWString();
+            (void)set(GetCurrentThread(), wide.c_str());
+        }
+#elif defined(__linux__)
+        //  Linux keeps 15 characters.
+        const std::string short_name = std::string(name).substr(0, 15);
+        (void)pthread_setname_np(pthread_self(), short_name.c_str());
+#endif
+    }catch (...){}
+}
+
+UsageProcess::UsageProcess(int64_t pid) noexcept{
+#if defined(_WIN32)
+    if (pid > 0){
+        m_handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, (DWORD)pid);
+    }
+#else
+    (void)pid;
+#endif
+}
+UsageProcess::~UsageProcess(){
+#if defined(_WIN32)
+    if (m_handle != nullptr){
+        CloseHandle((HANDLE)m_handle);
+    }
+#endif
+}
+double UsageProcess::seconds() const noexcept{
+#if defined(_WIN32)
+    FILETIME created, exited, kernel, user;
+    if (m_handle != nullptr && GetProcessTimes((HANDLE)m_handle, &created, &exited, &kernel, &user)){
+        return filetime_seconds(kernel) + filetime_seconds(user);
+    }
+#endif
+    return -1;
+}
+
+bool window_on_screen(QWidget* widget){
+    if (widget == nullptr || !widget->isVisible()){
+        return false;
+    }
+    QWidget* window = widget->window();
+    if (window == nullptr || window->isMinimized()){
+        return false;
+    }
+#if defined(_WIN32)
+    //  Visible only when its parents are (a window put in the main window is
+    //  a child of a window of that process: AIPlaysAll_Embed.h).
+    HWND handle = (HWND)window->winId();
+    if (handle == nullptr || !IsWindowVisible(handle)){
+        return false;
+    }
+    HWND root = GetAncestor(handle, GA_ROOT);
+    if (root != nullptr && IsIconic(root)){
+        return false;
+    }
+#endif
+    return true;
+}
+
+
+//  ---- the book
+
+std::string UsageBook::group_of(const UsageThread& thread){
+    if (thread.name.empty()){
+        return NO_NAME;
+    }
+    return thread.name;
+}
+double UsageBook::pct(double seconds, double elapsed, size_t cores) const{
+    if (elapsed <= 0 || cores == 0){
+        return 0;
+    }
+    return seconds * 100.0 / (elapsed * (double)cores);
+}
+
+void UsageBook::add(
+    double elapsed, size_t cores, double program_cpu, double pc_cpu,
+    const UsageCounters& counters, const std::vector<UsageThread>& threads
+){
+    cores = std::max<size_t>(1, cores);
+    //  The first call only sets where the counting starts: what came before
+    //  (the start of the program) is not a part of 10 seconds.
+    if (!m_have_counters){
+        m_have_counters = true;
+        m_last_counters = counters;
+        m_last_threads.clear();
+        for (const UsageThread& thread : threads){
+            m_last_threads[thread.id] = thread.cpu;
+        }
+        return;
+    }
+    Sample sample;
+    sample.elapsed = std::max(0.001, elapsed);
+    sample.cores = cores;
+    sample.program_cpu = program_cpu;
+    sample.pc_cpu = pc_cpu;
+    for (size_t c = 0; c < PARTS; c++){
+        sample.busy[c] = std::max(0.0, counters.busy[c] - m_last_counters.busy[c]);
+        sample.calls[c] = counters.calls[c] >= m_last_counters.calls[c] ? counters.calls[c] - m_last_counters.calls[c] : 0;
+    }
+    m_last_counters = counters;
+
+    std::map<uint64_t, double> now;
+    for (const UsageThread& thread : threads){
+        now[thread.id] = thread.cpu;
+        auto iter = m_last_threads.find(thread.id);
+        //  A thread that is new started in these 10 seconds: all its time is of them.
+        const double before = iter == m_last_threads.end() ? 0 : iter->second;
+        const double used = std::max(0.0, thread.cpu - before);
+        sample.threads[group_of(thread)] += used;
+    }
+    m_last_threads = std::move(now);
+
+    m_count++;
+    m_recent.push_back(sample);
+    while (m_recent.size() > RECENT_SAMPLES){
+        m_recent.pop_front();
+    }
+    m_all.elapsed += sample.elapsed;
+    m_all.cores = cores;
+    for (size_t c = 0; c < PARTS; c++){
+        m_all.busy[c] += sample.busy[c];
+        m_all.calls[c] += sample.calls[c];
+    }
+    for (const auto& item : sample.threads){
+        m_all.threads[item.first] += item.second;
+    }
+    if (program_cpu >= 0){
+        m_program_all += program_cpu * sample.elapsed;
+        m_program_seconds += sample.elapsed;
+    }
+    if (pc_cpu >= 0){
+        m_pc_all += pc_cpu * sample.elapsed;
+        m_pc_seconds += sample.elapsed;
+    }
+}
+
+namespace{
+
+//  The sum of the last "count" samples (all of the recent ones: SIZE_MAX).
+template <typename Samples, typename Value>
+double sum_last(const Samples& samples, size_t count, Value value){
+    double sum = 0;
+    size_t taken = 0;
+    for (auto it = samples.rbegin(); it != samples.rend() && taken < count; ++it, taken++){
+        sum += value(*it);
+    }
+    return sum;
+}
+
+}
+
+std::vector<UsageBook::Row> UsageBook::part_rows() const{
+    std::vector<Row> rows;
+    if (m_recent.empty()){
+        return rows;
+    }
+    const Sample& last = m_recent.back();
+    const double recent_elapsed = sum_last(m_recent, SIZE_MAX, [](const Sample& s){ return s.elapsed; });
+    for (size_t c = 0; c < PARTS; c++){
+        if (m_all.busy[c] <= 0 && m_all.calls[c] == 0){
+            continue;
+        }
+        Row row;
+        row.name = usage_part_name((UsagePart)c);
+        row.last = pct(last.busy[c], last.elapsed, last.cores);
+        const double busy = sum_last(m_recent, SIZE_MAX, [c](const Sample& s){ return s.busy[c]; });
+        const double calls = sum_last(m_recent, SIZE_MAX, [c](const Sample& s){ return (double)s.calls[c]; });
+        row.recent = pct(busy, recent_elapsed, last.cores);
+        row.all = pct(m_all.busy[c], m_all.elapsed, m_all.cores);
+        row.calls = recent_elapsed > 0 ? calls / recent_elapsed : 0;
+        row.ms_each = calls > 0 ? busy * 1000.0 / calls : 0;
+        rows.push_back(row);
+    }
+    std::stable_sort(rows.begin(), rows.end(), [](const Row& a, const Row& b){ return a.recent > b.recent; });
+    return rows;
+}
+
+std::vector<UsageBook::Row> UsageBook::thread_rows() const{
+    std::vector<Row> rows;
+    if (m_recent.empty()){
+        return rows;
+    }
+    const Sample& last = m_recent.back();
+    const double recent_elapsed = sum_last(m_recent, SIZE_MAX, [](const Sample& s){ return s.elapsed; });
+    for (const auto& item : m_all.threads){
+        const std::string& group = item.first;
+        Row row;
+        row.name = QString::fromStdString(group);
+        auto in_last = last.threads.find(group);
+        row.last = in_last == last.threads.end() ? 0 : pct(in_last->second, last.elapsed, last.cores);
+        const double recent = sum_last(m_recent, SIZE_MAX, [&group](const Sample& s){
+            auto iter = s.threads.find(group);
+            return iter == s.threads.end() ? 0.0 : iter->second;
+        });
+        row.recent = pct(recent, recent_elapsed, last.cores);
+        row.all = pct(item.second, m_all.elapsed, m_all.cores);
+        rows.push_back(row);
+    }
+    std::stable_sort(rows.begin(), rows.end(), [](const Row& a, const Row& b){ return a.recent > b.recent; });
+    return rows;
+}
+
+QStringList UsageBook::report_lines() const{
+    QStringList out;
+    if (m_recent.empty()){
+        return out;
+    }
+    const Sample& last = m_recent.back();
+    const double recent_elapsed = sum_last(m_recent, SIZE_MAX, [](const Sample& s){ return s.elapsed; });
+    const auto three = [](double a, double b, double c){
+        return pct_text(a) + " / " + pct_text(b) + " / " + pct_text(c);
+    };
+    const auto span = [](double seconds){
+        return seconds < 120
+            ? QString::number((int)std::lround(seconds)) + " s"
+            : QString::number((int)std::lround(seconds / 60.0)) + " min";
+    };
+    out << "Every number is a part of the whole PC (" + QString::number((qulonglong)last.cores) +
+        " logical cores = 100%): the last 10 s / the last " + span(recent_elapsed) +
+        " / since the start (" + span(m_all.elapsed) + ").";
+    //  The program and the PC: the weighted average of the samples that had a number.
+    const auto average = [](const std::deque<Sample>& samples, bool program){
+        double sum = 0, seconds = 0;
+        for (const Sample& s : samples){
+            const double value = program ? s.program_cpu : s.pc_cpu;
+            if (value >= 0){
+                sum += value * s.elapsed;
+                seconds += s.elapsed;
+            }
+        }
+        return seconds > 0 ? sum / seconds : -1.0;
+    };
+    const double program_recent = average(m_recent, true);
+    if (program_recent >= 0 && last.program_cpu >= 0){
+        out << "- This program: " + three(last.program_cpu, program_recent, m_program_seconds > 0 ? m_program_all / m_program_seconds : 0);
+    }
+    const double pc_recent = average(m_recent, false);
+    if (pc_recent >= 0 && last.pc_cpu >= 0){
+        out << "- The whole PC: " + three(last.pc_cpu, pc_recent, m_pc_seconds > 0 ? m_pc_all / m_pc_seconds : 0);
+    }
+
+    out << "By part (the time of the work itself; reading text during a check counts in both):";
+    const std::vector<Row> parts = part_rows();
+    if (parts.empty()){
+        out << "- (nothing measured yet)";
+    }
+    for (const Row& row : parts){
+        QString line = "- " + row.name + ": " + three(row.last, row.recent, row.all);
+        if (row.calls > 0){
+            line += " (" + QString::fromStdString(fixed1(row.calls)) + " a second, " +
+                QString::fromStdString(fixed1(row.ms_each)) + " ms each)";
+        }
+        out << line;
+    }
+
+    out << "By thread (the processor time of each thread; threads with the same name added up):";
+    const std::vector<Row> threads = thread_rows();
+    size_t shown = 0;
+    double rest_last = 0, rest_recent = 0, rest_all = 0;
+    for (const Row& row : threads){
+        if (shown < 12 && (row.recent >= 0.05 || row.all >= 0.05)){
+            out << "- " + row.name + ": " + three(row.last, row.recent, row.all);
+            shown++;
+        }else{
+            rest_last += row.last;
+            rest_recent += row.recent;
+            rest_all += row.all;
+        }
+    }
+    if (rest_recent > 0 || rest_all > 0){
+        out << "- All other threads: " + three(rest_last, rest_recent, rest_all);
+    }
+    return out;
+}
+
+std::string UsageBook::log_line() const{
+    if (m_recent.empty()){
+        return std::string();
+    }
+    std::string line = "Where the processor goes (the last 10 minutes, of the whole PC):";
+    const std::vector<Row> parts = part_rows();
+    size_t c = 0;
+    for (const Row& row : parts){
+        if (c >= 5 || row.recent < 0.1){
+            break;
+        }
+        line += (c == 0 ? " " : ", ") + row.name.toStdString() + " " + fixed1(row.recent) + "%";
+        c++;
+    }
+    if (c == 0){
+        line += " no part above 0.1%";
+    }
+    line += ". Threads:";
+    const std::vector<Row> threads = thread_rows();
+    c = 0;
+    for (const Row& row : threads){
+        if (c >= 4 || row.recent < 0.1){
+            break;
+        }
+        line += (c == 0 ? " " : ", ") + row.name.toStdString() + " " + fixed1(row.recent) + "%";
+        c++;
+    }
+    return line + ".";
+}
+
+QString UsageBook::largest_part() const{
+    UsagePart part = UsagePart::WINDOW;
+    double percent = 0;
+    if (!largest(part, percent)){
+        return QString();
+    }
+    return QString(usage_part_name(part)) + " " + QString::number((int)std::lround(percent)) + "%";
+}
+bool UsageBook::largest(UsagePart& part, double& percent) const{
+    if (m_recent.empty()){
+        return false;
+    }
+    const double elapsed = sum_last(m_recent, MINUTE_SAMPLES, [](const Sample& s){ return s.elapsed; });
+    const size_t cores = m_recent.back().cores;
+    double best = 0;
+    size_t best_part = PARTS;
+    for (size_t c = 0; c < PARTS; c++){
+        const double value = pct(sum_last(m_recent, MINUTE_SAMPLES, [c](const Sample& s){ return s.busy[c]; }), elapsed, cores);
+        if (value > best){
+            best = value;
+            best_part = c;
+        }
+    }
+    if (best_part == PARTS || best < 1.0){
+        return false;
+    }
+    part = (UsagePart)best_part;
+    percent = best;
+    return true;
+}
+
+QJsonObject UsageBook::to_json() const{
+    QJsonObject out;
+    out["updated"] = (double)QDateTime::currentMSecsSinceEpoch();
+    if (m_recent.empty()){
+        return out;
+    }
+    //  The last minute: what the others show of this one.
+    const double elapsed = sum_last(m_recent, MINUTE_SAMPLES, [](const Sample& s){ return s.elapsed; });
+    const size_t cores = m_recent.back().cores;
+    double program = 0, seconds = 0;
+    sum_last(m_recent, MINUTE_SAMPLES, [&](const Sample& s){
+        if (s.program_cpu >= 0){
+            program += s.program_cpu * s.elapsed;
+            seconds += s.elapsed;
+        }
+        return 0.0;
+    });
+    if (seconds > 0){
+        out["program"] = program / seconds;
+    }
+    std::vector<std::pair<double, QString>> parts;
+    for (size_t c = 0; c < PARTS; c++){
+        const double value = pct(sum_last(m_recent, MINUTE_SAMPLES, [c](const Sample& s){ return s.busy[c]; }), elapsed, cores);
+        if (value >= 0.1){
+            parts.emplace_back(value, usage_part_name((UsagePart)c));
+        }
+    }
+    std::stable_sort(parts.begin(), parts.end(), [](const auto& a, const auto& b){ return a.first > b.first; });
+    QJsonArray list;
+    for (size_t c = 0; c < parts.size() && c < 5; c++){
+        QJsonObject item;
+        item["name"] = parts[c].second;
+        item["pct"] = parts[c].first;
+        list.append(item);
+    }
+    out["parts"] = list;
+    std::map<std::string, double> groups;
+    sum_last(m_recent, MINUTE_SAMPLES, [&](const Sample& s){
+        for (const auto& item : s.threads){
+            groups[item.first] += item.second;
+        }
+        return 0.0;
+    });
+    std::vector<std::pair<double, QString>> threads;
+    for (const auto& item : groups){
+        const double value = pct(item.second, elapsed, cores);
+        if (value >= 0.1){
+            threads.emplace_back(value, QString::fromStdString(item.first));
+        }
+    }
+    std::stable_sort(threads.begin(), threads.end(), [](const auto& a, const auto& b){ return a.first > b.first; });
+    QJsonArray thread_list;
+    for (size_t c = 0; c < threads.size() && c < 3; c++){
+        QJsonObject item;
+        item["name"] = threads[c].second;
+        item["pct"] = threads[c].first;
+        thread_list.append(item);
+    }
+    out["threads"] = thread_list;
+    return out;
+}
+
+QString UsageBook::other_line(const QString& name, const QJsonObject& usage){
+    QString line = "- " + name + ": ";
+    if (usage.contains("program")){
+        line += "the program " + pct_text(usage.value("program").toDouble());
+    }else{
+        line += "no numbers yet";
+    }
+    const auto list = [](const QJsonArray& items){
+        QStringList parts;
+        for (const QJsonValue& value : items){
+            const QJsonObject item = value.toObject();
+            parts << item.value("name").toString() + " " + pct_text(item.value("pct").toDouble());
+        }
+        return parts.join(", ");
+    };
+    const QString parts = list(usage.value("parts").toArray());
+    if (!parts.isEmpty()){
+        line += "; by part: " + parts;
+    }
+    const QString threads = list(usage.value("threads").toArray());
+    if (!threads.isEmpty()){
+        line += "; by thread: " + threads;
+    }
+    return line + ".";
+}
+
+
+//  ---- the meter of this program
+
+namespace{
+
+QString usage_file(const std::string& id){
+    return QString::fromStdString(instance_meta_path(shared_base_path(), id)) + "usage.json";
+}
+
+}
+
+void usage_sample(double elapsed, size_t cores, double program_cpu, double pc_cpu){
+    UsageCounters counters;
+    for (size_t c = 0; c < PARTS; c++){
+        counters.busy[c] = (double)g_busy_ns[c].load(std::memory_order_relaxed) / 1e9;
+        counters.calls[c] = g_calls[c].load(std::memory_order_relaxed);
+    }
+    const std::vector<UsageThread> threads = program_threads();
+    Meter& m = meter();
+    QJsonObject json;
+    {
+        std::lock_guard<std::mutex> lg(m.lock);
+        m.book.add(elapsed, cores, program_cpu, pc_cpu, counters, threads);
+        if (m.book.samples() == 0){
+            return;
+        }
+        json = m.book.to_json();
+    }
+    //  For the reports of the other installations (next to status.json).
+    if (!is_test_run()){
+        const QString path = usage_file(current_instance());
+        QDir().mkpath(QFileInfo(path).absolutePath());
+        QSaveFile file(path);
+        if (file.open(QIODevice::WriteOnly)){
+            file.write(QJsonDocument(json).toJson(QJsonDocument::Compact));
+            (void)file.commit();
+        }
+    }
+}
+
+QStringList usage_report_lines(){
+    QStringList out;
+    {
+        Meter& m = meter();
+        std::lock_guard<std::mutex> lg(m.lock);
+        if (m.book.samples() == 0){
+            return out;
+        }
+        out << "## Where the processor goes";
+        out << "Installation " + QString::fromStdString(current_instance()) + " (this one):";
+        out << m.book.report_lines();
+    }
+    //  The other installations that run, from their usage.json.
+    try{
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        const InstanceRegistry registry(shared_base_path());
+        QStringList others;
+        for (const InstanceInfo& info : registry.list(now, false)){
+            if (!info.running || info.id.toStdString() == current_instance()){
+                continue;
+            }
+            QString name = "Installation " + info.id;
+            if (!info.name.isEmpty()){
+                name += " \"" + info.name + "\"";
+            }
+            if (!info.title.isEmpty()){
+                name += " (" + info.title + ")";
+            }
+            QFile file(usage_file(info.id.toStdString()));
+            QJsonObject usage;
+            if (file.open(QIODevice::ReadOnly)){
+                usage = QJsonDocument::fromJson(file.readAll()).object();
+            }
+            const qint64 updated = (qint64)usage.value("updated").toDouble();
+            if (usage.isEmpty() || now - updated > 60 * 1000){
+                others << "- " + name + ": runs, no numbers of the last minute (a build without this meter?).";
+            }else{
+                others << UsageBook::other_line(name, usage);
+            }
+        }
+        if (!others.isEmpty()){
+            out << "Other installations that run (their last minute, of the whole PC):";
+            out << others;
+        }
+    }catch (...){}
+    return out;
+}
+
+std::string usage_log_line(){
+    Meter& m = meter();
+    std::lock_guard<std::mutex> lg(m.lock);
+    return m.book.log_line();
+}
+
+bool usage_largest_part(UsagePart& part, double& percent){
+    Meter& m = meter();
+    std::lock_guard<std::mutex> lg(m.lock);
+    return m.book.largest(part, percent);
+}
+
+
+//  ---- the tests
+
+int usage_tests(QStringList& report){
+    int failures = 0;
+    auto check = [&](bool ok, const QString& what){
+        if (!ok){
+            failures++;
+            report += "FAILED: usage: " + what;
+        }
+    };
+    auto near = [](double a, double b){
+        return std::fabs(a - b) < 0.01;
+    };
+
+    //  The scope counts.
+    {
+        const int64_t before = g_busy_ns[(size_t)UsagePart::WATCH].load();
+        const uint64_t calls = g_calls[(size_t)UsagePart::WATCH].load();
+        {
+            UsageScope scope(UsagePart::WATCH);
+            volatile double sink = 0;
+            for (int c = 0; c < 1000; c++){
+                sink = sink + std::sqrt((double)c);
+            }
+        }
+        check(g_calls[(size_t)UsagePart::WATCH].load() == calls + 1, "a scope counts one call");
+        check(g_busy_ns[(size_t)UsagePart::WATCH].load() >= before, "a scope adds its time");
+    }
+    //  Each part has a name and a code.
+    {
+        std::set<std::string> codes;
+        for (size_t c = 0; c < PARTS; c++){
+            codes.insert(usage_part_code((UsagePart)c));
+            check(std::string(usage_part_name((UsagePart)c)) != "?", "part " + QString::number((qulonglong)c) + " has a name");
+        }
+        check(codes.size() == PARTS, "the codes of the parts differ");
+    }
+    //  The threads of this program can be read (Windows and Linux).
+#if defined(_WIN32) || defined(__linux__)
+    {
+        //  On a thread of its own: the self-test runs on the window's thread,
+        //  which keeps its own name.
+        bool read = false;
+        bool named = false;
+        std::thread thread([&]{
+            usage_name_thread("Usage test");
+            const uint64_t self = current_thread_id();
+            const std::vector<UsageThread> threads = program_threads();
+            read = !threads.empty();
+            for (const UsageThread& item : threads){
+                named = named || (item.id == self && item.name == "Usage test");
+            }
+            std::lock_guard<std::mutex> lg(names_lock());
+            names().erase(self);
+        });
+        thread.join();
+        check(read, "the threads of the program are read");
+        check(named, "a thread that was named has its name");
+    }
+#endif
+
+    //  The book: 4 cores, 10 s a sample.
+    {
+        UsageBook book;
+        UsageCounters counters;
+        std::vector<UsageThread> threads = {{1, "Window (GUI thread)", 100}, {2, "", 50}, {3, "", 20}};
+        book.add(10, 4, -1, -1, counters, threads);
+        check(book.samples() == 0, "the first call only starts the count");
+
+        //  The window: 2 s of 40 (5%), 20 calls; GUI thread 4 s (10%), the
+        //  two threads without a name 1 s + 1 s (5%), a new thread 2 s.
+        counters.busy[(size_t)UsagePart::WINDOW] = 2;
+        counters.calls[(size_t)UsagePart::WINDOW] = 20;
+        threads = {{1, "Window (GUI thread)", 104}, {2, "", 51}, {3, "", 21}, {4, "Log file", 2}};
+        book.add(10, 4, 25, 50, counters, threads);
+        check(book.samples() == 1, "one sample");
+        const std::vector<UsageBook::Row> parts = book.part_rows();
+        check(parts.size() == 1 && parts[0].name == usage_part_name(UsagePart::WINDOW), "one part measured");
+        if (!parts.empty()){
+            check(near(parts[0].last, 5), "the window took 5% (" + QString::number(parts[0].last) + ")");
+            check(near(parts[0].calls, 2), "2 calls a second");
+            check(near(parts[0].ms_each, 100), "100 ms each");
+        }
+        const std::vector<UsageBook::Row> rows = book.thread_rows();
+        double gui = -1, unnamed = -1, log = -1;
+        for (const UsageBook::Row& row : rows){
+            if (row.name == "Window (GUI thread)") gui = row.last;
+            if (row.name == NO_NAME) unnamed = row.last;
+            if (row.name == "Log file") log = row.last;
+        }
+        check(near(gui, 10), "the GUI thread took 10%");
+        check(near(unnamed, 5), "threads without a name are added up (5%)");
+        check(near(log, 5), "a new thread counts all its time (5%)");
+
+        //  A second sample: the window 1 s more; thread 3 ended.
+        counters.busy[(size_t)UsagePart::WINDOW] = 3;
+        counters.calls[(size_t)UsagePart::WINDOW] = 30;
+        threads = {{1, "Window (GUI thread)", 106}, {2, "", 51}, {4, "Log file", 2}};
+        book.add(10, 4, 15, 40, counters, threads);
+        const std::vector<UsageBook::Row> later = book.part_rows();
+        if (!later.empty()){
+            check(near(later[0].last, 2.5), "the last sample: 2.5%");
+            check(near(later[0].recent, 3.75), "the recent ones: 3.75%");
+        }
+        check(book.largest_part() == QString(usage_part_name(UsagePart::WINDOW)) + " 4%", "the largest part: " + book.largest_part());
+
+        const QStringList lines = book.report_lines();
+        check(lines.join("\n").contains("- This program: 15.0% / 20.0% / 20.0%"), "the program's line: " + lines.value(1));
+        check(lines.join("\n").contains("- Drawing the window: 2.5% / 3.8% / 3.8% (1.5 a second, 100.0 ms each)"), "the window's line");
+        const std::string log_line = book.log_line();
+        check(log_line.find("Drawing the window 3.8%") != std::string::npos, "the log line: " + QString::fromStdString(log_line));
+
+        //  What another installation reads.
+        const QJsonObject json = book.to_json();
+        check(near(json.value("program").toDouble(), 20), "usage.json has the program");
+        const QString other = UsageBook::other_line("Installation 2", json);
+        check(other.startsWith("- Installation 2: the program 20.0%; by part: Drawing the window 3.8%"), "the line of another installation: " + other);
+    }
+    return failures;
+}
+
+
+}
+}

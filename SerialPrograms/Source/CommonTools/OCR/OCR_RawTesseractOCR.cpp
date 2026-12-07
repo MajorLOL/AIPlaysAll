@@ -14,6 +14,7 @@
 #include "CommonFramework/Logging/Logger.h"
 #include "CommonFramework/ImageTypes/ImageViewRGB32.h"
 #include "OCR_RawTesseractOCR.h"
+#include "AIPlaysAll/AIPlaysAll_Usage.h"
 
 //#include <iostream>
 //using std::cout;
@@ -205,6 +206,8 @@ std::string tesseract_ocr_read(Language language, const ImageViewRGB32& image, P
         }
     }
     // Delegate to pool (which has its own locking for instance management).
+    //  AIPlaysAll: where the processor goes (AIPlaysAll_Usage.h).
+    AIPlaysAll::UsageScope usage(AIPlaysAll::UsagePart::TEXT);
     std::string ret = iter->second.run(image, static_cast<int>(psm));
 
 //    global_logger_tagged().log(ret);

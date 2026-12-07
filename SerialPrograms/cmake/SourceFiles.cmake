@@ -1753,6 +1753,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_UpdateDialog.h
     Source/AIPlaysAll/AIPlaysAll_Updater.cpp
     Source/AIPlaysAll/AIPlaysAll_Updater.h
+    Source/AIPlaysAll/AIPlaysAll_Usage.cpp
+    Source/AIPlaysAll/AIPlaysAll_Usage.h
     Source/AIPlaysAll/AIPlaysAll_Vita.cpp
     Source/AIPlaysAll/AIPlaysAll_Vita.h
     Source/AIPlaysAll/AIPlaysAll_3DS.cpp
