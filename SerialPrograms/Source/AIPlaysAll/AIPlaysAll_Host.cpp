@@ -587,6 +587,47 @@ private:
                 embedded.process->kill();
             }
         }
+        //  Once a second: whether a program started in the one that is shown.
+        if (++m_polls % 5 == 0){
+            watch_program_start();
+        }
+    }
+
+    //  A program started in the installation that is shown (its status says
+    //  "running", and it did not the last time): the person works there, so
+    //  the other installations are asked to close when they do nothing (see
+    //  close_instance_if_idle()). Only at the start: one that is opened again
+    //  while the program runs stays open.
+    void watch_program_start(){
+        if (m_current.isEmpty()){
+            return;
+        }
+        const InstanceInfo info = m_registry->read(m_current, QDateTime::currentMSecsSinceEpoch(), false);
+        const bool runs = info.running && info.state == "running";
+        if (!runs){
+            if (m_program_in == m_current){
+                m_program_in.clear();
+            }
+            return;
+        }
+        if (m_program_in == m_current){
+            return;
+        }
+        m_program_in = m_current;
+        if (m_test){
+            return;
+        }
+        for (const auto& entry : m_embedded){
+            if (entry.first == m_current || !running(entry.first) || entry.second.waiting || entry.second.closing.isValid()){
+                continue;
+            }
+            global_logger_tagged().log(
+                "Installations: a program started in installation " + m_current.toStdString() +
+                ": installation " + entry.first.toStdString() + " is asked to close if it does nothing.",
+                COLOR_BLUE
+            );
+            (void)close_instance_if_idle(entry.first);
+        }
     }
 
 private:
@@ -597,6 +638,10 @@ private:
     std::function<QStringList(const QString& id, quintptr container)> m_arguments;
     std::map<QString, Embedded> m_embedded;
     QString m_current;
+    //  The polls, and the installation where a program was seen to start
+    //  (watch_program_start()).
+    uint64_t m_polls = 0;
+    QString m_program_in;
 };
 
 }

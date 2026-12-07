@@ -212,6 +212,49 @@ MainWindow::MainWindow(QWidget* parent, bool app_test)
                 open_start_panel(panel);
             }, Qt::QueuedConnection);
         });
+        //  AIPlaysAll: whether this installation may close because a program
+        //  started in another one (AIPlaysAll_Instances.h, set_idle_check()).
+        //  Only when nothing is lost: nothing runs, no options wait to be
+        //  started, no panel or question is open, Claude is not busy, and no
+        //  stream goes out of it.
+        AIPlaysAll::set_idle_check([this]() -> QString{
+            if (m_busy || m_panel_transition){
+                return "a program runs";
+            }
+            if (m_app == nullptr){
+                return "no screen";
+            }
+            const QString page = m_app->page();
+            if (page != "games" && page != "programs" && page != "host" && page != "instances"){
+                return "it shows '" + page + "'";
+            }
+            if (!m_ran_since_open && !m_opened_options.empty()
+                && m_current_panel != nullptr && m_current_panel->config_options() != nullptr
+                && m_current_panel->config_options()->to_json().dump() != m_opened_options
+            ){
+                return "options were changed and not started";
+            }
+            if (m_panel != nullptr && m_panel->is_open()){
+                return "a panel is open";
+            }
+            if (QApplication::activeModalWidget() != nullptr){
+                return "a question is open";
+            }
+            if (m_assistant != nullptr && m_assistant->agent().busy()){
+                return "Claude is busy";
+            }
+            if (AIPlaysAll::DirectStream::running()){
+                return "it streams";
+            }
+            {
+                using AIPlaysAll::Obs::State;
+                const AIPlaysAll::Obs::Status& obs = AIPlaysAll::Obs::obs().status();
+                if (obs.state == State::LIVE || obs.state == State::STARTING || obs.state == State::RECONNECTING || obs.recording){
+                    return "OBS streams or records";
+                }
+            }
+            return QString();
+        });
     }
     //  Whether a newer build is out (and how the last update went), a while
     //  after the window is up: not in the tests, not in a window of the host.
@@ -236,6 +279,7 @@ MainWindow::~MainWindow(){
     }
     AIPlaysAll::set_game_opener(nullptr);
     AIPlaysAll::set_panel_opener(nullptr);
+    AIPlaysAll::set_idle_check(nullptr);
     set_panel_settings_saver(nullptr);
     //  The panel before what it shows.
     delete m_assistant_panel;

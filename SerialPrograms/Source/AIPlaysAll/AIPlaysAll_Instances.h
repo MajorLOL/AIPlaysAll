@@ -310,6 +310,38 @@ bool close_instances_overview();
 //  "Close"). False: nobody answered.
 bool close_instance(const QString& id);
 
+
+//  ---------------------------------------------------------------------
+//  An installation that does nothing closes when another one starts
+//  ---------------------------------------------------------------------
+//
+//  Dennis asked for this (6 December 2026): two installations on one PC, one
+//  of them only open, cost a quarter of his i5-9500T for drawing its window;
+//  the one that runs then measured "processor 96 % [POOR]" and a wait factor
+//  of x1.46. The main window (AIPlaysAll_Host.h) sends CLOSE_IF_IDLE_COMMAND
+//  to the other installations when a program starts in the one that is shown:
+//  the person works there, not in them. Each decides itself: it closes only
+//  when nothing would be lost (see set_idle_check()). It is closed the way its
+//  user closes it, so its options are saved and it opens the same program the
+//  next time (#391). Never when it is the one that is shown, and never on its
+//  own: an installation that is opened again stays open.
+
+extern const char* const CLOSE_IF_IDLE_COMMAND;     //  "close-if-idle"
+
+//  Asks an installation that runs to close when it does nothing. False:
+//  nobody answered (that it answered does not mean it closes).
+bool close_instance_if_idle(const QString& id);
+
+//  Why this installation may not be closed now, for the log; empty: it may.
+//  The main window of the installation sets what is asked (a program runs,
+//  options changed and not started, a panel is open, the stream...). With
+//  none set (the setup, the intro) it may not, and never in a run of the tests.
+void set_idle_check(std::function<QString()> check);
+QString instance_not_idle_reason();
+//  What an installation does with CLOSE_IF_IDLE_COMMAND: it closes its
+//  windows when instance_not_idle_reason() is empty, and logs either way.
+void handle_close_if_idle();
+
 //  The command line of the processes that are started.
 QStringList instance_arguments(const QString& id);
 QStringList overview_arguments();
