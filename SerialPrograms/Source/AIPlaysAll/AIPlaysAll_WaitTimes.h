@@ -24,9 +24,12 @@
  *  -   The game: each wait that saw what it waited for says how much of its
  *      timeout it needed. One that needed more than 70% of it raises the
  *      factor of that program on that console at once, to what it needed with
- *      30% to spare. That factor is kept (AIPlaysAll-WaitTimes.json in the
- *      settings folder), so the next run starts with it, and it comes down
- *      by itself after a run where every wait was quick.
+ *      30% to spare, at most x1.43 (all of the timeout with 30% to spare: a
+ *      wait that ran longer than written only could because the factor let
+ *      it, so it says nothing about how much longer). What a run needed is
+ *      kept (AIPlaysAll-WaitTimes.json in the settings folder) and the next
+ *      run starts with it; a run with 30 waits or more keeps only what it
+ *      needed itself, so the factor comes down again too.
  *
  *  The larger of the two is used. In the settings, "Wait times" can put it on
  *  a fixed factor instead (or "As written": the timeouts as they are).
@@ -89,7 +92,7 @@ std::vector<std::string> hardware_advice(const HardwareMeasurement& measured);
 std::string hardware_advice_text(const std::string& code, const HardwareMeasurement& measured);
 
 //  The factor a game needs, from how much of a timeout a wait used: 1 when it
-//  used at most 70%, otherwise what gives it 30% to spare, at most 3.
+//  used at most 70%, otherwise what gives it 30% to spare, at most x1.43.
 double factor_for_wait(double used_part);
 
 
@@ -108,6 +111,7 @@ private:
     Logger& m_logger;
     std::string m_key;
     bool m_active = false;
+    double m_start_learned = 1.0;
 };
 
 
