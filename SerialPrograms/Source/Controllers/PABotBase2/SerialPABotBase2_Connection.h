@@ -47,6 +47,9 @@ private:
 private:
     SerialLogger m_logger;
     std::string m_device_name;
+    //  AIPlaysAll: this connection claimed its port (AIPlaysAll_Firmware.h).
+    //  Used only with Qt (CoreLib, without Qt, has no installations).
+    [[maybe_unused]] bool m_port_claimed = false;
 
 //    Mutex m_lock;
     AsyncTask m_connect_thread;
