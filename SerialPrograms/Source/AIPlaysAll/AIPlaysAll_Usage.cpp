@@ -803,7 +803,7 @@ int usage_tests(QStringList& report){
             report += "FAILED: usage: " + what;
         }
     };
-    auto near = [](double a, double b){
+    auto close_to = [](double a, double b){
         return std::fabs(a - b) < 0.01;
     };
 
@@ -872,9 +872,9 @@ int usage_tests(QStringList& report){
         const std::vector<UsageBook::Row> parts = book.part_rows();
         check(parts.size() == 1 && parts[0].name == usage_part_name(UsagePart::WINDOW), "one part measured");
         if (!parts.empty()){
-            check(near(parts[0].last, 5), "the window took 5% (" + QString::number(parts[0].last) + ")");
-            check(near(parts[0].calls, 2), "2 calls a second");
-            check(near(parts[0].ms_each, 100), "100 ms each");
+            check(close_to(parts[0].last, 5), "the window took 5% (" + QString::number(parts[0].last) + ")");
+            check(close_to(parts[0].calls, 2), "2 calls a second");
+            check(close_to(parts[0].ms_each, 100), "100 ms each");
         }
         const std::vector<UsageBook::Row> rows = book.thread_rows();
         double gui = -1, unnamed = -1, log = -1;
@@ -883,9 +883,9 @@ int usage_tests(QStringList& report){
             if (row.name == NO_NAME) unnamed = row.last;
             if (row.name == "Log file") log = row.last;
         }
-        check(near(gui, 10), "the GUI thread took 10%");
-        check(near(unnamed, 5), "threads without a name are added up (5%)");
-        check(near(log, 5), "a new thread counts all its time (5%)");
+        check(close_to(gui, 10), "the GUI thread took 10%");
+        check(close_to(unnamed, 5), "threads without a name are added up (5%)");
+        check(close_to(log, 5), "a new thread counts all its time (5%)");
 
         //  A second sample: the window 1 s more; thread 3 ended.
         counters.busy[(size_t)UsagePart::WINDOW] = 3;
@@ -894,8 +894,8 @@ int usage_tests(QStringList& report){
         book.add(10, 4, 15, 40, counters, threads);
         const std::vector<UsageBook::Row> later = book.part_rows();
         if (!later.empty()){
-            check(near(later[0].last, 2.5), "the last sample: 2.5%");
-            check(near(later[0].recent, 3.75), "the recent ones: 3.75%");
+            check(close_to(later[0].last, 2.5), "the last sample: 2.5%");
+            check(close_to(later[0].recent, 3.75), "the recent ones: 3.75%");
         }
         check(book.largest_part() == QString(usage_part_name(UsagePart::WINDOW)) + " 4%", "the largest part: " + book.largest_part());
 
@@ -907,7 +907,7 @@ int usage_tests(QStringList& report){
 
         //  What another installation reads.
         const QJsonObject json = book.to_json();
-        check(near(json.value("program").toDouble(), 20), "usage.json has the program");
+        check(close_to(json.value("program").toDouble(), 20), "usage.json has the program");
         const QString other = UsageBook::other_line("Installation 2", json);
         check(other.startsWith("- Installation 2: the program 20.0%; by part: Drawing the window 3.8%"), "the line of another installation: " + other);
     }
