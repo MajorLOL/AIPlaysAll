@@ -4781,6 +4781,45 @@ int check_poison_flash(Logger& logger){
         late_runs_right == late_runs && late_battles_counted == late_battles_all,
         "running with late looks at the video, also over plain ground: the runs and the battles on the way are counted right"
     );
+    //  Running over planks that repeat every 8 pixels, beside water that
+    //  looks different a moment later, on a computer that is busy: a look
+    //  comes 300 to 500 ms late, the last one before it saw the player
+    //  halfway into a step, and the looks after it fit badly anywhere. The
+    //  step was finished, and the run goes on to its end at the walk's
+    //  speed. (7 December 2026, the bridges of Routes 12 and 13 at 97%:
+    //  "54 px (3 tiles)" for four, six times a tile off on the way.)
+    int plank_runs = 0;
+    int plank_runs_right = 0;
+    for (uint32_t seed = 1; seed <= 2; seed++){
+        for (int way = 0; way < 4; way++){
+            for (int tiles = 2; tiles <= 5; tiles++){
+                for (int late_ms : {300, 400, 500}){
+                    Walk walk;
+                    walk.seed = seed * 17 + (uint32_t)tiles;
+                    walk.dir_x = WAYS[way][0];
+                    walk.dir_y = WAYS[way][1];
+                    walk.tiles = tiles;
+                    walk.speed = 2;
+                    walk.plain = true;
+                    walk.band = way < 2 ? 1 : 2;
+                    walk.settle = true;
+                    walk.late_every = 4;
+                    walk.late_ms = late_ms;
+                    plank_runs++;
+                    const Outcome outcome = take(walk);
+                    //  (More than one tile too far: walk_leg() takes that
+                    //  for the video being off, and goes by the run.)
+                    if (!outcome.lost && (outcome.tiles == tiles || outcome.tiles > tiles + 1)){
+                        plank_runs_right++;
+                    }
+                }
+            }
+        }
+    }
+    check(
+        plank_runs_right == plank_runs,
+        "running over planks beside water, with looks 300 to 500 ms late: the step a look saw halfway is finished"
+    );
     {
         //  A fade is known by its contrast, the mosaic keeps it.
         const std::vector<uint8_t> map = make_map(3, false, 3, 0, 0);
@@ -4810,7 +4849,9 @@ int check_poison_flash(Logger& logger){
         " seen to stand at their tile; the flash after the last step, plain ground; a walk that nothing stopped "
         "goes by its timing when the map was lost on the way; running with late looks: " +
         std::to_string(late_runs_right) + " of " + std::to_string(late_runs) + " runs and " +
-        std::to_string(late_battles_counted) + " of " + std::to_string(late_battles_all) + " battles counted right): " +
+        std::to_string(late_battles_counted) + " of " + std::to_string(late_battles_all) + " battles counted right; over planks "
+        "beside water with looks 300 to 500 ms late: " + std::to_string(plank_runs_right) + " of " +
+        std::to_string(plank_runs) + " runs counted right): " +
         std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
         wrong == 0 ? COLOR_BLUE : COLOR_RED
     );
