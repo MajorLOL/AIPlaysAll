@@ -102,6 +102,41 @@ std::string story_progress_json(const StoryProgress& progress, int64_t now);
 //  For a text source of OBS: a few lines (empty while nothing runs).
 std::string story_progress_text(const StoryProgress& progress, int64_t now);
 
+//  The resets of a program that goes back to its last save when a step fails
+//  (the AutoStories of FRLG and Emerald), and its option "Retries": shown on
+//  the right of "Copy for Claude" under the log of the programs page, and in
+//  the report that button makes. Counted are the resets back to the save
+//  after a failure (and after a deviation of the Twitch chat), not the one
+//  that loads the save at the start. Kept when the program ends, until such
+//  a program starts again: a report after a stop still has them. Each
+//  installation is a process of its own, so each counts its own.
+struct RunResets{
+    bool known = false;     //  such a program ran since AIPlaysAll started
+    bool running = false;
+    std::string program;    //  its name in the list: "AutoStory"
+    uint64_t resets = 0;
+    int retries = -1;       //  the option "Retries"; -1: the program has none
+};
+void run_resets_start(const std::string& program, int retries);
+void run_resets_count();
+void run_resets_end();
+RunResets run_resets();
+
+//  Starts the count, and ends it when it goes out of scope (also when the
+//  program stops with an exception).
+class RunResetsScope{
+public:
+    RunResetsScope(const std::string& program, int retries){
+        run_resets_start(program, retries);
+    }
+    ~RunResetsScope(){
+        run_resets_end();
+    }
+    RunResetsScope(const RunResetsScope&) = delete;
+    void operator=(const RunResetsScope&) = delete;
+};
+
+
 //  The checks of this file: empty if all is well, else a line for each that
 //  failed. (Part of the Twitch checks: twitch_test_failures().)
 std::string story_progress_test_failures();

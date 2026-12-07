@@ -11,10 +11,10 @@
  *  this a tester had to look for the pictures in three folders and copy the
  *  report on its own.
  *
- *  Made by the programs page when a program stops with an error, and by its
- *  button "Save .zip"; by the screen of a program that runs in the classic
- *  panel when that stops with an error. The zip goes to the folder Debug and
- *  Explorer shows it there.
+ *  Made by the programs page when a program stops with an error (its button
+ *  "Save .zip" is gone since 7 December 2026); by the screen of a program
+ *  that runs in the classic panel when that stops with an error. The zip
+ *  goes to the folder Debug and Explorer shows it there.
  *
  */
 

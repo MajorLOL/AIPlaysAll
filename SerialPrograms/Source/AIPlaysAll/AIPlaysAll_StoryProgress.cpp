@@ -98,6 +98,41 @@ StoryProgress story_progress(){
 }
 
 
+namespace{
+
+RunResets& resets_now(){
+    static RunResets resets;
+    return resets;
+}
+
+}
+
+void run_resets_start(const std::string& program, int retries){
+    std::lock_guard<std::mutex> lg(progress_lock());
+    RunResets& resets = resets_now();
+    resets = RunResets();
+    resets.known = true;
+    resets.running = true;
+    resets.program = program;
+    resets.retries = retries;
+}
+
+void run_resets_count(){
+    std::lock_guard<std::mutex> lg(progress_lock());
+    resets_now().resets++;
+}
+
+void run_resets_end(){
+    std::lock_guard<std::mutex> lg(progress_lock());
+    resets_now().running = false;
+}
+
+RunResets run_resets(){
+    std::lock_guard<std::mutex> lg(progress_lock());
+    return resets_now();
+}
+
+
 std::string badge_of_title(const std::string& title){
     const std::string BADGE = " Badge";
     size_t at = title.find(BADGE);

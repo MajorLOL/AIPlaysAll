@@ -41,6 +41,7 @@
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
 #include "NintendoSwitch/NintendoSwitch_ConsoleHandle.h"
 #include "Pokemon/Pokemon_Strings.h"
+#include "AIPlaysAll/AIPlaysAll_StoryProgress.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryScroll.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryWalkTracker.h"
 #include "VideoGames/PokemonRSE/Inference/Dialogs/PokemonRSE_BattleDialogs.h"
@@ -1367,6 +1368,9 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     const Starter starter = STARTER;
     const StoryScript& script = story_for(starter);
     env.log(std::string("Emerald AutoStory, story data ") + AutoStoryData::DATA_ID + ".");
+    //  The resets back to the save and the option "Retries", next to "Copy
+    //  for Claude" on the programs page (AIPlaysAll_StoryProgress.h).
+    AIPlaysAll::RunResetsScope resets_scope("AutoStory", (int)(uint16_t)RETRIES);
 
     home_black_border_check(env.console, context);
 
@@ -1556,6 +1560,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 COLOR_RED
             );
             story.battled_on_way = false;
+            AIPlaysAll::run_resets_count();
             //  The levels gained since the save are gone with the reset.
             story.level = checkpoint_level;
             STARTER_LEVEL.set((uint8_t)checkpoint_level);

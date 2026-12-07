@@ -2388,6 +2388,9 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         story_memory_test(env.console, context, MEMORY_TEST_MINUTES);
         return;
     }
+    //  The resets back to the save and the option "Retries", next to "Copy
+    //  for Claude" on the programs page (AIPlaysAll_StoryProgress.h).
+    AIPlaysAll::RunResetsScope resets_scope("AutoStory", (int)(uint16_t)RETRIES);
 
     //  Where the time of the run goes: said at the end of the run, and when
     //  the run ends any other way (a stop, an error).
@@ -3285,6 +3288,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         story_soft_reset(rt);
         stats.resets++;
         env.update_stats();
+        AIPlaysAll::run_resets_count();
         if (rt.options_unsaved){
             //  The options set in this run were not saved yet: the reset
             //  brought the save's own back.
