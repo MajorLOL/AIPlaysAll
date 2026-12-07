@@ -537,6 +537,42 @@ inline bool story_outdoors(const std::string& map_name){
     return true;
 }
 
+//  A town by its name ("Celadon City", "Pallet Town", "Two Island"). On land,
+//  the towns have no grass with wild Pokemon; their water has.
+inline bool story_town(const std::string& map_name){
+    auto ends_with = [&](const std::string& tail){
+        return map_name.size() > tail.size() &&
+            map_name.compare(map_name.size() - tail.size(), tail.size(), tail) == 0;
+    };
+    return ends_with(" City") || ends_with(" Town") ||
+        map_name == "Cinnabar Island" || map_name == "One Island" ||
+        map_name == "Two Island" || map_name == "Three Island";
+}
+
+//  (Build 0.3.0.43) A building by its name where the game has no wild
+//  Pokemon (src/data/wild_encounters.json has none of these): a Pokemon
+//  Center, a Mart, a Gym, a house, a gate ("... Entrance"), Silph Co, the
+//  Rocket Hideout, the S.S. Anne... Caves, towers, the Mansion, the Power
+//  Plant, the forests and every cave or canyon are not in it.
+inline bool story_building_without_wild(const std::string& map_name){
+    static const char* const PARTS[] = {
+        "Pokemon Center", " Mart", " Gym", " House", "Oaks Lab", "Pokemon Lab", "Department Store",
+        "Condominiums", "Game Corner", "Entrance", "Harbor", "Restaurant",
+        "Building", "Silph Co", "Rocket Hideout", "SS Anne", "Pokemon League",
+        "Cottage", "Ember Spa", "Elevator", "Prize Room",
+    };
+    //  (Icefall Cave Entrance and Sevault Canyon Entrance have wild Pokemon.)
+    if (map_name.find("Cave") != std::string::npos || map_name.find("Canyon") != std::string::npos){
+        return false;
+    }
+    for (const char* part : PARTS){
+        if (map_name.find(part) != std::string::npos){
+            return true;
+        }
+    }
+    return false;
+}
+
 //  Such a segment is given up from the save it was continued from, at step
 //  "index" (the step after that save): how does the player get to where the
 //  next segment's FLY can start?
