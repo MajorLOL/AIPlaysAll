@@ -31,7 +31,7 @@ Every change is built and tested by GitHub Actions (the interface, the setup, ev
 | Twitch stream with chat votes, streaming without OBS | Experimental |
 | **Linux** (AppImage) and **macOS** (Apple Silicon, not signed by Apple), and remote control in the browser | Experimental, built and tested without a screen only: [Linux and macOS](docs/LINUX-MAC.md) |
 
-**In development** (open pull requests, not in a build yet): AutoStory counting a step on the bridges of Routes 12 and 13 that the video saw halfway as done, and *Find the target myself* in FRLG Static and Gift RNG. What comes next: the [roadmap](ROADMAP.md) and the [milestones](MILESTONES.md).
+**In development** (open pull requests, not in a build yet): *Find the target myself* in FRLG Static and Gift RNG. What comes next: the [roadmap](ROADMAP.md) and the [milestones](MILESTONES.md).
 
 Have one of these? The [hardware test list](docs/HARDWARE-TESTS.md) says what to try and what you should see.
 
