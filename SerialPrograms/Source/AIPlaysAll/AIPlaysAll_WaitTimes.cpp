@@ -360,13 +360,20 @@ std::string console_slug(){
 
 
 
-std::chrono::milliseconds wait_timeout(std::chrono::milliseconds timeout){
-    const double factor = current_factor().load(std::memory_order_relaxed);
+namespace{
+//  A timeout times a factor. Apart from the factor of the run, so the
+//  self-test can check it while a program runs (build 0.3.0.38: the check
+//  of wait_timeout() itself failed in an installation where AutoStory ran).
+std::chrono::milliseconds scaled_timeout(std::chrono::milliseconds timeout, double factor){
     //  (A day or more is a wait without an end: left as it is.)
-    if (factor <= 1.0 || timeout.count() <= 0 || timeout >= std::chrono::hours(24)){
+    if (!(factor > 1.0) || timeout.count() <= 0 || timeout >= std::chrono::hours(24)){
         return timeout;
     }
     return std::chrono::milliseconds((int64_t)std::ceil((double)timeout.count() * factor));
+}
+}
+std::chrono::milliseconds wait_timeout(std::chrono::milliseconds timeout){
+    return scaled_timeout(timeout, current_factor().load(std::memory_order_relaxed));
 }
 double wait_factor(){
     return current_factor().load(std::memory_order_relaxed);
@@ -704,8 +711,18 @@ int wait_times_tests(std::string& report){
         check(unique_frames_a_second({}, 60) == 0, "no frames: not known");
     }
 
-    //  No program runs: the timeouts stay as written.
-    check(wait_timeout(std::chrono::milliseconds(2000)) == std::chrono::milliseconds(2000), "no program: as written");
+    //  The timeout itself, with the factor given: the self-test runs while
+    //  a program may run (and has its own factor), so never the factor of
+    //  this run here.
+    {
+        using std::chrono::milliseconds;
+        check(scaled_timeout(milliseconds(2000), 1.0) == milliseconds(2000), "no program: as written");
+        check(scaled_timeout(milliseconds(2000), 1.5) == milliseconds(3000), "x1.5: 2000 ms becomes 3000 ms");
+        check(scaled_timeout(milliseconds(2001), 1.5) == milliseconds(3002), "a part of a millisecond is rounded up");
+        check(scaled_timeout(milliseconds(2000), 0.5) == milliseconds(2000), "never shorter than written");
+        check(scaled_timeout(milliseconds(0), 3.0) == milliseconds(0), "no timeout stays no timeout");
+        check(scaled_timeout(std::chrono::hours(24), 3.0) == std::chrono::hours(24), "a wait without an end stays as it is");
+    }
 
     return failures;
 }
