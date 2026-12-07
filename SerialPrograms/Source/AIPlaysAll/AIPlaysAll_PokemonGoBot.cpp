@@ -206,6 +206,12 @@ QString PhoneBot::shell(const QStringList& args){
         }
         return QString();
     }
+    //  (gamebot.py also sends a key by its number, `input keyevent 66` for Enter: the agent takes keys by name only.  Build 0.3.0.33: the weekly
+    //  round of the teams stopped there with "not a command that the agent can give the phone".)
+    static const std::map<QString, QString> KEY_NAMES{{"66", "KEYCODE_ENTER"}, {"4", "KEYCODE_BACK"}, {"67", "KEYCODE_DEL"}, {"3", "KEYCODE_HOME"}};
+    if (words.size() == 3 && words[0] == "input" && words[1] == "keyevent" && KEY_NAMES.count(words[2]) != 0){
+        words[2] = KEY_NAMES.at(words[2]);
+    }
     if (words.size() == 3 && words[0] == "input" && words[1] == "keyevent" && words[2].startsWith("KEYCODE_")){
         if (!m_phone.agent().key(words[2].mid(8), &error)){
             throw std::runtime_error(("the key " + words[2] + " did not reach the phone: " + error).toStdString());
