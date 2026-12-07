@@ -50,13 +50,22 @@ void AudioSession::remove_spectrum_listener(AudioSpectrumHolder::Listener& liste
 
 //  AIPlaysAll: a program whose audio input was never chosen (none, and no
 //  device in its saved settings, as on a new computer) takes the sound of the
-//  setup page's capture card. Null: keep what there is.
+//  setup page's capture card. So does one whose saved input is a device that
+//  is not connected now: Windows gives the same capture card another id in
+//  another USB port or after a driver update, and the old id then failed
+//  every 5 seconds for the whole run ("No audio detected", "The saved audio
+//  input is not connected"). Null: keep what there is.
 static std::shared_ptr<AudioSourceDescriptor> setup_card_audio(Logger& logger, const AudioOption& option){
     const std::shared_ptr<AudioSourceDescriptor> source = option.input_source();
-    if (source && source->type != AudioSourceType::None){
+    bool missing = false;
+    if (source && source->type == AudioSourceType::Device){
+        missing = !static_cast<const AudioSourceDescriptor_Device&>(*source).device_info();
+        if (!missing){
+            return nullptr;
+        }
+    }else if (source && source->type != AudioSourceType::None){
         return nullptr;
-    }
-    if (option.m_none_chosen){
+    }else if (option.m_none_chosen){
         //  "None" was picked by hand: keep that.
         return nullptr;
     }
@@ -68,7 +77,15 @@ static std::shared_ptr<AudioSourceDescriptor> setup_card_audio(Logger& logger, c
     if (!device->device_info()){
         return nullptr;
     }
-    logger.log("Audio input: none was chosen for this program, so it takes the sound of the setup page's card: " + device->display_name(), COLOR_BLUE);
+    if (missing){
+        logger.log(
+            "Audio input: the saved one is not connected (another id for the same card, or unplugged), "
+            "so it takes the sound of the setup page's card: " + device->display_name(),
+            COLOR_BLUE
+        );
+    }else{
+        logger.log("Audio input: none was chosen for this program, so it takes the sound of the setup page's card: " + device->display_name(), COLOR_BLUE);
+    }
     return device;
 }
 
@@ -267,6 +284,12 @@ void AudioSession::reset(){
                 m_option.m_input_source->sanitize_desired_format(m_logger, m_option.m_input_choice);
             }
         }
+    }
+    //  AIPlaysAll: still not there, while the setup page's card has sound.
+    if (std::shared_ptr<AudioSourceDescriptor> device = setup_card_audio(m_logger, m_option)){
+        m_option.set_input(device);
+        m_option.m_input_choice = AudioInputChoice();
+        device->sanitize_desired_format(m_logger, m_option.m_input_choice);
     }
     if (!m_option.m_output_device && !m_option.m_output_device.device_name().empty()){
         AudioDeviceInfo output(m_option.m_output_device.device_name());
