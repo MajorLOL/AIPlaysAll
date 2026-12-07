@@ -86,6 +86,8 @@ def made_up():
         "fight_question_none": [line("NO PROTECT SHIELDS REMAINING!", 884, 1100)],
         "bag_full_popup": [line("YOUR ITEM BAG IS FULL! UPGRADE", 884, 800)],
         "bag_full_popup_all": [line("Your Item Bag is full!", 884, 800), line("MANAGE ITEMS", 884, 1100), line("UPGRADE ITEM BAG", 884, 1380)],
+        "storage_full_popup": [line("Your Pokémon storage is full.", 884, 590), line("MANAGE POKÉMON", 884, 1250), line("GO TO UPGRADES", 884, 1600)],
+        "storage_full_in_one_word": [line("STORAGEFULL", 884, 590)],
         "bag_full_banner_only": [line("ITEMS 663/625", 884, 200), line("BAG FULLY", 884, 300)],
         "fight_question_switch": [line("SWITCH IN A NEW POKÉMON?", 884, 1100), line("CP 1494 CPE1450 1380", 900, 1500)],
         "fight_names": [line("NOCTOWL CP 1497", 300, 160), line("CP 1493 CRAMORANT", 1400, 160), line("TOXAPEX CP1488", 300, 260)],
@@ -174,6 +176,7 @@ def build():
         add("hatching", bn.hatching(t), screen=sid)
         add("hatched_page", bn.hatched_page(t), screen=sid)
         add("bag_full_popup", bn.bag_full_popup(t), screen=sid)
+        add("storage_full_popup", bn.storage_full_popup(t), screen=sid)
         for k in (1.0, 0.5):
             add("menu_battle_spots", bn.menu_battle_spots(t, k), screen=sid, k=k)
             add("home_battle_spots", bn.home_battle_spots(t, k), screen=sid, k=k)

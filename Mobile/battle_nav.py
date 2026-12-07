@@ -73,6 +73,13 @@ def bag_full_popup(lines):
     return {"ITEM", "BAG", "FULL"} <= words
 
 
+def storage_full_popup(lines):
+    """'Your Pokémon storage is full.' with MANAGE POKÉMON and GO TO UPGRADES (7 December: it came up after CLAIM ALL of a GO Pass
+    whose rewards hold a Pokémon).  Its round X at the bottom closes it."""
+    words = set(re.findall(r"[A-Z]+", text_of(lines).upper()))
+    return {"STORAGE", "FULL"} <= words
+
+
 def hatched_page(lines):
     """After 'Oh?': the screen of the Pokémon that came out of the egg (its name, CP, ...), not the egg itself."""
     return not hatching(lines) and len(words_of(lines)) >= HATCH_PAGE_WORDS

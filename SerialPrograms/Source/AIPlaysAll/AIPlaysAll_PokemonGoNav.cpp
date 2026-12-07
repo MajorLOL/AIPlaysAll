@@ -291,6 +291,15 @@ bool bag_full_popup(const Lines& lines){
     return words.contains("ITEM") && words.contains("BAG") && words.contains("FULL");
 }
 
+bool storage_full_popup(const Lines& lines){
+    static const QRegularExpression word("[A-Z]+");
+    QSet<QString> words;
+    for (auto it = word.globalMatch(text_of(lines).toUpper()); it.hasNext();){
+        words.insert(it.next().captured(0));
+    }
+    return words.contains("STORAGE") && words.contains("FULL");
+}
+
 bool hatched_page(const Lines& lines){
     return !hatching(lines) && (int)words_of(lines).size() >= HATCH_PAGE_WORDS;
 }
@@ -1264,6 +1273,9 @@ QJsonValue answer(const QString& fn, const QJsonObject& c, const Lines& lines, b
     }
     if (fn == "bag_full_popup"){
         return bag_full_popup(lines);
+    }
+    if (fn == "storage_full_popup"){
+        return storage_full_popup(lines);
     }
     if (fn == "hatched_page"){
         return hatched_page(lines);

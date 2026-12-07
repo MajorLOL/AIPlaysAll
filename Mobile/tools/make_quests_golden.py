@@ -145,6 +145,9 @@ class Sim:
                                                     line(p.get("start_text", "START ENCOUNTER"), 700, 1600), line("LATER", 884, 1800)], texts={})
         if s == "encounter":
             return frame([PLAIN, marker(n)], lines=[], texts={})
+        if s == "storagefull":              # 'Your Pokémon storage is full.' (a Pokémon of the rewards does not fit, 7 December)
+            return frame([PLAIN, marker(n)], lines=[line("YOUR POKEMON STORAGE IS FULL.", 884, 590), line("MANAGE POKEMON", 884, 1250),
+                                                    line("GO TO UPGRADES", 884, 1600)], texts={})
         if s == "bagfull":                  # 'Your Item Bag is full!' (the reward of the research does not fit)
             return frame([PLAIN, marker(n)], lines=[line("YOUR ITEM BAG IS FULL!", 884, 500), line("MANAGE ITEMS", 884, 1870)], texts={})
         return frame([PLAIN, marker(n)], lines=[line("THANK YOU", 884, 900)], texts={})          # (after CLAIM ALL, the quest screens)
@@ -169,10 +172,15 @@ class Sim:
         elif s == "bagfull":
             if near(884, 2013, rx=80, ry=80):
                 self.screen = "quest"
+        elif s == "storagefull":
+            if near(884, 2013, rx=80, ry=80):
+                self.screen = p.get("full_back", "quest")
         elif s == "quest":
             if self.research > 0 and near(700, 1500, 300, 60):
                 if p.get("research_full"):
                     self.screen = "bagfull"
+                elif p.get("research_storage_full"):
+                    self.screen = "storagefull"
                 elif not p.get("research_dead"):
                     self.research -= 1
                     self.screen = p.get("research_after", "quest")
@@ -583,6 +591,9 @@ def stories():
          "rewards_extra": ["COMPLETED STAMPS TIERS", "PREMIUM UPGRADE BONUS REWARDS", "SEASONAL TROPHIES AND EXTRAS", "FREE TRACK ITEMS"]})
 
     # ---- a Pokémon of the GO Pass: 'A Pokémon has appeared!' with START ENCOUNTER and LATER (6 December)
+    sim("research_the_storage_is_full", {"research": 1, "research_storage_full": True})
+    sim("claim_all_the_storage_is_full", {"after_screen": "storagefull", "full_back": "rewards"})
+    sim("claim_all_the_storage_is_full_then_the_quest_screen", {"after_screen": "storagefull", "full_back": "quest"})
     sim("claim_a_pokemon_has_appeared_after_claim_all", {"after_screen": "popup", "after": ["encounterScreen", 0.9]})
     sim("claim_a_pokemon_has_appeared_when_the_quests_open", {"opens_on": "popup"})
     sim("claim_a_pokemon_has_appeared_start_in_small_letters", {"after_screen": "popup", "start_text": "Start Encounter"})
