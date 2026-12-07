@@ -6913,8 +6913,11 @@ int check_boxes(Logger& logger){
             story_stone_fetch_place("Moon Stone in Mt. Moon 1F") == "the Moon Stone in Mt. Moon 1F" &&
             story_item_may_be_gone("Pick up item (FLAG_HIDE_MT_MOON_1F_POTION)") &&
             story_item_may_be_gone("Pick up stone: Moon Stone (Mt. Moon 1F)") &&
-            !story_item_may_be_gone("RareCandyMtMoon") && !story_item_may_be_gone(""),
-            "the text of the check of a segment that fetches a stone: the stone, its place; the pick-ups that may find nothing"
+            story_item_may_be_gone("RareCandyMtMoon") && story_item_may_be_gone("RareCandyRoute12") &&
+            !story_item_may_be_gone("C20_79_DAYCARE_14_WYNAUT_LaxIncense_PickUp") &&
+            !story_item_may_be_gone("Super Nerd Miguel") && !story_item_may_be_gone(""),
+            "the text of the check of a segment that fetches a stone: the stone, its place; the pick-ups that may find "
+            "nothing (also the Rare Candies on the way)"
         );
         std::string fetch_ids;
         std::set<std::string> fetch_places;

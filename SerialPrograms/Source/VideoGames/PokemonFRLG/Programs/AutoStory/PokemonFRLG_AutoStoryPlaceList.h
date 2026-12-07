@@ -231,8 +231,16 @@ inline std::string story_stone_fetch_place(const std::string& text){
 //  A TALK step for an item that may be gone (taken in an earlier
 //  playthrough): no text after A is then no error, the walk goes on ("Pick
 //  up item" on the way, "Pick up stone" for a stone that is fetched).
+//  The Rare Candies of the story (story_spec.py candy(): "RareCandyMtMoon",
+//  "RareCandyRoute9", ...) are extras on the way, not needed for the story:
+//  one that is gone is passed by too. (Not the LAX INCENSE: its segment
+//  needs it.)
+//  (Build 0.3.0.33, 7 December 2026: the save had the Mt. Moon candy taken
+//  already; "Turning down again" stepped onto its empty tile twice, the
+//  segment failed 9 times in a row and the run stopped.)
 inline bool story_item_may_be_gone(const std::string& label){
-    return label.rfind("Pick up item", 0) == 0 || label.rfind("Pick up stone", 0) == 0;
+    return label.rfind("Pick up item", 0) == 0 || label.rfind("Pick up stone", 0) == 0 ||
+        label.rfind("RareCandy", 0) == 0;
 }
 
 //  A trip that fails is tried again from the last save. After this many
