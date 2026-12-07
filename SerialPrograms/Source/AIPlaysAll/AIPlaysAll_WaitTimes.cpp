@@ -46,6 +46,19 @@ const double MAX_HARDWARE_FACTOR = 2.0;
 const double MAX_FACTOR = 3.0;
 //  A wait that used more of its timeout than this raises the factor.
 const double CLOSE_PART = 0.7;
+//  What the game alone (the waits) can raise the factor to: a wait that
+//  needed all of its timeout, with 30% to spare. A wait can last as long as
+//  the factor allows, so a wait that saw its thing later than written says
+//  nothing about how much later the game would be: something that came
+//  late (a look whether a wild battle comes after a door, which saw the
+//  town as a text box after 21 s) raised the factor to what it used, the
+//  next run waited longer still, and so on (AutoStory x1.43 on 5 December,
+//  x2.29 and x3.00 on 7 December 2026, with the hardware at x1.00). More
+//  than this: the hardware (up to x2) or the setting "Wait times".
+const double MAX_LEARNED = 1.0 / CLOSE_PART;
+//  A run with at least this many waits says enough by itself: what it
+//  needed is kept as it is (also lower than before).
+const size_t WAITS_TO_DECIDE = 30;
 //  Shorter timeouts are left out of what is learned: they are a look
 //  whether something is there, not a wait for it.
 const std::chrono::milliseconds SHORTEST_LEARNED(400);
@@ -65,6 +78,7 @@ struct RunState{
     size_t waits = 0;
     size_t close = 0;
     double most_used = 0;
+    double needed = 1.0;        //  The most that a wait of this run needed.
 };
 RunState& state(){
     static RunState state;
@@ -383,7 +397,7 @@ double factor_for_wait(double used_part){
     if (!(used_part > CLOSE_PART)){
         return 1.0;
     }
-    return clamp(used_part / CLOSE_PART, 1.0, MAX_FACTOR);
+    return clamp(used_part / CLOSE_PART, 1.0, MAX_LEARNED);
 }
 
 void wait_ended(std::chrono::milliseconds timeout, std::chrono::milliseconds took){
@@ -401,6 +415,7 @@ void wait_ended(std::chrono::milliseconds timeout, std::chrono::milliseconds too
     const double needed = factor_for_wait(used);
     if (needed > 1.0){
         run.close++;
+        run.needed = std::max(run.needed, needed);
         if (needed > run.learned){
             run.learned = needed;
             update_factor_locked(run);
@@ -544,7 +559,9 @@ ProgramWaitTimes::ProgramWaitTimes(Logger& logger, const std::string& program_id
         double learned = 1.0;
         if (const JsonObject* programs = saved.get_object("programs")){
             if (const JsonObject* entry = programs->get_object(m_key)){
-                learned = clamp(entry->get_double_default("factor", 1.0), 1.0, MAX_FACTOR);
+                //  Kept by an older build up to x3: it comes down to what the
+                //  game can raise it to now.
+                learned = clamp(entry->get_double_default("factor", 1.0), 1.0, MAX_LEARNED);
             }
         }
 
@@ -558,8 +575,10 @@ ProgramWaitTimes::ProgramWaitTimes(Logger& logger, const std::string& program_id
             run.waits = 0;
             run.close = 0;
             run.most_used = 0;
+            run.needed = 1.0;
             update_factor_locked(run);
         }
+        m_start_learned = learned;
         m_active = true;
         if (fixed > 0){
             logger.log("Wait times: fixed at x" + number(fixed, 1) + " (Settings, \"Wait times\").", COLOR_BLUE);
@@ -567,7 +586,7 @@ ProgramWaitTimes::ProgramWaitTimes(Logger& logger, const std::string& program_id
             logger.log(
                 "Wait times: x" + number(wait_factor(), 2) + " (hardware x" + number(hardware, 2) +
                 ", learned for this program on this console x" + number(learned, 2) +
-                "). The timeouts of the program are this much longer; it grows by itself when the game is slower.",
+                "). The timeouts of the program are this much longer; it grows by itself when the game is slower (at most x" + number(MAX_LEARNED, 2) + ").",
                 COLOR_BLUE
             );
         }
@@ -585,11 +604,13 @@ ProgramWaitTimes::~ProgramWaitTimes(){
         double learned;
         size_t waits, close;
         double most_used;
+        double needed;
         bool fixed;
         {
             std::lock_guard<std::mutex> lg(run.lock);
             learned = run.learned;
             waits = run.waits;
+            needed = run.needed;
             close = run.close;
             most_used = run.most_used;
             fixed = run.fixed > 0;
@@ -605,11 +626,20 @@ ProgramWaitTimes::~ProgramWaitTimes(){
             return;
         }
 
+        //  What this run needed, not the most of every run before: a run
+        //  with enough waits keeps what it needed itself (lower too); a
+        //  short one only raises it.
+        if (waits >= WAITS_TO_DECIDE){
+            learned = needed;
+        }else{
+            learned = std::max(m_start_learned, needed);
+        }
         //  A run with many waits that were all quick: the game is not slow
         //  (any more), the factor comes down a bit.
-        if (close == 0 && waits >= 30 && most_used < 0.5){
+        if (close == 0 && waits >= WAITS_TO_DECIDE && most_used < 0.5){
             learned = std::max(1.0, learned * 0.9);
         }
+        learned = clamp(learned, 1.0, MAX_LEARNED);
 
         JsonObject saved = read_file();
         JsonObject* programs = saved.get_object("programs");
@@ -654,8 +684,10 @@ int wait_times_tests(std::string& report){
 
     check(factor_for_wait(0.2) == 1.0, "a quick wait changes nothing");
     check(factor_for_wait(0.7) == 1.0, "70% of the timeout changes nothing");
-    check(std::abs(factor_for_wait(1.4) - 2.0) < 1e-9, "140% of the timeout needs x2");
-    check(factor_for_wait(10) == MAX_FACTOR, "the factor of a game stops at x3");
+    check(std::abs(factor_for_wait(0.91) - 1.3) < 1e-9, "91% of the timeout needs x1.3");
+    check(factor_for_wait(1.4) == MAX_LEARNED, "a wait longer than written needs at most all of it with 30% to spare");
+    check(factor_for_wait(10) == MAX_LEARNED, "a wait that came very late does not raise it further (x3.00 on 7 December)");
+    check(MAX_LEARNED < MAX_HARDWARE_FACTOR, "the game alone raises it less than a slow computer");
 
     HardwareMeasurement fast;
     fast.picture = true;
