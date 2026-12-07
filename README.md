@@ -23,15 +23,15 @@ Every change is built and tested by GitHub Actions (the interface, the setup, ev
 | | Status |
 |---|---|
 | Nintendo Switch and Switch 2 with Pokémon Automation's programs (Pico W, Pico 2 W, ESP32, ESP32-S3) | **Works**, as in Pokémon Automation |
-| FireRed / LeafGreen **AutoStory** on a Switch | **Beta**: runs on a real Switch to Mt. Moon, still stops at some places |
-| The setup, the self-test, the updates, the OBS panel, an Elgato HD60 X capture card | Used on a real PC |
+| FireRed / LeafGreen **AutoStory** on a Switch | **Beta**: runs on a real Switch past Lt. Surge and Erika to Route 13, still stops at some places |
+| The setup, the self-test, the updates, the OBS panel, an Elgato HD60 X capture card, two installations at once (Pokémon GO next to FireRed) | Used on a real PC |
 | **AI Plays** (Claude plays toward a goal) and **Macro**, on every console | Experimental |
 | Android phone with a Raspberry Pi: Pokémon GO **Auto play** (every GO app in turn, eggs, GO Battle League, the best teams) | Experimental, first runs on a real phone |
 | PlayStation 3, Xbox, Xbox 360, retro consoles (BlueRetro), PS4/PS5 and Xbox One/Series, Steam Deck, iPhone, PlayStation Classic, Wii U, Vita, 3DS | Experimental, **not tried on the console yet** |
 | Twitch stream with chat votes, streaming without OBS | Experimental |
 | **Linux** (AppImage) and **macOS** (Apple Silicon, not signed by Apple), and remote control in the browser | Experimental, built and tested without a screen only: [Linux and macOS](docs/LINUX-MAC.md) |
 
-**In development** (open pull requests, not in a build yet): a bag clean-up set for each GO app, and making the best team a Battle Party in the game. What comes next: the [roadmap](ROADMAP.md) and the [milestones](MILESTONES.md).
+**In development** (open pull requests, not in a build yet): AutoStory counting a step on the bridges of Routes 12 and 13 that the video saw halfway as done, and *Find the target myself* in FRLG Static and Gift RNG. What comes next: the [roadmap](ROADMAP.md) and the [milestones](MILESTONES.md).
 
 Have one of these? The [hardware test list](docs/HARDWARE-TESTS.md) says what to try and what you should see.
 
