@@ -140,8 +140,9 @@ typedef std::function<Flow::Run(Flow::Host&, const std::vector<Battle::Mon>&, in
 //  Fights the battles of this game when `package` is the app that was chosen for battles: loads the team, writes down what is
 //  going to happen, lets battle_run() fight them (the host's beat(), stop() and no_more() are those of the run) and writes down what
 //  came of it.  The team that cannot be loaded gives no battles.  gamebot.auto_battle().
+//  `before`: what comes before the battles, once it is sure they are fought (gamebot.bag_before_battles(): the bag first, so the rewards fit).
 AutoBattle auto_battle(Flow::Host& host, const QString& package, const Settings& settings, bool done_today,
-                       const TeamLoader& load_team, const Runner& run = Runner());
+                       const TeamLoader& load_team, const Runner& run = Runner(), const std::function<void()>& before = {});
 
 
 //  The numbers of the start by their names in gamebot.py, for the check.

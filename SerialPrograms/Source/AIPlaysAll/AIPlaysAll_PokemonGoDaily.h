@@ -100,6 +100,8 @@ public:
     //  The battles of the run for this app (auto_battle()): they ask the run for beat() now and then, stop() and time_up() to know when to end.  Throws
     //  std::runtime_error when they fail.
     virtual Start::AutoBattle auto_battle(const QString& package, const Beat& beat, const Ask& stop, const Ask& time_up) = 0;
+    //  The bag first (gamebot.bag_before_battles(), Dennis 6 December): looked at, and cleaned up when it is full, before the teams and the battles.
+    virtual void bag_before_battles() = 0;
     //  Is it time to bring the teams up to date (teams_due()), and doing it (teams_refresh()).
     virtual bool teams_due(const QString& package) = 0;
     virtual void teams_refresh(const QString& package, const Ask& stop) = 0;

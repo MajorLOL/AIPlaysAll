@@ -68,7 +68,7 @@ The game is closed and started again. While it starts, a news card is dismissed,
 
 **Picture:** none
 
-**Then:** The layout check, then the battles (only on the battle app) or the GO Pass, the bag and the gifts.
+**Then:** The layout check, then the bag and the battles (only on the battle app) or the GO Pass, the bag and the gifts.
 
 **If it stops here:** Open the app by hand, close what is in front of the map, and press Start. The run starts from the map; nothing of the app has been done yet.
 
@@ -150,7 +150,7 @@ Opens the quests, goes to the GO PASS tab, VIEW REWARDS and CLAIM ALL. A Pokémo
 
 <img src="images/go-autoplay/g_bag_menu.jpg" width="220" alt="g_bag_menu.png"> <img src="images/go-autoplay/g_bag_s1.jpg" width="150" alt="g_bag_s1.png"> <img src="images/go-autoplay/g_bag_discard_1.jpg" width="150" alt="g_bag_discard_1.png">
 
-**When:** The first map of a run and of each app, when *Clean up a full bag* is on.
+**When:** Before the battles (on the battle app, so the rewards fit), otherwise the first map of a run and of each app, when *Clean up a full bag* is on.
 
 The main menu is opened to see whether the bag is full (the menu marks ITEMS as FULL). When it is, the bag is cleaned up: of each potion, revive, ball and berry it keeps the number you set under *What a clean-up keeps* and throws the rest away, never more. It goes on until 50 places are free (or nothing more may go).
 
