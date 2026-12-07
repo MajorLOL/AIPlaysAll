@@ -92,6 +92,16 @@ public:
 DiscordOption& discord_settings();
 void save_discord_settings();
 
+//  The webhooks (Pokemon Automation's GlobalSettings::DISCORD->webhooks) are
+//  the same in every installation: they are kept in
+//  AIPlaysAll-Discord-Webhooks.json in the settings folder of installation 1,
+//  besides each installation's own settings. The first start without that
+//  file takes this installation's webhooks, or else those of installation 1.
+//  take_shared_webhooks() reads the file when another installation changed
+//  it (not while the panel is open); start() looks every few seconds.
+void take_shared_webhooks();
+void save_shared_webhooks();
+
 
 //  ---- The local connection to the Discord app (pure parts, for the test)
 

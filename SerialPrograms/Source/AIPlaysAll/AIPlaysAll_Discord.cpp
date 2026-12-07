@@ -16,12 +16,14 @@
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
+#include <QEvent>
 #include <QFileInfo>
 #include <QFontDatabase>
 #include <QHBoxLayout>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QLabel>
+#include <QLineEdit>
 #include <QLocalSocket>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
@@ -277,6 +279,115 @@ void save_discord_settings(){
         discord_settings().to_json().dump(settings_file().toStdString());
     }catch (...){
         global_logger_tagged().log("Discord: its settings could not be written.", COLOR_RED);
+    }
+}
+
+
+
+//  ---------------------------------------------------------------------
+//  The webhooks of every installation
+//  ---------------------------------------------------------------------
+
+namespace{
+
+const char* const SHARED_WEBHOOKS_FILE = "AIPlaysAll-Discord-Webhooks.json";
+const int SHARED_WEBHOOKS_CHECK_MS = 5000;
+
+//  In the settings folder of installation 1 (the folder of the program).
+std::string shared_settings_folder(){
+    return path_with_slash(shared_base_path()) + "UserSettings/";
+}
+QString shared_webhooks_file(){
+    return QString::fromStdString(shared_settings_folder()) + SHARED_WEBHOOKS_FILE;
+}
+int64_t file_time(const QString& path){
+    const QFileInfo info(path);
+    return info.exists() ? info.lastModified().toMSecsSinceEpoch() : -1;
+}
+//  The time of the file as this program read or wrote it last: another time
+//  is a change of another installation.
+int64_t& shared_seen(){
+    static int64_t seen = -1;
+    return seen;
+}
+//  While the panel is open, what is typed in it is not overwritten.
+bool& panel_open(){
+    static bool open = false;
+    return open;
+}
+
+//  The webhooks in the settings file of installation 1, from before they
+//  were shared: what another installation takes over at its first start.
+bool main_installation_webhooks(JsonValue& out){
+    try{
+        const std::string& mine = PROGRAM_SETTING_JSON_PATH();
+        const std::string path = shared_settings_folder() +
+            QFileInfo(QString::fromStdString(mine)).fileName().toStdString();
+        if (path == mine || !QFileInfo::exists(QString::fromStdString(path))){
+            return false;
+        }
+        const JsonValue json = load_json_file(path);
+        const JsonObject* root = json.to_object();
+        const JsonObject* global = root == nullptr ? nullptr : root->get_object("20-GlobalSettings");
+        const JsonObject* discord = global == nullptr ? nullptr : global->get_object("DISCORD");
+        const JsonValue* webhooks = discord == nullptr ? nullptr : discord->get_value("webhooks");
+        if (webhooks == nullptr){
+            return false;
+        }
+        out = webhooks->clone();
+        return true;
+    }catch (...){
+        return false;
+    }
+}
+
+}
+
+void save_shared_webhooks(){
+    const QString path = shared_webhooks_file();
+    try{
+        QDir().mkpath(QString::fromStdString(shared_settings_folder()));
+        GlobalSettings::instance().DISCORD->webhooks.to_json().dump(path.toStdString());
+        shared_seen() = file_time(path);
+    }catch (...){
+        global_logger_tagged().log("Discord: the webhooks could not be written to " + path.toStdString() + ".", COLOR_RED);
+    }
+}
+
+void take_shared_webhooks(){
+    if (panel_open()){
+        return;
+    }
+    Integration::DiscordWebhookSettingsOption& webhooks = GlobalSettings::instance().DISCORD->webhooks;
+    const QString path = shared_webhooks_file();
+    const int64_t time = file_time(path);
+    if (time < 0){
+        //  The first start since the webhooks are shared: what this
+        //  installation has, or else what installation 1 has, becomes the
+        //  list of all of them.
+        if (webhooks.urls.current_rows() == 0){
+            JsonValue json;
+            if (main_installation_webhooks(json)){
+                webhooks.load_json(json);
+                if (webhooks.urls.current_rows() > 0){
+                    global_logger_tagged().log("Discord: the webhooks of installation 1 are taken over.", COLOR_BLUE);
+                }
+            }
+        }
+        if (webhooks.urls.current_rows() > 0){
+            save_shared_webhooks();
+        }
+        return;
+    }
+    if (time == shared_seen()){
+        return;
+    }
+    try{
+        webhooks.load_json(load_json_file(path.toStdString()));
+        shared_seen() = time;
+    }catch (...){
+        //  Half written by another installation: read again at the next look.
+        global_logger_tagged().log("Discord: the webhooks could not be read from " + path.toStdString() + ".", COLOR_ORANGE);
     }
 }
 
@@ -855,6 +966,15 @@ void start(){
         return;
     }
     presence() = new Presence(QCoreApplication::instance());
+    //  The webhooks are the same in every installation: what another one
+    //  changed comes here within a few seconds.
+    take_shared_webhooks();
+    QTimer* timer = new QTimer(QCoreApplication::instance());
+    timer->setInterval(SHARED_WEBHOOKS_CHECK_MS);
+    QObject::connect(timer, &QTimer::timeout, timer, []{
+        take_shared_webhooks();
+    });
+    timer->start();
 }
 
 
@@ -1069,6 +1189,10 @@ QWidget* channels_page(QWidget* parent){
     ));
 
     section(page, layout, "Webhooks");
+    layout->addWidget(label(page, "ppCardText",
+        "The webhooks are the same in every installation. What you fill in is kept when you leave the cell "
+        "or close this panel; Load Table and Save Table are only for a file of your own."
+    ));
     Integration::DiscordSettingsOption& pa = GlobalSettings::instance().DISCORD;
     layout->addWidget(&ConfigWidget::make_from_option(pa.webhooks, page)->widget());
     layout->addWidget(&ConfigWidget::make_from_option(pa.message, page)->widget());
@@ -1080,6 +1204,7 @@ QWidget* channels_page(QWidget* parent){
     QPointer<QPushButton> test_ptr(test);
     QPointer<QLabel> verdict_ptr(verdict);
     QObject::connect(test, &QPushButton::clicked, page, [test_ptr, verdict_ptr](bool){
+        save_shared_webhooks();
         PERSISTENT_SETTINGS().write();
         if (test_ptr){
             test_ptr->setEnabled(false);
@@ -1243,7 +1368,38 @@ QWidget* debug_page(QWidget* parent){
 
 }
 
+namespace{
+
+//  What is typed in a cell is taken when the cell loses the focus (Enter,
+//  Tab, a click elsewhere). The panel can be put away while the cursor is
+//  still in a cell: what is in it is taken then too, and all is written.
+class SaveWhenPutAway : public QObject{
+public:
+    using QObject::QObject;
+    virtual bool eventFilter(QObject* watched, QEvent* event) override{
+        if (event->type() == QEvent::Hide){
+            QWidget* panel = qobject_cast<QWidget*>(watched);
+            QLineEdit* typing = qobject_cast<QLineEdit*>(QApplication::focusWidget());
+            if (panel != nullptr && typing != nullptr && panel->isAncestorOf(typing)){
+                emit typing->editingFinished();
+            }
+            save_all();
+        }
+        return false;
+    }
+    static void save_all(){
+        save_discord_settings();
+        save_shared_webhooks();
+        PERSISTENT_SETTINGS().write();
+    }
+};
+
+}
+
 QWidget* make_discord_panel(QWidget* parent){
+    //  What another installation changed, before the table is shown.
+    take_shared_webhooks();
+    panel_open() = true;
     QTabWidget* tabs = new QTabWidget(parent);
     tabs->setObjectName("ppStreamTabs");
     tabs->setDocumentMode(true);
@@ -1252,9 +1408,10 @@ QWidget* make_discord_panel(QWidget* parent){
     tabs->addTab(debug_page(tabs), "Debug");
     //  What was set is written when the panel is put away, and the status
     //  takes it at once.
+    tabs->installEventFilter(new SaveWhenPutAway(tabs));
     QObject::connect(tabs, &QObject::destroyed, []{
-        save_discord_settings();
-        PERSISTENT_SETTINGS().write();
+        panel_open() = false;
+        SaveWhenPutAway::save_all();
         if (!presence().isNull()){
             presence()->again();
         }
