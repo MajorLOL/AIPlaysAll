@@ -129,7 +129,8 @@ public:
     int pixels() const{ return m_along; }
     int side_pixels() const{ return m_side; }
 
-    //  round(pixels / 16)
+    //  round(pixels / 16), and at least to the end of a step that a frame
+    //  saw the map in the middle of.
     int tiles() const;
 
     //  With the screen lost (a battle starting): the tiles walked up to the
@@ -196,6 +197,8 @@ private:
     double m_speed = 0;         //  pixels per ms, recent
     double m_walk_speed;        //  pixels per ms of the walk (or run, or surf) itself
     bool m_seen_moving = false; //  a frame that told well showed the map move on
+    int m_moving_along = -1;    //  where the last frame that told well saw the map move on
+    bool m_stand_seen = false;  //  a frame that told well saw the map stand after that
     int m_planned = -1;         //  see plan(); -1: not known
     double m_still_ms = 0;
     bool m_input_over = false;

@@ -63,6 +63,16 @@ constexpr double MIN_SPREAD = 4.0;
 //  same.
 constexpr double BLURRED_MS = 300;
 
+//  See Tracker::tiles(): this many pixels into a step, and as many before
+//  its end, a look that saw the map move on was in the middle of the step.
+//  (7 December 2026, the wooden bridges of Routes 12 and 13, a computer at
+//  97%: planks every 8 pixels and water that moves by itself. The look
+//  before the end of a run saw "54 px" with the map moving, the next one
+//  came 350 ms later, after the input, and did not fit well anywhere: the
+//  run was taken as standing at 54, "3 tiles" for 4, and the route went on
+//  a tile off, six times on the way to Fuchsia City.)
+constexpr int STEP_SURE_FROM = 3;
+
 inline int luminance(uint32_t pixel){
     int r = (int)((pixel >> 16) & 0xff);
     int g = (int)((pixel >> 8) & 0xff);
@@ -295,7 +305,21 @@ void Tracker::offset_to_shift(int along, int side, int& dx, int& dy) const{
 }
 
 int Tracker::tiles() const{
-    return (int)std::floor((m_along + TILE_PIXELS / 2.0) / TILE_PIXELS);
+    int tiles = (int)std::floor((m_along + TILE_PIXELS / 2.0) / TILE_PIXELS);
+    //  A step that has begun is walked to its end: the player never stands
+    //  between two tiles. A look that saw the map move on halfway into a
+    //  step (not near the start or the end of one, where a pixel of the
+    //  video's noise could be the next step), and no look after it that
+    //  saw the map stand, means that step was finished. (A look that saw it
+    //  stand tells where it stands: on planks every 8 pixels a look can be
+    //  half a step off, and the map stood at the tile nearest to it.)
+    if (m_moving_along > 0 && !m_stand_seen){
+        const int into = m_moving_along % TILE_PIXELS;
+        if (into >= STEP_SURE_FROM && into <= TILE_PIXELS - STEP_SURE_FROM){
+            tiles = std::max(tiles, m_moving_along / TILE_PIXELS + 1);
+        }
+    }
+    return tiles;
 }
 
 int Tracker::tiles_up_to_change() const{
@@ -526,8 +550,20 @@ Tracker::Result Tracker::add(const Screen& screen, double time_ms){
     if (m_input_over && m_typical > 0 && best > m_typical * 2 + 2){
         //  The input is over, and this picture fits badly wherever it is
         //  put: it does not tell where the map is. Nothing moves by itself:
-        //  the map stands.
+        //  the map stands. Unless the last looks saw the player still on
+        //  the way to the planned end of the run, and none saw them stand:
+        //  then the walk went on at its speed, up to that end. (Water moves
+        //  by itself: after a look that came late on a busy computer the
+        //  picture fits badly anywhere, and the run was taken as standing
+        //  where the look before it saw the player halfway, on the bridges
+        //  of Routes 12 and 13, 7 December 2026.)
         m_unsure++;
+        const int end = m_planned >= 0 ? m_planned : m_along;
+        if (m_seen_moving && !m_stand_seen && m_still_ms <= 0 && m_along < end){
+            m_along = std::min(end, m_along + (int)std::lround(m_walk_speed * std::max(1.0, time_ms - m_last_time)));
+            m_last_time = time_ms;
+            return Result::UNSURE;
+        }
         m_still_ms += since_seen;
         return Result::UNSURE;
     }
@@ -585,6 +621,11 @@ Tracker::Result Tracker::add(const Screen& screen, double time_ms){
     m_speed = 0.6 * m_speed + 0.4 * std::max(0.0, moved / dt);
     if (!unsure && moved > 0){
         m_seen_moving = true;
+        m_moving_along = new_along;
+        m_stand_seen = false;
+    }
+    if (!unsure && moved == 0 && new_side == m_side && m_seen_moving){
+        m_stand_seen = true;
     }
     if (new_along == m_along && new_side == m_side){
         m_still_ms += dt;
