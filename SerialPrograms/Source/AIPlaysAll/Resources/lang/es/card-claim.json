@@ -1,0 +1,10 @@
+{
+ "@what": "AIPlaysAll: qué instalación tiene abierta la capturadora (dos instalaciones a la vez), en este idioma.",
+ "another AIPlaysAll window": "otra ventana de AIPlaysAll",
+ "installation %1": "la instalación %1",
+ "installation %1 (%2)": "la instalación %1 (%2)",
+ "The capture card is in use by a program in %1. Windows gives a capture card to one program at a time: stop the program there, or choose another capture card for this installation.": "Un programa en %1 está usando la capturadora. Windows da una capturadora a un solo programa a la vez: detén el programa allí o elige otra capturadora para esta instalación.",
+ "The capture card is in use in %1, which did not let go of it. Close that installation, or choose another capture card for this installation.": "La capturadora está en uso en %1, que no la ha soltado. Cierra esa instalación o elige otra capturadora para esta instalación.",
+ "The capture card is in use by a program in %1: its picture is shown here from there. A program here needs the card itself: stop the program there first.": "Un programa en %1 está usando la capturadora: su imagen se muestra aquí desde allí. Un programa aquí necesita la propia capturadora: detén primero el programa allí.",
+ "The capture card is in use in %1: its picture is shown here from there. Start a program here and the card comes here.": "La capturadora está en uso en %1: su imagen se muestra aquí desde allí. Inicia un programa aquí y la capturadora vendrá aquí."
+}

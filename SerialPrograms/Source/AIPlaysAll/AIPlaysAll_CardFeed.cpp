@@ -30,6 +30,7 @@
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_PhoneFeed.h"
 #include "AIPlaysAll_DirectStream.h"
+#include "AIPlaysAll_CardClaim.h"
 #include "AIPlaysAll_CardFeed.h"
 
 namespace PokemonAutomation{
@@ -257,6 +258,12 @@ bool has_card(){
     return last != 0 && now_ms() - last <= RECENT_MS;
 }
 
+void let_port_go(){
+    //  As if the last picture came long ago: the server lets the port go at
+    //  its next look (within a second), and listens again at a new picture.
+    g_last_offer_ms.store(1);
+}
+
 Route route_of(const QByteArray& head, bool local){
     const qsizetype end = head.indexOf("\r\n");
     const QList<QByteArray> parts = head.left(end < 0 ? head.size() : end).split(' ');
@@ -275,7 +282,10 @@ Route route_of(const QByteArray& head, bool local){
     if (path == "/" || path == "/card"){
         return Route::PAGE;
     }
-    if (path == "/card.mjpg"){
+    //  /v1/video: the same stream, at the address the agent of the phone
+    //  uses, so that another installation reads it with MobileVideo (the
+    //  card is open in one installation, AIPlaysAll_CardClaim.h).
+    if (path == "/card.mjpg" || path == "/v1/video"){
         return Route::STREAM;
     }
     if (path == "/card.jpg"){
@@ -570,6 +580,7 @@ int run_card_feed_self_check(QString& log){
     check(route_of("GET / HTTP/1.1\r\n\r\n", true) == Route::PAGE, "card feed: the page at /");
     check(route_of("GET /card.mjpg?n=5 HTTP/1.1\r\n\r\n", true) == Route::STREAM, "card feed: the stream, with a query");
     check(route_of("GET /card.jpg HTTP/1.1\r\n\r\n", true) == Route::PICTURE, "card feed: one picture");
+    check(route_of("GET /v1/video?fps=15&width=960 HTTP/1.1\r\n\r\n", true) == Route::STREAM, "card feed: the stream for another installation");
     check(route_of("GET /status HTTP/1.1\r\n\r\n", true) == Route::STATUS, "card feed: the status");
     check(route_of("GET /phone HTTP/1.1\r\n\r\n", true) == Route::NOT_FOUND, "card feed: the phone is not here");
     check(route_of("GET /card HTTP/1.1\r\n\r\n", false) == Route::FORBIDDEN, "card feed: another computer is refused");
@@ -593,6 +604,8 @@ int run_card_feed_self_check(QString& log){
         const bool saved = buffer.open(QIODevice::WriteOnly) && image.save(&buffer, "JPG", JPEG_QUALITY);
         check(saved && jpeg.startsWith("\xFF\xD8"), "card feed: a picture is made JPEG");
     }
+    //  Which installation has the card open.
+    failed += CardClaim::run_card_claim_self_check(log);
     return failed;
 }
 

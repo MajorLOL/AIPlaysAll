@@ -84,6 +84,11 @@ VideoFrameListener& frame_listener();
 //  A picture came from the card in the last few seconds.
 bool has_card();
 
+//  This process let go of its card (another installation takes it): the port
+//  goes within a second, not 10 s after the last picture, so that the
+//  installation that has the card now can listen on it.
+void let_port_go();
+
 
 //  What a request asks for.
 enum class Route{

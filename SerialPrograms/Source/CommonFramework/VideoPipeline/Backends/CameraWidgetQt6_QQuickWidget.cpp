@@ -9,10 +9,12 @@
 #include <QCamera>
 #include <QVideoSink>
 #include <QQuickItem>
+#include "Common/Cpp/ScopeExit.h"
 #include "Common/Qt/Redispatch.h"
 #include "VideoFrameQt.h"
 #include "QFormatAggregator.h"
 #include "MediaServicesQt6.h"
+#include "AIPlaysAll/AIPlaysAll_CardClaim.h"
 #include "CameraWidgetQt6_QQuickWidget.h"
 
 //#include <iostream>
@@ -61,6 +63,13 @@ std::unique_ptr<VideoSource> CameraBackend::make_video_source(
 
 
 CameraVideoSource::~CameraVideoSource(){
+    //  AIPlaysAll: the card is free for the other installations once it is
+    //  closed (below), or when it was never opened.
+    ScopeExit release_card([this]{
+        if (!m_claimed_card.isEmpty()){
+            AIPlaysAll::CardClaim::release(m_claimed_card, true);
+        }
+    });
     if (!m_capture){
         return;
     }
@@ -126,6 +135,35 @@ void CameraVideoSource::init(
     if (device == nullptr){
         m_logger.log("Camera not found: " + info.device_name(), COLOR_RED);
         return;
+    }
+
+    //  AIPlaysAll: Windows gives a capture card to one program at a time.
+    //  Another installation that only shows it is asked to let go of it; one
+    //  where a program uses it keeps it, and this one says so instead of
+    //  showing a black picture (AIPlaysAll_CardClaim.h).
+    {
+        const QByteArray card = device->id();
+        AIPlaysAll::CardClaim::Holder holder = AIPlaysAll::CardClaim::other_holder(card);
+        if (holder.held){
+            m_logger.log(
+                "Camera: the card is open in " + AIPlaysAll::CardClaim::installation_text(holder).toStdString() +
+                (holder.program ? " (a program uses it)." : ": it is asked to let go of it."),
+                COLOR_ORANGE
+            );
+        }
+        bool ok = !holder.held || AIPlaysAll::CardClaim::ask_to_let_go(card, holder, 4000);
+        if (ok && !AIPlaysAll::CardClaim::claim(card, true)){
+            holder = AIPlaysAll::CardClaim::other_holder(card);
+            ok = false;
+        }
+        if (!ok){
+            const QString text = AIPlaysAll::CardClaim::in_use_text(holder, true);
+            m_logger.log("Camera: " + text.toStdString(), COLOR_RED);
+            AIPlaysAll::CardClaim::note_refused(text);
+            return;
+        }
+        m_claimed_card = card;
+        AIPlaysAll::CardClaim::note_refused(QString());
     }
 
     QCameraFormat format = build_format_set(

@@ -14,6 +14,7 @@
 #include "CommonTools/VisualDetectors/BlackBorderDetector.h"
 #include "Controllers/ControllerTypes.h"
 #include "Controllers/Controller.h"
+#include "AIPlaysAll/AIPlaysAll_CardClaim.h"
 #include "StartProgramChecks.h"
 
 namespace PokemonAutomation{
@@ -37,6 +38,12 @@ void check_feedback(VideoStream& stream, FeedbackType feedback){
         return;
     }
     if (feedback == FeedbackType::REQUIRED || feedback == FeedbackType::VIDEO_AUDIO){
+        //  AIPlaysAll: the card is open in another installation (the program
+        //  did not open it): say where, not only that there is no video.
+        const QString in_use = AIPlaysAll::CardClaim::recently_refused();
+        if (!in_use.isEmpty()){
+            throw UserSetupError(stream.logger(), in_use.toStdString());
+        }
         throw UserSetupError(
             stream.logger(),
             "This program requires video feedback. Please make sure the video is working."
