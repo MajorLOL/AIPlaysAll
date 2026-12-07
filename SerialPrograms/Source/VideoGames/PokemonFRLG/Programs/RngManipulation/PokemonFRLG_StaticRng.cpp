@@ -19,6 +19,7 @@
 #include "PokemonFRLG_HardReset.h"
 #include "PokemonFRLG_RngCalibration.h"
 #include "PokemonFRLG_RngLoopRoutines.h"
+#include "PokemonFRLG_RngTargetSearch.h"
 #include "PokemonFRLG_StaticRng.h"
 
 namespace PokemonAutomation{
@@ -44,16 +45,19 @@ struct StaticRng_Descriptor::Stats : public StatsTracker{
         : resets(m_stats["Resets"])
         , shinies(m_stats["Shinies"])
         , nonshiny(m_stats["Non-Shiny Hits"])
+        , sids_ruled_out(m_stats["SIDs Ruled Out"])
         , errors(m_stats["Errors"])
     {
         m_display_order.emplace_back("Resets");
         m_display_order.emplace_back("Shinies");
         m_display_order.emplace_back("Non-Shiny Hits", HIDDEN_IF_ZERO);
+        m_display_order.emplace_back("SIDs Ruled Out", HIDDEN_IF_ZERO);
         m_display_order.emplace_back("Errors", HIDDEN_IF_ZERO);
     }
     std::atomic<uint64_t>& resets;
     std::atomic<uint64_t>& shinies;
     std::atomic<uint64_t>& nonshiny;
+    std::atomic<uint64_t>& sids_ruled_out;
     std::atomic<uint64_t>& errors;
 };
 std::unique_ptr<StatsTracker> StaticRng_Descriptor::make_stats() const{
@@ -135,6 +139,44 @@ StaticRng::StaticRng()
         LockMode::LOCK_WHILE_RUNNING,
         10000, 520, 1000000000 // default, min
     )
+    , m_find_target(
+        "<font size=4><b>Find the Target Myself (experimental)</b></font> — When you do not know your SID"
+    )
+    , FIND_TARGET(
+        "<b>Find the target myself (experimental):</b><br>"
+        "Instead of the Target Seed and Advances above, the program finds a shiny target for your TID and the SIDs "
+        "that SID Helper gave, the way Ten Lines does: the one with the shortest wait per shiny. "
+        "When it hits that target and it is not shiny, the SIDs it was shiny for are wrong: "
+        "it drops them and finds the next target. It stops at a shiny, or when no SID is left. "
+        "The target, the SIDs left and each new target are in the log. Not tested on a console yet.",
+        LockMode::LOCK_WHILE_RUNNING,
+        false
+    )
+    , TID(
+        "<b>TID:</b><br>"
+        "Your Trainer ID, from the trainer card (SID Helper shows it too).",
+        LockMode::LOCK_WHILE_RUNNING,
+        0, 0, 65535
+    )
+    , SIDS(
+        "<b>Possible SIDs:</b><br>"
+        "Paste the list of SID Helper here (\"12345 Advances: 6789\", one a line), or type the SIDs separated by commas. "
+        "One SID when you know it for sure.",
+        LockMode::LOCK_WHILE_RUNNING,
+        "", "7337 Advances: 64694"
+    )
+    , FIND_MIN_ADVANCES(
+        "<b>Fewest advances:</b><br>"
+        "The target found has at least this many advances.",
+        LockMode::LOCK_WHILE_RUNNING,
+        3000, 520, 1000000000
+    )
+    , FIND_MAX_ADVANCES(
+        "<b>Most advances:</b><br>"
+        "The target found has at most this many advances: about 3,600 a minute of waiting.",
+        LockMode::LOCK_WHILE_RUNNING,
+        100000, 520, 1000000000
+    )
     , m_program_settings(
         "<font size=4><b>Program Settings</b></font>"
     )
@@ -207,6 +249,12 @@ StaticRng::StaticRng()
     PA_ADD_OPTION(TARGET);
     PA_ADD_OPTION(SEED);
     PA_ADD_OPTION(ADVANCES);
+    PA_ADD_OPTION(m_find_target);
+    PA_ADD_OPTION(FIND_TARGET);
+    PA_ADD_OPTION(TID);
+    PA_ADD_OPTION(SIDS);
+    PA_ADD_OPTION(FIND_MIN_ADVANCES);
+    PA_ADD_OPTION(FIND_MAX_ADVANCES);
     PA_ADD_OPTION(m_program_settings);
     PA_ADD_OPTION(USE_TEACHY_TV);
     PA_ADD_OPTION(SEED_RADIUS);
@@ -243,19 +291,77 @@ void StaticRng::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     RNG_FILTERS.reset();
     RNG_CALIBRATION.reset_hits();
 
-    const uint16_t TARGET_SEED = parse_seed(env.console, SEED);
     SeedsDatabase seeds_db(seeds_json_path(GAME_VERSION == GameVersion::firered, LANGUAGE));
-    const SeedMatch seed_match = seeds_db.find_seed(TARGET_SEED, SOUND, SEED_RADIUS);
-    if (!seed_match.found){
-        throw UserSetupError(env.console, "The target Seed was not found in the seed database for this game version, language, and sound setting.");
+
+    //  "Find the target myself": the SIDs that are still possible, and the target they gave.
+    //  The same steps as in Starter RNG.
+    std::vector<SidCandidate> sid_candidates;
+    RngTarget found_target{};
+    auto find_target = [&](){
+        RngTargetFilters target_filters;
+        target_filters.shiny_required = true;
+        target_filters.min_advances = FIND_MIN_ADVANCES;
+        target_filters.max_advances = FIND_MAX_ADVANCES;
+        //  Only the "Help" button mode has seed lists (SeedsDatabase::find_seed()).
+        std::vector<RngTarget> targets = search_rng_targets(
+            initial_seed_entries(seeds_db, SOUND, "Help", LANGUAGE != Language::Japanese),
+            TID, sid_candidates, target_filters
+        );
+        rank_rng_targets(targets);
+        if (targets.empty()){
+            throw UserSetupError(
+                env.console,
+                "No shiny target was found for this TID and these SIDs between the fewest and the most advances. "
+                "Raise \"Most advances\", or check the TID and the SIDs."
+            );
+        }
+        found_target = targets[0];
+        std::string shiny_sids;
+        for (const ShinyCandidate& item : found_target.shiny_for){
+            shiny_sids += (shiny_sids.empty() ? "" : ", ") + std::to_string(sid_candidates[item.candidate].sid);
+        }
+        env.log(
+            "Found a target among " + std::to_string(targets.size()) + ": seed " + to_hex_string(found_target.seed.seed)
+            + ", " + std::to_string(found_target.advances) + " advances, shiny for SID " + shiny_sids
+            + " (" + std::to_string(int(found_target.shiny_probability * 100 + 0.5)) + "% of the SIDs left)."
+        );
+    };
+
+    uint16_t TARGET_SEED = 0;
+    uint64_t TARGET_ADVANCES = ADVANCES;
+    if (FIND_TARGET){
+        std::string error;
+        sid_candidates = parse_sid_candidates(SIDS, error);
+        if (!error.empty()){
+            throw UserSetupError(env.console, "Possible SIDs: " + error);
+        }
+        env.log("TID " + std::to_string(TID) + ", " + std::to_string(sid_candidates.size()) + " possible SIDs.");
+        find_target();
+        TARGET_SEED = found_target.seed.seed;
+        TARGET_ADVANCES = found_target.advances;
+    }else{
+        TARGET_SEED = parse_seed(env.console, SEED);
     }
-    const std::vector<uint16_t> SEED_VALUES = seed_match.seed_values;
-    const int16_t SEED_POSITION = seed_match.seed_position;
-    const uint64_t SEED_DELAY = seed_match.seed_delay;
-    const SeedButton SEED_BUTTON = seed_match.seed_button;
-    const BlackoutButton EXTRA_BUTTON = seed_match.extra_button;
-    env.log("Seed delay: " + std::to_string(SEED_DELAY) + "ms, button mode: " + seed_match.button_mode
-        + ", column: " + seed_match.column_name);
+
+    std::vector<uint16_t> SEED_VALUES;
+    int16_t SEED_POSITION = 0;
+    uint64_t SEED_DELAY = 0;
+    SeedButton SEED_BUTTON = SeedButton::A;
+    BlackoutButton EXTRA_BUTTON = BlackoutButton::None;
+    auto use_seed = [&](){
+        const SeedMatch seed_match = seeds_db.find_seed(TARGET_SEED, SOUND, SEED_RADIUS);
+        if (!seed_match.found){
+            throw UserSetupError(env.console, "The target Seed was not found in the seed database for this game version, language, and sound setting.");
+        }
+        SEED_VALUES = seed_match.seed_values;
+        SEED_POSITION = seed_match.seed_position;
+        SEED_DELAY = seed_match.seed_delay;
+        SEED_BUTTON = seed_match.seed_button;
+        EXTRA_BUTTON = seed_match.extra_button;
+        env.log("Seed delay: " + std::to_string(SEED_DELAY) + "ms, button mode: " + seed_match.button_mode
+            + ", column: " + seed_match.column_name);
+    };
+    use_seed();
 
     std::string SPECIES;
     std::optional<BaseStats> FORM_BASE_STATS;
@@ -330,9 +436,9 @@ void StaticRng::program(SingleSwitchProgramEnvironment& env, ProControllerContex
 
     env.log("RNG Target: " + std::to_string(TARGET.current_value()));
     env.log("Target Seed: " + to_hex_string(TARGET_SEED));
-    env.log("Target Advances: " + std::to_string(ADVANCES));
+    env.log("Target Advances: " + std::to_string(TARGET_ADVANCES));
 
-    AdvRngSearcher searcher(TARGET_SEED, ADVANCES, AdvRngMethod::Method1);
+    AdvRngSearcher searcher(TARGET_SEED, TARGET_ADVANCES, AdvRngMethod::Method1);
     AdvPokemonResult target_result = searcher.generate_pokemon();
     RNG_TARGET.set_target(target_result, SPECIES, LEVEL);
     log_target_pokemon(env.console, target_result, SPECIES, LEVEL);
@@ -354,10 +460,45 @@ void StaticRng::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     while (true){
         if (calibration_history.results.size() > 0){
             env.log("Checking for nonshiny target hit...");
-            if (have_hit_target(TARGET_SEED, ADVANCES, calibration_history.results.back())){
+            if (have_hit_target(TARGET_SEED, TARGET_ADVANCES, calibration_history.results.back())){
                 env.log("Target Hit!");
                 stats.nonshiny++;
-                break;
+                if (!FIND_TARGET){
+                    break;
+                }
+
+                //  The target was hit and it is not shiny: the SID is none of those the
+                //  target was shiny for. Find a target for the SIDs left.
+                size_t before = sid_candidates.size();
+                sid_candidates = drop_wrong_candidates(sid_candidates, found_target);
+                stats.sids_ruled_out += before - sid_candidates.size();
+                env.update_stats();
+                std::string left;
+                for (const SidCandidate& item : sid_candidates){
+                    left += (left.empty() ? "" : ", ") + std::to_string(item.sid);
+                }
+                env.log("Not shiny, so the SID is none of those the target was shiny for. SIDs left: " + (left.empty() ? "none" : left));
+                if (sid_candidates.empty()){
+                    send_program_status_notification(
+                        env, NOTIFICATION_STATUS_UPDATE,
+                        "None of the possible SIDs is right. Run SID Helper again, or give more SIDs."
+                    );
+                    env.log("None of the possible SIDs is right. Run SID Helper again, or give more SIDs.", COLOR_RED);
+                    break;
+                }
+                find_target();
+                TARGET_SEED = found_target.seed.seed;
+                TARGET_ADVANCES = found_target.advances;
+                use_seed();
+                searcher = AdvRngSearcher(TARGET_SEED, TARGET_ADVANCES, AdvRngMethod::Method1);
+                target_result = searcher.generate_pokemon();
+                RNG_TARGET.set_target(target_result, SPECIES, LEVEL);
+                log_target_pokemon(env.console, target_result, SPECIES, LEVEL);
+                //  The history belongs to the old seed. The calibrations found stay.
+                calibration_history = RngCalibrationHistory();
+                uncertain_history = RngUncertainHistory();
+                failed_searches = 0;
+                continue;
             }
             env.log("Missed target.");
         }
@@ -380,13 +521,13 @@ void StaticRng::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         uint64_t advances_radius = get_advances_radius(env.console, calibration_history, INITIAL_ADVANCES_RADIUS);
 
         if (calibration_history.results.size() > 0){
-            calibrations = get_calibrations(env.console, calibration_history, SEED_VALUES, SEED_POSITION, ADVANCES);
+            calibrations = get_calibrations(env.console, calibration_history, SEED_VALUES, SEED_POSITION, TARGET_ADVANCES);
         }
 
         // if previous resets had uncertain advances, slightly modify the seed delay to try to hit a different target
         apply_seed_bump(calibrations, uncertain_history);
 
-        uint64_t ingame_advances = ADVANCES - CONTINUE_SCREEN_FRAMES;
+        uint64_t ingame_advances = TARGET_ADVANCES - CONTINUE_SCREEN_FRAMES;
 
         RngTimings timings = prepare_timings(
             env.console, TARGET,
@@ -458,7 +599,7 @@ void StaticRng::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             MAX_HISTORY_LENGTH, MAX_RARE_CANDIES, AdvRngMethod::Method1, false,
             stats.errors, NOTIFICATION_ERROR_RECOVERABLE,
             [&](AdvRngFilters& f){
-                return get_search_results(env.console, searcher, f, SEED_VALUES, ADVANCES, advances_radius, GENDER_THRESHOLD);
+                return get_search_results(env.console, searcher, f, SEED_VALUES, TARGET_ADVANCES, advances_radius, GENDER_THRESHOLD);
             },
             [&](const std::vector<AdvRngState>& h){ RNG_CALIBRATION.set_hits(h); },
             [&](const AdvRngFilters& f){ RNG_FILTERS.set(f); },

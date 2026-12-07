@@ -68,6 +68,13 @@ private:
     StringOption SEED;
     SimpleIntegerOption<uint64_t>ADVANCES;
 
+    SectionDividerOption m_find_target;
+    BooleanCheckBoxOption FIND_TARGET;
+    SimpleIntegerOption<uint16_t> TID;
+    TextEditOption SIDS;
+    SimpleIntegerOption<uint64_t> FIND_MIN_ADVANCES;
+    SimpleIntegerOption<uint64_t> FIND_MAX_ADVANCES;
+
     SectionDividerOption m_program_settings;
     BooleanCheckBoxOption USE_TEACHY_TV;
     SimpleIntegerOption<uint16_t> SEED_RADIUS;
