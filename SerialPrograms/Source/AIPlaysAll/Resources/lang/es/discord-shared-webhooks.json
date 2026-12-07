@@ -1,0 +1,4 @@
+{
+ "@what": "AIPlaysAll: the webhooks of the Discord panel are shared by all installations.",
+ "The webhooks are the same in every installation. What you fill in is kept when you leave the cell or close this panel; Load Table and Save Table are only for a file of your own.": "Los webhooks son los mismos en cada instalación. Lo que escribes se guarda al salir de la celda o al cerrar este panel; Load Table y Save Table solo sirven para un archivo propio."
+}
