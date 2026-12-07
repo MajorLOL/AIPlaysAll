@@ -276,7 +276,7 @@ class EggSim:
             return abs(x - px) < rx and abs(y - py) < ry
         if s == "map" and near(884, 1985):
             self.screen = "menu"
-        elif s == "menu" and near(400, 1500) and p.get("menu", True):
+        elif s == "menu" and near(400, 1695) and p.get("menu", True):   # (the round icon under the label POKEMON)
             self.screen = "list"
         elif s in ("list", "eggs") and near(540, 150) and p.get("tab", True):
             self.screen = "eggs"

@@ -2478,8 +2478,9 @@ def bag_ocr(img, y0=250):
     return first
 
 
-BAG_SWIPE = (1150, 1800, 1150, 700, 900)    # one page down (~1100 px; the list is ~1900 px high, so nothing
-                                            # is skipped); slow, so the list does not fly on; away from the X button
+BAG_SWIPE = (1150, 1600, 1150, 900, 900)    # one page down (~700 px; the rows are read between 0.12 and 0.86 of the
+                                            # height, ~1600 px; build 0.3.0.33: with 1100 px the list flew on past Poke Ball,
+                                            # which stood at the bottom of the first page); slow; away from the X button
 
 
 def close_game_completely():
@@ -4426,11 +4427,12 @@ def eggs_due():
     return setting("eggs", True) and time.time() - egg_state["t"] >= EGG_EVERY
 
 
-def _tap_menu_word(lines, target, below=0.0, above=1.0, h=2208):
-    """Tap the first word that is like `target` (capitals, an accent may be read or not) between `below` and `above`."""
+def _tap_menu_word(lines, target, below=0.0, above=1.0, h=2208, down=0):
+    """Tap the first word that is like `target` (capitals, an accent may be read or not) between `below` and `above`,
+    `down` px below it (a button of the main menu is the round icon under its label: the label itself closes the menu)."""
     for w, x, y in BN.words_of(lines):
         if below * h <= y < above * h and BN.like(w.upper(), target, 0.8):
-            S.tap(x, y)
+            S.tap(x, int(y + down))
             return True
     return False
 
@@ -4444,7 +4446,7 @@ def incubate_eggs():
     shot = _settled(2.0)
     h, w = shot.shape[:2]
     result, why = "failed", ""
-    if not _tap_menu_word(ocr_lines(shot, 100, None, 0.6), "POKEMON", 0.3, 0.9, h):
+    if not _tap_menu_word(ocr_lines(shot, 100, None, 0.6), "POKEMON", 0.3, 0.9, h, ITEMS_ICON_DY * h / 2208):
         why = "no POKÉMON in the main menu"
     else:
         shot = _settled(2.5)
