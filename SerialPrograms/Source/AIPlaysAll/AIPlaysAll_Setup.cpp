@@ -65,7 +65,6 @@
 #include <QRegularExpression>
 #include <QScreen>
 #include <QScrollArea>
-#include <QSerialPortInfo>
 #include <QSettings>
 #include <QSpinBox>
 #include <QStandardPaths>
@@ -7357,7 +7356,7 @@ private:
             if (!is_board_port(port) || !m_board_name.isEmpty()){
                 continue;
             }
-            if (!mine.isEmpty() && QSerialPortInfo(port.name).portName() != mine){
+            if (!mine.isEmpty() && board_port_name(port.name) != mine){
                 continue;
             }
             const QString holder = mine.isEmpty() ? QString() : board_port_holder(mine);

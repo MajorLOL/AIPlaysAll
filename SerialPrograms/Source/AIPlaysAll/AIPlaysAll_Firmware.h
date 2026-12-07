@@ -227,6 +227,10 @@ QString setup_board_port();
 //  open, else the first. A connection claims its port while it is open (the
 //  same named block as a capture card, AIPlaysAll_CardClaim.h).
 QString pick_board_port(const std::vector<PortInfo>& ports);
+//  The name a controller gives a port: "COM4", or "ttyUSB0" of "/dev/ttyUSB0".
+//  (Not QSerialPortInfo(name).portName(): that is empty for a port that is
+//  not plugged in.)
+QString board_port_name(const QString& port);
 void remember_board_port(const std::string& port);
 //  The installation that has the port open, in plain words ("installation 1
 //  (GO)"); empty: free, or this installation has it.

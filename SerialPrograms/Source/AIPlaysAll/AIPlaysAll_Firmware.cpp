@@ -517,6 +517,11 @@ QByteArray board_port_key(const QString& port){
 }
 }
 
+QString board_port_name(const QString& port){
+    const QString trimmed = port.trimmed();
+    return trimmed.mid(trimmed.lastIndexOf('/') + 1);
+}
+
 QString board_port_holder(const QString& port){
     const CardClaim::Holder holder = CardClaim::other_holder(board_port_key(port));
     return holder.held ? CardClaim::installation_text(holder) : QString();
@@ -528,7 +533,7 @@ QString pick_board_port(const std::vector<PortInfo>& ports){
         if (is_board_port(port)){
             //  find_ports() gives the path on Linux and macOS; a controller
             //  keeps the port's name.
-            boards << QSerialPortInfo(port.name).portName();
+            boards << board_port_name(port.name);
         }
     }
     if (boards.isEmpty()){
@@ -556,7 +561,7 @@ void remember_board_port(const std::string& port){
     if (port.empty() || is_test_run()){
         return;
     }
-    const QString name = QSerialPortInfo(QString::fromStdString(port)).portName();
+    const QString name = board_port_name(QString::fromStdString(port));
     {
         std::lock_guard<std::mutex> lg(g_kept_board_lock);
         if (g_kept_board_read && g_kept_board == name){
@@ -571,7 +576,7 @@ void remember_board_port(const std::string& port){
 
 bool claim_board_port(const std::string& port, std::string& why){
     why.clear();
-    const QString name = QSerialPortInfo(QString::fromStdString(port)).portName();
+    const QString name = board_port_name(QString::fromStdString(port));
     if (CardClaim::claim(board_port_key(name), true)){
         return true;
     }
@@ -586,7 +591,7 @@ bool claim_board_port(const std::string& port, std::string& why){
     return false;
 }
 void release_board_port(const std::string& port){
-    CardClaim::release(board_port_key(QSerialPortInfo(QString::fromStdString(port)).portName()), true);
+    CardClaim::release(board_port_key(board_port_name(QString::fromStdString(port))), true);
 }
 
 QString setup_board_port(){
