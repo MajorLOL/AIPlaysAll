@@ -2394,6 +2394,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonHome/Inference/PokemonHome_ButtonDetector.h
     Source/VideoGames/PokemonHome/Inference/PokemonHome_GigantamaxDetector.cpp
     Source/VideoGames/PokemonHome/Inference/PokemonHome_GigantamaxDetector.h
+    Source/VideoGames/PokemonHome/Inference/PokemonHome_MenuSelectionArrowDetector.cpp
+    Source/VideoGames/PokemonHome/Inference/PokemonHome_MenuSelectionArrowDetector.h
     Source/VideoGames/PokemonHome/Inference/PokemonHome_OriginMarkReader.cpp
     Source/VideoGames/PokemonHome/Inference/PokemonHome_OriginMarkReader.h
     Source/VideoGames/PokemonHome/Inference/PokemonHome_PageViewDetector.cpp
