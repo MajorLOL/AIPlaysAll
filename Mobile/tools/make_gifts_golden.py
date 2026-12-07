@@ -797,6 +797,8 @@ def stories():
     rnd("round_three_friends", [{"name": n} for n in names[:3]])
     rnd("round_a_friend_that_got_a_gift_from_me_is_not_visited", [{"name": "ANNA", "arrow": True}, {"name": "BERT"}])
     rnd("round_a_friend_from_the_file_is_not_visited", [{"name": "ANNA"}, {"name": "BERT"}], st=new_state(sent=["ANNA"]))
+    rnd("round_a_full_bag_stops_the_opening_of_this_round_only", [{"name": "ANNA", "gift": "text", "open": "bagfull"}, {"name": "BERT", "gift": "text"}, {"name": "CARL"}])
+    rnd("round_the_limit_stops_the_opening_of_the_day", [{"name": "ANNA", "gift": "text", "open": "limit"}, {"name": "BERT", "gift": "text"}, {"name": "CARL"}])
     rnd("round_gifts_to_open_and_to_send", [{"name": "ANNA", "gift": "text"}, {"name": "BERT"}, {"name": "CARL", "gift": "icon", "sticker": "pill"}])
     rnd("round_only_open", [{"name": "ANNA", "gift": "text"}, {"name": "BERT"}], wanted={"gifts_send": False})
     rnd("round_only_send", [{"name": "ANNA", "gift": "text"}, {"name": "BERT"}], wanted={"gifts_open": False})

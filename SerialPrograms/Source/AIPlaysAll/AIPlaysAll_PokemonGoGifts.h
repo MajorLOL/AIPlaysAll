@@ -94,7 +94,8 @@ struct State{
     QString day;                                        //  'yyyy-MM-dd'
     QStringList sent;
     QStringList opened;
-    bool open_blocked = false;                          //  the limit of gifts or a full bag: no opening any more today
+    bool open_blocked = false;                          //  the limit of gifts: no opening any more today
+    bool bag_full_round = false;                        //  gamebot.gift_round['bag_full']: a full bag, no more opening in this round (not kept)
     bool send_blocked = false;                          //  no gifts left to send today
 };
 QJsonObject state_json(const State& state);

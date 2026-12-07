@@ -2647,6 +2647,7 @@ NOT_NAMES = {"SENT", "CAUGHT", "GIFT", "GIFT!", "YOU", "TODAY", "YESTERDAY", "ON
              "REMOVE", "REMOTE", "TRADE", "BATTLE", "SETTINGS", "UNKNOWN", "TOTAL", "ACTIVITY"}
 TIME_WORDS = re.compile(r"(\d+\+?\s*DAYS?\s*AGO|YESTERDAY|TODAY|\d+\s*H(OURS?)?\s*AGO|JUST NOW)")
 gift_timer = {"last": 0.0}
+gift_round = {"bag_full": False}   # this round of the friend list met a full bag: no more opening in it (not for the day)
 
 
 def gift_state_file():
@@ -2941,8 +2942,13 @@ def visit_friend(f, want_open, want_send, st):
                 log(f"gifts: tapped OPEN for {name} but the gift screen is still open")
                 S.back()
                 time.sleep(2)
-            elif any_text(lines, "MAXIMUM") or any_text(lines, "LIMIT") or any_text(lines, "BAG", "FULL"):
-                log("gift limit reached or bag full - no more opening today")
+            elif any_text(lines, "BAG", "FULL"):     # (build 0.3.0.32: this blocked the whole day, also after the bag had room)
+                log("gifts: the bag is full - no more opening in this round (the next round tries again)")
+                gift_round["bag_full"] = True
+                S.back()
+                time.sleep(2)
+            elif any_text(lines, "MAXIMUM") or any_text(lines, "LIMIT"):
+                log("gift limit reached - no more opening today")
                 st["open_blocked"] = True
                 S.back()
                 time.sleep(2)
@@ -3056,6 +3062,7 @@ def visit_friend(f, want_open, want_send, st):
 def gifts_round():
     st = load_gift_state()
     want_open = wanted("gifts_open") and not st["open_blocked"]
+    gift_round["bag_full"] = False
     want_send = wanted("gifts_send") and not st["send_blocked"]
     if not (want_open or want_send):
         return
@@ -3101,7 +3108,7 @@ def gifts_round():
                 continue
             seen.add(f["name"])
             new_names = True
-            o = want_open and not st["open_blocked"] and f["gift"]
+            o = want_open and not st["open_blocked"] and not gift_round["bag_full"] and f["gift"]
             # a friend with an unopened gift is only visited when opening is on
             # (tapping that friend always opens the gift screen first)
             snd = (want_send and not st["send_blocked"] and f["name"] not in st["sent"]
