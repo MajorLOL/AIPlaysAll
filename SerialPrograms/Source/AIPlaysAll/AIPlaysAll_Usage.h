@@ -1,0 +1,225 @@
+/*  AIPlaysAll Usage: where the processor goes
+ *
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
+ *  (https://github.com/PokemonAutomation/).
+ *
+ *  The run health (AIPlaysAll_RunHealth.h) says how much of the processor the
+ *  program takes; this says where it goes, per part and per installation, so
+ *  that the heavy part can be made lighter (7 December 2026: two installations
+ *  on an i5-9500T, the PC at 45% with peaks of 85%).
+ *
+ *  Two ways of measuring, side by side:
+ *
+ *  -   By part. A part of the program that takes time (drawing the window,
+ *      the picture of the programs page, the frames made ready for the
+ *      program, its checks on the picture, reading text, the video kept for
+ *      error reports, the picture for OBS ...) has a UsageScope around its
+ *      work: two readings of the clock, next to free. Many parts share a
+ *      thread (the window's thread above all), so only this tells them apart.
+ *  -   By thread. Every 10 seconds the processor time of each thread of the
+ *      program (Windows: GetThreadTimes; Linux: /proc). Threads that the
+ *      program names (usage_name_thread(), and Windows' own thread names)
+ *      have their name; the rest are Qt's and Windows' threads (the video of
+ *      the graphics card, the capture card, the sound): together "other
+ *      threads". This also catches what has no UsageScope.
+ *
+ *  The run health's thread takes the sample (usage_sample()), every 10 s.
+ *  Where it shows:
+ *
+ *  -   "Copy for Claude" and the test log zip: a block "## Where the
+ *      processor goes" (the last 10 s, the last 10 minutes, since the start;
+ *      as a part of the whole PC), with a line for each other installation
+ *      that runs.
+ *  -   Each installation writes its own numbers to usage.json in its folder
+ *      (Installations/<n>/, next to status.json), every 10 s: that is how
+ *      the report of one installation knows the others.
+ *  -   The log: one line every 10 minutes, with the largest parts.
+ *  -   The quiet line of the programs page adds the largest part.
+ *
+ */
+
+#ifndef PokemonAutomation_AIPlaysAll_Usage_H
+#define PokemonAutomation_AIPlaysAll_Usage_H
+
+#include <stdint.h>
+#include <array>
+#include <deque>
+#include <map>
+#include <string>
+#include <vector>
+#include <QJsonObject>
+#include <QString>
+#include <QStringList>
+
+class QWidget;
+
+namespace PokemonAutomation{
+namespace AIPlaysAll{
+
+
+enum class UsagePart : int{
+    WINDOW = 0,         //  drawing the window (Canvas::paintEvent)
+    PAGE_PICTURE,       //  the picture on the programs page (made ready, made smaller)
+    PROGRAM_PICTURE,    //  the card's frames made ready for the program (SnapshotManager)
+    CHECKS,             //  the program's checks on the picture (visual inference)
+    TEXT,               //  reading text in the program (Tesseract, PaddleOCR)
+    TEXT_PHONE,         //  reading text of the phone (tesseract.exe, a process of its own)
+    HISTORY,            //  the video kept for error reports (StreamHistory)
+    PHONE_PICTURES,     //  the phone's pictures unpacked (JPEG from the Raspberry Pi)
+    OBS_CARD,           //  the card's picture for OBS (CardFeed)
+    STATUS,             //  the status and the miniature for the installations
+    WATCH,              //  the run health and this meter
+    COUNT
+};
+
+//  "Drawing the window", ... (English: the report is for Claude).
+const char* usage_part_name(UsagePart part);
+//  "window", ... (usage.json, the tests).
+const char* usage_part_code(UsagePart part);
+//  "drawing", ...: short, for the quiet line of the programs page (translated
+//  there: lang/<code>/usage.json).
+const char* usage_part_short(UsagePart part);
+
+
+//  Counts the time from here to the end of the scope for "part". Next to free
+//  (two readings of the steady clock and two atomic additions).
+class UsageScope{
+public:
+    explicit UsageScope(UsagePart part) noexcept;
+    ~UsageScope();
+    UsageScope(const UsageScope&) = delete;
+    UsageScope& operator=(const UsageScope&) = delete;
+
+private:
+    UsagePart m_part;
+    int64_t m_start;
+};
+
+//  Time that was measured elsewhere: the processor time of a process that the
+//  program started (tesseract.exe), in seconds.
+void usage_add(UsagePart part, double seconds, uint64_t calls = 1) noexcept;
+
+//  The name of the calling thread in the report ("Log file", "Serial ports").
+//  On Windows also the thread's description (a debugger shows it). Threads
+//  with the same name are added up (a pool).
+void usage_name_thread(const char* name) noexcept;
+
+//  The processor time of a process that the program started (tesseract.exe):
+//  opened while it runs, so that its time can be read after it ended.
+//  Windows only; elsewhere seconds() is -1.
+class UsageProcess{
+public:
+    explicit UsageProcess(int64_t pid) noexcept;
+    ~UsageProcess();
+    UsageProcess(const UsageProcess&) = delete;
+    UsageProcess& operator=(const UsageProcess&) = delete;
+    //  Seconds of processor so far; -1: not known.
+    double seconds() const noexcept;
+
+private:
+    void* m_handle = nullptr;
+};
+
+
+//  The window of "widget" is on the screen: visible, not minimized, and on
+//  Windows not in a window that is hidden (the main window hides the
+//  installations it does not show). A widget that nobody sees need not be drawn.
+bool window_on_screen(QWidget* widget);
+
+
+//  ---- the book: the numbers apart from the clock, for the tests
+
+struct UsageCounters{
+    std::array<double, (size_t)UsagePart::COUNT> busy{};     //  seconds
+    std::array<uint64_t, (size_t)UsagePart::COUNT> calls{};
+};
+
+//  One thread at one moment.
+struct UsageThread{
+    uint64_t id = 0;
+    std::string name;       //  empty: no name
+    double cpu = 0;         //  seconds since it started
+};
+
+class UsageBook{
+public:
+    //  One sample: "elapsed" seconds since the last, "cores" logical cores,
+    //  "program_cpu"/"pc_cpu" in percent of the whole PC (-1: not known), the
+    //  counters since the start, and the threads now.
+    void add(
+        double elapsed, size_t cores, double program_cpu, double pc_cpu,
+        const UsageCounters& counters, const std::vector<UsageThread>& threads
+    );
+
+    size_t samples() const{ return m_count; }
+
+    //  The block of the report without its title.
+    QStringList report_lines() const;
+    //  The line for the log every 10 minutes.
+    std::string log_line() const;
+    //  The largest part of the last minute ("Drawing the window 6%"); empty: none above 1%.
+    QString largest_part() const;
+    //  The same as a part and a percent; false: none above 1%.
+    bool largest(UsagePart& part, double& percent) const;
+    //  What usage.json says of this installation.
+    QJsonObject to_json() const;
+    //  One line for another installation, from its usage.json.
+    static QString other_line(const QString& name, const QJsonObject& usage);
+
+    //  A row: a part or a group of threads, as a percent of the whole PC.
+    struct Row{
+        QString name;
+        double last = 0;    //  the last sample
+        double recent = 0;  //  the last 10 minutes
+        double all = 0;     //  since the start
+        double calls = 0;   //  a second, the last 10 minutes (parts only)
+        double ms_each = 0; //  the last 10 minutes (parts only)
+    };
+    std::vector<Row> part_rows() const;
+    std::vector<Row> thread_rows() const;
+
+private:
+    struct Sample{
+        double elapsed = 0;
+        size_t cores = 1;
+        double program_cpu = -1;
+        double pc_cpu = -1;
+        std::array<double, (size_t)UsagePart::COUNT> busy{};
+        std::array<uint64_t, (size_t)UsagePart::COUNT> calls{};
+        std::map<std::string, double> threads;      //  seconds of each group
+    };
+    static std::string group_of(const UsageThread& thread);
+    double pct(double seconds, double elapsed, size_t cores) const;
+
+    size_t m_count = 0;
+    bool m_have_counters = false;
+    UsageCounters m_last_counters;
+    std::map<uint64_t, double> m_last_threads;      //  id -> seconds at the last sample
+    std::deque<Sample> m_recent;                    //  the last 10 minutes
+    Sample m_all;                                   //  since the start (elapsed added up)
+    double m_program_all = 0;                       //  percent x seconds, for the average
+    double m_program_seconds = 0;
+    double m_pc_all = 0;
+    double m_pc_seconds = 0;
+};
+
+
+//  ---- the meter of this program
+
+//  The run health's thread, every 10 s (AIPlaysAll_RunHealth.cpp).
+void usage_sample(double elapsed, size_t cores, double program_cpu, double pc_cpu);
+//  The block "## Where the processor goes" (with the title), with the other
+//  installations; empty when nothing was measured.
+QStringList usage_report_lines();
+//  The line for the log (every 10 minutes); empty when nothing was measured.
+std::string usage_log_line();
+//  The largest part of the last minute, for the quiet line of the programs
+//  page; false: none above 1%.
+bool usage_largest_part(UsagePart& part, double& percent);
+
+int usage_tests(QStringList& report);
+
+
+}
+}
+#endif

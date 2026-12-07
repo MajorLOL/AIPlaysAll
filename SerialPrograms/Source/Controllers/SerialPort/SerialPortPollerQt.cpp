@@ -10,6 +10,7 @@
 #include "CommonFramework/Logging/Logger.h"
 #include "CommonFramework/GlobalServices.h"
 #include "SerialPortPollerQt.h"
+#include "AIPlaysAll/AIPlaysAll_Usage.h"
 
 #ifdef _WIN32
 #include <windows.h>
@@ -140,6 +141,12 @@ void SerialPortPoller::run() noexcept{
 //    cout << "SerialPortPoller::run() - start" << endl;
 
     try{
+        //  AIPlaysAll: the name in "where the processor goes" (AIPlaysAll_Usage.h).
+        static thread_local bool named = false;
+        if (!named){
+            named = true;
+            AIPlaysAll::usage_name_thread("Serial ports (looking for boards)");
+        }
         WallClock start = current_time();
         m_again.store(false);
 

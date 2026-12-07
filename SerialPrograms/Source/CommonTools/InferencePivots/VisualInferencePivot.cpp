@@ -8,6 +8,7 @@
 #include "CommonFramework/Tools/GlobalThreadPools.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "VisualInferencePivot.h"
+#include "AIPlaysAll/AIPlaysAll_Usage.h"
 
 //#include <iostream>
 //using std::cout;
@@ -100,7 +101,12 @@ void VisualInferencePivot::run(void* event, bool is_back_to_back) noexcept{
         }
 
         WallClock time0 = current_time();
-        bool stop = callback.callback.process_frame(m_last);
+        bool stop;
+        {
+            //  AIPlaysAll: where the processor goes (AIPlaysAll_Usage.h).
+            AIPlaysAll::UsageScope usage(AIPlaysAll::UsagePart::CHECKS);
+            stop = callback.callback.process_frame(m_last);
+        }
         WallClock time1 = current_time();
         callback.stats += (uint32_t)std::chrono::duration_cast<std::chrono::microseconds>(time1 - time0).count();
         callback.last_timestamp = m_last.timestamp;

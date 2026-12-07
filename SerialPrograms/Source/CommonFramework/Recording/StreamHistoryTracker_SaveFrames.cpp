@@ -26,6 +26,7 @@
 #include "CommonFramework/Recording/StreamHistoryOption.h"
 #include "CommonFramework/Tools/GlobalThreadPools.h"
 #include "StreamHistoryTracker_SaveFrames.h"
+#include "AIPlaysAll/AIPlaysAll_Usage.h"
 
 //#include <iostream>
 //using std::cout;
@@ -411,7 +412,12 @@ void StreamHistoryTracker::worker_loop(){
         }
 
         // 2. Perform the expensive compression (Outside the lock)
-        auto compressed_data = compress_video_frame(m_converter, frame->frame);
+        std::vector<uchar> compressed_data;
+        {
+            //  AIPlaysAll: where the processor goes (AIPlaysAll_Usage.h).
+            AIPlaysAll::UsageScope usage(AIPlaysAll::UsagePart::HISTORY);
+            compressed_data = compress_video_frame(m_converter, frame->frame);
+        }
         //  A frame that could not be mapped or converted is left out.
         if (compressed_data.empty()){
             continue;

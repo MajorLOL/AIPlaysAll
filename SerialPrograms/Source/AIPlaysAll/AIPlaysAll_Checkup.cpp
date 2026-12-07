@@ -58,6 +58,7 @@
 #include "AIPlaysAll_ConsoleGuide.h"
 #include "AIPlaysAll_HardwareOverview.h"
 #include "AIPlaysAll_RunHealth.h"
+#include "AIPlaysAll_Usage.h"
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_Mobile.h"
@@ -327,6 +328,15 @@ CheckResult check_own_tests(){
         QStringList report;
         if (run_health_tests(report) != 0){
             failed += "the run health (memory, processor, frames)";
+            for (const QString& line : report){
+                tell(line.toStdString());
+            }
+        }
+    }
+    {
+        QStringList report;
+        if (usage_tests(report) != 0){
+            failed += "where the processor goes (by part, by thread)";
             for (const QString& line : report){
                 tell(line.toStdString());
             }

@@ -111,6 +111,7 @@
 #include "AIPlaysAll_Panel.h"
 #include "AIPlaysAll_PiCard.h"
 #include "AIPlaysAll_RunHealth.h"
+#include "AIPlaysAll_Usage.h"
 #include "AIPlaysAll_Scrub.h"
 #include "AIPlaysAll_Setup.h"
 #include "AIPlaysAll_TestLog.h"
@@ -1451,6 +1452,9 @@ private:
     double m_page_time = 0;
     //  The time since the window drew a calm page by itself (see tick()).
     double m_calm_wait = 0;
+    //  The window is on the screen (see tick()).
+    bool m_on_screen = true;
+    double m_screen_wait = 0;
     //  AIPlaysAll: since the last movement of the mouse, click, key or wheel:
     //  a page is drawn sixty times a second for a moment after it, so that
     //  what is under the mouse and what is typed shows at once.
@@ -5478,6 +5482,11 @@ struct PhoneAsk{
     QString message;
 };
 
+//  The window is on the screen (Canvas::tick()): not hidden by the main
+//  window (it shows one installation at a time), not minimized. The page's
+//  picture is not made while nobody can see it.
+std::atomic<bool> g_window_on_screen{true};
+
 class LiveInput{
 public:
     explicit LiveInput(bool synthetic, const PhoneSource& phone = PhoneSource())
@@ -5606,7 +5615,7 @@ public:
     //  Before, the page let go of it as well and showed "no sound" with a
     //  warning for as long as the program ran (build 145). The phone's picture
     //  comes from its Raspberry Pi to both: it is kept.
-    void borrow(std::function<QImage(double& fps)> source){
+    void borrow(std::function<QImage(double& fps, int width, QSize& full)> source){
         if (m_phone_mode || m_synthetic || !source || m_borrowed){
             return;
         }
@@ -5778,14 +5787,24 @@ private:
             return;
         }
         m_since_borrow = 0;
+        //  Not on the screen: the program's picture is not made smaller for
+        //  nobody (the main window shows one installation at a time).
+        if (m_has_picture && !g_window_on_screen.load(std::memory_order_relaxed)){
+            return;
+        }
+        UsageScope usage(UsagePart::PAGE_PICTURE);
         double fps = 0;
-        const QImage image = m_borrowed(fps);
+        QSize full;
+        //  Made as wide as the page draws it, in one step (before: a copy of
+        //  the whole frame, 8 MB at 1080p, and then made smaller, 15 times
+        //  a second on the window's thread).
+        const QImage image = m_borrowed(fps, m_preview_w, full);
         m_fps = fps;
         if (image.isNull()){
             return;
         }
         m_last_frame = (double)m_clock.elapsed() / 1000.0;
-        m_size = image.size();
+        m_size = full.isValid() ? full : image.size();
         m_picture = shrink_picture(image);
         m_picture_serial++;
         m_has_picture = true;
@@ -5933,6 +5952,7 @@ private:
         QImage picture;
         quint64 serial = 0;
         if (m_shared->latest(picture, &serial) && serial != m_shared_serial && !picture.isNull()){
+            UsageScope usage(UsagePart::PAGE_PICTURE);
             m_shared_serial = serial;
             m_window_frames++;
             m_last_frame = (double)m_clock.elapsed() / 1000.0;
@@ -6051,7 +6071,13 @@ private:
         if (now - m_last_convert < 0.066 && m_has_picture){
             return;
         }
+        //  Not on the screen: the last picture stays (it is made again as
+        //  soon as the window is shown).
+        if (m_has_picture && !g_window_on_screen.load(std::memory_order_relaxed)){
+            return;
+        }
         m_last_convert = now;
+        UsageScope usage(UsagePart::PAGE_PICTURE);
         //  Not QVideoFrame::toImage(): on some computers the memory of the
         //  process grows with each one (VideoFrameConversion.h).
         const ImageRGB32 converted = m_converter.convert(frame);
@@ -6211,7 +6237,7 @@ private:
     CaptureAdvice m_advice;
     bool m_has_advice = false;
     //  The picture of the program that runs (see borrow()).
-    std::function<QImage(double& fps)> m_borrowed;
+    std::function<QImage(double& fps, int width, QSize& full)> m_borrowed;
     double m_since_borrow = 0;
 
     std::unique_ptr<QAudioSource> m_audio_source;
@@ -7585,6 +7611,13 @@ private:
         const QStringList health = run_health_report_lines();
         if (!health.isEmpty()){
             out << health;
+            out << "";
+        }
+        //  Where the processor goes: by part, by thread, and the other
+        //  installations that run (AIPlaysAll_Usage.h).
+        const QStringList usage = usage_report_lines();
+        if (!usage.isEmpty()){
+            out << usage;
             out << "";
         }
         std::vector<const LogEntry*> lines;
@@ -9071,7 +9104,14 @@ private:
         //  something runs away; the log says what. Left out when it does not fit.
         {
             bool warning = false;
-            const QString health = run_health_status(warning);
+            QString health = run_health_status(warning);
+            //  And the part that takes the most now (AIPlaysAll_Usage.h).
+            UsagePart part = UsagePart::WINDOW;
+            double percent = 0;
+            if (!health.isEmpty() && usage_largest_part(part, percent)){
+                health += QString(" ") + QChar(0x00B7) + " " + T(usage_part_short(part)) + " " +
+                    QString::number((int)std::lround(percent)) + "%";
+            }
             if (!health.isEmpty()){
                 const QFont font = ui_font(18, 500);
                 const double left = x + text_width(ui_font(22, 600), T("Output log")) + 66;
@@ -13914,6 +13954,25 @@ void Canvas::tick(){
     if (m_intro == IntroState::FILM && !m_test_mode){
         return;
     }
+    //  Not on the screen (the main window shows another installation, or it
+    //  is minimized): nothing is drawn, and the page's picture is not made
+    //  (g_window_on_screen). Shown again: drawn as a whole at once. Looked
+    //  at five times a second (a call to Windows each time).
+    if (!m_test_mode){
+        m_screen_wait += dt;
+        if (m_screen_wait >= 0.2){
+            m_screen_wait = 0;
+            const bool shown = window_on_screen(this);
+            if (shown && !m_on_screen){
+                update();
+            }
+            m_on_screen = shown;
+            g_window_on_screen.store(shown, std::memory_order_relaxed);
+        }
+        if (!m_on_screen){
+            return;
+        }
+    }
     //  A page on which nothing moves (the page of a program) is drawn ten
     //  times a second, without the widget that draws itself (the program and
     //  its video). Drawn sixty times a second as a whole, the window took the
@@ -14787,6 +14846,7 @@ void Canvas::paint_top_shade(QPainter& painter){
 }
 
 void Canvas::paintEvent(QPaintEvent*){
+    UsageScope usage(UsagePart::WINDOW);
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing, true);
     painter.setRenderHint(QPainter::TextAntialiasing, true);
@@ -15483,6 +15543,7 @@ void Canvas::paint_close_button(QPainter& painter){
 //  is in the setup, on the games or in a program (and if that one runs), and a
 //  picture of it.
 void Canvas::report_presence(){
+    UsageScope usage(UsagePart::STATUS);
     QString state;
     QString title;
     if (!m_app_mode){

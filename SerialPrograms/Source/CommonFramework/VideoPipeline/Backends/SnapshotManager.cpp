@@ -9,6 +9,7 @@
 #include "CommonFramework/ImageTypes/ImageRGB32_Qt.h"
 #include "CommonFramework/Tools/GlobalThreadPools.h"
 #include "SnapshotManager.h"
+#include "AIPlaysAll/AIPlaysAll_Usage.h"
 
 //#include <iostream>
 //using std::cout;
@@ -46,6 +47,8 @@ VideoSnapshot SnapshotManager::convert(QVideoFrame frame, WallClock timestamp) n
     VideoSnapshot snapshot;
     snapshot.timestamp = timestamp;
     try{
+        //  AIPlaysAll: where the processor goes (AIPlaysAll_Usage.h).
+        AIPlaysAll::UsageScope usage(AIPlaysAll::UsagePart::PROGRAM_PICTURE);
         WallClock time0 = current_time();
         //  Not QVideoFrame::toImage() once the own conversion matched it:
         //  memory grows with each toImage() on some computers

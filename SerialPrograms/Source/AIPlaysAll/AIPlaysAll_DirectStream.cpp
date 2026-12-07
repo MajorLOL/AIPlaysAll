@@ -42,6 +42,7 @@
 #include "AIPlaysAll_TwitchStream.h"
 #include "AIPlaysAll_DirectStreamScene.h"
 #include "AIPlaysAll_DirectStream.h"
+#include "AIPlaysAll_Usage.h"
 
 //  FFmpeg 7.1 (the headers of 3rdParty/FFmpeg-7.1; the libraries are the
 //  ones of Qt Multimedia, loaded when they are needed).
@@ -1393,6 +1394,7 @@ public:
             std::to_string(plan.spec.fps) + " fps, " + std::to_string(plan.spec.video_kbps) + " kbps (" +
             ff.version.toStdString() + ").");
         m_thread = std::thread([this, plan]{
+            usage_name_thread("Stream without OBS");
             run(plan);
         });
         return true;

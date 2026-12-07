@@ -1449,12 +1449,16 @@ void MainWindow::make_app_view(bool test){
         }
     };
     //  The program's picture for that page while it runs there (it has the
-    //  capture card): the newest one, once, up to 1920 wide (the page makes
-    //  it as big as it draws it: its large layouts were blurry at 960).
+    //  capture card): the newest one, once, as wide as the page draws it
+    //  (its large layouts were blurry at 960). Made smaller in one step from
+    //  the program's frame: before, the whole frame was copied first (8 MB at
+    //  1080p) and the page made it smaller after, 15 times a second on the
+    //  window's thread (AIPlaysAll, 7 December 2026).
     {
         std::shared_ptr<WallClock> last = std::make_shared<WallClock>(WallClock::min());
-        actions.program_picture = [this, last](double& fps) -> QImage{
+        actions.program_picture = [this, last](double& fps, int wanted_width, QSize& full) -> QImage{
             fps = 0;
+            full = QSize();
             if (m_current_panel == nullptr){
                 return QImage();
             }
@@ -1468,9 +1472,19 @@ void MainWindow::make_app_view(bool test){
                 return QImage();
             }
             *last = snapshot.timestamp;
-            const size_t width = std::min<size_t>(1920, snapshot.frame->width());
-            const size_t height = std::max<size_t>(1, snapshot.frame->height() * width / snapshot.frame->width());
-            return scaled_to_QImage(*snapshot.frame, width, height);
+            const ImageViewRGB32& frame = *snapshot.frame;
+            full = QSize((int)frame.width(), (int)frame.height());
+            //  The frame itself, without a copy (the snapshot keeps it while this runs).
+            const QImage view(
+                (const uchar*)frame.data(), (int)frame.width(), (int)frame.height(),
+                (int)frame.bytes_per_row(), QImage::Format_ARGB32
+            );
+            const int wide = std::clamp(wanted_width, 1, 1920);
+            if (wide >= view.width()){
+                return view.copy();
+            }
+            //  The same as the page's own picture: fast up to 640, smooth above.
+            return view.scaledToWidth(wide, wide <= 640 ? Qt::FastTransformation : Qt::SmoothTransformation);
         };
     }
     //  The overview of the installations (the screen puts this window away).

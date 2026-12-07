@@ -28,6 +28,7 @@
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_MemoryWatch.h"
 #include "AIPlaysAll_RunHealth.h"
+#include "AIPlaysAll_Usage.h"
 
 #if defined(_WIN32)
 #include <Windows.h>
@@ -656,6 +657,7 @@ int64_t disk_free(){
 }
 
 void run_watch(){
+    usage_name_thread("Run health");
     Watch& w = watch();
     const double started = (double)steady_ms() / 1000.0;
     double last_time = started;
@@ -676,6 +678,7 @@ void run_watch(){
             }
         }
 
+        UsageScope scope(UsagePart::WATCH);
         HealthSample sample;
         const double now = (double)steady_ms() / 1000.0;
         const double elapsed = std::max(0.001, now - last_time);
@@ -721,14 +724,22 @@ void run_watch(){
         last_phone = phone;
         last_time = now;
 
+        //  Where the processor goes, by part and by thread (AIPlaysAll_Usage.h).
+        usage_sample(elapsed, cores, sample.program_cpu, sample.pc_cpu);
+
         std::vector<HealthWarning> warnings;
         std::string line;
+        std::string usage_line;
         std::vector<std::string> texts;
         {
             std::lock_guard<std::mutex> lg(w.lock);
             warnings = w.rules.add(sample);
             if (sample_number % LOG_EVERY_SAMPLES == 0){
                 line = w.rules.log_line();
+            }
+            //  The parts, in the same rhythm (the first sample only starts their count).
+            if (sample_number % LOG_EVERY_SAMPLES == LOG_EVERY_SAMPLES - 1){
+                usage_line = usage_log_line();
             }
             for (HealthWarning warning : warnings){
                 texts.push_back(w.rules.warning_text(warning));
@@ -739,6 +750,9 @@ void run_watch(){
         Logger& logger = global_logger_tagged();
         if (!line.empty()){
             logger.log(line);
+        }
+        if (!usage_line.empty()){
+            logger.log(usage_line);
         }
         for (const std::string& text : texts){
             logger.log(text, COLOR_ORANGE);
@@ -773,6 +787,8 @@ void start_run_health(){
     if (is_test_run() || g_started.exchange(true)){
         return;
     }
+    //  Called from main(): the window's thread (AIPlaysAll_Usage.h).
+    usage_name_thread("Window (GUI thread)");
     Watch& w = watch();
     w.thread = std::thread(run_watch);
     //  Before the logger goes (it was made before this): the thread ends
