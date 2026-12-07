@@ -995,7 +995,7 @@ def storage_look():
                 log(f"storage: the Pokémon storage is open ({count or 'count not read'}) - searching at ({x}, {y})")
                 S.tap(x, y)
                 time.sleep(1.5)
-                _type_text(storage_search())
+                _party_clear_and_type(storage_search())
                 time.sleep(0.8)
                 S.adb("shell", "input", "keyevent", "66")
                 res = _settled(2.5)
@@ -1436,8 +1436,7 @@ def _open_first_and_appraise(search=""):
         field = next(((x, y) for w, x, y in _words(lines) if _like(w, "SEARCH", 0.8)), _xy(shot, (0.5, 0.275)))
         S.tap(*field)
         time.sleep(1.2)
-        _type_text(search)
-        time.sleep(0.6)
+        _party_clear_and_type(search)     # (the field keeps the last search: emptied first)
         S.adb("shell", "input", "keyevent", "66")
         shot = _settled(2.0)
         lines = ocr_lines(shot, 60, 2150)
@@ -1593,8 +1592,7 @@ def _search_and_open(lines, shot, text):
     field = next(((x, y) for w, x, y in _words(lines) if _like(w, "SEARCH", 0.8)), _xy(shot, (0.5, 0.275)))
     S.tap(*field)
     time.sleep(1.2)
-    _type_text(text)
-    time.sleep(0.6)
+    _party_clear_and_type(text)
     S.adb("shell", "input", "keyevent", "66")
     res = _settled(2.0)
     S.tap(*_xy(res, FIRST_TILE))
@@ -1751,7 +1749,8 @@ def teams_refresh(game=None, stop=None):
 # left alone: the bot fills its own card, or makes one with the + of the section.
 
 def _party_clear_and_type(text):
-    """The field that has the focus: emptied (end, then 40 x delete) and `text` typed in it."""
+    """The field that has the focus: emptied (end, then 40 x delete) and `text` typed in it.  (Also the search field of the storage:
+    it keeps the last search - 7 December, 'shadow' was typed after 'age0-7' and the whole collection of 2002 came up.)"""
     S.adb("shell", "input keyevent 123 " + " ".join(["67"] * 40))
     time.sleep(0.4)
     _type_text(text)
@@ -5402,6 +5401,16 @@ def battle_open_menu(beat=None, stop=None, restart=False, stay=False, leagues_on
                 save_async("g_battle_bag_full.png", shot)
                 S.tap(x, y)
                 info["why"] = "the item bag is full: the reward of the last set cannot be collected"
+                break
+            elif kind == "other" and BN.storage_full_popup(lines):
+                # 'Your Pokémon storage is full.' (7 December, after COLLECT: the reward of the last set is a Pokémon), the same way:
+                # its X closes it - never MANAGE POKÉMON or GO TO UPGRADES; nothing is sent away, room is made by the player.
+                x, y = _frac_xy(BAG_FULL_CLOSE)
+                log(f"battle: 'Your Pokémon storage is full.' - the reward of the last set does not fit; closing it with the X at "
+                    f"({x}, {y}) (never MANAGE POKÉMON or GO TO UPGRADES) - no battles until there is room in the Pokémon storage")
+                save_async("g_battle_storage_full.png", shot)
+                S.tap(x, y)
+                info["why"] = "the Pokémon storage is full: the reward of the last set cannot be collected"
                 break
             elif claim["since"] and kind == "other":             # the screens after the claim button
                 if after_claim(shot, lines, k):
