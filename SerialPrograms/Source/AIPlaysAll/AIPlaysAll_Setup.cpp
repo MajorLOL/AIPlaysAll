@@ -113,6 +113,7 @@
 #include "AIPlaysAll_RunHealth.h"
 #include "AIPlaysAll_Scrub.h"
 #include "AIPlaysAll_Setup.h"
+#include "AIPlaysAll_StoryProgress.h"
 #include "AIPlaysAll_TestLog.h"
 #include "AIPlaysAll_Theme.h"
 #include "AIPlaysAll_OldSettings.h"
@@ -6578,13 +6579,6 @@ public:
             m_log_offset = 0;
         }else if (id == "copy-claude"){
             copy_for_claude(canvas);
-        }else if (id == "copy-log"){
-            canvas.copy_text(visible_log_text());
-            toast(T("Copied."));
-        }else if (id == "save-log"){
-            save_report(canvas);
-        }else if (id == "save-zip"){
-            save_test_log(canvas, canvas.app_error(), true);
         }else if (id == "opt-close"){
             close_options();
             canvas.take_focus();
@@ -7000,6 +6994,27 @@ private:
         }
         return &m_programs[(size_t)m_view[(size_t)m_selected]];
     }
+    //  The resets back to the save and the option "Retries" of the program
+    //  (AIPlaysAll_StoryProgress.h), for the right of "Copy for Claude":
+    //  while it runs, and after it ended while it is still the program
+    //  picked. Empty for a program without them (Pokemon GO, Turbo A).
+    QString resets_text() const{
+        const RunResets resets = run_resets();
+        if (!resets.known){
+            return QString();
+        }
+        if (!resets.running){
+            const HomeProgram* program = selected_program();
+            if (program == nullptr || program->name != QString::fromStdString(resets.program)){
+                return QString();
+            }
+        }
+        QString text = tr_ui("Resets: %1").arg((qulonglong)resets.resets);
+        if (resets.retries >= 0){
+            text += QString("  ") + QChar(0x00B7) + "  " + tr_ui("Retries set: %1").arg(resets.retries);
+        }
+        return text;
+    }
     void start(Canvas& canvas){
         const HomeProgram* program = selected_program();
         if (program == nullptr){
@@ -7143,7 +7158,7 @@ private:
             toast(QFontMetricsF(ui_font(21, 600)).elidedText(T("Stopped with an error: %1").arg(error), Qt::ElideRight, 640));
             //  The zip for testers, and Explorer shows it.
             if (canvas.test_log_due(error)){
-                save_test_log(canvas, error, false);
+                save_test_log(canvas, error);
             }
         }
     }
@@ -7152,29 +7167,21 @@ private:
     //  with this page's report.
     virtual bool program_error(Canvas& canvas, const QString& error) override{
         if (!running_here()){
-            save_test_log(canvas, error, false);
+            save_test_log(canvas, error);
         }
         return true;
     }
     //  The debug report, the error pictures of the last run and the end of
-    //  the log in one zip in the folder Debug ("Save .zip", or after an
-    //  error). "by_hand": the button, which says what is in it.
-    void save_test_log(Canvas& canvas, const QString& error, bool by_hand){
+    //  the log in one zip in the folder Debug, after an error. (The buttons
+    //  "Copy log", "Save .txt" and "Save .zip" are gone, 7 December 2026:
+    //  "Copy for Claude" is enough, and the zip still comes by itself.)
+    void save_test_log(Canvas& canvas, const QString& error){
         poll_log();
         QStringList lines;
         for (const LogEntry& entry : m_log){
             lines << entry.text;
         }
-        const TestLogResult result = canvas.make_test_log(report(), lines, error, m_run_started_msec, true);
-        if (!by_hand){
-            return;
-        }
-        if (result.path.isEmpty()){
-            toast(T("Could not save the file."));
-            return;
-        }
-        m_saved_path = QFileInfo(result.path).fileName();
-        toast(T("Saved a .zip with %1 error pictures in the folder Debug.").arg(result.pictures));
+        (void)canvas.make_test_log(report(), lines, error, m_run_started_msec, true);
     }
 
     //  ---- the log
@@ -7320,13 +7327,6 @@ private:
     static QString line_text(const LogEntry& entry){
         return time_text(entry.msec) + " " + level_name(entry.level) + " " + entry.text;
     }
-    QString visible_log_text() const{
-        QStringList lines;
-        for (const LogEntry* entry : visible_lines()){
-            lines << line_text(*entry);
-        }
-        return scrub_private_text(lines.join("\n"));
-    }
     bool in_range(const LogEntry& entry) const{
         if (!m_selection){
             return false;
@@ -7469,7 +7469,7 @@ private:
         }
     }
 
-    //  What "Copy for Claude" and "Save .txt" give: where the program is,
+    //  What "Copy for Claude" gives: where the program is,
     //  what it sees, what was chosen, and the log (the selected range, or as
     //  much of the log as this screen has, repeats folded, in about 60,000
     //  characters: a chat takes that in one piece).
@@ -7492,6 +7492,14 @@ private:
         //  the start-up is no use for a problem in a program.
         out << "## Runs";
         out << runs_text();
+        //  The resets back to the save and the option "Retries" (AutoStory),
+        //  as they are shown next to the button.
+        const RunResets resets = run_resets();
+        if (resets.known){
+            out << "Resets back to the last save: " + QString::number((qulonglong)resets.resets) +
+                (resets.retries >= 0 ? ", retries set: " + QString::number(resets.retries) : QString()) +
+                " (" + QString::fromStdString(resets.program) + (resets.running ? ", running now)" : ", its last run)");
+        }
         out << "";
         out << "## What was chosen";
         const HomeProgram* program = selected_program();
@@ -7637,15 +7645,6 @@ private:
         file.close();
         m_saved_path = QFileInfo(path).fileName();
         return path;
-    }
-    void save_report(Canvas& canvas){
-        const QString path = write_report(canvas, report(), ".txt");
-        if (!path.isEmpty()){
-            toast(T("Saved in the folder Debug."));
-            canvas.open_folder(QFileInfo(path).absolutePath());
-        }else{
-            toast(T("Could not save the file."));
-        }
     }
     //  How much text "Copy for Claude" still puts on the clipboard as text.
     //  A chat message cannot be as long as the whole report (Dennis got "the
@@ -9117,22 +9116,18 @@ private:
             panel(painter, QRectF(m_log_rect.right() - 14, thumb_y, 4, thumb), 2, white(0.28 * a));
         }
 
-        //  The buttons: in the type that is as big as fits (22 when the log is
+        //  The button: in the type that is as big as fits (22 when the log is
         //  wide; with the options open it is narrow, and in other languages
-        //  the words are longer).
+        //  the words are longer). On its right the resets and the retries
+        //  of the program (Dennis, 7 December 2026: "Copy for Claude" is
+        //  enough; Copy log, Save .txt and Save .zip are gone).
         const double by = m_log_rect.bottom() - 70;
         double bx = x - 4;
         const QString copy_claude_text = T("Copy for Claude");
-        const QString copy_log_text = T("Copy log");
-        const QString save_text = T("Save .txt");
-        const QString zip_text = T("Save .zip");
         double fs = 22;
         for (;; fs -= 1){
             const double k = fs / 22.0;
-            const QFont f = ui_font(fs, 600);
-            const double total = text_width(f, copy_claude_text) + 58 * k + 14 * k +
-                text_width(f, copy_log_text) + 50 * k + 22 * k + text_width(f, save_text) + 16 * k +
-                14 * k + text_width(f, zip_text) + 16 * k;
+            const double total = text_width(ui_font(fs, 600), copy_claude_text) + 58 * k;
             if (total <= m_log_rect.width() - 36 || fs <= 14){
                 break;
             }
@@ -9159,45 +9154,24 @@ private:
                 panel(painter, rect.adjusted(-5, -5, 5, 5), 30, QColor(), with_alpha(YELLOW, 0.9 * a), 2.2);
             }
             canvas.add_hit("copy-claude", rect);
-            bx = rect.right() + 14 * k;
+            bx = rect.right() + 18 * k;
         }
         {
-            const QString text = copy_log_text;
-            const double w = text_width(button_font, text) + 50 * k;
-            const QRectF rect(bx, by, w, 50);
-            const bool hover = canvas.hovered("copy-log");
-            panel(painter, rect, 25, white(hover ? 0.08 * a : 0.0), white((hover ? 0.6 : 0.34) * a), 1.8);
-            draw_text_cy(painter, text, rect.center().x(), rect.center().y() + 1, button_font, white(a), Qt::AlignHCenter);
-            if (canvas.focused("copy-log")){
-                panel(painter, rect.adjusted(-5, -5, 5, 5), 30, QColor(), with_alpha(YELLOW, 0.9 * a), 2.2);
+            //  "Resets: 3 · Retries set: 8", against the right edge, in the
+            //  button's type and smaller when the log is narrow; left out
+            //  when even that does not fit.
+            const QString text = resets_text();
+            const double end = m_log_rect.right() - 24;
+            if (!text.isEmpty() && end - bx >= 90){
+                double size = std::max(14.0, fs - 2);
+                QFont font = ui_font(size, 500);
+                while (size > 14 && text_width(font, text) > end - bx){
+                    size -= 1;
+                    font = ui_font(size, 500);
+                }
+                draw_text_cy(painter, QFontMetricsF(font).elidedText(text, Qt::ElideRight, end - bx),
+                    end, by + 26, font, white(0.62 * a), Qt::AlignRight);
             }
-            canvas.add_hit("copy-log", rect);
-            bx = rect.right() + 22 * k;
-        }
-        {
-            const QString text = save_text;
-            const double w = text_width(button_font, text) + 16 * k;
-            const QRectF rect(bx, by, w, 50);
-            const bool hover = canvas.hovered("save-log");
-            draw_text_cy(painter, text, rect.center().x(), rect.center().y() + 1, button_font, with_alpha(ORANGE, (hover ? 1.0 : 0.85) * a), Qt::AlignHCenter);
-            if (canvas.focused("save-log")){
-                panel(painter, rect.adjusted(-5, -5, 5, 5), 30, QColor(), with_alpha(YELLOW, 0.9 * a), 2.2);
-            }
-            canvas.add_hit("save-log", rect);
-            bx = rect.right() + 14 * k;
-        }
-        {
-            //  The test log: the report, the error pictures and the log in one
-            //  zip (AIPlaysAll_TestLog.h).
-            const QString text = zip_text;
-            const double w = text_width(button_font, text) + 16 * k;
-            const QRectF rect(bx, by, w, 50);
-            const bool hover = canvas.hovered("save-zip");
-            draw_text_cy(painter, text, rect.center().x(), rect.center().y() + 1, button_font, with_alpha(ORANGE, (hover ? 1.0 : 0.85) * a), Qt::AlignHCenter);
-            if (canvas.focused("save-zip")){
-                panel(painter, rect.adjusted(-5, -5, 5, 5), 30, QColor(), with_alpha(YELLOW, 0.9 * a), 2.2);
-            }
-            canvas.add_hit("save-zip", rect);
         }
         if (m_toast_left > 0){
             const QFont font = ui_font(21, 600);
@@ -19170,8 +19144,10 @@ int run_setup_test(QApplication& application, const QString& folder){
         checker.check(programs_canvas.has_hit("start") && programs_canvas.hit_enabled("start"), "and Start can be pressed");
         checker.check(programs_canvas.has_hit("all") && programs_canvas.has_hit("later"), "All games and Choose later are there");
         checker.check(programs_canvas.page_state().contains(";log=8;"), "the output log has the lines of the program");
-        checker.check(programs_canvas.has_hit("lvl:0") && programs_canvas.has_hit("lvl:3") && programs_canvas.has_hit("copy-claude") && programs_canvas.has_hit("copy-log") && programs_canvas.has_hit("save-log"),
-            "the log panel has its filters and its three buttons");
+        checker.check(programs_canvas.has_hit("lvl:0") && programs_canvas.has_hit("lvl:3") && programs_canvas.has_hit("copy-claude"),
+            "the log panel has its filters and Copy for Claude");
+        checker.check(!programs_canvas.has_hit("copy-log") && !programs_canvas.has_hit("save-log") && !programs_canvas.has_hit("save-zip"),
+            "and no Copy log, Save .txt or Save .zip any more");
         checker.check(programs_canvas.has_hit("app:log"), "and its name opens the whole log");
         checker.check(programs_canvas.has_hit("drag:lanes"), "the timeline can be dragged over");
         //  The check of the card's colors (AIPlaysAll_CardColors.h): the made-up
@@ -19231,8 +19207,6 @@ int run_setup_test(QApplication& application, const QString& folder){
         checker.check(programs_canvas.page_state().contains(";shown=1;"), "Error shows the one error");
         programs_canvas.wait(0.3);
         save(programs_canvas, folder, "setup-45-programs-errors");
-        programs_canvas.click("copy-log");
-        checker.check(programs_canvas.copied().contains("black frame") && !programs_canvas.copied().contains("loop 12"), "Copy log copies what is shown");
         programs_canvas.click("lvl:1");
         checker.check(programs_canvas.page_state().contains(";shown=5;"), "Info shows the five lines of information");
         programs_canvas.click("lvl:0");
@@ -19292,11 +19266,22 @@ int run_setup_test(QApplication& application, const QString& folder){
         programs_canvas.drag_over("drag:lanes", 0.5, 0.5);
         checker.check(programs_canvas.page_state().contains(";range=0;"), "a click on the timeline lets go of the range");
 
-        //  The file.
-        programs_canvas.click("save-log");
-        const QString saved_name = programs_canvas.page_state().section("saved=", 1);
-        checker.check(!saved_name.isEmpty() && QFile::exists(QDir(app + "/Debug").filePath(saved_name)), "Save .txt makes a file in the folder Debug");
-        checker.check(programs_canvas.last_folder().endsWith("Debug"), "and shows where it is");
+        //  The resets back to the save and the retries set (AutoStory): next
+        //  to the button while the program runs, and in the report.
+        {
+            AIPlaysAll::RunResetsScope resets_scope("AutoStory", 8);
+            AIPlaysAll::run_resets_count();
+            AIPlaysAll::run_resets_count();
+            AIPlaysAll::run_resets_count();
+            programs_canvas.wait(0.3);
+            save(programs_canvas, folder, "setup-47b-programs-resets");
+            programs_canvas.click("copy-claude");
+            checker.check(programs_canvas.copied().contains("Resets back to the last save: 3, retries set: 8 (AutoStory, running now)"),
+                "Copy for Claude has the resets and the retries set");
+        }
+        programs_canvas.click("copy-claude");
+        checker.check(programs_canvas.copied().contains("Resets back to the last save: 3, retries set: 8 (AutoStory, its last run)"),
+            "and keeps them after the program ended");
 
         //  The test log: the report, the error pictures of the run, the end of
         //  the log and the last save in one zip.
@@ -19322,13 +19307,16 @@ int run_setup_test(QApplication& application, const QString& folder){
             write(app + "/AIPlaysAll.log",
                 "Story: segment C1_05_BROCK, step 8\nSaved. To go on from this save later: start at segment C1_05_BROCK, step 8.\n"
                 "Story: walking to the gym, C:\\Users\\Dennis\\x\n");
-            programs_canvas.click("save-zip");
+            //  A program that stopped with an error (no run of its own here):
+            //  the zip comes by itself, with this page's report.
+            programs_canvas.set_error("Unable to find the gym.");
+            programs_canvas.set_error(QString());
             const QString zip = programs_canvas.last_test_log();
             QStringList names;
             QString text;
             const bool read = read_zip(zip, names, "report.md", text);
             checker.check(read && zip.endsWith(".zip") && QFileInfo(zip).absolutePath() == QDir(app + "/Debug").absolutePath(),
-                "Save .zip makes a zip in the folder Debug");
+                "an error makes a zip in the folder Debug");
             checker.check(names.contains("report.md") && names.contains("log-tail.txt") &&
                 names.contains("pictures/ErrorDumps/20261204-180000-NoOverworld.png") &&
                 names.contains("pictures/AutoStory-failures/20261204-180001_C1_05_BROCK.jpg"),
