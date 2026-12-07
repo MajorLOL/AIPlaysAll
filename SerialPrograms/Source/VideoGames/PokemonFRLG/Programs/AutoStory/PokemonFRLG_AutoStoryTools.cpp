@@ -38,6 +38,7 @@
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Navigation.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Settings.h"
 #include "PokemonFRLG_AutoStoryWalkTracker.h"
+#include "PokemonFRLG_AutoStoryXItems.h"
 #include "PokemonFRLG_AutoStoryBump.h"
 #include "PokemonFRLG_AutoStoryMemory.h"
 #include "PokemonFRLG_AutoStoryCollection.h"
@@ -672,6 +673,26 @@ StoryBattleResult story_battle(
     //  battle there goes by them.
     rt.battle.safari_balls_left = rt.in_safari ? std::max(1, 30 - rt.safari_balls_used) : 30;
     const uint64_t lead_faints_before = rt.memory.lead_faints;
+    //  "X items instead of training": the plan for this big fight (none for
+    //  the others). Cleared after it, also when it throws.
+    struct XItems{
+        StoryRuntime& rt;
+        XItems(StoryRuntime& p_rt, const StoryXItemPlan* plan) : rt(p_rt){
+            rt.battle.x_items = plan != nullptr ? plan->items : "";
+            rt.battle.x_species = plan != nullptr ? plan->species : "";
+        }
+        ~XItems(){
+            rt.battle.x_items.clear();
+            rt.battle.x_species.clear();
+        }
+    } x_items(rt, kind == StoryBattleKind::TRAINER && rt.x_items ? story_x_item_plan(rt.starter, where) : nullptr);
+    if (!rt.battle.x_items.empty()){
+        rt.console.log(
+            "\"X items instead of training\": " + story_x_item_list(rt.battle.x_items) + " against " +
+            rt.battle.x_species + ", while the lead is out and its HP above half.",
+            COLOR_BLUE
+        );
+    }
     StoryBattleResult result = run_story_battle(rt.console, rt.context, kind, rt.battle, rt.memory);
     //  The program's count of the bag: the FULL RESTOREs and MAX POTIONs
     //  the battle used.

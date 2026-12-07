@@ -2744,7 +2744,18 @@ void grind_front(
     int extra_levels, bool member, int share_position = 0, uint64_t max_battles = 400
 ){
     ConsoleHandle& console = rt.console;
-    const int target = step.p0 + extra_levels;
+    //  "X items instead of training": the lower level of the step (p4 >> 16,
+    //  0 = none), the X items doing the rest in the big fights.
+    const int x_level = (int)((step.p4 >> 16) & 0xff);
+    const int planned = rt.x_items && x_level > 0 && x_level < step.p0 ? x_level : step.p0;
+    if (planned != step.p0){
+        console.log(
+            "\"X items instead of training\": training to level " + std::to_string(planned) + " instead of " +
+            std::to_string(step.p0) + " (plus " + std::to_string(extra_levels) + " extra).",
+            COLOR_BLUE
+        );
+    }
+    const int target = planned + extra_levels;
     const int heal_every = std::max(1, step.p1);
     const DpadPosition forth = step.dir;
     const int length = std::max(2, (int)(step.p4 & 0xff));

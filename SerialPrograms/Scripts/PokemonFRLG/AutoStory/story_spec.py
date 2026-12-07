@@ -113,12 +113,17 @@ def fossil_choice(dome, helix, blocked=None, label="Which fossil?"):
     return {"fossil": {"DOME": dome, "HELIX": helix, "blocked": blocked or {}}, "label": label}
 
 
-def grind(map_id, tiles, pc, level, label, every=6, slot=None, line=None, candies=False, raise_=False):
+def grind(map_id, tiles, pc, level, label, every=6, slot=None, line=None, candies=False, raise_=False,
+          x_level=0):
     """Train until a level. slot/line: a team member (party slot, its
     evolution line as slugs) trains in front instead of the lead. candies:
     first the Rare Candies in the bag, as many as the level needs. raise_:
-    the Pokemon the program took out of a box (RAISE: it chooses the level)."""
+    the Pokemon the program took out of a box (RAISE: it chooses the level).
+    x_level: the level with the option "X items instead of training" (0:
+    the same)."""
     g = {"map": map_id, "tiles": tiles, "pc": pc, "level": level, "every": every}
+    if x_level and x_level < level:
+        g["x_level"] = x_level
     if raise_:
         g["raise"] = True
     if slot is not None:
@@ -366,6 +371,73 @@ LEVELS = {
     "LEAGUE":  {"BULBASAUR": 70, "SQUIRTLE": 70, "CHARMANDER": 74},
 }
 
+#  The option "X items instead of training" (experimental): from
+#  x_items_sim.py (battle_sim.py's battles with the lead's X items, --runs
+#  200 --want 0.7). LEVELS_X: the lower level targets, where the items make
+#  up for the levels (the others stay). X_ITEM_PLANS: for each starter the
+#  big fights with X items: (the BATTLE step's label, the trainer's Pokemon
+#  they are used against, the items: S X SPECIAL, A X ATTACK, P X SPEED,
+#  D X DEFEND). The C++ has the same list (PokemonFRLG_AutoStoryXItems.h);
+#  the story buys these items before the training for Erika (x_items_buy()).
+LEVELS_X = {
+    "ERIKA":   {"BULBASAUR": 39, "SQUIRTLE": 42},
+    "KOGA":    {"CHARMANDER": 47},
+    "SABRINA": {"SQUIRTLE": 49, "CHARMANDER": 45},
+    "BLAINE":  {"SQUIRTLE": 43, "CHARMANDER": 46},
+    "GIOVANNI": {"CHARMANDER": 65},
+}
+X_ITEM_PLANS = {
+    "BULBASAUR": [
+        ("Erika", "victreebel", "AA"),
+        ("Rival (Pokemon Tower)", "pidgeotto", "AA"),
+        ("Koga", "koffing", "AA"),
+        ("Giovanni (Silph Co.)", "nidorino", "SSP"),
+        ("Sabrina", "mr-mime", "SSP"),
+        ("Blaine", "ponyta", "AA"),
+        ("Giovanni (Gym)", "dugtrio", "SS"),
+    ],
+    "SQUIRTLE": [
+        ("Erika", "victreebel", "SSSS"),
+        ("Koga", "koffing", "SS"),
+        ("Rival (Silph Co.)", "pidgeot", "SS"),
+        ("Giovanni (Silph Co.)", "kangaskhan", "SS"),
+        ("Sabrina", "kadabra", "SSP"),
+        ("Blaine", "growlithe", "SSP"),
+        ("Giovanni (Gym)", "rhyhorn", "SS"),
+        ("Rival (Route 22)", "pidgeot", "SSP"),
+    ],
+    "CHARMANDER": [
+        ("Rival (Silph Co.)", "growlithe", "AA"),
+        ("Giovanni (Silph Co.)", "kangaskhan", "SSD"),
+        ("Sabrina", "mr-mime", "SSP"),
+        ("Blaine", "growlithe", "AA"),
+        ("Rival (Route 22)", "growlithe", "AA"),
+    ],
+}
+#  The clerk of the X items on the 5th floor of the Celadon Department Store
+#  (CeladonCity_DepartmentStore_5F_EventScript_ClerkXItems, across the
+#  counter) and the place of each item in its list
+#  (CeladonCity_DepartmentStore_5F_XItems: X ATTACK, X DEFEND, X SPEED,
+#  X SPECIAL, X ACCURACY, GUARD SPEC., DIRE HIT).
+X_ITEMS_CLERK = ["MAP_CELADON_CITY_DEPARTMENT_STORE_5F", [1, 7]]
+X_ITEM_INDEX = {"A": 0, "D": 1, "P": 2, "S": 3, "Y": 4}
+X_ITEM_NAME = {"A": "XAttack", "D": "XDefend", "P": "XSpeed", "S": "XSpecial", "Y": "XAccuracy"}
+
+
+def x_items_buy(starter):
+    """The X items of X_ITEM_PLANS[starter], bought in one visit, behind the
+    option (SKIP_UNLESS_X_ITEMS). The X SPECIALs and X ATTACKs first: with
+    too little money the last ones are left out, and their fights go on
+    without them. Ends where it starts (story.py walks back)."""
+    count = {}
+    for _, _, items in X_ITEM_PLANS[starter]:
+        for c in items:
+            count[c] = count.get(c, 0) + 1
+    steps = []
+    for c in sorted(count, key=lambda c: (-count[c], c)):
+        steps += buy(X_ITEMS_CLERK[0], X_ITEMS_CLERK[1], X_ITEM_INDEX[c], count[c], "Buy" + X_ITEM_NAME[c])
+    return {"x_items": {"steps": steps}, "label": "X items instead of training?"}
+
 
 def grind_all(key, map_id, tiles, pc, label, every=5, candies=False):
     """The team members' training (TEAM_TRAINING), then a grind step per
@@ -377,7 +449,8 @@ def grind_all(key, map_id, tiles, pc, label, every=5, candies=False):
         slots, lines = TEAM_MEMBERS[member]
         steps += [only([v], [grind(map_id, tiles, pc, level, label + "_" + member.title(), every,
                                    slot=slots[v], line=lines[v], candies=candies)]) for v in STARTERS]
-    steps += [only([v], [grind(map_id, tiles, pc, LEVELS[key][v], label, every, candies=candies)]) for v in STARTERS]
+    steps += [only([v], [grind(map_id, tiles, pc, LEVELS[key][v], label, every, candies=candies,
+                               x_level=LEVELS_X.get(key, {}).get(v, 0))]) for v in STARTERS]
     return steps
 
 
@@ -825,6 +898,10 @@ CHAPTER4 = [
         ] + [
             #  It knows Helping Hand, Sand-Attack, Growl, Quick Attack.
             only([v], [teach(EEVEE_TM[v][0], EEVEE_SLOT[v], EEVEE_TM[v][1], forget=0)]) for v in EEVEE_TM
+        ] + [
+            #  The option "X items instead of training": the X items for the
+            #  fights from Erika on, one floor up.
+            only([v], [x_items_buy(v)]) for v in STARTERS
         ] + grind_all("ERIKA", "MAP_ROUTE7", rect(11, 2, 18, 6), PC["CELADON"], "GrindRoute7") + [save()],
     },
     {
