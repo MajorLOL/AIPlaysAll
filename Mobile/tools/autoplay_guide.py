@@ -89,11 +89,14 @@ POINTS = [
         "part": "start", "key": "app-start", "title": "Starting the app",
         "when": "At the start of each app of the run (and after a restart).",
         "does": "The game is closed and started again. While it starts, a news card is dismissed, the safety "
-                "notice gets OK and the Weekly Challenge screen is closed, until the map is there.",
+                "notice gets OK and the Weekly Challenge screen is closed; a finished Weekly Challenge gets CLAIM REWARDS "
+                "and the screen after it (add the trainers as Great Friends) CONTINUE, never a friend request; until the "
+                "map is there.",
         "log": ["daily run: starting ", "restarting Pokémon GO", "news popup at start-up", "startup safety notice",
-                "Weekly Challenge screen at start-up", "did not reach the map within 100 s"],
+                "Weekly Challenge screen at start-up", "Weekly Challenge finished at start-up", "CONTINUE at start-up",
+                "did not reach the map within 100 s"],
         "pictures": [],
-        "funcs": ["run_one_game", "startup_screen"],
+        "funcs": ["run_one_game", "startup_screen", "weekly_done"],
         "stop": "Open the app by hand, close what is in front of the map, and press Start. The run starts from "
                 "the map; nothing of the app has been done yet.",
     },
@@ -149,11 +152,13 @@ POINTS = [
     {
         "part": "first", "key": "go-pass", "title": "GO Pass rewards",
         "when": "*GO Pass* is on and the quest button on the map is gold (it can come at any time on the map).",
-        "does": "Opens the quests, goes to the GO PASS tab, VIEW REWARDS and CLAIM ALL. A Pokémon as a reward is "
-                "caught by the normal play.",
-        "log": ["quests: the quest button is gold", "quests: CLAIM ALL", "quests: the quest screen did not open"],
+        "does": "Opens the quests: first CLAIM REWARD of the research of the day (RESEARCH, TODAY), then the GO PASS tab, "
+                "VIEW REWARDS and CLAIM ALL. A Pokémon as a reward is caught by the normal play. When the bag is full the "
+                "reward of the research does not fit: its pop-up is closed with the X.",
+        "log": ["quests: the quest button is gold", "quests: CLAIM REWARD of the research", "quests: CLAIM ALL",
+                "quests: 'Your Item Bag is full!'", "quests: the quest screen did not open"],
         "pictures": ["g_quest_0", "g_quest_rewards"],
-        "funcs": ["quests_due", "claim_quests"],
+        "funcs": ["quests_due", "claim_quests", "_claim_research"],
         "stop": "Close the quest screen (back to the map) and press Start. Rewards that were claimed stay "
                 "claimed.",
     },
@@ -277,11 +282,13 @@ POINTS = [
         "when": "Any time.",
         "does": "A news card gets DISMISS, the safety notice OK, \"you are going too fast\" I'M A PASSENGER, a "
                 "group question CANCEL, and the Weekly Challenge or group screen is closed with its X (or Back "
-                "when the X does not work). Other menus are left with Back.",
+                "when the X does not work). A finished Weekly Challenge gets CLAIM REWARDS (Back after 3 tries, e.g. a "
+                "full bag) and the Great Friends screen after it CONTINUE. Other menus are left with Back.",
         "log": ["news popup - tapping DISMISS", "startup safety notice - tapping OK", "group question",
-                "Weekly Challenge / group screen"],
+                "Weekly Challenge / group screen", "Weekly Challenge finished - tapping CLAIM REWARDS",
+                "Weekly Challenge: CLAIM REWARDS did not work", "a screen with only CONTINUE at the bottom"],
         "pictures": ["g_group_screen"],
-        "funcs": ["news_popup", "safety_notice", "leave_group_screen", "tap_button"],
+        "funcs": ["news_popup", "safety_notice", "leave_group_screen", "weekly_result", "tap_button"],
         "stop": "Close the screen by hand and press Start. Send `g_group_screen.png` when a screen keeps "
                 "coming back.",
     },

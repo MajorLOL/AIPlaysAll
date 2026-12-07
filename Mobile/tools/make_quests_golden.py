@@ -70,6 +70,7 @@ class Sim:
         self.closes = 0
         self.since = 99
         self.keys = {}
+        self.research = self.p.get("research", 0)
 
     def pages(self):
         return self.p.get("pages", [{"view_after": 1, "daily_after": None, "claim": True}])
@@ -88,6 +89,8 @@ class Sim:
                    cur["daily_after"] is not None and self.scroll >= cur["daily_after"])
         elif s == "rewards":
             key = (s, self.cur()["claim"])
+        elif s == "quest":
+            key = (s, self.research)
         else:
             key = (s,)
         if moving:
@@ -113,6 +116,8 @@ class Sim:
             if p.get("tab", True):
                 lines.append(line(p.get("tab_text", "GO PASS"), 884, 330))
             lines += [line(t, 884, 700 + 60 * k) for k, t in enumerate(p.get("quest_extra", []))]
+            if key[1] > 0:                  # the orange bar of the research of the day (RESEARCH - TODAY, 7 December)
+                lines.append(line(p.get("research_text", "CLAIM REWARD"), 700, 1500))
             small = [["size"] + p["quest_size"]] if p.get("quest_size") else []
             return frame([PLAIN, marker(n)] + small, lines=lines, texts={})
         if s == "gopass":
@@ -140,6 +145,8 @@ class Sim:
                                                     line(p.get("start_text", "START ENCOUNTER"), 700, 1600), line("LATER", 884, 1800)], texts={})
         if s == "encounter":
             return frame([PLAIN, marker(n)], lines=[], texts={})
+        if s == "bagfull":                  # 'Your Item Bag is full!' (the reward of the research does not fit)
+            return frame([PLAIN, marker(n)], lines=[line("YOUR ITEM BAG IS FULL!", 884, 500), line("MANAGE ITEMS", 884, 1870)], texts={})
         return frame([PLAIN, marker(n)], lines=[line("THANK YOU", 884, 900)], texts={})          # (after CLAIM ALL, the quest screens)
 
     def klass(self):
@@ -159,8 +166,17 @@ class Sim:
                 self.screen = "encounter"
             elif near(884, 1800, 300, 60):
                 self.screen = "quest"
+        elif s == "bagfull":
+            if near(884, 2013, rx=80, ry=80):
+                self.screen = "quest"
         elif s == "quest":
-            if near(884, 330) and p.get("tab", True) and not p.get("tab_dead"):
+            if self.research > 0 and near(700, 1500, 300, 60):
+                if p.get("research_full"):
+                    self.screen = "bagfull"
+                elif not p.get("research_dead"):
+                    self.research -= 1
+                    self.screen = p.get("research_after", "quest")
+            elif near(884, 330) and p.get("tab", True) and not p.get("tab_dead"):
                 self.screen, self.page, self.scroll = "gopass", 0, 0
             elif near(*CLOSE, rx=80, ry=80):
                 self.screen = "map"
@@ -546,6 +562,22 @@ def stories():
         {"tab": False, "quest_extra": ["WEEKLY CHALLENGE PROGRESS", "COLLECTION CHALLENGE ADVENTURE", "SPECIAL RESEARCH TIMED STORIES", "FIELD NOTES BADGES"]})
     sim("claim_no_tab_the_quest_screen_has_no_words", {"tab": False, "quest_blank": True})
     sim("claim_no_tab_the_words_come_twice", {"tab": False, "quest_extra": ["TODAY RESEARCH", "RESEARCH TODAY"]})
+    # ---- the research of the day (RESEARCH - TODAY, 7 December): its orange bar CLAIM REWARD, before the GO PASS
+    sim("research_one_reward", {"research": 1})
+    sim("research_one_reward_and_nothing_in_the_gopass", {"research": 1, "pages": [{"view_after": 1, "daily_after": None, "claim": False}]})
+    sim("research_two_rewards", {"research": 2})
+    sim("research_three_rewards", {"research": 3})
+    sim("research_four_rewards_three_are_claimed", {"research": 4})
+    sim("research_the_bar_stays", {"research": 1, "research_dead": True})
+    sim("research_the_bag_is_full", {"research": 1, "research_full": True})
+    sim("research_the_bag_is_full_and_nothing_in_the_gopass", {"research": 1, "research_full": True,
+                                                                 "pages": [{"view_after": 1, "daily_after": None, "claim": False}]})
+    sim("research_a_pokemon_comes", {"research": 1, "research_after": "encounter", "after": ["encounterScreen", 0.9]})
+    sim("research_a_pokemon_has_appeared", {"research": 1, "research_after": "popup"})
+    sim("research_reward_in_small_letters", {"research": 1, "research_text": "Claim Reward"})
+    sim("research_claimrewards_in_one_word", {"research": 1, "research_text": "CLAIMREWARDS"})
+    sim("research_claim_only", {"research": 1, "research_text": "CLAIM"})
+    sim("research_and_no_gopass_tab", {"research": 1, "tab": False})
     sim("claim_no_claim_all_the_screen_has_much_text",
         {"pages": [{"view_after": 1, "daily_after": None, "claim": False}],
          "rewards_extra": ["COMPLETED STAMPS TIERS", "PREMIUM UPGRADE BONUS REWARDS", "SEASONAL TROPHIES AND EXTRAS", "FREE TRACK ITEMS"]})

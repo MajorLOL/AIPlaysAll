@@ -73,6 +73,10 @@ bool news_popup(Loop::Host& host, const cv::Mat& img);
 bool safety_notice(Loop::Host& host, const cv::Mat& img);
 //  The card of the Weekly Challenge, after a start or over the SOCIAL tab of the profile: it only goes away with its X.
 bool weekly_challenge(Loop::Host& host, const cv::Mat& img);
+//  gamebot.weekly_done(): a finished Weekly Challenge while the game starts (CLAIM REWARDS!, 7 December) or the screen after it ('Add these
+//  Trainers to become Great Friends!', CONTINUE): "claim", "continue" or "" - only the text of the strip at the bottom (rows WEEKLY_DONE_Y to 2150).
+QString weekly_done(Loop::Host& host, const cv::Mat& img);
+inline constexpr int WEEKLY_DONE_Y = 1850;      //  the button of a finished Weekly Challenge (and of the screen after it) is below this row
 
 
 //  ---- starting the game

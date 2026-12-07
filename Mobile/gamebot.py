@@ -4026,7 +4026,7 @@ def leave_group_screen(img, tries=0):
     question = "GROUP WITH OTHER TRAINERS" in text or ("ARE YOU SURE" in text and "GROUP" in text)
     screen = "FIND ME A GROUP" in text or "WEEKLY CHALLENGE" in text or "JOIN GROUP" in text
     if not (question or screen):
-        return False
+        return weekly_result(lines, tries)
     cancel = [(wx, wy) for _, _, _, ws in lines for w, wx, wy in ws if w == "CANCEL"]
     if cancel:
         log("group question - tapping CANCEL (not joining)")
@@ -4043,6 +4043,45 @@ def leave_group_screen(img, tries=0):
         log("Weekly Challenge / group screen - closing it")
         S.tap(*PARTY_CLOSE_BTN)
     return True
+
+
+WEEKLY_DONE_Y = 1850          # the button of a finished Weekly Challenge (and of the screen after it) is below this row
+WEEKLY_DONE_TRIES = 3         # CLAIM REWARDS seen this often in a row (it did not work, e.g. a full bag): BACK instead
+
+
+def weekly_result(lines, tries=0):
+    """A finished Weekly Challenge (7 December, build 0.3.0.38): the game shows its result ('Catch 500 Pokémon', the trainers of the
+    group) with CLAIM REWARDS! where the X of the challenge is, and then 'Add these Trainers to become Great Friends!' with CONTINUE
+    at the bottom.  The rewards are claimed and CONTINUE is tapped - never the green + of a trainer (no friend requests).  lines: the
+    lines that leave_group_screen() read; tries: how many steps in a row this screen was seen already."""
+    bottom = [(t, x, y) for t, x, y, _ws in lines if y >= WEEKLY_DONE_Y]
+    claim = next(((t, x, y) for t, x, y in bottom if "CLAIMREWARD" in t.replace(" ", "")), None)
+    go_on = next(((t, x, y) for t, x, y in bottom if t.replace(" ", "").strip("!.") == "CONTINUE"), None)
+    if claim:
+        if tries >= WEEKLY_DONE_TRIES:
+            log(f"Weekly Challenge: CLAIM REWARDS did not work {tries} times (a full bag?) - going back")
+            S.back()
+        else:
+            log(f"Weekly Challenge finished - tapping CLAIM REWARDS at ({claim[1]}, {claim[2]})")
+            S.tap(claim[1], claim[2])
+        return True
+    if go_on:
+        log(f"a screen with only CONTINUE at the bottom (after the Weekly Challenge: add the trainers as friends) - tapping CONTINUE "
+            f"at ({go_on[1]}, {go_on[2]}), no friend requests")
+        S.tap(go_on[1], go_on[2])
+        return True
+    return False
+
+
+def weekly_done(img):
+    """The same two screens while the game is starting (startup_screen(): only the text of the strip at the bottom is read, no
+    places): 'claim', 'continue' or None.  Both buttons are where the X of the Weekly Challenge is (PARTY_CLOSE_BTN)."""
+    t = ocr_text(img, WEEKLY_DONE_Y, 2150).replace(" ", "")
+    if "CLAIMREWARD" in t:
+        return "claim"
+    if "CONTINUE" in t:
+        return "continue"
+    return None
 
 
 def weekly_challenge(img):
@@ -4258,6 +4297,40 @@ def _reward_encounter(lines):
     return True
 
 
+RESEARCH_CLAIMS = 3            # CLAIM REWARD of the research (TODAY) is tapped at most this often in one visit
+
+
+def _claim_research(lines):
+    """The quest screen opens on RESEARCH - TODAY.  When its orange bar CLAIM REWARD is there (the reward of the research of the day,
+    7 December: the quest button is gold for it too, and the bot only looked at the GO PASS), it is tapped.  Returns how often, or
+    'catch' when a Pokémon came as the reward (the normal bot catches it).  (A bar that is still there after a tap: the reward did not
+    fit - tapped at most RESEARCH_CLAIMS times; 'Your Item Bag is full!' ends it.)"""
+    n = 0
+    while n < RESEARCH_CLAIMS:
+        found = next(((t, x, y) for t, x, y, _ws in lines if "CLAIMREWARD" in t.upper().replace(" ", "")), None)
+        if not found:
+            break
+        n += 1
+        log(f"quests: CLAIM REWARD of the research at ({found[1]}, {found[2]})")
+        S.tap(found[1], found[2])
+        shot = _settled(3.0)
+        lines = ocr_lines(shot, 100, 2150, 0.6)
+        if BN.bag_full_popup(lines):         # (the reward does not fit: closed with its X, never MANAGE ITEMS or UPGRADE)
+            log("quests: 'Your Item Bag is full!' - the reward of the research does not fit; closing it (the bag clean-up makes room, "
+                "or discard items yourself)")
+            S.tap(*_frac_xy(BAG_FULL_CLOSE))
+            time.sleep(2.0)
+            return n - 1
+        if _reward_encounter(lines):
+            return "catch"
+        name, score = screen_class(shot)
+        if name == "encounterScreen" and score >= TH_CLASS:
+            log("quests: a Pokémon came as the reward of the research - the normal bot catches it")
+            quest_state["t"] = time.time() - QUEST_EVERY + 60     # (look again a minute after it)
+            return "catch"
+    return n
+
+
 def claim_quests():
     """The quest button is gold: claim what the GO Pass has (VIEW REWARDS -> CLAIM ALL), close with the X.
     Returns 'claimed', 'nothing', 'catch' (a Pokémon came as a reward: the normal bot catches it) or
@@ -4273,6 +4346,12 @@ def claim_quests():
         return "failed"
     if _reward_encounter(lines):
         return "catch"
+    research = _claim_research(lines)
+    if research == "catch":
+        return "catch"
+    if research:
+        shot = _settled(1.5)
+        lines = ocr_lines(shot, 100, 2150, 0.6)
     h = shot.shape[0]
     if not _tap_word(lines, "GO PASS"):
         log(f"quests: no GO PASS tab ({_reads(lines, 80)})")
@@ -4281,7 +4360,7 @@ def claim_quests():
     shot = _settled(1.5)
     lines = ocr_lines(shot, 100, 2150, 0.6)
     pages = [(t, x, y) for t, x, y, _ws in lines if "GOPASS" in t.upper().replace(" ", "") and ":" in t and y < 0.35 * h] or [None]
-    claimed = 0
+    claimed = research
     for page in pages[:3]:
         if page is not None:
             S.tap(page[1], page[2])
@@ -7408,6 +7487,15 @@ def startup_screen(img):
         return "map"
     if weekly_challenge(img):
         log("Weekly Challenge screen at start-up - closing it")
+        S.tap(*PARTY_CLOSE_BTN)
+        return "handled"
+    done = weekly_done(img)
+    if done == "claim":
+        log("Weekly Challenge finished at start-up - tapping CLAIM REWARDS")
+        S.tap(*PARTY_CLOSE_BTN)
+        return "handled"
+    if done == "continue":
+        log("CONTINUE at start-up (after the Weekly Challenge: add the trainers as friends) - tapping it, no friend requests")
         S.tap(*PARTY_CLOSE_BTN)
         return "handled"
     return None

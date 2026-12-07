@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <QRegularExpression>
 #include <opencv2/imgproc.hpp>
 #include "AIPlaysAll_PokemonGoStart.h"
 
@@ -135,6 +136,18 @@ bool weekly_challenge(Loop::Host& host, const cv::Mat& img){
 }
 
 
+QString weekly_done(Loop::Host& host, const cv::Mat& img){
+    const QString t = ocr_text(host, img, WEEKLY_DONE_Y, 2150).remove(QRegularExpression("\\s"));
+    if (t.contains("CLAIMREWARD")){
+        return "claim";
+    }
+    if (t.contains("CONTINUE")){
+        return "continue";
+    }
+    return QString();
+}
+
+
 Look startup_screen(Flow::Host& host, const cv::Mat& img){
     if (news_popup(host, img)){
         host.log("news popup at start-up - tapping DISMISS");
@@ -159,6 +172,17 @@ Look startup_screen(Flow::Host& host, const cv::Mat& img){
     }
     if (weekly_challenge(host, img)){
         host.log("Weekly Challenge screen at start-up - closing it");
+        host.tap(WEEKLY_CLOSE_BTN.x, WEEKLY_CLOSE_BTN.y);
+        return Look::Handled;
+    }
+    const QString done = weekly_done(host, img);
+    if (done == "claim"){
+        host.log("Weekly Challenge finished at start-up - tapping CLAIM REWARDS");
+        host.tap(WEEKLY_CLOSE_BTN.x, WEEKLY_CLOSE_BTN.y);
+        return Look::Handled;
+    }
+    if (done == "continue"){
+        host.log("CONTINUE at start-up (after the Weekly Challenge: add the trainers as friends) - tapping it, no friend requests");
         host.tap(WEEKLY_CLOSE_BTN.x, WEEKLY_CLOSE_BTN.y);
         return Look::Handled;
     }

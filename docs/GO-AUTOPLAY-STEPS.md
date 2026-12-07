@@ -62,9 +62,9 @@ The run starts at *Daily start* and plays every Pokémon GO app of the phone (ea
 
 **When:** At the start of each app of the run (and after a restart).
 
-The game is closed and started again. While it starts, a news card is dismissed, the safety notice gets OK and the Weekly Challenge screen is closed, until the map is there.
+The game is closed and started again. While it starts, a news card is dismissed, the safety notice gets OK and the Weekly Challenge screen is closed; a finished Weekly Challenge gets CLAIM REWARDS and the screen after it (add the trainers as Great Friends) CONTINUE, never a friend request; until the map is there.
 
-**In the log:** `daily run: starting`, `restarting Pokémon GO`, `news popup at start-up`, `startup safety notice`, `Weekly Challenge screen at start-up`, `did not reach the map within 100 s`
+**In the log:** `daily run: starting`, `restarting Pokémon GO`, `news popup at start-up`, `startup safety notice`, `Weekly Challenge screen at start-up`, `Weekly Challenge finished at start-up`, `CONTINUE at start-up`, `did not reach the map within 100 s`
 
 **Picture:** none
 
@@ -134,9 +134,9 @@ From the map to the party screen of the league (rewards of a finished set and a 
 
 **When:** *GO Pass* is on and the quest button on the map is gold (it can come at any time on the map).
 
-Opens the quests, goes to the GO PASS tab, VIEW REWARDS and CLAIM ALL. A Pokémon as a reward is caught by the normal play.
+Opens the quests: first CLAIM REWARD of the research of the day (RESEARCH, TODAY), then the GO PASS tab, VIEW REWARDS and CLAIM ALL. A Pokémon as a reward is caught by the normal play. When the bag is full the reward of the research does not fit: its pop-up is closed with the X.
 
-**In the log:** `quests: the quest button is gold`, `quests: CLAIM ALL`, `quests: the quest screen did not open`
+**In the log:** `quests: the quest button is gold`, `quests: CLAIM REWARD of the research`, `quests: CLAIM ALL`, `quests: 'Your Item Bag is full!'`, `quests: the quest screen did not open`
 
 **Picture:** `g_quest_0.png`, `g_quest_rewards.png`
 
@@ -314,9 +314,9 @@ With a full storage catching pauses for 30 minutes (and with *Spin PokéStops wh
 
 **When:** Any time.
 
-A news card gets DISMISS, the safety notice OK, "you are going too fast" I'M A PASSENGER, a group question CANCEL, and the Weekly Challenge or group screen is closed with its X (or Back when the X does not work). Other menus are left with Back.
+A news card gets DISMISS, the safety notice OK, "you are going too fast" I'M A PASSENGER, a group question CANCEL, and the Weekly Challenge or group screen is closed with its X (or Back when the X does not work). A finished Weekly Challenge gets CLAIM REWARDS (Back after 3 tries, e.g. a full bag) and the Great Friends screen after it CONTINUE. Other menus are left with Back.
 
-**In the log:** `news popup - tapping DISMISS`, `startup safety notice - tapping OK`, `group question`, `Weekly Challenge / group screen`
+**In the log:** `news popup - tapping DISMISS`, `startup safety notice - tapping OK`, `group question`, `Weekly Challenge / group screen`, `Weekly Challenge finished - tapping CLAIM REWARDS`, `Weekly Challenge: CLAIM REWARDS did not work`, `a screen with only CONTINUE at the bottom`
 
 **Picture:** `g_group_screen.png`
 

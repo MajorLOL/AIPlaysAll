@@ -57,6 +57,9 @@ inline constexpr double GOLD_SHARE = 0.45;              //  how much of the squa
 inline constexpr int PAGES = 3;                         //  the first pages of the GO PASS that are looked at
 inline constexpr int PAGE_LOOKS = 6;                    //  a page is scrolled this many times to find VIEW REWARDS
 inline constexpr int CLOSES = 3;                        //  the X is tapped this many times at the most
+inline constexpr int RESEARCH_CLAIMS = 3;               //  CLAIM REWARD of the research (TODAY) is tapped at most this often in one visit
+inline constexpr double BAG_FULL_X = 0.5;               //  the round X under 'Your Item Bag is full!' (gamebot.BAG_FULL_CLOSE)
+inline constexpr double BAG_FULL_Y = 0.912;
 
 
 //  gamebot.quest_state: when the quests were looked at last (the wall clock, time.time()).
