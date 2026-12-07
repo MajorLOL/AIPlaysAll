@@ -13,6 +13,7 @@
 #include <memory>
 #include <mutex>
 #include <vector>
+#include <QByteArray>
 #include <QWidget>
 #include <QVideoWidget>
 #include <QCameraDevice>
@@ -168,6 +169,10 @@ private:
     //  AIPlaysAll: surplus_frame(), on the camera's thread.
     qint64 m_kept_time = -1;
     bool m_surplus_logged = false;
+
+    //  AIPlaysAll: the card this program has claimed (AIPlaysAll_CardClaim.h);
+    //  empty when none.
+    QByteArray m_claimed_card;
 
 
 private:

@@ -1,0 +1,10 @@
+{
+ "@what": "AIPlaysAll: welke installatie de capture card open heeft (twee installaties tegelijk), in deze taal.",
+ "another AIPlaysAll window": "een ander AIPlaysAll-venster",
+ "installation %1": "installatie %1",
+ "installation %1 (%2)": "installatie %1 (%2)",
+ "The capture card is in use by a program in %1. Windows gives a capture card to one program at a time: stop the program there, or choose another capture card for this installation.": "De capture card wordt gebruikt door een programma in %1. Windows geeft een capture card aan één programma tegelijk: stop het programma daar, of kies een andere capture card voor deze installatie.",
+ "The capture card is in use in %1, which did not let go of it. Close that installation, or choose another capture card for this installation.": "De capture card is in gebruik in %1, die hem niet losliet. Sluit die installatie, of kies een andere capture card voor deze installatie.",
+ "The capture card is in use by a program in %1: its picture is shown here from there. A program here needs the card itself: stop the program there first.": "De capture card wordt gebruikt door een programma in %1: het beeld wordt hier vanaf daar getoond. Een programma hier heeft de kaart zelf nodig: stop eerst het programma daar.",
+ "The capture card is in use in %1: its picture is shown here from there. Start a program here and the card comes here.": "De capture card is in gebruik in %1: het beeld wordt hier vanaf daar getoond. Start je hier een programma, dan komt de kaart hierheen."
+}

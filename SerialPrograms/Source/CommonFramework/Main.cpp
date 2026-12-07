@@ -53,6 +53,7 @@
 #include "Startup/SetupSettings.h"
 #include "Windows/MainWindow.h"
 #include "AIPlaysAll/AIPlaysAll_Embed.h"
+#include "AIPlaysAll/AIPlaysAll_CardClaim.h"
 #include "AIPlaysAll/AIPlaysAll_Host.h"
 #include "AIPlaysAll/AIPlaysAll_Mobile.h"
 #include "AIPlaysAll/AIPlaysAll_Checkup.h"
@@ -405,6 +406,12 @@ int run_program(int argc, char *argv[]){
                     //  Later, not inside the answer: the main window waits for it.
                     QTimer::singleShot(0, qApp, []{
                         AIPlaysAll::handle_close_if_idle();
+                    });
+                }else if (command == AIPlaysAll::CardClaim::RELEASE_CARD_COMMAND){
+                    //  A program in another installation needs the capture
+                    //  card that this one only shows (AIPlaysAll_CardClaim.h).
+                    QTimer::singleShot(0, qApp, []{
+                        AIPlaysAll::CardClaim::handle_release_request();
                     });
                 }
             }

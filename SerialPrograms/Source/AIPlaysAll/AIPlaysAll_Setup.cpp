@@ -95,6 +95,7 @@
 #include "AIPlaysAll_BoardReady.h"
 #include "AIPlaysAll_CaptureCards.h"
 #include "AIPlaysAll_CardColors.h"
+#include "AIPlaysAll_CardClaim.h"
 #include "AIPlaysAll_CardFeed.h"
 #include "AIPlaysAll_ConsoleGuide.h"
 #include "AIPlaysAll_Discord.h"
@@ -5509,12 +5510,25 @@ public:
             synthetic_advice(0);
             return;
         }
+        //  A program of another installation that needs the card asks this
+        //  page to let go of it (AIPlaysAll_CardClaim.h).
+        m_let_go = CardClaim::add_let_go([this]{
+            let_go_of_card();
+        });
         //  (Each installation remembers its own capture card.) A program whose
         //  video input was never chosen takes the same one (VideoSession.cpp).
         select_video(std::max(0, setup_card_index(m_video_names, setup_card_name())), false);
     }
     ~LiveInput(){
+        if (m_let_go != 0){
+            CardClaim::remove_let_go(m_let_go);
+        }
         stop();
+    }
+    //  The card is open in another installation: what this page says over
+    //  its picture (shown from there). Empty: the card is open here.
+    const QString& notice() const{
+        return m_notice;
     }
 
     //  The names of the capture cards, and which one is used (-1: none).
@@ -5735,6 +5749,9 @@ public:
             m_since_fps = 0;
         }
         poll_audio(dt);
+        if (m_shared != nullptr){
+            step_shared(dt);
+        }
         if (m_since_devices >= 3.0){
             m_since_devices = 0;
             const QStringList before = m_video_names;
@@ -5885,6 +5902,80 @@ private:
         m_session.reset();
         m_camera.reset();
         m_sink.reset();
+        //  Closed: free for the other installations.
+        if (!m_claimed.isEmpty()){
+            CardClaim::release(m_claimed, false);
+            m_claimed.clear();
+        }
+        m_shared.reset();
+        m_shared_serial = 0;
+        m_holder = CardClaim::Holder();
+        m_notice.clear();
+    }
+
+    //  The card is open in another installation (Windows gives it to one
+    //  program at a time): it is not opened here, which gave a black
+    //  picture without a word (7 December 2026). Its picture comes from the
+    //  one that has it (CardFeed, 127.0.0.1:8767), and the page says where
+    //  the card is. Every 2 s it looks again; once the card is free, it is
+    //  opened here.
+    void start_shared(const CardClaim::Holder& holder){
+        m_holder = holder;
+        m_notice = CardClaim::in_use_text(holder, false);
+        m_error = m_notice;
+        m_since_holder = 0;
+        m_shared_serial = 0;
+        m_shared.reset(new MobileVideo("127.0.0.1", CardFeed::CARD_PORT, QString(), 15, 1280));
+        m_shared->start();
+        global_logger_tagged().log("Capture card: " + m_notice.toStdString(), COLOR_BLUE);
+    }
+    void step_shared(double dt){
+        QImage picture;
+        quint64 serial = 0;
+        if (m_shared->latest(picture, &serial) && serial != m_shared_serial && !picture.isNull()){
+            m_shared_serial = serial;
+            m_window_frames++;
+            m_last_frame = (double)m_clock.elapsed() / 1000.0;
+            m_size = picture.size();
+            m_picture = shrink_picture(picture);
+            m_picture_serial++;
+            m_has_picture = true;
+        }
+        m_since_holder += dt;
+        if (m_since_holder < 2.0){
+            return;
+        }
+        m_since_holder = 0;
+        const QByteArray card = m_video_index >= 0 && m_video_index < m_device_ids.size() ? m_device_ids[m_video_index] : QByteArray();
+        const CardClaim::Holder holder = CardClaim::other_holder(card);
+        if (!holder.held){
+            global_logger_tagged().log("Capture card: the other installation let go of it: it is opened here.", COLOR_BLUE);
+            select_video(m_video_index, false);
+            return;
+        }
+        if (holder.installation != m_holder.installation || holder.name != m_holder.name || holder.program != m_holder.program){
+            m_holder = holder;
+            m_notice = CardClaim::in_use_text(holder, false);
+            m_error = m_notice;
+        }
+    }
+    //  A program in another installation needs the card that this page only
+    //  shows: it lets go of it, and shows the picture from there.
+    void let_go_of_card(){
+        if (m_claimed.isEmpty() || m_borrowed || m_phone_mode || m_synthetic){
+            return;
+        }
+        global_logger_tagged().log(
+            "Capture card: a program in another installation needs it: this page lets go of it and shows its picture from there.",
+            COLOR_BLUE
+        );
+        stop_video();
+        //  The port for OBS goes too: the installation that has the card now
+        //  passes its picture on there (also to this page).
+        CardFeed::let_port_go();
+        CardClaim::Holder unknown;
+        unknown.held = true;
+        start_shared(unknown);
     }
 
     void start_video(int index){
@@ -5900,6 +5991,17 @@ private:
         if (!found){
             m_error = "The card went away.";
             return;
+        }
+        //  Open in another installation: not opened here (AIPlaysAll_CardClaim.h).
+        {
+            const CardClaim::Holder holder = CardClaim::other_holder(device.id());
+            if (holder.held || !CardClaim::claim(device.id(), false)){
+                m_advice = capture_advice(device.description(), capture_modes(device));
+                m_has_advice = true;
+                start_shared(holder.held ? holder : CardClaim::other_holder(device.id()));
+                return;
+            }
+            m_claimed = device.id();
         }
         m_camera.reset(new QCamera(device));
         //  The format a program takes when nothing was chosen under its video,
@@ -6082,6 +6184,16 @@ private:
     std::unique_ptr<QCamera> m_camera;
     std::unique_ptr<QMediaCaptureSession> m_session;
     std::unique_ptr<QVideoSink> m_sink;
+    //  The card this page has claimed (AIPlaysAll_CardClaim.h); empty: none.
+    QByteArray m_claimed;
+    //  The card is open in another installation: its picture from there,
+    //  who has it, and what the page says (see start_shared()).
+    std::unique_ptr<MobileVideo> m_shared;
+    quint64 m_shared_serial = 0;
+    CardClaim::Holder m_holder;
+    QString m_notice;
+    double m_since_holder = 0;
+    uint64_t m_let_go = 0;
     QImage m_picture;
     int m_preview_w = 640;
     QSize m_size;
@@ -8400,6 +8512,7 @@ private:
         shade.setColorAt(1, QColor(0, 0, 0, (int)std::lround(190 * a)));
         painter.setBrush(shade);
         painter.drawRect(QRectF(box.left(), box.bottom() - 84, box.width(), 84));
+        paint_card_notice(painter, box, a, 92);
         painter.restore();
         panel(painter, box, 24, QColor(), white(0.26 * a), 1.6);
 
@@ -8612,6 +8725,31 @@ private:
             m_canvas->set_focus_id("video-exit");
         }
     }
+    //  The card is open in another installation (AIPlaysAll_CardClaim.h):
+    //  said over the picture that comes from there, above "gap" from the
+    //  bottom of "box". Without a picture the page says it in its place.
+    void paint_card_notice(QPainter& painter, const QRectF& box, double a, double gap){
+        const QString& text = m_input.notice();
+        if (text.isEmpty() || !m_input.has_picture() || a < 0.004){
+            return;
+        }
+        const QFont font = ui_font(19, 500);
+        const double width = std::min(box.width() - 32, 900.0);
+        if (width < 200){
+            return;
+        }
+        const QStringList lines = wrap_text(font, text, width - 36);
+        const double line_h = 26;
+        const double h = lines.size() * line_h + 20;
+        const QRectF band(box.center().x() - width / 2.0, box.bottom() - gap - h, width, h);
+        panel(painter, band, 14, with_alpha(QColor(20, 20, 22), 0.88 * a), with_alpha(WARN_AMBER, 0.8 * a), 1.4);
+        int line = 0;
+        for (const QString& part : lines){
+            draw_text_cy(painter, part, band.center().x(), band.top() + 10 + line_h / 2.0 + line * line_h, font, white(0.92 * a), Qt::AlignHCenter);
+            line++;
+        }
+    }
+
     //  The picture over the whole window: as large as it goes without being
     //  cut, with what is useful over it (live or not, how large, the card)
     //  and the way out.
@@ -8643,6 +8781,7 @@ private:
         }else{
             draw_text_cy(painter, T("No picture"), screen.center().x(), screen.center().y(), ui_font(40, 600), white(0.75 * fade), Qt::AlignHCenter);
         }
+        paint_card_notice(painter, screen, fade, 110);
         //  What is over the picture goes when nobody moves the mouse (m_chrome).
         const double a = fade * clamp01(m_chrome.value);
         if (a < 0.004){
