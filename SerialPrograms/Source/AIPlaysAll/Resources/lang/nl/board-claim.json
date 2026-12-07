@@ -1,0 +1,5 @@
+{
+ "@what": "AIPlaysAll: welke installatie het controllerboard (COM-poort) open heeft (twee installaties tegelijk), in deze taal.",
+ "The board on %1 is in use in %2. Windows gives a COM port to one program at a time: stop the program there, or plug in a second board and choose its port in this installation.": "Het board op %1 is in gebruik in %2. Windows geeft een COM-poort aan één programma tegelijk: stop het programma daar, of sluit een tweede board aan en kies de poort daarvan in deze installatie.",
+ "%1: in use in %2": "%1: in gebruik in %2"
+}

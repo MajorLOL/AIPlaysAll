@@ -31,6 +31,7 @@
 #include "AIPlaysAll_PhoneFeed.h"
 #include "AIPlaysAll_DirectStream.h"
 #include "AIPlaysAll_CardClaim.h"
+#include "AIPlaysAll_Firmware.h"
 #include "AIPlaysAll_CardFeed.h"
 
 namespace PokemonAutomation{
@@ -606,6 +607,26 @@ int run_card_feed_self_check(QString& log){
     }
     //  Which installation has the card open.
     failed += CardClaim::run_card_claim_self_check(log);
+    //  Which installation has a board open (two installations, two boards).
+    {
+        PortInfo none;
+        none.name = "COM1";
+        none.description = "Communications Port";
+        PortInfo board;
+        board.name = "COM7";
+        board.chip = "CP210x";
+        PortInfo pico;
+        pico.name = "COM9";
+        pico.vendor = 0x2E8A;
+        check(pick_board_port({none}).isEmpty(), "board claim: a port without a board is no board");
+        check(pick_board_port({none, board, pico}) == "COM7", "board claim: the first free board is taken");
+        const std::string port = "COM" + std::to_string(200 + QDateTime::currentMSecsSinceEpoch() % 50);
+        std::string why;
+        check(claim_board_port(port, why) && why.empty(), "board claim: a free port is claimed");
+        check(board_port_holder(QString::fromStdString(port)).isEmpty(), "board claim: what this installation has is not held by another");
+        release_board_port(port);
+        check(board_port_holder(QString::fromStdString(port)).isEmpty(), "board claim: free again after the release");
+    }
     return failed;
 }
 

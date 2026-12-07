@@ -206,11 +206,35 @@ struct PortInfo{
 };
 QString port_chip(int vendor, int product);
 std::vector<PortInfo> find_ports();
+//  A board of Pokemon Automation can be on it: a known USB chip, or a
+//  Raspberry Pi Pico.
+bool is_board_port(const PortInfo& port);
 
 //  The board that the setup page shows (the first port with a known chip, or a
 //  Raspberry Pi Pico), as a controller names its port ("COM4"); a program whose
 //  controller was never chosen takes it. Empty: no board is plugged in.
 QString setup_board_port();
+
+//  Two installations at once, each with a board of its own (Dennis, 7
+//  December 2026: one plays Pokemon GO, the other FireRed). Windows gives a
+//  COM port to one program at a time: a second installation that opened the
+//  same port got "Unable to open serial connection (COM4). Error = 5", and
+//  setup_board_port() gave every installation the first board.
+//
+//  So each installation remembers the board that worked in it last (setup
+//  store, "board_port" / "board_port-N"), and the board it takes is that one
+//  when it is plugged in and free, else a board no other installation has
+//  open, else the first. A connection claims its port while it is open (the
+//  same named block as a capture card, AIPlaysAll_CardClaim.h).
+QString pick_board_port(const std::vector<PortInfo>& ports);
+void remember_board_port(const std::string& port);
+//  The installation that has the port open, in plain words ("installation 1
+//  (GO)"); empty: free, or this installation has it.
+QString board_port_holder(const QString& port);
+//  A connection opens "port". False: another installation has it open; "why"
+//  says which and what to do.
+bool claim_board_port(const std::string& port, std::string& why);
+void release_board_port(const std::string& port);
 
 
 

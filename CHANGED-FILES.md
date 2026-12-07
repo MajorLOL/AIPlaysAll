@@ -685,3 +685,7 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 ## Start with no controller says that none is chosen, not "Incompatible Controller (none)" (5 December 2026)
 
 - M `SerialPrograms/Source/Controllers/Controller.cpp`
+
+## Two installations, two boards: each its own COM port (7 December 2026)
+
+- M `SerialPrograms/Source/Controllers/PABotBase2/SerialPABotBase2_Connection.cpp`, `SerialPABotBase2_Connection.h`

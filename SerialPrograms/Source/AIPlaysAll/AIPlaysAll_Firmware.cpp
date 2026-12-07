@@ -21,11 +21,16 @@
 #include <QProcessEnvironment>
 #include <QRegularExpression>
 #include <QSerialPortInfo>
+#include <QSettings>
 #include <QStandardPaths>
 #include <QStorageInfo>
 #include <QDesktopServices>
 #include <QUrl>
 #include "AIPlaysAll_CaptureCards.h"
+#include "AIPlaysAll_CardClaim.h"
+#include "AIPlaysAll_Instances.h"
+#include "AIPlaysAll_Language.h"
+#include "AIPlaysAll_OldSettings.h"
 #include "AIPlaysAll_Firmware.h"
 
 namespace PokemonAutomation{
@@ -484,18 +489,111 @@ QString port_chip(int vendor, int product){
     }
 }
 
+bool is_board_port(const PortInfo& port){
+    return !port.chip.isEmpty() || port.vendor == 0x2E8A;
+}
+
+namespace{
+//  The board this installation used last, read once (the page with the
+//  programs asks twice a second).
+std::mutex g_kept_board_lock;
+bool g_kept_board_read = false;
+QString g_kept_board;
+
+QString kept_board_port(){
+    std::lock_guard<std::mutex> lg(g_kept_board_lock);
+    if (!g_kept_board_read){
+        g_kept_board_read = true;
+        if (!is_test_run()){
+            g_kept_board = QSettings(QString::fromStdString(settings_store("Setup")), QSettings::IniFormat)
+                .value(instance_setting_key("board_port")).toString();
+        }
+    }
+    return g_kept_board;
+}
+QByteArray board_port_key(const QString& port){
+    //  "COM4" and "com4" are one port.
+    return "board-port:" + port.trimmed().toUpper().toUtf8();
+}
+}
+
+QString board_port_holder(const QString& port){
+    const CardClaim::Holder holder = CardClaim::other_holder(board_port_key(port));
+    return holder.held ? CardClaim::installation_text(holder) : QString();
+}
+
+QString pick_board_port(const std::vector<PortInfo>& ports){
+    QStringList boards;
+    for (const PortInfo& port : ports){
+        if (is_board_port(port)){
+            //  find_ports() gives the path on Linux and macOS; a controller
+            //  keeps the port's name.
+            boards << QSerialPortInfo(port.name).portName();
+        }
+    }
+    if (boards.isEmpty()){
+        return QString();
+    }
+    const QString kept = kept_board_port();
+    if (!kept.isEmpty()){
+        for (const QString& board : boards){
+            if (board.compare(kept, Qt::CaseInsensitive) == 0 && board_port_holder(board).isEmpty()){
+                return board;
+            }
+        }
+    }
+    for (const QString& board : boards){
+        if (board_port_holder(board).isEmpty()){
+            return board;
+        }
+    }
+    //  Every board is open in another installation: the first, and opening it
+    //  says where it is.
+    return boards.front();
+}
+
+void remember_board_port(const std::string& port){
+    if (port.empty() || is_test_run()){
+        return;
+    }
+    const QString name = QSerialPortInfo(QString::fromStdString(port)).portName();
+    {
+        std::lock_guard<std::mutex> lg(g_kept_board_lock);
+        if (g_kept_board_read && g_kept_board == name){
+            return;
+        }
+        g_kept_board_read = true;
+        g_kept_board = name;
+    }
+    QSettings(QString::fromStdString(settings_store("Setup")), QSettings::IniFormat)
+        .setValue(instance_setting_key("board_port"), name);
+}
+
+bool claim_board_port(const std::string& port, std::string& why){
+    why.clear();
+    const QString name = QSerialPortInfo(QString::fromStdString(port)).portName();
+    if (CardClaim::claim(board_port_key(name), true)){
+        return true;
+    }
+    QString where = board_port_holder(name);
+    if (where.isEmpty()){
+        where = tr_ui("another AIPlaysAll window");
+    }
+    why = tr_ui(
+        "The board on %1 is in use in %2. Windows gives a COM port to one program at a time: "
+        "stop the program there, or plug in a second board and choose its port in this installation."
+    ).arg(name, where).toStdString();
+    return false;
+}
+void release_board_port(const std::string& port){
+    CardClaim::release(board_port_key(QSerialPortInfo(QString::fromStdString(port)).portName()), true);
+}
+
 QString setup_board_port(){
     if (setup_choices_off()){
         return QString();
     }
-    for (const PortInfo& port : find_ports()){
-        if (!port.chip.isEmpty() || port.vendor == 0x2E8A){
-            //  find_ports() gives the path on Linux and macOS; a controller
-            //  keeps the port's name.
-            return QSerialPortInfo(port.name).portName();
-        }
-    }
-    return QString();
+    return pick_board_port(find_ports());
 }
 std::vector<PortInfo> find_ports(){
     std::vector<PortInfo> ports;

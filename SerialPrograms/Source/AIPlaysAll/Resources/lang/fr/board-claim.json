@@ -1,0 +1,5 @@
+{
+ "@what": "AIPlaysAll : quelle installation a ouvert la carte manette (port COM) (deux installations en même temps), dans cette langue.",
+ "The board on %1 is in use in %2. Windows gives a COM port to one program at a time: stop the program there, or plug in a second board and choose its port in this installation.": "La carte sur %1 est utilisée dans %2. Windows ne donne un port COM qu'à un seul programme à la fois : arrêtez le programme là-bas, ou branchez une deuxième carte et choisissez son port dans cette installation.",
+ "%1: in use in %2": "%1 : utilisé dans %2"
+}

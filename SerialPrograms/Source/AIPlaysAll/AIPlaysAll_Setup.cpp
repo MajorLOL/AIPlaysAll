@@ -65,6 +65,7 @@
 #include <QRegularExpression>
 #include <QScreen>
 #include <QScrollArea>
+#include <QSerialPortInfo>
 #include <QSettings>
 #include <QSpinBox>
 #include <QStandardPaths>
@@ -7341,7 +7342,11 @@ private:
         m_board_ok = false;
         m_board_name.clear();
         m_ports.clear();
-        for (const PortInfo& port : m_probe.state().ports){
+        //  The board of this installation: the one it used last, or one that
+        //  no other installation has open (AIPlaysAll_Firmware.h).
+        const std::vector<PortInfo>& ports = m_probe.state().ports;
+        const QString mine = m_canvas != nullptr && m_canvas->test_mode() ? QString() : pick_board_port(ports);
+        for (const PortInfo& port : ports){
             QString text = port.name;
             if (!port.chip.isEmpty()){
                 text += " (" + port.chip + ")";
@@ -7349,10 +7354,15 @@ private:
                 text += " (" + port.description + ")";
             }
             m_ports << text;
-            if (!m_board_ok && (!port.chip.isEmpty() || port.vendor == 0x2E8A)){
-                m_board_ok = true;
-                m_board_name = text;
+            if (!is_board_port(port) || !m_board_name.isEmpty()){
+                continue;
             }
+            if (!mine.isEmpty() && QSerialPortInfo(port.name).portName() != mine){
+                continue;
+            }
+            const QString holder = mine.isEmpty() ? QString() : board_port_holder(mine);
+            m_board_ok = holder.isEmpty();
+            m_board_name = m_board_ok ? text : tr_ui("%1: in use in %2").arg(mine, holder);
         }
     }
 
@@ -7553,7 +7563,7 @@ private:
         }else if (phone){
             out << "Phone: its agent on the Pi did not answer since the start (or was not asked)";
         }
-        out << "Board: " + (m_board_ok ? m_board_name : QString("not found"));
+        out << "Board: " + (m_board_ok || !m_board_name.isEmpty() ? m_board_name : QString("not found"));
         out << "Serial ports: " + (m_ports.isEmpty() ? QString("none") : m_ports.join(", "));
         out << "Video inputs: " + (m_input.video_names().isEmpty() ? QString("none") : m_input.video_names().join(", "));
         out << "Audio inputs: " + (m_input.audio_inputs().isEmpty() ? QString("none") : m_input.audio_inputs().join(", "));
@@ -8977,7 +8987,7 @@ private:
         //  no fault, so no warning.
         const Light audio = m_input.audio_ok() ? Light::OK
             : (m_input.video_names().isEmpty() || m_input.phone() ? Light::WAIT : Light::BAD);
-        const Light board = m_board_ok ? Light::OK : Light::WAIT;
+        const Light board = m_board_ok ? Light::OK : (m_board_name.isEmpty() ? Light::WAIT : Light::BAD);
         const Light keys = m_keys_seen > 0 ? Light::OK : Light::WAIT;
         const struct{
             const char* name;
@@ -9305,7 +9315,7 @@ private:
             }
             return m_input.audio_ok() ? tr_ui("%1 dB").arg((int)std::lround(m_input.level_db())) : T("no sound");
         case Lane::BOARD:
-            return m_board_ok ? m_board_name : T("not found");
+            return m_board_ok || !m_board_name.isEmpty() ? m_board_name : T("not found");
         case Lane::LOG:{
             int warnings = 0;
             int errors = 0;

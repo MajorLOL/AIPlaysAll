@@ -8,6 +8,7 @@
 #include <QSerialPortInfo>
 #include <QMessageBox>
 #include "Controllers/SerialPort/SerialPortPollerQt.h"
+#include "AIPlaysAll/AIPlaysAll_Firmware.h"
 #endif
 #include "Common/Cpp/ScopeExit.h"
 #include "Common/Cpp/PrettyPrint.h"
@@ -52,6 +53,14 @@ SerialPABotBase2_Connection::SerialPABotBase2_Connection(
 SerialPABotBase2_Connection::~SerialPABotBase2_Connection(){
     SerialPABotBase2_Connection::cancel(nullptr);
     m_device.reset();
+#ifdef QT_CORE_LIB
+    //  AIPlaysAll: the port is closed before another installation may have it.
+    m_stream_connection.reset();
+    m_unreliable_connection.reset();
+    if (m_port_claimed){
+        AIPlaysAll::release_board_port(m_device_name);
+    }
+#endif
 }
 bool SerialPABotBase2_Connection::cancel(std::exception_ptr exception) noexcept{
     if (Connection::cancel(std::move(exception))){
@@ -149,6 +158,18 @@ bool SerialPABotBase2_Connection::open_serial_port(){
         m_logger.log(text, COLOR_RED);
         set_status_line0(text, COLOR_RED);
         return false;
+    }
+
+    //  AIPlaysAll: another installation has this board open. Windows would
+    //  refuse it with "Error = 5"; say where it is instead.
+    if (!m_port_claimed){
+        std::string why;
+        if (!AIPlaysAll::claim_board_port(m_device_name, why)){
+            m_logger.log(why, COLOR_RED);
+            set_status_line0(why, COLOR_RED);
+            return false;
+        }
+        m_port_claimed = true;
     }
 #endif
 
@@ -313,6 +334,10 @@ bool SerialPABotBase2_Connection::open_device_connection(){
     auto_select_controller_from_boot();
     refresh_controller_type();
 
+#ifdef QT_CORE_LIB
+    //  AIPlaysAll: the board that works in this installation is its board.
+    AIPlaysAll::remember_board_port(m_device_name);
+#endif
     return true;
 }
 void SerialPABotBase2_Connection::connect_thread_body(){

@@ -126,17 +126,34 @@ bool check_board_ready(const QString& console, QString& port, QString& device){
     //  Raspberry Pi Pico. Prolific chips do not work for these boards (the
     //  connection would say so in a message box).
     QStringList ports;
+    QStringList elsewhere;
     for (const PortInfo& info : find_ports()){
         if (info.description.contains("Prolific", Qt::CaseInsensitive)){
             continue;
         }
-        if (info.chip.isEmpty() && info.vendor != 0x2E8A){
+        if (!is_board_port(info)){
             continue;
         }
-        ports << QSerialPortInfo(info.name).portName();
+        const QString name = QSerialPortInfo(info.name).portName();
+        //  A board that another installation has open is that one's: it is not
+        //  asked (Windows would not let it be opened), and not taken here.
+        const QString holder = board_port_holder(name);
+        if (!holder.isEmpty()){
+            elsewhere << name + " (in use in " + holder + ")";
+            continue;
+        }
+        ports << name;
         if (ports.size() >= 3){
             break;
         }
+    }
+    if (!elsewhere.isEmpty()){
+        log_line("left out, open in another installation: " + elsewhere.join(", ") + ".");
+    }
+    if (ports.isEmpty() && !elsewhere.isEmpty()){
+        device = "every board is in use in another installation: " + elsewhere.join(", ");
+        log_line("no free board: the steps of the board follow (plug in a second board for this installation).");
+        return false;
     }
     if (ports.isEmpty()){
         device = "no board is plugged in";
