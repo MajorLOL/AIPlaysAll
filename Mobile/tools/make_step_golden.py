@@ -474,6 +474,28 @@ def stories():
             [frame(lines=group_lines(("WEEKLY CHALLENGE", 884, 300, [])))])
     add("group_question_seen_4_times_already", [call("leave_group_screen", img=0, tries=4)],
         [frame(lines=group_lines(("GROUP WITH OTHER TRAINERS", 884, 900, [])))])
+    # a finished Weekly Challenge (7 December, build 0.3.0.38): CLAIM REWARDS!, then 'Add these Trainers to become Great Friends!' with CONTINUE
+    result = ("CATCH 500 POKEMON", 700, 600, [])
+    for name, lines in (
+            ("claim", group_lines(result, ("CLAIM REWARDS!", 700, 1990, [["CLAIM", 700, 1990], ["REWARDS!", 1000, 1990]]))),
+            ("claim_reward", group_lines(("CLAIM REWARD", 750, 1995, []))),
+            ("claim_in_one_word", group_lines(("CLAIMREWARDS", 884, 1995, []))),
+            ("claim_at_row_1850", group_lines(("CLAIM REWARDS!", 700, 1850, []))),
+            ("claim_above_row_1850", group_lines(("CLAIM REWARD", 700, 1849, []))),
+            ("claim_below_the_strip", group_lines(("CLAIM REWARD", 700, 2150, []))),
+            ("claim_misread", group_lines(("CLA1M REWARDS", 700, 1990, []))),
+            ("continue", group_lines(("ADD THESE TRAINERS TO BECOME", 884, 700, []), ("INMATE032026 >", 700, 1000, []), ("CONTINUE", 884, 1987, []))),
+            ("continue_with_a_mark", group_lines(("CONTINUE.", 884, 1987, []))),
+            ("continue_and_more_on_its_line", group_lines(("CONTINUE TO SHOP", 884, 1987, []))),
+            ("continue_above_row_1850", group_lines(("CONTINUE", 884, 1700, []))),
+            ("claim_and_continue", group_lines(("CONTINUE", 884, 1900, []), ("CLAIM REWARDS", 700, 2000, []))),
+            ("weekly_challenge_with_claim", group_lines(("WEEKLY CHALLENGE", 884, 300, []), ("CLAIM REWARDS", 700, 1990, [])))):
+        add("weekly_done_%s" % name, [call("leave_group_screen", img=0)], [frame(lines=lines)])
+    for tries in (2, 3, 4):
+        add("weekly_done_claim_seen_%d_times_already" % tries, [call("leave_group_screen", img=0, tries=tries)],
+            [frame(lines=group_lines(("CLAIM REWARDS!", 700, 1990, [])))])
+        add("weekly_done_continue_seen_%d_times_already" % tries, [call("leave_group_screen", img=0, tries=tries)],
+            [frame(lines=group_lines(("CONTINUE", 884, 1987, [])))])
 
     # ---- pause_catching(): the Pokémon storage is full
     add("pause_catching", [call("pause_catching")], [mp])
@@ -687,6 +709,8 @@ def stories():
     for screen in ("menusScreen", "onbekend", "rewardScreen", "summaryScreen", "pokemonScreen"):
         add("group_question_on_%s" % screen, [step()], [other(screen, lines=group_q)])
     add("group_screen_closed", [step()], [other("menusScreen", lines=group_lines(("WEEKLY CHALLENGE", 884, 300, [])))])
+    add("weekly_done_claimed_in_a_step", [step()], [other("onbekend", lines=group_lines(("CLAIM REWARDS!", 700, 1990, [])))])
+    add("great_friends_continue_in_a_step", [step()], [other("menusScreen", lines=group_lines(("CONTINUE", 884, 1987, [])))])
     add("group_question_in_a_step_without_cancel", [step()], [other("menusScreen", lines=group_lines(("ARE YOU SURE", 884, 300, []), ("GROUP", 884, 400, [])))])
     add("group_screen_after_news", [step()], [other("menusScreen", lines=group_q, texts={2000: "DISMISS"})])
     add("group_not_asked_for_a_stop", [step()], [other("pokestopScreen", lines=group_q)], stops=[{"wait": 1.0}])

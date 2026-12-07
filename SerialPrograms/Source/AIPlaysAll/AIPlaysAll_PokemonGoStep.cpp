@@ -104,7 +104,7 @@ bool leave_group_screen(Host& host, const cv::Mat& img, int tries){
     const bool question = text.contains("GROUP WITH OTHER TRAINERS") || (text.contains("ARE YOU SURE") && text.contains("GROUP"));
     const bool screen = text.contains("FIND ME A GROUP") || text.contains("WEEKLY CHALLENGE") || text.contains("JOIN GROUP");
     if (!(question || screen)){
-        return false;
+        return weekly_result(host, lines, tries);
     }
     std::optional<Point> cancel;
     for (const Nav::Line& line : lines){
@@ -131,6 +131,47 @@ bool leave_group_screen(Host& host, const cv::Mat& img, int tries){
         host.tap(PARTY_CLOSE_BTN.x, PARTY_CLOSE_BTN.y);
     }
     return true;
+}
+
+bool weekly_result(Host& host, const Nav::Lines& lines, int tries){
+    std::optional<Nav::Line> claim;
+    std::optional<Nav::Line> go_on;
+    for (const Nav::Line& line : lines){
+        if (line.y < Start::WEEKLY_DONE_Y){
+            continue;
+        }
+        QString joined = QString(line.text).remove(' ');
+        if (!claim.has_value() && joined.contains("CLAIMREWARD")){
+            claim = line;
+        }
+        //  (Python: t.replace(" ", "").strip("!."))
+        while (!joined.isEmpty() && (joined.front() == '!' || joined.front() == '.')){
+            joined.remove(0, 1);
+        }
+        while (!joined.isEmpty() && (joined.back() == '!' || joined.back() == '.')){
+            joined.chop(1);
+        }
+        if (!go_on.has_value() && joined == "CONTINUE"){
+            go_on = line;
+        }
+    }
+    if (claim.has_value()){
+        if (tries >= WEEKLY_DONE_TRIES){
+            host.log(QString("Weekly Challenge: CLAIM REWARDS did not work %1 times (a full bag?) - going back").arg(tries));
+            host.back();
+        }else{
+            host.log(QString("Weekly Challenge finished - tapping CLAIM REWARDS at (%1, %2)").arg(claim->x).arg(claim->y));
+            host.tap(claim->x, claim->y);
+        }
+        return true;
+    }
+    if (go_on.has_value()){
+        host.log(QString("a screen with only CONTINUE at the bottom (after the Weekly Challenge: add the trainers as friends) - tapping CONTINUE "
+                         "at (%1, %2), no friend requests").arg(go_on->x).arg(go_on->y));
+        host.tap(go_on->x, go_on->y);
+        return true;
+    }
+    return false;
 }
 
 bool is_rocket_text(Host& host, const cv::Mat& img){

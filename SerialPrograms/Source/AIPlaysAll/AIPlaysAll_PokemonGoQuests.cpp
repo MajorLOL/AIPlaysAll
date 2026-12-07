@@ -146,6 +146,47 @@ void tap_fraction(Map::Host& host, double fx, double fy){
     host.tap((int)(fx * CANVAS_W), (int)(fy * CANVAS_H));
 }
 
+//  _claim_research(): the quest screen opens on RESEARCH - TODAY.  When its orange bar CLAIM REWARD is there (the reward of the research of the day,
+//  7 December: the quest button is gold for it too, and the bot only looked at the GO PASS), it is tapped.  Returns how often (-1: a Pokémon came as
+//  the reward - 'catch' in Python).  A bar that is still there after a tap is tapped at most RESEARCH_CLAIMS times; 'Your Item Bag is full!' ends it.
+int claim_research(Map::Host& host, State& state, Nav::Lines lines){
+    int n = 0;
+    while (n < RESEARCH_CLAIMS){
+        std::optional<Found> found;
+        for (const Nav::Line& line : lines){
+            if (line.text.toUpper().remove(' ').contains("CLAIMREWARD")){
+                found = Found{line.text, line.x, line.y};
+                break;
+            }
+        }
+        if (!found.has_value()){
+            break;
+        }
+        n++;
+        host.log(QString("quests: CLAIM REWARD of the research at (%1, %2)").arg(found->x).arg(found->y));
+        host.tap(found->x, found->y);
+        const cv::Mat shot = Flow::settled(host, 3.0);
+        lines = host.ocr_lines(shot, 100, 2150, 0.6);
+        if (Nav::bag_full_popup(lines)){                    //  (the reward does not fit: closed with its X, never MANAGE ITEMS or UPGRADE)
+            host.log("quests: 'Your Item Bag is full!' - the reward of the research does not fit; closing it (the bag clean-up makes room, "
+                     "or discard items yourself)");
+            tap_fraction(host, BAG_FULL_X, BAG_FULL_Y);
+            host.sleep(2.0);
+            return n - 1;
+        }
+        if (reward_encounter(host, state, lines)){
+            return -1;
+        }
+        const std::pair<QString, double> klass = host.screen_class(shot);
+        if (klass.first == "encounterScreen" && klass.second >= Catch::TH_CLASS){
+            host.log("quests: a Pokémon came as the reward of the research - the normal bot catches it");
+            state.t = host.wall() - EVERY + 60;             //  (look again a minute after it)
+            return -1;
+        }
+    }
+    return n;
+}
+
 }
 
 
@@ -191,6 +232,14 @@ QString claim_quests(Map::Host& host, State& state){
     if (reward_encounter(host, state, lines)){
         return "catch";
     }
+    const int research = claim_research(host, state, lines);
+    if (research < 0){
+        return "catch";
+    }
+    if (research > 0){
+        shot = Flow::settled(host, 1.5);
+        lines = host.ocr_lines(shot, 100, 2150, 0.6);
+    }
     const int h = shot.rows;
     if (!tap_word(host, lines, {"GO PASS"}).has_value()){
         host.log(QString("quests: no GO PASS tab (%1)").arg(Nav::reads(lines, 80)));
@@ -208,7 +257,7 @@ QString claim_quests(Map::Host& host, State& state){
     if (pages.empty()){
         pages.push_back(std::nullopt);
     }
-    bool claimed = false;
+    bool claimed = research > 0;
     for (size_t p = 0; p < pages.size() && p < (size_t)PAGES; p++){
         const std::optional<Found>& page = pages[p];
         if (page.has_value()){

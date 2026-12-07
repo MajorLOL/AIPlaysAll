@@ -330,6 +330,14 @@ SCENES = {
     "notice_other": {"pic": rect(PILL), "notice": "WELCOME BACK TRAINER"},
     "weekly": {"pic": ["white"], "weekly": "WEEKLY CHALLENGE\nENDS IN 3 DAYS AND 1 HOUR"},
     "weekly_group": {"pic": ["white"], "weekly": "Find me a group!"},
+    "weekly_claim": {"pic": ["white"], "bottom": "CLAIM REWARDS!"},          # (a finished Weekly Challenge, 7 December)
+    "weekly_claim_reward": {"pic": ["white"], "bottom": "CLAIM REWARD"},
+    "weekly_claim_in_one_word": {"pic": ["white"], "bottom": "CLAIMREWARDS!"},
+    "weekly_claim_misread": {"pic": ["white"], "bottom": "CLA1M REWARDS"},
+    "great_friends": {"pic": ["white"], "bottom": "CONTINUE"},                # ('Add these Trainers to become Great Friends!')
+    "great_friends_in_a_word": {"pic": ["white"], "bottom": "CONTINUED"},
+    "weekly_claim_over_open_group": {"pic": ["white"], "weekly": "WEEKLY CHALLENGE", "bottom": "CLAIM REWARDS!"},
+    "weekly_claim_and_continue": {"pic": ["white"], "bottom": "CONTINUE CLAIM REWARDS"},
     "notice_pale": {"pic": rect([0.86, 0.91, 0.25, 0.75, PALE]), "notice": NOTICE_TEXT},
     "notice_none": {"pic": ["white"], "notice": NOTICE_TEXT},
     "notice_dark": {"pic": rect([0.90, 0.95, 0.32, 0.68, DARK]), "notice": NOTICE_TEXT},
@@ -372,8 +380,8 @@ def tess(text):
 
 def tesseract(world, rec):
     """The `subprocess` of gamebot.py for gamebot.ocr_text(): the tesseract program, shown a strip of the screen (as the PNG that
-    it is given), answers with what the scene says it reads there (`news`: rows 2000 - 2208, `notice`: rows 1100 - 1800); the
-    strip that was given and the raw text are what the story records."""
+    it is given), answers with what the scene says it reads there (`news`: rows 2000 - 2208, `notice`: rows 1100 - 1800, `weekly`: rows 1150 - 1750,
+    `bottom`: rows 1850 - 2150); the strip that was given and the raw text are what the story records."""
     def run(cmd, env=None, input=None, capture_output=None, timeout=None):
         assert cmd == ["tesseract", "stdin", "stdout", "--psm", "6"], cmd
         assert capture_output is True and timeout == 30, (capture_output, timeout)
@@ -384,7 +392,7 @@ def tesseract(world, rec):
         if scene.get("fail") == "ocr":
             rec.add("ocr", grey.shape[0], grey.shape[1], mean(grey), None)
             raise RuntimeError("the text reader did not answer")
-        kind = {208: "news", 700: "notice", 600: "weekly"}.get(grey.shape[0], "?")
+        kind = {208: "news", 700: "notice", 600: "weekly", 300: "bottom"}.get(grey.shape[0], "?")
         raw = scene.get("raw_" + kind)
         if raw is None:
             raw = tess(scene.get(kind, ""))
@@ -530,7 +538,8 @@ def stories():
     for scene in ("loading", "news", "news_in_a_word", "news_misread", "notice", "notice_trespass", "notice_driving", "notice_dangerous",
                   "notice_other", "notice_pale", "notice_none", "notice_dark", "map", "map_news", "map_notice", "news_notice", "ocr_fail",
                   "notice_surroundings", "notice_wrapped_driving", "notice_wrapped_dangerous", "notice_wrapped_other", "notice_two_buttons",
-                  "news_mixed_case", "news_wrapped", "weekly", "weekly_group"):
+                  "news_mixed_case", "news_wrapped", "weekly", "weekly_group", "weekly_claim", "weekly_claim_reward", "weekly_claim_in_one_word",
+                  "weekly_claim_misread", "great_friends", "great_friends_in_a_word", "weekly_claim_over_open_group", "weekly_claim_and_continue"):
         add("look_" + scene, {"call": "startup", "frames": [scene]})
     add("look_screenshot_fails", {"call": "startup", "frames": ["shot_fail"]})
     add("look_without_waiting", {"call": "startup", "frames": ["notice"], "shot_seconds": 0.0, "ocr_seconds": 0.0})
@@ -543,6 +552,8 @@ def stories():
                                  "launch": {"ends": 9.0, "code": 0}})
     add("start_notice_then_map", {"call": "restart", "frames": ["loading", "notice", "map", "map"], "stop_seconds": 1.4})
     add("start_weekly_then_map", {"call": "restart", "frames": ["loading", "weekly", "map", "map"], "stop_seconds": 1.4})
+    add("start_weekly_finished_then_friends_then_map", {"call": "restart", "frames": ["loading", "weekly_claim", "weekly_claim", "great_friends", "map", "map"],
+                                                         "stop_seconds": 1.3})
     add("start_every_card", {"call": "restart", "frames": ["loading", "news", "news", "notice_pale", "notice_none", "loading", "map", "map"],
                               "stop_seconds": 2.7, "shot_seconds": 1.3})
     add("start_map_once_only", {"call": "restart", "frames": ["map", "loading", "map", "map"], "launch": {"ends": 1.0, "code": 0}})
