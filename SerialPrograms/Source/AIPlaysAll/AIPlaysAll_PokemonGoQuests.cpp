@@ -146,9 +146,40 @@ void tap_fraction(Map::Host& host, double fx, double fy){
     host.tap((int)(fx * CANVAS_W), (int)(fy * CANVAS_H));
 }
 
+//  _storage_full_reward(): 'Your Pokémon storage is full.' after a claim - the Pokémon of the reward does not fit (7 December, Dennis: the bot kept
+//  trying to claim the GO Pass rewards with a full storage).  Closed with its X, never MANAGE POKÉMON or GO TO UPGRADES: nothing is sent away.
+bool storage_full_reward(Map::Host& host, const Nav::Lines& lines){
+    if (!Nav::storage_full_popup(lines)){
+        return false;
+    }
+    host.log(QString("quests: 'Your Pokémon storage is full.' - the reward does not fit; closing it, the quests wait %1 hours "
+                     "(make room in the Pokémon storage yourself)").arg((int)(FULL / 3600)));
+    tap_fraction(host, BAG_FULL_X, BAG_FULL_Y);
+    host.sleep(2.0);
+    return true;
+}
+
+void close_quests(Map::Host& host){
+    for (int k = 0; k < CLOSES; k++){                       //  close: the round X at the bottom
+        if (host.on_map(host.screenshot())){
+            break;
+        }
+        tap_fraction(host, CLOSE_X, CLOSE_Y);
+        host.sleep(2.0);
+    }
+}
+
+//  _quests_full(): the Pokémon storage is full (the popup is closed already): the quest screen is closed, the next look waits FULL.
+QString quests_full(Map::Host& host, State& state){
+    close_quests(host);
+    state.t = host.wall() + FULL - EVERY;
+    return "full";
+}
+
 //  _claim_research(): the quest screen opens on RESEARCH - TODAY.  When its orange bar CLAIM REWARD is there (the reward of the research of the day,
 //  7 December: the quest button is gold for it too, and the bot only looked at the GO PASS), it is tapped.  Returns how often (-1: a Pokémon came as
-//  the reward - 'catch' in Python).  A bar that is still there after a tap is tapped at most RESEARCH_CLAIMS times; 'Your Item Bag is full!' ends it.
+//  the reward - 'catch' in Python; -2: 'Your Pokémon storage is full.' - 'full').  A bar that is still there after a tap is tapped at most RESEARCH_CLAIMS
+//  times; 'Your Item Bag is full!' ends it.
 int claim_research(Map::Host& host, State& state, Nav::Lines lines){
     int n = 0;
     while (n < RESEARCH_CLAIMS){
@@ -173,6 +204,9 @@ int claim_research(Map::Host& host, State& state, Nav::Lines lines){
             tap_fraction(host, BAG_FULL_X, BAG_FULL_Y);
             host.sleep(2.0);
             return n - 1;
+        }
+        if (storage_full_reward(host, lines)){
+            return -2;
         }
         if (reward_encounter(host, state, lines)){
             return -1;
@@ -233,8 +267,11 @@ QString claim_quests(Map::Host& host, State& state){
         return "catch";
     }
     const int research = claim_research(host, state, lines);
-    if (research < 0){
+    if (research == -1){
         return "catch";
+    }
+    if (research == -2){
+        return quests_full(host, state);
     }
     if (research > 0){
         shot = Flow::settled(host, 1.5);
@@ -300,7 +337,11 @@ QString claim_quests(Map::Host& host, State& state){
         host.log("quests: CLAIM ALL");
         host.sleep(4.0);
         shot = host.screenshot();
-        if (reward_encounter(host, state, host.ocr_lines(shot, 300, 2150, 0.6))){
+        lines = host.ocr_lines(shot, 300, 2150, 0.6);
+        if (storage_full_reward(host, lines)){
+            return quests_full(host, state);
+        }
+        if (reward_encounter(host, state, lines)){
             return "catch";
         }
         const std::pair<QString, double> klass = host.screen_class(shot);
@@ -311,13 +352,7 @@ QString claim_quests(Map::Host& host, State& state){
         }
         break;
     }
-    for (int k = 0; k < CLOSES; k++){                       //  close: the round X at the bottom
-        if (host.on_map(host.screenshot())){
-            break;
-        }
-        tap_fraction(host, CLOSE_X, CLOSE_Y);
-        host.sleep(2.0);
-    }
+    close_quests(host);
     host.log(QString("quests: ") + (claimed ? "rewards claimed" : "nothing to claim in the GO Pass - looking again in an hour"));
     if (!claimed){                                          //  (the button stays gold for something else: research)
         state.t = host.wall() + NOTHING - EVERY;

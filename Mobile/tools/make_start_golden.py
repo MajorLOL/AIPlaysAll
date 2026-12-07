@@ -353,6 +353,10 @@ SCENES = {
     "map_notice": {"pic": rect(MAP, PILL), "notice": NOTICE_TEXT},
     "news_notice": {"pic": rect(PILL), "news": NEWS_TEXT, "notice": NOTICE_TEXT},
     "ocr_fail": {"pic": ["white"], "fail": "ocr"},
+    "hatch": {"pic": ["white"], "hatch": "Oh?"},                            # (an egg hatches as the game starts, 7 December)
+    "hatch_read_with_dots": {"pic": ["white"], "raw_hatch": "  oh ?.\n\x0c"},
+    "hatch_and_more": {"pic": ["white"], "hatch": "Oh? Your egg"},          # (more than 'Oh?': not the hatching)
+    "hatch_misread": {"pic": ["white"], "hatch": "0h?"},
     "shot_fail": {"fail": "shot", "message": "the phone did not answer"},
     "shot_stop": {"fail": "interrupt"},
 }
@@ -381,7 +385,7 @@ def tess(text):
 def tesseract(world, rec):
     """The `subprocess` of gamebot.py for gamebot.ocr_text(): the tesseract program, shown a strip of the screen (as the PNG that
     it is given), answers with what the scene says it reads there (`news`: rows 2000 - 2208, `notice`: rows 1100 - 1800, `weekly`: rows 1150 - 1750,
-    `bottom`: rows 1850 - 2150); the strip that was given and the raw text are what the story records."""
+    `bottom`: rows 1850 - 2150, `hatch`: rows 120 - 520); the strip that was given and the raw text are what the story records."""
     def run(cmd, env=None, input=None, capture_output=None, timeout=None):
         assert cmd == ["tesseract", "stdin", "stdout", "--psm", "6"], cmd
         assert capture_output is True and timeout == 30, (capture_output, timeout)
@@ -392,7 +396,7 @@ def tesseract(world, rec):
         if scene.get("fail") == "ocr":
             rec.add("ocr", grey.shape[0], grey.shape[1], mean(grey), None)
             raise RuntimeError("the text reader did not answer")
-        kind = {208: "news", 700: "notice", 600: "weekly", 300: "bottom"}.get(grey.shape[0], "?")
+        kind = {208: "news", 700: "notice", 600: "weekly", 300: "bottom", 400: "hatch"}.get(grey.shape[0], "?")
         raw = scene.get("raw_" + kind)
         if raw is None:
             raw = tess(scene.get(kind, ""))
@@ -539,7 +543,8 @@ def stories():
                   "notice_other", "notice_pale", "notice_none", "notice_dark", "map", "map_news", "map_notice", "news_notice", "ocr_fail",
                   "notice_surroundings", "notice_wrapped_driving", "notice_wrapped_dangerous", "notice_wrapped_other", "notice_two_buttons",
                   "news_mixed_case", "news_wrapped", "weekly", "weekly_group", "weekly_claim", "weekly_claim_reward", "weekly_claim_in_one_word",
-                  "weekly_claim_misread", "great_friends", "great_friends_in_a_word", "weekly_claim_over_open_group", "weekly_claim_and_continue"):
+                  "weekly_claim_misread", "great_friends", "great_friends_in_a_word", "weekly_claim_over_open_group", "weekly_claim_and_continue",
+                  "hatch", "hatch_read_with_dots", "hatch_and_more", "hatch_misread"):
         add("look_" + scene, {"call": "startup", "frames": [scene]})
     add("look_screenshot_fails", {"call": "startup", "frames": ["shot_fail"]})
     add("look_without_waiting", {"call": "startup", "frames": ["notice"], "shot_seconds": 0.0, "ocr_seconds": 0.0})
@@ -557,6 +562,7 @@ def stories():
     add("start_every_card", {"call": "restart", "frames": ["loading", "news", "news", "notice_pale", "notice_none", "loading", "map", "map"],
                               "stop_seconds": 2.7, "shot_seconds": 1.3})
     add("start_map_once_only", {"call": "restart", "frames": ["map", "loading", "map", "map"], "launch": {"ends": 1.0, "code": 0}})
+    add("start_egg_hatches_then_map", {"call": "restart", "frames": ["loading", "hatch", "hatch", "loading", "map", "map"], "stop_seconds": 1.1, "shot_seconds": 0.6})
     add("start_map_then_news", {"call": "restart", "frames": ["map", "news", "map", "map"]})
     add("start_map_then_notice", {"call": "restart", "frames": ["map", "notice", "map", "map"]})
     add("start_launch_fails", {"call": "restart", "frames": ["loading", "map", "map"], "shot_seconds": 0.43,
@@ -617,7 +623,7 @@ def stories():
     return out
 
 
-CONSTANTS = ("DISMISS_BTN", "NOTICE_OK_BTN", "BATTLE_COUNT")
+CONSTANTS = ("DISMISS_BTN", "NOTICE_OK_BTN", "BATTLE_COUNT", "HATCH_STRIP", "HATCH_TAP")
 STRINGS = ("MAIN_PACKAGE", "BATTLE_LEAGUE")
 
 

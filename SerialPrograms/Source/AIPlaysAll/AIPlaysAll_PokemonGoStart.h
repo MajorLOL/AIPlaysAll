@@ -48,6 +48,10 @@ extern const Point WEEKLY_CLOSE_BTN;        //  X at the bottom of the Weekly Ch
 extern const char* const MAIN_PACKAGE;      //  the Pokémon GO of the Play Store (the first app)
 extern const char* const BATTLE_LEAGUE;     //  the league of the battles when none is chosen
 extern const int BATTLE_COUNT;              //  the battles of a run when no number is chosen
+extern const int HATCH_Y0;                  //  gamebot.HATCH_STRIP: the rows where 'Oh?' stands above an egg that hatches ...
+extern const int HATCH_Y1;
+extern const double HATCH_TAP_X;            //  gamebot.HATCH_TAP: ... and where the screen is tapped then (the middle; BACK does nothing there)
+extern const double HATCH_TAP_Y;
 
 
 //  ---- what is looked at
@@ -76,6 +80,9 @@ bool weekly_challenge(Loop::Host& host, const cv::Mat& img);
 //  gamebot.weekly_done(): a finished Weekly Challenge while the game starts (CLAIM REWARDS!, 7 December) or the screen after it ('Add these
 //  Trainers to become Great Friends!', CONTINUE): "claim", "continue" or "" - only the text of the strip at the bottom (rows WEEKLY_DONE_Y to 2150).
 QString weekly_done(Loop::Host& host, const cv::Mat& img);
+//  gamebot.hatching_at_start(): 'Oh?' and nothing else in the rows HATCH_Y0 to HATCH_Y1 - an egg hatches.  Pokémon GO hatches the eggs that are
+//  due as soon as it starts (7 December 2026: the start-up waited 100 s on this screen and the egg was never opened).
+bool hatching_at_start(Loop::Host& host, const cv::Mat& img);
 inline constexpr int WEEKLY_DONE_Y = 1850;      //  the button of a finished Weekly Challenge (and of the screen after it) is below this row
 
 

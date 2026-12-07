@@ -27,6 +27,10 @@ const Point WEEKLY_CLOSE_BTN = {884, 1990};
 const char* const MAIN_PACKAGE = "com.nianticlabs.pokemongo";
 const char* const BATTLE_LEAGUE = "Great League";
 const int BATTLE_COUNT = 5;
+const int HATCH_Y0 = 120;
+const int HATCH_Y1 = 520;
+const double HATCH_TAP_X = 0.5;
+const double HATCH_TAP_Y = 0.5;
 
 namespace{
 
@@ -136,6 +140,17 @@ bool weekly_challenge(Loop::Host& host, const cv::Mat& img){
 }
 
 
+bool hatching_at_start(Loop::Host& host, const cv::Mat& img){
+    QString letters;
+    for (const QChar c : ocr_text(host, img, HATCH_Y0, HATCH_Y1)){
+        if (c.isLetter()){
+            letters += c;
+        }
+    }
+    return letters == "OH";
+}
+
+
 QString weekly_done(Loop::Host& host, const cv::Mat& img){
     const QString t = ocr_text(host, img, WEEKLY_DONE_Y, 2150).remove(QRegularExpression("\\s"));
     if (t.contains("CLAIMREWARD")){
@@ -184,6 +199,11 @@ Look startup_screen(Flow::Host& host, const cv::Mat& img){
     if (done == "continue"){
         host.log("CONTINUE at start-up (after the Weekly Challenge: add the trainers as friends) - tapping it, no friend requests");
         host.tap(WEEKLY_CLOSE_BTN.x, WEEKLY_CLOSE_BTN.y);
+        return Look::Handled;
+    }
+    if (hatching_at_start(host, img)){
+        host.log("an egg hatches at start-up ('Oh?') - tapping the middle of the screen");
+        host.tap((int)(HATCH_TAP_X * Loop::REF_W), (int)(HATCH_TAP_Y * Loop::REF_H));
         return Look::Handled;
     }
     return Look::Nothing;
@@ -308,6 +328,8 @@ std::vector<std::pair<QString, std::vector<double>>> start_constants(){
         {"DISMISS_BTN", {(double)DISMISS_BTN.x, (double)DISMISS_BTN.y}},
         {"NOTICE_OK_BTN", {(double)NOTICE_OK_BTN.x, (double)NOTICE_OK_BTN.y}},
         {"BATTLE_COUNT", {(double)BATTLE_COUNT}},
+        {"HATCH_STRIP", {(double)HATCH_Y0, (double)HATCH_Y1}},
+        {"HATCH_TAP", {HATCH_TAP_X, HATCH_TAP_Y}},
     };
 }
 

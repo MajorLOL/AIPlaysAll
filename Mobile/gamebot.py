@@ -4256,6 +4256,7 @@ QUEST_R = 0.026                # its radius (fraction of the width)
 QUEST_CLOSE = (0.50, 0.925)    # the round X at the bottom of the quest screens
 QUEST_EVERY = 15 * 60          # s: looked at at most this often (a gold button that stays: not every step)
 QUEST_NOTHING = 60 * 60       # s: after a look that found nothing to claim, the next one waits this long
+QUEST_FULL = 2 * 60 * 60      # s: after 'Your Pokémon storage is full.' (a reward that is a Pokémon does not fit) the next look waits this long
 quest_state = {"t": 0.0}
 
 
@@ -4300,11 +4301,23 @@ def _reward_encounter(lines):
 RESEARCH_CLAIMS = 3            # CLAIM REWARD of the research (TODAY) is tapped at most this often in one visit
 
 
+def _storage_full_reward(lines):
+    """'Your Pokémon storage is full.' after a claim: the Pokémon of the reward does not fit (7 December, Dennis: the bot kept trying to
+    claim the GO Pass rewards with a full storage).  Closed with its X, never MANAGE POKÉMON or GO TO UPGRADES: nothing is sent away."""
+    if not BN.storage_full_popup(lines):
+        return False
+    log(f"quests: 'Your Pokémon storage is full.' - the reward does not fit; closing it, the quests wait {QUEST_FULL // 3600} hours "
+        "(make room in the Pokémon storage yourself)")
+    S.tap(*_frac_xy(BAG_FULL_CLOSE))
+    time.sleep(2.0)
+    return True
+
+
 def _claim_research(lines):
     """The quest screen opens on RESEARCH - TODAY.  When its orange bar CLAIM REWARD is there (the reward of the research of the day,
     7 December: the quest button is gold for it too, and the bot only looked at the GO PASS), it is tapped.  Returns how often, or
     'catch' when a Pokémon came as the reward (the normal bot catches it).  (A bar that is still there after a tap: the reward did not
-    fit - tapped at most RESEARCH_CLAIMS times; 'Your Item Bag is full!' ends it.)"""
+    fit - tapped at most RESEARCH_CLAIMS times; 'Your Item Bag is full!' ends it; 'Your Pokémon storage is full.' ends it with 'full'.)"""
     n = 0
     while n < RESEARCH_CLAIMS:
         found = next(((t, x, y) for t, x, y, _ws in lines if "CLAIMREWARD" in t.upper().replace(" ", "")), None)
@@ -4321,6 +4334,8 @@ def _claim_research(lines):
             S.tap(*_frac_xy(BAG_FULL_CLOSE))
             time.sleep(2.0)
             return n - 1
+        if _storage_full_reward(lines):
+            return "full"
         if _reward_encounter(lines):
             return "catch"
         name, score = screen_class(shot)
@@ -4331,10 +4346,25 @@ def _claim_research(lines):
     return n
 
 
+def _close_quests():
+    for _ in range(3):                                   # close: the round X at the bottom
+        if S.on_map(S.screenshot()):
+            break
+        S.tap(*_frac_xy(QUEST_CLOSE))
+        time.sleep(2.0)
+
+
+def _quests_full():
+    """The Pokémon storage is full (the popup is closed already): the quest screen is closed, the next look waits QUEST_FULL."""
+    _close_quests()
+    quest_state["t"] = time.time() + QUEST_FULL - QUEST_EVERY
+    return "full"
+
+
 def claim_quests():
     """The quest button is gold: claim what the GO Pass has (VIEW REWARDS -> CLAIM ALL), close with the X.
-    Returns 'claimed', 'nothing', 'catch' (a Pokémon came as a reward: the normal bot catches it) or
-    'failed'."""
+    Returns 'claimed', 'nothing', 'catch' (a Pokémon came as a reward: the normal bot catches it), 'full' (the Pokémon
+    storage is full: the reward does not fit, looked at again after QUEST_FULL) or 'failed'."""
     quest_state["t"] = time.time()
     log("quests: the quest button is gold - looking at the GO Pass")
     S.tap(*_frac_xy(QUEST_BTN))
@@ -4349,6 +4379,8 @@ def claim_quests():
     research = _claim_research(lines)
     if research == "catch":
         return "catch"
+    if research == "full":
+        return _quests_full()
     if research:
         shot = _settled(1.5)
         lines = ocr_lines(shot, 100, 2150, 0.6)
@@ -4389,7 +4421,10 @@ def claim_quests():
         log("quests: CLAIM ALL")
         time.sleep(4.0)
         shot = S.screenshot()
-        if _reward_encounter(ocr_lines(shot, 300, 2150, 0.6)):
+        lines = ocr_lines(shot, 300, 2150, 0.6)
+        if _storage_full_reward(lines):
+            return _quests_full()
+        if _reward_encounter(lines):
             return "catch"
         name, score = screen_class(shot)
         if name == "encounterScreen" and score >= TH_CLASS:
@@ -4397,11 +4432,7 @@ def claim_quests():
             quest_state["t"] = time.time() - QUEST_EVERY + 60     # (look again a minute after it)
             return "catch"
         break
-    for _ in range(3):                                   # close: the round X at the bottom
-        if S.on_map(S.screenshot()):
-            break
-        S.tap(*_frac_xy(QUEST_CLOSE))
-        time.sleep(2.0)
+    _close_quests()
     log("quests: " + ("rewards claimed" if claimed else "nothing to claim in the GO Pass - looking again in an hour"))
     if not claimed:                                      # (the button stays gold for something else: research)
         quest_state["t"] = time.time() + QUEST_NOTHING - QUEST_EVERY
@@ -7498,7 +7529,21 @@ def startup_screen(img):
         log("CONTINUE at start-up (after the Weekly Challenge: add the trainers as friends) - tapping it, no friend requests")
         S.tap(*PARTY_CLOSE_BTN)
         return "handled"
+    if hatching_at_start(img):
+        log("an egg hatches at start-up ('Oh?') - tapping the middle of the screen")
+        S.tap(*_frac_xy(HATCH_TAP))
+        return "handled"
     return None
+
+
+HATCH_STRIP = (120, 520)       # 'Oh?' above the egg that hatches (7 December 2026, Fold3: at about row 280)
+HATCH_TAP = (0.5, 0.5)         # the hatching goes on with a tap in the middle of the screen, not with BACK
+
+
+def hatching_at_start(img):
+    """'Oh?' at the top of the screen and nothing else there: an egg hatches.  Pokémon GO hatches the eggs that are due as soon as
+    it is started (7 December: the start-up waited 100 s on this screen, the egg was never opened)."""
+    return "".join(c for c in ocr_text(img, *HATCH_STRIP) if c.isalpha()) == "OH"
 
 
 S.startup_hook = startup_screen

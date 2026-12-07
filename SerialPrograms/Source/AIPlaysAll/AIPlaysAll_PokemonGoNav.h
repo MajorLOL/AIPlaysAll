@@ -69,6 +69,9 @@ inline constexpr int HATCH_PAGE_WORDS = 3;
 bool hatching(const Lines& lines);
 //  bag_full_popup(): 'Your Item Bag is full!' (MANAGE ITEMS, UPGRADE ITEM BAG): the words ITEM, BAG and FULL are all on the screen.
 bool bag_full_popup(const Lines& lines);
+//  storage_full_popup(): 'Your Pokémon storage is full.' (MANAGE POKÉMON, GO TO UPGRADES; 7 December, after CLAIM ALL of a GO Pass): the words STORAGE
+//  and FULL are both on the screen.
+bool storage_full_popup(const Lines& lines);
 bool hatched_page(const Lines& lines);
 QString reads_private(const Lines& lines, int count = 150);
 

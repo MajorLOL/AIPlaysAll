@@ -53,6 +53,7 @@ inline constexpr int CANVAS_W = 1768;                   //  S.REF_W and S.REF_H:
 inline constexpr int CANVAS_H = 2208;
 inline constexpr double EVERY = 15 * 60;                //  s: looked at at most this often (a gold button that stays: not at every step)
 inline constexpr double NOTHING = 60 * 60;              //  s: after a look that found nothing to claim, the next one waits this long
+inline constexpr double FULL = 2 * 60 * 60;             //  s: after 'Your Pokémon storage is full.' (a reward that is a Pokémon does not fit) the next look waits this long
 inline constexpr double GOLD_SHARE = 0.45;              //  how much of the square has to be gold
 inline constexpr int PAGES = 3;                         //  the first pages of the GO PASS that are looked at
 inline constexpr int PAGE_LOOKS = 6;                    //  a page is scrolled this many times to find VIEW REWARDS
