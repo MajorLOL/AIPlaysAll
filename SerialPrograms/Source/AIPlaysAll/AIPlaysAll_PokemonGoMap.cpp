@@ -12,6 +12,7 @@
 #include <exception>
 #include <opencv2/imgproc.hpp>
 #include "AIPlaysAll_PokemonGoMap.h"
+#include "AIPlaysAll_PokemonGoSight.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -53,6 +54,8 @@ const double SPIN_FIRST_LOOK = 0.8;                 //  s after the swipe until 
 const double SPIN_POLL_UNTIL = 4.5;                 //  ... then looking again straight away until this many s after the swipe
 const double STOP_CLOSE_DELAY = 0.4;                //  s between 'ring is purple' and closing the stop
 const double AFTER_STOP_TAP = 2.0;                  //  s between tapping a stop on the map and the next look
+const int VOTE_PICTURES = 2;                        //  the vote over pictures: this many new screenshots after the first (only in C++)
+const double VOTE_PAUSE = 0.3;                      //  s between two pictures of the vote
 
 //  spin_stop.py
 const int PLAYER_X = 884;                           //  the place of the player on the map
@@ -428,7 +431,9 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
     };
 
     typedef std::pair<std::vector<Detection>, std::vector<Detection>> Scan;
+    std::vector<Detection> weak;                        //  Pokémon that are not sure enough, but would be tapped otherwise (for the vote)
     auto scan = [&](bool tiles){
+        weak.clear();
         Scan out;
         for (const Detection& o : eyes.map_objects(img, tiles)){
             const bool dropped = o.label == "pokemon" ? on_trainer(o) : (std::abs(o.cx - px) < 130 && -280 < o.cy - py && o.cy - py < 160);
@@ -451,13 +456,23 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
             return false;
         };
         for (const Detection& o : out.first){
-            if (o.label == "pokemon" && o.score >= Brain::TH_POKEMON
+            if (o.label == "pokemon" && o.score >= eyes.th.pokemon
                 && o.cy < 1820 && o.cx < 1400                   //  not the buttons on the right / at the bottom
                 && !on_stop(o) && !cooled(host, state, o.cx, o.cy)
                 && !(buddy_walks && beside_trainer(o.cx, o.cy) && host.wall() < state.near_until)){
                 out.second.push_back(o);
             }
         }
+        //  the weak ones: every look's Pokémon from th.vote on (the whole screen and the enlarged middle), with the same filters
+        for (const Brain::RawHit& h : eyes.raw){
+            const Detection& o = h.found;
+            if (o.label == "pokemon" && o.score >= eyes.th.vote && o.score < eyes.th.pokemon && !on_trainer(o)
+                && o.cy < 1820 && o.cx < 1400 && !on_stop(o) && !cooled(host, state, o.cx, o.cy)
+                && !(buddy_walks && beside_trainer(o.cx, o.cy) && host.wall() < state.near_until)){
+                weak.push_back(o);
+            }
+        }
+        std::stable_sort(weak.begin(), weak.end(), [](const Detection& a, const Detection& b){ return a.score > b.score; });
         return out;
     };
 
@@ -470,6 +485,51 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
         //  overlap, and a weak hit (something that might be a Pokémon) is always worth the thorough look.
         if (eyes.hint || state.rotation.steps % 2 == 0){
             seen = scan(true);
+        }
+    }
+    Sight::Diary* diary = host.sight();
+    if (diary != nullptr){
+        diary->look(host.wall(), img, eyes.raw, seen.second.empty() && looking && (eyes.hint || state.rotation.steps % 2 == 0));
+    }
+    //  the vote over pictures (only in C++): nothing sure enough, but a weak hit; is it there in every picture?
+    std::optional<Brain::Seen> voted;
+    if (seen.second.empty() && looking && !weak.empty() && host.setting("sight_vote", false)){
+        const Detection cand = weak.front();
+        if (undo_rotation(host, state, fired)){         //  the camera was turning already: back first, then look
+            fired.reset();
+        }
+        int yes = 0;
+        std::optional<Brain::Seen> last;
+        for (int i = 0; i < VOTE_PICTURES; i++){
+            if (i > 0){
+                host.sleep(VOTE_PAUSE);
+            }
+            const std::optional<Brain::Seen> one = eyes.vote_look(host.quick_screenshot(), last.has_value() ? last->x : cand.cx,
+                                                                  last.has_value() ? last->y : cand.cy, eyes.th.vote);
+            if (!one.has_value()){
+                break;
+            }
+            yes++;
+            last = one;
+        }
+        if (yes == VOTE_PICTURES){
+            host.log(QString("weak Pokémon on map (%1, %2) [%3] seen in all %4 pictures - tapping it")
+                .arg(cand.cx).arg(cand.cy).arg(fixed(cand.score, 2)).arg(VOTE_PICTURES + 1));
+            voted = last;
+            Detection now = cand;
+            now.cx = last->x;
+            now.cy = last->y;
+            seen.second.push_back(now);
+            if (diary != nullptr){
+                diary->event("vote_yes", cand.cx, cand.cy, cand.score);
+            }
+        }else{
+            host.log(QString("weak Pokémon on map (%1, %2) [%3] seen in %4 of %5 pictures - left alone")
+                .arg(cand.cx).arg(cand.cy).arg(fixed(cand.score, 2)).arg(yes + 1).arg(VOTE_PICTURES + 1));
+            state.cooldown.push_back(Cool{cand.cx, cand.cy, host.wall() + GONE_COOLDOWN});
+            if (diary != nullptr){
+                diary->event("vote_no", cand.cx, cand.cy, cand.score);
+            }
         }
     }
     const std::vector<Detection>& objs = seen.first;
@@ -539,10 +599,13 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
         const int x = pokemon[0].cx;
         const int y = pokemon[0].cy;
         const double t_2 = host.wall();
-        const cv::Mat img2 = host.quick_screenshot();
+        const cv::Mat img2 = voted.has_value() ? cv::Mat() : host.quick_screenshot();     //  (a weak hit that won the vote was looked at enough)
         state.perf.shot += host.wall() - t_2;
-        const std::optional<Brain::Seen> found = eyes.second_look(img2, x, y);
+        const std::optional<Brain::Seen> found = voted.has_value() ? voted : eyes.second_look(img2, x, y);
         if (!found.has_value()){
+            if (diary != nullptr){
+                diary->event("gone", x, y, sc);
+            }
             const double best = eyes.second_best;
             host.log(QString("Pokémon on map (%1, %2) [%3] gone at second look (%4) - looking again")
                 .arg(x).arg(y).arg(fixed(sc, 2), best != 0.0 ? "best score there now " + fixed(best, 2) : QString("nothing there now")));
@@ -567,9 +630,12 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
             ty = fy - (int)(TAP_UP * bh);               //  a hovering Pokémon floats above its ground
         }
         host.log(QString("Pokémon on map (%1, %2) [%3]%4 - tapping").arg(fx).arg(fy).arg(fixed(sc, 2), QString(next_to ? " next to the trainer" : "")));
-        cv::Mat dbg = img2.clone();
+        cv::Mat dbg = (voted.has_value() ? img : img2).clone();
         cv::circle(dbg, cv::Point(tx, ty), 60, cv::Scalar(0, 0, 255), 8);
         host.save_picture("g_pokemon_kaart.png", dbg);
+        if (diary != nullptr){
+            diary->event("tap", fx, fy, sc);
+        }
         host.tap(tx, ty);
         state.cooldown.push_back(Cool{fx, fy, host.wall() + 60});       //  not the same spot again right away
         state.last_tap.kind = QString("pokemon");

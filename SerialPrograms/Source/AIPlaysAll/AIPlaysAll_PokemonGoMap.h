@@ -23,6 +23,11 @@
  *  detections in, and the same taps, swipes, log lines, sleeps and calls out, in the same order and at the same moments of a fake
  *  clock, with the same things remembered afterwards.
  *
+ *  Two things are only in the C++ bot (not in gamebot.py, so off in the checks): the sight diary (Host::sight(), AIPlaysAll_PokemonGoSight.h)
+ *  that writes down what the looks saw and how each tap ended, and the vote over pictures (the switch "sight_vote"): when no Pokémon is
+ *  sure enough but a weak hit (from Eyes::th.vote on) is, two more screenshots are looked at, and a weak hit that is seen in all three
+ *  pictures is tapped (weather and the pulse around the trainer flash by; a Pokémon stays).
+ *
  */
 
 #ifndef PokemonAutomation_AIPlaysAll_PokemonGoMap_H
@@ -40,6 +45,7 @@
 namespace PokemonAutomation{
 namespace AIPlaysAll{
 namespace PokemonGo{
+namespace Sight{ class Diary; }
 namespace Map{
 
 using Loop::Point;
@@ -187,6 +193,8 @@ public:
     virtual int clean_bag() = 0;                    //  throw away what is too much; how many kinds were thrown away (throws std::runtime_error)
     virtual void bag_to_map() = 0;                  //  back to the map after a clean-up that failed
     virtual void resume_spin_later() = 0;           //  spinning stops is switched on again after BAG_FULL_WAIT
+    //  The sight diary (AIPlaysAll_PokemonGoSight.h); none: nothing is written down (the checks).
+    virtual Sight::Diary* sight(){ return nullptr; }
 };
 
 

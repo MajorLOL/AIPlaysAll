@@ -56,6 +56,7 @@
 #include "AIPlaysAll_PokemonGoLoop.h"
 #include "AIPlaysAll_PokemonGoText.h"
 #include "AIPlaysAll_PokemonGoModels.h"
+#include "AIPlaysAll_PokemonGoSight.h"
 #include "AIPlaysAll_PokemonGoNav.h"
 #include "AIPlaysAll_PokemonGoPhone.h"
 #include "AIPlaysAll_PokemonGoMap.h"
@@ -2574,6 +2575,40 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                     check(PokemonGo::Bot::playable(PokemonGo::Bot::Switches{{"heat_pause", false}}, true).at("heat_pause") == false,
                           "and it stays off when the person switched it off");
                     check(host.reads_heat(), "the fake agent tells the temperatures");
+                    //  The sight diary (only the numbers here: no folder) and the bars of the map looks from sight-thresholds.json.
+                    check(bot.setting("sight_vote", false), "the vote over pictures for weak hits on the map is on");
+                    {
+                        QStringList lines;
+                        PokemonGo::Sight::Diary diary(QString(), [&](const QString& line){ lines.append(line); });
+                        const cv::Mat dark(400, 300, CV_8UC3, cv::Scalar(20, 20, 20));
+                        const cv::Mat light(400, 300, CV_8UC3, cv::Scalar(200, 200, 200));
+                        const PokemonGo::Models::Detection hit{"pokemon", 0.45, 100, 200, 30, 40};
+                        diary.look(1.0, light, {PokemonGo::Brain::RawHit{hit, 'w'}}, false);
+                        diary.event("tap", 100, 200, 0.45);
+                        diary.outcome(2.0, true, "encounterScreen");
+                        diary.look(3.0, dark, {}, true);
+                        diary.event("vote_yes", 50, 60, 0.3);
+                        diary.event("tap", 50, 60, 0.3);
+                        diary.outcome(4.0, false, "mapScreen");
+                        const QString sum = diary.summary();
+                        check(sum.contains("1 of 2 taps") && sum.contains("0.4-0.5: 1/1") && sum.contains("0.25-0.4: 0/1")
+                              && sum.contains("day 1/1, night 0/1") && sum.contains("1 of 1 weak hits") && sum.contains("0/1 of those opened"),
+                              "the sight diary counts the taps by how sure, by day and night and by the vote: " + sum);
+                        check(PokemonGo::Sight::band(0.39) == "0.25-0.4" && PokemonGo::Sight::band(0.7) == "0.7+", "the bands of how sure");
+                    }
+                    {
+                        const QString file = home_folder + "/sight-thresholds.json";
+                        QFile out(file);
+                        check(out.open(QIODevice::WriteOnly | QIODevice::Truncate) && out.write("{\"pokemon\": 0.45, \"vote\": 2}") > 0,
+                              "a file with other bars is written");
+                        out.close();
+                        PokemonGo::Brain::Thresholds th = PokemonGo::Brain::default_thresholds();
+                        QString said;
+                        check(PokemonGo::Sight::load_thresholds(file, th, said) && std::abs(th.pokemon - 0.45) < 1e-9 && std::abs(th.vote - 0.25) < 1e-9
+                              && std::abs(th.weak - 0.35) < 1e-9, "sight-thresholds.json sets the bar of a Pokémon and leaves a wrong one alone: " + said);
+                        QFile::remove(file);
+                        check(!PokemonGo::Sight::load_thresholds(file, th, said), "no file: the usual bars");
+                    }
                     const std::pair<std::optional<double>, std::optional<double>> heat = bot.read_heat();
                     check(heat.first.has_value() && std::abs(*heat.first - 31.2) < 1e-9, "the bot reads the battery of the phone (31.2 degrees)");
                 }
