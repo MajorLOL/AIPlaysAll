@@ -1556,6 +1556,24 @@ class Builder:
                         "p0": len(sub), "p1": u.get("pocket", 0), "text": u["words"]})
             out.extend(sub)
             return
+        if "x_items" in step:
+            #  The option "X items instead of training" (experimental): its
+            #  purchases at the Celadon Department Store, skipped without it
+            #  (SKIP_UNLESS_X_ITEMS, p0: the steps). They end where they
+            #  start (a walk back is added), so the steps after them are the
+            #  same either way.
+            u = step["x_items"]
+            sub = []
+            start = self.pos
+            for s in u["steps"]:
+                self.run_step(s, sub)
+            if self.pos[:3] != start[:3]:
+                self.walk_to({start[:3]}, step.get("label", "X items") + "_Back", sub)
+            if self.pos[:3] != start[:3]:
+                raise StoryError("x_items: the steps end at %s, not %s" % (self.pos, start))
+            out.append({"type": "SKIP_UNLESS_X_ITEMS", "label": step.get("label", "X items?"), "p0": len(sub)})
+            out.extend(sub)
+            return
         if "unless_owned" in step:
             #  Steps for a Pokemon that is there once (a gift, a Pokemon
             #  that stands on the map): skipped when the program's POKeDEX
@@ -2663,8 +2681,9 @@ class Builder:
             #  here only takes part (shared experience) until it gets there.
             "p3": self.gd.wild_max_level.get(g["map"], 0) if (g.get("slot") or g.get("raise")) else 0,
             #  The grass line walked along: this many tiles from the start;
-            #  0x100: Rare Candies first.
-            "p4": length | (0x100 if g.get("candies") else 0),
+            #  0x100: Rare Candies first; bits 16-23: the level with the
+            #  option "X items instead of training" (0: the same).
+            "p4": length | (0x100 if g.get("candies") else 0) | (g.get("x_level", 0) << 16),
             "legs_to_grass": legs_to_grass, "legs_to_nurse": legs_to_nurse, "legs_back": legs_back,
             "at": list(nurse_pos),
         })

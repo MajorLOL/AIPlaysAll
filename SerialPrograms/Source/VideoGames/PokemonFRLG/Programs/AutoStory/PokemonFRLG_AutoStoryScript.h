@@ -121,6 +121,8 @@ enum class StepType : uint8_t{
     GRIND,              //  p0 = level, p1 = battles between heals, dir = back and forth,
                         //  p4 = the length of the grass line walked along (2+, the low
                         //  byte); 0x100: first the Rare Candies in the bag,
+                        //  bits 16-23: the level with the option "X items instead of
+                        //  training" (0: the same),
                         //  legs_a = to grass, legs_b = to nurse, legs_c = back to grass;
                         //  a team member: p2 = its party slot, text = its evolution
                         //  line, p3 = the highest wild level there (below it, the
@@ -293,6 +295,8 @@ enum class StepType : uint8_t{
                         //  that fossil, skip the next p0 steps (Mt. Moon: the steps of the
                         //  other fossil). Also SKIP_IF_OWNED with p2 = 1 (DOME) or 2 (HELIX):
                         //  skipped as well when the fossil is the other one
+    SKIP_UNLESS_X_ITEMS,//  unless the option "X items instead of training" is on, skip the
+                        //  next p0 steps (the X items bought at the Celadon Department Store)
 };
 
 struct StoryStep{

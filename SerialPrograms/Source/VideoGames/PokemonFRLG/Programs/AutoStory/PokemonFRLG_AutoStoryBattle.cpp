@@ -1613,6 +1613,69 @@ BagUse heal_in_battle(ConsoleHandle& console, ProControllerContext& context, boo
 }
 
 
+//  The X items (the AutoStory option "X items instead of training"): the
+//  letters of StoryBattleSettings::x_items. By the words of their
+//  description in the bag (items.json: "Raises the SP. ATK stat of POKeMON
+//  in battle. Wears off if the POKeMON is withdrawn."); not the vitamins
+//  ("base ATTACK stat"), DIRE HIT or GUARD SPEC.
+bool x_item_matches(char letter, const std::string& text){
+    auto has = [&](const char* word){
+        return text.find(word) != std::string::npos;
+    };
+    if (has("base") || has("critical") || has("reduction") || !(has("in battle") || has("wears off") || has("withdrawn"))){
+        return false;
+    }
+    switch (letter){
+    case 'S': return has("sp. atk") || has("sp.atk") || has("sp atk") || has("sp, atk");
+    case 'A': return has("attack");
+    case 'P': return has("speed stat") || has("speed");
+    case 'D': return has("defense stat") || has("defense");
+    case 'Y': return has("accuracy");
+    default:  return false;
+    }
+}
+const char* x_item_name(char letter){
+    switch (letter){
+    case 'S': return "X SPECIAL";
+    case 'A': return "X ATTACK";
+    case 'P': return "X SPEED";
+    case 'D': return "X DEFEND";
+    case 'Y': return "X ACCURACY";
+    default:  return "X item";
+    }
+}
+
+//  At the battle menu: the X item "letter" on the Pokemon that is out. It
+//  needs no party menu (BattleUseFunc_StatBooster): USE, the message "...
+//  rose!" in the bag, A, and the bag closes; the turn goes on. "It won't
+//  have any effect." (the stat at its highest) leaves the bag open.
+BagUse x_item_in_battle(ConsoleHandle& console, ProControllerContext& context, char letter){
+    int rank = 0;
+    auto value = [letter](const std::string& text){
+        return x_item_matches(letter, text) ? 1 : 0;
+    };
+    BagUse ret = pick_in_battle_bag(console, context, 0, value, x_item_name(letter), rank);
+    if (ret != BagUse::USED){
+        return ret;
+    }
+    console.log(std::string("Using an ") + x_item_name(letter) + " (option \"X items instead of training\").", COLOR_BLUE);
+    //  A: USE / CANCEL (on USE). A: used, the message comes.
+    pbf_press_button(context, BUTTON_A, 160ms, 840ms);
+    pbf_press_button(context, BUTTON_A, 160ms, 1840ms);
+    //  A: the message closes, and with it the bag.
+    pbf_press_button(context, BUTTON_A, 160ms, 1840ms);
+    context.wait_for_all_requests();
+    BagWatcher bag(COLOR_RED);
+    if (wait_until(console, context, 1000ms, { bag }) == 0){
+        console.log(std::string("The ") + x_item_name(letter) + " had no effect.", COLOR_ORANGE);
+        pbf_mash_button(context, BUTTON_B, 2000ms);
+        context.wait_for_all_requests();
+        return BagUse::FAILED;
+    }
+    return BagUse::USED;
+}
+
+
 }   //  namespace
 
 
@@ -2086,6 +2149,11 @@ StoryBattleResult run_story_battle(
     size_t safari_turn = 0;
     int heals_used = 0;
     int heal_failures = 0;
+    //  "X items instead of training": items of settings.x_items used, tries
+    //  that failed; the lead's faints at the start (it is out only until one).
+    size_t x_used = 0;
+    int x_failures = 0;
+    const uint64_t x_lead_faints = memory.lead_faints;
     //  "Faster battles" (settings.fast_end): fades to black in this battle
     //  after which the start menu was tried for nothing, and all the fades
     //  looked at. A few of the first or many of the second, and the fade is
@@ -2601,6 +2669,34 @@ StoryBattleResult run_story_battle(
                         break;
                     case BagUse::FAILED:
                         throw_failures++;
+                        break;
+                    }
+                    break;
+                }
+            }
+            //  "X items instead of training": the items of the plan for this
+            //  fight, one a turn, against the trainer's Pokemon the plan names
+            //  (x_items_sim.py: the one that hurts the lead least), while the
+            //  lead is out and its HP above half. A turn on an item is a free
+            //  hit for the foe: against the others they cost more than they
+            //  bring.
+            if (kind == StoryBattleKind::TRAINER && x_used < settings.x_items.size() && x_failures < 2 &&
+                !other_active && (!team || (!order.empty() && order[0] == 0)) &&
+                memory.lead_faints == x_lead_faints && (memory.player_hp < 0 || memory.player_hp > 0.5)
+            ){
+                std::string slug;
+                read_opponent(console, slug, settings.legendary_species);
+                if (slug == settings.x_species){
+                    switch (x_item_in_battle(console, context, settings.x_items[x_used])){
+                    case BagUse::USED:
+                        x_used++;
+                        break;
+                    case BagUse::NONE:
+                        //  None (left) in the bag: the next letter.
+                        x_used++;
+                        break;
+                    case BagUse::FAILED:
+                        x_failures++;
                         break;
                     }
                     break;

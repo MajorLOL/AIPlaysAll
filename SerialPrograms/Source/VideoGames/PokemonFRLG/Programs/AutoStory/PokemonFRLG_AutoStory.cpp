@@ -392,6 +392,19 @@ AutoStory::AutoStory()
         LockMode::LOCK_WHILE_RUNNING,
         0, 0, 30
     )
+    , X_ITEMS(
+        "<b>X items instead of training (experimental):</b><br>Buy X items on the 5th floor of the Celadon "
+        "Department Store before the training for Erika, and use them in the big fights from Erika to the rival "
+        "on Route 22: against the one Pokemon of the trainer where they help most, while the lead is out and its "
+        "HP is above half. Where the battle simulation says the items make up for it, the training stops lower: "
+        "Charmander for Koga, Sabrina, Blaine and Giovanni; Squirtle for Erika, Sabrina and Blaine; Bulbasaur "
+        "for Erika. Not in the Elite Four: the whole team plays there, and a switch ends the boosts.<br>"
+        "This saves a few levels, not most of the training: an item costs a turn, and the foe hits for free. "
+        "Not tested on a console yet. A lost fight is tried again from the save before it, as always; raise "
+        "\"Extra levels\" if one keeps losing.",
+        LockMode::LOCK_WHILE_RUNNING,
+        false
+    )
     , RESET_AT_START(
         "<b>Soft reset at start:</b><br>Load the save first, so the game is exactly at the start of the segment.",
         LockMode::LOCK_WHILE_RUNNING,
@@ -521,6 +534,7 @@ AutoStory::AutoStory()
     PA_ADD_OPTION(WILD_BATTLES);
     PA_ADD_OPTION(CATCH_SHINIES);
     PA_ADD_OPTION(EXTRA_LEVELS);
+    PA_ADD_OPTION(X_ITEMS);
     PA_ADD_OPTION(RESET_AT_START);
     PA_ADD_OPTION(SAVE_AFTER_HEAL);
     PA_ADD_OPTION(RETRIES);
@@ -1576,6 +1590,19 @@ void AutoStory::run_segment(
                 i += (size_t)std::max(0, (int)step.p0);
             }else{
                 env.log(label + " Yes (option \"Fossil at Mt. Moon\").", COLOR_BLUE);
+            }
+            break;
+        case StepType::SKIP_UNLESS_X_ITEMS:
+            //  The X items at the Celadon Department Store: only with the option.
+            if (!rt.x_items){
+                env.log(
+                    label + " No (option \"X items instead of training\" is off): the next " +
+                    std::to_string(step.p0) + " steps are skipped.",
+                    COLOR_BLUE
+                );
+                i += (size_t)std::max(0, (int)step.p0);
+            }else{
+                env.log(label + " Yes (option \"X items instead of training\").", COLOR_BLUE);
             }
             break;
         case StepType::SKIP_IF_OWNED:{
@@ -2759,6 +2786,19 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
 
     StoryRuntime rt(env.console, context);
     rt.fossil = fossil;
+    rt.x_items = X_ITEMS;
+    switch (starter){
+    case Starter::BULBASAUR:    rt.starter = "BULBASAUR"; break;
+    case Starter::SQUIRTLE:     rt.starter = "SQUIRTLE"; break;
+    case Starter::CHARMANDER:   rt.starter = "CHARMANDER"; break;
+    }
+    if (rt.x_items){
+        env.log(
+            "\"X items instead of training\" is on (experimental): X items are bought in Celadon and used in the "
+            "big fights from Erika on, and those trainings stop lower where the items make up for it.",
+            COLOR_BLUE
+        );
+    }
     rt.battle.wild_run = WILD_BATTLES == WildBattles::FLEE;
     switch (starter){
     case Starter::BULBASAUR:

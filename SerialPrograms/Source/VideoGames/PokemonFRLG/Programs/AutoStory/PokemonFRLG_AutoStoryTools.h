@@ -198,6 +198,13 @@ struct StoryRuntime{
     StoryCollectionTable* collection = nullptr;
     //  The fossil of Mt. Moon (the option "Fossil at Mt. Moon").
     StoryFossil fossil = StoryFossil::DOME;
+    //  The option "X items instead of training" (experimental): the X items
+    //  are bought at the Celadon Department Store (StepType::SKIP_UNLESS_X_ITEMS),
+    //  used in the big fights (PokemonFRLG_AutoStoryXItems.h), and the
+    //  trainings from Erika on aim at the lower level of their GRIND step
+    //  (p4 >> 16). "starter": BULBASAUR, SQUIRTLE or CHARMANDER.
+    bool x_items = false;
+    std::string starter;
     //  Its counts at the last save (a reset goes back to them).
     std::map<std::string, StoryCollectionCount> collection_at_save;
     //  Said once in a run: the table is far behind the game's own count.

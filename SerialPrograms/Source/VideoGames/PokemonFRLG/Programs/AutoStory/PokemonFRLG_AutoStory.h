@@ -107,6 +107,7 @@ private:
     EnumDropdownOption<WildBattles> WILD_BATTLES;
     BooleanCheckBoxOption CATCH_SHINIES;
     SimpleIntegerOption<uint16_t> EXTRA_LEVELS;
+    BooleanCheckBoxOption X_ITEMS;
     BooleanCheckBoxOption RESET_AT_START;
     BooleanCheckBoxOption SAVE_AFTER_HEAL;
     SimpleIntegerOption<uint16_t> RETRIES;

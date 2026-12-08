@@ -156,6 +156,13 @@ struct StoryBattleSettings{
     const AutoStoryDex::SpeciesInfo* lead_species = nullptr;
     int lead_level = 0;
 
+    //  The option "X items instead of training" (a big trainer fight): the
+    //  X items to use, in order, one letter each (S X SPECIAL, A X ATTACK,
+    //  P X SPEED, D X DEFEND, Y X ACCURACY), against the trainer's Pokemon
+    //  "x_species" (slug), while the lead is out. Empty: none.
+    std::string x_items;
+    std::string x_species;
+
     //  Not null: a wild Pokemon whose shiny sound played in the intro is
     //  caught with the best ball in the bag (the Safari Zone: SAFARI BALLs),
     //  until it is caught, gets away or the balls run out. "shiny_catch"
