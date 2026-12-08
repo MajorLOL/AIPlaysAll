@@ -1,0 +1,32 @@
+#  FRLG Story Generator: the C++ port of the FRLG AutoStory generator
+#  (SerialPrograms/Scripts/PokemonFRLG/AutoStory/). A command line tool of
+#  its own: plain C++20, no Qt, builds on Windows, Linux and macOS.
+#
+#    cmake -S SerialPrograms/Tools/FRLGStoryGen -B build-storygen -DCMAKE_BUILD_TYPE=Release
+#    cmake --build build-storygen --config Release
+
+cmake_minimum_required(VERSION 3.16)
+project(FRLGStoryGen CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+if (NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE Release)
+endif()
+
+add_executable(frlg_storygen
+    Source/Json.cpp
+    Source/Json.h
+    Source/Decomp.cpp
+    Source/Decomp.h
+    Source/Engine.cpp
+    Source/Engine.h
+    Source/main.cpp
+)
+
+if (MSVC)
+    #  As the program: warnings are errors.
+    target_compile_options(frlg_storygen PRIVATE /W4 /WX /utf-8 /permissive-)
+else()
+    target_compile_options(frlg_storygen PRIVATE -Wall -Wextra -Werror)
+endif()

@@ -1,0 +1,54 @@
+# FRLG Story Generator (C++)
+
+The C++ port of the FireRed/LeafGreen AutoStory generator
+(`SerialPrograms/Scripts/PokemonFRLG/AutoStory/`, Python). It is moved one
+part at a time; until a part is done, the Python version is the one that
+makes the headers. Each part has to give exactly the same answers as the
+Python one before the next starts, and the Python is removed only at the end.
+
+Plain C++20, no Qt: a command line tool of its own that builds on Windows,
+Linux and macOS. Like the Python generator it reads a checkout of
+[pret/pokefirered](https://github.com/pret/pokefirered) (revision `ce6406d`)
+and needs no build of it.
+
+| Step | Python | C++ | Status |
+|---|---|---|---|
+| 1 | `frlg_data.py`, `engine.py` (map data, route search) | `Source/Decomp.*`, `Source/Engine.*` | Done: all 10,323 route searches of a whole run are the same |
+| 2 | `story.py` (steps and walking legs) | | Next |
+| 3 | `story_spec.py` (the story itself) | | |
+| 4 | `generate.py` (`PokemonFRLG_AutoStoryData.h`, byte for byte) | | |
+| 5 | `gen_dex.py`, `dex_availability.py`, `dex_report.py`, `chapter_guide.py` | | |
+| 6 | Remove the Python; the Emerald generator (`PokemonRSE/AutoStory/`, same engine) moves with it | | |
+
+The simulations (`battle_sim.py`, `team_sim.py`, `x_items_sim.py`,
+`league_again_sim.py`) and the tools for checking by eye (`render.py`,
+`log_video_check.py`, `move_audit.py`, `nugget_bridge_walk.py`) are not part
+of making the headers; they are decided on after step 6.
+
+## Build
+
+```
+cmake -S SerialPrograms/Tools/FRLGStoryGen -B build-storygen -DCMAKE_BUILD_TYPE=Release
+cmake --build build-storygen --config Release
+```
+
+## Checking it against the Python generator
+
+`check/trace_engine.py` runs the Python generator as usual and writes every
+route search it does (the world state, the question and the answer) to a
+JSON-lines file. `check-routes` does each search again in C++ and compares
+the answers as text:
+
+```
+python3 check/trace_engine.py --trace routes.jsonl --decomp /path/to/pokefirered --out out --no-images
+build-storygen/frlg_storygen check-routes --decomp /path/to/pokefirered --trace routes.jsonl
+```
+
+The Python run takes about 20 minutes (and still writes the header, which
+has to stay the one in the repository); the C++ check about a minute. The
+workflow `.github/workflows/frlg-storygen.yml` does both, the check on all
+three systems.
+
+What makes the answers the same: the costs are the same doubles added in
+the same order, the moves of a tile are tried in the same order, and the
+search breaks ties the way Python's `heapq` does with its counter.
