@@ -197,7 +197,7 @@ QString AgentStream::describe(){
     QImage picture;
     quint64 serial = 0;
     m_video.latest(picture, &serial);
-    QString text = QString("%1 pictures of the live video of the agent").arg((qulonglong)serial);
+    QString text = QString("%1 pictures of the live video of the agent, as %2").arg((qulonglong)serial).arg(m_video.source());
     const QString error = m_video.error();
     if (!error.isEmpty()){
         text += ", " + error;
