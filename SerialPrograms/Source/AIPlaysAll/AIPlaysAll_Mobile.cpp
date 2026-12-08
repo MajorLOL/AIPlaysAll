@@ -46,6 +46,7 @@
 #include "AIPlaysAll_Mobile.h"
 #include "AIPlaysAll_FFmpeg.h"
 #include "AIPlaysAll_PhoneH264.h"
+#include "AIPlaysAll_PhoneUsb.h"
 #include "AIPlaysAll_PiFinder.h"
 #include "AIPlaysAll_PokemonGo.h"
 #include "AIPlaysAll_PokemonGoBattle.h"
@@ -150,6 +151,15 @@ void forget_agent_address(const QString& host){
 
 //  Connects to the agent by its kept address; false (and the address is looked up again next time) when it cannot.
 bool connect_to_agent(QTcpSocket& socket, const QString& host, int port, int timeout_msec){
+    if (PhoneUsb::is_usb(host)){
+        //  The phone on this computer's USB: the agent of this computer (AIPlaysAll_PhoneUsb), on 127.0.0.1.
+        const int local = PhoneUsb::local_port();
+        if (local <= 0){
+            return false;
+        }
+        socket.connectToHost(QHostAddress(QHostAddress::LocalHost), (quint16)local);
+        return socket.waitForConnected(timeout_msec);
+    }
     const QHostAddress address = agent_address(host);
     QElapsedTimer clock;
     clock.start();
@@ -1144,7 +1154,7 @@ bool check_mobile(const QString& host, int port, const QString& token, QString& 
     const MobileAgent agent(host.trimmed(), port, token.trimmed(), 4000);
     QString error;
     if (!agent.ping(&error)){
-        if (found != nullptr && error.contains("cannot reach")){
+        if (found != nullptr && error.contains("cannot reach") && !PhoneUsb::is_usb(host)){
             return look_on_network(host.trimmed(), port, error, message, *found);
         }
         message = tr_ui("No answer: %1.").arg(mobile_problem(error));
@@ -3804,6 +3814,63 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
         check(!stranger.wait_newer(none, 0, 1500), "a wrong token gets no H.264 picture");
         check(stranger.error().contains("token"), "and is told why (" + stranger.error() + ")");
         stranger.stop();
+    }
+
+    //  The phone on this computer's USB (experimental): AIPlaysAll is its own agent, with adb and scrcpy's server, at the address "usb".
+    //  Here the fake adb plays the phone, and its fake scrcpy server keeps the touches and sends the test pattern (see fake_adb.py).
+    {
+        const QString usb_folder = scratch.path() + "/usb";
+        const QString scrcpy_folder = scratch.path() + "/scrcpy";
+        check(QDir().mkpath(usb_folder) && QDir().mkpath(scrcpy_folder), "folders for the agent of this computer");
+        qputenv("FAKE_SCRCPY_DIR", QDir::toNativeSeparators(scrcpy_folder).toUtf8());
+        qputenv("FAKE_SCRCPY_H264", QDir::toNativeSeparators(h264_file).toUtf8());
+        PhoneUsb::Tools tools;
+        tools.adb = python;
+        tools.adb_args = QStringList{fake};
+        tools.server = usb_folder + "/scrcpy-server";
+        tools.version = "3.3.3";
+        tools.token = "usb-test-token";
+        tools.folder = usb_folder;
+        {
+            QFile server(tools.server);
+            check(server.open(QIODevice::WriteOnly) && server.write("not a real server") > 0, "a stand-in for scrcpy's server");
+        }
+        QString usb_error;
+        const int usb_port = PhoneUsb::start(tools, usb_error);
+        check(usb_port > 0, "the agent of this computer listens: " + usb_error);
+        check(PhoneUsb::is_usb("usb") && PhoneUsb::is_usb(" USB ") && !PhoneUsb::is_usb("aiplaysall.local"), "\"usb\" is the address of the phone on USB");
+        if (usb_port > 0){
+            const MobileAgent usb_phone(PhoneUsb::USB_HOST, 0, tools.token, 20000);
+            usb_error.clear();
+            check(usb_phone.ping(&usb_error), "ping on USB: " + usb_error);
+            usb_error.clear();
+            check(usb_phone.tap(100, 200, 120, &usb_error), "the first tap on USB (through input while scrcpy's server starts): " + usb_error);
+            //  Then the touches go to scrcpy's server: the fake one writes what it gets.
+            QElapsedTimer waited;
+            waited.start();
+            qint64 touched = 0;
+            while (touched == 0 && waited.elapsed() < 15000){
+                QThread::msleep(300);
+                usb_error.clear();
+                check(usb_phone.tap(110, 210, 120, &usb_error), "a tap on USB: " + usb_error);
+                touched = QFileInfo(scrcpy_folder + "/touch.bin").size();
+            }
+            check(touched > 0, "the taps reach scrcpy's server (" + QString::number(touched) + " bytes)");
+            const MobileAgent usb_stranger(PhoneUsb::USB_HOST, 0, "not-the-token", 5000);
+            usb_error.clear();
+            check(!usb_stranger.tap(1, 1, 120, &usb_error) && usb_error.contains("token"), "a wrong token cannot tap on USB (" + usb_error + ")");
+            if (ffmpeg_library().ok){
+                MobileVideo usb_video(PhoneUsb::USB_HOST, 0, tools.token, 10, 540, true, true);
+                usb_video.start();
+                QImage picture;
+                check(usb_video.wait_newer(picture, 0, 15000), "the picture on USB: " + usb_video.error());
+                check(usb_video.source() == "H.264" && picture.width() == 540,
+                    "as H.264 at the width that was asked (" + usb_video.source() + ", " + QString::number(picture.width()) + ")");
+                usb_video.stop();
+            }
+        }
+        qunsetenv("FAKE_SCRCPY_DIR");
+        qunsetenv("FAKE_SCRCPY_H264");
     }
 
     //  A phone that is switched off, and that comes back.

@@ -1428,6 +1428,61 @@ class ScrcpyControlTest(unittest.TestCase):
             self.assertIn("video_h264", features)
 
 
+class FakeScrcpyServerTest(unittest.TestCase):
+    """The touches and the H.264 picture through the whole way of a real agent: adb push and forward, scrcpy's server
+    started with `adb shell` and its socket, with fake_adb.py playing the phone and its server (FAKE_SCRCPY_DIR)."""
+
+    def setUp(self):
+        self.folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.folder, True)
+        self.server_file = os.path.join(self.folder, "scrcpy-server")
+        with open(self.server_file, "wb") as handle:
+            handle.write(b"jar")
+        for name, value in (("FAKE_SCRCPY_DIR", self.folder), ("FAKE_SCRCPY_H264", H264Test.FIXTURE)):
+            os.environ[name] = value
+            self.addCleanup(os.environ.pop, name)
+        self.adb = agent.Adb([sys.executable, FAKE])
+
+    def test_a_tap_reaches_the_server(self):
+        control = agent.ScrcpyControl(self.adb, (self.server_file, "3.3.3"), background=False)
+        self.addCleanup(control.close)
+        phone = agent.Phone(self.adb, control=control)
+        phone.tap({"x": 500, "y": 900, "kind": "tap"})
+        phone.key({"key": "BACK"})
+        self.assertEqual(control.source, "scrcpy")
+        expected = (agent.touch_message(0, 500, 900, True) + agent.touch_message(1, 500, 900, False)
+                    + agent.key_message(0, 4) + agent.key_message(1, 4))
+        deadline = time.monotonic() + 5
+        got = b""
+        while time.monotonic() < deadline:
+            try:
+                with open(os.path.join(self.folder, "touch.bin"), "rb") as handle:
+                    got = handle.read()
+            except OSError:
+                pass
+            if len(got) >= len(expected):
+                break
+            time.sleep(0.05)
+        self.assertEqual(got, expected)
+
+    def test_the_relay_gives_the_framed_video(self):
+        out = io.BytesIO()
+
+        class Writer:
+            def write(self, data):
+                out.write(data)
+                if out.tell() > 20000:
+                    raise BrokenPipeError()
+
+            def flush(self):
+                pass
+        self.assertEqual(agent.scrcpy_relay(self.adb, self.server_file, "3.3.3", 1360, 60, out=Writer(), framed=True), 0)
+        data = out.getvalue()
+        self.assertEqual(data[:4], b"h264")
+        flags, length = struct.unpack(">QI", data[12:24])
+        self.assertTrue(flags >> 63, "the SPS and PPS first")
+
+
 class UpdateTest(unittest.TestCase):
     """POST /v1/update: the agent updates itself from its clone, in a unit of its own (here a made-up command)."""
 
