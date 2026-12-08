@@ -146,7 +146,7 @@ private:
         m_port = (int)global.MOBILE_PORT.current_value();
         m_token = mobile_token();
         if (!m_host.isEmpty()){
-            m_video = std::make_unique<MobileVideo>(m_host, m_port, m_token, 10, 540);
+            m_video = std::make_unique<MobileVideo>(m_host, m_port, m_token, 10, 540, true, true);
             m_video->start();
         }
         m_timer->start();

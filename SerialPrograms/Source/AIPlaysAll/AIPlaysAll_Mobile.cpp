@@ -44,6 +44,8 @@
 #include "Assistant/Assistant_Settings.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_Mobile.h"
+#include "AIPlaysAll_FFmpeg.h"
+#include "AIPlaysAll_PhoneH264.h"
 #include "AIPlaysAll_PiFinder.h"
 #include "AIPlaysAll_PokemonGo.h"
 #include "AIPlaysAll_PokemonGoBattle.h"
@@ -171,13 +173,301 @@ bool connect_to_agent(QTcpSocket& socket, const QString& host, int port, int tim
 
 }
 
-MobileVideo::MobileVideo(const QString& host, int port, const QString& token, int fps, int width, bool pictures)
+//  ---- the H.264 picture that the MobileVideos of one agent share (agent 0.6.0)
+
+struct MobileH264Shared{
+    static constexpr int FPS = 60;                  //  scrcpy's max_fps: a picture whenever the screen changes
+    static constexpr int STALL_MSEC = 10000;
+    static constexpr qint64 UNSUPPORTED_MSEC = 10 * 60 * 1000;     //  JPEG this long when it cannot be
+
+    QString key;
+    QString host;
+    int port = 0;
+    QString token;
+
+    std::mutex guard;                               //  users
+    std::vector<MobileVideo*> users;
+    std::atomic<bool> stop{false};
+    std::thread thread;
+
+    static std::mutex& all_lock(){
+        static std::mutex lock;
+        return lock;
+    }
+    static std::map<QString, std::shared_ptr<MobileH264Shared>>& all(){
+        static std::map<QString, std::shared_ptr<MobileH264Shared>> all;
+        return all;
+    }
+    //  key -> (until when, why): an agent or a program that cannot give H.264.
+    static std::map<QString, std::pair<qint64, QString>>& unsupported(){
+        static std::map<QString, std::pair<qint64, QString>> unsupported;
+        return unsupported;
+    }
+
+    static std::shared_ptr<MobileH264Shared> join(MobileVideo* user, QString& why){
+        const QString key = user->m_host + ":" + QString::number(user->m_port) + "/" + user->m_token;
+        std::shared_ptr<MobileH264Shared> shared;
+        bool start = false;
+        {
+            std::lock_guard<std::mutex> lock(all_lock());
+            const auto off = unsupported().find(key);
+            if (off != unsupported().end() && QDateTime::currentMSecsSinceEpoch() < off->second.first){
+                why = off->second.second;
+                return nullptr;
+            }
+            auto& slot = all()[key];
+            if (!slot){
+                slot = std::make_shared<MobileH264Shared>();
+                slot->key = key;
+                slot->host = user->m_host;
+                slot->port = user->m_port;
+                slot->token = user->m_token;
+                start = true;
+            }
+            shared = slot;
+            std::lock_guard<std::mutex> users_lock(shared->guard);
+            shared->users.push_back(user);
+        }
+        if (start){
+            MobileH264Shared* self = shared.get();
+            shared->thread = std::thread([self]{ self->run(); });
+        }
+        return shared;
+    }
+
+    static void leave(const std::shared_ptr<MobileH264Shared>& shared, MobileVideo* user){
+        bool last = false;
+        {
+            std::lock_guard<std::mutex> lock(all_lock());
+            std::lock_guard<std::mutex> users_lock(shared->guard);
+            shared->users.erase(std::remove(shared->users.begin(), shared->users.end(), user), shared->users.end());
+            last = shared->users.empty();
+            if (last){
+                shared->stop = true;
+                const auto it = all().find(shared->key);
+                if (it != all().end() && it->second == shared){
+                    all().erase(it);
+                }
+            }
+        }
+        if (last && shared->thread.joinable()){
+            shared->thread.join();
+        }
+    }
+
+    int widest(){
+        std::lock_guard<std::mutex> lock(guard);
+        int width = 0;
+        for (MobileVideo* user : users){
+            width = std::max(width, user->m_width);
+        }
+        return width;
+    }
+    static int size_for(int width){
+        //  The longest side asked of the phone: a phone that stands is about twice as high as wide (as the agent's own JPEG pipeline).
+        const int size = (int)std::ceil(std::max(width, 80) * 2.5 / 8.0) * 8;
+        return std::clamp(size, 200, 2400);
+    }
+
+    void tell_error(const QString& error){
+        std::lock_guard<std::mutex> lock(guard);
+        for (MobileVideo* user : users){
+            user->h264_error(error);
+        }
+    }
+    void give_up(const QString& why){
+        {
+            std::lock_guard<std::mutex> lock(all_lock());
+            unsupported()[key] = {QDateTime::currentMSecsSinceEpoch() + UNSUPPORTED_MSEC, why};
+            const auto it = all().find(key);
+            if (it != all().end() && it->second.get() == this){
+                all().erase(it);
+            }
+        }
+        global_logger_tagged().log(("Phone: the live picture stays JPEG (" + why + ").").toStdString());
+        std::lock_guard<std::mutex> lock(guard);
+        for (MobileVideo* user : users){
+            {
+                std::lock_guard<std::mutex> user_lock(user->m_lock);
+                user->m_h264_off = true;
+                user->m_h264_why = why;
+            }
+            user->m_changed.notify_all();
+        }
+    }
+
+    void run(){
+        usage_name_thread("Phone picture in, H.264 (from the Pi)");
+        while (!stop){
+            bool cannot = false;
+            const QString why = read_once(cannot);
+            if (stop){
+                break;
+            }
+            if (cannot){
+                give_up(why);
+                return;
+            }
+            if (!why.isEmpty()){
+                tell_error(why);
+            }
+            for (int c = 0; c < 20 && !stop; c++){
+                QThread::msleep(50);
+            }
+        }
+    }
+
+    //  One connection, until it ends: why (empty: to be made again at once, for a wider picture).
+    //  "cannot": the agent or this program cannot give H.264 at all.
+    QString read_once(bool& cannot){
+        const int width = widest();
+        const int size = size_for(width);
+        QTcpSocket socket;
+        if (!connect_to_agent(socket, host, port, 5000)){
+            return QString("cannot reach the Raspberry Pi at %1:%2 (%3)").arg(host).arg(port).arg(socket.errorString());
+        }
+        QElapsedTimer clock;
+        clock.start();
+        QByteArray head = "GET /v1/video.h264?fps=" + QByteArray::number(FPS) + "&size=" + QByteArray::number(size) + " HTTP/1.1\r\n";
+        head += "Host: " + host.toUtf8() + ":" + QByteArray::number(port) + "\r\n";
+        head += "Authorization: Bearer " + token.toUtf8() + "\r\n";
+        head += "Connection: close\r\n\r\n";
+        socket.write(head);
+        if (!socket.waitForBytesWritten(5000)){
+            return "the request could not be sent to the Raspberry Pi";
+        }
+
+        ScrcpyH264Decoder decoder;
+        QByteArray buffer;
+        bool answered = false;
+        QElapsedTimer quiet;
+        quiet.start();
+        qint64 first_msec = -1;
+        //  What is said in the log every few minutes: how many pictures, how long each took to unpack.
+        QElapsedTimer period;
+        period.start();
+        uint64_t period_pictures = 0;
+        double period_msec = 0;
+        double slowest = 0;
+        while (!stop){
+            if (socket.bytesAvailable() > 0 || socket.waitForReadyRead(200)){
+                buffer += socket.readAll();
+                quiet.restart();
+            }else if (socket.state() != QAbstractSocket::ConnectedState){
+                buffer += socket.readAll();
+                if (!answered && buffer.indexOf("\r\n\r\n") < 0){
+                    return "the agent gave no picture (is it the AIPlaysAll agent on that port?)";
+                }
+                if (answered){
+                    return "the stream of the picture ended";
+                }
+            }else if (quiet.elapsed() > STALL_MSEC){
+                return "no picture for ten seconds";
+            }
+
+            if (!answered){
+                const qsizetype split = buffer.indexOf("\r\n\r\n");
+                if (split < 0){
+                    continue;
+                }
+                const QList<QByteArray> status = buffer.left(buffer.indexOf("\r\n")).split(' ');
+                if (status.size() < 2 || !status[0].startsWith("HTTP/")){
+                    return "the answer is not HTTP (is it the AIPlaysAll agent on that port?)";
+                }
+                const int code = status[1].toInt();
+                if (code != 200){
+                    QByteArray rest = buffer.mid(split + 4);
+                    QElapsedTimer wait;
+                    wait.start();
+                    while (socket.state() == QAbstractSocket::ConnectedState && wait.elapsed() < 3000){
+                        socket.waitForReadyRead(200);
+                        rest += socket.readAll();
+                    }
+                    rest += socket.readAll();
+                    const QJsonObject object = QJsonDocument::fromJson(rest).object();
+                    const QString said = object.contains("error") ? object.value("error").toString() : QString("the agent says %1").arg(code);
+                    if (code == 404){
+                        cannot = true;
+                        return "the agent on the Pi is older than 0.6.0";
+                    }
+                    if (code == 501){
+                        cannot = true;
+                    }
+                    return said;
+                }
+                buffer.remove(0, split + 4);
+                answered = true;
+                QString error;
+                if (!decoder.open(error)){
+                    cannot = true;
+                    return "this program cannot unpack H.264: " + error;
+                }
+            }
+            if (buffer.isEmpty()){
+                continue;
+            }
+            QString error;
+            const QByteArray data = buffer;
+            buffer.clear();
+            bool ok = false;
+            {
+                UsageScope usage(UsagePart::PHONE_PICTURES);
+                ok = decoder.feed(data.constData(), data.size(), width, [&](const QImage& picture, double msec){
+                    const double when = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+                    if (first_msec < 0){
+                        first_msec = clock.elapsed();
+                        global_logger_tagged().log(
+                            QString("Phone: the live picture comes as H.264 (%1 x %2 from the phone, %3 x %4 here, up to %5 a second); "
+                                    "the first picture came %6 ms after the request.")
+                                .arg(decoder.video_width()).arg(decoder.video_height())
+                                .arg(picture.width()).arg(picture.height()).arg(FPS).arg(first_msec).toStdString()
+                        );
+                    }
+                    period_pictures++;
+                    period_msec += msec;
+                    slowest = std::max(slowest, msec);
+                    {
+                        std::lock_guard<std::mutex> lock(guard);
+                        for (MobileVideo* user : users){
+                            user->h264_picture(picture, when);
+                        }
+                    }
+                    run_health_phone_frame();
+                }, error);
+            }
+            if (!ok){
+                return error;
+            }
+            if (period.elapsed() >= 5 * 60 * 1000 && period_pictures > 0){
+                global_logger_tagged().log(
+                    QString("Phone: H.264 picture: %1 pictures in %2 s (%3 a second), unpacked in %4 ms on average (slowest %5 ms).")
+                        .arg((qulonglong)period_pictures).arg(period.elapsed() / 1000)
+                        .arg(period_pictures * 1000.0 / std::max<qint64>(1, period.elapsed()), 0, 'f', 1)
+                        .arg(period_msec / period_pictures, 0, 'f', 1).arg(slowest, 0, 'f', 1).toStdString()
+                );
+                period.restart();
+                period_pictures = 0;
+                period_msec = 0;
+                slowest = 0;
+            }
+            //  A wider one came: the phone is asked for a larger picture.
+            if (size_for(widest()) > size){
+                return QString();
+            }
+        }
+        return QString();
+    }
+};
+
+
+MobileVideo::MobileVideo(const QString& host, int port, const QString& token, int fps, int width, bool pictures, bool h264)
     : m_host(host)
     , m_port(port)
     , m_token(token)
     , m_fps(fps)
     , m_width(width)
     , m_pictures(pictures)
+    , m_h264(h264 && pictures)
 {}
 
 MobileVideo::~MobileVideo(){
@@ -252,7 +542,52 @@ QString MobileVideo::error() const{
     return m_error;
 }
 
+QString MobileVideo::source() const{
+    std::lock_guard<std::mutex> lock(m_lock);
+    return m_source;
+}
+
+void MobileVideo::h264_picture(const QImage& picture, double when){
+    const QImage mine = m_width <= 0 || picture.width() == m_width ? picture : picture.scaledToWidth(m_width, Qt::SmoothTransformation);
+    {
+        std::lock_guard<std::mutex> lock(m_lock);
+        m_picture = mine;
+        m_serial++;
+        m_time = when;
+        m_error.clear();
+        m_source = "H.264";
+    }
+    m_changed.notify_all();
+}
+
+void MobileVideo::h264_error(const QString& error){
+    std::lock_guard<std::mutex> lock(m_lock);
+    m_error = error;
+}
+
+bool MobileVideo::run_h264(QString& why){
+    std::shared_ptr<MobileH264Shared> shared = MobileH264Shared::join(this, why);
+    if (!shared){
+        return false;
+    }
+    {
+        std::unique_lock<std::mutex> lock(m_lock);
+        m_changed.wait(lock, [&]{ return m_stop.load() || m_h264_off; });
+        why = m_h264_why;
+    }
+    MobileH264Shared::leave(shared, this);
+    return m_stop.load();
+}
+
 void MobileVideo::run(){
+    if (m_h264){
+        QString why;
+        if (run_h264(why)){
+            return;
+        }
+        std::lock_guard<std::mutex> lock(m_lock);
+        m_error.clear();
+    }
     usage_name_thread(m_pictures ? "Phone picture in (from the Pi)" : "Phone picture in, for OBS (JPEG only)");
     while (!m_stop){
         const QString why = read_stream();
@@ -386,6 +721,7 @@ QString MobileVideo::read_stream(){
                     std::lock_guard<std::mutex> lock(m_lock);
                     m_picture = picture;
                     m_jpeg = jpeg;
+                    m_source = "JPEG";
                     m_serial++;
                     m_time = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
                 }
@@ -1100,7 +1436,7 @@ bool MobileAgent::ping_version(QString& version, QStringList& features, QString*
     return true;
 }
 
-const char* const NEWEST_AGENT = "0.5.6";
+const char* const NEWEST_AGENT = "0.6.0";
 
 bool older_agent(const QString& version, const QString& than){
     const QStringList a = version.split('.');
@@ -1980,6 +2316,10 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
     //  The live picture of the test: this file, again and again (see fake_video.py).
     const QString video_file = scratch.path() + "/picture.jpg";
     const QString fake_video = agent_folder + "/fake_video.py";
+    //  The live picture as H.264 (/v1/video.h264): a little video of a test pattern, again and again (see fake_h264.py).
+    const QString fake_h264 = agent_folder + "/fake_h264.py";
+    const QString h264_file = agent_folder + "/tests/fixtures/phone.h264";
+    const QString h264_log = scratch.path() + "/h264.log";
     //  The Pokémon GO bot: its files are in a folder of the test, its service is a fake one.
     const QString fake_systemctl = agent_folder + "/fake_systemctl.py";
     const QString bot_home = scratch.path() + "/bot";
@@ -1989,6 +2329,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
         red.fill(QColor(200, 30, 30));
         check(red.save(video_file, "JPG", 95), "a picture for the live video is made");
         check(QFile::exists(fake_video), "the fake live picture is in " + agent_folder);
+        check(QFile::exists(fake_h264) && QFile::exists(h264_file), "the fake H.264 picture is in " + agent_folder);
     }
 
     QProcess agent;
@@ -2011,12 +2352,14 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
     environment.insert("FAKE_MONKEY_FILE", scratch.path() + "/monkey");
     environment.insert("FAKE_SYSTEMCTL_STATE", scratch.path() + "/service-state");
     environment.insert("FAKE_SYSTEMCTL_LOG", scratch.path() + "/service-calls");
+    environment.insert("FAKE_H264_LOG", h264_log);
     agent.setProcessEnvironment(environment);
     agent.setProcessChannelMode(QProcess::MergedChannels);
     agent.start(python, QStringList{
         script, "--host", "127.0.0.1", "--port", "0",
         "--adb", python, "--adb-arg", fake, "--token-file", token_file,
         "--video-cmd", python, "--video-arg", fake_video, "--video-arg", video_file,
+        "--h264-cmd", python, "--h264-arg", fake_h264, "--h264-arg", h264_file,
         "--bot-home", bot_home, "--systemctl", python, "--systemctl", fake_systemctl,
         "--bot-python", python,
     });
@@ -3354,6 +3697,58 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
         stranger.start();
         QImage none;
         check(!stranger.wait_newer(none, 0, 1500), "a wrong token gets no picture");
+        check(stranger.error().contains("token"), "and is told why (" + stranger.error() + ")");
+        stranger.stop();
+    }
+
+    //  The live picture as H.264 (agent 0.6.0): unpacked here with the FFmpeg of Qt, one connection for all who look.
+    {
+        const FFmpegLibrary& ff = ffmpeg_library();
+        MobileVideo wide("127.0.0.1", port, token, 10, 540, true, true);
+        wide.start();
+        QImage first;
+        quint64 serial = 0;
+        check(wide.wait_newer(first, 0, 15000, &serial), "the H.264 picture gives a first picture: " + wide.error());
+        if (!ff.ok){
+            check(wide.source() == "JPEG", "without FFmpeg (" + ff.error + ") the picture stays JPEG (" + wide.source() + ")");
+        }else{
+            check(wide.source() == "H.264", "it comes as H.264 (" + wide.source() + ")");
+            //  The test pattern is 432 x 540: made 540 wide here.
+            check(first.width() == 540 && std::abs(first.height() - 675) <= 1,
+                "at the width that was asked (" + QString::number(first.width()) + "x" + QString::number(first.height()) + ")");
+            const QColor black = first.isNull() ? QColor() : first.pixelColor(10, 10);
+            const QColor red = first.isNull() ? QColor() : first.pixelColor(100, 20);
+            check(black.red() < 40 && black.green() < 40 && black.blue() < 40 && red.red() > 180 && red.green() < 70 && red.blue() < 70,
+                "with the colors of the test pattern (" + black.name() + ", " + red.name() + ")");
+            //  A second one at another width: the same connection, the picture made smaller.
+            MobileVideo narrow("127.0.0.1", port, token, 10, 270, true, true);
+            narrow.start();
+            QImage small;
+            check(narrow.wait_newer(small, 0, 10000), "a second one gets pictures too: " + narrow.error());
+            check(small.width() == 270, "at its own width (" + QString::number(small.width()) + ")");
+            QThread::msleep(1000);
+            quint64 count_before = 0;
+            QImage newest;
+            wide.latest(newest, &count_before);
+            QThread::msleep(1000);
+            quint64 count_after = 0;
+            wide.latest(newest, &count_after);
+            check(count_after - count_before >= 10,
+                "many pictures a second come (" + QString::number(count_after - count_before) + " in one second; the test sends 30)");
+            QFile log(h264_log);
+            const int starts = log.open(QIODevice::ReadOnly) ? (int)log.readAll().count("start") : 0;
+            check(starts == 1, "both share one connection to the agent (" + QString::number(starts) + ")");
+            narrow.stop();
+        }
+        QElapsedTimer stopping;
+        stopping.start();
+        wide.stop();
+        check(stopping.elapsed() < 3000, "it stops at once");
+
+        MobileVideo stranger("127.0.0.1", port, "not-the-token", 10, 300, true, true);
+        stranger.start();
+        QImage none;
+        check(!stranger.wait_newer(none, 0, 1500), "a wrong token gets no H.264 picture");
         check(stranger.error().contains("token"), "and is told why (" + stranger.error() + ")");
         stranger.stop();
     }

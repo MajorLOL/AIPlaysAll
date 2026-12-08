@@ -46,23 +46,7 @@
 
 //  FFmpeg 7.1 (the headers of 3rdParty/FFmpeg-7.1; the libraries are the
 //  ones of Qt Multimedia, loaded when they are needed).
-#if defined(_MSC_VER)
-#pragma warning(push, 0)
-#endif
-extern "C"{
-#include <libavcodec/avcodec.h>
-#include <libavformat/avformat.h>
-#include <libavutil/channel_layout.h>
-#include <libavutil/dict.h>
-#include <libavutil/error.h>
-#include <libavutil/frame.h>
-#include <libavutil/opt.h>
-#include <libswresample/swresample.h>
-#include <libswscale/swscale.h>
-}
-#if defined(_MSC_VER)
-#pragma warning(pop)
-#endif
+#include "AIPlaysAll_FFmpeg.h"
 
 //#include <iostream>
 //using std::cout;
@@ -285,152 +269,13 @@ QString state_text(State state){
 
 namespace{
 
-#define AIPA_FFMPEG_FUNCTIONS(X)                        \
-    X(avutil,       avutil_version)                     \
-    X(avutil,       av_frame_alloc)                     \
-    X(avutil,       av_frame_free)                      \
-    X(avutil,       av_frame_get_buffer)                \
-    X(avutil,       av_frame_make_writable)             \
-    X(avutil,       av_frame_copy)                      \
-    X(avutil,       av_dict_set)                        \
-    X(avutil,       av_dict_free)                       \
-    X(avutil,       av_strerror)                        \
-    X(avutil,       av_channel_layout_default)          \
-    X(avutil,       av_channel_layout_uninit)           \
-    X(avutil,       av_mallocz)                         \
-    X(avcodec,      avcodec_version)                    \
-    X(avcodec,      avcodec_find_encoder_by_name)       \
-    X(avcodec,      avcodec_find_encoder)               \
-    X(avcodec,      avcodec_alloc_context3)             \
-    X(avcodec,      avcodec_free_context)               \
-    X(avcodec,      avcodec_open2)                      \
-    X(avcodec,      avcodec_send_frame)                 \
-    X(avcodec,      avcodec_receive_packet)             \
-    X(avcodec,      avcodec_parameters_from_context)    \
-    X(avcodec,      av_packet_alloc)                    \
-    X(avcodec,      av_packet_free)                     \
-    X(avcodec,      av_packet_clone)                    \
-    X(avcodec,      av_packet_rescale_ts)               \
-    X(avformat,     avformat_version)                   \
-    X(avformat,     avformat_network_init)              \
-    X(avformat,     avformat_alloc_output_context2)     \
-    X(avformat,     avformat_new_stream)                \
-    X(avformat,     avformat_free_context)              \
-    X(avformat,     avformat_write_header)              \
-    X(avformat,     av_interleaved_write_frame)         \
-    X(avformat,     av_write_trailer)                   \
-    X(avformat,     avio_open2)                         \
-    X(avformat,     avio_closep)                        \
-    X(avformat,     avformat_open_input)                \
-    X(avformat,     avformat_find_stream_info)          \
-    X(avformat,     avformat_close_input)               \
-    X(swscale,      sws_getCachedContext)               \
-    X(swscale,      sws_scale)                          \
-    X(swscale,      sws_freeContext)                    \
-    X(swscale,      sws_setColorspaceDetails)           \
-    X(swscale,      sws_getCoefficients)                \
-    X(swresample,   swr_alloc_set_opts2)                \
-    X(swresample,   swr_init)                           \
-    X(swresample,   swr_convert)                        \
-    X(swresample,   swr_free)
-
-struct FFmpeg{
-    QLibrary avutil;
-    QLibrary avcodec;
-    QLibrary avformat;
-    QLibrary swscale;
-    QLibrary swresample;
-
-#define AIPA_FFMPEG_POINTER(library, name) decltype(&::name) name = nullptr;
-    AIPA_FFMPEG_FUNCTIONS(AIPA_FFMPEG_POINTER)
-#undef AIPA_FFMPEG_POINTER
-
-    bool ok = false;
-    QString error;      //  English
-    QString version;
-};
-
-void set_library(QLibrary& library, const char* name, int major){
-#if defined(_WIN32)
-    //  As Qt brings them: "avcodec-61.dll" next to the program.
-    library.setFileName(QString("%1-%2").arg(name).arg(major));
-#else
-    //  Linux and macOS: the copies that came with Qt first, wherever the
-    //  package put them (macOS: the app's Frameworks; the AppImage: usr/lib
-    //  next to the program's bin; else Qt's own lib folder), then what the
-    //  system finds. A plain name only searches the system's folders, where
-    //  another major version of FFmpeg may be (Ubuntu 24.04 has 6.1).
-#if defined(__APPLE__)
-    const QString file = QString("lib%1.%2.dylib").arg(name).arg(major);
-#else
-    const QString file = QString("lib%1.so.%2").arg(name).arg(major);
-#endif
-    const QString app = QCoreApplication::applicationDirPath();
-    for (const QString& folder : {
-        app + "/../Frameworks",
-        app + "/../lib",
-        app,
-        QLibraryInfo::path(QLibraryInfo::LibrariesPath),
-    }){
-        if (QFileInfo::exists(folder + "/" + file)){
-            library.setFileName(QDir::cleanPath(folder + "/" + file));
-            return;
-        }
-    }
-    library.setFileNameAndVersion(name, major);
-#endif
-}
-
-FFmpeg* load_ffmpeg(){
-    FFmpeg* ff = new FFmpeg();
-    set_library(ff->avutil, "avutil", LIBAVUTIL_VERSION_MAJOR);
-    set_library(ff->avcodec, "avcodec", LIBAVCODEC_VERSION_MAJOR);
-    set_library(ff->avformat, "avformat", LIBAVFORMAT_VERSION_MAJOR);
-    set_library(ff->swscale, "swscale", LIBSWSCALE_VERSION_MAJOR);
-    set_library(ff->swresample, "swresample", LIBSWRESAMPLE_VERSION_MAJOR);
-    for (QLibrary* library : {&ff->avutil, &ff->avcodec, &ff->avformat, &ff->swscale, &ff->swresample}){
-        if (!library->load()){
-            ff->error = "the library " + library->fileName() + " of FFmpeg is missing (it comes with Qt Multimedia): " + library->errorString();
-            return ff;
-        }
-    }
-#define AIPA_FFMPEG_RESOLVE(library, name)                                              \
-    ff->name = reinterpret_cast<decltype(&::name)>(ff->library.resolve(#name));         \
-    if (ff->name == nullptr){                                                           \
-        ff->error = QString("FFmpeg has no %1 in %2.").arg(#name).arg(ff->library.fileName());  \
-        return ff;                                                                      \
-    }
-    AIPA_FFMPEG_FUNCTIONS(AIPA_FFMPEG_RESOLVE)
-#undef AIPA_FFMPEG_RESOLVE
-
-    //  The headers are of FFmpeg 7.1: the libraries must be of the same
-    //  major versions, or the structures do not match.
-    const unsigned codec = ff->avcodec_version();
-    const unsigned format = ff->avformat_version();
-    const unsigned util = ff->avutil_version();
-    ff->version = QString("avcodec %1.%2.%3, avformat %4.%5.%6, avutil %7.%8.%9")
-        .arg(codec >> 16).arg((codec >> 8) & 0xff).arg(codec & 0xff)
-        .arg(format >> 16).arg((format >> 8) & 0xff).arg(format & 0xff)
-        .arg(util >> 16).arg((util >> 8) & 0xff).arg(util & 0xff);
-    if ((int)(codec >> 16) != LIBAVCODEC_VERSION_MAJOR || (int)(format >> 16) != LIBAVFORMAT_VERSION_MAJOR || (int)(util >> 16) != LIBAVUTIL_VERSION_MAJOR){
-        ff->error = "FFmpeg is of another version (" + ff->version + ") than this program was built for (FFmpeg 7.1).";
-        return ff;
-    }
-    ff->avformat_network_init();
-    ff->ok = true;
-    return ff;
-}
-
-//  Loaded once, the first time; never unloaded.
+//  (AIPlaysAll_FFmpeg: the libraries are shared with the phone's picture)
+using FFmpeg = FFmpegLibrary;
 const FFmpeg& ffmpeg(){
-    static FFmpeg* ff = load_ffmpeg();
-    return *ff;
+    return ffmpeg_library();
 }
-
 QString ff_error(int code){
-    char text[256] = {};
-    ffmpeg().av_strerror(code, text, sizeof(text));
-    return QString::fromUtf8(text);
+    return ffmpeg_error_text(code);
 }
 
 }
@@ -1742,7 +1587,7 @@ private:
                     log_line("the phone's picture and sound, from the agent on " + m_plan.phone_host.toStdString() + ".");
                     phone_video = std::make_unique<MobileVideo>(
                         m_plan.phone_host, m_plan.phone_port, m_plan.phone_token,
-                        std::min(PHONE_FPS, m_plan.spec.fps), PHONE_WIDTH, true
+                        std::min(PHONE_FPS, m_plan.spec.fps), PHONE_WIDTH, true, true
                     );
                     phone_video->start();
                     phone_audio = std::make_unique<MobileAudio>(m_plan.phone_host, m_plan.phone_port, m_plan.phone_token);
