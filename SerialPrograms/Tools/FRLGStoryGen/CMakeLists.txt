@@ -32,6 +32,12 @@ add_executable(frlg_storygen
     Source/Spec_Chapters16to19.cpp
     Source/Spec_Chapter20Towns.cpp
     Source/Spec_Chapter20Later.cpp
+    Source/Story.cpp
+    Source/Story.h
+    Source/StoryUtil.h
+    Source/Story_Fly.cpp
+    Source/Story_Puzzles.cpp
+    Source/Story_Steps.cpp
     Source/main.cpp
 )
 

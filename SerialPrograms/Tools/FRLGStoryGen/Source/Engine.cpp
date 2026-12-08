@@ -97,14 +97,145 @@ GameData::GameData(const Decomp& decomp)
 
     //  Maps with wild encounters.
     Json wild = Json::parse(read_file(join_path(root, "src/data/wild_encounters.json")));
+    std::vector<int> slot_share, water_slots, rock_slots, fish_slots;
+    std::vector<std::vector<int>> rod_slots;
+    auto ints = [](const Json& list){
+        std::vector<int> out;
+        for (const Json& x : list.items()){
+            out.push_back((int)x.as_int());
+        }
+        return out;
+    };
+    auto sum = [](const std::vector<int>& v){
+        int t = 0;
+        for (int x : v){
+            t += x;
+        }
+        return t;
+    };
+    for (const Json& g : wild.get("wild_encounter_groups")->items()){
+        const Json* fields = g.get("fields");
+        if (fields == nullptr){
+            continue;
+        }
+        for (const Json& field : fields->items()){
+            const std::string& type = field.get("type")->as_string();
+            if (type == "land_mons"){
+                slot_share = ints(*field.get("encounter_rates"));
+            }else if (type == "water_mons"){
+                water_slots = ints(*field.get("encounter_rates"));
+            }else if (type == "rock_smash_mons"){
+                rock_slots = ints(*field.get("encounter_rates"));
+            }else if (type == "fishing_mons"){
+                fish_slots = ints(*field.get("encounter_rates"));
+                rod_slots.clear();
+                for (const char* rod : {"old_rod", "good_rod", "super_rod"}){
+                    rod_slots.push_back(ints(*field.get("groups")->get(rod)));
+                }
+            }
+        }
+    }
+    if (slot_share.empty() || sum(slot_share) != 100){
+        throw EngineError("wild_encounters.json: no land_mons encounter_rates that add up to 100");
+    }
+    if (water_slots.empty() || sum(water_slots) != 100){
+        throw EngineError("wild_encounters.json: no water_mons encounter_rates that add up to 100");
+    }
+    if (rock_slots.empty() || sum(rock_slots) != 100){
+        throw EngineError("wild_encounters.json: no rock_smash_mons encounter_rates that add up to 100");
+    }
+    for (const std::vector<int>& slots : rod_slots){
+        int t = 0;
+        for (int i : slots){
+            t += fish_slots[(size_t)i];
+        }
+        if (t != 100){
+            throw EngineError("wild_encounters.json: the fishing_mons encounter_rates of a rod do not add up to 100");
+        }
+    }
+    if (rod_slots.empty()){
+        throw EngineError("wild_encounters.json: the fishing_mons encounter_rates of a rod do not add up to 100");
+    }
+    auto slug_of = [](const std::string& species){
+        std::string s = species.substr(8);
+        for (char& c : s){
+            if (c == '_'){
+                c = '-';
+            }else if (c >= 'A' && c <= 'Z'){
+                c = (char)(c - 'A' + 'a');
+            }
+        }
+        return s;
+    };
     for (const Json& g : wild.get("wild_encounter_groups")->items()){
         for (const Json& e : g.get("encounters")->items()){
             std::string map = e.get("map")->as_string();
-            if (e.get("land_mons") != nullptr){
+            for (const char* kind : {"land_mons", "water_mons", "rock_smash_mons"}){
+                const Json* k = e.get(kind);
+                if (k == nullptr){
+                    continue;
+                }
+                std::map<std::string, int>& rates = kind[0] == 'l' ? land_rate : kind[0] == 'w' ? water_rate : rock_rate;
+                int r = (int)k->get("encounter_rate")->as_int();
+                auto it = rates.find(map);
+                rates[map] = it == rates.end() ? r : std::max(it->second, r);
+            }
+            std::string label = json_str(e, "base_label", "");
+            int game = contains(label, "FireRed") ? 0 : contains(label, "LeafGreen") ? 1 : -1;
+            if (const Json* land = e.get("land_mons")){
                 land_encounters.insert(map);
+                const auto& mons = land->get("mons")->items();
+                if (game >= 0 && mons.size() != slot_share.size()){
+                    throw EngineError("wild_encounters.json: " + label + " has " + std::to_string(mons.size())
+                        + " land slots, not " + std::to_string(slot_share.size()));
+                }
+                for (size_t slot = 0; slot < mons.size(); slot++){
+                    const Json& mon = mons[slot];
+                    std::string slug = slug_of(mon.get("species")->as_string());
+                    land_slugs[map].insert(slug);
+                    int lv = (int)mon.get("max_level")->as_int();
+                    auto it = wild_max_level.find(map);
+                    wild_max_level[map] = it == wild_max_level.end() ? std::max(0, lv) : std::max(it->second, lv);
+                    if (game >= 0){
+                        land_share[map][slug][(size_t)game] += slot_share[slot];
+                    }
+                }
             }
             if (e.get("water_mons") != nullptr){
                 water_encounters.insert(map);
+            }
+            if (game < 0){
+                continue;
+            }
+            for (int which = 0; which < 2; which++){
+                const char* kind = which == 0 ? "water_mons" : "rock_smash_mons";
+                const std::vector<int>& slots = which == 0 ? water_slots : rock_slots;
+                std::map<std::string, Share>& shares = which == 0 ? water_share : rock_share;
+                const Json* k = e.get(kind);
+                if (k == nullptr){
+                    continue;
+                }
+                const auto& mons = k->get("mons")->items();
+                if (mons.size() != slots.size()){
+                    throw EngineError("wild_encounters.json: " + label + " has " + std::to_string(mons.size())
+                        + " " + kind + " slots, not " + std::to_string(slots.size()));
+                }
+                for (size_t slot = 0; slot < mons.size(); slot++){
+                    shares[map][slug_of(mons[slot].get("species")->as_string())][(size_t)game] += slots[slot];
+                }
+            }
+            if (const Json* fishing = e.get("fishing_mons")){
+                const auto& mons = fishing->get("mons")->items();
+                if (mons.size() != fish_slots.size()){
+                    throw EngineError("wild_encounters.json: " + label + " has " + std::to_string(mons.size())
+                        + " fishing slots, not " + std::to_string(fish_slots.size()));
+                }
+                for (size_t rod = 0; rod < rod_slots.size(); rod++){
+                    for (int slot : rod_slots[rod]){
+                        std::string slug = slug_of(mons[(size_t)slot].get("species")->as_string());
+                        fish_share[map][(int)rod][slug][(size_t)game] += fish_slots[(size_t)slot];
+                    }
+                }
             }
         }
     }
@@ -337,6 +468,85 @@ bool WorldState::ability(const std::string& name) const{
 }
 bool WorldState::is_defeated(const MapData& m, const std::string& key) const{
     return defeated.count(std::make_pair(m.id, key)) != 0;
+}
+
+WorldState WorldState::initial(const GameData& gd){
+    WorldState st;
+    st.flags = gd.initial_flags;
+    for (const char* a : {"cut", "surf", "strength", "rock_smash"}){
+        st.abilities[a] = false;
+    }
+    return st;
+}
+
+void WorldState::apply(const Json& change){
+    auto list = [&](const char* key) -> const std::vector<Json>&{
+        static const std::vector<Json> NONE;
+        const Json* v = change.get(key);
+        return v == nullptr ? NONE : v->items();
+    };
+    auto members = [&](const char* key) -> const std::vector<std::pair<std::string, Json>>&{
+        static const std::vector<std::pair<std::string, Json>> NONE;
+        const Json* v = change.get(key);
+        return v == nullptr ? NONE : v->members();
+    };
+    for (const Json& f : list("flags")){
+        flags.insert(f.as_string());
+    }
+    for (const Json& f : list("clear_flags")){
+        flags.erase(f.as_string());
+    }
+    for (const auto& kv : members("vars")){
+        vars[kv.first] = kv.second.as_int();
+    }
+    for (const Json& t : list("defeated")){
+        defeated.emplace(t.items()[0].as_string(), t.items()[1].as_string());
+    }
+    for (const Json& mid : list("reset_objects")){
+        //  The map loaded again: its objects are where the map has them.
+        object_overrides.erase(mid.as_string());
+    }
+    for (const auto& m : members("objects")){
+        auto& mo = object_overrides[m.first];
+        for (const auto& o : m.second.members()){
+            auto it = mo.find(o.first);
+            if (it == mo.end()){
+                it = mo.emplace(o.first, Json::object()).first;
+            }
+            for (const auto& kv : o.second.members()){
+                it->second[kv.first] = kv.second;
+            }
+        }
+    }
+    for (const auto& m : members("tiles")){
+        auto& mt = tile_overrides[m.first];
+        for (const auto& t : m.second.members()){
+            size_t comma = t.first.find(',');
+            int x = std::stoi(t.first.substr(0, comma));
+            int y = std::stoi(t.first.substr(comma + 1));
+            mt[XY(x, y)] = t.second;
+        }
+    }
+    for (const auto& kv : members("abilities")){
+        abilities[kv.first] = kv.second.truthy();
+    }
+    for (const auto& m : members("blocked")){
+        //  Something standing on a tile until we leave the map.
+        auto& s = extra_blocked[m.first];
+        for (const Json& t : m.second.items()){
+            s.emplace((int)t.items()[0].as_int(), (int)t.items()[1].as_int());
+        }
+    }
+    for (const auto& m : members("map_vars")){
+        auto& mv = map_vars[m.first];
+        for (const auto& kv : m.second.members()){
+            mv[kv.first] = kv.second.as_int();
+        }
+    }
+    const Json* clear = change.get("clear_moved_trainers");
+    if (clear != nullptr && clear->truthy()){
+        extra_blocked.clear();
+    }
 }
 
 WorldState WorldState::from_json(const Json& j){
@@ -1729,6 +1939,11 @@ std::string edge_json(const Decomp& d, const Edge& e){
     }
     out += "}";
     return out;
+}
+
+
+int fixed_facing_of(const std::string& movement){
+    return fixed_facing(movement);
 }
 
 

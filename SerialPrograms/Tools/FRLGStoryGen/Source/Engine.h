@@ -18,6 +18,7 @@
 #ifndef PokemonAutomation_FRLGStoryGen_Engine_H
 #define PokemonAutomation_FRLGStoryGen_Engine_H
 
+#include <array>
 #include <map>
 #include <memory>
 #include <optional>
@@ -104,6 +105,21 @@ public:
     std::map<std::string, MansionFloor> mansion;
     std::set<std::string> dark_maps;
 
+    //  Wild Pokemon (story.py): the Kanto species in the grass (cave) of a
+    //  map, both games ("nidoran-f"); how often each comes there of 100,
+    //  [FireRed, LeafGreen]; the same for the water, the rocks and each rod;
+    //  the highest level in the grass; the encounter rates.
+    using Share = std::map<std::string, std::array<int, 2>>;
+    std::map<std::string, std::set<std::string>> land_slugs;
+    std::map<std::string, Share> land_share;
+    std::map<std::string, Share> water_share;
+    std::map<std::string, std::map<int, Share>> fish_share;
+    std::map<std::string, Share> rock_share;
+    std::map<std::string, int> wild_max_level;
+    std::map<std::string, int> land_rate;
+    std::map<std::string, int> water_rate;
+    std::map<std::string, int> rock_rate;
+
     //  {(x,y): (collision, behavior)} for a setmetatile label on map m.
     MetatileTiles metatile_tiles(const MapData& m, const std::string& label) const;
 
@@ -130,6 +146,18 @@ struct WorldState{
     std::map<std::string, std::set<XY>> ice_cracked;
     std::map<std::string, std::map<std::string, int64_t>> map_vars;
     int64_t repel_left = 0;
+    //  Consumables the story bought (ESCAPE_ROPE, MAX_REPEL).
+    std::map<std::string, int64_t> items;
+    //  Where an ESCAPE ROPE goes: (map, x, y), when has_escape.
+    bool has_escape = false;
+    std::string escape_map;
+    int escape_x = 0;
+    int escape_y = 0;
+
+    //  A new game: the flags EventScript_ResetAllMapFlags sets.
+    static WorldState initial(const GameData& gd);
+    //  A "set" step of the story (WorldState.apply()).
+    void apply(const Json& change);
 
     bool ability(const std::string& name) const;
     bool is_defeated(const MapData& m, const std::string& key) const;
@@ -155,6 +183,9 @@ struct MapObject{
     const Json* raw;
 };
 std::vector<MapObject> state_objects(const WorldState& st, const MapData& m);
+//  The way an object of this movement type always faces, or NO_DIR when it
+//  turns (engine.fixed_facing()).
+int fixed_facing_of(const std::string& movement);
 
 
 //  ----------------------------------------------------------------- map view
@@ -173,6 +204,7 @@ struct TileOverride{
 };
 
 class Engine;
+class Builder;
 
 //  Walking info for one map under one world state (engine.MapView).
 class MapView{
@@ -193,6 +225,8 @@ public:
     double soft(int x, int y) const;
     const std::vector<SightEntry>* sight(int x, int y) const;
     const SilphDoor* door(int x, int y) const;
+    bool has_soft(int x, int y) const{ return soft(x, y) != 0; }
+    bool has_sight(int x, int y) const{ return sight(x, y) != nullptr; }
 
     bool land_enc = false;
     bool water_enc = false;
@@ -202,6 +236,7 @@ public:
     std::map<XY, std::string> m_items;
 
 private:
+    friend class Builder;   //  the boulder puzzle takes the boulders away for a while
     bool grid_has(const std::vector<char>& g, int x, int y) const{
         return m.in_bounds(x, y) && g[(size_t)y * m.width + x];
     }
