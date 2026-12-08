@@ -97,6 +97,19 @@ void type_text(Host& host, const QString& text){
     host.shell({"shell", "input text '" + t + "'"});
 }
 
+//  _party_clear_and_type(): the field that has the focus emptied (end, then 40 x delete) and the text typed.  (The search field of the storage keeps
+//  the last search: 7 December, 'shadow' was typed after 'age0-7' and the whole collection of 2002 came up.)
+void party_clear_and_type(Host& host, const QString& text){
+    QStringList keys{"123"};
+    for (int i = 0; i < 40; i++){
+        keys.append("67");
+    }
+    host.shell({"shell", "input keyevent " + keys.join(' ')});
+    host.sleep(0.4);
+    type_text(host, text);
+    host.sleep(0.6);
+}
+
 //  _bag_to_map() where Python has it in a finally: also when the phone (or the person) throws.
 template <typename Fn>
 auto with_way_back(Host& host, Fn fn) -> decltype(fn()){
@@ -686,7 +699,7 @@ StorageLook storage_steps(Host& host, const QString& search){
                 .arg(count.isEmpty() ? QString("count not read") : count).arg(at.first).arg(at.second));
             tap_at(host, at);
             host.sleep(1.5);
-            type_text(host, search);
+            party_clear_and_type(host, search);
             host.sleep(0.8);
             host.shell({"shell", "input", "keyevent", "66"});
             const cv::Mat res = Flow::settled(host, 2.5);
@@ -974,8 +987,7 @@ void search_for(Host& host, const Nav::Lines& lines, const cv::Mat& shot, const 
     }
     tap_at(host, field);
     host.sleep(1.2);
-    type_text(host, text);
-    host.sleep(0.6);
+    party_clear_and_type(host, text);
     host.shell({"shell", "input", "keyevent", "66"});
 }
 
@@ -1500,18 +1512,6 @@ std::pair<int, int> green_or(const cv::Mat& shot, double top, const double fallb
         }
     }
     return xy_of(shot, fallback);
-}
-
-//  _party_clear_and_type(): the field that has the focus emptied (end, then 40 x delete) and the text typed.
-void party_clear_and_type(Host& host, const QString& text){
-    QStringList keys{"123"};
-    for (int i = 0; i < 40; i++){
-        keys.append("67");
-    }
-    host.shell({"shell", "input keyevent " + keys.join(' ')});
-    host.sleep(0.4);
-    type_text(host, text);
-    host.sleep(0.6);
 }
 
 std::optional<std::pair<cv::Mat, Nav::Lines>> party_tab(Host& host, const Beat& beat){

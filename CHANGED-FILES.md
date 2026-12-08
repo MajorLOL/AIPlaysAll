@@ -669,6 +669,7 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngDisplays.cpp`, `PokemonFRLG_RngDisplays.h`
 - M `.../RngManipulation/PokemonFRLG_StarterRng.h` (Find the target myself, 5 December 2026)
+- M `.../RngManipulation/PokemonFRLG_StaticRng.h`, `PokemonFRLG_GiftRng.h` (Find the target myself, 7 December 2026)
 - M `.../RngManipulation/PokemonFRLG_GiftRng.cpp`, `PokemonFRLG_StarterRng.cpp`, `PokemonFRLG_WildRng.cpp`, `PokemonFRLG_RoamingLegendaryRng.cpp`, `PokemonFRLG_EggRng.cpp`
 
 ## A program without a video input takes the card of the setup page (after build 118)

@@ -142,7 +142,7 @@ POINTS = [
                 "battle: done - ", "battle: the party screen was not reached: ", "battle: 'Your Item Bag is full!'",
                 "battle: could not get back to the map - restarting the game"],
         "pictures": ["g_battle_map", "g_battle_menu", "g_battle_home", "g_battle_home_top", "g_battle_welcome",
-                     "g_battle_leagues", "g_battle_claim", "g_battle_claim_N", "g_battle_collect_N", "g_battle_bag_full",
+                     "g_battle_leagues", "g_battle_claim", "g_battle_claim_N", "g_battle_collect_N", "g_battle_bag_full", "g_battle_storage_full",
                      "g_battle_popup_N", "g_battle_sN", "g_battle_party", "g_battle_wait", "g_battle_bars",
                      "g_battle_fight_N", "g_battle_question_N", "g_battle_minigame", "g_battle_giveup", "g_battle_result", "g_battle_reward_catch"],
         "funcs": ["auto_battle", "battle_run", "battle_open_menu", "fight_battle"],

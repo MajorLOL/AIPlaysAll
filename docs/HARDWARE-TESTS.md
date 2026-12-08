@@ -21,6 +21,7 @@ Only test what you have. One item done well helps more than ten done in a hurry.
 - [ ] **1.5 Input Timing Test** (FRLG, Switch). Do: in FireRed or LeafGreen, stand in the overworld and run *Pokémon FRLG > Input Timing Test*. Expect: it opens and closes the start menu a few hundred times and ends with the delay of the picture in ms (median and spread). Send us the numbers and your card.
 - [ ] **1.6 Capture Card Calibration** (developer mode only; for everyone the button *Check colors* on the picture of the programs page does the same check). Do: Switch on the user-icon "Edit Background" color picker, run *Nintendo Switch > Developer Tools > Capture Card Calibration*. Expect: it walks both color pages and names your card's color profile (or prints a 3x4 transform). Send us the log lines.
 - [ ] **1.7 Run health.** Do: let any program run for an hour or more. Expect: every 10 minutes a log line with the memory, the CPU, the threads and the card's fps; the line next to *Output log* stays quiet (not orange) on a computer that keeps up, and *Copy for Claude* has a block "Run health". Send us that block.
+- [ ] **1.8 Two installations at once.** Do: run Pokémon GO Auto play in one installation and FRLG AutoStory in a second, each with its own board, the same capture card. Expect: both run; the second shows the card's picture with a notice instead of black, and neither takes the other's board.
 
 ## 2. Switch programs
 
