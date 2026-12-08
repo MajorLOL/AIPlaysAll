@@ -21,6 +21,9 @@ add_executable(frlg_storygen
     Source/Decomp.h
     Source/Dex.cpp
     Source/Dex.h
+    Source/DexAvailability.cpp
+    Source/DexCollection.h
+    Source/DexReport.cpp
     Source/Engine.cpp
     Source/Engine.h
     Source/Generate.cpp

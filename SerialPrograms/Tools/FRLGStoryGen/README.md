@@ -18,7 +18,8 @@ and needs no build of it.
 | 3 | `story.py` (steps and walking legs) | `Source/Story*.cpp` | Done: every segment and every leg of all three starters the same |
 | 4 | `generate.py` (`PokemonFRLG_AutoStoryData.h`, byte for byte) | `Source/Generate.*` | Done: header, `story.json` and `STORY.md` byte for byte the same |
 | 5 | `gen_dex.py` (`PokemonFRLG_AutoStoryDex.h`, battle data) | `Source/Dex.*` | Done: byte for byte the same |
-| 5b | `dex_availability.py`, `dex_report.py`, `chapter_guide.py` | | Next |
+| 5b | `dex_availability.py`, `dex_report.py` (`PokemonFRLG_AutoStoryDexCollection.h`, the Pokedex collection table) | `Source/DexAvailability.cpp`, `Source/DexReport.cpp` | Done: header and `Pokedex-Availability.md` byte for byte the same |
+| 5c | `chapter_guide.py` (`docs/FRLG-AUTOSTORY.md`) | | Next |
 | 6 | Remove the Python; the Emerald generator (`PokemonRSE/AutoStory/`, same engine) moves with it | | |
 
 The simulations (`battle_sim.py`, `team_sim.py`, `x_items_sim.py`,
@@ -52,6 +53,16 @@ build-storygen/frlg_storygen gen-dex --decomp /path/to/pokefirered --out Pokemon
 
 writes the moves, species and type chart the AutoStory's battles use, as
 `gen_dex.py` does, byte for byte.
+
+```
+build-storygen/frlg_storygen gen-collection --decomp /path/to/pokefirered \
+    --out PokemonFRLG_AutoStoryDexCollection.h --md Pokedex-Availability.md
+```
+
+writes the program's Pokedex collection table (every Pokemon one save can
+register, per game and starter, without trading) as `dex_availability.py`
+and `dex_report.py` do; `--md` also the page, `--json` what
+`dex_availability.py` writes in between.
 
 ## Checking it against the Python generator
 
