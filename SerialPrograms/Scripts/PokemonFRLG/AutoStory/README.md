@@ -9,6 +9,12 @@ program (`SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/`):
 | `PokemonFRLG_AutoStoryDex.h` | `gen_dex.py` | Moves, species and the type chart, for the battle logic |
 | `PokemonFRLG_AutoStoryDexCollection.h` | `dex_availability.py`, `dex_report.py` | Every species one save can register per game and starter (no trading), how many to catch, where and how: the program's Pokedex collection table |
 
+The generator is being moved to C++, one part at a time:
+[`SerialPrograms/Tools/FRLGStoryGen/`](../../../Tools/FRLGStoryGen/README.md).
+Until that is done, these scripts make the headers, and a change to them
+has to go to the C++ part that is already moved (the route engine) too:
+the workflow `frlg-storygen.yml` checks that the two give the same answers.
+
 The headers are generated output. Do not edit them by hand: change the
 scripts and generate them again.
 
