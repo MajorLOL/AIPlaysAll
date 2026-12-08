@@ -3386,8 +3386,19 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                 check(came, "a picture of the live video comes");
                 check(came && small.cols == 704 && small.rows == 880 && serial >= 1, "on the size of the video of gamebot.py");
                 check(came && when >= asked && when <= now_seconds(), "stamped with the moment it came in");
-                const cv::Vec3b pixel = small.empty() ? cv::Vec3b() : small.at<cv::Vec3b>(400, 300);
-                check(std::abs(pixel[2] - 200) < 14 && std::abs(pixel[1] - 30) < 14 && std::abs(pixel[0] - 30) < 14, "with the colours of the phone");
+                //  As JPEG: the red picture of the test. As H.264 (agent 0.6.0, when this computer has FFmpeg): the test pattern of
+                //  phone.h264 (432 x 540, made 704 x 880), black at the top left and red a little to its right.
+                const QString source = stream->describe();
+                if (source.contains("as H.264")){
+                    const cv::Vec3b black = small.empty() ? cv::Vec3b() : small.at<cv::Vec3b>(13, 13);
+                    const cv::Vec3b red = small.empty() ? cv::Vec3b() : small.at<cv::Vec3b>(26, 130);
+                    check(black[0] < 40 && black[1] < 40 && black[2] < 40 && red[2] > 180 && red[1] < 70 && red[0] < 70,
+                        "with the colours of the test pattern, as H.264 (" + source + ")");
+                }else{
+                    const cv::Vec3b pixel = small.empty() ? cv::Vec3b() : small.at<cv::Vec3b>(400, 300);
+                    check(std::abs(pixel[2] - 200) < 14 && std::abs(pixel[1] - 30) < 14 && std::abs(pixel[0] - 30) < 14,
+                        "with the colours of the phone (" + source + ")");
+                }
                 check(stream->healthy() && !stream->describe().isEmpty(), "the video is healthy");
                 const double mark = now_seconds();
                 long long next = 0;
@@ -3704,6 +3715,14 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
     //  The live picture as H.264 (agent 0.6.0): unpacked here with the FFmpeg of Qt, one connection for all who look.
     {
         const FFmpegLibrary& ff = ffmpeg_library();
+        //  (other parts of the test looked at the H.264 picture before: only the connections from here on are counted)
+        const auto h264_starts = [&]{
+            QFile log(h264_log);
+            return log.open(QIODevice::ReadOnly) ? (int)log.readAll().count("start") : 0;
+        };
+        //  (the earlier ones have closed: the last viewer that leaves ends the connection)
+        QThread::msleep(1500);
+        const int starts_before = h264_starts();
         MobileVideo wide("127.0.0.1", port, token, 10, 540, true, true);
         wide.start();
         QImage first;
@@ -3735,8 +3754,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
             wide.latest(newest, &count_after);
             check(count_after - count_before >= 10,
                 "many pictures a second come (" + QString::number(count_after - count_before) + " in one second; the test sends 30)");
-            QFile log(h264_log);
-            const int starts = log.open(QIODevice::ReadOnly) ? (int)log.readAll().count("start") : 0;
+            const int starts = h264_starts() - starts_before;
             check(starts == 1, "both share one connection to the agent (" + QString::number(starts) + ")");
             narrow.stop();
         }
