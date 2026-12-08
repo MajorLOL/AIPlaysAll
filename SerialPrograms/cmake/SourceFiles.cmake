@@ -1579,6 +1579,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_DirectStreamScene.h
     Source/AIPlaysAll/AIPlaysAll_Discord.cpp
     Source/AIPlaysAll/AIPlaysAll_Discord.h
+    Source/AIPlaysAll/AIPlaysAll_FFmpeg.cpp
+    Source/AIPlaysAll/AIPlaysAll_FFmpeg.h
     Source/AIPlaysAll/AIPlaysAll_Home.cpp
     Source/AIPlaysAll/AIPlaysAll_Home.h
     Source/AIPlaysAll/AIPlaysAll_Intro.cpp
@@ -1621,6 +1623,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Panel.h
     Source/AIPlaysAll/AIPlaysAll_PhoneFeed.cpp
     Source/AIPlaysAll/AIPlaysAll_PhoneFeed.h
+    Source/AIPlaysAll/AIPlaysAll_PhoneH264.cpp
+    Source/AIPlaysAll/AIPlaysAll_PhoneH264.h
     Source/AIPlaysAll/AIPlaysAll_PhoneRules.cpp
     Source/AIPlaysAll/AIPlaysAll_PhoneRules.h
     Source/AIPlaysAll/AIPlaysAll_PhoneView.cpp

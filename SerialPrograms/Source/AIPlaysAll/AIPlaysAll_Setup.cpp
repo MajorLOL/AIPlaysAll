@@ -5502,7 +5502,7 @@ public:
             m_video_index = 0;
             if (!m_synthetic && !phone.host.isEmpty()){
                 m_phone = phone;
-                m_phone_video.reset(new MobileVideo(phone.host, phone.port, phone.token, 10, 540));
+                m_phone_video.reset(new MobileVideo(phone.host, phone.port, phone.token, 10, 540, true, true));
                 m_phone_video->start();
             }else if (!m_synthetic){
                 m_error = "The address of the Raspberry Pi is not set.";

@@ -1182,6 +1182,252 @@ class AudioTest(unittest.TestCase):
         self.assertTrue(json.loads(self.agent.ask("GET", "/v1/info")[1])["audio"])
 
 
+class H264Test(unittest.TestCase):
+    """The live picture as H.264 for the computer (/v1/video.h264): scrcpy's server with its own framing, passed on as
+    it comes (here the made-up stream of fake_h264.py)."""
+
+    FIXTURE = os.path.join(HERE, "fixtures", "phone.h264")
+    FAKE_H264 = os.path.join(os.path.dirname(HERE), "fake_h264.py")
+
+    def setUp(self):
+        self.agent = Running()
+        self.addCleanup(self.agent.close)
+
+    def relay(self, *args):
+        self.agent.phone.h264 = agent.H264Relay(self.agent.phone.adb, command=[sys.executable, self.FAKE_H264] + list(args))
+
+    def watch(self, query=""):
+        connection = http.client.HTTPConnection("127.0.0.1", self.agent.port, timeout=15)
+        connection.request("GET", "/v1/video.h264" + query, headers={"Authorization": "Bearer " + self.agent.token})
+        response = connection.getresponse()
+        self.addCleanup(connection.close)
+        self.addCleanup(response.close)
+        return response
+
+    def test_the_server_sends_its_own_framing(self):
+        args = agent.scrcpy_server_args("3.3.3", 0x1234abcd, 1360, 60, framed=True)
+        for wanted in ("send_codec_meta=true", "send_frame_meta=true", "send_device_meta=false", "video_codec=h264",
+                       "max_size=1360", "max_fps=60", "control=false", "audio=false"):
+            self.assertIn(wanted, args)
+        self.assertNotIn("raw_stream=true", args)
+
+    def test_the_relay_is_this_agent_framed(self):
+        relay = agent.H264Relay(agent.Adb(["adb", "-H", "pi"], serial="R5"), ("/tmp/server", "3.3.3"), "2").command_line(60, 1360)
+        self.assertIn("--relay-framed", relay)
+        self.assertEqual(relay[relay.index("--relay-size") + 1], "1360")
+        self.assertEqual(relay[relay.index("--relay-fps") + 1], "60")
+        self.assertEqual(relay[relay.index("--display") + 1], "2")
+        self.assertEqual(relay[relay.index("--serial") + 1], "R5")
+
+    def test_the_video_is_passed_on_as_it_comes(self):
+        os.environ["FAKE_H264_LOOPS"] = "1"
+        os.environ["FAKE_H264_DELAY"] = "0"
+        self.addCleanup(os.environ.pop, "FAKE_H264_LOOPS")
+        self.addCleanup(os.environ.pop, "FAKE_H264_DELAY")
+        self.relay(self.FIXTURE)
+        response = self.watch("?fps=30&size=1000")
+        self.assertEqual(response.status, 200)
+        self.assertEqual(response.getheader("X-Video-Format"), agent.H264_FORMAT)
+        data = response.read()
+        self.assertEqual(data[:4], b"h264")
+        self.assertEqual(struct.unpack(">II", data[4:12]), (432, 540))
+        at, frames, keys = 12, 0, 0
+        while at < len(data):
+            flags, length = struct.unpack(">QI", data[at:at + 12])
+            at += 12 + length
+            if not flags >> 63:
+                frames += 1
+                keys += (flags >> 62) & 1
+        self.assertEqual(at, len(data), "whole packets only")
+        self.assertEqual((frames, keys), (30, 1))
+
+    def test_without_the_server_there_is_no_h264(self):
+        self.agent.phone.h264 = agent.H264Relay(self.agent.phone.adb)
+        status, body, _ = self.agent.ask("GET", "/v1/video.h264")
+        self.assertEqual(status, 501)
+        self.assertIn("install-agent.sh", json.loads(body)["error"])
+        self.assertFalse(json.loads(self.agent.ask("GET", "/v1/info")[1])["video_h264"])
+
+    def test_what_went_wrong_is_told(self):
+        os.environ["FAKE_H264_FAIL"] = "scrcpy's server did not start on the phone: no encoder"
+        self.addCleanup(os.environ.pop, "FAKE_H264_FAIL")
+        self.relay(self.FIXTURE)
+        status, body, _ = self.agent.ask("GET", "/v1/video.h264")
+        self.assertEqual(status, 502)
+        self.assertIn("no encoder", json.loads(body)["error"])
+
+    def test_the_token_and_the_arguments_are_checked(self):
+        self.relay(self.FIXTURE)
+        self.assertEqual(self.agent.ask("GET", "/v1/video.h264", token=None)[0], 401)
+        for query in ("?fps=0", "?fps=61", "?size=100", "?size=5000", "?size=x"):
+            self.assertEqual(self.agent.ask("GET", "/v1/video.h264" + query)[0], 400, query)
+
+
+class ScrcpyControlTest(unittest.TestCase):
+    """The taps, swipes and keys through scrcpy's server: its messages, the plan of a swipe, and `input` when the server
+    is not there."""
+
+    class FakeAdb:
+        command = ["adb"]
+        serial = None
+
+        def __init__(self):
+            self.calls = []
+
+        def run(self, *args, binary=False):
+            self.calls.append(args)
+            return ""
+
+        def quick(self, *args):
+            self.calls.append(("quick",) + args)
+            return ""
+
+        def line(self, *args):
+            self.calls.append(("shell-line",) + args[1:6])
+            return [sys.executable, "-c", "import time; time.sleep(30)"]
+
+    class Wrapped:
+        def __init__(self, s, fail_after=None):
+            self.s = s
+            self.fail_after = fail_after
+
+        def setsockopt(self, *a):
+            pass
+
+        def sendall(self, data):
+            if self.fail_after is not None:
+                if self.fail_after == 0:
+                    raise OSError("broken pipe")
+                self.fail_after -= 1
+            self.s.sendall(data)
+
+        def recv(self, n):
+            return self.s.recv(n)
+
+        def close(self):
+            try:
+                self.s.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+            self.s.close()
+
+    def phone(self, fail_after=None, connect_none=False):
+        here, there = socket.socketpair()
+        self.addCleanup(there.close)
+        adb = self.FakeAdb()
+
+        def connect(port, deadline, alive=None):
+            return None if connect_none else self.Wrapped(here, fail_after)
+        control = agent.ScrcpyControl(adb, ("/tmp/server", "3.3.3"), connect=connect, sleep=lambda s: None, background=False)
+        self.addCleanup(control.close)
+        return agent.Phone(adb, control=control), adb, there
+
+    @staticmethod
+    def read(there, count):
+        there.settimeout(2)
+        data = b""
+        while len(data) < count:
+            data += there.recv(65536)
+        return data
+
+    def test_the_messages_are_scrcpys(self):
+        touch = agent.touch_message(agent.MOTION_DOWN, 884, 1500, True)
+        self.assertEqual(len(touch), 32)
+        self.assertEqual(struct.unpack(">BBqiiHHHii", touch), (2, 0, -2, 884, 1500, 0, 0, 0xFFFF, 0, 0))
+        self.assertEqual(struct.unpack(">BBqiiHHHii", agent.touch_message(agent.MOTION_UP, 1, 2, False))[7], 0)
+        self.assertEqual(agent.key_message(agent.KEY_DOWN, 4), struct.pack(">BBiii", 0, 0, 4, 0, 0))
+        self.assertEqual(agent.text_message("Lapras&cp1745"), b"\x01\x00\x00\x00\x0dLapras&cp1745")
+        args = agent.control_server_args("3.3.3", 0x1234abcd, "2")
+        for wanted in ("control=true", "video=false", "audio=false", "clipboard_autosync=false", "power_on=false",
+                       "send_device_meta=false", "display_id=2"):
+            self.assertIn(wanted, args)
+
+    def test_a_press_is_a_swipe_in_place_as_input_makes_it(self):
+        plan = agent.swipe_plan(100, 200, 100, 200, 120)
+        actions = [struct.unpack(">BBqii", message[:18])[1] for _, message in plan]
+        self.assertEqual(actions[0], agent.MOTION_DOWN)
+        self.assertEqual(actions[-1], agent.MOTION_UP)
+        self.assertEqual(set(actions[1:-1]), {agent.MOTION_MOVE})
+        self.assertAlmostEqual(sum(wait for wait, _ in plan), 0.12)
+        swipe = agent.swipe_plan(0, 0, 160, 800, 80)
+        last_move = struct.unpack(">BBqii", swipe[-2][1][:18])
+        self.assertEqual(last_move[3:5], (160, 800), "the finger is at the end before it goes up")
+
+    def test_a_tap_goes_through_the_server_not_input(self):
+        phone, adb, there = self.phone()
+        phone.tap({"x": 500, "y": 900, "kind": "tap"})
+        data = self.read(there, 64)
+        self.assertEqual(struct.unpack(">BBqii", data[:18])[1:], (0, -2, 500, 900))
+        self.assertEqual(struct.unpack(">BBqii", data[32:50])[1:], (1, -2, 500, 900))
+        self.assertFalse([c for c in adb.calls if c[0] == "quick"], "no `input`")
+        self.assertEqual([c[0] for c in adb.calls[:3]], ["push", "forward", "shell-line"])
+        self.assertEqual(phone.control.source, "scrcpy")
+        phone.key({"key": "BACK"})
+        self.assertEqual(self.read(there, 28), agent.key_message(0, 4) + agent.key_message(1, 4))
+        phone.text({"text": "abc"})
+        self.assertEqual(self.read(there, 8), agent.text_message("abc"))
+        phone.swipes({"strokes": [[1, 2, 3, 4, 16], [5, 6, 7, 8, 16]]})
+        self.assertEqual(len(self.read(there, 32 * 8)), 32 * 8)
+        self.assertFalse([c for c in adb.calls if c[0] == "quick"], "still no `input`")
+
+    def test_without_the_server_input_does_it(self):
+        phone, adb, _ = self.phone(connect_none=True)
+        phone.tap({"x": 500, "y": 900})
+        self.assertIn(("quick", "input", "swipe", 500, 900, 500, 900, 120), adb.calls)
+        self.assertEqual(phone.control.source, "input")
+        self.assertIn("did not start", phone.control.why)
+        #  It is not started again for every tap (SCRCPY_CONTROL_RETRY).
+        starts = len([c for c in adb.calls if c[0] == "push"])
+        phone.tap({"x": 1, "y": 2, "kind": "tap"})
+        self.assertEqual(len([c for c in adb.calls if c[0] == "push"]), starts)
+        self.assertIn(("quick", "input", "tap", 1, 2), adb.calls)
+
+    def test_no_server_at_all_is_input(self):
+        adb = self.FakeAdb()
+        phone = agent.Phone(adb, control=agent.ScrcpyControl(adb))
+        phone.swipe({"x1": 1, "y1": 2, "x2": 3, "y2": 4, "ms": 50})
+        self.assertEqual(adb.calls, [("quick", "input", "swipe", 1, 2, 3, 4, 50)])
+
+    def test_a_server_that_breaks_before_the_touch_lets_input_do_it(self):
+        phone, adb, _ = self.phone(fail_after=0)
+        phone.tap({"x": 5, "y": 6, "kind": "tap"})
+        self.assertIn(("quick", "input", "tap", 5, 6), adb.calls)
+        self.assertEqual(phone.control.source, "input")
+
+    def test_a_touch_that_broke_halfway_is_not_done_twice(self):
+        phone, adb, _ = self.phone(fail_after=1)
+        with self.assertRaises(agent.AgentError) as caught:
+            phone.tap({"x": 5, "y": 6, "kind": "tap"})
+        self.assertEqual(caught.exception.status, 502)
+        self.assertFalse([c for c in adb.calls if c[0] == "quick"], "not again through `input`")
+
+    def test_the_first_touch_does_not_wait_for_the_server(self):
+        adb = self.FakeAdb()
+        started = threading.Event()
+
+        def connect(port, deadline, alive=None):
+            started.wait(5)
+            return None
+        control = agent.ScrcpyControl(adb, ("/tmp/server", "3.3.3"), connect=connect)
+        phone = agent.Phone(adb, control=control)
+        began = time.monotonic()
+        phone.tap({"x": 1, "y": 2, "kind": "tap"})
+        self.assertLess(time.monotonic() - began, 1)
+        self.assertIn(("quick", "input", "tap", 1, 2), adb.calls)
+        started.set()
+
+    def test_the_info_says_what_the_touches_go_through(self):
+        running = Running()
+        self.addCleanup(running.close)
+        info = json.loads(running.ask("GET", "/v1/info")[1])
+        self.assertEqual(info["touch_source"], "input")
+        self.assertIn("video_h264", info)
+        features = json.loads(running.ask("GET", "/v1/ping")[1]).get("features", [])
+        if features:
+            self.assertIn("scrcpy_touch", features)
+            self.assertIn("video_h264", features)
+
+
 class UpdateTest(unittest.TestCase):
     """POST /v1/update: the agent updates itself from its clone, in a unit of its own (here a made-up command)."""
 
