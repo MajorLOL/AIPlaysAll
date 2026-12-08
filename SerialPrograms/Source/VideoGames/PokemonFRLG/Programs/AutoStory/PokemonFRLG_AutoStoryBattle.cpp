@@ -2068,6 +2068,27 @@ StoryBattleResult run_story_battle(
     bool safari = false;
     int run_attempts = 0;
     bool lost = false;
+    //  The trainer is beaten ("PLAYER defeated LEADER BLAINE!", "PLAYER got
+    //  $X for winning!"): no Pokemon of the player is sent in after that.
+    //  (Build 0.3.0.32, Cinnabar Gym, 7 December 2026: after "You have
+    //  earned the VOLCANOBADGE" the overworld with Blaine's text was taken
+    //  for the party menu three times. The D-pad presses of the picks walked
+    //  the player from (5, 5) to (4, 7), the save after the badge was made
+    //  there, and every reset to it failed the walk out of the gym.)
+    bool foe_beaten = false;
+    auto note_win = [&](const std::string& text){
+        if (text.find("defeated") != std::string::npos ||
+            text.find("for winning") != std::string::npos ||
+            text.find("derrotado") != std::string::npos ||
+            text.find("por ganar") != std::string::npos
+        ){
+            if (!foe_beaten){
+                console.log("The trainer is beaten: " + text);
+            }
+            foe_beaten = true;
+        }
+    };
+    int party_after_win = 0;
     int next_slot = 1;
     bool others_started = false;    //  team play: one that is not of the team was sent in
     if (all_down_at_start){
@@ -2908,6 +2929,7 @@ StoryBattleResult run_story_battle(
             last_activity = current_time();
             std::string text;
             Question q = read_question(console, text);
+            note_win(text);
             switch (q){
             case Question::DELETE_MOVE:{
                 bool member_learns = false;
@@ -2992,6 +3014,29 @@ StoryBattleResult run_story_battle(
                 menu_closed_at = current_time();
                 break;
             }
+            if (foe_beaten){
+                //  After the win nobody is sent in: what looks like the
+                //  party menu is the overworld with someone's text (white
+                //  box at the bottom, dark at the left). D-pad presses
+                //  there walk the player off the route. If + opens the
+                //  start menu, the battle is over; else A goes on with the
+                //  text (B alone could stop an evolution).
+                console.log("Looks like the party menu after the trainer was beaten: no pick, the overworld is looked for.", COLOR_ORANGE);
+                if (in_overworld(console, context)){
+                    console.log("Battle over (the overworld).");
+                    return over();
+                }
+                if (++party_after_win > 5){
+                    OperationFailedExceptionWithScreenshot::fire(
+                        ErrorReportMode::SEND_ERROR_REPORT,
+                        "run_story_battle(): The party menu seen again and again after the trainer was beaten.",
+                        console
+                    );
+                }
+                pbf_press_button(context, BUTTON_A, 160ms, 840ms);
+                context.wait_for_all_requests();
+                break;
+            }
             if (seen_battle){
                 memory.lead_faints++;
                 result = StoryBattleResult::LEAD_FAINTED;
@@ -3043,6 +3088,7 @@ StoryBattleResult run_story_battle(
             if (!lost){
                 //  "PLAYER is out of usable POKeMON! PLAYER whited out!"
                 std::string text = read_text(console, BATTLE_TEXT_BOX, true);
+                note_win(text);
                 if (text.find("whited") != std::string::npos ||
                     text.find("blacked") != std::string::npos ||
                     text.find("usable") != std::string::npos
