@@ -22,7 +22,7 @@ std::string sha1_hex(const std::string& data){
     uint32_t h[5] = {0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476, 0xC3D2E1F0};
     std::string msg = data;
     uint64_t bits = (uint64_t)data.size() * 8;
-    msg += (char)0x80;
+    msg += '\x80';
     while (msg.size() % 64 != 56){
         msg += (char)0;
     }
