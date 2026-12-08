@@ -437,6 +437,19 @@ std::optional<std::pair<int, int>> egg_tab(const Nav::Lines& lines, int h){
     return std::nullopt;
 }
 
+bool still_main_menu(const Nav::Lines& lines){
+    bool settings = false;
+    bool items = false;
+    for (const Nav::Line& line : lines){
+        for (const Nav::Word& word : line.words){
+            const QString text = word.text.toUpper();
+            settings = settings || Nav::like(text, "SETTINGS", 0.8);
+            items = items || Nav::like(text, "ITEMS", 0.8);
+        }
+    }
+    return settings && items;
+}
+
 bool eggs_due(Map::Host& host, const EggState& state){
     return host.setting("eggs", true) && host.wall() - state.t >= EGG_EVERY;
 }
@@ -455,6 +468,20 @@ QString incubate_eggs(Map::Host& host, EggState& state){
         host.save_picture("g_eggs_menu.png", shot);
     }else{
         shot = Flow::settled(host, 2.5);
+        for (int attempt = 0; attempt < EGG_OPEN_TRIES; attempt++){
+            const Nav::Lines lines = host.ocr_lines(shot, 100, std::nullopt, 0.6);
+            if (!still_main_menu(lines)){
+                break;
+            }
+            //  (8 Dec 2026, g_eggs_tabs.png: 2.5 s after the tap the main menu was still there - a full storage opens slowly)
+            if (attempt == 0){
+                host.log("eggs: the main menu is still there - waiting for the Pokémon storage");
+            }else{
+                host.log("eggs: the main menu is still there - tapping POKÉMON once more");
+                tap_menu_word(host, lines, "POKEMON", 0.3, 0.9, h, Bag::ITEMS_ICON_DY * h / 2208.0);
+            }
+            shot = Flow::settled(host, 2.5);
+        }
         const std::optional<std::pair<int, int>> tab = egg_tab(host.ocr_lines(shot, 0, (int)(EGG_TABS_BAND * h), 1.0), h);
         if (!tab.has_value()){
             why = "no tab EGGS (debug/g_eggs_tabs.png)";

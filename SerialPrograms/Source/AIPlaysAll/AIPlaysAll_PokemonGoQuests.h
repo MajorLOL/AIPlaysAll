@@ -94,6 +94,7 @@ inline constexpr double EGG_NONE = 2 * 60 * 60;         //  s: after a look that
 inline constexpr int EGG_TRIES = 4;                     //  eggs tapped at most in one look
 inline constexpr double EGG_TAP_UP = 0.10;              //  an egg is tapped this far (a fraction of the WIDTH) above its km label
 inline constexpr double EGG_TILE_UP = 0.10;             //  an incubator is tapped this far above its label
+inline constexpr int EGG_OPEN_TRIES = 2;                //  still the main menu after tapping POKÉMON: wait once more, then tap it once more
 inline constexpr double EGG_TABS_BAND = 0.15;           //  the tabs TAGS / POKÉMON / EGGS are in the top 15 % of the screen
 
 //  gamebot.egg_state: when the eggs were looked at last (the wall clock).
@@ -120,6 +121,8 @@ std::vector<Incubator> egg_incubators(const Nav::Lines& lines);
 //  is left of it.
 std::optional<std::pair<int, int>> egg_tab(const Nav::Lines& lines, int h);
 
+//  still_main_menu(): whether the main menu is still open (SETTINGS and ITEMS are both read; the Pokémon storage has neither).
+bool still_main_menu(const Nav::Lines& lines);
 bool eggs_due(Map::Host& host, const EggState& state);
 //  Returns 'incubated', 'nothing' (no egg without an incubator, or no free incubator that costs nothing) or 'failed'.
 QString incubate_eggs(Map::Host& host, EggState& state);
