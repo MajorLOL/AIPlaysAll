@@ -132,6 +132,7 @@ class Sim:
         self.talk = 0
         self.swipes = 0
         self.typed = ""
+        self.field = ""              # the search field of the storage: it keeps the last search (7 December), until it is emptied
         self.tags = list(self.p.get("tags", []))
         self.tagged = False
         self.low = False
@@ -320,6 +321,8 @@ class Sim:
     def adb(self, args):
         if self.screen == "pname" and args[-2:] == ["keyevent", "66"] and self.p.get("enter_ok"):
             self.name_ok()
+        if len(args) == 2 and args[1].startswith("input keyevent 123 ") and self.screen == "storage":
+            self.field = self.field[:max(0, len(self.field) - args[1].split().count("67"))]    # (end, then delete)
         if len(args) == 2 and args[1].startswith("input text "):
             text = args[1][len("input text "):].strip("'").replace("%s", " ")
             if self.screen in ("plist", "pname"):
@@ -330,7 +333,8 @@ class Sim:
             elif self.screen == "form":
                 self.typed = text
             elif self.screen == "storage":
-                found = self.p.get("search", {}).get(text)
+                self.field += text
+                found = self.p.get("search", {}).get(self.field)
                 self.order = list(found) if found is not None else []
 
 
@@ -664,6 +668,9 @@ def stories():
     sim("scan_flag_shadow", [call("scan_collection", flag="shadow")], search={"shadow": [1, 4]},
         collection={"mons": [{"id": "swalot-%d-15-15-15" % MONS[1]["cp"], "species": "swalot"},
                              {"id": "lapras-%d-13-12-15" % MONS[4]["cp"], "species": "lapras"}, {"id": "eevee-1-0-0-0", "species": "eevee"}]})
+    # (the week, then the shadow ones: the field still holds 'age0-7' when 'shadow' is typed - emptied first, 7 December)
+    sim("scan_week_then_shadow", [call("scan_collection", search="age0-7"), call("scan_collection", flag="shadow")],
+        search={"age0-7": [2, 3], "shadow": [1, 4]}, collection={"mons": [{"id": "old-1", "species": "swalot"}]})
     sim("scan_appraisal_closes", [call("scan_collection", limit=4)], closes_after=2, talk=2)
     sim("scan_no_appraise_in_the_menu", [call("scan_collection", limit=3)], menu_words=["FAVORITE", "TRANSFER"])
     sim("scan_the_professor_never_stops", [call("scan_collection", limit=3)], talk=99)

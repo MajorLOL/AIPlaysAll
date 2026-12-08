@@ -743,6 +743,16 @@ Info open_menu(Host& host, bool restart, bool stay, bool leagues_only){
                 host.tap(at.x, at.y);
                 info.why = "the item bag is full: the reward of the last set cannot be collected";
                 break;
+            }else if (kind == "other" && Nav::storage_full_popup(lines)){
+                //  'Your Pokémon storage is full.' (7 December, after COLLECT: the reward of the last set is a Pokémon), the same way:
+                //  its X closes it - never MANAGE POKÉMON or GO TO UPGRADES; nothing is sent away, room is made by the player.
+                const Point at = frac_xy(BAG_FULL_CLOSE[0], BAG_FULL_CLOSE[1]);
+                host.log(QString("battle: 'Your Pokémon storage is full.' - the reward of the last set does not fit; closing it with the X at "
+                                 "(%1, %2) (never MANAGE POKÉMON or GO TO UPGRADES) - no battles until there is room in the Pokémon storage").arg(at.x).arg(at.y));
+                host.save_picture("g_battle_storage_full.png", shot);
+                host.tap(at.x, at.y);
+                info.why = "the Pokémon storage is full: the reward of the last set cannot be collected";
+                break;
             }else if (claim.since != 0.0 && kind == "other"){       //  the screens after the claim button
                 if (after_claim(shot, lines, k)){
                     break;
