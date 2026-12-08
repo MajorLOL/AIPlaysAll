@@ -175,6 +175,10 @@ bool wait_for_result(Host& host, State& state, double t_throw){
             }
         }
         if (host.wall() - t_throw > Throw::RESULT_WINDOW){
+            //  (build 0.3.0.44: every catch waited the whole window - what was on the screen then?)
+            host.log(QString("result: nothing recognised %1 s after the throw - the screen reads as '%2' (%3) (debug/g_catch_wait.png)")
+                .arg(fixed(Throw::RESULT_WINDOW, 0), screen.first, fixed(screen.second, 2)));
+            host.save_picture("g_catch_wait.png", img);
             return false;
         }
         host.sleep(host.quick_live() ? Throw::POLL_PAUSE_LIVE : Throw::POLL_PAUSE);

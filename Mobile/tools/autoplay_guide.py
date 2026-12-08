@@ -184,7 +184,7 @@ POINTS = [
                 "free incubator (the infinite one or one with 'N USE'). An incubator that costs PokeCoins, or a "
                 "screen that sells something, is never touched.",
         "log": ["eggs: looking for an egg without an incubator", "eggs: the egg of ", "eggs: the incubator "],
-        "pictures": ["g_eggs_tabs"],
+        "pictures": ["g_eggs_menu", "g_eggs_tabs"],
         "funcs": ["eggs_due", "incubate_eggs", "egg_tab"],
         "stop": "Go back to the map and press Start.",
     },
@@ -237,7 +237,7 @@ POINTS = [
                 "after a clear hit to skip the animation and checks on the map whether it was caught.",
         "log": ["encounter opened", " thrown", "too many misses - running away", "berry fed"],
         "pictures": ["g_vangscherm", "g_berries", "g_richten", "g_ring_N", "g_ring_unreadable_N",
-                     "g_ring_none_N", "g_flight_N", "g_catch_result", "g_fast_back"],
+                     "g_ring_none_N", "g_flight_N", "g_catch_result", "g_catch_wait", "g_fast_back"],
         "funcs": ["do_encounter", "throw_ball", "fast_catch_leave"],
         "stop": "Finish the catch by hand (or run away) and press Start.",
     },

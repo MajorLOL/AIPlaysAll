@@ -451,7 +451,8 @@ QString incubate_eggs(Map::Host& host, EggState& state){
     QString result = "failed";
     QString why;
     if (!tap_menu_word(host, host.ocr_lines(shot, 100, std::nullopt, 0.6), "POKEMON", 0.3, 0.9, h, Bag::ITEMS_ICON_DY * h / 2208.0)){
-        why = "no POKÉMON in the main menu";
+        why = "no POKÉMON in the main menu (debug/g_eggs_menu.png)";
+        host.save_picture("g_eggs_menu.png", shot);
     }else{
         shot = Flow::settled(host, 2.5);
         const std::optional<std::pair<int, int>> tab = egg_tab(host.ocr_lines(shot, 0, (int)(EGG_TABS_BAND * h), 1.0), h);

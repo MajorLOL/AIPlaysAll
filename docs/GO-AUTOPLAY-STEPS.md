@@ -172,7 +172,7 @@ Main menu, POKEMON, tab EGGS: the egg with the fewest km that has no incubator g
 
 **In the log:** `eggs: looking for an egg without an incubator`, `eggs: the egg of`, `eggs: the incubator`
 
-**Picture:** `g_eggs_tabs.png`
+**Picture:** `g_eggs_menu.png`, `g_eggs_tabs.png`
 
 **Then:** Back to the map.
 
@@ -246,7 +246,7 @@ Feeds a berry when one is allowed, aims at the ring (*Throw*: Realistic, Nice, G
 
 **In the log:** `encounter opened`, `thrown`, `too many misses - running away`, `berry fed`
 
-**Picture:** `g_vangscherm.png`, `g_berries.png`, `g_richten.png`, `g_ring_<n>.png`, `g_ring_unreadable_<n>.png`, `g_ring_none_<n>.png`, `g_flight_<n>.png`, `g_catch_result.png`, `g_fast_back.png`
+**Picture:** `g_vangscherm.png`, `g_berries.png`, `g_richten.png`, `g_ring_<n>.png`, `g_ring_unreadable_<n>.png`, `g_ring_none_<n>.png`, `g_flight_<n>.png`, `g_catch_result.png`, `g_catch_wait.png`, `g_fast_back.png`
 
 **Then:** The map.
 

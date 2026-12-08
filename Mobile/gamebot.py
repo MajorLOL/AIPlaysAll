@@ -3905,6 +3905,10 @@ def wait_for_result(brain, t_throw):
                 tap_catch_result(btn, "its button seen while waiting")
                 return False
         if time.time() - t_throw > RESULT_WINDOW:
+            # (build 0.3.0.44: every catch waited the whole window - what was on the screen then?)
+            log(f"result: nothing recognised {RESULT_WINDOW:.0f} s after the throw - the screen reads as '{name}' ({score:.2f}) "
+                "(debug/g_catch_wait.png)")
+            save_async("g_catch_wait.png", img)
             return False
         time.sleep(POLL_PAUSE_LIVE if S.quick_screenshot.live else POLL_PAUSE)
 
@@ -4563,7 +4567,8 @@ def incubate_eggs():
     h, w = shot.shape[:2]
     result, why = "failed", ""
     if not _tap_menu_word(ocr_lines(shot, 100, None, 0.6), "POKEMON", 0.3, 0.9, h, ITEMS_ICON_DY * h / 2208):
-        why = "no POKÉMON in the main menu"
+        why = "no POKÉMON in the main menu (debug/g_eggs_menu.png)"
+        save_async("g_eggs_menu.png", shot)
     else:
         shot = _settled(2.5)
         tab = egg_tab(ocr_lines(shot, 0, int(EGG_TABS_BAND * h)), h)
