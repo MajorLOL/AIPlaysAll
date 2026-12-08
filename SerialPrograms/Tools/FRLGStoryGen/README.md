@@ -14,8 +14,8 @@ and needs no build of it.
 | Step | Python | C++ | Status |
 |---|---|---|---|
 | 1 | `frlg_data.py`, `engine.py` (map data, route search) | `Source/Decomp.*`, `Source/Engine.*` | Done: all 10,323 route searches of a whole run are the same |
-| 2 | `story.py` (steps and walking legs) | | Next |
-| 3 | `story_spec.py` (the story itself) | | |
+| 2 | `story_spec.py` (the story itself: 226 segments) | `Source/Spec*.cpp` | Done: every segment the same, key order included |
+| 3 | `story.py` (steps and walking legs) | | Next |
 | 4 | `generate.py` (`PokemonFRLG_AutoStoryData.h`, byte for byte) | | |
 | 5 | `gen_dex.py`, `dex_availability.py`, `dex_report.py`, `chapter_guide.py` | | |
 | 6 | Remove the Python; the Emerald generator (`PokemonRSE/AutoStory/`, same engine) moves with it | | |
@@ -49,6 +49,21 @@ has to stay the one in the repository); the C++ check about a minute. The
 workflow `.github/workflows/frlg-storygen.yml` does both, the check on all
 three systems.
 
-What makes the answers the same: the costs are the same doubles added in
+The story: `check/spec_dump.py` writes `story_spec.spec()` as JSON lines
+(the initial state, then one line per segment, keys in their own order), and
+`check-spec` builds the C++ story and compares it line by line:
+
+```
+python3 check/spec_dump.py spec.jsonl
+build-storygen/frlg_storygen check-spec --expect spec.jsonl
+```
+
+The helpers of `story_spec.py` are C++ functions of the same names; their
+keyword arguments are option structs (`talk(map, {.xy = {3, 4}, .mode =
+"yes"})`). One trap: in a braced list of one element that is already a JSON
+value, `{save()}` is a copy of that value, not a list; `L(save())` is the
+list.
+
+What makes the route answers the same: the costs are the same doubles added in
 the same order, the moves of a tile are tried in the same order, and the
 search breaks ties the way Python's `heapq` does with its counter.

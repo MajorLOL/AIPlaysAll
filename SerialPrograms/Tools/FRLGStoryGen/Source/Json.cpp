@@ -497,6 +497,103 @@ void python_json_string(std::string& out, const std::string& s){
     out += '"';
 }
 
+Json obj(std::initializer_list<std::pair<std::string, Json>> members){
+    Json j = Json::object();
+    for (const auto& kv : members){
+        j[kv.first] = kv.second;
+    }
+    return j;
+}
+Json arr(){
+    return Json::array();
+}
+Json operator+(const Json& a, const Json& b){
+    Json out = a;
+    out += b;
+    return out;
+}
+Json& operator+=(Json& a, const Json& b){
+    if (!a.is_array() || !b.is_array()){
+        //  What the two sides were, to find the step that made them.
+        std::string left, right;
+        a.dump_ordered(left);
+        b.dump_ordered(right);
+        throw JsonError("JSON: + of something that is not a list: " + left.substr(0, 300) + "  +  " + right.substr(0, 300));
+    }
+    for (const Json& x : b.items()){
+        a.items().push_back(x);
+    }
+    return a;
+}
+
+bool Json::operator==(const Json& x) const{
+    if (m_type != x.m_type){
+        //  Python: 1 == True == 1.0
+        bool num_a = m_type == Type::INT || m_type == Type::BOOL || m_type == Type::FLOAT;
+        bool num_b = x.m_type == Type::INT || x.m_type == Type::BOOL || x.m_type == Type::FLOAT;
+        return num_a && num_b && as_double() == x.as_double();
+    }
+    switch (m_type){
+    case Type::NUL:     return true;
+    case Type::BOOL:    return m_bool == x.m_bool;
+    case Type::INT:     return m_int == x.m_int;
+    case Type::FLOAT:   return m_float == x.m_float;
+    case Type::STRING:  return m_string == x.m_string;
+    case Type::ARRAY:   return m_array == x.m_array;
+    case Type::OBJECT:
+    default:{
+        //  Python dicts: the same keys and values, in any order.
+        if (m_object.size() != x.m_object.size()){
+            return false;
+        }
+        for (const auto& kv : m_object){
+            const Json* v = x.get(kv.first);
+            if (v == nullptr || !(*v == kv.second)){
+                return false;
+            }
+        }
+        return true;
+    }
+    }
+}
+
+std::string Json::dump_ordered() const{
+    std::string out;
+    dump_ordered(out);
+    return out;
+}
+void Json::dump_ordered(std::string& out) const{
+    if (m_type == Type::ARRAY){
+        out += '[';
+        bool first = true;
+        for (const Json& x : m_array){
+            if (!first){
+                out += ',';
+            }
+            first = false;
+            x.dump_ordered(out);
+        }
+        out += ']';
+        return;
+    }
+    if (m_type == Type::OBJECT){
+        out += '{';
+        bool first = true;
+        for (const auto& kv : m_object){
+            if (!first){
+                out += ',';
+            }
+            first = false;
+            python_json_string(out, kv.first);
+            out += ':';
+            kv.second.dump_ordered(out);
+        }
+        out += '}';
+        return;
+    }
+    dump(out);
+}
+
 void Json::dump(std::string& out) const{
     switch (m_type){
     case Type::NUL:

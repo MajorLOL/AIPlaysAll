@@ -1,0 +1,276 @@
+/*  FRLG Story Generator: the story, chapters 6 to 8
+ *
+ *  From: https://github.com/PokemonAutomation/
+ *
+ */
+
+#include <algorithm>
+#include "Spec.h"
+
+namespace PokemonAutomation{
+namespace FRLGStoryGen{
+namespace Spec{
+
+
+bool can_fly(const std::string& starter){
+    return std::find(FLY_VARIANTS.begin(), FLY_VARIANTS.end(), starter) != FLY_VARIANTS.end();
+}
+
+
+//  ---------------------------------------------------------------- chapter 6
+//  Snorlax -> Routes 12-15 -> Fuchsia: Safari Zone (Surf, Gold Teeth),
+//  Warden (Strength), Soul Badge.
+Json CHAPTER6(){
+    return {
+        obj({
+            {"id", "C6_01_SNORLAX_TO_FUCHSIA"}, {"chapter", 6},
+            {"title", "Wake Snorlax (Poke Flute), Routes 12-15 to Fuchsia City"},
+            {"steps", Json{
+                //  Route12_EventScript_Snorlax: "use the Poke Flute?" YES -> wild battle.
+                //  Running away also removes it (B_OUTCOME_RAN).
+                talk("MAP_ROUTE12", {.xy = {14, 70}, .mode = "yes", .label = "Snorlax", .dirs = {"down"}}),
+                cutscene(3000, 30000, "Poke Flute"),
+                battle("Snorlax", 40000, true),
+                cutscene(1000, 15000, "Snorlax gone"),
+                setst({{"flags", {"FLAG_HIDE_ROUTE_12_SNORLAX", "FLAG_WOKE_UP_ROUTE_12_SNORLAX"}}}),
+            } + candy("MAP_ROUTE12", {9, 116}, "FLAG_HIDDEN_ITEM_ROUTE12_RARE_CANDY", "RareCandyRoute12")
+              + buy("MAP_FUCHSIA_CITY_MART", {2, 3}, 0, 5, "BuyUltraBalls") + Json{
+                heal(PC("FUCHSIA"), "Route12ToFuchsiaPC"),
+                save(),
+            }},
+        }),
+        obj({
+            {"id", "C6_02_SAFARI_ZONE"}, {"chapter", 6},
+            {"title", "Safari Zone: HM03 Surf and the Gold Teeth, the Warden gives HM04 Strength"},
+            {"steps", {
+                //  FuchsiaCity_SafariZone_Entrance_EventScript_EntryTriggerMid: YES, 500.
+                //  Three of its pages end a message (no advance arrow): 90 s.
+                go("MAP_FUCHSIA_CITY_SAFARI_ZONE_ENTRANCE", {{4, 3}}, "ToSafariDesk", {.trigger = true}),
+                cutscene(4000, 90000, "Join the Safari Game", {.answer = "yes"}),
+                setst({{"vars", obj({{"VAR_MAP_SCENE_FUCHSIA_CITY_SAFARI_ZONE_ENTRANCE", 2}})}}),
+                pos("MAP_SAFARI_ZONE_CENTER", 26, 30, "up"),
+                talk("MAP_SAFARI_ZONE_WEST", {.xy = {28, 14}, .mode = "talk", .label = "GoldTeeth"}),
+                cutscene(1000, 15000, "Gold Teeth"),
+                setst({{"flags", {"FLAG_HIDE_SAFARI_ZONE_WEST_GOLD_TEETH"}}}),
+                talk("MAP_SAFARI_ZONE_SECRET_HOUSE", {.xy = {6, 5}, .mode = "talk", .label = "SecretHouse"}),
+                cutscene(3000, 30000, "HM03 Surf"),
+                setst({{"flags", {"FLAG_GOT_HM03"}}}),
+                //  Walking back would take more than the 600 steps, so use them up
+                //  outside the grass: SafariZone_EventScript_TimesUp warps us to the
+                //  entrance (4,1), we step out to (4,2) and ExitWarpIn walks 2 down.
+                obj({{"oscillate", obj({{"map", "MAP_SAFARI_ZONE_WEST"}, {"tiles", rect(10, 6, 16, 12)}})}, {"label", "SafariUseUpSteps"}}),
+                cutscene(4000, 40000, "Time's up"),
+                setst({{"vars", obj({{"VAR_MAP_SCENE_FUCHSIA_CITY_SAFARI_ZONE_ENTRANCE", 0}})}}),
+                pos("MAP_FUCHSIA_CITY_SAFARI_ZONE_ENTRANCE", 4, 4, "down"),
+                //  FuchsiaCity_WardensHouse_EventScript_Warden -> GiveGoldTeeth.
+                talk("MAP_FUCHSIA_CITY_WARDENS_HOUSE", {.xy = {3, 5}, .mode = "talk", .label = "Warden"}),
+                cutscene(3000, 40000, "HM04 Strength"),
+                setst({{"flags", {"FLAG_GOT_HM04"}}}),
+                //  (The Rare Candy here is behind boulders: Strength comes later.)
+                heal(PC("FUCHSIA"), "WardenToFuchsiaPC"),
+                save(),
+            }},
+        }),
+        obj({
+            {"id", "C6_03_GRIND_KOGA"}, {"chapter", 6},
+            {"title", "Train on Route 15 for Koga"},
+            {"steps", grind_all("KOGA", "MAP_ROUTE15", rect(0, 0, 70, 20), PC("FUCHSIA"), "GrindRoute15") + L(save())},
+        }),
+        obj({
+            {"id", "C6_04_KOGA"}, {"chapter", 6},
+            {"title", "Defeat Koga (Soul Badge)"},
+            {"steps", {
+                talk("MAP_FUCHSIA_CITY_GYM", {.xy = {7, 13}, .mode = "battle", .label = "Koga"}),
+                cutscene(3000, 60000, "Soul Badge + TM06"),
+                //  Save at once: a failure on the way out must not cost the badge.
+                save(),
+                setst({{"flags", {"FLAG_DEFEATED_KOGA", "FLAG_BADGE05_GET", "FLAG_GOT_TM06_FROM_KOGA"}}}),
+                heal(PC("FUCHSIA"), "KogaToFuchsiaPC"),
+                save(),
+            }},
+        }),
+    };
+}
+
+
+//  ---------------------------------------------------------------- chapter 7
+//  Tea for the gate guard -> Saffron: Silph Co. (Card Key, rival, Lapras,
+//  Giovanni) -> Surf and Strength on Lapras -> Marsh Badge.
+Json CHAPTER7(){
+    return {
+        obj({
+            {"id", "C7_01_TO_SAFFRON"}, {"chapter", 7},
+            {"title", "To Saffron City (the gate guard gets the Tea)"},
+            {"steps", {
+                //  Route8_WestEntrance_EventScript_GuardTriggerMid with FLAG_GOT_TEA:
+                //  one var opens all four gates. The player turns up to the guard
+                //  and walks up one tile to him (Route8_WestEntrance_Movement_
+                //  WalkToGuardMid): the scene ends at (6, 4) facing up. Only
+                //  (1, 5) of the west doorway is the exit (an arrow warp).
+                only(strings(FLY_VARIANTS), L(fly("HEAL_LOCATION_LAVENDER_TOWN", "ToLavender"))),
+                go("MAP_ROUTE8_WEST_ENTRANCE", {{6, 5}}, "ToSaffronGate", {.trigger = true}),
+                cutscene(4000, 40000, "The guard drinks the tea"),
+                setst({{"vars", obj({{"VAR_MAP_SCENE_ROUTE5_ROUTE6_ROUTE7_ROUTE8_GATES", 1}})}}),
+                pos("MAP_ROUTE8_WEST_ENTRANCE", 6, 4, "up"),
+                heal(PC("SAFFRON"), "GateToSaffronPC"),
+                save(),
+            }},
+        }),
+        obj({
+            {"id", "C7_02_SILPH_CARD_KEY"}, {"chapter", 7},
+            {"title", "Silph Co.: get the Card Key on 5F"},
+            {"steps", {
+                talk("MAP_SILPH_CO_5F", {.xy = {22, 21}, .mode = "talk", .label = "CardKey"}),
+                cutscene(1000, 20000, "Card Key"),
+                setst({{"flags", {"FLAG_HIDE_SILPH_CO_5F_CARD_KEY"}}}),
+                heal(PC("SAFFRON"), "CardKeyToSaffronPC"),
+                save(),
+            }},
+        }),
+        obj({
+            {"id", "C7_03_SILPH_GIOVANNI"}, {"chapter", 7},
+            {"title", "Silph Co.: rival on 7F, Lapras, Giovanni on 11F"},
+            {"steps", {
+                //  SilphCo_7F_EventScript_RivalTriggerBottom (VAR_MAP_SCENE_SILPH_CO_7F == 0).
+                go("MAP_SILPH_CO_7F", {{2, 5}, {2, 4}}, "ToSilphRival", {.trigger = true}),
+                battle("Rival (Silph Co.)", 40000),
+                cutscene(3000, 60000, "Rival leaves"),
+                setst({{"vars", obj({{"VAR_MAP_SCENE_SILPH_CO_7F", 1}})}, {"flags", {"FLAG_HIDE_SILPH_RIVAL"}}}),
+                //  SilphCo_7F_EventScript_LaprasGuy: "nickname?" -> NO (B).
+                talk("MAP_SILPH_CO_7F", {.xy = {0, 7}, .mode = "talk", .label = "LaprasGuy"}),
+                cutscene(4000, 40000, "Lapras"),
+                setst({{"flags", {"FLAG_GOT_LAPRAS_FROM_SILPH"}}}),
+                //  SilphCo_11F_EventScript_GiovanniTriggerRight.
+                go("MAP_SILPH_CO_11F", {{6, 15}, {5, 15}}, "ToSilphGiovanni", {.trigger = true}),
+                cutscene(2000, 30000, "Giovanni"),
+                battle("Giovanni (Silph Co.)", 40000),
+                cutscene(3000, 60000, "Giovanni leaves"),
+                setst({{"vars", obj({{"VAR_MAP_SCENE_SILPH_CO_11F", 1}})},
+                       {"flags", {"FLAG_HIDE_SAFFRON_ROCKETS", "FLAG_HIDE_SILPH_ROCKETS"}},
+                       {"clear_flags", {"FLAG_HIDE_SAFFRON_CIVILIANS"}}}),
+                heal(PC("SAFFRON"), "SilphToSaffronPC"),
+                save(),
+            }},
+        }),
+        obj({
+            {"id", "C7_04_HMS_AND_GRIND"}, {"chapter", 7},
+            {"title", "Teach Surf and Strength to Lapras, train for Sabrina"},
+            {"steps", each(STARTERS, [](const std::string& v){
+                    //  Lapras (Lv. 25) knows Mist, Body Slam, Confuse Ray, Perish Song.
+                    //  (With HM02 Fly in the TM Case the HMs after it move down one.)
+                    return only({v}, {
+                        teach(2 + can_fly(v), LAPRAS_SLOT(v), "SURF", "", 0),
+                        teach(3 + can_fly(v), LAPRAS_SLOT(v), "STRENGTH", "", 3),
+                    });
+                })
+                + L(setst({{"abilities", obj({{"surf", true}, {"strength", true}})}}))
+                + grind_all("SABRINA", "MAP_ROUTE7", rect(11, 2, 18, 6), PC("CELADON"), "GrindRoute7Sabrina") + L(save())},
+        }),
+        obj({
+            {"id", "C7_05_SABRINA"}, {"chapter", 7},
+            {"title", "Defeat Sabrina (Marsh Badge)"},
+            {"steps", {
+                talk("MAP_SAFFRON_CITY_GYM", {.xy = {14, 11}, .mode = "battle", .label = "Sabrina"}),
+                cutscene(3000, 60000, "Marsh Badge + TM04"),
+                //  Save at once: a failure on the way out must not cost the badge.
+                save(),
+                setst({{"flags", {"FLAG_DEFEATED_SABRINA", "FLAG_BADGE06_GET", "FLAG_GOT_TM04_FROM_SABRINA"}}}),
+                heal(PC("SAFFRON"), "SabrinaToSaffronPC"),
+                save(),
+            }},
+        }),
+    };
+}
+
+
+//  ---------------------------------------------------------------- chapter 8
+//  Surf to Cinnabar -> Pokemon Mansion (Secret Key) -> Volcano Badge.
+//  CinnabarIsland_Gym_EventScript_Quiz1..6: the YES/NO answer that opens
+//  each door (a wrong answer starts a trainer battle instead).
+static Json cinnabar_quiz_steps(){
+    static const std::vector<std::pair<std::pair<int, int>, const char*>> CINNABAR_QUIZ{
+        {{22, 10}, "yes"}, {{15, 2}, "no"}, {{13, 10}, "no"},
+        {{13, 17}, "no"}, {{1, 18}, "yes"}, {{1, 10}, "no"},
+    };
+    Json out = arr();
+    int n = 0;
+    for (const auto& q : CINNABAR_QUIZ){
+        n++;
+        out.push_back(talk("MAP_CINNABAR_ISLAND_GYM", {.xy = {q.first.first, q.first.second}, .mode = q.second, .label = fmt("Quiz%d", n)}));
+        out.push_back(cutscene(2000, 30000, fmt("Quiz %d answer", n)));
+        out.push_back(setst({{"flags", {fmt("FLAG_CINNABAR_GYM_QUIZ_%d", n)}},
+                             {"script_tiles", {{"MAP_CINNABAR_ISLAND_GYM", fmt("CinnabarIsland_Gym_EventScript_OpenDoor%d", n)}}}}));
+    }
+    return out;
+}
+
+Json CHAPTER8(){
+    return {
+        obj({
+            {"id", "C8_01_TO_CINNABAR"}, {"chapter", 8},
+            {"title", "Via Pallet Town, surf Route 21 to Cinnabar Island"},
+            {"steps", {
+                only(strings(FLY_VARIANTS), L(fly("HEAL_LOCATION_PALLET_TOWN", "ToPallet"))),
+                heal(PC("CINNABAR"), "SaffronToCinnabarPC"),
+                save(),
+            }},
+        }),
+        obj({
+            {"id", "C8_02_MANSION"}, {"chapter", 8},
+            {"title", "Pokemon Mansion: switches, the Secret Key"},
+            {"steps", {
+                go("MAP_POKEMON_MANSION_1F", {{8, 33}}, "ToMansion"),
+                obj({{"switch_puzzle", obj({{"goal", talk("MAP_POKEMON_MANSION_B1F", {.xy = {5, 7}})}})}, {"label", "MansionSwitches"}}),
+                talk("MAP_POKEMON_MANSION_B1F", {.xy = {5, 7}, .mode = "talk", .label = "SecretKey"}),
+                cutscene(1000, 20000, "Secret Key"),
+                //  CinnabarIsland_EventScript_CheckUnlockGym: VAR_TEMP_1 = 1 from now on.
+                setst({{"flags", {"FLAG_HIDE_POKEMON_MANSION_B1F_SECRET_KEY"}},
+                       {"map_vars", obj({{"MAP_CINNABAR_ISLAND", obj({{"VAR_TEMP_1", 1}})}})}}),
+                //  The way back to the front door may need other switch states.
+                obj({{"switch_puzzle", obj({{"goal_tiles", {{"MAP_POKEMON_MANSION_1F", 8, 32}, {"MAP_POKEMON_MANSION_1F", 8, 33},
+                                                             {"MAP_POKEMON_MANSION_1F", 34, 33}, {"MAP_POKEMON_MANSION_1F", 34, 32}}}})},
+                     {"label", "MansionSwitchesBack"}}),
+                heal(PC("CINNABAR"), "MansionToCinnabarPC"),
+                save(),
+            }},
+        }),
+        obj({
+            {"id", "C8_03_GRIND_BLAINE"}, {"chapter", 8},
+            {"title", "Train in the Pokemon Mansion for Blaine"},
+            {"steps", grind_all("BLAINE", "MAP_POKEMON_MANSION_1F", rect(1, 27, 15, 32), PC("CINNABAR"), "GrindMansion") + L(save())},
+        }),
+        obj({
+            {"id", "C8_04_BLAINE"}, {"chapter", 8},
+            {"title", "Quiz and Blaine (Volcano Badge); decline Bill's invitation"},
+            {"steps", cinnabar_quiz_steps() + Json{
+                talk("MAP_CINNABAR_ISLAND_GYM", {.xy = {5, 4}, .mode = "battle", .label = "Blaine"}),
+                cutscene(3000, 60000, "Volcano Badge + TM38"),
+                //  Save at once: a failure on the way out must not cost the badge.
+                save(),
+                setst({{"flags", {"FLAG_DEFEATED_BLAINE", "FLAG_BADGE07_GET", "FLAG_GOT_TM38_FROM_BLAINE"}},
+                       {"clear_flags", {"FLAG_HIDE_CINNABAR_BILL"}},
+                       {"vars", obj({{"VAR_MAP_SCENE_CINNABAR_ISLAND", 1}})}}),
+                //  Stepping outside starts CinnabarIsland_EventScript_BillScene: say NO
+                //  (B), Bill waits in the Pokemon Center; the Sevii Islands are
+                //  not needed for the League.
+                go("MAP_CINNABAR_ISLAND", {{20, 5}}, "LeaveCinnabarGym"),
+                cutscene(4000, 60000, "Bill asks to go to One Island (no)"),
+                setst({{"vars", obj({{"VAR_MAP_SCENE_CINNABAR_ISLAND", 2}})}, {"flags", {"FLAG_HIDE_CINNABAR_BILL"}},
+                       {"clear_flags", {"FLAG_HIDE_CINNABAR_POKECENTER_BILL"}}}),
+                heal(PC("CINNABAR"), "BlaineToCinnabarPC"),
+                save(),
+            }},
+        }),
+        obj({
+            {"id", "C8_05_GRIND_GIOVANNI"}, {"chapter", 8},
+            {"title", "Train in the Pokemon Mansion for Giovanni"},
+            {"steps", grind_all("GIOVANNI", "MAP_POKEMON_MANSION_1F", rect(1, 27, 15, 32), PC("CINNABAR"), "GrindMansion2") + L(save())},
+        }),
+    };
+}
+
+
+
+}
+}
+}
