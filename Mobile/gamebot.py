@@ -7261,6 +7261,45 @@ def daily_limit():
         return DAILY_MAX_MIN
 
 
+def app_minutes(pkg):
+    """Max minutes one app (account) may play in a run, as the person set it per app ('daily_app_min': {package:
+    minutes}, also as JSON text; Dennis, 8 December: the first app used the whole run time and the second never
+    came). 0: nothing set for this app - it gets an equal share of the run time (app_budget())."""
+    saved = setting("daily_app_min", None)
+    if isinstance(saved, str):
+        try:
+            saved = json.loads(saved)
+        except ValueError:
+            return 0.0
+    if not isinstance(saved, dict) or pkg not in saved:
+        return 0.0
+    try:
+        v = float(saved[pkg])
+    except (TypeError, ValueError):
+        return 0.0
+    return min(v, 1440.0) if v > 0 else 0.0
+
+
+def app_budget(pkg, d, played):
+    """Seconds this app may play in this run: its own minutes (app_minutes()), or else an equal share of what is
+    left of the run time with the apps that are still to come (an app with minutes of its own keeps those apart).
+    The time of the whole run (daily_limit()) still holds as well."""
+    own = app_minutes(pkg)
+    if own > 0:
+        return own * 60
+    rest = daily_limit() * 60 - sum(v for p, v in played.items() if p != pkg)
+    shares = 1
+    for p in daily_order():
+        if p == pkg or p in d.get("done", []):
+            continue
+        m = app_minutes(p)
+        if m > 0:
+            rest -= max(m * 60 - played.get(p, 0), 0)
+        else:
+            shares += 1
+    return max(rest, 0) / shares
+
+
 WATCHDOG_EVERY = 30        # s between two looks of the watchdog
 WATCHDOG_STALE = 180       # s: the loop of a game has not come round for this long (a step is stuck)
 WATCHDOG_GRACE = 600       # s over the max time before a stuck bot is stopped by force
@@ -7305,8 +7344,18 @@ def run_one_game(brain, pkg, d):
         close_game_completely()
         d["time_up"] = True
         return True
+    budget = None                                  # seconds this app may play (not in a run of an event: that shares its own time)
+    if not d.get("event_run"):
+        budget = app_budget(pkg, d, played)
+        if played.get(pkg, 0) > budget and not event_holds(d):      # (the bot was restarted after the time of this app was up)
+            log(f"daily run: {pkg} has played its {budget / 60:.0f} min of this run - on to the next app")
+            close_game_completely()
+            return True
     log(f"daily run: starting {pkg} (the run stops after {daily_limit():.0f} min"
         + (f", {sum(played.values()) / 60:.0f} min played)" if sum(played.values()) else ")"))
+    if budget is not None and budget < daily_limit() * 60 - sum(played.values()):
+        log(f"daily run: {pkg} plays at most {budget / 60:.0f} min in this run"
+            + (f" ({played.get(pkg, 0) / 60:.0f} min played)" if played.get(pkg, 0) else ""))
     pkgs_now = game_packages()
     if battle_wanted() and pkg == pkgs_now[0] and battle_app() not in pkgs_now:      # said once per run
         log(f"battle: the chosen app {battle_app()} is not installed - no battles in this run")
@@ -7329,8 +7378,14 @@ def run_one_game(brain, pkg, d):
         def stop():                                # stop at once (also in the middle of a fight)
             return run_state["done"] or not wanted("daily_cycle")
 
-        def time_up():                             # finish what is going on, start nothing new
+        def run_up():                              # the time of the whole run is up
             return sum(played.values()) + (time.monotonic() - clock["last"]) > daily_limit() * 60 and not event_holds(d)
+
+        def app_up():                              # the time of this app is up (the next app plays)
+            return budget is not None and played.get(pkg, 0) + (time.monotonic() - clock["last"]) > budget and not event_holds(d)
+
+        def time_up():                             # finish what is going on, start nothing new
+            return run_up() or app_up()
 
         # First the bag (Dennis, 6 December): when it is full, the rewards of the teams round and the battles do not fit.
         if not run_state["done"] and turn_end is None:
@@ -7384,11 +7439,15 @@ def run_one_game(brain, pkg, d):
             if played[pkg] - reported >= 1800:                    # now and then: how far is it
                 reported = played[pkg]
                 log(f"daily run: {sum(played.values()) / 60:.0f} of {daily_limit():.0f} min played")
-            if time_up():
+            whole = run_up()
+            if whole or app_up():
                 finish_catch(brain, beat)
-                log(f"daily run: the run time of {daily_limit():.0f} min is up - closing the game, the run ends")
+                if whole:
+                    log(f"daily run: the run time of {daily_limit():.0f} min is up - closing the game, the run ends")
+                    d["time_up"] = True
+                else:
+                    log(f"daily run: the {budget / 60:.0f} min of {pkg} are up - closing the game, on to the next app")
                 close_game_completely()
-                d["time_up"] = True
                 break
             if turn_end is not None and now >= turn_end:
                 finish_catch(brain, beat)

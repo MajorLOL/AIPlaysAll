@@ -12,7 +12,9 @@
  *
  *  run_one_game(): one app: the game is started again, the battles are fought first (when they are chosen and this is the app for them), the teams are brought
  *  up to date (when it is time), then step after step (the plain bot) until the run is switched off, the app has nothing to do any more (storage and bag
- *  full), or the run time is up: a catch is finished (finish_catch()), the game is closed and the run ends.  The time of every app is counted, written
+ *  full), or the run time is up: a catch is finished (finish_catch()), the game is closed and the run ends.  Each app also has a time of its own (Dennis,
+ *  8 December 2026: the first app used the whole run time): the minutes set for it ("daily_app_min"), or an equal share of what is left of the run time;
+ *  when that is up the game is closed the same way and the next app plays.  The time of every app is counted, written
  *  to the file now and then, and kept when the bot is started again.  A Pokémon of a reward of the battles is caught and the battles go on, three times
  *  at most.
  *
@@ -131,6 +133,9 @@ std::optional<int> py_int(const QString& text);
 double last_slot(Host& host, double now);
 //  Minutes that a run may take, all the apps together: 1 to 1440.
 double daily_limit(Host& host);
+//  Minutes one app may play in a run, as the person set it per app ("daily_app_min": {package: minutes}, or that as JSON text): 0 when nothing is set for it
+//  (it gets an equal share of the run time), at most 1440.
+double app_minutes(Host& host, const QString& package);
 //  The apps of the run in the order they are played (the one that fights battles first, when battles are wanted).
 QStringList daily_order(Host& host);
 //  The file of the run (or what the run starts with when there is none).
