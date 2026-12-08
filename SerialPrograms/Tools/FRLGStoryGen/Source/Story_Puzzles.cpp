@@ -449,7 +449,7 @@ void Builder::boulder_puzzle(const Json& step, Steps& out){
     {
         MapView& v = const_cast<MapView&>(engine.view(m));
         std::vector<char> saved = v.m_boulders;
-        std::fill(v.m_boulders.begin(), v.m_boulders.end(), 0);
+        std::fill(v.m_boulders.begin(), v.m_boulders.end(), (char)0);
         std::deque<Node> todo{node()};
         std::set<NodeKey> graph_seen{key_of(node())};
         std::vector<std::pair<Node, Edge>> next;
