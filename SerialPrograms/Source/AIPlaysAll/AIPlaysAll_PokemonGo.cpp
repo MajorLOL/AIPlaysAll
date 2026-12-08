@@ -314,7 +314,7 @@ public:
         , BATTLE_APP(
             false,
             "<b>Pokémon GO app:</b><br>Which of the Pokémon GO apps on the phone fights (each one is another "
-            "account). Empty: the Play Store app. Otherwise the name of the app as the bot's web interface lists it, "
+            "account). Empty: the first app (com.nianticlabs.pokemongo). Otherwise the name of the app as the bot's web interface lists it, "
             "like com.nianticlabs.pokemongo.ares.",
             LockMode::LOCK_WHILE_RUNNING,
             "", "com.nianticlabs.pokemongo"
@@ -361,13 +361,13 @@ public:
             480, 5, 1440
         )
         , DAILY_APP1_MIN(
-            "<b>Play Store app (minutes):</b><br>How long the first app (Play Store, com.nianticlabs.pokemongo) may play in a run, "
+            "<b>First app (minutes):</b><br>How long the first app (com.nianticlabs.pokemongo) may play in a run, "
             "then the next app plays. 0: an equal share of the time above.",
             LockMode::LOCK_WHILE_RUNNING,
             0, 0, 1440
         )
         , DAILY_APP2_MIN(
-            "<b>Second app (minutes):</b><br>The same for the second app (Galaxy Store, com.nianticlabs.pokemongo.ares). "
+            "<b>Second app (minutes):</b><br>The same for the second app (com.nianticlabs.pokemongo.ares). "
             "0: an equal share of the time above.",
             LockMode::LOCK_WHILE_RUNNING,
             0, 0, 1440
@@ -382,7 +382,9 @@ public:
         , BAG_CLEAN("Clean up a full bag (throws away what is above the numbers below)", LockMode::LOCK_WHILE_RUNNING, true)
         , KEEP_TEXT(
             "<b>What a clean-up keeps:</b> how many of each potion, revive, ball and berry stay in the bag; the rest is thrown away. 0: none, 9999: all of them. "
-            "Each Pokémon GO app has its own numbers. <b>First app</b> (Play Store, com.nianticlabs.pokemongo, and any other app):<br>"
+            "Each Pokémon GO app has its own numbers. The store an app came from does not say which one it is: press Start and look which account opens first, that is the first app "
+            "(when the battles are not set for another app). "
+            "<b>First app</b> (com.nianticlabs.pokemongo, and any other app):<br>"
             "(When the bot on the Raspberry Pi plays, it keeps what its own web interface says.)"
         )
         , KEEP_POTION("<b>Potion:</b>", LockMode::LOCK_WHILE_RUNNING, 0, 0, 9999)
@@ -399,7 +401,7 @@ public:
         , KEEP_PINAP("<b>Pinap Berry:</b>", LockMode::LOCK_WHILE_RUNNING, 30, 0, 9999)
         , KEEP_GOLDEN_RAZZ("<b>Golden Razz Berry:</b>", LockMode::LOCK_WHILE_RUNNING, 30, 0, 9999)
         , KEEP_SILVER_PINAP("<b>Silver Pinap Berry:</b>", LockMode::LOCK_WHILE_RUNNING, 30, 0, 9999)
-        , KEEP2_TEXT("<b>Second app</b> (Galaxy Store, com.nianticlabs.pokemongo.ares): what a clean-up keeps there.")
+        , KEEP2_TEXT("<b>Second app</b> (com.nianticlabs.pokemongo.ares): what a clean-up keeps there.")
         , KEEP2_POTION("<b>Potion:</b>", LockMode::LOCK_WHILE_RUNNING, 0, 0, 9999)
         , KEEP2_SUPER_POTION("<b>Super Potion:</b>", LockMode::LOCK_WHILE_RUNNING, 0, 0, 9999)
         , KEEP2_HYPER_POTION("<b>Hyper Potion:</b>", LockMode::LOCK_WHILE_RUNNING, 0, 0, 9999)
@@ -550,7 +552,7 @@ public:
                 return "The league must be a name like Great League (letters, digits, spaces, up to 40).";
             }
             if (!app_pattern().match(app()).hasMatch()){
-                return "The Pokémon GO app must be empty (the Play Store app) or a name like com.nianticlabs.pokemongo.ares.";
+                return "The Pokémon GO app must be empty (the first app, com.nianticlabs.pokemongo) or a name like com.nianticlabs.pokemongo.ares.";
             }
         }
         return std::string();
@@ -1151,7 +1153,7 @@ private:
                 return minutes == 0 ? std::string("an equal share") : std::to_string(minutes) + " min";
             };
             add_part(("plays the daily run (from " + std::string(DAILY_TIME) + ", at most " + std::to_string(DAILY_MAX_MIN.current_value()) +
-                " min, the apps of the phone one after the other: the Play Store app " + per_app(DAILY_APP1_MIN.current_value()) +
+                " min, the apps of the phone one after the other: the first app " + per_app(DAILY_APP1_MIN.current_value()) +
                 ", the second app " + per_app(DAILY_APP2_MIN.current_value()) + ")").c_str());
         }
         if (switches["events"]){
