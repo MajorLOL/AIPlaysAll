@@ -74,6 +74,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - M `Common/Cpp/ListenerSet.h`
 - M `Common/Cpp/Logging/LastLogTracker.cpp`
 - M `Common/Cpp/Options/StringOption.cpp`
+- M `Common/Cpp/Sockets/ServerSocket_POSIX.cpp`
 - M `Common/Cpp/Sockets/Sockets_Tests.cpp`
 
 ## `Common/Qt`
