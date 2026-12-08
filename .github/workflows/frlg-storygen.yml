@@ -1,0 +1,124 @@
+name: FRLG generator in C++
+
+# The FRLG AutoStory generator (SerialPrograms/Scripts/PokemonFRLG/AutoStory/,
+# Python) is being moved to C++ (SerialPrograms/Tools/FRLGStoryGen/), one part
+# at a time. Each part has to give the same answers as the Python one:
+#
+#   1. trace: runs the Python generator on pret/pokefirered (the revision the
+#      headers are made from) and records every route search it does
+#      (check/trace_engine.py). It also checks that the header it writes is
+#      the one in the repository, byte for byte. About 20 minutes.
+#      It writes the story (story_spec.py) as JSON lines too
+#      (check/spec_dump.py).
+#   2. check: builds the C++ generator on Windows, Linux and macOS, does
+#      every recorded search again (each answer has to be the same) and
+#      holds its story against the Python one, segment by segment.
+#
+# Runs only when the generator, its C++ port or this file changes.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'SerialPrograms/Scripts/PokemonFRLG/AutoStory/**'
+      - 'SerialPrograms/Tools/FRLGStoryGen/**'
+      - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryData.h'
+      - '.github/workflows/frlg-storygen.yml'
+  pull_request:
+    paths:
+      - 'SerialPrograms/Scripts/PokemonFRLG/AutoStory/**'
+      - 'SerialPrograms/Tools/FRLGStoryGen/**'
+      - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryData.h'
+      - '.github/workflows/frlg-storygen.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  #  pret/pokefirered at the revision named in the generator's README.
+  POKEFIRERED_SHA: ce6406d8c2eaf46d543c8a2606de0c3cb1951982
+
+jobs:
+  trace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+
+      - name: Python 3.13
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.13'
+
+      - name: pret/pokefirered
+        shell: bash
+        run: |
+          git init -q pokefirered
+          git -C pokefirered -c core.autocrlf=false fetch -q --depth 1 https://github.com/pret/pokefirered "$POKEFIRERED_SHA"
+          git -C pokefirered -c core.autocrlf=false checkout -q FETCH_HEAD
+
+      - name: Python generator, every route search recorded
+        shell: bash
+        run: |
+          python3 SerialPrograms/Tools/FRLGStoryGen/check/trace_engine.py --trace routes.jsonl \
+              --decomp pokefirered --out out --no-images
+          cmp out/PokemonFRLG_AutoStoryData.h \
+              SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryData.h
+          gzip -9 routes.jsonl
+          python3 SerialPrograms/Tools/FRLGStoryGen/check/spec_dump.py spec.jsonl
+
+      - name: Keep the recorded searches
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: frlg-routes
+          path: |
+            routes.jsonl.gz
+            spec.jsonl
+          retention-days: 7
+
+  check:
+    needs: trace
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+
+      - name: pret/pokefirered
+        shell: bash
+        run: |
+          git init -q pokefirered
+          git -C pokefirered -c core.autocrlf=false fetch -q --depth 1 https://github.com/pret/pokefirered "$POKEFIRERED_SHA"
+          git -C pokefirered -c core.autocrlf=false checkout -q FETCH_HEAD
+
+      - name: Build
+        shell: bash
+        run: |
+          cmake -S SerialPrograms/Tools/FRLGStoryGen -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --config Release --parallel
+
+      - name: The recorded searches
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+        with:
+          name: frlg-routes
+
+      - name: Every search again in C++
+        shell: bash
+        run: |
+          gzip -d routes.jsonl.gz
+          exe=build/frlg_storygen
+          if [ -f build/Release/frlg_storygen.exe ]; then exe=build/Release/frlg_storygen.exe; fi
+          "$exe" check-routes --decomp pokefirered --trace routes.jsonl --show 10
+
+      - name: The story, segment by segment
+        shell: bash
+        run: |
+          exe=build/frlg_storygen
+          if [ -f build/Release/frlg_storygen.exe ]; then exe=build/Release/frlg_storygen.exe; fi
+          "$exe" check-spec --expect spec.jsonl

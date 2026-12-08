@@ -1682,6 +1682,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PokemonGoRocketCheck.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoRocketFight.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoRocketFight.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoSight.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoSight.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoNav.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoNav.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoLayout.cpp

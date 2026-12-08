@@ -291,6 +291,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/NintendoSwitch/DevPrograms/CaptureCardCalibration.cpp`
 - A `SerialPrograms/Source/NintendoSwitch/DevPrograms/CaptureCardCalibration.h`
 - M `SerialPrograms/Source/NintendoSwitch/NintendoSwitch_Panels.cpp`
+- M `SerialPrograms/Source/NintendoSwitch/Programs/NintendoSwitch_GameEntry.cpp`
 - M `SerialPrograms/Source/NintendoSwitch/Programs/NintendoSwitch_TurboMacro.cpp`
 - M `SerialPrograms/Source/NintendoSwitch/Programs/NintendoSwitch_TurboMacro.h`
 

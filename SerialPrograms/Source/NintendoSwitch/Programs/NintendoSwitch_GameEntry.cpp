@@ -16,6 +16,8 @@
 #include "NintendoSwitch/NintendoSwitch_Settings.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_Superscalar.h"
+#include "NintendoSwitch/Controllers/PABotBase2/NintendoSwitch_PABotBase2_OemController.h"
+#include "NintendoSwitch/Controllers/PABotBase2/NintendoSwitch2_PABotBase2_OemController.h"
 #include "NintendoSwitch/Inference/NintendoSwitch_CheckOnlineDetector.h"
 #include "NintendoSwitch/Inference/NintendoSwitch_FailedToConnectDetector.h"
 #include "NintendoSwitch/Inference/NintendoSwitch_HomeMenuDetector.h"
@@ -33,6 +35,14 @@ namespace NintendoSwitch{
 
 
 
+//  AIPlaysAll: true for a controller that reads its player lights from the
+//  console (the PABotBase2 wired and wireless controllers). For the others the
+//  player number is always UNKNOWN.
+static bool controller_reports_player_number(ProController& controller){
+    return dynamic_cast<PABotBase2_OemController*>(&controller) != nullptr
+        || dynamic_cast<NintendoSwitch2::PABotBase2_OemController*>(&controller) != nullptr;
+}
+
 void require_player(
     Logger& logger,
     ProControllerContext& context,
@@ -46,6 +56,25 @@ void require_player(
     ControllerPlayerNumber current = context->get_player_number(context);
     const std::string* current_str = &player_number_to_string(current);
     logger.log("Current Player Number: " + *current_str);
+
+    //  AIPlaysAll: opening the serial port resets most ESP32 boards, so right
+    //  after a program page opens the controller is plugged into the console
+    //  anew and the console has not greeted it yet (UNKNOWN for ~1.5 s). A
+    //  button pressed then is lost, and the first press after the greeting only
+    //  makes the console take the controller as a player. Wait for the greeting,
+    //  so the loop below presses the connect button until the player is right.
+    if (current == ControllerPlayerNumber::UNKNOWN && controller_reports_player_number(context.controller())){
+        logger.log("The console has not greeted the controller yet (the board was just started). Waiting up to 5 seconds...", COLOR_ORANGE);
+        WallClock deadline = current_time() + std::chrono::seconds(5);
+        while (current == ControllerPlayerNumber::UNKNOWN && current_time() < deadline){
+            pbf_wait(context, 250ms);
+            context.wait_for_all_requests();
+            current = context->get_player_number(context);
+        }
+        current_str = &player_number_to_string(current);
+        logger.log("Current Player Number: " + *current_str);
+    }
+
     if (current == ControllerPlayerNumber::UNKNOWN){
         if (connect_button != Button::BUTTON_NONE){
             pbf_press_button(context, connect_button, 40ms, 24ms);
