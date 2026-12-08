@@ -11,6 +11,7 @@
 #include <stdexcept>
 #include "AIPlaysAll_PokemonGoStart.h"
 #include "AIPlaysAll_PokemonGoThrow.h"
+#include "AIPlaysAll_PokemonGoSight.h"
 #include "AIPlaysAll_PokemonGoStep.h"
 
 namespace PokemonAutomation{
@@ -300,6 +301,9 @@ double step(Host& host, Map::State& map, State& state){
         return 3;
     }
     if (tapped_pokemon && name != "encounterScreen"){
+        if (host.sight() != nullptr){
+            host.sight()->outcome(host.wall(), false, name);
+        }
         const Point xy = *last.xy;
         const double now = host.wall();
         std::erase_if(map.misses, [&](const Map::Cool& m){ return now - m.until >= MISS_MEMORY; });
@@ -360,6 +364,9 @@ double step(Host& host, Map::State& map, State& state){
     }
     if (tapped_pokemon && name == "encounterScreen"){
         map.enc_xy = last.xy;                       //  (fast catch: where this Pokémon is on the map)
+        if (host.sight() != nullptr){
+            host.sight()->outcome(host.wall(), true, name);
+        }
     }
     last.kind.reset();
     last.xy.reset();

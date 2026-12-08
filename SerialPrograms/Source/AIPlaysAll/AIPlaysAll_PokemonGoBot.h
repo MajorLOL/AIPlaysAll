@@ -23,7 +23,9 @@
  *  - the layout of the screen: taken to be the one of the canvas (the agent brings every screenshot to the canvas);
  *  - the camera that turns while the next picture is looked at: the swipe is made right away and waited for, which is slower but the same
  *    swipe;
- *  - the live video: not used for looking or throwing yet (screenshots only).
+ *  - the live video: not used for looking or throwing yet (screenshots only);
+ *  - only here, not in gamebot.py: the sight diary (AIPlaysAll_PokemonGoSight.h, in the folder of the bot) and the vote over pictures for
+ *    weak hits on the map (the switch "sight_vote", on unless the program says otherwise).
  *
  *  The commands for the phone that the throw makes (Throw::Host::adb_start(), adb()) are the shell lines of gamebot.py; PhoneBot reads the
  *  touch events and swipes out of them and sends those to the agent (nothing else is sent), the ones that the throw does not wait for in a
@@ -60,6 +62,7 @@
 #include "AIPlaysAll_PokemonGoPhone.h"
 #include "AIPlaysAll_PokemonGoQuests.h"
 #include "AIPlaysAll_PokemonGoRocket.h"
+#include "AIPlaysAll_PokemonGoSight.h"
 #include "AIPlaysAll_PokemonGoStep.h"
 #include "AIPlaysAll_PokemonGoTeams.h"
 #include "AIPlaysAll_PokemonGoTeamsFiles.h"
@@ -165,6 +168,7 @@ public:
     int clean_bag() override;
     void bag_to_map() override;
     void resume_spin_later() override;
+    Sight::Diary* sight() override{ return m_sight.get(); }
 
     //  ---- Bag::Host
     void swipes(const std::vector<Loop::Stroke>& strokes) override{ m_phone.swipes(strokes); }
@@ -353,6 +357,7 @@ private:
     int m_next_handle = 1;
     PhoneDetector m_detector;
     Brain::Eyes m_eyes;
+    std::unique_ptr<Sight::Diary> m_sight;              //  the sight diary (in the folder of the bot)
     Map::State m_map;
     Step::State m_step;
     Bag::State m_bag;
