@@ -18,10 +18,12 @@
 #include <cstdlib>
 #include <memory>
 #include <set>
+#include <sstream>
 #include <fstream>
 #include <iostream>
 #include <string>
 #include <vector>
+#include "ChapterGuide.h"
 #include "Dex.h"
 #include "DexCollection.h"
 #include "Engine.h"
@@ -56,6 +58,9 @@ int usage(){
         "      Writes PokemonFRLG_AutoStoryDexCollection.h: every Pokemon one save can\n"
         "      register, per game and starter (as dex_availability.py + dex_report.py);\n"
         "      --md the page Pokedex-Availability.md, --json what dex_availability.py writes.\n"
+        "  frlg_storygen chapter-guide --repo <repository> [--out <file>] [--check]\n"
+        "      Writes docs/FRLG-AUTOSTORY.md, the guide to the chapters (as chapter_guide.py);\n"
+        "      --check writes nothing and fails when the guide in the repository is not it.\n"
     );
     return 2;
 }
@@ -357,6 +362,32 @@ int gen_collection(const std::string& root, const std::string& out, const std::s
     return 0;
 }
 
+int write_chapter_guide(const std::string& repo, std::string out, bool check){
+    if (out.empty()){
+        out = join_path(repo, "docs/FRLG-AUTOSTORY.md");
+    }
+    std::string text = chapter_guide(repo);
+    if (check){
+        std::ifstream f(out, std::ios::binary);
+        std::stringstream ss;
+        ss << f.rdbuf();
+        if (!f || ss.str() != text){
+            std::printf("%s is not up to date: run chapter-guide.\n", out.c_str());
+            return 1;
+        }
+        std::printf("%s is up to date.\n", out.c_str());
+        return 0;
+    }
+    std::ofstream f(out, std::ios::binary);
+    f << text;
+    if (!f){
+        std::fprintf(stderr, "Cannot write %s\n", out.c_str());
+        return 2;
+    }
+    std::printf("Wrote %s\n", out.c_str());
+    return 0;
+}
+
 }
 
 int main(int argc, char* argv[]){
@@ -364,7 +395,8 @@ int main(int argc, char* argv[]){
         return usage();
     }
     std::string cmd = argv[1];
-    std::string decomp, trace, expect, out, md, json;
+    std::string decomp, trace, expect, out, md, json, repo;
+    bool check = false;
     std::string variants = "BULBASAUR,SQUIRTLE,CHARMANDER";
     int show = 5;
     bool partial = false;
@@ -378,6 +410,10 @@ int main(int argc, char* argv[]){
             expect = argv[++i];
         }else if (a == "--out" && i + 1 < argc){
             out = argv[++i];
+        }else if (a == "--repo" && i + 1 < argc){
+            repo = argv[++i];
+        }else if (a == "--check"){
+            check = true;
         }else if (a == "--md" && i + 1 < argc){
             md = argv[++i];
         }else if (a == "--json" && i + 1 < argc){
@@ -413,6 +449,9 @@ int main(int argc, char* argv[]){
         }
         if (cmd == "gen-collection" && !decomp.empty() && !out.empty()){
             return gen_collection(decomp, out, md, json);
+        }
+        if (cmd == "chapter-guide" && !repo.empty()){
+            return write_chapter_guide(repo, out, check);
         }
         if (cmd == "check-story" && !decomp.empty() && !expect.empty()){
             return check_story(decomp, expect, variants, show);

@@ -17,6 +17,8 @@ endif()
 add_executable(frlg_storygen
     Source/Json.cpp
     Source/Json.h
+    Source/ChapterGuide.cpp
+    Source/ChapterGuide.h
     Source/Decomp.cpp
     Source/Decomp.h
     Source/Dex.cpp

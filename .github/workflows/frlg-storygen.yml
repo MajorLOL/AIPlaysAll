@@ -18,7 +18,8 @@ name: FRLG generator in C++
 #      be the one in the repository, byte for byte (story.json too), and so
 #      does PokemonFRLG_AutoStoryDex.h (gen_dex.py, the battle data) and
 #      PokemonFRLG_AutoStoryDexCollection.h (dex_availability.py and
-#      dex_report.py; their page Pokedex-Availability.md too).
+#      dex_report.py; their page Pokedex-Availability.md too), and the guide
+#      docs/FRLG-AUTOSTORY.md (chapter_guide.py).
 #
 # Runs only when the generator, its C++ port or this file changes.
 
@@ -31,6 +32,7 @@ on:
       - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryData.h'
       - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDex.h'
       - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDexCollection.h'
+      - 'docs/FRLG-AUTOSTORY.md'
       - '.github/workflows/frlg-storygen.yml'
   pull_request:
     paths:
@@ -39,6 +41,7 @@ on:
       - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryData.h'
       - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDex.h'
       - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDexCollection.h'
+      - 'docs/FRLG-AUTOSTORY.md'
       - '.github/workflows/frlg-storygen.yml'
   workflow_dispatch:
 
@@ -179,3 +182,10 @@ jobs:
           cmp collection-cpp.h \
               SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDexCollection.h
           cmp availability-cpp.md Pokedex-Availability.md
+
+      - name: The guide to the chapters, written by the C++ generator
+        shell: bash
+        run: |
+          exe=build/frlg_storygen
+          if [ -f build/Release/frlg_storygen.exe ]; then exe=build/Release/frlg_storygen.exe; fi
+          "$exe" chapter-guide --repo . --check
