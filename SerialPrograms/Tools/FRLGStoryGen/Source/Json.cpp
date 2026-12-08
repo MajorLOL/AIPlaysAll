@@ -590,6 +590,42 @@ void Json::dump_ordered(std::string& out) const{
     dump(out);
 }
 
+void Json::dump_indented(std::string& out, int indent, int level) const{
+    auto newline = [&](int l){
+        out += '\n';
+        out.append((size_t)(indent * l), ' ');
+    };
+    if (m_type == Type::ARRAY && !m_array.empty()){
+        out += '[';
+        for (size_t i = 0; i < m_array.size(); i++){
+            if (i){
+                out += ',';
+            }
+            newline(level + 1);
+            m_array[i].dump_indented(out, indent, level + 1);
+        }
+        newline(level);
+        out += ']';
+        return;
+    }
+    if (m_type == Type::OBJECT && !m_object.empty()){
+        out += '{';
+        for (size_t i = 0; i < m_object.size(); i++){
+            if (i){
+                out += ',';
+            }
+            newline(level + 1);
+            python_json_string(out, m_object[i].first);
+            out += ": ";
+            m_object[i].second.dump_indented(out, indent, level + 1);
+        }
+        newline(level);
+        out += '}';
+        return;
+    }
+    dump_ordered(out);
+}
+
 void Json::dump(std::string& out) const{
     switch (m_type){
     case Type::NUL:
