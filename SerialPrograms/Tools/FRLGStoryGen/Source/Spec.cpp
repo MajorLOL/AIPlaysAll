@@ -41,10 +41,28 @@ Json fly_only(const Json& segments){
 }
 
 Json build(){
-    Json segments = CHAPTER0() + CHAPTER1() + CHAPTER2() + CHAPTER3() + CHAPTER4() + CHAPTER5() + CHAPTER6() + CHAPTER7() + CHAPTER8()
-        + CHAPTER9() + CHAPTER10() + CHAPTER11() + CHAPTER12()
-        + fly_only(CHAPTER13() + CHAPTER14() + CHAPTER15() + CHAPTER16() + CHAPTER17() + CHAPTER18() + CHAPTER19()
-                   + CHAPTER20());
+    //  One chapter after the other, as Python builds them (the operands of a
+    //  + have no order of their own in C++), each named when it fails.
+    Json (*const chapters[])() = {
+        CHAPTER0, CHAPTER1, CHAPTER2, CHAPTER3, CHAPTER4, CHAPTER5, CHAPTER6, CHAPTER7, CHAPTER8, CHAPTER9, CHAPTER10,
+        CHAPTER11, CHAPTER12, CHAPTER13, CHAPTER14, CHAPTER15, CHAPTER16, CHAPTER17, CHAPTER18, CHAPTER19, CHAPTER20,
+    };
+    Json segments = arr();
+    Json fly = arr();
+    for (size_t c = 0; c < sizeof(chapters) / sizeof(chapters[0]); c++){
+        Json chapter;
+        try{
+            chapter = chapters[c]();
+        }catch (const std::exception& e){
+            throw std::runtime_error("Chapter " + std::to_string(c) + ": " + e.what());
+        }
+        if (c < 13){
+            segments += chapter;
+        }else{
+            fly += chapter;
+        }
+    }
+    segments += fly_only(fly);
 
     //  Metatiles that map scripts change when a map loads (ON_LOAD
     //  setmetatile), in their state at the start of the game.

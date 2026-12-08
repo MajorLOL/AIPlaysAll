@@ -514,7 +514,11 @@ Json operator+(const Json& a, const Json& b){
 }
 Json& operator+=(Json& a, const Json& b){
     if (!a.is_array() || !b.is_array()){
-        throw JsonError("JSON: + of something that is not a list");
+        //  What the two sides were, to find the step that made them.
+        std::string left, right;
+        a.dump_ordered(left);
+        b.dump_ordered(right);
+        throw JsonError("JSON: + of something that is not a list: " + left.substr(0, 300) + "  +  " + right.substr(0, 300));
     }
     for (const Json& x : b.items()){
         a.items().push_back(x);

@@ -41,7 +41,8 @@ std::string fmt(const char* format, ...);
 std::string upper(const std::string& s);
 std::string title(const std::string& s);        //  str.title()
 //  A list: L(a, b). Use it for a list of ONE value that is already a Json
-//  (a step): {save()} would be that step itself (a copy), not a list.
+//  (a step): {save()} and Json{save()} are a copy for one compiler and a
+//  list for another (MSVC / GCC), never use them.
 template <typename... T>
 Json L(T&&... xs){
     Json out = Json::array();
