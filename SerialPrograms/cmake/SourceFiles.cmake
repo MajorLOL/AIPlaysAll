@@ -1627,6 +1627,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PhoneH264.h
     Source/AIPlaysAll/AIPlaysAll_PhoneRules.cpp
     Source/AIPlaysAll/AIPlaysAll_PhoneRules.h
+    Source/AIPlaysAll/AIPlaysAll_PhoneUsb.cpp
+    Source/AIPlaysAll/AIPlaysAll_PhoneUsb.h
     Source/AIPlaysAll/AIPlaysAll_PhoneView.cpp
     Source/AIPlaysAll/AIPlaysAll_PhoneView.h
     Source/AIPlaysAll/AIPlaysAll_PiAgentUpdate.cpp
