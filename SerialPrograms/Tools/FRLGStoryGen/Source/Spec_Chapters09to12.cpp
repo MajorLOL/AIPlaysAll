@@ -146,7 +146,7 @@ Json league_room_steps(bool again){
         const bool lance = name == "Lance";
         //  Arriving starts PokemonLeague_*Room_EventScript_EnterRoom (walk in,
         //  the entrance closes behind us).
-        out.push_back(go(r.room, lance ? Json{{23, 13}} : Json{{6, 12}}, "To" + name));
+        out.push_back(go(r.room, lance ? L(Json{23, 13}) : L(Json{6, 12}), "To" + name));
         out.push_back(cutscene(2500, 30000, fmt("Enter %s's room", r.name)));
         out.push_back(setst({{"vars", obj({{"VAR_MAP_SCENE_POKEMON_LEAGUE", i + 1}})}}));
         out.push_back(pos(r.room, r.entry_x, r.entry_y, lance ? "left" : "up"));

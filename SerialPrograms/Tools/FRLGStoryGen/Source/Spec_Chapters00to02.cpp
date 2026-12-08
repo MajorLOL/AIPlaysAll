@@ -297,11 +297,12 @@ Json CHAPTER2(){
             {"title", "Train on Route 24 for Misty (Squirtle: also catch a Cut user)"},
             {"steps",
                 //  Poke Balls for the team (Voltorb on Route 10).
-                arr() + buy("MAP_CERULEAN_CITY_MART", {2, 3}, 0, 15, "BuyPokeBalls") + Json{
+                arr() + buy("MAP_CERULEAN_CITY_MART", {2, 3}, 0, 15, "BuyPokeBalls") + L(
                 //  Squirtle cannot learn Cut: catch Oddish (FireRed) or Bellsprout
-                //  (LeafGreen) here, it goes to party slot 2.
-                only({"SQUIRTLE"}, L(catch_("MAP_ROUTE24", rect(3, 19, 5, 31), {"oddish", "bellsprout"}, "CatchCutHelper", 5))),
-            } + grind_all("MISTY", "MAP_ROUTE24", rect(3, 19, 5, 31), PC("CERULEAN"), "GrindRoute24") + L(save())},
+                //  (LeafGreen) here, it goes to party slot 2. (L(), not Json{...}:
+                //  one Json in braces is a copy for MSVC, a list for GCC.)
+                only({"SQUIRTLE"}, L(catch_("MAP_ROUTE24", rect(3, 19, 5, 31), {"oddish", "bellsprout"}, "CatchCutHelper", 5)))
+            ) + grind_all("MISTY", "MAP_ROUTE24", rect(3, 19, 5, 31), PC("CERULEAN"), "GrindRoute24") + L(save())},
         }),
         obj({
             {"id", "C2_07_MISTY"}, {"chapter", 2},
