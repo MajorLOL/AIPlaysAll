@@ -44,6 +44,8 @@ add_executable(frlg_storygen
 if (MSVC)
     #  As the program: warnings are errors.
     target_compile_options(frlg_storygen PRIVATE /W4 /WX /utf-8 /permissive-)
+    #  std::getenv (the STORY_*_UNLIMITED switches of the Python generator).
+    target_compile_definitions(frlg_storygen PRIVATE _CRT_SECURE_NO_WARNINGS)
 else()
     target_compile_options(frlg_storygen PRIVATE -Wall -Wextra -Werror)
 endif()
