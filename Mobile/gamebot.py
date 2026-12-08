@@ -3905,6 +3905,10 @@ def wait_for_result(brain, t_throw):
                 tap_catch_result(btn, "its button seen while waiting")
                 return False
         if time.time() - t_throw > RESULT_WINDOW:
+            # (build 0.3.0.44: every catch waited the whole window - what was on the screen then?)
+            log(f"result: nothing recognised {RESULT_WINDOW:.0f} s after the throw - the screen reads as '{name}' ({score:.2f}) "
+                "(debug/g_catch_wait.png)")
+            save_async("g_catch_wait.png", img)
             return False
         time.sleep(POLL_PAUSE_LIVE if S.quick_screenshot.live else POLL_PAUSE)
 
@@ -4517,6 +4521,7 @@ def _egg_buying(lines):
     return any(word in text for word in EGG_BUY)
 
 
+EGG_OPEN_TRIES = 2            # still the main menu after tapping POKÉMON: wait once more, then tap it once more
 EGG_TABS_BAND = 0.15         # the tabs TAGS / POKÉMON / EGGS are in the top 15 % of the screen
 
 
@@ -4537,6 +4542,16 @@ def egg_tab(lines, h):
         (tx, _ty), (px, py) = found["TAGS"], found["POKEMON"]
         return (2 * px - tx, py)
     return None
+
+
+def still_main_menu(lines):
+    """Whether the main menu is still open: both SETTINGS and ITEMS are read (the Pokémon storage has neither)."""
+    seen = set()
+    for w, _x, _y in BN.words_of(lines):
+        for target in ("SETTINGS", "ITEMS"):
+            if BN.like(w.upper(), target, 0.8):
+                seen.add(target)
+    return len(seen) == 2
 
 
 def eggs_due():
@@ -4563,9 +4578,21 @@ def incubate_eggs():
     h, w = shot.shape[:2]
     result, why = "failed", ""
     if not _tap_menu_word(ocr_lines(shot, 100, None, 0.6), "POKEMON", 0.3, 0.9, h, ITEMS_ICON_DY * h / 2208):
-        why = "no POKÉMON in the main menu"
+        why = "no POKÉMON in the main menu (debug/g_eggs_menu.png)"
+        save_async("g_eggs_menu.png", shot)
     else:
         shot = _settled(2.5)
+        for attempt in range(EGG_OPEN_TRIES):
+            lines = ocr_lines(shot, 100, None, 0.6)
+            if not still_main_menu(lines):
+                break
+            # (8 Dec 2026, g_eggs_tabs.png: 2.5 s after the tap the main menu was still there - a full storage opens slowly)
+            if attempt == 0:
+                log("eggs: the main menu is still there - waiting for the Pokémon storage")
+            else:
+                log("eggs: the main menu is still there - tapping POKÉMON once more")
+                _tap_menu_word(lines, "POKEMON", 0.3, 0.9, h, ITEMS_ICON_DY * h / 2208)
+            shot = _settled(2.5)
         tab = egg_tab(ocr_lines(shot, 0, int(EGG_TABS_BAND * h)), h)
         if not tab:
             why = "no tab EGGS (debug/g_eggs_tabs.png)"
