@@ -78,6 +78,8 @@ All options, as the program shows them, with their defaults:
 | Every Pokémon GO app of the phone (each one another account), one after the other: from the start time below, for at most the minutes below, and again the next day | on |
 | **Daily start (HH:MM):** When the day's run begins. | 08:00 |
 | **Stop after (minutes):** How long a run may take, all games together. | 480 |
+| **Play Store app (minutes):** How long the first app (Play Store, com.nianticlabs.pokemongo) may play in a run, then the next app plays. 0: an equal share of the time above. | 0 |
+| **Second app (minutes):** The same for the second app (Galaxy Store, com.nianticlabs.pokemongo.ares). 0: an equal share of the time above. | 0 |
 | Begin a run right away (otherwise it waits for the daily start) | on |
 | Also play during Pokémon GO events (Community Day, Spotlight Hour): a run of its own when none is going, past the time limit when one is. The events come from the public calendar of LeekDuck. | on |
 | Keep the teams up to date: once a week the leagues, tags, new Pokémon and teams of each game | off |

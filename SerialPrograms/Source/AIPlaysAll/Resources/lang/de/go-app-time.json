@@ -1,0 +1,4 @@
+{
+    "<b>Play Store app (minutes):</b><br>How long the first app (Play Store, com.nianticlabs.pokemongo) may play in a run, then the next app plays. 0: an equal share of the time above.": "<b>Play-Store-App (Minuten):</b><br>Wie lange die erste App (Play Store, com.nianticlabs.pokemongo) in einem Lauf spielen darf, danach spielt die nächste App. 0: ein gleicher Anteil der Zeit oben.",
+    "<b>Second app (minutes):</b><br>The same for the second app (Galaxy Store, com.nianticlabs.pokemongo.ares). 0: an equal share of the time above.": "<b>Zweite App (Minuten):</b><br>Dasselbe für die zweite App (Galaxy Store, com.nianticlabs.pokemongo.ares). 0: ein gleicher Anteil der Zeit oben."
+}

@@ -562,6 +562,31 @@ def stories():
     story("limit_time_up_one_in_the_file", [cycle], at=at(8), file=file_of([MAIN], time_up=1), packages=[MAIN, ARES], steps=[done()])
     story("limit_time_up_zero_in_the_file", [cycle], at=at(8), file=file_of([MAIN], time_up=0), packages=[MAIN, ARES], steps=[done()])
     story("limit_time_up_text_in_the_file", [cycle], at=at(8), file=file_of([MAIN], time_up="yes"), packages=[MAIN, ARES], steps=[done()])
+    # the time of each app (Dennis, 8 December: the first app used the whole run time): its own minutes, or an equal share
+    story("app_share_two_apps", [cycle, cycle, cycle], file=None, settings={"daily_max_min": 2}, packages=[MAIN, ARES],
+          steps=[step(40), step(30), step(30), step(30), step(30)])
+    story("app_own_minutes", [cycle, cycle, cycle], file=None, settings={"daily_max_min": 10, "daily_app_min": {MAIN: 1, ARES: 0}}, packages=[MAIN, ARES],
+          steps=[step(50), step(20), step(300), step(300)])
+    story("app_own_minutes_text", [cycle, cycle], file=None, settings={"daily_max_min": 10, "daily_app_min": '{"%s": 1}' % MAIN}, packages=[MAIN, ARES],
+          steps=[step(50), step(20)])
+    story("app_other_keeps_its_minutes", [cycle], file=None, settings={"daily_max_min": 3, "daily_app_min": {ARES: 2}}, packages=[MAIN, ARES],
+          steps=[step(50), step(20)])
+    story("app_minutes_odd_values", [cycle], file=None, settings={"daily_max_min": 2, "daily_app_min": {MAIN: "abc", ARES: -5, "x": 3}}, packages=[MAIN, ARES],
+          steps=[step(50), step(20)])
+    for name, value in (("app_minutes_garbled_text", "{1, 2"), ("app_minutes_a_list", [1, 2]), ("app_minutes_too_many", {MAIN: 5000}),
+                        ("app_minutes_infinite", {MAIN: "inf"}), ("app_minutes_nan", {MAIN: "nan"}), ("app_minutes_true", {MAIN: True})):
+        story(name, [cycle], file=None, settings={"daily_max_min": 2, "daily_app_min": value}, packages=[MAIN, ARES], steps=[step(50), step(20)])
+    story("app_time_reached_at_the_start", [cycle, cycle], at=at(8), file=file_of([], played={MAIN: 600.0}), settings={"daily_max_min": 20}, packages=[MAIN, ARES],
+          steps=[step(5)])
+    story("app_time_over_at_the_start", [cycle, cycle], at=at(8), file=file_of([], played={MAIN: 600.5}), settings={"daily_max_min": 20}, packages=[MAIN, ARES],
+          steps=[step(5)])
+    story("app_share_after_a_short_first", [cycle, cycle], at=at(8), file=file_of([MAIN], played={MAIN: 120.0}), settings={"daily_max_min": 20}, packages=[MAIN, ARES],
+          steps=[step(600), step(600)])
+    story("app_share_three_apps", [cycle], file=None, settings={"daily_max_min": 3, "daily_app_min": {"c.app": 2}}, packages=["a.app", "b.app", "c.app"],
+          steps=[step(20), step(20)])
+    story("app_time_up_in_a_catch", [cycle], file=None, settings={"daily_max_min": 2}, packages=[MAIN, ARES], shots=[1, 1, 0], steps=[step(70), step(3), step(2)])
+    story("app_time_up_in_the_battles", [cycle], file=None, settings={"daily_max_min": 2}, packages=[MAIN, ARES], battle={"wanted": True, "app": MAIN},
+          battles=[{"ops": [["time_up"], ["dt", 70], ["time_up"]]}], steps=[step(5)])
     story("limit_time_up_empty_text_in_the_file", [cycle], at=at(8), file=file_of([MAIN], time_up=""), packages=[MAIN, ARES], steps=[done()])
     story("limit_time_up_list_in_the_file", [cycle], at=at(8), file=file_of([MAIN], time_up=[0]), packages=[MAIN, ARES], steps=[done()])
     story("limit_time_up_empty_list_in_the_file", [cycle], at=at(8), file=file_of([MAIN], time_up=[]), packages=[MAIN, ARES], steps=[done()])

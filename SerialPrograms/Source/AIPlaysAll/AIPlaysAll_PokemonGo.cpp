@@ -360,6 +360,18 @@ public:
             LockMode::LOCK_WHILE_RUNNING,
             480, 5, 1440
         )
+        , DAILY_APP1_MIN(
+            "<b>Play Store app (minutes):</b><br>How long the first app (Play Store, com.nianticlabs.pokemongo) may play in a run, "
+            "then the next app plays. 0: an equal share of the time above.",
+            LockMode::LOCK_WHILE_RUNNING,
+            0, 0, 1440
+        )
+        , DAILY_APP2_MIN(
+            "<b>Second app (minutes):</b><br>The same for the second app (Galaxy Store, com.nianticlabs.pokemongo.ares). "
+            "0: an equal share of the time above.",
+            LockMode::LOCK_WHILE_RUNNING,
+            0, 0, 1440
+        )
         , DAILY_NOW("Begin a run right away (otherwise it waits for the daily start)", LockMode::LOCK_WHILE_RUNNING, true)
         , EVENTS_ON(
             "Also play during Pokémon GO events (Community Day, Spotlight Hour): a run of its own when none is going, past the time limit when one is. "
@@ -444,6 +456,8 @@ public:
                 PA_ADD_OPTION(SCHEDULE_ON);
                 PA_ADD_OPTION(DAILY_TIME);
                 PA_ADD_OPTION(DAILY_MAX_MIN);
+                PA_ADD_OPTION(DAILY_APP1_MIN);
+                PA_ADD_OPTION(DAILY_APP2_MIN);
                 PA_ADD_OPTION(DAILY_NOW);
                 PA_ADD_OPTION(EVENTS_ON);
                 PA_ADD_OPTION(TEAMS_WEEKLY);
@@ -706,6 +720,13 @@ private:
     //  The daily run: Auto play with "Every Pokémon GO app" (the apps one after the other, from the start time; it was the program Daily run).
     bool daily_on() const{
         return m_preset.kind == Kind::SERVICE && m_preset.choose && (bool)SCHEDULE_ON;
+    }
+    //  The minutes of each Pokémon GO app in a run ('daily_app_min' of the bot: package -> minutes; 0: an equal share of the run time).
+    QString app_minutes() const{
+        QJsonObject apps;
+        apps[QString::fromUtf8("com.nianticlabs.pokemongo")] = (int)DAILY_APP1_MIN.current_value();
+        apps[QString::fromUtf8("com.nianticlabs.pokemongo.ares")] = (int)DAILY_APP2_MIN.current_value();
+        return QString::fromUtf8(QJsonDocument(apps).toJson(QJsonDocument::Compact));
     }
     //  What the clean-up of the bag keeps of the potions, revives, balls and berries ('bag_keep' of the bot: name -> number; 9999 keeps all).
     QString bag_keep() const{
@@ -1085,6 +1106,7 @@ private:
             //  The daily run: when it starts, how long it may take, whether it begins at once, and what the battles are.
             texts["daily_time"] = start.daily_time;
             texts["daily_max_min"] = QString::number(start.daily_max_min);
+            texts["daily_app_min"] = app_minutes();     //  the time of each app (0: an equal share of the run time; gamebot.app_minutes)
             texts["daily_force"] = start.daily_now ? "button" : "start";
             if (start.battle_app_given){
                 texts["battle_app"] = start.battle_app;
@@ -1125,8 +1147,12 @@ private:
             does += (does.empty() ? "" : ", ") + std::string(part);
         };
         if (switches["daily_cycle"]){
+            const auto per_app = [](uint32_t minutes){
+                return minutes == 0 ? std::string("an equal share") : std::to_string(minutes) + " min";
+            };
             add_part(("plays the daily run (from " + std::string(DAILY_TIME) + ", at most " + std::to_string(DAILY_MAX_MIN.current_value()) +
-                " min, the apps of the phone one after the other)").c_str());
+                " min, the apps of the phone one after the other: the Play Store app " + per_app(DAILY_APP1_MIN.current_value()) +
+                ", the second app " + per_app(DAILY_APP2_MIN.current_value()) + ")").c_str());
         }
         if (switches["events"]){
             add_part("also plays during Community Day and Spotlight Hour (the calendar of LeekDuck)");
@@ -1567,6 +1593,8 @@ private:
     BooleanCheckBoxOption GIFTS_SEND;
     StringOption DAILY_TIME;
     SimpleIntegerOption<uint32_t> DAILY_MAX_MIN;
+    SimpleIntegerOption<uint32_t> DAILY_APP1_MIN;
+    SimpleIntegerOption<uint32_t> DAILY_APP2_MIN;
     BooleanCheckBoxOption DAILY_NOW;
     BooleanCheckBoxOption EVENTS_ON;
     BooleanCheckBoxOption CLOSE_WHEN_FULL;

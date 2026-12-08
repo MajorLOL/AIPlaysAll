@@ -314,11 +314,12 @@ POINTS = [
     },
     {
         "part": "end", "key": "app-end", "title": "The end of an app",
-        "when": "The time of the run is up, an event is over, or both storage and bag are full.",
+        "when": "The time of the run is up, the time of this app is up (its own minutes, or an equal share of the run "
+                "time), an event is over, or both storage and bag are full.",
         "does": "A catch that is going on is finished first (at most 2.5 minutes), then the game is closed. "
                 "The next app of the run starts (back to *Starting the app*), or the run ends and waits for "
                 "the next start time.",
-        "log": ["finished", "the run time of ", "finishing this catch first"],
+        "log": ["finished", "the run time of ", "on to the next app", "finishing this catch first"],
         "pictures": [],
         "funcs": ["finish_catch", "close_game_completely"],
         "stop": "Nothing to do. The log line \"daily run: ... of ... min played\" says how far the run is.",
