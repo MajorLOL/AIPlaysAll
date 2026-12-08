@@ -77,6 +77,19 @@ Each has its license text in this folder:
                                           https://github.com/microsoft/onnxruntime
   SDL 3                 zlib              SDL3-zlib.txt               https://github.com/libsdl-org/SDL
   miniz                 MIT               miniz-MIT.txt               https://github.com/richgel999/miniz
+  mGBA 0.10 (libmgba)   MPL 2.0           mGBA-MPL-2.0.txt            https://mgba.io/
+                        The Game Boy Advance core of mGBA (Jeffrey Pfau and
+                        contributors), built into the program for the built-in
+                        mGBA (experimental), unmodified: only the library, with
+                        the GBA core. Its source, as the build used it:
+                        https://github.com/mgba-emu/mgba/tree/0.10.5 (the tag in
+                        SerialPrograms/cmake/Mgba.cmake of AIPlaysAll's source).
+                        libmgba contains two small libraries of its own:
+                          blip_buf (Shay Green), LGPL 2.1 or later:
+                          mGBA-blip_buf-LGPL-2.1.txt. AIPlaysAll's whole source
+                          is open, so it can be built again with a changed
+                          blip_buf.
+                          inih (Ben Hoyt), New BSD: mGBA-inih-BSD-3-Clause.txt
 
 Models the builds bring along
 -----------------------------
