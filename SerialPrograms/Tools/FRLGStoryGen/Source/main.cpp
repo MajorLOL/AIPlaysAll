@@ -22,6 +22,7 @@
 #include <iostream>
 #include <string>
 #include <vector>
+#include "Dex.h"
 #include "Engine.h"
 #include "Generate.h"
 #include "Spec.h"
@@ -47,6 +48,9 @@ int usage(){
         "  frlg_storygen check-story --decomp <pokefirered> --expect <story.json> [--variants A,B] [--show N]\n"
         "      Builds the story for each starter and compares every segment and\n"
         "      every leg with the story.json of generate.py.\n"
+        "  frlg_storygen gen-dex --decomp <pokefirered> --out <file>\n"
+        "      Writes PokemonFRLG_AutoStoryDex.h: moves, species and the type chart\n"
+        "      for the AutoStory's battles (as gen_dex.py).\n"
     );
     return 2;
 }
@@ -360,6 +364,18 @@ int main(int argc, char* argv[]){
         }
         if (cmd == "generate" && !decomp.empty() && !out.empty()){
             return generate(decomp, out, variants);
+        }
+        if (cmd == "gen-dex" && !decomp.empty() && !out.empty()){
+            std::string summary;
+            std::string text = dex_header(decomp, summary);
+            std::ofstream f(out, std::ios::binary);
+            f << text;
+            if (!f){
+                std::fprintf(stderr, "Cannot write %s\n", out.c_str());
+                return 2;
+            }
+            std::printf("%s\n", summary.c_str());
+            return 0;
         }
         if (cmd == "check-story" && !decomp.empty() && !expect.empty()){
             return check_story(decomp, expect, variants, show);

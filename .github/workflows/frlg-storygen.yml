@@ -15,7 +15,8 @@ name: FRLG generator in C++
 #      holds its story against the Python one, segment by segment: the spec
 #      (story_spec.py), then the built story of each starter (story.py), every
 #      segment and every leg; at last it writes the header itself and it has to
-#      be the one in the repository, byte for byte (story.json too).
+#      be the one in the repository, byte for byte (story.json too), and so
+#      does PokemonFRLG_AutoStoryDex.h (gen_dex.py, the battle data).
 #
 # Runs only when the generator, its C++ port or this file changes.
 
@@ -26,12 +27,14 @@ on:
       - 'SerialPrograms/Scripts/PokemonFRLG/AutoStory/**'
       - 'SerialPrograms/Tools/FRLGStoryGen/**'
       - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryData.h'
+      - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDex.h'
       - '.github/workflows/frlg-storygen.yml'
   pull_request:
     paths:
       - 'SerialPrograms/Scripts/PokemonFRLG/AutoStory/**'
       - 'SerialPrograms/Tools/FRLGStoryGen/**'
       - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryData.h'
+      - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDex.h'
       - '.github/workflows/frlg-storygen.yml'
   workflow_dispatch:
 
@@ -72,6 +75,8 @@ jobs:
           gzip -9 routes.jsonl
           gzip -9 -c out/story.json > story.json.gz
           python3 SerialPrograms/Tools/FRLGStoryGen/check/spec_dump.py spec.jsonl
+          python3 SerialPrograms/Scripts/PokemonFRLG/AutoStory/gen_dex.py --decomp pokefirered --out dex-py.h
+          cmp dex-py.h SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDex.h
 
       - name: Keep the recorded searches
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
@@ -145,3 +150,12 @@ jobs:
           cmp out-cpp/PokemonFRLG_AutoStoryData.h \
               SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryData.h
           cmp out-cpp/story.json story.json
+
+      - name: The battle data, written by the C++ generator
+        shell: bash
+        run: |
+          exe=build/frlg_storygen
+          if [ -f build/Release/frlg_storygen.exe ]; then exe=build/Release/frlg_storygen.exe; fi
+          "$exe" gen-dex --decomp pokefirered --out dex-cpp.h
+          cmp dex-cpp.h \
+              SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDex.h

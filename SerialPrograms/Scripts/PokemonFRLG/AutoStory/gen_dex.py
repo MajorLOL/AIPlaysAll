@@ -228,6 +228,9 @@ def main():
     L.append("inline const std::vector<SpeciesInfo>& species(){")
     L.append("    static const std::vector<SpeciesInfo> data{")
     for slug, name, t1, t2, b in species:
+        if slug == "farfetch-d":
+            L.append("        //  (Pokemon Automation's name of it has the dash: what its readers")
+            L.append("        //  of the summary and of the box give back.)")
         L.append("        {%s, %s, Type::%s, Type::%s, %d, %d, %d, %d, %d, %d}," % (
             (cstr(slug), cstr(name.encode("ascii", "replace").decode()), t1, t2) + b))
     L.append("    };")
