@@ -21,6 +21,17 @@ add_executable(frlg_storygen
     Source/Decomp.h
     Source/Engine.cpp
     Source/Engine.h
+    Source/Spec.cpp
+    Source/Spec.h
+    Source/Spec_Base.cpp
+    Source/Spec_Chapters00to02.cpp
+    Source/Spec_Chapters03to05.cpp
+    Source/Spec_Chapters06to08.cpp
+    Source/Spec_Chapters09to12.cpp
+    Source/Spec_Chapters13to15.cpp
+    Source/Spec_Chapters16to19.cpp
+    Source/Spec_Chapter20Towns.cpp
+    Source/Spec_Chapter20Later.cpp
     Source/main.cpp
 )
 

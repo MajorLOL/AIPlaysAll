@@ -8,8 +8,11 @@ name: FRLG generator in C++
 #      headers are made from) and records every route search it does
 #      (check/trace_engine.py). It also checks that the header it writes is
 #      the one in the repository, byte for byte. About 20 minutes.
-#   2. check: builds the C++ generator on Windows, Linux and macOS and does
-#      every recorded search again: each answer has to be the same.
+#      It writes the story (story_spec.py) as JSON lines too
+#      (check/spec_dump.py).
+#   2. check: builds the C++ generator on Windows, Linux and macOS, does
+#      every recorded search again (each answer has to be the same) and
+#      holds its story against the Python one, segment by segment.
 #
 # Runs only when the generator, its C++ port or this file changes.
 
@@ -64,12 +67,15 @@ jobs:
           cmp out/PokemonFRLG_AutoStoryData.h \
               SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryData.h
           gzip -9 routes.jsonl
+          python3 SerialPrograms/Tools/FRLGStoryGen/check/spec_dump.py spec.jsonl
 
       - name: Keep the recorded searches
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
           name: frlg-routes
-          path: routes.jsonl.gz
+          path: |
+            routes.jsonl.gz
+            spec.jsonl
           retention-days: 7
 
   check:
@@ -109,3 +115,10 @@ jobs:
           exe=build/frlg_storygen
           if [ -f build/Release/frlg_storygen.exe ]; then exe=build/Release/frlg_storygen.exe; fi
           "$exe" check-routes --decomp pokefirered --trace routes.jsonl --show 10
+
+      - name: The story, segment by segment
+        shell: bash
+        run: |
+          exe=build/frlg_storygen
+          if [ -f build/Release/frlg_storygen.exe ]; then exe=build/Release/frlg_storygen.exe; fi
+          "$exe" check-spec --expect spec.jsonl

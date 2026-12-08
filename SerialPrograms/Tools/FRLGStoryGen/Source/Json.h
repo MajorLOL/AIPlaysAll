@@ -14,7 +14,9 @@
 #ifndef PokemonAutomation_FRLGStoryGen_Json_H
 #define PokemonAutomation_FRLGStoryGen_Json_H
 
+#include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -36,6 +38,21 @@ public:
     enum class Type{ NUL, BOOL, INT, FLOAT, STRING, ARRAY, OBJECT };
 
     Json() = default;
+    //  Literals, so that data reads close to the Python it came from:
+    //  Json(nullptr) is None, {1, 2} a list; objects are made with obj().
+    Json(std::nullptr_t){}
+    Json(bool x) : m_type(Type::BOOL), m_bool(x) {}
+    Json(int x) : m_type(Type::INT), m_int(x) {}
+    Json(int64_t x) : m_type(Type::INT), m_int(x) {}
+    Json(double x) : m_type(Type::FLOAT), m_float(x) {}
+    Json(const char* x) : m_type(Type::STRING), m_string(x) {}
+    Json(std::string x) : m_type(Type::STRING), m_string(std::move(x)) {}
+    Json(std::initializer_list<Json> items) : m_type(Type::ARRAY), m_array(items) {}
+    Json(const Json&) = default;
+    Json(Json&&) = default;
+    Json& operator=(const Json&) = default;
+    Json& operator=(Json&&) = default;
+
     static Json boolean(bool x);
     static Json integer(int64_t x);
     static Json number(double x);
@@ -72,8 +89,15 @@ public:
     size_t size() const;
 
     static Json parse(const std::string& text);
+    //  json.dumps(value, sort_keys=True, separators=(",", ":"))
     std::string dump() const;
     void dump(std::string& out) const;
+    //  json.dumps(value, separators=(",", ":")): objects in their own order.
+    std::string dump_ordered() const;
+    void dump_ordered(std::string& out) const;
+
+    bool operator==(const Json& x) const;
+    bool operator!=(const Json& x) const{ return !(*this == x); }
 
 private:
     Type m_type = Type::NUL;
@@ -84,6 +108,15 @@ private:
     std::vector<Json> m_array;
     std::vector<std::pair<std::string, Json>> m_object;
 };
+
+
+//  An object in this order: obj({{"map", "MAP_X"}, {"x", 3}}).
+Json obj(std::initializer_list<std::pair<std::string, Json>> members);
+//  An empty list.
+Json arr();
+//  Lists joined, as a + b in Python.
+Json operator+(const Json& a, const Json& b);
+Json& operator+=(Json& a, const Json& b);
 
 
 //  Python's repr() of a float: the shortest form that reads back the same,

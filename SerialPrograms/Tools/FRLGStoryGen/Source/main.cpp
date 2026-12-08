@@ -21,7 +21,9 @@
 #include <fstream>
 #include <iostream>
 #include <string>
+#include <vector>
 #include "Engine.h"
+#include "Spec.h"
 
 using namespace PokemonAutomation::FRLGStoryGen;
 
@@ -33,6 +35,10 @@ int usage(){
         "  frlg_storygen check-routes --decomp <pokefirered> --trace <routes.jsonl> [--show N]\n"
         "      Does every route search of the trace and compares the answer with\n"
         "      the Python engine's. Exit code 1 when one differs.\n"
+        "  frlg_storygen check-spec --expect <spec.jsonl> [--partial]\n"
+        "      Compares the story (initial state, then each segment) with the\n"
+        "      lines check/spec_dump.py wrote. --partial: only the segments the\n"
+        "      C++ has so far (while the story is being moved).\n"
     );
     return 2;
 }
@@ -166,6 +172,50 @@ int check_routes(const std::string& decomp_path, const std::string& trace_path, 
     return same == searches ? 0 : 1;
 }
 
+int check_spec(const std::string& expect_path, bool partial){
+    std::ifstream f(expect_path, std::ios::binary);
+    if (!f){
+        std::fprintf(stderr, "Cannot open %s\n", expect_path.c_str());
+        return 2;
+    }
+    std::vector<std::string> expected;
+    std::string line;
+    while (std::getline(f, line)){
+        if (!line.empty() && line.back() == '\r'){
+            line.pop_back();
+        }
+        expected.push_back(line);
+    }
+    const Json& spec = Spec::story_spec();
+    std::vector<std::string> got{spec.get("initial_state")->dump_ordered()};
+    std::vector<std::string> ids{"initial_state"};
+    for (const Json& seg : spec.get("segments")->items()){
+        got.push_back(seg.dump_ordered());
+        ids.push_back(seg.get("id")->as_string());
+    }
+    size_t same = 0, different = 0;
+    for (size_t i = 0; i < got.size() && i < expected.size(); i++){
+        if (got[i] == expected[i]){
+            same++;
+            continue;
+        }
+        different++;
+        size_t k = 0;
+        while (k < got[i].size() && k < expected[i].size() && got[i][k] == expected[i][k]){
+            k++;
+        }
+        size_t from = k > 150 ? k - 150 : 0;
+        std::fprintf(stderr, "\nDIFFERENT: %s\n  Python: ...%s\n  C++:    ...%s\n", ids[i].c_str(),
+            expected[i].substr(from, 300).c_str(), got[i].substr(from, 300).c_str());
+    }
+    std::fprintf(stderr, "\nStory: %zu of %zu parts the same, %zu different (C++ has %zu, Python %zu)\n",
+        same, expected.size(), different, got.size(), expected.size());
+    if (different != 0){
+        return 1;
+    }
+    return (partial || got.size() == expected.size()) ? 0 : 1;
+}
+
 }
 
 int main(int argc, char* argv[]){
@@ -173,14 +223,19 @@ int main(int argc, char* argv[]){
         return usage();
     }
     std::string cmd = argv[1];
-    std::string decomp, trace;
+    std::string decomp, trace, expect;
     int show = 5;
+    bool partial = false;
     for (int i = 2; i < argc; i++){
         std::string a = argv[i];
         if (a == "--decomp" && i + 1 < argc){
             decomp = argv[++i];
         }else if (a == "--trace" && i + 1 < argc){
             trace = argv[++i];
+        }else if (a == "--expect" && i + 1 < argc){
+            expect = argv[++i];
+        }else if (a == "--partial"){
+            partial = true;
         }else if (a == "--show" && i + 1 < argc){
             show = std::atoi(argv[++i]);
         }else{
@@ -190,6 +245,9 @@ int main(int argc, char* argv[]){
     try{
         if (cmd == "check-routes" && !decomp.empty() && !trace.empty()){
             return check_routes(decomp, trace, show);
+        }
+        if (cmd == "check-spec" && !expect.empty()){
+            return check_spec(expect, partial);
         }
     }catch (const std::exception& e){
         std::fprintf(stderr, "Error: %s\n", e.what());
