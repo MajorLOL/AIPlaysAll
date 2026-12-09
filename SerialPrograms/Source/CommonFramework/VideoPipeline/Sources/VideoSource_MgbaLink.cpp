@@ -6,6 +6,7 @@
 
 #include <charconv>
 #include <format>
+#include <QFileDialog>
 #include <QImage>
 #include <QPainter>
 #include <QTimer>
@@ -14,6 +15,9 @@
 #include "Common/Cpp/Color.h"
 #include "Common/Cpp/Exceptions.h"
 #include "Controllers/MgbaLink/MgbaLink_SharedLink.h"
+#include "AIPlaysAll/AIPlaysAll_MgbaBuiltIn.h"
+#include "AIPlaysAll/AIPlaysAll_Language.h"
+#include "AIPlaysAll/AIPlaysAll_MgbaCore.h"
 #include "CommonFramework/ImageTypes/ImageRGB32_Qt.h"
 #include "CommonFramework/Tools/GlobalThreadPools.h"
 #include "CommonFramework/VideoPipeline/Backends/VideoFrameQt.h"
@@ -158,10 +162,79 @@ std::unique_ptr<VideoSource> VideoSourceDescriptor_MgbaLink::make_VideoSource(
 
 
 
-VideoSource_MgbaLink::VideoSource_MgbaLink(Logger& logger, std::string address)
+std::string VideoSourceDescriptor_MgbaBuiltIn::rom_path() const{
+    ReadSpinLock lg(m_lock, PA_CURRENT_FUNCTION);
+    return m_rom_path;
+}
+void VideoSourceDescriptor_MgbaBuiltIn::set_rom_path(std::string path){
+    WriteSpinLock lg(m_lock, PA_CURRENT_FUNCTION);
+    m_rom_path = std::move(path);
+}
+bool VideoSourceDescriptor_MgbaBuiltIn::operator==(const VideoSourceDescriptor& x) const{
+    if (typeid(*this) != typeid(x)){
+        return false;
+    }
+    return rom_path() == static_cast<const VideoSourceDescriptor_MgbaBuiltIn&>(x).rom_path();
+}
+std::string VideoSourceDescriptor_MgbaBuiltIn::display_name() const{
+    const std::string path = rom_path();
+    if (path.empty()){
+        return "Built-in mGBA (experimental)";
+    }
+    const size_t slash = path.find_last_of("/\\");
+    return "Built-in mGBA: " + (slash == std::string::npos ? path : path.substr(slash + 1));
+}
+void VideoSourceDescriptor_MgbaBuiltIn::run_post_select(){
+    const std::string current = rom_path();
+    QString start = ".";
+    if (!current.empty()){
+        start = QString::fromStdString(current);
+    }
+    const QString path = QFileDialog::getOpenFileName(
+        nullptr,
+        AIPlaysAll::tr_ui("Open a Game Boy Advance game"),
+        start,
+        AIPlaysAll::tr_ui("Game Boy Advance games") + " (*.gba);;" + AIPlaysAll::tr_ui("All files") + " (*)"
+    );
+    if (!path.isEmpty()){
+        //  Cancelled: keep the game chosen before.
+        set_rom_path(path.toStdString());
+    }
+}
+JsonValue VideoSourceDescriptor_MgbaBuiltIn::to_json() const{
+    return rom_path();
+}
+void VideoSourceDescriptor_MgbaBuiltIn::load_json(const JsonValue& json){
+    const std::string* path = json.to_string();
+    if (path != nullptr){
+        set_rom_path(*path);
+    }
+}
+std::unique_ptr<VideoSource> VideoSourceDescriptor_MgbaBuiltIn::make_VideoSource(
+    Logger& logger,
+    Resolution resolution,
+    VideoFormat format,
+    FramesPerSecond fps
+) const{
+    //  The emulator keeps running when the video source is made again (Reset
+    //  Video), so the game does not start over.
+    std::shared_ptr<AIPlaysAll::MgbaBuiltIn> builtin = AIPlaysAll::builtin_mgba(logger, rom_path());
+    return std::make_unique<VideoSource_MgbaLink>(
+        logger, std::string(VideoSourceDescriptor_MgbaLink::DEFAULT_ADDRESS), std::move(builtin)
+    );
+}
+
+
+
+VideoSource_MgbaLink::VideoSource_MgbaLink(
+    Logger& logger,
+    std::string address,
+    std::shared_ptr<AIPlaysAll::MgbaBuiltIn> builtin
+)
     : VideoSource(logger, false)
     , m_logger(logger)
     , m_address(std::move(address))
+    , m_builtin(std::move(builtin))
 {
     m_formats[{1920, 1080}][VideoFormat::OTHER] = {60};
     m_poller = GlobalThreadPools::unlimited_realtime().dispatch_now_blocking(
@@ -200,7 +273,29 @@ bool VideoSource_MgbaLink::wait_or_stop(std::chrono::milliseconds duration){
 }
 
 void VideoSource_MgbaLink::poll_loop(){
-    std::optional<std::pair<std::string, uint16_t>> address = parse_mgba_address(m_address);
+    std::optional<std::pair<std::string, uint16_t>> address;
+    if (m_builtin){
+        if (!m_builtin->ok()){
+            //  Logged (red) when it failed to start; say it once more here.
+            m_logger.log("Built-in mGBA does not run: " + m_builtin->error(), COLOR_RED);
+            return;
+        }
+        address = std::make_pair(std::string("127.0.0.1"), m_builtin->port());
+        m_logger.log(std::format(
+            "Built-in mGBA: {} on {}, for the mGBA controller at {}.",
+            m_builtin->game_code(), m_builtin->address(), m_address
+        ));
+        RepeatSuppressingLogger logger(m_logger);
+        do{
+            try{
+                run_connection(logger, address->first, address->second);
+            }catch (Exception&){
+                //  Already logged (once) by the exception; retry.
+            }
+        }while (!wait_or_stop(RECONNECT_DELAY));
+        return;
+    }
+    address = parse_mgba_address(m_address);
     if (!address){
         m_logger.log(
             "MgbaLink: invalid address \"" + m_address + "\"; expected 127.0.0.1:<port> or localhost:<port>.",
@@ -237,7 +332,11 @@ void VideoSource_MgbaLink::run_connection(Logger& logger, const std::string& hos
     try{
         connection->open();
         LinkRegistry::Publication publication = link_registry().publish(m_address, connection);
-        poll_connected(logger, *connection);
+        if (m_builtin){
+            poll_builtin(*connection);
+        }else{
+            poll_connected(logger, *connection);
+        }
     }catch (...){
         std::lock_guard<Mutex> lg(m_lock);
         m_connection = nullptr;
@@ -276,6 +375,39 @@ void VideoSource_MgbaLink::poll_connected(Logger& logger, Connection& connection
             ));
         }
         publish_frame(compose_mgba_frame(gba_frame), stamp.time);
+    }while (!wait_or_stop(POLL_PERIOD));
+}
+
+void VideoSource_MgbaLink::poll_builtin(Connection& connection){
+    //  The pictures come straight from the emulator; the connection is for
+    //  the controller (keys, grants) and the memory reader.
+    std::optional<FrameClock> clock;
+    uint64_t last_frame = 0;
+    uint64_t polls = 0;
+    do{
+        AIPlaysAll::MgbaBuiltIn::Frame frame = m_builtin->latest_frame();
+        if (!frame.pixels || (clock && frame.number == last_frame)){
+            continue;
+        }
+        const WallClock now = current_time();
+        if (!clock){
+            clock.emplace(now, frame.number);
+        }
+        FrameClock::Stamp stamp = clock->stamp(now, frame.number, MAX_CLOCK_LAG);
+        last_frame = frame.number;
+        ImageViewRGB32 view(
+            const_cast<uint32_t*>(frame.pixels->data()),
+            AIPlaysAll::MgbaCore::WIDTH * sizeof(uint32_t),
+            AIPlaysAll::MgbaCore::WIDTH,
+            AIPlaysAll::MgbaCore::HEIGHT
+        );
+        publish_frame(compose_mgba_frame(view), stamp.time);
+
+        //  About once a second: is the emulator still there? (A lost
+        //  connection throws, and the poller connects again.)
+        if (++polls % 60 == 0){
+            connection.command("STATUS");
+        }
     }while (!wait_or_stop(POLL_PERIOD));
 }
 

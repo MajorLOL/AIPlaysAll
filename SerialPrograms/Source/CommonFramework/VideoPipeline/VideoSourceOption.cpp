@@ -30,6 +30,7 @@ const EnumStringMap<VideoSourceType> VIDEO_TYPE_STRINGS{
     {VideoSourceType::VideoPlayback,    "Video Playback"},
     {VideoSourceType::Camera,           "Camera"},
     {VideoSourceType::MgbaLink,         "mGBA Link"},
+    {VideoSourceType::MgbaBuiltIn,      "Built-in mGBA"},
 };
 
 
@@ -65,6 +66,9 @@ std::shared_ptr<VideoSourceDescriptor> VideoSourceOption::get_descriptor_from_ca
         break;
     case VideoSourceType::MgbaLink:
         descriptor = std::make_shared<VideoSourceDescriptor_MgbaLink>();
+        break;
+    case VideoSourceType::MgbaBuiltIn:
+        descriptor = std::make_shared<VideoSourceDescriptor_MgbaBuiltIn>();
         break;
     default:;
         descriptor.reset(new VideoSourceDescriptor_Null());
@@ -152,6 +156,12 @@ void VideoSourceOption::load_json(const JsonValue& json){
             auto x = std::make_unique<VideoSourceDescriptor_MgbaLink>();
             x->load_json(*params);
             m_descriptor_cache[VideoSourceType::MgbaLink] = std::move(x);
+        }
+        params = obj->get_value(VIDEO_TYPE_STRINGS.get_string(VideoSourceType::MgbaBuiltIn));
+        if (params != nullptr && MgbaLink::lab_opt_in()){
+            auto x = std::make_unique<VideoSourceDescriptor_MgbaBuiltIn>();
+            x->load_json(*params);
+            m_descriptor_cache[VideoSourceType::MgbaBuiltIn] = std::move(x);
         }
 
         auto iter = m_descriptor_cache.find(VIDEO_TYPE_STRINGS.get_enum(*type, VideoSourceType::None));

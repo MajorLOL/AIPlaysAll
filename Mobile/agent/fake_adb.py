@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """A phone that is not there: what `adb` would say, for the tests of the agent (and of AIPlaysAll's
-connection to it). Every call is written to the file in FAKE_ADB_LOG, one line each."""
+connection to it). Every call is written to the file in FAKE_ADB_LOG, one line each.
+
+FAKE_SCRCPY_DIR     a folder: scrcpy's server is played too. `adb forward tcp:P ...` writes P there, and
+                    `adb shell ... app_process ... com.genymobile.scrcpy.Server ...` listens on P as the server
+                    would: its dummy byte, then the H.264 of FAKE_SCRCPY_H264 with scrcpy's framing (see
+                    fake_h264.py), silence for the sound, or for control what it is sent, kept in touch.bin."""
 
 import os
 import re
@@ -66,6 +71,54 @@ def from_file(variable, default):
     return default
 
 
+def scrcpy_server(folder, args):
+    """scrcpy's server on the phone, as far as the agent sees it through its forward."""
+    import socket
+    import time
+    with open(os.path.join(folder, "forward"), encoding="utf-8") as handle:
+        port = int(handle.read().strip())
+    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    listener.bind(("127.0.0.1", port))
+    listener.listen(1)
+    listener.settimeout(30)
+    try:
+        connection, _ = listener.accept()
+    except OSError:
+        return 1
+    listener.close()
+    connection.sendall(b"\x00")
+    try:
+        if "control=true" in args:
+            while True:
+                data = connection.recv(4096)
+                if not data:
+                    break
+                with open(os.path.join(folder, "touch.bin"), "ab") as handle:
+                    handle.write(data)
+        elif "send_frame_meta=true" in args:
+            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+            import fake_h264
+            with open(os.environ["FAKE_SCRCPY_H264"], "rb") as handle:
+                stream = fake_h264.packets(handle.read())
+            connection.sendall(b"h264" + struct.pack(">II", 432, 540))
+            pts = 0
+            while True:
+                for config, key, data in stream:
+                    flags = (1 << 63) if config else (pts | ((1 << 62) if key else 0))
+                    connection.sendall(struct.pack(">QI", flags, len(data)) + data)
+                    if not config:
+                        pts += 33333
+                        time.sleep(0.033)
+        else:
+            while True:
+                connection.sendall(bytes(19200))
+                time.sleep(0.1)
+    except OSError:
+        pass
+    return 0
+
+
 def main(argv):
     log = os.environ.get("FAKE_ADB_LOG")
     rest = argv[2:] if argv[:1] == ["-s"] else argv
@@ -84,6 +137,13 @@ def main(argv):
     if os.environ.get("FAKE_ADB_FAIL") or (off_file and os.path.exists(off_file)):
         sys.stderr.write("error: device offline\n")
         return 1
+    scrcpy = os.environ.get("FAKE_SCRCPY_DIR")
+    if scrcpy and args[:1] == ["forward"] and len(args) >= 3 and args[1].startswith("tcp:"):
+        with open(os.path.join(scrcpy, "forward"), "w", encoding="utf-8") as handle:
+            handle.write(args[1][4:])
+        return 0
+    if scrcpy and args[:1] == ["shell"] and "com.genymobile.scrcpy.Server" in args:
+        return scrcpy_server(scrcpy, args)
     if args[:2] == ["exec-out", "screencap"] and "-p" in args:
         #  Some noise before the picture, as a real adb can give.
         sys.stdout.buffer.write(b"noise\n" + png(48, 96, (200, 30, 30)))
