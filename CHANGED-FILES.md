@@ -696,3 +696,10 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 ## Two installations, two boards: each its own COM port (7 December 2026)
 
 - M `SerialPrograms/Source/Controllers/PABotBase2/SerialPABotBase2_Connection.cpp`, `SerialPABotBase2_Connection.h`
+
+## mGBA built into the program (8 December 2026)
+
+- M `SerialPrograms/CMakeLists.txt` (links libmgba), A `SerialPrograms/cmake/Mgba.cmake`
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSourceDescriptor.h`, `VideoSourceOption.cpp`, `UI/VideoSourceSelectorWidget.cpp`
+- M `SerialPrograms/Source/CommonFramework/Main.cpp`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
