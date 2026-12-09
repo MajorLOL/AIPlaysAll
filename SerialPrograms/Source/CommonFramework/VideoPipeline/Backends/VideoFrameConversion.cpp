@@ -20,6 +20,9 @@
 #include <QVideoFrameFormat>
 #include "Common/Cpp/Logging/AbstractLogger.h"
 #include "CommonFramework/ImageTypes/ImageRGB32_Qt.h"
+#include "CommonFramework/GlobalSettingsPanel.h"
+#include "CommonFramework/VideoPipeline/VideoPipelineOptions.h"
+#include "VideoFrameQt.h"
 #include "VideoFrameConversion.h"
 
 namespace PokemonAutomation{
@@ -433,6 +436,21 @@ void VideoFrameConverter::take_choice(const QVideoFrame& frame, int choice){
 }
 
 ImageRGB32 VideoFrameConverter::convert(const QVideoFrame& frame){
+    //  Pokemon Automation's two options (Settings > Video Pipeline, #1622):
+    //  Qt's conversion always, or full range always (a card that sends full
+    //  range but says limited). Otherwise the conversion that matched
+    //  QVideoFrame::toImage() on this computer, as before.
+    const VideoPipelineOptions& options = *GlobalSettings::instance().VIDEO_PIPELINE;
+    if (options.USE_QT_YUV_CONVERSION){
+        return qt_frame_to_image(frame);
+    }
+    if (options.FORCE_FULL_COLOR_RANGE){
+        ImageRGB32 image = frame_to_ImageRGB32(frame, true);
+        if (image){
+            return image;
+        }
+    }
+
     int choice = m_choice.load(std::memory_order_acquire);
     //  (Qt's for this video; or always, by PA_QT_FRAME_CONVERSION.)
     if (choice == USE_QT && (m_forced_qt || matches(frame))){
@@ -462,7 +480,23 @@ ImageRGB32 VideoFrameConverter::convert(const QVideoFrame& frame){
             return qt_frame_to_image(frame);
         }
     }
-    ImageRGB32 image = yuv_frame_to_image_mapping(frame, YUV_CONVERSIONS[choice]);
+    const YuvConversion& conversion = YUV_CONVERSIONS[choice];
+    ImageRGB32 image;
+    if (!conversion.bilinear){
+        //  The nearest color sample is what Pokemon Automation's SIMD kernels
+        //  do (#1622): the same colors (at most 3 apart, from rounding) about
+        //  3 times as fast (1080p: 0.9 ms instead of 2.4 ms, 4 cores of x64).
+        //  Empty for a size they cannot convert (an odd width or height).
+        const std::string name = conversion.name;
+        image = frame_to_ImageRGB32(
+            frame,
+            name.find("709") != std::string::npos ? Kernels::YUVColorSpace::BT709 : Kernels::YUVColorSpace::BT601,
+            name.find("full") != std::string::npos ? Kernels::YUVColorRange::Full : Kernels::YUVColorRange::Limited
+        );
+    }
+    if (!image){
+        image = yuv_frame_to_image_mapping(frame, conversion);
+    }
     if (image){
         return image;
     }

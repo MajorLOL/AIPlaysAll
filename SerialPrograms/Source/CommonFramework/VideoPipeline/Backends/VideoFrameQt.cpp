@@ -51,6 +51,35 @@ ImageRGB32 frame_to_ImageRGB32(const QVideoFrame& frame, bool force_full_range){
     using namespace Kernels;
 
     const QVideoFrameFormat format = frame.surfaceFormat();
+    YUVColorSpace color_space;
+    switch (format.colorSpace()){
+    case QVideoFrameFormat::ColorSpace_BT709:
+        color_space = YUVColorSpace::BT709;
+        break;
+    case QVideoFrameFormat::ColorSpace_BT601:
+        color_space = YUVColorSpace::BT601;
+        break;
+    default:
+        //  Undeclared: BT.601 for SD, BT.709 for HD.
+        color_space = frame.height() > 576 ? YUVColorSpace::BT709 : YUVColorSpace::BT601;
+        break;
+    }
+    const YUVColorRange color_range =
+        force_full_range || format.colorRange() == QVideoFrameFormat::ColorRange_Full
+            ? YUVColorRange::Full
+            : YUVColorRange::Limited;
+    return frame_to_ImageRGB32(frame, color_space, color_range);
+}
+
+//  AIPlaysAll: the conversion with a color space and range given (VideoFrameConversion.h
+//  takes the ones that match QVideoFrame::toImage() on this computer).
+ImageRGB32 frame_to_ImageRGB32(
+    const QVideoFrame& frame,
+    Kernels::YUVColorSpace color_space, Kernels::YUVColorRange color_range
+){
+    using namespace Kernels;
+
+    const QVideoFrameFormat format = frame.surfaceFormat();
     const QVideoFrameFormat::PixelFormat pixel_format = format.pixelFormat();
 
     //  Whether the format is 4:2:0, where 2 rows also share one Cb and Cr.
@@ -83,28 +112,22 @@ ImageRGB32 frame_to_ImageRGB32(const QVideoFrame& frame, bool force_full_range){
         return ImageRGB32();
     }
 
-    YUVColorSpace color_space;
-    switch (format.colorSpace()){
-    case QVideoFrameFormat::ColorSpace_BT709:
-        color_space = YUVColorSpace::BT709;
-        break;
-    case QVideoFrameFormat::ColorSpace_BT601:
-        color_space = YUVColorSpace::BT601;
-        break;
-    default:
-        //  Undeclared: BT.601 for SD, BT.709 for HD.
-        color_space = height > 576 ? YUVColorSpace::BT709 : YUVColorSpace::BT601;
-        break;
-    }
-    const YUVColorRange color_range =
-        force_full_range || format.colorRange() == QVideoFrameFormat::ColorRange_Full
-            ? YUVColorRange::Full
-            : YUVColorRange::Limited;
     const YUVCoefficients coefficients = yuv_coefficients(color_space, color_range);
 
     QVideoFrame source = frame;
     if (!source.map(QVideoFrame::ReadOnly)){
         return ImageRGB32();
+    }
+    //  AIPlaysAll: every plane the format needs is there (some drivers give
+    //  NV12 as one plane); else empty, and the caller converts it another way.
+    const int planes_needed = shares_chroma_between_rows
+        ? (pixel_format == QVideoFrameFormat::Format_NV12 || pixel_format == QVideoFrameFormat::Format_NV21 ? 2 : 3)
+        : 1;
+    for (int plane = 0; plane < planes_needed; plane++){
+        if (source.planeCount() <= plane || source.bits(plane) == nullptr){
+            source.unmap();
+            return ImageRGB32();
+        }
     }
 
     ImageRGB32 image((size_t)width, (size_t)height);

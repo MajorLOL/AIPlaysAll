@@ -11,6 +11,7 @@
 #include "Common/Cpp/Time.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "CommonFramework/VideoPipeline/VideoFormats.h"
+#include "Kernels/YUVConversion/Kernels_YUVConversion.h"
 
 namespace PokemonAutomation{
 
@@ -54,6 +55,14 @@ public:
 //  kernels can't convert: an odd width, or an odd height in a 4:2:0 format.
 //  `SnapshotManager::convert()` calls it in place of QVideoFrame::toImage().
 ImageRGB32 frame_to_ImageRGB32(const QVideoFrame& frame, bool force_full_range);
+
+//  AIPlaysAll: the same with the color space and range given instead of the ones the
+//  frame declares. VideoFrameConverter (VideoFrameConversion.h) passes the ones that
+//  match QVideoFrame::toImage() on this computer.
+ImageRGB32 frame_to_ImageRGB32(
+    const QVideoFrame& frame,
+    Kernels::YUVColorSpace color_space, Kernels::YUVColorRange color_range
+);
 
 }
 #endif
