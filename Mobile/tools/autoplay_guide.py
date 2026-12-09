@@ -199,7 +199,7 @@ POINTS = [
         "log": ["gifts: checking friend list", "gift from ", "gift sent to ", "gifts: done (today: ",
                 "gifts: friend list not found"],
         "pictures": ["g_gifts_start", "g_friend_profile", "g_friend_wrong", "g_gift_select", "g_gift_opened", "g_send_nobutton",
-                     "g_send_stuck", "g_send_failed"],
+                     "g_send_stuck", "g_send_failed", "g_friendship_level"],
         "funcs": ["gifts_round", "visit_friend"],
         "stop": "Go back to the map and press Start: the gifts round starts again and skips the friends of "
                 "today.",

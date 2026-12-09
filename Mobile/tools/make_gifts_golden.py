@@ -123,10 +123,13 @@ def friend(name, **kw):
     fail: that message (nogift, dont, other); spot: which of the three places chooses a gift (None: none of them); send: what SEND does (ok, stuck);
     sticker: whether the screen to send one shows ADD STICKER (else a green pill button; none: neither); icon_px: how many pixels of the icon are
     coloured (None: all of a big square); icon_color: the colour of the icon (None: pink); icon_extra: single pixels of the icon colour, as [dx, dy] from
-    the place the bot taps on the icon (336, label - 140); remove_dy: how far below the icon the words REMOVE FRIEND are."""
+    the place the bot taps on the icon (336, label - 140); remove_dy: how far below the icon the words REMOVE FRIEND are; friendship_y: where the label
+    FRIENDSHIP LEVEL of the profile is when it is not scrolled (None: not shown); drag_taps: a scroll that starts on that row (right half, 100 above
+    to 200 below its label) opens the screen of the friendship level instead of scrolling (build 0.3.0.57)."""
     f = {"name": name, "when": "TODAY", "gift": None, "pending": None, "arrow": False, "open": "ok", "open_pill": True, "profile": "sendable",
          "button_y": 1500, "scroll0": 0, "after_icon": "which", "fail": "nogift", "spot": 0, "send": "ok", "sticker": "yes", "was_sent": False,
-         "icon_px": None, "icon_color": None, "icon_extra": [], "remove_dy": 100, "shown_name": None}
+         "icon_px": None, "icon_color": None, "icon_extra": [], "remove_dy": 100, "shown_name": None, "friendship_y": None,
+         "drag_taps": False}
     f.update(kw)
     if f["pending"] is None:
         f["pending"] = f["gift"] is not None
@@ -148,6 +151,7 @@ class Sim:
         self.prof_scroll = 0
         self.result_taps = 0
         self.looks = 0
+        self.dragged = False
         self.keys = {}
 
     # ---- the friend list
@@ -165,7 +169,7 @@ class Sim:
         if s == "friends":
             key = ("friends", self.scroll, tuple((x["name"], x["when"], x["gift"], x["arrow"]) for x in self.friends))
         elif s == "profile":
-            key = ("profile", self.cur, self.prof_scroll, f["profile"], f["was_sent"], f["button_y"], f["icon_px"], str(f["icon_color"]), str(f["icon_extra"]), f["remove_dy"], f["shown_name"])
+            key = ("profile", self.cur, self.prof_scroll, f["profile"], f["was_sent"], f["button_y"], f["icon_px"], str(f["icon_color"]), str(f["icon_extra"]), f["remove_dy"], f["shown_name"], f["friendship_y"])
         elif s == "gift_open":
             key = ("gift_open", f["open_pill"])
         elif s in ("gift_result", "gift_stuck_limit"):
@@ -235,7 +239,12 @@ class Sim:
                     ops.append(["rect", 336 + dx, by - 140 + dy, 1, 1, colour])
             if f["profile"] == "remove":
                 lines.append(line("REMOVE FRIEND", 884, by - 140 + f["remove_dy"]))
+            if f["friendship_y"] is not None:
+                lines.append(line("FRIENDSHIP LEVEL", 1000, f["friendship_y"] - self.prof_scroll))
             return frame(ops, lines=lines, texts={})
+        if s == "friendship":
+            return frame([PLAIN, marker(n)], lines=[line("BEST FRIEND", 700, 1000), line("BONUS", 760, 1340), line("TRADE", 300, 1400),
+                                                    line("STARDUST DISCOUNT", 300, 1460)], texts={})
         if s == "which_gift":
             return frame([PLAIN, marker(n)], lines=[line("WHICH GIFT DO YOU WANT TO SEND?", 884, 300)], texts={})
         if s == "send_screen":
@@ -297,16 +306,24 @@ class Sim:
                 self.screen = "sent"
 
     def back(self):
-        if (self.screen == "popup" and self.p.get("popup_stuck")) or (self.screen == "me" and self.p.get("map_stuck")):
+        if (self.screen == "friendship" and self.p.get("friendship_stuck")) or (self.screen == "popup" and self.p.get("popup_stuck")) or (self.screen == "me" and self.p.get("map_stuck")):
             return
         self.screen = {"map": "map", "me": "map", "friends": "me", "gift_open": "profile", "gift_result": "profile", "gift_stuck_limit": "profile",
                        "profile": "friends", "which_gift": "profile", "send_screen": "which_gift", "sent": "profile", "send_failed": "profile",
-                       "popup": "friends"}[self.screen]
+                       "popup": "friends", "friendship": "profile"}[self.screen]
 
     def swipe(self, x1, y1, x2, y2):
         if self.screen == "friends":
             self.scroll = max(0, min(self.scroll + (y1 - y2), self.max_scroll()))
         elif self.screen == "profile":
+            f = self.friends[self.cur]
+            if self.p.get("drag_anyway") and not self.dragged:      # (whatever the bot does: the friendship level opens once)
+                self.dragged = True
+                self.screen = "friendship"
+                return
+            if f["drag_taps"] and f["friendship_y"] is not None and x1 > 884 and -100 <= y1 - (f["friendship_y"] - self.prof_scroll) <= 200:
+                self.screen = "friendship"
+                return
             self.prof_scroll = max(0, min(self.prof_scroll + (y1 - y2), self.p.get("prof_max", 3000)))
 
 
@@ -742,6 +759,14 @@ def stories():
     visit("visit_send_label_too_high_for_good", [dict(anna, button_y=300)])
     visit("visit_send_label_at_449", [dict(anna, button_y=449 + 0, scroll0=0)])
     visit("visit_send_label_at_450", [dict(anna, button_y=450)])
+    # build 0.3.0.57: a scroll that starts on the row FRIENDSHIP LEVEL opened its screen (BONUS ... TRADE) instead of SEND GIFT
+    visit("visit_send_the_scroll_goes_around_the_friendship_row", [dict(anna, button_y=2900, friendship_y=2050, drag_taps=True)])
+    visit("visit_send_the_friendship_row_far_from_the_scroll", [dict(anna, button_y=2500, friendship_y=2100)])
+    visit("visit_send_the_scroll_goes_below_a_high_friendship_row", [dict(anna, button_y=1200, scroll0=800, friendship_y=1700, drag_taps=True)])
+    visit("visit_send_the_friendship_level_opens_and_is_closed", [dict(anna, button_y=2900, friendship_y=2050, drag_taps=True)], drag_anyway=True)
+    for dy in (-151, -150, 250, 251):
+        visit("visit_send_a_scroll_%+d_from_the_friendship_label" % dy, [dict(anna, button_y=2900, friendship_y=1700 - dy)])
+    visit("visit_send_the_friendship_level_stays_open", [dict(anna, button_y=2900, friendship_y=2050, drag_taps=True)], drag_anyway=True, friendship_stuck=True)
     visit("visit_send_no_gifts_left", [dict(anna, after_icon="failed", fail="nogift")])
     visit("visit_send_dont_have", [dict(anna, after_icon="failed", fail="dont")])
     visit("visit_send_something_else", [dict(anna, after_icon="failed", fail="other")])
