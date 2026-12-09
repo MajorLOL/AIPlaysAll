@@ -4575,6 +4575,11 @@ def incubate_eggs():
     log("eggs: looking for an egg without an incubator")
     S.tap(*MENU_BTN)
     shot = _settled(2.0)
+    if S.on_map(shot):
+        # (9 Dec 2026, g_eggs_menu.png: 2 s after the tap the map was still there, the menu had not opened)
+        log("eggs: the main menu did not open - tapping the menu button once more")
+        S.tap(*MENU_BTN)
+        shot = _settled(2.0)
     h, w = shot.shape[:2]
     result, why = "failed", ""
     if not _tap_menu_word(ocr_lines(shot, 100, None, 0.6), "POKEMON", 0.3, 0.9, h, ITEMS_ICON_DY * h / 2208):
