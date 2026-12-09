@@ -1,0 +1,8 @@
+{
+ "@what": "AIPlaysAll: mGBA integrado en el programa (fuente de vídeo Built-in mGBA y la autoprueba), en este idioma.",
+ "Built-in mGBA (experimental)": "mGBA integrado (experimental)",
+ "Open a Game Boy Advance game": "Abrir un juego de Game Boy Advance",
+ "Game Boy Advance games": "Juegos de Game Boy Advance",
+ "All files": "Todos los archivos",
+ "The built-in mGBA runs %1 (libmgba %2).": "El mGBA integrado juega %1 (libmgba %2)."
+}

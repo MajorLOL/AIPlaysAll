@@ -112,6 +112,7 @@
 #include "AIPlaysAll_PiCard.h"
 #include "AIPlaysAll_RunHealth.h"
 #include "AIPlaysAll_Usage.h"
+#include "AIPlaysAll_ImageShrink.h"
 #include "AIPlaysAll_Scrub.h"
 #include "AIPlaysAll_Setup.h"
 #include "AIPlaysAll_StoryProgress.h"
@@ -448,7 +449,7 @@ public:
     }
     //  AIPlaysAll: on a calm page, a part that has to be drawn now (a new
     //  picture of the video), in the coordinates of the design. The rest of
-    //  the page is drawn ten times a second. Empty: nothing new.
+    //  the page is drawn five times a second. Empty: nothing new.
     virtual QRectF changed_part(){
         return QRectF();
     }
@@ -5502,7 +5503,7 @@ public:
             m_video_index = 0;
             if (!m_synthetic && !phone.host.isEmpty()){
                 m_phone = phone;
-                m_phone_video.reset(new MobileVideo(phone.host, phone.port, phone.token, 10, 540));
+                m_phone_video.reset(new MobileVideo(phone.host, phone.port, phone.token, 10, 540, true, true));
                 m_phone_video->start();
             }else if (!m_synthetic){
                 m_error = "The address of the Raspberry Pi is not set.";
@@ -5600,11 +5601,16 @@ public:
     }
     //  A picture as wide as it is drawn, no wider than it came. Smoothed when
     //  it is large (the text of the game stays sharp), fast when it is small.
+    //  Smoothed with OpenCV (shrink_to_width): Qt's smooth scaling cost about
+    //  four times as much processor (9 December 2026).
     QImage shrink_picture(const QImage& image) const{
         if (image.width() <= m_preview_w){
             return image;
         }
-        return image.scaledToWidth(m_preview_w, m_preview_w <= 640 ? Qt::FastTransformation : Qt::SmoothTransformation);
+        if (m_preview_w <= 640){
+            return image.scaledToWidth(m_preview_w, Qt::FastTransformation);
+        }
+        return shrink_to_width(image, m_preview_w);
     }
 
     //  ---- while a program runs on the page
@@ -6460,7 +6466,7 @@ public:
         m_idle = 0;
     }
     //  AIPlaysAll: nothing moves (no panel, layout, scroll or full screen on
-    //  its way, no message): the window draws the page ten times a second,
+    //  its way, no message): the window draws the page five times a second,
     //  and the picture of the video when a new one comes (changed_part()).
     //  Drawn sixty times a second as a whole, by the processor, the page
     //  took most of a core in each installation, also with nothing running
@@ -8503,6 +8509,34 @@ private:
         painter.restore();
     }
 
+    //  "image" drawn into "target". When it is already as big as it is drawn,
+    //  within two pixels of the screen (the page makes it so, see relayout()),
+    //  it is put there pixel for pixel: drawn through the scale of the page,
+    //  smoothed, it cost about four times as much processor, 15 times a
+    //  second (9 December 2026). The clip of the painter stays.
+    static void draw_image_fitted(QPainter& painter, const QRectF& target, const QImage& image){
+        const QTransform transform = painter.transform();
+        const double ratio = painter.device() != nullptr ? painter.device()->devicePixelRatioF() : 1.0;
+        if (transform.type() <= QTransform::TxScale && ratio > 0){
+            const QRectF screen = transform.mapRect(target);
+            if (std::abs(screen.width() * ratio - image.width()) <= 2.0 &&
+                std::abs(screen.height() * ratio - image.height()) <= 2.0
+            ){
+                QImage exact = image;
+                exact.setDevicePixelRatio(ratio);
+                const QPointF corner(
+                    std::round(screen.center().x() * ratio - image.width() / 2.0) / ratio,
+                    std::round(screen.center().y() * ratio - image.height() / 2.0) / ratio
+                );
+                painter.save();
+                painter.resetTransform();
+                painter.drawImage(corner, exact);
+                painter.restore();
+                return;
+            }
+        }
+        painter.drawImage(target, image);
+    }
     void paint_video(Canvas& canvas, QPainter& painter, double a){
         if (a < 0.004){
             return;
@@ -8527,7 +8561,7 @@ private:
             //  The picture is made about as big as it is drawn (see
             //  relayout()): smoothed, not blocky, where it is a little off.
             painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
-            painter.drawImage(target, image);
+            draw_image_fitted(painter, target, image);
             painter.setOpacity(base);
             //  The phone's picture can be touched: a click is a tap, a drag a
             //  swipe. (Added before the buttons over the picture: they win.)
@@ -8812,7 +8846,7 @@ private:
             const QRectF target(screen.center().x() - w / 2.0, screen.center().y() - h / 2.0, w, h);
             const double base = painter.opacity();
             painter.setOpacity(base * fade * (m_input.live() ? 1.0 : 0.45));
-            painter.drawImage(target, image);
+            draw_image_fitted(painter, target, image);
             painter.setOpacity(base);
             //  In full screen too (the way out over it wins).
             if (m_input.phone() && m_input.live() && m_video_full && fade > 0.5){
@@ -13947,7 +13981,7 @@ void Canvas::tick(){
             return;
         }
     }
-    //  A page on which nothing moves (the page of a program) is drawn ten
+    //  A page on which nothing moves (the page of a program) is drawn five
     //  times a second, without the widget that draws itself (the program and
     //  its video). Drawn sixty times a second as a whole, the window took the
     //  processor, and with the video of the graphics card (QQuickWidget)
@@ -13968,8 +14002,11 @@ void Canvas::tick(){
             part.width() * m_scale, part.height() * m_scale
         ).toAlignedRect().adjusted(-2, -2, 2, 2));
     }
+    //  Five times a second (9 December 2026: ten times a second, drawing the
+    //  window was still the largest part of an installation, about 8% of the
+    //  whole PC; the log and the status lines need no more).
     m_calm_wait += dt;
-    if (m_calm_wait < 0.1){
+    if (m_calm_wait < 0.2){
         return;
     }
     m_calm_wait = 0;

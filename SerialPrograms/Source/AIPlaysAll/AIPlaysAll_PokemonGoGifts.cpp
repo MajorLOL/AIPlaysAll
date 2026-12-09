@@ -403,6 +403,37 @@ std::optional<int> label_y(const Nav::Lines& lines){
 
 }
 
+bool is_friendship_screen(const Nav::Lines& lines){
+    for (const Nav::Line& line : lines){
+        for (const Nav::Word& w : line.words){
+            if (w.text == "BONUS"){
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+int profile_swipe_y(const Nav::Lines& lines, int y){
+    std::optional<int> fy;
+    for (const Nav::Line& line : lines){
+        for (const Nav::Word& w : line.words){
+            if (w.text == "FRIENDSHIP"){
+                fy = w.y;
+                break;
+            }
+        }
+        if (fy.has_value()){
+            break;
+        }
+    }
+    if (!fy.has_value() || y < *fy - FRIENDSHIP_ROW_ABOVE || y > *fy + FRIENDSHIP_ROW_BELOW){
+        return y;
+    }
+    const int above = *fy - FRIENDSHIP_ROW_ABOVE - FRIENDSHIP_ROW_GAP;
+    return above >= FRIENDSHIP_SWIPE_MIN_Y ? above : *fy + FRIENDSHIP_ROW_BELOW + FRIENDSHIP_ROW_GAP;
+}
+
 //  The profile that opened is that of `name` (build 0.3.0.6: a tap on the last row opened another friend).  The name stands
 //  at the top left ('CrypticAura & Solgaleo'); nothing read there is no reason to doubt the tap.
 bool profile_name_ok(Host& host, const cv::Mat& img, const QString& name){
@@ -488,9 +519,17 @@ void visit_friend(Host& host, const Friend& f, bool want_open, bool want_send, S
         for (int k = 0; k < PROFILE_LOOKS; k++){
             img = host.screenshot();
             lines = host.ocr_lines(img, 0, 2208);
+            if (is_friendship_screen(lines)){           //  a scroll opened the friendship level: close it, scroll again
+                host.save_picture("g_friendship_level.png", img);
+                host.log(QString("gifts: the friendship level of %1 opened instead of scrolling - closing it").arg(name));
+                host.back();
+                host.sleep(2);
+                continue;
+            }
             const std::optional<int> by = label_y(lines);
             if (by.has_value() && *by < 450){           //  buttons too high (icon cut off): scroll back up
-                host.swipe(1550, 900, 1550, 1300, 1000);
+                const int y = profile_swipe_y(lines, 900);
+                host.swipe(1550, y, 1550, y + 400, 1000);
                 host.sleep(2);
                 continue;
             }
@@ -498,11 +537,15 @@ void visit_friend(Host& host, const Friend& f, bool want_open, bool want_send, S
                 found = true;
                 break;
             }
-            host.swipe(1550, 1700, 1550, 1200, 1000);
+            const int y = profile_swipe_y(lines, 1700);
+            host.swipe(1550, y, 1550, y - 500, 1000);
             host.sleep(2);
         }
         if (!found){
             host.log(QString("gifts: SEND GIFT button not found on the profile of %1").arg(name));
+            if (is_friendship_screen(lines)){           //  (its TRADE is no label of the profile)
+                lines.clear();
+            }
         }
         host.save_picture("g_friend_profile.png", img);
         if (any_text(lines, {"GIFT", "SENT"})){

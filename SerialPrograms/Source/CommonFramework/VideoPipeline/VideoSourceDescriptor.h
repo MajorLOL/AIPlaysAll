@@ -24,6 +24,7 @@ enum class VideoSourceType{
     VideoPlayback,
     Camera,
     MgbaLink,   //  AIPlaysAll: the emulator mGBA (experimental; from dayfine's fork, MIT).
+    MgbaBuiltIn,    //  AIPlaysAll: mGBA built into the program (libmgba, experimental).
 };
 
 

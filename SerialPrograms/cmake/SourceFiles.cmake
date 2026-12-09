@@ -1579,6 +1579,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_DirectStreamScene.h
     Source/AIPlaysAll/AIPlaysAll_Discord.cpp
     Source/AIPlaysAll/AIPlaysAll_Discord.h
+    Source/AIPlaysAll/AIPlaysAll_FFmpeg.cpp
+    Source/AIPlaysAll/AIPlaysAll_FFmpeg.h
     Source/AIPlaysAll/AIPlaysAll_Home.cpp
     Source/AIPlaysAll/AIPlaysAll_Home.h
     Source/AIPlaysAll/AIPlaysAll_Intro.cpp
@@ -1621,8 +1623,12 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Panel.h
     Source/AIPlaysAll/AIPlaysAll_PhoneFeed.cpp
     Source/AIPlaysAll/AIPlaysAll_PhoneFeed.h
+    Source/AIPlaysAll/AIPlaysAll_PhoneH264.cpp
+    Source/AIPlaysAll/AIPlaysAll_PhoneH264.h
     Source/AIPlaysAll/AIPlaysAll_PhoneRules.cpp
     Source/AIPlaysAll/AIPlaysAll_PhoneRules.h
+    Source/AIPlaysAll/AIPlaysAll_PhoneUsb.cpp
+    Source/AIPlaysAll/AIPlaysAll_PhoneUsb.h
     Source/AIPlaysAll/AIPlaysAll_PhoneView.cpp
     Source/AIPlaysAll/AIPlaysAll_PhoneView.h
     Source/AIPlaysAll/AIPlaysAll_PiAgentUpdate.cpp
@@ -1676,6 +1682,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PokemonGoRocketCheck.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoRocketFight.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoRocketFight.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoSight.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoSight.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoNav.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoNav.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoLayout.cpp
@@ -1714,6 +1722,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PokemonGoThrowPlayCheck.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoVision.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoVision.h
+    Source/AIPlaysAll/AIPlaysAll_ImageShrink.cpp
+    Source/AIPlaysAll/AIPlaysAll_ImageShrink.h
     Source/AIPlaysAll/AIPlaysAll_Instances.cpp
     Source/AIPlaysAll/AIPlaysAll_Instances.h
     Source/AIPlaysAll/AIPlaysAll_LASeedFinder.cpp
@@ -1769,6 +1779,10 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_FrameReplay.h
     Source/AIPlaysAll/AIPlaysAll_FrlgMemory.cpp
     Source/AIPlaysAll/AIPlaysAll_FrlgMemory.h
+    Source/AIPlaysAll/AIPlaysAll_MgbaBuiltIn.cpp
+    Source/AIPlaysAll/AIPlaysAll_MgbaBuiltIn.h
+    Source/AIPlaysAll/AIPlaysAll_MgbaCore.cpp
+    Source/AIPlaysAll/AIPlaysAll_MgbaCore.h
     Source/AIPlaysAll/AIPlaysAll_WiiU.cpp
     Source/AIPlaysAll/AIPlaysAll_WiiU.h
     Source/AIPlaysAll/AIPlaysAll_ZeldaBotW.cpp

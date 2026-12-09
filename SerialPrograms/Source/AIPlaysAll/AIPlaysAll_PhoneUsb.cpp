@@ -1,0 +1,1474 @@
+/*  AIPlaysAll Phone USB: the phone on this computer's own USB, without a Raspberry Pi
+ *
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
+ *  (https://github.com/PokemonAutomation/).
+ *
+ */
+
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <condition_variable>
+#include <cstring>
+#include <deque>
+#include <future>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <thread>
+#include <vector>
+#include <QBuffer>
+#include <QCoreApplication>
+#include <QCryptographicHash>
+#include <QDir>
+#include <QElapsedTimer>
+#include <QEventLoop>
+#include <QFile>
+#include <QFileInfo>
+#include <QImage>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QProcess>
+#include <QProcessEnvironment>
+#include <QRandomGenerator>
+#include <QRegularExpression>
+#include <QStandardPaths>
+#include <QTcpServer>
+#include <QTcpSocket>
+#include <QThread>
+#include <QTimer>
+#include "miniz-3.1.1/miniz.h"
+#include "Common/Cpp/Logging/AbstractLogger.h"
+#include "CommonFramework/GlobalAutoPaths.h"
+#include "CommonFramework/Logging/Logger.h"
+#include "AIPlaysAll_Mobile.h"
+#include "AIPlaysAll_PhoneH264.h"
+#include "AIPlaysAll_PhoneUsb.h"
+
+namespace PokemonAutomation{
+namespace AIPlaysAll{
+namespace PhoneUsb{
+
+
+const char* const USB_HOST = "usb";
+
+bool is_usb(const QString& host){
+    return host.trimmed().compare(USB_HOST, Qt::CaseInsensitive) == 0;
+}
+
+
+namespace{
+
+//  What the agent of this computer says of itself (GET /v1/ping): the version of the agent whose protocol it speaks.
+const char* const VERSION = "0.6.0";
+const char* const SCRCPY_VERSION = "3.3.3";
+const char* const SCRCPY_SHA256 = "7e70323ba7f259649dd4acce97ac4fefbae8102b2c6d91e2e7be613fd5354be0";
+const char* const SCRCPY_DEVICE_PATH = "/data/local/tmp/aiplaysall-scrcpy-server.jar";
+constexpr int SCRCPY_CONNECT_MSEC = 10000;
+constexpr int ADB_TIMEOUT_MSEC = 30000;
+constexpr int CONTROL_IDLE_SECONDS = 300;
+constexpr int CONTROL_RETRY_SECONDS = 30;
+constexpr qint64 MAX_BODY = 64 * 1024;
+constexpr int MAX_COORDINATE = 20000;
+constexpr int MAX_MS = 10000;
+constexpr int SWIPE_STEP_MS = 8;
+
+void log(const QString& text){
+    global_logger_tagged().log(("Phone (USB): " + text).toStdString());
+}
+
+QString folder_of_tools(){
+    return QString::fromStdString(SETTINGS_PATH()) + "PhoneUsb";
+}
+
+
+//  ---- downloads (adb, scrcpy's server)
+
+bool download(const QString& url, QByteArray& data, QString& error){
+    QNetworkAccessManager manager;
+    QNetworkRequest request{QUrl(url)};
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+    request.setTransferTimeout(60000);
+    QNetworkReply* reply = manager.get(request);
+    QEventLoop loop;
+    QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
+    loop.exec();
+    const bool ok = reply->error() == QNetworkReply::NoError;
+    if (ok){
+        data = reply->readAll();
+    }else{
+        error = "the download of " + url + " failed: " + reply->errorString();
+    }
+    reply->deleteLater();
+    return ok;
+}
+
+//  The files of a zip into "target" (folders as they are in it).
+bool unzip(const QByteArray& zip, const QString& target, QString& error){
+    mz_zip_archive archive;
+    std::memset(&archive, 0, sizeof(archive));
+    if (!mz_zip_reader_init_mem(&archive, zip.constData(), (size_t)zip.size(), 0)){
+        error = "the download is not a zip";
+        return false;
+    }
+    bool ok = true;
+    const mz_uint count = mz_zip_reader_get_num_files(&archive);
+    for (mz_uint i = 0; i < count && ok; i++){
+        mz_zip_archive_file_stat stat;
+        if (!mz_zip_reader_file_stat(&archive, i, &stat)){
+            ok = false;
+            break;
+        }
+        const QString name = QString::fromUtf8(stat.m_filename);
+        if (name.contains("..") || name.startsWith('/') || name.contains(':')){
+            continue;
+        }
+        const QString path = target + "/" + name;
+        if (mz_zip_reader_is_file_a_directory(&archive, i)){
+            QDir().mkpath(path);
+            continue;
+        }
+        QDir().mkpath(QFileInfo(path).absolutePath());
+        size_t size = 0;
+        void* bytes = mz_zip_reader_extract_to_heap(&archive, i, &size, 0);
+        if (bytes == nullptr){
+            ok = false;
+            break;
+        }
+        QFile file(path);
+        ok = file.open(QIODevice::WriteOnly) && file.write((const char*)bytes, (qint64)size) == (qint64)size;
+        file.close();
+        mz_free(bytes);
+        //  (adb has to be a program on Linux and macOS)
+        file.setPermissions(file.permissions() | QFileDevice::ExeOwner | QFileDevice::ExeUser);
+    }
+    mz_zip_reader_end(&archive);
+    if (!ok){
+        error = "the zip could not be unpacked into " + target;
+    }
+    return ok;
+}
+
+QString adb_name(){
+#if defined(_WIN32)
+    return "adb.exe";
+#else
+    return "adb";
+#endif
+}
+
+//  adb of Android's platform-tools: found, or downloaded from Google.
+QString find_adb(QString& error){
+    const QString variable = qEnvironmentVariable("AIPLAYSALL_ADB");
+    if (!variable.isEmpty()){
+        return variable;
+    }
+    const QString mine = folder_of_tools() + "/platform-tools/" + adb_name();
+    if (QFileInfo::exists(mine)){
+        return mine;
+    }
+    const QString path = QStandardPaths::findExecutable("adb");
+    if (!path.isEmpty()){
+        return path;
+    }
+#if defined(_WIN32)
+    const QString url = "https://dl.google.com/android/repository/platform-tools-latest-windows.zip";
+#elif defined(__APPLE__)
+    const QString url = "https://dl.google.com/android/repository/platform-tools-latest-darwin.zip";
+#else
+    const QString url = "https://dl.google.com/android/repository/platform-tools-latest-linux.zip";
+#endif
+    log("adb is not on this computer: Android's platform-tools are downloaded from Google (" + url + ").");
+    QByteArray zip;
+    if (!download(url, zip, error) || !unzip(zip, folder_of_tools(), error)){
+        return QString();
+    }
+    if (!QFileInfo::exists(mine)){
+        error = "the platform-tools from Google have no " + adb_name();
+        return QString();
+    }
+    log("adb is in " + mine + ".");
+    return mine;
+}
+
+//  scrcpy's server (the same file and version as the Pi's), checked by its SHA-256.
+QString find_server(QString& error){
+    const QString file = folder_of_tools() + "/scrcpy-server-v" + SCRCPY_VERSION;
+    auto good = [](const QByteArray& data){
+        return QCryptographicHash::hash(data, QCryptographicHash::Sha256).toHex() == QByteArray(SCRCPY_SHA256);
+    };
+    {
+        QFile kept(file);
+        if (kept.open(QIODevice::ReadOnly) && good(kept.readAll())){
+            return file;
+        }
+    }
+    const QString url = QString("https://github.com/Genymobile/scrcpy/releases/download/v%1/scrcpy-server-v%1").arg(SCRCPY_VERSION);
+    log("scrcpy's server is downloaded (" + url + ").");
+    QByteArray data;
+    if (!download(url, data, error)){
+        return QString();
+    }
+    if (!good(data)){
+        error = "the download of scrcpy's server is not the file it should be (SHA-256)";
+        return QString();
+    }
+    QDir().mkpath(folder_of_tools());
+    QFile out(file);
+    if (!out.open(QIODevice::WriteOnly) || out.write(data) != data.size()){
+        error = "scrcpy's server cannot be written to " + file;
+        return QString();
+    }
+    return file;
+}
+
+
+//  ---- adb
+
+class Adb{
+public:
+    explicit Adb(const Tools& tools) : m_tools(tools) {}
+
+    QStringList line(const QStringList& args) const{
+        QStringList all = m_tools.adb_args;
+        if (!m_tools.serial.isEmpty()){
+            all << "-s" << m_tools.serial;
+        }
+        return all + args;
+    }
+    const QString& program() const{ return m_tools.adb; }
+
+    //  What adb wrote; false and "error" (plain words) when it failed.
+    bool run(const QStringList& args, QByteArray& out, QString& error, int timeout_msec = ADB_TIMEOUT_MSEC) const{
+        QProcess process;
+        process.start(m_tools.adb, line(args));
+        if (!process.waitForStarted(10000)){
+            error = "adb cannot be started (" + m_tools.adb + "): " + process.errorString();
+            return false;
+        }
+        process.closeWriteChannel();
+        if (!process.waitForFinished(timeout_msec)){
+            process.kill();
+            process.waitForFinished(2000);
+            error = "adb did not answer in time";
+            return false;
+        }
+        out = process.readAllStandardOutput();
+        if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0){
+            QString why = QString::fromUtf8(process.readAllStandardError()).trimmed();
+            if (why.isEmpty()){
+                why = QString::fromUtf8(out).trimmed();
+            }
+            error = "adb: " + (why.isEmpty() ? QString("failed") : why);
+            return false;
+        }
+        return true;
+    }
+    bool shell(const QStringList& args, QString& out, QString& error) const{
+        QByteArray bytes;
+        if (!run(QStringList{"shell"} + args, bytes, error)){
+            return false;
+        }
+        out = QString::fromUtf8(bytes);
+        return true;
+    }
+
+private:
+    Tools m_tools;
+};
+
+
+//  ---- scrcpy's server
+
+int free_port(){
+    QTcpServer probe;
+    if (!probe.listen(QHostAddress::LocalHost, 0)){
+        return 0;
+    }
+    const int port = probe.serverPort();
+    probe.close();
+    return port;
+}
+
+QStringList server_head(const QString& version, quint32 scid){
+    return QStringList{
+        QString("CLASSPATH=") + SCRCPY_DEVICE_PATH, "app_process", "/", "com.genymobile.scrcpy.Server", version,
+        QString("scid=%1").arg(scid, 8, 16, QChar('0')), "log_level=warn", "tunnel_forward=true", "cleanup=false",
+        "send_dummy_byte=true",
+    };
+}
+
+//  A server on the phone and the connection to it, in the thread that made them.
+struct ScrcpyLink{
+    const Adb* adb = nullptr;
+    std::unique_ptr<QProcess> server;
+    std::unique_ptr<QTcpSocket> socket;
+    int port = 0;
+
+    ScrcpyLink() = default;
+    ScrcpyLink(const ScrcpyLink&) = delete;
+    ScrcpyLink& operator=(const ScrcpyLink&) = delete;
+    ~ScrcpyLink(){
+        close();
+    }
+    bool open(const Adb& with, const Tools& tools, const QStringList& options, QString& error){
+        close();
+        adb = &with;
+        const quint32 scid = QRandomGenerator::global()->bounded(1u, 0x7FFFFFFFu);
+        port = free_port();
+        QByteArray out;
+        if (port == 0){
+            error = "no free port on this computer";
+            return false;
+        }
+        if (!with.run({"push", tools.server, SCRCPY_DEVICE_PATH}, out, error)){
+            return false;
+        }
+        if (!with.run({"forward", QString("tcp:%1").arg(port), QString("localabstract:scrcpy_%1").arg(scid, 8, 16, QChar('0'))}, out, error)){
+            return false;
+        }
+        server = std::make_unique<QProcess>();
+        server->start(with.program(), with.line(QStringList{"shell"} + server_head(tools.version, scid) + options));
+        if (!server->waitForStarted(10000)){
+            error = "adb cannot be started: " + server->errorString();
+            return false;
+        }
+        QElapsedTimer clock;
+        clock.start();
+        while (clock.elapsed() < SCRCPY_CONNECT_MSEC){
+            if (server->state() == QProcess::NotRunning){
+                const QString why = QString::fromUtf8(server->readAllStandardError()).trimmed().right(300);
+                error = "scrcpy's server did not start on the phone" + (why.isEmpty() ? QString() : ": " + why);
+                return false;
+            }
+            auto attempt = std::make_unique<QTcpSocket>();
+            attempt->connectToHost(QHostAddress::LocalHost, (quint16)port);
+            if (attempt->waitForConnected(2000) && (attempt->bytesAvailable() > 0 || attempt->waitForReadyRead(2000))){
+                char dummy = 1;
+                if (attempt->read(&dummy, 1) == 1 && dummy == 0){
+                    attempt->setSocketOption(QAbstractSocket::LowDelayOption, 1);
+                    socket = std::move(attempt);
+                    return true;
+                }
+            }
+            attempt->abort();
+            QThread::msleep(100);
+        }
+        error = "scrcpy's server did not answer on the phone";
+        return false;
+    }
+    void close(){
+        if (socket){
+            socket->abort();
+            socket.reset();
+        }
+        if (server){
+            server->kill();
+            server->waitForFinished(2000);
+            server.reset();
+        }
+        if (adb != nullptr && port != 0){
+            QByteArray out;
+            QString error;
+            adb->run({"forward", "--remove", QString("tcp:%1").arg(port)}, out, error, 5000);
+        }
+        port = 0;
+    }
+};
+
+
+//  ---- the messages of scrcpy's control socket (as the agent's touch_message, key_message, text_message)
+
+void put8(QByteArray& b, int v){ b.append((char)(v & 0xff)); }
+void put16(QByteArray& b, int v){ put8(b, v >> 8); put8(b, v); }
+void put32(QByteArray& b, qint64 v){ put16(b, (int)((v >> 16) & 0xffff)); put16(b, (int)(v & 0xffff)); }
+void put64(QByteArray& b, qint64 v){ put32(b, (v >> 32) & 0xffffffff); put32(b, v & 0xffffffff); }
+
+enum{ DOWN = 0, UP = 1, MOVE = 2 };
+
+QByteArray touch_message(int action, double x, double y, bool pressed){
+    QByteArray b;
+    put8(b, 2);                 //  INJECT_TOUCH_EVENT
+    put8(b, action);
+    put64(b, -2);               //  POINTER_ID_GENERIC_FINGER
+    put32(b, (qint64)std::lround(x));
+    put32(b, (qint64)std::lround(y));
+    put16(b, 0);                //  the size of the screen it was made for: 0 x 0, the pixels of the screen
+    put16(b, 0);
+    put16(b, pressed ? 0xffff : 0);
+    put32(b, 0);
+    put32(b, 0);
+    return b;
+}
+QByteArray key_message(int action, int keycode){
+    QByteArray b;
+    put8(b, 0);                 //  INJECT_KEYCODE
+    put8(b, action);
+    put32(b, keycode);
+    put32(b, 0);
+    put32(b, 0);
+    return b;
+}
+QByteArray text_message(const QString& text){
+    const QByteArray data = text.toUtf8();
+    QByteArray b;
+    put8(b, 1);                 //  INJECT_TEXT
+    put32(b, data.size());
+    return b + data;
+}
+
+using Plan = std::vector<std::pair<double, QByteArray>>;     //  (s to wait first, message)
+
+Plan swipe_plan(int x1, int y1, int x2, int y2, int ms){
+    Plan plan{{0.0, touch_message(DOWN, x1, y1, true)}};
+    const int steps = std::max(1, ms / SWIPE_STEP_MS);
+    for (int k = 1; k <= steps; k++){
+        plan.emplace_back(ms / 1000.0 / steps, touch_message(MOVE, x1 + (x2 - x1) * (double)k / steps, y1 + (y2 - y1) * (double)k / steps, true));
+    }
+    plan.emplace_back(0.0, touch_message(UP, x2, y2, false));
+    return plan;
+}
+
+
+//  The touches through scrcpy's server, in a thread of its own that owns the connection.
+class Control{
+public:
+    enum class Result{ DONE, NOT_READY, BROKE_HALFWAY };
+
+    Control(const Adb& adb, const Tools& tools) : m_adb(adb), m_tools(tools) {
+        m_thread = std::thread([this]{ run(); });
+    }
+    ~Control(){
+        {
+            std::lock_guard<std::mutex> lock(m_lock);
+            m_stop = true;
+        }
+        m_cv.notify_all();
+        m_thread.join();
+    }
+
+    Result play(const Plan& plan){
+        std::shared_ptr<Job> job = std::make_shared<Job>();
+        job->plan = plan;
+        std::future<Result> done = job->done.get_future();
+        {
+            std::lock_guard<std::mutex> lock(m_lock);
+            if (!m_ready){
+                const auto now = std::chrono::steady_clock::now();
+                if (!m_start && now >= m_retry_after){
+                    m_start = true;
+                    m_cv.notify_all();
+                }
+                return Result::NOT_READY;
+            }
+            m_jobs.push_back(job);
+        }
+        m_cv.notify_all();
+        return done.get();
+    }
+    QString source(){
+        std::lock_guard<std::mutex> lock(m_lock);
+        return m_ready ? "scrcpy" : "input";
+    }
+
+private:
+    struct Job{
+        Plan plan;
+        std::promise<Result> done;
+    };
+
+    void run(){
+        ScrcpyLink link;
+        auto used = std::chrono::steady_clock::now();
+        std::unique_lock<std::mutex> lock(m_lock);
+        while (!m_stop){
+            m_cv.wait_for(lock, std::chrono::seconds(5), [&]{ return m_stop || m_start || !m_jobs.empty(); });
+            if (m_stop){
+                break;
+            }
+            if (m_start){
+                lock.unlock();
+                QString error;
+                const bool ok = link.open(m_adb, m_tools, {"video=false", "audio=false", "control=true", "send_device_meta=false",
+                                                          "clipboard_autosync=false", "power_on=false"}, error);
+                lock.lock();
+                m_start = false;
+                m_ready = ok;
+                used = std::chrono::steady_clock::now();
+                if (!ok){
+                    m_retry_after = std::chrono::steady_clock::now() + std::chrono::seconds(CONTROL_RETRY_SECONDS);
+                    lock.unlock();
+                    log("the touches go through `input`: " + error);
+                    lock.lock();
+                }
+                continue;
+            }
+            if (!m_jobs.empty()){
+                std::shared_ptr<Job> job = m_jobs.front();
+                m_jobs.pop_front();
+                lock.unlock();
+                bool started = false;
+                bool ok = true;
+                for (const auto& step : job->plan){
+                    if (step.first > 0){
+                        std::this_thread::sleep_for(std::chrono::duration<double>(step.first));
+                    }
+                    (void)link.socket->readAll();     //  (it sends nothing that is asked for; read away what comes)
+                    if (link.socket->state() != QAbstractSocket::ConnectedState ||
+                        link.socket->write(step.second) != step.second.size() || !link.socket->waitForBytesWritten(2000)
+                    ){
+                        ok = false;
+                        break;
+                    }
+                    started = true;
+                }
+                used = std::chrono::steady_clock::now();
+                lock.lock();
+                if (!ok){
+                    m_ready = false;
+                    m_retry_after = std::chrono::steady_clock::now() + std::chrono::seconds(CONTROL_RETRY_SECONDS);
+                    //  (the jobs that wait: `input` does them)
+                    for (const std::shared_ptr<Job>& waiting : m_jobs){
+                        waiting->done.set_value(Result::NOT_READY);
+                    }
+                    m_jobs.clear();
+                    lock.unlock();
+                    link.close();
+                    lock.lock();
+                }
+                job->done.set_value(ok ? Result::DONE : started ? Result::BROKE_HALFWAY : Result::NOT_READY);
+                continue;
+            }
+            if (m_ready && std::chrono::steady_clock::now() - used > std::chrono::seconds(CONTROL_IDLE_SECONDS)){
+                m_ready = false;
+                lock.unlock();
+                link.close();
+                lock.lock();
+            }
+        }
+        for (const std::shared_ptr<Job>& waiting : m_jobs){
+            waiting->done.set_value(Result::NOT_READY);
+        }
+        m_jobs.clear();
+        lock.unlock();
+        link.close();
+    }
+
+    const Adb& m_adb;
+    Tools m_tools;
+    std::mutex m_lock;
+    std::condition_variable m_cv;
+    std::deque<std::shared_ptr<Job>> m_jobs;
+    bool m_stop = false;
+    bool m_start = false;
+    bool m_ready = false;
+    std::chrono::steady_clock::time_point m_retry_after{};
+    std::thread m_thread;
+};
+
+
+//  ---- the agent
+
+struct HttpError{
+    int status;
+    QString message;
+};
+
+//  Keys by name, as the agent's KEYS.
+const std::map<QString, int>& keys(){
+    static const std::map<QString, int> keys{
+        {"HOME", 3}, {"BACK", 4}, {"DPAD_UP", 19}, {"DPAD_DOWN", 20}, {"DPAD_LEFT", 21}, {"DPAD_RIGHT", 22}, {"DPAD_CENTER", 23},
+        {"VOLUME_UP", 24}, {"VOLUME_DOWN", 25}, {"POWER", 26}, {"TAB", 61}, {"SPACE", 62}, {"ENTER", 66}, {"DEL", 67},
+        {"MENU", 82}, {"ESCAPE", 111}, {"APP_SWITCH", 187}, {"WAKEUP", 224},
+    };
+    return keys;
+}
+
+const QRegularExpression& app_package(){
+    static const QRegularExpression re("^com\\.nianticlabs\\.pokemongo[A-Za-z0-9._]{0,60}\\z");
+    return re;
+}
+const QRegularExpression& text_allowed(){
+    static const QRegularExpression re("^[A-Za-z0-9 ._@:,/+&-]*$");
+    return re;
+}
+
+int whole(const QJsonObject& body, const char* name, int low, int high, std::optional<int> fallback = std::nullopt){
+    const QJsonValue value = body.value(name);
+    if (value.isUndefined() && fallback){
+        return *fallback;
+    }
+    const double v = value.toDouble(-1e18);
+    if (!value.isDouble() || v != std::floor(v)){
+        throw HttpError{400, QString("%1 must be a whole number").arg(name)};
+    }
+    if (v < low || v > high){
+        throw HttpError{400, QString("%1 must be from %2 to %3").arg(name).arg(low).arg(high)};
+    }
+    return (int)v;
+}
+
+//  The game's start (`monkey`), which does not come back while the game starts: in a thread of its own.
+struct Launch{
+    std::atomic<bool> running{true};
+    std::atomic<bool> end{false};
+    int code = 0;
+    QString error;
+    std::thread thread;
+};
+
+class Agent{
+public:
+    explicit Agent(const Tools& tools) : m_tools(tools), m_adb(tools), m_control(m_adb, tools) {}
+    ~Agent(){
+        m_stop = true;
+        if (m_thread.joinable()){
+            m_thread.join();
+        }
+        end_launch();
+        std::unique_lock<std::mutex> lock(m_handlers_lock);
+        m_handlers_done.wait_for(lock, std::chrono::seconds(5), [&]{ return m_handlers == 0; });
+    }
+
+    int start(QString& error){
+        std::promise<int> listening;
+        std::future<int> port = listening.get_future();
+        m_thread = std::thread([this, &listening]{ serve(listening); });
+        const int got = port.get();
+        if (got <= 0){
+            error = "the agent of this computer cannot listen on 127.0.0.1";
+        }
+        return got;
+    }
+
+private:
+    class Listener : public QTcpServer{
+    public:
+        std::vector<qintptr> waiting;
+    protected:
+        virtual void incomingConnection(qintptr descriptor) override{
+            waiting.push_back(descriptor);
+        }
+    };
+
+    void serve(std::promise<int>& listening){
+        Listener listener;
+        if (!listener.listen(QHostAddress::LocalHost, 0)){
+            listening.set_value(0);
+            return;
+        }
+        listening.set_value(listener.serverPort());
+        while (!m_stop){
+            listener.waitForNewConnection(250);
+            for (qintptr descriptor : listener.waiting){
+                {
+                    std::lock_guard<std::mutex> lock(m_handlers_lock);
+                    m_handlers++;
+                }
+                std::thread([this, descriptor]{
+                    handle(descriptor);
+                    std::lock_guard<std::mutex> lock(m_handlers_lock);
+                    m_handlers--;
+                    m_handlers_done.notify_all();
+                }).detach();
+            }
+            listener.waiting.clear();
+        }
+    }
+
+    //  ---- HTTP
+
+    struct Request{
+        QByteArray method;
+        QString path;
+        std::map<QString, QString> query;
+        QByteArray authorization;
+        QJsonObject body;
+    };
+
+    static void send(QTcpSocket& socket, int status, const QByteArray& body, const QByteArray& type = "application/json",
+                     const std::vector<std::pair<QByteArray, QByteArray>>& headers = {}){
+        QByteArray head = "HTTP/1.0 " + QByteArray::number(status) + " " + (status == 200 ? "OK" : "Error") + "\r\n";
+        head += "Content-Type: " + type + "\r\nContent-Length: " + QByteArray::number(body.size()) + "\r\nCache-Control: no-store\r\n";
+        for (const auto& header : headers){
+            head += header.first + ": " + header.second + "\r\n";
+        }
+        socket.write(head + "\r\n" + body);
+        socket.waitForBytesWritten(10000);
+    }
+    static void send_json(QTcpSocket& socket, int status, const QJsonObject& object){
+        send(socket, status, QJsonDocument(object).toJson(QJsonDocument::Compact));
+    }
+    static void stream_head(QTcpSocket& socket, const QByteArray& type, const std::vector<std::pair<QByteArray, QByteArray>>& headers = {}){
+        QByteArray head = "HTTP/1.0 200 OK\r\nContent-Type: " + type + "\r\nCache-Control: no-store\r\n";
+        for (const auto& header : headers){
+            head += header.first + ": " + header.second + "\r\n";
+        }
+        socket.write(head + "\r\n");
+        socket.waitForBytesWritten(5000);
+    }
+
+    bool read_request(QTcpSocket& socket, Request& request){
+        QByteArray data;
+        QElapsedTimer clock;
+        clock.start();
+        qsizetype split = -1;
+        while ((split = data.indexOf("\r\n\r\n")) < 0){
+            if (clock.elapsed() > 10000 || data.size() > 16384 || (!socket.waitForReadyRead(1000) && socket.state() != QAbstractSocket::ConnectedState)){
+                return false;
+            }
+            data += socket.readAll();
+        }
+        const QList<QByteArray> lines = data.left(split).split('\n');
+        const QList<QByteArray> first = lines.front().trimmed().split(' ');
+        if (first.size() < 2){
+            return false;
+        }
+        request.method = first[0];
+        const QByteArray target = first[1];
+        const qsizetype question = target.indexOf('?');
+        request.path = QString::fromUtf8(question < 0 ? target : target.left(question));
+        if (question >= 0){
+            for (const QByteArray& part : target.mid(question + 1).split('&')){
+                const qsizetype equal = part.indexOf('=');
+                if (equal > 0){
+                    request.query[QString::fromUtf8(part.left(equal))] = QString::fromUtf8(part.mid(equal + 1));
+                }
+            }
+        }
+        qint64 length = 0;
+        for (qsizetype i = 1; i < lines.size(); i++){
+            const QByteArray line = lines[i].trimmed();
+            const qsizetype colon = line.indexOf(':');
+            if (colon < 0){
+                continue;
+            }
+            const QByteArray name = line.left(colon).trimmed().toLower();
+            const QByteArray value = line.mid(colon + 1).trimmed();
+            if (name == "authorization"){
+                request.authorization = value;
+            }else if (name == "content-length"){
+                length = value.toLongLong();
+            }
+        }
+        if (length < 0 || length > MAX_BODY){
+            return false;
+        }
+        QByteArray body = data.mid(split + 4);
+        while (body.size() < length){
+            if (clock.elapsed() > 10000 || (!socket.waitForReadyRead(1000) && socket.state() != QAbstractSocket::ConnectedState)){
+                return false;
+            }
+            body += socket.readAll();
+        }
+        if (length > 0){
+            const QJsonDocument json = QJsonDocument::fromJson(body.left(length));
+            if (!json.isObject()){
+                throw HttpError{400, "the body must be a JSON object"};
+            }
+            request.body = json.object();
+        }
+        return true;
+    }
+
+    void handle(qintptr descriptor){
+        QTcpSocket socket;
+        if (!socket.setSocketDescriptor(descriptor)){
+            return;
+        }
+        socket.setSocketOption(QAbstractSocket::LowDelayOption, 1);
+        Request request;
+        try{
+            if (!read_request(socket, request)){
+                socket.abort();
+                return;
+            }
+            route(socket, request);
+        }catch (const HttpError& error){
+            send_json(socket, error.status, QJsonObject{{"error", error.message}});
+        }
+        socket.disconnectFromHost();
+        if (socket.state() != QAbstractSocket::UnconnectedState){
+            socket.waitForDisconnected(2000);
+        }
+    }
+
+    QString token() const{
+        return m_tools.token.isEmpty() ? mobile_token().trimmed() : m_tools.token;
+    }
+
+    QString adb_shell(const QStringList& args){
+        QString out;
+        QString error;
+        if (!m_adb.shell(args, out, error)){
+            throw HttpError{502, error};
+        }
+        return out;
+    }
+
+    void route(QTcpSocket& socket, const Request& request){
+        const QByteArray& method = request.method;
+        const QString& path = request.path;
+        if (method == "GET" && path == "/v1/ping"){
+            QJsonArray features;
+            for (const char* feature : {"tap_kind", "app", "bot_file", "touch", "app_list", "heat", "power", "display", "models",
+                                         "audio", "screen_jpeg", "video_h264", "scrcpy_touch", "usb"}){
+                features.append(feature);
+            }
+            send_json(socket, 200, QJsonObject{{"ok", true}, {"agent", "aiplaysall-usb"}, {"version", VERSION}, {"features", features}});
+            return;
+        }
+        const QByteArray expected = "Bearer " + token().toUtf8();
+        if (request.authorization != expected){
+            throw HttpError{401, "the token is missing or wrong"};
+        }
+        if (method == "GET" && path == "/v1/info"){
+            send_json(socket, 200, info());
+            return;
+        }
+        if (method == "GET" && path == "/v1/heat"){
+            const QRegularExpressionMatch found = QRegularExpression("^\\s*temperature:\\s*(-?\\d+)", QRegularExpression::MultilineOption)
+                .match(adb_shell({"dumpsys", "battery"}));
+            send_json(socket, 200, QJsonObject{
+                {"phone", found.hasMatch() ? QJsonValue(found.captured(1).toInt() / 10.0) : QJsonValue()},
+                {"pi", QJsonValue()},
+            });
+            return;
+        }
+        if (method == "GET" && path == "/v1/power"){
+            const QString only = request.query.count("only") ? request.query.at("only") : QString();
+            QJsonObject answer;
+            if (only.isEmpty() || only == "awake"){
+                answer["awake"] = adb_shell({"dumpsys", "power"}).contains("mWakefulness=Awake");
+            }
+            if (only.isEmpty() || only == "locked"){
+                const QString window = adb_shell({"dumpsys", "window"});
+                bool locked = false;
+                for (const char* word : {"mKeyguardShowing=true", "isKeyguardShowing=true", "mShowingLockscreen=true", "KeyguardShowing=true"}){
+                    locked = locked || window.contains(word);
+                }
+                answer["locked"] = locked;
+            }
+            send_json(socket, 200, answer);
+            return;
+        }
+        if (method == "GET" && path == "/v1/display"){
+            send_json(socket, 200, display_state(request.query.count("only") ? request.query.at("only") : QString()));
+            return;
+        }
+        if (method == "POST" && path == "/v1/display"){
+            display_change(request.body);
+            send_json(socket, 200, QJsonObject{{"ok", true}});
+            return;
+        }
+        if (method == "POST" && path == "/v1/unlock"){
+            adb_shell({"wm", "dismiss-keyguard"});
+            send_json(socket, 200, QJsonObject{{"ok", true}});
+            return;
+        }
+        if (method == "GET" && path == "/v1/screen"){
+            screen(socket, request.query.count("format") && request.query.at("format") == "jpeg");
+            return;
+        }
+        if (method == "GET" && path == "/v1/video.h264"){
+            video_h264(socket, request);
+            return;
+        }
+        if (method == "GET" && path == "/v1/video"){
+            video_jpeg(socket, request);
+            return;
+        }
+        if (method == "GET" && path == "/v1/audio"){
+            audio(socket);
+            return;
+        }
+        if (method == "POST" && path == "/v1/tap"){
+            tap(request.body);
+        }else if (method == "POST" && path == "/v1/swipe"){
+            const int x1 = whole(request.body, "x1", 0, MAX_COORDINATE), y1 = whole(request.body, "y1", 0, MAX_COORDINATE);
+            const int x2 = whole(request.body, "x2", 0, MAX_COORDINATE), y2 = whole(request.body, "y2", 0, MAX_COORDINATE);
+            const int ms = whole(request.body, "ms", 1, MAX_MS, 300);
+            touch_or_input(swipe_plan(x1, y1, x2, y2, ms), {"input", "swipe", QString::number(x1), QString::number(y1),
+                                                            QString::number(x2), QString::number(y2), QString::number(ms)});
+        }else if (method == "POST" && path == "/v1/swipes"){
+            swipes(request.body);
+        }else if (method == "POST" && path == "/v1/key"){
+            key(request.body);
+        }else if (method == "POST" && path == "/v1/text"){
+            text(request.body);
+        }else if (method == "POST" && path == "/v1/wake"){
+            adb_shell({"input", "keyevent", "224"});
+        }else if (method == "POST" && path == "/v1/touch"){
+            send_json(socket, 200, QJsonObject{{"ok", true}, {"out", touch(request.body)}});
+            return;
+        }else if (method == "POST" && path == "/v1/app"){
+            QJsonObject answer = app(request.body);
+            answer["ok"] = true;
+            send_json(socket, 200, answer);
+            return;
+        }else if (path == "/v1/models" || path == "/v1/models/file"){
+            throw HttpError{404, "the models are made on a Raspberry Pi: without one, copy them into PokemonGo/models"};
+        }else if (path == "/v1/bot/file"){
+            throw HttpError{404, "there is no bot on this computer"};
+        }else if (path.startsWith("/v1/bot") || path.startsWith("/v1/update") || path == "/v1/finger"){
+            throw HttpError{501, "the phone is on this computer's USB: there is no Raspberry Pi with the bot"};
+        }else{
+            throw HttpError{method == "GET" || method == "POST" ? 404 : 405, "no such endpoint"};
+        }
+        send_json(socket, 200, QJsonObject{{"ok", true}});
+    }
+
+    //  ---- the phone
+
+    QJsonObject info(){
+        const QString model = adb_shell({"getprop", "ro.product.model"}).trimmed();
+        const QString android = adb_shell({"getprop", "ro.build.version.release"}).trimmed();
+        const QString size = adb_shell({"wm", "size"});
+        int width = 0, height = 0;
+        QRegularExpressionMatchIterator it = QRegularExpression("(Physical|Override) size:\\s*(\\d+)x(\\d+)").globalMatch(size);
+        while (it.hasNext()){
+            const QRegularExpressionMatch m = it.next();
+            width = m.captured(2).toInt();
+            height = m.captured(3).toInt();
+            if (m.captured(1) == "Override"){
+                break;
+            }
+        }
+        return QJsonObject{
+            {"model", model}, {"android", android}, {"width", width}, {"height", height}, {"display", QJsonValue()},
+            {"video_source", "scrcpy"}, {"audio", true}, {"finger", false}, {"video_h264", true},
+            {"touch_source", m_control.source()}, {"usb", true},
+        };
+    }
+
+    QString record_file() const{
+        const QString folder = m_tools.folder.isEmpty() ? folder_of_tools() : m_tools.folder;
+        QDir().mkpath(folder);
+        return folder + "/display_record.json";
+    }
+    QJsonObject display_state(const QString& only){
+        QJsonObject answer;
+        if (only.isEmpty() || only == "wm"){
+            answer["wm"] = adb_shell({"wm", "size"}).replace("\r\n", "\n");
+        }
+        if (only.isEmpty() || only == "files"){
+            QFile file(record_file());
+            answer["record"] = file.open(QIODevice::ReadOnly) ? QJsonValue(QString::fromUtf8(file.read(65536))) : QJsonValue();
+            answer["allow"] = false;
+            answer["no_adapt"] = false;
+            answer["paths"] = QJsonObject{{"record", record_file()}};
+        }
+        return answer;
+    }
+    void display_change(const QJsonObject& body){
+        static const QRegularExpression size_re("^[1-9][0-9]{2,4}x[1-9][0-9]{2,4}$");
+        const QString action = body.value("action").toString();
+        if (action == "record"){
+            const QString set = body.value("set").toString();
+            if (!size_re.match(set).hasMatch()){
+                throw HttpError{400, "set must be a size like 1080x1348"};
+            }
+            QFile file(record_file());
+            if (!file.open(QIODevice::WriteOnly)){
+                throw HttpError{500, "the record cannot be written"};
+            }
+            file.write(QJsonDocument(QJsonObject{{"set", set}, {"time", body.value("time")}, {"model", body.value("model")},
+                                                 {"was", body.value("was")}}).toJson(QJsonDocument::Compact));
+        }else if (action == "forget"){
+            QFile::remove(record_file());
+        }else if (action == "size"){
+            const QString size = body.value("size").toString();
+            if (!size_re.match(size).hasMatch()){
+                throw HttpError{400, "size must be like 1080x1348"};
+            }
+            QFile file(record_file());
+            const QJsonObject record = file.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(file.readAll()).object() : QJsonObject();
+            if (record.value("set").toString() != size){
+                throw HttpError{409, "write down what is going to be changed first (action record with set " + size + ")"};
+            }
+            adb_shell({"wm", "size", size});
+        }else if (action == "reset"){
+            adb_shell({"wm", "size", "reset"});
+        }else{
+            throw HttpError{400, "action must be record, size, reset or forget"};
+        }
+    }
+
+    void screen(QTcpSocket& socket, bool jpeg){
+        QByteArray raw;
+        QString error;
+        if (jpeg && m_adb.run({"exec-out", "screencap"}, raw, error)){
+            //  width, height, format (and since Android 12 the colour space): 12 or 16 bytes, then the pixels.
+            for (qsizetype start = 0; start < std::min<qsizetype>(raw.size(), 64); start++){
+                if (raw.size() < start + 12){
+                    break;
+                }
+                quint32 v[3];
+                std::memcpy(v, raw.constData() + start, 12);
+                const int width = (int)v[0], height = (int)v[1], format = (int)v[2];
+                const QImage::Format formats[6] = {QImage::Format_Invalid, QImage::Format_RGBA8888, QImage::Format_RGBX8888,
+                                                    QImage::Format_Invalid, QImage::Format_Invalid, QImage::Format_ARGB32};
+                if (format < 1 || format > 5 || formats[format] == QImage::Format_Invalid || width <= 0 || height <= 0 || width > 10000 || height > 10000){
+                    continue;
+                }
+                for (int header : {16, 12}){
+                    if (raw.size() - start - header == (qint64)width * height * 4){
+                        const QImage image((const uchar*)raw.constData() + start + header, width, height, width * 4, formats[format]);
+                        QByteArray out;
+                        QBuffer buffer(&out);
+                        buffer.open(QIODevice::WriteOnly);
+                        image.convertToFormat(QImage::Format_RGB32).save(&buffer, "JPEG", 95);
+                        send(socket, 200, out, "image/jpeg", {{"X-Screen-Width", QByteArray::number(width)}, {"X-Screen-Height", QByteArray::number(height)}});
+                        return;
+                    }
+                }
+            }
+        }
+        if (!m_adb.run({"exec-out", "screencap", "-p"}, raw, error)){
+            throw HttpError{502, error};
+        }
+        const qsizetype start = raw.indexOf("\x89PNG");
+        if (start < 0){
+            throw HttpError{502, "the phone gave no picture (is the screen on and unlocked?)"};
+        }
+        const QByteArray png = raw.mid(start);
+        int width = 0, height = 0;
+        if (png.size() >= 24){
+            width = (int)((uchar)png[16] << 24 | (uchar)png[17] << 16 | (uchar)png[18] << 8 | (uchar)png[19]);
+            height = (int)((uchar)png[20] << 24 | (uchar)png[21] << 16 | (uchar)png[22] << 8 | (uchar)png[23]);
+        }
+        send(socket, 200, png, "image/png", {{"X-Screen-Width", QByteArray::number(width)}, {"X-Screen-Height", QByteArray::number(height)}});
+    }
+
+    static int query_number(const Request& request, const char* name, int low, int high, int fallback){
+        if (!request.query.count(name)){
+            return fallback;
+        }
+        bool ok = false;
+        const int value = request.query.at(name).toInt(&ok);
+        if (!ok){
+            throw HttpError{400, QString("%1 must be a whole number").arg(name)};
+        }
+        if (value < low || value > high){
+            throw HttpError{400, QString("%1 must be from %2 to %3").arg(name).arg(low).arg(high)};
+        }
+        return value;
+    }
+
+    QStringList video_options(int fps, int size) const{
+        return {"audio=false", "control=false", "send_device_meta=false", "send_codec_meta=true", "send_frame_meta=true",
+                "video_codec=h264", "video_bit_rate=8000000", QString("max_size=%1").arg(size), QString("max_fps=%1").arg(fps)};
+    }
+
+    //  Waits for the first bytes of the server's stream; false: none came (the error is sent).
+    static bool first_bytes(QTcpSocket& socket, ScrcpyLink& link, QByteArray& first){
+        QElapsedTimer clock;
+        clock.start();
+        while (clock.elapsed() < 12000){
+            if (link.socket->bytesAvailable() > 0 || link.socket->waitForReadyRead(200)){
+                first = link.socket->readAll();
+                if (!first.isEmpty()){
+                    return true;
+                }
+            }
+            if (link.socket->state() != QAbstractSocket::ConnectedState){
+                break;
+            }
+        }
+        send_json(socket, 502, QJsonObject{{"error", "the phone gave nothing (is the screen on?)"}});
+        return false;
+    }
+
+    //  The bytes of the server to the viewer, until either goes away.
+    void pass_on(QTcpSocket& socket, ScrcpyLink& link, QByteArray data){
+        while (!m_stop){
+            if (!data.isEmpty()){
+                if (socket.write(data) != data.size() || !socket.waitForBytesWritten(10000)){
+                    return;
+                }
+            }
+            if (socket.state() != QAbstractSocket::ConnectedState){
+                return;
+            }
+            if (!(link.socket->bytesAvailable() > 0 || link.socket->waitForReadyRead(200))){
+                if (link.socket->state() != QAbstractSocket::ConnectedState){
+                    return;
+                }
+                //  (a viewer that closed is seen here)
+                (void)socket.waitForReadyRead(0);
+                data.clear();
+                continue;
+            }
+            data = link.socket->readAll();
+        }
+    }
+
+    void video_h264(QTcpSocket& socket, const Request& request){
+        const int fps = query_number(request, "fps", 1, 60, 60);
+        const int size = query_number(request, "size", 200, 2400, 1360);
+        ScrcpyLink link;
+        QString error;
+        if (!link.open(m_adb, m_tools, video_options(fps, size), error)){
+            throw HttpError{502, error};
+        }
+        QByteArray first;
+        if (!first_bytes(socket, link, first)){
+            return;
+        }
+        stream_head(socket, "application/octet-stream", {{"X-Video-Format", "scrcpy;codec=h264;meta=codec,frame"}});
+        pass_on(socket, link, first);
+    }
+
+    //  JPEG pictures (multipart) as the agent's /v1/video, made here from the H.264 of the server (for OBS, and a MobileVideo without H.264).
+    void video_jpeg(QTcpSocket& socket, const Request& request){
+        const int fps = query_number(request, "fps", 1, 30, 10);
+        const int width = query_number(request, "width", 100, 2000, 540);
+        ScrcpyH264Decoder decoder;
+        QString error;
+        if (!decoder.open(error)){
+            throw HttpError{502, "the JPEG picture is made from the H.264 of the phone: " + error};
+        }
+        ScrcpyLink link;
+        if (!link.open(m_adb, m_tools, video_options(std::max(fps, 10), (int)std::ceil(width * 2.5 / 8.0) * 8), error)){
+            throw HttpError{502, error};
+        }
+        QByteArray data;
+        if (!first_bytes(socket, link, data)){
+            return;
+        }
+        stream_head(socket, "multipart/x-mixed-replace; boundary=frame");
+        QElapsedTimer since;
+        since.start();
+        qint64 sent_at = -100000;
+        QImage newest;
+        bool fresh = false;
+        while (!m_stop){
+            if (!data.isEmpty() && !decoder.feed(data.constData(), data.size(), width, [&](const QImage& picture, double){
+                newest = picture;
+                fresh = true;
+            }, error)){
+                return;
+            }
+            data.clear();
+            const qint64 now = since.elapsed();
+            if (!newest.isNull() && ((fresh && now - sent_at >= 1000 / fps) || now - sent_at >= 1000)){
+                QByteArray jpeg;
+                QBuffer buffer(&jpeg);
+                buffer.open(QIODevice::WriteOnly);
+                newest.save(&buffer, "JPEG", 80);
+                const QByteArray part = "--frame\r\nContent-Type: image/jpeg\r\nContent-Length: " + QByteArray::number(jpeg.size()) + "\r\n\r\n" + jpeg + "\r\n";
+                if (socket.write(part) != part.size() || !socket.waitForBytesWritten(10000)){
+                    return;
+                }
+                sent_at = now;
+                fresh = false;
+            }
+            //  (a viewer that closed is seen here)
+            (void)socket.waitForReadyRead(0);
+            if (socket.state() != QAbstractSocket::ConnectedState){
+                return;
+            }
+            if (link.socket->bytesAvailable() > 0 || link.socket->waitForReadyRead(50)){
+                data = link.socket->readAll();
+            }else if (link.socket->state() != QAbstractSocket::ConnectedState){
+                return;
+            }
+        }
+    }
+
+    void audio(QTcpSocket& socket){
+        ScrcpyLink link;
+        QString error;
+        if (!link.open(m_adb, m_tools, {"video=false", "audio=true", "control=false", "raw_stream=true", "audio_codec=raw"}, error)){
+            throw HttpError{502, error};
+        }
+        QByteArray first;
+        if (!first_bytes(socket, link, first)){
+            return;
+        }
+        stream_head(socket, "application/octet-stream", {{"X-Audio-Format", "s16le;rate=48000;channels=2"}});
+        pass_on(socket, link, first);
+    }
+
+    void touch_or_input(const Plan& plan, const QStringList& input){
+        switch (m_control.play(plan)){
+        case Control::Result::DONE:
+            return;
+        case Control::Result::BROKE_HALFWAY:
+            throw HttpError{502, "the touch broke off halfway (scrcpy's server ended)"};
+        case Control::Result::NOT_READY:
+            break;
+        }
+        adb_shell(input);
+    }
+
+    void tap(const QJsonObject& body){
+        const int x = whole(body, "x", 0, MAX_COORDINATE);
+        const int y = whole(body, "y", 0, MAX_COORDINATE);
+        const int ms = whole(body, "ms", 1, MAX_MS, 120);
+        const QString kind = body.contains("kind") ? body.value("kind").toString() : QString("press");
+        const QString sx = QString::number(x), sy = QString::number(y);
+        if (kind == "tap"){
+            touch_or_input({{0.0, touch_message(DOWN, x, y, true)}, {0.0, touch_message(UP, x, y, false)}}, {"input", "tap", sx, sy});
+        }else if (kind == "motion"){
+            touch_or_input({{0.0, touch_message(DOWN, x, y, true)}, {ms / 1000.0, touch_message(UP, x, y, false)}},
+                           {QString("input motionevent DOWN %1 %2; sleep %3; input motionevent UP %1 %2").arg(sx, sy).arg(ms / 1000.0, 0, 'f', 2)});
+        }else if (kind == "press"){
+            touch_or_input(swipe_plan(x, y, x, y, ms), {"input", "swipe", sx, sy, sx, sy, QString::number(ms)});
+        }else{
+            throw HttpError{400, "kind is \"press\", \"tap\" or \"motion\""};
+        }
+    }
+
+    void swipes(const QJsonObject& body){
+        const QJsonArray strokes = body.value("strokes").toArray();
+        if (strokes.isEmpty() || strokes.size() > 50){
+            throw HttpError{400, "strokes must be a list of 1 to 50 swipes"};
+        }
+        Plan plan;
+        QStringList parts;
+        for (const QJsonValue& value : strokes){
+            const QJsonArray stroke = value.toArray();
+            if (stroke.size() != 5){
+                throw HttpError{400, "a stroke is [x1, y1, x2, y2, ms]"};
+            }
+            const QJsonObject named{{"x1", stroke[0]}, {"y1", stroke[1]}, {"x2", stroke[2]}, {"y2", stroke[3]}, {"ms", stroke[4]}};
+            const int x1 = whole(named, "x1", 0, MAX_COORDINATE), y1 = whole(named, "y1", 0, MAX_COORDINATE);
+            const int x2 = whole(named, "x2", 0, MAX_COORDINATE), y2 = whole(named, "y2", 0, MAX_COORDINATE);
+            const int ms = whole(named, "ms", 1, MAX_MS);
+            const Plan one = swipe_plan(x1, y1, x2, y2, ms);
+            plan.insert(plan.end(), one.begin(), one.end());
+            parts << QString("input swipe %1 %2 %3 %4 %5").arg(x1).arg(y1).arg(x2).arg(y2).arg(ms);
+        }
+        touch_or_input(plan, {parts.join("; ")});
+    }
+
+    void key(const QJsonObject& body){
+        int code = 0;
+        if (body.contains("keycode")){
+            code = whole(body, "keycode", 0, 300);
+        }else{
+            const QString name = body.value("key").toString().toUpper();
+            const auto it = keys().find(name);
+            if (it == keys().end()){
+                throw HttpError{400, "key must be one of the agent's keys (BACK, HOME, ENTER, ...)"};
+            }
+            code = it->second;
+        }
+        touch_or_input({{0.0, key_message(DOWN, code)}, {0.0, key_message(UP, code)}}, {"input", "keyevent", QString::number(code)});
+    }
+
+    void text(const QJsonObject& body){
+        const QString typed = body.value("text").toString();
+        if (!body.value("text").isString() || typed.size() > 200 || !text_allowed().match(typed).hasMatch()){
+            throw HttpError{400, "text: up to 200 letters, digits, spaces and . , _ @ : / + - &"};
+        }
+        if (typed.isEmpty()){
+            return;
+        }
+        touch_or_input({{0.0, text_message(typed)}}, {"input", "text", "'" + QString(typed).replace(" ", "%s") + "'"});
+    }
+
+    QString touch(const QJsonObject& body){
+        const QJsonArray events = body.value("events").toArray();
+        if (events.isEmpty() || events.size() > 64){
+            throw HttpError{400, "events must be a list of 1 to 64 touch events"};
+        }
+        QStringList parts;
+        for (const QJsonValue& value : events){
+            const QJsonArray event = value.toArray();
+            const QString action = event.size() == 3 ? event[0].toString() : QString();
+            if (action != "DOWN" && action != "MOVE" && action != "UP"){
+                throw HttpError{400, "a touch event is [action, x, y] with action DOWN, MOVE or UP"};
+            }
+            const QJsonObject named{{"x", event[1]}, {"y", event[2]}};
+            parts << QString("input motionevent %1 %2 %3").arg(action).arg(whole(named, "x", 0, MAX_COORDINATE)).arg(whole(named, "y", 0, MAX_COORDINATE));
+        }
+        QByteArray out;
+        QString error;
+        if (!m_adb.run({"shell", "{ " + parts.join("; ") + "; } 2>&1"}, out, error)){
+            return error;
+        }
+        return QString::fromUtf8(out);
+    }
+
+    void end_launch(){
+        std::shared_ptr<Launch> launch;
+        {
+            std::lock_guard<std::mutex> lock(m_launch_lock);
+            launch = std::move(m_launch);
+        }
+        if (launch){
+            launch->end = true;
+            if (launch->thread.joinable()){
+                launch->thread.join();
+            }
+        }
+    }
+
+    QJsonObject app(const QJsonObject& body){
+        const QString action = body.value("action").toString();
+        const QString package = body.value("package").toString();
+        if (action == "list"){
+            const QString out = adb_shell({"pm", "list", "packages", "pokemongo"});
+            QJsonArray found;
+            QStringList names;
+            for (const QString& line : out.split('\n')){
+                const QString name = line.trimmed().startsWith("package:") ? line.trimmed().mid(8) : QString();
+                if (!name.isEmpty() && app_package().match(name).hasMatch() && !names.contains(name)){
+                    names << name;
+                }
+            }
+            std::sort(names.begin(), names.end(), [](const QString& a, const QString& b){
+                const bool main_a = a == "com.nianticlabs.pokemongo", main_b = b == "com.nianticlabs.pokemongo";
+                return main_a != main_b ? main_a : a < b;
+            });
+            for (const QString& name : names){
+                found.append(name);
+            }
+            return QJsonObject{{"packages", found}};
+        }
+        if (action != "stop" && action != "start" && action != "state" && action != "end"){
+            throw HttpError{400, "action is \"stop\", \"start\", \"state\", \"end\" or \"list\""};
+        }
+        if (!app_package().match(package).hasMatch()){
+            throw HttpError{400, "package is the name of a Pokemon GO app (com.nianticlabs.pokemongo...)"};
+        }
+        if (action == "stop"){
+            adb_shell({"am", "force-stop", package});
+            return QJsonObject();
+        }
+        if (action == "start"){
+            end_launch();
+            std::shared_ptr<Launch> launch = std::make_shared<Launch>();
+            const QString program = m_adb.program();
+            const QStringList args = m_adb.line({"shell", "monkey", "-p", package, "-c", "android.intent.category.LAUNCHER", "1"});
+            Launch* raw = launch.get();
+            launch->thread = std::thread([raw, program, args]{
+                QProcess process;
+                process.start(program, args);
+                if (!process.waitForStarted(10000)){
+                    raw->code = -1;
+                    raw->error = process.errorString();
+                    raw->running = false;
+                    return;
+                }
+                QElapsedTimer clock;
+                clock.start();
+                while (!process.waitForFinished(200)){
+                    if (raw->end || clock.elapsed() > 60000){
+                        process.kill();
+                        process.waitForFinished(2000);
+                        break;
+                    }
+                }
+                raw->code = process.exitStatus() == QProcess::NormalExit ? process.exitCode() : -1;
+                raw->error = QString::fromUtf8(process.readAllStandardError()).trimmed();
+                raw->running = false;
+            });
+            std::lock_guard<std::mutex> lock(m_launch_lock);
+            m_launch = launch;
+            return QJsonObject();
+        }
+        if (action == "end"){
+            end_launch();
+            return QJsonObject();
+        }
+        std::lock_guard<std::mutex> lock(m_launch_lock);
+        if (!m_launch){
+            throw HttpError{409, "the game was not started"};
+        }
+        QJsonObject answer{{"running", m_launch->running.load()}};
+        if (!m_launch->running){
+            answer["code"] = m_launch->code;
+            answer["error"] = m_launch->error;
+        }
+        return answer;
+    }
+
+    Tools m_tools;
+    Adb m_adb;
+    Control m_control;
+    std::atomic<bool> m_stop{false};
+    std::thread m_thread;
+    std::mutex m_handlers_lock;
+    std::condition_variable m_handlers_done;
+    int m_handlers = 0;
+    std::mutex m_launch_lock;
+    std::shared_ptr<Launch> m_launch;
+};
+
+
+std::mutex g_lock;
+std::unique_ptr<Agent> g_agent;
+int g_port = 0;
+
+//  The agent stops while Qt is still there (its threads use sockets and QImage).
+void stop_agent(){
+    std::lock_guard<std::mutex> lock(g_lock);
+    g_agent.reset();
+    g_port = 0;
+}
+
+}
+
+
+int start(const Tools& tools, QString& error){
+    std::lock_guard<std::mutex> lock(g_lock);
+    if (g_agent && g_port > 0){
+        return g_port;
+    }
+    Tools ready = tools;
+    if (ready.adb.isEmpty()){
+        ready.adb = find_adb(error);
+        if (ready.adb.isEmpty()){
+            return 0;
+        }
+    }
+    if (ready.server.isEmpty()){
+        ready.server = find_server(error);
+        ready.version = SCRCPY_VERSION;
+        if (ready.server.isEmpty()){
+            return 0;
+        }
+    }
+    if (ready.version.isEmpty()){
+        ready.version = SCRCPY_VERSION;
+    }
+    static std::once_flag stop_at_exit;
+    std::call_once(stop_at_exit, []{ qAddPostRoutine(stop_agent); });
+    g_agent = std::make_unique<Agent>(ready);
+    g_port = g_agent->start(error);
+    if (g_port <= 0){
+        g_agent.reset();
+        return 0;
+    }
+    log(QString("the agent of this computer listens on 127.0.0.1:%1 (adb %2, scrcpy's server %3).").arg(g_port).arg(ready.adb, ready.version));
+    return g_port;
+}
+
+int local_port(QString* error){
+    QString why;
+    const int port = start(Tools(), why);
+    if (port <= 0){
+        static std::atomic<int> told(0);
+        if (told++ < 5){
+            log("the agent of this computer did not start: " + why);
+        }
+        if (error != nullptr){
+            *error = why;
+        }
+    }
+    return port;
+}
+
+
+}
+}
+}

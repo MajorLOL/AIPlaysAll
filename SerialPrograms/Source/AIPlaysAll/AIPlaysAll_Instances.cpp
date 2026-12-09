@@ -645,6 +645,21 @@ void close_instance_windows(){
         //  end the process, and the overview waits for that answer.
         QMetaObject::invokeMethod(window, "close", Qt::QueuedConnection);
     }
+    //  And the process ends: closing the windows alone did not end it (9
+    //  December 2026: an installation closed when a program started in the
+    //  other, its window went, its process stayed for an hour with the capture
+    //  card open, and the main window showed a black place for it, since it
+    //  still reported itself). A window that did not close (it asked
+    //  something) keeps the process.
+    QTimer::singleShot(2500, qApp, []{
+        for (QWidget* window : QApplication::topLevelWidgets()){
+            if (window->property(WINDOW_PROPERTY).toBool() && window->isVisible()){
+                return;
+            }
+        }
+        global_logger_tagged().log("Installations: the windows are closed: the process ends.", COLOR_BLUE);
+        QCoreApplication::quit();
+    });
 }
 
 

@@ -219,7 +219,7 @@ class EggSim:
     INCUBATORS.  p: eggs (the labels of the eggs above Bonus Storage, three a row: [walked, km]), bonus (the km of the eggs of Bonus Storage),
     inside (the numbers of the eggs that are in an incubator already: their page has no 'Use an Incubator'), tiles (the labels of the row of
     incubators, left to right), works (the labels whose incubator takes the egg), incubate (a tap on an incubator only chooses it: INCUBATE takes
-    it), menu (the main menu has POKÉMON), tab (the list has the tab EGGS), home (after the egg went in: the tab EGGS again, or the page)."""
+    it), menu (the main menu has POKÉMON), lost (taps on the menu button that do not open the menu), tab (the list has the tab EGGS), home (after the egg went in: the tab EGGS again, or the page)."""
 
     XS = (300, 884, 1468)
 
@@ -231,6 +231,7 @@ class EggSim:
         self.chosen = None
         self.inside = set(self.p.get("inside", []))
         self.slow = self.p.get("slow", 0)
+        self.lost = self.p.get("lost", 0)
         self.keys = {}
 
     def spot(self, k):
@@ -300,7 +301,10 @@ class EggSim:
         def near(px, py, rx=120, ry=100):
             return abs(x - px) < rx and abs(y - py) < ry
         if s == "map" and near(884, 1985):
-            self.screen = "menu"
+            if self.lost > 0:                           # (a tap on the menu button that the game did not take: the map stays)
+                self.lost -= 1
+            else:
+                self.screen = "menu"
         elif s == "menu" and near(400, 1695) and p.get("menu", True):   # (the round icon under the label POKEMON)
             if self.slow > 0:                           # (a tap that the game did not take: the menu stays)
                 self.slow -= 1
@@ -625,6 +629,8 @@ def stories():
     eggs("eggs_no_tab_eggs", {"eggs": row, "tab": False})
     eggs("eggs_the_menu_stays_after_one_tap", {"eggs": row, "slow": 1})
     eggs("eggs_the_menu_stays_after_two_taps", {"eggs": row, "slow": 2})
+    eggs("eggs_the_menu_opens_at_the_second_tap", {"eggs": row, "lost": 1})
+    eggs("eggs_the_menu_does_not_open_at_all", {"eggs": row, "lost": 2})
     eggs("eggs_the_tab_eggs_is_not_read_but_tags_and_pokemon_are", {"eggs": row, "tab": "pale"})
     eggs("eggs_an_incubator_opens_the_shop", {"eggs": row, "shop": ["1 USE"]})
     eggs("eggs_3_uses", {"eggs": [["0", 7], ["0", 5]], "tiles": ["3 USES"], "works": ["3 USES"]})

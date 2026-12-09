@@ -76,7 +76,7 @@ cv::Mat canvas_of(const cv::Mat& screen){
 //  ---- the live video
 
 AgentStream::AgentStream(const QString& host, int port, const QString& token, int fps, std::function<bool()> stop)
-    : m_video(host, port, token, fps, VIEW_W)
+    : m_video(host, port, token, fps, VIEW_W, true, true)      //  (H.264 from agent 0.6.0: as many pictures as the screen changes)
     , m_stop(std::move(stop))
     , m_started(now_seconds())
 {
@@ -197,7 +197,7 @@ QString AgentStream::describe(){
     QImage picture;
     quint64 serial = 0;
     m_video.latest(picture, &serial);
-    QString text = QString("%1 pictures of the live video of the agent").arg((qulonglong)serial);
+    QString text = QString("%1 pictures of the live video of the agent, as %2").arg((qulonglong)serial).arg(m_video.source());
     const QString error = m_video.error();
     if (!error.isEmpty()){
         text += ", " + error;

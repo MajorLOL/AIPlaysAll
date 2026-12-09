@@ -69,6 +69,7 @@
 #include "AIPlaysAll/Assistant/Assistant_Panel.h"
 #include "AIPlaysAll/Assistant/Assistant_Play.h"
 #include "AIPlaysAll/Assistant/Assistant_Service.h"
+#include "AIPlaysAll/AIPlaysAll_ImageShrink.h"
 #include "WindowTracker.h"
 #include "MainWindow.h"
 
@@ -1483,8 +1484,12 @@ void MainWindow::make_app_view(bool test){
             if (wide >= view.width()){
                 return view.copy();
             }
-            //  The same as the page's own picture: fast up to 640, smooth above.
-            return view.scaledToWidth(wide, wide <= 640 ? Qt::FastTransformation : Qt::SmoothTransformation);
+            //  The same as the page's own picture: fast up to 640, smooth above
+            //  (with OpenCV: about a quarter of the processor of Qt's smooth).
+            if (wide <= 640){
+                return view.scaledToWidth(wide, Qt::FastTransformation);
+            }
+            return AIPlaysAll::shrink_to_width(view, wide);
         };
     }
     //  The overview of the installations (the screen puts this window away).
