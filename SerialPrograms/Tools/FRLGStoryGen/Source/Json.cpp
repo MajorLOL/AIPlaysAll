@@ -9,6 +9,7 @@
 #include <charconv>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <sstream>
@@ -375,9 +376,13 @@ private:
                 return Json::integer(v);
             }
         }
-        double d = 0;
-        auto r = std::from_chars(b, e, d);
-        if (r.ec != std::errc() || r.ptr != e){
+        //  strtod, not std::from_chars: the libc++ of macOS 15 has no
+        //  from_chars for double. The text is a JSON number (checked above)
+        //  and the program does not set a locale, so "." is the point.
+        std::string text(b, e);
+        char* end = nullptr;
+        double d = std::strtod(text.c_str(), &end);
+        if (end != text.c_str() + text.size()){
             fail("bad number");
         }
         return Json::number(d);
