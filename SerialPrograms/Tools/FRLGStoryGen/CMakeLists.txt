@@ -32,12 +32,20 @@ add_executable(frlg_storygen
     Source/Spec_Chapters16to19.cpp
     Source/Spec_Chapter20Towns.cpp
     Source/Spec_Chapter20Later.cpp
+    Source/Story.cpp
+    Source/Story.h
+    Source/StoryUtil.h
+    Source/Story_Fly.cpp
+    Source/Story_Puzzles.cpp
+    Source/Story_Steps.cpp
     Source/main.cpp
 )
 
 if (MSVC)
     #  As the program: warnings are errors.
     target_compile_options(frlg_storygen PRIVATE /W4 /WX /utf-8 /permissive-)
+    #  std::getenv (the STORY_*_UNLIMITED switches of the Python generator).
+    target_compile_definitions(frlg_storygen PRIVATE _CRT_SECURE_NO_WARNINGS)
 else()
     target_compile_options(frlg_storygen PRIVATE -Wall -Wextra -Werror)
 endif()

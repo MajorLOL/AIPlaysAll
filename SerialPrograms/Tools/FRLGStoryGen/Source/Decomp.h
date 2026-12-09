@@ -148,6 +148,8 @@ public:
     const MapData& map(const std::string& map_id) const;
 
     uint32_t metatile_attributes(const Layout& layout, int metatile) const;
+    //  nullptr when there is no such layout.
+    const Layout* layout(const std::string& layout_id) const;
 
     //  "FOREST", "CAVE" or "" for the preview shown when warping from src to dst.
     std::string warp_preview(const std::string& src_map_id, const std::string& dst_map_id) const;

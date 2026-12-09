@@ -24,6 +24,7 @@
 #include <vector>
 #include "Engine.h"
 #include "Spec.h"
+#include "Story.h"
 
 using namespace PokemonAutomation::FRLGStoryGen;
 
@@ -39,6 +40,9 @@ int usage(){
         "      Compares the story (initial state, then each segment) with the\n"
         "      lines check/spec_dump.py wrote. --partial: only the segments the\n"
         "      C++ has so far (while the story is being moved).\n"
+        "  frlg_storygen check-story --decomp <pokefirered> --expect <story.json> [--variants A,B] [--show N]\n"
+        "      Builds the story for each starter and compares every segment and\n"
+        "      every leg with the story.json of generate.py.\n"
     );
     return 2;
 }
@@ -216,6 +220,105 @@ int check_spec(const std::string& expect_path, bool partial){
     return (partial || got.size() == expected.size()) ? 0 : 1;
 }
 
+void show_difference(const char* what, const std::string& id, const std::string& a, const std::string& b){
+    size_t k = 0;
+    while (k < a.size() && k < b.size() && a[k] == b[k]){
+        k++;
+    }
+    size_t from = k > 150 ? k - 150 : 0;
+    std::fprintf(stderr, "\nDIFFERENT %s %s\n  Python: ...%s\n  C++:    ...%s\n", what, id.c_str(),
+        a.substr(from, 300).c_str(), b.substr(from, 300).c_str());
+}
+
+int check_story(const std::string& root, const std::string& expect, const std::string& variants, int show){
+    auto t0 = std::chrono::steady_clock::now();
+    Decomp d(root);
+    GameData gd(d);
+    Json expected = Json::parse(read_file(expect));
+    const Json& spec = Spec::story_spec();
+    int bad = 0;
+    size_t p = 0;
+    while (p <= variants.size()){
+        size_t e = variants.find(',', p);
+        if (e == std::string::npos){
+            e = variants.size();
+        }
+        std::string variant = variants.substr(p, e - p);
+        p = e + 1;
+        const Json* want = expected.get(variant);
+        if (want == nullptr){
+            std::fprintf(stderr, "%s: not in %s\n", variant.c_str(), expect.c_str());
+            bad++;
+            continue;
+        }
+        Builder b(d, gd, variant);
+        try{
+            b.build(spec);
+        }catch (const StoryError& ex){
+            std::fprintf(stderr, "ERROR: %s\n", ex.what());
+            bad++;
+            continue;
+        }
+        size_t steps = 0;
+        for (const Json& s : b.segments){
+            steps += s.get("steps")->size();
+        }
+        int64_t walk = 0, checked = 0;
+        for (const Leg& l : b.legs){
+            for (const StoryRunData& r : l.runs){
+                walk += r.count * (r.kind == RunKind::JUMP ? 2 : 1);
+            }
+            checked += l.encounter_steps + l.trainer_steps;
+        }
+        std::printf("%-11s %3zu segments, %4zu steps, %4zu legs, %5lld tiles walked, %4lld checked steps\n",
+            variant.c_str(), b.segments.size(), steps, b.legs.size(), (long long)walk, (long long)checked);
+        for (const std::string& w : b.warnings){
+            std::printf("  WARNING: %s\n", w.c_str());
+        }
+        for (const auto& sc : b.shortcut_log){
+            char gain[32];
+            std::snprintf(gain, sizeof(gain), sc.kind == "MAX REPEL" ? "%.1f" : "%.0f", sc.gain);
+            std::printf("  SHORTCUT: %-26s %-36s %-34s %7s\n", sc.segment.c_str(), sc.label.substr(0, 36).c_str(),
+                sc.kind.substr(0, 34).c_str(), gain);
+        }
+        const auto& wsegs = want->get("segments")->items();
+        const auto& wlegs = want->get("legs")->items();
+        int shown = 0;
+        size_t seg_same = 0, leg_same = 0;
+        for (size_t i = 0; i < std::max(wsegs.size(), b.segments.size()); i++){
+            std::string a = i < wsegs.size() ? wsegs[i].dump() : "(none)";
+            std::string c = i < b.segments.size() ? b.segments[i].dump() : "(none)";
+            if (a == c){
+                seg_same++;
+                continue;
+            }
+            if (shown++ < show){
+                show_difference("segment", variant + " " + std::to_string(i), a, c);
+            }
+        }
+        shown = 0;
+        for (size_t i = 0; i < std::max(wlegs.size(), b.legs.size()); i++){
+            std::string a = i < wlegs.size() ? wlegs[i].dump() : "(none)";
+            std::string c = i < b.legs.size() ? b.legs[i].to_json().dump() : "(none)";
+            if (a == c){
+                leg_same++;
+                continue;
+            }
+            if (shown++ < show){
+                show_difference("leg", variant + " " + std::to_string(i), a, c);
+            }
+        }
+        std::printf("%s: %zu of %zu segments, %zu of %zu legs the same\n", variant.c_str(),
+            seg_same, wsegs.size(), leg_same, wlegs.size());
+        if (seg_same != wsegs.size() || seg_same != b.segments.size() || leg_same != wlegs.size() || leg_same != b.legs.size()){
+            bad++;
+        }
+    }
+    double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    std::printf("Story: %s in %.1f s\n", bad == 0 ? "the same" : "DIFFERENT", secs);
+    return bad == 0 ? 0 : 1;
+}
+
 }
 
 int main(int argc, char* argv[]){
@@ -224,6 +327,7 @@ int main(int argc, char* argv[]){
     }
     std::string cmd = argv[1];
     std::string decomp, trace, expect;
+    std::string variants = "BULBASAUR,SQUIRTLE,CHARMANDER";
     int show = 5;
     bool partial = false;
     for (int i = 2; i < argc; i++){
@@ -234,6 +338,8 @@ int main(int argc, char* argv[]){
             trace = argv[++i];
         }else if (a == "--expect" && i + 1 < argc){
             expect = argv[++i];
+        }else if (a == "--variants" && i + 1 < argc){
+            variants = argv[++i];
         }else if (a == "--partial"){
             partial = true;
         }else if (a == "--show" && i + 1 < argc){
@@ -245,6 +351,9 @@ int main(int argc, char* argv[]){
     try{
         if (cmd == "check-routes" && !decomp.empty() && !trace.empty()){
             return check_routes(decomp, trace, show);
+        }
+        if (cmd == "check-story" && !decomp.empty() && !expect.empty()){
+            return check_story(decomp, expect, variants, show);
         }
         if (cmd == "check-spec" && !expect.empty()){
             return check_spec(expect, partial);

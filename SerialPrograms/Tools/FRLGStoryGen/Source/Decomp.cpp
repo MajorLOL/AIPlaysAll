@@ -421,6 +421,10 @@ const Tileset& Decomp::tileset(const std::string& symbol) const{
     return ref;
 }
 
+const Layout* Decomp::layout(const std::string& layout_id) const{
+    auto it = m_layouts.find(layout_id);
+    return it == m_layouts.end() ? nullptr : it->second.get();
+}
 uint32_t Decomp::metatile_attributes(const Layout& layout, int metatile) const{
     const int NUM_METATILES_IN_PRIMARY = 640;
     const Tileset* ts;

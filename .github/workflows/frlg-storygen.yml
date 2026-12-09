@@ -9,10 +9,12 @@ name: FRLG generator in C++
 #      (check/trace_engine.py). It also checks that the header it writes is
 #      the one in the repository, byte for byte. About 20 minutes.
 #      It writes the story (story_spec.py) as JSON lines too
-#      (check/spec_dump.py).
+#      (check/spec_dump.py), and keeps the story.json the generator writes.
 #   2. check: builds the C++ generator on Windows, Linux and macOS, does
 #      every recorded search again (each answer has to be the same) and
-#      holds its story against the Python one, segment by segment.
+#      holds its story against the Python one, segment by segment: the spec
+#      (story_spec.py), then the built story of each starter (story.py), every
+#      segment and every leg.
 #
 # Runs only when the generator, its C++ port or this file changes.
 
@@ -67,6 +69,7 @@ jobs:
           cmp out/PokemonFRLG_AutoStoryData.h \
               SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryData.h
           gzip -9 routes.jsonl
+          gzip -9 -c out/story.json > story.json.gz
           python3 SerialPrograms/Tools/FRLGStoryGen/check/spec_dump.py spec.jsonl
 
       - name: Keep the recorded searches
@@ -76,6 +79,7 @@ jobs:
           path: |
             routes.jsonl.gz
             spec.jsonl
+            story.json.gz
           retention-days: 7
 
   check:
@@ -83,7 +87,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
+        os: [windows-latest, ubuntu-latest, macos-15]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -122,3 +126,11 @@ jobs:
           exe=build/frlg_storygen
           if [ -f build/Release/frlg_storygen.exe ]; then exe=build/Release/frlg_storygen.exe; fi
           "$exe" check-spec --expect spec.jsonl
+
+      - name: The built story of each starter
+        shell: bash
+        run: |
+          gzip -d story.json.gz
+          exe=build/frlg_storygen
+          if [ -f build/Release/frlg_storygen.exe ]; then exe=build/Release/frlg_storygen.exe; fi
+          "$exe" check-story --decomp pokefirered --expect story.json --show 10

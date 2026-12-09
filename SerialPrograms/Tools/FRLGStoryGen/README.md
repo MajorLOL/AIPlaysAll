@@ -15,8 +15,8 @@ and needs no build of it.
 |---|---|---|---|
 | 1 | `frlg_data.py`, `engine.py` (map data, route search) | `Source/Decomp.*`, `Source/Engine.*` | Done: all 10,323 route searches of a whole run are the same |
 | 2 | `story_spec.py` (the story itself: 226 segments) | `Source/Spec*.cpp` | Done: every segment the same, key order included |
-| 3 | `story.py` (steps and walking legs) | | Next |
-| 4 | `generate.py` (`PokemonFRLG_AutoStoryData.h`, byte for byte) | | |
+| 3 | `story.py` (steps and walking legs) | `Source/Story*.cpp` | Done: every segment and every leg of all three starters the same |
+| 4 | `generate.py` (`PokemonFRLG_AutoStoryData.h`, byte for byte) | | Next |
 | 5 | `gen_dex.py`, `dex_availability.py`, `dex_report.py`, `chapter_guide.py` | | |
 | 6 | Remove the Python; the Emerald generator (`PokemonRSE/AutoStory/`, same engine) moves with it | | |
 
@@ -63,6 +63,22 @@ keyword arguments are option structs (`talk(map, {.xy = {3, 4}, .mode =
 "yes"})`). One trap: in a braced list of one element that is already a JSON
 value, `{save()}` is a copy of that value, not a list; `L(save())` is the
 list.
+
+The built story: `check-story` builds the story of each starter (`Builder`,
+`Source/Story*.cpp`) and compares every segment and every leg with the
+`story.json` that `generate.py` writes (as text, keys sorted). It prints the
+same summary, warnings and shortcuts as `generate.py`. About 80 seconds for
+the three starters (the Python: about 18 minutes).
+
+```
+build-storygen/frlg_storygen check-story --decomp /path/to/pokefirered --expect out/story.json
+```
+
+A few things the builder does as Python does, and has to: Python sets of
+tiles are walked in sorted order where the order matters, `x or y` on an
+empty plan is the second search, and a walk that is planned on a copy of the
+world state (the way out on foot next to an ESCAPE ROPE, the two fossils)
+keeps the legs it made.
 
 What makes the route answers the same: the costs are the same doubles added in
 the same order, the moves of a tile are tried in the same order, and the
