@@ -2912,6 +2912,30 @@ def profile_name_ok(img, name):
     return not words or any(_like(w, name, 0.75) for w in words)
 
 
+def is_friendship_screen(lines):
+    """The screen of the friendship level ('Best Friend', the hearts, BONUS: TRADE Stardust discount ...) that opens when the
+    row FRIENDSHIP LEVEL of the profile is touched (build 0.3.0.57: a scroll that started on that row counted as a tap).
+    It also says TRADE, which is no label of the profile: only the word BONUS tells them apart."""
+    return any(w == "BONUS" for _t, _x, _y, ws in lines for w, _wx, _wy in ws)
+
+
+def profile_swipe_y(lines, y):
+    """Where a scroll of the profile starts: y, unless the row FRIENDSHIP LEVEL (its label, the hearts below it) is there.
+    A drag that starts on that row can count as a tap and open the friendship level; it then starts above the row
+    (the empty side of the profile), or below it when the row is too high for that."""
+    fy = next((wy for _t, _x, _y, ws in lines for w, _wx, wy in ws if w == "FRIENDSHIP"), None)
+    if fy is None or not fy - FRIENDSHIP_ROW_ABOVE <= y <= fy + FRIENDSHIP_ROW_BELOW:
+        return y
+    above = fy - FRIENDSHIP_ROW_ABOVE - FRIENDSHIP_ROW_GAP
+    return above if above >= FRIENDSHIP_SWIPE_MIN_Y else fy + FRIENDSHIP_ROW_BELOW + FRIENDSHIP_ROW_GAP
+
+
+FRIENDSHIP_ROW_ABOVE = 150       # the row FRIENDSHIP LEVEL reaches this far above its label ...
+FRIENDSHIP_ROW_BELOW = 250       # ... and this far below it (the hearts)
+FRIENDSHIP_ROW_GAP = 200         # a scroll starts this far from the row
+FRIENDSHIP_SWIPE_MIN_Y = 700     # (not higher: the name and the buttons at the top of the profile)
+
+
 def visit_friend(f, want_open, want_send, st):
     name = f["name"]
     if f["y"] > FRIEND_LAST_Y:                     # (the last row: its name can stand right next to the X button)
@@ -2976,17 +3000,27 @@ def visit_friend(f, want_open, want_send, st):
         for _ in range(10):
             img = S.screenshot()
             lines = ocr_lines(img, 0, 2208)
+            if is_friendship_screen(lines):          # a scroll opened the friendship level: close it, scroll again
+                save_async("g_friendship_level.png", img)
+                log(f"gifts: the friendship level of {name} opened instead of scrolling - closing it")
+                S.back()
+                time.sleep(2)
+                continue
             by = button_y(lines)
             if by is not None and by < 450:          # buttons too high (icon cut off): scroll back up
-                S.swipe(1550, 900, 1550, 1300, 1000)
+                y = profile_swipe_y(lines, 900)
+                S.swipe(1550, y, 1550, y + 400, 1000)
                 time.sleep(2)
                 continue
             if by is not None or any_text(lines, "GIFT", "SENT"):
                 break
-            S.swipe(1550, 1700, 1550, 1200, 1000)
+            y = profile_swipe_y(lines, 1700)
+            S.swipe(1550, y, 1550, y - 500, 1000)
             time.sleep(2)
         else:
             log(f"gifts: SEND GIFT button not found on the profile of {name}")
+            if is_friendship_screen(lines):          # (its TRADE is no label of the profile)
+                lines = []
         save_async("g_friend_profile.png", img)
         if any_text(lines, "GIFT", "SENT"):
             st["sent"].append(name)
