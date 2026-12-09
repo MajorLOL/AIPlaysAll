@@ -147,6 +147,8 @@ void VideoSourceSelectorWidget::update_source_list(){
         //  AIPlaysAll: the emulator mGBA (experimental).
         if (MgbaLink::lab_opt_in()){
             m_sources.emplace_back(option.get_descriptor_from_cache(VideoSourceType::MgbaLink));
+            //  mGBA built into this program: no mGBA, no script.
+            m_sources.emplace_back(option.get_descriptor_from_cache(VideoSourceType::MgbaBuiltIn));
         }
     }
 

@@ -91,6 +91,84 @@ size_t ServerSocketConnection_POSIX::send(
 
     return sent;
 }
+//  Drains the socket's receive queue (bounded), as the WinSocket server
+//  does. POSIX (RFC 1122 4.2.2.13; Linux, macOS and the BSDs) sends an
+//  RST instead of a FIN when a socket is closed with data still unread
+//  in its receive queue. A peer that is still writing then gets EPIPE or
+//  ECONNRESET on its next write, and a client that reports that error
+//  before it reads (QTcpSocket aborts on a write error and drops its read
+//  buffer) loses the response written just before the close. Linux
+//  usually lets the peer read it first; on macOS the test "Closing while
+//  the peer is sending does not lose the response" failed about half of
+//  the time with the Qt client. Draining keeps the close a clean FIN.
+//
+//  Same bounds as the WinSocket server: a peer that keeps sending is
+//  drained up to 1 MiB or 500 ms, a peer that stops sending costs only
+//  the 50 ms empty grace. Each recv is non-blocking (the socket is
+//  O_NONBLOCK), so this is fast.
+static void drain_receive_queue(int socket){
+    constexpr size_t DRAIN_CAP_BYTES = 1u << 20;
+    constexpr std::chrono::milliseconds DRAIN_DEADLINE{500};
+    constexpr std::chrono::milliseconds EMPTY_GRACE{50};
+
+    const auto deadline =
+        std::chrono::steady_clock::now() + DRAIN_DEADLINE;
+    //  "time_point::max()" means the queue has not been observed empty
+    //  yet.
+    auto empty_since = std::chrono::steady_clock::time_point::max();
+
+    char buffer[4096];
+    size_t drained = 0;
+    while (drained < DRAIN_CAP_BYTES
+        && std::chrono::steady_clock::now() < deadline
+    ){
+        const auto now = std::chrono::steady_clock::now();
+        const ssize_t r = ::recv(socket, buffer, sizeof(buffer), 0);
+        if (r > 0){
+            drained += (size_t)r;
+            empty_since = std::chrono::steady_clock::time_point::max();
+            continue;
+        }
+        if (r == -1){
+            const int err = errno;
+            if (err == EINTR){
+                continue;
+            }
+            bool would_block = (err == EAGAIN);
+#if EAGAIN != EWOULDBLOCK
+            would_block = would_block || (err == EWOULDBLOCK);
+#endif
+            if (would_block){
+                //  Nothing queued right now; the peer may still be
+                //  sending. Give it the empty grace for the last data to
+                //  arrive, then stop.
+                if (empty_since == std::chrono::steady_clock::time_point::max()){
+                    empty_since = now;
+                }else if (now >= empty_since + EMPTY_GRACE){
+                    break;
+                }
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+                continue;
+            }
+        }
+        break;   //  0 (the peer finished) or an error: nothing more.
+    }
+}
+
+//  The connection thread's exit sequence for a socket the shell still
+//  owns: if the application (or the server's teardown) closed the
+//  connection, not the peer, drain the receive queue and send a clean
+//  FIN first, so the peer keeps the data already written to it; then
+//  close. Only the connection thread calls this: it is the thread that
+//  reads the socket, so no other thread uses the fd meanwhile.
+static void finish_socket_close(int socket, bool app_close){
+    if (app_close){
+        drain_receive_queue(socket);
+        ::shutdown(socket, SHUT_RDWR);
+    }
+    ::close(socket);
+}
+
 void ServerSocketConnection_POSIX::close(){
     if (m_close_requested.exchange(true)){
         return;
@@ -108,9 +186,9 @@ void ServerSocketConnection_POSIX::close(){
     //  time it runs the transport may already have closed the fd, in
     //  which case the kernel may have handed that number to a different
     //  socket (a ::shutdown() here would clobber the other socket,
-    //  and a close() would leak the one this object owns). POSIX closes
-    //  cleanly even with data still queued, so the thread's plain close
-    //  is all this connection needs.
+    //  and a close() would leak the one this object owns). The thread
+    //  drains the receive queue before it closes (finish_socket_close):
+    //  a close with unread data resets the connection on POSIX too.
 }
 void ServerSocketConnection_POSIX::start_thread(ThreadPool& thread_pool){
     m_thread = thread_pool.dispatch([this]{
@@ -126,9 +204,10 @@ void ServerSocketConnection_POSIX::thread_loop(){
         //  application via active_connection()): hand the state back and
         //  drop the socket; there is nothing to report.
         m_server->release_connection(this);
+        const bool app_close = m_close_requested.load(std::memory_order_relaxed);
         const int owned = take_fd();
         if (owned != -1){
-            ::close(owned);
+            finish_socket_close(owned, app_close);
         }
         return;
     }
@@ -192,7 +271,7 @@ void ServerSocketConnection_POSIX::thread_loop(){
     m_open.store(false, std::memory_order_release);
     const int owned = take_fd();
     if (owned != -1){
-        ::close(owned);
+        finish_socket_close(owned, app_close);
     }
     if (!app_close){
         m_server->report_disconnect(error);

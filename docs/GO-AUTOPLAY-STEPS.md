@@ -190,7 +190,7 @@ Goes through the friend list: opens the gifts that friends sent and sends one to
 
 **In the log:** `gifts: checking friend list`, `gift from`, `gift sent to`, `gifts: done (today:`, `gifts: friend list not found`
 
-**Picture:** `g_gifts_start.png`, `g_friend_profile.png`, `g_friend_wrong.png`, `g_gift_select.png`, `g_gift_opened.png`, `g_send_nobutton.png`, `g_send_stuck.png`, `g_send_failed.png`
+**Picture:** `g_gifts_start.png`, `g_friend_profile.png`, `g_friend_wrong.png`, `g_gift_select.png`, `g_gift_opened.png`, `g_send_nobutton.png`, `g_send_stuck.png`, `g_send_failed.png`, `g_friendship_level.png`
 
 **Then:** The map: Team GO Rocket, Pokémon, PokéStops.
 
@@ -362,11 +362,11 @@ The bot waits until both have cooled down, then goes on.
 
 ### The end of an app
 
-**When:** The time of the run is up, an event is over, or both storage and bag are full.
+**When:** The time of the run is up, the time of this app is up (its own minutes, or an equal share of the run time), an event is over, or both storage and bag are full.
 
 A catch that is going on is finished first (at most 2.5 minutes), then the game is closed. The next app of the run starts (back to *Starting the app*), or the run ends and waits for the next start time.
 
-**In the log:** `finished`, `the run time of`, `finishing this catch first`
+**In the log:** `finished`, `the run time of`, `on to the next app`, `finishing this catch first`
 
 **Picture:** none
 

@@ -17,6 +17,8 @@
 #include "Controllers/MgbaLink/MgbaLink_SharedLink.h"
 #include "ClaudePlays/ClaudePlays_Measure.h"
 #include "AIPlaysAll_Language.h"
+#include "AIPlaysAll_MgbaBuiltIn.h"
+#include "AIPlaysAll_MgbaCore.h"
 #include "AIPlaysAll_MoreCheckups.h"
 
 namespace PokemonAutomation{
@@ -83,6 +85,16 @@ public:
 
 CheckResult check_mgba(const CheckupInputs&){
     const bool listed = MgbaLink::lab_opt_in();
+    if (listed){
+        //  mGBA built into the program: no bridge to ask.
+        std::shared_ptr<MgbaBuiltIn> builtin = running_builtin_mgba();
+        if (builtin){
+            return made(CheckState::OK, "The built-in mGBA runs %1 (libmgba %2).", {
+                QString::fromStdString(builtin->game_code()),
+                QString::fromStdString(MgbaCore::library_version()),
+            });
+        }
+    }
     std::string game;
     std::string bridge;
     std::string error;

@@ -33,6 +33,12 @@ taps, swipes and keys go through one `adb shell` that stays open (ShellSession):
                                         pattern stays)
     GET  /v1/video?fps=10&width=540     the screen live: JPEG pictures in a multipart/x-mixed-replace stream (from
                                         `screenrecord`, or from scrcpy's server with --video-source scrcpy)
+    GET  /v1/video.h264?fps=60&size=1360   the screen live as scrcpy's server sends it (agent 0.6.0, needs scrcpy's server):
+                                        H.264 with scrcpy's own framing, passed on as it comes (nothing is unpacked on
+                                        the Pi): 12 bytes first (codec "h264", width, height: big-endian 32-bit), then
+                                        each packet as 8 bytes of PTS and flags (bit 63: SPS/PPS, bit 62: key frame)
+                                        and 4 bytes of length before its bytes. `size` is the longest side. Each
+                                        connection has a server of its own on the phone.
     POST /v1/update  {commit}           updates this agent from AIPlaysAll, without a login on the Pi: the clone it was
                                         installed from is set to `commit` (the 40 hex digits of the commit AIPlaysAll was
                                         built from; git checks that the files are that commit), then its install-agent.sh
@@ -45,6 +51,8 @@ taps, swipes and keys go through one `adb shell` that stays open (ShellSession):
     GET  /v1/update                     {running, log}: whether an update runs, and the end of its log
     GET  /v1/audio                      the sound of the phone live: raw PCM, 16-bit little-endian, 48000 Hz, two channels
                                         (header X-Audio-Format), from scrcpy's server; Android 11+. One listener at a time.
+    (agent 0.6.0: a tap, a swipe, a key and a text go through scrcpy's server when it is there, as the touches of
+    scrcpy itself, without the ~70 ms that `input` takes to start on the phone each time; `input` when it is not)
     POST /v1/tap     {x, y, ms, kind}   a press of ms milliseconds (120); kind "tap": a plain `input tap` (finger down and
                                         up at once), "motion": finger down, ms, finger up as touch events (Android 11+)
     POST /v1/swipe   {x1, y1, x2, y2, ms}
@@ -103,9 +111,9 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.5.6"
+VERSION = "0.6.0"
 #  What this agent can do that the first one (0.1.0) could not; AIPlaysAll asks for these before a program of its own plays.
-FEATURES = ("tap_kind", "app", "bot_file", "touch", "app_list", "heat", "power", "display", "models", "audio", "update", "screen_jpeg", "finger")
+FEATURES = ("tap_kind", "app", "bot_file", "touch", "app_list", "heat", "power", "display", "models", "audio", "update", "screen_jpeg", "finger", "video_h264", "scrcpy_touch")
 DISPLAY_SIZE = re.compile(r"[1-9][0-9]{2,4}x[1-9][0-9]{2,4}\Z")      #  the argument of `wm size`: two whole numbers, nothing else
 DISPLAY_WAS = re.compile(r"[0-9]{1,5}x[0-9]{1,5}\Z")
 DISPLAY_RECORD_BYTES = 64 * 1024
@@ -137,6 +145,30 @@ SCRCPY_SERVER_FILE = os.path.expanduser("~/aiplaysall-agent/scrcpy-server")
 SCRCPY_CONNECT_SECONDS = 10     #  how long the server may take to start listening on the phone
 SCRCPY_BIT_RATE = 6000000
 SCRCPY_VERSION = re.compile(r"^[0-9]+\.[0-9]+(\.[0-9]+)?\Z")
+
+#  The live picture as H.264 for the computer (GET /v1/video.h264, agent 0.6.0): scrcpy's server sends it with its own
+#  framing (scrcpy_server_args framed=True) and this agent passes the bytes on: no ffmpeg and no JPEG on the Pi, and
+#  AIPlaysAll unpacks it (far cheaper there than a JPEG of each picture, and as many pictures as the screen changes).
+H264_FPS = (1, 60, 60)              #  lowest, highest, default: scrcpy's max_fps
+H264_SIZE = (200, 2400, 1360)       #  the longest side of the video (scrcpy's max_size)
+H264_BIT_RATE = 8000000
+H264_FIRST_SECONDS = 12             #  how long the first bytes may take (the server starts on the phone)
+H264_FORMAT = "scrcpy;codec=h264;meta=codec,frame"
+
+#  The touches through scrcpy's server (agent 0.6.0): one server with control only stays on the phone, and a tap is a
+#  few bytes on its socket, put in by the server as the touches of scrcpy itself (InputManager, as `input` does it),
+#  without `input` starting on the phone for each one (~70 ms on a Galaxy Z Fold3).  It starts with the first touch
+#  (that one and the ones while it starts go through `input`) and ends after a while without touches.
+SCRCPY_CONTROL_IDLE = 300           #  s without a touch: the server ends
+SCRCPY_CONTROL_RETRY = 30           #  s after a server that did not start or broke: `input` for this long
+SCRCPY_INJECT_KEYCODE = 0
+SCRCPY_INJECT_TEXT = 1
+SCRCPY_INJECT_TOUCH = 2
+SCRCPY_GET_CLIPBOARD = 8
+SCRCPY_POINTER_FINGER = -2          #  POINTER_ID_GENERIC_FINGER: a finger on the touch screen, as `input` makes it
+MOTION_DOWN, MOTION_UP, MOTION_MOVE = 0, 1, 2
+KEY_DOWN, KEY_UP = 0, 1
+SWIPE_STEP_MS = 8                   #  a swipe moves the finger every this many ms (`input swipe` moves it as often as it can)
 
 #  The sound of the phone (GET /v1/audio), for the stream in OBS: scrcpy's server with sound only, as raw PCM
 #  (16-bit little-endian, 48000 Hz, two channels, what scrcpy calls "raw"). Android 11 or newer. install-agent.sh
@@ -453,19 +485,28 @@ def raw_screen(data):
     return None
 
 
-def scrcpy_server_args(version, scid, max_size, fps, display=None, audio=False):
+def scrcpy_server_args(version, scid, max_size, fps, display=None, audio=False, framed=False):
     """The command line of scrcpy's server on the phone (after `adb shell`): video only, H.264, no control,
     over a forward tunnel. raw_stream leaves out scrcpy's own headers (the video is plain H.264, as
     screenrecord's); the dummy byte that comes after it says that the server is there.
-    `audio`: the sound only, as raw PCM (AUDIO_FORMAT), in place of the video."""
+    `audio`: the sound only, as raw PCM (AUDIO_FORMAT), in place of the video.
+    `framed`: the video with scrcpy's own codec header and packet headers (GET /v1/video.h264): the computer
+    then knows where each picture ends, without waiting for the next one."""
     if audio:
         return ["CLASSPATH=" + SCRCPY_DEVICE_PATH, "app_process", "/", "com.genymobile.scrcpy.Server", version,
                 "scid=%08x" % scid, "log_level=warn", "tunnel_forward=true", "video=false", "audio=true",
                 "control=false", "cleanup=false", "raw_stream=true", "send_dummy_byte=true", "audio_codec=raw"]
-    args = ["CLASSPATH=" + SCRCPY_DEVICE_PATH, "app_process", "/", "com.genymobile.scrcpy.Server", version,
-            "scid=%08x" % scid, "log_level=warn", "tunnel_forward=true", "audio=false", "control=false",
-            "cleanup=false", "raw_stream=true", "send_dummy_byte=true", "video_codec=h264",
-            "video_bit_rate=%d" % SCRCPY_BIT_RATE, "max_size=%d" % max_size, "max_fps=%d" % fps]
+    if framed:
+        args = ["CLASSPATH=" + SCRCPY_DEVICE_PATH, "app_process", "/", "com.genymobile.scrcpy.Server", version,
+                "scid=%08x" % scid, "log_level=warn", "tunnel_forward=true", "audio=false", "control=false",
+                "cleanup=false", "send_device_meta=false", "send_codec_meta=true", "send_frame_meta=true",
+                "send_dummy_byte=true", "video_codec=h264", "video_bit_rate=%d" % H264_BIT_RATE,
+                "max_size=%d" % max_size, "max_fps=%d" % fps]
+    else:
+        args = ["CLASSPATH=" + SCRCPY_DEVICE_PATH, "app_process", "/", "com.genymobile.scrcpy.Server", version,
+                "scid=%08x" % scid, "log_level=warn", "tunnel_forward=true", "audio=false", "control=false",
+                "cleanup=false", "raw_stream=true", "send_dummy_byte=true", "video_codec=h264",
+                "video_bit_rate=%d" % SCRCPY_BIT_RATE, "max_size=%d" % max_size, "max_fps=%d" % fps]
     if display:
         args.append("display_id=%d" % int(display))
     return args
@@ -508,7 +549,7 @@ def free_port():
 
 
 def scrcpy_relay(adb, server_file, version, max_size, fps, display=None, out=None, port=None,
-                 connect_seconds=SCRCPY_CONNECT_SECONDS, audio=False):
+                 connect_seconds=SCRCPY_CONNECT_SECONDS, audio=False, framed=False):
     """Pushes scrcpy's server, starts it on the phone and writes its H.264 to `out` (the standard output) until
     the video ends. 0 when there was video, 1 when not (what went wrong is on the standard error).
     `audio`: the sound of the phone (raw PCM) in place of the video."""
@@ -527,7 +568,7 @@ def scrcpy_relay(adb, server_file, version, max_size, fps, display=None, out=Non
     try:
         adb.run("push", server_file, SCRCPY_DEVICE_PATH)
         adb.run("forward", "tcp:%d" % port, "localabstract:" + scrcpy_socket_name(scid))
-        server = subprocess.Popen(adb.line("shell", *scrcpy_server_args(version, scid, max_size, fps, display, audio)),
+        server = subprocess.Popen(adb.line("shell", *scrcpy_server_args(version, scid, max_size, fps, display, audio, framed)),
                                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
         connection = scrcpy_connect(port, time.monotonic() + connect_seconds, alive=lambda: server.poll() is None)
         if connection is None:
@@ -735,6 +776,274 @@ class Finger:
                 except AgentError:
                     pass
         return {"reports": len(plan)}
+
+
+def control_server_args(version, scid, display=None):
+    """scrcpy's server with control only, for the touches (ScrcpyControl): no video, no sound, no clipboard that
+    goes to and fro, and the screen left as it is when it starts."""
+    args = ["CLASSPATH=" + SCRCPY_DEVICE_PATH, "app_process", "/", "com.genymobile.scrcpy.Server", version,
+            "scid=%08x" % scid, "log_level=warn", "tunnel_forward=true", "video=false", "audio=false", "control=true",
+            "cleanup=false", "send_device_meta=false", "send_dummy_byte=true", "clipboard_autosync=false", "power_on=false"]
+    if display:
+        args.append("display_id=%d" % int(display))
+    return args
+
+
+def touch_message(action, x, y, pressure):
+    """scrcpy's INJECT_TOUCH_EVENT (ControlMessageReader.parseInjectTouchEvent, big-endian): type, action, the
+    pointer, x, y, the size of the screen it was made for (0 x 0: without video the server takes x and y as the
+    pixels of the screen, as `input` does), the pressure (16-bit fixed point), the action button and the buttons."""
+    return struct.pack(">BBqiiHHHii", SCRCPY_INJECT_TOUCH, action, SCRCPY_POINTER_FINGER, int(round(x)), int(round(y)),
+                       0, 0, 0xFFFF if pressure else 0, 0, 0)
+
+
+def key_message(action, keycode):
+    """scrcpy's INJECT_KEYCODE: type, action, the Android key code, repeat, meta state."""
+    return struct.pack(">BBiii", SCRCPY_INJECT_KEYCODE, action, keycode, 0, 0)
+
+
+def text_message(text):
+    """scrcpy's INJECT_TEXT: type, the length (32 bits) and the text in UTF-8."""
+    data = text.encode("utf-8")
+    return struct.pack(">BI", SCRCPY_INJECT_TEXT, len(data)) + data
+
+
+def swipe_plan(x1, y1, x2, y2, ms):
+    """A swipe as `input swipe` makes it: the finger down at the start, moved to the end in ms (a move every
+    SWIPE_STEP_MS, where it should be at that moment), up at the end.  A press is a swipe that stays in place
+    (`input swipe x y x y ms`).  [(s to wait first, message)]."""
+    plan = [(0.0, touch_message(MOTION_DOWN, x1, y1, True))]
+    steps = max(1, ms // SWIPE_STEP_MS)
+    for k in range(1, steps + 1):
+        plan.append((ms / 1000.0 / steps, touch_message(MOTION_MOVE, x1 + (x2 - x1) * k / steps, y1 + (y2 - y1) * k / steps, True)))
+    plan.append((0.0, touch_message(MOTION_UP, x2, y2, False)))
+    return plan
+
+
+class ControlLost(Exception):
+    """scrcpy's server broke off.  `started`: part of the gesture had reached the phone (it must not be done again)."""
+
+    def __init__(self, started, why):
+        super().__init__(why)
+        self.started = started
+
+
+class ScrcpyControl:
+    """The touches through scrcpy's server (see SCRCPY_CONTROL_IDLE).  `scrcpy` is (the server file, its version);
+    None: no server, every touch goes through `input`.  `play()` gives False when the server is not ready: the caller
+    then uses `input` (the first touch starts the server, in the background, so it never waits for it)."""
+
+    def __init__(self, adb, scrcpy=None, display=None, connect=None, sleep=time.sleep, idle=SCRCPY_CONTROL_IDLE,
+                 background=True):
+        self.adb = adb
+        self.scrcpy = scrcpy
+        self.display = display
+        self.connect = connect or scrcpy_connect
+        self.sleep = sleep
+        self.idle = idle
+        self.background = background
+        self.lock = threading.Lock()            #  one gesture at a time
+        self.state = threading.Lock()           #  the fields below
+        self.connection = None
+        self.server = None
+        self.port = None
+        self.starting = False
+        self.failed_at = None
+        self.why = None                         #  why the server is not there (for /v1/info)
+        self.used_at = time.monotonic()
+        self.sent = 0                           #  gestures that went through it
+        self.listening = False                  #  what the server sends goes to `replies` (the measure)
+        self.replies = queue.Queue()
+
+    def available(self):
+        return self.scrcpy is not None
+
+    @property
+    def source(self):
+        """What the touches go through now: "scrcpy" or "input"."""
+        with self.state:
+            return "scrcpy" if self.connection is not None else "input"
+
+    def _start(self):
+        server_file, version = self.scrcpy
+        scid = secrets.randbelow(0x7FFFFFFF - 1) + 1
+        port = free_port()
+        server = connection = None
+        try:
+            self.adb.run("push", server_file, SCRCPY_DEVICE_PATH)
+            self.adb.run("forward", "tcp:%d" % port, "localabstract:" + scrcpy_socket_name(scid))
+            server = subprocess.Popen(self.adb.line("shell", *control_server_args(version, scid, self.display)),
+                                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+            connection = self.connect(port, time.monotonic() + SCRCPY_CONNECT_SECONDS, alive=lambda: server.poll() is None)
+            if connection is None:
+                why = server.stderr.read().decode(errors="ignore").strip()[-300:] if server.poll() is not None else ""
+                raise AgentError(502, "scrcpy's server did not start on the phone" + (": " + why if why else ""))
+            try:
+                connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            except OSError:
+                pass
+        except (AgentError, OSError) as error:
+            self._end(server, connection, port)
+            with self.state:
+                self.starting = False
+                self.failed_at = time.monotonic()
+                self.why = getattr(error, "message", None) or str(error)
+            print("The touches go through `input`: %s" % self.why, file=sys.stderr, flush=True)
+            return
+        with self.state:
+            self.server, self.connection, self.port = server, connection, port
+            self.starting, self.failed_at, self.why = False, None, None
+            self.used_at = time.monotonic()
+        threading.Thread(target=self._read, args=(connection,), daemon=True).start()
+        threading.Thread(target=self._watch, args=(connection,), daemon=True).start()
+
+    def _read(self, connection):
+        """What the server sends (nothing is asked of it but the measure's clipboard): read away, and the end seen."""
+        try:
+            while True:
+                data = connection.recv(4096)
+                if not data:
+                    break
+                if self.listening:
+                    self.replies.put(data)
+        except OSError:
+            pass
+        self._lost(connection, "scrcpy's server ended")
+
+    def _watch(self, connection):
+        """Ends the server after SCRCPY_CONTROL_IDLE s without a touch."""
+        while True:
+            self.sleep(min(10.0, self.idle))
+            with self.state:
+                if self.connection is not connection:
+                    return
+                if time.monotonic() - self.used_at < self.idle:
+                    continue
+            with self.lock:
+                self._lost(connection, None)
+            return
+
+    def _lost(self, connection, why):
+        with self.state:
+            if self.connection is not connection:
+                return
+            server, port = self.server, self.port
+            self.connection = self.server = self.port = None
+            if why:
+                self.failed_at = time.monotonic()
+                self.why = why
+        self._end(server, connection, port)
+
+    def _end(self, server, connection, port):
+        if connection is not None:
+            try:
+                connection.close()
+            except OSError:
+                pass
+        if server is not None:
+            server.kill()
+            server.wait()
+            if server.stderr is not None:
+                server.stderr.close()
+        if port is not None:
+            try:
+                self.adb.run("forward", "--remove", "tcp:%d" % port)
+            except AgentError:
+                pass
+
+    def ready(self):
+        """The connection when the server is there; else None, and the server is started (in the background) when
+        it may be."""
+        if not self.available():
+            return None
+        with self.state:
+            self.used_at = time.monotonic()
+            if self.connection is not None:
+                return self.connection
+            if self.starting or (self.failed_at is not None and time.monotonic() - self.failed_at < SCRCPY_CONTROL_RETRY):
+                return None
+            self.starting = True
+        if self.background:
+            threading.Thread(target=self._start, daemon=True).start()
+            return None
+        self._start()
+        with self.state:
+            return self.connection
+
+    def play(self, plan):
+        """Sends the messages of a gesture, each after its wait.  False: the server is not ready (use `input`).
+        ControlLost when it broke off on the way."""
+        with self.lock:
+            connection = self.ready()
+            if connection is None:
+                return False
+            started = False
+            try:
+                for wait, message in plan:
+                    if wait > 0:
+                        self.sleep(wait)
+                    connection.sendall(message)
+                    started = True
+            except OSError as error:
+                self._lost(connection, "scrcpy's server broke off: %s" % error)
+                raise ControlLost(started, str(error))
+            with self.state:
+                self.used_at = time.monotonic()
+                self.sent += 1
+            return True
+
+    def close(self):
+        with self.state:
+            connection = self.connection
+        if connection is not None:
+            self._lost(connection, None)
+
+
+class H264Relay:
+    """The live picture as H.264 (GET /v1/video.h264): this agent itself as the relay of scrcpy's server with its own
+    framing (scrcpy_relay framed).  Every viewer has its own (AIPlaysAll has one connection for all its parts).
+    `command` (a test) writes the stream to its standard output in place of the relay."""
+
+    def __init__(self, adb, scrcpy=None, display=None, command=None):
+        self.adb = adb
+        self.scrcpy = scrcpy
+        self.display = display
+        self.command = list(command) if command else None
+
+    def available(self):
+        return self.scrcpy is not None or self.command is not None
+
+    def command_line(self, fps, size):
+        if self.command:
+            return list(self.command)
+        server_file, version = self.scrcpy
+        line = [sys.executable, os.path.abspath(__file__), "--scrcpy-relay", "--relay-framed",
+                "--scrcpy-server", server_file, "--scrcpy-version", version,
+                "--relay-size", str(size), "--relay-fps", str(fps), "--adb", self.adb.command[0]]
+        line += ["--adb-arg=" + arg for arg in self.adb.command[1:]]
+        if self.adb.serial:
+            line += ["--serial", self.adb.serial]
+        if self.display:
+            line += ["--display", str(self.display)]
+        return line
+
+    def open(self, fps, size):
+        if not self.available():
+            raise AgentError(501, "the H.264 picture needs scrcpy's server on the Pi: run install-agent.sh again (it downloads it)")
+        try:
+            return subprocess.Popen(self.command_line(fps, size), stdin=subprocess.DEVNULL,
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        except OSError as error:
+            raise AgentError(500, "the H.264 picture could not be started: %s" % error)
+
+    @staticmethod
+    def close(process):
+        if process.poll() is None:
+            process.kill()
+        process.wait()
+        for pipe in (process.stdout, process.stderr):
+            if pipe is not None:
+                pipe.close()
 
 
 class VideoPipeline:
@@ -1229,9 +1538,12 @@ class Updater:
 class Phone:
     """What can be done with the phone: the endpoints, with their arguments checked."""
 
-    def __init__(self, adb, display=None, video=None, bot=None, heat_file=PI_TEMPERATURE_FILE, audio=None, finger=None):
+    def __init__(self, adb, display=None, video=None, bot=None, heat_file=PI_TEMPERATURE_FILE, audio=None, finger=None,
+                 control=None, h264=None):
         self.adb = adb
         self.finger = finger if finger is not None else Finger(adb)
+        self.control = control if control is not None else ScrcpyControl(adb)
+        self.h264 = h264 if h264 is not None else H264Relay(adb)
         self.heat_file = heat_file
         #  The files of the bot of the Pi for the change of the display (spin_stop.py: WM_FILE, ALLOW_FILE, NO_ADAPT_FILE).
         home = os.path.expanduser("~")
@@ -1267,7 +1579,8 @@ class Phone:
                 break
         return {"model": model, "android": android, "width": width, "height": height,
                 "display": self.display, "video_source": self.video.source,
-                "audio": self.audio.available(), "finger": self.finger.available()}
+                "audio": self.audio.available(), "finger": self.finger.available(),
+                "video_h264": self.h264.available(), "touch_source": self.control.source}
 
     def heat(self):
         """The temperatures that the bot of the Pi watches (read_heat() of gamebot.py): `phone`, the battery of the phone
@@ -1415,11 +1728,31 @@ class Phone:
             raise AgentError(502, "the phone gave no picture (is the screen on and unlocked?)")
         return raw[start:]
 
+    def _scrcpy(self, plan):
+        """The gesture through scrcpy's server (ScrcpyControl): True when it went; False when `input` has to do it."""
+        try:
+            return self.control.play(plan)
+        except ControlLost as lost:
+            if lost.started:
+                #  Part of it reached the phone: not again through `input` (a tap must never be done twice).
+                raise AgentError(502, "the touch broke off halfway (scrcpy's server ended): %s" % lost)
+            return False
+
     def tap(self, body):
         x = self._int(body.get("x"), "x")
         y = self._int(body.get("y"), "y")
         ms = self._int(body.get("ms", 120), "ms", 1, MAX_MS)
         kind = body.get("kind", "press")
+        if kind not in ("tap", "motion", "press"):
+            raise AgentError(400, 'kind is "press", "tap" or "motion"')
+        if kind == "tap":
+            plan = [(0.0, touch_message(MOTION_DOWN, x, y, True)), (0.0, touch_message(MOTION_UP, x, y, False))]
+        elif kind == "motion":
+            plan = [(0.0, touch_message(MOTION_DOWN, x, y, True)), (ms / 1000.0, touch_message(MOTION_UP, x, y, False))]
+        else:
+            plan = swipe_plan(x, y, x, y, ms)
+        if self._scrcpy(plan):
+            return
         if kind == "tap":
             #  Some screens of a game take this and not a press.
             self.adb.quick("input", "tap", x, y)
@@ -1438,6 +1771,8 @@ class Phone:
         x2 = self._int(body.get("x2"), "x2")
         y2 = self._int(body.get("y2"), "y2")
         ms = self._int(body.get("ms", 300), "ms", 1, MAX_MS)
+        if self._scrcpy(swipe_plan(x1, y1, x2, y2, ms)):
+            return
         self.adb.quick("input", "swipe", x1, y1, x2, y2, ms)
 
     def swipes(self, body):
@@ -1445,12 +1780,16 @@ class Phone:
         if not isinstance(strokes, list) or not strokes or len(strokes) > MAX_STROKES:
             raise AgentError(400, "strokes must be a list of 1 to %d swipes" % MAX_STROKES)
         parts = []
+        plan = []
         for stroke in strokes:
             if not isinstance(stroke, list) or len(stroke) != 5:
                 raise AgentError(400, "a stroke is [x1, y1, x2, y2, ms]")
             x1, y1, x2, y2 = (self._int(v, n) for v, n in zip(stroke[:4], ("x1", "y1", "x2", "y2")))
             ms = self._int(stroke[4], "ms", 1, MAX_MS)
             parts.append("input swipe %d %d %d %d %d" % (x1, y1, x2, y2, ms))
+            plan += swipe_plan(x1, y1, x2, y2, ms)
+        if self._scrcpy(plan):
+            return
         #  One command for all of them: the phone starts the next swipe the moment one is
         #  done, with no trip to the computer in between. Only numbers are in the line.
         self.adb.quick("; ".join(parts))
@@ -1488,18 +1827,23 @@ class Phone:
             if not isinstance(name, str) or name.upper() not in KEYS:
                 raise AgentError(400, "key must be one of " + ", ".join(sorted(KEYS)))
             code = KEYS[name.upper()]
+        if self._scrcpy([(0.0, key_message(KEY_DOWN, code)), (0.0, key_message(KEY_UP, code))]):
+            return
         self.adb.quick("input", "keyevent", code)
 
     def text(self, body):
         text = body.get("text")
         if not isinstance(text, str) or len(text) > MAX_TEXT or not TEXT_ALLOWED.match(text):
             raise AgentError(400, "text: up to %d letters, digits, spaces and . , _ @ : / + - &" % MAX_TEXT)
+        if text and self._scrcpy([(0.0, text_message(text))]):
+            return
         if text:
             #  `input text` takes %s for a space; the quotes keep & (the search of the Pokémon storage, 'Lapras&cp1745') from the shell
             #  of the phone (TEXT_ALLOWED has no quote, so nothing gets out of them).
             self.adb.quick("input", "text", "'" + text.replace(" ", "%s") + "'")
 
     def wake(self):
+        #  (`input`: scrcpy's server is started with power_on=false and may not be there while the screen is off)
         self.adb.quick("input", "keyevent", KEYS["WAKEUP"])
 
     def app(self, body):
@@ -2306,6 +2650,48 @@ def make_handler(phone, token, quiet=True, models=MODEL_FOLDERS, updater=None):
             finally:
                 video.close()
 
+        def _video_h264(self):
+            query = self.path.split("?", 1)[1] if "?" in self.path else ""
+            values = dict(part.split("=", 1) for part in query.split("&") if "=" in part)
+
+            def number(name, limits):
+                try:
+                    value = int(values.get(name, limits[2]))
+                except ValueError:
+                    raise AgentError(400, "%s must be a whole number" % name)
+                if value < limits[0] or value > limits[1]:
+                    raise AgentError(400, "%s must be from %d to %d" % (name, limits[0], limits[1]))
+                return value
+
+            fps = number("fps", H264_FPS)
+            size = number("size", H264_SIZE)
+            process = phone.h264.open(fps, size)
+            try:
+                data, why = AudioRelay.first(process, H264_FIRST_SECONDS)
+                if data == b"":
+                    raise AgentError(502, why if why != "the phone gave no sound" else "the phone gave no picture (is the screen on?)")
+                later = why if data is None else None
+                self.send_response(200)
+                self.send_header("Content-Type", "application/octet-stream")
+                self.send_header("X-Video-Format", H264_FORMAT)
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                if later is not None:
+                    data = later.get()
+                    if not data:
+                        return
+                while True:
+                    if data:
+                        self.wfile.write(data)
+                        self.wfile.flush()
+                    data = process.stdout.read1(65536)
+                    if not data:
+                        break
+            except OSError:
+                pass        #  the viewer went away
+            finally:
+                H264Relay.close(process)
+
         def _audio(self):
             process = phone.audio.open()
             try:
@@ -2371,6 +2757,8 @@ def make_handler(phone, token, quiet=True, models=MODEL_FOLDERS, updater=None):
                     return self._send(200, updater.state())
                 if method == "GET" and path == "/v1/audio":
                     return self._audio()
+                if method == "GET" and path == "/v1/video.h264":
+                    return self._video_h264()
                 if method == "GET" and path == "/v1/video":
                     return self._video()
                 if method == "GET" and path == "/v1/screen":
@@ -2462,10 +2850,12 @@ def make_server(phone, token, host, port, quiet=True, models=MODEL_FOLDERS, upda
     return server
 
 
-def measure(adb, count=20, out=None):
+def measure(adb, count=20, out=None, control=None):
     """How long a command that does nothing (`input keyevent 0`, a key with no meaning) takes, the old way
     (a new `adb shell` each time) and through the shell that stays open. Prints the middle and slowest
-    time of each, in milliseconds; gives them as a dict too."""
+    time of each, in milliseconds; gives them as a dict too.  With `control` (ScrcpyControl) also the same
+    key through scrcpy's server: the key and then a question of the clipboard, whose answer comes when the
+    server has put the key in (it does one message after the other)."""
     out = out or sys.stdout
 
     def times(do):
@@ -2489,9 +2879,34 @@ def measure(adb, count=20, out=None):
         return 1
     finally:
         session.close()
-    for name, label in (("new_shell", "a new adb shell each time"), ("kept_shell", "the shell that stays open")):
-        print("%-28s middle %6.1f ms, slowest %6.1f ms" % (label + ":", result[name]["middle"], result[name]["slowest"]), file=out)
+    if control is not None:
+        try:
+            if control.ready() is None:
+                raise AgentError(502, control.why or "scrcpy's server did not start")
+            control.listening = True
+
+            def through_scrcpy():
+                while not control.replies.empty():
+                    control.replies.get_nowait()
+                if not control.play([(0.0, key_message(KEY_DOWN, 0)), (0.0, key_message(KEY_UP, 0)),
+                                     (0.0, struct.pack(">BB", SCRCPY_GET_CLIPBOARD, 0))]):
+                    raise AgentError(502, "scrcpy's server is not there")
+                control.replies.get(timeout=5)
+            through_scrcpy()
+            result["scrcpy"] = times(through_scrcpy)
+        except (AgentError, ControlLost, queue.Empty) as error:
+            print("Through scrcpy's server: not measured (%s)" % (getattr(error, "message", None) or str(error) or "no answer"), file=out)
+        finally:
+            control.close()
+    labels = (("new_shell", "a new adb shell each time"), ("kept_shell", "the shell that stays open"),
+              ("scrcpy", "scrcpy's server"))
+    for name, label in labels:
+        if name in result:
+            print("%-28s middle %6.1f ms, slowest %6.1f ms" % (label + ":", result[name]["middle"], result[name]["slowest"]), file=out)
     print("A tap waits %.0f ms less before it starts." % (result["new_shell"]["middle"] - result["kept_shell"]["middle"]), file=out)
+    if "scrcpy" in result:
+        print("Through scrcpy's server it waits %.0f ms less than through the shell that stays open."
+              % (result["kept_shell"]["middle"] - result["scrcpy"]["middle"]), file=out)
     return result
 
 
@@ -2514,6 +2929,12 @@ def main(argv=None):
     parser.add_argument("--scrcpy-version", default=None, help="the version of that file, like 3.3.1 (it must be exact)")
     parser.add_argument("--scrcpy-relay", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--relay-audio", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--relay-framed", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--h264-cmd", default=None, help="a program that writes the H.264 stream of /v1/video.h264 to its output (for tests)")
+    parser.add_argument("--h264-arg", action="append", default=[], help="an argument of --h264-cmd")
+    parser.add_argument("--touch-source", choices=("auto", "input"), default="auto",
+                        help="what the taps, swipes and keys go through: scrcpy's server when it is there (auto, the default), "
+                             "or always Android's `input` (slower: it starts on the phone for each one)")
     parser.add_argument("--relay-size", type=int, default=1600, help=argparse.SUPPRESS)
     parser.add_argument("--relay-fps", type=int, default=VIDEO_FPS[2], help=argparse.SUPPRESS)
     parser.add_argument("--bot-home", default=None, help="where the Pokemon GO bot's files are (default: the home folder; for tests)")
@@ -2533,7 +2954,7 @@ def main(argv=None):
         #  Started by the live picture (VideoPipeline._scrcpy_command): the video on the standard output, nothing else.
         relay_adb = Adb([args.adb] + args.adb_arg, args.serial)
         return scrcpy_relay(relay_adb, args.scrcpy_server, args.scrcpy_version, args.relay_size, args.relay_fps, args.display,
-                            audio=args.relay_audio)
+                            audio=args.relay_audio, framed=args.relay_framed)
     #  The sound comes from scrcpy's server whenever it is there (install-agent.sh downloads it), whatever gives the picture.
     sound = None
     if args.scrcpy_version and SCRCPY_VERSION.match(args.scrcpy_version) and os.path.isfile(args.scrcpy_server):
@@ -2552,20 +2973,26 @@ def main(argv=None):
     adb = Adb([args.adb] + args.adb_arg, args.serial)
     adb.repair = UsbRepair([args.adb] + args.adb_arg)
     if args.measure:
-        return 0 if isinstance(measure(adb), dict) else 1
+        control = ScrcpyControl(adb, sound, args.display, background=False) if sound else None
+        return 0 if isinstance(measure(adb, control=control), dict) else 1
     if not args.no_shell_session:
         adb.session = ShellSession(adb)
     video = VideoPipeline(adb, args.display, [args.video_cmd] + args.video_arg if args.video_cmd else None, args.ffmpeg,
                           scrcpy=scrcpy)
     python = tuple(args.bot_python) if args.bot_python else None
     bot = Bot(args.bot_home, tuple(args.systemctl), tuple(args.systemctl), python) if args.systemctl else Bot(args.bot_home, python=python)
-    phone = Phone(adb, args.display, video, bot, audio=AudioRelay(adb, sound), finger=Finger(adb, sound))
+    control = ScrcpyControl(adb, sound if args.touch_source == "auto" else None, args.display)
+    h264 = H264Relay(adb, sound, args.display, [args.h264_cmd] + args.h264_arg if args.h264_cmd else None)
+    phone = Phone(adb, args.display, video, bot, audio=AudioRelay(adb, sound), finger=Finger(adb, sound),
+                  control=control, h264=h264)
     server = make_server(phone, token, args.host, args.port, quiet=not args.verbose)
     print("AIPlaysAll agent %s listening on port %d" % (VERSION, server.server_address[1]), flush=True)
     print(("The live picture comes from scrcpy's server %s (screenrecord when it fails)" % scrcpy[1]) if scrcpy else
           "The live picture comes from screenrecord", flush=True)
     print(("The sound comes from scrcpy's server %s" % sound[1]) if sound else
           "No sound: scrcpy's server is not there (install-agent.sh downloads it)", flush=True)
+    print("The taps, swipes and keys go through scrcpy's server (`input` while it starts)" if control.available() else
+          "The taps, swipes and keys go through `input`", flush=True)
     print("The token is in %s" % args.token_file, flush=True)
     try:
         server.serve_forever()

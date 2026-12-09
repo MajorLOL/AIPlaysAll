@@ -14,8 +14,9 @@
  *  - load_gift_state(), save_gift_state(): the memory of the day (who was sent a gift, whose gift was opened, whether opening or sending is over for today),
  *    one file for each Pokémon GO app on the phone;
  *  - visit_friend(): tap the friend, open the gift that waits (and skip the overview of what it holds), scroll the profile in small slow steps until
- *    the SEND GIFT or TRADE label is in view, look at the colour of the gift icon above it (pink: a gift can be sent, grey: not today), choose the first
- *    gift of the list and press SEND, with a look at every step whether the screen did what it should;
+ *    the SEND GIFT or TRADE label is in view (never starting the scroll on the row FRIENDSHIP LEVEL: profile_swipe_y(); a friendship level that
+ *    opened anyway is closed: is_friendship_screen()), look at the colour of the gift icon above it (pink: a gift can be sent, grey: not today),
+ *    choose the first gift of the list and press SEND, with a look at every step whether the screen did what it should;
  *  - gifts_round(): from the map through the avatar and the FRIENDS tab to the friend list, scroll it page by page, visit every friend that is
  *    wanted once and go back to the map.
  *
@@ -70,6 +71,10 @@ inline constexpr Point GIFT_SPOTS[3] = {{340, 900}, {370, 640}, {340, 1150}};   
 inline constexpr int GIFT_PRESS_MS = 200;               //  the touch on a gift lasts this long
 inline constexpr int PROFILE_LOOKS = 10;                //  the profile is scrolled this many times to find the label
 inline constexpr int ROUND_LOOKS = 60;                  //  the friend list is looked at this many times at the most
+inline constexpr int FRIENDSHIP_ROW_ABOVE = 150;        //  the row FRIENDSHIP LEVEL of the profile reaches this far above its label ...
+inline constexpr int FRIENDSHIP_ROW_BELOW = 250;        //  ... and this far below it (the hearts)
+inline constexpr int FRIENDSHIP_ROW_GAP = 200;          //  a scroll of the profile starts this far from that row
+inline constexpr int FRIENDSHIP_SWIPE_MIN_Y = 700;      //  (not higher: the name and the buttons at the top of the profile)
 
 
 //  ---- the friends
@@ -153,6 +158,12 @@ void save_gift_state(Host& host, const State& state);
 
 //  BACK up to three times until the friend list is on the screen again.
 bool back_to_list(Host& host);
+//  The screen of the friendship level ('Best Friend', the hearts, BONUS: TRADE ...) that opens when the row FRIENDSHIP LEVEL of the profile is
+//  touched (build 0.3.0.57: a scroll that started on it counted as a tap).  It says TRADE too: only the word BONUS tells it from the profile.
+bool is_friendship_screen(const Nav::Lines& lines);
+//  Where a scroll of the profile starts: y, unless the row FRIENDSHIP LEVEL is there (a drag that starts on it can open it); then above the row,
+//  or below it when the row is too high for that.
+int profile_swipe_y(const Nav::Lines& lines, int y);
 //  profile_name_ok(): the profile that opened is that of the friend that was tapped (or nothing was read at its top left).
 bool profile_name_ok(Host& host, const cv::Mat& img, const QString& name);
 //  Tap a friend, open the gift that waits (when wanted), send a gift (when wanted), write the memory and go back to the list.

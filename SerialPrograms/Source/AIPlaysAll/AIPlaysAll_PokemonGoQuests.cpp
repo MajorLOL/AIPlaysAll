@@ -459,6 +459,12 @@ QString incubate_eggs(Map::Host& host, EggState& state){
     host.log("eggs: looking for an egg without an incubator");
     host.tap(884, 1985);                                    //  MENU_BTN
     cv::Mat shot = Flow::settled(host, 2.0);
+    if (host.on_map(shot)){
+        //  (9 Dec 2026, g_eggs_menu.png: 2 s after the tap the map was still there, the menu had not opened)
+        host.log("eggs: the main menu did not open - tapping the menu button once more");
+        host.tap(884, 1985);
+        shot = Flow::settled(host, 2.0);
+    }
     const int h = shot.rows;
     const int w = shot.cols;
     QString result = "failed";

@@ -14,6 +14,10 @@
  *  - second_look(): a new screenshot of the place where a Pokémon was seen: is it still there (the pulse around the trainer and the
  *    weather are gone by then; a camera that was still turning has come to rest)?
  *
+ *  What the looks found (every box of every look, with the look it came from) is kept in raw, for the sight diary
+ *  (AIPlaysAll_PokemonGoSight.h); the bars (th) start as the constants below and can be set from a file of the folder of the bot.
+ *  vote_look() is a look at one place of a new screenshot for the vote over pictures (a weak hit that is seen in every picture).
+ *
  *  The detector itself is a Detector: the network of Models (ModelsDetector, in the app) or the answers of a story (the check).  What
  *  Python does with a thread pool for speed is done one look after the other here, in the same order.  run_map_checks() (in
  *  AIPlaysAll_PokemonGoMap.h) holds this to the stories of tests/fixtures/map_golden.json.qz.
@@ -55,6 +59,21 @@ public:
     virtual std::vector<Detection> map(const cv::Mat& img, const cv::Rect& box, double threshold, int top) = 0;
 };
 
+//  The bars of the looks (TH_POKEMON, TH_WEAK, TH_TILE to begin with).  vote: a weak hit this sure goes to the vote over pictures.
+struct Thresholds{
+    double pokemon = 0.0;
+    double weak = 0.0;
+    double tile = 0.0;
+    double vote = 0.0;
+};
+Thresholds default_thresholds();
+
+//  One box that one look found, and that look: 'w' the whole screen, 'z' the enlarged middle, 't' a part of the thorough scan.
+struct RawHit{
+    Detection found;                    //  (the middle in pixels of the whole screen)
+    char source = 'w';
+};
+
 //  Where a Pokémon is now, after the second look: how sure, the middle and the size.
 struct Seen{
     double score = 0;
@@ -67,7 +86,7 @@ struct Seen{
 
 class Eyes{
 public:
-    explicit Eyes(Detector& detector) : m_detector(detector){}
+    explicit Eyes(Detector& detector);
 
     //  Everything the map shows, the surest first (a Pokémon of the enlarged look, or of the thorough scan, only when it was not seen
     //  in the whole screen).  tiles: the thorough scan as well.
@@ -77,8 +96,15 @@ public:
     //  near the place, 0 when nothing).
     std::optional<Seen> second_look(const cv::Mat& img, int x, int y);
 
+    //  A look at the place (x, y) of a new screenshot for the vote: the surest Pokémon within 150 pixels that is at least `threshold`
+    //  sure, in the whole screen or (when the place is in it) the enlarged middle; nothing when there is none.
+    std::optional<Seen> vote_look(const cv::Mat& img, int x, int y, double threshold);
+
     //  Something that could be a Pokémon (a weak hit in the whole screen or in the enlarged look) at the last map_objects().
     bool hint = false;
+    Thresholds th;
+    //  Every box of every look of the last map_objects() (a Pokémon from 0.2 on, anything else as the whole screen gave it).
+    std::vector<RawHit> raw;
     double second_best = 0.0;
 
 private:
@@ -90,13 +116,14 @@ private:
         Detection found;
         Box box;
     };
-    std::vector<Hit> look(const cv::Mat& img, const Box& box);
+    std::vector<Hit> look(const cv::Mat& img, const Box& box, char source);
 
     Detector& m_detector;
     std::map<std::pair<int, int>, Box> m_src;       //  (x, y) of a Pokémon -> the part of the screen it was seen in
     cv::Mat m_seen_img;                             //  the picture of the last quick look (kept, so that no other picture is at its place)
     std::vector<Detection> m_seen_whole;
     std::vector<Hit> m_seen_zoom;
+    std::vector<RawHit> m_seen_raw;
 };
 
 

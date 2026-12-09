@@ -756,7 +756,7 @@ public:
         //  of a second or more. Without a picture in ten seconds: screenshots.
         std::unique_ptr<MobileVideo> video;
         if (LIVE && info.width > 0 && info.height > 0){
-            video = std::make_unique<MobileVideo>(pi.host, pi.port, mobile_token(), 10, 720);
+            video = std::make_unique<MobileVideo>(pi.host, pi.port, mobile_token(), 10, 720, true, true);
             video->start();
             QImage first;
             if (video->wait_newer(first, 0, 10000)){
