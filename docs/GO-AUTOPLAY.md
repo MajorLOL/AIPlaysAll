@@ -62,7 +62,7 @@ All options, as the program shows them, with their defaults:
 | GO Battle League: fight the battles first (the app below, then the rest). Against real trainers: the likeliest to be reported and banned, and never on a stream | off |
 | **League:** The league as the game names it (Great League, Ultra League, Master League, ...). | Great League |
 | **Battles:** How many battles in one run. | 5 |
-| **Pokémon GO app:** Which of the Pokémon GO apps on the phone fights (each one is another account). Empty: the Play Store app. Otherwise the name of the app as the bot's web interface lists it, like com.nianticlabs.pokemongo.ares. | (empty) |
+| **Pokémon GO app:** Which of the Pokémon GO apps on the phone fights (each one is another account). Empty: the first app (com.nianticlabs.pokemongo). Otherwise the name of the app as the bot's web interface lists it, like com.nianticlabs.pokemongo.ares. | (empty) |
 | Give up a battle that is lost (when the last Pokémon cannot win any more) | on |
 | Team GO Rocket at a PokéStop: go there first, before catching, and battle it with the recommended party (the Shadow Pokémon is caught afterwards) | off |
 | Spin PokéStops | on |
@@ -78,14 +78,14 @@ All options, as the program shows them, with their defaults:
 | Every Pokémon GO app of the phone (each one another account), one after the other: from the start time below, for at most the minutes below, and again the next day | on |
 | **Daily start (HH:MM):** When the day's run begins. | 08:00 |
 | **Stop after (minutes):** How long a run may take, all games together. | 480 |
-| **Play Store app (minutes):** How long the first app (Play Store, com.nianticlabs.pokemongo) may play in a run, then the next app plays. 0: an equal share of the time above. | 0 |
-| **Second app (minutes):** The same for the second app (Galaxy Store, com.nianticlabs.pokemongo.ares). 0: an equal share of the time above. | 0 |
+| **First app (minutes):** How long the first app (com.nianticlabs.pokemongo) may play in a run, then the next app plays. 0: an equal share of the time above. | 0 |
+| **Second app (minutes):** The same for the second app (com.nianticlabs.pokemongo.ares). 0: an equal share of the time above. | 0 |
 | Begin a run right away (otherwise it waits for the daily start) | on |
 | Also play during Pokémon GO events (Community Day, Spotlight Hour): a run of its own when none is going, past the time limit when one is. The events come from the public calendar of LeekDuck. | on |
 | Keep the teams up to date: once a week the leagues, tags, new Pokémon and teams of each game | off |
 | Close the game when the Pokémon storage and the bag are both full | on |
 | Clean up a full bag (throws away what is above the numbers below) | on |
-| **What a clean-up keeps:** how many of each potion, revive, ball and berry stay in the bag; the rest is thrown away. 0: none, 9999: all of them. Each Pokémon GO app has its own numbers. **First app** (Play Store, com.nianticlabs.pokemongo, and any other app): (When the bot on the Raspberry Pi plays, it keeps what its own web interface says.) | - |
+| **What a clean-up keeps:** how many of each potion, revive, ball and berry stay in the bag; the rest is thrown away. 0: none, 9999: all of them. Each Pokémon GO app has its own numbers. The store an app came from does not say which one it is: press Start and look which account opens first, that is the first app (when the battles are not set for another app). **First app** (com.nianticlabs.pokemongo, and any other app): (When the bot on the Raspberry Pi plays, it keeps what its own web interface says.) | - |
 | **Potion:** | 0 |
 | **Super Potion:** | 0 |
 | **Hyper Potion:** | 0 |
@@ -100,7 +100,7 @@ All options, as the program shows them, with their defaults:
 | **Pinap Berry:** | 30 |
 | **Golden Razz Berry:** | 30 |
 | **Silver Pinap Berry:** | 30 |
-| **Second app** (Galaxy Store, com.nianticlabs.pokemongo.ares): what a clean-up keeps there. | - |
+| **Second app** (com.nianticlabs.pokemongo.ares): what a clean-up keeps there. | - |
 | **Potion:** | 0 |
 | **Super Potion:** | 0 |
 | **Hyper Potion:** | 0 |
