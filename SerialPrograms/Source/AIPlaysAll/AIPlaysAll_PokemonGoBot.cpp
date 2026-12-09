@@ -55,6 +55,10 @@ Switches playable(const Switches& asked, bool heat){
     if (!heat){
         out["heat_pause"] = false;
     }
+    //  The vote over pictures for weak hits on the map (only in C++, AIPlaysAll_PokemonGoMap.h): on unless the program says otherwise.
+    if (out.find("sight_vote") == out.end()){
+        out["sight_vote"] = true;
+    }
     return out;
 }
 
@@ -80,6 +84,14 @@ PhoneBot::PhoneBot(Phone::AgentHost& phone, const Switches& switches, const Text
     //  The Start button of the program: a new run right away ("button"); otherwise (the bot was started again) a run that is still going carries on.
     const auto force = m_texts.find("daily_force");
     m_daily.force = force == m_texts.end() ? QString("button") : force->second;
+    //  The sight diary, and the bars of the map looks when sight-thresholds.json says other ones.
+    m_sight = std::make_unique<Sight::Diary>(m_folder, [this](const QString& line){ m_phone.log(line); });
+    if (!m_folder.isEmpty()){
+        QString said;
+        if (Sight::load_thresholds(m_folder + "/sight-thresholds.json", m_eyes.th, said)){
+            log(said);
+        }
+    }
     //  What the throws learned before (load_cal()).
     if (!m_folder.isEmpty()){
         QFile file(m_folder + "/gamebot_throw.json");

@@ -244,6 +244,14 @@ private:
 //  newest picture and connects again when the stream drops. The agent has one
 //  pipeline for all who look; a screen that does not change gives the last
 //  picture again about once a second.
+//
+//  "h264" (the phone's agent 0.6.0 and newer, experimental): the picture comes
+//  as H.264 (/v1/video.h264) and is unpacked here (AIPlaysAll_PhoneH264), up to
+//  60 pictures a second and without the JPEG step on the Pi. All the
+//  MobileVideos of one agent share one such connection. "fps" is then not
+//  asked: the phone sends a picture whenever its screen changes (and about ten
+//  a second when it stands still). An agent without it, or a program without
+//  FFmpeg, gives the JPEG pictures as before.
 class MobileVideo{
 public:
     //  "fps" and "width" are asked of the agent when it starts the pipeline: a
@@ -251,7 +259,10 @@ public:
     //  "pictures" false: only the JPEG is kept (latest_jpeg()), the pictures are
     //  not unpacked; latest() and wait_newer() then give none. For passing the
     //  JPEG on (the phone in OBS): unpacking each one took the processor for nothing.
-    MobileVideo(const QString& host, int port, const QString& token, int fps = 10, int width = 540, bool pictures = true);
+    MobileVideo(
+        const QString& host, int port, const QString& token, int fps = 10, int width = 540, bool pictures = true,
+        bool h264 = false
+    );
     ~MobileVideo();
     MobileVideo(const MobileVideo&) = delete;
     MobileVideo& operator=(const MobileVideo&) = delete;
@@ -271,11 +282,20 @@ public:
     bool latest_jpeg(QByteArray& jpeg, quint64* serial = nullptr) const;
     //  What went wrong the last time, in plain words; empty when the stream is fine.
     QString error() const;
+    //  Where the pictures come from now: "H.264" or "JPEG" (empty before the first).
+    QString source() const;
 
 private:
+    friend struct MobileH264Shared;
     void run();
     //  One connection, until it ends; the reason it ended.
     QString read_stream();
+    //  The pictures from the H.264 connection that all MobileVideos of the agent
+    //  share, until stop(): true. False when there is none ("why").
+    bool run_h264(QString& why);
+    //  A picture of that connection (of the widest of them all).
+    void h264_picture(const QImage& picture, double when);
+    void h264_error(const QString& error);
 
     QString m_host;
     int m_port;
@@ -283,6 +303,10 @@ private:
     int m_fps;
     int m_width;
     bool m_pictures;
+    bool m_h264;
+    QString m_source;
+    bool m_h264_off = false;        //  the shared H.264 connection cannot be (m_h264_why): JPEG
+    QString m_h264_why;
 
     mutable std::mutex m_lock;
     mutable std::condition_variable m_changed;

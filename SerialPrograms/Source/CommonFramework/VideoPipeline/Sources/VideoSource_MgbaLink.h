@@ -33,6 +33,10 @@
 
 namespace PokemonAutomation{
 
+namespace AIPlaysAll{
+    class MgbaBuiltIn;
+}
+
 
 //  Where the GBA picture goes: GAME_BOX {0.09375, 0.00462963, 0.8125,
 //  0.962963} of a 1920x1080 frame, i.e. x = 180..1740, y = 5..1045 (6.5x).
@@ -94,6 +98,39 @@ private:
 
 
 
+//  AIPlaysAll: mGBA built into the program (AIPlaysAll_MgbaBuiltIn), by the
+//  game file it plays (saved in the profile). No separate mGBA, no script.
+class VideoSourceDescriptor_MgbaBuiltIn : public VideoSourceDescriptor{
+public:
+    VideoSourceDescriptor_MgbaBuiltIn()
+        : VideoSourceDescriptor(VideoSourceType::MgbaBuiltIn)
+    {}
+
+    std::string rom_path() const;
+    void set_rom_path(std::string path);
+
+    virtual bool operator==(const VideoSourceDescriptor& x) const override;
+    virtual std::string display_name() const override;
+
+    //  Asks for the game file (.gba).
+    virtual void run_post_select() override;
+    virtual JsonValue to_json() const override;
+    virtual void load_json(const JsonValue& json) override;
+
+    virtual std::unique_ptr<VideoSource> make_VideoSource(
+        Logger& logger,
+        Resolution resolution,
+        VideoFormat format,
+        FramesPerSecond fps
+    ) const override;
+
+private:
+    mutable SpinLock m_lock;
+    std::string m_rom_path;
+};
+
+
+
 //  Polls FRAME on its own connection and keeps the latest composed frame;
 //  drops it when the connection is lost, so a dead bridge shows no video.
 //
@@ -102,9 +139,18 @@ private:
 //  under the source's address; the mGBA controller for the same address
 //  sends KEYS and GRANT on it (Connection serializes commands from several
 //  threads).
+//
+//  AIPlaysAll: with "builtin", the source plays mGBA built into the program:
+//  it connects to that emulator's port, publishes the connection under
+//  "address" (the mGBA controller's default, so the controller finds it),
+//  and takes the pictures straight from the emulator (no PNG file).
 class VideoSource_MgbaLink : public VideoSource{
 public:
-    VideoSource_MgbaLink(Logger& logger, std::string address);
+    VideoSource_MgbaLink(
+        Logger& logger,
+        std::string address,
+        std::shared_ptr<AIPlaysAll::MgbaBuiltIn> builtin = nullptr
+    );
     ~VideoSource_MgbaLink();
 
     virtual Resolution current_resolution() const override{
@@ -131,12 +177,14 @@ private:
     void poll_loop();
     void run_connection(Logger& logger, const std::string& host, uint16_t port);
     void poll_connected(Logger& logger, MgbaLink::Connection& connection);
+    void poll_builtin(MgbaLink::Connection& connection);
     void publish_frame(ImageRGB32 frame, WallClock timestamp);
     bool wait_or_stop(std::chrono::milliseconds duration);
 
 private:
     Logger& m_logger;
     const std::string m_address;
+    const std::shared_ptr<AIPlaysAll::MgbaBuiltIn> m_builtin;
     VideoFormatSet m_formats;
 
     Mutex m_lock;

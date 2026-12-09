@@ -23,7 +23,10 @@ Dependencies, as in Pokémon Automation:
 | [sdbus-c++](https://github.com/Kistler-Group/sdbus-cpp) | LGPLv2.1 |
 | [SDL](https://github.com/libsdl-org/SDL) | zlib |
 | [miniz](https://github.com/richgel999/miniz) | MIT |
+| [mGBA](https://mgba.io/) 0.10 (libmgba, only its Game Boy Advance core, for the built-in mGBA; AIPlaysAll's own addition) | MPL 2.0; inside it blip_buf (LGPL 2.1 or later) and inih (New BSD) |
 | [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) (the OCR models of the Packages) | Apache 2.0 |
+
+mGBA is not kept in this repository: the build downloads the release tag named in [SerialPrograms/cmake/Mgba.cmake](../SerialPrograms/cmake/Mgba.cmake) from [github.com/mgba-emu/mgba](https://github.com/mgba-emu/mgba) and links it, unmodified, into the program. That is also where its source is for whoever gets a build (MPL 2.0, section 3.2). The program loads only a game file you choose; no game, BIOS or picture of a game comes with it.
 
 The full text of each license goes with the builds, in the folder `Licenses` ([SerialPrograms/Source/AIPlaysAll/Licenses](../SerialPrograms/Source/AIPlaysAll/Licenses)).
 

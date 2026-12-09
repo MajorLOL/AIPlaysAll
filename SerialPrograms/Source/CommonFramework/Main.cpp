@@ -70,6 +70,7 @@
 #include "CommonFramework/Globals.h"
 #include "AIPlaysAll/AIPlaysAll_UpdateDialog.h"
 #include "AIPlaysAll/AIPlaysAll_MoreCheckups.h"
+#include "AIPlaysAll/AIPlaysAll_MgbaBuiltIn.h"
 #include "GlobalSettingsPanel.h"
 #include "GlobalServices.h"
 #include "PersistentSettings.h"
@@ -817,6 +818,9 @@ int run_program(int argc, char *argv[]){
     AIPlaysAll::start_memory_watch();
 
     int ret = application.exec();
+
+    //  The built-in mGBA stops (the game's own save is written).
+    AIPlaysAll::stop_builtin_mgba();
 
     //  The overview sees that it does not run any more.
     AIPlaysAll::clear_instance_report();

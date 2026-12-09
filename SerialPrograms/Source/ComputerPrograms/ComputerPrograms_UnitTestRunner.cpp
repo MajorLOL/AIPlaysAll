@@ -14,6 +14,7 @@
 #include "Common/Cpp/Sockets/ServerSocket_Tests.h"
 #include "Common/Cpp/Sockets/Sockets_Tests.h"
 #include "CommonFramework/VideoPipeline/Sources/VideoSource_MgbaLink_Tests.h"
+#include "AIPlaysAll/AIPlaysAll_MgbaBuiltIn.h"
 #include "Controllers/MgbaLink/MgbaLink_Keys_Tests.h"
 #include "Controllers/MgbaLink/MgbaLink_KeySender_Tests.h"
 #include "Controllers/MgbaLink/MgbaLink_Tests.h"
@@ -113,6 +114,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::ClaudePlays::add_tests_Sees(ret);
     AIPlaysAll::add_tests_Macro(ret);
     AIPlaysAll::FrlgMemory::add_tests_FrlgMemory(ret);
+    AIPlaysAll::add_tests_MgbaBuiltIn(ret);
     AIPlaysAll::LegendsArceus::add_tests_LASeedFinder(ret);
     AIPlaysAll::SwitchBoxes::add_tests_SwitchBoxes(ret);
     AIPlaysAll::add_tests_SplatoonPost(ret);

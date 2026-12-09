@@ -10,6 +10,25 @@ AI Plays without a console, a capture card or a board.
 it ran the FRLG AutoStory on mGBA. In AIPlaysAll it is only compiled and checked by the unit tests
 (a made-up bridge, no mGBA). It has not been run against mGBA here yet.
 
+## The easy way: mGBA built into AIPlaysAll
+
+Since December 2026 AIPlaysAll has mGBA's Game Boy Advance core inside it (libmgba 0.10, see
+[docs/LICENSES.md](../docs/LICENSES.md)). Nothing else to install, no script to load:
+
+1. Under **Video Input**, pick **Built-in mGBA (experimental)** and choose your game (a `.gba` file
+   of your own; AIPlaysAll does not include or download one). Pick it again to choose another game.
+2. As the controller, **TCP: mGBA Link** with its default address (`127.0.0.1:47801`): the
+   built-in mGBA answers there for this program.
+3. For FireRed and LeafGreen: Settings of Pokémon FRLG, **Device: GBA Emulator (mGBA, experimental)**.
+
+The game runs inside the program at its own speed and keeps running when you press "Reset Video".
+The game's own save (what it writes when you save in the game) goes next to the game as `.sav`, the
+same file mGBA uses, so you can go on in either. The built-in mGBA speaks the same protocol as
+`bridge.lua` (below) on `127.0.0.1:47811` (or the next free port), so another program could use it
+too. Experimental: tested with a tiny game written for the tests, not yet with FireRed itself.
+
+The rest of this page is about the separate mGBA with `bridge.lua`, which stays as a choice.
+
 ## What you need
 
 - mGBA 0.10.5 or later, the official build (it has the scripting).

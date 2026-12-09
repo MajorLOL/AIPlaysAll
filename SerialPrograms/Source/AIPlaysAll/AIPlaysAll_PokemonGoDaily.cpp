@@ -16,6 +16,8 @@
 #include <stdexcept>
 #include <utility>
 #include <vector>
+#include <QJsonDocument>
+#include <QJsonParseError>
 #include <QRegularExpression>
 #include "AIPlaysAll_PokemonGoDaily.h"
 #include "AIPlaysAll_PokemonGoFlow.h"
@@ -211,6 +213,26 @@ double daily_limit(Host& host){
     return (1440.0 < low) ? 1440.0 : low;
 }
 
+double app_minutes(Host& host, const QString& package){
+    QJsonValue saved = host.setting_value("daily_app_min");
+    if (saved.isString()){                              //  (json.loads of a text: Auto play gives it as text)
+        QJsonParseError error;
+        const QJsonDocument doc = QJsonDocument::fromJson(saved.toString().toUtf8(), &error);
+        if (error.error != QJsonParseError::NoError){
+            return 0.0;
+        }
+        saved = doc.isObject() ? QJsonValue(doc.object()) : QJsonValue(QJsonValue::Null);
+    }
+    if (!saved.isObject() || !saved.toObject().contains(package)){
+        return 0.0;
+    }
+    const std::optional<double> v = py_float(saved.toObject().value(package));
+    if (!v.has_value() || !(*v > 0)){
+        return 0.0;
+    }
+    return (1440.0 < *v) ? 1440.0 : *v;
+}
+
 QStringList daily_order(Host& host){
     QStringList pkgs = host.game_packages();
     if (host.battle_wanted() && pkgs.contains(host.battle_app())){
@@ -280,11 +302,41 @@ void finish_catch(Host& host, const Beat& beat){
 
 namespace{
 
+//  Seconds this app may play in this run (app_budget() of gamebot.py): its own minutes, or else an equal share of what is left of the run time with the apps
+//  that are still to come (an app with minutes of its own keeps those apart).
+double app_budget(Host& host, const QString& package, const QJsonObject& daily, const Played& played){
+    const double own = app_minutes(host, package);
+    if (own > 0){
+        return own * 60;
+    }
+    double others = 0.0;
+    for (const std::pair<QString, double>& one : played.items){
+        if (one.first != package){
+            others += one.second;
+        }
+    }
+    double rest = daily_limit(host) * 60 - others;
+    int shares = 1;
+    for (const QString& p : daily_order(host)){
+        if (p == package || has(daily.value("done").toArray(), p)){
+            continue;
+        }
+        const double m = app_minutes(host, p);
+        if (m > 0){
+            const double keep = m * 60 - played.get(p);
+            rest -= (0.0 > keep) ? 0.0 : keep;
+        }else{
+            shares++;
+        }
+    }
+    return ((0.0 > rest) ? 0.0 : rest) / shares;
+}
+
 //  What run_one_game() does while the watchdog is on: the game is started again, the battles, the teams, the steps.  Says whether the run carries on
 //  (false: it was switched off).
 //  `turn_end`: in a run of an event, when the turn of this app is over (the apps share the time of the event).
 bool play_game(Host& host, State& state, const QString& package, QJsonObject& daily, Played& played, double& last, const std::function<void()>& save,
-    std::optional<double> turn_end
+    std::optional<double> turn_end, std::optional<double> budget
 ){
     host.restart_game();
     const bool event_run = turn_end.has_value();
@@ -297,8 +349,14 @@ bool play_game(Host& host, State& state, const QString& package, QJsonObject& da
     const Ask stop = [&]{                               //  stop at once (also in the middle of a fight)
         return state.done || !host.wanted("daily_cycle");
     };
-    const Ask time_up = [&]{                            //  finish what is going on, start nothing new
+    const Ask run_up = [&]{                             //  the time of the whole run is up
         return played.sum() + (host.monotonic() - last) > daily_limit(host) * 60 && !event_holds(host, daily);
+    };
+    const Ask app_up = [&]{                             //  the time of this app is up (the next app plays)
+        return budget.has_value() && played.get(package) + (host.monotonic() - last) > *budget && !event_holds(host, daily);
+    };
+    const Ask time_up = [&]{                            //  finish what is going on, start nothing new
+        return run_up() || app_up();
     };
     const auto battles = [&]{
         try{
@@ -385,11 +443,16 @@ bool play_game(Host& host, State& state, const QString& package, QJsonObject& da
             reported = played.get(package);
             host.log(QString("daily run: %1 of %2 min played").arg(fmt0(played.sum() / 60), fmt0(daily_limit(host))));
         }
-        if (time_up()){
+        const bool whole = run_up();
+        if (whole || app_up()){
             finish_catch(host, beat);
-            host.log(QString("daily run: the run time of %1 min is up - closing the game, the run ends").arg(fmt0(daily_limit(host))));
+            if (whole){
+                host.log(QString("daily run: the run time of %1 min is up - closing the game, the run ends").arg(fmt0(daily_limit(host))));
+                daily["time_up"] = true;
+            }else{
+                host.log(QString("daily run: the %1 min of %2 are up - closing the game, on to the next app").arg(fmt0(*budget / 60), package));
+            }
             host.close_game_completely();
-            daily["time_up"] = true;
             break;
         }
         if (event_run && now >= *turn_end){
@@ -462,8 +525,21 @@ bool run_one_game(Host& host, State& state, const QString& package, QJsonObject&
         daily["time_up"] = true;
         return true;
     }
+    std::optional<double> budget;                       //  seconds this app may play (not in a run of an event: that shares its own time)
+    if (!truthy(daily.value("event_run"))){
+        budget = app_budget(host, package, daily, played);
+        if (played.get(package) > *budget && !event_holds(host, daily)){        //  (the bot was restarted after the time of this app was up)
+            host.log(QString("daily run: %1 has played its %2 min of this run - on to the next app").arg(package, fmt0(*budget / 60)));
+            host.close_game_completely();
+            return true;
+        }
+    }
     host.log(QString("daily run: starting %1 (the run stops after %2 min").arg(package, fmt0(daily_limit(host)))
         + (played.sum() != 0.0 ? QString(", %1 min played)").arg(fmt0(played.sum() / 60)) : QString(")")));
+    if (budget.has_value() && *budget < daily_limit(host) * 60 - played.sum()){
+        host.log(QString("daily run: %1 plays at most %2 min in this run").arg(package, fmt0(*budget / 60))
+            + (played.get(package) != 0.0 ? QString(" (%1 min played)").arg(fmt0(played.get(package) / 60)) : QString()));
+    }
     const QStringList pkgs_now = host.game_packages();
     if (host.battle_wanted() && package == pkgs_now.value(0) && !pkgs_now.contains(host.battle_app())){      //  (said once per run)
         host.log(QString("battle: the chosen app %1 is not installed - no battles in this run").arg(host.battle_app()));
@@ -484,7 +560,7 @@ bool run_one_game(Host& host, State& state, const QString& package, QJsonObject&
     //  (what Python does in try: ... finally: watchdog.set())
     bool carries_on = false;
     try{
-        carries_on = play_game(host, state, package, daily, played, last, save, turn_end);
+        carries_on = play_game(host, state, package, daily, played, last, save, turn_end, budget);
     }catch (...){
         host.watchdog(package, false);
         throw;
