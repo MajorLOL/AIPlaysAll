@@ -35,6 +35,7 @@
 
 #include <functional>
 #include <vector>
+#include <QByteArray>
 #include <QString>
 #include <QStringList>
 
@@ -84,9 +85,32 @@ std::vector<Disk> removable_disks(QString* error = nullptr);
 //  Raspberry Pi Imager on this computer: the one the person picked, its folders, the list of installed programs of Windows, PATH (empty: none).
 QString imager_path();
 
-//  The PowerShell script (Windows) that runs Raspberry Pi Imager's command line in its own hidden console and writes what that
-//  console shows to `log` every second (Imager always writes to a console, never to a file it is redirected to).
-QString imager_script(const QString& imager, const QString& url, const QString& device, const QString& log);
+//  Windows, in C++ (AIPlaysAll_PiCardWindows.cpp; PowerShell before).
+//  AIPlaysAll.exe <IMAGER_HELPER_OPTION> <rpi-imager.exe> <image> <\\.\PhysicalDriveN> <log>: the helper that the card's page
+//  starts with the rights of an administrator (Windows asks).  It runs Imager's command line in a console without a window,
+//  writes what that console shows to `log` every second, and ends with Imager's exit code; after a good write the boot
+//  partition gets a drive letter.  <FAKE_IMAGER_OPTION>: writes to its console as Imager does and ends with 3 (run_checks).
+extern const char* const IMAGER_HELPER_OPTION;
+extern const char* const FAKE_IMAGER_OPTION;
+bool is_card_helper(int argc, char* argv[]);
+int run_card_helper();
+//  One argument of a Windows command line, quoted as CommandLineToArgvW reads it back.
+QString windows_argument(const QString& text);
+//  What a pseudo console sent, without its VT sequences: a move of the cursor starts a new line.
+QString console_text(const QByteArray& bytes);
+#ifdef _WIN32
+//  The USB, SD and MMC disks with a card in them, never the disk of Windows (no rights of an administrator needed).
+std::vector<Disk> windows_removable_disks(QString* error);
+//  Starts `program` with the rights of an administrator (Windows asks, over `window`), without a window.  `process` is then
+//  waited for with elevated_finished (true and its exit code when it has ended).
+bool start_elevated(const QString& program, const QStringList& arguments, quintptr window, void*& process, QString& error);
+bool elevated_finished(void*& process, int& code);
+void elevated_forget(void*& process);
+//  Ejects the drive at `root` (E:\), as Explorer's "Eject" does.
+void eject_drive(const QString& root);
+//  Runs `program` in a console without a window and writes what it shows to `log`: its exit code (-1 and `error`: not started).
+int run_in_console(const QString& program, const QStringList& arguments, const QString& log, QString& error);
+#endif
 
 //  The Claude API key of Claude's panel (empty: none is set, or it cannot be read here).
 QString claude_key();

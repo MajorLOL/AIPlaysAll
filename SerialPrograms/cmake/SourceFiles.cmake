@@ -1649,6 +1649,7 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PiTls.h
     Source/AIPlaysAll/AIPlaysAll_PiCard.cpp
     Source/AIPlaysAll/AIPlaysAll_PiCard.h
+    Source/AIPlaysAll/AIPlaysAll_PiCardWindows.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGo.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGo.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoBag.cpp
