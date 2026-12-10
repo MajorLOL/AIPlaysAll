@@ -13,6 +13,7 @@
 #include "Spec.h"
 #include "SpecEmerald.h"
 #include "Generate.h"
+#include "Render.h"
 
 namespace PokemonAutomation{
 namespace FRLGStoryGen{
@@ -370,7 +371,7 @@ std::string story_json_text(const std::vector<VariantStory>& results){
     return out;
 }
 
-std::string story_markdown(const std::vector<VariantStory>& results, const std::string& which){
+std::string story_markdown(const std::vector<VariantStory>& results, const std::string& which, const LegImages& images){
     const VariantStory* b = nullptr;
     for (const VariantStory& vs : results){
         if (vs.variant == which){
@@ -428,6 +429,12 @@ std::string story_markdown(const std::vector<VariantStory>& results, const std::
                     extra += " -> trigger";
                 }
                 L.push_back("- WALK `" + leg.name + "`: " + (runs.empty() ? "(stand still)" : runs) + extra);
+                auto im = images.find({"BULBASAUR", leg.id});
+                if (im != images.end()){
+                    for (const std::string& file : im->second){
+                        L.push_back("  - ![](images/" + file + ")");
+                    }
+                }
             }else{
                 const Json* label = st.get("label");
                 const Json* text = st.get("text");
@@ -455,7 +462,7 @@ void write_file(const std::string& path, const std::string& text){
 }
 }
 
-int generate(const std::string& decomp_root, const std::string& out_dir, const std::string& variants){
+int generate(const std::string& decomp_root, const std::string& out_dir, const std::string& variants, bool images){
     Decomp d(decomp_root);
     GameData gd(d);
     const Json& spec = Spec::story_spec();
@@ -514,7 +521,11 @@ int generate(const std::string& decomp_root, const std::string& out_dir, const s
     std::filesystem::create_directories(out_dir);
     write_file(join_path(out_dir, "story.json"), story_json_text(results));
     write_file(join_path(out_dir, "PokemonFRLG_AutoStoryData.h"), header_text(results, d));
-    std::string md = story_markdown(results);
+    LegImages leg_images;
+    if (images){
+        leg_images = render_images(d, results, out_dir);
+    }
+    std::string md = story_markdown(results, "BULBASAUR", leg_images);
     if (!md.empty()){
         write_file(join_path(out_dir, "STORY.md"), md);
     }

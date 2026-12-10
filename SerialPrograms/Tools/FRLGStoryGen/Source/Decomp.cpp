@@ -472,6 +472,14 @@ const Tileset& Decomp::tileset(const std::string& symbol) const{
     auto ts = std::make_unique<Tileset>();
     ts->symbol = symbol;
     ts->folder = folder->second;
+    std::string tiles_bin = join_path(join_path(m_root, folder->second), "metatiles.bin");
+    if (file_exists(tiles_bin)){
+        std::string mt = read_file(tiles_bin);
+        ts->metatiles.resize(mt.size() / 2);
+        for (size_t i = 0; i < ts->metatiles.size(); i++){
+            ts->metatiles[i] = (uint16_t)((uint8_t)mt[2 * i] | ((uint8_t)mt[2 * i + 1] << 8));
+        }
+    }
     std::string raw = read_file(join_path(join_path(m_root, folder->second), "metatile_attributes.bin"));
     if (emerald()){
         ts->attributes.resize(raw.size() / 2);

@@ -1,0 +1,66 @@
+/*  FRLG Story Generator: map pictures
+ *
+ *  From: https://github.com/PokemonAutomation/
+ *
+ *  The C++ form of render.py (FireRed maps drawn from the decomp's own
+ *  graphics, to check the routes by eye), of generate.py's pictures of the
+ *  legs, and of start_positions.py (the guide of start positions, drawn as
+ *  a plan from the game data, not with the game's graphics).
+ *
+ */
+
+#ifndef PokemonAutomation_FRLGStoryGen_Render_H
+#define PokemonAutomation_FRLGStoryGen_Render_H
+
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+#include "Decomp.h"
+#include "Generate.h"
+#include "Image.h"
+
+namespace PokemonAutomation{
+namespace FRLGStoryGen{
+
+class Renderer{
+public:
+    explicit Renderer(const Decomp& decomp);
+    Image render_map(const MapData& m, int scale = 2);
+
+private:
+    struct Gfx{
+        IndexedPng tiles;
+        std::vector<std::vector<Color>> palettes;
+        int tile_count() const{ return (tiles.width / 8) * (tiles.height / 8); }
+        int index(int tile, int px, int py) const{
+            int w = tiles.width / 8;
+            return tiles.at((tile % w) * 8 + px, (tile / w) * 8 + py) & 0xF;
+        }
+    };
+    std::string gfx_folder(const std::string& symbol);
+    const Gfx& gfx(const std::string& symbol);
+    const Image& metatile_image(const Layout& layout, int metatile);
+
+    const Decomp& d;
+    std::map<std::string, std::unique_ptr<Gfx>> m_gfx;
+    std::map<std::tuple<std::string, std::string, int>, Image> m_metatiles;
+    bool m_have_paths = false;
+    std::map<std::string, std::string> m_gfx_paths;
+};
+
+//  generate.py's render_images(): every leg on its maps, a file per map
+//  (the other starters only for legs BULBASAUR does not have). Returns the
+//  files of each (variant, leg id).
+LegImages render_images(
+    const Decomp& decomp, const std::vector<VariantStory>& results, const std::string& out_dir
+);
+
+//  start_positions.py: frlg_storygen start-positions <story.json> <pokefirered> <guide_dir>
+//  [CHARMANDER] [--images-url URL]
+int start_positions_main(const std::vector<std::string>& args);
+
+
+}
+}
+#endif

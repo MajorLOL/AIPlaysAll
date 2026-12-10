@@ -28,6 +28,7 @@
 #include "DexCollection.h"
 #include "Engine.h"
 #include "Generate.h"
+#include "Render.h"
 #include "Sim.h"
 #include "Spec.h"
 #include "SpecEmerald.h"
@@ -47,9 +48,11 @@ int usage(){
         "      Compares the story (initial state, then each segment) with the\n"
         "      lines check/spec_dump.py wrote. --partial: only the segments the\n"
         "      C++ has so far (while the story is being moved).\n"
-        "  frlg_storygen generate --decomp <pokefirered> --out <dir> [--variants A,B]\n"
+        "  frlg_storygen generate --decomp <pokefirered> --out <dir> [--variants A,B] [--no-images]\n"
         "      Builds the story of each starter and writes PokemonFRLG_AutoStoryData.h,\n"
-        "      story.json and STORY.md (as generate.py; no pictures).\n"
+        "      story.json and STORY.md (as generate.py), and every leg drawn on its\n"
+        "      maps with the game's graphics in <dir>/images/ (to check by eye; not\n"
+        "      for the repository), listed in STORY.md. --no-images: no pictures.\n"
         "  --game emerald (generate, check-story, check-spec): Pokemon Emerald on\n"
         "      pret/pokeemerald (PokemonRSE/AutoStory/generate.py): writes\n"
         "      PokemonRSE_AutoStoryData.h; starters TREECKO,TORCHIC,MUDKIP.\n"
@@ -73,6 +76,9 @@ int usage(){
         "  frlg_storygen move-audit --decomp <pokefirered>\n"
         "  frlg_storygen nugget-bridge-walk <pokefirered> [--laps 20000]\n"
         "  frlg_storygen log-video-check SerialPrograms.log [more logs ...]\n"
+        "  frlg_storygen start-positions <story.json> <pokefirered> <guide_dir> [CHARMANDER] [--images-url URL]\n"
+        "      Writes <guide_dir>/START-POSITIONS.md and its pictures (a plan drawn\n"
+        "      from the game data) for every place the AutoStory can start from.\n"
         "      The simulations and checks (as battle_sim.py, team_sim.py, x_items_sim.py,\n"
         "      league_again_sim.py, move_audit.py, nugget_bridge_walk.py and\n"
         "      log_video_check.py, with the same random numbers).\n"
@@ -420,7 +426,8 @@ int main(int argc, char* argv[]){
             cmd == "league-again-sim" ? league_again_sim_main :
             cmd == "move-audit" ? move_audit_main :
             cmd == "nugget-bridge-walk" ? nugget_bridge_walk_main :
-            cmd == "log-video-check" ? log_video_check_main : nullptr;
+            cmd == "log-video-check" ? log_video_check_main :
+            cmd == "start-positions" ? start_positions_main : nullptr;
         if (sim != nullptr){
             try{
                 return sim(std::vector<std::string>(argv + 2, argv + argc));
@@ -436,6 +443,7 @@ int main(int argc, char* argv[]){
     Game game = Game::FRLG;
     int show = 5;
     bool partial = false;
+    bool images = true;
     for (int i = 2; i < argc; i++){
         std::string a = argv[i];
         if (a == "--decomp" && i + 1 < argc){
@@ -463,6 +471,8 @@ int main(int argc, char* argv[]){
             }else if (g != "frlg"){
                 return usage();
             }
+        }else if (a == "--no-images"){
+            images = false;
         }else if (a == "--partial"){
             partial = true;
         }else if (a == "--show" && i + 1 < argc){
@@ -479,7 +489,7 @@ int main(int argc, char* argv[]){
             return check_routes(decomp, trace, show);
         }
         if (cmd == "generate" && !decomp.empty() && !out.empty()){
-            return game == Game::EMERALD ? generate_emerald(decomp, out, variants) : generate(decomp, out, variants);
+            return game == Game::EMERALD ? generate_emerald(decomp, out, variants) : generate(decomp, out, variants, images);
         }
         if (cmd == "gen-dex" && !decomp.empty() && !out.empty()){
             std::string summary;
