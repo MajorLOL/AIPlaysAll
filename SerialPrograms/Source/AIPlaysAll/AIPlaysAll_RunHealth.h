@@ -19,7 +19,12 @@
  *      run-health.csv, one row a minute. A tester sends it along without
  *      doing anything for it.
  *  -   The programs page shows one quiet line next to the title of the log
- *      ("RAM 812 MB, CPU 23%, 60 fps"), orange while a warning holds.
+ *      ("RAM 812 MB, CPU 23%, 60 fps"), orange while a warning holds, with a
+ *      lamp in front of it (HealthLamp): green while the PC keeps up, amber
+ *      when it gets close, red when it does not (the processor full, the
+ *      card's frames gone down, presses missed). The reaction time of the
+ *      last reaction test of AI Plays (ClaudePlays-Steadiness.json: median
+ *      and p99) goes into the lamp and the line as well.
  *
  */
 
@@ -30,6 +35,7 @@
 #include <set>
 #include <string>
 #include <vector>
+#include <QJsonObject>
 #include <QString>
 #include <QStringList>
 
@@ -71,6 +77,31 @@ enum class HealthWarning{
 //  "memory_grows", ... (the CSV, the tests).
 const char* health_warning_code(HealthWarning warning);
 
+//  The last reaction test of AI Plays (ClaudePlays_Calibrate.h, steadiness):
+//  from the end of a press until the picture changed.
+struct ReactionTime{
+    bool known = false;
+    std::string console;    //  the console code it was measured on
+    std::string date;       //  "2026-12-10"
+    int presses = 0;
+    int missed = 0;
+    int median_ms = 0;
+    int p99_ms = 0;
+    bool passed = false;    //  no press missed, and p99 close to the median
+};
+//  The newest entry of ClaudePlays-Steadiness.json (console code -> {passed,
+//  presses, missed, median_ms, p99_ms, date}); not known when it has none.
+ReactionTime newest_reaction(const QJsonObject& saved);
+
+//  The lamp in front of the line of the programs page.
+enum class HealthLamp{
+    NONE,       //  nothing measured yet
+    GREEN,      //  the PC keeps up
+    AMBER,      //  close: the processor above 85%, the card below 3/4 of its frames, the reaction not steady, a warning
+    RED,        //  it does not: the processor full, the card's frames halved, the PC's memory full, presses missed
+};
+const char* health_lamp_name(HealthLamp lamp);  //  "green", ...
+
 
 //  The rules and the summary, apart from the clock and the system calls, so
 //  that the tests can feed them samples.
@@ -92,6 +123,11 @@ public:
     //  The quiet line of the programs page ("RAM 812 MB, CPU 23%, 60 fps");
     //  empty before the first sample. "warning": something runs away now.
     QString status_text(bool& warning) const;
+    //  The lamp, and in "why" what made it so (English, for the report).
+    HealthLamp lamp(std::string& why) const;
+
+    void set_reaction(const ReactionTime& reaction){ m_reaction = reaction; }
+    const ReactionTime& reaction() const{ return m_reaction; }
 
     size_t samples() const{ return m_count; }
     const HealthSample& last() const{ return m_last; }
@@ -151,6 +187,7 @@ private:
     std::vector<std::string> m_runs;    //  "17:46 FRLG AutoStory"
     std::vector<Row> m_rows;
     Row m_row;
+    ReactionTime m_reaction;
 };
 
 
@@ -173,6 +210,12 @@ QStringList run_health_report_lines();
 QString run_health_csv();
 //  The quiet line of the programs page; empty: nothing to show.
 QString run_health_status(bool& warning);
+//  The same, with the lamp in front of it and the reaction time (not known:
+//  reaction.known is false). One lock for all of it: the page calls it when
+//  it paints, which is cheap (no system calls, no file).
+QString run_health_status(bool& warning, HealthLamp& lamp, ReactionTime& reaction);
+//  A reaction test of AI Plays was just done (ClaudePlays_Measure.cpp).
+void run_health_reaction(const ReactionTime& reaction);
 
 int run_health_tests(QStringList& report);
 

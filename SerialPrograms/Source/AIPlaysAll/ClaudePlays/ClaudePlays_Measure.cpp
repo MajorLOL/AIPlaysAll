@@ -11,6 +11,7 @@
 #include "Common/Cpp/Json/JsonValue.h"
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/ImageTypes/ImageViewRGB32.h"
+#include "AIPlaysAll/AIPlaysAll_RunHealth.h"
 #include "ClaudePlays_Measure.h"
 
 namespace PokemonAutomation{
@@ -184,6 +185,19 @@ Steadiness steadiness_test(
     log("Reaction time test: " + result.report, result.passed);
     if (!result.tested || console_code.empty()){
         return result;
+    }
+    //  The lamp of the programs page shows it from now on.
+    {
+        ReactionTime reaction;
+        reaction.known = true;
+        reaction.console = console_code;
+        reaction.date = today();
+        reaction.presses = result.presses;
+        reaction.missed = result.missed;
+        reaction.median_ms = result.median_ms;
+        reaction.p99_ms = result.p99_ms;
+        reaction.passed = result.passed;
+        run_health_reaction(reaction);
     }
     //  Kept for the self-test: the last result on each console.
     try{
