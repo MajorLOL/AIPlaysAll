@@ -71,8 +71,11 @@ int usage(){
         "  frlg_storygen x-items-sim --decomp <pokefirered> [--runs 300] [--want 0.7] [--below 12]\n"
         "  frlg_storygen league-again-sim --decomp <pokefirered> [--runs 150] [--lead 78] [--level 62] [--money 15000]\n"
         "  frlg_storygen move-audit --decomp <pokefirered>\n"
-        "      The battle simulations (as battle_sim.py, team_sim.py, x_items_sim.py,\n"
-        "      league_again_sim.py and move_audit.py, with the same random numbers).\n"
+        "  frlg_storygen nugget-bridge-walk <pokefirered> [--laps 20000]\n"
+        "  frlg_storygen log-video-check SerialPrograms.log [more logs ...]\n"
+        "      The simulations and checks (as battle_sim.py, team_sim.py, x_items_sim.py,\n"
+        "      league_again_sim.py, move_audit.py, nugget_bridge_walk.py and\n"
+        "      log_video_check.py, with the same random numbers).\n"
     );
     return 2;
 }
@@ -415,7 +418,9 @@ int main(int argc, char* argv[]){
             cmd == "team-sim" ? team_sim_main :
             cmd == "x-items-sim" ? x_items_sim_main :
             cmd == "league-again-sim" ? league_again_sim_main :
-            cmd == "move-audit" ? move_audit_main : nullptr;
+            cmd == "move-audit" ? move_audit_main :
+            cmd == "nugget-bridge-walk" ? nugget_bridge_walk_main :
+            cmd == "log-video-check" ? log_video_check_main : nullptr;
         if (sim != nullptr){
             try{
                 return sim(std::vector<std::string>(argv + 2, argv + argc));

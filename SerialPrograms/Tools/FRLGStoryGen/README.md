@@ -23,7 +23,7 @@ and needs no build of it.
 | 6 | `PokemonRSE/AutoStory/` (the Emerald generator: `rse_data.py`, `rse_engine.py`, `story_spec_emerald.py`, `generate.py`) | `Source/Decomp.*`, `Source/Engine.*`, `Source/Story_Steps.cpp` (with `Game::EMERALD`), `Source/Spec_Emerald.cpp`, `Source/Generate.*` | Done: spec, every segment and leg of the three starters, `PokemonRSE_AutoStoryData.h`, `story.json` and `STORY.md` byte for byte the same |
 | 7 | The battle simulations (`battle_sim.py`, `team_sim.py`, `x_items_sim.py`, `league_again_sim.py`, `move_audit.py`) | `Source/Sim*.cpp` | Done: with Python's random numbers (`PyRandom`) the output of each is the same, byte for byte |
 | 8 | Next: `render.py`, `start_positions.py` (the pictures and the start positions guide) | | |
-| 9 | `nugget_bridge_walk.py`, `log_video_check.py` | | |
+| 9 | `nugget_bridge_walk.py`, `log_video_check.py` | `Source/Sim_NuggetBridge.cpp`, `Source/Sim_LogVideo.cpp` | Done: the same output (the log check on a made-up log, `check/make_video_log.py`) |
 | 10 | Remove the Python | | |
 
 The simulations and the tools for checking by eye are not part of making
@@ -92,6 +92,8 @@ build-storygen/frlg_storygen team-sim --decomp pokefirered [--team NAME:LEVEL,..
 build-storygen/frlg_storygen x-items-sim --decomp pokefirered [--runs 300] [--want 0.7] [--below 12]
 build-storygen/frlg_storygen league-again-sim --decomp pokefirered [--runs 150] [--lead 78] [--level 62] [--money 15000]
 build-storygen/frlg_storygen move-audit --decomp pokefirered
+build-storygen/frlg_storygen nugget-bridge-walk pokefirered [--laps 20000]
+build-storygen/frlg_storygen log-video-check SerialPrograms.log [more logs ...]
 ```
 
 take the arguments of their Python scripts and print what they print (the
