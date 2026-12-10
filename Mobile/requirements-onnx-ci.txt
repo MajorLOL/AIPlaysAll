@@ -1,0 +1,7 @@
+# What mobile-python.yml adds to requirements-ci.txt for the check that the
+# ONNX copies of the models agree with the TFLite originals
+# (tools/convert_models_to_onnx.py).
+tflite==2.18.0
+tflite2onnx==0.4.1
+onnx==1.23.2
+onnxruntime==1.32.0

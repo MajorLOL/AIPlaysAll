@@ -1,6 +1,31 @@
 version: 2
+#  Dependabot proposes newer versions as pull requests. Once a month and one
+#  pull request per ecosystem (a group), because every pull request runs the
+#  Windows build (about 20 minutes of CI).
+#
+#  - The actions of the workflows, pinned by their commit.
+#  - The Python packages of the tests of Mobile/ (Mobile/requirements-ci.txt
+#    and requirements-onnx-ci.txt). The Pi agent (Mobile/agent) uses only
+#    Python's own library, so it has nothing to update.
+#
+#  Not here: the C++ libraries (3rdParty, 3rdPartyBinaries with their
+#  SHA256SUMS.txt, Qt, mGBA's tag, Pokemon Automation's Packages), which are
+#  moved by hand, on purpose.
 updates:
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "weekly"
+      interval: "monthly"
+    groups:
+      actions:
+        patterns: ["*"]
+    labels: ["dependencies", "github_actions"]
+
+  - package-ecosystem: "pip"
+    directory: "/Mobile"
+    schedule:
+      interval: "monthly"
+    groups:
+      python:
+        patterns: ["*"]
+    labels: ["dependencies"]

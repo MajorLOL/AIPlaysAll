@@ -14,7 +14,9 @@ name: Mobile Python tests
 # and tools/convert_models_to_onnx.py (the ONNX copies that the C++ port runs
 # agree with the TFLite originals).
 #
-# The versions are pinned, so that a new release of a library cannot turn this
+# The versions are pinned (Mobile/requirements-ci.txt and
+# Mobile/requirements-onnx-ci.txt; Dependabot proposes newer ones once a
+# month), so that a new release of a library cannot turn this
 # red or green by itself. Python 3.12 on purpose, not the newest on the runner:
 # the first run, with Python 3.14.4 and NumPy 2.2.6, failed 17 tests that pass
 # with 3.12 to 3.14.6 on the machine this was written on, and an expression
@@ -62,7 +64,7 @@ jobs:
         run: |
           python --version
           python -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/pip" install --quiet numpy==2.2.6 opencv-python-headless==4.12.0.88 ai-edge-litert==2.4.1
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet -r Mobile/requirements-ci.txt
           "$RUNNER_TEMP/venv/bin/python" -c "import cv2, numpy; print('OpenCV', cv2.__version__, 'NumPy', numpy.__version__)"
 
       - name: Fetch the models of RegiBot
@@ -91,5 +93,5 @@ jobs:
       - name: The ONNX copies of the models agree with the originals
         working-directory: Mobile
         run: |
-          "$RUNNER_TEMP/venv/bin/pip" install --quiet tflite==2.18.0 tflite2onnx==0.4.1 onnx==1.23.2 onnxruntime==1.32.0
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet -r requirements-onnx-ci.txt
           "$RUNNER_TEMP/venv/bin/python" tools/convert_models_to_onnx.py "$RUNNER_TEMP/models" "$RUNNER_TEMP/onnx"
