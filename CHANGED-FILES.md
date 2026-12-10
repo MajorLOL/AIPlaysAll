@@ -233,6 +233,8 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/SnapshotManager.h`
 - A `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/VideoFrameConversion.cpp`
 - A `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/VideoFrameConversion.h`
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/VideoFrameQt.cpp`
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/VideoFrameQt.h`
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/UI/VideoSourceSelectorWidget.cpp`
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoPipelineOptions.h`
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSession.cpp`
