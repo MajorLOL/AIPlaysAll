@@ -9135,9 +9135,19 @@ private:
         //  The run health in one quiet line after the name (RAM, processor of
         //  the PC, frames a second: AIPlaysAll_RunHealth.h). Orange while
         //  something runs away; the log says what. Left out when it does not fit.
+        //  A lamp in front of it: green while the PC keeps up, amber when it
+        //  gets close, red when it does not (HealthLamp). Painted with the
+        //  rest: it asks for no paint of its own (the page stays calm).
         {
             bool warning = false;
-            QString health = run_health_status(warning);
+            HealthLamp lamp = HealthLamp::NONE;
+            ReactionTime reaction;
+            QString health = run_health_status(warning, lamp, reaction);
+            //  The reaction time of the last reaction test of AI Plays.
+            if (!health.isEmpty() && reaction.known){
+                health += QString(" ") + QChar(0x00B7) + " " +
+                    T("Reaction %1/%2 ms").arg(reaction.median_ms).arg(reaction.p99_ms);
+            }
             //  And the part that takes the most now (AIPlaysAll_Usage.h).
             UsagePart part = UsagePart::WINDOW;
             double percent = 0;
@@ -9147,9 +9157,18 @@ private:
             }
             if (!health.isEmpty()){
                 const QFont font = ui_font(18, 500);
-                const double left = x + text_width(ui_font(22, 600), T("Output log")) + 66;
+                double left = x + text_width(ui_font(22, 600), T("Output log")) + 66;
                 const double end = two_lines ? m_log_rect.right() - 24 : right - 8;
-                if (end - left >= 140){
+                if (end - left >= 160){
+                    if (lamp != HealthLamp::NONE){
+                        const QColor color = lamp == HealthLamp::RED ? ERROR_RED
+                            : (lamp == HealthLamp::AMBER ? WARN_AMBER : GREEN);
+                        painter.setPen(Qt::NoPen);
+                        painter.setBrush(with_alpha(color, a));
+                        painter.drawEllipse(QPointF(left + 6, m_log_rect.top() + 45), 6, 6);
+                        painter.setBrush(Qt::NoBrush);
+                        left += 20;
+                    }
                     draw_text_cy(painter, QFontMetricsF(font).elidedText(health, Qt::ElideRight, end - left),
                         left, m_log_rect.top() + 45, font, warning ? with_alpha(WARN_AMBER, a) : white(0.45 * a));
                 }

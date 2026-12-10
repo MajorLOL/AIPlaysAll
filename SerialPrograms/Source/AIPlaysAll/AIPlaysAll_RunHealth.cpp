@@ -16,6 +16,8 @@
 #include <mutex>
 #include <thread>
 #include <QDateTime>
+#include <QFile>
+#include <QJsonDocument>
 #include <QStorageInfo>
 #include <QVideoFrame>
 #include "Common/Cpp/Color.h"
@@ -71,6 +73,9 @@ constexpr double DISK_LOW_BYTES = 2 * GB;
 constexpr double CARD_LOW_SECONDS = 30;
 constexpr size_t CARD_RECENT = 60;              //  10 minutes of samples
 constexpr size_t MAX_ROWS = 48 * 60;            //  two days of one row a minute
+//  The lamp of the programs page: amber from here, before a warning.
+constexpr double LAMP_CPU_AMBER_PCT = 85;
+constexpr double LAMP_CARD_AMBER = 0.75;        //  of the card's normal frames
 
 std::string fixed1(double value){
     char buffer[32];
@@ -110,6 +115,41 @@ const char* health_warning_code(HealthWarning warning){
     case HealthWarning::CARD_FPS_LOW:   return "card_fps_low";
     }
     return "?";
+}
+
+const char* health_lamp_name(HealthLamp lamp){
+    switch (lamp){
+    case HealthLamp::NONE:  return "none";
+    case HealthLamp::GREEN: return "green";
+    case HealthLamp::AMBER: return "amber";
+    case HealthLamp::RED:   return "red";
+    }
+    return "?";
+}
+
+ReactionTime newest_reaction(const QJsonObject& saved){
+    ReactionTime out;
+    for (auto iter = saved.begin(); iter != saved.end(); ++iter){
+        const QJsonObject entry = iter.value().toObject();
+        ReactionTime r;
+        r.presses = entry.value("presses").toInt(0);
+        if (r.presses <= 0){
+            continue;
+        }
+        r.known = true;
+        r.console = iter.key().toStdString();
+        r.date = entry.value("date").toString().toStdString();
+        r.missed = entry.value("missed").toInt(0);
+        r.median_ms = entry.value("median_ms").toInt(0);
+        r.p99_ms = entry.value("p99_ms").toInt(0);
+        r.passed = entry.value("passed").toBool(false);
+        //  The newest; on the same day the slowest (the lamp would rather
+        //  warn once too often).
+        if (!out.known || r.date > out.date || (r.date == out.date && r.p99_ms > out.p99_ms)){
+            out = r;
+        }
+    }
+    return out;
 }
 
 
@@ -482,6 +522,20 @@ QStringList HealthRules::summary_lines() const{
         }
         out << QString::fromStdString("Runs started: " + runs);
     }
+    if (m_reaction.known){
+        out << QString::fromStdString(
+            "Reaction time (last test of AI Plays, " + m_reaction.console +
+            (m_reaction.date.empty() ? std::string() : ", " + m_reaction.date) + "): median " +
+            std::to_string(m_reaction.median_ms) + " ms, p99 " + std::to_string(m_reaction.p99_ms) + " ms, " +
+            std::to_string(m_reaction.presses - m_reaction.missed) + " of " + std::to_string(m_reaction.presses) +
+            " presses seen" + (m_reaction.passed ? "." : " (not steady).")
+        );
+    }
+    {
+        std::string why;
+        const HealthLamp now = lamp(why);
+        out << QString::fromStdString("Lamp now: " + std::string(health_lamp_name(now)) + (why.empty() ? "." : " (" + why + ")."));
+    }
     if (m_fired.empty()){
         out << "Warnings: none.";
     }else{
@@ -542,6 +596,57 @@ QString HealthRules::status_text(bool& warning) const{
         parts << QString::fromStdString(fixed1(s.phone_fps)) + " fps";
     }
     return parts.join(dot);
+}
+
+HealthLamp HealthRules::lamp(std::string& why) const{
+    why.clear();
+    if (m_count == 0){
+        return HealthLamp::NONE;
+    }
+    std::vector<std::string> red;
+    std::vector<std::string> amber;
+    const HealthSample& s = m_last;
+    if (m_active.count(HealthWarning::PC_CPU_FULL) != 0){
+        red.push_back("the PC's processor is full");
+    }else if (s.pc_cpu >= LAMP_CPU_AMBER_PCT){
+        amber.push_back("the PC's processor at " + pct(s.pc_cpu));
+    }
+    if (m_active.count(HealthWarning::CARD_FPS_LOW) != 0){
+        red.push_back("the capture card gives less than half its frames");
+    }else if (s.card_fps > 0 && m_card_normal > 0 && s.card_fps < m_card_normal * LAMP_CARD_AMBER){
+        amber.push_back("the capture card at " + whole(s.card_fps) + " of " + whole(m_card_normal) + " fps");
+    }
+    if (m_active.count(HealthWarning::PC_MEMORY_FULL) != 0){
+        red.push_back("the PC's memory is full");
+    }
+    for (HealthWarning warning : m_active){
+        if (warning != HealthWarning::PC_CPU_FULL && warning != HealthWarning::CARD_FPS_LOW &&
+            warning != HealthWarning::PC_MEMORY_FULL
+        ){
+            amber.push_back(health_warning_code(warning));
+        }
+    }
+    if (m_reaction.known){
+        if (m_reaction.missed > 0){
+            red.push_back("the reaction test missed " + std::to_string(m_reaction.missed) + " of " +
+                std::to_string(m_reaction.presses) + " presses");
+        }else if (!m_reaction.passed){
+            amber.push_back("the reaction time is not steady (median " + std::to_string(m_reaction.median_ms) +
+                " ms, p99 " + std::to_string(m_reaction.p99_ms) + " ms)");
+        }
+    }
+    const std::vector<std::string>& reasons = !red.empty() ? red : amber;
+    for (const std::string& reason : reasons){
+        why += (why.empty() ? "" : "; ") + reason;
+    }
+    if (!red.empty()){
+        return HealthLamp::RED;
+    }
+    if (!amber.empty()){
+        return HealthLamp::AMBER;
+    }
+    why = "the PC keeps up";
+    return HealthLamp::GREEN;
 }
 
 
@@ -668,6 +773,19 @@ void run_watch(){
     uint64_t last_phone = w.phone_frames.load();
     int64_t threads = -1;
     size_t sample_number = 0;
+
+    //  The last reaction test of AI Plays, from an earlier session (a test
+    //  in this one comes through run_health_reaction()).
+    {
+        QFile file(QString::fromStdString(SETTINGS_PATH()) + "ClaudePlays-Steadiness.json");
+        if (file.open(QIODevice::ReadOnly)){
+            const ReactionTime reaction = newest_reaction(QJsonDocument::fromJson(file.readAll()).object());
+            std::lock_guard<std::mutex> lg(w.lock);
+            if (!w.rules.reaction().known){
+                w.rules.set_reaction(reaction);
+            }
+        }
+    }
 
     for (;;){
         {
@@ -857,6 +975,21 @@ QString run_health_status(bool& warning){
     Watch& w = watch();
     std::lock_guard<std::mutex> lg(w.lock);
     return w.rules.status_text(warning);
+}
+
+QString run_health_status(bool& warning, HealthLamp& lamp, ReactionTime& reaction){
+    Watch& w = watch();
+    std::lock_guard<std::mutex> lg(w.lock);
+    std::string why;
+    lamp = w.rules.lamp(why);
+    reaction = w.rules.reaction();
+    return w.rules.status_text(warning);
+}
+
+void run_health_reaction(const ReactionTime& reaction){
+    Watch& w = watch();
+    std::lock_guard<std::mutex> lg(w.lock);
+    w.rules.set_reaction(reaction);
 }
 
 
@@ -1078,6 +1211,100 @@ int run_health_tests(QStringList& report){
         bool warning = true;
         check(rules.status_text(warning).isEmpty() && !warning, "nothing to show before the first sample");
         check(rules.csv().isEmpty(), "no CSV before the first minute");
+        std::string why;
+        check(rules.lamp(why) == HealthLamp::NONE, "no lamp before the first sample");
+    }
+
+    //  The lamp.
+    {
+        std::string why;
+        HealthRules rules;
+        for (double t = 10; t <= 1800; t += 10){
+            rules.add(quiet(t));
+        }
+        check(rules.lamp(why) == HealthLamp::GREEN, "a quiet run is green (" + QString::fromStdString(why) + ")");
+        check(rules.summary_lines().join("\n").contains("Lamp now: green"), "the report has the lamp");
+
+        //  The processor at 90% for a minute: amber, not yet a warning.
+        HealthRules busy;
+        for (double t = 10; t <= 1800; t += 10){
+            HealthSample s = quiet(t);
+            if (t > 1740){
+                s.pc_cpu = 90;
+            }
+            busy.add(s);
+        }
+        check(busy.lamp(why) == HealthLamp::AMBER && why.find("processor at 90%") != std::string::npos,
+            "the processor at 90% is amber (" + QString::fromStdString(why) + ")");
+
+        //  Full for 5 minutes: red.
+        HealthRules full;
+        for (double t = 10; t <= 1800; t += 10){
+            HealthSample s = quiet(t);
+            if (t > 1400){
+                s.pc_cpu = 99;
+            }
+            full.add(s);
+        }
+        check(full.lamp(why) == HealthLamp::RED, "the processor full for 5 minutes is red (" + QString::fromStdString(why) + ")");
+
+        //  The card at 40 of 60 frames: amber; at 20 for 30 s: red.
+        HealthRules card;
+        for (double t = 10; t <= 1800; t += 10){
+            HealthSample s = quiet(t);
+            if (t > 1780){
+                s.card_fps = 40;
+            }
+            card.add(s);
+        }
+        check(card.lamp(why) == HealthLamp::AMBER, "the card at 40 of 60 fps is amber (" + QString::fromStdString(why) + ")");
+        HealthRules card_low;
+        for (double t = 10; t <= 1800; t += 10){
+            HealthSample s = quiet(t);
+            if (t > 1700){
+                s.card_fps = 20;
+            }
+            card_low.add(s);
+        }
+        check(card_low.lamp(why) == HealthLamp::RED, "the card at 20 of 60 fps for 100 s is red (" + QString::fromStdString(why) + ")");
+
+        //  The reaction time.
+        QJsonObject saved;
+        QJsonObject old_entry;
+        old_entry.insert("passed", true);
+        old_entry.insert("presses", 100);
+        old_entry.insert("missed", 0);
+        old_entry.insert("median_ms", 40);
+        old_entry.insert("p99_ms", 70);
+        old_entry.insert("date", "2026-12-01");
+        saved.insert("switch1", old_entry);
+        QJsonObject new_entry = old_entry;
+        new_entry.insert("passed", false);
+        new_entry.insert("median_ms", 60);
+        new_entry.insert("p99_ms", 140);
+        new_entry.insert("date", "2026-12-09");
+        saved.insert("ps4", new_entry);
+        QJsonObject empty_entry;
+        empty_entry.insert("presses", 0);
+        empty_entry.insert("date", "2026-12-10");
+        saved.insert("xbox", empty_entry);
+        const ReactionTime reaction = newest_reaction(saved);
+        check(reaction.known && reaction.console == "ps4" && reaction.median_ms == 60 && reaction.p99_ms == 140,
+            "the newest reaction test with presses is taken (" + QString::fromStdString(reaction.console) + ")");
+        check(!newest_reaction(QJsonObject()).known, "no reaction test: not known");
+
+        rules.set_reaction(reaction);
+        check(rules.lamp(why) == HealthLamp::AMBER && why.find("not steady") != std::string::npos,
+            "a reaction time that is not steady is amber (" + QString::fromStdString(why) + ")");
+        check(rules.summary_lines().join("\n").contains("median 60 ms, p99 140 ms"), "the report has the reaction time");
+        ReactionTime missed = reaction;
+        missed.missed = 3;
+        rules.set_reaction(missed);
+        check(rules.lamp(why) == HealthLamp::RED, "missed presses are red");
+        ReactionTime steady = reaction;
+        steady.passed = true;
+        rules.set_reaction(steady);
+        check(rules.lamp(why) == HealthLamp::GREEN, "a steady reaction time stays green");
     }
     return failures;
 }
