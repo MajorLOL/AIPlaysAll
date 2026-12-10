@@ -269,11 +269,30 @@ jobs:
           }
           Get-Command cl, link, ninja, cmake -ErrorAction SilentlyContinue | Format-Table Name, Version, Source -AutoSize
 
+      #  ccache itself, before the action below: the action unpacks its
+      #  download with "unzip" in Git's bash, and the windows-2025 image no
+      #  longer has unzip there (9 Dec 2026: "unzip: command not found" on
+      #  main and every pull request). On GITHUB_PATH it comes before the
+      #  older ccache of the runner's Strawberry Perl.
+      - name: Install ccache
+        shell: pwsh
+        run: |
+          $version = "4.13.6"
+          $name = "ccache-$version-windows-x86_64"
+          $zip = Join-Path $env:RUNNER_TEMP "$name.zip"
+          Invoke-WebRequest "https://github.com/ccache/ccache/releases/download/v$version/$name.zip" -OutFile $zip
+          Expand-Archive $zip -DestinationPath $env:RUNNER_TEMP -Force
+          $dir = Join-Path $env:RUNNER_TEMP $name
+          if (-not (Test-Path (Join-Path $dir "ccache.exe"))) {
+            throw "ccache.exe is not in $dir"
+          }
+          $dir | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+          & (Join-Path $dir "ccache.exe") --version | Select-Object -First 1
+
       #  The compiler's output of the last build of this branch. max-size is
       #  only a cap: evict-old-files drops everything this build didn't use.
-      #  The action's own ccache: the runner's Strawberry Perl has an older
-      #  one on PATH. A pull request's build reads it and leaves none of its
-      #  own, which would only take the room of the branch's.
+      #  ccache from the step above. A pull request's build reads it and
+      #  leaves none of its own, which would only take the room of the branch's.
       - name: Set up ccache
         uses: hendrikmuhs/ccache-action@f09c25b45002a07be2955cbe52e8cee55643f89d  # v1.2.24
         with:
@@ -281,7 +300,7 @@ jobs:
           max-size: 5G
           evict-old-files: job
           save: ${{ github.event_name != 'pull_request' }}
-          install: binary
+          install: 'no'
 
       #  The version of the build, in the window's title, the "About" window
       #  and the programs' logs ("AIPlaysAll build 0.3.0.N"). The number

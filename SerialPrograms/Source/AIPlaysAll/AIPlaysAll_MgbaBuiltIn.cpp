@@ -193,12 +193,24 @@ std::string MgbaBuiltIn::address() const{
 }
 
 std::string MgbaBuiltIn::listen(){
-    std::string last_error;
+    //  First the ports in a row from "first_port". Windows can reserve whole
+    //  blocks of ports (Hyper-V, WSL, Docker: bind() then fails with WSA
+    //  error 10013), so after those a few random ports below Windows' own
+    //  range for outgoing connections (49152 and up). The video source
+    //  finds the emulator by its address, so any port will do.
+    std::vector<uint32_t> ports;
     for (uint32_t c = 0; c < m_options.port_tries; c++){
         const uint32_t port = (uint32_t)m_options.first_port + c;
-        if (port > 65535){
-            break;
+        if (port <= 65535){
+            ports.push_back(port);
         }
+    }
+    std::mt19937 rng{std::random_device{}()};
+    for (uint32_t c = 0; c < m_options.random_port_tries; c++){
+        ports.push_back(20000 + rng() % 12000);
+    }
+    std::string last_error;
+    for (const uint32_t port : ports){
         {
             std::lock_guard<Mutex> lg(m_lock);
             m_listen_result.reset();
@@ -213,8 +225,9 @@ std::string MgbaBuiltIn::listen(){
         last_error = m_listen_result ? *m_listen_result : "no answer";
     }
     return std::format(
-        "no free port in {}..{} ({}).",
-        m_options.first_port, m_options.first_port + m_options.port_tries - 1, last_error
+        "no free port in {}..{} or {} other ports ({}).",
+        m_options.first_port, m_options.first_port + m_options.port_tries - 1,
+        m_options.random_port_tries, last_error
     );
 }
 
@@ -657,8 +670,10 @@ public:
         MgbaBuiltIn::Options options;
         options.rom_bytes = make_test_rom();
         std::mt19937 rng{std::random_device{}()};
-        options.first_port = (uint16_t)(40000 + rng() % 20000);
-        options.port_tries = 20;
+        //  Below 49152: Windows hands out ports from there for outgoing
+        //  connections, and reserves blocks of them (WSA error 10013).
+        options.first_port = (uint16_t)(20000 + rng() % 12000);
+        options.port_tries = 10;
         options.speed = 4.0;
         MgbaBuiltIn emulator(logger, GlobalThreadPools::unlimited_normal(), std::move(options));
         if (!emulator.ok()){
@@ -716,8 +731,16 @@ public:
             }), "A held: the top-left pixel is green");
             connection.keys(emulator.latest_frame().number, 0);
 
+            //  A GRANT for a frame that has already run holds the game where
+            //  it is. (Free running, the game can be past "now + 5" before a
+            //  GRANT gets there over TCP, so the test first holds it still.)
+            connection.command("GRANT 0");
+            const uint64_t held = emulator.latest_frame().number;
+            std::this_thread::sleep_for(std::chrono::milliseconds(200));
+            check(emulator.latest_frame().number == held, std::format("holds at an old grant: {}, at {}", held, emulator.latest_frame().number));
+
             //  Paced: runs to the grant, then waits there.
-            const uint64_t grant = emulator.latest_frame().number + 5;
+            const uint64_t grant = held + 5;
             connection.command(std::format("GRANT {}", grant));
             check(wait_for([&]{ return emulator.latest_frame().number == grant; }), "runs to the grant");
             std::this_thread::sleep_for(std::chrono::milliseconds(200));
