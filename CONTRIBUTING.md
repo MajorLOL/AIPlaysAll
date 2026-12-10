@@ -6,6 +6,7 @@
 > [AIPlaysAll's issues](https://github.com/MajorLOL/AIPlaysAll/issues) or #bug-reports, and
 > AI is welcome: see [Using AI in AIPlaysAll](#using-ai-in-aiplaysall). What below names
 > Pokémon Automation (its PR limits, its "Using AI") is about what you send to them.
+> Everyone here follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 Thanks for your interest in helping! This guide explains how to get help and send a change.
 For coding guidelines — how to build and test, and the project's hard rules (Qt, filesystem,
@@ -69,6 +70,27 @@ support this fork.
   toward that limit. Work that is stacked on not-yet-merged work can live in your fork
   until it is ready.
 - The limit is for ramping up: It lifts once you become a regular and trusted contributor.
+
+## Issue labels in AIPlaysAll
+
+What the labels on [AIPlaysAll's issues](https://github.com/MajorLOL/AIPlaysAll/issues) mean:
+
+| Label | Means |
+|---|---|
+| `good first hardware test` | A short test on your own console, board or phone that needs no code: the issue says what to run and what you should see. The best place to start as a tester; report with the form **Hardware report** ([hardware status board](docs/HARDWARE-STATUS.md)). |
+| `needs console` | Cannot be finished or tested without a real console. |
+| `experimental` | Built and checked by the build's tests, but not run on a console yet. |
+| `testing` | Tests and the build; also every hardware report. |
+| `bug` | Something is broken. |
+| `enhancement` | A new feature or an improvement. |
+| `consoles` | Another console as an output. |
+| `claude` | Claude in the program: the Claude panel, AI Plays. |
+| `speed` | Makes the AutoStory faster. |
+| `good first issue` | A small code change, good for a first pull request. |
+| `help wanted` | The maintainer would like someone to take this. |
+| `parked` | Looked at, not going on for now. |
+| `dependencies`, `github_actions` | Pull requests from Dependabot. |
+| `question`, `duplicate`, `invalid`, `wontfix`, `documentation`, `accessibility` | As on any GitHub project. |
 
 ## Using AI in AIPlaysAll
 
