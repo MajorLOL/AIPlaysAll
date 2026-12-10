@@ -4014,6 +4014,13 @@ def do_encounter(brain, img):
             S.tap(*BALL_XY)                        # a tap on the berry feeds it (a throw can miss)
             log(f"{name} berry fed")
             time.sleep(2.5)
+            # (10 Dec 2026, g_catch_wait.png: now and then the tray was still open here - the throw then went nowhere,
+            # 20 s were waited for a result and the Pokémon was counted as caught.  Still open: BACK closes it.)
+            after = S.screenshot()
+            if any("BERRY" in text for text in tray_labels(after).values()):
+                log("the berry tray is still open - closing it before the throw (debug/g_berry_open.png)")
+                save_async("g_berry_open.png", after)
+                S.back(); time.sleep(1.5)
         else:
             log("no allowed berry available - continuing without berry")
             S.back(); time.sleep(1.5)          # berry-lade sluiten

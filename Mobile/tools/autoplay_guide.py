@@ -237,7 +237,7 @@ POINTS = [
                 "after a clear hit to skip the animation and checks on the map whether it was caught.",
         "log": ["encounter opened", " thrown", "too many misses - running away", "berry fed"],
         "pictures": ["g_vangscherm", "g_berries", "g_richten", "g_ring_N", "g_ring_unreadable_N",
-                     "g_ring_none_N", "g_flight_N", "g_catch_result", "g_catch_wait", "g_fast_back"],
+                     "g_ring_none_N", "g_flight_N", "g_catch_result", "g_catch_wait", "g_berry_open", "g_fast_back"],
         "funcs": ["do_encounter", "throw_ball", "fast_catch_leave"],
         "stop": "Finish the catch by hand (or run away) and press Start.",
     },
