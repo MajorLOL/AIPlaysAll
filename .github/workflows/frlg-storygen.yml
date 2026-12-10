@@ -28,6 +28,10 @@ name: FRLG generator in C++
 #   (nugget_bridge_walk.py) and the log check (log_video_check.py, on a
 #   made-up log) run in Python and in C++, a few battles or laps each: with
 #   Python's random numbers the output has to be the same.
+#   The guide of start positions (start_positions.py): the page has to be the
+#   same as Python's and as the one in the repository, byte for byte. Its
+#   pictures are drawn by the C++ itself, so they are not compared with
+#   Pillow's (the text is in a font of its own).
 #
 # Runs only when the generator, its C++ port or this file changes.
 
@@ -119,6 +123,15 @@ jobs:
           cp out-rse/story.json rse-story.json
           python3 SerialPrograms/Tools/FRLGStoryGen/check/spec_dump.py --emerald rse-spec.jsonl
 
+      - name: Python guide of start positions
+        shell: bash
+        run: |
+          pip install --quiet pillow==13.0.0
+          mkdir -p start-positions
+          python3 SerialPrograms/Scripts/PokemonFRLG/AutoStory/start_positions.py out/story.json pokefirered \
+              start-positions CHARMANDER > start-positions/stdout.txt
+          rm -rf start-positions/images
+
       - name: Python battle simulations, a few battles each
         shell: bash
         env:
@@ -152,6 +165,7 @@ jobs:
             rse-story.json
             rse-spec.jsonl
             sims/
+            start-positions/
           retention-days: 7
 
   check:
@@ -219,10 +233,21 @@ jobs:
         run: |
           exe=build/frlg_storygen
           if [ -f build/Release/frlg_storygen.exe ]; then exe=build/Release/frlg_storygen.exe; fi
-          "$exe" generate --decomp pokefirered --out out-cpp
+          "$exe" generate --decomp pokefirered --out out-cpp --no-images
           cmp out-cpp/PokemonFRLG_AutoStoryData.h \
               SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryData.h
           cmp out-cpp/story.json story.json
+
+      - name: The guide of start positions, written by the C++ generator
+        shell: bash
+        run: |
+          exe=build/frlg_storygen
+          if [ -f build/Release/frlg_storygen.exe ]; then exe=build/Release/frlg_storygen.exe; fi
+          "$exe" start-positions story.json pokefirered start-cpp CHARMANDER > start-cpp-stdout.txt
+          diff --strip-trailing-cr start-positions/stdout.txt start-cpp-stdout.txt
+          cmp start-cpp/START-POSITIONS.md start-positions/START-POSITIONS.md
+          cmp start-cpp/START-POSITIONS.md SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/START-POSITIONS.md
+          ls start-cpp/images | wc -l
 
       - name: The battle data, written by the C++ generator
         shell: bash

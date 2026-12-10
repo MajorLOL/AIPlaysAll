@@ -561,14 +561,14 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 | Start at step | Place | Tile (x, y) | Facing | Why | Next step |
 |---|---|---|---|---|---|
 | **1** | Celadon City Pokemon Center 1F | (7, 4) | up | Start of the segment (the segment before saves here) | WALK: TeaWoman |
-| **35** | Celadon City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | GRIND: GrindRoute7_Voltorb |
-| **36** | Celadon City Pokemon Center 1F | (7, 4) | up | Training done: at the nurse | GRIND: GrindRoute7_Eevee |
-| **37** | Celadon City Pokemon Center 1F | (7, 4) | up | Training done: at the nurse | GRIND: GrindRoute7 |
-| **38** | Celadon City Pokemon Center 1F | (7, 4) | up | Training done: at the nurse | SAVE: Save |
+| **47** | Celadon City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | GRIND: GrindRoute7_Voltorb |
+| **48** | Celadon City Pokemon Center 1F | (7, 4) | up | Training done: at the nurse | GRIND: GrindRoute7_Eevee |
+| **49** | Celadon City Pokemon Center 1F | (7, 4) | up | Training done: at the nurse | GRIND: GrindRoute7 |
+| **50** | Celadon City Pokemon Center 1F | (7, 4) | up | Training done: at the nurse | SAVE: Save |
 
-**Step 1, 35, 36, 37, 38:** Celadon City Pokemon Center 1F (7, 4), facing up
+**Step 1, 47, 48, 49, 50:** Celadon City Pokemon Center 1F (7, 4), facing up
 
-![C4_04_TEA_AND_GRIND step 1, 35, 36, 37, 38](images/CeladonCity_PokemonCenter_1F_7_4_up.png)
+![C4_04_TEA_AND_GRIND step 1, 47, 48, 49, 50](images/CeladonCity_PokemonCenter_1F_7_4_up.png)
 
 ## C4_05_ERIKA
 

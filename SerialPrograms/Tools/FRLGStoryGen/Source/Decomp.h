@@ -69,6 +69,7 @@ struct Tileset{
     std::string symbol;
     std::string folder;
     std::vector<uint32_t> attributes;
+    std::vector<uint16_t> metatiles;    //  metatiles.bin (the pictures)
 };
 
 
@@ -174,8 +175,9 @@ public:
     //  coordinate there (src/fieldmap.c). false when there is none.
     bool connection_target(const MapData& m, int x, int y, const MapData*& out, int& ox, int& oy) const;
 
-private:
     const Tileset& tileset(const std::string& symbol) const;
+
+private:
 
     std::string m_root;
     Game m_game;

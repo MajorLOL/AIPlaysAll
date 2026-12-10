@@ -22,7 +22,7 @@ and needs no build of it.
 | 5c | `chapter_guide.py` (`docs/FRLG-AUTOSTORY.md`) | `Source/ChapterGuide.*` | Done: byte for byte the same |
 | 6 | `PokemonRSE/AutoStory/` (the Emerald generator: `rse_data.py`, `rse_engine.py`, `story_spec_emerald.py`, `generate.py`) | `Source/Decomp.*`, `Source/Engine.*`, `Source/Story_Steps.cpp` (with `Game::EMERALD`), `Source/Spec_Emerald.cpp`, `Source/Generate.*` | Done: spec, every segment and leg of the three starters, `PokemonRSE_AutoStoryData.h`, `story.json` and `STORY.md` byte for byte the same |
 | 7 | The battle simulations (`battle_sim.py`, `team_sim.py`, `x_items_sim.py`, `league_again_sim.py`, `move_audit.py`) | `Source/Sim*.cpp` | Done: with Python's random numbers (`PyRandom`) the output of each is the same, byte for byte |
-| 8 | Next: `render.py`, `start_positions.py` (the pictures and the start positions guide) | | |
+| 8 | `render.py`, `start_positions.py`, the pictures of `generate.py` | `Source/Render.*`, `Source/Image.*` | Done: `START-POSITIONS.md` and the output byte for byte the same; the pictures are drawn by the C++ itself (same tiles and colors, the text in a font of its own), so they are not Pillow's to the pixel |
 | 9 | `nugget_bridge_walk.py`, `log_video_check.py` | `Source/Sim_NuggetBridge.cpp`, `Source/Sim_LogVideo.cpp` | Done: the same output (the log check on a made-up log, `check/make_video_log.py`) |
 | 10 | Remove the Python | | |
 
@@ -44,9 +44,29 @@ build-storygen/frlg_storygen generate --decomp /path/to/pokefirered --out out
 ```
 
 writes `PokemonFRLG_AutoStoryData.h`, `story.json` and `STORY.md` as
-`generate.py --no-images` does, byte for byte, in about a minute (the
-pictures of the legs are not made). Until the Python is removed the header's
-comment still names `generate.py`, so that both write the same file.
+`generate.py` does, and draws every leg on its maps into `out/images/` with
+the game's own graphics from the decompilation, listed in `STORY.md` (about
+1,250 pictures, 3 minutes). They are for checking routes by eye on your own
+computer: the graphics are Nintendo's and Game Freak's, so they are not
+committed. `--no-images` leaves them out (about a minute; `STORY.md` is then
+byte for byte what `generate.py --no-images` writes). Until the Python is
+removed the header's comment still names `generate.py`, so that both write
+the same file.
+
+## The guide of start positions
+
+```
+build-storygen/frlg_storygen start-positions out/story.json /path/to/pokefirered \
+    SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide [CHARMANDER] [--images-url URL]
+```
+
+writes `START-POSITIONS.md` and its 73 pictures, as `start_positions.py`
+does: for every place the AutoStory can start from (the start of each
+segment, every step after a save), where to stand and which way to face. The
+pictures are a plan drawn from the game data (blocked, grass, water, ledges,
+doors, people as dots), not the game's graphics, so they are in the
+repository. The page is byte for byte Python's; the pictures have the same
+tiles and colors, and the text in a font of its own.
 
 ## Making the battle data
 

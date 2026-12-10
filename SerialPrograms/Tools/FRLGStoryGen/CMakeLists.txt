@@ -30,6 +30,8 @@ add_executable(frlg_storygen
     Source/Engine.h
     Source/Generate.cpp
     Source/Generate.h
+    Source/Image.cpp
+    Source/Image.h
     Source/Spec.cpp
     Source/Spec.h
     Source/Spec_Base.cpp
@@ -49,6 +51,8 @@ add_executable(frlg_storygen
     Source/Story_Fly.cpp
     Source/Story_Puzzles.cpp
     Source/Story_Steps.cpp
+    Source/Render.cpp
+    Source/Render.h
     Source/main.cpp
     Source/Sim.cpp
     Source/Sim.h

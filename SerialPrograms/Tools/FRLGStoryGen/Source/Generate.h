@@ -32,13 +32,21 @@ struct VariantStory{
 std::string header_text(const std::vector<VariantStory>& results, const Decomp& decomp);
 std::string story_json_text(const std::vector<VariantStory>& results);
 //  STORY.md of one starter (generate.py: BULBASAUR).
-std::string story_markdown(const std::vector<VariantStory>& results, const std::string& which = "BULBASAUR");
+//  images: the pictures of each (variant, leg id) (render_images()), listed
+//  under the WALK steps.
+using LegImages = std::map<std::pair<std::string, int>, std::vector<std::string>>;
+std::string story_markdown(
+    const std::vector<VariantStory>& results, const std::string& which = "BULBASAUR",
+    const LegImages& images = LegImages()
+);
 
 //  The lower-case hex SHA-1 of the bytes.
 std::string sha1_hex(const std::string& data);
 
 //  generate.py: 0 when every starter was built and the files written.
-int generate(const std::string& decomp_root, const std::string& out_dir, const std::string& variants);
+//  images: also draw every leg on its maps into <out_dir>/images/ (generate.py
+//  without --no-images).
+int generate(const std::string& decomp_root, const std::string& out_dir, const std::string& variants, bool images = false);
 
 //  The Emerald generator (SerialPrograms/Scripts/PokemonRSE/AutoStory/generate.py):
 //  the same builder on pret/pokeemerald with the story of SpecEmerald.h.
