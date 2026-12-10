@@ -24,8 +24,10 @@ name: FRLG generator in C++
 #   held the same way on pret/pokeemerald: its spec, the built story of each
 #   starter and PokemonRSE_AutoStoryData.h.
 #   The battle simulations (battle_sim.py, team_sim.py, x_items_sim.py,
-#   league_again_sim.py, move_audit.py) run a few battles each in Python and
-#   in C++: with Python's random numbers the output has to be the same.
+#   league_again_sim.py, move_audit.py), the Nugget Bridge walk
+#   (nugget_bridge_walk.py) and the log check (log_video_check.py, on a
+#   made-up log) run in Python and in C++, a few battles or laps each: with
+#   Python's random numbers the output has to be the same.
 #
 # Runs only when the generator, its C++ port or this file changes.
 
@@ -131,6 +133,12 @@ jobs:
           python3 x_items_sim.py --decomp "$d" --runs 10 > "$GITHUB_WORKSPACE/sims/x-items-sim.txt"
           python3 league_again_sim.py --decomp "$d" --runs 10 > "$GITHUB_WORKSPACE/sims/league-again-sim.txt"
           python3 move_audit.py --decomp "$d" > "$GITHUB_WORKSPACE/sims/move-audit.txt"
+          python3 nugget_bridge_walk.py "$d" --laps 100 > "$GITHUB_WORKSPACE/sims/nugget-bridge-walk.txt"
+          cd "$GITHUB_WORKSPACE"
+          python3 SerialPrograms/Tools/FRLGStoryGen/check/make_video_log.py sims/a.log 1
+          python3 SerialPrograms/Tools/FRLGStoryGen/check/make_video_log.py sims/b.log 2
+          python3 SerialPrograms/Scripts/PokemonFRLG/AutoStory/log_video_check.py sims/a.log sims/b.log sims/a.log \
+              > sims/log-video-check.txt
 
       - name: Keep the recorded searches
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
@@ -266,3 +274,5 @@ jobs:
           "$exe" x-items-sim --decomp "$d" --runs 10 | same x-items-sim
           "$exe" league-again-sim --decomp "$d" --runs 10 | same league-again-sim
           "$exe" move-audit --decomp "$d" | same move-audit
+          "$exe" nugget-bridge-walk "$d" --laps 100 | same nugget-bridge-walk
+          "$exe" log-video-check sims/a.log sims/b.log sims/a.log | same log-video-check

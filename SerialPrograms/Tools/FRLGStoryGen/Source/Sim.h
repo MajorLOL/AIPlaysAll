@@ -233,6 +233,8 @@ int team_sim_main(const std::vector<std::string>& args);
 int x_items_sim_main(const std::vector<std::string>& args);
 int league_again_sim_main(const std::vector<std::string>& args);
 int move_audit_main(const std::vector<std::string>& args);
+int nugget_bridge_walk_main(const std::vector<std::string>& args);
+int log_video_check_main(const std::vector<std::string>& args);
 
 //  --name value / --flag from args; false (and a message) on an unknown one.
 class Args{
