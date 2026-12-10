@@ -15,6 +15,8 @@ Not on the board yet (no run on real hardware known): PlayStation 3, Original Xb
 
 ## Add your run
 
+Not sure what to try? The issues labeled [good first hardware test](https://github.com/MajorLOL/AIPlaysAll/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20hardware%20test%22) are short tests that need no code; what the other labels mean is in [CONTRIBUTING.md](../CONTRIBUTING.md#issue-labels-in-aiplaysall).
+
 1. Run something from [HARDWARE-TESTS.md](HARDWARE-TESTS.md) (or any program) on your own hardware.
 2. Open an issue with the form **Hardware report** ([new hardware report](https://github.com/MajorLOL/AIPlaysAll/issues/new?template=hardware_report.yml)). It asks for the same columns as the table, and for the proof. It went wrong? Use **Bug report (testers)** instead, and say so in the hardware report later when it works.
 3. A maintainer adds your line to the table, with the name you give (a GitHub or Discord name, or "anonymous").

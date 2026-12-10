@@ -71,6 +71,27 @@ support this fork.
   until it is ready.
 - The limit is for ramping up: It lifts once you become a regular and trusted contributor.
 
+## Issue labels in AIPlaysAll
+
+What the labels on [AIPlaysAll's issues](https://github.com/MajorLOL/AIPlaysAll/issues) mean:
+
+| Label | Means |
+|---|---|
+| `good first hardware test` | A short test on your own console, board or phone that needs no code: the issue says what to run and what you should see. The best place to start as a tester; report with the form **Hardware report** ([hardware status board](docs/HARDWARE-STATUS.md)). |
+| `needs console` | Cannot be finished or tested without a real console. |
+| `experimental` | Built and checked by the build's tests, but not run on a console yet. |
+| `testing` | Tests and the build; also every hardware report. |
+| `bug` | Something is broken. |
+| `enhancement` | A new feature or an improvement. |
+| `consoles` | Another console as an output. |
+| `claude` | Claude in the program: the Claude panel, AI Plays. |
+| `speed` | Makes the AutoStory faster. |
+| `good first issue` | A small code change, good for a first pull request. |
+| `help wanted` | The maintainer would like someone to take this. |
+| `parked` | Looked at, not going on for now. |
+| `dependencies`, `github_actions` | Pull requests from Dependabot. |
+| `question`, `duplicate`, `invalid`, `wontfix`, `documentation`, `accessibility` | As on any GitHub project. |
+
 ## Using AI in AIPlaysAll
 
 AIPlaysAll is built with AI: most of its code is written by Claude, and the program has
