@@ -26,7 +26,7 @@ Let op: de Wii U koppelt maar één GamePad tegelijk. Na het koppelen van de Pi 
 ## Installeren op de Pi
 
 ```sh
-sudo apt install build-essential cmake git ffmpeg libnl-genl-3-dev libnl-route-3-dev libglib2.0-dev libpolkit-agent-1-dev libxml2-dev
+sudo apt install build-essential cmake git ffmpeg libssl-dev openssl libnl-genl-3-dev libnl-route-3-dev libglib2.0-dev libpolkit-agent-1-dev libxml2-dev
 
 # 1. vanilla-pipe (de wifi-kant), zonder de grafische app, van dezelfde
 #    commit als de bibliotheek in de brug (CMakeLists.txt, VANILLA_COMMIT):
@@ -132,6 +132,10 @@ Foutcodes komen uit `vanilla.h` van Vanilla. AIPlaysAll zet in zijn logboek wat 
 ## Video (poort 51201)
 
 Elke verbinding krijgt ruwe H.264 (Annex B, 854x480) van het GamePad-scherm, beginnend bij een keyframe. FFmpeg en OpenCV kunnen dit direct openen met `tcp://<ip>:51201`. Een client die niet bijhoudt, wordt afgesloten, omdat een half verstuurd beeld de stroom breekt.
+
+## Versleuteling (TLS, brug 3)
+
+Elke poort heeft een versleutelde tweeling 10 hoger (51210, 51211, 51212; `--tls-offset`, 0 = uit). De brug maakt bij de eerste start zelf een sleutel en certificaat naast het token (`~/.aiplaysall-agent/tls-key.pem` en `tls-cert.pem`, met `openssl`; de agent van de telefoon gebruikt dezelfde bestanden als hij op dezelfde Pi draait). AIPlaysAll zet dat certificaat vast met `GET /v1/pin?nonce=<hex>` als eerste regel op een gewone poort: het antwoord bevat de SHA-256 van het certificaat en een HMAC ervan met het token, dus alleen de echte brug kan het geven. Daarna gaan de commando's, het token en de beelden alleen nog versleuteld. Zonder token geen TLS (de brug luistert dan alleen op de Pi zelf).
 
 ## Beelden voor AIPlaysAll (poort 51202)
 

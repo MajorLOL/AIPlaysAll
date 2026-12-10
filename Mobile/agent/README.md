@@ -59,7 +59,7 @@ runs unattended.
 ## The protocol (version 1)
 
 HTTP with JSON on the local network. Everything but `/v1/ping` and the status page needs the header
-`Authorization: Bearer <token>`. It is plain HTTP: use it on a network you trust, not over the internet.
+`Authorization: Bearer <token>`. Since 0.7.0 the same endpoints are also on a TLS port (8768, `--tls-port`; -1: none), with a key and a self-signed certificate made the first time next to the token (`tls-key.pem`, `tls-cert.pem`, with `openssl`). AIPlaysAll pins that certificate through `GET /v1/pin?nonce=<hex>`, whose answer is proved with the token (HMAC-SHA256), and then uses only TLS. Plain HTTP stays on 8765 for older builds: use it on a network you trust, not over the internet.
 
 | Request | What it does |
 |---|---|

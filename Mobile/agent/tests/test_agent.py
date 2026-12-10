@@ -2217,5 +2217,84 @@ class ArgumentTest(unittest.TestCase):
         self.assertEqual(calls, ["exec-out screencap -d 4 -p"])
 
 
+
+@unittest.skipUnless(shutil.which("openssl"), "openssl is needed to make the certificate")
+class TlsTest(unittest.TestCase):
+    """The TLS port (agent 0.7.0): the certificate is made once, /v1/pin proves it with the token, and the
+    endpoints answer over TLS with exactly that certificate."""
+
+    def setUp(self):
+        import ssl
+        self.ssl = ssl
+        self.agent = Running()
+        self.addCleanup(self.agent.close)
+        folder = os.path.join(self.agent.folder.name, "tls")
+        self.files = agent.ensure_certificate(folder)
+        self.assertIsNotNone(self.files)
+        self.tls_server, self.tls = agent.make_tls_server(self.agent.phone, self.agent.token, "127.0.0.1", 0,
+                                                          self.files[0], self.files[1], models=(self.agent.models,))
+        threading.Thread(target=self.tls_server.serve_forever, daemon=True).start()
+        self.addCleanup(self.tls_server.server_close)
+        self.addCleanup(self.tls_server.shutdown)
+        #  The plain port answers /v1/pin with the same dict.
+        self.agent.server.RequestHandlerClass = agent.make_handler(self.agent.phone, self.agent.token,
+                                                                   models=(self.agent.models,), tls=self.tls)
+
+    def test_the_certificate_is_made_once_and_its_key_is_private(self):
+        again = agent.ensure_certificate(os.path.dirname(self.files[0]))
+        self.assertEqual(again, self.files)
+        if os.name == "posix":  # (Windows has no such file modes.)
+            self.assertEqual(os.stat(self.files[1]).st_mode & 0o077, 0)
+        self.assertRegex(agent.certificate_fingerprint(self.files[0]), r"\A[0-9a-f]{64}\Z")
+
+    def test_pin_proves_the_fingerprint_with_the_token(self):
+        nonce = "ab" * 16
+        status, body, _ = self.agent.ask("GET", "/v1/pin?nonce=" + nonce, token=None)
+        self.assertEqual(status, 200)
+        answer = json.loads(body)
+        self.assertEqual(answer["port"], self.tls["port"])
+        self.assertEqual(answer["fingerprint"], agent.certificate_fingerprint(self.files[0]))
+        self.assertEqual(answer["proof"], agent.pin_proof(self.agent.token, nonce, answer["fingerprint"]))
+        self.assertNotEqual(answer["proof"], agent.pin_proof("another-token-1234", nonce, answer["fingerprint"]))
+        self.assertNotIn(self.agent.token, body.decode())
+        self.assertEqual(self.agent.ask("GET", "/v1/pin?nonce=short", token=None)[0], 400)
+
+    def test_the_proof_is_the_one_aiplaysall_checks(self):
+        #  The same numbers as PiTls::run_self_check in AIPlaysAll_PiTls.cpp.
+        self.assertEqual(agent.pin_proof("0123456789abcdef0123456789abcdef", "ab" * 16, "cd" * 32),
+                         "0c0fa6e8b912de452019b5248311ce69aaeaca39c9c65e2ea81ecc18be098e46")
+
+    def test_without_tls_pin_is_not_there(self):
+        self.agent.server.RequestHandlerClass = agent.make_handler(self.agent.phone, self.agent.token,
+                                                                   models=(self.agent.models,))
+        self.assertEqual(self.agent.ask("GET", "/v1/pin?nonce=" + "cd" * 16, token=None)[0], 404)
+
+    def _tls_ask(self, path, token):
+        context = self.ssl.SSLContext(self.ssl.PROTOCOL_TLS_CLIENT)
+        context.check_hostname = False
+        context.verify_mode = self.ssl.CERT_NONE
+        connection = http.client.HTTPSConnection("127.0.0.1", self.tls["port"], timeout=10, context=context)
+        headers = {"Authorization": "Bearer " + token} if token else {}
+        connection.request("GET", path, headers=headers)
+        der = connection.sock.getpeercert(binary_form=True)
+        response = connection.getresponse()
+        body = response.read()
+        connection.close()
+        return response.status, body, hashlib.sha256(der).hexdigest()
+
+    def test_the_endpoints_answer_over_tls_with_the_pinned_certificate(self):
+        status, body, fingerprint = self._tls_ask("/v1/info", self.agent.token)
+        self.assertEqual(status, 200)
+        self.assertEqual(fingerprint, self.tls["fingerprint"])
+        self.assertIn("tls", json.loads(body)["features"])
+        self.assertEqual(self._tls_ask("/v1/info", None)[0], 401)
+
+    def test_a_client_that_does_not_speak_tls_does_not_stop_the_port(self):
+        idle = socket.create_connection(("127.0.0.1", self.tls["port"]), timeout=5)
+        self.addCleanup(idle.close)
+        idle.sendall(b"GET /v1/ping HTTP/1.0\r\n\r\n")
+        self.assertEqual(self._tls_ask("/v1/ping", None)[0], 200)
+
+
 if __name__ == "__main__":
     unittest.main()

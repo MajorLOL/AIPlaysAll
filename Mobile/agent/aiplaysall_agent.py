@@ -16,6 +16,11 @@ taps, swipes and keys go through one `adb shell` that stays open (ShellSession):
                                         counters (no token for the page itself; it asks for the token and
                                         reads the endpoints below with it)
     GET  /v1/ping                       {"ok": true}                            (no token)
+    GET  /v1/pin?nonce=<32-128 hex>     (agent 0.7.0, no token) the TLS port and the SHA-256 of this agent's certificate,
+                                        with proof = HMAC-SHA256(token, "aiplaysall-pin:" + nonce + ":" + fingerprint):
+                                        AIPlaysAll knows the token (it wrote it on the SD card), so it can check that the
+                                        answer comes from this agent without sending the token, and then talks to it only
+                                        over TLS with exactly that certificate ("pinned"). 404 without TLS.
     GET  /v1/info                       the phone: model, android, width, height
     GET  /v1/screen                     the screen as a PNG
     GET  /v1/heat                       {phone, pi}: the temperature of the phone's battery and of the processor of the
@@ -104,6 +109,7 @@ import queue
 import re
 import secrets
 import socket
+import ssl
 import struct
 import subprocess
 import sys
@@ -111,13 +117,16 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 #  What this agent can do that the first one (0.1.0) could not; AIPlaysAll asks for these before a program of its own plays.
-FEATURES = ("tap_kind", "app", "bot_file", "touch", "app_list", "heat", "power", "display", "models", "audio", "update", "screen_jpeg", "finger", "video_h264", "scrcpy_touch")
+FEATURES = ("tap_kind", "app", "bot_file", "touch", "app_list", "heat", "power", "display", "models", "audio", "update", "screen_jpeg", "finger", "video_h264", "scrcpy_touch", "tls")
 DISPLAY_SIZE = re.compile(r"[1-9][0-9]{2,4}x[1-9][0-9]{2,4}\Z")      #  the argument of `wm size`: two whole numbers, nothing else
 DISPLAY_WAS = re.compile(r"[0-9]{1,5}x[0-9]{1,5}\Z")
 DISPLAY_RECORD_BYTES = 64 * 1024
 DEFAULT_PORT = 8765
+DEFAULT_TLS_PORT = 8768     #  the same endpoints over TLS (agent 0.7.0); its certificate is pinned through /v1/pin
+PIN_NONCE = re.compile(r"[0-9a-f]{32,128}\Z")
+TLS_HANDSHAKE_SECONDS = 10
 MAX_BODY = 64 * 1024
 MAX_STROKES = 50
 MAX_TOUCHES = 64
@@ -2229,6 +2238,48 @@ class Bot:
         self.test.update(ok=ok, result=text, end=time.time())
 
 
+def ensure_certificate(folder, openssl="openssl"):
+    """The key and the self-signed certificate of this agent's TLS port, made the first time with openssl
+    (on Raspberry Pi OS already): (certificate file, key file), or None when they cannot be made. The key is
+    readable by its user only. Ten years: nothing renews it, and AIPlaysAll pins it, it does not trust it."""
+    cert = os.path.join(folder, "tls-cert.pem")
+    key = os.path.join(folder, "tls-key.pem")
+    if os.path.isfile(cert) and os.path.isfile(key):
+        return cert, key
+    os.makedirs(folder, exist_ok=True)
+    old = os.umask(0o077)
+    try:
+        result = subprocess.run(
+            [openssl, "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes",
+             "-days", "3650", "-subj", "/CN=aiplaysall-agent", "-keyout", key + ".new", "-out", cert + ".new"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        sys.stderr.write("No TLS: openssl could not make a certificate (%s)\n" % error)
+        return None
+    finally:
+        os.umask(old)
+    if result.returncode != 0 or not os.path.isfile(key + ".new") or not os.path.isfile(cert + ".new"):
+        sys.stderr.write("No TLS: openssl could not make a certificate (%s)\n" % result.stderr.decode("utf-8", "replace").strip())
+        return None
+    os.chmod(key + ".new", 0o600)
+    os.replace(key + ".new", key)
+    os.replace(cert + ".new", cert)
+    return cert, key
+
+
+def certificate_fingerprint(cert_file):
+    """The SHA-256 of the certificate (its DER form), as 64 hex digits: what AIPlaysAll pins."""
+    with open(cert_file, "r", encoding="ascii") as handle:
+        der = ssl.PEM_cert_to_DER_cert(handle.read())
+    return hashlib.sha256(der).hexdigest()
+
+
+def pin_proof(token, nonce, fingerprint):
+    """What /v1/pin answers with: proof that the one who knows the token gave this fingerprint for this nonce."""
+    message = ("aiplaysall-pin:%s:%s" % (nonce, fingerprint)).encode("ascii")
+    return hmac.new(token.encode("utf-8"), message, hashlib.sha256).hexdigest()
+
+
 def read_or_make_token(path):
     """The token of this agent: made at the first start, readable by its user only."""
     try:
@@ -2562,7 +2613,7 @@ def model_file(name, folders=MODEL_FOLDERS):
         return handle.read()
 
 
-def make_handler(phone, token, quiet=True, models=MODEL_FOLDERS, updater=None):
+def make_handler(phone, token, quiet=True, models=MODEL_FOLDERS, updater=None, tls=None):
     updater = updater if updater is not None else Updater()
     class Handler(BaseHTTPRequestHandler):
         server_version = "AIPlaysAllAgent/" + VERSION
@@ -2728,6 +2779,16 @@ def make_handler(phone, token, quiet=True, models=MODEL_FOLDERS, updater=None):
                 if method == "GET" and path == "/v1/ping":
                     return self._send(200, {"ok": True, "agent": "aiplaysall-agent", "version": VERSION,
                                            "features": list(FEATURES)})
+                if method == "GET" and path == "/v1/pin":
+                    if not tls or not tls.get("port"):
+                        return self._send(404, {"error": "this agent has no TLS port"})
+                    query = self.path.split("?", 1)[1] if "?" in self.path else ""
+                    values = dict(part.split("=", 1) for part in query.split("&") if "=" in part)
+                    nonce = values.get("nonce", "").lower()
+                    if not PIN_NONCE.match(nonce):
+                        return self._send(400, {"error": "nonce: 32 to 128 hex digits"})
+                    return self._send(200, {"ok": True, "port": tls["port"], "fingerprint": tls["fingerprint"],
+                                            "proof": pin_proof(token, nonce, tls["fingerprint"])})
                 if not self._authorized():
                     return self._send(401, {"error": "the token is missing or wrong"})
                 #  No lock: a tap does not wait for a picture that is being taken.
@@ -2844,10 +2905,44 @@ def make_handler(phone, token, quiet=True, models=MODEL_FOLDERS, updater=None):
     return Handler
 
 
-def make_server(phone, token, host, port, quiet=True, models=MODEL_FOLDERS, updater=None):
-    server = ThreadingHTTPServer((host, port), make_handler(phone, token, quiet, models, updater))
+def make_server(phone, token, host, port, quiet=True, models=MODEL_FOLDERS, updater=None, tls=None):
+    server = ThreadingHTTPServer((host, port), make_handler(phone, token, quiet, models, updater, tls))
     server.daemon_threads = True
     return server
+
+
+class TlsHttpServer(ThreadingHTTPServer):
+    """The same endpoints over TLS. The handshake runs in the thread of the connection, not in the one that
+    accepts: a client that hangs in it does not stop the others."""
+    daemon_threads = True
+
+    def __init__(self, address, handler, context):
+        self.context = context
+        super().__init__(address, handler)
+
+    def finish_request(self, request, client_address):
+        request.settimeout(TLS_HANDSHAKE_SECONDS)
+        try:
+            secured = self.context.wrap_socket(request, server_side=True)
+        except (ssl.SSLError, OSError):
+            return
+        secured.settimeout(None)
+        try:
+            self.RequestHandlerClass(secured, client_address, self)
+        finally:
+            secured.close()
+
+
+def make_tls_server(phone, token, host, port, cert_file, key_file, quiet=True, models=MODEL_FOLDERS, updater=None):
+    """The TLS port: (server, tls) where tls = {port, fingerprint} is what /v1/pin of both ports tells. The
+    plain server's handler is given the same dict, so that its /v1/pin answers too."""
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    context.load_cert_chain(cert_file, key_file)
+    tls = {"port": 0, "fingerprint": certificate_fingerprint(cert_file)}
+    server = TlsHttpServer((host, port), make_handler(phone, token, quiet, models, updater, tls), context)
+    tls["port"] = server.server_address[1]
+    return server, tls
 
 
 def measure(adb, count=20, out=None, control=None):
@@ -2941,6 +3036,9 @@ def main(argv=None):
     parser.add_argument("--systemctl", action="append", default=None, help="the command that starts and stops the bot's service, one argument at a time (for tests)")
     parser.add_argument("--bot-python", action="append", default=None, help="the python that runs a test of the bot, one argument at a time (for tests)")
     parser.add_argument("--token-file", default=os.path.expanduser("~/.aiplaysall-agent/token"))
+    parser.add_argument("--tls-port", type=int, default=DEFAULT_TLS_PORT,
+                        help="the port of the same endpoints over TLS (-1: none). Its certificate is made once, next to the token")
+    parser.add_argument("--openssl", default="openssl", help="the openssl program that makes the certificate")
     parser.add_argument("--print-token", action="store_true", help="print the token and end")
     parser.add_argument("--version", action="version", version=VERSION, help="print the version of the agent and end")
     parser.add_argument("--verbose", action="store_true", help="log every request")
@@ -2985,8 +3083,20 @@ def main(argv=None):
     h264 = H264Relay(adb, sound, args.display, [args.h264_cmd] + args.h264_arg if args.h264_cmd else None)
     phone = Phone(adb, args.display, video, bot, audio=AudioRelay(adb, sound), finger=Finger(adb, sound),
                   control=control, h264=h264)
-    server = make_server(phone, token, args.host, args.port, quiet=not args.verbose)
+    tls_server, tls = None, None
+    if args.tls_port >= 0:
+        files = ensure_certificate(os.path.dirname(os.path.abspath(args.token_file)), args.openssl)
+        if files:
+            try:
+                tls_server, tls = make_tls_server(phone, token, args.host, args.tls_port, files[0], files[1],
+                                                  quiet=not args.verbose)
+            except (OSError, ssl.SSLError) as error:
+                print("No TLS: port %d: %s" % (args.tls_port, error), flush=True)
+    server = make_server(phone, token, args.host, args.port, quiet=not args.verbose, tls=tls)
     print("AIPlaysAll agent %s listening on port %d" % (VERSION, server.server_address[1]), flush=True)
+    if tls_server:
+        threading.Thread(target=tls_server.serve_forever, name="tls", daemon=True).start()
+        print("TLS on port %d, certificate SHA-256 %s" % (tls["port"], tls["fingerprint"]), flush=True)
     print(("The live picture comes from scrcpy's server %s (screenrecord when it fails)" % scrcpy[1]) if scrcpy else
           "The live picture comes from screenrecord", flush=True)
     print(("The sound comes from scrcpy's server %s" % sound[1]) if sound else
@@ -3000,6 +3110,9 @@ def main(argv=None):
         pass
     finally:
         server.server_close()
+        if tls_server:
+            tls_server.shutdown()
+            tls_server.server_close()
     return 0
 
 
