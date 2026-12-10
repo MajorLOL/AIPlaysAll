@@ -877,6 +877,14 @@ static void accept_cmd_client(int lfd)
     log_line("command client from %s (state %s)", from_ip, state_name());
     int one = 1;
     setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
+    // A computer that goes away without closing (power, Wi-Fi, a cable) is
+    // noticed in about 11 s: no answer to 3 keepalives 2 s apart after 5 s
+    // of silence. recv() then fails and command_client_gone() releases.
+    int idle = 5, interval = 2, count = 3;
+    setsockopt(fd, SOL_SOCKET, SO_KEEPALIVE, &one, sizeof(one));
+    setsockopt(fd, IPPROTO_TCP, TCP_KEEPIDLE, &idle, sizeof(idle));
+    setsockopt(fd, IPPROTO_TCP, TCP_KEEPINTVL, &interval, sizeof(interval));
+    setsockopt(fd, IPPROTO_TCP, TCP_KEEPCNT, &count, sizeof(count));
     for (int i = 0; i < MAX_CLIENTS; i++) {
         if (cmd_clients[i].fd < 0) {
             cmd_clients[i].fd = fd;
@@ -939,6 +947,21 @@ static void read_video_client(int i)
     }
 }
 
+// A command client that sent the token is gone (closed, or its computer or
+// network went away and the keepalive gave up). When no other such client is
+// left, nobody can release what it held: the bridge lets go of every button,
+// stick and the touch screen itself, so that the GamePad does not keep a
+// button pressed on the Wii U. A client that never sent the token held nothing.
+static void command_client_gone(int was_authed)
+{
+    if (!was_authed || state == STATE_IDLE) return;
+    for (int k = 0; k < MAX_CLIENTS; k++) {
+        if (cmd_clients[k].fd >= 0 && cmd_clients[k].authed) return;
+    }
+    release_all();
+    log_line("the last command client is gone: released every button, stick and touch");
+}
+
 static void read_cmd_client(int i)
 {
     cmd_client_t *c = &cmd_clients[i];
@@ -947,6 +970,7 @@ static void read_cmd_client(int i)
     if (n <= 0) {
         close(c->fd);
         c->fd = -1;
+        command_client_gone(c->authed);
         return;
     }
     for (ssize_t k = 0; k < n; k++) {

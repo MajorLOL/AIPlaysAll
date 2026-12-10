@@ -111,6 +111,8 @@ Eén commando per regel. De brug antwoordt met `OK ...` of `ERR ...`. Gebeurteni
 | `RELEASE` | Alle knoppen, sticks en touch loslaten |
 | `IDR` | Vraag de Wii U om een volledig beeld (keyframe) |
 
+Valt de verbinding met AIPlaysAll weg (programma gecrasht, pc uit, wifi of kabel weg), dan laat de brug zelf alle knoppen, sticks en touch los zodra er geen ingelogde commandoclient meer over is, net als `RELEASE`. Een pc die zonder afmelden verdwijnt, merkt de brug binnen ongeveer 11 seconden (TCP-keepalive), zodat de Wii U niet blijft lopen of een knop ingedrukt houdt.
+
 Foutcodes komen uit `vanilla.h` van Vanilla. AIPlaysAll zet in zijn logboek wat elke code betekent. De belangrijkste:
 
 | Code | Betekenis | Wat te doen |
