@@ -1503,6 +1503,7 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/Assistant/Assistant_GitHub.h
     Source/AIPlaysAll/Assistant/Assistant_Http.cpp
     Source/AIPlaysAll/Assistant/Assistant_Http.h
+    Source/AIPlaysAll/Assistant/Assistant_Models.h
     Source/AIPlaysAll/Assistant/Assistant_Mcp.cpp
     Source/AIPlaysAll/Assistant/Assistant_Mcp.h
     Source/AIPlaysAll/Assistant/Assistant_McpServer.cpp

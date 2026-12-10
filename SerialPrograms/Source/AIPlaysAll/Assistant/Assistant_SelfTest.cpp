@@ -6,6 +6,7 @@
  */
 
 #include <deque>
+#include <iterator>
 #include <map>
 #include <utility>
 #include <cstdlib>
@@ -29,6 +30,7 @@
 #include "Assistant_Budget.h"
 #include "Assistant_Claude.h"
 #include "Assistant_Mcp.h"
+#include "Assistant_Models.h"
 #include "Assistant_McpServer.h"
 #include "Assistant_Play.h"
 #include "Assistant_Settings.h"
@@ -611,6 +613,26 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
         );
         check(estimate_cost("claude-opus-5-5", 0, 0, 1000000, 0, usd) && about_equal(usd, 0.20), "the price of Opus's cache");
         check(!estimate_cost("some-other-model", 1, 1, 1, 1, usd), "a model without a known price");
+        //  The models of Assistant_Models.h: each has a price (for a short
+        //  request: Haiku costs more above 100,000 tokens), a hint and a
+        //  place in the list, and the defaults are among them.
+        bool all_known = true;
+        for (const Models::Spec& spec : Models::ALL){
+            double each = 0;
+            bool listed = false;
+            for (const ModelChoice& choice : known_models()){
+                listed = listed || choice.id == spec.id;
+            }
+            all_known = all_known && listed && !model_hint(spec.id).isEmpty() &&
+                estimate_cost(spec.id, 1000, 0, 0, 0, each) && about_equal(each * 1000, spec.input);
+        }
+        check(all_known && known_models().size() == std::size(Models::ALL), "every model has a price, a hint and a place in the list");
+        bool defaults_known = true;
+        for (const char* id : {Models::CHAT_DEFAULT, Models::PLAY_DEFAULT, Models::WATCH}){
+            double each = 0;
+            defaults_known = defaults_known && estimate_cost(id, 1, 0, 0, 0, each);
+        }
+        check(defaults_known && Settings().chat_model == Models::CHAT_DEFAULT, "the default models are known");
         Usage usage;
         usage.input = 12400;
         usage.requests = 1;

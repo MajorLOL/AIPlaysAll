@@ -19,6 +19,7 @@
 #define PokemonAutomation_AIPlaysAll_Assistant_Settings_H
 
 #include <QString>
+#include "Assistant_Models.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -96,7 +97,7 @@ private:
 struct Settings{
     //  The model of the chat. (A program in which Claude plays has the
     //  model among its own options.)
-    QString chat_model = "claude-sonnet-5-5";
+    QString chat_model = Models::CHAT_DEFAULT;
     //  "low", "medium", "high". Empty: the model's own default.
     QString chat_effort;
     //  Ask whether to go on each time a conversation has cost this much

@@ -16,6 +16,7 @@
 #include <QJsonObject>
 #include <QString>
 #include "Common/Cpp/CancellableScope.h"
+#include "AIPlaysAll/Assistant/Assistant_Models.h"
 #include "ClaudePlays_Engine.h"
 #include "ClaudePlays_Takeover.h"
 
@@ -113,12 +114,12 @@ std::string timing_line(const Timing& timing, const std::string& who){
 
 const char* model_id(Model model){
     switch (model){
-    case Model::HAIKU:      return "claude-haiku-5-5";
-    case Model::SONNET:     return "claude-sonnet-5-5";
-    case Model::OPUS:       return "claude-opus-5-5";
-    case Model::FABLE:      return "claude-fable-5-2";
+    case Model::HAIKU:      return Assistant::Models::HAIKU;
+    case Model::SONNET:     return Assistant::Models::SONNET;
+    case Model::OPUS:       return Assistant::Models::OPUS;
+    case Model::FABLE:      return Assistant::Models::FABLE;
     }
-    return "claude-haiku-5-5";
+    return Assistant::Models::PLAY_DEFAULT;
 }
 
 

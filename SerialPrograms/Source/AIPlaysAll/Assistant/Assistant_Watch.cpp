@@ -12,6 +12,7 @@
 #include <QTimer>
 #include "AIPlaysAll/AIPlaysAll_Language.h"
 #include "Assistant_Service.h"
+#include "Assistant_Models.h"
 #include "Assistant_Watch.h"
 
 namespace PokemonAutomation{
@@ -21,7 +22,7 @@ namespace Assistant{
 
 namespace{
 
-const char* const WATCH_MODEL = "claude-haiku-5-5";
+const char* const WATCH_MODEL = Models::WATCH;
 
 const char* const WATCH_INSTRUCTIONS =
     "You check the video of a game console while a program plays a game on it by itself. You get one "
