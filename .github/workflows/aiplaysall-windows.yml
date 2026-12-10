@@ -1606,6 +1606,14 @@ jobs:
               echo "Since $PREV: https://github.com/$REPO/compare/$PREV...$TAG"
               echo
             fi
+            #  What is known to be broken: the points of docs/KNOWN-ISSUES.md
+            #  at this commit (.github/scripts/known_issues.py). After "What's
+            #  new", so the program's list of changes stops before it.
+            KNOWN=$(python3 .github/scripts/known_issues.py "$REPO" "${{ github.sha }}" || true)
+            if [ -n "$KNOWN" ]; then
+              echo "$KNOWN"
+              echo
+            fi
             echo "## About this build"
             echo
             echo "AIPlaysAll, a personal fork of Pokemon Automation's SerialPrograms. Unzip, then run AIPlaysAll.exe; a later build can be installed from the program itself (About, or the question at its start). Pokemon Automation's files (the pictures and OCR models its programs read the games with, and the firmware of the boards) are not in the zip: the program downloads them from Pokemon Automation's GitHub at its first start (about 120 MB, once, while the intro and the setup run), and the model for Japanese and Chinese the first time a program needs it. This build passed its interface test: it started on the build machine, without settings, and took pictures of its own interface. Every change on main becomes such a build (a dev build); one that was tried by hand on a console is then marked as a release, a beta, and the program offers only the betas unless About is set to every build. For non-commercial use. Built from ${{ github.sha }}. The program is not signed with a certificate, so Windows may warn when you start it: compare the SHA-256 of the zip you downloaded with this one before you do. In a Command Prompt in your Downloads folder: certutil -hashfile AIPlaysAll-Windows.zip SHA256 (PowerShell: Get-FileHash AIPlaysAll-Windows.zip). SHA-256 of AIPlaysAll-Windows.zip: $SHA256"
