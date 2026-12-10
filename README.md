@@ -2,68 +2,91 @@
 
 <img src="IconResource/aiplaysall-logo.png" width="560" alt="AIPlaysAll: four blue direction keys around a round button with a play sign, and the name AIPlaysAll">
 
-**AIPlaysAll plays games for you.** It watches the screen through a capture card and presses the buttons through a small controller board (or a Raspberry Pi, or the network). Run a ready-made program, record and replay a macro, or let Claude, Anthropic's AI, play toward a goal you write down.
+**AIPlaysAll plays your console or phone for you.** It watches the screen through a capture card and presses the buttons through a small controller board (or a Raspberry Pi, or the network). Run a ready-made program, record and replay a macro, or let Claude, Anthropic's AI, play toward a goal you write down.
 
-It is a Windows program (with experimental builds for Linux and macOS) and a personal fork of [Pokémon Automation](https://github.com/PokemonAutomation/Arduino-Source)'s SerialPrograms. On the Nintendo Switch it has all of Pokémon Automation's programs, plus a program that plays the whole story of Pokémon FireRed and LeafGreen. More than a dozen other consoles and an Android phone are new and **experimental**.
+**Who it is for:** Pokémon players who want hunts, eggs or a whole story played for them, people who want to automate another game or console, and testers who help find out what works on real hardware.
 
-Live on Twitch, where the chat votes on what it does next: [twitch.tv/aiplaysall](https://www.twitch.tv/aiplaysall).
+Windows is the main platform; Linux (AppImage) and macOS (Apple Silicon, not signed by Apple) are experimental. It is a personal fork of [Pokémon Automation](https://github.com/PokemonAutomation/Arduino-Source)'s SerialPrograms: on the Nintendo Switch it has all of Pokémon Automation's programs, plus a program that plays the story of Pokémon FireRed and LeafGreen.
+
+> **At your own risk:** automation in an online game can get an account or a console banned, and the Pokémon GO bot is against Niantic's Terms of Service. Read [the full warning](#at-your-own-risk) before you start.
+
+**Help and testers:** [AIPlaysAll Discord](https://discord.gg/Nph2NBR4cr) · [issues](https://github.com/MajorLOL/AIPlaysAll/issues) · live on [twitch.tv/aiplaysall](https://www.twitch.tv/aiplaysall), where the chat votes on what it does next.
 
 ## Start here
 
-1. **Download** `AIPlaysAll-Windows.zip` from [releases](https://github.com/MajorLOL/AIPlaysAll/releases), unzip it into a folder of its own and run `AIPlaysAll.exe`.
+1. **Download** `AIPlaysAll-Windows.zip` from [releases](https://github.com/MajorLOL/AIPlaysAll/releases), unzip it into a folder of its own and run `AIPlaysAll.exe`. **There is no stable release yet:** take the newest beta, or the newest dev build while there is no beta ([which build](#which-build-to-take)).
 2. **Follow the setup** at the first start: language, console, board, game.
 3. **Read the [quick start for testers](docs/QUICKSTART.md)**: the setup, a first program and how to report a problem, on one page.
 
-The program updates itself and keeps your settings. Problems and questions: [issues](https://github.com/MajorLOL/AIPlaysAll/issues) or the [AIPlaysAll Discord](https://discord.gg/Nph2NBR4cr), not the Pokémon Automation team.
+The program updates itself and keeps your settings. Ask AIPlaysAll's Discord or issues for help, not the Pokémon Automation team.
 
-## What works, and what is not tried yet
+## What works
 
-Every change is built and tested by GitHub Actions (the interface, the setup, every language, the update, a simulated phone, and Pokémon Automation's own image tests). But a build machine has no console, so most new parts have **never run on real hardware**.
+GitHub Actions builds and tests every change: the interface, the setup, every language, the update, a simulated phone, and Pokémon Automation's own image tests. But a build machine has no console, so "experimental" here means just that: not yet, or hardly, tried on real hardware. The table lists each part with its status:
 
-| | Status |
+✅ works on real hardware · 🔶 in test: runs on real hardware, still has known problems · 🧪 experimental, first runs on real hardware · ⬜ experimental, not tried on real hardware yet
+
+| | Part |
 |---|---|
-| Nintendo Switch and Switch 2 with Pokémon Automation's programs (Pico W, Pico 2 W, ESP32, ESP32-S3) | **Works**, as in Pokémon Automation |
-| FireRed / LeafGreen **AutoStory** on a Switch | **Beta**: runs on a real Switch past Lt. Surge and Erika to Route 13, still stops at some places |
-| The setup, the self-test, the updates, the OBS panel, an Elgato HD60 X capture card, two installations at once (Pokémon GO next to FireRed) | Used on a real PC |
-| **AI Plays** (Claude plays toward a goal) and **Macro**, on every console | Experimental |
-| Android phone with a Raspberry Pi: Pokémon GO **Auto play** (every GO app in turn, eggs, GO Battle League, the best teams) | Experimental, first runs on a real phone |
-| PlayStation 3, Xbox, Xbox 360, retro consoles (BlueRetro), PS4/PS5 and Xbox One/Series, Steam Deck, iPhone, PlayStation Classic, Wii U, Vita, 3DS | Experimental, **not tried on the console yet** |
-| Twitch stream with chat votes, streaming without OBS | Experimental |
-| **Linux** (AppImage) and **macOS** (Apple Silicon, not signed by Apple), and remote control in the browser | Experimental, built and tested without a screen only: [Linux and macOS](docs/LINUX-MAC.md) |
+| ✅ | Nintendo Switch and Switch 2 with all of Pokémon Automation's programs, on the same boards (Pico W, Pico 2 W, ESP32, ESP32-S3): these are Pokémon Automation's own, unchanged |
+| ✅ | The setup, the self-test, the updates, the OBS panel, an Elgato HD60 X capture card, two installations at once |
+| 🔶 | FireRed / LeafGreen **AutoStory** on a Switch ([known limitations](#known-limitations)) |
+| 🧪 | Android phone with a Raspberry Pi: Pokémon GO **Auto play** (every GO app in turn, eggs, GO Battle League, the best teams) |
+| 🧪 | **AI Plays** (Claude plays toward a goal; Claude is the only AI it uses) and **Macro**, on every console |
+| ⬜ | PlayStation 3, Xbox, Xbox 360, retro consoles (BlueRetro), PS4/PS5 and Xbox One/Series, Steam Deck, iPhone, PlayStation Classic, Wii U, Vita, 3DS |
+| ⬜ | FireRed / LeafGreen in the built-in mGBA emulator; the phone on this computer's USB without a Pi |
+| ⬜ | Twitch stream with chat votes, streaming without OBS |
+| ⬜ | **Linux** and **macOS**, and remote control in the browser: built and tested without a screen only ([Linux and macOS](docs/LINUX-MAC.md)) |
 
-**In development** (open pull requests, not in a build yet): *Find the target myself* in FRLG Static and Gift RNG. What comes next: the [roadmap](ROADMAP.md) and the [milestones](MILESTONES.md).
+Have one of these? The [hardware test list](docs/HARDWARE-TESTS.md) says what to try and what you should see. What comes next: the [roadmap](ROADMAP.md) and the [milestones](MILESTONES.md).
 
-Have one of these? The [hardware test list](docs/HARDWARE-TESTS.md) says what to try and what you should see.
+## Known limitations
+
+- **AutoStory** runs on a real Switch past Lt. Surge and Erika to Route 13, but still stops at some places; the [chapter guide](docs/FRLG-AUTOSTORY.md) shows where it goes.
+- **Most consoles** above have never been tried with a real console: expect setup problems, and tell us what you find.
+- **Pokémon GO Auto play** has only run on a few phones, and using it is against Niantic's Terms of Service.
+- **Linux and macOS** have not yet run with a board and a capture card on a real computer; the Mac app is not signed, so macOS warns about it.
 
 ## Which build to take
 
 | Channel | What it is | When |
 |---|---|---|
 | **Stable** | A beta that ran a week without a serious report. For new users. | About once a month (none yet) |
-| **Beta** | A dev build that ran two days without a new error, and was tried by hand on a console. For testers. | About once a week |
+| **Beta** | A dev build that ran two days without a new error, and was tried by hand on a console. For testers. | About once a week (none yet) |
 | **Dev** | Every change merged into `main` whose tests passed. For whoever develops. | Several a day |
 
-Until the first stable build, take the newest beta, or the newest build when there is no beta yet. In the program, **About** chooses which channel it follows.
+In the program, **About** chooses which channel it follows. A build is called `0.3.0.12`: the 12th build of version 0.3. The version goes up only when a [milestone](MILESTONES.md) is reached; 1.0 is AutoStory playing all of FireRed and LeafGreen.
 
 ## Read more
 
 | | |
 |---|---|
 | [Quick start for testers](docs/QUICKSTART.md) | Install, set up, a first program, report a problem |
-| [What it does](docs/FEATURES.md) | Every feature, the setup, the languages, the phone, a Claude API key, and what differs from Pokémon Automation |
+| [What it does](docs/FEATURES.md) | Every feature, the languages, the phone, a Claude API key, and what differs from Pokémon Automation |
 | [Consoles](docs/CONSOLES.md) | Every console: what goes in between, which buttons, what is not known yet |
 | [Hardware tests](docs/HARDWARE-TESTS.md) | What to try on real hardware, item by item |
+| [Pokémon GO Auto play](docs/GO-AUTOPLAY.md) | What Auto play does, its options, and what to do when it gets stuck |
+
+<details>
+<summary>More: streaming, Linux and macOS, the phone, Claude, licenses</summary>
+
+| | |
+|---|---|
 | [Streaming](docs/STREAMING.md) | OBS, Twitch and Discord |
-| [Linux and macOS](docs/LINUX-MAC.md) | The experimental builds, how to open the unsigned Mac app, and the remote control in the browser |
-| [Pokémon GO Auto play](docs/GO-AUTOPLAY.md) | What Auto play does, its options, and what to do when it gets stuck; [every step](docs/GO-AUTOPLAY-STEPS.md) of a run |
+| [Linux and macOS](docs/LINUX-MAC.md) | The experimental builds, opening the unsigned Mac app, the remote control in the browser |
+| [Every step of a GO run](docs/GO-AUTOPLAY-STEPS.md) | Auto play step by step |
 | [The phone](Mobile) | The Pokémon GO bot for a Raspberry Pi and an Android phone |
 | [Claude in the program](SerialPrograms/Source/AIPlaysAll/ASSISTANT.md) | The Claude panel and AI Plays, and what Claude may and may not do |
-| [Developing](docs/DEVELOPING.md) | Building, the tests, where the code is, translations |
-| [Milestones](MILESTONES.md) | What each version (0.3, 0.4, ... 1.0) stands for, and what is left for 1.0 |
 | [Roadmap](ROADMAP.md) and [changes](CHANGES.md) | What is planned, and everything that differs from Pokémon Automation |
 | [Licenses](docs/LICENSES.md) | The licenses of the code, the fonts and the libraries |
 
+</details>
+
 The Switch hardware and its setup are the same as for Pokémon Automation: see [its documentation](https://pokemonautomation.github.io/).
+
+## Developing
+
+Building, the tests, where the code is and the translations: [docs/DEVELOPING.md](docs/DEVELOPING.md). Changes made with an AI coding assistant are welcome here: see [CONTRIBUTING.md](CONTRIBUTING.md#using-ai-in-aiplaysall), and [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md) for the rules agents follow.
 
 ## At your own risk
 

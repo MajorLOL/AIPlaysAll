@@ -483,7 +483,7 @@
  "On a Raspberry Pi, over USB": "An einem Raspberry Pi, per USB",
  "The token that the installer printed": "Das Token, das das Installationsprogramm angezeigt hat",
  "Connect the Raspberry Pi": "Raspberry Pi verbinden",
- "The phone is plugged into a Raspberry Pi that runs the AIPlaysAll agent. AIPlaysAll sees the screen of the phone and taps it through the Pi.": "Das Telefon ist an einen Raspberry Pi angeschlossen, auf dem der Claude-GG-Agent läuft. AIPlaysAll sieht den Bildschirm des Telefons und tippt darauf über den Pi.",
+ "The phone is plugged into a Raspberry Pi that runs the AIPlaysAll agent. AIPlaysAll sees the screen of the phone and taps it through the Pi.": "Das Telefon ist an einen Raspberry Pi angeschlossen, auf dem der AIPlaysAll-Agent läuft. AIPlaysAll sieht den Bildschirm des Telefons und tippt darauf über den Pi.",
  "Address of the Raspberry Pi": "Adresse des Raspberry Pi",
  "Token": "Token",
  "Testing...": "Teste...",
