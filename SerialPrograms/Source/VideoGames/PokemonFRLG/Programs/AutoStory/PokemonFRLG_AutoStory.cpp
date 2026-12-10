@@ -18,11 +18,13 @@
  */
 
 #include <algorithm>
+#include <bit>
 #include <cctype>
 #include <cmath>
 #include <cstdlib>
 #include <exception>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 #include "Common/Cpp/Exceptions.h"
@@ -43,6 +45,8 @@
 #include "Pokemon/Pokemon_Strings.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Navigation.h"
 #include "AIPlaysAll/AIPlaysAll_StoryProgress.h"
+#include "AIPlaysAll/AIPlaysAll_FrlgMemory.h"
+#include "NintendoSwitch/Controllers/MgbaLink/NintendoSwitch_MgbaLink_ProController.h"
 #include "AIPlaysAll/Assistant/Assistant_Play.h"
 #include "VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudePlays.h"
 #include "PokemonFRLG_AutoStoryScript.h"
@@ -3434,6 +3438,73 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         std::string(GAME_VERSION == GameVersion::LEAFGREEN ? "Pokemon LeafGreen" : "Pokemon FireRed") + ": AutoStory",
         badge_names
     );
+    //  On mGBA the game's own memory is a second source next to the picture
+    //  (AIPlaysAll_FrlgMemory.h, the reader of AI Plays): at the start of
+    //  each segment the log gets the team, the badges and the money as the
+    //  game has them, and the badges are held against the story's. Only
+    //  notes for now: the reader has run on made-up memory only (hardware
+    //  test 3.3); once a real run agrees, a wrong count can stop the run.
+    //  Nothing on a Switch, or with a bridge.lua older than 0.2.
+    uint32_t memory_party = 0;
+    bool memory_warned = false;
+    bool memory_start_checked = false;
+    auto game_memory = [&]() -> std::optional<AIPlaysAll::FrlgMemory::Snapshot>{
+        ProController_MgbaLink* mgba = dynamic_cast<ProController_MgbaLink*>(&context.controller());
+        if (mgba == nullptr){
+            return std::nullopt;
+        }
+        try{
+            const uint32_t known = memory_party;
+            AIPlaysAll::FrlgMemory::Snapshot snapshot = AIPlaysAll::FrlgMemory::read_snapshot(
+                [mgba](uint32_t address, size_t bytes){
+                    return mgba->read_memory(address, bytes);
+                },
+                known != 0 ? std::optional<uint32_t>(known) : std::nullopt
+            );
+            if (snapshot.party_address){
+                memory_party = *snapshot.party_address;
+            }
+            return snapshot;
+        }catch (ConnectionException& e){
+            if (!memory_warned){
+                memory_warned = true;
+                env.log("The game's memory could not be read on mGBA (bridge.lua 0.2 or later reads it): " + e.message(), COLOR_ORANGE);
+            }
+            return std::nullopt;
+        }
+    };
+    auto check_game_memory = [&](const StorySegment& at, size_t badges_expected, size_t step){
+        const std::optional<AIPlaysAll::FrlgMemory::Snapshot> snapshot = game_memory();
+        if (!snapshot){
+            return;
+        }
+        env.log("Game memory (mGBA): " + AIPlaysAll::FrlgMemory::describe(*snapshot, false), COLOR_BLUE);
+        const bool first = !memory_start_checked;
+        memory_start_checked = true;
+        //  The count is only known when the story names all eight badges.
+        if (!snapshot->progress || badge_names.size() != 8){
+            return;
+        }
+        const size_t badges = (size_t)std::popcount((unsigned)snapshot->progress->badges);
+        if (badges < badges_expected){
+            env.log(
+                "The game's memory has " + std::to_string(badges) + " badges, and " + segment_name(at) + " comes after " +
+                std::to_string(badges_expected) + "." +
+                (first
+                    ? std::string(" The save is likely an older one than this segment: check the segment and step to start at.")
+                    : std::string(" A gym leader the program counted as beaten was not, in the game.")),
+                COLOR_RED
+            );
+            story_note(rt, "Game memory: " + std::to_string(badges) + " badges, the story expected " + std::to_string(badges_expected), COLOR_RED);
+        }else if (badges > badges_expected + 1 || (badges == badges_expected + 1 && step == 0)){
+            //  (One more in the middle of a gym's segment: won before the save.)
+            env.log(
+                "The game's memory has " + std::to_string(badges) + " badges, and " + segment_name(at) + " comes after " +
+                std::to_string(badges_expected) + ": the save is likely from later in the story than this segment.",
+                COLOR_ORANGE
+            );
+        }
+    };
     std::unique_ptr<AIPlaysAll::Twitch::OverlayServer> progress_server;
     if (!twitch){
         const uint16_t port = AIPlaysAll::Twitch::global_twitch_settings().OVERLAY_PORT;
@@ -3550,6 +3621,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 segment.chapter, segment.id, segment.title,
                 current_segment + 1, script.segment_count, badges_had
             );
+            check_game_memory(segment, badges_had, current_step);
         }
         if (current_step == 0){
             send_program_status_notification(
