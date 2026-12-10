@@ -59,6 +59,10 @@ Switches playable(const Switches& asked, bool heat){
     if (out.find("sight_vote") == out.end()){
         out["sight_vote"] = true;
     }
+    //  The sight filters (feet of the trainer, the Rocket "R", the thorough look at a small stop out of reach): the same.
+    if (out.find("sight_filters") == out.end()){
+        out["sight_filters"] = true;
+    }
     return out;
 }
 

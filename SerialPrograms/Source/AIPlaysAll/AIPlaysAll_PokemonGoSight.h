@@ -83,6 +83,7 @@ private:
 
     QString m_folder;                   //  .../sight (empty: nothing is written)
     std::function<void(const QString&)> m_log;
+    QString m_run;                      //  when this bot started: the looks of a run are numbered from 1 again (records carry it)
     int64_t m_bytes = 0;                //  what the pictures of the diary take now
     bool m_full_told = false;
     int m_looks = 0;

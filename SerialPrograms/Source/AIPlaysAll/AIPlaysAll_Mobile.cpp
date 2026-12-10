@@ -2940,7 +2940,8 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                           "and it stays off when the person switched it off");
                     check(host.reads_heat(), "the fake agent tells the temperatures");
                     //  The sight diary (only the numbers here: no folder) and the bars of the map looks from sight-thresholds.json.
-                    check(bot.setting("sight_vote", false), "the vote over pictures for weak hits on the map is on");
+                    check(bot.setting("sight_vote", false) && bot.setting("sight_filters", false),
+                          "the vote over pictures for weak hits on the map and the sight filters are on");
                     {
                         QStringList lines;
                         PokemonGo::Sight::Diary diary(QString(), [&](const QString& line){ lines.append(line); });
