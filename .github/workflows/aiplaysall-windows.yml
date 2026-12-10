@@ -1551,6 +1551,23 @@ jobs:
             exit 1
           fi
 
+      #  A software bill of materials (CycloneDX 1.6 JSON): what the zip is
+      #  made of, with versions, licenses and hashes, read from the files that
+      #  pin them (.github/scripts/sbom.py). It goes on the release next to the
+      #  zip. When the script fails, the build is published without it.
+      - name: Software bill of materials
+        shell: bash
+        env:
+          BUILD_NUMBER: ${{ needs.build.outputs.build_number }}
+          SHA256: ${{ needs.build.outputs.sha256 }}
+        run: |
+          if python3 .github/scripts/sbom.py "$BUILD_NUMBER" "${{ github.sha }}" "$SHA256" AIPlaysAll-Windows.sbom.cdx.json; then
+            python3 -c "import json; d = json.load(open('AIPlaysAll-Windows.sbom.cdx.json')); print(len(d['components']), 'components')"
+          else
+            echo "::warning::No SBOM: sbom.py failed (see above). The build is published without it."
+            rm -f AIPlaysAll-Windows.sbom.cdx.json
+          fi
+
       - name: Publish pre-release
         shell: bash
         env:
@@ -1594,9 +1611,13 @@ jobs:
             echo "AIPlaysAll, a personal fork of Pokemon Automation's SerialPrograms. Unzip, then run AIPlaysAll.exe; a later build can be installed from the program itself (About, or the question at its start). Pokemon Automation's files (the pictures and OCR models its programs read the games with, and the firmware of the boards) are not in the zip: the program downloads them from Pokemon Automation's GitHub at its first start (about 120 MB, once, while the intro and the setup run), and the model for Japanese and Chinese the first time a program needs it. This build passed its interface test: it started on the build machine, without settings, and took pictures of its own interface. Every change on main becomes such a build (a dev build); one that was tried by hand on a console is then marked as a release, a beta, and the program offers only the betas unless About is set to every build. For non-commercial use. Built from ${{ github.sha }}. The program is not signed with a certificate, so Windows may warn when you start it: compare the SHA-256 of the zip you downloaded with this one before you do. In a Command Prompt in your Downloads folder: certutil -hashfile AIPlaysAll-Windows.zip SHA256 (PowerShell: Get-FileHash AIPlaysAll-Windows.zip). SHA-256 of AIPlaysAll-Windows.zip: $SHA256"
           } > release-notes.md
           cat release-notes.md
-          # Only the program itself goes on the release. The pictures of the
-          # interface test stay in the workflow artifact, to look at there.
-          gh release create "$TAG" AIPlaysAll-Windows.zip \
+          # Only the program itself and its SBOM go on the release. The pictures
+          # of the interface test stay in the workflow artifact, to look at there.
+          FILES=(AIPlaysAll-Windows.zip)
+          if [ -f AIPlaysAll-Windows.sbom.cdx.json ]; then
+            FILES+=(AIPlaysAll-Windows.sbom.cdx.json)
+          fi
+          gh release create "$TAG" "${FILES[@]}" \
             --repo "$REPO" \
             --target "${{ github.sha }}" \
             --prerelease \

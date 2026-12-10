@@ -28,6 +28,8 @@ Dependencies, as in Pokémon Automation:
 
 mGBA is not kept in this repository: the build downloads the release tag named in [SerialPrograms/cmake/Mgba.cmake](../SerialPrograms/cmake/Mgba.cmake) from [github.com/mgba-emu/mgba](https://github.com/mgba-emu/mgba) and links it, unmodified, into the program. That is also where its source is for whoever gets a build (MPL 2.0, section 3.2). The program loads only a game file you choose; no game, BIOS or picture of a game comes with it.
 
+Each release also carries a software bill of materials, `AIPlaysAll-Windows.sbom.cdx.json` (CycloneDX 1.6): the components of the zip with their versions, licenses and the SHA-256 of the precompiled files, made by [.github/scripts/sbom.py](../.github/scripts/sbom.py) from the files that pin them.
+
 The full text of each license goes with the builds, in the folder `Licenses` ([SerialPrograms/Source/AIPlaysAll/Licenses](../SerialPrograms/Source/AIPlaysAll/Licenses)).
 
 A tiny part of Pokémon Automation is not open source: by its own README, "mostly related to telemetry and internal research experiments". That part is not in this repository, so a build of AIPlaysAll does not contain it.
