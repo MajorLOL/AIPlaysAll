@@ -95,6 +95,8 @@ public:
     //  json.dumps(value, separators=(",", ":")): objects in their own order.
     std::string dump_ordered() const;
     void dump_ordered(std::string& out) const;
+    //  json.dump(value, indent=n): objects in their own order.
+    void dump_indented(std::string& out, int indent, int level = 0) const;
 
     bool operator==(const Json& x) const;
     bool operator!=(const Json& x) const{ return !(*this == x); }

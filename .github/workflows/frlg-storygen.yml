@@ -14,7 +14,8 @@ name: FRLG generator in C++
 #      every recorded search again (each answer has to be the same) and
 #      holds its story against the Python one, segment by segment: the spec
 #      (story_spec.py), then the built story of each starter (story.py), every
-#      segment and every leg.
+#      segment and every leg; at last it writes the header itself and it has to
+#      be the one in the repository, byte for byte (story.json too).
 #
 # Runs only when the generator, its C++ port or this file changes.
 
@@ -134,3 +135,13 @@ jobs:
           exe=build/frlg_storygen
           if [ -f build/Release/frlg_storygen.exe ]; then exe=build/Release/frlg_storygen.exe; fi
           "$exe" check-story --decomp pokefirered --expect story.json --show 10
+
+      - name: The header, written by the C++ generator
+        shell: bash
+        run: |
+          exe=build/frlg_storygen
+          if [ -f build/Release/frlg_storygen.exe ]; then exe=build/Release/frlg_storygen.exe; fi
+          "$exe" generate --decomp pokefirered --out out-cpp
+          cmp out-cpp/PokemonFRLG_AutoStoryData.h \
+              SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryData.h
+          cmp out-cpp/story.json story.json

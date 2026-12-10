@@ -21,6 +21,8 @@ add_executable(frlg_storygen
     Source/Decomp.h
     Source/Engine.cpp
     Source/Engine.h
+    Source/Generate.cpp
+    Source/Generate.h
     Source/Spec.cpp
     Source/Spec.h
     Source/Spec_Base.cpp

@@ -23,6 +23,7 @@
 #include <string>
 #include <vector>
 #include "Engine.h"
+#include "Generate.h"
 #include "Spec.h"
 #include "Story.h"
 
@@ -40,6 +41,9 @@ int usage(){
         "      Compares the story (initial state, then each segment) with the\n"
         "      lines check/spec_dump.py wrote. --partial: only the segments the\n"
         "      C++ has so far (while the story is being moved).\n"
+        "  frlg_storygen generate --decomp <pokefirered> --out <dir> [--variants A,B]\n"
+        "      Builds the story of each starter and writes PokemonFRLG_AutoStoryData.h,\n"
+        "      story.json and STORY.md (as generate.py; no pictures).\n"
         "  frlg_storygen check-story --decomp <pokefirered> --expect <story.json> [--variants A,B] [--show N]\n"
         "      Builds the story for each starter and compares every segment and\n"
         "      every leg with the story.json of generate.py.\n"
@@ -326,7 +330,7 @@ int main(int argc, char* argv[]){
         return usage();
     }
     std::string cmd = argv[1];
-    std::string decomp, trace, expect;
+    std::string decomp, trace, expect, out;
     std::string variants = "BULBASAUR,SQUIRTLE,CHARMANDER";
     int show = 5;
     bool partial = false;
@@ -338,6 +342,8 @@ int main(int argc, char* argv[]){
             trace = argv[++i];
         }else if (a == "--expect" && i + 1 < argc){
             expect = argv[++i];
+        }else if (a == "--out" && i + 1 < argc){
+            out = argv[++i];
         }else if (a == "--variants" && i + 1 < argc){
             variants = argv[++i];
         }else if (a == "--partial"){
@@ -351,6 +357,9 @@ int main(int argc, char* argv[]){
     try{
         if (cmd == "check-routes" && !decomp.empty() && !trace.empty()){
             return check_routes(decomp, trace, show);
+        }
+        if (cmd == "generate" && !decomp.empty() && !out.empty()){
+            return generate(decomp, out, variants);
         }
         if (cmd == "check-story" && !decomp.empty() && !expect.empty()){
             return check_story(decomp, expect, variants, show);

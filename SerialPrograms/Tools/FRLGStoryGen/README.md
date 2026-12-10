@@ -16,8 +16,8 @@ and needs no build of it.
 | 1 | `frlg_data.py`, `engine.py` (map data, route search) | `Source/Decomp.*`, `Source/Engine.*` | Done: all 10,323 route searches of a whole run are the same |
 | 2 | `story_spec.py` (the story itself: 226 segments) | `Source/Spec*.cpp` | Done: every segment the same, key order included |
 | 3 | `story.py` (steps and walking legs) | `Source/Story*.cpp` | Done: every segment and every leg of all three starters the same |
-| 4 | `generate.py` (`PokemonFRLG_AutoStoryData.h`, byte for byte) | | Next |
-| 5 | `gen_dex.py`, `dex_availability.py`, `dex_report.py`, `chapter_guide.py` | | |
+| 4 | `generate.py` (`PokemonFRLG_AutoStoryData.h`, byte for byte) | `Source/Generate.*` | Done: header, `story.json` and `STORY.md` byte for byte the same |
+| 5 | `gen_dex.py`, `dex_availability.py`, `dex_report.py`, `chapter_guide.py` | | Next |
 | 6 | Remove the Python; the Emerald generator (`PokemonRSE/AutoStory/`, same engine) moves with it | | |
 
 The simulations (`battle_sim.py`, `team_sim.py`, `x_items_sim.py`,
@@ -31,6 +31,17 @@ of making the headers; they are decided on after step 6.
 cmake -S SerialPrograms/Tools/FRLGStoryGen -B build-storygen -DCMAKE_BUILD_TYPE=Release
 cmake --build build-storygen --config Release
 ```
+
+## Making the header
+
+```
+build-storygen/frlg_storygen generate --decomp /path/to/pokefirered --out out
+```
+
+writes `PokemonFRLG_AutoStoryData.h`, `story.json` and `STORY.md` as
+`generate.py --no-images` does, byte for byte, in about a minute (the
+pictures of the legs are not made). Until the Python is removed the header's
+comment still names `generate.py`, so that both write the same file.
 
 ## Checking it against the Python generator
 
