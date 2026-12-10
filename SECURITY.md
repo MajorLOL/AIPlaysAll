@@ -72,6 +72,7 @@ Looked at again on 2 December 2026, after a review of the code of the Pi.
 ## The build
 
 - The build job can only read the repository. The job that publishes can write, runs only for a build that passed, and checks the zip against the SHA-256 that the build made of it before it goes on the release.
+- The job that publishes also signs where the zip comes from (a GitHub artifact attestation: SLSA build provenance, signed through Sigstore and kept in its public log): this repository, the workflow, and the commit it was built from.
 - The binaries that are linked into the program (`3rdPartyBinaries`) are checked against `3rdPartyBinaries/SHA256SUMS.txt` before each build; where they come from is in `3rdPartyBinaries/SOURCES.md`.
 - What comes from outside is pinned: the actions by their commit, the Packages repository by its commit, esptool by its version and the SHA-256 of its Windows zip. The firmware that goes in the zip has a list of hashes (`Firmware/SHA256SUMS.txt`), and the program does not flash a file that is not the one that was hashed.
 - To move one of them on, change it in `.github/workflows/aiplaysall-windows.yml` on purpose.
@@ -83,6 +84,12 @@ The notes of each release have the SHA-256 of the zip. In PowerShell:
     Get-FileHash .\AIPlaysAll-Windows.zip -Algorithm SHA256
 
 It has to be the same. The program is not signed with a certificate, so Windows may warn when you start it.
+
+The hash says the file is the one on the release; the attestation says who built it. With the [GitHub CLI](https://cli.github.com/), from the folder with the zip:
+
+    gh attestation verify AIPlaysAll-Windows.zip --repo MajorLOL/AIPlaysAll
+
+It ends with "Verification succeeded!" and names the workflow `aiplaysall-windows.yml` and the commit. A zip that was changed, or built anywhere else, fails. (Builds published before this check came have no attestation.)
 
 ## Known limits
 
