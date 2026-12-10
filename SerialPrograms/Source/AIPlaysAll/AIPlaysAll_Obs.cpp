@@ -1846,6 +1846,20 @@ void Connection::hide_own_window_captures(const QString& scene, std::function<vo
     });
 }
 
+void Connection::set_phone_address(){
+    const QString url = phone_url();
+    if (!connected() || url.isEmpty()){
+        return;
+    }
+    QJsonObject settings;
+    settings["url"] = url;
+    QJsonObject update;
+    update["inputName"] = PHONE_SOURCE;
+    update["inputSettings"] = settings;
+    //  (OBS answers with an error when it has no such source: nothing to change then.)
+    request("SetInputSettings", update);
+}
+
 void Connection::add_phone_source(bool automatic, std::function<void(bool ok, bool added, const QString& text)> done){
     if (!connected()){
         done(false, false, tr_ui("Not connected to OBS."));
@@ -4293,9 +4307,15 @@ QWidget* make_obs_panel(QWidget* parent){
     QPushButton* add_phone = button(page, "ppSecondary", "Add the phone to OBS");
     QPushButton* copy_phone = button(page, "ppSecondary", "Copy the address");
     QPushButton* view_phone = button(page, "ppSecondary", "Open in the browser");
+    QPushButton* new_key = button(page, "ppSecondary", "New key");
+    new_key->setToolTip(tr_ui(
+        "For OBS on another computer: its address has a key of its own (key=). A new key makes an address "
+        "that leaked stop working at once; AIPlaysAll gives OBS the new address itself."
+    ));
     phone_row->addWidget(add_phone);
     phone_row->addWidget(copy_phone);
     phone_row->addWidget(view_phone);
+    phone_row->addWidget(new_key);
     phone_row->addStretch(1);
     layout->addLayout(phone_row);
     QLabel* phone_result = label(page, "ppAssistantSmall", QString());
@@ -4322,6 +4342,26 @@ QWidget* make_obs_panel(QWidget* parent){
         }
         QApplication::clipboard()->setText(phone_url());
         show_phone_result(tr_ui("Copied."));
+    });
+    QObject::connect(new_key, &QPushButton::clicked, page, [show_phone_result](bool){
+        QString error;
+        const bool saved = PhoneFeed::new_feed_key(error);
+        QString text = obs_is_on_this_computer()
+            ? tr_ui("A new key is made. OBS on this computer needs none; it counts once OBS is on another computer.")
+            : tr_ui("A new key is made: the old address no longer works.");
+        if (!obs_is_on_this_computer()){
+            QString served;
+            if (ensure_phone_feed(served) && obs().connected()){
+                obs().set_phone_address();
+                text += " " + tr_ui("AIPlaysAll gave OBS the new address.");
+            }else{
+                text += " " + tr_ui("Copy the address again and paste it in the Browser source of OBS.");
+            }
+        }
+        if (!saved){
+            text += " " + tr_ui("It could not be saved (%1): it holds until AIPlaysAll closes.").arg(error);
+        }
+        show_phone_result(text);
     });
     QObject::connect(view_phone, &QPushButton::clicked, page, [show_phone_result](bool){
         QString error;
