@@ -2,7 +2,7 @@
  *
  *  From: https://github.com/PokemonAutomation/
  *
- *  The C++ form of SerialPrograms/Scripts/PokemonFRLG/AutoStory/engine.py:
+ *  The C++ form of the former Python generator's engine.py:
  *  the world model and the router over every map, following the movement
  *  rules of the pokefirered decompilation (collision, elevation, ledges,
  *  warps and connections, spinners, ice, surfing, waterfalls, cut trees,

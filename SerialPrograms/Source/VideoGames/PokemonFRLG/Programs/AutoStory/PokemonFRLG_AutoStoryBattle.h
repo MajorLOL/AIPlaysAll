@@ -226,7 +226,7 @@ struct StoryBattleSettings{
     //  do not come back between the rooms), the Champion is beaten far more
     //  often (team_sim --gauntlet). Off in the League again (chapters 13
     //  and 15), which has four of them, not fifteen: there they are worth
-    //  more between the rooms (league_again_sim.py).
+    //  more between the rooms (league-again-sim).
     bool heal_in_battle = true;
 
     //  Experimental (the option "Faster battles"): the end of a battle is

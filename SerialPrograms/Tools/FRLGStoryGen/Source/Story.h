@@ -2,7 +2,7 @@
  *
  *  From: https://github.com/PokemonAutomation/
  *
- *  The C++ form of SerialPrograms/Scripts/PokemonFRLG/AutoStory/story.py:
+ *  The C++ form of the former Python generator's story.py:
  *  turns the story spec (Spec.h) into the concrete steps of the C++ program,
  *  legs of runs over the map, battles, talks, saves. It keeps the world
  *  state and the player position across the segments, plans the trainer
@@ -120,7 +120,7 @@ public:
     const Decomp& d;
     const GameData& gd;
     std::string variant;
-    //  The Emerald builder (PokemonRSE/AutoStory/generate.py): its steps on
+    //  The Emerald builder (the former Python Emerald generate.py): its steps on
     //  top of FRLG's. Set from the decompilation's game.
     bool emerald = false;
     WorldState state;

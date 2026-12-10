@@ -94,7 +94,7 @@ XY Builder::nurse_xy(const MapData& pc) const{
 
 void Builder::run_step(const Json& step, Steps& out){
     if (emerald){
-        //  The steps Emerald adds (PokemonRSE/AutoStory/generate.py, Builder).
+        //  The steps Emerald adds (the former Python Emerald generate.py, Builder).
         if (truthy(step, "starter_pick")){
             //  The bag on Route 101 (special ChooseStarter): the C++ moves the
             //  cursor to its starter and answers YES.
