@@ -109,6 +109,7 @@ bool load_thresholds(const QString& file, Brain::Thresholds& th, QString& said){
 
 Diary::Diary(const QString& folder, std::function<void(const QString&)> log)
     : m_log(std::move(log))
+    , m_run(QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss"))
 {
     if (folder.isEmpty()){
         return;
@@ -184,6 +185,7 @@ void Diary::flush(){
     }
     Pending& p = m_pending;
     QJsonObject record{
+        {"run", m_run},
         {"look", p.id},
         {"t", round2(p.wall)},
         {"time", QDateTime::currentDateTime().toString(Qt::ISODate)},
@@ -213,7 +215,7 @@ void Diary::look(double wall, const cv::Mat& img, const std::vector<Brain::RawHi
     p.active = true;
     p.id = ++m_looks;
     p.wall = wall;
-    p.img = img;
+    p.img = img.clone();                            //  (the screenshot's buffer can be used again for the next one)
     p.light = lightness(img);
     p.tiles = tiles;
     for (const Brain::RawHit& h : raw){
@@ -250,6 +252,7 @@ void Diary::outcome(double wall, bool opened, const QString& screen){
     const Tap tap = *m_tap;
     m_tap.reset();
     write(QJsonObject{
+        {"run", m_run},
         {"outcome", QString(opened ? "opened" : "nothing")},
         {"look", tap.look},
         {"t", round2(wall)},

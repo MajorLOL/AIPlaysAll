@@ -104,6 +104,23 @@ long long count_colour(const cv::Mat& img, int y0, int y1, int x0, int x1, F ok)
     return n;
 }
 
+//  The sight filters (only in C++, from what the sight diary showed): the big orange-red "R" of Team GO Rocket over a stop is not a
+//  Pokémon.  Its colour (hue 3-12, saturation 110-210, bright) covers 40% of its box; real Pokémon that were caught: at most 21%.
+bool rocket_letter(const cv::Mat& img, const Detection& o){
+    const int y0 = o.cy - o.h / 2;
+    const int y1 = o.cy + o.h / 2;
+    const int x0 = o.cx - o.w / 2;
+    const int x1 = o.cx + o.w / 2;
+    const long long all = (long long)(std::min(y1, img.rows) - std::max(y0, 0)) * (std::min(x1, img.cols) - std::max(x0, 0));
+    if (all <= 0){
+        return false;
+    }
+    const long long n = count_colour(img, y0, y1, x0, x1, [](int h, int s, int v){
+        return 3 <= h && h <= 12 && 110 <= s && s <= 210 && v >= 170;
+    });
+    return n >= 0.3 * all;
+}
+
 int floor_half(int n){
     return n >= 0 ? n / 2 : -((-n + 1) / 2);
 }
@@ -422,8 +439,12 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
     const int px = PLAYER_X;
     const int py = PLAYER_Y;
     const bool buddy_walks = host.setting("buddy", false);      //  'My buddy walks along' (off: everything next to the trainer is wild)
+    const bool filters = host.setting("sight_filters", false);  //  the sight filters (only in C++): the feet of the trainer, the Rocket "R"
 
     auto on_trainer = [&](const Detection& o){
+        if (filters && std::abs(o.cx - px) < 110 && 40 <= o.cy - py && o.cy - py < 180){
+            return true;                                //  (his feet and shadow: no tap there ever opened a catch screen)
+        }
         return std::abs(o.cx - px) < 110 && -300 < o.cy - py && o.cy - py < 40;
     };
     auto beside_trainer = [&](int x, int y){
@@ -459,7 +480,8 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
             if (o.label == "pokemon" && o.score >= eyes.th.pokemon
                 && o.cy < 1820 && o.cx < 1400                   //  not the buttons on the right / at the bottom
                 && !on_stop(o) && !cooled(host, state, o.cx, o.cy)
-                && !(buddy_walks && beside_trainer(o.cx, o.cy) && host.wall() < state.near_until)){
+                && !(buddy_walks && beside_trainer(o.cx, o.cy) && host.wall() < state.near_until)
+                && !(filters && rocket_letter(img, o))){
                 out.second.push_back(o);
             }
         }
@@ -468,7 +490,8 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
             const Detection& o = h.found;
             if (o.label == "pokemon" && o.score >= eyes.th.vote && o.score < eyes.th.pokemon && !on_trainer(o)
                 && o.cy < 1820 && o.cx < 1400 && !on_stop(o) && !cooled(host, state, o.cx, o.cy)
-                && !(buddy_walks && beside_trainer(o.cx, o.cy) && host.wall() < state.near_until)){
+                && !(buddy_walks && beside_trainer(o.cx, o.cy) && host.wall() < state.near_until)
+                && !(filters && rocket_letter(img, o))){
                 weak.push_back(o);
             }
         }
@@ -483,7 +506,12 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
     if (seen.second.empty() && looking){
         //  nothing found: look again, more thoroughly (12 enlarged looks).  Every other camera position is enough: neighbouring views
         //  overlap, and a weak hit (something that might be a Pokémon) is always worth the thorough look.
-        if (eyes.hint || state.rotation.steps % 2 == 0){
+        //  (sight filters: a small "PokéStop out of reach" can be a Pokémon - a Porygon was seen as one - so then the thorough look too)
+        bool small_stop = false;
+        for (const Detection& o : seen.first){
+            small_stop = small_stop || (filters && o.label == "unable_pokestop" && o.w < 200 && o.h < 220);
+        }
+        if (eyes.hint || state.rotation.steps % 2 == 0 || small_stop){
             seen = scan(true);
         }
     }

@@ -26,7 +26,9 @@
  *  Two things are only in the C++ bot (not in gamebot.py, so off in the checks): the sight diary (Host::sight(), AIPlaysAll_PokemonGoSight.h)
  *  that writes down what the looks saw and how each tap ended, and the vote over pictures (the switch "sight_vote"): when no Pokémon is
  *  sure enough but a weak hit (from Eyes::th.vote on) is, two more screenshots are looked at, and a weak hit that is seen in all three
- *  pictures is tapped (weather and the pulse around the trainer flash by; a Pokémon stays).
+ *  pictures is tapped (weather and the pulse around the trainer flash by; a Pokémon stays).  The switch "sight_filters" adds what the
+ *  diary of December 2026 showed: a box at the feet of the trainer and the orange "R" of Team GO Rocket over a stop are not tapped, and a
+ *  small "PokéStop out of reach" (a Porygon was seen as one) gets the thorough look.
  *
  */
 
