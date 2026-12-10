@@ -21,6 +21,7 @@ class ConfigOption;
 class VideoFeed;
 class ControllerSession;
 class VideoSession;
+class VideoOverlaySession;
 
 // Class to represent one instance of a pokemon automation program.
 // Since programs are listed in the program panels, so this class is called PanelSession.
@@ -68,6 +69,12 @@ public:
     //  source, for that header: which capture card is chosen and whether
     //  pictures come in. Null as console_video().
     virtual VideoSession* console_video_session(size_t index){ (void)index; return nullptr; }
+
+    //  AIPlaysAll: the overlay of console number "index", for the page with the
+    //  programs, which shows the picture itself and passes the keys typed on it
+    //  to the console (what the console's own widget does with them). Null as
+    //  console_video().
+    virtual VideoOverlaySession* console_overlay(size_t index){ (void)index; return nullptr; }
 
 
 protected:

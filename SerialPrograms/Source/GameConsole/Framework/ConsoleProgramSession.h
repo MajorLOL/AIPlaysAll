@@ -37,6 +37,7 @@ public:
     virtual ConfigOption* config_options() override{ return &options(); }
     virtual VideoFeed* console_video(size_t index) override{ return index == 0 ? &m_system.video() : nullptr; }
     virtual VideoSession* console_video_session(size_t index) override{ return index == 0 ? &m_system.video() : nullptr; }
+    virtual VideoOverlaySession* console_overlay(size_t index) override{ return index == 0 ? &m_system.overlay() : nullptr; }
     virtual std::vector<ConsoleController> console_controllers() override{
         std::vector<ConsoleController> out;
         for (size_t c = 0; c < m_system.controllers(); c++){
