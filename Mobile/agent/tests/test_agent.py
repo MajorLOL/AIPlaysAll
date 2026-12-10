@@ -2243,7 +2243,8 @@ class TlsTest(unittest.TestCase):
     def test_the_certificate_is_made_once_and_its_key_is_private(self):
         again = agent.ensure_certificate(os.path.dirname(self.files[0]))
         self.assertEqual(again, self.files)
-        self.assertEqual(os.stat(self.files[1]).st_mode & 0o077, 0)
+        if os.name == "posix":  # (Windows has no such file modes.)
+            self.assertEqual(os.stat(self.files[1]).st_mode & 0o077, 0)
         self.assertRegex(agent.certificate_fingerprint(self.files[0]), r"\A[0-9a-f]{64}\Z")
 
     def test_pin_proves_the_fingerprint_with_the_token(self):
