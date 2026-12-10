@@ -131,6 +131,9 @@ Asked ask_pin(
         socket.waitForReadyRead(200);
     }
     data += socket.readAll();
+    //  (A port that greets first, like the command port of the Wii U bridge, said its line before the answer.)
+    const qsizetype start = data.indexOf("HTTP/1.");
+    data = start < 0 ? QByteArray() : data.mid(start);
     const qsizetype split = data.indexOf("\r\n\r\n");
     const QList<QByteArray> status = data.left(data.indexOf("\r\n")).split(' ');
     if (split < 0 || status.size() < 2 || !status[0].startsWith("HTTP/")){

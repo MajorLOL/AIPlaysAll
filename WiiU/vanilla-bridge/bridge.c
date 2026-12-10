@@ -23,6 +23,17 @@
 // /v1/video. Without a token the bridge listens on 127.0.0.1 only, unless
 // --bind says otherwise.
 //
+// TLS (bridge 3): every port also has an encrypted twin, 10 higher (51210,
+// 51211, 51212; --tls-offset), with a key and a self-signed certificate made
+// the first time next to the token (tls-key.pem, tls-cert.pem, by openssl;
+// the agent of Mobile/agent uses the same files when it runs on the same Pi).
+// AIPlaysAll pins that certificate: "GET /v1/pin?nonce=<hex>" as the first
+// line on any plain port answers with the TLS port, the certificate's
+// SHA-256 and HMAC-SHA256(token, "aiplaysall-pin:" + nonce + ":" +
+// fingerprint), the same as the agent's /v1/pin. A TLS connection is
+// decrypted in a thread of its own and passed on to the plain port on this
+// Pi, so the commands, the token and the pictures work as before.
+//
 // This program links Vanilla's library, which is GPL-2.0, so this program is
 // GPL-2.0 as well. AIPlaysAll only talks to it over sockets.
 
@@ -48,7 +59,14 @@
 #include <sys/wait.h>
 #include <time.h>
 #include <arpa/inet.h>
+#include <pthread.h>
 #include <unistd.h>
+
+#include <openssl/err.h>
+#include <openssl/evp.h>
+#include <openssl/hmac.h>
+#include <openssl/ssl.h>
+#include <openssl/x509.h>
 
 #include <vanilla.h>
 
@@ -56,7 +74,8 @@
 #define LINE_MAX_LEN 256
 // In the HELLO line. 2: STATUS says "connecting" until the first picture,
 // and gives REGION, FRAMES and LAST_ERROR after STATE and CONSOLE.
-#define BRIDGE_VERSION 2
+// 3: TLS twins of the ports and "GET /v1/pin" (see the top).
+#define BRIDGE_VERSION 3
 
 enum BridgeState { STATE_IDLE, STATE_SYNCING, STATE_CONNECTED };
 
@@ -306,6 +325,226 @@ static const char *state_name(void)
 
 // The same answer for a wrong token whatever its length or its first
 // difference (no hint through the time it takes).
+static int token_ok(const char *given);
+
+// ---------------------------------------------------------------------------
+// TLS
+
+static SSL_CTX *tls_ctx = NULL;
+static char tls_fingerprint[65] = "";   // SHA-256 of the certificate (DER), hex; empty: no TLS
+static int tls_offset = 10;             // a TLS port is its plain port + this (0: no TLS)
+static char relay_host[INET_ADDRSTRLEN] = "127.0.0.1";
+static int plain_cmd_port = 51200, plain_video_port = 51201, plain_http_port = 51202;
+
+// Makes the key and the certificate with openssl when they are not there.
+static int make_certificate(const char *cert, const char *key)
+{
+    if (access(cert, R_OK) == 0 && access(key, R_OK) == 0) return 1;
+    char cert_new[600], key_new[600];
+    snprintf(cert_new, sizeof(cert_new), "%s.new", cert);
+    snprintf(key_new, sizeof(key_new), "%s.new", key);
+    pid_t pid = fork();
+    if (pid < 0) return 0;
+    if (pid == 0) {
+        umask(077);
+        int null = open("/dev/null", O_WRONLY);
+        if (null >= 0) { dup2(null, 1); close(null); }
+        execlp("openssl", "openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1",
+            "-nodes", "-days", "3650", "-subj", "/CN=aiplaysall-wiiu-bridge", "-keyout", key_new, "-out", cert_new,
+            (char *) NULL);
+        _exit(127);
+    }
+    int status = 0;
+    if (waitpid(pid, &status, 0) < 0 || !WIFEXITED(status) || WEXITSTATUS(status) != 0) {
+        fprintf(stderr, "aiplaysall-wiiu-bridge: openssl could not make a certificate: no TLS\n");
+        unlink(cert_new);
+        unlink(key_new);
+        return 0;
+    }
+    chmod(key_new, 0600);
+    // The key first: the agent looks for both, so it never finds a certificate without its key.
+    if (rename(key_new, key) != 0 || rename(cert_new, cert) != 0) return 0;
+    return 1;
+}
+
+static int tls_setup(const char *folder)
+{
+    char cert[540], key[540];
+    snprintf(cert, sizeof(cert), "%s/tls-cert.pem", folder);
+    snprintf(key, sizeof(key), "%s/tls-key.pem", folder);
+    mkdir(folder, 0700);
+    if (!make_certificate(cert, key)) return 0;
+    tls_ctx = SSL_CTX_new(TLS_server_method());
+    if (!tls_ctx) return 0;
+    SSL_CTX_set_min_proto_version(tls_ctx, TLS1_2_VERSION);
+    if (SSL_CTX_use_certificate_file(tls_ctx, cert, SSL_FILETYPE_PEM) != 1 ||
+        SSL_CTX_use_PrivateKey_file(tls_ctx, key, SSL_FILETYPE_PEM) != 1 ||
+        SSL_CTX_check_private_key(tls_ctx) != 1) {
+        fprintf(stderr, "aiplaysall-wiiu-bridge: %s or %s cannot be used: no TLS\n", cert, key);
+        SSL_CTX_free(tls_ctx);
+        tls_ctx = NULL;
+        return 0;
+    }
+    unsigned char digest[EVP_MAX_MD_SIZE];
+    unsigned int length = 0;
+    X509 *x509 = SSL_CTX_get0_certificate(tls_ctx);
+    if (!x509 || X509_digest(x509, EVP_sha256(), digest, &length) != 1 || length != 32) {
+        SSL_CTX_free(tls_ctx);
+        tls_ctx = NULL;
+        return 0;
+    }
+    for (unsigned int i = 0; i < length; i++) sprintf(tls_fingerprint + 2 * i, "%02x", digest[i]);
+    return 1;
+}
+
+// HMAC-SHA256(token, "aiplaysall-pin:" + nonce + ":" + fingerprint), hex.
+static void pin_proof(const char *nonce, char out[65])
+{
+    char message[300];
+    int n = snprintf(message, sizeof(message), "aiplaysall-pin:%s:%s", nonce, tls_fingerprint);
+    unsigned char mac[EVP_MAX_MD_SIZE];
+    unsigned int length = 0;
+    HMAC(EVP_sha256(), token, (int) strlen(token), (const unsigned char *) message, (size_t) n, mac, &length);
+    for (unsigned int i = 0; i < length && i < 32; i++) sprintf(out + 2 * i, "%02x", mac[i]);
+    out[64] = 0;
+}
+
+// A first line "GET /v1/pin?nonce=<hex> ..." on a plain port: answered (HTTP) and 1, the caller closes.
+// 0: not such a line.
+static int answer_pin(int fd, const char *line, int plain_port)
+{
+    if (strncmp(line, "GET /v1/pin", 11) || (line[11] != '?' && line[11] != ' ')) return 0;
+    char body[400];
+    const char *status = "200 OK";
+    const char *n = strstr(line, "nonce=");
+    char nonce[129] = "";
+    size_t len = 0;
+    if (n) {
+        n += 6;
+        while (len < 128 && ((n[len] >= '0' && n[len] <= '9') || (n[len] >= 'a' && n[len] <= 'f'))) { nonce[len] = n[len]; len++; }
+        nonce[len] = 0;
+    }
+    if (!tls_ctx || !token[0]) {
+        status = "404 Not Found";
+        snprintf(body, sizeof(body), "{\"error\": \"this bridge has no TLS port\"}");
+    } else if (len < 32 || (n[len] && n[len] != ' ' && n[len] != '&' && n[len] != '\r' && n[len] != '\n')) {
+        status = "400 Bad Request";
+        snprintf(body, sizeof(body), "{\"error\": \"nonce: 32 to 128 hex digits\"}");
+    } else {
+        char proof[65];
+        pin_proof(nonce, proof);
+        snprintf(body, sizeof(body), "{\"ok\": true, \"port\": %d, \"fingerprint\": \"%s\", \"proof\": \"%s\"}",
+            plain_port + tls_offset, tls_fingerprint, proof);
+    }
+    char reply[600];
+    int m = snprintf(reply, sizeof(reply),
+        "HTTP/1.1 %s\r\nContent-Type: application/json\r\nContent-Length: %zu\r\nConnection: close\r\n\r\n%s",
+        status, strlen(body), body);
+    if (m > 0) send(fd, reply, (size_t) m, MSG_NOSIGNAL | MSG_DONTWAIT);
+    return 1;
+}
+
+typedef struct {
+    int fd;             // the client, still to be decrypted
+    int target;         // the plain port it is passed on to
+} relay_t;
+
+static int write_all(int fd, const char *data, size_t length)
+{
+    while (length > 0) {
+        ssize_t n = send(fd, data, length, MSG_NOSIGNAL);
+        if (n <= 0) return 0;
+        data += n;
+        length -= (size_t) n;
+    }
+    return 1;
+}
+
+// One TLS client: the handshake, then everything both ways between it and the plain port.
+static void *tls_relay(void *arg)
+{
+    relay_t r = *(relay_t *) arg;
+    free(arg);
+    SSL *ssl = SSL_new(tls_ctx);
+    int up = -1;
+    struct timeval handshake = {10, 0}, none = {0, 0};
+    setsockopt(r.fd, SOL_SOCKET, SO_RCVTIMEO, &handshake, sizeof(handshake));
+    if (!ssl || SSL_set_fd(ssl, r.fd) != 1 || SSL_accept(ssl) != 1) goto done;
+    setsockopt(r.fd, SOL_SOCKET, SO_RCVTIMEO, &none, sizeof(none));
+    up = socket(AF_INET, SOCK_STREAM, 0);
+    if (up < 0) goto done;
+    struct sockaddr_in a = {0};
+    a.sin_family = AF_INET;
+    a.sin_port = htons(r.target);
+    inet_pton(AF_INET, relay_host, &a.sin_addr);
+    if (connect(up, (struct sockaddr *) &a, sizeof(a)) != 0) goto done;
+    int one = 1;
+    setsockopt(up, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
+    char buf[16384];
+    for (;;) {
+        struct pollfd p[2] = {{r.fd, POLLIN, 0}, {up, POLLIN, 0}};
+        if (SSL_pending(ssl) == 0 && poll(p, 2, -1) < 0) {
+            if (errno == EINTR) continue;
+            break;
+        }
+        if (SSL_pending(ssl) > 0 || (p[0].revents & (POLLIN | POLLHUP | POLLERR))) {
+            int n = SSL_read(ssl, buf, sizeof(buf));
+            if (n <= 0) {
+                int e = SSL_get_error(ssl, n);
+                if (e == SSL_ERROR_WANT_READ || e == SSL_ERROR_WANT_WRITE) continue;
+                break;
+            }
+            if (!write_all(up, buf, (size_t) n)) break;
+        }
+        if (p[1].revents & (POLLIN | POLLHUP | POLLERR)) {
+            ssize_t n = recv(up, buf, sizeof(buf), 0);
+            if (n <= 0) break;
+            if (SSL_write(ssl, buf, (int) n) <= 0) break;
+        }
+    }
+done:
+    if (ssl) {
+        SSL_shutdown(ssl);
+        SSL_free(ssl);
+    }
+    ERR_clear_error();
+    if (up >= 0) close(up);
+    close(r.fd);
+    return NULL;
+}
+
+typedef struct {
+    int lfd;
+    int target;
+} tls_port_t;
+
+static void *tls_accept_loop(void *arg)
+{
+    tls_port_t port = *(tls_port_t *) arg;
+    free(arg);
+    while (!quit_requested) {
+        int fd = accept(port.lfd, NULL, NULL);
+        if (fd < 0) {
+            if (errno == EINTR) continue;
+            break;
+        }
+        int one = 1;
+        setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
+        relay_t *r = malloc(sizeof(relay_t));
+        pthread_t thread;
+        if (!r) { close(fd); continue; }
+        r->fd = fd;
+        r->target = port.target;
+        if (pthread_create(&thread, NULL, tls_relay, r) != 0) { free(r); close(fd); continue; }
+        pthread_detach(thread);
+    }
+    return NULL;
+}
+
+static int start_tls_port(const char *bind_addr, int plain_port);
+
+// ---------------------------------------------------------------------------
+
 static int token_ok(const char *given)
 {
     size_t want = strlen(token), have = strlen(given);
@@ -667,7 +906,9 @@ static void http_reply(int fd, const char *status, const char *json)
 static void handle_http_request(int i)
 {
     http_client_t *hc = &http_clients[i];
-    if (!strncmp(hc->buf, "GET /v1/ping", 12)) {
+    if (answer_pin(hc->fd, hc->buf, plain_http_port)) {
+        close_http_client(i);
+    } else if (!strncmp(hc->buf, "GET /v1/ping", 12)) {
         http_reply(hc->fd, "200 OK", "{\"ok\": true}");
         close_http_client(i);
     } else if (!strncmp(hc->buf, "GET /v1/video", 13)) {
@@ -866,6 +1107,20 @@ static int listen_on(const char *bind_addr, int port)
     return fd;
 }
 
+static int start_tls_port(const char *bind_addr, int plain_port)
+{
+    int lfd = listen_on(bind_addr, plain_port + tls_offset);
+    if (lfd < 0) return 0;
+    tls_port_t *port = malloc(sizeof(tls_port_t));
+    pthread_t thread;
+    if (!port) { close(lfd); return 0; }
+    port->lfd = lfd;
+    port->target = plain_port;
+    if (pthread_create(&thread, NULL, tls_accept_loop, port) != 0) { free(port); close(lfd); return 0; }
+    pthread_detach(thread);
+    return 1;
+}
+
 static void accept_cmd_client(int lfd)
 {
     struct sockaddr_in from = {0};
@@ -926,7 +1181,7 @@ static void read_video_client(int i)
     for (ssize_t k = 0; k < n; k++) {
         if (tmp[k] == '\n') {
             vc->buf[vc->len] = 0;
-            if (!auth_line_ok(vc->buf)) {
+            if (answer_pin(vc->fd, vc->buf, plain_video_port) || !auth_line_ok(vc->buf)) {
                 close_video_client(i);
                 return;
             }
@@ -955,6 +1210,11 @@ static void read_cmd_client(int i)
             c->buf[c->len] = 0;
             c->len = 0;
             if (!c->authed) {
+                if (answer_pin(c->fd, c->buf, plain_cmd_port)) {
+                    close(c->fd);
+                    c->fd = -1;
+                    return;
+                }
                 if (!auth_line_ok(c->buf)) {
                     log_line("a command client sent no or a wrong token: closed");
                     send_line(c->fd, "ERR the token is missing or wrong: send AUTH <token> first");
@@ -992,6 +1252,7 @@ static void usage(const char *argv0)
         "  --cmd-port <port>   command port (default 51200)\n"
         "  --video-port <port> H.264 video port (default 51201)\n"
         "  --http-port <port>  JPEG pictures over HTTP, for AIPlaysAll (default 51202)\n"
+        "  --tls-offset <n>    each port has a TLS twin this much higher (default 10; 0: no TLS)\n"
         "  --fps <n>           JPEG pictures a second, 1 to 30 (default 10)\n"
         "  --quality <q>       JPEG quality as ffmpeg's -q:v, 2 (best) to 31 (default 5)\n"
         "  --region <r>        GamePad region: EUR USA JPN AUS KOR CHN TWN (default EUR)\n"
@@ -1007,6 +1268,7 @@ int main(int argc, char **argv)
 {
     const char *bind_addr = NULL;
     const char *token_file = NULL;
+    char token_folder[512] = "";
     int no_token = 0;
     int cmd_port = 51200, video_port = 51201, http_port = 51202;
 
@@ -1022,6 +1284,7 @@ int main(int argc, char **argv)
         else if (!strcmp(a, "--cmd-port") && next) { cmd_port = atoi(next); i++; }
         else if (!strcmp(a, "--video-port") && next) { video_port = atoi(next); i++; }
         else if (!strcmp(a, "--http-port") && next) { http_port = atoi(next); i++; }
+        else if (!strcmp(a, "--tls-offset") && next) { tls_offset = atoi(next); i++; }
         else if (!strcmp(a, "--fps") && next) {
             jpeg_fps = atoi(next);
             if (jpeg_fps < 1 || jpeg_fps > 30) { usage(argv[0]); return 1; }
@@ -1051,6 +1314,9 @@ int main(int argc, char **argv)
         char default_file[512];
         snprintf(default_file, sizeof(default_file), "%s/.aiplaysall-agent/token", home ? home : ".");
         const char *path = token_file ? token_file : default_file;
+        snprintf(token_folder, sizeof(token_folder), "%s", path);
+        char *slash = strrchr(token_folder, '/');
+        if (slash) *slash = 0; else snprintf(token_folder, sizeof(token_folder), ".");
         int got = load_token(path);
         if (got < 0 || (got == 0 && token_file)) {
             fprintf(stderr, "%s is not a token (one line of 16 to 128 letters and digits)\n", path);
@@ -1086,6 +1352,23 @@ int main(int argc, char **argv)
     int vid_lfd = listen_on(bind_addr, video_port);
     int http_lfd = listen_on(bind_addr, http_port);
     if (cmd_lfd < 0 || vid_lfd < 0 || http_lfd < 0) return 1;
+    plain_cmd_port = cmd_port;
+    plain_video_port = video_port;
+    plain_http_port = http_port;
+
+    // TLS only with a token: the proof of /v1/pin is made with it.
+    if (token[0] && tls_offset > 0 && token_folder[0]) {
+        if (strcmp(bind_addr, "0.0.0.0") != 0) snprintf(relay_host, sizeof(relay_host), "%s", bind_addr);
+        if (tls_setup(token_folder) &&
+            start_tls_port(bind_addr, cmd_port) && start_tls_port(bind_addr, video_port) && start_tls_port(bind_addr, http_port)) {
+            log_line("TLS on %d, %d and %d, certificate SHA-256 %s", cmd_port + tls_offset, video_port + tls_offset,
+                http_port + tls_offset, tls_fingerprint);
+        } else {
+            tls_fingerprint[0] = 0;
+            if (tls_ctx) { SSL_CTX_free(tls_ctx); tls_ctx = NULL; }
+            log_line("no TLS: AIPlaysAll reaches this bridge without encryption");
+        }
+    }
 
     log_line("aiplaysall-wiiu-bridge %d: commands on %s:%d, H.264 on %d, JPEG over HTTP on %d, region %s, console file %s (%s)",
         BRIDGE_VERSION, bind_addr, cmd_port, video_port, http_port, name_of(REGIONS, region_id), console_path,

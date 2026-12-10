@@ -16,8 +16,11 @@ if (NOT vanilla_POPULATED)
 endif()
 add_subdirectory(${vanilla_SOURCE_DIR}/lib ${CMAKE_BINARY_DIR}/libvanilla)
 
+# TLS to AIPlaysAll (bridge 3): libssl-dev.
+find_package(OpenSSL REQUIRED)
+
 add_executable(aiplaysall-wiiu-bridge bridge.c)
 target_include_directories(aiplaysall-wiiu-bridge PRIVATE ${vanilla_SOURCE_DIR}/lib)
-target_link_libraries(aiplaysall-wiiu-bridge PRIVATE libvanilla pthread m)
+target_link_libraries(aiplaysall-wiiu-bridge PRIVATE libvanilla OpenSSL::SSL OpenSSL::Crypto pthread m)
 target_compile_options(aiplaysall-wiiu-bridge PRIVATE -Wall -Wextra)
 install(TARGETS aiplaysall-wiiu-bridge)

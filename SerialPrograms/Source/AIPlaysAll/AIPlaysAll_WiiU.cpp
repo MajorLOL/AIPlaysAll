@@ -20,6 +20,7 @@
 #include <QJsonObject>
 #include <QString>
 #include <QStringList>
+#include <QSslSocket>
 #include <QTcpSocket>
 #include "Common/Cpp/CancellableScope.h"
 #include "Common/Cpp/Color.h"
@@ -48,6 +49,7 @@
 #include "ClaudePlays/ClaudePlays_External.h"
 #include "ClaudePlays/ClaudePlays_GameCard.h"
 #include "AIPlaysAll_Mobile.h"
+#include "AIPlaysAll_PiTls.h"
 #include "AIPlaysAll_WiiU.h"
 
 namespace PokemonAutomation{
@@ -213,11 +215,31 @@ public:
                 "Wii U: it asks for the address."
             );
         }
-        m_socket.connectToHost(m_host, (quint16)BRIDGE_COMMAND_PORT);
-        if (!m_socket.waitForConnected(5000)){
+        //  Over TLS with the bridge's pinned certificate when it has one (bridge 3, AIPlaysAll_PiTls.h); the same
+        //  commands and token then go through it. Without a token (a bridge for this Pi only): plain.
+        const QString pin_token = mobile_token().trimmed();
+        QString why;
+        bool reached = false;
+        if (pin_token.isEmpty()){
+            m_socket.connectToHost(m_host, (quint16)BRIDGE_COMMAND_PORT);
+            reached = m_socket.waitForConnected(5000);
+            why = m_socket.errorString();
+        }else{
+            reached = PiTls::connect(m_socket, m_host, BRIDGE_COMMAND_PORT, pin_token, 5000,
+                [this](QTcpSocket& socket, int port, int msec){
+                    socket.connectToHost(m_host, (quint16)port);
+                    return socket.waitForConnected(msec);
+                },
+                why
+            );
+            if (!reached && why.isEmpty()){
+                why = m_socket.errorString();
+            }
+        }
+        if (!reached){
             throw UserSetupError(
                 m_logger,
-                "Cannot reach the bridge on the Raspberry Pi at " + where() + " (" + m_socket.errorString().toStdString() +
+                "Cannot reach the bridge on the Raspberry Pi at " + where() + " (" + why.toStdString() +
                 "). Start vanilla-pipe and aiplaysall-wiiu-bridge on the Pi first (see WiiU/vanilla-bridge/README.md)."
             );
         }
@@ -469,7 +491,7 @@ private:
 
     Logger& m_logger;
     QString m_host;
-    QTcpSocket m_socket;
+    QSslSocket m_socket;
     QByteArray m_buffer;
     QStringList m_events;
     QString m_lost;             //  an EVENT ERROR that nobody has handled yet
