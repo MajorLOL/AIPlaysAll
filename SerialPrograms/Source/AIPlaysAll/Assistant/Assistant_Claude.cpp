@@ -15,6 +15,7 @@
 #include <QTimer>
 #include "AIPlaysAll/AIPlaysAll_Language.h"
 #include "Assistant_Claude.h"
+#include "Assistant_Models.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -73,31 +74,16 @@ bool estimate_cost(
     qint64 input, qint64 cache_write, qint64 cache_read, qint64 output,
     double& usd
 ){
-    //  US dollars for a million tokens: input, output, and what a read from
-    //  the cache costs compared to input. Writing to the cache (kept for 5
-    //  minutes) is 1.25 times input for all of them.
-    //  (https://platform.claude.com/docs/en/about-claude/pricing, November 2026)
-    struct Price{
-        const char* model;
-        double input;
-        double output;
-        double cache_read_factor;
-    };
-    static const Price PRICES[] = {
-        {"claude-haiku-5-5",    0.10,   0.50,   0.10},
-        {"claude-sonnet-5-5",   2.00,   10.00,  0.05},
-        {"claude-opus-5-5",     4.00,   20.00,  0.05},
-        {"claude-fable-5-2",    8.00,   40.00,  0.025},
-    };
-    for (const Price& price : PRICES){
-        if (!model.startsWith(QLatin1String(price.model))){
+    //  The prices are in Assistant_Models.h.
+    for (const Models::Spec& price : Models::ALL){
+        if (!model.startsWith(QLatin1String(price.id))){
             continue;
         }
         double factor = 1.0;
-        //  Haiku 5.5 costs five times as much for a request that sends more
-        //  than 100,000 tokens.
-        if (model.startsWith(QLatin1String("claude-haiku-5-5")) && input + cache_write + cache_read > 100000){
-            factor = 5.0;
+        //  (Haiku 5.5 costs five times as much for a request that sends more
+        //  than 100,000 tokens.)
+        if (price.long_tokens > 0 && input + cache_write + cache_read > price.long_tokens){
+            factor = price.long_factor;
         }
         usd = factor * (
             (double)input * price.input +
@@ -124,27 +110,23 @@ QString usage_text(const Usage& usage){
 
 
 const std::vector<ModelChoice>& known_models(){
-    static const std::vector<ModelChoice> MODELS{
-        {"claude-sonnet-5-5",   "Claude Sonnet 5.5",    "sonnet"},
-        {"claude-opus-5-5",     "Claude Opus 5.5",      "opus"},
-        {"claude-haiku-5-5",    "Claude Haiku 5.5",     "haiku"},
-        {"claude-fable-5-2",    "Claude Fable 5.2",     "fable"},
-    };
+    static const std::vector<ModelChoice> MODELS = []{
+        std::vector<ModelChoice> out;
+        for (const Models::Spec& spec : Models::ALL){
+            out.push_back({spec.id, spec.name, spec.line});
+        }
+        return out;
+    }();
     return MODELS;
 }
 
 QString model_hint(const QString& model){
-    if (model.startsWith("claude-haiku")){
-        return "The fastest and by far the cheapest: questions, and playing.";
-    }
-    if (model.startsWith("claude-sonnet")){
-        return "Balanced: questions, and most changes to programs.";
-    }
-    if (model.startsWith("claude-opus")){
-        return "The strongest for building and fixing programs. Twice the price of Sonnet.";
-    }
-    if (model.startsWith("claude-fable") || model.startsWith("claude-mythos")){
-        return "For the hardest, longest work. Twice the price of Opus.";
+    for (const Models::Spec& spec : Models::ALL){
+        if (model.startsWith(QString("claude-") + spec.line) ||
+            (spec.also_line != nullptr && model.startsWith(QString("claude-") + spec.also_line))
+        ){
+            return spec.hint;
+        }
     }
     return QString();
 }
