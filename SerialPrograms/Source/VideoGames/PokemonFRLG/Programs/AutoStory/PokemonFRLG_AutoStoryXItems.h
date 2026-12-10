@@ -4,10 +4,10 @@
  *
  *  The option "X items instead of training" (experimental): which X items
  *  the lead uses in which big fight, and against which of the trainer's
- *  Pokemon. From x_items_sim.py (SerialPrograms/Scripts/PokemonFRLG/
- *  AutoStory/, --runs 200 --want 0.7): the battle simulation's best plan for
- *  each fight at the lower level the training then stops at (story_spec.py
- *  LEVELS_X, bits 16-23 of the GRIND step's p4). story_spec.py X_ITEM_PLANS
+ *  Pokemon. From frlg_storygen x-items-sim (SerialPrograms/Tools/
+ *  FRLGStoryGen, --runs 200 --want 0.7): the battle simulation's best plan for
+ *  each fight at the lower level the training then stops at (the generator's
+ *  LEVELS_X, bits 16-23 of the GRIND step's p4). Its X_ITEM_PLANS
  *  is the same list: the story buys its items at the Celadon Department
  *  Store (SKIP_UNLESS_X_ITEMS). Change both together.
  *

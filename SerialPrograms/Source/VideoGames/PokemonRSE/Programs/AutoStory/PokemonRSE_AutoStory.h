@@ -5,7 +5,7 @@
  *
  *  Plays the Emerald story from the moving truck to the first gym (Roxanne,
  *  the Stone Badge), on routes generated from the pret/pokeemerald map data
- *  by SerialPrograms/Scripts/PokemonRSE/AutoStory/generate.py, with the
+ *  by SerialPrograms/Tools/FRLGStoryGen (generate --game emerald), with the
  *  route engine of the FireRed/LeafGreen AutoStory. The story is split in
  *  segments that end with a save: the program notes each save as a
  *  checkpoint and goes on from it after a reset.

@@ -692,7 +692,7 @@ std::string story_read_people(StoryRuntime& rt);
 //  (Rarely seen: the game itself closes that box on the next press of the
 //  d-pad in another direction than the last talk's, WaitForAorBPress() in
 //  scrcmd.c, and the walk goes on. No run of the story ever logged it. So
-//  where a REPEL ends is counted by the generator, story.py: repel_plan().)
+//  where a REPEL ends is counted by the generator, Builder: repel_plan().)
 bool story_close_repel_text(StoryRuntime& rt);
 
 //  Close menus and text boxes until the player can move.
