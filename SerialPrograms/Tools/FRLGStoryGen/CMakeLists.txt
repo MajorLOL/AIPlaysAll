@@ -19,6 +19,8 @@ add_executable(frlg_storygen
     Source/Json.h
     Source/Decomp.cpp
     Source/Decomp.h
+    Source/Dex.cpp
+    Source/Dex.h
     Source/Engine.cpp
     Source/Engine.h
     Source/Generate.cpp
