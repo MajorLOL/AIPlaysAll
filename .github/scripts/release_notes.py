@@ -14,10 +14,11 @@ Where the points come from:
     request when it has one (a commit pushed to main without a pull request
     counts as well: GitHub's own generated notes leave those out).
   - From a pull request: the points of its section "## For testers" when
-    it has one, each starting with "Fixed:", "New:" or "Changed:"; else
+    it has one, each starting with "Fixed:", "New:", "Changed:" or
+    "Thanks:" (a tester's run on real hardware, docs/HARDWARE-STATUS.md); else
     its title as it is (a title says what changed, but not reliably
     whether it was a fix: no guess is made).
-  - In the order fixes, new, changed, then the plain titles.
+  - In the order fixes, new, changed, thanks, then the plain titles.
 
 The points stay one flat list of "* Kind: text (#N)": builds that are
 already installed read only the points under "## What's new" and stop at
@@ -32,13 +33,13 @@ import re
 import subprocess
 import sys
 
-KINDS = ("Fixed", "New", "Changed", "")
+KINDS = ("Fixed", "New", "Changed", "Thanks", "")
 MAX_POINTS = 40      # The program shows at most 40 points of a build.
 MAX_LENGTH = 300     # And at most 300 characters of a point.
 
 POINT = re.compile(r"^\s*[-*+]\s+(.*\S)\s*$")
 HEADING = re.compile(r"^#{1,6}\s*(.*?)\s*$")
-KIND = re.compile(r"^(fixed|fix|new|added|changed|change)\s*:\s*(.+)$", re.IGNORECASE)
+KIND = re.compile(r"^(fixed|fix|new|added|changed|change|thanks|thank you|tested)\s*:\s*(.+)$", re.IGNORECASE)
 PR_IN_TITLE = re.compile(r"\s*\(#(\d+)\)\s*$")
 
 
@@ -55,6 +56,8 @@ def kind_of_word(word):
         return "Fixed"
     if word in ("new", "added"):
         return "New"
+    if word.startswith("thank") or word == "tested":
+        return "Thanks"
     return "Changed"
 
 
