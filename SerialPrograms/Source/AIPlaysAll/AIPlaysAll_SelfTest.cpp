@@ -1730,6 +1730,23 @@ int check_assistant(const QString& out, Logger& logger){
             logger.log("Assistant test: failed: what Claude Code is told in AI Plays of FireRed and LeafGreen", COLOR_RED);
         }
     }
+    //  Claude as the AutoStory's rescuer: the part, its steps, the failure
+    //  and the time are in its goal, and it does not save.
+    {
+        const std::string goal = NintendoSwitch::PokemonFRLG::story_rescue_goal(
+            "C2_02 Mt. Moon", "1. Walk: up 4\n2. Trainer\n", "The player does not move UP: in front of a rock.", 5 * 60 * 1000
+        );
+        if (goal.find("C2_02 Mt. Moon") == std::string::npos ||
+            goal.find("2. Trainer") == std::string::npos ||
+            goal.find("does not move UP") == std::string::npos ||
+            goal.find("5:00") == std::string::npos ||
+            goal.find("Do not save the game") == std::string::npos ||
+            goal.find("reached=true") == std::string::npos
+        ){
+            wrong++;
+            logger.log("Assistant test: failed: the goal of Claude's rescue in the AutoStory", COLOR_RED);
+        }
+    }
     //  The same for the AI Plays of the other games: for each game its
     //  controller, with and without saving and HOME.
     int game_cases = 0;
