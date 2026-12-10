@@ -148,6 +148,13 @@ Asked ask_pin(
         error = QString("the Raspberry Pi answered %1 about its certificate").arg(code);
         return Asked::FAILED;
     }
+    //  An answer without a certificate at all comes from something that does not know /v1/pin (an older
+    //  agent or bridge that answers every path): the same as a 404. (Not pinned yet, a 404 could be faked
+    //  as well; once pinned, both are refused in connect().)
+    const QJsonObject object = QJsonDocument::fromJson(data.mid(split + 4)).object();
+    if (!object.contains("fingerprint") && !object.contains("proof")){
+        return Asked::NO_TLS;
+    }
     return check_answer(data.mid(split + 4), token, nonce, pin, error) ? Asked::PINNED : Asked::REFUSED;
 }
 
