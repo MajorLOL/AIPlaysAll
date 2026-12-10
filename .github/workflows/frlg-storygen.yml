@@ -23,6 +23,9 @@ name: FRLG generator in C++
 #   The Emerald generator (SerialPrograms/Scripts/PokemonRSE/AutoStory/) is
 #   held the same way on pret/pokeemerald: its spec, the built story of each
 #   starter and PokemonRSE_AutoStoryData.h.
+#   The battle simulations (battle_sim.py, team_sim.py, x_items_sim.py,
+#   league_again_sim.py, move_audit.py) run a few battles each in Python and
+#   in C++: with Python's random numbers the output has to be the same.
 #
 # Runs only when the generator, its C++ port or this file changes.
 
@@ -114,6 +117,21 @@ jobs:
           cp out-rse/story.json rse-story.json
           python3 SerialPrograms/Tools/FRLGStoryGen/check/spec_dump.py --emerald rse-spec.jsonl
 
+      - name: Python battle simulations, a few battles each
+        shell: bash
+        env:
+          PYTHONHASHSEED: '0'
+        run: |
+          mkdir -p sims
+          cd SerialPrograms/Scripts/PokemonFRLG/AutoStory
+          d="$GITHUB_WORKSPACE/pokefirered"
+          python3 battle_sim.py --decomp "$d" --runs 30 > "$GITHUB_WORKSPACE/sims/battle-sim.txt"
+          python3 team_sim.py --decomp "$d" --runs 30 --team STARTER:70,LAPRAS:55,VAPOREON:55,ELECTRODE:55 > "$GITHUB_WORKSPACE/sims/team-sim.txt"
+          python3 team_sim.py --decomp "$d" --runs 5 --search --gauntlet --size 2 > "$GITHUB_WORKSPACE/sims/team-sim-search.txt"
+          python3 x_items_sim.py --decomp "$d" --runs 10 > "$GITHUB_WORKSPACE/sims/x-items-sim.txt"
+          python3 league_again_sim.py --decomp "$d" --runs 10 > "$GITHUB_WORKSPACE/sims/league-again-sim.txt"
+          python3 move_audit.py --decomp "$d" > "$GITHUB_WORKSPACE/sims/move-audit.txt"
+
       - name: Keep the recorded searches
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
@@ -125,6 +143,7 @@ jobs:
             Pokedex-Availability.md
             rse-story.json
             rse-spec.jsonl
+            sims/
           retention-days: 7
 
   check:
@@ -233,3 +252,17 @@ jobs:
           "$exe" generate --game emerald --decomp pokeemerald --out out-rse-cpp
           cmp out-rse-cpp/PokemonRSE_AutoStoryData.h SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryData.h
           cmp out-rse-cpp/story.json rse-story.json
+
+      - name: The battle simulations in C++
+        shell: bash
+        run: |
+          exe="$PWD/build/frlg_storygen"
+          if [ -f build/Release/frlg_storygen.exe ]; then exe="$PWD/build/Release/frlg_storygen.exe"; fi
+          d=pokefirered
+          same(){ diff --strip-trailing-cr "sims/$1.txt" - && echo "$1: the same"; }
+          "$exe" battle-sim --decomp "$d" --runs 30 | same battle-sim
+          "$exe" team-sim --decomp "$d" --runs 30 --team STARTER:70,LAPRAS:55,VAPOREON:55,ELECTRODE:55 | same team-sim
+          "$exe" team-sim --decomp "$d" --runs 5 --search --gauntlet --size 2 | same team-sim-search
+          "$exe" x-items-sim --decomp "$d" --runs 10 | same x-items-sim
+          "$exe" league-again-sim --decomp "$d" --runs 10 | same league-again-sim
+          "$exe" move-audit --decomp "$d" | same move-audit

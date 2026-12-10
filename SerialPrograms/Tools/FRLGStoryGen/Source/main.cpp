@@ -28,6 +28,7 @@
 #include "DexCollection.h"
 #include "Engine.h"
 #include "Generate.h"
+#include "Sim.h"
 #include "Spec.h"
 #include "SpecEmerald.h"
 #include "Story.h"
@@ -65,6 +66,13 @@ int usage(){
         "  frlg_storygen chapter-guide --repo <repository> [--out <file>] [--check]\n"
         "      Writes docs/FRLG-AUTOSTORY.md, the guide to the chapters (as chapter_guide.py);\n"
         "      --check writes nothing and fails when the guide in the repository is not it.\n"
+        "  frlg_storygen battle-sim --decomp <pokefirered> [--runs 1000] [--want 0.9] [--starter S] [--fight F]\n"
+        "  frlg_storygen team-sim --decomp <pokefirered> [--team NAME:LEVEL,...] [--search] [--gauntlet] ...\n"
+        "  frlg_storygen x-items-sim --decomp <pokefirered> [--runs 300] [--want 0.7] [--below 12]\n"
+        "  frlg_storygen league-again-sim --decomp <pokefirered> [--runs 150] [--lead 78] [--level 62] [--money 15000]\n"
+        "  frlg_storygen move-audit --decomp <pokefirered>\n"
+        "      The battle simulations (as battle_sim.py, team_sim.py, x_items_sim.py,\n"
+        "      league_again_sim.py and move_audit.py, with the same random numbers).\n"
     );
     return 2;
 }
@@ -399,6 +407,24 @@ int main(int argc, char* argv[]){
         return usage();
     }
     std::string cmd = argv[1];
+    {
+        //  The battle simulations take the arguments of their Python scripts.
+        using namespace Sim;
+        int (*sim)(const std::vector<std::string>&) =
+            cmd == "battle-sim" ? battle_sim_main :
+            cmd == "team-sim" ? team_sim_main :
+            cmd == "x-items-sim" ? x_items_sim_main :
+            cmd == "league-again-sim" ? league_again_sim_main :
+            cmd == "move-audit" ? move_audit_main : nullptr;
+        if (sim != nullptr){
+            try{
+                return sim(std::vector<std::string>(argv + 2, argv + argc));
+            }catch (const std::exception& e){
+                std::fprintf(stderr, "Error: %s\n", e.what());
+                return 2;
+            }
+        }
+    }
     std::string decomp, trace, expect, out, md, json, repo;
     bool check = false;
     std::string variants;

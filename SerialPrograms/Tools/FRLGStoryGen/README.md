@@ -21,15 +21,14 @@ and needs no build of it.
 | 5b | `dex_availability.py`, `dex_report.py` (`PokemonFRLG_AutoStoryDexCollection.h`, the Pokedex collection table) | `Source/DexAvailability.cpp`, `Source/DexReport.cpp` | Done: header and `Pokedex-Availability.md` byte for byte the same |
 | 5c | `chapter_guide.py` (`docs/FRLG-AUTOSTORY.md`) | `Source/ChapterGuide.*` | Done: byte for byte the same |
 | 6 | `PokemonRSE/AutoStory/` (the Emerald generator: `rse_data.py`, `rse_engine.py`, `story_spec_emerald.py`, `generate.py`) | `Source/Decomp.*`, `Source/Engine.*`, `Source/Story_Steps.cpp` (with `Game::EMERALD`), `Source/Spec_Emerald.cpp`, `Source/Generate.*` | Done: spec, every segment and leg of the three starters, `PokemonRSE_AutoStoryData.h`, `story.json` and `STORY.md` byte for byte the same |
-| 7 | Next: the battle simulations (`battle_sim.py`, `team_sim.py`, `x_items_sim.py`, `league_again_sim.py`, `move_audit.py`) | | |
-| 8 | `render.py`, `start_positions.py` (the pictures and the start positions guide) | | |
+| 7 | The battle simulations (`battle_sim.py`, `team_sim.py`, `x_items_sim.py`, `league_again_sim.py`, `move_audit.py`) | `Source/Sim*.cpp` | Done: with Python's random numbers (`PyRandom`) the output of each is the same, byte for byte |
+| 8 | Next: `render.py`, `start_positions.py` (the pictures and the start positions guide) | | |
 | 9 | `nugget_bridge_walk.py`, `log_video_check.py` | | |
 | 10 | Remove the Python | | |
 
-The simulations (`battle_sim.py`, `team_sim.py`, `x_items_sim.py`,
-`league_again_sim.py`) and the tools for checking by eye (`render.py`,
-`log_video_check.py`, `move_audit.py`, `nugget_bridge_walk.py`) are not part
-of making the headers; they are decided on after step 6.
+The simulations and the tools for checking by eye are not part of making
+the headers, but they move to C++ as well (steps 7 to 9), so that no Python
+is left.
 
 ## Build
 
@@ -84,6 +83,24 @@ trainers of a double battle that do not see a player with one Pokemon, and
 three steps of its own (the starter in BIRCH's bag, a scene with more than
 one answer, the start menu's rows in `SAVE`). `--game emerald` works for
 `check-spec` and `check-story` too.
+
+## The battle simulations
+
+```
+build-storygen/frlg_storygen battle-sim --decomp pokefirered [--runs 1000] [--want 0.9] [--starter S] [--fight F]
+build-storygen/frlg_storygen team-sim --decomp pokefirered [--team NAME:LEVEL,...] [--search] [--gauntlet] ...
+build-storygen/frlg_storygen x-items-sim --decomp pokefirered [--runs 300] [--want 0.7] [--below 12]
+build-storygen/frlg_storygen league-again-sim --decomp pokefirered [--runs 150] [--lead 78] [--level 62] [--money 15000]
+build-storygen/frlg_storygen move-audit --decomp pokefirered
+```
+
+take the arguments of their Python scripts and print what they print (the
+Gen 3 battles of `battle_sim.py`; what each one does is in its comment).
+They use Python's random numbers, seeded the same way, so a run gives the
+numbers the Python one gives, only 10 to 15 times faster (`x-items-sim
+--runs 200` in well under a minute). One change to the Python: the damage
+of a move against two types is rounded in the type chart's order, as the
+game does, instead of a set's order, which changed from run to run.
 
 ## Making the guide to the chapters
 
