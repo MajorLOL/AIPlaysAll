@@ -2484,13 +2484,15 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
 
     //  The token.
     {
+        //  (The first request of the TLS check above already went to the phone.)
+        const qsizetype adb_before = read_lines(adb_log).size();
         const MobileAgent stranger("127.0.0.1", port, "not-the-token", 20000);
         MobileInfo info;
         error.clear();
         check(!stranger.info(info, &error) && error.contains("token"), "a wrong token is refused (" + error + ")");
         error.clear();
         check(!stranger.tap(1, 1, 120, &error), "and cannot tap");
-        check(read_lines(adb_log).isEmpty(), "and nothing went to the phone");
+        check(read_lines(adb_log).size() == adb_before, "and nothing went to the phone");
     }
 
     //  The phone.
