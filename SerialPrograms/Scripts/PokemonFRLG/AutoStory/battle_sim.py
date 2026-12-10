@@ -406,9 +406,11 @@ def damage(data, att, dfn, move, rng, crit, power=None):
         dmg *= 2
     if move["type"] in att.types:
         dmg = dmg * 15 // 10
-    for t in set(dfn.types):
-        mul = data.types.get((move["type"], t), 1.0)
-        dmg = int(dmg * mul)
+    #  In the game's order: the type chart's, each type of the defender once
+    #  (a set's order changes from run to run, and the rounding with it).
+    for (a, t), mul in data.types.items():
+        if a == move["type"] and t in dfn.types:
+            dmg = int(dmg * mul)
     if dmg:
         dmg = dmg * (100 - rng.randrange(16)) // 100
         dmg = max(dmg, 1)

@@ -50,6 +50,12 @@ add_executable(frlg_storygen
     Source/Story_Puzzles.cpp
     Source/Story_Steps.cpp
     Source/main.cpp
+    Source/Sim.cpp
+    Source/Sim.h
+    Source/Sim_Battle.cpp
+    Source/Sim_League.cpp
+    Source/Sim_MoveAudit.cpp
+    Source/Sim_Team.cpp
 )
 
 if (MSVC)
@@ -60,3 +66,7 @@ if (MSVC)
 else()
     target_compile_options(frlg_storygen PRIVATE -Wall -Wextra -Werror)
 endif()
+
+#  x-items-sim runs the fights of one level side by side.
+find_package(Threads REQUIRED)
+target_link_libraries(frlg_storygen PRIVATE Threads::Threads)
