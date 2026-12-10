@@ -69,6 +69,9 @@ public:
 
         uint16_t first_port = FIRST_PORT;
         uint16_t port_tries = PORT_TRIES;
+        //  Then this many random ports in 20000..31999 (in case Windows
+        //  reserved the block above).
+        uint16_t random_port_tries = 10;
 
         //  Speed while no client paces it: 1 = the GBA's own, 2 = twice as
         //  fast, 0 = as fast as possible.

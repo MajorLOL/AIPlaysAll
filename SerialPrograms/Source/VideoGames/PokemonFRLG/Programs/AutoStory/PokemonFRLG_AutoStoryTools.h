@@ -446,6 +446,9 @@ struct StoryRuntime{
     //  The game saved and story_saved() has not noted it yet: a stop in
     //  between (see story_save_and_note()).
     bool save_unnoted = false;
+    //  The picture of the last save card kept (Screenshots/AutoStory/saves),
+    //  named when the program stops after failures.
+    std::string last_save_picture;
 
     //  Experimental (the option "Progress on the video"): the main events
     //  of the run (the step, each battle's result, a level, a heal, a save,
