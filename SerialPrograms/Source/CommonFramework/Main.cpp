@@ -56,6 +56,7 @@
 #include "AIPlaysAll/AIPlaysAll_CardClaim.h"
 #include "AIPlaysAll/AIPlaysAll_Host.h"
 #include "AIPlaysAll/AIPlaysAll_Mobile.h"
+#include "AIPlaysAll/AIPlaysAll_PiCard.h"
 #include "AIPlaysAll/AIPlaysAll_Checkup.h"
 #include "AIPlaysAll/AIPlaysAll_CrashReport.h"
 #include "AIPlaysAll/AIPlaysAll_Instances.h"
@@ -843,6 +844,13 @@ int main(int argc, char *argv[]){
     //  only crashes, on purpose, before anything else of the program runs.
     if (AIPlaysAll::is_crash_child(argc, argv)){
         return AIPlaysAll::run_crash_child(argc, argv);
+    }
+
+    //  The SD card of the Raspberry Pi (AIPlaysAll_PiCard.h): started with the rights of an
+    //  administrator to run Raspberry Pi Imager in a console without a window, or as a
+    //  made-up Imager for its check. Nothing else of the program runs.
+    if (AIPlaysAll::PiCard::is_card_helper(argc, argv)){
+        return AIPlaysAll::PiCard::run_card_helper();
     }
 
     //  Started by ssh to give it the password of the Raspberry Pi (AIPlaysAll_Mobile.h,

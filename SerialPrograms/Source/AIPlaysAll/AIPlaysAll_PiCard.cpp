@@ -8,10 +8,12 @@
  */
 
 #include <cmath>
+#include <functional>
 #include <memory>
 #include <QCheckBox>
 #include <QClipboard>
 #include <QComboBox>
+#include <QCoreApplication>
 #include <QDesktopServices>
 #include <QDir>
 #include <QElapsedTimer>
@@ -61,7 +63,9 @@ namespace{
 
 const char* const IMAGE_URL = "https://downloads.raspberrypi.com/raspios_lite_arm64_latest";
 const char* const IMAGER_PAGE = "https://www.raspberrypi.com/software/";
+#ifdef _WIN32
 const char* const IMAGER_INSTALLER = "https://downloads.raspberrypi.com/imager/imager_latest.exe";
+#endif
 const char* const MARK = "aiplaysall/firstboot.sh";
 const int CARD_WAIT_SECONDS = 180;      //  after the image is written: how long the boot partition is waited for
 
@@ -320,16 +324,13 @@ bool write_boot_partition(const QString& root, const Settings& settings, QString
 
 
 std::vector<Disk> removable_disks(QString* error){
+#ifdef _WIN32
+    //  USB, SD and MMC disks, never the one Windows lives on (AIPlaysAll_PiCardWindows.cpp).
+    return windows_removable_disks(error);
+#else
     std::vector<Disk> out;
     QProcess process;
-#ifdef _WIN32
-    //  USB, SD and MMC disks, never the one Windows starts from or lives on.
-    process.start("powershell", {"-NoProfile", "-NonInteractive", "-Command",
-        "Get-Disk | Where-Object { ($_.BusType -eq 'USB' -or $_.BusType -eq 'SD' -or $_.BusType -eq 'MMC') -and -not $_.IsBoot -and -not $_.IsSystem }"
-        " | ForEach-Object { \"$($_.Number)`t$($_.FriendlyName)`t$($_.Size)\" }"});
-#else
     process.start("lsblk", {"-d", "-b", "-n", "-P", "-o", "NAME,SIZE,RM,TRAN,MODEL,TYPE"});
-#endif
     if (!process.waitForFinished(20000) || process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0){
         if (error != nullptr){
             *error = QString::fromLocal8Bit(process.readAllStandardError()).trimmed();
@@ -342,15 +343,6 @@ std::vector<Disk> removable_disks(QString* error){
     const QStringList lines = QString::fromLocal8Bit(process.readAllStandardOutput()).split('\n', Qt::SkipEmptyParts);
     for (const QString& raw : lines){
         const QString line = raw.trimmed();
-#ifdef _WIN32
-        const QStringList parts = line.split('\t');
-        bool number_ok = false;
-        const int number = parts.value(0).toInt(&number_ok);
-        if (parts.size() < 3 || !number_ok){
-            continue;
-        }
-        out.push_back(Disk{"\\\\.\\PhysicalDrive" + QString::number(number), parts[1].trimmed(), parts[2].toDouble() / 1e9});
-#else
         static const QRegularExpression PAIR("(\\w+)=\"([^\"]*)\"");
         QHash<QString, QString> values;
         auto it = PAIR.globalMatch(line);
@@ -362,9 +354,9 @@ std::vector<Disk> removable_disks(QString* error){
             continue;
         }
         out.push_back(Disk{"/dev/" + values.value("NAME"), values.value("MODEL").trimmed(), values.value("SIZE").toDouble() / 1e9});
-#endif
     }
     return out;
+#endif
 }
 
 namespace{
@@ -465,71 +457,6 @@ void remember_imager(const QString& path){
     settings.setValue("imager", QDir::toNativeSeparators(path));
 }
 
-
-QString imager_script(const QString& imager, const QString& url, const QString& device, const QString& log){
-    auto quote = [](const QString& text){ return "'" + QString(text).replace("'", "''") + "'"; };
-    return QString(
-        "# AIPlaysAll: Raspberry Pi Imager writes the SD card; what its console shows goes to a file every second.\r\n"
-        "$log = %1\r\n"
-        "try {\r\n"
-        "  $p = Start-Process -FilePath %2 -ArgumentList '--cli', '--disable-eject', %3, %4 -NoNewWindow -PassThru -ErrorAction Stop\r\n"
-        "} catch {\r\n"
-        "  Set-Content -Path $log -Value $_.Exception.Message -Encoding UTF8\r\n"
-        "  exit 1\r\n"
-        "}\r\n"
-        "$null = $p.Handle\r\n"
-        "$ui = $Host.UI.RawUI\r\n"
-        "function Save-Screen {\r\n"
-        "  try {\r\n"
-        "    $y = $ui.CursorPosition.Y\r\n"
-        "    $top = [Math]::Max(0, $y - 8)\r\n"
-        "    $rect = New-Object System.Management.Automation.Host.Rectangle 0, $top, ($ui.BufferSize.Width - 1), $y\r\n"
-        "    $cells = $ui.GetBufferContents($rect)\r\n"
-        "    $lines = @()\r\n"
-        "    for ($r = 0; $r -le $cells.GetUpperBound(0); $r++) {\r\n"
-        "      $b = New-Object System.Text.StringBuilder\r\n"
-        "      for ($c = 0; $c -le $cells.GetUpperBound(1); $c++) {\r\n"
-        "        $cell = $cells.GetValue($r, $c)\r\n"
-        "        [void]$b.Append($cell.Character)\r\n"
-        "      }\r\n"
-        "      $lines += $b.ToString().TrimEnd()\r\n"
-        "    }\r\n"
-        "    Set-Content -Path $log -Value $lines -Encoding UTF8\r\n"
-        "  } catch {}\r\n"
-        "}\r\n"
-        "while (-not $p.HasExited) {\r\n"
-        "  Start-Sleep -Milliseconds 800\r\n"
-        "  Save-Screen\r\n"
-        "}\r\n"
-        "$p.WaitForExit()\r\n"
-        "Save-Screen\r\n"
-        "# The exit code of Imager, for AIPlaysAll: conhost, which this script runs in, does not pass it on.\r\n"
-        "Set-Content -Path ($log + '.exit') -Value $p.ExitCode -Encoding ASCII\r\n"
-        "# The card comes back by itself: Windows looks at the disks again, and the boot partition (the first) gets a drive letter\r\n"
-        "# when it has none.  AIPlaysAll then writes its settings there; without a letter it asks to take the card out and in.\r\n"
-        "if ($p.ExitCode -eq 0 -and %4 -match 'PhysicalDrive(\\d+)$') {\r\n"
-        "  $n = [int]$Matches[1]\r\n"
-        "  for ($i = 0; $i -lt 15; $i++) {\r\n"
-        "    try {\r\n"
-        "      Update-HostStorageCache -ErrorAction SilentlyContinue\r\n"
-        "      if ((Get-Disk -Number $n -ErrorAction Stop).IsOffline) { Set-Disk -Number $n -IsOffline $false -ErrorAction SilentlyContinue }\r\n"
-        "      $parts = @(Get-Partition -DiskNumber $n -ErrorAction Stop)\r\n"
-        "      # The Linux partition: Windows cannot read it and offers to format it.  It gets no drive letter, so it does not ask.\r\n"
-        "      foreach ($other in ($parts | Where-Object { $_.PartitionNumber -ne 1 -and $_.DriveLetter -and [int][char]$_.DriveLetter -ne 0 })) {\r\n"
-        "        Remove-PartitionAccessPath -DiskNumber $n -PartitionNumber $other.PartitionNumber -AccessPath ($other.DriveLetter + ':\\') -ErrorAction SilentlyContinue\r\n"
-        "      }\r\n"
-        "      $part = $parts | Where-Object { $_.PartitionNumber -eq 1 }\r\n"
-        "      if ($part) {\r\n"
-        "        if (-not $part.DriveLetter -or [int][char]$part.DriveLetter -eq 0) { $part | Add-PartitionAccessPath -AssignDriveLetter -ErrorAction Stop }\r\n"
-        "        break\r\n"
-        "      }\r\n"
-        "    } catch {}\r\n"
-        "    Start-Sleep -Seconds 2\r\n"
-        "  }\r\n"
-        "}\r\n"
-        "exit $p.ExitCode\r\n"
-    ).arg(quote(log), quote(imager), quote(url), quote(device));
-}
 
 QString claude_key(){
     if (Assistant::Service* service = Assistant::Service::instance()){
@@ -782,6 +709,20 @@ public:
         connect(m_disks, &QComboBox::currentIndexChanged, this, [this]{ reset_confirm(); });
         connect(m_only_settings, &QCheckBox::toggled, this, [this]{ reset_confirm(); });
         connect(&m_timer, &QTimer::timeout, this, [this]{ look_for_card(); });
+#ifdef _WIN32
+        connect(&m_elevated_timer, &QTimer::timeout, this, [this]{
+            int code = -1;
+            if (!elevated_finished(m_elevated, code)){
+                return;
+            }
+            m_elevated_timer.stop();
+            const std::function<void(int, const QString&)> finished = std::move(m_elevated_done);
+            m_elevated_done = nullptr;
+            if (finished){
+                finished(code, QString());
+            }
+        });
+#endif
         connect(&m_watch, &QTimer::timeout, this, [this]{ watch(); });
         fill_disks();
         connect(m_manual_done, &QPushButton::clicked, this, [this]{ manual_done(); });
@@ -804,10 +745,19 @@ public:
         if (m_process != nullptr){
             m_process->disconnect();
         }
+#ifdef _WIN32
+        //  What runs with the rights of an administrator goes on by itself (a card that is half written is worse).
+        m_elevated_timer.stop();
+        elevated_forget(m_elevated);
+#endif
     }
 
     bool busy() const{
-        return m_process != nullptr || m_download != nullptr || m_timer.isActive();
+        return m_process != nullptr || m_download != nullptr || m_timer.isActive()
+#ifdef _WIN32
+            || m_elevated != nullptr
+#endif
+            ;
     }
     bool manual() const{
         return m_mode->currentIndex() == 1;
@@ -964,7 +914,7 @@ private:
                     file.close();
                 }
                 QByteArray bytes = file.isOpen() ? file.readAll() : QByteArray();
-                //  Windows PowerShell writes what it redirects as UTF-16.
+                //  UTF-8 (AIPlaysAll writes it); UTF-16 is still read, as Windows PowerShell wrote it before.
                 const bool utf16 = bytes.count('\0') > bytes.size() / 4;
                 if (utf16){
                     if (bytes.startsWith("\xff\xfe")){
@@ -1101,6 +1051,18 @@ private:
 #endif
     }
 
+#ifdef _WIN32
+    //  Starts `program` with the rights of an administrator (Windows asks); `done` gets its exit code when it ends.
+    void run_elevated(const QString& program, const QStringList& arguments, std::function<void(int code, const QString& error)> done){
+        QString error;
+        if (!start_elevated(program, arguments, window()->winId(), m_elevated, error)){
+            done(-1, error);
+            return;
+        }
+        m_elevated_done = std::move(done);
+        m_elevated_timer.start(500);
+    }
+
     //  Downloads the installer of Raspberry Pi Imager and runs it silently; then the card is written.
     void get_imager(const Disk& disk){
         set_busy(true);
@@ -1134,27 +1096,22 @@ private:
                 return;
             }
             file.close();
-            auto quote = [](const QString& text){ return "'" + QString(text).replace("'", "''") + "'"; };
-            m_process = new QProcess(this);
-            m_process->setProcessChannelMode(QProcess::MergedChannels);
-            connect(m_process, &QProcess::finished, this, [this, installer, disk](int, QProcess::ExitStatus){
-                const QString output = QString::fromLocal8Bit(m_process->readAll()).trimmed();
-                m_process->deleteLater();
-                m_process = nullptr;
+            //  Its own installer, without questions ("/S"), with the rights of an administrator (Windows asks).
+            run_elevated(installer, {"/S"}, [this, installer, disk](int, const QString& error){
                 QFile::remove(installer);
                 const QString imager = imager_path();
                 if (imager.isEmpty()){
                     set_busy(false);
-                    say(tr_ui("Raspberry Pi Imager could not be installed.") + (output.isEmpty() ? QString() : "\n" + output.right(400)), true);
+                    say(tr_ui("Raspberry Pi Imager could not be installed.") + (error.isEmpty() ? QString() : "\n" + error), true);
                     ask_for_imager(disk);
                     return;
                 }
                 flash(imager, disk);
             });
-            m_process->start("powershell", {"-NoProfile", "-NonInteractive", "-Command",
-                "$p = Start-Process -FilePath " + quote(QDir::toNativeSeparators(installer)) + " -ArgumentList '/S' -Verb RunAs -Wait -PassThru; exit $p.ExitCode"});
         });
     }
+
+#endif
 
     //  The last way: the person shows where rpi-imager.exe is (remembered), or opens its page.
     void ask_for_imager(const Disk& disk){
@@ -1183,45 +1140,32 @@ private:
 
     //  Raspberry Pi OS Lite onto the card with Imager's command line.
     void flash(const QString& imager, const Disk& disk){
-        m_process = new QProcess(this);
-        m_process->setProcessChannelMode(QProcess::MergedChannels);
         m_output.clear();
         m_log.clear();
 #ifdef _WIN32
-        //  Imager wants the rights of an administrator: Windows asks.  Imager's command line always writes to a console (its own when
-        //  it finds none), never to a file that it is redirected to: so a hidden PowerShell with those rights starts it in its own
-        //  console (hidden too, no window comes up), reads what that console shows every second and writes it to a file in the
-        //  temporary folder, which is read here.
+        //  Imager wants the rights of an administrator: Windows asks.  Imager's command line always writes to a console, never to a
+        //  file that it is redirected to: so AIPlaysAll.exe itself, started with those rights and without a window, runs it in a
+        //  console that has no window and writes what that console shows to a file in the temporary folder, which is read here
+        //  (run_card_helper, AIPlaysAll_PiCardWindows.cpp).  Its exit code is Imager's.
         m_log = QDir::toNativeSeparators(QDir::temp().filePath("aiplaysall-rpi-imager.log"));
         QFile::remove(m_log);
-        const QString script = QDir::toNativeSeparators(QDir::temp().filePath("aiplaysall-rpi-imager.ps1"));
-        QString error;
-        //  With a byte order mark: Windows PowerShell reads a script without one as ANSI (a user folder with an accent).
-        if (!write_file(script, QString(QChar(0xFEFF)) + imager_script(imager, QString(IMAGE_URL), disk.device, m_log), error)){
-            m_process->deleteLater();
-            m_process = nullptr;
-            say(tr_ui("Raspberry Pi Imager could not write the card.") + "\n" + error, true);
-            return;
-        }
-        auto quote = [](const QString& text){ return "'" + QString(text).replace("'", "''") + "'"; };
-        //  In conhost, the old console of Windows: Windows 11 opens a console program in Windows Terminal, which shows a
-        //  window even when it is asked to hide it.  conhost started by name keeps it hidden.  It does not pass on the
-        //  exit code of what runs in it: the script writes Imager's to a file next to the log.
-        const QString exit_file = m_log + ".exit";
-        QFile::remove(exit_file);
-        const QString arguments = "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + script + "\"";
-        m_process->start("powershell", {"-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command",
-            "$p = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\\conhost.exe') -ArgumentList " + quote(arguments)
-            + " -Verb RunAs -WindowStyle Hidden -Wait -PassThru; $f = " + quote(exit_file)
-            + "; if (Test-Path $f) { exit [int](Get-Content $f -Raw).Trim() }; if ($p.ExitCode -ne 0) { exit $p.ExitCode }; exit 1"});
+        set_busy(true);
+        begin_step(tr_ui("Raspberry Pi OS is downloaded and written to the card. This takes a few minutes: leave the card in."));
+        run_elevated(QCoreApplication::applicationFilePath(), {IMAGER_HELPER_OPTION, imager, QString(IMAGE_URL), disk.device, m_log},
+            [this](int code, const QString& error){
+                m_output = error;
+                written(code, error.isEmpty() ? QProcess::NormalExit : QProcess::CrashExit);
+            }
+        );
 #else
+        m_process = new QProcess(this);
+        m_process->setProcessChannelMode(QProcess::MergedChannels);
         const QString pkexec = QStandardPaths::findExecutable("pkexec");
         if (pkexec.isEmpty()){
             m_process->start(imager, {"--cli", "--disable-eject", QString(IMAGE_URL), disk.device});
         }else{
             m_process->start(pkexec, {imager, "--cli", "--disable-eject", QString(IMAGE_URL), disk.device});
         }
-#endif
         connect(m_process, &QProcess::readyRead, this, [this]{
             m_output += QString::fromLocal8Bit(m_process->readAll());
             m_output = m_output.right(16384);
@@ -1234,13 +1178,16 @@ private:
         });
         set_busy(true);
         begin_step(tr_ui("Raspberry Pi OS is downloaded and written to the card. This takes a few minutes: leave the card in."));
+#endif
     }
 
     void written(int code, QProcess::ExitStatus status){
+#ifndef _WIN32
         if (m_process == nullptr){
             return;
         }
         m_output += QString::fromLocal8Bit(m_process->readAll());
+#endif
         QString output = m_output.trimmed();
         if (!m_log.isEmpty()){
             QFile log(m_log);
@@ -1253,8 +1200,10 @@ private:
                 output += "\n" + text.trimmed();
             }
         }
+#ifndef _WIN32
         m_process->deleteLater();
         m_process = nullptr;
+#endif
         if (status != QProcess::NormalExit || code != 0){
             set_busy(false);
             say(tr_ui("Raspberry Pi Imager could not write the card.") + (output.isEmpty() ? QString() : "\n" + output.right(400)), true);
@@ -1288,14 +1237,7 @@ private:
     //  The card is ready: Windows ejects it, so that it can be taken out and does not ask to repair it the next time.
     void eject(const QString& root){
 #ifdef _WIN32
-        const QString drive = QDir::toNativeSeparators(root).left(2);
-        if (drive.size() != 2 || drive[1] != ':'){
-            return;
-        }
-        QProcess* process = new QProcess(this);
-        connect(process, &QProcess::finished, process, &QObject::deleteLater);
-        process->start("powershell", {"-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command",
-            "(New-Object -ComObject Shell.Application).Namespace(17).ParseName('" + drive + "').InvokeVerb('Eject')"});
+        eject_drive(root);
 #else
         (void)root;
 #endif
@@ -1345,6 +1287,13 @@ private:
     QTimer m_confirm_timer;
     std::vector<Disk> m_disk_list;
     QProcess* m_process = nullptr;
+#ifdef _WIN32
+    //  What runs with the rights of an administrator (Imager's installer, or the helper that writes the card), and what is done
+    //  when it ends (its exit code, or -1 and why it did not start).
+    void* m_elevated = nullptr;
+    QTimer m_elevated_timer;
+    std::function<void(int code, const QString& error)> m_elevated_done;
+#endif
     QNetworkAccessManager m_network;
     QNetworkReply* m_download = nullptr;
     QTimer m_timer;
@@ -1468,30 +1417,35 @@ int run_checks(QStringList& report){
         check(time_left(90, 60) == tr_ui("less than a minute left"), "almost done: less than a minute");
     }
     {
-        //  Imager on Windows: started in the console of the script (no window of its own), what that console shows goes to the log.
-        const QString ps = imager_script("C:\\Imager's\\rpi-imager.exe", "https://example.com/os", "\\\\.\\PhysicalDrive2", "C:\\Temp\\log.txt");
-        check(ps.contains("-FilePath 'C:\\Imager''s\\rpi-imager.exe'") && ps.contains("'--cli', '--disable-eject', 'https://example.com/os', '\\\\.\\PhysicalDrive2'"),
-              "the script starts Imager with the image and the drive, quoted, and Imager does not eject the card");
-        check(ps.contains("Add-PartitionAccessPath -AssignDriveLetter") && ps.contains("'\\\\.\\PhysicalDrive2' -match 'PhysicalDrive(\\d+)$'"),
-              "after writing, the boot partition of that disk gets a drive letter when it has none");
-        check(ps.contains("-NoNewWindow") && ps.contains("GetBufferContents") && ps.contains("$log = 'C:\\Temp\\log.txt'") && ps.contains("exit $p.ExitCode"),
-              "Imager gets no window of its own, and what its console shows is written to the log");
-        check(!ps.contains('\t') && !ps.contains("Invoke-Expression"), "the script runs nothing else");
+        //  Windows, in C++: the command line of the helper, and what its console without a window shows.
+        check(windows_argument("plain") == "plain" && windows_argument("") == "\"\"", "a plain argument stays as it is, an empty one is quoted");
+        check(windows_argument("C:\\Program Files\\Imager's\\rpi-imager.exe") == "\"C:\\Program Files\\Imager's\\rpi-imager.exe\"",
+              "a path with a space is quoted, its backslashes stay");
+        check(windows_argument("C:\\Temp folder\\") == "\"C:\\Temp folder\\\\\"" && windows_argument("say \"hi\"") == "\"say \\\"hi\\\"\"",
+              "a backslash before the closing quote is doubled, a quote in it is escaped (" + windows_argument("say \"hi\"") + ")");
+        QString step;
+        int percent = -1;
+        const QString shown = console_text("\x1b[?25l\x1b[2J\x1b[m\x1b[HC:\\>\x1b]0;cmd\x07\x1b[2;1HWriting: [===>  ] 45 %\x1b[K\x1b[2;1HVerifying: [=>  ] 7 %\x1b[?25h");
+        check(!shown.contains(QChar(0x1b)) && !shown.contains("cmd") && shown.contains("C:\\>"), "the console's VT sequences and title are taken out (" + shown + ")");
+        check(imager_progress(shown, step, percent) && step == "verify" && percent == 7, "a line drawn again over the same place is read as the last one");
 #ifdef _WIN32
-        //  Windows PowerShell's own parser finds no error in it.
-        const QString file = QDir::toNativeSeparators(QDir::temp().filePath("aiplaysall-picard-check-" + random_hex(4) + ".ps1"));
-        QString written_error;
-        if (write_file(file, QString(QChar(0xFEFF)) + ps, written_error)){
-            QProcess parse;
-            parse.start("powershell", {"-NoProfile", "-NonInteractive", "-Command",
-                "$e = $null; $t = $null; [void][System.Management.Automation.Language.Parser]::ParseFile('" + QString(file).replace("'", "''")
-                + "', [ref]$t, [ref]$e); if ($e.Count -gt 0) { $e | ForEach-Object { 'line ' + $_.Extent.StartLineNumber + ': ' + $_.Message }; exit 1 }; exit 0"});
-            const bool finished = parse.waitForFinished(60000);
-            const QString said = QString::fromLocal8Bit(parse.readAll()).trimmed();
-            check(finished && parse.exitStatus() == QProcess::NormalExit && parse.exitCode() == 0, "PowerShell parses the script of Imager (" + said + ")");
-            QFile::remove(file);
-        }else{
-            check(false, "the script of Imager could be written to check it (" + written_error + ")");
+        //  The real thing, without the rights of an administrator: AIPlaysAll.exe as a made-up Imager writes to the console it
+        //  is given, and its exit code comes back.
+        const QString log = QDir::toNativeSeparators(QDir::temp().filePath("aiplaysall-picard-console-" + random_hex(4) + ".log"));
+        QString console_error;
+        const int code = run_in_console(QCoreApplication::applicationFilePath(), {FAKE_IMAGER_OPTION}, log, console_error);
+        QFile file(log);
+        const QString text = file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()) : QString();
+        file.close();
+        QFile::remove(log);
+        check(code == 3 && console_error.isEmpty(), "Imager's exit code comes through the console (" + QString::number(code) + " " + console_error + ")");
+        check(text.contains("aiplaysall-fake-imager-done") && imager_progress(text, step, percent) && step == "verify" && percent == 99,
+              "what Imager writes to its console reaches the log (" + text.right(300) + ")");
+        QString disks_error;
+        const std::vector<Disk> disks = removable_disks(&disks_error);
+        check(disks_error.isEmpty(), "the drives are listed (" + disks_error + ")");
+        for (const Disk& disk : disks){
+            check(disk.device.startsWith("\\\\.\\PhysicalDrive") && disk.gigabytes > 0, "a drive has a number and a size (" + disk.device + ")");
         }
 #endif
     }
