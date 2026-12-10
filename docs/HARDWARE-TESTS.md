@@ -47,6 +47,7 @@ Only test what you have. One item done well helps more than ten done in a hurry.
 - [ ] **3.1 mGBA as a console.** Do: follow [mGBA/README.md](../mGBA/README.md) (mGBA 0.10.5+, load `bridge.lua`, pick *mGBA Link* and *TCP: mGBA Link*). Expect: the game picture fills the video area, and a button pressed in the program moves the game.
 - [ ] **3.2 AutoStory on mGBA.** Do: Device "GBA Emulator (mGBA)", run the AutoStory from a new game. Expect: it plays the intro and the first route like on a Switch.
 - [ ] **3.3 Memory reader.** Do: run FRLG *AI Plays* on mGBA. Expect: the log after each action has the team (species, level, HP), the badges, the Pokédex and the money, and they match the game.
+- [ ] **3.4 Memory reader in the AutoStory.** Do: run the FRLG AutoStory on mGBA from a save after Brock. Expect: at the start of each segment a log line `Game memory (mGBA): ...` with the team, the badges and the money as the game has them, and no red line about the badges. Started on a segment before the save's last badge (or after it), the log says the save does not fit the segment.
 
 ## 4. Nintendo 3DS (Luma3DS with InputRedirection and NTR-HR)
 
