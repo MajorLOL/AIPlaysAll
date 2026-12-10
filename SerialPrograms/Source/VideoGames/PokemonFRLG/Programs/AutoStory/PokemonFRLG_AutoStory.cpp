@@ -423,6 +423,37 @@ AutoStory::AutoStory()
         LockMode::LOCK_WHILE_RUNNING,
         3, 0, 20
     )
+    , CLAUDE_RESCUE(
+        "<b>Claude rescues when stuck (experimental):</b><br>When a part of the story fails and its own "
+        "recoveries do not help (the player does not move after its 3 recoveries, or any failure twice from the "
+        "same save), AI Plays gets a small budget to get the game past that part from the save: Claude (Haiku, "
+        "the cheapest model) looks at the screen and plays with the AutoStory's own walking, battles and text. "
+        "If it gets there, the game is saved there and the AutoStory goes on by itself with the next part; if "
+        "not, the retries go on as without this. Once a part. Needs your Claude API key in the panel \"Claude\" "
+        "(each request is billed to you by Anthropic, and the pictures of the game go to Anthropic). Not with "
+        "the Twitch chat on: then the chat's rescue mission does this.<br>"
+        "<b>Not tested on a console yet,</b> and not with a real API key: watch it the first times.",
+        LockMode::LOCK_WHILE_RUNNING,
+        false
+    )
+    , RESCUE_MAX_COST(
+        "<b>Rescue: cost at most (US dollars):</b><br>For each rescue, estimated from Anthropic's public prices; "
+        "the invoice is what counts. A rescue stops there wherever it is.",
+        LockMode::LOCK_WHILE_RUNNING,
+        0.25, 0.01, 10
+    )
+    , RESCUE_MINUTES(
+        "<b>Rescue: minutes at most:</b><br>For each rescue. Then it is stopped wherever it is, and the save is "
+        "loaded again.",
+        LockMode::LOCK_WHILE_RUNNING,
+        5, 1, 30
+    )
+    , RESCUE_COUNT(
+        "<b>Rescues in a run at most:</b><br>Together with the cost above this is the most a run can spend on "
+        "rescues (3 x 0.25 = 0.75 US dollars).",
+        LockMode::LOCK_WHILE_RUNNING,
+        3, 1, 20
+    )
     , GRASS_STEP_CHECK_MS(
         "<b>Grass step check (ms):</b><br>After each step in tall grass (or on water, or in a cave), "
         "and after each walk along the grass line of a training spot, how long to watch for a wild "
@@ -538,6 +569,10 @@ AutoStory::AutoStory()
     PA_ADD_OPTION(RESET_AT_START);
     PA_ADD_OPTION(SAVE_AFTER_HEAL);
     PA_ADD_OPTION(RETRIES);
+    PA_ADD_OPTION(CLAUDE_RESCUE);
+    PA_ADD_OPTION(RESCUE_MAX_COST);
+    PA_ADD_OPTION(RESCUE_MINUTES);
+    PA_ADD_OPTION(RESCUE_COUNT);
     PA_ADD_OPTION(GRASS_STEP_CHECK_MS);
     PA_ADD_OPTION(VERIFY_WALKING);
     PA_ADD_OPTION(RUNNING);
@@ -3448,7 +3483,9 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     uint16_t first_walk_failures = 0;       //  the first walk since the start failed
     uint16_t legendary_misses = 0;          //  a legendary Pokemon not caught, from the same save
     size_t failed_segment = (size_t)-1;     //  the save the last failure went back to
-    size_t rescued_segment = (size_t)-1;    //  the Twitch chat's rescue mission was played for it
+    size_t rescued_segment = (size_t)-1;    //  the Twitch chat's rescue mission (or Claude's) was played for it
+    uint16_t claude_rescues = 0;            //  Claude's rescues in this run (CLAUDE_RESCUE)
+    double claude_rescue_cost = 0;          //  ... and what they cost together
     size_t failed_step = (size_t)-1;
     std::string last_failure;   //  what the last failure from that save said
     //  A loss in the League: the training for it, and how often it was lost.
@@ -4115,6 +4152,78 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                     }
                     //  (Claude could not play: the retries go on as without
                     //  the chat.)
+                }
+                //  Claude as the rescuer (CLAUDE_RESCUE, without the chat):
+                //  the player did not move after the 3 recoveries of the
+                //  walk, or the part failed twice from its own save. From
+                //  that save Claude gets a small budget to get past the part;
+                //  then the game is saved there and the path goes on. Once a
+                //  part, at most RESCUE_COUNT in a run. Not reached: the
+                //  retries go on as without it.
+                const bool stuck_walking = last_failure.find("does not move") != std::string::npos;
+                if (CLAUDE_RESCUE && !twitch && claude_rescues < RESCUE_COUNT &&
+                    (failures >= 2 || (failures >= 1 && stuck_walking)) &&
+                    rescued_segment != current_segment && resume_segment == current_segment &&
+                    current_segment <= last
+                ){
+                    rescued_segment = current_segment;
+                    const std::string where = segment_name(segment);
+                    const std::string unavailable = AIPlaysAll::Assistant::PlaySession::why_unavailable(context);
+                    if (!unavailable.empty()){
+                        env.log("Claude rescue: not possible: " + unavailable, COLOR_ORANGE);
+                    }else{
+                        claude_rescues++;
+                        std::string path;
+                        for (size_t index = resume_step; index < segment.step_count && index < resume_step + 30; index++){
+                            const StoryStep& step = script.step(segment, index);
+                            path += std::to_string(index + 1) + ". " + (step.label != nullptr ? step.label : "") +
+                                (step.text != nullptr && step.text[0] != 0 ? std::string(": ") + step.text : std::string()) + "\n";
+                        }
+                        const int64_t limit_ms = (int64_t)(uint16_t)RESCUE_MINUTES * 60 * 1000;
+                        env.log(
+                            "Claude rescue " + std::to_string(claude_rescues) + " of " + std::to_string((uint16_t)RESCUE_COUNT) +
+                            ": " + where + " is stuck. The save is loaded, and Claude gets at most " +
+                            std::to_string((uint16_t)RESCUE_MINUTES) + " min and $" + tostr_fixed(RESCUE_MAX_COST, 2) +
+                            " to get past it.",
+                            COLOR_PURPLE
+                        );
+                        AIPlaysAll::story_progress_note("Stuck: Claude tries to get past " + where);
+                        reset_to_save();
+                        const StoryRescueResult rescue = play_story_rescue(
+                            env, context, story_rescue_goal(where, path, last_failure, limit_ms),
+                            RESCUE_MAX_COST, 60, limit_ms, &TAKEOVER
+                        );
+                        claude_rescue_cost += rescue.cost_usd;
+                        env.log(
+                            "Claude rescue cost $" + tostr_fixed(rescue.cost_usd, 2) + " (in this run: $" +
+                            tostr_fixed(claude_rescue_cost, 2) + ").",
+                            COLOR_BLUE
+                        );
+                        if (rescue.played && rescue.reached){
+                            env.log("Claude rescue: past " + where + ". Saving here and going on with the next part.", COLOR_BLUE);
+                            current_segment++;
+                            current_step = 0;
+                            if (current_segment < script.segment_count){
+                                rt.segment_id = script.segments[current_segment].id;
+                                rt.segment_steps = script.segments[current_segment].step_count;
+                                rt.next_segment_id = current_segment + 1 < script.segment_count ? script.segments[current_segment + 1].id : "";
+                                rt.has_dex = script.segments[current_segment].has_dex;
+                            }
+                            story_back_to_overworld(rt, "after the rescue by Claude");
+                            story_save_and_note(rt, 0, rt.has_dex);
+                            resume_segment = current_segment;
+                            resume_step = 0;
+                            failures = 0;
+                            failed_segment = (size_t)-1;
+                            failed_step = (size_t)-1;
+                            continue;
+                        }
+                        env.log(
+                            "Claude rescue did not get past " + where + (rescue.note.empty() ? std::string() : ": " + rescue.note) +
+                            ". The retries go on from the save.",
+                            COLOR_ORANGE
+                        );
+                    }
                 }
                 if (failures > RETRIES){
                     if (!saved_since_start && !start_where.empty()){

@@ -85,6 +85,37 @@ ChatDeviationResult play_chat_deviation(
 );
 
 
+//  Claude as the AutoStory's rescuer (an option of the AutoStory,
+//  experimental, off by default): the AutoStory is stuck at a part of the
+//  story, its own recoveries and a retry from the save did not get past it.
+//  From that save, Claude gets a small budget (a cost, a time, a number of
+//  actions) to get the game past the part, with this program's tools,
+//  without saving. Reached: the AutoStory saves there and goes on with the
+//  next part. Throws as "context" does once the program is stopped.
+struct StoryRescueResult{
+    //  Something was played: the game is not where the save left it.
+    bool played = false;
+    bool reached = false;
+    bool timed_out = false;
+    //  What it cost (estimated from the public prices).
+    double cost_usd = 0;
+    //  For the log, in a sentence.
+    std::string note;
+};
+//  What Claude is told: "where" the part, "path" the steps of the part (the
+//  AutoStory's own notes), "failure" what went wrong the last time.
+std::string story_rescue_goal(
+    const std::string& where, const std::string& path, const std::string& failure, int64_t limit_ms
+);
+StoryRescueResult play_story_rescue(
+    SingleSwitchProgramEnvironment& env, ProControllerContext& context,
+    const std::string& goal, double max_cost, uint32_t max_actions, int64_t limit_ms,
+    //  The program's options for taking the controller with the keyboard
+    //  (ClaudePlays_KeyboardTakeover.h). Null: the user cannot.
+    AIPlaysAll::ClaudePlays::TakeoverOptions* takeover_options = nullptr
+);
+
+
 class ClaudePlays_Descriptor : public SingleSwitchProgramDescriptor{
 public:
     ClaudePlays_Descriptor();

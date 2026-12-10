@@ -1339,6 +1339,99 @@ ChatDeviationResult play_chat_deviation(
 }
 
 
+std::string story_rescue_goal(
+    const std::string& where, const std::string& path, const std::string& failure, int64_t limit_ms
+){
+    std::string goal =
+        "The program that plays this game by itself (the AutoStory) is stuck at " + where + ": its own "
+        "recoveries and a retry from the save did not get past it. Get the game past that point for it. What "
+        "the program does there, step by step (its own notes):\n" + path + "\n";
+    if (!failure.empty()){
+        goal += "What went wrong the last time (the program's words): \"" + one_line(failure, 400) + "\"\n";
+    }
+    goal +=
+        "Call done with reached=true only when the last of those steps is done and the player is free to "
+        "walk, so the program can go on from there; if it cannot be done, call done with reached=false. "
+        "Spend little: walk with the walk tool where you can, and look only when you need to.\n"
+        "You have at most " + AIPlaysAll::Twitch::clock_text(limit_ms) + " (minutes:seconds); after that you "
+        "are stopped wherever you are. Do not save the game, do not reset it, and do not open the console's "
+        "menus (the program saves when you are done).";
+    return goal;
+}
+
+StoryRescueResult play_story_rescue(
+    SingleSwitchProgramEnvironment& env, ProControllerContext& context,
+    const std::string& goal, double max_cost, uint32_t max_actions, int64_t limit_ms,
+    AIPlaysAll::ClaudePlays::TakeoverOptions* takeover_options
+){
+    StoryRescueResult result;
+    const std::string unavailable = PlaySession::why_unavailable(context);
+    if (!unavailable.empty()){
+        result.note = "Claude cannot play: " + unavailable;
+        return result;
+    }
+    result.played = true;
+
+    //  The rescue plays in a scope of its own, that the watch cancels at the
+    //  end of its time: wherever Claude and the buttons are then.
+    ProControllerContext sub(context);
+    std::optional<Plays::KeyboardTakeover> keyboard;
+    if (takeover_options != nullptr){
+        keyboard.emplace(env.console, env.console.system_session(), *takeover_options, true);
+    }
+    Plays::Takeover* const takeover = keyboard ? &keyboard->takeover() : nullptr;
+    ActionLayer layer(sub);
+    StoryRuntime rt(env.console, layer.context());
+    rt.standalone = true;
+    rt.segment_id = "Claude rescue";
+    rt.has_dex = true;
+    rt.verify_walking = true;
+    rt.save_after_heal = false;
+    rt.catch_shinies = false;
+    rt.party_order_final = true;
+    rt.overlay_notes = true;
+
+    Session session(env, layer.context(), rt);
+    session.allow_save = false;
+    //  Every rule (no releasing, selling, trading, options ...).
+    session.rules = ClaudeRules::all();
+    session.overlay = true;
+    session.external = false;
+    session.enlarge = 2;
+
+    FrlgGame game(session, &layer, takeover);
+    FrlgHost host(session, nullptr, takeover);
+    //  The cheapest model: a rescue is a short walk, and its budget small.
+    PlaySession claude(Plays::make_setup(game, Plays::Model::HAIKU));
+    Plays::Limits limits;
+    limits.max_actions = max_actions;
+    limits.max_cost = max_cost;
+    session.show("Claude rescue", COLOR_GREEN);
+
+    {
+        AIPlaysAll::Twitch::DeviationWatch watch(sub, limit_ms, []{ return false; });
+        try{
+            const Plays::Ending ending = Plays::play(host, game, claude, goal, limits);
+            env.log("Claude rescue: " + ending.summary, ending.reached ? COLOR_BLUE : COLOR_ORANGE);
+            result.reached = ending.reached;
+            result.note = ending.failed
+                ? std::string("Claude could not be reached.")
+                : one_line(ending.summary, 200);
+        }catch (OperationCancelledException&){
+            if (context.cancelled()){
+                throw;
+            }
+            result.timed_out = true;
+            result.note = "The time of the rescue is up.";
+            env.log("Claude rescue: " + result.note, COLOR_ORANGE);
+        }
+    }
+    result.cost_usd = claude.usage().cost_usd;
+    context.wait_for_all_requests();
+    return result;
+}
+
+
 
 }
 }

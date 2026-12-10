@@ -15,6 +15,7 @@
 #include "Common/Cpp/Options/BooleanCheckBoxOption.h"
 #include "Common/Cpp/Options/ButtonOption.h"
 #include "Common/Cpp/Options/EnumDropdownOption.h"
+#include "Common/Cpp/Options/FloatingPointOption.h"
 #include "Common/Cpp/Options/SimpleIntegerOption.h"
 #include "Common/Cpp/Options/StaticTextOption.h"
 #include "Common/Cpp/Options/StringOption.h"
@@ -111,6 +112,12 @@ private:
     BooleanCheckBoxOption RESET_AT_START;
     BooleanCheckBoxOption SAVE_AFTER_HEAL;
     SimpleIntegerOption<uint16_t> RETRIES;
+    //  Claude as the rescuer when the AutoStory is stuck (play_story_rescue()
+    //  in PokemonFRLG_ClaudePlays.h). Experimental, off by default.
+    BooleanCheckBoxOption CLAUDE_RESCUE;
+    FloatingPointOption RESCUE_MAX_COST;
+    SimpleIntegerOption<uint16_t> RESCUE_MINUTES;
+    SimpleIntegerOption<uint16_t> RESCUE_COUNT;
     SimpleIntegerOption<uint16_t> GRASS_STEP_CHECK_MS;
     BooleanCheckBoxOption VERIFY_WALKING;
     BooleanCheckBoxOption RUNNING;
