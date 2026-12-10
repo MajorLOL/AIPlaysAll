@@ -1,0 +1,55 @@
+name: Lint
+
+# Two quick checks that need no build, about half a minute together:
+#
+# - ruff on every Python file (the GO bot and its agent in Mobile/, the scripts
+#   in .github/scripts, the tools): only the errors that break a run (syntax
+#   errors, names that do not exist, a comparison that is always the same),
+#   not style. Rules: E9, F63, F7, F82.
+# - actionlint on the workflows: wrong keys, expressions and needs, unknown
+#   inputs of an action. Its shellcheck and pyflakes are off (the run: blocks
+#   are written in their own style; Python is ruff's).
+#
+# It runs only when a Python file or a workflow changes. The versions are
+# pinned; Dependabot (.github/dependabot.yml) does not move pip lines in a
+# workflow, so a new version is taken here on purpose.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**.py'
+      - '.github/workflows/**'
+  pull_request:
+    paths:
+      - '**.py'
+      - '.github/workflows/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          persist-credentials: false
+
+      - name: Install ruff and actionlint
+        run: |
+          python3 -m venv "$RUNNER_TEMP/lint"
+          "$RUNNER_TEMP/lint/bin/pip" install --quiet ruff==0.17.6 actionlint-py==1.7.12.25
+
+      - name: ruff (errors only)
+        run: '"$RUNNER_TEMP/lint/bin/ruff" check --select E9,F63,F7,F82 --output-format github --no-cache .'
+
+      - name: actionlint
+        run: '"$RUNNER_TEMP/lint/bin/actionlint" -shellcheck= -pyflakes= -color'
