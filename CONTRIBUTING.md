@@ -6,6 +6,7 @@
 > [AIPlaysAll's issues](https://github.com/MajorLOL/AIPlaysAll/issues) or #bug-reports, and
 > AI is welcome: see [Using AI in AIPlaysAll](#using-ai-in-aiplaysall). What below names
 > Pokémon Automation (its PR limits, its "Using AI") is about what you send to them.
+> Everyone here follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 Thanks for your interest in helping! This guide explains how to get help and send a change.
 For coding guidelines — how to build and test, and the project's hard rules (Qt, filesystem,
