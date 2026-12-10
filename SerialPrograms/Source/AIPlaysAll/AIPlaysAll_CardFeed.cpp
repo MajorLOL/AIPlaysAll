@@ -32,6 +32,7 @@
 #include "AIPlaysAll_DirectStream.h"
 #include "AIPlaysAll_CardClaim.h"
 #include "AIPlaysAll_Firmware.h"
+#include "AIPlaysAll_InstancePaths.h"
 #include "AIPlaysAll_CardFeed.h"
 #include "AIPlaysAll_Usage.h"
 
@@ -152,8 +153,36 @@ QString status_text(bool* ok){
 
 
 
+const char* const OBS_SOURCE_BASE = "AIPlaysAll game";
+
+namespace{
+//  2 for "2", 0 for installation 1, the main window or an id that is not a
+//  number from 2 to 99.
+int installation_number(const QString& installation){
+    bool ok = false;
+    const int number = installation.toInt(&ok);
+    return ok && number >= 2 && number <= 99 ? number : 0;
+}
+}
+
+uint16_t card_port_for(const QString& installation){
+    const int number = installation_number(installation);
+    return number == 0 ? CARD_PORT : (uint16_t)(8770 + number);
+}
+uint16_t card_port(){
+    return card_port_for(QString::fromStdString(current_instance()));
+}
+
 QString page_url(){
-    return QString("http://127.0.0.1:%1/card").arg(CARD_PORT);
+    return QString("http://127.0.0.1:%1/card").arg(card_port());
+}
+
+QString obs_source_for(const QString& installation){
+    const int number = installation_number(installation);
+    return number == 0 ? QString(OBS_SOURCE_BASE) : QString("%1 %2").arg(OBS_SOURCE_BASE).arg(number);
+}
+QString obs_source(){
+    return obs_source_for(QString::fromStdString(current_instance()));
 }
 
 const QByteArray& card_page(){
@@ -346,7 +375,7 @@ void Server::on_check(){
         if (last == 0 || now - last > RECENT_MS){
             return;
         }
-        if (!m_server.listen(QHostAddress(QHostAddress::LocalHost), CARD_PORT)){
+        if (!m_server.listen(QHostAddress(QHostAddress::LocalHost), card_port())){
             //  In use: ask who holds it. Another AIPlaysAll that answers had
             //  the card open a moment ago and lets the port go by itself; one
             //  that does not answer hangs (or it is not AIPlaysAll): an error,
@@ -355,7 +384,7 @@ void Server::on_check(){
             if (m_said_busy && (!in_use || now - m_busy_asked_ms < 30000)){
                 return;
             }
-            const PhoneFeed::Holder holder = in_use ? PhoneFeed::ask_holder(CARD_PORT) : PhoneFeed::Holder::OTHER;
+            const PhoneFeed::Holder holder = in_use ? PhoneFeed::ask_holder(card_port()) : PhoneFeed::Holder::OTHER;
             if (holder == PhoneFeed::Holder::CHECKING){
                 return;
             }
@@ -368,20 +397,20 @@ void Server::on_check(){
             }
             if (!in_use){
                 global_logger_tagged().log(
-                    "Card for OBS: port " + std::to_string(CARD_PORT) + " cannot be used (" +
+                    "Card for OBS: port " + std::to_string(card_port()) + " cannot be used (" +
                     m_server.errorString().toStdString() + "). Trying again every second.",
                     COLOR_RED
                 );
             }else if (holder == PhoneFeed::Holder::AIPLAYSALL){
                 global_logger_tagged().log(
-                    "Card for OBS: port " + std::to_string(CARD_PORT) + " is held by another AIPlaysAll window "
+                    "Card for OBS: port " + std::to_string(card_port()) + " is held by another AIPlaysAll window "
                     "that answers; it had the card open a moment ago and lets the port go " +
                     std::to_string(RELEASE_MS / 1000) + " s after its card is closed. Trying again every second.",
                     COLOR_ORANGE
                 );
             }else{
                 global_logger_tagged().log(
-                    "Card for OBS: " + PhoneFeed::holder_advice(CARD_PORT, holder, false).toStdString(),
+                    "Card for OBS: " + PhoneFeed::holder_advice(card_port(), holder, false).toStdString(),
                     COLOR_RED
                 );
             }
@@ -398,7 +427,7 @@ void Server::on_check(){
     if (last != 0 && now - last > RELEASE_MS){
         global_logger_tagged().log(
             "Card for OBS: no picture of the capture card for " + std::to_string(RELEASE_MS / 1000) +
-            " s; port " + std::to_string(CARD_PORT) + " is let go.",
+            " s; port " + std::to_string(card_port()) + " is let go.",
             COLOR_BLUE
         );
         drop_all();
@@ -589,7 +618,16 @@ int run_card_feed_self_check(QString& log){
     check(route_of("GET /card HTTP/1.1\r\n\r\n", false) == Route::FORBIDDEN, "card feed: another computer is refused");
     check(route_of("POST /card HTTP/1.1\r\n\r\n", true) == Route::BAD, "card feed: only GET");
     check(card_page().contains("/card.mjpg") && card_page().contains("/status"), "card feed: the page asks for the stream and the status");
-    check(page_url() == "http://127.0.0.1:8767/card", "card feed: the address for OBS");
+    check(page_url() == QString("http://127.0.0.1:%1/card").arg(card_port()) && card_port_for("1") == 8767 &&
+          QString("http://127.0.0.1:%1/card").arg(card_port_for("1")) == "http://127.0.0.1:8767/card", "card feed: the address for OBS");
+    check(card_port_for("2") == 8772 && card_port_for("3") == 8773 && card_port_for("99") == 8869,
+          "card feed: each installation has a port of its own (two consoles at once)");
+    check(card_port_for("") == 8767 && card_port_for("ci-test") == 8767 && card_port_for("100") == 8767 && card_port_for("0") == 8767,
+          "card feed: the main window and other ids take the port of installation 1");
+    check(card_port_for("2") != 8765 && card_port_for("2") != 8766 && card_port_for("2") != 8767,
+          "card feed: no installation takes the port of the overlay, the phone or installation 1");
+    check(obs_source_for("1") == "AIPlaysAll game" && obs_source_for("2") == "AIPlaysAll game 2" && obs_source_for("x") == "AIPlaysAll game",
+          "card feed: each installation has a source of its own in OBS");
     int width = 0;
     int height = 0;
     int interval = 0;

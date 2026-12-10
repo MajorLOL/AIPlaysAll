@@ -5548,7 +5548,7 @@ public:
         });
         //  (Each installation remembers its own capture card.) A program whose
         //  video input was never chosen takes the same one (VideoSession.cpp).
-        select_video(std::max(0, setup_card_index(m_video_names, setup_card_name())), false);
+        select_video(std::max(0, setup_card_index(m_video_names, setup_card_name(), m_device_ids, setup_card_id())), false);
     }
     ~LiveInput(){
         if (m_let_go != 0){
@@ -5599,8 +5599,10 @@ public:
             return;
         }
         if (remember){
-            QSettings(QString::fromStdString(settings_store("Setup")), QSettings::IniFormat)
-                .setValue(instance_setting_key("capture_device"), m_video_names[index]);
+            //  The id too: two cards of the same kind have the same name.
+            QSettings settings(QString::fromStdString(settings_store("Setup")), QSettings::IniFormat);
+            settings.setValue(instance_setting_key("capture_device"), m_video_names[index]);
+            settings.setValue(instance_setting_key("capture_device_id"), index < m_device_ids.size() ? m_device_ids[index] : QByteArray());
         }
         start_video(index);
         start_audio(index);
@@ -5791,12 +5793,20 @@ public:
         if (m_since_devices >= 3.0){
             m_since_devices = 0;
             const QStringList before = m_video_names;
+            const QList<QByteArray> before_ids = m_device_ids;
             refresh_devices();
-            if (before != m_video_names){
-                //  A card came or went: look again.
+            if (before != m_video_names || before_ids != m_device_ids){
+                //  A card came or went: look again, by its id first (two
+                //  cards of the same kind have the same name).
                 const QString used = m_video_index >= 0 && m_video_index < before.size() ? before[m_video_index] : QString();
+                const QByteArray used_id = m_video_index >= 0 && m_video_index < before_ids.size() ? before_ids[m_video_index] : QByteArray();
                 int index = -1;
-                for (int c = 0; c < m_video_names.size(); c++){
+                for (int c = 0; c < m_device_ids.size() && !used_id.isEmpty(); c++){
+                    if (m_device_ids[c] == used_id){
+                        index = c;
+                    }
+                }
+                for (int c = 0; c < m_video_names.size() && index < 0; c++){
                     if (m_video_names[c] == used){
                         index = c;
                     }
@@ -5962,8 +5972,8 @@ private:
     //  The card is open in another installation (Windows gives it to one
     //  program at a time): it is not opened here, which gave a black
     //  picture without a word (7 December 2026). Its picture comes from the
-    //  one that has it (CardFeed, 127.0.0.1:8767), and the page says where
-    //  the card is. Every 2 s it looks again; once the card is free, it is
+    //  one that has it (CardFeed, at the port of that installation: 8767 for
+    //  installation 1, card_port_for()), and the page says where the card is. Every 2 s it looks again; once the card is free, it is
     //  opened here.
     void start_shared(const CardClaim::Holder& holder){
         m_holder = holder;
@@ -5971,7 +5981,7 @@ private:
         m_error = m_notice;
         m_since_holder = 0;
         m_shared_serial = 0;
-        m_shared.reset(new MobileVideo("127.0.0.1", CardFeed::CARD_PORT, QString(), 15, 1280));
+        m_shared.reset(new MobileVideo("127.0.0.1", CardFeed::card_port_for(holder.installation), QString(), 15, 1280));
         m_shared->start();
         global_logger_tagged().log("Capture card: " + m_notice.toStdString(), COLOR_BLUE);
     }

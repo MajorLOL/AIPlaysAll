@@ -54,6 +54,7 @@
 #include "AIPlaysAll/AIPlaysAll_ButtonMap.h"
 #include "AIPlaysAll/AIPlaysAll_ConsoleGuide.h"
 #include "AIPlaysAll/AIPlaysAll_Discord.h"
+#include "AIPlaysAll/AIPlaysAll_CardClaim.h"
 #include "AIPlaysAll/AIPlaysAll_Obs.h"
 #include "AIPlaysAll/AIPlaysAll_DirectStream.h"
 #include "AIPlaysAll/AIPlaysAll_TwitchStream.h"
@@ -254,6 +255,12 @@ MainWindow::MainWindow(QWidget* parent, bool app_test)
                 if (obs.state == State::LIVE || obs.state == State::STARTING || obs.state == State::RECONNECTING || obs.recording){
                     return "OBS streams or records";
                 }
+            }
+            //  A card of its own still open after the other installation's
+            //  program took its card: this one shows another console (two
+            //  consoles at once, 10 December 2026).
+            if (AIPlaysAll::CardClaim::holds_a_card()){
+                return "it has a capture card of its own (another console)";
             }
             return QString();
         });

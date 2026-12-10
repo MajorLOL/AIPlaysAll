@@ -26,6 +26,7 @@
 #define PokemonAutomation_AIPlaysAll_CaptureCards_H
 
 #include <vector>
+#include <QByteArray>
 #include <QList>
 #include <QString>
 #include <QStringList>
@@ -138,9 +139,20 @@ QByteArray audio_container(const QByteArray& audio_id);
 //  names them): the one called "wanted" (the card chosen on that page), else
 //  the first that is a capture card, else the first. -1: there is none.
 int setup_card_index(const QStringList& names, const QString& wanted);
+//  The same, but first by the device's id ("ids": QCameraDevice::id() of each
+//  of "names"; "wanted_id" the one chosen). Two cards of the same kind have
+//  the same name (2x "USB3 Video"): by name both installations took the
+//  first (two consoles at once, 10 December 2026). By name when the id is not
+//  there (another USB port can give a card another id).
+int setup_card_index(
+    const QStringList& names, const QString& wanted,
+    const QList<QByteArray>& ids, const QByteArray& wanted_id
+);
 
-//  The name of the card chosen on the setup page (of this installation).
+//  The name and the id of the card chosen on the setup page (of this
+//  installation). The id is empty for a choice from before 10 December 2026.
 QString setup_card_name();
+QByteArray setup_card_id();
 
 //  That card now: its id (QCameraDevice::id(), what CameraInfo holds) and
 //  name, from the list the video pipeline keeps. Empty: no video input.

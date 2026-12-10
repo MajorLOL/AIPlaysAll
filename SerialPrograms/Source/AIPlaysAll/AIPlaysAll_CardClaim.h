@@ -17,7 +17,7 @@
  *
  *    - The page with the programs (LiveInput) of another installation does
  *      not open it: it shows the picture of the one that has it (CardFeed,
- *      127.0.0.1:8767) and says where the card is.
+ *      127.0.0.1, at the port of that installation) and says where the card is.
  *    - A program that is started asks an installation that only shows the
  *      card to let go of it (RELEASE_CARD_COMMAND), and opens it then. When a
  *      program of another installation has it, it does not open it and says
@@ -33,6 +33,7 @@
 #include <stdint.h>
 #include <functional>
 #include <QByteArray>
+#include <QList>
 #include <QString>
 
 namespace PokemonAutomation{
@@ -59,6 +60,15 @@ Holder other_holder(const QByteArray& card);
 //  False: another process has it (nothing is claimed then).
 bool claim(const QByteArray& card, bool program);
 void release(const QByteArray& card, bool program);
+
+//  This process has a capture card open (not counting boards, which are
+//  claimed as "board-port:COMx"). An installation that runs nothing but has
+//  a card open, after a program of another installation took its card,
+//  shows another console: it does not close then (two consoles at once,
+//  Dennis 10 December 2026; AIPlaysAll_Instances.h, close-if-idle).
+bool holds_a_card();
+//  The same of a list of what is claimed (for the self-check).
+bool any_card(const QList<QByteArray>& claimed);
 
 //  "installation 2 (Shiny hunt)", "installation 1".
 QString installation_text(const Holder& holder);
