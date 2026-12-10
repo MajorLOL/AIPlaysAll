@@ -723,10 +723,11 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 | Start at step | Place | Tile (x, y) | Facing | Why | Next step |
 |---|---|---|---|---|---|
 | **1** | Saffron City Pokemon Center 1F | (7, 4) | up | Start of the segment (the segment before saves here) | WALK: ToSilphRival_ToTrainer |
+| **25** | Saffron City Pokemon Center 1F | (7, 4) | up | After a save | WALK: ToSilphGiovanni_ToTrainer |
 
-**Step 1:** Saffron City Pokemon Center 1F (7, 4), facing up
+**Step 1, 25:** Saffron City Pokemon Center 1F (7, 4), facing up
 
-![C7_03_SILPH_GIOVANNI step 1](images/SaffronCity_PokemonCenter_1F_7_4_up.png)
+![C7_03_SILPH_GIOVANNI step 1, 25](images/SaffronCity_PokemonCenter_1F_7_4_up.png)
 
 ## C7_04_HMS_AND_GRIND
 

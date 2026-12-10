@@ -140,6 +140,13 @@ Json CHAPTER7(){
                 talk("MAP_SILPH_CO_7F", {.xy = {0, 7}, .mode = "talk", .label = "LaprasGuy"}),
                 cutscene(4000, 40000, "Lapras"),
                 setst({{"flags", {"FLAG_GOT_LAPRAS_FROM_SILPH"}}}),
+                //  Heal and save before Giovanni: the rival's team (CHARIZARD,
+                //  PIDGEOT, EXEGGCUTE) resists grass and wears the team out, and
+                //  the grunts on the way do the rest (10 December 2026: nine
+                //  losses to Giovanni in a row, LAPRAS alone at level 25). A loss
+                //  to Giovanni then starts over here, not at the rival.
+                heal(PC("SAFFRON"), "SilphRivalToSaffronPC"),
+                save(),
                 //  SilphCo_11F_EventScript_GiovanniTriggerRight.
                 go("MAP_SILPH_CO_11F", {{6, 15}, {5, 15}}, "ToSilphGiovanni", {.trigger = true}),
                 cutscene(2000, 30000, "Giovanni"),

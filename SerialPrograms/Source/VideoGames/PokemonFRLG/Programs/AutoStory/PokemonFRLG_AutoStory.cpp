@@ -3875,11 +3875,17 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             //  brought the game back to the same stop (4 December: the
             //  walks out of Brock's and Lt. Surge's gyms, each reload the
             //  same). So the log tells a stop from bad luck.
+            //  A lost battle is the team, not the place of the save (10
+            //  December 2026: nine losses to Giovanni in Silph Co. were
+            //  told to be a save in the wrong place).
             if (failures > 0 && e.message() == last_failure){
                 env.log(
-                    "The same failure as the try before, from the same save: the reset does not get past it. "
-                    "The save is likely not where the route expects the player (see the pictures in "
-                    "ErrorDumps).",
+                    whited_out
+                        ? "The same battle lost as the try before, from the same save: the team is too weak for "
+                          "it this way. Train it more (\"Extra levels\") or load a save with a stronger team."
+                        : "The same failure as the try before, from the same save: the reset does not get past it. "
+                          "The save is likely not where the route expects the player (see the pictures in "
+                          "ErrorDumps).",
                     COLOR_RED
                 );
             }
@@ -4117,10 +4123,11 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                     //  the chat.)
                 }
                 if (failures > RETRIES){
-                    if (!saved_since_start && !start_where.empty()){
+                    if (!saved_since_start && !start_where.empty() && !whited_out){
                         //  Nothing saved since the start (C15_01 started on
                         //  Three Island: out of the Pokemon Center as in
-                        //  Vermilion, then no Fly map to Kanto).
+                        //  Vermilion, then no Fly map to Kanto). Not after a
+                        //  lost battle: the walks from the save got there.
                         env.log(
                             "Nothing was saved since the start: is the save where " +
                             std::string(script.segments[first].id) + " step " + std::to_string(first_step + 1) +
