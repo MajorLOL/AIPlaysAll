@@ -11,6 +11,7 @@
 #include <map>
 #include <set>
 #include "Spec.h"
+#include "SpecEmerald.h"
 #include "Generate.h"
 
 namespace PokemonAutomation{
@@ -369,10 +370,10 @@ std::string story_json_text(const std::vector<VariantStory>& results){
     return out;
 }
 
-std::string story_markdown(const std::vector<VariantStory>& results){
+std::string story_markdown(const std::vector<VariantStory>& results, const std::string& which){
     const VariantStory* b = nullptr;
     for (const VariantStory& vs : results){
-        if (vs.variant == "BULBASAUR"){
+        if (vs.variant == which){
             b = &vs;
         }
     }
@@ -515,6 +516,96 @@ int generate(const std::string& decomp_root, const std::string& out_dir, const s
     write_file(join_path(out_dir, "PokemonFRLG_AutoStoryData.h"), header_text(results, d));
     std::string md = story_markdown(results);
     if (!md.empty()){
+        write_file(join_path(out_dir, "STORY.md"), md);
+    }
+    return 0;
+}
+
+
+namespace{
+//  str.replace(a, b): every time.
+std::string replace_all(std::string s, const std::string& a, const std::string& b){
+    size_t p = 0;
+    while ((p = s.find(a, p)) != std::string::npos){
+        s.replace(p, a.size(), b);
+        p += b.size();
+    }
+    return s;
+}
+}
+
+//  generate.py of PokemonRSE/AutoStory: the FRLG header writer's output, in
+//  the PokemonRSE namespace with the script types taken from FRLG (to_rse()).
+std::string emerald_header_text(const std::vector<VariantStory>& results, const Decomp& decomp){
+    std::string text = header_text(results, decomp);
+    text = replace_all(text, "Pokemon FRLG Autostory Data", "Pokemon RSE Autostory Data (Emerald)");
+    text = replace_all(text, "SerialPrograms/Scripts/PokemonFRLG/AutoStory/generate.py",
+                       "SerialPrograms/Scripts/PokemonRSE/AutoStory/generate.py");
+    text = replace_all(text, "from the pret/pokefirered map data and story_spec.py",
+                       "from the pret/pokeemerald map data and story_spec_emerald.py");
+    text = replace_all(text, "PokemonAutomation_PokemonFRLG_AutoStoryData_H", "PokemonAutomation_PokemonRSE_AutoStoryData_H");
+    text = replace_all(text, "namespace PokemonFRLG{\r\nnamespace AutoStoryData{",
+                       "namespace PokemonRSE{\r\nnamespace AutoStoryData{\r\n\r\n"
+                       "using PokemonFRLG::StoryRun;\r\nusing PokemonFRLG::StoryLeg;\r\n"
+                       "using PokemonFRLG::StoryStep;\r\nusing PokemonFRLG::StorySegment;\r\n"
+                       "using PokemonFRLG::StoryScript;\r\nusing PokemonFRLG::RunKind;\r\n"
+                       "using PokemonFRLG::LegEnd;\r\nusing PokemonFRLG::MapPreview;\r\n"
+                       "using PokemonFRLG::StepType;");
+    return text;
+}
+
+int generate_emerald(const std::string& decomp_root, const std::string& out_dir, const std::string& variants){
+    Decomp d(decomp_root, Game::EMERALD);
+    GameData gd(d);
+    const Json& spec = Spec::Emerald::story_spec();
+    std::vector<VariantStory> results;
+    bool failed = false;
+    size_t p = 0;
+    while (p <= variants.size()){
+        size_t e = variants.find(',', p);
+        if (e == std::string::npos){
+            e = variants.size();
+        }
+        std::string variant = variants.substr(p, e - p);
+        p = e + 1;
+        Builder b(d, gd, variant);
+        try{
+            b.build(spec);
+        }catch (const StoryError& ex){
+            std::fprintf(stderr, "ERROR: %s\n", ex.what());
+            failed = true;
+            continue;
+        }
+        size_t steps = 0;
+        for (const Json& s : b.segments){
+            steps += s.get("steps")->size();
+        }
+        long long walk = 0, checked = 0;
+        for (const Leg& l : b.legs){
+            for (const StoryRunData& r : l.runs){
+                walk += r.count * (r.kind == RunKind::JUMP ? 2 : 1);
+            }
+            checked += l.encounter_steps + l.trainer_steps;
+        }
+        std::printf("%-8s %3zu segments, %4zu steps, %4zu legs, %5lld tiles walked, %4lld checked steps\n",
+            variant.c_str(), b.segments.size(), steps, b.legs.size(), walk, checked);
+        for (const std::string& w : b.warnings){
+            std::printf("  WARNING: %s\n", w.c_str());
+        }
+        results.push_back(VariantStory{variant, std::move(b.legs), std::move(b.segments)});
+    }
+    if (failed){
+        return 1;
+    }
+    std::filesystem::create_directories(out_dir);
+    write_file(join_path(out_dir, "story.json"), story_json_text(results));
+    write_file(join_path(out_dir, "PokemonRSE_AutoStoryData.h"), emerald_header_text(results, d));
+    //  STORY.md: the FRLG writer, on the first starter.
+    std::string md = story_markdown(results, Spec::Emerald::STARTERS[0]);
+    if (!md.empty()){
+        md = replace_all(md, "# FRLG Autostory: all segments", "# Emerald Autostory: all segments (TREECKO)");
+        md = replace_all(md, "pret/pokefirered", "pret/pokeemerald");
+        md = replace_all(md, "`story_spec.py`", "`story_spec_emerald.py`");
         write_file(join_path(out_dir, "STORY.md"), md);
     }
     return 0;

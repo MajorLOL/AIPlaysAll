@@ -93,6 +93,41 @@ XY Builder::nurse_xy(const MapData& pc) const{
 
 
 void Builder::run_step(const Json& step, Steps& out){
+    if (emerald){
+        //  The steps Emerald adds (PokemonRSE/AutoStory/generate.py, Builder).
+        if (truthy(step, "starter_pick")){
+            //  The bag on Route 101 (special ChooseStarter): the C++ moves the
+            //  cursor to its starter and answers YES.
+            out.push_back(obj({{"type", "PRESS"}, {"label", label_or(step, "Starter")}, {"text", "STARTER"},
+                               {"p0", 1}, {"p1", 0}}));
+            return;
+        }
+        const Json* c = step.get("cutscene");
+        const Json* answer = step.get("answer");
+        if (c != nullptr && answer != nullptr && !answer->is_null() && !(answer->is_string() && answer->as_string() == "yes")){
+            //  Questions answered in this order ("NO,YES"), the last one for
+            //  the rest.
+            std::string text = answer->as_string();
+            for (char& ch : text){
+                if (ch >= 'a' && ch <= 'z'){
+                    ch = (char)(ch - 'a' + 'A');
+                }
+            }
+            out.push_back(obj({{"type", "CUTSCENE"}, {"label", label_or(step, "Cutscene")},
+                               {"p0", c->items()[0]}, {"p1", c->items()[1]}, {"text", text}}));
+            return;
+        }
+        run_step_frlg(step, out);
+        if (step.get("save") != nullptr && !out.empty() && out.back().get("type")->as_string() == "SAVE"){
+            //  p1 = 1: the party has a Pokemon (the start menu has POKeMON:
+            //  the C++ needs to know the rows of the start menu).
+            out.back()["p1"] = state.flags.count("FLAG_SYS_POKEMON_GET") ? 1 : 0;
+        }
+        return;
+    }
+    run_step_frlg(step, out);
+}
+void Builder::run_step_frlg(const Json& step, Steps& out){
     if (run_step_blocks(step, out)){
         return;
     }

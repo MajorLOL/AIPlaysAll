@@ -140,7 +140,9 @@ bool json_truthy(const Json& obj, const char* key){
 
 
 //  ------------------------------------------------------------------ behaviors
-Behaviors::Behaviors(const std::string& root){
+Behaviors::Behaviors(const std::string& root, Game game)
+    : m_missing_is_none(game == Game::EMERALD)
+{
     std::string text = read_file(join_path(root, "include/constants/metatile_behaviors.h"));
     for (const std::string& line : lines_of(text)){
         std::string name;
@@ -150,10 +152,40 @@ Behaviors::Behaviors(const std::string& root){
             m_by_id.emplace(value, name);
         }
     }
+    if (game != Game::EMERALD){
+        return;
+    }
+    //  Emerald writes them as an enum, not as #defines:
+    //  \s*(MB_\w+)\s*(?:=\s*(0x[0-9A-Fa-f]+|\d+))?\s*,
+    if (m_by_name.empty()){
+        int value = 0;
+        static const std::regex re(R"(\s*(MB_\w+)\s*(?:=\s*(0x[0-9A-Fa-f]+|\d+))?\s*,)");
+        for (const std::string& line : lines_of(text)){
+            std::smatch mm;
+            if (!std::regex_search(line, mm, re, std::regex_constants::match_continuous)){
+                continue;
+            }
+            if (mm[2].matched){
+                std::string v = mm[2].str();
+                value = v.compare(0, 2, "0x") == 0 ? (int)std::stol(v.substr(2), nullptr, 16) : (int)std::stol(v);
+            }
+            m_by_name[mm[1].str()] = value;
+            m_by_id.emplace(value, mm[1].str());
+            value++;
+        }
+    }
+    //  Emerald's names for the doors the FRLG engine knows: the outdoor door
+    //  the player walks up into, and the step-on door left with one step
+    //  south (src/field_control_avatar.c, src/field_fadetransition.c).
+    m_by_name.emplace("MB_WARP_DOOR", (*this)("MB_ANIMATED_DOOR"));
+    m_by_name.emplace("MB_CAVE_DOOR", (*this)("MB_NON_ANIMATED_DOOR"));
 }
 int Behaviors::operator()(const std::string& name) const{
     auto it = m_by_name.find(name);
     if (it == m_by_name.end()){
+        if (m_missing_is_none && name.compare(0, 3, "MB_") == 0){
+            return -1;
+        }
         throw std::runtime_error("No metatile behavior " + name);
     }
     return it->second;
@@ -188,14 +220,28 @@ const Tile& MapData::tile(int x, int y) const{
                 t.collision = (block >> 10) & 0x3;
                 t.elevation = (block >> 12) & 0xF;
                 uint32_t attrs = m_decomp->metatile_attributes(*layout, t.metatile);
-                t.behavior = attrs & 0x1FF;
-                t.encounter = (attrs >> 24) & 0x7;
+                if (m_decomp->emerald()){
+                    t.behavior = attrs & 0xFF;
+                    t.encounter = m_decomp->encounter_type(t.behavior);
+                }else{
+                    t.behavior = attrs & 0x1FF;
+                    t.encounter = (attrs >> 24) & 0x7;
+                }
             }
         }
     }
     return m_tiles[(size_t)y * width + x];
 }
 int MapData::terrain(int x, int y) const{
+    if (m_decomp->emerald()){
+        //  FRLG's terrain (0 normal, 1 grass, 2 water) from the behavior.
+        int behavior = tile(x, y).behavior;
+        if (m_decomp->surfable(behavior)){
+            return 2;
+        }
+        const Behaviors& b = m_decomp->behaviors();
+        return behavior == b("MB_TALL_GRASS") || behavior == b("MB_LONG_GRASS") ? 1 : 0;
+    }
     uint16_t block = layout->blocks[(size_t)y * layout->width + x];
     return (m_decomp->metatile_attributes(*layout, block & 0x3FF) >> 9) & 0x1F;
 }
@@ -213,10 +259,26 @@ int MapData::warp_at(int x, int y) const{
 
 
 //  ------------------------------------------------------------------ decomp
-Decomp::Decomp(const std::string& root)
+Decomp::Decomp(const std::string& root, Game game)
     : m_root(root)
-    , m_behaviors(root)
+    , m_game(game)
+    , m_behaviors(root, game)
 {
+    if (game == Game::EMERALD){
+        //  behavior -> TILE_FLAG_* bits (src/metatile_behavior.c):
+        //  \[(MB_\w+)\]\s*=\s*([^,\n]+),
+        std::string text = read_file(join_path(root, "src/metatile_behavior.c"));
+        static const std::regex re(R"(\[(MB_\w+)\]\s*=\s*([^,\n]+),)");
+        for (auto it = std::sregex_iterator(text.begin(), text.end(), re); it != std::sregex_iterator(); ++it){
+            int value = m_behaviors.get((*it)[1].str(), -1);
+            if (value < 0 && !m_behaviors.has((*it)[1].str())){
+                continue;
+            }
+            std::string bits = (*it)[2].str();
+            m_tile_flags[value] = (bits.find("HAS_ENCOUNTERS") != std::string::npos ? 1 : 0)
+                | (bits.find("SURFABLE") != std::string::npos ? 2 : 0);
+        }
+    }
     Json layouts = Json::parse(read_file(join_path(root, "data/layouts/layouts.json")));
     for (const Json& info : layouts.get("layouts")->items()){
         if (info.get("id") == nullptr || info.get("blockdata_filepath") == nullptr){
@@ -243,7 +305,9 @@ Decomp::Decomp(const std::string& root)
         std::string headers = read_file(join_path(root, "src/data/tilesets/headers.h"));
         std::string metatiles = read_file(join_path(root, "src/data/tilesets/metatiles.h"));
         std::map<std::string, std::string> attr_paths;
-        std::regex re_attr(R"(const u32 (gMetatileAttributes_\w+)\[\] = INCBIN_U32\("([^"]+)/metatile_attributes\.bin"\))");
+        std::regex re_attr(game == Game::EMERALD
+            ? R"(const u16 (gMetatileAttributes_\w+)\[\] = INCBIN_U16\("([^"]+)/metatile_attributes\.bin"\))"
+            : R"(const u32 (gMetatileAttributes_\w+)\[\] = INCBIN_U32\("([^"]+)/metatile_attributes\.bin"\))");
         for (auto it = std::sregex_iterator(metatiles.begin(), metatiles.end(), re_attr); it != std::sregex_iterator(); ++it){
             attr_paths[(*it)[1].str()] = (*it)[2].str();
         }
@@ -300,8 +364,8 @@ Decomp::Decomp(const std::string& root)
         }
     }
 
-    //  mapsec -> FOREST / CAVE (sMapPreviewScreenData).
-    {
+    //  mapsec -> FOREST / CAVE (sMapPreviewScreenData). Emerald has none.
+    if (game == Game::FRLG){
         std::string text = read_file(join_path(root, "src/map_preview_screen.c"));
         std::regex re(R"(\.mapsec = (MAPSEC_\w+),\s*\.type = MPS_TYPE_(FOREST|CAVE))");
         for (auto it = std::sregex_iterator(text.begin(), text.end(), re); it != std::sregex_iterator(); ++it){
@@ -409,6 +473,15 @@ const Tileset& Decomp::tileset(const std::string& symbol) const{
     ts->symbol = symbol;
     ts->folder = folder->second;
     std::string raw = read_file(join_path(join_path(m_root, folder->second), "metatile_attributes.bin"));
+    if (emerald()){
+        ts->attributes.resize(raw.size() / 2);
+        for (size_t i = 0; i < ts->attributes.size(); i++){
+            ts->attributes[i] = (uint32_t)(uint8_t)raw[2 * i] | ((uint32_t)(uint8_t)raw[2 * i + 1] << 8);
+        }
+        const Tileset& ref16 = *ts;
+        m_tilesets[symbol] = std::move(ts);
+        return ref16;
+    }
     ts->attributes.resize(raw.size() / 4);
     for (size_t i = 0; i < ts->attributes.size(); i++){
         ts->attributes[i] = (uint32_t)(uint8_t)raw[4 * i]
@@ -426,7 +499,7 @@ const Layout* Decomp::layout(const std::string& layout_id) const{
     return it == m_layouts.end() ? nullptr : it->second.get();
 }
 uint32_t Decomp::metatile_attributes(const Layout& layout, int metatile) const{
-    const int NUM_METATILES_IN_PRIMARY = 640;
+    const int NUM_METATILES_IN_PRIMARY = emerald() ? 512 : 640;
     const Tileset* ts;
     size_t index;
     if (metatile < NUM_METATILES_IN_PRIMARY){
@@ -439,7 +512,23 @@ uint32_t Decomp::metatile_attributes(const Layout& layout, int metatile) const{
     return index < ts->attributes.size() ? ts->attributes[index] : 0;
 }
 
+bool Decomp::surfable(int behavior) const{
+    auto it = m_tile_flags.find(behavior);
+    return it != m_tile_flags.end() && (it->second & 2) != 0;
+}
+int Decomp::encounter_type(int behavior) const{
+    auto it = m_tile_flags.find(behavior);
+    int f = it == m_tile_flags.end() ? 0 : it->second;
+    if ((f & 1) == 0){
+        return 0;       //  ENCOUNTER_NONE
+    }
+    return (f & 2) ? 2 : 1;     //  water : land
+}
+
 std::string Decomp::warp_preview(const std::string& src_map_id, const std::string& dst_map_id) const{
+    if (emerald()){
+        return "";
+    }
     const MapData& src = map(src_map_id);
     const MapData& dst = map(dst_map_id);
     if (src.mapsec == dst.mapsec){

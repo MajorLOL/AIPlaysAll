@@ -31,13 +31,20 @@ struct VariantStory{
 
 std::string header_text(const std::vector<VariantStory>& results, const Decomp& decomp);
 std::string story_json_text(const std::vector<VariantStory>& results);
-std::string story_markdown(const std::vector<VariantStory>& results);
+//  STORY.md of one starter (generate.py: BULBASAUR).
+std::string story_markdown(const std::vector<VariantStory>& results, const std::string& which = "BULBASAUR");
 
 //  The lower-case hex SHA-1 of the bytes.
 std::string sha1_hex(const std::string& data);
 
 //  generate.py: 0 when every starter was built and the files written.
 int generate(const std::string& decomp_root, const std::string& out_dir, const std::string& variants);
+
+//  The Emerald generator (SerialPrograms/Scripts/PokemonRSE/AutoStory/generate.py):
+//  the same builder on pret/pokeemerald with the story of SpecEmerald.h.
+//  Writes PokemonRSE_AutoStoryData.h, story.json and STORY.md.
+std::string emerald_header_text(const std::vector<VariantStory>& results, const Decomp& decomp);
+int generate_emerald(const std::string& decomp_root, const std::string& out_dir, const std::string& variants);
 
 
 

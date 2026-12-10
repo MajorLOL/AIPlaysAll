@@ -33,6 +33,8 @@ add_executable(frlg_storygen
     Source/Spec.cpp
     Source/Spec.h
     Source/Spec_Base.cpp
+    Source/Spec_Emerald.cpp
+    Source/SpecEmerald.h
     Source/Spec_Chapters00to02.cpp
     Source/Spec_Chapters03to05.cpp
     Source/Spec_Chapters06to08.cpp

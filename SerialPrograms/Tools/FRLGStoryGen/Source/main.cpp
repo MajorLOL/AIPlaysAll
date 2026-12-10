@@ -29,6 +29,7 @@
 #include "Engine.h"
 #include "Generate.h"
 #include "Spec.h"
+#include "SpecEmerald.h"
 #include "Story.h"
 
 using namespace PokemonAutomation::FRLGStoryGen;
@@ -48,6 +49,9 @@ int usage(){
         "  frlg_storygen generate --decomp <pokefirered> --out <dir> [--variants A,B]\n"
         "      Builds the story of each starter and writes PokemonFRLG_AutoStoryData.h,\n"
         "      story.json and STORY.md (as generate.py; no pictures).\n"
+        "  --game emerald (generate, check-story, check-spec): Pokemon Emerald on\n"
+        "      pret/pokeemerald (PokemonRSE/AutoStory/generate.py): writes\n"
+        "      PokemonRSE_AutoStoryData.h; starters TREECKO,TORCHIC,MUDKIP.\n"
         "  frlg_storygen check-story --decomp <pokefirered> --expect <story.json> [--variants A,B] [--show N]\n"
         "      Builds the story for each starter and compares every segment and\n"
         "      every leg with the story.json of generate.py.\n"
@@ -194,7 +198,7 @@ int check_routes(const std::string& decomp_path, const std::string& trace_path, 
     return same == searches ? 0 : 1;
 }
 
-int check_spec(const std::string& expect_path, bool partial){
+int check_spec(const std::string& expect_path, bool partial, Game game){
     std::ifstream f(expect_path, std::ios::binary);
     if (!f){
         std::fprintf(stderr, "Cannot open %s\n", expect_path.c_str());
@@ -208,7 +212,7 @@ int check_spec(const std::string& expect_path, bool partial){
         }
         expected.push_back(line);
     }
-    const Json& spec = Spec::story_spec();
+    const Json& spec = game == Game::EMERALD ? Spec::Emerald::story_spec() : Spec::story_spec();
     std::vector<std::string> got{spec.get("initial_state")->dump_ordered()};
     std::vector<std::string> ids{"initial_state"};
     for (const Json& seg : spec.get("segments")->items()){
@@ -248,12 +252,12 @@ void show_difference(const char* what, const std::string& id, const std::string&
         a.substr(from, 300).c_str(), b.substr(from, 300).c_str());
 }
 
-int check_story(const std::string& root, const std::string& expect, const std::string& variants, int show){
+int check_story(const std::string& root, const std::string& expect, const std::string& variants, int show, Game game){
     auto t0 = std::chrono::steady_clock::now();
-    Decomp d(root);
+    Decomp d(root, game);
     GameData gd(d);
     Json expected = Json::parse(read_file(expect));
-    const Json& spec = Spec::story_spec();
+    const Json& spec = game == Game::EMERALD ? Spec::Emerald::story_spec() : Spec::story_spec();
     int bad = 0;
     size_t p = 0;
     while (p <= variants.size()){
@@ -397,7 +401,8 @@ int main(int argc, char* argv[]){
     std::string cmd = argv[1];
     std::string decomp, trace, expect, out, md, json, repo;
     bool check = false;
-    std::string variants = "BULBASAUR,SQUIRTLE,CHARMANDER";
+    std::string variants;
+    Game game = Game::FRLG;
     int show = 5;
     bool partial = false;
     for (int i = 2; i < argc; i++){
@@ -420,6 +425,13 @@ int main(int argc, char* argv[]){
             json = argv[++i];
         }else if (a == "--variants" && i + 1 < argc){
             variants = argv[++i];
+        }else if (a == "--game" && i + 1 < argc){
+            std::string g = argv[++i];
+            if (g == "emerald"){
+                game = Game::EMERALD;
+            }else if (g != "frlg"){
+                return usage();
+            }
         }else if (a == "--partial"){
             partial = true;
         }else if (a == "--show" && i + 1 < argc){
@@ -428,12 +440,15 @@ int main(int argc, char* argv[]){
             return usage();
         }
     }
+    if (variants.empty()){
+        variants = game == Game::EMERALD ? "TREECKO,TORCHIC,MUDKIP" : "BULBASAUR,SQUIRTLE,CHARMANDER";
+    }
     try{
         if (cmd == "check-routes" && !decomp.empty() && !trace.empty()){
             return check_routes(decomp, trace, show);
         }
         if (cmd == "generate" && !decomp.empty() && !out.empty()){
-            return generate(decomp, out, variants);
+            return game == Game::EMERALD ? generate_emerald(decomp, out, variants) : generate(decomp, out, variants);
         }
         if (cmd == "gen-dex" && !decomp.empty() && !out.empty()){
             std::string summary;
@@ -454,10 +469,10 @@ int main(int argc, char* argv[]){
             return write_chapter_guide(repo, out, check);
         }
         if (cmd == "check-story" && !decomp.empty() && !expect.empty()){
-            return check_story(decomp, expect, variants, show);
+            return check_story(decomp, expect, variants, show, game);
         }
         if (cmd == "check-spec" && !expect.empty()){
-            return check_spec(expect, partial);
+            return check_spec(expect, partial, game);
         }
     }catch (const std::exception& e){
         std::fprintf(stderr, "Error: %s\n", e.what());

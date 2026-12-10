@@ -20,6 +20,10 @@ namespace FRLGStoryGen{
 
 namespace{
 
+//  Emerald: the double-battle scripts of the last GameData made (rse_engine.py
+//  patches WorldState.objects the same way, for the whole run).
+const std::set<std::string>* g_double_scripts = nullptr;
+
 bool is_word(char c){
     return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
 }
@@ -94,146 +98,174 @@ GameData::GameData(const Decomp& decomp)
     : d(decomp)
 {
     const std::string& root = decomp.root();
-
-    //  Maps with wild encounters.
-    Json wild = Json::parse(read_file(join_path(root, "src/data/wild_encounters.json")));
-    std::vector<int> slot_share, water_slots, rock_slots, fish_slots;
-    std::vector<std::vector<int>> rod_slots;
-    auto ints = [](const Json& list){
-        std::vector<int> out;
-        for (const Json& x : list.items()){
-            out.push_back((int)x.as_int());
-        }
-        return out;
-    };
-    auto sum = [](const std::vector<int>& v){
-        int t = 0;
-        for (int x : v){
-            t += x;
-        }
-        return t;
-    };
-    for (const Json& g : wild.get("wild_encounter_groups")->items()){
-        const Json* fields = g.get("fields");
-        if (fields == nullptr){
-            continue;
-        }
-        for (const Json& field : fields->items()){
-            const std::string& type = field.get("type")->as_string();
-            if (type == "land_mons"){
-                slot_share = ints(*field.get("encounter_rates"));
-            }else if (type == "water_mons"){
-                water_slots = ints(*field.get("encounter_rates"));
-            }else if (type == "rock_smash_mons"){
-                rock_slots = ints(*field.get("encounter_rates"));
-            }else if (type == "fishing_mons"){
-                fish_slots = ints(*field.get("encounter_rates"));
-                rod_slots.clear();
-                for (const char* rod : {"old_rod", "good_rod", "super_rod"}){
-                    rod_slots.push_back(ints(*field.get("groups")->get(rod)));
-                }
+    g_double_scripts = nullptr;
+    if (decomp.emerald()){
+        //  The object scripts that start a double battle (trainerbattle_double):
+        //  part 1 (one Pokemon) walks past them (src/trainer_see.c,
+        //  CheckTrainer(): GetMonsStateToDoubles_2()).
+        for (const auto& mp : decomp.maps()){
+            std::string p = join_path(join_path(join_path(root, "data/maps"), mp->folder), "scripts.inc");
+            if (!file_exists(p)){
+                continue;
             }
-        }
-    }
-    if (slot_share.empty() || sum(slot_share) != 100){
-        throw EngineError("wild_encounters.json: no land_mons encounter_rates that add up to 100");
-    }
-    if (water_slots.empty() || sum(water_slots) != 100){
-        throw EngineError("wild_encounters.json: no water_mons encounter_rates that add up to 100");
-    }
-    if (rock_slots.empty() || sum(rock_slots) != 100){
-        throw EngineError("wild_encounters.json: no rock_smash_mons encounter_rates that add up to 100");
-    }
-    for (const std::vector<int>& slots : rod_slots){
-        int t = 0;
-        for (int i : slots){
-            t += fish_slots[(size_t)i];
-        }
-        if (t != 100){
-            throw EngineError("wild_encounters.json: the fishing_mons encounter_rates of a rod do not add up to 100");
-        }
-    }
-    if (rod_slots.empty()){
-        throw EngineError("wild_encounters.json: the fishing_mons encounter_rates of a rod do not add up to 100");
-    }
-    auto slug_of = [](const std::string& species){
-        std::string s = species.substr(8);
-        for (char& c : s){
-            if (c == '_'){
-                c = '-';
-            }else if (c >= 'A' && c <= 'Z'){
-                c = (char)(c - 'A' + 'a');
-            }
-        }
-        return s;
-    };
-    for (const Json& g : wild.get("wild_encounter_groups")->items()){
-        for (const Json& e : g.get("encounters")->items()){
-            std::string map = e.get("map")->as_string();
-            for (const char* kind : {"land_mons", "water_mons", "rock_smash_mons"}){
-                const Json* k = e.get(kind);
-                if (k == nullptr){
+            std::string label;
+            for (const std::string& raw : lines_of(read_file(p))){
+                std::string t = rstrip(before_at(raw));
+                if (ends_with(t, "::")){
+                    label = t.substr(0, t.size() - 2);
                     continue;
                 }
-                std::map<std::string, int>& rates = kind[0] == 'l' ? land_rate : kind[0] == 'w' ? water_rate : rock_rate;
-                int r = (int)k->get("encounter_rate")->as_int();
-                auto it = rates.find(map);
-                rates[map] = it == rates.end() ? r : std::max(it->second, r);
-            }
-            std::string label = json_str(e, "base_label", "");
-            int game = contains(label, "FireRed") ? 0 : contains(label, "LeafGreen") ? 1 : -1;
-            if (const Json* land = e.get("land_mons")){
-                land_encounters.insert(map);
-                const auto& mons = land->get("mons")->items();
-                if (game >= 0 && mons.size() != slot_share.size()){
-                    throw EngineError("wild_encounters.json: " + label + " has " + std::to_string(mons.size())
-                        + " land slots, not " + std::to_string(slot_share.size()));
+                if (!label.empty() && starts_with(strip(t), "trainerbattle_double")){
+                    double_scripts.insert(label);
                 }
-                for (size_t slot = 0; slot < mons.size(); slot++){
-                    const Json& mon = mons[slot];
-                    std::string slug = slug_of(mon.get("species")->as_string());
-                    land_slugs[map].insert(slug);
-                    int lv = (int)mon.get("max_level")->as_int();
-                    auto it = wild_max_level.find(map);
-                    wild_max_level[map] = it == wild_max_level.end() ? std::max(0, lv) : std::max(it->second, lv);
-                    if (game >= 0){
-                        land_share[map][slug][(size_t)game] += slot_share[slot];
+            }
+        }
+        g_double_scripts = &double_scripts;
+    }
+
+    if (decomp.emerald()){
+        load_emerald_wild();
+    }else{
+        //  Maps with wild encounters.
+        Json wild = Json::parse(read_file(join_path(root, "src/data/wild_encounters.json")));
+        std::vector<int> slot_share, water_slots, rock_slots, fish_slots;
+        std::vector<std::vector<int>> rod_slots;
+        auto ints = [](const Json& list){
+            std::vector<int> out;
+            for (const Json& x : list.items()){
+                out.push_back((int)x.as_int());
+            }
+            return out;
+        };
+        auto sum = [](const std::vector<int>& v){
+            int t = 0;
+            for (int x : v){
+                t += x;
+            }
+            return t;
+        };
+        for (const Json& g : wild.get("wild_encounter_groups")->items()){
+            const Json* fields = g.get("fields");
+            if (fields == nullptr){
+                continue;
+            }
+            for (const Json& field : fields->items()){
+                const std::string& type = field.get("type")->as_string();
+                if (type == "land_mons"){
+                    slot_share = ints(*field.get("encounter_rates"));
+                }else if (type == "water_mons"){
+                    water_slots = ints(*field.get("encounter_rates"));
+                }else if (type == "rock_smash_mons"){
+                    rock_slots = ints(*field.get("encounter_rates"));
+                }else if (type == "fishing_mons"){
+                    fish_slots = ints(*field.get("encounter_rates"));
+                    rod_slots.clear();
+                    for (const char* rod : {"old_rod", "good_rod", "super_rod"}){
+                        rod_slots.push_back(ints(*field.get("groups")->get(rod)));
                     }
                 }
             }
-            if (e.get("water_mons") != nullptr){
-                water_encounters.insert(map);
+        }
+        if (slot_share.empty() || sum(slot_share) != 100){
+            throw EngineError("wild_encounters.json: no land_mons encounter_rates that add up to 100");
+        }
+        if (water_slots.empty() || sum(water_slots) != 100){
+            throw EngineError("wild_encounters.json: no water_mons encounter_rates that add up to 100");
+        }
+        if (rock_slots.empty() || sum(rock_slots) != 100){
+            throw EngineError("wild_encounters.json: no rock_smash_mons encounter_rates that add up to 100");
+        }
+        for (const std::vector<int>& slots : rod_slots){
+            int t = 0;
+            for (int i : slots){
+                t += fish_slots[(size_t)i];
             }
-            if (game < 0){
-                continue;
+            if (t != 100){
+                throw EngineError("wild_encounters.json: the fishing_mons encounter_rates of a rod do not add up to 100");
             }
-            for (int which = 0; which < 2; which++){
-                const char* kind = which == 0 ? "water_mons" : "rock_smash_mons";
-                const std::vector<int>& slots = which == 0 ? water_slots : rock_slots;
-                std::map<std::string, Share>& shares = which == 0 ? water_share : rock_share;
-                const Json* k = e.get(kind);
-                if (k == nullptr){
+        }
+        if (rod_slots.empty()){
+            throw EngineError("wild_encounters.json: the fishing_mons encounter_rates of a rod do not add up to 100");
+        }
+        auto slug_of = [](const std::string& species){
+            std::string s = species.substr(8);
+            for (char& c : s){
+                if (c == '_'){
+                    c = '-';
+                }else if (c >= 'A' && c <= 'Z'){
+                    c = (char)(c - 'A' + 'a');
+                }
+            }
+            return s;
+        };
+        for (const Json& g : wild.get("wild_encounter_groups")->items()){
+            for (const Json& e : g.get("encounters")->items()){
+                std::string map = e.get("map")->as_string();
+                for (const char* kind : {"land_mons", "water_mons", "rock_smash_mons"}){
+                    const Json* k = e.get(kind);
+                    if (k == nullptr){
+                        continue;
+                    }
+                    std::map<std::string, int>& rates = kind[0] == 'l' ? land_rate : kind[0] == 'w' ? water_rate : rock_rate;
+                    int r = (int)k->get("encounter_rate")->as_int();
+                    auto it = rates.find(map);
+                    rates[map] = it == rates.end() ? r : std::max(it->second, r);
+                }
+                std::string label = json_str(e, "base_label", "");
+                int game = contains(label, "FireRed") ? 0 : contains(label, "LeafGreen") ? 1 : -1;
+                if (const Json* land = e.get("land_mons")){
+                    land_encounters.insert(map);
+                    const auto& mons = land->get("mons")->items();
+                    if (game >= 0 && mons.size() != slot_share.size()){
+                        throw EngineError("wild_encounters.json: " + label + " has " + std::to_string(mons.size())
+                            + " land slots, not " + std::to_string(slot_share.size()));
+                    }
+                    for (size_t slot = 0; slot < mons.size(); slot++){
+                        const Json& mon = mons[slot];
+                        std::string slug = slug_of(mon.get("species")->as_string());
+                        land_slugs[map].insert(slug);
+                        int lv = (int)mon.get("max_level")->as_int();
+                        auto it = wild_max_level.find(map);
+                        wild_max_level[map] = it == wild_max_level.end() ? std::max(0, lv) : std::max(it->second, lv);
+                        if (game >= 0){
+                            land_share[map][slug][(size_t)game] += slot_share[slot];
+                        }
+                    }
+                }
+                if (e.get("water_mons") != nullptr){
+                    water_encounters.insert(map);
+                }
+                if (game < 0){
                     continue;
                 }
-                const auto& mons = k->get("mons")->items();
-                if (mons.size() != slots.size()){
-                    throw EngineError("wild_encounters.json: " + label + " has " + std::to_string(mons.size())
-                        + " " + kind + " slots, not " + std::to_string(slots.size()));
+                for (int which = 0; which < 2; which++){
+                    const char* kind = which == 0 ? "water_mons" : "rock_smash_mons";
+                    const std::vector<int>& slots = which == 0 ? water_slots : rock_slots;
+                    std::map<std::string, Share>& shares = which == 0 ? water_share : rock_share;
+                    const Json* k = e.get(kind);
+                    if (k == nullptr){
+                        continue;
+                    }
+                    const auto& mons = k->get("mons")->items();
+                    if (mons.size() != slots.size()){
+                        throw EngineError("wild_encounters.json: " + label + " has " + std::to_string(mons.size())
+                            + " " + kind + " slots, not " + std::to_string(slots.size()));
+                    }
+                    for (size_t slot = 0; slot < mons.size(); slot++){
+                        shares[map][slug_of(mons[slot].get("species")->as_string())][(size_t)game] += slots[slot];
+                    }
                 }
-                for (size_t slot = 0; slot < mons.size(); slot++){
-                    shares[map][slug_of(mons[slot].get("species")->as_string())][(size_t)game] += slots[slot];
-                }
-            }
-            if (const Json* fishing = e.get("fishing_mons")){
-                const auto& mons = fishing->get("mons")->items();
-                if (mons.size() != fish_slots.size()){
-                    throw EngineError("wild_encounters.json: " + label + " has " + std::to_string(mons.size())
-                        + " fishing slots, not " + std::to_string(fish_slots.size()));
-                }
-                for (size_t rod = 0; rod < rod_slots.size(); rod++){
-                    for (int slot : rod_slots[rod]){
-                        std::string slug = slug_of(mons[(size_t)slot].get("species")->as_string());
-                        fish_share[map][(int)rod][slug][(size_t)game] += fish_slots[(size_t)slot];
+                if (const Json* fishing = e.get("fishing_mons")){
+                    const auto& mons = fishing->get("mons")->items();
+                    if (mons.size() != fish_slots.size()){
+                        throw EngineError("wild_encounters.json: " + label + " has " + std::to_string(mons.size())
+                            + " fishing slots, not " + std::to_string(fish_slots.size()));
+                    }
+                    for (size_t rod = 0; rod < rod_slots.size(); rod++){
+                        for (int slot : rod_slots[rod]){
+                            std::string slug = slug_of(mons[(size_t)slot].get("species")->as_string());
+                            fish_share[map][(int)rod][slug][(size_t)game] += fish_slots[(size_t)slot];
+                        }
                     }
                 }
             }
@@ -242,7 +274,7 @@ GameData::GameData(const Decomp& decomp)
 
     //  Flags set by EventScript_ResetAllMapFlags (new game).
     {
-        std::string text = read_file(join_path(root, "data/event_scripts.s"));
+        std::string text = read_file(join_path(root, decomp.emerald() ? "data/scripts/new_game.inc" : "data/event_scripts.s"));
         const std::string label = "EventScript_ResetAllMapFlags::";
         size_t a = text.find(label);
         if (a != std::string::npos){
@@ -329,10 +361,24 @@ GameData::GameData(const Decomp& decomp)
             }
         }
     }
-    parse_silph_doors();
+    if (decomp.emerald()){
+        //  Emerald (rse_engine.GameData): also the maps' own scripts; no
+        //  Silph Co. doors, no Pokemon Mansion switches.
+        for (const auto& mp : decomp.maps()){
+            std::string p = join_path(join_path(join_path(root, "data/maps"), mp->folder), "scripts.inc");
+            if (file_exists(p)){
+                parse_setmetatile(p);
+            }
+        }
+    }else{
+        parse_silph_doors();
+    }
 
     //  Pokemon Mansion: one switch flag opens/closes barriers on all floors.
     for (const char* floor : {"1F", "2F", "3F", "B1F"}){
+        if (decomp.emerald()){
+            break;
+        }
         std::string mid = std::string("MAP_POKEMON_MANSION_") + floor;
         const MapData* mp = decomp.find(mid);
         if (mp == nullptr || mp->id != mid){
@@ -353,6 +399,88 @@ GameData::GameData(const Decomp& decomp)
     for (const auto& mp : decomp.maps()){
         if (mp->requires_flash){
             dark_maps.insert(mp->id);
+        }
+    }
+}
+
+//  Emerald's src/data/wild_encounters.json (rse_engine.GameData): groups
+//  that are not for maps (the Battle Pyramid...) and encounters without a
+//  map are left out. Emerald is one game: both shares are Emerald's.
+void GameData::load_emerald_wild(){
+    Json wild = Json::parse(read_file(join_path(d.root(), "src/data/wild_encounters.json")));
+    auto for_maps = [](const Json& g){
+        const Json* f = g.get("for_maps");
+        return f == nullptr || f->truthy();
+    };
+    std::vector<int> slot_share;
+    for (const Json& g : wild.get("wild_encounter_groups")->items()){
+        if (!for_maps(g)){
+            continue;
+        }
+        const Json* fields = g.get("fields");
+        if (fields == nullptr){
+            continue;
+        }
+        for (const Json& field : fields->items()){
+            if (field.get("type")->as_string() == "land_mons"){
+                slot_share.clear();
+                for (const Json& x : field.get("encounter_rates")->items()){
+                    slot_share.push_back((int)x.as_int());
+                }
+            }
+        }
+    }
+    int total = 0;
+    for (int x : slot_share){
+        total += x;
+    }
+    if (slot_share.empty() || total != 100){
+        throw EngineError("wild_encounters.json: no land_mons encounter_rates that add up to 100");
+    }
+    for (const Json& g : wild.get("wild_encounter_groups")->items()){
+        if (!for_maps(g)){
+            continue;
+        }
+        for (const Json& e : g.get("encounters")->items()){
+            if (e.get("map") == nullptr){
+                continue;
+            }
+            std::string map = e.get("map")->as_string();
+            for (const char* kind : {"land_mons", "water_mons", "rock_smash_mons"}){
+                const Json* k = e.get(kind);
+                if (k == nullptr){
+                    continue;
+                }
+                std::map<std::string, int>& rates = kind[0] == 'l' ? land_rate : kind[0] == 'w' ? water_rate : rock_rate;
+                int r = (int)k->get("encounter_rate")->as_int();
+                auto it = rates.find(map);
+                rates[map] = std::max(it == rates.end() ? 0 : it->second, r);
+            }
+            if (const Json* land = e.get("land_mons")){
+                land_encounters.insert(map);
+                const auto& mons = land->get("mons")->items();
+                for (size_t slot = 0; slot < mons.size(); slot++){
+                    const Json& mon = mons[slot];
+                    std::string slug = mon.get("species")->as_string().substr(8);
+                    for (char& c : slug){
+                        if (c == '_'){
+                            c = '-';
+                        }else if (c >= 'A' && c <= 'Z'){
+                            c = (char)(c - 'A' + 'a');
+                        }
+                    }
+                    land_slugs[map].insert(slug);
+                    int lv = (int)mon.get("max_level")->as_int();
+                    auto it = wild_max_level.find(map);
+                    wild_max_level[map] = std::max(it == wild_max_level.end() ? 0 : it->second, lv);
+                    std::array<int, 2>& share = land_share[map][slug];
+                    share[0] += slot_share[slot];
+                    share[1] += slot_share[slot];
+                }
+            }
+            if (e.get("water_mons") != nullptr){
+                water_encounters.insert(map);
+            }
         }
     }
 }
@@ -674,6 +802,12 @@ std::vector<MapObject> state_objects(const WorldState& st, const MapData& m){
         mo.trainer = !(ttype == "TRAINER_TYPE_NONE" || ttype.empty());
         mo.script = json_str(o, "script", "");
         mo.raw = &o;
+        //  Emerald (rse_engine.py): with one Pokemon in the party a trainer
+        //  of a double battle does not see the player.
+        if (mo.trainer && g_double_scripts != nullptr && g_double_scripts->count(mo.script)){
+            mo.trainer = false;
+            mo.sight = 0;
+        }
         out.push_back(std::move(mo));
     }
     return out;

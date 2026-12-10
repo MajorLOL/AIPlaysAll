@@ -192,6 +192,7 @@ Builder::Builder(const Decomp& decomp, const GameData& gamedata, std::string var
     , state(WorldState::initial(gamedata))
     , engine(decomp, gamedata, state)
 {
+    emerald = decomp.emerald();
     //  No REPEL was ever on (see REPEL_AFTER).
     state.repel_left = -REPEL_AFTER;
 }
