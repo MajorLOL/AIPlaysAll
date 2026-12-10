@@ -354,9 +354,9 @@ struct MobileH264Shared{
         const int width = widest();
         const int size = size_for(width);
         QSslSocket socket;
-        QString why;
-        if (!connect_to_agent(socket, host, port, token, 5000, &why)){
-            return QString("cannot reach the Raspberry Pi at %1:%2 (%3)").arg(host).arg(port).arg(why);
+        QString reach_error;
+        if (!connect_to_agent(socket, host, port, token, 5000, &reach_error)){
+            return QString("cannot reach the Raspberry Pi at %1:%2 (%3)").arg(host).arg(port).arg(reach_error);
         }
         QElapsedTimer clock;
         clock.start();
@@ -642,9 +642,9 @@ QString MobileVideo::read_stream(){
     constexpr qsizetype MAX_PICTURE = 8 * 1024 * 1024;
 
     QSslSocket socket;
-    QString why;
-    if (!connect_to_agent(socket, m_host, m_port, m_token, 5000, &why)){
-        return QString("cannot reach the Raspberry Pi at %1:%2 (%3)").arg(m_host).arg(m_port).arg(why);
+    QString reach_error;
+    if (!connect_to_agent(socket, m_host, m_port, m_token, 5000, &reach_error)){
+        return QString("cannot reach the Raspberry Pi at %1:%2 (%3)").arg(m_host).arg(m_port).arg(reach_error);
     }
     QByteArray head = "GET /v1/video?fps=" + QByteArray::number(m_fps) + "&width=" + QByteArray::number(m_width) + " HTTP/1.1\r\n";
     head += "Host: " + m_host.toUtf8() + ":" + QByteArray::number(m_port) + "\r\n";
@@ -854,9 +854,9 @@ void MobileAudio::run(){
 QString MobileAudio::read_stream(){
     constexpr int STALL_MSEC = 10000;
     QSslSocket socket;
-    QString why;
-    if (!connect_to_agent(socket, m_host, m_port, m_token, 5000, &why)){
-        return QString("cannot reach the Raspberry Pi at %1:%2 (%3)").arg(m_host).arg(m_port).arg(why);
+    QString reach_error;
+    if (!connect_to_agent(socket, m_host, m_port, m_token, 5000, &reach_error)){
+        return QString("cannot reach the Raspberry Pi at %1:%2 (%3)").arg(m_host).arg(m_port).arg(reach_error);
     }
     QByteArray head = "GET /v1/audio HTTP/1.1\r\n";
     head += "Host: " + m_host.toUtf8() + ":" + QByteArray::number(m_port) + "\r\n";
@@ -1231,9 +1231,9 @@ bool MobileAgent::request(const char* method, const QString& path, const QByteAr
     };
 
     QSslSocket socket;
-    QString why;
-    if (!connect_to_agent(socket, m_host, m_port, m_token, m_timeout, &why)){
-        return fail(QString("cannot reach the Raspberry Pi at %1:%2 (%3)").arg(m_host).arg(m_port).arg(why));
+    QString reach_error;
+    if (!connect_to_agent(socket, m_host, m_port, m_token, m_timeout, &reach_error)){
+        return fail(QString("cannot reach the Raspberry Pi at %1:%2 (%3)").arg(m_host).arg(m_port).arg(reach_error));
     }
     QByteArray head;
     head += QByteArray(method) + " " + path.toUtf8() + " HTTP/1.1\r\n";
