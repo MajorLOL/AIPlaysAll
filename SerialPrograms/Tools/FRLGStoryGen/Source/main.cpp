@@ -23,6 +23,7 @@
 #include <string>
 #include <vector>
 #include "Dex.h"
+#include "DexCollection.h"
 #include "Engine.h"
 #include "Generate.h"
 #include "Spec.h"
@@ -51,6 +52,10 @@ int usage(){
         "  frlg_storygen gen-dex --decomp <pokefirered> --out <file>\n"
         "      Writes PokemonFRLG_AutoStoryDex.h: moves, species and the type chart\n"
         "      for the AutoStory's battles (as gen_dex.py).\n"
+        "  frlg_storygen gen-collection --decomp <pokefirered> --out <file> [--md <file>] [--json <file>]\n"
+        "      Writes PokemonFRLG_AutoStoryDexCollection.h: every Pokemon one save can\n"
+        "      register, per game and starter (as dex_availability.py + dex_report.py);\n"
+        "      --md the page Pokedex-Availability.md, --json what dex_availability.py writes.\n"
     );
     return 2;
 }
@@ -327,6 +332,31 @@ int check_story(const std::string& root, const std::string& expect, const std::s
     return bad == 0 ? 0 : 1;
 }
 
+int gen_collection(const std::string& root, const std::string& out, const std::string& md, const std::string& json){
+    std::string summary;
+    Json availability = dex_availability(root, summary);
+    std::string markdown, header;
+    dex_report(availability, markdown, header);
+    auto write = [](const std::string& path, const std::string& text){
+        std::ofstream f(path, std::ios::binary);
+        f << text;
+        if (!f){
+            throw std::runtime_error("Cannot write " + path);
+        }
+    };
+    if (!json.empty()){
+        std::string text;
+        availability.dump_indented(text, 1);
+        write(json, text);
+    }
+    if (!md.empty()){
+        write(md, markdown);
+    }
+    write(out, header);
+    std::printf("%s", summary.c_str());
+    return 0;
+}
+
 }
 
 int main(int argc, char* argv[]){
@@ -334,7 +364,7 @@ int main(int argc, char* argv[]){
         return usage();
     }
     std::string cmd = argv[1];
-    std::string decomp, trace, expect, out;
+    std::string decomp, trace, expect, out, md, json;
     std::string variants = "BULBASAUR,SQUIRTLE,CHARMANDER";
     int show = 5;
     bool partial = false;
@@ -348,6 +378,10 @@ int main(int argc, char* argv[]){
             expect = argv[++i];
         }else if (a == "--out" && i + 1 < argc){
             out = argv[++i];
+        }else if (a == "--md" && i + 1 < argc){
+            md = argv[++i];
+        }else if (a == "--json" && i + 1 < argc){
+            json = argv[++i];
         }else if (a == "--variants" && i + 1 < argc){
             variants = argv[++i];
         }else if (a == "--partial"){
@@ -376,6 +410,9 @@ int main(int argc, char* argv[]){
             }
             std::printf("%s\n", summary.c_str());
             return 0;
+        }
+        if (cmd == "gen-collection" && !decomp.empty() && !out.empty()){
+            return gen_collection(decomp, out, md, json);
         }
         if (cmd == "check-story" && !decomp.empty() && !expect.empty()){
             return check_story(decomp, expect, variants, show);

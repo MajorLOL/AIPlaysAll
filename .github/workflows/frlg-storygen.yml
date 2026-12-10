@@ -16,7 +16,9 @@ name: FRLG generator in C++
 #      (story_spec.py), then the built story of each starter (story.py), every
 #      segment and every leg; at last it writes the header itself and it has to
 #      be the one in the repository, byte for byte (story.json too), and so
-#      does PokemonFRLG_AutoStoryDex.h (gen_dex.py, the battle data).
+#      does PokemonFRLG_AutoStoryDex.h (gen_dex.py, the battle data) and
+#      PokemonFRLG_AutoStoryDexCollection.h (dex_availability.py and
+#      dex_report.py; their page Pokedex-Availability.md too).
 #
 # Runs only when the generator, its C++ port or this file changes.
 
@@ -28,6 +30,7 @@ on:
       - 'SerialPrograms/Tools/FRLGStoryGen/**'
       - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryData.h'
       - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDex.h'
+      - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDexCollection.h'
       - '.github/workflows/frlg-storygen.yml'
   pull_request:
     paths:
@@ -35,6 +38,7 @@ on:
       - 'SerialPrograms/Tools/FRLGStoryGen/**'
       - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryData.h'
       - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDex.h'
+      - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDexCollection.h'
       - '.github/workflows/frlg-storygen.yml'
   workflow_dispatch:
 
@@ -77,6 +81,11 @@ jobs:
           python3 SerialPrograms/Tools/FRLGStoryGen/check/spec_dump.py spec.jsonl
           python3 SerialPrograms/Scripts/PokemonFRLG/AutoStory/gen_dex.py --decomp pokefirered --out dex-py.h
           cmp dex-py.h SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDex.h
+          python3 SerialPrograms/Scripts/PokemonFRLG/AutoStory/dex_availability.py pokefirered dex-availability.json
+          python3 SerialPrograms/Scripts/PokemonFRLG/AutoStory/dex_report.py dex-availability.json \
+              Pokedex-Availability.md collection-py.h
+          cmp collection-py.h \
+              SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDexCollection.h
 
       - name: Keep the recorded searches
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
@@ -86,6 +95,7 @@ jobs:
             routes.jsonl.gz
             spec.jsonl
             story.json.gz
+            Pokedex-Availability.md
           retention-days: 7
 
   check:
@@ -159,3 +169,13 @@ jobs:
           "$exe" gen-dex --decomp pokefirered --out dex-cpp.h
           cmp dex-cpp.h \
               SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDex.h
+
+      - name: The Pokedex collection table, written by the C++ generator
+        shell: bash
+        run: |
+          exe=build/frlg_storygen
+          if [ -f build/Release/frlg_storygen.exe ]; then exe=build/Release/frlg_storygen.exe; fi
+          "$exe" gen-collection --decomp pokefirered --out collection-cpp.h --md availability-cpp.md
+          cmp collection-cpp.h \
+              SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDexCollection.h
+          cmp availability-cpp.md Pokedex-Availability.md
