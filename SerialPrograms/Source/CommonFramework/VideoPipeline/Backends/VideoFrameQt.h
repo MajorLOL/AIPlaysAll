@@ -9,7 +9,9 @@
 
 #include <QVideoFrame>
 #include "Common/Cpp/Time.h"
+#include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "CommonFramework/VideoPipeline/VideoFormats.h"
+#include "Kernels/YUVConversion/Kernels_YUVConversion.h"
 
 namespace PokemonAutomation{
 
@@ -45,6 +47,22 @@ public:
     }
 };
 
+
+//  Given a YUYV, UYVY, YUV420P, YV12, NV12 or NV21 frame, return it in RGB, converted
+//  with the kernels in Kernels/YUVConversion/ and the color space and range the frame
+//  declares. "force_full_range" treats the frame as full range, for devices that mislabel
+//  full range as limited. Return an empty image for other formats, and for sizes the
+//  kernels can't convert: an odd width, or an odd height in a 4:2:0 format.
+//  `SnapshotManager::convert()` calls it in place of QVideoFrame::toImage().
+ImageRGB32 frame_to_ImageRGB32(const QVideoFrame& frame, bool force_full_range);
+
+//  AIPlaysAll: the same with the color space and range given instead of the ones the
+//  frame declares. VideoFrameConverter (VideoFrameConversion.h) passes the ones that
+//  match QVideoFrame::toImage() on this computer.
+ImageRGB32 frame_to_ImageRGB32(
+    const QVideoFrame& frame,
+    Kernels::YUVColorSpace color_space, Kernels::YUVColorRange color_range
+);
 
 }
 #endif
