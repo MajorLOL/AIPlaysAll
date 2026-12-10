@@ -197,6 +197,13 @@ class PartyScreen(unittest.TestCase):
         lines = [line("MR MIME NOCTOWL", 500, 1500)]
         self.assertEqual(bn.party_members(lines, ["Mr. Mime", "Noctowl"]), ["Mr. Mime", "Noctowl"])
 
+    def test_name_of_one_tile(self):
+        """What the reader made of the tiles of build 0.3.0.75, read one by one."""
+        self.assertEqual(bn.party_tile_name("i\u00bb Toxtricity '"), "TOXTRICITY")
+        self.assertEqual(bn.party_tile_name("Wleezing i"), "WLEEZING")
+        self.assertEqual(bn.party_tile_name("oN Oricorio"), "ORICORIO")
+        self.assertEqual(bn.party_tile_name("~ ."), "")
+
 
 with open(os.path.join(HERE, "fixtures", "fight", "ocr.json"), encoding="utf-8") as f:
     FIGHT = json.load(f)

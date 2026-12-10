@@ -167,6 +167,13 @@ SCREENS = {
                                                                             ["1468", 916, 1489]]],
                                                              ["XQZWV SCIZOR", 552, 1819, [["XQZWV", 552, 1821], ["SCIZOR", 884, 1815]]]]
                                                     + PARTY[4:]},
+    # a name the band left out (build 0.3.0.75: TOXTRICITY): it is read again from its own tile
+    "party_cp_missing": {"pic": ["white"], "words": "i\u00bb Toxtricity '",
+                         "lines": PARTY[:4] + [["CP 1498 CP 1499 CP 1497", 462, 1488, [["CP", 462, 1494], ["1498", 592, 1488], ["CP", 793, 1494],
+                                                                                    ["1499", 925, 1488], ["CP", 1124, 1494],
+                                                                                    ["1497", 1254, 1488]]],
+                                               ["WEEZING ORICORIO", 925, 1818, [["WEEZING", 925, 1818], ["ORICORIO", 1214, 1818]]]]
+                                  + PARTY[4:]},
     "catch": {"pic": ["fight", "versus"], "lines": [], "class": ["encounterScreen", 0.9]},
     "stuck": {"pic": ["fight", "versus"], "lines": []},
     "home_done2": {"pic": ["done", False], "lines": HOME + [ln("COLLECT COLLECT", 230, 1985)]},
@@ -519,7 +526,7 @@ def stories():
     battle_rules = [["home_battle", "tap", [0.32, 0.71, 0.972, 2.0], "party"], ["party", "tap", [0.4, 0.6, 0.85, 0.9], "wrong"],
                     ["wrong", "any", None, "wrong"]]
     add("three_battles", run("home_battle", 3, battle_rules, fights))
-    for scene in ("party_cp", "party_cp_odd"):
+    for scene in ("party_cp", "party_cp_odd", "party_cp_missing"):
         rules = [[r[0].replace("party", scene) if r[0] == "party" else r[0], r[1], r[2], scene if r[3] == "party" else r[3]]
                  for r in battle_rules]
         add("the_party_on_the_screen_" + scene, run("home_battle", 2, rules, fights))

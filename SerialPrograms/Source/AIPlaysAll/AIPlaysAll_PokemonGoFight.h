@@ -193,6 +193,7 @@ private:
     void enter(int mon, bool keep_hp = false);
     std::optional<QString> find_mine(const QString& text) const;
     std::optional<QString> find_species_move(const QString& text) const;
+    std::optional<QString> find_any_move(const QString& text) const;
     void log(const QString& text) const;
 
     Log m_log;

@@ -295,9 +295,18 @@ def one_fight(rnd, index, species_ranked, names_by_species, streams, feats_table
             add("see", [feats_index[key]], None)
             if i == 0:
                 pool = be.load()["mons"][fight.me.species][6]
-                name = be.Move(rnd.choice(pool)).name if pool and rnd.random() < 0.8 else rnd.choice(["Xqz", ""])
+                pick = rnd.random()
+                if pool and pick < 0.6:
+                    name = be.Move(rnd.choice(pool)).name
+                elif pick < 0.8:                     # (a move of another Pokemon: the one on the field is not the one
+                    every = sorted(mid for mid, row in be.load()["moves"].items() if row[3] > 0)   # in mind,
+                    name = be.Move(rnd.choice(every)).name                                       # build 0.3.0.75)
+                else:
+                    name = rnd.choice(["Xqz", "", "Not very effective"])
                 if rnd.random() < 0.15:
                     name = mutate(name, rnd)
+                if rnd.random() < 0.15:
+                    name = "Not very " + name + " effective"
                 half = name.split(" ")
                 texts = [" ".join(half[:1]), " ".join(half[1:])] if rnd.random() < 0.7 else [name, ""]
                 fight.set_buttons(texts[0], texts[1])

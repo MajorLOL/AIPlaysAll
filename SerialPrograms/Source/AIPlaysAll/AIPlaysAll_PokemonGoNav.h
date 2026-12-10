@@ -131,6 +131,13 @@ struct PartyCp{
 };
 std::vector<PartyCp> party_cps(const Lines& lines, int h = 2208);
 std::vector<std::pair<QString, int>> party_names(const std::vector<PartyCp>& cps, const Lines& lines, int w = 1768);
+//  A name the band left out (build 0.3.0.75: TOXTRICITY, the first of three - the party was taken to be the other two) is read once
+//  more from its own tile: the line of the name alone (PARTY_TILE_NAME under the row of the CP, PARTY_NAME_X to each side of its CP),
+//  its dark letters made black on white (darker than PARTY_TILE_DARK).  party_tile_name(): the longest word of three letters or more
+//  of what was read there, in capitals ("" when there is none).
+inline constexpr double PARTY_TILE_NAME[2] = {0.125, 0.185};
+inline constexpr int PARTY_TILE_DARK = 110;
+QString party_tile_name(const QString& text);
 
 //  The fight: the question in the middle ("shield", "noshield", "switch" or ""), the name boxes, the
 //  tiles of the pop-up, the move names, the result ("win", "loss" or "").

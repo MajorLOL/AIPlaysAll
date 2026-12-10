@@ -35,6 +35,7 @@ SYNTHETIC_TEXTS = [
     "Y", "?", "12", "CP1493", "CP 1493", "1493", "CPE1494",
     "Great League: Mega Edition", "Ultra League", "Master League", "Master League: Mega Edition", "Little Cup", "Great Ultra",
     "AIPlaysAll", "AIPLAYSAL", "A1PLAYSALL /", "New Party", "Recommended Battle Party",
+    "i\u00bb Toxtricity '", "Wleezing i", "oN Oricorio", "ey Toxtricitv \\", "Flab\u00e9b\u00e9  Mr. Mime", "ab \t cd",
 ]
 
 
@@ -231,6 +232,7 @@ def build():
         add("league_words", bn.league_words(text), text=text)
         add("section_cap", bn.section_cap(text), text=text)
         add("is_own_party", bn.is_own_party(text), text=text)
+        add("party_tile_name", bn.party_tile_name(text), text=text)
     # like(): every word of every real screen against the words the bot looks for, and some misreadings
     words = sorted({w[0] for lines in real.values() for l in lines for w in l[3]})
     pairs = set()
