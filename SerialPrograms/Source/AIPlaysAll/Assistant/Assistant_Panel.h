@@ -99,6 +99,10 @@ private:
     //  The box "Remember the key on this computer", and the note under it.
     QCheckBox* make_remember_box(QWidget* parent);
     QLabel* make_protection_note(QWidget* parent);
+    //  The passphrase of the keys (optional, Windows only): set, change,
+    //  remove, and unlock at a new start. On the page of the first key and on
+    //  the settings, like the box above.
+    QWidget* make_passphrase_box(QWidget* parent);
     void refresh_protection();
     void refresh_meter();
     void refresh_send_button();
@@ -184,6 +188,17 @@ private:
     //  settings.
     std::vector<QCheckBox*> m_remember_boxes;
     std::vector<QLabel*> m_protection_notes;
+    struct PassphraseBox{
+        QWidget* box;
+        QLabel* state;
+        QLineEdit* field;
+        QPushButton* set;
+        QPushButton* unlock;
+        QPushButton* remove;
+        QPushButton* forget;
+        QLabel* result;
+    };
+    std::vector<PassphraseBox> m_passphrase_boxes;
 };
 
 

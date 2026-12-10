@@ -82,6 +82,31 @@ public:
     //  How the keys are kept right now, for the user.
     QString protection_text() const;
 
+    //  The passphrase (optional, off by default; Windows only). With one, the
+    //  keys of the file are sealed with the Windows account and with the
+    //  passphrase (DPAPI's "entropy", derived from it with PBKDF2): a program
+    //  that runs as the user also needs the passphrase to open them. The
+    //  passphrase itself is never written; what it gives is kept in memory
+    //  for the program, once unlocked, so every store of the program can
+    //  read its keys until it closes.
+    static bool passphrase_supported();
+    bool has_passphrase() const{ return !m_salt.isEmpty(); }
+    //  The file has keys sealed with a passphrase, and it was not given yet
+    //  in this program: get() has nothing until unlock().
+    bool locked() const{ return m_locked; }
+    //  Opens the keys. False: a wrong passphrase ("error" says so).
+    bool unlock(const QString& passphrase, QString& error);
+    //  Seals the keys with a new passphrase (at least 8 characters), or,
+    //  empty, with the Windows account only again. Not while locked, and
+    //  only for keys that are remembered. False: "error" says why.
+    bool set_passphrase(const QString& passphrase, QString& error);
+    //  A forgotten passphrase: the keys that were locked with it, and the
+    //  passphrase, are removed from the file. They have to be entered again.
+    bool forget_locked(QString& error);
+    //  Forgets what the passphrase gave in this program: stores made after
+    //  this are locked again ("Lock now", and the self-test).
+    static void lock_again();
+
 private:
     bool write(QString& error) const;
 
@@ -90,6 +115,13 @@ private:
     QString m_values[SECRET_COUNT];
     bool m_unreadable[SECRET_COUNT] = {};
     bool m_remember = true;
+    //  The passphrase of the file: its salt, and a known text sealed with
+    //  it to check a passphrase against (both empty: none).
+    QByteArray m_salt;
+    QByteArray m_check;
+    bool m_locked = false;
+    //  While locked: the keys as the file has them, written back unchanged.
+    QString m_sealed[SECRET_COUNT];
 };
 
 

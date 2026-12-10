@@ -858,6 +858,7 @@ QWidget* Panel::make_connect_page(){
     m_key_error->setVisible(false);
     layout->addWidget(m_key_error);
     layout->addWidget(make_remember_box(page));
+    layout->addWidget(make_passphrase_box(page));
     QHBoxLayout* buttons = new QHBoxLayout();
     buttons->setSpacing(8);
     QPushButton* test = make_button(page, "ppPrimary", "Test the key");
@@ -1001,6 +1002,7 @@ QWidget* Panel::make_settings_page(){
     layout->addWidget(make_link(page, "How to get an API key", KEY_HELP_URL));
     layout->addWidget(make_remember_box(page));
     layout->addWidget(make_protection_note(page));
+    layout->addWidget(make_passphrase_box(page));
 
     //  The workspace, for a key that was not made for one.
     layout->addSpacing(4);
@@ -1433,15 +1435,113 @@ QLabel* Panel::make_protection_note(QWidget* parent){
     return note;
 }
 
+QWidget* Panel::make_passphrase_box(QWidget* parent){
+    PassphraseBox p;
+    p.box = new QWidget(parent);
+    QVBoxLayout* layout = new QVBoxLayout(p.box);
+    layout->setContentsMargins(0, 4, 0, 0);
+    layout->setSpacing(6);
+    p.state = make_label(p.box, "ppAssistantSmall", QString());
+    layout->addWidget(p.state);
+    p.field = new QLineEdit(p.box);
+    p.field->setObjectName("ppAssistantField");
+    p.field->setEchoMode(QLineEdit::Password);
+    p.field->setAccessibleName("Passphrase of the keys");
+    layout->addWidget(p.field);
+    QHBoxLayout* buttons = new QHBoxLayout();
+    buttons->setSpacing(8);
+    p.set = make_button(p.box, "ppSecondary", "Lock with this passphrase");
+    p.unlock = make_button(p.box, "ppPrimary", "Unlock");
+    p.remove = make_button(p.box, "ppSecondary", "Remove the passphrase");
+    p.forget = make_button(p.box, "ppSecondary", "Forgot it");
+    p.forget->setToolTip(tr_ui("Removes the locked keys and the passphrase from this computer: you enter the keys again."));
+    buttons->addWidget(p.unlock);
+    buttons->addWidget(p.set);
+    buttons->addWidget(p.remove);
+    buttons->addWidget(p.forget);
+    buttons->addStretch(1);
+    layout->addLayout(buttons);
+    p.result = make_label(p.box, "ppAssistantSmall", QString());
+    p.result->setVisible(false);
+    layout->addWidget(p.result);
+    m_passphrase_boxes.push_back(p);
+
+    QLineEdit* field = p.field;
+    QLabel* result = p.result;
+    const auto done = [this, field, result](bool ok, const QString& success, const QString& error){
+        field->clear();
+        result->setText(ok ? tr_ui(success) : tr_ui(error));
+        result->setVisible(true);
+        refresh_protection();
+        refresh_settings_page();
+        refresh_send_button();
+        if (ok && page() == Page::CONNECT && m_service.has_api_key()){
+            show_page(Page::CHAT);
+        }
+    };
+    connect(p.set, &QPushButton::clicked, this, [this, field, done](bool){
+        QString error;
+        const bool ok = m_service.secrets().set_passphrase(field->text(), error);
+        done(ok, "The keys are locked with the passphrase. At the next start, AIPlaysAll asks for it here.", error);
+    });
+    connect(p.field, &QLineEdit::returnPressed, this, [this, p]{
+        (m_service.secrets().locked() ? p.unlock : p.set)->click();
+    });
+    connect(p.unlock, &QPushButton::clicked, this, [this, field, done](bool){
+        QString error;
+        const bool ok = m_service.secrets().unlock(field->text(), error);
+        done(ok, "The keys are open until you close the program.", error);
+    });
+    connect(p.remove, &QPushButton::clicked, this, [this, done](bool){
+        QString error;
+        const bool ok = m_service.secrets().set_passphrase(QString(), error);
+        done(ok, "The passphrase is removed: the keys are encrypted with your Windows account only.", error);
+    });
+    connect(p.forget, &QPushButton::clicked, this, [this, done](bool){
+        QString error;
+        const bool ok = m_service.secrets().forget_locked(error);
+        done(ok, "The locked keys and the passphrase are removed. Enter the key again.", error);
+    });
+    refresh_protection();
+    return p.box;
+}
+
 void Panel::refresh_protection(){
     const SecretStore& secrets = m_service.secrets();
     for (QCheckBox* box : m_remember_boxes){
         box->blockSignals(true);
         box->setChecked(secrets.remembers());
+        box->setEnabled(!secrets.locked());
         box->blockSignals(false);
     }
     for (QLabel* note : m_protection_notes){
         note->setText(secrets.protection_text());
+    }
+    const bool supported = SecretStore::passphrase_supported();
+    for (const PassphraseBox& p : m_passphrase_boxes){
+        //  Only where it means something: Windows, and keys on the disk.
+        p.box->setVisible(supported && (secrets.remembers() || secrets.locked()));
+        const bool locked = secrets.locked();
+        const bool has = secrets.has_passphrase();
+        if (locked){
+            p.state->setText(tr_ui("The keys are locked with your passphrase. Enter it to use them."));
+            p.field->setPlaceholderText(tr_ui("Passphrase"));
+        }else if (has){
+            p.state->setText(tr_ui("The keys are locked with a passphrase too. Enter a new one to change it."));
+            p.field->setPlaceholderText(tr_ui("New passphrase"));
+        }else{
+            p.state->setText(tr_ui(
+                "Optional: lock the keys with a passphrase as well. Another program that runs as you then also "
+                "needs it; you enter it at each start. At least 8 characters. Forgotten, the keys have to be "
+                "entered again."
+            ));
+            p.field->setPlaceholderText(tr_ui("New passphrase"));
+        }
+        p.unlock->setVisible(locked);
+        p.forget->setVisible(locked);
+        p.set->setVisible(!locked);
+        p.set->setText(tr_ui(has ? "Change the passphrase" : "Lock with this passphrase"));
+        p.remove->setVisible(!locked && has);
     }
 }
 
@@ -1457,6 +1557,8 @@ void Panel::refresh_settings_page(){
                     "the program. Enter a new one to replace it."
                 ).arg(key.right(4))
         );
+    }else if (secrets.locked()){
+        m_key_state->setText("The keys are locked with your passphrase: enter it below to use them.");
     }else if (secrets.unreadable(Secret::CLAUDE_API_KEY)){
         m_key_state->setText(
             "A key was saved by another Windows account or on another computer and cannot be read here. "
@@ -1467,6 +1569,8 @@ void Panel::refresh_settings_page(){
     }
     if (secrets.has(Secret::GITHUB_TOKEN)){
         m_token_state->setText(tr_ui("A token is saved (it ends in ...%1).").arg(secrets.get(Secret::GITHUB_TOKEN).right(4)));
+    }else if (secrets.locked()){
+        m_token_state->setText("The keys are locked with your passphrase.");
     }else if (secrets.unreadable(Secret::GITHUB_TOKEN)){
         m_token_state->setText("A token was saved by another Windows account and cannot be read here. Enter it again.");
     }else{

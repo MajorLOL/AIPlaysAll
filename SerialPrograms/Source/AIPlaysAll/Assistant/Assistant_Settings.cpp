@@ -6,12 +6,15 @@
  */
 
 #include <algorithm>
+#include <mutex>
 #include <QByteArray>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QPasswordDigestor>
+#include <QRandomGenerator>
 #include <QSaveFile>
 #include "Assistant_Settings.h"
 
@@ -39,29 +42,36 @@ const char* const SECRET_NAMES[SECRET_COUNT] = {"claude_api_key", "github_token"
 
 const char* const PROTECTION = "windows-dpapi";
 
-//  Encrypted for the Windows account that runs the program.
-bool protect(const QByteArray& plain, QByteArray& stored){
+//  Encrypted for the Windows account that runs the program, and with
+//  "entropy" (from a passphrase) when it is not empty.
+bool protect(const QByteArray& plain, QByteArray& stored, const QByteArray& entropy = QByteArray()){
     DATA_BLOB in;
     in.pbData = (BYTE*)plain.data();
     in.cbData = (DWORD)plain.size();
+    DATA_BLOB extra;
+    extra.pbData = (BYTE*)entropy.data();
+    extra.cbData = (DWORD)entropy.size();
     DATA_BLOB out;
     out.pbData = nullptr;
     out.cbData = 0;
-    if (!CryptProtectData(&in, L"AIPlaysAll assistant key", nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out)){
+    if (!CryptProtectData(&in, L"AIPlaysAll assistant key", entropy.isEmpty() ? nullptr : &extra, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out)){
         return false;
     }
     stored = QByteArray((const char*)out.pbData, (qsizetype)out.cbData);
     LocalFree(out.pbData);
     return true;
 }
-bool unprotect(const QByteArray& stored, QByteArray& plain){
+bool unprotect(const QByteArray& stored, QByteArray& plain, const QByteArray& entropy = QByteArray()){
     DATA_BLOB in;
     in.pbData = (BYTE*)stored.data();
     in.cbData = (DWORD)stored.size();
+    DATA_BLOB extra;
+    extra.pbData = (BYTE*)entropy.data();
+    extra.cbData = (DWORD)entropy.size();
     DATA_BLOB out;
     out.pbData = nullptr;
     out.cbData = 0;
-    if (!CryptUnprotectData(&in, nullptr, nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out)){
+    if (!CryptUnprotectData(&in, nullptr, entropy.isEmpty() ? nullptr : &extra, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out)){
         return false;
     }
     plain = QByteArray((const char*)out.pbData, (qsizetype)out.cbData);
@@ -74,16 +84,53 @@ bool unprotect(const QByteArray& stored, QByteArray& plain){
 
 const char* const PROTECTION = "file-permissions";
 
-bool protect(const QByteArray& plain, QByteArray& stored){
+//  (No passphrase here: passphrase_supported() is false.)
+bool protect(const QByteArray& plain, QByteArray& stored, const QByteArray& entropy = QByteArray()){
+    if (!entropy.isEmpty()){
+        return false;
+    }
     stored = plain;
     return true;
 }
-bool unprotect(const QByteArray& stored, QByteArray& plain){
+bool unprotect(const QByteArray& stored, QByteArray& plain, const QByteArray& entropy = QByteArray()){
+    if (!entropy.isEmpty()){
+        return false;
+    }
     plain = stored;
     return true;
 }
 
 #endif
+
+//  What the passphrase gives, once it was given in this program: for one
+//  salt (the salt of the file it opened or set).
+const char* const CHECK_TEXT = "AIPlaysAll passphrase check";
+const int PBKDF2_ROUNDS = 310000;
+struct Unlocked{
+    std::mutex lock;
+    QByteArray salt;
+    QByteArray entropy;
+};
+Unlocked& unlocked(){
+    static Unlocked value;
+    return value;
+}
+QByteArray entropy_for(const QByteArray& salt){
+    Unlocked& u = unlocked();
+    std::lock_guard<std::mutex> guard(u.lock);
+    return !salt.isEmpty() && u.salt == salt ? u.entropy : QByteArray();
+}
+void remember_entropy(const QByteArray& salt, const QByteArray& entropy){
+    Unlocked& u = unlocked();
+    std::lock_guard<std::mutex> guard(u.lock);
+    u.salt = salt;
+    u.entropy = entropy;
+}
+QByteArray derive(const QString& passphrase, const QByteArray& salt){
+    return QPasswordDigestor::deriveKeyPbkdf2(
+        QCryptographicHash::Sha256, passphrase.toUtf8(), salt, PBKDF2_ROUNDS, 32
+    );
+}
 
 }
 
@@ -93,6 +140,12 @@ QString SecretStore::protection_text() const{
         return "Kept in memory only, until you close the program. Nothing of it is written to the disk.";
     }
 #ifdef _WIN32
+    if (has_passphrase()){
+        return
+            "Saved on this computer, encrypted with your Windows account and your passphrase. Never written to "
+            "the settings file or the log. Another program that runs as you also needs the passphrase; one that "
+            "reads the memory of AIPlaysAll while it runs does not.";
+    }
     return
         "Saved on this computer, encrypted with your Windows account. Never written to the settings file or the "
         "log. Other programs that run as you can decrypt it too: to rule that out, do not remember the key.";
@@ -113,13 +166,26 @@ SecretStore::SecretStore(const QString& file_path)
     const QJsonObject object = QJsonDocument::fromJson(file.readAll()).object();
     const bool same_protection = object.value("protection").toString() == QLatin1String(PROTECTION);
     m_remember = object.value("remember").toBool(true);
+    const QJsonObject passphrase = object.value("passphrase").toObject();
+    m_salt = QByteArray::fromBase64(passphrase.value("salt").toString().toLatin1());
+    m_check = QByteArray::fromBase64(passphrase.value("check").toString().toLatin1());
+    if (m_salt.isEmpty() || m_check.isEmpty()){
+        m_salt.clear();
+        m_check.clear();
+    }
+    const QByteArray entropy = entropy_for(m_salt);
+    m_locked = m_remember && has_passphrase() && entropy.isEmpty() && passphrase_supported();
     for (int index = 0; index < SECRET_COUNT && m_remember; index++){
         const QString text = object.value(QLatin1String(SECRET_NAMES[index])).toString();
         if (text.isEmpty()){
             continue;
         }
+        if (m_locked){
+            m_sealed[index] = text;
+            continue;
+        }
         QByteArray plain;
-        if (same_protection && unprotect(QByteArray::fromBase64(text.toLatin1()), plain) && !plain.isEmpty()){
+        if (same_protection && unprotect(QByteArray::fromBase64(text.toLatin1()), plain, entropy) && !plain.isEmpty()){
             m_values[index] = QString::fromUtf8(plain);
         }else{
             m_unreadable[index] = true;
@@ -136,12 +202,26 @@ bool SecretStore::unreadable(Secret secret) const{
 }
 
 bool SecretStore::set(Secret secret, const QString& value, QString& error){
+    if (m_locked){
+        error = "The keys are locked with a passphrase: unlock them first (Claude panel, Settings).";
+        return false;
+    }
     m_values[(int)secret] = value.trimmed();
     m_unreadable[(int)secret] = false;
     return write(error);
 }
 
 bool SecretStore::set_remembers(bool remember, QString& error){
+    if (!remember){
+        //  Nothing on the disk: no passphrase either (and keys that were
+        //  still locked are gone with the file's content).
+        m_salt.clear();
+        m_check.clear();
+        m_locked = false;
+        for (QString& sealed : m_sealed){
+            sealed.clear();
+        }
+    }
     m_remember = remember;
     if (!write(error)){
         if (!remember){
@@ -152,16 +232,128 @@ bool SecretStore::set_remembers(bool remember, QString& error){
     return true;
 }
 
+bool SecretStore::passphrase_supported(){
+#ifdef _WIN32
+    return true;
+#else
+    return false;
+#endif
+}
+
+bool SecretStore::unlock(const QString& passphrase, QString& error){
+    if (!m_locked){
+        return true;
+    }
+    const QByteArray entropy = derive(passphrase, m_salt);
+    QByteArray plain;
+    if (!unprotect(m_check, plain, entropy) || plain != CHECK_TEXT){
+        error = "That is not the passphrase.";
+        return false;
+    }
+    remember_entropy(m_salt, entropy);
+    m_locked = false;
+    for (int index = 0; index < SECRET_COUNT; index++){
+        if (m_sealed[index].isEmpty()){
+            continue;
+        }
+        QByteArray value;
+        if (unprotect(QByteArray::fromBase64(m_sealed[index].toLatin1()), value, entropy) && !value.isEmpty()){
+            m_values[index] = QString::fromUtf8(value);
+        }else{
+            m_unreadable[index] = true;
+        }
+        m_sealed[index].clear();
+    }
+    error.clear();
+    return true;
+}
+
+bool SecretStore::set_passphrase(const QString& passphrase, QString& error){
+    if (m_locked){
+        error = "The keys are locked: unlock them with the passphrase first.";
+        return false;
+    }
+    if (!m_remember){
+        error = "The keys are not remembered, so there is nothing on the disk to lock.";
+        return false;
+    }
+    if (passphrase.isEmpty()){
+        m_salt.clear();
+        m_check.clear();
+        return write(error);
+    }
+    if (!passphrase_supported()){
+        error = "A passphrase is only for Windows.";
+        return false;
+    }
+    if (passphrase.size() < 8){
+        error = "Choose a passphrase of at least 8 characters.";
+        return false;
+    }
+    QByteArray salt(16, 0);
+    QRandomGenerator::system()->fillRange((quint32*)salt.data(), 4);
+    const QByteArray entropy = derive(passphrase, salt);
+    QByteArray check;
+    if (!protect(CHECK_TEXT, check, entropy)){
+        error = "The keys could not be locked (encryption failed).";
+        return false;
+    }
+    const QByteArray old_salt = m_salt;
+    const QByteArray old_check = m_check;
+    const QByteArray old_entropy = entropy_for(old_salt);
+    remember_entropy(salt, entropy);
+    m_salt = salt;
+    m_check = check;
+    if (!write(error)){
+        m_salt = old_salt;
+        m_check = old_check;
+        remember_entropy(old_salt, old_entropy);
+        return false;
+    }
+    return true;
+}
+
+void SecretStore::lock_again(){
+    remember_entropy(QByteArray(), QByteArray());
+}
+
+bool SecretStore::forget_locked(QString& error){
+    for (int index = 0; index < SECRET_COUNT; index++){
+        m_sealed[index].clear();
+        m_values[index].clear();
+        m_unreadable[index] = false;
+    }
+    m_salt.clear();
+    m_check.clear();
+    m_locked = false;
+    return write(error);
+}
+
 bool SecretStore::write(QString& error) const{
     QJsonObject object;
     object["protection"] = QLatin1String(PROTECTION);
     object["remember"] = m_remember;
+    const QByteArray entropy = m_locked ? QByteArray() : entropy_for(m_salt);
+    if (m_remember && has_passphrase()){
+        if (!m_locked && entropy.isEmpty()){
+            error = "The passphrase is not known in this program: the keys were not saved.";
+            return false;
+        }
+        QJsonObject passphrase;
+        passphrase["salt"] = QString::fromLatin1(m_salt.toBase64());
+        passphrase["check"] = QString::fromLatin1(m_check.toBase64());
+        object["passphrase"] = passphrase;
+    }
     for (int index = 0; index < SECRET_COUNT; index++){
+        if (m_remember && m_locked && !m_sealed[index].isEmpty()){
+            object[QLatin1String(SECRET_NAMES[index])] = m_sealed[index];
+            continue;
+        }
         if (!m_remember || m_values[index].isEmpty()){
             continue;
         }
         QByteArray stored;
-        if (!protect(m_values[index].toUtf8(), stored)){
+        if (!protect(m_values[index].toUtf8(), stored, entropy)){
             error = "The key could not be encrypted, so it was not saved. It is kept until the program closes.";
             return false;
         }

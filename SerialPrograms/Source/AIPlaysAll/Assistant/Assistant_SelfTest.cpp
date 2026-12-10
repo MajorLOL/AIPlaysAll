@@ -841,6 +841,63 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
         }
         QFile::remove(path);
 
+        //  The passphrase (Windows only): off by default; with one, a new
+        //  start has the keys locked until the passphrase is given.
+        {
+            SecretStore store(path);
+            check(!store.has_passphrase() && !store.locked(), "no passphrase unless one is set");
+            store.set(Secret::CLAUDE_API_KEY, key, error);
+            store.set(Secret::GITHUB_TOKEN, token, error);
+        }
+        if (SecretStore::passphrase_supported()){
+            {
+                SecretStore store(path);
+                check(!store.set_passphrase("short", error), "a passphrase of less than 8 characters is refused");
+                check(store.set_passphrase("correct horse battery", error) && store.has_passphrase(), "a passphrase is set");
+                check(store.get(Secret::CLAUDE_API_KEY) == key, "the key stays in use when it is locked");
+            }
+            {
+                SecretStore store(path);
+                check(!store.locked() && store.get(Secret::CLAUDE_API_KEY) == key, "in the same program the keys stay open");
+            }
+            SecretStore::lock_again();
+            {
+                SecretStore store(path);
+                check(store.locked() && !store.has(Secret::CLAUDE_API_KEY) && !store.unreadable(Secret::CLAUDE_API_KEY),
+                    "a new start has the keys locked, not unreadable");
+                check(!store.set(Secret::GITHUB_TOKEN, "other", error), "no key is changed while locked");
+                check(!store.unlock("wrong passphrase", error) && store.locked(), "a wrong passphrase does not open them");
+                check(store.unlock("correct horse battery", error) && !store.locked() &&
+                    store.get(Secret::CLAUDE_API_KEY) == key && store.get(Secret::GITHUB_TOKEN) == token,
+                    "the passphrase opens them");
+            }
+            {
+                SecretStore store(path);
+                check(!store.locked() && store.get(Secret::GITHUB_TOKEN) == token, "once opened, every store of the program can read them");
+                check(store.set_passphrase(QString(), error) && !store.has_passphrase(), "the passphrase is removed");
+            }
+            SecretStore::lock_again();
+            {
+                SecretStore store(path);
+                check(!store.locked() && store.get(Secret::CLAUDE_API_KEY) == key, "without a passphrase the keys open by themselves again");
+                store.set_passphrase("another passphrase", error);
+            }
+            SecretStore::lock_again();
+            {
+                SecretStore store(path);
+                check(store.locked() && store.forget_locked(error) && !store.locked() && !store.has_passphrase() &&
+                    !store.has(Secret::CLAUDE_API_KEY), "a forgotten passphrase: the keys are removed");
+            }
+            {
+                SecretStore store(path);
+                check(!store.locked() && !store.has(Secret::GITHUB_TOKEN) && !store.has_passphrase(), "and stay removed");
+            }
+        }else{
+            SecretStore store(path);
+            check(!store.set_passphrase("correct horse battery", error), "no passphrase on this system");
+        }
+        QFile::remove(path);
+
         //  Not remembered: the keys are in memory only. The file never has
         //  one, whatever is saved, and a new start has none.
         const auto file_text = [&]{
