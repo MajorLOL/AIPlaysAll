@@ -63,7 +63,9 @@ namespace{
 
 const char* const IMAGE_URL = "https://downloads.raspberrypi.com/raspios_lite_arm64_latest";
 const char* const IMAGER_PAGE = "https://www.raspberrypi.com/software/";
+#ifdef _WIN32
 const char* const IMAGER_INSTALLER = "https://downloads.raspberrypi.com/imager/imager_latest.exe";
+#endif
 const char* const MARK = "aiplaysall/firstboot.sh";
 const int CARD_WAIT_SECONDS = 180;      //  after the image is written: how long the boot partition is waited for
 
