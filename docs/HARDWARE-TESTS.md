@@ -10,6 +10,7 @@ Only test what you have. One item done well helps more than ten done in a hurry.
 
 - Use the newest build (the program updates itself, or see the Releases page). Write the build number (`0.3.0.N`, in the title bar) in your report.
 - **How to report:** in the program, the log's **Copy for Claude** button copies the log (a long one becomes a file). Open an issue on GitHub with the form **Bug report (testers)** ([new issue](https://github.com/MajorLOL/AIPlaysAll/issues/new?template=bug_report.yml)), with: the item's number below, what you saw, the build number, and the log or the self-test report. A short screen recording helps a lot when something moves wrong.
+- **It worked?** Tell us that too, with the form **Hardware report** ([new hardware report](https://github.com/MajorLOL/AIPlaysAll/issues/new?template=hardware_report.yml)): your run goes on the [hardware status board](HARDWARE-STATUS.md), and the next build's release notes thank you by name.
 - Nothing here changes your game's save, except where an item says so (marked **deletes the save**).
 
 ## 1. The computer, the capture card and the board

@@ -1,0 +1,37 @@
+# AIPlaysAll: hardware status board
+
+What has run on **real hardware**, by whom, and how far it got. GitHub Actions builds and tests every change, but on a machine without a console, a capture card or a board (see [HARDWARE-TESTS.md](HARDWARE-TESTS.md)). This board is the other half: what people saw working at home.
+
+A line here needs proof: a link to a video, a stream, a log or a debug report. "Works" means the item ran from start to end; "Partly" says where it stopped. A failed run is welcome too: it tells the next tester what to avoid.
+
+## The board
+
+| Console | Program | Board | Capture card | Result | Build | Who | Date | Proof |
+|---|---|---|---|---|---|---|---|---|
+| Nintendo Switch | FRLG AutoStory | *(to fill in)* | Elgato HD60 X, 1080p60 | Partly: from a new game to Route 13 (chapter 6), with stops on the way | 0.3.0.43 | MajorLOL | 7 Dec 2026 | *(debug report)* |
+| Android phone (Galaxy Z Fold3) + Raspberry Pi | Pokémon GO Auto play | Raspberry Pi (agent) | none (phone picture over the Pi) | Partly: runs of 6 to 7 hours, some screens not yet known | 0.3.0.62 | MajorLOL | 10 Dec 2026 | *(debug report)* |
+
+Not on the board yet (no run on real hardware known): PlayStation 3, Original Xbox, Xbox 360, retro consoles through BlueRetro, Remote Play, Steam Deck/PC, iPhone, PlayStation Classic, Wii U, PlayStation Vita, Nintendo 3DS, Switch 2 programs other than the ones of Pokémon Automation. The full list of what to try is [HARDWARE-TESTS.md](HARDWARE-TESTS.md).
+
+## Add your run
+
+1. Run something from [HARDWARE-TESTS.md](HARDWARE-TESTS.md) (or any program) on your own hardware.
+2. Open an issue with the form **Hardware report** ([new hardware report](https://github.com/MajorLOL/AIPlaysAll/issues/new?template=hardware_report.yml)). It asks for the same columns as the table, and for the proof. It went wrong? Use **Bug report (testers)** instead, and say so in the hardware report later when it works.
+3. A maintainer adds your line to the table, with the name you give (a GitHub or Discord name, or "anonymous").
+
+What goes in the columns:
+
+- **Console**: the model (Switch, Switch 2, Switch Lite; a phone's model).
+- **Board**: what presses the buttons: Pico W, Pico 2 W, ESP32, ESP32-S3 (and the USB chip if you know it: CH340, CP2102), Raspberry Pi, or a modded console without a board (sys-botbase, Luma3DS).
+- **Capture card**: name, and the resolution and frame rate the program used (in the log: `Capture card: ...`).
+- **Result**: Works, Partly (and where it stopped), or Fails (and the issue number).
+- **Build**: the build number in the title bar (`0.3.0.N`).
+- **Proof**: a video (YouTube, Twitch clip), a debug report (**Copy for Claude** under the log) or the self-test report. Look over a log before you share it: the program takes out names in paths, keys and passwords, but not everything you typed.
+
+## Thanks for testing
+
+- **In the release notes:** the build after your line is added names you in its "What's new" with a point `Thanks: <name> tested <what> on <console>`. The program shows that list when it updates, so every user sees it.
+- **On Discord:** testers with a line on this board get the role **Hardware tester** on the [AIPlaysAll Discord](https://discord.gg/Nph2NBR4cr) (say your Discord name in the report), with the channel #bug-reports as their place to talk with the maintainers.
+- **Here:** your name stays on this board with the console you were the first to try.
+
+For a maintainer: add the line to the table (newest at the bottom per console), and give the pull request a section `## For testers` with `- Thanks: <name> tested <what> on <console> (<board>, <card>)`; [release_notes.py](../.github/scripts/release_notes.py) puts it in the release notes.

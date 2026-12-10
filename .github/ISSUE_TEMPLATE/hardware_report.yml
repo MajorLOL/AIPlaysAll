@@ -1,0 +1,93 @@
+name: Hardware report (it ran on my hardware)
+description: Something ran on your own console, board and capture card. It goes on the hardware status board, with your name.
+title: "[Hardware] "
+labels: ["testing"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you! Nearly everything in AIPlaysAll was only tested on a build machine, so a run on real hardware is the most useful thing a tester can send. A maintainer puts your run on the [hardware status board](https://github.com/MajorLOL/AIPlaysAll/blob/main/docs/HARDWARE-STATUS.md) and names you in the release notes of the next build.
+
+        Something went wrong and you want it fixed? Use **Bug report (testers)** for that. A run that stopped half-way is welcome here too: say where it stopped.
+
+  - type: input
+    id: console
+    attributes:
+      label: Console
+      description: The model (Switch, Switch 2, Switch Lite, PlayStation 3, a phone's model, ...).
+      placeholder: "Nintendo Switch (OLED)"
+    validations:
+      required: true
+
+  - type: input
+    id: program
+    attributes:
+      label: Game and program
+      description: The game and the program, or the item of the hardware test list (for example 2.15).
+      placeholder: "FireRed, AutoStory, from a new game"
+    validations:
+      required: true
+
+  - type: input
+    id: board
+    attributes:
+      label: Board
+      description: What pressed the buttons, with its USB chip if you know it. Or "none" (sys-botbase, Luma3DS, phone over a Raspberry Pi).
+      placeholder: "ESP32-S3 (CH340)"
+    validations:
+      required: true
+
+  - type: input
+    id: card
+    attributes:
+      label: Capture card
+      description: Name, resolution and frame rate (the log says `Capture card: ...`).
+      placeholder: "Elgato HD60 X, 1080p60"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result
+      options:
+        - Works (ran from start to end)
+        - Partly (stopped somewhere; say where below)
+        - Fails (and here is the bug report number)
+    validations:
+      required: true
+
+  - type: textarea
+    id: how_far
+    attributes:
+      label: How far it got, and how long it ran
+      placeholder: "From a new game to Brock in 2 hours; stopped once in Viridian Forest and went on after the retry."
+    validations:
+      required: true
+
+  - type: input
+    id: build
+    attributes:
+      label: Build
+      description: The number in the title bar or in **About**.
+      placeholder: "0.3.0.62"
+    validations:
+      required: true
+
+  - type: textarea
+    id: proof
+    attributes:
+      label: Proof
+      description: |
+        A link to a video, a stream or a clip, or the debug report (**Copy for Claude** under the log; a long one becomes a file: drag it in). Look it over first: no key or password.
+    validations:
+      required: true
+
+  - type: input
+    id: name
+    attributes:
+      label: Name for the board and the release notes
+      description: A GitHub name, a Discord name (for the role "Hardware tester" on the AIPlaysAll Discord), or "anonymous".
+      placeholder: "@your-name, Discord: yourname"
+    validations:
+      required: true

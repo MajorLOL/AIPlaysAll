@@ -4,7 +4,8 @@ What this changes and why.
 
 <!-- One line each, in plain English, for the release notes of the build
      ("What's new", which the program also shows when it updates):
-     Fixed: ..., New: ... or Changed: ... Leave the section out for a change
+     Fixed: ..., New: ... or Changed: ... (Thanks: <name> tested <what>
+     on <console>, for a line of docs/HARDWARE-STATUS.md). Leave the section out for a change
      testers do not notice (CI, docs): the title is used then. -->
 - Fixed: 
 
