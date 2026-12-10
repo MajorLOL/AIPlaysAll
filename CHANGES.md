@@ -210,6 +210,7 @@ Besides the fixes (section 6), the changes in files that the original has are th
 | `SerialPrograms/CMakeLists.txt`, `ControllerSelectorWidget.cpp` | The program is `AIPlaysAll` on Linux too and the Mac app is named AIPlaysAll; a missing `#include <QGuiApplication>` | The Linux and macOS builds (section 3). |
 | `CommonFramework/Main.cpp` | On Linux, `QT_MEDIA_BACKEND=gstreamer` is set only when Qt has a GStreamer media plugin | Qt's own Linux builds (and so the AppImage) have only the FFmpeg plugin: forcing GStreamer left no media player (no films or sound in the CI build). |
 | `GlobalSettingsPanel.*`, `MainWindow.cpp` | The setting *Watch page, password*; the main window tells the watch page which programs there are and opens one when it asks (`AIPlaysAll::set_watch_opener()`) | Remote control in the browser (section 3). |
+| `PanelSession.h`, `ConsolePanelSession.h`, `ConsoleProgramSession.h`, `MultiConsolePanelSession.h`, `MultiConsoleProgramSession.h`, `MainWindow.cpp` | `console_overlay()` gives the overlay of a console; the main window passes the keys of the page with the programs to it (`AppActions::program_keyboard`, `program_key`), the same calls as `ConsoleSystemWidget::keyPressEvent()` | That page draws the picture itself and keeps the program's panel out of sight, so the keyboard never reached the controller: W, A, S and D did not walk in FireRed on the big picture (Dennis, 10 December 2026). "Play with the keyboard" on the picture gives it the keys. |
 
 ## 10. The build, and the workflow that makes it
 

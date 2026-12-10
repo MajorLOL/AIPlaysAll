@@ -482,6 +482,23 @@ public:
         (void)event;
         return false;
     }
+    //  A key was let go (the page with the programs passes it on to the
+    //  console whose keyboard it is). True when the page used it.
+    virtual bool key_release(Canvas& canvas, QKeyEvent& event){
+        (void)canvas;
+        (void)event;
+        return false;
+    }
+    //  The window (the canvas) lost the keyboard: what the page holds of it
+    //  is let go.
+    virtual void keyboard_lost(Canvas& canvas){
+        (void)canvas;
+    }
+    //  The keys play a console now (the page with the programs): they go to
+    //  the page, also when a widget of it had the keyboard.
+    virtual bool keyboard_plays() const{
+        return false;
+    }
     //  Enter, with nothing selected.
     virtual void enter_pressed(Canvas& canvas){
         (void)canvas;
@@ -882,8 +899,9 @@ public:
     }
     //  A program runs on the page with the programs (ProgramsPage): the main
     //  window opens it, its page is kept out of sight (see host()), and it is
-    //  started. False: it could not be opened.
-    bool run_here(int game, const QString& program);
+    //  started. False: it could not be opened. "start" false: it is only
+    //  opened (the keyboard plays its console, see ProgramsPage::keys_on()).
+    bool run_here(int game, const QString& program, bool start = true);
 
     //  AppView
     virtual QWidget* widget() override{
@@ -1382,6 +1400,8 @@ protected:
     virtual void mouseReleaseEvent(QMouseEvent* event) override;
     virtual void mouseDoubleClickEvent(QMouseEvent* event) override;
     virtual void keyPressEvent(QKeyEvent* event) override;
+    virtual void keyReleaseEvent(QKeyEvent* event) override;
+    virtual void focusOutEvent(QFocusEvent* event) override;
     virtual void wheelEvent(QWheelEvent* event) override;
     virtual void closeEvent(QCloseEvent* event) override;
     //  Tab moves between the places of the page, as long as the keyboard is
@@ -6595,6 +6615,18 @@ public:
     }
 
     virtual void activate(Canvas& canvas, const QString& id) override{
+        if (m_run == RunState::PLAYING && (id.startsWith("prog:") || id == "search-clear" || id == "all" || id == "later")){
+            //  Only opened for the keyboard: closed, and the choice goes on.
+            keys_off(canvas, true);
+        }
+        if (id == "play-keys"){
+            if (m_keys_on){
+                keys_off(canvas, true);
+            }else{
+                keys_on(canvas);
+            }
+            return;
+        }
         if (running_here() && (id.startsWith("prog:") || id == "search-clear" || id == "all")){
             //  Not while a program runs here: it is stopped first.
             return;
@@ -6654,6 +6686,8 @@ public:
         }else if (id == "start"){
             if (m_run == RunState::RUNNING){
                 stop_here(canvas);
+            }else if (m_run == RunState::PLAYING){
+                start_played(canvas);
             }else{
                 start(canvas);
             }
@@ -6687,6 +6721,20 @@ public:
         if (key == Qt::Key_F11){
             if (m_video_full || m_input.has_picture()){
                 toggle_video_full();
+            }
+            return true;
+        }
+        if (m_keys_on){
+            //  The keyboard plays the console: every key goes there (W, A, S
+            //  and D walk), except Escape, which gives the keyboard back.
+            if (key == Qt::Key_Escape){
+                keys_off(canvas, true);
+                return true;
+            }
+            if (!event.isAutoRepeat() && canvas.app().program_key){
+                give_keys(canvas);
+                canvas.app().program_key(event, true);
+                m_keys_sent++;
             }
             return true;
         }
@@ -6775,6 +6823,27 @@ public:
             canvas.set_focus_id("start");
         }
         return true;
+    }
+    virtual bool key_release(Canvas& canvas, QKeyEvent& event) override{
+        if (!m_keys_on){
+            return false;
+        }
+        if (!event.isAutoRepeat() && m_keys_given && canvas.app().program_key){
+            canvas.app().program_key(event, false);
+        }
+        return true;
+    }
+    //  The window lost the keyboard (another window, Claude's panel): the
+    //  console lets go of what was held, and gets the keyboard again with
+    //  the next key.
+    virtual void keyboard_lost(Canvas& canvas) override{
+        if (m_keys_given && canvas.app().program_keyboard){
+            canvas.app().program_keyboard(false);
+        }
+        m_keys_given = false;
+    }
+    virtual bool keyboard_plays() const override{
+        return m_keys_on;
     }
     virtual void enter_pressed(Canvas& canvas) override{
         if (m_video_full){
@@ -6886,6 +6955,7 @@ public:
             ";advice=" + (m_advice_open ? "open" : "closed") +
             ";source=" + (m_input.phone() ? "phone" : "card") + ";touches=" + QString::number(m_touches_sent) + ";badge=" + QString::number((int)std::lround(m_badge_right)) +
             ";run=" + run_state_name() + ";running=" + m_run_program +
+            ";keys=" + (m_keys_on ? "console" : "page") + ";keys_sent=" + QString::number(m_keys_sent) +
             ";saved=" + m_saved_path;   //  Last: the tests read everything after "saved=".
     }
 
@@ -7081,6 +7151,7 @@ private:
         STARTING,   //  opened, not running yet
         RUNNING,
         STOPPING,   //  Stop was pressed
+        PLAYING,    //  opened, not started: the keyboard plays its console (keys_on())
     };
     bool running_here() const{
         return m_run != RunState::NONE;
@@ -7093,6 +7164,8 @@ private:
             return "running";
         case RunState::STOPPING:
             return "stopping";
+        case RunState::PLAYING:
+            return "playing";
         default:
             return "none";
         }
@@ -7114,6 +7187,82 @@ private:
         m_run_started_msec = QDateTime::currentMSecsSinceEpoch();
         //  The run health warns again for this run (once for each kind).
         run_health_new_run(program->name.toStdString());
+        m_run_wait = 0;
+        m_run_spans.push_back({m_clock, -1.0});
+        canvas.set_focus_id("start");
+    }
+    //  ---- the keyboard plays the console (Dennis, 10 December 2026: in
+    //  FireRed on the big picture he could not walk with W, A, S and D)
+    //  The picture on this page is drawn by the page; the program's own panel,
+    //  whose picture passes the keys on in Pokemon Automation, is not shown.
+    //  "Play with the keyboard" on the picture gives the keys to the console:
+    //  of the program that runs here, or else the program that is chosen is
+    //  opened for it, without starting (its controller is connected then, as
+    //  in its panel). Escape gives the keyboard back (and closes what was only
+    //  opened for it); Start starts the program that is open.
+    bool keys_offered(Canvas& canvas) const{
+        if (!canvas.app_mode() || !canvas.app().program_key || m_input.phone() || !m_input.has_picture()){
+            return false;
+        }
+        if (m_run == RunState::NONE){
+            const HomeProgram* program = selected_program();
+            return program != nullptr && program->runs;
+        }
+        return m_run != RunState::STOPPING;
+    }
+    void keys_on(Canvas& canvas){
+        if (m_keys_on || !keys_offered(canvas)){
+            return;
+        }
+        if (m_run == RunState::NONE){
+            const HomeProgram* program = selected_program();
+            flush_options();
+            //  The program gets the capture card, as when it runs here.
+            m_input.borrow(canvas.app().program_picture);
+            if (!canvas.run_here(m_game, program->name, false)){
+                m_input.give_back();
+                toast(T("The program could not be opened."));
+                return;
+            }
+            m_run = RunState::PLAYING;
+            m_run_program = program->name;
+            m_run_wait = 0;
+        }
+        m_keys_on = true;
+        give_keys(canvas);
+        canvas.take_focus();
+        if (is_embedded() && !canvas.test_mode()){
+            take_keyboard(&canvas);
+        }
+        toast(T("The keyboard plays the console. Escape gives it back."));
+    }
+    void give_keys(Canvas& canvas){
+        if (!m_keys_given && canvas.app().program_keyboard){
+            canvas.app().program_keyboard(true);
+        }
+        m_keys_given = true;
+    }
+    //  "close": what was only opened for the keyboard is closed too.
+    void keys_off(Canvas& canvas, bool close){
+        if (m_keys_given && canvas.app().program_keyboard){
+            canvas.app().program_keyboard(false);
+        }
+        m_keys_given = false;
+        m_keys_on = false;
+        if (close && m_run == RunState::PLAYING){
+            end_run(canvas, true);
+        }
+    }
+    //  Start while the program is open for the keyboard: it is started as it
+    //  is (the keyboard still plays, for the programs that let it).
+    void start_played(Canvas& canvas){
+        if (m_run != RunState::PLAYING || !canvas.app().start_program){
+            return;
+        }
+        canvas.app().start_program();
+        m_run = RunState::STARTING;
+        m_run_started_msec = QDateTime::currentMSecsSinceEpoch();
+        run_health_new_run(m_run_program.toStdString());
         m_run_wait = 0;
         m_run_spans.push_back({m_clock, -1.0});
         canvas.set_focus_id("start");
@@ -7167,6 +7316,13 @@ private:
                 end_run(canvas, true);
             }
             break;
+        case RunState::PLAYING:
+            //  Open as long as the keyboard plays it (no time limit); started
+            //  some other way, it runs.
+            if (busy){
+                m_run = RunState::RUNNING;
+            }
+            break;
         default:
             break;
         }
@@ -7174,6 +7330,13 @@ private:
     void end_run(Canvas& canvas, bool close_it){
         //  Why it stopped, before the program and its error are gone.
         const QString error = canvas.app_error();
+        //  The keyboard is the page's again, and the console lets go of
+        //  what it held (before it is closed).
+        if (m_keys_given && canvas.hosting_run_here() && canvas.app().program_keyboard){
+            canvas.app().program_keyboard(false);
+        }
+        m_keys_given = false;
+        m_keys_on = false;
         //  Only the program that ran here: when the settings were opened in
         //  the meantime (just as it stopped), they are what is hosted now and
         //  closing them would leave an empty page.
@@ -8639,6 +8802,14 @@ private:
                 panel(painter, button.adjusted(-3, -3, 3, 3), 22, QColor(), with_alpha(YELLOW, 0.9 * a), 2.2);
             }
         }
+        //  The keyboard plays the console (keys_on()): under the size, at the right.
+        if (m_keys_on || keys_offered(canvas)){
+            const QFont font = ui_font(21, 600);
+            const QRectF button = keys_button(font, box.right() - 16, box.top() + 62, 38, true);
+            if (button.left() >= box.left() + 16 && button.bottom() + 70 <= box.bottom()){
+                paint_keys_button(canvas, painter, font, button, a, 19, !m_video_full);
+            }
+        }
 
         //  The name of the card (a list when there are more), and the sound.
         const QString source = m_input.video_index() >= 0 ? m_input.video_names()[m_input.video_index()] : T("No capture card");
@@ -8776,6 +8947,34 @@ private:
             }
         }
     }
+    //  The button "Play with the keyboard" (or, while it plays, what gives the
+    //  keyboard back): its place from "x" (its right end when "from_right").
+    QRectF keys_button(const QFont& font, double x, double top, double height, bool from_right) const{
+        const QString text = m_keys_on ? T("Keyboard plays the console") : T("Play with the keyboard");
+        const double w = text_width(font, text) + 32 + (m_keys_on ? text_width(ui_font(17, 600), "Esc") + 30 : 0);
+        return QRectF(from_right ? x - w : x, top, w, height);
+    }
+    void paint_keys_button(Canvas& canvas, QPainter& painter, const QFont& font, const QRectF& button, double a, double radius, bool hit = true){
+        const QString text = m_keys_on ? T("Keyboard plays the console") : T("Play with the keyboard");
+        const bool over = canvas.hovered("play-keys");
+        panel(painter, button, radius, with_alpha(QColor(20, 20, 22), (over ? 0.95 : 0.85) * a),
+            m_keys_on ? with_alpha(ORANGE, 0.95 * a) : white((over ? 0.7 : 0.3) * a), m_keys_on ? 2.0 : 1.4);
+        draw_text_cy(painter, text, button.left() + 16, button.center().y() + 1, font, white(a));
+        if (m_keys_on){
+            const QFont key_font = ui_font(17, 600);
+            const double key_w = text_width(key_font, "Esc") + 18;
+            const QRectF key_rect(button.right() - 12 - key_w, button.center().y() - 13, key_w, 26);
+            panel(painter, key_rect, 7, QColor(), white(0.4 * a), 1.3);
+            draw_text_cy(painter, "Esc", key_rect.center().x(), key_rect.center().y() + 1, key_font, white(0.8 * a), Qt::AlignHCenter);
+        }
+        if (!hit){
+            return;
+        }
+        canvas.add_hit("play-keys", button, true, true);
+        if (canvas.focused("play-keys")){
+            panel(painter, button.adjusted(-3, -3, 3, 3), radius + 3, QColor(), with_alpha(YELLOW, 0.9 * a), 2.2);
+        }
+    }
     void toggle_video_full(){
         m_video_full = !m_video_full;
         m_source_open = false;
@@ -8886,7 +9085,14 @@ private:
                 const QRectF pill(x, top, sw, 42);
                 panel(painter, pill, 21, ground);
                 draw_text_cy(painter, size, pill.center().x(), pill.center().y() + 1, font, white(a), Qt::AlignHCenter);
+                x += sw + 12;
             }
+        }
+        //  The keyboard plays the console, here too (the big picture is where
+        //  one plays); a button only while it can be seen, as the way out.
+        if (m_keys_on || keys_offered(canvas)){
+            const QRectF button = keys_button(font, x, top, 42, false);
+            paint_keys_button(canvas, painter, font, button, a, 21, m_video_full && m_chrome.value > 0.2);
         }
         //  The way out: a button, with the key on it.
         {
@@ -9519,7 +9725,8 @@ private:
             return;
         }
         double x = 136;
-        const bool idle = !running_here();
+        //  (Opened only for the keyboard: All games closes it, see activate().)
+        const bool idle = !running_here() || m_run == RunState::PLAYING;
         {
             const QString text = T("All games");
             const double w = draw_button(canvas, painter, "all", text, x + 26, 960, ButtonKind::LINK, std::min(1.0, a * 1.35), idle);
@@ -9533,23 +9740,27 @@ private:
         //  (No "Open its page": a program runs on this page, with its options,
         //  its picture and its log.)
         //  Start, or Stop while the program runs here.
-        const QString start_text = m_run == RunState::NONE ? T("Start") : T("Stop");
+        const bool idle_run = m_run == RunState::NONE || m_run == RunState::PLAYING;
+        const QString start_text = idle_run ? T("Start") : T("Stop");
         const double start_w = button_width(start_text, ButtonKind::PRIMARY);
         const HomeProgram* chosen = selected_program();
         const bool settings_only = chosen != nullptr && !chosen->runs && m_canvas->app_mode();
-        const bool can_press = m_run == RunState::NONE ? m_selected >= 0 && !settings_only : m_run == RunState::RUNNING;
+        const bool can_press = m_run == RunState::PLAYING ? true
+            : m_run == RunState::NONE ? m_selected >= 0 && !settings_only : m_run == RunState::RUNNING;
         const QFont hint = ui_font(21, 500);
         const double room = 1780 - start_w - 40 - x;
         QString line = T("Type to search · Up/Down to choose · Enter to start");
         if (settings_only && m_run == RunState::NONE){
             line = T("Nothing to start here: these options are kept as you change them.");
         }
-        if (m_run != RunState::NONE){
+        if (m_run == RunState::PLAYING){
+            line = T("The keyboard plays the console · Escape gives it back · Start starts the program");
+        }else if (m_run != RunState::NONE){
             //  What the main window says of it ("Running Spin PokeStops 2:18").
             line = m_canvas->app_state_text().isEmpty() ? T("Running") : m_canvas->app_state_text();
         }
         draw_text_cy(painter, QFontMetricsF(hint).elidedText(line, Qt::ElideRight, room), x, 982, hint,
-            m_run == RunState::NONE ? white(0.42 * a) : with_alpha(ORANGE, 0.95 * a));
+            idle_run ? white(0.42 * a) : with_alpha(ORANGE, 0.95 * a));
         draw_button(canvas, painter, "start", start_text, 1780 - start_w, 950, ButtonKind::PRIMARY, a, can_press);
     }
     static void draw_chevron_left(QPainter& painter, const QPointF& c, const QColor& color){
@@ -9591,6 +9802,11 @@ private:
 
     //  The program that runs on this page (see run_here()).
     RunState m_run = RunState::NONE;
+    //  The keyboard plays its console (keys_on()); the console was told
+    //  (it has the keyboard, until the window loses it); keys passed on.
+    bool m_keys_on = false;
+    bool m_keys_given = false;
+    int m_keys_sent = 0;
     QString m_run_program;
     //  When the last run here started (ms since the epoch): the test log
     //  takes the pictures from then on. 0: none yet.
@@ -15173,7 +15389,7 @@ void Canvas::keyPressEvent(QKeyEvent* event){
         update();
         return;
     }
-    if (m_page->full_screen() && child_has_focus()){
+    if ((m_page->full_screen() || m_page->keyboard_plays()) && child_has_focus()){
         //  The picture fills the window: nothing behind it is typed into, so
         //  the keyboard is the page's (Escape leaves the picture at once, not
         //  after a first one that only gives the keyboard back).
@@ -15227,6 +15443,19 @@ void Canvas::keyPressEvent(QKeyEvent* event){
         return;
     }
     update();
+}
+
+void Canvas::keyReleaseEvent(QKeyEvent* event){
+    if (m_page != nullptr && !m_pending && m_page->key_release(*this, *event)){
+        return;
+    }
+    QWidget::keyReleaseEvent(event);
+}
+void Canvas::focusOutEvent(QFocusEvent* event){
+    QWidget::focusOutEvent(event);
+    if (m_page != nullptr){
+        m_page->keyboard_lost(*this);
+    }
 }
 
 bool Canvas::focusNextPrevChild(bool next){
@@ -16076,7 +16305,7 @@ void Canvas::leave_host(int game){
     }
 }
 
-bool Canvas::run_here(int game, const QString& program){
+bool Canvas::run_here(int game, const QString& program, bool start){
     if (!m_app.open_program){
         return false;
     }
@@ -16091,7 +16320,7 @@ bool Canvas::run_here(int game, const QString& program){
     if (!opened || !m_hosting){
         return false;
     }
-    if (m_app.start_program){
+    if (start && m_app.start_program){
         m_app.start_program();
     }
     return true;
@@ -19918,6 +20147,9 @@ int run_setup_test(QApplication& application, const QString& folder){
             QString console;
             int keep_on = 0;
             int keep_off = 0;
+            int keyboard_on = 0;
+            int keyboard_off = 0;
+            QString keys;       //  "+W" pressed, "-W" let go
             bool fail_next = false;
         } record;
         Canvas* screen = nullptr;
@@ -19957,6 +20189,16 @@ int run_setup_test(QApplication& application, const QString& folder){
         actions.claude_width_changed = [&](int width){ record.claude_width = width; };
         actions.start_program = [&]{ record.started++; };
         actions.stop_program = [&]{ record.stopped++; };
+        actions.program_keyboard = [&](bool on){
+            if (on){
+                record.keyboard_on++;
+            }else{
+                record.keyboard_off++;
+            }
+        };
+        actions.program_key = [&](QKeyEvent& event, bool press){
+            record.keys += (press ? "+" : "-") + event.text().toUpper();
+        };
         actions.console_chosen = [&](const QString& code){ record.console = code; };
         actions.keep_screen_on = [&](bool on){
             if (on){
@@ -20100,6 +20342,85 @@ int run_setup_test(QApplication& application, const QString& folder){
         window_screen.wait(0.6);
         checker.check(record.opened == 1 && record.started == 1 && !window_screen.hosting() && window_screen.page_state().contains(";run=none;"),
             "and nothing opens them out of sight (the page keeps the card)");
+
+        //  The keyboard plays the console (Dennis, 10 December 2026: on the
+        //  big picture of FireRed W, A, S and D did not walk: the page took
+        //  the keys for its search, or for nothing while a program ran).
+        {
+            const int opened = record.opened;
+            const int started = record.started;
+            const int closed = record.closed;
+            const auto send = [&](QEvent::Type type, int key, const QString& text){
+                QKeyEvent event(type, key, Qt::NoModifier, text);
+                QCoreApplication::sendEvent(&window_screen, &event);
+            };
+            checker.check(!window_screen.has_hit("play-keys"), "settings have no console to play");
+            window_screen.click("prog:3");
+            window_screen.wait(0.3);
+            checker.check(window_screen.has_hit("play-keys"), "a program has 'Play with the keyboard' on its picture");
+            window_screen.click("play-keys");
+            window_screen.wait(0.3);
+            checker.check(record.opened == opened + 1 && record.started == started && window_screen.hosting()
+                && window_screen.page_state().contains(";run=playing;running=Push Joy Sticks;keys=console;"),
+                "it opens the program out of sight, without starting it");
+            checker.check(record.keyboard_on == 1, "and gives its console the keyboard");
+            send(QEvent::KeyPress, Qt::Key_W, "w");
+            send(QEvent::KeyPress, Qt::Key_D, "d");
+            send(QEvent::KeyPress, Qt::Key_W, "w");     //  (held: repeated by Windows)
+            send(QEvent::KeyRelease, Qt::Key_W, "w");
+            send(QEvent::KeyRelease, Qt::Key_D, "d");
+            window_screen.wait(0.2);
+            checker.check(record.keys == "+W+D+W-W-D", "W and D go to the console, pressed and let go");
+            checker.check(window_screen.page_state().startsWith("selected=Push Joy Sticks;query=;"), "and not into the search");
+            save(window_screen, folder, "setup-61f-keyboard-plays");
+            window_screen.click("video-full");
+            window_screen.wait(0.8);
+            send(QEvent::KeyPress, Qt::Key_A, "a");
+            send(QEvent::KeyRelease, Qt::Key_A, "a");
+            checker.check(record.keys.endsWith("+A-A") && window_screen.page_state().contains(";full=yes;"),
+                "on the picture over the whole screen too (it stays)");
+            window_screen.press_key(Qt::Key_Escape);
+            window_screen.wait(0.3);
+            checker.check(window_screen.page_state().contains(";full=yes;") && window_screen.page_state().contains(";run=none;")
+                && window_screen.page_state().contains(";keys=page;"),
+                "Escape gives the keyboard back first, and closes what was only opened for it");
+            checker.check(record.keyboard_off >= 1 && record.closed == closed + 1 && !window_screen.hosting(), "the console lets go of its keys");
+            window_screen.press_key(Qt::Key_Escape);
+            window_screen.wait(0.8);
+            checker.check(window_screen.page_state().contains(";full=no;"), "a second Escape leaves the big picture");
+            window_screen.press_key(Qt::Key_W, Qt::NoModifier, "w");
+            checker.check(record.keys.endsWith("+A-A") && window_screen.page_state().contains(";query=w;"),
+                "the keys are the page's again (the search)");
+            window_screen.press_key(Qt::Key_Delete);
+            window_screen.click("prog:3");
+            window_screen.wait(0.3);
+            //  Start while it plays: the program that is open starts.
+            window_screen.click("play-keys");
+            window_screen.wait(0.3);
+            window_screen.click("start");
+            window_screen.wait(0.3);
+            checker.check(record.opened == opened + 2 && record.started == started + 1 && window_screen.page_state().contains(";run=starting;running=Push Joy Sticks;keys=console;"),
+                "Start starts the program that is open, and the keyboard still plays");
+            window_screen.set_state(true, "Running Push Joy Sticks 0:01");
+            window_screen.wait(0.6);
+            send(QEvent::KeyPress, Qt::Key_S, "s");
+            send(QEvent::KeyRelease, Qt::Key_S, "s");
+            checker.check(record.keys.endsWith("+S-S"), "while it runs, the keys go to its console (taking over in AI Plays)");
+            window_screen.press_key(Qt::Key_Escape);
+            window_screen.wait(0.3);
+            checker.check(window_screen.page_state().contains(";run=running;") && window_screen.page_state().contains(";keys=page;"),
+                "Escape gives the keyboard back and the program runs on");
+            window_screen.click("start");
+            window_screen.set_state(false, "Ready");
+            window_screen.wait(0.6);
+            checker.check(record.closed == closed + 2 && !window_screen.hosting() && window_screen.page_state().contains(";run=none;"),
+                "stopped, it is closed as before");
+            //  (The counts of the checks below.)
+            record.opened = opened;
+            record.started = started;
+            record.closed = closed;
+            record.stopped--;
+        }
 
         //  No "Open its page" on the programs (removed: the program runs there).
         checker.check(!window_screen.has_hit("program-page"), "no 'Open its page' on the programs");

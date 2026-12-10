@@ -34,6 +34,7 @@
 #include "CommonFramework/VideoPipeline/VideoSession.h"
 #include "CommonFramework/VideoPipeline/VideoSourceDescriptor.h"
 #include "PanelLists.h"
+#include "CommonFramework/VideoPipeline/VideoOverlaySession.h"
 #include "CommonFramework/Globals.h"
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/GlobalSettingsPanel.h"
@@ -1492,6 +1493,35 @@ void MainWindow::make_app_view(bool test){
             return AIPlaysAll::shrink_to_width(view, wide);
         };
     }
+    //  AIPlaysAll: the keys typed on that page play the console (walking in
+    //  FireRed with W, A, S and D, Dennis 10 December 2026). The program's
+    //  own panel is held out of sight there, so its picture never has the
+    //  keyboard; the page passes the keys on to the console's overlay, the
+    //  same calls as ConsoleSystemWidget::keyPressEvent().
+    actions.program_keyboard = [this](bool on){
+        if (m_current_panel == nullptr){
+            return;
+        }
+        if (VideoOverlaySession* overlay = m_current_panel->console_overlay(0)){
+            if (on){
+                overlay->report_focus_in();
+            }else{
+                overlay->report_focus_out();
+            }
+        }
+    };
+    actions.program_key = [this](QKeyEvent& event, bool press){
+        if (m_current_panel == nullptr){
+            return;
+        }
+        if (VideoOverlaySession* overlay = m_current_panel->console_overlay(0)){
+            if (press){
+                overlay->report_key_press(&event);
+            }else{
+                overlay->report_key_release(&event);
+            }
+        }
+    };
     //  The overview of the installations (the screen puts this window away).
     actions.installations = []{
         AIPlaysAll::show_instances_overview();

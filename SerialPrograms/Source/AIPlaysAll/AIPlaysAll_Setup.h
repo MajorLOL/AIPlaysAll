@@ -91,6 +91,7 @@
 #include "AIPlaysAll_Instances.h"
 
 class QApplication;
+class QKeyEvent;
 class QWidget;
 
 namespace PokemonAutomation{
@@ -436,6 +437,13 @@ struct AppActions{
     //  step, without a copy of the whole frame first); "full": the size of
     //  the frame itself. Empty: the page keeps its own picture.
     std::function<QImage(double& fps, int width, QSize& full)> program_picture;
+    //  The keyboard of that page plays the console of the program that is open
+    //  there (its first console), as the console's own picture does in a panel:
+    //  "on" true gives it the keyboard, false takes it back and lets go of
+    //  every key. Then each key that is pressed ("press") or let go. Empty:
+    //  the keys stay the page's.
+    std::function<void(bool on)> program_keyboard;
+    std::function<void(QKeyEvent& event, bool press)> program_key;
 
     //  The buttons along the top.
     std::function<void()> settings;
