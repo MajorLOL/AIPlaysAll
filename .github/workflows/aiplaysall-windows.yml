@@ -1515,6 +1515,11 @@ jobs:
     permissions:
       contents: write
       actions: read
+      #  For the attestation of the zip (actions/attest): a token of this
+      #  run that Sigstore signs it with, and the right to store it.
+      id-token: write
+      attestations: write
+      artifact-metadata: write
     steps:
       #  Only the script that writes "What's new" (.github/scripts/release_notes.py).
       - name: Check out the release-notes script
@@ -1550,6 +1555,16 @@ jobs:
             echo "::error::The zip is not the one the build made. It is not published."
             exit 1
           fi
+
+      #  Where the zip comes from, signed: this repository, this workflow,
+      #  this commit (SLSA build provenance, stored by GitHub and in
+      #  Sigstore's public log). Anyone can check a download with
+      #  "gh attestation verify AIPlaysAll-Windows.zip --repo MajorLOL/AIPlaysAll"
+      #  (SECURITY.md). Free for a public repository.
+      - name: Attest where the zip comes from
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6  # v4.2.2
+        with:
+          subject-path: AIPlaysAll-Windows.zip
 
       #  A software bill of materials (CycloneDX 1.6 JSON): what the zip is
       #  made of, with versions, licenses and hashes, read from the files that
@@ -1616,7 +1631,7 @@ jobs:
             fi
             echo "## About this build"
             echo
-            echo "AIPlaysAll, a personal fork of Pokemon Automation's SerialPrograms. Unzip, then run AIPlaysAll.exe; a later build can be installed from the program itself (About, or the question at its start). Pokemon Automation's files (the pictures and OCR models its programs read the games with, and the firmware of the boards) are not in the zip: the program downloads them from Pokemon Automation's GitHub at its first start (about 120 MB, once, while the intro and the setup run), and the model for Japanese and Chinese the first time a program needs it. This build passed its interface test: it started on the build machine, without settings, and took pictures of its own interface. Every change on main becomes such a build (a dev build); one that was tried by hand on a console is then marked as a release, a beta, and the program offers only the betas unless About is set to every build. For non-commercial use. Built from ${{ github.sha }}. The program is not signed with a certificate, so Windows may warn when you start it: compare the SHA-256 of the zip you downloaded with this one before you do. In a Command Prompt in your Downloads folder: certutil -hashfile AIPlaysAll-Windows.zip SHA256 (PowerShell: Get-FileHash AIPlaysAll-Windows.zip). SHA-256 of AIPlaysAll-Windows.zip: $SHA256"
+            echo "AIPlaysAll, a personal fork of Pokemon Automation's SerialPrograms. Unzip, then run AIPlaysAll.exe; a later build can be installed from the program itself (About, or the question at its start). Pokemon Automation's files (the pictures and OCR models its programs read the games with, and the firmware of the boards) are not in the zip: the program downloads them from Pokemon Automation's GitHub at its first start (about 120 MB, once, while the intro and the setup run), and the model for Japanese and Chinese the first time a program needs it. This build passed its interface test: it started on the build machine, without settings, and took pictures of its own interface. Every change on main becomes such a build (a dev build); one that was tried by hand on a console is then marked as a release, a beta, and the program offers only the betas unless About is set to every build. For non-commercial use. Built from ${{ github.sha }}. The program is not signed with a certificate, so Windows may warn when you start it: compare the SHA-256 of the zip you downloaded with this one before you do. In a Command Prompt in your Downloads folder: certutil -hashfile AIPlaysAll-Windows.zip SHA256 (PowerShell: Get-FileHash AIPlaysAll-Windows.zip). SHA-256 of AIPlaysAll-Windows.zip: $SHA256. Where it was built is signed too (a GitHub attestation): with the GitHub CLI, gh attestation verify AIPlaysAll-Windows.zip --repo $REPO"
           } > release-notes.md
           cat release-notes.md
           # Only the program itself and its SBOM go on the release. The pictures

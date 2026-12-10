@@ -742,13 +742,14 @@ def stories():
         enc("the_ball_%s" % (ball or "of_nobody"), [cs, cs], init={"enc": {"start": 5.0, "berry": True}}, ball=ball, wanted=stop, shots=[1], advance=1.0)
     enc("the_ball_is_set_already", [cs, cs], init=prepared(), ball="great", wanted=stop, shots=[1])
     enc("the_ball_and_the_berry_are_new", [cs, pl, cs], init={"enc": {"start": 5.0}}, wanted=stop, shots=[1, 2],
-        tables=[tsv(label("PINAP BERRY", 1, 0))])
+        tables=[tsv(label("PINAP BERRY", 1, 0)), tsv()])
 
     # the berry: the tray is read and the berry is fed, or the tray is closed
     def berry(name, table, frames_after=(), **spec):
         spec.setdefault("wanted", stop)
         spec.setdefault("shots", [1, 2])
-        enc("berry_%s" % name, [cs, pl, cs] + list(frames_after), init={"enc": {"start": 5.0, "ball_set": True}}, tables=[table], **spec)
+        enc("berry_%s" % name, [cs, pl, cs] + list(frames_after), init={"enc": {"start": 5.0, "ball_set": True}},
+            tables=spec.pop("tables", [table, tsv()]), **spec)
 
     berry("pinap", tsv(label("PINAP BERRY", 1, 0), label("RAZZ BERRY", 0, 0)))
     berry("razz", tsv(label("RAZZ BERRY", 2, 1)))
@@ -761,6 +762,9 @@ def stories():
     berry("no_berries_wanted", tsv(label("PINAP BERRY", 1, 0)), berries=[])
     berry("the_tray_cannot_be_photographed", tsv(label("PINAP BERRY", 1, 0)), shots=["error: no screen"])
     berry("the_tray_took_time", tsv(label("PINAP BERRY", 1, 0)), shot_seconds=1.5)
+    # 10 Dec 2026: the tray was still open after the berry - BACK closes it before the throw
+    berry("the_tray_stays_open", None, shots=[1, 1, 2], tables=[tsv(label("RAZZ BERRY", 0, 0)), tsv(label("RAZZ BERRY", 0, 0))])
+    berry("the_tray_stays_open_with_other_words", None, shots=[1, 1, 2], tables=[tsv(label("RAZZ BERRY", 0, 0)), tsv(label("BERRIES", 1, 0))])
     enc("berry_fed_already", [cs, cs], init=prepared(), wanted=stop, shots=[1])
     enc("berry_is_tried_once", [cs, pl, cs, pl, cs], init={"enc": {"start": 5.0, "ball_set": True}}, wanted=stop, shots=[1, 2],
         calls=[call("do_encounter", img=0), call("do_encounter", img=0)], tables=[tsv()])

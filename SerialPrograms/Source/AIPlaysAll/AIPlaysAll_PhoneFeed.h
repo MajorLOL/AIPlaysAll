@@ -88,9 +88,23 @@ Route route_of(const QByteArray& head, bool local, const QString& key);
 //  One picture as a part of the stream.
 QByteArray stream_part(const QByteArray& jpeg);
 
-//  The key for the home network, made from the token of the agent (the same
-//  token gives the same key, so the address in OBS keeps working).
+//  The key for the home network that builds before the key of its own made
+//  from the token of the agent. Used once, as the first key of its own, so
+//  that the address in OBS keeps working after an update.
 QString key_of(const QString& token);
+//  A new key: 24 hex digits (96 random bits of the system).
+QString random_key();
+
+//  The key that OBS on another computer gives ("?key=" in its address). Its
+//  own, saved like the other keys (Assistant::Secret::PHONE_FEED_KEY): made
+//  once (from the token of an older build, else at random) and kept until
+//  new_feed_key(). Not the token of the agent, and nothing to get it from.
+QString feed_key();
+//  Makes a new key and saves it: an address with the old one (an OBS
+//  source, a link that leaked) stops working at once, and who looks with it
+//  now is dropped. False: it could not be saved ("error" says why); the new
+//  key holds until the program closes.
+bool new_feed_key(QString& error);
 
 //  An address of this computer that "other" (OBS on another computer) can
 //  reach: one in the same network when there is one. Empty: none.
@@ -136,6 +150,10 @@ public:
     //  The address of the page for OBS on "obs_host" (127.0.0.1: this
     //  computer). Empty: OBS on another computer cannot reach this one.
     QString page_url(const QString& obs_host) const;
+
+    //  The key changed (new_feed_key()): who looks now is dropped, and only
+    //  the new key lets another computer in.
+    void key_changed();
 
     //  How many look at the stream now, and listen to the sound.
     int viewers() const;

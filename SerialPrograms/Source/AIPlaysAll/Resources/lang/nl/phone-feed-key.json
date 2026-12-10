@@ -1,0 +1,9 @@
+{
+ "New key": "Nieuwe sleutel",
+ "For OBS on another computer: its address has a key of its own (key=). A new key makes an address that leaked stop working at once; AIPlaysAll gives OBS the new address itself.": "Voor OBS op een andere computer: het adres heeft een eigen sleutel (key=). Een nieuwe sleutel laat een uitgelekt adres meteen ophouden met werken; AIPlaysAll geeft OBS zelf het nieuwe adres.",
+ "A new key is made. OBS on this computer needs none; it counts once OBS is on another computer.": "Er is een nieuwe sleutel gemaakt. OBS op deze computer heeft er geen nodig; hij telt zodra OBS op een andere computer staat.",
+ "A new key is made: the old address no longer works.": "Er is een nieuwe sleutel gemaakt: het oude adres werkt niet meer.",
+ "AIPlaysAll gave OBS the new address.": "AIPlaysAll heeft OBS het nieuwe adres gegeven.",
+ "Copy the address again and paste it in the Browser source of OBS.": "Kopieer het adres opnieuw en plak het in de Browser-bron van OBS.",
+ "It could not be saved (%1): it holds until AIPlaysAll closes.": "Hij kon niet worden opgeslagen (%1): hij geldt tot AIPlaysAll sluit."
+}

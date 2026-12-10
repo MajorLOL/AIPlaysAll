@@ -17,11 +17,14 @@
 #include <QJsonObject>
 #include <QNetworkInterface>
 #include <QPointer>
+#include <QRandomGenerator>
 #include <QTcpSocket>
 #include <QUrlQuery>
 #include "Common/Cpp/Color.h"
+#include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/GlobalSettingsPanel.h"
 #include "CommonFramework/Logging/Logger.h"
+#include "AIPlaysAll/Assistant/Assistant_Settings.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_Mobile.h"
 #include "AIPlaysAll_PhoneFeed.h"
@@ -218,6 +221,64 @@ QString key_of(const QString& token){
     return QString::fromLatin1(hash.toHex().left(24));
 }
 
+QString random_key(){
+    quint32 words[3];
+    QRandomGenerator::system()->fillRange(words, 3);
+    return QString::fromLatin1(QByteArray((const char*)words, sizeof(words)).toHex());
+}
+
+namespace{
+
+const char* const KEY_FILE = "AIPlaysAll-PhoneFeed-Key.json";
+
+Assistant::SecretStore make_key_store(){
+    return Assistant::SecretStore(QString::fromStdString(SETTINGS_PATH()) + KEY_FILE);
+}
+
+//  The key as it is now (read once; empty: not read yet).
+QString& current_key(){
+    static QString key;
+    return key;
+}
+
+}
+
+QString feed_key(){
+    QString& key = current_key();
+    if (!key.isEmpty()){
+        return key;
+    }
+    Assistant::SecretStore store = make_key_store();
+    key = store.get(Assistant::Secret::PHONE_FEED_KEY);
+    if (!key.isEmpty()){
+        return key;
+    }
+    //  The first time: the key of the older builds when there is a token, so
+    //  that an OBS on another computer keeps its address; else a new one.
+    key = key_of(mobile_token());
+    if (key.isEmpty()){
+        key = random_key();
+    }
+    QString error;
+    if (!store.set(Assistant::Secret::PHONE_FEED_KEY, key, error)){
+        global_logger_tagged().log("Phone for OBS: the key could not be saved: " + error.toStdString(), COLOR_RED);
+    }
+    return key;
+}
+
+bool new_feed_key(QString& error){
+    QString& key = current_key();
+    key = random_key();
+    Assistant::SecretStore store = make_key_store();
+    const bool saved = store.set(Assistant::Secret::PHONE_FEED_KEY, key, error);
+    global_logger_tagged().log(
+        std::string("Phone for OBS: a new key for the home network") + (saved ? "." : " (not saved: " + error.toStdString() + ")."),
+        saved ? COLOR_BLUE : COLOR_RED
+    );
+    server().key_changed();
+    return saved;
+}
+
 QString address_for(const QString& other){
     QHostAddress target;
     const bool known = target.setAddress(other.trimmed()) && target.protocol() == QAbstractSocket::IPv4Protocol;
@@ -354,7 +415,7 @@ bool Server::ensure(uint16_t port, bool home_network, QString& error){
     if (port == 0){
         port = PHONE_PORT_DEFAULT;
     }
-    m_key = home_network ? key_of(mobile_token()) : QString();
+    m_key = home_network ? feed_key() : QString();
     if (m_server.isListening() && m_port == port && m_home_network == home_network){
         return true;
     }
@@ -448,11 +509,20 @@ QString Server::page_url(const QString& obs_host) const{
         return QString("http://127.0.0.1:%1/phone").arg(m_port == 0 ? PHONE_PORT_DEFAULT : m_port);
     }
     const QString mine = address_for(host);
-    const QString key = key_of(mobile_token());
+    const QString key = feed_key();
     if (mine.isEmpty() || key.isEmpty()){
         return QString();
     }
     return QString("http://%1:%2/phone?key=%3").arg(mine).arg(m_port == 0 ? PHONE_PORT_DEFAULT : m_port).arg(key);
+}
+
+void Server::key_changed(){
+    if (!m_home_network){
+        return;
+    }
+    m_key = feed_key();
+    //  (Who looks with the old key goes; OBS on this computer comes back by itself.)
+    drop_all();
 }
 
 int Server::viewers() const{
@@ -847,6 +917,17 @@ int run_phone_feed_self_check(QString& log){
     check(key_of("token-one").size() == 24 && key_of("token-one") == key_of(" token-one ") && key_of("token-one") != key_of("token-two"),
         "the key of the home network follows the token");
     check(key_of("").isEmpty(), "no token, no key");
+    {
+        const QString one = random_key();
+        const QString two = random_key();
+        bool hex = one.size() == 24;
+        for (QChar ch : one){
+            hex = hex && ((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f'));
+        }
+        check(hex && one != two, "a new key: 24 hex digits, another each time");
+        check(route_of(("GET /phone.mjpg?key=" + one + " HTTP/1.1\r\n\r\n").toLatin1(), false, two) == Route::FORBIDDEN,
+            "the old key is refused after a new one");
+    }
     //  A picture in the stream, as the agent sends it.
     const QByteArray part = stream_part("JPEG");
     check(part == "--frame\r\nContent-Type: image/jpeg\r\nContent-Length: 4\r\n\r\nJPEG\r\n", "a picture of the stream");
