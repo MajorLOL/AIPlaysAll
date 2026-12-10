@@ -1,0 +1,9 @@
+{
+ "New key": "Neuer Schlüssel",
+ "For OBS on another computer: its address has a key of its own (key=). A new key makes an address that leaked stop working at once; AIPlaysAll gives OBS the new address itself.": "Für OBS auf einem anderen Computer: Die Adresse hat einen eigenen Schlüssel (key=). Ein neuer Schlüssel lässt eine durchgesickerte Adresse sofort nicht mehr funktionieren; AIPlaysAll gibt OBS die neue Adresse selbst.",
+ "A new key is made. OBS on this computer needs none; it counts once OBS is on another computer.": "Ein neuer Schlüssel wurde erstellt. OBS auf diesem Computer braucht keinen; er zählt, sobald OBS auf einem anderen Computer ist.",
+ "A new key is made: the old address no longer works.": "Ein neuer Schlüssel wurde erstellt: Die alte Adresse funktioniert nicht mehr.",
+ "AIPlaysAll gave OBS the new address.": "AIPlaysAll hat OBS die neue Adresse gegeben.",
+ "Copy the address again and paste it in the Browser source of OBS.": "Kopiere die Adresse erneut und füge sie in die Browserquelle von OBS ein.",
+ "It could not be saved (%1): it holds until AIPlaysAll closes.": "Er konnte nicht gespeichert werden (%1): Er gilt, bis AIPlaysAll geschlossen wird."
+}

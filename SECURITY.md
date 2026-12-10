@@ -30,7 +30,7 @@ The program listens only for what you switch on, and by default only on this com
 | The picture of the phone for OBS (PhoneFeed) | 8766 | This computer; with the home network switched on, also the network, with a key |
 | The picture of a 3DS (UDP, from the 3DS itself) | the 3DS's stream port | The network, while that program runs |
 
-The key of the home network goes in the address (`?key=`), because a browser source of OBS cannot send a header: anyone who sees the address can look along, so do not show it on the stream. The Discord bot and the Discord Social SDK (a remote control, and a rich presence) are out of the Windows build.
+The key of the home network goes in the address (`?key=`), because a browser source of OBS cannot send a header: anyone who sees the address can look along, so do not show it on the stream. The key is the phone picture's own (not the token of the Pi, and nothing to get that token from): when an address leaks, **New key** in the OBS panel makes a new one, drops who looks with the old one, and gives OBS the new address. The Discord bot and the Discord Social SDK (a remote control, and a rich presence) are out of the Windows build.
 
 ## What is kept, and how
 

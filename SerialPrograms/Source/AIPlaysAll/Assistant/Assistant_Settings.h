@@ -46,8 +46,11 @@ enum class Secret{
     //  The stream key of Twitch, for a stream without OBS
     //  (AIPlaysAll_DirectStream.h): also in a file of its own.
     TWITCH_STREAM_KEY,
+    //  The key that OBS on another computer gives for the picture of the
+    //  phone (AIPlaysAll_PhoneFeed.h): also in a file of its own.
+    PHONE_FEED_KEY,
 };
-constexpr int SECRET_COUNT = 8;
+constexpr int SECRET_COUNT = 9;
 
 class SecretStore{
 public:
@@ -85,7 +88,7 @@ private:
 private:
     QString m_path;
     QString m_values[SECRET_COUNT];
-    bool m_unreadable[SECRET_COUNT] = {false, false, false, false, false, false, false};
+    bool m_unreadable[SECRET_COUNT] = {};
     bool m_remember = true;
 };
 

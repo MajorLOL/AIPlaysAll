@@ -252,6 +252,9 @@ public:
     //  or to a scene with a capture card. "done" gets a line for the user
     //  (translated), once; "added": the source was made or put in the scene.
     void add_phone_source(bool automatic, std::function<void(bool ok, bool added, const QString& text)> done);
+    //  The phone's source in OBS gets the address of phone_url() (after a new
+    //  key). Nothing when not connected, or when OBS has no such source.
+    void set_phone_address();
 
     //  "Prepare everything": the scene of the panel's SCENE_NAME with the
     //  game, the overlay and (SCENE_CHAT) the chat, laid out by scene_layout()
