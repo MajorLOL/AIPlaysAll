@@ -39,6 +39,8 @@ PREDICT_MIN = 4           # battles in which a species was seen to throw its fir
 PREDICT_SHARE = 0.8       # ... and the share of them with the same one: then that one is expected first
 HP_JUMP = 0.30            # a bigger change between two pictures has to be seen twice before it is believed
 FAINTED_BELOW = 0.25      # a Pokémon with less HP than this that is replaced has fainted
+LABEL_HINTS = ("not", "very", "super", "effective")   # the game's hints next to the name under a button
+ANY_MOVE_CUTOFF = 0.85    # a name under the button that is no move of the species: this sure of the move
 LABEL_TRIES = 8           # pictures to read the labels under the buttons from (they are hidden at times)
 FOE_CHECK_EVERY = 3       # read the name boxes again every this many pictures with the HUD (a new foe comes in
                           # without a sign other than its name)
@@ -499,10 +501,13 @@ class Fight:
         if self.one:
             text = " ".join(t for t in (left, right) if t)
             mid = self._find_mine(text) or self._find_species_move(text)
-            if mid:
-                self.me.charged = [BE.Move(mid)]
-                self.slots, self.labels_ok, self.need_labels = [mid, None], True, False
-                self.log(f"fight: the button in the middle is {self.me.charged[0].name}")
+            other = None if mid else self._find_any_move(text)
+            if mid or other:
+                self.me.charged = [BE.Move(mid or other)]
+                self.slots, self.labels_ok, self.need_labels = [mid or other, None], True, False
+                self.log(f"fight: the button in the middle is {self.me.charged[0].name}"
+                         + (f" - not a move of {self.me.label}: its little game is swiped for that move" if other
+                            else ""))
             elif self.label_tries >= LABEL_TRIES:
                 self.need_labels = False
                 self.log(f"fight: the move under the button in the middle was not read ('{text}') - "
@@ -550,6 +555,15 @@ class Fight:
                 if r > best:
                     best, found = r, mid
         return found if best >= 0.8 else None
+
+    def _find_any_move(self, text):
+        """Any charged move named in a text, when it is not one of the species of our Pokémon: the name under the
+        button tells which move it is, even when the Pokémon on the field is not the one we have in mind (build
+        0.3.0.75: POWER-UP PUNCH under the button, Weezing in mind - Sludge Bomb was thrown and its little game
+        swiped for poison).  The hints of the game next to the name ('Not very effective') are left out."""
+        words = [w for w in BE._norm(text).split() if w not in LABEL_HINTS]
+        mid = BE.find_move(" ".join(words), cutoff=ANY_MOVE_CUTOFF) if words else None
+        return mid if mid and BE.Move(mid).charged else None
 
     def move_of(self, button):
         """The Move under a button (the party order when the labels are not known)."""

@@ -771,6 +771,19 @@ std::vector<std::pair<QString, int>> party_names(const std::vector<PartyCp>& cps
     return out;
 }
 
+QString party_tile_name(const QString& text){
+    static const QRegularExpression not_letter("[^A-Z]");
+    static const QRegularExpression space("\\s+");
+    QString best;
+    for (const QString& w : text.toUpper().split(space, Qt::SkipEmptyParts)){
+        const QString letters = plain(w).remove(not_letter);
+        if (letters.size() >= 3 && letters.size() > best.size()){
+            best = letters;
+        }
+    }
+    return best;
+}
+
 
 //  ---------------------------------------------------------------------
 //  The fight
@@ -1359,6 +1372,9 @@ QJsonValue answer(const QString& fn, const QJsonObject& c, const Lines& lines, b
             out.append(QJsonArray{n.first, n.second});
         }
         return out;
+    }
+    if (fn == "party_tile_name"){
+        return party_tile_name(c.value("text").toString());
     }
     if (fn == "party_screen"){
         return party_screen(lines, c.value("height").toInt());

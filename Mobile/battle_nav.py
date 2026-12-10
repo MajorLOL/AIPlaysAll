@@ -401,6 +401,25 @@ def party_names(cps, lines, w=1768):
     return [(name[i], cp) for i, (cp, _cx, _cy) in enumerate(cps) if i in name]
 
 
+# A name that the band left out (build 0.3.0.75: TOXTRICITY, the first of three - the party was taken to be the other
+# two, the bot fought with Weezing in mind and threw Sludge Bomb while Toxtricity was on the field) is read once more
+# from its own tile: the line of the name alone (PARTY_TILE_NAME under the row of the CP, PARTY_NAME_X to each side of
+# its CP), its dark letters made black on white (darker than PARTY_TILE_DARK).  That reads all three of that screen.
+PARTY_TILE_NAME = (0.125, 0.185)        # the line of one name: this far under the row of the CP (in screen heights)
+PARTY_TILE_DARK = 110                   # a letter of a name: darker than this (grey, 0-255)
+
+
+def party_tile_name(text):
+    """The name in what was read from one tile of the party screen ('i» Toxtricity \'' -> 'TOXTRICITY'): its longest
+    word of three letters or more, in capitals; '' when there is none."""
+    best = ""
+    for w in text.upper().split():
+        letters = re.sub(r"[^A-Z]", "", _plain(w))
+        if len(letters) >= 3 and len(letters) > len(best):
+            best = letters
+    return best
+
+
 def party_members(lines, names):
     """Which of `names` (species names of the team) are on the party screen."""
     text = " ".join(_norm(text_of(lines)))

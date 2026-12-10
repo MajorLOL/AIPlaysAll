@@ -5131,6 +5131,32 @@ def _battle_to_map(beat=None, leaving_setup=False):
     return S.on_map(S.screenshot())
 
 
+def _party_tiles(shot, cps, seen, y):
+    """The names of the party screen with the ones the band left out read again, each from its own tile
+    (battle_nav.party_tile_name()): [(name, cp), ...] in the order of `cps`, only those with a name."""
+    h, w = shot.shape[:2]
+    out = []
+    k = 0
+    for cp, cx, _cy in cps:
+        if k < len(seen) and seen[k][1] == cp:
+            out.append(seen[k])
+            k += 1
+            continue
+        x0, x1 = max(int(cx - BN.PARTY_NAME_X * w), 0), min(int(cx + BN.PARTY_NAME_X * w), w)
+        y0, y1 = min(y + int(BN.PARTY_TILE_NAME[0] * h), h), min(y + int(BN.PARTY_TILE_NAME[1] * h), h)
+        if x1 - x0 < 2 or y1 - y0 < 2:
+            continue
+        gray = cv2.cvtColor(shot[y0:y1, x0:x1], cv2.COLOR_BGR2GRAY)
+        _t, dark = cv2.threshold(gray, BN.PARTY_TILE_DARK, 255, cv2.THRESH_BINARY)
+        text = ocr_line(cv2.copyMakeBorder(dark, 20, 20, 20, 20, cv2.BORDER_CONSTANT, value=255), 2)
+        name = BN.party_tile_name(text)
+        log(f"battle: the name under CP {cp} was not read with the others - its own tile says "
+            + (f"'{name}'" if name else f"nothing ('{text}')"))
+        if name:
+            out.append((name, cp))
+    return out
+
+
 def battle_open_menu(beat=None, stop=None, restart=False, stay=False, leagues_only=False):
     """Walks from the map (or from the Battle screen after a fight) to the party screen of the chosen league.
 
@@ -5303,6 +5329,8 @@ def battle_open_menu(beat=None, stop=None, restart=False, stay=False, leagues_on
                     h = shot.shape[0]
                     info["seen"] = BN.party_names(cps, ocr_lines(shot, y + int(BN.PARTY_NAMES[0] * h),
                                                                  y + int(BN.PARTY_NAMES[1] * h)), shot.shape[1])
+                    if len(info["seen"]) < len(cps):
+                        info["seen"] = _party_tiles(shot, cps, info["seen"], y)
                 save_async("g_battle_party.png", shot)
                 break
             if kind == "map":

@@ -183,6 +183,19 @@ class Buttons(unittest.TestCase):
         fight.set_buttons("NOT VERY FRUSTRATION EFFECTIVE", "SUPER SURF EFFECTIVE")
         self.assertEqual(fight.slots, ["FRUSTRATION", "SURF"])
 
+    def test_one_button_with_a_move_of_another_pokemon(self):
+        """Build 0.3.0.75: the party was read wrong, Weezing was in mind while Toxtricity was on the field, and
+        POWER-UP PUNCH stood under the button in the middle: that move is taken (its little game is swiped for
+        fighting), not Sludge Bomb."""
+        team = be.build_team([{"species": "weezing", "fast": "ACID", "charged": ["SLUDGE_BOMB", "DARK_PULSE"]}])
+        fight = bf.Fight(team)
+        fight.one = True
+        fight.set_buttons("NOT VERY POWER-UP", "PUNCH EFFECTIVE")
+        self.assertEqual([m.id for m in fight.me.charged], ["POWER_UP_PUNCH"])
+        self.assertTrue(fight.labels_ok)
+        self.assertIsNone(fight._find_any_move("ON"))                   # (a misread is not a move)
+        self.assertIsNone(fight._find_any_move("NOT VERY EFFECTIVE"))
+
     def test_labels_never_read_keeps_the_party_order(self):
         fight = bf.Fight(be.load_team())
         for _ in range(bf.LABEL_TRIES):

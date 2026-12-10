@@ -30,6 +30,8 @@ static const int PREDICT_MIN = 4;           //  battles in which a species was s
 static const double PREDICT_SHARE = 0.8;    //  ... and the share of them with the same one: then that one is expected first
 static const double HP_JUMP = 0.30;         //  a bigger change between two pictures has to be seen twice before it is believed
 static const double FAINTED_BELOW = 0.25;   //  a Pokémon with less HP than this that is replaced has fainted
+static const char* const LABEL_HINTS[] = {"not", "very", "super", "effective"};    //  the game's hints next to the name under a button
+static const double ANY_MOVE_CUTOFF = 0.85;  //  a name under the button that is no move of the species: this sure of the move
 static const int LABEL_TRIES = 8;           //  pictures to read the labels under the buttons from
 static const int FOE_RETRY = 8;             //  a name box that gave nothing is read again after this many pictures at most
 static const double GOING_DOWN_HP = 0.20;
@@ -753,15 +755,22 @@ void Fight::set_buttons(const QString& left, const QString& right){
         if (!mid.has_value() || mid->isEmpty()){
             mid = find_species_move(text);
         }
+        bool other = false;
+        if (!mid.has_value() || mid->isEmpty()){
+            mid = find_any_move(text);
+            other = mid.has_value() && !mid->isEmpty();
+        }
         if (mid.has_value() && !mid->isEmpty()){
             Move move;
             Battle::move_by_id(*mid, move);
+            const QString was = me_mon().label();
             me_mon().charged = {move};
             button_slots[0] = *mid;
             button_slots[1].reset();
             labels_ok = true;
             need_labels = false;
-            log("fight: the button in the middle is " + move.name);
+            log("fight: the button in the middle is " + move.name
+                + (other ? " - not a move of " + was + ": its little game is swiped for that move" : QString()));
         }else if (label_tries >= LABEL_TRIES){
             need_labels = false;
             log("fight: the move under the button in the middle was not read ('" + text + "') - " + me_mon().charged.at(0).name + " is taken");
@@ -870,6 +879,31 @@ std::optional<QString> Fight::find_species_move(const QString& text) const{
         return found;
     }
     return {};
+}
+
+//  Any charged move named in a text, when it is not one of the species of our Pokemon: the name under the button tells which move it
+//  is, even when the Pokemon on the field is not the one we have in mind (build 0.3.0.75: POWER-UP PUNCH under the button, Weezing
+//  in mind - Sludge Bomb was thrown and its little game swiped for poison).  The hints of the game ('Not very effective') are left out.
+std::optional<QString> Fight::find_any_move(const QString& text) const{
+    QStringList words;
+    for (const QString& w : Battle::norm(text).split(' ', Qt::SkipEmptyParts)){
+        bool hint = false;
+        for (const char* h : LABEL_HINTS){
+            hint = hint || w == QLatin1String(h);
+        }
+        if (!hint){
+            words << w;
+        }
+    }
+    if (words.isEmpty()){
+        return {};
+    }
+    const QString mid = Battle::find_move(words.join(' '), ANY_MOVE_CUTOFF);
+    Move m;
+    if (mid.isEmpty() || !Battle::move_by_id(mid, m) || !m.charged()){
+        return {};
+    }
+    return mid;
 }
 
 //  The Move under a button (the party order when the labels are not known).
