@@ -47,6 +47,8 @@ Have one of these? The [hardware test list](docs/HARDWARE-TESTS.md) says what to
 - **Pokémon GO Auto play** has only run on a few phones, and using it is against Niantic's Terms of Service.
 - **Linux and macOS** have not yet run with a board and a capture card on a real computer; the Mac app is not signed, so macOS warns about it.
 
+The up-to-date list, which every release repeats under "Known issues": [docs/KNOWN-ISSUES.md](docs/KNOWN-ISSUES.md).
+
 ## Which build to take
 
 | Channel | What it is | When |

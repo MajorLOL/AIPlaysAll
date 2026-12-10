@@ -12,3 +12,6 @@ What this changes and why.
 ## Tested
 
 What ran (CI, a syntax check, real hardware) and what did not.
+
+<!-- Leaves this change something broken that testers will notice? Add a point to
+     docs/KNOWN-ISSUES.md (it goes into every release). A fix takes its point out. -->
