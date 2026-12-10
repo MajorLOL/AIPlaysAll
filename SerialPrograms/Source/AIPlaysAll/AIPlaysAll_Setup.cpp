@@ -6619,6 +6619,10 @@ public:
             //  Only opened for the keyboard: closed, and the choice goes on.
             keys_off(canvas, true);
         }
+        if (id == "play-picture"){
+            keys_on(canvas);
+            return;
+        }
         if (id == "play-keys"){
             if (m_keys_on){
                 keys_off(canvas, true);
@@ -6739,9 +6743,22 @@ public:
             return true;
         }
         if (m_video_full && key != Qt::Key_Escape && key != Qt::Key_Tab && key != Qt::Key_Backtab){
-            //  Nothing behind the picture is typed into; Enter and the space bar leave it.
-            if (key == Qt::Key_Return || key == Qt::Key_Enter || key == Qt::Key_Space){
-                toggle_video_full();
+            //  Nothing behind the picture is typed into. Enter and the space
+            //  bar no longer leave it: Enter is A of the console (Dennis, 10
+            //  December 2026, build 0.3.0.74: in FireRed over the whole
+            //  screen the first A closed the picture). Escape, F11 and the
+            //  button leave it. With nothing running here, a key of the
+            //  console gives the console the keyboard, as "Play with the
+            //  keyboard" does, and is played; a program that runs is not
+            //  taken over without the button.
+            const bool system_key = key == Qt::Key_Alt || key == Qt::Key_AltGr || key == Qt::Key_Meta
+                || (modifiers & (Qt::AltModifier | Qt::MetaModifier));
+            if (!system_key && picture_plays(canvas)){
+                keys_on(canvas);
+                if (m_keys_on && !event.isAutoRepeat() && canvas.app().program_key){
+                    canvas.app().program_key(event, true);
+                    m_keys_sent++;
+                }
             }
             return true;
         }
@@ -7235,6 +7252,14 @@ private:
             take_keyboard(&canvas);
         }
         toast(T("The keyboard plays the console. Escape gives it back."));
+    }
+    //  A click on the console's picture is "Play with the keyboard" too
+    //  (Dennis, 10 December 2026: he clicked the live picture of the Switch
+    //  and his keys went into the search), and so is a key of the console
+    //  on the picture over the whole screen: only with nothing running here,
+    //  a program that runs is taken over with the button.
+    bool picture_plays(Canvas& canvas) const{
+        return !m_keys_on && (m_run == RunState::NONE || m_run == RunState::PLAYING) && keys_offered(canvas);
     }
     void give_keys(Canvas& canvas){
         if (!m_keys_given && canvas.app().program_keyboard){
@@ -8731,6 +8756,8 @@ private:
             if (m_input.phone() && m_input.live() && !m_video_full){
                 m_phone_target = target;
                 canvas.add_hit("drag:phone", target.intersected(box), true, false);
+            }else if (picture_plays(canvas)){
+                canvas.add_hit("play-picture", target.intersected(box), true, false);
             }
         }else{
             QString title = T("No picture");
@@ -9051,6 +9078,8 @@ private:
             if (m_input.phone() && m_input.live() && m_video_full && fade > 0.5){
                 m_phone_target = target;
                 canvas.add_hit("drag:phone", target, true, false);
+            }else if (picture_plays(canvas) && m_video_full && fade > 0.5){
+                canvas.add_hit("play-picture", target, true, false);
             }
         }else{
             draw_text_cy(painter, T("No picture"), screen.center().x(), screen.center().y(), ui_font(40, 600), white(0.75 * fade), Qt::AlignHCenter);
@@ -20415,6 +20444,49 @@ int run_setup_test(QApplication& application, const QString& folder){
             window_screen.wait(0.6);
             checker.check(record.closed == closed + 2 && !window_screen.hosting() && window_screen.page_state().contains(";run=none;"),
                 "stopped, it is closed as before");
+            //  A click on the live picture gives the console the keyboard too
+            //  (Dennis: his keys went into the search).
+            window_screen.click("prog:3");
+            window_screen.wait(0.3);
+            checker.check(window_screen.has_hit("play-picture"), "the console's picture can be clicked");
+            window_screen.click("play-picture");
+            window_screen.wait(0.3);
+            send(QEvent::KeyPress, Qt::Key_W, "w");
+            send(QEvent::KeyRelease, Qt::Key_W, "w");
+            window_screen.wait(0.2);
+            checker.check(window_screen.page_state().contains(";query=;")
+                && window_screen.page_state().contains(";run=playing;running=Push Joy Sticks;keys=console;")
+                && record.keys.endsWith("+W-W"),
+                "a click on the picture: the keys go to the console, not into the search");
+            window_screen.press_key(Qt::Key_Escape);
+            window_screen.wait(0.3);
+            checker.check(window_screen.page_state().contains(";run=none;") && window_screen.page_state().contains(";keys=page;"),
+                "Escape gives them back");
+            //  Over the whole screen, Enter is A of the console and does not
+            //  leave the picture (Dennis, build 0.3.0.74: the first A closed
+            //  it); with nothing running, it gives the console the keyboard.
+            window_screen.click("prog:3");
+            window_screen.wait(0.3);
+            window_screen.click("video-full");
+            window_screen.wait(0.8);
+            send(QEvent::KeyPress, Qt::Key_Return, "\r");
+            send(QEvent::KeyRelease, Qt::Key_Return, "\r");
+            window_screen.wait(0.3);
+            checker.check(window_screen.page_state().contains(";full=yes;")
+                && window_screen.page_state().contains(";run=playing;running=Push Joy Sticks;keys=console;")
+                && record.keys.endsWith("+\r-\r"),
+                "over the whole screen Enter goes to the console (A), and the picture stays");
+            send(QEvent::KeyPress, Qt::Key_Space, " ");
+            send(QEvent::KeyRelease, Qt::Key_Space, " ");
+            window_screen.wait(0.3);
+            checker.check(window_screen.page_state().contains(";full=yes;") && record.keys.endsWith("+ - "),
+                "and so does the space bar");
+            window_screen.press_key(Qt::Key_Escape);
+            window_screen.wait(0.3);
+            window_screen.press_key(Qt::Key_Escape);
+            window_screen.wait(0.8);
+            checker.check(window_screen.page_state().contains(";full=no;") && window_screen.page_state().contains(";run=none;"),
+                "Escape gives the keyboard back, a second Escape leaves the picture");
             //  (The counts of the checks below.)
             record.opened = opened;
             record.started = started;
