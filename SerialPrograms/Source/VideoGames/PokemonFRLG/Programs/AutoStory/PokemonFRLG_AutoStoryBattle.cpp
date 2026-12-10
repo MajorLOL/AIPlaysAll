@@ -2089,6 +2089,14 @@ StoryBattleResult run_story_battle(
         }
     };
     int party_after_win = 0;
+    //  The same before the battle: no Pokemon fainted yet, so no party menu
+    //  can be open. (Build 0.3.0.32, Viridian Gym, 9 December 2026: the
+    //  overworld with Giovanni's text was taken for the party menu twice
+    //  before the battle began, and after the win four times; there the
+    //  picks walked the player away from (2, 3) and the save was made
+    //  there.) B goes on with the text and does nothing in the party menu
+    //  of a fainted Pokemon (it cannot be closed).
+    int party_before_battle = 0;
     int next_slot = 1;
     bool others_started = false;    //  team play: one that is not of the team was sent in
     if (all_down_at_start){
@@ -3034,6 +3042,12 @@ StoryBattleResult run_story_battle(
                     );
                 }
                 pbf_press_button(context, BUTTON_A, 160ms, 840ms);
+                context.wait_for_all_requests();
+                break;
+            }
+            if (!seen_battle && !all_down_at_start && ++party_before_battle <= 5){
+                console.log("Looks like the party menu before the battle was seen: no pick, B for the text.", COLOR_ORANGE);
+                pbf_press_button(context, BUTTON_B, 160ms, 840ms);
                 context.wait_for_all_requests();
                 break;
             }
