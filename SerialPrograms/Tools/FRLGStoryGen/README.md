@@ -1,34 +1,30 @@
-# FRLG Story Generator (C++)
+# FRLG Story Generator
 
-The C++ port of the FireRed/LeafGreen AutoStory generator
-(`SerialPrograms/Scripts/PokemonFRLG/AutoStory/`, Python). It is moved one
-part at a time; until a part is done, the Python version is the one that
-makes the headers. Each part has to give exactly the same answers as the
-Python one before the next starts, and the Python is removed only at the end.
-
-Plain C++20, no Qt: a command line tool of its own that builds on Windows,
-Linux and macOS. Like the Python generator it reads a checkout of
+`frlg_storygen` writes the data of the FireRed/LeafGreen AutoStory program
+(`SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/`) and of
+the Emerald AutoStory, and the guides for users. It reads a checkout of
 [pret/pokefirered](https://github.com/pret/pokefirered) (revision `ce6406d`)
-and needs no build of it.
+or [pret/pokeemerald](https://github.com/pret/pokeemerald) (revision
+`6794a61`); the decompilation does not need to be built.
 
-| Step | Python | C++ | Status |
-|---|---|---|---|
-| 1 | `frlg_data.py`, `engine.py` (map data, route search) | `Source/Decomp.*`, `Source/Engine.*` | Done: all 10,323 route searches of a whole run are the same |
-| 2 | `story_spec.py` (the story itself: 226 segments) | `Source/Spec*.cpp` | Done: every segment the same, key order included |
-| 3 | `story.py` (steps and walking legs) | `Source/Story*.cpp` | Done: every segment and every leg of all three starters the same |
-| 4 | `generate.py` (`PokemonFRLG_AutoStoryData.h`, byte for byte) | `Source/Generate.*` | Done: header, `story.json` and `STORY.md` byte for byte the same |
-| 5 | `gen_dex.py` (`PokemonFRLG_AutoStoryDex.h`, battle data) | `Source/Dex.*` | Done: byte for byte the same |
-| 5b | `dex_availability.py`, `dex_report.py` (`PokemonFRLG_AutoStoryDexCollection.h`, the Pokedex collection table) | `Source/DexAvailability.cpp`, `Source/DexReport.cpp` | Done: header and `Pokedex-Availability.md` byte for byte the same |
-| 5c | `chapter_guide.py` (`docs/FRLG-AUTOSTORY.md`) | `Source/ChapterGuide.*` | Done: byte for byte the same |
-| 6 | `PokemonRSE/AutoStory/` (the Emerald generator: `rse_data.py`, `rse_engine.py`, `story_spec_emerald.py`, `generate.py`) | `Source/Decomp.*`, `Source/Engine.*`, `Source/Story_Steps.cpp` (with `Game::EMERALD`), `Source/Spec_Emerald.cpp`, `Source/Generate.*` | Done: spec, every segment and leg of the three starters, `PokemonRSE_AutoStoryData.h`, `story.json` and `STORY.md` byte for byte the same |
-| 7 | The battle simulations (`battle_sim.py`, `team_sim.py`, `x_items_sim.py`, `league_again_sim.py`, `move_audit.py`) | `Source/Sim*.cpp` | Done: with Python's random numbers (`PyRandom`) the output of each is the same, byte for byte |
-| 8 | `render.py`, `start_positions.py`, the pictures of `generate.py` | `Source/Render.*`, `Source/Image.*` | Done: `START-POSITIONS.md` and the output byte for byte the same; the pictures are drawn by the C++ itself (same tiles and colors, the text in a font of its own), so they are not Pillow's to the pixel |
-| 9 | `nugget_bridge_walk.py`, `log_video_check.py` | `Source/Sim_NuggetBridge.cpp`, `Source/Sim_LogVideo.cpp` | Done: the same output (the log check on a made-up log, `check/make_video_log.py`) |
-| 10 | Remove the Python | | |
+Plain C++20, no Qt and no libraries: a command line tool of its own that
+builds on Windows, Linux and macOS. It was a Python generator
+(`SerialPrograms/Scripts/PokemonFRLG/AutoStory/`) until December 2026; it
+was moved to C++ one part at a time, each part giving byte for byte the
+output of the Python before the next started, and then the Python was
+removed.
 
-The simulations and the tools for checking by eye are not part of making
-the headers, but they move to C++ as well (steps 7 to 9), so that no Python
-is left.
+| Output | Command | What is in it |
+|---|---|---|
+| `PokemonFRLG_AutoStoryData.h` | `generate` | The story for each starter: segments, steps, and every walk as straight runs |
+| `PokemonFRLG_AutoStoryDex.h` | `gen-dex` | Moves, species and the type chart, for the battle logic |
+| `PokemonFRLG_AutoStoryDexCollection.h` | `gen-collection` | Every species one save can register per game and starter (no trading), how many to catch, where and how: the program's Pokedex collection table |
+| `PokemonRSE_AutoStoryData.h` | `generate --game emerald` | The Emerald story (part 1: the truck to Roxanne) |
+| `docs/FRLG-AUTOSTORY.md` | `chapter-guide` | The guide for users: every segment as the option "Start at segment" names it, where it starts and what it does |
+| `Scripts/PokemonFRLG/AutoStory/guide/START-POSITIONS.md` and its pictures | `start-positions` | Where to stand (and face) for every place the program can start from |
+
+The headers and guides are generated output. Do not edit them by hand:
+change the story or the tool and write them again.
 
 ## Build
 
@@ -37,74 +33,120 @@ cmake -S SerialPrograms/Tools/FRLGStoryGen -B build-storygen -DCMAKE_BUILD_TYPE=
 cmake --build build-storygen --config Release
 ```
 
-## Making the header
+## Making the headers
 
 ```
-build-storygen/frlg_storygen generate --decomp /path/to/pokefirered --out out
+git clone https://github.com/pret/pokefirered /path/to/pokefirered
+git -C /path/to/pokefirered checkout ce6406d
+
+build-storygen/frlg_storygen generate --decomp /path/to/pokefirered --out out [--no-images]
+build-storygen/frlg_storygen gen-dex --decomp /path/to/pokefirered --out out/PokemonFRLG_AutoStoryDex.h
+build-storygen/frlg_storygen gen-collection --decomp /path/to/pokefirered \
+    --out out/PokemonFRLG_AutoStoryDexCollection.h --md out/Pokedex-Availability.md
 ```
 
-writes `PokemonFRLG_AutoStoryData.h`, `story.json` and `STORY.md` as
-`generate.py` does, and draws every leg on its maps into `out/images/` with
-the game's own graphics from the decompilation, listed in `STORY.md` (about
-1,250 pictures, 3 minutes). They are for checking routes by eye on your own
-computer: the graphics are Nintendo's and Game Freak's, so they are not
-committed. `--no-images` leaves them out (about a minute; `STORY.md` is then
-byte for byte what `generate.py --no-images` writes). Until the Python is
-removed the header's comment still names `generate.py`, so that both write
-the same file.
+`generate` writes `PokemonFRLG_AutoStoryData.h`, `story.json` (everything,
+for inspection) and `STORY.md` (an overview per segment), in about a minute.
+Without `--no-images` it also draws every leg on its maps into
+`out/images/` with the game's own graphics from the decompilation, listed
+in `STORY.md` (about 1,250 pictures, 3 minutes). They are for checking
+routes by eye on your own computer: the graphics are Nintendo's and Game
+Freak's, so they are not committed. Warnings are printed for spots the
+route cannot fully avoid, such as a trainer who walks across the path.
 
-## The guide of start positions
+Then copy the headers over the ones in
+`SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/`. The
+output is the same on every run and every system. With nothing changed,
+the copied headers are identical to the ones in the repository (CRLF line
+endings, as written). After a change to the story, `git diff` on the header
+shows what the change did to the routes.
+
+## What to read
+
+The story itself is `Source/Spec_*.cpp` (about 4,800 lines): each segment as
+a list of steps such as `talk(...)`, `heal(...)`, `grind(...)`,
+`catch_(...)`, `teach(...)` and `buy(...)`, with map names and tile
+positions from the decompilation. Comments name the event script behind
+each step. The helpers are in `Source/Spec.h`; their options are structs:
+`talk("MAP_X", {.obj = "LOCALID_MOM", .mode = "talk", .label = "MomHeal"})`.
+One trap: in a braced list of one element that is already a JSON value,
+`{save()}` is a copy of that value for one compiler and a list for another;
+`L(save())` is the list.
+
+The 14,000 lines of `PokemonFRLG_AutoStoryData.h` are what the story turns
+into once every walk is worked out tile by tile:
+
+| Files | Role |
+|---|---|
+| `Source/Spec*.cpp`, `Source/Spec.h` | The story: segments and their steps, team members, level targets (`LEVELS`). |
+| `Source/Story*.cpp`, `Source/Story.h` | The builder: turns each step into C++ steps and walking legs. It keeps track of where the player stands, which way they face, and what the story has changed (flags, defeated trainers, moved people). |
+| `Source/Engine.*` | The map model and the path search: collision, elevation, ledges, warps and map connections, people and how they move, trainer sight lines, wild-encounter tiles. Tiles a trainer can see, and grass, cost more, so routes go around them when they can. |
+| `Source/Decomp.*` | Reads the decompilation: map layouts, metatile behaviors, events, connections. |
+| `Source/Generate.*` | Builds the story for every starter and writes the header, `story.json` and `STORY.md`. |
+| `Source/Render.*`, `Source/Image.*` | The pictures: the maps with the game's graphics (for `generate`), the plans of the start positions, and PNG files (with an inflate and deflate of their own). |
+| `Source/Dex.cpp`, `Source/DexAvailability.cpp`, `Source/DexReport.cpp` | The battle data and the Pokedex collection table. |
+| `Source/ChapterGuide.*` | `docs/FRLG-AUTOSTORY.md`. |
+| `Source/Sim*.cpp` | The battle simulations and tools below. |
+| `Source/Json.*` | A small JSON reader and writer (keys in their own order). |
+
+A walk is written as runs of one direction and a kind. `WALK`: walked in
+one go. `CHECKED`: one step at a time, watching for a wild battle (grass,
+caves, water). `CHECKED_TRAINER` and `APPROACH`: watching for a trainer who
+may see the player. The C++ types of the program are in
+`PokemonFRLG_AutoStoryScript.h`.
+
+## Changing the story
+
+1. Edit the segment in `Source/Spec_*.cpp`. For example, to talk to a
+   trainer on purpose before healing:
+   `talk("MAP_ROCK_TUNNEL_B1F", {.xy = {2, 6}, .mode = "battle", .label = "PokeManiac Cooper"})`.
+2. Build, run `generate` and read the step list of the segment in `out/STORY.md`.
+3. Copy the header, build the program, and test the segment on the console.
+4. Write the guides for users again, so they show the changed story:
 
 ```
 build-storygen/frlg_storygen start-positions out/story.json /path/to/pokefirered \
-    SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide [CHARMANDER] [--images-url URL]
+    SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide
+build-storygen/frlg_storygen chapter-guide --repo .
 ```
 
-writes `START-POSITIONS.md` and its 73 pictures, as `start_positions.py`
-does: for every place the AutoStory can start from (the start of each
-segment, every step after a save), where to stand and which way to face. The
-pictures are a plan drawn from the game data (blocked, grass, water, ledges,
-doors, people as dots), not the game's graphics, so they are in the
-repository. The page is byte for byte Python's; the pictures have the same
-tiles and colors, and the text in a font of its own.
+Step numbers inside a segment are what the program's "Start at step"
+option counts. Adding or moving steps changes them for that segment.
 
-## Making the battle data
-
-```
-build-storygen/frlg_storygen gen-dex --decomp /path/to/pokefirered --out PokemonFRLG_AutoStoryDex.h
-```
-
-writes the moves, species and type chart the AutoStory's battles use, as
-`gen_dex.py` does, byte for byte.
-
-```
-build-storygen/frlg_storygen gen-collection --decomp /path/to/pokefirered \
-    --out PokemonFRLG_AutoStoryDexCollection.h --md Pokedex-Availability.md
-```
-
-writes the program's Pokedex collection table (every Pokemon one save can
-register, per game and starter, without trading) as `dex_availability.py`
-and `dex_report.py` do; `--md` also the page, `--json` what
-`dex_availability.py` writes in between.
+`start-positions` takes `[CHARMANDER]` (the starter of the guide) and
+`--images-url URL` (link the pictures there, e.g. the assets of a release,
+so the page is one file that works on a wiki). Its pictures are a plan drawn
+from the game data (blocked, grass, water, ledges, doors, people as dots),
+not the game's graphics, so they are in the repository. `chapter-guide
+--check` writes nothing and fails when the guide in the repository is not
+up to date.
 
 ## Emerald
 
 ```
-build-storygen/frlg_storygen generate --game emerald --decomp /tmp/pokeemerald --out out-rse
+build-storygen/frlg_storygen generate --game emerald --decomp /path/to/pokeemerald --out out-rse
 ```
 
-builds the Emerald story (part 1: the truck to Roxanne) of TREECKO, TORCHIC
-and MUDKIP on a checkout of [pret/pokeemerald](https://github.com/pret/pokeemerald)
-(revision `6794a61`) and writes `PokemonRSE_AutoStoryData.h`, `story.json` and
-`STORY.md`, as `PokemonRSE/AutoStory/generate.py` does. It is the same engine
-and builder with what Emerald changes: 16-bit metatile attributes, the
-behaviors as an enum, wild encounters from the tile flags, no map previews,
-trainers of a double battle that do not see a player with one Pokemon, and
-three steps of its own (the starter in BIRCH's bag, a scene with more than
-one answer, the start menu's rows in `SAVE`). `--game emerald` works for
-`check-spec` and `check-story` too.
+builds the Emerald story of TREECKO, TORCHIC and MUDKIP and writes
+`PokemonRSE_AutoStoryData.h` (namespace `PokemonRSE::AutoStoryData`, the
+types of `PokemonFRLG_AutoStoryScript.h`), `story.json` and `STORY.md`. It is
+the same engine and builder with what Emerald changes: 16-bit metatile
+attributes, the behaviors as an enum, wild encounters from the tile flags,
+no map previews, trainers of a double battle that do not see a player with
+one Pokemon. The story is `Source/Spec_Emerald.cpp`. What Emerald adds to
+the FRLG steps:
 
-## The battle simulations
+- A `PRESS` step with text `STARTER` (`starter_pick`: PROF. BIRCH's bag; the
+  program moves the cursor to its starter and answers YES).
+- A cutscene with `answer = "no,yes"`: the questions are answered in that
+  order, the last answer for the rest.
+- `SAVE` steps carry `p1 = 1` once the party has a Pokemon
+  (`FLAG_SYS_POKEMON_GET`), so the program knows the rows of the start menu.
+
+Experimental: the Emerald story is checked by the generator (every walk has
+a route), not on a console.
+
+## The battle simulations and other tools
 
 ```
 build-storygen/frlg_storygen battle-sim --decomp pokefirered [--runs 1000] [--want 0.9] [--starter S] [--fight F]
@@ -116,72 +158,31 @@ build-storygen/frlg_storygen nugget-bridge-walk pokefirered [--laps 20000]
 build-storygen/frlg_storygen log-video-check SerialPrograms.log [more logs ...]
 ```
 
-take the arguments of their Python scripts and print what they print (the
-Gen 3 battles of `battle_sim.py`; what each one does is in its comment).
-They use Python's random numbers, seeded the same way, so a run gives the
-numbers the Python one gives, only 10 to 15 times faster (`x-items-sim
---runs 200` in well under a minute). One change to the Python: the damage
-of a move against two types is rounded in the type chart's order, as the
-game does, instead of a set's order, which changed from run to run.
+- `battle-sim`, `team-sim`: simulate the big fights with the
+  decompilation's damage formula (Gen 3). They were used to choose the level
+  targets (`LEVELS`) and the team; the generator does not run them.
+- `x-items-sim`: training against X items for each fight (the option "X
+  items instead of training").
+- `league-again-sim`: the League again for prize money (chapters 13 and 15),
+  played the way the program plays it: what its healing items cost and
+  bring, and whether a lost room is better played again from its save or
+  left as a whiteout.
+- `move-audit`: for every training spot, the wild Pokemon there, the move
+  the program picks against each, and the one that does the most damage.
+- `nugget-bridge-walk`: not for the AutoStory: the Nugget Bridge Farmer's
+  walk, frame by frame on the game's map, and how much each of its holds may
+  be off.
+- `log-video-check`: reads logs of runs: whether the picture falls behind
+  while a video stream runs, and how many frames a minute came in. No
+  decompilation needed.
 
-## Making the guide to the chapters
+The simulations use Python's random number generator (`PyRandom`:
+MT19937, seeded as Python seeds it), so their numbers are the ones the old
+Python scripts gave.
 
-```
-build-storygen/frlg_storygen chapter-guide --repo . [--check]
-```
+## In CI
 
-writes `docs/FRLG-AUTOSTORY.md` from the story, as `chapter_guide.py` does
-(no decompilation needed); `--check` writes nothing and fails when the guide
-in the repository is not up to date.
-
-## Checking it against the Python generator
-
-`check/trace_engine.py` runs the Python generator as usual and writes every
-route search it does (the world state, the question and the answer) to a
-JSON-lines file. `check-routes` does each search again in C++ and compares
-the answers as text:
-
-```
-python3 check/trace_engine.py --trace routes.jsonl --decomp /path/to/pokefirered --out out --no-images
-build-storygen/frlg_storygen check-routes --decomp /path/to/pokefirered --trace routes.jsonl
-```
-
-The Python run takes about 20 minutes (and still writes the header, which
-has to stay the one in the repository); the C++ check about a minute. The
-workflow `.github/workflows/frlg-storygen.yml` does both, the check on all
-three systems.
-
-The story: `check/spec_dump.py` writes `story_spec.spec()` as JSON lines
-(the initial state, then one line per segment, keys in their own order), and
-`check-spec` builds the C++ story and compares it line by line:
-
-```
-python3 check/spec_dump.py spec.jsonl
-build-storygen/frlg_storygen check-spec --expect spec.jsonl
-```
-
-The helpers of `story_spec.py` are C++ functions of the same names; their
-keyword arguments are option structs (`talk(map, {.xy = {3, 4}, .mode =
-"yes"})`). One trap: in a braced list of one element that is already a JSON
-value, `{save()}` is a copy of that value, not a list; `L(save())` is the
-list.
-
-The built story: `check-story` builds the story of each starter (`Builder`,
-`Source/Story*.cpp`) and compares every segment and every leg with the
-`story.json` that `generate.py` writes (as text, keys sorted). It prints the
-same summary, warnings and shortcuts as `generate.py`. About 80 seconds for
-the three starters (the Python: about 18 minutes).
-
-```
-build-storygen/frlg_storygen check-story --decomp /path/to/pokefirered --expect out/story.json
-```
-
-A few things the builder does as Python does, and has to: Python sets of
-tiles are walked in sorted order where the order matters, `x or y` on an
-empty plan is the second search, and a walk that is planned on a copy of the
-world state (the way out on foot next to an ESCAPE ROPE, the two fossils)
-keeps the legs it made.
-
-What makes the route answers the same: the costs are the same doubles added in
-the same order, the moves of a tile are tried in the same order, and the
-search breaks ties the way Python's `heapq` does with its counter.
+The workflow `.github/workflows/frlg-storygen.yml` builds the tool on
+Windows, Linux and macOS, writes every header and guide again and checks
+that each is the one in the repository, byte for byte, and runs each
+simulation once with a few battles or laps.

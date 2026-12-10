@@ -2,7 +2,7 @@
  *
  *  From: https://github.com/PokemonAutomation/
  *
- *  The C++ form of SerialPrograms/Scripts/PokemonRSE/AutoStory/story_spec_emerald.py:
+ *  The C++ form of the former Python Emerald generator's story_spec_emerald.py:
  *  the main story of Pokemon Emerald as a list of segments, in the format of
  *  the FRLG story (Spec.h, its helpers).
  *

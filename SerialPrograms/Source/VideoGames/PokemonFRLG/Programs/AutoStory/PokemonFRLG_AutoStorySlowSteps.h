@@ -34,7 +34,7 @@
  *  that run of 19 needed 9 frames more than it was timed for, with 8 to
  *  spare; with the stairs counted it has 6 left for the border.
  *
- *  The route's data marks those steps (generate.py, Builder.
+ *  The route's data marks those steps (the generator's Builder::
  *  mark_slow_steps()): bit i of StoryRun::slow is step i of the run. The
  *  input lasts 7 frames longer for each: let go 15 frames into a slow last
  *  step with 8 to go, or 8 into an ordinary one as before.

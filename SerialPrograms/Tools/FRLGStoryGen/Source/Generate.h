@@ -2,7 +2,7 @@
  *
  *  From: https://github.com/PokemonAutomation/
  *
- *  The C++ form of SerialPrograms/Scripts/PokemonFRLG/AutoStory/generate.py:
+ *  The C++ form of the former Python generator's generate.py:
  *  builds the story for each starter and writes
  *    PokemonFRLG_AutoStoryData.h   the data of the C++ program (byte for byte
  *                                  what the Python generator writes)
@@ -48,7 +48,7 @@ std::string sha1_hex(const std::string& data);
 //  without --no-images).
 int generate(const std::string& decomp_root, const std::string& out_dir, const std::string& variants, bool images = false);
 
-//  The Emerald generator (SerialPrograms/Scripts/PokemonRSE/AutoStory/generate.py):
+//  The Emerald generator (the former Python Emerald generator's generate.py):
 //  the same builder on pret/pokeemerald with the story of SpecEmerald.h.
 //  Writes PokemonRSE_AutoStoryData.h, story.json and STORY.md.
 std::string emerald_header_text(const std::vector<VariantStory>& results, const Decomp& decomp);
