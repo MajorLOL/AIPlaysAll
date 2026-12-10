@@ -549,12 +549,32 @@ void AgentHost::log(const QString& text){
 }
 
 cv::Mat AgentHost::screenshot(){
-    SpentClock clock(m_spent_screen);
+    //  A screenshot that fails once is mostly a hiccup of the phone or the Pi (debug report 10 Dec 2026: 36 of about 400
+    //  in a night, "could not be read" and "did not answer in time", each one ending a whole step such as the bag
+    //  clean-up). So it is asked again: 3 times in all, a time-out (15 s each) only twice.
     QImage picture;
-    QString error;
-    if (!m_agent.screen(picture, &error)){
-        throw std::runtime_error("the screenshot of the phone failed: " + error.toStdString());
+    for (int attempt = 1;; attempt++){
+        QString error;
+        bool done;
+        {
+            SpentClock clock(m_spent_screen);
+            done = m_agent.screen(picture, &error);
+        }
+        if (done){
+            if (attempt > 1){
+                log(QString("screenshot worked at try %1").arg(attempt));
+            }
+            break;
+        }
+        const int tries = error.contains("in time") ? 2 : 3;
+        if (attempt >= tries || stop()){
+            throw std::runtime_error("the screenshot of the phone failed: " + error.toStdString()
+                + (attempt > 1 ? " (" + std::to_string(attempt) + " tries)" : std::string()));
+        }
+        log(QString("screenshot try %1 failed (%2) - trying again").arg(attempt).arg(error));
+        sleep(attempt == 1 ? 0.5 : 1.5);
     }
+    SpentClock clock(m_spent_screen);
     const cv::Mat screen = mat_of(picture);
     if (screen.cols != m_width || screen.rows != m_height){
         //  (as spin_stop._normalize: the real size is what the screenshot has)
