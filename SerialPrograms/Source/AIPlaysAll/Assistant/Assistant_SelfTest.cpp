@@ -613,7 +613,8 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
         );
         check(estimate_cost("claude-opus-5-5", 0, 0, 1000000, 0, usd) && about_equal(usd, 0.20), "the price of Opus's cache");
         check(!estimate_cost("some-other-model", 1, 1, 1, 1, usd), "a model without a known price");
-        //  The models of Assistant_Models.h: each has a price, a hint and a
+        //  The models of Assistant_Models.h: each has a price (for a short
+        //  request: Haiku costs more above 100,000 tokens), a hint and a
         //  place in the list, and the defaults are among them.
         bool all_known = true;
         for (const Models::Spec& spec : Models::ALL){
@@ -623,7 +624,7 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
                 listed = listed || choice.id == spec.id;
             }
             all_known = all_known && listed && !model_hint(spec.id).isEmpty() &&
-                estimate_cost(spec.id, 1000000, 0, 0, 0, each) && about_equal(each, spec.input);
+                estimate_cost(spec.id, 1000, 0, 0, 0, each) && about_equal(each * 1000, spec.input);
         }
         check(all_known && known_models().size() == std::size(Models::ALL), "every model has a price, a hint and a place in the list");
         bool defaults_known = true;
