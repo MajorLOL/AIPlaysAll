@@ -185,10 +185,21 @@ void CameraVideoSource::init(
         ", FPS: " + std::to_string(m_fps)
     );
 
-    m_camera.reset(new QCameraThread(m_logger, *device, format));
+    m_camera.reset(new QCamera(*device));
+    m_camera->setCameraFormat(format);
+    m_camera->connect(
+        m_camera.get(), &QCamera::errorOccurred,
+        m_camera.get(), [this](){
+            if (m_camera->error() == QCamera::NoError){
+                return;
+            }
+            m_logger.log("QCamera error: " + m_camera->errorString().toStdString(), COLOR_RED);
+        }
+    );
+    m_camera->start();
     m_video_sink.reset(new QVideoSink());
     m_capture.reset(new QMediaCaptureSession());
-    m_capture->setCamera(&m_camera->camera());
+    m_capture->setCamera(m_camera.get());
     m_capture->setVideoSink(m_video_sink.get());
 
 #if 0
@@ -198,10 +209,14 @@ void CameraVideoSource::init(
         }
     });
 #endif
+    //  Direct connection: the handler runs on the sink's emit thread (the
+    //  camera's streaming thread) and backpressures it. Keep it fast: while it
+    //  is running, frames older than the upstream ring are dropped.
     m_metaobject->connect(
         m_video_sink.get(), &QVideoSink::videoFrameChanged,
-        &m_camera->camera(), [&](const QVideoFrame& frame){
-            //  This runs on the QCamera's thread. So it is off the critical path.
+        m_camera.get(), [&](const QVideoFrame& frame){
+            //  This runs on the camera's streaming thread (direct connection, #2014):
+            //  keep it fast, a slow handler holds up the frames behind it.
 
             if (surplus_frame(m_kept_time, frame.startTime(), m_fps)){
                 if (!m_surplus_logged){
@@ -218,7 +233,8 @@ void CameraVideoSource::init(
                 return;
             }
             report_source_frame(std::make_shared<VideoFrame>(now, frame));
-        }
+        },
+        Qt::DirectConnection
     );
 }
 
