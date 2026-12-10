@@ -231,7 +231,7 @@ inline std::string story_stone_fetch_place(const std::string& text){
 //  A TALK step for an item that may be gone (taken in an earlier
 //  playthrough): no text after A is then no error, the walk goes on ("Pick
 //  up item" on the way, "Pick up stone" for a stone that is fetched).
-//  The Rare Candies of the story (story_spec.py candy(): "RareCandyMtMoon",
+//  The Rare Candies of the story (the generator's candy(): "RareCandyMtMoon",
 //  "RareCandyRoute9", ...) are extras on the way, not needed for the story:
 //  one that is gone is passed by too. (Not the LAX INCENSE: its segment
 //  needs it.)

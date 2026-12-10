@@ -446,6 +446,9 @@ struct StoryRuntime{
     //  The game saved and story_saved() has not noted it yet: a stop in
     //  between (see story_save_and_note()).
     bool save_unnoted = false;
+    //  The picture of the last save card kept (Screenshots/AutoStory/saves),
+    //  named when the program stops after failures.
+    std::string last_save_picture;
 
     //  Experimental (the option "Progress on the video"): the main events
     //  of the run (the step, each battle's result, a level, a heal, a save,
@@ -692,7 +695,7 @@ std::string story_read_people(StoryRuntime& rt);
 //  (Rarely seen: the game itself closes that box on the next press of the
 //  d-pad in another direction than the last talk's, WaitForAorBPress() in
 //  scrcmd.c, and the walk goes on. No run of the story ever logged it. So
-//  where a REPEL ends is counted by the generator, story.py: repel_plan().)
+//  where a REPEL ends is counted by the generator, Builder: repel_plan().)
 bool story_close_repel_text(StoryRuntime& rt);
 
 //  Close menus and text boxes until the player can move.

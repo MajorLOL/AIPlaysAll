@@ -1,63 +1,36 @@
 name: FRLG generator in C++
 
-# The FRLG AutoStory generator (SerialPrograms/Scripts/PokemonFRLG/AutoStory/,
-# Python) is being moved to C++ (SerialPrograms/Tools/FRLGStoryGen/), one part
-# at a time. Each part has to give the same answers as the Python one:
+# The FRLG AutoStory generator (SerialPrograms/Tools/FRLGStoryGen/, C++) on
+# Windows, Linux and macOS: it builds, writes every header and guide again
+# from pret/pokefirered and pret/pokeemerald (the revisions they are made
+# from), and each has to be the one in the repository, byte for byte. So a
+# change to the story that is not written out (or a header edited by hand)
+# fails here. The battle simulations and the other tools run once each, with
+# a few battles or laps.
 #
-#   1. trace: runs the Python generator on pret/pokefirered (the revision the
-#      headers are made from) and records every route search it does
-#      (check/trace_engine.py). It also checks that the header it writes is
-#      the one in the repository, byte for byte. About 20 minutes.
-#      It writes the story (story_spec.py) as JSON lines too
-#      (check/spec_dump.py), and keeps the story.json the generator writes.
-#   2. check: builds the C++ generator on Windows, Linux and macOS, does
-#      every recorded search again (each answer has to be the same) and
-#      holds its story against the Python one, segment by segment: the spec
-#      (story_spec.py), then the built story of each starter (story.py), every
-#      segment and every leg; at last it writes the header itself and it has to
-#      be the one in the repository, byte for byte (story.json too), and so
-#      does PokemonFRLG_AutoStoryDex.h (gen_dex.py, the battle data) and
-#      PokemonFRLG_AutoStoryDexCollection.h (dex_availability.py and
-#      dex_report.py; their page Pokedex-Availability.md too), and the guide
-#      docs/FRLG-AUTOSTORY.md (chapter_guide.py).
-#   The Emerald generator (SerialPrograms/Scripts/PokemonRSE/AutoStory/) is
-#   held the same way on pret/pokeemerald: its spec, the built story of each
-#   starter and PokemonRSE_AutoStoryData.h.
-#   The battle simulations (battle_sim.py, team_sim.py, x_items_sim.py,
-#   league_again_sim.py, move_audit.py), the Nugget Bridge walk
-#   (nugget_bridge_walk.py) and the log check (log_video_check.py, on a
-#   made-up log) run in Python and in C++, a few battles or laps each: with
-#   Python's random numbers the output has to be the same.
-#   The guide of start positions (start_positions.py): the page has to be the
-#   same as Python's and as the one in the repository, byte for byte. Its
-#   pictures are drawn by the C++ itself, so they are not compared with
-#   Pillow's (the text is in a font of its own).
-#
-# Runs only when the generator, its C++ port or this file changes.
+# Runs only when the generator, what it writes or this file changes.
 
 on:
   push:
     branches: [main]
     paths:
-      - 'SerialPrograms/Scripts/PokemonFRLG/AutoStory/**'
       - 'SerialPrograms/Tools/FRLGStoryGen/**'
+      - 'SerialPrograms/Scripts/PokemonFRLG/AutoStory/**'
       - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryData.h'
       - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDex.h'
       - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDexCollection.h'
-      - 'docs/FRLG-AUTOSTORY.md'
-      - 'SerialPrograms/Scripts/PokemonRSE/AutoStory/**'
       - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryData.h'
+      - 'docs/FRLG-AUTOSTORY.md'
       - '.github/workflows/frlg-storygen.yml'
   pull_request:
     paths:
-      - 'SerialPrograms/Scripts/PokemonFRLG/AutoStory/**'
       - 'SerialPrograms/Tools/FRLGStoryGen/**'
+      - 'SerialPrograms/Scripts/PokemonFRLG/AutoStory/**'
       - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryData.h'
       - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDex.h'
       - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDexCollection.h'
-      - 'docs/FRLG-AUTOSTORY.md'
-      - 'SerialPrograms/Scripts/PokemonRSE/AutoStory/**'
       - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryData.h'
+      - 'docs/FRLG-AUTOSTORY.md'
       - '.github/workflows/frlg-storygen.yml'
   workflow_dispatch:
 
@@ -71,105 +44,7 @@ env:
   POKEEMERALD_SHA: 6794a61d4d2d1efdc5a8002bd0fd05ac2a06f516
 
 jobs:
-  trace:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
-
-      - name: Python 3.13
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
-        with:
-          python-version: '3.13'
-
-      - name: pret/pokefirered
-        shell: bash
-        run: |
-          git init -q pokefirered
-          git -C pokefirered -c core.autocrlf=false fetch -q --depth 1 https://github.com/pret/pokefirered "$POKEFIRERED_SHA"
-          git -C pokefirered -c core.autocrlf=false checkout -q FETCH_HEAD
-
-      - name: pret/pokeemerald
-        shell: bash
-        run: |
-          git init -q pokeemerald
-          git -C pokeemerald -c core.autocrlf=false fetch -q --depth 1 https://github.com/pret/pokeemerald "$POKEEMERALD_SHA"
-          git -C pokeemerald -c core.autocrlf=false checkout -q FETCH_HEAD
-
-      - name: Python generator, every route search recorded
-        shell: bash
-        run: |
-          python3 SerialPrograms/Tools/FRLGStoryGen/check/trace_engine.py --trace routes.jsonl \
-              --decomp pokefirered --out out --no-images
-          cmp out/PokemonFRLG_AutoStoryData.h \
-              SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryData.h
-          gzip -9 routes.jsonl
-          gzip -9 -c out/story.json > story.json.gz
-          python3 SerialPrograms/Tools/FRLGStoryGen/check/spec_dump.py spec.jsonl
-          python3 SerialPrograms/Scripts/PokemonFRLG/AutoStory/gen_dex.py --decomp pokefirered --out dex-py.h
-          cmp dex-py.h SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDex.h
-          python3 SerialPrograms/Scripts/PokemonFRLG/AutoStory/dex_availability.py pokefirered dex-availability.json
-          python3 SerialPrograms/Scripts/PokemonFRLG/AutoStory/dex_report.py dex-availability.json \
-              Pokedex-Availability.md collection-py.h
-          cmp collection-py.h \
-              SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDexCollection.h
-
-      - name: Python Emerald generator
-        shell: bash
-        run: |
-          python3 SerialPrograms/Scripts/PokemonRSE/AutoStory/generate.py --decomp pokeemerald --out out-rse
-          cmp out-rse/PokemonRSE_AutoStoryData.h SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryData.h
-          cp out-rse/story.json rse-story.json
-          python3 SerialPrograms/Tools/FRLGStoryGen/check/spec_dump.py --emerald rse-spec.jsonl
-
-      - name: Python guide of start positions
-        shell: bash
-        run: |
-          pip install --quiet pillow==13.0.0
-          mkdir -p start-positions
-          python3 SerialPrograms/Scripts/PokemonFRLG/AutoStory/start_positions.py out/story.json pokefirered \
-              start-positions CHARMANDER > start-positions/stdout.txt
-          rm -rf start-positions/images
-
-      - name: Python battle simulations, a few battles each
-        shell: bash
-        env:
-          PYTHONHASHSEED: '0'
-        run: |
-          mkdir -p sims
-          cd SerialPrograms/Scripts/PokemonFRLG/AutoStory
-          d="$GITHUB_WORKSPACE/pokefirered"
-          python3 battle_sim.py --decomp "$d" --runs 30 > "$GITHUB_WORKSPACE/sims/battle-sim.txt"
-          python3 team_sim.py --decomp "$d" --runs 30 --team STARTER:70,LAPRAS:55,VAPOREON:55,ELECTRODE:55 > "$GITHUB_WORKSPACE/sims/team-sim.txt"
-          python3 team_sim.py --decomp "$d" --runs 5 --search --gauntlet --size 2 > "$GITHUB_WORKSPACE/sims/team-sim-search.txt"
-          python3 x_items_sim.py --decomp "$d" --runs 10 > "$GITHUB_WORKSPACE/sims/x-items-sim.txt"
-          python3 league_again_sim.py --decomp "$d" --runs 10 > "$GITHUB_WORKSPACE/sims/league-again-sim.txt"
-          python3 move_audit.py --decomp "$d" > "$GITHUB_WORKSPACE/sims/move-audit.txt"
-          python3 nugget_bridge_walk.py "$d" --laps 100 > "$GITHUB_WORKSPACE/sims/nugget-bridge-walk.txt"
-          cd "$GITHUB_WORKSPACE"
-          python3 SerialPrograms/Tools/FRLGStoryGen/check/make_video_log.py sims/a.log 1
-          python3 SerialPrograms/Tools/FRLGStoryGen/check/make_video_log.py sims/b.log 2
-          python3 SerialPrograms/Scripts/PokemonFRLG/AutoStory/log_video_check.py sims/a.log sims/b.log sims/a.log \
-              > sims/log-video-check.txt
-
-      - name: Keep the recorded searches
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
-        with:
-          name: frlg-routes
-          path: |
-            routes.jsonl.gz
-            spec.jsonl
-            story.json.gz
-            Pokedex-Availability.md
-            rse-story.json
-            rse-spec.jsonl
-            sims/
-            start-positions/
-          retention-days: 7
-
   check:
-    needs: trace
     strategy:
       fail-fast: false
       matrix:
@@ -200,104 +75,66 @@ jobs:
           cmake -S SerialPrograms/Tools/FRLGStoryGen -B build -DCMAKE_BUILD_TYPE=Release
           cmake --build build --config Release --parallel
 
-      - name: The recorded searches
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
-        with:
-          name: frlg-routes
-
-      - name: Every search again in C++
-        shell: bash
-        run: |
-          gzip -d routes.jsonl.gz
-          exe=build/frlg_storygen
-          if [ -f build/Release/frlg_storygen.exe ]; then exe=build/Release/frlg_storygen.exe; fi
-          "$exe" check-routes --decomp pokefirered --trace routes.jsonl --show 10
-
-      - name: The story, segment by segment
+      - name: The story header
         shell: bash
         run: |
           exe=build/frlg_storygen
           if [ -f build/Release/frlg_storygen.exe ]; then exe=build/Release/frlg_storygen.exe; fi
-          "$exe" check-spec --expect spec.jsonl
-
-      - name: The built story of each starter
-        shell: bash
-        run: |
-          gzip -d story.json.gz
-          exe=build/frlg_storygen
-          if [ -f build/Release/frlg_storygen.exe ]; then exe=build/Release/frlg_storygen.exe; fi
-          "$exe" check-story --decomp pokefirered --expect story.json --show 10
-
-      - name: The header, written by the C++ generator
-        shell: bash
-        run: |
-          exe=build/frlg_storygen
-          if [ -f build/Release/frlg_storygen.exe ]; then exe=build/Release/frlg_storygen.exe; fi
-          "$exe" generate --decomp pokefirered --out out-cpp --no-images
-          cmp out-cpp/PokemonFRLG_AutoStoryData.h \
+          "$exe" generate --decomp pokefirered --out out --no-images
+          cmp out/PokemonFRLG_AutoStoryData.h \
               SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryData.h
-          cmp out-cpp/story.json story.json
 
-      - name: The guide of start positions, written by the C++ generator
+      - name: The guide of start positions
         shell: bash
         run: |
           exe=build/frlg_storygen
           if [ -f build/Release/frlg_storygen.exe ]; then exe=build/Release/frlg_storygen.exe; fi
-          "$exe" start-positions story.json pokefirered start-cpp CHARMANDER > start-cpp-stdout.txt
-          diff --strip-trailing-cr start-positions/stdout.txt start-cpp-stdout.txt
-          cmp start-cpp/START-POSITIONS.md start-positions/START-POSITIONS.md
-          cmp start-cpp/START-POSITIONS.md SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/START-POSITIONS.md
-          ls start-cpp/images | wc -l
+          "$exe" start-positions out/story.json pokefirered start CHARMANDER
+          cmp start/START-POSITIONS.md SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/START-POSITIONS.md
+          diff <(ls start/images) <(ls SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/images)
 
-      - name: The battle data, written by the C++ generator
-        shell: bash
-        run: |
-          exe=build/frlg_storygen
-          if [ -f build/Release/frlg_storygen.exe ]; then exe=build/Release/frlg_storygen.exe; fi
-          "$exe" gen-dex --decomp pokefirered --out dex-cpp.h
-          cmp dex-cpp.h \
-              SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDex.h
-
-      - name: The Pokedex collection table, written by the C++ generator
-        shell: bash
-        run: |
-          exe=build/frlg_storygen
-          if [ -f build/Release/frlg_storygen.exe ]; then exe=build/Release/frlg_storygen.exe; fi
-          "$exe" gen-collection --decomp pokefirered --out collection-cpp.h --md availability-cpp.md
-          cmp collection-cpp.h \
-              SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDexCollection.h
-          cmp availability-cpp.md Pokedex-Availability.md
-
-      - name: The guide to the chapters, written by the C++ generator
+      - name: The guide to the chapters
         shell: bash
         run: |
           exe=build/frlg_storygen
           if [ -f build/Release/frlg_storygen.exe ]; then exe=build/Release/frlg_storygen.exe; fi
           "$exe" chapter-guide --repo . --check
 
-      - name: Emerald, written by the C++ generator
+      - name: The battle data
         shell: bash
         run: |
           exe=build/frlg_storygen
           if [ -f build/Release/frlg_storygen.exe ]; then exe=build/Release/frlg_storygen.exe; fi
-          "$exe" check-spec --game emerald --expect rse-spec.jsonl
-          "$exe" check-story --game emerald --decomp pokeemerald --expect rse-story.json --show 10
-          "$exe" generate --game emerald --decomp pokeemerald --out out-rse-cpp
-          cmp out-rse-cpp/PokemonRSE_AutoStoryData.h SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryData.h
-          cmp out-rse-cpp/story.json rse-story.json
+          "$exe" gen-dex --decomp pokefirered --out dex.h
+          cmp dex.h SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDex.h
 
-      - name: The battle simulations in C++
+      - name: The Pokedex collection table
         shell: bash
         run: |
-          exe="$PWD/build/frlg_storygen"
-          if [ -f build/Release/frlg_storygen.exe ]; then exe="$PWD/build/Release/frlg_storygen.exe"; fi
+          exe=build/frlg_storygen
+          if [ -f build/Release/frlg_storygen.exe ]; then exe=build/Release/frlg_storygen.exe; fi
+          "$exe" gen-collection --decomp pokefirered --out collection.h --md availability.md
+          cmp collection.h \
+              SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDexCollection.h
+
+      - name: Emerald
+        shell: bash
+        run: |
+          exe=build/frlg_storygen
+          if [ -f build/Release/frlg_storygen.exe ]; then exe=build/Release/frlg_storygen.exe; fi
+          "$exe" generate --game emerald --decomp pokeemerald --out out-rse
+          cmp out-rse/PokemonRSE_AutoStoryData.h SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryData.h
+
+      - name: The battle simulations and tools, once each
+        shell: bash
+        run: |
+          exe=build/frlg_storygen
+          if [ -f build/Release/frlg_storygen.exe ]; then exe=build/Release/frlg_storygen.exe; fi
           d=pokefirered
-          same(){ diff --strip-trailing-cr "sims/$1.txt" - && echo "$1: the same"; }
-          "$exe" battle-sim --decomp "$d" --runs 30 | same battle-sim
-          "$exe" team-sim --decomp "$d" --runs 30 --team STARTER:70,LAPRAS:55,VAPOREON:55,ELECTRODE:55 | same team-sim
-          "$exe" team-sim --decomp "$d" --runs 5 --search --gauntlet --size 2 | same team-sim-search
-          "$exe" x-items-sim --decomp "$d" --runs 10 | same x-items-sim
-          "$exe" league-again-sim --decomp "$d" --runs 10 | same league-again-sim
-          "$exe" move-audit --decomp "$d" | same move-audit
-          "$exe" nugget-bridge-walk "$d" --laps 100 | same nugget-bridge-walk
-          "$exe" log-video-check sims/a.log sims/b.log sims/a.log | same log-video-check
+          "$exe" battle-sim --decomp "$d" --runs 30 | tail -5
+          "$exe" team-sim --decomp "$d" --runs 30 --team STARTER:70,LAPRAS:55,VAPOREON:55,ELECTRODE:55 | tail -5
+          "$exe" team-sim --decomp "$d" --runs 5 --search --gauntlet --size 2 | tail -5
+          "$exe" x-items-sim --decomp "$d" --runs 10 | tail -5
+          "$exe" league-again-sim --decomp "$d" --runs 10 | tail -5
+          "$exe" move-audit --decomp "$d" | tail -5
+          "$exe" nugget-bridge-walk "$d" --laps 100 | tail -5

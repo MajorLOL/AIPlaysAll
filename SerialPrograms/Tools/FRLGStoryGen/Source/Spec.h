@@ -2,7 +2,7 @@
  *
  *  From: https://github.com/PokemonAutomation/
  *
- *  The C++ form of SerialPrograms/Scripts/PokemonFRLG/AutoStory/story_spec.py:
+ *  The C++ form of the former Python generator's story_spec.py:
  *  the main story as a list of segments, each a list of steps. The steps are
  *  JSON values built in the same shape (and the same key order) as the
  *  Python dicts, so check-spec can hold the two side by side, and the story

@@ -2,7 +2,7 @@
  *
  *  From: https://github.com/PokemonAutomation/
  *
- *  The C++ form of SerialPrograms/Scripts/PokemonFRLG/AutoStory/frlg_data.py.
+ *  The C++ form of the former Python generator's frlg_data.py.
  *  Everything is read straight from a checkout of pret/pokefirered:
  *    data/maps/<Map>/map.json          objects, warps, triggers, connections
  *    data/layouts/layouts.json         size + tilesets of every layout
@@ -30,7 +30,7 @@ namespace FRLGStoryGen{
 
 
 //  The game of the decompilation: pret/pokefirered, or pret/pokeemerald
-//  (SerialPrograms/Scripts/PokemonRSE/AutoStory/rse_data.py). Emerald has
+//  (the former Python Emerald generator's rse_data.py). Emerald has
 //  16-bit metatile attributes (bits 0-7 behavior), its behaviors as an enum,
 //  the wild encounters of a tile from the behavior's tile flags
 //  (src/metatile_behavior.c), 512 metatiles in a primary tileset and no map

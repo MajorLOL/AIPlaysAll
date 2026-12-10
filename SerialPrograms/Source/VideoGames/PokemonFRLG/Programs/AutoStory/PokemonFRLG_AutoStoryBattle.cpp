@@ -2705,7 +2705,7 @@ StoryBattleResult run_story_battle(
             }
             //  "X items instead of training": the items of the plan for this
             //  fight, one a turn, against the trainer's Pokemon the plan names
-            //  (x_items_sim.py: the one that hurts the lead least), while the
+            //  (x-items-sim: the one that hurts the lead least), while the
             //  lead is out and its HP above half. A turn on an item is a free
             //  hit for the foe: against the others they cost more than they
             //  bring.

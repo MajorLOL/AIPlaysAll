@@ -2,14 +2,9 @@
  *
  *  From: https://github.com/PokemonAutomation/
  *
- *  The C++ port of the FRLG AutoStory generator
- *  (SerialPrograms/Scripts/PokemonFRLG/AutoStory/), one part at a time.
- *  While the port is under way, each part is held to the Python version:
- *
- *    frlg_storygen check-routes --decomp <pokefirered> --trace <routes.jsonl>
- *
- *  does every route search that check/trace_engine.py recorded during a run
- *  of generate.py, under the same world state, and compares the answers.
+ *  The AutoStory generator of FireRed/LeafGreen and Emerald: the story
+ *  headers, the battle data, the guides, and the battle simulations. See
+ *  ../README.md.
  *
  */
 
@@ -41,33 +36,26 @@ namespace{
 int usage(){
     std::fprintf(stderr,
         "Usage:\n"
-        "  frlg_storygen check-routes --decomp <pokefirered> --trace <routes.jsonl> [--show N]\n"
-        "      Does every route search of the trace and compares the answer with\n"
-        "      the Python engine's. Exit code 1 when one differs.\n"
-        "  frlg_storygen check-spec --expect <spec.jsonl> [--partial]\n"
-        "      Compares the story (initial state, then each segment) with the\n"
-        "      lines check/spec_dump.py wrote. --partial: only the segments the\n"
-        "      C++ has so far (while the story is being moved).\n"
         "  frlg_storygen generate --decomp <pokefirered> --out <dir> [--variants A,B] [--no-images]\n"
         "      Builds the story of each starter and writes PokemonFRLG_AutoStoryData.h,\n"
-        "      story.json and STORY.md (as generate.py), and every leg drawn on its\n"
+        "      story.json and STORY.md, and every leg drawn on its\n"
         "      maps with the game's graphics in <dir>/images/ (to check by eye; not\n"
         "      for the repository), listed in STORY.md. --no-images: no pictures.\n"
-        "  --game emerald (generate, check-story, check-spec): Pokemon Emerald on\n"
-        "      pret/pokeemerald (PokemonRSE/AutoStory/generate.py): writes\n"
+        "  --game emerald (generate, check-story): Pokemon Emerald on\n"
+        "      pret/pokeemerald: writes\n"
         "      PokemonRSE_AutoStoryData.h; starters TREECKO,TORCHIC,MUDKIP.\n"
         "  frlg_storygen check-story --decomp <pokefirered> --expect <story.json> [--variants A,B] [--show N]\n"
         "      Builds the story for each starter and compares every segment and\n"
-        "      every leg with the story.json of generate.py.\n"
+        "      every leg with a story.json written before (by generate).\n"
         "  frlg_storygen gen-dex --decomp <pokefirered> --out <file>\n"
         "      Writes PokemonFRLG_AutoStoryDex.h: moves, species and the type chart\n"
-        "      for the AutoStory's battles (as gen_dex.py).\n"
+        "      for the AutoStory's battles.\n"
         "  frlg_storygen gen-collection --decomp <pokefirered> --out <file> [--md <file>] [--json <file>]\n"
         "      Writes PokemonFRLG_AutoStoryDexCollection.h: every Pokemon one save can\n"
-        "      register, per game and starter (as dex_availability.py + dex_report.py);\n"
-        "      --md the page Pokedex-Availability.md, --json what dex_availability.py writes.\n"
+        "      register, per game and starter; --md the page Pokedex-Availability.md,\n"
+        "      --json the same as JSON.\n"
         "  frlg_storygen chapter-guide --repo <repository> [--out <file>] [--check]\n"
-        "      Writes docs/FRLG-AUTOSTORY.md, the guide to the chapters (as chapter_guide.py);\n"
+        "      Writes docs/FRLG-AUTOSTORY.md, the guide to the chapters;\n"
         "      --check writes nothing and fails when the guide in the repository is not it.\n"
         "  frlg_storygen battle-sim --decomp <pokefirered> [--runs 1000] [--want 0.9] [--starter S] [--fight F]\n"
         "  frlg_storygen team-sim --decomp <pokefirered> [--team NAME:LEVEL,...] [--search] [--gauntlet] ...\n"
@@ -79,184 +67,8 @@ int usage(){
         "  frlg_storygen start-positions <story.json> <pokefirered> <guide_dir> [CHARMANDER] [--images-url URL]\n"
         "      Writes <guide_dir>/START-POSITIONS.md and its pictures (a plan drawn\n"
         "      from the game data) for every place the AutoStory can start from.\n"
-        "      The simulations and checks (as battle_sim.py, team_sim.py, x_items_sim.py,\n"
-        "      league_again_sim.py, move_audit.py, nugget_bridge_walk.py and\n"
-        "      log_video_check.py, with the same random numbers).\n"
     );
     return 2;
-}
-
-Node node_from_json(const Decomp& d, const Json& j){
-    const auto& a = j.items();
-    const MapData* m = d.find(a[0].as_string());
-    if (m == nullptr){
-        throw std::runtime_error("Unknown map in trace: " + a[0].as_string());
-    }
-    return Node{m->index, (int)a[1].as_int(), (int)a[2].as_int(), (int)a[3].as_int(), a[4].as_bool()};
-}
-
-int map_index(const Decomp& d, const std::string& id){
-    const MapData* m = d.find(id);
-    if (m == nullptr || m->id != id){
-        //  A map the decompilation does not have: no tile is ever on it.
-        return -1;
-    }
-    return m->index;
-}
-
-int check_routes(const std::string& decomp_path, const std::string& trace_path, int show){
-    auto t0 = std::chrono::steady_clock::now();
-    Decomp decomp(decomp_path);
-    GameData gd(decomp);
-    auto t1 = std::chrono::steady_clock::now();
-    std::fprintf(stderr, "Decompilation read: %zu maps (%.1f s)\n", decomp.maps().size(),
-        std::chrono::duration<double>(t1 - t0).count());
-
-    std::ifstream f(trace_path, std::ios::binary);
-    if (!f){
-        std::fprintf(stderr, "Cannot open %s\n", trace_path.c_str());
-        return 2;
-    }
-    WorldState state;
-    std::unique_ptr<Engine> engine;
-    size_t searches = 0, same = 0, states = 0, line_no = 0;
-    std::string line;
-    while (std::getline(f, line)){
-        line_no++;
-        if (!line.empty() && line.back() == '\r'){
-            line.pop_back();
-        }
-        if (line.empty()){
-            continue;
-        }
-        if (line.compare(0, 9, "{\"state\":") == 0){
-            Json j = Json::parse(line);
-            state = WorldState::from_json(*j.get("value"));
-            engine = std::make_unique<Engine>(decomp, gd, state);
-            states++;
-            continue;
-        }
-        if (!engine){
-            std::fprintf(stderr, "Line %zu: a search before any world state\n", line_no);
-            return 2;
-        }
-        size_t a = line.rfind(",\"a\":");
-        if (a == std::string::npos || line.back() != '}'){
-            std::fprintf(stderr, "Line %zu: not a search\n", line_no);
-            return 2;
-        }
-        std::string expected = line.substr(a + 5, line.size() - a - 6);
-        Json q = *Json::parse(line.substr(0, a) + "}").get("q");
-
-        Node start = node_from_json(decomp, *q.get("start"));
-        Goals goals;
-        const Json& g = *q.get("goals");
-        if (const Json* maps = g.get("maps")){
-            goals.by_map = true;
-            for (const Json& m : maps->items()){
-                goals.maps.insert(map_index(decomp, m.as_string()));
-            }
-        }else{
-            for (const Json& t : g.get("tiles")->items()){
-                const auto& v = t.items();
-                goals.tiles.emplace(map_index(decomp, v[0].as_string()), (int)v[1].as_int(), (int)v[2].as_int());
-            }
-        }
-        const Json* fj = q.get("facing");
-        int facing = (fj == nullptr || fj->is_null()) ? NO_DIR : dir_from_name(fj->as_string());
-        size_t max_nodes = (size_t)q.get("max_nodes")->as_int();
-        std::set<int> allowed;
-        const Json* aj = q.get("allowed");
-        bool has_allowed = aj != nullptr && !aj->is_null();
-        if (has_allowed){
-            for (const Json& m : aj->items()){
-                allowed.insert(map_index(decomp, m.as_string()));
-            }
-        }
-
-        auto result = engine->route(start, goals, facing, max_nodes, has_allowed ? &allowed : nullptr);
-        std::string got;
-        if (!result){
-            got = "null";
-        }else{
-            got = "[";
-            bool first = true;
-            for (const RouteStep& s : *result){
-                if (!first){
-                    got += ",";
-                }
-                first = false;
-                got += "[";
-                got += edge_json(decomp, s.edge);
-                got += ",";
-                got += node_json(decomp, s.node);
-                got += "]";
-            }
-            got += "]";
-        }
-        searches++;
-        if (got == expected){
-            same++;
-        }else if (show > 0){
-            show--;
-            std::fprintf(stderr, "\nDIFFERENT, line %zu: %s\n", line_no, line.substr(0, a).substr(5, 400).c_str());
-            size_t k = 0;
-            while (k < got.size() && k < expected.size() && got[k] == expected[k]){
-                k++;
-            }
-            size_t from = k > 200 ? k - 200 : 0;
-            std::fprintf(stderr, "  Python: ...%s\n", expected.substr(from, 500).c_str());
-            std::fprintf(stderr, "  C++:    ...%s\n", got.substr(from, 500).c_str());
-        }
-    }
-    auto t2 = std::chrono::steady_clock::now();
-    std::fprintf(stderr, "\n%zu route searches under %zu world states: %zu the same, %zu different (%.1f s)\n",
-        searches, states, same, searches - same, std::chrono::duration<double>(t2 - t1).count());
-    return same == searches ? 0 : 1;
-}
-
-int check_spec(const std::string& expect_path, bool partial, Game game){
-    std::ifstream f(expect_path, std::ios::binary);
-    if (!f){
-        std::fprintf(stderr, "Cannot open %s\n", expect_path.c_str());
-        return 2;
-    }
-    std::vector<std::string> expected;
-    std::string line;
-    while (std::getline(f, line)){
-        if (!line.empty() && line.back() == '\r'){
-            line.pop_back();
-        }
-        expected.push_back(line);
-    }
-    const Json& spec = game == Game::EMERALD ? Spec::Emerald::story_spec() : Spec::story_spec();
-    std::vector<std::string> got{spec.get("initial_state")->dump_ordered()};
-    std::vector<std::string> ids{"initial_state"};
-    for (const Json& seg : spec.get("segments")->items()){
-        got.push_back(seg.dump_ordered());
-        ids.push_back(seg.get("id")->as_string());
-    }
-    size_t same = 0, different = 0;
-    for (size_t i = 0; i < got.size() && i < expected.size(); i++){
-        if (got[i] == expected[i]){
-            same++;
-            continue;
-        }
-        different++;
-        size_t k = 0;
-        while (k < got[i].size() && k < expected[i].size() && got[i][k] == expected[i][k]){
-            k++;
-        }
-        size_t from = k > 150 ? k - 150 : 0;
-        std::fprintf(stderr, "\nDIFFERENT: %s\n  Python: ...%s\n  C++:    ...%s\n", ids[i].c_str(),
-            expected[i].substr(from, 300).c_str(), got[i].substr(from, 300).c_str());
-    }
-    std::fprintf(stderr, "\nStory: %zu of %zu parts the same, %zu different (C++ has %zu, Python %zu)\n",
-        same, expected.size(), different, got.size(), expected.size());
-    if (different != 0){
-        return 1;
-    }
-    return (partial || got.size() == expected.size()) ? 0 : 1;
 }
 
 void show_difference(const char* what, const std::string& id, const std::string& a, const std::string& b){
@@ -265,7 +77,7 @@ void show_difference(const char* what, const std::string& id, const std::string&
         k++;
     }
     size_t from = k > 150 ? k - 150 : 0;
-    std::fprintf(stderr, "\nDIFFERENT %s %s\n  Python: ...%s\n  C++:    ...%s\n", what, id.c_str(),
+    std::fprintf(stderr, "\nDIFFERENT %s %s\n  before: ...%s\n  now:    ...%s\n", what, id.c_str(),
         a.substr(from, 300).c_str(), b.substr(from, 300).c_str());
 }
 
@@ -417,7 +229,7 @@ int main(int argc, char* argv[]){
     }
     std::string cmd = argv[1];
     {
-        //  The battle simulations take the arguments of their Python scripts.
+        //  The battle simulations and tools: arguments of their own.
         using namespace Sim;
         int (*sim)(const std::vector<std::string>&) =
             cmd == "battle-sim" ? battle_sim_main :
@@ -437,19 +249,16 @@ int main(int argc, char* argv[]){
             }
         }
     }
-    std::string decomp, trace, expect, out, md, json, repo;
+    std::string decomp, expect, out, md, json, repo;
     bool check = false;
     std::string variants;
     Game game = Game::FRLG;
     int show = 5;
-    bool partial = false;
     bool images = true;
     for (int i = 2; i < argc; i++){
         std::string a = argv[i];
         if (a == "--decomp" && i + 1 < argc){
             decomp = argv[++i];
-        }else if (a == "--trace" && i + 1 < argc){
-            trace = argv[++i];
         }else if (a == "--expect" && i + 1 < argc){
             expect = argv[++i];
         }else if (a == "--out" && i + 1 < argc){
@@ -473,8 +282,6 @@ int main(int argc, char* argv[]){
             }
         }else if (a == "--no-images"){
             images = false;
-        }else if (a == "--partial"){
-            partial = true;
         }else if (a == "--show" && i + 1 < argc){
             show = std::atoi(argv[++i]);
         }else{
@@ -485,9 +292,6 @@ int main(int argc, char* argv[]){
         variants = game == Game::EMERALD ? "TREECKO,TORCHIC,MUDKIP" : "BULBASAUR,SQUIRTLE,CHARMANDER";
     }
     try{
-        if (cmd == "check-routes" && !decomp.empty() && !trace.empty()){
-            return check_routes(decomp, trace, show);
-        }
         if (cmd == "generate" && !decomp.empty() && !out.empty()){
             return game == Game::EMERALD ? generate_emerald(decomp, out, variants) : generate(decomp, out, variants, images);
         }
@@ -511,9 +315,6 @@ int main(int argc, char* argv[]){
         }
         if (cmd == "check-story" && !decomp.empty() && !expect.empty()){
             return check_story(decomp, expect, variants, show, game);
-        }
-        if (cmd == "check-spec" && !expect.empty()){
-            return check_spec(expect, partial, game);
         }
     }catch (const std::exception& e){
         std::fprintf(stderr, "Error: %s\n", e.what());
