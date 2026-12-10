@@ -3145,6 +3145,7 @@ void story_save(StoryRuntime& rt, bool has_pokedex, bool has_pokemon){
             const std::string kept = story_keep_picture(rt, "saves", rt.segment_id.empty() ? std::string("save") : rt.segment_id);
             if (!kept.empty()){
                 console.log("The save card is kept at " + kept + ".");
+                rt.last_save_picture = kept;
             }
         }
         pbf_press_button(context, BUTTON_A, 320ms, 200ms);

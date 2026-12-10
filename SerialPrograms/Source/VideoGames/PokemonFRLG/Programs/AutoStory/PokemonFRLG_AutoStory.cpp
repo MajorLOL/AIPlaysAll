@@ -3451,6 +3451,39 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     size_t rescued_segment = (size_t)-1;    //  the Twitch chat's rescue mission was played for it
     size_t failed_step = (size_t)-1;
     std::string last_failure;   //  what the last failure from that save said
+    //  The tries in a row from that save that ended with that same failure,
+    //  and the pictures kept of the failures from it.
+    uint16_t same_failures = 0;
+    std::vector<std::string> failure_pictures;
+    //  A stop after failures: one block in the log with everything a person
+    //  needs to look at (Grok's review of 10 December 2026: "a clear error
+    //  and the picture of the save card").
+    auto log_stop = [&](const std::string& why, const std::string& failure){
+        const StorySegment& at = script.segments[resume_segment];
+        std::string label;
+        if (resume_step < at.step_count){
+            const StoryStep& step = script.step(at, resume_step);
+            if (step.label != nullptr && step.label[0] != 0){
+                label = " (" + std::string(step.label) + ")";
+            }
+        }
+        std::string text = "AutoStory stopped: " + why + "\n";
+        text += "    Failure: " + failure + "\n";
+        text += "    Tries from the last save: " + std::to_string(failures) +
+            (same_failures > 1 ? ", the same failure the last " + std::to_string(same_failures) + " times" : std::string()) + "\n";
+        text += "    The last save: " + std::string(at.id) + " step " + std::to_string(resume_step + 1) + label + "\n";
+        if (!rt.last_save_picture.empty()){
+            text += "    Picture of the last save card: " + rt.last_save_picture + "\n";
+        }
+        for (const std::string& picture : failure_pictures){
+            text += "    Picture of a failure: " + picture + "\n";
+        }
+        text += "    To go on: fix what the pictures show (or play past it by hand and save), then start at " +
+            std::string(at.id) + " step " + std::to_string(resume_step + 1) +
+            " (or where you saved by hand). Copy for Claude under the log sends all of this.";
+        env.log(text, COLOR_RED);
+        AIPlaysAll::story_progress_note("Stopped: " + why);
+    };
     //  A loss in the League: the training for it, and how often it was lost.
     size_t league_training = (size_t)-1;
     for (size_t i = 0; i < script.segment_count; i++){
@@ -3720,6 +3753,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             //  The screen of the failure, before the reset takes it away
             //  (dayfine's fork, AutoStory-Lessons.md, rule 3: "a retry is
             //  not a fix"; the picture tells what to fix).
+            std::string kept_picture;
             {
                 const OperationFailedExceptionWithScreenshot* with_picture =
                     dynamic_cast<const OperationFailedExceptionWithScreenshot*>(&e);
@@ -3730,6 +3764,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 );
                 if (!kept.empty()){
                     env.log("The screen of the failure (" + e.message() + ") is kept at " + kept + ".", COLOR_RED);
+                    kept_picture = kept;
                 }
             }
             story_note(
@@ -3870,18 +3905,28 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 legendary_misses = 0;
                 failed_segment = resume_segment;
                 failed_step = resume_step;
+                failure_pictures.clear();
+            }
+            if (!kept_picture.empty()){
+                failure_pictures.push_back(kept_picture);
+                if (failure_pictures.size() > 6){
+                    failure_pictures.erase(failure_pictures.begin());
+                }
             }
             //  The same failure as the try before from this save: the reset
             //  brought the game back to the same stop (4 December: the
             //  walks out of Brock's and Lt. Surge's gyms, each reload the
             //  same). So the log tells a stop from bad luck.
             if (failures > 0 && e.message() == last_failure){
+                same_failures++;
                 env.log(
                     "The same failure as the try before, from the same save: the reset does not get past it. "
                     "The save is likely not where the route expects the player (see the pictures in "
                     "ErrorDumps).",
                     COLOR_RED
                 );
+            }else{
+                same_failures = 1;
             }
             last_failure = e.message();
             //  The League again (C13, C15). A loss costs nothing when the
@@ -4116,7 +4161,25 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                     //  (Claude could not play: the retries go on as without
                     //  the chat.)
                 }
+                //  The same failure three times in a row from the same save:
+                //  the reset brings the game back to the same stop each time,
+                //  and more retries only lose time (with "Retries" at 20, an
+                //  hour). Stop now and say what to look at.
+                if (same_failures >= 3 && failures <= RETRIES){
+                    log_stop(
+                        "the same failure " + std::to_string(same_failures) + " times in a row from the same save. "
+                        "A retry does not get past it, so the other " + std::to_string((uint16_t)RETRIES + 1 - failures) +
+                        " retries are not tried.",
+                        e.message()
+                    );
+                    throw;
+                }
                 if (failures > RETRIES){
+                    log_stop(
+                        "a step failed " + std::to_string(failures) + " times in a row (\"Retries\" is " +
+                        std::to_string((uint16_t)RETRIES) + ").",
+                        e.message()
+                    );
                     if (!saved_since_start && !start_where.empty()){
                         //  Nothing saved since the start (C15_01 started on
                         //  Three Island: out of the Pokemon Center as in
