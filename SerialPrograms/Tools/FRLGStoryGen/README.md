@@ -19,8 +19,8 @@ and needs no build of it.
 | 4 | `generate.py` (`PokemonFRLG_AutoStoryData.h`, byte for byte) | `Source/Generate.*` | Done: header, `story.json` and `STORY.md` byte for byte the same |
 | 5 | `gen_dex.py` (`PokemonFRLG_AutoStoryDex.h`, battle data) | `Source/Dex.*` | Done: byte for byte the same |
 | 5b | `dex_availability.py`, `dex_report.py` (`PokemonFRLG_AutoStoryDexCollection.h`, the Pokedex collection table) | `Source/DexAvailability.cpp`, `Source/DexReport.cpp` | Done: header and `Pokedex-Availability.md` byte for byte the same |
-| 5c | `chapter_guide.py` (`docs/FRLG-AUTOSTORY.md`) | | Next |
-| 6 | Remove the Python; the Emerald generator (`PokemonRSE/AutoStory/`, same engine) moves with it | | |
+| 5c | `chapter_guide.py` (`docs/FRLG-AUTOSTORY.md`) | `Source/ChapterGuide.*` | Done: byte for byte the same |
+| 6 | Next: remove the Python; the Emerald generator (`PokemonRSE/AutoStory/`, same engine) moves with it | | |
 
 The simulations (`battle_sim.py`, `team_sim.py`, `x_items_sim.py`,
 `league_again_sim.py`) and the tools for checking by eye (`render.py`,
@@ -63,6 +63,16 @@ writes the program's Pokedex collection table (every Pokemon one save can
 register, per game and starter, without trading) as `dex_availability.py`
 and `dex_report.py` do; `--md` also the page, `--json` what
 `dex_availability.py` writes in between.
+
+## Making the guide to the chapters
+
+```
+build-storygen/frlg_storygen chapter-guide --repo . [--check]
+```
+
+writes `docs/FRLG-AUTOSTORY.md` from the story, as `chapter_guide.py` does
+(no decompilation needed); `--check` writes nothing and fails when the guide
+in the repository is not up to date.
 
 ## Checking it against the Python generator
 
