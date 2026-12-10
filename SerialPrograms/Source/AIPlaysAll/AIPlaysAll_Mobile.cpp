@@ -1339,10 +1339,21 @@ bool MobileAgent::screen(QImage& picture, QString* error) const{
     if (!request("GET", "/v1/screen?format=jpeg", QByteArray(), reply, error)){
         return false;
     }
-    picture = QImage::fromData(reply.body, reply.body.startsWith("\xff\xd8") ? "JPG" : "PNG");
+    const QByteArray& body = reply.body;
+    const bool jpeg = body.startsWith("\xff\xd8");
+    picture = QImage::fromData(body, jpeg ? "JPG" : "PNG");
     if (picture.isNull()){
         if (error != nullptr){
-            *error = "the picture of the phone could not be read";
+            //  What came, so that a report says why: the kind, the size, and whether its end is there.
+            QString what;
+            if (jpeg){
+                what = body.endsWith("\xff\xd9") ? "JPEG" : "JPEG without its end";
+            }else if (body.startsWith("\x89PNG")){
+                what = body.right(12).startsWith(QByteArray("\0\0\0\0IEND", 8)) ? "PNG" : "PNG without its end";
+            }else{
+                what = "neither JPEG nor PNG";
+            }
+            *error = QString("the picture of the phone could not be read (%1, %2 bytes)").arg(what).arg(body.size());
         }
         return false;
     }
