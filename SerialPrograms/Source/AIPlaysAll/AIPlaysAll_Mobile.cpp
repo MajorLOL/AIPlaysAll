@@ -31,6 +31,7 @@
 #include <QProcessEnvironment>
 #include <QRegularExpression>
 #include <QStandardPaths>
+#include <QSslSocket>
 #include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QTextStream>
@@ -48,6 +49,7 @@
 #include "AIPlaysAll_PhoneH264.h"
 #include "AIPlaysAll_PhoneUsb.h"
 #include "AIPlaysAll_PiFinder.h"
+#include "AIPlaysAll_PiTls.h"
 #include "AIPlaysAll_PokemonGo.h"
 #include "AIPlaysAll_PokemonGoBattle.h"
 #include "AIPlaysAll_PokemonGoFight.h"
@@ -149,17 +151,9 @@ void forget_agent_address(const QString& host){
     g_addresses.erase(host);
 }
 
-//  Connects to the agent by its kept address; false (and the address is looked up again next time) when it cannot.
-bool connect_to_agent(QTcpSocket& socket, const QString& host, int port, int timeout_msec){
-    if (PhoneUsb::is_usb(host)){
-        //  The phone on this computer's USB: the agent of this computer (AIPlaysAll_PhoneUsb), on 127.0.0.1.
-        const int local = PhoneUsb::local_port();
-        if (local <= 0){
-            return false;
-        }
-        socket.connectToHost(QHostAddress(QHostAddress::LocalHost), (quint16)local);
-        return socket.waitForConnected(timeout_msec);
-    }
+//  Connects to a port of the agent by its kept address, without TLS; false (and the address is looked up again next
+//  time) when it cannot.
+bool connect_plain_to_agent(QTcpSocket& socket, const QString& host, int port, int timeout_msec){
     const QHostAddress address = agent_address(host);
     QElapsedTimer clock;
     clock.start();
@@ -180,6 +174,32 @@ bool connect_to_agent(QTcpSocket& socket, const QString& host, int port, int tim
         );
     }
     return true;
+}
+
+//  Connects to the agent: over TLS with its pinned certificate when it has one (agent 0.7.0, AIPlaysAll_PiTls.h),
+//  plain otherwise. False: no connection, "why" (when given) says why.
+bool connect_to_agent(QSslSocket& socket, const QString& host, int port, const QString& token, int timeout_msec, QString* why = nullptr){
+    if (PhoneUsb::is_usb(host)){
+        //  The phone on this computer's USB: the agent of this computer (AIPlaysAll_PhoneUsb), on 127.0.0.1.
+        //  (Nothing goes over a network: no TLS.)
+        const int local = PhoneUsb::local_port();
+        if (local <= 0){
+            return false;
+        }
+        socket.connectToHost(QHostAddress(QHostAddress::LocalHost), (quint16)local);
+        return socket.waitForConnected(timeout_msec);
+    }
+    QString error;
+    const bool ok = PiTls::connect(socket, host, port, token, timeout_msec,
+        [&host](QTcpSocket& plain, int to, int msec){
+            return connect_plain_to_agent(plain, host, to, msec);
+        },
+        error
+    );
+    if (!ok && why != nullptr){
+        *why = error.isEmpty() ? socket.errorString() : error;
+    }
+    return ok;
 }
 
 }
@@ -333,9 +353,10 @@ struct MobileH264Shared{
     QString read_once(bool& cannot){
         const int width = widest();
         const int size = size_for(width);
-        QTcpSocket socket;
-        if (!connect_to_agent(socket, host, port, 5000)){
-            return QString("cannot reach the Raspberry Pi at %1:%2 (%3)").arg(host).arg(port).arg(socket.errorString());
+        QSslSocket socket;
+        QString why;
+        if (!connect_to_agent(socket, host, port, token, 5000, &why)){
+            return QString("cannot reach the Raspberry Pi at %1:%2 (%3)").arg(host).arg(port).arg(why);
         }
         QElapsedTimer clock;
         clock.start();
@@ -620,9 +641,10 @@ QString MobileVideo::read_stream(){
     constexpr int STALL_MSEC = 10000;
     constexpr qsizetype MAX_PICTURE = 8 * 1024 * 1024;
 
-    QTcpSocket socket;
-    if (!connect_to_agent(socket, m_host, m_port, 5000)){
-        return QString("cannot reach the Raspberry Pi at %1:%2 (%3)").arg(m_host).arg(m_port).arg(socket.errorString());
+    QSslSocket socket;
+    QString why;
+    if (!connect_to_agent(socket, m_host, m_port, m_token, 5000, &why)){
+        return QString("cannot reach the Raspberry Pi at %1:%2 (%3)").arg(m_host).arg(m_port).arg(why);
     }
     QByteArray head = "GET /v1/video?fps=" + QByteArray::number(m_fps) + "&width=" + QByteArray::number(m_width) + " HTTP/1.1\r\n";
     head += "Host: " + m_host.toUtf8() + ":" + QByteArray::number(m_port) + "\r\n";
@@ -831,9 +853,10 @@ void MobileAudio::run(){
 
 QString MobileAudio::read_stream(){
     constexpr int STALL_MSEC = 10000;
-    QTcpSocket socket;
-    if (!connect_to_agent(socket, m_host, m_port, 5000)){
-        return QString("cannot reach the Raspberry Pi at %1:%2 (%3)").arg(m_host).arg(m_port).arg(socket.errorString());
+    QSslSocket socket;
+    QString why;
+    if (!connect_to_agent(socket, m_host, m_port, m_token, 5000, &why)){
+        return QString("cannot reach the Raspberry Pi at %1:%2 (%3)").arg(m_host).arg(m_port).arg(why);
     }
     QByteArray head = "GET /v1/audio HTTP/1.1\r\n";
     head += "Host: " + m_host.toUtf8() + ":" + QByteArray::number(m_port) + "\r\n";
@@ -1207,9 +1230,10 @@ bool MobileAgent::request(const char* method, const QString& path, const QByteAr
         return false;
     };
 
-    QTcpSocket socket;
-    if (!connect_to_agent(socket, m_host, m_port, m_timeout)){
-        return fail(QString("cannot reach the Raspberry Pi at %1:%2 (%3)").arg(m_host).arg(m_port).arg(socket.errorString()));
+    QSslSocket socket;
+    QString why;
+    if (!connect_to_agent(socket, m_host, m_port, m_token, m_timeout, &why)){
+        return fail(QString("cannot reach the Raspberry Pi at %1:%2 (%3)").arg(m_host).arg(m_port).arg(why));
     }
     QByteArray head;
     head += QByteArray(method) + " " + path.toUtf8() + " HTTP/1.1\r\n";
@@ -1458,7 +1482,7 @@ bool MobileAgent::ping_version(QString& version, QStringList& features, QString*
     return true;
 }
 
-const char* const NEWEST_AGENT = "0.6.0";
+const char* const NEWEST_AGENT = "0.7.0";
 
 bool older_agent(const QString& version, const QString& than){
     const QStringList a = version.split('.');
@@ -2378,7 +2402,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
     agent.setProcessEnvironment(environment);
     agent.setProcessChannelMode(QProcess::MergedChannels);
     agent.start(python, QStringList{
-        script, "--host", "127.0.0.1", "--port", "0",
+        script, "--host", "127.0.0.1", "--port", "0", "--tls-port", "0",
         "--adb", python, "--adb-arg", fake, "--token-file", token_file,
         "--video-cmd", python, "--video-arg", fake_video, "--video-arg", video_file,
         "--h264-cmd", python, "--h264-arg", fake_h264, "--h264-arg", h264_file,
@@ -2421,6 +2445,29 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
     QString error;
 
     check(phone.ping(&error), "ping: " + error);
+
+    //  TLS (agent 0.7.0, AIPlaysAll_PiTls.h): the proof of /v1/pin, and, when the agent could make its certificate
+    //  (openssl on this machine), every request from here on goes over its TLS port with the pinned certificate.
+    {
+        QString tls_log;
+        const int tls_failed = PiTls::run_self_check(tls_log);
+        for (const QString& line : tls_log.split('\n', Qt::SkipEmptyParts)){
+            check(line.trimmed().startsWith("OK"), "Pi TLS: " + line.mid(10));
+        }
+        check(tls_failed == 0, "the checks of Pi TLS");
+        PiTls::forget("127.0.0.1");
+        agent.waitForReadyRead(1000);
+        heard += agent.readAll();
+        const bool offered = heard.contains("TLS on port ");
+        MobileInfo info;
+        error.clear();
+        check(phone.info(info, &error), "info, the first request (it pins the certificate): " + error);
+        if (offered){
+            check(PiTls::pinned("127.0.0.1", port), "the agent offers TLS, and its certificate is pinned");
+        }else{
+            check(!PiTls::pinned("127.0.0.1", port), "no openssl here: the agent has no TLS, and the requests stay plain");
+        }
+    }
 
     //  Looking for the Pi on the network (AIPlaysAll_PiFinder): the agent is found by its answer.
     {

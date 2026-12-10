@@ -52,7 +52,7 @@ fi
 echo "== Packages =="
 #  The lists of packages first: old ones point at versions that are gone ("404 Not Found"). Tried three times.
 for i in 1 2 3; do
-  apt-get update && apt-get install -y --fix-missing adb python3 python3-venv ffmpeg curl git && break
+  apt-get update && apt-get install -y --fix-missing adb python3 python3-venv ffmpeg curl git openssl && break
   if [ "$i" = 3 ]; then echo "The packages could not be installed: is the Pi on the network, and is its date right? $(date)"; exit 1; fi
   echo "Trying the packages again in 20 seconds..."; sleep 20
 done
@@ -235,7 +235,7 @@ echo "(A line with 'device' is a phone that works; 'unauthorized': accept the qu
 
 echo
 echo "== What to enter in AIPlaysAll =="
-echo "Address: $(hostname -I | awk '{print $1}')   Port: 8765"
+echo "Address: $(hostname -I | awk '{print $1}')   Port: 8765 (TLS: 8768, pinned by AIPlaysAll)"
 if [ -n "${AIPLAYSALL_HIDE_TOKEN:-}" ]; then
   # Run by the first start of a card that AIPlaysAll prepared: this goes to install.log on the card,
   # which any computer can read. AIPlaysAll has the token already.

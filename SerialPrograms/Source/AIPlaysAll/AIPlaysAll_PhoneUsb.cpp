@@ -66,7 +66,8 @@ bool is_usb(const QString& host){
 namespace{
 
 //  What the agent of this computer says of itself (GET /v1/ping): the version of the agent whose protocol it speaks.
-const char* const VERSION = "0.6.0";
+//  (0.7.0 added TLS on the network; on this computer's own 127.0.0.1 there is nothing to encrypt, so it has no "tls".)
+const char* const VERSION = "0.7.0";
 const char* const SCRCPY_VERSION = "3.3.3";
 const char* const SCRCPY_SHA256 = "7e70323ba7f259649dd4acce97ac4fefbae8102b2c6d91e2e7be613fd5354be0";
 const char* const SCRCPY_DEVICE_PATH = "/data/local/tmp/aiplaysall-scrcpy-server.jar";

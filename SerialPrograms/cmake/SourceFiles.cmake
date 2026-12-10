@@ -1644,6 +1644,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PiAgentUpdate.h
     Source/AIPlaysAll/AIPlaysAll_PiFinder.cpp
     Source/AIPlaysAll/AIPlaysAll_PiFinder.h
+    Source/AIPlaysAll/AIPlaysAll_PiTls.cpp
+    Source/AIPlaysAll/AIPlaysAll_PiTls.h
     Source/AIPlaysAll/AIPlaysAll_PiCard.cpp
     Source/AIPlaysAll/AIPlaysAll_PiCard.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGo.cpp
