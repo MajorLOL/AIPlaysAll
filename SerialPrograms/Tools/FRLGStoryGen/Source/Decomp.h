@@ -29,6 +29,15 @@ namespace PokemonAutomation{
 namespace FRLGStoryGen{
 
 
+//  The game of the decompilation: pret/pokefirered, or pret/pokeemerald
+//  (SerialPrograms/Scripts/PokemonRSE/AutoStory/rse_data.py). Emerald has
+//  16-bit metatile attributes (bits 0-7 behavior), its behaviors as an enum,
+//  the wild encounters of a tile from the behavior's tile flags
+//  (src/metatile_behavior.c), 512 metatiles in a primary tileset and no map
+//  previews.
+enum class Game{ FRLG, EMERALD };
+
+
 //  The four directions in the order of the Python generator (DIR_LIST).
 enum Dir : int8_t{ UP = 0, DOWN = 1, LEFT = 2, RIGHT = 3, NO_DIR = -1 };
 const char* dir_name(int d);
@@ -40,8 +49,9 @@ extern const int DY[4];
 
 class Behaviors{
 public:
-    explicit Behaviors(const std::string& root);
+    Behaviors(const std::string& root, Game game);
     //  The value of an MB_ name; throws when there is none (Python: B.MB_X).
+    //  Emerald: -1 for a name it does not have (FRLG's MB_FALL_WARP...).
     int operator()(const std::string& name) const;
     //  ... or -1 (Python: B.by_name.get(name, -1)).
     int get(const std::string& name, int fallback = -1) const;
@@ -49,6 +59,7 @@ public:
     std::string name(int value) const;
 
 private:
+    bool m_missing_is_none = false;
     std::unordered_map<std::string, int> m_by_name;
     std::map<int, std::string> m_by_id;
 };
@@ -137,9 +148,14 @@ private:
 
 class Decomp{
 public:
-    explicit Decomp(const std::string& root);
+    explicit Decomp(const std::string& root, Game game = Game::FRLG);
 
     const std::string& root() const{ return m_root; }
+    Game game() const{ return m_game; }
+    bool emerald() const{ return m_game == Game::EMERALD; }
+    //  Emerald: the tile flags of a behavior (rse_data.Decomp).
+    bool surfable(int behavior) const;
+    int encounter_type(int behavior) const;
     const Behaviors& behaviors() const{ return m_behaviors; }
 
     const std::vector<std::unique_ptr<MapData>>& maps() const{ return m_maps; }
@@ -162,7 +178,9 @@ private:
     const Tileset& tileset(const std::string& symbol) const;
 
     std::string m_root;
+    Game m_game;
     Behaviors m_behaviors;
+    std::map<int, int> m_tile_flags;     //  Emerald: behavior -> 1 encounters | 2 surfable
     std::map<std::string, std::unique_ptr<Layout>> m_layouts;
     std::map<std::string, std::string> m_tileset_folders;
     std::map<std::string, std::string> m_previews;

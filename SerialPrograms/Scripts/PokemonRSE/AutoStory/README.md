@@ -14,6 +14,15 @@ walks, `story.py` turns the story into steps) on the map data of
 | `story_spec_emerald.py` | The story, segment by segment: the truck to Roxanne (12 segments). |
 | `generate.py` | Builds the three starters and writes the header (namespace `PokemonRSE::AutoStoryData`, the types of `PokemonFRLG_AutoStoryScript.h`), `story.json` and `STORY.md`. |
 
+The C++ generator does the same, byte for byte, and much faster
+(`SerialPrograms/Tools/FRLGStoryGen`, see its README):
+
+```
+build-storygen/frlg_storygen generate --game emerald --decomp /tmp/pokeemerald --out out
+```
+
+Both are checked against each other in CI on pret/pokeemerald revision `6794a61`.
+
 Run (Python 3.10+):
 
 ```

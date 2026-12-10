@@ -20,7 +20,11 @@ and needs no build of it.
 | 5 | `gen_dex.py` (`PokemonFRLG_AutoStoryDex.h`, battle data) | `Source/Dex.*` | Done: byte for byte the same |
 | 5b | `dex_availability.py`, `dex_report.py` (`PokemonFRLG_AutoStoryDexCollection.h`, the Pokedex collection table) | `Source/DexAvailability.cpp`, `Source/DexReport.cpp` | Done: header and `Pokedex-Availability.md` byte for byte the same |
 | 5c | `chapter_guide.py` (`docs/FRLG-AUTOSTORY.md`) | `Source/ChapterGuide.*` | Done: byte for byte the same |
-| 6 | Next: remove the Python; the Emerald generator (`PokemonRSE/AutoStory/`, same engine) moves with it | | |
+| 6 | `PokemonRSE/AutoStory/` (the Emerald generator: `rse_data.py`, `rse_engine.py`, `story_spec_emerald.py`, `generate.py`) | `Source/Decomp.*`, `Source/Engine.*`, `Source/Story_Steps.cpp` (with `Game::EMERALD`), `Source/Spec_Emerald.cpp`, `Source/Generate.*` | Done: spec, every segment and leg of the three starters, `PokemonRSE_AutoStoryData.h`, `story.json` and `STORY.md` byte for byte the same |
+| 7 | Next: the battle simulations (`battle_sim.py`, `team_sim.py`, `x_items_sim.py`, `league_again_sim.py`, `move_audit.py`) | | |
+| 8 | `render.py`, `start_positions.py` (the pictures and the start positions guide) | | |
+| 9 | `nugget_bridge_walk.py`, `log_video_check.py` | | |
+| 10 | Remove the Python | | |
 
 The simulations (`battle_sim.py`, `team_sim.py`, `x_items_sim.py`,
 `league_again_sim.py`) and the tools for checking by eye (`render.py`,
@@ -63,6 +67,23 @@ writes the program's Pokedex collection table (every Pokemon one save can
 register, per game and starter, without trading) as `dex_availability.py`
 and `dex_report.py` do; `--md` also the page, `--json` what
 `dex_availability.py` writes in between.
+
+## Emerald
+
+```
+build-storygen/frlg_storygen generate --game emerald --decomp /tmp/pokeemerald --out out-rse
+```
+
+builds the Emerald story (part 1: the truck to Roxanne) of TREECKO, TORCHIC
+and MUDKIP on a checkout of [pret/pokeemerald](https://github.com/pret/pokeemerald)
+(revision `6794a61`) and writes `PokemonRSE_AutoStoryData.h`, `story.json` and
+`STORY.md`, as `PokemonRSE/AutoStory/generate.py` does. It is the same engine
+and builder with what Emerald changes: 16-bit metatile attributes, the
+behaviors as an enum, wild encounters from the tile flags, no map previews,
+trainers of a double battle that do not see a player with one Pokemon, and
+three steps of its own (the starter in BIRCH's bag, a scene with more than
+one answer, the start menu's rows in `SAVE`). `--game emerald` works for
+`check-spec` and `check-story` too.
 
 ## Making the guide to the chapters
 

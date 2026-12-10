@@ -104,6 +104,8 @@ public:
     std::map<std::string, std::vector<SilphDoor>> silph_doors;
     std::map<std::string, MansionFloor> mansion;
     std::set<std::string> dark_maps;
+    //  Emerald: the scripts of the trainers of a double battle.
+    std::set<std::string> double_scripts;
 
     //  Wild Pokemon (story.py): the Kanto species in the grass (cave) of a
     //  map, both games ("nidoran-f"); how often each comes there of 100,
@@ -124,6 +126,7 @@ public:
     MetatileTiles metatile_tiles(const MapData& m, const std::string& label) const;
 
 private:
+    void load_emerald_wild();
     void parse_setmetatile(const std::string& path);
     void parse_silph_doors();
 };

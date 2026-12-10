@@ -20,6 +20,9 @@ name: FRLG generator in C++
 #      PokemonFRLG_AutoStoryDexCollection.h (dex_availability.py and
 #      dex_report.py; their page Pokedex-Availability.md too), and the guide
 #      docs/FRLG-AUTOSTORY.md (chapter_guide.py).
+#   The Emerald generator (SerialPrograms/Scripts/PokemonRSE/AutoStory/) is
+#   held the same way on pret/pokeemerald: its spec, the built story of each
+#   starter and PokemonRSE_AutoStoryData.h.
 #
 # Runs only when the generator, its C++ port or this file changes.
 
@@ -33,6 +36,8 @@ on:
       - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDex.h'
       - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDexCollection.h'
       - 'docs/FRLG-AUTOSTORY.md'
+      - 'SerialPrograms/Scripts/PokemonRSE/AutoStory/**'
+      - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryData.h'
       - '.github/workflows/frlg-storygen.yml'
   pull_request:
     paths:
@@ -42,6 +47,8 @@ on:
       - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDex.h'
       - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDexCollection.h'
       - 'docs/FRLG-AUTOSTORY.md'
+      - 'SerialPrograms/Scripts/PokemonRSE/AutoStory/**'
+      - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryData.h'
       - '.github/workflows/frlg-storygen.yml'
   workflow_dispatch:
 
@@ -51,6 +58,8 @@ permissions:
 env:
   #  pret/pokefirered at the revision named in the generator's README.
   POKEFIRERED_SHA: ce6406d8c2eaf46d543c8a2606de0c3cb1951982
+  #  pret/pokeemerald, for the Emerald generator.
+  POKEEMERALD_SHA: 6794a61d4d2d1efdc5a8002bd0fd05ac2a06f516
 
 jobs:
   trace:
@@ -72,6 +81,13 @@ jobs:
           git -C pokefirered -c core.autocrlf=false fetch -q --depth 1 https://github.com/pret/pokefirered "$POKEFIRERED_SHA"
           git -C pokefirered -c core.autocrlf=false checkout -q FETCH_HEAD
 
+      - name: pret/pokeemerald
+        shell: bash
+        run: |
+          git init -q pokeemerald
+          git -C pokeemerald -c core.autocrlf=false fetch -q --depth 1 https://github.com/pret/pokeemerald "$POKEEMERALD_SHA"
+          git -C pokeemerald -c core.autocrlf=false checkout -q FETCH_HEAD
+
       - name: Python generator, every route search recorded
         shell: bash
         run: |
@@ -90,6 +106,14 @@ jobs:
           cmp collection-py.h \
               SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDexCollection.h
 
+      - name: Python Emerald generator
+        shell: bash
+        run: |
+          python3 SerialPrograms/Scripts/PokemonRSE/AutoStory/generate.py --decomp pokeemerald --out out-rse
+          cmp out-rse/PokemonRSE_AutoStoryData.h SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryData.h
+          cp out-rse/story.json rse-story.json
+          python3 SerialPrograms/Tools/FRLGStoryGen/check/spec_dump.py --emerald rse-spec.jsonl
+
       - name: Keep the recorded searches
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
@@ -99,6 +123,8 @@ jobs:
             spec.jsonl
             story.json.gz
             Pokedex-Availability.md
+            rse-story.json
+            rse-spec.jsonl
           retention-days: 7
 
   check:
@@ -119,6 +145,13 @@ jobs:
           git init -q pokefirered
           git -C pokefirered -c core.autocrlf=false fetch -q --depth 1 https://github.com/pret/pokefirered "$POKEFIRERED_SHA"
           git -C pokefirered -c core.autocrlf=false checkout -q FETCH_HEAD
+
+      - name: pret/pokeemerald
+        shell: bash
+        run: |
+          git init -q pokeemerald
+          git -C pokeemerald -c core.autocrlf=false fetch -q --depth 1 https://github.com/pret/pokeemerald "$POKEEMERALD_SHA"
+          git -C pokeemerald -c core.autocrlf=false checkout -q FETCH_HEAD
 
       - name: Build
         shell: bash
@@ -189,3 +222,14 @@ jobs:
           exe=build/frlg_storygen
           if [ -f build/Release/frlg_storygen.exe ]; then exe=build/Release/frlg_storygen.exe; fi
           "$exe" chapter-guide --repo . --check
+
+      - name: Emerald, written by the C++ generator
+        shell: bash
+        run: |
+          exe=build/frlg_storygen
+          if [ -f build/Release/frlg_storygen.exe ]; then exe=build/Release/frlg_storygen.exe; fi
+          "$exe" check-spec --game emerald --expect rse-spec.jsonl
+          "$exe" check-story --game emerald --decomp pokeemerald --expect rse-story.json --show 10
+          "$exe" generate --game emerald --decomp pokeemerald --out out-rse-cpp
+          cmp out-rse-cpp/PokemonRSE_AutoStoryData.h SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryData.h
+          cmp out-rse-cpp/story.json rse-story.json

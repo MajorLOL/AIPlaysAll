@@ -120,6 +120,9 @@ public:
     const Decomp& d;
     const GameData& gd;
     std::string variant;
+    //  The Emerald builder (PokemonRSE/AutoStory/generate.py): its steps on
+    //  top of FRLG's. Set from the decompilation's game.
+    bool emerald = false;
     WorldState state;
     Engine engine;
     std::vector<Leg> legs;
@@ -221,6 +224,7 @@ private:
 
     //  ------------------------------------------------------------ steps
     void run_step(const Json& step, Steps& out);
+    void run_step_frlg(const Json& step, Steps& out);
     bool run_step_blocks(const Json& step, Steps& out);
     bool run_step_pc(const Json& step, Steps& out);
     bool run_step_misc(const Json& step, Steps& out);
