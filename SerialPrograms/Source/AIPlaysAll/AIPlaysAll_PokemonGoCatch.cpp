@@ -383,6 +383,19 @@ double do_encounter(Host& host, State& state, const cv::Mat& first){
             host.tap(Throw::BALL_XY.x, Throw::BALL_XY.y);   //  a tap on the berry feeds it (a throw can miss)
             host.log(choice->first + " berry fed");
             host.sleep(2.5);
+            //  (10 Dec 2026, g_catch_wait.png: now and then the tray was still open here - the throw then went nowhere,
+            //  20 s were waited for a result and the Pokémon was counted as caught.  Still open: BACK closes it.)
+            const cv::Mat after = host.screenshot();
+            bool open = false;
+            for (const std::pair<std::pair<int, int>, QString>& cell : tray_labels(host, after)){
+                open = open || cell.second.contains("BERRY");
+            }
+            if (open){
+                host.log("the berry tray is still open - closing it before the throw (debug/g_berry_open.png)");
+                host.save_picture("g_berry_open.png", after);
+                host.back();
+                host.sleep(1.5);
+            }
         }else{
             host.log("no allowed berry available - continuing without berry");
             host.back();
