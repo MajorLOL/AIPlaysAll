@@ -1,0 +1,5 @@
+{
+ "@what": "AIPlaysAll : les remerciements aux testeurs dans À propos, dans cette langue.",
+ "<b>Thanks to the testers.</b> They ran %1 on their own consoles and told us what went wrong: %2. Want to be on this list? See %3.": "<b>Merci aux testeurs.</b> Ils ont fait tourner %1 sur leurs propres consoles et nous ont dit ce qui n'allait pas : %2. Vous voulez figurer sur cette liste ? Voir %3.",
+ "the list of the testers": "la liste des testeurs"
+}

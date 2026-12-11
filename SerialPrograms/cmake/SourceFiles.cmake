@@ -1609,6 +1609,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_TasMovie.h
     Source/AIPlaysAll/AIPlaysAll_TesterPictures.cpp
     Source/AIPlaysAll/AIPlaysAll_TesterPictures.h
+    Source/AIPlaysAll/AIPlaysAll_Testers.cpp
+    Source/AIPlaysAll/AIPlaysAll_Testers.h
     Source/AIPlaysAll/AIPlaysAll_Twitch.cpp
     Source/AIPlaysAll/AIPlaysAll_Twitch.h
     Source/AIPlaysAll/AIPlaysAll_TwitchOverlay.cpp

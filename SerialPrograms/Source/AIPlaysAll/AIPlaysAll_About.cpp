@@ -24,6 +24,7 @@
 #include "AIPlaysAll_UpdateDialog.h"
 #include "AIPlaysAll_Checkup.h"
 #include "AIPlaysAll_PiAgentUpdate.h"
+#include "AIPlaysAll_Testers.h"
 #include "AIPlaysAll_About.h"
 
 namespace PokemonAutomation{
@@ -147,6 +148,34 @@ std::unique_ptr<QDialog> make_about(QWidget* parent, const AboutInfo& info, Assi
             "to the program."
         ).arg(info.name, QString::fromLatin1(qVersion()))
     ));
+
+    //  The testers (docs/TESTERS.md): their names as they gave them, not
+    //  translated; what they tested is in English, as in the list.
+    {
+        const std::vector<Tester> testers = build_testers();
+        if (!testers.empty()){
+            QStringList names;
+            for (const Tester& tester : testers){
+                QString text = "<b>" + tester.name.toHtmlEscaped() + "</b>";
+                if (!tester.what.isEmpty()){
+                    text += " (" + tester.what.toHtmlEscaped() + ")";
+                }
+                names += text;
+            }
+            QLabel* thanks = paragraph(dialog,
+                tr_ui(
+                    "<b>Thanks to the testers.</b> They ran %1 on their own consoles and told us what "
+                    "went wrong: %2. Want to be on this list? See %3."
+                ).arg(
+                    info.name,
+                    names.join(", "),
+                    link(info.project_url + "/docs/TESTERS.md", tr_ui("the list of the testers"), link_color)
+                )
+            );
+            thanks->setObjectName("ppAboutTesters");
+            layout->addWidget(thanks);
+        }
+    }
 
     //  The check for updates: when the button is pressed (and at the start,
     //  AIPlaysAll_UpdateDialog.h).
