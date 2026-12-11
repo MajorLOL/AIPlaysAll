@@ -1601,6 +1601,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_MemoryWatch.h
     Source/AIPlaysAll/AIPlaysAll_RunHealth.cpp
     Source/AIPlaysAll/AIPlaysAll_RunHealth.h
+    Source/AIPlaysAll/AIPlaysAll_RunStats.cpp
+    Source/AIPlaysAll/AIPlaysAll_RunStats.h
     Source/AIPlaysAll/AIPlaysAll_SplatoonPost.cpp
     Source/AIPlaysAll/AIPlaysAll_SplatoonPost.h
     Source/AIPlaysAll/AIPlaysAll_Tableturf.cpp
@@ -1609,6 +1611,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_TasMovie.h
     Source/AIPlaysAll/AIPlaysAll_TesterPictures.cpp
     Source/AIPlaysAll/AIPlaysAll_TesterPictures.h
+    Source/AIPlaysAll/AIPlaysAll_Testers.cpp
+    Source/AIPlaysAll/AIPlaysAll_Testers.h
     Source/AIPlaysAll/AIPlaysAll_Twitch.cpp
     Source/AIPlaysAll/AIPlaysAll_Twitch.h
     Source/AIPlaysAll/AIPlaysAll_TwitchOverlay.cpp

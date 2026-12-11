@@ -50,6 +50,9 @@ struct StoryProgress{
     //  The badges of the whole story in their order, and which are had.
     std::vector<std::string> badges;
     std::vector<bool> badges_had;
+    //  How many were had at the first part of this run (-1: no part yet),
+    //  for the badges won in a run (AIPlaysAll_RunStats.h).
+    int badges_at_start = -1;
     //  A line while something goes wrong ("Back to the last save, try 2"),
     //  empty when all goes well.
     std::string note;

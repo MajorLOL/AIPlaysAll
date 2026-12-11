@@ -54,6 +54,7 @@
 #include "AIPlaysAll/AIPlaysAll_ButtonMap.h"
 #include "AIPlaysAll/AIPlaysAll_ConsoleGuide.h"
 #include "AIPlaysAll/AIPlaysAll_Discord.h"
+#include "AIPlaysAll/AIPlaysAll_RunStats.h"
 #include "AIPlaysAll/AIPlaysAll_CardClaim.h"
 #include "AIPlaysAll/AIPlaysAll_Obs.h"
 #include "AIPlaysAll/AIPlaysAll_DirectStream.h"
@@ -349,6 +350,8 @@ void MainWindow::open_start_panel(const QString& panel){
         show_window_panel(WindowPanel::TWITCH);
     }else if (panel == "discord"){
         show_window_panel(WindowPanel::DISCORD);
+    }else if (panel == "runs"){
+        show_window_panel(WindowPanel::RUNS);
     }else if (panel == "about"){
         show_window_panel(WindowPanel::ABOUT);
     }
@@ -670,6 +673,12 @@ void MainWindow::show_window_panel(WindowPanel panel){
         options.wide = true;
         options.own = true;
         m_panel->show_panel(AIPlaysAll::tr_ui("Discord"), AIPlaysAll::Discord::make_discord_panel(m_panel), options);
+        break;
+    case WindowPanel::RUNS:
+        //  Made anew each time; it reads the list of the runs again.
+        options.wide = true;
+        options.own = true;
+        m_panel->show_panel(AIPlaysAll::tr_ui("Runs"), AIPlaysAll::RunStats::make_runs_panel(m_panel), options);
         break;
     case WindowPanel::ABOUT:{
         //  The window of "About" as a widget of the panel; its connection for the check
@@ -1209,6 +1218,9 @@ void MainWindow::make_app_view(bool test){
     };
     actions.consoles = [this]{
         show_window_panel(WindowPanel::CONSOLES);
+    };
+    actions.runs = [this]{
+        show_window_panel(WindowPanel::RUNS);
     };
     //  The stream: OBS, Twitch and "Start stream" (AIPlaysAll_Obs.h). Not in a
     //  run of the tests: the connection to OBS is made at the first look.

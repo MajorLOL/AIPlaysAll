@@ -111,6 +111,7 @@
 #include "AIPlaysAll_Panel.h"
 #include "AIPlaysAll_PiCard.h"
 #include "AIPlaysAll_RunHealth.h"
+#include "AIPlaysAll_RunStats.h"
 #include "AIPlaysAll_Usage.h"
 #include "AIPlaysAll_ImageShrink.h"
 #include "AIPlaysAll_Scrub.h"
@@ -6716,6 +6717,10 @@ public:
             m_log_offset = 0;
         }else if (id == "copy-claude"){
             copy_for_claude(canvas);
+        }else if (id == "runs"){
+            if (canvas.app().runs){
+                canvas.app().runs();
+            }
         }else if (id == "opt-close"){
             close_options();
             canvas.take_focus();
@@ -9596,6 +9601,24 @@ private:
             }
             canvas.add_hit("copy-claude", rect);
             bx = rect.right() + 18 * k;
+        }
+        if (canvas.app().runs){
+            //  "Runs": the statistics of the runs (AIPlaysAll_RunStats.h),
+            //  outlined, when it fits beside Copy for Claude.
+            const QString text = T("Runs");
+            const double w = text_width(button_font, text) + 40 * k;
+            if (bx + w <= m_log_rect.right() - 24){
+                const QRectF rect(bx - 6 * k, by, w, 50);
+                const bool hover = canvas.hovered("runs");
+                const bool focus = canvas.focused("runs");
+                panel(painter, rect, 25, with_alpha(PANEL, (hover ? 0.95 : 0.7) * a), hover ? with_alpha(ORANGE, a) : white(0.5 * a), 1.6);
+                draw_text_cy(painter, text, rect.center().x(), rect.center().y() + 1, button_font, white(0.92 * a), Qt::AlignHCenter);
+                if (focus){
+                    panel(painter, rect.adjusted(-5, -5, 5, 5), 30, QColor(), with_alpha(YELLOW, 0.9 * a), 2.2);
+                }
+                canvas.add_hit("runs", rect);
+                bx = rect.right() + 18 * k;
+            }
         }
         {
             //  "Resets: 3 · Retries set: 8", against the right edge, in the
@@ -20339,6 +20362,10 @@ int run_setup_test(QApplication& application, const QString& folder){
         QString discord_log;
         const int discord_failed = Discord::run_discord_self_check(discord_log);
         checker.check(discord_failed == 0, "Discord's frames, the status and the messages:\n" + discord_log);
+
+        QString runs_log;
+        const int runs_failed = RunStats::run_runs_self_check(runs_log);
+        checker.check(runs_failed == 0, "the list of the runs (the panel Runs):\n" + runs_log);
     }
 
     //  ---- the tour of the screen, at the first start of the window

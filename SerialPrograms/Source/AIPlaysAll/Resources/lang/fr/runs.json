@@ -1,0 +1,22 @@
+{
+ "@what": "AIPlaysAll : le panneau Sessions (statistiques par session), dans cette langue.",
+ "Runs": "Sessions",
+ "Runs: %1": "Sessions : %1",
+ "Badges: %1": "Badges : %1",
+ "Shinies: %1": "Shiny : %1",
+ "Errors: %1": "Erreurs : %1",
+ "Today": "Aujourd'hui",
+ "All runs": "Toutes les sessions",
+ "Last 7 days": "7 derniers jours",
+ "Clear the list": "Vider la liste",
+ "Done: %1": "Terminés : %1",
+ "Stopped: %1": "Arrêtés : %1",
+ "Remove all runs from the list? The programs' own counters stay.": "Retirer toutes les sessions de la liste ? Les compteurs des programmes restent.",
+ "Ended": "Fin",
+ "Installation": "Installation",
+ "Ran": "Durée",
+ "Badges": "Badges",
+ "Shinies": "Shiny",
+ "Resets": "Réinitialisations",
+ "Every program that ends is kept here, from all installations: how long it ran, how it ended, the badges a story program won, the shinies of its counters and the resets back to the save. For a Text source in OBS (\"Read from file\"): %1": "Chaque programme qui se termine est gardé ici, de toutes les installations : sa durée, comment il s'est terminé, les badges gagnés par un programme d'histoire, les shiny de ses compteurs et les réinitialisations vers la sauvegarde. Pour une source Texte dans OBS (\"Lire depuis un fichier\") : %1"
+}
