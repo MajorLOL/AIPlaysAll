@@ -107,6 +107,22 @@ void save_discord_settings();
 void take_shared_webhooks();
 void save_shared_webhooks();
 
+//  The other settings of Discord are the same in every installation too:
+//  AIPlaysAll's own (the messages and the status of this panel) and the
+//  Discord User ID of Pokemon Automation's settings, in
+//  AIPlaysAll-Discord-Shared.json beside the webhooks. Not the Instance Name:
+//  it says which installation sent a message. save_discord_settings() writes
+//  it too. sync_shared_settings() (every few seconds, not while the panel is
+//  open) takes what another installation changed, and shares what changed
+//  here. The first start without the file takes the settings of the
+//  installation that changed its Discord settings last (the one that was set
+//  up); a new or empty installation gives nothing, it only takes.
+void sync_shared_settings();
+void save_shared_settings();
+//  Of the installations and when each one's AIPlaysAll-Discord.json changed
+//  (-1: it has none), the one changed last. Empty: none has one.
+QString newest_discord_settings(const std::vector<std::pair<QString, int64_t>>& times);
+
 
 //  ---- The local connection to the Discord app (pure parts, for the test)
 

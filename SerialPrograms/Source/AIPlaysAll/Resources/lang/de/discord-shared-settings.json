@@ -1,0 +1,5 @@
+{
+ "@what": "AIPlaysAll: the Discord settings (messages, status, User ID) are shared by all installations.",
+ "The Discord User ID and everything below are the same in every installation too. The Instance Name is each installation's own: it says in a message which installation sent it.": "Die Discord User ID und alles darunter sind ebenfalls in jeder Installation gleich. Der Instance Name gehört jeder Installation selbst: Er sagt in einer Nachricht, welche Installation sie gesendet hat.",
+ "These settings are the same in every installation: what you change here, the others take within a few seconds.": "Diese Einstellungen sind in jeder Installation gleich: Was du hier änderst, übernehmen die anderen innerhalb weniger Sekunden."
+}

@@ -300,13 +300,22 @@ DiscordOption& discord_settings(){
     return *settings;
 }
 
-void save_discord_settings(){
+namespace{
+//  In this installation's own settings folder too: what a version from before
+//  the sharing reads, and what the first start of the sharing compares.
+void write_own_settings(){
     try{
         QDir().mkpath(QString::fromStdString(SETTINGS_PATH()));
         discord_settings().to_json().dump(settings_file().toStdString());
     }catch (...){
         global_logger_tagged().log("Discord: its settings could not be written.", COLOR_RED);
     }
+}
+}
+
+void save_discord_settings(){
+    write_own_settings();
+    save_shared_settings();
 }
 
 
@@ -415,6 +424,190 @@ void take_shared_webhooks(){
     }catch (...){
         //  Half written by another installation: read again at the next look.
         global_logger_tagged().log("Discord: the webhooks could not be read from " + path.toStdString() + ".", COLOR_ORANGE);
+    }
+}
+
+
+
+//  ---------------------------------------------------------------------
+//  The other Discord settings of every installation
+//  ---------------------------------------------------------------------
+
+namespace{
+
+const char* const SHARED_SETTINGS_FILE = "AIPlaysAll-Discord-Shared.json";
+
+QString shared_settings_file(){
+    return QString::fromStdString(shared_settings_folder()) + SHARED_SETTINGS_FILE;
+}
+int64_t& shared_settings_seen(){
+    static int64_t seen = -1;
+    return seen;
+}
+//  What was shared last (read or written): something else is a change made
+//  here (in this panel, or the User ID in Settings), and is shared then.
+std::string& shared_settings_synced(){
+    static std::string synced;
+    return synced;
+}
+
+//  What every installation has the same: AIPlaysAll's own settings of the
+//  panel (its messages, the status) and the Discord User ID of Pokemon
+//  Automation's settings. Not the Instance Name: it says which installation
+//  sent a message.
+JsonObject shared_settings_json(){
+    JsonObject json;
+    json["settings"] = discord_settings().to_json();
+    json["user_id"] = (std::string)GlobalSettings::instance().DISCORD->message.user_id;
+    return json;
+}
+void load_shared_settings_json(const JsonValue& value){
+    const JsonObject* json = value.to_object();
+    if (json == nullptr){
+        return;
+    }
+    const JsonValue* settings = json->get_value("settings");
+    if (settings != nullptr){
+        discord_settings().load_json(*settings);
+    }
+    const std::string* user_id = json->get_string("user_id");
+    if (user_id != nullptr){
+        GlobalSettings::instance().DISCORD->message.user_id.set(*user_id);
+    }
+}
+
+//  The Discord User ID in an installation's settings of Pokemon Automation.
+std::string user_id_in(const std::string& settings_file){
+    try{
+        if (!QFileInfo::exists(QString::fromStdString(settings_file))){
+            return std::string();
+        }
+        const JsonValue json = load_json_file(settings_file);
+        const JsonObject* root = json.to_object();
+        const JsonObject* global = root == nullptr ? nullptr : root->get_object("20-GlobalSettings");
+        const JsonObject* discord = global == nullptr ? nullptr : global->get_object("DISCORD");
+        const JsonObject* message = discord == nullptr ? nullptr : discord->get_object("message");
+        return message == nullptr ? std::string() : message->get_string_default("user_id");
+    }catch (...){
+        return std::string();
+    }
+}
+
+//  The first start since these settings are shared: those of the installation
+//  that changed its Discord settings last (the one that was set up), whatever
+//  its number; an installation that never had them (new, or empty) gives
+//  nothing. The User ID: that installation's, or else the first one set.
+void share_settings_first_time(){
+    const std::string scratch = shared_base_path();
+    const QString self = QString::fromStdString(current_instance());
+    const std::string settings_name = QFileInfo(QString::fromStdString(PROGRAM_SETTING_JSON_PATH())).fileName().toStdString();
+    std::vector<std::pair<QString, int64_t>> times;
+    std::map<QString, std::string> folders;
+    std::vector<QString> ids;
+    for (const InstanceInfo& info : InstanceRegistry(scratch).list(now_ms(), false)){
+        ids.push_back(info.id);
+    }
+    if (std::find(ids.begin(), ids.end(), self) == ids.end()){
+        ids.push_back(self);
+    }
+    for (const QString& id : ids){
+        const std::string folder = instance_data_path(scratch, id.toStdString()) + "UserSettings/";
+        folders[id] = folder;
+        times.emplace_back(id, file_time(QString::fromStdString(folder) + SETTINGS_FILE));
+    }
+    const QString source = newest_discord_settings(times);
+    if (source.isEmpty()){
+        //  Nothing set anywhere yet: the first change shares it.
+        return;
+    }
+    std::string user_id = user_id_in(folders[source] + settings_name);
+    for (size_t c = 0; user_id.empty() && c < ids.size(); c++){
+        user_id = user_id_in(folders[ids[c]] + settings_name);
+    }
+    if (source != self){
+        try{
+            discord_settings().load_json(load_json_file(folders[source] + SETTINGS_FILE));
+            global_logger_tagged().log(
+                "Discord: the settings of installation " + source.toStdString() + " are taken over.", COLOR_BLUE
+            );
+        }catch (...){
+            global_logger_tagged().log("Discord: the settings of installation " + source.toStdString() + " could not be read.", COLOR_ORANGE);
+            return;
+        }
+        write_own_settings();
+    }
+    if (!user_id.empty()){
+        GlobalSettings::instance().DISCORD->message.user_id.set(user_id);
+    }
+    save_shared_settings();
+}
+
+}
+
+QString newest_discord_settings(const std::vector<std::pair<QString, int64_t>>& times){
+    QString out;
+    int64_t newest = -1;
+    for (const auto& item : times){
+        if (item.second >= 0 && item.second > newest){
+            newest = item.second;
+            out = item.first;
+        }
+    }
+    return out;
+}
+
+void save_shared_settings(){
+    const QString path = shared_settings_file();
+    try{
+        QDir().mkpath(QString::fromStdString(shared_settings_folder()));
+        const JsonObject json = shared_settings_json();
+        json.dump(path.toStdString());
+        shared_settings_synced() = json.dump();
+        shared_settings_seen() = file_time(path);
+    }catch (...){
+        global_logger_tagged().log("Discord: the settings could not be written to " + path.toStdString() + ".", COLOR_RED);
+    }
+}
+
+void sync_shared_settings(){
+    if (panel_open()){
+        return;
+    }
+    const QString path = shared_settings_file();
+    const int64_t time = file_time(path);
+    if (time < 0){
+        static bool first_done = false;
+        if (!first_done){
+            first_done = true;
+            share_settings_first_time();
+            if (file_time(path) < 0){
+                shared_settings_synced() = shared_settings_json().dump();
+            }
+            return;
+        }
+        //  Nothing was set anywhere at the first look: the first change here
+        //  is what every installation gets.
+        if (shared_settings_json().dump() != shared_settings_synced()){
+            save_discord_settings();
+        }
+        return;
+    }
+    if (time != shared_settings_seen()){
+        try{
+            load_shared_settings_json(load_json_file(path.toStdString()));
+            shared_settings_seen() = time;
+            shared_settings_synced() = shared_settings_json().dump();
+            write_own_settings();
+        }catch (...){
+            //  Half written by another installation: read again at the next look.
+            global_logger_tagged().log("Discord: the settings could not be read from " + path.toStdString() + ".", COLOR_ORANGE);
+        }
+        return;
+    }
+    if (shared_settings_json().dump() != shared_settings_synced()){
+        //  Changed here (the User ID in Settings, a switch in the menu): the
+        //  others take it.
+        save_discord_settings();
     }
 }
 
@@ -1416,10 +1609,12 @@ void start(){
     //  The webhooks are the same in every installation: what another one
     //  changed comes here within a few seconds.
     take_shared_webhooks();
+    sync_shared_settings();
     QTimer* timer = new QTimer(QCoreApplication::instance());
     timer->setInterval(SHARED_WEBHOOKS_CHECK_MS);
     QObject::connect(timer, &QTimer::timeout, timer, []{
         take_shared_webhooks();
+        sync_shared_settings();
     });
     timer->start();
 }
@@ -1647,6 +1842,10 @@ QWidget* channels_page(QWidget* parent){
     Integration::DiscordSettingsOption& pa = GlobalSettings::instance().DISCORD;
     layout->addWidget(&ConfigWidget::make_from_option(pa.webhooks, page)->widget());
     layout->addWidget(&ConfigWidget::make_from_option(pa.message, page)->widget());
+    layout->addWidget(label(page, "ppCardText",
+        "The Discord User ID and everything below are the same in every installation too. The Instance Name "
+        "is each installation's own: it says in a message which installation sent it."
+    ));
 
     section(page, layout, "What AIPlaysAll sends");
     layout->addWidget(&ConfigWidget::make_from_option(discord_settings().MESSAGES, page)->widget());
@@ -1714,6 +1913,10 @@ QWidget* status_page(QWidget* parent){
     layout->addLayout(row);
 
     section(page, layout, "Settings");
+    layout->addWidget(label(page, "ppCardText",
+        "These settings are the same in every installation: what you change here, the others take within a "
+        "few seconds."
+    ));
     //  The application ID only in developer mode (application_id()).
     discord_settings().PRESENCE.APPLICATION_ID.set_visibility(
         STATIC_GLOBALS.DEVELOPER_MODE ? ConfigOptionState::ENABLED : ConfigOptionState::HIDDEN
@@ -1832,6 +2035,13 @@ class SaveWhenPutAway : public QObject{
 public:
     using QObject::QObject;
     virtual bool eventFilter(QObject* watched, QEvent* event) override{
+        if (event->type() == QEvent::Show){
+            //  What another installation changed while it was put away.
+            panel_open() = false;
+            take_shared_webhooks();
+            sync_shared_settings();
+            panel_open() = true;
+        }
         if (event->type() == QEvent::Hide){
             QWidget* panel = qobject_cast<QWidget*>(watched);
             QLineEdit* typing = qobject_cast<QLineEdit*>(QApplication::focusWidget());
@@ -1839,6 +2049,8 @@ public:
                 emit typing->editingFinished();
             }
             save_all();
+            //  Put away: what another installation changes comes in again.
+            panel_open() = false;
         }
         return false;
     }
@@ -1854,6 +2066,7 @@ public:
 QWidget* make_discord_panel(QWidget* parent){
     //  What another installation changed, before the table is shown.
     take_shared_webhooks();
+    sync_shared_settings();
     panel_open() = true;
     QTabWidget* tabs = new QTabWidget(parent);
     tabs->setObjectName("ppStreamTabs");
@@ -2016,6 +2229,23 @@ int run_discord_self_check(QString& log){
         check(presence_leader({{"1", false}, {"2", true}, {"3", true}}) == "2" &&
             presence_leader({{"1", true}, {"2", true}}) == "1" && presence_leader({{"1", false}}).isEmpty(),
             "the first installation with the status on shows it");
+    }
+
+    //  The first start of the shared settings: the installation set up last
+    //  gives them; one without settings (new, empty) never does.
+    {
+        check(newest_discord_settings({{"1", 100}, {"2", 300}, {"3", -1}}) == "2" &&
+            newest_discord_settings({{"1", 500}, {"2", 300}}) == "1" &&
+            newest_discord_settings({{"1", -1}, {"2", -1}}).isEmpty() &&
+            newest_discord_settings({}).isEmpty(),
+            "the installation that changed its Discord settings last gives them to the others");
+        DiscordOption settings;
+        settings.MESSAGES.BADGES = false;
+        settings.PRESENCE.ON = true;
+        DiscordOption back;
+        back.load_json(settings.to_json());
+        check(!back.MESSAGES.BADGES && back.PRESENCE.ON && back.MESSAGES.ENDS,
+            "the shared settings are read back as they were written");
     }
 
     //  The end of a program, and a badge.
