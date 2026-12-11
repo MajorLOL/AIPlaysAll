@@ -1982,6 +1982,12 @@ QWidget* channels_page(QWidget* parent){
         "Stuck: a run that seems stuck while it runs (no progress, or back to its save again and again), and when "
         "it moves again. Programs gets these too."
     ));
+    layout->addWidget(label(page, "ppCardText",
+        "The picture and the clip of a shiny come from the capture card, on this computer. A program with "
+        "\"Take Video\" also presses Capture on the Switch: without a microSD card, a Switch 1 keeps only 100 "
+        "videos and 1,000 screenshots, and once that is full it makes no new one. Delete old ones in the Album, "
+        "or put a microSD card in the Switch."
+    ));
 
     section(page, layout, "Webhooks");
     layout->addWidget(label(page, "ppCardText",
