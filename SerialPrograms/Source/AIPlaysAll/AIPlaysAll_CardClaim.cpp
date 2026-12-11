@@ -14,6 +14,8 @@
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDateTime>
+#include <QDir>
+#include <QStandardPaths>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLocalSocket>
@@ -27,6 +29,11 @@
 #define NOMINMAX
 #endif
 #include <Windows.h>
+#else
+#include <errno.h>
+#include <fcntl.h>
+#include <sys/file.h>
+#include <unistd.h>
 #endif
 
 namespace PokemonAutomation{
@@ -68,17 +75,13 @@ bool send_blocking(const QString& link, const QString& command, int timeout_msec
 }
 
 
-#ifdef _WIN32
-
-constexpr DWORD BLOCK_SIZE = 1024;
-
 //  Who this process is, for the block.
 Holder me(bool program){
     Holder holder;
     holder.held = true;
     holder.program = program;
     holder.installation = QString::fromStdString(current_instance());
-    holder.pid = (qint64)GetCurrentProcessId();
+    holder.pid = QCoreApplication::applicationPid();
     if (!holder.installation.isEmpty() && !is_test_run()){
         const std::string scratch = shared_base_path();
         holder.name = InstanceRegistry(scratch).read(holder.installation, QDateTime::currentMSecsSinceEpoch(), false).name;
@@ -87,19 +90,27 @@ Holder me(bool program){
     return holder;
 }
 
+//  Of the card itself, not of the folder: two folders of AIPlaysAll (and
+//  their installations) share the same card.
+QString card_hash(const QByteArray& card){
+    return QString::fromLatin1(QCryptographicHash::hash(card, QCryptographicHash::Sha1).toHex().left(24));
+}
+
+std::mutex g_lock;
+
+#ifdef _WIN32
+
+constexpr DWORD BLOCK_SIZE = 1024;
+
 struct Entry{
     HANDLE mapping = nullptr;
     int pages = 0;
     int programs = 0;
 };
-std::mutex g_lock;
 std::map<QByteArray, Entry> g_claims;
 
 std::wstring object_name(const QByteArray& card){
-    //  Of the card itself, not of the folder: two folders of AIPlaysAll (and
-    //  their installations) share the same card.
-    const QByteArray hash = QCryptographicHash::hash(card, QCryptographicHash::Sha1).toHex().left(24);
-    return L"Local\\AIPlaysAll-card-" + QString::fromLatin1(hash).toStdWString();
+    return L"Local\\AIPlaysAll-card-" + card_hash(card).toStdWString();
 }
 
 void write_block(const Entry& entry){
@@ -114,6 +125,37 @@ void write_block(const Entry& entry){
     memset(view, 0, BLOCK_SIZE);
     memcpy(view, data.constData(), (size_t)data.size());
     UnmapViewOfFile(view);
+}
+
+#else
+
+//  Linux and macOS: a small file per card in the folder of this user's
+//  running programs (XDG_RUNTIME_DIR), locked with flock() while the card is
+//  open. The system drops the lock when the process ends, also when it
+//  crashes, as Windows drops its block. A V4L2 capture card, too, streams to
+//  one program at a time (EBUSY for the second).
+struct Entry{
+    int fd = -1;
+    int pages = 0;
+    int programs = 0;
+};
+std::map<QByteArray, Entry> g_claims;
+
+QString lock_path(const QByteArray& card){
+    QString folder = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+    if (folder.isEmpty()){
+        folder = QDir::tempPath();
+    }
+    return QDir(folder).filePath("AIPlaysAll-card-" + card_hash(card) + ".lock");
+}
+
+void write_block(const Entry& entry){
+    const QByteArray data = encode_holder(me(entry.programs > 0));
+    if (ftruncate(entry.fd, 0) != 0){
+        return;
+    }
+    const ssize_t written = pwrite(entry.fd, data.constData(), (size_t)data.size(), 0);
+    (void)written;
 }
 
 #endif
@@ -174,8 +216,36 @@ Holder other_holder(const QByteArray& card){
     }
     return holder;
 #else
-    (void)card;
-    return Holder();
+    if (card.isEmpty()){
+        return Holder();
+    }
+    std::lock_guard<std::mutex> lg(g_lock);
+    if (g_claims.find(card) != g_claims.end()){
+        return Holder();
+    }
+    const int fd = ::open(lock_path(card).toLocal8Bit().constData(), O_RDONLY | O_CLOEXEC);
+    if (fd < 0){
+        return Holder();
+    }
+    //  A shared lock that cannot be had: another process has the card.
+    if (flock(fd, LOCK_SH | LOCK_NB) == 0){
+        flock(fd, LOCK_UN);
+        ::close(fd);
+        return Holder();
+    }
+    QByteArray data;
+    char buffer[1024];
+    const ssize_t got = pread(fd, buffer, sizeof(buffer), 0);
+    if (got > 0){
+        data = QByteArray(buffer, (qsizetype)got);
+    }
+    ::close(fd);
+    Holder holder = data.isEmpty() ? Holder() : decode_holder(data);
+    holder.held = true;
+    if (holder.pid != 0 && holder.pid == QCoreApplication::applicationPid()){
+        return Holder();
+    }
+    return holder;
 #endif
 }
 
@@ -208,8 +278,43 @@ bool claim(const QByteArray& card, bool program){
     g_claims[card] = entry;
     return true;
 #else
-    (void)card;
-    (void)program;
+    if (card.isEmpty()){
+        return true;
+    }
+    std::lock_guard<std::mutex> lg(g_lock);
+    auto it = g_claims.find(card);
+    if (it != g_claims.end()){
+        (program ? it->second.programs : it->second.pages)++;
+        write_block(it->second);
+        return true;
+    }
+    const int fd = ::open(lock_path(card).toLocal8Bit().constData(), O_RDWR | O_CREAT | O_CLOEXEC, 0600);
+    if (fd < 0){
+        //  No file: the card is opened as before, without a word.
+        return true;
+    }
+    //  Another process that only looks (other_holder) holds a shared lock
+    //  for a moment: try a few times before it counts as taken.
+    bool locked = false;
+    for (int attempt = 0; attempt < 5 && !locked; attempt++){
+        if (flock(fd, LOCK_EX | LOCK_NB) == 0){
+            locked = true;
+        }else if (errno == EWOULDBLOCK){
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }else{
+            ::close(fd);
+            return true;
+        }
+    }
+    if (!locked){
+        ::close(fd);
+        return false;
+    }
+    Entry entry;
+    entry.fd = fd;
+    (program ? entry.programs : entry.pages) = 1;
+    write_block(entry);
+    g_claims[card] = entry;
     return true;
 #endif
 }
@@ -232,8 +337,24 @@ void release(const QByteArray& card, bool program){
     CloseHandle(it->second.mapping);
     g_claims.erase(it);
 #else
-    (void)card;
-    (void)program;
+    std::lock_guard<std::mutex> lg(g_lock);
+    auto it = g_claims.find(card);
+    if (it == g_claims.end()){
+        return;
+    }
+    int& count = program ? it->second.programs : it->second.pages;
+    if (count > 0){
+        count--;
+    }
+    if (it->second.programs + it->second.pages > 0){
+        write_block(it->second);
+        return;
+    }
+    //  The file stays (unlinking it could race with a process that just
+    //  opened it); the lock goes with close().
+    if (ftruncate(it->second.fd, 0) != 0){}
+    ::close(it->second.fd);
+    g_claims.erase(it);
 #endif
 }
 
@@ -247,7 +368,6 @@ bool any_card(const QList<QByteArray>& claimed){
     return false;
 }
 bool holds_a_card(){
-#ifdef _WIN32
     QList<QByteArray> claimed;
     {
         std::lock_guard<std::mutex> lg(g_lock);
@@ -256,9 +376,6 @@ bool holds_a_card(){
         }
     }
     return any_card(claimed);
-#else
-    return false;
-#endif
 }
 
 

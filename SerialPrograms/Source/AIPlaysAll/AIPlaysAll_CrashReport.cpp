@@ -40,6 +40,17 @@
 #if defined(_MSC_VER)
 #pragma comment(lib, "Dbghelp.lib")
 #endif
+#else
+#include <dlfcn.h>
+#include <errno.h>
+#include <execinfo.h>
+#include <fcntl.h>
+#include <pthread.h>
+#include <signal.h>
+#include <sys/resource.h>
+#include <sys/stat.h>
+#include <time.h>
+#include <unistd.h>
 #endif
 
 namespace PokemonAutomation{
@@ -54,7 +65,7 @@ namespace{
 
 const char* const CRASH_TEXT_NAME = "Crash.txt";
 const char* const CRASH_LOG_NAME = "Log.log";
-const char* const CRASH_DUMP_NAME = "Minidump.dmp";
+[[maybe_unused]] const char* const CRASH_DUMP_NAME = "Minidump.dmp";   //  Windows only
 const char* const CRASH_MD_NAME = "Crash.md";
 const char* const CRASH_OFFERED_NAME = "Offered";
 
@@ -599,6 +610,219 @@ void __cdecl on_invalid_parameter(const wchar_t*, const wchar_t*, const wchar_t*
 #endif
 
 
+//  ---- at the crash (Linux and macOS)
+
+#if !defined(_WIN32)
+namespace{
+
+//  All put ready by install_crash_reporting(); at the crash only what the
+//  system offers (open/write/read, snprintf on buffers of our own).
+char g_debug_folder[1024];
+char g_log_file[1024];
+char g_build[160];
+time_t g_started = 0;
+bool g_installed = false;
+
+volatile sig_atomic_t g_writing = 0;
+char g_folder[1200];
+char g_text[64 * 1024];
+size_t g_text_used = 0;
+char g_log_buffer[512 * 1024];
+//  Its own stack for the handler, so a stack overflow is written too.
+char g_alt_stack[256 * 1024];
+
+void add(const char* format, ...){
+    if (g_text_used + 1 >= sizeof(g_text)){
+        return;
+    }
+    va_list args;
+    va_start(args, format);
+    const int written = std::vsnprintf(g_text + g_text_used, sizeof(g_text) - g_text_used, format, args);
+    va_end(args);
+    if (written > 0){
+        g_text_used += (size_t)written;
+        if (g_text_used >= sizeof(g_text)){
+            g_text_used = sizeof(g_text) - 1;
+        }
+    }
+}
+
+bool write_file(const char* name, const void* data, size_t size){
+    char path[1300];
+    std::snprintf(path, sizeof(path), "%s/%s", g_folder, name);
+    const int fd = ::open(path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+    if (fd < 0){
+        return false;
+    }
+    const char* at = static_cast<const char*>(data);
+    size_t left = size;
+    while (left > 0){
+        const ssize_t written = ::write(fd, at, left);
+        if (written <= 0){
+            if (written < 0 && errno == EINTR){
+                continue;
+            }
+            break;
+        }
+        at += written;
+        left -= (size_t)written;
+    }
+    ::close(fd);
+    return left == 0;
+}
+
+//  The end of the log file, from the start of a line.
+void copy_log_tail(){
+    if (g_log_file[0] == 0){
+        return;
+    }
+    const int fd = ::open(g_log_file, O_RDONLY | O_CLOEXEC);
+    if (fd < 0){
+        return;
+    }
+    const off_t size = ::lseek(fd, 0, SEEK_END);
+    const off_t start = size > (off_t)sizeof(g_log_buffer) ? size - (off_t)sizeof(g_log_buffer) : 0;
+    const ssize_t got = size > 0 ? ::pread(fd, g_log_buffer, sizeof(g_log_buffer), start) : 0;
+    ::close(fd);
+    if (got <= 0){
+        return;
+    }
+    size_t first = 0;
+    if (start > 0){
+        while (first < (size_t)got && g_log_buffer[first] != '\n'){
+            first++;
+        }
+        if (first < (size_t)got){
+            first++;
+        }
+    }
+    write_file("Log.log", g_log_buffer + first, (size_t)got - first);
+}
+
+const char* signal_name(int sig){
+    switch (sig){
+    case SIGSEGV: return "SIGSEGV (a bad memory access)";
+    case SIGBUS:  return "SIGBUS (a bad memory access)";
+    case SIGILL:  return "SIGILL (an illegal instruction)";
+    case SIGFPE:  return "SIGFPE (an arithmetic error, such as a division by zero)";
+    case SIGABRT: return "SIGABRT";
+    default:      return "a signal";
+    }
+}
+
+//  Each frame: the library (or the program) it is in, the offset in it (for
+//  addr2line with the build), and the symbol when it has one.
+void add_stack(){
+    void* frames[64];
+    const int count = backtrace(frames, 64);
+    add("Stack:\n");
+    for (int c = 0; c < count; c++){
+        Dl_info info;
+        std::memset(&info, 0, sizeof(info));
+        const uintptr_t address = (uintptr_t)frames[c];
+        if (dladdr(frames[c], &info) != 0 && info.dli_fname != nullptr){
+            const char* module = std::strrchr(info.dli_fname, '/');
+            module = module ? module + 1 : info.dli_fname;
+            add("  #%d %s+0x%llx", c, module, (unsigned long long)(address - (uintptr_t)info.dli_fbase));
+            if (info.dli_sname != nullptr){
+                add(" %s+0x%llx", info.dli_sname, (unsigned long long)(address - (uintptr_t)info.dli_saddr));
+            }
+            add("\n");
+        }else{
+            add("  #%d 0x%llx\n", c, (unsigned long long)address);
+        }
+    }
+}
+
+//  Once per process: the first crash is the one that counts.
+void write_crash(const char* kind, const char* message, int sig, const void* fault_address){
+    if (!g_installed || g_writing){
+        return;
+    }
+    g_writing = 1;
+
+    const time_t now_time = time(nullptr);
+    struct tm now;
+    std::memset(&now, 0, sizeof(now));
+    localtime_r(&now_time, &now);
+    ::mkdir(g_debug_folder, 0755);
+    std::snprintf(
+        g_folder, sizeof(g_folder), "%s/Crash-%04d%02d%02d-%02d%02d%02d", g_debug_folder,
+        now.tm_year + 1900, now.tm_mon + 1, now.tm_mday, now.tm_hour, now.tm_min, now.tm_sec
+    );
+    ::mkdir(g_folder, 0755);
+
+    g_text_used = 0;
+    g_text[0] = 0;
+    add("Build: %s\n", g_build);
+    add("Time: %04d-%02d-%02d %02d:%02d:%02d\n", now.tm_year + 1900, now.tm_mon + 1, now.tm_mday, now.tm_hour, now.tm_min, now.tm_sec);
+    add("Kind: %s\n", kind);
+    if (sig != 0){
+        add("Signal: %d %s\n", sig, signal_name(sig));
+    }
+    if (sig == SIGSEGV || sig == SIGBUS){
+        add("Access: at 0x%llx\n", (unsigned long long)(uintptr_t)fault_address);
+    }
+    if (message != nullptr && message[0] != 0){
+        add("Message: %s\n", message);
+    }
+    add("Thread: 0x%llx\n", (unsigned long long)(uintptr_t)pthread_self());
+    if (g_started > 0 && now_time >= g_started){
+        const unsigned long long seconds = (unsigned long long)(now_time - g_started);
+        add("Running for: %llu h %02llu min %02llu s\n", seconds / 3600, seconds / 60 % 60, seconds % 60);
+    }
+    {
+        struct rusage usage;
+        if (getrusage(RUSAGE_SELF, &usage) == 0){
+#if defined(__APPLE__)
+            add("Memory: at most %llu MB\n", (unsigned long long)usage.ru_maxrss >> 20);
+#else
+            add("Memory: at most %llu MB\n", (unsigned long long)usage.ru_maxrss >> 10);
+#endif
+        }
+    }
+    //  What is known so far, before the stack (that could fail itself).
+    write_file("Crash.txt", g_text, g_text_used);
+    copy_log_tail();
+    add_stack();
+    write_file("Crash.txt", g_text, g_text_used);
+}
+
+void on_signal(int sig, siginfo_t* info, void*){
+    write_crash(
+        sig == SIGABRT ? "abort()" : "Fatal signal",
+        sig == SIGABRT ? "abort() was called: qFatal, a failed check, or std::terminate in a thread other than the main one." : nullptr,
+        sig, info != nullptr ? info->si_addr : nullptr
+    );
+    //  The system goes on as it would without this: the program ends with
+    //  the signal (and a core dump where that is on).
+    signal(sig, SIG_DFL);
+    raise(sig);
+}
+
+char g_terminate_message[1800];
+
+void on_terminate(){
+    std::snprintf(g_terminate_message, sizeof(g_terminate_message), "std::terminate was called without an exception.");
+    try{
+        if (std::exception_ptr pending = std::current_exception()){
+            std::rethrow_exception(pending);
+        }
+    }catch (const PokemonAutomation::Exception& error){
+        std::snprintf(g_terminate_message, sizeof(g_terminate_message), "C++ exception that nobody caught: %s: %s", error.name(), error.message().c_str());
+    }catch (const std::exception& error){
+        std::snprintf(g_terminate_message, sizeof(g_terminate_message), "C++ exception that nobody caught: %s", error.what());
+    }catch (...){
+        std::snprintf(g_terminate_message, sizeof(g_terminate_message), "C++ exception that nobody caught (not a std::exception).");
+    }
+    write_crash("std::terminate", g_terminate_message, 0, nullptr);
+    std::abort();
+}
+
+}
+#endif
+
+
 
 void install_crash_reporting(
     const std::string& debug_folder,
@@ -640,9 +864,34 @@ void install_crash_reporting(
         _set_invalid_parameter_handler(on_invalid_parameter);
     }
 #else
-    (void)debug_folder;
-    (void)log_file;
-    (void)build;
+    std::string folder = debug_folder;
+    while (folder.size() > 1 && folder.back() == '/'){
+        folder.pop_back();
+    }
+    std::snprintf(g_debug_folder, sizeof(g_debug_folder), "%s", folder.c_str());
+    std::snprintf(g_log_file, sizeof(g_log_file), "%s", log_file.c_str());
+    std::snprintf(g_build, sizeof(g_build), "%s", build.c_str());
+    if (!g_installed){
+        g_installed = true;
+        g_started = time(nullptr);
+        //  backtrace() loads libgcc on its first call: not in the handler.
+        void* warm_up[2];
+        (void)backtrace(warm_up, 2);
+        stack_t stack;
+        std::memset(&stack, 0, sizeof(stack));
+        stack.ss_sp = g_alt_stack;
+        stack.ss_size = sizeof(g_alt_stack);
+        sigaltstack(&stack, nullptr);
+        for (int sig : {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT}){
+            struct sigaction action;
+            std::memset(&action, 0, sizeof(action));
+            action.sa_sigaction = on_signal;
+            action.sa_flags = SA_SIGINFO | SA_ONSTACK;
+            sigemptyset(&action.sa_mask);
+            sigaction(sig, &action, nullptr);
+        }
+        std::set_terminate(on_terminate);
+    }
 #endif
 }
 
@@ -686,11 +935,16 @@ QString crash_report(const QString& crash_folder){
     QStringList out;
     out << "# AIPlaysAll crash report";
     out << "";
+#if defined(_WIN32)
     out << "The program closed unexpectedly. Below: what Windows and the C++ runtime said, the stack of the thread"
            " that crashed, and the end of the log. The folder " + QFileInfo(crash_folder).fileName() +
            " also has " + CRASH_DUMP_NAME + " (" +
            (folder.exists(CRASH_DUMP_NAME) ? QString::number((QFileInfo(folder.filePath(CRASH_DUMP_NAME)).size() + 1023) / 1024) + " KB" : QString("missing")) +
            ") for a developer, to open with the PDB of the build.";
+#else
+    out << "The program closed unexpectedly. Below: what the system and the C++ runtime said, the stack of the thread"
+           " that crashed (library + offset, for addr2line with the build), and the end of the log.";
+#endif
     out << "";
     out << "## What happened";
     out << "```";
@@ -811,6 +1065,13 @@ int run_crash_child(int argc, char* argv[]){
     //  No window of Windows about the crash: nobody is there to close it.
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
     _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#else
+    //  No core dump of the crash on purpose.
+    struct rlimit no_core;
+    no_core.rlim_cur = 0;
+    no_core.rlim_max = 0;
+    setrlimit(RLIMIT_CORE, &no_core);
+#endif
     const std::string log_file = folder + "/child.log";
     {
         FILE* child_log = std::fopen(log_file.c_str(), "wb");
@@ -829,12 +1090,6 @@ int run_crash_child(int argc, char* argv[]){
         std::abort();
     }
     return 1;
-#else
-    (void)argc;
-    (void)kind;
-    (void)folder;
-    return 2;
-#endif
 }
 
 bool is_crash_test(int argc, char* argv[]){
@@ -865,16 +1120,16 @@ int run_crash_test(int argc, char* argv[]){
             failed++;
         }
     };
-#if !defined(_WIN32)
-    (void)check;
-    report << "SKIP the crash handlers are only on Windows.";
-#else
     struct Case{
         const char* kind;
         const char* expected;
     };
     const Case cases[] = {
+#if defined(_WIN32)
         {"access", "EXCEPTION_ACCESS_VIOLATION"},
+#else
+        {"access", "Kind: Fatal signal"},  //  SIGSEGV, or SIGBUS on some Macs
+#endif
         {"exception", CRASH_TEST_MESSAGE},
         {"abort", "abort()"},
     };
@@ -905,7 +1160,9 @@ int run_crash_test(int argc, char* argv[]){
         check(crash_text.contains(item.expected), kind + ": Crash.txt says \"" + item.expected + "\"");
         check(crash_text.contains("Build: crash test"), kind + ": Crash.txt has the build");
         check(crash_text.contains("Stack:\n  #0 "), kind + ": Crash.txt has the stack");
+#if defined(_WIN32)
         check(QFileInfo(crash.filePath(CRASH_DUMP_NAME)).size() > 0, kind + ": Minidump.dmp is there");
+#endif
         check(read_text(crash.filePath(CRASH_LOG_NAME)).contains(CRASH_TEST_LOG_LINE), kind + ": Log.log has the end of the log");
         const QString text = crash_report(crash.absolutePath());
         check(text.startsWith("# AIPlaysAll crash report") && text.contains(item.expected) && text.contains(CRASH_TEST_LOG_LINE),
@@ -917,7 +1174,6 @@ int run_crash_test(int argc, char* argv[]){
             report << crash_text;
         }
     }
-#endif
     report << (failed == 0 ? "The crash test passed." : QString::number(failed) + " checks of the crash test FAILED.");
     QFile file(QDir(root).filePath("crash-test.txt"));
     if (file.open(QIODevice::WriteOnly | QIODevice::Text)){

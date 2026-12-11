@@ -14,6 +14,8 @@
 #include <termios.h>
 #include <unistd.h>
 #include <sys/ioctl.h>
+#include <sys/stat.h>
+#include <grp.h>
 #include "Common/Cpp/Exceptions.h"
 #include "Common/Cpp/PanicDump.h"
 #include "Common/Cpp/Concurrency/SpinLock.h"
@@ -48,7 +50,19 @@ public:
             int error = errno;
             std::string str = "Unable to open serial connection. Error = " + std::to_string(error);
             if (error == EACCES){
-                str += " (permission denied)\nPlease run as sudo.";
+                //  AIPlaysAll: not "run as sudo" (the whole program as root),
+                //  but the group that may use the port: dialout on Ubuntu and
+                //  Debian, uucp on Arch.
+                std::string path = name.starts_with("/dev/") ? name : "/dev/" + name;
+                std::string group = "dialout";
+                struct stat info;
+                if (stat(path.c_str(), &info) == 0){
+                    if (const struct group* g = getgrgid(info.st_gid)){
+                        group = g->gr_name;
+                    }
+                }
+                str += " (permission denied)\nYour user may not use " + path + ". Add it to the group " + group +
+                    " once: sudo usermod -aG " + group + " $USER\nThen log out and in again (or restart the computer).";
             }
             throw ConnectionException(nullptr, std::move(str));
         }
