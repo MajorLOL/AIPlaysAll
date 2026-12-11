@@ -165,15 +165,16 @@ jobs:
             exit 1
           fi
 
-      #  The tests that the Windows build runs too, not yet required here:
-      #  the overview of the installations, the phone through a Raspberry Pi
-      #  (the agent with a fake phone; without the models of the GO bot) and
-      #  the self-test of the setup (no card, board, key or Pi here, so those
-      #  are warnings). Each is reported; one that fails does not fail the
-      #  build yet.
-      - name: More tests (not required yet)
+      #  The tests that the Windows build runs too: the overview of the
+      #  installations, the phone through a Raspberry Pi (the agent with a
+      #  fake phone; without the models of the GO bot) and the self-test of
+      #  the setup (no card, board, key or Pi here, so those are warnings).
+      #  Required on Linux, where they pass (11 December 2026). Not yet on
+      #  macOS: there the agent's port is not read (mobile test) and the
+      #  check of what Claude may not do in FRLG fails (self-test).
+      - name: More tests (macOS not required yet)
         if: always() && steps.own_tests.outcome != 'skipped'
-        continue-on-error: true
+        continue-on-error: ${{ runner.os != 'Linux' }}
         shell: bash
         env:
           QT_QPA_PLATFORM: offscreen
