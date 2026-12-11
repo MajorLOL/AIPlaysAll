@@ -20513,7 +20513,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         //  Again, from the panel of the consoles: Escape ends it at once.
         tour.show_tour();
         tour.wait(0.5);
-        checker.check(tour.tour_state() == "1/6", "show_tour() shows it again");
+        checker.check(tour.page_name() == "games" && tour.tour_state() == "1/9", "show_tour() shows it again (" + tour.tour_state() + ")");
         tour.press_key(Qt::Key_Escape);
         tour.wait(0.2);
         checker.check(tour.tour_state().isEmpty() && tour_done == 2, "Escape skips it");
