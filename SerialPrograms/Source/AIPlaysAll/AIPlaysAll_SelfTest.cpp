@@ -2841,7 +2841,7 @@ int check_updates(Logger& logger){
     //  Where the releases are.
     const ReleaseLocation location = release_location(PROJECT_URL);
     check(
-        location.api_url == "https://api.github.com/repos/MajorLOL/AIPlaysAll/releases?per_page=30" &&
+        location.api_url == "https://api.github.com/repos/MajorLOL/AIPlaysAll/releases?per_page=100" &&
         location.page_url == "https://github.com/MajorLOL/AIPlaysAll/releases" &&
         location.tag_page_url == "https://github.com/MajorLOL/AIPlaysAll/releases/tag/",
         "the addresses of the releases"

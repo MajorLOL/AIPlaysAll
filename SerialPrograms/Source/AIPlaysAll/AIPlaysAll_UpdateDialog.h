@@ -13,6 +13,11 @@
  *  Without an answer (no network, GitHub limits) nothing is shown: the check
  *  only writes to the log.
  *
+ *  While the window stays open it asks again every half hour, also while a
+ *  program runs. A newer build is then shown in the top bar ("Update
+ *  0.3.0.89", newer_build()); a click opens this window in the panel. Nothing
+ *  opens over a program on its own, and nothing is stopped until Install.
+ *
  *  After an update (by the program, or a newer build unpacked by hand), the
  *  first start shows once what is new in the builds since the one that ran
  *  before (the "What's new" of their releases), so testers see what it fixes.
@@ -75,6 +80,12 @@ void show_update_dialog(QWidget* parent, const UpdateResult& result, bool at_sta
 //  update went (when one ran), cleans up after it, and checks for a newer
 //  build (see above). Does nothing in a test run.
 void start_update_check_at_start(QWidget* window, const QString& project_url, const QString& build);
+
+//  The newer build that a check found and that is not installed or skipped
+//  ("0.3.0.89"), for the top bar; empty when there is none.
+QString newer_build();
+//  Offers it in the panel of "window" (the button of the top bar).
+void show_newer_build(QWidget* window);
 
 //  Before the intro and the setup, in installation 1: asks GitHub (at most a
 //  few seconds) whether a newer build is out, and offers it in a window of its

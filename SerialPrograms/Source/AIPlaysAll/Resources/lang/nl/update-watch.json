@@ -1,0 +1,6 @@
+{
+ "@what": "AIPlaysAll: een nieuwere build in de bovenbalk, ook tijdens een run, en elk half uur opnieuw kijken.",
+ "Update %1": "Bijwerken naar %1",
+ "A program runs here now. Installing stops it; choose Later to let it run on.": "Er draait hier nu een programma. Installeren stopt het; kies Later om het door te laten lopen.",
+ "Check for updates at the start and every half hour": "Bij de start en elk half uur op updates controleren"
+}

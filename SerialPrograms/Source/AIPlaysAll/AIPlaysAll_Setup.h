@@ -480,6 +480,11 @@ struct AppActions{
     std::function<bool()> discord_switch;
     std::function<StreamButtonState()> stream_state;
     std::function<void()> stream_pressed;
+    //  A newer build of AIPlaysAll is out (AIPlaysAll_UpdateDialog.h): its
+    //  number ("0.3.0.89"), shown as "Update 0.3.0.89" left of the stream;
+    //  empty: nothing is drawn. A click offers it (update_pressed).
+    std::function<QString()> update_build;
+    std::function<void()> update_pressed;
     //  Claude's panel: shown or hidden (the window calls AppView::show_claude()).
     std::function<void(bool show)> claude;
     //  Its panel was made wider or narrower with the grip at its left edge:

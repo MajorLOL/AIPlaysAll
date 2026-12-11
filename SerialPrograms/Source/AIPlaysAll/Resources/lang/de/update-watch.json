@@ -1,0 +1,6 @@
+{
+ "@what": "AIPlaysAll: ein neuerer Build in der oberen Leiste, auch während eines Laufs, und jede halbe Stunde erneut prüfen.",
+ "Update %1": "Update auf %1",
+ "A program runs here now. Installing stops it; choose Later to let it run on.": "Hier läuft gerade ein Programm. Die Installation stoppt es; wähle Später, damit es weiterläuft.",
+ "Check for updates at the start and every half hour": "Beim Start und jede halbe Stunde nach Updates suchen"
+}
