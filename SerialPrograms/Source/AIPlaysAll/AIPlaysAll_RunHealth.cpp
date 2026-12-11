@@ -967,8 +967,9 @@ void stop_watch(){
 
 struct Listener : public VideoFrameListener{
     virtual void on_frame(std::shared_ptr<const VideoFrame> frame) override{
-        if (frame && frame->is_valid()){
-            run_health_card_frame(frame->frame.startTime());
+        const QVideoFrame* qt_frame = frame ? to_QVideoFrame(*frame) : nullptr;
+        if (qt_frame != nullptr && qt_frame->isValid()){
+            run_health_card_frame(qt_frame->startTime());
         }
     }
 };

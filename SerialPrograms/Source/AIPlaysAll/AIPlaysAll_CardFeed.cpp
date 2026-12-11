@@ -121,8 +121,9 @@ void encode(QVideoFrame frame, int width, int height){
 
 struct Listener : public VideoFrameListener{
     virtual void on_frame(std::shared_ptr<const VideoFrame> frame) override{
-        if (frame && frame->is_valid()){
-            offer(frame->frame);
+        const QVideoFrame* qt_frame = frame ? to_QVideoFrame(*frame) : nullptr;
+        if (qt_frame != nullptr && qt_frame->isValid()){
+            offer(*qt_frame);
         }
     }
 };

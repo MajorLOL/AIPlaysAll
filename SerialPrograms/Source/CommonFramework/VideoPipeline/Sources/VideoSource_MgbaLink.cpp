@@ -430,7 +430,7 @@ void VideoSource_MgbaLink::publish_frame(ImageRGB32 frame, WallClock timestamp){
         [](void* owner){ delete static_cast<std::shared_ptr<const ImageRGB32>*>(owner); },
         new std::shared_ptr<const ImageRGB32>(snapshot.frame)
     );
-    report_source_frame(std::make_shared<VideoFrame>(timestamp, QVideoFrame(image)));
+    report_source_frame(std::make_shared<QtVideoFrame>(timestamp, QVideoFrame(image)));
 }
 
 

@@ -6,7 +6,6 @@
 
 //#include "Common/Cpp/Concurrency/ReverseLockGuard.h"
 #include "Common/Cpp/Concurrency/AsyncTask.h"
-#include "CommonFramework/ImageTypes/ImageRGB32_Qt.h"
 #include "CommonFramework/Tools/GlobalThreadPools.h"
 #include "SnapshotManager.h"
 #include "AIPlaysAll/AIPlaysAll_Usage.h"
@@ -35,14 +34,6 @@ SnapshotManager::SnapshotManager(Logger& logger, QVideoFrameCache& cache)
 {}
 
 
-QImage SnapshotManager::frame_to_image(const QVideoFrame& frame){
-    QImage image = frame.toImage();
-    QImage::Format format = image.format();
-    if (format != QImage::Format_ARGB32 && format != QImage::Format_RGB32){
-        image = image.convertToFormat(QImage::Format_ARGB32);
-    }
-    return image;
-}
 VideoSnapshot SnapshotManager::convert(QVideoFrame frame, WallClock timestamp) noexcept{
     VideoSnapshot snapshot;
     snapshot.timestamp = timestamp;

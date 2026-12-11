@@ -222,7 +222,8 @@ public:
         }
         FrameSeen seen;
         seen.ms = std::chrono::duration<double, std::milli>(frame->timestamp - m_origin).count();
-        seen.start = frame->frame.startTime();
+        const QVideoFrame* qt_frame = to_QVideoFrame(*frame);
+        seen.start = qt_frame == nullptr ? -1 : qt_frame->startTime();
         std::lock_guard<std::mutex> lg(m_lock);
         if (m_frames.size() < 4000){
             m_frames.push_back(seen);
