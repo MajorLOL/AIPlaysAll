@@ -11,7 +11,7 @@ How to keep this list:
 
 ## Known issues
 
-- **FireRed / LeafGreen AutoStory** runs on a real Switch past Lt. Surge and Erika to Route 13, but still stops at some places; the [chapter guide](FRLG-AUTOSTORY.md) shows where it goes.
+- **FireRed / LeafGreen AutoStory** has run on a real Switch as far as Cinnabar Island (part of it from the saves of earlier runs), but still stops at some places; the [chapter guide](FRLG-AUTOSTORY.md) shows where it goes.
 - **Pokémon GO Auto play** has run on a few phones only, and some screens of the game are not known yet: it can stop on one of those and start the app again.
 - **Most consoles** other than the Switch have never been tried with a real console: expect setup problems, and tell us what you find.
 - **Linux and macOS** have not yet run with a board and a capture card on a real computer; the Mac app is not signed, so macOS warns about it.

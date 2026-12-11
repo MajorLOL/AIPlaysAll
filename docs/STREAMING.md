@@ -140,9 +140,24 @@ The game itself stays YUV (NV12) all the way: only the parts of the overlay and 
 
 The **Discord logo** in the top bar, beside OBS and Twitch, opens a panel with three tabs:
 
-- **Channels**: the webhooks of Discord channels that the programs' notifications already use, with the steps to make a webhook and what each tag does (Notifs, Showcase, LiveHost, Stream, AIPlays). New: a message when the stream goes live or ends (tag Stream) and one for each detour of the chat (tag AIPlays). **Send a test message** posts to every webhook that is on.
-- **Status**: what you play shown under your name in Discord (Rich Presence): the program, how it goes, its counters (shinies too) and the stream, with a button to Twitch while you are live. Off until you switch it on; it needs the Discord app on the same computer.
+- **Channels**: a table of webhooks, one row per Discord channel, with the steps to make a webhook. Each row has its tags (a list with commas, such as `Programs, Story`); a message goes to every row that is on and shares one of its tags. **Send a test message** posts to every webhook that is on.
+- **Status**: what you play, shown under your name in Discord (Rich Presence): the program by its own name, how it goes and the stream, with a button to Twitch while you are live. A story program shows its chapter, step, badges and resets; a stopped one keeps showing where it stopped. With two installations at once, one status shows both programs. Off until you switch it on; it needs the Discord app on the same computer. Tried with a real Discord on 11 December 2026.
 - **Debug**: what was sent, and what Discord answered.
+
+### The tags
+
+| Tag | What the channel gets |
+|---|---|
+| **Notifs** | Every message below, and the other messages of Pokémon Automation's programs (a program finished, an error). For one channel that gets everything. |
+| **Showcase** | Shinies, with a picture: from Pokémon Automation's hunts, the FRLG hunts, AutoStory and Level Trainer (its species, and whether it was caught), the Ruby, Sapphire and Emerald resets, and new shinies of Pokémon GO Auto play. |
+| **Programs** | A message when any program ends (done, stopped or an error), with how long it ran and its counters. |
+| **Story** | A message for each badge that AutoStory wins. |
+| **Stuck** | A warning while a run seems stuck (nothing moved for 30 minutes, or back to its save 3 times in 30 minutes), with a ping, and a message when it moves again. *Pull request #487, not merged yet.* |
+| **Stream** | The stream went live, or ended. |
+| **AIPlays** | Each detour of the Twitch chat, and whether Claude made it in time. |
+| **LiveHost** | Pokémon Automation's hosting programs (raids, Max Lair). |
+
+A channel `#shiny` with only the tag `Showcase` gets only the shinies. The name of a channel goes in *Description*, not in *Tags*. Not merged yet either: the same Discord settings in every installation (pull request #494).
 
 ## When it does not work
 

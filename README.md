@@ -32,6 +32,7 @@ GitHub Actions builds and tests every change: the interface, the setup, every la
 | ✅ | The setup, the self-test, the updates, the OBS panel, an Elgato HD60 X capture card, two installations at once |
 | 🔶 | FireRed / LeafGreen **AutoStory** on a Switch ([known limitations](#known-limitations)) |
 | 🧪 | Android phone with a Raspberry Pi: Pokémon GO **Auto play** (every GO app in turn, eggs, GO Battle League, the best teams) |
+| 🧪 | **Discord**: the status under your name (tried with a real Discord), and messages to your own channels when a program ends, a badge is won or a shiny is found, with its picture |
 | 🧪 | **AI Plays** (Claude plays toward a goal; Claude is the only AI it uses) and **Macro**, on every console |
 | ⬜ | PlayStation 3, Xbox, Xbox 360, retro consoles (BlueRetro), PS4/PS5 and Xbox One/Series, Steam Deck, iPhone, PlayStation Classic, Wii U, Vita, 3DS |
 | ⬜ | FireRed / LeafGreen in the built-in mGBA emulator; the phone on this computer's USB without a Pi |
@@ -42,7 +43,7 @@ Have one of these? The [hardware test list](docs/HARDWARE-TESTS.md) says what to
 
 ## Known limitations
 
-- **AutoStory** runs on a real Switch past Lt. Surge and Erika to Route 13, but still stops at some places; the [chapter guide](docs/FRLG-AUTOSTORY.md) shows where it goes.
+- **AutoStory** has run on a real Switch as far as Cinnabar Island (part of it from the saves of earlier runs), but still stops at some places; the [chapter guide](docs/FRLG-AUTOSTORY.md) shows where it goes.
 - **Most consoles** above have never been tried with a real console: expect setup problems, and tell us what you find.
 - **Pokémon GO Auto play** has only run on a few phones, and using it is against Niantic's Terms of Service.
 - **Linux and macOS** have not yet run with a board and a capture card on a real computer; the Mac app is not signed, so macOS warns about it.
