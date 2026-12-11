@@ -230,7 +230,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
           repository: 'PokemonAutomation/Packages'
-          ref: 'c4603991d0240cfd91a92021c9957c9c6803cda9'  # master on 25 November 2026; move it on purpose
+          ref: '030bc839067801c951eae22a06fd0a68c8f9e50e'  # master on 6 December 2026 (Pokemon HOME's menu arrow for the upstream sync up to #2080); move it on purpose
           path: 'Arduino-Source/Packages'
 
       - name: Install Qt
@@ -1385,7 +1385,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
           repository: 'PokemonAutomation/CommandLineTests'
-          ref: '86b058c968902d9330615477a7791bf620c4be75'  # master on 28 November 2026 (MMO points for #1983); move it on purpose
+          ref: 'af28582fe31698f8753ff58daf8fc836da57e919'  # main on 11 December 2026 (images of the upstream sync up to #2080); move it on purpose
           path: 'CommandLineTests'
 
       #  The pictures of the FRLG readers taken from dayfine's fork of Pokemon

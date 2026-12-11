@@ -41,6 +41,12 @@ void pixel_sum_sqr_arm64_NEON(
     const uint32_t* image, size_t image_bytes_per_row,
     const uint32_t* alpha, size_t alpha_bytes_per_row
 );
+void pixel_sum_sqr_arm64_NEON_DotProd(
+    PixelSums& sums,
+    size_t width, size_t height,
+    const uint32_t* image, size_t image_bytes_per_row,
+    const uint32_t* alpha, size_t alpha_bytes_per_row
+);
 
 
 
@@ -83,8 +89,19 @@ void pixel_sum_sqr(
         return;
     }
 #endif
-#ifdef PA_AutoDispatch_arm64_20_M1
-    if (CPU_CAPABILITY_CURRENT.OK_M1){
+#ifdef PA_AutoDispatch_arm64_18_DotProd
+    if (CPU_CAPABILITY_CURRENT.OK_18_DotProd){
+        pixel_sum_sqr_arm64_NEON_DotProd(
+            sums,
+            width, height,
+            image, image_bytes_per_row,
+            alpha, alpha_bytes_per_row
+        );
+        return;
+    }
+#endif
+#ifdef PA_AutoDispatch_arm64_13_NEON
+    if (CPU_CAPABILITY_CURRENT.OK_13_NEON){
         pixel_sum_sqr_arm64_NEON(
             sums,
             width, height,

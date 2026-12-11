@@ -223,8 +223,6 @@ void PickupFarmer::program(SingleSwitchProgramEnvironment& env, ProControllerCon
     bool spin_leftright = true;
     bool out_of_pp = false;
     uint16_t encounters_since_item_check = 0;
-    //  Failures to trigger an encounter in a row. Outside the loop: inside
-    //  it, it started at 0 every time and never reached its limit.
     uint16_t errors = 0;
     
     while (!shiny_found){

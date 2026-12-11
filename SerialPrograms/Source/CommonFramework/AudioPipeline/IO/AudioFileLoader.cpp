@@ -13,6 +13,7 @@
 #include <QThread>
 #include <QEventLoop>
 #include "3rdParty/QtWavFile/WavFile.h"
+#include "Common/Cpp/Filesystem/Filesystem.h"
 #include "Common/Qt/StringToolsQt.h"
 #include "Common/Qt/GlobalThreadPoolsQt.h"
 #include "CommonFramework/AudioPipeline/Tools/AudioFormatUtils.h"
@@ -63,18 +64,6 @@ bool AudioFileLoader::start(){
             return false;
         }
 
-        const QAudioFormat& wav_audio_format = m_wav_file->audioFormat();
-        //  Up to 8 channels: that is the range with a standard channel
-        //  layout (the mixer's fallback_channel_config), which is what the
-        //  tree's mix matrix is built from. Beyond that the tree cannot
-        //  mix the input, so the file is rejected up front.
-        //  And at least 1: the conversion divides by the number of channels.
-        if (wav_audio_format.channelCount() < 1 || wav_audio_format.channelCount() > 8){
-            std::cout << "Error: audio file input supports 1 to 8 channels; the wav file has "
-                << wav_audio_format.channelCount() << " channels." << std::endl;
-            return false;
-        }
-
         //  The loader streams the wav's native format: the caller
         //  (AudioInputFile) sets m_audio_format to the file's own format
         //  (probed from the header), so m_frames_per_timeout paces the timer
@@ -83,6 +72,13 @@ bool AudioFileLoader::start(){
         connect(m_timer, &QTimer::timeout, this, &AudioFileLoader::send_buffer_from_wav_file_on_timer);
         
         return true;
+    }
+
+    //  Reject a missing or unreadable file up front. Some Qt Multimedia backends
+    //  (GStreamer) report it asynchronously, after start() has already returned.
+    if (!Filesystem::is_readable(Filesystem::Path(m_filename))){
+        std::cout << "Error: cannot read audio file " << m_filename << std::endl;
+        return false;
     }
 
     // Use QAudioDecoder to decode compressed audio file:
@@ -192,6 +188,19 @@ bool AudioFileLoader::init_wav_file(){
     }
 
     std::cout << "Wav file audio format: " << dump_audio_format(m_wav_file->audioFormat());
+
+    //  Up to 8 channels: that is the range with a standard channel
+    //  layout (the mixer's fallback_channel_config), which is what the
+    //  tree's mix matrix is built from. Beyond that the tree cannot
+    //  mix the input, so the file is rejected up front. Zero channels is
+    //  not a valid wav either, and it would divide by zero in the
+    //  format conversion.
+    const int channel_count = m_wav_file->audioFormat().channelCount();
+    if (channel_count < 1 || channel_count > 8){
+        std::cout << "Error: audio file input supports 1-8 channels; the wav file has "
+            << channel_count << " channels." << std::endl;
+        return false;
+    }
 
     //  The wav's native rate / channels / sample type are the stream's
     //  format: the caller (AudioInputFile) probes the header and sets
