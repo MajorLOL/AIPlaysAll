@@ -13840,6 +13840,14 @@ public:
         return QString::number(m_infos.size()) + " installations";
     }
 
+    //  AIPlaysAll: nothing on the overview moves after it came in (11
+    //  December 2026: drawn sixty times a second it kept the main window
+    //  busy). It is drawn five times a second, and at once after the mouse,
+    //  a click or a key (Canvas::tick()); what it reads comes once a second.
+    virtual bool calm(double t) const override{
+        return t > 2.0;
+    }
+
     virtual void paint(Canvas& canvas, QPainter& painter, double t) override{
         const Intro in{0.10, 0.35, 0.50, 0.85};
         const QString heading = T("Installations");
@@ -14029,6 +14037,7 @@ private:
         const SetupRequest& request = m_canvas->request();
         m_infos = request.instance_list ? request.instance_list() : std::vector<InstanceInfo>();
         m_total = instance_usage_total(m_infos);
+        measure_own_cpu();
         //  Closed from here: "Closing..." until it does not run any more.
         for (InstanceInfo& info : m_infos){
             if (info.id == m_closing){
@@ -14233,11 +14242,41 @@ private:
             pc << T("RAM %1 of %2").arg(usage_memory_text(m_total.pc_memory_used), usage_memory_text(m_total.pc_memory_total));
         }
         if (!pc.isEmpty()){
+            //  The main window itself (it is no installation, and its numbers
+            //  are not in theirs): the whole PC minus the installations is
+            //  not all "something else".
+            const QString own = m_own_cpu >= 0
+                ? T("This window: CPU %1").arg(usage_percent_text(m_own_cpu)) + QString::fromUtf8(" \xc2\xb7 ")
+                : QString();
             draw_text_cy(
-                painter, T("The whole PC: %1").arg(pc.join(QString::fromUtf8(" \xc2\xb7 "))),
+                painter, own + T("The whole PC: %1").arg(pc.join(QString::fromUtf8(" \xc2\xb7 "))),
                 right, 186, ui_font(22, 500), white(0.62 * a), Qt::AlignRight
             );
         }
+    }
+
+    //  What this process (the main window with the overview) used of the
+    //  whole PC over the last five seconds or more; -1 until then.
+    void measure_own_cpu(){
+        const double seconds = run_health_process_seconds();
+        if (seconds < 0){
+            return;
+        }
+        if (!m_own_clock.isValid()){
+            m_own_clock.start();
+            m_own_seconds = seconds;
+            return;
+        }
+        const qint64 elapsed = m_own_clock.elapsed();
+        if (elapsed < 5000){
+            return;
+        }
+        m_own_cpu = std::clamp(
+            (seconds - m_own_seconds) * 100.0 / ((double)elapsed / 1000.0 * (double)run_health_cores()),
+            0.0, 100.0
+        );
+        m_own_seconds = seconds;
+        m_own_clock.restart();
     }
 
     void paint_new_tile(Canvas& canvas, QPainter& painter, const QRectF& tile, const TileGrid& grid, double reveal){
@@ -14272,6 +14311,10 @@ private:
     InstanceUsageTotal m_total;
     std::vector<QPixmap> m_pictures;
     double m_clock = 0;
+    //  This process's share of the PC (measure_own_cpu()).
+    double m_own_cpu = -1;
+    double m_own_seconds = 0;
+    QElapsedTimer m_own_clock;
     double m_poll = 0;
     //  "Remove" was pressed once on this one: it must be pressed again.
     QString m_confirm;
