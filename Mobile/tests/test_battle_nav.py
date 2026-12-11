@@ -204,6 +204,17 @@ class PartyScreen(unittest.TestCase):
         self.assertEqual(bn.party_tile_name("oN Oricorio"), "ORICORIO")
         self.assertEqual(bn.party_tile_name("~ ."), "")
 
+    def test_party_missing_cp(self):
+        # build 0.3.0.78: 'CP 1498' of Toxtricity, the first of three, was not read with the others
+        self.assertEqual(bn.party_missing_columns([(1499, 920, 1507), (1497, 1258, 1506)], 1768), [583])
+        self.assertEqual(bn.party_missing_columns([(1498, 587, 1507), (1497, 1258, 1506)], 1768), [919])
+        self.assertEqual(bn.party_missing_columns([(1, 587, 0), (2, 920, 0), (3, 1258, 0)], 1768), [])
+        self.assertEqual(bn.party_missing_columns([], 1768), [])
+        self.assertEqual(bn.party_tile_cp("CP 1498"), 1498)
+        self.assertEqual(bn.party_tile_cp("cP 1 498"), 1498)
+        self.assertEqual(bn.party_tile_cp("CF 1A98"), None)
+        self.assertEqual(bn.party_tile_cp("~ ."), None)
+
 
 with open(os.path.join(HERE, "fixtures", "fight", "ocr.json"), encoding="utf-8") as f:
     FIGHT = json.load(f)

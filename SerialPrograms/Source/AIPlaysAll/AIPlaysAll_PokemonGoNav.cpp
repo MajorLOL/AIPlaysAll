@@ -771,6 +771,45 @@ std::vector<std::pair<QString, int>> party_names(const std::vector<PartyCp>& cps
     return out;
 }
 
+std::vector<int> party_missing_columns(const std::vector<PartyCp>& cps, int w){
+    if (cps.empty() || cps.size() >= 3){
+        return {};
+    }
+    bool taken[3] = {false, false, false};
+    for (const PartyCp& c : cps){
+        int best = 0;
+        for (int k = 1; k < 3; k++){
+            if (std::abs(c.x - PARTY_CP_COLUMNS[k] * w) < std::abs(c.x - PARTY_CP_COLUMNS[best] * w)){
+                best = k;
+            }
+        }
+        taken[best] = true;
+    }
+    std::vector<int> out;
+    for (int k = 0; k < 3; k++){
+        if (!taken[k]){
+            out.push_back((int)(PARTY_CP_COLUMNS[k] * w));
+        }
+    }
+    return out;
+}
+
+std::optional<int> party_tile_cp(const QString& text){
+    static const QRegularExpression number("[0-9]+");
+    const QString joined = QString(text).remove(' ');
+    QRegularExpressionMatchIterator it = number.globalMatch(joined);
+    while (it.hasNext()){
+        const QString digits = it.next().captured(0);
+        if (digits.size() >= 3 && digits.size() <= 4){
+            const int cp = digits.toInt();
+            if (cp >= 100 && cp <= 9999){
+                return cp;
+            }
+        }
+    }
+    return std::nullopt;
+}
+
 QString party_tile_name(const QString& text){
     static const QRegularExpression not_letter("[^A-Z]");
     static const QRegularExpression space("\\s+");
@@ -1375,6 +1414,22 @@ QJsonValue answer(const QString& fn, const QJsonObject& c, const Lines& lines, b
     }
     if (fn == "party_tile_name"){
         return party_tile_name(c.value("text").toString());
+    }
+    if (fn == "party_tile_cp"){
+        const std::optional<int> cp = party_tile_cp(c.value("text").toString());
+        return cp.has_value() ? QJsonValue(*cp) : QJsonValue(QJsonValue::Null);
+    }
+    if (fn == "party_missing_columns"){
+        std::vector<PartyCp> cps;
+        for (const QJsonValue& v : c.value("cps").toArray()){
+            const QJsonArray p = v.toArray();
+            cps.push_back(PartyCp{p.at(0).toInt(), p.at(1).toInt(), p.at(2).toInt()});
+        }
+        QJsonArray out;
+        for (const int x : party_missing_columns(cps, c.value("width").toInt())){
+            out.append(x);
+        }
+        return out;
     }
     if (fn == "party_screen"){
         return party_screen(lines, c.value("height").toInt());

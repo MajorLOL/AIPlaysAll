@@ -36,6 +36,7 @@ SYNTHETIC_TEXTS = [
     "Great League: Mega Edition", "Ultra League", "Master League", "Master League: Mega Edition", "Little Cup", "Great Ultra",
     "AIPlaysAll", "AIPLAYSAL", "A1PLAYSALL /", "New Party", "Recommended Battle Party",
     "i\u00bb Toxtricity '", "Wleezing i", "oN Oricorio", "ey Toxtricitv \\", "Flab\u00e9b\u00e9  Mr. Mime", "ab \t cd",
+    "CP 1498", "cP 1 498", "CF 1A98", "CP 99999 812", "C 7",
 ]
 
 
@@ -206,6 +207,9 @@ def build():
         cps = bn.party_cps(t)
         for w in (1768, 884):
             add("party_names", bn.party_names(cps, t, w), screen=sid, cps=jsonable(cps), width=w)
+        for k in range(len(cps)):              # (the CP numbers with one left out, as build 0.3.0.78 read them)
+            part = cps[:k] + cps[k + 1:]
+            add("party_missing_columns", bn.party_missing_columns(part, 1768), cps=jsonable(part), width=1768)
         add("question_kind", bn.question_kind(t), screen=sid)
         add("name_box", bn.name_box(t), screen=sid)
         add("popup_tiles", bn.popup_tiles(t), screen=sid)
@@ -233,6 +237,7 @@ def build():
         add("section_cap", bn.section_cap(text), text=text)
         add("is_own_party", bn.is_own_party(text), text=text)
         add("party_tile_name", bn.party_tile_name(text), text=text)
+        add("party_tile_cp", bn.party_tile_cp(text), text=text)
     # like(): every word of every real screen against the words the bot looks for, and some misreadings
     words = sorted({w[0] for lines in real.values() for l in lines for w in l[3]})
     pairs = set()

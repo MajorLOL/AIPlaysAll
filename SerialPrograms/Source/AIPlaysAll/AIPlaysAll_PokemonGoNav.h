@@ -138,6 +138,16 @@ std::vector<std::pair<QString, int>> party_names(const std::vector<PartyCp>& cps
 inline constexpr double PARTY_TILE_NAME[2] = {0.125, 0.185};
 inline constexpr int PARTY_TILE_DARK = 110;
 QString party_tile_name(const QString& text);
+//  A CP that the reading of the whole screen left out (build 0.3.0.78: CP 1498 of Toxtricity, the first of three - the party was taken
+//  to be the other two and the switch question was not answered) is read again from its own tile.  The CP numbers of the three tiles
+//  stand at PARTY_CP_COLUMNS (in screen widths); a column without one (party_missing_columns(), in pixels) is read from the box
+//  PARTY_CP_BOX around it (left, right of the column in screen widths; above, under the row of the other CP numbers in screen
+//  heights).  party_tile_cp(): the first number of three or four digits, 100 to 9999, in what was read there (nothing when there is none:
+//  a part of a misread number, '1A98', is not taken for a CP).
+inline constexpr double PARTY_CP_COLUMNS[3] = {0.33, 0.52, 0.71};
+inline constexpr double PARTY_CP_BOX[4] = {0.10, 0.08, 0.025, 0.025};
+std::vector<int> party_missing_columns(const std::vector<PartyCp>& cps, int w = 1768);
+std::optional<int> party_tile_cp(const QString& text);
 
 //  The fight: the question in the middle ("shield", "noshield", "switch" or ""), the name boxes, the
 //  tiles of the pop-up, the move names, the result ("win", "loss" or "").

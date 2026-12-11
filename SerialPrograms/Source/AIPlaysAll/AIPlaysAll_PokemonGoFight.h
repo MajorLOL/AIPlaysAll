@@ -122,6 +122,7 @@ public:
     std::pair<bool, QString> shield(std::optional<int> foes = {}, bool ready = false);
     void faint();
     std::vector<int> alive() const;                         //  party places
+    void revive(const std::vector<int>& mons);              //  (party places taken for fainted that are not)
     Switched switch_in(const std::vector<std::pair<int, int>>& tiles, std::optional<int> shown_n = {});
 
     //  ---- the state (public as the state of the Python one is: the fight loop and the test read it)
