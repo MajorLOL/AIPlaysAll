@@ -72,7 +72,16 @@ int build_of_this_program(const QString& build);
 
 
 //  The file of a release that is the program (what the workflow publishes).
-extern const char* const PACKAGE_FILE_NAME;     //  "AIPlaysAll-Windows.zip"
+extern const char* const PACKAGE_FILE_NAME;     //  "AIPlaysAll-Windows.zip", "AIPlaysAll-Linux-x86_64.zip"
+
+//  The program can put a new build in place itself: on Windows, and on Linux
+//  when it runs as the AppImage of a release (not a build of one's own, not
+//  macOS yet).
+bool can_update_itself();
+//  The folder of the program (ends with "/"): where AIPlaysAll.exe is, or on
+//  Linux the folder of the AppImage (not the folder it is mounted in while it
+//  runs).
+QString this_program_folder();
 
 //  Which builds count. Every merge into main is built, tested and published
 //  as a pre-release (.github/workflows/aiplaysall-windows.yml): the dev
@@ -163,7 +172,7 @@ struct UpdateResult{
 constexpr size_t MAX_RELEASE_NOTES = 10;
 
 //  The program can install the newest build itself: it is newer, its
-//  SHA-256 is known, and this is Windows (the only package there is).
+//  SHA-256 is known, and can_update_itself() (Windows, or the Linux AppImage).
 bool can_install(const UpdateResult& result);
 
 //  "What's new" of a result as HTML (the texts escaped): a heading and the

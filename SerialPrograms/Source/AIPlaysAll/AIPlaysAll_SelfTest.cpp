@@ -3310,10 +3310,10 @@ int check_updater(const QString& out, Logger& logger){
     const QByteArray releases =
         "[{\"tag_name\":\"v0.2.0.12\",\"draft\":false,\"published_at\":\"2026-11-28T01:00:00Z\","
         "\"body\":\"## What's new\\n* Updates from the program\\n\","
-        "\"assets\":[{\"name\":\"AIPlaysAll-Windows.zip\",\"size\":1234,\"digest\":\"sha256:" + A64.toUpper().toLatin1() + "\","
+        "\"assets\":[{\"name\":\"" + QByteArray(PACKAGE_FILE_NAME) + "\",\"size\":1234,\"digest\":\"sha256:" + A64.toUpper().toLatin1() + "\","
         "\"browser_download_url\":\"https://evil.example/x.zip\"}]},"
         "{\"tag_name\":\"v0.2.0.11\",\"draft\":false,\"published_at\":\"2026-11-27T01:00:00Z\","
-        "\"body\":\"SHA-256 of AIPlaysAll-Windows.zip: " + B64.toLatin1() + "\"},"
+        "\"body\":\"SHA-256 of " + QByteArray(PACKAGE_FILE_NAME) + ": " + B64.toLatin1() + "\"},"
         "{\"tag_name\":\"v0.2.0.10\",\"draft\":false,\"body\":\"## What's new\\n* old\"},"
         "{\"tag_name\":\"v0.2.0.13\",\"draft\":true}]";
     const ReleaseLocation location = release_location(PROJECT_URL);
@@ -3322,7 +3322,7 @@ int check_updater(const QString& out, Logger& logger){
     check(result.state == UpdateState::NEWER_AVAILABLE && result.latest.package_sha256 == A64, "the SHA-256 from GitHub's digest, in lower case");
     check(result.latest.package_size == 1234, "the size of the package");
     check(
-        result.package_url == "https://github.com/MajorLOL/AIPlaysAll/releases/download/v0.2.0.12/AIPlaysAll-Windows.zip",
+        result.package_url == QString("https://github.com/MajorLOL/AIPlaysAll/releases/download/v0.2.0.12/") + PACKAGE_FILE_NAME,
         "the package's address is made from the number, not taken from the answer"
     );
     check(
@@ -3361,12 +3361,15 @@ int check_updater(const QString& out, Logger& logger){
     //  Unpacking.
     QString error;
     const QByteArray zip = make_test_zip({
-        {"AIPlaysAll/AIPlaysAll.exe", "NEW"}, {"AIPlaysAll/Qt6Core.dll", "new core"},
+        {QString("AIPlaysAll/") + PROGRAM_FILE_NAME, "NEW"}, {"AIPlaysAll/Qt6Core.dll", "new core"},
         {"AIPlaysAll/UserSettings/PA-Stats.txt", ""}, {"AIPlaysAll/Resources/a.json", "new resource"},
     });
     check(write_test_file(T + "new.zip", zip), "the zip of the test");
     check(unpack_zip(T + "new.zip", T + "unpacked", error), "a package is unpacked");
     check(package_root(T + "unpacked") == T + "unpacked/AIPlaysAll/", "the folder with the program in it");
+#ifndef _WIN32
+    check(QFileInfo(T + "unpacked/AIPlaysAll/" + PROGRAM_FILE_NAME).isExecutable(), "the program from the zip can be started");
+#endif
     write_test_file(T + "bad.zip", make_test_zip({{"../evil.txt", "x"}}));
     check(!unpack_zip(T + "bad.zip", T + "bad", error) && !QFile::exists(T + "evil.txt"), "a name that leaves the folder is refused");
     write_test_file(T + "junk.zip", "not a zip");
@@ -3374,7 +3377,7 @@ int check_updater(const QString& out, Logger& logger){
 
     //  Over an older copy.
     const QString old = T + "old/";
-    write_test_file(old + "AIPlaysAll.exe", "OLD");
+    write_test_file(old + PROGRAM_FILE_NAME, "OLD");
     write_test_file(old + "Qt6Core.dll", "old core");
     write_test_file(old + "UserSettings/PA-Stats.txt", "my stats");
     write_test_file(old + "Resources/a.json", "old resource");
@@ -3382,22 +3385,22 @@ int check_updater(const QString& out, Logger& logger){
     CopyReport report;
     check(copy_package(T + "unpacked/AIPlaysAll/", old, T + "backup/", report), "the update is put in place");
     check(
-        read_test_file(old + "AIPlaysAll.exe") == "NEW" && read_test_file(old + "Resources/a.json") == "new resource",
+        read_test_file(old + PROGRAM_FILE_NAME) == "NEW" && read_test_file(old + "Resources/a.json") == "new resource",
         "the program's files are new"
     );
     check(read_test_file(old + "UserSettings/PA-Stats.txt") == "my stats", "the user's file stays");
     check(read_test_file(old + "only-in-the-old.txt") == "stays", "nothing is deleted");
-    check(read_test_file(T + "backup/AIPlaysAll.exe") == "OLD", "the old program is in the backup");
+    check(read_test_file(T + "backup/" + PROGRAM_FILE_NAME) == "OLD", "the old program is in the backup");
     check(report.replaced == 3 && report.added == 0 && report.kept == 1, "what the report counts");
 
     //  A file that cannot be written: everything goes back.
     const QString blocked = T + "blocked/";
-    write_test_file(blocked + "AIPlaysAll.exe", "OLD");
+    write_test_file(blocked + PROGRAM_FILE_NAME, "OLD");
     write_test_file(blocked + "Qt6Core.dll", "old core");
     QDir().mkpath(blocked + "Resources/a.json");
     check(!copy_package(T + "unpacked/AIPlaysAll/", blocked, T + "backup2/", report) && !report.error.isEmpty(), "an update that cannot be written fails");
     check(
-        read_test_file(blocked + "AIPlaysAll.exe") == "OLD" && read_test_file(blocked + "Qt6Core.dll") == "old core" &&
+        read_test_file(blocked + PROGRAM_FILE_NAME) == "OLD" && read_test_file(blocked + "Qt6Core.dll") == "old core" &&
         !QFile::exists(blocked + "UserSettings/PA-Stats.txt"),
         "and everything is as it was"
     );
@@ -3411,7 +3414,7 @@ int check_updater(const QString& out, Logger& logger){
     write_test_file(old + "DownloadedResources/PaddleOCRDetection/det.onnx", "model");
     check(install_side_by_side(T + "unpacked/AIPlaysAll/", beside, T + "data/", error, old), "installed next to this copy");
     check(
-        read_test_file(beside + "AIPlaysAll.exe") == "NEW" && read_test_file(beside + "UserSettings/AIPlaysAll-Settings.json") == "{\"x\":1}",
+        read_test_file(beside + PROGRAM_FILE_NAME) == "NEW" && read_test_file(beside + "UserSettings/AIPlaysAll-Settings.json") == "{\"x\":1}",
         "with the program and a copy of the settings"
     );
     check(
@@ -3441,7 +3444,7 @@ int check_updater(const QString& out, Logger& logger){
     }
 
     //  The download.
-    const QByteArray package = make_test_zip({{"AIPlaysAll/AIPlaysAll.exe", "NEWER"}});
+    const QByteArray package = make_test_zip({{QString("AIPlaysAll/") + PROGRAM_FILE_NAME, "NEWER"}});
     const QString package_sha = QString::fromLatin1(QCryptographicHash::hash(package, QCryptographicHash::Sha256).toHex());
     {
         ScriptedTransport transport;
@@ -3452,7 +3455,7 @@ int check_updater(const QString& out, Logger& logger){
         QString root;
         std::vector<UpdateDownload::Stage> stages;
         download.start(
-            "https://github.com/MajorLOL/AIPlaysAll/releases/download/v1/AIPlaysAll-Windows.zip", package_sha, package.size(), T + "download/",
+            QString("https://github.com/MajorLOL/AIPlaysAll/releases/download/v1/") + PACKAGE_FILE_NAME, package_sha, package.size(), T + "download/",
             [&](UpdateDownload::Stage stage, qint64, qint64){ stages.push_back(stage); },
             [&](bool fine, const QString&, const QString& folder){ called = true; ok = fine; root = folder; }
         );
@@ -3460,8 +3463,8 @@ int check_updater(const QString& out, Logger& logger){
         for (int c = 0; c < 100 && !called; c++){
             let_run(20);
         }
-        check(called && ok && read_test_file(root + "AIPlaysAll.exe") == "NEWER", "downloaded, checked and unpacked");
-        check(!QFile::exists(T + "download/AIPlaysAll-Windows.zip"), "the zip is deleted once it is unpacked");
+        check(called && ok && read_test_file(root + PROGRAM_FILE_NAME) == "NEWER", "downloaded, checked and unpacked");
+        check(!QFile::exists(T + "download/" + PACKAGE_FILE_NAME), "the zip is deleted once it is unpacked");
         check(
             std::find(stages.begin(), stages.end(), UpdateDownload::Stage::CHECKING) != stages.end() &&
             std::find(stages.begin(), stages.end(), UpdateDownload::Stage::UNPACKING) != stages.end(),

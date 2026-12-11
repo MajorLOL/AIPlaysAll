@@ -4,7 +4,9 @@
  *  (https://github.com/PokemonAutomation/).
  *
  *  Installing a newer build (found by AIPlaysAll_Update.h) from the program
- *  itself, on Windows.
+ *  itself, on Windows and on Linux (the AppImage: AIPlaysAll-Linux-x86_64.zip
+ *  of the release, AIPlaysAll.AppImage in place of AIPlaysAll.exe below; the
+ *  zip keeps its execute bit).
  *
  *  1.  Download. The package (AIPlaysAll-Windows.zip) of the release goes to
  *      Updates/<version>/ in the folder of the data (the folder the program

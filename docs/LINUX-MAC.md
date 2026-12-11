@@ -6,12 +6,9 @@ Since December 2026 AIPlaysAll is also built for **Linux** (x86-64, an AppImage)
 
 ## Where to get it
 
-In the run of the workflow **AIPlaysAll - Linux and macOS build** on GitHub (Actions), under *Artifacts*:
+**Linux:** on the page of each build under *Releases* on GitHub, next to the Windows zip: `AIPlaysAll-Linux-x86_64.tar.gz` (and the same as a `.zip`, which the program uses to update itself), each with its SHA-256. It is added a few minutes after the Windows zip.
 
-- `AIPlaysAll-Linux`: `AIPlaysAll-Linux-x86_64.tar.gz`
-- `AIPlaysAll-macOS`: `AIPlaysAll-macOS-arm64.dmg`
-
-Each has its SHA-256 next to it.
+**macOS:** in the run of the workflow **AIPlaysAll - Linux and macOS build** on GitHub (Actions), under *Artifacts*: `AIPlaysAll-macOS` (`AIPlaysAll-macOS-arm64.dmg`, with its SHA-256). The Linux build is there too (`AIPlaysAll-Linux`), also for pull requests.
 
 ## Linux
 
@@ -41,7 +38,7 @@ Or, in Terminal, once: `xattr -dr com.apple.quarantine ~/Applications/AIPlaysAll
 | Writing the Pi's SD card | Linux: with Raspberry Pi Imager (`rpi-imager`), asking for the password with pkexec. macOS: use Raspberry Pi Imager yourself. |
 | Streaming without OBS | Linux: NVIDIA's encoder or x264, if the FFmpeg that came with Qt has one. macOS: Apple's VideoToolbox. Not tried on a real stream yet. |
 | Starting and closing OBS from the top bar | Works. AIPlaysAll finds OBS of the distribution or OBS's PPA (`obs`), the Flatpak of Flathub, and `/Applications/OBS.app` on macOS; else set where it is in the tab Settings of the OBS panel. Closing asks OBS to quit as its own close button does. |
-| Updates from inside the program | Windows only; download the new build yourself. |
+| Updates from inside the program | Linux: as on Windows (About, or the question at the start), when you run the AppImage of a release. macOS: download the new build yourself. |
 | Crash report | Works: Debug/Crash-<time>/ with what happened, the stack (library + offset) and the end of the log, offered at the next start. There is no minidump. |
 
 ## Remote control in the browser

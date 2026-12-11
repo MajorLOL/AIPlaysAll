@@ -1,0 +1,113 @@
+name: AIPlaysAll - Linux build to the release
+
+# Puts the Linux build of a commit on main on that commit's release, so that
+# the program on Linux (the AppImage) can update itself as on Windows
+# (Source/AIPlaysAll/AIPlaysAll_Updater.h) and testers find it next to the
+# Windows zip.
+#
+# The Windows workflow makes the release (v0.3.0.N); the workflow "AIPlaysAll -
+# Linux and macOS build" builds the same commit with that version (it reads
+# the tag that the Windows workflow reserved) and keeps it as its artifact
+# "AIPlaysAll-Linux". Once the Windows build has published, this takes that
+# artifact and adds it to the release: the .tar.gz to download by hand and the
+# .zip that the program downloads, each with its SHA-256. A Linux build of
+# another version, or one that failed, is not added.
+
+on:
+  workflow_run:
+    workflows: ['AIPlaysAll - Windows build']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'The release (v0.3.0.N) to add the Linux build of its commit to'
+        required: true
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.workflow_run.head_sha || inputs.tag }}
+
+jobs:
+  attach:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Find the release and the Linux build
+        id: find
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          TAG_INPUT: ${{ inputs.tag }}
+        run: |
+          if [ -n "$TAG_INPUT" ]; then
+            TAG="$TAG_INPUT"
+            SHA=$(gh api "repos/$REPO/git/ref/tags/$TAG" --jq .object.sha)
+          else
+            TAG=$(gh api "repos/$REPO/git/matching-refs/tags/v" \
+              --jq "[.[] | select(.object.sha == \"$SHA\") | .ref | ltrimstr(\"refs/tags/\") | select(test(\"^v[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+$\"))] | first // empty")
+          fi
+          if [ -z "$TAG" ] || ! [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "No build tag on $SHA: nothing to add to."
+            exit 0
+          fi
+          if ! gh api "repos/$REPO/releases/tags/$TAG" --silent 2> /dev/null; then
+            echo "$TAG has no release: nothing to add to."
+            exit 0
+          fi
+          echo "The release: $TAG ($SHA)."
+          #  The run of the Linux build of this commit (a push to main),
+          #  waited for while it still runs.
+          RUN=""
+          for TRY in $(seq 1 80); do
+            RUN=$(gh api "repos/$REPO/actions/workflows/aiplaysall-linux-mac.yml/runs?head_sha=$SHA&event=push&per_page=5" \
+              --jq '.workflow_runs | sort_by(.run_number) | last | "\(.id) \(.status)"' || true)
+            STATUS="${RUN#* }"
+            RUN="${RUN%% *}"
+            if [ -n "$RUN" ] && [ "$RUN" != "null" ] && [ "$STATUS" = "completed" ]; then
+              break
+            fi
+            echo "The Linux build of $SHA: ${STATUS:-not started}; waiting."
+            RUN=""
+            sleep 60
+          done
+          if [ -z "$RUN" ]; then
+            echo "::error::The Linux build of $SHA did not finish in time."
+            exit 1
+          fi
+          JOB=$(gh api "repos/$REPO/actions/runs/$RUN/jobs" --jq '[.jobs[] | select(.name | test("Linux"))] | first | .conclusion')
+          if [ "$JOB" != "success" ]; then
+            echo "::warning::The Linux build of $SHA did not succeed ($JOB): $TAG has no Linux build."
+            exit 0
+          fi
+          echo "tag=$TAG" >> $GITHUB_OUTPUT
+          echo "run=$RUN" >> $GITHUB_OUTPUT
+
+      - name: Add it to the release
+        if: steps.find.outputs.tag != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ steps.find.outputs.tag }}
+          RUN: ${{ steps.find.outputs.run }}
+        run: |
+          mkdir linux
+          gh run download "$RUN" --repo "$REPO" --name AIPlaysAll-Linux --dir linux
+          ls -la linux
+          BUILT=$(tr -d ' \r\n' < linux/AIPlaysAll-Linux-build.txt)
+          if [ "v$BUILT" != "$TAG" ]; then
+            echo "::warning::The Linux build says it is $BUILT, not $TAG: it is not added."
+            exit 0
+          fi
+          (cd linux && sha256sum --check AIPlaysAll-Linux-x86_64.tar.gz.sha256 AIPlaysAll-Linux-x86_64.zip.sha256)
+          gh release upload "$TAG" --repo "$REPO" --clobber \
+            linux/AIPlaysAll-Linux-x86_64.tar.gz linux/AIPlaysAll-Linux-x86_64.tar.gz.sha256 \
+            linux/AIPlaysAll-Linux-x86_64.zip linux/AIPlaysAll-Linux-x86_64.zip.sha256
+          echo "The Linux build is on $TAG."

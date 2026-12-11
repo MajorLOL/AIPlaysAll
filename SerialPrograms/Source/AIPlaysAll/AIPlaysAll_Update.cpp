@@ -7,6 +7,9 @@
 
 #include "Common/Compiler.h"
 #include <algorithm>
+#include <QCoreApplication>
+#include <QDir>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -22,7 +25,15 @@ namespace AIPlaysAll{
 
 using namespace Assistant;
 
+#if defined(_WIN32)
 const char* const PACKAGE_FILE_NAME = "AIPlaysAll-Windows.zip";
+#elif defined(__linux__)
+//  The same folder as the .tar.gz of the Linux build, as a zip: the updater
+//  unpacks zips (miniz), and the zip keeps the AppImage's execute bit.
+const char* const PACKAGE_FILE_NAME = "AIPlaysAll-Linux-x86_64.zip";
+#else
+const char* const PACKAGE_FILE_NAME = "AIPlaysAll-macOS-arm64.dmg";
+#endif
 
 const char* channel_name(UpdateChannel channel){
     return channel == UpdateChannel::DEV ? "dev" : "beta";
@@ -295,15 +306,38 @@ UpdateResult update_result(
 }
 
 
-bool can_install(const UpdateResult& result){
-#ifdef _WIN32
-    return result.state == UpdateState::NEWER_AVAILABLE &&
-        result.latest.package_sha256.size() == 64 &&
-        !result.package_url.isEmpty();
+bool can_update_itself(){
+#if defined(_WIN32)
+    return true;
+#elif defined(__linux__)
+    return !qEnvironmentVariable("APPIMAGE").isEmpty();
 #else
-    (void)result;
     return false;
 #endif
+}
+
+QString this_program_folder(){
+    QString folder = QCoreApplication::applicationDirPath();
+#if defined(__linux__)
+    //  An AppImage runs from where it is mounted (/tmp/.mount_...): its own
+    //  folder is the one of the file, which the runtime puts in APPIMAGE.
+    const QString appimage = qEnvironmentVariable("APPIMAGE");
+    if (!appimage.isEmpty()){
+        folder = QFileInfo(appimage).absolutePath();
+    }
+#endif
+    folder = QDir::fromNativeSeparators(folder);
+    if (!folder.endsWith('/')){
+        folder += '/';
+    }
+    return folder;
+}
+
+bool can_install(const UpdateResult& result){
+    return can_update_itself() &&
+        result.state == UpdateState::NEWER_AVAILABLE &&
+        result.latest.package_sha256.size() == 64 &&
+        !result.package_url.isEmpty();
 }
 
 QString news_html(const UpdateResult& result){
