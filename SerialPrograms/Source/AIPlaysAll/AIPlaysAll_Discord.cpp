@@ -32,6 +32,7 @@
 #include <QPushButton>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QStringList>
 #include <QTabWidget>
 #include <QTextEdit>
 #include <QTimer>
@@ -208,7 +209,7 @@ PresenceOption::PresenceOption()
         "(1406867596585865326 is Pok\u00e9mon Automation's).",
         LockMode::UNLOCK_WHILE_RUNNING,
         "",
-        "1234567890123456789"
+        ""
     )
     , STATS(
         "<b>Counters in the status:</b><br>What the program counts (encounters, shinies, raids) after how it goes.",
@@ -438,6 +439,33 @@ bool read_ipc_frame(const QByteArray& buffer, Op& op, QByteArray& json, int& use
     return true;
 }
 
+QString story_status(const StoryProgress& progress, const RunResets& resets){
+    if (!progress.running){
+        return QString();
+    }
+    QStringList parts;
+    if (!progress.part.empty()){
+        QString part = progress.chapter > 0
+            ? "Chapter " + QString::number(progress.chapter) + ": " + QString::fromStdString(progress.part)
+            : QString::fromStdString(progress.part);
+        if (progress.step_count > 0){
+            part += " (step " + QString::number(progress.step) + " of " + QString::number(progress.step_count) + ")";
+        }
+        parts.append(part);
+    }
+    if (!progress.badges.empty()){
+        size_t had = 0;
+        for (size_t i = 0; i < progress.badges.size() && i < progress.badges_had.size(); i++){
+            had += progress.badges_had[i] ? 1 : 0;
+        }
+        parts.append("Badges " + QString::number(had) + "/" + QString::number(progress.badges.size()));
+    }
+    if (resets.running){
+        parts.append("Resets: " + QString::number(resets.resets));
+    }
+    return parts.join(" \u00b7 ");
+}
+
 QJsonObject presence_activity(const PresenceInput& input){
     QJsonObject activity;
     activity["type"] = 0;   //  "Playing"
@@ -448,12 +476,17 @@ QJsonObject presence_activity(const PresenceInput& input){
         details = "In the menu";
         state = input.live ? "Live on Twitch" : "Idle";
     }else{
-        details = input.program;
+        details = input.story_name.isEmpty() ? input.program : input.story_name;
         state = input.running ? "Running" : input.stopping ? "Stopping" : "Stopped";
         if (input.live){
             state += " \u00b7 live on Twitch";
         }
-        QString stats = input.stats;
+        //  A story program: where it is, as the programs page and the
+        //  overlay say it. Its counters (Steps, Wild Battles...) are added up
+        //  only when a step is done, so for a long step (a grind) they say 0
+        //  for many minutes, and its "Resets" also counts the soft reset that
+        //  loads the save at the start.
+        QString stats = input.story.isEmpty() ? input.stats : input.story;
         stats.replace("\r\n", " \u00b7 ").replace('\n', QString(" \u00b7 "));
         stats = stats.simplified();
         if (input.stats_on && !stats.isEmpty()){
@@ -563,7 +596,21 @@ public:
         QTimer::singleShot(2000, this, [this]{ tick(); });
     }
 
-    //  The settings changed (the panel was put away), or "Connect again".
+    //  The settings changed (the panel was put away): the status takes them
+    //  at once. Only a change of "on" or of the application ID connects
+    //  again (tick() sees those); else the connection stays. (Build 0.3.0.79:
+    //  each time the panel was put away the connection was dropped and made
+    //  again, with "the connection to the app ended (Discord was closed?)"
+    //  in the log.)
+    void settings_changed(){
+        if (m_link != Link::READY){
+            m_next_try = 0;
+            m_pipe = 0;
+        }
+        tick();
+    }
+
+    //  "Connect again".
     void again(){
         drop();
         m_next_try = 0;
@@ -753,6 +800,11 @@ private:
             input.running = shown->state == ProgramState::RUNNING;
             input.stopping = shown->state == ProgramState::STOPPING;
             input.stats = QString::fromStdString(shown->stats);
+            const StoryProgress story = story_progress();
+            if (story.running){
+                input.story_name = QString::fromStdString(story.game);
+                input.story = story_status(story, run_resets());
+            }
             if (input.running){
                 input.since = std::chrono::duration_cast<std::chrono::seconds>(
                     shown->last_state_change.time_since_epoch()
@@ -797,6 +849,11 @@ private:
     }
 
     void drop(){
+        //  Our own end of the connection: not "Discord was closed?" in
+        //  on_disconnected(), which abort() calls.
+        if (m_link == Link::READY || m_link == Link::CONNECTING){
+            m_link = Link::OFF;
+        }
         m_socket->abort();
         m_buffer.clear();
         m_last_sent.clear();
@@ -1413,7 +1470,7 @@ QWidget* make_discord_panel(QWidget* parent){
         panel_open() = false;
         SaveWhenPutAway::save_all();
         if (!presence().isNull()){
-            presence()->again();
+            presence()->settings_changed();
         }
     });
     return tabs;
@@ -1489,6 +1546,36 @@ int run_discord_self_check(QString& log){
         running.stats_on = true;
         const QJsonObject d = presence_activity(running);
         check(d.value("state").toString().size() <= 128, "a line of the status is at most 128 characters");
+        //  A story program: where it is in the place of its counters, and the
+        //  resets of the programs page (build 0.3.0.79 said "Segments: 0 ·
+        //  Steps: 0 · ... · Resets: 1" twelve minutes into a grind).
+        StoryProgress story;
+        story.running = true;
+        story.game = "Pokemon FireRed: AutoStory";
+        story.chapter = 8;
+        story.part = "Grind for Blaine";
+        story.step = 3;
+        story.step_count = 5;
+        story.badges = {"Boulder", "Cascade", "Thunder", "Rainbow", "Soul", "Marsh", "Volcano", "Earth"};
+        story.badges_had = {true, true, true, true, true, true, false, false};
+        RunResets resets;
+        resets.known = true;
+        resets.running = true;
+        resets.resets = 0;
+        resets.retries = 8;
+        const QString line = story_status(story, resets);
+        check(line == QString("Chapter 8: Grind for Blaine (step 3 of 5) \u00b7 Badges 6/8 \u00b7 Resets: 0"),
+            "where a story program is, in a line");
+        story.running = false;
+        check(story_status(story, resets).isEmpty(), "no story line while no story program runs");
+        running.story_name = "Pokemon FireRed: AutoStory";
+        running.story = line;
+        running.stats = "Segments: 0\nSteps: 0\nResets: 1";
+        const QJsonObject e = presence_activity(running);
+        check(e.value("details").toString() == "Pokemon FireRed: AutoStory" &&
+            e.value("state").toString() == "Running \u00b7 live on Twitch \u00b7 " + line,
+            "a story program shows where it is, not its counters");
+
         PresenceInput one;
         one.program = "X";
         check(presence_activity(one).value("details").toString().size() >= 2, "a line of the status is at least 2 characters");

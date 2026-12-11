@@ -40,6 +40,7 @@
 #include "Common/Cpp/Options/GroupOption.h"
 #include "Common/Cpp/Options/StaticTextOption.h"
 #include "Common/Cpp/Options/StringOption.h"
+#include "AIPlaysAll_StoryProgress.h"
 
 class QWidget;
 
@@ -125,6 +126,10 @@ struct PresenceInput{
     bool running = false;
     bool stopping = false;
     QString stats;              //  the program's counters, in a line
+    //  A story program (the AutoStories): its name, and where it is, in the
+    //  place of the counters (story_status()). Empty for other programs.
+    QString story_name;
+    QString story;
     int64_t since = 0;          //  seconds since 1970: started, or 0
     bool live = false;          //  the stream of OBS is live
     QString channel;            //  the Twitch channel, for the button
@@ -134,6 +139,11 @@ struct PresenceInput{
 };
 //  The "activity" of SET_ACTIVITY (in English: Discord shows it to others).
 QJsonObject presence_activity(const PresenceInput& input);
+//  Where a story program is, in a line, as the programs page and the stream
+//  overlay say it: "Chapter 8: Grind for Blaine (step 3 of 5) · Badges 6/8 ·
+//  Resets: 0". The resets are those of the programs page (back to the save
+//  after a failure), not the one that loads the save at the start.
+QString story_status(const StoryProgress& progress, const RunResets& resets);
 
 
 //  ---- The messages
