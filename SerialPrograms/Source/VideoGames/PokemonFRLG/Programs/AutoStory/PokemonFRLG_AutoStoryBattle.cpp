@@ -1840,6 +1840,14 @@ double move_value(int move, const StoryBattleSettings& settings){
     return score;
 }
 
+bool story_keeps_move(int move, const StoryBattleSettings& settings){
+    if (move < 0){
+        return false;
+    }
+    const MoveInfo& info = AutoStoryDex::moves()[(size_t)move];
+    return info.hm || (settings.keep_sweet_scent && std::string(info.name) == "SWEET SCENT");
+}
+
 int choose_move_to_forget(const int moves[4], int new_move, const StoryBattleSettings& settings){
     if (new_move < 0){
         return -1;
@@ -1854,8 +1862,7 @@ int choose_move_to_forget(const int moves[4], int new_move, const StoryBattleSet
     int worst = -1;
     double worst_value = 1e9;
     for (int i = 0; i < 4; i++){
-        const MoveInfo& info = AutoStoryDex::moves()[(size_t)moves[i]];
-        if (info.hm){
+        if (story_keeps_move(moves[i], settings)){
             continue;
         }
         double value = move_value(moves[i], settings);
@@ -1866,6 +1873,11 @@ int choose_move_to_forget(const int moves[4], int new_move, const StoryBattleSet
     }
     if (worst < 0){
         return -1;
+    }
+    //  "Keep Sweet Scent": learned in place of the weakest move, whatever
+    //  it is worth in battle.
+    if (settings.keep_sweet_scent && story_keeps_move(new_move, settings) && !AutoStoryDex::moves()[(size_t)new_move].hm){
+        return worst;
     }
     double new_value = move_value(new_move, settings);
     //  Learn when clearly better (10%), so equal moves are not swapped back and forth.

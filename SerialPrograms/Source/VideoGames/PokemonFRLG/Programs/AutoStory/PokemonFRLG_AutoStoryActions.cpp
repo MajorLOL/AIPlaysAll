@@ -123,7 +123,7 @@ int forget_for_hm(const StoryRuntime& rt){
         if (move < 0){
             continue;
         }
-        if (AutoStoryDex::moves()[(size_t)move].hm){
+        if (story_keeps_move(move, rt.battle)){
             continue;
         }
         double value = move_value(move, rt.battle);
@@ -192,7 +192,7 @@ int weakest_move_on_summary(StoryRuntime& rt, int prefer, bool lead){
         if (lead){
             rt.memory.moves[i] = move;
         }
-        if (AutoStoryDex::moves()[(size_t)move].hm){
+        if (story_keeps_move(move, rt.battle)){
             continue;
         }
         const double value = move_value(move, rt.battle);
