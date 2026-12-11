@@ -5131,6 +5131,28 @@ def _battle_to_map(beat=None, leaving_setup=False):
     return S.on_map(S.screenshot())
 
 
+def _party_missing_cps(shot, cps):
+    """The CP numbers of the party screen with the ones the reading of the whole screen left out read again, each from
+    its own tile (battle_nav.party_missing_columns(), party_tile_cp()): [(cp, x, y), ...] from left to right."""
+    h, w = shot.shape[:2]
+    out = list(cps)
+    y = min(c[2] for c in cps) if cps else 0
+    for cx in BN.party_missing_columns(cps, w):
+        x0, x1 = max(int(cx - BN.PARTY_CP_BOX[0] * w), 0), min(int(cx + BN.PARTY_CP_BOX[1] * w), w)
+        y0, y1 = max(int(y - BN.PARTY_CP_BOX[2] * h), 0), min(int(y + BN.PARTY_CP_BOX[3] * h), h)
+        if x1 - x0 < 2 or y1 - y0 < 2:
+            continue
+        gray = cv2.cvtColor(shot[y0:y1, x0:x1], cv2.COLOR_BGR2GRAY)
+        _t, dark = cv2.threshold(gray, BN.PARTY_TILE_DARK, 255, cv2.THRESH_BINARY)
+        text = ocr_line(cv2.copyMakeBorder(dark, 20, 20, 20, 20, cv2.BORDER_CONSTANT, value=255), 1)
+        cp = BN.party_tile_cp(text)
+        log(f"battle: no CP was read above the tile at x {cx} with the others - its own tile says "
+            + (f"CP {cp}" if cp is not None else f"nothing ('{text}')"))
+        if cp is not None:
+            out.append((cp, cx, y))
+    return sorted(out, key=lambda c: c[1])
+
+
 def _party_tiles(shot, cps, seen, y):
     """The names of the party screen with the ones the band left out read again, each from its own tile
     (battle_nav.party_tile_name()): [(name, cp), ...] in the order of `cps`, only those with a name."""
@@ -5323,7 +5345,7 @@ def battle_open_menu(beat=None, stop=None, restart=False, stay=False, leagues_on
                 info["title"] = BN.party_title(lines, k)
                 info["members"] = BN.party_members(lines, names)
                 info["use_spots"] = BN.party_use_spots(lines, k)
-                cps = BN.party_cps(lines, shot.shape[0])
+                cps = _party_missing_cps(shot, BN.party_cps(lines, shot.shape[0]))
                 if cps:                                  # (the names under the CP: a band of their own, see there)
                     y = min(c[2] for c in cps)
                     h = shot.shape[0]
@@ -6037,7 +6059,11 @@ def _fight_answer(shot, feat, fight, lock, tapper, state, eyes=None, know=None):
             place, n = fight.tile
             n = max(n, shown_n)
         if mon is None:
-            log("battle: our Pokémon fainted and nobody is left")
+            # (the game asks only when one of ours is left: a tile is tapped all the same, or the countdown runs out)
+            x = int((0.5 if shown_n < 2 else BV.POPUP_TILES[0]) * w)
+            log("battle: our Pokémon fainted and nobody is left by our count - tapping the first tile all the same")
+            xy = (int(x * S.REF_W / w), int(BV.POPUP_TILE_Y * S.REF_H))
+            tapper.tap(*xy, SWITCH_TAP_MS)
         else:
             if idx is not None:
                 x = tiles[idx][1]

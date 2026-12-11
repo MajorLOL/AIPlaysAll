@@ -210,6 +210,45 @@ cv::Mat label_picture(const cv::Mat& img, const Vision::Button& button){
 
 namespace{
 
+//  gamebot._party_missing_cps(): the CP numbers of the party screen with the ones the reading of the whole screen left out read again,
+//  each from its own tile (Nav::party_missing_columns(), Nav::party_tile_cp()): from left to right.
+std::vector<Nav::PartyCp> party_missing_cps(Host& host, const cv::Mat& shot, const std::vector<Nav::PartyCp>& cps){
+    const int h = shot.rows;
+    const int w = shot.cols;
+    std::vector<Nav::PartyCp> out = cps;
+    int y = 0;
+    if (!cps.empty()){
+        y = cps[0].y;
+        for (const Nav::PartyCp& c : cps){
+            y = std::min(y, c.y);
+        }
+    }
+    for (const int cx : Nav::party_missing_columns(cps, w)){
+        const int x0 = std::max((int)(cx - Nav::PARTY_CP_BOX[0] * w), 0);
+        const int x1 = std::min((int)(cx + Nav::PARTY_CP_BOX[1] * w), w);
+        const int y0 = std::max((int)(y - Nav::PARTY_CP_BOX[2] * h), 0);
+        const int y1 = std::min((int)(y + Nav::PARTY_CP_BOX[3] * h), h);
+        if (x1 - x0 < 2 || y1 - y0 < 2){
+            continue;
+        }
+        cv::Mat gray;
+        cv::cvtColor(shot(cv::Rect(x0, y0, x1 - x0, y1 - y0)), gray, cv::COLOR_BGR2GRAY);
+        cv::Mat dark;
+        cv::threshold(gray, dark, Nav::PARTY_TILE_DARK, 255, cv::THRESH_BINARY);
+        cv::Mat padded;
+        cv::copyMakeBorder(dark, padded, 20, 20, 20, 20, cv::BORDER_CONSTANT, cv::Scalar(255));
+        const QString text = host.ocr_line(padded, 1);
+        const std::optional<int> cp = Nav::party_tile_cp(text);
+        host.log(QString("battle: no CP was read above the tile at x %1 with the others - its own tile says ").arg(cx)
+                 + (cp.has_value() ? QString("CP %1").arg(*cp) : "nothing ('" + text + "')"));
+        if (cp.has_value()){
+            out.push_back(Nav::PartyCp{*cp, cx, y});
+        }
+    }
+    std::stable_sort(out.begin(), out.end(), [](const Nav::PartyCp& a, const Nav::PartyCp& b){ return a.x < b.x; });
+    return out;
+}
+
 //  gamebot._party_tiles(): the names of the party screen with the ones the band left out read again, each from its own tile
 //  (Nav::party_tile_name()): name and CP in the order of the CP, only those with a name.
 std::vector<std::pair<QString, int>> party_tiles(Host& host, const cv::Mat& shot, const std::vector<Nav::PartyCp>& cps,
@@ -552,7 +591,7 @@ Info open_menu(Host& host, bool restart, bool stay, bool leagues_only){
                 info.title = Nav::party_title(lines, k);
                 info.members = Nav::party_members(lines, names);
                 info.use_spots = Nav::party_use_spots(lines, k);
-                const std::vector<Nav::PartyCp> cps = Nav::party_cps(lines, shot.rows);
+                const std::vector<Nav::PartyCp> cps = party_missing_cps(host, shot, Nav::party_cps(lines, shot.rows));
                 if (!cps.empty()){                  //  (the names under the CP: a band of their own, see there)
                     int y = cps[0].y;
                     for (const Nav::PartyCp& c : cps){

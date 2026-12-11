@@ -876,7 +876,11 @@ std::optional<Answer> fight_answer(Host& host, const cv::Mat& shot, const Vision
             n = std::max(fight.tile.second, shown_n);
         }
         if (!pick.mon.has_value()){
-            host.log("battle: our Pokémon fainted and nobody is left");
+            //  (the game asks only when one of ours is left: a tile is tapped all the same, or the countdown runs out)
+            const int x = (int)((shown_n < 2 ? 0.5 : Vision::POPUP_TILES[0]) * w);
+            host.log("battle: our Pokémon fainted and nobody is left by our count - tapping the first tile all the same");
+            xy = Point{(int)((double)x * REF_W / w), (int)(Vision::POPUP_TILE_Y * REF_H)};
+            tapper.tap(xy->x, xy->y, SWITCH_TAP_MS);
         }else{
             int x;
             if (pick.tile.has_value()){

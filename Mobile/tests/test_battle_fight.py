@@ -623,8 +623,19 @@ class Switching(unittest.TestCase):
         self.assertIn("not known", why)
 
     def test_last_pokemon_down(self):
+        # The game asks only when one of ours can still fight (11 December, build 0.3.0.78: the bot took the
+        # question for 'nobody left', tapped nothing and the countdown ran out): the others did not faint after all.
         fight = new_fight("Beedrill")
         fight.dead = {1, 2}
+        fight.team[1].hp = 0
+        _idx, mon, _why = fight.switch([])
+        self.assertIn(mon, (fight.team[1], fight.team[2]))
+        self.assertEqual(fight.team[1].hp, fight.team[1].max_hp)
+        self.assertEqual(fight.dead, {0})
+
+    def test_nobody_else_in_the_team(self):
+        fight = new_fight("Beedrill")
+        fight.team = fight.team[:1]
         self.assertEqual(fight.switch([])[1], None)
 
     def test_someone_else_is_on_the_field(self):

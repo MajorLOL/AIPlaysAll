@@ -793,6 +793,13 @@ class Fight:
     def alive(self):
         return [m for m in self.team if m.pos not in self.dead and m.hp > 0]
 
+    def _revive(self, mons):
+        """Pokémon that were taken for fainted and are not: back in the count, their HP not known - full."""
+        for m in mons:
+            self.dead.discard(m.pos)
+            if m.hp <= 0:
+                m.hp = m.max_hp
+
     def switch(self, tiles, shown_n=None):
         """'Switch in a new Pokémon?'  tiles: [(cp, x)] left to right as read on the pop-up.  The CP numbers are
         small: often only one of them is read, or none.  Every Pokémon that is left is a choice all the same
@@ -806,10 +813,19 @@ class Fight:
             # The question shows more Pokémon than our count says are left: one was taken for fainted that is
             # not (a missed switch, a name box read during the change).  The tiles are the truth.
             back = [m for m in self.team if m.pos in self.dead and m is not self.me][:shown_n - len(left)]
-            for m in back:
-                self.dead.discard(m.pos)
+            self._revive(back)
             if back:
                 self.log(f"fight: the question shows {shown_n} Pokémon - "
+                         f"{', '.join(m.label for m in back)} did not faint after all")
+            left = self.alive()
+        if not left:
+            # The game asks only when one of ours can still fight: the question itself says that one is left
+            # (11 December, build 0.3.0.78: the tiles were still coming in and one was taken for fainted that was
+            # not - nothing was tapped and the countdown ran out).
+            back = [m for m in self.team if m.pos in self.dead and m is not self.me]
+            self._revive(back)
+            if back:
+                self.log(f"fight: the game asks for another Pokémon - "
                          f"{', '.join(m.label for m in back)} did not faint after all")
             left = self.alive()
         if not left:

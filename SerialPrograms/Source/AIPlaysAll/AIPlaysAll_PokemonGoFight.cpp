@@ -1325,6 +1325,18 @@ std::vector<int> Fight::alive() const{
     return out;
 }
 
+//  Pokémon that were taken for fainted and are not: back in the count, their HP not known - full.
+void Fight::revive(const std::vector<int>& mons){
+    for (const int pos : mons){
+        dead.erase(pos);
+        Mon& m = team[(size_t)pos];
+        if (m.hp <= 0){
+            m.hp = m.max_hp;
+            m.hp_float = m.max_hp_float;
+        }
+    }
+}
+
 //  'Switch in a new Pokémon?' tiles: [(cp, x)] left to right as read on the pop-up. Every Pokémon that is
 //  left is a choice all the same (the tiles stand in party order), so the best one is taken, read or not.
 Switched Fight::switch_in(const std::vector<std::pair<int, int>>& tiles, std::optional<int> shown_n){
@@ -1340,15 +1352,33 @@ Switched Fight::switch_in(const std::vector<std::pair<int, int>>& tiles, std::op
                 back.push_back(m.pos);
             }
         }
-        for (const int pos : back){
-            dead.erase(pos);
-        }
+        revive(back);
         if (!back.empty()){
             QStringList labels;
             for (const int pos : back){
                 labels << team[(size_t)pos].label();
             }
             log(QString("fight: the question shows %1 Pokémon - ").arg(*shown_n) + labels.join(", ") + " did not faint after all");
+        }
+        left = alive();
+    }
+    if (left.empty()){
+        //  The game asks only when one of ours can still fight: the question itself says that one is left (11 December,
+        //  build 0.3.0.78: the tiles were still coming in and one was taken for fainted that was not - nothing was tapped
+        //  and the countdown ran out).
+        std::vector<int> back;
+        for (const Mon& m : team){
+            if (dead.count(m.pos) != 0 && m.pos != me){
+                back.push_back(m.pos);
+            }
+        }
+        revive(back);
+        if (!back.empty()){
+            QStringList labels;
+            for (const int pos : back){
+                labels << team[(size_t)pos].label();
+            }
+            log("fight: the game asks for another Pokémon - " + labels.join(", ") + " did not faint after all");
         }
         left = alive();
     }

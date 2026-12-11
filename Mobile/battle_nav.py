@@ -409,6 +409,33 @@ PARTY_TILE_NAME = (0.125, 0.185)        # the line of one name: this far under t
 PARTY_TILE_DARK = 110                   # a letter of a name: darker than this (grey, 0-255)
 
 
+# A CP that the reading of the whole screen left out (build 0.3.0.78, 11 December: 'CP 1498' of Toxtricity, the first of
+# three - the party was taken to be the other two, so the bot fought with two in mind and did not answer the switch
+# question) is read again from its own tile.  The CP numbers of the three tiles stand at PARTY_CP_COLUMNS (in screen
+# widths: 587, 920 and 1258 of 1768); a column without one is read from the box PARTY_CP_BOX around it (left, right of
+# the column in screen widths; above, under the row of the other CP numbers in screen heights).
+PARTY_CP_COLUMNS = (0.33, 0.52, 0.71)
+PARTY_CP_BOX = (0.10, 0.08, 0.025, 0.025)
+
+
+def party_missing_columns(cps, w=1768):
+    """The columns of the party screen (PARTY_CP_COLUMNS, in pixels) without a CP of `cps` near them; [] when `cps`
+    is empty or has all three."""
+    if not cps or len(cps) >= 3:
+        return []
+    taken = {min(range(3), key=lambda k: abs(cx - PARTY_CP_COLUMNS[k] * w)) for _cp, cx, _cy in cps}
+    return [int(PARTY_CP_COLUMNS[k] * w) for k in range(3) if k not in taken]
+
+
+def party_tile_cp(text):
+    """The CP in what was read from one tile ('CP 1498' -> 1498): the first number of three or four digits, 100 to
+    9999 (a part of a misread number, '1A98', is not taken for a CP); None when there is none."""
+    for digits in re.findall(r"[0-9]+", text.replace(" ", "")):
+        if 3 <= len(digits) <= 4 and 100 <= int(digits) <= 9999:
+            return int(digits)
+    return None
+
+
 def party_tile_name(text):
     """The name in what was read from one tile of the party screen ('i» Toxtricity \'' -> 'TOXTRICITY'): its longest
     word of three letters or more, in capitals; '' when there is none."""
