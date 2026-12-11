@@ -13,6 +13,8 @@
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "VideoGames/PokemonFRLG/Inference/Dialogs/PokemonFRLG_DialogDetector.h"
+#include "VideoGames/PokemonFRLG/Inference/Dialogs/PokemonFRLG_PartyDialogs.h"
+#include "VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_PartyMemberMenuReader.h"
 #include "AIPlaysAll/AIPlaysAll_ShinyClip.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Navigation.h"
 #include "PokemonFRLG_ShinyHunt-SweetScent.h"
@@ -51,6 +53,150 @@ struct ShinyHuntSweetScent_Descriptor::Stats : public StatsTracker{
 };
 std::unique_ptr<StatsTracker> ShinyHuntSweetScent_Descriptor::make_stats() const{
     return std::make_unique<Stats>();
+}
+
+
+namespace{
+
+//  Where the Sweet Scent user is in the party menu: "from_last" places up
+//  from the last member (the option), or "from_top" places down from the
+//  lead (found by looking).
+struct SweetScentUser{
+    bool from_top = false;
+    int index = 0;
+};
+
+//  In the overworld: the party menu with the cursor on "user". True: the
+//  member's menu (SUMMARY, field moves, SWITCH, ITEM, CANCEL) is open.
+//  False: A opened no menu, so the cursor was past the last member (on
+//  CANCEL); B is mashed back to the overworld.
+bool open_member_menu(ConsoleHandle& console, ProControllerContext& context, const SweetScentUser& user){
+    open_party_menu_from_overworld(console, context);
+    for (int i = 0; i < (user.from_top ? user.index : 2 + user.index); i++){
+        //  Down from the lead, or up: from the lead to CANCEL, then the last.
+        pbf_move_left_joystick(context, {0, user.from_top ? -1.0 : +1.0}, 200ms, 300ms);
+    }
+    PartySelectionWatcher selected(COLOR_RED);
+    context.wait_for_all_requests();
+    int ret = run_until<ProControllerContext>(
+        console, context,
+        [](ProControllerContext& context){
+            pbf_press_button(context, BUTTON_A, 200ms, 1800ms);
+        },
+        {selected}
+    );
+    if (ret < 0){
+        pbf_mash_button(context, BUTTON_B, 3000ms);
+        context.wait_for_all_requests();
+        return false;
+    }
+    return true;
+}
+
+std::string describe(const SweetScentUser& user){
+    return user.from_top
+        ? "party slot " + std::to_string(user.index + 1) + " from the top"
+        : std::to_string(user.index) + " places from the last of the party";
+}
+
+//  With the member's menu open: the row of SWEET SCENT in it (SUMMARY = 0),
+//  0 if the menu was read and doesn't list it, -1 if it couldn't be read.
+int sweet_scent_row(ConsoleHandle& console, ProControllerContext& context, const SweetScentUser& user){
+    //  The window has opened; let it be drawn whole.
+    pbf_wait(context, 300ms);
+    context.wait_for_all_requests();
+    const std::optional<PartyMemberMenu> menu =
+        read_party_member_menu(console, Language::English, console.video().snapshot());
+    if (!menu){
+        console.log("Sweet Scent: the menu of " + describe(user) + " could not be read.", COLOR_ORANGE);
+        return -1;
+    }
+    std::string moves;
+    for (const std::string& move : menu->field_moves){
+        moves += moves.empty() ? "" : ", ";
+        moves += move.empty() ? "(not read)" : move;
+    }
+    console.log("Sweet Scent: the menu of " + describe(user) + " lists " + (moves.empty() ? "no field moves" : moves) + ".");
+    const std::optional<size_t> row = menu->row_of("sweet-scent");
+    return row ? (int)*row : 0;
+}
+
+//  AIPlaysAll: Sweet Scent from the overworld, checked. Pokemon
+//  Automation's use_sweet_scent_from_overworld() presses A on the second
+//  row of the member "from_last" places from the last without looking: on a
+//  member without Sweet Scent that opens its SUMMARY or uses another field
+//  move, and the hunt stops after 5 "battles" that never came (testlog
+//  11 dec 2026: FROM_LAST 0 picked LAPRAS, the last of the party). This one
+//  reads the member's menu and goes to its SWEET SCENT row; if the member
+//  has none, it looks through the party from the top and keeps the member
+//  it finds for the next times.
+void use_sweet_scent_checked(ConsoleHandle& console, ProControllerContext& context, SweetScentUser& user, bool& found){
+    for (uint16_t errors = 0; errors < 5; errors++){
+        int row = -1;
+        const bool opened = open_member_menu(console, context, user);
+        if (opened){
+            row = sweet_scent_row(console, context, user);
+        }else if (found){
+            console.log("Sweet Scent: the menu of " + describe(user) + " did not open.", COLOR_ORANGE);
+            continue;
+        }
+        if (row == 0 || !opened){
+            //  Not this member (or no member there): look through the party.
+            if (opened){
+                pbf_mash_button(context, BUTTON_B, 3000ms);
+                context.wait_for_all_requests();
+            }
+            console.log("Sweet Scent: not in the menu of " + describe(user) + ". Looking through the party.", COLOR_ORANGE);
+            row = 0;
+            for (int slot = 0; slot < 6; slot++){
+                SweetScentUser look{true, slot};
+                if (!open_member_menu(console, context, look)){
+                    break;  //  past the last member
+                }
+                const int look_row = sweet_scent_row(console, context, look);
+                if (look_row > 0){
+                    user = look;
+                    row = look_row;
+                    break;
+                }
+                pbf_mash_button(context, BUTTON_B, 3000ms);
+                context.wait_for_all_requests();
+            }
+            if (row <= 0){
+                OperationFailedExceptionWithScreenshot::fire(
+                    ErrorReportMode::SEND_ERROR_REPORT,
+                    "No Pokémon in the party has SWEET SCENT in its menu. Teach it to one (the Oddish, "
+                    "Bellsprout or Bulbasaur families), or choose \"Turn in place\".",
+                    console
+                );
+            }
+            found = false;
+        }
+        if (row < 0){
+            //  Not read (another language, or a picture between two frames):
+            //  the old way, the second row.
+            row = 1;
+        }
+        for (int i = 0; i < row; i++){
+            pbf_move_left_joystick(context, {0, -1}, 200ms, 300ms);
+        }
+        pbf_press_button(context, BUTTON_A, 200ms, 1800ms);
+        pbf_press_button(context, BUTTON_A, 200ms, 800ms);
+        context.wait_for_all_requests();
+        if (!found){
+            found = true;
+            console.log("Sweet Scent: used by the member at " + describe(user) + ".", COLOR_BLUE);
+        }
+        console.log("Used Sweet Scent.");
+        return;
+    }
+    OperationFailedExceptionWithScreenshot::fire(
+        ErrorReportMode::SEND_ERROR_REPORT,
+        "Failed to open the menu of the Sweet Scent user 5 times in a row.",
+        console
+    );
+}
+
 }
 
 
@@ -104,13 +250,15 @@ void ShinyHuntSweetScent::program(SingleSwitchProgramEnvironment& env, ProContro
 
     const Method method = METHOD;
     uint16_t misses = 0;
+    SweetScentUser sweet_scent_user{false, (int)FROM_LAST};
+    bool sweet_scent_found = false;
     while (true){
         send_program_status_notification(env, NOTIFICATION_STATUS_UPDATE);
 
         //  -1: no battle, 0: a battle that is not shiny, 1: a shiny.
         int result = -1;
         if (method == Method::SWEET_SCENT){
-            use_sweet_scent_from_overworld(env.console, context, FROM_LAST);
+            use_sweet_scent_checked(env.console, context, sweet_scent_user, sweet_scent_found);
             BlackScreenWatcher battle_entered(COLOR_RED);
             context.wait_for_all_requests();
             if (wait_until(env.console, context, 10000ms, {battle_entered}) == 0){
