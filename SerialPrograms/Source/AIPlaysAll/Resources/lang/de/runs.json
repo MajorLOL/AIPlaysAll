@@ -1,0 +1,22 @@
+{
+ "@what": "AIPlaysAll: das Fenster Läufe (Statistik je Lauf), in dieser Sprache.",
+ "Runs": "Läufe",
+ "Runs: %1": "Läufe: %1",
+ "Badges: %1": "Orden: %1",
+ "Shinies: %1": "Shinys: %1",
+ "Errors: %1": "Fehler: %1",
+ "Today": "Heute",
+ "All runs": "Alle Läufe",
+ "Last 7 days": "Letzte 7 Tage",
+ "Clear the list": "Liste leeren",
+ "Done: %1": "Fertig: %1",
+ "Stopped: %1": "Gestoppt: %1",
+ "Remove all runs from the list? The programs' own counters stay.": "Alle Läufe aus der Liste entfernen? Die eigenen Zähler der Programme bleiben.",
+ "Ended": "Beendet",
+ "Installation": "Installation",
+ "Ran": "Dauer",
+ "Badges": "Orden",
+ "Shinies": "Shinys",
+ "Resets": "Resets",
+ "Every program that ends is kept here, from all installations: how long it ran, how it ended, the badges a story program won, the shinies of its counters and the resets back to the save. For a Text source in OBS (\"Read from file\"): %1": "Jedes Programm, das endet, steht hier, aus allen Installationen: wie lange es lief, wie es endete, die Orden, die ein Story-Programm gewann, die Shinys aus seinen Zählern und die Resets zurück zum Spielstand. Für eine Text-Quelle in OBS (\"Aus Datei lesen\"): %1"
+}
