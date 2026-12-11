@@ -88,9 +88,25 @@ void story_progress_note(const std::string& note){
     progress_now().note = note;
 }
 
+namespace{
+StoryProgress& progress_last(){
+    static StoryProgress progress;
+    return progress;
+}
+}
+
 void story_progress_end(){
     std::lock_guard<std::mutex> lg(progress_lock());
+    if (progress_now().running){
+        progress_last() = progress_now();
+        progress_last().running = false;
+    }
     progress_now() = StoryProgress();
+}
+
+StoryProgress last_story_progress(){
+    std::lock_guard<std::mutex> lg(progress_lock());
+    return progress_now().running ? progress_now() : progress_last();
 }
 
 StoryProgress story_progress(){

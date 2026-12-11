@@ -81,6 +81,8 @@ public:
     StaticTextOption TEXT;
     BooleanCheckBoxOption STREAM;
     BooleanCheckBoxOption DETOURS;
+    BooleanCheckBoxOption ENDS;
+    BooleanCheckBoxOption BADGES;
 };
 
 class DiscordOption : public GroupOption{
@@ -172,6 +174,33 @@ void send_message(
     const std::string& title, uint32_t color,
     const std::vector<std::pair<std::string, std::string>>& fields,
     const std::vector<std::string>& tags, bool ping = false
+);
+
+//  How a program ended.
+enum class ProgramEnd{
+    FINISHED,   //  done (also "finished early")
+    STOPPED,    //  Stop was pressed
+    FAILED,     //  stopped by an error (not ERROR: a macro of Windows)
+};
+//  Every program, when it ends (ProgramSession::run_program(), from the
+//  program's thread): a message "Program finished / stopped / stopped by an
+//  error" with how long it ran, its counters and, for a story program, where
+//  it was. Not when "own_message": the program sent its own about it (its
+//  Program Finished or Program Error (Fatal) notification). Tags: Programs,
+//  Notifs.
+void program_ended(
+    const std::string& title, ProgramEnd end, const std::string& reason,
+    const std::string& stats, int64_t ran_ms, bool own_message
+);
+//  The fields of the message for a badge that a story program won: "badge"
+//  is its index in story.badges, "had" how many it has now.
+std::vector<std::pair<std::string, std::string>> badge_fields(
+    const StoryProgress& story, size_t badge, size_t had, int64_t now
+);
+//  The fields of that message (for the test).
+std::vector<std::pair<std::string, std::string>> program_end_fields(
+    const std::string& title, ProgramEnd end, const std::string& reason,
+    const std::string& stats, int64_t ran_ms, const QString& story, const QString& installation
 );
 
 //  A detour of the chat ended (AIPlaysAll_TwitchStream.cpp, Stream::record()).

@@ -196,6 +196,8 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - M `SerialPrograms/Source/CommonFramework/Logging/LoggerWindow.cpp`
 - M `SerialPrograms/Source/CommonFramework/Logging/LoggerWindow.h`
 - M `SerialPrograms/Source/CommonFramework/Main.cpp`
+- M `SerialPrograms/Source/CommonFramework/Notifications/EventNotificationOption.cpp`
+- M `SerialPrograms/Source/CommonFramework/Notifications/EventNotificationOption.h`
 - M `SerialPrograms/Source/CommonFramework/Notifications/ProgramNotifications.cpp`
 - M `SerialPrograms/Source/CommonFramework/Options/Environment/ThemeSelectorOption.cpp`
 - M `SerialPrograms/Source/CommonFramework/Options/Environment/ThemeSelectorOption.h`

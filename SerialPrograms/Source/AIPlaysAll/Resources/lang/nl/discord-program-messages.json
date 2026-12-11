@@ -1,0 +1,6 @@
+{
+ "@what": "AIPlaysAll: a Discord message when any program ends, and for each badge of a story program.",
+ "<b>A program ends (every program):</b><br>Done, stopped, or stopped by an error, with how long it ran, its counters and, for a story program, where it was. Not when the program already sent its own message about it. Tags: Programs, Notifs.": "<b>Een programma stopt (elk programma):</b><br>Klaar, gestopt of gestopt door een fout, met hoe lang het liep, de tellers en bij een verhaalprogramma waar het was. Niet als het programma er zelf al een bericht over stuurde. Tags: Programs, Notifs.",
+ "<b>A story program wins a badge:</b><br>Which one, the chapter, and how long the run took to get there. Tags: Story, Notifs.": "<b>Een verhaalprogramma wint een badge:</b><br>Welke, het hoofdstuk en hoe lang de run erover deed. Tags: Story, Notifs.",
+ "Programs: the end of every program (done, stopped, or an error), when it sent no message of its own.\nStory: a badge that a story program (AutoStory) wins.": "Programs: het einde van elk programma (klaar, gestopt of een fout), als het zelf geen bericht stuurde.\nStory: een badge die een verhaalprogramma (AutoStory) wint."
+}

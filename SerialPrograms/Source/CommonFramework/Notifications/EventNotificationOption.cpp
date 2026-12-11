@@ -220,6 +220,9 @@ void EventNotificationOption::set_global_enable(bool enabled){
 void EventNotificationOption::reset_rate_limit(){
     m_data->m_last_sent.store(WallClock::min(), std::memory_order_release);
 }
+WallClock EventNotificationOption::last_sent() const{
+    return m_data->m_last_sent.load(std::memory_order_acquire);
+}
 bool EventNotificationOption::ok_to_send_now(Logger& logger){
     const std::string& label = m_data->m_label.text();
 
