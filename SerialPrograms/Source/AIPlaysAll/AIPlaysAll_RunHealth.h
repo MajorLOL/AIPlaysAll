@@ -217,6 +217,12 @@ QString run_health_status(bool& warning, HealthLamp& lamp, ReactionTime& reactio
 //  A reaction test of AI Plays was just done (ClaudePlays_Measure.cpp).
 void run_health_reaction(const ReactionTime& reaction);
 
+//  This process's processor time so far, in seconds (-1: not known), and
+//  the logical processors of the PC: for a process without run health (the
+//  main window, AIPlaysAll_Host.cpp), whose overview shows what it uses.
+double run_health_process_seconds();
+size_t run_health_cores();
+
 int run_health_tests(QStringList& report);
 
 

@@ -247,7 +247,7 @@ private:
 //
 //  "h264" (the phone's agent 0.6.0 and newer, experimental): the picture comes
 //  as H.264 (/v1/video.h264) and is unpacked here (AIPlaysAll_PhoneH264), up to
-//  60 pictures a second and without the JPEG step on the Pi. All the
+//  30 pictures a second and without the JPEG step on the Pi. All the
 //  MobileVideos of one agent share one such connection. "fps" is then not
 //  asked: the phone sends a picture whenever its screen changes (and about ten
 //  a second when it stands still). An agent without it, or a program without

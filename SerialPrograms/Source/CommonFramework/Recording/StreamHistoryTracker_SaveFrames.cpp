@@ -103,9 +103,13 @@ std::vector<uchar> compress_video_frame(VideoFrameConverter& converter, const QV
         cv::cvtColor(bgra, bgr, cv::COLOR_BGRA2BGR);
     }else{
         cv::Mat scaled;
+        //  AIPlaysAll: INTER_AREA only for a large step down (4K to 720p).
+        //  From 1080p to 720p (1.5 times) it looks the same as INTER_LINEAR
+        //  and took several times as long (11 December 2026: the history was
+        //  6.5% of a 6-core PC at 5 frames a second).
         cv::resize(
             bgra, scaled, cv::Size(target_width, target_height), 0, 0,
-            target_width < width ? cv::INTER_AREA : cv::INTER_LINEAR
+            target_width * 2 <= width ? cv::INTER_AREA : cv::INTER_LINEAR
         );
         cv::cvtColor(scaled, bgr, cv::COLOR_BGRA2BGR);
     }

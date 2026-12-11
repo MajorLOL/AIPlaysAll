@@ -257,6 +257,11 @@ void clear_instance_report();
 //  MINIATURE_HEIGHT: the latest picture of a capture card that runs, otherwise
 //  of "window" when it is on the screen (null when there is none).
 QImage instance_picture(QWidget* window);
+//  AIPlaysAll: the newest picture of the phone (the programs page gives it
+//  each time one comes; a QImage shares its pixels, so no copy). The
+//  miniature of an installation with a phone is that picture, as a capture
+//  card's is its picture, not the whole window drawn again (11 December 2026).
+void set_instance_phone_picture(const QImage& picture);
 //  The same for a picture that is given (in a black frame of that size).
 QImage fit_miniature(const QImage& picture);
 

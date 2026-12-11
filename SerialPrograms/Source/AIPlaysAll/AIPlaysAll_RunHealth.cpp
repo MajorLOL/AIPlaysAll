@@ -956,6 +956,13 @@ void run_health_phone_frame(){
     w.phone_frames.fetch_add(1, std::memory_order_relaxed);
 }
 
+double run_health_process_seconds(){
+    return process_cpu_seconds();
+}
+size_t run_health_cores(){
+    return std::max<size_t>(1, SystemCpuTime::vcores());
+}
+
 QStringList run_health_report_lines(){
     Watch& w = watch();
     std::lock_guard<std::mutex> lg(w.lock);
