@@ -24,10 +24,12 @@
  *  looks, in a thread of their own, at most as often and as large as the
  *  panel OBS says (Quality of the game for OBS): the window does not wait.
  *
- *  The card is open in one process at a time (the main window or one
- *  installation), so that process listens on the port (8767); it lets the
- *  port go when no picture came for a while, so that the next one that
- *  opens the card can take it. The page in OBS tries again every 2 seconds.
+ *  A card is open in one process at a time (the main window or one
+ *  installation), so that process listens on its installation's port (8767
+ *  for installation 1, card_port_for()); it lets the port go when no picture
+ *  came for a while. With two cards in two installations, each one has its
+ *  own port and its own source in OBS. The page in OBS tries again every 2
+ *  seconds.
  *  Only this computer may look (127.0.0.1).
  *
  *  The sound of the card is not in it: OBS takes it from the card's own
@@ -57,11 +59,25 @@ namespace AIPlaysAll{
 namespace CardFeed{
 
 
-//  The standard port: http://127.0.0.1:8767/card
+//  The port of installation 1: http://127.0.0.1:8767/card
 constexpr uint16_t CARD_PORT = 8767;
 
-//  The address of the page for OBS (on this computer).
+//  Each installation has a port of its own, so that two installations with a
+//  card each (two consoles at once, Dennis 10 December 2026) both reach OBS:
+//  installation 1 (and the main window, or an id that is not a number) 8767,
+//  installation N 8770 + N (8772, 8773, ...), up to installation 99.
+uint16_t card_port_for(const QString& installation);
+//  The port of this process's installation.
+uint16_t card_port();
+
+//  The address of the page for OBS (on this computer), of this installation.
 QString page_url();
+//  The name of the Browser source in OBS: "AIPlaysAll game" for
+//  installation 1, "AIPlaysAll game 2" for installation 2, ...
+QString obs_source_for(const QString& installation);
+QString obs_source();
+//  "AIPlaysAll game", what the name of every installation's source begins with.
+extern const char* const OBS_SOURCE_BASE;
 
 //  The page for the Browser source.
 const QByteArray& card_page();

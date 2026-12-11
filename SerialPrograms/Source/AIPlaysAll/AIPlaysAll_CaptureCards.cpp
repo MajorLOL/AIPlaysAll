@@ -510,10 +510,27 @@ int setup_card_index(const QStringList& names, const QString& wanted){
     }
     return names.isEmpty() ? -1 : 0;
 }
+int setup_card_index(
+    const QStringList& names, const QString& wanted,
+    const QList<QByteArray>& ids, const QByteArray& wanted_id
+){
+    if (!wanted_id.isEmpty()){
+        for (int c = 0; c < (int)names.size() && c < (int)ids.size(); c++){
+            if (ids[c] == wanted_id){
+                return c;
+            }
+        }
+    }
+    return setup_card_index(names, wanted);
+}
 QString setup_card_name(){
     //  Where the setup page keeps it (AIPlaysAll_Setup.cpp, LiveInput).
     return QSettings(QString::fromStdString(settings_store("Setup")), QSettings::IniFormat)
         .value(instance_setting_key("capture_device")).toString();
+}
+QByteArray setup_card_id(){
+    return QSettings(QString::fromStdString(settings_store("Setup")), QSettings::IniFormat)
+        .value(instance_setting_key("capture_device_id")).toByteArray();
 }
 namespace{
 std::atomic<int> setup_choices_off_count{0};
@@ -534,10 +551,12 @@ SetupCard setup_capture_card(){
     }
     const QList<QCameraDevice> cameras = GlobalMediaServices::instance().get_all_cameras_blocking();
     QStringList names;
+    QList<QByteArray> ids;
     for (const QCameraDevice& camera : cameras){
         names << camera.description();
+        ids << camera.id();
     }
-    const int index = setup_card_index(names, setup_card_name());
+    const int index = setup_card_index(names, setup_card_name(), ids, setup_card_id());
     if (index < 0){
         return {};
     }
@@ -739,6 +758,15 @@ int capture_card_tests(QStringList& report){
     check(setup_card_index(inputs, "Elgato HD60 S") == 2, "the chosen card is not there: the first capture card");
     check(setup_card_index({"Integrated Webcam", "Some Card"}, "") == 0, "no card known by name: the first input");
     check(setup_card_index({}, "USB Video") == -1, "no video input at all");
+    {
+        //  Two consoles at once: two cards of the same kind, the same name.
+        const QStringList two{"Integrated Webcam", "USB3 Video", "USB3 Video"};
+        const QList<QByteArray> ids{"cam", "usb#a", "usb#b"};
+        check(setup_card_index(two, "USB3 Video", ids, "usb#b") == 2, "two cards with the same name: the one with the chosen id");
+        check(setup_card_index(two, "USB3 Video", ids, "usb#a") == 1, "two cards with the same name: the other one too");
+        check(setup_card_index(two, "USB3 Video", ids, "gone") == 1, "the chosen id is not there: by name");
+        check(setup_card_index(two, "USB3 Video", ids, QByteArray()) == 1, "no id kept (an older choice): by name");
+    }
 
     //  The sound of the card.
     const QStringList sounds{"Microphone (Realtek Audio)", "Digital Audio Interface (3- USB Digital Audio)", "Game Capture HD60 X Audio"};

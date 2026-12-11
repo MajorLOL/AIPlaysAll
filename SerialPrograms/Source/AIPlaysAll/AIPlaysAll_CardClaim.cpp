@@ -238,6 +238,30 @@ void release(const QByteArray& card, bool program){
 }
 
 
+bool any_card(const QList<QByteArray>& claimed){
+    for (const QByteArray& key : claimed){
+        if (!key.isEmpty() && !key.startsWith("board-port:")){
+            return true;
+        }
+    }
+    return false;
+}
+bool holds_a_card(){
+#ifdef _WIN32
+    QList<QByteArray> claimed;
+    {
+        std::lock_guard<std::mutex> lg(g_lock);
+        for (const auto& item : g_claims){
+            claimed << item.first;
+        }
+    }
+    return any_card(claimed);
+#else
+    return false;
+#endif
+}
+
+
 QString installation_text(const Holder& holder){
     if (holder.installation.isEmpty()){
         return tr_ui("another AIPlaysAll window");
@@ -331,6 +355,8 @@ int run_card_claim_self_check(QString& log){
             failed++;
         }
     };
+    check(!any_card({}) && !any_card({"board-port:COM4"}), "close-if-idle: no card open, or only a board");
+    check(any_card({"board-port:COM4", "\\\\?\\usb#vid_345f&pid_2130#a"}), "close-if-idle: a card of its own (another console) keeps it open");
     Holder holder;
     holder.installation = "2";
     holder.name = "Shiny hunt";

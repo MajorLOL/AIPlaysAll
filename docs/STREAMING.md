@@ -60,6 +60,8 @@ Click it again to put AIPlaysAll's sources back in their place; sources that are
 
 If OBS or AIPlaysAll shows the capture card black: Windows can give a card to one program at a time. Then pick **OBS Virtual Camera** as the video in AIPlaysAll and start the Virtual Camera in OBS.
 
+**Two consoles at once** (two installations, each with a capture card of its own): each installation passes its card to OBS on a port of its own, installation 1 at `http://127.0.0.1:8767/card` ("AIPlaysAll game"), installation 2 at `:8772` ("AIPlaysAll game 2"), installation N at 8770 + N. Click *Prepare everything* in each installation; the second one adds its source to the scene and leaves the first one alone, so you place the two pictures side by side yourself.
+
 ## The phone in OBS
 
 > **Not Pokémon GO.** Do not stream Pokémon GO played by AIPlaysAll or by the bot on the Pi. Automating it is against Niantic's Terms of Service, and Twitch's Community Guidelines do not allow content that promotes cheating in online games, so the channel can get a strike on top of a ban of the game account. GO Battle League is the worst case: the bot fights real people there. Other phone games are fine. Whenever the phone goes into the scene, AIPlaysAll says so in the panel and the tab Debug.

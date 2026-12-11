@@ -97,8 +97,12 @@ QString PHONE_GO_WARNING(){
 
 //  The other sources of "Prepare everything".
 const char* const CAPTURE_SOURCE = "AIPlaysAll capture card";
-//  The capture card through AIPlaysAll (a Browser source of AIPlaysAll_CardFeed).
-const char* const GAME_SOURCE = "AIPlaysAll game";
+//  The capture card through AIPlaysAll (a Browser source of AIPlaysAll_CardFeed):
+//  "AIPlaysAll game" for installation 1, "AIPlaysAll game 2" for installation
+//  2, ..., so that two installations with a card each are both in OBS.
+QString game_source(){
+    return CardFeed::obs_source();
+}
 const char* const CHAT_SOURCE = "AIPlaysAll chat";
 //  How long "Prepare everything" may take, at most.
 const int PREPARE_WAIT_MS = 30 * 1000;
@@ -1322,7 +1326,7 @@ void Connection::poll_game(){
     const int64_t asked_ms = now_ms();
     QJsonObject find;
     find["sceneName"] = scene;
-    find["sourceName"] = GAME_SOURCE;
+    find["sourceName"] = game_source();
     ask("GetSceneItemId", find, [this, scene, asked_ms](bool found, const QString&, const QJsonObject& data){
         const int id = data.value("sceneItemId").toInt(-1);
         if (!found || id < 0){
@@ -1360,7 +1364,7 @@ void Connection::probe_card_feed(){
         return;
     }
     m_probe_ms = now;
-    m_probe.connectToHost(QHostAddress(QHostAddress::LocalHost), CardFeed::CARD_PORT);
+    m_probe.connectToHost(QHostAddress(QHostAddress::LocalHost), CardFeed::card_port());
 }
 
 void Connection::refresh_game(){
@@ -1368,16 +1372,16 @@ void Connection::refresh_game(){
         return;
     }
     QJsonObject press;
-    press["inputName"] = GAME_SOURCE;
+    press["inputName"] = game_source();
     press["propertyName"] = "refreshnocache";
     request("PressInputPropertiesButton", press);
-    note(QString("The picture of the card answers: \"%1\" loads its page again.").arg(GAME_SOURCE));
-    global_logger_tagged().log("OBS: the picture of the card answers; \"" + std::string(GAME_SOURCE) + "\" loads its page again.", COLOR_BLUE);
+    note(QString("The picture of the card answers: \"%1\" loads its page again.").arg(game_source()));
+    global_logger_tagged().log("OBS: the picture of the card answers; \"" + game_source().toStdString() + "\" loads its page again.", COLOR_BLUE);
 }
 
 bool Connection::switch_game(){
     if (!connected() || m_status.game_shown < 0 || m_game_item < 0){
-        note(QString("The OBS logo: no \"%1\" in the scene that is shown (Prepare everything puts it there), or not connected; the panel opens.").arg(GAME_SOURCE));
+        note(QString("The OBS logo: no \"%1\" in the scene that is shown (Prepare everything puts it there), or not connected; the panel opens.").arg(game_source()));
         return false;
     }
     const bool show = m_status.game_shown == 0;
@@ -1392,7 +1396,7 @@ bool Connection::switch_game(){
     //  answers (a page that found nobody stays black).
     m_feed_up = -1;
     m_probe_ms = 0;
-    const std::string line = std::string("OBS: the game (\"") + GAME_SOURCE + "\") is " +
+    const std::string line = std::string("OBS: the game (\"") + game_source().toStdString() + "\") is " +
         (show ? "shown" : "hidden") + " in \"" + m_game_scene.toStdString() + "\" (the OBS logo).";
     global_logger_tagged().log(line, COLOR_BLUE);
     note(QString::fromStdString(line.substr(5)));
@@ -1911,7 +1915,7 @@ void Connection::add_phone_source(bool automatic, std::function<void(bool ok, bo
                     overlay_index = item.value("sceneItemIndex").toInt(-1);
                 }
                 //  (The capture card through AIPlaysAll is a capture card too.)
-                if (name == GAME_SOURCE){
+                if (name.startsWith(CardFeed::OBS_SOURCE_BASE)){
                     capture_card = true;
                 }
                 if (kind == "dshow_input" || kind == "av_capture_input" || kind == "av_capture_input_v2" ||
@@ -2490,12 +2494,12 @@ void Connection::prepare_card_feed_source(const std::shared_ptr<PrepareJob>& job
     //  Not shown: the page closes, and AIPlaysAll makes no pictures for it.
     settings["shutdown"] = true;
     settings["restart_when_active"] = true;
-    browser_source(job, GAME_SOURCE, settings, job->layout.game, [this, job](bool ok, const QString& why){
+    browser_source(job, game_source(), settings, job->layout.game, [this, job](bool ok, const QString& why){
         if (!prepare_alive(job)){
             return;
         }
         if (ok){
-            job->game_source = GAME_SOURCE;
+            job->game_source = game_source();
             job->line(tr_ui("The game: the capture card through AIPlaysAll (%1). Its sound: add the card's audio device in OBS (Audio Input Capture).").arg(CardFeed::page_url()));
         }else{
             job->line(tr_ui("OBS did not add the game: %1").arg(why), true);
@@ -2604,7 +2608,7 @@ void Connection::prepare_finish(const std::shared_ptr<PrepareJob>& job){
         }
         if (ok){
             const QJsonArray items = data.value("sceneItems").toArray();
-            const QStringList own{CAPTURE_SOURCE, GAME_SOURCE, PHONE_SOURCE, OVERLAY_SOURCE, CHAT_SOURCE};
+            const QStringList own{CAPTURE_SOURCE, game_source(), PHONE_SOURCE, OVERLAY_SOURCE, CHAT_SOURCE};
             for (const QJsonValue& value : items){
                 const QJsonObject item = value.toObject();
                 const QString name = item.value("sourceName").toString();
