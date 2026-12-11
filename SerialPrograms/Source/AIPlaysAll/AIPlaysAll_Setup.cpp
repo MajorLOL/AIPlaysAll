@@ -7574,7 +7574,11 @@ private:
         //  The board of this installation: the one it used last, or one that
         //  no other installation has open (AIPlaysAll_Firmware.h).
         const std::vector<PortInfo>& ports = m_probe.state().ports;
-        const QString mine = m_canvas != nullptr && m_canvas->test_mode() ? QString() : pick_board_port(ports);
+        //  A phone gets its taps from the Pi, not from a board: it looks for
+        //  none, so the board of another installation (COM4 of a Switch) is
+        //  no "in use" warning here. The ports are still listed for the report.
+        const bool phone = m_input.phone();
+        const QString mine = phone || (m_canvas != nullptr && m_canvas->test_mode()) ? QString() : pick_board_port(ports);
         for (const PortInfo& port : ports){
             QString text = port.name;
             if (!port.chip.isEmpty()){
@@ -7583,7 +7587,7 @@ private:
                 text += " (" + port.description + ")";
             }
             m_ports << text;
-            if (!is_board_port(port) || !m_board_name.isEmpty()){
+            if (phone || !is_board_port(port) || !m_board_name.isEmpty()){
                 continue;
             }
             if (!mine.isEmpty() && board_port_name(port.name) != mine){
@@ -7800,7 +7804,8 @@ private:
         }else if (phone){
             out << "Phone: its agent on the Pi did not answer since the start (or was not asked)";
         }
-        out << "Board: " + (m_board_ok || !m_board_name.isEmpty() ? m_board_name : QString("not found"));
+        out << "Board: " + (m_input.phone() ? QString("not needed (a phone gets its taps from the Pi)")
+            : m_board_ok || !m_board_name.isEmpty() ? m_board_name : QString("not found"));
         out << "Serial ports: " + (m_ports.isEmpty() ? QString("none") : m_ports.join(", "));
         out << "Video inputs: " + (m_input.video_names().isEmpty() ? QString("none") : m_input.video_names().join(", "));
         out << "Audio inputs: " + (m_input.audio_inputs().isEmpty() ? QString("none") : m_input.audio_inputs().join(", "));
@@ -9626,6 +9631,9 @@ private:
             }
             return m_input.audio_ok() ? tr_ui("%1 dB").arg((int)std::lround(m_input.level_db())) : T("no sound");
         case Lane::BOARD:
+            if (m_input.phone()){
+                return T("a phone needs no board");
+            }
             return m_board_ok || !m_board_name.isEmpty() ? m_board_name : T("not found");
         case Lane::LOG:{
             int warnings = 0;
