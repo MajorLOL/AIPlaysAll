@@ -148,6 +148,10 @@ struct StoryBattleSettings{
     //  move: NO to every "make it forget a move?" (its moves are not known to
     //  the program, and no move is worth less than the evolution).
     bool never_learn = false;
+    //  The option "Keep Sweet Scent": SWEET SCENT is learned when it is
+    //  offered and never forgotten, as an HM (for Shiny Hunt - Sweet Scent
+    //  after the story).
+    bool keep_sweet_scent = false;
 
     //  The species and level of the one that fights, if known (training):
     //  the moves are then valued by the damage they do with its stats
@@ -421,6 +425,10 @@ StoryBattleResult run_story_battle(
 //  was used since the last heal, is down to a third. Wild battles then only
 //  cost what the trainers ahead need. False while the moves are not known.
 bool low_on_damage_pp(const StoryBattleMemory& memory, int* left = nullptr, int* total = nullptr);
+
+//  A move that is never forgotten: an HM, and SWEET SCENT with the option
+//  "Keep Sweet Scent".
+bool story_keeps_move(int move, const StoryBattleSettings& settings);
 
 //  Decide whether to learn "new_move" instead of one of "moves".
 //  Returns the slot (0-3) to forget, or -1 to skip the new move.

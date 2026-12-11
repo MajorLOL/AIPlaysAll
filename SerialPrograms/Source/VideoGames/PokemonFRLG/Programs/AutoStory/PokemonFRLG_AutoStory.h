@@ -109,6 +109,7 @@ private:
     BooleanCheckBoxOption CATCH_SHINIES;
     SimpleIntegerOption<uint16_t> EXTRA_LEVELS;
     BooleanCheckBoxOption X_ITEMS;
+    BooleanCheckBoxOption KEEP_SWEET_SCENT;
     BooleanCheckBoxOption RESET_AT_START;
     BooleanCheckBoxOption SAVE_AFTER_HEAL;
     SimpleIntegerOption<uint16_t> RETRIES;

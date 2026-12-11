@@ -409,6 +409,13 @@ AutoStory::AutoStory()
         LockMode::LOCK_WHILE_RUNNING,
         false
     )
+    , KEEP_SWEET_SCENT(
+        "<b>Keep Sweet Scent:</b><br>When a Pokemon can learn SWEET SCENT (Bulbasaur at level 25, Ivysaur and "
+        "Venusaur at 29), it learns it in place of its weakest move, and it is never forgotten after that, as an "
+        "HM. For \"Shiny Hunt - Sweet Scent\" after the story. It costs the lead a move for battles.",
+        LockMode::LOCK_WHILE_RUNNING,
+        true
+    )
     , RESET_AT_START(
         "<b>Soft reset at start:</b><br>Load the save first, so the game is exactly at the start of the segment.",
         LockMode::LOCK_WHILE_RUNNING,
@@ -572,6 +579,7 @@ AutoStory::AutoStory()
     PA_ADD_OPTION(CATCH_SHINIES);
     PA_ADD_OPTION(EXTRA_LEVELS);
     PA_ADD_OPTION(X_ITEMS);
+    PA_ADD_OPTION(KEEP_SWEET_SCENT);
     PA_ADD_OPTION(RESET_AT_START);
     PA_ADD_OPTION(SAVE_AFTER_HEAL);
     PA_ADD_OPTION(RETRIES);
@@ -2830,6 +2838,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     //  AIPlaysAll: a shiny goes to Discord with its picture (tag Showcase).
     story_shiny_messages(rt, env, NOTIFICATION_SHINY, "AutoStory");
     rt.x_items = X_ITEMS;
+    rt.battle.keep_sweet_scent = KEEP_SWEET_SCENT;
     switch (starter){
     case Starter::BULBASAUR:    rt.starter = "BULBASAUR"; break;
     case Starter::SQUIRTLE:     rt.starter = "SQUIRTLE"; break;
