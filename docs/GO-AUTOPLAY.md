@@ -38,6 +38,7 @@ Press **Stop** to stop. Pokémon GO is closed on the phone too; a catch or a fig
    - **Nothing** in view: the camera is turned to look around.
    - **Eggs**, every 30 minutes: the egg with the fewest km goes into a free incubator. An incubator that costs PokéCoins is never used. An egg that hatches on the way is tapped through.
 5. **The next app.** When the time of the run (*Stop after*) is up, a catch that is going on is finished, the game is closed, and the next app starts at step 2. After the last app the run waits for the next *Daily start*.
+   - **Shinies** (experimental): when a Discord channel has the tag *Showcase* (the Discord button in the top bar) and the app caught something, the storage is searched for `shiny&age0` before the game closes. A shiny that was not told before goes to that channel with the picture of the search, its name and its CP.
 
 Without *Every Pokémon GO app*, only the app that is open is played (step 3 and 4), for as long as the program runs, and the gifts come round once an hour.
 

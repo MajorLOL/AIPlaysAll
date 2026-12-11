@@ -794,6 +794,82 @@ std::vector<int> party_missing_columns(const std::vector<PartyCp>& cps, int w){
     return out;
 }
 
+std::vector<std::pair<QString, int>> storage_tiles(const Lines& lines, int w, int h){
+    std::vector<Word> words;
+    for (const Word& word : words_of(lines)){
+        if (word.y >= STORAGE_TOP * h){
+            words.push_back(word);
+        }
+    }
+    static const QRegularExpression cp_word("^CP([0-9]{2,4})$");
+    static const QRegularExpression number("^([0-9]{2,4})$");
+    static const QRegularExpression not_letter("[^A-Z]");
+    struct Cp{ int cp; int x; int y; };
+    std::vector<Cp> cps;
+    for (size_t i = 0; i < words.size(); i++){
+        const QString p = plain(words[i].text);
+        QString digits;
+        const QRegularExpressionMatch m = cp_word.match(p);
+        if (m.hasMatch()){
+            digits = m.captured(1);
+        }else if (p == "CP" && i + 1 < words.size()){
+            const Word& n = words[i + 1];
+            const QRegularExpressionMatch d = number.match(plain(n.text));
+            const int dx = n.x - words[i].x;
+            if (d.hasMatch() && std::abs(n.y - words[i].y) < 0.02 * h && 0 < dx && dx < PARTY_NAME_X * w){
+                digits = d.captured(1);
+            }
+        }
+        if (!digits.isEmpty()){
+            const int cp = digits.toInt();
+            if (10 <= cp && cp <= 9999){
+                cps.push_back(Cp{cp, words[i].x, words[i].y});
+            }
+        }
+    }
+    struct Name{ QString text; int x; int y; };
+    std::vector<Name> names;
+    for (const Word& word : words){
+        const QString p = plain(word.text);
+        if (QString(p).remove(not_letter).size() >= 3 && !p.startsWith("CP")){
+            names.push_back(Name{p, word.x, word.y});
+        }
+    }
+    //  Row after row (the row: y in steps of 5% of the height, rounded half to even as Python's round()), then left to right.
+    std::stable_sort(cps.begin(), cps.end(), [h](const Cp& a, const Cp& b){
+        const double ra = std::nearbyint(a.y / (0.05 * h));
+        const double rb = std::nearbyint(b.y / (0.05 * h));
+        return ra != rb ? ra < rb : a.x < b.x;
+    });
+    std::vector<std::pair<QString, int>> out;
+    std::vector<bool> used(names.size(), false);
+    for (const Cp& c : cps){
+        int best = -1;
+        int best_d = 0;
+        for (size_t j = 0; j < names.size(); j++){
+            if (used[j] || std::abs(names[j].x - c.x) > PARTY_NAME_X * w){
+                continue;
+            }
+            const int dy = names[j].y - c.y;
+            if (!(STORAGE_TILE_NAMES[0] * h <= dy && dy <= STORAGE_TILE_NAMES[1] * h)){
+                continue;
+            }
+            const int d = std::abs(names[j].x - c.x) + std::abs(dy);
+            if (best < 0 || d < best_d){
+                best = (int)j;
+                best_d = d;
+            }
+        }
+        QString name;
+        if (best >= 0){
+            used[(size_t)best] = true;
+            name = names[(size_t)best].text;
+        }
+        out.emplace_back(name, c.cp);
+    }
+    return out;
+}
+
 std::optional<int> party_tile_cp(const QString& text){
     static const QRegularExpression number("[0-9]+");
     const QString joined = QString(text).remove(' ');
@@ -1414,6 +1490,13 @@ QJsonValue answer(const QString& fn, const QJsonObject& c, const Lines& lines, b
     }
     if (fn == "party_tile_name"){
         return party_tile_name(c.value("text").toString());
+    }
+    if (fn == "storage_tiles"){
+        QJsonArray out;
+        for (const std::pair<QString, int>& n : storage_tiles(lines, c.value("width").toInt(), c.value("height").toInt())){
+            out.append(QJsonArray{n.first, n.second});
+        }
+        return out;
     }
     if (fn == "party_tile_cp"){
         const std::optional<int> cp = party_tile_cp(c.value("text").toString());

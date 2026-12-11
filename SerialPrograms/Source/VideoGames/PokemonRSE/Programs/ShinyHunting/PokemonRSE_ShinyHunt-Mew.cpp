@@ -261,7 +261,8 @@ void ShinyHuntMew::program(SingleSwitchProgramEnvironment& env, ProControllerCon
                 NOTIFICATION_SHINY,
                 COLOR_YELLOW,
                 "Shiny found!",
-                {}, "",
+                //  AIPlaysAll: which Pokemon it is.
+                {{"Species:", "Mew"}}, "",
                 env.console.video().snapshot(),
                 true
             );

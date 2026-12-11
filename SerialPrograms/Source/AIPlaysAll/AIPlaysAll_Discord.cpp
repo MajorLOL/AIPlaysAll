@@ -55,6 +55,7 @@
 #include "CommonFramework/Notifications/EventNotificationOption.h"
 #include "Integrations/DiscordSettingsOption.h"
 #include "Integrations/DiscordWebhook.h"
+#include "CommonFramework/Notifications/MessageAttachment.h"
 #include "Integrations/ProgramTracker.h"
 #include "CommonFramework/StaticGlobals.h"
 #include "AIPlaysAll_InstancePaths.h"
@@ -1250,6 +1251,18 @@ void send_message(
     const std::vector<std::pair<std::string, std::string>>& fields,
     const std::vector<std::string>& tags, bool ping
 ){
+    send_message(title, color, fields, tags, std::string(), ping);
+}
+
+size_t webhooks_for(const std::vector<std::string>& tags){
+    return matching_webhooks(tags);
+}
+
+void send_message(
+    const std::string& title, uint32_t color,
+    const std::vector<std::pair<std::string, std::string>>& fields,
+    const std::vector<std::string>& tags, const std::string& picture, bool ping
+){
     std::vector<std::string> all = tags;
     if (std::find(all.begin(), all.end(), "Notifs") == all.end()){
         all.push_back("Notifs");
@@ -1267,9 +1280,17 @@ void send_message(
         note("Discord: \"" + title + "\" not sent: no webhook has one of the tags " + tag_text + ".");
         return;
     }
+    std::shared_ptr<PendingFileSend> file;
+    JsonObject embed = make_embed(title, color, fields);
+    if (!picture.empty() && QFileInfo::exists(QString::fromStdString(picture))){
+        file = std::make_shared<PendingFileSend>(picture, true);
+        JsonObject image;
+        image["url"] = "attachment://" + file->filename();
+        embed["image"] = std::move(image);
+    }
     JsonArray embeds;
-    embeds.push_back(make_embed(title, color, fields));
-    Integration::DiscordWebhook::send_embed(global_logger_tagged(), ping, all, embeds, nullptr);
+    embeds.push_back(std::move(embed));
+    Integration::DiscordWebhook::send_embed(global_logger_tagged(), ping, all, embeds, file);
     note("Discord: \"" + title + "\" sent to " + std::to_string(count) + " webhook(s) (tags " + tag_text + ").");
 }
 

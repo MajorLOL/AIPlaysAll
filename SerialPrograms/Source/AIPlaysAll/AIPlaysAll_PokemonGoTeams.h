@@ -134,10 +134,16 @@ struct StorageLook{
     std::optional<int> used;
     std::optional<int> max;
     QString why;
+    cv::Mat shot;                                       //  the result of the search (gamebot: "shot")
+    Nav::Lines lines;                                   //  and what OCR read on it ("lines")
 };
 //  storage_look(): from the map, main menu -> POKÉMON -> search with `search` -> a picture of what came up (debug/g_storage_result.png)
 //  -> back to the map.  Nothing is selected and nothing is sent away: this shows which Pokémon the search would pick.
 StorageLook storage_look(Host& host, const QString& search = QString::fromUtf8(STORAGE_SEARCH));
+
+//  gamebot.new_shinies(): the shinies of a search 'shiny&age0' (Nav::storage_tiles()) that were not told yet.  `seen` is {"NAME|CP": time
+//  told}; it comes back without the ones older than keep_days and with the fresh ones added.
+std::vector<std::pair<QString, int>> new_shinies(const std::vector<std::pair<QString, int>>& found, QJsonObject& seen, double now, int keep_days = 3);
 
 
 //  ---- the battle parties (gamebot.make_battle_parties()): the game fights with the saved party of a league, so the team of each league becomes a

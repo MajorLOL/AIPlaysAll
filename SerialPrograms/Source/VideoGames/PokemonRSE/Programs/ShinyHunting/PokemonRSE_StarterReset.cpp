@@ -188,7 +188,8 @@ void StarterReset::program(SingleSwitchProgramEnvironment& env, ProControllerCon
         if (shiny_starter){
             env.log("Shiny starter detected!");
             stats.shinystarter++;
-            send_program_status_notification(env, NOTIFICATION_SHINY_STARTER, "Shiny starter found!", screen, true);
+            //  AIPlaysAll: which starter it is.
+            send_program_status_notification(env, NOTIFICATION_SHINY_STARTER, "Shiny starter found: " + TARGET.database().find(TARGET.current_value())->display + "!", screen, true);
         }else{
             env.log("Starter is not shiny.");
             env.log("Soft resetting.");
