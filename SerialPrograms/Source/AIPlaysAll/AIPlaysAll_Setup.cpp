@@ -15450,15 +15450,17 @@ void Canvas::paintEvent(QPaintEvent* event){
             painter.setOpacity(1.0);
             paint_app_menu(painter);
         }
-        if (tour_active()){
-            paint_tour(painter);
-        }
         if (can_minimize() && m_page->shows_buttons() && !shows_own_menu() && m_request.overview){
             paint_close_button(painter);
         }
         if (shows_overview_button()){
             painter.setOpacity(1.0);
             paint_overview_button(painter);
+        }
+        //  The tour last: it points at what is drawn above (also the button of
+        //  the installations), and only its own buttons can be pressed.
+        if (tour_active()){
+            paint_tour(painter);
         }
     }
     if (m_intro == IntroState::FADE){
