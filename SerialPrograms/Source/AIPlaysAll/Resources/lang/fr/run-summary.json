@@ -1,0 +1,4 @@
+{
+ "@what": "AIPlaysAll: badges and a summary of the run in the Twitch chat (and in the Discord end message).",
+ "<b>Badges and a summary in the chat:</b><br>A line when the story wins a badge, and at the end of the run what it did: from where to where, and which badges in how long. Needs the token and <i>Answer in the chat</i>.": "<b>Badges et un résumé dans le chat :</b><br>Une ligne quand l'histoire gagne un badge, et à la fin de la partie ce qu'elle a fait : d'où à où, et quels badges en combien de temps. Nécessite le jeton et <i>Répondre dans le chat</i>."
+}

@@ -44,6 +44,7 @@ void story_progress_start(const std::string& game, const std::vector<std::string
     progress.game = game;
     progress.badges = badges;
     progress.badges_had.assign(badges.size(), false);
+    progress.badges_won_when.assign(badges.size(), 0);
     progress.started_when = now_ms();
 }
 
@@ -61,8 +62,24 @@ void story_progress_part(
     progress.step = 0;
     progress.step_count = 0;
     progress.doing.clear();
+    const bool first = progress.first_part_number == 0;
+    const int64_t now = now_ms();
+    progress.badges_won_when.resize(progress.badges_had.size(), 0);
     for (size_t i = 0; i < progress.badges_had.size(); i++){
-        progress.badges_had[i] = i < badges_had;
+        const bool had = i < badges_had;
+        if (!first && had && !progress.badges_had[i]){
+            progress.badges_won_when[i] = now;
+        }
+        if (!had){
+            progress.badges_won_when[i] = 0;
+        }
+        progress.badges_had[i] = had;
+    }
+    if (first){
+        progress.first_part_number = number;
+        progress.first_chapter = chapter;
+        progress.first_part = title;
+        progress.badges_at_start = badges_had_count(progress);
     }
 }
 
@@ -171,6 +188,83 @@ std::string program_title(const std::string& identifier){
     std::lock_guard<std::mutex> lg(progress_lock());
     const auto iter = titles_now().find(identifier);
     return iter == titles_now().end() ? std::string() : iter->second;
+}
+
+
+size_t badges_had_count(const StoryProgress& progress){
+    size_t had = 0;
+    for (size_t i = 0; i < progress.badges.size() && i < progress.badges_had.size(); i++){
+        had += progress.badges_had[i] ? 1 : 0;
+    }
+    return had;
+}
+
+std::string short_duration(int64_t ms){
+    const int64_t seconds = std::max<int64_t>(0, ms / 1000);
+    const int64_t h = seconds / 3600;
+    const int64_t m = seconds / 60 % 60;
+    const int64_t s = seconds % 60;
+    if (h > 0){
+        return std::to_string(h) + "h " + std::to_string(m) + "m";
+    }
+    if (m > 0){
+        return std::to_string(m) + "m " + std::to_string(s) + "s";
+    }
+    return std::to_string(s) + "s";
+}
+
+std::string story_run_summary(const StoryProgress& progress){
+    if (progress.first_part_number == 0){
+        return "";
+    }
+    const auto place = [](int chapter, const std::string& part){
+        return chapter > 0 ? "Chapter " + std::to_string(chapter) + ": " + part : part;
+    };
+    std::string text = progress.part_number == progress.first_part_number
+        ? "Stayed at " + place(progress.chapter, progress.part)
+        : place(progress.first_chapter, progress.first_part) + " to " + place(progress.chapter, progress.part);
+    std::string won;
+    size_t count = 0;
+    for (size_t i = 0; i < progress.badges.size() && i < progress.badges_won_when.size(); i++){
+        const int64_t when = progress.badges_won_when[i];
+        if (when <= 0){
+            continue;
+        }
+        count++;
+        won += won.empty() ? "" : ", ";
+        won += progress.badges[i];
+        if (progress.started_when > 0 && when > progress.started_when){
+            won += " at " + short_duration(when - progress.started_when);
+        }
+    }
+    if (count > 0){
+        text += ", " + std::to_string(count) + (count == 1 ? " new badge (" : " new badges (") + won + ")";
+    }else if (!progress.badges.empty()){
+        text += ", no new badge";
+    }
+    if (!progress.badges.empty()){
+        text += ", " + std::to_string(badges_had_count(progress)) + "/" + std::to_string(progress.badges.size()) + " badges";
+    }
+    return text;
+}
+
+std::vector<size_t> BadgeWatch::new_badges(const StoryProgress& progress){
+    std::vector<size_t> out;
+    if (!progress.running || progress.part_number == 0){
+        return out;
+    }
+    const size_t had = badges_had_count(progress);
+    if (progress.started_when != m_started){
+        //  (From the badges it had at its first part, also when this is
+        //  called first a moment after a badge.)
+        m_started = progress.started_when;
+        m_seen = progress.badges_at_start;
+    }
+    for (size_t i = m_seen; i < had && i < progress.badges.size(); i++){
+        out.push_back(i);
+    }
+    m_seen = had;
+    return out;
 }
 
 

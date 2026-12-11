@@ -36,6 +36,7 @@
 #include "AIPlaysAll/Assistant/Assistant_Settings.h"
 #include "AIPlaysAll_Discord.h"
 #include "AIPlaysAll_DirectStreamScene.h"
+#include "AIPlaysAll_StoryProgress.h"
 #include "AIPlaysAll_TwitchStream.h"
 
 namespace PokemonAutomation{
@@ -258,6 +259,12 @@ public:
         const std::string full = line + "\r\n";
         m_socket->write(full.data(), (qint64)full.size());
         m_socket->flush();
+    }
+    //  Waits until what was sent has left (before close(), which drops it).
+    void drain(int wait_ms){
+        if (m_socket != nullptr && m_socket->bytesToWrite() > 0){
+            m_socket->waitForBytesWritten(wait_ms);
+        }
     }
 
     void close(){
@@ -638,6 +645,13 @@ TwitchStreamOption::TwitchStreamOption()
         LockMode::LOCK_WHILE_RUNNING,
         true
     )
+    , RUN_NEWS(
+        "<b>Badges and a summary in the chat:</b><br>A line when the story wins a badge, and at the end of "
+        "the run what it did: from where to where, and which badges in how long. Needs the token and "
+        "<i>Answer in the chat</i>.",
+        LockMode::LOCK_WHILE_RUNNING,
+        true
+    )
     , VOTE_SECONDS(
         "<b>Seconds to vote:</b><br>From the first proposal. At most 3 proposals take part.",
         LockMode::LOCK_WHILE_RUNNING,
@@ -746,6 +760,7 @@ TwitchStreamOption::TwitchStreamOption()
     PA_ADD_OPTION(ACCOUNT);
     PA_ADD_OPTION(CLIENT_ID);
     PA_ADD_OPTION(ANSWER);
+    PA_ADD_OPTION(RUN_NEWS);
     PA_ADD_OPTION(VOTE_SECONDS);
     PA_ADD_OPTION(DEVIATION_MINUTES);
     PA_ADD_OPTION(SPEEDRUN);
@@ -823,12 +838,37 @@ int64_t TwitchStreamOption::deviation_ms() const{
 //  The stream
 //  ---------------------------------------------------------------------
 
+std::string badge_line(const StoryProgress& story, size_t badge, size_t had, int64_t now){
+    if (badge >= story.badges.size()){
+        return "";
+    }
+    std::string line = story.badges[badge] + " Badge won! " + std::to_string(had) + "/" + std::to_string(story.badges.size()) + " badges";
+    if (story.started_when > 0 && now > story.started_when){
+        line += ", " + short_duration(now - story.started_when) + " into the run";
+    }
+    return line + ".";
+}
+
+std::string run_end_line(const StoryProgress& story, const std::string& game, int64_t stream_started, int64_t now){
+    //  The story of this stream's program: the same game, started with it.
+    if (story.game != game || story.started_when <= 0 || story.started_when < stream_started - 60000){
+        return "";
+    }
+    const std::string summary = story_run_summary(story);
+    if (summary.empty()){
+        return "";
+    }
+    return "The run ended after " + short_duration(now - story.started_when) + ": " + summary + ".";
+}
+
 Stream::Stream(Logger& logger, const TwitchStreamOption& option, std::string game)
     : m_logger(logger)
     , m_channel(lower_trimmed(option.CHANNEL))
     , m_account(lower_trimmed(std::string(option.ACCOUNT).empty() ? std::string(option.CHANNEL) : std::string(option.ACCOUNT)))
     , m_token(bare_token(twitch_token()))
     , m_answer(option.ANSWER)
+    , m_run_news(option.RUN_NEWS)
+    , m_created_ms(now_ms())
     , m_game(std::move(game))
     , m_base_ms(option.deviation_ms())
     , m_speedrun(option.SPEEDRUN)
@@ -883,8 +923,14 @@ Stream::Stream(Logger& logger, const TwitchStreamOption& option, std::string gam
 Stream::~Stream(){
     DirectStream::remove_overlay_source(m_direct_overlay);
     m_overlay.reset();
+    //  What the run of the story did, as the last line (the program's
+    //  progress has just ended: its last state is kept).
+    const std::string last_words = m_run_news ? run_end_line(last_story_progress(), m_game, m_created_ms, now_ms()) : std::string();
     {
         std::lock_guard<std::mutex> lg(m_lock);
+        if (can_answer() && !last_words.empty()){
+            m_last_words = chat_line(last_words);
+        }
         m_stopping = true;
     }
     m_cv.notify_all();
@@ -1101,10 +1147,12 @@ void Stream::run(){
     int64_t logged_in_at = 0;
     bool join_warned = false;
     int64_t validate_at = 0;        //  the next check of the token
+    std::string last_words;
     while (true){
         {
             std::lock_guard<std::mutex> lg(m_lock);
             if (m_stopping){
+                last_words = m_last_words;
                 break;
             }
         }
@@ -1181,9 +1229,25 @@ void Stream::run(){
             continue;
         }
 
+        //  A badge of the story: a line in the chat.
+        std::vector<std::string> badge_lines;
+        if (m_run_news && now >= m_badges_checked + 2000){
+            m_badges_checked = now;
+            const StoryProgress story = story_progress();
+            if (story.game == m_game){
+                const size_t had = badges_had_count(story);
+                for (size_t i : m_badges.new_badges(story)){
+                    badge_lines.push_back(badge_line(story, i, had, now));
+                }
+            }
+        }
+
         std::string to_say;
         {
             std::lock_guard<std::mutex> lg(m_lock);
+            for (const std::string& line : badge_lines){
+                say_locked(line);
+            }
             apply(m_poll.tick(now));
             if (m_poll.rules().coins.on){
                 if (m_poll.bank().tick(now)){
@@ -1209,6 +1273,11 @@ void Stream::run(){
             said_last = to_say;
         }
         m_status_file.write(status());
+    }
+    if (!last_words.empty() && connection.is_open() && m_joined){
+        connection.send("PRIVMSG #" + m_channel + " :" + last_words);
+        connection.drain(2000);
+        m_logger.log("Twitch: said what the run did: " + last_words, COLOR_BLUE);
     }
     connection.close();
     m_connected.store(false);
