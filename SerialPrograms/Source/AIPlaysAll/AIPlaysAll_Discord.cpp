@@ -256,10 +256,25 @@ MessagesOption::MessagesOption()
         LockMode::UNLOCK_WHILE_RUNNING,
         true
     )
+    , ENDS(
+        "<b>A program ends (every program):</b><br>Done, stopped, or stopped by an error, with how long it ran, "
+        "its counters and, for a story program, where it was. Not when the program already sent its own message "
+        "about it. Tags: Programs, Notifs.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        true
+    )
+    , BADGES(
+        "<b>A story program wins a badge:</b><br>Which one, the chapter, and how long the run took to get there. "
+        "Tags: Story, Notifs.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        true
+    )
 {
     PA_ADD_STATIC(TEXT);
     PA_ADD_OPTION(STREAM);
     PA_ADD_OPTION(DETOURS);
+    PA_ADD_OPTION(ENDS);
+    PA_ADD_OPTION(BADGES);
 }
 
 DiscordOption::DiscordOption()
@@ -721,7 +736,7 @@ public:
         m_share->start();
         share();
         m_watch->setInterval(STREAM_WATCH_MS);
-        connect(m_watch, &QTimer::timeout, this, [this]{ watch_stream(); });
+        connect(m_watch, &QTimer::timeout, this, [this]{ watch_stream(); watch_story(); });
         m_watch->start();
         QTimer::singleShot(2000, this, [this]{ tick(); });
     }
@@ -1096,6 +1111,40 @@ private:
         }
     }
 
+    //  A story program: a message for each badge it wins. The badges it had
+    //  when it started (a run from a later part) are not new; the count is
+    //  taken once its first part is set.
+    void watch_story(){
+        const StoryProgress story = story_progress();
+        if (!story.running || story.part_number == 0){
+            return;
+        }
+        size_t had = 0;
+        for (size_t i = 0; i < story.badges.size() && i < story.badges_had.size(); i++){
+            had += story.badges_had[i] ? 1 : 0;
+        }
+        if (story.started_when != m_story_started){
+            m_story_started = story.started_when;
+            m_badges_seen = had;
+            return;
+        }
+        if (had <= m_badges_seen){
+            m_badges_seen = had;
+            return;
+        }
+        for (size_t i = m_badges_seen; i < had && i < story.badges.size(); i++){
+            if (!discord_settings().MESSAGES.BADGES){
+                break;
+            }
+            send_message(
+                story.badges[i] + " Badge", COLOR_DONE,
+                badge_fields(story, i, had, now_ms()),
+                {"Story"}, false
+            );
+        }
+        m_badges_seen = had;
+    }
+
     //  The stream: a message when it goes live and when it ends.
     void watch_stream(){
         const bool live = stream_live();
@@ -1178,6 +1227,9 @@ private:
     bool m_follower = false;
     QString m_leader_name;
     std::vector<PresenceInput> m_others;
+    //  The badges of the story program that runs (watch_story()).
+    int64_t m_story_started = 0;
+    size_t m_badges_seen = 0;
 };
 
 QPointer<Presence>& presence(){
@@ -1219,6 +1271,81 @@ void send_message(
     embeds.push_back(make_embed(title, color, fields));
     Integration::DiscordWebhook::send_embed(global_logger_tagged(), ping, all, embeds, nullptr);
     note("Discord: \"" + title + "\" sent to " + std::to_string(count) + " webhook(s) (tags " + tag_text + ").");
+}
+
+std::vector<std::pair<std::string, std::string>> badge_fields(
+    const StoryProgress& story, size_t badge, size_t had, int64_t now
+){
+    return {
+        {"Program:", story.game},
+        {"Badge:", badge < story.badges.size() ? story.badges[badge] + " Badge" : std::string()},
+        {"Badges:", std::to_string(had) + "/" + std::to_string(story.badges.size())},
+        {"Now:", story.chapter > 0 ? "Chapter " + std::to_string(story.chapter) + ": " + story.part : story.part},
+        {"Run time:", story.started_when > 0 && now > story.started_when ? duration_text(now - story.started_when) : std::string()},
+    };
+}
+
+std::vector<std::pair<std::string, std::string>> program_end_fields(
+    const std::string& title, ProgramEnd end, const std::string& reason,
+    const std::string& stats, int64_t ran_ms, const QString& story, const QString& installation
+){
+    std::string counters = stats;
+    while (!counters.empty() && (counters.back() == '\n' || counters.back() == '\r' || counters.back() == ' ')){
+        counters.pop_back();
+    }
+    std::string why = reason;
+    if (why.size() > 1000){
+        why = why.substr(0, 999) + "\xe2\x80\xa6";
+    }
+    return {
+        {"Program:", title},
+        {"Installation:", installation.toStdString()},
+        {end == ProgramEnd::FAILED ? "Error:" : "Why:", end == ProgramEnd::STOPPED ? std::string() : why},
+        {"Ran for:", ran_ms > 0 ? duration_text(ran_ms) : std::string()},
+        {"Where:", story.toStdString()},
+        {"Counters:", counters},
+    };
+}
+
+void program_ended(
+    const std::string& title, ProgramEnd end, const std::string& reason,
+    const std::string& stats, int64_t ran_ms, bool own_message
+){
+    if (is_test_run()){
+        return;
+    }
+    const char* what = end == ProgramEnd::FINISHED ? "finished" : end == ProgramEnd::STOPPED ? "stopped" : "stopped by an error";
+    if (!discord_settings().MESSAGES.ENDS){
+        return;
+    }
+    if (own_message){
+        note("Discord: " + title + " " + what + "; the program sent its own message about it.");
+        return;
+    }
+    //  A story program: where it was, if it ran in this run.
+    QString story;
+    StoryProgress last = last_story_progress();
+    if (!last.game.empty() && last.started_when > 0 && last.started_when >= now_ms() - ran_ms - 5000){
+        last.running = true;
+        RunResets resets = run_resets();
+        resets.running = resets.known;
+        story = story_status(last, resets);
+    }
+    //  The installation, when there is more than one.
+    QString installation;
+    if (!is_main_instance()){
+        const QString id = QString::fromStdString(current_instance());
+        installation = InstanceRegistry(shared_base_path()).read(id, QDateTime::currentMSecsSinceEpoch(), false).name;
+        if (installation.isEmpty()){
+            installation = "Installation " + id;
+        }
+    }
+    std::string heading = "Program " + std::string(what);
+    send_message(
+        heading, end == ProgramEnd::FINISHED ? COLOR_DONE : end == ProgramEnd::STOPPED ? COLOR_ENDED : COLOR_FAILED,
+        program_end_fields(title, end, reason, stats, ran_ms, story, installation),
+        {"Programs"}, end == ProgramEnd::FAILED
+    );
 }
 
 void detour_done(
@@ -1485,6 +1612,10 @@ QWidget* channels_page(QWidget* parent){
         "Stream: the stream went live, and ended.\n"
         "AIPlays: each detour of the chat.\n"
         "A channel such as #shinies gets only Showcase; a channel such as #live gets Stream."
+    ));
+    layout->addWidget(label(page, "ppCardText",
+        "Programs: the end of every program (done, stopped, or an error), when it sent no message of its own.\n"
+        "Story: a badge that a story program (AutoStory) wins."
     ));
 
     section(page, layout, "Webhooks");
@@ -1864,6 +1995,35 @@ int run_discord_self_check(QString& log){
         check(presence_leader({{"1", false}, {"2", true}, {"3", true}}) == "2" &&
             presence_leader({{"1", true}, {"2", true}}) == "1" && presence_leader({{"1", false}}).isEmpty(),
             "the first installation with the status on shows it");
+    }
+
+    //  The end of a program, and a badge.
+    {
+        const std::vector<std::pair<std::string, std::string>> stopped = program_end_fields(
+            "Pokemon GO: Auto play", ProgramEnd::STOPPED, "ignored", "Caught: 12\nSpins: 30\n", 3723000, QString(), QString()
+        );
+        check(stopped.size() == 6 && stopped[0].second == "Pokemon GO: Auto play" && stopped[1].second.empty() &&
+            stopped[2].second.empty() && !stopped[3].second.empty() && stopped[5].second == "Caught: 12\nSpins: 30",
+            "a stopped program: its name, how long it ran and its counters, no reason");
+        const std::vector<std::pair<std::string, std::string>> failed = program_end_fields(
+            "Pokemon FRLG: AutoStory", ProgramEnd::FAILED, "Player does not move.", "", 0,
+            "Chapter 2: Mt. Moon", "Installation 2"
+        );
+        check(failed[2].first == "Error:" && failed[2].second == "Player does not move." &&
+            failed[1].second == "Installation 2" && failed[4].second == "Chapter 2: Mt. Moon" && failed[3].second.empty(),
+            "an error: the reason, the installation and where the story was");
+
+        StoryProgress story;
+        story.running = true;
+        story.game = "Pokemon FireRed: AutoStory";
+        story.chapter = 3;
+        story.part = "Lt. Surge";
+        story.badges = {"Boulder", "Cascade", "Thunder"};
+        story.badges_had = {true, true, true};
+        story.started_when = 1000;
+        const std::vector<std::pair<std::string, std::string>> badge = badge_fields(story, 2, 3, 1000 + 7200000);
+        check(badge[1].second == "Thunder Badge" && badge[2].second == "3/3" && badge[3].second == "Chapter 3: Lt. Surge" &&
+            !badge[4].second.empty(), "a badge: which one, how many, the chapter and the run time");
     }
 
     //  The message.

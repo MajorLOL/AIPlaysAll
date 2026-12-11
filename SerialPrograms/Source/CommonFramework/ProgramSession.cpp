@@ -18,6 +18,7 @@
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
 #include "CommonFramework/Options/Environment/SleepSuppressOption.h"
 #include "CommonFramework/ProgramSession.h"
+#include "AIPlaysAll/AIPlaysAll_Discord.h"
 #include "CommonFramework/ProgramStats/StatsDatabase.h"
 #include "CommonFramework/Notifications/ProgramInfo.h"
 #include "CommonFramework/Notifications/ProgramNotifications.h"
@@ -383,6 +384,13 @@ void ProgramSession::run_program(){
             return;
         }
         std::unique_ptr<ProgramEnvironment> env = make_env(program_info);
+        //  AIPlaysAll: how the program ended, for a message to Discord when
+        //  the program did not send its own (AIPlaysAll_Discord.h,
+        //  program_ended()). An exception that is not caught below leaves
+        //  it as an error.
+        const WallClock run_started = current_time();
+        AIPlaysAll::Discord::ProgramEnd program_end = AIPlaysAll::Discord::ProgramEnd::FAILED;
+        std::string program_end_reason;
         try{
             logger().log("<b>Starting Program: " + identifier() + "</b>");
             env->log_to_ui("- Starting Program -");
@@ -390,11 +398,16 @@ void ProgramSession::run_program(){
             internal_run_program(*env);
             env->log_to_ui("- Program Finished -");
             logger().log("Program finished normally!", COLOR_BLUE);
+            program_end = AIPlaysAll::Discord::ProgramEnd::FINISHED;
         }catch (OperationCancelledException&){
             env->log_to_ui("- Program Stopped -");
+            program_end = AIPlaysAll::Discord::ProgramEnd::STOPPED;
         }catch (ProgramCancelledException&){
             env->log_to_ui("- Program Stopped -");
+            program_end = AIPlaysAll::Discord::ProgramEnd::STOPPED;
         }catch (ProgramFinishedException& e){
+            program_end = AIPlaysAll::Discord::ProgramEnd::FINISHED;
+            program_end_reason = e.message();
             logger().log("Program finished early!", COLOR_BLUE);
             env->log_to_ui("- Program Finished -");
             send_program_finished_notification(
@@ -473,6 +486,26 @@ void ProgramSession::run_program(){
                 "Unknown error."
             );
         }
+        if (program_end == AIPlaysAll::Discord::ProgramEnd::FAILED){
+            program_end_reason = last_error();
+        }
+        //  The program's own message about it went out during this run.
+        const bool own_message = program_end == AIPlaysAll::Discord::ProgramEnd::FAILED
+            ? m_instance->NOTIFICATION_ERROR_FATAL.last_sent() >= run_started
+            : m_instance->NOTIFICATION_PROGRAM_FINISH.last_sent() >= run_started;
+        std::string stats;
+        {
+            std::lock_guard<Mutex> lg(m_lock);
+            if (m_current_stats){
+                stats = m_current_stats->to_str(StatsTracker::DISPLAY_ON_SCREEN);
+            }
+        }
+        AIPlaysAll::Discord::program_ended(
+            m_descriptor.category() + ": " + m_descriptor.display_name(),
+            program_end, program_end_reason, stats,
+            std::chrono::duration_cast<std::chrono::milliseconds>(current_time() - run_started).count(),
+            own_message
+        );
     }
 
     {

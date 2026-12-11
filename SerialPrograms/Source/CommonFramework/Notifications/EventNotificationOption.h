@@ -9,6 +9,7 @@
 
 #include <chrono>
 #include <vector>
+#include "Common/Cpp/Time.h"
 #include "Common/Cpp/Logging/AbstractLogger.h"
 #include "Common/Cpp/Containers/Pimpl.h"
 #include "Common/Cpp/Options/StaticTableOption.h"
@@ -67,6 +68,9 @@ public:
     void reset_rate_limit();
 
     bool ok_to_send_now(Logger& logger);
+    //  AIPlaysAll: when it was last sent (WallClock::min(): never). The
+    //  Discord message at a program's end leaves out what this one said.
+    WallClock last_sent() const;
 
 private:
     friend class EventNotificationsTable;

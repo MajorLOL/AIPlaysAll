@@ -74,6 +74,9 @@ void story_progress_end();
 
 //  What is told now.
 StoryProgress story_progress();
+//  What was told last, also after the end (running is false then): where a
+//  story program was when it ended, for the message to Discord.
+StoryProgress last_story_progress();
 
 //  Ends the progress when it goes out of scope (also when the program
 //  stops with an exception).
