@@ -1672,6 +1672,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_TwitchOverlay.h
     Source/AIPlaysAll/AIPlaysAll_StoryProgress.cpp
     Source/AIPlaysAll/AIPlaysAll_StoryProgress.h
+    Source/AIPlaysAll/AIPlaysAll_StuckWatch.cpp
+    Source/AIPlaysAll/AIPlaysAll_StuckWatch.h
     Source/AIPlaysAll/AIPlaysAll_TwitchStream.cpp
     Source/AIPlaysAll/AIPlaysAll_TwitchStream.h
     Source/AIPlaysAll/AIPlaysAll_Firmware.cpp

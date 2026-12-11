@@ -40,9 +40,11 @@
 #include <QString>
 #include "Common/Cpp/Options/BooleanCheckBoxOption.h"
 #include "Common/Cpp/Options/GroupOption.h"
+#include "Common/Cpp/Options/SimpleIntegerOption.h"
 #include "Common/Cpp/Options/StaticTextOption.h"
 #include "Common/Cpp/Options/StringOption.h"
 #include "AIPlaysAll_StoryProgress.h"
+#include "AIPlaysAll_StuckWatch.h"
 
 class QWidget;
 
@@ -83,6 +85,10 @@ public:
     BooleanCheckBoxOption DETOURS;
     BooleanCheckBoxOption ENDS;
     BooleanCheckBoxOption BADGES;
+    //  A run that is stuck while it runs (AIPlaysAll_StuckWatch.h).
+    BooleanCheckBoxOption STUCK;
+    SimpleIntegerOption<uint16_t> STUCK_MINUTES;
+    SimpleIntegerOption<uint16_t> STUCK_RECOVERIES;
 };
 
 class DiscordOption : public GroupOption{
@@ -225,6 +231,19 @@ std::vector<std::pair<std::string, std::string>> badge_fields(
 std::vector<std::pair<std::string, std::string>> program_end_fields(
     const std::string& title, ProgramEnd end, const std::string& reason,
     const std::string& stats, int64_t ran_ms, const QString& story, const QString& installation
+);
+
+//  A run seems stuck while it runs, or moves again (AIPlaysAll_StuckWatch.h;
+//  the status looks every few seconds). Tags: Programs, Stuck, Notifs. Pings
+//  (as an error does), so that Discord on the phone buzzes.
+void run_stuck(
+    const StuckAlert& alert, const std::string& program, const std::string& stats, int64_t ran_ms
+);
+//  The title and the fields of that message (for the test).
+std::string stuck_title(const StuckAlert& alert);
+std::vector<std::pair<std::string, std::string>> stuck_fields(
+    const StuckAlert& alert, const std::string& program, const QString& installation,
+    const QString& story, const std::string& doing, const std::string& stats, int64_t ran_ms
 );
 
 //  A detour of the chat ended (AIPlaysAll_TwitchStream.cpp, Stream::record()).
