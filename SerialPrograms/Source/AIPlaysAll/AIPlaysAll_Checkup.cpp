@@ -67,6 +67,7 @@
 #include "AIPlaysAll_PokemonGoModels.h"
 #include "AIPlaysAll_PokemonGoText.h"
 #include "AIPlaysAll_Theme.h"
+#include "AIPlaysAll_Testers.h"
 #include "AIPlaysAll_Twitch.h"
 #include "AIPlaysAll_Update.h"
 #include "AIPlaysAll_UpdateDialog.h"
@@ -329,6 +330,15 @@ CheckResult check_own_tests(){
         QStringList report;
         if (run_health_tests(report) != 0){
             failed += "the run health (memory, processor, frames)";
+            for (const QString& line : report){
+                tell(line.toStdString());
+            }
+        }
+    }
+    {
+        QStringList report;
+        if (testers_tests(report) != 0){
+            failed += "the list of the testers in About";
             for (const QString& line : report){
                 tell(line.toStdString());
             }
