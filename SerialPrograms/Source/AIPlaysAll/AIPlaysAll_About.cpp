@@ -154,13 +154,13 @@ std::unique_ptr<QDialog> make_about(QWidget* parent, const AboutInfo& info, Assi
     {
         const std::vector<Tester> testers = build_testers();
         if (!testers.empty()){
-            QStringList names;
+            QStringList credited;
             for (const Tester& tester : testers){
                 QString text = "<b>" + tester.name.toHtmlEscaped() + "</b>";
                 if (!tester.what.isEmpty()){
                     text += " (" + tester.what.toHtmlEscaped() + ")";
                 }
-                names += text;
+                credited += text;
             }
             QLabel* thanks = paragraph(dialog,
                 tr_ui(
@@ -168,7 +168,7 @@ std::unique_ptr<QDialog> make_about(QWidget* parent, const AboutInfo& info, Assi
                     "went wrong: %2. Want to be on this list? See %3."
                 ).arg(
                     info.name,
-                    names.join(", "),
+                    credited.join(", "),
                     link(info.project_url + "/docs/TESTERS.md", tr_ui("the list of the testers"), link_color)
                 )
             );
