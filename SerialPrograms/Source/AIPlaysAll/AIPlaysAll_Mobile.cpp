@@ -3892,8 +3892,12 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
             wide.latest(newest, &count_after);
             check(count_after - count_before >= 10,
                 "many pictures a second come (" + QString::number(count_after - count_before) + " in one second; the test sends 30)");
+            //  Two: the first picture is 1.25 times as high as wide, not the 2.5
+            //  that was guessed, so the phone is asked once more for a picture
+            //  of that shape (MobileH264Shared::size_for); the second viewer
+            //  shares that connection.
             const int starts = h264_starts() - starts_before;
-            check(starts == 1, "both share one connection to the agent (" + QString::number(starts) + ")");
+            check(starts == 2, "both share one connection to the agent, asked once more for the shape of the picture (" + QString::number(starts) + " connections)");
             narrow.stop();
         }
         QElapsedTimer stopping;
