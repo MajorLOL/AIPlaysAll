@@ -1613,7 +1613,19 @@ bool walk_run(
         //  the step under way then was still finished. Now that the player
         //  stands still again, compare with the screen before the run.
         bool unsure_stop = a.event != RunEvent::NONE && !a.measured;
-        if (a.event != RunEvent::NONE && a.has_start && !leg.dark){
+        //  Or the picture changed on the way and nothing came of it (a
+        //  place's name sliding in after a door, a fade): the run was taken
+        //  as timed, and a timed run often comes up a tile short. Look the
+        //  same way. (Cinnabar Island, 11 December 2026: out of the Pokemon
+        //  Center "Ran right: 7 of 7 (video unsure) - 107 px, screen
+        //  changed" where every other time it was 6 of 7 and one more step;
+        //  the run up then hit the Mart, 3 times from the same save.)
+        const bool timed_after_change = a.event == RunEvent::NONE && a.lost && !a.measured &&
+            made == moves && track && !leg.dark && !surf && run.kind != RunKind::JUMP;
+        if (timed_after_change){
+            unsure_stop = true;
+        }
+        if ((a.event != RunEvent::NONE || timed_after_change) && a.has_start && !leg.dark){
             const int dx = run.direction == DPAD_LEFT ? -1 : (run.direction == DPAD_RIGHT ? 1 : 0);
             const int dy = run.direction == DPAD_UP ? -1 : (run.direction == DPAD_DOWN ? 1 : 0);
             //  The run stopped after "made" moves as seen: the real count
@@ -1661,7 +1673,13 @@ bool walk_run(
                 }
             }
         }
-        if (unsure_stop){
+        if (unsure_stop && timed_after_change){
+            //  Still not known: a timed run likely ended a tile short. The
+            //  next run, if it does not move from its first tile, tries one
+            //  more along this one first (step_back_onto_route()).
+            rt.console.log("The screen changed on the way and the look after it did not tell: maybe a tile short.", COLOR_ORANGE);
+            off = 1;
+        }else if (unsure_stop){
             //  The rest of the run went on from where the player really
             //  was: likely one too far.
             off = -1;
