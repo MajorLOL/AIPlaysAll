@@ -53,6 +53,21 @@ namespace PokemonGo{
 
 namespace{
 
+//  The logger of a download that the program can do without (the calendar of the events, PvPoke's rankings): its failure is said as a
+//  warning (orange), not as an error, because the file of the last time is used. Before, "Network Error: Operation timed out" stood as the
+//  first error of a run in the debug report (build 0.3.0.78) while nothing went wrong.
+class DownloadLogger : public Logger{
+public:
+    explicit DownloadLogger(Logger& inner) : m_inner(inner) {}
+    using Logger::log;
+    void log(const std::string& msg, Color, LogLevel) override{
+        m_inner.log(msg, COLOR_ORANGE, LogLevel::Warning);
+    }
+private:
+    Logger& m_inner;
+};
+
+
 
 //  What a program is. A SERVICE program starts the bot with some of its switches
 //  on (all the others off) and stays while it runs; the others run one part of
@@ -1125,13 +1140,17 @@ private:
         PokemonGo::Events::Calendar calendar(
             [&](const QString& url){
                 try{
-                    return QByteArray::fromStdString(FileDownloader::download_file(env.logger(), url.toStdString(), std::chrono::seconds(20)));
+                    DownloadLogger logger(env.logger());
+                    return QByteArray::fromStdString(FileDownloader::download_file(logger, url.toStdString(), std::chrono::seconds(20)));
                 }catch (const OperationFailedException& e){
                     throw std::runtime_error(e.message());     //  (Calendar knows std::exception)
                 }
             },
             folder,
-            [&](const QString& line){ env.log(line.toStdString()); }
+            [&](const QString& line){
+                //  "cannot be read": the file of the last time is used, a warning (the line names the network's error).
+                env.log(line.toStdString(), line.contains("cannot be read") ? COLOR_ORANGE : Color());
+            }
         );
         PokemonGo::Teams::PvPoke pvpoke = make_pvpoke(env, folder);
         PokemonGo::Bot::PhoneBot bot(phone, switches, texts, folder);
@@ -1263,13 +1282,16 @@ private:
         return PokemonGo::Teams::PvPoke(
             [&env](const QString& url){
                 try{
-                    return QByteArray::fromStdString(FileDownloader::download_file(env.logger(), url.toStdString(), std::chrono::seconds(60)));
+                    DownloadLogger logger(env.logger());
+                    return QByteArray::fromStdString(FileDownloader::download_file(logger, url.toStdString(), std::chrono::seconds(60)));
                 }catch (const OperationFailedException& e){
                     throw std::runtime_error(e.message());
                 }
             },
             folder + "/pvpoke",
-            [&env](const QString& line){ env.log(line.toStdString()); }
+            [&env](const QString& line){
+                env.log(line.toStdString(), line.contains("could not be downloaded") ? COLOR_ORANGE : Color());
+            }
         );
     }
 
