@@ -88,6 +88,7 @@ public:
         OBS,        //  the stream in OBS (AIPlaysAll_Obs.h)
         TWITCH,     //  the settings of the Twitch stream
         DISCORD,    //  messages to Discord and the status (AIPlaysAll_Discord.h)
+        RUNS,       //  the statistics of the runs (AIPlaysAll_RunStats.h)
     };
     void show_window_panel(WindowPanel panel);
     //  AIPlaysAll: the whole log, the file on disk, in the editor that

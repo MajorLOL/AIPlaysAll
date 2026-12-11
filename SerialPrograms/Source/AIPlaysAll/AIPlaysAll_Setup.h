@@ -455,6 +455,7 @@ struct AppActions{
     std::function<void()> output;       //  the output log
     std::function<void()> buttons;      //  the diagram of the buttons
     std::function<void()> consoles;     //  the guide of the consoles (AIPlaysAll_ConsoleGuide.h)
+    std::function<void()> runs;         //  the statistics of the runs (AIPlaysAll_RunStats.h), next to Copy for Claude
     //  The stream (AIPlaysAll_Obs.h): the panels "OBS" and "Twitch", with their
     //  logos in the top bar, and "Start stream", that shows how the stream
     //  of OBS goes (stream_state) and starts or stops it (stream_pressed).

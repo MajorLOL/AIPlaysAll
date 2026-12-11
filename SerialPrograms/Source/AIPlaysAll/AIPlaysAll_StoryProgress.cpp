@@ -64,6 +64,9 @@ void story_progress_part(
     for (size_t i = 0; i < progress.badges_had.size(); i++){
         progress.badges_had[i] = i < badges_had;
     }
+    if (progress.badges_at_start < 0){
+        progress.badges_at_start = (int)std::min(badges_had, progress.badges_had.size());
+    }
 }
 
 void story_progress_step(size_t step, size_t count, const std::string& doing){
