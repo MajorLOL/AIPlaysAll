@@ -20,6 +20,8 @@ The first start leads you through it. Have the console, the board and the captur
 3. **Board** (the microcontroller that acts as the controller: Pico W, Pico 2 W, ESP32 or ESP32-S3). Pick it, follow the steps, and let the setup install the drivers and flash the firmware. Pick the board's serial port. On a Switch whose board already works, the setup says "Everything is already set up" and skips this.
 4. **Game.** Its programs open right away.
 
+After the setup a short tour points at the buttons of the screen, and the first time you open a game, at the page with its programs. Skip it with Esc; **Consoles**, then **Show the tour**, shows it again.
+
 The capture card is chosen on the page with the programs: pick it in the video list next to the picture. Use 1080p at 60 fps (better than 4K at 30). A card that can give 120 fps (Elgato HD60 X) is kept to 60 by default (Settings, Video Pipeline, *At most 60 fps from the capture card*): no console sends more, and 120 is twice the work for the computer.
 
 To check everything at once: **About**, then **Run the self-test**. It checks the capture card, the board, the timing, the resources and more, without pressing anything.
