@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <memory>
 #include <thread>
+#include <vector>
 #include <QApplication>
 #include <QClipboard>
 #include <QCoreApplication>
@@ -34,6 +35,7 @@
 #include <QPointer>
 #include <QProcess>
 #include <QSettings>
+#include <QStandardPaths>
 #include <QPushButton>
 #include <QRandomGenerator>
 #include <QScrollArea>
@@ -72,6 +74,9 @@
 #ifdef TEXT
 #undef TEXT
 #endif
+#else
+#include <signal.h>
+#include <sys/types.h>
 #endif
 
 namespace PokemonAutomation{
@@ -352,6 +357,16 @@ QString find_obs(){
             places << QDir(root).filePath("Steam/steamapps/common/OBS Studio/bin/64bit/obs64.exe");
         }
     }
+#elif defined(__APPLE__)
+    places << "/Applications/OBS.app/Contents/MacOS/OBS";
+    places << QDir::homePath() + "/Applications/OBS.app/Contents/MacOS/OBS";
+#else
+    //  Linux: the package of the distribution or of OBS's PPA (obs), or the
+    //  Flatpak of Flathub (system-wide or for this user).
+    places << QStandardPaths::findExecutable("obs");
+    places << "/usr/bin/obs" << "/usr/local/bin/obs";
+    places << "/var/lib/flatpak/exports/bin/com.obsproject.Studio";
+    places << QDir::homePath() + "/.local/share/flatpak/exports/bin/com.obsproject.Studio";
 #endif
     for (const QString& place : places){
         if (place.isEmpty() || !QFileInfo::exists(place)){
@@ -365,6 +380,44 @@ QString find_obs(){
     }
     return QString();
 }
+
+#ifndef _WIN32
+//  The processes of OBS on Linux and macOS. Linux: /proc/<pid>/comm is "obs"
+//  (also of the Flatpak, whose processes the system shows too). macOS: pgrep.
+static std::vector<qint64> obs_processes(){
+    std::vector<qint64> pids;
+#if defined(__linux__)
+    const QStringList entries = QDir("/proc").entryList(QDir::Dirs | QDir::NoDotAndDotDot);
+    for (const QString& entry : entries){
+        bool number = false;
+        const qint64 pid = entry.toLongLong(&number);
+        if (!number){
+            continue;
+        }
+        QFile comm("/proc/" + entry + "/comm");
+        if (comm.open(QIODevice::ReadOnly) && comm.readAll().trimmed() == "obs"){
+            pids.push_back(pid);
+        }
+    }
+#else
+    QProcess pgrep;
+    pgrep.start("pgrep", {"-x", "OBS"});
+    if (pgrep.waitForFinished(2000)){
+        for (const QByteArray& line : pgrep.readAllStandardOutput().split('\n')){
+            bool number = false;
+            const qint64 pid = line.trimmed().toLongLong(&number);
+            if (number){
+                pids.push_back(pid);
+            }
+        }
+    }else{
+        pgrep.kill();
+        pgrep.waitForFinished(500);
+    }
+#endif
+    return pids;
+}
+#endif
 
 bool obs_running(){
 #ifdef _WIN32
@@ -391,7 +444,15 @@ bool obs_running(){
     CloseHandle(snapshot);
     return running;
 #else
-    return false;
+    static int64_t looked_ms = 0;
+    static bool running = false;
+    const int64_t now = now_ms();
+    if (now - looked_ms < 1000){
+        return running;
+    }
+    looked_ms = now;
+    running = !obs_processes().empty();
+    return running;
 #endif
 }
 
@@ -425,6 +486,9 @@ ObsLocalConfig local_obs_config(){
         folders << appdata + "/obs-studio";
     }
     folders << QDir::homePath() + "/.config/obs-studio";
+    //  The Flatpak of OBS (Linux) and OBS on macOS.
+    folders << QDir::homePath() + "/.var/app/com.obsproject.Studio/config/obs-studio";
+    folders << QDir::homePath() + "/Library/Application Support/obs-studio";
     const QString exe = QString::fromStdString((std::string)obs_settings().OBS_PATH);
     if (!exe.isEmpty()){
         //  ...\obs-studio\bin\64bit\obs64.exe -> ...\obs-studio\config\obs-studio
@@ -1523,8 +1587,20 @@ bool Connection::close_obs(){
     note("Asked OBS to close (the OBS logo).");
     return true;
 #else
-    m_status.error = tr_ui("AIPlaysAll can close OBS only on Windows.");
-    return false;
+    //  OBS on Linux and macOS ends cleanly on SIGTERM: it saves its settings
+    //  and quits as with its own close button (OBSApp::processSigTerm).
+    const std::vector<qint64> pids = obs_processes();
+    if (pids.empty()){
+        m_status.error = tr_ui("OBS does not run.");
+        note(m_status.error, false);
+        return false;
+    }
+    for (qint64 pid : pids){
+        kill((pid_t)pid, SIGTERM);
+    }
+    global_logger_tagged().log("OBS: asked to close (the OBS logo).", COLOR_BLUE);
+    note("Asked OBS to close (the OBS logo).");
+    return true;
 #endif
 }
 

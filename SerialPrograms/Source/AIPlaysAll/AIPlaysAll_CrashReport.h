@@ -20,8 +20,12 @@
  *
  *  The writing at the crash uses only what Windows offers (no Qt, no heap of
  *  its own where that can be helped): what is needed is put ready when the
- *  handlers are installed. Elsewhere than on Windows nothing is installed
- *  (Pokemon Automation's CrashBacktrace prints a backtrace there).
+ *  handlers are installed.
+ *
+ *  On Linux and macOS: the same folder from a handler of the fatal signals
+ *  (SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT) and std::terminate, with
+ *  Crash.txt (the stack as library + offset, for addr2line) and Log.log;
+ *  there is no minidump there.
  *
  */
 

@@ -165,6 +165,50 @@ jobs:
             exit 1
           fi
 
+      #  The tests that the Windows build runs too, not yet required here:
+      #  the overview of the installations, the phone through a Raspberry Pi
+      #  (the agent with a fake phone; without the models of the GO bot) and
+      #  the self-test of the setup (no card, board, key or Pi here, so those
+      #  are warnings). Each is reported; one that fails does not fail the
+      #  build yet.
+      - name: More tests (not required yet)
+        if: always() && steps.own_tests.outcome != 'skipped'
+        continue-on-error: true
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          AGENT="$GITHUB_WORKSPACE/Arduino-Source/Mobile/agent"
+          cd Arduino-Source/SerialPrograms/bin
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            EXE="./SerialPrograms.app/Contents/MacOS/SerialPrograms"
+          else
+            EXE="./AIPlaysAll"
+          fi
+          mkdir -p tests/installations-hub-test tests/self-test
+          failed=""
+          run() {
+            local name="$1" limit="$2"; shift 2
+            echo "::group::$name"
+            if perl -e 'alarm shift; exec @ARGV' "$limit" "$EXE" "$@"; then
+              echo "$name: passed"
+            else
+              echo "::warning::$name failed (exit code $?)"
+              failed="$failed $name"
+            fi
+            echo "::endgroup::"
+          }
+          run installations-hub-test 180 --installations-hub-test tests/installations-hub-test
+          python3 -m unittest discover -s "$AGENT/tests" || { echo "::warning::the tests of the agent failed"; failed="$failed agent-tests"; }
+          run mobile-test 1500 --mobile-test "$AGENT"
+          if [ -f "$AGENT/mobile-test.txt" ]; then cp "$AGENT/mobile-test.txt" tests/; tail -40 tests/mobile-test.txt; fi
+          run self-test 300 --self-test tests/self-test/self-test.json
+          if [ -f tests/self-test/self-test.txt ]; then cat tests/self-test/self-test.txt; fi
+          if [ -n "$failed" ]; then
+            echo "Failed:$failed"
+            exit 1
+          fi
+
       #  Pokemon Automation's unit tests (--command-line-test-mode), with the
       #  same pictures as the Windows build.
       - name: Checkout CommandLineTests
