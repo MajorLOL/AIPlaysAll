@@ -409,7 +409,43 @@ void PhoneBot::reset_for_game(){
 }
 
 void PhoneBot::close_game_completely(){
+    //  gamebot.close_game_completely(): after a catch since the last look, first the shinies of the last day.
+    if (m_shiny_report && m_caught > 0 && m_caught != m_shiny_checked){
+        m_shiny_checked = m_caught;
+        try{
+            shiny_check();
+        }catch (const Flow::Interrupted&){
+            throw;
+        }catch (const std::runtime_error& e){          //  (the look is extra: the game is closed all the same)
+            log(QString("shinies: the look at the storage failed (%1)").arg(QString::fromStdString(e.what())));
+        }
+    }
     Bag::close_game_completely(*this);
+}
+
+std::vector<std::pair<QString, int>> PhoneBot::shiny_check(){
+    const Teams::StorageLook res = Teams::storage_look(*this, QString::fromUtf8(Nav::SHINY_SEARCH));
+    if (!res.ok || res.shot.empty()){
+        log("shinies: the storage was not searched (" + (res.why.isEmpty() ? QString("unknown") : res.why) + ")");
+        return {};
+    }
+    const std::vector<std::pair<QString, int>> found = Nav::storage_tiles(res.lines, res.shot.cols, res.shot.rows);
+    QJsonObject memory = read_json("gamebot_shinies.json");
+    QJsonObject seen = memory.value(package()).toObject();
+    const std::vector<std::pair<QString, int>> fresh = Teams::new_shinies(found, seen, wall());
+    memory[package()] = seen;
+    write_json("gamebot_shinies.json", memory);
+    QStringList told;
+    for (const std::pair<QString, int>& f : fresh){
+        told << (f.first.isEmpty() ? QString("(name not read)") : f.first) + " CP " + QString::number(f.second);
+    }
+    log(QString("shinies: %1 in the last day, %2 new").arg(found.size()).arg(fresh.size()) + (fresh.empty() ? QString() : ": " + told.join(", ")));
+    if (!fresh.empty() && m_shiny_report){
+        const QString name = "shiny-" + QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss") + ".png";
+        m_phone.save_picture(name, res.shot);
+        m_shiny_report(package(), fresh, (int)found.size(), m_folder.isEmpty() ? QString() : m_folder + "/pictures/" + name);
+    }
+    return fresh;
 }
 
 Start::AutoBattle PhoneBot::auto_battle(const QString& package, const Daily::Beat& beat, const Daily::Ask&, const Daily::Ask& time_up){

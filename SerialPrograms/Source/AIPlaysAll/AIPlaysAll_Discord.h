@@ -175,6 +175,14 @@ void send_message(
     const std::vector<std::pair<std::string, std::string>>& fields,
     const std::vector<std::string>& tags, bool ping = false
 );
+//  The same with a picture (a file, kept) in the message.
+void send_message(
+    const std::string& title, uint32_t color,
+    const std::vector<std::pair<std::string, std::string>>& fields,
+    const std::vector<std::string>& tags, const std::string& picture, bool ping
+);
+//  How many webhooks take a message with one of these tags (0 when the webhooks are off).
+size_t webhooks_for(const std::vector<std::string>& tags);
 
 //  How a program ended.
 enum class ProgramEnd{

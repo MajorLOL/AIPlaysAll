@@ -289,7 +289,8 @@ void ShinyHuntDeoxys::program(SingleSwitchProgramEnvironment& env, ProController
                 NOTIFICATION_SHINY,
                 COLOR_YELLOW,
                 "Shiny found!",
-                {}, "",
+                //  AIPlaysAll: which Pokemon it is.
+                {{"Species:", "Deoxys"}}, "",
                 env.console.video().snapshot(),
                 true
             );

@@ -149,6 +149,16 @@ inline constexpr double PARTY_CP_BOX[4] = {0.10, 0.08, 0.025, 0.025};
 std::vector<int> party_missing_columns(const std::vector<PartyCp>& cps, int w = 1768);
 std::optional<int> party_tile_cp(const QString& text);
 
+//  The search 'shiny&age0' of the Pokemon storage (the shinies of the last day, battle_nav.storage_tiles()): three tiles a row, the CP at
+//  the top of each tile, the name under it.  STORAGE_TILE_NAMES: the band of the names under the row of the CP (in screen heights);
+//  STORAGE_TOP: above it (in screen heights) are the tabs and the search, not tiles.  storage_tiles(): [(name, cp), ...] row after row,
+//  left to right; a tile is a word 'CP' with 2 to 4 digits (or 'CP' and the number after it) below STORAGE_TOP, its name the word of
+//  three letters or more in the band under it, no farther than PARTY_NAME_X from it ("" when none).
+inline constexpr double STORAGE_TILE_NAMES[2] = {0.06, 0.17};
+inline constexpr double STORAGE_TOP = 0.18;
+inline const char* const SHINY_SEARCH = "shiny&age0";
+std::vector<std::pair<QString, int>> storage_tiles(const Lines& lines, int w = 1080, int h = 2340);
+
 //  The fight: the question in the middle ("shield", "noshield", "switch" or ""), the name boxes, the
 //  tiles of the pop-up, the move names, the result ("win", "loss" or "").
 QString question_kind(const Lines& lines);

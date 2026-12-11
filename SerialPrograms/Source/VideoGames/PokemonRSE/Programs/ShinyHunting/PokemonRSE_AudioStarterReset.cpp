@@ -236,7 +236,8 @@ void AudioStarterReset::program(SingleSwitchProgramEnvironment& env, ProControll
                 NOTIFICATION_SHINY_POOCH,
                 COLOR_YELLOW,
                 "Shiny Poochyena found",
-                {}, "",
+                //  AIPlaysAll: which Pokemon it is.
+                {{"Species:", "Poochyena"}}, "",
                 env.console.video().snapshot(),
                 true
             );
@@ -291,7 +292,8 @@ void AudioStarterReset::program(SingleSwitchProgramEnvironment& env, ProControll
                 NOTIFICATION_SHINY_STARTER,
                 COLOR_YELLOW,
                 "Shiny starter found!",
-                {}, "",
+                //  AIPlaysAll: which Pokemon it is.
+                {{"Target:", TARGET.database().find(TARGET.current_value())->display}}, "",
                 env.console.video().snapshot(),
                 true
             );
