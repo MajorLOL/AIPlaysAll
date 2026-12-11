@@ -871,6 +871,10 @@ file(GLOB LIBRARY_SOURCES
     Source/CommonFramework/VideoPipeline/Sources/VideoSource_Null.h
     Source/CommonFramework/VideoPipeline/Sources/VideoSource_StillImage.cpp
     Source/CommonFramework/VideoPipeline/Sources/VideoSource_StillImage.h
+    Source/CommonFramework/VideoPipeline/YUVFrameConversion.cpp
+    Source/CommonFramework/VideoPipeline/YUVFrameConversion.h
+    Source/CommonFramework/VideoPipeline/YUVFrameConversion_Tests.cpp
+    Source/CommonFramework/VideoPipeline/YUVFrameConversion_Tests.h
     Source/CommonFramework/Windows/DpiScaler.cpp
     Source/CommonFramework/Windows/DpiScaler.h
     Source/CommonFramework/Windows/MainWindow.cpp
