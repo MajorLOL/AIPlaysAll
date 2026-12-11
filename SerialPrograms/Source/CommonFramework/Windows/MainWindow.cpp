@@ -1443,6 +1443,19 @@ void MainWindow::make_app_view(bool test){
                 file.write("The tour of the screen was shown. Delete this file to see it at the next start.\n");
             }
         };
+        //  Its part of the page with the programs, once too (also for those
+        //  who saw the first part before it had this one).
+        const QString seen_programs = QString::fromStdString(SETTINGS_PATH()) + "tour-programs-seen.txt";
+        actions.program_tour = !test && !AIPlaysAll::is_test_run() && !AIPlaysAll::is_embedded() && !QFileInfo::exists(seen_programs);
+        actions.program_tour_done = [seen_programs, test]{
+            if (test){
+                return;
+            }
+            QFile file(seen_programs);
+            if (file.open(QIODevice::WriteOnly)){
+                file.write("The tour of the page with the programs was shown. Delete this file to see it again.\n");
+            }
+        };
     }
     actions.claude = [this](bool show){
         show_assistant(show);

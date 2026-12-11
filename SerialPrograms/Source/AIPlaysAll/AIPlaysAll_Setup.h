@@ -504,6 +504,13 @@ struct AppActions{
     //  "tour_done" when it ends, by its last step or by Skip.
     bool tour = false;
     std::function<void()> tour_done;
+    //  Its second part: the page with the programs, the first time a game's
+    //  programs are shown and no program runs (the list, the options, the
+    //  capture card, the layouts, Start and Copy for Claude). It is called
+    //  "program_tour_done" when that part ends. show_tour() brings it back
+    //  for the next game that is opened.
+    bool program_tour = false;
+    std::function<void()> program_tour_done;
 };
 
 //  The screens as the main window's own screen: a child of "parent", it stays
@@ -567,7 +574,9 @@ public:
 
     //  The tour of the screen: a few steps that point at the games, the search
     //  and the buttons along the top, each with a sentence. It is shown on the
-    //  games (from a program, it waits until the games are back).
+    //  games (from a program, it waits until the games are back). The page with
+    //  the programs has a part of its own (AppActions::program_tour), shown the
+    //  next time a game is opened.
     virtual void show_tour() = 0;
     //  The tour is on the screen, and its step ("2/7"; empty: no tour).
     virtual QString tour_state() const = 0;

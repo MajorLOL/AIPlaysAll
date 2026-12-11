@@ -1041,6 +1041,10 @@ public:
     void drag_claude_edge(int x, bool done);
     virtual void show_tour() override;
     virtual QString tour_state() const override;
+    //  The tour is on the screen (a page puts its own widgets away for it).
+    bool tour_on() const{
+        return tour_active();
+    }
     virtual bool claude_shown() const override{
         return m_claude_shown;
     }
@@ -1465,13 +1469,18 @@ private:
     bool open_stream_panel(const QPointF& at);
     bool own_menu_activate(const QString& id);
     void place_claude();
-    //  The tour (show_tour()): drawn over the games, its own buttons only.
+    //  The tour (show_tour()): drawn over the games, or over the page with the
+    //  programs (its second part), its own buttons only.
     struct TourStep{
-        const char* target;     //  the id of a button, or "game:" for the games (the first one is shown)
+        //  The id of a button; "game:" (ending in ':') for all that start so
+        //  (the first one is shown); "a|b|c" for several, shown as one.
+        const char* target;
         const char* title;
         const char* text;
     };
-    static const std::vector<TourStep>& tour_steps();
+    //  The steps of the page that the tour is on (m_tour_page).
+    const std::vector<TourStep>& tour_steps() const;
+    static bool tour_target_has(const QString& target, const QString& id);
     std::vector<size_t> tour_available() const;
     bool tour_active() const;
     void paint_tour(QPainter& painter);
@@ -1614,6 +1623,10 @@ private:
     //  drew them before the tour took them away.
     int m_tour_step = -1;
     std::vector<Hit> m_tour_hits;
+    //  The page the tour is on: "games" or "programs" (its second part).
+    QString m_tour_page = "games";
+    //  The part of the page with the programs is still to come.
+    bool m_program_tour_due = false;
     bool m_hosting = false;
     //  The page that host() made, until it is on the screen; and "the main
     //  window is making it now" (so that host() does not queue it twice).
@@ -8209,8 +8222,10 @@ private:
         if (m_host->isEnabled() == running_here()){
             m_host->setEnabled(!running_here());
         }
+        //  (Not under the tour: the dimmed screen and its card go over the page.)
         const bool show = m_options != nullptr && m_open.target >= 1.0 && m_open.value >= 0.995 && m_canvas->page_fade() >= 0.98
-            && m_wide.value == m_wide.target && !m_video_full && m_full.value < 0.01 && m_away.value < 0.01;
+            && m_wide.value == m_wide.target && !m_video_full && m_full.value < 0.01 && m_away.value < 0.01
+            && !m_canvas->tour_on();
         if (!show){
             if (!m_host->isHidden()){
                 m_host->hide();
@@ -14408,7 +14423,9 @@ void Canvas::start(QEventLoop* loop){
         //  The window's own screen: it starts on the games and stays.
         if (m_app.tour){
             m_tour_step = 0;
+            m_tour_page = "games";
         }
+        m_program_tour_due = m_app.program_tour;
         go_games();
     }else if (m_request.start_page == "pi-card"){
         go_pi_card(m_request.mobile_token);
@@ -14640,6 +14657,17 @@ void Canvas::advance(double dt){
     }
     if (m_page){
         m_page->step(dt);
+    }
+    //  The second part of the tour: once the page with the programs is all
+    //  there, and not over a program that runs (it waits until it stops).
+    if (m_program_tour_due && m_app_mode && m_tour_step < 0 && m_page && !m_pending && !m_hosting
+        && QString(m_page->name()) == "programs" && m_fade >= 1.0 && m_page_time >= 0.8 && !m_app_busy
+    ){
+        m_program_tour_due = false;
+        m_tour_page = "programs";
+        m_tour_step = 0;
+        m_focus = "tour:next";
+        update();
     }
 }
 
@@ -15445,15 +15473,17 @@ void Canvas::paintEvent(QPaintEvent* event){
             painter.setOpacity(1.0);
             paint_app_menu(painter);
         }
-        if (tour_active()){
-            paint_tour(painter);
-        }
         if (can_minimize() && m_page->shows_buttons() && !shows_own_menu() && m_request.overview){
             paint_close_button(painter);
         }
         if (shows_overview_button()){
             painter.setOpacity(1.0);
             paint_overview_button(painter);
+        }
+        //  The tour last: it points at what is drawn above (also the button of
+        //  the installations), and only its own buttons can be pressed.
+        if (tour_active()){
+            paint_tour(painter);
         }
     }
     if (m_intro == IntroState::FADE){
@@ -15906,7 +15936,25 @@ void Canvas::dispatch(const QString& id){
 
 //  ---- the tour
 
-const std::vector<Canvas::TourStep>& Canvas::tour_steps(){
+const std::vector<Canvas::TourStep>& Canvas::tour_steps() const{
+    //  The second part: the page with the programs.
+    static const std::vector<TourStep> PROGRAMS{
+        {"prog:", "Pick a program",
+            "Click a program to see what it does. A double-click starts it, the same as Start."},
+        {"options", "Its options",
+            "What the program should do. What you change here is kept for the next time."},
+        {"source", "The capture card",
+            "Pick the capture card that shows your console. 1080p at 60 fps works best."},
+        {"layout:", "Layout",
+            "A larger picture, or more room for the log: pick the layout that suits your screen."},
+        {"start", "Start",
+            "Starts the program. While it runs, the same button stops it."},
+        {"copy-claude", "When something goes wrong",
+            "Copy for Claude makes a report with the build, the program, its options and the log. Paste it to Claude, or add it to a bug report."},
+    };
+    if (m_tour_page == "programs"){
+        return PROGRAMS;
+    }
     static const std::vector<TourStep> STEPS{
         {"game:", "Pick a game",
             "Each tile is a game of your console. Click one: its programs come next, each with its options and a Start button."},
@@ -15920,8 +15968,23 @@ const std::vector<Canvas::TourStep>& Canvas::tour_steps(){
             "The capture card, the sound, the language, the theme and the console. Ctrl+F searches them."},
         {"app:claude", "Claude",
             "Ask Claude about a program or the log, or let AI Plays play a game. It needs an API key of your own."},
+        {"app:stream|app:obs|app:twitch|app:discord", "Stream",
+            "OBS, Twitch and Discord. A click on a logo switches it on or off, a right click opens its panel. Start stream goes live."},
+        {"instances", "Installations",
+            "Run a second installation next to this one, for example the phone and a Switch at the same time."},
+        {"app:about", "About",
+            "Updates, what is new, and the self-test that checks the capture card, the board and more."},
     };
     return STEPS;
+}
+
+bool Canvas::tour_target_has(const QString& target, const QString& id){
+    for (const QString& part : target.split('|')){
+        if (part.endsWith(':') ? id.startsWith(part) : id == part){
+            return true;
+        }
+    }
+    return false;
 }
 
 std::vector<size_t> Canvas::tour_available() const{
@@ -15930,7 +15993,7 @@ std::vector<size_t> Canvas::tour_available() const{
     for (size_t c = 0; c < steps.size(); c++){
         const QString target = QString::fromLatin1(steps[c].target);
         for (const Hit& hit : m_tour_hits){
-            if (target.endsWith(':') ? hit.id.startsWith(target) : hit.id == target){
+            if (hit.enabled && tour_target_has(target, hit.id)){
                 available.push_back(c);
                 break;
             }
@@ -15941,7 +16004,7 @@ std::vector<size_t> Canvas::tour_available() const{
 
 bool Canvas::tour_active() const{
     return m_tour_step >= 0 && m_app_mode && m_page != nullptr && !m_hosting
-        && QString(m_page->name()) == "games";
+        && QString(m_page->name()) == m_tour_page;
 }
 
 void Canvas::show_tour(){
@@ -15949,6 +16012,9 @@ void Canvas::show_tour(){
         return;
     }
     m_tour_step = 0;
+    m_tour_page = "games";
+    //  And its part of the page with the programs, at the next game.
+    m_program_tour_due = true;
     if (!m_hosting && (m_page == nullptr || QString(m_page->name()) != "games")){
         go_games();
     }
@@ -15967,7 +16033,13 @@ void Canvas::end_tour(){
     m_tour_step = -1;
     m_tour_hits.clear();
     m_focus.clear();
-    if (m_app.tour_done){
+    const bool programs = m_tour_page == "programs";
+    m_tour_page = "games";
+    if (programs){
+        if (m_app.program_tour_done){
+            m_app.program_tour_done();
+        }
+    }else if (m_app.tour_done){
         m_app.tour_done();
     }
     update();
@@ -16007,13 +16079,18 @@ void Canvas::paint_tour(QPainter& painter){
     }
     const TourStep& step = tour_steps()[available[(size_t)m_tour_step]];
     const QString target = QString::fromLatin1(step.target);
-    //  (For all the games: the first one, so that the card fits beside it.)
+    //  (For all the games: the first one, so that the card fits beside it.
+    //  Several buttons in one step: all of them, as one.)
     QRectF spot;
     for (const Hit& hit : m_tour_hits){
-        if (target.endsWith(':') ? hit.id.startsWith(target) : hit.id == target){
+        if (!hit.enabled || !tour_target_has(target, hit.id)){
+            continue;
+        }
+        if (target.endsWith(':')){
             spot = hit.rect;
             break;
         }
+        spot = spot.isNull() ? hit.rect : spot.united(hit.rect);
     }
     spot = spot.adjusted(-14, -10, 14, 10);
     const double a = eo(clamp01(m_fade));
@@ -20381,8 +20458,14 @@ int run_setup_test(QApplication& application, const QString& folder){
         actions.buttons = []{};
         actions.consoles = []{};
         actions.claude = [](bool){};
+        actions.installations = []{};
+        actions.obs = []{};
+        actions.twitch = []{};
         actions.tour = true;
         actions.tour_done = [&]{ tour_done++; };
+        int program_tour_done = 0;
+        actions.program_tour = true;
+        actions.program_tour_done = [&]{ program_tour_done++; };
         SetupRequest request_tour;
         request_tour.games = test_games();
         request_tour.programs = test_programs();
@@ -20394,22 +20477,28 @@ int run_setup_test(QApplication& application, const QString& folder){
         tour.wait(2.5);
         const QString first = tour.tour_state();
         checker.check(tour.page_name() == "games" && first.startsWith("1/"), "the tour starts on the games, at its first step (" + first + ")");
-        checker.check(first == "1/6", "with all six steps: the games, the search, another console and three buttons of the top bar");
-        checker.check(tour.has_hit("tour:next") && tour.has_hit("tour:skip") && !tour.has_hit("game:0") && !tour.has_hit("app:about"),
+        checker.check(first == "1/9", "with all nine steps: the games, the search, another console, three buttons of the top bar, the stream, the installations and About");
+        checker.check(tour.has_hit("tour:next") && tour.has_hit("tour:skip") && !tour.has_hit("game:0") && !tour.has_hit("app:about") && !tour.has_hit("instances"),
             "only the tour's own buttons can be pressed");
         save(tour, folder, "setup-63-tour");
         save_preview(tour, folder, "preview-tour");
         tour.click("tour:next");
         tour.wait(0.2);
-        checker.check(tour.tour_state() == "2/6" && tour.has_hit("tour:back"), "Next goes to the second step, which has Back");
+        checker.check(tour.tour_state() == "2/9" && tour.has_hit("tour:back"), "Next goes to the second step, which has Back");
         tour.press_key(Qt::Key_Left);
         tour.wait(0.2);
-        checker.check(tour.tour_state() == "1/6", "the left arrow goes back");
-        for (int c = 0; c < 5; c++){
+        checker.check(tour.tour_state() == "1/9", "the left arrow goes back");
+        for (int c = 0; c < 6; c++){
             tour.press_key(Qt::Key_Return);
             tour.wait(0.1);
         }
-        checker.check(tour.tour_state() == "6/6" && !tour.has_hit("tour:skip"), "Enter goes on to the last step, which has no Skip");
+        checker.check(tour.tour_state() == "7/9", "Enter goes on, to the stream");
+        save(tour, folder, "setup-63b-tour-stream");
+        for (int c = 0; c < 2; c++){
+            tour.press_key(Qt::Key_Return);
+            tour.wait(0.1);
+        }
+        checker.check(tour.tour_state() == "9/9" && !tour.has_hit("tour:skip"), "Enter goes on to the last step, which has no Skip");
         save(tour, folder, "setup-64-tour-last");
         tour.press_key(Qt::Key_Return);
         tour.wait(0.2);
@@ -20417,15 +20506,53 @@ int run_setup_test(QApplication& application, const QString& folder){
         checker.check(tour.has_hit("game:0") && tour.has_hit("app:about"), "the games and the top bar can be pressed again");
         tour.click("app:about");
         checker.check(about == 1, "and they do their own thing");
+        checker.check(program_tour_done == 0, "the part of the programs is not told yet");
+
+        //  Its second part, on the page with the programs of the first game.
+        tour.click("game:0");
+        tour.wait(0.2);
+        tour.click("start");
+        tour.wait(2.0);
+        const QString programs_first = tour.tour_state();
+        checker.check(tour.page_name() == "programs" && programs_first.startsWith("1/") && programs_first.mid(2).toInt() >= 3,
+            "the page with the programs has a tour of its own (" + programs_first + ")");
+        checker.check(tour.has_hit("tour:next") && !tour.has_hit("start") && !tour.has_hit("copy-claude"),
+            "only its own buttons can be pressed there too");
+        save(tour, folder, "setup-65-tour-programs");
+        const int programs_count = programs_first.mid(2).toInt();
+        for (int c = 0; c < programs_count; c++){
+            tour.press_key(Qt::Key_Return);
+            tour.wait(0.1);
+        }
+        checker.check(tour.tour_state().isEmpty() && program_tour_done == 1 && tour_done == 1,
+            "Done ends that part, and the window is told of that part once");
+        checker.check(tour.has_hit("start"), "Start can be pressed again");
+        tour.click("all");
+        tour.wait(1.5);
+        tour.click("game:0");
+        tour.wait(0.2);
+        tour.click("start");
+        tour.wait(2.0);
+        checker.check(tour.page_name() == "programs" && tour.tour_state().isEmpty(), "the next time the programs come without it");
+        tour.click("all");
+        tour.wait(1.5);
 
         //  Again, from the panel of the consoles: Escape ends it at once.
         tour.show_tour();
         tour.wait(0.5);
-        checker.check(tour.tour_state() == "1/6", "show_tour() shows it again");
+        checker.check(tour.page_name() == "games" && tour.tour_state() == "1/9", "show_tour() shows it again (" + tour.tour_state() + ")");
         tour.press_key(Qt::Key_Escape);
         tour.wait(0.2);
         checker.check(tour.tour_state().isEmpty() && tour_done == 2, "Escape skips it");
         checker.check(tour.page_name() == "games", "and the games stay");
+        tour.click("game:0");
+        tour.wait(0.2);
+        tour.click("start");
+        tour.wait(2.0);
+        checker.check(tour.page_name() == "programs" && tour.tour_state().startsWith("1/"), "after show_tour() the programs show their part again");
+        tour.press_key(Qt::Key_Escape);
+        tour.wait(0.2);
+        checker.check(tour.tour_state().isEmpty() && program_tour_done == 2 && tour.page_name() == "programs", "Escape skips that part, the programs stay");
     }
 
     //  ---- the other way out: skip

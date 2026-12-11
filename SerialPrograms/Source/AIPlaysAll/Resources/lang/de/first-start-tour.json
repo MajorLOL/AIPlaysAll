@@ -1,0 +1,17 @@
+{
+ "@what": "AIPlaysAll: die Tour beim ersten Start (Seite mit den Programmen, Stream, Installationen, Info), in dieser Sprache.",
+ "Pick a program": "Wähle ein Programm",
+ "Click a program to see what it does. A double-click starts it, the same as Start.": "Klicke auf ein Programm, um zu sehen, was es tut. Ein Doppelklick startet es, genau wie Start.",
+ "Its options": "Seine Optionen",
+ "What the program should do. What you change here is kept for the next time.": "Was das Programm tun soll. Was du hier änderst, bleibt für das nächste Mal gespeichert.",
+ "Pick the capture card that shows your console. 1080p at 60 fps works best.": "Wähle die Capture Card, die deine Konsole zeigt. 1080p mit 60 fps funktioniert am besten.",
+ "Layout": "Layout",
+ "A larger picture, or more room for the log: pick the layout that suits your screen.": "Ein größeres Bild oder mehr Platz für das Log: wähle das Layout, das zu deinem Bildschirm passt.",
+ "Starts the program. While it runs, the same button stops it.": "Startet das Programm. Während es läuft, stoppt derselbe Knopf es.",
+ "When something goes wrong": "Wenn etwas schiefgeht",
+ "Copy for Claude makes a report with the build, the program, its options and the log. Paste it to Claude, or add it to a bug report.": "Für Claude kopieren erstellt einen Bericht mit dem Build, dem Programm, seinen Optionen und dem Log. Füge ihn bei Claude ein oder hänge ihn an eine Fehlermeldung an.",
+ "Stream": "Stream",
+ "OBS, Twitch and Discord. A click on a logo switches it on or off, a right click opens its panel. Start stream goes live.": "OBS, Twitch und Discord. Ein Klick auf ein Logo schaltet es ein oder aus, ein Rechtsklick öffnet sein Panel. Stream starten geht live.",
+ "Run a second installation next to this one, for example the phone and a Switch at the same time.": "Führe eine zweite Installation neben dieser aus, zum Beispiel das Handy und eine Switch gleichzeitig.",
+ "Updates, what is new, and the self-test that checks the capture card, the board and more.": "Updates, was neu ist, und der Selbsttest, der die Capture Card, das Board und mehr prüft."
+}
