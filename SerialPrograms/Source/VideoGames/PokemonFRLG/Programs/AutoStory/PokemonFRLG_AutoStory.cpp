@@ -3444,8 +3444,22 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     //  turned on in the panel Twitch of the top bar: the chat is read on a thread of its own while the program runs. A
     //  winner of the chat's vote is played at the end of a segment that was
     //  saved, and the program then goes back to that save.
+    //  The Twitch logo in the top bar switches it while the program runs too
+    //  (Dennis, 11 December 2026: the chat was off and !detour did nothing):
+    //  it is taken at the start of the next part of the story, below.
     std::unique_ptr<AIPlaysAll::Twitch::Stream> twitch;
-    if (AIPlaysAll::Twitch::global_twitch_settings().CHAT_DETOURS){
+    std::unique_ptr<AIPlaysAll::Twitch::OverlayServer> progress_server;
+    //  Without the chat the overlay is served for where the program is alone
+    //  (the chat's Stream serves it itself, on the same port).
+    auto serve_progress_alone = [&]{
+        const uint16_t port = AIPlaysAll::Twitch::global_twitch_settings().OVERLAY_PORT;
+        progress_server = std::make_unique<AIPlaysAll::Twitch::OverlayServer>(
+            env.logger(), port == 0 ? AIPlaysAll::Twitch::OVERLAY_PORT_DEFAULT : port,
+            nullptr, nullptr
+        );
+    };
+    auto start_twitch = [&]{
+        progress_server.reset();
         twitch = std::make_unique<AIPlaysAll::Twitch::Stream>(
             env.logger(), AIPlaysAll::Twitch::global_twitch_settings(),
             std::string(GAME_VERSION == GameVersion::LEAFGREEN ? "Pokemon LeafGreen" : "Pokemon FireRed") + ": AutoStory"
@@ -3455,6 +3469,14 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         rt.battle.shiny_ask = [stream, &context](const std::string& what){
             return stream->shiny_alarm(what, context);
         };
+    };
+    auto stop_twitch = [&]{
+        rt.battle.shiny_ask = nullptr;
+        twitch.reset();
+        serve_progress_alone();
+    };
+    if (AIPlaysAll::Twitch::global_twitch_settings().CHAT_DETOURS){
+        start_twitch();
     }
     //  Where the program is, for the overlay on the stream
     //  (AIPlaysAll_StoryProgress.h): the part, the step, the last save and
@@ -3540,13 +3562,8 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             );
         }
     };
-    std::unique_ptr<AIPlaysAll::Twitch::OverlayServer> progress_server;
     if (!twitch){
-        const uint16_t port = AIPlaysAll::Twitch::global_twitch_settings().OVERLAY_PORT;
-        progress_server = std::make_unique<AIPlaysAll::Twitch::OverlayServer>(
-            env.logger(), port == 0 ? AIPlaysAll::Twitch::OVERLAY_PORT_DEFAULT : port,
-            nullptr, nullptr
-        );
+        serve_progress_alone();
     }
     size_t current_segment = first;
     size_t current_step = first_step;
@@ -3677,6 +3694,17 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
 
     while (current_segment <= last){
         const StorySegment& segment = script.segments[current_segment];
+        //  The Twitch logo was switched while the program runs: the chat is
+        //  read (or no longer) from this part on. Not in the middle of a
+        //  detour of the chat: those end before the next part starts.
+        const bool chat_wanted = AIPlaysAll::Twitch::global_twitch_settings().CHAT_DETOURS;
+        if (chat_wanted && !twitch){
+            env.log("Twitch: the chat that may deviate was turned on; it is read from " + segment_name(segment) + " on.", COLOR_BLUE);
+            start_twitch();
+        }else if (!chat_wanted && twitch){
+            env.log("Twitch: the chat that may deviate was turned off; it is no longer read.", COLOR_BLUE);
+            stop_twitch();
+        }
         if (twitch){
             //  For the mystery box: the detours of this part of the story.
             twitch->set_story_part(segment.id);

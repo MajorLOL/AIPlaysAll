@@ -3438,6 +3438,11 @@ struct SecretBox{
     const char* fetch_text = "";
     std::function<bool()> can_fetch;
     std::function<QString()> fetch;
+    //  Optional: checks what was typed before it is saved, and Test checks
+    //  what is typed (not the saved one) while the field is open. "done"
+    //  gets an error (English, shown red: then it is not saved), or the
+    //  line to show when it is right ("ok" true).
+    std::function<void(const QString& value, QObject* owner, std::function<void(bool ok, const QString& text)> done)> check;
 };
 
 //  The line that says why a test failed: the last "FAILED" line of its log.
@@ -3526,7 +3531,7 @@ void secret_box(QWidget* page, QVBoxLayout* layout, SecretBox box){
             change_button->setVisible(!open);
             forget_button->setVisible(!open);
         }
-        test_button->setVisible(!open || !is_saved);
+        test_button->setVisible(!open || !is_saved || (box.check && *editing));
         fetch_button->setVisible(box.fetch && box.can_fetch && box.can_fetch());
         test_button->setEnabled(!*testing);
         test_button->setText(*testing ? tr_ui("Testing...") : tr_ui("Test"));
@@ -3589,11 +3594,7 @@ void secret_box(QWidget* page, QVBoxLayout* layout, SecretBox box){
         });
     };
 
-    const auto save_now = [=]{
-        const QString value = field->text().trimmed();
-        if (value.isEmpty() || value == DOTS || field->isReadOnly()){
-            return;
-        }
+    const auto store_now = [=](const QString& value){
         const QString error = box.save(value);
         if (!error.isEmpty()){
             show_result(false, error);
@@ -3604,6 +3605,43 @@ void secret_box(QWidget* page, QVBoxLayout* layout, SecretBox box){
         show_result(true, QString());
         draw();
         run_test();
+    };
+    //  What is typed and not saved yet (the field is open).
+    const auto typed = [=]{
+        const QString value = field->text().trimmed();
+        return value.isEmpty() || value == DOTS || field->isReadOnly() ? QString() : value;
+    };
+    //  Checks what is typed (box.check); "then" runs when it is right.
+    const auto check_typed = [=](const QString& value, std::function<void()> then){
+        if (*testing){
+            return;
+        }
+        *testing = true;
+        show_result(true, tr_ui("Checking..."));
+        draw();
+        QPointer<QLineEdit> alive(field);
+        box.check(value, field, [=](bool ok, const QString& text){
+            *testing = false;
+            if (!alive){
+                return;
+            }
+            show_result(ok, text);
+            draw();
+            if (ok && then){
+                then();
+            }
+        });
+    };
+    const auto save_now = [=]{
+        const QString value = typed();
+        if (value.isEmpty()){
+            return;
+        }
+        if (box.check){
+            check_typed(value, [=]{ store_now(value); });
+            return;
+        }
+        store_now(value);
     };
 
     QObject::connect(save_button, &QPushButton::clicked, field, [save_now](bool){ save_now(); });
@@ -3623,7 +3661,17 @@ void secret_box(QWidget* page, QVBoxLayout* layout, SecretBox box){
         field->clear();
         draw();
     });
-    QObject::connect(test_button, &QPushButton::clicked, field, [run_test](bool){ run_test(); });
+    QObject::connect(test_button, &QPushButton::clicked, field, [=](bool){
+        //  Something typed and not saved: Test checks that, not the saved one
+        //  (Dennis, 11 December 2026: "Test" passed on what was saved, and
+        //  what he had typed was the Client ID).
+        const QString value = typed();
+        if (box.check && !value.isEmpty()){
+            check_typed(value, nullptr);
+            return;
+        }
+        run_test();
+    });
     QObject::connect(fetch_button, &QPushButton::clicked, field, [=](bool){
         if (!box.fetch){
             return;
@@ -4030,6 +4078,66 @@ void add_obs_password_box(QWidget* parent, QVBoxLayout* layout){
 }
 
 
+//  A token that was typed, before it is saved: Twitch says whether it is a
+//  token at all (id.twitch.tv/oauth2/validate). The Client ID and the Client
+//  Secret look like a token (30 letters and digits) but are not one.
+void check_twitch_token(const QString& typed, QObject* owner, std::function<void(bool ok, const QString& text)> done){
+    QString token = typed.trimmed();
+    token.remove(' ');
+    if (token.startsWith("oauth:", Qt::CaseInsensitive)){
+        token = token.mid(6);
+    }
+    const QString client_id = QString::fromStdString(Twitch::twitch_client_id()).trimmed().toLower();
+    if (!client_id.isEmpty() && token.toLower() == client_id){
+        done(false, QString(QChar(0x2717)) + " " + tr_ui(
+            "This is the Client ID of your Twitch app, not a token: it is not saved here. The Client ID belongs in "
+            "the field \"Client ID of your Twitch app\" above. Then press Log in with Twitch: AIPlaysAll gets the "
+            "token itself, and nothing needs to be pasted here."
+        ));
+        return;
+    }
+    QNetworkAccessManager* network = new QNetworkAccessManager(owner);
+    QNetworkRequest request(QUrl("https://id.twitch.tv/oauth2/validate"));
+    request.setRawHeader("Authorization", "OAuth " + token.toUtf8());
+    request.setTransferTimeout(10000);
+    QNetworkReply* reply = network->get(request);
+    QObject::connect(reply, &QNetworkReply::finished, network, [network, reply, done]{
+        reply->deleteLater();
+        network->deleteLater();
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const QJsonObject answer = QJsonDocument::fromJson(reply->readAll()).object();
+        if (status == 200){
+            const QString login = answer.value("login").toString();
+            bool can_read = false;
+            for (const QJsonValue& scope : answer.value("scopes").toArray()){
+                can_read = can_read || scope.toString() == "chat:read";
+            }
+            if (!can_read){
+                done(false, QString(QChar(0x2717)) + " " + tr_ui(
+                    "Twitch knows this token, but it may not read the chat (no chat:read): it is not saved. "
+                    "Press Log in with Twitch instead."
+                ));
+                return;
+            }
+            done(true, QString(QChar(0x2713)) + " " + (login.isEmpty()
+                ? tr_ui("Twitch accepts this token.")
+                : tr_ui("Twitch accepts this token, of the account %1.").arg(login)));
+            return;
+        }
+        if (status == 401 || status == 400){
+            done(false, QString(QChar(0x2717)) + " " + tr_ui(
+                "Twitch does not accept this as a token, so it is not saved. Is it the Client ID or the Client "
+                "Secret of your app? Those are no token. Press Log in with Twitch instead: AIPlaysAll gets the "
+                "token itself."
+            ));
+            return;
+        }
+        //  Twitch could not be asked: it is saved, and the test after saving
+        //  says more.
+        done(true, QString());
+    });
+}
+
 void add_twitch_token_box(QWidget* parent, QVBoxLayout* layout){
     SecretBox box;
     box.placeholder = "A Twitch token (oauth:...)";
@@ -4048,6 +4156,7 @@ void add_twitch_token_box(QWidget* parent, QVBoxLayout* layout){
     box.saved_text = "A token is saved, encrypted for your Windows account.";
     box.none_text = "No token is saved: the chat is only read.";
     box.passed_text = "Tested: Twitch's chat works with this token.";
+    box.check = check_twitch_token;
     box.live = [](bool& problem){
         switch (last_twitch_test()){
         case 1:
