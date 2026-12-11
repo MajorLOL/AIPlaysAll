@@ -297,9 +297,17 @@ struct MobileH264Shared{
         }
         return width;
     }
-    static int size_for(int width){
-        //  The longest side asked of the phone: a phone that stands is about twice as high as wide (as the agent's own JPEG pipeline).
-        const int size = (int)std::ceil(std::max(width, 80) * 2.5 / 8.0) * 8;
+    //  The longest side of the phone's picture for each pixel of its width:
+    //  2.5 until a picture says it (a phone that stands is about twice as
+    //  high as wide). Only the thread of run() uses it.
+    double longest_per_width = 2.5;
+    int size_for(int width) const{
+        //  The longest side asked of the phone, so that its picture is as wide
+        //  as the widest user wants it. 11 December 2026: always 2.5 times the
+        //  width, the Galaxy Z Fold3 (almost square) sent 1408 x 1760 for a
+        //  picture of 704 x 880: four times the pixels to unpack, then
+        //  scaled down (H.264 about 8% of a 6-core PC at 20 a second).
+        const int size = (int)std::ceil(std::max(width, 80) * longest_per_width / 8.0) * 8;
         return std::clamp(size, 200, 2400);
     }
 
@@ -384,6 +392,9 @@ struct MobileH264Shared{
         uint64_t period_pictures = 0;
         double period_msec = 0;
         double slowest = 0;
+        //  The phone's picture is of another shape than was asked for: the
+        //  connection is made again for the size that fits (once per shape).
+        bool other_shape = false;
         while (!stop){
             if (socket.bytesAvailable() > 0 || socket.waitForReadyRead(200)){
                 buffer += socket.readAll();
@@ -458,6 +469,23 @@ struct MobileH264Shared{
                                 .arg(picture.width()).arg(picture.height()).arg(FPS).arg(first_msec).toStdString()
                         );
                     }
+                    if (picture.width() > 0 && picture.height() > 0){
+                        const double longest = (double)std::max(picture.width(), picture.height()) / picture.width();
+                        if (std::abs(longest - longest_per_width) > 0.05 * longest_per_width){
+                            const double before = longest_per_width;
+                            longest_per_width = longest;
+                            const int fits = size_for(width);
+                            if (fits < size * 9 / 10 || fits > size){
+                                other_shape = true;
+                                global_logger_tagged().log(
+                                    QString("Phone: the picture is %1 x %2 here (%3 times as long as wide, not %4): "
+                                            "the phone is asked for %5 instead of %6 on its longest side.")
+                                        .arg(picture.width()).arg(picture.height())
+                                        .arg(longest, 0, 'f', 2).arg(before, 0, 'f', 2).arg(fits).arg(size).toStdString()
+                                );
+                            }
+                        }
+                    }
                     period_pictures++;
                     period_msec += msec;
                     slowest = std::max(slowest, msec);
@@ -485,8 +513,9 @@ struct MobileH264Shared{
                 period_msec = 0;
                 slowest = 0;
             }
-            //  A wider one came: the phone is asked for a larger picture.
-            if (size_for(widest()) > size){
+            //  A wider one came, or the picture has another shape: the phone is
+            //  asked for the size that fits.
+            if (other_shape || size_for(widest()) > size){
                 return QString();
             }
         }
