@@ -5,6 +5,8 @@
 #include <memory>
 //#include <QTextStream>
 #include <QApplication>
+#include <QThread>
+#include <QThreadPool>
 #include <QFileInfo>
 #include <QLibraryInfo>
 #include <QTimer>
@@ -441,6 +443,16 @@ int run_program(int argc, char *argv[]){
         }catch (const ParseException& error){
             logger.log(error.message(), COLOR_RED);
         }
+    }
+
+    //  AIPlaysAll: Qt's own threads (it makes pictures smaller on them, for
+    //  the window) at normal priority. They took the priority of the window's
+    //  thread (High), and drawing then went before everything else on the PC
+    //  (11 December 2026: five threads of the main window at Highest). The
+    //  main window only shows the overview: its own thread is normal too.
+    QThreadPool::globalInstance()->setThreadPriority(QThread::NormalPriority);
+    if (AIPlaysAll::is_overview_process()){
+        QThread::currentThread()->setPriority(QThread::NormalPriority);
     }
 
     //  The theme, before any window is made. Settings that were saved have

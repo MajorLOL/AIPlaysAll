@@ -9,7 +9,7 @@
  *  of each picture (about ten a second at most) and the computer unpacked the
  *  JPEG again. Now the computer unpacks the video itself, with the FFmpeg that
  *  Qt Multimedia brings along (AIPlaysAll_FFmpeg): as many pictures as the
- *  screen changes (up to 60 a second), sooner, and without the blur of JPEG.
+ *  screen changes (up to 30 a second here), sooner, and without the blur of JPEG.
  *
  *  The framing (scrcpy's demuxer.c): 12 bytes first, the codec ("h264") and
  *  the width and height (big-endian 32-bit); then each packet as 8 bytes of

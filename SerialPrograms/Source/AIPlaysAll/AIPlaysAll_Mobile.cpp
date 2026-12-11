@@ -207,7 +207,10 @@ bool connect_to_agent(QSslSocket& socket, const QString& host, int port, const Q
 //  ---- the H.264 picture that the MobileVideos of one agent share (agent 0.6.0)
 
 struct MobileH264Shared{
-    static constexpr int FPS = 60;                  //  scrcpy's max_fps: a picture whenever the screen changes
+    //  scrcpy's max_fps: a picture whenever the screen changes, at most 30 a
+    //  second (11 December 2026: 60 before; each one is unpacked here, about
+    //  5% of a 6-core PC at 60, and the bot looks far less often than that).
+    static constexpr int FPS = 30;
     static constexpr int STALL_MSEC = 10000;
     static constexpr qint64 UNSUPPORTED_MSEC = 10 * 60 * 1000;     //  JPEG this long when it cannot be
 
