@@ -165,8 +165,10 @@ void use_sweet_scent_checked(ConsoleHandle& console, ProControllerContext& conte
             if (row <= 0){
                 OperationFailedExceptionWithScreenshot::fire(
                     ErrorReportMode::SEND_ERROR_REPORT,
-                    "No Pokémon in the party has SWEET SCENT in its menu. Teach it to one (the Oddish, "
-                    "Bellsprout or Bulbasaur families), or choose \"Turn in place\".",
+                    "No Pokémon in the party knows Sweet Scent (no SWEET SCENT in any party menu). It is no TM "
+                    "or HM: the Bulbasaur, Oddish and Bellsprout families learn it by level, and the Move "
+                    "Maniac on Two Island teaches it again for a Big Mushroom or two Tiny Mushrooms. Or "
+                    "choose \"Turn in place\": that needs no move.",
                     console
                 );
             }
@@ -204,8 +206,8 @@ ShinyHuntSweetScent::ShinyHuntSweetScent()
     : HOW_TO(
         "<b>Before you start:</b> text speed Fast and the game's sound on (a shiny is heard). Stand in the grass "
         "(or in a cave) where the Pokémon you want appears, with a lead that can always run (a Smoke Ball, or "
-        "faster than the wild ones). For Sweet Scent, a Pokémon in the party knows it: say how many places it is "
-        "from the last. For turning in place, stand in the grass facing another way than the first turn. Turning "
+        "faster than the wild ones). For Sweet Scent, a Pokémon in the party must know it: the program finds it "
+        "in the party by itself and stops with a message if no one knows it. For turning in place, stand in the grass facing another way than the first turn. Turning "
         "takes no steps, so it works in the Safari Zone too.<br><br>"
         "Experimental: not tried on a Switch yet."
     )
@@ -220,7 +222,8 @@ ShinyHuntSweetScent::ShinyHuntSweetScent()
         Method::SWEET_SCENT
     )
     , FROM_LAST(
-        "<b>Sweet Scent user:</b><br>How many places from the last of the party (0 = the last).",
+        "<b>Sweet Scent user:</b><br>Where to look first: how many places from the last of the party (0 = the last). "
+        "If that one doesn't know it, the program looks through the party itself.",
         LockMode::LOCK_WHILE_RUNNING,
         0, 0, 5
     )
