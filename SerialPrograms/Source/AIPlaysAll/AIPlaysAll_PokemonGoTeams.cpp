@@ -704,9 +704,12 @@ StorageLook storage_steps(Host& host, const QString& search){
             host.shell({"shell", "input", "keyevent", "66"});
             const cv::Mat res = Flow::settled(host, 2.5);
             host.save_picture("g_storage_result.png", res);
+            const Nav::Lines res_lines = host.ocr_lines(res, 100, 2150);
             host.log(QString("storage: searched '%1' - what came up is in debug/g_storage_result.png (%2)")
-                .arg(search, reads_of(host.ocr_lines(res, 100, 2150), 120)));
+                .arg(search, reads_of(res_lines, 120)));
             out.ok = true;
+            out.shot = res;
+            out.lines = res_lines;
             return out;
         }
         if (host.on_map(shot)){
@@ -753,6 +756,25 @@ StorageLook storage_look(Host& host, const QString& search){
         host.log(QString("storage: %1 of %2 places used").arg(*out.used).arg(out.max.value_or(0)));
     }
     return out;
+}
+
+std::vector<std::pair<QString, int>> new_shinies(const std::vector<std::pair<QString, int>>& found, QJsonObject& seen, double now, int keep_days){
+    QJsonObject kept;
+    for (auto it = seen.begin(); it != seen.end(); ++it){
+        if (now - it.value().toDouble() < keep_days * 86400.0){
+            kept[it.key()] = it.value();
+        }
+    }
+    std::vector<std::pair<QString, int>> fresh;
+    for (const std::pair<QString, int>& f : found){
+        const QString key = f.first + "|" + QString::number(f.second);
+        if (!kept.contains(key)){
+            kept[key] = now;
+            fresh.push_back(f);
+        }
+    }
+    seen = kept;
+    return fresh;
 }
 
 std::vector<Collection::League> read_leagues(Host& host){

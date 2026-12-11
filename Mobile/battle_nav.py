@@ -447,6 +447,50 @@ def party_tile_name(text):
     return best
 
 
+# The search 'shiny&age0' of the Pokémon storage (the shinies of the last day, gamebot.shiny_check()): three tiles a
+# row, the CP at the top of each tile, the name under it.  STORAGE_TILE_NAMES: the band of the names under the row of
+# the CP (in screen heights); STORAGE_TOP: above this (in screen heights) are the tabs and the search, not tiles.
+STORAGE_TILE_NAMES = (0.06, 0.17)
+STORAGE_TOP = 0.18
+SHINY_SEARCH = "shiny&age0"
+
+
+def storage_tiles(lines, w=1080, h=2340):
+    """The Pokémon of a result of the storage: [(name, cp), ...] row after row, left to right.  A tile is a word
+    of 'CP' with 2 to 4 digits (or 'CP' and the number after it) below STORAGE_TOP; its name is the word of three
+    letters or more in the band STORAGE_TILE_NAMES under it, no farther than PARTY_NAME_X from it ('' when none)."""
+    words = [(t, x, y) for t, x, y in words_of(lines) if y >= STORAGE_TOP * h]
+    cps = []
+    for i, (t, x, y) in enumerate(words):
+        p = _plain(t)
+        m = re.fullmatch(r"CP([0-9]{2,4})", p)
+        if m is None and p == "CP" and i + 1 < len(words):
+            n, nx, ny = words[i + 1]
+            if re.fullmatch(r"[0-9]{2,4}", _plain(n)) and abs(ny - y) < 0.02 * h and 0 < nx - x < PARTY_NAME_X * w:
+                m = re.fullmatch(r"([0-9]{2,4})", _plain(n))
+        if m is not None and 10 <= int(m.group(1)) <= 9999:
+            cps.append((int(m.group(1)), x, y))
+    names = [(_plain(t), x, y) for t, x, y in words
+             if len(re.sub(r"[^A-Z]", "", _plain(t))) >= 3 and not _plain(t).startswith("CP")]
+    out = []
+    used = set()
+    for cp, cx, cy in sorted(cps, key=lambda c: (round(c[2] / (0.05 * h)), c[1])):
+        best, name = None, ""
+        for j, (n, x, y) in enumerate(names):
+            if j in used or abs(x - cx) > PARTY_NAME_X * w:
+                continue
+            if not (STORAGE_TILE_NAMES[0] * h <= y - cy <= STORAGE_TILE_NAMES[1] * h):
+                continue
+            d = abs(x - cx) + abs(y - cy)
+            if best is None or d < best[0]:
+                best = (d, j)
+        if best is not None:
+            used.add(best[1])
+            name = names[best[1]][0]
+        out.append((name, cp))
+    return out
+
+
 def party_members(lines, names):
     """Which of `names` (species names of the team) are on the party screen."""
     text = " ".join(_norm(text_of(lines)))

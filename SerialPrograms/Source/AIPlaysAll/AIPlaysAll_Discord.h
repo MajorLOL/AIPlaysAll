@@ -40,9 +40,11 @@
 #include <QString>
 #include "Common/Cpp/Options/BooleanCheckBoxOption.h"
 #include "Common/Cpp/Options/GroupOption.h"
+#include "Common/Cpp/Options/SimpleIntegerOption.h"
 #include "Common/Cpp/Options/StaticTextOption.h"
 #include "Common/Cpp/Options/StringOption.h"
 #include "AIPlaysAll_StoryProgress.h"
+#include "AIPlaysAll_StuckWatch.h"
 
 class QWidget;
 
@@ -83,6 +85,10 @@ public:
     BooleanCheckBoxOption DETOURS;
     BooleanCheckBoxOption ENDS;
     BooleanCheckBoxOption BADGES;
+    //  A run that is stuck while it runs (AIPlaysAll_StuckWatch.h).
+    BooleanCheckBoxOption STUCK;
+    SimpleIntegerOption<uint16_t> STUCK_MINUTES;
+    SimpleIntegerOption<uint16_t> STUCK_RECOVERIES;
 };
 
 class DiscordOption : public GroupOption{
@@ -106,6 +112,22 @@ void save_discord_settings();
 //  it (not while the panel is open); start() looks every few seconds.
 void take_shared_webhooks();
 void save_shared_webhooks();
+
+//  The other settings of Discord are the same in every installation too:
+//  AIPlaysAll's own (the messages and the status of this panel) and the
+//  Discord User ID of Pokemon Automation's settings, in
+//  AIPlaysAll-Discord-Shared.json beside the webhooks. Not the Instance Name:
+//  it says which installation sent a message. save_discord_settings() writes
+//  it too. sync_shared_settings() (every few seconds, not while the panel is
+//  open) takes what another installation changed, and shares what changed
+//  here. The first start without the file takes the settings of the
+//  installation that changed its Discord settings last (the one that was set
+//  up); a new or empty installation gives nothing, it only takes.
+void sync_shared_settings();
+void save_shared_settings();
+//  Of the installations and when each one's AIPlaysAll-Discord.json changed
+//  (-1: it has none), the one changed last. Empty: none has one.
+QString newest_discord_settings(const std::vector<std::pair<QString, int64_t>>& times);
 
 
 //  ---- The local connection to the Discord app (pure parts, for the test)
@@ -175,6 +197,14 @@ void send_message(
     const std::vector<std::pair<std::string, std::string>>& fields,
     const std::vector<std::string>& tags, bool ping = false
 );
+//  The same with a picture (a file, kept) in the message.
+void send_message(
+    const std::string& title, uint32_t color,
+    const std::vector<std::pair<std::string, std::string>>& fields,
+    const std::vector<std::string>& tags, const std::string& picture, bool ping
+);
+//  How many webhooks take a message with one of these tags (0 when the webhooks are off).
+size_t webhooks_for(const std::vector<std::string>& tags);
 
 //  How a program ended.
 enum class ProgramEnd{
@@ -201,6 +231,19 @@ std::vector<std::pair<std::string, std::string>> badge_fields(
 std::vector<std::pair<std::string, std::string>> program_end_fields(
     const std::string& title, ProgramEnd end, const std::string& reason,
     const std::string& stats, int64_t ran_ms, const QString& story, const QString& installation
+);
+
+//  A run seems stuck while it runs, or moves again (AIPlaysAll_StuckWatch.h;
+//  the status looks every few seconds). Tags: Programs, Stuck, Notifs. Pings
+//  (as an error does), so that Discord on the phone buzzes.
+void run_stuck(
+    const StuckAlert& alert, const std::string& program, const std::string& stats, int64_t ran_ms
+);
+//  The title and the fields of that message (for the test).
+std::string stuck_title(const StuckAlert& alert);
+std::vector<std::pair<std::string, std::string>> stuck_fields(
+    const StuckAlert& alert, const std::string& program, const QString& installation,
+    const QString& story, const std::string& doing, const std::string& stats, int64_t ran_ms
 );
 
 //  A detour of the chat ended (AIPlaysAll_TwitchStream.cpp, Stream::record()).

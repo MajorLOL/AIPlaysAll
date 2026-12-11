@@ -168,8 +168,6 @@ void AlolanTrade::program(SingleSwitchProgramEnvironment& env, CancellableScope&
     bool shiny_found = false;
     while (!shiny_found){
         //Run trades
-        //  A counter as wide as the option: a narrower one wraps around
-        //  below a large number of trades and the loop never ends.
         for (uint32_t i = 0; i < NUM_TRADES; i++){
             env.log("Running trade.");
             run_trade(env, context);

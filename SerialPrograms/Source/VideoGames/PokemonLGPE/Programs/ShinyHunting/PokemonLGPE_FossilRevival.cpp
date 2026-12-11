@@ -187,8 +187,6 @@ void FossilRevival::program(SingleSwitchProgramEnvironment& env, CancellableScop
     bool shiny_found = false;
     while (!shiny_found){
         //Run revives
-        //  A counter as wide as the option: a narrower one wraps around
-        //  below a large number of revivals and the loop never ends.
         for (uint32_t i = 0; i < NUM_REVIVALS; i++){
             env.log("Running trade.");
             run_revives(env, context);

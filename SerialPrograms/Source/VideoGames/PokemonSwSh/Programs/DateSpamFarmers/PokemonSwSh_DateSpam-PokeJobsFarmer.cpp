@@ -107,8 +107,6 @@ void PokeJobsFarmer::program(SingleSwitchProgramEnvironment& env, ProControllerC
         }
 
         // Start new jobs
-        //  (A counter as wide as the option: a narrower one wraps around
-        //  below a large number of jobs and the loop never ends.)
         for (uint32_t j = 1; j <= CONCURRENCY; j++){
             env.log("Starting job #" + tostr_u_commas(j) + " in year " + tostr_u_commas(2000 + year));
 

@@ -18,6 +18,7 @@
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "CommonTools/Async/InferenceRoutines.h"
+#include "AIPlaysAll/AIPlaysAll_StuckWatch.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
 #include "NintendoSwitch/NintendoSwitch_ConsoleHandle.h"
@@ -2859,6 +2860,9 @@ void grind_front(
         steps_without_battle = 0;
         battles++;
         since_heal++;
+        //  A level can take half an hour: a battle is progress too, for the
+        //  warning when a run is stuck.
+        AIPlaysAll::note_run_progress();
 
         if (result == StoryBattleResult::LOST){
             //  Back at the Pokemon Center in front of the nurse, healed.

@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <functional>
 #include <initializer_list>
 #include <map>
@@ -55,6 +56,7 @@
 #include "CommonFramework/Notifications/EventNotificationOption.h"
 #include "Integrations/DiscordSettingsOption.h"
 #include "Integrations/DiscordWebhook.h"
+#include "CommonFramework/Notifications/MessageAttachment.h"
 #include "Integrations/ProgramTracker.h"
 #include "CommonFramework/StaticGlobals.h"
 #include "AIPlaysAll_InstancePaths.h"
@@ -269,12 +271,34 @@ MessagesOption::MessagesOption()
         LockMode::UNLOCK_WHILE_RUNNING,
         true
     )
+    , STUCK(
+        "<b>A run seems stuck (while it runs):</b><br>Nothing changed for the minutes below (the counters, where a "
+        "story program is), or it went back to its save (or Pokemon GO was started again) as often as below in "
+        "30 minutes; and a message when it moves again. Pings, as an error does, so that Discord on your phone "
+        "buzzes. An error that stops the program is the message above. Tags: Programs, Stuck, Notifs.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        true
+    )
+    , STUCK_MINUTES(
+        "<b>Stuck after (minutes without progress):</b><br>0: not on time. A level of a grind can take half an hour; "
+        "each battle counts as progress.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        30, 0, 1440
+    )
+    , STUCK_RECOVERIES(
+        "<b>Stuck after (times back to the save in 30 minutes):</b><br>0: not on these.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        3, 0, 100
+    )
 {
     PA_ADD_STATIC(TEXT);
     PA_ADD_OPTION(STREAM);
     PA_ADD_OPTION(DETOURS);
     PA_ADD_OPTION(ENDS);
     PA_ADD_OPTION(BADGES);
+    PA_ADD_OPTION(STUCK);
+    PA_ADD_OPTION(STUCK_MINUTES);
+    PA_ADD_OPTION(STUCK_RECOVERIES);
 }
 
 DiscordOption::DiscordOption()
@@ -299,13 +323,22 @@ DiscordOption& discord_settings(){
     return *settings;
 }
 
-void save_discord_settings(){
+namespace{
+//  In this installation's own settings folder too: what a version from before
+//  the sharing reads, and what the first start of the sharing compares.
+void write_own_settings(){
     try{
         QDir().mkpath(QString::fromStdString(SETTINGS_PATH()));
         discord_settings().to_json().dump(settings_file().toStdString());
     }catch (...){
         global_logger_tagged().log("Discord: its settings could not be written.", COLOR_RED);
     }
+}
+}
+
+void save_discord_settings(){
+    write_own_settings();
+    save_shared_settings();
 }
 
 
@@ -414,6 +447,190 @@ void take_shared_webhooks(){
     }catch (...){
         //  Half written by another installation: read again at the next look.
         global_logger_tagged().log("Discord: the webhooks could not be read from " + path.toStdString() + ".", COLOR_ORANGE);
+    }
+}
+
+
+
+//  ---------------------------------------------------------------------
+//  The other Discord settings of every installation
+//  ---------------------------------------------------------------------
+
+namespace{
+
+const char* const SHARED_SETTINGS_FILE = "AIPlaysAll-Discord-Shared.json";
+
+QString shared_settings_file(){
+    return QString::fromStdString(shared_settings_folder()) + SHARED_SETTINGS_FILE;
+}
+int64_t& shared_settings_seen(){
+    static int64_t seen = -1;
+    return seen;
+}
+//  What was shared last (read or written): something else is a change made
+//  here (in this panel, or the User ID in Settings), and is shared then.
+std::string& shared_settings_synced(){
+    static std::string synced;
+    return synced;
+}
+
+//  What every installation has the same: AIPlaysAll's own settings of the
+//  panel (its messages, the status) and the Discord User ID of Pokemon
+//  Automation's settings. Not the Instance Name: it says which installation
+//  sent a message.
+JsonObject shared_settings_json(){
+    JsonObject json;
+    json["settings"] = discord_settings().to_json();
+    json["user_id"] = (std::string)GlobalSettings::instance().DISCORD->message.user_id;
+    return json;
+}
+void load_shared_settings_json(const JsonValue& value){
+    const JsonObject* json = value.to_object();
+    if (json == nullptr){
+        return;
+    }
+    const JsonValue* settings = json->get_value("settings");
+    if (settings != nullptr){
+        discord_settings().load_json(*settings);
+    }
+    const std::string* user_id = json->get_string("user_id");
+    if (user_id != nullptr){
+        GlobalSettings::instance().DISCORD->message.user_id.set(*user_id);
+    }
+}
+
+//  The Discord User ID in an installation's settings of Pokemon Automation.
+std::string user_id_in(const std::string& settings_file){
+    try{
+        if (!QFileInfo::exists(QString::fromStdString(settings_file))){
+            return std::string();
+        }
+        const JsonValue json = load_json_file(settings_file);
+        const JsonObject* root = json.to_object();
+        const JsonObject* global = root == nullptr ? nullptr : root->get_object("20-GlobalSettings");
+        const JsonObject* discord = global == nullptr ? nullptr : global->get_object("DISCORD");
+        const JsonObject* message = discord == nullptr ? nullptr : discord->get_object("message");
+        return message == nullptr ? std::string() : message->get_string_default("user_id");
+    }catch (...){
+        return std::string();
+    }
+}
+
+//  The first start since these settings are shared: those of the installation
+//  that changed its Discord settings last (the one that was set up), whatever
+//  its number; an installation that never had them (new, or empty) gives
+//  nothing. The User ID: that installation's, or else the first one set.
+void share_settings_first_time(){
+    const std::string scratch = shared_base_path();
+    const QString self = QString::fromStdString(current_instance());
+    const std::string settings_name = QFileInfo(QString::fromStdString(PROGRAM_SETTING_JSON_PATH())).fileName().toStdString();
+    std::vector<std::pair<QString, int64_t>> times;
+    std::map<QString, std::string> folders;
+    std::vector<QString> ids;
+    for (const InstanceInfo& info : InstanceRegistry(scratch).list(now_ms(), false)){
+        ids.push_back(info.id);
+    }
+    if (std::find(ids.begin(), ids.end(), self) == ids.end()){
+        ids.push_back(self);
+    }
+    for (const QString& id : ids){
+        const std::string folder = instance_data_path(scratch, id.toStdString()) + "UserSettings/";
+        folders[id] = folder;
+        times.emplace_back(id, file_time(QString::fromStdString(folder) + SETTINGS_FILE));
+    }
+    const QString source = newest_discord_settings(times);
+    if (source.isEmpty()){
+        //  Nothing set anywhere yet: the first change shares it.
+        return;
+    }
+    std::string user_id = user_id_in(folders[source] + settings_name);
+    for (size_t c = 0; user_id.empty() && c < ids.size(); c++){
+        user_id = user_id_in(folders[ids[c]] + settings_name);
+    }
+    if (source != self){
+        try{
+            discord_settings().load_json(load_json_file(folders[source] + SETTINGS_FILE));
+            global_logger_tagged().log(
+                "Discord: the settings of installation " + source.toStdString() + " are taken over.", COLOR_BLUE
+            );
+        }catch (...){
+            global_logger_tagged().log("Discord: the settings of installation " + source.toStdString() + " could not be read.", COLOR_ORANGE);
+            return;
+        }
+        write_own_settings();
+    }
+    if (!user_id.empty()){
+        GlobalSettings::instance().DISCORD->message.user_id.set(user_id);
+    }
+    save_shared_settings();
+}
+
+}
+
+QString newest_discord_settings(const std::vector<std::pair<QString, int64_t>>& times){
+    QString out;
+    int64_t newest = -1;
+    for (const auto& item : times){
+        if (item.second >= 0 && item.second > newest){
+            newest = item.second;
+            out = item.first;
+        }
+    }
+    return out;
+}
+
+void save_shared_settings(){
+    const QString path = shared_settings_file();
+    try{
+        QDir().mkpath(QString::fromStdString(shared_settings_folder()));
+        const JsonObject json = shared_settings_json();
+        json.dump(path.toStdString());
+        shared_settings_synced() = json.dump();
+        shared_settings_seen() = file_time(path);
+    }catch (...){
+        global_logger_tagged().log("Discord: the settings could not be written to " + path.toStdString() + ".", COLOR_RED);
+    }
+}
+
+void sync_shared_settings(){
+    if (panel_open()){
+        return;
+    }
+    const QString path = shared_settings_file();
+    const int64_t time = file_time(path);
+    if (time < 0){
+        static bool first_done = false;
+        if (!first_done){
+            first_done = true;
+            share_settings_first_time();
+            if (file_time(path) < 0){
+                shared_settings_synced() = shared_settings_json().dump();
+            }
+            return;
+        }
+        //  Nothing was set anywhere at the first look: the first change here
+        //  is what every installation gets.
+        if (shared_settings_json().dump() != shared_settings_synced()){
+            save_discord_settings();
+        }
+        return;
+    }
+    if (time != shared_settings_seen()){
+        try{
+            load_shared_settings_json(load_json_file(path.toStdString()));
+            shared_settings_seen() = time;
+            shared_settings_synced() = shared_settings_json().dump();
+            write_own_settings();
+        }catch (...){
+            //  Half written by another installation: read again at the next look.
+            global_logger_tagged().log("Discord: the settings could not be read from " + path.toStdString() + ".", COLOR_ORANGE);
+        }
+        return;
+    }
+    if (shared_settings_json().dump() != shared_settings_synced()){
+        //  Changed here (the User ID in Settings, a switch in the menu): the
+        //  others take it.
+        save_discord_settings();
     }
 }
 
@@ -736,7 +953,7 @@ public:
         m_share->start();
         share();
         m_watch->setInterval(STREAM_WATCH_MS);
-        connect(m_watch, &QTimer::timeout, this, [this]{ watch_stream(); watch_story(); });
+        connect(m_watch, &QTimer::timeout, this, [this]{ watch_stream(); watch_story(); watch_stuck(); });
         m_watch->start();
         QTimer::singleShot(2000, this, [this]{ tick(); });
     }
@@ -1145,6 +1362,47 @@ private:
         m_badges_seen = had;
     }
 
+    //  A run that seems stuck while it runs (AIPlaysAll_StuckWatch.h): what
+    //  the program tells now, for the rules.
+    void watch_stuck(){
+        MessagesOption& options = discord_settings().MESSAGES;
+        StuckInput input;
+        const ProgramTrackingState* running = nullptr;
+        const std::map<uint64_t, ProgramTrackingState> programs = ProgramTracker::instance().all_programs();
+        for (const auto& item : programs){
+            if (item.second.state == ProgramState::RUNNING){
+                running = &item.second;
+                break;
+            }
+        }
+        if (!options.STUCK || running == nullptr){
+            m_stuck.step(now_ms(), input, 0, 0, RECOVERY_WINDOW_MS);
+            return;
+        }
+        const std::string title = program_title(running->program_name);
+        input.running = true;
+        input.program = title.empty() ? running->program_name : title;
+        input.progress = running->stats;
+        const StoryProgress story = story_progress();
+        if (story.running){
+            input.progress += "\n" + story.part_id + "|" + std::to_string(story.step) + "|" + story.doing + "|" +
+                story.note + "|" + std::to_string(story.saved_when);
+        }
+        input.signs = run_signs();
+        const int64_t ran_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+            current_time() - running->last_state_change
+        ).count();
+        const std::vector<StuckAlert> alerts = m_stuck.step(
+            now_ms(), input,
+            (int64_t)(uint16_t)options.STUCK_MINUTES * 60 * 1000,
+            (size_t)(uint16_t)options.STUCK_RECOVERIES,
+            RECOVERY_WINDOW_MS
+        );
+        for (const StuckAlert& alert : alerts){
+            run_stuck(alert, input.program, running->stats, ran_ms);
+        }
+    }
+
     //  The stream: a message when it goes live and when it ends.
     void watch_stream(){
         const bool live = stream_live();
@@ -1230,6 +1488,8 @@ private:
     //  The badges of the story program that runs (watch_story()).
     int64_t m_story_started = 0;
     size_t m_badges_seen = 0;
+    //  A run that seems stuck (watch_stuck()).
+    StuckRules m_stuck;
 };
 
 QPointer<Presence>& presence(){
@@ -1250,6 +1510,18 @@ void send_message(
     const std::vector<std::pair<std::string, std::string>>& fields,
     const std::vector<std::string>& tags, bool ping
 ){
+    send_message(title, color, fields, tags, std::string(), ping);
+}
+
+size_t webhooks_for(const std::vector<std::string>& tags){
+    return matching_webhooks(tags);
+}
+
+void send_message(
+    const std::string& title, uint32_t color,
+    const std::vector<std::pair<std::string, std::string>>& fields,
+    const std::vector<std::string>& tags, const std::string& picture, bool ping
+){
     std::vector<std::string> all = tags;
     if (std::find(all.begin(), all.end(), "Notifs") == all.end()){
         all.push_back("Notifs");
@@ -1267,9 +1539,17 @@ void send_message(
         note("Discord: \"" + title + "\" not sent: no webhook has one of the tags " + tag_text + ".");
         return;
     }
+    std::shared_ptr<PendingFileSend> file;
+    JsonObject embed = make_embed(title, color, fields);
+    if (!picture.empty() && QFileInfo::exists(QString::fromStdString(picture))){
+        file = std::make_shared<PendingFileSend>(picture, true);
+        JsonObject image;
+        image["url"] = "attachment://" + file->filename();
+        embed["image"] = std::move(image);
+    }
     JsonArray embeds;
-    embeds.push_back(make_embed(title, color, fields));
-    Integration::DiscordWebhook::send_embed(global_logger_tagged(), ping, all, embeds, nullptr);
+    embeds.push_back(std::move(embed));
+    Integration::DiscordWebhook::send_embed(global_logger_tagged(), ping, all, embeds, file);
     note("Discord: \"" + title + "\" sent to " + std::to_string(count) + " webhook(s) (tags " + tag_text + ").");
 }
 
@@ -1307,6 +1587,23 @@ std::vector<std::pair<std::string, std::string>> program_end_fields(
     };
 }
 
+namespace{
+
+//  The installation, when there is more than one; empty for installation 1.
+QString this_installation(){
+    QString installation;
+    if (!is_main_instance()){
+        const QString id = QString::fromStdString(current_instance());
+        installation = InstanceRegistry(shared_base_path()).read(id, QDateTime::currentMSecsSinceEpoch(), false).name;
+        if (installation.isEmpty()){
+            installation = "Installation " + id;
+        }
+    }
+    return installation;
+}
+
+}
+
 void program_ended(
     const std::string& title, ProgramEnd end, const std::string& reason,
     const std::string& stats, int64_t ran_ms, bool own_message
@@ -1331,20 +1628,81 @@ void program_ended(
         resets.running = resets.known;
         story = story_status(last, resets);
     }
-    //  The installation, when there is more than one.
-    QString installation;
-    if (!is_main_instance()){
-        const QString id = QString::fromStdString(current_instance());
-        installation = InstanceRegistry(shared_base_path()).read(id, QDateTime::currentMSecsSinceEpoch(), false).name;
-        if (installation.isEmpty()){
-            installation = "Installation " + id;
-        }
-    }
+    const QString installation = this_installation();
     std::string heading = "Program " + std::string(what);
     send_message(
         heading, end == ProgramEnd::FINISHED ? COLOR_DONE : end == ProgramEnd::STOPPED ? COLOR_ENDED : COLOR_FAILED,
         program_end_fields(title, end, reason, stats, ran_ms, story, installation),
         {"Programs"}, end == ProgramEnd::FAILED
+    );
+}
+
+std::string stuck_title(const StuckAlert& alert){
+    switch (alert.kind){
+    case StuckKind::NO_PROGRESS:
+        return "Stuck? No progress for " + duration_text(alert.quiet_ms);
+    case StuckKind::KEEPS_GOING_BACK:
+        return "Stuck? Recovered " + std::to_string(alert.recoveries) + " times in 30 minutes";
+    case StuckKind::MOVING_AGAIN:
+        return "Moving again";
+    }
+    return "";
+}
+
+std::vector<std::pair<std::string, std::string>> stuck_fields(
+    const StuckAlert& alert, const std::string& program, const QString& installation,
+    const QString& story, const std::string& doing, const std::string& stats, int64_t ran_ms
+){
+    std::string counters = stats;
+    while (!counters.empty() && (counters.back() == '\n' || counters.back() == '\r' || counters.back() == ' ')){
+        counters.pop_back();
+    }
+    std::string what;
+    switch (alert.kind){
+    case StuckKind::NO_PROGRESS:
+        what = "Nothing it tells changed for " + duration_text(alert.quiet_ms) + ". It still runs: look at it, or stop it.";
+        break;
+    case StuckKind::KEEPS_GOING_BACK:
+        what = (alert.last_recovery.empty() ? std::string("It went back") : alert.last_recovery) + ": " +
+            std::to_string(alert.recoveries) + " times in 30 minutes. It still runs.";
+        break;
+    case StuckKind::MOVING_AGAIN:
+        what = "Something changed again after " + duration_text(alert.quiet_ms) + ".";
+        break;
+    }
+    return {
+        {"Program:", program},
+        {"Installation:", installation.toStdString()},
+        {"What:", what},
+        {"Where:", story.toStdString()},
+        {"Doing:", doing},
+        {"Running for:", ran_ms > 0 ? duration_text(ran_ms) : std::string()},
+        {"Counters:", story.isEmpty() ? counters : std::string()},
+    };
+}
+
+void run_stuck(
+    const StuckAlert& alert, const std::string& program, const std::string& stats, int64_t ran_ms
+){
+    if (is_test_run()){
+        return;
+    }
+    const std::string title = stuck_title(alert);
+    global_logger_tagged().log(
+        "Stuck watch: " + program + ": " + title + ".",
+        alert.kind == StuckKind::MOVING_AGAIN ? COLOR_BLUE : COLOR_ORANGE
+    );
+    QString story;
+    std::string doing;
+    const StoryProgress progress = story_progress();
+    if (progress.running){
+        story = story_status(progress, run_resets());
+        doing = progress.note.empty() ? progress.doing : progress.note;
+    }
+    send_message(
+        title, alert.kind == StuckKind::MOVING_AGAIN ? COLOR_DONE : COLOR_FAILED,
+        stuck_fields(alert, program, this_installation(), story, doing, stats, ran_ms),
+        {"Programs", "Stuck"}, alert.kind != StuckKind::MOVING_AGAIN
     );
 }
 
@@ -1395,10 +1753,12 @@ void start(){
     //  The webhooks are the same in every installation: what another one
     //  changed comes here within a few seconds.
     take_shared_webhooks();
+    sync_shared_settings();
     QTimer* timer = new QTimer(QCoreApplication::instance());
     timer->setInterval(SHARED_WEBHOOKS_CHECK_MS);
     QObject::connect(timer, &QTimer::timeout, timer, []{
         take_shared_webhooks();
+        sync_shared_settings();
     });
     timer->start();
 }
@@ -1618,6 +1978,10 @@ QWidget* channels_page(QWidget* parent){
         "Story: a badge that a story program (AutoStory) wins."
     ));
     layout->addWidget(label(page, "ppCardText",
+        "Stuck: a run that seems stuck while it runs (no progress, or back to its save again and again), and when "
+        "it moves again. Programs gets these too."
+    ));
+    layout->addWidget(label(page, "ppCardText",
         "The picture and the clip of a shiny come from the capture card, on this computer. A program with "
         "\"Take Video\" also presses Capture on the Switch: without a microSD card, a Switch 1 keeps only 100 "
         "videos and 1,000 screenshots, and once that is full it makes no new one. Delete old ones in the Album, "
@@ -1632,6 +1996,10 @@ QWidget* channels_page(QWidget* parent){
     Integration::DiscordSettingsOption& pa = GlobalSettings::instance().DISCORD;
     layout->addWidget(&ConfigWidget::make_from_option(pa.webhooks, page)->widget());
     layout->addWidget(&ConfigWidget::make_from_option(pa.message, page)->widget());
+    layout->addWidget(label(page, "ppCardText",
+        "The Discord User ID and everything below are the same in every installation too. The Instance Name "
+        "is each installation's own: it says in a message which installation sent it."
+    ));
 
     section(page, layout, "What AIPlaysAll sends");
     layout->addWidget(&ConfigWidget::make_from_option(discord_settings().MESSAGES, page)->widget());
@@ -1699,6 +2067,10 @@ QWidget* status_page(QWidget* parent){
     layout->addLayout(row);
 
     section(page, layout, "Settings");
+    layout->addWidget(label(page, "ppCardText",
+        "These settings are the same in every installation: what you change here, the others take within a "
+        "few seconds."
+    ));
     //  The application ID only in developer mode (application_id()).
     discord_settings().PRESENCE.APPLICATION_ID.set_visibility(
         STATIC_GLOBALS.DEVELOPER_MODE ? ConfigOptionState::ENABLED : ConfigOptionState::HIDDEN
@@ -1817,6 +2189,13 @@ class SaveWhenPutAway : public QObject{
 public:
     using QObject::QObject;
     virtual bool eventFilter(QObject* watched, QEvent* event) override{
+        if (event->type() == QEvent::Show){
+            //  What another installation changed while it was put away.
+            panel_open() = false;
+            take_shared_webhooks();
+            sync_shared_settings();
+            panel_open() = true;
+        }
         if (event->type() == QEvent::Hide){
             QWidget* panel = qobject_cast<QWidget*>(watched);
             QLineEdit* typing = qobject_cast<QLineEdit*>(QApplication::focusWidget());
@@ -1824,6 +2203,8 @@ public:
                 emit typing->editingFinished();
             }
             save_all();
+            //  Put away: what another installation changes comes in again.
+            panel_open() = false;
         }
         return false;
     }
@@ -1839,6 +2220,7 @@ public:
 QWidget* make_discord_panel(QWidget* parent){
     //  What another installation changed, before the table is shown.
     take_shared_webhooks();
+    sync_shared_settings();
     panel_open() = true;
     QTabWidget* tabs = new QTabWidget(parent);
     tabs->setObjectName("ppStreamTabs");
@@ -2003,6 +2385,23 @@ int run_discord_self_check(QString& log){
             "the first installation with the status on shows it");
     }
 
+    //  The first start of the shared settings: the installation set up last
+    //  gives them; one without settings (new, empty) never does.
+    {
+        check(newest_discord_settings({{"1", 100}, {"2", 300}, {"3", -1}}) == "2" &&
+            newest_discord_settings({{"1", 500}, {"2", 300}}) == "1" &&
+            newest_discord_settings({{"1", -1}, {"2", -1}}).isEmpty() &&
+            newest_discord_settings({}).isEmpty(),
+            "the installation that changed its Discord settings last gives them to the others");
+        DiscordOption settings;
+        settings.MESSAGES.BADGES = false;
+        settings.PRESENCE.ON = true;
+        DiscordOption back;
+        back.load_json(settings.to_json());
+        check(!back.MESSAGES.BADGES && back.PRESENCE.ON && back.MESSAGES.ENDS,
+            "the shared settings are read back as they were written");
+    }
+
     //  The end of a program, and a badge.
     {
         const std::vector<std::pair<std::string, std::string>> stopped = program_end_fields(
@@ -2030,6 +2429,59 @@ int run_discord_self_check(QString& log){
         const std::vector<std::pair<std::string, std::string>> badge = badge_fields(story, 2, 3, 1000 + 7200000);
         check(badge[1].second == "Thunder Badge" && badge[2].second == "3/3" && badge[3].second == "Chapter 3: Lt. Surge" &&
             !badge[4].second.empty(), "a badge: which one, how many, the chapter and the run time");
+    }
+
+    //  A run that seems stuck.
+    {
+        const int64_t MIN = 60 * 1000;
+        StuckRules rules;
+        StuckInput input;
+        input.running = true;
+        input.program = "Pokemon FRLG: AutoStory";
+        input.progress = "C8_03|3";
+        check(rules.step(0, input, 30 * MIN, 3, 30 * MIN).empty(), "the start of a run: nothing");
+        check(rules.step(29 * MIN, input, 30 * MIN, 3, 30 * MIN).empty(), "29 minutes without progress: nothing yet");
+        std::vector<StuckAlert> a = rules.step(30 * MIN, input, 30 * MIN, 3, 30 * MIN);
+        check(a.size() == 1 && a[0].kind == StuckKind::NO_PROGRESS && a[0].quiet_ms == 30 * MIN, "30 minutes: no progress");
+        check(rules.step(40 * MIN, input, 30 * MIN, 3, 30 * MIN).empty(), "said once");
+        input.signs.progress = 1;   //  a battle of a grind
+        a = rules.step(41 * MIN, input, 30 * MIN, 3, 30 * MIN);
+        check(a.size() == 1 && a[0].kind == StuckKind::MOVING_AGAIN, "a battle: moving again");
+
+        input.signs.recoveries = 2;
+        input.signs.last_recovery = "Back to the last save";
+        check(rules.step(42 * MIN, input, 30 * MIN, 3, 30 * MIN).empty(), "2 times back: nothing yet");
+        input.signs.recoveries = 3;
+        a = rules.step(43 * MIN, input, 30 * MIN, 3, 30 * MIN);
+        check(a.size() == 1 && a[0].kind == StuckKind::KEEPS_GOING_BACK && a[0].recoveries == 3 &&
+            a[0].last_recovery == "Back to the last save", "3 times back in 30 minutes");
+        input.signs.recoveries = 5;
+        check(rules.step(44 * MIN, input, 30 * MIN, 3, 30 * MIN).empty(), "then only after 3 more");
+        input.signs.recoveries = 6;
+        check(rules.step(80 * MIN, input, 0, 3, 30 * MIN).empty(), "back 3 times, but not in 30 minutes");
+
+        StuckRules quiet;
+        StuckInput silent;
+        silent.running = true;
+        silent.program = "Pokemon GO: Auto play";
+        quiet.step(0, silent, 30 * MIN, 3, 30 * MIN);
+        check(quiet.step(120 * MIN, silent, 30 * MIN, 3, 30 * MIN).empty(), "a program that tells nothing is not watched");
+        silent.program = "Other";
+        silent.signs.recoveries = 10;
+        check(quiet.step(121 * MIN, silent, 30 * MIN, 3, 30 * MIN).empty(), "another program: a new run, earlier ones do not count");
+        silent.running = false;
+        check(quiet.step(122 * MIN, silent, 30 * MIN, 3, 30 * MIN).empty(), "nothing runs: nothing");
+
+        StuckAlert alert;
+        alert.kind = StuckKind::NO_PROGRESS;
+        alert.quiet_ms = 30 * MIN;
+        check(stuck_title(alert).find("No progress") != std::string::npos, "the title says what");
+        const std::vector<std::pair<std::string, std::string>> fields = stuck_fields(
+            alert, "Pokemon FRLG: AutoStory", "Installation 2", "Chapter 8: Grind for Blaine", "Grind", "Resets: 1\n", 3600000
+        );
+        check(fields.size() == 7 && fields[0].second == "Pokemon FRLG: AutoStory" && fields[1].second == "Installation 2" &&
+            !fields[2].second.empty() && fields[3].second == "Chapter 8: Grind for Blaine" && fields[6].second.empty(),
+            "stuck: the program, the installation, what, where; no counters for a story program");
     }
 
     //  The message.

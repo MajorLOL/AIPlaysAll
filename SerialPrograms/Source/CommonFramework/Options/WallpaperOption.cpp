@@ -49,7 +49,7 @@ WallpaperOption::WallpaperOption()
     , IMAGE_OVERLAY(
         "<b>Darken the picture (%):</b><br>Increase this to keep the texts readable on a light or busy picture.",
         LockMode::UNLOCK_WHILE_RUNNING,
-        35, 0, 100
+        35
     )
 {
     PA_ADD_OPTION(IMAGE_PATH);
