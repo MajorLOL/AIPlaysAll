@@ -1364,6 +1364,15 @@ void MainWindow::make_app_view(bool test){
             }
             return out;
         };
+        //  A newer build that the checks found (at the start and every
+        //  half hour, AIPlaysAll_UpdateDialog.h): "Update ..." in the top
+        //  bar, also while a program runs; a click offers it in the panel.
+        actions.update_build = []{
+            return AIPlaysAll::newer_build();
+        };
+        actions.update_pressed = [this]{
+            AIPlaysAll::show_newer_build(this);
+        };
         actions.stream_pressed = [this]{
             using AIPlaysAll::Obs::State;
             //  AIPlaysAll: the stream without OBS (panel Twitch), when it is on.

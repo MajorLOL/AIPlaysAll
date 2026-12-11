@@ -1461,6 +1461,7 @@ private:
     void paint_stream_menu(QPainter& painter, double right);
     //  How wide paint_stream_menu() draws (0: nothing).
     double stream_menu_width() const;
+    QString update_button_text() const;
     void paint_overview_button(QPainter& painter);
     void paint_close_button(QPainter& painter);
     void report_presence();
@@ -16449,7 +16450,20 @@ double Canvas::stream_menu_width() const{
     if (m_app.stream_state && m_app.stream_pressed){
         width += text_width(stream_font(), stream_text(m_app.stream_state().text)) + 56;
     }
+    const QString update = update_button_text();
+    if (!update.isEmpty()){
+        width += text_width(stream_font(), update) + 56 + 14;
+    }
     return width;
+}
+
+//  "Update 0.3.0.89" when a newer build is out (AppActions::update_build).
+QString Canvas::update_button_text() const{
+    if (!m_app_mode || !m_app.update_build || !m_app.update_pressed){
+        return QString();
+    }
+    const QString build = m_app.update_build();
+    return build.isEmpty() ? QString() : stream_text(T("Update %1").arg(build));
 }
 
 //  The stream, left of the buttons along the top: "Start stream" with how
@@ -16566,6 +16580,30 @@ void Canvas::paint_stream_menu(QPainter& painter, double right){
             panel(painter, rect.adjusted(-6, -6, 6, 6), 25, QColor(), with_alpha(YELLOW, 0.9), 2.4);
         }
         add_hit("app:stream", rect);
+        right = rect.left() - 14;
+    }
+    //  A newer build is out: green, with a dot that breathes, so it is seen
+    //  during a long run too; nothing opens over the program by itself.
+    const QString update = update_button_text();
+    if (!update.isEmpty()){
+        const QFont font = stream_font();
+        const double width = text_width(font, update) + 56;
+        const QRectF rect(right - width, CY - 19, width, 38);
+        const bool hover = hovered("app:update");
+        static QElapsedTimer since;
+        if (!since.isValid()){
+            since.start();
+        }
+        const double pulse = 0.5 + 0.5 * std::sin((double)since.elapsed() / 1000.0 * 2.5);
+        panel(painter, rect, 19, with_alpha(hover ? SWITCH_ON.lighter(112) : SWITCH_ON.darker(130), 1.0));
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(white(0.55 + 0.45 * pulse));
+        painter.drawEllipse(QPointF(rect.left() + 22, CY), 6, 6);
+        draw_text_cy(painter, update, rect.left() + 38, CY + 1, font, white(1.0));
+        if (focused("app:update")){
+            panel(painter, rect.adjusted(-6, -6, 6, 6), 25, QColor(), with_alpha(YELLOW, 0.9), 2.4);
+        }
+        add_hit("app:update", rect);
     }
 }
 
@@ -16645,6 +16683,10 @@ bool Canvas::app_activate(const QString& id){
     }else if (id == "app:stream"){
         if (m_app.stream_pressed){
             m_app.stream_pressed();
+        }
+    }else if (id == "app:update"){
+        if (m_app.update_pressed){
+            m_app.update_pressed();
         }
     }else{
         return false;
@@ -20388,6 +20430,34 @@ int run_setup_test(QApplication& application, const QString& folder){
         stream.wait(0.2);
         save(stream, folder, "setup-stream-top-bar-live");
         checker.check(stream.has_hit("app:stream"), "live, it still shows how the stream goes");
+
+        //  A newer build is out (AIPlaysAll_UpdateDialog.h): "Update ..." in
+        //  the top bar, left of the stream, and a click offers it. Without
+        //  one: nothing is drawn.
+        {
+            QString newer;
+            int offered = 0;
+            AppActions updating = actions;
+            updating.update_build = [&]{ return newer; };
+            updating.update_pressed = [&]{ offered++; };
+            Canvas bar(request_stream, true, nullptr, &updating);
+            bar.resize(1920, 1080);
+            bar.set_app_folder(app);
+            bar.start(nullptr);
+            bar.show();
+            bar.wait(1.0);
+            checker.check(!bar.has_hit("app:update"), "no newer build: no Update in the top bar");
+            newer = "0.3.0.89";
+            bar.wait(0.5);
+            QRectF pill;
+            QRectF live;
+            const bool shown = bar.hit_rect("app:update", pill) && bar.hit_rect("app:stream", live);
+            checker.check(shown && pill.right() <= live.left() && pill.bottom() <= 60 && pill.left() >= 40,
+                "a newer build: Update in the top bar, left of the stream, in its row");
+            bar.click("app:update");
+            checker.check(offered == 1, "a click on Update offers the newer build");
+            save(bar, folder, "setup-stream-top-bar-update");
+        }
 
         //  The setup in the main window: its steps (y 62 to 110) are under
         //  the top bar, not in its row, and a long text of the stream ends in
