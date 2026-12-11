@@ -19,7 +19,9 @@
  *      stream. Without the Discord Social SDK: the Discord app on this
  *      computer is reached through its local connection (a named pipe,
  *      "discord-ipc-0", the one every game uses), so nothing has to be
- *      downloaded or built in for it. Off until it is switched on.
+ *      downloaded or built in for it. Off until it is switched on. With
+ *      several installations (each a process of its own) the first one
+ *      that has it on shows one status for all of them.
  *
  *  Experimental: the frames, the status and the messages are checked by
  *  run_discord_self_check(); nothing has run against a real Discord yet.
@@ -139,6 +141,22 @@ struct PresenceInput{
 };
 //  The "activity" of SET_ACTIVITY (in English: Discord shows it to others).
 QJsonObject presence_activity(const PresenceInput& input);
+//  The same for several installations at once (each one is a process of its
+//  own, and Discord shows one status for all of them): the first is this
+//  installation's own (its options: pictures, counters, buttons), the others
+//  come from their discord.json. One program: as above. Two or more: their
+//  names on the first line ("A + B"), how each goes on the second ("Running
+//  ... | Stopped"), running ones first.
+QJsonObject presence_activity(const std::vector<PresenceInput>& inputs);
+//  What an installation tells the others (discord.json in its folder of
+//  Installations), and back.
+QJsonObject presence_input_json(const PresenceInput& input);
+PresenceInput presence_input_from_json(const QJsonObject& json);
+//  Which installation shows the status for all: the first (installation 1
+//  first, then by number) of those that have the status on and told it in
+//  the last PRESENCE_SHARE_FRESH_MS. "told": the ids in that order, with
+//  whether each one's discord.json is fresh and on. Empty: none.
+QString presence_leader(const std::vector<std::pair<QString, bool>>& told);
 //  Where a story program is, in a line, as the programs page and the stream
 //  overlay say it: "Chapter 8: Grind for Blaine (step 3 of 5) · Badges 6/8 ·
 //  Resets: 0". The resets are those of the programs page (back to the save

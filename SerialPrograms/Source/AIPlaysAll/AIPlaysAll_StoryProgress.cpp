@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cctype>
 #include <chrono>
+#include <map>
 #include <mutex>
 #include "AIPlaysAll_Twitch.h"
 #include "AIPlaysAll_StoryProgress.h"
@@ -130,6 +131,30 @@ void run_resets_end(){
 RunResets run_resets(){
     std::lock_guard<std::mutex> lg(progress_lock());
     return resets_now();
+}
+
+
+namespace{
+
+std::map<std::string, std::string>& titles_now(){
+    static std::map<std::string, std::string> titles;
+    return titles;
+}
+
+}
+
+void remember_program_title(const std::string& identifier, const std::string& title){
+    if (identifier.empty() || title.empty()){
+        return;
+    }
+    std::lock_guard<std::mutex> lg(progress_lock());
+    titles_now()[identifier] = title;
+}
+
+std::string program_title(const std::string& identifier){
+    std::lock_guard<std::mutex> lg(progress_lock());
+    const auto iter = titles_now().find(identifier);
+    return iter == titles_now().end() ? std::string() : iter->second;
 }
 
 

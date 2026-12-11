@@ -27,6 +27,7 @@
 #include "CommonFramework/ResourceDownload/GlobalResourceDownloadManager.h"
 #include "CommonFramework/ResourceDownload/ResourceDownloadHelpers.h"
 #include "Integrations/ProgramTracker.h"
+#include "AIPlaysAll/AIPlaysAll_StoryProgress.h"
 
 namespace PokemonAutomation{
 
@@ -75,6 +76,9 @@ ProgramSession::ProgramSession(const ProgramDescriptor& descriptor)
     , m_state(ProgramState::STOPPED)
     , m_scope(nullptr)
 {
+    //  AIPlaysAll: the name in the list, for the Discord status (the
+    //  tracker has only the identifier).
+    AIPlaysAll::remember_program_title(descriptor.identifier(), descriptor.category() + ": " + descriptor.display_name());
     load_historical_stats();
     try{
         validate_resource_list();
