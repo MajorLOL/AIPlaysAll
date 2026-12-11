@@ -135,6 +135,9 @@ private:
     //  controller from Claude with the keyboard.
     AIPlaysAll::ClaudePlays::TakeoverOptions TAKEOVER;
 
+    //  AIPlaysAll: a shiny in a wild battle (heard by its sound), with its
+    //  picture, and whether it was caught (story_shiny_messages()).
+    EventNotificationOption NOTIFICATION_SHINY;
     EventNotificationOption NOTIFICATION_STATUS_UPDATE;
     EventNotificationsOption NOTIFICATIONS;
 };
