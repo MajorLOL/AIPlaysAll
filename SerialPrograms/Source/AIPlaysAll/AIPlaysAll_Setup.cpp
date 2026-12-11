@@ -20451,7 +20451,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         const QString first = tour.tour_state();
         checker.check(tour.page_name() == "games" && first.startsWith("1/"), "the tour starts on the games, at its first step (" + first + ")");
         checker.check(first == "1/9", "with all nine steps: the games, the search, another console, three buttons of the top bar, the stream, the installations and About");
-        checker.check(tour.has_hit("tour:next") && tour.has_hit("tour:skip") && !tour.has_hit("game:0") && !tour.has_hit("app:about"),
+        checker.check(tour.has_hit("tour:next") && tour.has_hit("tour:skip") && !tour.has_hit("game:0") && !tour.has_hit("app:about") && !tour.has_hit("instances"),
             "only the tour's own buttons can be pressed");
         save(tour, folder, "setup-63-tour");
         save_preview(tour, folder, "preview-tour");
