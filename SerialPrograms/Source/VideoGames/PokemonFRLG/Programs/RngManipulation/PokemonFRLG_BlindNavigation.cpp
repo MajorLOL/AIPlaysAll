@@ -85,8 +85,8 @@ static uint64_t safari_zone_entrance_duration(Language language){
 
 static uint64_t roamer_fixed_duration(Language language){
     uint64_t duration = 26700; // 5500ms + 4*1500ms + 3500ms + 5500ms + 4*1500 + 200
-    if (language == Language::Japanese){
-        duration += 1500; 
+    if (language == Language::Japanese || language == Language::Italian){
+        duration += 1500;
     }else if (language == Language::Spanish){
         duration += 3000;
     }
@@ -334,11 +334,19 @@ void encounter_static_after_delay(ProControllerContext& context, uint64_t ingame
     context.wait_for_all_requests();
 }
 
-void encounter_snorlax_after_delay(ProControllerContext& context, uint64_t ingame_delay){
+void encounter_snorlax_after_delay(ProControllerContext& context, uint64_t ingame_delay, Language language){
     // Interact with Snorlax, YES to PokeFlute, wait on "woke up!"
     pbf_press_button(context, BUTTON_A, 200ms, 1300ms);
     pbf_press_button(context, BUTTON_A, 200ms, 9800ms); // PokeFlute tune
-    pbf_press_button(context, BUTTON_A, 200ms, std::chrono::milliseconds(ingame_delay - SNORLAX_FIXED_DURATION));
+    if (language == Language::Italian){
+        // AIPlaysAll: the Italian game shows one text box after the tune where English
+        // shows two ("woke up!" and "grumpy rage"). An A here would close that box and
+        // start the battle early, so wait the same 200ms instead: the final A still
+        // lands at the same moment, on the last box. Not tested on hardware.
+        pbf_wait(context, std::chrono::milliseconds(200 + ingame_delay - SNORLAX_FIXED_DURATION));
+    }else{
+        pbf_press_button(context, BUTTON_A, 200ms, std::chrono::milliseconds(ingame_delay - SNORLAX_FIXED_DURATION));
+    }
     pbf_press_button(context, BUTTON_A, 200ms, 200ms); 
     context.wait_for_all_requests();
 }
@@ -516,12 +524,12 @@ void activate_roamer(ProControllerContext& context, Language language, uint64_t 
     }
     pbf_press_button(context, BUTTON_A, 200ms, 1300ms); // "<Player!>! <Player>, I did it!"
     pbf_press_button(context, BUTTON_A, 200ms, 1300ms); // "I've managed to link up with TRAINERS in the HOENN region!"
-    if (language == Language::Spanish){                 // "de HOENN!" gets pushed to a new line
-        pbf_press_button(context, BUTTON_A, 200ms, 1300ms);
+    if (language == Language::Spanish || language == Language::Italian){
+        pbf_press_button(context, BUTTON_A, 200ms, 1300ms); // "de HOENN!" / "di HOENN!" gets pushed to a new line
     }
     pbf_press_button(context, BUTTON_A, 200ms, 1300ms); // "Finally, the Network Machine..."
     pbf_press_button(context, BUTTON_A, 200ms, 1300ms); // "<Player>, I owe it all to you!"
-    pbf_press_button(context, BUTTON_A, 200ms, std::chrono::milliseconds(ingame_delay - offset)); 
+    pbf_press_button(context, BUTTON_A, 200ms, std::chrono::milliseconds(ingame_delay - offset));
                                                         // "Thanks to you, my dream came true..."
     pbf_press_button(context, BUTTON_A, 200ms, 800ms);  // finalize roamer and exit dialogue
     context.wait_for_all_requests();
@@ -757,7 +765,7 @@ void perform_blind_sequence(
         encounter_static_after_delay(context, timings.ingame_delay);
         return;
     case PokemonFRLG_RngTarget::snorlax:
-        encounter_snorlax_after_delay(context, timings.ingame_delay);
+        encounter_snorlax_after_delay(context, timings.ingame_delay, language);
         return;
     case PokemonFRLG_RngTarget::mewtwo:
         encounter_mewtwo_after_delay(context, timings.ingame_delay);

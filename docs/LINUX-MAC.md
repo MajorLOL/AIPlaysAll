@@ -17,7 +17,7 @@ Each has its SHA-256 next to it.
 
 1. Unpack it where you can write: `tar -xzf AIPlaysAll-Linux-x86_64.tar.gz`. The folder `AIPlaysAll` has `AIPlaysAll.AppImage` and the folders `Resources`, `Firmware` and `Scripts`. Keep them together: the program reads them, and writes its settings and logs, next to the AppImage.
 2. Install what the AppImage does not bring: Tesseract (the text reader) and FUSE for AppImages. On Ubuntu or Debian: `sudo apt install tesseract-ocr libtesseract5 libfuse2`.
-3. Let your user use the board's serial port: `sudo usermod -aG dialout $USER`, then log out and in again.
+3. Let your user use the board's serial port: `sudo usermod -aG dialout $USER` (on Arch: `uucp`), then log out and in again. Without it the program says which group the port needs.
 4. Start it: `./AIPlaysAll/AIPlaysAll.AppImage`.
 
 The capture card works through Video4Linux (V4L2), as in Pokémon Automation.
@@ -37,12 +37,12 @@ Or, in Terminal, once: `xattr -dr com.apple.quarantine ~/Applications/AIPlaysAll
 | Part | Linux and macOS |
 |---|---|
 | Programs, capture card, board, AI Play, Pokémon GO through the Pi, the watch page | The same as on Windows. |
-| Several installations | Each opens its own window (on Windows they open inside the main window). |
+| Several installations | Each opens its own window (on Windows they open inside the main window). Two installations with the same capture card or board share it as on Windows: the second shows the picture of the first, and a program takes the card when it starts. |
 | Writing the Pi's SD card | Linux: with Raspberry Pi Imager (`rpi-imager`), asking for the password with pkexec. macOS: use Raspberry Pi Imager yourself. |
 | Streaming without OBS | Linux: NVIDIA's encoder or x264, if the FFmpeg that came with Qt has one. macOS: Apple's VideoToolbox. Not tried on a real stream yet. |
-| Starting and closing OBS from the top bar | Windows only; start OBS yourself. Everything else of OBS (the connection, the scene) works. |
+| Starting and closing OBS from the top bar | Works. AIPlaysAll finds OBS of the distribution or OBS's PPA (`obs`), the Flatpak of Flathub, and `/Applications/OBS.app` on macOS; else set where it is in the tab Settings of the OBS panel. Closing asks OBS to quit as its own close button does. |
 | Updates from inside the program | Windows only; download the new build yourself. |
-| Crash report with a minidump | Windows only. |
+| Crash report | Works: Debug/Crash-<time>/ with what happened, the stack (library + offset) and the end of the log, offered at the next start. There is no minidump. |
 
 ## Remote control in the browser
 

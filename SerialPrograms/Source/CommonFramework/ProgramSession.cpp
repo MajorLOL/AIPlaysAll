@@ -19,6 +19,7 @@
 #include "CommonFramework/Options/Environment/SleepSuppressOption.h"
 #include "CommonFramework/ProgramSession.h"
 #include "AIPlaysAll/AIPlaysAll_Discord.h"
+#include "AIPlaysAll/AIPlaysAll_RunStats.h"
 #include "CommonFramework/ProgramStats/StatsDatabase.h"
 #include "CommonFramework/Notifications/ProgramInfo.h"
 #include "CommonFramework/Notifications/ProgramNotifications.h"
@@ -505,6 +506,15 @@ void ProgramSession::run_program(){
             program_end, program_end_reason, stats,
             std::chrono::duration_cast<std::chrono::milliseconds>(current_time() - run_started).count(),
             own_message
+        );
+        //  AIPlaysAll: and in the list of the runs (AIPlaysAll_RunStats.h).
+        AIPlaysAll::RunStats::record_program_end(
+            m_descriptor.category() + ": " + m_descriptor.display_name(),
+            program_end == AIPlaysAll::Discord::ProgramEnd::FINISHED ? AIPlaysAll::RunStats::End::FINISHED
+                : program_end == AIPlaysAll::Discord::ProgramEnd::STOPPED ? AIPlaysAll::RunStats::End::STOPPED
+                : AIPlaysAll::RunStats::End::FAILED,
+            program_end_reason, stats,
+            std::chrono::duration_cast<std::chrono::milliseconds>(current_time() - run_started).count()
         );
     }
 

@@ -23,7 +23,9 @@
  *      program of another installation has it, it does not open it and says
  *      so (StartProgramChecks: "the capture card is in use in ...").
  *
- *  On Linux and macOS nothing is claimed (every card counts as free).
+ *  On Linux and macOS the same is a small file per card in the folder of
+ *  the user's running programs, locked with flock() while it is open (a
+ *  V4L2 card, too, streams to one program at a time).
  *
  */
 

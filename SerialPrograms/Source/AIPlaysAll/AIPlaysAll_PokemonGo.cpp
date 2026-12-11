@@ -32,6 +32,7 @@
 #include "CommonFramework/Tools/FileDownloader.h"
 #include "ComputerPrograms/ComputerProgram.h"
 #include "Pokemon/Pokemon_Strings.h"
+#include "AIPlaysAll_Discord.h"
 #include "AIPlaysAll_Mobile.h"
 #include "AIPlaysAll_PhoneView.h"
 #include "AIPlaysAll_PokemonGo.h"
@@ -1156,6 +1157,28 @@ private:
         PokemonGo::Bot::PhoneBot bot(phone, switches, texts, folder);
         bot.set_events(&calendar);
         bot.set_pvpoke(&pvpoke);
+        //  The shinies of the last day go to Discord (tag Showcase), with the picture of the storage: looked at when a game is closed after
+        //  a catch.  Only when a channel takes them (the look costs half a minute).
+        if (Discord::webhooks_for({"Showcase"}) > 0){
+            env.log("Shinies: after each app with a catch, the storage is searched for \"shiny&age0\"; new ones go to Discord (tag Showcase).");
+            bot.set_shiny_report([&env](const QString& package, const std::vector<std::pair<QString, int>>& fresh, int found, const QString& picture){
+                QStringList names;
+                for (const std::pair<QString, int>& f : fresh){
+                    names << (f.first.isEmpty() ? QString("(name not read)") : f.first.left(1) + f.first.mid(1).toLower()) + " (CP " + QString::number(f.second) + ")";
+                }
+                Discord::send_message(
+                    fresh.size() == 1 ? std::string("New shiny!") : std::to_string(fresh.size()) + " new shinies!",
+                    0xffd700,
+                    {
+                        {"Species:", names.join(", ").toStdString()},
+                        {"Game:", "Pokémon GO" + std::string(package.endsWith(".ares") ? " (second app)" : "")},
+                        {"Shinies in the last day:", std::to_string(found)},
+                    },
+                    {"Showcase"}, picture.toStdString(), true
+                );
+                env.log("Shinies: " + names.join(", ").toStdString() + " sent to Discord.", COLOR_BLUE);
+            });
+        }
         if (switches["heat_pause"] && !phone.reads_heat()){
             env.log(
                 "The agent on the Raspberry Pi is older than 0.2.4 and cannot tell the temperatures: AIPlaysAll plays without a pause when the phone "

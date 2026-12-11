@@ -2507,6 +2507,21 @@ int check_shiny_clip(Logger& logger){
     check(clip_can_be_sent(1) && clip_can_be_sent(CLIP_SEND_LIMIT), "a small clip is sent, also at the limit");
     check(!clip_can_be_sent(CLIP_SEND_LIMIT + 1), "a clip over the limit is not");
 
+    //  The species in the message "Shiny found".
+    check(shiny_species_text("") == "not read", "no species read");
+    check(shiny_species_text("pidgey") == "Pidgey", "a slug by its name");
+    check(shiny_species_text("Pidgey") == "Pidgey", "a name stays");
+    check(shiny_species_text("some-unknown-thing") == "Some Unknown Thing", "an unknown slug with capitals and spaces");
+    {
+        const auto fields = shiny_found_fields("pidgey", {{"Where:", "Chapter 2: Route 3"}, {"What happens:", ""}});
+        check(
+            fields.size() == 2 && fields[0].first == "Species:" && fields[0].second == "Pidgey" &&
+            fields[1].first == "Where:",
+            "the species first, an empty field left out"
+        );
+        check(shiny_found_fields("", {}).empty(), "no species: no field");
+    }
+
     logger.log(
         "Shiny clip test: " + std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
         wrong == 0 ? COLOR_BLUE : COLOR_RED
@@ -2841,7 +2856,7 @@ int check_updates(Logger& logger){
     //  Where the releases are.
     const ReleaseLocation location = release_location(PROJECT_URL);
     check(
-        location.api_url == "https://api.github.com/repos/MajorLOL/AIPlaysAll/releases?per_page=30" &&
+        location.api_url == "https://api.github.com/repos/MajorLOL/AIPlaysAll/releases?per_page=100" &&
         location.page_url == "https://github.com/MajorLOL/AIPlaysAll/releases" &&
         location.tag_page_url == "https://github.com/MajorLOL/AIPlaysAll/releases/tag/",
         "the addresses of the releases"

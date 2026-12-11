@@ -243,7 +243,9 @@ LevelTrainer::LevelTrainer()
         1500, 600, 5000
     )
     , GO_HOME_WHEN_DONE(false)
+    , NOTIFICATION_SHINY("Shiny found", true, true, ImageAttachmentMode::JPG, {"Notifs", "Showcase"})
     , NOTIFICATIONS({
+        &NOTIFICATION_SHINY,
         &NOTIFICATION_PROGRAM_FINISH,
         &NOTIFICATION_ERROR_FATAL,
     })
@@ -293,6 +295,8 @@ void LevelTrainer::program(SingleSwitchProgramEnvironment& env, ProControllerCon
     rt.short_grass_look = SHORT_GRASS_LOOKS && rt.verify_walking;
     rt.overlay_notes = OVERLAY_NOTES;
     if (CATCH_SHINIES){
+        //  A shiny goes to Discord with its picture (tag Showcase).
+        story_shiny_messages(rt, env, NOTIFICATION_SHINY, "LevelTrainer");
         rt.shiny_watch.reset(new StoryShinyWatch(env.console, context));
         env.log("Listening for the shiny sound: shiny Pokemon are caught.", COLOR_BLUE);
     }

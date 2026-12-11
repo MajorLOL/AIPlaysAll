@@ -9,7 +9,7 @@ One page to get AIPlaysAll running and to tell us what went wrong. It is written
 3. Run `AIPlaysAll.exe`. The build is not signed, so Windows may show "Windows protected your PC": click **More info**, then **Run anyway**. Before that, check that the zip is the one we built: open a Command Prompt in the folder with the zip and run `certutil -hashfile AIPlaysAll-Windows.zip SHA256`. The long number it prints must be the same as the SHA-256 at the bottom of the release's text. If you have the [GitHub CLI](https://cli.github.com/), `gh attestation verify AIPlaysAll-Windows.zip --repo MajorLOL/AIPlaysAll` also checks that this repository's own workflow built it (see [SECURITY.md](../SECURITY.md#checking-a-download)).
 4. At the first start the program downloads Pokémon Automation's resources (the pictures it reads games with, and the board firmware). Leave it online for that.
 
-Newer builds are offered by the program itself (at the start, or in **About**), and your settings are kept.
+Newer builds are offered by the program itself (at the start, as **Update &lt;build&gt;** in the top bar while it is open, or in **About**), and your settings are kept.
 
 ## 2. The setup
 
@@ -19,6 +19,8 @@ The first start leads you through it. Have the console, the board and the captur
 2. **Console.** For the Switch, the programs detect the console themselves; the choice is only kept.
 3. **Board** (the microcontroller that acts as the controller: Pico W, Pico 2 W, ESP32 or ESP32-S3). Pick it, follow the steps, and let the setup install the drivers and flash the firmware. Pick the board's serial port. On a Switch whose board already works, the setup says "Everything is already set up" and skips this.
 4. **Game.** Its programs open right away.
+
+After the setup a short tour points at the buttons of the screen, and the first time you open a game, at the page with its programs. Skip it with Esc; **Consoles**, then **Show the tour**, shows it again.
 
 The capture card is chosen on the page with the programs: pick it in the video list next to the picture. Use 1080p at 60 fps (better than 4K at 30). A card that can give 120 fps (Elgato HD60 X) is kept to 60 by default (Settings, Video Pipeline, *At most 60 fps from the capture card*): no console sends more, and 120 is twice the work for the computer.
 

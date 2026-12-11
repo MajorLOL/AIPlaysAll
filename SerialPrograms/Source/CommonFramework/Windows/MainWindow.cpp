@@ -54,6 +54,7 @@
 #include "AIPlaysAll/AIPlaysAll_ButtonMap.h"
 #include "AIPlaysAll/AIPlaysAll_ConsoleGuide.h"
 #include "AIPlaysAll/AIPlaysAll_Discord.h"
+#include "AIPlaysAll/AIPlaysAll_RunStats.h"
 #include "AIPlaysAll/AIPlaysAll_CardClaim.h"
 #include "AIPlaysAll/AIPlaysAll_Obs.h"
 #include "AIPlaysAll/AIPlaysAll_DirectStream.h"
@@ -349,6 +350,8 @@ void MainWindow::open_start_panel(const QString& panel){
         show_window_panel(WindowPanel::TWITCH);
     }else if (panel == "discord"){
         show_window_panel(WindowPanel::DISCORD);
+    }else if (panel == "runs"){
+        show_window_panel(WindowPanel::RUNS);
     }else if (panel == "about"){
         show_window_panel(WindowPanel::ABOUT);
     }
@@ -670,6 +673,12 @@ void MainWindow::show_window_panel(WindowPanel panel){
         options.wide = true;
         options.own = true;
         m_panel->show_panel(AIPlaysAll::tr_ui("Discord"), AIPlaysAll::Discord::make_discord_panel(m_panel), options);
+        break;
+    case WindowPanel::RUNS:
+        //  Made anew each time; it reads the list of the runs again.
+        options.wide = true;
+        options.own = true;
+        m_panel->show_panel(AIPlaysAll::tr_ui("Runs"), AIPlaysAll::RunStats::make_runs_panel(m_panel), options);
         break;
     case WindowPanel::ABOUT:{
         //  The window of "About" as a widget of the panel; its connection for the check
@@ -1210,6 +1219,9 @@ void MainWindow::make_app_view(bool test){
     actions.consoles = [this]{
         show_window_panel(WindowPanel::CONSOLES);
     };
+    actions.runs = [this]{
+        show_window_panel(WindowPanel::RUNS);
+    };
     //  The stream: OBS, Twitch and "Start stream" (AIPlaysAll_Obs.h). Not in a
     //  run of the tests: the connection to OBS is made at the first look.
     if (!test && !AIPlaysAll::is_test_run()){
@@ -1352,6 +1364,15 @@ void MainWindow::make_app_view(bool test){
             }
             return out;
         };
+        //  A newer build that the checks found (at the start and every
+        //  half hour, AIPlaysAll_UpdateDialog.h): "Update ..." in the top
+        //  bar, also while a program runs; a click offers it in the panel.
+        actions.update_build = []{
+            return AIPlaysAll::newer_build();
+        };
+        actions.update_pressed = [this]{
+            AIPlaysAll::show_newer_build(this);
+        };
         actions.stream_pressed = [this]{
             using AIPlaysAll::Obs::State;
             //  AIPlaysAll: the stream without OBS (panel Twitch), when it is on.
@@ -1429,6 +1450,19 @@ void MainWindow::make_app_view(bool test){
             QFile file(seen);
             if (file.open(QIODevice::WriteOnly)){
                 file.write("The tour of the screen was shown. Delete this file to see it at the next start.\n");
+            }
+        };
+        //  Its part of the page with the programs, once too (also for those
+        //  who saw the first part before it had this one).
+        const QString seen_programs = QString::fromStdString(SETTINGS_PATH()) + "tour-programs-seen.txt";
+        actions.program_tour = !test && !AIPlaysAll::is_test_run() && !AIPlaysAll::is_embedded() && !QFileInfo::exists(seen_programs);
+        actions.program_tour_done = [seen_programs, test]{
+            if (test){
+                return;
+            }
+            QFile file(seen_programs);
+            if (file.open(QIODevice::WriteOnly)){
+                file.write("The tour of the page with the programs was shown. Delete this file to see it again.\n");
             }
         };
     }

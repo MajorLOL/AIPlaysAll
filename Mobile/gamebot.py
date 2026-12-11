@@ -970,11 +970,12 @@ def _type_text(text):
     S.adb("shell", "input text '" + text.replace("'", "").replace(" ", "%s") + "'")
 
 
-def storage_look():
-    """From the map: main menu -> POKÉMON -> search with storage_search() -> a picture of what came up
-    (debug/g_storage_result.png) -> back to the map.  Nothing is selected and nothing is sent away: this shows
-    which Pokémon the search would pick.  Returns {ok, used, max, why}."""
-    out = {"ok": False, "used": None, "max": None, "why": ""}
+def storage_look(search=None):
+    """From the map: main menu -> POKÉMON -> search with `search` (storage_search() when None) -> a picture of what
+    came up (debug/g_storage_result.png) -> back to the map.  Nothing is selected and nothing is sent away: this shows
+    which Pokémon the search would pick.  Returns {ok, used, max, why, shot, lines} (shot and lines: the result)."""
+    search = search or storage_search()
+    out = {"ok": False, "used": None, "max": None, "why": "", "shot": None, "lines": []}
     S.tap(*MENU_BTN)
     spots = None
     try:
@@ -995,14 +996,15 @@ def storage_look():
                 log(f"storage: the Pokémon storage is open ({count or 'count not read'}) - searching at ({x}, {y})")
                 S.tap(x, y)
                 time.sleep(1.5)
-                _party_clear_and_type(storage_search())
+                _party_clear_and_type(search)
                 time.sleep(0.8)
                 S.adb("shell", "input", "keyevent", "66")
                 res = _settled(2.5)
                 save_async("g_storage_result.png", res)
-                log(f"storage: searched '{storage_search()}' - what came up is in debug/g_storage_result.png "
-                    f"({_reads(ocr_lines(res, 100, 2150), 120)})")
-                out["ok"] = True
+                res_lines = ocr_lines(res, 100, 2150)
+                log(f"storage: searched '{search}' - what came up is in debug/g_storage_result.png "
+                    f"({_reads(res_lines, 120)})")
+                out["ok"], out["shot"], out["lines"] = True, res, res_lines
                 return out
             if S.on_map(shot):
                 S.tap(*MENU_BTN)
@@ -1028,6 +1030,51 @@ def storage_look():
         _bag_to_map()
         if out["used"] is not None:
             log(f"storage: {out['used']} of {out['max']} places used")
+
+
+SHINY_STATE = {"checked": -1}                                   # stats["caught"] at the last look (close_game_completely())
+SHINY_FILE = os.path.expanduser("~/gamebot_shinies.json")     # the shinies told already, per app: {package: {"NAME|CP": time}}
+
+
+def new_shinies(found, seen, now, keep_days=3):
+    """The shinies of a search 'shiny&age0' that were not told yet: (fresh [(name, cp), ...], seen) - `seen` is
+    {"NAME|CP": time told} with the old ones (older than keep_days) left out and the fresh ones added."""
+    seen = {k: t for k, t in (seen or {}).items() if now - t < keep_days * 86400}
+    fresh = []
+    for name, cp in found:
+        key = f"{name}|{cp}"
+        if key not in seen:
+            seen[key] = now
+            fresh.append((name, cp))
+    return fresh, seen
+
+
+def shiny_check():
+    """The shinies caught in the last day (the search battle_nav.SHINY_SEARCH, 'shiny&age0', of the storage): the ones
+    not told before are logged with the picture debug/g_storage_result.png.  Run when a game is closed after a
+    catch (close_game_completely()), only with the setting 'shiny_check' (AIPlaysAll sends them to Discord).
+    Returns [(name, cp), ...] of the new ones."""
+    res = storage_look(BN.SHINY_SEARCH)
+    if not res["ok"] or res["shot"] is None:
+        log(f"shinies: the storage was not searched ({res['why'] or 'unknown'})")
+        return []
+    h, w = res["shot"].shape[:2]
+    found = BN.storage_tiles(res["lines"], w, h)
+    import json
+    try:
+        with open(SHINY_FILE) as f:
+            memory = json.load(f)
+    except (OSError, ValueError):
+        memory = {}
+    fresh, memory[S.PACKAGE] = new_shinies(found, memory.get(S.PACKAGE), time.time())
+    try:
+        with open(SHINY_FILE, "w") as f:
+            json.dump(memory, f)
+    except OSError as e:
+        log(f"shinies: {SHINY_FILE} cannot be written ({e})")
+    log(f"shinies: {len(found)} in the last day, {len(fresh)} new"
+        + (": " + ", ".join(f"{n or '(name not read)'} CP {cp}" for n, cp in fresh) if fresh else ""))
+    return fresh
 
 
 # ------------------------------- your Pokémon: leagues, tags, scan, teams ----------------------------------
@@ -2484,7 +2531,14 @@ BAG_SWIPE = (1150, 1600, 1150, 900, 900)    # one page down (~700 px; the rows a
 
 def close_game_completely():
     """Stop Pokémon GO and also remove it from the recent apps ('Alle sluiten' / 'Close all'),
-    so it is really gone and not running in the background."""
+    so it is really gone and not running in the background.  With the setting 'shiny_check' and a catch since
+    the last look: first the shinies of the last day (shiny_check())."""
+    if setting("shiny_check", False) and stats["caught"] > 0 and stats["caught"] != SHINY_STATE["checked"]:
+        SHINY_STATE["checked"] = stats["caught"]
+        try:
+            shiny_check()
+        except Exception as e:      # (the look is extra: the game is closed all the same)
+            log(f"shinies: the look at the storage failed ({e})")
     try:
         S.adb("shell", "am", "force-stop", S.PACKAGE)
         time.sleep(1)

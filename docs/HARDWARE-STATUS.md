@@ -35,5 +35,6 @@ What goes in the columns:
 - **In the release notes:** the build after your line is added names you in its "What's new" with a point `Thanks: <name> tested <what> on <console>`. The program shows that list when it updates, so every user sees it.
 - **On Discord:** testers with a line on this board get the role **Hardware tester** on the [AIPlaysAll Discord](https://discord.gg/Nph2NBR4cr) (say your Discord name in the report), with the channel #bug-reports as their place to talk with the maintainers.
 - **Here:** your name stays on this board with the console you were the first to try.
+- **In the program:** your name goes on the list of testers ([TESTERS.md](TESTERS.md)), which the program shows in **About**.
 
 For a maintainer: add the line to the table (newest at the bottom per console), and give the pull request a section `## For testers` with `- Thanks: <name> tested <what> on <console> (<board>, <card>)`; [release_notes.py](../.github/scripts/release_notes.py) puts it in the release notes.

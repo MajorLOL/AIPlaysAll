@@ -18,6 +18,10 @@ Where the points come from:
     "Thanks:" (a tester's run on real hardware, docs/HARDWARE-STATUS.md); else
     its title as it is (a title says what changed, but not reliably
     whether it was a fix: no guess is made).
+  - A name that is new on the list of the testers (docs/TESTERS.md, which
+    the program shows in About) since the previous tag gets a point
+    "Thanks: <name>, for testing <what>", unless a point of a pull request
+    already thanks that name.
   - In the order fixes, new, changed, thanks, then the plain titles.
 
 The points stay one flat list of "* Kind: text (#N)": builds that are
@@ -28,6 +32,7 @@ Needs "gh" (GH_TOKEN in the workflow). Exits with 1 when GitHub cannot be
 read; the workflow then falls back to GitHub's generated notes.
 """
 
+import base64
 import json
 import re
 import subprocess
@@ -41,6 +46,8 @@ POINT = re.compile(r"^\s*[-*+]\s+(.*\S)\s*$")
 HEADING = re.compile(r"^#{1,6}\s*(.*?)\s*$")
 KIND = re.compile(r"^(fixed|fix|new|added|changed|change|thanks|thank you|tested)\s*:\s*(.+)$", re.IGNORECASE)
 PR_IN_TITLE = re.compile(r"\s*\(#(\d+)\)\s*$")
+TESTER = re.compile(r"^\s*[-*]\s+\*\*(.+?)\*\*\s*(?::\s*(.*?))?\s*$")
+TESTERS_FILE = "docs/TESTERS.md"
 
 
 def gh(path):
@@ -127,6 +134,63 @@ def section(changes):
     return "## What's new\n\n" + "\n".join(lines) + "\n"
 
 
+def testers(text):
+    """The testers of a text of the form of docs/TESTERS.md: (name, what)
+    for each line "- **name**: what" under "## The list", outside comments.
+    The same rules as parse_testers() in AIPlaysAll_Testers.cpp."""
+    result = []
+    inside = False
+    in_comment = False
+    for line in (text or "").replace("\r", "").split("\n"):
+        if in_comment:
+            in_comment = "-->" not in line
+            continue
+        if line.strip().startswith("<!--"):
+            in_comment = "-->" not in line
+            continue
+        heading = HEADING.match(line)
+        if heading:
+            inside = heading.group(1).strip().lower() == "the list"
+            continue
+        if not inside:
+            continue
+        match = TESTER.match(line)
+        if match and match.group(1).strip():
+            result.append((match.group(1).strip(), (match.group(2) or "").strip().rstrip(".")))
+    return result
+
+
+def testers_at(repo, ref):
+    """The testers in docs/TESTERS.md at a tag or commit; [] when it is not there."""
+    try:
+        item = gh("repos/%s/contents/%s?ref=%s" % (repo, TESTERS_FILE, ref))
+    except subprocess.CalledProcessError:
+        return []
+    try:
+        return testers(base64.b64decode(item.get("content", "")).decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        return []
+
+
+def new_tester_points(before, after, changes):
+    """The points "Thanks:" for the names in "after" that are not in
+    "before", leaving out a name that a point of "changes" already thanks."""
+    known = {name.lower() for name, _ in before}
+    thanked = " ".join(
+        text.lower() for _, points in changes for kind, text in points if kind == "Thanks"
+    )
+    points = []
+    for name, what in after:
+        if name.lower() in known or name.lower() in thanked:
+            continue
+        known.add(name.lower())
+        if what:
+            points.append(("Thanks", "%s, for testing %s" % (name, what)))
+        else:
+            points.append(("Thanks", "%s, for testing" % name))
+    return points
+
+
 def changes_since(repo, previous, commit):
     if previous:
         commits = gh("repos/%s/compare/%s...%s" % (repo, previous, commit)).get(
@@ -167,6 +231,12 @@ def changes_since(repo, previous, commit):
             changes.append((number, points_of_change(pull["title"], pull.get("body"))))
         else:
             changes.append((None, points_of_change(PR_IN_TITLE.sub("", subject), "")))
+    if previous:
+        thanks = new_tester_points(
+            testers_at(repo, previous), testers_at(repo, commit), changes
+        )
+        if thanks:
+            changes.append((None, thanks))
     return changes
 
 

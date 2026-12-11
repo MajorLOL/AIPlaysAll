@@ -67,6 +67,7 @@ In the program, **About** chooses which channel it follows. A build is called `0
 | [What it does](docs/FEATURES.md) | Every feature, the languages, the phone, a Claude API key, and what differs from Pokémon Automation |
 | [Consoles](docs/CONSOLES.md) | Every console: what goes in between, which buttons, what is not known yet |
 | [Hardware tests](docs/HARDWARE-TESTS.md) | What to try on real hardware, item by item |
+| [Testers](docs/TESTERS.md) | Who tested it on real hardware, and how to join them |
 | [Pokémon GO Auto play](docs/GO-AUTOPLAY.md) | What Auto play does, its options, and what to do when it gets stuck |
 
 <details>

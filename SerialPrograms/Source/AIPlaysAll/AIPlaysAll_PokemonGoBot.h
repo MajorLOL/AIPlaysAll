@@ -331,6 +331,14 @@ public:
     //  The team of the league that is fought in becomes battle_team.json in the folder of the bot, when this game is the one that fights.
     bool write_battle_team(const QJsonObject& teams) override;
     void set_pvpoke(Teams::PvPoke* pvpoke){ m_pvpoke = pvpoke; }
+    //  The shinies of the last day (gamebot.shiny_check(): the search Nav::SHINY_SEARCH of the storage), looked at when a game is closed
+    //  after a catch (close_game_completely()).  Set: the new ones are told to it (the app, the new ones as (name, cp), how many there are
+    //  in the last day, the picture of the result in the folder of the bot); empty (the standard): no look.  (The program sets it when a
+    //  Discord channel takes them, gamebot's setting 'shiny_check'.)
+    typedef std::function<void(const QString& package, const std::vector<std::pair<QString, int>>& fresh, int found, const QString& picture)> ShinyReport;
+    void set_shiny_report(ShinyReport report){ m_shiny_report = std::move(report); }
+    //  The look itself: the new ones (the report is told of them).
+    std::vector<std::pair<QString, int>> shiny_check();
 
 private:
     //  The files of the bot (the memory of the day of the gifts, the file of the daily run): in the folder, or in the memory of the program.
@@ -386,6 +394,8 @@ private:
     int m_stops = 0;
     int m_caught = 0;
     int m_fled = 0;
+    ShinyReport m_shiny_report;
+    int m_shiny_checked = -1;                           //  m_caught at the last look at the shinies (gamebot.SHINY_STATE)
 };
 
 

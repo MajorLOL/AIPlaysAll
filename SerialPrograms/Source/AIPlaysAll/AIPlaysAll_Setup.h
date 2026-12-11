@@ -455,6 +455,7 @@ struct AppActions{
     std::function<void()> output;       //  the output log
     std::function<void()> buttons;      //  the diagram of the buttons
     std::function<void()> consoles;     //  the guide of the consoles (AIPlaysAll_ConsoleGuide.h)
+    std::function<void()> runs;         //  the statistics of the runs (AIPlaysAll_RunStats.h), next to Copy for Claude
     //  The stream (AIPlaysAll_Obs.h): the panels "OBS" and "Twitch", with their
     //  logos in the top bar, and "Start stream", that shows how the stream
     //  of OBS goes (stream_state) and starts or stops it (stream_pressed).
@@ -479,6 +480,11 @@ struct AppActions{
     std::function<bool()> discord_switch;
     std::function<StreamButtonState()> stream_state;
     std::function<void()> stream_pressed;
+    //  A newer build of AIPlaysAll is out (AIPlaysAll_UpdateDialog.h): its
+    //  number ("0.3.0.89"), shown as "Update 0.3.0.89" left of the stream;
+    //  empty: nothing is drawn. A click offers it (update_pressed).
+    std::function<QString()> update_build;
+    std::function<void()> update_pressed;
     //  Claude's panel: shown or hidden (the window calls AppView::show_claude()).
     std::function<void(bool show)> claude;
     //  Its panel was made wider or narrower with the grip at its left edge:
@@ -503,6 +509,13 @@ struct AppActions{
     //  "tour_done" when it ends, by its last step or by Skip.
     bool tour = false;
     std::function<void()> tour_done;
+    //  Its second part: the page with the programs, the first time a game's
+    //  programs are shown and no program runs (the list, the options, the
+    //  capture card, the layouts, Start and Copy for Claude). It is called
+    //  "program_tour_done" when that part ends. show_tour() brings it back
+    //  for the next game that is opened.
+    bool program_tour = false;
+    std::function<void()> program_tour_done;
 };
 
 //  The screens as the main window's own screen: a child of "parent", it stays
@@ -566,7 +579,9 @@ public:
 
     //  The tour of the screen: a few steps that point at the games, the search
     //  and the buttons along the top, each with a sentence. It is shown on the
-    //  games (from a program, it waits until the games are back).
+    //  games (from a program, it waits until the games are back). The page with
+    //  the programs has a part of its own (AppActions::program_tour), shown the
+    //  next time a game is opened.
     virtual void show_tour() = 0;
     //  The tour is on the screen, and its step ("2/7"; empty: no tour).
     virtual QString tour_state() const = 0;

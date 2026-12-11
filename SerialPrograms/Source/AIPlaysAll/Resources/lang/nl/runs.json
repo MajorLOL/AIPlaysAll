@@ -1,0 +1,22 @@
+{
+ "@what": "AIPlaysAll: het paneel Runs (statistieken per run), in deze taal.",
+ "Runs": "Runs",
+ "Runs: %1": "Runs: %1",
+ "Badges: %1": "Badges: %1",
+ "Shinies: %1": "Shinies: %1",
+ "Errors: %1": "Fouten: %1",
+ "Today": "Vandaag",
+ "All runs": "Alle runs",
+ "Last 7 days": "Laatste 7 dagen",
+ "Clear the list": "Lijst wissen",
+ "Done: %1": "Klaar: %1",
+ "Stopped: %1": "Gestopt: %1",
+ "Remove all runs from the list? The programs' own counters stay.": "Alle runs uit de lijst halen? De eigen tellers van de programma's blijven.",
+ "Ended": "Geëindigd",
+ "Installation": "Installatie",
+ "Ran": "Duur",
+ "Badges": "Badges",
+ "Shinies": "Shinies",
+ "Resets": "Resets",
+ "Every program that ends is kept here, from all installations: how long it ran, how it ended, the badges a story program won, the shinies of its counters and the resets back to the save. For a Text source in OBS (\"Read from file\"): %1": "Elk programma dat eindigt staat hier, van alle installaties: hoe lang het liep, hoe het eindigde, de badges die een verhaalprogramma won, de shinies uit zijn tellers en de resets terug naar de save. Voor een Tekst-bron in OBS (\"Uit bestand lezen\"): %1"
+}

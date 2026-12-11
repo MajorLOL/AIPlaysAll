@@ -12,6 +12,7 @@
 #include <mutex>
 #include "AIPlaysAll_Twitch.h"
 #include "AIPlaysAll_StoryProgress.h"
+#include "AIPlaysAll_StuckWatch.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -79,7 +80,9 @@ void story_progress_part(
         progress.first_part_number = number;
         progress.first_chapter = chapter;
         progress.first_part = title;
-        progress.badges_at_start = badges_had_count(progress);
+    }
+    if (progress.badges_at_start < 0){
+        progress.badges_at_start = (int)std::min(badges_had, progress.badges_had.size());
     }
 }
 
@@ -152,8 +155,12 @@ void run_resets_start(const std::string& program, int retries){
 }
 
 void run_resets_count(){
-    std::lock_guard<std::mutex> lg(progress_lock());
-    resets_now().resets++;
+    {
+        std::lock_guard<std::mutex> lg(progress_lock());
+        resets_now().resets++;
+    }
+    //  For the warning when a run keeps going back (AIPlaysAll_StuckWatch.h).
+    note_run_recovery("Back to the last save");
 }
 
 void run_resets_end(){
@@ -258,7 +265,7 @@ std::vector<size_t> BadgeWatch::new_badges(const StoryProgress& progress){
         //  (From the badges it had at its first part, also when this is
         //  called first a moment after a badge.)
         m_started = progress.started_when;
-        m_seen = progress.badges_at_start;
+        m_seen = progress.badges_at_start >= 0 ? (size_t)progress.badges_at_start : had;
     }
     for (size_t i = m_seen; i < had && i < progress.badges.size(); i++){
         out.push_back(i);

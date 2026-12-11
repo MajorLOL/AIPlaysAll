@@ -1,0 +1,17 @@
+{
+ "@what": "AIPlaysAll : la visite au premier démarrage (page des programmes, stream, installations, À propos), dans cette langue.",
+ "Pick a program": "Choisis un programme",
+ "Click a program to see what it does. A double-click starts it, the same as Start.": "Clique sur un programme pour voir ce qu'il fait. Un double-clic le lance, comme Démarrer.",
+ "Its options": "Ses options",
+ "What the program should do. What you change here is kept for the next time.": "Ce que le programme doit faire. Ce que tu changes ici est gardé pour la prochaine fois.",
+ "Pick the capture card that shows your console. 1080p at 60 fps works best.": "Choisis la carte d'acquisition qui montre ta console. 1080p à 60 fps marche le mieux.",
+ "Layout": "Disposition",
+ "A larger picture, or more room for the log: pick the layout that suits your screen.": "Une image plus grande, ou plus de place pour le journal : choisis la disposition qui convient à ton écran.",
+ "Starts the program. While it runs, the same button stops it.": "Lance le programme. Pendant qu'il tourne, le même bouton l'arrête.",
+ "When something goes wrong": "Quand quelque chose ne va pas",
+ "Copy for Claude makes a report with the build, the program, its options and the log. Paste it to Claude, or add it to a bug report.": "Copier pour Claude fait un rapport avec le build, le programme, ses options et le journal. Colle-le à Claude, ou ajoute-le à un rapport de bug.",
+ "Stream": "Stream",
+ "OBS, Twitch and Discord. A click on a logo switches it on or off, a right click opens its panel. Start stream goes live.": "OBS, Twitch et Discord. Un clic sur un logo l'active ou le désactive, un clic droit ouvre son panneau. Lancer le stream passe en direct.",
+ "Run a second installation next to this one, for example the phone and a Switch at the same time.": "Fais tourner une deuxième installation à côté de celle-ci, par exemple le téléphone et une Switch en même temps.",
+ "Updates, what is new, and the self-test that checks the capture card, the board and more.": "Les mises à jour, les nouveautés, et l'autotest qui vérifie la carte d'acquisition, la carte de contrôle et plus."
+}

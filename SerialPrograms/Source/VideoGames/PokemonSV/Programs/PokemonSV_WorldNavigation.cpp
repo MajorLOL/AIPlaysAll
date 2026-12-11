@@ -638,8 +638,6 @@ void jump_off_wall_until_map_open(const ProgramInfo& info, VideoStream& stream, 
             stream.log("Failed to open map.");
         }
     }
-    //  After the loop: inside it, the test for the last try was never true,
-    //  and three failed tries went on as if the map were open.
     stream.log("Could not escape wall.");
     OperationFailedExceptionWithScreenshot::fire(
         ErrorReportMode::SEND_ERROR_REPORT,

@@ -58,7 +58,10 @@ ReleaseLocation release_location(const QString& project_url){
     if (!is_github_name(owner) || !is_github_name(name)){
         return location;
     }
-    location.api_url = "https://api.github.com/repos/" + owner + "/" + name + "/releases?per_page=30";
+    //  100, the most GitHub gives in one answer: with a dev build after every
+    //  merge (about 15 a day), the newest beta was no longer among the last
+    //  30 within two days, and the betas would have found none.
+    location.api_url = "https://api.github.com/repos/" + owner + "/" + name + "/releases?per_page=100";
     location.page_url = "https://github.com/" + owner + "/" + name + "/releases";
     location.tag_page_url = location.page_url + "/tag/";
     location.download_url = location.page_url + "/download/";

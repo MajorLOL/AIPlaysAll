@@ -24,6 +24,7 @@
 #include <QTemporaryDir>
 #include "AIPlaysAll_PokemonGoFlow.h"
 #include "AIPlaysAll_PokemonGoPhone.h"
+#include "AIPlaysAll_StuckWatch.h"
 #include "AIPlaysAll_TestLog.h"
 
 namespace PokemonAutomation{
@@ -968,6 +969,8 @@ void AgentHost::restart_game(){
     //  start again of the same app counts (build 174: the starts of both apps and one real one made a "stuck" test log).
     if (m_options.package == m_started_package){
         test_log_when_stuck();
+        //  For the warning in Discord when a run keeps going back (AIPlaysAll_StuckWatch.h).
+        note_run_recovery("Pokemon GO had to be started again");
     }
     m_started_package = m_options.package;
     Start::restart_game(*this);

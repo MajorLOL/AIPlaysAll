@@ -24,6 +24,7 @@
 #include "AIPlaysAll_UpdateDialog.h"
 #include "AIPlaysAll_Checkup.h"
 #include "AIPlaysAll_PiAgentUpdate.h"
+#include "AIPlaysAll_Testers.h"
 #include "AIPlaysAll_About.h"
 
 namespace PokemonAutomation{
@@ -148,6 +149,34 @@ std::unique_ptr<QDialog> make_about(QWidget* parent, const AboutInfo& info, Assi
         ).arg(info.name, QString::fromLatin1(qVersion()))
     ));
 
+    //  The testers (docs/TESTERS.md): their names as they gave them, not
+    //  translated; what they tested is in English, as in the list.
+    {
+        const std::vector<Tester> testers = build_testers();
+        if (!testers.empty()){
+            QStringList credited;
+            for (const Tester& tester : testers){
+                QString text = "<b>" + tester.name.toHtmlEscaped() + "</b>";
+                if (!tester.what.isEmpty()){
+                    text += " (" + tester.what.toHtmlEscaped() + ")";
+                }
+                credited += text;
+            }
+            QLabel* thanks = paragraph(dialog,
+                tr_ui(
+                    "<b>Thanks to the testers.</b> They ran %1 on their own consoles and told us what "
+                    "went wrong: %2. Want to be on this list? See %3."
+                ).arg(
+                    info.name,
+                    credited.join(", "),
+                    link(info.project_url + "/docs/TESTERS.md", tr_ui("the list of the testers"), link_color)
+                )
+            );
+            thanks->setObjectName("ppAboutTesters");
+            layout->addWidget(thanks);
+        }
+    }
+
     //  The check for updates: when the button is pressed (and at the start,
     //  AIPlaysAll_UpdateDialog.h).
     if (transport != nullptr){
@@ -159,7 +188,7 @@ std::unique_ptr<QDialog> make_about(QWidget* parent, const AboutInfo& info, Assi
                 "SHA-256 its release lists, and your settings stay."
             )
         ));
-        QCheckBox* at_start = new QCheckBox(tr_ui("Check for updates when AIPlaysAll starts"), &dialog);
+        QCheckBox* at_start = new QCheckBox(tr_ui("Check for updates at the start and every half hour"), &dialog);
         at_start->setObjectName("ppAboutUpdateAtStart");
         at_start->setChecked(update_check_at_start());
         QObject::connect(at_start, &QCheckBox::toggled, [](bool on){

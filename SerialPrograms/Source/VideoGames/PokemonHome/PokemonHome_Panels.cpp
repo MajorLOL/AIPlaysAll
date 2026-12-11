@@ -16,6 +16,7 @@
 #include "Programs/PokemonHome_GenerateNameOCR.h"
 
 #include "Programs/TestPrograms/PokemonHome_ReadSummaryScreen.h"
+#include "Programs/TestPrograms/PokemonHome_TestBoxNavigation.h"
 #include "Programs/TestPrograms/PokemonHome_TestDatabaseGenerator.h"
 
 namespace PokemonAutomation{
@@ -56,6 +57,7 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
         ret.emplace_back("---- Developer Tools ----");
         ret.emplace_back(make_SingleSwitchProgram<PokemonHome::GenerateNameOCRData>());
         ret.emplace_back(make_SingleSwitchProgram<PokemonHome::ReadSummaryScreen>());
+        ret.emplace_back(make_SingleSwitchProgram<PokemonHome::TestBoxNavigation>());
         ret.emplace_back(make_SingleSwitchProgram<PokemonHome::TestDatabaseGenerator>());
     }
 

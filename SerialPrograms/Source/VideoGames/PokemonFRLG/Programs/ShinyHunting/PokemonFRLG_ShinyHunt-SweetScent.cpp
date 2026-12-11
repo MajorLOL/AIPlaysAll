@@ -140,18 +140,10 @@ void ShinyHuntSweetScent::program(SingleSwitchProgramEnvironment& env, ProContro
         if (result == 1){
             stats.shinies++;
             env.update_stats();
-            send_program_notification(
-                env,
-                NOTIFICATION_SHINY,
-                COLOR_YELLOW,
-                "Shiny found!",
-                {}, "",
-                env.console.video().snapshot(),
-                true
-            );
-            //  AIPlaysAll: a clip of the last seconds, in Screenshots/ShinyClips and in a message.
-            AIPlaysAll::send_shiny_clip(env, env.console, NOTIFICATION_SHINY, "ShinyHunt-SweetScent");
-            SPECIES_TALLY.count(env.console, true);
+            //  AIPlaysAll: the species (read when the game language is set) in
+            //  the message with the picture, then a clip of the last seconds.
+            const std::string species = SPECIES_TALLY.count(env.console, true);
+            AIPlaysAll::send_shiny_found(env, env.console, NOTIFICATION_SHINY, "ShinyHunt-SweetScent", species);
             break;
         }
 

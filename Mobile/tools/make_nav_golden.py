@@ -127,6 +127,11 @@ def made_up():
         "party_cp_two": [["CP 1476 1468", 462, 1494, [["CP", 462, 1500], ["1476", 586, 1489], ["1468", 916, 1489]]],
                          ["ANY GOREBYSS", 58, 1814, [["ANY", 58, 1800], ["GOREBYSS", 552, 1821]]]],
         "empty": [],
+        # The storage after the search 'shiny&age0' (gamebot.shiny_check()): three tiles a row, CP above, the name under.
+        "storage_shiny": [line("POKEMON EGGS", 540, 180), line("SHINY&AGE0", 540, 330),
+                          ["CP1234 CP 567 CP88", 200, 640, [["CP1234", 200, 640], ["CP", 500, 640], ["567", 570, 640], ["CP88", 900, 640]]],
+                          ["PIDGEY RATTATA", 200, 960, [["PIDGEY", 200, 960], ["RATTATA", 540, 962]]],
+                          ["CP2011", 200, 1090, [["CP2011", 200, 1090]]], line("MR. MIME", 200, 1410)],
     }
 
 
@@ -224,6 +229,8 @@ def build():
             bottom = secs[i + 1][2] if i + 1 < len(secs) else 2340
             add("party_cards", bn.party_cards(t, top, bottom, 2340), screen=sid, top=top, bottom=bottom, height=2340)
         add("party_cards", bn.party_cards(t, 0, 2340, 2340), screen=sid, top=0, bottom=2340, height=2340)
+        add("storage_tiles", bn.storage_tiles(t, 1080, 2340), screen=sid, width=1080, height=2340)
+        add("storage_tiles", bn.storage_tiles(t, 1768, 2208), screen=sid, width=1768, height=2208)
         add("party_tab_spot", bn.party_tab_spot(t, 1080, 2340), screen=sid, width=1080, height=2340)
         add("battle_tabs", bn.battle_tabs(t), screen=sid)
         add("picker_first", bn.picker_first(t, 1080, 2340), screen=sid, width=1080, height=2340)
