@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <functional>
 #include <initializer_list>
 #include <map>
@@ -269,12 +270,34 @@ MessagesOption::MessagesOption()
         LockMode::UNLOCK_WHILE_RUNNING,
         true
     )
+    , STUCK(
+        "<b>A run seems stuck (while it runs):</b><br>Nothing changed for the minutes below (the counters, where a "
+        "story program is), or it went back to its save (or Pokemon GO was started again) as often as below in "
+        "30 minutes; and a message when it moves again. Pings, as an error does, so that Discord on your phone "
+        "buzzes. An error that stops the program is the message above. Tags: Programs, Stuck, Notifs.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        true
+    )
+    , STUCK_MINUTES(
+        "<b>Stuck after (minutes without progress):</b><br>0: not on time. A level of a grind can take half an hour; "
+        "each battle counts as progress.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        30, 0, 1440
+    )
+    , STUCK_RECOVERIES(
+        "<b>Stuck after (times back to the save in 30 minutes):</b><br>0: not on these.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        3, 0, 100
+    )
 {
     PA_ADD_STATIC(TEXT);
     PA_ADD_OPTION(STREAM);
     PA_ADD_OPTION(DETOURS);
     PA_ADD_OPTION(ENDS);
     PA_ADD_OPTION(BADGES);
+    PA_ADD_OPTION(STUCK);
+    PA_ADD_OPTION(STUCK_MINUTES);
+    PA_ADD_OPTION(STUCK_RECOVERIES);
 }
 
 DiscordOption::DiscordOption()
@@ -736,7 +759,7 @@ public:
         m_share->start();
         share();
         m_watch->setInterval(STREAM_WATCH_MS);
-        connect(m_watch, &QTimer::timeout, this, [this]{ watch_stream(); watch_story(); });
+        connect(m_watch, &QTimer::timeout, this, [this]{ watch_stream(); watch_story(); watch_stuck(); });
         m_watch->start();
         QTimer::singleShot(2000, this, [this]{ tick(); });
     }
@@ -1145,6 +1168,47 @@ private:
         m_badges_seen = had;
     }
 
+    //  A run that seems stuck while it runs (AIPlaysAll_StuckWatch.h): what
+    //  the program tells now, for the rules.
+    void watch_stuck(){
+        MessagesOption& options = discord_settings().MESSAGES;
+        StuckInput input;
+        const ProgramTrackingState* running = nullptr;
+        const std::map<uint64_t, ProgramTrackingState> programs = ProgramTracker::instance().all_programs();
+        for (const auto& item : programs){
+            if (item.second.state == ProgramState::RUNNING){
+                running = &item.second;
+                break;
+            }
+        }
+        if (!options.STUCK || running == nullptr){
+            m_stuck.step(now_ms(), input, 0, 0, RECOVERY_WINDOW_MS);
+            return;
+        }
+        const std::string title = program_title(running->program_name);
+        input.running = true;
+        input.program = title.empty() ? running->program_name : title;
+        input.progress = running->stats;
+        const StoryProgress story = story_progress();
+        if (story.running){
+            input.progress += "\n" + story.part_id + "|" + std::to_string(story.step) + "|" + story.doing + "|" +
+                story.note + "|" + std::to_string(story.saved_when);
+        }
+        input.signs = run_signs();
+        const int64_t ran_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+            current_time() - running->last_state_change
+        ).count();
+        const std::vector<StuckAlert> alerts = m_stuck.step(
+            now_ms(), input,
+            (int64_t)(uint16_t)options.STUCK_MINUTES * 60 * 1000,
+            (size_t)(uint16_t)options.STUCK_RECOVERIES,
+            RECOVERY_WINDOW_MS
+        );
+        for (const StuckAlert& alert : alerts){
+            run_stuck(alert, input.program, running->stats, ran_ms);
+        }
+    }
+
     //  The stream: a message when it goes live and when it ends.
     void watch_stream(){
         const bool live = stream_live();
@@ -1230,6 +1294,8 @@ private:
     //  The badges of the story program that runs (watch_story()).
     int64_t m_story_started = 0;
     size_t m_badges_seen = 0;
+    //  A run that seems stuck (watch_stuck()).
+    StuckRules m_stuck;
 };
 
 QPointer<Presence>& presence(){
@@ -1307,6 +1373,23 @@ std::vector<std::pair<std::string, std::string>> program_end_fields(
     };
 }
 
+namespace{
+
+//  The installation, when there is more than one; empty for installation 1.
+QString this_installation(){
+    QString installation;
+    if (!is_main_instance()){
+        const QString id = QString::fromStdString(current_instance());
+        installation = InstanceRegistry(shared_base_path()).read(id, QDateTime::currentMSecsSinceEpoch(), false).name;
+        if (installation.isEmpty()){
+            installation = "Installation " + id;
+        }
+    }
+    return installation;
+}
+
+}
+
 void program_ended(
     const std::string& title, ProgramEnd end, const std::string& reason,
     const std::string& stats, int64_t ran_ms, bool own_message
@@ -1331,20 +1414,81 @@ void program_ended(
         resets.running = resets.known;
         story = story_status(last, resets);
     }
-    //  The installation, when there is more than one.
-    QString installation;
-    if (!is_main_instance()){
-        const QString id = QString::fromStdString(current_instance());
-        installation = InstanceRegistry(shared_base_path()).read(id, QDateTime::currentMSecsSinceEpoch(), false).name;
-        if (installation.isEmpty()){
-            installation = "Installation " + id;
-        }
-    }
+    const QString installation = this_installation();
     std::string heading = "Program " + std::string(what);
     send_message(
         heading, end == ProgramEnd::FINISHED ? COLOR_DONE : end == ProgramEnd::STOPPED ? COLOR_ENDED : COLOR_FAILED,
         program_end_fields(title, end, reason, stats, ran_ms, story, installation),
         {"Programs"}, end == ProgramEnd::FAILED
+    );
+}
+
+std::string stuck_title(const StuckAlert& alert){
+    switch (alert.kind){
+    case StuckKind::NO_PROGRESS:
+        return "Stuck? No progress for " + duration_text(alert.quiet_ms);
+    case StuckKind::KEEPS_GOING_BACK:
+        return "Stuck? Recovered " + std::to_string(alert.recoveries) + " times in 30 minutes";
+    case StuckKind::MOVING_AGAIN:
+        return "Moving again";
+    }
+    return "";
+}
+
+std::vector<std::pair<std::string, std::string>> stuck_fields(
+    const StuckAlert& alert, const std::string& program, const QString& installation,
+    const QString& story, const std::string& doing, const std::string& stats, int64_t ran_ms
+){
+    std::string counters = stats;
+    while (!counters.empty() && (counters.back() == '\n' || counters.back() == '\r' || counters.back() == ' ')){
+        counters.pop_back();
+    }
+    std::string what;
+    switch (alert.kind){
+    case StuckKind::NO_PROGRESS:
+        what = "Nothing it tells changed for " + duration_text(alert.quiet_ms) + ". It still runs: look at it, or stop it.";
+        break;
+    case StuckKind::KEEPS_GOING_BACK:
+        what = (alert.last_recovery.empty() ? std::string("It went back") : alert.last_recovery) + ": " +
+            std::to_string(alert.recoveries) + " times in 30 minutes. It still runs.";
+        break;
+    case StuckKind::MOVING_AGAIN:
+        what = "Something changed again after " + duration_text(alert.quiet_ms) + ".";
+        break;
+    }
+    return {
+        {"Program:", program},
+        {"Installation:", installation.toStdString()},
+        {"What:", what},
+        {"Where:", story.toStdString()},
+        {"Doing:", doing},
+        {"Running for:", ran_ms > 0 ? duration_text(ran_ms) : std::string()},
+        {"Counters:", story.isEmpty() ? counters : std::string()},
+    };
+}
+
+void run_stuck(
+    const StuckAlert& alert, const std::string& program, const std::string& stats, int64_t ran_ms
+){
+    if (is_test_run()){
+        return;
+    }
+    const std::string title = stuck_title(alert);
+    global_logger_tagged().log(
+        "Stuck watch: " + program + ": " + title + ".",
+        alert.kind == StuckKind::MOVING_AGAIN ? COLOR_BLUE : COLOR_ORANGE
+    );
+    QString story;
+    std::string doing;
+    const StoryProgress progress = story_progress();
+    if (progress.running){
+        story = story_status(progress, run_resets());
+        doing = progress.note.empty() ? progress.doing : progress.note;
+    }
+    send_message(
+        title, alert.kind == StuckKind::MOVING_AGAIN ? COLOR_DONE : COLOR_FAILED,
+        stuck_fields(alert, program, this_installation(), story, doing, stats, ran_ms),
+        {"Programs", "Stuck"}, alert.kind != StuckKind::MOVING_AGAIN
     );
 }
 
@@ -1616,6 +1760,10 @@ QWidget* channels_page(QWidget* parent){
     layout->addWidget(label(page, "ppCardText",
         "Programs: the end of every program (done, stopped, or an error), when it sent no message of its own.\n"
         "Story: a badge that a story program (AutoStory) wins."
+    ));
+    layout->addWidget(label(page, "ppCardText",
+        "Stuck: a run that seems stuck while it runs (no progress, or back to its save again and again), and when "
+        "it moves again. Programs gets these too."
     ));
 
     section(page, layout, "Webhooks");
@@ -2024,6 +2172,59 @@ int run_discord_self_check(QString& log){
         const std::vector<std::pair<std::string, std::string>> badge = badge_fields(story, 2, 3, 1000 + 7200000);
         check(badge[1].second == "Thunder Badge" && badge[2].second == "3/3" && badge[3].second == "Chapter 3: Lt. Surge" &&
             !badge[4].second.empty(), "a badge: which one, how many, the chapter and the run time");
+    }
+
+    //  A run that seems stuck.
+    {
+        const int64_t MIN = 60 * 1000;
+        StuckRules rules;
+        StuckInput input;
+        input.running = true;
+        input.program = "Pokemon FRLG: AutoStory";
+        input.progress = "C8_03|3";
+        check(rules.step(0, input, 30 * MIN, 3, 30 * MIN).empty(), "the start of a run: nothing");
+        check(rules.step(29 * MIN, input, 30 * MIN, 3, 30 * MIN).empty(), "29 minutes without progress: nothing yet");
+        std::vector<StuckAlert> a = rules.step(30 * MIN, input, 30 * MIN, 3, 30 * MIN);
+        check(a.size() == 1 && a[0].kind == StuckKind::NO_PROGRESS && a[0].quiet_ms == 30 * MIN, "30 minutes: no progress");
+        check(rules.step(40 * MIN, input, 30 * MIN, 3, 30 * MIN).empty(), "said once");
+        input.signs.progress = 1;   //  a battle of a grind
+        a = rules.step(41 * MIN, input, 30 * MIN, 3, 30 * MIN);
+        check(a.size() == 1 && a[0].kind == StuckKind::MOVING_AGAIN, "a battle: moving again");
+
+        input.signs.recoveries = 2;
+        input.signs.last_recovery = "Back to the last save";
+        check(rules.step(42 * MIN, input, 30 * MIN, 3, 30 * MIN).empty(), "2 times back: nothing yet");
+        input.signs.recoveries = 3;
+        a = rules.step(43 * MIN, input, 30 * MIN, 3, 30 * MIN);
+        check(a.size() == 1 && a[0].kind == StuckKind::KEEPS_GOING_BACK && a[0].recoveries == 3 &&
+            a[0].last_recovery == "Back to the last save", "3 times back in 30 minutes");
+        input.signs.recoveries = 5;
+        check(rules.step(44 * MIN, input, 30 * MIN, 3, 30 * MIN).empty(), "then only after 3 more");
+        input.signs.recoveries = 6;
+        check(rules.step(80 * MIN, input, 0, 3, 30 * MIN).empty(), "back 3 times, but not in 30 minutes");
+
+        StuckRules quiet;
+        StuckInput silent;
+        silent.running = true;
+        silent.program = "Pokemon GO: Auto play";
+        quiet.step(0, silent, 30 * MIN, 3, 30 * MIN);
+        check(quiet.step(120 * MIN, silent, 30 * MIN, 3, 30 * MIN).empty(), "a program that tells nothing is not watched");
+        silent.program = "Other";
+        silent.signs.recoveries = 10;
+        check(quiet.step(121 * MIN, silent, 30 * MIN, 3, 30 * MIN).empty(), "another program: a new run, earlier ones do not count");
+        silent.running = false;
+        check(quiet.step(122 * MIN, silent, 30 * MIN, 3, 30 * MIN).empty(), "nothing runs: nothing");
+
+        StuckAlert alert;
+        alert.kind = StuckKind::NO_PROGRESS;
+        alert.quiet_ms = 30 * MIN;
+        check(stuck_title(alert).find("No progress") != std::string::npos, "the title says what");
+        const std::vector<std::pair<std::string, std::string>> fields = stuck_fields(
+            alert, "Pokemon FRLG: AutoStory", "Installation 2", "Chapter 8: Grind for Blaine", "Grind", "Resets: 1\n", 3600000
+        );
+        check(fields.size() == 7 && fields[0].second == "Pokemon FRLG: AutoStory" && fields[1].second == "Installation 2" &&
+            !fields[2].second.empty() && fields[3].second == "Chapter 8: Grind for Blaine" && fields[6].second.empty(),
+            "stuck: the program, the installation, what, where; no counters for a story program");
     }
 
     //  The message.

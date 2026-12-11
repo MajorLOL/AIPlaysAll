@@ -12,6 +12,7 @@
 #include <mutex>
 #include "AIPlaysAll_Twitch.h"
 #include "AIPlaysAll_StoryProgress.h"
+#include "AIPlaysAll_StuckWatch.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -135,8 +136,12 @@ void run_resets_start(const std::string& program, int retries){
 }
 
 void run_resets_count(){
-    std::lock_guard<std::mutex> lg(progress_lock());
-    resets_now().resets++;
+    {
+        std::lock_guard<std::mutex> lg(progress_lock());
+        resets_now().resets++;
+    }
+    //  For the warning when a run keeps going back (AIPlaysAll_StuckWatch.h).
+    note_run_recovery("Back to the last save");
 }
 
 void run_resets_end(){
