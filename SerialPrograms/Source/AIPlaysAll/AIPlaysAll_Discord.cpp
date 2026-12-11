@@ -2005,12 +2005,12 @@ int run_discord_self_check(QString& log){
         check(stopped.size() == 6 && stopped[0].second == "Pokemon GO: Auto play" && stopped[1].second.empty() &&
             stopped[2].second.empty() && !stopped[3].second.empty() && stopped[5].second == "Caught: 12\nSpins: 30",
             "a stopped program: its name, how long it ran and its counters, no reason");
-        const std::vector<std::pair<std::string, std::string>> failed = program_end_fields(
+        const std::vector<std::pair<std::string, std::string>> error_end = program_end_fields(
             "Pokemon FRLG: AutoStory", ProgramEnd::FAILED, "Player does not move.", "", 0,
             "Chapter 2: Mt. Moon", "Installation 2"
         );
-        check(failed[2].first == "Error:" && failed[2].second == "Player does not move." &&
-            failed[1].second == "Installation 2" && failed[4].second == "Chapter 2: Mt. Moon" && failed[3].second.empty(),
+        check(error_end[2].first == "Error:" && error_end[2].second == "Player does not move." &&
+            error_end[1].second == "Installation 2" && error_end[4].second == "Chapter 2: Mt. Moon" && error_end[3].second.empty(),
             "an error: the reason, the installation and where the story was");
 
         StoryProgress story;
