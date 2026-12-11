@@ -1744,6 +1744,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_SwitchBoxes.cpp
     Source/AIPlaysAll/AIPlaysAll_SwitchBoxes.h
     Source/AIPlaysAll/AIPlaysAll_SwitchBoxesData.cpp
+    Source/AIPlaysAll/AIPlaysAll_SwShRngMonitor.cpp
+    Source/AIPlaysAll/AIPlaysAll_SwShRngMonitor.h
     Source/AIPlaysAll/AIPlaysAll_SysBot.cpp
     Source/AIPlaysAll/AIPlaysAll_SysBot.h
     Source/AIPlaysAll/AIPlaysAll_Language.cpp

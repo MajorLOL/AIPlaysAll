@@ -30,6 +30,7 @@
 #include "AIPlaysAll/AIPlaysAll_FrlgMemory.h"
 #include "AIPlaysAll/AIPlaysAll_LASeedFinder.h"
 #include "AIPlaysAll/AIPlaysAll_SwitchBoxes.h"
+#include "AIPlaysAll/AIPlaysAll_SwShRngMonitor.h"
 #include "AIPlaysAll/AIPlaysAll_Macro.h"
 #include "AIPlaysAll/AIPlaysAll_SplatoonPost.h"
 #include "AIPlaysAll/AIPlaysAll_AnimalCrossing.h"
@@ -117,6 +118,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::add_tests_MgbaBuiltIn(ret);
     AIPlaysAll::LegendsArceus::add_tests_LASeedFinder(ret);
     AIPlaysAll::SwitchBoxes::add_tests_SwitchBoxes(ret);
+    AIPlaysAll::SwShRng::add_tests_SwShRngMonitor(ret);
     AIPlaysAll::add_tests_SplatoonPost(ret);
     AIPlaysAll::add_tests_AnimalCrossing(ret);
     AIPlaysAll::add_tests_TasMovie(ret);

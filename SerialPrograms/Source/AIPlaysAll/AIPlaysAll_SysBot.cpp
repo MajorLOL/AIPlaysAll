@@ -174,6 +174,9 @@ std::vector<uint8_t> Connection::peek(const std::string& command, size_t bytes){
     }
     return data;
 }
+std::vector<uint8_t> Connection::peek_heap(uint64_t offset, size_t bytes){
+    return peek("peek 0x" + hex(offset) + " " + std::to_string(bytes), bytes);
+}
 std::vector<uint8_t> Connection::peek_main(uint64_t offset, size_t bytes){
     return peek("peekMain 0x" + hex(offset) + " " + std::to_string(bytes), bytes);
 }

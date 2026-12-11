@@ -11,8 +11,8 @@
  *  sys-botbase listens on TCP port 6000: one command per line, one line
  *  back. This is the short connection the programs that read the game's
  *  memory share (the Legends: Arceus seed finder, the box readers of Scarlet
- *  and Violet and of Legends: Z-A). Only memory is read: nothing is written
- *  and nothing is pressed.
+ *  and Violet and of Legends: Z-A, the RNG monitor of Sword/Shield). Only
+ *  memory is read: nothing is written and nothing is pressed.
  *
  */
 
@@ -74,6 +74,9 @@ public:
     //  "game version" ("4.0.0").
     std::string game_version();
 
+    //  "peek": from the start of the game's heap (where SysBot.NET's
+    //  offsets for Sword/Shield point).
+    std::vector<uint8_t> peek_heap(uint64_t offset, size_t bytes);
     std::vector<uint8_t> peek_main(uint64_t offset, size_t bytes);
     std::vector<uint8_t> peek_absolute(uint64_t address, size_t bytes);
     uint64_t peek_main_u64(uint64_t offset);
