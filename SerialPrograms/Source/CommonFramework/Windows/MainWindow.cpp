@@ -1279,7 +1279,7 @@ void MainWindow::make_app_view(bool test){
             AIPlaysAll::Twitch::save_global_twitch_settings();
             global_logger_tagged().log(
                 std::string("Twitch: the chat that may deviate is ") + (on ? "on" : "off") +
-                " (the Twitch logo); a program that runs takes it at its next start.",
+                " (the Twitch logo); a program that runs takes it at the start of its next part.",
                 COLOR_BLUE
             );
             return true;

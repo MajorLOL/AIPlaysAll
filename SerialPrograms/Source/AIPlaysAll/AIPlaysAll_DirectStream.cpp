@@ -1695,6 +1695,13 @@ private:
                         Twitch::StreamStatus game;
                         const bool have = m_plan.test_pattern ? (game = test_status(index), true) : overlay_status(game);
                         overlay_image = have ? draw_overlay(game, parts.overlay.size()) : QImage();
+                        //  No chat is read: where the story is, if one runs.
+                        if (!have && !m_plan.test_pattern){
+                            const StoryProgress progress = story_progress();
+                            if (progress.running){
+                                overlay_image = draw_progress(progress, parts.overlay.size());
+                            }
+                        }
                         if (m_owner != nullptr){
                             m_owner->set_overlay(have);
                         }

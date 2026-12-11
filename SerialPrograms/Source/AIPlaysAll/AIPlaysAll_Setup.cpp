@@ -15530,6 +15530,22 @@ void Canvas::update_hover(const QPointF& window_point){
         if (m_page){
             m_page->hover(*this, id);
         }
+        //  What the dot on a logo of the top bar means (Dennis, 11 December
+        //  2026, live without OBS: "Twitch stays grey, not green"; the dot is
+        //  the chat that may deviate, not the stream).
+        QString tip;
+        if (id == "app:twitch" && m_app.twitch_on){
+            tip = m_app.twitch_on() > 0
+                ? tr_ui("Twitch chat: on (green dot). While the AutoStory runs, the chat votes on detours with !detour. Click: off. Right click: the panel Twitch.")
+                : tr_ui("Twitch chat: off (grey dot). The chat is not read, so !detour does nothing. Click: on; a program that runs takes it at the start of its next part. Right click: the panel Twitch. Whether you are live shows on Start stream.");
+        }else if (id == "app:obs" && m_app.obs_on){
+            tip = tr_ui("OBS: a click opens or closes OBS (green dot: OBS is open and connected). Right click: the panel OBS.");
+        }else if (id == "app:discord" && m_app.discord_on){
+            tip = tr_ui("Discord: the status under your name (green dot: on). Click switches it. Right click: the panel Discord.");
+        }
+        if (toolTip() != tip){
+            setToolTip(tip);
+        }
         //  At once, also on a calm page (see tick()).
         update();
     }

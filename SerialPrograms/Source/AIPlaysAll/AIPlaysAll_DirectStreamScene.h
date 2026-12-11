@@ -41,6 +41,7 @@
 #include <QRect>
 #include <QString>
 #include "AIPlaysAll_Twitch.h"
+#include "AIPlaysAll_StoryProgress.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -67,6 +68,10 @@ bool overlay_status(Twitch::StreamStatus& out);
 //  The overlay card, as the page /overlay draws it on a box of 600 x 300
 //  (made as big as "size"): transparent around the card.
 QImage draw_overlay(const Twitch::StreamStatus& status, const QSize& size);
+//  Without the chat: where a story program is (AIPlaysAll_StoryProgress.h),
+//  on the same box, so that the strip under the game is not empty
+//  (Dennis, 11 December 2026). Transparent when no story program runs.
+QImage draw_progress(const StoryProgress& progress, const QSize& size);
 
 
 //  A line of the chat column.

@@ -397,7 +397,10 @@ public:
     DeviceLogin(QWidget* page, StepCard& step)
         : QObject(page)
     {
-        //  The Client ID, only when none is built in or saved.
+        //  The Client ID of the user's own app: the field stays, with the
+        //  saved one in it, so that a wrong one can be changed (Dennis, 11
+        //  December 2026: once saved, the field was gone). The note only
+        //  while none is saved.
         m_client_note = new QLabel(tr_ui(
             "Once: the Client ID of a Twitch app of the type Public. On dev.twitch.tv/console: Register Your "
             "Application, name AIPlaysAll, OAuth Redirect URL http://localhost, Category Chat Bot, Client Type "
@@ -418,6 +421,17 @@ public:
         client_row->addWidget(console);
         step.add(client_row);
         m_client_widgets = {m_client_field, m_client_save, console};
+        m_client_field->setText(QString::fromStdString(Twitch::twitch_client_id()));
+        //  Changed in the tab Settings meanwhile: shown here too.
+        QTimer* follow = new QTimer(this);
+        follow->setInterval(1000);
+        connect(follow, &QTimer::timeout, this, [this]{
+            const QString saved = QString::fromStdString(Twitch::twitch_client_id());
+            if (!m_client_field->hasFocus() && m_client_field->text() != saved){
+                m_client_field->setText(saved);
+            }
+        });
+        follow->start();
 
         m_login = step_button(page, "Log in with Twitch", true);
         m_again = step_button(page, "Open twitch.tv/activate again");
@@ -454,9 +468,6 @@ private:
         const bool has_client = !Twitch::twitch_client_id().empty();
         const bool waiting = !m_device_code.isEmpty();
         m_client_note->setVisible(!has_client);
-        for (QWidget* widget : m_client_widgets){
-            widget->setVisible(!has_client);
-        }
         m_login->setEnabled(has_client && !waiting);
         m_again->setVisible(waiting);
         m_cancel->setVisible(waiting);
@@ -468,13 +479,24 @@ private:
         draw();
     }
     void save_client_id(){
-        const QString value = m_client_field->text().trimmed();
+        const QString value = m_client_field->text().trimmed().toLower();
         if (value.isEmpty()){
+            if (!Twitch::twitch_client_id().empty()){
+                Twitch::global_twitch_settings().CLIENT_ID.set(std::string());
+                Twitch::save_global_twitch_settings();
+                say(tr_ui("The Client ID is removed."));
+            }
+            return;
+        }
+        //  A Client ID is 30 letters and digits; a token pasted here by
+        //  mistake looks the same, but is the saved token.
+        if (value == QString::fromStdString(Twitch::twitch_token()).toLower()){
+            say(tr_ui("This is the saved token, not the Client ID. The Client ID is on dev.twitch.tv/console, under Manage of your app."));
             return;
         }
         Twitch::global_twitch_settings().CLIENT_ID.set(value.toStdString());
         Twitch::save_global_twitch_settings();
-        m_client_field->clear();
+        m_client_field->setText(value);
         say(tr_ui("The Client ID is saved. Now press Log in with Twitch."));
     }
     void stop(const QString& text){
@@ -517,7 +539,7 @@ private:
                 const QString why = answer.value("message").toString();
                 stop(status == 0
                     ? tr_ui("Twitch could not be reached: %1").arg(reply->errorString())
-                    : tr_ui("Twitch gave no code (%1). Is the Client ID right, and is the app of the type Public?")
+                    : tr_ui("Twitch gave no code (%1). Is the Client ID right, and is the app of the type Public? Change the Client ID above, press Save, and log in again.")
                         .arg(why.isEmpty() ? "HTTP " + QString::number(status) : why)
                 );
                 return;
