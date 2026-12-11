@@ -814,9 +814,6 @@ file(GLOB LIBRARY_SOURCES
     Source/CommonFramework/VideoPipeline/Backends/MediaServicesQt6.h
     Source/CommonFramework/VideoPipeline/Backends/QFormatAggregator.cpp
     Source/CommonFramework/VideoPipeline/Backends/QFormatAggregator.h
-    Source/CommonFramework/VideoPipeline/Backends/QVideoFrameCache.h
-    Source/CommonFramework/VideoPipeline/Backends/SnapshotManager.cpp
-    Source/CommonFramework/VideoPipeline/Backends/SnapshotManager.h
     Source/CommonFramework/VideoPipeline/Backends/VideoFrameConversion.cpp
     Source/CommonFramework/VideoPipeline/Backends/VideoFrameConversion.h
     Source/CommonFramework/VideoPipeline/Backends/VideoFrameBufferCache.cpp
@@ -829,6 +826,10 @@ file(GLOB LIBRARY_SOURCES
     Source/CommonFramework/VideoPipeline/Backends/VideoFrameQt_Tests.h
     Source/CommonFramework/VideoPipeline/CameraInfo.cpp
     Source/CommonFramework/VideoPipeline/CameraInfo.h
+    Source/CommonFramework/VideoPipeline/SnapshotManager.cpp
+    Source/CommonFramework/VideoPipeline/SnapshotManager.h
+    Source/CommonFramework/VideoPipeline/SnapshotManager_Tests.cpp
+    Source/CommonFramework/VideoPipeline/SnapshotManager_Tests.h
     Source/CommonFramework/VideoPipeline/Stats/CpuUtilizationStats.cpp
     Source/CommonFramework/VideoPipeline/Stats/CpuUtilizationStats.h
     Source/CommonFramework/VideoPipeline/Stats/MemoryUtilizationStats.cpp
@@ -850,6 +851,7 @@ file(GLOB LIBRARY_SOURCES
     Source/CommonFramework/VideoPipeline/VideoFeed.h
     Source/CommonFramework/VideoPipeline/VideoFormats.cpp
     Source/CommonFramework/VideoPipeline/VideoFormats.h
+    Source/CommonFramework/VideoPipeline/VideoFrameCache.h
     Source/CommonFramework/VideoPipeline/VideoOverlay.cpp
     Source/CommonFramework/VideoPipeline/VideoOverlay.h
     Source/CommonFramework/VideoPipeline/VideoOverlayOption.cpp

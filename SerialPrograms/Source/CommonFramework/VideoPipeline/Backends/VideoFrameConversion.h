@@ -22,6 +22,7 @@
 #define PokemonAutomation_VideoPipeline_VideoFrameConversion_H
 
 #include <atomic>
+#include <functional>
 #include <mutex>
 #include <QVideoFrame>
 #include "Common/Cpp/Time.h"
@@ -30,6 +31,7 @@
 namespace PokemonAutomation{
 
 class Logger;
+class VideoFrame;
 
 
 //  YUV to RGB: the factors times 1024.
@@ -76,6 +78,11 @@ public:
     //  program (one frame a second, by whichever converter has one), and its
     //  choice for a video (size and format) is taken by every converter.
     ImageRGB32 convert(const QVideoFrame& frame);
+
+    //  A frame of any source: a Qt frame as above; one of another kind converts
+    //  itself (VideoFrame::to_ImageRGB32()), in full range when
+    //  "force_full_range" says so.
+    ImageRGB32 convert(const VideoFrame& frame, const std::function<bool()>& force_full_range);
 
     static constexpr int DECIDING = -1;
     static constexpr int USE_QT = -2;

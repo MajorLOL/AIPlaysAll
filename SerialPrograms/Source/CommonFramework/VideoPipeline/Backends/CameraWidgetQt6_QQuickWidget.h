@@ -23,8 +23,9 @@
 #include "CommonFramework/Tools/StatAccumulator.h"
 #include "CommonFramework/VideoPipeline/VideoSource.h"
 #include "CommonFramework/VideoPipeline/CameraInfo.h"
-#include "QVideoFrameCache.h"
-#include "SnapshotManager.h"
+#include "CommonFramework/VideoPipeline/VideoFrameCache.h"
+#include "CommonFramework/VideoPipeline/SnapshotManager.h"
+#include "VideoFrameQt.h"
 #include "CameraImplementations.h"
 
 //#include <iostream>
@@ -175,7 +176,8 @@ private:
 
 
 private:
-    QVideoFrameCache m_last_frame;
+    VideoFrameCache m_last_frame;
+    QVideoFrameDuplicateFilter m_duplicate_filter;
     SnapshotManager m_snapshot_manager;
 };
 

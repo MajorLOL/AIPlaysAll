@@ -11,6 +11,8 @@
 #include <QQuickItem>
 #include "Common/Cpp/ScopeExit.h"
 #include "Common/Qt/Redispatch.h"
+#include "CommonFramework/GlobalSettingsPanel.h"
+#include "CommonFramework/VideoPipeline/VideoPipelineOptions.h"
 #include "VideoFrameQt.h"
 #include "QFormatAggregator.h"
 #include "MediaServicesQt6.h"
@@ -105,7 +107,9 @@ CameraVideoSource::CameraVideoSource(
     : VideoSource(logger, true)
     , m_logger(logger)
     , m_last_frame(logger)
-    , m_snapshot_manager(logger, m_last_frame)
+    , m_snapshot_manager(logger, m_last_frame, []() -> bool{
+        return GlobalSettings::instance().VIDEO_PIPELINE->FORCE_FULL_COLOR_RANGE;
+    })
 {
     if (!info){
         return;
@@ -228,11 +232,12 @@ void CameraVideoSource::init(
                 }
                 return;
             }
-            WallClock now = current_time();
-            if (!m_last_frame.push_frame(frame, now)){
+            if (!m_duplicate_filter.accept(frame)){
                 return;
             }
-            report_source_frame(std::make_shared<QtVideoFrame>(now, frame));
+            std::shared_ptr<const VideoFrame> video_frame = std::make_shared<QtVideoFrame>(current_time(), frame);
+            m_last_frame.push_frame(video_frame);
+            report_source_frame(std::move(video_frame));
         },
         Qt::DirectConnection
     );
