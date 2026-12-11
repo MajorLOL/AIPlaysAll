@@ -1617,6 +1617,12 @@ QWidget* channels_page(QWidget* parent){
         "Programs: the end of every program (done, stopped, or an error), when it sent no message of its own.\n"
         "Story: a badge that a story program (AutoStory) wins."
     ));
+    layout->addWidget(label(page, "ppCardText",
+        "The picture and the clip of a shiny come from the capture card, on this computer. A program with "
+        "\"Take Video\" also presses Capture on the Switch: without a microSD card, a Switch 1 keeps only 100 "
+        "videos and 1,000 screenshots, and once that is full it makes no new one. Delete old ones in the Album, "
+        "or put a microSD card in the Switch."
+    ));
 
     section(page, layout, "Webhooks");
     layout->addWidget(label(page, "ppCardText",

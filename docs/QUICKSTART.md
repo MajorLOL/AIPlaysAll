@@ -26,6 +26,8 @@ The capture card is chosen on the page with the programs: pick it in the video l
 
 To check everything at once: **About**, then **Run the self-test**. It checks the capture card, the board, the timing, the resources and more, without pressing anything.
 
+Shiny hunts that record a video on the Switch (the option *Take Video*) press Capture on the console. Without a microSD card a Switch 1 keeps only 100 videos and 1,000 screenshots; once that is full, Capture does nothing and the shiny has no video on the Switch. Delete old ones in the Album, or put a microSD card in the Switch. The picture and the clip that AIPlaysAll sends to Discord come from the capture card and are saved on the computer (`Screenshots/ShinyClips`), so they do not depend on this.
+
 ## 3. Your first program: FireRed / LeafGreen AutoStory
 
 AutoStory plays the story of Pokémon FireRed or LeafGreen on the Switch by itself. It is a beta.
