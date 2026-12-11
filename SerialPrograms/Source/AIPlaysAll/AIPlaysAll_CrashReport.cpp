@@ -65,7 +65,7 @@ namespace{
 
 const char* const CRASH_TEXT_NAME = "Crash.txt";
 const char* const CRASH_LOG_NAME = "Log.log";
-const char* const CRASH_DUMP_NAME = "Minidump.dmp";
+[[maybe_unused]] const char* const CRASH_DUMP_NAME = "Minidump.dmp";   //  Windows only
 const char* const CRASH_MD_NAME = "Crash.md";
 const char* const CRASH_OFFERED_NAME = "Offered";
 
