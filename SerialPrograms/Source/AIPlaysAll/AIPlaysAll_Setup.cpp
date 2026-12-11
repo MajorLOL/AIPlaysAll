@@ -7046,6 +7046,9 @@ private:
                 m_selected = (int)c;
             }
         }
+        if (const HomeProgram* picked = selected_program(); picked != nullptr && picked->runs){
+            m_last_runs = picked->name;
+        }
         m_items.clear();
         double y = 0;
         QString section = "\x01";
@@ -7084,6 +7087,9 @@ private:
     }
     void select_view(int view){
         m_selected = std::max(0, std::min((int)m_view.size() - 1, view));
+        if (const HomeProgram* picked = selected_program(); picked != nullptr && picked->runs){
+            m_last_runs = picked->name;
+        }
         ensure_visible();
         //  A program that is picked shows its options next to the list.
         open_options();
@@ -7232,17 +7238,41 @@ private:
             return false;
         }
         if (m_run == RunState::NONE){
-            const HomeProgram* program = selected_program();
-            return program != nullptr && program->runs;
+            return keys_program() != nullptr;
         }
         return m_run != RunState::STOPPING;
+    }
+    //  The program that is opened for the keyboard: the one that is picked,
+    //  or, while settings are picked or the search hides every program, the
+    //  last program that was picked here, else the first of the game that
+    //  runs (Dennis, 11 December 2026, build 0.3.0.78: "Game Settings" was
+    //  picked, so there was no button, a click on the picture did nothing and
+    //  W, A, S and D went into the search, which then hid every program).
+    const HomeProgram* keys_program() const{
+        const HomeProgram* picked = selected_program();
+        if (picked != nullptr && picked->runs){
+            return picked;
+        }
+        const HomeProgram* first = nullptr;
+        for (const HomeProgram& program : m_programs){
+            if (!program.runs){
+                continue;
+            }
+            if (!m_last_runs.isEmpty() && program.name == m_last_runs){
+                return &program;
+            }
+            if (first == nullptr){
+                first = &program;
+            }
+        }
+        return first;
     }
     void keys_on(Canvas& canvas){
         if (m_keys_on || !keys_offered(canvas)){
             return;
         }
         if (m_run == RunState::NONE){
-            const HomeProgram* program = selected_program();
+            const HomeProgram* program = keys_program();
             flush_options();
             //  The program gets the capture card, as when it runs here.
             m_input.borrow(canvas.app().program_picture);
@@ -9826,6 +9856,7 @@ private:
     std::vector<Item> m_items;
     double m_content = 0;
     int m_selected = -1;                    //  index in m_view
+    QString m_last_runs;                    //  the last program picked that runs (keys_program())
     QString m_query;
     Smooth m_scroll;
 
@@ -20393,7 +20424,9 @@ int run_setup_test(QApplication& application, const QString& folder){
                 QKeyEvent event(type, key, Qt::NoModifier, text);
                 QCoreApplication::sendEvent(&window_screen, &event);
             };
-            checker.check(!window_screen.has_hit("play-keys"), "settings have no console to play");
+            //  Settings picked: the keyboard still plays (it opens a program
+            //  that runs, see below), so the button is there.
+            checker.check(window_screen.has_hit("play-keys"), "with settings picked, 'Play with the keyboard' is still there");
             window_screen.click("prog:3");
             window_screen.wait(0.3);
             checker.check(window_screen.has_hit("play-keys"), "a program has 'Play with the keyboard' on its picture");
@@ -20472,6 +20505,47 @@ int run_setup_test(QApplication& application, const QString& folder){
             window_screen.wait(0.3);
             checker.check(window_screen.page_state().contains(";run=none;") && window_screen.page_state().contains(";keys=page;"),
                 "Escape gives them back");
+            //  Settings picked, or a search that hides every program (Dennis,
+            //  11 December 2026, build 0.3.0.78: "Game Settings" was picked,
+            //  a click on the picture did nothing and W, A, S, D went into
+            //  the search): the picture still plays, with the program picked
+            //  last that runs.
+            window_screen.click("prog:9");
+            window_screen.wait(0.3);
+            checker.check(window_screen.page_state().startsWith("selected=Game Settings;") && window_screen.has_hit("play-picture"),
+                "with settings picked the picture can still be clicked");
+            window_screen.click("play-picture");
+            window_screen.wait(0.3);
+            send(QEvent::KeyPress, Qt::Key_A, "a");
+            send(QEvent::KeyRelease, Qt::Key_A, "a");
+            window_screen.wait(0.2);
+            checker.check(window_screen.page_state().startsWith("selected=Game Settings;query=;")
+                && window_screen.page_state().contains(";run=playing;running=Push Joy Sticks;keys=console;")
+                && record.keys.endsWith("+A-A"),
+                "it opens the program picked last and the keys go to its console");
+            window_screen.press_key(Qt::Key_Escape);
+            window_screen.wait(0.3);
+            window_screen.press_key(Qt::Key_Z, Qt::NoModifier, "z");
+            window_screen.press_key(Qt::Key_Q, Qt::NoModifier, "q");
+            window_screen.wait(0.2);
+            checker.check(window_screen.page_state().contains(";query=zq;") && window_screen.page_state().contains(";run=none;"),
+                "Escape gives them back; typing searches again (here: nothing matches)");
+            checker.check(window_screen.has_hit("play-picture"), "with no program left by the search the picture can still be clicked");
+            window_screen.click("play-picture");
+            window_screen.wait(0.3);
+            send(QEvent::KeyPress, Qt::Key_D, "d");
+            send(QEvent::KeyRelease, Qt::Key_D, "d");
+            window_screen.wait(0.2);
+            checker.check(window_screen.page_state().contains(";query=zq;")
+                && window_screen.page_state().contains(";run=playing;running=Push Joy Sticks;keys=console;")
+                && record.keys.endsWith("+D-D"),
+                "and the keys go to the console, not into the search");
+            window_screen.press_key(Qt::Key_Escape);
+            window_screen.wait(0.3);
+            window_screen.press_key(Qt::Key_Delete);
+            window_screen.wait(0.2);
+            checker.check(window_screen.page_state().contains(";query=;") && window_screen.page_state().contains(";run=none;"),
+                "Escape gives them back again");
             //  Over the whole screen, Enter is A of the console and does not
             //  leave the picture (Dennis, build 0.3.0.74: the first A closed
             //  it); with nothing running, it gives the console the keyboard.
