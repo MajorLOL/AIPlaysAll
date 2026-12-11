@@ -233,7 +233,8 @@ void PrizeCornerReset::program(SingleSwitchProgramEnvironment& env, ProControlle
                     NOTIFICATION_SHINY,
                     COLOR_YELLOW,
                     "Shiny found!",
-                    {}, "",
+                    //  AIPlaysAll: which Pokemon the program resets for.
+                    {{"Target:", SLOT.database().find(SLOT.current_value())->display}}, "",
                     screen,
                     true
                 );

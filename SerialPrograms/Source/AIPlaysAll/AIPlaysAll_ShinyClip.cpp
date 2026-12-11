@@ -16,6 +16,8 @@
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/Notifications/ProgramNotifications.h"
 #include "CommonFramework/Tools/VideoStream.h"
+#include "CommonFramework/VideoPipeline/VideoFeed.h"
+#include "Pokemon/Resources/Pokemon_PokemonNames.h"
 #include "AIPlaysAll_ShinyClip.h"
 
 namespace PokemonAutomation{
@@ -128,6 +130,79 @@ void send_shiny_clip(
         "",
         path
     );
+}
+
+
+std::string shiny_species_text(const std::string& species){
+    if (species.empty()){
+        return "not read";
+    }
+    const Pokemon::PokemonNames* names = Pokemon::get_pokemon_name_nothrow(species);
+    if (names != nullptr && !names->display_name().empty()){
+        return names->display_name();
+    }
+    //  A slug (only small letters, digits and dashes) that is not known.
+    bool slug = true;
+    for (const char c : species){
+        if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-')){
+            slug = false;
+        }
+    }
+    if (!slug){
+        return species;
+    }
+    std::string text;
+    bool start = true;
+    for (const char c : species){
+        if (c == '-'){
+            text += ' ';
+            start = true;
+        }else{
+            text += start && c >= 'a' && c <= 'z' ? (char)(c - 'a' + 'A') : c;
+            start = false;
+        }
+    }
+    return text;
+}
+
+std::vector<std::pair<std::string, std::string>> shiny_found_fields(
+    const std::string& species,
+    std::vector<std::pair<std::string, std::string>> fields
+){
+    std::vector<std::pair<std::string, std::string>> out;
+    if (!species.empty()){
+        out.emplace_back("Species:", shiny_species_text(species));
+    }
+    for (auto& field : fields){
+        if (!field.second.empty()){
+            out.emplace_back(std::move(field));
+        }
+    }
+    return out;
+}
+
+void send_shiny_found(
+    ProgramEnvironment& env, VideoStream& stream,
+    EventNotificationOption& settings,
+    const std::string& program,
+    const std::string& species,
+    std::vector<std::pair<std::string, std::string>> fields
+){
+    stream.log(
+        "A shiny" + (species.empty() ? std::string() : " " + shiny_species_text(species)) +
+        ": the message \"Shiny found\" with the picture of the screen.",
+        COLOR_BLUE
+    );
+    send_program_notification(
+        env, settings,
+        COLOR_YELLOW,
+        "Shiny found!",
+        shiny_found_fields(species, std::move(fields)),
+        "",
+        stream.video().snapshot(),
+        true
+    );
+    send_shiny_clip(env, stream, settings, program);
 }
 
 

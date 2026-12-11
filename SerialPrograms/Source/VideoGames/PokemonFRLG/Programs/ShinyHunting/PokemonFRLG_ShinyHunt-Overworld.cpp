@@ -120,12 +120,14 @@ void ShinyHuntOverworld::program(SingleSwitchProgramEnvironment& env, ProControl
         if (encounter_shiny){
             stats.shinies++;
             env.update_stats();
+            //  AIPlaysAll: the species (read when the game language is set) in the message.
+            const std::string species = SPECIES_TALLY.count(env.console, true);
             send_program_notification(
                 env,
                 NOTIFICATION_SHINY,
                 COLOR_YELLOW,
                 "Shiny found!",
-                {}, "",
+                AIPlaysAll::shiny_found_fields(species, {}), "",
                 env.console.video().snapshot(),
                 true
             );
@@ -134,7 +136,6 @@ void ShinyHuntOverworld::program(SingleSwitchProgramEnvironment& env, ProControl
             }
             //  AIPlaysAll: a clip of the last seconds, in Screenshots/ShinyClips and in a message.
             AIPlaysAll::send_shiny_clip(env, env.console, NOTIFICATION_SHINY, "ShinyHunt-Overworld");
-            SPECIES_TALLY.count(env.console, true);
             break;
         }
 
