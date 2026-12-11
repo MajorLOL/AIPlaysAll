@@ -285,6 +285,10 @@ struct SetupRequest{
     //  windows, as if its user had (what is open there is saved the way it is
     //  when its window is closed).
     std::function<void(const QString& id)> instance_close;
+    //  AIPlaysAll: the overview is under an installation that the main window
+    //  shows (it stays visible there, under the installation's window): it is
+    //  then drawn once a second, not sixty times (11 December 2026).
+    std::function<bool()> overview_covered;
 
     //  The button in the corner of every other screen that is a window of its
     //  own: it shows the overview (the screen puts its own window away). Empty:

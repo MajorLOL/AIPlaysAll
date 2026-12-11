@@ -228,6 +228,9 @@ public:
         request.instance_close = [this](const QString& id){
             close_installation(id);
         };
+        request.overview_covered = [this]{
+            return !m_current.isEmpty();
+        };
         m_view = make_overview_view(this, request);
         m_view->widget()->setGeometry(rect());
         m_view->widget()->show();

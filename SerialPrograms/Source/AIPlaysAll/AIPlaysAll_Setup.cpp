@@ -453,6 +453,21 @@ public:
     virtual QRectF changed_part(){
         return QRectF();
     }
+    //  AIPlaysAll: the changed part can be drawn on its own now (nothing of
+    //  the page over it that paint_part() leaves out). The window then draws
+    //  only the background and that part for a new picture of the video,
+    //  not the whole page clipped to it (11 December 2026: the whole page,
+    //  45 ms, fifteen times a second, was the largest part of the PC).
+    virtual bool can_paint_part() const{
+        return false;
+    }
+    //  Draws what is in changed_part() (in the design's coordinates), as
+    //  paint() would draw it there. Adds no hits: they stay from paint().
+    virtual void paint_part(Canvas& canvas, QPainter& painter, double t){
+        (void)canvas;
+        (void)painter;
+        (void)t;
+    }
     //  A widget of the page that draws itself (the program, with its video):
     //  the window leaves it out when it draws the page again by itself.
     virtual QWidget* covered() const{
@@ -586,6 +601,11 @@ public:
 
     //  ---- for the pages
     void add_hit(const QString& id, const QRectF& rect, bool enabled = true, bool tab_stop = true){
+        //  Drawing only the part of the video (see paintEvent()): the hits
+        //  of the whole page stay as they are.
+        if (m_painting_part){
+            return;
+        }
         m_hits.push_back({id, rect, enabled, tab_stop});
     }
     bool hovered(const QString& id) const{
@@ -1474,6 +1494,13 @@ private:
     double m_page_time = 0;
     //  The time since the window drew a calm page by itself (see tick()).
     double m_calm_wait = 0;
+    //  AIPlaysAll: the part of the page asked to be drawn for a new picture
+    //  of the video, in the window's pixels (see tick() and paintEvent()).
+    //  Empty when the whole page has to be drawn.
+    QRect m_part_rect;
+    bool m_painting_part = false;
+    //  The time since the overview under an installation was drawn (tick()).
+    double m_covered_wait = 1.0;
     //  The window is on the screen (see tick()).
     bool m_on_screen = true;
     double m_screen_wait = 0;
@@ -6516,6 +6543,36 @@ public:
         }
         m_drawn_serial = serial;
         return m_video_rect;
+    }
+    //  The picture alone, when nothing that paint() draws after it lies over
+    //  it: not in full screen, no list of cards or advice open, and the
+    //  options (wide or not) not over it. The log and the timeline over the
+    //  picture (the largest layout) are drawn with it in paint_part().
+    virtual bool can_paint_part() const override{
+        //  (The name of a layout under the mouse comes down over its top.)
+        if (m_video_full || m_full.value > 0.004 || m_source_open || m_advice_open || m_layout_named >= 0){
+            return false;
+        }
+        if (m_open.value > 0.004 && m_options_rect.intersects(m_video_rect)){
+            return false;
+        }
+        return true;
+    }
+    virtual void paint_part(Canvas& canvas, QPainter& painter, double t) override{
+        const Intro in = intro_for(canvas);
+        const double a_body = eo(prog(t, in.sub, in.sub + 0.6));
+        const double wide = clamp01(m_wide.value * m_open.value) * (1.0 - m_away.value);
+        const double right = a_body * (1.0 - wide);
+        if (right <= 0.01){
+            return;
+        }
+        paint_video(canvas, painter, right);
+        if (m_log_rect.intersects(m_video_rect)){
+            paint_log(canvas, painter, right * m_log_alpha);
+        }
+        if (m_lanes_rect.intersects(m_video_rect)){
+            paint_lanes(canvas, painter, right * m_lanes_alpha);
+        }
     }
 
     //  ---- time
@@ -14366,6 +14423,18 @@ void Canvas::tick(){
         if (!m_on_screen){
             return;
         }
+        //  AIPlaysAll: the overview of the main window under the installation
+        //  that it shows: nobody sees it, but the tests and the overview's
+        //  buttons read what was drawn last, so once a second.
+        if (m_request.overview_covered && m_request.overview_covered()){
+            m_covered_wait += dt;
+            if (m_covered_wait >= 1.0){
+                m_covered_wait = 0;
+                update();
+            }
+            return;
+        }
+        m_covered_wait = 1.0;
     }
     //  A page on which nothing moves (the page of a program) is drawn five
     //  times a second, without the widget that draws itself (the program and
@@ -14377,16 +14446,20 @@ void Canvas::tick(){
         (!m_since_input.isValid() || m_since_input.elapsed() > 1000) && m_page->calm(m_page_time);
     if (!calm){
         m_calm_wait = 0;
+        m_part_rect = QRect();
         update();
         return;
     }
     //  A new picture of the video: only its part, at once.
     const QRectF part = m_page->changed_part();
     if (!part.isEmpty()){
-        update(QRectF(
+        const QRect rect = QRectF(
             m_offset.x() + part.x() * m_scale, m_offset.y() + part.y() * m_scale,
             part.width() * m_scale, part.height() * m_scale
-        ).toAlignedRect().adjusted(-2, -2, 2, 2));
+        ).toAlignedRect().adjusted(-2, -2, 2, 2);
+        //  Drawn on its own when the page can (paintEvent()).
+        m_part_rect = m_page->can_paint_part() ? rect : QRect();
+        update(rect);
     }
     //  Five times a second (9 December 2026: ten times a second, drawing the
     //  window was still the largest part of an installation, about 8% of the
@@ -15242,12 +15315,33 @@ void Canvas::paint_top_shade(QPainter& painter){
     painter.restore();
 }
 
-void Canvas::paintEvent(QPaintEvent*){
+void Canvas::paintEvent(QPaintEvent* event){
     UsageScope usage(UsagePart::WINDOW);
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing, true);
     painter.setRenderHint(QPainter::TextAntialiasing, true);
     painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+    //  AIPlaysAll: only a new picture of the video on a calm page (tick()):
+    //  the background under it and the video, not the whole page clipped to
+    //  it. Anything more asked to be drawn with it (Qt joins what is asked
+    //  before it draws) makes the rectangle larger: then the whole page.
+    if (!m_part_rect.isEmpty() && event != nullptr && m_part_rect.contains(event->rect()) &&
+        m_page && m_intro == IntroState::NONE && m_page->can_paint_part()
+    ){
+        painter.setClipRect(event->rect());
+        painter.fillRect(event->rect(), Qt::black);
+        paint_background(painter);
+        if (shows_top_bar() || shows_overview_button()){
+            paint_top_shade(painter);
+        }
+        painter.translate(m_offset);
+        painter.scale(m_scale, m_scale);
+        m_painting_part = true;
+        m_page->paint_part(*this, painter, m_page_time);
+        m_painting_part = false;
+        return;
+    }
+    m_part_rect = QRect();
     painter.fillRect(rect(), Qt::black);
     if (m_intro == IntroState::FILM){
         //  The film is on the window over this one (the test draws it here).
