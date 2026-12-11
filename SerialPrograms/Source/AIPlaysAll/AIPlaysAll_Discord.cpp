@@ -1333,33 +1333,18 @@ private:
     //  taken once its first part is set.
     void watch_story(){
         const StoryProgress story = story_progress();
-        if (!story.running || story.part_number == 0){
+        const std::vector<size_t> won = m_badges.new_badges(story);
+        if (won.empty() || !discord_settings().MESSAGES.BADGES){
             return;
         }
-        size_t had = 0;
-        for (size_t i = 0; i < story.badges.size() && i < story.badges_had.size(); i++){
-            had += story.badges_had[i] ? 1 : 0;
-        }
-        if (story.started_when != m_story_started){
-            m_story_started = story.started_when;
-            m_badges_seen = had;
-            return;
-        }
-        if (had <= m_badges_seen){
-            m_badges_seen = had;
-            return;
-        }
-        for (size_t i = m_badges_seen; i < had && i < story.badges.size(); i++){
-            if (!discord_settings().MESSAGES.BADGES){
-                break;
-            }
+        const size_t had = badges_had_count(story);
+        for (size_t i : won){
             send_message(
                 story.badges[i] + " Badge", COLOR_DONE,
                 badge_fields(story, i, had, now_ms()),
                 {"Story"}, false
             );
         }
-        m_badges_seen = had;
     }
 
     //  A run that seems stuck while it runs (AIPlaysAll_StuckWatch.h): what
@@ -1486,8 +1471,7 @@ private:
     QString m_leader_name;
     std::vector<PresenceInput> m_others;
     //  The badges of the story program that runs (watch_story()).
-    int64_t m_story_started = 0;
-    size_t m_badges_seen = 0;
+    BadgeWatch m_badges;
     //  A run that seems stuck (watch_stuck()).
     StuckRules m_stuck;
 };
@@ -1553,6 +1537,18 @@ void send_message(
     note("Discord: \"" + title + "\" sent to " + std::to_string(count) + " webhook(s) (tags " + tag_text + ").");
 }
 
+//  How long since the badge before "badge" was won in this run (empty when
+//  that one was had at the start, or there is none).
+static std::string since_last_badge(const StoryProgress& story, size_t badge, int64_t now){
+    if (badge == 0 || badge > story.badges_won_when.size()){
+        return "";
+    }
+    const int64_t before = story.badges_won_when[badge - 1];
+    const int64_t at = badge < story.badges_won_when.size() && story.badges_won_when[badge] > 0
+        ? story.badges_won_when[badge] : now;
+    return before > 0 && at > before ? duration_text(at - before) : std::string();
+}
+
 std::vector<std::pair<std::string, std::string>> badge_fields(
     const StoryProgress& story, size_t badge, size_t had, int64_t now
 ){
@@ -1562,12 +1558,14 @@ std::vector<std::pair<std::string, std::string>> badge_fields(
         {"Badges:", std::to_string(had) + "/" + std::to_string(story.badges.size())},
         {"Now:", story.chapter > 0 ? "Chapter " + std::to_string(story.chapter) + ": " + story.part : story.part},
         {"Run time:", story.started_when > 0 && now > story.started_when ? duration_text(now - story.started_when) : std::string()},
+        {"Since the last badge:", since_last_badge(story, badge, now)},
     };
 }
 
 std::vector<std::pair<std::string, std::string>> program_end_fields(
     const std::string& title, ProgramEnd end, const std::string& reason,
-    const std::string& stats, int64_t ran_ms, const QString& story, const QString& installation
+    const std::string& stats, int64_t ran_ms, const QString& story, const QString& installation,
+    const std::string& run_summary
 ){
     std::string counters = stats;
     while (!counters.empty() && (counters.back() == '\n' || counters.back() == '\r' || counters.back() == ' ')){
@@ -1583,6 +1581,7 @@ std::vector<std::pair<std::string, std::string>> program_end_fields(
         {end == ProgramEnd::FAILED ? "Error:" : "Why:", end == ProgramEnd::STOPPED ? std::string() : why},
         {"Ran for:", ran_ms > 0 ? duration_text(ran_ms) : std::string()},
         {"Where:", story.toStdString()},
+        {"This run:", run_summary},
         {"Counters:", counters},
     };
 }
@@ -1621,8 +1620,10 @@ void program_ended(
     }
     //  A story program: where it was, if it ran in this run.
     QString story;
+    std::string summary;
     StoryProgress last = last_story_progress();
     if (!last.game.empty() && last.started_when > 0 && last.started_when >= now_ms() - ran_ms - 5000){
+        summary = story_run_summary(last);
         last.running = true;
         RunResets resets = run_resets();
         resets.running = resets.known;
@@ -1632,7 +1633,7 @@ void program_ended(
     std::string heading = "Program " + std::string(what);
     send_message(
         heading, end == ProgramEnd::FINISHED ? COLOR_DONE : end == ProgramEnd::STOPPED ? COLOR_ENDED : COLOR_FAILED,
-        program_end_fields(title, end, reason, stats, ran_ms, story, installation),
+        program_end_fields(title, end, reason, stats, ran_ms, story, installation, summary),
         {"Programs"}, end == ProgramEnd::FAILED
     );
 }
@@ -2249,6 +2250,9 @@ int run_discord_self_check(QString& log){
             failed++;
         }
     };
+    const auto check_text = [&](bool ok, const std::string& what){
+        check(ok, what.c_str());
+    };
 
     //  A frame, read back; half a frame waits; a length that cannot be right.
     {
@@ -2401,8 +2405,9 @@ int run_discord_self_check(QString& log){
         const std::vector<std::pair<std::string, std::string>> stopped = program_end_fields(
             "Pokemon GO: Auto play", ProgramEnd::STOPPED, "ignored", "Caught: 12\nSpins: 30\n", 3723000, QString(), QString()
         );
-        check(stopped.size() == 6 && stopped[0].second == "Pokemon GO: Auto play" && stopped[1].second.empty() &&
-            stopped[2].second.empty() && !stopped[3].second.empty() && stopped[5].second == "Caught: 12\nSpins: 30",
+        check(stopped.size() == 7 && stopped[0].second == "Pokemon GO: Auto play" && stopped[1].second.empty() &&
+            stopped[2].second.empty() && !stopped[3].second.empty() && stopped[5].second.empty() &&
+            stopped[6].second == "Caught: 12\nSpins: 30",
             "a stopped program: its name, how long it ran and its counters, no reason");
         const std::vector<std::pair<std::string, std::string>> error_end = program_end_fields(
             "Pokemon FRLG: AutoStory", ProgramEnd::FAILED, "Player does not move.", "", 0,
@@ -2422,7 +2427,67 @@ int run_discord_self_check(QString& log){
         story.started_when = 1000;
         const std::vector<std::pair<std::string, std::string>> badge = badge_fields(story, 2, 3, 1000 + 7200000);
         check(badge[1].second == "Thunder Badge" && badge[2].second == "3/3" && badge[3].second == "Chapter 3: Lt. Surge" &&
-            !badge[4].second.empty(), "a badge: which one, how many, the chapter and the run time");
+            !badge[4].second.empty() && badge[5].second.empty(), "a badge: which one, how many, the chapter and the run time");
+
+        //  The summary of a run: from where to where, the badges it won and when.
+        StoryProgress run;
+        run.game = "Pokemon FireRed: AutoStory";
+        run.badges = {"Boulder", "Cascade", "Thunder", "Rainbow"};
+        run.badges_had = {true, true, true, false};
+        run.badges_won_when = {0, 1000 + 3600000, 1000 + 3 * 3600000 + 40 * 60000, 0};
+        run.started_when = 1000;
+        run.first_part_number = 10;
+        run.first_chapter = 2;
+        run.first_part = "Mt. Moon";
+        run.badges_at_start = 1;
+        run.part_number = 25;
+        run.chapter = 4;
+        run.part = "Celadon City";
+        const std::string summary = story_run_summary(run);
+        check_text(summary == "Chapter 2: Mt. Moon to Chapter 4: Celadon City, 2 new badges (Cascade at 1h 0m, Thunder at 3h 40m), 3/4 badges",
+            "the summary of a run: " + summary);
+        check(since_last_badge(run, 2, 0) == duration_text(2 * 3600000 + 40 * 60000) && since_last_badge(run, 1, 0).empty(),
+            "the time since the badge before, only when that one was won in the run");
+        const std::vector<std::pair<std::string, std::string>> with_run = program_end_fields(
+            "Pokemon FRLG: AutoStory", ProgramEnd::STOPPED, "", "", 1000, "Chapter 4", "", summary
+        );
+        check(with_run[5].first == "This run:" && with_run[5].second == summary, "the end of a story program has the summary");
+        run.part_number = 10;
+        run.chapter = 2;
+        run.part = "Mt. Moon";
+        run.badges_had = {true, false, false, false};
+        run.badges_won_when = {0, 0, 0, 0};
+        check_text(story_run_summary(run) == "Stayed at Chapter 2: Mt. Moon, no new badge, 1/4 badges",
+            "a run that did not get past its first part: " + story_run_summary(run));
+        check(story_run_summary(StoryProgress()).empty(), "no summary before the first part");
+
+        //  The watch of the badges: not those of the start, each new one once.
+        BadgeWatch watch;
+        run.running = true;
+        run.badges_at_start = 1;
+        run.badges_had = {true, true, false, false};
+        const std::vector<size_t> first = watch.new_badges(run);
+        const std::vector<size_t> again = watch.new_badges(run);
+        run.badges_had = {true, true, true, false};
+        const std::vector<size_t> next = watch.new_badges(run);
+        run.started_when = 5000;
+        run.badges_at_start = 3;
+        const std::vector<size_t> other_run = watch.new_badges(run);
+        check(first.size() == 1 && first[0] == 1 && again.empty() && next.size() == 1 && next[0] == 2 && other_run.empty(),
+            "the badge watch: a badge won just after the start counts, each once, a new run starts over");
+
+        //  The same in the Twitch chat.
+        run.badges_had = {true, true, true, false};
+        run.started_when = 1000;
+        check_text(Twitch::badge_line(run, 2, 3, 1000 + 2 * 3600000 + 5 * 60000) == "Thunder Badge won! 3/4 badges, 2h 5m into the run.",
+            "the badge in the chat: " + Twitch::badge_line(run, 2, 3, 1000 + 2 * 3600000 + 5 * 60000));
+        run.badges_won_when = {0, 0, 1000 + 60000, 0};
+        const std::string end_line = Twitch::run_end_line(run, run.game, 500, 1000 + 4 * 3600000 + 12 * 60000);
+        check_text(end_line == "The run ended after 4h 12m: Stayed at Chapter 2: Mt. Moon, 1 new badge (Thunder at 1m 0s), 3/4 badges.",
+            "the end of the run in the chat: " + end_line);
+        check(Twitch::run_end_line(run, "Chat test (no game)", 500, 2000).empty() &&
+            Twitch::run_end_line(run, run.game, 1000 + 3600000, 2000).empty(),
+            "no end line for the story of another program, or of an earlier run");
     }
 
     //  A run that seems stuck.

@@ -57,6 +57,39 @@ struct StoryProgress{
     //  empty when all goes well.
     std::string note;
     int64_t started_when = 0;
+    //  Where this run began (its first part; 0 = no part yet), for the
+    //  summary at its end (the badges then: badges_at_start).
+    size_t first_part_number = 0;
+    int first_chapter = 0;
+    std::string first_part;
+    //  When each badge was won in this run (ms since 1970; 0 = not in this
+    //  run: not had, or had at the start).
+    std::vector<int64_t> badges_won_when;
+};
+
+
+//  The number of badges had.
+size_t badges_had_count(const StoryProgress& progress);
+
+//  "4h 12m", "12m 5s", "45s".
+std::string short_duration(int64_t ms);
+
+//  What a run of a story program did, in one line, for Discord and the
+//  Twitch chat: "Chapter 3: Lt. Surge to Chapter 5: Koga, 2 new badges
+//  (Rainbow at 1h 5m, Soul at 3h 40m), 6/8 badges". Empty before its first
+//  part.
+std::string story_run_summary(const StoryProgress& progress);
+
+//  The badges a running story program wins, for a message on each:
+//  new_badges() gives those won since its last call (their places in
+//  "badges"). Not the badges it had at its first part: a new run (another
+//  started_when) counts from there.
+class BadgeWatch{
+public:
+    std::vector<size_t> new_badges(const StoryProgress& progress);
+private:
+    int64_t m_started = 0;
+    size_t m_seen = 0;
 };
 
 

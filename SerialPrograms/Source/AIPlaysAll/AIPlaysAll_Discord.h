@@ -227,10 +227,12 @@ void program_ended(
 std::vector<std::pair<std::string, std::string>> badge_fields(
     const StoryProgress& story, size_t badge, size_t had, int64_t now
 );
-//  The fields of that message (for the test).
+//  The fields of that message (for the test). "run_summary": what a story
+//  program did in the run (story_run_summary()).
 std::vector<std::pair<std::string, std::string>> program_end_fields(
     const std::string& title, ProgramEnd end, const std::string& reason,
-    const std::string& stats, int64_t ran_ms, const QString& story, const QString& installation
+    const std::string& stats, int64_t ran_ms, const QString& story, const QString& installation,
+    const std::string& run_summary = std::string()
 );
 
 //  A run seems stuck while it runs, or moves again (AIPlaysAll_StuckWatch.h;

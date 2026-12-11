@@ -54,6 +54,7 @@
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_Engine.h"
 #include "AIPlaysAll_Twitch.h"
 #include "AIPlaysAll_TwitchOverlay.h"
+#include "AIPlaysAll_StoryProgress.h"
 
 namespace PokemonAutomation{
 
@@ -148,6 +149,9 @@ public:
     StringOption ACCOUNT;
     StringOption CLIENT_ID;
     BooleanCheckBoxOption ANSWER;
+    //  A line in the chat for each badge of the story, and what the run did
+    //  at its end (AIPlaysAll_StoryProgress.h, story_run_summary()).
+    BooleanCheckBoxOption RUN_NEWS;
     SimpleIntegerOption<uint16_t> VOTE_SECONDS;
     SimpleIntegerOption<uint16_t> DEVIATION_MINUTES;
     BooleanCheckBoxOption SPEEDRUN;
@@ -260,6 +264,8 @@ private:
     const std::string m_account;
     std::string m_token;        //  (a new one after a refresh)
     const bool m_answer;
+    const bool m_run_news;
+    const int64_t m_created_ms;
     const std::string m_game;
     const int64_t m_base_ms;
     const bool m_speedrun;
@@ -290,6 +296,11 @@ private:
     std::atomic<bool> m_connected;
     //  The chat said that the channel was joined (on the thread only).
     bool m_joined = false;
+    //  The badges of the story (on the thread only), and the last line, said
+    //  as the stream ends: what the run did.
+    BadgeWatch m_badges;
+    int64_t m_badges_checked = 0;
+    std::string m_last_words;
 
     StatusFile m_status_file;
     std::unique_ptr<OverlayServer> m_overlay;
@@ -328,6 +339,15 @@ std::string deviation_goal(const Choice& choice, int64_t limit_ms);
 //  program does "path" (its steps), with the chat's tip as words of a
 //  viewer.
 std::string rescue_goal(const std::string& where, const std::string& path, const Choice& tip, int64_t limit_ms);
+
+//  The line in the chat for a badge the story won: "Thunder Badge won! 3/8
+//  badges, 2h 5m into the run." ("badge": its place in story.badges, "had":
+//  how many are had now.)
+std::string badge_line(const StoryProgress& story, size_t badge, size_t had, int64_t now);
+//  The last line of a stream as its program ends: "The run ended after 4h
+//  12m: <story_run_summary()>." Empty when the story is not that of the
+//  stream's program ("game", started with the stream at "stream_started").
+std::string run_end_line(const StoryProgress& story, const std::string& game, int64_t stream_started, int64_t now);
 
 
 }
