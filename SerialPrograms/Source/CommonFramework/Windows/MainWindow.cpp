@@ -267,11 +267,20 @@ MainWindow::MainWindow(QWidget* parent, bool app_test)
         });
     }
     //  Whether a newer build is out (and how the last update went), a while
-    //  after the window is up: not in the tests, not in a window of the host.
-    if (!app_test && !AIPlaysAll::is_embedded()){
+    //  after the window is up, and every half hour: not in the tests. Also
+    //  in installation 1 inside the main window (the host), the only way it
+    //  runs since 5 December 2026: skipped there, the check of every half
+    //  hour, the message after an update, "What's new" and the clean-up of
+    //  Updates/ never ran (11 December 2026: no "Update" in the top bar
+    //  during a run). start_update_check_at_start() itself keeps it to
+    //  installation 1.
+    if (!app_test){
         const AIPlaysAll::AboutInfo info = about_info();
         AIPlaysAll::start_update_check_at_start(this, info.project_url, info.build);
-        //  The self-test of the setup, in the background: a message only when
+    }
+    if (!app_test && !AIPlaysAll::is_embedded()){
+        //  The self-test of the setup, in the background (not in a window of
+        //  the host): a message only when
         //  something broke since the last time (AIPlaysAll_Checkup.h).
         AIPlaysAll::start_checkup_at_start(this);
     }
