@@ -406,6 +406,8 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Setup.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ShinyClip.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ShinyClip.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SwShRngMonitor.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SwShRngMonitor.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SwitchBoxes.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SwitchBoxes.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SwitchBoxesData.cpp`

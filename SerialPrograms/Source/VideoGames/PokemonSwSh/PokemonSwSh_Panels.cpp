@@ -70,6 +70,7 @@
 #include "Programs/RNG/PokemonSwSh_CramomaticRNG.h"
 #include "Programs/RNG/PokemonSwSh_DailyHighlightRNG.h"
 #include "Programs/RNG/PokemonSwSh_SeedFinder.h"
+#include "AIPlaysAll/AIPlaysAll_SwShRngMonitor.h"
 
 #include "Programs/PokemonSwSh_SynchronizedSpinning.h"
 #include "Programs/PokemonSwSh_RaidItemFarmerOKHO.h"
@@ -175,6 +176,9 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     ret.emplace_back("---- RNG ----");
     ret.emplace_back(make_SingleSwitchProgram<SeedFinder>());
     ret.emplace_back(make_SingleSwitchProgram<CramomaticRNG>());
+
+    ret.emplace_back("---- Modded Switch only ----");
+    ret.emplace_back(AIPlaysAll::SwShRng::make_RngMonitor());
 
     ret.emplace_back("---- Multi-Switch Programs ----");
     ret.emplace_back(make_MultiSwitchProgram<SynchronizedSpinning>());
