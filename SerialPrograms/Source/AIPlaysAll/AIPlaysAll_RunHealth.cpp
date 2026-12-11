@@ -843,7 +843,10 @@ void run_watch(){
         last_time = now;
 
         //  Where the processor goes, by part and by thread (AIPlaysAll_Usage.h).
-        usage_sample(elapsed, cores, sample.program_cpu, sample.pc_cpu);
+        usage_sample(
+            elapsed, cores, sample.program_cpu, sample.pc_cpu,
+            sample.program_memory, sample.pc_used, sample.pc_total
+        );
 
         std::vector<HealthWarning> warnings;
         std::string line;

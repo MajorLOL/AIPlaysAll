@@ -13614,6 +13614,32 @@ QString instance_state_text(const InstanceInfo& info){
     return T("Games");
 }
 
+//  What an installation uses, in short: "12%", "640 MB", "1.4 GB".
+QString usage_percent_text(double percent){
+    if (percent < 0.5){
+        return "<1%";
+    }
+    return QString::number((int)std::lround(percent)) + "%";
+}
+QString usage_memory_text(double bytes){
+    const double mb = bytes / (1024.0 * 1024.0);
+    if (mb < 1000){
+        return QString::number((int)std::lround(mb)) + " MB";
+    }
+    return QString::number(mb / 1024.0, 'f', 1) + " GB";
+}
+//  "CPU 12% · RAM 640 MB" (what is known of it); empty: nothing known.
+QString usage_line_text(double cpu, double memory){
+    QStringList parts;
+    if (cpu >= 0){
+        parts << T("CPU %1").arg(usage_percent_text(cpu));
+    }
+    if (memory > 0){
+        parts << T("RAM %1").arg(usage_memory_text(memory));
+    }
+    return parts.join(QString::fromUtf8(" \xc2\xb7 "));
+}
+
 //  The line of text over the name of a miniature, where a name is typed: Enter
 //  keeps it, Escape does not, and so does leaving it (a click elsewhere).
 class NameEdit : public QLineEdit{
@@ -13731,6 +13757,7 @@ public:
         );
 
         const double reveal = eo(prog(t, in.bar, in.bar + 0.8));
+        paint_total(painter, prog(t, in.sub, in.sub + 0.8));
         const TileGrid grid = tile_grid(m_infos.size() + 1);
         for (size_t c = 0; c < m_infos.size(); c++){
             paint_tile(canvas, painter, m_infos[c], tile_rect(grid, c), grid, reveal);
@@ -13905,6 +13932,7 @@ private:
     void refresh(){
         const SetupRequest& request = m_canvas->request();
         m_infos = request.instance_list ? request.instance_list() : std::vector<InstanceInfo>();
+        m_total = instance_usage_total(m_infos);
         //  Closed from here: "Closing..." until it does not run any more.
         for (InstanceInfo& info : m_infos){
             if (info.id == m_closing){
@@ -14012,6 +14040,17 @@ private:
         if (!chip.isEmpty()){
             draw_chip(painter, chip, picture.right() - 12, picture.top() + 28, kind, a, 20, 34, 13);
         }
+        //  What it uses, in the corner below (on a dark ground: the picture
+        //  under it can be light). Not when the miniature is too small for it.
+        const QString usage = info.running && !info.closing ? usage_line_text(info.cpu, info.memory) : QString();
+        if (!usage.isEmpty()){
+            const double width = draw_chip(painter, usage, 0, 0, ChipKind::RING, a, 18, 30, 11, true);
+            if (width <= picture.width() - 24){
+                const QRectF ground(picture.left() + 12, picture.bottom() - 12 - 30, width, 30);
+                panel(painter, ground, 15, QColor(0, 0, 0, (int)(170 * a)));
+                draw_chip(painter, usage, ground.right(), ground.center().y(), ChipKind::RING, a, 18, 30, 11);
+            }
+        }
 
         //  The name, and what it shows.
         const double x = picture.left() + 4;
@@ -14072,6 +14111,39 @@ private:
         }
     }
 
+    //  What the installations that run use together, at the right of the
+    //  heading, and the whole PC under it. The numbers come from the
+    //  usage.json of each (written every 10 s by its run health): reading
+    //  them costs nothing here but the files, once a second in refresh().
+    void paint_total(QPainter& painter, double a){
+        if (m_total.counted == 0 || a <= 0){
+            return;
+        }
+        const double right = TILE_X + TILE_AREA_W;
+        draw_text_cy(
+            painter,
+            m_total.counted == 1 ? T("The installation that runs uses") : T("The %1 installations that run use").arg(m_total.counted),
+            right, 104, ui_font(22, 500), white(0.62 * a), Qt::AlignRight
+        );
+        draw_text_cy(
+            painter, usage_line_text(m_total.cpu, m_total.memory),
+            right, 146, ui_font(36, 600), white(a), Qt::AlignRight
+        );
+        QStringList pc;
+        if (m_total.pc_cpu >= 0){
+            pc << T("CPU %1").arg(usage_percent_text(m_total.pc_cpu));
+        }
+        if (m_total.pc_memory_total > 0){
+            pc << T("RAM %1 of %2").arg(usage_memory_text(m_total.pc_memory_used), usage_memory_text(m_total.pc_memory_total));
+        }
+        if (!pc.isEmpty()){
+            draw_text_cy(
+                painter, T("The whole PC: %1").arg(pc.join(QString::fromUtf8(" \xc2\xb7 "))),
+                right, 186, ui_font(22, 500), white(0.62 * a), Qt::AlignRight
+            );
+        }
+    }
+
     void paint_new_tile(Canvas& canvas, QPainter& painter, const QRectF& tile, const TileGrid& grid, double reveal){
         const QString id = "inst-new";
         const bool hover = canvas.hovered(id);
@@ -14101,6 +14173,7 @@ private:
 
     Canvas* m_canvas;
     std::vector<InstanceInfo> m_infos;
+    InstanceUsageTotal m_total;
     std::vector<QPixmap> m_pictures;
     double m_clock = 0;
     double m_poll = 0;
