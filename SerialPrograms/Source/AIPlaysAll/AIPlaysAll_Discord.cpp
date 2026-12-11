@@ -9,6 +9,7 @@
 #include <atomic>
 #include <functional>
 #include <initializer_list>
+#include <map>
 #include <memory>
 #include <set>
 #include <QApplication>
@@ -17,6 +18,7 @@
 #include <QDateTime>
 #include <QDir>
 #include <QEvent>
+#include <QFile>
 #include <QFileInfo>
 #include <QFontDatabase>
 #include <QHBoxLayout>
@@ -30,6 +32,7 @@
 #include <QNetworkRequest>
 #include <QPointer>
 #include <QPushButton>
+#include <QSaveFile>
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QStringList>
@@ -53,6 +56,8 @@
 #include "Integrations/DiscordSettingsOption.h"
 #include "Integrations/DiscordWebhook.h"
 #include "Integrations/ProgramTracker.h"
+#include "CommonFramework/StaticGlobals.h"
+#include "AIPlaysAll_InstancePaths.h"
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_Obs.h"
@@ -78,6 +83,11 @@ const char* const WEBHOOK_HELP_URL = "https://support.discord.com/hc/en-us/artic
 //  Discord takes 5 changes of the status in 20 seconds: one each 15
 //  seconds at most, and only when something changed.
 const int PRESENCE_TICK_MS = 15000;
+//  Each installation tells the others what it shows (discord.json in its
+//  folder of Installations) this often; older than the second is gone.
+const int PRESENCE_SHARE_MS = 5000;
+const int64_t PRESENCE_SHARE_FRESH_MS = 20000;
+const char* const PRESENCE_SHARE_FILE = "discord.json";
 const int STREAM_WATCH_MS = 3000;
 //  After every pipe was tried: wait this long for the next round.
 const int64_t RETRY_MS = 30000;
@@ -466,50 +476,129 @@ QString story_status(const StoryProgress& progress, const RunResets& resets){
     return parts.join(" \u00b7 ");
 }
 
+namespace{
+
+//  One installation's two lines: the name, and how it goes ("Running") with
+//  what it counts or where its story is (without the stream).
+struct PresenceLines{
+    QString details;
+    QString state;
+    QString stats;
+};
+PresenceLines presence_lines(const PresenceInput& input){
+    PresenceLines lines;
+    if (input.program.isEmpty()){
+        lines.details = "In the menu";
+        lines.state = "Idle";
+        return lines;
+    }
+    lines.details = input.story_name.isEmpty() ? input.program : input.story_name;
+    lines.state = input.running ? "Running" : input.stopping ? "Stopping" : "Stopped";
+    //  A story program: where it is, as the programs page and the
+    //  overlay say it. Its counters (Steps, Wild Battles...) are added up
+    //  only when a step is done, so for a long step (a grind) they say 0
+    //  for many minutes, and its "Resets" also counts the soft reset that
+    //  loads the save at the start.
+    QString stats = input.story.isEmpty() ? input.stats : input.story;
+    stats.replace("\r\n", " · ").replace('\n', QString(" · "));
+    stats = stats.simplified();
+    if (input.stats_on){
+        lines.stats = stats;
+    }
+    return lines;
+}
+
+}
+
 QJsonObject presence_activity(const PresenceInput& input){
+    return presence_activity(std::vector<PresenceInput>{input});
+}
+
+QJsonObject presence_activity(const std::vector<PresenceInput>& inputs){
     QJsonObject activity;
     activity["type"] = 0;   //  "Playing"
+    if (inputs.empty()){
+        return activity;
+    }
+    const PresenceInput& own = inputs[0];
+
+    bool live = false;
+    QString channel;
+    std::vector<const PresenceInput*> programs;
+    for (const PresenceInput& input : inputs){
+        live = live || input.live;
+        if (channel.isEmpty() && input.live){
+            channel = input.channel;
+        }
+        if (!input.program.isEmpty()){
+            programs.push_back(&input);
+        }
+    }
+    if (channel.isEmpty()){
+        channel = own.channel;
+    }
+    //  Running ones first, else in the order of the installations.
+    std::stable_sort(programs.begin(), programs.end(), [](const PresenceInput* a, const PresenceInput* b){
+        return a->running && !b->running;
+    });
 
     QString details;
     QString state;
-    if (input.program.isEmpty()){
+    bool running = false;
+    int64_t since = 0;
+    if (programs.empty()){
         details = "In the menu";
-        state = input.live ? "Live on Twitch" : "Idle";
+        state = live ? "Live on Twitch" : "Idle";
+    }else if (programs.size() == 1){
+        PresenceInput one = *programs[0];
+        one.stats_on = own.stats_on;
+        const PresenceLines lines = presence_lines(one);
+        details = lines.details;
+        state = lines.state;
+        if (live){
+            state += " · live on Twitch";
+        }
+        if (!lines.stats.isEmpty()){
+            state += " · " + lines.stats;
+        }
+        running = one.running;
+        since = one.running ? one.since : 0;
     }else{
-        details = input.story_name.isEmpty() ? input.program : input.story_name;
-        state = input.running ? "Running" : input.stopping ? "Stopping" : "Stopped";
-        if (input.live){
-            state += " \u00b7 live on Twitch";
+        QStringList names;
+        QStringList states;
+        for (const PresenceInput* input : programs){
+            PresenceInput one = *input;
+            one.stats_on = own.stats_on;
+            const PresenceLines lines = presence_lines(one);
+            names.append(lines.details);
+            states.append(lines.stats.isEmpty() ? lines.state : lines.state + " · " + lines.stats);
+            if (one.running){
+                running = true;
+                if (one.since > 0 && (since == 0 || one.since < since)){
+                    since = one.since;
+                }
+            }
         }
-        //  A story program: where it is, as the programs page and the
-        //  overlay say it. Its counters (Steps, Wild Battles...) are added up
-        //  only when a step is done, so for a long step (a grind) they say 0
-        //  for many minutes, and its "Resets" also counts the soft reset that
-        //  loads the save at the start.
-        QString stats = input.story.isEmpty() ? input.stats : input.story;
-        stats.replace("\r\n", " \u00b7 ").replace('\n', QString(" \u00b7 "));
-        stats = stats.simplified();
-        if (input.stats_on && !stats.isEmpty()){
-            state += " \u00b7 " + stats;
-        }
+        details = names.join(" + ");
+        state = (live ? QString("Live on Twitch | ") : QString()) + states.join(" | ");
     }
     activity["details"] = fit(details);
     activity["state"] = fit(state);
-    if (input.since > 0){
+    if (since > 0){
         QJsonObject timestamps;
-        timestamps["start"] = (qint64)input.since;
+        timestamps["start"] = (qint64)since;
         activity["timestamps"] = timestamps;
     }
 
     QJsonObject assets;
-    if (input.pa_application){
+    if (own.pa_application){
         //  The pictures of Pokemon Automation's application.
         assets["large_image"] = "rotom";
         assets["large_text"] = "AIPlaysAll, on Pokemon Automation";
-        if (input.program.isEmpty()){
+        if (programs.empty()){
             assets["small_image"] = "idle";
             assets["small_text"] = "Idle";
-        }else if (input.running){
+        }else if (running){
             assets["small_image"] = "running";
             assets["small_text"] = "Running";
         }else{
@@ -522,21 +611,57 @@ QJsonObject presence_activity(const PresenceInput& input){
     }
     activity["assets"] = assets;
 
-    if (input.buttons_on){
+    if (own.buttons_on){
         QJsonArray buttons;
         QJsonObject github;
         github["label"] = "AIPlaysAll on GitHub";
         github["url"] = GITHUB_URL;
         buttons.append(github);
-        if (input.live && !input.channel.isEmpty()){
+        if (live && !channel.isEmpty()){
             QJsonObject twitch;
             twitch["label"] = "Watch on Twitch";
-            twitch["url"] = "https://www.twitch.tv/" + QString::fromLatin1(QUrl::toPercentEncoding(input.channel));
+            twitch["url"] = "https://www.twitch.tv/" + QString::fromLatin1(QUrl::toPercentEncoding(channel));
             buttons.append(twitch);
         }
         activity["buttons"] = buttons;
     }
     return activity;
+}
+
+QJsonObject presence_input_json(const PresenceInput& input){
+    QJsonObject json;
+    json["program"] = input.program;
+    json["running"] = input.running;
+    json["stopping"] = input.stopping;
+    json["stats"] = input.stats;
+    json["story_name"] = input.story_name;
+    json["story"] = input.story;
+    json["since"] = (qint64)input.since;
+    json["live"] = input.live;
+    json["channel"] = input.channel;
+    return json;
+}
+PresenceInput presence_input_from_json(const QJsonObject& json){
+    PresenceInput input;
+    input.program = json.value("program").toString();
+    input.running = json.value("running").toBool();
+    input.stopping = json.value("stopping").toBool();
+    input.stats = json.value("stats").toString();
+    input.story_name = json.value("story_name").toString();
+    input.story = json.value("story").toString();
+    input.since = (int64_t)json.value("since").toDouble();
+    input.live = json.value("live").toBool();
+    input.channel = json.value("channel").toString();
+    return input;
+}
+
+QString presence_leader(const std::vector<std::pair<QString, bool>>& told){
+    for (const auto& item : told){
+        if (item.second){
+            return item.first;
+        }
+    }
+    return QString();
 }
 
 
@@ -553,6 +678,7 @@ enum class Link{
     CONNECTING,
     READY,
     REFUSED,        //  Discord closed the connection (a wrong application ID)
+    FOLLOWER,       //  another installation shows the status, this one's too
 };
 
 QString pipe_name(int index){
@@ -581,7 +707,7 @@ public:
         , m_socket(new QLocalSocket(this))
         , m_timer(new QTimer(this))
         , m_watch(new QTimer(this))
-        , m_started(QDateTime::currentSecsSinceEpoch())
+        , m_share(new QTimer(this))
     {
         connect(m_socket, &QLocalSocket::connected, this, [this]{ on_connected(); });
         connect(m_socket, &QLocalSocket::readyRead, this, [this]{ on_read(); });
@@ -590,6 +716,10 @@ public:
         m_timer->setInterval(PRESENCE_TICK_MS);
         connect(m_timer, &QTimer::timeout, this, [this]{ tick(); });
         m_timer->start();
+        m_share->setInterval(PRESENCE_SHARE_MS);
+        connect(m_share, &QTimer::timeout, this, [this]{ share(); });
+        m_share->start();
+        share();
         m_watch->setInterval(STREAM_WATCH_MS);
         connect(m_watch, &QTimer::timeout, this, [this]{ watch_stream(); });
         m_watch->start();
@@ -630,6 +760,8 @@ public:
             return m_user.isEmpty() ? tr_ui("Connected to Discord.") : tr_ui("Connected to Discord as %1.").arg(m_user);
         case Link::REFUSED:
             return tr_ui("Discord refused the connection: %1").arg(m_refusal);
+        case Link::FOLLOWER:
+            return tr_ui("%1 shows the status in Discord, for every installation.").arg(m_leader_name);
         }
         return QString();
     }
@@ -640,7 +772,12 @@ public:
 
 private:
     QString application_id() const{
-        const QString own = QString::fromStdString((std::string)discord_settings().PRESENCE.APPLICATION_ID).trimmed();
+        //  The field is only shown (and only counts) in developer mode: it
+        //  changes only the name and the picture, and a wrong ID gives no
+        //  status at all.
+        const QString own = STATIC_GLOBALS.DEVELOPER_MODE
+            ? QString::fromStdString((std::string)discord_settings().PRESENCE.APPLICATION_ID).trimmed()
+            : QString();
         return own.isEmpty() ? QString(OWN_APPLICATION_ID) : own;
     }
 
@@ -655,6 +792,22 @@ private:
             m_link = Link::OFF;
             m_preview.clear();
             return;
+        }
+        if (m_follower){
+            //  Another installation shows the status, with this one's in it.
+            if (m_link == Link::READY){
+                send_activity(QJsonObject(), true);
+                m_socket->flush();
+            }
+            drop();
+            m_link = Link::FOLLOWER;
+            m_preview.clear();
+            return;
+        }
+        if (m_link == Link::FOLLOWER){
+            m_link = Link::OFF;
+            m_next_try = 0;
+            m_pipe = 0;
         }
         if (m_socket->state() != QLocalSocket::UnconnectedState && m_app != application_id()){
             note("Discord: the application ID changed; connecting again.");
@@ -786,7 +939,6 @@ private:
         input.pa_application = application_id() == PA_APPLICATION_ID;
         input.stats_on = options.STATS;
         input.buttons_on = options.BUTTONS;
-        input.since = m_started;
 
         const std::map<uint64_t, ProgramTrackingState> programs = ProgramTracker::instance().all_programs();
         const ProgramTrackingState* shown = nullptr;
@@ -796,7 +948,10 @@ private:
             }
         }
         if (shown != nullptr){
-            input.program = QString::fromStdString(shown->program_name);
+            //  The name in the list ("Pokemon FRLG: AutoStory"), not the
+            //  identifier ("PokemonFRLG:AutoStory").
+            const std::string title = program_title(shown->program_name);
+            input.program = QString::fromStdString(title.empty() ? shown->program_name : title);
             input.running = shown->state == ProgramState::RUNNING;
             input.stopping = shown->state == ProgramState::STOPPING;
             input.stats = QString::fromStdString(shown->stats);
@@ -804,6 +959,13 @@ private:
             if (story.running){
                 input.story_name = QString::fromStdString(story.game);
                 input.story = story_status(story, run_resets());
+                m_story_program = shown->program_name;
+                m_story_name = input.story_name;
+                m_story_line = input.story;
+            }else if (!input.running && shown->program_name == m_story_program){
+                //  Stopped: where the story was when it stopped.
+                input.story_name = m_story_name;
+                input.story = m_story_line;
             }
             if (input.running){
                 input.since = std::chrono::duration_cast<std::chrono::seconds>(
@@ -825,8 +987,80 @@ private:
     }
 
     void update(){
-        const QJsonObject activity = presence_activity(gather());
+        std::vector<PresenceInput> inputs{gather()};
+        for (const PresenceInput& other : m_others){
+            inputs.push_back(other);
+        }
+        const QJsonObject activity = presence_activity(inputs);
         send_activity(activity, false);
+    }
+
+    //  Every few seconds: tells the other installations what this one does,
+    //  and reads what they tell. The first installation (by number) that has
+    //  the status on shows it for all: Discord shows one status, and two
+    //  connections with the same application would take turns.
+    void share(){
+        const std::string scratch = shared_base_path();
+        const QString own_file = QString::fromStdString(instance_meta_path(scratch, current_instance())) + PRESENCE_SHARE_FILE;
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        const bool on = discord_settings().PRESENCE.ON;
+        if (on){
+            QJsonObject json;
+            json["updated"] = now;
+            json["pid"] = (qint64)QCoreApplication::applicationPid();
+            json["input"] = presence_input_json(gather());
+            QSaveFile file(own_file);
+            if (file.open(QIODevice::WriteOnly)){
+                file.write(QJsonDocument(json).toJson(QJsonDocument::Compact));
+                (void)file.commit();
+            }
+        }else{
+            QFile::remove(own_file);
+        }
+
+        std::vector<std::pair<QString, bool>> told;
+        std::vector<std::pair<QString, PresenceInput>> inputs;
+        QString leader_name;
+        const QString self = QString::fromStdString(current_instance());
+        const std::vector<InstanceInfo> infos = InstanceRegistry(scratch).list(now, false);
+        std::map<QString, QString> names;
+        bool self_listed = false;
+        for (const InstanceInfo& info : infos){
+            names[info.id] = info.name.isEmpty() ? tr_ui("Installation %1").arg(info.id) : info.name;
+            if (info.id == self){
+                told.emplace_back(self, on);
+                self_listed = true;
+                continue;
+            }
+            QFile file(QString::fromStdString(instance_meta_path(scratch, info.id.toStdString())) + PRESENCE_SHARE_FILE);
+            bool fresh = false;
+            if (info.running && file.open(QIODevice::ReadOnly)){
+                const QJsonObject json = QJsonDocument::fromJson(file.readAll()).object();
+                const qint64 updated = (qint64)json.value("updated").toDouble();
+                fresh = updated > 0 && now - updated <= PRESENCE_SHARE_FRESH_MS && now - updated >= -PRESENCE_SHARE_FRESH_MS;
+                if (fresh){
+                    inputs.emplace_back(info.id, presence_input_from_json(json.value("input").toObject()));
+                }
+            }
+            told.emplace_back(info.id, fresh);
+        }
+        const QString leader = presence_leader(told);
+        //  Not in the list (it should be): it shows its own.
+        const bool follower = on && self_listed && !leader.isEmpty() && leader != self;
+        m_leader_name = follower ? names[leader] : QString();
+        m_others.clear();
+        if (!follower){
+            for (auto& item : inputs){
+                m_others.push_back(std::move(item.second));
+            }
+        }
+        if (follower != m_follower){
+            m_follower = follower;
+            note(follower
+                ? "Discord: " + m_leader_name.toStdString() + " shows the status, for this installation too."
+                : std::string("Discord: this installation shows the status (with the other installations in it)."));
+            tick();
+        }
     }
 
     void send_activity(const QJsonObject& activity, bool clear){
@@ -922,7 +1156,7 @@ private:
     QLocalSocket* m_socket;
     QTimer* m_timer;
     QTimer* m_watch;
-    const int64_t m_started;
+    QTimer* m_share;
     Link m_link = Link::OFF;
     QString m_app;
     int m_pipe = 0;
@@ -936,6 +1170,14 @@ private:
     bool m_watching = false;
     bool m_was_live = false;
     int64_t m_live_ms = 0;
+    //  The last story program, to say where it stopped (gather() keeps it).
+    mutable std::string m_story_program;
+    mutable QString m_story_name;
+    mutable QString m_story_line;
+    //  The other installations (share()).
+    bool m_follower = false;
+    QString m_leader_name;
+    std::vector<PresenceInput> m_others;
 };
 
 QPointer<Presence>& presence(){
@@ -1320,6 +1562,10 @@ QWidget* status_page(QWidget* parent){
     layout->addLayout(row);
 
     section(page, layout, "Settings");
+    //  The application ID only in developer mode (application_id()).
+    discord_settings().PRESENCE.APPLICATION_ID.set_visibility(
+        STATIC_GLOBALS.DEVELOPER_MODE ? ConfigOptionState::ENABLED : ConfigOptionState::HIDDEN
+    );
     layout->addWidget(&ConfigWidget::make_from_option(discord_settings().PRESENCE, page)->widget());
 
     layout->addStretch(1);
@@ -1579,6 +1825,45 @@ int run_discord_self_check(QString& log){
         PresenceInput one;
         one.program = "X";
         check(presence_activity(one).value("details").toString().size() >= 2, "a line of the status is at least 2 characters");
+
+        //  Stopped: no clock (it ran from the start of AIPlaysAll before).
+        PresenceInput stopped;
+        stopped.program = "Pokemon FRLG: AutoStory";
+        stopped.since = 1790000000;
+        stopped.story_name = "Pokemon FireRed: AutoStory";
+        stopped.story = "Chapter 8: Grind for Blaine";
+        const QJsonObject f = presence_activity(stopped);
+        check(f.value("details").toString() == "Pokemon FireRed: AutoStory" &&
+            f.value("state").toString() == "Stopped \u00b7 Chapter 8: Grind for Blaine" && !f.contains("timestamps"),
+            "a stopped story program says where it stopped, without a clock");
+
+        //  Two installations: one status, the one that runs first.
+        PresenceInput own;
+        own.program = "Pokemon FRLG: AutoStory";
+        own.stats = "Resets: 0";
+        PresenceInput other;
+        other.program = "Pokemon GO: Auto play";
+        other.running = true;
+        other.since = 1790000100;
+        other.live = true;
+        other.channel = "aiplaysall";
+        const QJsonObject g = presence_activity(std::vector<PresenceInput>{own, other});
+        check(g.value("details").toString() == "Pokemon GO: Auto play + Pokemon FRLG: AutoStory" &&
+            g.value("state").toString() == "Live on Twitch | Running | Stopped \u00b7 Resets: 0",
+            "two installations in one status, the one that runs first");
+        check(g.value("timestamps").toObject().value("start").toInteger() == 1790000100 &&
+            g.value("buttons").toArray().size() == 2, "the clock and the stream of the other installation");
+        PresenceInput idle;
+        const QJsonObject h = presence_activity(std::vector<PresenceInput>{idle, other});
+        check(h.value("details").toString() == "Pokemon GO: Auto play", "an installation in the menu adds nothing");
+
+        const PresenceInput back = presence_input_from_json(presence_input_json(other));
+        check(back.program == other.program && back.running && back.since == other.since && back.live &&
+            back.channel == other.channel, "what an installation tells, read back");
+
+        check(presence_leader({{"1", false}, {"2", true}, {"3", true}}) == "2" &&
+            presence_leader({{"1", true}, {"2", true}}) == "1" && presence_leader({{"1", false}}).isEmpty(),
+            "the first installation with the status on shows it");
     }
 
     //  The message.

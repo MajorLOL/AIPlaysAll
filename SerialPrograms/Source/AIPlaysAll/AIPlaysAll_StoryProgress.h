@@ -137,6 +137,15 @@ public:
 };
 
 
+//  The names of the programs as the list shows them ("Pokemon FRLG:
+//  AutoStory"), by their identifier ("PokemonFRLG:AutoStory"), for the
+//  Discord status (the program tracker knows only the identifier). Each
+//  program session tells its own when it is made (ProgramSession.cpp).
+//  program_title() is empty for an identifier that was not told.
+void remember_program_title(const std::string& identifier, const std::string& title);
+std::string program_title(const std::string& identifier);
+
+
 //  The checks of this file: empty if all is well, else a line for each that
 //  failed. (Part of the Twitch checks: twitch_test_failures().)
 std::string story_progress_test_failures();
