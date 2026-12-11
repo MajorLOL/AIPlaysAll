@@ -4,6 +4,7 @@
  *
  */
 
+#include <algorithm>
 #include <memory>
 #include <QObject>
 #include <QByteArray>
@@ -65,7 +66,11 @@ std::string download_file(Logger& logger, const std::string& url, std::chrono::s
     );
 
     QNetworkRequest request(QUrl(QString::fromStdString(url)));
-    request.setTransferTimeout(std::chrono::seconds(5));
+    //  AIPlaysAll: a caller that gives a longer deadline for the whole
+    //  request also gets it as the time without data. Before, 5 seconds
+    //  without data always won: the calendar of the GO events asked for 20
+    //  seconds and gave up after 5 on a busy PC (build 0.3.0.78).
+    request.setTransferTimeout(std::max(std::chrono::seconds(5), overall_timeout));
     reply.reset(network_access_manager.get(request));
 
     //  Deadline for the whole request, including the connection phase
