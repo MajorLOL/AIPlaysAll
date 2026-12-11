@@ -81,6 +81,8 @@ private:
     SimpleIntegerOption<uint16_t> GRASS_STEP_CHECK_MS;
     GoHomeWhenDoneOption GO_HOME_WHEN_DONE;
 
+    //  A shiny in a wild battle, with its picture, and whether it was caught.
+    EventNotificationOption NOTIFICATION_SHINY;
     EventNotificationsOption NOTIFICATIONS;
 };
 

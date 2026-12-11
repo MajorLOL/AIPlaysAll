@@ -475,7 +475,8 @@ void GiftReset::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 NOTIFICATION_SHINY,
                 COLOR_YELLOW,
                 "Shiny found!",
-                {}, "",
+                //  AIPlaysAll: which Pokemon the program resets for.
+                {{"Target:", TARGET.database().find(TARGET.current_value())->display}}, "",
                 screen,
                 true
             );

@@ -30,6 +30,8 @@
 
 #include <stdint.h>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace PokemonAutomation{
 
@@ -69,6 +71,33 @@ void send_shiny_clip(
     ProgramEnvironment& env, VideoStream& stream,
     EventNotificationOption& settings,
     const std::string& program
+);
+
+//  The name of a species as it is read: a slug of Pokemon Automation
+//  ("nidoran-f", "mr-mime") by its display name ("Nidoran\u2640", "Mr. Mime"),
+//  or else with a capital and spaces ("Pidgey" for "pidgey"). A name that is
+//  no slug stays as it is; nothing read: "not read".
+std::string shiny_species_text(const std::string& species);
+
+//  A shiny was found. Pokemon Automation's notification of the program for
+//  it ("settings": "Shiny found", tags Notifs and Showcase by default) with
+//  the picture of the screen now and the species in a field "Species:",
+//  then "fields" (where it was, what happens to it) and the counters of the
+//  program, as every notification has them. After it, the clip of the last
+//  seconds (send_shiny_clip()). Empty "species": the field is left out (a
+//  program that does not read it).
+void send_shiny_found(
+    ProgramEnvironment& env, VideoStream& stream,
+    EventNotificationOption& settings,
+    const std::string& program,
+    const std::string& species,
+    std::vector<std::pair<std::string, std::string>> fields = {}
+);
+
+//  The fields of that message (for the test).
+std::vector<std::pair<std::string, std::string>> shiny_found_fields(
+    const std::string& species,
+    std::vector<std::pair<std::string, std::string>> fields
 );
 
 

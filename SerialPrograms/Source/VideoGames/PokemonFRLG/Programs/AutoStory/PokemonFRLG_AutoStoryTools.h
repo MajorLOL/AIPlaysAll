@@ -32,6 +32,8 @@
 namespace PokemonAutomation{
 
 class ImageViewRGB32;
+class ProgramEnvironment;
+class EventNotificationOption;
 template <typename Type> class ControllerContext;
 
 namespace NintendoSwitch{
@@ -470,6 +472,10 @@ struct StoryRuntime{
     //  Called after each battle that took place, the counters up to date:
     //  for statistics shown while a long step (training) runs.
     std::function<void()> on_battle;
+    //  Called after a battle with a shiny in it (StoryBattleMemory::shiny):
+    //  its species (a slug, empty when not read) and whether it was caught.
+    //  Set by story_shiny_messages().
+    std::function<void(const std::string& species, bool caught)> on_shiny_result;
 
     //  Memory use of the program, logged now and then.
     WallClock last_memory_log = WallClock::min();
@@ -486,6 +492,21 @@ struct StoryRuntime{
 //  With StoryRuntime::overlay_notes: a line in the log on the video. Only
 //  for the main events; the program's own log gets everything as before.
 void story_note(StoryRuntime& rt, const std::string& text, Color color = COLOR_WHITE);
+
+//  AIPlaysAll: the messages for a shiny, through the program's notification
+//  "Shiny found" (Pokemon Automation's, tags Notifs and Showcase: the
+//  channels of Discord with Showcase get it). One as soon as the shiny sound
+//  was heard, with the picture of the screen then (the shiny in the battle),
+//  its species, where the story is and what is done with it, and the clip
+//  of the last seconds; one after the battle: caught or not. "program" is
+//  the name of the clip. For AutoStory and the Level Trainer.
+void story_shiny_messages(
+    StoryRuntime& rt, ProgramEnvironment& env,
+    EventNotificationOption& option, const std::string& program
+);
+//  Where a story program is, for those messages: "Chapter 3: Mt. Moon
+//  (step 2 of 7)". Empty when no story runs (the Level Trainer).
+std::string story_shiny_where();
 
 //  What "Faster battles" (StoryBattleSettings::fast_end) did so far, as one
 //  line for the log: logged at each save and at the end of a run.

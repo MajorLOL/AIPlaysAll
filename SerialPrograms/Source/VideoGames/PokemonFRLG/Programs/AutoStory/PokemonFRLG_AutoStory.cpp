@@ -547,8 +547,10 @@ AutoStory::AutoStory()
         0, 0, 120
     )
     , GO_HOME_WHEN_DONE(false)
+    , NOTIFICATION_SHINY("Shiny found", true, true, ImageAttachmentMode::JPG, {"Notifs", "Showcase"})
     , NOTIFICATION_STATUS_UPDATE("Status Update", true, false, std::chrono::seconds(3600))
     , NOTIFICATIONS({
+        &NOTIFICATION_SHINY,
         &NOTIFICATION_STATUS_UPDATE,
         &NOTIFICATION_PROGRAM_FINISH,
         &NOTIFICATION_ERROR_FATAL,
@@ -2825,6 +2827,8 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
 
     StoryRuntime rt(env.console, context);
     rt.fossil = fossil;
+    //  AIPlaysAll: a shiny goes to Discord with its picture (tag Showcase).
+    story_shiny_messages(rt, env, NOTIFICATION_SHINY, "AutoStory");
     rt.x_items = X_ITEMS;
     switch (starter){
     case Starter::BULBASAUR:    rt.starter = "BULBASAUR"; break;

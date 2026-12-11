@@ -173,6 +173,11 @@ struct StoryBattleSettings{
     //  Pidgey"), before it is caught. False: it is not caught. (The shiny
     //  alarm of a Twitch stream: the chat votes !go or !ignore.)
     std::function<bool(const std::string& what)> shiny_ask;
+    //  Not empty: told when a shiny is heard, before shiny_ask, while the
+    //  shiny is on the screen: its species (a slug, empty when not read) and
+    //  what is done with it, in a line. (AIPlaysAll: the message with its
+    //  picture, story_shiny_messages().)
+    std::function<void(const std::string& species, const std::string& plan)> shiny_seen;
     //  A legendary Pokemon: caught with the best ball in the bag until the
     //  balls run out. The Master Ball only with "legendary_master" (a shiny
     //  never gets it): it is kept for the roaming legendary, which flees at

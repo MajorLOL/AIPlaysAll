@@ -2433,6 +2433,18 @@ StoryBattleResult run_story_battle(
                     shiny_wanted = !slug.empty() &&
                         (settings.catch_species.count(slug) != 0 || settings.dex_species.count(slug) != 0);
                     console.log("A shiny Pokemon: " + (slug.empty() ? std::string("(not read)") : slug) + "!", COLOR_BLUE);
+                    if (settings.shiny_seen){
+                        settings.shiny_seen(
+                            slug,
+                            !(settings.shiny_catch || shiny_wanted)
+                                ? std::string("Not caught: \"Catch shiny Pokemon\" is off, or the party has no room for it yet.")
+                            : settings.shiny_ask
+                                ? std::string("The chat of the stream votes: !go to catch it, !ignore to leave it.")
+                            : shiny_safari
+                                ? std::string("Catching it with SAFARI BALLs.")
+                                : std::string("Catching it with the best ball in the bag.")
+                        );
+                    }
                     bool go = true;
                     if (settings.shiny_ask && (settings.shiny_catch || shiny_wanted)){
                         go = settings.shiny_ask(slug.empty() ? std::string("a shiny Pokemon") : "a shiny " + slug);

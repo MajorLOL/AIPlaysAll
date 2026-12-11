@@ -19,6 +19,7 @@
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
 #include "CommonFramework/Exceptions/ProgramFinishedException.h"
 #include "CommonFramework/GlobalAutoPaths.h"
+#include "CommonFramework/Notifications/ProgramNotifications.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "CommonFramework/ImageTypes/ImageViewRGB32.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
@@ -37,6 +38,8 @@
 #include "VideoGames/PokemonFRLG/Programs/PokemonFRLG_StartMenuNavigation.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Navigation.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Settings.h"
+#include "AIPlaysAll/AIPlaysAll_ShinyClip.h"
+#include "AIPlaysAll/AIPlaysAll_StoryProgress.h"
 #include "PokemonFRLG_AutoStoryWalkTracker.h"
 #include "PokemonFRLG_AutoStoryXItems.h"
 #include "PokemonFRLG_AutoStoryBump.h"
@@ -627,6 +630,42 @@ RunAttempt attempt_moves(
 
 
 
+std::string story_shiny_where(){
+    const AIPlaysAll::StoryProgress progress = AIPlaysAll::story_progress();
+    if (!progress.running || progress.part.empty()){
+        return std::string();
+    }
+    std::string where = progress.chapter > 0
+        ? "Chapter " + std::to_string(progress.chapter) + ": " + progress.part
+        : progress.part;
+    if (progress.step > 0 && progress.step_count > 0){
+        where += " (step " + std::to_string(progress.step) + " of " + std::to_string(progress.step_count) + ")";
+    }
+    return where;
+}
+
+void story_shiny_messages(
+    StoryRuntime& rt, ProgramEnvironment& env,
+    EventNotificationOption& option, const std::string& program
+){
+    ConsoleHandle& console = rt.console;
+    rt.battle.shiny_seen = [&env, &option, &console, program](const std::string& species, const std::string& plan){
+        AIPlaysAll::send_shiny_found(
+            env, console, option, program, species,
+            {{"Where:", story_shiny_where()}, {"What happens:", plan}}
+        );
+    };
+    rt.on_shiny_result = [&env, &option](const std::string& species, bool caught){
+        send_program_notification(
+            env, option,
+            caught ? COLOR_YELLOW : COLOR_ORANGE,
+            caught ? "Shiny caught!" : "Shiny not caught",
+            AIPlaysAll::shiny_found_fields(species, {{"Where:", story_shiny_where()}}),
+            ""
+        );
+    };
+}
+
 void story_note(StoryRuntime& rt, const std::string& text, Color color){
     if (!rt.overlay_notes){
         return;
@@ -743,6 +782,9 @@ StoryBattleResult story_battle(
             }
         }else{
             rt.console.log("The shiny " + name + " was not caught. Going on.", COLOR_ORANGE);
+        }
+        if (rt.on_shiny_result){
+            rt.on_shiny_result(rt.memory.shiny_species, rt.memory.shiny_caught);
         }
     }
     //  New to the POKeDEX: the foe's box had no ball mark (the game's
