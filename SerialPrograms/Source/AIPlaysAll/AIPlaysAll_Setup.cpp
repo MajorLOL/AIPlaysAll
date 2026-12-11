@@ -5906,6 +5906,8 @@ private:
             m_has_picture = true;
             m_error.clear();
             m_phone_reason.clear();
+            //  The miniature on the overview (instance_picture()).
+            set_instance_phone_picture(picture);
         }else if (!m_has_picture){
             ask_phone(dt);
             m_error = m_phone_reason.isEmpty() ? m_phone_video->error() : m_phone_reason;

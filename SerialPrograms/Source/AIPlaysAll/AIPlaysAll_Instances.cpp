@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <mutex>
 #include <cmath>
 #include <cstdlib>
 #include <utility>
@@ -546,6 +547,24 @@ QImage render_miniature(QWidget* window){
 
 }
 
+namespace{
+struct PhonePicture{
+    std::mutex lock;
+    QImage picture;
+    std::chrono::steady_clock::time_point when;
+};
+PhonePicture& phone_picture(){
+    static PhonePicture picture;
+    return picture;
+}
+}
+void set_instance_phone_picture(const QImage& picture){
+    PhonePicture& phone = phone_picture();
+    std::lock_guard<std::mutex> lg(phone.lock);
+    phone.picture = picture;
+    phone.when = std::chrono::steady_clock::now();
+}
+
 QImage instance_picture(QWidget* window){
     //  The picture of a capture card that runs: what the Switch shows.
     const VideoSnapshot snapshot = latest_video_snapshot(std::chrono::seconds(3));
@@ -553,6 +572,20 @@ QImage instance_picture(QWidget* window){
         //  No copy of the whole frame (8 MB at 1080p): the snapshot keeps the
         //  frame while it is made smaller.
         return fit_miniature(to_QImage_ref(*snapshot.frame));
+    }
+    //  The phone's picture, when one came in the last three seconds.
+    {
+        QImage picture;
+        {
+            PhonePicture& phone = phone_picture();
+            std::lock_guard<std::mutex> lg(phone.lock);
+            if (!phone.picture.isNull() && std::chrono::steady_clock::now() - phone.when < std::chrono::seconds(3)){
+                picture = phone.picture;
+            }
+        }
+        if (!picture.isNull()){
+            return fit_miniature(picture);
+        }
     }
     //  Else the window, when it is there to be drawn.
     if (window == nullptr || !window->isVisible() || window->isMinimized()){
