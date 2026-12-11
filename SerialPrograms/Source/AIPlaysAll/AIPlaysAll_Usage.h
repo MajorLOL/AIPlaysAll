@@ -207,7 +207,11 @@ private:
 //  ---- the meter of this program
 
 //  The run health's thread, every 10 s (AIPlaysAll_RunHealth.cpp).
-void usage_sample(double elapsed, size_t cores, double program_cpu, double pc_cpu);
+//  The memory too, for usage.json (what the overview of the installations shows).
+void usage_sample(
+    double elapsed, size_t cores, double program_cpu, double pc_cpu,
+    uint64_t program_memory = 0, uint64_t pc_used = 0, uint64_t pc_total = 0
+);
 //  The block "## Where the processor goes" (with the title), with the other
 //  installations; empty when nothing was measured.
 QStringList usage_report_lines();

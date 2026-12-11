@@ -258,6 +258,13 @@ InstanceInfo InstanceRegistry::read(const QString& id, qint64 now, bool with_pic
             info.title = status.value("title").toString();
         }
     }
+    if (info.running){
+        bool has_usage = false;
+        const QJsonObject usage = read_object(where + "usage.json", &has_usage);
+        if (has_usage){
+            read_instance_usage(info, usage, now);
+        }
+    }
     info.starting = !info.running && !has_status && created > 0 && now - created >= 0 && now - created < INSTANCE_STARTING_MSEC;
 
     if (with_picture){
@@ -267,6 +274,53 @@ InstanceInfo InstanceRegistry::read(const QString& id, qint64 now, bool with_pic
         }
     }
     return info;
+}
+
+void read_instance_usage(InstanceInfo& info, const QJsonObject& usage, qint64 now){
+    const qint64 updated = (qint64)usage.value("updated").toDouble();
+    if (updated <= 0 || std::llabs(now - updated) > INSTANCE_USAGE_MSEC){
+        return;
+    }
+    const auto number = [&](const char* key){
+        const QJsonValue value = usage.value(key);
+        return value.isDouble() && value.toDouble() >= 0 ? value.toDouble() : -1.0;
+    };
+    //  The last 10 s; a build that wrote only the last minute: that.
+    info.cpu = number("cpu_now");
+    if (info.cpu < 0){
+        info.cpu = number("program");
+    }
+    info.memory = number("memory");
+    info.pc_cpu = number("pc_cpu");
+    info.pc_memory_used = number("pc_used");
+    info.pc_memory_total = number("pc_total");
+    info.usage_updated = updated;
+}
+
+InstanceUsageTotal instance_usage_total(const std::vector<InstanceInfo>& infos){
+    InstanceUsageTotal total;
+    qint64 newest = 0;
+    for (const InstanceInfo& info : infos){
+        if (!info.running || (info.cpu < 0 && info.memory < 0)){
+            continue;
+        }
+        total.counted++;
+        total.cpu += std::max(0.0, info.cpu);
+        total.memory += std::max(0.0, info.memory);
+        //  The whole PC is the same for all of them: the newest numbers.
+        if (info.usage_updated >= newest){
+            newest = info.usage_updated;
+            if (info.pc_cpu >= 0){
+                total.pc_cpu = info.pc_cpu;
+            }
+            if (info.pc_memory_total > 0){
+                total.pc_memory_used = info.pc_memory_used;
+                total.pc_memory_total = info.pc_memory_total;
+            }
+        }
+    }
+    total.cpu = std::min(total.cpu, 100.0);
+    return total;
 }
 
 std::vector<InstanceInfo> InstanceRegistry::list(qint64 now, bool with_pictures) const{
@@ -935,6 +989,40 @@ int run_instances_checks(Logger& logger){
     check(instance_setting_key_for("capture_device", "2") == "capture_device-2", "the others have a key of their own");
     check(instance_link_name("/s/", "hub") == instance_link_name("/s", "hub") && instance_link_name("/s/", "hub") != instance_link_name("/t/", "hub"), "the connection's name is that of the folder");
     check(instance_link_name("/s/", "i1") != instance_link_name("/s/", "i2"), "each installation has its own connection");
+
+    //  What the installations use, for the overview.
+    {
+        const qint64 now = 1000000;
+        QJsonObject usage;
+        usage["updated"] = (double)(now - 5000);
+        usage["program"] = 9.0;
+        usage["cpu_now"] = 12.5;
+        usage["memory"] = 600.0 * 1024 * 1024;
+        usage["pc_cpu"] = 40.0;
+        usage["pc_used"] = 8.0 * 1024 * 1024 * 1024;
+        usage["pc_total"] = 16.0 * 1024 * 1024 * 1024;
+        InstanceInfo a;
+        a.running = true;
+        read_instance_usage(a, usage, now);
+        check(a.cpu == 12.5 && a.memory == 600.0 * 1024 * 1024 && a.pc_cpu == 40.0, "usage.json gives the numbers of the last 10 s");
+        InstanceInfo old;
+        old.running = true;
+        read_instance_usage(old, usage, now + INSTANCE_USAGE_MSEC + 5000);
+        check(old.cpu < 0 && old.memory < 0, "numbers that are too old are not shown");
+        QJsonObject earlier;
+        earlier["updated"] = (double)(now - 2000);
+        earlier["program"] = 7.0;
+        InstanceInfo b;
+        b.running = true;
+        read_instance_usage(b, earlier, now);
+        check(b.cpu == 7.0 && b.memory < 0, "a build that wrote only the minute: that");
+        InstanceInfo stopped = a;
+        stopped.running = false;
+        const InstanceUsageTotal total = instance_usage_total({a, b, stopped, InstanceInfo()});
+        check(total.counted == 2 && std::abs(total.cpu - 19.5) < 1e-9 && total.memory == 600.0 * 1024 * 1024, "the total adds up the ones that run");
+        check(total.pc_cpu == 40.0 && total.pc_memory_total == 16.0 * 1024 * 1024 * 1024, "the whole PC from the newest numbers that have it");
+        check(instance_usage_total({}).counted == 0, "no installation, no total");
+    }
 
     QTemporaryDir temp;
     if (!temp.isValid()){

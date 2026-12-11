@@ -78,6 +78,7 @@
 class QApplication;
 class QLocalServer;
 class QLockFile;
+class QJsonObject;
 class QWidget;
 
 namespace PokemonAutomation{
@@ -162,7 +163,33 @@ struct InstanceInfo{
     qint64 pid = 0;
     //  The miniature of the last time; null: there is none yet.
     QImage picture;
+    //  What it uses, from its usage.json (AIPlaysAll_Usage.h), when it runs and
+    //  wrote that in the last INSTANCE_USAGE_MSEC; -1: not known.
+    double cpu = -1;                //  the processor, percent of the whole PC (the last 10 s)
+    double memory = -1;             //  bytes in RAM
+    double pc_cpu = -1;             //  the whole PC: the processor, percent
+    double pc_memory_used = -1;     //  the whole PC: bytes of RAM in use
+    double pc_memory_total = -1;
+    qint64 usage_updated = 0;       //  when it wrote them (ms since the epoch)
 };
+
+//  How old the numbers of usage.json may be (written every 10 s).
+constexpr qint64 INSTANCE_USAGE_MSEC = 30000;
+//  Fills the numbers of usage.json into "info" (they stay -1 when the file is
+//  not there or too old).
+void read_instance_usage(InstanceInfo& info, const QJsonObject& usage, qint64 now);
+
+//  What the installations that run use together, for the overview.
+struct InstanceUsageTotal{
+    int counted = 0;                //  installations with numbers
+    double cpu = 0;                 //  percent of the whole PC
+    double memory = 0;              //  bytes
+    //  The whole PC, from the newest numbers; -1: not known.
+    double pc_cpu = -1;
+    double pc_memory_used = -1;
+    double pc_memory_total = -1;
+};
+InstanceUsageTotal instance_usage_total(const std::vector<InstanceInfo>& infos);
 
 //  How long a status counts as "it runs".
 constexpr qint64 INSTANCE_ALIVE_MSEC = 6000;

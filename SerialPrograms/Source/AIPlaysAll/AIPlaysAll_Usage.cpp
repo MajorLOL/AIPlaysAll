@@ -703,7 +703,10 @@ QString usage_file(const std::string& id){
 
 }
 
-void usage_sample(double elapsed, size_t cores, double program_cpu, double pc_cpu){
+void usage_sample(
+    double elapsed, size_t cores, double program_cpu, double pc_cpu,
+    uint64_t program_memory, uint64_t pc_used, uint64_t pc_total
+){
     UsageCounters counters;
     for (size_t c = 0; c < PARTS; c++){
         counters.busy[c] = (double)g_busy_ns[c].load(std::memory_order_relaxed) / 1e9;
@@ -719,6 +722,21 @@ void usage_sample(double elapsed, size_t cores, double program_cpu, double pc_cp
             return;
         }
         json = m.book.to_json();
+    }
+    //  The last 10 s and the memory: the overview of the installations shows
+    //  them on the miniature of each, and their total.
+    if (program_cpu >= 0){
+        json["cpu_now"] = program_cpu;
+    }
+    if (pc_cpu >= 0){
+        json["pc_cpu"] = pc_cpu;
+    }
+    if (program_memory > 0){
+        json["memory"] = (double)program_memory;
+    }
+    if (pc_total > 0){
+        json["pc_used"] = (double)pc_used;
+        json["pc_total"] = (double)pc_total;
     }
     //  For the reports of the other installations (next to status.json).
     if (!is_test_run()){
