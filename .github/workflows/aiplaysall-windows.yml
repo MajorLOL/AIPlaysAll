@@ -233,6 +233,17 @@ jobs:
           ref: 'c4603991d0240cfd91a92021c9957c9c6803cda9'  # master on 25 November 2026; move it on purpose
           path: 'Arduino-Source/Packages'
 
+      #  One picture of Packages newer than the pin: Pokemon HOME's menu arrow
+      #  (Packages ad3b42d, 6 December 2026), which the MenuSelectionArrowDetector
+      #  of the upstream sync (#2004) loads. Only this file, so the newer icon
+      #  and wallpapers of Packages stay out (AIPlaysAll has its own).
+      - name: Add Pokemon HOME's menu arrow from Packages
+        shell: bash
+        run: |
+          mkdir -p Arduino-Source/Packages/Resources/PokemonHome/SelectionArrows
+          curl -fsSL --retry 3 -o Arduino-Source/Packages/Resources/PokemonHome/SelectionArrows/MenuSelectionArrow.png \
+            https://raw.githubusercontent.com/PokemonAutomation/Packages/ad3b42d24e1d1ec1bb3d0ed0cd628579e4cbd6fe/Resources/PokemonHome/SelectionArrows/MenuSelectionArrow.png
+
       - name: Install Qt
         uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06  # v4.5.0
         with:
