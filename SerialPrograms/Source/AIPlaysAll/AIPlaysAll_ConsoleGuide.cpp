@@ -768,7 +768,7 @@ const Quickest QUICKEST[] = {
         "The ESP32-S3, wired in the dock, as NS1: Wired Pro Controller: 8 ms between two presses and no variation in the timing. A wireless board needs 15 ms and varies by about 10 ms.",
         "New, being looked at: a Raspberry Pi as the wired pad (NS PC Control), or as a Bluetooth pad (NXBT)."},
     {"switch2",
-        "The ESP32-S3, wired in the dock. NS2: Wired Pro Controller is the quickest of all (5 ms between two presses, no variation), but Pokemon Automation shows the NS2 types only in its developer mode for now. Until it gives them out, pick NS1: Wired Pro Controller (8 ms, no variation). The wireless types vary by about 10 ms.",
+        "The ESP32-S3, wired in the dock. NS2: Wired Pro Controller is the quickest of all (5 ms between two presses, no variation). AIPlaysAll offers it without developer mode, as an experimental type not yet tested on a Switch 2, but it shows up only once the board's firmware offers it, and Pokemon Automation's firmware does not yet. Until then, pick NS1: Wired Pro Controller (8 ms, no variation). The wireless types vary by about 10 ms.",
         "New, being looked at: firmware of AIPlaysAll's own on the ESP32-S3 (espp), with the Switch 2 pad over Bluetooth LE."},
     {"mobile",
         "The Raspberry Pi with a network cable instead of Wi-Fi. The picture of the phone is the slow part: a screenshot over ADB takes 1 to 3 seconds during a game.",

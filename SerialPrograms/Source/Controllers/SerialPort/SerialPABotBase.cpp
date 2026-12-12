@@ -64,13 +64,18 @@ bool controller_is_valid(uint32_t id){
     case PABB_CID_NintendoSwitch_WiredRightJoycon:
         return true;
 //        return IS_BETA_VERSION || STATIC_GLOBALS.DEVELOPER_MODE;
+    //  AIPlaysAll: the Switch 2 types are valid without developer mode, as
+    //  experimental types (not yet tested on a Switch 2). They show up only
+    //  when the board's firmware lists them; Pokemon Automation's ESP32-S3
+    //  firmware 2026102500 lists NS2: Wired Controller but not yet the NS2
+    //  Pro Controller or Joy-Cons. Upstream keeps them behind DEVELOPER_MODE.
     case PABB_CID_NintendoSwitch2_WiredProController:
     case PABB_CID_NintendoSwitch2_WiredLeftJoycon:
     case PABB_CID_NintendoSwitch2_WiredRightJoycon:
     case PABB_CID_NintendoSwitch2_WirelessProController:
     case PABB_CID_NintendoSwitch2_WirelessLeftJoycon:
     case PABB_CID_NintendoSwitch2_WirelessRightJoycon:
-        return STATIC_GLOBALS.DEVELOPER_MODE;
+        return true;
     }
     return false;
 }
