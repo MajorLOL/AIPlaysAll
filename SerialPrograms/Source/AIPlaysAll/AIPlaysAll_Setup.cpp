@@ -9468,7 +9468,7 @@ private:
         const struct{
             const char* name;
             Light light;
-        } checks[4] = {{"Video", video}, {"Audio", audio}, {"Board", board}, {"Buttons", keys}};
+        } checks[4] = {{"Video", video}, {"Audio", audio}, {"Board", board}, {"Keys", keys}};
         const double gap = 10;
         const double p = m_checks_grid;
         const double row_w = (row_rect.width() - 3 * gap) / 4.0;
@@ -10041,7 +10041,7 @@ private:
             return T("Board: the microcontroller that presses the buttons. Green: it answers.");
         }
         if (id == "check:3"){
-            return T("Buttons: presses that went to the console. Green: the program or your keyboard pressed something.");
+            return T("Keys: the keyboard of this window. Green: a key pressed here reached the page. Play with the keyboard (on the picture) sends the keys to the console.");
         }
         if (id.startsWith("logline:")){
             const int index = id.mid(8).toInt();
