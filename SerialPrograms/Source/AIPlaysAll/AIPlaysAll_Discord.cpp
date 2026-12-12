@@ -290,6 +290,13 @@ MessagesOption::MessagesOption()
         LockMode::UNLOCK_WHILE_RUNNING,
         3, 0, 100
     )
+    , UPDATES(
+        "<b>A newer build of AIPlaysAll is out:</b><br>Once per build, with what is new in it and how to get it "
+        "(the green Update button in the top bar, or About). Only when the program checks for updates. "
+        "Tags: Updates, Notifs.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        true
+    )
 {
     PA_ADD_STATIC(TEXT);
     PA_ADD_OPTION(STREAM);
@@ -299,6 +306,7 @@ MessagesOption::MessagesOption()
     PA_ADD_OPTION(STUCK);
     PA_ADD_OPTION(STUCK_MINUTES);
     PA_ADD_OPTION(STUCK_RECOVERIES);
+    PA_ADD_OPTION(UPDATES);
 }
 
 DiscordOption::DiscordOption()
@@ -1636,6 +1644,46 @@ void program_ended(
     );
 }
 
+std::vector<std::pair<std::string, std::string>> new_build_fields(const NewBuild& build){
+    //  At most 8 points: the message is a heads-up, the whole list is on the page.
+    std::string news;
+    const size_t SHOWN = 8;
+    for (size_t c = 0; c < build.news.size() && c < SHOWN; c++){
+        news += "- " + build.news[c] + "\n";
+    }
+    if (build.news.size() > SHOWN){
+        news += "... and " + std::to_string(build.news.size() - SHOWN) + " more on its page.\n";
+    }
+    std::string build_text = build.build;
+    if (!build.channel.empty()){
+        build_text += " (" + build.channel + " builds)";
+    }
+    return {
+        {"Build:", build_text},
+        {"Published:", build.date},
+        {"You have:", build.current},
+        {"What's new:", news},
+        {"How to get it:",
+            "Click the green Update " + build.build + " button in the top bar of AIPlaysAll, or About > Check for updates. "
+            "Nothing is installed until you click Install."},
+        {"Page:", build.page_url.empty() ? std::string() : "[GitHub](" + build.page_url + ")"},
+    };
+}
+
+bool new_build_wanted(){
+    if (is_test_run() || !discord_settings().MESSAGES.UPDATES){
+        return false;
+    }
+    return matching_webhooks({"Updates", "Notifs"}) > 0;
+}
+
+void new_build_out(const NewBuild& build){
+    if (is_test_run() || !discord_settings().MESSAGES.UPDATES){
+        return;
+    }
+    send_message("AIPlaysAll " + build.build + " is out", COLOR_DONE, new_build_fields(build), {"Updates"});
+}
+
 std::string stuck_title(const StuckAlert& alert){
     switch (alert.kind){
     case StuckKind::NO_PROGRESS:
@@ -1971,6 +2019,9 @@ QWidget* channels_page(QWidget* parent){
         "Stream: the stream went live, and ended.\n"
         "AIPlays: each detour of the chat.\n"
         "A channel such as #shinies gets only Showcase; a channel such as #live gets Stream."
+    ));
+    layout->addWidget(label(page, "ppCardText",
+        "Updates: a newer build of AIPlaysAll is out (once per build)."
     ));
     layout->addWidget(label(page, "ppCardText",
         "Programs: the end of every program (done, stopped, or an error), when it sent no message of its own.\n"
@@ -2545,6 +2596,24 @@ int run_discord_self_check(QString& log){
         check(fields.size() == 7 && fields[0].second == "Pokemon FRLG: AutoStory" && fields[1].second == "Installation 2" &&
             !fields[2].second.empty() && fields[3].second == "Chapter 8: Grind for Blaine" && fields[6].second.empty(),
             "stuck: the program, the installation, what, where; no counters for a story program");
+    }
+
+    //  The message about a newer build.
+    {
+        NewBuild build;
+        build.build = "0.3.0.95";
+        build.current = "0.3.0.94";
+        build.channel = "dev";
+        build.page_url = "https://github.com/MajorLOL/AIPlaysAll/releases/tag/v0.3.0.95";
+        for (int c = 0; c < 10; c++){
+            build.news.push_back("Fixed: point " + std::to_string(c));
+        }
+        const std::vector<std::pair<std::string, std::string>> fields = new_build_fields(build);
+        check(fields.size() == 6 && fields[0].second == "0.3.0.95 (dev builds)" && fields[1].second.empty() &&
+            fields[2].second == "0.3.0.94" && fields[3].second.find("point 7") != std::string::npos &&
+            fields[3].second.find("point 8") == std::string::npos && fields[3].second.find("2 more") != std::string::npos &&
+            fields[4].second.find("Update 0.3.0.95") != std::string::npos && fields[5].second.find("v0.3.0.95") != std::string::npos,
+            "a newer build: the build, what you have, at most 8 points of what is new, how to get it, its page");
     }
 
     //  The message.

@@ -89,6 +89,8 @@ public:
     BooleanCheckBoxOption STUCK;
     SimpleIntegerOption<uint16_t> STUCK_MINUTES;
     SimpleIntegerOption<uint16_t> STUCK_RECOVERIES;
+    //  A newer build of AIPlaysAll is out (AIPlaysAll_UpdateDialog.cpp).
+    BooleanCheckBoxOption UPDATES;
 };
 
 class DiscordOption : public GroupOption{
@@ -247,6 +249,25 @@ std::vector<std::pair<std::string, std::string>> stuck_fields(
     const StuckAlert& alert, const std::string& program, const QString& installation,
     const QString& story, const std::string& doing, const std::string& stats, int64_t ran_ms
 );
+
+//  A newer build of AIPlaysAll is out: what the update check (at the start
+//  and every half hour, AIPlaysAll_UpdateDialog.cpp) found. Tags: Updates,
+//  Notifs. The check says it once per build, for all installations
+//  (new_build_announce()).
+struct NewBuild{
+    std::string build;          //  "0.3.0.95"
+    std::string date;           //  "2026-12-12", or empty
+    std::string current;        //  The build that runs, or empty (a local build).
+    std::string channel;        //  "dev" or "beta"
+    std::string page_url;       //  Its page on GitHub.
+    std::vector<std::string> news;  //  What is new since the build that runs.
+};
+//  Whether the message would go anywhere now: the option is on and a webhook
+//  has the tag Updates or Notifs. Not in a run of the tests.
+bool new_build_wanted();
+void new_build_out(const NewBuild& build);
+//  The fields of that message (for the test).
+std::vector<std::pair<std::string, std::string>> new_build_fields(const NewBuild& build);
 
 //  A detour of the chat ended (AIPlaysAll_TwitchStream.cpp, Stream::record()).
 //  From any thread.

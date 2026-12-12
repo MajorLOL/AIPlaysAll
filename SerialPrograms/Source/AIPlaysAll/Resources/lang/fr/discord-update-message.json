@@ -1,0 +1,5 @@
+{
+ "@what": "AIPlaysAll: a Discord message when a newer build is out (once per build).",
+ "<b>A newer build of AIPlaysAll is out:</b><br>Once per build, with what is new in it and how to get it (the green Update button in the top bar, or About). Only when the program checks for updates. Tags: Updates, Notifs.": "<b>Un build plus récent d'AIPlaysAll est sorti :</b><br>Une fois par build, avec ses nouveautés et comment l'obtenir (le bouton vert Update dans la barre du haut, ou About). Seulement quand le programme cherche les mises à jour. Tags : Updates, Notifs.",
+ "Updates: a newer build of AIPlaysAll is out (once per build).": "Updates : un build plus récent d'AIPlaysAll est sorti (une fois par build)."
+}
