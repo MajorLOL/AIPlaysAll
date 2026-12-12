@@ -94,6 +94,16 @@ The chat's proposals are checked before anything goes to Claude: links, the stre
 
 **Mystery box.** Left empty, the box has detours of its own for each part of the story of FireRed and LeafGreen (Pewter, Mt. Moon, Vermilion, ...), and `!mystery` draws one for the chapter the AutoStory is in. Your own ideas can do the same: start one with the chapter, `C2: catch a Zubat in Mt. Moon`; an idea without a chapter can be drawn anywhere.
 
+### Title, category, markers and clips (experimental)
+
+With **Log in with Twitch** done with the channel's own account, AIPlaysAll also works on the channel itself while the FireRed/LeafGreen AutoStory runs (options in the Twitch panel, tab **Settings**):
+
+- **Set the category and title:** as the program starts, the category becomes *Pokémon FireRed/LeafGreen*, and the title the one of *Title of the stream* (`{game}` becomes the game; empty leaves the title alone).
+- **Stream markers:** a marker in the video at each badge, shiny, detour and rescue, so they are easy to find in the past broadcast (Twitch: *Settings > Stream > Store past broadcasts* must be on).
+- **Clips:** a clip of the last seconds at each badge and shiny, at most one a minute. The links are in the tab **Debug** and the log.
+
+Markers and clips only work while the channel is live. A login made before 13 December 2026 lacks the right to do this: press **Log in with Twitch** once more and authorize again. A token of a second account (a bot that answers in the chat) can only chat: the tab Debug says so, and the chat works as before. Not tried on a real stream yet.
+
 ## The rules of a stream
 
 Not legal advice; what AIPlaysAll does about it, and what is left to you.
@@ -179,4 +189,4 @@ Still stuck? **Copy** on the tab Debug, and paste it in an [issue](https://githu
 
 ## Where it is in the code
 
-`SerialPrograms/Source/AIPlaysAll/`: `AIPlaysAll_Obs.h/.cpp` (the connection to OBS, the panel OBS, the connection tests), `AIPlaysAll_TwitchStream.h/.cpp` (the settings, the panel Twitch, the debug list), `AIPlaysAll_Twitch.h/.cpp` (chat rules, voting, coins), `AIPlaysAll_TwitchOverlay.h/.cpp` (the overlay pages) `AIPlaysAll_PhoneFeed.h/.cpp` (the phone in OBS) and `AIPlaysAll_DirectStream.h/.cpp` with `AIPlaysAll_DirectStreamScene.h/.cpp` (the stream without OBS, and its overlay and chat column). Settings are saved in the settings folder as `AIPlaysAll-OBS.json` and `AIPlaysAll-Twitch.json`; the OBS password and the Twitch token in files of their own, encrypted.
+`SerialPrograms/Source/AIPlaysAll/`: `AIPlaysAll_Obs.h/.cpp` (the connection to OBS, the panel OBS, the connection tests), `AIPlaysAll_TwitchStream.h/.cpp` (the settings, the panel Twitch, the debug list), `AIPlaysAll_Twitch.h/.cpp` (chat rules, voting, coins), `AIPlaysAll_TwitchOverlay.h/.cpp` (the overlay pages), `AIPlaysAll_TwitchChannel.h/.cpp` (title, category, markers and clips through Twitch's API), `AIPlaysAll_PhoneFeed.h/.cpp` (the phone in OBS) and `AIPlaysAll_DirectStream.h/.cpp` with `AIPlaysAll_DirectStreamScene.h/.cpp` (the stream without OBS, and its overlay and chat column). Settings are saved in the settings folder as `AIPlaysAll-OBS.json` and `AIPlaysAll-Twitch.json`; the OBS password and the Twitch token in files of their own, encrypted.

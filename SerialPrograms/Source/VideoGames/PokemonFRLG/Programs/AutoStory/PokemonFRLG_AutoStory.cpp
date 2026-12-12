@@ -45,6 +45,7 @@
 #include "Pokemon/Pokemon_Strings.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Navigation.h"
 #include "AIPlaysAll/AIPlaysAll_StoryProgress.h"
+#include "AIPlaysAll/AIPlaysAll_TwitchChannel.h"
 #include "AIPlaysAll/AIPlaysAll_FrlgMemory.h"
 #include "NintendoSwitch/Controllers/MgbaLink/NintendoSwitch_MgbaLink_ProController.h"
 #include "AIPlaysAll/Assistant/Assistant_Play.h"
@@ -3538,6 +3539,14 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     AIPlaysAll::StoryProgressScope progress_scope(
         std::string(GAME_VERSION == GameVersion::LEAFGREEN ? "Pokemon LeafGreen" : "Pokemon FireRed") + ": AutoStory",
         badge_names
+    );
+    //  The Twitch channel itself (AIPlaysAll_TwitchChannel.h): the category
+    //  and title of the stream at the start, a marker and a clip at each
+    //  badge (and, with the chat, at a shiny, a detour or a rescue). Only
+    //  with a token of the channel's own account; never waits for Twitch.
+    AIPlaysAll::Twitch::ChannelActions twitch_channel(
+        env.logger(),
+        std::string(GAME_VERSION == GameVersion::LEAFGREEN ? "Pokemon LeafGreen" : "Pokemon FireRed") + ": AutoStory"
     );
     //  On mGBA the game's own memory is a second source next to the picture
     //  (AIPlaysAll_FrlgMemory.h, the reader of AI Plays): at the start of

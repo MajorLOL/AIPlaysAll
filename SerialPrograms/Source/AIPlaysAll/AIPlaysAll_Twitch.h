@@ -458,6 +458,19 @@ std::vector<DetourRecord> worst_detours(const std::vector<DetourRecord>& records
 std::string hall_json(const std::vector<DetourRecord>& records, size_t count);
 
 
+//  The channel itself (AIPlaysAll_TwitchChannel.h).
+//  The category on Twitch of what a program plays: "Pokemon FireRed:
+//  AutoStory" -> "Pokemon FireRed/LeafGreen" with the accent on the e, as Twitch spells it. Empty:
+//  nothing to set (the chat test, or no game).
+std::string twitch_category_of(const std::string& game);
+//  The title of the stream from the one of the panel Twitch: {game} becomes
+//  the game ("Pokemon FireRed"). Twitch takes at most 140 letters. Empty:
+//  the title is left as it is.
+std::string stream_title_of(const std::string& pattern, const std::string& game);
+//  The text of a stream marker: one line, at most 140 bytes.
+std::string marker_description(const std::string& text);
+
+
 //  The checks of this file: empty if all is well, else a line for each that
 //  failed. (Also the unit test "AIPlaysAll::Twitch".)
 std::string twitch_test_failures();

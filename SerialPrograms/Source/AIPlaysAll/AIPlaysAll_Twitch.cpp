@@ -1553,6 +1553,71 @@ std::string hall_json(const std::vector<DetourRecord>& records, size_t count){
 //  Tests
 //  ---------------------------------------------------------------------
 
+namespace{
+//  "Pokemon FireRed: AutoStory" -> "Pokemon FireRed".
+std::string game_name_of(const std::string& game){
+    std::string name = game.substr(0, game.find(':'));
+    while (!name.empty() && name.back() == ' '){
+        name.pop_back();
+    }
+    return name;
+}
+std::string lowered(const std::string& text){
+    std::string out;
+    for (char c : text){
+        out += (char)std::tolower((unsigned char)c);
+    }
+    return out;
+}
+}
+
+std::string twitch_category_of(const std::string& game){
+    const std::string name = game_name_of(game);
+    const std::string lower = lowered(name);
+    if (name.empty() || lower.rfind("chat test", 0) == 0){
+        return "";
+    }
+    if (lower.find("firered") != std::string::npos || lower.find("leafgreen") != std::string::npos){
+        return "Pok\xC3\xA9mon FireRed/LeafGreen";
+    }
+    //  Twitch writes Pokemon with the accent on the e.
+    if (lower.rfind("pokemon ", 0) == 0){
+        return "Pok\xC3\xA9mon " + name.substr(8);
+    }
+    return name;
+}
+
+std::string stream_title_of(const std::string& pattern, const std::string& game){
+    std::string out;
+    const std::string GAME = "{game}";
+    for (size_t i = 0; i < pattern.size();){
+        if (pattern.compare(i, GAME.size(), GAME) == 0){
+            out += game_name_of(game);
+            i += GAME.size();
+        }else{
+            out += pattern[i] == '\r' || pattern[i] == '\n' ? ' ' : pattern[i];
+            i++;
+        }
+    }
+    while (!out.empty() && out.back() == ' '){
+        out.pop_back();
+    }
+    size_t start = 0;
+    while (start < out.size() && out[start] == ' '){
+        start++;
+    }
+    return cut_utf8(out.substr(start), 140);
+}
+
+std::string marker_description(const std::string& text){
+    std::string out;
+    for (char c : text){
+        out += c == '\r' || c == '\n' ? ' ' : c;
+    }
+    return cut_utf8(out, 140);
+}
+
+
 std::string twitch_test_failures(){
     //  The story's progress in the overlay (AIPlaysAll_StoryProgress.h).
     std::string failures = story_progress_test_failures();
@@ -2000,6 +2065,24 @@ std::string twitch_test_failures(){
         const std::string json = hall_json(records, 3);
         check(json.find("\"detours\":6") != std::string::npos, "the count");
         check(json.find("\"best\":[{\"idea\":\"fast win, more votes\"") != std::string::npos, "hall json: " + json);
+    }
+
+
+    //  The channel itself (AIPlaysAll_TwitchChannel.h).
+    {
+        check(twitch_category_of("Pokemon FireRed: AutoStory") == "Pok\xC3\xA9mon FireRed/LeafGreen", "category of FireRed");
+        check(twitch_category_of("Pokemon LeafGreen: AutoStory") == "Pok\xC3\xA9mon FireRed/LeafGreen", "category of LeafGreen");
+        check(twitch_category_of("Pokemon Emerald: AutoStory") == "Pok\xC3\xA9mon Emerald", "category of Emerald");
+        check(twitch_category_of("Chat test (no game)").empty(), "no category for the chat test");
+        check(twitch_category_of("").empty(), "no category without a game");
+        check(
+            stream_title_of("  {game} plays itself | !help ", "Pokemon FireRed: AutoStory") == "Pokemon FireRed plays itself | !help",
+            "title: " + stream_title_of("  {game} plays itself | !help ", "Pokemon FireRed: AutoStory")
+        );
+        check(stream_title_of("", "Pokemon FireRed: AutoStory").empty(), "no title");
+        check(stream_title_of(std::string(200, 'x'), "").size() == 140, "title at most 140");
+        check(marker_description("Shiny:\na shiny Pidgey") == "Shiny: a shiny Pidgey", "marker on one line");
+        check(marker_description(std::string(300, 'y')).size() == 140, "marker at most 140");
     }
 
     return failures;

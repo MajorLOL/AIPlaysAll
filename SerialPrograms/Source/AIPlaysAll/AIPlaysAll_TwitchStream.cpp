@@ -37,6 +37,7 @@
 #include "AIPlaysAll_Discord.h"
 #include "AIPlaysAll_DirectStreamScene.h"
 #include "AIPlaysAll_StoryProgress.h"
+#include "AIPlaysAll_TwitchChannel.h"
 #include "AIPlaysAll_TwitchStream.h"
 
 namespace PokemonAutomation{
@@ -652,6 +653,31 @@ TwitchStreamOption::TwitchStreamOption()
         LockMode::LOCK_WHILE_RUNNING,
         true
     )
+    , CHANNEL_INFO(
+        "<b>Set the category and title:</b><br>As the program starts, the category of the stream becomes the "
+        "game it plays, and the title the one below. Needs Log in with Twitch with the channel's own account.",
+        LockMode::LOCK_WHILE_RUNNING,
+        true
+    )
+    , STREAM_TITLE(
+        false,
+        "<b>Title of the stream:</b><br>{game} becomes the game. Empty: the title is left as it is.",
+        LockMode::LOCK_WHILE_RUNNING,
+        "",
+        "{game} plays itself | Type !detour and an AI takes over | !help"
+    )
+    , MARKERS(
+        "<b>Stream markers:</b><br>A marker in the video at each badge, shiny, detour and rescue, to find "
+        "them back afterwards (only while live). Needs Log in with Twitch with the channel's own account.",
+        LockMode::LOCK_WHILE_RUNNING,
+        true
+    )
+    , CLIPS(
+        "<b>Clips:</b><br>A clip of the last seconds at each badge and shiny (at most one a minute, only while "
+        "live). The links are in the tab Debug and the log.",
+        LockMode::LOCK_WHILE_RUNNING,
+        true
+    )
     , VOTE_SECONDS(
         "<b>Seconds to vote:</b><br>From the first proposal. At most 3 proposals take part.",
         LockMode::LOCK_WHILE_RUNNING,
@@ -761,6 +787,10 @@ TwitchStreamOption::TwitchStreamOption()
     PA_ADD_OPTION(CLIENT_ID);
     PA_ADD_OPTION(ANSWER);
     PA_ADD_OPTION(RUN_NEWS);
+    PA_ADD_OPTION(CHANNEL_INFO);
+    PA_ADD_OPTION(STREAM_TITLE);
+    PA_ADD_OPTION(MARKERS);
+    PA_ADD_OPTION(CLIPS);
     PA_ADD_OPTION(VOTE_SECONDS);
     PA_ADD_OPTION(DEVIATION_MINUTES);
     PA_ADD_OPTION(SPEEDRUN);
@@ -1300,6 +1330,8 @@ void Stream::deviation_begins(int64_t limit_ms){
     m_thought.clear();
     m_clock.start(now_ms(), limit_ms);
     say_locked("Claude takes over: " + m_playing.idea + " (" + clock_text(m_clock.limit_ms()) + " at most).");
+    //  A marker in the video (AIPlaysAll_TwitchChannel.h; a rescue says so itself).
+    channel_marker(m_rescue_playing ? m_playing.idea : "Detour: " + m_playing.idea);
     m_poll.detour_started(now_ms());
     if (m_poll.rules().coins.on){
         say_locked(
@@ -1422,6 +1454,9 @@ void Stream::thought(const std::string& text){
 }
 
 bool Stream::shiny_alarm(const std::string& what, CancellableScope& scope){
+    //  A marker and a clip of the shiny (AIPlaysAll_TwitchChannel.h), also
+    //  when the chat is not there.
+    channel_clip("Shiny: " + what);
     if (!connected()){
         return true;
     }
