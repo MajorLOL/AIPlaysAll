@@ -335,6 +335,13 @@ public:
     MobileAudio(const MobileAudio&) = delete;
     MobileAudio& operator=(const MobileAudio&) = delete;
 
+    //  AIPlaysAll: one listener per agent in this program. The phone for OBS,
+    //  the own stream and the setup/programs page share it: the agent of a
+    //  phone on USB starts scrcpy's server for each listener, and Android
+    //  gives the sound of the phone to one of them. It comes started; it stops
+    //  when the last holder lets go.
+    static std::shared_ptr<MobileAudio> shared(const QString& host, int port, const QString& token);
+
     void start();
     //  Ends the thread (it does not take longer than a second).
     void stop();

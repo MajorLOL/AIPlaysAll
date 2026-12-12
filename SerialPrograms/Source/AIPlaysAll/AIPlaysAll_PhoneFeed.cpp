@@ -850,8 +850,7 @@ void Server::start_audio(){
         QString("Phone for OBS: opening the sound of the phone at %1:%2.").arg(host).arg(port).toStdString(),
         COLOR_BLUE
     );
-    m_audio = std::make_unique<MobileAudio>(host, port, mobile_token());
-    m_audio->start();
+    m_audio = MobileAudio::shared(host, port, mobile_token());
 }
 
 void Server::stop_audio(){

@@ -1519,7 +1519,7 @@ private:
             int64_t chat_drawn = 0;
             //  The phone, opened when its picture is wanted.
             std::unique_ptr<MobileVideo> phone_video;
-            std::unique_ptr<MobileAudio> phone_audio;
+            std::shared_ptr<MobileAudio> phone_audio;
             quint64 phone_serial = 0;
             quint64 phone_sound_at = 0;
             int64_t phone_unused_since = 0;
@@ -1590,8 +1590,7 @@ private:
                         std::min(PHONE_FPS, m_plan.spec.fps), PHONE_WIDTH, true, true
                     );
                     phone_video->start();
-                    phone_audio = std::make_unique<MobileAudio>(m_plan.phone_host, m_plan.phone_port, m_plan.phone_token);
-                    phone_audio->start();
+                    phone_audio = MobileAudio::shared(m_plan.phone_host, m_plan.phone_port, m_plan.phone_token);
                     phone_serial = 0;
                     phone_sound_at = 0;
                 }

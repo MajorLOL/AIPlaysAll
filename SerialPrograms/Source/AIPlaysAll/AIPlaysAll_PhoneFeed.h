@@ -200,7 +200,7 @@ private:
     std::map<QTcpSocket*, Client> m_clients;
     QTimer m_tick;
     std::unique_ptr<MobileVideo> m_video;
-    std::unique_ptr<MobileAudio> m_audio;
+    std::shared_ptr<MobileAudio> m_audio;
     //  When the stream of the Pi was opened, and when its newest picture came
     //  (ms since epoch; 0: none yet).
     qint64 m_video_opened_ms = 0;
