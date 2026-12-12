@@ -322,7 +322,7 @@ jobs:
           install: 'no'
 
       #  The version of the build, in the window's title, the "About" window
-      #  and the programs' logs ("AIPlaysAll build 0.3.0.N"). The number
+      #  and the programs' logs ("AIPlaysAll build 0.3.8.4"). The number
       #  itself comes from the job "number" (a build to publish) or is named
       #  after the pull request.
       - name: Build number

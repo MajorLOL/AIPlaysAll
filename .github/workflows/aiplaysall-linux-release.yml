@@ -5,7 +5,7 @@ name: AIPlaysAll - Linux build to the release
 # (Source/AIPlaysAll/AIPlaysAll_Updater.h) and testers find it next to the
 # Windows zip.
 #
-# The Windows workflow makes the release (v0.3.0.N); the workflow "AIPlaysAll -
+# The Windows workflow makes the release (v0.3.8.4); the workflow "AIPlaysAll -
 # Linux and macOS build" builds the same commit with that version (it reads
 # the tag that the Windows workflow reserved) and keeps it as its artifact
 # "AIPlaysAll-Linux". Once the Windows build has published, this takes that
@@ -21,7 +21,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'The release (v0.3.0.N) to add the Linux build of its commit to'
+        description: 'The release (v0.3.8.4) to add the Linux build of its commit to'
         required: true
 
 permissions:
