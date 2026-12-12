@@ -1200,6 +1200,75 @@ bool look_on_network(const QString& host, int port, const QString& error, QStrin
 
 }
 
+//  The phone on this computer's USB: what went wrong, in plain words, and what to do about it (one step a line).
+QString usb_problem(const QString& error){
+    const QString e = error.toLower();
+    if (e.contains("unauthorized")){
+        return tr_ui("the phone has not allowed this computer yet");
+    }
+    if (e.contains("more than one")){
+        return tr_ui("more than one phone is plugged into this computer");
+    }
+    if (e.contains("no devices") || e.contains("device not found") || (e.contains("not found") && e.contains("device"))){
+        return tr_ui("no phone is found on the USB of this computer");
+    }
+    if (e.contains("offline")){
+        return tr_ui("the phone does not answer");
+    }
+    return mobile_problem(error);
+}
+QString usb_advice(const QString& error){
+    const QString e = error.toLower();
+    if (e.contains("unauthorized")){
+        return tr_ui("Unlock the phone and look at its screen.") + "\n"
+             + tr_ui("It asks 'Allow USB debugging?': tick 'Always allow from this computer' and tap Allow.") + "\n"
+             + tr_ui("No question on the phone? In the Developer options, tap 'Revoke USB debugging authorizations', then unplug the phone and plug it in again.") + "\n"
+             + tr_ui("Press Test the connection again.");
+    }
+    if (e.contains("more than one")){
+        return tr_ui("Unplug the other phones and tablets, and close Android emulators.") + "\n"
+             + tr_ui("Press Test the connection again.");
+    }
+    if (e.contains("no devices") || e.contains("device not found") || (e.contains("not found") && e.contains("device"))){
+        return tr_ui("Plug the phone into this computer with a USB cable that carries data (not a charging-only cable).") + "\n"
+             + tr_ui("On the phone, turn on USB debugging in the Developer options.") + "\n"
+             + tr_ui("Does the phone ask what the USB connection is for? Pick 'Transferring files'.") + "\n"
+             + tr_ui("Still not found on Windows? Install the USB driver of the phone's maker (for a Samsung: the Samsung Android USB Driver), then plug the phone in again.") + "\n"
+             + tr_ui("Press Test the connection again.");
+    }
+    return tr_ui("Unplug the phone and plug it in again.") + "\n"
+         + tr_ui("Unlock its screen, then press Test the connection again.");
+}
+//  The test of the setup for the address "usb": the agent of this computer is started (adb and scrcpy's
+//  server are downloaded the first time), then it is asked for the phone. No token typed: the one of that agent.
+bool check_usb_phone(const QString& token, QString& message){
+    QString why;
+    if (PhoneUsb::local_port(&why) <= 0){
+        message = tr_ui("AIPlaysAll could not start its connection to the phone: %1.").arg(why.isEmpty() ? QString("unknown") : why);
+        message += "\n" + tr_ui("Check the internet connection: the first time, AIPlaysAll downloads adb from Google and scrcpy's server from GitHub.");
+        message += "\n" + tr_ui("Press Test the connection again.");
+        return false;
+    }
+    const QString used = token.trimmed().isEmpty() ? PhoneUsb::agent_token() : token.trimmed();
+    const MobileAgent agent(QString::fromLatin1(PhoneUsb::USB_HOST), 0, used, 15000);
+    MobileInfo info;
+    QString error;
+    if (!agent.info(info, &error)){
+        message = tr_ui("No phone: %1.").arg(usb_problem(error));
+        message += "\n" + usb_advice(error);
+        return false;
+    }
+    QString phone = info.model.isEmpty() ? tr_ui("a phone") : info.model;
+    if (!info.android.isEmpty()){
+        phone += ", Android " + info.android;
+    }
+    if (info.width > 0 && info.height > 0){
+        phone += QString(", %1 x %2").arg(info.width).arg(info.height);
+    }
+    message = tr_ui("Connected to %1 over USB.").arg(phone);
+    return true;
+}
+
 bool check_mobile(const QString& host, int port, const QString& token, QString& message, QString* found){
     if (host.trimmed().isEmpty()){
         message = tr_ui("Type the address of the Raspberry Pi first.");
@@ -1208,6 +1277,9 @@ bool check_mobile(const QString& host, int port, const QString& token, QString& 
     if (port < 1 || port > 65535){
         message = tr_ui("The port is a number from 1 to 65535.");
         return false;
+    }
+    if (PhoneUsb::is_usb(host)){
+        return check_usb_phone(token, message);
     }
     //  Short: the page of the setup waits for this.
     const MobileAgent agent(host.trimmed(), port, token.trimmed(), 4000);

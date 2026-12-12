@@ -886,8 +886,9 @@ void keep_mobile(const QString& host, int port, const QString& token){
     if (!set_mobile_token(token, error)){
         global_logger_tagged().log("Setup: " + error.toStdString(), COLOR_RED);
     }
-    global_logger_tagged().log(
-        "Setup: the Raspberry Pi of the phone is " + host.trimmed().toStdString() + ":" + std::to_string(port) + "."
+    global_logger_tagged().log(host.trimmed().compare("usb", Qt::CaseInsensitive) == 0
+        ? std::string("Setup: the phone is on this computer's USB (no Raspberry Pi).")
+        : "Setup: the Raspberry Pi of the phone is " + host.trimmed().toStdString() + ":" + std::to_string(port) + "."
     );
 }
 

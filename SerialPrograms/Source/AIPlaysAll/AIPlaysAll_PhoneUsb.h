@@ -46,6 +46,11 @@ namespace PhoneUsb{
 extern const char* const USB_HOST;
 bool is_usb(const QString& host);
 
+//  The token that the agent of this computer asks for when its Tools have none:
+//  the one in the settings (mobile_token), or, while there is none, one made
+//  for this run (the setup's test comes before the token is kept).
+QString agent_token();
+
 //  What the agent of this computer uses. Empty "adb": found or downloaded as
 //  above; empty "server": scrcpy's server downloaded as above.
 struct Tools{
