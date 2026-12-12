@@ -1640,6 +1640,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_DirectStream.h
     Source/AIPlaysAll/AIPlaysAll_DirectStreamScene.cpp
     Source/AIPlaysAll/AIPlaysAll_DirectStreamScene.h
+    Source/AIPlaysAll/AIPlaysAll_DiskCleanup.cpp
+    Source/AIPlaysAll/AIPlaysAll_DiskCleanup.h
     Source/AIPlaysAll/AIPlaysAll_Discord.cpp
     Source/AIPlaysAll/AIPlaysAll_Discord.h
     Source/AIPlaysAll/AIPlaysAll_FFmpeg.cpp

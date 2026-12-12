@@ -22,6 +22,7 @@
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_RunHealth.h"
 #include "AIPlaysAll_Usage.h"
+#include "AIPlaysAll_DiskCleanup.h"
 #include "AIPlaysAll_Scrub.h"
 #include "AIPlaysAll_TestLog.h"
 
@@ -358,6 +359,10 @@ TestLogResult make_test_log(const TestLogRequest& request){
         if (!usage.isEmpty()){
             report += "\n\n" + usage.join("\n") + "\n";
         }
+    }
+    //  And the disk (AIPlaysAll_DiskCleanup.h).
+    if (!request.report.contains("## Disk")){
+        report += "\n\n" + disk_report_lines().join("\n") + "\n";
     }
     if (!zip.add("report.md", report.toUtf8(), true)){
         result.problem = "The zip could not be made.";

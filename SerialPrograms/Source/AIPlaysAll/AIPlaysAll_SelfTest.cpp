@@ -132,6 +132,7 @@
 #include "AIPlaysAll_SelfTest.h"
 #include "AIPlaysAll_Update.h"
 #include "AIPlaysAll_UpdateDialog.h"
+#include "AIPlaysAll_DiskCleanup.h"
 #include "AIPlaysAll_Panel.h"
 #include "AIPlaysAll_Updater.h"
 #include "AIPlaysAll_Mobile.h"
@@ -7912,6 +7913,7 @@ int run_ui_screenshots(QApplication& application, MainWindow& window, const std:
         failed += check_name_mark(logger);
         failed += check_updates(logger);
         failed += check_updater(out, logger);
+        failed += check_disk_cleanup(out, logger);
         failed += check_story_times(logger);
         failed += check_shiny_clip(logger);
         failed += check_history_frames(logger);

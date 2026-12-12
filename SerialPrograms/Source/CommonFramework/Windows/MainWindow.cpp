@@ -67,6 +67,7 @@
 #include "AIPlaysAll/AIPlaysAll_Panel.h"
 #include "AIPlaysAll/AIPlaysAll_Setup.h"
 #include "AIPlaysAll/AIPlaysAll_UpdateDialog.h"
+#include "AIPlaysAll/AIPlaysAll_DiskCleanup.h"
 #include "AIPlaysAll/AIPlaysAll_Checkup.h"
 #include "AIPlaysAll/Assistant/Assistant_Http.h"
 #include "AIPlaysAll/Assistant/Assistant_Panel.h"
@@ -277,6 +278,9 @@ MainWindow::MainWindow(QWidget* parent, bool app_test)
     if (!app_test){
         const AIPlaysAll::AboutInfo info = about_info();
         AIPlaysAll::start_update_check_at_start(this, info.project_url, info.build);
+        //  Old pictures, reports and logs of this installation (14 days and
+        //  older): a few minutes after the start and once a day.
+        AIPlaysAll::start_disk_cleanup_at_start(this);
     }
     if (!app_test && !AIPlaysAll::is_embedded()){
         //  The self-test of the setup, in the background (not in a window of
