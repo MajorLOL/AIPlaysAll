@@ -6,6 +6,7 @@
  */
 
 #include <chrono>
+#include <functional>
 #include <thread>
 #include <stdexcept>
 #include <QDir>
@@ -29,6 +30,7 @@
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/GlobalSettingsPanel.h"
 #include "CommonFramework/ImageTypes/ImageRGB32_Qt.h"
+#include "CommonFramework/ProgramStats/StatsTracking.h"
 #include "CommonFramework/Tools/FileDownloader.h"
 #include "ComputerPrograms/ComputerProgram.h"
 #include "Pokemon/Pokemon_Strings.h"
@@ -255,6 +257,52 @@ const QRegularExpression& app_pattern(){
 }
 
 
+//  The counters of a program that AIPlaysAll plays itself (the history of the days of the bot's web page, extras.COUNTERS): they go
+//  to the Runs panel with each run, so the days and the battles of today are there.
+struct GoStats : public StatsTracker{
+    GoStats()
+        : stops(m_stats["Stops"])
+        , caught(m_stats["Caught"])
+        , fled(m_stats["Fled"])
+        , won(m_stats["Won"])
+        , lost(m_stats["Lost"])
+    {
+        m_display_order.emplace_back("Stops");
+        m_display_order.emplace_back("Caught");
+        m_display_order.emplace_back("Fled");
+        m_display_order.emplace_back("Won");
+        m_display_order.emplace_back("Lost");
+    }
+
+    std::atomic<uint64_t>& stops;
+    std::atomic<uint64_t>& caught;
+    std::atomic<uint64_t>& fled;
+    std::atomic<uint64_t>& won;
+    std::atomic<uint64_t>& lost;
+};
+
+//  A count of the bot ("stops", "caught", "fled", "won", "lost") in the counters of the program.
+std::function<void(const QString&)> stats_counter(ProgramEnvironment& env){
+    return [&env](const QString& key){
+        GoStats& stats = env.current_stats<GoStats>();
+        if (key == "stops"){
+            stats.stops++;
+        }else if (key == "caught"){
+            stats.caught++;
+        }else if (key == "fled"){
+            stats.fled++;
+        }else if (key == "won"){
+            stats.won++;
+        }else if (key == "lost"){
+            stats.lost++;
+        }else{
+            return;
+        }
+        env.update_stats();
+    };
+}
+
+
 class GoProgram_Descriptor : public ComputerProgramDescriptor{
 public:
     explicit GoProgram_Descriptor(const Preset& preset)
@@ -269,6 +317,9 @@ public:
     {}
 
     virtual std::unique_ptr<ComputerProgramInstance> make_instance() const override;
+    virtual std::unique_ptr<StatsTracker> make_stats() const override{
+        return std::make_unique<GoStats>();
+    }
 
 private:
     const Preset& m_preset;
@@ -1155,6 +1206,7 @@ private:
         );
         PokemonGo::Teams::PvPoke pvpoke = make_pvpoke(env, folder);
         PokemonGo::Bot::PhoneBot bot(phone, switches, texts, folder);
+        bot.set_on_count(stats_counter(env));
         bot.set_events(&calendar);
         bot.set_pvpoke(&pvpoke);
         //  The shinies of the last day go to Discord (tag Showcase), with the picture of the storage: looked at when a game is closed after
@@ -1291,6 +1343,7 @@ private:
             switches[option.first] = option.second;
         }
         PokemonGo::Bot::PhoneBot bot(phone, switches, PokemonGo::Bot::Texts(), folder);
+        bot.set_on_count(stats_counter(env));
         env.log("The part \"" + key.toStdString() + "\" of the Pokémon GO bot, run by AIPlaysAll itself (experimental): " + m_preset.name + ".");
         PokemonGo::Chapter::Result result;
         try{
@@ -1530,8 +1583,10 @@ private:
         int won = 0;
         int lost = 0;
         PokemonGo::Phone::Hooks hooks;
+        const std::function<void(const QString&)> counted = stats_counter(env);
         hooks.day_count = [&](const QString& key){
             (key == "won" ? won : lost)++;
+            counted(key);
             return QString("(this run: %1 won, %2 lost)").arg(won).arg(lost);
         };
         hooks.team_names = [names]{ return names; };

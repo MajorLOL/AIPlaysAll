@@ -340,6 +340,9 @@ public:
     //  Discord channel takes them, gamebot's setting 'shiny_check'.)
     typedef std::function<void(const QString& package, const std::vector<std::pair<QString, int>>& fresh, int found, const QString& picture)> ShinyReport;
     void set_shiny_report(ShinyReport report){ m_shiny_report = std::move(report); }
+    //  Told of every count of the run ("stops", "caught", "fled", "won", "lost"): the counters of the program (the history of the days of
+    //  the bot's web page, now the Runs panel of AIPlaysAll).
+    void set_on_count(std::function<void(const QString&)> on_count){ m_on_count = std::move(on_count); }
     //  The look itself: the new ones (the report is told of them).
     std::vector<std::pair<QString, int>> shiny_check();
 
@@ -398,6 +401,7 @@ private:
     int m_caught = 0;
     int m_fled = 0;
     ShinyReport m_shiny_report;
+    std::function<void(const QString&)> m_on_count;
     int m_shiny_checked = -1;                           //  m_caught at the last look at the shinies (gamebot.SHINY_STATE)
 };
 
