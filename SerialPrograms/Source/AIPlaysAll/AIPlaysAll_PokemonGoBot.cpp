@@ -167,6 +167,9 @@ QString PhoneBot::count(const QString& key){
     }else if (key == "fled"){
         m_fled++;
     }
+    if (m_on_count){
+        m_on_count(key);
+    }
     return counts();
 }
 
@@ -456,6 +459,9 @@ Start::AutoBattle PhoneBot::auto_battle(const QString& package, const Daily::Bea
     hooks.team_names = [this]{ return m_team_names; };
     hooks.day_count = [this](const QString& key){
         (key == "won" ? m_won : m_lost)++;
+        if (m_on_count){
+            m_on_count(key);
+        }
         return QString("(this run: %1 won, %2 lost)").arg(m_won).arg(m_lost);
     };
     struct Hooked{
