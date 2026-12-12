@@ -44,7 +44,13 @@ using namespace Assistant;
 
 const char* const APPLY_UPDATE_OPTION = "--apply-update";
 const char* const UNPACK_UPDATE_OPTION = "--unpack-update";
+#if defined(_WIN32)
 const char* const PROGRAM_FILE_NAME = "AIPlaysAll.exe";
+#elif defined(__linux__)
+const char* const PROGRAM_FILE_NAME = "AIPlaysAll.AppImage";
+#else
+const char* const PROGRAM_FILE_NAME = "AIPlaysAll.app";
+#endif
 
 namespace{
 
@@ -208,6 +214,26 @@ bool unpack_zip(const QString& zip, const QString& folder, QString& error, const
             return false;
         }
         output.close();
+#ifndef _WIN32
+        //  The rights the file had where the zip was made (Unix keeps them in
+        //  the upper half of the external attributes); the program can always
+        //  be started.
+        const mz_uint32 mode = (stat.m_external_attr >> 16) & 0777;
+        QFileDevice::Permissions rights = output.permissions();
+        if (mode & 0100){
+            rights |= QFileDevice::ExeOwner | QFileDevice::ExeUser;
+        }
+        if (mode & 0010){
+            rights |= QFileDevice::ExeGroup;
+        }
+        if (mode & 0001){
+            rights |= QFileDevice::ExeOther;
+        }
+        if (QFileInfo(path).fileName() == PROGRAM_FILE_NAME){
+            rights |= QFileDevice::ExeOwner | QFileDevice::ExeUser | QFileDevice::ExeGroup | QFileDevice::ExeOther;
+        }
+        output.setPermissions(rights);
+#endif
     }
     return true;
 }
@@ -572,7 +598,7 @@ int run_apply_update(int argc, char* argv[]){
     }
     target = with_slash(QDir::fromNativeSeparators(target));
     data = with_slash(QDir::fromNativeSeparators(data));
-    const QString package = with_slash(QCoreApplication::applicationDirPath());
+    const QString package = this_program_folder();
     ApplyLog log(updates_folder(data) + LOG_FILE);
     log.line("Update to build " + build + ": from " + package + " to " + target);
 

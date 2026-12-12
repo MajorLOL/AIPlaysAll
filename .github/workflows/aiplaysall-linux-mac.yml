@@ -97,14 +97,33 @@ jobs:
           evict-old-files: job
           save: ${{ github.event_name != 'pull_request' }}
 
+      #  A push to main: the version that the Windows workflow reserves for
+      #  this commit (its tag v0.3.0.N, made in its first minute), so that the
+      #  Linux build knows its version and can update itself to a later one.
+      #  The workflow "AIPlaysAll - Linux build to the release" puts this
+      #  build on that release once the Windows build has published it.
       - name: Build number
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          NUMBER=""
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             NUMBER="pr${{ github.event.pull_request.number }}"
-          else
+          elif [ "${{ github.event_name }}" = "push" ]; then
+            for TRY in $(seq 1 30); do
+              NUMBER=$(gh api "repos/${{ github.repository }}/git/matching-refs/tags/v" \
+                --jq '[.[] | select(.object.sha == "${{ github.sha }}") | .ref | ltrimstr("refs/tags/v") | select(test("^[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+$"))] | first // empty' || true)
+              if [ -n "$NUMBER" ]; then break; fi
+              echo "No tag of the Windows build on ${{ github.sha }} yet; waiting."
+              sleep 20
+            done
+          fi
+          if [ -z "$NUMBER" ]; then
             NUMBER="${{ github.run_number }}-${{ matrix.name }}"
           fi
+          echo "This build: $NUMBER"
+          echo "BUILD_NUMBER=$NUMBER" >> $GITHUB_ENV
           echo "#define AIPLAYSALL_BUILD \"$NUMBER\"" > Arduino-Source/SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Build.h
           echo "#define AIPLAYSALL_COMMIT \"${{ github.sha }}\"" >> Arduino-Source/SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Build.h
 
@@ -304,6 +323,11 @@ jobs:
           cp "$GITHUB_WORKSPACE/Arduino-Source/docs/LINUX-MAC.md" package/AIPlaysAll/README-LINUX-MAC.md
           tar -C package -czf AIPlaysAll-Linux-x86_64.tar.gz AIPlaysAll
           sha256sum AIPlaysAll-Linux-x86_64.tar.gz | tee AIPlaysAll-Linux-x86_64.tar.gz.sha256
+          #  The same as a zip, for the update from inside the program (which
+          #  unpacks zips; zip keeps the AppImage's execute bit).
+          (cd package && zip -q -r -y ../AIPlaysAll-Linux-x86_64.zip AIPlaysAll)
+          sha256sum AIPlaysAll-Linux-x86_64.zip | tee AIPlaysAll-Linux-x86_64.zip.sha256
+          echo "$BUILD_NUMBER" > AIPlaysAll-Linux-build.txt
           ls -la package/AIPlaysAll
 
       #  macOS: the .app with its Qt (macdeployqt), not signed by Apple (an
@@ -324,12 +348,57 @@ jobs:
           shasum -a 256 AIPlaysAll-macOS-arm64.dmg | tee AIPlaysAll-macOS-arm64.dmg.sha256
           ls -la package/AIPlaysAll
 
+      #  An update from the program itself (AIPlaysAll_Updater.h), as on
+      #  Windows: the zip is unpacked as a download is (the AppImage must stay
+      #  executable), and the new AppImage puts itself over an older copy with
+      #  --apply-update: the program's files are replaced, the user's are not.
+      - name: Update test (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+          APPIMAGE_EXTRACT_AND_RUN: 1
+        run: |
+          cd Arduino-Source/SerialPrograms/bin
+          failed=0
+          fail() { echo "::error::Update test: $1"; failed=1; }
+          T="$RUNNER_TEMP/update-test"
+          rm -rf "$T"; mkdir -p "$T"
+          #  0. The zip, unpacked by the program.
+          ./AIPlaysAll --unpack-update "$PWD/AIPlaysAll-Linux-x86_64.zip" "$T/unpacked" || fail "unpacking the zip (exit code $?)"
+          [ -x "$T/unpacked/AIPlaysAll/AIPlaysAll.AppImage" ] || fail "the AppImage from the zip cannot be started (no execute bit)"
+          cmp -s "$T/unpacked/AIPlaysAll/AIPlaysAll.AppImage" package/AIPlaysAll/AIPlaysAll.AppImage || fail "the AppImage from the zip is not the one that was packed"
+          #  1. An older copy, updated by the new AppImage.
+          OLD="$T/old"
+          cp -r package/AIPlaysAll "$OLD"
+          echo "OLD-COPY-MARKER" > "$OLD/README-LINUX-MAC.md"
+          echo "OLD-COPY-MARKER" > "$OLD/AIPlaysAll.AppImage"
+          mkdir -p "$OLD/UserSettings" "$OLD/Installations/2"
+          echo "my settings" > "$OLD/UserSettings/AIPlaysAll-Settings.json"
+          echo "my second installation" > "$OLD/Installations/2/installation.json"
+          NEW="$OLD/Updates/0.0.0.1/package/AIPlaysAll"
+          mkdir -p "$(dirname "$NEW")"
+          cp -r "$T/unpacked/AIPlaysAll" "$NEW"
+          (cd "$NEW" && perl -e 'alarm shift; exec @ARGV' 180 ./AIPlaysAll.AppImage --apply-update --target "$OLD" --data "$OLD" \
+            --wait-pid 0 --build 0.0.0.1 --no-restart) || fail "the update did not finish (exit code $?)"
+          echo "---- Updates/update.log ----"; cat "$OLD/Updates/update.log" || true
+          cmp -s "$OLD/AIPlaysAll.AppImage" package/AIPlaysAll/AIPlaysAll.AppImage || fail "the AppImage was not replaced"
+          [ -x "$OLD/AIPlaysAll.AppImage" ] || fail "the new AppImage cannot be started"
+          grep -q OLD-COPY-MARKER "$OLD/README-LINUX-MAC.md" && fail "a file of the program was not replaced"
+          [ "$(cat "$OLD/UserSettings/AIPlaysAll-Settings.json")" = "my settings" ] || fail "the user's settings were touched"
+          [ -f "$OLD/Installations/2/installation.json" ] || fail "the other installation is gone"
+          grep -q '"ok": *true' "$OLD/Updates/last-update.json" || fail "the note for the next start does not say that it worked"
+          [ "$failed" = 0 ] && echo "Update test: passed."
+          exit $failed
+
       - name: Upload the build
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
         with:
           name: AIPlaysAll-${{ matrix.name }}
           path: |
             Arduino-Source/SerialPrograms/bin/AIPlaysAll-*.tar.gz*
+            Arduino-Source/SerialPrograms/bin/AIPlaysAll-*.zip*
+            Arduino-Source/SerialPrograms/bin/AIPlaysAll-Linux-build.txt
             Arduino-Source/SerialPrograms/bin/AIPlaysAll-*.dmg*
           if-no-files-found: error
 

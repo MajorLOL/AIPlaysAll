@@ -179,7 +179,7 @@ void set_skipped_update(const QString& build){
 
 UpdateTarget this_program(){
     UpdateTarget target;
-    target.program = with_slash(QCoreApplication::applicationDirPath());
+    target.program = this_program_folder();
     target.data = with_slash(QString::fromStdString(shared_base_path()));
     //  Another installation than number 1 comes back in the main window, not as
     //  a window of its own (build 0.2.0.167 made two windows after an update).
@@ -320,11 +320,9 @@ std::unique_ptr<QDialog> make_update_dialog(
     if (!installable){
         status->setText((result.state != UpdateState::NEWER_AVAILABLE
             ? tr_ui("There is nothing newer to install.")
-#ifdef _WIN32
-            : tr_ui("This release does not list the SHA-256 of its package, so AIPlaysAll does not install it itself. Download it from its page.")
-#else
+            : can_update_itself()
+            ? tr_ui("This release does not list the SHA-256 of its package, so AIPlaysAll does not install it itself. Download it from its page.")
             : tr_ui("AIPlaysAll installs updates itself on Windows only. Download this one from its page.")
-#endif
         ).toHtmlEscaped());
     }
 
