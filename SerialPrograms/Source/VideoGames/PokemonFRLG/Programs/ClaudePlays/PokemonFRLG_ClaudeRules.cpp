@@ -81,7 +81,9 @@ std::string rule_words(const std::string& text){
                 continue;
             }
         }
-        if (std::isalnum(c)){
+        //  ASCII only: on macOS (a UTF-8 locale, which Qt sets) isalnum() and tolower() take a byte
+        //  of 0x80 or more as a Latin-1 letter, so the C2 of "\xC2\xBF" became a letter there.
+        if (c < 0x80 && std::isalnum(c)){
             words += (char)std::tolower(c);
         }else if (words.back() != ' '){
             words += ' ';

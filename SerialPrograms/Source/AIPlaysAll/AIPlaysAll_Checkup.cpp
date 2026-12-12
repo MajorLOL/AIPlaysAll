@@ -270,8 +270,12 @@ CheckResult check_own_tests(){
     if (!Twitch::twitch_test_failures().empty()){
         failed += "the rules of the Twitch chat";
     }
-    if (!NintendoSwitch::PokemonFRLG::claude_rules_test_failures().empty()){
-        failed += "what Claude may not do in FireRed and LeafGreen";
+    {
+        const std::string report = NintendoSwitch::PokemonFRLG::claude_rules_test_failures();
+        if (!report.empty()){
+            failed += "what Claude may not do in FireRed and LeafGreen";
+            tell(report);
+        }
     }
     {
         QStringList report;

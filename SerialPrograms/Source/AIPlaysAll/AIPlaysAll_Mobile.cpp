@@ -15,6 +15,9 @@
 #include <stdexcept>
 #include <mutex>
 #include <thread>
+#ifndef _WIN32
+#include <signal.h>
+#endif
 #include <QCoreApplication>
 #include <QDate>
 #include <QDateTime>
@@ -2433,8 +2436,10 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
     environment.insert("FAKE_H264_LOG", h264_log);
     agent.setProcessEnvironment(environment);
     agent.setProcessChannelMode(QProcess::MergedChannels);
+    //  -X faulthandler: an agent that does not say its port is stopped with SIGABRT below (not on Windows),
+    //  and then writes where each of its threads was (the macOS build of 12 December 2026 waited 20 s in vain).
     agent.start(python, QStringList{
-        script, "--host", "127.0.0.1", "--port", "0", "--tls-port", "0",
+        "-X", "faulthandler", script, "--host", "127.0.0.1", "--port", "0", "--tls-port", "0",
         "--adb", python, "--adb-arg", fake, "--token-file", token_file,
         "--video-cmd", python, "--video-arg", fake_video, "--video-arg", video_file,
         "--h264-cmd", python, "--h264-arg", fake_h264, "--h264-arg", h264_file,
@@ -2442,6 +2447,9 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
         "--bot-python", python,
     });
     check(agent.waitForStarted(15000), "the agent starts");
+    //  Nothing is written to it: its standard input ends at once, as under systemd on the Pi. An open pipe
+    //  there let a program the agent starts (such as openssl for its certificate) wait for input.
+    agent.closeWriteChannel();
 
     //  It says on which port it listens.
     int port = 0;
@@ -2459,6 +2467,17 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
     }
     check(port > 0, "the agent says on which port it listens (" + QString::number(port) + ")");
     if (port <= 0){
+        //  What it said, and (when it still runs) where it hangs.
+        const bool running = agent.state() != QProcess::NotRunning;
+#ifndef _WIN32
+        if (running && agent.processId() > 0){
+            ::kill((pid_t)agent.processId(), SIGABRT);
+            agent.waitForFinished(5000);
+        }
+#endif
+        heard += agent.readAll();
+        check(false, QString("the agent ") + (running ? "still ran" : "had ended (exit code " + QString::number(agent.exitCode()) + ")") +
+            "; it said: " + (heard.trimmed().isEmpty() ? QString("nothing") : QString::fromUtf8(heard.right(3000)).trimmed()));
         agent.kill();
         agent.waitForFinished(3000);
         return finish();
