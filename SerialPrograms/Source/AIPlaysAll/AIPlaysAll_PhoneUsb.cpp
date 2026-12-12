@@ -268,11 +268,13 @@ QString google_url(){
 #endif
 }
 
+#if defined(_WIN32)
 //  scrcpy for Windows (GitHub, checked by its SHA-256): adb.exe with its two DLLs, and scrcpy's server.
 const char* const SCRCPY_WIN64_SHA256 = "4b458d33d0436688c69875cd267cae6fa8be08aa3c17772edf3a940a3dc4b17e";
 QString scrcpy_win64_url(){
     return QString("https://github.com/Genymobile/scrcpy/releases/download/v%1/scrcpy-win64-v%1.zip").arg(SCRCPY_VERSION);
 }
+#endif
 
 //  The adb chosen by hand in the setup ("Choose adb or its zip"), kept in PhoneUsb/adb.txt.
 QString chosen_file(){
