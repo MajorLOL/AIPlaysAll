@@ -85,6 +85,10 @@ def main(argv):
     out.write(b"h264" + struct.pack(">II", width, height))
     pts = 0
     loop = 0
+    #  Paced by the clock, not by the sleeps: a sleep can take longer than asked (macOS in CI, 12 December 2026:
+    #  8 pictures a second came instead of 30, each in a read of its own). A picture that is late goes at once.
+    sent = 0
+    start = time.monotonic()
     while loops == 0 or loop < loops:
         loop += 1
         for config, key, data in stream:
@@ -93,7 +97,10 @@ def main(argv):
             out.flush()
             if not config:
                 pts += 33333
-                time.sleep(delay)
+                sent += 1
+                ahead = start + sent * delay - time.monotonic()
+                if ahead > 0:
+                    time.sleep(ahead)
     return 0
 
 
