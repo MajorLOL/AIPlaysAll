@@ -205,6 +205,13 @@ struct SetupRequest{
     //  fetch_pi_token()). Called on a thread of its own; empty and "error" when it did not work.
     //  Empty: the link is there, but does nothing.
     std::function<QString(const QString& host, const QString& user, const QString& password, QString& error)> mobile_fetch_token;
+    //  The phone on this computer's USB (see AIPlaysAll_PhoneUsb.h), each may be empty:
+    //  "prepare": called when its page opens, gets adb ready on a thread of its own, so that the phone asks
+    //  to allow USB debugging early; "status": what that is doing now (empty: nothing), asked while the page
+    //  is shown; "choose_adb": adb or a zip with it that was picked by hand, false and "error" when it is not.
+    std::function<void()> mobile_usb_prepare;
+    std::function<QString()> mobile_usb_status;
+    std::function<bool(const QString& path, QString& error)> mobile_usb_choose_adb;
 
     //  The language that is in use now ("en", "nl", ...).
     QString language_code = "en";

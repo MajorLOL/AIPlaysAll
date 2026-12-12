@@ -1,0 +1,11 @@
+{
+ "@what": "AIPlaysAll: adb voor de telefoon via USB (download met voortgang, zelf kiezen), in deze taal.",
+ "Check the internet connection: the first time, AIPlaysAll downloads adb (about 7 MB) and scrcpy's server.": "Controleer de internetverbinding: de eerste keer downloadt AIPlaysAll adb (ongeveer 7 MB) en de server van scrcpy.",
+ "Or download adb yourself in the browser: %1": "Of download adb zelf in de browser: %1",
+ "Then press 'Choose adb or its zip' and pick that zip (or leave it in the Downloads folder).": "Druk dan op 'Kies adb of de zip' en kies die zip (of laat hem in de map Downloads staan).",
+ "Choose adb or its zip": "Kies adb of de zip",
+ "adb or a zip with it": "adb of een zip ermee",
+ "That is not adb: %1.": "Dat is geen adb: %1.",
+ "Pick adb.exe, or the zip of the platform-tools or of scrcpy for Windows.": "Kies adb.exe, of de zip van de platform-tools of van scrcpy voor Windows.",
+ "Now: %1.": "Nu: %1."
+}

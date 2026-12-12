@@ -160,9 +160,18 @@ void forget_agent_address(const QString& host){
 //  A request that could not be written. A connection that is already gone then was never one: macOS says
 //  "connected" to a port where nothing listens and refuses only the first write (CI, 12 December 2026), so
 //  that is said as a Pi that cannot be reached, as on Windows and Linux (GO Auto play ends on it, PiGone).
+//  "cannot reach ...": the Raspberry Pi at its address, or (address "usb") the phone on this computer's USB, with why.
+//  (Build 0.3.8.1 said "cannot reach the Raspberry Pi at usb:8765 ()" for a phone on USB whose adb could not be downloaded.)
+QString cannot_reach(const QString& host, int port, const QString& why){
+    if (PhoneUsb::is_usb(host)){
+        return QString("cannot reach the phone on this computer's USB (%1)").arg(why.isEmpty() ? QString("its connection is not ready") : why);
+    }
+    return QString("cannot reach the Raspberry Pi at %1:%2 (%3)").arg(host).arg(port).arg(why);
+}
+
 QString not_sent(const QAbstractSocket& socket, const QString& host, int port){
     if (socket.state() != QAbstractSocket::ConnectedState){
-        return QString("cannot reach the Raspberry Pi at %1:%2 (%3)").arg(host).arg(port).arg(socket.errorString());
+        return cannot_reach(host, port, socket.errorString());
     }
     return "the request could not be sent to the Raspberry Pi";
 }
@@ -210,12 +219,22 @@ bool connect_to_agent(QSslSocket& socket, const QString& host, int port, const Q
     if (PhoneUsb::is_usb(host)){
         //  The phone on this computer's USB: the agent of this computer (AIPlaysAll_PhoneUsb), on 127.0.0.1.
         //  (Nothing goes over a network: no TLS.)
-        const int local = PhoneUsb::local_port();
+        QString usb_why;
+        const int local = PhoneUsb::local_port(&usb_why);
         if (local <= 0){
+            if (why != nullptr){
+                *why = usb_why;
+            }
             return false;
         }
         socket.connectToHost(QHostAddress(QHostAddress::LocalHost), (quint16)local);
-        return socket.waitForConnected(timeout_msec);
+        if (!socket.waitForConnected(timeout_msec)){
+            if (why != nullptr){
+                *why = "the agent of this computer on 127.0.0.1:" + QString::number(local) + ": " + socket.errorString();
+            }
+            return false;
+        }
+        return true;
     }
     QString error;
     const bool ok = PiTls::connect(socket, host, port, token, timeout_msec,
@@ -395,7 +414,7 @@ struct MobileH264Shared{
         QSslSocket socket;
         QString reach_error;
         if (!connect_to_agent(socket, host, port, token, 5000, &reach_error)){
-            return QString("cannot reach the Raspberry Pi at %1:%2 (%3)").arg(host).arg(port).arg(reach_error);
+            return cannot_reach(host, port, reach_error);
         }
         QElapsedTimer clock;
         clock.start();
@@ -710,7 +729,7 @@ QString MobileVideo::read_stream(){
     QSslSocket socket;
     QString reach_error;
     if (!connect_to_agent(socket, m_host, m_port, m_token, 5000, &reach_error)){
-        return QString("cannot reach the Raspberry Pi at %1:%2 (%3)").arg(m_host).arg(m_port).arg(reach_error);
+        return cannot_reach(m_host, m_port, reach_error);
     }
     QByteArray head = "GET /v1/video?fps=" + QByteArray::number(m_fps) + "&width=" + QByteArray::number(m_width) + " HTTP/1.1\r\n";
     head += "Host: " + m_host.toUtf8() + ":" + QByteArray::number(m_port) + "\r\n";
@@ -922,7 +941,7 @@ QString MobileAudio::read_stream(){
     QSslSocket socket;
     QString reach_error;
     if (!connect_to_agent(socket, m_host, m_port, m_token, 5000, &reach_error)){
-        return QString("cannot reach the Raspberry Pi at %1:%2 (%3)").arg(m_host).arg(m_port).arg(reach_error);
+        return cannot_reach(m_host, m_port, reach_error);
     }
     QByteArray head = "GET /v1/audio HTTP/1.1\r\n";
     head += "Host: " + m_host.toUtf8() + ":" + QByteArray::number(m_port) + "\r\n";
@@ -1273,9 +1292,11 @@ QString usb_advice(const QString& error){
 //  server are downloaded the first time), then it is asked for the phone. No token typed: the one of that agent.
 bool check_usb_phone(const QString& token, QString& message){
     QString why;
-    if (PhoneUsb::local_port(&why) <= 0){
+    if (PhoneUsb::local_port(&why, true) <= 0){
         message = tr_ui("AIPlaysAll could not start its connection to the phone: %1.").arg(why.isEmpty() ? QString("unknown") : why);
-        message += "\n" + tr_ui("Check the internet connection: the first time, AIPlaysAll downloads adb from Google and scrcpy's server from GitHub.");
+        message += "\n" + tr_ui("Check the internet connection: the first time, AIPlaysAll downloads adb (about 7 MB) and scrcpy's server.");
+        message += "\n" + tr_ui("Or download adb yourself in the browser: %1").arg(PhoneUsb::download_url());
+        message += "\n" + tr_ui("Then press 'Choose adb or its zip' and pick that zip (or leave it in the Downloads folder).");
         message += "\n" + tr_ui("Press Test the connection again.");
         return false;
     }
@@ -1371,7 +1392,7 @@ bool MobileAgent::request(const char* method, const QString& path, const QByteAr
     QSslSocket socket;
     QString reach_error;
     if (!connect_to_agent(socket, m_host, m_port, m_token, m_timeout, &reach_error)){
-        return fail(QString("cannot reach the Raspberry Pi at %1:%2 (%3)").arg(m_host).arg(m_port).arg(reach_error));
+        return fail(cannot_reach(m_host, m_port, reach_error));
     }
     QByteArray head;
     head += QByteArray(method) + " " + path.toUtf8() + " HTTP/1.1\r\n";

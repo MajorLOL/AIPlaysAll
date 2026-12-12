@@ -1,0 +1,11 @@
+{
+ "@what": "AIPlaysAll: adb para el teléfono por USB (descarga con progreso, elegir a mano), en este idioma.",
+ "Check the internet connection: the first time, AIPlaysAll downloads adb (about 7 MB) and scrcpy's server.": "Comprueba la conexión a Internet: la primera vez, AIPlaysAll descarga adb (unos 7 MB) y el servidor de scrcpy.",
+ "Or download adb yourself in the browser: %1": "O descarga adb tú mismo en el navegador: %1",
+ "Then press 'Choose adb or its zip' and pick that zip (or leave it in the Downloads folder).": "Después pulsa 'Elegir adb o su zip' y elige ese zip (o déjalo en la carpeta Descargas).",
+ "Choose adb or its zip": "Elegir adb o su zip",
+ "adb or a zip with it": "adb o un zip que lo contenga",
+ "That is not adb: %1.": "Eso no es adb: %1.",
+ "Pick adb.exe, or the zip of the platform-tools or of scrcpy for Windows.": "Elige adb.exe, o el zip de las platform-tools o de scrcpy para Windows.",
+ "Now: %1.": "Ahora: %1."
+}

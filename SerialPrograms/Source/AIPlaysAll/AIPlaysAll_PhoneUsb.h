@@ -10,11 +10,19 @@
  *  the Pi. It is used when the address of the phone is "usb".
  *
  *    - adb: the one of Android's platform-tools. Taken from (in this order)
- *      the variable AIPLAYSALL_ADB, the folder PhoneUsb/platform-tools in the
- *      settings folder, the PATH; downloaded from Google into that folder
- *      when there is none (about 7 MB, once).
+ *      the variable AIPLAYSALL_ADB, the one chosen in the setup (PhoneUsb/adb.txt
+ *      in the settings folder), one downloaded before into PhoneUsb, the PATH,
+ *      the places where Android Studio, scrcpy (zip, winget, Scoop, Chocolatey)
+ *      or Homebrew put it, a zip of the platform-tools or of scrcpy for Windows
+ *      downloaded by hand into PhoneUsb or Downloads. Else downloaded once
+ *      into PhoneUsb: on Windows first scrcpy for Windows from GitHub (7 MB,
+ *      checked by its SHA-256, it has adb.exe), then Google's platform-tools.
+ *      A download says in the log how far it got, stops after 30 s without
+ *      data and is tried twice; a start that failed is not made again by
+ *      itself for 2 minutes (the setup's test tries at once).
  *    - scrcpy's server (3.3.3, Apache 2.0, checked by its SHA-256), the same
- *      file the Pi uses: downloaded from scrcpy's release into PhoneUsb.
+ *      file the Pi uses: from the zip of scrcpy for Windows when that is
+ *      there, else downloaded from scrcpy's release into PhoneUsb.
  *    - The picture: GET /v1/video.h264 straight from scrcpy's server (what
  *      MobileVideo unpacks), GET /v1/video as JPEG (for OBS, made here from
  *      that video), the screenshot (raw screencap made a JPEG, or the PNG).
@@ -64,9 +72,30 @@ struct Tools{
 };
 
 //  Starts the agent of this computer the first time (it then stays) and gives
-//  the port it listens on (127.0.0.1). Waits while adb or scrcpy's server is
-//  downloaded. 0 and "error" when it cannot.
-int local_port(QString* error = nullptr);
+//  the port it listens on (127.0.0.1). 0 and "error" when it cannot.
+//  "now" false (the video, the bot): gives 0 at once while another thread gets
+//  adb ready, and for 2 minutes after a start that failed. "now" true (the
+//  setup's test): waits while adb or scrcpy's server is downloaded.
+int local_port(QString* error = nullptr, bool now = false);
+
+//  What the agent of this computer is doing while it gets ready ("downloading
+//  adb (scrcpy for Windows): 3.1 MB of 7.0 MB"), or that the phone asks to
+//  allow USB debugging; empty: nothing.
+QString status();
+
+//  Gets everything ready on a thread of its own (the setup's page of the phone
+//  on USB calls it when it opens): adb found or downloaded, scrcpy's server,
+//  the agent, and then "adb devices", so that the phone asks "Allow USB
+//  debugging?" as soon as it can. Does nothing when it runs or gets ready.
+void prepare();
+
+//  Where to download adb by hand in a browser when AIPlaysAll cannot (a zip).
+QString download_url();
+
+//  adb chosen by hand: adb(.exe) itself, or a zip of the platform-tools or of
+//  scrcpy for Windows (unpacked into PhoneUsb). Checked with "adb version" and
+//  kept. False and "error" when it is not adb.
+bool choose_adb(const QString& path, QString& error);
 
 //  The same with given tools (the test). A second call gives the same agent.
 int start(const Tools& tools, QString& error);

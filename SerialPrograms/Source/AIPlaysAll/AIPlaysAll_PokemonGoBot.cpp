@@ -1063,7 +1063,8 @@ void run(PhoneBot& bot, const std::function<void()>& beat, double pi_gone_after)
             const QString what = QString::fromUtf8(e.what());
             bot.log("error: " + what);
             wait = STEP_ERROR_WAIT;
-            pi_gone = what.contains("cannot reach the Raspberry Pi");
+            //  (A phone on this computer's USB, without a Pi, says "cannot reach the phone on this computer's USB".)
+            pi_gone = what.contains("cannot reach the Raspberry Pi") || what.contains("cannot reach the phone on this computer's USB");
             if (pi_gone){
                 const auto now = std::chrono::steady_clock::now();
                 if (!pi_gone_since.has_value()){
@@ -1071,7 +1072,7 @@ void run(PhoneBot& bot, const std::function<void()>& beat, double pi_gone_after)
                 }
                 const double gone = std::chrono::duration<double>(now - *pi_gone_since).count();
                 if (gone >= pi_gone_after){
-                    throw PiGone(QString("the Raspberry Pi has not answered for %1 min (%2)")
+                    throw PiGone(QString(what.contains("cannot reach the Raspberry Pi") ? "the Raspberry Pi has not answered for %1 min (%2)" : "the phone on USB has not answered for %1 min (%2)")
                         .arg(gone / 60, 0, 'f', 0).arg(what).toStdString());
                 }
             }

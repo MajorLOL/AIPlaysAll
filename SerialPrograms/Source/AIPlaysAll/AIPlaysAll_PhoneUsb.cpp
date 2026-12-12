@@ -22,6 +22,7 @@
 #include <QBuffer>
 #include <QCoreApplication>
 #include <QCryptographicHash>
+#include <QDateTime>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QEventLoop>
@@ -89,25 +90,112 @@ QString folder_of_tools(){
 }
 
 
+//  ---- what the agent of this computer is doing while it gets ready (the setup shows it)
+
+std::mutex g_status_lock;
+QString g_status;                   //  what it does now ("downloading adb: 3.1 of 7.0 MB"), empty: nothing
+QString g_last_error;               //  why the last start failed
+qint64 g_failed_msec = 0;           //  when it failed (ms since the epoch), 0: not since the last good start
+std::atomic<bool> g_preparing(false);
+
+void set_status(const QString& text){
+    std::lock_guard<std::mutex> lock(g_status_lock);
+    g_status = text;
+}
+
+QString megabytes(qint64 bytes){
+    return QString::number((double)bytes / (1024.0 * 1024.0), 'f', 1) + " MB";
+}
+
+bool good_sha256(const QByteArray& data, const char* sha256){
+    return QCryptographicHash::hash(data, QCryptographicHash::Sha256).toHex() == QByteArray(sha256);
+}
+
+
 //  ---- downloads (adb, scrcpy's server)
 
-bool download(const QString& url, QByteArray& data, QString& error){
+//  A download stops when nothing comes for this long, or when it takes longer than the second.
+//  (Build 0.3.8.1, 12 December 2026: Qt's own transfer timeout of 60 s ended the download of the
+//  platform-tools with "Operation timed out" and nothing in the log of how far it got.)
+constexpr int DOWNLOAD_IDLE_MSEC = 30000;
+constexpr int DOWNLOAD_MAX_MSEC = 15 * 60 * 1000;
+
+//  One try. "retry": whether a second try can help (not after a 404).
+bool download_once(const QString& url, const QString& what, QByteArray& data, QString& error, bool& retry){
     QNetworkAccessManager manager;
     QNetworkRequest request{QUrl(url)};
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
-    request.setTransferTimeout(60000);
+    //  HTTP/1.1: some proxies and virus scanners hold HTTP/2 back.
+    request.setAttribute(QNetworkRequest::Http2AllowedAttribute, false);
+    //  Not Qt's transfer timeout: the two timers below, which say how far it got.
+    request.setTransferTimeout(0);
+    QElapsedTimer clock;
+    clock.start();
     QNetworkReply* reply = manager.get(request);
     QEventLoop loop;
+    QTimer idle;
+    idle.setSingleShot(true);
+    QTimer whole;
+    whole.setSingleShot(true);
+    qint64 got = 0;
+    qint64 told_msec = 0;
+    QString stopped;
     QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
+    QObject::connect(reply, &QNetworkReply::downloadProgress, &loop, [&](qint64 received, qint64 size){
+        if (received > got){
+            idle.start(DOWNLOAD_IDLE_MSEC);
+        }
+        got = received;
+        const QString sofar = size > 0 ? megabytes(received) + " of " + megabytes(size) : megabytes(received);
+        set_status("downloading " + what + ": " + sofar);
+        const qint64 now = clock.elapsed();
+        if (now - told_msec >= 10000){
+            told_msec = now;
+            log("the download of " + what + ": " + sofar + " after " + QString::number(now / 1000) + " s.");
+        }
+    });
+    QObject::connect(&idle, &QTimer::timeout, &loop, [&]{
+        stopped = got > 0
+            ? QString("nothing more came for %1 s, after %2").arg(DOWNLOAD_IDLE_MSEC / 1000).arg(megabytes(got))
+            : QString("nothing came in %1 s (a firewall, proxy or virus scanner may hold it back)").arg(DOWNLOAD_IDLE_MSEC / 1000);
+        reply->abort();
+    });
+    QObject::connect(&whole, &QTimer::timeout, &loop, [&]{
+        stopped = QString("it took longer than %1 minutes (%2 came)").arg(DOWNLOAD_MAX_MSEC / 60000).arg(megabytes(got));
+        reply->abort();
+    });
+    set_status("downloading " + what);
+    idle.start(DOWNLOAD_IDLE_MSEC);
+    whole.start(DOWNLOAD_MAX_MSEC);
     loop.exec();
-    const bool ok = reply->error() == QNetworkReply::NoError;
+    idle.stop();
+    whole.stop();
+    const int code = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    const bool ok = stopped.isEmpty() && reply->error() == QNetworkReply::NoError;
     if (ok){
         data = reply->readAll();
+        log(QString("downloaded %1: %2 in %3 s.").arg(what, megabytes(data.size())).arg((double)clock.elapsed() / 1000.0, 0, 'f', 1));
     }else{
-        error = "the download of " + url + " failed: " + reply->errorString();
+        error = "the download of " + url + " failed: " + (stopped.isEmpty() ? reply->errorString() : stopped);
+        retry = code < 400 || code >= 500;
     }
     reply->deleteLater();
     return ok;
+}
+
+//  The download, a second time when the first did not work and it can help.
+bool download(const QString& url, const QString& what, QByteArray& data, QString& error){
+    for (int attempt = 1; ; attempt++){
+        bool retry = false;
+        if (download_once(url, what, data, error, retry)){
+            return true;
+        }
+        if (!retry || attempt >= 2){
+            return false;
+        }
+        log(error + "; once more.");
+        QThread::msleep(2000);
+    }
 }
 
 //  The files of a zip into "target" (folders as they are in it).
@@ -164,61 +252,255 @@ QString adb_name(){
 #endif
 }
 
-//  adb of Android's platform-tools: found, or downloaded from Google.
+bool is_adb(const QString& path){
+    const QFileInfo info(path);
+    return !path.isEmpty() && info.exists() && info.isFile();
+}
+
+//  Android's platform-tools of Google for this system (also what the setup tells to download by hand).
+QString google_url(){
+#if defined(_WIN32)
+    return "https://dl.google.com/android/repository/platform-tools-latest-windows.zip";
+#elif defined(__APPLE__)
+    return "https://dl.google.com/android/repository/platform-tools-latest-darwin.zip";
+#else
+    return "https://dl.google.com/android/repository/platform-tools-latest-linux.zip";
+#endif
+}
+
+#if defined(_WIN32)
+//  scrcpy for Windows (GitHub, checked by its SHA-256): adb.exe with its two DLLs, and scrcpy's server.
+const char* const SCRCPY_WIN64_SHA256 = "4b458d33d0436688c69875cd267cae6fa8be08aa3c17772edf3a940a3dc4b17e";
+QString scrcpy_win64_url(){
+    return QString("https://github.com/Genymobile/scrcpy/releases/download/v%1/scrcpy-win64-v%1.zip").arg(SCRCPY_VERSION);
+}
+#endif
+
+//  The adb chosen by hand in the setup ("Choose adb or its zip"), kept in PhoneUsb/adb.txt.
+QString chosen_file(){
+    return folder_of_tools() + "/adb.txt";
+}
+QString chosen_adb(){
+    QFile file(chosen_file());
+    if (!file.open(QIODevice::ReadOnly)){
+        return QString();
+    }
+    const QString path = QString::fromUtf8(file.readAll()).trimmed();
+    return is_adb(path) ? path : QString();
+}
+
+//  adb in a folder that a zip was unpacked into: platform-tools/adb, scrcpy-win64-v<version>/adb.exe or adb itself.
+QString adb_unpacked_in(const QString& folder){
+    const QDir dir(folder);
+    if (is_adb(dir.filePath("platform-tools/" + adb_name()))){
+        return dir.filePath("platform-tools/" + adb_name());
+    }
+    for (const QString& one : dir.entryList(QStringList{"scrcpy-win64*", "platform-tools*"}, QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name | QDir::Reversed)){
+        for (const QString& inner : {one + "/" + adb_name(), one + "/platform-tools/" + adb_name()}){
+            if (is_adb(dir.filePath(inner))){
+                return dir.filePath(inner);
+            }
+        }
+    }
+    if (is_adb(dir.filePath(adb_name()))){
+        return dir.filePath(adb_name());
+    }
+    return QString();
+}
+
+//  Where adb already is when Android Studio, scrcpy (its zip, winget, Scoop, Chocolatey), Homebrew
+//  or a download by hand (in Downloads) put it there.
+QStringList known_adb_places(){
+    QStringList places;
+    const QString home = QDir::homePath();
+    for (const char* variable : {"ANDROID_HOME", "ANDROID_SDK_ROOT"}){
+        const QString sdk = qEnvironmentVariable(variable);
+        if (!sdk.isEmpty()){
+            places << sdk + "/platform-tools/" + adb_name();
+        }
+    }
+    const QString downloads = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
+#if defined(_WIN32)
+    const QString local = qEnvironmentVariable("LOCALAPPDATA");
+    if (!local.isEmpty()){
+        places << local + "/Android/Sdk/platform-tools/adb.exe";
+        //  winget: Packages/Genymobile.scrcpy_<source>/scrcpy-win64-v<version>/adb.exe
+        const QDir packages(local + "/Microsoft/WinGet/Packages");
+        for (const QString& one : packages.entryList(QStringList{"Genymobile.scrcpy*"}, QDir::Dirs | QDir::NoDotAndDotDot)){
+            const QDir package(packages.filePath(one));
+            for (const QString& inner : package.entryList(QStringList{"scrcpy-win64*"}, QDir::Dirs | QDir::NoDotAndDotDot)){
+                places << package.filePath(inner + "/adb.exe");
+            }
+        }
+        places << local + "/Microsoft/WinGet/Links/adb.exe";
+    }
+    places << home + "/scoop/apps/scrcpy/current/adb.exe"
+           << home + "/scoop/apps/adb/current/platform-tools/adb.exe"
+           << "C:/ProgramData/chocolatey/bin/adb.exe"
+           << "C:/platform-tools/adb.exe"
+           << "C:/adb/adb.exe"
+           << home + "/platform-tools/adb.exe";
+#elif defined(__APPLE__)
+    places << home + "/Library/Android/sdk/platform-tools/adb" << "/opt/homebrew/bin/adb" << "/usr/local/bin/adb";
+#else
+    places << home + "/Android/Sdk/platform-tools/adb" << "/usr/bin/adb";
+#endif
+    if (!downloads.isEmpty()){
+        const QString unpacked = adb_unpacked_in(downloads);
+        if (!unpacked.isEmpty()){
+            places << unpacked;
+        }
+    }
+    return places;
+}
+
+//  A zip of the platform-tools or of scrcpy for Windows downloaded by hand (in the browser): in PhoneUsb or in Downloads, newest first.
+QStringList zips_by_hand(){
+    QStringList zips;
+    const QStringList patterns{"platform-tools*.zip", "scrcpy-win64*.zip"};
+    for (const QString& folder : {folder_of_tools(), QStandardPaths::writableLocation(QStandardPaths::DownloadLocation)}){
+        if (folder.isEmpty()){
+            continue;
+        }
+        for (const QFileInfo& one : QDir(folder).entryInfoList(patterns, QDir::Files, QDir::Time)){
+            zips << one.absoluteFilePath();
+        }
+    }
+    return zips;
+}
+
+//  A zip unpacked into PhoneUsb: its adb, or empty and "error".
+QString adb_from_zip(const QByteArray& zip, QString& error){
+    QDir().mkpath(folder_of_tools());
+    if (!unzip(zip, folder_of_tools(), error)){
+        return QString();
+    }
+    const QString adb = adb_unpacked_in(folder_of_tools());
+    if (adb.isEmpty()){
+        error = "the zip has no " + adb_name();
+    }
+    return adb;
+}
+
+//  adb of Android's platform-tools: one that is already there, or downloaded.
 QString find_adb(QString& error){
+    auto found = [](const QString& path, const QString& where){
+        log("adb: " + path + " (" + where + ").");
+        return path;
+    };
     const QString variable = qEnvironmentVariable("AIPLAYSALL_ADB");
     if (!variable.isEmpty()){
-        return variable;
+        return found(variable, "the variable AIPLAYSALL_ADB");
     }
-    const QString mine = folder_of_tools() + "/platform-tools/" + adb_name();
-    if (QFileInfo::exists(mine)){
-        return mine;
+    const QString chosen = chosen_adb();
+    if (!chosen.isEmpty()){
+        return found(chosen, "chosen in the setup");
+    }
+    const QString mine = adb_unpacked_in(folder_of_tools());
+    if (!mine.isEmpty()){
+        return found(mine, "downloaded before");
     }
     const QString path = QStandardPaths::findExecutable("adb");
     if (!path.isEmpty()){
-        return path;
+        return found(path, "on the PATH");
     }
+    for (const QString& place : known_adb_places()){
+        if (is_adb(place)){
+            return found(place, "already on this computer");
+        }
+    }
+    for (const QString& zip : zips_by_hand()){
+        QFile file(zip);
+        QString why;
+        if (file.open(QIODevice::ReadOnly)){
+            const QString adb = adb_from_zip(file.readAll(), why);
+            if (!adb.isEmpty()){
+                return found(adb, "unpacked from " + zip);
+            }
+        }
+        log("the zip " + zip + " gives no adb: " + why);
+    }
+
+    QStringList errors;
 #if defined(_WIN32)
-    const QString url = "https://dl.google.com/android/repository/platform-tools-latest-windows.zip";
-#elif defined(__APPLE__)
-    const QString url = "https://dl.google.com/android/repository/platform-tools-latest-darwin.zip";
-#else
-    const QString url = "https://dl.google.com/android/repository/platform-tools-latest-linux.zip";
+    {
+        //  First from GitHub (where the updates of AIPlaysAll come from too): one zip of 7 MB, checked by its SHA-256.
+        const QString url = scrcpy_win64_url();
+        log("adb is not on this computer: it comes with scrcpy for Windows, downloaded from GitHub (" + url + ").");
+        QByteArray zip;
+        QString why;
+        if (download(url, "adb (scrcpy for Windows)", zip, why)){
+            if (!good_sha256(zip, SCRCPY_WIN64_SHA256)){
+                why = "the download of scrcpy for Windows is not the file it should be (SHA-256)";
+            }else{
+                const QString adb = adb_from_zip(zip, why);
+                if (!adb.isEmpty()){
+                    return found(adb, "downloaded from GitHub");
+                }
+            }
+        }
+        log("adb from GitHub: " + why);
+        errors << why;
+    }
 #endif
-    log("adb is not on this computer: Android's platform-tools are downloaded from Google (" + url + ").");
-    QByteArray zip;
-    if (!download(url, zip, error) || !unzip(zip, folder_of_tools(), error)){
-        return QString();
+    {
+        const QString url = google_url();
+        log("adb is downloaded from Google: Android's platform-tools (" + url + ").");
+        QByteArray zip;
+        QString why;
+        if (download(url, "adb (Android's platform-tools)", zip, why)){
+            const QString adb = adb_from_zip(zip, why);
+            if (!adb.isEmpty()){
+                return found(adb, "downloaded from Google");
+            }
+        }
+        log("adb from Google: " + why);
+        errors << why;
     }
-    if (!QFileInfo::exists(mine)){
-        error = "the platform-tools from Google have no " + adb_name();
-        return QString();
-    }
-    log("adb is in " + mine + ".");
-    return mine;
+    error = errors.join("; and ");
+    return QString();
 }
 
-//  scrcpy's server (the same file and version as the Pi's), checked by its SHA-256.
-QString find_server(QString& error){
+//  scrcpy's server (the same file and version as the Pi's), checked by its SHA-256: kept, from the zip of scrcpy
+//  for Windows (next to "adb" or in PhoneUsb), or downloaded.
+QString find_server(const QString& adb, QString& error){
     const QString file = folder_of_tools() + "/scrcpy-server-v" + SCRCPY_VERSION;
-    auto good = [](const QByteArray& data){
-        return QCryptographicHash::hash(data, QCryptographicHash::Sha256).toHex() == QByteArray(SCRCPY_SHA256);
-    };
     {
         QFile kept(file);
-        if (kept.open(QIODevice::ReadOnly) && good(kept.readAll())){
+        if (kept.open(QIODevice::ReadOnly) && good_sha256(kept.readAll(), SCRCPY_SHA256)){
             return file;
         }
     }
-    const QString url = QString("https://github.com/Genymobile/scrcpy/releases/download/v%1/scrcpy-server-v%1").arg(SCRCPY_VERSION);
-    log("scrcpy's server is downloaded (" + url + ").");
     QByteArray data;
-    if (!download(url, data, error)){
-        return QString();
+    QStringList near;
+    if (!adb.isEmpty()){
+        near << QFileInfo(adb).absolutePath() + "/scrcpy-server";
     }
-    if (!good(data)){
-        error = "the download of scrcpy's server is not the file it should be (SHA-256)";
-        return QString();
+    const QDir tools(folder_of_tools());
+    for (const QString& one : tools.entryList(QStringList{"scrcpy-win64*"}, QDir::Dirs | QDir::NoDotAndDotDot)){
+        near << tools.filePath(one + "/scrcpy-server");
+    }
+    for (const QString& one : near){
+        QFile candidate(one);
+        if (candidate.open(QIODevice::ReadOnly)){
+            QByteArray bytes = candidate.readAll();
+            if (good_sha256(bytes, SCRCPY_SHA256)){
+                data = std::move(bytes);
+                log("scrcpy's server: " + one + ".");
+                break;
+            }
+        }
+    }
+    if (data.isEmpty()){
+        const QString url = QString("https://github.com/Genymobile/scrcpy/releases/download/v%1/scrcpy-server-v%1").arg(SCRCPY_VERSION);
+        log("scrcpy's server is downloaded (" + url + ").");
+        if (!download(url, "scrcpy's server", data, error)){
+            return QString();
+        }
+        if (!good_sha256(data, SCRCPY_SHA256)){
+            error = "the download of scrcpy's server is not the file it should be (SHA-256)";
+            return QString();
+        }
     }
     QDir().mkpath(folder_of_tools());
     QFile out(file);
@@ -1408,13 +1690,52 @@ private:
 
 std::mutex g_lock;
 std::unique_ptr<Agent> g_agent;
-int g_port = 0;
+std::atomic<int> g_port(0);
+Tools g_ready;                      //  the tools of the agent that runs
 
 //  The agent stops while Qt is still there (its threads use sockets and QImage).
 void stop_agent(){
     std::lock_guard<std::mutex> lock(g_lock);
     g_agent.reset();
     g_port = 0;
+}
+
+//  A start that failed is not made again by itself for this long (the video asks every few seconds).
+constexpr qint64 RETRY_AFTER_MSEC = 2 * 60 * 1000;
+
+//  Asks adb which phones it sees: this starts adb's server, and a phone that has not allowed this computer
+//  yet then asks "Allow USB debugging?" at once (not only when the test or the program first asks for it).
+void look_for_phone(){
+    Tools tools;
+    {
+        std::lock_guard<std::mutex> lock(g_lock);
+        if (!g_agent){
+            return;
+        }
+        tools = g_ready;
+    }
+    set_status("asking adb for the phone");
+    const Adb adb(tools);
+    QByteArray out;
+    QString error;
+    if (!adb.run(QStringList{"devices"}, out, error, 20000)){
+        log("adb devices: " + error);
+        set_status(QString());
+        return;
+    }
+    QStringList phones;
+    bool unauthorized = false;
+    for (const QString& line : QString::fromUtf8(out).split('\n')){
+        const QStringList parts = line.trimmed().split('\t');
+        if (parts.size() == 2){
+            phones << parts[0].left(4) + "... " + parts[1];
+            if (parts[1] == "unauthorized"){
+                unauthorized = true;
+            }
+        }
+    }
+    log("adb sees " + (phones.isEmpty() ? QString("no phone yet") : phones.join(", ")) + ".");
+    set_status(unauthorized ? QString("the phone asks to allow USB debugging: allow it on the phone") : QString());
 }
 
 }
@@ -1426,6 +1747,17 @@ int start(const Tools& tools, QString& error){
         return g_port;
     }
     Tools ready = tools;
+    if (ready.adb.isEmpty() || ready.server.isEmpty()){
+        g_preparing = true;
+        set_status("getting adb ready");
+    }
+    struct Done{
+        ~Done(){
+            if (g_preparing.exchange(false)){
+                set_status(QString());
+            }
+        }
+    } done;
     if (ready.adb.isEmpty()){
         ready.adb = find_adb(error);
         if (ready.adb.isEmpty()){
@@ -1433,7 +1765,8 @@ int start(const Tools& tools, QString& error){
         }
     }
     if (ready.server.isEmpty()){
-        ready.server = find_server(error);
+        set_status("getting scrcpy's server ready");
+        ready.server = find_server(ready.adb, error);
         ready.version = SCRCPY_VERSION;
         if (ready.server.isEmpty()){
             return 0;
@@ -1445,13 +1778,15 @@ int start(const Tools& tools, QString& error){
     static std::once_flag stop_at_exit;
     std::call_once(stop_at_exit, []{ qAddPostRoutine(stop_agent); });
     g_agent = std::make_unique<Agent>(ready);
-    g_port = g_agent->start(error);
-    if (g_port <= 0){
+    const int port = g_agent->start(error);
+    if (port <= 0){
         g_agent.reset();
         return 0;
     }
-    log(QString("the agent of this computer listens on 127.0.0.1:%1 (adb %2, scrcpy's server %3).").arg(g_port).arg(ready.adb, ready.version));
-    return g_port;
+    g_ready = ready;
+    g_port = port;
+    log(QString("the agent of this computer listens on 127.0.0.1:%1 (adb %2, scrcpy's server %3).").arg(port).arg(ready.adb, ready.version));
+    return port;
 }
 
 QString agent_token(){
@@ -1470,19 +1805,131 @@ QString agent_token(){
     return made;
 }
 
-int local_port(QString* error){
-    QString why;
-    const int port = start(Tools(), why);
-    if (port <= 0){
-        static std::atomic<int> told(0);
-        if (told++ < 5){
-            log("the agent of this computer did not start: " + why);
-        }
+int local_port(QString* error, bool now){
+    const int running = g_port.load();
+    if (running > 0){
+        return running;
+    }
+    auto give = [error](const QString& why){
         if (error != nullptr){
             *error = why;
         }
+        return 0;
+    };
+    const qint64 asked = QDateTime::currentMSecsSinceEpoch();
+    const bool busy = g_preparing.load();
+    if (!now){
+        //  Not again while it gets ready, nor right after it failed: the video and the bot ask every few seconds.
+        if (busy){
+            const QString doing = status();
+            return give("AIPlaysAll is still getting the connection to the phone ready" + (doing.isEmpty() ? QString() : " (" + doing + ")"));
+        }
+        std::lock_guard<std::mutex> lock(g_status_lock);
+        if (g_failed_msec > 0 && asked - g_failed_msec < RETRY_AFTER_MSEC){
+            return give(g_last_error);
+        }
+    }else if (busy){
+        //  Someone else is getting it ready: wait for that, and do not do it all again when it just failed.
+        {
+            std::lock_guard<std::mutex> wait(g_lock);
+        }
+        if (g_port.load() > 0){
+            return g_port.load();
+        }
+        std::lock_guard<std::mutex> lock(g_status_lock);
+        if (g_failed_msec >= asked){
+            return give(g_last_error);
+        }
     }
-    return port;
+    QString why;
+    const int port = start(Tools(), why);
+    if (port > 0){
+        std::lock_guard<std::mutex> lock(g_status_lock);
+        g_failed_msec = 0;
+        g_last_error.clear();
+        return port;
+    }
+    if (why.isEmpty()){
+        why = "unknown";
+    }
+    {
+        std::lock_guard<std::mutex> lock(g_status_lock);
+        g_failed_msec = QDateTime::currentMSecsSinceEpoch();
+        g_last_error = why;
+    }
+    static std::atomic<int> told(0);
+    if (told++ < 5){
+        log("the agent of this computer did not start: " + why + ". It is not tried again by itself for "
+            + QString::number(RETRY_AFTER_MSEC / 60000) + " minutes; Test the connection in the setup tries at once.");
+    }
+    return give(why);
+}
+
+QString status(){
+    std::lock_guard<std::mutex> lock(g_status_lock);
+    return g_status;
+}
+
+void prepare(){
+    if (g_port.load() > 0 || g_preparing.load()){
+        return;
+    }
+    std::thread([]{
+        if (local_port(nullptr, true) > 0){
+            look_for_phone();
+        }
+    }).detach();
+}
+
+QString download_url(){
+#if defined(_WIN32)
+    return scrcpy_win64_url();
+#else
+    return google_url();
+#endif
+}
+
+bool choose_adb(const QString& path, QString& error){
+    QString adb = path.trimmed();
+    if (adb.endsWith(".zip", Qt::CaseInsensitive)){
+        QFile file(adb);
+        if (!file.open(QIODevice::ReadOnly)){
+            error = "cannot read " + adb;
+            return false;
+        }
+        adb = adb_from_zip(file.readAll(), error);
+        if (adb.isEmpty()){
+            return false;
+        }
+    }
+    if (!is_adb(adb) || QFileInfo(adb).fileName().compare(adb_name(), Qt::CaseInsensitive) != 0){
+        error = "this is not " + adb_name() + " (nor a zip with it)";
+        return false;
+    }
+    QProcess process;
+    process.start(adb, QStringList{"version"});
+    if (!process.waitForStarted(10000) || !process.waitForFinished(15000)){
+        process.kill();
+        error = adb + " does not run";
+        return false;
+    }
+    if (!QString::fromUtf8(process.readAllStandardOutput()).contains("Android Debug Bridge")){
+        error = adb + " is not Android's adb";
+        return false;
+    }
+    QDir().mkpath(folder_of_tools());
+    QFile kept(chosen_file());
+    if (!kept.open(QIODevice::WriteOnly) || kept.write(QDir::toNativeSeparators(adb).toUtf8()) <= 0){
+        error = "cannot write " + chosen_file();
+        return false;
+    }
+    {
+        std::lock_guard<std::mutex> lock(g_status_lock);
+        g_failed_msec = 0;
+        g_last_error.clear();
+    }
+    log("adb chosen in the setup: " + adb + ".");
+    return true;
 }
 
 
