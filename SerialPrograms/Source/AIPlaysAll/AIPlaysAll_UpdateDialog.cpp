@@ -33,6 +33,7 @@
 #include "Common/Cpp/Color.h"
 #include "CommonFramework/Logging/Logger.h"
 #include "Assistant/Assistant_Http.h"
+#include "AIPlaysAll_Discord.h"
 #include "AIPlaysAll_Host.h"
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_Language.h"
@@ -139,6 +140,47 @@ constexpr int WATCH_MINUTES = 30;
 
 void log_line(const std::string& text, Color color = COLOR_BLUE){
     global_logger_tagged().log("Updates: " + text, color);
+}
+
+//  A newer build that a check found goes to Discord once (tag Updates, the
+//  option in the Discord panel): before 12 December 2026 it was only the
+//  button in the top bar, which says nothing to someone away from the pc.
+//  Once per build for every installation and every copy: the newest build
+//  said is kept in the settings of the updates, which they all share, and is
+//  read again just before (each installation checks on its own clock). Not
+//  kept while no webhook would take it, so a webhook set up later still gets
+//  the build that is out.
+void announce_on_discord(const UpdateResult& result){
+    if (!Discord::new_build_wanted()){
+        return;
+    }
+    QSettings settings = update_settings();
+    settings.sync();
+    const int said = version_number(settings.value("discord_said", QString()).toString());
+    if (result.latest.build <= said){
+        return;
+    }
+    settings.setValue("discord_said", version_text(result.latest.build));
+    settings.sync();
+
+    Discord::NewBuild build;
+    build.build = version_text(result.latest.build).toStdString();
+    build.date = result.latest.date.toStdString();
+    if (result.current > 0){
+        build.current = version_text(result.current).toStdString();
+    }
+    build.channel = channel_name(result.channel);
+    build.page_url = result.page_url.toStdString();
+    for (const ReleaseNotes& notes : result.news){
+        if (result.current > 0 && notes.build <= result.current){
+            continue;
+        }
+        for (const QString& item : notes.items){
+            build.news.push_back(item.toStdString());
+        }
+    }
+    log_line("build " + build.build + " is said in Discord (once).");
+    Discord::new_build_out(build);
 }
 
 //  The build that last showed what is new in it (news_shown_after()), as a
@@ -640,6 +682,7 @@ static void check_for_newer(QPointer<QWidget> pointer, const QString& project_ur
             return;
         }
         g_newer = result;
+        announce_on_discord(result);
         if (result.latest.build != g_logged_newer){
             g_logged_newer = result.latest.build;
             log_line(
