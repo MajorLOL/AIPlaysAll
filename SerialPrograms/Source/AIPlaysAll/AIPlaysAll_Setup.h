@@ -485,6 +485,8 @@ struct AppActions{
     //  empty: nothing is drawn. A click offers it (update_pressed).
     std::function<QString()> update_build;
     std::function<void()> update_pressed;
+    //  Its tool tip: what is new in it (newer_build_tip()).
+    std::function<QString()> update_tip;
     //  Claude's panel: shown or hidden (the window calls AppView::show_claude()).
     std::function<void(bool show)> claude;
     //  Its panel was made wider or narrower with the grip at its left edge:

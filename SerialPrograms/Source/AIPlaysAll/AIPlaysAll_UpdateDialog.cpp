@@ -878,6 +878,29 @@ QString newer_build(){
     return version_text(g_newer->latest.build);
 }
 
+QString newer_build_tip(){
+    if (!g_newer){
+        return QString();
+    }
+    QStringList lines;
+    lines << tr_ui("Build %1 is out.").arg(newer_build());
+    //  The newest build first: its first points (at most 4 over all).
+    int left = 4;
+    for (const ReleaseNotes& notes : g_newer->news){
+        for (const QString& item : notes.items){
+            if (left-- <= 0){
+                break;
+            }
+            lines << QString::fromUtf8("\xe2\x80\xa2 ") + item;
+        }
+        if (left <= 0){
+            break;
+        }
+    }
+    lines << tr_ui("Click: all that is new, with Install and Later. Nothing installs by itself, and a program that runs keeps running.");
+    return lines.join("\n");
+}
+
 void show_newer_build(QWidget* window){
     if (!g_newer || window == nullptr){
         return;

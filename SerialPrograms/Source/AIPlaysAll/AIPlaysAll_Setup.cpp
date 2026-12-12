@@ -1497,6 +1497,10 @@ private:
     std::vector<size_t> tour_available() const;
     bool tour_active() const;
     void paint_tour(QPainter& painter);
+    //  F1: a card with all the keys of the window, over the page; any key
+    //  or click puts it away.
+    void paint_keys_card(QPainter& painter);
+    bool m_keys_card = false;
     void tour_activate(const QString& id);
     void end_tour();
 
@@ -6520,6 +6524,8 @@ public:
             const int kept = QSettings(QString::fromStdString(settings_store("Setup")), QSettings::IniFormat)
                 .value("program_page_layout", DEFAULT_LAYOUT).toInt();
             m_layout = kept >= 0 && kept < LAYOUTS ? kept : DEFAULT_LAYOUT;
+            m_log_text = std::max(0, std::min(2, QSettings(QString::fromStdString(settings_store("Setup")), QSettings::IniFormat)
+                .value("program_page_log_text", 0).toInt()));
         }
         m_layout_from = m_layout;
         m_shift.jump(1.0);
@@ -6831,6 +6837,12 @@ public:
             if (m_video_full || m_input.has_picture()){
                 toggle_video_full();
             }
+            return true;
+        }
+        //  Ctrl and + or -: the text of the log larger or smaller (not while
+        //  the keyboard plays the console: those keys are its).
+        if (!m_keys_on && (modifiers & Qt::ControlModifier) && (key == Qt::Key_Plus || key == Qt::Key_Equal || key == Qt::Key_Minus)){
+            set_log_text(m_log_text + (key == Qt::Key_Minus ? -1 : 1));
             return true;
         }
         if (m_keys_on){
@@ -8343,10 +8355,27 @@ private:
         const double title_right = m_log_rect.left() + 24 - 10 + text_width(ui_font(22, 600), T("Output log")) + 56;
         return m_log_rect.right() - 20 - chips_w < title_right + 12;
     }
+    //  The size of the text of the log: 0 as it was, 1 and 2 larger
+    //  (Ctrl and + or -, kept: 12 December 2026, for small screens where the
+    //  whole page is drawn smaller).
+    double log_pitch() const{
+        return 30.0 + 4.0 * m_log_text;
+    }
+    void set_log_text(int size){
+        size = std::max(0, std::min(2, size));
+        if (size == m_log_text){
+            return;
+        }
+        m_log_text = size;
+        m_log_offset = 0;
+        if (m_canvas != nullptr && !m_canvas->test_mode()){
+            QSettings(QString::fromStdString(settings_store("Setup")), QSettings::IniFormat).setValue("program_page_log_text", size);
+        }
+    }
     //  The lines of the log that fit (6 in the classic layout).
     int log_rows() const{
         const double head = log_two_lines() ? 116 : 72;
-        return std::max(2, (int)std::floor((m_log_rect.height() - head - 90) / 30.0 + 0.05));
+        return std::max(2, (int)std::floor((m_log_rect.height() - head - 90) / log_pitch() + 0.05));
     }
 
     struct Places{
@@ -9601,7 +9630,7 @@ private:
         const int rows = log_rows();
         const int offset = std::max(0, std::min(std::max(0, count - rows), m_log_offset));
         const double top = m_log_rect.top() + (two_lines ? 116 : 72);
-        const double pitch = 30;
+        const double pitch = log_pitch();
         if (lines.empty()){
             //  With the next step (12 December 2026: an empty screen says what to do).
             draw_text_cy(painter, T("No log lines yet."), x + 6, top + 50, ui_font(23, 500), white(0.6 * a));
@@ -9619,8 +9648,11 @@ private:
             if (in_range(entry)){
                 panel(painter, band, 8, with_alpha(ORANGE, 0.16 * a));
             }
-            draw_text_cy(painter, narrow ? QDateTime::fromMSecsSinceEpoch(entry.msec).toString("HH:mm:ss") : time_text(entry.msec),
-                x, cy, ui_font(18, 500), white(0.5 * a));
+            const QFont time_font = ui_font(18 + 2 * m_log_text, 500);
+            const QString stamp = narrow ? QDateTime::fromMSecsSinceEpoch(entry.msec).toString("HH:mm:ss") : time_text(entry.msec);
+            draw_text_cy(painter, stamp, x, cy, time_font, white(0.5 * a));
+            //  Where the level goes: after the stamp, which grows with the text.
+            const double grow = text_width(time_font, stamp) - text_width(ui_font(18, 500), stamp);
             const bool bad = entry.level >= 1;
             const QColor tint = entry.level >= 2 ? ERROR_RED : WARN_AMBER;
             double text_left = 0;
@@ -9630,11 +9662,11 @@ private:
                 //  2026: "[Console 0]: wait_for_a..." was all that showed).
                 painter.setPen(Qt::NoPen);
                 painter.setBrush(entry.level >= 2 ? with_alpha(tint, a) : (bad ? with_alpha(tint, 0.95 * a) : white(0.3 * a)));
-                painter.drawEllipse(QPointF(x + 92, cy), 4.5, 4.5);
+                painter.drawEllipse(QPointF(x + 92 + grow, cy), 4.5, 4.5);
                 painter.setBrush(Qt::NoBrush);
-                text_left = x + 106;
+                text_left = x + 106 + grow;
             }else{
-                const QRectF badge(x + 128, cy - 11, 66, 22);
+                const QRectF badge(x + 128 + grow, cy - 11, 66, 22);
                 if (entry.level >= 2){
                     panel(painter, badge, 6, with_alpha(tint, a));
                 }else{
@@ -9644,7 +9676,7 @@ private:
                     entry.level >= 2 ? with_alpha(Qt::black, a) : (bad ? with_alpha(tint, a) : white(0.8 * a)), Qt::AlignHCenter);
                 text_left = badge.right() + 14;
             }
-            const QFont font = ui_font(20, 500);
+            const QFont font = ui_font(20 + 3 * m_log_text, 500);
             const double room = m_log_rect.right() - 22 - text_left;
             const QString shown = log_line_shown(entry.text);
             draw_text_cy(painter, QFontMetricsF(font).elidedText(shown, Qt::ElideRight, room), text_left, cy + 1, font,
@@ -10008,7 +10040,7 @@ private:
             : m_run == RunState::NONE ? m_selected >= 0 && !settings_only : m_run == RunState::RUNNING;
         const QFont hint = ui_font(21, 500);
         const double room = 1780 - start_w - 40 - x;
-        QString line = T("Type to search · Up/Down to choose · Enter to start");
+        QString line = T("Type to search · Up/Down to choose · Enter to start") + QString::fromUtf8(" \xc2\xb7 ") + T("F1: all keys");
         if (settings_only && m_run == RunState::NONE){
             line = T("Nothing to start here: these options are kept as you change them.");
         }
@@ -10107,6 +10139,7 @@ private:
     QString m_board_name;
     QStringList m_ports;
     int m_keys_seen = 0;
+    int m_log_text = 0;     //  The size of the text of the log (log_pitch()).
 
     //  The program that runs on this page (see run_here()).
     RunState m_run = RunState::NONE;
@@ -15623,6 +15656,8 @@ void Canvas::paintEvent(QPaintEvent* event){
         //  the installations), and only its own buttons can be pressed.
         if (tour_active()){
             paint_tour(painter);
+        }else if (m_keys_card){
+            paint_keys_card(painter);
         }
     }
     if (m_intro == IntroState::FADE){
@@ -15678,6 +15713,8 @@ void Canvas::update_hover(const QPointF& window_point){
                 : tr_ui("Twitch chat: off (grey dot). The chat is not read, so !detour does nothing. Click: on; a program that runs takes it at the start of its next part. Right click: the panel Twitch. Whether you are live shows on Start stream.");
         }else if (id == "app:obs" && m_app.obs_on){
             tip = tr_ui("OBS: a click opens or closes OBS (green dot: OBS is open and connected). Right click: the panel OBS.");
+        }else if (id == "app:update" && m_app.update_tip){
+            tip = m_app.update_tip();
         }else if (id == "app:discord" && m_app.discord_on){
             tip = tr_ui("Discord: the status under your name (green dot: on). Click switches it. Right click: the panel Discord.");
         }
@@ -15730,6 +15767,11 @@ void Canvas::mousePressEvent(QMouseEvent* event){
         return;
     }
     if (m_holding || m_releasing){
+        return;
+    }
+    if (m_keys_card){
+        m_keys_card = false;
+        update();
         return;
     }
     m_focus_visible = false;
@@ -15866,6 +15908,17 @@ void Canvas::keyPressEvent(QKeyEvent* event){
         return;
     }
     if (m_page == nullptr || m_pending){
+        return;
+    }
+    if (m_keys_card){
+        //  Any key puts the card of the keys away.
+        m_keys_card = false;
+        update();
+        return;
+    }
+    if (event->key() == Qt::Key_F1 && !tour_active() && !m_page->keyboard_plays()){
+        m_keys_card = true;
+        update();
         return;
     }
     if (tour_active()){
@@ -16305,6 +16358,55 @@ void Canvas::paint_tour(QPainter& painter){
     if (!m_focus.startsWith("tour:")){
         m_focus = "tour:next";
     }
+}
+
+//  The keys of the window in one card (F1, 12 December 2026: they were
+//  nowhere together). Only the card is under the mouse while it is shown.
+void Canvas::paint_keys_card(QPainter& painter){
+    m_hits.clear();
+    const double a = eo(clamp01(m_fade));
+    painter.setOpacity(1.0);
+    painter.setPen(Qt::NoPen);
+    painter.fillRect(QRectF(-DW, -DH, 3 * DW, 3 * DH), QColor(0, 0, 0, (int)(165 * a)));
+    struct Row{
+        const char* key;
+        const char* what;
+    };
+    static const Row rows[] = {
+        {"Enter", "Start the program that is chosen (Stop while it runs: the button)"},
+        {"Up / Down", "Choose a program, a game or a row"},
+        {"Type", "Search the programs of a game"},
+        {"Tab", "Go to the next button (Shift+Tab: back)"},
+        {"Escape", "Give the keyboard back, leave the big picture, end the tour"},
+        {"Ctrl+F", "Search in Settings"},
+        {"Ctrl+M", "Make the window small"},
+        {"Ctrl + / -", "Larger or smaller text in the log"},
+        {"F1", "This card"},
+    };
+    constexpr double CARD_W = 980;
+    constexpr double KEY_ROW_H = 58;
+    const QFont title_font = serif_font(44);
+    const QFont key_font = ui_font(22, 700);
+    const QFont text_font = ui_font(23, 500);
+    const double card_h = 40 + text_height(title_font) + 24 + (double)std::size(rows) * KEY_ROW_H + 30 + 34 + 30;
+    const QRectF card((DW - CARD_W) / 2.0, (DH - card_h) / 2.0, CARD_W, card_h);
+    panel(painter, card, 26, with_alpha(QColor(24, 24, 27), 0.98 * a), with_alpha(ORANGE, 0.75 * a), 2.0);
+    double cy = card.top() + 40;
+    draw_text(painter, T("Keys"), card.left() + 40, cy, title_font, white(a));
+    cy += text_height(title_font) + 24;
+    for (const Row& row : rows){
+        const QString key = T(row.key);
+        const double key_w = std::max(70.0, text_width(key_font, key) + 28);
+        const QRectF chip(card.left() + 40, cy + 8, key_w, 40);
+        panel(painter, chip, 10, white(0.08 * a), white(0.4 * a), 1.5);
+        draw_text_cy(painter, key, chip.center().x(), chip.center().y() + 1, key_font, white(a), Qt::AlignHCenter);
+        draw_text_cy(painter, QFontMetricsF(text_font).elidedText(T(row.what), Qt::ElideRight, CARD_W - 290),
+            card.left() + 250, chip.center().y() + 1, text_font, white(0.85 * a));
+        cy += KEY_ROW_H;
+    }
+    cy += 30;
+    draw_text_cy(painter, T("Any key or click closes this card."), card.left() + 40, cy + 12, ui_font(20, 500), white(0.6 * a));
+    add_hit("keys-card", QRectF(-DW, -DH, 3 * DW, 3 * DH), false, false);
 }
 
 //  The button that goes back to the overview of the installations: in the top

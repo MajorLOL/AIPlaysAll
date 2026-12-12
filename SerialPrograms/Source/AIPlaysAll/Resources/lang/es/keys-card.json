@@ -1,0 +1,16 @@
+{
+ "@what": "AIPlaysAll: la tarjeta con todas las teclas (F1), en este idioma.",
+ "Up / Down": "Arriba / Abajo",
+ "Type": "Escribir",
+ "Start the program that is chosen (Stop while it runs: the button)": "Iniciar el programa elegido (Stop mientras se ejecuta: el botón)",
+ "Choose a program, a game or a row": "Elegir un programa, un juego o una fila",
+ "Search the programs of a game": "Buscar entre los programas de un juego",
+ "Go to the next button (Shift+Tab: back)": "Ir al siguiente botón (Mayús+Tab: atrás)",
+ "Give the keyboard back, leave the big picture, end the tour": "Devolver el teclado, salir de la imagen grande, terminar el recorrido",
+ "Search in Settings": "Buscar en Ajustes",
+ "Make the window small": "Minimizar la ventana",
+ "This card": "Esta tarjeta",
+ "Any key or click closes this card.": "Cualquier tecla o clic cierra esta tarjeta.",
+ "F1: all keys": "F1: todas las teclas",
+ "Larger or smaller text in the log": "Texto más grande o más pequeño en el registro"
+}
