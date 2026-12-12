@@ -113,6 +113,7 @@
 #include "AIPlaysAll_RunHealth.h"
 #include "AIPlaysAll_RunStats.h"
 #include "AIPlaysAll_Usage.h"
+#include "AIPlaysAll_DiskCleanup.h"
 #include "AIPlaysAll_ImageShrink.h"
 #include "AIPlaysAll_Scrub.h"
 #include "AIPlaysAll_Setup.h"
@@ -7945,6 +7946,9 @@ private:
             out << usage;
             out << "";
         }
+        //  The free space and what this installation keeps (AIPlaysAll_DiskCleanup.h).
+        out << disk_report_lines();
+        out << "";
         std::vector<const LogEntry*> lines;
         QString what;
         if (m_selection){
