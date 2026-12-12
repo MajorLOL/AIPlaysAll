@@ -6,6 +6,7 @@
  */
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <cmath>
@@ -15,6 +16,9 @@
 #include <stdexcept>
 #include <mutex>
 #include <thread>
+#ifndef _WIN32
+#include <signal.h>
+#endif
 #include <QCoreApplication>
 #include <QDate>
 #include <QDateTime>
@@ -2433,8 +2437,10 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
     environment.insert("FAKE_H264_LOG", h264_log);
     agent.setProcessEnvironment(environment);
     agent.setProcessChannelMode(QProcess::MergedChannels);
+    //  -X faulthandler: an agent that does not say its port is stopped with SIGABRT below (not on Windows),
+    //  and then writes where each of its threads was (the macOS build of 12 December 2026 waited 20 s in vain).
     agent.start(python, QStringList{
-        script, "--host", "127.0.0.1", "--port", "0", "--tls-port", "0",
+        "-X", "faulthandler", script, "--host", "127.0.0.1", "--port", "0", "--tls-port", "0",
         "--adb", python, "--adb-arg", fake, "--token-file", token_file,
         "--video-cmd", python, "--video-arg", fake_video, "--video-arg", video_file,
         "--h264-cmd", python, "--h264-arg", fake_h264, "--h264-arg", h264_file,
@@ -2442,6 +2448,9 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
         "--bot-python", python,
     });
     check(agent.waitForStarted(15000), "the agent starts");
+    //  Nothing is written to it: its standard input ends at once, as under systemd on the Pi. An open pipe
+    //  there let a program the agent starts (such as openssl for its certificate) wait for input.
+    agent.closeWriteChannel();
 
     //  It says on which port it listens.
     int port = 0;
@@ -2459,6 +2468,17 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
     }
     check(port > 0, "the agent says on which port it listens (" + QString::number(port) + ")");
     if (port <= 0){
+        //  What it said, and (when it still runs) where it hangs.
+        const bool running = agent.state() != QProcess::NotRunning;
+#ifndef _WIN32
+        if (running && agent.processId() > 0){
+            ::kill((pid_t)agent.processId(), SIGABRT);
+            agent.waitForFinished(5000);
+        }
+#endif
+        heard += agent.readAll();
+        check(false, QString("the agent ") + (running ? "still ran" : "had ended (exit code " + QString::number(agent.exitCode()) + ")") +
+            "; it said: " + (heard.trimmed().isEmpty() ? QString("nothing") : QString::fromUtf8(heard.right(3000)).trimmed()));
         agent.kill();
         agent.waitForFinished(3000);
         return finish();
@@ -3263,12 +3283,23 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                     {
                         std::mutex gone_lock;
                         QStringList gone_told;
+                        //  A run that does not end within 2 minutes is stopped, so that the test says what it did instead of hanging
+                        //  (macOS in CI, 12 December 2026: the test stood still here until the job's time limit).
+                        std::atomic<bool> gone_stop{false};
+                        std::atomic<bool> gone_done{false};
                         AgentHost nowhere("127.0.0.1", 9, token, options, [&](const QString& line){
                             std::lock_guard<std::mutex> lock(gone_lock);
                             gone_told << line;
-                        }, []{ return false; });
+                        }, [&]{ return gone_stop.load(); });
                         QString gone_error;
                         {
+                            std::thread watchdog([&]{
+                                const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(120);
+                                while (!gone_done.load() && std::chrono::steady_clock::now() < until){
+                                    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+                                }
+                                gone_stop = !gone_done.load();
+                            });
                             PokemonGo::Bot::PhoneBot lost(nowhere, PokemonGo::Bot::Switches{}, {});
                             try{
                                 PokemonGo::Bot::run(lost, {}, 0);
@@ -3277,10 +3308,15 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                             }catch (const std::exception& e){
                                 gone_error = "another error: " + QString::fromUtf8(e.what());
                             }
+                            gone_done = true;
+                            watchdog.join();
+                            if (gone_stop.load()){
+                                gone_error = "still running after 2 minutes, stopped (" + gone_error + ")";
+                            }
                         }
                         std::lock_guard<std::mutex> lock(gone_lock);
                         check(gone_error.startsWith("the Raspberry Pi has not answered for") && gone_error.contains("cannot reach the Raspberry Pi"),
-                              "a Pi that cannot be reached ends the run with PiGone (" + gone_error + " | " + gone_told.join(" | ") + ")");
+                              "a Pi that cannot be reached ends the run with PiGone (" + gone_error + " | " + gone_told.mid(std::max<qsizetype>(0, gone_told.size() - 20)).join(" | ") + ")");
                     }
                     //  The parts of the bot on their own (Chapter::run, run_chapter() of gamebot.py): the list, the words of the log, a part that is
                     //  stopped, and parts that find the game on another screen than the one they need (no models here: every screen is 'onbekend').

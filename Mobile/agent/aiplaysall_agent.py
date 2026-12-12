@@ -109,6 +109,7 @@ import queue
 import re
 import secrets
 import socket
+import socketserver
 import ssl
 import struct
 import subprocess
@@ -2905,13 +2906,25 @@ def make_handler(phone, token, quiet=True, models=MODEL_FOLDERS, updater=None, t
     return Handler
 
 
+class AgentHttpServer(ThreadingHTTPServer):
+    """ThreadingHTTPServer without the name lookup of its address: HTTPServer.server_bind asks
+    socket.getfqdn(), a reverse lookup that can take long when no DNS answers (it hung for more than
+    20 s on macOS in CI, in mDNS). The name is only used for the CGI variable SERVER_NAME."""
+
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)
+        host, port = self.server_address[:2]
+        self.server_name = str(host)
+        self.server_port = port
+
+
 def make_server(phone, token, host, port, quiet=True, models=MODEL_FOLDERS, updater=None, tls=None):
-    server = ThreadingHTTPServer((host, port), make_handler(phone, token, quiet, models, updater, tls))
+    server = AgentHttpServer((host, port), make_handler(phone, token, quiet, models, updater, tls))
     server.daemon_threads = True
     return server
 
 
-class TlsHttpServer(ThreadingHTTPServer):
+class TlsHttpServer(AgentHttpServer):
     """The same endpoints over TLS. The handshake runs in the thread of the connection, not in the one that
     accepts: a client that hangs in it does not stop the others."""
     daemon_threads = True
