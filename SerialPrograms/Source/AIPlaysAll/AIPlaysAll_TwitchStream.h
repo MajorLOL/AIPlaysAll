@@ -152,6 +152,12 @@ public:
     //  A line in the chat for each badge of the story, and what the run did
     //  at its end (AIPlaysAll_StoryProgress.h, story_run_summary()).
     BooleanCheckBoxOption RUN_NEWS;
+    //  The channel itself (AIPlaysAll_TwitchChannel.h): the category and
+    //  title at the start, markers, clips.
+    BooleanCheckBoxOption CHANNEL_INFO;
+    StringOption STREAM_TITLE;
+    BooleanCheckBoxOption MARKERS;
+    BooleanCheckBoxOption CLIPS;
     SimpleIntegerOption<uint16_t> VOTE_SECONDS;
     SimpleIntegerOption<uint16_t> DEVIATION_MINUTES;
     BooleanCheckBoxOption SPEEDRUN;

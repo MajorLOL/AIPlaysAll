@@ -1,0 +1,8 @@
+{
+ "@what": "AIPlaysAll : la chaîne Twitch elle-même : catégorie et titre au démarrage, marqueurs de stream et clips.",
+ "<b>Set the category and title:</b><br>As the program starts, the category of the stream becomes the game it plays, and the title the one below. Needs Log in with Twitch with the channel's own account.": "<b>Définir la catégorie et le titre :</b><br>Au démarrage du programme, la catégorie du stream devient le jeu qu'il joue, et le titre celui ci-dessous. Nécessite Se connecter avec Twitch avec le compte de la chaîne.",
+ "<b>Title of the stream:</b><br>{game} becomes the game. Empty: the title is left as it is.": "<b>Titre du stream :</b><br>{game} devient le jeu. Vide : le titre reste tel quel.",
+ "{game} plays itself | Type !detour and an AI takes over | !help": "{game} joue tout seul | Tape !detour et une IA prend la main | !help",
+ "<b>Stream markers:</b><br>A marker in the video at each badge, shiny, detour and rescue, to find them back afterwards (only while live). Needs Log in with Twitch with the channel's own account.": "<b>Marqueurs de stream :</b><br>Un marqueur dans la vidéo à chaque badge, shiny, détour et sauvetage, pour les retrouver ensuite (seulement en direct). Nécessite Se connecter avec Twitch avec le compte de la chaîne.",
+ "<b>Clips:</b><br>A clip of the last seconds at each badge and shiny (at most one a minute, only while live). The links are in the tab Debug and the log.": "<b>Clips :</b><br>Un clip des dernières secondes à chaque badge et shiny (au plus un par minute, seulement en direct). Les liens sont dans l'onglet Debug et le journal."
+}

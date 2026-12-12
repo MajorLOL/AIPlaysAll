@@ -35,6 +35,7 @@
 #include <QUrl>
 #include <QVBoxLayout>
 #include "AIPlaysAll_Language.h"
+#include "AIPlaysAll_TwitchChannel.h"
 #include "AIPlaysAll_TwitchStream.h"
 #include "AIPlaysAll_Obs.h"
 
@@ -528,7 +529,7 @@ private:
         m_login->setEnabled(false);
         QNetworkReply* reply = post("https://id.twitch.tv/oauth2/device", {
             {"client_id", m_client_id},
-            {"scopes", "chat:read chat:edit"},
+            {"scopes", Twitch::TWITCH_LOGIN_SCOPES},
         });
         connect(reply, &QNetworkReply::finished, this, [this, reply]{
             reply->deleteLater();
@@ -567,7 +568,7 @@ private:
         }
         QNetworkReply* reply = post("https://id.twitch.tv/oauth2/token", {
             {"client_id", m_client_id},
-            {"scopes", "chat:read chat:edit"},
+            {"scopes", Twitch::TWITCH_LOGIN_SCOPES},
             {"device_code", m_device_code},
             {"grant_type", "urn:ietf:params:oauth:grant-type:device_code"},
         });

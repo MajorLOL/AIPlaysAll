@@ -1670,6 +1670,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Testers.h
     Source/AIPlaysAll/AIPlaysAll_Twitch.cpp
     Source/AIPlaysAll/AIPlaysAll_Twitch.h
+    Source/AIPlaysAll/AIPlaysAll_TwitchChannel.cpp
+    Source/AIPlaysAll/AIPlaysAll_TwitchChannel.h
     Source/AIPlaysAll/AIPlaysAll_TwitchOverlay.cpp
     Source/AIPlaysAll/AIPlaysAll_TwitchOverlay.h
     Source/AIPlaysAll/AIPlaysAll_StoryProgress.cpp
