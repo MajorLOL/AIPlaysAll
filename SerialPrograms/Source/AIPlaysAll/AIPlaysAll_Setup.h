@@ -315,6 +315,9 @@ struct SetupResult{
     QString mobile_token;
     //  The SD card of a new Raspberry Pi was prepared in the setup: mobile_host and mobile_token are its address and token.
     bool mobile_card = false;
+    //  The phone is straight on this computer's USB, without a Raspberry Pi (the tile "Android phone, direct"):
+    //  mobile_host is then "usb" (AIPlaysAll_PhoneUsb).
+    bool mobile_usb = false;
 
     //  The page of a console over the network was answered (the Wii U, the
     //  Vita or the 3DS): the address that was typed there. "net_console": the

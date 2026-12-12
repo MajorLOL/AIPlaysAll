@@ -801,7 +801,7 @@ private:
     }
 
     QString token() const{
-        return m_tools.token.isEmpty() ? mobile_token().trimmed() : m_tools.token;
+        return m_tools.token.isEmpty() ? agent_token() : m_tools.token;
     }
 
     QString adb_shell(const QStringList& args){
@@ -1452,6 +1452,22 @@ int start(const Tools& tools, QString& error){
     }
     log(QString("the agent of this computer listens on 127.0.0.1:%1 (adb %2, scrcpy's server %3).").arg(g_port).arg(ready.adb, ready.version));
     return g_port;
+}
+
+QString agent_token(){
+    const QString kept = mobile_token().trimmed();
+    if (!kept.isEmpty()){
+        return kept;
+    }
+    //  Never an empty token: any page in a browser on this computer can reach 127.0.0.1.
+    static const QString made = []{
+        QByteArray bytes;
+        for (int c = 0; c < 4; c++){
+            bytes += QByteArray::number(QRandomGenerator::system()->generate64(), 16);
+        }
+        return QString::fromLatin1(bytes);
+    }();
+    return made;
 }
 
 int local_port(QString* error){
