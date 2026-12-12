@@ -492,6 +492,12 @@ public:
         (void)canvas;
         (void)id;
     }
+    //  The tool tip of a hit of the page (empty: none), such as the whole
+    //  line of the log that is cut short on the page.
+    virtual QString tip(const QString& id) const{
+        (void)id;
+        return QString();
+    }
     //  A key. True when the page used it.
     virtual bool key(Canvas& canvas, QKeyEvent& event){
         (void)canvas;
@@ -6662,7 +6668,7 @@ public:
         //  The head, under the top bar: the question at the left, the game at
         //  the right, on one line between the top bar and the search.
         const double badge_left = paint_layouts(canvas, painter, paint_game_badge(canvas, painter, a_head), a_head);
-        const QString heading = T("Which program do you want to start?");
+        const QString heading = heading_text();
         double heading_px = 52;
         const double heading_room = std::max(300.0, badge_left - 48 - 138);
         while (heading_px > 34 && text_width(serif_font(heading_px), heading) > heading_room){
@@ -7266,6 +7272,24 @@ private:
     };
     bool running_here() const{
         return m_run != RunState::NONE;
+    }
+    //  The question while nothing runs; what runs while a program runs here
+    //  (the time is in the footer: "Running AutoStory 30:49").
+    QString heading_text() const{
+        const HomeProgram* program = selected_program();
+        if (program == nullptr || m_run == RunState::NONE){
+            return T("Which program do you want to start?");
+        }
+        switch (m_run){
+        case RunState::STARTING:
+            return T("%1 is starting").arg(program->name);
+        case RunState::STOPPING:
+            return T("%1 is stopping").arg(program->name);
+        case RunState::PLAYING:
+            return T("The keyboard plays the console");
+        default:
+            return T("%1 is running").arg(program->name);
+        }
     }
     QString run_state_name() const{
         switch (m_run){
@@ -8669,7 +8693,13 @@ private:
 
         //  At the bottom: the tag, and what Start does. The rest is between.
         const QFont note = ui_font(20, 500);
-        const QStringList note_lines = wrap_text(note, T("Opens its page, where you set it up and press Start."), w);
+        //  (Programs run on this page since 29 November 2026: no page of
+        //  their own.)
+        const QString what_start = !program->runs ? T("Nothing to start here: these options are kept as you change them.")
+            : (m_run == RunState::NONE || m_run == RunState::PLAYING)
+                ? T("Start runs it on this page, with its picture and its log.")
+                : T("It runs on this page: its picture, its log and Stop are here.");
+        const QStringList note_lines = wrap_text(note, what_start, w);
         const double note_top = DETAIL_RECT.bottom() - 18 - (double)note_lines.size() * 27.0;
         double chip_w = 0;
         QStringList tag_lines;
@@ -9531,6 +9561,9 @@ private:
                     }
                     draw_text_cy(painter, QFontMetricsF(font).elidedText(health, Qt::ElideRight, end - left),
                         left, m_log_rect.top() + 45, font, warning ? with_alpha(WARN_AMBER, a) : white(0.45 * a));
+                    //  The whole line when the mouse is on it (it is often cut).
+                    m_health_tip = health;
+                    canvas.add_hit("log-health", QRectF(left - 20, m_log_rect.top() + 30, end - left + 20, 30), false, false);
                 }
             }
         }
@@ -9546,6 +9579,7 @@ private:
             draw_text_cy(painter, T("No log lines yet."), x + 6, top + 60, ui_font(23, 500), white(0.5 * a));
         }
         const int first = std::max(0, count - rows - offset);
+        m_line_tips.clear();
         for (int c = 0; c < rows && first + c < count; c++){
             const LogEntry& entry = *lines[(size_t)(first + c)];
             const double cy = top + c * pitch + pitch / 2.0;
@@ -9557,18 +9591,36 @@ private:
                 x, cy, ui_font(18, 500), white(0.5 * a));
             const bool bad = entry.level >= 1;
             const QColor tint = entry.level >= 2 ? ERROR_RED : WARN_AMBER;
-            const QRectF badge(x + (narrow ? 88 : 128), cy - 11, 66, 22);
-            if (entry.level >= 2){
-                panel(painter, badge, 6, with_alpha(tint, a));
+            double text_left = 0;
+            if (narrow){
+                //  Narrow: a dot in the color of the level instead of the
+                //  badge, so the line itself gets the room (12 December
+                //  2026: "[Console 0]: wait_for_a..." was all that showed).
+                painter.setPen(Qt::NoPen);
+                painter.setBrush(entry.level >= 2 ? with_alpha(tint, a) : (bad ? with_alpha(tint, 0.95 * a) : white(0.3 * a)));
+                painter.drawEllipse(QPointF(x + 92, cy), 4.5, 4.5);
+                painter.setBrush(Qt::NoBrush);
+                text_left = x + 106;
             }else{
-                panel(painter, badge, 6, QColor(), bad ? with_alpha(tint, 0.95 * a) : white(0.34 * a), 1.5);
+                const QRectF badge(x + 128, cy - 11, 66, 22);
+                if (entry.level >= 2){
+                    panel(painter, badge, 6, with_alpha(tint, a));
+                }else{
+                    panel(painter, badge, 6, QColor(), bad ? with_alpha(tint, 0.95 * a) : white(0.34 * a), 1.5);
+                }
+                draw_text_cy(painter, level_name(entry.level), badge.center().x(), badge.center().y() + 1, ui_font(15, 700),
+                    entry.level >= 2 ? with_alpha(Qt::black, a) : (bad ? with_alpha(tint, a) : white(0.8 * a)), Qt::AlignHCenter);
+                text_left = badge.right() + 14;
             }
-            draw_text_cy(painter, level_name(entry.level), badge.center().x(), badge.center().y() + 1, ui_font(15, 700),
-                entry.level >= 2 ? with_alpha(Qt::black, a) : (bad ? with_alpha(tint, a) : white(0.8 * a)), Qt::AlignHCenter);
             const QFont font = ui_font(20, 500);
-            const double room = m_log_rect.right() - 22 - (badge.right() + 14);
-            draw_text_cy(painter, QFontMetricsF(font).elidedText(entry.text, Qt::ElideRight, room), badge.right() + 14, cy + 1, font,
+            const double room = m_log_rect.right() - 22 - text_left;
+            const QString shown = log_line_shown(entry.text);
+            draw_text_cy(painter, QFontMetricsF(font).elidedText(shown, Qt::ElideRight, room), text_left, cy + 1, font,
                 bad ? with_alpha(tint, a) : white(0.88 * a));
+            //  The whole line, with its time and level, under the mouse.
+            canvas.add_hit("logline:" + QString::number(m_line_tips.size()), band, false, false);
+            m_line_tips.push_back(QDateTime::fromMSecsSinceEpoch(entry.msec).toString("HH:mm:ss") + "  " +
+                level_name(entry.level) + "\n" + entry.text);
         }
         if (count > rows){
             //  How far back the lines are read.
@@ -9947,10 +9999,34 @@ private:
         painter.drawPolyline(QPolygonF({QPointF(c.x() + 5, c.y() - 9), QPointF(c.x() - 4, c.y()), QPointF(c.x() + 5, c.y() + 9)}));
     }
 
+    virtual QString tip(const QString& id) const override{
+        if (id == "log-health"){
+            return m_health_tip;
+        }
+        if (id.startsWith("logline:")){
+            const int index = id.mid(8).toInt();
+            if (index >= 0 && index < (int)m_line_tips.size()){
+                return m_line_tips[(size_t)index];
+            }
+        }
+        return QString();
+    }
+    //  A line of the log as the page shows it: without "[Console 0]: " in
+    //  front (there is one console on this page; the tool tip and the log
+    //  file keep it).
+    static QString log_line_shown(const QString& text){
+        static const QRegularExpression console_tag(QStringLiteral("^\\[Console \\d+\\]:?\\s*"));
+        QString shown = text;
+        shown.remove(console_tag);
+        return shown.isEmpty() ? text : shown;
+    }
+
 private:
     Canvas* m_canvas;
     int m_game;
     const SetupRequest* m_request;
+    std::vector<QString> m_line_tips;   //  The lines of the log on the page, whole (tip()).
+    QString m_health_tip;               //  The run health line, whole.
     const HomeGame* m_game_info;
     QString m_game_name;
     QString m_build;
@@ -15542,6 +15618,9 @@ void Canvas::update_hover(const QPointF& window_point){
             tip = tr_ui("OBS: a click opens or closes OBS (green dot: OBS is open and connected). Right click: the panel OBS.");
         }else if (id == "app:discord" && m_app.discord_on){
             tip = tr_ui("Discord: the status under your name (green dot: on). Click switches it. Right click: the panel Discord.");
+        }
+        if (tip.isEmpty() && m_page && !id.isEmpty()){
+            tip = m_page->tip(id);
         }
         if (toolTip() != tip){
             setToolTip(tip);
