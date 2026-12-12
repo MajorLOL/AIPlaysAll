@@ -158,7 +158,7 @@ inline const std::vector<MoveInfo>& moves(){
         {"LEECH SEED", Type::GRASS, 0, 90, 10, MoveClass::STATUS, false},
         {"GROWTH", Type::NORMAL, 0, 0, 40, MoveClass::STATUS, false},
         {"RAZOR LEAF", Type::GRASS, 55, 95, 25, MoveClass::DAMAGE, false},
-        {"SOLARBEAM", Type::GRASS, 120, 100, 10, MoveClass::DAMAGE, false},
+        {"SOLARBEAM", Type::GRASS, 120, 100, 10, MoveClass::HALF, false},
         {"POISONPOWDER", Type::POISON, 0, 75, 35, MoveClass::STATUS, false},
         {"STUN SPORE", Type::GRASS, 0, 75, 30, MoveClass::STATUS, false},
         {"SLEEP POWDER", Type::GRASS, 0, 75, 15, MoveClass::STATUS, false},

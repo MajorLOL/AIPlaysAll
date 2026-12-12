@@ -683,7 +683,7 @@ bool fixed(const std::string& e){
 #define AVOID {"EFFECT_OHKO", "EFFECT_EXPLOSION", "EFFECT_DREAM_EATER", "EFFECT_SNORE", "EFFECT_FOCUS_PUNCH", \
                "EFFECT_SPIT_UP", "EFFECT_COUNTER", "EFFECT_MIRROR_COAT", "EFFECT_BIDE", "EFFECT_FUTURE_SIGHT", \
                "EFFECT_BEAT_UP"}
-#define HALF {"EFFECT_RECHARGE", "EFFECT_TWO_TURNS_ATTACK", "EFFECT_SOLARBEAM", "EFFECT_SKY_ATTACK", \
+#define HALF {"EFFECT_RECHARGE", "EFFECT_TWO_TURNS_ATTACK", "EFFECT_SOLAR_BEAM", "EFFECT_SKY_ATTACK", \
               "EFFECT_SKULL_BASH", "EFFECT_RAZOR_WIND", "EFFECT_SEMI_INVULNERABLE"}
 #define VARIABLE {"EFFECT_FLAIL", "EFFECT_RETURN", "EFFECT_FRUSTRATION", "EFFECT_LOW_KICK", \
                   "EFFECT_PRESENT", "EFFECT_MAGNITUDE"}
@@ -1116,7 +1116,7 @@ void use_move(const Data& data, Mon& att, Mon& dfn, const std::string& move_id, 
     if (att.has_pp(move_id)){
         att.use_pp(move_id);
     }
-    if (in(e, {"EFFECT_TWO_TURNS_ATTACK", "EFFECT_SOLARBEAM", "EFFECT_SKY_ATTACK", "EFFECT_SKULL_BASH",
+    if (in(e, {"EFFECT_TWO_TURNS_ATTACK", "EFFECT_SOLAR_BEAM", "EFFECT_SKY_ATTACK", "EFFECT_SKULL_BASH",
                "EFFECT_RAZOR_WIND", "EFFECT_SEMI_INVULNERABLE"})){
         if (att.charging != move_id){
             att.charging = move_id;
@@ -1366,7 +1366,7 @@ bool useless(const Data& data, const Mon& att, const Mon& dfn, const std::string
 }
 
 #define DISCOURAGED {"EFFECT_EXPLOSION", "EFFECT_DREAM_EATER", "EFFECT_RAZOR_WIND", "EFFECT_SKY_ATTACK", \
-                     "EFFECT_RECHARGE", "EFFECT_SKULL_BASH", "EFFECT_SOLARBEAM", "EFFECT_SPIT_UP", \
+                     "EFFECT_RECHARGE", "EFFECT_SKULL_BASH", "EFFECT_SOLAR_BEAM", "EFFECT_SPIT_UP", \
                      "EFFECT_FOCUS_PUNCH", "EFFECT_SUPERPOWER", "EFFECT_ERUPTION", "EFFECT_OVERHEAT"}
 #define HEALING {"EFFECT_RESTORE_HP", "EFFECT_SOFTBOILED", "EFFECT_MORNING_SUN", "EFFECT_SYNTHESIS", \
                  "EFFECT_MOONLIGHT", "EFFECT_REST"}
