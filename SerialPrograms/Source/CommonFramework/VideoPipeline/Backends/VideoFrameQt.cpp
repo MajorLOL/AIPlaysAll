@@ -50,106 +50,101 @@ QVideoFrameFormat::PixelFormat VideoFormat_to_QVideoFrameFormat(VideoFormat form
 
 
 
-//  AIPlaysAll: shared by both overloads below. "color_space"/"color_range" given
-//  (not nullptr) replace the ones the frame declares.
-static ImageRGB32 convert_QVideoFrame(
-    const QVideoFrame& frame, bool force_full_range,
-    const Kernels::YUVColorSpace* color_space, const Kernels::YUVColorRange* color_range
-){
-    const QVideoFrameFormat format = frame.surfaceFormat();
+namespace{
 
-    YUVFrameView view;
-    int planes_needed;
-    switch (format.pixelFormat()){
-    case QVideoFrameFormat::Format_YUYV:
-        view.pixel_format = FramePixelFormat::YUYV;
-        planes_needed = 1;
-        break;
-    case QVideoFrameFormat::Format_UYVY:
-        view.pixel_format = FramePixelFormat::UYVY;
-        planes_needed = 1;
-        break;
-    case QVideoFrameFormat::Format_YUV420P:
-        view.pixel_format = FramePixelFormat::YUV420P;
-        planes_needed = 3;
-        break;
-    case QVideoFrameFormat::Format_YV12:
-        view.pixel_format = FramePixelFormat::YV12;
-        planes_needed = 3;
-        break;
-    case QVideoFrameFormat::Format_NV12:
-        view.pixel_format = FramePixelFormat::NV12;
-        planes_needed = 2;
-        break;
-    case QVideoFrameFormat::Format_NV21:
-        view.pixel_format = FramePixelFormat::NV21;
-        planes_needed = 2;
-        break;
-    default:
-        return ImageRGB32();
-    }
-
-    //  Mapping a GPU-backed frame can download it, so reject what we can before.
-    view.width = (size_t)frame.width();
-    view.height = (size_t)frame.height();
-    if (!can_convert_YUV_frame(view.pixel_format, view.width, view.height) || frame.planeCount() < planes_needed){
-        return ImageRGB32();
-    }
-
-    switch (format.colorSpace()){
-    case QVideoFrameFormat::ColorSpace_BT709:
-        view.color_space = YUVFrameColorSpace::BT709;
-        break;
-    case QVideoFrameFormat::ColorSpace_BT601:
-        view.color_space = YUVFrameColorSpace::BT601;
-        break;
-    default:
-        view.color_space = YUVFrameColorSpace::Unspecified;
-        break;
-    }
-    if (format.colorRange() == QVideoFrameFormat::ColorRange_Full){
-        view.color_range = Kernels::YUVColorRange::Full;
-    }
-    if (color_space != nullptr){
-        view.color_space = *color_space == Kernels::YUVColorSpace::BT709
-            ? YUVFrameColorSpace::BT709
-            : YUVFrameColorSpace::BT601;
-    }
-    if (color_range != nullptr){
-        view.color_range = *color_range;
-    }
-
-    QVideoFrame source = frame;
-    if (!source.map(QVideoFrame::ReadOnly)){
-        return ImageRGB32();
-    }
-    for (int c = 0; c < planes_needed; c++){
-        //  AIPlaysAll: every plane the format needs is there (some drivers give
-        //  NV12 as one plane); else empty, and the caller converts it another way.
-        if (source.bits(c) == nullptr){
-            source.unmap();
-            return ImageRGB32();
+//  The mapped planes of a QVideoFrame. It owns a copy of the frame, so the mapping
+//  doesn't depend on the frame it came from.
+class MappedQtYUVFrame : public MappedYUVFrame{
+public:
+    virtual ~MappedQtYUVFrame() override{
+        //  Not `m_frame.isMapped()`: copies of a QVideoFrame share their mapping.
+        if (m_mapped){
+            m_frame.unmap();
         }
-        view.planes[c] = {source.bits(c), (size_t)source.bytesPerLine(c)};
     }
-    ImageRGB32 image = convert_YUV_frame_to_ImageRGB32(view, force_full_range);
-    source.unmap();
-    return image;
-}
 
-ImageRGB32 frame_to_ImageRGB32(const QVideoFrame& frame, bool force_full_range){
-    return convert_QVideoFrame(frame, force_full_range, nullptr, nullptr);
-}
+    //  Return nullptr if the frame isn't a pixel format the kernels convert, or can't be mapped.
+    static std::unique_ptr<MappedQtYUVFrame> make(const QVideoFrame& frame){
+        const QVideoFrameFormat format = frame.surfaceFormat();
 
-//  AIPlaysAll: the conversion with a color space and range given (VideoFrameConversion.h
-//  takes the ones that match QVideoFrame::toImage() on this computer).
-ImageRGB32 frame_to_ImageRGB32(
-    const QVideoFrame& frame,
-    Kernels::YUVColorSpace color_space, Kernels::YUVColorRange color_range
-){
-    return convert_QVideoFrame(frame, false, &color_space, &color_range);
-}
+        std::unique_ptr<MappedQtYUVFrame> mapped(new MappedQtYUVFrame(frame));
+        YUVFrameView& view = mapped->m_view;
+        int planes_needed;
+        switch (format.pixelFormat()){
+        case QVideoFrameFormat::Format_YUYV:
+            view.pixel_format = FramePixelFormat::YUYV;
+            planes_needed = 1;
+            break;
+        case QVideoFrameFormat::Format_UYVY:
+            view.pixel_format = FramePixelFormat::UYVY;
+            planes_needed = 1;
+            break;
+        case QVideoFrameFormat::Format_YUV420P:
+            view.pixel_format = FramePixelFormat::YUV420P;
+            planes_needed = 3;
+            break;
+        case QVideoFrameFormat::Format_YV12:
+            view.pixel_format = FramePixelFormat::YV12;
+            planes_needed = 3;
+            break;
+        case QVideoFrameFormat::Format_NV12:
+            view.pixel_format = FramePixelFormat::NV12;
+            planes_needed = 2;
+            break;
+        case QVideoFrameFormat::Format_NV21:
+            view.pixel_format = FramePixelFormat::NV21;
+            planes_needed = 2;
+            break;
+        default:
+            return nullptr;
+        }
 
+        //  Mapping a GPU-backed frame can download it, so reject what we can before.
+        view.width = (size_t)frame.width();
+        view.height = (size_t)frame.height();
+        if (!can_convert_YUV_frame(view.pixel_format, view.width, view.height) || frame.planeCount() < planes_needed){
+            return nullptr;
+        }
+
+        switch (format.colorSpace()){
+        case QVideoFrameFormat::ColorSpace_BT709:
+            view.color_space = YUVFrameColorSpace::BT709;
+            break;
+        case QVideoFrameFormat::ColorSpace_BT601:
+            view.color_space = YUVFrameColorSpace::BT601;
+            break;
+        default:
+            view.color_space = YUVFrameColorSpace::Unspecified;
+            break;
+        }
+        if (format.colorRange() == QVideoFrameFormat::ColorRange_Full){
+            view.color_range = Kernels::YUVColorRange::Full;
+        }
+
+        if (!mapped->m_frame.map(QVideoFrame::ReadOnly)){
+            return nullptr;
+        }
+        mapped->m_mapped = true;
+        for (int c = 0; c < planes_needed; c++){
+            //  AIPlaysAll: every plane the format needs is there (some drivers give
+            //  NV12 as one plane); else nullptr, and the caller converts it another way.
+            if (mapped->m_frame.bits(c) == nullptr){
+                return nullptr;
+            }
+            view.planes[c] = {mapped->m_frame.bits(c), (size_t)mapped->m_frame.bytesPerLine(c)};
+        }
+        return mapped;
+    }
+
+private:
+    explicit MappedQtYUVFrame(const QVideoFrame& frame)
+        : m_frame(frame)
+    {}
+
+private:
+    QVideoFrame m_frame;
+    bool m_mapped = false;
+};
 
 ImageRGB32 QVideoFrame_to_ImageRGB32(const QVideoFrame& frame, bool force_full_range){
     //  Convert YUV frames with our own kernels in place of Qt's QVideoFrame::toImage().
@@ -160,7 +155,10 @@ ImageRGB32 QVideoFrame_to_ImageRGB32(const QVideoFrame& frame, bool force_full_r
     ImageRGB32 image;
     const VideoPipelineOptions& options = *GlobalSettings::instance().VIDEO_PIPELINE;
     if (!options.USE_QT_YUV_CONVERSION){
-        image = frame_to_ImageRGB32(frame, force_full_range);
+        std::unique_ptr<MappedQtYUVFrame> mapped = MappedQtYUVFrame::make(frame);
+        if (mapped){
+            image = convert_YUV_frame_to_ImageRGB32(mapped->view(), force_full_range);
+        }
     }
     if (!image){
         QImage qimage = frame.toImage();
@@ -173,9 +171,39 @@ ImageRGB32 QVideoFrame_to_ImageRGB32(const QVideoFrame& frame, bool force_full_r
     return image;
 }
 
+}
+
+
+ImageRGB32 frame_to_ImageRGB32(const QVideoFrame& frame, bool force_full_range){
+    std::unique_ptr<MappedQtYUVFrame> mapped = MappedQtYUVFrame::make(frame);
+    return mapped ? convert_YUV_frame_to_ImageRGB32(mapped->view(), force_full_range) : ImageRGB32();
+}
+
+//  AIPlaysAll: the conversion with a color space and range given (VideoFrameConversion.h
+//  takes the ones that match QVideoFrame::toImage() on this computer).
+ImageRGB32 frame_to_ImageRGB32(
+    const QVideoFrame& frame,
+    Kernels::YUVColorSpace color_space, Kernels::YUVColorRange color_range
+){
+    std::unique_ptr<MappedQtYUVFrame> mapped = MappedQtYUVFrame::make(frame);
+    if (!mapped){
+        return ImageRGB32();
+    }
+    YUVFrameView view = mapped->view();
+    view.color_space = color_space == Kernels::YUVColorSpace::BT709
+        ? YUVFrameColorSpace::BT709
+        : YUVFrameColorSpace::BT601;
+    view.color_range = color_range;
+    return convert_YUV_frame_to_ImageRGB32(view, false);
+}
+
 
 ImageRGB32 QtVideoFrame::to_ImageRGB32(bool force_full_range) const{
     return QVideoFrame_to_ImageRGB32(frame, force_full_range);
+}
+
+std::unique_ptr<MappedYUVFrame> QtVideoFrame::map_YUV() const{
+    return MappedQtYUVFrame::make(frame);
 }
 
 const QVideoFrame* to_QVideoFrame(const VideoFrame& frame){

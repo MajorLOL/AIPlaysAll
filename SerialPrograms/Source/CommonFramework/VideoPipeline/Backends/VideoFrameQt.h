@@ -8,6 +8,7 @@
 #define PokemonAutomation_VideoFrameQt_H
 
 #include <atomic>
+#include <memory>
 #include <QVideoFrame>
 #include "CommonFramework/VideoPipeline/VideoFormats.h"
 #include "Kernels/YUVConversion/Kernels_YUVConversion.h"
@@ -31,6 +32,7 @@ public:
     {}
 
     virtual ImageRGB32 to_ImageRGB32(bool force_full_range) const override;
+    virtual std::unique_ptr<MappedYUVFrame> map_YUV() const override;
 };
 
 //  Return the frame's QVideoFrame, or nullptr if it isn't a `QtVideoFrame`.
@@ -63,11 +65,6 @@ ImageRGB32 frame_to_ImageRGB32(
     const QVideoFrame& frame,
     Kernels::YUVColorSpace color_space, Kernels::YUVColorRange color_range
 );
-
-//  Return the frame in RGB. Use `frame_to_ImageRGB32()`, unless the user chose Qt's
-//  YUV conversion (read from `VideoPipelineOptions::USE_QT_YUV_CONVERSION`), and fall
-//  back to QVideoFrame::toImage() for what it doesn't handle.
-ImageRGB32 QVideoFrame_to_ImageRGB32(const QVideoFrame& frame, bool force_full_range);
 
 }
 #endif
