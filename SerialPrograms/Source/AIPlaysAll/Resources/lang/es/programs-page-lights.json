@@ -1,0 +1,7 @@
+{
+ "@what": "AIPlaysAll: la explicación de las cuatro luces bajo la imagen de la página de programas, en este idioma.",
+ "Video: the picture of the capture card. Green: pictures come in.": "Vídeo: la imagen de la capturadora. Verde: llegan imágenes.",
+ "Audio: the sound of the capture card. Green: sound comes in.": "Audio: el sonido de la capturadora. Verde: llega sonido.",
+ "Board: the microcontroller that presses the buttons. Green: it answers.": "Placa: el microcontrolador que pulsa los botones. Verde: responde.",
+ "Keys: the keyboard of this window. Green: a key pressed here reached the page. Play with the keyboard (on the picture) sends the keys to the console.": "Teclas: el teclado de esta ventana. Verde: una tecla pulsada aquí llegó a la página. Jugar con el teclado (sobre la imagen) envía las teclas a la consola."
+}

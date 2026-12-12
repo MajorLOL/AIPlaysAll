@@ -1,0 +1,7 @@
+{
+ "@what": "AIPlaysAll: uitleg bij de vier lampjes onder het beeld van de programmapagina, in deze taal.",
+ "Video: the picture of the capture card. Green: pictures come in.": "Beeld: het beeld van de capture card. Groen: er komt beeld binnen.",
+ "Audio: the sound of the capture card. Green: sound comes in.": "Audio: het geluid van de capture card. Groen: er komt geluid binnen.",
+ "Board: the microcontroller that presses the buttons. Green: it answers.": "Board: de microcontroller die de knoppen indrukt. Groen: hij antwoordt.",
+ "Keys: the keyboard of this window. Green: a key pressed here reached the page. Play with the keyboard (on the picture) sends the keys to the console.": "Toetsen: het toetsenbord van dit venster. Groen: een toets die je hier indrukte kwam aan op de pagina. Met het toetsenbord spelen (op het beeld) stuurt de toetsen naar de console."
+}
