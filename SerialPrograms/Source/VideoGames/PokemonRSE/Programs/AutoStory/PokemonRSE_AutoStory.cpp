@@ -1075,8 +1075,6 @@ void load_save(Story& story, bool options){
         //  "Previously on your quest..." and the map fading in.
         story.wait(2500ms);
         story.facing = DPAD_NONE;
-        story.stats.resets++;
-        story.env.update_stats();
         return;
     }
     story.fail("Could not load the save after 5 resets.");
@@ -1560,6 +1558,10 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 COLOR_RED
             );
             story.battled_on_way = false;
+            //  The counter "Resets" counts these, as "Resets" on the
+            //  programs page does; not the load of the save at the start.
+            stats.resets++;
+            env.update_stats();
             AIPlaysAll::run_resets_count();
             //  The levels gained since the save are gone with the reset.
             story.level = checkpoint_level;
