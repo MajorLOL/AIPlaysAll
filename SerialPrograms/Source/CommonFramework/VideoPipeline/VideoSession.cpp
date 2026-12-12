@@ -53,6 +53,13 @@ static std::shared_ptr<VideoSourceDescriptor> source_or_setup_card(Logger& logge
     }
     const AIPlaysAll::SetupCard card = AIPlaysAll::setup_capture_card();
     if (card.id.empty()){
+        //  A page made only for its options (SetupChoicesOff) takes no card on
+        //  purpose: that is no warning (12 December 2026). Without a card of the
+        //  setup page the program has no picture: that stays one.
+        if (AIPlaysAll::setup_choices_off()){
+            logger.log("Video input: none is chosen (options only, no capture card taken).");
+            return descriptor;
+        }
         logger.log("Video input: none is chosen and there is no capture card.", COLOR_ORANGE);
         return descriptor;
     }

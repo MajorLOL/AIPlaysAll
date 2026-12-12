@@ -728,3 +728,7 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 ## NS2: Wired Pro Controller without developer mode, experimental (12 December 2026)
 
 - M `SerialPrograms/Source/Controllers/SerialPort/SerialPABotBase.cpp`
+
+## Harmless log lines as Info instead of warnings (12 December 2026)
+
+- M `SerialPrograms/Source/CommonFramework/Recording/StreamHistorySession.cpp`, `AudioPipeline/Sources/AudioSource_Device.cpp`, `VideoPipeline/VideoSession.cpp`

@@ -153,7 +153,9 @@ void StreamHistorySession::clear(){
 
     //  Must call under lock.
     Data& data = *m_data;
-    data.m_logger.log("Clearing stream history...", COLOR_ORANGE);
+    //  AIPlaysAll: Info, not a warning (it comes at every start of a video or
+    //  audio input and filled the Warn filter of the log, 12 December 2026).
+    data.m_logger.log("Clearing stream history...");
     data.m_current.reset();
 }
 void StreamHistorySession::initialize(){
@@ -163,7 +165,7 @@ void StreamHistorySession::initialize(){
 
     //  Must call under lock.
     Data& data = *m_data;
-    data.m_logger.log("Starting stream history...", COLOR_ORANGE);
+    data.m_logger.log("Starting stream history...");  //  AIPlaysAll: Info, as "Clearing".
 
 //    cout << "video = " << data.m_has_video << endl;
 

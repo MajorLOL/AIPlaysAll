@@ -36,7 +36,9 @@ bool AudioSourceDescriptor_Device::sanitize_desired_format(Logger& logger, Audio
         return false;
     }
     if (!format){
-        logger.log("No format set. Resetting to default...", COLOR_ORANGE);
+        //  AIPlaysAll: Info, not a warning. A new audio input has no format yet,
+        //  so this comes at every start (12 December 2026).
+        logger.log("No format set. Resetting to default...");
     }else{
         for (const AudioInputChoice& choice : choices){
             if (choice == format){
