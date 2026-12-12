@@ -1039,6 +1039,7 @@ private:
     struct{ int n = 0; std::optional<double> t; } on_map;
     struct{ std::optional<double> t; bool bars = false; double mini = -100.0; } clock;
     struct{ int n = 0; bool on = false; } bars;
+    struct{ bool on = false; } lead;            //  a switch at the start when our lead loses (Host::lead_switch_enabled)
     std::map<QString, Minigame::Learned> learned;
     Key keys[2];
     double versus_seen = 0.0;
@@ -1146,6 +1147,7 @@ Result Battle_Loop::run(){
     m_looker.start();
     t0 = m_host.monotonic();
     arm.on = m_host.aim_enabled();
+    lead.on = m_host.lead_switch_enabled();
     give.on = m_host.give_up_enabled();
     learned = m_host.load_minigames();
     tim.t = m_host.monotonic();
@@ -1484,6 +1486,29 @@ Result Battle_Loop::run(){
                     if (ready_n >= (eyes.video ? 2 : 1)){   //  our charged attack starts, and it was not thrown from here: a tap of the
                         ready_n = 0;                    //  fast attacks on its button did it
                         start_unseen(now);
+                    }
+                    if (lead.on && !mini && !thr.b.has_value() && now >= thr.until && feat.hp.me.has_value() && feat.hp.foe.has_value()){
+                        //  the start of the fight, the foe's lead is known: a switch now when ours loses to it
+                        std::optional<Fight::LeadSwitch> sw;
+                        {
+                            std::lock_guard<std::recursive_mutex> g(flock);
+                            sw = fight.lead_switch();
+                        }
+                        if (sw.has_value()){
+                            lead.on = false;
+                            const Point xy = frac_xy(Vision::SIDE_TILE_X, Vision::SIDE_TILE_Y[sw->tile == 0 ? 0 : 1]);
+                            log(QString("battle: switching at the start - %1 (its tile on the right, the %2 one, at %3, %4)")
+                                .arg(sw->why, sw->tile == 0 ? "upper" : "lower").arg(xy.x).arg(xy.y));
+                            tapper.tap(xy.x, xy.y, 90);
+                            {
+                                std::lock_guard<std::recursive_mutex> g(flock);
+                                fight.switched_to(sw->mon);
+                            }
+                            lit_t[0].reset();
+                            lit_t[1].reset();
+                            lit_prev = {false, false};
+                            continue;                   //  (the next picture shows the one that came in)
+                        }
                     }
                     if (thr.b.has_value()){             //  a charged attack was tapped: did it count?
                         if (mini && mini->on){

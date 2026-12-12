@@ -134,6 +134,7 @@ public:
     bool give_up_enabled() override{ return m_phone.give_up_enabled(); }
     bool aim_enabled() override{ return m_phone.aim_enabled(); }
     void aim_disabled() override{ m_phone.aim_disabled(); }
+    bool lead_switch_enabled() override{ return m_phone.lead_switch_enabled(); }
     QString league() override{ return m_phone.league(); }
     Fight::Known load_seen() override{ return m_phone.load_seen(); }
     void save_seen(const Fight::Known& known) override{ m_phone.save_seen(known); }
