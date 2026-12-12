@@ -1010,7 +1010,7 @@ void PhoneBot::resume_catch_later(double seconds){
 }
 
 
-void run(PhoneBot& bot, const std::function<void()>& beat){
+void run(PhoneBot& bot, const std::function<void()>& beat, double pi_gone_after){
     bot.layout_start();
     //  A display size that this run changed is put back when it ends, however it ends (atexit of gamebot.layout_init()).
     class PutBack{
@@ -1025,8 +1025,11 @@ void run(PhoneBot& bot, const std::function<void()>& beat){
     const bool daily = bot.wanted("daily_cycle");
     //  A step that takes long is told, with where its time went (the phone, the text, the models, the touches, the waits).
     const double SLOW_STEP = 5.0;
+    //  Since when every step failed because the Pi cannot be reached (empty: the last step reached it).
+    std::optional<std::chrono::steady_clock::time_point> pi_gone_since;
     while (!bot.stop()){
         double wait = 0.0;
+        bool pi_gone = false;
         (void)bot.take_timing();
         const auto step_start = std::chrono::steady_clock::now();
         try{
@@ -1051,8 +1054,24 @@ void run(PhoneBot& bot, const std::function<void()>& beat){
             if (bot.stop()){
                 break;
             }
-            bot.log(QString("error: ") + QString::fromUtf8(e.what()));
+            const QString what = QString::fromUtf8(e.what());
+            bot.log("error: " + what);
             wait = STEP_ERROR_WAIT;
+            pi_gone = what.contains("cannot reach the Raspberry Pi");
+            if (pi_gone){
+                const auto now = std::chrono::steady_clock::now();
+                if (!pi_gone_since.has_value()){
+                    pi_gone_since = now;
+                }
+                const double gone = std::chrono::duration<double>(now - *pi_gone_since).count();
+                if (gone >= pi_gone_after){
+                    throw PiGone(QString("the Raspberry Pi has not answered for %1 min (%2)")
+                        .arg(gone / 60, 0, 'f', 0).arg(what).toStdString());
+                }
+            }
+        }
+        if (!pi_gone){
+            pi_gone_since.reset();
         }
         const double took = std::chrono::duration<double>(std::chrono::steady_clock::now() - step_start).count();
         if (took >= SLOW_STEP){
