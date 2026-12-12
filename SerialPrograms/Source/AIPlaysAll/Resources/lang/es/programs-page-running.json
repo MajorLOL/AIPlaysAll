@@ -1,0 +1,9 @@
+{
+ "@what": "AIPlaysAll: la página de programas mientras un programa se ejecuta, en este idioma.",
+ "%1 is starting": "%1 se está iniciando",
+ "%1 is stopping": "%1 se está deteniendo",
+ "%1 is running": "%1 se está ejecutando",
+ "The keyboard plays the console": "El teclado juega la consola",
+ "Start runs it on this page, with its picture and its log.": "Start lo ejecuta en esta página, con su imagen y su registro.",
+ "It runs on this page: its picture, its log and Stop are here.": "Se ejecuta en esta página: su imagen, su registro y Stop están aquí."
+}
