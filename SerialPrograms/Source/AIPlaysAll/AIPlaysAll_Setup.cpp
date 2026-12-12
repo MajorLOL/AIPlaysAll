@@ -10131,14 +10131,14 @@ private:
         double y = card.top() + 26;
         draw_text(painter, T("Stopped with an error"), x, y, ui_font(26, 700), with_alpha(ERROR_RED, a));
         y += 42;
-        const QFont small = ui_font(19, 500);
-        QStringList error_lines = wrap_text(small, m_error_card, w);
+        const QFont error_font = ui_font(19, 500);
+        QStringList error_lines = wrap_text(error_font, m_error_card, w);
         if (error_lines.size() > 2){
             error_lines = error_lines.mid(0, 2);
-            error_lines.back() = QFontMetricsF(small).elidedText(error_lines.back() + QString(QChar(0x2026)), Qt::ElideRight, w);
+            error_lines.back() = QFontMetricsF(error_font).elidedText(error_lines.back() + QString(QChar(0x2026)), Qt::ElideRight, w);
         }
         for (const QString& line : error_lines){
-            draw_text(painter, line, x, y, small, white(0.6 * a));
+            draw_text(painter, line, x, y, error_font, white(0.6 * a));
             y += 26;
         }
         y += 12;
