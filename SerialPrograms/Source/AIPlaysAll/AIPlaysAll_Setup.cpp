@@ -459,6 +459,11 @@ public:
     //  only the background and that part for a new picture of the video,
     //  not the whole page clipped to it (11 December 2026: the whole page,
     //  45 ms, fifteen times a second, was the largest part of the PC).
+    //  How much darker AIPlaysAll's own background is behind this page
+    //  (0 to 1): the programs page, with its log and timeline, asks for it.
+    virtual double background_dim() const{
+        return 0;
+    }
     virtual bool can_paint_part() const{
         return false;
     }
@@ -6573,6 +6578,9 @@ public:
     //  it: not in full screen, no list of cards or advice open, and the
     //  options (wide or not) not over it. The log and the timeline over the
     //  picture (the largest layout) are drawn with it in paint_part().
+    virtual double background_dim() const override{
+        return 0.5;
+    }
     virtual bool can_paint_part() const override{
         //  (The name of a layout under the mouse comes down over its top.)
         if (m_video_full || m_full.value > 0.004 || m_source_open || m_advice_open || m_layout_named >= 0){
@@ -8642,8 +8650,19 @@ private:
             }
             if (item.header){
                 //  The headers quiet, so that the programs are what is seen; Claude's in its orange.
+                //  Pokémon Automation writes them "---- Story ----": the
+                //  dashes go, a thin line after the word takes their place.
                 const bool ai = item.text.contains("Claude");
-                draw_text_cy(painter, item.text, LIST_RECT.left() + 20, y + item.h / 2.0 + 6, ui_font(20, 600), ai ? with_alpha(AI_ORANGE, 0.85 * a) : white(0.5 * a));
+                const QColor ink = ai ? with_alpha(AI_ORANGE, 0.85 * a) : white(0.55 * a);
+                const QFont font = ui_font(17, 700);
+                const QString title = section_title(item.text).toUpper();
+                const double cy = y + item.h / 2.0 + 6;
+                draw_text_cy(painter, title, LIST_RECT.left() + 20, cy, font, ink);
+                const double line_left = LIST_RECT.left() + 20 + text_width(font, title) + 12;
+                if (line_left < LIST_RECT.right() - 30){
+                    painter.setPen(QPen(white(0.16 * a), 1.2));
+                    painter.drawLine(QPointF(line_left, cy), QPointF(LIST_RECT.right() - 14, cy));
+                }
                 continue;
             }
             const QRectF row(LIST_RECT.left(), y, LIST_RECT.width(), ROW_PITCH - 5);
@@ -9449,7 +9468,7 @@ private:
         const struct{
             const char* name;
             Light light;
-        } checks[4] = {{"Video", video}, {"Audio", audio}, {"Board", board}, {"Keys", keys}};
+        } checks[4] = {{"Video", video}, {"Audio", audio}, {"Board", board}, {"Buttons", keys}};
         const double gap = 10;
         const double p = m_checks_grid;
         const double row_w = (row_rect.width() - 3 * gap) / 4.0;
@@ -9469,6 +9488,8 @@ private:
             const double left = rect.center().x() - total / 2.0;
             draw_light(painter, checks[c].light, QPointF(left + 12, rect.center().y()), 12, a);
             draw_text_cy(painter, label, left + 32, rect.center().y() + 1, font, white(a));
+            //  A light, not a switch: what it means under the mouse (tip()).
+            canvas.add_hit("check:" + QString::number(c), rect, false, false);
         }
     }
 
@@ -10005,6 +10026,18 @@ private:
         if (id == "log-health"){
             return m_health_tip;
         }
+        if (id == "check:0"){
+            return T("Video: the picture of the capture card. Green: pictures come in.");
+        }
+        if (id == "check:1"){
+            return T("Audio: the sound of the capture card. Green: sound comes in.");
+        }
+        if (id == "check:2"){
+            return T("Board: the microcontroller that presses the buttons. Green: it answers.");
+        }
+        if (id == "check:3"){
+            return T("Buttons: presses that went to the console. Green: the program or your keyboard pressed something.");
+        }
         if (id.startsWith("logline:")){
             const int index = id.mid(8).toInt();
             if (index >= 0 && index < (int)m_line_tips.size()){
@@ -10016,6 +10049,18 @@ private:
     //  A line of the log as the page shows it: without "[Console 0]: " in
     //  front (there is one console on this page; the tool tip and the log
     //  file keep it).
+    //  "---- Story ----" (Pokémon Automation's lists) as "Story".
+    static QString section_title(const QString& text){
+        QString title = text.trimmed();
+        while (title.startsWith('-')){
+            title.remove(0, 1);
+        }
+        while (title.endsWith('-')){
+            title.chop(1);
+        }
+        title = title.trimmed();
+        return title.isEmpty() ? text : title;
+    }
     static QString log_line_shown(const QString& text){
         static const QRegularExpression console_tag(QStringLiteral("^\\[Console \\d+\\]:?\\s*"));
         QString shown = text;
@@ -15427,6 +15472,12 @@ void Canvas::paint_background(QPainter& painter){
             return;
         }
         paint_own_background(painter, fade);
+        //  Calmer behind a page full of text (12 December 2026: the lines
+        //  of the controllers ran through the log and the timeline).
+        const double dim = m_page ? m_page->background_dim() : 0.0;
+        if (dim > 0){
+            painter.fillRect(rect(), QColor(0, 0, 0, (int)std::lround(255 * std::min(1.0, dim) * fade)));
+        }
     }
 
     //  Calmer where the heading and the list are, as in the film.
