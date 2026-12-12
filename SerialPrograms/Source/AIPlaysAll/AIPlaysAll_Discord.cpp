@@ -1670,11 +1670,32 @@ std::vector<std::pair<std::string, std::string>> new_build_fields(const NewBuild
     };
 }
 
-bool new_build_wanted(){
-    if (is_test_run() || !discord_settings().MESSAGES.UPDATES){
-        return false;
+std::string new_build_not_sent_reason(){
+    if (!discord_settings().MESSAGES.UPDATES){
+        return "the option \"A newer build of AIPlaysAll is out\" is off (Discord panel, tab Channels)";
     }
-    return matching_webhooks({"Updates", "Notifs"}) > 0;
+    if (!GlobalSettings::instance().DISCORD->webhooks.enabled()){
+        return "the Discord webhooks are switched off (Discord panel, tab Channels)";
+    }
+    if (matching_webhooks({"Updates", "Notifs"}) == 0){
+        return "no webhook has the tag Updates or Notifs: add Updates to the tags of a webhook (Discord panel, tab Channels)";
+    }
+    return "";
+}
+
+bool new_build_wanted(){
+    return !is_test_run() && new_build_not_sent_reason().empty();
+}
+
+size_t new_build_test(){
+    NewBuild build;
+    build.build = PROGRAM_BUILD;
+    build.current = PROGRAM_BUILD;
+    build.news.push_back("This is a test: when a newer build is out, this message comes once, with what is new in it.");
+    note("Discord: test of the message about a newer build.");
+    const size_t count = matching_webhooks({"Updates", "Notifs"});
+    send_message("Test: AIPlaysAll " + build.build + " is out", COLOR_TEST, new_build_fields(build), {"Updates"});
+    return count;
 }
 
 void new_build_out(const NewBuild& build){
@@ -1994,11 +2015,17 @@ QWidget* channels_page(QWidget* parent){
     row->setSpacing(8);
     QPushButton* test = button(page, "ppPrimary", "Send a test message");
     row->addWidget(test);
+    QPushButton* test_update = button(page, "ppSecondary", "Test update message");
+    row->addWidget(test_update);
     row->addStretch(1);
     layout->addLayout(row);
     QLabel* verdict = label(page, "ppAssistantSmall", QString());
     verdict->setVisible(false);
     layout->addWidget(verdict);
+    //  Said while no webhook would take the message about a newer build.
+    QLabel* no_updates = label(page, "ppAssistantSmall", QString());
+    no_updates->setVisible(false);
+    layout->addWidget(no_updates);
 
     section(page, layout, "A webhook for a channel");
     layout->addWidget(label(page, "ppCardText",
@@ -2079,12 +2106,29 @@ QWidget* channels_page(QWidget* parent){
         }))->start();
     });
 
-    const auto refresh = [state, help]{
+    QObject::connect(test_update, &QPushButton::clicked, page, [verdict_ptr](bool){
+        save_shared_webhooks();
+        PERSISTENT_SETTINGS().write();
+        const size_t count = new_build_test();
+        if (verdict_ptr){
+            verdict_ptr->setText(count == 0
+                ? tr_ui("Not sent: no webhook has the tag Updates or Notifs. Add Updates to the tags of a channel's webhook below.")
+                : tr_ui("The test of the update message went to %1 webhook(s): look in your channels. The tab Debug says what Discord answered.").arg(count));
+            verdict_ptr->setVisible(true);
+        }
+    });
+
+    const auto refresh = [state, help, no_updates]{
         const size_t count = webhook_count();
         state->setText(count == 0
             ? tr_ui("No channel set up yet")
             : count == 1 ? tr_ui("1 channel set up") : tr_ui("%1 channels set up").arg(count));
         help->setText(link(WEBHOOK_HELP_URL, tr_ui("Discord's page about webhooks")));
+        const bool missing = count > 0 && discord_settings().MESSAGES.UPDATES && webhooks_for({"Updates", "Notifs"}) == 0;
+        no_updates->setText(missing
+            ? tr_ui("No webhook has the tag Updates or Notifs: a newer build of AIPlaysAll is not said in Discord. Add Updates to the tags of a channel's webhook.")
+            : QString());
+        no_updates->setVisible(missing);
     };
     refresh();
     QTimer* timer = new QTimer(page);
