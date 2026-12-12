@@ -8,11 +8,11 @@
  *  'TEST <key>: started - <title> (start screen: ...)' and at the end 'TEST <key>: done - ...' (or 'failed - ...'), and saves the screen at the
  *  start and at the end (g_test_start.png, g_test_end.png).
  *
- *  The parts that the C++ bot has: screen (what the bot sees: one screenshot, no taps), play (the normal bot for 3 minutes), catch, throw,
+ *  The parts that the C++ bot has: screen (what the bot sees: one screenshot, no taps), video (the live video for 8 s), look (ten pictures
+ *  of the live video against three screenshots), checks (these three one after the other), play (the normal bot for 3 minutes), catch, throw,
  *  rocket, rocket_fight, bag, quests, storage (a look with the search, Teams::storage_look) and gifts.  The battle parts (battle_menu,
  *  battle_one, battle_fight, battle_set) need the team and the hooks of the battles: the program runs them with Flow (run_battles of
- *  AIPlaysAll_PokemonGo.cpp), and the leagues, the Pokémon and the teams with Teams (run_teams).  Not here (they stay on the Pi): the live
- *  video, looking (video against screenshots) and the checks that contain these.
+ *  AIPlaysAll_PokemonGo.cpp), and the leagues, the Pokémon and the teams with Teams (run_teams).
  *
  *  Where it differs from the Python code: the first screenshot of the run is not taken for a start picture that is not the screen of the
  *  agent's display (the layout check of the run does the looking), and the throw does not count itself as a throw of an encounter (the catch
@@ -47,6 +47,7 @@ const Info* find(const QString& key);
 QString keys();
 
 inline constexpr double PLAY_SECONDS = 180;             //  CHAPTER_PLAY_S: 'Normal play for 3 minutes'
+inline constexpr double VIDEO_SECONDS = 8;             //  stream_test(seconds=8.0): how long 'Live video' runs
 inline constexpr double CATCH_SECONDS = 180;            //  CHAPTER_CATCH_S: at most this long for 'Catch this Pokémon' (and the catch after a Rocket battle)
 
 struct Result{

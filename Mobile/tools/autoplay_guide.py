@@ -392,6 +392,7 @@ OTHER_PICTURES = {
     "g_moves": "Your Pokémon and teams",
     "g_storage": "One part of the bot (Pokémon storage)",
     "g_storage_result": "One part of the bot (Pokémon storage)",
+    "g_stream": "One part of the bot (live video)",
     "g_scan_appraise": "Your Pokémon and teams (scan)",
     "g_scan_lost": "Your Pokémon and teams (scan)",
     "g_scan_menu": "Your Pokémon and teams (scan)",

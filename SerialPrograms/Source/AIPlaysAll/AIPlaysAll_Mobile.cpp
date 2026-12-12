@@ -3285,10 +3285,10 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                     //  The parts of the bot on their own (Chapter::run, run_chapter() of gamebot.py): the list, the words of the log, a part that is
                     //  stopped, and parts that find the game on another screen than the one they need (no models here: every screen is 'onbekend').
                     {
-                        check(PokemonGo::Chapter::keys() == "screen, play, rocket, rocket_fight, catch, throw, bag, quests, storage, gifts",
+                        check(PokemonGo::Chapter::keys() == "screen, video, look, checks, play, rocket, rocket_fight, catch, throw, bag, quests, storage, gifts",
                               "the parts that AIPlaysAll can run on its own are those of chapters.py that are ported (" + PokemonGo::Chapter::keys() + ")");
-                        check(PokemonGo::Chapter::find("bag") != nullptr && PokemonGo::Chapter::find("video") == nullptr && PokemonGo::Chapter::find("") == nullptr
-                              && PokemonGo::Chapter::find("battle_one") == nullptr, "the live video and the battles (run_battles of the program) are not among them");
+                        check(PokemonGo::Chapter::find("bag") != nullptr && PokemonGo::Chapter::find("video") != nullptr && PokemonGo::Chapter::find("") == nullptr
+                              && PokemonGo::Chapter::find("battle_one") == nullptr, "the live video is among them, the battles (run_battles of the program) are not");
                         std::mutex chapter_lock;
                         QStringList chapter_told;
                         std::atomic<bool> chapter_stop{false};
@@ -3301,14 +3301,21 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                             std::lock_guard<std::mutex> lock(chapter_lock);
                             return said(chapter_told, part);
                         };
-                        const PokemonGo::Chapter::Result missing = PokemonGo::Chapter::run(chapter_bot, "video");
-                        check(!missing.ok && chapter_said("TEST video: no such test - there are: screen, play, rocket,"), "a part that is not there is told, with the parts that are");
+                        const PokemonGo::Chapter::Result missing = PokemonGo::Chapter::run(chapter_bot, "battle_one");
+                        check(!missing.ok && chapter_said("TEST battle_one: no such test - there are: screen, video, look, checks, play,"), "a part that is not there is told, with the parts that are");
                         const PokemonGo::Chapter::Result seen = PokemonGo::Chapter::run(chapter_bot, "screen");
                         check(seen.ok && seen.how == "screen onbekend [0.00], 0 things found (g_test.png)"
                               && chapter_said("TEST screen: started - What the bot sees (start screen: Any screen)") && chapter_said("TEST screen: done - screen onbekend [0.00]"),
                               "'what the bot sees' says the screen and what it found, and how it started and ended (" + seen.how + ")");
                         check(QFile::exists(options.folder + "/pictures/g_test.png") && QFile::exists(options.folder + "/pictures/g_test_start.png")
                               && QFile::exists(options.folder + "/pictures/g_test_end.png"), "and keeps the screen of the start, of the end and the marked one");
+                        //  The live video for 8 s (stream_test() of gamebot.py), and looking: video against screenshots.
+                        const PokemonGo::Chapter::Result streamed = PokemonGo::Chapter::run(chapter_bot, "video");
+                        check(streamed.ok && streamed.how == "the live video works" && chapter_said("streamtest: ") && chapter_said(" pictures in 8 s (")
+                              && QFile::exists(options.folder + "/pictures/g_stream.png"), "the live video runs for 8 s and keeps its last picture (" + streamed.how + ")");
+                        const PokemonGo::Chapter::Result looked = PokemonGo::Chapter::run(chapter_bot, "look");
+                        check(looked.how.contains("screenshot ") && chapter_said("TEST look: screenshots ") && chapter_said("finds: nothing")
+                              && QFile::exists(options.folder + "/pictures/g_look_shot.png"), "looking times the screenshots and says what it finds (" + looked.how + ")");
                         const PokemonGo::Chapter::Result caught = PokemonGo::Chapter::run(chapter_bot, "catch");
                         check(!caught.ok && caught.how == "no encounter on the screen (onbekend)" && chapter_said("TEST catch: failed - no encounter on the screen (onbekend)"),
                               "catching needs an encounter on the screen (" + caught.how + ")");
@@ -3319,6 +3326,9 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                         const PokemonGo::Chapter::Result played = PokemonGo::Chapter::run(chapter_bot, "play");
                         check(played.ok && played.how == "0 steps in 3 minutes" && chapter_said("TEST play: started - Normal play for 3 minutes (start screen: The map)")
                               && chapter_said("TEST play: done - 0 steps in 3 minutes"), "normal play that is stopped at once has made no step (" + played.how + ")");
+                        const PokemonGo::Chapter::Result checked = PokemonGo::Chapter::run(chapter_bot, "checks");
+                        check(!checked.ok && checked.how.isEmpty() && chapter_said("TEST checks: started - All checks without taps")
+                              && chapter_said("TEST checks: failed - "), "the checks that are stopped at once run none of their parts");
                         check(PokemonGo::Chapter::chapter_steps(chapter_bot, 5.0, false) == 0 && PokemonGo::Chapter::chapter_steps(chapter_bot, 5.0, true) == 0,
                               "and the steps of a part are not made after the stop");
                     }

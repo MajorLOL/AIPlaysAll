@@ -144,7 +144,7 @@ const Preset PRESETS[] = {
         "(no taps), the live video, one GO Battle League battle or the fight that is going on, a Team GO Rocket "
         "battle, one throw, the bag, the GO Pass rewards, the Pokémon storage, gifts. It is what Test in the bot's "
         "own web interface does; the settings that are not shown here stay as the bot has them. Under Who plays, "
-        "AIPlaysAll itself can run all parts but the live video and the checks (experimental).",
+        "AIPlaysAll itself can run all parts (experimental).",
         false, false, false, false, false, Kind::PART,
     },
 };
@@ -1252,7 +1252,7 @@ private:
     }
 
     //  One part of the bot on its own, run by AIPlaysAll itself (Chapter::run of AIPlaysAll_PokemonGoChapter, the C++ port of run_chapter() of gamebot.py).
-    //  Experimental.  The battle parts go to run_battles(); the parts that need the live video stay with the Python bot on the Pi.
+    //  Experimental.  The battle parts go to run_battles(), the leagues, the Pokémon and the teams to run_teams().
     void run_chapter(ProgramEnvironment& env, CancellableScope& scope, const QString& address, int port){
         const QString key = part_key();
         if (PokemonGo::Chapter::find(key) == nullptr){
