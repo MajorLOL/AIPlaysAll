@@ -221,7 +221,7 @@ jobs:
           run installations-hub-test 180 --installations-hub-test tests/installations-hub-test
           python3 -m unittest discover -s "$AGENT/tests" || { echo "::warning::the tests of the agent failed"; failed="$failed agent-tests"; }
           run mobile-test 1500 --mobile-test "$AGENT"
-          if [ -f "$AGENT/mobile-test.txt" ]; then cp "$AGENT/mobile-test.txt" tests/; tail -40 tests/mobile-test.txt; fi
+          if [ -f "$AGENT/mobile-test.txt" ]; then cp "$AGENT/mobile-test.txt" tests/; tail -40 tests/mobile-test.txt; grep "FAILED" tests/mobile-test.txt || true; fi
           run self-test 300 --self-test tests/self-test/self-test.json
           if [ -f tests/self-test/self-test.txt ]; then cat tests/self-test/self-test.txt; fi
           if [ -n "$failed" ]; then

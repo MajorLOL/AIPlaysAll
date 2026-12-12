@@ -157,6 +157,30 @@ void forget_agent_address(const QString& host){
 
 //  Connects to a port of the agent by its kept address, without TLS; false (and the address is looked up again next
 //  time) when it cannot.
+//  A request that could not be written. A connection that is already gone then was never one: macOS says
+//  "connected" to a port where nothing listens and refuses only the first write (CI, 12 December 2026), so
+//  that is said as a Pi that cannot be reached, as on Windows and Linux (GO Auto play ends on it, PiGone).
+QString not_sent(const QAbstractSocket& socket, const QString& host, int port){
+    if (socket.state() != QAbstractSocket::ConnectedState){
+        return QString("cannot reach the Raspberry Pi at %1:%2 (%3)").arg(host).arg(port).arg(socket.errorString());
+    }
+    return "the request could not be sent to the Raspberry Pi";
+}
+
+//  What the H.264 picture did, for the mobile test: how much came in, in how many reads, how many packets and pictures,
+//  and how long the pictures took to unpack (macOS in CI, 12 December 2026: 8 pictures a second where Linux has 30).
+struct H264Counts{
+    std::atomic<uint64_t> reads{0};
+    std::atomic<uint64_t> bytes{0};
+    std::atomic<uint64_t> packets{0};
+    std::atomic<uint64_t> pictures{0};
+    std::atomic<uint64_t> unpack_usec{0};
+};
+H264Counts& h264_counts(){
+    static H264Counts counts;
+    return counts;
+}
+
 bool connect_plain_to_agent(QTcpSocket& socket, const QString& host, int port, int timeout_msec){
     const QHostAddress address = agent_address(host);
     QElapsedTimer clock;
@@ -381,7 +405,7 @@ struct MobileH264Shared{
         head += "Connection: close\r\n\r\n";
         socket.write(head);
         if (!socket.waitForBytesWritten(5000)){
-            return "the request could not be sent to the Raspberry Pi";
+            return not_sent(socket, host, port);
         }
 
         ScrcpyH264Decoder decoder;
@@ -401,7 +425,10 @@ struct MobileH264Shared{
         bool other_shape = false;
         while (!stop){
             if (socket.bytesAvailable() > 0 || socket.waitForReadyRead(200)){
-                buffer += socket.readAll();
+                const QByteArray got = socket.readAll();
+                buffer += got;
+                h264_counts().reads++;
+                h264_counts().bytes += (uint64_t)got.size();
                 quiet.restart();
             }else if (socket.state() != QAbstractSocket::ConnectedState){
                 buffer += socket.readAll();
@@ -492,6 +519,8 @@ struct MobileH264Shared{
                     }
                     period_pictures++;
                     period_msec += msec;
+                    h264_counts().pictures++;
+                    h264_counts().unpack_usec += (uint64_t)(msec * 1000);
                     slowest = std::max(slowest, msec);
                     {
                         std::lock_guard<std::mutex> lock(guard);
@@ -502,6 +531,7 @@ struct MobileH264Shared{
                     run_health_phone_frame();
                 }, error);
             }
+            h264_counts().packets = decoder.packets();
             if (!ok){
                 return error;
             }
@@ -688,7 +718,7 @@ QString MobileVideo::read_stream(){
     head += "Connection: close\r\n\r\n";
     socket.write(head);
     if (!socket.waitForBytesWritten(5000)){
-        return "the request could not be sent to the Raspberry Pi";
+        return not_sent(socket, m_host, m_port);
     }
 
     QByteArray buffer;
@@ -900,7 +930,7 @@ QString MobileAudio::read_stream(){
     head += "Connection: close\r\n\r\n";
     socket.write(head);
     if (!socket.waitForBytesWritten(5000)){
-        return "the request could not be sent to the Raspberry Pi";
+        return not_sent(socket, m_host, m_port);
     }
     QByteArray buffer;
     bool answered = false;
@@ -1352,7 +1382,7 @@ bool MobileAgent::request(const char* method, const QString& path, const QByteAr
     head += "Connection: close\r\n\r\n";
     socket.write(head + body);
     if (!socket.waitForBytesWritten(m_timeout)){
-        return fail("the request could not be sent to the Raspberry Pi");
+        return fail(not_sent(socket, m_host, m_port));
     }
 
     QByteArray data;
@@ -4027,12 +4057,22 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
             QThread::msleep(1000);
             quint64 count_before = 0;
             QImage newest;
+            const H264Counts& counts = h264_counts();
+            const uint64_t reads_before = counts.reads, bytes_before = counts.bytes, packets_before = counts.packets;
+            const uint64_t pictures_before = counts.pictures, unpack_before = counts.unpack_usec;
             wide.latest(newest, &count_before);
             QThread::msleep(1000);
             quint64 count_after = 0;
             wide.latest(newest, &count_after);
+            const uint64_t pictures_in = counts.pictures - pictures_before;
+            //  (where the time went when they are few: the connection, the packets or the unpacking)
             check(count_after - count_before >= 10,
-                "many pictures a second come (" + QString::number(count_after - count_before) + " in one second; the test sends 30)");
+                "many pictures a second come (" + QString::number(count_after - count_before) + " in one second; the test sends 30; "
+                + QString("%1 reads, %2 bytes, %3 packets, %4 pictures unpacked in %5 ms on average; TLS: %6, %7)")
+                    .arg((qulonglong)(counts.reads - reads_before)).arg((qulonglong)(counts.bytes - bytes_before))
+                    .arg((qlonglong)counts.packets - (qlonglong)packets_before).arg((qulonglong)pictures_in)
+                    .arg(pictures_in == 0 ? 0.0 : (double)(counts.unpack_usec - unpack_before) / 1000.0 / (double)pictures_in, 0, 'f', 2)
+                    .arg(PiTls::pinned("127.0.0.1", port) ? "yes" : "no", QSslSocket::activeBackend()));
             //  Two: the first picture is 1.25 times as high as wide, not the 2.5
             //  that was guessed, so the phone is asked once more for a picture
             //  of that shape (MobileH264Shared::size_for); the second viewer
