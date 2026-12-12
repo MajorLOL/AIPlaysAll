@@ -14,6 +14,7 @@
 #include <cstddef>
 #include <optional>
 #include "Common/Cpp/Logging/AbstractLogger.h"
+#include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 #include "CommonFramework/ImageTypes/ImageViewRGB32.h"
 
 namespace PokemonAutomation{
@@ -22,8 +23,13 @@ namespace PokemonFRLG{
 
 
 //  The money the box on `screen` (the whole frame) shows; nothing if it
-//  can't be read.
+//  can't be read. It finds the POKEDOLLAR sign first, which tells how many
+//  digits the amount has, and reads only the digits: a number with another
+//  count of digits is not taken.
 std::optional<size_t> read_money_box(Logger& logger, const ImageViewRGB32& screen);
+
+//  Registers the money box reader's unit tests.
+void add_tests_MoneyBoxReader(UnitTestDatabase& database);
 
 
 } // namespace PokemonFRLG

@@ -1,0 +1,72 @@
+/*  Pokemon FRLG AutoStory Shopping
+ *
+ *  From: https://github.com/PokemonAutomation/
+ *
+ *  What a Poke Mart purchase of the story costs and how many to buy: the
+ *  price of each item the story buys (pokefirered src/data/items.json), the
+ *  count the money and the bag allow, and the presses on "How many would
+ *  you like?" that set it in one purchase. No pictures and no controller:
+ *  story_buy() reads the money, these decide.
+ *
+ */
+
+#ifndef PokemonAutomation_PokemonFRLG_AutoStoryShopping_H
+#define PokemonAutomation_PokemonFRLG_AutoStoryShopping_H
+
+#include <cstddef>
+#include <string>
+#include "Common/Cpp/TestRunners/UnitTestDatabase.h"
+
+namespace PokemonAutomation{
+namespace NintendoSwitch{
+namespace PokemonFRLG{
+
+
+//  The most one purchase can be (shop.c Task_BuyHowManyDialogueInit).
+constexpr int MART_MOST_PER_PURCHASE = 99;
+//  The most of one item the bag holds (item.c AddBagItem).
+constexpr int BAG_MOST_OF_ONE = 999;
+
+//  The price of the item that `what` names: a step's label ("BuyMaxPotions",
+//  "BuyXSpecial") or an item's name ("THUNDER STONE"). 0 if not known: then
+//  the purchase goes as before, without the money.
+int mart_price(const std::string& what);
+
+//  The most "How many would you like?" goes up to with `money`: money /
+//  price, 99 at most. 0: not even one (the clerk says "You don't have enough
+//  money.").
+int mart_most(size_t money, int price);
+
+//  How many to buy in one purchase: `wanted` (0 or less: as many as the
+//  money allows), no more than the money allows, and no more than the bag
+//  has room for when `in_bag` (how many of it the bag has) is known (0 or
+//  more).
+int mart_count(size_t money, int price, int wanted, int in_bag = -1);
+
+//  The presses ('U' up, 'D' down, 'R' right, 'L' left) that take the
+//  quantity from 1 to `target`, the most being `most`; empty for 1. The
+//  game (menu_helpers.c AdjustQuantityAccordingToDPadInput): UP +1, past
+//  the most round to 1; DOWN -1, below 1 round to the most; RIGHT +10,
+//  stopping at the most; LEFT -10, stopping at 1.
+//  With `target` the most: one DOWN, which the game takes to the most
+//  whatever the money is. Otherwise the fewest presses that never go round
+//  or stop at an end, so that a most lower than `most` (the money read too
+//  high) ends below `target`, never above it.
+std::string mart_quantity_presses(int target, int most);
+
+//  Where `presses` take the quantity from 1, the most being `most`.
+int mart_quantity_after(const std::string& presses, int most);
+
+//  How many a purchase bought, from the money before and after it; -1 if
+//  the two don't fit a purchase of 0 to `asked` at `price`.
+int mart_bought(size_t before, size_t after, int price, int asked);
+
+
+//  Registers the unit tests of the above.
+void add_tests_AutoStoryShopping(UnitTestDatabase& database);
+
+
+} // namespace PokemonFRLG
+} // namespace NintendoSwitch
+} // namespace PokemonAutomation
+#endif
