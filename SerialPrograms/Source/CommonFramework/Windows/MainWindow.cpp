@@ -1481,6 +1481,26 @@ void MainWindow::make_app_view(bool test){
                 file.write("The tour of the page with the programs was shown. Delete this file to see it again.\n");
             }
         };
+        //  AIPlaysAll: what is new on that page since an update, once per
+        //  set of new steps (TOUR_NEWS_ID).
+        const QString seen_news = QString::fromStdString(SETTINGS_PATH()) + "tour-news-seen.txt";
+        bool news_seen = false;
+        {
+            QFile file(seen_news);
+            if (file.open(QIODevice::ReadOnly)){
+                news_seen = QString::fromUtf8(file.readAll()).trimmed() == QString(AIPlaysAll::TOUR_NEWS_ID);
+            }
+        }
+        actions.news_tour = !test && !AIPlaysAll::is_test_run() && !AIPlaysAll::is_embedded() && !news_seen;
+        actions.news_tour_done = [seen_news, test]{
+            if (test){
+                return;
+            }
+            QFile file(seen_news);
+            if (file.open(QIODevice::WriteOnly)){
+                file.write(QByteArray(AIPlaysAll::TOUR_NEWS_ID) + "\n");
+            }
+        };
     }
     actions.claude = [this](bool show){
         show_assistant(show);

@@ -518,7 +518,16 @@ struct AppActions{
     //  for the next game that is opened.
     bool program_tour = false;
     std::function<void()> program_tour_done;
+    //  What is new on the page with the programs since an update, pointed
+    //  at once (TOUR_NEWS_ID: a new id shows the new steps again). Not for
+    //  someone whose part of the programs is still due: that part shows
+    //  it all. "news_tour_done" when it ends.
+    bool news_tour = false;
+    std::function<void()> news_tour_done;
 };
+//  The id of the steps of "news_tour" (Canvas::tour_steps()): change it with
+//  the steps, and the window shows them once more.
+constexpr const char* TOUR_NEWS_ID = "2026-12-12";
 
 //  The screens as the main window's own screen: a child of "parent", it stays
 //  until the window is closed. The window owns it through its parent, as it
