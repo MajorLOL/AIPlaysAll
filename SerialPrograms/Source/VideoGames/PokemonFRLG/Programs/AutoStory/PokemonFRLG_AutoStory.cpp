@@ -126,6 +126,33 @@ std::unique_ptr<StatsTracker> AutoStory_Descriptor::make_stats() const{
 namespace{
 
 
+//  What the runtime counted (steps, battles, shinies) and the program's
+//  counters do not have yet goes there now: after each battle, after each
+//  step and as the program ends. A step that trains for an hour, and a stop
+//  in the middle of it, still show its steps and battles (build 0.3.0.93:
+//  "Steps: 0 - Wild Battles: 0" after 1:14:47 in Victory Road, step 2 of 5).
+struct CountedStats{
+    uint64_t steps = 0;
+    uint64_t wild_battles = 0;
+    uint64_t trainer_battles = 0;
+    uint64_t shinies = 0;
+};
+void count_stats(
+    const StoryRuntime& rt, CountedStats& counted,
+    AutoStory_Descriptor::Stats& stats, SingleSwitchProgramEnvironment& env
+){
+    stats.steps += rt.steps - counted.steps;
+    stats.wild_battles += rt.wild_battles - counted.wild_battles;
+    stats.trainer_battles += rt.trainer_battles - counted.trainer_battles;
+    stats.shinies += rt.shinies - counted.shinies;
+    counted.steps = rt.steps;
+    counted.wild_battles = rt.wild_battles;
+    counted.trainer_battles = rt.trainer_battles;
+    counted.shinies = rt.shinies;
+    env.update_stats();
+}
+
+
 //  A TALK step's other spot (p2 = 1; dir = the step there, p3 = the
 //  facing: 1 up, 2 down, 3 left, 4 right).
 StoryTalkAlt talk_alt(const StoryStep& step){
@@ -934,7 +961,6 @@ void AutoStory::run_segment(
     const StoryScript& script, const StorySegment& segment,
     size_t first_step
 ){
-    AutoStory_Descriptor::Stats& stats = env.current_stats<AutoStory_Descriptor::Stats>();
     ProControllerContext& context = rt.context;
 
     //  The trainer the last leg went to talk to came to the player on the
@@ -1079,11 +1105,6 @@ void AutoStory::run_segment(
         rt.step_index = i;
         rt.next_is_save = next != nullptr && next->type == StepType::SAVE;
         story_log_memory(rt);
-
-        uint64_t steps_before = rt.steps;
-        uint64_t wild_before = rt.wild_battles;
-        uint64_t trainer_before = rt.trainer_battles;
-        uint64_t shinies_before = rt.shinies;
 
         env.log(
             std::string(segment.id) + " step " + std::to_string(i + 1) + "/" +
@@ -2424,11 +2445,9 @@ void AutoStory::run_segment(
             break;
         }
 
-        stats.steps += rt.steps - steps_before;
-        stats.wild_battles += rt.wild_battles - wild_before;
-        stats.trainer_battles += rt.trainer_battles - trainer_before;
-        stats.shinies += rt.shinies - shinies_before;
-        env.update_stats();
+        if (rt.on_battle){
+            rt.on_battle();     //  The counters (count_stats()).
+        }
 
         if (rt.laps.on && i == lap_last){
             //  The last step of a lap for the POKeDEX: once more from its
@@ -2835,6 +2854,18 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
 
     StoryRuntime rt(env.console, context);
     rt.fossil = fossil;
+    //  The counters Steps, Wild Battles, Trainer Battles and Shinies: after
+    //  each battle and each step, and as the program ends (also by a stop or
+    //  an error): the message "Program stopped" reads them after that.
+    CountedStats counted;
+    rt.on_battle = [&]{
+        count_stats(rt, counted, stats, env);
+    };
+    ScopeExit count_stats_at_exit([&]{
+        try{
+            count_stats(rt, counted, stats, env);
+        }catch (...){}
+    });
     //  AIPlaysAll: a shiny goes to Discord with its picture (tag Showcase).
     story_shiny_messages(rt, env, NOTIFICATION_SHINY, "AutoStory");
     rt.x_items = X_ITEMS;
@@ -3297,9 +3328,11 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     home_black_border_check(env.console, context);
 
     if (new_game){
+        //  (Not in the counter "Resets": that counts the resets back to the
+        //  save after a failure, as "Resets" on the programs page and in the
+        //  Discord messages does. Build 0.3.0.93 said "Resets: 0" there and
+        //  "Resets: 1" in the counters of the same message.)
         const bool options_set = story_new_game(rt, player_name, rival_name, true);
-        stats.resets++;
-        env.update_stats();
         NEW_GAME = false;
         CONTINUE_FROM_SAVE = true;
         DEX_CAUGHT.set("");
@@ -3333,9 +3366,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         }
     }else if (RESET_AT_START){
         env.log("Soft resetting to load the save.");
-        story_soft_reset(rt);
-        stats.resets++;
-        env.update_stats();
+        story_soft_reset(rt);   //  Not a "Resets" (see the new game above).
         //  The story's first segments start before the POKeDEX: a load menu
         //  that shows one is the save of another game, not a new game's in
         //  the bedroom. (Build 123: a save with 173 species, started at

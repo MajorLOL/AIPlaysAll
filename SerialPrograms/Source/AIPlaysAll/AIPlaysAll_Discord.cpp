@@ -727,10 +727,8 @@ PresenceLines presence_lines(const PresenceInput& input){
     lines.details = input.story_name.isEmpty() ? input.program : input.story_name;
     lines.state = input.running ? "Running" : input.stopping ? "Stopping" : "Stopped";
     //  A story program: where it is, as the programs page and the
-    //  overlay say it. Its counters (Steps, Wild Battles...) are added up
-    //  only when a step is done, so for a long step (a grind) they say 0
-    //  for many minutes, and its "Resets" also counts the soft reset that
-    //  loads the save at the start.
+    //  overlay say it, which tells more than its counters (Steps, Wild
+    //  Battles...).
     QString stats = input.story.isEmpty() ? input.stats : input.story;
     stats.replace("\r\n", " · ").replace('\n', QString(" · "));
     stats = stats.simplified();
