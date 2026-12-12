@@ -9,10 +9,9 @@ python3 tools/autoplay_guide.py --local <folder>
                                            step (<folder> is the program's PokemonGo folder)
 
 The steps (POINTS below) are written here by hand, in the order a run goes. What each step says the bot
-writes in the log and which picture it saves is checked against the code: every log line must be in
-Mobile/gamebot.py (or spin_stop.py) and in the C++ port (SerialPrograms/Source/AIPlaysAll/
-AIPlaysAll_PokemonGo*.cpp), every function named must be in gamebot.py, and every picture that the
-code saves (save_async / save_picture "g_....png") must belong to a step or to OTHER_PICTURES. So a
+writes in the log and which picture it saves is checked against the code: every log line and every
+function named must be in the C++ code (SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGo*.cpp), and
+every picture that the code saves (save_picture "g_....png") must belong to a step or to OTHER_PICTURES. So a
 change to the bot that the guide does not know turns --check (and tests/test_autoplay_guide.py) red.
 
 The options table of docs/GO-AUTOPLAY.md is read from the Auto play program
@@ -23,7 +22,6 @@ tools/autoplay_pictures.py (Dennis, 5 Dec 2026: small, private parts black, in t
 user's own pictures instead.
 """
 import argparse
-import ast
 import glob
 import html
 import os
@@ -33,8 +31,6 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 MOBILE = os.path.normpath(os.path.join(HERE, ".."))
 REPO = os.path.normpath(os.path.join(MOBILE, ".."))
-GAMEBOT = os.path.join(MOBILE, "gamebot.py")
-SPIN_STOP = os.path.join(MOBILE, "spin_stop.py")
 CPP_DIR = os.path.join(REPO, "SerialPrograms", "Source", "AIPlaysAll")
 PROGRAM = os.path.join(CPP_DIR, "AIPlaysAll_PokemonGo.cpp")
 STEPS_OUT = os.path.join(REPO, "docs", "GO-AUTOPLAY-STEPS.md")
@@ -47,7 +43,7 @@ OPTIONS_END = "<!-- end of the options -->"
 #
 # part: the heading the step is under.  key: its anchor.  when: when it comes.  does: what the bot does.
 # log: pieces of the lines it writes (literal text, checked in Python and C++).  pictures: what it saves
-# (g_<name>.png; N stands for a number).  funcs: the functions of gamebot.py that do it.  stop: what to do
+# (g_<name>.png; N stands for a number).  funcs: the functions of the C++ code that do it.  stop: what to do
 # when the run stops or goes wrong here.
 
 PARTS = [
@@ -173,7 +169,7 @@ POINTS = [
         "log": ["menu check: ", "the bag is full at the start", "bag clean-up: the bag is full - discarding: ",
                 "bag clean-up: done - ", "bag: step "],
         "pictures": ["g_menu", "g_bag_menu", "g_bag_sN", "g_bag_discard_N"],
-        "funcs": ["bag_first", "check_menu_full", "clean_bag", "_open_bag"],
+        "funcs": ["bag_first", "check_menu_full", "clean_bag", "open_bag"],
         "stop": "Close the bag and the main menu (back to the map) and press Start. What was thrown away is "
                 "gone; the rest is counted again.",
     },
@@ -299,7 +295,7 @@ POINTS = [
                 "daily run a step that hangs for 15 minutes restarts the bot.",
         "log": ["stuck on '", "not back on the map for ", "restarting Pokémon GO"],
         "pictures": ["g_stuck"],
-        "funcs": ["step", "start_watchdog"],
+        "funcs": ["step", "watchdog"],
         "stop": "Usually nothing: it carries on by itself. When it keeps happening, look at `g_stuck.png` "
                 "and the screen name in the line (the table below).",
     },
@@ -441,29 +437,24 @@ def file_keys(name):
 
 class Code:
     def __init__(self):
-        self.gamebot = read(GAMEBOT)
-        self.python = self.gamebot + read(SPIN_STOP)
         self.cpp = "".join(read(f) for f in sorted(glob.glob(os.path.join(CPP_DIR, "AIPlaysAll_PokemonGo*.cpp"))))
-        tree = ast.parse(self.gamebot)
-        self.functions = {n.name for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)}
-        self.screens = []
-        for n in tree.body:
-            if isinstance(n, ast.Assign) and any(getattr(t, "id", "") == "SCREENS" for t in n.targets):
-                self.screens = list(ast.literal_eval(n.value))
-        py = re.findall(r'save_async\(\s*f?"(g_[^"]+?)\.png"', self.python)
+        #  The screens of the classifier: SCREENS of AIPlaysAll_PokemonGoModels.cpp.
+        found = re.search(r"SCREENS\[\d+\]\s*=\s*\{([^}]*)\}", read(os.path.join(CPP_DIR, "AIPlaysAll_PokemonGoModels.cpp")))
+        self.screens = re.findall(r'"([^"]+)"', found.group(1)) if found else []
         cpp = re.findall(r'save_picture\(\s*(?:QString\()?"(g_[^"]+?)\.png"', self.cpp)
-        self.pictures = {picture_key(p) for p in py + cpp}
+        self.pictures = {picture_key(p) for p in cpp}
+
+    def has_function(self, name):
+        return re.search(r"\b" + re.escape(name) + r"\s*\(", self.cpp) is not None
 
     def problems(self):
         out = []
         known = set()
         for p in POINTS:
             for f in p["funcs"]:
-                if f not in self.functions:
-                    out.append(f"step '{p['key']}': gamebot.py has no function {f}()")
+                if not self.has_function(f):
+                    out.append(f"step '{p['key']}': the C++ code has no function {f}()")
             for line in p["log"]:
-                if line not in self.python:
-                    out.append(f"step '{p['key']}': the log line \"{line}\" is not in gamebot.py / spin_stop.py")
                 if line not in self.cpp:
                     out.append(f"step '{p['key']}': the log line \"{line}\" is not in the C++ port")
             for pic in p["pictures"]:
@@ -488,7 +479,7 @@ class Code:
                     out.append(f"docs/images/go-autoplay/{f} is not the picture of any step (SHOT/MORE)")
         for name in self.screens:
             if name not in SCREEN_TEXT:
-                out.append(f"the screen '{name}' of gamebot.SCREENS has no text in SCREEN_TEXT")
+                out.append(f"the screen '{name}' of SCREENS (AIPlaysAll_PokemonGoModels.cpp) has no text in SCREEN_TEXT")
         return out
 
 
@@ -583,7 +574,7 @@ def pictures_text(p):
 
 def steps_page():
     L = []
-    L.append("<!-- Made by Mobile/tools/autoplay_guide.py from gamebot.py and the C++ port. Do not edit by hand: "
+    L.append("<!-- Made by Mobile/tools/autoplay_guide.py from the C++ code. Do not edit by hand: "
              "change the script and run it again. -->")
     L.append("")
     L.append("# Pokémon GO Auto play: the steps")

@@ -10,7 +10,7 @@ AIPlaysAll builds like Pokémon Automation's SerialPrograms: see [SerialPrograms
 
 `SerialPrograms --ui-screenshots <folder>` starts the program, saves a picture of each page and exits; nothing is pressed on a console and no setting is saved. Its exit code is 0 when every picture was taken and every check passed. The other tests are `--language-test`, `--setup-test <folder>`, `--intro-test`, `--tutorial-test`, `--installation <name> --installation-test`, `--installations-hub-test <folder>`, `--embed-test`, `--host-test`, `--packages-test`, `--crash-test`, `--mobile-test` and `--self-test`, and Pokémon Automation's `--command-line-test-mode`; the Windows workflow runs them all on every pull request.
 
-The Python bot in `Mobile` has its own tests (`python3 -m unittest discover -s tests`, and `-s agent/tests` for the Pi's agent), run by [another workflow](../.github/workflows/mobile-python.yml).
+The Pi's agent in `Mobile/agent` has its own tests (`python3 -m unittest discover -s agent/tests` in `Mobile`), and so has the Auto play guide (`-s tests`), run by [another workflow](../.github/workflows/mobile-python.yml). The Python Pokémon GO bot was removed on 12 December 2026: its answers stay as frozen golden files in `Mobile/tests/fixtures`, which `--mobile-test` holds the C++ to.
 
 ## Where the code is
 

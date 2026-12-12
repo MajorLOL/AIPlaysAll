@@ -72,9 +72,9 @@ private:
 
 
 
-//  What a program is. A SERVICE program starts the bot with some of its switches
-//  on (all the others off) and stays while it runs; the others run one part of
-//  the bot (a "test" of its chapters.py) and end with it.
+//  What a program is. A SERVICE program plays with some of the bot's switches on
+//  (all the others off) and stays while it runs; the others run one part of the
+//  bot (one of the parts of Chapter, the battles or the teams) and end with it.
 enum class Kind{
     SERVICE,        //  spin, catch, gifts, the daily run, Rocket, GO Pass
     BATTLES,        //  a set of GO Battle League battles
@@ -105,48 +105,43 @@ bool claude_can_play(const Preset& preset){
 const Preset PRESETS[] = {
     {
         "AIPlaysAll:PokemonGO:AutoPlay", "Auto play",
-        "Plays Pokémon GO on its own with the Pokémon GO bot on the Raspberry Pi of the phone, the way you choose "
-        "below: spin PokéStops, catch Pokémon, open and send gifts, battle Team GO Rocket and claim the GO Pass "
-        "rewards, each on or off, with all the options of the catch, the bag and the look. It is the normal play "
-        "of the bot's own web interface. Pokémon GO must be on the map. AIPlaysAll starts the bot, shows what it "
-        "writes and stops it when this program is stopped. Under Who plays AIPlaysAll can play itself instead "
-        "(experimental): spin, catch, gifts, Team GO Rocket and the GO Pass, with the clean-up of a full bag. "
-        "With \"Every Pokémon GO app\" on, it plays each Pokémon GO app of the phone (each one another account) "
-        "one after the other, from a start time and for at most the minutes you give, and can fight GO Battle "
-        "League battles first.",
+        "Plays Pokémon GO on its own on the phone of the Raspberry Pi, the way you choose below: spin PokéStops, catch "
+        "Pokémon, open and send gifts, battle Team GO Rocket and claim the GO Pass rewards, each on or off, with all "
+        "the options of the catch, the bag and the look, and the clean-up of a full bag. AIPlaysAll itself plays "
+        "(experimental): the Pi only gives the picture and the taps. Pokémon GO must be on the map. With \"Every "
+        "Pokémon GO app\" on, it plays each Pokémon GO app of the phone (each one another account) one after the other,"
+        " from a start time and for at most the minutes you give, and can fight GO Battle League battles first.",
         true, true, true, false, false, Kind::SERVICE, true,
     },
     {
         "AIPlaysAll:PokemonGO:Battles", "GO Battle League",
         "Fights GO Battle League battles on the phone of the Raspberry Pi: from the map to the party screen of the "
-        "league (the rewards of a finished set and a new rank are collected on the way), the team of three, the "
-        "fight (charged attacks, shields, switching, giving up a lost fight) and the result screen, as many battles "
-        "as you set. AIPlaysAll itself plays (the Pi only gives the picture and the taps; Tesseract must be installed "
-        "on this computer), or, as before, the Python bot on the Pi. Pokémon GO must be on the map. Experimental: "
-        "not tried on a real phone with AIPlaysAll yet. Fighting real trainers with a bot is against Niantic's Terms "
-        "of Service.",
+        "league (the rewards of a finished set and a new rank are collected on the way), the team of three, the fight "
+        "(charged attacks, shields, switching, giving up a lost fight) and the result screen, as many battles as you "
+        "set. AIPlaysAll itself plays (the Pi only gives the picture and the taps; Tesseract must be installed on this "
+        "computer). Pokémon GO must be on the map. Experimental: not tried on a real phone with AIPlaysAll yet. "
+        "Fighting real trainers with a bot is against Niantic's Terms of Service.",
         false, false, false, false, false, Kind::BATTLES,
     },
     {
         "AIPlaysAll:PokemonGO:Teams", "Your Pokémon and teams",
-        "Reads your Pokémon and works out the best team of three for each league (the PvPoke rankings, how the "
-        "IVs fit the CP cap, Pokémon that can still be powered up or evolved under the cap): the leagues of now, a tag "
-        "per league, the scan of the Pokémon storage, shadow, lucky and purified, the teams, their moves and "
-        "candy, and the tags of the team members; the team of the battle league becomes the team of GO Battle League, "
-        "and the team of each league becomes a saved battle party named AIPlaysAll (the game fights with it). "
-        "Pick the step; the weekly round does them all. Scanning everything takes an hour or more. Pokémon GO must "
-        "be on the map. AIPlaysAll itself plays (the Pi only gives the picture and the taps; Tesseract must be "
-        "installed on this computer, and the search of the storage needs agent 0.5.5 on the Pi), or the Python bot "
-        "on the Pi. Experimental: not tried on a real phone with AIPlaysAll yet.",
+        "Reads your Pokémon and works out the best team of three for each league (the PvPoke rankings, how the IVs fit "
+        "the CP cap, Pokémon that can still be powered up or evolved under the cap): the leagues of now, a tag per "
+        "league, the scan of the Pokémon storage, shadow, lucky and purified, the teams, their moves and candy, and the"
+        " tags of the team members; the team of the battle league becomes the team of GO Battle League, and the team of"
+        " each league becomes a saved battle party named AIPlaysAll (the game fights with it). Pick the step; the "
+        "weekly round does them all. Scanning everything takes an hour or more. Pokémon GO must be on the map. "
+        "AIPlaysAll itself plays (the Pi only gives the picture and the taps; Tesseract must be installed on this "
+        "computer, and the search of the storage needs agent 0.5.5 on the Pi). Experimental: not tried on a real phone "
+        "with AIPlaysAll yet.",
         false, false, false, false, false, Kind::TEAMS,
     },
     {
         "AIPlaysAll:PokemonGO:Part", "One part of the bot",
         "Runs one part of the Pokémon GO bot on its own, from the screen the game is on: a look at what the bot sees "
-        "(no taps), the live video, one GO Battle League battle or the fight that is going on, a Team GO Rocket "
-        "battle, one throw, the bag, the GO Pass rewards, the Pokémon storage, gifts. It is what Test in the bot's "
-        "own web interface does; the settings that are not shown here stay as the bot has them. Under Who plays, "
-        "AIPlaysAll itself can run all parts (experimental).",
+        "(no taps), the live video, one GO Battle League battle or the fight that is going on, a Team GO Rocket battle,"
+        " one throw, the bag, the GO Pass rewards, the Pokémon storage, gifts. AIPlaysAll itself runs it "
+        "(experimental).",
         false, false, false, false, false, Kind::PART,
     },
 };
@@ -215,12 +210,6 @@ IntegerEnumDropdownDatabase part_database(bool teams_only){
     return database;
 }
 
-
-//  Who fights the GO Battle League battles: the C++ port in AIPlaysAll (issue #31), or the Python bot on the Pi.
-enum class Player{
-    AIPLAYSALL,
-    PI_BOT,
-};
 
 enum class Throw{
     REALISTIC,
@@ -331,10 +320,9 @@ public:
     explicit GoProgram(const Preset& preset)
         : m_preset(preset)
         , SETUP_TEXT(
-            "<b>The phone:</b> Pokémon GO runs on the phone that is plugged into the Raspberry Pi (Settings, "
-            "Phone, or the console choice). The bot on the Pi does the playing; this program starts it with the "
-            "options below and stops it when you press Stop. Use a spare account: automation is against "
-            "Niantic's Terms of Service."
+            "<b>The phone:</b> Pokémon GO runs on the phone that is plugged into the Raspberry Pi (Settings, Phone, or the "
+            "console choice). AIPlaysAll looks at the phone and plays; the Pi only gives the picture and the taps. Press "
+            "Stop to end it. Use a spare account: automation is against Niantic's Terms of Service."
         )
         , GUIDE_TEXT(
             "<b>Guide:</b> what Auto play does, what each option means and what to do when it gets stuck: "
@@ -385,17 +373,6 @@ public:
             "like com.nianticlabs.pokemongo.ares.",
             LockMode::LOCK_WHILE_RUNNING,
             "", "com.nianticlabs.pokemongo"
-        )
-        , PLAYER(
-            "<b>Who plays:</b><br>AIPlaysAll: this program looks at the phone and decides, the Pi only gives the "
-            "picture and the taps (the team is taken from the bot on the Pi when it has one). The bot on the Pi: "
-            "the Python bot plays, as before.",
-            {
-                {Player::AIPLAYSALL, "aiplaysall", "AIPlaysAll (on this computer)"},
-                {Player::PI_BOT,    "pi",       "The Python bot on the Raspberry Pi"},
-            },
-            LockMode::LOCK_WHILE_RUNNING,
-            Player::AIPLAYSALL       //  quicker (no Python bot in between) and nothing more to install on the Pi
         )
         , BATTLE_GIVE_UP("Give up a battle that is lost (when the last Pokémon cannot win any more)", LockMode::LOCK_WHILE_RUNNING, true)
         , THROW_TARGET(
@@ -493,9 +470,6 @@ public:
         }
         switch (preset.kind){
         case Kind::SERVICE:
-            if (claude_can_play(preset)){
-                PA_ADD_OPTION(PLAYER);
-            }
             if (preset.choose){
                 //  The battles first (Dennis, 5 December 2026): they come first in the run as well.
                 PA_ADD_OPTION(BATTLE_AUTO);
@@ -570,7 +544,6 @@ public:
             PA_ADD_OPTION(FAST_LOOK);
             break;
         case Kind::BATTLES:
-            PA_ADD_OPTION(PLAYER);
             PA_ADD_OPTION(BATTLE_LEAGUE);
             PA_ADD_OPTION(BATTLE_COUNT);
             PA_ADD_OPTION(BATTLE_APP);
@@ -579,7 +552,6 @@ public:
             PA_ADD_OPTION(LIVE_LOOK);
             break;
         case Kind::TEAMS:
-            PA_ADD_OPTION(PLAYER);
             PA_ADD_OPTION(TEAMS_CHOICE);
             PA_ADD_OPTION(BATTLE_LEAGUE);
             PA_ADD_OPTION(BATTLE_APP);
@@ -587,7 +559,6 @@ public:
             PA_ADD_OPTION(LIVE_LOOK);
             break;
         case Kind::PART:
-            PA_ADD_OPTION(PLAYER);
             PA_ADD_OPTION(PART_CHOICE);
             PA_ADD_OPTION(BATTLE_LEAGUE);
             PA_ADD_OPTION(BATTLE_COUNT);
@@ -711,7 +682,6 @@ public:
         if (host.isEmpty()){
             throw UserSetupError(env.logger(), "The address of the Raspberry Pi is not set. Open the setup (Settings, \"Open the setup\") and pick the Android phone as the console: it asks for the Raspberry Pi.");
         }
-        const MobileAgent agent(host, port, mobile_token());
         //  GO Battle League is played against real people: the biggest risk of a ban, and not for a stream.
         if (m_preset.kind == Kind::BATTLES || battles_on()){
             env.log(
@@ -721,56 +691,30 @@ public:
                 COLOR_ORANGE
             );
         }
-        if (m_preset.kind == Kind::BATTLES && PLAYER == Player::AIPLAYSALL){
+        if (m_preset.kind == Kind::BATTLES){
             run_battles(env, scope, host, port);
             return;
         }
-        if (claude_can_play(m_preset) && PLAYER == Player::AIPLAYSALL){
+        if (claude_can_play(m_preset)){
             run_play(env, scope, host, port);
             return;
         }
-        if (m_preset.kind == Kind::PART && PLAYER == Player::AIPLAYSALL){
+        if (m_preset.kind == Kind::PART){
             if (part_key().startsWith("battle_")){
                 run_battles(env, scope, host, port, part_key());
+            }else if (std::string(PARTS[(size_t)PART_CHOICE.current_value()].group) == TEAMS_GROUP){
+                run_teams(env, scope, host, port);          //  (a step of Your Pokémon and teams)
             }else{
                 run_chapter(env, scope, host, port);
             }
             return;
         }
-        if (m_preset.kind == Kind::TEAMS && PLAYER == Player::AIPLAYSALL){
+        if (m_preset.kind == Kind::TEAMS){
             run_teams(env, scope, host, port);
             return;
         }
-        //  Stopping a test waits for the game to be back on the map: that takes longer than a tap.
-        const MobileAgent patient(host, port, mobile_token(), 60000);
-        const std::string where = host.toStdString() + ":" + std::to_string(port);
-
-        QString error;
-        MobileBotState state;
-        if (!agent.bot_state(state, 5, &error)){
-            throw UserSetupError(env.logger(), "Cannot reach the Raspberry Pi at " + where + ": " + error.toStdString());
-        }
-        if (!state.installed){
-            throw UserSetupError(
-                env.logger(),
-                "The Python bot is not installed on the Raspberry Pi. Choose AIPlaysAll under Who plays (nothing to install), "
-                "or install the bot on the Pi with  bash Mobile/install.sh."
-            );
-        }
-        if (state.test.running){
-            throw UserSetupError(
-                env.logger(),
-                "A test of the bot runs already (" + state.test.title.toStdString() + "): stop it first (in the web interface of the bot, or run this program and press Stop)."
-            );
-        }
-        //  Only what the bot writes from now on is shown.
-        QString last = state.log.isEmpty() ? QString() : state.log.back();
-
-        if (m_preset.kind == Kind::SERVICE){
-            run_service(env, scope, agent, patient, state, last, where);
-        }else{
-            run_part(env, scope, agent, patient, state, last, where);
-        }
+        //  (Every program is one of the kinds above.)
+        throw UserSetupError(env.logger(), "This Pokémon GO program has nothing to play.");
     }
 
     //  For the test: the switches that the program asks for.
@@ -846,26 +790,6 @@ private:
         return QString::fromStdString(std::string(BATTLE_APP)).trimmed();
     }
 
-    //  The lines of the bot's log after the last one that was shown (all of them when that one is not in
-    //  the log any more).
-    static void show_new_lines(ProgramEnvironment& env, const MobileBotState& state, QString& last){
-        qsizetype from = 0;
-        if (!last.isEmpty()){
-            for (qsizetype c = state.log.size(); c > 0; c--){
-                if (state.log[c - 1] == last){
-                    from = c;
-                    break;
-                }
-            }
-        }
-        for (qsizetype c = from; c < state.log.size(); c++){
-            env.log(state.log[c].toStdString());
-        }
-        if (!state.log.isEmpty()){
-            last = state.log.back();
-        }
-    }
-
     //  Dennis: a run that is stopped with Stop also closes Pokémon GO on the phone (the app that was played; the call to the
     //  agent does not ask whether the program stops).  Only after Stop: a run that ends by itself leaves the game as it is.
     static void close_after_stop(ProgramEnvironment& env, CancellableScope& scope, PokemonGo::Phone::AgentHost& phone){
@@ -898,114 +822,8 @@ private:
         }
     }
 
-    void run_service(
-        ProgramEnvironment& env, CancellableScope& scope,
-        const MobileAgent& agent, const MobileAgent& patient,
-        MobileBotState& state, QString& last, const std::string& where
-    ){
-        QString error;
-        if (state.running){
-            env.log("The bot runs already: it is started again with the options of this program.");
-        }
-        if (!agent.bot_start(settings(), &error)){
-            throw UserSetupError(env.logger(), "The bot could not be started: " + error.toStdString());
-        }
-        env.log(std::string("The Pokémon GO bot on the Raspberry Pi (") + where + ") is started: " + m_preset.name + ".");
-
-        try{
-            int not_running = 0;
-            int unreachable = 0;
-            while (true){
-                scope.wait_for(std::chrono::milliseconds(3000));
-                if (!agent.bot_state(state, 80, &error)){
-                    if (++unreachable >= 5){
-                        throw UserSetupError(
-                            env.logger(),
-                            "The Raspberry Pi does not answer (" + error.toStdString() + "). The bot may still run there."
-                        );
-                    }
-                    continue;
-                }
-                unreachable = 0;
-                show_new_lines(env, state, last);
-
-                //  The bot ended by itself (the game was closed, the time was up): so does the program.
-                not_running = state.running ? 0 : not_running + 1;
-                if (not_running >= 2){
-                    env.log("The bot has stopped.");
-                    return;
-                }
-            }
-        }catch (OperationCancelledException&){
-            QString stop_error;
-            if (patient.bot_stop(&stop_error)){
-                env.log("The bot on the Raspberry Pi is stopped.");
-            }else{
-                env.log("The bot could not be stopped: " + stop_error.toStdString(), COLOR_RED);
-            }
-            throw;
-        }
-    }
-
-    void run_part(
-        ProgramEnvironment& env, CancellableScope& scope,
-        const MobileAgent& agent, const MobileAgent& patient,
-        MobileBotState& state, QString& last, const std::string& where
-    ){
-        const QString key = part_key();
-        QString error;
-        //  (The bot's service is stopped by the agent for the test, and set going again by nothing.)
-        if (!patient.bot_test(key, settings(), &error)){
-            throw UserSetupError(env.logger(), "The part of the bot could not be started: " + error.toStdString());
-        }
-        env.log("The part \"" + key.toStdString() + "\" of the Pokémon GO bot on the Raspberry Pi (" + where + ") is started: " + m_preset.name + ".");
-
-        try{
-            int unreachable = 0;
-            while (true){
-                scope.wait_for(std::chrono::milliseconds(3000));
-                if (!agent.bot_state(state, 80, &error)){
-                    if (++unreachable >= 5){
-                        throw UserSetupError(
-                            env.logger(),
-                            "The Raspberry Pi does not answer (" + error.toStdString() + "). The part may still run there."
-                        );
-                    }
-                    continue;
-                }
-                unreachable = 0;
-                show_new_lines(env, state, last);
-
-                if (state.test.key == key && state.test.finished){
-                    if (m_preset.kind == Kind::BATTLES){
-                        env.log(
-                            "Battles today: " + std::to_string(state.battles_won) + " won, " +
-                            std::to_string(state.battles_lost) + " lost."
-                        );
-                    }
-                    if (state.test.ok){
-                        env.log("The part is done: " + state.test.result.toStdString());
-                        return;
-                    }
-                    throw UserSetupError(env.logger(), "The part of the bot failed: " + state.test.result.toStdString());
-                }
-                if (state.test.key != key || (!state.test.running && !state.test.finished)){
-                    throw UserSetupError(env.logger(), "The part of the bot is gone from the Raspberry Pi (the agent was restarted?).");
-                }
-            }
-        }catch (OperationCancelledException&){
-            QString stop_error;
-            if (patient.bot_test_stop(&stop_error)){
-                env.log("The part of the bot on the Raspberry Pi is stopped.");
-            }else{
-                env.log("The part could not be stopped: " + stop_error.toStdString(), COLOR_RED);
-            }
-            throw;
-        }
-    }
-
-    //  What AIPlaysAll needs to play itself: an agent that is new enough, a phone that answers, Tesseract on this computer, and the Python bot
-    //  not playing at the same time.  Returns the tesseract program.
+    //  What AIPlaysAll needs to play itself: an agent that is new enough, a phone that answers, Tesseract on this computer, and no old Python
+    //  bot that still plays on the Pi.  Returns the tesseract program.
     QString prepare_phone(ProgramEnvironment& env, const QString& address, int port, const QString& token, bool battles, bool catching = false, bool daily = false){
         const MobileAgent agent(address, port, token);
         const MobileAgent patient(address, port, token, 60000);
@@ -1023,7 +841,7 @@ private:
                     env.logger(),
                     "The agent on the Raspberry Pi is too old (" + (info.version.isEmpty() ? std::string("0.1.0") : info.version.toStdString()) +
                     ") for AIPlaysAll to play: on the Pi, in the folder of the clone, run  git pull  and then  bash Mobile/agent/install-agent.sh  "
-                    "(the token stays the same). Or choose the Python bot on the Pi under Who plays."
+                    "(the token stays the same)."
                 );
             }
         }
@@ -1031,15 +849,14 @@ private:
             throw UserSetupError(
                 env.logger(),
                 "The agent on the Raspberry Pi is too old (" + info.version.toStdString() + ") for AIPlaysAll to throw a ball (0.2.2 and later): on the "
-                "Pi, in the folder of the clone, run  git pull  and then  bash Mobile/agent/install-agent.sh. Or choose the Python bot on the Pi under Who plays."
+                "Pi, in the folder of the clone, run  git pull  and then  bash Mobile/agent/install-agent.sh."
             );
         }
         if (daily && !info.features.contains("app_list")){
             throw UserSetupError(
                 env.logger(),
                 "The agent on the Raspberry Pi is too old (" + info.version.toStdString() + ") for AIPlaysAll to play the daily run (0.2.3 and later: it lists the "
-                "Pokémon GO apps of the phone): on the Pi, in the folder of the clone, run  git pull  and then  bash Mobile/agent/install-agent.sh. Or choose the "
-                "Python bot on the Pi under Who plays."
+                "Pokémon GO apps of the phone): on the Pi, in the folder of the clone, run  git pull  and then  bash Mobile/agent/install-agent.sh."
             );
         }
         if (info.width <= 0 || info.height <= 0){
@@ -1064,7 +881,7 @@ private:
         }
         env.log("The text reader: " + tesseract.toStdString());
 
-        //  The Python bot must not play at the same time.
+        //  The Python bot (removed from AIPlaysAll on 12 December 2026) may still be installed on an older Pi: it must not play at the same time.
         MobileBotState state;
         if (agent.bot_state(state, 1, &error)){
             if (state.test.running){
@@ -1311,7 +1128,7 @@ private:
             throw UserSetupError(
                 env.logger(),
                 "AIPlaysAll cannot run the part \"" + key.toStdString() + "\" itself yet (it can run: " + PokemonGo::Chapter::keys().toStdString() +
-                ", and the battle parts). Choose the Python bot on the Raspberry Pi under Who plays."
+                ", the battle parts, and the parts of Your Pokémon and teams)."
             );
         }
         const QString token = mobile_token();
@@ -1687,7 +1504,6 @@ private:
     StringOption BATTLE_LEAGUE;
     SimpleIntegerOption<uint32_t> BATTLE_COUNT;
     StringOption BATTLE_APP;
-    EnumDropdownOption<Player> PLAYER;
     BooleanCheckBoxOption BATTLE_GIVE_UP;
     EnumDropdownOption<Throw> THROW_TARGET;
     BooleanCheckBoxOption CURVEBALL;

@@ -4,8 +4,8 @@
 
 This project uses models and data from **RegiBot** (https://github.com/Juancavr6/RegiBot), which is released under the MIT License:
 
-- `model_classifier_screen_v5.tflite`, `model_detector_map_v2.tflite`, `model_detector_clickable_v2.tflite` and `model_detector_encounter.tflite` are **not** part of this repository. `install.sh` downloads them from the RegiBot repository.
-- `models/anchors.npz` (detector anchors) and `models/predictor_weights.npz` (the weights of the throw predictor) are derived from RegiBot's model files and are included here under the same MIT License.
+- `model_classifier_screen_v5.tflite`, `model_detector_map_v2.tflite`, `model_detector_clickable_v2.tflite` and `model_detector_encounter.tflite` are **not** part of this repository. `agent/make-models.sh` downloads them from the RegiBot repository (and checks their SHA-256) to make the ONNX copies that AIPlaysAll runs.
+- `models/anchors.npz` (detector anchors) is derived from RegiBot's model files and are included here under the same MIT License.
 
 ```
 MIT License

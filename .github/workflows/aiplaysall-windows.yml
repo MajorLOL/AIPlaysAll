@@ -1281,8 +1281,8 @@ jobs:
           }
           Write-Host "The crash test passed."
 
-      #  The networks of the Pokemon GO bot (RegiBot, Mobile/install.sh fetches the
-      #  same files): the program runs ONNX copies of them with its own ONNX Runtime
+      #  The networks of the Pokemon GO bot (RegiBot, Mobile/agent/make-models.sh fetches
+      #  the same files): the program runs ONNX copies of them with its own ONNX Runtime
       #  and the Mobile test holds them to what the TFLite originals say
       #  (Mobile/tests/fixtures/models_golden.json). The files are checked against
       #  their SHA-256, so that a changed file stops the step instead of changing

@@ -4,7 +4,7 @@ version: 2
 #  Windows build (about 20 minutes of CI).
 #
 #  - The actions of the workflows, pinned by their commit.
-#  - The Python packages of the tests of Mobile/ (Mobile/requirements-ci.txt
+#  - The Python packages of the model check of Mobile/ (Mobile/requirements-ci.txt
 #    and requirements-onnx-ci.txt). The Pi agent (Mobile/agent) uses only
 #    Python's own library, so it has nothing to update.
 #

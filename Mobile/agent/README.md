@@ -12,8 +12,9 @@ for a console: **a picture of the screen, and taps, swipes and keys.**
 ```
 
 The agent has no thinking of its own. AIPlaysAll does the thinking, so the Pi can be a Pi Zero 2 or a 3 as
-well as a 4, and the program that decides is one for all consoles. (The older bot in the folder above this one,
-`gamebot.py`, does everything on the Pi, in Python; it stays here until AIPlaysAll does what it does.)
+well as a 4, and the program that decides is one for all consoles. (The older Python bot, `gamebot.py`, did
+everything on the Pi; it was removed on 12 December 2026. The `/v1/bot` calls below can still see, stop or run a
+bot that is installed on a Pi from before.)
 
 > **Automating Pokémon GO is against Niantic's Terms of Service.** Accounts that do it can be warned,
 > suspended or banned. Use it at your own risk, on an account you can afford to lose. This is not affiliated

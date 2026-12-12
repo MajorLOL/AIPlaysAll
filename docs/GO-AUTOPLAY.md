@@ -21,7 +21,7 @@ Every step of a run, with the log lines and the pictures it saves: [the steps](G
 
 Press **Stop** to stop. Pokémon GO is closed on the phone too; a catch or a fight that is going on is not finished.
 
-**Who plays.** *AIPlaysAll (on this computer)* (the default) looks at the phone and decides here; the Pi only gives the picture and the taps. *The Python bot on the Raspberry Pi* lets the bot on the Pi play, as before; it then follows the settings of its own web interface for the bag.
+**Who plays.** AIPlaysAll looks at the phone and decides on this computer; the Pi only gives the picture and the taps. (The Python bot that played on the Pi before was removed on 12 December 2026.)
 
 ## What it does, in order
 
@@ -59,7 +59,6 @@ All options, as the program shows them, with their defaults:
 
 | Option, as the program shows it | Default |
 |---|---|
-| **Who plays:** AIPlaysAll: this program looks at the phone and decides, the Pi only gives the picture and the taps (the team is taken from the bot on the Pi when it has one). The bot on the Pi: the Python bot plays, as before. | AIPlaysAll (on this computer) |
 | GO Battle League: fight the battles first (the app below, then the rest). Against real trainers: the likeliest to be reported and banned, and never on a stream | off |
 | **League:** The league as the game names it (Great League, Ultra League, Master League, ...). | Great League |
 | **Battles:** How many battles in one run. | 5 |

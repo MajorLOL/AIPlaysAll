@@ -1,3 +1,5 @@
+# (A copy of chapters.py of the Python bot, which was removed from the repository on 12 December 2026: the agent can
+# still run the parts of a bot that is installed on a Pi, and its tests use this list.)
 """The test chapters: parts of the bot that can be run on their own, from the web interface (Test) or with
 'python3 gamebot.py chapter <key>'.  Each one starts on a known screen, does one thing and stops, so a fix can be
 tried in a minute instead of waiting for the moment in a whole run.

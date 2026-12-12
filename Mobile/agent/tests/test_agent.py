@@ -1604,10 +1604,10 @@ class BotTest(unittest.TestCase):
             handle.write("# the bot\n")
 
     def install_with_tests(self):
-        """The bot with its real chapters.py, and a gamebot.py that does what a test of the real one does: it
+        """The bot with the chapters.py it had (tests/chapters.py), and a gamebot.py that does what a test of the real one does: it
         says how it ended in the log (FAKE_TEST_HANG: it waits to be stopped; FAKE_TEST_CRASH: it ends without
         a word)."""
-        shutil.copy(os.path.join(os.path.dirname(os.path.abspath(agent.__file__)), "..", "chapters.py"), self.home)
+        shutil.copy(os.path.join(os.path.dirname(os.path.abspath(__file__)), "chapters.py"), self.home)
         with open(os.path.join(self.home, "gamebot.py"), "w", encoding="utf-8") as handle:
             handle.write(FAKE_GAMEBOT)
 
