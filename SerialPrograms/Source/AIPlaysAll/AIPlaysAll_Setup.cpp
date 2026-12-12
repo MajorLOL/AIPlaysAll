@@ -3393,11 +3393,13 @@ const BoardSpec& spec_for(const QString& board, const QString& console){
     };
     //  The Switch 2: the same steps, but its own Pro Controller type is the
     //  quickest (5 ms between two presses against 8 ms). Pokemon Automation
-    //  offers the NS2 types only in its developer mode for now
-    //  (controller_is_valid() in SerialPABotBase.cpp), so the step names both.
+    //  offers the NS2 types only in its developer mode; AIPlaysAll lets them
+    //  through as experimental (controller_is_valid() in SerialPABotBase.cpp),
+    //  but the board's firmware must list the type too, and today's does not
+    //  list the NS2 Pro Controller yet. So the step names both.
     static const StepText ESP32S3_SWITCH2[] = {
         ESP32S3[0], ESP32S3[1], ESP32S3[2], ESP32S3[3], ESP32S3[4],
-        {"Connect to the Switch", "Pick NS2: Wired Pro Controller as the type if the list has it: the quickest, 5 ms between two presses. Otherwise NS1: Wired Pro Controller, 8 ms. Click the video and press Enter. A controller shows up on the Switch.", Action::NONE},
+        {"Connect to the Switch", "Pick NS2: Wired Pro Controller as the type if the list has it: the quickest, 5 ms between two presses. It is experimental, not yet tested on a Switch 2, and it shows up only once the board's firmware offers it, which today's firmware does not yet. Otherwise pick NS1: Wired Pro Controller, 8 ms. Click the video and press Enter. A controller shows up on the Switch.", Action::NONE},
         ESP32S3[6],
     };
     static const BoardSpec ESP32S3_SWITCH2_SPEC = {
