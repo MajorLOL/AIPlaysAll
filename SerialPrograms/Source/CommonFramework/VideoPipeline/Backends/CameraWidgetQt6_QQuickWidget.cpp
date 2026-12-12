@@ -213,13 +213,20 @@ void CameraVideoSource::init(
         }
     });
 #endif
-    //  Direct connection: the handler runs on the sink's emit thread (the
-    //  camera's streaming thread) and backpressures it. Keep it fast: while it
-    //  is running, frames older than the upstream ring are dropped.
+    //  Direct connection: the handler runs on whichever thread the sink emits
+    //  from, which depends on Qt's platform backend (checked in Qt 6.12):
+    //    - Windows (Media Foundation): the capture callback thread. The next
+    //      frame is only requested after the emit returns, so a slow handler
+    //      backpressures the camera.
+    //    - Linux (GStreamer): the thread that created the sink, which is the
+    //      GUI thread here. Qt queues every frame until that thread gets to
+    //      it, so a busy GUI thread delays each frame's timestamp and its
+    //      arrival in the snapshot cache, and the queue grows meanwhile.
+    //  Either way, keep it fast.
     m_metaobject->connect(
         m_video_sink.get(), &QVideoSink::videoFrameChanged,
         m_camera.get(), [&](const QVideoFrame& frame){
-            //  This runs on the camera's streaming thread (direct connection, #2014):
+            //  On the sink's emit thread (see above, #2014, #2052):
             //  keep it fast, a slow handler holds up the frames behind it.
 
             if (surplus_frame(m_kept_time, frame.startTime(), m_fps)){
