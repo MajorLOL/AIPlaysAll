@@ -1644,6 +1644,7 @@ private:
     QString m_tour_page = "games";
     //  The part of the page with the programs is still to come.
     bool m_program_tour_due = false;
+    bool m_news_tour_due = false;
     bool m_hosting = false;
     //  The page that host() made, until it is on the screen; and "the main
     //  window is making it now" (so that host() does not queue it twice).
@@ -14658,6 +14659,7 @@ void Canvas::start(QEventLoop* loop){
             m_tour_page = "games";
         }
         m_program_tour_due = m_app.program_tour;
+        m_news_tour_due = m_app.news_tour && !m_app.program_tour;
         go_games();
     }else if (m_request.start_page == "pi-card"){
         go_pi_card(m_request.mobile_token);
@@ -14897,6 +14899,15 @@ void Canvas::advance(double dt){
     ){
         m_program_tour_due = false;
         m_tour_page = "programs";
+        m_tour_step = 0;
+        m_focus = "tour:next";
+        update();
+    }else if (m_news_tour_due && m_app_mode && m_tour_step < 0 && m_page && !m_pending && !m_hosting
+        && QString(m_page->name()) == "programs" && m_fade >= 1.0 && m_page_time >= 0.8 && !m_app_busy
+    ){
+        //  What is new since an update, on the same page, the same way.
+        m_news_tour_due = false;
+        m_tour_page = "news";
         m_tour_step = 0;
         m_focus = "tour:next";
         update();
@@ -16232,6 +16243,16 @@ const std::vector<Canvas::TourStep>& Canvas::tour_steps() const{
     if (m_tour_page == "programs"){
         return PROGRAMS;
     }
+    //  What is new (TOUR_NEWS_ID), on the page with the programs.
+    static const std::vector<TourStep> NEWS{
+        {"app:log", "New: the log",
+            "Point at a line to read it whole, with its time. The lights under the picture tell what they mean the same way."},
+        {"start", "New: keys and errors",
+            "F1 shows all the keys. When a program stops with an error, a card over the picture says what it means and what to do."},
+    };
+    if (m_tour_page == "news"){
+        return NEWS;
+    }
     static const std::vector<TourStep> STEPS{
         {"game:", "Pick a game",
             "Each tile is a game of your console. Click one: its programs come next, each with its options and a Start button."},
@@ -16281,7 +16302,7 @@ std::vector<size_t> Canvas::tour_available() const{
 
 bool Canvas::tour_active() const{
     return m_tour_step >= 0 && m_app_mode && m_page != nullptr && !m_hosting
-        && QString(m_page->name()) == m_tour_page;
+        && QString(m_page->name()) == (m_tour_page == "news" ? QString("programs") : m_tour_page);
 }
 
 void Canvas::show_tour(){
@@ -16311,10 +16332,19 @@ void Canvas::end_tour(){
     m_tour_hits.clear();
     m_focus.clear();
     const bool programs = m_tour_page == "programs";
+    const bool news = m_tour_page == "news";
     m_tour_page = "games";
-    if (programs){
+    if (news){
+        if (m_app.news_tour_done){
+            m_app.news_tour_done();
+        }
+    }else if (programs){
         if (m_app.program_tour_done){
             m_app.program_tour_done();
+        }
+        //  That part showed what is new as well.
+        if (m_app.news_tour_done){
+            m_app.news_tour_done();
         }
     }else if (m_app.tour_done){
         m_app.tour_done();
