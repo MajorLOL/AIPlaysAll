@@ -1497,6 +1497,10 @@ private:
     std::vector<size_t> tour_available() const;
     bool tour_active() const;
     void paint_tour(QPainter& painter);
+    //  F1: a card with all the keys of the window, over the page; any key
+    //  or click puts it away.
+    void paint_keys_card(QPainter& painter);
+    bool m_keys_card = false;
     void tour_activate(const QString& id);
     void end_tour();
 
@@ -10008,7 +10012,7 @@ private:
             : m_run == RunState::NONE ? m_selected >= 0 && !settings_only : m_run == RunState::RUNNING;
         const QFont hint = ui_font(21, 500);
         const double room = 1780 - start_w - 40 - x;
-        QString line = T("Type to search · Up/Down to choose · Enter to start");
+        QString line = T("Type to search · Up/Down to choose · Enter to start") + QString::fromUtf8(" \xc2\xb7 ") + T("F1: all keys");
         if (settings_only && m_run == RunState::NONE){
             line = T("Nothing to start here: these options are kept as you change them.");
         }
@@ -15623,6 +15627,8 @@ void Canvas::paintEvent(QPaintEvent* event){
         //  the installations), and only its own buttons can be pressed.
         if (tour_active()){
             paint_tour(painter);
+        }else if (m_keys_card){
+            paint_keys_card(painter);
         }
     }
     if (m_intro == IntroState::FADE){
@@ -15732,6 +15738,11 @@ void Canvas::mousePressEvent(QMouseEvent* event){
         return;
     }
     if (m_holding || m_releasing){
+        return;
+    }
+    if (m_keys_card){
+        m_keys_card = false;
+        update();
         return;
     }
     m_focus_visible = false;
@@ -15868,6 +15879,17 @@ void Canvas::keyPressEvent(QKeyEvent* event){
         return;
     }
     if (m_page == nullptr || m_pending){
+        return;
+    }
+    if (m_keys_card){
+        //  Any key puts the card of the keys away.
+        m_keys_card = false;
+        update();
+        return;
+    }
+    if (event->key() == Qt::Key_F1 && !tour_active() && !m_page->keyboard_plays()){
+        m_keys_card = true;
+        update();
         return;
     }
     if (tour_active()){
@@ -16307,6 +16329,54 @@ void Canvas::paint_tour(QPainter& painter){
     if (!m_focus.startsWith("tour:")){
         m_focus = "tour:next";
     }
+}
+
+//  The keys of the window in one card (F1, 12 December 2026: they were
+//  nowhere together). Only the card is under the mouse while it is shown.
+void Canvas::paint_keys_card(QPainter& painter){
+    m_hits.clear();
+    const double a = eo(clamp01(m_fade));
+    painter.setOpacity(1.0);
+    painter.setPen(Qt::NoPen);
+    painter.fillRect(QRectF(-DW, -DH, 3 * DW, 3 * DH), QColor(0, 0, 0, (int)(165 * a)));
+    struct Row{
+        const char* key;
+        const char* what;
+    };
+    static const Row rows[] = {
+        {"Enter", "Start the program that is chosen (Stop while it runs: the button)"},
+        {"Up / Down", "Choose a program, a game or a row"},
+        {"Type", "Search the programs of a game"},
+        {"Tab", "Go to the next button (Shift+Tab: back)"},
+        {"Escape", "Give the keyboard back, leave the big picture, end the tour"},
+        {"Ctrl+F", "Search in Settings"},
+        {"Ctrl+M", "Make the window small"},
+        {"F1", "This card"},
+    };
+    constexpr double CARD_W = 980;
+    constexpr double ROW_H = 58;
+    const QFont title_font = serif_font(44);
+    const QFont key_font = ui_font(22, 700);
+    const QFont text_font = ui_font(23, 500);
+    const double card_h = 40 + text_height(title_font) + 24 + (double)std::size(rows) * ROW_H + 30 + 34 + 30;
+    const QRectF card((DW - CARD_W) / 2.0, (DH - card_h) / 2.0, CARD_W, card_h);
+    panel(painter, card, 26, with_alpha(QColor(24, 24, 27), 0.98 * a), with_alpha(ORANGE, 0.75 * a), 2.0);
+    double cy = card.top() + 40;
+    draw_text(painter, T("Keys"), card.left() + 40, cy, title_font, white(a));
+    cy += text_height(title_font) + 24;
+    for (const Row& row : rows){
+        const QString key = T(row.key);
+        const double key_w = std::max(70.0, text_width(key_font, key) + 28);
+        const QRectF chip(card.left() + 40, cy + 8, key_w, 40);
+        panel(painter, chip, 10, white(0.08 * a), white(0.4 * a), 1.5);
+        draw_text_cy(painter, key, chip.center().x(), chip.center().y() + 1, key_font, white(a), Qt::AlignHCenter);
+        draw_text_cy(painter, QFontMetricsF(text_font).elidedText(T(row.what), Qt::ElideRight, CARD_W - 290),
+            card.left() + 250, chip.center().y() + 1, text_font, white(0.85 * a));
+        cy += ROW_H;
+    }
+    cy += 30;
+    draw_text_cy(painter, T("Any key or click closes this card."), card.left() + 40, cy + 12, ui_font(20, 500), white(0.6 * a));
+    add_hit("keys-card", QRectF(-DW, -DH, 3 * DW, 3 * DH), false, false);
 }
 
 //  The button that goes back to the overview of the installations: in the top
