@@ -11,6 +11,7 @@
 #include <QQuickItem>
 #include "Common/Cpp/ScopeExit.h"
 #include "Common/Qt/Redispatch.h"
+#include "Common/Qt/GlobalThreadPoolsQt.h"
 #include "CommonFramework/GlobalSettingsPanel.h"
 #include "CommonFramework/VideoPipeline/VideoPipelineOptions.h"
 #include "VideoFrameQt.h"
@@ -72,7 +73,7 @@ CameraVideoSource::~CameraVideoSource(){
             AIPlaysAll::CardClaim::release(m_claimed_card, true);
         }
     });
-    if (!m_capture){
+    if (!m_worker){
         return;
     }
     try{
@@ -91,10 +92,11 @@ CameraVideoSource::~CameraVideoSource(){
         }
         m_display_mailboxes.clear();
         m_metaobject.reset();
-//        m_camera->stop();
-        m_capture.reset();
-        m_video_sink.reset();
-        m_camera.reset();
+        //  Skip incoming frames from here on, then destroy the camera, capture
+        //  session and video sink on the worker's event thread.
+        m_worker->request_stop();
+        GlobalThreadPools::qt_event_threadpool().remove_object(m_worker);
+        m_worker = nullptr;
     });
 }
 CameraVideoSource::CameraVideoSource(
@@ -189,65 +191,47 @@ void CameraVideoSource::init(
         ", FPS: " + std::to_string(m_fps)
     );
 
-    m_camera.reset(new QCamera(*device));
-    m_camera->setCameraFormat(format);
-    m_camera->connect(
-        m_camera.get(), &QCamera::errorOccurred,
-        m_camera.get(), [this](){
-            if (m_camera->error() == QCamera::NoError){
-                return;
-            }
-            m_logger.log("QCamera error: " + m_camera->errorString().toStdString(), COLOR_RED);
-        }
-    );
-    m_camera->start();
-    m_video_sink.reset(new QVideoSink());
-    m_capture.reset(new QMediaCaptureSession());
-    m_capture->setCamera(m_camera.get());
-    m_capture->setVideoSink(m_video_sink.get());
-
-#if 0
-    connect(m_camera.get(), &QCamera::errorOccurred, this, [&](){
-        if (m_camera->error() != QCamera::NoError){
-            m_logger.log("QCamera error: " + m_camera->errorString().toStdString());
-        }
-    });
-#endif
-    //  Direct connection: the handler runs on whichever thread the sink emits
-    //  from, which depends on Qt's platform backend (checked in Qt 6.12):
-    //    - Windows (Media Foundation): the capture callback thread. The next
-    //      frame is only requested after the emit returns, so a slow handler
-    //      backpressures the camera.
-    //    - Linux (GStreamer): the thread that created the sink, which is the
-    //      GUI thread here. Qt queues every frame until that thread gets to
-    //      it, so a busy GUI thread delays each frame's timestamp and its
-    //      arrival in the snapshot cache, and the queue grows meanwhile.
-    //  Either way, keep it fast.
-    m_metaobject->connect(
-        m_video_sink.get(), &QVideoSink::videoFrameChanged,
-        m_camera.get(), [&](const QVideoFrame& frame){
-            //  On the sink's emit thread (see above, #2014, #2052):
-            //  keep it fast, a slow handler holds up the frames behind it.
-
-            if (surplus_frame(m_kept_time, frame.startTime(), m_fps)){
-                if (!m_surplus_logged){
-                    m_surplus_logged = true;
-                    m_logger.log(
-                        "Video: the card sends more than the " + std::to_string(m_fps) +
-                        " frames a second it was opened with: the extra frames are left out."
-                    );
+    //  The camera, capture session and video sink are constructed, started and
+    //  destroyed on an event thread of the Qt thread pool, so on Linux (where
+    //  the sink emits on the thread that created it) frames never have to be
+    //  queued onto the GUI thread before this handler runs.
+    QCameraDevice device_copy = *device;
+    QObject* object = GlobalThreadPools::qt_event_threadpool().add_object(
+        [device_copy, format, this](){
+            return std::make_unique<QCameraWorker>(
+                device_copy,
+                format,
+                [this](const QVideoFrame& frame){
+                    //  On the sink's emit thread: the worker's thread (Linux) or
+                    //  the capture callback thread (Windows, #2014, #2052). Keep
+                    //  it fast, a slow handler holds up the frames behind it.
+                    if (surplus_frame(m_kept_time, frame.startTime(), m_fps)){
+                        if (!m_surplus_logged){
+                            m_surplus_logged = true;
+                            m_logger.log(
+                                "Video: the card sends more than the " + std::to_string(m_fps) +
+                                " frames a second it was opened with: the extra frames are left out."
+                            );
+                        }
+                        return;
+                    }
+                    if (!m_duplicate_filter.accept(frame)){
+                        return;
+                    }
+                    std::shared_ptr<const VideoFrame> video_frame = std::make_shared<QtVideoFrame>(current_time(), frame);
+                    m_last_frame.push_frame(video_frame);
+                    report_source_frame(std::move(video_frame));
+                },
+                [this](QCamera::Error error, const QString& error_string){
+                    if (error == QCamera::NoError){
+                        return;
+                    }
+                    m_logger.log("QCamera error: " + error_string.toStdString(), COLOR_RED);
                 }
-                return;
-            }
-            if (!m_duplicate_filter.accept(frame)){
-                return;
-            }
-            std::shared_ptr<const VideoFrame> video_frame = std::make_shared<QtVideoFrame>(current_time(), frame);
-            m_last_frame.push_frame(video_frame);
-            report_source_frame(std::move(video_frame));
-        },
-        Qt::DirectConnection
+            );
+        }
     );
+    m_worker = static_cast<QCameraWorker*>(object);
 }
 
 
@@ -269,6 +253,12 @@ bool surplus_frame(qint64& kept_time, qint64 time, size_t fps){
 QWidget* CameraVideoSource::make_display_QtWidget(QWidget* parent){
     CameraVideoDisplay* display = new CameraVideoDisplay(parent);
 
+    if (m_worker == nullptr){
+        //  init() failed before starting the camera.
+        m_logger.log("make_display_QtWidget(): camera not started", COLOR_RED);
+        return display;
+    }
+
     QObject* root = display->rootObject();
     if (root == nullptr){
         m_logger.log("make_display_QtWidget(): display->rootObject() == nullptr", COLOR_RED);
@@ -286,8 +276,6 @@ QWidget* CameraVideoSource::make_display_QtWidget(QWidget* parent){
         m_logger.log("make_display_QtWidget(): videoSink == nullptr", COLOR_RED);
         return display;
     }
-
-    m_metaobject->disconnect();
 
     //  AIPlaysAll: one frame at most on its way to this display (see
     //  DisplayMailbox in the header). The camera's side runs on the thread
@@ -308,8 +296,8 @@ QWidget* CameraVideoSource::make_display_QtWidget(QWidget* parent){
 
     std::lock_guard<std::mutex> lg(mailbox->lock);
     mailbox->connection = QObject::connect(
-        m_video_sink.get(), &QVideoSink::videoFrameChanged,
-        m_video_sink.get(), [mailbox](const QVideoFrame& frame){
+        m_worker->video_sink(), &QVideoSink::videoFrameChanged,
+        m_worker->video_sink(), [mailbox](const QVideoFrame& frame){
             std::lock_guard<std::mutex> lg0(mailbox->lock);
             if (mailbox->sink == nullptr){
                 return;

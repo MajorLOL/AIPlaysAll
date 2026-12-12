@@ -27,13 +27,11 @@
 #include "CommonFramework/VideoPipeline/SnapshotManager.h"
 #include "VideoFrameQt.h"
 #include "CameraImplementations.h"
+#include "QCameraWorker.h"
 
 //#include <iostream>
 //using std::cout;
 //using std::endl;
-
-class QCamera;
-class QVideoSink;
 
 namespace PokemonAutomation{
 namespace CameraQt6_QQuickWidget{
@@ -84,11 +82,11 @@ bool surplus_frame(qint64& kept_time, qint64 time, size_t fps);
 
 class CameraBackend : public PokemonAutomation::CameraBackend{
 public:
-    // Get all cameras' info.
-    // Note: to avoid freezing the UI while launching the application, the camera backend when
-    // constructed, use a separate thread to query and load camera info. If you call
-    // `get_all_cameras()` immidiately after the backend is constructed, it may not give you
-    // all cameras' info.
+    //  Get all cameras' info.
+    //  Note: to avoid freezing the UI while launching the application, the
+    //  camera backend when constructed, use a separate thread to query and load
+    //  camera info. If you call `get_all_cameras()` immidiately after the
+    //  backend is constructed, it may not give you all cameras' info.
     virtual std::vector<CameraInfo> get_all_cameras() const override;
     virtual std::string get_camera_name(const CameraInfo& info) const override;
 
@@ -136,6 +134,7 @@ public:
 
     virtual QWidget* make_display_QtWidget(QWidget* parent) override;
 
+
 private:
     void init(
         const CameraInfo& info,
@@ -156,9 +155,11 @@ private:
     VideoFormat m_format;
     FramesPerSecond m_fps;
 
-    std::unique_ptr<QCamera> m_camera;
-    std::unique_ptr<QVideoSink> m_video_sink;
-    std::unique_ptr<QMediaCaptureSession> m_capture;
+    //  The camera, capture session and video sink live on a Qt event thread
+    //  (see QCameraWorker), so frame delivery never has to pass through the
+    //  GUI thread. The thread pool owns the object; this pointer is valid
+    //  until the source's destructor removes it.
+    QCameraWorker* m_worker = nullptr;
 
     VideoFormatSet m_formats;
 
