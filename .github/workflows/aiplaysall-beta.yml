@@ -18,7 +18,7 @@ on:
   workflow_dispatch:
     inputs:
       build:
-        description: 'The build (0.3.0.12); empty: the newest published build'
+        description: 'The build (0.3.8.4); empty: the newest published build'
         type: string
         default: ''
       tried:
