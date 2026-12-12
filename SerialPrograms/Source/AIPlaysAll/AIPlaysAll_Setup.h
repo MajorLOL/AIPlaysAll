@@ -142,7 +142,7 @@ struct SetupRequest{
     bool ask_language = false;
     bool ask_board = false;
 
-    //  For a test: the page to start on ("pi-card": the SD card of the Raspberry Pi), instead of the first question.
+    //  For a test: the page to start on ("net-wiiu": the page of the Wii U's address, a page with fields), instead of the first question.
     QString start_page;
 
     //  Ask which console is used: a screen of its own between the language
@@ -190,8 +190,8 @@ struct SetupRequest{
     std::function<quint64()> board_brownouts;
 
     //  ---- the phone (the console "mobile", see AIPlaysAll_Mobile.h): instead of
-    //  the board comes a page for the Raspberry Pi that the phone is plugged
-    //  into, with what was kept of it filled in.
+    //  the board comes the page of the phone on this computer's USB (AIPlaysAll_PhoneUsb).
+    //  What was kept: an address of a Raspberry Pi from before 12 Dec 2026 is no longer used.
     QString mobile_host;
     int mobile_port = 8765;
     QString mobile_token;
@@ -201,10 +201,6 @@ struct SetupRequest{
     //  Empty: the button is not offered. "found": when nothing answers there, an
     //  address on this network where the agent does answer (the page offers it).
     std::function<bool(const QString& host, int port, const QString& token, QString& message, QString& found)> mobile_check;
-    //  "Get it from the Pi": reads the token on the Pi over SSH with its user and password (see
-    //  fetch_pi_token()). Called on a thread of its own; empty and "error" when it did not work.
-    //  Empty: the link is there, but does nothing.
-    std::function<QString(const QString& host, const QString& user, const QString& password, QString& error)> mobile_fetch_token;
     //  The phone on this computer's USB (see AIPlaysAll_PhoneUsb.h), each may be empty:
     //  "prepare": called when its page opens, gets adb ready on a thread of its own, so that the phone asks
     //  to allow USB debugging early; "status": what that is doing now (empty: nothing), asked while the page
@@ -314,16 +310,13 @@ struct SetupResult{
     bool console_chosen = false;
     QString console_code;
 
-    //  The page of the Raspberry Pi was answered (the console is a phone): what
-    //  was typed there.
+    //  The page of the phone was answered (the console is a phone): its address ("usb") and the token of its agent.
     bool mobile_done = false;
     QString mobile_host;
     int mobile_port = 8765;
     QString mobile_token;
-    //  The SD card of a new Raspberry Pi was prepared in the setup: mobile_host and mobile_token are its address and token.
-    bool mobile_card = false;
-    //  The phone is straight on this computer's USB, without a Raspberry Pi (the tile "Android phone, direct"):
-    //  mobile_host is then "usb" (AIPlaysAll_PhoneUsb).
+    //  The phone is straight on this computer's USB (the tile "Android phone"): mobile_host is then
+    //  "usb" (AIPlaysAll_PhoneUsb). Always so for a phone since 12 Dec 2026 (no Raspberry Pi).
     bool mobile_usb = false;
 
     //  The page of a console over the network was answered (the Wii U, the

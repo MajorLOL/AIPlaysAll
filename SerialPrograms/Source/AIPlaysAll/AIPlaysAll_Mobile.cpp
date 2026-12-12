@@ -52,7 +52,6 @@
 #include "AIPlaysAll_FFmpeg.h"
 #include "AIPlaysAll_PhoneH264.h"
 #include "AIPlaysAll_PhoneUsb.h"
-#include "AIPlaysAll_PiFinder.h"
 #include "AIPlaysAll_PiTls.h"
 #include "AIPlaysAll_PokemonGo.h"
 #include "AIPlaysAll_PokemonGoBattle.h"
@@ -1104,151 +1103,6 @@ QString mobile_problem(const QString& error){
     return error.trimmed();
 }
 
-//  ssh asks this program for the password of the Raspberry Pi (fetch_pi_token): it is in the
-//  environment that fetch_pi_token gave ssh, and only there.
-bool is_askpass(){
-    return qEnvironmentVariable("AIPLAYSALL_ASKPASS") == "1";
-}
-int run_askpass(){
-    const QByteArray secret = qgetenv("AIPLAYSALL_ASKPASS_SECRET") + "\n";
-    //  The program has no console: its output is the pipe that ssh gave it.
-    return fwrite(secret.constData(), 1, (size_t)secret.size(), stdout) == (size_t)secret.size() && fflush(stdout) == 0 ? 0 : 1;
-}
-
-QString fetch_pi_token(const QString& host, const QString& user, const QString& password, QString& error){
-    QString address = host.trimmed();
-    const int colon = (int)address.lastIndexOf(':');
-    if (colon > 0 && !address.contains("]") && address.count(':') == 1){
-        address = address.left(colon);
-    }
-    if (address.isEmpty() || user.trimmed().isEmpty()){
-        error = tr_ui("Type the address of the Raspberry Pi and its user first.");
-        return QString();
-    }
-    QString ssh = QStandardPaths::findExecutable("ssh");
-#ifdef _WIN32
-    if (ssh.isEmpty()){
-        const QString system = qEnvironmentVariable("SystemRoot", "C:\\Windows") + "\\System32\\OpenSSH\\ssh.exe";
-        if (QFile::exists(system)){
-            ssh = system;
-        }
-    }
-#endif
-    if (ssh.isEmpty()){
-        error = tr_ui("SSH is not on this computer. In Windows: Settings, System, Optional features, add OpenSSH Client.");
-        return QString();
-    }
-    QProcess process;
-    QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
-    environment.insert("SSH_ASKPASS", QDir::toNativeSeparators(QCoreApplication::applicationFilePath()));
-    environment.insert("SSH_ASKPASS_REQUIRE", "force");
-    environment.insert("DISPLAY", "aiplaysall:0");
-    environment.insert("AIPLAYSALL_ASKPASS", "1");
-    environment.insert("AIPLAYSALL_ASKPASS_SECRET", password);
-    process.setProcessEnvironment(environment);
-    //  A Pi that was written again has a new key: it is taken (accept-new only takes a key it does not know yet).
-    process.start(ssh, {
-        "-o", "StrictHostKeyChecking=accept-new",
-        "-o", "ConnectTimeout=10",
-        "-o", "NumberOfPasswordPrompts=1",
-        "-T",
-        user.trimmed() + "@" + address,
-        "python3 ~/aiplaysall-agent/aiplaysall_agent.py --print-token"
-    });
-    if (!process.waitForStarted(5000)){
-        error = tr_ui("SSH could not be started.");
-        return QString();
-    }
-    process.closeWriteChannel();
-    if (!process.waitForFinished(40000)){
-        process.kill();
-        process.waitForFinished(2000);
-        error = tr_ui("The Raspberry Pi did not answer over SSH in time.");
-        return QString();
-    }
-    const QString out = QString::fromLocal8Bit(process.readAllStandardOutput());
-    const QString err = QString::fromLocal8Bit(process.readAllStandardError());
-    static const QRegularExpression TOKEN("^[A-Za-z0-9_-]{16,128}$");
-    for (const QString& raw : out.split('\n')){
-        const QString line = raw.trimmed();
-        if (TOKEN.match(line).hasMatch()){
-            return line;
-        }
-    }
-    const QString e = err.toLower();
-    if (e.contains("permission denied")){
-        error = tr_ui("The user or the password of the Pi is wrong.");
-    }else if (e.contains("could not resolve") || e.contains("name or service not known") || e.contains("no such host")){
-        error = tr_ui("The Pi was not found by this address. Type its IP address instead.");
-    }else if (e.contains("timed out") || e.contains("refused") || e.contains("unreachable")){
-        error = tr_ui("The Pi does not answer over SSH. Is it on, and on the same network?");
-    }else if (e.contains("no such file") || e.contains("can't open file")){
-        error = tr_ui("The agent is not installed on the Pi for this user.");
-    }else{
-        const QStringList lines = err.trimmed().split('\n', Qt::SkipEmptyParts);
-        error = tr_ui("The token could not be read from the Pi.") + (lines.isEmpty() ? QString() : " (" + lines.last().trimmed() + ")");
-    }
-    return QString();
-}
-
-namespace{
-
-//  The agent did not answer at the address that was typed (its name is not found, or nothing answers there):
-//  it is looked for on this computer's own network (AIPlaysAll_PiFinder). Always false: an address that was
-//  found is proposed in "found", the page asks before it takes it.
-bool look_on_network(const QString& host, int port, const QString& error, QString& message, QString& found){
-    const bool name_unknown = error.toLower().contains("host not found");
-    QStringList searched;
-    QElapsedTimer clock;
-    clock.start();
-    std::vector<FoundAgent> agents = find_pi_agents(port, 3500, &searched);
-    agents.erase(std::remove_if(agents.begin(), agents.end(), [&](const FoundAgent& one){
-        return one.address == host;
-    }), agents.end());
-    global_logger_tagged().log(
-        QString("Phone: %1:%2 does not answer (%3); looked on %4 for the agent in %5 ms: %6.")
-            .arg(host).arg(port).arg(error, searched.isEmpty() ? QString("no network") : searched.join(", "))
-            .arg(clock.elapsed())
-            .arg(agents.empty() ? QString("not found") : agents.front().address + " (agent " + agents.front().version + ")")
-            .toStdString()
-    );
-    const QString meant = meant_pi_name(host);
-    if (!agents.empty()){
-        found = agents.front().address;
-        message = name_unknown
-            ? tr_ui("%1 is not found, but the AIPlaysAll agent answers on this network at %2.").arg(host, found)
-            : tr_ui("No answer at %1, but the AIPlaysAll agent answers on this network at %2.").arg(host, found);
-        message += "\n" + tr_ui("Press 'Use %1' to take that address and test it.").arg(found);
-        if (!meant.isEmpty()){
-            message += "\n" + tr_ui("Did you mean %1? That is the name the SD card gives the Pi.").arg(meant);
-        }
-        if (agents.size() > 1){
-            message += "\n" + tr_ui("More than one agent answers: %1. Each Pi has its own token, so check that this is the right one.")
-                .arg([&]{
-                    QStringList all;
-                    for (const FoundAgent& one : agents){
-                        all << one.address;
-                    }
-                    return all.join(", ");
-                }());
-        }
-        return false;
-    }
-    message = name_unknown
-        ? tr_ui("%1 is not found, and no AIPlaysAll agent answers anywhere on this network.").arg(host)
-        : tr_ui("No answer at %1, and no AIPlaysAll agent answers anywhere on this network.").arg(host);
-    if (!meant.isEmpty()){
-        message += "\n" + tr_ui("Did you mean %1? That is the name the SD card gives the Pi.").arg(meant);
-    }
-    message += "\n" + tr_ui("Check that the Pi has power and that the SD card is pushed all the way in: with a card that is not in properly the Pi does not start at all.");
-    message += "\n" + tr_ui("Just after its first start the Pi needs 10 to 15 minutes before it answers: wait and test again.");
-    message += "\n" + tr_ui("Still nothing? Check the Wi-Fi name and password on the SD card page, or use a network cable.");
-    message += "\n" + tr_ui("Put the SD card in this computer: aiplaysall/install.log on it says how far the Pi got.");
-    return false;
-}
-
-}
-
 //  The phone on this computer's USB: what went wrong, in plain words, and what to do about it (one step a line).
 QString usb_problem(const QString& error){
     const QString e = error.toLower();
@@ -1321,6 +1175,8 @@ bool check_usb_phone(const QString& token, QString& message){
 }
 
 bool check_mobile(const QString& host, int port, const QString& token, QString& message, QString* found){
+    //  (Was where an agent found elsewhere on the network went: the Pi finder is gone with the phone on a Raspberry Pi.)
+    (void)found;
     if (host.trimmed().isEmpty()){
         message = tr_ui("Type the address of the Raspberry Pi first.");
         return false;
@@ -1336,9 +1192,6 @@ bool check_mobile(const QString& host, int port, const QString& token, QString& 
     const MobileAgent agent(host.trimmed(), port, token.trimmed(), 4000);
     QString error;
     if (!agent.ping(&error)){
-        if (found != nullptr && error.contains("cannot reach") && !PhoneUsb::is_usb(host)){
-            return look_on_network(host.trimmed(), port, error, message, *found);
-        }
         message = tr_ui("No answer: %1.").arg(mobile_problem(error));
         const QString advice = mobile_advice(error);
         if (!advice.isEmpty()){
@@ -2642,19 +2495,6 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
         }else{
             check(!PiTls::pinned("127.0.0.1", port), "no openssl here: the agent has no TLS, and the requests stay plain");
         }
-    }
-
-    //  Looking for the Pi on the network (AIPlaysAll_PiFinder): the agent is found by its answer.
-    {
-        QStringList finder;
-        const int finder_failures = run_pi_finder_checks(finder);
-        for (const QString& line : finder){
-            check(line.startsWith("ok:"), "Pi finder: " + line.mid(8));
-        }
-        check(finder_failures == 0, "the checks of the Pi finder");
-        const std::vector<FoundAgent> agents = probe_agents(QStringList{"127.0.0.1"}, port, 5000, true);
-        check(agents.size() == 1 && agents[0].address == "127.0.0.1" && !agents[0].version.isEmpty(),
-            "the agent is found by its answer to /v1/ping (" + QString::number(agents.size()) + ")");
     }
 
     //  The token.

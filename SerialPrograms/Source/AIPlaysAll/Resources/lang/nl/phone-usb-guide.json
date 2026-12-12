@@ -1,0 +1,11 @@
+{
+ "@what": "AIPlaysAll: de telefoon alleen nog via USB op de computer (consolegids), in deze taal.",
+ "No board (USB on the computer)": "Geen board (USB op de computer)",
+ "The phone sends its screen over USB": "De telefoon stuurt zijn scherm via USB",
+ "The phone is plugged straight into the computer over USB. AIPlaysAll sees its screen and taps it itself, with adb and scrcpy's server. There is no board, no capture card and no Raspberry Pi.": "De telefoon zit direct via USB aan de computer. AIPlaysAll ziet zelf het scherm en tikt erop, met adb en de server van scrcpy. Er is geen board, geen capture card en geen Raspberry Pi.",
+ "An Android phone with USB debugging turned on, and a USB cable that carries data.": "Een Android-telefoon met USB-foutopsporing aan, en een USB-kabel die data doorgeeft.",
+ "In the setup, pick Android phone and press Test the connection: the screen of the phone should appear.": "Kies in de setup Android phone en druk op Verbinding testen: het scherm van de telefoon hoort te verschijnen.",
+ "Slower than a board: every tap goes through the phone's own input, and the picture comes as video over USB. Fine for Pokemon GO, not for games where a fraction of a second counts.": "Trager dan een board: elke tik gaat via de eigen invoer van de telefoon, en het beeld komt als video via USB. Prima voor Pokemon GO, niet voor games waarin een fractie van een seconde telt.",
+ "The phone straight on the computer's USB: the picture as video from scrcpy's server and the taps through its control, with no network in between.": "De telefoon direct op de USB van de computer: het beeld als video van de server van scrcpy en de tikken via zijn besturing, zonder netwerk ertussen.",
+ "New, being looked at: a gamepad over UHID, for games with buttons.": "Nieuw, wordt bekeken: een gamepad via UHID, voor games met knoppen."
+}

@@ -136,7 +136,6 @@
 #include "AIPlaysAll_Panel.h"
 #include "AIPlaysAll_Updater.h"
 #include "AIPlaysAll_Mobile.h"
-#include "AIPlaysAll_PiAgentUpdate.h"
 #include "miniz-3.1.1/miniz.h"
 
 namespace PokemonAutomation{
@@ -3132,90 +3131,6 @@ int check_updates(Logger& logger){
         about->close();
         about.reset();
         check(transport.calls.size() == 2 && transport.calls[1]->aborted, "closing the window stops the check");
-    }
-
-    //  The agent on the Raspberry Pi (AIPlaysAll_PiAgentUpdate.h): a fake agent
-    //  on this computer that runs 0.5.0 until it is asked to update.
-    {
-        QWidget none;
-        QVBoxLayout* none_layout = new QVBoxLayout(&none);
-        add_pi_agent_update(none, none_layout, PiAgentAddress());
-        check(none.findChild<QPushButton*>("ppAboutPiAgentButton") == nullptr, "no Raspberry Pi in the setup: nothing about it");
-
-        QTcpServer server;
-        check(server.listen(QHostAddress::LocalHost), "the fake agent listens");
-        QString version = "0.5.0";
-        int update_posts = 0;
-        QString commit_asked;
-        QObject::connect(&server, &QTcpServer::newConnection, &server, [&]{
-            while (QTcpSocket* socket = server.nextPendingConnection()){
-                std::shared_ptr<QByteArray> data = std::make_shared<QByteArray>();
-                QObject::connect(socket, &QTcpSocket::readyRead, socket, [&, socket, data]{
-                    *data += socket->readAll();
-                    const qsizetype end = data->indexOf("\r\n\r\n");
-                    if (end < 0){
-                        return;
-                    }
-                    static const QRegularExpression LENGTH("Content-Length: *([0-9]+)", QRegularExpression::CaseInsensitiveOption);
-                    const QRegularExpressionMatch length = LENGTH.match(QString::fromLatin1(data->left(end)));
-                    const qsizetype need = length.hasMatch() ? length.captured(1).toLongLong() : 0;
-                    if (data->size() < end + 4 + need){
-                        return;
-                    }
-                    const QByteArray line = data->left(data->indexOf("\r\n"));
-                    const QByteArray body = data->mid(end + 4, need);
-                    QByteArray answer = "{}";
-                    if (line.startsWith("GET /v1/ping ")){
-                        answer = "{\"ok\": true, \"agent\": \"aiplaysall-agent\", \"version\": \"" + version.toUtf8() +
-                            "\", \"features\": [\"update\"]}";
-                    }else if (line.startsWith("POST /v1/update ")){
-                        update_posts++;
-                        commit_asked = QJsonDocument::fromJson(body).object().value("commit").toString();
-                        version = NEWEST_AGENT;
-                        answer = "{\"started\": true, \"running\": true}";
-                    }else if (line.startsWith("GET /v1/update ")){
-                        answer = "{\"running\": false, \"log\": \"== done (0) ==\"}";
-                    }
-                    socket->write(
-                        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " +
-                        QByteArray::number(answer.size()) + "\r\nConnection: close\r\n\r\n" + answer
-                    );
-                    socket->disconnectFromHost();
-                });
-                QObject::connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
-            }
-        });
-
-        PiAgentAddress address;
-        address.host = "127.0.0.1";
-        address.port = server.serverPort();
-        address.token = "test";
-        QWidget page;
-        QVBoxLayout* page_layout = new QVBoxLayout(&page);
-        add_pi_agent_update(page, page_layout, address);
-        QPushButton* button = page.findChild<QPushButton*>("ppAboutPiAgentButton");
-        QLabel* status = page.findChild<QLabel*>("ppAboutPiAgentStatus");
-        check(button != nullptr && status != nullptr, "a Raspberry Pi in the setup: the button and its answer");
-        if (button != nullptr && status != nullptr){
-            for (int c = 0; c < 50 && !button->isEnabled(); c++){
-                let_run(100);
-            }
-            check(
-                button->isEnabled() && status->text().contains("0.5.0") && status->text().contains(NEWEST_AGENT) &&
-                button->text().contains(NEWEST_AGENT),
-                "an older agent: its version, the one of this build, and the button to update"
-            );
-            button->click();
-            for (int c = 0; c < 150 && !button->isEnabled(); c++){
-                let_run(100);
-            }
-            check(update_posts == 1, "the button asks the Pi once to update");
-            check(commit_asked.isEmpty() || QRegularExpression("^[0-9a-f]{40}$").match(commit_asked).hasMatch(), "with the commit of this build, or none");
-            check(
-                button->isEnabled() && status->text().contains(NEWEST_AGENT) && !button->text().contains(NEWEST_AGENT),
-                "the new agent answers: done"
-            );
-        }
     }
 
     logger.log(

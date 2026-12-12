@@ -677,10 +677,12 @@ public:
 
     virtual void program(ProgramEnvironment& env, CancellableScope& scope) override{
         GlobalSettings& global = GlobalSettings::instance();
-        const QString host = QString::fromStdString(std::string(global.MOBILE_HOST)).trimmed();
+        QString host = QString::fromStdString(std::string(global.MOBILE_HOST)).trimmed();
         const int port = (int)global.MOBILE_PORT.current_value();
         if (host.isEmpty()){
-            throw UserSetupError(env.logger(), "The address of the Raspberry Pi is not set. Open the setup (Settings, \"Open the setup\") and pick the Android phone as the console: it asks for the Raspberry Pi.");
+            //  No phone in the setup yet: the phone is on this computer's USB (no Raspberry Pi since 12 Dec 2026).
+            env.log("No phone in the setup yet: the phone on this computer's USB is used.");
+            host = "usb";
         }
         //  GO Battle League is played against real people: the biggest risk of a ban, and not for a stream.
         if (m_preset.kind == Kind::BATTLES || battles_on()){

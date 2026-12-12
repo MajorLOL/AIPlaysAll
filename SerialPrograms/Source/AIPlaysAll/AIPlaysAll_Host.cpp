@@ -1026,7 +1026,7 @@ int run_host_test(QApplication& application, const QString& folder){
         }
         window.close();
     };
-    typing_in("ci-host-d", "Test typing", "pi-card", "D: the page of the SD card", "host-d-pi-card.png");
+    typing_in("ci-host-d", "Test typing", "net-wiiu", "D: the page of the Wii U's address", "host-d-net-wiiu.png");
     typing_in("ci-host-e", "Test the settings", "settings", "E: the search of the settings", "host-e-settings.png");
 
     //  ---- F. An installation that is started on its own, as an update starts the program again

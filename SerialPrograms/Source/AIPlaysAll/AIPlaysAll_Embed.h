@@ -92,7 +92,7 @@ bool describe_child_window(quintptr parent, qint64 pid, QSize* child_size, QSize
 //  installation is doing when it has not made its window in the main window.
 QString describe_process_windows(qint64 pid);
 
-//  A probe started with AIPLAYSALL_EMBED_PROBE_PAGE=pi-card is the setup on the page of the SD card of the Raspberry Pi.
+//  A probe started with AIPLAYSALL_EMBED_PROBE_PAGE=net-wiiu is the setup on the page of the Wii U's address.
 //  The test clicks in its first field and types, as a person does (Windows): first with "host" (the main window) in front,
 //  then after another window was. What was in the field and what it became each time.
 struct ProbePageTyping{

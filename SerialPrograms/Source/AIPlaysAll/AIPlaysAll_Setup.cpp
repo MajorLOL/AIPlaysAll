@@ -111,7 +111,6 @@
 #include "AIPlaysAll_Mobile.h"
 #include "AIPlaysAll_NetConsoles.h"
 #include "AIPlaysAll_Panel.h"
-#include "AIPlaysAll_PiCard.h"
 #include "AIPlaysAll_RunHealth.h"
 #include "AIPlaysAll_RunStats.h"
 #include "AIPlaysAll_Usage.h"
@@ -1242,20 +1241,12 @@ public:
             m_ready_skip << console;
         }
     }
-    //  The phone: the page of its Raspberry Pi, in place of the board.
-    void go_pi();
-    //  The phone straight on this computer's USB: its page, in place of the Raspberry Pi.
+    //  The phone, straight on this computer's USB: its page, in place of the board.
+    //  (A phone on a Raspberry Pi is no longer offered: USB only.)
     void go_phone_usb();
-    //  The page of the phone that was picked: go_phone_usb() or go_pi().
     void go_phone(){
-        if (m_result.mobile_usb){
-            go_phone_usb();
-        }else{
-            go_pi();
-        }
+        go_phone_usb();
     }
-    //  A new Raspberry Pi: its SD card first ("token": the token of the agent that is filled in already).
-    void go_pi_card(const QString& token = QString());
     //  The Wii U, the Vita and the 3DS: the page of their connection, in place of the board.
     void go_net(const QString& route = QString());
     //  The controllers that the program cannot work yet, with what to use instead.
@@ -1367,18 +1358,10 @@ public:
     }
     //  The console is chosen: the question of the board follows (or, when it
     //  is not asked, what comes after the installation). A phone has no board:
-    //  its Raspberry Pi comes instead.
+    //  the page of the phone on this computer's USB comes instead.
     void end_console(){
-        if (m_result.console_chosen && m_result.console_code == "mobile" && m_result.mobile_usb){
-            //  Straight on this computer's USB: no Raspberry Pi, no SD card.
+        if (m_result.console_chosen && m_result.console_code == "mobile"){
             go_phone();
-        }else if (m_result.console_chosen && m_result.console_code == "mobile"){
-            //  No Raspberry Pi known yet: its SD card is the first step.
-            if (m_request.mobile_host.trimmed().isEmpty() && !m_result.mobile_done && !m_result.mobile_card){
-                go_pi_card(m_request.mobile_token);
-            }else{
-                go_pi();
-            }
         }else if (m_console_again){
             m_console_again = false;
             go_games(m_games_back);
@@ -1408,7 +1391,7 @@ public:
             end_installation();
         }
     }
-    //  The page of the Raspberry Pi is over: what comes after the installation
+    //  The page of the phone is over: what comes after the installation
     //  (or the games, when the console was picked again from them).
     void end_pi(){
         if (m_console_again){
@@ -4849,10 +4832,6 @@ public:
 
 //  "usb": the phone on this computer's USB, without a Raspberry Pi.
 QPixmap phone_picture(bool usb = false);
-//  The address of the phone that means "on this computer's USB" (AIPlaysAll_PhoneUsb).
-bool is_usb_address(const QString& host){
-    return host.trimmed().compare("usb", Qt::CaseInsensitive) == 0;
-}
 
 //  "You are done!": the last step of the setup. With a phone as the console
 //  ("phone") it is the one after the page of the Raspberry Pi: the same step
@@ -11662,8 +11641,8 @@ struct ConsoleInfo{
     //  The program can be used with it now. The others are shown on the screen
     //  already, dimmed and with a dashed outline, and cannot be picked.
     bool supported;
-    //  The phone straight on this computer's USB, without a Raspberry Pi
-    //  (AIPlaysAll_PhoneUsb): the same console "mobile", a page of its own.
+    //  The phone straight on this computer's USB (AIPlaysAll_PhoneUsb): the
+    //  console "mobile", with a page of its own in place of the board.
     bool phone_usb = false;
 };
 //  The supported consoles come first, as the large tiles.
@@ -11677,13 +11656,11 @@ struct ConsoleInfo{
 constexpr ConsoleInfo CONSOLES[] = {
     {"switch",      "Nintendo Switch",      "Switch 1 and the OLED model",          true},
     {"switch2",     "Nintendo Switch 2",    "International and Japan-only models",  true},
-    //  An Android phone on a Raspberry Pi (Mobile/): no board, no capture
-    //  card; the Raspberry Pi is both.
-    {"mobile",      "Android phone",        "On a Raspberry Pi, over USB",          true},
-    //  The same phone without a Raspberry Pi: into this computer's USB, where
+    //  An Android phone, into this computer's USB: no board, no capture card,
     //  AIPlaysAll is its agent itself (adb and scrcpy's server, the address
-    //  "usb"). Experimental: not tried with a real phone on a computer yet.
-    {"mobile",      "Android phone, direct", "Straight into this computer over USB, no Raspberry Pi", true, true},
+    //  "usb"). The phone on a Raspberry Pi is no longer offered (12 Dec 2026).
+    //  Experimental: not tried with a real phone on a computer yet.
+    {"mobile",      "Android phone",        "Straight into this computer over USB, no Raspberry Pi", true, true},
     //  The ESP32-S3 as the Switch's wired controller (a HORIPAD S): a plain
     //  USB gamepad, which the PlayStation 3 takes. Experimental: not tried
     //  on a PlayStation 3 yet.
@@ -11756,13 +11733,9 @@ public:
         if (canvas.result().console_chosen){
             kept = canvas.result().console_code;
         }
-        //  A phone: on its Raspberry Pi, or straight on this computer's USB
-        //  (picked a moment ago, or the address "usb" that was kept).
-        const bool usb = canvas.result().console_chosen
-            ? canvas.result().mobile_usb
-            : is_usb_address(canvas.request().mobile_host);
+        //  A phone is always the one on this computer's USB (also one that was kept on a Raspberry Pi).
         for (int c = 0; c < CONSOLE_COUNT; c++){
-            if (CONSOLES[c].supported && kept == CONSOLES[c].code && (kept != "mobile" || CONSOLES[c].phone_usb == usb)){
+            if (CONSOLES[c].supported && kept == CONSOLES[c].code){
                 m_selected = c;
             }
         }
@@ -12331,12 +12304,12 @@ private:
 
 
 //  ---------------------------------------------------------------------
-//  The phone: the Raspberry Pi that it is plugged into. It comes in place of
-//  the board (the Raspberry Pi is the microcontroller of a phone).
+//  The phone on this computer's USB, and the consoles over the network: they
+//  come in place of the board.
 //  ---------------------------------------------------------------------
 
 //  A line of text over the screen, in the look of the setup: one of the fields
-//  of the page of the Raspberry Pi. Enter asks for the test of the connection.
+//  of the page of a console over the network. Enter asks for the test of the connection.
 class PiField : public QLineEdit{
 public:
     explicit PiField(QWidget* parent)
@@ -12376,700 +12349,6 @@ struct PiCheck{
     std::atomic<bool> done{false};
     bool ok = false;
     QString message;
-    QString found;      //  the agent did not answer at the address, but does at this one on the network
-};
-//  The token read on the Pi over SSH ("Get it from the Pi"), written by the thread that reads it.
-struct PiFetch{
-    std::atomic<bool> done{false};
-    QString token;
-    QString error;
-};
-
-//  A new Raspberry Pi for the phone: its SD card is prepared here first (AIPlaysAll_PiCard), the first step when no Pi is known
-//  yet.  "My Pi is already set up" goes on to the page of the Pi.
-class PiCardPage : public Page{
-public:
-    PiCardPage(Canvas& canvas, const QString& token)
-        : m_canvas(&canvas)
-    {
-        m_panel = PiCard::make_panel(&canvas, token, [this](const QString& host, const QString& made){
-            SetupResult& result = m_canvas->result();
-            result.mobile_card = true;
-            result.mobile_host = host;
-            result.mobile_port = 8765;
-            result.mobile_token = made;
-            //  The card is ready: on to the next page by itself, after a moment to read that it is.  The timer belongs to the
-            //  panel, so it goes with this page when Continue was pressed already.
-            if (m_panel != nullptr){
-                Canvas* canvas = m_canvas;
-                QTimer::singleShot(2500, m_panel.data(), [canvas]{ canvas->go_pi(); });
-            }
-        });
-        m_panel->hide();
-        canvas.set_focus_id("pi-have");
-    }
-    virtual ~PiCardPage() override{
-        if (m_panel != nullptr){
-            m_panel->hide();
-            delete m_panel.data();
-        }
-    }
-
-    virtual const char* name() const override{
-        return "pi-card";
-    }
-    virtual QString state() const override{
-        return QString("busy=%1;card=%2;mode=%3").arg(
-            busy() ? "yes" : "no", m_canvas->result().mobile_card ? "ready" : "none", manual() ? "manual" : "card"
-        );
-    }
-
-    virtual void paint(Canvas& canvas, QPainter& painter, double t) override{
-        const Intro in = intro_for(canvas);
-        const int states[3] = {0, 1, 2};
-        draw_stepper(canvas, painter, states, prog(t, in.head - 0.05, in.head + 0.7));
-        const bool by_hand = manual();
-        const QString heading = by_hand ? T("Set up the Raspberry Pi by hand") : T("Prepare the SD card of the Raspberry Pi");
-        draw_heading(painter, heading, 140, 150, 72, prog(t, in.head, in.head + 0.9), 1.0, 1640);
-        const QString sub = by_hand
-            ? T("Follow the steps one by one: copy each command with its button and run it on the Pi. When they are done, press 'The Pi is set up'.")
-            : T("Fill in the Pi and the Wi-Fi, pick the SD card and press Run. AIPlaysAll writes Raspberry Pi OS to it, and the Pi installs the AIPlaysAll agent itself the first time it starts.");
-        const double sub_y = 150 + heading_height(heading, 72, 1640) + 18;
-        draw_sub(painter, sub, 140, sub_y, prog(t, in.sub, in.sub + 0.8), 1.0, 30, 1640);
-        const double top = sub_y + sub_height(sub, 30, 1640) + 30;
-        const double shown = eo(prog(t, in.bar, in.bar + 0.7));
-
-        //  The fields, the card, Run and what is going on: the widget of AIPlaysAll_PiCard.
-        place(QRectF(140, top, 1040, std::max(200.0, 930 - top)), shown >= 0.99 && canvas.page_fade() >= 0.98);
-
-        //  What happens, at the right: what Windows and the phone ask on the way, and what to answer, in steps.
-        const QFont font = ui_font(21, 500);
-        const double line_height = 21 * 1.35;
-        draw_text(painter, T("What to do"), 1236, top - 4, ui_font(26, 700), with_alpha(ORANGE, shown));
-        const QStringList steps = by_hand
-            ? QStringList{
-                T("Paste a copied command in PowerShell with a right click, and press Enter."),
-                T("A command that fails can be run again, for example when the network or the clock was not ready yet."),
-                T("On the phone: 'Allow USB debugging?' comes up. Tick 'Always allow from this computer' and tap Allow."),
-                T("Rather let AIPlaysAll do it? Choose 'Automatic' at the top: it writes the card, and the Pi does every step itself."),
-            }
-            : QStringList{
-                T("Wi-Fi name: type the name of your Wi-Fi, or leave it empty and plug the Pi into the router with a network cable."),
-                T("Windows asks whether 'Console Window Host' may make changes: click Yes. AIPlaysAll needs this to write the card."),
-                T("Windows asks to check and repair bootfs, or to format a drive: click Continue without checking, or Cancel. The card is written anew anyway."),
-                T("When the card is ready, AIPlaysAll ejects it. Put it in the Pi, plug in the phone and switch the Pi on: it sets itself up in 10 to 15 minutes."),
-                T("On the phone: 'Allow USB debugging?' comes up. Tick 'Always allow from this computer' and tap Allow."),
-            };
-        double y = top + 40;
-        int number = 1;
-        for (const QString& step : steps){
-            const QStringList lines = wrap_text(font, step, 520);
-            const QPointF center(1250, y + 14);
-            painter.setPen(Qt::NoPen);
-            painter.setBrush(with_alpha(ORANGE, 0.9 * shown));
-            painter.drawEllipse(center, 13, 13);
-            painter.setFont(ui_font(18, 700));
-            painter.setPen(with_alpha(QColor(30, 18, 14), shown));
-            painter.drawText(QRectF(center.x() - 13, center.y() - 13, 26, 26), Qt::AlignCenter, QString::number(number++));
-            for (const QString& one : lines){
-                draw_text(painter, one, 1278, y, font, white(0.8 * shown));
-                y += line_height;
-            }
-            y += 12;
-        }
-        //  Why Continue is grey: it opens when the settings are on the card.
-        if (!busy() && !canvas.result().mobile_card){
-            const QStringList lines = wrap_text(font, by_hand
-                ? T("Continue opens when you press 'The Pi is set up'.")
-                : T("Continue opens when the settings are on the card. Is Raspberry Pi OS on it but not the settings? Put the card back in, tick 'only add the settings' and press Run."), 540);
-            y += 6;
-            //  Only when it fits above the buttons.
-            for (const QString& one : y + (double)lines.size() * line_height <= 940 ? lines : QStringList()){
-                draw_text(painter, one, 1236, y, font, with_alpha(ORANGE, 0.9 * shown));
-                y += line_height;
-            }
-        }
-
-        const double b = eo(prog(t, in.buttons, in.buttons + 0.5));
-        const bool idle = !busy();
-        draw_button(canvas, painter, "back", T("Back"), 136 + 26, 960, ButtonKind::LINK, std::min(1.0, b * 1.35), idle);
-        draw_chevron_back(painter, QPointF(136 + 8, 982), white(0.7 * b * (idle ? 1.0 : 0.35)));
-        const QString have = T("My Pi is already set up");
-        const QString text = T("Continue");
-        const double continue_x = 1780 - button_width(text, ButtonKind::PRIMARY);
-        draw_button(canvas, painter, "pi-have", have, continue_x - 32 - button_width(have, ButtonKind::LINK), 960, ButtonKind::LINK, b, idle);
-        draw_button(canvas, painter, "continue", text, continue_x, 950, ButtonKind::PRIMARY, b, idle && canvas.result().mobile_card);
-    }
-
-    virtual void activate(Canvas& canvas, const QString& id) override{
-        if (busy()){
-            return;
-        }
-        if (id == "continue" || id == "pi-have"){
-            canvas.setFocus();
-            canvas.go_pi();
-        }else if (id == "back"){
-            canvas.setFocus();
-            canvas.go_console();
-        }
-    }
-    virtual void escape_pressed(Canvas& canvas) override{
-        if (!busy()){
-            canvas.go_console();
-        }
-    }
-
-private:
-    bool busy() const{
-        return m_panel != nullptr && PiCard::panel_busy(m_panel.data());
-    }
-    bool manual() const{
-        return m_panel != nullptr && PiCard::panel_manual(m_panel.data());
-    }
-    void place(const QRectF& area, bool visible){
-        if (m_panel == nullptr){
-            return;
-        }
-        if (!visible){
-            if (!m_panel->isHidden()){
-                m_panel->hide();
-            }
-            return;
-        }
-        const QRect geometry = m_canvas->window_rect(area);
-        if (m_panel->geometry() != geometry){
-            m_panel->setGeometry(geometry);
-        }
-        const int font_px = std::max(9, (int)std::lround(22.0 * m_canvas->window_scale()));
-        if (font_px != m_font){
-            m_font = font_px;
-            m_panel->setFont(ui_font(font_px, 500));
-        }
-        if (m_panel->isHidden()){
-            m_panel->show();
-            m_panel->raise();
-        }
-    }
-
-    Canvas* m_canvas;
-    QPointer<QWidget> m_panel;
-    int m_font = 0;
-};
-
-class PiPage : public Page{
-public:
-    explicit PiPage(Canvas& canvas)
-        : m_canvas(&canvas)
-    {
-        const SetupRequest& request = canvas.request();
-        const SetupResult& result = canvas.result();
-        //  What was typed before (the page is opened again) wins over what was
-        //  kept from the last time.
-        const bool typed = result.mobile_done || result.mobile_card;
-        const QString host = typed ? result.mobile_host : request.mobile_host;
-        const int port = typed ? result.mobile_port : request.mobile_port;
-        const QString token = typed ? result.mobile_token : request.mobile_token;
-        m_host = make_field(host, "192.168.1.50");
-        m_port = make_field(QString::number(port >= 1 && port <= 65535 ? port : 8765), "8765");
-        m_port->setValidator(new QIntValidator(1, 65535, m_port));
-        m_token = make_field(token, T("The token that the installer printed"));
-        m_token->setEchoMode(QLineEdit::Password);
-        m_fetch_user = make_field("aiplaysall", "aiplaysall");
-        m_fetch_password = make_field(QString(), T("The password of the Pi"));
-        m_fetch_password->setEchoMode(QLineEdit::Password);
-        for (PiField* field : {m_fetch_user, m_fetch_password}){
-            field->on_enter = [this]{ start_fetch(); };
-            field->on_edited = nullptr;
-        }
-        canvas.set_focus_id(host.isEmpty() ? QString("continue") : QString("pi-test"));
-        if (result.mobile_card && !result.mobile_done){
-            //  The SD card was just prepared on the page before.
-            m_stage = 2;
-            m_message = T("The SD card is ready: start the Pi with it, wait 10 to 15 minutes, then test the connection.");
-        }
-    }
-    virtual ~PiPage() override{
-        for (PiField* field : {m_host, m_port, m_token, m_fetch_user, m_fetch_password}){
-            field->on_enter = nullptr;
-            field->on_edited = nullptr;
-            field->hide();
-            field->deleteLater();
-        }
-    }
-
-    virtual const char* name() const override{
-        return "pi";
-    }
-
-    virtual void step(double dt) override{
-        (void)dt;
-        if (m_check && m_check->done.load(std::memory_order_acquire)){
-            m_message = m_check->message;
-            m_found = m_check->ok ? QString() : m_check->found;
-            m_stage = m_check->ok ? 2 : 3;
-            m_check.reset();
-        }
-        if (m_fetching && m_fetching->done.load(std::memory_order_acquire)){
-            if (m_fetching->token.isEmpty()){
-                m_fetch_message = m_fetching->error;
-            }else{
-                //  Filled in, and tested at once.
-                m_token->setText(m_fetching->token);
-                m_fetch_password->clear();
-                m_fetch_message.clear();
-                m_fetch_open = false;
-                edited();
-                start_check();
-            }
-            m_fetching.reset();
-        }
-    }
-
-    virtual void paint(Canvas& canvas, QPainter& painter, double t) override{
-        const Intro in = intro_for(canvas);
-        //  The Raspberry Pi is the controller of a phone.
-        const int states[3] = {0, 1, 2};
-        draw_stepper(canvas, painter, states, prog(t, in.head - 0.05, in.head + 0.7));
-        const QString heading = T("Connect the Raspberry Pi");
-        draw_heading(painter, heading, 140, 150, 72, prog(t, in.head, in.head + 0.9), 1.0, 1640);
-        const QString sub = T("The phone is plugged into a Raspberry Pi that runs the AIPlaysAll agent. AIPlaysAll sees the screen of the phone and taps it through the Pi.");
-        const double sub_y = 150 + heading_height(heading, 72, 1640) + 18;
-        draw_sub(painter, sub, 140, sub_y, prog(t, in.sub, in.sub + 0.8), 1.0, 30, 1640);
-        const double top = sub_y + sub_height(sub, 30, 1640) + 34;
-        const double shown = eo(prog(t, in.bar, in.bar + 0.7));
-
-        //  The fields at the left: the labels here, the lines of text are widgets.
-        const QRectF host_box(140, top + 34, 780, 58);
-        const QRectF port_box(140, top + 148, 240, 58);
-        const QRectF token_box(140, top + 262, 780, 58);
-        const QFont label_font = ui_font(24, 600);
-        draw_text(painter, T("Address of the Raspberry Pi"), 144, top, label_font, white(0.7 * shown));
-        draw_text(painter, T("Port"), 144, top + 114, label_font, white(0.7 * shown));
-        draw_text(painter, T("Token"), 144, top + 228, label_font, white(0.7 * shown));
-        //  The token of a Pi that is set up already: read on the Pi over SSH.
-        {
-            const QString get = T("Get it from the Pi...");
-            draw_button(canvas, painter, "pi-fetch", get, 920 - button_width(get, ButtonKind::LINK), top + 222, ButtonKind::LINK, shown,
-                !m_fetching && m_stage != 1);
-        }
-        place(host_box, port_box, token_box, shown >= 0.99 && canvas.page_fade() >= 0.98);
-
-        //  The test of the connection, and what it found.
-        const bool can_test = canvas.request().mobile_check && m_stage != 1 && !m_host->text().trimmed().isEmpty();
-        const QString test_text = m_stage == 1 ? T("Testing...") : T("Test the connection");
-        const double test_width = draw_button(canvas, painter, "pi-test", test_text, 140, top + 348, ButtonKind::SECONDARY, shown, can_test);
-        //  The agent was not at the address, but answers at another one on this network: take that one.
-        double card_x = 140;
-        if (m_stage == 3 && !m_found.isEmpty()){
-            card_x += draw_button(canvas, painter, "pi-use", T("Use %1").arg(m_found), 140, top + 424, ButtonKind::SECONDARY, shown) + 24;
-        }
-        //  No Raspberry Pi set up yet: AIPlaysAll prepares its SD card (AIPlaysAll_PiCard).
-        draw_button(canvas, painter, "pi-card", T("No Pi yet? Prepare an SD card..."), card_x, top + 424, ButtonKind::LINK, shown, m_stage != 1);
-        if (m_stage != 0){
-            //  What the test says is made of the answer of the Pi: not translated.
-            //  Only what went wrong here: what to do about it (after a line break) is in the panel at the right.
-            const QString line = m_stage == 1 ? T("Asking the Raspberry Pi...") : m_message.section('\n', 0, 0);
-            const QColor color = m_stage == 1 ? white(0.62 * shown) : m_stage == 2 ? with_alpha(QColor(126, 214, 146), shown) : with_alpha(QColor(255, 126, 114), shown);
-            const QFont font = ui_font(23, 500);
-            const double x = 140 + test_width + 24;
-            QStringList lines = wrap_text(font, line, 920 - x);
-            while (lines.size() > 4){
-                lines.removeLast();
-            }
-            const double height = 23 * 1.35;
-            double y = top + 348 + 32 - (double)lines.size() * height / 2.0;
-            for (const QString& one : lines){
-                draw_text(painter, one, x, y, font, color);
-                y += height;
-            }
-        }
-
-        //  The steps at the right.
-        //  The steps at the right, or what to do when the test found something wrong.
-        const int cut = (int)m_message.indexOf('\n');
-        if (m_fetch_open){
-            paint_fetch(canvas, painter, QRectF(1000, top, 780, 0), shown);
-        }else if (m_stage == 3 && cut >= 0){
-            paint_advice(painter, QRectF(1000, top, 780, 0), m_message.mid(cut + 1).trimmed(), shown);
-        }else{
-            paint_steps(painter, QRectF(1000, top, 780, 0), shown);
-        }
-
-        //  The terms of the game.
-        const QRectF warning(140, 846, 1640, 84);
-        panel(painter, warning, 22, with_alpha(QColor(52, 38, 16), 0.9 * shown), with_alpha(WARN_AMBER, 0.7 * shown), 1.6);
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(with_alpha(WARN_AMBER, shown));
-        const QRectF mark(warning.left() + 24, warning.center().y() - 20, 40, 40);
-        painter.drawEllipse(mark);
-        draw_text_cy(painter, "!", mark.center().x(), mark.center().y() + 1, ui_font(28, 700), with_alpha(Qt::black, shown), Qt::AlignHCenter);
-        const QFont warning_font = ui_font(24, 500);
-        const QStringList warning_lines = wrap_text(warning_font, T("Automating Pokémon GO is against Niantic's Terms of Service and can get the account banned. Use a spare account and do it at your own risk."), warning.width() - 120);
-        const double warning_line = 24 * 1.35;
-        double wy = warning.center().y() - (double)warning_lines.size() * warning_line / 2.0;
-        for (const QString& one : warning_lines){
-            draw_text(painter, one, warning.left() + 88, wy, warning_font, white(0.88 * shown));
-            wy += warning_line;
-        }
-
-        const double b = eo(prog(t, in.buttons, in.buttons + 0.5));
-        draw_button(canvas, painter, "back", T("Back"), 136 + 26, 960, ButtonKind::LINK, std::min(1.0, b * 1.35));
-        draw_chevron_back(painter, QPointF(136 + 8, 982), white(0.7 * b));
-        const QString text = T("Continue");
-        draw_button(canvas, painter, "continue", text, 1780 - button_width(text, ButtonKind::PRIMARY), 950, ButtonKind::PRIMARY, b);
-    }
-
-    virtual void activate(Canvas& canvas, const QString& id) override{
-        if (id == "pi-test"){
-            start_check();
-        }else if (id == "pi-use"){
-            if (m_stage == 3 && !m_found.isEmpty()){
-                m_host->setText(m_found);
-                edited();
-                start_check();
-            }
-        }else if (id == "pi-fetch"){
-            m_fetch_open = !m_fetch_open;
-            m_fetch_message.clear();
-            if (m_fetch_open){
-                m_fetch_password->setFocus();
-            }
-        }else if (id == "pi-fetch-go"){
-            start_fetch();
-        }else if (id == "pi-card"){
-            if (m_stage != 1){
-                canvas.setFocus();
-                canvas.go_pi_card(m_token->text().trimmed());
-            }
-        }else if (id == "continue"){
-            proceed(canvas);
-        }else if (id == "back"){
-            canvas.go_console();
-        }
-    }
-    virtual void escape_pressed(Canvas& canvas) override{
-        canvas.go_console();
-    }
-    virtual void enter_pressed(Canvas& canvas) override{
-        proceed(canvas);
-    }
-    virtual bool set_field(const QString& id, const QString& text) override{
-        PiField* field = id == "host" ? m_host : id == "port" ? m_port : id == "token" ? m_token
-            : id == "fetch-user" ? m_fetch_user : id == "fetch-password" ? m_fetch_password : nullptr;
-        if (field == nullptr){
-            return false;
-        }
-        field->setText(text);
-        edited();
-        return true;
-    }
-    virtual QString state() const override{
-        const char* test = m_stage == 1 ? "running" : m_stage == 2 ? "ok" : m_stage == 3 ? "failed" : "idle";
-        const char* fetch = m_fetching ? "running" : m_fetch_open ? "open" : "closed";
-        return QString("host=%1;port=%2;token=%3;test=%4;message=%5;fetch=%6;fetch_message=%7;found=%8")
-            .arg(m_host->text(), m_port->text(), QString(m_token->text().isEmpty() ? "none" : "set"), QString(test), m_message, QString(fetch), m_fetch_message, m_found);
-    }
-
-private:
-    PiField* make_field(const QString& text, const QString& placeholder){
-        PiField* field = new PiField(m_canvas);
-        field->setText(text);
-        field->setPlaceholderText(placeholder);
-        field->hide();
-        field->on_enter = [this]{
-            start_check();
-        };
-        field->on_edited = [this]{
-            edited();
-        };
-        return field;
-    }
-    //  Something was typed: what the test found is of the text before.
-    void edited(){
-        if (m_stage == 2 || m_stage == 3){
-            m_stage = 0;
-            m_message.clear();
-            m_found.clear();
-        }
-    }
-    void place(const QRectF& host_box, const QRectF& port_box, const QRectF& token_box, bool visible){
-        PiField* const fields[3] = {m_host, m_port, m_token};
-        const QRectF boxes[3] = {host_box, port_box, token_box};
-        for (int c = 0; c < 3; c++){
-            PiField* field = fields[c];
-            const QRect geometry = m_canvas->window_rect(boxes[c]);
-            if (field->geometry() != geometry){
-                field->setGeometry(geometry);
-                field->setFont(ui_font(std::max(11.0, geometry.height() * 0.46), 500));
-            }
-            if (field->isVisible() != visible){
-                field->setVisible(visible);
-                if (visible){
-                    field->raise();
-                }
-            }
-        }
-        //  The user and the password of "Get it from the Pi", in the panel at the right (paint_fetch).
-        const bool fetch_visible = visible && m_fetch_open;
-        for (PiField* field : {m_fetch_user, m_fetch_password}){
-            if (field->isVisible() != fetch_visible){
-                field->setVisible(fetch_visible);
-                if (fetch_visible){
-                    field->raise();
-                }
-            }
-        }
-        //  The first time they are there: a page that has nothing yet asks for
-        //  the address first.
-        if (visible && !m_focused && m_host->text().isEmpty()){
-            m_focused = true;
-            m_host->setFocus();
-        }
-    }
-    void start_check(){
-        const SetupRequest& request = m_canvas->request();
-        if (!request.mobile_check || m_check || m_host->text().trimmed().isEmpty()){
-            return;
-        }
-        const std::function<bool(const QString&, int, const QString&, QString&, QString&)> check = request.mobile_check;
-        const QString host = m_host->text().trimmed();
-        const int port = port_value();
-        const QString token = m_token->text().trimmed();
-        std::shared_ptr<PiCheck> state = std::make_shared<PiCheck>();
-        m_check = state;
-        m_stage = 1;
-        m_message.clear();
-        //  A few seconds at most, and the screen must not stand still: another
-        //  thread asks, the page reads the answer in step().
-        std::thread([check, host, port, token, state]{
-            QString message;
-            QString found;
-            bool ok = false;
-            try{
-                ok = check(host, port, token, message, found);
-            }catch (...){
-                message = "The test could not be made.";
-            }
-            state->ok = ok;
-            state->message = message;
-            state->found = found;
-            state->done.store(true, std::memory_order_release);
-        }).detach();
-    }
-    void start_fetch(){
-        const SetupRequest& request = m_canvas->request();
-        if (!request.mobile_fetch_token || m_fetching){
-            return;
-        }
-        if (m_host->text().trimmed().isEmpty()){
-            m_fetch_message = T("Type the address of the Raspberry Pi first.");
-            return;
-        }
-        const std::function<QString(const QString&, const QString&, const QString&, QString&)> fetch = request.mobile_fetch_token;
-        const QString host = m_host->text().trimmed();
-        const QString user = m_fetch_user->text().trimmed();
-        const QString password = m_fetch_password->text();
-        std::shared_ptr<PiFetch> state = std::make_shared<PiFetch>();
-        m_fetching = state;
-        m_fetch_message.clear();
-        std::thread([fetch, host, user, password, state]{
-            QString error;
-            QString token;
-            try{
-                token = fetch(host, user, password, error);
-            }catch (...){
-                error = "The token could not be read from the Pi.";
-            }
-            state->token = token;
-            state->error = error;
-            state->done.store(true, std::memory_order_release);
-        }).detach();
-    }
-    //  "Get it from the Pi": the user and the password of the Pi, and the button that reads the token.
-    void paint_fetch(Canvas& canvas, QPainter& painter, const QRectF& place_rect, double shown){
-        const QRectF box(place_rect.left(), place_rect.top(), place_rect.width(), 540);
-        panel(painter, box, 28, with_alpha(QColor(255, 255, 255), 0.05 * shown), white(0.22 * shown), 1.4);
-        const double left = box.left() + 30;
-        const double width = box.width() - 60;
-        draw_text(painter, T("Get the token from the Pi"), left, box.top() + 20, ui_font(28, 700), with_alpha(ORANGE, shown));
-        const QFont font = ui_font(22, 500);
-        double y = box.top() + 70;
-        for (const QString& one : wrap_text(font, T("AIPlaysAll reads the token on the Pi over SSH. Type the user and the password of the Pi: the ones of the SD card."), width)){
-            draw_text(painter, one, left, y, font, white(0.75 * shown));
-            y += 22 * 1.35;
-        }
-        y += 14;
-        const QFont label_font = ui_font(22, 600);
-        draw_text(painter, T("User of the Pi"), left, y, label_font, white(0.7 * shown));
-        const QRectF user_box(left, y + 32, width, 54);
-        draw_text(painter, T("Password of the Pi"), left, y + 102, label_font, white(0.7 * shown));
-        const QRectF password_box(left, y + 134, width, 54);
-        for (auto pair : {std::make_pair(m_fetch_user, user_box), std::make_pair(m_fetch_password, password_box)}){
-            const QRect geometry = m_canvas->window_rect(pair.second);
-            if (pair.first->geometry() != geometry){
-                pair.first->setGeometry(geometry);
-                pair.first->setFont(ui_font(std::max(11.0, geometry.height() * 0.46), 500));
-            }
-        }
-        const QString go = m_fetching ? T("Reading the token...") : T("Get the token");
-        draw_button(canvas, painter, "pi-fetch-go", go, left, y + 210, ButtonKind::SECONDARY, shown,
-            !m_fetching && !m_fetch_password->text().isEmpty() && !m_host->text().trimmed().isEmpty());
-        double my = y + 286;
-        for (const QString& one : wrap_text(font, m_fetch_message, width)){
-            draw_text(painter, one, left, my, font, with_alpha(QColor(255, 126, 114), shown));
-            my += 22 * 1.35;
-        }
-    }
-    int port_value() const{
-        const int port = m_port->text().toInt();
-        return port >= 1 && port <= 65535 ? port : 8765;
-    }
-    void proceed(Canvas& canvas){
-        SetupResult& result = canvas.result();
-        result.mobile_done = true;
-        result.mobile_host = m_host->text().trimmed();
-        result.mobile_port = port_value();
-        result.mobile_token = m_token->text().trimmed();
-        //  There is no board to ask about: the setup counts as done.
-        result.board_done = true;
-        canvas.app_mobile_kept(result.mobile_host, result.mobile_port, result.mobile_token);
-        canvas.setFocus();
-        canvas.end_pi();
-    }
-
-    //  What to do on the Raspberry Pi: a panel with four steps, two of them
-    //  with the command to type. It starts at the top left of "place_rect" and
-    //  is as tall as its steps.
-    //  What to do about what the test found ("What to do: ..."), in a panel as tall as its text.
-    void paint_advice(QPainter& painter, const QRectF& place_rect, const QString& advice, double shown) const{
-        //  One step a line (mobile_advice): numbered when there are more.
-        QStringList steps;
-        for (const QString& one : advice.split('\n')){
-            QString step = one.trimmed();
-            const int colon = (int)step.indexOf(':');
-            if (steps.isEmpty() && colon > 0 && colon < 24 && step.startsWith(T("What to do"))){
-                step = step.mid(colon + 1).trimmed();
-            }
-            if (!step.isEmpty()){
-                steps << step;
-            }
-        }
-        const bool numbered = steps.size() > 1;
-        const QFont font = ui_font(24, 500);
-        const QFont number_font = ui_font(22, 700);
-        const double line = 24 * 1.4;
-        const double text_x = place_rect.left() + (numbered ? 76 : 30);
-        const double text_w = place_rect.right() - 30 - text_x;
-        std::vector<QStringList> wrapped;
-        double height = 74 + 24;
-        for (const QString& step : steps){
-            wrapped.push_back(wrap_text(font, step, text_w));
-            height += (double)wrapped.back().size() * line + (numbered ? 14 : 0);
-        }
-        const QRectF box(place_rect.left(), place_rect.top(), place_rect.width(), height);
-        panel(painter, box, 28, with_alpha(QColor(52, 30, 26), 0.92 * shown), with_alpha(ORANGE, 0.7 * shown), 1.6);
-        draw_text(painter, T("What to do"), box.left() + 30, box.top() + 20, ui_font(28, 700), with_alpha(ORANGE, shown));
-        double y = box.top() + 74;
-        for (size_t c = 0; c < wrapped.size(); c++){
-            if (numbered){
-                const QPointF center(box.left() + 46, y + 16);
-                painter.setPen(Qt::NoPen);
-                painter.setBrush(with_alpha(ORANGE, 0.9 * shown));
-                painter.drawEllipse(center, 15, 15);
-                painter.setFont(number_font);
-                painter.setPen(with_alpha(QColor(30, 18, 14), shown));
-                painter.drawText(QRectF(center.x() - 15, center.y() - 15, 30, 30), Qt::AlignCenter, QString::number(c + 1));
-            }
-            for (const QString& one : wrapped[c]){
-                draw_text(painter, one, text_x, y, font, white(0.9 * shown));
-                y += line;
-            }
-            y += numbered ? 14 : 0;
-        }
-    }
-    void paint_steps(QPainter& painter, const QRectF& place_rect, double shown) const{
-        struct Step{
-            const char* text;
-            const char* command;
-        };
-        static const Step STEPS[4] = {
-            {"Plug the phone into the Raspberry Pi with its USB cable. On the phone, turn on Developer options and USB debugging, and allow the Pi when the phone asks.", nullptr},
-            {"On the Raspberry Pi, open a terminal and download AIPlaysAll:", "git clone --depth 1 https://github.com/MajorLOL/AIPlaysAll"},
-            {"Then install the agent (as yourself, not with sudo):", "bash AIPlaysAll/Mobile/agent/install-agent.sh"},
-            {"It prints the address and the token. Type them here and test the connection.", nullptr},
-        };
-        //  The SD card was prepared by AIPlaysAll: the Pi installs itself, nothing is typed on it.
-        static const Step CARD_STEPS[4] = {
-            {"Put the SD card in the Raspberry Pi and switch it on. The first time, it installs AIPlaysAll and the agent by itself: this takes 10 to 15 minutes.", nullptr},
-            {"Plug the phone into the Raspberry Pi with its USB cable. On the phone, turn on Developer options and USB debugging, and allow the Pi when the phone asks.", nullptr},
-            {"The address and the token are filled in already. Test the connection when the 15 minutes are over.", nullptr},
-            {"No answer? Put the SD card in this computer: the file aiplaysall/install.log on it says how far the Pi got.", nullptr},
-        };
-        const Step* const steps = m_canvas->result().mobile_card ? CARD_STEPS : STEPS;
-        const double left = place_rect.left();
-        const double text_x = left + 76;
-        const double text_w = place_rect.width() - 76 - 28;
-        const QFont text_font = ui_font(22, 500);
-        QFont mono = QFontDatabase::systemFont(QFontDatabase::FixedFont);
-        mono.setPixelSize(21);
-        const double line = 22 * 1.38;
-        const double command_h = 40;
-
-        //  Heights first: the panel is as tall as its steps.
-        double total = 74;
-        QStringList lines[4];
-        for (int c = 0; c < 4; c++){
-            lines[c] = wrap_text(text_font, T(steps[c].text), text_w);
-            total += (double)lines[c].size() * line + (steps[c].command != nullptr ? 8 + command_h : 0) + 18;
-        }
-        total += 10;
-        const QRectF box(left, place_rect.top(), place_rect.width(), total);
-        panel(painter, box, 28, with_alpha(PANEL, 0.88 * shown), white(0.2 * shown), 1.6);
-        draw_text(painter, T("On the Raspberry Pi"), left + 30, box.top() + 20, ui_font(28, 700), white(shown));
-        double y = box.top() + 74;
-        for (int c = 0; c < 4; c++){
-            const QRectF circle(left + 28, y - 2, 34, 34);
-            painter.setPen(Qt::NoPen);
-            painter.setBrush(with_alpha(ORANGE, shown));
-            painter.drawEllipse(circle);
-            draw_text_cy(painter, QString::number(c + 1), circle.center().x(), circle.center().y() + 1, ui_font(22, 700), with_alpha(Qt::black, shown), Qt::AlignHCenter);
-            for (const QString& one : lines[c]){
-                draw_text(painter, one, text_x, y, text_font, white(0.82 * shown));
-                y += line;
-            }
-            if (steps[c].command != nullptr){
-                y += 8;
-                const QRectF code(text_x, y, text_w, command_h);
-                panel(painter, code, 10, with_alpha(Qt::black, 0.55 * shown), white(0.14 * shown), 1.2);
-                //  A longer command gets a smaller type before it runs out of its box.
-                const QString command = QString::fromLatin1(steps[c].command);
-                QFont fitted = mono;
-                for (int px = 21; px > 14 && text_width(fitted, command) > code.width() - 28; px--){
-                    fitted.setPixelSize(px - 1);
-                }
-                draw_text_cy(painter, command, code.left() + 14, code.center().y() + 1, fitted, with_alpha(YELLOW, 0.95 * shown));
-                y += command_h;
-            }
-            y += 18;
-        }
-    }
-
-private:
-    Canvas* m_canvas;
-    PiField* m_host = nullptr;
-    PiField* m_port = nullptr;
-    PiField* m_token = nullptr;
-    PiField* m_fetch_user = nullptr;
-    PiField* m_fetch_password = nullptr;
-    bool m_fetch_open = false;
-    QString m_fetch_message;
-    std::shared_ptr<PiFetch> m_fetching;
-    //  0 not tested, 1 asking, 2 it works, 3 it does not.
-    int m_stage = 0;
-    QString m_message;
-    QString m_found;        //  where the agent answers on the network, when not at the address (pi-use)
-    bool m_focused = false;
-    std::shared_ptr<PiCheck> m_check;
 };
 
 
@@ -13233,7 +12512,7 @@ private:
     //  The token that the agent of this computer asks for: the one that was kept (also that of a Pi), or a new one.
     QString token() const{
         const SetupResult& result = m_canvas->result();
-        const QString kept = (result.mobile_done || result.mobile_card) && !result.mobile_token.trimmed().isEmpty()
+        const QString kept = result.mobile_done && !result.mobile_token.trimmed().isEmpty()
             ? result.mobile_token.trimmed() : m_canvas->request().mobile_token.trimmed();
         if (!kept.isEmpty()){
             return kept;
@@ -14997,8 +14276,9 @@ void Canvas::start(QEventLoop* loop){
         m_program_tour_due = m_app.program_tour;
         m_news_tour_due = m_app.news_tour && !m_app.program_tour;
         go_games();
-    }else if (m_request.start_page == "pi-card"){
-        go_pi_card(m_request.mobile_token);
+    }else if (m_request.start_page == "net-wiiu"){
+        //  (The test of the embedding: a page with fields to type in.)
+        go_net("wiiu");
     }else if (m_request.overview){
         go_instances();
     }else if (m_request.ask_language){
@@ -15300,19 +14580,9 @@ void Canvas::go_ready(){
         return std::unique_ptr<Page>(new ReadyPage(*this));
     });
 }
-void Canvas::go_pi(){
-    queue_page([this]{
-        return std::unique_ptr<Page>(new PiPage(*this));
-    });
-}
 void Canvas::go_phone_usb(){
     queue_page([this]{
         return std::unique_ptr<Page>(new PhoneUsbPage(*this));
-    });
-}
-void Canvas::go_pi_card(const QString& token){
-    queue_page([this, token]{
-        return std::unique_ptr<Page>(new PiCardPage(*this, token));
     });
 }
 void Canvas::go_routes(){
@@ -18589,17 +17859,17 @@ int run_setup_test(QApplication& application, const QString& folder){
     checker.check(has_content(canvas.picture()), "the console screen has something on it");
     {
         bool all = true;
-        for (int c = 0; c < 18; c++){
+        for (int c = 0; c < 17; c++){
             const QString tile = "console:" + QString::number(c);
             all = all && canvas.has_hit(tile) && canvas.hit_enabled(tile);
         }
         checker.check(all,
-            "the supported consoles (the two Switches, the phone on a Raspberry Pi and on USB, the PlayStation 3, the original Xbox, the retro "
+            "the supported consoles (the two Switches, the phone on USB, the PlayStation 3, the original Xbox, the retro "
             "consoles, the Xbox 360, the two of Remote Play, the iPhone, the PlayStation Classic, the Wii U, the two direct ways "
             "through an adapter, the Steam Deck and PC, the Vita and the 3DS) are tiles that can be picked"
         );
     }
-    checker.check(!canvas.has_hit("console:18"), "and no console is left that cannot be picked");
+    checker.check(!canvas.has_hit("console:17"), "and no console is left that cannot be picked (no phone on a Raspberry Pi any more)");
     checker.check(canvas.has_hit("skip") && canvas.has_hit("continue"), "the console screen has Skip setup and Continue");
     //  "Compare the consoles": the Consoles guide over the page, on the overview
     //  while nothing is picked; Esc puts it away.
@@ -18625,21 +17895,19 @@ int run_setup_test(QApplication& application, const QString& folder){
     canvas.press_key(Qt::Key_Right);
     checker.check(canvas.focus_id() == "console:1", "the arrow keys go over the consoles");
     canvas.press_key(Qt::Key_Right);
-    checker.check(canvas.focus_id() == "console:2", "to the phone");
+    checker.check(canvas.focus_id() == "console:2", "to the phone on USB");
     canvas.press_key(Qt::Key_Right);
-    checker.check(canvas.focus_id() == "console:3", "to the phone on USB");
+    checker.check(canvas.focus_id() == "console:3", "to the PlayStation 3");
     canvas.press_key(Qt::Key_Right);
-    checker.check(canvas.focus_id() == "console:4", "to the PlayStation 3");
+    checker.check(canvas.focus_id() == "console:4", "to the original Xbox");
     canvas.press_key(Qt::Key_Right);
-    checker.check(canvas.focus_id() == "console:5", "to the original Xbox");
-    canvas.press_key(Qt::Key_Right);
-    checker.check(canvas.focus_id() == "console:6", "to the retro consoles");
-    for (int c = 7; c < 18; c++){
+    checker.check(canvas.focus_id() == "console:5", "to the retro consoles");
+    for (int c = 6; c < 17; c++){
         canvas.press_key(Qt::Key_Right);
     }
-    checker.check(canvas.focus_id() == "console:17", "to the Nintendo 3DS, over the rows");
+    checker.check(canvas.focus_id() == "console:16", "to the Nintendo 3DS, over the rows");
     canvas.press_key(Qt::Key_Right);
-    checker.check(canvas.focus_id() == "console:17", "and no further than the last");
+    checker.check(canvas.focus_id() == "console:16", "and no further than the last");
     canvas.press_key(Qt::Key_Tab);
     canvas.press_key(Qt::Key_Tab);
     checker.check(!canvas.focus_id().startsWith("console:") || canvas.focus_id() == "console:0" || canvas.focus_id() == "console:1" ||
@@ -18647,8 +17915,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         canvas.focus_id() == "console:6" || canvas.focus_id() == "console:7" || canvas.focus_id() == "console:8" ||
         canvas.focus_id() == "console:9" || canvas.focus_id() == "console:10" || canvas.focus_id() == "console:11" ||
         canvas.focus_id() == "console:12" || canvas.focus_id() == "console:13" || canvas.focus_id() == "console:14" ||
-        canvas.focus_id() == "console:15" || canvas.focus_id() == "console:16" ||
-        canvas.focus_id() == "console:17",
+        canvas.focus_id() == "console:15" || canvas.focus_id() == "console:16",
         "Tab does not stop on them either");
     canvas.set_focus_id("console:1");
     canvas.move_to("console:1");
@@ -19669,214 +18936,6 @@ int run_setup_test(QApplication& application, const QString& folder){
         checker.check(back.result().console_code == "switch2", "and the answer stays");
     }
 
-    //  ---- the phone: the Raspberry Pi comes in place of the board
-    {
-        SetupRequest phone_request;
-        phone_request.ask_console = true;
-        phone_request.ask_board = true;
-        phone_request.games = test_games_with_consoles();
-        phone_request.mobile_host = "192.168.7.7";
-        phone_request.mobile_port = 8765;
-        phone_request.mobile_token = "kept-token";
-        //  A stand-in for the agent: the one address that was kept works.
-        phone_request.mobile_check = [](const QString& host, int port, const QString& token, QString& message, QString& found){
-            QThread::msleep(150);
-            if (host == "192.168.7.7" && port == 8765 && token == "kept-token"){
-                message = "Connected to Test Phone, Android 14, 1080 x 2400.";
-                return true;
-            }
-            //  A name with a typo: the agent was found on the network instead.
-            if (host == "aiplayall.local"){
-                found = "192.168.7.7";
-                message = "aiplayall.local is not found, but the AIPlaysAll agent answers on this network at 192.168.7.7.\nPress 'Use 192.168.7.7' to take that address and test it.";
-                return false;
-            }
-            message = "No answer: cannot reach the Raspberry Pi at " + host + ".";
-            return false;
-        };
-        //  A stand-in for the Pi over SSH: the one password that works gives the token that was kept.
-        phone_request.mobile_fetch_token = [](const QString& host, const QString& user, const QString& password, QString& error){
-            QThread::msleep(150);
-            if (host == "192.168.7.7" && user == "aiplaysall" && password == "pi-password"){
-                return QString("kept-token");
-            }
-            error = "The user or the password of the Pi is wrong.";
-            return QString();
-        };
-        Canvas phone(phone_request, true);
-        phone.resize(1280, 720);
-        QEventLoop phone_loop;
-        phone.start(&phone_loop);
-        phone.show();
-        phone.wait(2.5);
-        save(phone, folder, "setup-60-console-three");
-        checker.check(phone.page_name() == "console", "the phone is picked on the screen with the consoles");
-        checker.check(phone.click("console:2") && phone.page_state() == "selected=mobile", "the phone can be picked");
-        save(phone, folder, "setup-61-console-phone");
-        phone.click("continue");
-        phone.wait(2.8);
-        checker.check(phone.page_name() == "pi", "the phone leads to the page of the Raspberry Pi, not to the boards");
-        checker.check(phone.result().console_chosen && phone.result().console_code == "mobile", "the console is the answer");
-        checker.check(phone.page_state().startsWith("host=192.168.7.7;port=8765;token=set;test=idle"), "what was kept of the Raspberry Pi is filled in");
-        checker.check(phone.has_hit("pi-test") && phone.hit_enabled("pi-test") && phone.has_hit("back") && phone.has_hit("continue"), "the page has the test, Back and Continue");
-        checker.check(phone.has_hit("pi-card") && phone.hit_enabled("pi-card"), "and the way to prepare an SD card for a Pi");
-        phone.click("pi-card");
-        phone.wait(2.8);
-        checker.check(phone.page_name() == "pi-card" && phone.page_state() == "busy=no;card=none;mode=card", "which is a page of the setup");
-        checker.check(phone.has_hit("back") && phone.has_hit("pi-have") && phone.hit_enabled("pi-have") && phone.has_hit("continue") && !phone.hit_enabled("continue"),
-            "with Back, My Pi is already set up, and Continue once the card is ready");
-        save(phone, folder, "setup-62-pi-card");
-        save_preview(phone, folder, "preview-pi-card");
-        {
-            //  By hand: the commands one by one, each with a button that copies it.
-            QComboBox* mode = phone.findChild<QComboBox*>("pi-card-mode");
-            checker.check(mode != nullptr && mode->count() == 2 && mode->currentIndex() == 0, "the SD card page has the choice Automatic or By hand");
-            if (mode != nullptr){
-                mode->setCurrentIndex(1);
-                phone.wait(0.8);
-                //  Shown by the choice (isVisibleTo: whether the window of the test is on a screen does not matter).
-                int copies = 0;
-                int made = 0;
-                QWidget* panel = phone.findChild<QWidget*>("pi-card-panel");
-                for (QPushButton* button : phone.findChildren<QPushButton*>("pi-card-copy")){
-                    made++;
-                    copies += panel != nullptr && button->isVisibleTo(panel) ? 1 : 0;
-                }
-                checker.check(phone.page_state() == "busy=no;card=none;mode=manual", "By hand is chosen (" + phone.page_state() + ")");
-                checker.check(copies == 9, "By hand shows the nine commands with Copy (" + QString::number(copies) + " shown of " + QString::number(made) + ", panel " + (panel != nullptr ? "found" : "not found") + ")");
-                save(phone, folder, "setup-62-pi-card-manual");
-                mode->setCurrentIndex(0);
-                phone.wait(0.5);
-                checker.check(phone.page_state() == "busy=no;card=none;mode=card", "and Automatic again");
-            }
-        }
-        phone.click("pi-have");
-        phone.wait(2.8);
-        checker.check(phone.page_name() == "pi" && phone.page_state().startsWith("host=192.168.7.7;port=8765;token=set;test=idle"), "My Pi is already set up leads back to the Pi, as it was");
-        {
-            //  The files that the SD card gets (no drive is touched).
-            QStringList card_report;
-            const int card_failures = PiCard::run_checks(card_report);
-            for (const QString& line : card_report){
-                checker.check(false, line);
-            }
-            checker.check(card_failures == 0, "the files of the SD card of the Pi");
-        }
-        save(phone, folder, "setup-62-pi");
-        save_preview(phone, folder, "preview-pi");
-
-        //  The test of the connection runs on its own and the page goes on.
-        phone.click("pi-test");
-        phone.wait(0.1);
-        checker.check(phone.page_state().contains("test=running") && !phone.hit_enabled("pi-test"), "while the Raspberry Pi is asked the test cannot be pressed again");
-        auto wait_for_test = [&](Canvas& canvas){
-            for (int c = 0; c < 80 && canvas.page_state().contains("test=running"); c++){
-                QThread::msleep(50);
-                canvas.wait(0.1);
-            }
-        };
-        wait_for_test(phone);
-        checker.check(phone.page_state().contains("test=ok") && phone.page_state().contains("Connected to Test Phone"), "the test says that it works, and what the phone is");
-        save(phone, folder, "setup-63-pi-connected");
-        save_preview(phone, folder, "preview-pi-connected");
-        checker.check(phone.set_field("host", "10.0.0.9") && phone.page_state().contains("test=idle"), "a change of the address wipes what the test found");
-        phone.click("pi-test");
-        wait_for_test(phone);
-        checker.check(phone.page_state().contains("test=failed") && phone.page_state().contains("cannot reach the Raspberry Pi at 10.0.0.9"), "a Raspberry Pi that does not answer is told as it is");
-        save(phone, folder, "setup-64-pi-failed");
-        checker.check(!phone.has_hit("pi-use") && phone.page_state().endsWith("found="), "nothing found on the network: nothing to use");
-
-        //  A name that is not found, but the agent answers elsewhere on the network: the page offers that address.
-        phone.set_field("host", "aiplayall.local");
-        phone.click("pi-test");
-        wait_for_test(phone);
-        checker.check(phone.page_state().contains("test=failed") && phone.page_state().endsWith("found=192.168.7.7")
-            && phone.has_hit("pi-use") && phone.hit_enabled("pi-use"), "the agent found on the network is offered (" + phone.page_state() + ")");
-        save(phone, folder, "setup-64a-pi-found");
-        phone.click("pi-use");
-        wait_for_test(phone);
-        checker.check(phone.page_state().startsWith("host=192.168.7.7;") && phone.page_state().contains("test=ok") && !phone.has_hit("pi-use"),
-            "Use takes that address and tests it (" + phone.page_state() + ")");
-        phone.set_field("host", "");
-        phone.wait(0.2);
-        checker.check(!phone.hit_enabled("pi-test"), "no address, no test");
-
-        //  "Get it from the Pi": the token read over SSH is filled in and tested at once.
-        phone.set_field("host", "192.168.7.7");
-        phone.set_field("token", "");
-        phone.click("pi-fetch");
-        phone.wait(0.3);
-        checker.check(phone.page_state().contains("fetch=open") && phone.has_hit("pi-fetch-go") && !phone.hit_enabled("pi-fetch-go"),
-            "Get it from the Pi opens the user and the password, and asks for the password first");
-        save(phone, folder, "setup-64b-pi-fetch");
-        phone.set_field("fetch-password", "wrong");
-        phone.wait(0.2);
-        phone.click("pi-fetch-go");
-        for (int c = 0; c < 40 && phone.page_state().contains("fetch=running"); c++){
-            QThread::msleep(50);
-            phone.wait(0.1);
-        }
-        checker.check(phone.page_state().contains("fetch=open") && phone.page_state().contains("password of the Pi is wrong") && phone.page_state().contains("token=none"),
-            "a wrong password is told, and no token is filled in");
-        phone.set_field("fetch-password", "pi-password");
-        phone.wait(0.2);
-        phone.click("pi-fetch-go");
-        for (int c = 0; c < 40 && phone.page_state().contains("fetch=running"); c++){
-            QThread::msleep(50);
-            phone.wait(0.1);
-        }
-        wait_for_test(phone);
-        checker.check(phone.page_state().contains("fetch=closed") && phone.page_state().contains("token=set") && phone.page_state().contains("test=ok"),
-            "the token from the Pi is filled in, and the connection is tested with it");
-        phone.set_field("host", "");
-        phone.wait(0.2);
-
-        //  Back to the consoles: the phone is still the pick.
-        phone.click("back");
-        phone.wait(2.8);
-        checker.check(phone.page_name() == "console" && phone.page_state() == "selected=mobile", "Back leads to the consoles, with the phone still picked");
-        phone.click("continue");
-        phone.wait(2.8);
-        checker.check(phone.page_name() == "pi", "and on again to the Raspberry Pi");
-        phone.set_field("host", "192.168.7.8");
-        phone.set_field("port", "8766");
-        phone.set_field("token", "abc123");
-        phone.click("continue");
-        phone.wait(2.8);
-        //  The last step, as with a board: "You are done!".
-        checker.check(phone.page_name() == "done" && phone.page_state() == "phone", "Continue leads to the last step, as it does with a board");
-        checker.check(phone.has_hit("start") && phone.has_hit("back"), "which has Back and Continue");
-        save(phone, folder, "setup-65-pi-done");
-        save_preview(phone, folder, "preview-pi-done");
-        phone.click("back");
-        phone.wait(2.8);
-        checker.check(phone.page_name() == "pi" && phone.page_state().startsWith("host=192.168.7.8;port=8766;token=set"), "Back leads to the Raspberry Pi, with what was typed");
-        phone.click("continue");
-        phone.wait(2.8);
-        phone.press_key(Qt::Key_Escape);
-        phone.wait(2.8);
-        checker.check(phone.page_name() == "pi", "Esc goes back too");
-        phone.click("continue");
-        phone.wait(2.8);
-        checker.check(phone.page_name() == "done", "and on again");
-        phone.click("start");
-        phone.wait(2.8);
-        checker.check(phone.page_name() == "games", "Continue on the last step leads on to the choice of a game");
-        //  The games of the Nintendo Switch are no games of a phone: only the game of the phone is there.
-        const QString go_id = "game:" + QString::number((int)phone_request.games.size() - 1);
-        checker.check(phone.has_hit(go_id) && !phone.has_hit("game:0") && !phone.has_hit("game:3") && !phone.has_hit("game:7"),
-            "the games of the Switch are not shown for a phone, its own game is");
-        save(phone, folder, "setup-66-games-phone");
-        save_preview(phone, folder, "preview-games-phone");
-        checker.check(phone.click(go_id) && phone.page_state() == "selected=Pokemon GO", "and it can be picked");
-        const SetupResult& phone_result = phone.result();
-        checker.check(
-            phone_result.mobile_done && phone_result.mobile_host == "192.168.7.8" && phone_result.mobile_port == 8766 && phone_result.mobile_token == "abc123",
-            "what was typed is the answer"
-        );
-        checker.check(phone_result.board_done && phone_result.board.isEmpty(), "there is no board: the setup counts as done");
-    }
-
     //  ---- the phone straight on this computer's USB: no Raspberry Pi, no address, no token
     {
         SetupRequest usb_request;
@@ -19920,7 +18979,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         usb.start(&usb_loop);
         usb.show();
         usb.wait(2.5);
-        checker.check(usb.click("console:3") && usb.page_state() == "selected=mobile-usb", "the phone on USB is a tile of its own");
+        checker.check(usb.click("console:2") && usb.page_state() == "selected=mobile-usb", "the phone is the tile of the phone on USB");
         save(usb, folder, "setup-67-console-phone-usb");
         usb.click("continue");
         usb.wait(2.8);
@@ -19990,6 +19049,28 @@ int run_setup_test(QApplication& application, const QString& folder){
         usb.wait(2.8);
         checker.check(usb.result().mobile_host == "usb" && usb.result().mobile_token == "kept-token", "and keeps its token");
     }
+    {
+        //  A phone that was kept on a Raspberry Pi (before 12 Dec 2026): the phone on USB is picked, and leads to its page.
+        SetupRequest kept_pi;
+        kept_pi.ask_console = true;
+        kept_pi.ask_board = true;
+        kept_pi.console_code = "mobile";
+        kept_pi.mobile_host = "192.168.7.7";
+        kept_pi.mobile_token = "kept-token";
+        Canvas pi(kept_pi, true);
+        pi.resize(1280, 720);
+        QEventLoop pi_loop;
+        pi.start(&pi_loop);
+        pi.show();
+        pi.wait(2.5);
+        checker.check(pi.page_name() == "console" && pi.page_state() == "selected=mobile-usb", "a phone kept on a Raspberry Pi has the phone on USB picked (" + pi.page_state() + ")");
+        pi.click("continue");
+        pi.wait(2.8);
+        checker.check(pi.page_name() == "phone-usb", "and leads to the page of the phone on USB (" + pi.page_name() + ")");
+        pi.click("continue");
+        pi.wait(2.8);
+        checker.check(pi.result().mobile_host == "usb", "whose answer is the address \"usb\"");
+    }
 
     //  ---- the Wii U, the Vita and the 3DS: no board, the page of their
     //  connection instead (AIPlaysAll_NetConsoles.h)
@@ -20011,9 +19092,9 @@ int run_setup_test(QApplication& application, const QString& folder){
             const char* steps;
         };
         const NetConsole net_consoles[] = {
-            {"console:12", "wiiu", "the Wii U", "192.168.7.20", "token=no", "steps=4"},
-            {"console:16", "vita", "the Vita", "192.168.7.21", "token=kept", "steps=4"},
-            {"console:17", "3ds", "the 3DS", "", "token=no", "steps=4"},
+            {"console:11", "wiiu", "the Wii U", "192.168.7.20", "token=no", "steps=4"},
+            {"console:15", "vita", "the Vita", "192.168.7.21", "token=kept", "steps=4"},
+            {"console:16", "3ds", "the 3DS", "", "token=no", "steps=4"},
         };
         for (const NetConsole& net : net_consoles){
             const QString name = QString::fromLatin1(net.name);
@@ -20371,16 +19452,16 @@ int run_setup_test(QApplication& application, const QString& folder){
         const char* type = "type=NS1: Wired Controller";
     };
     for (const WiredConsole& wired : {
-        WiredConsole{"console:4", "ps3", "the PlayStation 3", "steps=6"},
-        WiredConsole{"console:5", "xbox", "the original Xbox", "steps=8"},
-        WiredConsole{"console:7", "xbox360", "the Xbox 360", "steps=8"},
-        WiredConsole{"console:8", "psremote", "Remote Play of a PlayStation", "steps=8"},
-        WiredConsole{"console:9", "xboxremote", "Remote Play of an Xbox", "steps=9"},
-        WiredConsole{"console:10", "iphone", "the iPhone", "steps=8", "type=HID: Keyboard"},
-        WiredConsole{"console:11", "psclassic", "the PlayStation Classic", "steps=8"},
-        WiredConsole{"console:13", "psdirect", "the PlayStation 4 and 5, direct", "steps=7"},
-        WiredConsole{"console:14", "xboxdirect", "the Xbox One and Series, direct", "steps=7"},
-        WiredConsole{"console:15", "steam", "the Steam Deck and PC", "steps=7"},
+        WiredConsole{"console:3", "ps3", "the PlayStation 3", "steps=6"},
+        WiredConsole{"console:4", "xbox", "the original Xbox", "steps=8"},
+        WiredConsole{"console:6", "xbox360", "the Xbox 360", "steps=8"},
+        WiredConsole{"console:7", "psremote", "Remote Play of a PlayStation", "steps=8"},
+        WiredConsole{"console:8", "xboxremote", "Remote Play of an Xbox", "steps=9"},
+        WiredConsole{"console:9", "iphone", "the iPhone", "steps=8", "type=HID: Keyboard"},
+        WiredConsole{"console:10", "psclassic", "the PlayStation Classic", "steps=8"},
+        WiredConsole{"console:12", "psdirect", "the PlayStation 4 and 5, direct", "steps=7"},
+        WiredConsole{"console:13", "xboxdirect", "the Xbox One and Series, direct", "steps=7"},
+        WiredConsole{"console:14", "steam", "the Steam Deck and PC", "steps=7"},
     }){
         const QString code = QString::fromLatin1(wired.code);
         const QString name = QString::fromLatin1(wired.name);
@@ -20437,7 +19518,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         retro.show();
         retro.wait(2.5);
         const QString row = QString("row:") + board;
-        checker.check(retro.click("console:6") && retro.page_state() == "selected=retro", "the retro consoles can be picked");
+        checker.check(retro.click("console:5") && retro.page_state() == "selected=retro", "the retro consoles can be picked");
         save(retro, folder, "setup-62-console-retro");
         retro.click("continue");
         retro.wait(2.5);
@@ -20552,15 +19633,11 @@ int run_setup_test(QApplication& application, const QString& folder){
         again.wait(0.3);
         again.click("continue");
         again.wait(2.8);
-        checker.check(again.page_name() == "pi-card", "the phone, picked from the games with no Pi known yet, first offers to prepare its SD card");
-        again.click("pi-have");
-        again.wait(2.8);
-        checker.check(again.page_name() == "pi", "then asks for its Raspberry Pi");
-        again.set_field("host", "pi.local");
+        checker.check(again.page_name() == "phone-usb", "the phone, picked from the games, asks for the phone on this computer's USB (" + again.page_name() + ")");
         again.click("continue");
         again.wait(2.8);
         checker.check(again.page_name() == "games" && again.page_state() == "selected=" + game_one, "and ends on the games, with the game still picked");
-        checker.check(again.result().mobile_done && again.result().mobile_host == "pi.local" && again.result().mobile_port == 8765, "the port is 8765 when none was typed");
+        checker.check(again.result().mobile_done && again.result().mobile_host == "usb", "the phone is on USB");
     }
 
     //  ---- a program with many options opens wide; the picture in full screen
