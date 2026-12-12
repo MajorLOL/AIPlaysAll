@@ -265,7 +265,18 @@ struct NewBuild{
 //  Whether the message would go anywhere now: the option is on and a webhook
 //  has the tag Updates or Notifs. Not in a run of the tests.
 bool new_build_wanted();
+//  Why the message would go nowhere now, in plain words (empty: it would go):
+//  the option is off, the webhooks are switched off, or no webhook has the
+//  tag Updates or Notifs. The update check logs it, so a message that does
+//  not come is explained in the log (12 December 2026: Dennis' webhooks had
+//  only Stream, Programs and Showcase, and nothing said so).
+std::string new_build_not_sent_reason();
 void new_build_out(const NewBuild& build);
+//  "Test update message" in the panel: the message about a newer build, now,
+//  with the build that runs and marked as a test. Not kept as said, so the
+//  real message of the next build still goes. Returns the number of webhooks
+//  it went to (0: none has the tag Updates or Notifs, or they are off).
+size_t new_build_test();
 //  The fields of that message (for the test).
 std::vector<std::pair<std::string, std::string>> new_build_fields(const NewBuild& build);
 

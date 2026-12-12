@@ -19872,19 +19872,19 @@ int run_setup_test(QApplication& application, const QString& folder){
         save_preview(usb, folder, "preview-phone-usb");
         usb.click("usb-test");
         usb.wait(1.2);
-        //  The test runs on its own thread: a slow runner (macOS in CI, PR #522) was still at "running" after 1.2 s.
-        for (int c = 0; c < 80 && usb.page_state().contains("test=running"); c++){
-            QThread::msleep(50);
-            usb.wait(0.1);
+        //  A slow runner (macOS CI, 12 December 2026): the test thread had not
+        //  answered after 1.2 s ("test=running"). Up to 10 s more.
+        for (int i = 0; i < 40 && usb.page_state().startsWith("test=running"); i++){
+            usb.wait(0.25);
         }
         checker.check(usb.page_state().startsWith("test=failed;message=No phone"), "a test without a phone says so (" + usb.page_state() + ")");
         save(usb, folder, "setup-69-phone-usb-failed");
         usb.click("usb-test");
         usb.wait(1.2);
-        //  The test runs on its own thread: a slow runner (macOS in CI, PR #522) was still at "running" after 1.2 s.
-        for (int c = 0; c < 80 && usb.page_state().contains("test=running"); c++){
-            QThread::msleep(50);
-            usb.wait(0.1);
+        //  A slow runner (macOS CI, 12 December 2026): the test thread had not
+        //  answered after 1.2 s ("test=running"). Up to 10 s more.
+        for (int i = 0; i < 40 && usb.page_state().startsWith("test=running"); i++){
+            usb.wait(0.25);
         }
         checker.check(usb.page_state().startsWith("test=ok;message=Connected to SM-F926B"), "and finds the phone once it is there (" + usb.page_state() + ")");
         usb.click("back");

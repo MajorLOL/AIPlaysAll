@@ -150,14 +150,30 @@ void log_line(const std::string& text, Color color = COLOR_BLUE){
 //  read again just before (each installation checks on its own clock). Not
 //  kept while no webhook would take it, so a webhook set up later still gets
 //  the build that is out.
+//  The build whose Discord message the log last explained (sent, said
+//  before, or why not), so the check every half hour says it once per build.
+int g_discord_logged = 0;
 void announce_on_discord(const UpdateResult& result){
-    if (!Discord::new_build_wanted()){
+    if (is_test_run()){
+        return;
+    }
+    const QString latest = version_text(result.latest.build);
+    const bool first_time = result.latest.build != g_discord_logged;
+    g_discord_logged = result.latest.build;
+    const std::string why_not = Discord::new_build_not_sent_reason();
+    if (!why_not.empty()){
+        if (first_time){
+            log_line("build " + latest.toStdString() + " is not said in Discord: " + why_not + ".");
+        }
         return;
     }
     QSettings settings = update_settings();
     settings.sync();
     const int said = version_number(settings.value("discord_said", QString()).toString());
     if (result.latest.build <= said){
+        if (first_time){
+            log_line("build " + latest.toStdString() + " was said in Discord before (by this or another installation).");
+        }
         return;
     }
     settings.setValue("discord_said", version_text(result.latest.build));
