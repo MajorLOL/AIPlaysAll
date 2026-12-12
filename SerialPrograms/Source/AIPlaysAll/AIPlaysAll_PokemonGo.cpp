@@ -36,6 +36,7 @@
 #include "Pokemon/Pokemon_Strings.h"
 #include "AIPlaysAll_Discord.h"
 #include "AIPlaysAll_Mobile.h"
+#include "AIPlaysAll_PhoneUsb.h"
 #include "AIPlaysAll_PhoneView.h"
 #include "AIPlaysAll_PokemonGo.h"
 #include "AIPlaysAll_PokemonGoBot.h"
@@ -832,37 +833,52 @@ private:
         const std::string where = address.toStdString() + ":" + std::to_string(port);
         QString error;
 
+        //  The phone on this computer's USB has the agent of this program itself: an "agent too old" there is no matter of a Pi
+        //  (build 0.3.8.2 told a phone on USB to update the agent on the Raspberry Pi).
+        const bool usb = PhoneUsb::is_usb(address);
+        const std::string update = usb
+            ? std::string("this is the agent of AIPlaysAll itself for a phone on USB: update AIPlaysAll (About, Update) and start again.")
+            : std::string("on the Pi, in the folder of the clone, run  git pull  and then  bash Mobile/agent/install-agent.sh  (the token stays the same).");
+        const std::string agent_name = usb ? "The agent for the phone on this computer's USB" : "The agent on the Raspberry Pi";
+
         //  The agent must be one that knows the kinds of a tap and the app (0.2.0 and later).
         MobileInfo info;
         if (!agent.info(info, &error)){
-            throw UserSetupError(env.logger(), "Cannot reach the Raspberry Pi at " + where + ": " + error.toStdString());
+            throw UserSetupError(
+                env.logger(),
+                (usb ? "Cannot reach the phone on this computer's USB (" + where + "): " : "Cannot reach the Raspberry Pi at " + where + ": ") +
+                error.toStdString()
+            );
         }
         for (const char* feature : {"tap_kind", "app", "bot_file"}){
             if (!info.features.contains(QString::fromLatin1(feature))){
                 throw UserSetupError(
                     env.logger(),
-                    "The agent on the Raspberry Pi is too old (" + (info.version.isEmpty() ? std::string("0.1.0") : info.version.toStdString()) +
-                    ") for AIPlaysAll to play: on the Pi, in the folder of the clone, run  git pull  and then  bash Mobile/agent/install-agent.sh  "
-                    "(the token stays the same)."
+                    agent_name + " is too old (" + (info.version.isEmpty() ? std::string("0.1.0") : info.version.toStdString()) +
+                    ") for AIPlaysAll to play: " + update
                 );
             }
         }
         if (catching && !info.features.contains("touch")){
             throw UserSetupError(
                 env.logger(),
-                "The agent on the Raspberry Pi is too old (" + info.version.toStdString() + ") for AIPlaysAll to throw a ball (0.2.2 and later): on the "
-                "Pi, in the folder of the clone, run  git pull  and then  bash Mobile/agent/install-agent.sh."
+                agent_name + " is too old (" + info.version.toStdString() + ") for AIPlaysAll to throw a ball (0.2.2 and later): " + update
             );
         }
         if (daily && !info.features.contains("app_list")){
             throw UserSetupError(
                 env.logger(),
-                "The agent on the Raspberry Pi is too old (" + info.version.toStdString() + ") for AIPlaysAll to play the daily run (0.2.3 and later: it lists the "
-                "Pokémon GO apps of the phone): on the Pi, in the folder of the clone, run  git pull  and then  bash Mobile/agent/install-agent.sh."
+                agent_name + " is too old (" + info.version.toStdString() + ") for AIPlaysAll to play the daily run (0.2.3 and later: it lists the "
+                "Pokémon GO apps of the phone): " + update
             );
         }
         if (info.width <= 0 || info.height <= 0){
-            throw UserSetupError(env.logger(), "The phone on the Raspberry Pi does not answer (is it on, unlocked, and does adb devices show it?).");
+            throw UserSetupError(
+                env.logger(),
+                usb
+                    ? "The phone on this computer's USB does not answer (is it on, unlocked, and did you allow USB debugging on it?)."
+                    : "The phone on the Raspberry Pi does not answer (is it on, unlocked, and does adb devices show it?)."
+            );
         }
         env.log(
             "The phone: " + info.model.toStdString() + ", Android " + info.android.toStdString() + ", " +
