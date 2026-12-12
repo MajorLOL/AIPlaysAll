@@ -1151,6 +1151,7 @@ QString usb_advice(const QString& error){
     }
     if (e.contains("no devices") || e.contains("device not found") || (e.contains("not found") && e.contains("device"))){
         return tr_ui("Plug the phone into this computer with a USB cable that carries data (not a charging-only cable).") + "\n"
+             + tr_ui("Plug it straight into a USB port of the computer, not into a charger or the charging port of a dock: those only give power.") + "\n"
              + tr_ui("On the phone, turn on USB debugging in the Developer options.") + "\n"
              + tr_ui("Does the phone ask what the USB connection is for? Pick 'Transferring files'.") + "\n"
              + tr_ui("Still not found on Windows? Install the USB driver of the phone's maker (for a Samsung: the Samsung Android USB Driver), then plug the phone in again.") + "\n"

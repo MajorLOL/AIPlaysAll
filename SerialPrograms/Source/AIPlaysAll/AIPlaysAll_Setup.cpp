@@ -5572,6 +5572,55 @@ struct PhoneAsk{
 //  picture is not made while nobody can see it.
 std::atomic<bool> g_window_on_screen{true};
 
+//  The colour bars that many capture cards show when no HDMI signal comes in
+//  (the USB3 Video dongles: white, yellow, cyan, green, magenta, red, blue,
+//  black; the 7 bars of SMPTE without the black). Frames come, so the page
+//  said "Live"; but the console sends nothing (off, cable, or a dock without
+//  enough power). Each bar is sampled in its middle, over the upper half.
+bool looks_like_color_bars(const QImage& image){
+    if (image.isNull() || image.width() < 64 || image.height() < 32){
+        return false;
+    }
+    //  Per channel: 1 = high, 0 = low; -1 = a channel in between or a bar that is not one colour.
+    const auto pattern = [&](double x0, double x1) -> int{
+        int found = -2;
+        for (double fy : {0.15, 0.30, 0.45}){
+            for (double fx : {0.25, 0.50, 0.75}){
+                const int x = std::clamp((int)(image.width() * (x0 + (x1 - x0) * fx)), 0, image.width() - 1);
+                const int y = std::clamp((int)(image.height() * fy), 0, image.height() - 1);
+                const QRgb rgb = image.pixel(x, y);
+                int bits = 0;
+                for (int channel : {qRed(rgb), qGreen(rgb), qBlue(rgb)}){
+                    bits <<= 1;
+                    if (channel >= 150){
+                        bits |= 1;
+                    }else if (channel > 90){
+                        return -1;
+                    }
+                }
+                if (found == -2){
+                    found = bits;
+                }else if (found != bits){
+                    return -1;
+                }
+            }
+        }
+        return found;
+    };
+    //  RGB as bits: white 7, yellow 6, cyan 3, green 2, magenta 5, red 4, blue 1, black 0.
+    const auto matches = [&](const std::vector<int>& bars){
+        const int n = (int)bars.size();
+        int same = 0;
+        for (int i = 0; i < n; i++){
+            if (pattern((double)i / n, (double)(i + 1) / n) == bars[i]){
+                same++;
+            }
+        }
+        return same >= n - 1;
+    };
+    return matches({7, 6, 3, 2, 5, 4, 1, 0}) || matches({7, 6, 3, 2, 5, 4, 1});
+}
+
 class LiveInput{
 public:
     explicit LiveInput(bool synthetic, const PhoneSource& phone = PhoneSource())
@@ -5625,6 +5674,21 @@ public:
     //  its picture (shown from there). Empty: the card is open here.
     const QString& notice() const{
         return m_notice;
+    }
+    //  What is said over the picture of the card: the notice above, or, when
+    //  the card shows its colour bars, that no picture comes from the console.
+    QString card_notice() const{
+        if (!m_notice.isEmpty()){
+            return m_notice;
+        }
+        if (m_bars){
+            return T("Colour bars: the capture card gets no picture from the console. Is the console on, and is the HDMI cable in the HDMI OUT of its dock? A Switch dock only gives a picture with Nintendo's own power adapter (15 V): a phone charger, such as Samsung's fast charger, only charges the Switch.");
+        }
+        return QString();
+    }
+    //  The card shows its colour bars (see looks_like_color_bars()).
+    bool bars() const{
+        return m_bars;
     }
 
     //  The names of the capture cards, and which one is used (-1: none).
@@ -5915,6 +5979,7 @@ private:
         m_picture_serial++;
         m_has_picture = true;
         m_error.clear();
+        note_bars();
     }
     void step_phone(double dt){
         if (m_synthetic){
@@ -6159,6 +6224,7 @@ private:
             m_picture = shrink_picture(picture);
             m_picture_serial++;
             m_has_picture = true;
+            note_bars();
         }
         m_since_holder += dt;
         if (m_since_holder < 2.0){
@@ -6195,6 +6261,19 @@ private:
         CardClaim::Holder unknown;
         unknown.held = true;
         start_shared(unknown);
+    }
+
+    //  Colour bars from the card: said over the picture, and once in the log.
+    void note_bars(){
+        const bool bars = looks_like_color_bars(m_picture);
+        if (bars != m_bars){
+            m_bars = bars;
+            global_logger_tagged().log(bars
+                ? "Capture card: it shows colour bars: no HDMI picture comes from the console (off, cable, or a dock without enough power)."
+                : "Capture card: the colour bars are gone: a picture comes from the console.",
+                bars ? COLOR_ORANGE : COLOR_BLUE
+            );
+        }
     }
 
     void start_video(int index){
@@ -6289,6 +6368,7 @@ private:
         m_picture_serial++;
         m_has_picture = true;
         m_error.clear();
+        note_bars();
     }
 
     //  The sound of the card is the input that has a word of its name.
@@ -6424,6 +6504,7 @@ private:
     quint64 m_shared_serial = 0;
     CardClaim::Holder m_holder;
     QString m_notice;
+    bool m_bars = false;
     double m_since_holder = 0;
     uint64_t m_let_go = 0;
     QImage m_picture;
@@ -9112,7 +9193,7 @@ private:
 
         //  "Live", and the size of the picture.
         if (m_input.video_index() >= 0){
-            const bool live = m_input.live();
+            const bool live = m_input.live() && !m_input.bars();
             const QString text = live ? T("Live") : T("No signal");
             const QFont font = ui_font(21, 600);
             const double w = text_width(font, text) + 54;
@@ -9359,7 +9440,7 @@ private:
     //  said over the picture that comes from there, above "gap" from the
     //  bottom of "box". Without a picture the page says it in its place.
     void paint_card_notice(QPainter& painter, const QRectF& box, double a, double gap){
-        const QString& text = m_input.notice();
+        const QString text = m_input.card_notice();
         if (text.isEmpty() || !m_input.has_picture() || a < 0.004){
             return;
         }
@@ -9427,7 +9508,7 @@ private:
         double x = screen.left() + 24;
         const double top = screen.top() + 24;
         if (m_input.video_index() >= 0){
-            const bool live = m_input.live();
+            const bool live = m_input.live() && !m_input.bars();
             const QString text = live ? T("Live") : T("No signal");
             const double w = text_width(font, text) + 58;
             const QRectF badge(x, top, w, 42);
@@ -17918,6 +17999,37 @@ int run_instances_overview(const SetupRequest& request, const QString& screensho
 int run_setup_test(QApplication& application, const QString& folder){
     (void)application;
     Checker checker;
+
+    //  ---- colour bars of a capture card without a signal (the USB3 Video dongles, SMPTE): no "Live"
+    {
+        const auto bars = [](const std::vector<QColor>& colors, int w, int h){
+            QImage image(w, h, QImage::Format_RGB32);
+            image.fill(QColor(16, 16, 18));
+            QPainter painter(&image);
+            for (size_t i = 0; i < colors.size(); i++){
+                const int x0 = (int)(i * w / colors.size());
+                const int x1 = (int)((i + 1) * w / colors.size());
+                painter.fillRect(x0, 0, x1 - x0, h * 2 / 3, colors[i]);
+            }
+            return image;
+        };
+        const std::vector<QColor> dongle{Qt::white, QColor(255, 253, 5), QColor(2, 250, 255), QColor(0, 253, 0), QColor(252, 22, 255), QColor(255, 19, 0), QColor(9, 10, 198), Qt::black};
+        const std::vector<QColor> smpte{QColor(191, 191, 191), QColor(191, 191, 0), QColor(0, 191, 191), QColor(0, 191, 0), QColor(191, 0, 191), QColor(191, 0, 0), QColor(0, 0, 191)};
+        checker.check(looks_like_color_bars(bars(dongle, 640, 360)), "the 8 bars of a USB3 Video dongle are colour bars");
+        checker.check(looks_like_color_bars(bars(smpte, 427, 240)), "the 7 bars of SMPTE are colour bars");
+        QImage black(640, 360, QImage::Format_RGB32);
+        black.fill(Qt::black);
+        checker.check(!looks_like_color_bars(black), "a black picture is not colour bars");
+        QImage game(640, 360, QImage::Format_RGB32);
+        for (int y = 0; y < game.height(); y++){
+            for (int x = 0; x < game.width(); x++){
+                game.setPixel(x, y, qRgb((x * 7 + y) % 256, (y * 3) % 256, (x + y * 5) % 256));
+            }
+        }
+        checker.check(!looks_like_color_bars(game), "a busy game picture is not colour bars");
+        std::vector<QColor> backwards(dongle.rbegin(), dongle.rend());
+        checker.check(!looks_like_color_bars(bars(backwards, 640, 360)), "the same colours in another order are not");
+    }
 
     SetupRequest request;
     request.ask_language = true;

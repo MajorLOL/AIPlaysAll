@@ -1,0 +1,5 @@
+{
+ "@what": "AIPlaysAll : barres de couleur d'une carte d'acquisition sans signal, et téléphone pas sur un chargeur, dans cette langue.",
+ "Colour bars: the capture card gets no picture from the console. Is the console on, and is the HDMI cable in the HDMI OUT of its dock? A Switch dock only gives a picture with Nintendo's own power adapter (15 V): a phone charger, such as Samsung's fast charger, only charges the Switch.": "Barres de couleur : la carte d'acquisition ne reçoit aucune image de la console. La console est-elle allumée, et le câble HDMI est-il dans le HDMI OUT de sa station d'accueil ? Une station d'accueil Switch ne donne une image qu'avec l'adaptateur secteur de Nintendo (15 V) : un chargeur de téléphone, comme le chargeur rapide de Samsung, ne fait que charger la Switch.",
+ "Plug it straight into a USB port of the computer, not into a charger or the charging port of a dock: those only give power.": "Branchez-le directement sur un port USB de l'ordinateur, pas sur un chargeur ni sur le port de charge d'une station d'accueil : ils ne donnent que du courant."
+}
