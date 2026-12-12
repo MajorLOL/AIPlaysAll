@@ -233,13 +233,18 @@ enum class BagPocket{
 //  "as_opened": the bag may even have opened on it (it opens on the pocket
 //  and the place of the last time): look before moving at all. (A fishing
 //  rod, used a hundred times in a row.)
+//  "optional": none in the bag is a normal outcome (the Rare Candies used
+//  up, no REPEL bought): logged without red, so that it is no error in the
+//  run's report. (A debug report of 12 December 2026 named "Not found in
+//  the bag: RARE CANDY" as the run's first error.)
 bool select_bag_item(
     StoryRuntime& rt, BagPocket pocket,
     const std::vector<const char*>& words,
     const std::vector<const char*>& avoid,
     const std::string& what,
     bool here_first = false,
-    bool as_opened = false
+    bool as_opened = false,
+    bool optional = false
 ){
     ProControllerContext& context = rt.context;
     if (as_opened){
@@ -314,7 +319,11 @@ bool select_bag_item(
         dpad(context, DPAD_DOWN, 300ms);
         context.wait_for_all_requests();
     }
-    rt.console.log("Not found in the bag: " + what, COLOR_RED);
+    if (optional){
+        rt.console.log("None in the bag: " + what);
+    }else{
+        rt.console.log("Not found in the bag: " + what, COLOR_RED);
+    }
     return false;
 }
 
@@ -1729,7 +1738,7 @@ void story_use_repel(StoryRuntime& rt){
     console.log("MAX REPEL: no weaker wild Pokemon for 250 steps.", COLOR_BLUE);
     open_bag_from_overworld(console, context);
     //  "Prevents weak wild POKeMON from appearing for 250 steps."
-    if (!select_bag_item(rt, BagPocket::ITEMS, {"prevents weak", "weak wild", "from appearing"}, {}, "MAX REPEL")){
+    if (!select_bag_item(rt, BagPocket::ITEMS, {"prevents weak", "weak wild", "from appearing"}, {}, "MAX REPEL", false, false, true)){
         console.log("No REPEL in the bag: walking with the wild Pokemon.", COLOR_ORANGE);
     }else{
         //  USE: "... used the MAX REPEL." (or "...the effects of a REPEL
@@ -1755,7 +1764,8 @@ int story_use_rare_candies(StoryRuntime& rt, int count){
     open_bag_from_overworld(console, context);
     //  "A candy that is packed with energy. It raises the level of a
     //  POKeMON by one."
-    if (!select_bag_item(rt, BagPocket::ITEMS, {"raises the level", "level of a", "packed with energy"}, {}, "RARE CANDY")){
+    if (!select_bag_item(rt, BagPocket::ITEMS, {"raises the level", "level of a", "packed with energy"}, {}, "RARE CANDY", false, false, true)){
+        console.log("No Rare Candy in the bag (any picked up are used): the levels come from battles.", COLOR_BLUE);
         rt.no_rare_candies = true;
         pbf_mash_button(context, BUTTON_B, 3000ms);
         context.wait_for_all_requests();
