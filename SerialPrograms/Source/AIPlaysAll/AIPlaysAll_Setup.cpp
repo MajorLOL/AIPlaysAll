@@ -39,6 +39,7 @@
 #include <QFontDatabase>
 #include <QGuiApplication>
 #include <QFile>
+#include <QFileDialog>
 #include <QFileInfo>
 #include <QSaveFile>
 #include <QFontMetricsF>
@@ -5601,7 +5602,8 @@ public:
         if (m_phone_mode){
             //  One source, the phone: its live picture is asked of the Pi, a picture of the
             //  test is made up. It has no sound.
-            m_video_names = QStringList{"Phone (Raspberry Pi)"};
+            //  (the address "usb": the phone on this computer's USB, no Pi)
+            m_video_names = QStringList{phone.host.trimmed().compare("usb", Qt::CaseInsensitive) == 0 ? "Phone (USB)" : "Phone (Raspberry Pi)"};
             m_video_index = 0;
             if (!m_synthetic && !phone.host.isEmpty()){
                 m_phone = phone;
@@ -7987,9 +7989,11 @@ private:
                 "; live picture from " + (seen.info.video_source.isEmpty() ? QString("? (the agent does not say: before 0.5.3)") : seen.info.video_source) +
                 " (asked " + QDateTime::fromMSecsSinceEpoch(seen.msec).toString("HH:mm:ss") + ")";
         }else if (phone){
-            out << "Phone: its agent on the Pi did not answer since the start (or was not asked)";
+            out << (m_input.video_names().value(0) == "Phone (USB)"
+                ? QString("Phone (USB): the agent of this computer did not answer since the start (or was not asked)")
+                : QString("Phone: its agent on the Pi did not answer since the start (or was not asked)"));
         }
-        out << "Board: " + (m_input.phone() ? QString("not needed (a phone gets its taps from the Pi)")
+        out << "Board: " + (m_input.phone() ? QString("not needed (a phone gets its taps from the Pi or over USB)")
             : m_board_ok || !m_board_name.isEmpty() ? m_board_name : QString("not found"));
         out << "Serial ports: " + (m_ports.isEmpty() ? QString("none") : m_ports.join(", "));
         out << "Video inputs: " + (m_input.video_names().isEmpty() ? QString("none") : m_input.video_names().join(", "));
@@ -13080,6 +13084,11 @@ public:
         : m_canvas(&canvas)
     {
         canvas.set_focus_id(canvas.request().mobile_check ? QString("usb-test") : QString("continue"));
+        //  adb at once (found or downloaded) and a first look for the phone: it then asks to allow USB
+        //  debugging while the steps are read, not only after the test (12 December 2026: that took long).
+        if (canvas.request().mobile_usb_prepare){
+            canvas.request().mobile_usb_prepare();
+        }
     }
 
     virtual const char* name() const override{
@@ -13087,7 +13096,7 @@ public:
     }
     virtual QString state() const override{
         const char* test = m_stage == 1 ? "running" : m_stage == 2 ? "ok" : m_stage == 3 ? "failed" : "idle";
-        return QString("test=%1;message=%2").arg(QString(test), m_message);
+        return QString("test=%1;message=%2;status=%3").arg(QString(test), m_message, m_status);
     }
 
     virtual void step(double dt) override{
@@ -13100,6 +13109,9 @@ public:
                 m_canvas->set_focus_id("continue");
             }
         }
+        //  What getting adb ready is doing now (a download with how far it got, the question on the phone).
+        const SetupRequest& request = m_canvas->request();
+        m_status = request.mobile_usb_status ? request.mobile_usb_status() : QString();
     }
 
     virtual void paint(Canvas& canvas, QPainter& painter, double t) override{
@@ -13117,8 +13129,13 @@ public:
         //  At the left: the phone and its cable, the test and what it found.
         const QPixmap picture = phone_picture(true);
         const double test_y = std::max(top + 120, 846.0 - 40 - 64);
+        //  After a test that failed: adb (or a zip with it, downloaded in the browser) can be picked by hand, above the test.
+        const bool can_choose = m_stage == 3 && (bool)canvas.request().mobile_usb_choose_adb;
+        if (can_choose){
+            draw_button(canvas, painter, "usb-choose-adb", T("Choose adb or its zip"), 140, test_y - 56, ButtonKind::LINK, shown);
+        }
         if (!picture.isNull()){
-            const QRectF room(140, top, 780, std::max(60.0, test_y - 30 - top));
+            const QRectF room(140, top, 780, std::max(60.0, test_y - (can_choose ? 72 : 30) - top));
             const double scale = std::min(room.width() / picture.width(), room.height() / picture.height());
             const double w = picture.width() * scale;
             const double h = picture.height() * scale;
@@ -13129,9 +13146,13 @@ public:
         const double test_width = draw_button(canvas, painter, "usb-test", test_text, 140, test_y, ButtonKind::SECONDARY, shown, can_test);
         {
             //  What the test says: only the first line here, what to do about it is in the panel at the right.
-            const QString line = m_stage == 1 ? T("Looking for the phone. The first time AIPlaysAll downloads adb and scrcpy's server: this can take a minute.")
+            QString line = m_stage == 1 ? T("Looking for the phone. The first time AIPlaysAll downloads adb and scrcpy's server: this can take a minute.")
                 : m_stage == 0 ? QString() : m_message.section('\n', 0, 0);
-            const QColor color = m_stage == 1 ? white(0.62 * shown) : m_stage == 2 ? with_alpha(QColor(126, 214, 146), shown) : with_alpha(QColor(255, 126, 114), shown);
+            if ((m_stage == 0 || m_stage == 1) && !m_status.isEmpty()){
+                //  (as the agent of this computer says it, in English: "downloading adb (...): 3.1 MB of 7.0 MB")
+                line = (line.isEmpty() ? QString() : line + " ") + T("Now: %1.").arg(m_status);
+            }
+            const QColor color = m_stage <= 1 ? white(0.62 * shown) : m_stage == 2 ? with_alpha(QColor(126, 214, 146), shown) : with_alpha(QColor(255, 126, 114), shown);
             const QFont font = ui_font(23, 500);
             const double x = 140 + test_width + 24;
             QStringList lines = wrap_text(font, line, 960 - x);
@@ -13193,6 +13214,8 @@ public:
     virtual void activate(Canvas& canvas, const QString& id) override{
         if (id == "usb-test"){
             start_check();
+        }else if (id == "usb-choose-adb"){
+            choose_adb();
         }else if (id == "continue"){
             proceed(canvas);
         }else if (id == "back"){
@@ -13220,6 +13243,30 @@ private:
             made += QString("%1").arg(QRandomGenerator::system()->generate(), 8, 16, QChar('0'));
         }
         return made;
+    }
+    //  "Choose adb or its zip": a file picked by hand (adb.exe, or the zip of the platform-tools or of scrcpy
+    //  for Windows downloaded in the browser), then the test again.
+    void choose_adb(){
+        const SetupRequest& request = m_canvas->request();
+        if (!request.mobile_usb_choose_adb || m_check){
+            return;
+        }
+        const QString path = QFileDialog::getOpenFileName(
+            m_canvas, T("Choose adb or its zip"),
+            QStandardPaths::writableLocation(QStandardPaths::DownloadLocation),
+            T("adb or a zip with it") + " (adb adb.exe *.zip)"
+        );
+        m_canvas->setFocus();
+        if (path.isEmpty()){
+            return;
+        }
+        QString error;
+        if (!request.mobile_usb_choose_adb(path, error)){
+            m_message = T("That is not adb: %1.").arg(error) + "\n" + T("Pick adb.exe, or the zip of the platform-tools or of scrcpy for Windows.");
+            m_stage = 3;
+            return;
+        }
+        start_check();
     }
     void start_check(){
         const SetupRequest& request = m_canvas->request();
@@ -13297,6 +13344,7 @@ private:
     //  0 not tested, 1 asking, 2 it works, 3 it does not.
     int m_stage = 0;
     QString m_message;
+    QString m_status;       //  what getting adb ready does now (mobile_usb_status), empty: nothing
     std::shared_ptr<PiCheck> m_check;
 };
 
@@ -19853,6 +19901,19 @@ int run_setup_test(QApplication& application, const QString& folder){
             message = "Connected to SM-F926B, Android 14, 1768 x 2208 over USB.";
             return true;
         };
+        //  Getting adb ready starts when the page opens, and what it does is shown.
+        std::shared_ptr<std::atomic<int>> usb_prepared = std::make_shared<std::atomic<int>>(0);
+        usb_request.mobile_usb_prepare = [usb_prepared]{
+            (*usb_prepared)++;
+        };
+        usb_request.mobile_usb_status = []{
+            return QString("downloading adb (scrcpy for Windows): 3.1 MB of 7.0 MB");
+        };
+        usb_request.mobile_usb_choose_adb = [](const QString& path, QString& error){
+            (void)path;
+            error = "not used in this test";
+            return false;
+        };
         Canvas usb(usb_request, true);
         usb.resize(1280, 720);
         QEventLoop usb_loop;
@@ -19868,11 +19929,15 @@ int run_setup_test(QApplication& application, const QString& folder){
         checker.check(usb.has_hit("usb-test") && usb.hit_enabled("usb-test") && usb.has_hit("back") && usb.has_hit("continue") && !usb.has_hit("pi-card"),
             "the page has the test, Back and Continue, and nothing of a Raspberry Pi");
         checker.check(!usb.set_field("host", "192.168.7.7") && !usb.set_field("token", "abc"), "and no address or token to type");
+        checker.check(usb_prepared->load() == 1, "the page gets adb ready as it opens, once (" + QString::number(usb_prepared->load()) + ")");
+        checker.check(usb.page_state().endsWith(";status=downloading adb (scrcpy for Windows): 3.1 MB of 7.0 MB") && !usb.has_hit("usb-choose-adb"),
+            "it shows how far the download is, and offers no adb to choose before a test failed (" + usb.page_state() + ")");
         save(usb, folder, "setup-68-phone-usb");
         save_preview(usb, folder, "preview-phone-usb");
         usb.click("usb-test");
         usb.wait(1.2);
         checker.check(usb.page_state().startsWith("test=failed;message=No phone"), "a test without a phone says so (" + usb.page_state() + ")");
+        checker.check(usb.has_hit("usb-choose-adb") && usb.hit_enabled("usb-choose-adb"), "after a test that failed, adb or its zip can be chosen by hand");
         save(usb, folder, "setup-69-phone-usb-failed");
         usb.click("usb-test");
         usb.wait(1.2);

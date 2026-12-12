@@ -66,6 +66,7 @@
 #include "AIPlaysAll_Mobile.h"
 #include "AIPlaysAll_NetConsoles.h"
 #include "AIPlaysAll_Packages.h"
+#include "AIPlaysAll_PhoneUsb.h"
 #include "AIPlaysAll_Setup.h"
 
 namespace PokemonAutomation{
@@ -871,6 +872,15 @@ void fill_mobile(SetupRequest& request){
     };
     request.mobile_fetch_token = [](const QString& host, const QString& user, const QString& password, QString& error){
         return fetch_pi_token(host, user, password, error);
+    };
+    request.mobile_usb_prepare = []{
+        PhoneUsb::prepare();
+    };
+    request.mobile_usb_status = []{
+        return PhoneUsb::status();
+    };
+    request.mobile_usb_choose_adb = [](const QString& path, QString& error){
+        return PhoneUsb::choose_adb(path, error);
     };
 }
 

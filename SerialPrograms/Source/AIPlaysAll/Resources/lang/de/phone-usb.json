@@ -19,7 +19,6 @@
  "Does the phone ask what the USB connection is for? Pick 'Transferring files'.": "Fragt das Handy, wofür die USB-Verbindung ist? Wähle 'Dateien übertragen'.",
  "Still not found on Windows? Install the USB driver of the phone's maker (for a Samsung: the Samsung Android USB Driver), then plug the phone in again.": "Unter Windows immer noch nicht gefunden? Installiere den USB-Treiber des Herstellers des Handys (für ein Samsung: den Samsung Android USB Driver) und schließe das Handy erneut an.",
  "AIPlaysAll could not start its connection to the phone: %1.": "AIPlaysAll konnte seine Verbindung zum Handy nicht starten: %1.",
- "Check the internet connection: the first time, AIPlaysAll downloads adb from Google and scrcpy's server from GitHub.": "Prüfe die Internetverbindung: Beim ersten Mal lädt AIPlaysAll adb von Google und den Server von scrcpy von GitHub herunter.",
  "No phone: %1.": "Kein Handy: %1.",
  "Connected to %1 over USB.": "Verbunden mit %1 per USB."
 }
