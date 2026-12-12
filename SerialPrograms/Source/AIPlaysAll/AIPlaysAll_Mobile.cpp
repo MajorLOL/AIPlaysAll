@@ -157,6 +157,16 @@ void forget_agent_address(const QString& host){
 
 //  Connects to a port of the agent by its kept address, without TLS; false (and the address is looked up again next
 //  time) when it cannot.
+//  A request that could not be written. A connection that is already gone then was never one: macOS says
+//  "connected" to a port where nothing listens and refuses only the first write (CI, 12 December 2026), so
+//  that is said as a Pi that cannot be reached, as on Windows and Linux (GO Auto play ends on it, PiGone).
+QString not_sent(const QAbstractSocket& socket, const QString& host, int port){
+    if (socket.state() != QAbstractSocket::ConnectedState){
+        return QString("cannot reach the Raspberry Pi at %1:%2 (%3)").arg(host).arg(port).arg(socket.errorString());
+    }
+    return "the request could not be sent to the Raspberry Pi";
+}
+
 //  What the H.264 picture did, for the mobile test: how much came in, in how many reads, how many packets and pictures,
 //  and how long the pictures took to unpack (macOS in CI, 12 December 2026: 8 pictures a second where Linux has 30).
 struct H264Counts{
@@ -395,7 +405,7 @@ struct MobileH264Shared{
         head += "Connection: close\r\n\r\n";
         socket.write(head);
         if (!socket.waitForBytesWritten(5000)){
-            return "the request could not be sent to the Raspberry Pi";
+            return not_sent(socket, host, port);
         }
 
         ScrcpyH264Decoder decoder;
@@ -708,7 +718,7 @@ QString MobileVideo::read_stream(){
     head += "Connection: close\r\n\r\n";
     socket.write(head);
     if (!socket.waitForBytesWritten(5000)){
-        return "the request could not be sent to the Raspberry Pi";
+        return not_sent(socket, m_host, m_port);
     }
 
     QByteArray buffer;
@@ -920,7 +930,7 @@ QString MobileAudio::read_stream(){
     head += "Connection: close\r\n\r\n";
     socket.write(head);
     if (!socket.waitForBytesWritten(5000)){
-        return "the request could not be sent to the Raspberry Pi";
+        return not_sent(socket, m_host, m_port);
     }
     QByteArray buffer;
     bool answered = false;
@@ -1300,7 +1310,7 @@ bool MobileAgent::request(const char* method, const QString& path, const QByteAr
     head += "Connection: close\r\n\r\n";
     socket.write(head + body);
     if (!socket.waitForBytesWritten(m_timeout)){
-        return fail("the request could not be sent to the Raspberry Pi");
+        return fail(not_sent(socket, m_host, m_port));
     }
 
     QByteArray data;
