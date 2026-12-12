@@ -863,6 +863,7 @@ void use_best_move(
             const std::string name = AutoStoryDex::moves()[(size_t)move].name;
             if (foe_hp < memory.foe_hp - 0.01){
                 memory.damage_turns++;
+                memory.dry_turns = 0;
                 memory.no_damage[slot] = 0;
             }else if (foe_hp > memory.foe_hp + 0.05){
                 //  Its HP went up: it healed itself after the hit (Mewtwo:
@@ -883,6 +884,7 @@ void use_best_move(
                 //  damage: the player's Pokemon can attack, this move does
                 //  nothing to this foe.
                 memory.useless |= (uint8_t)(1 << slot);
+                memory.dry_turns++;
                 console.log(name + " again took none of the foe's HP, another move did: not using it against this foe.", COLOR_ORANGE);
             }else if (weakest && memory.no_damage[slot] < 2){
                 //  Weakening a Pokemon to catch it: the next weakest move
@@ -894,6 +896,7 @@ void use_best_move(
                 //  without damage.
                 memory.no_damage[slot]++;
                 memory.damage_turns_at[slot] = memory.damage_turns;
+                memory.dry_turns++;
                 console.log(
                     name + " took none of the foe's HP (a miss, or a turn without moving). "
                     "Weakening it: the same move again.",
@@ -905,6 +908,7 @@ void use_best_move(
                 //  once, then this one again.
                 memory.no_damage[slot]++;
                 memory.damage_turns_at[slot] = memory.damage_turns;
+                memory.dry_turns++;
                 memory.probe |= (uint8_t)(1 << slot);
                 console.log(name + " took none of the foe's HP. Trying another move once.", COLOR_ORANGE);
             }
@@ -2189,6 +2193,7 @@ StoryBattleResult run_story_battle(
     bool safari_actions_read = false;
     size_t safari_turn = 0;
     int heals_used = 0;
+    int dry_switches = 0;       //  switches after turns in a row without damage
     int heal_failures = 0;
     //  "X items instead of training": items of settings.x_items used, tries
     //  that failed; the lead's faints at the start (it is out only until one).
@@ -2751,6 +2756,41 @@ StoryBattleResult run_story_battle(
                     case BagUse::FAILED:
                         x_failures++;
                         break;
+                    }
+                    break;
+                }
+            }
+            //  Four turns in a row without damage to this foe: the active one
+            //  cannot hit it (confused, asleep, or the foe's evasion up), and
+            //  a healing item only buys more such turns. Another team member
+            //  that does well against it comes in (switching out also ends
+            //  the confusion). Build 0.3.0.104, Agatha, 12 December 2026:
+            //  VENUSAUR against GENGAR (CONFUSE RAY, DOUBLE TEAM): RAZOR LEAF
+            //  and VINE WHIP "took none" 14 of 17 turns, three FULL RESTOREs
+            //  went to it and the bag had no healing item left.
+            if (team && !other_active && foe != nullptr && memory.dry_turns >= 4 && dry_switches < 2){
+                const int pos = best_position(foe, false);
+                const double here = score_at(0, foe);
+                auto good_enough = [&](int p){ return score_at(p, foe) >= here * 0.75 && score_at(p, foe) > 0; };
+                if (pos > 0 && good_enough(pos) && move_cursor_to_option(console, context, BattleMenuOption::POKEMON)){
+                    dry_switches++;
+                    console.log(
+                        std::to_string(memory.dry_turns) + " turns in a row without damage to " + foe->name +
+                        " (a miss, confusion, sleep or its evasion): team member " +
+                        std::to_string(order[(size_t)pos] + 1) + " comes in.",
+                        COLOR_ORANGE
+                    );
+                    memory.dry_turns = 0;
+                    pbf_press_button(context, BUTTON_A, 160ms, 840ms);
+                    PartyMenuWatcher party(COLOR_RED);
+                    context.wait_for_all_requests();
+                    if (wait_until(console, context, 3000ms, { party }) == 0){
+                        if (send_member(pos, true, good_enough) != 1){
+                            close_switch_menu();
+                        }
+                    }else{
+                        console.log("The party menu did not open.", COLOR_ORANGE);
+                        pbf_mash_button(context, BUTTON_B, 1000ms);
                     }
                     break;
                 }

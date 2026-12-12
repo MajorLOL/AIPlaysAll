@@ -291,12 +291,18 @@ struct StoryBattleMemory{
     int damage_turns = 0;           //  turns in which the foe lost HP
     int damage_turns_at[4] = {0, 0, 0, 0};  //  ... when a slot first did nothing
     double foe_hp = -1;             //  the foe's HP bar when the last move was picked
+    //  Turns in a row in which the move took none of the foe's HP (a heal
+    //  of the foe not counted). Many in a row while every move does damage
+    //  by its type: the active one cannot hit (confused, asleep, the foe's
+    //  evasion up): in a trainer battle another team member comes in.
+    int dry_turns = 0;
     const AutoStoryDex::SpeciesInfo* foe_for_hp = nullptr;
 
     void reset_foe(){
         useless = 0;
         probe = 0;
         damage_turns = 0;
+        dry_turns = 0;
         for (int i = 0; i < 4; i++){
             no_damage[i] = 0;
             damage_turns_at[i] = 0;
