@@ -4142,6 +4142,16 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
             const MobileAgent usb_phone(PhoneUsb::USB_HOST, 0, tools.token, 20000);
             usb_error.clear();
             check(usb_phone.ping(&usb_error), "ping on USB: " + usb_error);
+            //  Auto play reads the version and what the agent can do from /v1/info (build 0.3.8.1 stopped on "too old (0.1.0)").
+            MobileInfo usb_info;
+            usb_error.clear();
+            check(usb_phone.info(usb_info, &usb_error), "info on USB: " + usb_error);
+            check(usb_info.version == "0.7.0", "info on USB says the version of the agent (" + usb_info.version + ")");
+            bool usb_can_play = true;
+            for (const char* feature : {"tap_kind", "app", "bot_file", "touch", "app_list"}){
+                usb_can_play = usb_can_play && usb_info.features.contains(QString::fromLatin1(feature));
+            }
+            check(usb_can_play, "info on USB says what Auto play needs (" + usb_info.features.join(", ") + ")");
             usb_error.clear();
             check(usb_phone.tap(100, 200, 120, &usb_error), "the first tap on USB (through input while scrcpy's server starts): " + usb_error);
             //  Then the touches go to scrcpy's server: the fake one writes what it gets.

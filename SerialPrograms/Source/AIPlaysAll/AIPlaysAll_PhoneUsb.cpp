@@ -1099,12 +1099,7 @@ private:
         const QByteArray& method = request.method;
         const QString& path = request.path;
         if (method == "GET" && path == "/v1/ping"){
-            QJsonArray features;
-            for (const char* feature : {"tap_kind", "app", "bot_file", "touch", "app_list", "heat", "power", "display", "models",
-                                         "audio", "screen_jpeg", "video_h264", "scrcpy_touch", "usb"}){
-                features.append(feature);
-            }
-            send_json(socket, 200, QJsonObject{{"ok", true}, {"agent", "aiplaysall-usb"}, {"version", VERSION}, {"features", features}});
+            send_json(socket, 200, QJsonObject{{"ok", true}, {"agent", "aiplaysall-usb"}, {"version", VERSION}, {"features", features()}});
             return;
         }
         const QByteArray expected = "Bearer " + token().toUtf8();
@@ -1207,6 +1202,17 @@ private:
         send_json(socket, 200, QJsonObject{{"ok", true}});
     }
 
+    //  What it can do, said in /v1/ping and /v1/info as the Pi's agent says it: Auto play reads it from /v1/info,
+    //  and without it there the program stopped at once with "the agent is too old (0.1.0)" (build 0.3.8.1).
+    static QJsonArray features(){
+        QJsonArray list;
+        for (const char* feature : {"tap_kind", "app", "bot_file", "touch", "app_list", "heat", "power", "display", "models",
+                                     "audio", "screen_jpeg", "video_h264", "scrcpy_touch", "usb"}){
+            list.append(feature);
+        }
+        return list;
+    }
+
     //  ---- the phone
 
     QJsonObject info(){
@@ -1227,6 +1233,7 @@ private:
             {"model", model}, {"android", android}, {"width", width}, {"height", height}, {"display", QJsonValue()},
             {"video_source", "scrcpy"}, {"audio", true}, {"finger", false}, {"video_h264", true},
             {"touch_source", m_control.source()}, {"usb", true},
+            {"agent", "aiplaysall-usb"}, {"version", VERSION}, {"features", features()},
         };
     }
 
