@@ -438,6 +438,13 @@ QWidget* make_runs_panel(QWidget* parent){
     QLabel* detail = label(page, "ppCardText", QString());
     layout->addWidget(detail);
 
+    //  Nothing yet (or nothing in the period): what to do for a first one.
+    QLabel* empty = label(page, "ppCardText",
+        tr_ui("No runs here yet. A run is added when a program ends: start one on the page of a game, or choose All runs.")
+    );
+    empty->setVisible(false);
+    layout->addWidget(empty);
+
     QTableWidget* table = new QTableWidget(page);
     table->setColumnCount(8);
     table->setHorizontalHeaderLabels({
@@ -469,7 +476,7 @@ QWidget* make_runs_panel(QWidget* parent){
             return 0;
         }
     };
-    const auto show = [state, since_of, summary, detail, table]{
+    const auto show = [state, since_of, summary, detail, table, empty]{
         const int64_t since = since_of();
         const Totals t = totals(state->runs, since);
         summary->setText(totals_text(t));
@@ -521,6 +528,7 @@ QWidget* make_runs_panel(QWidget* parent){
             }
             r++;
         }
+        empty->setVisible(r == 0);
     };
     //  Read again when the file changed (another installation, or a run
     //  that just ended).

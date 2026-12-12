@@ -2179,7 +2179,7 @@ private:
                 const double y = list.top() + m_header_y[s];
                 draw_text(painter, T(section.header), list.left() + 30, y, ui_font(23, 600), white(0.5 * list_alpha));
                 if (section.header_note != nullptr){
-                    draw_text(painter, T(section.header_note), list.right() - 30, y + 2, ui_font(21, 500), white(0.4 * list_alpha), Qt::AlignRight);
+                    draw_text(painter, T(section.header_note), list.right() - 30, y + 2, ui_font(21, 500), white(0.6 * list_alpha), Qt::AlignRight);
                 }
             }
             row_index += 0;
@@ -8867,7 +8867,7 @@ private:
             //  what they are.
             const QStringList lines = wrap_text(ui_font(18, 500), T("The same options as on the page of the program."), panel_w - 48);
             for (int c = 0; c < lines.size(); c++){
-                draw_text_cy(painter, lines[c], x, OPT_Y + OPT_H - 22 - (double)(lines.size() - 1 - c) * 24, ui_font(18, 500), white(0.42 * inner));
+                draw_text_cy(painter, lines[c], x, OPT_Y + OPT_H - 22 - (double)(lines.size() - 1 - c) * 24, ui_font(18, 500), white(0.6 * inner));
             }
         }
         painter.restore();
@@ -9583,7 +9583,7 @@ private:
                         left += 20;
                     }
                     draw_text_cy(painter, QFontMetricsF(font).elidedText(health, Qt::ElideRight, end - left),
-                        left, m_log_rect.top() + 45, font, warning ? with_alpha(WARN_AMBER, a) : white(0.45 * a));
+                        left, m_log_rect.top() + 45, font, warning ? with_alpha(WARN_AMBER, a) : white(0.6 * a));
                     //  The whole line when the mouse is on it (it is often cut).
                     m_health_tip = health;
                     canvas.add_hit("log-health", QRectF(left - 20, m_log_rect.top() + 30, end - left + 20, 30), false, false);
@@ -9599,7 +9599,12 @@ private:
         const double top = m_log_rect.top() + (two_lines ? 116 : 72);
         const double pitch = 30;
         if (lines.empty()){
-            draw_text_cy(painter, T("No log lines yet."), x + 6, top + 60, ui_font(23, 500), white(0.5 * a));
+            //  With the next step (12 December 2026: an empty screen says what to do).
+            draw_text_cy(painter, T("No log lines yet."), x + 6, top + 50, ui_font(23, 500), white(0.6 * a));
+            const QStringList next = wrap_text(ui_font(19, 500), T("Choose a program and press Start: it writes here what it does."), m_log_rect.width() - 60);
+            for (int c = 0; c < next.size() && c < 2; c++){
+                draw_text_cy(painter, next[c], x + 6, top + 84 + c * 26, ui_font(19, 500), white(0.6 * a));
+            }
         }
         const int first = std::max(0, count - rows - offset);
         m_line_tips.clear();
@@ -9800,7 +9805,7 @@ private:
         const double foot = m_lanes_rect.bottom() - (lane_y0 + lane_h * LANE_COUNT);
         draw_text_cy(painter, QFontMetricsF(ui_font(19, 600)).elidedText(note, Qt::ElideRight, m_cx1 - lx),
             m_cx1, m_lanes_rect.bottom() - std::min(26.0, foot / 2.0), ui_font(19, 600),
-            m_selection ? with_alpha(ORANGE, a) : white(0.45 * a), Qt::AlignRight);
+            m_selection ? with_alpha(ORANGE, a) : white(0.6 * a), Qt::AlignRight);
         canvas.add_hit("drag:lanes", QRectF(m_cx0, lane_y0 - 6, m_cx1 - m_cx0, lane_h * LANE_COUNT));
     }
 
@@ -9962,7 +9967,7 @@ private:
                 shown = true;
             }
             if (!shown){
-                draw_text_cy(painter, T("A program that is started shows its loops here."), chart.left() + 14, mid - 1, ui_font(18, 500), white(0.4 * a));
+                draw_text_cy(painter, T("A program that is started shows its loops here."), chart.left() + 14, mid - 1, ui_font(18, 500), white(0.6 * a));
             }
             break;
         }
@@ -10010,7 +10015,7 @@ private:
             line = m_canvas->app_state_text().isEmpty() ? T("Running") : m_canvas->app_state_text();
         }
         draw_text_cy(painter, QFontMetricsF(hint).elidedText(line, Qt::ElideRight, room), x, 982, hint,
-            idle_run ? white(0.42 * a) : with_alpha(ORANGE, 0.95 * a));
+            idle_run ? white(0.6 * a) : with_alpha(ORANGE, 0.95 * a));
         draw_button(canvas, painter, "start", start_text, 1780 - start_w, 950, ButtonKind::PRIMARY, a, can_press);
     }
     static void draw_chevron_left(QPainter& painter, const QPointF& c, const QColor& color){
