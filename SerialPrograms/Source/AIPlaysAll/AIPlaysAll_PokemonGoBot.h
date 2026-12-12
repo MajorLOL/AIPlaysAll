@@ -117,6 +117,8 @@ public:
     QString counts() const;
     //  Where the time of the phone went since the last call (Phone::AgentHost::take_timing()).
     QString take_timing(){ return m_phone.take_timing(); }
+    //  The phone itself (the live video of the parts 'video' and 'look' of Chapter).
+    Phone::AgentHost& phone(){ return m_phone; }
 
     //  ---- Loop::Host
     double monotonic() override{ return m_phone.monotonic(); }
