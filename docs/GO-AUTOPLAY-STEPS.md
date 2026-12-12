@@ -1,4 +1,4 @@
-<!-- Made by Mobile/tools/autoplay_guide.py from gamebot.py and the C++ port. Do not edit by hand: change the script and run it again. -->
+<!-- Made by Mobile/tools/autoplay_guide.py from the C++ code. Do not edit by hand: change the script and run it again. -->
 
 # Pokémon GO Auto play: the steps
 

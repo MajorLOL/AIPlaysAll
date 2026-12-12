@@ -3754,7 +3754,8 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
             QFile program(bot_home + "/gamebot.py");
             check(program.open(QIODevice::WriteOnly | QIODevice::Truncate) && program.write(FAKE_GAMEBOT) > 0, "the bot that says how a test ended is installed");
         }
-        const QString chapters_file = QDir(agent_folder).filePath("../chapters.py");
+        //  (the list of the Python bot that was removed on 12 December 2026: the agent can still run the parts of a bot that is on a Pi)
+        const QString chapters_file = QDir(agent_folder).filePath("tests/chapters.py");
         check(QFile::exists(chapters_file) && QFile::copy(chapters_file, bot_home + "/chapters.py"), "with the chapters.py of the bot (" + chapters_file + ")");
         error.clear();
         check(phone.bot_tests(chapters, &error) && chapters.size() > 10, "the bot lists its parts: " + error);
@@ -3765,16 +3766,14 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                 check(false, "every part has a group, a title and what it does (" + chapter.key + ")");
             }
         }
-        //  The programs of AIPlaysAll name the parts by their keys: one that the bot does not have would fail on the phone.
-        const std::vector<std::string> known = PokemonGo::pokemon_go_part_keys();
-        bool all_known = true;
-        for (const std::string& key : known){
-            if (!keys.contains(QString::fromStdString(key))){
-                all_known = false;
-                check(false, "the bot has the part that the programs name: " + QString::fromStdString(key));
-            }
+        //  Every part that One part of the bot offers is one that AIPlaysAll runs itself: a part of Chapter, a battle part (run_battles)
+        //  or a step of Your Pokémon and teams (run_teams, the steps of the program's choice of steps).
+        const QStringList team_steps{"leagues", "tags", "scan_test", "scan", "scan_new", "scan_flags", "teams", "check_team", "tag_teams", "parties", "refresh"};
+        for (const std::string& key : PokemonGo::pokemon_go_part_keys()){
+            const QString part = QString::fromStdString(key);
+            check(PokemonGo::Chapter::find(part) != nullptr || part.startsWith("battle_") || team_steps.contains(part),
+                  "AIPlaysAll runs the part that the programs name: " + part);
         }
-        check(all_known && (size_t)keys.size() == known.size(), "the parts of the programs and those of the bot are the same (" + QString::number(keys.size()) + " and " + QString::number((qulonglong)known.size()) + ")");
 
         //  A set of battles: its settings are written, and the test runs to its end.
         MobileBotStart battles;

@@ -31,7 +31,7 @@ shares no git history with Pokémon Automation.
 | `SerialPrograms/Source/AIPlaysAll/Resources/lang/` | Translations `nl.json`, `de.json`, `fr.json`, `es.json` (English text -> translation), plus small files per change in `nl/`, `de/`, `fr/`, `es/`. |
 | `SerialPrograms/Source/VideoGames/PokemonFRLG/` | FRLG programs, including the fork's AutoStory. Its route generator (C++, also Emerald's): `SerialPrograms/Tools/FRLGStoryGen/`. |
 | `SerialPrograms/cmake/SourceFiles.cmake` | Explicit list of source files: **every new .cpp/.h must be added here.** |
-| `Mobile/` | Python Pokémon GO bot for a Raspberry Pi + Android phone (ADB). `Mobile/agent/` is the small HTTP agent on the Pi that the C++ program talks to. `Mobile/tests/fixtures/*_golden.json.qz` are the answers the C++ port is held to. |
+| `Mobile/` | The phone's side on a Raspberry Pi: `Mobile/agent/` is the small HTTP agent (picture, taps, models) that the C++ program talks to. `Mobile/tests/fixtures/*_golden.json.qz` are the frozen answers of the Python GO bot (removed 12 Dec 2026) that the C++ port is held to. |
 | `WiiU/vanilla-bridge/` | C bridge for a Raspberry Pi as Wii U GamePad (Vanilla); the C++ side is `AIPlaysAll_WiiU.cpp`. |
 | `Common/`, the rest of `SerialPrograms/Source/` | Pokémon Automation's code. Change it only for a real fix; keeping it close to upstream keeps syncing easy. |
 | `.github/workflows/` | `aiplaysall-windows.yml` (build, tests, release), `aiplaysall-beta.yml` (makes a published build a beta), `aiplaysall-linux-mac.yml` (experimental Linux and macOS builds), `mobile-python.yml`, `tabs.yml`, `lint.yml` (ruff errors-only + actionlint, when Python or a workflow changes). Dependabot: actions and `Mobile/requirements-*ci.txt`, monthly, grouped. |
@@ -59,9 +59,10 @@ There is no Windows machine or Qt 6.10 here. The real build and the tests run in
   Remote Control) checks the capture card, board, timing, API key, Pi and phone, Tesseract,
   resources and updates without a window and writes JSON plus a .txt; exit code 1 = something
   FAILED. The last report is also in the settings folder as `AIPlaysAll-SelfTest.json`.
-- **Python (`Mobile/`):** `cd Mobile && python3 -m unittest discover -s tests`, and
-  `python3 -m unittest discover -s agent/tests` for the agent. CI uses Python 3.12 with
-  pinned versions (`mobile-python.yml`, about 4 minutes, only when `Mobile/**` changes).
+- **Python (`Mobile/`):** `cd Mobile && python3 -m unittest discover -s agent/tests` for
+  the agent, and `python3 -m unittest discover -s tests` for the Auto play guide. CI uses
+  Python 3.12 with pinned versions (`mobile-python.yml`, only when `Mobile/**` or the GO
+  programs change).
 
 ## Rules
 
@@ -85,10 +86,10 @@ There is no Windows machine or Qt 6.10 here. The real build and the tests run in
   the upstream commit, and list the follow-ups afterwards.
 - **Documentation of changes:** a change to upstream's files goes in `CHANGES.md` (and
   `CHANGED-FILES.md`); a new idea or its status goes in the right `docs/roadmap/` file.
-- **Python bot and C++ port stay equal:** the GO bot in `Mobile/` is the reference for
-  the C++ port (`AIPlaysAll_PokemonGo*`). A change to the logic on one side goes to the
-  other in the same PR, with the golden file made again by its `Mobile/tools/make_*_golden.py`;
-  `--mobile-test` and the Python tests check both.
+- **Pokémon GO is C++ only:** the Python bot is gone (12 December 2026); the golden files
+  in `Mobile/tests/fixtures/` are frozen and `--mobile-test` holds `AIPlaysAll_PokemonGo*`
+  to them. A change that is meant to change what the bot does changes the stories of that
+  golden file by hand in the same PR, and says why.
 - **Interface:** a feature for a game goes on that game's own tile (a game without a tile
   gets one, like the Pokémon games), never under "Other games". Panels open in the main
   window, not in windows of their own. A double-click does exactly what the Start/Continue

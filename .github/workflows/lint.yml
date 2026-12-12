@@ -2,7 +2,7 @@ name: Lint
 
 # Two quick checks that need no build, about half a minute together:
 #
-# - ruff on every Python file (the GO bot and its agent in Mobile/, the scripts
+# - ruff on every Python file (the agent and tools in Mobile/, the scripts
 #   in .github/scripts, the tools): only the errors that break a run (syntax
 #   errors, names that do not exist, a comparison that is always the same),
 #   not style. Rules: E9, F63, F7, F82.

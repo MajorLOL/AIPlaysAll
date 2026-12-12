@@ -1,7 +1,6 @@
-# What mobile-python.yml installs for the tests of Mobile/ (Python 3.12).
-# Pinned on purpose (see that workflow); Dependabot proposes newer versions
-# once a month, as one pull request, and CI shows whether they still pass.
+# What mobile-python.yml installs for the check of the ONNX copies of the models (Python 3.12),
+# with requirements-onnx-ci.txt. Pinned on purpose (see that workflow); Dependabot proposes
+# newer versions once a month, as one pull request, and CI shows whether they still pass.
 numpy==2.5.5
-opencv-python-headless==5.1.0.95
-# Mobile/install.sh installs this ai-edge-litert on the Pi: move it there too.
+# The interpreter of the TFLite originals (the check compares the ONNX copies with them).
 ai-edge-litert==2.4.1

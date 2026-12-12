@@ -4,17 +4,14 @@
  *  (https://github.com/PokemonAutomation/).
  *
  *  The game "Pokémon GO" is a game of the console "Android phone" (see
- *  AIPlaysAll_Mobile.h): the phone is plugged into a Raspberry Pi, and that
- *  Pi runs the Pokémon GO bot that was made before AIPlaysAll (Mobile/gamebot.py:
- *  it spins the PokéStops, catches, opens and sends gifts, battles Team GO
- *  Rocket, fights GO Battle League battles, keeps the teams of the leagues
- *  and plays the daily run). The programs here do not play by themselves.
- *  Each is a preset of that bot: it says what the bot is to do (the switches
- *  of the bot), starts it on the Pi through the agent (/v1/bot), shows what
- *  the bot writes in the output log of the program, and stops it when the
- *  program is stopped. Some do not start the bot's service but run one part
- *  of it (the "tests" of its chapters.py: a set of battles, a step of the
- *  scan of the Pokémon, one throw, ...) and end with that part.
+ *  AIPlaysAll_Mobile.h): the phone is plugged into a Raspberry Pi, whose agent
+ *  gives the picture of the phone and its taps. AIPlaysAll itself plays: it
+ *  spins the PokéStops, catches, opens and sends gifts, battles Team GO Rocket,
+ *  fights GO Battle League battles, keeps the teams of the leagues and plays
+ *  the daily run (the C++ port of the Python bot that came with the repository,
+ *  Mobile/gamebot.py, which was removed on 12 December 2026). Some programs run
+ *  one part of the bot (a set of battles, a step of the scan of the Pokémon,
+ *  one throw, ...) and end with that part.
  *
  *  Pokémon GO's Terms of Service do not allow automation: use a spare account.
  *

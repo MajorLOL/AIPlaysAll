@@ -1,32 +1,21 @@
 name: Mobile Python tests
 
-# The tests of the Python code in Mobile/ (the Pokemon GO bot and the files of
-# answers that the C++ ports are held to). The Windows build runs only the
-# tests of the agent; these are the other ones: the bot's readers, engine,
-# fight loop and the checks that a file of answers (Mobile/tests/fixtures/
-# *_golden.json.qz) is what the Python code says now. About four minutes.
+# The Python of Mobile/ that is left since the Python GO bot was removed (12 December
+# 2026): the guide to Auto play (tests/test_autoplay_guide.py: tools/autoplay_guide.py
+# --check holds docs/GO-AUTOPLAY*.md to the C++ of the GO programs), and the check that
+# the ONNX copies of the models that AIPlaysAll runs agree with RegiBot's TFLite
+# originals (tools/convert_models_to_onnx.py). The tests of the agent on the Pi run in
+# the Windows build. The answers of the old bot (tests/fixtures) are frozen; the C++ is
+# held to them by --mobile-test.
 #
-# The networks of RegiBot are fetched from its repository (the files are LFS
-# files, the address is the one of Mobile/install.sh) and every file is checked
-# against its SHA-256 below, so that a changed file turns this red instead of
-# changing the answers. They are used twice: tools/make_models_golden.py --check
-# (the answers of the models are the ones in tests/fixtures/models_golden.json)
-# and tools/convert_models_to_onnx.py (the ONNX copies that the C++ port runs
-# agree with the TFLite originals).
+# The networks of RegiBot are fetched from its repository (the files are LFS files,
+# the address is the one of Mobile/agent/make-models.sh) and every file is checked
+# against its SHA-256 below.
 #
 # The versions are pinned (Mobile/requirements-ci.txt and
-# Mobile/requirements-onnx-ci.txt; Dependabot proposes newer ones once a
-# month), so that a new release of a library cannot turn this
-# red or green by itself. Python 3.12 on purpose, not the newest on the runner:
-# the first run, with Python 3.14.4 and NumPy 2.2.6, failed 17 tests that pass
-# with 3.12 to 3.14.6 on the machine this was written on, and an expression
-# like `np.abs(a - b)` inside a function gave other numbers than the same one
-# outside it. (The likely cause is NumPy working in place on a name that that
-# Python does not count as held; this was not looked into further.) The
-# Raspberry Pi runs 3.11 to 3.13.
-#
-# It also runs when the Auto play program or its guide changes: tools/autoplay_guide.py
-# --check (tests/test_autoplay_guide.py) holds docs/GO-AUTOPLAY*.md to the C++ port and gamebot.py.
+# Mobile/requirements-onnx-ci.txt; Dependabot proposes newer ones once a month).
+# Python 3.12 on purpose: the Raspberry Pi runs 3.11 to 3.13, and the first run with
+# Python 3.14 and NumPy 2.2.6 gave other numbers.
 
 on:
   push:
@@ -65,7 +54,7 @@ jobs:
           python --version
           python -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install --quiet -r Mobile/requirements-ci.txt
-          "$RUNNER_TEMP/venv/bin/python" -c "import cv2, numpy; print('OpenCV', cv2.__version__, 'NumPy', numpy.__version__)"
+          "$RUNNER_TEMP/venv/bin/python" -c "import numpy; print('NumPy', numpy.__version__)"
 
       - name: Fetch the models of RegiBot
         run: |
@@ -85,8 +74,6 @@ jobs:
 
       - name: Run the tests
         working-directory: Mobile
-        env:
-          AIPLAYSALL_TFLITE: ${{ runner.temp }}/models
         run: |
           "$RUNNER_TEMP/venv/bin/python" -m unittest discover -s tests
 

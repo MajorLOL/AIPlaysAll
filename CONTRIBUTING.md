@@ -105,8 +105,8 @@ open the pull request and answer reviews on it. These conditions apply:
   program's own tests, and the Python tests when `Mobile/` changed. Never skip or switch
   off a test to get green.
 - **Tests come with the change.** A fix gets a test that fails without it where that can
-  be done (a tester's picture goes in `SerialPrograms/TesterPictures/`). A change to the
-  Python bot in `Mobile/` brings its golden files and the C++ port up to date in the same PR.
+  be done (a tester's picture goes in `SerialPrograms/TesterPictures/`). A change to what
+  the Pokémon GO bot does changes its frozen golden file in `Mobile/tests/fixtures/` in the same PR.
 - **Understand it, and say what ran.** Whoever sends the change, person or agent, has read
   the whole diff and can explain each choice. The PR says what was tested (CI, a syntax
   check, real hardware) and what was not; support that never ran on real hardware is
