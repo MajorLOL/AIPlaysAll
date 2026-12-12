@@ -1,0 +1,11 @@
+{
+ "@what": "AIPlaysAll : la carte d'erreur de la page des programmes (ce que veut dire une erreur et quoi faire), dans cette langue.",
+ "Stopped with an error": "Arrêté avec une erreur",
+ "The program could not find the Home menu of the Switch. Check that the picture shows the Switch and that the Board light is green, then press Start again.": "Le programme n'a pas trouvé le menu HOME de la Switch. Vérifie que l'image montre la Switch et que le voyant Carte est vert, puis appuie à nouveau sur Start.",
+ "The program did not see the game where it expected it: perhaps a menu or a battle was open. Go back to walking around in the game and press Start again.": "Le programme n'a pas vu le jeu là où il l'attendait : un menu ou un combat était peut-être ouvert. Recommence à marcher dans le jeu et appuie à nouveau sur Start.",
+ "The player did not get where the route expected: something was in the way. Press Start: the story goes on from the last save.": "Le joueur n'est pas arrivé là où l'itinéraire l'attendait : quelque chose bloquait le passage. Appuie sur Start : l'histoire reprend depuis la dernière sauvegarde.",
+ "The Raspberry Pi could not be reached. Check that it is on and on the same network as this computer.": "Le Raspberry Pi est injoignable. Vérifie qu'il est allumé et sur le même réseau que cet ordinateur.",
+ "The board stopped answering. Unplug it, plug it in again and press Start.": "La carte ne répond plus. Débranche-la, rebranche-la et appuie sur Start.",
+ "The picture of the capture card stopped. Check its cable, and that no other program has the card.": "L'image de la carte de capture s'est arrêtée. Vérifie son câble, et qu'aucun autre programme n'utilise la carte.",
+ "The program saw something it did not expect and stopped, so that nothing goes wrong in your game. Copy for Claude gives the log and the pictures for help.": "Le programme a vu quelque chose d'inattendu et s'est arrêté, pour que rien ne se passe mal dans ton jeu. Copy for Claude donne le journal et les images pour de l'aide."
+}

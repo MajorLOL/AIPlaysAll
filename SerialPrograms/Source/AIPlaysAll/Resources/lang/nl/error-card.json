@@ -1,0 +1,11 @@
+{
+ "@what": "AIPlaysAll: de foutkaart op de programmapagina (wat een fout betekent en wat je doet), in deze taal.",
+ "Stopped with an error": "Gestopt met een fout",
+ "The program could not find the Home menu of the Switch. Check that the picture shows the Switch and that the Board light is green, then press Start again.": "Het programma vond het Home-menu van de Switch niet. Kijk of het beeld de Switch toont en of het lampje Board groen is, en druk dan weer op Start.",
+ "The program did not see the game where it expected it: perhaps a menu or a battle was open. Go back to walking around in the game and press Start again.": "Het programma zag het spel niet waar het dat verwachtte: misschien stond er een menu of een gevecht open. Ga in het spel weer rondlopen en druk opnieuw op Start.",
+ "The player did not get where the route expected: something was in the way. Press Start: the story goes on from the last save.": "De speler kwam niet waar de route verwachtte: er stond iets in de weg. Druk op Start: het verhaal gaat verder vanaf de laatste save.",
+ "The Raspberry Pi could not be reached. Check that it is on and on the same network as this computer.": "De Raspberry Pi was niet bereikbaar. Kijk of hij aan staat en op hetzelfde netwerk zit als deze computer.",
+ "The board stopped answering. Unplug it, plug it in again and press Start.": "Het board antwoordde niet meer. Haal de stekker eruit, doe hem er weer in en druk op Start.",
+ "The picture of the capture card stopped. Check its cable, and that no other program has the card.": "Het beeld van de capture card stopte. Kijk naar de kabel, en of geen ander programma de kaart gebruikt.",
+ "The program saw something it did not expect and stopped, so that nothing goes wrong in your game. Copy for Claude gives the log and the pictures for help.": "Het programma zag iets wat het niet verwachtte en stopte, zodat er niets misgaat in je spel. Copy for Claude geeft het log en de plaatjes voor hulp."
+}

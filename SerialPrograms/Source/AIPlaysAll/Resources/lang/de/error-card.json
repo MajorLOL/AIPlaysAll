@@ -1,0 +1,11 @@
+{
+ "@what": "AIPlaysAll: die Fehlerkarte auf der Programmseite (was ein Fehler bedeutet und was zu tun ist), in dieser Sprache.",
+ "Stopped with an error": "Mit einem Fehler gestoppt",
+ "The program could not find the Home menu of the Switch. Check that the picture shows the Switch and that the Board light is green, then press Start again.": "Das Programm fand das Home-Menü der Switch nicht. Prüfe, ob das Bild die Switch zeigt und das Lämpchen Board grün ist, und drücke dann wieder Start.",
+ "The program did not see the game where it expected it: perhaps a menu or a battle was open. Go back to walking around in the game and press Start again.": "Das Programm sah das Spiel nicht dort, wo es es erwartete: vielleicht war ein Menü oder ein Kampf offen. Lauf im Spiel wieder herum und drücke erneut Start.",
+ "The player did not get where the route expected: something was in the way. Press Start: the story goes on from the last save.": "Der Spieler kam nicht dorthin, wo die Route es erwartete: etwas stand im Weg. Drücke Start: die Geschichte geht ab dem letzten Speicherstand weiter.",
+ "The Raspberry Pi could not be reached. Check that it is on and on the same network as this computer.": "Der Raspberry Pi war nicht erreichbar. Prüfe, ob er an ist und im selben Netzwerk wie dieser Computer.",
+ "The board stopped answering. Unplug it, plug it in again and press Start.": "Das Board antwortete nicht mehr. Zieh es ab, steck es wieder ein und drücke Start.",
+ "The picture of the capture card stopped. Check its cable, and that no other program has the card.": "Das Bild der Capture Card hörte auf. Prüfe das Kabel, und ob kein anderes Programm die Karte benutzt.",
+ "The program saw something it did not expect and stopped, so that nothing goes wrong in your game. Copy for Claude gives the log and the pictures for help.": "Das Programm sah etwas Unerwartetes und stoppte, damit in deinem Spiel nichts schiefgeht. Copy for Claude gibt das Log und die Bilder für Hilfe."
+}

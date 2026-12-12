@@ -6708,6 +6708,9 @@ public:
         }
         //  Over the rest when it is wide.
         paint_options(canvas, painter, stay);
+        if (!m_error_card.isEmpty() && right > 0.01){
+            paint_error_card(canvas, painter, right);
+        }
         paint_footer(canvas, painter, a_foot);
         if (m_source_open && right > 0.01){
             paint_sources(canvas, painter);
@@ -6752,8 +6755,10 @@ public:
         }else if (id.startsWith("lvl:")){
             m_level = id.mid(4).toInt();
             m_log_offset = 0;
-        }else if (id == "copy-claude"){
+        }else if (id == "copy-claude" || id == "errcard:copy"){
             copy_for_claude(canvas);
+        }else if (id == "errcard:close"){
+            m_error_card.clear();
         }else if (id == "runs"){
             if (canvas.app().runs){
                 canvas.app().runs();
@@ -7333,6 +7338,7 @@ private:
         if (program == nullptr || running_here()){
             return;
         }
+        m_error_card.clear();
         //  The program gets the capture card: the page lets go of it first.
         m_input.borrow(canvas.app().program_picture);
         if (!canvas.run_here(m_game, program->name)){
@@ -7540,7 +7546,9 @@ private:
         }
         m_input.give_back();
         if (!error.isEmpty()){
-            toast(QFontMetricsF(ui_font(21, 600)).elidedText(T("Stopped with an error: %1").arg(error), Qt::ElideRight, 640));
+            //  A card over the picture that stays until it is closed or the
+            //  next start (a toast went by unread), with what to do.
+            m_error_card = error;
             //  The zip for testers, and Explorer shows it.
             if (canvas.test_log_due(error)){
                 save_test_log(canvas, error);
@@ -10090,6 +10098,63 @@ private:
     //  A line of the log as the page shows it: without "[Console 0]: " in
     //  front (there is one console on this page; the tool tip and the log
     //  file keep it).
+    //  What an error means for you and what to do, in plain words, for the
+    //  errors that come most (from the testers' logs); otherwise in general.
+    static QString error_advice(const QString& error){
+        const QString e = error.toLower();
+        if (e.contains("home menu")){
+            return T("The program could not find the Home menu of the Switch. Check that the picture shows the Switch and that the Board light is green, then press Start again.");
+        }
+        if (e.contains("overworld")){
+            return T("The program did not see the game where it expected it: perhaps a menu or a battle was open. Go back to walking around in the game and press Start again.");
+        }
+        if (e.contains("does not move") || e.contains("did not move")){
+            return T("The player did not get where the route expected: something was in the way. Press Start: the story goes on from the last save.");
+        }
+        if (e.contains("raspberry") || e.contains("host not found")){
+            return T("The Raspberry Pi could not be reached. Check that it is on and on the same network as this computer.");
+        }
+        if (e.contains("serial") || e.contains("board") || e.contains("microcontroller")){
+            return T("The board stopped answering. Unplug it, plug it in again and press Start.");
+        }
+        if (e.contains("video") || e.contains("capture") || e.contains("no picture")){
+            return T("The picture of the capture card stopped. Check its cable, and that no other program has the card.");
+        }
+        return T("The program saw something it did not expect and stopped, so that nothing goes wrong in your game. Copy for Claude gives the log and the pictures for help.");
+    }
+    void paint_error_card(Canvas& canvas, QPainter& painter, double a){
+        const QRectF card = m_video_rect.united(m_checks_rect);
+        panel(painter, card, 26, with_alpha(QColor(24, 24, 27), 0.97 * a), with_alpha(ERROR_RED, 0.9 * a), 2.0);
+        const double x = card.left() + 28;
+        const double w = card.width() - 56;
+        double y = card.top() + 26;
+        draw_text(painter, T("Stopped with an error"), x, y, ui_font(26, 700), with_alpha(ERROR_RED, a));
+        y += 42;
+        const QFont small = ui_font(19, 500);
+        QStringList error_lines = wrap_text(small, m_error_card, w);
+        if (error_lines.size() > 2){
+            error_lines = error_lines.mid(0, 2);
+            error_lines.back() = QFontMetricsF(small).elidedText(error_lines.back() + QString(QChar(0x2026)), Qt::ElideRight, w);
+        }
+        for (const QString& line : error_lines){
+            draw_text(painter, line, x, y, small, white(0.6 * a));
+            y += 26;
+        }
+        y += 12;
+        const QFont text = ui_font(22, 500);
+        for (const QString& line : wrap_text(text, error_advice(m_error_card), w)){
+            if (y > card.bottom() - 90){
+                break;
+            }
+            draw_text(painter, line, x, y, text, white(0.92 * a));
+            y += 30;
+        }
+        const double by = card.bottom() - 74;
+        const QString copy = T("Copy for Claude");
+        const double copy_w = button_width(copy, ButtonKind::PRIMARY);
+        draw_button(canvas, painter, "errcard:copy", copy, x - 4, by, ButtonKind::PRIMARY, a);
+        draw_button(canvas, painter, "errcard:close", T("Close"), x + copy_w + 20, by + 10, ButtonKind::LINK, a);
+    }
     //  "---- Story ----" (Pokémon Automation's lists) as "Story".
     static QString section_title(const QString& text){
         QString title = text.trimmed();
@@ -10114,6 +10179,7 @@ private:
     int m_game;
     const SetupRequest* m_request;
     std::vector<QString> m_line_tips;   //  The lines of the log on the page, whole (tip()).
+    QString m_error_card;               //  The error the last run here stopped with, until closed.
     QString m_health_tip;               //  The run health line, whole.
     const HomeGame* m_game_info;
     QString m_game_name;
@@ -21467,6 +21533,23 @@ int run_setup_test(QApplication& application, const QString& folder){
         window_screen.set_state(false, "Ready");
         window_screen.wait(0.6);
         checker.check(record.closed == 4 && window_screen.page_name() == "programs" && !window_screen.hosting(), "Stop closes it, and the programs stay");
+
+        //  It stops with an error: a card over the picture says what to do,
+        //  until it is closed (12 December 2026; a toast went by unread).
+        window_screen.click("start");
+        window_screen.wait(1.0);
+        window_screen.set_state(true, "Running Push Joy Sticks 0:01");
+        window_screen.wait(0.3);
+        window_screen.set_error("Unable to detect the overworld.");
+        window_screen.set_state(false, "Ready");
+        window_screen.wait(0.6);
+        checker.check(window_screen.page_name() == "programs" && window_screen.has_hit("errcard:close") && window_screen.has_hit("errcard:copy"),
+            "a program that stopped with an error leaves a card with Copy for Claude and Close");
+        save(window_screen, folder, "setup-64c-programs-error-card");
+        window_screen.set_error(QString());
+        window_screen.click("errcard:close");
+        window_screen.wait(0.3);
+        checker.check(!window_screen.has_hit("errcard:close"), "and Close puts it away");
 
         //  The settings opened just as a program that ran on the page stopped:
         //  they stay (the page closes only its own program, not what is open now).
