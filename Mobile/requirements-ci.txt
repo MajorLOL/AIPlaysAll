@@ -1,7 +1,7 @@
 # What mobile-python.yml installs for the tests of Mobile/ (Python 3.12).
 # Pinned on purpose (see that workflow); Dependabot proposes newer versions
 # once a month, as one pull request, and CI shows whether they still pass.
-numpy==2.2.6
-opencv-python-headless==4.12.0.88
+numpy==2.5.5
+opencv-python-headless==5.1.0.95
 # Mobile/install.sh installs this ai-edge-litert on the Pi: move it there too.
 ai-edge-litert==2.4.1
