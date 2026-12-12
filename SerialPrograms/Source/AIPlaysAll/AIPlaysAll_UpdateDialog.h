@@ -86,6 +86,9 @@ void start_update_check_at_start(QWidget* window, const QString& project_url, co
 QString newer_build();
 //  Offers it in the panel of "window" (the button of the top bar).
 void show_newer_build(QWidget* window);
+//  The tool tip of that button: the build, the first points of what is new
+//  in it, and that nothing installs by itself. Empty when there is none.
+QString newer_build_tip();
 
 //  Before the intro and the setup, in installation 1: asks GitHub (at most a
 //  few seconds) whether a newer build is out, and offers it in a window of its

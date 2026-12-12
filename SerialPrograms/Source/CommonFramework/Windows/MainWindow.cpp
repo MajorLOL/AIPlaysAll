@@ -1386,6 +1386,9 @@ void MainWindow::make_app_view(bool test){
         actions.update_pressed = [this]{
             AIPlaysAll::show_newer_build(this);
         };
+        actions.update_tip = []{
+            return AIPlaysAll::newer_build_tip();
+        };
         actions.stream_pressed = [this]{
             using AIPlaysAll::Obs::State;
             //  AIPlaysAll: the stream without OBS (panel Twitch), when it is on.
