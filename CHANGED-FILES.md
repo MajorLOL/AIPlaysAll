@@ -267,6 +267,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - M `SerialPrograms/Source/Controllers/ControllerSession.cpp`
 - M `SerialPrograms/Source/Controllers/ControllerStateTable.cpp`
 - M `SerialPrograms/Source/Controllers/StandardHid/StandardHid_Keyboard.cpp`
+- M `SerialPrograms/Source/Controllers/SerialPort/SerialPABotBase.cpp`
 - M `SerialPrograms/Source/Controllers/SerialPort/SerialPortPollerQt.cpp`, `SerialPortPollerQt.h`
 
 ## `SerialPrograms/Source/GameConsole`
@@ -723,3 +724,7 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 ## FRLG Static RNG: Italian Snorlax (11 December 2026)
 
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_BlindNavigation.cpp`
+
+## NS2: Wired Pro Controller without developer mode, experimental (12 December 2026)
+
+- M `SerialPrograms/Source/Controllers/SerialPort/SerialPABotBase.cpp`
