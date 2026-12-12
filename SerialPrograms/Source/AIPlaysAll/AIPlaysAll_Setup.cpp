@@ -19872,10 +19872,20 @@ int run_setup_test(QApplication& application, const QString& folder){
         save_preview(usb, folder, "preview-phone-usb");
         usb.click("usb-test");
         usb.wait(1.2);
+        //  The test runs on its own thread: a slow runner (macOS in CI, PR #522) was still at "running" after 1.2 s.
+        for (int c = 0; c < 80 && usb.page_state().contains("test=running"); c++){
+            QThread::msleep(50);
+            usb.wait(0.1);
+        }
         checker.check(usb.page_state().startsWith("test=failed;message=No phone"), "a test without a phone says so (" + usb.page_state() + ")");
         save(usb, folder, "setup-69-phone-usb-failed");
         usb.click("usb-test");
         usb.wait(1.2);
+        //  The test runs on its own thread: a slow runner (macOS in CI, PR #522) was still at "running" after 1.2 s.
+        for (int c = 0; c < 80 && usb.page_state().contains("test=running"); c++){
+            QThread::msleep(50);
+            usb.wait(0.1);
+        }
         checker.check(usb.page_state().startsWith("test=ok;message=Connected to SM-F926B"), "and finds the phone once it is there (" + usb.page_state() + ")");
         usb.click("back");
         usb.wait(2.8);
