@@ -866,6 +866,23 @@ MobileAudio::~MobileAudio(){
     stop();
 }
 
+std::shared_ptr<MobileAudio> MobileAudio::shared(const QString& host, int port, const QString& token){
+    static std::mutex lock;
+    static std::map<QString, std::weak_ptr<MobileAudio>> open;
+    const QString key = host.trimmed().toLower() + ":" + QString::number(port) + ":" + token;
+    std::lock_guard<std::mutex> guard(lock);
+    for (auto it = open.begin(); it != open.end();){
+        it = it->second.expired() ? open.erase(it) : std::next(it);
+    }
+    std::shared_ptr<MobileAudio> audio = open[key].lock();
+    if (!audio){
+        audio = std::make_shared<MobileAudio>(host, port, token);
+        audio->start();
+        open[key] = audio;
+    }
+    return audio;
+}
+
 void MobileAudio::start(){
     if (m_thread.joinable()){
         return;

@@ -20,6 +20,7 @@
 #include <QApplication>
 #include <QAudioDevice>
 #include <QAudioFormat>
+#include <QAudioSink>
 #include <QAudioSource>
 #include <QCamera>
 #include <QCameraDevice>
@@ -5579,8 +5580,8 @@ public:
     {
         m_clock.start();
         if (m_phone_mode){
-            //  One source, the phone: its live picture is asked of the Pi, a picture of the
-            //  test is made up. It has no sound.
+            //  One source, the phone: its live picture is asked of its agent, a picture of the
+            //  test is made up. Its sound comes from the agent too (step_phone_sound()).
             //  (the address "usb": the phone on this computer's USB, no Pi)
             m_video_names = QStringList{phone.host.trimmed().compare("usb", Qt::CaseInsensitive) == 0 ? "Phone (USB)" : "Phone (Raspberry Pi)"};
             m_video_index = 0;
@@ -5617,6 +5618,7 @@ public:
         if (m_let_go != 0){
             CardClaim::remove_let_go(m_let_go);
         }
+        stop_phone_sound();
         stop();
     }
     //  The card is open in another installation: what this page says over
@@ -5809,6 +5811,10 @@ public:
     bool audio_ok() const{
         return m_audio_ok;
     }
+    //  Why the phone gives no sound, in plain words (empty: none known).
+    QString phone_sound_error() const{
+        return m_phone_audio ? m_phone_audio->error() : QString();
+    }
     //  0 (silence, -60 dB or less) to 1 (0 dB).
     double level() const{
         return m_level;
@@ -5927,6 +5933,7 @@ private:
             m_window_frames = 0;
             m_since_fps = 0;
         }
+        step_phone_sound(dt);
         if (m_phone_video == nullptr){
             return;
         }
@@ -5948,6 +5955,96 @@ private:
             ask_phone(dt);
             m_error = m_phone_reason.isEmpty() ? m_phone_video->error() : m_phone_reason;
         }
+    }
+    //  The sound of the phone (Android 11+, scrcpy's server through the agent:
+    //  MobileAudio, shared with OBS and the stream): its loudness for the page
+    //  and the report, and played on this computer's speakers, because the
+    //  phone itself is quiet while its sound is taken. Only while the window
+    //  is on the screen; ten seconds after it went away the phone gets its
+    //  sound back (unless OBS or the stream still listens).
+    void step_phone_sound(double dt){
+        const double now = (double)m_clock.elapsed() / 1000.0;
+        if (!g_window_on_screen.load(std::memory_order_relaxed)){
+            m_phone_hidden += dt;
+            if (m_phone_hidden >= 10.0){
+                stop_phone_sound();
+            }
+            return;
+        }
+        m_phone_hidden = 0;
+        if (m_phone.host.isEmpty()){
+            return;
+        }
+        if (!m_phone_audio){
+            m_phone_audio = MobileAudio::shared(m_phone.host, m_phone.port, m_phone.token);
+            m_phone_sound_at = m_phone_audio->total();
+            m_audio_name = m_video_names.value(0);
+        }
+        const QByteArray data = m_phone_audio->read_after(m_phone_sound_at);
+        if (!data.isEmpty()){
+            m_phone_sound_seen = now;
+        }
+        m_audio_ok = m_phone_sound_seen > 0 && now - m_phone_sound_seen < 3.0;
+        double peak = 0;
+        for (qsizetype c = 0; c + 1 < data.size(); c += 2){
+            qint16 sample;
+            std::memcpy(&sample, data.constData() + c, 2);
+            peak = std::max(peak, std::fabs((double)sample / 32768.0));
+        }
+        const double level = peak < 0.001 ? 0.0 : clamp01((20.0 * std::log10(peak) + 60.0) / 60.0);
+        m_level = level > m_level ? level : std::max(level, m_level - dt * 1.2);
+        if (!data.isEmpty()){
+            play_phone_sound(data);
+        }
+    }
+    void play_phone_sound(const QByteArray& data){
+        if (m_phone_sink == nullptr && !m_phone_no_speaker){
+            QAudioFormat format;
+            format.setSampleRate(MobileAudio::SAMPLE_RATE);
+            format.setChannelCount(MobileAudio::CHANNELS);
+            format.setSampleFormat(QAudioFormat::Int16);
+            const QAudioDevice speaker = QMediaDevices::defaultAudioOutput();
+            if (speaker.isNull() || !speaker.isFormatSupported(format)){
+                m_phone_no_speaker = true;
+                return;
+            }
+            m_phone_sink.reset(new QAudioSink(speaker, format));
+            //  A fifth of a second: the sound stays close to the picture.
+            m_phone_sink->setBufferSize(MobileAudio::SAMPLE_RATE * MobileAudio::BYTES_PER_FRAME / 5);
+            m_phone_out = m_phone_sink->start();
+            if (m_phone_out == nullptr){
+                m_phone_sink.reset();
+                m_phone_no_speaker = true;
+                return;
+            }
+        }
+        if (m_phone_out == nullptr){
+            return;
+        }
+        //  What does not fit is left out (the speakers are behind): never a growing delay.
+        qsizetype free = m_phone_sink->bytesFree();
+        free -= free % MobileAudio::BYTES_PER_FRAME;
+        if (free > 0){
+            m_phone_out->write(data.constData(), std::min(free, data.size()));
+        }
+    }
+    void stop_phone_sound(){
+        if (m_phone_sink != nullptr){
+            m_phone_sink->stop();
+        }
+        m_phone_out = nullptr;
+        m_phone_sink.reset();
+        if (m_phone_audio){
+            //  The last holder waits for its thread (a connection that is being
+            //  made can take seconds): not on the window's thread.
+            std::thread([audio = std::move(m_phone_audio)]() mutable{
+                audio.reset();
+            }).detach();
+            m_phone_audio.reset();
+        }
+        m_phone_sound_seen = 0;
+        m_audio_ok = false;
+        m_level = 0;
     }
     //  No picture: every few seconds the agent is asked what is wrong (a phone that has not
     //  allowed the Pi, no phone, ...), and that is said in plain words with the first thing to do.
@@ -6293,6 +6390,13 @@ private:
     //  The picture is the phone's (see PhoneSource).
     bool m_phone_mode = false;
     std::unique_ptr<MobileVideo> m_phone_video;
+    std::shared_ptr<MobileAudio> m_phone_audio;
+    quint64 m_phone_sound_at = 0;
+    double m_phone_sound_seen = 0;
+    double m_phone_hidden = 0;
+    std::unique_ptr<QAudioSink> m_phone_sink;
+    QIODevice* m_phone_out = nullptr;
+    bool m_phone_no_speaker = false;
     PhoneSource m_phone;
     std::shared_ptr<PhoneTouches> m_touches = std::make_shared<PhoneTouches>();
     std::shared_ptr<PhoneAsk> m_ask;
@@ -7954,6 +8058,9 @@ private:
         }
         if (m_input.audio_ok()){
             out << "Audio: " + m_input.audio_name() + ", " + QString::number((int)std::lround(m_input.level_db())) + " dB";
+        }else if (m_input.phone()){
+            const QString why = m_input.phone_sound_error();
+            out << "Audio: the phone's sound has not come in" + (why.isEmpty() ? QString(" (yet; Android 11 or newer sends it while this window is on the screen)") : " (" + why + ")");
         }else{
             out << "Audio: " + (m_input.audio_name().isEmpty() ? QString("no input found for this card") : m_input.audio_name() + ", cannot be read");
         }
@@ -9505,8 +9612,8 @@ private:
             row_rect.setWidth(std::max(200.0, m_checks_rect.width() - reserved * m_toggles));
         }
         const Light video = m_input.live() ? Light::OK : (m_input.video_names().isEmpty() ? Light::BAD : Light::WAIT);
-        //  A phone sends no sound (the agent's live picture has none): that is
-        //  no fault, so no warning.
+        //  A phone without sound (Android 10 or older, or not yet) is no
+        //  fault, so no warning.
         const Light audio = m_input.audio_ok() ? Light::OK
             : (m_input.video_names().isEmpty() || m_input.phone() ? Light::WAIT : Light::BAD);
         const Light board = m_board_ok ? Light::OK : (m_board_name.isEmpty() ? Light::WAIT : Light::BAD);
@@ -9883,9 +9990,6 @@ private:
         case Lane::VIDEO:
             return m_input.live() ? tr_ui("%1 fps").arg((int)std::lround(m_input.fps())) : T("no picture");
         case Lane::AUDIO:
-            if (!m_input.audio_ok() && m_input.phone()){
-                return T("a phone sends no sound");
-            }
             return m_input.audio_ok() ? tr_ui("%1 dB").arg((int)std::lround(m_input.level_db())) : T("no sound");
         case Lane::BOARD:
             if (m_input.phone()){
