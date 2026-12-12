@@ -59,18 +59,22 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  #  The number of a build that is to be published: "v<version>.0.N". The
-  #  version (0.3, 0.4, ..., 1.0) is read from the file VERSION.txt at the top of
-  #  the repository and is only changed there, on purpose, when a milestone
-  #  of MILESTONES.md is reached; nothing else moves it. N counts the builds
-  #  of that version and starts again at 1 with each new one (0.3.0.1,
-  #  0.3.0.2, ...). The series before: 0.1.0.0 to 0.1.0.10, then 0.2.0.0 to
-  #  0.2.0.173 (5 December 2026); the builds before the versions, 102 and
-  #  lower in MajorLOL/arduino-source and 103 and 104 here, do not count. The
-  #  program finds updates by comparing the four numbers in order
-  #  (version_number() in Source/AIPlaysAll/AIPlaysAll_Update.cpp: one digit,
-  #  then at most two, two and four), so 0.3.0.1 comes after 0.2.0.173, and a
-  #  VERSION.txt lower than a published one is refused here.
+  #  The number of a build that is to be published: "v<version>.<day>.<N>".
+  #  The version (0.3, 0.4, ..., 1.0) is read from the file VERSION.txt at the
+  #  top of the repository and is only changed there, on purpose, when a
+  #  milestone of MILESTONES.md is reached; nothing else moves it. <day> is the
+  #  day of that version (1 = the day of its first build, Dutch time, at most
+  #  99) and N counts the builds of that day, starting at 1 each day: 0.3.8.4
+  #  is the 4th build of the 8th day of 0.3. Until 12 December 2026 the day was
+  #  always 0 and N counted all builds of the version (0.3.0.1 to 0.3.0.103),
+  #  which passed 100 within a week. The series before: 0.1.0.0 to 0.1.0.10,
+  #  then 0.2.0.0 to 0.2.0.173 (5 December 2026); the builds before the
+  #  versions, 102 and lower in MajorLOL/arduino-source and 103 and 104 here,
+  #  do not count. The program finds updates by comparing the four numbers in
+  #  order (version_number() in Source/AIPlaysAll/AIPlaysAll_Update.cpp: one
+  #  digit, then at most two, two and four), so 0.3.8.1 comes after 0.3.0.103
+  #  and a later day after every build of an earlier one, without a change in
+  #  the program; a VERSION.txt lower than a published one is refused here.
   #
   #  The number is reserved at once by making its tag on this commit, before
   #  the build starts: GitHub makes a tag only if it does not exist yet, so
@@ -117,7 +121,22 @@ jobs:
           fi
           echo "Version: $VERSION"
           if [ "$PUBLISH" = "true" ]; then
-            SERIES="$VERSION.0"
+            #  The day of this version: 1 on the day of its first build (the
+            #  date of the commit of its lowest tag), Dutch time.
+            FIRST=$(gh api "repos/$REPO/git/matching-refs/tags/v$VERSION." --jq "[.[] | select(.ref | test(\"^refs/tags/v$VERSION[.][0-9]{1,2}[.][0-9]{1,4}\$\")) | {sha: .object.sha, n: (.ref | ltrimstr(\"refs/tags/v$VERSION.\") | split(\".\") | map(tonumber))}] | sort_by(.n) | first | .sha // empty")
+            TODAY=$(TZ=Europe/Amsterdam date +%Y-%m-%d)
+            DAY=1
+            if [ -n "$FIRST" ]; then
+              STARTED=$(gh api "repos/$REPO/commits/$FIRST" --jq '.commit.committer.date')
+              START_DAY=$(TZ=Europe/Amsterdam date -d "$STARTED" +%Y-%m-%d)
+              DAY=$(( ( $(date -u -d "$TODAY" +%s) - $(date -u -d "$START_DAY" +%s) ) / 86400 + 1 ))
+            fi
+            #  Two digits at most: after 99 days a version stays on day 99
+            #  (N then simply goes on); a milestone normally comes first.
+            if [ "$DAY" -lt 1 ]; then DAY=1; fi
+            if [ "$DAY" -gt 99 ]; then DAY=99; fi
+            echo "Day $DAY of version $VERSION ($TODAY)."
+            SERIES="$VERSION.$DAY"
             #  Never back: the highest version that has a build, as one
             #  number (major * 100 + minor), against this one.
             HIGHEST=$(gh api "repos/$REPO/git/matching-refs/tags/v" --jq '[.[].ref | capture("^refs/tags/v(?<a>[0-9])[.](?<b>[0-9]{1,2})[.][0-9]{1,2}[.][0-9]{1,4}$") | (.a | tonumber) * 100 + (.b | tonumber)] | max // 0')
@@ -132,7 +151,7 @@ jobs:
             fi
             #  The tags, not the list of releases: every published build
             #  has its tag, and a reserved number has one before its release.
-            #  The first build of a version is 1.
+            #  The first build of a day is 1.
             LAST=$(gh api "repos/$REPO/git/matching-refs/tags/v$SERIES." --jq "[.[].ref | ltrimstr(\"refs/tags/v$SERIES.\") | tonumber?] | max // 0")
             if ! [[ "$LAST" =~ ^-?[0-9]+$ ]]; then
               echo "::error::The number of the last build could not be read: '$LAST'."
@@ -303,7 +322,7 @@ jobs:
           install: 'no'
 
       #  The version of the build, in the window's title, the "About" window
-      #  and the programs' logs ("AIPlaysAll build 0.3.0.N"). The number
+      #  and the programs' logs ("AIPlaysAll build 0.3.8.4"). The number
       #  itself comes from the job "number" (a build to publish) or is named
       #  after the pull request.
       - name: Build number

@@ -98,7 +98,7 @@ jobs:
           save: ${{ github.event_name != 'pull_request' }}
 
       #  A push to main: the version that the Windows workflow reserves for
-      #  this commit (its tag v0.3.0.N, made in its first minute), so that the
+      #  this commit (its tag v0.3.<day>.N, made in its first minute), so that the
       #  Linux build knows its version and can update itself to a later one.
       #  The workflow "AIPlaysAll - Linux build to the release" puts this
       #  build on that release once the Windows build has published it.

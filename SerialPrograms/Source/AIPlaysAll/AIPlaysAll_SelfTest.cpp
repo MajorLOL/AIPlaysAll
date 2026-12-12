@@ -2883,7 +2883,10 @@ int check_updates(Logger& logger){
         V(9) < V(10) && V(9999) < version_number("0.1.1.0") && version_number("0.1.99.9999") < version_number("0.2.0.0") &&
         version_number("0.9.9.9") < version_number("1.0.0.0") && version_number("9.99.99.9999") > 0 &&
         //  A new version of MILESTONES.md starts its builds again at 1: still after the last of the one before.
-        version_number("0.2.0.173") < version_number("0.3.0.1") && version_number("0.9.0.9999") < version_number("1.0.0.1"),
+        version_number("0.2.0.173") < version_number("0.3.0.1") && version_number("0.9.0.9999") < version_number("1.0.0.1") &&
+        //  Day builds (MILESTONES.md, 12 December 2026): <version>.<day>.<N>, after the old 0.3.0.N and a day after every build of the day before.
+        version_number("0.3.0.103") < version_number("0.3.8.1") && version_number("0.3.8.40") < version_number("0.3.9.1") &&
+        version_number("0.3.99.9999") < version_number("0.4.1.1"),
         "versions are in their order, 9 before 10"
     );
     check(

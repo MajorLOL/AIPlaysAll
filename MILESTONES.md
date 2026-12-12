@@ -1,8 +1,12 @@
 # AIPlaysAll: versions and milestones
 
-A build is called `<version>.0.<N>`, for example `0.3.0.12`: the 12th build of
-version 0.3. The version only goes up when a milestone below is reached; `N`
-counts the builds of that version and starts again at 1 with each new version.
+A build is called `<version>.<day>.<N>`, for example `0.3.8.4`: the 4th build of
+the 8th day of version 0.3. The version only goes up when a milestone below is
+reached. The day counts from the first build of that version (day 1, Dutch time,
+at most 99), and `N` counts the builds of that day and starts again at 1 every
+day, so the numbers stay small however many merges there are. Until 12 December
+2026 the day was always 0 and `N` counted every build of the version (0.3.0.1 to
+0.3.0.103); the next build after those is a day build (0.3.8.1) and is newer.
 
 ## How to raise the version
 
@@ -11,7 +15,7 @@ counts the builds of that version and starts again at 1 with each new version.
 2. Change the one line in [`VERSION.txt`](VERSION.txt) (for example `0.3` to `0.4`) in
    the same pull request. Nothing else moves the version: not a merge, not the
    number of builds.
-3. The next build of `main` is `0.4.0.1`. Programs on 0.3 see it as an update
+3. The next build of `main` is `0.4.1.1`. Programs on 0.3 see it as an update
    on both channels (dev and beta) like any newer build: the updater compares
    the four numbers in order (`version_number()` in
    `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Update.cpp`).
@@ -21,7 +25,7 @@ one that has builds), and it stays `<one digit>.<one or two digits>`. "Tried" me
 Dennis or a tester, with the item ticked in
 [docs/HARDWARE-TESTS.md](docs/HARDWARE-TESTS.md), unless the line says CI.
 
-The `v0.72.1` in About ("Build 0.3.0.12, on Pokémon Automation v0.72.1") is the
+The `v0.72.1` in About ("Build 0.3.8.4, on Pokémon Automation v0.72.1") is the
 version of Pokémon Automation this fork is built on; it changes with an upstream
 sync, not with these milestones.
 
