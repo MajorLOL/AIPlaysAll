@@ -1,0 +1,7 @@
+{
+ "@what": "AIPlaysAll: test the Discord message about a newer build, and say when no webhook would take it.",
+ "Test update message": "Update-Nachricht testen",
+ "Not sent: no webhook has the tag Updates or Notifs. Add Updates to the tags of a channel's webhook below.": "Nicht gesendet: Kein Webhook hat das Tag Updates oder Notifs. Füge Updates zu den Tags des Webhooks eines Kanals unten hinzu.",
+ "The test of the update message went to %1 webhook(s): look in your channels. The tab Debug says what Discord answered.": "Der Test der Update-Nachricht ging an %1 Webhook(s): Sieh in deinen Kanälen nach. Der Tab Debug zeigt, was Discord geantwortet hat.",
+ "No webhook has the tag Updates or Notifs: a newer build of AIPlaysAll is not said in Discord. Add Updates to the tags of a channel's webhook.": "Kein Webhook hat das Tag Updates oder Notifs: Ein neuerer Build von AIPlaysAll wird nicht in Discord gemeldet. Füge Updates zu den Tags des Webhooks eines Kanals hinzu."
+}
