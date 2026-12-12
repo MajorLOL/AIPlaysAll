@@ -3258,6 +3258,30 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                         check(!touched_the_game, path + "it did not tap or look at the game (" + touched.join(" | ") + ")");
                         QFile::remove(home_folder + "/gamebot_no_display_change");
                     }
+                    //  A Pi that is gone (no agent at the address): the run does not go on failing for ever, it ends with PiGone and says why
+                    //  (testlog 12 Dec 2026: 50 minutes of "the power of the phone could not be asked" until the person closed it).
+                    {
+                        std::mutex gone_lock;
+                        QStringList gone_told;
+                        AgentHost nowhere("127.0.0.1", 9, token, options, [&](const QString& line){
+                            std::lock_guard<std::mutex> lock(gone_lock);
+                            gone_told << line;
+                        }, []{ return false; });
+                        QString gone_error;
+                        {
+                            PokemonGo::Bot::PhoneBot lost(nowhere, PokemonGo::Bot::Switches{}, {});
+                            try{
+                                PokemonGo::Bot::run(lost, {}, 0);
+                            }catch (const PokemonGo::Bot::PiGone& e){
+                                gone_error = QString::fromUtf8(e.what());
+                            }catch (const std::exception& e){
+                                gone_error = "another error: " + QString::fromUtf8(e.what());
+                            }
+                        }
+                        std::lock_guard<std::mutex> lock(gone_lock);
+                        check(gone_error.startsWith("the Raspberry Pi has not answered for") && gone_error.contains("cannot reach the Raspberry Pi"),
+                              "a Pi that cannot be reached ends the run with PiGone (" + gone_error + " | " + gone_told.join(" | ") + ")");
+                    }
                     //  The parts of the bot on their own (Chapter::run, run_chapter() of gamebot.py): the list, the words of the log, a part that is
                     //  stopped, and parts that find the game on another screen than the one they need (no models here: every screen is 'onbekend').
                     {

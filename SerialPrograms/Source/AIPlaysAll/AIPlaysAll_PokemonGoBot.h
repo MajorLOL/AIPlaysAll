@@ -46,6 +46,7 @@
 #include <map>
 #include <optional>
 #include <random>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 #include <opencv2/core.hpp>
@@ -399,9 +400,18 @@ private:
 };
 
 
+//  The Raspberry Pi did not answer for `pi_gone_after` seconds: every step in that time failed with "cannot reach the Raspberry Pi" (testlog
+//  12 Dec 2026: the Pi fell off the network at 01:20 and the run went on failing, without a word to the person, until it was closed at 02:11).
+class PiGone : public std::runtime_error{
+public:
+    using std::runtime_error::runtime_error;
+};
+const double PI_GONE_AFTER = 10 * 60;               //  s
+
 //  The loop of the bot: step after step (the daily run when "daily_cycle" is on: Daily::daily_cycle() instead of a step) until the person stops it
-//  (Flow::Interrupted is thrown then).  Every step `beat` is told how it goes (it may be empty).
-void run(PhoneBot& bot, const std::function<void()>& beat = std::function<void()>());
+//  (Flow::Interrupted is thrown then).  Every step `beat` is told how it goes (it may be empty).  A Pi that does not answer for
+//  `pi_gone_after` seconds ends it with PiGone; one that comes back before that is played on.
+void run(PhoneBot& bot, const std::function<void()>& beat = std::function<void()>(), double pi_gone_after = PI_GONE_AFTER);
 
 
 }

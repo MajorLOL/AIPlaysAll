@@ -1238,6 +1238,13 @@ private:
             //  The bot stopped itself (e.g. the storage and the bag are full and the game was closed): the log says why.
             //  That is the end of the run, not an error.
             return;
+        }catch (const PokemonGo::Bot::PiGone& e){
+            //  (the game is not closed: the Pi that would close it is what is gone)
+            throw UserSetupError(
+                env.logger(),
+                std::string("The run stopped: ") + e.what() + ". Is the Raspberry Pi on, with enough power, and on the same network as this computer? "
+                "Stopped " + bot.counts().toStdString() + "."
+            );
         }catch (OperationCancelledException&){
             close_after_stop(env, scope, phone);
             throw;
