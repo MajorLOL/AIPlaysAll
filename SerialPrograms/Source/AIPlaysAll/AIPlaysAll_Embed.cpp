@@ -890,7 +890,7 @@ QString probe_text_file(qint64 pid){
 //  The field of the probe, in its window (pixels): at the bottom right, away from where the test looks at the colour.
 const QRect PROBE_FIELD(560, 440, 280, 44);
 
-//  The probe on a real page of the setup (AIPLAYSALL_EMBED_PROBE_PAGE=pi-card): where the first field of the page is on the
+//  The probe on a real page of the setup (AIPLAYSALL_EMBED_PROBE_PAGE=net-wiiu): where the first field of the page is on the
 //  screen ("x y"), for the test to click in it.
 QString probe_field_file(qint64 pid){
     return QDir::temp().filePath("aiplaysall-embed-probe-" + QString::number(pid) + ".field");
@@ -902,8 +902,9 @@ void write_probe_file(const QString& path, const QString& text){
     }
 }
 
-//  The setup itself, in the window it was given, on the page "pi-card": the page of the SD card of the Raspberry Pi, with
-//  its fields (in v0.2.0.58 nothing could be typed in them in the main window). Where its first field is, and what is in it, go to files.
+//  The setup itself, in the window it was given, on the page "net-wiiu": the page of the Wii U's address, with
+//  its fields (in v0.2.0.58 nothing could be typed in the fields of the setup in the main window; that was the page of
+//  the SD card of a phone's Raspberry Pi, gone since 12 Dec 2026). Where its first field is, and what is in it, go to files.
 int run_embed_probe_page(const QString& page){
     const qint64 pid = QCoreApplication::applicationPid();
     const QString text_file = probe_text_file(pid);
@@ -1285,9 +1286,9 @@ ProbePageTyping type_in_probe_page(qint64 pid, QWidget& host, const QString& pic
 
 namespace{
 
-//  The real page of the SD card of the Raspberry Pi, in a main window: a click in its first field and typing arrive
+//  A real page of the setup with fields (the Wii U's address), in a main window: a click in its first field and typing arrive
 //  there, also when the main window was not in front (another program was) before the click.
-//  page: "pi-card" (the setup on that page) or "settings" (the program itself, its main window with the settings open:
+//  page: "net-wiiu" (the setup on that page) or "settings" (the program itself, its main window with the settings open:
 //  the search of the settings, where nothing could be typed in v0.2.0.79). what: what it is called in the checks.
 template <typename Check>
 void page_typing_test(Check& check, const QString& folder, const QString& page, const QString& what){
@@ -1538,7 +1539,7 @@ int run_embed_test(QApplication& application, const QString& folder){
         "the probe ends by itself when the window it was given goes (" +
         QString(ended ? ("exit code " + QString::number(child.exitCode())) : QString("it did not end")) + ")");
 
-    page_typing_test(check, folder, "pi-card", "the page of the SD card");
+    page_typing_test(check, folder, "net-wiiu", "the page of the Wii U's address");
     page_typing_test(check, folder, "settings", "the search of the settings");
     return finish();
 #endif

@@ -860,7 +860,7 @@ void keep_console(const QString& code){
     GlobalSettings::instance().GAME_CONSOLE.set(console_of(code));
 }
 
-//  What the page of the Raspberry Pi asks for, as it was kept, and the test of
+//  What the page of the phone asks for, as it was kept, and the test of
 //  the connection that the page can make.
 void fill_mobile(SetupRequest& request){
     GlobalSettings& settings = GlobalSettings::instance();
@@ -869,9 +869,6 @@ void fill_mobile(SetupRequest& request){
     request.mobile_token = mobile_token();
     request.mobile_check = [](const QString& host, int port, const QString& token, QString& message, QString& found){
         return check_mobile(host, port, token, message, &found);
-    };
-    request.mobile_fetch_token = [](const QString& host, const QString& user, const QString& password, QString& error){
-        return fetch_pi_token(host, user, password, error);
     };
     request.mobile_usb_prepare = []{
         PhoneUsb::prepare();
@@ -1187,7 +1184,31 @@ AppView* make_main_view(
     return make_app_view(parent, request, std::move(actions), test);
 }
 
+//  The phone on a Raspberry Pi is no longer offered (12 Dec 2026): a phone is on this computer's USB.
+//  An address of a Pi that was kept for the phone becomes "usb", once, at the start. The Wii U took
+//  the phone's Pi when it had no address of its own (AIPlaysAll_WiiU.cpp): it gets that address as
+//  its own first, so it goes on as it did.
+static void move_phone_off_pi(){
+    GlobalSettings& settings = GlobalSettings::instance();
+    const QString host = QString::fromStdString(std::string(settings.MOBILE_HOST)).trimmed();
+    if (host.isEmpty() || host.compare("usb", Qt::CaseInsensitive) == 0){
+        return;
+    }
+    if (QString::fromStdString(std::string(settings.WIIU_HOST)).trimmed().isEmpty()){
+        (void)settings.WIIU_HOST.set(host.toStdString());
+    }
+    (void)settings.MOBILE_HOST.set("usb");
+    PERSISTENT_SETTINGS().write();
+    global_logger_tagged().log(
+        "Setup: the phone was on a Raspberry Pi (" + host.toStdString() + "). A phone on a Raspberry Pi is no longer"
+        " supported: AIPlaysAll now uses the phone on this computer's USB. Plug the phone into this computer"
+        " (Settings, Setup: the tile Android phone shows the steps).",
+        COLOR_ORANGE
+    );
+}
+
 void show_start_screens(bool play_intro, bool ask_setup){
+    move_phone_off_pi();
     GlobalSettings& settings = GlobalSettings::instance();
     const bool ask_language = ask_setup && settings.ASK_LANGUAGE;
     const bool ask_board = ask_setup && settings.ASK_SETUP;

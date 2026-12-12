@@ -180,24 +180,24 @@ const std::vector<Guide>& guides(){
         },
         {
             "mobile", "Android phone", Status::EXPERIMENTAL, Speed::SLOWER,
-            "Raspberry Pi (no board)", "The Raspberry Pi sends the screen",
-            "The phone is plugged into a Raspberry Pi over USB. A small program on the Pi (the agent) sends the screen to AIPlaysAll and taps the phone for it. There is no board and no capture card.",
+            "No board (USB on the computer)", "The phone sends its screen over USB",
+            "The phone is plugged straight into the computer over USB. AIPlaysAll sees its screen and taps it itself, with adb and scrcpy's server. There is no board, no capture card and no Raspberry Pi.",
             {
                 NEED_COMPUTER,
-                "A Raspberry Pi (3, 4 or 5) on the same network as the computer.",
-                "An Android phone with USB debugging turned on, and its USB cable.",
+                "An Android phone with USB debugging turned on, and a USB cable that carries data.",
                 "For Pokemon GO: Tesseract on the computer (the installer of UB Mannheim).",
             },
             {
-                {"Computer", "Network", "Raspberry Pi", "USB (ADB)", "Phone"},
+                {"Computer", "USB (ADB)", "Phone"},
             },
             {
-                "On the phone, turn on the developer options and USB debugging, and allow the Raspberry Pi when the phone asks.",
-                "On the Raspberry Pi, install the agent from the folder Mobile of AIPlaysAll with install-agent.sh.",
-                "In the setup, pick Android phone and type the address of the Raspberry Pi and its port (8765).",
-                "Press Test: the screen of the phone should appear.",
+                "Turn on the Developer options: in Settings > About phone > Software information, tap Build number seven times.",
+                "In Settings > Developer options, turn on USB debugging.",
+                "Plug the phone into this computer with a USB cable that carries data. Does the phone ask what the USB connection is for? Pick 'Transferring files'.",
+                "Unlock the phone: it asks 'Allow USB debugging?'. Tick 'Always allow from this computer' and tap Allow.",
+                "In the setup, pick Android phone and press Test the connection: the screen of the phone should appear.",
             },
-            "Slower than a board: the screen goes over the network and every tap goes through ADB. Fine for Pokemon GO, not for games where a fraction of a second counts. A wired network for the Pi helps.",
+            "Slower than a board: every tap goes through the phone's own input, and the picture comes as video over USB. Fine for Pokemon GO, not for games where a fraction of a second counts.",
             {
                 "Pokemon GO: Auto play (spinning, catching, gifts, Team GO Rocket, the GO Pass and GO Battle League, each one to choose; every Pokemon GO app of the phone one after the other, from a start time and for at most the minutes you give), and more.",
             },
@@ -206,8 +206,9 @@ const std::vector<Guide>& guides(){
                 "An iPhone does not work this way; it has its own page.",
             },
             {
-                "Test finds nothing: check the address of the Raspberry Pi, that the agent runs (systemctl status) and that a firewall does not block port 8765.",
-                "The Pi sees no phone: unlock the phone and allow USB debugging for this computer; try another cable.",
+                "Plug the phone into this computer with a USB cable that carries data (not a charging-only cable).",
+                "Unplug the other phones and tablets, and close Android emulators.",
+                "Still not found on Windows? Install the USB driver of the phone's maker (for a Samsung: the Samsung Android USB Driver), then plug the phone in again.",
             },
         },
         {
@@ -771,8 +772,8 @@ const Quickest QUICKEST[] = {
         "The ESP32-S3, wired in the dock. NS2: Wired Pro Controller is the quickest of all (5 ms between two presses, no variation). AIPlaysAll offers it without developer mode, as an experimental type not yet tested on a Switch 2, but it shows up only once the board's firmware offers it, and Pokemon Automation's firmware does not yet. Until then, pick NS1: Wired Pro Controller (8 ms, no variation). The wireless types vary by about 10 ms.",
         "New, being looked at: firmware of AIPlaysAll's own on the ESP32-S3 (espp), with the Switch 2 pad over Bluetooth LE."},
     {"mobile",
-        "The Raspberry Pi with a network cable instead of Wi-Fi. The picture of the phone is the slow part: a screenshot over ADB takes 1 to 3 seconds during a game.",
-        "Quicker, being looked at: scrcpy straight from the computer, with the phone's picture in 35 to 70 ms and a gamepad over UHID."},
+        "The phone straight on the computer's USB: the picture as video from scrcpy's server and the taps through its control, with no network in between.",
+        "New, being looked at: a gamepad over UHID, for games with buttons."},
     {"ps3",
         "The ESP32-S3 straight into the PlayStation 3, as NS1: Wired Controller (8 ms between two presses, no variation): the quickest there is for it.",
         "OGX-Mini-2026 in its PS3 mode, only if the PS button is needed: one USB step more, so a little slower."},
@@ -1250,7 +1251,7 @@ QString guide_html(const Guide& guide){
     if (!guide.steps.empty()){
         html += heading("Steps in short", theme);
         html += list(guide.steps, true);
-        //  (Not for the two with a Raspberry Pi in place of a board.)
+        //  (Not for the consoles without a board.)
         if (QString(guide.code) != "mobile" && QString(guide.code) != "wiiu" && QString(guide.code) != "vita" && QString(guide.code) != "3ds"){
             html += "<p style=\"color: " + theme.muted.name() + ";\">" + t("The setup shows every step with pictures and flashes the board for you.") + "</p>";
         }

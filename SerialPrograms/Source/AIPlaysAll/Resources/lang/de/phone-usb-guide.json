@@ -1,0 +1,11 @@
+{
+ "@what": "AIPlaysAll: das Handy nur noch per USB am Computer (Konsolenführer), in dieser Sprache.",
+ "No board (USB on the computer)": "Kein Board (USB am Computer)",
+ "The phone sends its screen over USB": "Das Handy sendet seinen Bildschirm per USB",
+ "The phone is plugged straight into the computer over USB. AIPlaysAll sees its screen and taps it itself, with adb and scrcpy's server. There is no board, no capture card and no Raspberry Pi.": "Das Handy steckt direkt per USB am Computer. AIPlaysAll sieht seinen Bildschirm und tippt selbst darauf, mit adb und dem Server von scrcpy. Es gibt kein Board, keine Capture-Karte und keinen Raspberry Pi.",
+ "An Android phone with USB debugging turned on, and a USB cable that carries data.": "Ein Android-Handy mit eingeschaltetem USB-Debugging und ein USB-Kabel, das Daten überträgt.",
+ "In the setup, pick Android phone and press Test the connection: the screen of the phone should appear.": "Wähle im Setup Android phone und drücke Verbindung testen: Der Bildschirm des Handys sollte erscheinen.",
+ "Slower than a board: every tap goes through the phone's own input, and the picture comes as video over USB. Fine for Pokemon GO, not for games where a fraction of a second counts.": "Langsamer als ein Board: Jedes Tippen geht über die eigene Eingabe des Handys, und das Bild kommt als Video per USB. Gut für Pokemon GO, nicht für Spiele, in denen Sekundenbruchteile zählen.",
+ "The phone straight on the computer's USB: the picture as video from scrcpy's server and the taps through its control, with no network in between.": "Das Handy direkt am USB des Computers: das Bild als Video vom Server von scrcpy und das Tippen über seine Steuerung, ohne Netzwerk dazwischen.",
+ "New, being looked at: a gamepad over UHID, for games with buttons.": "Neu, wird geprüft: ein Gamepad über UHID, für Spiele mit Tasten."
+}

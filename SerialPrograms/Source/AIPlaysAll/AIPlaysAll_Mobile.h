@@ -388,8 +388,7 @@ bool set_mobile_token(const QString& token, QString& error);
 QString mobile_advice(const QString& error);
 //  What went wrong, in one line of plain words, without adb's own talk.
 QString mobile_problem(const QString& error);
-//  "found" (when not null): when nothing answers at "host", the agent is looked for on this computer's own
-//  network (a few seconds more); an address where it answers is put there, and the message says so.
+//  "found": no longer filled in (the agent was looked for on the network for a phone on a Raspberry Pi).
 bool check_mobile(const QString& host, int port, const QString& token, QString& message, QString* found = nullptr);
 
 //  The models of the Pokémon GO bot that AIPlaysAll runs (PokemonGo/models), fetched from the agent when "folder" does not
@@ -402,14 +401,6 @@ bool fetch_mobile_models(
 //  The files of those models (the names the agent gives them).
 const QStringList& mobile_model_files();
 
-//  The token of the agent, read on the Raspberry Pi over SSH ("aiplaysall_agent.py --print-token") with
-//  its user and password: the ssh of the computer (Windows 10 and 11 have one) is given the password
-//  by this program (run_askpass). Waits up to 40 seconds: call it from a thread of its own. Empty and
-//  "error" (plain words) when it did not work.
-QString fetch_pi_token(const QString& host, const QString& user, const QString& password, QString& error);
-//  This program started by ssh to give it the password (before anything else of the program runs).
-bool is_askpass();
-int run_askpass();
 
 //  The test of the build: starts the agent of Mobile/agent with a phone that is
 //  not there (fake_adb.py) and goes through the whole protocol with the code above.

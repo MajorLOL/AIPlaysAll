@@ -84,11 +84,9 @@ PiAddress pi_of(Logger& logger){
     pi.host = QString::fromStdString(std::string(global.MOBILE_HOST)).trimmed();
     pi.port = (int)global.MOBILE_PORT.current_value();
     if (pi.host.isEmpty()){
-        throw UserSetupError(
-            logger,
-            "The address of the Raspberry Pi is not set. Pick the Android phone as the console and fill in the "
-            "Raspberry Pi (Settings)."
-        );
+        //  No phone in the setup yet: the phone is on this computer's USB (no Raspberry Pi since 12 Dec 2026).
+        logger.log("No phone in the setup yet: the phone on this computer's USB is used.");
+        pi.host = "usb";
     }
     return pi;
 }

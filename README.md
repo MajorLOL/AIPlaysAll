@@ -2,7 +2,7 @@
 
 <img src="IconResource/aiplaysall-logo.png" width="560" alt="AIPlaysAll: four blue direction keys around a round button with a play sign, and the name AIPlaysAll">
 
-**AIPlaysAll plays your console or phone for you.** It watches the screen through a capture card and presses the buttons through a small controller board (or a Raspberry Pi, or the network). Run a ready-made program, record and replay a macro, or let Claude, Anthropic's AI, play toward a goal you write down.
+**AIPlaysAll plays your console or phone for you.** It watches the screen through a capture card and presses the buttons through a small controller board (or the phone's own USB, or the network). Run a ready-made program, record and replay a macro, or let Claude, Anthropic's AI, play toward a goal you write down.
 
 **Who it is for:** Pokémon players who want hunts, eggs or a whole story played for them, people who want to automate another game or console, and testers who help find out what works on real hardware.
 
@@ -31,11 +31,11 @@ GitHub Actions builds and tests every change: the interface, the setup, every la
 | ✅ | Nintendo Switch and Switch 2 with all of Pokémon Automation's programs, on the same boards (Pico W, Pico 2 W, ESP32, ESP32-S3): these are Pokémon Automation's own, unchanged |
 | ✅ | The setup, the self-test, the updates, the OBS panel, an Elgato HD60 X capture card, two installations at once |
 | 🔶 | FireRed / LeafGreen **AutoStory** on a Switch ([known limitations](#known-limitations)) |
-| 🧪 | Android phone with a Raspberry Pi: Pokémon GO **Auto play** (every GO app in turn, eggs, GO Battle League, the best teams) |
+| 🧪 | Android phone on this computer's USB: Pokémon GO **Auto play** (every GO app in turn, eggs, GO Battle League, the best teams). Auto play was tried through a Raspberry Pi, which is no longer offered; the USB connection itself not yet with a real phone |
 | 🧪 | **Discord**: the status under your name (tried with a real Discord), and messages to your own channels when a program ends, a badge is won or a shiny is found, with its picture |
 | 🧪 | **AI Plays** (Claude plays toward a goal; Claude is the only AI it uses) and **Macro**, on every console |
 | ⬜ | PlayStation 3, Xbox, Xbox 360, retro consoles (BlueRetro), PS4/PS5 and Xbox One/Series, Steam Deck, iPhone, PlayStation Classic, Wii U, Vita, 3DS |
-| ⬜ | FireRed / LeafGreen in the built-in mGBA emulator; the phone on this computer's USB without a Pi |
+| ⬜ | FireRed / LeafGreen in the built-in mGBA emulator |
 | ⬜ | Twitch stream with chat votes, streaming without OBS |
 | ⬜ | **Linux** and **macOS**, and remote control in the browser: built and tested without a screen only ([Linux and macOS](docs/LINUX-MAC.md)) |
 
@@ -79,7 +79,7 @@ In the program, **About** chooses which channel it follows. A build is called `0
 | [Streaming](docs/STREAMING.md) | OBS, Twitch and Discord |
 | [Linux and macOS](docs/LINUX-MAC.md) | The experimental builds, opening the unsigned Mac app, the remote control in the browser |
 | [Every step of a GO run](docs/GO-AUTOPLAY-STEPS.md) | Auto play step by step |
-| [The phone](Mobile) | The Pokémon GO bot for a Raspberry Pi and an Android phone |
+| [The phone](Mobile) | The phone's agent (its HTTP is what AIPlaysAll speaks to the phone on USB) and the tests of the Pokémon GO bot |
 | [Claude in the program](SerialPrograms/Source/AIPlaysAll/ASSISTANT.md) | The Claude panel and AI Plays, and what Claude may and may not do |
 | [Roadmap](ROADMAP.md) and [changes](CHANGES.md) | What is planned, and everything that differs from Pokémon Automation |
 | [Licenses](docs/LICENSES.md) | The licenses of the code, the fonts and the libraries |

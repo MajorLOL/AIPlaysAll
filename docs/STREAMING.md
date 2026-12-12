@@ -15,7 +15,7 @@ A short overview is in [FEATURES.md](FEATURES.md). AIPlaysAll's own channel is [
 - **A tab Debug** in both panels: what went wrong with the connection, newest last, each line with what to do about it, and a **Test the connection** button. **Copy** puts the list on the clipboard, to paste in an issue or to Claude.
 - **Prepare everything**: the whole scene in OBS in one click (the game, the overlay and, if you want, the chat).
 - **The overlay**: a page for a Browser source of OBS with the chat's vote and the detour with its timer, and where AutoStory is (chapter, part, step, last save, badges).
-- **The phone in OBS**: the picture of a phone on the Raspberry Pi as a source of its own, without a capture card.
+- **The phone in OBS**: the picture of the phone as a source of its own, without a capture card.
 
 AIPlaysAll talks to OBS through OBS's own WebSocket server; OBS does the streaming itself. Nothing of OBS or Twitch is built into AIPlaysAll.
 
@@ -66,7 +66,7 @@ If OBS or AIPlaysAll shows the capture card black: Windows can give a card to on
 
 > **Not Pokémon GO.** Do not stream Pokémon GO played by AIPlaysAll or by the bot on the Pi. Automating it is against Niantic's Terms of Service, and Twitch's Community Guidelines do not allow content that promotes cheating in online games, so the channel can get a strike on top of a ban of the game account. GO Battle League is the worst case: the bot fights real people there. Other phone games are fine. Whenever the phone goes into the scene, AIPlaysAll says so in the panel and the tab Debug.
 
-A phone on the Raspberry Pi has no capture card. AIPlaysAll passes the pictures of the Pi's agent on to OBS itself, as a Browser source at `http://127.0.0.1:8766/phone` ("AIPlaysAll phone"), so there is no Window Capture and the overlay stays on top.
+A phone has no capture card. AIPlaysAll passes the pictures of the phone's agent on to OBS itself (since 12 December 2026 the phone is on this computer's USB; the points below about the Pi are from when it hung on a Raspberry Pi, and not tried over USB yet), as a Browser source at `http://127.0.0.1:8766/phone` ("AIPlaysAll phone"), so there is no Window Capture and the overlay stays on top.
 
 - **Start stream** puts "AIPlaysAll phone" in the scene that is shown, filling the scene, centered (upright or on its side) and under the overlay, when a phone is set up and the scene has no capture card (option *Phone in OBS*, on by default). A source you moved yourself stays where you put it; **Add the phone to OBS** puts it back to fill the scene. An old Window Capture or Game Capture of AIPlaysAll (or of SerialPrograms.exe) in that scene is hidden (not removed), so the phone is not shown twice.
 - **The OBS panel** has **Add the phone to OBS**, **Copy the address**, **Open in the browser**, and says whether OBS is looking at the phone right now.
