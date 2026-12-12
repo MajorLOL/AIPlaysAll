@@ -39,6 +39,8 @@
 //  AIPlaysAll: readers taken from dayfine's fork (MIT), with their tests.
 #include "Inference/Box/PokemonFRLG_PcScreenReader.h"
 #include "Inference/Menus/PokemonFRLG_ItemListReader.h"
+#include "Inference/Menus/PokemonFRLG_MoneyBoxReader.h"
+#include "Programs/AutoStory/PokemonFRLG_AutoStoryShopping.h"
 #include "Inference/Menus/PokemonFRLG_OptionMenuReader.h"
 #include "Inference/Menus/PokemonFRLG_PartyMemberMenuReader.h"
 #include "Inference/Menus/PokemonFRLG_SaveCardReader.h"
@@ -91,6 +93,8 @@ void add_tests(UnitTestDatabase& database){
     //  AIPlaysAll: readers taken from dayfine's fork (MIT).
     add_tests_BattleTextBoxDetector(database);
     add_tests_ItemListReader(database);
+    add_tests_MoneyBoxReader(database);
+    add_tests_AutoStoryShopping(database);
     add_tests_OptionMenuReader(database);
     add_tests_PartyMemberMenuReader(database);
     add_tests_PcScreenReader(database);

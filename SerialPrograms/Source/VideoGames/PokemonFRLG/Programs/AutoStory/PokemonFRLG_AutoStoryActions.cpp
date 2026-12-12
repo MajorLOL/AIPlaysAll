@@ -8,6 +8,7 @@
 #include <cctype>
 #include <initializer_list>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -26,6 +27,7 @@
 #include "VideoGames/PokemonFRLG/Inference/Dialogs/PokemonFRLG_DialogDetector.h"
 #include "VideoGames/PokemonFRLG/Inference/Map/PokemonFRLG_MapDetector.h"
 #include "VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_BagDetector.h"
+#include "VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_MoneyBoxReader.h"
 #include "VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_PartyMenuDetector.h"
 #include "VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_StartMenuDetector.h"
 #include "VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_SummaryDetector.h"
@@ -37,6 +39,7 @@
 #include "PokemonFRLG_AutoStoryCollection.h"
 #include "PokemonFRLG_AutoStoryFerryTalk.h"
 #include "PokemonFRLG_AutoStoryFishing.h"
+#include "PokemonFRLG_AutoStoryShopping.h"
 #include "PokemonFRLG_AutoStoryActions.h"
 
 namespace PokemonAutomation{
@@ -1008,21 +1011,16 @@ void story_buy(StoryRuntime& rt, int index, int quantity, const std::string& wha
     //  DOWN from 1 round to the most, RIGHT adds ten and stops at the most.
     //  UP for a quantity the money does not allow therefore buys something
     //  else: 10 ULTRA BALLs with money for three were 1 (nine times UP: 2, 3,
-    //  1, 2, 3, 1, 2, 3, 1). So: RIGHT for the tens in one purchase, then the
-    //  rest one at a time. Each stops by itself where the money ends ("You
-    //  don't have enough money." takes the same four presses), and never
-    //  more is bought than asked for.
-    const int tens = quantity > 0 ? (quantity - 1) / 10 : 0;
-    const int singles = quantity > 0 ? (quantity - 1) % 10 : 0;
-    console.log(
-        (quantity <= 0
-            ? std::string("Buying as many as the money allows of")
-            : "Buying " + std::to_string(quantity) + " (or as many as the money allows) of") +
-        " item " + std::to_string(index + 1) + ": " + what +
-        (quantity > 0 && singles > 0
-            ? " (" + std::to_string(1 + 10 * tens) + " in one purchase, " + std::to_string(singles) + " one at a time)"
-            : std::string())
-    );
+    //  1, 2, 3, 1, 2, 3, 1).
+    //  So the money is read first (the box on the top left of the BUY list):
+    //  with it and the price, the count is known and set in one purchase
+    //  (AutoStoryShopping). Without it (not read, or a price the program
+    //  doesn't know), the old way: RIGHT for the tens in one purchase, then
+    //  the rest one at a time. Each stops by itself where the money ends
+    //  ("You don't have enough money." takes the same four presses), and
+    //  never more is bought than asked for, but each one at a time takes
+    //  about 6 seconds (debug report 12 Dec 2026: 2 minutes for 3 kinds).
+    const int price = mart_price(what);
 
     //  "Hi there! May I help you?" BUY / SELL / SEE YA, cursor on BUY.
     story_talk_start(rt, what);
@@ -1035,24 +1033,110 @@ void story_buy(StoryRuntime& rt, int index, int quantity, const std::string& wha
         dpad(context, DPAD_DOWN);
     }
     //  One purchase, from the item list back to the item list (the cursor
-    //  stays on the item).
-    auto purchase = [&](bool most, int right){
+    //  stays on the item). `presses`: on "How many would you like?", as
+    //  mart_quantity_presses() gives them.
+    auto purchase = [&](const std::string& presses){
         press(context, BUTTON_A, 1500ms);       //  "How many would you like?"
-        if (most){
-            //  As many as the money allows: DOWN from 1 goes round to the
-            //  most (up to 99).
-            dpad(context, DPAD_DOWN, 200ms);
-        }
-        for (int i = 0; i < right; i++){
-            dpad(context, DPAD_RIGHT, 200ms);
+        for (char key : presses){
+            dpad(
+                context,
+                key == 'U' ? DPAD_UP : key == 'D' ? DPAD_DOWN : key == 'L' ? DPAD_LEFT : DPAD_RIGHT,
+                200ms
+            );
         }
         press(context, BUTTON_A, 2000ms);       //  "That will be $X. OK?"
         press(context, BUTTON_A, 2000ms);       //  YES: "Here you go! Thank you!"
         press(context, BUTTON_A, 1500ms);       //  the item list again
     };
-    purchase(quantity <= 0, tens);
+    //  The money, the same on two pictures a moment apart.
+    auto read_money = [&]() -> std::optional<size_t>{
+        context.wait_for_all_requests();
+        const std::optional<size_t> first = read_money_box(console.logger(), console.video().snapshot());
+        if (!first.has_value()){
+            return std::nullopt;
+        }
+        pbf_wait(context, 300ms);
+        context.wait_for_all_requests();
+        const std::optional<size_t> second = read_money_box(console.logger(), console.video().snapshot());
+        if (second != first){
+            return std::nullopt;
+        }
+        return first;
+    };
+
+    const std::optional<size_t> money = price > 0 ? read_money() : std::nullopt;
+    if (money.has_value()){
+        const int in_bag = have != nullptr ? *have : -1;
+        const int count = mart_count(*money, price, quantity, in_bag);
+        int bought = 0;
+        if (count == 0){
+            console.log(
+                "Money: " + std::to_string(*money) + ". " + what + " costs " + std::to_string(price) +
+                " each: " + (*money < (size_t)price ? "not enough for one" : "the bag has no room") + ", none bought.",
+                COLOR_ORANGE
+            );
+        }else{
+            const int most = mart_most(*money, price);
+            const std::string presses = mart_quantity_presses(count, most);
+            console.log(
+                "Money: " + std::to_string(*money) + ". " + what + " (item " + std::to_string(index + 1) + ") costs " +
+                std::to_string(price) + " each: buying " + std::to_string(count) +
+                (quantity > 0 ? " of " + std::to_string(quantity) + " wanted" : std::string(", as many as the money allows")) +
+                ", in one purchase (" + (presses.empty() ? std::string("1 as it is") : std::to_string(presses.size()) + " presses: " + presses) +
+                "), for " + std::to_string((size_t)count * (size_t)price) + ".",
+                COLOR_BLUE
+            );
+            purchase(presses);
+            const std::optional<size_t> after = read_money();
+            bought = after.has_value() ? mart_bought(*money, *after, price, count) : -1;
+            if (bought == count){
+                console.log(
+                    "Bought " + std::to_string(bought) + " of " + what + ": the money went from " +
+                    std::to_string(*money) + " to " + std::to_string(*after) + ".",
+                    COLOR_BLUE
+                );
+            }else if (bought >= 0){
+                console.log(
+                    "Bought " + std::to_string(bought) + " of " + what + ", not " + std::to_string(count) +
+                    " (the money went from " + std::to_string(*money) + " to " + std::to_string(*after) +
+                    "; the bag full, or the money read wrong).",
+                    COLOR_ORANGE
+                );
+            }else{
+                console.log(
+                    "The purchase of " + what + " was not checked: the money after it " +
+                    (after.has_value() ? "(" + std::to_string(*after) + ") does not fit it" : std::string("was not read")) + ".",
+                    COLOR_ORANGE
+                );
+            }
+        }
+        press(context, BUTTON_B, 2000ms);       //  close the list
+        context.wait_for_all_requests();
+        story_back_to_overworld(rt, "Poke Mart");
+        if (have != nullptr){
+            //  Not checked: not known, a look in the bag when it counts.
+            *have = bought >= 0 ? std::max(0, *have) + bought : -1;
+        }
+        return;
+    }
+
+    const int tens = quantity > 0 ? (quantity - 1) / 10 : 0;
+    const int singles = quantity > 0 ? (quantity - 1) % 10 : 0;
+    console.log(
+        std::string(price > 0 ? "The money was not read" : "The price of " + what + " is not known") +
+        ": the old way. " +
+        (quantity <= 0
+            ? std::string("Buying as many as the money allows of")
+            : "Buying " + std::to_string(quantity) + " (or as many as the money allows) of") +
+        " item " + std::to_string(index + 1) + ": " + what +
+        (quantity > 0 && singles > 0
+            ? " (" + std::to_string(1 + 10 * tens) + " in one purchase, " + std::to_string(singles) + " one at a time)"
+            : std::string()),
+        COLOR_ORANGE
+    );
+    purchase(quantity <= 0 ? std::string("D") : std::string((size_t)tens, 'R'));
     for (int i = 0; i < singles; i++){
-        purchase(false, 0);
+        purchase("");
     }
     press(context, BUTTON_B, 2000ms);       //  close the list
     context.wait_for_all_requests();
