@@ -9649,10 +9649,10 @@ private:
                 panel(painter, band, 8, with_alpha(ORANGE, 0.16 * a));
             }
             const QFont time_font = ui_font(18 + 2 * m_log_text, 500);
-            const QString time = narrow ? QDateTime::fromMSecsSinceEpoch(entry.msec).toString("HH:mm:ss") : time_text(entry.msec);
-            draw_text_cy(painter, time, x, cy, time_font, white(0.5 * a));
-            //  Where the level goes: after the time, which grows with the text.
-            const double grow = text_width(time_font, time) - text_width(ui_font(18, 500), time);
+            const QString stamp = narrow ? QDateTime::fromMSecsSinceEpoch(entry.msec).toString("HH:mm:ss") : time_text(entry.msec);
+            draw_text_cy(painter, stamp, x, cy, time_font, white(0.5 * a));
+            //  Where the level goes: after the stamp, which grows with the text.
+            const double grow = text_width(time_font, stamp) - text_width(ui_font(18, 500), stamp);
             const bool bad = entry.level >= 1;
             const QColor tint = entry.level >= 2 ? ERROR_RED : WARN_AMBER;
             double text_left = 0;
@@ -16384,11 +16384,11 @@ void Canvas::paint_keys_card(QPainter& painter){
         {"F1", "This card"},
     };
     constexpr double CARD_W = 980;
-    constexpr double ROW_H = 58;
+    constexpr double KEY_ROW_H = 58;
     const QFont title_font = serif_font(44);
     const QFont key_font = ui_font(22, 700);
     const QFont text_font = ui_font(23, 500);
-    const double card_h = 40 + text_height(title_font) + 24 + (double)std::size(rows) * ROW_H + 30 + 34 + 30;
+    const double card_h = 40 + text_height(title_font) + 24 + (double)std::size(rows) * KEY_ROW_H + 30 + 34 + 30;
     const QRectF card((DW - CARD_W) / 2.0, (DH - card_h) / 2.0, CARD_W, card_h);
     panel(painter, card, 26, with_alpha(QColor(24, 24, 27), 0.98 * a), with_alpha(ORANGE, 0.75 * a), 2.0);
     double cy = card.top() + 40;
@@ -16402,7 +16402,7 @@ void Canvas::paint_keys_card(QPainter& painter){
         draw_text_cy(painter, key, chip.center().x(), chip.center().y() + 1, key_font, white(a), Qt::AlignHCenter);
         draw_text_cy(painter, QFontMetricsF(text_font).elidedText(T(row.what), Qt::ElideRight, CARD_W - 290),
             card.left() + 250, chip.center().y() + 1, text_font, white(0.85 * a));
-        cy += ROW_H;
+        cy += KEY_ROW_H;
     }
     cy += 30;
     draw_text_cy(painter, T("Any key or click closes this card."), card.left() + 40, cy + 12, ui_font(20, 500), white(0.6 * a));
