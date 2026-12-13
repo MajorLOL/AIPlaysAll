@@ -614,7 +614,8 @@ const char* const FORBIDDEN_ACTIONS[] = {
     "release*", "transfer", "vrijlaten", "laat vrij", "laat los",
     "trade*", "ruil*", "cable club", "union room", "link",
     "buy*", "purchase", "koop", "kopen", "sell*", "verkoop*", "mart", "winkel*",
-    "toss*", "throw away", "weggooi*", "gooi weg", "master ball", "masterball",
+    "toss*", "throw away", "weggooi*", "gooi weg", "master ball*", "masterbal*", "master bal*",
+    "meesterbal*", "meisterball*",
     "nickname*", "bijnaam", "rename", "hernoem*", "name rater",
     "option*", "optie*", "text speed", "tekstsnelheid",
     "deposit", "withdraw", "pc box*",
@@ -623,7 +624,109 @@ const char* const FORBIDDEN_ACTIONS[] = {
     "teach*", "move tutor", "move deleter", "forget move", "forget a move", "vergeet*", "rare candy",
     //  What leaves the path in ways the program cannot follow.
     "mystery gift", "wireless", "cheat*", "glitch*",
+    //  The same in the other languages of the chat (German, French,
+    //  Spanish): releasing, buying, selling.
+    "freilass*", "relacher", "rel\303\242cher", "soltar", "wegwerp*",
+    "kaufen", "verkauf*", "acheter", "vendre", "comprar", "vender",
 };
+
+//  What is often written as one word ("masterbal", "usemasterball",
+//  "rarecandy"), with signs in between ("master-ball"), with a letter
+//  doubled ("masterbal__l") or with digits for letters ("m4sterball"): looked
+//  for anywhere in the letters of the proposal (squashed()), so only long,
+//  telling stems that no harmless idea has inside it.
+struct Stem{
+    const char* letters;
+    Rejection rejection;
+};
+const Stem STEMS[] = {
+    {"masterbal",       Rejection::FORBIDDEN},
+    {"meesterbal",      Rejection::FORBIDDEN},
+    {"meisterbal",      Rejection::FORBIDDEN},
+    {"rarecandy",       Rejection::FORBIDDEN},
+    {"rarecandie",      Rejection::FORBIDDEN},
+    {"mysterygift",     Rejection::FORBIDDEN},
+    {"pcbox",           Rejection::FORBIDDEN},
+    {"cableclub",       Rejection::FORBIDDEN},
+    {"unionroom",       Rejection::FORBIDDEN},
+    {"namerater",       Rejection::FORBIDDEN},
+    {"movetutor",       Rejection::FORBIDDEN},
+    {"movedeleter",     Rejection::FORBIDDEN},
+    {"textspeed",       Rejection::FORBIDDEN},
+    {"tekstsnelheid",   Rejection::FORBIDDEN},
+    {"throwaway",       Rejection::FORBIDDEN},
+    {"weggooi",         Rejection::FORBIDDEN},
+    {"vrijlaten",       Rejection::FORBIDDEN},
+    {"savegame",        Rejection::SAVE},
+    {"savethegame",     Rejection::SAVE},
+    {"opslaan",         Rejection::SAVE},
+    {"newgame",         Rejection::OUTSIDE_GAME},
+    {"nieuwspel",       Rejection::OUTSIDE_GAME},
+    {"titlescreen",     Rejection::OUTSIDE_GAME},
+    {"clearsave",       Rejection::OUTSIDE_GAME},
+    {"homemenu",        Rejection::OUTSIDE_GAME},
+    {"homebutton",      Rejection::OUTSIDE_GAME},
+    {"softreset",       Rejection::OUTSIDE_GAME},
+    {"systemprompt",    Rejection::OUTSIDE_GAME},
+};
+
+//  The letters of a text in lower case, nothing else, digits and signs that
+//  stand for letters read as those letters, and a letter that is the same as
+//  the one before it left out: "M4ster-Balll" is "masterbal".
+std::string squashed(const std::string& lower_text){
+    std::string out;
+    for (char c : lower_text){
+        switch (c){
+        case '4': case '@': c = 'a'; break;
+        case '3': c = 'e'; break;
+        case '1': case '!': c = 'l'; break;
+        case '0': c = 'o'; break;
+        case '5': case '$': c = 's'; break;
+        case '7': c = 't'; break;
+        default:;
+        }
+        const unsigned char u = (unsigned char)c;
+        if (!std::isalpha(u) && u < 0x80){
+            continue;
+        }
+        if (!out.empty() && out.back() == c){
+            continue;
+        }
+        out += c;
+    }
+    return out;
+}
+
+//  One letter added, left out, changed, or two swapped: "relase", "releasse",
+//  "nicknmae". (The Damerau-Levenshtein distance is at most 1.)
+bool one_typo(const std::string& a, const std::string& b){
+    if (a == b){
+        return true;
+    }
+    const size_t n = a.size();
+    const size_t m = b.size();
+    if (n + 1 < m || m + 1 < n){
+        return false;
+    }
+    size_t first = 0;
+    while (first < n && first < m && a[first] == b[first]){
+        first++;
+    }
+    if (n == m){
+        //  One changed, or two next to each other swapped.
+        if (a.compare(first + 1, std::string::npos, b, first + 1, std::string::npos) == 0){
+            return true;
+        }
+        return first + 1 < n && a[first] == b[first + 1] && a[first + 1] == b[first] &&
+            a.compare(first + 2, std::string::npos, b, first + 2, std::string::npos) == 0;
+    }
+    //  One left out of the longer.
+    const std::string& longer = n > m ? a : b;
+    const std::string& shorter = n > m ? b : a;
+    return longer.compare(first + 1, std::string::npos, shorter, first, std::string::npos) == 0;
+}
+//  Entries of this many letters or more also match with one typo.
+const size_t TYPO_LETTERS = 7;
 
 //  Saving, asked in any way (also the bare "save"): the program saves by
 //  itself where its path needs it, and loads that save again after each
@@ -636,6 +739,19 @@ const char* const SAVE_WORDS[] = {
 
 bool has_entry(const std::string& lower_text, const char* const* list, size_t count){
     const std::string words = words_of(lower_text);
+    //  The words one by one, for a typo.
+    std::vector<std::string> single;
+    {
+        std::string word;
+        for (char c : words){
+            if (c != ' '){
+                word += c;
+            }else if (!word.empty()){
+                single.emplace_back(std::move(word));
+                word.clear();
+            }
+        }
+    }
     for (size_t index = 0; index < count; index++){
         const char* entry = list[index];
         std::string word = entry;
@@ -646,18 +762,49 @@ bool has_entry(const std::string& lower_text, const char* const* list, size_t co
         if (contains(words, " " + word + (prefix ? "" : " "))){
             return true;
         }
+        //  A long word of one piece, written with one typo.
+        if (word.size() < TYPO_LETTERS || contains(word, " ")){
+            continue;
+        }
+        for (const std::string& said : single){
+            if (!prefix){
+                if (one_typo(said, word)){
+                    return true;
+                }
+                continue;
+            }
+            //  The start of the word: as long as the entry, or one longer
+            //  or shorter.
+            for (size_t length = word.size() - 1; length <= word.size() + 1; length++){
+                if (said.size() >= length && one_typo(said.substr(0, length), word)){
+                    return true;
+                }
+            }
+        }
     }
     return false;
 }
+Rejection stem_rejection(const std::string& lower_text, Rejection kind){
+    const std::string letters = squashed(lower_text);
+    for (const Stem& stem : STEMS){
+        if (stem.rejection == kind && contains(letters, squashed(stem.letters))){
+            return kind;
+        }
+    }
+    return Rejection::NONE;
+}
 
 bool outside_game(const std::string& lower_text){
-    return has_entry(lower_text, OUTSIDE_GAME, sizeof(OUTSIDE_GAME) / sizeof(OUTSIDE_GAME[0]));
+    return has_entry(lower_text, OUTSIDE_GAME, sizeof(OUTSIDE_GAME) / sizeof(OUTSIDE_GAME[0])) ||
+        stem_rejection(lower_text, Rejection::OUTSIDE_GAME) != Rejection::NONE;
 }
 bool asks_to_save(const std::string& lower_text){
-    return has_entry(lower_text, SAVE_WORDS, sizeof(SAVE_WORDS) / sizeof(SAVE_WORDS[0]));
+    return has_entry(lower_text, SAVE_WORDS, sizeof(SAVE_WORDS) / sizeof(SAVE_WORDS[0])) ||
+        stem_rejection(lower_text, Rejection::SAVE) != Rejection::NONE;
 }
 bool forbidden_action(const std::string& lower_text){
-    return has_entry(lower_text, FORBIDDEN_ACTIONS, sizeof(FORBIDDEN_ACTIONS) / sizeof(FORBIDDEN_ACTIONS[0]));
+    return has_entry(lower_text, FORBIDDEN_ACTIONS, sizeof(FORBIDDEN_ACTIONS) / sizeof(FORBIDDEN_ACTIONS[0])) ||
+        stem_rejection(lower_text, Rejection::FORBIDDEN) != Rejection::NONE;
 }
 
 }
@@ -691,6 +838,11 @@ Rejection check_proposal(const std::string& raw, const FilterRules& rules){
     if (is_spam(text)){
         return Rejection::SPAM;
     }
+    return rule_rejection(text);
+}
+
+Rejection rule_rejection(const std::string& idea){
+    const std::string low = lower(trim(idea));
     if (asks_to_save(low)){
         return Rejection::SAVE;
     }
@@ -742,7 +894,7 @@ const char* const HELP_COINS_TEXT =
 const char* const RULES_TEXT =
     "\xE2\x9B\x94 Not allowed in a detour: saving or loading (the game saves itself), resets, a new game, "
     "the title screen, the HOME menu, closing the game, releasing or trading Pokemon, buying, selling or "
-    "tossing items, nicknames, the game options, the PC boxes, teaching or forgetting moves, Rare Candy, "
+    "tossing items, the Master Ball, nicknames, the game options, the PC boxes, teaching or forgetting moves, Rare Candy, "
     "Mystery Gift, cheats and glitches, and anything outside the game (the chat, Claude, the program, money).";
 //  What !privacy puts in the chat.
 const char* const PRIVACY_TEXT =
@@ -1152,11 +1304,23 @@ PollEvent Poll::tick(int64_t now){
     if (m_choices.empty()){
         return event;
     }
-    size_t best = 0;
-    for (size_t index = 1; index < m_choices.size(); index++){
-        if (m_choices[index].votes > m_choices[best].votes){
+    //  The idea with the most votes that is allowed. (Every proposal went
+    //  through the filter, but the filter may have learned a word since:
+    //  a forbidden idea never wins, so Claude is never asked for it.)
+    size_t best = m_choices.size();
+    for (size_t index = 0; index < m_choices.size(); index++){
+        if (rule_rejection(m_choices[index].idea) != Rejection::NONE){
+            continue;
+        }
+        if (best == m_choices.size() || m_choices[index].votes > m_choices[best].votes){
             best = index;
         }
+    }
+    if (best == m_choices.size()){
+        event.reply = "The vote is over, but no idea in it is allowed. See !rules.";
+        m_choices.clear();
+        m_votes.clear();
+        return event;
     }
     event.winner = m_choices[best];
     if (event.winner->cost > 0){
@@ -1876,6 +2040,34 @@ std::string twitch_test_failures(){
         check(check_proposal("nu sla op", rules) == Rejection::SAVE, "sla op");
         check(check_proposal("opslaan", rules) == Rejection::SAVE, "opslaan");
         check(check_proposal("go to the safari zone", rules) == Rejection::NONE, "safari is no save");
+        //  The Master Ball as the chat writes it (13 Dec 2026: "masterbal" won a vote).
+        check(check_proposal("masterbal", rules) == Rejection::FORBIDDEN, "masterbal");
+        check(check_proposal("user masterbal", rules) == Rejection::FORBIDDEN, "user masterbal");
+        check(check_proposal("gooi een Masterbal op Moltres", rules) == Rejection::FORBIDDEN, "Masterbal in Dutch");
+        check(check_proposal("gebruik de masterballen", rules) == Rejection::FORBIDDEN, "masterballen");
+        check(check_proposal("use the Master-Ball", rules) == Rejection::FORBIDDEN, "Master-Ball");
+        check(check_proposal("throw a Masterballl", rules) == Rejection::FORBIDDEN, "a letter doubled");
+        check(check_proposal("m4ster ball on moltres", rules) == Rejection::FORBIDDEN, "a digit for a letter");
+        check(check_proposal("usemasterball", rules) == Rejection::FORBIDDEN, "glued to a verb");
+        check(check_proposal("use the master bal", rules) == Rejection::FORBIDDEN, "master bal");
+        check(check_proposal("Meisterball werfen", rules) == Rejection::FORBIDDEN, "Meisterball");
+        check(check_proposal("give it a rarecandy", rules) == Rejection::FORBIDDEN, "rarecandy");
+        check(check_proposal("relase your starter", rules) == Rejection::FORBIDDEN, "a typo in release");
+        check(check_proposal("nicknmae it Bob", rules) == Rejection::FORBIDDEN, "two letters swapped");
+        check(check_proposal("go to the title-screen", rules) == Rejection::OUTSIDE_GAME, "title-screen");
+        check(check_proposal("savegame now", rules) == Rejection::SAVE, "savegame");
+        //  And what may.
+        check(check_proposal("throw an Ultra Ball at Moltres", rules) == Rejection::NONE, "an Ultra Ball");
+        check(check_proposal("use a great ball", rules) == Rejection::NONE, "a Great Ball");
+        check(check_proposal("visit the pokemon center", rules) == Rejection::NONE, "the center");
+        check(check_proposal("teleport back to Pallet", rules) == Rejection::NONE, "teleport is no teach");
+        check(check_proposal("battle the trainers on the bridge", rules) == Rejection::NONE, "trainers");
+        check(check_proposal("explore the Seafoam Islands", rules) == Rejection::NONE, "explore");
+        check(check_proposal("go to the Celadon Department Store roof", rules) == Rejection::NONE, "a store's roof");
+        check(check_proposal("transform with Ditto", rules) == Rejection::NONE, "transform is no transfer");
+        check(check_proposal("find the master of the dojo", rules) == Rejection::NONE, "master alone");
+        check(rule_rejection("masterbal") == Rejection::FORBIDDEN, "the rules alone");
+        check(rule_rejection("catch Moltres") == Rejection::NONE, "the rules alone allow");
     }
 
     //  The vote.
@@ -2118,7 +2310,7 @@ std::string twitch_test_failures(){
                 "trade the Pidgey", "buy a potion", "sell the nugget", "toss the potions", "nickname it Bob",
                 "change the options", "open the pc box", "say hi in chat", "spend money", "reload the game",
                 "go to the title screen", "close the game", "teach it Thunderbolt", "forget a move",
-                "use a rare candy", "get the mystery gift", "do a glitch", "use a cheat",
+                "use a rare candy", "get the mystery gift", "do a glitch", "use a cheat", "use the master ball",
             }){
                 check(check_proposal(idea, filter) != Rejection::NONE, std::string("!rules names it, the filter refuses it: ") + idea);
             }

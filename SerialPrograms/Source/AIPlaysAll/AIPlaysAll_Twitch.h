@@ -134,6 +134,10 @@ enum class Rejection{
     SAVE,           //  saving: the program saves by itself, and a detour is loaded away after it
 };
 Rejection check_proposal(const std::string& text, const FilterRules& rules);
+//  Only what a detour may never ask (SAVE, OUTSIDE_GAME, FORBIDDEN), as
+//  check_proposal() reads it: also for a vote's winner, and once more just
+//  before Claude is asked, so a forbidden idea costs no tokens.
+Rejection rule_rejection(const std::string& idea);
 //  What !help says in the chat.
 extern const char* const HELP_TEXT;
 //  The second line of !help, when chaos coins are on.
