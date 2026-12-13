@@ -841,6 +841,24 @@ Rejection check_proposal(const std::string& raw, const FilterRules& rules){
     return rule_rejection(text);
 }
 
+std::string detour_go_on(bool reached, uint64_t actions, bool rescue, int64_t limit_ms, int64_t elapsed_ms, int& sent_on){
+    if (reached || rescue || actions == 0 || sent_on >= 2 || limit_ms <= 0){
+        return "";
+    }
+    const int64_t left = limit_ms - elapsed_ms;
+    //  Not with the end in sight: under 2 minutes, or under 40% of the time.
+    if (left < 2 * 60000 || left * 10 < limit_ms * 4){
+        return "";
+    }
+    sent_on++;
+    return
+        "Not yet: " + clock_text(left) + " of the detour is left, and the chat wants to see you try. That the "
+        "first places had nothing is not \"cannot be done\": look further (other directions, the grass, the "
+        "next route or a building nearby) and keep telling the viewers what you look for. Call done with "
+        "reached=false only if the game or your rules make the idea impossible here, and say which; the "
+        "program stops you by itself when the time is up.";
+}
+
 Rejection rule_rejection(const std::string& idea){
     const std::string low = lower(trim(idea));
     if (asks_to_save(low)){
@@ -2068,6 +2086,21 @@ std::string twitch_test_failures(){
         check(check_proposal("find the master of the dojo", rules) == Rejection::NONE, "master alone");
         check(rule_rejection("masterbal") == Rejection::FORBIDDEN, "the rules alone");
         check(rule_rejection("catch Moltres") == Rejection::NONE, "the rules alone allow");
+        {
+            //  13 Dec 2026: "pick up an item from the ground" given up after
+            //  2:25 of 10:00, with 10 actions. Sent on twice, then taken.
+            int sent_on = 0;
+            check(!detour_go_on(false, 10, false, 600000, 145000, sent_on).empty() && sent_on == 1, "a detour given up early goes on");
+            check(!detour_go_on(false, 20, false, 600000, 300000, sent_on).empty() && sent_on == 2, "and once more");
+            check(detour_go_on(false, 25, false, 600000, 320000, sent_on).empty(), "the third time it ends");
+            int fresh = 0;
+            check(detour_go_on(true, 10, false, 600000, 60000, fresh).empty(), "reached ends it");
+            check(detour_go_on(false, 0, false, 600000, 5000, fresh).empty(), "refused before any action ends it");
+            check(detour_go_on(false, 10, true, 600000, 60000, fresh).empty(), "a rescue mission ends as it says");
+            check(detour_go_on(false, 10, false, 600000, 400000, fresh).empty(), "with less than 40% left it ends");
+            check(detour_go_on(false, 10, false, 150000, 40000, fresh).empty(), "with under 2 minutes left it ends");
+            check(fresh == 0, "only a detour that goes on is counted");
+        }
     }
 
     //  The vote.

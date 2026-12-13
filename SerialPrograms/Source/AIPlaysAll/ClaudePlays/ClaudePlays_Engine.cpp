@@ -375,7 +375,19 @@ Ending play(
         const PlayCall& call = event.call;
         if (call.name == "done"){
             const QJsonObject input = input_of(call);
-            ending.reached = input.value("reached").toBool(false);
+            const bool reached = input.value("reached").toBool(false);
+            //  The host may want Claude to go on (a detour of the chat that
+            //  gives up with most of its time left).
+            std::string go_on = host.before_done(reached, kept.actions);
+            if (!go_on.empty()){
+                host.log("AI Plays: done is not taken yet: " + one_line(go_on, 300), COLOR_ORANGE);
+                PlayResult result;
+                result.is_error = true;
+                result.text = std::move(go_on);
+                claude.finish(call, std::move(result));
+                continue;
+            }
+            ending.reached = reached;
             summary = std::string(ending.reached ? "Claude says the goal is reached. " : "Claude says the goal is not reached. ") +
                 one_line(input.value("summary").toString().toStdString(), 600);
             break;
@@ -523,7 +535,19 @@ Ending serve_external(
 
         if (call.name == "done"){
             const QJsonObject input = input_of(call);
-            ending.reached = input.value("reached").toBool(false);
+            const bool reached = input.value("reached").toBool(false);
+            std::string go_on = host.before_done(reached, actions);
+            if (!go_on.empty()){
+                host.log("AI Plays: done is not taken yet: " + one_line(go_on, 300), COLOR_ORANGE);
+                PlayResult result;
+                result.is_error = true;
+                result.text = std::move(go_on);
+                mcp.finish(call, std::move(result));
+                waiting_for_turn = true;
+                answered = Clock::now();
+                continue;
+            }
+            ending.reached = reached;
             summary = std::string(ending.reached ? "Claude says the goal is reached. " : "Claude says the goal is not reached. ") +
                 one_line(input.value("summary").toString().toStdString(), 600);
             PlayResult result;
