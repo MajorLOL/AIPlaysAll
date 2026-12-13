@@ -1712,14 +1712,23 @@ bool walk_run(
             }
             if (looked){
                 const int tiles = offset.x * dx + offset.y * dy;
-                if (offset.clear){
+                //  Not clear, but the best offset stands far out: a part of
+                //  the screen differs from before the run (whatever changed
+                //  the screen on the way may still show), the rest tells.
+                //  (Route 10 after Zapdos, 13 December 2026: "Ran left: 2 of
+                //  2 (video unsure) - 6 px, screen changed", taken as no
+                //  step; the look said "(-2, 0) tiles, mismatch 15.0, margin
+                //  30.4 - unclear" twice, the 2 tiles were walked again, and
+                //  2 tiles too far the run down missed the gap in the fence.)
+                if (offset.likely){
                     unsure_stop = false;
                 }
-                if (offset.clear && tiles >= 0 && tiles % tiles_per_move == 0 && tiles / tiles_per_move <= moves){
+                if (offset.likely && tiles >= 0 && tiles % tiles_per_move == 0 && tiles / tiles_per_move <= moves){
                     const int real = tiles / tiles_per_move;
                     if (real != made){
                         rt.console.log(
-                            "Walked " + std::to_string(real) + " instead of " + std::to_string(made) + ".",
+                            "Walked " + std::to_string(real) + " instead of " + std::to_string(made) +
+                            (offset.clear ? "." : " (the look after the stop was not clear, but it stood out)."),
                             COLOR_ORANGE
                         );
                         remaining += made - real;
