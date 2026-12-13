@@ -7,7 +7,7 @@ Every step that Auto play goes through, in the order of a run, with the lines it
 ## Finding where the bot was
 
 1. **The log.** Each step below lists pieces of the lines it writes. Search the log (the Output of the program, or the full log) for the last of them.
-2. **The pictures.** At each step the program saves what the phone showed, in the program's folder under `PokemonGo/pictures/` (with the Python bot on the Pi: `~/debug/`). A picture is overwritten the next time the same step comes, so the newest one is the last time. Sort the folder by date: the newest pictures are the last steps. `<n>` in a name is a number (`g_bag_discard_1.png`, `g_bag_discard_2.png`, ...).
+2. **The pictures.** At each step the program saves what the phone showed, in the program's folder under `PokemonGo/pictures/`. A picture is overwritten the next time the same step comes, so the newest one is the last time. Sort the folder by date: the newest pictures are the last steps. `<n>` in a name is a number (`g_bag_discard_1.png`, `g_bag_discard_2.png`, ...).
 3. **Your own page with pictures.** `python3 Mobile/tools/autoplay_guide.py --local <program folder>/PokemonGo` makes `AutoPlay-steps.html` there: this list with your own pictures next to each step. The pictures on this page are from a real run, made small, with the names of PokéStops, friends and the trainer painted black.
 4. **Going on.** Auto play always starts again from the map. Bring the game back to the map (close what is open), then press Start. What is already done is remembered: the gifts of today, the battles of today (the BATTLE button is grey) and the GO Pass rewards. In a run of every app, switch *Begin a run right away* off first: the run then goes on with the app that was playing and skips the ones that were finished (with it on, Start begins a fresh run). The step below says what else to do.
 
@@ -28,7 +28,7 @@ Every step that Auto play goes through, in the order of a run, with the lines it
 
 **When:** You press Start on Auto play.
 
-AIPlaysAll reaches the agent on the Raspberry Pi, reads the phone's screen size and checks that the game can be played on it (a foldable must be unfolded). It turns on the live video of the phone when *Look with the live video* is on.
+AIPlaysAll reaches the phone on this computer's USB, reads its screen size and checks that the game can be played on it (a foldable must be unfolded). It turns on the live video of the phone when *Look with the live video* is on.
 
 **In the log:** `screen check:`
 
@@ -36,7 +36,7 @@ AIPlaysAll reaches the agent on the Raspberry Pi, reads the phone's screen size 
 
 **Then:** Waiting for the start time, or straight to the battles / starting the app.
 
-**If it stops here:** Nothing has been played yet. A message about the Pi or the agent: see the setup (Settings, "Open the setup") and [the quick start](QUICKSTART.md).
+**If it stops here:** Nothing has been played yet. A message about the phone or USB: see the setup (Settings, "Open the setup") and [the quick start](QUICKSTART.md).
 
 <a id="daily-wait"></a>
 

@@ -8,8 +8,8 @@ Every step of a run, with the log lines and the pictures it saves: [the steps](G
 
 ## What you need
 
-- An Android phone with Pokémon GO, plugged into a Raspberry Pi by USB, with USB debugging on.
-- The AIPlaysAll agent on the Pi. The setup makes the SD card for it: choose the Android phone as the console in the setup (Settings, *Open the setup*). See [the quick start](QUICKSTART.md).
+- An Android phone with Pokémon GO, plugged into this computer by a USB cable that carries data, with USB debugging on.
+- The setup for it: choose **Android phone** as the console in the setup (Settings, *Open the setup*) and allow USB debugging on the phone; AIPlaysAll downloads adb the first time. The Raspberry Pi of before is no longer needed.
 - Tesseract OCR on this computer, to read the text on the screens. **About**, *Run the self-test* checks it.
 
 ## Starting it
@@ -21,7 +21,7 @@ Every step of a run, with the log lines and the pictures it saves: [the steps](G
 
 Press **Stop** to stop. Pokémon GO is closed on the phone too; a catch or a fight that is going on is not finished.
 
-**Who plays.** AIPlaysAll looks at the phone and decides on this computer; the Pi only gives the picture and the taps. (The Python bot that played on the Pi before was removed on 12 December 2026.)
+**Who plays.** AIPlaysAll looks at the phone and decides on this computer, and gets the picture and gives the taps over USB. (The Python bot that played on a Raspberry Pi before was removed on 12 December 2026.)
 
 ## What it does, in order
 
@@ -137,7 +137,7 @@ All options, as the program shows them, with their defaults:
 
 | What you see | What to do |
 |---|---|
-| "Cannot reach the Raspberry Pi" | Is the Pi on and in the same network? Check the address in the setup. |
+| "Cannot reach the phone on this computer's USB" | Is the phone on, unlocked and plugged in with a data cable, and did you allow USB debugging on it? **Test the connection** in the setup. |
 | "layout check: ... not drawn the way this bot expects" | Set the phone's display size and font size to the defaults. A foldable must be unfolded. |
 | The bag is full and nothing is thrown away | Every item is at or below its number under *What a clean-up keeps*: lower a number. |
 | "gifts: friend list not found" | Close what is in front of the map. Send `g_gifts_start.png` if it keeps happening. |
