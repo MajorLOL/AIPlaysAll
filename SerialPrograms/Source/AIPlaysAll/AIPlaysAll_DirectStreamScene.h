@@ -7,12 +7,17 @@
  *  drawn by AIPlaysAll itself on the picture of the stream without OBS
  *  (AIPlaysAll_DirectStream.h):
  *
- *    - The game where "Prepare everything" puts it (Obs::scene_layout()):
- *      all of the picture, or the left part with the chat as a column on
- *      the right.
- *    - The overlay of the chat's game (vote, detour, timer, shiny alarm),
- *      drawn like the page /overlay for OBS, while a program reads the chat
- *      (Twitch::Stream gives its status here).
+ *    - The game: all of the picture, or all of it left of a column on the
+ *      right (scene_parts()). Its black edges are cut off first (the
+ *      stream, AIPlaysAll_DirectStream.cpp), so a GBA game in the middle of
+ *      a 16:9 picture is as big as the space lets it be.
+ *    - The card of the chat's game (vote, detour, timer, shiny alarm), with
+ *      the texts of the page /overlay for OBS, while a program reads the
+ *      chat (Twitch::Stream gives its status here), or else where a story
+ *      program is. At the top of the column, over the chat's oldest lines;
+ *      without the chat in the top right corner of the game. Its text is
+ *      as big at 720p as at 1080p (Dennis, 13 December 2026: on 720p the
+ *      old card could not be read).
  *    - The chat column: the chat of the channel, read without an account
  *      ("justinfan", as anyone may read a channel), newest at the bottom.
  *      What a moderator deletes (CLEARMSG, CLEARCHAT: a timeout or ban)
@@ -52,9 +57,12 @@ namespace DirectStream{
 struct SceneParts{
     QRect game;
     QRect chat;         //  empty: no chat column
-    QRect overlay;      //  empty: no overlay
+    QRect overlay;      //  empty: no overlay; the card at its top, as wide
+    double scale = 1;   //  of the texts: 1 on a picture 720 high
 };
 SceneParts scene_parts(int width, int height, bool chat, bool overlay);
+//  How high the head of the chat column is ("Chat · #channel").
+int chat_head_height(double scale);
 
 
 //  The status of the chat's game while a program reads the chat
@@ -65,13 +73,35 @@ void remove_overlay_source(uint64_t id);
 //  False: no program reads the chat now.
 bool overlay_status(Twitch::StreamStatus& out);
 
-//  The overlay card, as the page /overlay draws it on a box of 600 x 300
-//  (made as big as "size"): transparent around the card.
-QImage draw_overlay(const Twitch::StreamStatus& status, const QSize& size);
+//  The overlay card, as wide as "size", at its top, its text at "scale"
+//  (SceneParts::scale): transparent under the card.
+QImage draw_overlay(const Twitch::StreamStatus& status, const QSize& size, double scale);
 //  Without the chat: where a story program is (AIPlaysAll_StoryProgress.h),
-//  on the same box, so that the strip under the game is not empty
-//  (Dennis, 11 December 2026). Transparent when no story program runs.
-QImage draw_progress(const StoryProgress& progress, const QSize& size);
+//  the same way, so that the card is not empty (Dennis, 11 December 2026).
+//  Transparent when no story program runs.
+QImage draw_progress(const StoryProgress& progress, const QSize& size, double scale);
+
+
+//  Where the game is in a picture with black edges (a GBA game in the middle
+//  of the 16:9 picture of a console): the part that is not black, with even
+//  edges. "dark(x, y)" says if a pixel is black. All of it when nothing is
+//  found, or what is found is too small to be the game (a dark screen).
+QRect content_area(int width, int height, const std::function<bool(int x, int y)>& dark);
+//  Keeps the cut of the stream steady: a smaller cut only after it was seen
+//  a few times in a row (a scene that fades to black does not make the game
+//  jump), a bigger one at once.
+class ContentCrop{
+public:
+    //  The cut to use now, for a picture of "width" x "height" of which
+    //  "found" is not black.
+    QRect update(int width, int height, const QRect& found);
+    void reset(){ m_size = QSize(); }
+private:
+    QSize m_size;
+    QRect m_used;
+    QRect m_seen;
+    int m_count = 0;
+};
 
 
 //  A line of the chat column.
