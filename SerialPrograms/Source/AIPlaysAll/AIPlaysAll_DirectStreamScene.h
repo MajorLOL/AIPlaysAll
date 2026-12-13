@@ -120,7 +120,14 @@ struct ChatLine{
     QColor color;
 };
 //  The chat column: the newest lines at the bottom, as many as fit.
-QImage draw_chat(const std::vector<ChatLine>& lines, const QString& channel, bool connected, const QSize& size);
+//  "top": the cards lie over the column down to there (pixels from its
+//  top), so no line is drawn above it (Dennis, 13 December 2026: lines ran
+//  under the cards, cut in half). A line that does not fit whole is left
+//  out, the oldest first; a long one is cut after a few lines with "...".
+QImage draw_chat(const std::vector<ChatLine>& lines, const QString& channel, bool connected, const QSize& size, int top = 0);
+//  How far down "image" has something on it: the row under its lowest
+//  pixel that is not transparent (0 when it is all transparent).
+int drawn_bottom(const QImage& image);
 
 
 //  Reads the chat of a channel without an account, in a thread of its own,
