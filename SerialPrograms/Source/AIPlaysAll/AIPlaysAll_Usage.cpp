@@ -21,6 +21,7 @@
 #include <QJsonDocument>
 #include <QSaveFile>
 #include <QWidget>
+#include "AIPlaysAll_DirectStream.h"
 #include "AIPlaysAll_InstancePaths.h"
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_Usage.h"
@@ -67,6 +68,10 @@ const PartText PART_TEXTS[PARTS] = {
     {"card_feed",       "The card's picture for another installation", "card picture shared"},
     {"status",          "Status and miniature for the installations", "status"},
     {"watch",           "Run health and this meter",                "run health"},
+    {"stream_picture",  "Direct stream: the game's picture scaled", "stream picture"},
+    {"stream_scene",    "Direct stream: overlay and chat drawn",    "stream overlay"},
+    {"stream_encode",   "Direct stream: H.264 and AAC encoded (waiting for the graphics chip included)", "stream encoding"},
+    {"stream_send",     "Direct stream: sent to Twitch (FLV/RTMPS, waiting for the network included)", "stream sending"},
 };
 
 std::atomic<int64_t> g_busy_ns[PARTS];
@@ -201,6 +206,12 @@ std::string fixed1(double value){
     std::snprintf(buffer, sizeof(buffer), "%.1f", value);
     return buffer;
 }
+//  "40 s", "10 min".
+QString span_text(double seconds){
+    return seconds < 120
+        ? QString::number((int)std::lround(seconds)) + " s"
+        : QString::number((int)std::lround(seconds / 60.0)) + " min";
+}
 QString pct_text(double value){
     return QString::fromStdString(fixed1(value)) + "%";
 }
@@ -216,6 +227,9 @@ Meter& meter(){
 }
 
 }
+
+
+const char* const STREAM_THREAD_NAME = "Stream without OBS";
 
 
 const char* usage_part_name(UsagePart part){
@@ -508,6 +522,11 @@ QStringList UsageBook::report_lines() const{
     if (pc_recent >= 0 && last.pc_cpu >= 0){
         out << "- The whole PC: " + three(last.pc_cpu, pc_recent, m_pc_seconds > 0 ? m_pc_all / m_pc_seconds : 0);
     }
+    const QString room_text = room_line();
+    if (!room_text.isEmpty()){
+        out << "- " + room_text;
+    }
+    out << stream_lines();
 
     out << "By part (the time of the work itself; reading text during a check counts in both):";
     const std::vector<Row> parts = part_rows();
@@ -541,6 +560,155 @@ QStringList UsageBook::report_lines() const{
         out << "- All other threads: " + three(rest_last, rest_recent, rest_all);
     }
     return out;
+}
+
+void UsageBook::add_stream(const UsageStream& stream){
+    if (m_recent.empty()){
+        m_last_stream = stream;
+        return;
+    }
+    Sample& sample = m_recent.back();
+    sample.stream = stream;
+    //  A new stream starts its counts at 0 again.
+    const bool same = m_last_stream.on && stream.frames >= m_last_stream.frames && stream.late >= m_last_stream.late;
+    sample.stream_frames = stream.on ? (same ? stream.frames - m_last_stream.frames : stream.frames) : 0;
+    sample.stream_late = stream.on ? (same ? stream.late - m_last_stream.late : stream.late) : 0;
+    m_last_stream = stream;
+}
+
+QStringList UsageBook::stream_lines() const{
+    QStringList out;
+    bool ran = false;
+    for (const Sample& s : m_recent){
+        ran = ran || s.stream.on;
+    }
+    if (!ran){
+        return out;
+    }
+    const Sample& last = m_recent.back();
+    const UsageStream& now = last.stream;
+    const double recent_elapsed = sum_last(m_recent, SIZE_MAX, [](const Sample& s){ return s.elapsed; });
+    const auto three = [](double a, double b, double c){
+        return pct_text(a) + " / " + pct_text(b) + " / " + pct_text(c);
+    };
+    QString title = "Direct stream";
+    if (now.on){
+        const int64_t minutes = now.live_ms / 60000;
+        title += QString(now.live ? " (live " : " (reconnecting, ") +
+            (minutes >= 60 ? QString::number(minutes / 60) + " h " : QString()) +
+            QString::number(minutes % 60) + " min";
+        if (!now.encoder.isEmpty()){
+            title += ", H.264 on " + now.encoder;
+        }
+        title += ")";
+    }else{
+        title += " (stopped in the last 10 minutes)";
+    }
+    out << title + ":";
+
+    //  The thread's own processor time: the truth of what it costs.
+    for (const Row& row : thread_rows()){
+        if (row.name == STREAM_THREAD_NAME){
+            out << "- Its thread \"" + row.name + "\": " + three(row.last, row.recent, row.all) +
+                " of the PC (Windows' encoder may add a little in threads without a name).";
+            break;
+        }
+    }
+
+    //  The steps of one picture, in that thread.
+    const double frames = sum_last(m_recent, SIZE_MAX, [](const Sample& s){ return (double)s.stream_frames; });
+    if (frames > 0){
+        const UsagePart steps[] = {UsagePart::STREAM_PICTURE, UsagePart::STREAM_SCENE, UsagePart::STREAM_ENCODE, UsagePart::STREAM_SEND};
+        const char* step_names[] = {"picture scaled", "overlay and chat", "H.264 and AAC", "sent"};
+        QString line = "- Each picture in its thread (the last 10 min): ";
+        double total = 0;
+        for (size_t c = 0; c < 4; c++){
+            const size_t index = (size_t)steps[c];
+            const double ms = sum_last(m_recent, SIZE_MAX, [index](const Sample& s){ return s.busy[index]; }) * 1000.0 / frames;
+            total += ms;
+            line += QString(c == 0 ? "" : ", ") + step_names[c] + " " + QString::fromStdString(fixed1(ms)) + " ms";
+        }
+        line += " = " + QString::fromStdString(fixed1(total)) + " ms";
+        const int target = now.target_fps > 0 ? now.target_fps : 0;
+        if (target > 0){
+            const double budget = 1000.0 / target;
+            line += " of the " + QString::fromStdString(fixed1(budget)) + " ms a picture may take (" +
+                QString::number((int)std::lround(total * 100.0 / budget)) + "%)";
+        }
+        out << line + ".";
+    }
+
+    if (now.on){
+        QString line = "- To the server now: " + QString::fromStdString(fixed1(now.fps));
+        if (now.target_fps > 0){
+            line += " of " + QString::number(now.target_fps);
+        }
+        line += " fps, " + QString::number((int)std::lround(now.kbps));
+        if (now.target_kbps > 0){
+            line += " of " + QString::number(now.target_kbps);
+        }
+        out << line + " kbps (video; the last few seconds).";
+    }
+
+    const double late = sum_last(m_recent, SIZE_MAX, [](const Sample& s){ return (double)s.stream_late; });
+    QString line = "- Pictures left out (encoder or network too slow): " + QString::number((qulonglong)late) +
+        " in the last " + span_text(recent_elapsed);
+    if (frames + late > 0){
+        line += " (" + QString::fromStdString(fixed1(late * 100.0 / (frames + late))) + "%)";
+    }
+    if (now.on){
+        line += ", " + QString::number((qulonglong)now.late) + " of " +
+            QString::number((qulonglong)(now.frames + now.late)) + " since this stream started";
+    }
+    out << line + ".";
+    return out;
+}
+
+QString UsageBook::room_line() const{
+    if (m_recent.empty()){
+        return QString();
+    }
+    double sum = 0, seconds = 0, peak = -1;
+    for (const Sample& s : m_recent){
+        if (s.pc_cpu >= 0){
+            sum += s.pc_cpu * s.elapsed;
+            seconds += s.elapsed;
+            peak = std::max(peak, s.pc_cpu);
+        }
+    }
+    if (seconds <= 0){
+        return QString();
+    }
+    const double average = sum / seconds;
+    const double spare = std::max(0.0, 100.0 - average);
+    const size_t cores = m_recent.back().cores;
+    QString line = "Room left: about " + QString::number((int)std::lround(spare)) + "% of the PC (" +
+        QString::fromStdString(fixed1(spare * (double)cores / 100.0)) + " of " + QString::number((qulonglong)cores) +
+        " logical cores) on average the last " + span_text(seconds) +
+        "; the busiest 10 s left " + QString::number((int)std::lround(std::max(0.0, 100.0 - peak))) + "%. ";
+
+    bool streamed = false;
+    double frames = 0, late = 0;
+    for (const Sample& s : m_recent){
+        streamed = streamed || s.stream.on;
+        frames += (double)s.stream_frames;
+        late += (double)s.stream_late;
+    }
+    const bool dropping = streamed && late > 0 && late * 100.0 / std::max(1.0, frames + late) >= 0.5;
+    if (dropping && peak >= 95){
+        line += "No room: the PC was full and the stream left out pictures (choose 720p30, or close an installation).";
+    }else if (dropping){
+        line += "The stream left out pictures while the PC had room: the network or the encoder is the bottleneck, not the processor.";
+    }else if (average >= 85 || peak >= 95){
+        line += streamed
+            ? "Tight: the stream keeps up, but a heavy moment can make it leave out pictures."
+            : "Tight: little room for a stream or another installation.";
+    }else{
+        line += streamed
+            ? "Enough: the stream keeps up with room to spare."
+            : "Enough room for the stream (720p30 takes the least).";
+    }
+    return line;
 }
 
 std::string UsageBook::log_line() const{
@@ -713,11 +881,26 @@ void usage_sample(
         counters.calls[c] = g_calls[c].load(std::memory_order_relaxed);
     }
     const std::vector<UsageThread> threads = program_threads();
+    UsageStream stream;
+    {
+        const DirectStream::Status status = DirectStream::status();
+        stream.on = status.state == DirectStream::State::LIVE || status.state == DirectStream::State::RECONNECTING;
+        stream.live = status.state == DirectStream::State::LIVE;
+        stream.fps = status.fps;
+        stream.target_fps = status.target_fps;
+        stream.kbps = status.kbps;
+        stream.target_kbps = status.target_kbps;
+        stream.frames = status.frames;
+        stream.late = status.late;
+        stream.live_ms = status.live_ms;
+        stream.encoder = status.encoder;
+    }
     Meter& m = meter();
     QJsonObject json;
     {
         std::lock_guard<std::mutex> lg(m.lock);
         m.book.add(elapsed, cores, program_cpu, pc_cpu, counters, threads);
+        m.book.add_stream(stream);
         if (m.book.samples() == 0){
             return;
         }
@@ -928,6 +1111,64 @@ int usage_tests(QStringList& report){
         check(close_to(json.value("program").toDouble(), 20), "usage.json has the program");
         const QString other = UsageBook::other_line("Installation 2", json);
         check(other.startsWith("- Installation 2: the program 20.0%; by part: Drawing the window 3.8%"), "the line of another installation: " + other);
+        check(book.stream_lines().isEmpty(), "no stream: no block of it");
+        check(book.room_line().startsWith("Room left: about 55% of the PC (2.2 of 4 logical cores)"), "the room without a stream: " + book.room_line());
+        check(book.room_line().endsWith("Enough room for the stream (720p30 takes the least)."), "enough room: " + book.room_line());
+    }
+
+    //  The stream: 6 cores, 30 fps for 10 s.
+    {
+        UsageBook book;
+        UsageCounters counters;
+        std::vector<UsageThread> threads = {{7, STREAM_THREAD_NAME, 0}};
+        book.add(10, 6, -1, -1, counters, threads);
+        UsageStream stream;
+        book.add_stream(stream);
+
+        //  300 pictures: scaled 0.3 s, scene 0.6 s, encoded 1.5 s, sent 0.3 s;
+        //  the thread 3 s of 60 (5%).
+        counters.busy[(size_t)UsagePart::STREAM_PICTURE] = 0.3;
+        counters.busy[(size_t)UsagePart::STREAM_SCENE] = 0.6;
+        counters.busy[(size_t)UsagePart::STREAM_ENCODE] = 1.5;
+        counters.busy[(size_t)UsagePart::STREAM_SEND] = 0.3;
+        threads = {{7, STREAM_THREAD_NAME, 3}};
+        book.add(10, 6, 40, 70, counters, threads);
+        stream.on = true;
+        stream.live = true;
+        stream.fps = 30;
+        stream.target_fps = 30;
+        stream.kbps = 2950;
+        stream.target_kbps = 3000;
+        stream.frames = 300;
+        stream.live_ms = 65 * 60 * 1000;
+        stream.encoder = "the graphics chip";
+        book.add_stream(stream);
+        QString text = book.stream_lines().join("\n");
+        check(text.contains("Direct stream (live 1 h 5 min, H.264 on the graphics chip):"), "the stream's title: " + text);
+        check(text.contains("- Its thread \"Stream without OBS\": 5.0% / 5.0% / 5.0% of the PC"), "the stream's thread: " + text);
+        check(text.contains("picture scaled 1.0 ms, overlay and chat 2.0 ms, H.264 and AAC 5.0 ms, sent 1.0 ms = 9.0 ms of the 33.3 ms a picture may take (27%)."), "each picture: " + text);
+        check(text.contains("- To the server now: 30.0 of 30 fps, 2950 of 3000 kbps"), "to the server: " + text);
+        check(text.contains("- Pictures left out (encoder or network too slow): 0 in the last 10 s (0.0%), 0 of 300 since this stream started."), "nothing left out: " + text);
+        check(book.room_line().endsWith("Enough: the stream keeps up with room to spare."), "room while streaming: " + book.room_line());
+
+        //  A full PC: 30 left out of the next 300.
+        threads = {{7, STREAM_THREAD_NAME, 6}};
+        book.add(10, 6, 60, 97, counters, threads);
+        stream.frames = 600;
+        stream.late = 30;
+        book.add_stream(stream);
+        text = book.stream_lines().join("\n");
+        check(text.contains("30 in the last 20 s (4.8%), 30 of 630 since this stream started."), "left out: " + text);
+        check(book.room_line().endsWith("No room: the PC was full and the stream left out pictures (choose 720p30, or close an installation)."), "no room: " + book.room_line());
+        check(book.report_lines().join("\n").contains("Direct stream (live"), "the report has the stream's block");
+
+        //  A new stream counts from 0 again.
+        stream.frames = 100;
+        stream.late = 0;
+        book.add(10, 6, 60, 50, counters, threads);
+        book.add_stream(stream);
+        text = book.stream_lines().join("\n");
+        check(text.contains("30 in the last 30 s (4.1%)"), "a new stream: " + text);
     }
     return failures;
 }

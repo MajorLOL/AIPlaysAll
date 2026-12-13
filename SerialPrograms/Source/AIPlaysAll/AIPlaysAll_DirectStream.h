@@ -152,6 +152,11 @@ struct Status{
     double kbps = 0;
     //  Pictures that were left out because the encoder or the network was late.
     uint64_t late = 0;
+    //  Pictures given to the encoder since the start (with the retries).
+    uint64_t frames = 0;
+    //  What the quality asks: pictures and kilobits (video) a second.
+    int target_fps = 0;
+    int target_kbps = 0;
     //  "the graphics chip" or "the processor" (English), once known.
     QString encoder;
     //  A picture of the card in the last few seconds, and the sound is open.

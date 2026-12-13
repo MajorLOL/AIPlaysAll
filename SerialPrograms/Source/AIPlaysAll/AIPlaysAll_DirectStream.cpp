@@ -1022,6 +1022,7 @@ private:
         AVCodecContext* codec = is_video ? m_video_codec : m_audio_codec;
         AVStream* stream = is_video ? m_video : m_audio;
         ff.av_packet_rescale_ts(packet, codec->time_base, stream->time_base);
+        UsageScope usage(UsagePart::STREAM_SEND);
         const int result = ff.av_interleaved_write_frame(m_context, packet);
         if (result < 0){
             error = ff_error(result);
@@ -1047,7 +1048,13 @@ private:
 //  Sends a frame (null: the end) and writes what comes out.
 bool encode(AVCodecContext* codec, AVFrame* frame, Output& output, bool is_video, QString& error){
     const FFmpeg& ff = ffmpeg();
-    int result = ff.avcodec_send_frame(codec, frame);
+    //  The time of the encoder itself (the writing has a part of its own:
+    //  Output::send).
+    const auto timed = [](auto&& call){
+        UsageScope usage(UsagePart::STREAM_ENCODE);
+        return call();
+    };
+    int result = timed([&]{ return ff.avcodec_send_frame(codec, frame); });
     //  A full encoder first gives its packets.
     PacketPtr packet(ff.av_packet_alloc());
     if (!packet){
@@ -1061,7 +1068,7 @@ bool encode(AVCodecContext* codec, AVFrame* frame, Output& output, bool is_video
     }
     for (int round = 0; round < 2; round++){
         while (true){
-            result = ff.avcodec_receive_packet(codec, packet.get());
+            result = timed([&]{ return ff.avcodec_receive_packet(codec, packet.get()); });
             if (result == AVERROR(EAGAIN) || result == AVERROR_EOF){
                 break;
             }
@@ -1077,7 +1084,7 @@ bool encode(AVCodecContext* codec, AVFrame* frame, Output& output, bool is_video
             break;
         }
         //  The encoder was full: now that its packets are out, the frame again.
-        result = ff.avcodec_send_frame(codec, frame);
+        result = timed([&]{ return ff.avcodec_send_frame(codec, frame); });
         if (result < 0 && result != AVERROR(EAGAIN) && result != AVERROR_EOF){
             error = (is_video ? "H.264: " : "AAC: ") + ff_error(result);
             return false;
@@ -1318,6 +1325,8 @@ public:
             m_status = Status();
             m_status.state = State::STARTING;
             m_status.sound = m_audio != nullptr;
+            m_status.target_fps = plan.spec.fps;
+            m_status.target_kbps = plan.spec.video_kbps;
             m_card_sound = m_audio != nullptr;
         }
         m_phone_ms.store(0);
@@ -1329,7 +1338,7 @@ public:
             std::to_string(plan.spec.fps) + " fps, " + std::to_string(plan.spec.video_kbps) + " kbps (" +
             ff.version.toStdString() + ").");
         m_thread = std::thread([this, plan]{
-            usage_name_thread("Stream without OBS");
+            usage_name_thread(STREAM_THREAD_NAME);
             run(plan);
         });
         return true;
@@ -1714,7 +1723,12 @@ private:
                     if (phone_video->latest(image, &serial) && serial != phone_serial){
                         phone_serial = serial;
                         QString problem;
-                        if (!scaler.scale(image, base.get(), parts.game, problem) && problem != said_problem){
+                        bool scaled = false;
+                        {
+                            UsageScope usage(UsagePart::STREAM_PICTURE);
+                            scaled = scaler.scale(image, base.get(), parts.game, problem);
+                        }
+                        if (!scaled && problem != said_problem){
                             said_problem = problem;
                             log_line(problem.toStdString(), true);
                         }
@@ -1733,7 +1747,12 @@ private:
                     if (frame.isValid() && frame_ms != last_frame_ms){
                         last_frame_ms = frame_ms;
                         QString problem;
-                        if (!scaler.scale(frame, base.get(), parts.game, problem) && problem != said_problem){
+                        bool scaled = false;
+                        {
+                            UsageScope usage(UsagePart::STREAM_PICTURE);
+                            scaled = scaler.scale(frame, base.get(), parts.game, problem);
+                        }
+                        if (!scaled && problem != said_problem){
                             said_problem = problem;
                             log_line(problem.toStdString(), true);
                             if (m_owner != nullptr){
@@ -1759,6 +1778,7 @@ private:
                         chat_serial = serial;
                         chat_connected = connected;
                         chat_drawn = now_tick;
+                        UsageScope usage(UsagePart::STREAM_SCENE);
                         const QImage column = draw_chat(lines, channel, connected, parts.chat.size());
                         blend_nv12(
                             column, parts.chat.x(), parts.chat.y(),
@@ -1768,6 +1788,7 @@ private:
                 }
 
                 //  The picture for the encoder: the base with the overlay on it.
+                std::unique_ptr<UsageScope> scene_usage = std::make_unique<UsageScope>(UsagePart::STREAM_SCENE);
                 result = ff.av_frame_make_writable(picture.get());
                 if (result < 0){
                     error = "a picture: " + ff_error(result);
@@ -1801,6 +1822,7 @@ private:
                         );
                     }
                 }
+                scene_usage.reset();
                 picture->pts = index;
                 if (!encode(video.get(), picture.get(), output, true, error)){
                     return lost_or_fatal(output);
@@ -1858,7 +1880,8 @@ private:
                     if (m_owner != nullptr){
                         m_owner->set_rates(
                             (double)window_frames * 1000.0 / (double)(now - window_start),
-                            (double)(bytes - window_bytes) * 8.0 / (double)(now - window_start)
+                            (double)(bytes - window_bytes) * 8.0 / (double)(now - window_start),
+                            (uint64_t)window_frames
                         );
                     }
                     window_start = now;
@@ -1945,10 +1968,11 @@ private:
         std::lock_guard<std::mutex> lg(m_lock);
         m_status.encoder = encoder;
     }
-    void set_rates(double fps, double kbps){
+    void set_rates(double fps, double kbps, uint64_t frames){
         std::lock_guard<std::mutex> lg(m_lock);
         m_status.fps = fps;
         m_status.kbps = kbps;
+        m_status.frames += frames;
     }
     //  The picture is the phone's (true) or the card's.
     void set_phone(bool phone, bool sound){
