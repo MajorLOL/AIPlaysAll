@@ -125,8 +125,10 @@ Json rainbow_ferry(const std::string& harbor_map, int page0, int page1, const st
     return steps + L(cutscene(8000, 90000, "Ferry"), pos(dest_harbor, 8, 5));
 }
 
-static int WATERFALL_RANK(const std::string& v){
-    return 5 + (can_fly(v) ? 1 : 0);
+//  Every starter has HM02 by now (the others since chapter 13:
+//  get_fly_zapdos()): HM01, 02, 03, 04, 06, 07.
+static int WATERFALL_RANK(const std::string&){
+    return 6;
 }
 
 Json CHAPTER17(){

@@ -686,9 +686,16 @@ using AutoStoryDex::Type;
 //  The team for the Elite Four in party slot order (the generator's story, from
 //  team-sim), with the types each one's moves hit with by then. The
 //  starter counts double: it is about 20 levels higher.
+//  ZAPDOS (Power Plant, chapter 11) joins after the team of Bulbasaur and
+//  Squirtle: it uses FLY for them from chapter 13 on (the generator's
+//  FLY_SLOT(): their party's fifth and sixth place), so it is kept in its
+//  place like the others. It is only carried along (fights = false), as the
+//  Cut helper: the team battles are as team-sim played them, and before it
+//  is caught its place may be empty.
 std::vector<StoryTeamMember> team_for(AutoStory::Starter starter){
     StoryTeamMember voltorb{{"voltorb", "electrode"}, Type::ELECTRIC, Type::ELECTRIC, {Type::ELECTRIC, Type::NORMAL}, 1.0, true};
     StoryTeamMember lapras{{"lapras"}, Type::WATER, Type::ICE, {Type::WATER, Type::ICE, Type::NORMAL}, 1.0, true};
+    StoryTeamMember zapdos{{"zapdos"}, Type::ELECTRIC, Type::FLYING, {Type::FLYING}, 1.0, false};
     switch (starter){
     case AutoStory::Starter::CHARMANDER:
         return {
@@ -703,6 +710,7 @@ std::vector<StoryTeamMember> team_for(AutoStory::Starter starter){
             voltorb,
             {{"eevee", "jolteon"}, Type::ELECTRIC, Type::ELECTRIC, {Type::ELECTRIC, Type::FIGHTING, Type::NORMAL}, 1.0, true},
             lapras,
+            zapdos,
         };
     case AutoStory::Starter::SQUIRTLE:
         return {
@@ -711,6 +719,7 @@ std::vector<StoryTeamMember> team_for(AutoStory::Starter starter){
             voltorb,
             {{"eevee", "flareon"}, Type::FIRE, Type::FIRE, {Type::FIRE, Type::DARK, Type::NORMAL}, 1.0, true},
             lapras,
+            zapdos,
         };
     }
     return {};

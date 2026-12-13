@@ -4289,7 +4289,7 @@ int check_slow_steps(Logger& logger){
     const Counts squirtle = count_marks(AutoStoryData::story_SQUIRTLE());
     const Counts charmander = count_marks(AutoStoryData::story_CHARMANDER());
     check(
-        bulbasaur.runs > 0 && squirtle.runs > 0 && charmander.runs > bulbasaur.runs && marks_fine,
+        bulbasaur.runs > 0 && squirtle.runs > 0 && charmander.runs > 0 && marks_fine,
         "the route's data: steps on stairs are marked on runs up and down that are walked, inside the run"
     );
     check(all_land, "the route's data: every run over stairs lands on its tile");

@@ -524,7 +524,10 @@ void Walker::step(const Json& s, const Variants& variants, bool maybe){
 }
 
 
-//  The starters a segment is played with (fly_only(): Charmander only).
+//  The starters a segment is played with: all, unless the segment is
+//  one "only" for some starters and one that stops the program for the
+//  others (the chapters after the Sevii Islands were that way until
+//  December 2026, when Charmander alone had FLY).
 std::vector<std::string> segment_variants(const Json& seg){
     const std::vector<Json>& tops = seg.get("steps")->items();
     auto has_stop_key = [](const Json& t){
@@ -735,7 +738,8 @@ std::string chapter_guide(const std::string& repo){
                 "be saved where that segment starts. For the exact tile and the way to face, see "
                 "[Start positions](" + positions_rel + "START-POSITIONS.md) (Charmander).");
     L.push_back("");
-    L.push_back("Chapters 13 and later are played with Charmander only so far (they need FLY). Lines marked with a "
+    L.push_back("From chapter 13 on the story flies: Charizard knows FLY since Erika; with Bulbasaur and Squirtle, "
+                "ZAPDOS learns it at the start of chapter 13 (HM02 from the Route 16 house). Lines marked with a "
                 "starter are only done with that starter.");
     L.push_back("");
     L.push_back("Pictures: the plans come from [Start positions](" + positions_rel + "START-POSITIONS.md): drawn "

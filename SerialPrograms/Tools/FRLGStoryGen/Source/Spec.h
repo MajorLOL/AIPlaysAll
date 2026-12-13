@@ -162,6 +162,8 @@ std::pair<int, std::string> EEVEE_STONE(const std::string& starter);
 int CUT_SLOT(const std::string& starter);
 extern const std::vector<std::string> FLY_VARIANTS;
 Json get_fly(const std::string& label = "Fly");
+int FLY_SLOT(const std::string& starter);
+Json get_fly_zapdos(const std::string& starter, const std::string& label);
 Json fly(const std::string& heal_location, const std::string& label = "", bool force = false);
 
 
@@ -198,7 +200,7 @@ Json CHAPTER13();
 Json CHAPTER14();
 Json CHAPTER15();
 Json LEAGUE_FLAGS();
-Json league_again(const std::string& prefix, int chapter, const std::string& why);
+Json league_again(const std::string& prefix, int chapter, const std::string& why, const Json& first = Json::array());
 Json vermilion_ferry(int option, const std::string& dest_harbor, const std::string& label);
 Json sevii_ferry_home(const std::string& harbor_map, const std::string& label);
 Json dex_owned(const std::string& starter);

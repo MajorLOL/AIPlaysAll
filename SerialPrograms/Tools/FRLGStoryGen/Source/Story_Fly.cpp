@@ -205,7 +205,7 @@ bool Builder::fly(int index, const std::string& label, Steps& out, const Target*
     if (!here){
         walk_to(outdoor, label + "_Out", out);
     }
-    out.push_back(obj({{"type", "FLY"}, {"label", label + "_Fly"}, {"p0", index}, {"p1", 1}, {"text", h.map}}));
+    out.push_back(obj({{"type", "FLY"}, {"label", label + "_Fly"}, {"p0", index}, {"p1", state.fly_slot}, {"text", h.map}}));
     leave_map(pos.map);
     pos = Pos{h.map, h.x, h.y, DOWN};
     surfing = false;

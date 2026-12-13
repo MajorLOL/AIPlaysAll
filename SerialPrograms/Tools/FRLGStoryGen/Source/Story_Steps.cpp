@@ -530,7 +530,7 @@ bool Builder::run_step_blocks(const Json& step, Steps& out){
         if (!same_tile(pos, start)){
             throw StoryError("unless_fly: the steps end at " + pos_repr(pos) + ", not " + pos_repr(start));
         }
-        out.push_back(obj({{"type", "SKIP_IF_FLY"}, {"label", label_or(step, "Fly known?")}, {"p0", (int)sub.size()}, {"p1", 1}}));
+        out.push_back(obj({{"type", "SKIP_IF_FLY"}, {"label", label_or(step, "Fly known?")}, {"p0", (int)sub.size()}, {"p1", state.fly_slot}}));
         extend(out, sub);
         return true;
     }
