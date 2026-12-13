@@ -1296,6 +1296,57 @@ int64_t DeviationClock::remaining_ms(int64_t now) const{
     return left < 0 ? 0 : left;
 }
 
+std::string place_for_viewers(const std::string& where){
+    std::string text = where;
+    //  The id of a part of the story: capitals, digits and "_", with a "_".
+    size_t id = 0;
+    while (id < text.size() && ((text[id] >= 'A' && text[id] <= 'Z') || (text[id] >= '0' && text[id] <= '9') || text[id] == '_')){
+        id++;
+    }
+    if (id > 0 && id < text.size() && text[id] == ' ' && text.find('_') < id){
+        text.erase(0, id + 1);
+    }
+    //  What is in brackets: a note. "(Zapdos ...)" around all of it: its
+    //  inside is the place.
+    bool wrapped = !text.empty() && text.front() == '(';
+    {
+        int depth = 0;
+        for (size_t c = 0; c < text.size() && wrapped; c++){
+            depth += text[c] == '(' ? 1 : text[c] == ')' ? -1 : 0;
+            if (depth == 0 && c + 1 < text.size()){
+                wrapped = false;
+            }
+        }
+    }
+    std::string out;
+    int depth = 0;
+    for (char c : text){
+        if (c == '('){
+            depth++;
+        }
+        if (depth == 0 || (wrapped && depth == 1 && c != '(' && c != ')')){
+            out += c;
+        }
+        if (c == ')' && depth > 0){
+            depth--;
+        }
+    }
+    while (!out.empty() && (out.back() == ' ' || out.back() == ',' || out.back() == ';' || out.back() == ':')){
+        out.pop_back();
+    }
+    while (!out.empty() && out.front() == ' '){
+        out.erase(0, 1);
+    }
+    std::string clean;
+    for (char c : out){
+        if (c == ' ' && !clean.empty() && clean.back() == ' '){
+            continue;
+        }
+        clean += c;
+    }
+    return clean.empty() ? where : clean;
+}
+
 std::string clock_text(int64_t ms){
     if (ms < 0){
         ms = 0;
@@ -2037,6 +2088,11 @@ std::string twitch_test_failures(){
         event = quiet.tick(PollRules{}.vote_ms);
         check(event.rescue && event.winner && event.winner->idea.empty(), "no tip: Claude goes on its own");
         check(parse_command("!tip go left").kind == CommandKind::PROPOSE, "!tip");
+        check(place_for_viewers("C11_02_ZAPDOS (Zapdos in the Power Plant (Ultra Balls; the Master Ball is kept))") == "Zapdos in the Power Plant",
+            "a place for viewers: no id, no notes");
+        check(place_for_viewers("the ferry") == "the ferry", "a plain place stays");
+        check(place_for_viewers("Route 13 (fence maze)") == "Route 13", "a note in brackets goes");
+        check(place_for_viewers("C1_05_BROCK") == "C1_05_BROCK", "an id alone stays");
     }
 
     //  The hall of fame.

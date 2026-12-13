@@ -579,6 +579,29 @@ private:
         if (area_w < 2 || area_h < 2){
             return true;
         }
+        //  The black edges around the game are cut off (looked for once a
+        //  second; ContentCrop keeps the cut steady).
+        const int64_t now = now_ms();
+        if (m_crop_checked == 0 || now - m_crop_checked >= 1000 || now < m_crop_checked){
+            m_crop_checked = now;
+            const QRect found = content_area(width, height, [&](int px, int py){
+                return dark_pixel(format, planes, strides, full_range, px, py);
+            });
+            m_cut = m_crop.update(width, height, found);
+        }
+        QRect cut = m_cut.intersected(QRect(0, 0, width, height));
+        if (cut.width() < 16 || cut.height() < 16){
+            cut = QRect(0, 0, width, height);
+        }
+        //  The left edge a multiple of 16 (the scaler is fastest then).
+        const int cut_x = cut.x() & ~15;
+        const int cut_y = cut.y() & ~1;
+        const int cut_w = std::max(2, (cut.x() + cut.width() - cut_x) & ~1);
+        const int cut_h = std::max(2, (cut.y() + cut.height() - cut_y) & ~1);
+        const uint8_t* cut_planes[4] = {planes[0], planes[1], planes[2], planes[3]};
+        cut_into(format, cut_planes, strides, cut_x, cut_y);
+        width = cut_w;
+        height = cut_h;
         int x, y, w, h;
         fit(width, height, area_w, area_h, x, y, w, h);
         x += area_x;
@@ -615,13 +638,85 @@ private:
             nullptr, nullptr
         };
         const int target_strides[4] = {out->linesize[0], out->linesize[1], 0, 0};
-        ff.sws_scale(m_context, planes, strides, 0, height, targets, target_strides);
+        ff.sws_scale(m_context, cut_planes, strides, 0, height, targets, target_strides);
         return true;
+    }
+
+    //  True: the pixel at x, y is black (or nearly).
+    static bool dark_pixel(
+        AVPixelFormat format, const uint8_t* const planes[4], const int strides[4],
+        bool full_range, int x, int y
+    ){
+        const uint8_t* row = planes[0] + (ptrdiff_t)y * strides[0];
+        const int most = full_range ? 20 : 34;
+        switch (format){
+        case AV_PIX_FMT_NV12:
+        case AV_PIX_FMT_NV21:
+        case AV_PIX_FMT_YUV420P:
+        case AV_PIX_FMT_YUV422P:
+            return row[x] <= most;
+        case AV_PIX_FMT_P010LE:
+            return row[2 * x + 1] <= most;
+        case AV_PIX_FMT_YUYV422:
+            return row[2 * x] <= most;
+        case AV_PIX_FMT_UYVY422:
+            return row[2 * x + 1] <= most;
+        case AV_PIX_FMT_ARGB:
+        case AV_PIX_FMT_0RGB:
+        case AV_PIX_FMT_ABGR:
+        case AV_PIX_FMT_0BGR:{
+            const uint8_t* pixel = row + 4 * x;
+            return std::max({pixel[1], pixel[2], pixel[3]}) <= 20;
+        }
+        case AV_PIX_FMT_BGRA:
+        case AV_PIX_FMT_BGR0:
+        case AV_PIX_FMT_RGBA:
+        case AV_PIX_FMT_RGB0:{
+            const uint8_t* pixel = row + 4 * x;
+            return std::max({pixel[0], pixel[1], pixel[2]}) <= 20;
+        }
+        default:
+            return false;
+        }
+    }
+    //  Moves the planes to the part that starts at x, y (both even).
+    static void cut_into(AVPixelFormat format, const uint8_t* planes[4], const int strides[4], int x, int y){
+        switch (format){
+        case AV_PIX_FMT_NV12:
+        case AV_PIX_FMT_NV21:
+            planes[0] += (ptrdiff_t)y * strides[0] + x;
+            planes[1] += (ptrdiff_t)(y / 2) * strides[1] + x;
+            return;
+        case AV_PIX_FMT_YUV420P:
+            planes[0] += (ptrdiff_t)y * strides[0] + x;
+            planes[1] += (ptrdiff_t)(y / 2) * strides[1] + x / 2;
+            planes[2] += (ptrdiff_t)(y / 2) * strides[2] + x / 2;
+            return;
+        case AV_PIX_FMT_YUV422P:
+            planes[0] += (ptrdiff_t)y * strides[0] + x;
+            planes[1] += (ptrdiff_t)y * strides[1] + x / 2;
+            planes[2] += (ptrdiff_t)y * strides[2] + x / 2;
+            return;
+        case AV_PIX_FMT_P010LE:
+            planes[0] += (ptrdiff_t)y * strides[0] + 2 * x;
+            planes[1] += (ptrdiff_t)(y / 2) * strides[1] + 2 * x;
+            return;
+        case AV_PIX_FMT_YUYV422:
+        case AV_PIX_FMT_UYVY422:
+            planes[0] += (ptrdiff_t)y * strides[0] + 2 * x;
+            return;
+        default:
+            planes[0] += (ptrdiff_t)y * strides[0] + 4 * x;
+            return;
+        }
     }
 
 private:
     SwsContext* m_context = nullptr;
     int m_details = -1;
+    ContentCrop m_crop;
+    QRect m_cut;
+    int64_t m_crop_checked = 0;
 };
 
 }
@@ -1693,12 +1788,12 @@ private:
                         overlay_drawn = now_tick;
                         Twitch::StreamStatus game;
                         const bool have = m_plan.test_pattern ? (game = test_status(index), true) : overlay_status(game);
-                        overlay_image = have ? draw_overlay(game, parts.overlay.size()) : QImage();
+                        overlay_image = have ? draw_overlay(game, parts.overlay.size(), parts.scale) : QImage();
                         //  No chat is read: where the story is, if one runs.
                         if (!have && !m_plan.test_pattern){
                             const StoryProgress progress = story_progress();
                             if (progress.running){
-                                overlay_image = draw_progress(progress, parts.overlay.size());
+                                overlay_image = draw_progress(progress, parts.overlay.size(), parts.scale);
                             }
                         }
                         if (m_owner != nullptr){
