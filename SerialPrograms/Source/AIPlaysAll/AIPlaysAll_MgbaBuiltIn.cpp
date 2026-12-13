@@ -156,6 +156,8 @@ MgbaBuiltIn::MgbaBuiltIn(Logger& logger, ThreadPool& thread_pool, Options option
 
     m_server = std::make_unique<ServerSocket>(thread_pool);
     m_server->add_listener(*this);
+    //  One program at a time: a second client is closed right away.
+    m_server->set_max_connections(1);
     m_error = listen();
     if (!m_error.empty()){
         m_logger.log("Built-in mGBA: " + m_error, COLOR_RED);
@@ -490,9 +492,6 @@ void MgbaBuiltIn::on_connect(AbstractServerSocket::ConnectionPtr connection){
     m_pending.clear();
     m_held.reset();
     m_logger.log("Built-in mGBA: client connected.");
-}
-void MgbaBuiltIn::on_connect_rejected(){
-    m_logger.log("Built-in mGBA: refused a second client (one program at a time).", COLOR_ORANGE);
 }
 void MgbaBuiltIn::on_receive_data(AbstractServerSocket::ConnectionPtr connection, const void* data, size_t bytes){
     std::vector<std::string> replies;
