@@ -103,6 +103,7 @@
 #include "AIPlaysAll_ConsoleGuide.h"
 #include "AIPlaysAll_AutoRestart.h"
 #include "AIPlaysAll_Discord.h"
+#include "AIPlaysAll_DirectStream.h"
 #include "AIPlaysAll_StreamPanel.h"
 #include "AIPlaysAll_Embed.h"
 #include "AIPlaysAll_Firmware.h"
@@ -5992,10 +5993,13 @@ public:
     }
 
 private:
-    //  The program's picture, about fifteen times a second.
+    //  The program's picture, about fifteen times a second; eight while
+    //  this installation streams without OBS (13 December 2026: the PC was
+    //  full while streaming, and the stream shows the game anyway).
     void step_borrowed(double dt){
         m_since_borrow += dt;
-        if (m_since_borrow < 1.0 / 15.0){
+        const double rate = AIPlaysAll::DirectStream::running() ? 8.0 : 15.0;
+        if (m_since_borrow < 1.0 / rate){
             return;
         }
         m_since_borrow = 0;
