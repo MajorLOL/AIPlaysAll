@@ -246,6 +246,7 @@ InstanceInfo InstanceRegistry::read(const QString& id, qint64 now, bool with_pic
 
     const QJsonObject made = read_object(where + "installation.json");
     info.name = made.value("name").toString();
+    info.off = made.value("off").toBool();
     const qint64 created = (qint64)made.value("created").toDouble();
 
     bool has_status = false;
@@ -395,6 +396,20 @@ bool InstanceRegistry::rename(const QString& id, const QString& name) const{
         made.remove("name");
     }else{
         made["name"] = clean;
+    }
+    return write_object(folder(id) + "installation.json", made);
+}
+
+bool InstanceRegistry::set_off(const QString& id, bool off) const{
+    if (!valid_instance_id(id)){
+        return false;
+    }
+    QDir().mkpath(folder(id));
+    QJsonObject made = read_object(folder(id) + "installation.json");
+    if (off){
+        made["off"] = true;
+    }else{
+        made.remove("off");
     }
     return write_object(folder(id) + "installation.json", made);
 }
@@ -924,6 +939,9 @@ int run_instances_hub(QApplication& application, const QString& test_folder){
     request.instance_rename = [registry](const QString& id, const QString& name){
         return registry->rename(id, name);
     };
+    request.instance_set_off = [registry](const QString& id, bool off){
+        return registry->set_off(id, off);
+    };
 
     //  There is one overview: a second one asks the first to come forward. (The
     //  lock decides which one is first: on Windows two servers can listen on the
@@ -1103,6 +1121,14 @@ int run_instances_checks(Logger& logger){
         check(registry.rename("2", "   "), "an empty name is written");
         check(registry.read("2", NOW, false).name.isEmpty() && registry.read("2", NOW, false).starting, "and takes the name away (the rest stays)");
         check(!registry.rename("not a name", "X") && !registry.rename("../3", "X"), "only an installation is named, nothing else");
+        registry.rename("1", QString());
+
+        //  Turned off, and on again.
+        check(!registry.read("1", NOW, false).off && !registry.read("2", NOW, false).off, "an installation is on at first");
+        check(registry.set_off("1", true) && registry.read("1", NOW, false).off, "the first installation can be turned off");
+        check(registry.rename("1", "Main") && registry.read("1", NOW, false).off, "a name given after that keeps it off");
+        check(registry.set_off("1", false) && !registry.read("1", NOW, false).off && registry.read("1", NOW, false).name == "Main", "and it is turned on again (its name stays)");
+        check(!registry.set_off("../3", true), "only an installation is turned off, nothing else");
         registry.rename("1", QString());
     }
 
