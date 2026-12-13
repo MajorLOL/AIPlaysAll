@@ -11,7 +11,11 @@ name: AIPlaysAll - Linux build to the release
 # "AIPlaysAll-Linux". Once the Windows build has published, this takes that
 # artifact and adds it to the release: the .tar.gz to download by hand and the
 # .zip that the program downloads, each with its SHA-256. A Linux build of
-# another version, or one that failed, is not added.
+# another version, or one that failed, is not added. The macOS build of the
+# same run (AIPlaysAll-macOS-arm64.dmg, experimental, not signed by Apple) is
+# added the same way when it succeeded, so that testers find it on the
+# release instead of in the run's artifacts; its absence changes nothing for
+# Linux.
 
 on:
   workflow_run:
@@ -81,16 +85,25 @@ jobs:
             echo "::error::The Linux build of $SHA did not finish in time."
             exit 1
           fi
-          JOB=$(gh api "repos/$REPO/actions/runs/$RUN/jobs" --jq '[.jobs[] | select(.name | test("Linux"))] | first | .conclusion')
-          if [ "$JOB" != "success" ]; then
-            echo "::warning::The Linux build of $SHA did not succeed ($JOB): $TAG has no Linux build."
-            exit 0
-          fi
           echo "tag=$TAG" >> $GITHUB_OUTPUT
           echo "run=$RUN" >> $GITHUB_OUTPUT
+          MAC=$(gh api "repos/$REPO/actions/runs/$RUN/jobs" --jq '[.jobs[] | select(.name | test("macOS"))] | first | .conclusion')
+          if [ "$MAC" = "success" ]; then
+            echo "mac=yes" >> $GITHUB_OUTPUT
+          else
+            echo "::warning::The macOS build of $SHA did not succeed ($MAC): $TAG has no macOS build."
+          fi
+          JOB=$(gh api "repos/$REPO/actions/runs/$RUN/jobs" --jq '[.jobs[] | select(.name | test("Linux"))] | first | .conclusion')
+          if [ "$JOB" != "success" ]; then
+            #  A run that waited behind a newer push to main is cancelled
+            #  before it starts: it has no jobs at all.
+            echo "::warning::The Linux build of $SHA did not succeed (${JOB:-cancelled before it started}): $TAG has no Linux build."
+            exit 0
+          fi
+          echo "linux=yes" >> $GITHUB_OUTPUT
 
       - name: Add it to the release
-        if: steps.find.outputs.tag != ''
+        if: steps.find.outputs.linux == 'yes'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -111,3 +124,29 @@ jobs:
             linux/AIPlaysAll-Linux-x86_64.tar.gz linux/AIPlaysAll-Linux-x86_64.tar.gz.sha256 \
             linux/AIPlaysAll-Linux-x86_64.zip linux/AIPlaysAll-Linux-x86_64.zip.sha256
           echo "The Linux build is on $TAG."
+
+      - name: Add the macOS build to the release
+        if: always() && steps.find.outputs.mac == 'yes'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ steps.find.outputs.tag }}
+          RUN: ${{ steps.find.outputs.run }}
+        run: |
+          mkdir mac
+          gh run download "$RUN" --repo "$REPO" --name AIPlaysAll-macOS --dir mac
+          ls -la mac
+          if [ ! -f mac/AIPlaysAll-macOS-build.txt ]; then
+            echo "::warning::The macOS build does not say its version (built before 13 December 2026): it is not added."
+            exit 0
+          fi
+          BUILT=$(tr -d ' \r\n' < mac/AIPlaysAll-macOS-build.txt)
+          if [ "v$BUILT" != "$TAG" ]; then
+            echo "::warning::The macOS build says it is $BUILT, not $TAG: it is not added."
+            exit 0
+          fi
+          (cd mac && sha256sum --check AIPlaysAll-macOS-arm64.dmg.sha256)
+          gh release upload "$TAG" --repo "$REPO" --clobber \
+            mac/AIPlaysAll-macOS-arm64.dmg mac/AIPlaysAll-macOS-arm64.dmg.sha256
+          echo "The macOS build is on $TAG."

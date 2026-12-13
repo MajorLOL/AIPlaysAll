@@ -3251,6 +3251,23 @@ int check_updater(const QString& out, Logger& logger){
     );
     check(news_html(result).contains("Updates from the program") && !news_html(result).contains("<script"), "\"What's new\" as text");
     {
+        //  The newest release has no package of this system yet (the Linux
+        //  build comes later): the one before it is offered.
+        const QByteArray without_package =
+            "[{\"tag_name\":\"v0.2.0.14\",\"draft\":false,\"published_at\":\"2026-11-29T01:00:00Z\","
+            "\"assets\":[{\"name\":\"Something-else.zip\",\"size\":1}]}," + releases.mid(1);
+        const QJsonArray list = QJsonDocument::fromJson(without_package).array();
+        check(!release_has_package(list[0].toObject()) && release_has_package(list[1].toObject()), "a release lists this system's package or not");
+        check(release_has_package(list[2].toObject()), "a release without a list of files counts");
+#if defined(_WIN32) || defined(__linux__)
+        const UpdateResult later = update_result(releases_answer(200, without_package), location, version_number("0.2.0.10"), UpdateChannel::DEV);
+        check(
+            later.state == UpdateState::NEWER_AVAILABLE && later.latest.build == version_number("0.2.0.12"),
+            "a release without this system's package is not offered"
+        );
+#endif
+    }
+    {
         const QJsonArray list = QJsonDocument::fromJson(releases).array();
         check(package_sha256_of(list[1].toObject()) == B64, "the SHA-256 from the text of the release");
         check(package_sha256_of(list[2].toObject()).isEmpty(), "a release without a SHA-256");

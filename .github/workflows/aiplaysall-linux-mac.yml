@@ -102,6 +102,9 @@ jobs:
       #  Linux build knows its version and can update itself to a later one.
       #  The workflow "AIPlaysAll - Linux build to the release" puts this
       #  build on that release once the Windows build has published it.
+      #  Waits up to 30 minutes: when the Windows runner is queued longer than
+      #  that, the tag comes late and the build gets no version (it is then
+      #  not added to the release; v0.3.9.1 and v0.3.9.4 had a 10-minute wait).
       - name: Build number
         shell: bash
         env:
@@ -111,7 +114,7 @@ jobs:
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             NUMBER="pr${{ github.event.pull_request.number }}"
           elif [ "${{ github.event_name }}" = "push" ]; then
-            for TRY in $(seq 1 30); do
+            for TRY in $(seq 1 90); do
               NUMBER=$(gh api "repos/${{ github.repository }}/git/matching-refs/tags/v" \
                 --jq '[.[] | select(.object.sha == "${{ github.sha }}") | .ref | ltrimstr("refs/tags/v") | select(test("^[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+$"))] | first // empty' || true)
               if [ -n "$NUMBER" ]; then break; fi
@@ -188,12 +191,10 @@ jobs:
       #  installations, the phone through a Raspberry Pi (the agent with a
       #  fake phone; without the models of the GO bot) and the self-test of
       #  the setup (no card, board, key or Pi here, so those are warnings).
-      #  Required on Linux, where they pass (11 December 2026). Not yet on
-      #  macOS: there the agent's port is not read (mobile test) and the
-      #  check of what Claude may not do in FRLG fails (self-test).
-      - name: More tests (macOS not required yet)
+      #  Required on Linux (11 December 2026) and on macOS (13 December 2026,
+      #  after every run since #503 and #515 on 12 December passed there).
+      - name: More tests
         if: always() && steps.own_tests.outcome != 'skipped'
-        continue-on-error: ${{ runner.os != 'Linux' }}
         shell: bash
         env:
           QT_QPA_PLATFORM: offscreen
@@ -346,6 +347,7 @@ jobs:
           cp "$GITHUB_WORKSPACE/Arduino-Source/docs/LINUX-MAC.md" package/AIPlaysAll/README-LINUX-MAC.md
           hdiutil create -volname AIPlaysAll -srcfolder package/AIPlaysAll -ov -format UDZO AIPlaysAll-macOS-arm64.dmg
           shasum -a 256 AIPlaysAll-macOS-arm64.dmg | tee AIPlaysAll-macOS-arm64.dmg.sha256
+          echo "$BUILD_NUMBER" > AIPlaysAll-macOS-build.txt
           ls -la package/AIPlaysAll
 
       #  An update from the program itself (AIPlaysAll_Updater.h), as on
@@ -398,7 +400,7 @@ jobs:
           path: |
             Arduino-Source/SerialPrograms/bin/AIPlaysAll-*.tar.gz*
             Arduino-Source/SerialPrograms/bin/AIPlaysAll-*.zip*
-            Arduino-Source/SerialPrograms/bin/AIPlaysAll-Linux-build.txt
+            Arduino-Source/SerialPrograms/bin/AIPlaysAll-*-build.txt
             Arduino-Source/SerialPrograms/bin/AIPlaysAll-*.dmg*
           if-no-files-found: error
 

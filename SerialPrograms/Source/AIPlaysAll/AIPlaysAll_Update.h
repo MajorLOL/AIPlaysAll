@@ -124,9 +124,18 @@ QStringList whats_new_items(const QString& body);
 //  The SHA-256 of the package in one release of the answer: see LatestBuild.
 QString package_sha256_of(const QJsonObject& release);
 
+//  False when the release lists its files and the package of this system
+//  (PACKAGE_FILE_NAME) is not among them: the Linux build is added to a
+//  release some time after the Windows build (aiplaysall-linux-release.yml),
+//  and now and then not at all. A release without a list of files counts.
+bool release_has_package(const QJsonObject& release);
+
 //  The newest build of the channel in the answer of the list of releases.
 //  Drafts do not count; pre-releases do in the dev channel only (every build
 //  is published as a pre-release, a beta is one that was made a release).
+//  On Windows and Linux a release without this system's package does not
+//  count either (release_has_package()), so that Linux is not offered a build
+//  it cannot download; macOS has no package yet and only gets the page.
 //  False, with a reason, when the answer is not a list of releases.
 bool newest_build(const QByteArray& json, LatestBuild& latest, QString& error, UpdateChannel channel);
 
