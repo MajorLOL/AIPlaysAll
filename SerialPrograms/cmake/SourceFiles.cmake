@@ -1648,6 +1648,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Discord.h
     Source/AIPlaysAll/AIPlaysAll_FFmpeg.cpp
     Source/AIPlaysAll/AIPlaysAll_FFmpeg.h
+    Source/AIPlaysAll/AIPlaysAll_OpenH264.cpp
+    Source/AIPlaysAll/AIPlaysAll_OpenH264.h
     Source/AIPlaysAll/AIPlaysAll_Home.cpp
     Source/AIPlaysAll/AIPlaysAll_Home.h
     Source/AIPlaysAll/AIPlaysAll_Intro.cpp
