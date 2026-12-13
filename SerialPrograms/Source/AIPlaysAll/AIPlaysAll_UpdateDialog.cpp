@@ -150,11 +150,19 @@ void log_line(const std::string& text, Color color = COLOR_BLUE){
 //  read again just before (each installation checks on its own clock). Not
 //  kept while no webhook would take it, so a webhook set up later still gets
 //  the build that is out.
+//  Also when this program has the newest build already (UP_TO_DATE): before
+//  13 December 2026 only a check that found a newer build said it, so a
+//  build that the check before the start installed (update_before_start(),
+//  which comes before Discord is set up) was never said by anyone: the
+//  program that then started was that build, and found "nothing newer".
 //  The build whose Discord message the log last explained (sent, said
 //  before, or why not), so the check every half hour says it once per build.
 int g_discord_logged = 0;
 void announce_on_discord(const UpdateResult& result){
     if (is_test_run()){
+        return;
+    }
+    if (result.state != UpdateState::NEWER_AVAILABLE && result.state != UpdateState::UP_TO_DATE){
         return;
     }
     const QString latest = version_text(result.latest.build);
@@ -182,13 +190,15 @@ void announce_on_discord(const UpdateResult& result){
     Discord::NewBuild build;
     build.build = version_text(result.latest.build).toStdString();
     build.date = result.latest.date.toStdString();
-    if (result.current > 0){
+    if (result.current > 0 && result.current < result.latest.build){
         build.current = version_text(result.current).toStdString();
     }
     build.channel = channel_name(result.channel);
     build.page_url = result.page_url.toStdString();
-    for (const ReleaseNotes& notes : result.news){
-        if (result.current > 0 && notes.build <= result.current){
+    //  What is new since the build said last (only the newest when none was
+    //  said yet), whatever build runs here.
+    for (const ReleaseNotes& notes : result.recent_news){
+        if (said > 0 ? notes.build <= said : notes.build != result.latest.build){
             continue;
         }
         for (const QString& item : notes.items){
@@ -683,6 +693,9 @@ static void check_for_newer(QPointer<QWidget> pointer, const QString& project_ur
         if (result.state != UpdateState::NEWER_AVAILABLE){
             //  (The channel may have been switched to the betas meanwhile.)
             g_newer.reset();
+            //  The newest build may be this one, installed before the start:
+            //  Discord has not heard of it yet.
+            announce_on_discord(result);
             if (at_start){
                 log_line(std::string(when) + " found nothing newer (" + channel_name(result.channel) + " builds).");
             }
