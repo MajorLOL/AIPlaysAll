@@ -44,6 +44,7 @@
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Navigation.h"
+#include "AIPlaysAll/AIPlaysAll_AutoRestart.h"
 #include "AIPlaysAll/AIPlaysAll_StoryProgress.h"
 #include "AIPlaysAll/AIPlaysAll_TwitchChannel.h"
 #include "AIPlaysAll/AIPlaysAll_FrlgMemory.h"
@@ -462,6 +463,15 @@ AutoStory::AutoStory()
         LockMode::LOCK_WHILE_RUNNING,
         3, 0, 20
     )
+    , RESTART_AFTER_ERROR(
+        "<b>Start again by itself after an error:</b><br>When the program stops because something in the game "
+        "went wrong (after its retries), the programs page presses Start again after a minute: the story goes on "
+        "from the last save. At most 3 times an hour, and not again when a restart from a save stops again "
+        "before it saves. Never after Stop, a setup error (board, capture card, the start) or \"Start a new "
+        "game\" before its first save. Close the error card to prevent it. For a stream or a night run.",
+        LockMode::LOCK_WHILE_RUNNING,
+        false
+    )
     , CLAUDE_RESCUE(
         "<b>Claude rescues when stuck (experimental):</b><br>When a part of the story fails and its own "
         "recoveries do not help (the player does not move after its 3 recoveries, or any failure twice from the "
@@ -611,6 +621,7 @@ AutoStory::AutoStory()
     PA_ADD_OPTION(RESET_AT_START);
     PA_ADD_OPTION(SAVE_AFTER_HEAL);
     PA_ADD_OPTION(RETRIES);
+    PA_ADD_OPTION(RESTART_AFTER_ERROR);
     PA_ADD_OPTION(CLAUDE_RESCUE);
     PA_ADD_OPTION(RESCUE_MAX_COST);
     PA_ADD_OPTION(RESCUE_MINUTES);
@@ -2550,6 +2561,12 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
 
     //  A new game: the names checked before anything, the start is C0_01.
     const bool new_game = NEW_GAME;
+    //  AIPlaysAll: may the programs page start it again after a failure?
+    //  Not a new game before its first save (that would delete it again).
+    AIPlaysAll::allow_restart(
+        RESTART_AFTER_ERROR && !new_game,
+        RESTART_AFTER_ERROR ? "\"Start a new game\" was on, and a restart would delete the save again." : ""
+    );
     env.log(std::string("\"Start a new game (deletes the save on the cartridge)\": ") + (new_game ? "on." : "off."));
     std::string player_name;
     std::string rival_name;
@@ -3351,6 +3368,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         const bool options_set = story_new_game(rt, player_name, rival_name, true);
         NEW_GAME = false;
         CONTINUE_FROM_SAVE = true;
+        AIPlaysAll::allow_restart(RESTART_AFTER_ERROR);
         DEX_CAUGHT.set("");
         rt.caught.clear();
         rt.caught_at_save.clear();

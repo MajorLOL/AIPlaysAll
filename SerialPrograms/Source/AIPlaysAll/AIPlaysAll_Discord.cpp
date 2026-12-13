@@ -12,6 +12,7 @@
 #include <initializer_list>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <set>
 #include <QApplication>
 #include <QClipboard>
@@ -62,6 +63,7 @@
 #include "AIPlaysAll_InstancePaths.h"
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_Language.h"
+#include "AIPlaysAll_Scrub.h"
 #include "AIPlaysAll_DirectStream.h"
 #include "AIPlaysAll_StreamPanel.h"
 #include "AIPlaysAll_TwitchStream.h"
@@ -262,7 +264,8 @@ MessagesOption::MessagesOption()
     , ENDS(
         "<b>A program ends (every program):</b><br>Done, stopped, or stopped by an error, with how long it ran, "
         "its counters and, for a story program, where it was. Not when the program already sent its own message "
-        "about it. Tags: Programs, Notifs.",
+        "about it, except a story program stopped by an error: its message also has what it was doing, the last "
+        "save, the test log and whether it starts again by itself. Tags: Programs, Notifs.",
         LockMode::UNLOCK_WHILE_RUNNING,
         true
     )
@@ -1607,6 +1610,106 @@ QString this_installation(){
 
 }
 
+namespace{
+
+//  The message about a story program that stopped by an error waits for
+//  the test log (made by the window a moment later, story_stop_test_log())
+//  for at most STOP_WAIT_MS; then it goes without.
+constexpr int STOP_WAIT_MS = 20 * 1000;
+struct PendingStop{
+    bool waiting = false;
+    uint64_t id = 0;
+    std::string heading;
+    std::vector<std::pair<std::string, std::string>> fields;
+};
+std::mutex& stop_lock(){
+    static std::mutex lock;
+    return lock;
+}
+PendingStop& pending_stop(){
+    static PendingStop stop;
+    return stop;
+}
+//  "id" 0: whichever waits.
+void send_pending_stop(uint64_t id, const std::string& test_log){
+    PendingStop stop;
+    {
+        std::lock_guard<std::mutex> lg(stop_lock());
+        PendingStop& waiting = pending_stop();
+        if (!waiting.waiting || (id != 0 && waiting.id != id)){
+            return;
+        }
+        stop = waiting;
+        waiting.waiting = false;
+    }
+    for (auto& field : stop.fields){
+        if (field.first == "Test log:"){
+            field.second = test_log;
+        }
+    }
+    send_message(stop.heading, COLOR_FAILED, stop.fields, {"Programs"}, true);
+}
+
+}
+
+std::string story_last_save_text(const StoryProgress& story, int64_t stopped){
+    if (story.saved_when > 0 && story.saved_when >= story.started_when && !story.saved_at.empty()){
+        std::string text = story.saved_at;
+        if (stopped > story.saved_when){
+            text += " (" + short_duration(stopped - story.saved_when) + " before the stop)";
+        }
+        return text;
+    }
+    if (!story.first_part.empty()){
+        return "None in this run: the save it started from, " + story.first_part;
+    }
+    return "None in this run";
+}
+
+std::string story_next_text(const RestartDecision& decision){
+    if (decision.restart){
+        return "Starts again by itself from the last save in " + std::to_string(RESTART_WAIT_MS / 1000) + " seconds (" + decision.why +
+            "). To prevent that, close the error card on the programs page.";
+    }
+    if (!decision.why.empty()){
+        return "Not started again: " + decision.why + " Press Start on the programs page to go on from the last save.";
+    }
+    return "Press Start on the programs page to go on from the last save. (\"Start again by itself after an error\" "
+        "in the program's options does that for you, at most " + std::to_string(RESTARTS_PER_HOUR) + " times an hour.)";
+}
+
+std::vector<std::pair<std::string, std::string>> story_stop_fields(
+    const std::vector<std::pair<std::string, std::string>>& end_fields,
+    const StoryProgress& story, int64_t stopped, const RestartDecision& decision, const std::string& test_log
+){
+    std::vector<std::pair<std::string, std::string>> out;
+    for (const auto& field : end_fields){
+        out.emplace_back(field.first, scrub_private_text(QString::fromStdString(field.second)).toStdString());
+        if (field.first == "Where:"){
+            std::string doing = story.note.empty() ? story.doing : story.note;
+            if (story.step > 0 && story.step_count > 0){
+                doing = "Step " + std::to_string(story.step) + " of " + std::to_string(story.step_count) +
+                    (doing.empty() ? std::string() : ": " + doing);
+            }
+            out.emplace_back("Doing:", scrub_private_text(QString::fromStdString(doing)).toStdString());
+            out.emplace_back("Last save:", story_last_save_text(story, stopped));
+        }
+    }
+    out.emplace_back("Next:", story_next_text(decision));
+    out.emplace_back("Test log:", test_log);
+    return out;
+}
+
+void story_stop_test_log(const QString& path){
+    if (path.isEmpty()){
+        send_pending_stop(0, "");
+        return;
+    }
+    //  Not the whole path: it has the name of the Windows account.
+    send_pending_stop(0, "Debug/" + QFileInfo(path).fileName().toStdString() +
+        " in the folder of AIPlaysAll (Copy for Claude on the programs page gives the same)");
+}
+
 void program_ended(
     const std::string& title, ProgramEnd end, const std::string& reason,
     const std::string& stats, int64_t ran_ms, bool own_message
@@ -1618,27 +1721,57 @@ void program_ended(
     if (!discord_settings().MESSAGES.ENDS){
         return;
     }
-    if (own_message){
-        note("Discord: " + title + " " + what + "; the program sent its own message about it.");
-        return;
-    }
     //  A story program: where it was, if it ran in this run.
     QString story;
     std::string summary;
     StoryProgress last = last_story_progress();
-    if (!last.game.empty() && last.started_when > 0 && last.started_when >= now_ms() - ran_ms - 5000){
+    const bool story_ran = !last.game.empty() && last.started_when > 0 && last.started_when >= now_ms() - ran_ms - 5000;
+    if (story_ran){
         summary = story_run_summary(last);
         last.running = true;
         RunResets resets = run_resets();
         resets.running = resets.known;
         story = story_status(last, resets);
     }
+    //  A story program that stopped by an error says more than the
+    //  program's own message (where, the last save, the test log, whether it
+    //  starts again: 13 December 2026, it stopped while the stream was live),
+    //  so it goes even then.
+    const bool story_stop = story_ran && end == ProgramEnd::FAILED;
+    if (own_message && !story_stop){
+        note("Discord: " + title + " " + what + "; the program sent its own message about it.");
+        return;
+    }
     const QString installation = this_installation();
     std::string heading = "Program " + std::string(what);
+    std::vector<std::pair<std::string, std::string>> fields =
+        program_end_fields(title, end, reason, stats, ran_ms, story, installation, summary);
+    if (story_stop){
+        uint64_t id = 0;
+        {
+            static std::atomic<uint64_t> next_id{1};
+            id = next_id.fetch_add(1);
+            std::lock_guard<std::mutex> lg(stop_lock());
+            PendingStop& waiting = pending_stop();
+            waiting.waiting = true;
+            waiting.id = id;
+            waiting.heading = (last.game.empty() ? title : last.game) + " stopped by an error";
+            waiting.fields = story_stop_fields(fields, last, now_ms(), last_restart_decision(), "");
+        }
+        //  From the program's thread: the timer goes on the window's.
+        QCoreApplication* app = QCoreApplication::instance();
+        if (app == nullptr){
+            send_pending_stop(id, "");
+            return;
+        }
+        QMetaObject::invokeMethod(app, [app, id]{
+            QTimer::singleShot(STOP_WAIT_MS, app, [id]{ send_pending_stop(id, ""); });
+        }, Qt::QueuedConnection);
+        return;
+    }
     send_message(
         heading, end == ProgramEnd::FINISHED ? COLOR_DONE : end == ProgramEnd::STOPPED ? COLOR_ENDED : COLOR_FAILED,
-        program_end_fields(title, end, reason, stats, ran_ms, story, installation, summary),
-        {"Programs"}, end == ProgramEnd::FAILED
+        fields, {"Programs"}, end == ProgramEnd::FAILED
     );
 }
 
@@ -2638,6 +2771,112 @@ int run_discord_self_check(QString& log){
         check(fields.size() == 7 && fields[0].second == "Pokemon FRLG: AutoStory" && fields[1].second == "Installation 2" &&
             !fields[2].second.empty() && fields[3].second == "Chapter 8: Grind for Blaine" && fields[6].second.empty(),
             "stuck: the program, the installation, what, where; no counters for a story program");
+    }
+
+    //  A story program that stopped by an error: started again by itself
+    //  (AIPlaysAll_AutoRestart.h), and the message about it.
+    {
+        const int64_t MIN = 60 * 1000;
+        RestartRules rules;
+        RestartInput in;
+        in.allowed = true;
+        in.end = RunEnd::GAME_FAILURE;
+        in.now = 1000 * MIN;
+        in.started_from = "part 80 Route 10";
+        in.saved_at = "C11_02 step 95";
+        RestartDecision d = rules.decide(in);
+        check(d.restart && d.at == in.now + RESTART_WAIT_MS && d.why == "restart 1 of 3 in an hour",
+            "a failure in the game, allowed: started again after a minute, 1 of 3");
+        in.end = RunEnd::STOPPED;
+        check(!rules.decide(in).restart && rules.decide(in).why.empty(), "Stop: never again, and nothing to say");
+        in.end = RunEnd::FINISHED;
+        check(!rules.decide(in).restart, "finished: not again");
+        in.end = RunEnd::OTHER_ERROR;
+        d = rules.decide(in);
+        check(!d.restart && !d.why.empty(), "a setup, connection or internal error: not again, and why");
+        in.end = RunEnd::GAME_FAILURE;
+        in.allowed = false;
+        in.not_allowed = "new game";
+        d = rules.decide(in);
+        check(!d.restart && d.why == "new game", "not allowed by the program: its reason");
+        in.allowed = true;
+
+        //  The restart from C11_02 step 95 stops again without a save: not a
+        //  third time from there.
+        RestartRules same;
+        in.now = 2000 * MIN;
+        in.saved_at = "C11_02 step 95";
+        check(same.decide(in).restart, "the first stop from a save: again");
+        in.now += 5 * MIN;
+        in.saved_at.clear();
+        in.started_from = "C11_02 step 95";
+        d = same.decide(in);
+        check(!d.restart && d.why.find("does not get past") != std::string::npos,
+            "the restart stopped again before a save: not again from that save");
+        in.now += 5 * MIN;
+        in.saved_at = "C11_03 step 4";
+        check(same.decide(in).restart, "a run that saved further: again");
+
+        //  At most 3 in an hour; an hour later again.
+        RestartRules hour;
+        in.now = 3000 * MIN;
+        for (int c = 0; c < 3; c++){
+            in.now += 10 * MIN;
+            in.saved_at = "save " + std::to_string(c);
+            check(hour.decide(in).restart, "1 to 3 in an hour: again");
+        }
+        in.now += 1 * MIN;
+        in.saved_at = "save 4";
+        d = hour.decide(in);
+        check(!d.restart && d.why.find("3 times in the last hour") != std::string::npos, "a fourth in the hour: not");
+        hour.forget_last();
+        in.now += 1 * MIN;
+        check(hour.decide(in).restart, "a cancelled restart does not count");
+        in.now += 1 * MIN;
+        in.saved_at = "save 5";
+        check(!hour.decide(in).restart, "then 3 in the hour again: not");
+        in.now += 60 * MIN;
+        check(hour.decide(in).restart, "an hour later: again");
+
+        //  The message: what it did, the last save, what comes next, the test log;
+        //  nothing private.
+        StoryProgress story;
+        story.game = "Pokemon FireRed: AutoStory";
+        story.started_when = 1000;
+        story.saved_when = 1000 + 30 * MIN;
+        story.saved_at = "C11_02_POWER_PLANT step 95";
+        story.step = 4;
+        story.step_count = 12;
+        story.doing = "Walk: Route 10";
+        story.first_part = "Chapter 11: Zapdos";
+        const std::vector<std::pair<std::string, std::string>> end_fields = program_end_fields(
+            "Pokemon FRLG: AutoStory", ProgramEnd::FAILED,
+            "Player does not move. Log: C:\\Users\\Someone\\AIPlaysAll\\x.log", "", 3600000,
+            "Chapter 11: Route 10", ""
+        );
+        RestartDecision restart;
+        restart.restart = true;
+        restart.why = "restart 1 of 3 in an hour";
+        const std::vector<std::pair<std::string, std::string>> f = story_stop_fields(
+            end_fields, story, 1000 + 35 * MIN, restart, "Debug/AIPlaysAll-testlog-1.zip"
+        );
+        std::map<std::string, std::string> by;
+        for (const auto& field : f){
+            by[field.first] = field.second;
+        }
+        check(by["Doing:"] == "Step 4 of 12: Walk: Route 10" && by["Last save:"] == "C11_02_POWER_PLANT step 95 (5m 0s before the stop)",
+            "a story stop: the step and what it did, the last save and how long before");
+        check(by["Next:"].find("Starts again by itself") != std::string::npos && by["Test log:"] == "Debug/AIPlaysAll-testlog-1.zip",
+            "a story stop: that it starts again, and the test log");
+        check(by["Error:"].find("Someone") == std::string::npos && by["Error:"].find("Player does not move") != std::string::npos,
+            "a story stop: the name of the Windows account is not sent");
+        story.saved_when = 0;
+        check(story_last_save_text(story, 5000).find("Chapter 11: Zapdos") != std::string::npos,
+            "no save in the run: the save it started from");
+        RestartDecision none;
+        check(story_next_text(none).find("Press Start") != std::string::npos, "the option off: press Start, and the option");
+        none.why = "It was started again 3 times in the last hour already (at most 3).";
+        check(story_next_text(none).find("Not started again: It was started") != std::string::npos, "not again: why");
     }
 
     //  The message about a newer build.
