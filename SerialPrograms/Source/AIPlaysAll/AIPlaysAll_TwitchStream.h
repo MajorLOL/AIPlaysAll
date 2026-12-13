@@ -187,7 +187,11 @@ class Stream{
 public:
     //  Starts the thread that connects. "game" is what the overlay calls
     //  the program ("Pokemon FireRed: AutoStory").
-    Stream(Logger& logger, const TwitchStreamOption& option, std::string game);
+    //  "between_runs": no program runs, but the stream is live
+    //  (BetweenRunsChat): !help is answered, with a line that the detours
+    //  wait for a program, and the other commands get that line too (once
+    //  in 30 seconds). No overlay, no coins, no news of a run.
+    Stream(Logger& logger, const TwitchStreamOption& option, std::string game, bool between_runs = false);
     ~Stream();
     Stream(const Stream&) = delete;
     void operator=(const Stream&) = delete;
@@ -263,9 +267,13 @@ private:
     void save_coins_locked();
     //  !forgetme: the viewer's coins, the day of the last visit and the name in the Hall of Fame.
     void forget_locked(const ChatMessage& message);
+    //  A line of the chat while no program runs (between_runs).
+    void handle_between_runs(const ChatMessage& message);
 
 private:
     Logger& m_logger;
+    const bool m_between_runs;
+    int64_t m_between_said_at = 0;     //  (on the thread only)
     const std::string m_channel;
     const std::string m_account;
     std::string m_token;        //  (a new one after a refresh)
@@ -306,6 +314,7 @@ private:
     //  as the stream ends: what the run did.
     BadgeWatch m_badges;
     int64_t m_badges_checked = 0;
+    int64_t m_beat_at = 0;          //  program_beat(), on the thread only
     std::string m_last_words;
 
     StatusFile m_status_file;
@@ -314,6 +323,16 @@ private:
     uint64_t m_direct_overlay = 0;
     std::thread m_thread;
 };
+
+
+//  What the chat is told when no program runs (!help's second line, and
+//  the answer to !detour and the other commands then).
+extern const char* const BETWEEN_RUNS_TEXT;
+
+//  A program reads the chat now, in this or another installation: each
+//  Stream of a program (not one between runs) says so every few seconds in
+//  a file of the computer's temp folder, which the installations share.
+bool program_reads_chat();
 
 
 //  Cancels "scope" after "limit_ms" (never more than 10 minutes), or as soon
