@@ -31,12 +31,86 @@ on:
 permissions:
   contents: read
 
+#  A pull request: one run per branch, a new push cancels the old one. A push
+#  to main: one run per commit, so that a merge right after another still
+#  gets its Linux and macOS build on its release (with one group per branch,
+#  GitHub dropped the waiting run when a third push came: v0.3.9.3 and
+#  v0.3.9.4 got none). The job "version" keeps that cheap: a commit whose
+#  Windows build was cancelled has no release, and its Linux and macOS
+#  builds are skipped.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  #  The version of this build. A push to main: the version that the Windows
+  #  workflow reserves for this commit (its tag v0.3.<day>.N, made in its
+  #  first minute), so that the Linux build knows its version and can update
+  #  itself to a later one. The workflow "AIPlaysAll - Linux build to the
+  #  release" puts the builds on that release once the Windows build has
+  #  published it. Waits up to 30 minutes, on a small runner and not on the
+  #  macOS one: when the Windows runner is queued longer than that, the tag
+  #  comes late and the build gets no version (it is then not added to the
+  #  release; v0.3.9.1 and v0.3.9.4 had a 10-minute wait). When the Windows
+  #  build of this commit ended without a tag (cancelled because a newer
+  #  push came, or failed: it gives its tag back), there is no release to
+  #  build for, and the builds are skipped.
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    outputs:
+      number: ${{ steps.number.outputs.number }}
+      build: ${{ steps.number.outputs.build }}
+    steps:
+      - name: Build number
+        id: number
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          NUMBER=""
+          BUILD=yes
+          tag_of() {
+            gh api "repos/$REPO/git/matching-refs/tags/v" \
+              --jq "[.[] | select(.object.sha == \"$SHA\") | .ref | ltrimstr(\"refs/tags/v\") | select(test(\"^[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+$\"))] | first // empty" || true
+          }
+          if [ "$EVENT" = "pull_request" ]; then
+            NUMBER="pr$PR"
+          elif [ "$EVENT" = "push" ]; then
+            for TRY in $(seq 1 90); do
+              NUMBER=$(tag_of)
+              if [ -n "$NUMBER" ]; then break; fi
+              #  The Windows build of this commit: did it end without a tag?
+              WINDOWS=$(gh api "repos/$REPO/actions/workflows/aiplaysall-windows.yml/runs?head_sha=$SHA&event=push&per_page=5" \
+                --jq '.workflow_runs | sort_by(.run_number) | last | "\(.status) \(.conclusion)"' || true)
+              if [ "${WINDOWS%% *}" = "completed" ]; then
+                sleep 20
+                NUMBER=$(tag_of)
+                if [ -z "$NUMBER" ]; then
+                  echo "The Windows build of $SHA ended (${WINDOWS#* }) without a release: no Linux or macOS build for it."
+                  BUILD=no
+                fi
+                break
+              fi
+              echo "No tag of the Windows build on $SHA yet (${WINDOWS:-not started}); waiting."
+              sleep 20
+            done
+          fi
+          if [ -z "$NUMBER" ]; then
+            NUMBER="$RUN_NUMBER"
+          fi
+          echo "This build: $NUMBER"
+          echo "number=$NUMBER" >> "$GITHUB_OUTPUT"
+          echo "build=$BUILD" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: version
+    if: needs.version.outputs.build == 'yes'
     strategy:
       fail-fast: false
       matrix:
@@ -97,33 +171,15 @@ jobs:
           evict-old-files: job
           save: ${{ github.event_name != 'pull_request' }}
 
-      #  A push to main: the version that the Windows workflow reserves for
-      #  this commit (its tag v0.3.<day>.N, made in its first minute), so that the
-      #  Linux build knows its version and can update itself to a later one.
-      #  The workflow "AIPlaysAll - Linux build to the release" puts this
-      #  build on that release once the Windows build has published it.
-      #  Waits up to 30 minutes: when the Windows runner is queued longer than
-      #  that, the tag comes late and the build gets no version (it is then
-      #  not added to the release; v0.3.9.1 and v0.3.9.4 had a 10-minute wait).
+      #  The version from the job "version": v0.3.<day>.N of the release on a
+      #  push to main, "pr123" for a pull request, else the run's number.
       - name: Build number
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ needs.version.outputs.number }}
         run: |
-          NUMBER=""
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            NUMBER="pr${{ github.event.pull_request.number }}"
-          elif [ "${{ github.event_name }}" = "push" ]; then
-            for TRY in $(seq 1 90); do
-              NUMBER=$(gh api "repos/${{ github.repository }}/git/matching-refs/tags/v" \
-                --jq '[.[] | select(.object.sha == "${{ github.sha }}") | .ref | ltrimstr("refs/tags/v") | select(test("^[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+$"))] | first // empty' || true)
-              if [ -n "$NUMBER" ]; then break; fi
-              echo "No tag of the Windows build on ${{ github.sha }} yet; waiting."
-              sleep 20
-            done
-          fi
-          if [ -z "$NUMBER" ]; then
-            NUMBER="${{ github.run_number }}-${{ matrix.name }}"
+          if ! [[ "$NUMBER" =~ ^[0-9]+([.][0-9]+){3}$|^pr[0-9]+$ ]]; then
+            NUMBER="$NUMBER-${{ matrix.name }}"
           fi
           echo "This build: $NUMBER"
           echo "BUILD_NUMBER=$NUMBER" >> $GITHUB_ENV
