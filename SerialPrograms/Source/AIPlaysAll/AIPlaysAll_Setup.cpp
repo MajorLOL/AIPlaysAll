@@ -14014,13 +14014,12 @@ public:
         }else if (id.startsWith("inst-off:")){
             const QString target = id.mid(QString("inst-off:").size());
             const int index = index_of(target);
-            //  Only the first installation opens when the program starts: only
-            //  it has this. One press; nothing is closed (it only says what
+            //  One press; nothing is opened or closed now (it only says what
             //  happens at the next start).
-            if (index < 0 || !request.instance_set_off || !m_infos[(size_t)index].main){
+            if (index < 0 || !request.instance_set_at_start){
                 return;
             }
-            request.instance_set_off(target, !m_infos[(size_t)index].off);
+            request.instance_set_at_start(target, !m_infos[(size_t)index].at_start);
             refresh();
         }else if (id.startsWith("inst-remove:")){
             const QString target = id.mid(QString("inst-remove:").size());
@@ -14300,11 +14299,11 @@ private:
         const double right_w = std::max(remove_w, close_w);
         //  A name of its own can be given to any of them (not while it is typed).
         const bool renamable = m_canvas->request().instance_rename != nullptr && m_rename_id != info.id;
-        //  Off: not opened when the program starts. Only the first installation
-        //  opens at start, so only it has this (it was "Turn off" on all of
-        //  them, and did nothing on the others).
-        const bool switchable = m_canvas->request().instance_set_off != nullptr && info.main && !info.starting && !info.closing;
-        const QString off_text = info.off ? T("Open at start") : T("Don't open at start");
+        //  Whether it is opened when the program starts (the first one is, at
+        //  first). AIPlaysAll (13 December 2026): this was "Turn off", which
+        //  only did something on the first one; any of them can open at start now.
+        const bool switchable = m_canvas->request().instance_set_at_start != nullptr && !info.starting && !info.closing;
+        const QString off_text = info.at_start ? T("Don't open at start") : T("Open at start");
         const double off_w = switchable ? button_width(off_text, ButtonKind::LINK) : 0;
 
         const QFont name_font = ui_font(30, 600);
@@ -14320,7 +14319,7 @@ private:
         const QString line = failed
             ? T("Still in use, try again soon")
             : info.running && !info.closing && !info.title.isEmpty() ? info.title
-            : info.off && !info.running ? T("Does not open at start")
+            : info.at_start && !info.running ? T("Opens at start")
             : instance_state_text(info);
         draw_elided(
             painter, line, x, line_y, grid.width - 8 - (off_w > 0 ? off_w + 12 : 0), ui_font(22, 500),
@@ -17673,6 +17672,7 @@ void check_overview(Checker& checker, const QString& folder){
         InstanceInfo info;
         info.id = id;
         info.main = id == "1";
+        info.at_start = info.main;
         info.running = running;
         info.state = running ? state : QString();
         info.title = title;
@@ -17719,11 +17719,11 @@ void check_overview(Checker& checker, const QString& folder){
         }
         return true;
     };
-    request.instance_set_off = [fake](const QString& id, bool off){
-        fake->switched << id + (off ? "=off" : "=on");
+    request.instance_set_at_start = [fake](const QString& id, bool at_start){
+        fake->switched << id + (at_start ? "=on" : "=off");
         for (InstanceInfo& info : fake->list){
             if (info.id == id){
-                info.off = off;
+                info.at_start = at_start;
             }
         }
         return true;
@@ -17886,23 +17886,26 @@ void check_overview(Checker& checker, const QString& folder){
     }
     fake->list[2].name = "Night shift";
 
-    //  Off: not opened when the program starts. Only the first installation
-    //  opens at start, so only it has the link; it closes nothing.
-    checker.check(hub.has_hit("inst-off:1") && !hub.has_hit("inst-off:3") && !hub.has_hit("inst-off:4"),
-        "only the first installation has 'Don't open at start' (the others never open at start)");
+    //  Open at start: the first one is, the others can be too; one press,
+    //  and nothing is opened or closed now.
+    checker.check(hub.has_hit("inst-off:1") && hub.has_hit("inst-off:3") && !hub.has_hit("inst-off:4"),
+        "any installation can be set to open at start, not one that starts");
+    fake->opened.clear();
+    hub.click("inst-off:3");
+    hub.wait(1.2);
+    checker.check(fake->switched == QStringList({"3=on"}) && fake->list[2].at_start && fake->opened.isEmpty(),
+        "'Open at start' on another one: it opens at the next start, not now");
+    save(hub, folder, "setup-72-installations-off");
+    hub.click("inst-off:3");
+    hub.wait(1.2);
+    checker.check(fake->switched == QStringList({"3=on", "3=off"}) && !fake->list[2].at_start, "and 'Don't open at start' takes it back");
     hub.click("inst-off:1");
     hub.wait(1.2);
-    checker.check(fake->switched == QStringList({"1=off"}) && fake->list[0].off && fake->closed == QStringList({"2"}),
-        "one press: it does not open at the next start, and it is not closed");
-    hub.click("inst-off:1");
-    hub.wait(1.2);
-    checker.check(fake->switched == QStringList({"1=off", "1=on"}) && !fake->list[0].off, "'Open at start' turns it back");
-    hub.click("inst-off:1");
-    hub.wait(1.2);
+    checker.check(fake->switched.last() == "1=off" && !fake->list[0].at_start && fake->closed == QStringList({"2"}),
+        "the first one too, and it is not closed");
     fake->list[0].running = false;
     fake->list[0].state.clear();
     hub.wait(1.3);
-    save(hub, folder, "setup-72-installations-off");
     fake->opened.clear();
     hub.click("inst:1");
     checker.check(fake->switched.size() == 3 && fake->opened == QStringList({"1"}), "a press on its miniature opens it, and leaves the setting as it is");

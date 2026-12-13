@@ -148,9 +148,10 @@ struct InstanceInfo{
     //  The name that was given; empty: "Installation <id>" (in the language of the program).
     QString name;
     bool main = false;
-    //  Turned off on the overview: the main window does not open it when the
-    //  program starts (pressing its miniature turns it on again).
-    bool off = false;
+    //  Opened when the program starts ("Open at start" on the overview). The
+    //  first installation is, unless that was taken away ("off" in its
+    //  installation.json); another one only when it was asked ("start").
+    bool at_start = false;
     //  It wrote its status in the last few seconds.
     bool running = false;
     //  Made a moment ago, no status yet: the process is starting.
@@ -233,10 +234,10 @@ public:
     //  installation, the first too, running or not. False: not written.
     bool rename(const QString& id, const QString& name) const;
 
-    //  Turns an installation off (not opened when the program starts) or on
-    //  again (into its installation.json; the rest of that file is kept). Any
-    //  installation, the first too. False: not written.
-    bool set_off(const QString& id, bool off) const;
+    //  Whether an installation is opened when the program starts (into its
+    //  installation.json; the rest of that file is kept). Any installation,
+    //  the first too. False: not written.
+    bool set_at_start(const QString& id, bool at_start) const;
 
     //  The status of one, without its picture.
     InstanceInfo read(const QString& id, qint64 now, bool with_picture) const;
