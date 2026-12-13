@@ -39,6 +39,8 @@ namespace Vision{
 const double BTN_Y = 0.816;
 const double BTN_X[2] = {0.307, 0.690};
 const double BTN_MID = 0.50;
+const double SIDE_TILE_X = 0.90;
+const double SIDE_TILE_Y[2] = {0.685, 0.844};
 const double TAP_FAST[2] = {0.50, 0.45};
 const double TAP_SHIELD[2] = {0.50, 0.70};
 const double TAP_NOT_NOW[2] = {0.50, 0.91};

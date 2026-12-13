@@ -42,6 +42,8 @@ static const int SWITCH_MISSED = 250;
 static const int HP_BACK_UP = 12;
 static const double FOE_BACK_SOON = 6.0;
 static const long long LONG_AGO = 1000000;
+static const double LEAD_LOSES = 0.0;       //  a switch at the start: our lead's duel with the foe's lead ends below this (it loses) ...
+static const double LEAD_GAIN = 0.3;        //  ... and another one of ours does at least this much better in the same duel
 
 
 namespace{
@@ -1004,7 +1006,26 @@ std::optional<Thrown> Fight::throw_now(){
     const Battle::Choice choice = Battle::pick_charged(me_mon(), *foe, energy(), foe_shields, (double)foe->hp);
     if (!choice.has_move){
         if (!going_down()){
-            return {};
+            //  Both sides nearly down and the foe has no shield: a fast attack would finish it, but its fast attack can land in the
+            //  same turn and both faint (13 December, build 0.3.8.6: Toxtricity at 10% with Power-Up Punch ready farmed a Ninetales
+            //  at 5% for 6 s, and fainted with it).  A charged attack finishes it at once and nothing hits back meanwhile.
+            if (!low_hp() || foe_shields > 0){
+                return {};
+            }
+            std::optional<size_t> finisher;
+            for (size_t c = 0; c < lit_moves.size(); c++){
+                const Move& m = lit_moves[c].second;
+                if (Battle::damage(m, me_mon(), *foe) >= foe->hp
+                    && (!finisher.has_value() || m.energy < lit_moves[*finisher].second.energy)){
+                    finisher = c;
+                }
+            }
+            if (!finisher.has_value()){
+                return {};
+            }
+            const Move& m = lit_moves[*finisher].second;
+            return thrown(lit_moves[*finisher].first, m, m.name + " finishes " + foe->label() + " before it can hit back (our HP is "
+                + percent(my_hp) + ")");
         }
         //  The plan was to go on with the fast attack (or to save up for the dearer move), but we will not
         //  live to see it: energy that is not used is lost, and even an attack that is shielded costs the
@@ -1219,13 +1240,78 @@ std::pair<bool, QString> Fight::hopeless(int foes){
         + (foes == 2 ? "is" : "are") + " waiting"};
 }
 
-//  Are we about to faint while the foe is not?
-bool Fight::going_down() const{
+//  Is our HP so low that a few fast attacks of the foe knock us out?
+bool Fight::low_hp() const{
     if (!foe.has_value()){
         return false;
     }
     const double low = std::max(GOING_DOWN_HP * me_mon().max_hp, (double)(GOING_DOWN_FAST * Battle::damage(foe->fast, *foe, me_mon())));
-    return me_mon().hp <= low && foe->hp > 2 * Battle::damage(me_mon().fast, me_mon(), *foe);
+    return me_mon().hp <= low;
+}
+
+//  At the start of a fight, as soon as the foe's lead is known: does our lead lose to it while another one of ours does clearly
+//  better?  Then that one comes in now (a quick swap costs one turn; the energy of the lead is still nothing).  Looked at once a
+//  fight: later the switch timer and the energy that was built up count too, and the duel is played out (13 December, build
+//  0.3.8.6: Toxtricity stayed in against Ninetales and fainted, Oricorio came in 54 s later and fared best).
+std::optional<LeadSwitch> Fight::lead_switch(){
+    if (lead_checked || !foe.has_value() || foe_due()){
+        return {};
+    }
+    lead_checked = true;
+    if (!dead.empty() || team.size() < 2){
+        return {};
+    }
+    std::vector<int> others;                        //  the tiles on the right: the others in party order
+    for (const Mon& m : team){
+        if (m.pos != me){
+            others.push_back(m.pos);
+        }
+    }
+    //  (the duel with 0, 1 and 2 shields on each side, on average: one way to use the shields decides less)
+    auto score = [&](const Mon& m){
+        double sum = 0.0;
+        for (int sh = 0; sh <= 2; sh++){
+            sum += Battle::matchup(m, *foe, sh, sh);
+        }
+        return sum / 3.0;
+    };
+    const double mine = score(me_mon());
+    std::pair<int, double> picked = {-1, 0.0};
+    for (size_t c = 0; c < others.size(); c++){
+        const double s = score(team[(size_t)others[c]]);
+        if (picked.first < 0 || s > picked.second){
+            picked = {(int)c, s};
+        }
+    }
+    if (picked.first < 0){
+        return {};
+    }
+    const int pos = others[(size_t)picked.first];
+    if (mine >= LEAD_LOSES || picked.second - mine < LEAD_GAIN){
+        log("fight: " + me_mon().label() + " stays in against " + foe->label() + " (score " + signed_two(mine) + "; "
+            + team[(size_t)pos].label() + " would score " + signed_two(picked.second) + ")");
+        return {};
+    }
+    LeadSwitch out;
+    out.mon = pos;
+    out.tile = picked.first;
+    out.why = me_mon().label() + " loses to " + foe->label() + " (score " + signed_two(mine) + "), "
+        + team[(size_t)pos].label() + " fares best against it (score " + signed_two(picked.second) + ")";
+    return out;
+}
+
+//  Our tap on the tile of `mon` (a switch of our own, not after a faint): it is on the field now.  When the tap did not count,
+//  the name box says so and set_active() takes the other one back.
+void Fight::switched_to(int mon){
+    if (mon == me || mon < 0 || mon >= (int)team.size()){
+        return;
+    }
+    enter(mon);
+}
+
+//  Are we about to faint while the foe is not?
+bool Fight::going_down() const{
+    return low_hp() && foe->hp > 2 * Battle::damage(me_mon().fast, me_mon(), *foe);
 }
 
 //  The charged attack the foe on the field will throw first, when earlier battles say so clearly.
@@ -1892,6 +1978,51 @@ int run_fight_checks(const QString& golden, const QString& data, QStringList& re
                     .arg(compact(fight_json.value("final")).left(500), compact(internals(fight)).left(500));
             }
         }
+    }
+    //  ---- checks of our own, with no answer of the Python fight: the switch at the start of a fight and the throw that finishes the
+    //  foe when both sides are nearly down (13 December 2026, build 0.3.8.6: the party of that run)
+    const std::optional<std::vector<Mon>> party = Battle::team_from_party(
+        {{"Toxtricity", 1498}, {"Weezing", 1499}, {"Oricorio (Baile)", 1497}}, {});
+    auto own = [&](bool fine, const QString& what){
+        if (!fine){
+            wrong++;
+            report << "FAILED: " + what;
+        }
+    };
+    own(party.has_value() && party->size() == 3, "the party Toxtricity, Weezing, Oricorio (Baile) is not made from the data");
+    if (party.has_value() && party->size() == 3){
+        struct Case{ const char* foe; int mon; int tile; };
+        const Case cases[] = {
+            {"Seismitoad", 2, 1},                   //  (ground: Toxtricity loses, Oricorio flies over it - the lower tile)
+            {"Lanturn", -1, 0},                     //  (Toxtricity wins: it stays)
+            {"Azumarill", -1, 0},
+        };
+        for (const Case& c : cases){
+            Fight f(*party);
+            own(f.set_foe(c.foe), QString("lead switch: the foe %1 is not in the data").arg(c.foe));
+            const std::optional<LeadSwitch> sw = f.lead_switch();
+            own(c.mon < 0 ? !sw.has_value() : (sw.has_value() && sw->mon == c.mon && sw->tile == c.tile),
+                QString("lead switch against %1: %2 expected, %3 given").arg(c.foe)
+                    .arg(c.mon < 0 ? QString("staying in") : (*party)[(size_t)c.mon].label())
+                    .arg(sw.has_value() ? (*party)[(size_t)sw->mon].label() + " (tile " + QString::number(sw->tile) + ")" : QString("staying in")));
+            own(!f.lead_switch().has_value(), QString("lead switch against %1: asked twice, it has to look only once").arg(c.foe));
+            if (sw.has_value()){
+                f.switched_to(sw->mon);
+                own(f.me == sw->mon && !f.labels_ok && f.need_labels, QString("lead switch against %1: the one that came in is not on the field").arg(c.foe));
+            }
+        }
+        Fight f(*party);
+        f.set_foe("Ninetales");
+        f.lead_checked = true;
+        f.me = 1;                                   //  Weezing, two buttons, nearly down; the foe too, without shields
+        f.team[1].hp = 4;
+        f.my_hp = 0.04;
+        f.foe->hp = 1;                              //  (a fast attack would finish it too: no charged attack planned)
+        f.foe_hp = 0.01;
+        f.foe_shields = 0;
+        f.lit[0] = true;
+        const std::optional<Thrown> t = f.throw_now();
+        own(t.has_value(), "both nearly down, the foe without shields: no charged attack is thrown (the energy is lost when we faint)");
     }
     report << QString("%1 fights of battle_fight.py (%2 calls): %3 differ").arg(fights.size()).arg(steps_done).arg(wrong);
     return wrong;

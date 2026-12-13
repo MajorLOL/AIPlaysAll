@@ -186,6 +186,9 @@ public:
     virtual bool give_up_enabled() = 0;                     //  'Give up a lost battle'
     virtual bool aim_enabled() = 0;                         //  fast attacks tapped on the button that is wanted next
     virtual void aim_disabled() = 0;                        //  they do not count there: not in the next fights either
+    //  A switch at the start of a fight when our lead loses to the foe's lead (Fight::lead_switch).  Off unless the host says so: the
+    //  fights of loop_golden were played without it.
+    virtual bool lead_switch_enabled(){ return false; }
     virtual QString league() = 0;
     virtual Fight::Known load_seen() = 0;
     virtual void save_seen(const Fight::Known& known) = 0;

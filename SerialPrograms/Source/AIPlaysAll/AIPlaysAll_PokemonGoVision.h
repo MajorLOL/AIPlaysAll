@@ -43,6 +43,8 @@ namespace Vision{
 extern const double BTN_Y;                  //  the centre of the two charged attack buttons
 extern const double BTN_X[2];               //  ... left and right
 extern const double BTN_MID;                //  ... the only one, in the middle: a Pokémon with one charged attack (build 0.3.0.20)
+extern const double SIDE_TILE_X;            //  the tiles of our other two Pokémon on the right of the fight (a tap switches) ...
+extern const double SIDE_TILE_Y[2];         //  ... the upper and the lower one
 extern const double TAP_FAST[2];            //  a tap here is a fast attack (nothing is under it)
 extern const double TAP_SHIELD[2];          //  the shield on "Attack incoming! Use a Protect Shield?"
 extern const double TAP_NOT_NOW[2];         //  NOT NOW on the same question

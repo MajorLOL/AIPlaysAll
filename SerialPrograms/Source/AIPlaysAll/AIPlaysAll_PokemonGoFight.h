@@ -83,6 +83,12 @@ struct Switched{
     std::optional<int> mon;                 //  the party place of the one that comes in
     QString why;
 };
+//  A switch at the start of a fight: our lead loses to the foe's lead and another one of ours fares clearly better.
+struct LeadSwitch{
+    int mon = 0;                            //  the party place of the one that comes in
+    int tile = 0;                           //  its tile on the right of the fight: 0 the upper one, 1 the lower one
+    QString why;
+};
 struct Predicted{
     Battle::Move move;
     int count = 0;
@@ -119,6 +125,8 @@ public:
     QString fights_on();
     std::pair<bool, QString> hopeless(int foes);
     std::optional<Predicted> predict_first() const;
+    std::optional<LeadSwitch> lead_switch();
+    void switched_to(int mon);
     std::pair<bool, QString> shield(std::optional<int> foes = {}, bool ready = false);
     void faint();
     std::vector<int> alive() const;                         //  party places
@@ -168,6 +176,7 @@ public:
     int my_reads = 0;
     double my_read = 1.0;
     std::optional<long long> switch_seen;
+    bool lead_checked = false;                              //  lead_switch() has looked (once a fight, at its start)
 
     const Battle::Mon& me_mon() const{ return team[(size_t)me]; }
     Battle::Mon& me_mon(){ return team[(size_t)me]; }
@@ -189,6 +198,7 @@ private:
     void calibrate();
     std::pair<bool, QString> doomed_inner();
     bool hp_sure() const;
+    bool low_hp() const;
     bool going_down() const;
     Thrown thrown(int button, const Battle::Move& move, const QString& why);
     void enter(int mon, bool keep_hp = false);
