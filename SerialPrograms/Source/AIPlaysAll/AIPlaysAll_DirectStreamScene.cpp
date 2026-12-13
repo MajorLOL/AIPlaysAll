@@ -487,6 +487,9 @@ QImage draw_overlay(const Twitch::StreamStatus& s, const QSize& size, double sca
 
     const bool voting = s.phase == Phase::VOTING;
     const bool detour = s.phase == Phase::DEVIATION;
+    //  Won, not started yet (Dennis, 13 December 2026: "CHAT DETOUR 10:00"
+    //  stood still while the auto play went on): no clock, but when.
+    const bool queued = detour && s.queued;
     const bool returning = s.phase == Phase::RETURNING;
     const bool cooldown = s.phase == Phase::COOLDOWN;
     const bool auto_play = s.phase == Phase::AUTO_PLAY;
@@ -505,10 +508,11 @@ QImage draw_overlay(const Twitch::StreamStatus& s, const QSize& size, double sca
     const QString place = text_of(Twitch::place_for_viewers(s.rescue_what));
     const QString phase = rescue ? "RESCUE MISSION"
         : voting ? "CHAT VOTES"
+        : queued ? "DETOUR NEXT"
         : detour ? "CHAT DETOUR"
         : returning ? "BACK TO THE PATH"
         : "AUTO PLAY";
-    const QString timer = voting || detour ? clock_text(s.remaining_ms) : QString();
+    const QString timer = voting || (detour && !queued) ? clock_text(s.remaining_ms) : QString();
     const QString title = rescue && voting && !place.isEmpty() ? "Stuck at " + place
         : text_of(detour || returning ? s.deviation : s.game);
     const QString by = (detour || returning) && !s.deviation_by.empty() ? "by " + text_of(s.deviation_by) : QString();
@@ -522,6 +526,8 @@ QImage draw_overlay(const Twitch::StreamStatus& s, const QSize& size, double sca
         hint = "Spotted something? !detour <idea>";
     }else if (cooldown){
         hint = "Next detour in " + clock_text(s.cooldown_ms);
+    }else if (queued){
+        hint = text_of(s.queued_when) + ".";
     }else if (voting){
         hint = s.rescue
             ? (s.choices.empty() ? QString("Give Claude a tip: !tip <idea>") : QString("Tip: !tip <idea>   Vote: !1 !2 !3"))

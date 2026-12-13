@@ -968,6 +968,17 @@ void read_boxes_step(SingleSwitchProgramEnvironment& env, StoryRuntime& rt, cons
 }
 
 
+namespace{
+//  Thrown by run_segment() between two steps when a detour of the Twitch
+//  chat waits (StoryRuntime::chat_detour_waiting): not a failure. The
+//  detour is played from where the player is; then the last save is loaded
+//  again and the path goes on from it (or from "step", where Claude pressed
+//  nothing).
+struct StoryChatDetourNow{
+    size_t step;
+};
+}
+
 void AutoStory::run_segment(
     SingleSwitchProgramEnvironment& env, StoryRuntime& rt,
     const StoryScript& script, const StorySegment& segment,
@@ -1108,6 +1119,23 @@ void AutoStory::run_segment(
         if (!rt.trip_place.empty() && i > rt.trip_last){
             rt.places.went_well(rt.trip_place);
             rt.trip_place.clear();
+        }
+
+        //  A detour of the Twitch chat waits: Claude plays it now, between
+        //  two steps (the walk, the battle, the talk before is over), not
+        //  at the next save (Dennis, 13 December 2026: "whatever it is
+        //  doing, at the first moment"; a vote won at step 50 of 100 in the
+        //  Seafoam Islands, at about a minute a step, waited for the end of
+        //  the segment). Then the last save is loaded again, as after a
+        //  detour at the end of a segment. Not right after a trainer who
+        //  came to the player on the way: the steps of that battle are
+        //  skipped in this run only (one step later).
+        if (i > begin && !came && !came_battle && rt.chat_detour_waiting && rt.chat_detour_waiting()){
+            env.log(
+                "Twitch: the chat's detour starts before " + std::string(segment.id) + " step " + std::to_string(i + 1) + ".",
+                COLOR_PURPLE
+            );
+            throw StoryChatDetourNow{i};
         }
 
         rt.segment_id = segment.id;
@@ -3525,9 +3553,15 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         rt.battle.shiny_ask = [stream, &context](const std::string& what){
             return stream->shiny_alarm(what, context);
         };
+        //  A winner of the vote starts between two steps of the path
+        //  (run_segment()).
+        rt.chat_detour_waiting = [stream]{
+            return stream->waiting().has_value();
+        };
     };
     auto stop_twitch = [&]{
         rt.battle.shiny_ask = nullptr;
+        rt.chat_detour_waiting = nullptr;
         twitch.reset();
     };
     if (AIPlaysAll::Twitch::global_twitch_settings().CHAT_DETOURS){
@@ -3752,6 +3786,30 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     uint64_t round_visits = rt.dex_visits;
     bool start_round_used = false;
 
+    //  The chat's detour that won the vote, where the game was just saved
+    //  ("where": that save, for the log): Claude plays it, then the save is
+    //  loaded again (not where Claude pressed nothing). True if it was.
+    auto play_waiting_detour = [&](const std::string& where){
+        const ChatDeviationResult deviation = play_chat_deviation(env, context, *twitch, AIPlaysAll::Twitch::global_twitch_settings(), nullptr, &TAKEOVER);
+        if (deviation.played){
+            twitch->record(deviation.reached, deviation.timed_out, deviation.stopped);
+        }
+        twitch->returning(deviation.note);
+        //  Not one button pressed (Claude refused the idea, say): the
+        //  game is where the path left it, so no reset for the viewers
+        //  to sit through.
+        bool reset = false;
+        if (deviation.played && deviation.untouched){
+            env.log("Twitch: back to the path. Nothing was pressed in the detour: no reset needed.", COLOR_BLUE);
+        }else if (deviation.played){
+            env.log("Twitch: back to the path. Soft resetting to the save " + where + ".", COLOR_BLUE);
+            reset_to_save();
+            reset = true;
+        }
+        twitch->deviation_ended();
+        return reset;
+    };
+
     while (current_segment <= last){
         const StorySegment& segment = script.segments[current_segment];
         //  The Twitch logo was switched while the program runs: the chat is
@@ -3928,25 +3986,27 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             if (twitch && twitch->waiting() && current_segment <= last &&
                 resume_segment == current_segment && resume_step == 0 && current_step == 0
             ){
-                const ChatDeviationResult deviation = play_chat_deviation(env, context, *twitch, AIPlaysAll::Twitch::global_twitch_settings(), nullptr, &TAKEOVER);
-                if (deviation.played){
-                    twitch->record(deviation.reached, deviation.timed_out, deviation.stopped);
-                }
-                twitch->returning(deviation.note);
-                //  Not one button pressed (Claude refused the idea, say): the
-                //  game is where the path left it, so no reset for the viewers
-                //  to sit through.
-                if (deviation.played && deviation.untouched){
-                    env.log("Twitch: back to the path. Nothing was pressed in the detour: no reset needed.", COLOR_BLUE);
-                }else if (deviation.played){
-                    env.log(
-                        "Twitch: back to the path. Soft resetting to the save at the start of " +
-                        segment_name(script.segments[current_segment]) + ".",
-                        COLOR_BLUE
-                    );
-                    reset_to_save();
-                }
-                twitch->deviation_ended();
+                play_waiting_detour("at the start of " + segment_name(script.segments[current_segment]));
+            }
+        }catch (StoryChatDetourNow& now){
+            //  A detour of the chat waits (run_segment()): it is played from
+            //  between two steps, then the last save is loaded again and the
+            //  path goes on from it. Where Claude pressed nothing, the game
+            //  is where the path left it: on from that step.
+            take_resume();
+            bool reset = false;
+            if (twitch && twitch->waiting()){
+                reset = play_waiting_detour(
+                    "(" + std::string(script.segments[resume_segment].id) + " step " + std::to_string(resume_step + 1) + ")"
+                );
+            }
+            rt.walking_leg = -1;
+            if (reset){
+                rt.talk_alt_back = DPAD_NONE;      //  The save is loaded again.
+                current_segment = resume_segment;
+                current_step = resume_step;
+            }else{
+                current_step = now.step;
             }
         }catch (OperationFailedException& e){
             take_resume();

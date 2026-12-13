@@ -445,6 +445,10 @@ struct StoryRuntime{
     //  Called after each save with where to go on from it (the segment
     //  and its step, counted from 1).
     std::function<void(const std::string& segment_id, size_t step)> on_saved;
+    //  With the Twitch chat: true while a detour that won the chat's vote
+    //  waits to be played. run_segment() then stops at the first save in
+    //  the middle of the segment for it (not only at the segment's end).
+    std::function<bool()> chat_detour_waiting;
     //  The game saved and story_saved() has not noted it yet: a stop in
     //  between (see story_save_and_note()).
     bool save_unnoted = false;
