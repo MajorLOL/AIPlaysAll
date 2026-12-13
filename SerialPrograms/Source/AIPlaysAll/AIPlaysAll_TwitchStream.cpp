@@ -1501,9 +1501,9 @@ Choice Stream::rescue_vote(const std::string& what, CancellableScope& scope){
         m_poll.open_rescue(what, now);
         if (online){
             say_locked(
-                "\xF0\x9F\x86\x98 RESCUE MISSION! The auto play is stuck at " + what + ". Give Claude a tip with "
-                "!tip <idea> and vote with !1 !2 !3 (" + clock_text(m_poll.rules().vote_ms) + "). Claude then has "
-                "at most 10 minutes to get past it."
+                "\xF0\x9F\x86\x98 RESCUE MISSION! The auto play is stuck at " + place_for_viewers(what) + ". Tip with "
+                "!tip <idea>, vote with !1 !2 !3 (" + clock_text(m_poll.rules().vote_ms) + "). Then Claude gets "
+                "10 minutes to get past it."
             );
             give_up = now + m_poll.rules().vote_ms + 10 * 1000;
         }else{

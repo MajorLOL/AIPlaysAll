@@ -388,6 +388,10 @@ private:
 };
 //  "9:59"
 std::string clock_text(int64_t ms);
+//  Where a program is stuck, for viewers: "C11_02_ZAPDOS (Zapdos in the
+//  Power Plant (Ultra Balls; ...))" -> "Zapdos in the Power Plant". The id
+//  of the story's part and the notes in brackets go; what has neither stays.
+std::string place_for_viewers(const std::string& where);
 
 //  The speedrun mode: a detour that is done early leaves its spare time to
 //  the next one. The next one's limit is "base_ms" and the bank, never

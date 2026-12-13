@@ -445,8 +445,18 @@ void Agent::finish_tool(const PendingCall& call, ToolResult result){
             },
         };
     }
-    if (result.is_error){
+    //  The API takes "is_error" only with text alone ("all content must be
+    //  type `text` if `is_error` is true"): a failed call with a picture
+    //  (AI Plays: the routine gave up, and the look after it) keeps the
+    //  picture, and says in its text that it failed. (13 December 2026: the
+    //  Twitch rescue at Zapdos ended on that refusal.)
+    if (result.is_error && result.image.isEmpty()){
         block["is_error"] = true;
+    }else if (result.is_error){
+        block["content"] = QJsonArray{
+            text_block("The call failed: " + text),
+            block["content"].toArray().at(1),
+        };
     }
     m_results.append(block);
     if (m_events.tool_end){

@@ -20,7 +20,6 @@
 #include <QPainterPath>
 #include <QSslSocket>
 #include <QTextLayout>
-#include "AIPlaysAll_StreamPanel.h"
 #include "AIPlaysAll_DirectStreamScene.h"
 
 //#include <iostream>
@@ -32,13 +31,135 @@ namespace AIPlaysAll{
 namespace DirectStream{
 
 
+int chat_head_height(double scale){
+    return std::max(12, (int)std::lround(34 * scale)) & ~1;
+}
+
 SceneParts scene_parts(int width, int height, bool chat, bool overlay){
-    const StreamPanel::SceneLayout layout = StreamPanel::scene_layout(width, height, chat);
+    width = std::max(width, 16);
+    height = std::max(height, 16);
     SceneParts parts;
-    parts.game = layout.game;
-    parts.chat = chat ? layout.chat : QRect();
-    parts.overlay = overlay ? layout.overlay : QRect();
+    parts.scale = height / 720.0;
+    const int margin = std::max(2, (int)std::lround(8 * parts.scale)) & ~1;
+    if (!chat){
+        //  The game fills the picture; the card in its top right corner.
+        parts.game = QRect(0, 0, width, height);
+        if (overlay){
+            const int box = std::max(16, (int)std::lround(width * 0.26)) & ~1;
+            parts.overlay = QRect(width - box - 2 * margin, 2 * margin, box, height * 6 / 10);
+        }
+        return parts;
+    }
+    //  A column on the right: the card at its top, the chat under it (the
+    //  card lies over the chat's oldest lines). The game gets all the rest,
+    //  as high as the picture (its black edges are cut off by the stream).
+    const int column = std::clamp((int)std::lround(width * 0.24), std::min(240, width / 3), width / 3) & ~1;
+    parts.chat = QRect(width - column, 0, column, height);
+    parts.game = QRect(0, 0, width - column, height);
+    if (overlay){
+        const int top = chat_head_height(parts.scale) + margin;
+        parts.overlay = QRect(parts.chat.x() + margin, top, column - 2 * margin, std::max(16, height * 2 / 3 - top));
+    }
     return parts;
+}
+
+
+//  ---------------------------------------------------------------------
+//  The black edges of the game
+//  ---------------------------------------------------------------------
+
+QRect content_area(int width, int height, const std::function<bool(int x, int y)>& dark){
+    const QRect all(0, 0, std::max(0, width), std::max(0, height));
+    if (width < 16 || height < 16){
+        return all;
+    }
+    //  A line is black when all of 64 points on it are.
+    const int samples = 64;
+    const auto column_dark = [&](int x){
+        for (int c = 0; c < samples; c++){
+            if (!dark(x, (int)((int64_t)c * (height - 1) / (samples - 1)))){
+                return false;
+            }
+        }
+        return true;
+    };
+    const auto row_dark = [&](int y){
+        for (int c = 0; c < samples; c++){
+            if (!dark((int)((int64_t)c * (width - 1) / (samples - 1)), y)){
+                return false;
+            }
+        }
+        return true;
+    };
+    int left = 0;
+    while (left < width && column_dark(left)){
+        left++;
+    }
+    if (left >= width){
+        return all;     //  all black
+    }
+    int right = width - 1;
+    while (right > left && column_dark(right)){
+        right--;
+    }
+    int top = 0;
+    while (top < height && row_dark(top)){
+        top++;
+    }
+    int bottom = height - 1;
+    while (bottom > top && row_dark(bottom)){
+        bottom--;
+    }
+    left &= ~1;
+    top &= ~1;
+    const int w = (right + 1 - left) & ~1;
+    const int h = (bottom + 1 - top) & ~1;
+    //  Too small for the game: a dark screen with a bit of text.
+    if (w < width / 4 || h < height / 4){
+        return all;
+    }
+    return QRect(left, top, w, h);
+}
+
+QRect ContentCrop::update(int width, int height, const QRect& found){
+    const QSize size(width, height);
+    if (size != m_size){
+        m_size = size;
+        m_used = QRect(0, 0, width, height);
+        m_seen = QRect();
+        m_count = 0;
+    }
+    const QRect all(0, 0, width, height);
+    const QRect area = found.intersected(all);
+    if (area.isEmpty()){
+        return m_used;
+    }
+    if (!m_used.contains(area)){
+        //  More than the cut shows: at once.
+        m_used = m_used.united(area);
+        m_count = 0;
+        return m_used;
+    }
+    if (area == m_used){
+        m_count = 0;
+        return m_used;
+    }
+    const int slack = std::max(4, std::min(width, height) / 100);
+    const bool same = m_count > 0
+        && std::abs(area.left() - m_seen.left()) <= slack && std::abs(area.top() - m_seen.top()) <= slack
+        && std::abs(area.right() - m_seen.right()) <= slack && std::abs(area.bottom() - m_seen.bottom()) <= slack;
+    if (same){
+        m_count++;
+        m_seen = m_seen.united(area);
+    }else{
+        m_seen = area;
+        m_count = 1;
+    }
+    if (m_count >= 3){
+        m_used = m_seen;
+        m_count = 0;
+    }
+    return m_used;
 }
 
 
@@ -115,111 +236,167 @@ int wrapped_height(const QFont& font, int width, const QString& text){
     return metrics.boundingRect(QRect(0, 0, std::max(1, width), 100000), Qt::TextWordWrap | Qt::TextWrapAnywhere, text).height();
 }
 
-}
+//  The colors of a card: dark, solid, white text (on the game and on the
+//  chat alike).
+const QColor CARD_BACK(22, 18, 34);
+const QColor CARD_TEXT(255, 255, 255);
+const QColor CARD_SOFT(214, 208, 232);
+const QColor CARD_NOTE(255, 196, 92);
 
-QImage draw_progress(const StoryProgress& p, const QSize& size){
+//  The sizes of a card at "scale" (1 = a picture 720 high).
+struct CardMetrics{
+    double k;
+    int pad_x, pad_y, border, radius, gap;
+    explicit CardMetrics(double scale)
+        : k(std::max(0.25, scale))
+        , pad_x(px(14)), pad_y(px(12)), border(px(5)), radius(px(10)), gap(px(6))
+    {}
+    int px(double value) const{
+        return std::max(1, (int)std::lround(value * k));
+    }
+};
+
+//  A card as wide as "size", at its top; transparent under it.
+QImage card_image(const QSize& size){
     QImage image(size.expandedTo(QSize(1, 1)), QImage::Format_ARGB32_Premultiplied);
     image.fill(Qt::transparent);
-    if (!p.running || size.width() < 8 || size.height() < 8){
-        return image;
-    }
-    const double k = std::min(size.width() / 600.0, size.height() / 300.0);
-    const auto px = [k](double value){
-        return std::max(1, (int)std::lround(value * k));
-    };
-    const QColor accent(0x91, 0x46, 0xff);
-
-    //  The texts (in English: the stream's language).
-    const QString title = text_of(p.game);
-    QString part = text_of(p.part);
-    if (p.part_count > 0){
-        part = QString("Part %1 of %2: %3").arg(p.part_number).arg(p.part_count).arg(part);
-    }
-    if (p.chapter > 0){
-        part = QString("Chapter %1 \u00b7 %2").arg(p.chapter).arg(part);
-    }
-    const QString doing = p.doing.empty() ? QString()
-        : p.step_count > 0 ? QString("Step %1 of %2: %3").arg(p.step).arg(p.step_count).arg(text_of(p.doing))
-        : text_of(p.doing);
-    size_t had = 0;
-    for (bool b : p.badges_had){
-        had += b ? 1 : 0;
-    }
-    const QString badges = p.badges.empty() ? QString() : QString("Badges: %1 of %2").arg(had).arg(p.badges.size());
-    const QString note = text_of(p.note);
-
-    const QFont phase_font = font_of(13 * k, QFont::Bold);
-    const QFont title_font = font_of(20 * k, QFont::DemiBold);
-    const QFont small_font = font_of(15 * k, QFont::Normal);
-
-    const int pad_x = px(18);
-    const int pad_y = px(14);
-    const int border = px(6);
-    const int left = px(24);
-    const int width = std::max(px(120), std::min(size.width() - 2 * left, px(560)));
-    const int inner = width - 2 * pad_x - border;
-    const QString phase = "AUTO PLAY";
-    const QFontMetrics phase_metrics(phase_font);
-    const int pill_h = phase_metrics.height() + px(6);
-    const int pill_w = phase_metrics.horizontalAdvance(phase) + px(18);
-    std::vector<std::pair<QString, const QFont*>> lines;
-    lines.emplace_back(title, &title_font);
-    lines.emplace_back(part, &small_font);
-    lines.emplace_back(doing, &small_font);
-    lines.emplace_back(badges, &small_font);
-    lines.emplace_back(note, &small_font);
-    int height = pad_y + pill_h;
-    for (const auto& line : lines){
-        const int h = wrapped_height(*line.second, inner, line.first);
-        if (h > 0){
-            height += px(6) + h;
-        }
-    }
-    height = std::min(height + pad_y, size.height());
-    const QRect card(left, std::max(0, (size.height() - height) / 2), width, height);
-
-    QPainter painter(&image);
+    return image;
+}
+void paint_card(QPainter& painter, const QRect& card, const QColor& accent, const CardMetrics& m){
     painter.setRenderHint(QPainter::Antialiasing, true);
     painter.setRenderHint(QPainter::TextAntialiasing, true);
     QPainterPath shape;
-    shape.addRoundedRect(QRectF(card), px(14), px(14));
+    shape.addRoundedRect(QRectF(card), m.radius, m.radius);
     painter.setClipPath(shape);
-    painter.fillRect(card, QColor(20, 16, 32, 209));
-    painter.fillRect(QRect(card.left(), card.top(), border, card.height()), accent);
-    const int x = card.left() + border + pad_x;
-    int y = card.top() + pad_y;
-    const QRect pill(x, y, pill_w, pill_h);
+    painter.fillRect(card, CARD_BACK);
+    painter.fillRect(QRect(card.left(), card.top(), m.border, card.height()), accent);
+}
+//  The pill with the phase ("AUTO PLAY") at x, y: its width.
+int paint_pill(QPainter& painter, int x, int y, int h, const QFont& font, const QString& text, const QColor& back, const QColor& fore, const CardMetrics& m){
+    const int w = QFontMetrics(font).horizontalAdvance(text) + m.px(16);
+    const QRect pill(x, y, w, h);
     painter.setPen(Qt::NoPen);
-    painter.setBrush(accent);
-    painter.drawRoundedRect(pill, pill_h / 2.0, pill_h / 2.0);
-    painter.setPen(Qt::white);
-    painter.setFont(phase_font);
-    painter.drawText(pill, Qt::AlignCenter, phase);
-    y += pill_h;
-    for (const auto& line : lines){
-        const int h = wrapped_height(*line.second, inner, line.first);
-        if (h <= 0){
-            continue;
-        }
-        y += px(6);
-        painter.setFont(*line.second);
-        painter.setPen(line.second == &title_font ? QColor(Qt::white) : QColor(220, 214, 240));
-        painter.drawText(QRect(x, y, inner, h), Qt::AlignLeft | Qt::TextWordWrap | Qt::TextWrapAnywhere, line.first);
-        y += h;
+    painter.setBrush(back);
+    painter.drawRoundedRect(pill, h / 2.0, h / 2.0);
+    painter.setPen(fore);
+    painter.setFont(font);
+    painter.drawText(pill, Qt::AlignCenter, text);
+    return w;
+}
+
+}
+
+QImage draw_progress(const StoryProgress& p, const QSize& size, double scale){
+    QImage image = card_image(size);
+    if (!p.running || size.width() < 8 || size.height() < 8){
+        return image;
     }
+    const CardMetrics m(scale);
+    const QColor accent(0x91, 0x46, 0xff);
+
+    //  The texts (in English: the stream's language), short: the strip is narrow.
+    const QString title = text_of(p.game);
+    QString where;
+    if (p.chapter > 0){
+        where = QString("Chapter %1").arg(p.chapter);
+    }
+    if (p.part_count > 0){
+        where += QString(where.isEmpty() ? "" : " · ") + QString("Part %1 of %2").arg(p.part_number).arg(p.part_count);
+    }
+    const QString part = text_of(p.part);
+    const QString doing = p.doing.empty() ? QString()
+        : p.step_count > 0 ? QString("Step %1 of %2: %3").arg(p.step).arg(p.step_count).arg(text_of(p.doing))
+        : text_of(p.doing);
+    const QString note = text_of(p.note);
+
+    const QFont phase_font = font_of(12 * m.k, QFont::Bold);
+    const QFont title_font = font_of(18 * m.k, QFont::DemiBold);
+    const QFont part_font = font_of(16 * m.k, QFont::DemiBold);
+    const QFont small_font = font_of(15 * m.k, QFont::Normal);
+
+    const int width = size.width();
+    const int inner = std::max(1, width - 2 * m.pad_x - m.border);
+    const int pill_h = QFontMetrics(phase_font).height() + m.px(6);
+    const int bar_h = p.part_count > 0 ? m.px(6) : 0;
+    const int dot = p.badges.empty() ? 0 : m.px(12);
+    const int title_h = wrapped_height(title_font, inner, title);
+    const int where_h = wrapped_height(small_font, inner, where);
+    const int part_h = wrapped_height(part_font, inner, part);
+    const int doing_h = wrapped_height(small_font, inner, doing);
+    const int badges_h = dot > 0 ? std::max(dot, QFontMetrics(small_font).height()) : 0;
+    const int note_h = wrapped_height(small_font, inner, note);
+    int height = m.pad_y + pill_h;
+    for (int h : {title_h, where_h, part_h, bar_h, doing_h, badges_h, note_h}){
+        if (h > 0){
+            height += m.gap + h;
+        }
+    }
+    height = std::min(height + m.pad_y, size.height());
+    const QRect card(0, 0, width, height);
+
+    QPainter painter(&image);
+    paint_card(painter, card, accent, m);
+    const int x = m.border + m.pad_x;
+    int y = m.pad_y;
+    paint_pill(painter, x, y, pill_h, phase_font, "AUTO PLAY", accent, Qt::white, m);
+    y += pill_h;
+    const auto text = [&](const QFont& font, const QColor& color, const QString& line, int h){
+        if (h <= 0){
+            return;
+        }
+        y += m.gap;
+        painter.setFont(font);
+        painter.setPen(color);
+        painter.drawText(QRect(x, y, inner, h), Qt::AlignLeft | Qt::TextWordWrap | Qt::TextWrapAnywhere, line);
+        y += h;
+    };
+    text(title_font, CARD_TEXT, title, title_h);
+    text(small_font, CARD_SOFT, where, where_h);
+    text(part_font, CARD_TEXT, part, part_h);
+    if (bar_h > 0){
+        //  How far the story is.
+        y += m.gap;
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(QColor(255, 255, 255, 40));
+        painter.drawRoundedRect(QRect(x, y, inner, bar_h), bar_h / 2.0, bar_h / 2.0);
+        const int done = (int)((int64_t)inner * (int64_t)std::min(p.part_number, p.part_count) / (int64_t)p.part_count);
+        if (done > 0){
+            painter.setBrush(accent.lighter(130));
+            painter.drawRoundedRect(QRect(x, y, std::max(bar_h, done), bar_h), bar_h / 2.0, bar_h / 2.0);
+        }
+        y += bar_h;
+    }
+    text(small_font, CARD_SOFT, doing, doing_h);
+    if (badges_h > 0){
+        //  "Badges" and a dot for each: gold when had.
+        y += m.gap;
+        painter.setFont(small_font);
+        painter.setPen(CARD_SOFT);
+        const QString label = "Badges";
+        painter.drawText(QRect(x, y, inner, badges_h), Qt::AlignLeft | Qt::AlignVCenter, label);
+        int dx = x + QFontMetrics(small_font).horizontalAdvance(label) + m.px(8);
+        const int step = dot + m.px(4);
+        for (size_t c = 0; c < p.badges.size() && dx + dot <= x + inner; c++, dx += step){
+            const bool had = c < p.badges_had.size() && p.badges_had[c];
+            painter.setPen(had ? Qt::NoPen : QPen(QColor(255, 255, 255, 110), std::max(1, m.px(1.5))));
+            painter.setBrush(had ? QColor(0xff, 0xc8, 0x3d) : Qt::transparent);
+            painter.drawEllipse(QRect(dx, y + (badges_h - dot) / 2, dot, dot));
+        }
+        y += badges_h;
+    }
+    text(small_font, CARD_NOTE, note, note_h);
     return image;
 }
 
-QImage draw_overlay(const Twitch::StreamStatus& s, const QSize& size){
-    QImage image(size.expandedTo(QSize(1, 1)), QImage::Format_ARGB32_Premultiplied);
-    image.fill(Qt::transparent);
+QImage draw_overlay(const Twitch::StreamStatus& s, const QSize& size, double scale){
+    QImage image = card_image(size);
     if (size.width() < 8 || size.height() < 8){
         return image;
     }
     using Twitch::Phase;
-    const double k = std::min(size.width() / 600.0, size.height() / 300.0);
-    const auto px = [k](double value){
-        return std::max(1, (int)std::lround(value * k));
+    const CardMetrics m(scale);
+    const auto px = [&m](double value){
+        return m.px(value);
     };
 
     const bool voting = s.phase == Phase::VOTING;
@@ -237,28 +414,31 @@ QImage draw_overlay(const Twitch::StreamStatus& s, const QSize& size){
         : returning ? QColor(0x00, 0x1a, 0x33)
         : QColor(Qt::white);
 
-    //  The texts, as the page /overlay has them (in English: the stream's language).
-    const QString phase = s.rescue && (voting || detour) ? "RESCUE MISSION"
+    //  The texts, short (in English: the stream's language).
+    const bool rescue = s.rescue && (voting || detour);
+    const QString place = text_of(Twitch::place_for_viewers(s.rescue_what));
+    const QString phase = rescue ? "RESCUE MISSION"
         : voting ? "CHAT VOTES"
         : detour ? "CHAT DETOUR"
         : returning ? "BACK TO THE PATH"
         : "AUTO PLAY";
     const QString timer = voting || detour ? clock_text(s.remaining_ms) : QString();
-    const QString title = text_of(detour || returning ? s.deviation : s.game);
+    const QString title = rescue && voting && !place.isEmpty() ? "Stuck at " + place
+        : text_of(detour || returning ? s.deviation : s.game);
     const QString by = (detour || returning) && !s.deviation_by.empty() ? "by " + text_of(s.deviation_by) : QString();
     const QString thought = detour && !s.thought.empty() ? QString("“%1”").arg(text_of(s.thought)) : QString();
     const QString bets = detour && s.bets
-        ? QString("Will Claude make it in time? !bet yes 10 or !bet no 10   (yes %1 · no %2 coins)").arg(s.bets_yes).arg(s.bets_no)
+        ? QString("Will Claude make it? !bet yes 10 or !bet no 10  (yes %1 · no %2)").arg(s.bets_yes).arg(s.bets_no)
         : QString();
     const QString note = returning || cooldown ? text_of(s.note) : QString();
     QString hint;
     if (auto_play){
-        hint = "Spotted something special? Type !detour <idea>";
+        hint = "Spotted something? !detour <idea>";
     }else if (cooldown){
         hint = "Next detour in " + clock_text(s.cooldown_ms);
     }else if (voting){
         hint = s.rescue
-            ? "The auto play is stuck at " + text_of(s.rescue_what) + ". Give Claude a tip: !tip <idea>"
+            ? (s.choices.empty() ? QString("Give Claude a tip: !tip <idea>") : QString("Tip: !tip <idea>   Vote: !1 !2 !3"))
             : QString("Vote with !1 !2 !3");
     }
     QStringList choices;
@@ -282,87 +462,56 @@ QImage draw_overlay(const Twitch::StreamStatus& s, const QSize& size){
         ? QString("!go %1   !ignore %2").arg(s.alarm_go).arg(s.alarm_ignore)
         : QString();
 
-    const QFont phase_font = font_of(13 * k, QFont::Bold);
-    const QFont timer_font = font_of(30 * k, QFont::ExtraBold);
-    const QFont title_font = font_of(20 * k, QFont::DemiBold);
-    const QFont small_font = font_of(14 * k, QFont::Normal);
-    const QFont thought_font = font_of(16 * k, QFont::Normal, true);
-    const QFont line_font = font_of(16 * k, QFont::Normal);
-    const QFont bets_font = font_of(15 * k, QFont::DemiBold);
-    const QFont alarm_font = font_of(20 * k, QFont::ExtraBold);
-    const QFont alarm_small = font_of(15 * k, QFont::DemiBold);
+    const QFont phase_font = font_of(12 * m.k, QFont::Bold);
+    const QFont timer_font = font_of(26 * m.k, QFont::ExtraBold);
+    const QFont title_font = font_of(18 * m.k, QFont::DemiBold);
+    const QFont small_font = font_of(15 * m.k, QFont::Normal);
+    const QFont thought_font = font_of(15 * m.k, QFont::Normal, true);
+    const QFont line_font = font_of(15 * m.k, QFont::Normal);
+    const QFont bets_font = font_of(14 * m.k, QFont::DemiBold);
+    const QFont alarm_font = font_of(18 * m.k, QFont::ExtraBold);
+    const QFont alarm_small = font_of(14 * m.k, QFont::DemiBold);
 
-    //  The width: as wide as the longest line wants, 340 to 560.
-    const int pad_x = px(18);
-    const int pad_y = px(14);
-    const int border = px(6);
-    int natural = 0;
-    const auto want = [&](const QFont& font, const QString& text, int extra){
-        if (!text.isEmpty()){
-            natural = std::max(natural, QFontMetrics(font).horizontalAdvance(text) + extra);
-        }
-    };
-    want(title_font, title, 0);
-    want(small_font, note, 0);
-    want(small_font, hint, 0);
-    want(thought_font, thought, px(20));
-    want(bets_font, bets, px(20));
-    want(alarm_font, alarm, 0);
-    for (const QString& line : choices){
-        want(line_font, line, px(20));
-    }
-    const int left = px(24);
-    const int most_width = std::max(px(120), size.width() - 2 * left);
-    const int width = std::min(most_width, std::clamp(natural + 2 * pad_x + border, px(340), px(560)));
-    const int inner = width - 2 * pad_x - border;
+    const int width = size.width();
+    const int inner = std::max(1, width - 2 * m.pad_x - m.border);
 
     //  The heights.
-    const QFontMetrics phase_metrics(phase_font);
-    const int pill_h = phase_metrics.height() + px(6);
-    const int pill_w = phase_metrics.horizontalAdvance(phase) + px(18);
+    const int pill_h = QFontMetrics(phase_font).height() + px(6);
     const int top_h = std::max(pill_h, QFontMetrics(timer_font).height());
     const int alarm_h = alarm.isEmpty() ? 0
-        : px(10) + QFontMetrics(alarm_font).height() + QFontMetrics(alarm_small).height() + px(10);
+        : px(8) + wrapped_height(alarm_font, inner, alarm) + QFontMetrics(alarm_small).height() + px(8);
     const int title_h = wrapped_height(title_font, inner, title);
     const int by_h = wrapped_height(small_font, inner, by);
-    const int thought_h = thought.isEmpty() ? 0 : wrapped_height(thought_font, inner - px(20), thought) + px(12);
-    const int bets_h = bets.isEmpty() ? 0 : wrapped_height(bets_font, inner - px(20), bets) + px(10);
+    const int thought_h = thought.isEmpty() ? 0 : wrapped_height(thought_font, inner - px(16), thought) + px(10);
+    const int bets_h = bets.isEmpty() ? 0 : wrapped_height(bets_font, inner - px(16), bets) + px(8);
     std::vector<int> choice_h;
     for (const QString& line : choices){
-        choice_h.push_back(wrapped_height(line_font, inner - px(20), line) + px(10));
+        choice_h.push_back(wrapped_height(line_font, inner - px(16), line) + px(8));
     }
     const int note_h = wrapped_height(small_font, inner, note);
     const int hint_h = wrapped_height(small_font, inner, hint);
 
-    int height = pad_y + alarm_h + top_h;
-    if (title_h > 0) height += px(8) + title_h;
+    int height = m.pad_y + alarm_h + top_h;
+    if (title_h > 0) height += m.gap + title_h;
     if (by_h > 0) height += px(2) + by_h;
-    if (thought_h > 0) height += px(8) + thought_h;
-    if (bets_h > 0) height += px(8) + bets_h;
+    if (thought_h > 0) height += m.gap + thought_h;
+    if (bets_h > 0) height += m.gap + bets_h;
     if (!choice_h.empty()){
-        height += px(5);
+        height += px(2);
         for (int h : choice_h){
             height += px(5) + h;
         }
     }
-    if (note_h > 0) height += px(8) + note_h;
-    if (hint_h > 0) height += px(8) + hint_h;
-    height += pad_y;
-
-    const int bottom = size.height() - px(24);
-    const QRect card(left, std::max(0, bottom - height), width, height);
+    if (note_h > 0) height += m.gap + note_h;
+    if (hint_h > 0) height += m.gap + hint_h;
+    height = std::min(height + m.pad_y, size.height());
+    const QRect card(0, 0, width, height);
 
     QPainter painter(&image);
-    painter.setRenderHint(QPainter::Antialiasing, true);
-    painter.setRenderHint(QPainter::TextAntialiasing, true);
-    QPainterPath shape;
-    shape.addRoundedRect(QRectF(card), px(14), px(14));
-    painter.setClipPath(shape);
-    painter.fillRect(card, QColor(20, 16, 32, 209));
-    painter.fillRect(QRect(card.left(), card.top(), border, card.height()), accent);
+    paint_card(painter, card, accent, m);
 
-    const int x = card.left() + border + pad_x;
-    int y = card.top();
+    const int x = m.border + m.pad_x;
+    int y = 0;
     if (alarm_h > 0){
         //  Flashes twice a second, as the page does.
         const bool bright = (QDateTime::currentMSecsSinceEpoch() / 250) % 2 == 0;
@@ -373,30 +522,23 @@ QImage draw_overlay(const Twitch::StreamStatus& s, const QSize& size){
         painter.fillRect(QRect(card.left(), y, card.width(), alarm_h), gradient);
         painter.setPen(QColor(0x1a, 0x10, 0x20));
         painter.setFont(alarm_font);
-        const int alarm_line = QFontMetrics(alarm_font).height();
-        painter.drawText(QRect(x, y + px(10), inner, alarm_line), Qt::AlignLeft | Qt::AlignVCenter, alarm);
+        const int alarm_line = wrapped_height(alarm_font, inner, alarm);
+        painter.drawText(QRect(x, y + px(8), inner, alarm_line), Qt::AlignLeft | Qt::TextWordWrap | Qt::TextWrapAnywhere, alarm);
         painter.setFont(alarm_small);
-        painter.drawText(QRect(x, y + px(10) + alarm_line, inner, QFontMetrics(alarm_small).height()), Qt::AlignLeft | Qt::AlignVCenter, alarm_votes);
+        painter.drawText(QRect(x, y + px(8) + alarm_line, inner, QFontMetrics(alarm_small).height()), Qt::AlignLeft | Qt::AlignVCenter, alarm_votes);
         y += alarm_h;
     }
-    y += pad_y;
+    y += m.pad_y;
 
     //  The phase and the timer.
-    {
-        const QRect pill(x, y + (top_h - pill_h) / 2, pill_w, pill_h);
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(accent);
-        painter.drawRoundedRect(pill, pill_h / 2.0, pill_h / 2.0);
-        painter.setPen(on_accent);
-        painter.setFont(phase_font);
-        painter.drawText(pill, Qt::AlignCenter, phase);
-        if (!timer.isEmpty()){
-            painter.setPen(Qt::white);
-            painter.setFont(timer_font);
-            painter.drawText(QRect(x, y, inner, top_h), Qt::AlignRight | Qt::AlignVCenter, timer);
-        }
-        y += top_h;
+    paint_pill(painter, x, y + (top_h - pill_h) / 2, pill_h, phase_font, phase, accent, on_accent, m);
+    if (!timer.isEmpty()){
+        painter.setPen(CARD_TEXT);
+        painter.setFont(timer_font);
+        painter.drawText(QRect(x, y, inner, top_h), Qt::AlignRight | Qt::AlignVCenter, timer);
     }
+    y += top_h;
+
     const auto text_block = [&](const QFont& font, const QColor& color, const QString& text, int h, int gap){
         if (h <= 0){
             return;
@@ -411,40 +553,40 @@ QImage draw_overlay(const Twitch::StreamStatus& s, const QSize& size){
         if (h <= 0){
             return;
         }
-        y += px(8);
+        y += m.gap;
         painter.setPen(Qt::NoPen);
         painter.setBrush(back);
-        painter.drawRoundedRect(QRect(x, y, inner, h), px(8), px(8));
-        painter.setPen(Qt::white);
+        painter.drawRoundedRect(QRect(x, y, inner, h), px(6), px(6));
+        painter.setPen(CARD_TEXT);
         painter.setFont(font);
-        painter.drawText(QRect(x + px(10), y + pad_v, inner - px(20), h - 2 * pad_v), Qt::TextWordWrap | Qt::TextWrapAnywhere, text);
+        painter.drawText(QRect(x + px(8), y + pad_v, inner - px(16), h - 2 * pad_v), Qt::TextWordWrap | Qt::TextWrapAnywhere, text);
         y += h;
     };
-    text_block(title_font, Qt::white, title, title_h, px(8));
-    text_block(small_font, QColor(255, 255, 255, 191), by, by_h, px(2));
-    boxed(thought_font, QColor(255, 255, 255, 20), thought, thought_h, px(6));
-    boxed(bets_font, QColor(255, 210, 63, 46), bets, bets_h, px(5));
+    text_block(title_font, CARD_TEXT, title, title_h, m.gap);
+    text_block(small_font, CARD_SOFT, by, by_h, px(2));
+    boxed(thought_font, QColor(255, 255, 255, 24), thought, thought_h, px(5));
+    boxed(bets_font, QColor(255, 210, 63, 56), bets, bets_h, px(4));
     if (!choice_h.empty()){
-        y += px(5);
+        y += px(2);
         for (size_t c = 0; c < (size_t)choices.size(); c++){
             y += px(5);
             const QRect row(x, y, inner, choice_h[c]);
             QPainterPath row_shape;
-            row_shape.addRoundedRect(QRectF(row), px(8), px(8));
+            row_shape.addRoundedRect(QRectF(row), px(6), px(6));
             painter.save();
             painter.setClipPath(row_shape, Qt::IntersectClip);
-            painter.fillRect(row, QColor(255, 255, 255, 20));
+            painter.fillRect(row, QColor(255, 255, 255, 24));
             const int bar = (int)((int64_t)inner * (int64_t)s.choices[c].votes / (int64_t)most);
-            painter.fillRect(QRect(x, y, bar, choice_h[c]), QColor(245, 180, 0, 89));
+            painter.fillRect(QRect(x, y, bar, choice_h[c]), QColor(245, 180, 0, 96));
             painter.restore();
-            painter.setPen(Qt::white);
+            painter.setPen(CARD_TEXT);
             painter.setFont(line_font);
-            painter.drawText(row.adjusted(px(10), px(5), -px(10), -px(5)), Qt::TextWordWrap | Qt::TextWrapAnywhere, choices[c]);
+            painter.drawText(row.adjusted(px(8), px(4), -px(8), -px(4)), Qt::TextWordWrap | Qt::TextWrapAnywhere, choices[c]);
             y += choice_h[c];
         }
     }
-    text_block(small_font, QColor(255, 255, 255, 217), note, note_h, px(8));
-    text_block(small_font, QColor(255, 255, 255, 217), hint, hint_h, px(8));
+    text_block(small_font, CARD_NOTE, note, note_h, m.gap);
+    text_block(small_font, CARD_SOFT, hint, hint_h, m.gap);
     return image;
 }
 
@@ -487,18 +629,17 @@ QImage draw_chat(const std::vector<ChatLine>& lines, const QString& channel, boo
     if (size.width() < 16 || size.height() < 16){
         return image;
     }
-    const double k = size.height() / 1080.0;
-    const int pad = std::max(4, (int)std::lround(16 * k));
-    const QFont font = font_of(std::max(10.0, 21 * k), QFont::Normal);
+    const double k = size.height() / 720.0;
+    const int pad = std::max(4, (int)std::lround(10 * k));
+    const QFont font = font_of(std::max(10.0, 15 * k), QFont::Normal);
     QFont bold = font;
     bold.setWeight(QFont::Bold);
-    const QFontMetrics metrics(font);
 
     QPainter painter(&image);
     painter.setRenderHint(QPainter::TextAntialiasing, true);
 
-    //  The head: "Chat" and the channel.
-    const int head = metrics.height() * 2;
+    //  The head: "Chat" and the channel (as high as scene_parts() leaves it).
+    const int head = chat_head_height(k);
     painter.fillRect(QRect(0, 0, size.width(), head), QColor(0x0e, 0x0e, 0x10));
     painter.fillRect(QRect(0, head - 1, size.width(), 1), QColor(0x2f, 0x2f, 0x35));
     painter.setFont(bold);
@@ -518,6 +659,7 @@ QImage draw_chat(const std::vector<ChatLine>& lines, const QString& channel, boo
     }
 
     painter.setClipRect(QRect(0, head, size.width(), size.height() - head));
+    const int space = std::max(2, (int)std::lround(6 * k));
     for (size_t c = lines.size(); c-- > 0 && bottom > head;){
         const ChatLine& line = lines[c];
         const QString full = line.name + ": " + line.text;
@@ -550,7 +692,7 @@ QImage draw_chat(const std::vector<ChatLine>& lines, const QString& channel, boo
         const int h = (int)std::ceil(height);
         bottom -= h;
         layout.draw(&painter, QPointF(pad, bottom));
-        bottom -= std::max(2, (int)std::lround(8 * k));
+        bottom -= space;
     }
     return image;
 }
@@ -904,10 +1046,37 @@ int run_scene_self_check(QString& log){
         check(plain.game == QRect(0, 0, 1280, 720), "without the chat the game fills the picture");
         check(plain.chat.isEmpty(), "without the chat no column");
         check(!plain.overlay.isEmpty() && QRect(0, 0, 1280, 720).contains(plain.overlay), "the overlay is on the picture");
+        check(plain.scale == 1.0 && scene_parts(1920, 1080, false, true).scale == 1.5, "the text grows with the picture");
         const SceneParts chat = scene_parts(1280, 720, true, false);
         check(!chat.chat.isEmpty() && chat.chat.right() == 1279, "the chat is a column on the right");
         check(!chat.game.intersects(chat.chat), "the game and the chat do not overlap");
+        check(chat.game.height() == 720, "the game is as high as the picture");
         check(chat.overlay.isEmpty(), "no overlay when it is off");
+        const SceneParts both = scene_parts(1280, 720, true, true);
+        check(both.chat.contains(both.overlay) && both.overlay.top() >= chat_head_height(both.scale), "the card is in the column, under its head");
+    }
+
+    //  The black edges of the game.
+    {
+        //  A game of 960 x 640 in the middle of 1280 x 720.
+        const QRect game(160, 40, 960, 640);
+        const auto dark = [&](int x, int y){
+            return !game.contains(x, y);
+        };
+        check(content_area(1280, 720, dark) == game, "the black edges are found");
+        check(content_area(1280, 720, [](int, int){ return true; }) == QRect(0, 0, 1280, 720), "all black: all of it");
+        check(content_area(1280, 720, [](int x, int y){ return !(x > 600 && x < 700 && y > 300 && y < 400); }) == QRect(0, 0, 1280, 720),
+            "a bit of text on black is not the game");
+        check(content_area(1280, 720, [](int, int){ return false; }) == QRect(0, 0, 1280, 720), "no edges: all of it");
+
+        ContentCrop crop;
+        check(crop.update(1280, 720, game) == QRect(0, 0, 1280, 720), "a smaller cut not at once");
+        crop.update(1280, 720, game);
+        check(crop.update(1280, 720, game) == game, "a smaller cut after three times");
+        check(crop.update(1280, 720, QRect(0, 0, 1280, 720)) == QRect(0, 0, 1280, 720), "a bigger one at once");
+        crop.update(1280, 720, game);
+        crop.update(1280, 720, QRect(300, 200, 400, 300));
+        check(crop.update(1280, 720, game) == QRect(0, 0, 1280, 720), "a cut that changes is not taken");
     }
 
     //  Laying layers on NV12.
@@ -942,7 +1111,7 @@ int run_scene_self_check(QString& log){
         check(std::abs((int)y_plane[0] - 63) <= 1 && uv_plane[1] > 200, "red is red (BT.709)");
     }
 
-    //  The overlay: a card at the bottom left of its box, nothing at the top right.
+    //  The overlay: a card at the top of its box, nothing under it.
     {
         Twitch::StreamStatus status;
         status.phase = Twitch::Phase::VOTING;
@@ -953,19 +1122,23 @@ int run_scene_self_check(QString& log){
         a.by = "ash";
         a.votes = 3;
         status.choices.push_back(a);
-        const QImage card = draw_overlay(status, QSize(400, 200));
-        check(card.size() == QSize(400, 200), "the overlay has its size");
-        check(qAlpha(card.pixel(30, 170)) > 150, "the overlay draws its card");
-        check(qAlpha(card.pixel(395, 5)) == 0, "the overlay is transparent around its card");
+        const QImage card = draw_overlay(status, QSize(300, 400), 1.0);
+        check(card.size() == QSize(300, 400), "the overlay has its size");
+        check(qAlpha(card.pixel(30, 20)) == 255, "the overlay draws its card, solid");
+        check(qAlpha(card.pixel(150, 395)) == 0, "the overlay is transparent under its card");
         status.alarm = true;
         status.alarm_what = "a shiny Pidgey";
-        check(!draw_overlay(status, QSize(400, 200)).isNull(), "the overlay draws the shiny alarm");
-        check(!draw_overlay(status, QSize(4, 4)).isNull(), "a tiny overlay does not fail");
+        check(!draw_overlay(status, QSize(300, 400), 1.0).isNull(), "the overlay draws the shiny alarm");
+        check(!draw_overlay(status, QSize(4, 4), 1.0).isNull(), "a tiny overlay does not fail");
+        status.alarm = false;
+        status.rescue = true;
+        status.rescue_what = "C11_02_ZAPDOS (Zapdos in the Power Plant (Ultra Balls))";
+        check(qAlpha(draw_overlay(status, QSize(300, 400), 1.5).pixel(30, 20)) == 255, "the rescue card is drawn");
     }
     //  Without the chat: where the story is.
     {
         StoryProgress progress;
-        check(qAlpha(draw_progress(progress, QSize(400, 200)).pixel(30, 100)) == 0, "no story: the progress card is empty");
+        check(qAlpha(draw_progress(progress, QSize(300, 400), 1.0).pixel(30, 20)) == 0, "no story: the progress card is empty");
         progress.running = true;
         progress.game = "Pokemon FireRed: AutoStory";
         progress.chapter = 8;
@@ -977,10 +1150,10 @@ int run_scene_self_check(QString& log){
         progress.doing = "Grind: Pokemon Mansion";
         progress.badges = {"Boulder", "Cascade"};
         progress.badges_had = {true, false};
-        const QImage card = draw_progress(progress, QSize(400, 200));
-        check(card.size() == QSize(400, 200) && qAlpha(card.pixel(30, 100)) > 150, "the progress card is drawn");
-        check(qAlpha(card.pixel(395, 5)) == 0, "the progress card is transparent around it");
-        check(!draw_progress(progress, QSize(4, 4)).isNull(), "a tiny progress card does not fail");
+        const QImage card = draw_progress(progress, QSize(300, 400), 1.0);
+        check(card.size() == QSize(300, 400) && qAlpha(card.pixel(30, 20)) == 255, "the progress card is drawn");
+        check(qAlpha(card.pixel(150, 395)) == 0, "the progress card is transparent under it");
+        check(!draw_progress(progress, QSize(4, 4), 1.0).isNull(), "a tiny progress card does not fail");
     }
 
     //  The chat: what Twitch sends, and what a moderator removes.

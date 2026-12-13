@@ -1306,12 +1306,16 @@ void AutoStory::run_segment(
                         rt.battle.catch_legendary = true;
                         rt.battle.weaken_legendary = (flags & 1) != 0;
                         rt.battle.legendary_master = (flags & 2) != 0;
+                        if (rt.battle.weaken_legendary){
+                            rt.battle.weaken_party = rt.team;
+                        }
                     }
                     ~Legendary(){
                         rt.battle.legendary_species.clear();
                         rt.battle.catch_legendary = false;
                         rt.battle.weaken_legendary = false;
                         rt.battle.legendary_master = false;
+                        rt.battle.weaken_party.clear();
                     }
                 } legendary(rt, step.p2 < 0 ? 0 : step.p2, label);
                 //  p2 & 4: the story comes back for it. (Set before the

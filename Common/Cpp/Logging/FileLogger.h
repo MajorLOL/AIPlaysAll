@@ -9,6 +9,7 @@
 #ifndef PokemonAutomation_Logging_FileLogger_H
 #define PokemonAutomation_Logging_FileLogger_H
 
+#include <chrono>
 #include <deque>
 #include "Common/Cpp/Concurrency/Mutex.h"
 #include "Common/Cpp/Concurrency/ConditionVariable.h"
@@ -89,6 +90,11 @@ private:
     ConditionVariable m_cv;
     bool m_stopping;
     std::deque<std::pair<std::string, Color>> m_queue;
+
+    //  AIPlaysAll: when the rename for the rotation fails (Windows: another
+    //  process has the file open), it is tried again only after this time,
+    //  not every 100 lines. Only the logger's own thread uses it.
+    std::chrono::steady_clock::time_point m_next_rotation_try;
 
     AsyncTask m_thread;
 };

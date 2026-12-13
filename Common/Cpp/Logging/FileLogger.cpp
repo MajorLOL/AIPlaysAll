@@ -154,6 +154,15 @@ void FileLogger::rotate_log_file(){
         return;
     }
 
+    //  AIPlaysAll: a rename that failed is not tried again for a while.
+    //  (Build 0.3.9.4, 13 December 2026: the log was past 50 MB, the
+    //  rename failed every time, "Failed to rename log file" came every 10
+    //  seconds for four hours, and the file was closed and opened each time.)
+    const auto now = std::chrono::steady_clock::now();
+    if (now < m_next_rotation_try){
+        return;
+    }
+
     // Check file size
     Filesystem::Path file_path(m_config.file_path);
     std::error_code ec;
@@ -175,7 +184,8 @@ void FileLogger::rotate_log_file(){
     // Rename current file to backup
     Filesystem::rename(file_path, backup_path, ec);
     if (ec){
-        std::cerr << "Failed to rename log file: " << ec.message() << std::endl;
+        m_next_rotation_try = now + std::chrono::minutes(30);
+        std::cerr << "Failed to rename log file: " << ec.message() << " Next try in 30 minutes." << std::endl;
     }
 
     // Re-open the file (creates a new, empty file)

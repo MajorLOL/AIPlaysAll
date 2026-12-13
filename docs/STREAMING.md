@@ -30,7 +30,7 @@ Options in the part **Stream** of the panel:
 - **Quality:** 720p at 30 frames a second is the default and the lightest; 1080p at 60 needs a fast upload.
 - **The game on the stream:** *Automatic* takes the capture card while it gives pictures and the phone when it does not; or always one of them.
 - **Overlay of the chat's game:** the vote, the detour and its timer, Claude's thought, the bets and the shiny alarm, while a program reads the chat. While FRLG AutoStory runs, the top of the card shows the chapter, the part of the story, the step, the last save and the badges (counted from the story, not read from the game), also without the chat. No program: no overlay.
-- **Chat column:** the chat of the channel on the right, the game next to it and the overlay under the game. AIPlaysAll reads the chat without an account; a message a moderator deletes, and the messages of a viewer who gets a timeout or ban, leave the column too.
+- **Chat column:** the chat of the channel on the right, with the overlay card at its top (over the oldest lines) and the game as high as the picture next to it. Black edges around the game (a GBA game in the middle of a 16:9 picture, a phone with bars) are cut off, so the game is as big as the space allows. The card's text is as big at 720p as at 1080p. AIPlaysAll reads the chat without an account; a message a moderator deletes, and the messages of a viewer who gets a timeout or ban, leave the column too.
 - **Ask before the stream stops.**
 
 The game itself stays YUV (NV12) all the way: only the parts of the overlay and the chat are drawn and laid on it. Not tried with Twitch, a real card or a phone yet: the program's own test encodes two seconds of a made-up picture with the overlay and the chat column to a file.

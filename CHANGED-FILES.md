@@ -1,13 +1,13 @@
 # AIPlaysAll: the files that differ from Pokémon Automation
 
-Every file that was added (A), changed (M) or removed (D) compared with Pokémon Automation's Arduino-Source at commit `743ac0d225d1d7a756d4b861e901c0fc4217eaee` ("run distortion augmentation on test UI (#1949)", `main` of 21 November 2026), the base of this code; as of build 102. 278 added, 138 changed, 0 removed, 416 in all. The reasons are in [CHANGES.md](CHANGES.md). The lines of each change: `git remote add upstream https://github.com/PokemonAutomation/Arduino-Source.git`, `git fetch upstream`, then `git diff 743ac0d225d1d7a756d4b861e901c0fc4217eaee HEAD`.
+Every file that was added (A), changed (M) or removed (D) compared with Pokémon Automation's Arduino-Source at commit `743ac0d225d1d7a756d4b861e901c0fc4217eaee` ("run distortion augmentation on test UI (#1949)", `main` of 21 November 2026), the base of this code; as of build 102. 278 added, 140 changed, 0 removed, 418 in all. The reasons are in [CHANGES.md](CHANGES.md). The lines of each change: `git remote add upstream https://github.com/PokemonAutomation/Arduino-Source.git`, `git fetch upstream`, then `git diff 743ac0d225d1d7a756d4b861e901c0fc4217eaee HEAD`.
 
 | Where | Added | Changed | Removed |
 |---|---|---|---|
 | `(top folder)` | 4 | 2 | 0 |
 | `.github/workflows` | 2 | 0 | 8 |
 | `3rdParty/FFmpeg-7.1` | 41 | 0 | 0 |
-| `Common/Cpp` | 2 | 9 | 0 |
+| `Common/Cpp` | 2 | 11 | 0 |
 | `Common/Qt` | 0 | 2 | 0 |
 | `IconResource` | 3 | 6 | 0 |
 | `SerialPrograms (build files)` | 0 | 1 | 0 |
@@ -72,6 +72,8 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `Common/Cpp/Cryptography/SecretSeal.h`
 - M `Common/Cpp/ExpressionEvaluator.cpp`
 - M `Common/Cpp/ListenerSet.h`
+- M `Common/Cpp/Logging/FileLogger.cpp`
+- M `Common/Cpp/Logging/FileLogger.h`
 - M `Common/Cpp/Logging/LastLogTracker.cpp`
 - M `Common/Cpp/Options/StringOption.cpp`
 - M `Common/Cpp/SerialConnection/SerialConnectionPOSIX.h`
