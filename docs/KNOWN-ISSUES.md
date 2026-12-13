@@ -16,3 +16,4 @@ How to keep this list:
 - **Pokémon GO models** (the pictures it learns the screens from) are still only made on a Raspberry Pi; without one, copy them into `PokemonGo/models` yourself.
 - **Most consoles** other than the Switch have never been tried with a real console: expect setup problems, and tell us what you find.
 - **Linux and macOS** have not yet run with a board and a capture card on a real computer; the Mac app is not signed, so macOS warns about it.
+- **Streaming without OBS on Linux** finds no video encoder unless the computer has NVIDIA graphics (and that is untried); with Intel or AMD graphics, stream with OBS.

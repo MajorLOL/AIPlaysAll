@@ -6,9 +6,9 @@ Since December 2026 AIPlaysAll is also built for **Linux** (x86-64, an AppImage)
 
 ## Where to get it
 
-**Linux:** on the page of each build under *Releases* on GitHub, next to the Windows zip: `AIPlaysAll-Linux-x86_64.tar.gz` (and the same as a `.zip`, which the program uses to update itself), each with its SHA-256. It is added a few minutes after the Windows zip.
+**Linux:** on the page of each build under *Releases* on GitHub, next to the Windows zip: `AIPlaysAll-Linux-x86_64.tar.gz` (and the same as a `.zip`, which the program uses to update itself), each with its SHA-256. It is added after the Windows zip, usually within half an hour (longer when GitHub has few machines free). Now and then a build gets no Linux files, for instance when a newer one was merged right after it: take the build before or after it. The program on Linux only offers an update to a build that has the Linux files.
 
-**macOS:** in the run of the workflow **AIPlaysAll - Linux and macOS build** on GitHub (Actions), under *Artifacts*: `AIPlaysAll-macOS` (`AIPlaysAll-macOS-arm64.dmg`, with its SHA-256). The Linux build is there too (`AIPlaysAll-Linux`), also for pull requests.
+**macOS:** from builds after 13 December 2026, on the same page: `AIPlaysAll-macOS-arm64.dmg`, with its SHA-256, added together with the Linux files. Every build is also in the run of the workflow **AIPlaysAll - Linux and macOS build** on GitHub (Actions), under *Artifacts* (`AIPlaysAll-macOS` and `AIPlaysAll-Linux`, also for pull requests; you need to be signed in to GitHub there).
 
 ## Linux
 
@@ -35,7 +35,7 @@ Or, in Terminal, once: `xattr -dr com.apple.quarantine ~/Applications/AIPlaysAll
 |---|---|
 | Programs, capture card, board, AI Play, Pokémon GO with the phone on USB, the watch page | The same as on Windows (adb comes from Google's platform-tools for Linux or macOS). |
 | Several installations | Each opens its own window (on Windows they open inside the main window). Two installations with the same capture card or board share it as on Windows: the second shows the picture of the first, and a program takes the card when it starts. |
-| Streaming to Twitch | Linux: NVIDIA's encoder or x264, if the FFmpeg that came with Qt has one. macOS: Apple's VideoToolbox. Not tried on a real stream yet. |
+| Streaming to Twitch without OBS | Linux: only with NVIDIA's encoder, if the FFmpeg that came with Qt has it (that FFmpeg has no x264, for its licence; Intel and AMD graphics are not used yet). Without it the program says that there is no H.264 encoder: stream with OBS instead. macOS: Apple's VideoToolbox. Not tried on a real stream on either yet. |
 | Updates from inside the program | Linux: as on Windows (About, or the question at the start), when you run the AppImage of a release. macOS: download the new build yourself. |
 | Crash report | Works: Debug/Crash-<time>/ with what happened, the stack (library + offset) and the end of the log, offered at the next start. There is no minidump. |
 

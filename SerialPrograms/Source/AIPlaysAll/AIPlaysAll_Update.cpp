@@ -118,6 +118,18 @@ int build_of_this_program(const QString& build){
 }
 
 
+bool release_has_package(const QJsonObject& release){
+    if (!release.value("assets").isArray()){
+        return true;
+    }
+    for (const QJsonValue& asset : release.value("assets").toArray()){
+        if (asset.toObject().value("name").toString() == PACKAGE_FILE_NAME){
+            return true;
+        }
+    }
+    return false;
+}
+
 bool newest_build(const QByteArray& json, LatestBuild& latest, QString& error, UpdateChannel channel){
     latest = LatestBuild();
     QJsonParseError parse;
@@ -139,6 +151,11 @@ bool newest_build(const QByteArray& json, LatestBuild& latest, QString& error, U
         if (build <= latest.build){
             continue;
         }
+#if defined(_WIN32) || defined(__linux__)
+        if (!release_has_package(release)){
+            continue;
+        }
+#endif
         latest.build = build;
         latest.date.clear();
         const QRegularExpressionMatch date = date_pattern.match(release.value("published_at").toString());
