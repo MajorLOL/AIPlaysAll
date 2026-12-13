@@ -45,13 +45,13 @@ Json league_kit(){
 //  Town. The nurse first, then the Poke Mart's counter in the same room: a
 //  loss the program leaves standing puts the player in front of that nurse,
 //  and the run goes on from the step after her.
-Json league_again(const std::string& prefix, int chapter, const std::string& why){
+Json league_again(const std::string& prefix, int chapter, const std::string& why, const Json& first){
     return L(
         obj({
             {"id", prefix + "_ELITE_FOUR"}, {"chapter", chapter},
             {"title", "Elite Four again: Lorelei, Bruno, Agatha, Lance (" + why + ")"},
             {"state", obj({{"clear_flags", LEAGUE_FLAGS()}, {"vars", obj({{"VAR_MAP_SCENE_POKEMON_LEAGUE", 0}})}})},
-            {"steps", L(heal(PC("INDIGO"), "ToIndigoPlateau")) + league_kit() + L(save(), team())
+            {"steps", first + L(heal(PC("INDIGO"), "ToIndigoPlateau")) + league_kit() + L(save(), team())
                       + league_room_steps(true)},
         }),
         obj({
@@ -149,7 +149,19 @@ static Json oak_not_yet(const std::string& id){
 }
 
 Json CHAPTER13(){
-    return league_again("C13_01", 13, "prize money for Poke Balls") + L(
+    //  Bulbasaur and Squirtle: FLY first (ZAPDOS learns it, get_fly_zapdos()),
+    //  from the Pokemon Center of Cinnabar Island where chapter 12 ends, and
+    //  back there. Skipped when ZAPDOS knows FLY already.
+    Json first = arr();
+    for (const std::string& v : STARTERS){
+        if (!can_fly(v)){
+            first.push_back(only(L(v), L(obj({
+                {"unless_fly", get_fly_zapdos(v, "Route16House") + L(heal(PC("CINNABAR"), "FlyBackToCinnabarPC"))},
+                {"label", "Knows FLY?"},
+            }))));
+        }
+    }
+    return league_again("C13_01", 13, "prize money for Poke Balls", first) + L(
         oak_not_yet("C13_01_OAK"),
         obj({
             {"id", "C13_01_MOLTRES"}, {"chapter", 13},

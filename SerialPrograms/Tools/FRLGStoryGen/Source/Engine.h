@@ -143,6 +143,8 @@ struct WorldState{
     //  map -> (x,y) -> {"collision", "elevation", "behavior", "encounter"}
     std::map<std::string, std::map<XY, Json>> tile_overrides;
     std::map<std::string, bool> abilities;
+    //  The party slot that uses FLY (1: the starter, Charizard).
+    int fly_slot = 1;
     std::map<std::string, std::set<XY>> extra_blocked;
     std::map<std::string, std::set<XY>> cut_done;
     std::map<std::string, std::set<XY>> smash_done;

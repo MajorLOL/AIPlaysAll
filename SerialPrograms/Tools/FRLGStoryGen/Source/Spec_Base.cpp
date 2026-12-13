@@ -681,6 +681,28 @@ Json get_fly(const std::string& label){
     };
 }
 
+//  The party slot that uses FLY: Charizard (the starter), or ZAPDOS with the
+//  other starters (the fifth of Bulbasaur's party, the sixth of
+//  Squirtle's: it joins after the team, team_for() in the program).
+int FLY_SLOT(const std::string& starter){ return Three{5, 6, 1}.of(starter); }
+
+//  Bulbasaur and Squirtle (no Pokemon of their team learns FLY): after the
+//  Sevii Islands the story flies (the Indigo Plateau is out of reach on
+//  foot once Victory Road is reset). ZAPDOS, caught in the Power Plant in
+//  chapter 11 (level 50), learns it: HM02 from the woman in the Route 16
+//  house, FLY in place of DETECT (its moves: THUNDER WAVE, AGILITY, DETECT,
+//  DRILL PECK). No catch and no training. HMs in the TM Case: 01, 02, 03,
+//  04, 06.
+Json get_fly_zapdos(const std::string& starter, const std::string& label){
+    return {
+        talk("MAP_ROUTE16_HOUSE", {.xy = {4, 2}, .mode = "talk", .label = label + "HM02"}),
+        cutscene(1500, 30000, "HM02"),
+        setst({{"flags", {"FLAG_GOT_HM02"}}}),
+        teach(2, FLY_SLOT(starter), "FLY|DETECT", "Teach FLY to ZAPDOS"),
+        setst({{"abilities", obj({{"fly", true}})}, {"fly_slot", FLY_SLOT(starter)}}),
+    };
+}
+
 //  Fly to a town (HEAL_LOCATION_*): where the Fly map has it now; else walk
 //  there. force: also from that town itself.
 Json fly(const std::string& heal_location, const std::string& label, bool force){

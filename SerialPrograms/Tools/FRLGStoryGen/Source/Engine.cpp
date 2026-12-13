@@ -658,6 +658,9 @@ void WorldState::apply(const Json& change){
     for (const auto& kv : members("abilities")){
         abilities[kv.first] = kv.second.truthy();
     }
+    if (const Json* slot = change.get("fly_slot")){
+        fly_slot = (int)slot->as_int();
+    }
     for (const auto& m : members("blocked")){
         //  Something standing on a tile until we leave the map.
         auto& s = extra_blocked[m.first];
