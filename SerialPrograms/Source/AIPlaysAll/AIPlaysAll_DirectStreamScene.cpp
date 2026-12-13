@@ -233,7 +233,7 @@ int wrapped_height(const QFont& font, int width, const QString& text){
         return 0;
     }
     const QFontMetrics metrics(font);
-    return metrics.boundingRect(QRect(0, 0, std::max(1, width), 100000), Qt::TextWordWrap | Qt::TextWrapAnywhere, text).height();
+    return metrics.boundingRect(QRect(0, 0, std::max(1, width), 100000), Qt::TextWordWrap, text).height();
 }
 
 //  The colors of a card: dark, solid, white text (on the game and on the
@@ -388,7 +388,7 @@ QImage draw_progress(const StoryProgress& p, const QSize& size, double scale, bo
         y += m.gap;
         painter.setFont(font);
         painter.setPen(color);
-        painter.drawText(QRect(x, y, inner, h), Qt::AlignLeft | Qt::TextWordWrap | Qt::TextWrapAnywhere, line);
+        painter.drawText(QRect(x, y, inner, h), Qt::AlignLeft | Qt::TextWordWrap, line);
         y += h;
     };
     text(title_font, CARD_TEXT, title, title_h);
@@ -618,7 +618,7 @@ QImage draw_overlay(const Twitch::StreamStatus& s, const QSize& size, double sca
         painter.setPen(QColor(0x1a, 0x10, 0x20));
         painter.setFont(alarm_font);
         const int alarm_line = wrapped_height(alarm_font, inner, alarm);
-        painter.drawText(QRect(x, y + px(8), inner, alarm_line), Qt::AlignLeft | Qt::TextWordWrap | Qt::TextWrapAnywhere, alarm);
+        painter.drawText(QRect(x, y + px(8), inner, alarm_line), Qt::AlignLeft | Qt::TextWordWrap, alarm);
         painter.setFont(alarm_small);
         painter.drawText(QRect(x, y + px(8) + alarm_line, inner, QFontMetrics(alarm_small).height()), Qt::AlignLeft | Qt::AlignVCenter, alarm_votes);
         y += alarm_h;
@@ -641,7 +641,7 @@ QImage draw_overlay(const Twitch::StreamStatus& s, const QSize& size, double sca
         y += gap;
         painter.setPen(color);
         painter.setFont(font);
-        painter.drawText(QRect(x, y, inner, h), Qt::TextWordWrap | Qt::TextWrapAnywhere, text);
+        painter.drawText(QRect(x, y, inner, h), Qt::TextWordWrap, text);
         y += h;
     };
     const auto boxed = [&](const QFont& font, const QColor& back, const QString& text, int h, int pad_v){
@@ -654,7 +654,7 @@ QImage draw_overlay(const Twitch::StreamStatus& s, const QSize& size, double sca
         painter.drawRoundedRect(QRect(x, y, inner, h), px(6), px(6));
         painter.setPen(CARD_TEXT);
         painter.setFont(font);
-        painter.drawText(QRect(x + px(8), y + pad_v, inner - px(16), h - 2 * pad_v), Qt::TextWordWrap | Qt::TextWrapAnywhere, text);
+        painter.drawText(QRect(x + px(8), y + pad_v, inner - px(16), h - 2 * pad_v), Qt::TextWordWrap, text);
         y += h;
     };
     text_block(title_font, CARD_TEXT, title, title_h, m.gap);
@@ -676,7 +676,7 @@ QImage draw_overlay(const Twitch::StreamStatus& s, const QSize& size, double sca
             painter.restore();
             painter.setPen(CARD_TEXT);
             painter.setFont(line_font);
-            painter.drawText(row.adjusted(px(8), px(4), -px(8), -px(4)), Qt::TextWordWrap | Qt::TextWrapAnywhere, choices[c]);
+            painter.drawText(row.adjusted(px(8), px(4), -px(8), -px(4)), Qt::TextWordWrap, choices[c]);
             y += choice_h[c];
         }
     }
