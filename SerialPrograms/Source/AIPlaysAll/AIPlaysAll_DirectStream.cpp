@@ -1787,7 +1787,7 @@ private:
                         chat_connected = connected;
                         chat_drawn = now_tick;
                         UsageScope usage(UsagePart::STREAM_SCENE);
-                        const QImage column = draw_chat(lines, channel, connected, parts.chat.size(), chat_top);
+                        const QImage column = draw_chat(lines, channel, connected, parts.chat.size(), chat_top, parts.scale);
                         blend_nv12(
                             column, parts.chat.x(), parts.chat.y(),
                             base->data[0], base->linesize[0], base->data[1], base->linesize[1], base->width, base->height
@@ -1815,17 +1815,31 @@ private:
                         //  The chat's card, and where the story is (with its
                         //  badges) under it or alone, if a story runs.
                         const StoryProgress progress = m_plan.test_pattern ? StoryProgress() : story_progress();
-                        if (have || progress.running){
-                            overlay_image = draw_scene_card(have ? &game : nullptr, progress, parts.overlay.size(), parts.scale);
-                        }else if (!m_plan.test_pattern){
-                            //  No story and no chat game: what plays, or why
-                            //  nothing does (Dennis, 13 December 2026).
-                            overlay_image = draw_pause_card(
-                                program_run(), last_story_progress(), session_start, now_tick,
-                                !parts.chat.isEmpty(), parts.overlay.size(), parts.scale
-                            );
-                        }else{
-                            overlay_image = QImage();
+                        const ProgramRun run = program_run();
+                        const StoryProgress last_story = last_story_progress();
+                        const auto draw_cards = [&](double scale){
+                            if (have || progress.running){
+                                return draw_scene_card(have ? &game : nullptr, progress, parts.overlay.size(), scale);
+                            }
+                            if (!m_plan.test_pattern){
+                                //  No story and no chat game: what plays, or
+                                //  why nothing does (Dennis, 13 December 2026).
+                                return draw_pause_card(
+                                    run, last_story, session_start, now_tick,
+                                    !parts.chat.isEmpty(), parts.overlay.size(), scale
+                                );
+                            }
+                            return QImage();
+                        };
+                        overlay_image = draw_cards(parts.scale);
+                        //  Cards that run off the bottom of their box (a long
+                        //  note, a narrow column) are drawn smaller until all
+                        //  of them fits, down to 60% (13 December 2026: the
+                        //  last line was cut off).
+                        for (double smaller = 0.9; smaller >= 0.6 && !overlay_image.isNull() &&
+                            drawn_bottom(overlay_image) >= overlay_image.height(); smaller -= 0.1
+                        ){
+                            overlay_image = draw_cards(parts.scale * smaller);
                         }
                         if (m_owner != nullptr){
                             m_owner->set_overlay(have);

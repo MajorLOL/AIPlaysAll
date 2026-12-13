@@ -39,7 +39,11 @@ SceneParts scene_parts(int width, int height, bool chat, bool overlay){
     width = std::max(width, 16);
     height = std::max(height, 16);
     SceneParts parts;
-    parts.scale = height / 720.0;
+    //  The text grows with the picture, but no more than its width allows:
+    //  on a picture that is high for its width (1280 x 1024, 4:3) the
+    //  column is as narrow as at 720p, and text for 1024 lines would wrap
+    //  at every word and run off the card (13 December 2026).
+    parts.scale = std::min(height / 720.0, width / 1280.0);
     const int margin = std::max(2, (int)std::lround(8 * parts.scale)) & ~1;
     if (!chat){
         //  The game fills the picture; the card in its top right corner.
@@ -238,6 +242,17 @@ QFont font_of(double pixels, int weight, bool italic = false){
     font.setWeight((QFont::Weight)weight);
     font.setItalic(italic);
     return font;
+}
+
+//  "!detour" stays on one line: Qt may break a line after the "!" (a word
+//  joiner, U+2060, after it says not to).
+QString keep_commands(QString text){
+    for (qsizetype index = text.size() - 1; index-- > 0;){
+        if (text[index] == '!' && text[index + 1].isLetterOrNumber()){
+            text.insert(index + 1, QChar(0x2060));
+        }
+    }
+    return text;
 }
 
 int wrapped_height(const QFont& font, int width, const QString& text){
@@ -553,7 +568,7 @@ QImage draw_pause_card(
         on_accent = QColor(0x00, 0x1a, 0x33);
     }
     const QString hint = running ? QString()
-        : QString(failed ? "It gets looked at, back soon." : "Back soon.") + (chat ? " Questions? !help" : "");
+        : QString(failed ? "It gets looked at, back soon." : "Back soon.") + (chat ? keep_commands(" Questions? !help") : QString());
 
     const QFont phase_font = font_of(12 * m.k, QFont::Bold);
     const QFont title_font = font_of(18 * m.k, QFont::DemiBold);
@@ -700,7 +715,7 @@ QImage draw_overlay(const Twitch::StreamStatus& s, const QSize& size, double sca
     const QString by = (detour || returning) && !s.deviation_by.empty() ? "by " + text_of(s.deviation_by) : QString();
     const QString thought = detour && !s.thought.empty() ? QString("“%1”").arg(text_of(s.thought)) : QString();
     const QString bets = detour && s.bets
-        ? QString("Will Claude make it? !bet yes 10 or !bet no 10  (yes %1 · no %2)").arg(s.bets_yes).arg(s.bets_no)
+        ? keep_commands(QString("Will Claude make it? !bet yes 10 or !bet no 10  (yes %1 · no %2)").arg(s.bets_yes).arg(s.bets_no))
         : QString();
     const QString note = returning || cooldown ? text_of(s.note) : QString();
     //  The detour that ended last: whose idea, and how it went.
@@ -716,15 +731,15 @@ QImage draw_overlay(const Twitch::StreamStatus& s, const QSize& size, double sca
     }
     QString hint;
     if (auto_play){
-        hint = "Spotted something? !detour <idea>";
+        hint = keep_commands("Spotted something? !detour <idea>");
     }else if (cooldown){
         hint = "Next detour in " + clock_text(s.cooldown_ms);
     }else if (queued){
         hint = text_of(s.queued_when) + ".";
     }else if (voting){
         hint = s.rescue
-            ? (s.choices.empty() ? QString("Give Claude a tip: !tip <idea>") : QString("Tip: !tip <idea>   Vote: !1 !2 !3"))
-            : QString("Vote with !1 !2 !3");
+            ? keep_commands(s.choices.empty() ? QString("Give Claude a tip: !tip <idea>") : QString("Tip: !tip <idea>   Vote: !1 !2 !3"))
+            : keep_commands("Vote with !1 !2 !3");
     }
     QStringList choices;
     size_t most = 1;
@@ -744,7 +759,7 @@ QImage draw_overlay(const Twitch::StreamStatus& s, const QSize& size, double sca
         ? QString("SHINY ALARM: %1!  %2").arg(text_of(s.alarm_what), clock_text(s.alarm_ms))
         : QString();
     const QString alarm_votes = s.alarm
-        ? QString("!go %1   !ignore %2").arg(s.alarm_go).arg(s.alarm_ignore)
+        ? keep_commands(QString("!go %1   !ignore %2").arg(s.alarm_go).arg(s.alarm_ignore))
         : QString();
 
     const QFont phase_font = font_of(12 * m.k, QFont::Bold);
@@ -923,13 +938,13 @@ QColor name_color(const std::string& tag, const std::string& login){
 
 }
 
-QImage draw_chat(const std::vector<ChatLine>& lines, const QString& channel, bool connected, const QSize& size, int top){
+QImage draw_chat(const std::vector<ChatLine>& lines, const QString& channel, bool connected, const QSize& size, int top, double scale){
     QImage image(size.expandedTo(QSize(1, 1)), QImage::Format_ARGB32_Premultiplied);
     image.fill(QColor(0x18, 0x18, 0x1b));
     if (size.width() < 16 || size.height() < 16){
         return image;
     }
-    const double k = size.height() / 720.0;
+    const double k = scale > 0 ? scale : size.height() / 720.0;
     const int pad = std::max(4, (int)std::lround(10 * k));
     const QFont font = font_of(std::max(10.0, 15 * k), QFont::Normal);
     QFont bold = font;
@@ -960,7 +975,7 @@ QImage draw_chat(const std::vector<ChatLine>& lines, const QString& channel, boo
         painter.setPen(QColor(0xad, 0xad, 0xb8));
         painter.setClipRect(QRect(0, first, size.width(), size.height() - first));
         painter.drawText(QRect(pad, first + pad, width, bottom - first - pad), Qt::AlignLeft | Qt::AlignBottom | Qt::TextWordWrap,
-            connected ? QString("Welcome to the chat! Type !help to see how to play along.") : QString("Connecting to the chat..."));
+            connected ? keep_commands("Welcome to the chat! Type !help to see how to play along.") : QString("Connecting to the chat..."));
         return image;
     }
 
@@ -1395,6 +1410,8 @@ int run_scene_self_check(QString& log){
         check(plain.chat.isEmpty(), "without the chat no column");
         check(!plain.overlay.isEmpty() && QRect(0, 0, 1280, 720).contains(plain.overlay), "the overlay is on the picture");
         check(plain.scale == 1.0 && scene_parts(1920, 1080, false, true).scale == 1.5, "the text grows with the picture");
+        check(scene_parts(1280, 1024, true, true).scale == 1.0, "a picture high for its width: the text as wide as the column allows");
+        check(keep_commands("Type !detour now") == QString("Type !") + QChar(0x2060) + "detour now", "!detour stays on one line");
         const SceneParts chat = scene_parts(1280, 720, true, false);
         check(!chat.chat.isEmpty() && chat.chat.right() == 1279, "the chat is a column on the right");
         check(!chat.game.intersects(chat.chat), "the game and the chat do not overlap");
