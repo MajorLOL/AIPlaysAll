@@ -29,8 +29,15 @@ using namespace Assistant;
 const char* const PACKAGE_FILE_NAME = "AIPlaysAll-Windows.zip";
 #elif defined(__linux__)
 //  The same folder as the .tar.gz of the Linux build, as a zip: the updater
-//  unpacks zips (miniz), and the zip keeps the AppImage's execute bit.
+//  unpacks zips (miniz), and the zip keeps the AppImage's execute bit. Linux
+//  on ARM (aarch64) has its own build since 14 December 2026.
+#if defined(__aarch64__)
+const char* const PACKAGE_FILE_NAME = "AIPlaysAll-Linux-aarch64.zip";
+#else
 const char* const PACKAGE_FILE_NAME = "AIPlaysAll-Linux-x86_64.zip";
+#endif
+#elif defined(__x86_64__)
+const char* const PACKAGE_FILE_NAME = "AIPlaysAll-macOS-x86_64.dmg";
 #else
 const char* const PACKAGE_FILE_NAME = "AIPlaysAll-macOS-arm64.dmg";
 #endif

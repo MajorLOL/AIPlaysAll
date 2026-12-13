@@ -72,7 +72,7 @@ int build_of_this_program(const QString& build);
 
 
 //  The file of a release that is the program (what the workflow publishes).
-extern const char* const PACKAGE_FILE_NAME;     //  "AIPlaysAll-Windows.zip", "AIPlaysAll-Linux-x86_64.zip"
+extern const char* const PACKAGE_FILE_NAME;     //  "AIPlaysAll-Windows.zip", "AIPlaysAll-Linux-x86_64.zip", "AIPlaysAll-Linux-aarch64.zip"
 
 //  The program can put a new build in place itself: on Windows, and on Linux
 //  when it runs as the AppImage of a release (not a build of one's own, not
