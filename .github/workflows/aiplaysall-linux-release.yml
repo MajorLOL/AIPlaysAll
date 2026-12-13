@@ -110,6 +110,22 @@ jobs:
         run: |
           JOBS=$(gh api "repos/$REPO/actions/runs/$RUN/jobs?per_page=50")
           added=""
+          failed=""
+          #  A download or upload that breaks off (v0.3.9.17: "connection
+          #  reset by peer" while downloading) is tried again, 4 times in all.
+          retry() {
+            local try
+            for try in 1 2 3 4; do
+              if "$@"; then return 0; fi
+              echo "::warning::Try $try of 4 failed: $*"
+              sleep $((try * 20))
+            done
+            return 1
+          }
+          download() {
+            rm -rf "$2"; mkdir "$2"
+            gh run download "$RUN" --repo "$REPO" --name "$1" --dir "$2"
+          }
           #  The build's name in the run, its artifact, the file that says its version.
           for BUILD in "Linux AIPlaysAll-Linux-build.txt" "Linux-ARM AIPlaysAll-Linux-build.txt" \
                        "macOS AIPlaysAll-macOS-build.txt"; do
@@ -124,8 +140,11 @@ jobs:
               continue
             fi
             DIR="build-$NAME"
-            mkdir "$DIR"
-            gh run download "$RUN" --repo "$REPO" --name "AIPlaysAll-$NAME" --dir "$DIR"
+            if ! retry download "AIPlaysAll-$NAME" "$DIR"; then
+              echo "::error::The $NAME build of $TAG could not be downloaded."
+              failed="$failed $NAME"
+              continue
+            fi
             ls -la "$DIR"
             if [ ! -f "$DIR/$VERSION_FILE" ]; then
               echo "::warning::The $NAME build does not say its version: it is not added."
@@ -146,8 +165,16 @@ jobs:
               echo "::warning::The $NAME build has no files: it is not added."
               continue
             fi
-            gh release upload "$TAG" --repo "$REPO" --clobber "${FILES[@]}"
+            if ! retry gh release upload "$TAG" --repo "$REPO" --clobber "${FILES[@]}"; then
+              echo "::error::The $NAME build could not be added to $TAG."
+              failed="$failed $NAME"
+              continue
+            fi
             echo "The $NAME build is on $TAG."
             added="$added $NAME"
           done
           echo "Added to $TAG:${added:- nothing}."
+          if [ -n "$failed" ]; then
+            echo "Failed:$failed (the run can be started again by hand with the tag $TAG)."
+            exit 1
+          fi
