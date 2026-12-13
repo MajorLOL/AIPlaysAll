@@ -1156,6 +1156,17 @@ void AutoStory::run_segment(
             std::to_string(segment.step_count) + ": " + label
         );
         AIPlaysAll::story_progress_step(i + 1, segment.step_count, step_for_viewers(step));
+        if (step.type == StepType::CUTSCENE){
+            //  The leader hands over the badge ("Boulder Badge + TM39"): the
+            //  battle is won. The stream shows the badge now, and its clip
+            //  holds the end of the battle, not the walk out of the gym
+            //  minutes later (the next part). Only the badge of this part:
+            //  the guards of Route 23 name badges that were had long ago.
+            const std::string badge = AIPlaysAll::badge_of_title(label);
+            if (!badge.empty() && badge == AIPlaysAll::badge_of_title(segment.title)){
+                AIPlaysAll::story_progress_badge(badge);
+            }
+        }
         if (step.type != StepType::WALK && step.type != StepType::WAIT){
             //  Only right after the warp is the facing the game's.
             rt.arrived_by_warp = false;

@@ -87,6 +87,22 @@ QImage draw_progress(const StoryProgress& progress, const QSize& size, double sc
 //  null when no program reads the chat) with where the story is under it,
 //  or where the story is alone.
 QImage draw_scene_card(const Twitch::StreamStatus* status, const StoryProgress& story, const QSize& size, double scale);
+//  While no story and no chat game is on the stream (Dennis, 13 December
+//  2026: the stream showed nothing then): a program that is not a story
+//  ("AUTO PLAY", its name, how long), or the one that ended in this stream
+//  ("PAUSED" by Stop, by an error with its reason in a line, or "RUN
+//  DONE"; since when; where its story stopped, its badges and last save),
+//  or "STARTING SOON" when none ran since "stream_started". "chat": the
+//  chat is read (the card tells about !help). Times in ms since 1970.
+QImage draw_pause_card(
+    const ProgramRun& run, const StoryProgress& last_story,
+    int64_t stream_started, int64_t now, bool chat,
+    const QSize& size, double scale
+);
+//  The card in the middle of the game while no picture comes (the capture
+//  card, or the phone, gave none for a few seconds): the last picture
+//  would stand still on the stream without a word.
+QImage draw_no_picture(const QSize& size, double scale, bool phone);
 
 
 //  Where the game is in a picture with black edges (a GBA game in the middle

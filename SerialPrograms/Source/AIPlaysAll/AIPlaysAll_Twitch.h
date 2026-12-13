@@ -438,6 +438,11 @@ struct StreamStatus{
     //  A rescue mission: its vote, or Claude playing it.
     bool rescue = false;
     std::string rescue_what;
+    //  The detour that ended last, for a few minutes after it (who had the
+    //  idea and how it went), while the auto play runs. Empty: none.
+    std::string last_idea;
+    std::string last_by;
+    std::string last_outcome;       //  detour_outcome(): "made it in 3:12"
     //  The detour won the vote but has not started: the program plays it at
     //  the next moment its path allows (AutoStory: once the step under way
     //  is done). Its clock has not started, so the overlay shows no time
@@ -475,6 +480,11 @@ std::vector<DetourRecord> best_detours(const std::vector<DetourRecord>& records,
 std::vector<DetourRecord> worst_detours(const std::vector<DetourRecord>& records, size_t count);
 //  {"detours":12,"best":[...],"worst":[...]} for the page of the hall.
 std::string hall_json(const std::vector<DetourRecord>& records, size_t count);
+//  How a detour went, in a few words for the overlay: "made it in 3:12",
+//  "ran out of time", "ended by a mod", "did not make it".
+std::string detour_outcome(const DetourRecord& record);
+//  How long the last detour stays on the overlay after it ended.
+constexpr int64_t LAST_DETOUR_SHOWN_MS = 5 * 60 * 1000;
 
 
 //  The channel itself (AIPlaysAll_TwitchChannel.h).

@@ -1654,6 +1654,19 @@ std::string records_json(const std::vector<DetourRecord>& records){
 }
 }
 
+std::string detour_outcome(const DetourRecord& record){
+    if (record.reached){
+        return record.used_ms > 0 ? "made it in " + clock_text(record.used_ms) : std::string("made it");
+    }
+    if (record.timed_out){
+        return "ran out of time";
+    }
+    if (record.stopped){
+        return "ended by a mod";
+    }
+    return "did not make it";
+}
+
 std::string hall_json(const std::vector<DetourRecord>& records, size_t count){
     return
         "{\"detours\":" + std::to_string(records.size()) +
@@ -2221,6 +2234,12 @@ std::string twitch_test_failures(){
         const std::string json = hall_json(records, 3);
         check(json.find("\"detours\":6") != std::string::npos, "the count");
         check(json.find("\"best\":[{\"idea\":\"fast win, more votes\"") != std::string::npos, "hall json: " + json);
+        check(detour_outcome(records[1]) == "made it in " + clock_text(60000), "outcome: " + detour_outcome(records[1]));
+        check(detour_outcome(records[3]) == "ran out of time", "outcome: ran out");
+        check(detour_outcome(records[4]) == "did not make it", "outcome: not reached");
+        DetourRecord vetoed = records[4];
+        vetoed.stopped = true;
+        check(detour_outcome(vetoed) == "ended by a mod", "outcome: a mod");
     }
 
 
