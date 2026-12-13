@@ -287,6 +287,12 @@ int paint_pill(QPainter& painter, int x, int y, int h, const QFont& font, const 
 }
 
 QImage draw_progress(const StoryProgress& p, const QSize& size, double scale){
+    return draw_progress(p, size, scale, false, nullptr);
+}
+QImage draw_progress(const StoryProgress& p, const QSize& size, double scale, bool under_card, int* card_height){
+    if (card_height != nullptr){
+        *card_height = 0;
+    }
     QImage image = card_image(size);
     if (!p.running || size.width() < 8 || size.height() < 8){
         return image;
@@ -295,7 +301,9 @@ QImage draw_progress(const StoryProgress& p, const QSize& size, double scale){
     const QColor accent(0x91, 0x46, 0xff);
 
     //  The texts (in English: the stream's language), short: the strip is narrow.
-    const QString title = text_of(p.game);
+    //  Under the chat's card the pill and the game are left out: that card
+    //  has them already.
+    const QString title = under_card ? QString() : text_of(p.game);
     QString where;
     if (p.chapter > 0){
         where = QString("Chapter %1").arg(p.chapter);
@@ -313,33 +321,66 @@ QImage draw_progress(const StoryProgress& p, const QSize& size, double scale){
     const QFont title_font = font_of(18 * m.k, QFont::DemiBold);
     const QFont part_font = font_of(16 * m.k, QFont::DemiBold);
     const QFont small_font = font_of(15 * m.k, QFont::Normal);
+    const QFont badge_label_font = font_of(15 * m.k, QFont::DemiBold);
 
     const int width = size.width();
     const int inner = std::max(1, width - 2 * m.pad_x - m.border);
-    const int pill_h = QFontMetrics(phase_font).height() + m.px(6);
+    const int pill_h = under_card ? 0 : QFontMetrics(phase_font).height() + m.px(6);
     const int bar_h = p.part_count > 0 ? m.px(6) : 0;
-    const int dot = p.badges.empty() ? 0 : m.px(12);
+
+    //  The badges: a line "Badges 8/8 · next: Earth", and under it a medal
+    //  for each, spread over the card. Had: gold with its first letter; the
+    //  next one: a light purple ring; the rest: a faint ring.
+    const size_t badge_count = p.badges.size();
+    size_t had = 0;
+    size_t next = badge_count;
+    for (size_t c = 0; c < badge_count; c++){
+        const bool got = c < p.badges_had.size() && p.badges_had[c];
+        had += got ? 1 : 0;
+        if (!got && next == badge_count){
+            next = c;
+        }
+    }
+    const int medal_gap = m.px(5);
+    const int medal = badge_count == 0 ? 0
+        : std::max(4, std::min(m.px(24), (inner - (int)(badge_count - 1) * medal_gap) / (int)badge_count));
+    QString badge_label;
+    if (badge_count > 0){
+        badge_label = QString("Badges %1/%2").arg(had).arg(badge_count);
+        if (next < badge_count){
+            badge_label += QString(" · next: %1").arg(text_of(p.badges[next]));
+        }
+    }
+    const int badge_label_h = badge_label.isEmpty() ? 0 : QFontMetrics(badge_label_font).height();
+    const int badges_h = badge_count == 0 ? 0 : badge_label_h + m.px(4) + medal;
+
     const int title_h = wrapped_height(title_font, inner, title);
     const int where_h = wrapped_height(small_font, inner, where);
     const int part_h = wrapped_height(part_font, inner, part);
     const int doing_h = wrapped_height(small_font, inner, doing);
-    const int badges_h = dot > 0 ? std::max(dot, QFontMetrics(small_font).height()) : 0;
     const int note_h = wrapped_height(small_font, inner, note);
-    int height = m.pad_y + pill_h;
-    for (int h : {title_h, where_h, part_h, bar_h, doing_h, badges_h, note_h}){
+    int height = m.pad_y + pill_h - (under_card ? m.gap : 0);
+    //  The badges come right after the bar: a card cut short at the bottom
+    //  of its box still shows them.
+    for (int h : {title_h, where_h, part_h, bar_h, badges_h, doing_h, note_h}){
         if (h > 0){
             height += m.gap + h;
         }
     }
     height = std::min(height + m.pad_y, size.height());
     const QRect card(0, 0, width, height);
+    if (card_height != nullptr){
+        *card_height = height;
+    }
 
     QPainter painter(&image);
     paint_card(painter, card, accent, m);
     const int x = m.border + m.pad_x;
-    int y = m.pad_y;
-    paint_pill(painter, x, y, pill_h, phase_font, "AUTO PLAY", accent, Qt::white, m);
-    y += pill_h;
+    int y = m.pad_y - (under_card ? m.gap : 0);
+    if (!under_card){
+        paint_pill(painter, x, y, pill_h, phase_font, "AUTO PLAY", accent, Qt::white, m);
+        y += pill_h;
+    }
     const auto text = [&](const QFont& font, const QColor& color, const QString& line, int h){
         if (h <= 0){
             return;
@@ -366,29 +407,74 @@ QImage draw_progress(const StoryProgress& p, const QSize& size, double scale){
         }
         y += bar_h;
     }
-    text(small_font, CARD_SOFT, doing, doing_h);
     if (badges_h > 0){
-        //  "Badges" and a dot for each: gold when had.
         y += m.gap;
-        painter.setFont(small_font);
-        painter.setPen(CARD_SOFT);
-        const QString label = "Badges";
-        painter.drawText(QRect(x, y, inner, badges_h), Qt::AlignLeft | Qt::AlignVCenter, label);
-        int dx = x + QFontMetrics(small_font).horizontalAdvance(label) + m.px(8);
-        const int step = dot + m.px(4);
-        for (size_t c = 0; c < p.badges.size() && dx + dot <= x + inner; c++, dx += step){
-            const bool had = c < p.badges_had.size() && p.badges_had[c];
-            painter.setPen(had ? Qt::NoPen : QPen(QColor(255, 255, 255, 110), std::max(1, m.px(1.5))));
-            painter.setBrush(had ? QColor(0xff, 0xc8, 0x3d) : Qt::transparent);
-            painter.drawEllipse(QRect(dx, y + (badges_h - dot) / 2, dot, dot));
+        const QColor gold(0xff, 0xc8, 0x3d);
+        const QColor next_ring = accent.lighter(160);
+        painter.setFont(badge_label_font);
+        painter.setPen(had == badge_count ? gold : CARD_TEXT);
+        painter.drawText(QRect(x, y, inner, badge_label_h), Qt::AlignLeft | Qt::AlignVCenter, badge_label);
+        y += badge_label_h + m.px(4);
+        //  The medals spread over the whole width.
+        const int spread = badge_count > 1
+            ? std::max(medal_gap, (inner - (int)badge_count * medal) / (int)(badge_count - 1))
+            : 0;
+        QFont letter_font = font_of(medal * 0.62, QFont::Bold);
+        for (size_t c = 0; c < badge_count; c++){
+            const int dx = x + (int)c * (medal + spread);
+            if (dx + medal > x + inner + 1){
+                break;
+            }
+            const QRect circle(dx, y, medal, medal);
+            const bool got = c < p.badges_had.size() && p.badges_had[c];
+            if (got){
+                painter.setPen(QPen(QColor(0xb3, 0x80, 0x00), std::max(1, m.px(1.5))));
+                painter.setBrush(gold);
+            }else if (c == next){
+                painter.setPen(QPen(next_ring, std::max(2, m.px(2.5))));
+                painter.setBrush(Qt::NoBrush);
+            }else{
+                painter.setPen(QPen(QColor(255, 255, 255, 90), std::max(1, m.px(1.5))));
+                painter.setBrush(Qt::NoBrush);
+            }
+            painter.drawEllipse(circle.adjusted(1, 1, -1, -1));
+            if (medal >= 12 && !p.badges[c].empty()){
+                painter.setFont(letter_font);
+                painter.setPen(got ? QColor(0x3a, 0x26, 0x00) : c == next ? CARD_TEXT : QColor(255, 255, 255, 110));
+                painter.drawText(circle, Qt::AlignCenter, QString(QChar(p.badges[c][0])).toUpper());
+            }
         }
-        y += badges_h;
+        y += medal;
     }
+    text(small_font, CARD_SOFT, doing, doing_h);
     text(small_font, CARD_NOTE, note, note_h);
     return image;
 }
 
-QImage draw_overlay(const Twitch::StreamStatus& s, const QSize& size, double scale){
+QImage draw_scene_card(const Twitch::StreamStatus* status, const StoryProgress& story, const QSize& size, double scale){
+    if (status == nullptr){
+        return draw_progress(story, size, scale);
+    }
+    int top = 0;
+    QImage image = draw_overlay(*status, size, scale, &top);
+    //  Where the story is, under the chat's card, when there is room for
+    //  more than a line (Dennis, 13 December 2026: the badges were not seen
+    //  while the chat was read).
+    const CardMetrics m(scale);
+    const int below = top + m.gap;
+    if (!story.running || size.height() - below < m.px(60)){
+        return image;
+    }
+    const QImage under = draw_progress(story, QSize(size.width(), size.height() - below), scale, true, nullptr);
+    QPainter painter(&image);
+    painter.drawImage(0, below, under);
+    return image;
+}
+
+QImage draw_overlay(const Twitch::StreamStatus& s, const QSize& size, double scale, int* card_height){
+    if (card_height != nullptr){
+        *card_height = 0;
+    }
     QImage image = card_image(size);
     if (size.width() < 8 || size.height() < 8){
         return image;
@@ -506,6 +592,9 @@ QImage draw_overlay(const Twitch::StreamStatus& s, const QSize& size, double sca
     if (hint_h > 0) height += m.gap + hint_h;
     height = std::min(height + m.pad_y, size.height());
     const QRect card(0, 0, width, height);
+    if (card_height != nullptr){
+        *card_height = height;
+    }
 
     QPainter painter(&image);
     paint_card(painter, card, accent, m);
@@ -1154,6 +1243,24 @@ int run_scene_self_check(QString& log){
         check(card.size() == QSize(300, 400) && qAlpha(card.pixel(30, 20)) == 255, "the progress card is drawn");
         check(qAlpha(card.pixel(150, 395)) == 0, "the progress card is transparent under it");
         check(!draw_progress(progress, QSize(4, 4), 1.0).isNull(), "a tiny progress card does not fail");
+
+        //  With the chat: the story (and its badges) under the chat's card.
+        Twitch::StreamStatus status;
+        status.phase = Twitch::Phase::AUTO_PLAY;
+        status.game = "Pokemon FireRed: AutoStory";
+        int top = 0;
+        const QImage chat_card = draw_overlay(status, QSize(300, 400), 1.0, &top);
+        check(top > 0 && top < 400 && qAlpha(chat_card.pixel(150, top + 20)) == 0, "the chat's card says how high it is");
+        const QImage both = draw_scene_card(&status, progress, QSize(300, 400), 1.0);
+        check(qAlpha(both.pixel(30, top + 30)) == 255, "the story is drawn under the chat's card");
+        StoryProgress none;
+        check(qAlpha(draw_scene_card(&status, none, QSize(300, 400), 1.0).pixel(30, top + 30)) == 0, "no story: only the chat's card");
+        check(qAlpha(draw_scene_card(nullptr, progress, QSize(300, 400), 1.0).pixel(30, 20)) == 255, "no chat: the story alone");
+        int height = 0;
+        draw_progress(progress, QSize(300, 400), 1.0, true, &height);
+        int alone = 0;
+        draw_progress(progress, QSize(300, 400), 1.0, false, &alone);
+        check(height > 0 && height < alone, "under the chat's card the story leaves out its head");
     }
 
     //  The chat: what Twitch sends, and what a moderator removes.

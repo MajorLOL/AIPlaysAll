@@ -1783,14 +1783,12 @@ private:
                         overlay_drawn = now_tick;
                         Twitch::StreamStatus game;
                         const bool have = m_plan.test_pattern ? (game = test_status(index), true) : overlay_status(game);
-                        overlay_image = have ? draw_overlay(game, parts.overlay.size(), parts.scale) : QImage();
-                        //  No chat is read: where the story is, if one runs.
-                        if (!have && !m_plan.test_pattern){
-                            const StoryProgress progress = story_progress();
-                            if (progress.running){
-                                overlay_image = draw_progress(progress, parts.overlay.size(), parts.scale);
-                            }
-                        }
+                        //  The chat's card, and where the story is (with its
+                        //  badges) under it or alone, if a story runs.
+                        const StoryProgress progress = m_plan.test_pattern ? StoryProgress() : story_progress();
+                        overlay_image = have || progress.running
+                            ? draw_scene_card(have ? &game : nullptr, progress, parts.overlay.size(), parts.scale)
+                            : QImage();
                         if (m_owner != nullptr){
                             m_owner->set_overlay(have);
                         }
