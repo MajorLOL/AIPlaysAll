@@ -46,10 +46,10 @@ With *The game on the stream* on *Automatic* or *The phone*, the stream shows th
 1. Start AIPlaysAll, turn on *Let the chat deviate* in the Twitch panel, then start the program.
 2. Press **Start stream** in the top bar.
 3. Type `!help` in your chat to see that the answer comes. A vote also counts when it is sent with Twitch's *Reply*.
-4. Viewers propose a detour with `!detour <idea>` and vote with `!1`, `!2`, `!3`; AI Plays carries out the winner for at most 10 minutes, then the auto play goes on. Moderators can refuse a proposal with `!no` (or `!veto`). With chaos coins: `!coins`, `!detour 3 <idea>` (asks for 3 minutes) and `!bet yes 10` / `!bet no 10`.
+4. Viewers propose a detour with `!detour <idea>` and vote with `!1`, `!2`, `!3`; AI Plays carries out the winner for at most 10 minutes, then the auto play goes on. The winner starts as soon as the step the auto play is on is done; until then the overlay says "DETOUR NEXT". `!rules` lists what a detour may not ask. Moderators can refuse a proposal with `!no` (or `!veto`). With chaos coins: `!coins`, `!detour 3 <idea>` (asks for 3 minutes) and `!bet yes 10` / `!bet no 10`.
 5. Press the red live button to stop.
 
-Try a short test stream first. Accept new Twitch terms yourself in the Twitch dashboard.
+Try a short test stream first: [HARDWARE-TESTS.md](HARDWARE-TESTS.md), item 7.10, goes through one in a fixed order. **Copy for Claude** says what the stream costs the processor and how much room the computer has left. Accept new Twitch terms yourself in the Twitch dashboard.
 
 ### What Claude may not do on stream (FireRed and LeafGreen)
 
@@ -108,14 +108,15 @@ The **Discord logo** in the top bar, beside Twitch, opens a panel with three tab
 |---|---|
 | **Notifs** | Every message below, and the other messages of Pokémon Automation's programs (a program finished, an error). For one channel that gets everything. |
 | **Showcase** | Shinies, with a picture: from Pokémon Automation's hunts, the FRLG hunts, AutoStory and Level Trainer (its species, and whether it was caught), the Ruby, Sapphire and Emerald resets, and new shinies of Pokémon GO Auto play. |
-| **Programs** | A message when any program ends (done, stopped or an error), with how long it ran and its counters. |
+| **Programs** | A message when any program ends (done, stopped or an error), with how long it ran and its counters. When AutoStory stops on an error it also gives the step, the last save, the test log and what happens next. |
 | **Story** | A message for each badge that AutoStory wins. |
-| **Stuck** | A warning while a run seems stuck (nothing moved for 30 minutes, or back to its save 3 times in 30 minutes), with a ping, and a message when it moves again. *Pull request #487, not merged yet.* |
+| **Updates** | A newer build of AIPlaysAll is out, once per build, with what is new and how to update (**Test update message** tries it). |
+| **Stuck** | A warning while a run seems stuck (nothing moved for 30 minutes, or back to its save 3 times in 30 minutes), with a ping, and a message when it moves again. |
 | **Stream** | The stream went live, or ended. |
 | **AIPlays** | Each detour of the Twitch chat, and whether Claude made it in time. |
 | **LiveHost** | Pokémon Automation's hosting programs (raids, Max Lair). |
 
-A channel `#shiny` with only the tag `Showcase` gets only the shinies. The name of a channel goes in *Description*, not in *Tags*. Not merged yet either: the same Discord settings in every installation (pull request #494).
+A channel `#shiny` with only the tag `Showcase` gets only the shinies. The name of a channel goes in *Description*, not in *Tags*. The webhooks, the messages, the status and the User ID are the same in every installation.
 
 ## When it does not work
 

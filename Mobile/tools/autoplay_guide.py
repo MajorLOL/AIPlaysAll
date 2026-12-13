@@ -59,13 +59,13 @@ POINTS = [
     {
         "part": "start", "key": "program-start", "title": "The program starts",
         "when": "You press Start on Auto play.",
-        "does": "AIPlaysAll reaches the agent on the Raspberry Pi, reads the phone's screen size and checks that "
+        "does": "AIPlaysAll reaches the phone on this computer's USB, reads its screen size and checks that "
                 "the game can be played on it (a foldable must be unfolded). It turns on the live video of the "
                 "phone when *Look with the live video* is on.",
         "log": ["screen check: "],
         "pictures": [],
         "funcs": ["layout_init"],
-        "stop": "Nothing has been played yet. A message about the Pi or the agent: see the setup (Settings, "
+        "stop": "Nothing has been played yet. A message about the phone or USB: see the setup (Settings, "
                 "\"Open the setup\") and [the quick start](QUICKSTART.md).",
     },
     {
@@ -589,7 +589,7 @@ def steps_page():
     L.append("1. **The log.** Each step below lists pieces of the lines it writes. Search the log (the Output "
              "of the program, or the full log) for the last of them.")
     L.append("2. **The pictures.** At each step the program saves what the phone showed, in the program's "
-             "folder under `PokemonGo/pictures/` (with the Python bot on the Pi: `~/debug/`). A picture is "
+             "folder under `PokemonGo/pictures/`. A picture is "
              "overwritten the next time the same step comes, so the newest one is the last time. Sort the "
              "folder by date: the newest pictures are the last steps. `<n>` in a name is a number "
              "(`g_bag_discard_1.png`, `g_bag_discard_2.png`, ...).")

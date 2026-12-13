@@ -31,19 +31,19 @@ GitHub Actions builds and tests every change: the interface, the setup, every la
 | ✅ | Nintendo Switch and Switch 2 with all of Pokémon Automation's programs, on the same boards (Pico W, Pico 2 W, ESP32, ESP32-S3): these are Pokémon Automation's own, unchanged |
 | ✅ | The setup, the self-test, the updates, an Elgato HD60 X capture card, two installations at once |
 | 🔶 | FireRed / LeafGreen **AutoStory** on a Switch ([known limitations](#known-limitations)) |
-| 🧪 | Android phone on this computer's USB: Pokémon GO **Auto play** (every GO app in turn, eggs, GO Battle League, the best teams). Auto play was tried through a Raspberry Pi, which is no longer offered; the USB connection itself not yet with a real phone |
-| 🧪 | **Discord**: the status under your name (tried with a real Discord), and messages to your own channels when a program ends, a badge is won or a shiny is found, with its picture |
+| 🧪 | Android phone on this computer's USB: Pokémon GO **Auto play** (every GO app in turn, eggs, GO Battle League, the best teams). It ran for hours through a Raspberry Pi, which is no longer offered, and since 12 December 2026 on USB with a Galaxy Z Fold3 (GO Battle League, the phone's sound) |
+| 🧪 | **Discord**: the status under your name (tried with a real Discord), and messages to your own channels when a program ends, a badge is won, a shiny is found (with its picture), a run seems stuck, or a newer build is out |
 | 🧪 | **AI Plays** (Claude plays toward a goal; Claude is the only AI it uses) and **Macro**, on every console |
 | ⬜ | PlayStation 3, Xbox, Xbox 360, retro consoles (BlueRetro), PS4/PS5 and Xbox One/Series, Steam Deck, iPhone, PlayStation Classic, Wii U, Vita, 3DS |
 | ⬜ | FireRed / LeafGreen in the built-in mGBA emulator |
-| ⬜ | Twitch stream with chat votes, AIPlaysAll's own stream to Twitch (no OBS) |
+| ⬜ | **Twitch**: AIPlaysAll streams to Twitch itself (no OBS), with the chat voting on detours, the story and its badges on the picture, and the title, markers and clips set for you |
 | ⬜ | **Linux** and **macOS**, and remote control in the browser: built and tested without a screen only ([Linux and macOS](docs/LINUX-MAC.md)) |
 
 Have one of these? The [hardware test list](docs/HARDWARE-TESTS.md) says what to try and what you should see. What comes next: the [roadmap](ROADMAP.md) and the [milestones](MILESTONES.md).
 
 ## Known limitations
 
-- **AutoStory** has run on a real Switch as far as Cinnabar Island (part of it from the saves of earlier runs), but still stops at some places; the [chapter guide](docs/FRLG-AUTOSTORY.md) shows where it goes.
+- **AutoStory** has run on a real Switch as far as the Elite Four (part of it from the saves of earlier runs), but still stops at some places; the [chapter guide](docs/FRLG-AUTOSTORY.md) shows where it goes.
 - **Most consoles** above have never been tried with a real console: expect setup problems, and tell us what you find.
 - **Pokémon GO Auto play** has only run on a few phones, and using it is against Niantic's Terms of Service.
 - **Linux and macOS** have not yet run with a board and a capture card on a real computer; the Mac app is not signed, so macOS warns about it.
@@ -58,7 +58,7 @@ The up-to-date list, which every release repeats under "Known issues": [docs/KNO
 | **Beta** | A dev build that ran two days without a new error, and was tried by hand on a console. For testers. | About once a week (none yet) |
 | **Dev** | Every change merged into `main` whose tests passed. For whoever develops. | Several a day |
 
-In the program, **About** chooses which channel it follows. A build is called `0.3.0.12`: the 12th build of version 0.3. The version goes up only when a [milestone](MILESTONES.md) is reached; 1.0 is AutoStory playing all of FireRed and LeafGreen.
+In the program, **About** chooses which channel it follows. A build is called `0.3.8.4`: the 4th build of the 8th day of version 0.3. The version goes up only when a [milestone](MILESTONES.md) is reached; 1.0 is AutoStory playing all of FireRed and LeafGreen.
 
 ## Read more
 
@@ -96,7 +96,7 @@ Building, the tests, where the code is and the translations: [docs/DEVELOPING.md
 
 AIPlaysAll presses buttons for you, and a game or a console maker can see that as cheating. **Playing online with automation can get an account or a console banned.** Pokémon GO's bot is against Niantic's Terms of Service (see [Mobile/DISCLAIMER.md](Mobile/DISCLAIMER.md)); a Switch with custom firmware (sys-botbase) can be banned as soon as it goes online, so keep it offline. Do not stream automation of an online game: Twitch does not allow content that promotes cheating in online games. For the emulator (mGBA), use a copy of a game you own; this repository has no games or BIOS files. The software comes without any warranty, as the [MIT license](LICENSE) says. None of this is legal advice.
 
-AIPlaysAll is not made, endorsed or supported by Nintendo, Game Freak, Creatures or The Pokémon Company, nor by Niantic, Sony, Microsoft, Valve or Anthropic, nor by Twitch, the OBS Project or Discord, nor by the Pokémon Automation project. Nintendo Switch, Pokémon, Pokémon GO, Claude, Twitch, OBS Studio, Discord and the names of the consoles and games are trademarks of their owners, used here only to say what AIPlaysAll works with.
+AIPlaysAll is not made, endorsed or supported by Nintendo, Game Freak, Creatures or The Pokémon Company, nor by Niantic, Sony, Microsoft, Valve or Anthropic, nor by Twitch or Discord, nor by the Pokémon Automation project. Nintendo Switch, Pokémon, Pokémon GO, Claude, Twitch, Discord and the names of the consoles and games are trademarks of their owners, used here only to say what AIPlaysAll works with.
 
 ## License
 
