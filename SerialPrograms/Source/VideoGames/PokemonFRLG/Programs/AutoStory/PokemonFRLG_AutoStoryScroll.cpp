@@ -188,7 +188,7 @@ std::string TileOffset::summary() const{
     char buffer[128];
     snprintf(
         buffer, sizeof(buffer), "(%d, %d) tiles, mismatch %.1f, margin %.1f%s",
-        x, y, best, margin, clear ? "" : " - unclear"
+        x, y, best, margin, clear ? "" : (likely ? " - unclear, but it stands out" : " - unclear")
     );
     return buffer;
 }
@@ -265,9 +265,14 @@ TileOffset best_tile_offset(const Screen& key, const Screen& now, const std::vec
     //  The same place shows the same picture, give or take the video noise
     //  (about 1), animated water and flowers, and people walking around.
     result.clear = result.best <= 10.0 && result.margin >= 8.0;
+    result.likely = result.clear || likely_offset(result.best, result.margin);
     return result;
 }
 
+}
+
+bool likely_offset(double best, double margin){
+    return best <= 20.0 && margin >= 20.0 && margin >= 1.5 * best;
 }
 
 TileOffset tile_offset(const Screen& key, const Screen& now, int max_tiles){

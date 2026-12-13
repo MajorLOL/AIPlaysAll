@@ -4312,6 +4312,130 @@ int check_slow_steps(Logger& logger){
 }
 
 
+//  The FRLG AutoStory's look after a run that stopped
+//  (AutoStoryScroll::tile_offset_along()): a part of the screen that differs
+//  from before the run (a box over the top of it) makes the look unclear,
+//  but where the best offset still stands far out it tells how far the run
+//  got (Route 10 after Zapdos, 13 December 2026: "(-2, 0) tiles, mismatch
+//  15.0, margin 30.4 - unclear", a run of 2 taken as none and walked again,
+//  2 tiles too far). A picture of somewhere else, or ground that looks the
+//  same a tile further, must still not tell.
+int check_look_after_stop(Logger& logger){
+    using namespace NintendoSwitch::PokemonFRLG;
+    using AutoStoryScroll::Screen;
+    using AutoStoryScroll::TileOffset;
+    const int W = AutoStoryScroll::SCREEN_WIDTH;
+    const int H = AutoStoryScroll::SCREEN_HEIGHT;
+    const int T = AutoStoryScroll::TILE_PIXELS;
+    int checks = 0;
+    int wrong = 0;
+    auto check = [&](bool fine, const std::string& what){
+        checks++;
+        if (!fine){
+            wrong++;
+            logger.log("AutoStory test: failed: " + what, COLOR_RED);
+        }
+    };
+    struct Dice{
+        uint32_t state;
+        int below(int n){
+            state = state * 1664525u + 1013904223u;
+            return (int)((state >> 8) % (uint32_t)n);
+        }
+    };
+    //  A map of 40 x 30 tiles of 6 kinds, each kind its own pattern of
+    //  pixels; "plain": one kind only.
+    const int MAP_W = 40 * T;
+    const int MAP_H = 30 * T;
+    auto make_map = [&](uint32_t seed, bool plain){
+        Dice dice{seed};
+        std::vector<uint8_t> kinds(6 * T * T);
+        for (size_t i = 0; i < kinds.size(); i++){
+            kinds[i] = (uint8_t)(40 + 30 * (int)(i / (T * T)) + dice.below(40));
+        }
+        std::vector<int> kind(40 * 30);
+        for (int& k : kind){
+            k = plain ? 0 : dice.below(6);
+        }
+        std::vector<uint8_t> map((size_t)(MAP_W * MAP_H));
+        for (int y = 0; y < MAP_H; y++){
+            for (int x = 0; x < MAP_W; x++){
+                const int k = kind[(size_t)((y / T) * 40 + x / T)];
+                map[(size_t)(y * MAP_W + x)] = kinds[(size_t)(k * T * T + (y % T) * T + x % T)];
+            }
+        }
+        return map;
+    };
+    //  The screen with its top left at (left, top) of the map; a box of
+    //  "box_w" x "box_h" at the top left of the screen covers the map.
+    auto draw = [&](Screen& screen, const std::vector<uint8_t>& map, int left, int top, int box_w, int box_h, Dice& noise){
+        for (int y = 0; y < H; y++){
+            for (int x = 0; x < W; x++){
+                int v = map[(size_t)((top + y) * MAP_W + left + x)];
+                if (x < box_w && y < box_h){
+                    v = (x / 4 + y / 4) % 2 == 0 ? 230 : 10;
+                }
+                v += noise.below(3) - 1;
+                screen.pixels[(size_t)(y * W + x)] = (uint8_t)std::min(255, std::max(0, v));
+            }
+        }
+    };
+
+    Dice noise{7};
+    const std::vector<uint8_t> map = make_map(11, false);
+    Screen before;
+    draw(before, map, 10 * T, 8 * T, 0, 0, noise);
+
+    //  2 tiles to the left, with a box over a third of the screen.
+    {
+        Screen after;
+        draw(after, map, 8 * T, 8 * T, 200, 64, noise);
+        const TileOffset offset = AutoStoryScroll::tile_offset_along(before, after, -1, 0, 3);
+        logger.log("AutoStory test: look after a stop, 2 tiles left with a box over the screen: " + offset.summary());
+        check(offset.x == -2 && offset.y == 0, "the look after the stop did not find the 2 tiles (" + offset.summary() + ")");
+        check(!offset.clear, "the box was meant to make the look unclear (" + offset.summary() + ")");
+        check(offset.likely, "the look did not stand out with a box over part of the screen (" + offset.summary() + ")");
+    }
+    //  The same without the box: clear.
+    {
+        Screen after;
+        draw(after, map, 8 * T, 8 * T, 0, 0, noise);
+        const TileOffset offset = AutoStoryScroll::tile_offset_along(before, after, -1, 0, 3);
+        check(offset.x == -2 && offset.clear && offset.likely, "the look without a box (" + offset.summary() + ")");
+    }
+    //  Somewhere else altogether: no offset may stand out.
+    {
+        const std::vector<uint8_t> other = make_map(12345, false);
+        Screen after;
+        draw(after, other, 8 * T, 8 * T, 0, 0, noise);
+        const TileOffset offset = AutoStoryScroll::tile_offset_along(before, after, -1, 0, 3);
+        check(!offset.likely, "a picture of somewhere else stood out (" + offset.summary() + ")");
+    }
+    //  Ground that looks the same a tile further: no telling.
+    {
+        const std::vector<uint8_t> plain = make_map(21, true);
+        Screen key;
+        Screen after;
+        draw(key, plain, 10 * T, 8 * T, 0, 0, noise);
+        draw(after, plain, 8 * T, 8 * T, 200, 64, noise);
+        const TileOffset offset = AutoStoryScroll::tile_offset_along(key, after, -1, 0, 3);
+        check(!offset.likely, "plain ground stood out (" + offset.summary() + ")");
+    }
+    //  The numbers of that log, and ones that do not tell.
+    check(AutoStoryScroll::likely_offset(15.0, 30.4) && AutoStoryScroll::likely_offset(14.7, 30.3), "Route 10's look");
+    check(!AutoStoryScroll::likely_offset(15.0, 12.0), "a small margin");
+    check(!AutoStoryScroll::likely_offset(25.0, 45.0), "a high mismatch");
+    check(!AutoStoryScroll::likely_offset(18.0, 22.0), "a margin under 1.5 times the mismatch");
+
+    logger.log(
+        "AutoStory test: the look after a stop with part of the screen changed: " +
+        std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
+        wrong == 0 ? COLOR_BLUE : COLOR_RED
+    );
+    return wrong;
+}
+
+
 //  The FRLG AutoStory's video tracker (AutoStoryScroll) and the flash of a
 //  poisoned Pokemon: every five steps the map is drawn as a mosaic for 10
 //  frames, and the player walks on through it (FldEffPoison_Start()). The
@@ -7844,6 +7968,7 @@ int run_ui_screenshots(QApplication& application, MainWindow& window, const std:
         failed += check_bump(logger);
         failed += check_slow_steps(logger);
         failed += check_poison_flash(logger);
+        failed += check_look_after_stop(logger);
         failed += check_safari_table(logger);
         failed += check_next_steps(logger);
         failed += check_vitamins_and_coins(logger);

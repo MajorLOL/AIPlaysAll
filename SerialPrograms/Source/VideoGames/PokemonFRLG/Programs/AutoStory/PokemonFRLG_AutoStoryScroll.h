@@ -77,9 +77,23 @@ struct TileOffset{
     double best = 0;        //  The mismatch at that offset, over the whole screen.
     double margin = 0;      //  How much worse the next best offset is, where they differ.
     bool clear = false;     //  The best offset stands out: the answer can be trusted.
+    //  Clear, or a part of the screen differs from before (the place's name
+    //  in its box, water that moves by itself) but the best offset still
+    //  stands far out where the offsets differ: good enough to count a run
+    //  that stopped by. See likely_offset().
+    bool likely = false;
     std::string summary() const;
 };
 TileOffset tile_offset(const Screen& key, const Screen& now, int max_tiles);
+
+//  Whether an offset that is not clear (its best mismatch above 10) still
+//  tells: the best mismatch at most 20, and the next best offset at least 20
+//  worse (and 1.5 times the best) where the two differ. (Route 10 after
+//  Zapdos, 13 December 2026: "(-2, 0) tiles, mismatch 15.0, margin 30.4 -
+//  unclear" after a run of 2 that the video took for none; the run was
+//  walked again, the player stood 2 tiles too far, and the route hit the
+//  fence further on.)
+bool likely_offset(double best, double margin);
 
 //  Same, looking only along (dir_x, dir_y), from 1 tile back to "max_tiles"
 //  ahead: how far a straight run got.
