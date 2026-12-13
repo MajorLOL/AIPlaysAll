@@ -1611,6 +1611,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_AnimalCrossing.h
     Source/AIPlaysAll/AIPlaysAll_Android.cpp
     Source/AIPlaysAll/AIPlaysAll_Android.h
+    Source/AIPlaysAll/AIPlaysAll_AutoRestart.cpp
+    Source/AIPlaysAll/AIPlaysAll_AutoRestart.h
     Source/AIPlaysAll/AIPlaysAll_BoardReady.cpp
     Source/AIPlaysAll/AIPlaysAll_BoardReady.h
     Source/AIPlaysAll/AIPlaysAll_Brownout.cpp

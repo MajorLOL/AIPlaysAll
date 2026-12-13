@@ -113,6 +113,9 @@ private:
     BooleanCheckBoxOption RESET_AT_START;
     BooleanCheckBoxOption SAVE_AFTER_HEAL;
     SimpleIntegerOption<uint16_t> RETRIES;
+    //  AIPlaysAll: the programs page presses Start again after a failure in
+    //  the game (AIPlaysAll_AutoRestart.h).
+    BooleanCheckBoxOption RESTART_AFTER_ERROR;
     //  Claude as the rescuer when the AutoStory is stuck (play_story_rescue()
     //  in PokemonFRLG_ClaudePlays.h). Experimental, off by default.
     BooleanCheckBoxOption CLAUDE_RESCUE;

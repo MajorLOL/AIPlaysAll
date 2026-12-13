@@ -18,6 +18,7 @@
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
 #include "CommonFramework/Options/Environment/SleepSuppressOption.h"
 #include "CommonFramework/ProgramSession.h"
+#include "AIPlaysAll/AIPlaysAll_AutoRestart.h"
 #include "AIPlaysAll/AIPlaysAll_Discord.h"
 #include "AIPlaysAll/AIPlaysAll_RunStats.h"
 #include "CommonFramework/ProgramStats/StatsDatabase.h"
@@ -392,6 +393,10 @@ void ProgramSession::run_program(){
         const WallClock run_started = current_time();
         AIPlaysAll::Discord::ProgramEnd program_end = AIPlaysAll::Discord::ProgramEnd::FAILED;
         std::string program_end_reason;
+        //  AIPlaysAll: a failure in the game (not the setup, the connection
+        //  or the program), which a restart from the last save may get past
+        //  (AIPlaysAll_AutoRestart.h).
+        bool game_failure = false;
         try{
             logger().log("<b>Starting Program: " + identifier() + "</b>");
             env->log_to_ui("- Starting Program -");
@@ -435,6 +440,7 @@ void ProgramSession::run_program(){
             report_error(message);
             e.send_fatal_error_notif_and_telemetry_report(*env, m_instance->NOTIFICATION_ERROR_FATAL);
         }catch (OperationFailedExceptionWithScreenshot& e){
+            game_failure = true;
             logger().log("Program stopped with an exception!", COLOR_RED);
             env->log_to_ui("- Program Error -", COLOR_RED);
 
@@ -445,6 +451,7 @@ void ProgramSession::run_program(){
             report_error(message);
             e.send_fatal_error_notif_and_telemetry_report(*env, m_instance->NOTIFICATION_ERROR_FATAL);
         }catch (OperationFailedException& e){ // no screenshot
+            game_failure = true;
             logger().log("Program stopped with an exception!", COLOR_RED);
             env->log_to_ui("- Program Error -", COLOR_RED);
 
@@ -501,6 +508,14 @@ void ProgramSession::run_program(){
                 stats = m_current_stats->to_str(StatsTracker::DISPLAY_ON_SCREEN);
             }
         }
+        //  AIPlaysAll: start it again by itself? (Before the message, which
+        //  says it.)
+        (void)AIPlaysAll::note_program_end(
+            m_descriptor.category() + ": " + m_descriptor.display_name(),
+            program_end == AIPlaysAll::Discord::ProgramEnd::FINISHED ? AIPlaysAll::RunEnd::FINISHED
+                : program_end == AIPlaysAll::Discord::ProgramEnd::STOPPED ? AIPlaysAll::RunEnd::STOPPED
+                : game_failure ? AIPlaysAll::RunEnd::GAME_FAILURE : AIPlaysAll::RunEnd::OTHER_ERROR
+        );
         AIPlaysAll::Discord::program_ended(
             m_descriptor.category() + ": " + m_descriptor.display_name(),
             program_end, program_end_reason, stats,

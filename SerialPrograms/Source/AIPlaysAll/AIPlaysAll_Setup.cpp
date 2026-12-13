@@ -101,6 +101,7 @@
 #include "AIPlaysAll_CardClaim.h"
 #include "AIPlaysAll_CardFeed.h"
 #include "AIPlaysAll_ConsoleGuide.h"
+#include "AIPlaysAll_AutoRestart.h"
 #include "AIPlaysAll_Discord.h"
 #include "AIPlaysAll_StreamPanel.h"
 #include "AIPlaysAll_Embed.h"
@@ -748,6 +749,11 @@ public:
         }
         TestLogResult result = AIPlaysAll::make_test_log(request);
         m_last_test_log = result.path;
+        //  The message about a story program that stopped waits for it
+        //  (nothing when none waits).
+        if (!m_test_mode){
+            Discord::story_stop_test_log(result.path);
+        }
         if (!result.path.isEmpty() && show){
             show_in_folder(result.path);
         }
@@ -6983,6 +6989,7 @@ public:
             copy_for_claude(canvas);
         }else if (id == "errcard:close"){
             m_error_card.clear();
+            cancel_auto_restart();
         }else if (id == "runs"){
             if (canvas.app().runs){
                 canvas.app().runs();
@@ -7562,6 +7569,10 @@ private:
         if (program == nullptr || running_here()){
             return;
         }
+        if (m_restart_at_msec != 0 && QDateTime::currentMSecsSinceEpoch() < m_restart_at_msec){
+            //  Started by hand before the restart: that one is not done.
+            cancel_auto_restart();
+        }
         m_error_card.clear();
         //  The program gets the capture card: the page lets go of it first.
         m_input.borrow(canvas.app().program_picture);
@@ -7712,6 +7723,7 @@ private:
             }
         }
         if (m_run == RunState::NONE){
+            step_auto_restart(canvas);
             return;
         }
         m_run_wait += dt;
@@ -7769,15 +7781,66 @@ private:
             m_run_spans.back().second = m_clock;
         }
         m_input.give_back();
+        //  Started again by itself after a minute (AIPlaysAll_AutoRestart.h)?
+        //  Only the program that ran here, still the one picked.
+        cancel_auto_restart();
+        RestartDecision restart;
+        std::string restart_program;
+        if (!error.isEmpty() && take_restart(restart, restart_program)){
+            const HomeProgram* program = selected_program();
+            if (program != nullptr && program->name == m_run_program && restart.restart){
+                m_restart_at_msec = restart.at;
+                m_restart_program = m_run_program;
+                m_restart_why = QString::fromStdString(restart.why);
+            }else{
+                cancel_restart();
+            }
+        }
         if (!error.isEmpty()){
             //  A card over the picture that stays until it is closed or the
             //  next start (a toast went by unread), with what to do.
             m_error_card = error;
-            //  The zip for testers, and Explorer shows it.
+            //  The zip for testers, and Explorer shows it (not when it starts
+            //  again by itself: nobody may be there, and a stream may be on).
             if (canvas.test_log_due(error)){
-                save_test_log(canvas, error);
+                save_test_log(canvas, error, m_restart_at_msec == 0);
+            }else{
+                //  The same error as the zip before: that one.
+                Discord::story_stop_test_log(canvas.last_test_log());
             }
         }
+    }
+    //  The restart that waits is not done (the card was closed, another
+    //  program was picked or started).
+    void cancel_auto_restart(){
+        if (m_restart_at_msec != 0){
+            cancel_restart();
+        }
+        m_restart_at_msec = 0;
+        m_restart_program.clear();
+        m_restart_why.clear();
+    }
+    //  On each step while nothing runs: the time for the restart that waits.
+    void step_auto_restart(Canvas& canvas){
+        if (m_restart_at_msec == 0){
+            return;
+        }
+        const HomeProgram* program = selected_program();
+        if (program == nullptr || program->name != m_restart_program || m_error_card.isEmpty()){
+            cancel_auto_restart();
+            return;
+        }
+        if (QDateTime::currentMSecsSinceEpoch() < m_restart_at_msec){
+            return;
+        }
+        m_restart_at_msec = 0;
+        restart_started();
+        global_logger_tagged().log(
+            "Starting " + m_restart_program.toStdString() + " again by itself after the error (" + m_restart_why.toStdString() + ").",
+            COLOR_BLUE
+        );
+        //  The same as the button Start.
+        start(canvas);
     }
     //  The window was told of an error: while the program still runs here
     //  end_run() makes the test log (it is still busy closing); otherwise now,
@@ -7792,13 +7855,13 @@ private:
     //  the log in one zip in the folder Debug, after an error. (The buttons
     //  "Copy log", "Save .txt" and "Save .zip" are gone, 7 December 2026:
     //  "Copy for Claude" is enough, and the zip still comes by itself.)
-    void save_test_log(Canvas& canvas, const QString& error){
+    void save_test_log(Canvas& canvas, const QString& error, bool show = true){
         poll_log();
         QStringList lines;
         for (const LogEntry& entry : m_log){
             lines << entry.text;
         }
-        (void)canvas.make_test_log(report(), lines, error, m_run_started_msec, true);
+        (void)canvas.make_test_log(report(), lines, error, m_run_started_msec, show);
     }
 
     //  ---- the log
@@ -10368,6 +10431,16 @@ private:
         }
         y += 12;
         const QFont text = ui_font(22, 500);
+        if (m_restart_at_msec != 0){
+            //  It starts again by itself (AIPlaysAll_AutoRestart.h).
+            const qint64 left = std::max<qint64>(0, (m_restart_at_msec - QDateTime::currentMSecsSinceEpoch() + 999) / 1000);
+            const QString restart = T("Starts again by itself from the last save in %1 s. Close this card to prevent it.").arg(left);
+            for (const QString& line : wrap_text(text, restart, w)){
+                draw_text(painter, line, x, y, text, with_alpha(QColor(120, 190, 255), a));
+                y += 30;
+            }
+            y += 8;
+        }
         for (const QString& line : wrap_text(text, error_advice(m_error_card), w)){
             if (y > card.bottom() - 90){
                 break;
@@ -10444,6 +10517,11 @@ private:
     //  When the last run here started (ms since the epoch): the test log
     //  takes the pictures from then on. 0: none yet.
     qint64 m_run_started_msec = 0;
+    //  A restart by itself that waits (AIPlaysAll_AutoRestart.h): when (ms
+    //  since 1970, 0: none), of which program, and "restart 1 of 3 in an hour".
+    qint64 m_restart_at_msec = 0;
+    QString m_restart_program;
+    QString m_restart_why;
     double m_run_wait = 0;
     //  When it ran (start and end on the clock of the page; end -1: it runs).
     std::vector<std::pair<double, double>> m_run_spans;

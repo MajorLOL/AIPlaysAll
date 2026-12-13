@@ -43,6 +43,7 @@
 #include "Common/Cpp/Options/SimpleIntegerOption.h"
 #include "Common/Cpp/Options/StaticTextOption.h"
 #include "Common/Cpp/Options/StringOption.h"
+#include "AIPlaysAll_AutoRestart.h"
 #include "AIPlaysAll_StoryProgress.h"
 #include "AIPlaysAll_StuckWatch.h"
 
@@ -223,6 +224,21 @@ enum class ProgramEnd{
 void program_ended(
     const std::string& title, ProgramEnd end, const std::string& reason,
     const std::string& stats, int64_t ran_ms, bool own_message
+);
+//  A story program that stopped by an error (13 December 2026: it stopped
+//  while the stream was live): its message is sent even when the program
+//  sent its own, and has also what it was doing, its last save, what
+//  happens next (AIPlaysAll_AutoRestart.h) and the test log. It waits up to
+//  20 s for the test log, which the window makes after the end:
+//  story_stop_test_log() gives its path (only its file name is sent, the
+//  rest has the name of the Windows account) and sends it; empty: none.
+void story_stop_test_log(const QString& path);
+//  Its parts (for the test).
+std::string story_last_save_text(const StoryProgress& story, int64_t stopped);
+std::string story_next_text(const RestartDecision& decision);
+std::vector<std::pair<std::string, std::string>> story_stop_fields(
+    const std::vector<std::pair<std::string, std::string>>& end_fields,
+    const StoryProgress& story, int64_t stopped, const RestartDecision& decision, const std::string& test_log
 );
 //  The fields of the message for a badge that a story program won: "badge"
 //  is its index in story.badges, "had" how many it has now.
