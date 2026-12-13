@@ -626,7 +626,7 @@ const char* const FORBIDDEN_ACTIONS[] = {
     "mystery gift", "wireless", "cheat*", "glitch*",
     //  The same in the other languages of the chat (German, French,
     //  Spanish): releasing, buying, selling.
-    "freilass*", "relacher", "rel\xC3\xA2" "cher", "soltar", "wegwerp*",
+    "freilass*", "relacher", "rel\303\242cher", "soltar", "wegwerp*",
     "kaufen", "verkauf*", "acheter", "vendre", "comprar", "vender",
 };
 
