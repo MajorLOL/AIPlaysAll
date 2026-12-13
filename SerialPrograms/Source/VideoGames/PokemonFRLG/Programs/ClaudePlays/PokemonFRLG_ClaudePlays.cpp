@@ -1317,6 +1317,7 @@ ChatDeviationResult play_chat_deviation(
             const Plays::Ending ending = Plays::play(host, game, claude, goal, limits);
             env.log("Twitch: " + ending.summary, ending.reached ? COLOR_BLUE : COLOR_ORANGE);
             result.reached = ending.reached;
+            result.untouched = ending.actions == 0 && (takeover == nullptr || takeover->takeovers() == 0);
             result.note = ending.failed
                 ? std::string("Claude could not be reached.")
                 : one_line(ending.summary, 200);

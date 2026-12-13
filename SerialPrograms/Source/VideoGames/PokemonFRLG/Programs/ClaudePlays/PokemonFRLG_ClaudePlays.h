@@ -66,6 +66,10 @@ std::string claude_plays_instructions(
 struct ChatDeviationResult{
     //  Something was played: the game is not where the path left it.
     bool played = false;
+    //  Played to its end with not one button pressed, by Claude or the
+    //  streamer: the game is still where the path left it, and needs no
+    //  reset to its save (a refused idea, say).
+    bool untouched = false;
     bool reached = false;
     bool timed_out = false;
     //  A moderator ended it.
@@ -95,6 +99,10 @@ ChatDeviationResult play_chat_deviation(
 struct StoryRescueResult{
     //  Something was played: the game is not where the save left it.
     bool played = false;
+    //  Played to its end with not one button pressed, by Claude or the
+    //  streamer: the game is still where the path left it, and needs no
+    //  reset to its save (a refused idea, say).
+    bool untouched = false;
     bool reached = false;
     bool timed_out = false;
     //  What it cost (estimated from the public prices).
