@@ -1131,6 +1131,7 @@ void Stream::handle_between_runs(const ChatMessage& message){
         m_between_said_at = now;
         twitch_debug().add("!help from " + message.name + " while no program runs: answered, with that the detours wait for a program.");
         return;
+    case CommandKind::RULES:
     case CommandKind::PRIVACY:
     case CommandKind::FORGET:
         apply(m_poll.handle(message, now));

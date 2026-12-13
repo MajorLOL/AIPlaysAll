@@ -3926,7 +3926,12 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                     twitch->record(deviation.reached, deviation.timed_out, deviation.stopped);
                 }
                 twitch->returning(deviation.note);
-                if (deviation.played){
+                //  Not one button pressed (Claude refused the idea, say): the
+                //  game is where the path left it, so no reset for the viewers
+                //  to sit through.
+                if (deviation.played && deviation.untouched){
+                    env.log("Twitch: back to the path. Nothing was pressed in the detour: no reset needed.", COLOR_BLUE);
+                }else if (deviation.played){
                     env.log(
                         "Twitch: back to the path. Soft resetting to the save at the start of " +
                         segment_name(script.segments[current_segment]) + ".",

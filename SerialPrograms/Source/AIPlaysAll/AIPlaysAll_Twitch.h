@@ -100,6 +100,7 @@ enum class CommandKind{
     BET,        //  !bet yes 20, !bet no 20: during the first minutes of a detour
     HELP,       //  !help, !how, !uitleg
     PRIVACY,    //  !privacy: what the stream keeps of a viewer
+    RULES,      //  !rules, !regels, !forbidden: what a detour may not ask
     FORGET,     //  !forgetme, !vergeetmij: the viewer's coins and name are removed
 };
 struct Command{
@@ -130,6 +131,7 @@ enum class Rejection{
     SPAM,           //  mostly the same letter, mostly capitals, hardly a letter
     OUTSIDE_GAME,   //  about the program, Claude, the chat or the console, not the game
     FORBIDDEN,      //  something Claude may not do in the game: release, buy, sell, trade...
+    SAVE,           //  saving: the program saves by itself, and a detour is loaded away after it
 };
 Rejection check_proposal(const std::string& text, const FilterRules& rules);
 //  What !help says in the chat.
@@ -137,6 +139,8 @@ extern const char* const HELP_TEXT;
 //  The second line of !help, when chaos coins are on.
 extern const char* const HELP_COINS_TEXT;
 extern const char* const PRIVACY_TEXT;
+//  What !rules says in the chat: what the filter refuses.
+extern const char* const RULES_TEXT;
 //  For the chat, in a few words.
 const char* rejection_text(Rejection rejection);
 //  The words of a comma-separated list, trimmed and in lower case.

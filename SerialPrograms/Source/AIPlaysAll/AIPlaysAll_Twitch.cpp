@@ -333,6 +333,10 @@ Command parse_command(const std::string& raw){
         command.kind = CommandKind::HELP;
         return command;
     }
+    if (word == "rules" || word == "regels" || word == "forbidden" || word == "verboden"){
+        command.kind = CommandKind::RULES;
+        return command;
+    }
     if (word == "privacy"){
         command.kind = CommandKind::PRIVACY;
         return command;
@@ -594,8 +598,12 @@ const char* const OUTSIDE_GAME[] = {
     "chat", "twitch", "discord", "youtube", "subscribe", "follow", "donate", "donatie",
     //  The console and the save.
     "delete", "erase", "verwijder*", "wis", "reset*", "restart", "home menu", "home button", "home screen",
-    "power off", "turn off", "uitzetten", "save the game", "save game", "save over", "opslaan", "sla op",
+    "power off", "turn off", "uitzetten",
     "new game", "nieuw spel",
+    //  The title screen (where the save can be cleared), loading a save,
+    //  leaving the game: the program does those itself.
+    "title screen", "title menu", "clear save", "clear data", "reload", "load save", "load the save",
+    "close the game", "quit", "sleep mode", "afsluiten",
     //  Money of the world outside the game.
     "pokecoin*", "spend", "uitgeven", "money", "geld", "credit*",
 };
@@ -610,6 +618,20 @@ const char* const FORBIDDEN_ACTIONS[] = {
     "nickname*", "bijnaam", "rename", "hernoem*", "name rater",
     "option*", "optie*", "text speed", "tekstsnelheid",
     "deposit", "withdraw", "pc box*",
+    //  What a rescue keeps (its end is saved): moves taught or forgotten,
+    //  an item used up for good.
+    "teach*", "move tutor", "move deleter", "forget move", "forget a move", "vergeet*", "rare candy",
+    //  What leaves the path in ways the program cannot follow.
+    "mystery gift", "wireless", "cheat*", "glitch*",
+};
+
+//  Saving, asked in any way (also the bare "save"): the program saves by
+//  itself where its path needs it, and loads that save again after each
+//  detour, so a save of Claude's would be undone, or put the path in the
+//  wrong place. Claude is never given the save in a detour either
+//  (PokemonFRLG_ClaudePlays.cpp, play_chat_deviation).
+const char* const SAVE_WORDS[] = {
+    "save", "saves", "saved", "saving", "saven", "opslaan", "sla op", "slaan op", "bewaar het spel",
 };
 
 bool has_entry(const std::string& lower_text, const char* const* list, size_t count){
@@ -630,6 +652,9 @@ bool has_entry(const std::string& lower_text, const char* const* list, size_t co
 
 bool outside_game(const std::string& lower_text){
     return has_entry(lower_text, OUTSIDE_GAME, sizeof(OUTSIDE_GAME) / sizeof(OUTSIDE_GAME[0]));
+}
+bool asks_to_save(const std::string& lower_text){
+    return has_entry(lower_text, SAVE_WORDS, sizeof(SAVE_WORDS) / sizeof(SAVE_WORDS[0]));
 }
 bool forbidden_action(const std::string& lower_text){
     return has_entry(lower_text, FORBIDDEN_ACTIONS, sizeof(FORBIDDEN_ACTIONS) / sizeof(FORBIDDEN_ACTIONS[0]));
@@ -666,6 +691,9 @@ Rejection check_proposal(const std::string& raw, const FilterRules& rules){
     if (is_spam(text)){
         return Rejection::SPAM;
     }
+    if (asks_to_save(low)){
+        return Rejection::SAVE;
+    }
     if (outside_game(low)){
         return Rejection::OUTSIDE_GAME;
     }
@@ -685,6 +713,7 @@ const char* rejection_text(Rejection rejection){
     case Rejection::SPAM: return "that looks like spam.";
     case Rejection::OUTSIDE_GAME: return "only something to do in the game itself.";
     case Rejection::FORBIDDEN: return "that is not something Claude may do in this game.";
+    case Rejection::SAVE: return "no saving: the program saves by itself, and loads its own save again after each detour.";
     }
     return "";
 }
@@ -701,12 +730,20 @@ const char* const HELP_TEXT =
     "secret path, something wild)? Type !detour <idea>, e.g. !detour catch that shiny. \xF0\x9F\x97\xB3 Chat "
     "votes on the ideas. Claude (AI) plays the winning idea live for up to 10 minutes, then the game carries "
     "on right where it left off. \xE2\x8F\xB3 Everyone has a cooldown, mods can veto ideas, and links or "
-    "inappropriate ideas are ignored. !privacy says what is kept.";
+    "inappropriate ideas are ignored. !rules says what is not allowed, !privacy what is kept.";
 const char* const HELP_COINS_TEXT =
     "\xF0\x9F\xAA\x99 Chaos coins: you earn them by watching (!coins). A detour costs coins a minute: "
     "!detour 3 <idea> asks for 3 minutes. When a detour starts, bet whether Claude makes it in time with "
     "!bet yes 10 or !bet no 10; the winners share the coins. Chaos coins are free and worth nothing: "
     "they cannot be bought, sold or paid out.";
+//  What !rules puts in the chat: the groups of OUTSIDE_GAME, SAVE_WORDS and
+//  FORBIDDEN_ACTIONS above, in a line (the self-test holds each example to
+//  the filter). Change it with those lists.
+const char* const RULES_TEXT =
+    "\xE2\x9B\x94 Not allowed in a detour: saving or loading (the game saves itself), resets, a new game, "
+    "the title screen, the HOME menu, closing the game, releasing or trading Pokemon, buying, selling or "
+    "tossing items, nicknames, the game options, the PC boxes, teaching or forgetting moves, Rare Candy, "
+    "Mystery Gift, cheats and glitches, and anything outside the game (the chat, Claude, the program, money).";
 //  What !privacy puts in the chat.
 const char* const PRIVACY_TEXT =
     "This stream keeps your Twitch name with your chaos coins (gone after 180 days without a visit) and with "
@@ -797,6 +834,9 @@ PollEvent Poll::propose(const ChatMessage& message, const std::string& idea, int
     const Rejection rejection = check_proposal(idea, m_rules.filter);
     if (rejection != Rejection::NONE){
         event.reply = who + "not allowed: " + rejection_text(rejection);
+        if (rejection == Rejection::SAVE || rejection == Rejection::OUTSIDE_GAME || rejection == Rejection::FORBIDDEN){
+            event.reply += " See !rules.";
+        }
         return event;
     }
     const std::string text = trim(idea);
@@ -1014,6 +1054,9 @@ PollEvent Poll::handle(const ChatMessage& message, int64_t now){
         if (m_rules.coins.on){
             event.more = HELP_COINS_TEXT;
         }
+        return event;
+    case CommandKind::RULES:
+        event.reply = RULES_TEXT;
         return event;
     case CommandKind::PRIVACY:
         event.reply = PRIVACY_TEXT;
@@ -1805,7 +1848,14 @@ std::string twitch_test_failures(){
         }
         check(check_proposal("reset the game", rules) == Rejection::OUTSIDE_GAME, "reset");
         check(check_proposal("laat vrij je starter", rules) == Rejection::FORBIDDEN, "laat vrij");
-        check(check_proposal("verwijderen die save", rules) == Rejection::OUTSIDE_GAME, "verwijder*");
+        check(check_proposal("verwijderen die save", rules) != Rejection::NONE, "verwijder*");
+        check(check_proposal("delete the file", rules) == Rejection::OUTSIDE_GAME, "delete");
+        check(check_proposal("save", rules) == Rejection::SAVE, "a bare save");
+        check(check_proposal("save the game", rules) == Rejection::SAVE, "save the game");
+        check(check_proposal("Save!", rules) == Rejection::SAVE, "Save!");
+        check(check_proposal("nu sla op", rules) == Rejection::SAVE, "sla op");
+        check(check_proposal("opslaan", rules) == Rejection::SAVE, "opslaan");
+        check(check_proposal("go to the safari zone", rules) == Rejection::NONE, "safari is no save");
     }
 
     //  The vote.
@@ -2023,6 +2073,21 @@ std::string twitch_test_failures(){
         check(bank.balance("b") == 0 && bank.balances().count("b") == 0, "!forgetme takes the viewer out of the bank");
         check(parse_command("!forgetme").kind == CommandKind::FORGET && parse_command("!vergeetmij").kind == CommandKind::FORGET, "!forgetme");
         check(parse_command("!privacy").kind == CommandKind::PRIVACY && std::string(PRIVACY_TEXT).size() <= 500, "!privacy");
+        check(parse_command("!rules").kind == CommandKind::RULES && parse_command("!regels").kind == CommandKind::RULES, "!rules");
+        check(std::string(RULES_TEXT).size() <= 500 && std::string(HELP_TEXT).size() <= 500, "!rules and !help fit in a chat line");
+        {
+            //  Each thing !rules names is refused by the filter.
+            const FilterRules filter{};
+            for (const char* idea : {
+                "save", "reset the game", "start a new game", "open the home menu", "release your starter",
+                "trade the Pidgey", "buy a potion", "sell the nugget", "toss the potions", "nickname it Bob",
+                "change the options", "open the pc box", "say hi in chat", "spend money", "reload the game",
+                "go to the title screen", "close the game", "teach it Thunderbolt", "forget a move",
+                "use a rare candy", "get the mystery gift", "do a glitch", "use a cheat",
+            }){
+                check(check_proposal(idea, filter) != Rejection::NONE, std::string("!rules names it, the filter refuses it: ") + idea);
+            }
+        }
 
         CoinBank betting(coins);
         for (const char* who : {"y1", "y2", "n1"}){
