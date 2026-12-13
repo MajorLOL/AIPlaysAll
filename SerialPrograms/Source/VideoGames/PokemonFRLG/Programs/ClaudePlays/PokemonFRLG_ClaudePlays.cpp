@@ -1255,6 +1255,18 @@ ChatDeviationResult play_chat_deviation(
     if (!choice){
         return result;
     }
+    //  The last check before Claude is asked (and paid): an idea that the
+    //  rules forbid (a Master Ball, saving, selling ...) is refused here in
+    //  the chat, without a request, a button or a reset. Not a rescue: its
+    //  goal is the program's own.
+    if (!rescue_goal){
+        const Twitch::Rejection rejection = Twitch::rule_rejection(choice->idea);
+        if (rejection != Twitch::Rejection::NONE){
+            env.log("Twitch: the chat's deviation \"" + choice->idea + "\" is not allowed; Claude is not asked.", COLOR_ORANGE);
+            result.note = "\"" + choice->idea + "\" is not allowed: " + Twitch::rejection_text(rejection) + " See !rules.";
+            return result;
+        }
+    }
     const int64_t limit = stream.next_limit();
     stream.deviation_begins(limit);
     env.log(
