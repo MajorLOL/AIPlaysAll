@@ -1745,9 +1745,11 @@ std::string deviation_goal(const Choice& choice, int64_t limit_ms){
         "You have at most " + clock_text(limit_ms) + " (minutes:seconds); after that you are stopped wherever "
         "you are. Do not save the game, do not reset it, and do not open the console's menus. If the idea "
         "needs something your rules forbid (releasing, buying, selling, trading...), do the part that is "
-        "allowed or call done at once and say why. When it is done, "
-        "or cannot be done here, call done at once with a summary of one sentence for the chat: afterwards the "
-        "program goes back to its own path by itself.\n"
+        "allowed or call done at once and say why. Use your time: an idea that has you look for something (an "
+        "item, a Pokemon, a trainer) is not \"cannot be done\" because the first places had nothing; look "
+        "further, in other directions and nearby places. When it is done, or the game or your rules make it "
+        "impossible here, call done with a summary of one sentence for the chat: afterwards the program goes "
+        "back to its own path by itself.\n"
         "The viewers see what you say on the stream: before each action, say in one short sentence (at most 15 "
         "words) what you see or plan, plainly and in English.";
 }

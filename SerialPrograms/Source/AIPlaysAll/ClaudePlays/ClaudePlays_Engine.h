@@ -83,6 +83,15 @@ public:
     //  The user can take the controller from Claude (ClaudePlays_Takeover.h):
     //  then no action is run until it is given back. Null: not here.
     virtual Takeover* takeover(){ return nullptr; }
+    //  Claude calls done ("reached", after "actions" actions). Empty: the
+    //  session ends. A text: the session goes on, and Claude gets the text
+    //  as the answer to its call (a chat detour that gives up long before
+    //  its time is up, say).
+    virtual std::string before_done(bool reached, uint64_t actions){
+        (void)reached;
+        (void)actions;
+        return "";
+    }
 };
 
 
