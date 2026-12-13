@@ -159,7 +159,7 @@ struct PresenceInput{
     QString story_name;
     QString story;
     int64_t since = 0;          //  seconds since 1970: started, or 0
-    bool live = false;          //  the stream of OBS is live
+    bool live = false;          //  the stream to Twitch is live
     QString channel;            //  the Twitch channel, for the button
     bool pa_application = true; //  Pokemon Automation's application: its pictures
     bool stats_on = true;

@@ -3497,18 +3497,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     //  (Dennis, 11 December 2026: the chat was off and !detour did nothing):
     //  it is taken at the start of the next part of the story, below.
     std::unique_ptr<AIPlaysAll::Twitch::Stream> twitch;
-    std::unique_ptr<AIPlaysAll::Twitch::OverlayServer> progress_server;
-    //  Without the chat the overlay is served for where the program is alone
-    //  (the chat's Stream serves it itself, on the same port).
-    auto serve_progress_alone = [&]{
-        const uint16_t port = AIPlaysAll::Twitch::global_twitch_settings().OVERLAY_PORT;
-        progress_server = std::make_unique<AIPlaysAll::Twitch::OverlayServer>(
-            env.logger(), port == 0 ? AIPlaysAll::Twitch::OVERLAY_PORT_DEFAULT : port,
-            nullptr, nullptr
-        );
-    };
     auto start_twitch = [&]{
-        progress_server.reset();
         twitch = std::make_unique<AIPlaysAll::Twitch::Stream>(
             env.logger(), AIPlaysAll::Twitch::global_twitch_settings(),
             std::string(GAME_VERSION == GameVersion::LEAFGREEN ? "Pokemon LeafGreen" : "Pokemon FireRed") + ": AutoStory"
@@ -3522,7 +3511,6 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     auto stop_twitch = [&]{
         rt.battle.shiny_ask = nullptr;
         twitch.reset();
-        serve_progress_alone();
     };
     if (AIPlaysAll::Twitch::global_twitch_settings().CHAT_DETOURS){
         start_twitch();
@@ -3619,9 +3607,6 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             );
         }
     };
-    if (!twitch){
-        serve_progress_alone();
-    }
     size_t current_segment = first;
     size_t current_step = first_step;
     uint16_t failures = 0;

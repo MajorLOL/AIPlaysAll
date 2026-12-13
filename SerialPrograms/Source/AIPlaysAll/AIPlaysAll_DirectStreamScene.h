@@ -3,8 +3,7 @@
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  What OBS puts around the game with "Prepare everything" (the panel OBS),
- *  drawn by AIPlaysAll itself on the picture of the stream without OBS
+ *  What AIPlaysAll draws around the game on the picture of its own stream
  *  (AIPlaysAll_DirectStream.h):
  *
  *    - The game: all of the picture, or all of it left of a column on the
@@ -12,7 +11,7 @@
  *      stream, AIPlaysAll_DirectStream.cpp), so a GBA game in the middle of
  *      a 16:9 picture is as big as the space lets it be.
  *    - The card of the chat's game (vote, detour, timer, shiny alarm), with
- *      the texts of the page /overlay for OBS, while a program reads the
+ *      the texts the overlay page for OBS had, while a program reads the
  *      chat (Twitch::Stream gives its status here), or else where a story
  *      program is. At the top of the column, over the chat's oldest lines;
  *      without the chat in the top right corner of the game. Its text is

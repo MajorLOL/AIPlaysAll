@@ -38,17 +38,16 @@ enum class Secret{
     //  The token of the Twitch account of a stream (AIPlaysAll_TwitchStream.h):
     //  also in a file of its own.
     TWITCH_TOKEN,
-    //  The password of OBS's WebSocket server (AIPlaysAll_Obs.h): also in a
-    //  file of its own.
+    //  The password of OBS's WebSocket server: no longer used since AIPlaysAll
+    //  stopped driving OBS (13 December 2026); kept so the names stay in place.
     OBS_PASSWORD,
     //  What "Log in with Twitch" gave besides the token (JSON: the refresh
     //  token, when the token expires, the Client ID): in the file of the token.
     TWITCH_REFRESH,
-    //  The stream key of Twitch, for a stream without OBS
-    //  (AIPlaysAll_DirectStream.h): also in a file of its own.
+    //  The stream key of Twitch, for the stream (AIPlaysAll_DirectStream.h): also in a file of its own.
     TWITCH_STREAM_KEY,
-    //  The key that OBS on another computer gives for the picture of the
-    //  phone (AIPlaysAll_PhoneFeed.h): also in a file of its own.
+    //  The key of the picture of the phone for OBS: no longer used since
+    //  13 December 2026 (the phone's page for OBS is gone); kept likewise.
     PHONE_FEED_KEY,
 };
 constexpr int SECRET_COUNT = 9;

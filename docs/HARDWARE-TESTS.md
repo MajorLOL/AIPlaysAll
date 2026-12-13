@@ -29,7 +29,7 @@ You never need all of this: pick the rows for the consoles you have. "Board" bel
 | **A modded console** | Only for the parts that need one: a 3DS with Luma3DS (section 4), a Vita with HENkaku (item 6.11), and a Switch with sys-botbase for the box reader and RNG tools. Everything else works on a console as it came from the shop. |
 | **A second Switch with its dock** (not a Switch Lite) | Two Switches at once (item 1.9), with a second capture card and a second ESP32-S3. Plug each card into a USB 3 port of its own, not a hub. |
 | **A Titan Two** (optional) | Only to try macros written for it (item 6.12), with Gtuner IV on the computer. |
-| **OBS Studio** (software, free) | Streaming (section 7), and the picture of Remote Play or a PC game through its virtual camera. |
+| **OBS Studio** (software, free) | Only for the picture of Remote Play or a PC game through its virtual camera (AIPlaysAll streams to Twitch itself). |
 
 ## 1. The computer, the capture card and the board
 
@@ -81,7 +81,7 @@ You never need all of this: pick the rows for the consoles you have. "Board" bel
 - [ ] **5.1 Phone on USB in the setup.** Do: turn on USB debugging, plug the phone into this computer, pick *Android phone* in the setup and press *Test the connection*. Expect: the first time adb and scrcpy's server are downloaded with progress, the phone asks to allow this computer, then the test says *Connected to <phone> over USB*.
 - [ ] **5.2 Connect the phone.** Do: run *Android games > Connect the phone*. Expect: a picture of the phone's screen saved.
 - [ ] **5.3 Live picture over USB.** Do: open a phone program and watch the live picture. Expect: the video input is *Phone (USB)*, the picture comes as H.264 video (tens of pictures a second) and keeps going past three minutes.
-- [ ] **5.4 Phone picture in OBS.** Do: *Prepare everything* in the OBS panel while the phone runs. Expect: the phone's picture shows in the scene (browser source on port 8766).
+- [ ] **5.4 Phone picture on the stream.** Do: in the Twitch panel, part *Stream*, set *The game on the stream* to *The phone* and start the stream while the phone runs. Expect: the stream shows the phone's picture and plays its sound.
 - [ ] **5.5 An old Pi address.** Do: start a build with an installation whose phone still had the address of a Raspberry Pi. Expect: the log says the phone now uses USB, and the setup has *Android phone* (USB) picked.
 - [ ] **5.6 Pokémon GO Auto play.** Do: run *Auto play* with a start time of now and a limit of 30 minutes (GO Battle League first off). Expect: it goes through every Pokémon GO app on the phone in turn, stops by itself at the limit without an error window, and a stuck game gives a test log zip in `Debug`.
 - [ ] **5.7 Eggs and reward Pokémon.** Do: have an egg and a free incubator, and a GO Pass reward that is a Pokémon; run *Auto play*. Expect: within 30 minutes the egg with the fewest km is in the free incubator (never one that costs PokéCoins), and the reward Pokémon is met with START ENCOUNTER and caught.
@@ -108,9 +108,9 @@ Each is described in [CONSOLES.md](CONSOLES.md). For any of them: do the setup f
 
 ## 7. Streaming and Discord
 
-- [ ] **7.1 OBS logo.** Do: click the OBS logo in the top bar, then again. Expect: OBS opens (in the background) and its dot turns green; the second click closes OBS and it keeps its settings.
-- [ ] **7.2 Game picture in OBS.** Do: *Prepare everything* in the OBS panel with the capture card in use by AIPlaysAll. Expect: scene "AIPlaysAll game" shows the card's picture at once, without a manual refresh; sound comes through.
-- [ ] **7.3 Stream without OBS.** Do: in the Twitch panel, *Stream without OBS*, give your stream key, start it. Expect: the stream is live on Twitch at 720p30 with picture and sound, and stops cleanly. Tell us the CPU use while it runs.
+- [ ] **7.1 No OBS any more.** Do: look at the top bar. Expect: Start stream, the Twitch logo and the Discord logo; no OBS logo (OBS was taken out on 13 December 2026).
+- [ ] **7.2 Stop asks first.** Do: while live, click the red live button. Expect: the panel asks "Stop the stream?" first (option *Ask before the stream stops*), and Stop ends the stream.
+- [ ] **7.3 Stream to Twitch.** Do: in the Twitch panel, part *Stream*, give your stream key and press Start stream in the top bar. Expect: the stream is live on Twitch at 720p30 with picture and sound, and stops cleanly. Tell us the CPU use while it runs.
 - [ ] **7.4 Chat detours.** Do: turn on *Let the chat deviate*, run the FRLG AutoStory and type `!detour <idea>` in the chat. Expect: the vote shows on the overlay, AI Plays carries out the winner for at most 10 minutes, then the AutoStory goes on.
 - [ ] **7.5 Discord.** Do: add a webhook in the Discord panel and turn on the status. Expect: a message in the channel, and your Discord status shows what runs.
 - [ ] **7.6 Log in with Twitch again.** Do: Twitch logo, tab *Steps*, **Log in with Twitch** with the channel's own account, approve the code on twitch.tv/activate; then tab *Debug*, **Test the connection**. Expect: the test lists the scopes `chat:read chat:edit channel:manage:broadcast clips:edit` and the account is your channel.

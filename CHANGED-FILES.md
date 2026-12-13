@@ -392,8 +392,6 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Macro.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Twitch.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Twitch.h`
-- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_TwitchOverlay.cpp`
-- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_TwitchOverlay.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_TwitchStream.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_TwitchStream.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_OldSettings.cpp`

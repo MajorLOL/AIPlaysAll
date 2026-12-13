@@ -13,7 +13,7 @@
  *  -   By part. A part of the program that takes time (drawing the window,
  *      the picture of the programs page, the frames made ready for the
  *      program, its checks on the picture, reading text, the video kept for
- *      error reports, the picture for OBS ...) has a UsageScope around its
+ *      error reports, the card's picture for another installation ...) has a UsageScope around its
  *      work: two readings of the clock, next to free. Many parts share a
  *      thread (the window's thread above all), so only this tells them apart.
  *  -   By thread. Every 10 seconds the processor time of each thread of the
@@ -66,7 +66,7 @@ enum class UsagePart : int{
     TEXT_PHONE,         //  reading text of the phone (tesseract.exe, a process of its own)
     HISTORY,            //  the video kept for error reports (StreamHistory)
     PHONE_PICTURES,     //  the phone's pictures unpacked (JPEG from the Raspberry Pi)
-    OBS_CARD,           //  the card's picture for OBS (CardFeed)
+    CARD_FEED,          //  the card's picture for another installation (CardFeed)
     STATUS,             //  the status and the miniature for the installations
     WATCH,              //  the run health and this meter
     COUNT

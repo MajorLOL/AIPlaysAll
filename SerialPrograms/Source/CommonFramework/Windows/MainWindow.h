@@ -85,8 +85,7 @@ public:
         OUTPUT,
         BUTTONS,
         CONSOLES,   //  the guide of the consoles
-        OBS,        //  the stream in OBS (AIPlaysAll_Obs.h)
-        TWITCH,     //  the settings of the Twitch stream
+        TWITCH,     //  the Twitch stream (AIPlaysAll_StreamPanel.h)
         DISCORD,    //  messages to Discord and the status (AIPlaysAll_Discord.h)
         RUNS,       //  the statistics of the runs (AIPlaysAll_RunStats.h)
     };

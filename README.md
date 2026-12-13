@@ -29,14 +29,14 @@ GitHub Actions builds and tests every change: the interface, the setup, every la
 | | Part |
 |---|---|
 | ✅ | Nintendo Switch and Switch 2 with all of Pokémon Automation's programs, on the same boards (Pico W, Pico 2 W, ESP32, ESP32-S3): these are Pokémon Automation's own, unchanged |
-| ✅ | The setup, the self-test, the updates, the OBS panel, an Elgato HD60 X capture card, two installations at once |
+| ✅ | The setup, the self-test, the updates, an Elgato HD60 X capture card, two installations at once |
 | 🔶 | FireRed / LeafGreen **AutoStory** on a Switch ([known limitations](#known-limitations)) |
 | 🧪 | Android phone on this computer's USB: Pokémon GO **Auto play** (every GO app in turn, eggs, GO Battle League, the best teams). Auto play was tried through a Raspberry Pi, which is no longer offered; the USB connection itself not yet with a real phone |
 | 🧪 | **Discord**: the status under your name (tried with a real Discord), and messages to your own channels when a program ends, a badge is won or a shiny is found, with its picture |
 | 🧪 | **AI Plays** (Claude plays toward a goal; Claude is the only AI it uses) and **Macro**, on every console |
 | ⬜ | PlayStation 3, Xbox, Xbox 360, retro consoles (BlueRetro), PS4/PS5 and Xbox One/Series, Steam Deck, iPhone, PlayStation Classic, Wii U, Vita, 3DS |
 | ⬜ | FireRed / LeafGreen in the built-in mGBA emulator |
-| ⬜ | Twitch stream with chat votes, streaming without OBS |
+| ⬜ | Twitch stream with chat votes, AIPlaysAll's own stream to Twitch (no OBS) |
 | ⬜ | **Linux** and **macOS**, and remote control in the browser: built and tested without a screen only ([Linux and macOS](docs/LINUX-MAC.md)) |
 
 Have one of these? The [hardware test list](docs/HARDWARE-TESTS.md) says what to try and what you should see. What comes next: the [roadmap](ROADMAP.md) and the [milestones](MILESTONES.md).
@@ -76,7 +76,7 @@ In the program, **About** chooses which channel it follows. A build is called `0
 
 | | |
 |---|---|
-| [Streaming](docs/STREAMING.md) | OBS, Twitch and Discord |
+| [Streaming](docs/STREAMING.md) | Twitch and Discord |
 | [Linux and macOS](docs/LINUX-MAC.md) | The experimental builds, opening the unsigned Mac app, the remote control in the browser |
 | [Every step of a GO run](docs/GO-AUTOPLAY-STEPS.md) | Auto play step by step |
 | [The phone](Mobile) | The phone's agent (its HTTP is what AIPlaysAll speaks to the phone on USB) and the tests of the Pokémon GO bot |

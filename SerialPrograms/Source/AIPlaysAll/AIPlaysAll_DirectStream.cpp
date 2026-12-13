@@ -114,16 +114,9 @@ QualitySpec quality_spec(Quality quality){
 
 DirectStreamOption::DirectStreamOption()
     : GroupOption(
-        "Stream without OBS (experimental)",
+        "Stream (experimental)",
         LockMode::UNLOCK_WHILE_RUNNING,
         GroupOption::EnableMode::ALWAYS_ENABLED, false
-    )
-    , USE(
-        "<b>Start stream without OBS:</b><br>The button Start stream of the top bar sends the game "
-        "to Twitch itself, with the overlay and the chat around it: no OBS. Its picture is made H.264 on the "
-        "graphics chip (Intel QuickSync) when there is one.",
-        LockMode::UNLOCK_WHILE_RUNNING,
-        false
     )
     , SERVER(
         false,
@@ -169,8 +162,8 @@ DirectStreamOption::DirectStreamOption()
         true
     )
     , OVERLAY(
-        "<b>Overlay of the chat's game:</b><br>The vote, the detour and its timer on the picture, as the page "
-        "/overlay shows them in OBS, while a program reads the chat.",
+        "<b>Overlay of the chat's game:</b><br>The vote, the detour and its timer on the picture, while a "
+        "program reads the chat.",
         LockMode::UNLOCK_WHILE_RUNNING,
         true
     )
@@ -180,8 +173,12 @@ DirectStreamOption::DirectStreamOption()
         LockMode::UNLOCK_WHILE_RUNNING,
         true
     )
+    , ASK_BEFORE_STOP(
+        "<b>Ask before the stream stops:</b><br>A click on the live button in the top bar asks first.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        true
+    )
 {
-    PA_ADD_OPTION(USE);
     PA_ADD_OPTION(SERVER);
     PA_ADD_OPTION(QUALITY);
     PA_ADD_OPTION(ENCODER);
@@ -189,6 +186,7 @@ DirectStreamOption::DirectStreamOption()
     PA_ADD_OPTION(SOUND);
     PA_ADD_OPTION(OVERLAY);
     PA_ADD_OPTION(CHAT);
+    PA_ADD_OPTION(ASK_BEFORE_STOP);
 }
 
 DirectStreamOption& direct_settings(){
@@ -212,9 +210,6 @@ void save_direct_settings(){
     }catch (...){
         global_logger_tagged().log("Stream without OBS: its settings could not be written.", COLOR_RED);
     }
-}
-bool in_use(){
-    return direct_settings().USE;
 }
 
 
@@ -1280,7 +1275,7 @@ public:
         Plan plan;
         plan.url = ingest_url(QString::fromStdString(settings.SERVER), stream_key());
         if (plan.url.isEmpty()){
-            error = "no stream key is saved (panel Twitch, Stream without OBS).";
+            error = "no stream key is saved (panel Twitch, Stream).";
             log_line("cannot start: " + error.toStdString(), true);
             return false;
         }

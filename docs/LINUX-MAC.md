@@ -36,8 +36,7 @@ Or, in Terminal, once: `xattr -dr com.apple.quarantine ~/Applications/AIPlaysAll
 | Programs, capture card, board, AI Play, Pokémon GO through the Pi, the watch page | The same as on Windows. |
 | Several installations | Each opens its own window (on Windows they open inside the main window). Two installations with the same capture card or board share it as on Windows: the second shows the picture of the first, and a program takes the card when it starts. |
 | Writing the Pi's SD card | Linux: with Raspberry Pi Imager (`rpi-imager`), asking for the password with pkexec. macOS: use Raspberry Pi Imager yourself. |
-| Streaming without OBS | Linux: NVIDIA's encoder or x264, if the FFmpeg that came with Qt has one. macOS: Apple's VideoToolbox. Not tried on a real stream yet. |
-| Starting and closing OBS from the top bar | Works. AIPlaysAll finds OBS of the distribution or OBS's PPA (`obs`), the Flatpak of Flathub, and `/Applications/OBS.app` on macOS; else set where it is in the tab Settings of the OBS panel. Closing asks OBS to quit as its own close button does. |
+| Streaming to Twitch | Linux: NVIDIA's encoder or x264, if the FFmpeg that came with Qt has one. macOS: Apple's VideoToolbox. Not tried on a real stream yet. |
 | Updates from inside the program | Linux: as on Windows (About, or the question at the start), when you run the AppImage of a release. macOS: download the new build yourself. |
 | Crash report | Works: Debug/Crash-<time>/ with what happened, the stack (library + offset) and the end of the log, offered at the next start. There is no minidump. |
 

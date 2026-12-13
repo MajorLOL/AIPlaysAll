@@ -1629,8 +1629,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Checkup.h
     Source/AIPlaysAll/AIPlaysAll_MoreCheckups.cpp
     Source/AIPlaysAll/AIPlaysAll_MoreCheckups.h
-    Source/AIPlaysAll/AIPlaysAll_Obs.cpp
-    Source/AIPlaysAll/AIPlaysAll_Obs.h
+    Source/AIPlaysAll/AIPlaysAll_StreamPanel.cpp
+    Source/AIPlaysAll/AIPlaysAll_StreamPanel.h
     Source/AIPlaysAll/AIPlaysAll_StreamSteps.cpp
     Source/AIPlaysAll/AIPlaysAll_ConsoleGuide.cpp
     Source/AIPlaysAll/AIPlaysAll_ConsoleGuide.h
@@ -1672,8 +1672,6 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Twitch.h
     Source/AIPlaysAll/AIPlaysAll_TwitchChannel.cpp
     Source/AIPlaysAll/AIPlaysAll_TwitchChannel.h
-    Source/AIPlaysAll/AIPlaysAll_TwitchOverlay.cpp
-    Source/AIPlaysAll/AIPlaysAll_TwitchOverlay.h
     Source/AIPlaysAll/AIPlaysAll_StoryProgress.cpp
     Source/AIPlaysAll/AIPlaysAll_StoryProgress.h
     Source/AIPlaysAll/AIPlaysAll_StuckWatch.cpp
@@ -1694,8 +1692,6 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_NetConsoles.h
     Source/AIPlaysAll/AIPlaysAll_Panel.cpp
     Source/AIPlaysAll/AIPlaysAll_Panel.h
-    Source/AIPlaysAll/AIPlaysAll_PhoneFeed.cpp
-    Source/AIPlaysAll/AIPlaysAll_PhoneFeed.h
     Source/AIPlaysAll/AIPlaysAll_PhoneH264.cpp
     Source/AIPlaysAll/AIPlaysAll_PhoneH264.h
     Source/AIPlaysAll/AIPlaysAll_PhoneRules.cpp

@@ -278,7 +278,7 @@ public:
     //  Waits up to "msec" milliseconds for a picture newer than "after". False: none came.
     bool wait_newer(QImage& picture, quint64 after, int msec, quint64* serial = nullptr, double* when = nullptr) const;
     //  The newest picture as the agent sent it (JPEG bytes), for passing it on
-    //  without making it again (the phone in OBS, AIPlaysAll_PhoneFeed). False: none yet.
+    //  without making it again. False: none yet.
     bool latest_jpeg(QByteArray& jpeg, quint64* serial = nullptr) const;
     //  What went wrong the last time, in plain words; empty when the stream is fine.
     QString error() const;

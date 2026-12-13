@@ -23,7 +23,7 @@
  *      it closes after a minute, most votes wins. A cooldown per viewer and
  *      one between two deviations.
  *    - The clock of a deviation, never longer than 10 minutes.
- *    - The status that the overlay for OBS shows.
+ *    - The status that the overlay of the stream shows.
  *
  *  Times are milliseconds on a steady clock, given by the caller.
  *

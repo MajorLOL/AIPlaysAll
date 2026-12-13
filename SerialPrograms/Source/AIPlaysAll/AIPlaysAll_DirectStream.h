@@ -30,9 +30,9 @@
  *      like the other secrets: a file of its own, encrypted for the Windows
  *      account). The key is never written to the log.
  *    - Lost connection: it tries again every few seconds until Stop.
- *    - The button "Start stream" of the top bar uses this instead of OBS
- *      when "Stream without OBS" is on (panel Twitch).
- *    - Around the game, as "Prepare everything" does it in OBS: the overlay
+ *    - The button "Start stream" of the top bar starts and stops it (since
+ *      13 December 2026 the only way to stream: OBS is no longer driven).
+ *    - Around the game: the overlay
  *      of the chat's game (vote, detour, timer) and the chat as a column on
  *      the right, drawn by AIPlaysAll itself (AIPlaysAll_DirectStreamScene.h).
  *    - The phone instead of the card: its picture and sound come from the
@@ -107,7 +107,6 @@ class DirectStreamOption : public GroupOption{
 public:
     DirectStreamOption();
 
-    BooleanCheckBoxOption USE;
     StringOption SERVER;
     EnumDropdownOption<Quality> QUALITY;
     EnumDropdownOption<EncoderChoice> ENCODER;
@@ -115,11 +114,10 @@ public:
     BooleanCheckBoxOption SOUND;
     BooleanCheckBoxOption OVERLAY;
     BooleanCheckBoxOption CHAT;
+    BooleanCheckBoxOption ASK_BEFORE_STOP;
 };
 DirectStreamOption& direct_settings();
 void save_direct_settings();
-//  "Stream without OBS" is on: Start stream uses this.
-bool in_use();
 
 
 //  The stream key of Twitch (Creator Dashboard > Settings > Stream).

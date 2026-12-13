@@ -55,5 +55,5 @@ Open a [bug report on GitHub](https://github.com/MajorLOL/AIPlaysAll/issues/new?
 ## More
 
 - Every console and what it needs: [CONSOLES.md](CONSOLES.md).
-- Streaming with OBS and Twitch: [STREAMING.md](STREAMING.md).
+- Streaming to Twitch: [STREAMING.md](STREAMING.md).
 - Playing online with automation can get an account banned: read "At your own risk" in the [README](../README.md).
