@@ -798,6 +798,7 @@ void Poll::vote(const std::string& login, size_t index){
 }
 
 void Poll::detour_started(int64_t now){
+    m_detour_playing = true;
     if (m_rules.coins.on){
         m_bets.open(now + m_rules.bets_ms);
     }
@@ -813,7 +814,9 @@ PollEvent Poll::propose(const ChatMessage& message, const std::string& idea, int
     switch (phase(now)){
     case Phase::DEVIATION:
     case Phase::RETURNING:
-        event.reply = who + "a deviation is playing now. Propose yours after it.";
+        event.reply = m_detour_playing || m_returning
+            ? who + "a deviation is playing now. Propose yours after it."
+            : who + "the detour \"" + m_won + "\" won and starts once the step under way is done. Propose yours after it.";
         return event;
     case Phase::COOLDOWN:
         event.reply = who + "the chat can propose again in " + clock_text(m_cooldown_end - now) + ".";
@@ -1005,6 +1008,8 @@ PollEvent Poll::handle(const ChatMessage& message, int64_t now){
         const uint64_t mixed = (uint64_t)now * 2654435761u + ++m_mystery_draws * 40503u;
         const std::string idea = ideas[(size_t)(mixed % ideas.size())];
         event.winner = Choice{idea, "the mystery box", 0};
+        m_won = idea;
+        m_detour_playing = false;
         m_deviation = true;
         m_returning = false;
         event.reply = "\xF0\x9F\x8E\x81 Mystery box: " + idea + "! Claude plays it for at most 10 minutes.";
@@ -1041,7 +1046,10 @@ PollEvent Poll::handle(const ChatMessage& message, int64_t now){
             break;
         }
         case Phase::DEVIATION:
-            event.reply = "Claude is playing the chat's deviation (at most 10 minutes).";
+            event.reply = m_detour_playing
+                ? "Claude is playing the chat's deviation (at most 10 minutes)."
+                : "The chat's detour \"" + m_won + "\" is next: Claude starts it once the step under way is done "
+                    "(a walk, a battle).";
             break;
         case Phase::RETURNING:
             event.reply = "The deviation is over: going back to the path.";
@@ -1132,6 +1140,8 @@ PollEvent Poll::tick(int64_t now){
             tip.cost = 0;
         }
         event.winner = tip;
+        m_won = tip.idea;
+        m_detour_playing = false;
         m_deviation = true;
         m_returning = false;
         event.reply = tip.idea.empty()
@@ -1153,6 +1163,8 @@ PollEvent Poll::tick(int64_t now){
         //  Paid when it wins (it was there when it was proposed, mostly).
         m_bank.take_up_to(event.winner->login, event.winner->cost);
     }
+    m_won = m_choices[best].idea;
+    m_detour_playing = false;
     m_deviation = true;
     m_returning = false;
     const size_t votes = m_choices[best].votes;
@@ -1169,6 +1181,8 @@ void Poll::returning(){
 }
 
 void Poll::deviation_ended(int64_t now){
+    m_detour_playing = false;
+    m_won.clear();
     m_deviation = false;
     m_returning = false;
     m_voting = false;
@@ -1519,6 +1533,8 @@ std::string status_json(const StreamStatus& status){
     out += ",\"alarm_ignore\":" + std::to_string(status.alarm_ignore);
     out += std::string(",\"rescue\":") + (status.rescue ? "true" : "false");
     out += ",\"rescue_what\":\"" + json_escaped(status.rescue_what) + "\"";
+    out += std::string(",\"queued\":") + (status.queued ? "true" : "false");
+    out += ",\"queued_when\":\"" + json_escaped(status.queued_when) + "\"";
     out += ",\"choices\":[";
     for (size_t index = 0; index < status.choices.size(); index++){
         const Choice& choice = status.choices[index];
@@ -1550,6 +1566,10 @@ std::string status_text(const StreamStatus& status){
         }
         break;
     case Phase::DEVIATION:
+        if (status.queued){
+            out = "Chat detour next: " + status.deviation + "\nby " + status.deviation_by + ". " + status.queued_when;
+            break;
+        }
         out = "Chat detour: " + status.deviation + "\nby " + status.deviation_by + ", " +
             clock_text(status.remaining_ms) + " left";
         if (!status.thought.empty()){
@@ -1905,6 +1925,13 @@ std::string twitch_test_failures(){
         event = poll.tick(61000);
         check(event.winner && event.winner->idea == "battle the trainer", "most votes wins");
         check(poll.phase(61000) == Phase::DEVIATION, "the winner plays");
+        //  Won, not started yet: the chat hears that it waits for a save.
+        check(!poll.detour_playing(), "won is not started");
+        event = say("gary", "!deviate more", 61500);
+        check(event.reply.find("step under way") != std::string::npos && event.reply.find("battle the trainer") != std::string::npos,
+            "a won detour waits: " + event.reply);
+        poll.detour_started(61800);
+        check(poll.detour_playing(), "started");
         event = say("gary", "!deviate more", 62000);
         check(event.reply.find("playing") != std::string::npos, "no proposals during a deviation");
         event = say("mod", "!nee", 63000, true);
@@ -1984,6 +2011,14 @@ std::string twitch_test_failures(){
         check(status_text(status).find("0:05 left") != std::string::npos, "text: " + status_text(status));
         check(json.find("\"thought\":\"I see tall grass to the north.\"") != std::string::npos, "json thought");
         check(status_text(status).find("Claude: I see tall grass") != std::string::npos, "text thought");
+        check(json.find("\"queued\":false") != std::string::npos, "json not queued");
+        //  Won, not started: no clock in the text, but when it starts.
+        StreamStatus waiting = status;
+        waiting.queued = true;
+        waiting.queued_when = "Claude starts it once step 50 of 100 is done";
+        check(status_text(waiting).find("left") == std::string::npos && status_text(waiting).find("step 50 of 100") != std::string::npos,
+            "text queued: " + status_text(waiting));
+        check(status_json(waiting).find("\"queued\":true") != std::string::npos, "json queued");
     }
 
     //  The shiny alarm.

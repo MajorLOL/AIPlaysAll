@@ -1027,6 +1027,22 @@ void Stream::save_coins_locked(){
     }
 }
 
+namespace{
+//  When a detour that won starts: once the story program's step under way
+//  is done (AIPlaysAll_StoryProgress.h), or the next moment its path allows.
+std::string queued_when(){
+    const StoryProgress progress = story_progress();
+    if (!progress.running){
+        return "Claude starts it at the next moment that the path allows";
+    }
+    if (progress.step > 0 && progress.step_count > 0){
+        return "Claude starts it once step " + std::to_string(progress.step) + " of " +
+            std::to_string(progress.step_count) + " is done";
+    }
+    return "Claude starts it once the step under way is done";
+}
+}
+
 void Stream::apply(const PollEvent& event){
     //  (Under the lock.)
     say_locked(event.reply);
@@ -1039,11 +1055,15 @@ void Stream::apply(const PollEvent& event){
         m_cv.notify_all();
     }else if (event.winner){
         m_waiting = event.winner;
+        const std::string when = queued_when();
         m_logger.log(
             "Twitch: the chat chose \"" + event.winner->idea + "\" (by " + event.winner->by + ", " +
-            std::to_string(event.winner->votes) + " votes). It starts at the next moment that the path allows.",
+            std::to_string(event.winner->votes) + " votes). " + when + ".",
             COLOR_PURPLE
         );
+        //  (Dennis, 13 December 2026: the vote was won, the overlay said
+        //  "CHAT DETOUR 10:00" and the auto play went on: say when it starts.)
+        say_locked(when + "; the auto play goes on until then.");
     }
     if (event.alarm_go){
         m_alarm_result = event.alarm_go;
@@ -1582,6 +1602,11 @@ StreamStatus Stream::status() const{
     status.note = m_note;
     if (status.phase == Phase::DEVIATION){
         status.thought = m_thought;
+    }
+    if (status.phase == Phase::DEVIATION && m_waiting && !m_clock.running()){
+        //  Won, not started: no clock that stands still at its limit.
+        status.queued = true;
+        status.queued_when = queued_when();
     }
     if (m_rescue_playing){
         status.rescue = true;

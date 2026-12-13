@@ -344,6 +344,9 @@ public:
     //  moment of its path.)
     void returning();
     void deviation_ended(int64_t now);
+    //  The winner of the vote has started (detour_started()), not only won:
+    //  before, the phase is DEVIATION but the detour waits for its moment.
+    bool detour_playing() const{ return m_detour_playing; }
 
 private:
     PollEvent propose(const ChatMessage& message, const std::string& idea, int minutes, int64_t now);
@@ -368,6 +371,8 @@ private:
     double m_spent = 0;
     bool m_rescue = false;
     std::string m_rescue_what;
+    bool m_detour_playing = false;
+    std::string m_won;              //  the idea of the winner, while it is on
     CoinBank m_bank;
     BetBook m_bets;
 };
@@ -438,6 +443,12 @@ struct StreamStatus{
     std::string last_idea;
     std::string last_by;
     std::string last_outcome;       //  detour_outcome(): "made it in 3:12"
+    //  The detour won the vote but has not started: the program plays it at
+    //  the next moment its path allows (AutoStory: once the step under way
+    //  is done). Its clock has not started, so the overlay shows no time
+    //  but when.
+    bool queued = false;
+    std::string queued_when;        //  "Claude starts it once step 50 of 100 is done"
 };
 StreamStatus status_of(
     const Poll& poll, const DeviationClock& clock, int64_t now,
