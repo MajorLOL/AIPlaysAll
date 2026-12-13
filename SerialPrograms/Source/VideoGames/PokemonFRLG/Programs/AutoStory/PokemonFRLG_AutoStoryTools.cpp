@@ -1345,9 +1345,13 @@ int walk_around(
 //  "2 of 5" counted when a GASTLY came, one more taken after it, and the run
 //  down hit a grave). A step back along it, or one more, and this run's way:
 //  the one that moves puts the player back on the route. Returns whether it
-//  did (one move of this run made). "short_first": one more along the run
-//  before is tried first (it likely ended one short).
-bool step_back_onto_route(StoryRuntime& rt, DpadPosition direction, bool short_first){
+//  did (one move of this run made). "short_first": more along the run
+//  before is tried first (it likely ended short), up to "short_tiles" tiles,
+//  a tile at a time. (Route 10, out of the water after Zapdos, 13 December
+//  2026: "Ran left: 13 of 13 (video unsure) - 176 px (11 tiles), screen
+//  changed"; the player stood 2 tiles short, above the fence, and one step
+//  more did not reach the gap. 3 times from the same save.)
+bool step_back_onto_route(StoryRuntime& rt, DpadPosition direction, bool short_first, int short_tiles){
     const DpadPosition before = rt.last_run_direction;
     auto went = [](const RunAttempt& a){
         return a.event == RunEvent::NONE && !a.lost && a.moves == 1;
@@ -1357,27 +1361,36 @@ bool step_back_onto_route(StoryRuntime& rt, DpadPosition direction, bool short_f
         short_first ? opposite(before) : before,
     };
     for (DpadPosition way : ways){
-        RunAttempt aside = attempt_moves(rt, way, 1, WALK_FRAMES, 1, false, false, true);
-        if (!went(aside)){
-            if (aside.event != RunEvent::NONE || aside.lost){
+        const int reach = way == before && short_first ? std::clamp(short_tiles, 1, 3) : 1;
+        int aside_made = 0;
+        for (int tile = 1; tile <= reach; tile++){
+            RunAttempt aside = attempt_moves(rt, way, 1, WALK_FRAMES, 1, false, false, true);
+            if (!went(aside)){
+                if (aside.event != RunEvent::NONE || aside.lost){
+                    return false;
+                }
+                break;
+            }
+            aside_made++;
+            RunAttempt on = attempt_moves(rt, direction, 1, WALK_FRAMES, 1, false, false, true);
+            if (went(on)){
+                rt.console.log(
+                    std::string("The run before was ") + std::to_string(tile) +
+                    (tile == 1 ? " tile" : " tiles") + " off: " + std::to_string(tile) +
+                    (tile == 1 ? " step " : " steps ") + dpad_name(way) +
+                    ", and now " + dpad_name(direction) + " goes.",
+                    COLOR_ORANGE
+                );
+                rt.steps++;
+                return true;
+            }
+            if (on.event != RunEvent::NONE || on.lost){
                 return false;
             }
-            continue;
         }
-        RunAttempt on = attempt_moves(rt, direction, 1, WALK_FRAMES, 1, false, false, true);
-        if (went(on)){
-            rt.console.log(
-                std::string("The run before was one tile off: one step ") + dpad_name(way) +
-                ", and now " + dpad_name(direction) + " goes.",
-                COLOR_ORANGE
-            );
-            rt.steps++;
-            return true;
+        if (aside_made > 0){
+            attempt_moves(rt, opposite(way), (uint16_t)aside_made, WALK_FRAMES, 1, false, false, true);
         }
-        if (on.event != RunEvent::NONE || on.lost){
-            return false;
-        }
-        attempt_moves(rt, opposite(way), 1, WALK_FRAMES, 1, false, false, true);
     }
     return false;
 }
@@ -1717,10 +1730,18 @@ bool walk_run(
         }
         if (unsure_stop && timed_after_change){
             //  Still not known: a timed run likely ended a tile short. The
-            //  next run, if it does not move from its first tile, tries one
-            //  more along this one first (step_back_onto_route()).
-            rt.console.log("The screen changed on the way and the look after it did not tell: maybe a tile short.", COLOR_ORANGE);
-            off = 1;
+            //  next run, if it does not move from its first tile, tries more
+            //  along this one first (step_back_onto_route()): as many as the
+            //  video saw fewer whole tiles than timed, 1 at least. (Route 10:
+            //  13 timed, 176 px = 11 seen, and the player was 2 short.)
+            const int seen_tiles = (std::abs(a.pixels) + AutoStoryScroll::TILE_PIXELS / 2) /
+                AutoStoryScroll::TILE_PIXELS / tiles_per_move;
+            off = std::clamp(made - seen_tiles, 1, 3);
+            rt.console.log(
+                "The screen changed on the way and the look after it did not tell: maybe " +
+                std::to_string(off) + (off == 1 ? " tile" : " tiles") + " short.",
+                COLOR_ORANGE
+            );
         }else if (unsure_stop){
             //  The rest of the run went on from where the player really
             //  was: likely one too far.
@@ -1831,7 +1852,7 @@ bool walk_run(
                 track && !leg.dark && !surf && run.kind != RunKind::JUMP
             ){
                 stepped_back = true;
-                if (step_back_onto_route(rt, run.direction, off_before > 0)){
+                if (step_back_onto_route(rt, run.direction, off_before > 0, off_before)){
                     remaining--;
                     rt.steps++;
                     not_moving = 0;
@@ -1932,7 +1953,7 @@ bool walk_run(
                     recovered += ", a tile along the run before";
                     rt.console.log(head + "a tile along the run before, either way.", COLOR_ORANGE);
                     rt.facing = DPAD_NONE;
-                    if (step_back_onto_route(rt, run.direction, off_before > 0)){
+                    if (step_back_onto_route(rt, run.direction, off_before > 0, off_before)){
                         rt.console.log(head + "back on the route: the run goes on.", COLOR_ORANGE);
                         remaining--;
                         not_moving = 0;
