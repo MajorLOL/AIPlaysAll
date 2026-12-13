@@ -16,4 +16,4 @@ How to keep this list:
 - **Pokémon GO models** (the pictures it learns the screens from) are still only made on a Raspberry Pi; without one, copy them into `PokemonGo/models` yourself.
 - **Most consoles** other than the Switch have never been tried with a real console: expect setup problems, and tell us what you find.
 - **Linux and macOS** have not yet run with a board and a capture card on a real computer; the Mac app is not signed, so macOS warns about it.
-- **Streaming without OBS on Linux** uses NVIDIA's encoder, Intel's or AMD's (VAAPI), or else OpenH264 on the processor if the package `libopenh264-7` (or `openh264`) is installed. Only the OpenH264 part is tested, on GitHub's machines; NVIDIA and VAAPI are untried on a real PC. Without any of them, stream with OBS.
+- **Streaming without OBS on Linux** uses NVIDIA's encoder, Intel's or AMD's (VAAPI), or else the processor: x264 if the package `ffmpeg` is installed, or OpenH264 if `libopenh264-7` (or `openh264`) is. Only the processor part is tested, on GitHub's machines; NVIDIA and VAAPI are untried on a real PC. Without any of them, stream with OBS.

@@ -11,6 +11,7 @@
 #include <cmath>
 #include <condition_variable>
 #include <cstring>
+#include <deque>
 #include <memory>
 #include <mutex>
 #include <thread>
@@ -48,6 +49,7 @@
 //  ones of Qt Multimedia, loaded when they are needed).
 #include "AIPlaysAll_FFmpeg.h"
 #include "AIPlaysAll_OpenH264.h"
+#include "AIPlaysAll_X264Process.h"
 
 //#include <iostream>
 //using std::cout;
@@ -1017,10 +1019,20 @@ bool encode(AVCodecContext* codec, AVFrame* frame, Output& output, bool is_video
 //  "hardware" off it may fall back to the processor). Linux: on the graphics
 //  chip NVIDIA's encoder, then Intel's or AMD's through VAAPI; on the
 //  processor x264 if the FFmpeg that came with Qt has it (it has not: GPL),
-//  then Cisco's OpenH264 if it is installed ("openh264": not FFmpeg's, the
-//  library itself, AIPlaysAll_OpenH264). Linux and macOS: built, not tried on
-//  a real stream yet.
+//  then x264 in the system's own ffmpeg as a program of its own
+//  ("x264-process", AIPlaysAll_X264Process), then Cisco's OpenH264 if it is
+//  installed ("openh264": not FFmpeg's, the library itself,
+//  AIPlaysAll_OpenH264). Linux and macOS: built, not tried on a real stream
+//  yet.
+//  The self-check can ask for one encoder on the processor only.
+std::atomic<const char*> only_encoder{nullptr};
 std::vector<const char*> video_encoders(bool hardware){
+    if (const char* only = only_encoder.load()){
+        if (hardware){
+            return {};
+        }
+        return {only};
+    }
 #if defined(_WIN32)
     (void)hardware;
     return {"h264_mf"};
@@ -1031,7 +1043,7 @@ std::vector<const char*> video_encoders(bool hardware){
     if (hardware){
         return {"h264_nvenc", "h264_vaapi"};
     }
-    return {"libx264", "openh264"};
+    return {"libx264", "x264-process", "openh264"};
 #endif
 }
 
@@ -1042,6 +1054,7 @@ QString encoder_label(const std::string& name){
     if (name == "h264_mf")              return "Media Foundation";
     if (name == "h264_videotoolbox")    return "VideoToolbox";
     if (name == "libx264")              return "x264";
+    if (name == "x264-process")         return "x264 of ffmpeg";
     if (name == "openh264")             return "OpenH264";
     return QString::fromStdString(name);
 }
@@ -1069,8 +1082,13 @@ public:
 private:
     static std::unique_ptr<VideoEncoder> open_ffmpeg(const QualitySpec& spec, bool hardware, const char* name, QString& error);
     static std::unique_ptr<VideoEncoder> open_openh264(const QualitySpec& spec, QString& error);
+    static std::unique_ptr<VideoEncoder> open_x264_process(const QualitySpec& spec, QString& error);
+    //  The context that only says what the stream is (OpenH264, ffmpeg).
+    static bool describe(VideoEncoder& encoder, const QualitySpec& spec, QString& error);
 
     bool send_openh264(AVFrame* frame, Output& output, QString& error);
+    bool send_x264_process(AVFrame* frame, Output& output, QString& error);
+    bool write_annexb(const std::vector<uint8_t>& data, int64_t pts, bool key, Output& output, QString& error);
 
 private:
     std::string m_name;
@@ -1082,6 +1100,9 @@ private:
     std::vector<uint8_t> m_u;
     std::vector<uint8_t> m_v;
     std::vector<uint8_t> m_h264;
+    //  x264 of ffmpeg: the program, and the times of the pictures it has.
+    std::unique_ptr<X264Process> m_x264;
+    std::deque<int64_t> m_x264_pts;
 };
 
 std::unique_ptr<VideoEncoder> VideoEncoder::open(const QualitySpec& spec, bool hardware, QString& error){
@@ -1090,8 +1111,11 @@ std::unique_ptr<VideoEncoder> VideoEncoder::open(const QualitySpec& spec, bool h
     QString errors;
     for (const char* name : video_encoders(hardware)){
         QString this_error;
-        std::unique_ptr<VideoEncoder> encoder = std::string(name) == "openh264"
+        const std::string text = name;
+        std::unique_ptr<VideoEncoder> encoder = text == "openh264"
             ? open_openh264(spec, this_error)
+            : text == "x264-process"
+            ? open_x264_process(spec, this_error)
             : open_ffmpeg(spec, hardware, name, this_error);
         if (encoder){
             return encoder;
@@ -1212,7 +1236,6 @@ std::unique_ptr<VideoEncoder> VideoEncoder::open_ffmpeg(const QualitySpec& spec,
 }
 
 std::unique_ptr<VideoEncoder> VideoEncoder::open_openh264(const QualitySpec& spec, QString& error){
-    const FFmpeg& ff = ffmpeg();
     std::unique_ptr<OpenH264Encoder> openh264 = OpenH264Encoder::open(
         spec.width, spec.height, spec.fps, spec.video_kbps, spec.fps * 2, error
     );
@@ -1222,13 +1245,39 @@ std::unique_ptr<VideoEncoder> VideoEncoder::open_openh264(const QualitySpec& spe
     std::unique_ptr<VideoEncoder> encoder(new VideoEncoder());
     encoder->m_name = "openh264";
     encoder->m_openh264 = std::move(openh264);
+    if (!describe(*encoder, spec, error)){
+        return nullptr;
+    }
+    encoder->m_u.resize((size_t)(spec.width / 2) * (size_t)(spec.height / 2));
+    encoder->m_v.resize(encoder->m_u.size());
+    return encoder;
+}
+
+std::unique_ptr<VideoEncoder> VideoEncoder::open_x264_process(const QualitySpec& spec, QString& error){
+    std::unique_ptr<X264Process> x264 = X264Process::open(
+        spec.width, spec.height, spec.fps, spec.video_kbps, spec.fps * 2, error
+    );
+    if (!x264){
+        return nullptr;
+    }
+    std::unique_ptr<VideoEncoder> encoder(new VideoEncoder());
+    encoder->m_name = "x264-process";
+    encoder->m_x264 = std::move(x264);
+    if (!describe(*encoder, spec, error)){
+        return nullptr;
+    }
+    return encoder;
+}
+
+bool VideoEncoder::describe(VideoEncoder& encoder, const QualitySpec& spec, QString& error){
+    const FFmpeg& ff = ffmpeg();
     //  What the stream is, for the output (FLV): H.264 of this size. The
     //  header (SPS and PPS) comes from the first key frame.
-    encoder->m_codec.reset(ff.avcodec_alloc_context3(nullptr));
-    AVCodecContext* context = encoder->m_codec.get();
+    encoder.m_codec.reset(ff.avcodec_alloc_context3(nullptr));
+    AVCodecContext* context = encoder.m_codec.get();
     if (context == nullptr){
         error = "out of memory.";
-        return nullptr;
+        return false;
     }
     context->codec_type = AVMEDIA_TYPE_VIDEO;
     context->codec_id = AV_CODEC_ID_H264;
@@ -1242,14 +1291,15 @@ std::unique_ptr<VideoEncoder> VideoEncoder::open_openh264(const QualitySpec& spe
     context->colorspace = AVCOL_SPC_BT709;
     context->color_primaries = AVCOL_PRI_BT709;
     context->color_trc = AVCOL_TRC_BT709;
-    encoder->m_u.resize((size_t)(spec.width / 2) * (size_t)(spec.height / 2));
-    encoder->m_v.resize(encoder->m_u.size());
-    return encoder;
+    return true;
 }
 
 bool VideoEncoder::send(AVFrame* frame, Output& output, QString& error){
     if (m_openh264){
         return send_openh264(frame, output, error);
+    }
+    if (m_x264){
+        return send_x264_process(frame, output, error);
     }
     AVCodecContext* codec = m_codec.get();
     if (frame != nullptr && codec->hw_frames_ctx != nullptr){
@@ -1279,7 +1329,6 @@ bool VideoEncoder::send_openh264(AVFrame* frame, Output& output, QString& error)
     if (frame == nullptr){
         return true;    //  (OpenH264 keeps no pictures back)
     }
-    const FFmpeg& ff = ffmpeg();
     bool key = false;
     {
         UsageScope usage(UsagePart::STREAM_ENCODE);
@@ -1306,14 +1355,47 @@ bool VideoEncoder::send_openh264(AVFrame* frame, Output& output, QString& error)
     if (m_h264.empty()){
         return true;    //  skipped to keep the bit rate
     }
+    return write_annexb(m_h264, frame->pts, key, output, error);
+}
+
+bool VideoEncoder::send_x264_process(AVFrame* frame, Output& output, QString& error){
+    std::vector<X264Process::Unit> units;
+    {
+        UsageScope usage(UsagePart::STREAM_ENCODE);
+        if (frame != nullptr){
+            m_x264_pts.push_back(frame->pts);
+            if (!m_x264->encode(frame->data[0], frame->linesize[0], frame->data[1], frame->linesize[1], units, error)){
+                return false;
+            }
+        }else if (!m_x264->finish(units, error)){
+            return false;
+        }
+    }
+    //  One unit for each picture, in order (no B-frames).
+    for (const X264Process::Unit& unit : units){
+        if (m_x264_pts.empty()){
+            error = "ffmpeg (x264) gave more pictures than it got.";
+            return false;
+        }
+        const int64_t pts = m_x264_pts.front();
+        m_x264_pts.pop_front();
+        if (!write_annexb(unit.data, pts, unit.key, output, error)){
+            return false;
+        }
+    }
+    return true;
+}
+
+bool VideoEncoder::write_annexb(const std::vector<uint8_t>& data, int64_t pts, bool key, Output& output, QString& error){
+    const FFmpeg& ff = ffmpeg();
     PacketPtr packet(ff.av_packet_alloc());
-    if (!packet || ff.av_new_packet(packet.get(), (int)m_h264.size()) < 0){
+    if (!packet || ff.av_new_packet(packet.get(), (int)data.size()) < 0){
         error = "out of memory.";
         return false;
     }
-    std::memcpy(packet->data, m_h264.data(), m_h264.size());
-    packet->pts = frame->pts;
-    packet->dts = frame->pts;
+    std::memcpy(packet->data, data.data(), data.size());
+    packet->pts = pts;
+    packet->dts = pts;
     if (key){
         packet->flags |= AV_PKT_FLAG_KEY;
     }
@@ -2521,6 +2603,47 @@ int run_direct_stream_self_check(QString& log){
         check(ok, "the file has H.264 and AAC and lasts about two seconds");
     }
     QFile::remove(file);
+#if defined(__linux__)
+    //  Linux: each encoder on the processor that is here, on its own (the
+    //  run above takes the first that works).
+    struct Alone{
+        const char* name;
+        bool here;
+        const char* what;
+    };
+    QString why_not;
+    const Alone alone[] = {
+        {"x264-process", x264_process_available(why_not), "x264 of the system's ffmpeg"},
+        {"openh264", openh264_available(why_not), "OpenH264"},
+    };
+    for (const Alone& one : alone){
+        if (!one.here){
+            log += QString("  SKIPPED stream without OBS: encoding with %1 (not installed)\n").arg(one.what);
+            continue;
+        }
+        const QString one_file = QDir::temp().filePath(
+            QString("AIPlaysAll-DirectStream-test-%1-%2.flv").arg(QCoreApplication::applicationPid()).arg(one.name)
+        );
+        QFile::remove(one_file);
+        QString one_error;
+        QString one_encoder;
+        bool one_skipped = false;
+        only_encoder.store(one.name);
+        std::thread one_worker([&]{
+            one_error = Streamer::run_test(one_file, one_skipped, one_encoder);
+        });
+        one_worker.join();
+        only_encoder.store(nullptr);
+        const qint64 bytes = QFileInfo(one_file).size();
+        check(one_error.isEmpty() && bytes > 1000, (std::string("two seconds are encoded with ") + one.what).c_str());
+        if (one_error.isEmpty()){
+            log += "    H.264 on " + one_encoder + ", " + QString::number(bytes) + " bytes\n";
+        }else{
+            log += "    " + one_error + "\n";
+        }
+        QFile::remove(one_file);
+    }
+#endif
     return failed;
 }
 
