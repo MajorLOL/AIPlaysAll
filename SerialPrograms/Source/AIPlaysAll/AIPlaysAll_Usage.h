@@ -69,6 +69,14 @@ enum class UsagePart : int{
     CARD_FEED,          //  the card's picture for another installation (CardFeed)
     STATUS,             //  the status and the miniature for the installations
     WATCH,              //  the run health and this meter
+    //  The stream without OBS (AIPlaysAll_DirectStream.h), in its own thread.
+    //  The time in that thread: the encoder may wait for the graphics chip,
+    //  and the writing for the network (the thread's own processor time is
+    //  in the block "Direct stream").
+    STREAM_PICTURE,     //  the game's picture scaled into the stream (swscale)
+    STREAM_SCENE,       //  the overlay and the chat column drawn and laid on it
+    STREAM_ENCODE,      //  H.264 (h264_mf) and AAC
+    STREAM_SEND,        //  FLV over RTMPS to Twitch (av_interleaved_write_frame)
     COUNT
 };
 
@@ -134,6 +142,24 @@ struct UsageCounters{
     std::array<uint64_t, (size_t)UsagePart::COUNT> calls{};
 };
 
+//  The stream without OBS at one sample (AIPlaysAll_DirectStream.h): the
+//  block "Direct stream" of the report and the line of the room that is left.
+struct UsageStream{
+    bool on = false;            //  live or reconnecting
+    bool live = false;          //  live (not reconnecting)
+    double fps = 0;             //  pictures a second that went out (the last few seconds)
+    int target_fps = 0;
+    double kbps = 0;            //  kilobits a second that went out
+    int target_kbps = 0;
+    uint64_t frames = 0;        //  pictures given to the encoder since the stream started
+    uint64_t late = 0;          //  pictures left out since the stream started
+    int64_t live_ms = 0;
+    QString encoder;            //  "the graphics chip", "the processor"
+};
+
+//  The name of the stream's thread (usage_name_thread).
+extern const char* const STREAM_THREAD_NAME;
+
 //  One thread at one moment.
 struct UsageThread{
     uint64_t id = 0;
@@ -152,6 +178,14 @@ public:
     );
 
     size_t samples() const{ return m_count; }
+
+    //  The stream at the last sample (call it after add()).
+    void add_stream(const UsageStream& stream);
+    //  The block "Direct stream" (with its title); empty when the stream did
+    //  not run in the last 10 minutes.
+    QStringList stream_lines() const;
+    //  One line: how much of the PC is left, and whether that is enough.
+    QString room_line() const;
 
     //  The block of the report without its title.
     QStringList report_lines() const;
@@ -187,6 +221,9 @@ private:
         std::array<double, (size_t)UsagePart::COUNT> busy{};
         std::array<uint64_t, (size_t)UsagePart::COUNT> calls{};
         std::map<std::string, double> threads;      //  seconds of each group
+        UsageStream stream;
+        uint64_t stream_frames = 0;                 //  in these 10 s
+        uint64_t stream_late = 0;
     };
     static std::string group_of(const UsageThread& thread);
     double pct(double seconds, double elapsed, size_t cores) const;
@@ -201,6 +238,7 @@ private:
     double m_program_seconds = 0;
     double m_pc_all = 0;
     double m_pc_seconds = 0;
+    UsageStream m_last_stream;
 };
 
 
