@@ -147,6 +147,12 @@ extern const char* const PRIVACY_TEXT;
 extern const char* const RULES_TEXT;
 //  For the chat, in a few words.
 const char* rejection_text(Rejection rejection);
+//  Claude calls done in a detour of the chat ("reached", after "actions"
+//  actions and "elapsed_ms" of its "limit_ms"). Empty: the detour ends. A
+//  text for Claude: it gave up with much of its time left, and is sent on
+//  ("sent_on" counts how often; twice at most). Never a rescue mission, an
+//  idea refused before any action, or one that is reached.
+std::string detour_go_on(bool reached, uint64_t actions, bool rescue, int64_t limit_ms, int64_t elapsed_ms, int& sent_on);
 //  The words of a comma-separated list, trimmed and in lower case.
 std::vector<std::string> word_list(const std::string& text);
 //  The ideas of a list separated by ";", trimmed (case kept).

@@ -32,6 +32,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cctype>
+#include <chrono>
 #include <optional>
 #include <string>
 #include <vector>
@@ -982,9 +983,17 @@ private:
 //  the overlay, as its inner voice.
 class DetourHost : public FrlgHost{
 public:
-    DetourHost(Session& session, AIPlaysAll::Twitch::Stream& stream, Plays::Takeover* user_takeover)
+    //  "limit_ms": the detour's time, from now. "rescue": a rescue mission
+    //  (its goal is the program's own; done is taken as it comes).
+    DetourHost(
+        Session& session, AIPlaysAll::Twitch::Stream& stream, Plays::Takeover* user_takeover,
+        int64_t limit_ms, bool rescue
+    )
         : FrlgHost(session, nullptr, user_takeover)
         , m_stream(stream)
+        , m_limit_ms(limit_ms)
+        , m_rescue(rescue)
+        , m_started(std::chrono::steady_clock::now())
     {}
     virtual void show(const std::string& text, Color color) override{
         FrlgHost::show(text, color);
@@ -993,9 +1002,25 @@ public:
             m_stream.thought(one_line(text.substr(prefix.size()), 160));
         }
     }
+    //  Claude gave up on the chat's idea with most of its time left (13 Dec
+    //  2026: "pick up an item from the ground", done after 2:25 of 10:00
+    //  because the first places had only rocks; the viewers saw the detour
+    //  "broken off" and the game reset). Not found yet is not "cannot be
+    //  done": it is sent on, twice at most. Refused at once (no action:
+    //  the rules, say) is taken as it comes.
+    virtual std::string before_done(bool reached, uint64_t actions) override{
+        const int64_t elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - m_started
+        ).count();
+        return AIPlaysAll::Twitch::detour_go_on(reached, actions, m_rescue, m_limit_ms, elapsed, m_sent_on);
+    }
 
 private:
     AIPlaysAll::Twitch::Stream& m_stream;
+    const int64_t m_limit_ms;
+    const bool m_rescue;
+    const std::chrono::steady_clock::time_point m_started;
+    int m_sent_on = 0;
 };
 
 }   //  namespace
@@ -1312,7 +1337,7 @@ ChatDeviationResult play_chat_deviation(
     session.enlarge = 2;
 
     FrlgGame game(session, &layer, takeover);
-    DetourHost host(session, stream, takeover);
+    DetourHost host(session, stream, takeover, limit, (bool)rescue_goal);
     const Plays::Model model = option.MODEL;
     PlaySession claude(Plays::make_setup(game, model));
     Plays::Limits limits;
