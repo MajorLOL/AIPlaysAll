@@ -347,6 +347,43 @@ const SpeciesInfo* find_species(const std::string& slug){
     return nullptr;
 }
 
+}   //  namespace (declared in the header: the tests use them)
+int story_legendary_level(const std::string& slug){
+    //  The levels of the game's own encounters (FireRed/LeafGreen).
+    static const std::map<std::string, int> LEVELS{
+        {"articuno", 50}, {"zapdos", 50}, {"moltres", 50},
+        {"raikou", 50}, {"entei", 50}, {"suicune", 50},
+        {"mewtwo", 70}, {"lugia", 70}, {"ho-oh", 70},
+        {"deoxys", 30},
+    };
+    auto it = LEVELS.find(slug);
+    return it == LEVELS.end() ? 0 : it->second;
+}
+double fixed_damage_share(const std::string& slug, int damage){
+    const int level = story_legendary_level(slug);
+    const SpeciesInfo* info = find_species(slug);
+    if (level <= 0 || info == nullptr || info->hp == 0 || damage <= 0){
+        return -1;
+    }
+    //  The least HP at this level: no IVs, no EVs.
+    const int least_hp = 2 * info->hp * level / 100 + level + 10;
+    return (double)damage / least_hp;
+}
+bool fixed_damage_hit_safe(double foe_hp, double share){
+    return foe_hp >= 0 && share > 0 && foe_hp - share >= 2.0 / 48;
+}
+bool fixed_damage_line(const std::set<std::string>& line){
+    for (const char* slug : {"voltorb", "electrode", "magnemite", "magneton", "dratini", "dragonair", "dragonite", "gyarados"}){
+        if (line.count(slug) != 0){
+            return true;
+        }
+    }
+    return false;
+}
+
+namespace{
+
+
 const std::set<std::string>& all_species_slugs(){
     static const std::set<std::string> slugs = [](){
         std::set<std::string> ret;
@@ -2183,6 +2220,14 @@ StoryBattleResult run_story_battle(
     double weaken_hp_before = -1;
     double weaken_max_drop = -1;
     int weaken_turns = 0;
+    //  ... and with damage that never varies (settings.weaken_party): the
+    //  member with it was sent in (once a battle), it is out (until it
+    //  faints: then lead_faints has gone up), its hits.
+    bool fixed_tried = false;
+    bool fixed_out = false;
+    uint64_t fixed_faints = 0;
+    double fixed_share = -1;
+    int fixed_turns = 0;
     double balls_from_hp = -1;      //  its HP when the balls began
     int balls_thrown = 0;
     int throw_failures = 0;
@@ -2261,6 +2306,19 @@ StoryBattleResult run_story_battle(
         BattleLevelUpWatcher level_up_window(COLOR_RED, BattleLevelUpDialog::either, Language::English);
         const int level_up_index = (int)callbacks.size();
         callbacks.emplace_back(level_up_window);
+        //  While catching: the bag, open when it should not be. An A meant
+        //  for a text box without the arrow came as the battle menu did, on
+        //  BAG (the cursor stays there after a ball). None of the above sees
+        //  the bag, and "Nothing recognized" went round: + and B closed it,
+        //  the blind A opened it again, twice, until the third blind press
+        //  (B). ZAPDOS, 13 December 2026 (build 0.3.9.4): 15 of 40 balls
+        //  took some 55 seconds more each that way.
+        BagWatcher stray_bag(COLOR_RED);
+        int bag_index = -1;
+        if (balls_thrown > 0 && shiny_catching && !shiny_caught){
+            bag_index = (int)callbacks.size();
+            callbacks.emplace_back(stray_bag);
+        }
         context.wait_for_all_requests();
         int ret = wait_until(console, context, 6000ms, callbacks);
         if (ret == level_up_index){
@@ -2272,6 +2330,19 @@ StoryBattleResult run_story_battle(
             unknown_in_row = 0;
             console.log("Level-up window.");
             pbf_press_button(context, BUTTON_A, 160ms, 840ms);
+            context.wait_for_all_requests();
+            continue;
+        }
+        if (bag_index >= 0 && ret == bag_index){
+            //  B closes it; the battle menu comes back, where the next ball
+            //  is thrown the usual way (BAG, the POKe BALLS pocket).
+            seen_battle = true;
+            battle_confirmed = true;
+            last_activity = current_time();
+            unknown_in_row = 0;
+            pressed_blind = false;
+            console.log("The bag is open while catching: B, back to the battle menu.", COLOR_ORANGE);
+            pbf_press_button(context, BUTTON_B, 160ms, 840ms);
             context.wait_for_all_requests();
             continue;
         }
@@ -2600,6 +2671,111 @@ StoryBattleResult run_story_battle(
                         weaken_max_drop = std::max(weaken_max_drop, weaken_hp_before - foe_hp);
                     }
                     const bool safe = weaken_max_drop < 0 || foe_hp - weaken_max_drop * 1.25 > 0.06;
+                    //  The member with SONICBOOM or DRAGON RAGE is out: those
+                    //  hits, as long as one more surely leaves it some HP.
+                    //  (They never vary and are never critical.)
+                    if (fixed_out && memory.lead_faints != fixed_faints){
+                        console.log("The member sent in for the weakening fainted.", COLOR_ORANGE);
+                        fixed_out = false;
+                    }
+                    if (fixed_out){
+                        if (!fixed_damage_hit_safe(foe_hp, fixed_share) || fixed_turns >= 6){
+                            fixed_out = false;
+                        }else if (move_cursor_to_option(console, context, BattleMenuOption::FIGHT)){
+                            pbf_press_button(context, BUTTON_A, 160ms, 640ms);
+                            context.wait_for_all_requests();
+                            BattleSelectionArrowWatcher move_list(COLOR_RED, &console.overlay(), BATTLE_MOVE_ARROW_BOX);
+                            int slot = -1;
+                            if (wait_until(console, context, 3000ms, { move_list }) == 0){
+                                read_fight_menu(console, memory);
+                                for (int i = 0; i < 4 && slot < 0; i++){
+                                    const int move = memory.moves[i];
+                                    if (move >= 0 && (memory.no_pp & (1 << i)) == 0){
+                                        const MoveClass c = AutoStoryDex::moves()[(size_t)move].move_class;
+                                        slot = c == MoveClass::FIXED_20 || c == MoveClass::FIXED_40 ? i : -1;
+                                    }
+                                }
+                            }
+                            if (slot >= 0){
+                                console.log(
+                                    "Its HP: " + std::to_string((int)(foe_hp * 100 + 0.5)) + "%. " +
+                                    AutoStoryDex::moves()[(size_t)memory.moves[slot]].name + " (at most " +
+                                    std::to_string((int)(fixed_share * 100 + 0.5)) + "% of its HP).",
+                                    COLOR_BLUE
+                                );
+                                if (!move_cursor_to_option(console, context, slot_option(slot))){
+                                    pbf_press_dpad(context, DPAD_UP, 160ms, 240ms);
+                                    pbf_press_dpad(context, DPAD_LEFT, 160ms, 240ms);
+                                    if (slot % 2 == 1){
+                                        pbf_press_dpad(context, DPAD_RIGHT, 160ms, 240ms);
+                                    }
+                                    if (slot / 2 == 1){
+                                        pbf_press_dpad(context, DPAD_DOWN, 160ms, 240ms);
+                                    }
+                                }
+                                memory.last_slot = slot;
+                                pbf_press_button(context, BUTTON_A, 160ms, 840ms);
+                                context.wait_for_all_requests();
+                                fixed_turns++;
+                                weaken_turns++;
+                                return true;
+                            }
+                            console.log("No SONICBOOM or DRAGON RAGE in its move list: the balls now.", COLOR_ORANGE);
+                            pbf_press_button(context, BUTTON_B, 160ms, 840ms);
+                            context.wait_for_all_requests();
+                            fixed_out = false;
+                        }else{
+                            fixed_out = false;
+                        }
+                    }else if (!fixed_tried && !(foe_hp > 0.2 && safe) && !settings.weaken_party.empty() &&
+                        memory.lead_faints == x_lead_faints && weaken_turns > 0 && weaken_turns < 40
+                    ){
+                        //  The weakest move of the lead could make it faint
+                        //  now: a member with damage that never varies comes
+                        //  in. The party menu of the battle is the party's
+                        //  order while the lead has not left. ZAPDOS, 13
+                        //  December 2026: VINE WHIP took it to 27%, then 58
+                        //  balls (some 1.6% each) did not catch it; SONICBOOM
+                        //  takes it to some 14% (2% each).
+                        fixed_tried = true;
+                        int pos = -1;
+                        for (size_t i = 1; i < settings.weaken_party.size() && i < 6 && pos < 0; i++){
+                            if (fixed_damage_line(settings.weaken_party[i].line) && memory.team_down.count((int)i) == 0){
+                                pos = (int)i;
+                            }
+                        }
+                        if (pos > 0){
+                            const std::set<std::string>& line = settings.weaken_party[(size_t)pos].line;
+                            const bool dragon = line.count("dratini") != 0 || line.count("gyarados") != 0;
+                            fixed_share = fixed_damage_share(settings.legendary_species, dragon ? 40 : 20);
+                        }
+                        if (pos > 0 && fixed_damage_hit_safe(foe_hp, fixed_share) &&
+                            move_cursor_to_option(console, context, BattleMenuOption::POKEMON)
+                        ){
+                            console.log(
+                                "Its HP: " + std::to_string((int)(foe_hp * 100 + 0.5)) + "%: one more hit of the lead could make it faint. "
+                                "Party slot " + std::to_string(pos + 1) + " comes in for SONICBOOM or DRAGON RAGE, damage that never "
+                                "varies (at most " + std::to_string((int)(fixed_share * 100 + 0.5)) + "% of its HP a hit).",
+                                COLOR_BLUE
+                            );
+                            pbf_press_button(context, BUTTON_A, 160ms, 840ms);
+                            PartyMenuWatcher party(COLOR_RED);
+                            context.wait_for_all_requests();
+                            if (wait_until(console, context, 3000ms, { party }) == 0 &&
+                                pick_party_slot(console, context, pos, true) == 1
+                            ){
+                                fixed_out = true;
+                                fixed_faints = memory.lead_faints;
+                                weaken_hp_before = -1;
+                                memory.reset_active();
+                                memory.reset_foe();
+                                return true;
+                            }
+                            console.log("The member did not come in: the balls now.", COLOR_ORANGE);
+                            pbf_mash_button(context, BUTTON_B, 1000ms);
+                            context.wait_for_all_requests();
+                        }
+                    }
                     if (foe_hp > 0.2 && safe && weaken_turns < 40){
                         std::string slug;
                         const SpeciesInfo* opponent = read_opponent(console, slug, settings.legendary_species);
@@ -3434,6 +3610,16 @@ StoryBattleResult run_story_battle(
                     //  twice; after that A as before.
                     early_text_waits++;
                     console.log("Only a text box before the first battle menu: waiting for the menu, no A.");
+                    break;
+                }
+                //  While catching: B. It goes through the text as A does, but
+                //  when the battle menu comes with it, it does not open the
+                //  bag (the cursor is on BAG after a ball). No evolution can
+                //  be stopped by it here, and on the nickname question it is
+                //  the "NO" wanted.
+                if (balls_thrown > 0 && shiny_catching && !shiny_caught){
+                    pbf_press_button(context, BUTTON_B, 160ms, 840ms);
+                    context.wait_for_all_requests();
                     break;
                 }
                 pbf_press_button(context, BUTTON_A, 160ms, 840ms);

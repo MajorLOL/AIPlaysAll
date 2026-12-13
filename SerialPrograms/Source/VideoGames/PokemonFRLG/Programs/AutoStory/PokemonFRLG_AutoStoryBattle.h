@@ -198,6 +198,11 @@ struct StoryBattleSettings{
     //  HP bar). Catch rate 3: at full HP an ULTRA BALL catches it about 0.8%
     //  of the time, at a fifth of its HP about 2%.
     bool weaken_legendary = false;
+    //  The party (party slot order) while a legendary Pokemon is weakened.
+    //  Once the weakest move of the one out could make it faint, a member
+    //  with SONICBOOM or DRAGON RAGE (damage that never varies) comes in
+    //  and takes it lower. Empty: not done.
+    std::vector<StoryTeamMember> weaken_party;
 
     //  For the POKeDEX: a wild Pokemon of these species (slugs; not caught
     //  yet) is caught with the cheapest ball in the bag (POKe BALL first,
@@ -426,6 +431,19 @@ StoryBattleResult run_story_battle(
     const StoryBattleSettings& settings,
     StoryBattleMemory& memory
 );
+
+//  Weakening a legendary Pokemon with damage that never varies (SONICBOOM:
+//  20 HP, DRAGON RAGE: 40). Its level where the game has it at one fixed
+//  level (0: not known), the share of its HP one such hit takes at the
+//  least HP it can have at that level (-1: not known), whether one more hit
+//  surely leaves it some HP (its bar "foe_hp", 0 to 1; a margin of two of
+//  the bar's 48 columns for reading), and whether a member of this line can
+//  have such a move (VOLTORB, MAGNEMITE: SONICBOOM; DRATINI, GYARADOS:
+//  DRAGON RAGE).
+int story_legendary_level(const std::string& slug);
+double fixed_damage_share(const std::string& slug, int damage);
+bool fixed_damage_hit_safe(double foe_hp, double share);
+bool fixed_damage_line(const std::set<std::string>& line);
 
 //  Few attacks left: the PP of the moves that do damage, counted from what
 //  was used since the last heal, is down to a third. Wild battles then only
