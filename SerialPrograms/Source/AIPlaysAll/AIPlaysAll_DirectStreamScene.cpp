@@ -50,8 +50,8 @@ SceneParts scene_parts(int width, int height, bool chat, bool overlay){
         }
         return parts;
     }
-    //  A column on the right: the card at its top, the chat under it (the
-    //  card lies over the chat's oldest lines). The game gets all the rest,
+    //  A column on the right: the cards at its top, the chat under them
+    //  (draw_chat() keeps its lines under the cards). The game gets all the rest,
     //  as high as the picture (its black edges are cut off by the stream).
     const int column = std::clamp((int)std::lround(width * 0.24), std::min(240, width / 3), width / 3) & ~1;
     parts.chat = QRect(width - column, 0, column, height);
@@ -245,7 +245,7 @@ int wrapped_height(const QFont& font, int width, const QString& text){
         return 0;
     }
     const QFontMetrics metrics(font);
-    return metrics.boundingRect(QRect(0, 0, std::max(1, width), 100000), Qt::TextWordWrap | Qt::TextWrapAnywhere, text).height();
+    return metrics.boundingRect(QRect(0, 0, std::max(1, width), 100000), Qt::TextWordWrap, text).height();
 }
 
 //  The same, wrapped between words only (a long word alone still breaks):
@@ -423,7 +423,7 @@ QImage draw_progress(const StoryProgress& p, const QSize& size, double scale, bo
         y += m.gap;
         painter.setFont(font);
         painter.setPen(color);
-        painter.drawText(QRect(x, y, inner, h), Qt::AlignLeft | Qt::TextWordWrap | Qt::TextWrapAnywhere, line);
+        painter.drawText(QRect(x, y, inner, h), Qt::AlignLeft | Qt::TextWordWrap, line);
         y += h;
     };
     text(title_font, CARD_TEXT, title, title_h);
@@ -813,7 +813,7 @@ QImage draw_overlay(const Twitch::StreamStatus& s, const QSize& size, double sca
         painter.setPen(QColor(0x1a, 0x10, 0x20));
         painter.setFont(alarm_font);
         const int alarm_line = wrapped_height(alarm_font, inner, alarm);
-        painter.drawText(QRect(x, y + px(8), inner, alarm_line), Qt::AlignLeft | Qt::TextWordWrap | Qt::TextWrapAnywhere, alarm);
+        painter.drawText(QRect(x, y + px(8), inner, alarm_line), Qt::AlignLeft | Qt::TextWordWrap, alarm);
         painter.setFont(alarm_small);
         painter.drawText(QRect(x, y + px(8) + alarm_line, inner, QFontMetrics(alarm_small).height()), Qt::AlignLeft | Qt::AlignVCenter, alarm_votes);
         y += alarm_h;
@@ -836,7 +836,7 @@ QImage draw_overlay(const Twitch::StreamStatus& s, const QSize& size, double sca
         y += gap;
         painter.setPen(color);
         painter.setFont(font);
-        painter.drawText(QRect(x, y, inner, h), Qt::TextWordWrap | Qt::TextWrapAnywhere, text);
+        painter.drawText(QRect(x, y, inner, h), Qt::TextWordWrap, text);
         y += h;
     };
     const auto boxed = [&](const QFont& font, const QColor& back, const QString& text, int h, int pad_v){
@@ -849,7 +849,7 @@ QImage draw_overlay(const Twitch::StreamStatus& s, const QSize& size, double sca
         painter.drawRoundedRect(QRect(x, y, inner, h), px(6), px(6));
         painter.setPen(CARD_TEXT);
         painter.setFont(font);
-        painter.drawText(QRect(x + px(8), y + pad_v, inner - px(16), h - 2 * pad_v), Qt::TextWordWrap | Qt::TextWrapAnywhere, text);
+        painter.drawText(QRect(x + px(8), y + pad_v, inner - px(16), h - 2 * pad_v), Qt::TextWordWrap, text);
         y += h;
     };
     text_block(title_font, CARD_TEXT, title, title_h, m.gap);
@@ -871,7 +871,7 @@ QImage draw_overlay(const Twitch::StreamStatus& s, const QSize& size, double sca
             painter.restore();
             painter.setPen(CARD_TEXT);
             painter.setFont(line_font);
-            painter.drawText(row.adjusted(px(8), px(4), -px(8), -px(4)), Qt::TextWordWrap | Qt::TextWrapAnywhere, choices[c]);
+            painter.drawText(row.adjusted(px(8), px(4), -px(8), -px(4)), Qt::TextWordWrap, choices[c]);
             y += choice_h[c];
         }
     }
@@ -923,7 +923,7 @@ QColor name_color(const std::string& tag, const std::string& login){
 
 }
 
-QImage draw_chat(const std::vector<ChatLine>& lines, const QString& channel, bool connected, const QSize& size){
+QImage draw_chat(const std::vector<ChatLine>& lines, const QString& channel, bool connected, const QSize& size, int top){
     QImage image(size.expandedTo(QSize(1, 1)), QImage::Format_ARGB32_Premultiplied);
     image.fill(QColor(0x18, 0x18, 0x1b));
     if (size.width() < 16 || size.height() < 16){
@@ -950,51 +950,99 @@ QImage draw_chat(const std::vector<ChatLine>& lines, const QString& channel, boo
 
     const int width = size.width() - 2 * pad;
     int bottom = size.height() - pad;
+    //  The lines stay under the head and under the cards.
+    const int first = std::clamp(std::max(head, top), head, size.height());
+    if (bottom - first < QFontMetrics(font).height()){
+        return image;
+    }
     if (lines.empty()){
         painter.setFont(font);
         painter.setPen(QColor(0xad, 0xad, 0xb8));
-        painter.drawText(QRect(pad, head + pad, width, size.height() - head - 2 * pad), Qt::AlignLeft | Qt::AlignBottom | Qt::TextWordWrap,
+        painter.setClipRect(QRect(0, first, size.width(), size.height() - first));
+        painter.drawText(QRect(pad, first + pad, width, bottom - first - pad), Qt::AlignLeft | Qt::AlignBottom | Qt::TextWordWrap,
             connected ? QString("Welcome to the chat! Type !help to see how to play along.") : QString("Connecting to the chat..."));
         return image;
     }
 
-    painter.setClipRect(QRect(0, head, size.width(), size.height() - head));
+    painter.setClipRect(QRect(0, first, size.width(), size.height() - first));
     const int space = std::max(2, (int)std::lround(6 * k));
-    for (size_t c = lines.size(); c-- > 0 && bottom > head;){
+    const int line_height = std::max(1, QFontMetrics(font).lineSpacing());
+    //  A message gets at most a few lines; a longer one ends in "...".
+    const int most_lines = std::max(1, std::min(4, (bottom - first) / line_height));
+    const QColor text_color(0xef, 0xef, 0xf1);
+    for (size_t c = lines.size(); c-- > 0;){
         const ChatLine& line = lines[c];
-        const QString full = line.name + ": " + line.text;
-        QTextLayout layout(full, font);
-        QTextLayout::FormatRange name_range;
-        name_range.start = 0;
-        name_range.length = (int)line.name.size() + 1;
-        name_range.format.setFont(bold);
-        name_range.format.setForeground(line.color);
-        QTextLayout::FormatRange text_range;
-        text_range.start = name_range.length;
-        text_range.length = (int)full.size() - name_range.length;
-        text_range.format.setForeground(QColor(0xef, 0xef, 0xf1));
-        layout.setFormats({name_range, text_range});
-        QTextOption option;
-        option.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
-        layout.setTextOption(option);
-        layout.beginLayout();
-        double height = 0;
-        while (true){
-            QTextLine text_line = layout.createLine();
-            if (!text_line.isValid()){
-                break;
+        QString full = line.name + ": " + line.text;
+        const int name_length = (int)line.name.size() + 1;
+        auto lay_out = [&](QTextLayout& layout, const QString& text){
+            QTextLayout::FormatRange name_range;
+            name_range.start = 0;
+            name_range.length = name_length;
+            name_range.format.setFont(bold);
+            name_range.format.setForeground(line.color);
+            QTextLayout::FormatRange text_range;
+            text_range.start = name_length;
+            text_range.length = std::max(0, (int)text.size() - name_length);
+            text_range.format.setForeground(text_color);
+            layout.setText(text);
+            layout.setFont(font);
+            layout.setFormats({name_range, text_range});
+            QTextOption option;
+            option.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
+            layout.setTextOption(option);
+            layout.beginLayout();
+            double height = 0;
+            while (true){
+                QTextLine text_line = layout.createLine();
+                if (!text_line.isValid()){
+                    break;
+                }
+                text_line.setLineWidth(width);
+                text_line.setPosition(QPointF(0, height));
+                height += text_line.height();
             }
-            text_line.setLineWidth(width);
-            text_line.setPosition(QPointF(0, height));
-            height += text_line.height();
+            layout.endLayout();
+            return (int)std::ceil(height);
+        };
+        QTextLayout layout;
+        int h = lay_out(layout, full);
+        if (layout.lineCount() > most_lines){
+            //  Cut on the last line it may have, with "..." at its end.
+            const int cut = std::max(name_length, layout.lineAt(most_lines - 1).textStart());
+            //  The name is on that line too when the message has only one.
+            const int name_width = cut == name_length ? QFontMetrics(bold).horizontalAdvance(full.left(cut)) : 0;
+            const QString rest = QFontMetrics(font).elidedText(full.mid(cut), Qt::ElideRight, std::max(1, width - name_width - 2));
+            full = full.left(cut) + rest;
+            h = lay_out(layout, full);
+            //  Still too long (the name itself is): whatever fits.
+            h = std::min(h, most_lines * line_height);
         }
-        layout.endLayout();
-        const int h = (int)std::ceil(height);
+        //  Not whole above the cards: it and the older lines are left out.
+        if (bottom - h < first){
+            break;
+        }
         bottom -= h;
         layout.draw(&painter, QPointF(pad, bottom));
         bottom -= space;
     }
     return image;
+}
+
+int drawn_bottom(const QImage& image){
+    if (image.isNull()){
+        return 0;
+    }
+    const QImage argb = image.format() == QImage::Format_ARGB32_Premultiplied || image.format() == QImage::Format_ARGB32
+        ? image : image.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    for (int y = argb.height(); y-- > 0;){
+        const QRgb* row = reinterpret_cast<const QRgb*>(argb.constScanLine(y));
+        for (int x = 0; x < argb.width(); x++){
+            if (qAlpha(row[x]) != 0){
+                return y + 1;
+            }
+        }
+    }
+    return 0;
 }
 
 
@@ -1590,6 +1638,46 @@ int run_scene_self_check(QString& log){
         const QImage column = draw_chat({line}, "aiplaysall", true, QSize(320, 720));
         check(column.size() == QSize(320, 720), "the chat column has its size");
         check(!draw_chat({}, "aiplaysall", false, QSize(320, 720)).isNull(), "an empty chat column is drawn");
+
+        //  The cards lie over the column down to "top": no line above it,
+        //  the oldest lines left out, a long one cut short.
+        std::vector<ChatLine> many;
+        for (int c = 0; c < 30; c++){
+            ChatLine more = line;
+            more.text = QString("line %1 of the chat that wraps over more than one line in the column").arg(c);
+            many.push_back(more);
+        }
+        ChatLine longest = line;
+        longest.text = QString("word ").repeated(200);
+        many.push_back(longest);
+        const int top = 400;
+        const QImage under = draw_chat(many, "aiplaysall", true, QSize(320, 720), top);
+        const QImage plain = draw_chat({}, "aiplaysall", true, QSize(320, 720), 720);
+        bool clean = true;
+        for (int y = chat_head_height(1.0); y < top && clean; y++){
+            for (int x = 0; x < 320; x++){
+                if (under.pixel(x, y) != plain.pixel(x, y)){
+                    clean = false;
+                    break;
+                }
+            }
+        }
+        check(clean, "no chat line above the cards");
+        bool drawn = false;
+        for (int y = top; y < 720 && !drawn; y++){
+            for (int x = 0; x < 320; x++){
+                if (under.pixel(x, y) != plain.pixel(x, y)){
+                    drawn = true;
+                    break;
+                }
+            }
+        }
+        check(drawn, "the newest lines are drawn under the cards");
+        check(!draw_chat(many, "aiplaysall", true, QSize(320, 720), 715).isNull(), "a chat with no room left does not fail");
+        QImage half(10, 20, QImage::Format_ARGB32_Premultiplied);
+        half.fill(Qt::transparent);
+        half.setPixel(3, 11, qRgba(255, 255, 255, 255));
+        check(drawn_bottom(half) == 12, "drawn_bottom finds the lowest pixel");
     }
 
     return failed;

@@ -1616,6 +1616,8 @@ private:
             uint64_t chat_serial = 0;
             bool chat_connected = false;
             int64_t chat_drawn = 0;
+            //  Where the cards end in the chat column: the chat stays under it.
+            int chat_top = 0;
             //  The phone, opened when its picture is wanted.
             std::unique_ptr<MobileVideo> phone_video;
             std::shared_ptr<MobileAudio> phone_audio;
@@ -1785,7 +1787,7 @@ private:
                         chat_connected = connected;
                         chat_drawn = now_tick;
                         UsageScope usage(UsagePart::STREAM_SCENE);
-                        const QImage column = draw_chat(lines, channel, connected, parts.chat.size());
+                        const QImage column = draw_chat(lines, channel, connected, parts.chat.size(), chat_top);
                         blend_nv12(
                             column, parts.chat.x(), parts.chat.y(),
                             base->data[0], base->linesize[0], base->data[1], base->linesize[1], base->width, base->height
@@ -1827,6 +1829,20 @@ private:
                         }
                         if (m_owner != nullptr){
                             m_owner->set_overlay(have);
+                        }
+                        //  The chat moves under the cards as they grow or
+                        //  shrink (Dennis, 13 December 2026: its lines ran
+                        //  under the cards).
+                        int top = 0;
+                        if (!parts.chat.isEmpty() && parts.overlay.intersects(parts.chat)){
+                            const int bottom = drawn_bottom(overlay_image);
+                            if (bottom > 0){
+                                top = parts.overlay.y() - parts.chat.y() + bottom + std::max(2, (int)std::lround(8 * parts.scale));
+                            }
+                        }
+                        if (top != chat_top){
+                            chat_top = top;
+                            chat_drawn = 0;
                         }
                     }
                     if (!overlay_image.isNull()){
