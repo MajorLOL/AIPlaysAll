@@ -1,7 +1,5 @@
 {
- "Turn off": "Désactiver",
- "Turn on": "Activer",
- "Really turn off?": "Vraiment désactiver ?",
- "Turned off": "Désactivée",
- "Turned off: not opened at start": "Désactivée : ne s'ouvre pas au démarrage"
+ "Don't open at start": "Ne pas ouvrir au démarrage",
+ "Open at start": "Ouvrir au démarrage",
+ "Opens at start": "S'ouvre au démarrage"
 }

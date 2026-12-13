@@ -246,7 +246,7 @@ InstanceInfo InstanceRegistry::read(const QString& id, qint64 now, bool with_pic
 
     const QJsonObject made = read_object(where + "installation.json");
     info.name = made.value("name").toString();
-    info.off = made.value("off").toBool();
+    info.at_start = info.main ? !made.value("off").toBool() : made.value("start").toBool();
     const qint64 created = (qint64)made.value("created").toDouble();
 
     bool has_status = false;
@@ -400,16 +400,20 @@ bool InstanceRegistry::rename(const QString& id, const QString& name) const{
     return write_object(folder(id) + "installation.json", made);
 }
 
-bool InstanceRegistry::set_off(const QString& id, bool off) const{
+bool InstanceRegistry::set_at_start(const QString& id, bool at_start) const{
     if (!valid_instance_id(id)){
         return false;
     }
     QDir().mkpath(folder(id));
     QJsonObject made = read_object(folder(id) + "installation.json");
-    if (off){
+    //  The first one opens at start unless it is "off" (as #533 wrote it);
+    //  another one only when it is "start".
+    made.remove("off");
+    made.remove("start");
+    if (id == MAIN_INSTANCE && !at_start){
         made["off"] = true;
-    }else{
-        made.remove("off");
+    }else if (id != MAIN_INSTANCE && at_start){
+        made["start"] = true;
     }
     return write_object(folder(id) + "installation.json", made);
 }
@@ -939,8 +943,8 @@ int run_instances_hub(QApplication& application, const QString& test_folder){
     request.instance_rename = [registry](const QString& id, const QString& name){
         return registry->rename(id, name);
     };
-    request.instance_set_off = [registry](const QString& id, bool off){
-        return registry->set_off(id, off);
+    request.instance_set_at_start = [registry](const QString& id, bool at_start){
+        return registry->set_at_start(id, at_start);
     };
 
     //  There is one overview: a second one asks the first to come forward. (The
@@ -1123,12 +1127,14 @@ int run_instances_checks(Logger& logger){
         check(!registry.rename("not a name", "X") && !registry.rename("../3", "X"), "only an installation is named, nothing else");
         registry.rename("1", QString());
 
-        //  Turned off, and on again.
-        check(!registry.read("1", NOW, false).off && !registry.read("2", NOW, false).off, "an installation is on at first");
-        check(registry.set_off("1", true) && registry.read("1", NOW, false).off, "the first installation can be turned off");
-        check(registry.rename("1", "Main") && registry.read("1", NOW, false).off, "a name given after that keeps it off");
-        check(registry.set_off("1", false) && !registry.read("1", NOW, false).off && registry.read("1", NOW, false).name == "Main", "and it is turned on again (its name stays)");
-        check(!registry.set_off("../3", true), "only an installation is turned off, nothing else");
+        //  Open at start: the first one is, the others are not, until asked.
+        check(registry.read("1", NOW, false).at_start && !registry.read("2", NOW, false).at_start, "only the first installation opens at start at first");
+        check(registry.set_at_start("1", false) && !registry.read("1", NOW, false).at_start, "the first can be kept from opening at start");
+        check(registry.rename("1", "Main") && !registry.read("1", NOW, false).at_start, "a name given after that keeps it so");
+        check(registry.set_at_start("1", true) && registry.read("1", NOW, false).at_start && registry.read("1", NOW, false).name == "Main", "and it opens at start again (its name stays)");
+        check(registry.set_at_start("2", true) && registry.read("2", NOW, false).at_start, "another one can open at start too");
+        check(registry.set_at_start("2", false) && !registry.read("2", NOW, false).at_start, "and not again");
+        check(!registry.set_at_start("../3", true), "only an installation is set, nothing else");
         registry.rename("1", QString());
     }
 

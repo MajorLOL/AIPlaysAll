@@ -284,10 +284,9 @@ struct SetupRequest{
     //  "Rename" was pressed and a name typed: gives the installation that name
     //  (empty: takes its name away, it is called "Installation <id>" again).
     std::function<bool(const QString& id, const QString& name)> instance_rename;
-    //  "Turn off" / "Turn on" was pressed (or a miniature that is off: it is
-    //  turned on as it opens): an installation that is off is not opened when
-    //  the program starts. False: not written.
-    std::function<bool(const QString& id, bool off)> instance_set_off;
+    //  "Open at start" / "Don't open at start" was pressed: whether that
+    //  installation is opened when the program starts. False: not written.
+    std::function<bool(const QString& id, bool at_start)> instance_set_at_start;
     //  "Close" was pressed twice on an installation that runs: closes its
     //  windows, as if its user had (what is open there is saved the way it is
     //  when its window is closed).

@@ -1,7 +1,5 @@
 {
- "Turn off": "Uitschakelen",
- "Turn on": "Inschakelen",
- "Really turn off?": "Echt uitschakelen?",
- "Turned off": "Uitgeschakeld",
- "Turned off: not opened at start": "Uitgeschakeld: opent niet bij het starten"
+ "Don't open at start": "Niet openen bij starten",
+ "Open at start": "Openen bij starten",
+ "Opens at start": "Opent bij het starten"
 }
