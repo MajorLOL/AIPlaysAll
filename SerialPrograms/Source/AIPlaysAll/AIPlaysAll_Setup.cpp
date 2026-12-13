@@ -7937,8 +7937,13 @@ private:
         }else if (text.contains("Program State: STOPPED") && run.ending){
             run.end = entry.msec;
         }
-        if (entry.level >= 2 && run.error.isEmpty()){
-            run.error = text.left(300);
+        if (entry.level >= 2){
+            if (run.error.isEmpty()){
+                run.error = text.left(300);
+            }
+            if (!run.ending){
+                run.last_error = text.left(300);
+            }
         }
     }
     static QString duration_text(qint64 msec){
@@ -7988,6 +7993,12 @@ private:
             out << line;
             if (!run.error.isEmpty()){
                 out << "  First error: " + run.error;
+            }
+            //  The first red line need not be why it stopped (a debug report
+            //  of 13 December 2026: "Not found in the bag: REVIVE" at the
+            //  top, and the stop at the end of the story for the starter).
+            if (run.how == "error" && !run.last_error.isEmpty() && run.last_error != run.error){
+                out << "  It stopped on: " + run.last_error;
             }
         }
         return out;
@@ -8143,18 +8154,43 @@ private:
         }
         //  The warnings and errors before that: the newest of them, in a
         //  quarter of the room.
+        //  The same warning again with only lines of the log between (a
+        //  debug report of 13 December 2026: 135 times "SpectrogramMatcher
+        //  ... not continuous", each after a line of numbers) is told once,
+        //  with how many more.
         int room = budget / 4;
+        QString newest_shape;
+        size_t folded = 0;
+        const auto tell_folded = [&](){
+            if (folded > 0 && !earlier.isEmpty()){
+                earlier.first() += "\n(the same line " + QString::number(folded) + " more times before it, with other lines between)";
+            }
+            folded = 0;
+        };
         for (size_t c = first; c-- > 0;){
             if (groups[c].first->level < 1){
                 continue;
             }
+            QString shape = groups[c].first->text;
+            for (QChar& ch : shape){
+                if (ch.isDigit()){
+                    ch = '#';
+                }
+            }
+            if (!earlier.isEmpty() && shape == newest_shape){
+                folded += 1 + groups[c].more;
+                continue;
+            }
+            tell_folded();
             const QString text = text_of(groups[c]);
             if (room - (int)text.size() - 1 < 0){
                 break;
             }
             room -= (int)text.size() + 1;
             earlier.prepend(text);
+            newest_shape = shape;
         }
+        tell_folded();
         kept = 0;
         for (size_t c = first; c < groups.size(); c++){
             out << text_of(groups[c]);
@@ -10533,6 +10569,7 @@ private:
         qint64 end = 0;         //  0: it runs
         QString how;            //  "finished", "finished early", "error"; empty: not said
         QString error;          //  the first error line in it
+        QString last_error;     //  the last one before it ended (what it stopped on)
         bool stop_pressed = false;
         bool ending = false;    //  the log said it ends (Stop, finished, an error)
     };
@@ -20302,6 +20339,19 @@ int run_setup_test(QApplication& application, const QString& folder){
         checker.check(after_run.contains(": NintendoSwitch:TurboA, stopped with Stop") && !after_run.contains("No program ran"),
             "after a run it says what ran, how long and how it ended");
         checker.check(after_run.contains("  First error: [Program]: Turbo A: the console did not answer"), "and its first error");
+        checker.check(!after_run.contains("  It stopped on: "), "a run that stopped with Stop has no error it stopped on");
+        //  A run with two errors that stops on the second: both are named.
+        log.add(0, "[Program]: <b>Starting Program: NintendoSwitch:TurboA</b>");
+        log.add(2, "[Console 0]: Turbo A: one press went missing");
+        log.add(2, "[Console 0]: UserSetupError: Turbo A cannot go on here.");
+        log.add(0, "[Program]: Program stopped with an exception!");
+        log.add(0, "[Program]: Program State: STOPPED");
+        programs_canvas.wait(1.2);
+        programs_canvas.click("copy-claude");
+        const QString two_errors = programs_canvas.copied();
+        checker.check(two_errors.contains("  First error: [Console 0]: Turbo A: one press went missing") &&
+            two_errors.contains("  It stopped on: [Console 0]: UserSetupError: Turbo A cannot go on here."),
+            "a run that stopped with an error names the first error and the one it stopped on");
         checker.check(after_run.contains("once each with BOB, CARL in its place") && !after_run.contains("BOB already"),
             "lines with only another name are folded");
         checker.check(setup_log_level("[Global]: Serial port refresh took 250 ms. Further updates shorter than this will be suppressed.", 1) == 0 &&

@@ -1663,8 +1663,8 @@ void story_heal_with_items(StoryRuntime& rt, int mode){
         }
         open_bag_from_overworld(console, context);
         bool found = use.revive
-            ? select_bag_item(rt, BagPocket::ITEMS, {"revives a", "revive"}, {"fully"}, "REVIVE")
-            : select_bag_item(rt, BagPocket::ITEMS, {"fully restores", "fully restore"}, {"revive"}, "FULL RESTORE");
+            ? select_bag_item(rt, BagPocket::ITEMS, {"revives a", "revive"}, {"fully"}, "REVIVE", false, false, true)
+            : select_bag_item(rt, BagPocket::ITEMS, {"fully restores", "fully restore"}, {"revive"}, "FULL RESTORE", false, false, true);
         if (found){
             if (use_item_on(rt, use.slot, use.revive ? "REVIVE" : "FULL RESTORE") && have > 0){
                 have--;
@@ -1703,8 +1703,8 @@ void story_heal_after_legendary(StoryRuntime& rt){
         //  REVIVE or MAX REVIVE ("Revives a fainted POKeMON..."); FULL
         //  RESTORE or MAX POTION ("Fully restores the HP...").
         const bool found = use.revive
-            ? select_bag_item(rt, BagPocket::ITEMS, {"revives a", "revive"}, {}, "REVIVE")
-            : select_bag_item(rt, BagPocket::ITEMS, {"fully restores", "fully restore"}, {"revive"}, "FULL RESTORE");
+            ? select_bag_item(rt, BagPocket::ITEMS, {"revives a", "revive"}, {}, "REVIVE", false, false, true)
+            : select_bag_item(rt, BagPocket::ITEMS, {"fully restores", "fully restore"}, {"revive"}, "FULL RESTORE", false, false, true);
         if (found){
             const bool used = use_item_on(rt, use.slot, use.revive ? "REVIVE" : "FULL RESTORE");
             if (use.revive){
