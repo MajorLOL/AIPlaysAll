@@ -74,11 +74,19 @@ bool overlay_status(Twitch::StreamStatus& out);
 
 //  The overlay card, as wide as "size", at its top, its text at "scale"
 //  (SceneParts::scale): transparent under the card.
-QImage draw_overlay(const Twitch::StreamStatus& status, const QSize& size, double scale);
+//  "card_height": how high the card is.
+QImage draw_overlay(const Twitch::StreamStatus& status, const QSize& size, double scale, int* card_height = nullptr);
 //  Without the chat: where a story program is (AIPlaysAll_StoryProgress.h),
 //  the same way, so that the card is not empty (Dennis, 11 December 2026).
-//  Transparent when no story program runs.
+//  Transparent when no story program runs. The badges: "Badges 6/8 · next:
+//  Volcano" and a medal for each (gold when had, a purple ring for the next).
 QImage draw_progress(const StoryProgress& progress, const QSize& size, double scale);
+//  "under_card": under the chat's card, without the pill and the game's name.
+QImage draw_progress(const StoryProgress& progress, const QSize& size, double scale, bool under_card, int* card_height);
+//  What the stream shows in the overlay's box: the chat's card ("status",
+//  null when no program reads the chat) with where the story is under it,
+//  or where the story is alone.
+QImage draw_scene_card(const Twitch::StreamStatus* status, const StoryProgress& story, const QSize& size, double scale);
 
 
 //  Where the game is in a picture with black edges (a GBA game in the middle
