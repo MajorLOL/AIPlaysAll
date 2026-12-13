@@ -13940,12 +13940,6 @@ public:
                 m_close_confirm.clear();
             }
         }
-        if (!m_off_confirm.isEmpty()){
-            m_off_confirm_time -= dt;
-            if (m_off_confirm_time <= 0){
-                m_off_confirm.clear();
-            }
-        }
         if (!m_waiting.isEmpty()){
             m_waiting_time -= dt;
             if (m_waiting_time <= 0){
@@ -14020,28 +14014,13 @@ public:
         }else if (id.startsWith("inst-off:")){
             const QString target = id.mid(QString("inst-off:").size());
             const int index = index_of(target);
-            if (index < 0 || !request.instance_set_off){
+            //  Only the first installation opens when the program starts: only
+            //  it has this. One press; nothing is closed (it only says what
+            //  happens at the next start).
+            if (index < 0 || !request.instance_set_off || !m_infos[(size_t)index].main){
                 return;
             }
-            const InstanceInfo& info = m_infos[(size_t)index];
-            if (info.off){
-                request.instance_set_off(target, false);
-            }else if (!info.running){
-                request.instance_set_off(target, true);
-            }else if (m_off_confirm != target){
-                //  It runs: turned off, it is closed too. That asks "Really?" first.
-                m_off_confirm = target;
-                m_off_confirm_time = 4.0;
-                return;
-            }else{
-                m_off_confirm.clear();
-                request.instance_set_off(target, true);
-                if (request.instance_close){
-                    request.instance_close(target);
-                }
-                m_closing = target;
-                m_closing_time = 30.0;
-            }
+            request.instance_set_off(target, !m_infos[(size_t)index].off);
             refresh();
         }else if (id.startsWith("inst-remove:")){
             const QString target = id.mid(QString("inst-remove:").size());
@@ -14060,16 +14039,10 @@ public:
         }else if (id.startsWith("inst:")){
             const QString target = id.mid(QString("inst:").size());
             bool running = false;
-            bool off = false;
             for (const InstanceInfo& info : m_infos){
                 if (info.id == target){
                     running = info.running;
-                    off = info.off;
                 }
-            }
-            //  One that is off is turned on as it is opened.
-            if (off && request.instance_set_off){
-                request.instance_set_off(target, false);
             }
             if (request.instance_open){
                 request.instance_open(target);
@@ -14086,7 +14059,7 @@ public:
     //  Close and Remove ask "Really?" first: a second click that comes quickly
     //  (a double click) is that answer too. (It did nothing: it was not a click.)
     virtual void double_activate(Canvas& canvas, const QString& id) override{
-        if (id.startsWith("inst-close:") || id.startsWith("inst-remove:") || id.startsWith("inst-off:")){
+        if (id.startsWith("inst-close:") || id.startsWith("inst-remove:")){
             activate(canvas, id);
         }
     }
@@ -14232,17 +14205,6 @@ private:
                 m_close_confirm.clear();
             }
         }
-        if (!m_off_confirm.isEmpty()){
-            bool still = false;
-            for (const InstanceInfo& info : m_infos){
-                if (info.id == m_off_confirm && info.running && !info.off){
-                    still = true;
-                }
-            }
-            if (!still){
-                m_off_confirm.clear();
-            }
-        }
     }
 
     void paint_tile(
@@ -14293,7 +14255,10 @@ private:
             chip = instance_state_text(info);
             kind = ChipKind::RING;
         }else if (!info.running){
-            chip = info.off && !info.starting ? T("Turned off") : instance_state_text(info);
+            //  AIPlaysAll (13 December 2026): one that was turned off said
+            //  "Turned off" here, next to others that said "Not running": two
+            //  words for the same thing. The chip says only what it does now.
+            chip = instance_state_text(info);
             kind = info.starting ? ChipKind::RING : ChipKind::DIM;
         }else if (info.state == "running"){
             chip = T("Running");
@@ -14335,12 +14300,11 @@ private:
         const double right_w = std::max(remove_w, close_w);
         //  A name of its own can be given to any of them (not while it is typed).
         const bool renamable = m_canvas->request().instance_rename != nullptr && m_rename_id != info.id;
-        //  Off: not opened when the program starts. Any of them, not while it
-        //  starts or closes; one that runs is closed too (two presses, as Close).
-        const bool switchable = m_canvas->request().instance_set_off != nullptr && !info.starting && !info.closing;
-        const QString off_text = info.off
-            ? T("Turn on")
-            : m_off_confirm == info.id ? T("Really turn off?") : T("Turn off");
+        //  Off: not opened when the program starts. Only the first installation
+        //  opens at start, so only it has this (it was "Turn off" on all of
+        //  them, and did nothing on the others).
+        const bool switchable = m_canvas->request().instance_set_off != nullptr && info.main && !info.starting && !info.closing;
+        const QString off_text = info.off ? T("Open at start") : T("Don't open at start");
         const double off_w = switchable ? button_width(off_text, ButtonKind::LINK) : 0;
 
         const QFont name_font = ui_font(30, 600);
@@ -14356,7 +14320,7 @@ private:
         const QString line = failed
             ? T("Still in use, try again soon")
             : info.running && !info.closing && !info.title.isEmpty() ? info.title
-            : info.off && !info.running ? T("Turned off: not opened at start")
+            : info.off && !info.running ? T("Does not open at start")
             : instance_state_text(info);
         draw_elided(
             painter, line, x, line_y, grid.width - 8 - (off_w > 0 ? off_w + 12 : 0), ui_font(22, 500),
@@ -14400,12 +14364,7 @@ private:
         if (switchable && reveal > 0.9){
             const QString off_id = "inst-off:" + info.id;
             const QRectF area(picture.right() - off_w, line_y - 22, off_w, 44);
-            if (m_off_confirm == info.id && !info.off){
-                draw_text_cy(painter, off_text, area.center().x(), area.center().y(), ui_font(24, 600), with_alpha(ORANGE, 0.95), Qt::AlignHCenter);
-                canvas.add_hit(off_id, area, true);
-            }else{
-                draw_button(canvas, painter, off_id, off_text, area.left(), area.top(), ButtonKind::LINK, 1.0);
-            }
+            draw_button(canvas, painter, off_id, off_text, area.left(), area.top(), ButtonKind::LINK, 1.0);
         }
     }
 
@@ -14521,9 +14480,6 @@ private:
     //  "Close" was pressed once on this one: it must be pressed again.
     QString m_close_confirm;
     double m_close_confirm_time = 0;
-    //  "Turn off" was pressed once on this one, that runs: it must be pressed again.
-    QString m_off_confirm;
-    double m_off_confirm_time = 0;
     //  An installation that was started: this window steps aside when it runs.
     QString m_waiting;
     double m_waiting_time = 0;
@@ -17919,7 +17875,7 @@ void check_overview(Checker& checker, const QString& folder){
             "the pencil (Rename) is at the height of the name, as Close and Remove are"
         );
         checker.check(pencil.right() <= close.left() && pencil3.right() <= remove3.left(), "and before them, not over them");
-        checker.check(hub.hit_rect("inst-off:1").center().y() > close.center().y() + 20, "Turn off is on the row under it");
+        checker.check(hub.hit_rect("inst-off:1").center().y() > close.center().y() + 20, "'Don't open at start' is on the row under it");
     }
     fake->list[2].name = QString(40, QChar('W'));
     hub.wait(1.2);
@@ -17930,27 +17886,26 @@ void check_overview(Checker& checker, const QString& folder){
     }
     fake->list[2].name = "Night shift";
 
-    //  Turned off: not opened when the program starts; on again with a press.
-    checker.check(hub.has_hit("inst-off:1") && hub.has_hit("inst-off:3") && !hub.has_hit("inst-off:4"),
-        "any installation can be turned off, the first too, not one that starts");
-    hub.click("inst-off:3");
-    hub.wait(1.2);
-    checker.check(fake->switched == QStringList({"3=off"}) && fake->list[2].off, "one press turns one that does not run off");
-    save(hub, folder, "setup-72-installations-off");
-    hub.click("inst-off:3");
-    hub.wait(1.2);
-    checker.check(fake->switched == QStringList({"3=off", "3=on"}) && !fake->list[2].off, "Turn on turns it on again");
+    //  Off: not opened when the program starts. Only the first installation
+    //  opens at start, so only it has the link; it closes nothing.
+    checker.check(hub.has_hit("inst-off:1") && !hub.has_hit("inst-off:3") && !hub.has_hit("inst-off:4"),
+        "only the first installation has 'Don't open at start' (the others never open at start)");
     hub.click("inst-off:1");
-    checker.check(fake->switched.size() == 2 && fake->closed == QStringList({"2"}), "one that runs: one press does nothing yet (it would close it)");
+    hub.wait(1.2);
+    checker.check(fake->switched == QStringList({"1=off"}) && fake->list[0].off && fake->closed == QStringList({"2"}),
+        "one press: it does not open at the next start, and it is not closed");
     hub.click("inst-off:1");
-    hub.wait(0.2);
-    checker.check(fake->switched.last() == "1=off" && fake->closed == QStringList({"2", "1"}), "two presses turn it off and close it");
+    hub.wait(1.2);
+    checker.check(fake->switched == QStringList({"1=off", "1=on"}) && !fake->list[0].off, "'Open at start' turns it back");
+    hub.click("inst-off:1");
+    hub.wait(1.2);
     fake->list[0].running = false;
     fake->list[0].state.clear();
     hub.wait(1.3);
+    save(hub, folder, "setup-72-installations-off");
     fake->opened.clear();
     hub.click("inst:1");
-    checker.check(fake->switched.last() == "1=on" && fake->opened == QStringList({"1"}), "a press on a miniature that is off turns it on and opens it");
+    checker.check(fake->switched.size() == 3 && fake->opened == QStringList({"1"}), "a press on its miniature opens it, and leaves the setting as it is");
 
     //  A new installation: it is made and started, and it is on the screen.
     hub.click("inst-new");
@@ -17963,7 +17918,7 @@ void check_overview(Checker& checker, const QString& folder){
     hub.wait(1.3);
     checker.check(hub.minimize_requests() == 3, "and steps aside when it runs (its setup is on the screen)");
 
-    //  Installation 1 runs again (it was closed above).
+    //  Installation 1 runs again (it was stopped above).
     fake->list[0].running = true;
     fake->list[0].state = "running";
     hub.wait(1.3);
@@ -17978,7 +17933,7 @@ void check_overview(Checker& checker, const QString& folder){
     hub.press_key(Qt::Key_Tab);
     checker.check(hub.focus_id() == "inst-close:1", "... Close, on one that runs ...");
     hub.press_key(Qt::Key_Tab);
-    checker.check(hub.focus_id() == "inst-off:1", "... Turn off) ...");
+    checker.check(hub.focus_id() == "inst-off:1", "... Don't open at start) ...");
     hub.press_key(Qt::Key_Tab);
     checker.check(hub.focus_id() == "inst:2", "... and then to the next miniature");
     hub.press_key(Qt::Key_Return);
