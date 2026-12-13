@@ -49,7 +49,9 @@ const char* const PROGRAM_FILE_NAME = "AIPlaysAll.exe";
 #elif defined(__linux__)
 const char* const PROGRAM_FILE_NAME = "AIPlaysAll.AppImage";
 #else
-const char* const PROGRAM_FILE_NAME = "AIPlaysAll.app";
+//  macOS: the program inside the .app (its executable keeps Pokemon
+//  Automation's name). The .app is put in place as one piece (APP_FOLDER).
+const char* const PROGRAM_FILE_NAME = "AIPlaysAll.app/Contents/MacOS/SerialPrograms";
 #endif
 
 namespace{
@@ -98,6 +100,46 @@ bool with_attempts(int attempts, const std::function<bool()>& step){
     }
     return false;
 }
+
+#if defined(__APPLE__)
+//  The .app of the package: a folder with links in it (the frameworks of Qt)
+//  and a signature over all of it, so it is unpacked, copied and moved whole
+//  by macOS's own ditto, which keeps links, rights and the signature.
+const char APP_FOLDER[] = "AIPlaysAll.app";
+
+bool run_ditto(const QStringList& arguments, QString& output){
+    QProcess process;
+    process.start("/usr/bin/ditto", arguments);
+    if (!process.waitForStarted(30000)){
+        output = "ditto could not be started.";
+        return false;
+    }
+    if (!process.waitForFinished(600000)){
+        process.kill();
+        process.waitForFinished(5000);
+        output = "ditto did not finish.";
+        return false;
+    }
+    output = QString::fromUtf8(process.readAllStandardError()).trimmed();
+    return process.exitStatus() == QProcess::NormalExit && process.exitCode() == 0;
+}
+
+//  A folder moved, also from one disk to another.
+bool move_folder(const QString& from, const QString& to){
+    if (QFileInfo::exists(to) && !QDir(to).removeRecursively()){
+        return false;
+    }
+    if (QDir().rename(from, to)){
+        return true;
+    }
+    QString why;
+    if (!run_ditto({from, to}, why)){
+        QDir(to).removeRecursively();
+        return false;
+    }
+    return QDir(from).removeRecursively();
+}
+#endif
 
 //  A name in a zip that stays inside the folder it is unpacked in.
 bool safe_zip_name(const QString& name){
@@ -181,6 +223,38 @@ bool unpack_zip(const QString& zip, const QString& folder, QString& error, const
         return false;
     }
     const mz_uint count = mz_zip_reader_get_num_files(&archive);
+#if defined(__APPLE__)
+    //  macOS: the names are checked here, and ditto unpacks it (the .app has
+    //  links in it, which must stay links).
+    for (mz_uint c = 0; c < count; c++){
+        mz_zip_archive_file_stat stat;
+        if (!mz_zip_reader_file_stat(&archive, c, &stat)){
+            error = tr_ui("The package is not a zip that can be read.");
+            return false;
+        }
+        const QString name = QString::fromUtf8(stat.m_filename).replace('\\', '/');
+        if (!safe_zip_name(name)){
+            error = tr_ui("The package has a file that would land outside its folder (%1). It is not used.").arg(name);
+            return false;
+        }
+    }
+    if (cancel != nullptr && cancel->load()){
+        error = tr_ui("Stopped.");
+        return false;
+    }
+    QString why;
+    if (!run_ditto({"-x", "-k", zip, base}, why)){
+        error = tr_ui("The package is not a zip that can be read.") + (why.isEmpty() ? QString() : " (" + why + ")");
+        return false;
+    }
+    //  The program can always be started.
+    const QString root = package_root(base);
+    if (!root.isEmpty()){
+        QFile program(root + PROGRAM_FILE_NAME);
+        program.setPermissions(program.permissions() | QFileDevice::ExeOwner | QFileDevice::ExeUser | QFileDevice::ExeGroup | QFileDevice::ExeOther);
+    }
+    return true;
+#else
     for (mz_uint c = 0; c < count; c++){
         if (cancel != nullptr && cancel->load()){
             error = tr_ui("Stopped.");
@@ -236,6 +310,7 @@ bool unpack_zip(const QString& zip, const QString& folder, QString& error, const
 #endif
     }
     return true;
+#endif
 }
 
 
@@ -284,7 +359,14 @@ bool copy_package(const QString& package, const QString& target, const QString& 
     QStringList files;
     QDirIterator it(from_base, QDir::Files | QDir::Hidden | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
     while (it.hasNext()){
-        files.push_back(QDir(from_base).relativeFilePath(it.next()));
+        const QString file = QDir(from_base).relativeFilePath(it.next());
+#if defined(__APPLE__)
+        //  The .app goes as one piece, at the end.
+        if (file.startsWith(QString(APP_FOLDER) + "/")){
+            continue;
+        }
+#endif
+        files.push_back(file);
     }
     files.sort(Qt::CaseInsensitive);
     if (files.removeAll(PROGRAM_FILE_NAME) > 0){
@@ -347,11 +429,45 @@ bool copy_package(const QString& package, const QString& target, const QString& 
             report.added++;
         }
     }
+#if defined(__APPLE__)
+    //  The .app last: the old one is moved to the backup whole, the new one
+    //  copied in whole; when that fails, the old one goes back.
+    const QString app_from = from_base + APP_FOLDER;
+    if (QFileInfo(app_from).isDir()){
+        const QString app_to = to_base + APP_FOLDER;
+        const QString app_backup = backup_base + APP_FOLDER;
+        const bool had_app = QFileInfo::exists(app_to);
+        if (had_app){
+            QDir().mkpath(backup_base);
+            if (!with_attempts(attempts, [&]{ return move_folder(app_to, app_backup); })){
+                return fail(tr_ui("%1 is in use or may not be changed.").arg(QDir::toNativeSeparators(app_to)));
+            }
+        }
+        QString why;
+        if (!run_ditto({app_from, app_to}, why)){
+            QDir(app_to).removeRecursively();
+            if (had_app){
+                move_folder(app_backup, app_to);
+            }
+            return fail(tr_ui("%1 could not be written.").arg(QDir::toNativeSeparators(app_to)) + (why.isEmpty() ? QString() : " (" + why + ")"));
+        }
+        if (had_app){
+            report.replaced++;
+        }else{
+            report.added++;
+        }
+    }
+#endif
     return true;
 }
 
 
 bool copy_folder(const QString& from, const QString& to){
+#if defined(__APPLE__)
+    //  (ditto keeps the links and the signature of the .app.)
+    QString why;
+    return run_ditto({QDir::cleanPath(from), QDir::cleanPath(to)}, why);
+#else
     const QString from_base = with_slash(from);
     const QString to_base = with_slash(to);
     if (!QDir().mkpath(to_base)){
@@ -366,6 +482,7 @@ bool copy_folder(const QString& from, const QString& to){
         fine = QFile::copy(from_base + file, to_base + file) && fine;
     }
     return fine;
+#endif
 }
 
 

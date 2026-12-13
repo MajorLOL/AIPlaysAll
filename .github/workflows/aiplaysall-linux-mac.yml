@@ -445,6 +445,10 @@ jobs:
           cp "$GITHUB_WORKSPACE/Arduino-Source/docs/LINUX-MAC.md" package/AIPlaysAll/README-LINUX-MAC.md
           hdiutil create -volname AIPlaysAll -srcfolder package/AIPlaysAll -ov -format UDZO "AIPlaysAll-macOS-$ARCH.dmg"
           shasum -a 256 "AIPlaysAll-macOS-$ARCH.dmg" | tee "AIPlaysAll-macOS-$ARCH.dmg.sha256"
+          #  The same folder as a zip, for the update from inside the program:
+          #  ditto keeps the links and the signature of the .app.
+          ditto -c -k --sequesterRsrc --keepParent package/AIPlaysAll "AIPlaysAll-macOS-$ARCH.zip"
+          shasum -a 256 "AIPlaysAll-macOS-$ARCH.zip" | tee "AIPlaysAll-macOS-$ARCH.zip.sha256"
           echo "$BUILD_NUMBER" > AIPlaysAll-macOS-build.txt
           ls -la package/AIPlaysAll
 
@@ -485,6 +489,57 @@ jobs:
           echo "---- Updates/update.log ----"; cat "$OLD/Updates/update.log" || true
           cmp -s "$OLD/AIPlaysAll.AppImage" package/AIPlaysAll/AIPlaysAll.AppImage || fail "the AppImage was not replaced"
           [ -x "$OLD/AIPlaysAll.AppImage" ] || fail "the new AppImage cannot be started"
+          grep -q OLD-COPY-MARKER "$OLD/README-LINUX-MAC.md" && fail "a file of the program was not replaced"
+          [ "$(cat "$OLD/UserSettings/AIPlaysAll-Settings.json")" = "my settings" ] || fail "the user's settings were touched"
+          [ -f "$OLD/Installations/2/installation.json" ] || fail "the other installation is gone"
+          grep -q '"ok": *true' "$OLD/Updates/last-update.json" || fail "the note for the next start does not say that it worked"
+          [ "$failed" = 0 ] && echo "Update test: passed."
+          exit $failed
+
+      #  The same on macOS (since 14 December 2026): the zip unpacked as a
+      #  download is, and an older copy updated by the new program. The .app
+      #  is replaced whole (the old one goes to the backup) and its signature
+      #  must still hold, else macOS does not start it.
+      - name: Update test (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+          ARCH: ${{ matrix.arch }}
+        run: |
+          cd Arduino-Source/SerialPrograms/bin
+          failed=0
+          fail() { echo "::error::Update test: $1"; failed=1; }
+          EXE="Contents/MacOS/SerialPrograms"
+          T="$RUNNER_TEMP/update-test"
+          rm -rf "$T"; mkdir -p "$T"
+          #  The signature is checked after the update only when the packed
+          #  .app passes the same check.
+          verify() { [ "$SIGNED" = 0 ] || codesign --verify --deep --strict "$1"; }
+          SIGNED=1
+          codesign --verify --deep --strict package/AIPlaysAll/AIPlaysAll.app || { SIGNED=0; echo "::warning::The packed .app does not pass codesign --verify --strict: not checked after the update."; }
+          #  0. The zip, unpacked by the program.
+          ./SerialPrograms.app/$EXE --unpack-update "$PWD/AIPlaysAll-macOS-$ARCH.zip" "$T/unpacked" || fail "unpacking the zip (exit code $?)"
+          [ -x "$T/unpacked/AIPlaysAll/AIPlaysAll.app/$EXE" ] || fail "the program from the zip cannot be started"
+          verify "$T/unpacked/AIPlaysAll/AIPlaysAll.app" || fail "the .app from the zip has a broken signature"
+          #  1. An older copy, updated by the new program.
+          OLD="$T/old"
+          ditto package/AIPlaysAll "$OLD"
+          echo "OLD-COPY-MARKER" > "$OLD/README-LINUX-MAC.md"
+          echo "OLD-COPY-MARKER" > "$OLD/AIPlaysAll.app/Contents/Resources/only-in-the-old-app.txt"
+          mkdir -p "$OLD/UserSettings" "$OLD/Installations/2"
+          echo "my settings" > "$OLD/UserSettings/AIPlaysAll-Settings.json"
+          echo "my second installation" > "$OLD/Installations/2/installation.json"
+          NEW="$OLD/Updates/0.0.0.1/package/AIPlaysAll"
+          mkdir -p "$(dirname "$NEW")"
+          ditto "$T/unpacked/AIPlaysAll" "$NEW"
+          (cd "$NEW" && perl -e 'alarm shift; exec @ARGV' 180 ./AIPlaysAll.app/$EXE --apply-update --target "$OLD" --data "$OLD" \
+            --wait-pid 0 --build 0.0.0.1 --no-restart) || fail "the update did not finish (exit code $?)"
+          echo "---- Updates/update.log ----"; cat "$OLD/Updates/update.log" || true
+          cmp -s "$OLD/AIPlaysAll.app/$EXE" "package/AIPlaysAll/AIPlaysAll.app/$EXE" || fail "the program was not replaced"
+          [ -e "$OLD/AIPlaysAll.app/Contents/Resources/only-in-the-old-app.txt" ] && fail "the old .app was not replaced whole"
+          [ -e "$OLD/Updates/0.0.0.1/backup/AIPlaysAll.app/Contents/Resources/only-in-the-old-app.txt" ] || fail "the old .app is not in the backup"
+          verify "$OLD/AIPlaysAll.app" || fail "the updated .app has a broken signature"
           grep -q OLD-COPY-MARKER "$OLD/README-LINUX-MAC.md" && fail "a file of the program was not replaced"
           [ "$(cat "$OLD/UserSettings/AIPlaysAll-Settings.json")" = "my settings" ] || fail "the user's settings were touched"
           [ -f "$OLD/Installations/2/installation.json" ] || fail "the other installation is gone"

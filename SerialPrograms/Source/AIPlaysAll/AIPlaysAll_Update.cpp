@@ -36,10 +36,12 @@ const char* const PACKAGE_FILE_NAME = "AIPlaysAll-Linux-aarch64.zip";
 #else
 const char* const PACKAGE_FILE_NAME = "AIPlaysAll-Linux-x86_64.zip";
 #endif
+//  macOS: the folder of the .dmg as a zip (made by ditto, which keeps the
+//  links and the signature of the .app), since 14 December 2026.
 #elif defined(__x86_64__)
-const char* const PACKAGE_FILE_NAME = "AIPlaysAll-macOS-x86_64.dmg";
+const char* const PACKAGE_FILE_NAME = "AIPlaysAll-macOS-x86_64.zip";
 #else
-const char* const PACKAGE_FILE_NAME = "AIPlaysAll-macOS-arm64.dmg";
+const char* const PACKAGE_FILE_NAME = "AIPlaysAll-macOS-arm64.zip";
 #endif
 
 const char* channel_name(UpdateChannel channel){
@@ -158,11 +160,9 @@ bool newest_build(const QByteArray& json, LatestBuild& latest, QString& error, U
         if (build <= latest.build){
             continue;
         }
-#if defined(_WIN32) || defined(__linux__)
         if (!release_has_package(release)){
             continue;
         }
-#endif
         latest.build = build;
         latest.date.clear();
         const QRegularExpressionMatch date = date_pattern.match(release.value("published_at").toString());
@@ -340,7 +340,11 @@ bool can_update_itself(){
 #elif defined(__linux__)
     return !qEnvironmentVariable("APPIMAGE").isEmpty();
 #else
-    return false;
+    //  The AIPlaysAll.app of a release, in a folder that may be written (not
+    //  on the .dmg itself, not where macOS moved an app that was opened
+    //  straight from Downloads: "App Translocation", read-only).
+    return QDir::fromNativeSeparators(QCoreApplication::applicationDirPath()).endsWith("/AIPlaysAll.app/Contents/MacOS") &&
+        QFileInfo(this_program_folder()).isWritable();
 #endif
 }
 
@@ -352,6 +356,11 @@ QString this_program_folder(){
     const QString appimage = qEnvironmentVariable("APPIMAGE");
     if (!appimage.isEmpty()){
         folder = QFileInfo(appimage).absolutePath();
+    }
+#elif defined(__APPLE__)
+    //  The folder that has the .app in it (the folder of the .dmg).
+    if (QDir::fromNativeSeparators(folder).endsWith(".app/Contents/MacOS")){
+        folder = QDir::cleanPath(folder + "/../../..");
     }
 #endif
     folder = QDir::fromNativeSeparators(folder);
