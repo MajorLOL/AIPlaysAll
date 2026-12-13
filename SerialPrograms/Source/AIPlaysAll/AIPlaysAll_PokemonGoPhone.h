@@ -179,6 +179,8 @@ public:
     bool aim_enabled() override{ return m_aim; }
     void aim_disabled() override{ m_aim = false; }
     bool lead_switch_enabled() override{ return true; }
+    std::map<QString, QStringList> load_mine() override;
+    void save_mine(const std::map<QString, QStringList>& mine) override;
     QString league() override{ return m_options.league; }
     Fight::Known load_seen() override;
     void save_seen(const Fight::Known& known) override;

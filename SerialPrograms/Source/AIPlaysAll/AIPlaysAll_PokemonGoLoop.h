@@ -189,6 +189,10 @@ public:
     //  A switch at the start of a fight when our lead loses to the foe's lead (Fight::lead_switch).  Off unless the host says so: the
     //  fights of loop_golden were played without it.
     virtual bool lead_switch_enabled(){ return false; }
+    //  The charged attacks of our Pokémon as their buttons showed them in earlier fights: "species|cp" -> move ids, left to right (one
+    //  id: one button in the middle).  Nothing by default: the fights of loop_golden read the buttons themselves.
+    virtual std::map<QString, QStringList> load_mine(){ return {}; }
+    virtual void save_mine(const std::map<QString, QStringList>& mine){ (void)mine; }
     virtual QString league() = 0;
     virtual Fight::Known load_seen() = 0;
     virtual void save_seen(const Fight::Known& known) = 0;

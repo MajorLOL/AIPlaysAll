@@ -151,6 +151,11 @@ QString py_repr(double x){
     return text;
 }
 
+//  The name of one of our Pokémon in battle_mine.json: its species and CP (two of a species in a party differ in CP).
+QString mine_key(const Battle::Mon& m){
+    return m.species + "|" + QString::number(m.cp);
+}
+
 Point frac_xy(double fx, double fy){
     return Point{(int)(fx * REF_W), (int)(fy * REF_H)};
 }
@@ -1128,6 +1133,13 @@ void Battle_Loop::finish(){
     if (m_fight.learned){                       //  (the attacks the opponents really used: for the battles to come)
         m_host.save_seen(m_fight.known);
     }
+    if (m_fight.own_learned){                  //  (the buttons of ours that were read: known in the battles to come)
+        std::map<QString, QStringList> mine;
+        for (const auto& item : m_fight.own_moves){
+            mine[mine_key(m_fight.team[(size_t)item.first])] = item.second;
+        }
+        m_host.save_mine(mine);
+    }
     if (out.gave_up && out.result.isEmpty() && out.why.startsWith("back on")){
         out.result = "loss";                    //  (given up, and the game did not show a result screen)
         out.why = QString();
@@ -1148,6 +1160,28 @@ Result Battle_Loop::run(){
     t0 = m_host.monotonic();
     arm.on = m_host.aim_enabled();
     lead.on = m_host.lead_switch_enabled();
+    {                                           //  the charged attacks of ours that earlier fights read: known from the start
+        const std::map<QString, QStringList> kept = m_host.load_mine();
+        std::map<int, QStringList> moves;
+        QStringList told;
+        for (const Battle::Mon& m : m_fight.team){
+            const auto it = kept.find(mine_key(m));
+            if (it != kept.end()){
+                moves[m.pos] = it->second;
+                QStringList names;
+                for (const QString& id : it->second){
+                    Battle::Move mv;
+                    names << (Battle::move_by_id(id, mv) ? mv.name : id);
+                }
+                told << m.label() + ": " + names.join(" / ") + (it->second.size() == 1 ? " (one button)" : "");
+            }
+        }
+        if (!moves.empty()){
+            std::lock_guard<std::recursive_mutex> g(m_flock);
+            m_fight.know_moves(moves);
+            log("battle: the charged attacks of earlier fights - " + told.join(", "));
+        }
+    }
     give.on = m_host.give_up_enabled();
     learned = m_host.load_minigames();
     tim.t = m_host.monotonic();

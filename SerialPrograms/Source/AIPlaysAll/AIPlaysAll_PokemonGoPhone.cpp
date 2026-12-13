@@ -760,6 +760,39 @@ void AgentHost::save_seen(const Fight::Known& known){
     write_seen(m_options.folder + "/battle_seen.json", known);
 }
 
+//  battle_mine.json: {"species|cp": [move ids, left to right]} - the buttons of our Pokémon as earlier fights read them.
+std::map<QString, QStringList> AgentHost::load_mine(){
+    bool ok = false;
+    const QJsonObject all = read_object(m_options.folder + "/battle_mine.json", ok);
+    std::map<QString, QStringList> mine;
+    for (auto it = all.begin(); it != all.end() && ok; ++it){
+        QStringList ids;
+        for (const QJsonValue& v : it.value().toArray()){
+            if (v.isString() && !v.toString().isEmpty()){
+                ids << v.toString();
+            }
+        }
+        if (!ids.isEmpty() && ids.size() <= 2){
+            mine[it.key()] = ids;
+        }
+    }
+    return mine;
+}
+
+void AgentHost::save_mine(const std::map<QString, QStringList>& mine){
+    if (m_options.folder.isEmpty()){
+        return;
+    }
+    bool ok = false;
+    QJsonObject all = read_object(m_options.folder + "/battle_mine.json", ok);
+    for (const auto& item : mine){
+        all[item.first] = QJsonArray::fromStringList(item.second);
+    }
+    if (!write_object(m_options.folder + "/battle_mine.json", all)){
+        log("battle: the moves of our Pokémon could not be kept (battle_mine.json)");
+    }
+}
+
 std::map<QString, Minigame::Learned> AgentHost::load_minigames(){
     return read_minigames(m_options.folder + "/battle_minigame.json");
 }

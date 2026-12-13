@@ -732,6 +732,7 @@ void Fight::buttons_swapped(int mon_pos){
     labels_ok = true;
     need_labels = false;
     log("fight: the buttons are the other way round - " + b_name + " on the left, " + a_name + " on the right");
+    remember_own_moves();
 }
 
 //  The texts under the buttons were read: which move is on which button.
@@ -773,6 +774,7 @@ void Fight::set_buttons(const QString& left, const QString& right){
             need_labels = false;
             log("fight: the button in the middle is " + move.name
                 + (other ? " - not a move of " + was + ": its little game is swiped for that move" : QString()));
+            remember_own_moves();
         }else if (label_tries >= LABEL_TRIES){
             need_labels = false;
             log("fight: the move under the button in the middle was not read ('" + text + "') - " + me_mon().charged.at(0).name + " is taken");
@@ -825,6 +827,7 @@ void Fight::set_buttons(const QString& left, const QString& right){
             }
         }
         log("fight: buttons are " + names.join(" / "));
+        remember_own_moves();
     }else if (label_tries >= LABEL_TRIES){
         need_labels = false;                        //  keep the party order
         log("fight: the moves under the buttons were not read ('" + left + "' / '" + right + "') - party order");
@@ -1565,6 +1568,76 @@ void Fight::enter(int mon, bool keep_hp){
     lit[1] = false;
     one = false;
     m_pending_me.reset();
+    apply_own_moves();
+}
+
+//  The moves of earlier fights for the one on the field: its buttons are known.  (Within a fight the buttons are read again each
+//  time one comes in, as the Python fight did.)
+void Fight::apply_own_moves(){
+    const auto it = moves_before.find(me);
+    if (it == moves_before.end() || it->second.isEmpty() || it->second.size() > 2){
+        return;
+    }
+    std::vector<Move> moves;
+    for (const QString& id : it->second){
+        Move m;
+        if (!Battle::move_by_id(id, m) || !m.charged()){
+            return;
+        }
+        moves.push_back(m);
+    }
+    me_mon().charged = moves;
+    button_slots[0] = it->second.at(0);
+    if (it->second.size() > 1){
+        button_slots[1] = it->second.at(1);
+    }else{
+        button_slots[1].reset();
+    }
+    one = it->second.size() == 1;
+    labels_ok = true;
+    need_labels = false;
+    label_tries = 0;
+    m_aim_has_key = false;
+}
+
+//  The buttons of the one on the field were read (or found the other way round): kept for the fights to come.
+void Fight::remember_own_moves(){
+    QStringList ids;
+    for (const std::optional<QString>& slot : button_slots){
+        if (slot.has_value() && !slot->isEmpty()){
+            ids << *slot;
+        }
+    }
+    if (ids.isEmpty() || (ids.size() == 1) != one){
+        return;
+    }
+    const auto it = own_moves.find(me);
+    if (it == own_moves.end() || it->second != ids){
+        own_moves[me] = ids;
+        own_learned = true;
+    }
+}
+
+void Fight::know_moves(const std::map<int, QStringList>& moves){
+    for (const auto& item : moves){
+        if (item.first >= 0 && item.first < (int)team.size()){
+            own_moves[item.first] = item.second;
+            moves_before[item.first] = item.second;
+            if (item.first != me){              //  (the others: their moves count in the duels of lead_switch() and switch_in())
+                std::vector<Move> list;
+                for (const QString& id : item.second){
+                    Move m;
+                    if (Battle::move_by_id(id, m) && m.charged()){
+                        list.push_back(m);
+                    }
+                }
+                if (!list.empty() && list.size() == (size_t)item.second.size()){
+                    team[(size_t)item.first].charged = list;
+                }
+            }
+        }
+    }
+    apply_own_moves();
 }
 
 
@@ -2010,6 +2083,21 @@ int run_fight_checks(const QString& golden, const QString& data, QStringList& re
                 f.switched_to(sw->mon);
                 own(f.me == sw->mon && !f.labels_ok && f.need_labels, QString("lead switch against %1: the one that came in is not on the field").arg(c.foe));
             }
+        }
+        {                                           //  the buttons of earlier fights: known from the start, also for the one that comes in
+            Fight k(*party);
+            k.know_moves({{0, {"POWER_UP_PUNCH"}}, {1, {"SLUDGE_BOMB", "DARK_PULSE"}}});
+            own(k.one && k.labels_ok && !k.need_labels && k.me_mon().charged.size() == 1 && k.me_mon().charged[0].id == "POWER_UP_PUNCH",
+                "known moves: Toxtricity does not start with its one button, Power-Up Punch");
+            k.switched_to(1);
+            own(!k.one && k.labels_ok && k.button_slots[0] == QString("SLUDGE_BOMB") && k.button_slots[1] == QString("DARK_PULSE"),
+                "known moves: Weezing does not come in with Sludge Bomb / Dark Pulse on its buttons");
+            own(!k.own_learned, "known moves: nothing was read, yet something is to be kept");
+            Fight r(*party);
+            r.one = true;
+            r.set_buttons("POWER-UP", "PUNCH");
+            own(r.own_learned && r.own_moves.count(0) == 1 && r.own_moves[0] == QStringList{"POWER_UP_PUNCH"},
+                "known moves: the button in the middle that was read is not kept for the fights to come");
         }
         Fight f(*party);
         f.set_foe("Ninetales");

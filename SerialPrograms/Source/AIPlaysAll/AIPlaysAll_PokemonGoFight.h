@@ -27,6 +27,7 @@
 #define PokemonAutomation_AIPlaysAll_PokemonGoFight_H
 
 #include <functional>
+#include <map>
 #include <optional>
 #include <set>
 #include <utility>
@@ -127,6 +128,9 @@ public:
     std::optional<Predicted> predict_first() const;
     std::optional<LeadSwitch> lead_switch();
     void switched_to(int mon);
+    //  The charged attacks of our Pokémon as their buttons show them (party place -> move ids, left to right; one id: one button in
+    //  the middle), from earlier fights: known from the start, no waiting for the names under the buttons.
+    void know_moves(const std::map<int, QStringList>& moves);
     std::pair<bool, QString> shield(std::optional<int> foes = {}, bool ready = false);
     void faint();
     std::vector<int> alive() const;                         //  party places
@@ -177,6 +181,9 @@ public:
     double my_read = 1.0;
     std::optional<long long> switch_seen;
     bool lead_checked = false;                              //  lead_switch() has looked (once a fight, at its start)
+    std::map<int, QStringList> own_moves;                   //  the charged attacks of ours known so far (know_moves() and the buttons)
+    bool own_learned = false;                               //  ... and one of them was read in this fight
+    std::map<int, QStringList> moves_before;                //  ... those of earlier fights (know_moves()): set whenever one comes in
 
     const Battle::Mon& me_mon() const{ return team[(size_t)me]; }
     Battle::Mon& me_mon(){ return team[(size_t)me]; }
@@ -202,6 +209,8 @@ private:
     bool going_down() const;
     Thrown thrown(int button, const Battle::Move& move, const QString& why);
     void enter(int mon, bool keep_hp = false);
+    void apply_own_moves();
+    void remember_own_moves();
     std::optional<QString> find_mine(const QString& text) const;
     std::optional<QString> find_species_move(const QString& text) const;
     std::optional<QString> find_any_move(const QString& text) const;
