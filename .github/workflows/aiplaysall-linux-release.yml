@@ -1,21 +1,20 @@
 name: AIPlaysAll - Linux build to the release
 
-# Puts the Linux build of a commit on main on that commit's release, so that
-# the program on Linux (the AppImage) can update itself as on Windows
-# (Source/AIPlaysAll/AIPlaysAll_Updater.h) and testers find it next to the
-# Windows zip.
+# Puts the Linux and macOS builds of a commit on main on that commit's
+# release, so that the program on Linux (the AppImage) can update itself as on
+# Windows (Source/AIPlaysAll/AIPlaysAll_Updater.h) and testers find them next
+# to the Windows zip.
 #
 # The Windows workflow makes the release (v0.3.8.4); the workflow "AIPlaysAll -
 # Linux and macOS build" builds the same commit with that version (it reads
-# the tag that the Windows workflow reserved) and keeps it as its artifact
-# "AIPlaysAll-Linux". Once the Windows build has published, this takes that
-# artifact and adds it to the release: the .tar.gz to download by hand and the
-# .zip that the program downloads, each with its SHA-256. A Linux build of
-# another version, or one that failed, is not added. The macOS build of the
-# same run (AIPlaysAll-macOS-arm64.dmg, experimental, not signed by Apple) is
-# added the same way when it succeeded, so that testers find it on the
-# release instead of in the run's artifacts; its absence changes nothing for
-# Linux.
+# the tag that the Windows workflow reserved) and keeps each build as an
+# artifact of its run: "AIPlaysAll-Linux" (x86-64), "AIPlaysAll-Linux-ARM"
+# (aarch64), "AIPlaysAll-macOS" (Apple Silicon) and "AIPlaysAll-macOS-Intel".
+# Once the Windows build has published, this takes those artifacts and adds
+# them to the release: for Linux the .tar.gz to download by hand and the .zip
+# that the program downloads, for macOS the .dmg (experimental, not signed by
+# Apple), each with its SHA-256. A build of another version, or one that
+# failed, is not added; the others still are.
 
 on:
   workflow_run:
@@ -87,23 +86,14 @@ jobs:
           fi
           echo "tag=$TAG" >> $GITHUB_OUTPUT
           echo "run=$RUN" >> $GITHUB_OUTPUT
-          MAC=$(gh api "repos/$REPO/actions/runs/$RUN/jobs" --jq '[.jobs[] | select(.name | test("macOS"))] | first | .conclusion')
-          if [ "$MAC" = "success" ]; then
-            echo "mac=yes" >> $GITHUB_OUTPUT
-          else
-            echo "::warning::The macOS build of $SHA did not succeed ($MAC): $TAG has no macOS build."
-          fi
-          JOB=$(gh api "repos/$REPO/actions/runs/$RUN/jobs" --jq '[.jobs[] | select(.name | test("Linux"))] | first | .conclusion')
-          if [ "$JOB" != "success" ]; then
-            #  A run that waited behind a newer push to main is cancelled
-            #  before it starts: it has no jobs at all.
-            echo "::warning::The Linux build of $SHA did not succeed (${JOB:-cancelled before it started}): $TAG has no Linux build."
-            exit 0
-          fi
-          echo "linux=yes" >> $GITHUB_OUTPUT
 
-      - name: Add it to the release
-        if: steps.find.outputs.linux == 'yes'
+      #  Each build of the run that succeeded, with the version of the
+      #  release: Linux x86-64 (the program on Linux updates itself with its
+      #  zip), macOS on Apple Silicon, and (experimental) Linux on ARM and
+      #  macOS on an Intel Mac. A build that failed or says another version
+      #  is left out with a warning; the others are still added.
+      - name: Add the builds to the release
+        if: steps.find.outputs.run != ''
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -111,42 +101,46 @@ jobs:
           TAG: ${{ steps.find.outputs.tag }}
           RUN: ${{ steps.find.outputs.run }}
         run: |
-          mkdir linux
-          gh run download "$RUN" --repo "$REPO" --name AIPlaysAll-Linux --dir linux
-          ls -la linux
-          BUILT=$(tr -d ' \r\n' < linux/AIPlaysAll-Linux-build.txt)
-          if [ "v$BUILT" != "$TAG" ]; then
-            echo "::warning::The Linux build says it is $BUILT, not $TAG: it is not added."
-            exit 0
-          fi
-          (cd linux && sha256sum --check AIPlaysAll-Linux-x86_64.tar.gz.sha256 AIPlaysAll-Linux-x86_64.zip.sha256)
-          gh release upload "$TAG" --repo "$REPO" --clobber \
-            linux/AIPlaysAll-Linux-x86_64.tar.gz linux/AIPlaysAll-Linux-x86_64.tar.gz.sha256 \
-            linux/AIPlaysAll-Linux-x86_64.zip linux/AIPlaysAll-Linux-x86_64.zip.sha256
-          echo "The Linux build is on $TAG."
-
-      - name: Add the macOS build to the release
-        if: always() && steps.find.outputs.mac == 'yes'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          TAG: ${{ steps.find.outputs.tag }}
-          RUN: ${{ steps.find.outputs.run }}
-        run: |
-          mkdir mac
-          gh run download "$RUN" --repo "$REPO" --name AIPlaysAll-macOS --dir mac
-          ls -la mac
-          if [ ! -f mac/AIPlaysAll-macOS-build.txt ]; then
-            echo "::warning::The macOS build does not say its version (built before 13 December 2026): it is not added."
-            exit 0
-          fi
-          BUILT=$(tr -d ' \r\n' < mac/AIPlaysAll-macOS-build.txt)
-          if [ "v$BUILT" != "$TAG" ]; then
-            echo "::warning::The macOS build says it is $BUILT, not $TAG: it is not added."
-            exit 0
-          fi
-          (cd mac && sha256sum --check AIPlaysAll-macOS-arm64.dmg.sha256)
-          gh release upload "$TAG" --repo "$REPO" --clobber \
-            mac/AIPlaysAll-macOS-arm64.dmg mac/AIPlaysAll-macOS-arm64.dmg.sha256
-          echo "The macOS build is on $TAG."
+          JOBS=$(gh api "repos/$REPO/actions/runs/$RUN/jobs?per_page=50")
+          added=""
+          #  The build's name in the run, its artifact, the file that says its version.
+          for BUILD in "Linux AIPlaysAll-Linux-build.txt" "Linux-ARM AIPlaysAll-Linux-build.txt" \
+                       "macOS AIPlaysAll-macOS-build.txt" "macOS-Intel AIPlaysAll-macOS-build.txt"; do
+            NAME="${BUILD%% *}"
+            VERSION_FILE="${BUILD#* }"
+            CONCLUSION=$(echo "$JOBS" | jq -r --arg n "$NAME" '[.jobs[] | select(.name | endswith(", " + $n + ")"))] | first | .conclusion // empty')
+            if [ "$CONCLUSION" != "success" ]; then
+              #  A run that waited behind a newer push to main is cancelled
+              #  before it starts; Linux on ARM and the Intel Mac are not built
+              #  for every commit before 14 December 2026.
+              echo "::warning::The $NAME build of $TAG did not succeed (${CONCLUSION:-not built}): it is not added."
+              continue
+            fi
+            DIR="build-$NAME"
+            mkdir "$DIR"
+            gh run download "$RUN" --repo "$REPO" --name "AIPlaysAll-$NAME" --dir "$DIR"
+            ls -la "$DIR"
+            if [ ! -f "$DIR/$VERSION_FILE" ]; then
+              echo "::warning::The $NAME build does not say its version: it is not added."
+              continue
+            fi
+            BUILT=$(tr -d ' \r\n' < "$DIR/$VERSION_FILE")
+            if [ "v$BUILT" != "$TAG" ]; then
+              echo "::warning::The $NAME build says it is $BUILT, not $TAG: it is not added."
+              continue
+            fi
+            FILES=()
+            for f in "$DIR"/AIPlaysAll-*.tar.gz "$DIR"/AIPlaysAll-*.zip "$DIR"/AIPlaysAll-*.dmg; do
+              [ -f "$f" ] || continue
+              (cd "$DIR" && sha256sum --check "$(basename "$f").sha256")
+              FILES+=("$f" "$f.sha256")
+            done
+            if [ ${#FILES[@]} -eq 0 ]; then
+              echo "::warning::The $NAME build has no files: it is not added."
+              continue
+            fi
+            gh release upload "$TAG" --repo "$REPO" --clobber "${FILES[@]}"
+            echo "The $NAME build is on $TAG."
+            added="$added $NAME"
+          done
+          echo "Added to $TAG:${added:- nothing}."
