@@ -225,6 +225,13 @@ public:
         request.instance_rename = [this](const QString& id, const QString& name){
             return m_registry->rename(id, name);
         };
+        request.instance_set_off = [this](const QString& id, bool off){
+            global_logger_tagged().log(
+                "Installations: installation " + id.toStdString() + (off ? " is turned off (not opened at start)." : " is turned on."),
+                COLOR_BLUE
+            );
+            return m_registry->set_off(id, off);
+        };
         request.instance_close = [this](const QString& id){
             close_installation(id);
         };
@@ -308,7 +315,15 @@ public:
     //  The first installation, when the program starts: the overview is not
     //  shown while it starts (it would come up for a moment before the intro).
     //  It comes back when the installation does not come, or ends.
-    void open_first(const QString& id){
+    //  "asked": it was named when the program was started (an update that starts
+    //  again with the installation that was open): opened even when it is off.
+    void open_first(const QString& id, bool asked){
+        //  Turned off on the overview: the overview is shown instead.
+        if (!asked && m_registry->read(id, QDateTime::currentMSecsSinceEpoch(), false).off){
+            global_logger_tagged().log("Installations: installation " + id.toStdString() + " is turned off: it is not opened at start.", COLOR_BLUE);
+            m_view->widget()->show();
+            return;
+        }
         m_view->widget()->hide();
         open(id);
         if (m_current.isEmpty() && !waiting_for_one()){
@@ -691,7 +706,7 @@ int run_host(QApplication& application){
     //  The first installation is what the program has always opened: in this
     //  window. Started for another one (--open-installation: an update in it,
     //  or that one started on its own), that one.
-    window.open_first(g_open_first.isEmpty() ? QString::fromStdString(MAIN_INSTANCE) : g_open_first);
+    window.open_first(g_open_first.isEmpty() ? QString::fromStdString(MAIN_INSTANCE) : g_open_first, !g_open_first.isEmpty());
     return application.exec();
 }
 

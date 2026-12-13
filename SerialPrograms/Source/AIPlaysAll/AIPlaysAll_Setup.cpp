@@ -387,6 +387,33 @@ void draw_plus(QPainter& painter, const QPointF& center, double arm, const QColo
     painter.drawLine(QPointF(center.x() - arm, center.y()), QPointF(center.x() + arm, center.y()));
     painter.drawLine(QPointF(center.x(), center.y() - arm), QPointF(center.x(), center.y() + arm));
 }
+//  A pencil (Rename), slanted, "size" high, around "center".
+void draw_pencil(QPainter& painter, const QPointF& center, double size, const QColor& color){
+    painter.save();
+    painter.translate(center);
+    painter.rotate(45);
+    const double length = size * 1.15;
+    const double half = size * 0.15;
+    QPen pen(color, std::max(1.6, size * 0.09));
+    pen.setJoinStyle(Qt::RoundJoin);
+    pen.setCapStyle(Qt::RoundCap);
+    painter.setPen(pen);
+    painter.setBrush(Qt::NoBrush);
+    //  The body, from the eraser (top) to where the point starts.
+    const double top = -length / 2;
+    const double cone = length / 2 - size * 0.30;
+    QPainterPath body;
+    body.moveTo(-half, top);
+    body.lineTo(half, top);
+    body.lineTo(half, cone);
+    body.lineTo(0, length / 2);
+    body.lineTo(-half, cone);
+    body.closeSubpath();
+    painter.drawPath(body);
+    painter.drawLine(QPointF(-half, top + size * 0.22), QPointF(half, top + size * 0.22));
+    painter.drawLine(QPointF(-half, cone), QPointF(half, cone));
+    painter.restore();
+}
 
 //  The white pictures of the program, in the color asked for.
 QPixmap tinted(const QString& name, const QColor& color){
@@ -1316,6 +1343,15 @@ public:
             }
         }
         return false;
+    }
+    //  Where "id" is (in the 1920 x 1080 of the drawing); empty: it is not there.
+    QRectF hit_rect(const QString& id) const{
+        for (const Hit& hit : m_hits){
+            if (hit.id == id){
+                return hit.rect;
+            }
+        }
+        return QRectF();
     }
     //  A right click on "id" (the logos of the stream: their panels).
     bool right_click(const QString& id){
@@ -13728,6 +13764,8 @@ constexpr double TILE_AREA_H = 690;
 constexpr double TILE_GAP = 32;
 constexpr double TILE_CAPTION = 96;
 constexpr double TILE_MAX_W = 520;
+//  The room of the pencil (Rename) after the name of a miniature.
+constexpr double PENCIL_W = 40;
 
 TileGrid tile_grid(size_t count){
     TileGrid best;
@@ -13902,6 +13940,12 @@ public:
                 m_close_confirm.clear();
             }
         }
+        if (!m_off_confirm.isEmpty()){
+            m_off_confirm_time -= dt;
+            if (m_off_confirm_time <= 0){
+                m_off_confirm.clear();
+            }
+        }
         if (!m_waiting.isEmpty()){
             m_waiting_time -= dt;
             if (m_waiting_time <= 0){
@@ -13973,6 +14017,32 @@ public:
                 m_closing_time = 30.0;
                 refresh();
             }
+        }else if (id.startsWith("inst-off:")){
+            const QString target = id.mid(QString("inst-off:").size());
+            const int index = index_of(target);
+            if (index < 0 || !request.instance_set_off){
+                return;
+            }
+            const InstanceInfo& info = m_infos[(size_t)index];
+            if (info.off){
+                request.instance_set_off(target, false);
+            }else if (!info.running){
+                request.instance_set_off(target, true);
+            }else if (m_off_confirm != target){
+                //  It runs: turned off, it is closed too. That asks "Really?" first.
+                m_off_confirm = target;
+                m_off_confirm_time = 4.0;
+                return;
+            }else{
+                m_off_confirm.clear();
+                request.instance_set_off(target, true);
+                if (request.instance_close){
+                    request.instance_close(target);
+                }
+                m_closing = target;
+                m_closing_time = 30.0;
+            }
+            refresh();
         }else if (id.startsWith("inst-remove:")){
             const QString target = id.mid(QString("inst-remove:").size());
             if (m_confirm != target){
@@ -13990,10 +14060,16 @@ public:
         }else if (id.startsWith("inst:")){
             const QString target = id.mid(QString("inst:").size());
             bool running = false;
+            bool off = false;
             for (const InstanceInfo& info : m_infos){
                 if (info.id == target){
                     running = info.running;
+                    off = info.off;
                 }
+            }
+            //  One that is off is turned on as it is opened.
+            if (off && request.instance_set_off){
+                request.instance_set_off(target, false);
             }
             if (request.instance_open){
                 request.instance_open(target);
@@ -14010,7 +14086,7 @@ public:
     //  Close and Remove ask "Really?" first: a second click that comes quickly
     //  (a double click) is that answer too. (It did nothing: it was not a click.)
     virtual void double_activate(Canvas& canvas, const QString& id) override{
-        if (id.startsWith("inst-close:") || id.startsWith("inst-remove:")){
+        if (id.startsWith("inst-close:") || id.startsWith("inst-remove:") || id.startsWith("inst-off:")){
             activate(canvas, id);
         }
     }
@@ -14156,6 +14232,17 @@ private:
                 m_close_confirm.clear();
             }
         }
+        if (!m_off_confirm.isEmpty()){
+            bool still = false;
+            for (const InstanceInfo& info : m_infos){
+                if (info.id == m_off_confirm && info.running && !info.off){
+                    still = true;
+                }
+            }
+            if (!still){
+                m_off_confirm.clear();
+            }
+        }
     }
 
     void paint_tile(
@@ -14206,7 +14293,7 @@ private:
             chip = instance_state_text(info);
             kind = ChipKind::RING;
         }else if (!info.running){
-            chip = instance_state_text(info);
+            chip = info.off && !info.starting ? T("Turned off") : instance_state_text(info);
             kind = info.starting ? ChipKind::RING : ChipKind::DIM;
         }else if (info.state == "running"){
             chip = T("Running");
@@ -14230,9 +14317,14 @@ private:
             }
         }
 
-        //  The name, and what it shows.
+        //  The name, with a pencil right after it (Rename), and at the right of
+        //  it Remove or Close; under it what it shows, and Turn off / Turn on.
+        //  AIPlaysAll (13 December 2026): Rename was a link on the second row,
+        //  not at the height of the name, and a long name could run under the
+        //  links; the name now stops (with "...") before the pencil and them.
         const double x = picture.left() + 4;
         const double name_y = picture.bottom() + 28;
+        const double line_y = name_y + 40;
         const bool removable = !info.main && !info.running && !info.starting && !info.closing;
         const QString remove_text = m_confirm == info.id ? T("Really remove?") : T("Remove");
         const double remove_w = removable ? button_width(remove_text, ButtonKind::LINK) : 0;
@@ -14240,22 +14332,34 @@ private:
         const bool closable = info.running && !info.closing;
         const QString close_text = m_close_confirm == info.id ? T("Really close?") : T("Close");
         const double close_w = closable ? button_width(close_text, ButtonKind::LINK) : 0;
+        const double right_w = std::max(remove_w, close_w);
         //  A name of its own can be given to any of them (not while it is typed).
         const bool renamable = m_canvas->request().instance_rename != nullptr && m_rename_id != info.id;
-        const QString rename_text = T("Rename");
-        const double rename_w = renamable ? button_width(rename_text, ButtonKind::LINK) : 0;
+        //  Off: not opened when the program starts. Any of them, not while it
+        //  starts or closes; one that runs is closed too (two presses, as Close).
+        const bool switchable = m_canvas->request().instance_set_off != nullptr && !info.starting && !info.closing;
+        const QString off_text = info.off
+            ? T("Turn on")
+            : m_off_confirm == info.id ? T("Really turn off?") : T("Turn off");
+        const double off_w = switchable ? button_width(off_text, ButtonKind::LINK) : 0;
+
+        const QFont name_font = ui_font(30, 600);
+        double pencil_x = x;
         if (m_rename_id != info.id){
-            draw_elided(
-                painter, instance_name_text(info), x, name_y, grid.width - 8 - std::max(remove_w, close_w) - 10,
-                ui_font(30, 600), white(a)
-            );
+            const QString name = instance_name_text(info);
+            const double name_max = grid.width - 8 - (right_w > 0 ? right_w + 12 : 0) - (renamable ? PENCIL_W + 4 : 0);
+            draw_elided(painter, name, x, name_y, name_max, name_font, white(a));
+            const QString shown = QFontMetricsF(name_font).elidedText(name, Qt::ElideMiddle, std::max(40.0, name_max));
+            pencil_x = x + text_width(name_font, shown) + 4;
         }
         const bool failed = m_remove_failed == info.id;
         const QString line = failed
             ? T("Still in use, try again soon")
-            : info.running && !info.closing && !info.title.isEmpty() ? info.title : instance_state_text(info);
+            : info.running && !info.closing && !info.title.isEmpty() ? info.title
+            : info.off && !info.running ? T("Turned off: not opened at start")
+            : instance_state_text(info);
         draw_elided(
-            painter, line, x, name_y + 40, grid.width - 8 - rename_w - (renamable ? 10 : 0), ui_font(22, 500),
+            painter, line, x, line_y, grid.width - 8 - (off_w > 0 ? off_w + 12 : 0), ui_font(22, 500),
             failed ? with_alpha(ORANGE, 0.95 * a) : white(0.62 * a)
         );
         painter.restore();
@@ -14263,9 +14367,19 @@ private:
         //  The hits are in the places of the screen, without the slide of the entrance.
         const QRectF whole(tile.left(), tile.top(), tile.width(), grid.picture_height + 56);
         canvas.add_hit(id, whole, reveal > 0.9);
+        if (renamable && reveal > 0.9){
+            const QString rename_id = "inst-rename:" + info.id;
+            const QRectF area(pencil_x, name_y - 22, PENCIL_W, 44);
+            const bool lit = canvas.hovered(rename_id) || canvas.focused(rename_id);
+            draw_pencil(painter, area.center(), 20, lit ? white(0.95) : white(0.55));
+            if (canvas.focused(rename_id)){
+                panel(painter, area.adjusted(-4, -4, 4, 4), 14, QColor(), with_alpha(YELLOW, 0.9), 2.4);
+            }
+            canvas.add_hit(rename_id, area, true);
+        }
         if (removable && reveal > 0.9){
             const QString remove_id = "inst-remove:" + info.id;
-            const QRectF area(picture.right() - remove_w, picture.bottom() + 6, remove_w, 44);
+            const QRectF area(picture.right() - remove_w, name_y - 22, remove_w, 44);
             if (m_confirm == info.id){
                 draw_text_cy(painter, remove_text, area.center().x(), area.center().y(), ui_font(24, 600), with_alpha(ORANGE, 0.95), Qt::AlignHCenter);
                 canvas.add_hit(remove_id, area, true);
@@ -14273,18 +14387,24 @@ private:
                 draw_button(canvas, painter, remove_id, remove_text, area.left(), area.top(), ButtonKind::LINK, 1.0);
             }
         }
-        if (renamable && reveal > 0.9){
-            const QRectF area(picture.right() - rename_w, picture.bottom() + 46, rename_w, 44);
-            draw_button(canvas, painter, "inst-rename:" + info.id, rename_text, area.left(), area.top(), ButtonKind::LINK, 1.0);
-        }
         if (closable && reveal > 0.9){
             const QString close_id = "inst-close:" + info.id;
-            const QRectF area(picture.right() - close_w, picture.bottom() + 6, close_w, 44);
+            const QRectF area(picture.right() - close_w, name_y - 22, close_w, 44);
             if (m_close_confirm == info.id){
                 draw_text_cy(painter, close_text, area.center().x(), area.center().y(), ui_font(24, 600), with_alpha(ORANGE, 0.95), Qt::AlignHCenter);
                 canvas.add_hit(close_id, area, true);
             }else{
                 draw_button(canvas, painter, close_id, close_text, area.left(), area.top(), ButtonKind::LINK, 1.0);
+            }
+        }
+        if (switchable && reveal > 0.9){
+            const QString off_id = "inst-off:" + info.id;
+            const QRectF area(picture.right() - off_w, line_y - 22, off_w, 44);
+            if (m_off_confirm == info.id && !info.off){
+                draw_text_cy(painter, off_text, area.center().x(), area.center().y(), ui_font(24, 600), with_alpha(ORANGE, 0.95), Qt::AlignHCenter);
+                canvas.add_hit(off_id, area, true);
+            }else{
+                draw_button(canvas, painter, off_id, off_text, area.left(), area.top(), ButtonKind::LINK, 1.0);
             }
         }
     }
@@ -14401,6 +14521,9 @@ private:
     //  "Close" was pressed once on this one: it must be pressed again.
     QString m_close_confirm;
     double m_close_confirm_time = 0;
+    //  "Turn off" was pressed once on this one, that runs: it must be pressed again.
+    QString m_off_confirm;
+    double m_off_confirm_time = 0;
     //  An installation that was started: this window steps aside when it runs.
     QString m_waiting;
     double m_waiting_time = 0;
@@ -17629,6 +17752,7 @@ void check_overview(Checker& checker, const QString& folder){
         QStringList removed;
         QStringList closed;
         QStringList renamed;
+        QStringList switched;
         int created = 0;
     };
     const auto fake = std::make_shared<Fake>();
@@ -17690,6 +17814,15 @@ void check_overview(Checker& checker, const QString& folder){
         for (InstanceInfo& info : fake->list){
             if (info.id == id){
                 info.name = clean_instance_name(name);
+            }
+        }
+        return true;
+    };
+    request.instance_set_off = [fake](const QString& id, bool off){
+        fake->switched << id + (off ? "=off" : "=on");
+        for (InstanceInfo& info : fake->list){
+            if (info.id == id){
+                info.off = off;
             }
         }
         return true;
@@ -17829,6 +17962,51 @@ void check_overview(Checker& checker, const QString& folder){
     }
     checker.check(fake->renamed.isEmpty(), "a name that is not changed is not written");
 
+    //  The pencil is at the height of the name, Close/Remove at its right, and
+    //  a long name stops before both (13 December 2026).
+    {
+        const QRectF pencil = hub.hit_rect("inst-rename:1");
+        const QRectF close = hub.hit_rect("inst-close:1");
+        const QRectF pencil3 = hub.hit_rect("inst-rename:3");
+        const QRectF remove3 = hub.hit_rect("inst-remove:3");
+        checker.check(
+            std::abs(pencil.center().y() - close.center().y()) < 1 && std::abs(pencil3.center().y() - remove3.center().y()) < 1,
+            "the pencil (Rename) is at the height of the name, as Close and Remove are"
+        );
+        checker.check(pencil.right() <= close.left() && pencil3.right() <= remove3.left(), "and before them, not over them");
+        checker.check(hub.hit_rect("inst-off:1").center().y() > close.center().y() + 20, "Turn off is on the row under it");
+    }
+    fake->list[2].name = QString(40, QChar('W'));
+    hub.wait(1.2);
+    {
+        const QRectF pencil3 = hub.hit_rect("inst-rename:3");
+        const QRectF remove3 = hub.hit_rect("inst-remove:3");
+        checker.check(pencil3.right() <= remove3.left(), "a name of 40 wide letters stops (with ...) before the pencil and Remove");
+    }
+    fake->list[2].name = "Night shift";
+
+    //  Turned off: not opened when the program starts; on again with a press.
+    checker.check(hub.has_hit("inst-off:1") && hub.has_hit("inst-off:3") && !hub.has_hit("inst-off:4"),
+        "any installation can be turned off, the first too, not one that starts");
+    hub.click("inst-off:3");
+    hub.wait(1.2);
+    checker.check(fake->switched == QStringList({"3=off"}) && fake->list[2].off, "one press turns one that does not run off");
+    save(hub, folder, "setup-72-installations-off");
+    hub.click("inst-off:3");
+    hub.wait(1.2);
+    checker.check(fake->switched == QStringList({"3=off", "3=on"}) && !fake->list[2].off, "Turn on turns it on again");
+    hub.click("inst-off:1");
+    checker.check(fake->switched.size() == 2 && fake->closed == QStringList({"2"}), "one that runs: one press does nothing yet (it would close it)");
+    hub.click("inst-off:1");
+    hub.wait(0.2);
+    checker.check(fake->switched.last() == "1=off" && fake->closed == QStringList({"2", "1"}), "two presses turn it off and close it");
+    fake->list[0].running = false;
+    fake->list[0].state.clear();
+    hub.wait(1.3);
+    fake->opened.clear();
+    hub.click("inst:1");
+    checker.check(fake->switched.last() == "1=on" && fake->opened == QStringList({"1"}), "a press on a miniature that is off turns it on and opens it");
+
     //  A new installation: it is made and started, and it is on the screen.
     hub.click("inst-new");
     hub.wait(1.2);
@@ -17840,15 +18018,22 @@ void check_overview(Checker& checker, const QString& folder){
     hub.wait(1.3);
     checker.check(hub.minimize_requests() == 3, "and steps aside when it runs (its setup is on the screen)");
 
+    //  Installation 1 runs again (it was closed above).
+    fake->list[0].running = true;
+    fake->list[0].state = "running";
+    hub.wait(1.3);
+
     //  The keyboard: Tab to the next miniature, Enter opens it.
     hub.press_key(Qt::Key_M, Qt::ControlModifier, "m");
     checker.check(hub.minimize_requests() == 4, "Ctrl+M minimizes the overview");
     fake->opened.clear();
     hub.set_focus_id("inst:1");
     hub.press_key(Qt::Key_Tab);
-    checker.check(hub.focus_id() == "inst-rename:1", "Tab goes on to the links of a miniature (Rename ...");
+    checker.check(hub.focus_id() == "inst-rename:1", "Tab goes on to the links of a miniature (the pencil after the name ...");
     hub.press_key(Qt::Key_Tab);
-    checker.check(hub.focus_id() == "inst-close:1", "... Close, on one that runs) ...");
+    checker.check(hub.focus_id() == "inst-close:1", "... Close, on one that runs ...");
+    hub.press_key(Qt::Key_Tab);
+    checker.check(hub.focus_id() == "inst-off:1", "... Turn off) ...");
     hub.press_key(Qt::Key_Tab);
     checker.check(hub.focus_id() == "inst:2", "... and then to the next miniature");
     hub.press_key(Qt::Key_Return);
