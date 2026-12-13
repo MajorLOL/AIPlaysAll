@@ -601,9 +601,14 @@ private:
         fit(width, height, area_w, area_h, x, y, w, h);
         x += area_x;
         y += area_y;
+        //  Fast bilinear when the picture gets smaller (the card's 1080p to
+        //  the stream's 720p: about half the time of bilinear, 13 December
+        //  2026, the PC was full while streaming); bilinear when it grows
+        //  (the phone's 720 wide), where fast bilinear is rough.
+        const int flags = w <= width && h <= height ? SWS_FAST_BILINEAR : SWS_BILINEAR;
         m_context = ff.sws_getCachedContext(
             m_context, width, height, format, w, h, AV_PIX_FMT_NV12,
-            SWS_BILINEAR, nullptr, nullptr, nullptr
+            flags, nullptr, nullptr, nullptr
         );
         if (m_context == nullptr){
             problem = "the pictures could not be scaled.";
