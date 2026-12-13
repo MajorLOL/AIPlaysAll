@@ -46,6 +46,7 @@
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "Tests/ImageUnitTest.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Settings.h"
+#include "VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_BagDetector.h"
 #include "PokemonFRLG_AutoStoryBattle.h"
 #include "PokemonFRLG_AutoStoryReaders_Tests.h"
 
@@ -396,6 +397,32 @@ private:
 };
 
 
+//  The battle loop of AutoStory looks for the bag while it throws balls at a
+//  Pokemon (a bag opened by an A meant for something else gets a B). On a
+//  battle screen it must not see one: a B there would be a press for
+//  nothing, and on the move list it would close the list. On the bag
+//  itself it must.
+class Test_BagInBattle : public ImageUnitTest{
+public:
+    Test_BagInBattle(const std::string& image, bool expected)
+        : ImageUnitTest("PokemonFRLG::AutoStory bag while catching - " + image, {image})
+        , m_expected(expected)
+    {}
+    virtual UnitTestResult run_on_images(
+        Logger&, CancellableScope&,
+        const std::vector<ImageRGB32>& images
+    ) const override{
+        BagDetector detector(COLOR_RED);
+        const bool bag = detector.detect(images[0]);
+        if (bag != m_expected){
+            return std::string(m_expected ? "The bag was not seen." : "A bag was seen on a battle screen.");
+        }
+        return true;
+    }
+    bool m_expected;
+};
+
+
 }
 
 
@@ -441,6 +468,19 @@ void add_tests_AutoStoryReaders(UnitTestDatabase& database){
     //  No box: the area is not cream (the rectangle is bigger than the mark,
     //  the box around it is painted too).
     database.add<Test_PaintedMark>("box not cream", no_mark, 14, 30, 22, 8, GREY, -1);
+    //  The bag while catching: not on a battle screen, on the bag pictures
+    //  of the BagDetector tests (the POKe BALLS pocket among them).
+    for (const Picture& picture : ENCOUNTERS){
+        database.add<Test_BagInBattle>(picture.path, false);
+    }
+    for (const char* path : MOVE_MENUS){
+        database.add<Test_BagInBattle>(path, false);
+    }
+    for (const char* path : LEVEL_UPS){
+        database.add<Test_BagInBattle>(path, false);
+    }
+    database.add<Test_BagInBattle>("PokemonFRLG/Bag/Items_Top_True.png", true);
+    database.add<Test_BagInBattle>("PokemonFRLG/Bag/PokeBalls_Top_Girl_True.png", true);
     for (const char* path : LEVEL_UPS){
         database.add<Test_CaughtMark>(path, -1);
         database.add<Test_PlayerHp>(path, -1.0);

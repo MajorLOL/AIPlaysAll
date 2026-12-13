@@ -2261,6 +2261,19 @@ StoryBattleResult run_story_battle(
         BattleLevelUpWatcher level_up_window(COLOR_RED, BattleLevelUpDialog::either, Language::English);
         const int level_up_index = (int)callbacks.size();
         callbacks.emplace_back(level_up_window);
+        //  While catching: the bag, open when it should not be. An A meant
+        //  for a text box without the arrow came as the battle menu did, on
+        //  BAG (the cursor stays there after a ball). None of the above sees
+        //  the bag, and "Nothing recognized" went round: + and B closed it,
+        //  the blind A opened it again, twice, until the third blind press
+        //  (B). ZAPDOS, 13 December 2026 (build 0.3.9.4): 15 of 40 balls
+        //  took some 55 seconds more each that way.
+        BagWatcher stray_bag(COLOR_RED);
+        int bag_index = -1;
+        if (balls_thrown > 0 && shiny_catching && !shiny_caught){
+            bag_index = (int)callbacks.size();
+            callbacks.emplace_back(stray_bag);
+        }
         context.wait_for_all_requests();
         int ret = wait_until(console, context, 6000ms, callbacks);
         if (ret == level_up_index){
@@ -2272,6 +2285,19 @@ StoryBattleResult run_story_battle(
             unknown_in_row = 0;
             console.log("Level-up window.");
             pbf_press_button(context, BUTTON_A, 160ms, 840ms);
+            context.wait_for_all_requests();
+            continue;
+        }
+        if (bag_index >= 0 && ret == bag_index){
+            //  B closes it; the battle menu comes back, where the next ball
+            //  is thrown the usual way (BAG, the POKe BALLS pocket).
+            seen_battle = true;
+            battle_confirmed = true;
+            last_activity = current_time();
+            unknown_in_row = 0;
+            pressed_blind = false;
+            console.log("The bag is open while catching: B, back to the battle menu.", COLOR_ORANGE);
+            pbf_press_button(context, BUTTON_B, 160ms, 840ms);
             context.wait_for_all_requests();
             continue;
         }
@@ -3434,6 +3460,16 @@ StoryBattleResult run_story_battle(
                     //  twice; after that A as before.
                     early_text_waits++;
                     console.log("Only a text box before the first battle menu: waiting for the menu, no A.");
+                    break;
+                }
+                //  While catching: B. It goes through the text as A does, but
+                //  when the battle menu comes with it, it does not open the
+                //  bag (the cursor is on BAG after a ball). No evolution can
+                //  be stopped by it here, and on the nickname question it is
+                //  the "NO" wanted.
+                if (balls_thrown > 0 && shiny_catching && !shiny_caught){
+                    pbf_press_button(context, BUTTON_B, 160ms, 840ms);
+                    context.wait_for_all_requests();
                     break;
                 }
                 pbf_press_button(context, BUTTON_A, 160ms, 840ms);
