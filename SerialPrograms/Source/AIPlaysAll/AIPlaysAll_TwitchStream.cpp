@@ -68,6 +68,35 @@ const int64_t VALIDATE_EVERY_MS = 60 * 60 * 1000;
 //  The same line again within this time is dropped by Twitch.
 const int64_t SAME_LINE_MS = 30 * 1000;
 
+//  The file in the temp folder that says a program reads the chat (its
+//  time, in milliseconds since 1970), and how old it may be.
+const char* const PROGRAM_BEAT_FILE = "AIPlaysAll-Twitch-program-reads-chat.txt";
+const int64_t PROGRAM_BEAT_EVERY_MS = 3000;
+const int64_t PROGRAM_BEAT_OLD_MS = 10000;
+//  Between runs, the same "no program runs" line at most this often.
+const int64_t BETWEEN_SAY_EVERY_MS = 30 * 1000;
+
+QString program_beat_path(){
+    return QDir::tempPath() + "/" + PROGRAM_BEAT_FILE;
+}
+void program_beat(){
+    QSaveFile file(program_beat_path());
+    if (file.open(QIODevice::WriteOnly)){
+        file.write(QByteArray::number(QDateTime::currentMSecsSinceEpoch()));
+        (void)file.commit();
+    }
+}
+
+PollRules rules_of(const TwitchStreamOption& option, bool between_runs){
+    PollRules rules = option.poll_rules();
+    if (between_runs){
+        //  (The coins are the program's: two that save one file would
+        //  undo each other.)
+        rules.coins.on = false;
+    }
+    return rules;
+}
+
 Assistant::SecretStore make_token_store(){
     return Assistant::SecretStore(QString::fromStdString(SETTINGS_PATH()) + TOKEN_FILE);
 }
@@ -891,18 +920,33 @@ std::string run_end_line(const StoryProgress& story, const std::string& game, in
     return "The run ended after " + short_duration(now - story.started_when) + ": " + summary + ".";
 }
 
-Stream::Stream(Logger& logger, const TwitchStreamOption& option, std::string game)
+const char* const BETWEEN_RUNS_TEXT =
+    "No program plays right now, so !detour and the votes wait: they work again as soon as the auto play runs.";
+
+bool program_reads_chat(){
+    QFile file(program_beat_path());
+    if (!file.open(QIODevice::ReadOnly)){
+        return false;
+    }
+    bool ok = false;
+    const qint64 when = file.readAll().trimmed().toLongLong(&ok);
+    const qint64 age = QDateTime::currentMSecsSinceEpoch() - when;
+    return ok && age >= -PROGRAM_BEAT_OLD_MS && age < PROGRAM_BEAT_OLD_MS;
+}
+
+Stream::Stream(Logger& logger, const TwitchStreamOption& option, std::string game, bool between_runs)
     : m_logger(logger)
+    , m_between_runs(between_runs)
     , m_channel(lower_trimmed(option.CHANNEL))
     , m_account(lower_trimmed(std::string(option.ACCOUNT).empty() ? std::string(option.CHANNEL) : std::string(option.ACCOUNT)))
     , m_token(bare_token(twitch_token()))
     , m_answer(option.ANSWER)
-    , m_run_news(option.RUN_NEWS)
+    , m_run_news(option.RUN_NEWS && !between_runs)
     , m_created_ms(now_ms())
     , m_game(std::move(game))
     , m_base_ms(option.deviation_ms())
     , m_speedrun(option.SPEEDRUN)
-    , m_poll(option.poll_rules())
+    , m_poll(rules_of(option, between_runs))
     , m_hall_path(SETTINGS_PATH() + "Twitch-hall-of-fame.json")
     , m_coins_path(SETTINGS_PATH() + "Twitch-coins.json")
     , m_connected(false)
@@ -912,11 +956,15 @@ Stream::Stream(Logger& logger, const TwitchStreamOption& option, std::string gam
     if (m_poll.rules().coins.on){
         m_poll.bank().load(load_coins(m_coins_path, m_last_day));
     }
-    //  The stream without OBS draws the same overlay itself.
-    m_direct_overlay = DirectStream::add_overlay_source([this]{
-        return status();
-    });
-    const uint16_t port = option.OVERLAY_PORT;
+    if (!m_between_runs){
+        //  A reader between runs stops: this program answers now.
+        program_beat();
+        //  The stream without OBS draws the same overlay itself.
+        m_direct_overlay = DirectStream::add_overlay_source([this]{
+            return status();
+        });
+    }
+    const uint16_t port = m_between_runs ? uint16_t(0) : uint16_t(option.OVERLAY_PORT);
     if (port != 0){
         m_overlay = std::make_unique<OverlayServer>(
             m_logger, port,
@@ -933,16 +981,24 @@ Stream::Stream(Logger& logger, const TwitchStreamOption& option, std::string gam
         twitch_debug().add("A program with a Twitch stream started, but no channel is set: the chat is not read.", true);
         return;
     }
-    twitch_debug().add(
-        "A program with a Twitch stream started: reading #" + m_channel +
-        (m_token.empty() ? " as a guest (no token: nothing is answered)." : " as " + m_account + ".")
-    );
+    if (m_between_runs){
+        twitch_debug().add(
+            "No program runs, but the stream is live: reading #" + m_channel + " as " + m_account +
+            " between runs. !help is answered; !detour and the votes are told that they wait for a program."
+        );
+    }else{
+        twitch_debug().add(
+            "A program with a Twitch stream started: reading #" + m_channel +
+            (m_token.empty() ? " as a guest (no token: nothing is answered)." : " as " + m_account + ".")
+        );
+    }
     if (m_answer && m_token.empty()){
         twitch_debug().add("\"Answer in the chat\" is on, but no token is saved: nothing is answered.", true);
     }
     m_logger.log(
         "Twitch: reading the chat of #" + m_channel +
-        (m_token.empty() ? " without a token (nothing is answered in the chat)." : " as " + m_account + "."),
+        (m_token.empty() ? " without a token (nothing is answered in the chat)." : " as " + m_account + ".") +
+        (m_between_runs ? " (No program runs: only !help is answered.)" : ""),
         COLOR_BLUE
     );
     m_thread = std::thread([this]{
@@ -1075,6 +1131,10 @@ void Stream::handle_line(const std::string& line, std::deque<std::string>& outgo
     if (!m_token.empty() && message.login == m_account && message.login != m_channel){
         return;
     }
+    if (m_between_runs){
+        handle_between_runs(message);
+        return;
+    }
     std::lock_guard<std::mutex> lg(m_lock);
     apply(m_poll.handle(message, now_ms()));
     if (parse_command(message.text).kind == CommandKind::FORGET){
@@ -1082,6 +1142,41 @@ void Stream::handle_line(const std::string& line, std::deque<std::string>& outgo
     }else if (m_poll.rules().coins.on){
         m_last_day[message.login] = today();
     }
+}
+
+void Stream::handle_between_runs(const ChatMessage& message){
+    //  No program runs (the stream is live): what the chat can do is wait.
+    const Command command = parse_command(message.text);
+    const int64_t now = now_ms();
+    std::lock_guard<std::mutex> lg(m_lock);
+    switch (command.kind){
+    case CommandKind::NONE:
+        return;
+    case CommandKind::HELP:
+        say_locked(HELP_TEXT);
+        say_locked(BETWEEN_RUNS_TEXT);
+        m_between_said_at = now;
+        twitch_debug().add("!help from " + message.name + " while no program runs: answered, with that the detours wait for a program.");
+        return;
+    case CommandKind::PRIVACY:
+    case CommandKind::FORGET:
+        apply(m_poll.handle(message, now));
+        if (command.kind == CommandKind::FORGET){
+            forget_locked(message);
+        }
+        return;
+    default:
+        break;
+    }
+    const bool answer = now >= m_between_said_at + BETWEEN_SAY_EVERY_MS;
+    if (answer){
+        m_between_said_at = now;
+        say_locked("@" + message.name + " " + BETWEEN_RUNS_TEXT);
+    }
+    twitch_debug().add(
+        "\"" + message.text.substr(0, 60) + "\" from " + message.name + " while no program runs: " +
+        (answer ? "told that it waits for a program." : "not answered (that was said less than 30 s ago).")
+    );
 }
 
 void Stream::forget_locked(const ChatMessage& message){
@@ -1302,7 +1397,13 @@ void Stream::run(){
             connection.send("PRIVMSG #" + m_channel + " :" + to_say);
             said_last = to_say;
         }
-        m_status_file.write(status());
+        if (!m_between_runs){
+            m_status_file.write(status());
+            if (now >= m_beat_at + PROGRAM_BEAT_EVERY_MS){
+                m_beat_at = now;
+                program_beat();
+            }
+        }
     }
     if (!last_words.empty() && connection.is_open() && m_joined){
         connection.send("PRIVMSG #" + m_channel + " :" + last_words);
@@ -1311,7 +1412,10 @@ void Stream::run(){
     }
     connection.close();
     m_connected.store(false);
-    twitch_debug().add("The program stopped: the chat is no longer read.");
+    twitch_debug().add(m_between_runs
+        ? "Stopped reading the chat between runs (a program reads it now, or the stream ended)."
+        : "The program stopped: the chat is no longer read."
+    );
 }
 
 std::optional<Choice> Stream::waiting() const{

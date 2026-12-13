@@ -58,6 +58,7 @@
 #include "AIPlaysAll_CaptureCards.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_DirectStream.h"
+#include "AIPlaysAll_Embed.h"
 #include "AIPlaysAll_PhoneFeed.h"
 #include "AIPlaysAll_TwitchOverlay.h"
 #include "AIPlaysAll_TwitchStream.h"
@@ -3925,6 +3926,95 @@ private:
     int64_t m_play_ends = 0;
 };
 
+//  The chat between runs (13 December 2026, Dennis: "!help and !detour do
+//  nothing in the chat"; his AutoStory had stopped, the stream was still
+//  live, and a program's Stream reads the chat only while it runs). While
+//  the stream is live (OBS or without OBS), the chat may deviate, and no
+//  program reads the chat (Twitch::program_reads_chat(), in any
+//  installation), a Stream "between runs" answers !help and tells the chat
+//  that the detours wait for a program. Only in the main window's own
+//  process (not in an installation inside it), checked every 3 seconds.
+class BetweenRunsChat{
+public:
+    static BetweenRunsChat& instance(){
+        static BetweenRunsChat chat;
+        return chat;
+    }
+    ~BetweenRunsChat(){
+        //  At the program's end: left to the end of the process, after Qt.
+        (void)m_timer.release();
+        (void)m_stream.release();
+    }
+
+    void start(QObject* parent){
+        if (m_timer){
+            return;
+        }
+        m_timer = std::make_unique<QTimer>();
+        m_timer->setInterval(3000);
+        QObject::connect(m_timer.get(), &QTimer::timeout, parent, [this]{ tick(); });
+        m_timer->start();
+    }
+
+private:
+    static bool live(){
+        const DirectStream::State direct = DirectStream::status().state;
+        const State state = obs().status().state;
+        return direct == DirectStream::State::LIVE || direct == DirectStream::State::RECONNECTING ||
+            state == State::LIVE || state == State::RECONNECTING;
+    }
+
+    void tick(){
+        Twitch::TwitchStreamOption& settings = Twitch::global_twitch_settings();
+        const bool is_live = live();
+        std::string why_not;
+        if (!is_live){
+            why_not = "the stream is not live";
+        }else if (Twitch::program_reads_chat()){
+            why_not = "a program reads the chat";
+        }else if (((std::string)settings.CHANNEL).empty()){
+            why_not = "no channel is set";
+        }else if (!settings.CHAT_DETOURS){
+            why_not = "\"Let the chat deviate\" is off (the Twitch logo)";
+        }else if (!settings.ANSWER || Twitch::twitch_token().empty()){
+            why_not = "the program may not answer in the chat (no token, or \"Answer in the chat\" is off)";
+        }
+        if (why_not.empty()){
+            m_said = false;
+            if (!m_stream){
+                m_stream = std::make_unique<Twitch::Stream>(
+                    global_logger_tagged(), settings, "No program runs", true
+                );
+            }
+            return;
+        }
+        if (m_stream){
+            //  (Ending the connection may wait for Twitch a moment: not on
+            //  the thread of the window.)
+            std::thread([stream = std::shared_ptr<Twitch::Stream>(std::move(m_stream))]() mutable {
+                stream.reset();
+            }).detach();
+        }
+        //  Live, nothing reads the chat, and it may not be answered: say so
+        //  once, as commands in the chat get no answer now.
+        if (is_live && why_not != "a program reads the chat"){
+            if (!m_said){
+                m_said = true;
+                Twitch::twitch_debug().add(
+                    "The stream is live and nothing reads the chat, so commands in it (!help, !detour) get no answer: " +
+                    why_not + ". Start a program, or turn on the Twitch logo, to have them answered.", true
+                );
+            }
+        }else{
+            m_said = false;
+        }
+    }
+
+    std::unique_ptr<Twitch::Stream> m_stream;
+    std::unique_ptr<QTimer> m_timer;
+    bool m_said = false;
+};
+
 //  The tab "Debug": what happened with the connection ("log"), a button that
 //  tests it ("test" starts one and calls back when it ends), Copy and Clear.
 //  "status" gives a line on how the connection goes now.
@@ -4065,6 +4155,13 @@ QWidget* with_tabs(
 
 }
 
+
+void start_between_runs_chat(QObject* parent){
+    if (is_embedded()){
+        return;
+    }
+    BetweenRunsChat::instance().start(parent);
+}
 
 void run_obs_test(std::function<void(bool ok)> done){
     //  (What the tab Settings has now, also when it was not put away yet.)
