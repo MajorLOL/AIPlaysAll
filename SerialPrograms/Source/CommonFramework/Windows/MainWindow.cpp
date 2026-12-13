@@ -280,6 +280,9 @@ MainWindow::MainWindow(QWidget* parent, bool app_test)
         //  the host): a message only when
         //  something broke since the last time (AIPlaysAll_Checkup.h).
         AIPlaysAll::start_checkup_at_start(this);
+        //  !help in the Twitch chat while the stream is live and no program
+        //  runs (AIPlaysAll_StreamPanel.h).
+        AIPlaysAll::StreamPanel::start_between_runs_chat(this);
     }
     //  "Open Output Window at startup": the log, in its panel, once the window is up.
     if (GlobalSettings::instance().LOG_WINDOW_STARTUP && !app_test){

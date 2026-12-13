@@ -73,6 +73,11 @@ QWidget* make_twitch_steps(QWidget* parent, std::function<void(PanelTab)> show_t
 //  All the steps that are not optional are done.
 bool twitch_steps_done();
 
+//  The chat between runs: while the stream is live and no program reads the
+//  chat, !help is still answered (BetweenRunsChat in the .cpp). Once, in
+//  the main window; nothing in an installation inside it.
+void start_between_runs_chat(QObject* parent);
+
 //  The test of the tab Debug (its steps go to its list). "done" gets whether
 //  it passed, also when the panel was put away by then.
 void run_twitch_test(std::function<void(bool ok)> done);
