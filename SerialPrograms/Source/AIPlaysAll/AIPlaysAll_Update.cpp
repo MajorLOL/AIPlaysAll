@@ -291,6 +291,7 @@ UpdateResult update_result(
     }
     result.page_url = location.tag_page_url + "v" + version_text(result.latest.build);
     result.news = release_news(response.body, current_build, result.latest.build);
+    result.recent_news = release_news(response.body, 0, result.latest.build);
     if (current_build == 0){
         result.state = UpdateState::LOCAL_BUILD;
         //  A local build has no number to compare: only what is new in the newest.

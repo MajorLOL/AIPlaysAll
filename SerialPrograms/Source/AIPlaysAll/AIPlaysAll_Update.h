@@ -168,6 +168,10 @@ struct UpdateResult{
     //  What is new in the builds after this one, the newest first (at most
     //  MAX_RELEASE_NOTES of them).
     std::vector<ReleaseNotes> news;
+    //  What is new in the newest published builds, whatever build runs (the
+    //  newest first, at most MAX_RELEASE_NOTES): for the Discord message,
+    //  that also goes out from a program that has the newest build already.
+    std::vector<ReleaseNotes> recent_news;
 };
 constexpr size_t MAX_RELEASE_NOTES = 10;
 
