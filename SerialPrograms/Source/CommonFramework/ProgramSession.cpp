@@ -390,6 +390,9 @@ void ProgramSession::run_program(){
         //  program_ended()). An exception that is not caught below leaves
         //  it as an error.
         const WallClock run_started = current_time();
+        //  AIPlaysAll: for the card of the stream while no program plays
+        //  (AIPlaysAll_StoryProgress.h, program_run()).
+        AIPlaysAll::program_run_started(m_descriptor.category() + ": " + m_descriptor.display_name());
         AIPlaysAll::Discord::ProgramEnd program_end = AIPlaysAll::Discord::ProgramEnd::FAILED;
         std::string program_end_reason;
         try{
@@ -515,6 +518,12 @@ void ProgramSession::run_program(){
                 : AIPlaysAll::RunStats::End::FAILED,
             program_end_reason, stats,
             std::chrono::duration_cast<std::chrono::milliseconds>(current_time() - run_started).count()
+        );
+        AIPlaysAll::program_run_ended(
+            program_end == AIPlaysAll::Discord::ProgramEnd::FINISHED ? AIPlaysAll::ProgramRunEnd::FINISHED
+                : program_end == AIPlaysAll::Discord::ProgramEnd::STOPPED ? AIPlaysAll::ProgramRunEnd::STOPPED
+                : AIPlaysAll::ProgramRunEnd::FAILED,
+            program_end_reason
         );
     }
 

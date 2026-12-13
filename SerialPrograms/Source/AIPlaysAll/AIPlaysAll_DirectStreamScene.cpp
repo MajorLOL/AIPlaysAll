@@ -209,6 +209,18 @@ QString clock_text(int64_t ms){
     return QString("%1:%2").arg(seconds / 60).arg(seconds % 60, 2, 10, QChar('0'));
 }
 
+//  "just now", "12 min ago", "1 h 5 min ago".
+QString ago_text(int64_t ms){
+    const int64_t minutes = std::max<int64_t>(0, ms) / 60000;
+    if (minutes < 1){
+        return "just now";
+    }
+    if (minutes < 60){
+        return QString("%1 min ago").arg(minutes);
+    }
+    return QString("%1 h %2 min ago").arg(minutes / 60).arg(minutes % 60);
+}
+
 QString text_of(const std::string& text){
     QString out = QString::fromStdString(text);
     for (QChar& c : out){
@@ -234,6 +246,17 @@ int wrapped_height(const QFont& font, int width, const QString& text){
     }
     const QFontMetrics metrics(font);
     return metrics.boundingRect(QRect(0, 0, std::max(1, width), 100000), Qt::TextWordWrap | Qt::TextWrapAnywhere, text).height();
+}
+
+//  The same, wrapped between words only (a long word alone still breaks):
+//  for sentences, which read badly cut inside a word.
+const int WORDS = Qt::TextWordWrap;
+int words_height(const QFont& font, int width, const QString& text){
+    if (text.isEmpty()){
+        return 0;
+    }
+    const QFontMetrics metrics(font);
+    return metrics.boundingRect(QRect(0, 0, std::max(1, width), 100000), WORDS, text).height();
 }
 
 //  The colors of a card: dark, solid, white text (on the game and on the
@@ -316,6 +339,17 @@ QImage draw_progress(const StoryProgress& p, const QSize& size, double scale, bo
         : p.step_count > 0 ? QString("Step %1 of %2: %3").arg(p.step).arg(p.step_count).arg(text_of(p.doing))
         : text_of(p.doing);
     const QString note = text_of(p.note);
+    //  How much a failure would take back, and how long the run is
+    //  (Dennis, 13 December 2026: the last save was not on the stream).
+    const int64_t now = QDateTime::currentMSecsSinceEpoch();
+    QStringList timing_parts;
+    if (p.part_number > 0){
+        timing_parts << (p.saved_when > 0 ? "Saved " + ago_text(now - p.saved_when) : QString("Not saved yet in this run"));
+    }
+    if (p.started_when > 0 && now > p.started_when){
+        timing_parts << "run " + text_of(short_duration(now - p.started_when));
+    }
+    const QString timing = timing_parts.join(" \u00b7 ");
 
     const QFont phase_font = font_of(12 * m.k, QFont::Bold);
     const QFont title_font = font_of(18 * m.k, QFont::DemiBold);
@@ -358,11 +392,12 @@ QImage draw_progress(const StoryProgress& p, const QSize& size, double scale, bo
     const int where_h = wrapped_height(small_font, inner, where);
     const int part_h = wrapped_height(part_font, inner, part);
     const int doing_h = wrapped_height(small_font, inner, doing);
+    const int timing_h = wrapped_height(small_font, inner, timing);
     const int note_h = wrapped_height(small_font, inner, note);
     int height = m.pad_y + pill_h - (under_card ? m.gap : 0);
     //  The badges come right after the bar: a card cut short at the bottom
     //  of its box still shows them.
-    for (int h : {title_h, where_h, part_h, bar_h, badges_h, doing_h, note_h}){
+    for (int h : {title_h, where_h, part_h, bar_h, badges_h, timing_h, doing_h, note_h}){
         if (h > 0){
             height += m.gap + h;
         }
@@ -446,6 +481,7 @@ QImage draw_progress(const StoryProgress& p, const QSize& size, double scale, bo
         }
         y += medal;
     }
+    text(small_font, CARD_SOFT, timing, timing_h);
     text(small_font, CARD_SOFT, doing, doing_h);
     text(small_font, CARD_NOTE, note, note_h);
     return image;
@@ -468,6 +504,152 @@ QImage draw_scene_card(const Twitch::StreamStatus* status, const StoryProgress& 
     const QImage under = draw_progress(story, QSize(size.width(), size.height() - below), scale, true, nullptr);
     QPainter painter(&image);
     painter.drawImage(0, below, under);
+    return image;
+}
+
+QImage draw_pause_card(
+    const ProgramRun& run, const StoryProgress& last_story,
+    int64_t stream_started, int64_t now, bool chat,
+    const QSize& size, double scale
+){
+    QImage image = card_image(size);
+    if (size.width() < 8 || size.height() < 8){
+        return image;
+    }
+    const CardMetrics m(scale);
+
+    //  Which card: a program that is not a story (a shiny hunt), one that
+    //  ended in this stream, or none yet.
+    const bool running = run.running;
+    const bool ended = !running && run.ended_when > 0 && run.ended_when >= stream_started;
+    const bool failed = ended && run.end == ProgramRunEnd::FAILED;
+    QString phase;
+    QString title;
+    QString since;
+    QString reason;
+    QColor accent;
+    QColor on_accent = Qt::white;
+    if (running){
+        phase = "AUTO PLAY";
+        title = text_of(run.title);
+        since = run.started_when > 0 && now > run.started_when
+            ? "Running for " + text_of(short_duration(now - run.started_when)) : QString();
+        accent = QColor(0x91, 0x46, 0xff);
+    }else if (ended){
+        phase = run.end == ProgramRunEnd::FINISHED ? "RUN DONE" : "PAUSED";
+        title = run.end == ProgramRunEnd::FINISHED ? QString("The run is done")
+            : failed ? QString("The auto play hit a problem")
+            : QString("The streamer paused the auto play");
+        since = now > run.ended_when ? "Since " + ago_text(now - run.ended_when) : QString();
+        if (failed || run.end == ProgramRunEnd::FINISHED){
+            reason = text_of(reason_for_viewers(run.reason));
+        }
+        accent = failed ? QColor(0xff, 0x8a, 0x3d) : QColor(0x8a, 0x84, 0x9e);
+        on_accent = failed ? QColor(0x2a, 0x12, 0x00) : QColor(Qt::white);
+    }else{
+        phase = "STARTING SOON";
+        title = "The auto play starts in a moment";
+        accent = QColor(0x5a, 0xa9, 0xff);
+        on_accent = QColor(0x00, 0x1a, 0x33);
+    }
+    const QString hint = running ? QString()
+        : QString(failed ? "It gets looked at, back soon." : "Back soon.") + (chat ? " Questions? !help" : "");
+
+    const QFont phase_font = font_of(12 * m.k, QFont::Bold);
+    const QFont title_font = font_of(18 * m.k, QFont::DemiBold);
+    const QFont small_font = font_of(15 * m.k, QFont::Normal);
+    const int width = size.width();
+    const int inner = std::max(1, width - 2 * m.pad_x - m.border);
+    const int pill_h = QFontMetrics(phase_font).height() + m.px(6);
+    const int title_h = words_height(title_font, inner, title);
+    const int since_h = words_height(small_font, inner, since);
+    const int reason_h = words_height(small_font, inner, reason);
+    const int hint_h = words_height(small_font, inner, hint);
+    int height = m.pad_y + pill_h;
+    for (int h : {title_h, since_h, reason_h, hint_h}){
+        if (h > 0){
+            height += m.gap + h;
+        }
+    }
+    height = std::min(height + m.pad_y, size.height());
+
+    {
+        QPainter painter(&image);
+        paint_card(painter, QRect(0, 0, width, height), accent, m);
+        const int x = m.border + m.pad_x;
+        int y = m.pad_y;
+        paint_pill(painter, x, y, pill_h, phase_font, phase, accent, on_accent, m);
+        y += pill_h;
+        const auto text = [&](const QFont& font, const QColor& color, const QString& line, int h){
+            if (h <= 0){
+                return;
+            }
+            y += m.gap;
+            painter.setFont(font);
+            painter.setPen(color);
+            painter.drawText(QRect(x, y, inner, h), Qt::AlignLeft | WORDS, line);
+            y += h;
+        };
+        text(title_font, CARD_TEXT, title, title_h);
+        text(small_font, CARD_SOFT, since, since_h);
+        text(small_font, CARD_NOTE, reason, reason_h);
+        text(small_font, CARD_SOFT, hint, hint_h);
+    }
+
+    //  Where the story stopped, with its badges and last save, under it:
+    //  the story of the program that ended (not of one before it).
+    const bool story_of_run = ended && last_story.part_number > 0 && !last_story.game.empty() &&
+        last_story.started_when >= run.started_when - 5000;
+    const int below = height + m.gap;
+    if (!story_of_run || size.height() - below < m.px(60)){
+        return image;
+    }
+    StoryProgress shown = last_story;
+    shown.running = true;
+    shown.started_when = 0;     //  no run time that keeps counting
+    shown.doing.clear();        //  the step and the note are over
+    shown.note.clear();
+    const QImage under = draw_progress(shown, QSize(width, size.height() - below), scale, true, nullptr);
+    QPainter painter(&image);
+    painter.drawImage(0, below, under);
+    return image;
+}
+
+QImage draw_no_picture(const QSize& size, double scale, bool phone){
+    QImage image = card_image(size);
+    if (size.width() < 8 || size.height() < 8){
+        return image;
+    }
+    const CardMetrics m(scale);
+    const QColor accent(0xff, 0x8a, 0x3d);
+    const QString phase = "NO PICTURE";
+    const QString title = phone ? "The phone's picture is gone for a moment" : "The console's picture is gone for a moment";
+    const QString hint = "It comes back by itself.";
+    const QFont phase_font = font_of(12 * m.k, QFont::Bold);
+    const QFont title_font = font_of(18 * m.k, QFont::DemiBold);
+    const QFont small_font = font_of(15 * m.k, QFont::Normal);
+    //  In the middle of the game, at most 420 (at 720p) wide.
+    const int width = std::min(size.width(), m.px(420));
+    const int inner = std::max(1, width - 2 * m.pad_x - m.border);
+    const int pill_h = QFontMetrics(phase_font).height() + m.px(6);
+    const int title_h = words_height(title_font, inner, title);
+    const int hint_h = words_height(small_font, inner, hint);
+    const int height = std::min(size.height(), m.pad_y + pill_h + m.gap + title_h + m.gap + hint_h + m.pad_y);
+    const QRect card((size.width() - width) / 2, (size.height() - height) / 2, width, height);
+
+    QPainter painter(&image);
+    paint_card(painter, card, accent, m);
+    const int x = card.left() + m.border + m.pad_x;
+    int y = card.top() + m.pad_y;
+    paint_pill(painter, x, y, pill_h, phase_font, phase, accent, QColor(0x2a, 0x12, 0x00), m);
+    y += pill_h + m.gap;
+    painter.setPen(CARD_TEXT);
+    painter.setFont(title_font);
+    painter.drawText(QRect(x, y, inner, title_h), Qt::AlignLeft | WORDS, title);
+    y += title_h + m.gap;
+    painter.setPen(CARD_SOFT);
+    painter.setFont(small_font);
+    painter.drawText(QRect(x, y, inner, hint_h), Qt::AlignLeft | WORDS, hint);
     return image;
 }
 
@@ -517,6 +699,17 @@ QImage draw_overlay(const Twitch::StreamStatus& s, const QSize& size, double sca
         ? QString("Will Claude make it? !bet yes 10 or !bet no 10  (yes %1 · no %2)").arg(s.bets_yes).arg(s.bets_no)
         : QString();
     const QString note = returning || cooldown ? text_of(s.note) : QString();
+    //  The detour that ended last: whose idea, and how it went.
+    QString last;
+    if ((auto_play || cooldown) && !s.last_idea.empty()){
+        last = QString("Last detour: \u201c%1\u201d").arg(text_of(s.last_idea));
+        if (!s.last_by.empty()){
+            last += " by " + text_of(s.last_by);
+        }
+        if (!s.last_outcome.empty()){
+            last += " \u00b7 " + text_of(s.last_outcome);
+        }
+    }
     QString hint;
     if (auto_play){
         hint = "Spotted something? !detour <idea>";
@@ -570,6 +763,7 @@ QImage draw_overlay(const Twitch::StreamStatus& s, const QSize& size, double sca
     const int by_h = wrapped_height(small_font, inner, by);
     const int thought_h = thought.isEmpty() ? 0 : wrapped_height(thought_font, inner - px(16), thought) + px(10);
     const int bets_h = bets.isEmpty() ? 0 : wrapped_height(bets_font, inner - px(16), bets) + px(8);
+    const int last_h = last.isEmpty() ? 0 : words_height(small_font, inner - px(16), last) + px(8);
     std::vector<int> choice_h;
     for (const QString& line : choices){
         choice_h.push_back(wrapped_height(line_font, inner - px(16), line) + px(8));
@@ -589,6 +783,7 @@ QImage draw_overlay(const Twitch::StreamStatus& s, const QSize& size, double sca
         }
     }
     if (note_h > 0) height += m.gap + note_h;
+    if (last_h > 0) height += m.gap + last_h;
     if (hint_h > 0) height += m.gap + hint_h;
     height = std::min(height + m.pad_y, size.height());
     const QRect card(0, 0, width, height);
@@ -675,6 +870,16 @@ QImage draw_overlay(const Twitch::StreamStatus& s, const QSize& size, double sca
         }
     }
     text_block(small_font, CARD_NOTE, note, note_h, m.gap);
+    if (last_h > 0){
+        y += m.gap;
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(QColor(0, 194, 122, 48));
+        painter.drawRoundedRect(QRect(x, y, inner, last_h), px(6), px(6));
+        painter.setPen(CARD_TEXT);
+        painter.setFont(small_font);
+        painter.drawText(QRect(x + px(8), y + px(4), inner - px(16), last_h - px(8)), WORDS, last);
+        y += last_h;
+    }
     text_block(small_font, CARD_SOFT, hint, hint_h, m.gap);
     return image;
 }
@@ -1261,6 +1466,91 @@ int run_scene_self_check(QString& log){
         int alone = 0;
         draw_progress(progress, QSize(300, 400), 1.0, false, &alone);
         check(height > 0 && height < alone, "under the chat's card the story leaves out its head");
+    }
+
+    //  The last save and the run's time: a line more on the card.
+    {
+        StoryProgress progress;
+        progress.running = true;
+        progress.game = "g";
+        progress.part = "Defeat Brock (Boulder Badge)";
+        progress.part_number = 5;
+        progress.part_count = 10;
+        int without = 0;
+        draw_progress(progress, QSize(300, 600), 1.0, false, &without);
+        progress.saved_when = QDateTime::currentMSecsSinceEpoch() - 5 * 60000;
+        progress.saved_at = "Route 2";
+        progress.started_when = QDateTime::currentMSecsSinceEpoch() - 2 * 3600000;
+        int with = 0;
+        draw_progress(progress, QSize(300, 600), 1.0, false, &with);
+        check(with >= without, "the saved line has room");
+    }
+
+    //  The last detour, a line on the chat's card while the auto play runs.
+    {
+        Twitch::StreamStatus status;
+        status.phase = Twitch::Phase::AUTO_PLAY;
+        status.game = "g";
+        int plain = 0;
+        draw_overlay(status, QSize(300, 600), 1.0, &plain);
+        status.last_idea = "catch the shiny";
+        status.last_by = "misty";
+        status.last_outcome = "made it in 3:12";
+        int with = 0;
+        draw_overlay(status, QSize(300, 600), 1.0, &with);
+        check(with > plain, "the last detour is on the card");
+        status.phase = Twitch::Phase::VOTING;
+        int voting = 0;
+        draw_overlay(status, QSize(300, 600), 1.0, &voting);
+        status.last_idea.clear();
+        int voting_plain = 0;
+        draw_overlay(status, QSize(300, 600), 1.0, &voting_plain);
+        check(voting == voting_plain, "not while the chat votes");
+    }
+
+    //  While no story and no chat game runs: the pause card.
+    {
+        const int64_t now = 10 * 3600000;
+        ProgramRun run;
+        StoryProgress last;
+        const QImage soon = draw_pause_card(run, last, now - 60000, now, true, QSize(300, 600), 1.0);
+        check(qAlpha(soon.pixel(30, 20)) == 255, "starting soon: a card");
+        run.title = "Pokemon FRLG: AutoStory";
+        run.started_when = now - 3600000;
+        run.ended_when = now - 120000;
+        run.end = ProgramRunEnd::FAILED;
+        run.reason = "Player does not move.";
+        const QImage paused = draw_pause_card(run, last, now - 7200000, now, true, QSize(300, 600), 1.0);
+        check(qAlpha(paused.pixel(30, 20)) == 255, "paused: a card");
+        last.game = "Pokemon FireRed: AutoStory";
+        last.part = "Defeat Brock (Boulder Badge)";
+        last.part_number = 5;
+        last.part_count = 10;
+        last.started_when = run.started_when + 1000;
+        last.badges = {"Boulder", "Cascade"};
+        last.badges_had = {true, false};
+        const QImage with_story = draw_pause_card(run, last, now - 7200000, now, true, QSize(300, 600), 1.0);
+        int opaque_without = 0;
+        int opaque_with = 0;
+        for (int y = 0; y < 600; y++){
+            opaque_without += qAlpha(paused.pixel(30, y)) == 255 ? 1 : 0;
+            opaque_with += qAlpha(with_story.pixel(30, y)) == 255 ? 1 : 0;
+        }
+        check(opaque_with > opaque_without, "paused: the story of the run under it");
+        last.started_when = run.started_when - 3600000;
+        const QImage old_story = draw_pause_card(run, last, now - 7200000, now, true, QSize(300, 600), 1.0);
+        check(old_story == paused, "paused: not the story of an older run");
+        run.running = true;
+        check(qAlpha(draw_pause_card(run, last, now - 7200000, now, false, QSize(300, 600), 1.0).pixel(30, 20)) == 255, "a program that is not a story: a card");
+        check(!draw_pause_card(run, last, 0, now, false, QSize(4, 4), 1.0).isNull(), "a tiny pause card does not fail");
+    }
+
+    //  No picture: a card in the middle of the game.
+    {
+        const QImage card = draw_no_picture(QSize(960, 720), 1.0, false);
+        check(qAlpha(card.pixel(480, 360)) == 255, "no picture: a card in the middle");
+        check(qAlpha(card.pixel(5, 5)) == 0, "no picture: the rest stays as it is");
+        check(!draw_no_picture(QSize(4, 4), 1.0, true).isNull(), "a tiny no-picture card does not fail");
     }
 
     //  The chat: what Twitch sends, and what a moderator removes.

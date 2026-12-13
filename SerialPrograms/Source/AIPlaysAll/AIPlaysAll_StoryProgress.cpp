@@ -108,6 +108,25 @@ void story_progress_note(const std::string& note){
     progress_now().note = note;
 }
 
+void story_progress_badge(const std::string& badge){
+    std::lock_guard<std::mutex> lg(progress_lock());
+    StoryProgress& progress = progress_now();
+    if (!progress.running){
+        return;
+    }
+    for (size_t i = 0; i < progress.badges.size() && i < progress.badges_had.size(); i++){
+        if (progress.badges[i] != badge){
+            continue;
+        }
+        if (!progress.badges_had[i]){
+            progress.badges_had[i] = true;
+            progress.badges_won_when.resize(progress.badges_had.size(), 0);
+            progress.badges_won_when[i] = now_ms();
+        }
+        return;
+    }
+}
+
 namespace{
 StoryProgress& progress_last(){
     static StoryProgress progress;
@@ -132,6 +151,67 @@ StoryProgress last_story_progress(){
 StoryProgress story_progress(){
     std::lock_guard<std::mutex> lg(progress_lock());
     return progress_now();
+}
+
+
+namespace{
+ProgramRun& run_now(){
+    static ProgramRun run;
+    return run;
+}
+}
+
+void program_run_started(const std::string& title){
+    std::lock_guard<std::mutex> lg(progress_lock());
+    ProgramRun& run = run_now();
+    run.running = true;
+    run.title = title;
+    run.started_when = now_ms();
+    run.reason.clear();
+}
+void program_run_ended(ProgramRunEnd end, const std::string& reason){
+    std::lock_guard<std::mutex> lg(progress_lock());
+    ProgramRun& run = run_now();
+    run.running = false;
+    run.ended_when = now_ms();
+    run.end = end;
+    run.reason = reason;
+}
+ProgramRun program_run(){
+    std::lock_guard<std::mutex> lg(progress_lock());
+    return run_now();
+}
+
+std::string reason_for_viewers(const std::string& reason, size_t max){
+    std::string line = reason.substr(0, reason.find_first_of("\r\n"));
+    //  Never a path, an address or a link on the stream.
+    if (line.find('\\') != std::string::npos || line.find(":/") != std::string::npos || line.find('@') != std::string::npos){
+        return "";
+    }
+    //  Whitespace at both ends.
+    const size_t first = line.find_first_not_of(" \t");
+    if (first == std::string::npos){
+        return "";
+    }
+    line = line.substr(first, line.find_last_not_of(" \t") - first + 1);
+    if (line.size() <= max){
+        return line;
+    }
+    //  Cut at the last space before "max" (a word is not cut in two), and
+    //  never inside a character of more than one byte.
+    size_t cut = max >= 3 ? max - 3 : 0;
+    const size_t space = line.rfind(' ', cut);
+    if (space != std::string::npos && space > cut / 2){
+        cut = space;
+    }
+    while (cut > 0 && ((unsigned char)line[cut] & 0xC0) == 0x80){
+        cut--;
+    }
+    line.resize(cut);
+    while (!line.empty() && (line.back() == ' ' || line.back() == ',' || line.back() == '.' || line.back() == ':')){
+        line.pop_back();
+    }
+    return line + "...";
 }
 
 
@@ -395,6 +475,35 @@ std::string story_progress_test_failures(){
     check(badge_of_title("Rival on Route 22, the badge guards on Route 23").empty(), "\"the badge guards\" is no badge");
     check(badge_of_title("Champion again, Hall of Fame").empty(), "no badge");
     check(badge_of_title(" Badge").empty(), "a badge without a name");
+
+    //  A reason on the stream: one line, short, never a path.
+    check(reason_for_viewers("Player does not move.\nmore") == "Player does not move.", "first line: " + reason_for_viewers("Player does not move.\nmore"));
+    check(reason_for_viewers("  \n") .empty(), "an empty reason");
+    check(reason_for_viewers("Could not open C:\\Users\\x\\file.txt").empty(), "no path on the stream");
+    check(reason_for_viewers("See https://example.com").empty(), "no link on the stream");
+    {
+        const std::string cut = reason_for_viewers(std::string(40, 'a') + " " + std::string(40, 'b') + " " + std::string(40, 'c'), 90);
+        check(cut.size() <= 90 && cut.size() > 40 && cut.substr(cut.size() - 3) == "...", "cut at a word: " + cut);
+    }
+
+    //  A badge counted at once (the leader hands it over), and again by the
+    //  next part as before.
+    {
+        story_progress_start("test", {"Boulder", "Cascade"});
+        story_progress_part(1, "C1_05_BROCK", "Defeat Brock (Boulder Badge)", 1, 2, 0);
+        story_progress_badge("Boulder");
+        StoryProgress now = story_progress();
+        check(now.badges_had.size() == 2 && now.badges_had[0] && !now.badges_had[1], "the badge at once");
+        check(now.badges_won_when.size() == 2 && now.badges_won_when[0] > 0, "when it was won");
+        story_progress_badge("Earth");
+        check(badges_had_count(story_progress()) == 1, "not a badge of the story");
+        story_progress_part(2, "C2_01", "Mt. Moon", 2, 2, 1);
+        now = story_progress();
+        check(badges_had_count(now) == 1 && now.badges_won_when[0] > 0, "the next part keeps it");
+        story_progress_end();
+        story_progress_badge("Cascade");
+        check(!story_progress().running && badges_had_count(story_progress()) == 0, "nothing after the end");
+    }
 
     {
         StoryProgress progress;

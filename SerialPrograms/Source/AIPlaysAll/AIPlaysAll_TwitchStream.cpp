@@ -1586,6 +1586,17 @@ StreamStatus Stream::status() const{
         status.rescue = true;
         status.rescue_what = m_rescue_what;
     }
+    //  The detour that ended last, a few minutes long, while the auto play
+    //  is back (the hall has the ones of earlier streams too: by its time).
+    if (!m_hall.empty() && (status.phase == Phase::AUTO_PLAY || status.phase == Phase::COOLDOWN)){
+        const DetourRecord& last = m_hall.back();
+        const int64_t ago = QDateTime::currentMSecsSinceEpoch() - last.when * 1000;
+        if (last.when > 0 && ago >= 0 && ago < LAST_DETOUR_SHOWN_MS){
+            status.last_idea = last.idea;
+            status.last_by = last.by;
+            status.last_outcome = detour_outcome(last);
+        }
+    }
     return status;
 }
 

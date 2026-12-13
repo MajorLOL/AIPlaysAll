@@ -1614,7 +1614,11 @@ private:
             quint64 phone_sound_at = 0;
             int64_t phone_unused_since = 0;
             bool showing_phone = false;
+            int64_t phone_picture_ms = 0;
             const int64_t session_start = now_ms();
+            //  The card while no picture comes: drawn once, kept.
+            QImage no_picture_image;
+            bool no_picture_phone = false;
 
             SoundTrack sound(audio.get());
             Scaler scaler;
@@ -1700,6 +1704,7 @@ private:
                     showing_phone = use_phone;
                     last_frame_ms = -1;
                     phone_serial = 0;
+                    phone_picture_ms = 0;
                     fill_nv12(parts.game, Qt::black, base->data[0], base->linesize[0], base->data[1], base->linesize[1], base->width, base->height);
                     if (m_owner != nullptr){
                         m_owner->set_phone(use_phone, phone_audio != nullptr);
@@ -1713,6 +1718,7 @@ private:
                     quint64 serial = 0;
                     if (phone_video->latest(image, &serial) && serial != phone_serial){
                         phone_serial = serial;
+                        phone_picture_ms = now_tick;
                         QString problem;
                         if (!scaler.scale(image, base.get(), parts.game, problem) && problem != said_problem){
                             said_problem = problem;
@@ -1786,9 +1792,18 @@ private:
                         //  The chat's card, and where the story is (with its
                         //  badges) under it or alone, if a story runs.
                         const StoryProgress progress = m_plan.test_pattern ? StoryProgress() : story_progress();
-                        overlay_image = have || progress.running
-                            ? draw_scene_card(have ? &game : nullptr, progress, parts.overlay.size(), parts.scale)
-                            : QImage();
+                        if (have || progress.running){
+                            overlay_image = draw_scene_card(have ? &game : nullptr, progress, parts.overlay.size(), parts.scale);
+                        }else if (!m_plan.test_pattern){
+                            //  No story and no chat game: what plays, or why
+                            //  nothing does (Dennis, 13 December 2026).
+                            overlay_image = draw_pause_card(
+                                program_run(), last_story_progress(), session_start, now_tick,
+                                !parts.chat.isEmpty(), parts.overlay.size(), parts.scale
+                            );
+                        }else{
+                            overlay_image = QImage();
+                        }
                         if (m_owner != nullptr){
                             m_owner->set_overlay(have);
                         }
@@ -1796,6 +1811,23 @@ private:
                     if (!overlay_image.isNull()){
                         blend_nv12(
                             overlay_image, parts.overlay.x(), parts.overlay.y(),
+                            picture->data[0], picture->linesize[0], picture->data[1], picture->linesize[1],
+                            picture->width, picture->height
+                        );
+                    }
+                }
+                //  No picture for a few seconds: a card says so, instead of
+                //  a game that stands still (the base keeps the last one).
+                if (!m_plan.test_pattern){
+                    const int64_t last = showing_phone ? phone_picture_ms : g_frame_ms.load();
+                    const int64_t since = last > 0 ? last : session_start;
+                    if (now_tick - since > PICTURE_RECENT_MS){
+                        if (no_picture_image.isNull() || no_picture_phone != showing_phone){
+                            no_picture_phone = showing_phone;
+                            no_picture_image = draw_no_picture(parts.game.size(), parts.scale, showing_phone);
+                        }
+                        blend_nv12(
+                            no_picture_image, parts.game.x(), parts.game.y(),
                             picture->data[0], picture->linesize[0], picture->data[1], picture->linesize[1],
                             picture->width, picture->height
                         );

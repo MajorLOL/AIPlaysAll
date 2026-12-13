@@ -105,6 +105,11 @@ void story_progress_part(
 void story_progress_step(size_t step, size_t count, const std::string& doing);
 void story_progress_saved(const std::string& where);
 void story_progress_note(const std::string& note);
+//  The badge "badge" (one of story_progress_start()'s) is won now: the
+//  leader hands it over. Counted at once, for the stream and its clip;
+//  the next story_progress_part() counts it as before. Nothing for a badge
+//  that is had, or is not one of the story.
+void story_progress_badge(const std::string& badge);
 //  The program ends: the overlay no longer shows it.
 void story_progress_end();
 
@@ -113,6 +118,30 @@ StoryProgress story_progress();
 //  What was told last, also after the end (running is false then): where a
 //  story program was when it ended, for the message to Discord.
 StoryProgress last_story_progress();
+
+
+//  The programs of this process (ProgramSession.cpp tells), for the card of
+//  the stream while none plays (AIPlaysAll_DirectStreamScene.h): whether
+//  one runs now, and how the last one ended.
+enum class ProgramRunEnd{
+    FINISHED,
+    STOPPED,        //  Stop was pressed
+    FAILED,         //  an error
+};
+struct ProgramRun{
+    bool running = false;
+    std::string title;              //  of the last one: "Pokemon FRLG: AutoStory"
+    int64_t started_when = 0;       //  ms since 1970; 0 = none started yet
+    int64_t ended_when = 0;         //  0 = none ended yet
+    ProgramRunEnd end = ProgramRunEnd::FINISHED;
+    std::string reason;             //  of an error (or an early end)
+};
+void program_run_started(const std::string& title);
+void program_run_ended(ProgramRunEnd end, const std::string& reason);
+ProgramRun program_run();
+//  A reason as viewers may read it: its first line, without the "(...)"
+//  of the program, at most "max" characters (cut at a word, with "...").
+std::string reason_for_viewers(const std::string& reason, size_t max = 90);
 
 //  Ends the progress when it goes out of scope (also when the program
 //  stops with an exception).
