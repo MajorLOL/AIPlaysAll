@@ -20,7 +20,7 @@
 #include <QPainterPath>
 #include <QSslSocket>
 #include <QTextLayout>
-#include "AIPlaysAll_Obs.h"
+#include "AIPlaysAll_StreamPanel.h"
 #include "AIPlaysAll_DirectStreamScene.h"
 
 //#include <iostream>
@@ -33,7 +33,7 @@ namespace DirectStream{
 
 
 SceneParts scene_parts(int width, int height, bool chat, bool overlay){
-    const Obs::SceneLayout layout = Obs::scene_layout(width, height, chat);
+    const StreamPanel::SceneLayout layout = StreamPanel::scene_layout(width, height, chat);
     SceneParts parts;
     parts.game = layout.game;
     parts.chat = chat ? layout.chat : QRect();

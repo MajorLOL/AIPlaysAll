@@ -1,9 +1,9 @@
-/*  AIPlaysAll OBS: the tab "Steps" of the panels OBS and Twitch
+/*  AIPlaysAll Stream: the tab "Steps" of the panel Twitch
  *
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  What a user does once to connect OBS and Twitch's chat, as numbered
+ *  What a user does once to connect Twitch's chat and the stream, as numbered
  *  steps. Each step says whether it is done (green), is the next one (the
  *  accent), went wrong (red, with why), or is optional; it is checked again
  *  twice a second, so a step turns green as soon as it is done. Where it
@@ -37,15 +37,14 @@
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_TwitchChannel.h"
 #include "AIPlaysAll_TwitchStream.h"
-#include "AIPlaysAll_Obs.h"
+#include "AIPlaysAll_DirectStream.h"
+#include "AIPlaysAll_StreamPanel.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
-namespace Obs{
+namespace StreamPanel{
 
 namespace{
-
-const char* const OBS_DOWNLOAD_URL = "https://obsproject.com/download";
 
 enum class StepState{
     TODO,       //  not done, and not the next one
@@ -60,106 +59,6 @@ struct StepStatus{
     //  A line under the step: what was seen (translated).
     QString note;
 };
-
-bool obs_installed(){
-    return obs().connected() || !find_obs().isEmpty();
-}
-
-//  OBS answered at all (with or without the right password).
-bool obs_answers(){
-    switch (obs().status().state){
-    case State::NO_PASSWORD:
-    case State::WRONG_PASSWORD:
-    case State::READY:
-    case State::STARTING:
-    case State::LIVE:
-    case State::RECONNECTING:
-    case State::STOPPING:
-        return true;
-    default:
-        return false;
-    }
-}
-
-//  The steps of OBS, in their order (the panel has one card for each).
-std::vector<StepStatus> obs_steps(){
-    std::vector<StepStatus> out(6);
-    const Status& s = obs().status();
-
-    //  1. OBS is there.
-    if (obs_installed()){
-        out[0].state = StepState::DONE;
-    }else{
-        out[0].note = tr_ui("OBS is not at the place in the tab Settings (%1).").arg(QString::fromStdString(obs_settings().OBS_PATH));
-    }
-
-    //  2. Its WebSocket server is on.
-    if (obs_answers()){
-        out[1].state = StepState::DONE;
-    }else if (!obs_settings().CONNECT){
-        out[1].state = StepState::PROBLEM;
-        out[1].note = tr_ui("\"Connect to OBS\" is off in the tab Settings.");
-    }else if (s.state == State::NO_OBS && !s.error.isEmpty()){
-        out[1].state = StepState::PROBLEM;
-        out[1].note = s.error;
-    }
-    //  What OBS's own settings on this computer say (also while OBS is closed).
-    if (!obs_answers() && obs_is_on_this_computer()){
-        const ObsLocalConfig local = local_obs_config();
-        if (local.found && !local.enabled){
-            out[1].state = StepState::PROBLEM;
-            out[1].note = tr_ui("In the settings of OBS the WebSocket server is off: tick \"Enable WebSocket server\" and press Apply.");
-        }else if (local.found && local.port != 0 && local.port != (uint16_t)obs_settings().PORT){
-            out[1].state = StepState::PROBLEM;
-            out[1].note = tr_ui("OBS uses port %1, the tab Settings %2: make them the same.").arg(local.port).arg((uint16_t)obs_settings().PORT);
-        }
-    }
-
-    //  3. The password.
-    if (obs().connected()){
-        out[2].state = StepState::DONE;
-        out[2].note = obs_password().isEmpty() ? tr_ui("OBS asks for no password.") : QString();
-    }else if (s.state == State::WRONG_PASSWORD){
-        out[2].state = StepState::PROBLEM;
-        out[2].note = tr_ui("The saved password is wrong: copy it again from OBS.");
-    }else if (s.state == State::NO_PASSWORD){
-        out[2].state = StepState::PROBLEM;
-        out[2].note = tr_ui("OBS asks for a password, and none is saved.");
-    }else if (!obs_password().isEmpty()){
-        out[2].note = tr_ui("A password is saved; it is tried once OBS answers.");
-    }
-
-    //  4. OBS streams to Twitch (the last test saw where).
-    const QString service = last_obs_service();
-    if (service.compare("Twitch", Qt::CaseInsensitive) == 0){
-        out[3].state = StepState::DONE;
-    }else if (service == "custom"){
-        out[3].state = StepState::DONE;
-        out[3].note = tr_ui("OBS streams to a server of its own; that works too.");
-    }else if (!service.isEmpty()){
-        out[3].state = StepState::PROBLEM;
-        out[3].note = tr_ui("OBS streams to \"%1\", not to Twitch.").arg(service);
-    }else{
-        out[3].note = tr_ui("The test below checks this.");
-    }
-
-    //  5. The test.
-    switch (last_obs_test()){
-    case 1:
-        out[4].state = StepState::DONE;
-        break;
-    case 0:
-        out[4].state = StepState::PROBLEM;
-        out[4].note = tr_ui("The test failed: the tab Debug says why and what to do.");
-        break;
-    default:
-        break;
-    }
-
-    //  6. The scene (optional).
-    out[5].state = StepState::OPTIONAL_STEP;
-    return out;
-}
 
 std::vector<StepStatus> twitch_steps(){
     std::vector<StepStatus> out(5);
@@ -203,8 +102,8 @@ std::vector<StepStatus> twitch_steps(){
         break;
     }
 
-    //  4. OBS.
-    if (obs_steps_done()){
+    //  4. The stream key (the stream goes to Twitch without OBS).
+    if (!DirectStream::stream_key().isEmpty()){
         out[3].state = StepState::DONE;
     }
 
@@ -709,84 +608,10 @@ void keep_fresh(QWidget* page, std::vector<StepCard> cards, std::function<std::v
 }
 
 
-bool obs_steps_done(){
-    //  (Steps 1 to 3; once connected, or with a password saved, it was set up.)
-    return obs_installed() && (obs().connected() || !obs_password().isEmpty());
-}
-
 bool twitch_steps_done(){
     return !QString::fromStdString((std::string)Twitch::global_twitch_settings().CHANNEL).trimmed().isEmpty() &&
         last_twitch_test() != 0 &&
         (!Twitch::twitch_token().empty() || last_twitch_test() == 1);
-}
-
-
-QWidget* make_obs_steps(QWidget* parent, std::function<void(PanelTab)> show_tab){
-    QVBoxLayout* layout = nullptr;
-    QWidget* root = steps_page(parent, layout,
-        "Do these steps once, in this order. Each step turns green as soon as AIPlaysAll sees that it is done."
-    );
-    QWidget* page = static_cast<QScrollArea*>(root)->widget();
-    std::vector<StepCard> cards;
-
-    cards.emplace_back(page, layout, 1, "Install OBS Studio",
-        "OBS Studio 28 or newer (free). AIPlaysAll looks for it at the place in the tab Settings."
-    );
-    {
-        QPushButton* download = step_button(page, "Download OBS");
-        QPushButton* open = step_button(page, "Open OBS");
-        cards.back().add(button_row({download, open}));
-        QObject::connect(download, &QPushButton::clicked, download, [](bool){
-            QDesktopServices::openUrl(QUrl(OBS_DOWNLOAD_URL));
-        });
-        QObject::connect(open, &QPushButton::clicked, open, [](bool){
-            obs().open_obs();
-        });
-    }
-
-    cards.emplace_back(page, layout, 2, "Turn on OBS's WebSocket server",
-        "In OBS: <b>Tools &gt; WebSocket Server Settings</b>, tick <b>Enable WebSocket server</b> and press "
-        "<b>Apply</b>. The port there must be the same as in the tab Settings (4455 unless you changed it)."
-    );
-
-    cards.emplace_back(page, layout, 3, "Save the password of OBS",
-        "With OBS on this computer, AIPlaysAll takes the password from OBS's own settings: press <b>Take it from "
-        "OBS</b> (it also happens by itself when it connects). Only for OBS on another computer: in OBS, "
-        "<b>Show Connect Info</b>, copy the <b>Server Password</b> and paste it here. It is kept encrypted for your "
-        "Windows account, and tested at once."
-    );
-    {
-        QVBoxLayout* box = new QVBoxLayout();
-        box->setSpacing(6);
-        add_obs_password_box(page, box);
-        cards.back().add(box);
-    }
-
-    cards.emplace_back(page, layout, 4, "Link your Twitch account in OBS",
-        "In OBS: <b>Settings &gt; Stream</b>, Service <b>Twitch</b>, then <b>Connect Account</b> and log in to "
-        "Twitch. OBS streams to Twitch itself; AIPlaysAll only starts and stops it."
-    );
-
-    cards.emplace_back(page, layout, 5, "Test the connection",
-        "AIPlaysAll connects to OBS step by step and checks the password and where OBS streams to."
-    );
-    test_row(cards.back(), page, run_obs_test, show_tab);
-
-    cards.emplace_back(page, layout, 6, "Put AIPlaysAll in OBS's scene",
-        "In the tab Settings: <b>Add the overlay to OBS</b> puts the chat's vote and the timer in the scene. "
-        "Then <b>Start stream</b> in the top bar starts the stream."
-    );
-    {
-        QPushButton* settings = step_button(page, "Open the tab Settings");
-        cards.back().add(button_row({settings}));
-        QObject::connect(settings, &QPushButton::clicked, settings, [show_tab](bool){
-            show_tab(PanelTab::SETTINGS);
-        });
-    }
-    layout->addStretch(1);
-
-    keep_fresh(page, cards, obs_steps);
-    return root;
 }
 
 
@@ -842,9 +667,17 @@ QWidget* make_twitch_steps(QWidget* parent, std::function<void(PanelTab)> show_t
     );
     test_row(cards.back(), page, run_twitch_test, show_tab);
 
-    cards.emplace_back(page, layout, 4, "Set up OBS",
-        "OBS sends the picture to Twitch: click the OBS logo in the top bar and follow its steps."
+    cards.emplace_back(page, layout, 4, "Save the stream key",
+        "AIPlaysAll sends the picture to Twitch itself. The stream key is on Twitch: Creator Dashboard &gt; "
+        "Settings &gt; Stream &gt; <b>Primary Stream key</b>. Save it in the tab Settings, under Stream."
     );
+    {
+        QPushButton* settings = step_button(page, "Open the tab Settings");
+        cards.back().add(button_row({settings}));
+        QObject::connect(settings, &QPushButton::clicked, settings, [show_tab](bool){
+            show_tab(PanelTab::SETTINGS);
+        });
+    }
 
     cards.emplace_back(page, layout, 5, "Turn on \"Let the chat deviate\"",
         "In the tab Settings: with <b>Let the chat deviate</b> on, the chat votes on detours while a program with "

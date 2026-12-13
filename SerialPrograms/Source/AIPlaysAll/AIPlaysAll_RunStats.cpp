@@ -213,9 +213,6 @@ QString totals_text(const Totals& totals){
 QString runs_path(){
     return QDir(QString::fromStdString(shared_base_path())).filePath("UserSettings/AIPlaysAll-Runs.jsonl");
 }
-QString obs_text_path(){
-    return QDir(QString::fromStdString(shared_base_path())).filePath("UserSettings/AIPlaysAll-Runs.txt");
-}
 
 std::vector<Run> read_runs(const QString& path){
     std::vector<Run> runs;
@@ -270,17 +267,6 @@ int64_t start_of_today(){
     return QDateTime(QDate::currentDate(), QTime(0, 0)).toMSecsSinceEpoch();
 }
 
-void write_obs_text(const std::vector<Run>& runs){
-    const Totals today = totals(runs, start_of_today());
-    const Totals all = totals(runs, 0);
-    QString text = tr_ui("Today") + ": " + totals_text(today) + "\n";
-    text += tr_ui("All runs") + ": " + totals_text(all) + "\n";
-    QSaveFile out(obs_text_path());
-    if (out.open(QIODevice::WriteOnly)){
-        out.write(text.toUtf8());
-        (void)out.commit();
-    }
-}
 
 }
 
@@ -327,7 +313,6 @@ void record_program_end(
     }
     const QString path = runs_path();
     (void)append_run(path, run);
-    write_obs_text(read_runs(path));
 }
 
 
@@ -414,8 +399,7 @@ QWidget* make_runs_panel(QWidget* parent){
 
     layout->addWidget(label(page, "ppCardText",
         tr_ui("Every program that ends is kept here, from all installations: how long it ran, how it ended, "
-            "the badges a story program won, the shinies of its counters and the resets back to the save. "
-            "For a Text source in OBS (\"Read from file\"): %1").arg(QDir::toNativeSeparators(obs_text_path()))
+            "the badges a story program won, the shinies of its counters and the resets back to the save.")
     ));
 
     QHBoxLayout* row = new QHBoxLayout();
@@ -561,7 +545,6 @@ QWidget* make_runs_panel(QWidget* parent){
                     std::lock_guard<std::mutex> lg(file_lock());
                     QFile::remove(runs_path());
                 }
-                write_obs_text({});
                 reload(true);
             }
         );

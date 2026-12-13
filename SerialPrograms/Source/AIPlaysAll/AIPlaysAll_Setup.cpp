@@ -102,7 +102,7 @@
 #include "AIPlaysAll_CardFeed.h"
 #include "AIPlaysAll_ConsoleGuide.h"
 #include "AIPlaysAll_Discord.h"
-#include "AIPlaysAll_Obs.h"
+#include "AIPlaysAll_StreamPanel.h"
 #include "AIPlaysAll_Embed.h"
 #include "AIPlaysAll_Firmware.h"
 #include "AIPlaysAll_HardwareOverview.h"
@@ -6291,7 +6291,7 @@ private:
             COLOR_BLUE
         );
         stop_video();
-        //  The port for OBS goes too: the installation that has the card now
+        //  The port of the card's picture goes too: the installation that has the card now
         //  passes its picture on there (also to this page).
         CardFeed::let_port_go();
         CardClaim::Holder unknown;
@@ -15707,8 +15707,6 @@ void Canvas::update_hover(const QPointF& window_point){
             tip = m_app.twitch_on() > 0
                 ? tr_ui("Twitch chat: on (green dot). While the AutoStory runs, the chat votes on detours with !detour. Click: off. Right click: the panel Twitch.")
                 : tr_ui("Twitch chat: off (grey dot). The chat is not read, so !detour does nothing. Click: on; a program that runs takes it at the start of its next part. Right click: the panel Twitch. Whether you are live shows on Start stream.");
-        }else if (id == "app:obs" && m_app.obs_on){
-            tip = tr_ui("OBS: a click opens or closes OBS (green dot: OBS is open and connected). Right click: the panel OBS.");
         }else if (id == "app:update" && m_app.update_tip){
             tip = m_app.update_tip();
         }else if (id == "app:discord" && m_app.discord_on){
@@ -15748,7 +15746,7 @@ void Canvas::mousePressEvent(QMouseEvent* event){
     m_since_input.start();
     if (event->button() == Qt::RightButton && m_intro != IntroState::FILM && !m_holding && !m_releasing){
         //  A right click on a logo of the stream opens its panel (a left
-        //  click switches it: AppActions::obs_on).
+        //  click switches it: AppActions::twitch_on).
         if (open_stream_panel(to_design(event->position()))){
             return;
         }
@@ -16185,8 +16183,8 @@ const std::vector<Canvas::TourStep>& Canvas::tour_steps() const{
             "The capture card, the sound, the language, the theme and the console. Ctrl+F searches them."},
         {"app:claude", "Claude",
             "Ask Claude about a program or the log, or let AI Plays play a game. It needs an API key of your own."},
-        {"app:stream|app:obs|app:twitch|app:discord", "Stream",
-            "OBS, Twitch and Discord. A click on a logo switches it on or off, a right click opens its panel. Start stream goes live."},
+        {"app:stream|app:twitch|app:discord", "Stream",
+            "Twitch and Discord. A click on a logo switches it on or off, a right click opens its panel. Start stream goes live."},
         {"instances", "Installations",
             "Run a second installation next to this one, for example the phone and a Switch at the same time."},
         {"app:about", "About",
@@ -16565,31 +16563,6 @@ void Canvas::paint_app_menu(QPainter& painter){
 
 namespace{
 
-//  A logo like OBS Studio's, drawn here (no file of OBS): a disc with three
-//  lines of the ground that swirl around its middle.
-void draw_obs_logo(QPainter& painter, const QRectF& box, const QColor& color, const QColor& ground){
-    const QPointF c = box.center();
-    const double r = std::min(box.width(), box.height()) / 2.0;
-    painter.setPen(Qt::NoPen);
-    painter.setBrush(color);
-    painter.drawEllipse(c, r, r);
-    painter.save();
-    QPainterPath clip;
-    clip.addEllipse(c, r - 0.8, r - 0.8);
-    painter.setClipPath(clip);
-    painter.setPen(QPen(ground, std::max(1.2, r * 0.10), Qt::SolidLine, Qt::FlatCap));
-    painter.setBrush(Qt::NoBrush);
-    for (int k = 0; k < 3; k++){
-        //  Half a circle around each of three parts, from the rim to the middle.
-        const double degrees = -90.0 + 120.0 * k;
-        const double angle = degrees * 3.14159265358979 / 180.0;
-        const QPointF part(c.x() + std::cos(angle) * r * 0.42, c.y() + std::sin(angle) * r * 0.42);
-        const double pr = r * 0.42;
-        painter.drawArc(QRectF(part.x() - pr, part.y() - pr, 2 * pr, 2 * pr), (int)((180.0 - degrees) * 16), 200 * 16);
-    }
-    painter.restore();
-}
-
 //  A logo like Twitch's, drawn here: a speech bubble with a cut corner and
 //  two eyes.
 void draw_twitch_logo(QPainter& painter, const QRectF& box, const QColor& color, const QColor& inside){
@@ -16668,7 +16641,7 @@ const QColor DISCORD_BLURPLE(88, 101, 242);
 const QColor LIVE_RED(235, 64, 64);
 const QColor SWITCH_ON(67, 211, 111);
 
-//  The dot of a switch at the lower right of a logo (AppActions::obs_on):
+//  The dot of a switch at the lower right of a logo (AppActions::twitch_on):
 //  green when on, grey when off, a grey ring when it cannot be switched now.
 void draw_switch_dot(QPainter& painter, const QRectF& logo, int state){
     const QPointF c(logo.right() - 1, logo.bottom() - 1);
@@ -16718,9 +16691,6 @@ double Canvas::stream_menu_width() const{
     if (m_app.twitch){
         width += STREAM_ICON + 10 + 10;
     }
-    if (m_app.obs){
-        width += STREAM_ICON + 10 + 14;
-    }
     if (m_app.stream_state && m_app.stream_pressed){
         width += text_width(stream_font(), stream_text(m_app.stream_state().text)) + 56;
     }
@@ -16741,7 +16711,7 @@ QString Canvas::update_button_text() const{
 }
 
 //  The stream, left of the buttons along the top: "Start stream" with how
-//  it goes, and the logos of OBS and Twitch (their panels). Only in the main
+//  it goes, and the logos of Twitch and Discord (their panels). Only in the main
 //  window's screen, where the window gives them.
 void Canvas::paint_stream_menu(QPainter& painter, double right){
     if (!m_app_mode){
@@ -16788,24 +16758,6 @@ void Canvas::paint_stream_menu(QPainter& painter, double right){
         }
         add_hit("app:twitch", hit);
         right = hit.left() - 10;
-    }
-    if (m_app.obs){
-        const QRectF hit(right - ICON - 10, CY - 22, ICON + 10, 44);
-        const bool hover = hovered("app:obs");
-        const QRectF logo(hit.center().x() - ICON / 2, CY - ICON / 2, ICON, ICON);
-        const int on = m_app.obs_on ? m_app.obs_on() : 0;
-        draw_obs_logo(
-            painter, logo,
-            white(hover || on > 0 ? 0.95 : 0.62), QColor(0, 0, 0)
-        );
-        if (m_app.obs_on){
-            draw_switch_dot(painter, logo, on);
-        }
-        if (focused("app:obs")){
-            panel(painter, hit.adjusted(-4, -2, 4, 2), 12, QColor(), with_alpha(YELLOW, 0.9), 2.4);
-        }
-        add_hit("app:obs", hit);
-        right = hit.left() - 14;
     }
     if (m_app.stream_state && m_app.stream_pressed){
         StreamButtonState state = m_app.stream_state();
@@ -16887,9 +16839,7 @@ bool Canvas::open_stream_panel(const QPointF& at){
         return false;
     }
     std::function<void()> panel;
-    if (hit->id == "app:obs"){
-        panel = m_app.obs;
-    }else if (hit->id == "app:twitch"){
+    if (hit->id == "app:twitch"){
         panel = m_app.twitch;
     }else if (hit->id == "app:discord"){
         panel = m_app.discord;
@@ -16940,11 +16890,6 @@ bool Canvas::app_activate(const QString& id){
     }else if (id == "app:about"){
         if (m_app.about){
             m_app.about();
-        }
-    }else if (id == "app:obs"){
-        //  A click switches; the panel when it cannot (AppActions::obs_on).
-        if (!(m_app.obs_switch && m_app.obs_switch()) && m_app.obs){
-            m_app.obs();
         }
     }else if (id == "app:twitch"){
         if (!(m_app.twitch_switch && m_app.twitch_switch()) && m_app.twitch){
@@ -20640,9 +20585,8 @@ int run_setup_test(QApplication& application, const QString& folder){
         checker.check(g_test_options.saved == saved_before + 1, "after what was changed was kept");
     }
 
-    //  ---- the stream in the top bar: OBS, Twitch and Start stream (AIPlaysAll_Obs.h)
+    //  ---- the stream in the top bar: Twitch, Discord and Start stream (AIPlaysAll_StreamPanel.h)
     {
-        int obs = 0;
         int twitch = 0;
         int discord = 0;
         int pressed = 0;
@@ -20657,7 +20601,6 @@ int run_setup_test(QApplication& application, const QString& folder){
         actions.buttons = []{};
         actions.consoles = []{};
         actions.claude = [](bool){};
-        actions.obs = [&]{ obs++; };
         actions.twitch = [&]{ twitch++; };
         actions.discord = [&]{ discord++; };
         actions.stream_state = [&]{ return state; };
@@ -20671,24 +20614,21 @@ int run_setup_test(QApplication& application, const QString& folder){
         stream.start(nullptr);
         stream.show();
         stream.wait(2.5);
-        checker.check(stream.has_hit("app:obs") && stream.has_hit("app:twitch") && stream.has_hit("app:stream") && stream.has_hit("app:settings"),
-            "the top bar has the logos of OBS and Twitch, and Start stream");
+        checker.check(stream.has_hit("app:twitch") && stream.has_hit("app:stream") && stream.has_hit("app:settings"),
+            "the top bar has the logo of Twitch, and Start stream");
+        checker.check(!stream.has_hit("app:obs"), "the top bar has no OBS (the stream goes to Twitch without it)");
         checker.check(stream.has_hit("app:discord"), "the top bar has Discord's logo");
-        stream.click("app:obs");
         stream.click("app:twitch");
         stream.click("app:discord");
         stream.click("app:stream");
-        checker.check(obs == 1 && twitch == 1 && discord == 1 && pressed == 1, "each opens its own panel, or starts the stream");
+        checker.check(twitch == 1 && discord == 1 && pressed == 1, "each opens its own panel, or starts the stream");
 
         //  With their switches: a click switches, a right click opens the
         //  panel, and a switch that cannot be switched now opens the panel.
         {
-            int obs_state = 0;
             int twitch_state = 1;
             int discord_state = -1;
             AppActions switched = actions;
-            switched.obs_on = [&]{ return obs_state; };
-            switched.obs_switch = [&]{ obs_state = obs_state > 0 ? 0 : 1; return true; };
             switched.twitch_on = [&]{ return twitch_state; };
             switched.twitch_switch = [&]{ twitch_state = twitch_state > 0 ? 0 : 1; return true; };
             switched.discord_on = [&]{ return discord_state; };
@@ -20699,17 +20639,14 @@ int run_setup_test(QApplication& application, const QString& folder){
             switches.start(nullptr);
             switches.show();
             switches.wait(2.5);
-            const int obs_before = obs;
             const int twitch_before = twitch;
             const int discord_before = discord;
-            switches.click("app:obs");
             switches.click("app:twitch");
-            checker.check(obs_state == 1 && twitch_state == 0 && obs == obs_before && twitch == twitch_before,
-                "a click on the logos of OBS and Twitch switches them, without the panel");
+            checker.check(twitch_state == 0 && twitch == twitch_before,
+                "a click on the logo of Twitch switches it, without the panel");
             switches.click("app:discord");
             checker.check(discord == discord_before + 1, "a switch that cannot be switched now opens its panel");
-            checker.check(switches.right_click("app:obs") && switches.right_click("app:twitch") &&
-                obs == obs_before + 1 && twitch == twitch_before + 1 && obs_state == 1,
+            checker.check(switches.right_click("app:twitch") && twitch == twitch_before + 1 && twitch_state == 0,
                 "a right click on a logo opens its panel, and switches nothing");
             switches.wait(0.2);
             save(switches, folder, "setup-stream-top-bar-switches");
@@ -20760,7 +20697,7 @@ int run_setup_test(QApplication& application, const QString& folder){
             save(stream, folder, "setup-stream-top-bar-steps");
             bool above = stream.page_name() == "console";
             double left = DW;
-            for (const char* id : {"app:stream", "app:obs", "app:twitch", "app:discord", "app:settings", "app:claude", "app:buttons", "app:consoles", "app:about"}){
+            for (const char* id : {"app:stream", "app:twitch", "app:discord", "app:settings", "app:claude", "app:buttons", "app:consoles", "app:about"}){
                 QRectF rect;
                 if (stream.hit_rect(id, rect)){
                     above = above && rect.bottom() <= 60;
@@ -20778,7 +20715,6 @@ int run_setup_test(QApplication& application, const QString& folder){
 
         //  Without them (a window that gives none): none are drawn.
         AppActions plain = actions;
-        plain.obs = nullptr;
         plain.twitch = nullptr;
         plain.discord = nullptr;
         plain.stream_state = nullptr;
@@ -20789,12 +20725,12 @@ int run_setup_test(QApplication& application, const QString& folder){
         without.start(nullptr);
         without.show();
         without.wait(2.5);
-        checker.check(!without.has_hit("app:obs") && !without.has_hit("app:twitch") && !without.has_hit("app:discord") && !without.has_hit("app:stream"),
+        checker.check(!without.has_hit("app:twitch") && !without.has_hit("app:discord") && !without.has_hit("app:stream"),
             "a window without them draws none");
 
         QString log;
-        const int failed = Obs::run_obs_self_check(log);
-        checker.check(failed == 0, "the WebSocket frames and the password of OBS:\n" + log);
+        const int failed = StreamPanel::run_stream_self_check(log);
+        checker.check(failed == 0, "the stream (layout, picture of the card, encoding):\n" + log);
 
         QString discord_log;
         const int discord_failed = Discord::run_discord_self_check(discord_log);
@@ -20819,7 +20755,6 @@ int run_setup_test(QApplication& application, const QString& folder){
         actions.consoles = []{};
         actions.claude = [](bool){};
         actions.installations = []{};
-        actions.obs = []{};
         actions.twitch = []{};
         actions.tour = true;
         actions.tour_done = [&]{ tour_done++; };

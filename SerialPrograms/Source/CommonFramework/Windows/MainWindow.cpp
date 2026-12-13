@@ -56,7 +56,7 @@
 #include "AIPlaysAll/AIPlaysAll_Discord.h"
 #include "AIPlaysAll/AIPlaysAll_RunStats.h"
 #include "AIPlaysAll/AIPlaysAll_CardClaim.h"
-#include "AIPlaysAll/AIPlaysAll_Obs.h"
+#include "AIPlaysAll/AIPlaysAll_StreamPanel.h"
 #include "AIPlaysAll/AIPlaysAll_DirectStream.h"
 #include "AIPlaysAll/AIPlaysAll_TwitchStream.h"
 #include "AIPlaysAll/AIPlaysAll_Embed.h"
@@ -251,13 +251,6 @@ MainWindow::MainWindow(QWidget* parent, bool app_test)
             if (AIPlaysAll::DirectStream::running()){
                 return "it streams";
             }
-            {
-                using AIPlaysAll::Obs::State;
-                const AIPlaysAll::Obs::Status& obs = AIPlaysAll::Obs::obs().status();
-                if (obs.state == State::LIVE || obs.state == State::STARTING || obs.state == State::RECONNECTING || obs.recording){
-                    return "OBS streams or records";
-                }
-            }
             //  A card of its own still open after the other installation's
             //  program took its card: this one shows another console (two
             //  consoles at once, 10 December 2026).
@@ -357,8 +350,6 @@ void MainWindow::open_start_panel(const QString& panel){
         show_window_panel(WindowPanel::BUTTONS);
     }else if (panel == "consoles"){
         show_window_panel(WindowPanel::CONSOLES);
-    }else if (panel == "obs"){
-        show_window_panel(WindowPanel::OBS);
     }else if (panel == "twitch"){
         show_window_panel(WindowPanel::TWITCH);
     }else if (panel == "discord"){
@@ -670,16 +661,10 @@ void MainWindow::show_window_panel(WindowPanel panel){
         m_panel->show_panel(AIPlaysAll::tr_ui("Consoles"), guide, options);
         break;
     }
-    case WindowPanel::OBS:
-        //  Made anew each time; its settings are written when it is put away.
-        options.wide = true;
-        options.own = true;
-        m_panel->show_panel(AIPlaysAll::tr_ui("OBS Studio"), AIPlaysAll::Obs::make_obs_panel(m_panel), options);
-        break;
     case WindowPanel::TWITCH:
         options.wide = true;
         options.own = true;
-        m_panel->show_panel(AIPlaysAll::tr_ui("Twitch stream"), AIPlaysAll::Obs::make_twitch_panel(m_panel), options);
+        m_panel->show_panel(AIPlaysAll::tr_ui("Twitch stream"), AIPlaysAll::StreamPanel::make_twitch_panel(m_panel), options);
         break;
     case WindowPanel::DISCORD:
         //  Made anew each time; its settings are written when it is put away.
@@ -1235,12 +1220,9 @@ void MainWindow::make_app_view(bool test){
     actions.runs = [this]{
         show_window_panel(WindowPanel::RUNS);
     };
-    //  The stream: OBS, Twitch and "Start stream" (AIPlaysAll_Obs.h). Not in a
-    //  run of the tests: the connection to OBS is made at the first look.
+    //  The stream: Twitch and "Start stream" (AIPlaysAll_StreamPanel.h). Not in
+    //  a run of the tests.
     if (!test && !AIPlaysAll::is_test_run()){
-        actions.obs = [this]{
-            show_window_panel(WindowPanel::OBS);
-        };
         actions.twitch = [this]{
             show_window_panel(WindowPanel::TWITCH);
         };
@@ -1248,37 +1230,8 @@ void MainWindow::make_app_view(bool test){
             show_window_panel(WindowPanel::DISCORD);
         };
         //  A click on a logo switches it, with a dot for on or off; a right
-        //  click opens its panel (AppActions::obs_on). The panel opens too
-        //  when it cannot be switched (OBS not found or on another computer,
-        //  no Twitch channel). OBS: the logo opens OBS and connects, or
-        //  closes OBS (asked first while live).
-        actions.obs_on = []{
-            return AIPlaysAll::Obs::obs().logo_state();
-        };
-        actions.obs_switch = [this]{
-            using AIPlaysAll::Obs::State;
-            AIPlaysAll::Obs::Connection& obs = AIPlaysAll::Obs::obs();
-            const int on = obs.logo_state();
-            if (on < 0){
-                return false;
-            }
-            if (on == 0){
-                //  The first time the panel opens too, with its steps.
-                return obs.open_from_logo() && AIPlaysAll::Obs::obs_steps_done();
-            }
-            const State state = obs.status().state;
-            if (state == State::LIVE || state == State::RECONNECTING || state == State::STARTING || obs.status().recording){
-                AIPlaysAll::confirm_in_panel(
-                    this, AIPlaysAll::tr_ui("Close OBS"),
-                    AIPlaysAll::tr_ui("OBS is streaming or recording. Close OBS? That stops the stream and the recording."),
-                    AIPlaysAll::tr_ui("Close OBS"),
-                    []{ (void)AIPlaysAll::Obs::obs().close_obs(); }
-                );
-                return true;
-            }
-            //  Not found: the panel opens, with why in its tab Debug.
-            return obs.close_obs();
-        };
+        //  click opens its panel (AppActions::twitch_on). The panel opens too
+        //  when it cannot be switched (no Twitch channel).
         actions.twitch_on = []{
             return AIPlaysAll::Twitch::global_twitch_settings().CHAT_DETOURS ? 1 : 0;
         };
@@ -1314,64 +1267,26 @@ void MainWindow::make_app_view(bool test){
         //  The status in Discord and the messages of the stream (once).
         AIPlaysAll::Discord::start();
         actions.stream_state = []{
-            using AIPlaysAll::Obs::State;
             using Look = AIPlaysAll::StreamButtonState::Look;
-            //  AIPlaysAll: the stream without OBS (panel Twitch), when it is on.
-            if (AIPlaysAll::DirectStream::in_use() || AIPlaysAll::DirectStream::running()){
-                using Direct = AIPlaysAll::DirectStream::State;
-                const AIPlaysAll::DirectStream::Status direct = AIPlaysAll::DirectStream::status();
-                AIPlaysAll::StreamButtonState out;
-                switch (direct.state){
-                case Direct::LIVE:
-                    out.look = direct.picture ? Look::LIVE : Look::PROBLEM;
-                    out.text = direct.picture
-                        ? AIPlaysAll::tr_ui("Live %1").arg(AIPlaysAll::Obs::duration_text(direct.live_ms))
-                        : AIPlaysAll::tr_ui("Live %1, no picture").arg(AIPlaysAll::Obs::duration_text(direct.live_ms));
-                    break;
-                case Direct::STARTING:
-                case Direct::RECONNECTING:
-                case Direct::STOPPING:
-                    out.look = Look::BUSY;
-                    out.text = AIPlaysAll::DirectStream::state_text(direct.state);
-                    break;
-                case Direct::OFF:
-                    out.look = direct.error.isEmpty() ? Look::IDLE : Look::PROBLEM;
-                    out.text = AIPlaysAll::tr_ui("Start stream");
-                    break;
-                }
-                return out;
-            }
-            const AIPlaysAll::Obs::Status& status = AIPlaysAll::Obs::obs().status();
+            //  AIPlaysAll streams to Twitch itself (panel Twitch).
+            using Direct = AIPlaysAll::DirectStream::State;
+            const AIPlaysAll::DirectStream::Status direct = AIPlaysAll::DirectStream::status();
             AIPlaysAll::StreamButtonState out;
-            //  A new try on its own while OBS is closed: shown as before the try.
-            const State state = status.state == State::CONNECTING && status.quiet_retry ? State::NO_OBS : status.state;
-            switch (state){
-            case State::LIVE:
-                out.look = Look::LIVE;
-                out.text = AIPlaysAll::tr_ui("Live %1").arg(AIPlaysAll::Obs::duration_text(status.live_ms));
-                //  The phone is streamed, and its picture is gone.
-                if (status.phone_lost){
-                    out.look = Look::PROBLEM;
-                    out.text = AIPlaysAll::tr_ui("Live %1, no phone").arg(AIPlaysAll::Obs::duration_text(status.live_ms));
-                }
+            switch (direct.state){
+            case Direct::LIVE:
+                out.look = direct.picture ? Look::LIVE : Look::PROBLEM;
+                out.text = direct.picture
+                    ? AIPlaysAll::tr_ui("Live %1").arg(AIPlaysAll::StreamPanel::duration_text(direct.live_ms))
+                    : AIPlaysAll::tr_ui("Live %1, no picture").arg(AIPlaysAll::StreamPanel::duration_text(direct.live_ms));
                 break;
-            case State::RECONNECTING:
-            case State::STARTING:
-            case State::STOPPING:
-            case State::OPENING_OBS:
-            case State::CONNECTING:
+            case Direct::STARTING:
+            case Direct::RECONNECTING:
+            case Direct::STOPPING:
                 out.look = Look::BUSY;
-                out.text = AIPlaysAll::Obs::state_text(status.state);
+                out.text = AIPlaysAll::DirectStream::state_text(direct.state);
                 break;
-            case State::NO_PASSWORD:
-            case State::WRONG_PASSWORD:
-                out.look = Look::PROBLEM;
-                out.text = AIPlaysAll::tr_ui("OBS: password");
-                break;
-            case State::OFF:
-            case State::NO_OBS:
-            case State::READY:
-                out.look = status.error.isEmpty() ? Look::IDLE : Look::PROBLEM;
+            case Direct::OFF:
+                out.look = direct.error.isEmpty() ? Look::IDLE : Look::PROBLEM;
                 out.text = AIPlaysAll::tr_ui("Start stream");
                 break;
             }
@@ -1390,67 +1305,26 @@ void MainWindow::make_app_view(bool test){
             return AIPlaysAll::newer_build_tip();
         };
         actions.stream_pressed = [this]{
-            using AIPlaysAll::Obs::State;
-            //  AIPlaysAll: the stream without OBS (panel Twitch), when it is on.
-            if (AIPlaysAll::DirectStream::in_use() || AIPlaysAll::DirectStream::running()){
-                if (AIPlaysAll::DirectStream::running()){
-                    const AIPlaysAll::DirectStream::Status direct = AIPlaysAll::DirectStream::status();
-                    if (direct.state == AIPlaysAll::DirectStream::State::LIVE && AIPlaysAll::Obs::obs_settings().ASK_BEFORE_STOP){
-                        AIPlaysAll::confirm_in_panel(
-                            this, AIPlaysAll::tr_ui("Stop stream"),
-                            AIPlaysAll::tr_ui("Stop the stream? It has been live for %1.").arg(AIPlaysAll::Obs::duration_text(direct.live_ms)),
-                            AIPlaysAll::tr_ui("Stop stream"),
-                            []{ AIPlaysAll::DirectStream::stop(); }
-                        );
-                        return;
-                    }
-                    AIPlaysAll::DirectStream::stop();
-                    return;
-                }
-                QString error;
-                if (!AIPlaysAll::DirectStream::start(error)){
-                    //  Something to set first (the key): the panel says what.
-                    show_window_panel(WindowPanel::TWITCH);
-                }
-                return;
-            }
-            AIPlaysAll::Obs::Connection& obs = AIPlaysAll::Obs::obs();
-            switch (obs.status().state){
-            case State::LIVE:
-            case State::RECONNECTING:
-                if (AIPlaysAll::Obs::obs_settings().ASK_BEFORE_STOP){
+            //  AIPlaysAll streams to Twitch itself (panel Twitch).
+            if (AIPlaysAll::DirectStream::running()){
+                const AIPlaysAll::DirectStream::Status direct = AIPlaysAll::DirectStream::status();
+                if (direct.state == AIPlaysAll::DirectStream::State::LIVE && AIPlaysAll::DirectStream::direct_settings().ASK_BEFORE_STOP){
                     //  Asked in the panel of the window, not in a window of its own.
                     AIPlaysAll::confirm_in_panel(
                         this, AIPlaysAll::tr_ui("Stop stream"),
-                        AIPlaysAll::tr_ui("Stop the stream? It has been live for %1.").arg(AIPlaysAll::Obs::duration_text(obs.status().live_ms)),
+                        AIPlaysAll::tr_ui("Stop the stream? It has been live for %1.").arg(AIPlaysAll::StreamPanel::duration_text(direct.live_ms)),
                         AIPlaysAll::tr_ui("Stop stream"),
-                        []{ AIPlaysAll::Obs::obs().stop_stream(); }
+                        []{ AIPlaysAll::DirectStream::stop(); }
                     );
                     return;
                 }
-                obs.stop_stream();
+                AIPlaysAll::DirectStream::stop();
                 return;
-            case State::STARTING:
-            case State::STOPPING:
-            case State::OPENING_OBS:
-            case State::CONNECTING:
-                return;
-            case State::READY:
-                if (!obs.start_stream()){
-                    show_window_panel(WindowPanel::OBS);
-                }
-                return;
-            case State::OFF:
-            case State::NO_PASSWORD:
-            case State::WRONG_PASSWORD:
-                //  Something to set first: the panel says what.
-                show_window_panel(WindowPanel::OBS);
-                return;
-            case State::NO_OBS:
-                if (!obs.start_stream()){
-                    show_window_panel(WindowPanel::OBS);
-                }
-                return;
+            }
+            QString error;
+            if (!AIPlaysAll::DirectStream::start(error)){
+                //  Something to set first (the key): the panel says what.
+                show_window_panel(WindowPanel::TWITCH);
             }
         };
     }

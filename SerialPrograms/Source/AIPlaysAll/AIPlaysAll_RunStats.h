@@ -12,8 +12,7 @@
  *
  *  The panel "Runs" (the button next to "Copy for Claude" on the programs
  *  page) shows the totals of a day, a week or all runs, and the runs
- *  themselves. AIPlaysAll-Runs.txt next to it has the totals of today in
- *  two lines, for a Text source of OBS ("Read from file").
+ *  themselves.
  *
  */
 
@@ -81,9 +80,8 @@ QString totals_text(const Totals& totals);
 //  "5 h 12 min", "12 min", "40 s"
 QString duration_text(int64_t ms);
 
-//  The file of the list, and the one for OBS.
+//  The file of the list.
 QString runs_path();
-QString obs_text_path();
 //  Oldest first. Lines that are not a run are skipped.
 std::vector<Run> read_runs(const QString& path);
 //  Adds the run (the list keeps the last 1000).

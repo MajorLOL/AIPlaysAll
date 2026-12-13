@@ -1,17 +1,16 @@
-/*  AIPlaysAll Direct Stream: the scene of a stream without OBS
+/*  AIPlaysAll Direct Stream: the scene of the stream
  *
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  What OBS puts around the game with "Prepare everything" (the panel OBS),
- *  drawn by AIPlaysAll itself on the picture of the stream without OBS
- *  (AIPlaysAll_DirectStream.h):
+ *  What goes around the game on the stream, drawn by AIPlaysAll itself on
+ *  the picture of the stream (AIPlaysAll_DirectStream.h):
  *
- *    - The game where "Prepare everything" puts it (Obs::scene_layout()):
+ *    - The game where StreamPanel::scene_layout() puts it:
  *      all of the picture, or the left part with the chat as a column on
  *      the right.
  *    - The overlay of the chat's game (vote, detour, timer, shiny alarm),
- *      drawn like the page /overlay for OBS, while a program reads the chat
+ *      while a program reads the chat
  *      (Twitch::Stream gives its status here).
  *    - The chat column: the chat of the channel, read without an account
  *      ("justinfan", as anyone may read a channel), newest at the bottom.

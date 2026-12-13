@@ -457,10 +457,6 @@ DebugLog& twitch_debug(){
     static DebugLog log;
     return log;
 }
-DebugLog& obs_debug(){
-    static DebugLog log;
-    return log;
-}
 
 
 
@@ -771,14 +767,6 @@ TwitchStreamOption::TwitchStreamOption()
         LockMode::LOCK_WHILE_RUNNING,
         5.00, 0, 1000
     )
-    , OVERLAY_PORT(
-        "<b>Overlay for OBS, port:</b><br>In OBS, add a <i>Browser</i> source with the address "
-        "http://127.0.0.1:8765/overlay (with this port), 600 x 300. It shows the vote, the detour and its "
-        "timer. /info shows what the chat can do. The same lines are in the file Twitch-status.txt in the "
-        "settings folder, for a <i>Text</i> source. 0: no overlay.",
-        LockMode::LOCK_WHILE_RUNNING,
-        OVERLAY_PORT_DEFAULT, 0, 65535
-    )
 {
     PA_ADD_STATIC(TEXT);
     PA_ADD_OPTION(CHAT_DETOURS);
@@ -805,7 +793,6 @@ TwitchStreamOption::TwitchStreamOption()
     PA_ADD_OPTION(MODEL);
     PA_ADD_OPTION(MAX_COST);
     PA_ADD_OPTION(STREAM_BUDGET);
-    PA_ADD_OPTION(OVERLAY_PORT);
 }
 
 namespace{
@@ -906,28 +893,15 @@ Stream::Stream(Logger& logger, const TwitchStreamOption& option, std::string gam
     , m_hall_path(SETTINGS_PATH() + "Twitch-hall-of-fame.json")
     , m_coins_path(SETTINGS_PATH() + "Twitch-coins.json")
     , m_connected(false)
-    , m_status_file(SETTINGS_PATH() + "Twitch-status.txt")
 {
     m_hall = load_hall(m_hall_path);
     if (m_poll.rules().coins.on){
         m_poll.bank().load(load_coins(m_coins_path, m_last_day));
     }
-    //  The stream without OBS draws the same overlay itself.
+    //  The stream draws the overlay of the chat's game on its picture.
     m_direct_overlay = DirectStream::add_overlay_source([this]{
         return status();
     });
-    const uint16_t port = option.OVERLAY_PORT;
-    if (port != 0){
-        m_overlay = std::make_unique<OverlayServer>(
-            m_logger, port,
-            [this]{
-                return status();
-            },
-            [this]{
-                return hall();
-            }
-        );
-    }
     if (m_channel.empty()){
         m_logger.log("Twitch: no channel is set: the chat is not read.", COLOR_ORANGE);
         twitch_debug().add("A program with a Twitch stream started, but no channel is set: the chat is not read.", true);
@@ -952,7 +926,6 @@ Stream::Stream(Logger& logger, const TwitchStreamOption& option, std::string gam
 
 Stream::~Stream(){
     DirectStream::remove_overlay_source(m_direct_overlay);
-    m_overlay.reset();
     //  What the run of the story did, as the last line (the program's
     //  progress has just ended: its last state is kept).
     const std::string last_words = m_run_news ? run_end_line(last_story_progress(), m_game, m_created_ms, now_ms()) : std::string();
@@ -1302,7 +1275,6 @@ void Stream::run(){
             connection.send("PRIVMSG #" + m_channel + " :" + to_say);
             said_last = to_say;
         }
-        m_status_file.write(status());
     }
     if (!last_words.empty() && connection.is_open() && m_joined){
         connection.send("PRIVMSG #" + m_channel + " :" + last_words);

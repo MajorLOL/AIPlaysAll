@@ -6,8 +6,8 @@
  *  A program that plays a story (FRLG AutoStory) tells here where it is:
  *  the chapter and the part of the story, the step in it and what that
  *  step does, the last save (the place a failure goes back to), the
- *  badges, and a line when it goes back to that save. The overlay for OBS
- *  (AIPlaysAll_TwitchOverlay.h) shows it at the top of its card, also
+ *  badges, and a line when it goes back to that save. The overlay of the
+ *  stream (AIPlaysAll_DirectStreamScene.h) shows it at the top of its card, also
  *  without the Twitch chat, so that viewers and the streamer see where the
  *  program is.
  *

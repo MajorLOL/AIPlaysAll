@@ -32,7 +32,7 @@ flowchart LR
     program -- presses --> board[Board<br>ESP32 / Pico W, serial]
     board -- controller --> console
     program <-- requests --> claude[Claude API<br>AI Plays, Claude panel]
-    video --> cardfeed[CardFeed :8767<br>to OBS]
+    video --> cardfeed[CardFeed :8767<br>to another installation]
     program --> health[RunHealth, log,<br>Copy for Claude, test log zip]
 ```
 
@@ -40,11 +40,11 @@ flowchart LR
 - **Waiting** goes through `wait_until` with a timeout multiplied by the factor of `AIPlaysAll_WaitTimes` (1 to 3, from the computer, the card and the game).
 - **AI Plays** (`ClaudePlays/`) is a program like the others: Claude chooses the actions, the program carries them out with the console's timing (`ClaudePlays_Consoles`, measured by `ClaudePlays_Calibrate`), and FireRed/LeafGreen hand it whole routines (battles, walks, saving). With *Who plays: Claude Code*, the user's own Claude Code drives it over MCP on 127.0.0.1:28417.
 
-**The phone** has no capture card or board. The agent of `Mobile/agent` (on a Raspberry Pi, port 8765, or in AIPlaysAll itself with the phone on USB, `AIPlaysAll_PhoneUsb`) gives the picture (H.264 or JPEG) and takes the touches; the Pokémon GO loop in C++ (`AIPlaysAll_PokemonGoLoop`, `AIPlaysAll_PokemonGoPhone`) plays. The Python bot in `Mobile/` is the reference it is held to (golden files). `AIPlaysAll_PhoneFeed` (:8766) passes the phone's picture on to OBS.
+**The phone** has no capture card or board. The agent of `Mobile/agent` (on a Raspberry Pi, port 8765, or in AIPlaysAll itself with the phone on USB, `AIPlaysAll_PhoneUsb`) gives the picture (H.264 or JPEG) and takes the touches; the Pokémon GO loop in C++ (`AIPlaysAll_PokemonGoLoop`, `AIPlaysAll_PokemonGoPhone`) plays. The Python bot in `Mobile/` is the reference it is held to (golden files).
 
 **Installations.** The main window (`AIPlaysAll_Host`) runs each installation as a process of its own (`AIPlaysAll.exe --installation <id> --embed-in <window>`), with its own settings folder, capture card and board (`AIPlaysAll_Instances`). Windows gives a card to one process at a time: `AIPlaysAll_CardClaim` says which installation has it, and a second one on the same card shows the first one's picture. Each installation's board has its own COM port.
 
-**Around it:** the Twitch overlay and chat (127.0.0.1:8765/overlay), OBS over its WebSocket, streaming without OBS (FFmpeg of Qt), the watch page in the browser (:8770), the updater (`AIPlaysAll_Update`, checks the zip's SHA-256), the self-test (`--self-test`) and the crash report.
+**Around it:** the Twitch chat, AIPlaysAll's own stream to Twitch with its overlay and chat column (FFmpeg of Qt, no OBS), the watch page in the browser (:8770), the updater (`AIPlaysAll_Update`, checks the zip's SHA-256), the self-test (`--self-test`) and the crash report.
 ## Translations
 
 The English text stays in the source. A language is a file, `Resources/lang/<code>.json`: the English text as the key, the translation as the value, plus small files per change in `Resources/lang/<code>/`. A file `Languages/<code>.json` next to the program wins over the built-in one, so a translation can be added or fixed without building. Everything a user reads is translated: the setup, AIPlaysAll's own windows, Claude's panel, the Global Settings and the option texts of the programs. German, French and Spanish are machine translations (marked `@quality` in their files). Names of programs and games, and the game terms that a program reads from the screen, stay English. What goes to the model (the instructions, the tool descriptions, the tool results) stays English on purpose, because Claude works best with it; Claude answers in the language of the user.

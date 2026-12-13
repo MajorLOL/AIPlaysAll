@@ -415,9 +415,9 @@ struct AppVideo{
 struct StreamButtonState{
     enum class Look{
         IDLE,       //  not live: a click starts the stream
-        BUSY,       //  starting, stopping, opening OBS
+        BUSY,       //  starting, stopping, connecting again
         LIVE,
-        PROBLEM,    //  OBS does not answer, or wants its password: a click opens the panel OBS
+        PROBLEM,    //  something went wrong (no picture, an error): a click opens the panel Twitch
     };
     Look look = Look::IDLE;
     QString text;   //  in the language of the program ("Start stream", "Live 1:02:33")
@@ -463,24 +463,20 @@ struct AppActions{
     std::function<void()> buttons;      //  the diagram of the buttons
     std::function<void()> consoles;     //  the guide of the consoles (AIPlaysAll_ConsoleGuide.h)
     std::function<void()> runs;         //  the statistics of the runs (AIPlaysAll_RunStats.h), next to Copy for Claude
-    //  The stream (AIPlaysAll_Obs.h): the panels "OBS" and "Twitch", with their
-    //  logos in the top bar, and "Start stream", that shows how the stream
-    //  of OBS goes (stream_state) and starts or stops it (stream_pressed).
+    //  The stream (AIPlaysAll_StreamPanel.h): the panel "Twitch", with its
+    //  logo in the top bar, and "Start stream", that shows how the stream
+    //  goes (stream_state) and starts or stops it (stream_pressed).
     //  Empty: not drawn.
-    std::function<void()> obs;
     std::function<void()> twitch;
     //  Discord (AIPlaysAll_Discord.h): its logo opens its panel.
     std::function<void()> discord;
-    //  The switch behind each of the three logos: a click on the logo turns
+    //  The switch behind each of the two logos: a click on the logo turns
     //  it on or off, and a dot on the logo says which (green: on, grey: off).
-    //  A right click opens the panel. OBS: the game in OBS (the source
-    //  "AIPlaysAll game" of AIPlaysAll_CardFeed); Twitch: the chat that may
-    //  deviate; Discord: the status under your name.
+    //  A right click opens the panel. Twitch: the chat that may deviate;
+    //  Discord: the status under your name.
     //  "*_on": 1 on, 0 off, -1 it cannot be switched now (a click opens the
     //  panel then). "*_switch": false when it could not be switched: the
     //  panel is opened. Empty: a click opens the panel, and no dot is drawn.
-    std::function<int()> obs_on;
-    std::function<bool()> obs_switch;
     std::function<int()> twitch_on;
     std::function<bool()> twitch_switch;
     std::function<int()> discord_on;

@@ -1,4 +1,4 @@
-/*  AIPlaysAll Card Feed: the picture of the capture card for OBS
+/*  AIPlaysAll Card Feed: the picture of the capture card for another installation
  *
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
@@ -12,11 +12,13 @@
 #include <QBuffer>
 #include <QCoreApplication>
 #include <QDateTime>
+#include <QEventLoop>
 #include <QHostAddress>
 #include <QImage>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QList>
+#include <QJsonParseError>
 #include <QPointer>
 #include <QTcpSocket>
 #include <QThreadPool>
@@ -28,7 +30,6 @@
 #include "CommonFramework/VideoPipeline/Backends/VideoFrameConversion.h"
 #include "CommonFramework/VideoPipeline/Backends/VideoFrameQt.h"
 #include "AIPlaysAll_Language.h"
-#include "AIPlaysAll_PhoneFeed.h"
 #include "AIPlaysAll_DirectStream.h"
 #include "AIPlaysAll_CardClaim.h"
 #include "AIPlaysAll_Firmware.h"
@@ -46,7 +47,7 @@ namespace{
 const qint64 RELEASE_MS = 10000;
 //  The card is "there" when a picture came in this long.
 const qint64 RECENT_MS = 3000;
-//  A picture is sent again after this long (a still game), so OBS sees the
+//  A picture is sent again after this long (a still game), so the viewer sees the
 //  connection is alive.
 const qint64 REPEAT_MS = 1000;
 const qint64 MAX_WAITING = 4 * 1024 * 1024;
@@ -90,7 +91,7 @@ bool latest_jpeg(QByteArray& jpeg, quint64& serial){
 }
 
 //  Not QVideoFrame::toImage(): on some computers the memory of the process
-//  grows with each one (VideoFrameConversion.h), and OBS asks for 30-60
+//  grows with each one (VideoFrameConversion.h), and a viewer asks for 30-60
 //  pictures a second.
 VideoFrameConverter& converter(){
     static VideoFrameConverter converter(global_logger_tagged());
@@ -98,7 +99,7 @@ VideoFrameConverter& converter(){
 }
 
 void encode(QVideoFrame frame, int width, int height){
-    UsageScope usage(UsagePart::OBS_CARD);
+    UsageScope usage(UsagePart::CARD_FEED);
     const ImageRGB32 converted = converter().convert(frame);
     frame = QVideoFrame();
     QImage image = converted ? to_QImage_ref(converted) : QImage();
@@ -153,8 +154,6 @@ QString status_text(bool* ok){
 
 
 
-const char* const OBS_SOURCE_BASE = "AIPlaysAll game";
-
 namespace{
 //  2 for "2", 0 for installation 1, the main window or an id that is not a
 //  number from 2 to 99.
@@ -177,12 +176,92 @@ QString page_url(){
     return QString("http://127.0.0.1:%1/card").arg(card_port());
 }
 
-QString obs_source_for(const QString& installation){
-    const int number = installation_number(installation);
-    return number == 0 ? QString(OBS_SOURCE_BASE) : QString("%1 %2").arg(OBS_SOURCE_BASE).arg(number);
+QByteArray stream_part(const QByteArray& jpeg){
+    return "--frame\r\nContent-Type: image/jpeg\r\nContent-Length: " + QByteArray::number(jpeg.size()) +
+        "\r\n\r\n" + jpeg + "\r\n";
 }
-QString obs_source(){
-    return obs_source_for(QString::fromStdString(current_instance()));
+
+Holder holder_of_reply(const QByteArray& reply){
+    const qsizetype end = reply.indexOf("\r\n\r\n");
+    if (end < 0){
+        return reply.isEmpty() ? Holder::SILENT : Holder::OTHER;
+    }
+    const QByteArray head = reply.left(end);
+    const qsizetype line_end = head.indexOf("\r\n");
+    const QByteArray status_line = line_end < 0 ? head : head.left(line_end);
+    if (!status_line.startsWith("HTTP/1.") || !status_line.contains(" 200")){
+        return Holder::OTHER;
+    }
+    QJsonParseError parse_error;
+    const QJsonDocument document = QJsonDocument::fromJson(reply.mid(end + 4), &parse_error);
+    if (parse_error.error != QJsonParseError::NoError || !document.isObject()){
+        return Holder::OTHER;
+    }
+    const QJsonObject object = document.object();
+    //  The /status of CardFeed: {"ok": ..., "text": ...}.
+    if (object.value("ok").isBool() && object.value("text").isString()){
+        return Holder::AIPLAYSALL;
+    }
+    return Holder::OTHER;
+}
+
+Holder ask_holder(uint16_t port, int timeout_ms){
+    //  (A timer of the window may ask again while this waits.)
+    static bool asking = false;
+    if (asking){
+        return Holder::CHECKING;
+    }
+    asking = true;
+    QByteArray data;
+    QEventLoop loop;
+    QTimer timer;
+    timer.setSingleShot(true);
+    QTcpSocket socket;
+    QObject::connect(&timer, &QTimer::timeout, &loop, &QEventLoop::quit);
+    QObject::connect(&socket, &QTcpSocket::connected, &loop, [&socket, port]{
+        socket.write("GET /status HTTP/1.1\r\nHost: 127.0.0.1:" + QByteArray::number(port) + "\r\nConnection: close\r\n\r\n");
+    });
+    QObject::connect(&socket, &QTcpSocket::readyRead, &loop, [&socket, &data, &loop]{
+        data += socket.readAll();
+        if (data.size() > 64 * 1024 || holder_of_reply(data) == Holder::AIPLAYSALL){
+            loop.quit();
+        }
+    });
+    QObject::connect(&socket, &QTcpSocket::disconnected, &loop, &QEventLoop::quit);
+    QObject::connect(&socket, &QAbstractSocket::errorOccurred, &loop, &QEventLoop::quit);
+    socket.connectToHost(QHostAddress(QHostAddress::LocalHost), port);
+    timer.start(timeout_ms);
+    if (socket.state() != QAbstractSocket::UnconnectedState){
+        loop.exec(QEventLoop::ExcludeUserInputEvents);
+    }
+    timer.stop();
+    data += socket.readAll();
+    socket.disconnect();
+    socket.abort();
+    asking = false;
+    return holder_of_reply(data);
+}
+
+QString holder_advice(uint16_t port, Holder holder, bool translated){
+    const char* text = nullptr;
+    switch (holder){
+    case Holder::SILENT:
+        text =
+            "Port %1 is held by a program that does not answer, most likely an old AIPlaysAll that hangs. "
+            "Close it: open Task Manager (Ctrl+Shift+Esc) and end the AIPlaysAll that says \"Not responding\" "
+            "or has no window; or type \"netstat -ano | findstr :%1\" in a command prompt: the last number is "
+            "the process id (the PID column of Task Manager). Then try again.";
+        break;
+    case Holder::OTHER:
+        text =
+            "Port %1 is held by another program, not by AIPlaysAll. Close that program: "
+            "\"netstat -ano | findstr :%1\" in a command prompt shows its process id (the last number, "
+            "the PID column of Task Manager). Then try again.";
+        break;
+    default:
+        return QString();
+    }
+    return (translated ? tr_ui(text) : QString::fromUtf8(text)).arg(port);
 }
 
 const QByteArray& card_page(){
@@ -250,7 +329,7 @@ void quality_limits(Quality quality, int& width, int& height, int& interval_ms){
 }
 
 void offer(const QVideoFrame& frame){
-    //  The stream without OBS takes the same pictures.
+    //  The stream to Twitch takes the same pictures.
     DirectStream::offer(frame);
     const qint64 now = now_ms();
     g_last_offer_ms.store(now);
@@ -384,8 +463,8 @@ void Server::on_check(){
             if (m_said_busy && (!in_use || now - m_busy_asked_ms < 30000)){
                 return;
             }
-            const PhoneFeed::Holder holder = in_use ? PhoneFeed::ask_holder(card_port()) : PhoneFeed::Holder::OTHER;
-            if (holder == PhoneFeed::Holder::CHECKING){
+            const Holder holder = in_use ? ask_holder(card_port()) : Holder::OTHER;
+            if (holder == Holder::CHECKING){
                 return;
             }
             m_busy_asked_ms = now_ms();
@@ -397,20 +476,20 @@ void Server::on_check(){
             }
             if (!in_use){
                 global_logger_tagged().log(
-                    "Card for OBS: port " + std::to_string(card_port()) + " cannot be used (" +
+                    "Card feed: port " + std::to_string(card_port()) + " cannot be used (" +
                     m_server.errorString().toStdString() + "). Trying again every second.",
                     COLOR_RED
                 );
-            }else if (holder == PhoneFeed::Holder::AIPLAYSALL){
+            }else if (holder == Holder::AIPLAYSALL){
                 global_logger_tagged().log(
-                    "Card for OBS: port " + std::to_string(card_port()) + " is held by another AIPlaysAll window "
+                    "Card feed: port " + std::to_string(card_port()) + " is held by another AIPlaysAll window "
                     "that answers; it had the card open a moment ago and lets the port go " +
                     std::to_string(RELEASE_MS / 1000) + " s after its card is closed. Trying again every second.",
                     COLOR_ORANGE
                 );
             }else{
                 global_logger_tagged().log(
-                    "Card for OBS: " + PhoneFeed::holder_advice(card_port(), holder, false).toStdString(),
+                    "Card feed: " + holder_advice(card_port(), holder, false).toStdString(),
                     COLOR_RED
                 );
             }
@@ -419,14 +498,14 @@ void Server::on_check(){
         m_said_busy = false;
         m_busy_holder = -1;
         global_logger_tagged().log(
-            "Card for OBS: the picture of the capture card is at " + page_url().toStdString() + ".",
+            "Card feed: the picture of the capture card is at " + page_url().toStdString() + ".",
             COLOR_BLUE
         );
         return;
     }
     if (last != 0 && now - last > RELEASE_MS){
         global_logger_tagged().log(
-            "Card for OBS: no picture of the capture card for " + std::to_string(RELEASE_MS / 1000) +
+            "Card feed: no picture of the capture card for " + std::to_string(RELEASE_MS / 1000) +
             " s; port " + std::to_string(card_port()) + " is let go.",
             COLOR_BLUE
         );
@@ -539,9 +618,9 @@ void Server::update_viewers(){
     const int count = viewers();
     const int before = g_viewers.exchange(count);
     if (before == 0 && count > 0){
-        global_logger_tagged().log("Card for OBS: OBS looks; the pictures of the card are made for it.", COLOR_BLUE);
+        global_logger_tagged().log("Card feed: someone looks; the pictures of the card are made for it.", COLOR_BLUE);
     }else if (before > 0 && count == 0){
-        global_logger_tagged().log("Card for OBS: nobody looks; no more pictures are made for OBS.", COLOR_BLUE);
+        global_logger_tagged().log("Card feed: nobody looks; no more pictures are made.", COLOR_BLUE);
         std::lock_guard<std::mutex> lg(g_lock);
         g_jpeg.clear();
     }
@@ -572,7 +651,7 @@ void Server::on_tick(){
             continue;       //  (a slow viewer skips pictures; it gets the newest when it can)
         }
         if (part.isEmpty()){
-            part = PhoneFeed::stream_part(jpeg);
+            part = stream_part(jpeg);
         }
         socket->write(part);
         client.sent = serial;
@@ -619,15 +698,23 @@ int run_card_feed_self_check(QString& log){
     check(route_of("POST /card HTTP/1.1\r\n\r\n", true) == Route::BAD, "card feed: only GET");
     check(card_page().contains("/card.mjpg") && card_page().contains("/status"), "card feed: the page asks for the stream and the status");
     check(page_url() == QString("http://127.0.0.1:%1/card").arg(card_port()) && card_port_for("1") == 8767 &&
-          QString("http://127.0.0.1:%1/card").arg(card_port_for("1")) == "http://127.0.0.1:8767/card", "card feed: the address for OBS");
+          QString("http://127.0.0.1:%1/card").arg(card_port_for("1")) == "http://127.0.0.1:8767/card", "card feed: the address of the page");
     check(card_port_for("2") == 8772 && card_port_for("3") == 8773 && card_port_for("99") == 8869,
           "card feed: each installation has a port of its own (two consoles at once)");
     check(card_port_for("") == 8767 && card_port_for("ci-test") == 8767 && card_port_for("100") == 8767 && card_port_for("0") == 8767,
           "card feed: the main window and other ids take the port of installation 1");
     check(card_port_for("2") != 8765 && card_port_for("2") != 8766 && card_port_for("2") != 8767,
-          "card feed: no installation takes the port of the overlay, the phone or installation 1");
-    check(obs_source_for("1") == "AIPlaysAll game" && obs_source_for("2") == "AIPlaysAll game 2" && obs_source_for("x") == "AIPlaysAll game",
-          "card feed: each installation has a source of its own in OBS");
+          "card feed: no installation takes the port of installation 1, nor 8765 and 8766");
+    //  A picture in the stream, as another installation reads it.
+    check(stream_part("JPEG") == "--frame\r\nContent-Type: image/jpeg\r\nContent-Length: 4\r\n\r\nJPEG\r\n", "card feed: a picture of the stream");
+    //  Who holds the port: another AIPlaysAll answers its /status; something else does not.
+    check(holder_of_reply("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n{\"ok\":true,\"text\":\"x\",\"lost\":false}") == Holder::AIPLAYSALL,
+        "card feed: the port: another AIPlaysAll answers");
+    check(holder_of_reply("HTTP/1.1 200 OK\r\n\r\n<html></html>") == Holder::OTHER, "card feed: the port: another program answers");
+    check(holder_of_reply("HTTP/1.1 404 Not Found\r\n\r\n{\"ok\":true,\"text\":\"x\"}") == Holder::OTHER, "card feed: the port: not found is not AIPlaysAll");
+    check(holder_of_reply("") == Holder::SILENT, "card feed: the port: no answer");
+    check(holder_advice(8767, Holder::SILENT, false).contains("8767") && holder_advice(8767, Holder::AIPLAYSALL, false).isEmpty(),
+        "card feed: the port: advice when it does not answer, none when it does");
     int width = 0;
     int height = 0;
     int interval = 0;

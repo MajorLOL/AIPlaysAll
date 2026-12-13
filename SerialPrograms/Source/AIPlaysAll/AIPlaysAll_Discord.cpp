@@ -62,7 +62,8 @@
 #include "AIPlaysAll_InstancePaths.h"
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_Language.h"
-#include "AIPlaysAll_Obs.h"
+#include "AIPlaysAll_DirectStream.h"
+#include "AIPlaysAll_StreamPanel.h"
 #include "AIPlaysAll_TwitchStream.h"
 #include "AIPlaysAll_Discord.h"
 
@@ -135,7 +136,7 @@ QString fit(QString text, int most = 128){
 }
 
 std::string duration_text(int64_t ms){
-    return Obs::duration_text(ms).toStdString();
+    return StreamPanel::duration_text(ms).toStdString();
 }
 
 QString twitch_channel(){
@@ -1217,11 +1218,9 @@ private:
     }
 
     static bool stream_live(){
-        if (!Obs::obs_settings().CONNECT){
-            return false;
-        }
-        const Obs::State state = Obs::obs().status().state;
-        return state == Obs::State::LIVE || state == Obs::State::RECONNECTING;
+        //  AIPlaysAll's own stream to Twitch (AIPlaysAll_DirectStream.h).
+        const DirectStream::State state = DirectStream::status().state;
+        return state == DirectStream::State::LIVE || state == DirectStream::State::RECONNECTING;
     }
 
     void update(){
@@ -1404,7 +1403,7 @@ private:
             return;
         }
         if (live){
-            m_live_ms = Obs::obs().status().live_ms;
+            m_live_ms = DirectStream::status().live_ms;
         }
         if (live == m_was_live){
             return;
@@ -1430,7 +1429,6 @@ private:
                 "Stream live", COLOR_LIVE,
                 {
                     {"Channel:", link},
-                    {"Scene:", Obs::obs().status().scene.toStdString()},
                     {"Program:", program},
                 },
                 {"Stream"}, true

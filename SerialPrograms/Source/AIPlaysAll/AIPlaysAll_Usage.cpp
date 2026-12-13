@@ -64,7 +64,7 @@ const PartText PART_TEXTS[PARTS] = {
     {"text_phone",      "Reading text of the phone (tesseract, a process of its own)", "reading phone text"},
     {"history",         "Video kept for error reports",             "error video"},
     {"phone_pictures",  "Phone pictures unpacked",                  "phone pictures"},
-    {"obs_card",        "The card's picture for OBS",               "picture for OBS"},
+    {"card_feed",       "The card's picture for another installation", "card picture shared"},
     {"status",          "Status and miniature for the installations", "status"},
     {"watch",           "Run health and this meter",                "run health"},
 };

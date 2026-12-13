@@ -1,41 +1,32 @@
-/*  AIPlaysAll Card Feed: the picture of the capture card for OBS
+/*  AIPlaysAll Card Feed: the picture of the capture card for another installation
  *
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  Windows gives a capture card to one program at a time: an Elgato HD60 X
- *  that AIPlaysAll has open stays black in OBS ("Video Capture Device"), and
- *  the other way round AIPlaysAll gets "not enough hardware resources". OBS's
- *  Virtual Camera does not help either: it is a DirectShow camera, which Qt
- *  (Media Foundation) does not list.
+ *  Windows gives a capture card to one program at a time. The installation
+ *  that has the card open passes its picture on, so that another installation
+ *  (the same card, 7 December 2026) still shows the game:
  *
- *  So AIPlaysAll keeps the card and passes its picture on to OBS, as a
- *  "Browser" source, the way the phone's picture goes (AIPlaysAll_PhoneFeed):
- *
- *    - /card         the page for the Browser source: the game as big as
- *                    fits, on a transparent background.
- *    - /card.mjpg    the pictures as a stream (multipart/x-mixed-replace).
+ *    - /v1/video     the pictures as a stream (multipart/x-mixed-replace),
+ *                    as another installation reads it (MobileVideo); also
+ *                    /card.mjpg.
+ *    - /card         a page with the game as big as fits (for a browser).
  *    - /card.jpg     the newest picture.
  *    - /status       {"ok": ..., "text": ...}.
  *
+ *  (Until 13 December 2026 OBS showed /card as a Browser source; AIPlaysAll
+ *  no longer drives OBS: it streams to Twitch itself, AIPlaysAll_DirectStream.)
+ *
  *  The pictures come from where the card is open in this process: the
  *  programs page (the setup's own preview) and a program's video (a frame
- *  listener of its VideoSession). They are made JPEG only while somebody
- *  looks, in a thread of their own, at most as often and as large as the
- *  panel OBS says (Quality of the game for OBS): the window does not wait.
+ *  listener of its VideoSession); offer() also hands each one to the stream.
+ *  They are made JPEG only while somebody looks, in a thread of their own, at
+ *  most 720p30: the window does not wait.
  *
  *  A card is open in one process at a time (the main window or one
  *  installation), so that process listens on its installation's port (8767
  *  for installation 1, card_port_for()); it lets the port go when no picture
- *  came for a while. With two cards in two installations, each one has its
- *  own port and its own source in OBS. The page in OBS tries again every 2
- *  seconds.
- *  Only this computer may look (127.0.0.1).
- *
- *  The sound of the card is not in it: OBS takes it from the card's own
- *  audio device ("Audio Input Capture"), which Windows shares.
- *
- *  Experimental: not tried with OBS and a real card yet.
+ *  came for a while. Only this computer may look (127.0.0.1).
  *
  */
 
@@ -63,26 +54,38 @@ namespace CardFeed{
 constexpr uint16_t CARD_PORT = 8767;
 
 //  Each installation has a port of its own, so that two installations with a
-//  card each (two consoles at once, Dennis 10 December 2026) both reach OBS:
+//  card each (two consoles at once, Dennis 10 December 2026) both serve it:
 //  installation 1 (and the main window, or an id that is not a number) 8767,
 //  installation N 8770 + N (8772, 8773, ...), up to installation 99.
 uint16_t card_port_for(const QString& installation);
 //  The port of this process's installation.
 uint16_t card_port();
 
-//  The address of the page for OBS (on this computer), of this installation.
+//  The address of the page (on this computer), of this installation.
 QString page_url();
-//  The name of the Browser source in OBS: "AIPlaysAll game" for
-//  installation 1, "AIPlaysAll game 2" for installation 2, ...
-QString obs_source_for(const QString& installation);
-QString obs_source();
-//  "AIPlaysAll game", what the name of every installation's source begins with.
-extern const char* const OBS_SOURCE_BASE;
+//  One picture as a part of the stream (multipart/x-mixed-replace).
+QByteArray stream_part(const QByteArray& jpeg);
+
+//  Who holds a port of this computer that AIPlaysAll could not listen on.
+enum class Holder{
+    AIPLAYSALL,     //  another AIPlaysAll that answers on /status: it serves there
+    OTHER,          //  something that answers, but not as AIPlaysAll
+    SILENT,         //  no answer in time: most often an old AIPlaysAll that hangs
+    CHECKING,       //  (asked again while asking: not known yet)
+};
+//  What an answer to "GET /status" says about who gave it.
+Holder holder_of_reply(const QByteArray& reply);
+//  Asks 127.0.0.1:"port" for /status and waits at most "timeout_ms" (an
+//  event loop without user input, in the thread of the window).
+Holder ask_holder(uint16_t port, int timeout_ms = 1000);
+//  What to do about it, translated or in English (for the log). Empty for
+//  AIPLAYSALL and CHECKING.
+QString holder_advice(uint16_t port, Holder holder, bool translated);
 
 //  The page for the Browser source.
 const QByteArray& card_page();
 
-//  How the pictures are made for OBS.
+//  How large and how often the pictures are made.
 enum class Quality{
     LIGHT,          //  at most 1280 x 720, 30 a second
     FULL_30,        //  at most 1920 x 1080, 30 a second

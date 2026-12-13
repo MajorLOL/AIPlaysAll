@@ -19,7 +19,7 @@
  *      irc.chat.twitch.tv:6697), that hands each message to the vote and
  *      keeps the winner until the program takes it, at the next moment that
  *      its path allows.
- *    - The overlay for OBS while the program runs (AIPlaysAll_TwitchOverlay.h).
+ *    - The overlay of the stream while the program runs (AIPlaysAll_DirectStreamScene.h).
  *    - DeviationWatch: the hard limit of a deviation. At the end of its time,
  *      or when a moderator ends it, the scope the deviation plays in is
  *      cancelled: Claude's request and the buttons stop there, wherever
@@ -53,7 +53,6 @@
 #include "Common/Cpp/Options/StringOption.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_Engine.h"
 #include "AIPlaysAll_Twitch.h"
-#include "AIPlaysAll_TwitchOverlay.h"
 #include "AIPlaysAll_StoryProgress.h"
 
 namespace PokemonAutomation{
@@ -99,7 +98,7 @@ bool twitch_token_refreshes();
 std::string twitch_token_identity();
 
 
-//  The tabs "Debug" of the panels Twitch and OBS (AIPlaysAll_Obs.h): what
+//  The tab "Debug" of the panel Twitch (AIPlaysAll_StreamPanel.h): what
 //  happened with the connection, newest last. Any thread may add to it.
 struct DebugLine{
     int64_t time_ms = 0;        //  since the epoch (the last time, for a repeat)
@@ -124,13 +123,12 @@ private:
 };
 //  At most this many lines are kept.
 constexpr size_t DEBUG_LINES_KEPT = 300;
-//  The one of Twitch's chat, and the one of OBS.
+//  The one of Twitch's chat.
 DebugLog& twitch_debug();
-DebugLog& obs_debug();
 
 
 //  The settings of the stream: one for the program, in the panel "Twitch" of
-//  the top bar (AIPlaysAll_Obs.h), kept in AIPlaysAll-Twitch.json in the settings
+//  the top bar (AIPlaysAll_StreamPanel.h), kept in AIPlaysAll-Twitch.json in the settings
 //  folder.
 class TwitchStreamOption : public GroupOption{
 public:
@@ -173,8 +171,6 @@ public:
     FloatingPointOption MAX_COST;
     //  The most all detours of one run may cost together. 0: no limit.
     FloatingPointOption STREAM_BUDGET;
-    //  The overlay for OBS (AIPlaysAll_TwitchOverlay.h). 0: none.
-    SimpleIntegerOption<uint16_t> OVERLAY_PORT;
 };
 //  The one of the program, read from its file at the first call.
 TwitchStreamOption& global_twitch_settings();
@@ -308,9 +304,7 @@ private:
     int64_t m_badges_checked = 0;
     std::string m_last_words;
 
-    StatusFile m_status_file;
-    std::unique_ptr<OverlayServer> m_overlay;
-    //  The overlay of the stream without OBS (AIPlaysAll_DirectStreamScene.h).
+    //  The overlay of the stream (AIPlaysAll_DirectStreamScene.h).
     uint64_t m_direct_overlay = 0;
     std::thread m_thread;
 };

@@ -16,7 +16,7 @@
  *      of AIPlaysAll add their own pages with add_watch_route() (the Twitch
  *      overlay, for one), so the program has one web server.
  *  -   The server: QTcpServer in the thread of the interface, several
- *      connections at a time (a phone and OBS together).
+ *      connections at a time (a phone and a computer together).
  *
  *  Every request needs the token: in the address ("?t=...") for the page and
  *  the pictures, and in the header X-Watch-Token for Start, Stop and Open. A
