@@ -61,6 +61,8 @@
 #include "AIPlaysAll/AIPlaysAll_Mobile.h"
 #include "AIPlaysAll/AIPlaysAll_Checkup.h"
 #include "AIPlaysAll/AIPlaysAll_CrashReport.h"
+#include "AIPlaysAll/AIPlaysAll_Resume.h"
+#include "AIPlaysAll/AIPlaysAll_Rollback.h"
 #include "AIPlaysAll/AIPlaysAll_Instances.h"
 #include "AIPlaysAll/AIPlaysAll_Intro.h"
 #include "AIPlaysAll/AIPlaysAll_Language.h"
@@ -225,6 +227,10 @@ int run_program(int argc, char *argv[]){
         }
         AIPlaysAll::set_test_run(test_run);
     }
+
+    //  Windows shuts down or restarts (an update): a program that runs is
+    //  started again at the next start (AIPlaysAll_Resume.h).
+    AIPlaysAll::watch_session_end();
 
     //  The folder of an installation that is not the first is made before the
     //  log is: the log is in it.
@@ -472,6 +478,16 @@ int run_program(int argc, char *argv[]){
     //  (Not for an installation that is not the first: the film was seen. It
     //  starts at once with the setup.)
     bool play_intro = GlobalSettings::instance().PLAY_INTRO && AIPlaysAll::is_main_instance();
+    //  A program ran when the program was ended (a crash, a power cut, a
+    //  restart of the computer) and is to be started again: its page comes
+    //  at once, without the intro (AIPlaysAll_Resume.h). And Windows starts
+    //  the program at sign-in, or not, as installation 1's setting says.
+    if (!AIPlaysAll::is_test_run() && !AIPlaysAll::is_overview_process()){
+        if (AIPlaysAll::prepare_resume_at_start(GlobalSettings::instance().RESUME_AFTER_RESTART)){
+            play_intro = false;
+        }
+        AIPlaysAll::set_start_with_windows(GlobalSettings::instance().START_WITH_WINDOWS);
+    }
     //  The test of typing in the main window (--embed-test): the program itself, in a window it was given, with its
     //  settings open at once (no intro, no setup).
     const bool settings_probe = AIPlaysAll::is_embed_settings_probe(argc, argv);
@@ -625,7 +641,23 @@ int run_program(int argc, char *argv[]){
             return AIPlaysAll::run_host_test(application, host_folder);
         }
         if (AIPlaysAll::is_overview_process()){
+            //  Windows may start the main window again after a restart for an
+            //  update, when the program is to go on then (and Windows does not
+            //  start it at sign-in already).
+            if (AIPlaysAll::is_host()){
+                AIPlaysAll::register_restart_with_windows(
+                    GlobalSettings::instance().RESUME_AFTER_RESTART && !GlobalSettings::instance().START_WITH_WINDOWS
+                );
+            }
             return AIPlaysAll::run_instances_hub(application, QString());
+        }
+        //  The last starts of this build did not get as far as a minute of its
+        //  window (a crash at the start): offer to go back to the build before
+        //  the last update (AIPlaysAll_Rollback.h). Installation 1 only.
+        if (!settings_probe && AIPlaysAll::is_main_instance() &&
+            AIPlaysAll::offer_rollback_at_start(QString::fromStdString(PROGRAM_BUILD))
+        ){
+            return 0;
         }
         //  First a newer build, before the intro and the setup: when the start
         //  of a build is broken (build 110 stayed black in its intro), the update
@@ -826,11 +858,22 @@ int run_program(int argc, char *argv[]){
         });
     }
 
+    //  A minute with the window up: this start of the build went well
+    //  (AIPlaysAll_Rollback.h).
+    QTimer::singleShot(AIPlaysAll::START_WELL_AFTER_MS, &w, []{
+        AIPlaysAll::start_went_well();
+    });
+
     //  The memory of the program in the log every 10 minutes, with a warning
     //  when it keeps on growing (long streams; AIPlaysAll_MemoryWatch.h).
     AIPlaysAll::start_memory_watch();
 
     int ret = application.exec();
+
+    //  Closed normally: no program is to start again at the next start (unless
+    //  Windows is shutting down), and the start of this build went well.
+    AIPlaysAll::closing_normally();
+    AIPlaysAll::start_went_well();
 
     //  The built-in mGBA stops (the game's own save is written).
     AIPlaysAll::stop_builtin_mgba();
@@ -863,6 +906,10 @@ int main(int argc, char *argv[]){
     if (AIPlaysAll::is_apply_update(argc, argv)){
         return AIPlaysAll::run_apply_update(argc, argv);
     }
+
+    //  Started by Windows (at sign-in, or again after an update): the folder of
+    //  the data first (AIPlaysAll_Resume.h).
+    AIPlaysAll::apply_start_in(argc, argv);
 
     //  Whether this is the main window (the overview with the installations in it)
     //  and whether this is an installation in one: before any folder is asked for.

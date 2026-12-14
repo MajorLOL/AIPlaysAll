@@ -137,6 +137,8 @@
 #include "AIPlaysAll_Updater.h"
 #include "AIPlaysAll_UpdateKey.h"
 #include "AIPlaysAll_UpdateSignature.h"
+#include "AIPlaysAll_Resume.h"
+#include "AIPlaysAll_Rollback.h"
 #include "AIPlaysAll_Mobile.h"
 #include "miniz-3.1.1/miniz.h"
 
@@ -3390,6 +3392,75 @@ int check_updater(const QString& out, Logger& logger){
         check(!QFileInfo::exists(T + "data/Updates/0.2.0.13"), "and goes once it is old");
     }
 
+    //  The build before the last update, kept to go back to (AIPlaysAll_Rollback.h).
+    {
+        const QString data = T + "rollback/";
+        const QString backup = data + "Updates/0.2.0.14/backup/";
+        write_test_file(backup + PROGRAM_FILE_NAME, "OLD");
+        write_test_file(backup + "Resources/r.json", "old resource");
+        write_test_file(data + "Updates/running-build.txt", "0.2.0.13");
+        check(!previous_build(data).available, "no build before until an update kept one");
+        keep_previous_build(data, backup, data + "Updates/0.2.0.14/package/AIPlaysAll/");
+        const PreviousBuild previous = previous_build(data);
+        check(previous.available && previous.build == "0.2.0.13", "an update keeps the build that ran before, with its number");
+        check(read_test_file(previous.files + PROGRAM_FILE_NAME) == "OLD" && !QFileInfo::exists(backup), "its files moved out of the backup");
+        clean_old_updates(data);
+        check(previous_build(data).available, "the cleaning of Updates/ leaves it");
+        //  An update that runs from it (going back with a build that knows
+        //  this) does not replace it with itself.
+        write_test_file(data + "Updates/backup/" + PROGRAM_FILE_NAME, "NEWER");
+        keep_previous_build(data, data + "Updates/backup/", previous.files);
+        check(read_test_file(previous_build(data).files + PROGRAM_FILE_NAME) == "OLD", "not when the update runs from that folder");
+        //  A backup without the program is no build.
+        QDir().mkpath(data + "Updates/0.2.0.15/backup/Resources");
+        keep_previous_build(data, data + "Updates/0.2.0.15/backup/", data + "Updates/0.2.0.15/package/");
+        check(read_test_file(previous_build(data).files + PROGRAM_FILE_NAME) == "OLD", "a backup without the program does not replace it");
+    }
+
+    //  Start again after a crash or a restart of the computer (AIPlaysAll_Resume.h).
+    {
+        const int64_t MIN = 60 * 1000;
+        const int64_t now = 1800000000000LL;
+        RunNote note;
+        note.game = "Pokemon FRLG";
+        note.program = "AutoStory";
+        note.started = now - 120 * MIN;
+        note.alive = now - 5 * MIN;
+        note.resume = true;
+        check(decide_resume(note, true, now, {}).resume, "a run that ended while it ran: again");
+        check(!decide_resume(note, false, now, {}).resume, "not with the option off now");
+        RunNote off = note;
+        off.resume = false;
+        check(!decide_resume(off, true, now, {}).resume, "not when the option was off at its start");
+        RunNote old = note;
+        old.alive = now - 25 * 60 * MIN;
+        old.started = old.alive - MIN;
+        check(!decide_resume(old, true, now, {}).resume, "not after more than a day");
+        check(!decide_resume(note, true, now, {now - 50 * MIN, now - 30 * MIN, now - 10 * MIN}).resume, "at most 3 in an hour");
+        check(decide_resume(note, true, now, {now - 70 * MIN, now - 30 * MIN, now - 10 * MIN}).resume, "the hour before does not count");
+        RunNote quick = note;
+        quick.resumed = true;
+        quick.started = now - 4 * MIN;
+        quick.alive = now - 3 * MIN;
+        check(!decide_resume(quick, true, now, {}).resume, "a resume that ended again within 3 minutes: not again");
+        quick.alive = quick.started + 10 * MIN;
+        check(decide_resume(quick, true, now + 10 * MIN, {}).resume, "one that ran longer: again");
+        check(!decide_resume(RunNote(), true, now, {}).resume && decide_resume(RunNote(), true, now, {}).why.isEmpty(), "no note: nothing to say");
+
+        const QString folder = T + "resume/";
+        check(!resume_pending_in(folder), "no note, nothing pending");
+        check(write_run_note(folder, note), "the note is written");
+        RunNote read;
+        check(read_run_note(folder, read) && read.game == note.game && read.program == note.program &&
+            read.started == note.started && read.alive == note.alive && read.resume, "and read back");
+        check(resume_pending_in(folder), "a note with the option on is pending for the main window");
+        remove_run_note(folder);
+        check(!resume_pending_in(folder), "gone when the run ended");
+        write_resumes(folder, {now - 10 * MIN, now});
+        check(read_resumes(folder) == std::vector<int64_t>({now - 10 * MIN, now}), "the resumes of the hour are kept");
+    }
+
+    //  The download.
     //  The download. Signatures are tested below: the build's own key, when
     //  it has one, is set aside until the end of this test.
     set_update_public_key_for_test(QByteArray());

@@ -34,6 +34,7 @@
 #include "CommonFramework/ErrorReports/ErrorReports.h"
 #include "Controllers/ControllerSettings.h"
 #include "AIPlaysAll/AIPlaysAll_Language.h"
+#include "AIPlaysAll/AIPlaysAll_Resume.h"
 //#include "CommonFramework/Environment/Environment.h"
 #include "Integrations/DiscordSettingsOption.h"
 #include "CommonFramework/Options/DeviceDropdownAliases.h"
@@ -203,6 +204,23 @@ GlobalSettings::GlobalSettings()
         },
         LockMode::LOCK_WHILE_RUNNING,
         WaitTimesMode::AUTO
+    )
+    , RESUME_AFTER_RESTART(
+        "<b>Start again after a crash or a restart:</b><br>"
+        "When AIPlaysAll was ended while a program ran (a crash, a power cut, or Windows that restarted the computer "
+        "for an update), the next start opens that program's page and starts it again after a minute, "
+        "from the last save for a story program. Close the card on the picture to prevent it. "
+        "At most 3 times an hour, and not when it was ended more than a day ago. For a stream or a night run.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        false
+    )
+    , START_WITH_WINDOWS(
+        "<b>Start AIPlaysAll when Windows starts:</b><br>"
+        "Windows opens AIPlaysAll when you sign in, so that with the option above a program goes on after a restart "
+        "of the computer by itself. Set in installation 1; it is for the whole program. "
+        "For a restart without signing in, turn on automatic sign-in in Windows yourself.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        false
     )
     , WATCH_PAGE(
         "<b>Watch page in the browser:</b><br>"
@@ -408,6 +426,10 @@ GlobalSettings::GlobalSettings()
     //  own at the start any more.)
     PA_ADD_OPTION(KEEP_SCREEN_ON);
     PA_ADD_OPTION(WAIT_TIMES);
+    PA_ADD_OPTION(RESUME_AFTER_RESTART);
+#ifdef _WIN32
+    PA_ADD_OPTION(START_WITH_WINDOWS);
+#endif
     PA_ADD_OPTION(WATCH_PAGE);
     PA_ADD_OPTION(WATCH_HOME_NETWORK);
     PA_ADD_OPTION(WATCH_PORT);
@@ -494,6 +516,7 @@ GlobalSettings::GlobalSettings()
 
     GlobalSettings::on_config_value_changed(this);
     ENABLE_LIFETIME_SANITIZER0.add_listener(*this);
+    START_WITH_WINDOWS.add_listener(*this);
     OPEN_SETUP_BUTTON.add_listener(static_cast<ButtonListener&>(*this));
     OPEN_BASE_FOLDER_BUTTON.add_listener(static_cast<ButtonListener&>(*this));
 }
@@ -565,6 +588,11 @@ void GlobalSettings::load_json(const JsonValue& json){
 
 
 void GlobalSettings::on_config_value_changed(void* object){
+    if (object == &START_WITH_WINDOWS){
+        //  Only the list of Windows changes (AIPlaysAll/AIPlaysAll_Resume.h).
+        AIPlaysAll::set_start_with_windows(START_WITH_WINDOWS);
+        return;
+    }
     bool enabled = ENABLE_LIFETIME_SANITIZER0;
     if (enabled){
         global_logger_tagged().log("LifeTime Sanitizer: Enabled", COLOR_BLUE);
