@@ -34,7 +34,7 @@ shares no git history with Pokémon Automation.
 | `Mobile/` | The phone's side (since 12 Dec 2026 the phone is on the PC's USB, no Pi): `Mobile/agent/` is the small HTTP agent of the Pi of before, still run by `--mobile-test` (picture, taps, models) that the C++ program talks to. `Mobile/tests/fixtures/*_golden.json.qz` are the frozen answers of the Python GO bot (removed 12 Dec 2026) that the C++ port is held to. |
 | `WiiU/vanilla-bridge/` | C bridge for a Raspberry Pi as Wii U GamePad (Vanilla); the C++ side is `AIPlaysAll_WiiU.cpp`. |
 | `Common/`, the rest of `SerialPrograms/Source/` | Pokémon Automation's code. Change it only for a real fix; keeping it close to upstream keeps syncing easy. |
-| `.github/workflows/` | `aiplaysall-windows.yml` (build, tests, release), `aiplaysall-beta.yml` (makes a published build a beta), `aiplaysall-linux-mac.yml` (experimental Linux and macOS builds), `mobile-python.yml`, `tabs.yml`, `lint.yml` (ruff errors-only + actionlint, when Python or a workflow changes). Dependabot: actions and `Mobile/requirements-*ci.txt`, monthly, grouped. |
+| `.github/workflows/` | `aiplaysall-windows.yml` (build, tests, release), `aiplaysall-beta.yml` (makes a published build a beta), `aiplaysall-linux-mac.yml` (experimental Linux and macOS builds), `mobile-python.yml`, `tabs.yml`, `translations.yml` (every interface text in nl/de/fr/es), `lint.yml` (ruff errors-only + actionlint, when Python or a workflow changes). Dependabot: actions and `Mobile/requirements-*ci.txt`, monthly, grouped. |
 
 ## Build and test
 
@@ -79,6 +79,9 @@ There is no Windows machine or Qt 6.10 here. The real build and the tests run in
   files; only change those to fix an existing text. Keep `%1`, tags and line breaks.
   `--language-test` checks this, the same file names in all four languages, and that no
   text gets two different translations in two files.
+  The `Translations` workflow (`.github/scripts/check_translations.py`, no build) fails
+  when a text of `tr_ui(...)`, a widget or the options of a translated program has no
+  line in one of the four; texts that stay English go in `lang/english-only.txt`.
 - **Upstream sync:** Pokémon Automation's commits are taken one by one with
   `git cherry-pick -x` (no merge; the histories are unrelated). Record what was taken,
   what was already here and what was left out in `CHANGES.md` section 1. The steps: start

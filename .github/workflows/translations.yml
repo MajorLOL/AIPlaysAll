@@ -1,0 +1,53 @@
+name: Translations
+
+# Fails when an English text of the interface has no line in nl, de, fr or es
+# (.github/scripts/check_translations.py: tr_ui("..."), the texts of
+# AIPlaysAll's widgets, and the options of the programs that are translated).
+# No build, a few seconds. --language-test in the Windows build checks the
+# other half: that the four languages agree with each other.
+#
+# A new text: put it in lang/<code>/<subject>.json, the same file name in all
+# four languages (CLAUDE.md, Translations). A text that must stay English (a
+# name, a test text, a word OCR reads): lang/english-only.txt.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'SerialPrograms/Source/**'
+      - '.github/scripts/check_translations.py'
+      - '.github/workflows/translations.yml'
+  pull_request:
+    paths:
+      - 'SerialPrograms/Source/**'
+      - '.github/scripts/check_translations.py'
+      - '.github/workflows/translations.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  missing-translations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          persist-credentials: false
+
+      - name: Every text in nl, de, fr and es
+        run: python3 .github/scripts/check_translations.py --strict --json "$RUNNER_TEMP/missing-translations.json"
+
+      - name: Keep the list of missing texts
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+        with:
+          name: missing-translations
+          path: ${{ runner.temp }}/missing-translations.json
+          retention-days: 14

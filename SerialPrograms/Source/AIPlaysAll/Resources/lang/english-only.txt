@@ -1,0 +1,40 @@
+# Texts that stay English in every language: check_translations.py (.github/scripts)
+# does not ask a translation for them. One text per line, written as in a C++
+# string (\n for a line break, \" for a quote). Lines starting with # are notes.
+#
+# Names of items in Pokémon GO: the game's own words, as elsewhere in the options.
+<b>Potion:</b>
+<b>Super Potion:</b>
+<b>Hyper Potion:</b>
+<b>Max Potion:</b>
+<b>Revive:</b>
+<b>Max Revive:</b>
+<b>Poké Ball:</b>
+<b>Great Ball:</b>
+<b>Ultra Ball:</b>
+<b>Razz Berry:</b>
+<b>Nanab Berry:</b>
+<b>Pinap Berry:</b>
+<b>Golden Razz Berry:</b>
+<b>Silver Pinap Berry:</b>
+#
+# Texts of the program's own tests (--language-test, --embed-test, --setup-test, --self-test).
+Text that no language has
+AIPlaysAll embedding test: another program
+Notifications
+   Night   shift  
+Claude's panel
+The settings
+zq7x
+zq7x no such text
+holds off
+  HOLDS   Off 
+pokemon automation
+qqqq zzzz
+screen
+#
+# An example of a key, not a text.
+sk-ant-...
+#
+# A developer option of upstream's SV AutoStory.
+--FORWARD_TICKS:
