@@ -26,5 +26,6 @@
  "cloudflared could not be downloaded: %1": "cloudflared kon niet gedownload worden: %1",
  "cloudflared could not be saved in %1.": "cloudflared kon niet opgeslagen worden in %1.",
  "cloudflared is not on this computer. Install it (on a Mac: brew install cloudflared) and invite again.": "cloudflared staat niet op deze computer. Installeer het (op een Mac: brew install cloudflared) en nodig opnieuw uit.",
- "Picture: %1.": "Beeld: %1."
+ "Picture: %1.": "Beeld: %1.",
+ "Sound: %1.": "Geluid: %1."
 }

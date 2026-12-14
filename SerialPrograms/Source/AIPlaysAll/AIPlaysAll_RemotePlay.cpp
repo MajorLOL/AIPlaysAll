@@ -53,6 +53,7 @@
 #include "AIPlaysAll_ImageShrink.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_RemotePlay.h"
+#include "AIPlaysAll_RemotePlayAudio.h"
 #include "AIPlaysAll_RemotePlayH264.h"
 
 #ifdef AIPLAYSALL_DATACHANNEL
@@ -441,7 +442,8 @@ canvas{width:100%;height:100%;object-fit:contain;display:block;background:#000}
 </div>
 <div id="play"><canvas id="screen" width="1280" height="720"></canvas>
 <div id="bar"><span id="state">Connecting...</span><span id="rtt"></span><span id="fps"></span><span id="pad"></span>
-<span style="flex:1"></span><button id="full">Full screen</button><button id="leave">Leave</button></div></div>
+<span id="snd"></span>
+<span style="flex:1"></span><button id="sound">Sound off</button><button id="full">Full screen</button><button id="leave">Leave</button></div></div>
 <script src="p2.js"></script>
 </body></html>
 )HTML";
@@ -453,6 +455,9 @@ let pc = null, pad = null, video = null, seq = 0, last = '', lastSend = 0, frame
 //  H.264 (WebCodecs): the decoder, the parts of the picture under way, and what the bar shows.
 let h264 = null, decoder = null, needKey = true, parts = [], partsOf = -1, h264Faults = 0, lastAsk = 0, source = '';
 let makeMs = 0, unpackMs = 0;
+//  Sound: played about 40 ms after it comes; later than 150 ms and it starts over (the line caught up).
+let audio = null, actx = null, adec = null, playAt = 0, soundOn = true, soundHow = '', needPcm = false;
+const SOUND_AHEAD = 0.04, SOUND_LATE = 0.15;
 const sentAt = new Map();
 const keys = new Set();
 $('code').value = decodeURIComponent((location.hash || '').slice(1));
@@ -460,6 +465,10 @@ history.replaceState(null, '', location.pathname);
 $('go').onclick = join;
 $('code').addEventListener('keydown', (e) => { if (e.key === 'Enter') join(); });
 $('leave').onclick = () => location.reload();
+$('sound').onclick = () => {
+  soundOn = !soundOn; $('sound').textContent = soundOn ? 'Sound off' : 'Sound on';
+  if (actx) { if (soundOn) actx.resume(); else actx.suspend(); }
+};
 $('full').onclick = () => document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
 addEventListener('keydown', (e) => { if (pad && !e.repeat) { keys.add(e.code); if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); } });
 addEventListener('keyup', (e) => keys.delete(e.code));
@@ -477,6 +486,14 @@ async function join() {
     pad.binaryType = 'arraybuffer';
     video = pc.createDataChannel('video', {ordered: false, maxRetransmits: 0});
     video.binaryType = 'arraybuffer';
+    //  The sound: made now, while the click on Join still counts (browsers start sound only after one).
+    try { actx = new AudioContext({latencyHint: 'interactive', sampleRate: 48000}); } catch (e) { actx = null; }
+    if (actx) {
+      audio = pc.createDataChannel('audio', {ordered: false, maxRetransmits: 0});
+      audio.binaryType = 'arraybuffer';
+      audio.onmessage = (e) => onSound(e.data);
+      needPcm = !(await canOpus());
+    }
     if (await canH264()) {
       //  In order and resent: a lost picture would spoil the ones after it. The program leaves
       //  pictures out (not half pictures) while the line is behind.
@@ -510,11 +527,13 @@ async function join() {
       let text = frames + ' pictures/s' + (source ? ' (' + source + ')' : '');
       if (source === 'H.264') text += ', made in ' + makeMs + ' ms, unpacked in ' + unpackMs + ' ms';
       $('fps').textContent = text; frames = 0;
+      $('snd').textContent = soundHow ? 'Sound: ' + soundHow : '';
     }, 1000);
   } catch (e) {
     msg(String(e.message || e), true); $('go').disabled = false;
     if (pc) pc.close();
-    pc = pad = video = h264 = null;
+    pc = pad = video = h264 = audio = null;
+    if (actx) { actx.close(); actx = null; }
   }
 }
 
@@ -523,12 +542,56 @@ async function canH264() {
   try { return (await VideoDecoder.isConfigSupported({codec: 'avc1.42E01F', optimizeForLatency: true})).supported; } catch (e) { return false; }
 }
 
+async function canOpus() {
+  if (!('AudioDecoder' in window)) return false;
+  try { return (await AudioDecoder.isConfigSupported({codec: 'opus', sampleRate: 48000, numberOfChannels: 2})).supported; } catch (e) { return false; }
+}
+
+function play(left, right) {
+  if (!actx || !soundOn) return;
+  const buffer = actx.createBuffer(2, left.length, 48000);
+  buffer.copyToChannel(left, 0); buffer.copyToChannel(right, 1);
+  const now = actx.currentTime;
+  if (playAt < now + 0.005 || playAt > now + SOUND_LATE) playAt = now + SOUND_AHEAD;
+  const node = actx.createBufferSource(); node.buffer = buffer; node.connect(actx.destination); node.start(playAt);
+  playAt += buffer.duration;
+}
+
+function onSound(data) {
+  const v = new DataView(data);
+  if (v.byteLength < 6 || v.getUint8(0) !== 65) return;
+  const format = v.getUint8(1), number = v.getUint32(2, true);
+  if (format === 2) {
+    const pcm = new Int16Array(data.slice(6)), n = pcm.length >> 1;
+    const left = new Float32Array(n), right = new Float32Array(n);
+    for (let i = 0; i < n; i++) { left[i] = pcm[2 * i] / 32768; right[i] = pcm[2 * i + 1] / 32768; }
+    soundHow = 'PCM'; play(left, right); return;
+  }
+  if (format !== 1) return;
+  if (!adec) {
+    adec = new AudioDecoder({
+      output: (a) => {
+        const n = a.numberOfFrames, left = new Float32Array(n), right = new Float32Array(n);
+        try {
+          a.copyTo(left, {planeIndex: 0, format: 'f32-planar'});
+          a.copyTo(right, {planeIndex: a.numberOfChannels > 1 ? 1 : 0, format: 'f32-planar'});
+          soundHow = 'Opus'; play(left, right);
+        } catch (e) {}
+        a.close();
+      },
+      error: () => { adec = null; ask(6); },
+    });
+    try { adec.configure({codec: 'opus', sampleRate: 48000, numberOfChannels: 2}); } catch (e) { adec = null; ask(6); return; }
+  }
+  try { adec.decode(new EncodedAudioChunk({type: 'key', timestamp: number * 20000, data: new Uint8Array(data, 6)})); } catch (e) {}
+}
+
 function ask(what) {
-  //  4 = a key frame please, 5 = JPEG please.
+  //  4 = a key frame please, 5 = JPEG please, 6 = the sound as PCM please.
   if (!pad || pad.readyState !== 'open') return;
   const now = performance.now();
-  if (what === 4 && now - lastAsk < 500) return;
-  lastAsk = now; pad.send(new Uint8Array([what]).buffer);
+  if (what === 4) { if (now - lastAsk < 500) return; lastAsk = now; }
+  pad.send(new Uint8Array([what]).buffer);
 }
 
 function h264Fault() {
@@ -613,6 +676,7 @@ function axis(v) { v = Math.max(-1, Math.min(1, v || 0)); return Math.abs(v) < 0
 
 function tick() {
   if (!pad || pad.readyState !== 'open') return;
+  if (needPcm) { needPcm = false; ask(6); }
   let buttons = 0, up = 0, down = 0, left = 0, right = 0, lx = 0, ly = 0, rx = 0, ry = 0, name = '';
   for (const g of (navigator.getGamepads ? navigator.getGamepads() : [])) {
     if (!g || !g.connected) continue;
@@ -847,6 +911,9 @@ constexpr size_t VIDEO_BUFFER_LIMIT = 96 * 1024;
 //  after it); while this much still waits, the next picture is not even made,
 //  so the stream stays whole and the delay does not grow.
 constexpr size_t H264_BUFFER_LIMIT = 256 * 1024;
+//  Sound: more than this waiting (about 100 ms of PCM) and a piece is left
+//  out, so the sound never falls behind.
+constexpr size_t SOUND_BUFFER_LIMIT = 20 * 1024;
 
 //  One player 2: its connection and channels. Callbacks hold it weakly, so
 //  that nothing of it runs once it is gone.
@@ -923,6 +990,7 @@ public:
             m_pad.reset();
             m_video.reset();
             m_h264.reset();
+            m_audio.reset();
             pc = std::move(m_pc);
         }
         if (pc){
@@ -987,6 +1055,31 @@ public:
     void refuse_h264(){
         m_h264_refused.store(true);
     }
+    bool audio_open() const{
+        std::lock_guard<std::mutex> lg(m_lock);
+        return m_audio && m_audio->isOpen();
+    }
+    bool wants_pcm() const{
+        return m_wants_pcm.load();
+    }
+    void send_audio(const std::vector<QByteArray>& messages){
+        std::shared_ptr<rtc::DataChannel> audio;
+        {
+            std::lock_guard<std::mutex> lg(m_lock);
+            audio = m_audio;
+        }
+        if (!audio || !audio->isOpen()){
+            return;
+        }
+        try{
+            for (const QByteArray& message : messages){
+                if (audio->bufferedAmount() > SOUND_BUFFER_LIMIT){
+                    return;
+                }
+                audio->send(reinterpret_cast<const std::byte*>(message.constData()), (size_t)message.size());
+            }
+        }catch (...){}
+    }
     bool send_h264(const std::vector<QByteArray>& messages){
         std::shared_ptr<rtc::DataChannel> h264;
         {
@@ -1028,10 +1121,12 @@ private:
                     return;
                 }
                 const uint8_t* data = reinterpret_cast<const uint8_t*>(bytes->data());
-                if (bytes->size() == 1 && (data[0] == PAD_KEY || data[0] == PAD_JPEG)){
+                if (bytes->size() == 1 && (data[0] == PAD_KEY || data[0] == PAD_JPEG || data[0] == PAD_PCM)){
                     if (std::shared_ptr<Peer> self = weak.lock()){
                         if (data[0] == PAD_KEY){
                             self->m_key_wanted.store(true);
+                        }else if (data[0] == PAD_PCM){
+                            self->m_wants_pcm.store(true);
                         }else if (!self->m_h264_refused.exchange(true)){
                             log("player 2's browser could not show the H.264 picture: JPEG from now on.", COLOR_ORANGE);
                         }
@@ -1061,6 +1156,10 @@ private:
         }else if (label == "video"){
             std::lock_guard<std::mutex> lg(m_lock);
             m_video = std::move(channel);
+        }else if (label == "audio"){
+            channel->onMessage([](rtc::message_variant){});
+            std::lock_guard<std::mutex> lg(m_lock);
+            m_audio = std::move(channel);
         }else if (label == "h264"){
             //  Only pictures go this way; what the browser sends here is
             //  ignored.
@@ -1085,6 +1184,8 @@ private:
     std::shared_ptr<rtc::DataChannel> m_pad;
     std::shared_ptr<rtc::DataChannel> m_video;
     std::shared_ptr<rtc::DataChannel> m_h264;
+    std::shared_ptr<rtc::DataChannel> m_audio;
+    std::atomic<bool> m_wants_pcm{false};
     std::atomic<bool> m_key_wanted{true};
     std::atomic<bool> m_h264_refused{false};
 };
@@ -1409,6 +1510,7 @@ public:
         }
 #endif
         video_sender().stop();
+        stop_sound();
         applier().reset();
         watchdog().stop();
         if (m_download){
@@ -1493,6 +1595,22 @@ private:
             return peer && peer->send_video(jpeg);
         };
         video_sender().start(std::move(sink));
+
+        SoundSink sound;
+        sound.wanted = [peer_now]{
+            std::shared_ptr<Peer> peer = peer_now();
+            return peer && peer->audio_open();
+        };
+        sound.wants_pcm = [peer_now]{
+            std::shared_ptr<Peer> peer = peer_now();
+            return peer && peer->wants_pcm();
+        };
+        sound.send = [peer_now](const std::vector<QByteArray>& messages){
+            if (std::shared_ptr<Peer> peer = peer_now()){
+                peer->send_audio(messages);
+            }
+        };
+        log(start_sound(std::move(sound)));
 #endif
     }
     void fail(const QString& error){
@@ -1907,6 +2025,9 @@ QWidget* make_remote_play_panel(QWidget* parent){
             if (!video_sender().how().empty()){
                 line += " " + tr_ui("Picture: %1.").arg(QString::fromStdString(video_sender().how()));
             }
+            if (!sound_how().empty()){
+                line += " " + tr_ui("Sound: %1.").arg(QString::fromStdString(sound_how()));
+            }
             break;
         }
         {
@@ -2144,6 +2265,7 @@ int run_remote_play_self_check(QString& log_text){
         auto pad = browser->createDataChannel("pad", init);
         auto video = browser->createDataChannel("video", init);
         auto h264 = browser->createDataChannel("h264", rtc::DataChannelInit());
+        auto sound = browser->createDataChannel("audio", init);
         std::mutex lock;
         std::condition_variable cv;
         std::string offer;
@@ -2154,6 +2276,7 @@ int run_remote_play_self_check(QString& log_text){
         std::atomic<int> pictures{0};
         std::atomic<int> h264_parts{0};
         std::atomic<size_t> h264_bytes{0};
+        std::atomic<int> sound_pieces{0};
         browser->onGatheringStateChange([&](rtc::PeerConnection::GatheringState state){
             if (state == rtc::PeerConnection::GatheringState::Complete){
                 std::lock_guard<std::mutex> lg(lock);
@@ -2170,6 +2293,12 @@ int run_remote_play_self_check(QString& log_text){
         video->onMessage([&](rtc::message_variant message){
             if (std::get_if<rtc::binary>(&message) != nullptr){
                 pictures++;
+            }
+        });
+        sound->onMessage([&](rtc::message_variant message){
+            const rtc::binary* bytes = std::get_if<rtc::binary>(&message);
+            if (bytes != nullptr && bytes->size() > SOUND_HEADER && (uint8_t)(*bytes)[0] == 'A'){
+                sound_pieces++;
             }
         });
         h264->onMessage([&](rtc::message_variant message){
@@ -2262,6 +2391,24 @@ int run_remote_play_self_check(QString& log_text){
                 std::this_thread::sleep_for(std::chrono::milliseconds(20));
             }
             check(host->video_mode() == 1, "player 2: a browser that cannot show the H.264 gets JPEG after it asks");
+
+            //  The sound: pieces of 20 ms arrive; a browser without Opus
+            //  asks for PCM.
+            check(host->audio_open() && !host->wants_pcm(), "player 2: the sound channel is open, Opus by default");
+            SoundEncoder encoder;
+            encoder.open(false);
+            std::vector<float> samples(SOUND_PIECE * 2 * 5, 0.25f);
+            host->send_audio(encoder.push(samples.data(), SOUND_PIECE * 5));
+            for (int c = 0; c < 100 && sound_pieces.load() < 5; c++){
+                std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            }
+            check(sound_pieces.load() == 5, QString("player 2: 100 ms of sound arrive in 5 pieces (%1)").arg(sound_pieces.load()));
+            const uint8_t ask_pcm = PAD_PCM;
+            pad->send(reinterpret_cast<const std::byte*>(&ask_pcm), 1);
+            for (int c = 0; c < 100 && !host->wants_pcm(); c++){
+                std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            }
+            check(host->wants_pcm(), "player 2: a browser without Opus gets the sound as PCM after it asks");
         }
         host->close();
         browser->close();

@@ -117,6 +117,7 @@
 #include "AIPlaysAll_RunHealth.h"
 #include "AIPlaysAll_RunStats.h"
 #include "AIPlaysAll_RemotePlay.h"
+#include "AIPlaysAll_RemotePlayAudio.h"
 #include "AIPlaysAll_RemotePlayH264.h"
 #include "AIPlaysAll_Usage.h"
 #include "AIPlaysAll_DiskCleanup.h"
@@ -20866,6 +20867,11 @@ int run_setup_test(QApplication& application, const QString& folder){
         checker.check(player2_h264_failed == 0, "player 2's picture as H.264 (the encoder of this computer):\n" + player2_h264_log);
         //  In the report also when it passed: which encoder this computer has.
         checker.lines << "Setup test: player 2's picture as H.264:\n" + player2_h264_log;
+
+        QString player2_sound_log;
+        const int player2_sound_failed = RemotePlay::run_sound_self_check(player2_sound_log);
+        checker.check(player2_sound_failed == 0, "player 2's sound (pieces, resampling, Opus):\n" + player2_sound_log);
+        checker.lines << "Setup test: player 2's sound:\n" + player2_sound_log;
     }
 
     //  ---- the tour of the screen, at the first start of the window
