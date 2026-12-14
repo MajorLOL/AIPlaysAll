@@ -23,6 +23,7 @@ Dependencies, as in Pokémon Automation:
 | [sdbus-c++](https://github.com/Kistler-Group/sdbus-cpp) | LGPLv2.1 |
 | [SDL](https://github.com/libsdl-org/SDL) | zlib |
 | [miniz](https://github.com/richgel999/miniz) | MIT |
+| [Monocypher](https://monocypher.org/) 4.0.2 (Ed25519, to check the signature of an update; AIPlaysAll's own addition, in `3rdParty/Monocypher-4.0.2`, unmodified) | CC0 or BSD 2-Clause, at your choice |
 | [mGBA](https://mgba.io/) 0.10 (libmgba, only its Game Boy Advance core, for the built-in mGBA; AIPlaysAll's own addition) | MPL 2.0; inside it blip_buf (LGPL 2.1 or later) and inih (New BSD) |
 | [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) (the OCR models of the Packages) | Apache 2.0 |
 | [libdatachannel](https://github.com/paullouisageneau/libdatachannel) 0.25 (WebRTC data channels for player 2 over the internet; AIPlaysAll's own addition) | MPL 2.0; inside it libjuice (MPL 2.0), usrsctp (BSD 3-Clause) and plog (MIT) |

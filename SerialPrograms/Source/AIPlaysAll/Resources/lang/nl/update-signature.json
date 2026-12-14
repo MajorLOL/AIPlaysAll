@@ -1,0 +1,8 @@
+{
+ "@what": "AIPlaysAll: meldingen over de handtekening van een update, in deze taal.",
+ "The address of the package is not one of a release, so its signature cannot be checked. Nothing was installed.": "Het adres van het pakket is niet dat van een release, dus de handtekening kan niet worden gecontroleerd. Er is niets geïnstalleerd.",
+ "This build is not signed (the release has no %1). This program installs only builds that are signed by AIPlaysAll's own release workflow, so nothing was installed. The page of the release has the build to download by hand.": "Deze build is niet ondertekend (de release heeft geen %1). Dit programma installeert alleen builds die zijn ondertekend door de eigen release-workflow van AIPlaysAll, dus er is niets geïnstalleerd. Op de pagina van de release staat de build om met de hand te downloaden.",
+ "The signature of the package could not be downloaded: %1": "De handtekening van het pakket kon niet worden gedownload: %1",
+ "The signature of the package cannot be read. It was deleted and nothing was installed.": "De handtekening van het pakket is niet te lezen. Het pakket is verwijderd en er is niets geïnstalleerd.",
+ "The signature of the package is not right: it was not made by AIPlaysAll's own release workflow. It was deleted and nothing was installed.": "De handtekening van het pakket klopt niet: hij is niet gemaakt door de eigen release-workflow van AIPlaysAll. Het pakket is verwijderd en er is niets geïnstalleerd."
+}
