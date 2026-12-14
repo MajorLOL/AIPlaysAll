@@ -4236,7 +4236,12 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 const int were_down = rt.memory.team_down_at_start;
                 const bool worn = fighters > 0 && (fighters - were_down) * 2 <= fighters;
                 //  The Elite Four segment of this League, and its step after
-                //  the nurse (where the loss puts the player).
+                //  the Indigo Plateau's nurse (where the loss puts the player):
+                //  the last HEAL in front of the first battle. Not the first
+                //  HEAL: C13_01 heals at Cinnabar Island first (HM02, FLY for
+                //  ZAPDOS), and on from there a loss at Lance walked out of
+                //  the Indigo Plateau's center as if it were Cinnabar's, and
+                //  stopped (14 December 2026).
                 size_t league_start = current_segment;
                 if (id.find("_CHAMPION") != std::string::npos && current_segment > 0){
                     league_start = current_segment - 1;
@@ -4245,9 +4250,12 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 size_t after_nurse = (size_t)-1;
                 if (std::string(rooms.id).find("_ELITE_FOUR") != std::string::npos){
                     for (size_t k = 0; k < rooms.step_count; k++){
-                        if (script.step(rooms, k).type == StepType::HEAL){
-                            after_nurse = k + 1;
+                        const StepType type = script.step(rooms, k).type;
+                        if (type == StepType::BATTLE){
                             break;
+                        }
+                        if (type == StepType::HEAL){
+                            after_nurse = k + 1;
                         }
                     }
                 }
