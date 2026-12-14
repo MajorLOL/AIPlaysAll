@@ -203,7 +203,14 @@ bool same_origin(const HttpRequest& request);
 bool static_response(const HttpRequest& request, HttpResponse& response);
 
 
-//  ---- the board
+//  ---- the boards
+
+//  The seats over the internet: player 2 (seat 0) plays the board of the
+//  program that is open; players 3 and 4 (seats 1 and 2) each a board of their
+//  own, chosen in the panel (MajorLOL, 14 December 2026). A Switch gives each
+//  board the next player number in the order they connect; Change Grip/Order
+//  sets it.
+constexpr int SEATS = 3;
 
 //  What gets the state of player 2's pad: the controller of the program that
 //  is open (MainWindow sets it when a program opens and clears it before it
@@ -228,6 +235,9 @@ void stop_all();
 //  For a test with a real browser on this computer: the invitation without
 //  the tunnel, whose page keeps the local addresses. The port of the page.
 uint16_t start_local_for_test(std::string& code);
+//  And then a seat more (1 = player 3, 2 = player 4) with a board of the
+//  test's own. Its code.
+std::string open_seat_for_test(int seat, Target target);
 
 //  The checks of --setup-test: the wire, the code, the server, and, in a build
 //  with libdatachannel, a whole connection on this computer.
