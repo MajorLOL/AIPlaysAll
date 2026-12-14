@@ -62,6 +62,7 @@
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_RemotePlay.h"
 #include "AIPlaysAll_RemotePlayAudio.h"
+#include "AIPlaysAll_RemotePlayChat.h"
 #include "AIPlaysAll_RemotePlayH264.h"
 #include "AIPlaysAll_RemotePlayLocalPads.h"
 
@@ -206,18 +207,20 @@ bool same_code(const std::string& a, const std::string& b){
     return diff == 0;
 }
 
-void Invite::open(const std::string& code, int64_t now_ms_){
+void Invite::open(const std::string& code, int64_t now_ms_, bool once){
     m_code = code;
     m_opened_ms = now_ms_;
     m_wrong = 0;
     m_withdrawn = false;
     m_used = false;
+    m_once = once;
 }
 void Invite::close(){
     m_code.clear();
     m_wrong = 0;
     m_withdrawn = false;
     m_used = false;
+    m_once = false;
 }
 CodeCheck Invite::check(const std::string& code, int64_t now_ms_){
     if (m_code.empty()){
@@ -230,7 +233,7 @@ CodeCheck Invite::check(const std::string& code, int64_t now_ms_){
         return CodeCheck::EXPIRED;
     }
     if (same_code(code, m_code)){
-        return CodeCheck::OK;
+        return m_once && m_used ? CodeCheck::USED : CodeCheck::OK;
     }
     m_wrong++;
     if (m_wrong >= MAX_WRONG){
@@ -1092,6 +1095,23 @@ public:
     bool connected() const{
         return m_state.load() == (int)rtc::PeerConnection::State::Connected;
     }
+    //  The round trip that the connection measured (SCTP), -1 until it has.
+    int delay_ms() const{
+        std::shared_ptr<rtc::PeerConnection> pc;
+        {
+            std::lock_guard<std::mutex> lg(m_lock);
+            pc = m_pc;
+        }
+        if (!pc || !connected()){
+            return -1;
+        }
+        try{
+            const std::optional<std::chrono::milliseconds> rtt = pc->rtt();
+            return rtt ? (int)std::min<int64_t>(rtt->count(), 99999) : -1;
+        }catch (...){
+            return -1;
+        }
+    }
     std::string state_text() const{
         switch ((rtc::PeerConnection::State)m_state.load()){
         case rtc::PeerConnection::State::New: return "new";
@@ -1580,14 +1600,19 @@ public:
 
     //  An invitation for a seat (0 = player 2, 1 = player 3, 2 = player 4):
     //  its own code; the link and the tunnel are the same for all.
-    void start(int seat = 0){
+    //  "once": a code that joins one time (a viewer of the chat); whoever
+    //  played the seat before leaves it.
+    void start(int seat = 0, bool once = false){
         seat = std::clamp(seat, 0, SEATS - 1);
         if (!local_pad(seat).empty()){
             //  A gamepad of this computer plays this seat.
             return;
         }
         if (m_phase != Phase::OFF && m_phase != Phase::FAILED){
-            open_seat(seat);
+            if (once){
+                close_peer(seat);
+            }
+            open_seat(seat, once);
             return;
         }
         m_error.clear();
@@ -1596,7 +1621,7 @@ public:
         fail(tr_ui("Playing over the internet is not in this build of AIPlaysAll."));
         return;
 #else
-        open_seat(seat);
+        open_seat(seat, once);
         m_server = new QTcpServer(this);
         //  Only this computer: the tunnel comes from here.
         if (!m_server->listen(QHostAddress::LocalHost, 0)){
@@ -1692,6 +1717,19 @@ public:
 #else
         (void)seat;
         return QString();
+#endif
+    }
+    int peer_delay_ms(int seat) const{
+#ifdef AIPLAYSALL_DATACHANNEL
+        std::shared_ptr<Peer> peer;
+        {
+            std::lock_guard<std::mutex> lg(m_peer_lock);
+            peer = m_peers[std::clamp(seat, 0, SEATS - 1)];
+        }
+        return peer ? peer->delay_ms() : -1;
+#else
+        (void)seat;
+        return -1;
 #endif
     }
     bool peer_connected(int seat = 0) const{
@@ -1846,9 +1884,11 @@ private:
             file.write(QJsonDocument(object).toJson());
         }
     }
-    void open_seat(int seat){
-        m_invites[seat].open(make_code(), now_ms());
-        log("an invitation for player " + std::to_string(seat + 2) + " is open, with a code of its own.");
+    void open_seat(int seat, bool once = false){
+        m_invites[seat].open(make_code(), now_ms(), once);
+        log(once
+            ? "an invitation for player " + std::to_string(seat + 2) + " is open, with a code of its own that joins once (a viewer of the chat)."
+            : "an invitation for player " + std::to_string(seat + 2) + " is open, with a code of its own.");
     }
     void close_peer(int seat){
 #ifdef AIPLAYSALL_DATACHANNEL
@@ -2191,6 +2231,10 @@ private:
         case CodeCheck::EXPIRED:
             reply_json(socket, 410, QJsonObject{{"error", "This invitation has ended. Ask for a new one."}});
             return;
+        case CodeCheck::USED:
+            log("a code for one join was given again: refused.", COLOR_ORANGE);
+            reply_json(socket, 410, QJsonObject{{"error", "This code worked once and was used. Ask for a new turn."}});
+            return;
         case CodeCheck::NONE:
             reply_json(socket, 410, QJsonObject{{"error", "There is no invitation."}});
             return;
@@ -2274,6 +2318,8 @@ Service& service(){
     QPointer<Service>& instance = service_pointer();
     if (instance.isNull()){
         instance = new Service();
+        //  Who plays, for the stream's co-op card, and the turns of the chat.
+        start_chat_turns_timer();
     }
     return *instance;
 }
@@ -2296,11 +2342,54 @@ bool is_active(){
     return !instance.isNull() && instance->phase() != Service::Phase::OFF && instance->phase() != Service::Phase::FAILED;
 }
 void stop_all(){
+    stop_chat_turns();
     QPointer<Service>& instance = service_pointer();
     if (!instance.isNull()){
         instance->stop();
     }
     stop_local_pads();
+}
+
+bool seat_added(int seat){
+    return seat >= 0 && seat < SEATS && service().seat_added(seat);
+}
+bool seat_has_gamepad(int seat){
+    return seat >= 0 && seat < SEATS && !local_pad(seat).empty();
+}
+bool seat_invited(int seat){
+    if (seat < 0 || seat >= SEATS){
+        return false;
+    }
+    const Service& s = service();
+    return s.phase() != Service::Phase::OFF && s.phase() != Service::Phase::FAILED && s.seat_open(seat);
+}
+void open_seat_once(int seat){
+    if (seat >= 0 && seat < SEATS){
+        service().start(seat, true);
+    }
+}
+void close_seat(int seat){
+    if (seat >= 0 && seat < SEATS && seat_invited(seat)){
+        service().stop_seat(seat);
+    }
+}
+std::string invitation_link(){
+    const Service& s = service();
+    return s.phase() == Service::Phase::READY || s.phase() == Service::Phase::PLAYING
+        ? s.url().toStdString() : std::string();
+}
+std::string invitation_error(){
+    const Service& s = service();
+    return s.phase() == Service::Phase::FAILED ? s.error().toStdString() : std::string();
+}
+std::string seat_code(int seat){
+    return seat >= 0 && seat < SEATS && seat_invited(seat) ? service().code(seat).toStdString() : std::string();
+}
+bool seat_connected(int seat){
+    return seat >= 0 && seat < SEATS && service().peer_connected(seat);
+}
+int seat_delay_ms(int seat){
+    return seat >= 0 && seat < SEATS ? service().peer_delay_ms(seat) : -1;
 }
 
 
@@ -2549,6 +2638,9 @@ QWidget* make_remote_play_panel(QWidget* parent){
     add_line->addStretch(1);
     layout->addLayout(add_line);
     QObject::connect(add, &QPushButton::clicked, page, []{ service().add_seat(); });
+
+    //  Viewers of the Twitch chat take turns (!join).
+    layout->addWidget(make_chat_turns_box(page));
 
     layout->addWidget(text("ppCardText", tr_ui(
         "The order: the Switch numbers the controllers in the order they connect. To change it, open "
@@ -2858,6 +2950,12 @@ int run_remote_play_self_check(QString& log_text){
         invite.open(a, 1000);
         invite.used();
         check(invite.check(a, 1000 + Invite::UNUSED_MS + 1) == CodeCheck::OK, "player 2: once joined, the same code joins again");
+        invite.open(a, 1000, true);
+        check(invite.check(a, 2000) == CodeCheck::OK, "a viewer's turn: the code joins");
+        invite.used();
+        check(invite.check(a, 3000) == CodeCheck::USED, "a viewer's turn: the code joins once only");
+        invite.close();
+        check(invite.check(a, 3000) == CodeCheck::NONE, "a viewer's turn: closed, no way in");
     }
     //  What goes out.
     {

@@ -32,7 +32,9 @@ namespace AIPlaysAll{
 namespace Twitch{
 
 
-const char* const TWITCH_LOGIN_SCOPES = "chat:read chat:edit channel:manage:broadcast clips:edit";
+//  (user:manage:whispers since 14 December 2026: the link of a viewer's
+//  turn in co-op goes by whisper, AIPlaysAll_RemotePlayChat.h.)
+const char* const TWITCH_LOGIN_SCOPES = "chat:read chat:edit channel:manage:broadcast clips:edit user:manage:whispers";
 
 
 namespace{
@@ -461,6 +463,64 @@ void ChannelActions::run(){
             }
         }
     }
+}
+
+
+WhisperResult send_whisper(const std::string& to_user_id, const std::string& text){
+    WhisperResult out;
+    if (to_user_id.empty() || text.empty()){
+        out.error = "nobody to whisper to";
+        return out;
+    }
+    std::string error;
+    if (!refresh_twitch_token(false, error)){
+        twitch_debug().add("Whisper: " + error, true);
+    }
+    const std::string token = bare(twitch_token());
+    if (token.empty()){
+        out.error = "no Twitch token is saved (Log in with Twitch in the panel Twitch)";
+        out.token_problem = true;
+        return out;
+    }
+    QNetworkAccessManager network;
+    const Answer check = ask(
+        network, "GET", QUrl("https://id.twitch.tv/oauth2/validate"),
+        QByteArray("OAuth ") + QByteArray::fromStdString(token), "", nullptr
+    );
+    if (check.status != 200){
+        out.error = "the token could not be checked (" + check.why() + ")";
+        out.token_problem = check.status == 401;
+        return out;
+    }
+    bool may_whisper = false;
+    for (const QJsonValue& scope : check.json.value("scopes").toArray()){
+        may_whisper = may_whisper || scope.toString() == "user:manage:whispers";
+    }
+    if (!may_whisper){
+        out.error = "the token may not whisper (no user:manage:whispers): press Log in with Twitch once more in the panel Twitch";
+        out.token_problem = true;
+        return out;
+    }
+    const std::string client_id = check.json.value("client_id").toString().toStdString();
+    const std::string from = check.json.value("user_id").toString().toStdString();
+    QUrl url("https://api.twitch.tv/helix/whispers");
+    url.setQuery(QString("from_user_id=%1&to_user_id=%2").arg(
+        QString::fromStdString(from), QString::fromUtf8(QUrl::toPercentEncoding(QString::fromStdString(to_user_id)))
+    ));
+    const QJsonObject body{{"message", QString::fromStdString(text)}};
+    const Answer answer = ask(
+        network, "POST", url, QByteArray("Bearer ") + QByteArray::fromStdString(token), client_id, &body
+    );
+    if (answer.status == 204 || answer.status == 200){
+        out.sent = true;
+        return out;
+    }
+    out.error = answer.why();
+    //  401: the token; 400 and 403: the phone of the account is not verified,
+    //  or the viewer takes no whispers from strangers; 429: too many.
+    out.token_problem = answer.status == 401;
+    out.viewer_problem = answer.status == 403 || answer.status == 400 || answer.status == 404;
+    return out;
 }
 
 

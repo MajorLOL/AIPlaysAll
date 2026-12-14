@@ -69,6 +69,18 @@ With **Log in with Twitch** done with the channel's own account, AIPlaysAll also
 
 Markers and clips only work while the channel is live. A login made before 13 December 2026 lacks the right to do this: press **Log in with Twitch** once more and authorize again. A token of a second account (a bot that answers in the chat) can only chat: the tab Debug says so, and the chat works as before. Not tried on a real stream yet.
 
+### Viewers play along (co-op, experimental)
+
+In the panel **Co-op** (top bar), the card *Viewers of the Twitch chat play along* lets viewers take turns as player 2, 3 or 4 on the console, next to you as player 1:
+
+- A viewer types `!join` and gets in line (`!leave` leaves it, `!queue` shows who plays and who waits, `!coop` explains it). On their turn they get a **whisper** with the link and a code that works once; neither ever goes in the chat. A turn lasts the minutes you set (5 by default); a viewer who does not join within 2 minutes, or whose connection is gone for 30 seconds, passes the turn on.
+- You choose which players the chat may play, and *Only subscribers, VIPs and moderators* if you like. **Kick** (in the panel, or a moderator's `!kick <name>`) and a ban or timeout in the chat take a viewer out until AIPlaysAll is closed; *Let back in* undoes a kick.
+- It is off each time AIPlaysAll starts. It needs **Log in with Twitch** after 14 December 2026 (the right to whisper, `user:manage:whispers`: press it once more), and the account needs a verified phone number. Twitch lets an account whisper about 40 new people a day; a viewer who blocks whispers from strangers is told so in the chat and the next one gets the turn.
+- The players over the internet never press HOME or Capture unless you allow it, and nothing of player 2 reaches the console while a program runs on it.
+- Each viewer who plays sees your **public internet address**, as in any game played peer to peer. Think about that before you turn it on for strangers.
+
+The stream without OBS shows a **co-op card** in the top left corner of the game: each player 2 to 4 with the viewer's name (or *Friend*, *Gamepad*), the delay of the line and what is left of the turn, and "Type !join to play" with how many wait. The queue is kept in memory only, not on disk. Not tried on a stream yet.
+
 ## The rules of a stream
 
 Not legal advice; what AIPlaysAll does about it, and what is left to you.

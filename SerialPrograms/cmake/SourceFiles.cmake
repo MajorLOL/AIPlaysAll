@@ -1664,6 +1664,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_RemotePlay.h
     Source/AIPlaysAll/AIPlaysAll_RemotePlayAudio.cpp
     Source/AIPlaysAll/AIPlaysAll_RemotePlayAudio.h
+    Source/AIPlaysAll/AIPlaysAll_RemotePlayChat.cpp
+    Source/AIPlaysAll/AIPlaysAll_RemotePlayChat.h
     Source/AIPlaysAll/AIPlaysAll_RemotePlayLocalPads.cpp
     Source/AIPlaysAll/AIPlaysAll_RemotePlayLocalPads.h
     Source/AIPlaysAll/AIPlaysAll_RemotePlayH264.cpp
@@ -1686,6 +1688,7 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Twitch.h
     Source/AIPlaysAll/AIPlaysAll_TwitchChannel.cpp
     Source/AIPlaysAll/AIPlaysAll_TwitchChannel.h
+    Source/AIPlaysAll/AIPlaysAll_TwitchIrc.h
     Source/AIPlaysAll/AIPlaysAll_StoryProgress.cpp
     Source/AIPlaysAll/AIPlaysAll_StoryProgress.h
     Source/AIPlaysAll/AIPlaysAll_StuckWatch.cpp

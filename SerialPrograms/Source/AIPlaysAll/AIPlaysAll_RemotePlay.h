@@ -143,6 +143,7 @@ enum class CodeCheck{
     WITHDRAWN,      //  ten wrong codes
     EXPIRED,        //  30 minutes without a player
     NONE,           //  no invitation open
+    USED,           //  a code for one join (a viewer's turn) that joined already
 };
 
 class Invite{
@@ -150,7 +151,10 @@ public:
     static constexpr int MAX_WRONG = 10;
     static constexpr int64_t UNUSED_MS = 30 * 60 * 1000;
 
-    void open(const std::string& code, int64_t now_ms);
+    //  "once": the code joins one time only (the turn of a viewer of the
+    //  chat, who might pass the link on): the page loaded again does not
+    //  get back in.
+    void open(const std::string& code, int64_t now_ms, bool once = false);
     void close();
     bool is_open() const{ return !m_code.empty(); }
     const std::string& code() const{ return m_code; }
@@ -165,6 +169,7 @@ private:
     int m_wrong = 0;
     bool m_withdrawn = false;
     bool m_used = false;
+    bool m_once = false;
 };
 
 
@@ -238,6 +243,34 @@ uint16_t start_local_for_test(std::string& code);
 //  And then a seat more (1 = player 3, 2 = player 4) with a board of the
 //  test's own. Its code.
 std::string open_seat_for_test(int seat, Target target);
+
+//  ---- for the turns of the chat's viewers (AIPlaysAll_RemotePlayChat.h)
+//
+//  All on the window's thread. A seat is 0 for player 2, 1 and 2 for
+//  players 3 and 4.
+
+//  The controller of the seat is in the panel (player 2 always).
+bool seat_added(int seat);
+//  A gamepad of this computer plays the seat.
+bool seat_has_gamepad(int seat);
+//  An invitation of the seat is open.
+bool seat_invited(int seat);
+//  Opens an invitation for the seat with a new code that joins once (and
+//  the tunnel, if it is not open yet); one that was open ends.
+void open_seat_once(int seat);
+//  Ends the invitation of the seat and its player.
+void close_seat(int seat);
+//  The link of the invitations, without the code; empty while the tunnel is
+//  being made.
+std::string invitation_link();
+//  Why the invitations could not be made (empty: they could).
+std::string invitation_error();
+std::string seat_code(int seat);
+//  The player over the internet is connected.
+bool seat_connected(int seat);
+//  The round trip to that player in milliseconds (-1: not known yet).
+int seat_delay_ms(int seat);
+
 
 //  The checks of --setup-test: the wire, the code, the server, and, in a build
 //  with libdatachannel, a whole connection on this computer.

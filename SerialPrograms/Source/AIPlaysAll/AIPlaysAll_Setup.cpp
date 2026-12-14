@@ -117,6 +117,7 @@
 #include "AIPlaysAll_RunHealth.h"
 #include "AIPlaysAll_RunStats.h"
 #include "AIPlaysAll_RemotePlay.h"
+#include "AIPlaysAll_RemotePlayChat.h"
 #include "AIPlaysAll_RemotePlayAudio.h"
 #include "AIPlaysAll_RemotePlayH264.h"
 #include "AIPlaysAll_Usage.h"
@@ -20871,6 +20872,10 @@ int run_setup_test(QApplication& application, const QString& folder){
         QString player2_log;
         const int player2_failed = RemotePlay::run_remote_play_self_check(player2_log);
         checker.check(player2_failed == 0, "player 2 over the internet (code, pad, page, a real connection):\n" + player2_log);
+
+        QString chat_turns_log;
+        const int chat_turns_failed = RemotePlay::run_chat_turns_self_check(chat_turns_log);
+        checker.check(chat_turns_failed == 0, "co-op: viewers of the chat take turns (!join, whisper, kick, ban):\n" + chat_turns_log);
 
         QString player2_h264_log;
         const int player2_h264_failed = RemotePlay::run_live_h264_self_check(player2_h264_log);
