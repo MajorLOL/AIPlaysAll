@@ -1916,6 +1916,12 @@ int run_remote_play_self_check(QString& log_text){
         {
             std::unique_lock<std::mutex> lg(lock);
             cv.wait_for(lg, std::chrono::seconds(5), [&]{ return !offer.empty(); });
+            //  Not all candidates yet: the offer as it is now, like a browser after a while.
+            if (offer.empty()){
+                if (std::optional<rtc::Description> local = browser->localDescription()){
+                    offer = std::string(*local);
+                }
+            }
         }
         host->start(offer, true, [&](const std::string& a, const std::string& e){
             std::lock_guard<std::mutex> lg(lock);
@@ -1925,11 +1931,24 @@ int run_remote_play_self_check(QString& log_text){
             cv.notify_all();
         });
         {
+            //  As the server does: not all candidates in 3 s (STUN can be slow or
+            //  blocked), then the answer with those that came.
             std::unique_lock<std::mutex> lg(lock);
-            cv.wait_for(lg, std::chrono::seconds(5), [&]{ return answered; });
+            if (!cv.wait_for(lg, std::chrono::seconds(3), [&]{ return answered; })){
+                lg.unlock();
+                host->answer_now();
+                lg.lock();
+                cv.wait_for(lg, std::chrono::seconds(5), [&]{ return answered; });
+            }
         }
         check(answered && answer_error.empty() && answer.find("a=fingerprint:") != std::string::npos,
             "player 2: the host answers an offer, with the fingerprint of its encryption");
+        if (!answered || !answer_error.empty() || answer.find("a=fingerprint:") == std::string::npos){
+            log_text += QString("    offer: %1 bytes, answered: %2, error: %3, answer: %4 bytes\n")
+                .arg(offer.size()).arg(answered ? "yes" : "no")
+                .arg(QString::fromStdString(answer_error.empty() ? std::string("none") : answer_error))
+                .arg(answer.size());
+        }
         if (answered && answer_error.empty()){
             browser->setRemoteDescription(rtc::Description(answer, rtc::Description::Type::Answer));
             for (int c = 0; c < 100 && !(pad->isOpen() && host->video_open()); c++){
