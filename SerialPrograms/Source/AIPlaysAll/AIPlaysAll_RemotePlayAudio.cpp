@@ -381,7 +381,7 @@ std::string start_sound(SoundSink sink){
         }
     }
     if (device.isNull()){
-        return "no sound of a capture card is known (the setup page picks it): player 2 hears nothing.";
+        return "no sound of a capture card is known (the setup page picks it): the players hear nothing.";
     }
     QAudioFormat format;
     format.setSampleRate(SOUND_RATE);
@@ -398,7 +398,7 @@ std::string start_sound(SoundSink sink){
     //  Small pieces from the card: 10 ms at a time.
     source()->setBufferSize((qsizetype)format.bytesForDuration(10000));
     source()->start(&tap());
-    return "the sound for player 2: " + device.description().toStdString() + ", " +
+    return "the sound for the players: " + device.description().toStdString() + ", " +
         std::to_string(format.sampleRate()) + " Hz, " + std::to_string(format.channelCount()) + " channels.";
 }
 

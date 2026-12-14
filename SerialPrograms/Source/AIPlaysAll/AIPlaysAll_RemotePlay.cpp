@@ -18,6 +18,8 @@
 #include <QBuffer>
 #include <QCheckBox>
 #include <QClipboard>
+#include <QComboBox>
+#include <QAbstractItemView>
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
@@ -38,6 +40,7 @@
 #include <QPushButton>
 #include <QRandomGenerator>
 #include <QRegularExpression>
+#include <QSerialPortInfo>
 #include <QStandardPaths>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -50,6 +53,9 @@
 #include "CommonFramework/Logging/Logger.h"
 #include "CommonFramework/VideoPipeline/Backends/VideoFrameConversion.h"
 #include "ControllerInput/Gamepad/GamepadInput_State.h"
+#include "Controllers/Controller.h"
+#include "Controllers/ControllerSession.h"
+#include "Controllers/PABotBase2/SerialPABotBase2_Descriptor.h"
 #include "AIPlaysAll_ImageShrink.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_RemotePlay.h"
@@ -76,7 +82,7 @@ int64_t now_ms(){
 }
 
 void log(const std::string& text, Color color = COLOR_BLUE){
-    global_logger_tagged().log("Player 2: " + text, color);
+    global_logger_tagged().log("Remote play: " + text, color);
 }
 
 const char CODE_LETTERS[] = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -418,7 +424,7 @@ const char PAGE_HTML[] = R"HTML(<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>AIPlaysAll - Player 2</title>
+<title>AIPlaysAll - Play along</title>
 <style>
 html,body{margin:0;height:100%;background:#101114;color:#e8e8ea;font:16px system-ui,sans-serif}
 #join{max-width:520px;margin:12vh auto;padding:24px;background:#1b1d22;border-radius:14px}
@@ -433,8 +439,8 @@ canvas{width:100%;height:100%;object-fit:contain;display:block;background:#000}
 .err{color:#ff8080}
 </style></head><body>
 <div id="join">
-<h1>Play along as player 2</h1>
-<p class="small">The person who sent you this link plays player 1. You play the second controller on their console. Plug in a controller (or use the keyboard) and type the code they gave you.</p>
+<h1>Play along</h1>
+<p class="small">The person who sent you this link plays player 1. You play another controller on their console (player 2, 3 or 4: your code says which). Plug in a controller (or use the keyboard) and type the code they gave you.</p>
 <input id="code" autocomplete="off" spellcheck="false" maxlength="16" placeholder="ABCDE-FGHJK">
 <button id="go">Join</button>
 <p id="msg" class="small"></p>
@@ -736,44 +742,55 @@ bool static_response(const HttpRequest& request, HttpResponse& response){
 }
 
 
-//  ---- the board
+//  ---- the boards
 
 namespace{
 
-std::mutex g_target_lock;
-Target g_target;
-std::atomic<bool> g_busy(false);
+//  One board for each seat: player 2 plays the board of the program that is
+//  open (set_target()), players 3 and 4 a board of their own (ExtraBoard).
+struct Board{
+    std::mutex lock;
+    Target target;
+    std::atomic<uint64_t> sent{0};
+    std::atomic<uint64_t> refused{0};
+    std::string last_refusal;   //  under lock
+};
+Board g_boards[SEATS];
+std::atomic<bool> g_busy(false);        //  a program runs on player 2's board
 std::atomic<bool> g_allow_home(false);
-std::atomic<uint64_t> g_pad_sent(0);
-std::atomic<uint64_t> g_pad_refused(0);
-std::string g_last_refusal;     //  under g_target_lock
 
-//  Sends a state to the board. Any thread.
-bool send_to_board(const ProControllerState& state){
-    std::lock_guard<std::mutex> lg(g_target_lock);
-    if (!g_target){
-        g_pad_refused++;
-        g_last_refusal = "no program of this console is open";
+//  Sends a state to the board of a seat. Any thread.
+bool send_to_board(int seat, const ProControllerState& state){
+    Board& board = g_boards[seat];
+    std::lock_guard<std::mutex> lg(board.lock);
+    if (!board.target){
+        board.refused++;
+        board.last_refusal = seat == 0 ? "no program of this console is open" : "no board is chosen for this player";
         return false;
     }
-    if (g_busy.load() && !state.is_neutral()){
-        g_pad_refused++;
-        g_last_refusal = "a program runs on the console";
+    if (seat == 0 && g_busy.load() && !state.is_neutral()){
+        board.refused++;
+        board.last_refusal = "a program runs on the console";
         return false;
     }
     GamepadInputState input;
     input.controller_state = state;
-    const std::string error = g_target(input);
+    const std::string error = board.target(input);
     if (!error.empty()){
-        g_pad_refused++;
-        g_last_refusal = error;
+        board.refused++;
+        board.last_refusal = error;
         return false;
     }
-    g_pad_sent++;
+    board.sent++;
     return true;
 }
+bool has_target(int seat){
+    Board& board = g_boards[seat];
+    std::lock_guard<std::mutex> lg(board.lock);
+    return (bool)board.target;
+}
 
-//  What player 2 holds, and what was sent of it: a change goes at once, a held
+//  What a player holds, and what was sent of it: a change goes at once, a held
 //  state again every 500 ms (the controller holds a state for 2 s), and when
 //  nothing came for 300 ms, everything is let go.
 class PadApplier{
@@ -781,13 +798,15 @@ public:
     static constexpr int64_t SILENT_MS = 300;
     static constexpr int64_t REPEAT_MS = 500;
 
+    explicit PadApplier(int seat) : m_seat(seat) {}
+
     void reset(){
         std::lock_guard<std::mutex> lg(m_lock);
         m_has_sequence = false;
         m_last_packet_ms = 0;
         if (!m_state.is_neutral()){
             m_state = ProControllerState();
-            send_to_board(m_state);
+            send_to_board(m_seat, m_state);
         }
     }
     void packet(const PadPacket& packet, int64_t now){
@@ -805,7 +824,7 @@ public:
         }
         m_state = state;
         m_last_send_ms = now;
-        send_to_board(m_state);
+        send_to_board(m_seat, m_state);
     }
     void tick(int64_t now){
         std::lock_guard<std::mutex> lg(m_lock);
@@ -815,16 +834,17 @@ public:
         if (now - m_last_packet_ms > SILENT_MS){
             m_state = ProControllerState();
             m_last_send_ms = now;
-            send_to_board(m_state);
+            send_to_board(m_seat, m_state);
             return;
         }
         if (now - m_last_send_ms >= REPEAT_MS){
             m_last_send_ms = now;
-            send_to_board(m_state);
+            send_to_board(m_seat, m_state);
         }
     }
 
 private:
+    const int m_seat;
     std::mutex m_lock;
     bool m_has_sequence = false;
     uint16_t m_sequence = 0;
@@ -832,12 +852,17 @@ private:
     int64_t m_last_send_ms = 0;
     ProControllerState m_state;
 };
-PadApplier& applier(){
-    static PadApplier instance;
-    return instance;
+PadApplier& applier(int seat = 0){
+    static PadApplier instances[SEATS] = {PadApplier(0), PadApplier(1), PadApplier(2)};
+    return instances[std::clamp(seat, 0, SEATS - 1)];
+}
+void reset_appliers(){
+    for (int seat = 0; seat < SEATS; seat++){
+        applier(seat).reset();
+    }
 }
 
-//  The watch over the pad: lets go when nothing comes.
+//  The watch over the pads: lets go when nothing comes.
 class Watchdog{
 public:
     ~Watchdog(){ stop(); }
@@ -855,7 +880,10 @@ public:
                     break;
                 }
                 lock.unlock();
-                applier().tick(now_ms());
+                const int64_t now = now_ms();
+                for (int seat = 0; seat < SEATS; seat++){
+                    applier(seat).tick(now);
+                }
                 lock.lock();
             }
         });
@@ -881,21 +909,75 @@ Watchdog& watchdog(){
     return instance;
 }
 
+void set_seat_target(int seat, Target target){
+    if (!target){
+        applier(seat).reset();
+    }
+    Board& board = g_boards[seat];
+    std::lock_guard<std::mutex> lg(board.lock);
+    board.target = std::move(target);
+}
+
+
+//  The board of player 3 or 4: a board of its own on a serial port, with a
+//  connection of Pokemon Automation's (as a program opens it), not tied to a
+//  program. Made and dropped in the thread of the window.
+class ExtraBoard{
+public:
+    explicit ExtraBoard(const std::string& port)
+        : m_port(port)
+        , m_option(true)
+    {
+        m_option.set_descriptor(std::make_shared<SerialPABotBase::SerialPABotBase2_Descriptor>(port));
+        m_session.reset(new ControllerSession(global_logger_tagged(), m_option, std::nullopt));
+    }
+    const std::string& port() const{
+        return m_port;
+    }
+    bool ready() const{
+        return m_session && m_session->ready();
+    }
+    std::string status() const{
+        return m_session ? m_session->status_text() : std::string();
+    }
+    //  From the thread of the window, now and then: once the board is ready,
+    //  it is made the controller a Switch sees as a Pro Controller.
+    void poll(){
+        if (m_type_set.load() || !ready()){
+            return;
+        }
+        if (m_session->controller_type() != ControllerType::NintendoSwitch_WiredProController){
+            m_session->set_controller(ControllerType::NintendoSwitch_WiredProController);
+        }
+        m_type_set.store(true);
+    }
+    std::string send(const ControllerInputState& state){
+        if (!ready() || !m_type_set.load()){
+            return "the board of this player is not ready";
+        }
+        return m_session->try_run<AbstractController>([&](AbstractController& controller){
+            controller.run_controller_input(state);
+        });
+    }
+private:
+    std::string m_port;
+    ControllerOption m_option;
+    std::unique_ptr<ControllerSession> m_session;
+    std::atomic<bool> m_type_set{false};
+};
+
 }
 
 void set_target(Target target){
-    std::lock_guard<std::mutex> lg(g_target_lock);
-    g_target = std::move(target);
+    set_seat_target(0, std::move(target));
 }
 void clear_target(){
-    applier().reset();
-    std::lock_guard<std::mutex> lg(g_target_lock);
-    g_target = nullptr;
+    set_seat_target(0, nullptr);
 }
 void set_busy(bool busy){
     g_busy.store(busy);
     if (busy){
-        applier().reset();
+        applier(0).reset();
     }
 }
 
@@ -921,7 +1003,12 @@ class Peer : public std::enable_shared_from_this<Peer>{
 public:
     using Done = std::function<void(const std::string& answer, const std::string& error)>;
 
+    explicit Peer(int seat) : m_seat(std::clamp(seat, 0, SEATS - 1)) {}
     ~Peer(){ close(); }
+
+    int seat() const{
+        return m_seat;
+    }
 
     void start(const std::string& offer, bool keep_local, Done done){
         m_keep_local = keep_local;
@@ -940,9 +1027,9 @@ public:
                     log("connected, peer to peer.", COLOR_DARKGREEN);
                 }else if (state == rtc::PeerConnection::State::Failed){
                     log("the connection failed (no way through the routers; a relay is not in this build).", COLOR_RED);
-                    applier().reset();
+                    applier(self->m_seat).reset();
                 }else if (state == rtc::PeerConnection::State::Disconnected || state == rtc::PeerConnection::State::Closed){
-                    applier().reset();
+                    applier(self->m_seat).reset();
                 }
             }
         });
@@ -1080,7 +1167,10 @@ public:
             }
         }catch (...){}
     }
-    bool send_h264(const std::vector<QByteArray>& messages){
+    //  One picture. With several players, one whose line is behind misses
+    //  pictures: it then gets none until the next key frame, which it asks for,
+    //  so its picture stays whole.
+    bool send_h264(const std::vector<QByteArray>& messages, bool key){
         std::shared_ptr<rtc::DataChannel> h264;
         {
             std::lock_guard<std::mutex> lg(m_lock);
@@ -1089,6 +1179,15 @@ public:
         if (!h264 || !h264->isOpen() || messages.empty()){
             return false;
         }
+        if (!key && m_skip_until_key.load()){
+            return false;
+        }
+        if (h264->bufferedAmount() > H264_BUFFER_LIMIT){
+            m_skip_until_key.store(true);
+            m_key_wanted.store(true);
+            return false;
+        }
+        m_skip_until_key.store(false);
         try{
             for (const QByteArray& message : messages){
                 if (!h264->send(reinterpret_cast<const std::byte*>(message.constData()), (size_t)message.size())){
@@ -1115,7 +1214,8 @@ private:
         std::weak_ptr<Peer> weak = weak_from_this();
         std::weak_ptr<rtc::DataChannel> weak_channel = channel;
         if (label == "pad"){
-            channel->onMessage([weak, weak_channel](rtc::message_variant message){
+            const int seat = m_seat;
+            channel->onMessage([weak, weak_channel, seat](rtc::message_variant message){
                 const rtc::binary* bytes = std::get_if<rtc::binary>(&message);
                 if (bytes == nullptr){
                     return;
@@ -1128,7 +1228,7 @@ private:
                         }else if (data[0] == PAD_PCM){
                             self->m_wants_pcm.store(true);
                         }else if (!self->m_h264_refused.exchange(true)){
-                            log("player 2's browser could not show the H.264 picture: JPEG from now on.", COLOR_ORANGE);
+                            log("a browser could not show the H.264 picture: JPEG for it from now on.", COLOR_ORANGE);
                         }
                     }
                     return;
@@ -1145,11 +1245,11 @@ private:
                 }
                 PadPacket packet;
                 if (decode_pad(data, bytes->size(), packet)){
-                    applier().packet(packet, now_ms());
+                    applier(seat).packet(packet, now_ms());
                 }
             });
-            channel->onClosed([]{
-                applier().reset();
+            channel->onClosed([seat]{
+                applier(seat).reset();
             });
             std::lock_guard<std::mutex> lg(m_lock);
             m_pad = std::move(channel);
@@ -1186,6 +1286,8 @@ private:
     std::shared_ptr<rtc::DataChannel> m_h264;
     std::shared_ptr<rtc::DataChannel> m_audio;
     std::atomic<bool> m_wants_pcm{false};
+    std::atomic<bool> m_skip_until_key{false};
+    const int m_seat;
     std::atomic<bool> m_key_wanted{true};
     std::atomic<bool> m_h264_refused{false};
 };
@@ -1211,11 +1313,11 @@ public:
 
     //  Where the pictures go (the connection of player 2).
     struct Sink{
-        std::function<int()> mode;              //  2 = H.264, 1 = JPEG, 0 = none
+        std::function<int()> mode;              //  bits: 2 = H.264, 1 = JPEG
         std::function<bool()> h264_room;
         std::function<bool()> take_key;
         std::function<void()> refuse_h264;
-        std::function<bool(const std::vector<QByteArray>&)> send_h264;
+        std::function<bool(const std::vector<QByteArray>&, bool key)> send_h264;
         std::function<bool(const QByteArray&)> send_jpeg;
     };
 
@@ -1266,7 +1368,7 @@ private:
         std::lock_guard<std::mutex> lg(m_lock);
         if (how != m_how){
             m_how = how;
-            log("the picture for player 2 goes as " + how + ".");
+            log("the picture for the players goes as " + how + ".");
         }
     }
     void run(){
@@ -1284,54 +1386,62 @@ private:
             m_frame = QVideoFrame();
             Sink sink = m_sink;
             lock.unlock();
-            int mode = sink.mode ? sink.mode() : 0;
-            if (mode == 2 && encoder_failed){
+            //  What the players want: H.264 (2), JPEG (1), or both.
+            int modes = sink.mode ? sink.mode() : 0;
+            if ((modes & 2) && encoder_failed){
                 sink.refuse_h264();
-                mode = 1;
+                modes = (modes & ~2) | 1;
             }
-            m_interval_ms.store(mode == 2 ? H264_INTERVAL_MS : JPEG_INTERVAL_MS);
-            if (mode == 2 && !sink.h264_room()){
-                //  The line is behind: this picture is not made at all.
-                mode = 0;
+            m_interval_ms.store((modes & 2) ? H264_INTERVAL_MS : JPEG_INTERVAL_MS);
+            bool do_h264 = (modes & 2) != 0;
+            bool do_jpeg = (modes & 1) != 0;
+            if (do_h264 && !sink.h264_room()){
+                //  Every line is behind: this picture is not made at all.
+                do_h264 = false;
             }
-            if (mode != 0){
+            if (do_h264 || do_jpeg){
                 const auto start = std::chrono::steady_clock::now();
                 const ImageRGB32 converted = converter.convert(frame);
                 frame = QVideoFrame();
                 QImage image = converted ? to_QImage_ref(converted) : QImage();
-                if (!image.isNull() && mode == 2){
+                if (image.isNull()){
+                    do_h264 = do_jpeg = false;
+                }
+                if (do_h264){
                     const int height = std::max(2, (int)((int64_t)H264_WIDTH * image.height() / std::max(1, image.width())));
                     if (!encoder.is_open() || encoder.height() != (height & ~1)){
                         QString error;
                         if (!encoder.open(H264_WIDTH, height, 60, H264_KBPS, error)){
-                            log("no H.264 for player 2 (" + error.toStdString() + "): JPEG instead.", COLOR_ORANGE);
+                            log("no H.264 for the players (" + error.toStdString() + "): JPEG instead.", COLOR_ORANGE);
                             encoder_failed = true;
                             sink.refuse_h264();
-                            mode = 1;
+                            do_h264 = false;
+                            do_jpeg = true;
                         }else{
                             sink.take_key();
                             number = 0;
                         }
                     }
                 }
-                if (!image.isNull() && mode == 2){
+                if (do_h264){
                     const bool key = number == 0 || sink.take_key();
                     QByteArray picture;
                     bool is_key = false;
                     QString error;
                     if (!encoder.encode(image, key, picture, is_key, error)){
-                        log("H.264 for player 2 stopped (" + error.toStdString() + "): JPEG instead.", COLOR_ORANGE);
+                        log("H.264 for the players stopped (" + error.toStdString() + "): JPEG instead.", COLOR_ORANGE);
                         encoder_failed = true;
                         sink.refuse_h264();
                     }else if (!picture.isEmpty()){
                         const int ms = (int)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
-                        if (sink.send_h264(h264_messages(picture, is_key, number, ms))){
+                        if (sink.send_h264(h264_messages(picture, is_key, number, ms), is_key)){
                             m_sent++;
                         }
                         number++;
                         set_how("H.264 (" + encoder.name() + ")");
                     }
-                }else if (!image.isNull() && mode == 1){
+                }
+                if (do_jpeg){
                     if (image.width() > JPEG_WIDTH){
                         image = shrink_to_width(image, JPEG_WIDTH);
                     }
@@ -1341,7 +1451,9 @@ private:
                         && sink.send_jpeg && sink.send_jpeg(jpeg)
                     ){
                         m_sent++;
-                        set_how("JPEG");
+                        if (!do_h264){
+                            set_how("JPEG");
+                        }
                     }
                 }
             }
@@ -1453,10 +1565,17 @@ public:
     Service() : QObject(QCoreApplication::instance()) {}
     ~Service(){
         stop();
+        for (int seat = 1; seat < SEATS; seat++){
+            set_seat_target(seat, nullptr);
+        }
     }
 
-    void start(){
+    //  An invitation for a seat (0 = player 2, 1 = player 3, 2 = player 4):
+    //  its own code; the link and the tunnel are the same for all.
+    void start(int seat = 0){
+        seat = std::clamp(seat, 0, SEATS - 1);
         if (m_phase != Phase::OFF && m_phase != Phase::FAILED){
+            open_seat(seat);
             return;
         }
         m_error.clear();
@@ -1465,7 +1584,7 @@ public:
         fail(tr_ui("Playing over the internet is not in this build of AIPlaysAll."));
         return;
 #else
-        m_invite.open(make_code(), now_ms());
+        open_seat(seat);
         m_server = new QTcpServer(this);
         //  Only this computer: the tunnel comes from here.
         if (!m_server->listen(QHostAddress::LocalHost, 0)){
@@ -1484,7 +1603,7 @@ public:
     //  tunnel. Returns the port of the page (0: it did not start).
     uint16_t start_local(){
         stop();
-        m_invite.open(make_code(), now_ms());
+        open_seat(0);
         m_server = new QTcpServer(this);
         if (!m_server->listen(QHostAddress::LocalHost, 0)){
             return 0;
@@ -1497,21 +1616,30 @@ public:
         return m_server->serverPort();
     }
 
+    //  One seat ends; the last one ends it all.
+    void stop_seat(int seat){
+        seat = std::clamp(seat, 0, SEATS - 1);
+        close_peer(seat);
+        if (m_invites[seat].is_open()){
+            log("the invitation of player " + std::to_string(seat + 2) + " is closed.");
+        }
+        m_invites[seat].close();
+        for (const Invite& invite : m_invites){
+            if (invite.is_open()){
+                return;
+            }
+        }
+        stop();
+    }
+
     void stop(){
         m_keep_local = false;
-#ifdef AIPLAYSALL_DATACHANNEL
-        std::shared_ptr<Peer> peer;
-        {
-            std::lock_guard<std::mutex> lg(m_peer_lock);
-            peer = std::move(m_peer);
+        for (int seat = 0; seat < SEATS; seat++){
+            close_peer(seat);
         }
-        if (peer){
-            peer->close();
-        }
-#endif
         video_sender().stop();
         stop_sound();
-        applier().reset();
+        reset_appliers();
         watchdog().stop();
         if (m_download){
             m_download->abort();
@@ -1529,84 +1657,228 @@ public:
             m_server = nullptr;
         }
         if (m_phase != Phase::OFF && m_phase != Phase::FAILED){
-            log("the invitation is closed.");
+            log("the invitations are closed.");
         }
-        m_invite.close();
+        for (Invite& invite : m_invites){
+            invite.close();
+        }
         m_url.clear();
         m_phase = Phase::OFF;
     }
 
     Phase phase() const{ return m_phase; }
     const QString& url() const{ return m_url; }
-    QString code() const{ return QString::fromStdString(m_invite.code()); }
+    QString code(int seat = 0) const{ return QString::fromStdString(m_invites[std::clamp(seat, 0, SEATS - 1)].code()); }
+    bool seat_open(int seat) const{ return m_invites[std::clamp(seat, 0, SEATS - 1)].is_open(); }
     const QString& error() const{ return m_error; }
     const QString& progress() const{ return m_progress; }
-    QString peer_state() const{
+    QString peer_state(int seat = 0) const{
 #ifdef AIPLAYSALL_DATACHANNEL
         std::lock_guard<std::mutex> lg(m_peer_lock);
-        return m_peer ? QString::fromStdString(m_peer->state_text()) : QString();
+        const std::shared_ptr<Peer>& peer = m_peers[std::clamp(seat, 0, SEATS - 1)];
+        return peer ? QString::fromStdString(peer->state_text()) : QString();
 #else
+        (void)seat;
         return QString();
 #endif
     }
-    bool peer_connected() const{
+    bool peer_connected(int seat = 0) const{
 #ifdef AIPLAYSALL_DATACHANNEL
         std::lock_guard<std::mutex> lg(m_peer_lock);
-        return m_peer && m_peer->connected();
+        const std::shared_ptr<Peer>& peer = m_peers[std::clamp(seat, 0, SEATS - 1)];
+        return peer && peer->connected();
 #else
+        (void)seat;
         return false;
 #endif
+    }
+
+    //  The board of player 3 or 4 (seat 1 or 2): a serial port, remembered.
+    //  Empty: none.
+    void set_board(int seat, const std::string& port){
+        if (seat < 1 || seat >= SEATS){
+            return;
+        }
+        if (m_boards[seat] && m_boards[seat]->port() == port){
+            return;
+        }
+        set_seat_target(seat, nullptr);
+        m_boards[seat].reset();
+        if (!port.empty()){
+            m_boards[seat].reset(new ExtraBoard(port));
+            ExtraBoard* board = m_boards[seat].get();
+            set_seat_target(seat, [board](const ControllerInputState& state){
+                return board->send(state);
+            });
+            log("player " + std::to_string(seat + 2) + " plays the board on " + port + ".");
+        }
+        save_boards();
+        if (!m_poll){
+            m_poll = new QTimer(this);
+            connect(m_poll, &QTimer::timeout, this, [this]{
+                for (std::unique_ptr<ExtraBoard>& board : m_boards){
+                    if (board){
+                        board->poll();
+                    }
+                }
+            });
+            m_poll->start(500);
+        }
+    }
+    std::string board_port(int seat) const{
+        return seat >= 1 && seat < SEATS && m_boards[seat] ? m_boards[seat]->port() : std::string();
+    }
+    //  "" (none), or how the board is: its status, or ready.
+    QString board_state(int seat) const{
+        if (seat == 0){
+            return has_target(0) ? QString() : tr_ui("No board: open a program of this console.");
+        }
+        if (seat >= SEATS || !m_boards[seat]){
+            return tr_ui("Choose the board of this player.");
+        }
+        if (!m_boards[seat]->ready()){
+            return tr_ui("The board on %1 is not ready: %2").arg(
+                QString::fromStdString(m_boards[seat]->port()),
+                QString::fromStdString(m_boards[seat]->status())
+            );
+        }
+        return QString();
+    }
+    //  The boards chosen before (players 3 and 4), from the settings.
+    void load_boards(){
+        if (m_boards_loaded){
+            return;
+        }
+        m_boards_loaded = true;
+        QFile file(boards_path());
+        if (!file.open(QIODevice::ReadOnly)){
+            return;
+        }
+        const QJsonObject object = QJsonDocument::fromJson(file.readAll()).object();
+        for (int seat = 1; seat < SEATS; seat++){
+            const std::string port = object.value(QString("player%1").arg(seat + 2)).toString().toStdString();
+            if (!port.empty()){
+                set_board(seat, port);
+            }
+        }
     }
     uint64_t pictures() const{ return video_sender().sent(); }
 
 private:
-    //  The picture of the capture card to player 2 (whoever it is now: a new
-    //  one replaces the old).
+    static QString boards_path(){
+        return tool_folder() + "/boards.json";
+    }
+    void save_boards() const{
+        QJsonObject object;
+        for (int seat = 1; seat < SEATS; seat++){
+            object.insert(QString("player%1").arg(seat + 2), QString::fromStdString(board_port(seat)));
+        }
+        QDir().mkpath(tool_folder());
+        QFile file(boards_path());
+        if (file.open(QIODevice::WriteOnly)){
+            file.write(QJsonDocument(object).toJson());
+        }
+    }
+    void open_seat(int seat){
+        m_invites[seat].open(make_code(), now_ms());
+        log("an invitation for player " + std::to_string(seat + 2) + " is open, with a code of its own.");
+    }
+    void close_peer(int seat){
+#ifdef AIPLAYSALL_DATACHANNEL
+        std::shared_ptr<Peer> peer;
+        {
+            std::lock_guard<std::mutex> lg(m_peer_lock);
+            peer = std::move(m_peers[seat]);
+        }
+        if (peer){
+            peer->close();
+        }
+#endif
+        applier(seat).reset();
+    }
+
+    //  The picture and the sound of the capture card to every player (whoever
+    //  they are now: a new one in a seat replaces the old).
     void start_video(){
 #ifdef AIPLAYSALL_DATACHANNEL
-        auto peer_now = [this]{
+        auto peers_now = [this]{
+            std::vector<std::shared_ptr<Peer>> peers;
             std::lock_guard<std::mutex> lg(m_peer_lock);
-            return m_peer;
+            for (const std::shared_ptr<Peer>& peer : m_peers){
+                if (peer){
+                    peers.push_back(peer);
+                }
+            }
+            return peers;
         };
         VideoSender::Sink sink;
-        sink.mode = [peer_now]{
-            std::shared_ptr<Peer> peer = peer_now();
-            return peer ? peer->video_mode() : 0;
+        sink.mode = [peers_now]{
+            int modes = 0;
+            for (const std::shared_ptr<Peer>& peer : peers_now()){
+                modes |= peer->video_mode();
+            }
+            return modes;
         };
-        sink.h264_room = [peer_now]{
-            std::shared_ptr<Peer> peer = peer_now();
-            return peer && peer->h264_room();
+        sink.h264_room = [peers_now]{
+            for (const std::shared_ptr<Peer>& peer : peers_now()){
+                if (peer->video_mode() == 2 && peer->h264_room()){
+                    return true;
+                }
+            }
+            return false;
         };
-        sink.take_key = [peer_now]{
-            std::shared_ptr<Peer> peer = peer_now();
-            return peer && peer->take_key();
+        sink.take_key = [peers_now]{
+            bool key = false;
+            for (const std::shared_ptr<Peer>& peer : peers_now()){
+                key = peer->take_key() || key;
+            }
+            return key;
         };
-        sink.refuse_h264 = [peer_now]{
-            if (std::shared_ptr<Peer> peer = peer_now()){
+        sink.refuse_h264 = [peers_now]{
+            for (const std::shared_ptr<Peer>& peer : peers_now()){
                 peer->refuse_h264();
             }
         };
-        sink.send_h264 = [peer_now](const std::vector<QByteArray>& messages){
-            std::shared_ptr<Peer> peer = peer_now();
-            return peer && peer->send_h264(messages);
+        sink.send_h264 = [peers_now](const std::vector<QByteArray>& messages, bool key){
+            bool sent = false;
+            for (const std::shared_ptr<Peer>& peer : peers_now()){
+                if (peer->video_mode() == 2){
+                    sent = peer->send_h264(messages, key) || sent;
+                }
+            }
+            return sent;
         };
-        sink.send_jpeg = [peer_now](const QByteArray& jpeg){
-            std::shared_ptr<Peer> peer = peer_now();
-            return peer && peer->send_video(jpeg);
+        sink.send_jpeg = [peers_now](const QByteArray& jpeg){
+            bool sent = false;
+            for (const std::shared_ptr<Peer>& peer : peers_now()){
+                if (peer->video_mode() == 1){
+                    sent = peer->send_video(jpeg) || sent;
+                }
+            }
+            return sent;
         };
         video_sender().start(std::move(sink));
 
         SoundSink sound;
-        sound.wanted = [peer_now]{
-            std::shared_ptr<Peer> peer = peer_now();
-            return peer && peer->audio_open();
+        sound.wanted = [peers_now]{
+            for (const std::shared_ptr<Peer>& peer : peers_now()){
+                if (peer->audio_open()){
+                    return true;
+                }
+            }
+            return false;
         };
-        sound.wants_pcm = [peer_now]{
-            std::shared_ptr<Peer> peer = peer_now();
-            return peer && peer->wants_pcm();
+        //  One browser without Opus: all get PCM (the sound is made once).
+        sound.wants_pcm = [peers_now]{
+            for (const std::shared_ptr<Peer>& peer : peers_now()){
+                if (peer->audio_open() && peer->wants_pcm()){
+                    return true;
+                }
+            }
+            return false;
         };
-        sound.send = [peer_now](const std::vector<QByteArray>& messages){
-            if (std::shared_ptr<Peer> peer = peer_now()){
+        sound.send = [peers_now](const std::vector<QByteArray>& messages){
+            for (const std::shared_ptr<Peer>& peer : peers_now()){
                 peer->send_audio(messages);
             }
         };
@@ -1803,11 +2075,45 @@ private:
         const QJsonObject body = QJsonDocument::fromJson(QByteArray::fromStdString(request.body)).object();
         const std::string code = body.value("code").toString().toStdString();
         const std::string sdp = body.value("sdp").toString().toStdString();
-        switch (m_invite.check(code, now_ms())){
+        //  The seat whose code it is. A code of none counts as wrong for every
+        //  open invitation: ten wrong codes in all withdraw them all.
+        int seat = -1;
+        for (int s = 0; s < SEATS; s++){
+            if (m_invites[s].is_open() && same_code(code, m_invites[s].code())){
+                seat = s;
+                break;
+            }
+        }
+        CodeCheck result = CodeCheck::NONE;
+        if (seat >= 0){
+            result = m_invites[seat].check(code, now_ms());
+        }else{
+            int wrong = 0;
+            bool any_open = false;
+            bool any_wrong = false;
+            bool any_withdrawn = false;
+            for (Invite& invite : m_invites){
+                if (!invite.is_open()){
+                    continue;
+                }
+                any_open = true;
+                const CodeCheck one = invite.check(code, now_ms());
+                any_wrong = any_wrong || one == CodeCheck::WRONG;
+                any_withdrawn = any_withdrawn || one == CodeCheck::WITHDRAWN;
+                wrong = std::max(wrong, invite.wrong());
+            }
+            result = any_withdrawn ? CodeCheck::WITHDRAWN
+                : any_wrong ? CodeCheck::WRONG
+                : any_open ? CodeCheck::EXPIRED
+                : CodeCheck::NONE;
+            if (result == CodeCheck::WRONG){
+                log("a wrong code was given (" + std::to_string(wrong) + " of " + std::to_string(Invite::MAX_WRONG) + ").", COLOR_ORANGE);
+            }
+        }
+        switch (result){
         case CodeCheck::OK:
             break;
         case CodeCheck::WRONG:
-            log("a wrong code was given (" + std::to_string(m_invite.wrong()) + " of " + std::to_string(Invite::MAX_WRONG) + ").", COLOR_ORANGE);
             reply_json(socket, 403, QJsonObject{{"error", "That is not the code."}});
             return;
         case CodeCheck::WITHDRAWN:
@@ -1827,21 +2133,21 @@ private:
             return;
         }
 #ifdef AIPLAYSALL_DATACHANNEL
-        //  One player 2: a new join (the page loaded again) takes the place of the last.
+        //  One player a seat: a new join (the page loaded again) takes the place of the last.
         std::shared_ptr<Peer> old;
-        auto peer = std::make_shared<Peer>();
+        auto peer = std::make_shared<Peer>(seat);
         {
             std::lock_guard<std::mutex> lg(m_peer_lock);
-            old = std::move(m_peer);
-            m_peer = peer;
+            old = std::move(m_peers[seat]);
+            m_peers[seat] = peer;
         }
         if (old){
             old->close();
-            applier().reset();
+            applier(seat).reset();
         }
-        m_invite.used();
+        m_invites[seat].used();
         m_phase = Phase::PLAYING;
-        log("player 2 gave the right code and joins.", COLOR_DARKGREEN);
+        log("player " + std::to_string(seat + 2) + " gave the right code and joins.", COLOR_DARKGREEN);
         QPointer<QTcpSocket> target(socket);
         peer->start(sdp, m_keep_local, [this, target](const std::string& answer, const std::string& error){
             const QString a = QString::fromStdString(answer);
@@ -1872,7 +2178,10 @@ private:
 
     Phase m_phase = Phase::OFF;
     bool m_keep_local = false;
-    Invite m_invite;
+    Invite m_invites[SEATS];
+    std::unique_ptr<ExtraBoard> m_boards[SEATS];    //  [0] stays empty: player 2 plays the program's board
+    bool m_boards_loaded = false;
+    QTimer* m_poll = nullptr;
     QString m_url;
     QString m_error;
     QString m_progress;
@@ -1883,7 +2192,7 @@ private:
     int m_clients = 0;
 #ifdef AIPLAYSALL_DATACHANNEL
     mutable std::mutex m_peer_lock;
-    std::shared_ptr<Peer> m_peer;
+    std::shared_ptr<Peer> m_peers[SEATS];
 #else
     mutable std::mutex m_peer_lock;
 #endif
@@ -1908,6 +2217,12 @@ uint16_t start_local_for_test(std::string& code){
     code = service().code().toStdString();
     return port;
 }
+std::string open_seat_for_test(int seat, Target target){
+    seat = std::clamp(seat, 1, SEATS - 1);
+    set_seat_target(seat, std::move(target));
+    service().start(seat);
+    return service().code(seat).toStdString();
+}
 bool is_active(){
     QPointer<Service>& instance = service_pointer();
     return !instance.isNull() && instance->phase() != Service::Phase::OFF && instance->phase() != Service::Phase::FAILED;
@@ -1923,6 +2238,8 @@ void stop_all(){
 //  ---- the panel
 
 QWidget* make_remote_play_panel(QWidget* parent){
+    service().load_boards();
+
     QWidget* page = new QWidget(parent);
     page->setObjectName("ppStreamPanel");
     page->setMinimumWidth(760);
@@ -1939,106 +2256,177 @@ QWidget* make_remote_play_panel(QWidget* parent){
     };
 
     layout->addWidget(text("ppCardText", tr_ui(
-        "You play player 1 with your own controller in the console; the board is the second controller. "
-        "A friend plays it from a browser anywhere: send them the link and, apart from it, the code. "
-        "Open a program of this console first (or Play with the keyboard), so that the board is connected. "
-        "Experimental: not tried on a console or over the internet yet."
+        "You play player 1 with your own controller in the console. Friends play from a browser anywhere: "
+        "player 2 plays the board of the program that is open (open a program of this console first, or Play "
+        "with the keyboard); players 3 and 4 each need a board of their own (an ESP32-S3 or a Pico with "
+        "Pokemon Automation's firmware) on this computer, chosen below once. Each player gets the link and "
+        "a code of their own. Experimental: not tried on a console or over the internet yet."
     )));
-
-    QHBoxLayout* row = new QHBoxLayout();
-    QPushButton* invite = new QPushButton(tr_ui("Invite player 2"), page);
-    invite->setObjectName("ppPrimary");
-    QPushButton* stop = new QPushButton(tr_ui("Stop"), page);
-    stop->setObjectName("ppSecondary");
-    QPushButton* copy = new QPushButton(tr_ui("Copy the link"), page);
-    copy->setObjectName("ppSecondary");
-    row->addWidget(invite);
-    row->addWidget(stop);
-    row->addWidget(copy);
-    row->addStretch(1);
-    layout->addLayout(row);
 
     QLabel* link = text("ppCardTitle", QString());
     link->setTextInteractionFlags(Qt::TextSelectableByMouse);
     layout->addWidget(link);
-    QLabel* code = text("ppCardTitle", QString());
-    code->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    layout->addWidget(code);
-    QLabel* state = text("ppCardText", QString());
-    layout->addWidget(state);
 
-    QCheckBox* home = new QCheckBox(tr_ui("Player 2 may press HOME and Capture (the HOME menu has the shop and the console's settings)"), page);
+    struct Row{
+        QPushButton* invite;
+        QPushButton* stop;
+        QPushButton* copy;
+        QComboBox* board = nullptr;
+        QLabel* code;
+        QLabel* state;
+    };
+    std::shared_ptr<std::vector<Row>> rows = std::make_shared<std::vector<Row>>();
+    for (int seat = 0; seat < SEATS; seat++){
+        Row row;
+        layout->addWidget(text("ppCardTitle", tr_ui("Player %1").arg(seat + 2)));
+        QHBoxLayout* line = new QHBoxLayout();
+        if (seat == 0){
+            line->addWidget(text("ppCardText", tr_ui("The board of the program that is open")));
+        }else{
+            row.board = new QComboBox(page);
+            row.board->setMinimumWidth(220);
+            line->addWidget(row.board);
+        }
+        row.invite = new QPushButton(tr_ui("Invite player %1").arg(seat + 2), page);
+        row.invite->setObjectName("ppPrimary");
+        row.stop = new QPushButton(tr_ui("Stop"), page);
+        row.stop->setObjectName("ppSecondary");
+        row.copy = new QPushButton(tr_ui("Copy the link"), page);
+        row.copy->setObjectName("ppSecondary");
+        line->addWidget(row.invite);
+        line->addWidget(row.stop);
+        line->addWidget(row.copy);
+        line->addStretch(1);
+        layout->addLayout(line);
+        row.code = text("ppCardTitle", QString());
+        row.code->setTextInteractionFlags(Qt::TextSelectableByMouse);
+        layout->addWidget(row.code);
+        row.state = text("ppCardText", QString());
+        layout->addWidget(row.state);
+
+        QObject::connect(row.invite, &QPushButton::clicked, page, [seat]{ service().start(seat); });
+        QObject::connect(row.stop, &QPushButton::clicked, page, [seat]{ service().stop_seat(seat); });
+        QObject::connect(row.copy, &QPushButton::clicked, page, [seat]{
+            const Service& s = service();
+            if (!s.url().isEmpty() && s.seat_open(seat)){
+                //  The code goes after "#": the browser keeps it to itself.
+                QGuiApplication::clipboard()->setText(s.url() + "/#" + s.code(seat));
+            }
+        });
+        if (row.board != nullptr){
+            QComboBox* board = row.board;
+            QObject::connect(board, QOverload<int>::of(&QComboBox::activated), page, [seat, board](int index){
+                service().set_board(seat, board->itemData(index).toString().toStdString());
+            });
+        }
+        rows->push_back(row);
+    }
+
+    layout->addWidget(text("ppCardText", tr_ui(
+        "The order: the Switch numbers the controllers in the order they connect. To change it, open "
+        "Controllers > Change Grip/Order on the Switch and press L and R on each controller in turn, first "
+        "your own; over the internet that is L and R on the friend's gamepad, or Q and E on their keyboard."
+    )));
+
+    QCheckBox* home = new QCheckBox(tr_ui("The players over the internet may press HOME and Capture (the HOME menu has the shop and the console's settings)"), page);
     home->setChecked(g_allow_home.load());
     layout->addWidget(home);
     QObject::connect(home, &QCheckBox::toggled, page, [](bool on){
         g_allow_home.store(on);
-        log(on ? "player 2 may press HOME and Capture." : "player 2 may not press HOME and Capture.");
+        log(on ? "the players over the internet may press HOME and Capture." : "the players over the internet may not press HOME and Capture.");
     });
 
     layout->addWidget(text("ppCardText", tr_ui(
-        "Safe by design: the link is a new Cloudflare quick tunnel each time (no port opened in your router), the "
-        "code is never in the link that goes over the internet, ten wrong codes withdraw the invitation, and "
-        "an unused one ends after 30 minutes. Player 2 can only work the controller: no settings, logs or other "
-        "pages. The connection is encrypted and goes directly between the two computers; your friend sees your "
-        "public internet address, as in any game played peer to peer."
+        "Safe by design: the link is a new Cloudflare quick tunnel each time (no port opened in your router), "
+        "each player has a code of their own that is never in the link that goes over the internet, ten wrong "
+        "codes withdraw the invitations, and an unused one ends after 30 minutes. A player can only work their "
+        "own controller: no settings, logs or other pages. The connection is encrypted and goes directly "
+        "between the computers; your friends see your public internet address, as in any game played peer to peer."
     )));
     layout->addStretch(1);
 
-    QObject::connect(invite, &QPushButton::clicked, page, []{ service().start(); });
-    QObject::connect(stop, &QPushButton::clicked, page, []{ service().stop(); });
-    QObject::connect(copy, &QPushButton::clicked, page, []{
-        const Service& s = service();
-        if (!s.url().isEmpty()){
-            //  The code goes after "#": the browser keeps it to itself.
-            QGuiApplication::clipboard()->setText(s.url() + "/#" + s.code());
+    //  The serial ports, for players 3 and 4 (again when they change).
+    std::shared_ptr<QStringList> ports_shown = std::make_shared<QStringList>();
+    auto fill_ports = [rows, ports_shown]{
+        QStringList ports;
+        for (const QSerialPortInfo& info : QSerialPortInfo::availablePorts()){
+            ports << info.portName();
         }
-    });
+        for (int seat = 1; seat < SEATS; seat++){
+            const QString chosen = QString::fromStdString(service().board_port(seat));
+            if (!chosen.isEmpty() && !ports.contains(chosen)){
+                ports << chosen;
+            }
+        }
+        ports.sort();
+        if (ports == *ports_shown){
+            return;
+        }
+        *ports_shown = ports;
+        for (Row& row : *rows){
+            if (row.board == nullptr || row.board->view()->isVisible()){
+                continue;
+            }
+            const int seat = (int)(&row - rows->data());
+            const QString chosen = QString::fromStdString(service().board_port(seat));
+            row.board->clear();
+            row.board->addItem(tr_ui("No board"), QString());
+            for (const QString& port : ports){
+                row.board->addItem(port, port);
+            }
+            row.board->setCurrentIndex(std::max(0, row.board->findData(chosen)));
+        }
+    };
 
     QTimer* timer = new QTimer(page);
-    auto refresh = [=]{
+    int ticks = 0;
+    auto refresh = [=]() mutable{
+        if (ticks++ % 10 == 0){
+            fill_ports();
+        }
         const Service& s = service();
         const Service::Phase phase = s.phase();
         const bool on = phase != Service::Phase::OFF && phase != Service::Phase::FAILED;
-        invite->setEnabled(!on);
-        stop->setEnabled(on);
-        copy->setEnabled(!s.url().isEmpty());
         link->setText(s.url().isEmpty() ? QString() : tr_ui("Link: %1").arg(s.url()));
-        code->setText(on ? tr_ui("Code: %1").arg(s.code()) : QString());
-        QString line;
-        switch (phase){
-        case Service::Phase::OFF:
-            line = tr_ui("No invitation open.");
-            break;
-        case Service::Phase::FAILED:
-            line = s.error();
-            break;
-        case Service::Phase::DOWNLOADING:
-        case Service::Phase::TUNNEL:
-            line = s.progress();
-            break;
-        case Service::Phase::READY:
-            line = tr_ui("Waiting for player 2. Copy the link (with the code in it) or read them the code.");
-            break;
-        case Service::Phase::PLAYING:
-            line = tr_ui("Player 2: %1. Pictures sent: %2. Presses that reached the board: %3.")
-                .arg(s.peer_state()).arg(s.pictures()).arg(g_pad_sent.load());
+        for (int seat = 0; seat < SEATS; seat++){
+            Row& row = (*rows)[seat];
+            const bool open = on && s.seat_open(seat);
+            row.invite->setEnabled(!open && phase != Service::Phase::DOWNLOADING && phase != Service::Phase::TUNNEL);
+            row.stop->setEnabled(open);
+            row.copy->setEnabled(open && !s.url().isEmpty());
+            row.code->setText(open ? tr_ui("Code: %1").arg(s.code(seat)) : QString());
+            QString line;
+            if (phase == Service::Phase::FAILED){
+                line = seat == 0 ? s.error() : QString();
+            }else if (!open){
+                line = tr_ui("No invitation open.");
+            }else if (phase == Service::Phase::DOWNLOADING || phase == Service::Phase::TUNNEL){
+                line = s.progress();
+            }else if (s.peer_state(seat).isEmpty()){
+                line = tr_ui("Waiting for player %1. Copy the link (with the code in it) or read them the code.").arg(seat + 2);
+            }else{
+                line = tr_ui("Player %1: %2. Presses that reached the board: %3.")
+                    .arg(seat + 2).arg(s.peer_state(seat)).arg(g_boards[seat].sent.load());
+            }
+            const QString board = s.board_state(seat);
+            if (!board.isEmpty() && (open || seat > 0)){
+                line += (line.isEmpty() ? "" : " ") + board;
+            }
+            if (open && seat == 0 && g_busy.load()){
+                line += " " + tr_ui("A program runs on the console: player 2 waits until it stops.");
+            }
+            row.state->setText(line);
+        }
+        if (phase == Service::Phase::PLAYING){
+            QString line = tr_ui("Pictures sent: %1.").arg(s.pictures());
             if (!video_sender().how().empty()){
                 line += " " + tr_ui("Picture: %1.").arg(QString::fromStdString(video_sender().how()));
             }
             if (!sound_how().empty()){
                 line += " " + tr_ui("Sound: %1.").arg(QString::fromStdString(sound_how()));
             }
-            break;
+            link->setText(link->text() + "\n" + line);
         }
-        {
-            std::lock_guard<std::mutex> lg(g_target_lock);
-            if (on && !g_target){
-                line += " " + tr_ui("No board: open a program of this console.");
-            }else if (on && g_busy.load()){
-                line += " " + tr_ui("A program runs on the console: player 2 waits until it stops.");
-            }
-        }
-        state->setText(line);
     };
     QObject::connect(timer, &QTimer::timeout, page, refresh);
     timer->start(300);
@@ -2245,6 +2633,28 @@ int run_remote_play_self_check(QString& log_text){
         applier().reset();
         clear_target();
     }
+    //  Players 3 and 4: each seat reaches its own board only, and a program
+    //  that runs on player 2's board does not stop them.
+    {
+        std::atomic<int> board2{0};
+        std::atomic<int> board3{0};
+        set_target([&](const ControllerInputState&){ board2++; return std::string(); });
+        set_seat_target(1, [&](const ControllerInputState&){ board3++; return std::string(); });
+        set_busy(true);
+        PadPacket packet;
+        packet.sequence = 1;
+        packet.buttons = BUTTON_Y;
+        applier(1).packet(packet, 5000);
+        check(board3.load() == 1 && board2.load() == 0,
+            "player 3: a press reaches player 3's board only, also while a program runs on player 2's");
+        set_busy(false);
+        applier(1).reset();
+        set_seat_target(1, nullptr);
+        clear_target();
+        applier(2).packet(packet, 6000);
+        check(g_boards[2].refused.load() >= 1, "player 4: without a board, a press is refused");
+        applier(2).reset();
+    }
 #ifdef AIPLAYSALL_DATACHANNEL
     //  A whole connection on this computer: a second peer as the browser.
     {
@@ -2256,7 +2666,7 @@ int run_remote_play_self_check(QString& log_text){
             return std::string();
         });
         applier().reset();
-        auto host = std::make_shared<Peer>();
+        auto host = std::make_shared<Peer>(0);
         rtc::Configuration config;
         auto browser = std::make_shared<rtc::PeerConnection>(config);
         rtc::DataChannelInit init;
@@ -2375,7 +2785,7 @@ int run_remote_play_self_check(QString& log_text){
             check(host->video_mode() == 2, "player 2: a browser with WebCodecs gets the picture as H.264");
             check(host->take_key() && !host->take_key(), "player 2: the first H.264 picture is a key frame, once");
             const std::vector<QByteArray> parts = h264_messages(QByteArray(100 * 1024, 'h'), true, 0, 5);
-            check(host->h264_room() && host->send_h264(parts), "player 2: an H.264 picture is sent");
+            check(host->h264_room() && host->send_h264(parts, true), "player 2: an H.264 picture is sent");
             size_t expected = 0;
             for (const QByteArray& part : parts){
                 expected += (size_t)part.size();
