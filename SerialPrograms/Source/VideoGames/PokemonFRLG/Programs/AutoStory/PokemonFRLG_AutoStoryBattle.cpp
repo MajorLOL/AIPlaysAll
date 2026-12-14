@@ -2302,7 +2302,7 @@ StoryBattleResult run_story_battle(
         //  The level-up window (stat gains, then the new stats) hides the
         //  advance arrow, so none of the above sees it: without this the
         //  wait ran out first, some 15 seconds for each of its two pages
-        //  (Dennis' build 158 log, 4 December 2026: 30 seconds a level).
+        //  (MajorLOL's build 158 log, 4 December 2026: 30 seconds a level).
         BattleLevelUpWatcher level_up_window(COLOR_RED, BattleLevelUpDialog::either, Language::English);
         const int level_up_index = (int)callbacks.size();
         callbacks.emplace_back(level_up_window);

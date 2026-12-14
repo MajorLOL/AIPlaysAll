@@ -1132,7 +1132,7 @@ void AutoStory::run_segment(
 
         //  A detour of the Twitch chat waits: Claude plays it now, between
         //  two steps (the walk, the battle, the talk before is over), not
-        //  at the next save (Dennis, 13 December 2026: "whatever it is
+        //  at the next save (MajorLOL, 13 December 2026: "whatever it is
         //  doing, at the first moment"; a vote won at step 50 of 100 in the
         //  Seafoam Islands, at about a minute a step, waited for the end of
         //  the segment). Then the last save is loaded again, as after a
@@ -3560,7 +3560,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     //  winner of the chat's vote is played at the end of a segment that was
     //  saved, and the program then goes back to that save.
     //  The Twitch logo in the top bar switches it while the program runs too
-    //  (Dennis, 11 December 2026: the chat was off and !detour did nothing):
+    //  (MajorLOL, 11 December 2026: the chat was off and !detour did nothing):
     //  it is taken at the start of the next part of the story, below.
     std::unique_ptr<AIPlaysAll::Twitch::Stream> twitch;
     auto start_twitch = [&]{

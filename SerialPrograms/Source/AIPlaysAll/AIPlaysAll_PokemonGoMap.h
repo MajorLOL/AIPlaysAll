@@ -215,7 +215,7 @@ bool undo_rotation(Host& host, State& state, const std::optional<Fired>& fired);
 bool cooled(Host& host, State& state, int x, int y);
 //  Forget the Pokémon that was being caught (and say it fled when no ball won it).
 void reset_encounter(Host& host, State& state);
-//  gamebot.bag_before_battles() (Dennis, 6 December): the bag is looked at, and cleaned up when it is full, before the battles, so their rewards fit.
+//  gamebot.bag_before_battles() (MajorLOL, 6 December): the bag is looked at, and cleaned up when it is full, before the battles, so their rewards fit.
 void bag_before_battles(Host& host, State& state);
 
 //  What a step does with a screenshot of the map.  Returns the seconds to wait before the next step.

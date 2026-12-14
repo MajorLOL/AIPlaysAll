@@ -1,5 +1,13 @@
 # AIPlaysAll agent: a Raspberry Pi as the controller of an Android phone
 
+> **No longer offered (12 December 2026).** An Android phone now goes straight into the computer's USB, and the setup
+> no longer prepares a Pi for it. This agent stays for the program's own tests (`--mobile-test`) and for a Pi that was
+> set up before. What follows describes it as it was.
+
+> **No longer offered (12 December 2026).** An Android phone now goes straight into the computer's USB, and the setup
+> no longer prepares a Pi for it. This agent stays for the program's own tests (`--mobile-test`) and for a Pi that was
+> set up before. What follows describes it as it was.
+
 For a Nintendo Switch, AIPlaysAll looks at the game through a capture card and presses the buttons through a
 board (a Pico or an ESP32 that the Switch takes for a controller). For an Android phone the Raspberry Pi is that
 board: the phone is on its USB cable, and the Pi gives the computer what the capture card and the board give
@@ -32,7 +40,7 @@ bash install-agent.sh
 
 (Run the installer as yourself, not with `sudo`: it asks for `sudo` where it needs it, and the service runs as you.)
 It installs `adb`, Python 3 and `ffmpeg` (for the live picture), copies the agent to `~/aiplaysall-agent`, starts it as a service on port 8765
-and prints the address and the token to enter in AIPlaysAll (under the setup of a Raspberry Pi). The token is
+and prints the address and the token (the setup of AIPlaysAll no longer asks for them). The token is
 made the first time and kept in `~/.aiplaysall-agent/token`; `aiplaysall_agent.py --print-token` shows it again.
 
 **Updating** an agent that is installed: in the folder of the clone on the Pi, `git pull`, then `bash Mobile/agent/install-agent.sh`

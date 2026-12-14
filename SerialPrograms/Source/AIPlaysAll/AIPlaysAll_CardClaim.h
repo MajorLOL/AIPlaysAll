@@ -6,7 +6,7 @@
  *  Windows gives a capture card to one program at a time (an Elgato HD60 X:
  *  "not enough hardware resources", or a picture that never comes). With two
  *  installations in the main window, the second one opened the card that the
- *  first had open, and showed a black picture without a word (Dennis, 7
+ *  first had open, and showed a black picture without a word (MajorLOL, 7
  *  December 2026).
  *
  *  So a process that opens a card says so, in a small named block of memory
@@ -67,7 +67,7 @@ void release(const QByteArray& card, bool program);
 //  claimed as "board-port:COMx"). An installation that runs nothing but has
 //  a card open, after a program of another installation took its card,
 //  shows another console: it does not close then (two consoles at once,
-//  Dennis 10 December 2026; AIPlaysAll_Instances.h, close-if-idle).
+//  MajorLOL 10 December 2026; AIPlaysAll_Instances.h, close-if-idle).
 bool holds_a_card();
 //  The same of a list of what is claimed (for the self-check).
 bool any_card(const QList<QByteArray>& claimed);

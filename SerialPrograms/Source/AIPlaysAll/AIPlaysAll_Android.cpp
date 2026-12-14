@@ -98,7 +98,7 @@ MobileAgent agent_of(Logger& logger){
 void check_agent(Logger& logger, const MobileAgent& agent, MobileInfo& info){
     QString error;
     if (!agent.ping(&error)){
-        throw UserSetupError(logger, "The agent on the Raspberry Pi does not answer: " + error.toStdString());
+        throw UserSetupError(logger, "The agent of the phone does not answer: " + error.toStdString());
     }
     if (!agent.info(info, &error)){
         throw UserSetupError(logger, "The agent answers, but not about the phone: " + error.toStdString());
@@ -126,7 +126,7 @@ public:
 
     static const PadLayout& phone_layout(){
         static const PadLayout layout{
-            "an Android phone (the program works it through a Raspberry Pi with ADB: the screen is a touch "
+            "an Android phone (the program works it over USB with ADB: the screen is a touch "
             "screen, see the tools \"touch\" and \"swipe\"; BACK is Android's back key)",
             {"BACK"},
             {},
@@ -451,9 +451,9 @@ const std::string EXPERIMENTAL =
     "<b>Experimental:</b> new, and not tried on a phone yet: tell us how it goes. ";
 
 const std::string NEEDS =
-    "<b>What it needs:</b> the Raspberry Pi with the agent of AIPlaysAll and the phone on its USB cable, as for "
-    "Pokemon GO (the setup, console \"Android phone\"): USB debugging on, and the Pi's address in the setup (Settings, "
-    "\"Open the setup\"). No board and no capture card: the picture is a screenshot of the phone.";
+    "<b>What it needs:</b> the phone on this computer's USB, as for Pokemon GO (the setup, console "
+    "\"Android phone\"; Settings, \"Open the setup\"): USB debugging on. No board and no capture card: the picture "
+    "is a screenshot of the phone.";
 
 
 //  ---- Connect the phone
@@ -465,7 +465,7 @@ public:
             "AIPlaysAll:AndroidConnect",
             ANDROID_LIST_NAME, "Connect the phone",
             "",
-            "Checks that the program reaches the phone through the Raspberry Pi, and saves a picture of its screen.",
+            "Checks that the program reaches the phone over USB, and saves a picture of its screen.",
             PanelQualityStanding::EXPERIMENTAL
         )
     {}
@@ -558,9 +558,9 @@ public:
             "",
             pokemon_go
                 ? "Claude plays Pokemon GO on the phone toward a goal you give it: it looks at the phone's screen "
-                  "and touches and swipes it, through the Raspberry Pi."
+                  "and touches and swipes it, over USB."
                 : "Claude plays a game on the Android phone toward a goal you give it: it looks at the phone's screen "
-                  "and touches and swipes it, through the Raspberry Pi.",
+                  "and touches and swipes it, over USB.",
             PanelQualityStanding::EXPERIMENTAL
         )
         , m_pokemon_go(pokemon_go)

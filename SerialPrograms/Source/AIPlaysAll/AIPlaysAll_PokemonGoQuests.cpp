@@ -146,7 +146,7 @@ void tap_fraction(Map::Host& host, double fx, double fy){
     host.tap((int)(fx * CANVAS_W), (int)(fy * CANVAS_H));
 }
 
-//  _storage_full_reward(): 'Your Pokémon storage is full.' after a claim - the Pokémon of the reward does not fit (7 December, Dennis: the bot kept
+//  _storage_full_reward(): 'Your Pokémon storage is full.' after a claim - the Pokémon of the reward does not fit (7 December, MajorLOL: the bot kept
 //  trying to claim the GO Pass rewards with a full storage).  Closed with its X, never MANAGE POKÉMON or GO TO UPGRADES: nothing is sent away.
 bool storage_full_reward(Map::Host& host, const Nav::Lines& lines){
     if (!Nav::storage_full_popup(lines)){

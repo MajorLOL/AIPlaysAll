@@ -339,7 +339,7 @@ void add_chat_tools(ToolSet& tools, Service& service){
         tool.description =
             "Runs the self-test of the user's setup and gives back its report: for each part (the folders, the "
             "downloaded resources, the program's own checks, the capture card, the controller board's COM port, "
-            "the measured reaction time, the Claude API key, the Raspberry Pi agent and the phone, Tesseract, the "
+            "the measured reaction time, the Claude API key, the Android phone (over USB), Tesseract, the "
             "models of the Pokemon GO bot, the updates) OK, WARNING, FAILED or skipped, what was found and what "
             "to do. It presses nothing on a console, taps nothing on a phone and changes no setting; it takes up "
             "to a minute. Use it when something does not work, before you guess, and after the user changed "

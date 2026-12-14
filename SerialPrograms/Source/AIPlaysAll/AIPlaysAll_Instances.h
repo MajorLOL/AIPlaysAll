@@ -356,8 +356,8 @@ bool close_instance(const QString& id);
 //  An installation that does nothing closes when another one starts
 //  ---------------------------------------------------------------------
 //
-//  Dennis asked for this (6 December 2026): two installations on one PC, one
-//  of them only open, cost a quarter of his i5-9500T for drawing its window;
+//  MajorLOL asked for this (6 December 2026): two installations on one PC, one
+//  of them only open, cost a quarter of their i5-9500T for drawing its window;
 //  the one that runs then measured "processor 96 % [POOR]" and a wait factor
 //  of x1.46. The main window (AIPlaysAll_Host.h) sends CLOSE_IF_IDLE_COMMAND
 //  to the other installations when a program starts in the one that is shown:

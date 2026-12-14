@@ -355,7 +355,7 @@ QImage draw_progress(const StoryProgress& p, const QSize& size, double scale, bo
         : text_of(p.doing);
     const QString note = text_of(p.note);
     //  How much a failure would take back, and how long the run is
-    //  (Dennis, 13 December 2026: the last save was not on the stream).
+    //  (MajorLOL, 13 December 2026: the last save was not on the stream).
     const int64_t now = QDateTime::currentMSecsSinceEpoch();
     QStringList timing_parts;
     if (p.part_number > 0){
@@ -509,7 +509,7 @@ QImage draw_scene_card(const Twitch::StreamStatus* status, const StoryProgress& 
     int top = 0;
     QImage image = draw_overlay(*status, size, scale, &top);
     //  Where the story is, under the chat's card, when there is room for
-    //  more than a line (Dennis, 13 December 2026: the badges were not seen
+    //  more than a line (MajorLOL, 13 December 2026: the badges were not seen
     //  while the chat was read).
     const CardMetrics m(scale);
     const int below = top + m.gap;
@@ -684,7 +684,7 @@ QImage draw_overlay(const Twitch::StreamStatus& s, const QSize& size, double sca
 
     const bool voting = s.phase == Phase::VOTING;
     const bool detour = s.phase == Phase::DEVIATION;
-    //  Won, not started yet (Dennis, 13 December 2026: "CHAT DETOUR 10:00"
+    //  Won, not started yet (MajorLOL, 13 December 2026: "CHAT DETOUR 10:00"
     //  stood still while the auto play went on): no clock, but when.
     const bool queued = detour && s.queued;
     const bool returning = s.phase == Phase::RETURNING;

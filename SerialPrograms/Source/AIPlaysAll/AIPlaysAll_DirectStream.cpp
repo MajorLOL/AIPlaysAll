@@ -150,7 +150,7 @@ DirectStreamOption::DirectStreamOption()
     )
     , PICTURE(
         "<b>The game on the stream:</b><br>Automatic: the capture card while it gives pictures, else the phone "
-        "(the Raspberry Pi of the setup). The phone's picture and sound come from the Pi.",
+        "(the Android phone of the setup, on this computer's USB).",
         {
             {PictureChoice::AUTOMATIC,      "auto",     "Automatic (capture card, else the phone)"},
             {PictureChoice::CAPTURE_CARD,   "card",     "The capture card"},
@@ -1607,7 +1607,7 @@ public:
             plan.phone_token = mobile_token();
         }
         if (plan.picture == PictureChoice::PHONE && plan.phone_host.isEmpty()){
-            error = "no phone is set up (the Raspberry Pi in the setup), and the panel asks for the phone.";
+            error = "no phone is set up (the Android phone in the setup), and the panel asks for the phone.";
             log_line("cannot start: " + error.toStdString(), true);
             return false;
         }
@@ -2139,7 +2139,7 @@ private:
                             }
                             if (!m_plan.test_pattern){
                                 //  No story and no chat game: what plays, or
-                                //  why nothing does (Dennis, 13 December 2026).
+                                //  why nothing does (MajorLOL, 13 December 2026).
                                 return draw_pause_card(
                                     run, last_story, session_start, now_tick,
                                     !parts.chat.isEmpty(), parts.overlay.size(), scale
@@ -2161,7 +2161,7 @@ private:
                             m_owner->set_overlay(have);
                         }
                         //  The chat moves under the cards as they grow or
-                        //  shrink (Dennis, 13 December 2026: its lines ran
+                        //  shrink (MajorLOL, 13 December 2026: its lines ran
                         //  under the cards).
                         int top = 0;
                         if (!parts.chat.isEmpty() && parts.overlay.intersects(parts.chat)){

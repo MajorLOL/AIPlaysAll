@@ -1061,7 +1061,7 @@ void Stream::apply(const PollEvent& event){
             std::to_string(event.winner->votes) + " votes). " + when + ".",
             COLOR_PURPLE
         );
-        //  (Dennis, 13 December 2026: the vote was won, the overlay said
+        //  (MajorLOL, 13 December 2026: the vote was won, the overlay said
         //  "CHAT DETOUR 10:00" and the auto play went on: say when it starts.)
         say_locked(when + "; the auto play goes on until then.");
     }

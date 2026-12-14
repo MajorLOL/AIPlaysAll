@@ -85,7 +85,7 @@ All options, as the program shows them, with their defaults:
 | Keep the teams up to date: once a week the leagues, tags, new Pokémon and teams of each game | off |
 | Close the game when the Pokémon storage and the bag are both full | on |
 | Clean up a full bag (throws away what is above the numbers below) | on |
-| **What a clean-up keeps:** how many of each potion, revive, ball and berry stay in the bag; the rest is thrown away. 0: none, 9999: all of them. Each Pokémon GO app has its own numbers. The store an app came from does not say which one it is: press Start and look which account opens first, that is the first app (when the battles are not set for another app). **First app** (com.nianticlabs.pokemongo, and any other app): (When the bot on the Raspberry Pi plays, it keeps what its own web interface says.) | - |
+| **What a clean-up keeps:** how many of each potion, revive, ball and berry stay in the bag; the rest is thrown away. 0: none, 9999: all of them. Each Pokémon GO app has its own numbers. The store an app came from does not say which one it is: press Start and look which account opens first, that is the first app (when the battles are not set for another app). **First app** (com.nianticlabs.pokemongo, and any other app): | - |
 | **Potion:** | 0 |
 | **Super Potion:** | 0 |
 | **Hyper Potion:** | 0 |
@@ -115,7 +115,7 @@ All options, as the program shows them, with their defaults:
 | **Pinap Berry:** | 30 |
 | **Golden Razz Berry:** | 30 |
 | **Silver Pinap Berry:** | 30 |
-| Pause when the phone (43 °C) or the Pi (82 °C) gets too hot, until it has cooled down | on |
+| Pause when the phone gets too hot (43 °C), until it has cooled down | on |
 | Look with the live video of the phone (a picture in a tenth of a second instead of 1 to 3 s) | on |
 | Look around like a person | on |
 

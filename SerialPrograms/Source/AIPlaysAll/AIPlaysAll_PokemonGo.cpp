@@ -106,20 +106,20 @@ bool claude_can_play(const Preset& preset){
 const Preset PRESETS[] = {
     {
         "AIPlaysAll:PokemonGO:AutoPlay", "Auto play",
-        "Plays Pokémon GO on its own on the phone of the Raspberry Pi, the way you choose below: spin PokéStops, catch "
+        "Plays Pokémon GO on its own on the Android phone on this computer's USB, the way you choose below: spin PokéStops, catch "
         "Pokémon, open and send gifts, battle Team GO Rocket and claim the GO Pass rewards, each on or off, with all "
         "the options of the catch, the bag and the look, and the clean-up of a full bag. AIPlaysAll itself plays "
-        "(experimental): the Pi only gives the picture and the taps. Pokémon GO must be on the map. With \"Every "
+        "(experimental), with the picture and the taps over USB. Pokémon GO must be on the map. With \"Every "
         "Pokémon GO app\" on, it plays each Pokémon GO app of the phone (each one another account) one after the other,"
         " from a start time and for at most the minutes you give, and can fight GO Battle League battles first.",
         true, true, true, false, false, Kind::SERVICE, true,
     },
     {
         "AIPlaysAll:PokemonGO:Battles", "GO Battle League",
-        "Fights GO Battle League battles on the phone of the Raspberry Pi: from the map to the party screen of the "
+        "Fights GO Battle League battles on the Android phone on this computer's USB: from the map to the party screen of the "
         "league (the rewards of a finished set and a new rank are collected on the way), the team of three, the fight "
         "(charged attacks, shields, switching, giving up a lost fight) and the result screen, as many battles as you "
-        "set. AIPlaysAll itself plays (the Pi only gives the picture and the taps; Tesseract must be installed on this "
+        "set. AIPlaysAll itself plays (the picture and the taps go over USB; Tesseract must be installed on this "
         "computer). Pokémon GO must be on the map. Experimental: not tried on a real phone with AIPlaysAll yet. "
         "Fighting real trainers with a bot is against Niantic's Terms of Service.",
         false, false, false, false, false, Kind::BATTLES,
@@ -132,8 +132,8 @@ const Preset PRESETS[] = {
         " tags of the team members; the team of the battle league becomes the team of GO Battle League, and the team of"
         " each league becomes a saved battle party named AIPlaysAll (the game fights with it). Pick the step; the "
         "weekly round does them all. Scanning everything takes an hour or more. Pokémon GO must be on the map. "
-        "AIPlaysAll itself plays (the Pi only gives the picture and the taps; Tesseract must be installed on this "
-        "computer, and the search of the storage needs agent 0.5.5 on the Pi). Experimental: not tried on a real phone "
+        "AIPlaysAll itself plays (the picture and the taps go over USB; Tesseract must be installed on this "
+        "computer). Experimental: not tried on a real phone "
         "with AIPlaysAll yet.",
         false, false, false, false, false, Kind::TEAMS,
     },
@@ -321,8 +321,9 @@ public:
     explicit GoProgram(const Preset& preset)
         : m_preset(preset)
         , SETUP_TEXT(
-            "<b>The phone:</b> Pokémon GO runs on the phone that is plugged into the Raspberry Pi (Settings, Phone, or the "
-            "console choice). AIPlaysAll looks at the phone and plays; the Pi only gives the picture and the taps. Press "
+            "<b>The phone:</b> Pokémon GO runs on the Android phone that is plugged into this computer's USB (choose "
+            "Android phone as the console in the setup). AIPlaysAll looks at the phone and plays, with the picture and "
+            "the taps over USB. Press "
             "Stop to end it. Use a spare account: automation is against Niantic's Terms of Service."
         )
         , GUIDE_TEXT(
@@ -429,8 +430,7 @@ public:
             "<b>What a clean-up keeps:</b> how many of each potion, revive, ball and berry stay in the bag; the rest is thrown away. 0: none, 9999: all of them. "
             "Each Pokémon GO app has its own numbers. The store an app came from does not say which one it is: press Start and look which account opens first, that is the first app "
             "(when the battles are not set for another app). "
-            "<b>First app</b> (com.nianticlabs.pokemongo, and any other app):<br>"
-            "(When the bot on the Raspberry Pi plays, it keeps what its own web interface says.)"
+            "<b>First app</b> (com.nianticlabs.pokemongo, and any other app):"
         )
         , KEEP_POTION("<b>Potion:</b>", LockMode::LOCK_WHILE_RUNNING, 0, 0, 9999)
         , KEEP_SUPER_POTION("<b>Super Potion:</b>", LockMode::LOCK_WHILE_RUNNING, 0, 0, 9999)
@@ -461,7 +461,7 @@ public:
         , KEEP2_PINAP("<b>Pinap Berry:</b>", LockMode::LOCK_WHILE_RUNNING, 30, 0, 9999)
         , KEEP2_GOLDEN_RAZZ("<b>Golden Razz Berry:</b>", LockMode::LOCK_WHILE_RUNNING, 30, 0, 9999)
         , KEEP2_SILVER_PINAP("<b>Silver Pinap Berry:</b>", LockMode::LOCK_WHILE_RUNNING, 30, 0, 9999)
-        , HEAT_PAUSE("Pause when the phone (43 °C) or the Pi (82 °C) gets too hot, until it has cooled down", LockMode::LOCK_WHILE_RUNNING, true)
+        , HEAT_PAUSE("Pause when the phone gets too hot (43 °C), until it has cooled down", LockMode::LOCK_WHILE_RUNNING, true)
         , LIVE_LOOK("Look with the live video of the phone (a picture in a tenth of a second instead of 1 to 3 s)", LockMode::LOCK_WHILE_RUNNING, true)
         , FAST_LOOK("Look around like a person", LockMode::LOCK_WHILE_RUNNING, true)
     {
@@ -472,7 +472,7 @@ public:
         switch (preset.kind){
         case Kind::SERVICE:
             if (preset.choose){
-                //  The battles first (Dennis, 5 December 2026): they come first in the run as well.
+                //  The battles first (MajorLOL, 5 December 2026): they come first in the run as well.
                 PA_ADD_OPTION(BATTLE_AUTO);
                 PA_ADD_OPTION(BATTLE_LEAGUE);
                 PA_ADD_OPTION(BATTLE_COUNT);
@@ -793,7 +793,7 @@ private:
         return QString::fromStdString(std::string(BATTLE_APP)).trimmed();
     }
 
-    //  Dennis: a run that is stopped with Stop also closes Pokémon GO on the phone (the app that was played; the call to the
+    //  MajorLOL: a run that is stopped with Stop also closes Pokémon GO on the phone (the app that was played; the call to the
     //  agent does not ask whether the program stops).  Only after Stop: a run that ends by itself leaves the game as it is.
     static void close_after_stop(ProgramEnvironment& env, CancellableScope& scope, PokemonGo::Phone::AgentHost& phone){
         if (!scope.cancelled()){
@@ -806,7 +806,7 @@ private:
             env.log(std::string("Pokémon GO could not be closed on the phone: ") + e.what(), COLOR_ORANGE);
             return;
         }
-        //  Dennis (6 Dec 2026): its card in the recent apps goes too.  The game that was just closed is the newest card, in the middle of
+        //  MajorLOL (6 Dec 2026): its card in the recent apps goes too.  The game that was just closed is the newest card, in the middle of
         //  the overview: swiped up it is gone (the other apps stay).  The host's own sleep stops at once after Stop: a plain wait here.
         try{
             QString error;
