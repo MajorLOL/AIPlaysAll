@@ -31,6 +31,7 @@ extern "C"{
 #include <libavutil/dict.h>
 #include <libavutil/error.h>
 #include <libavutil/frame.h>
+#include <libavutil/hwcontext.h>
 #include <libavutil/opt.h>
 #include <libswresample/swresample.h>
 #include <libswscale/swscale.h>
@@ -58,6 +59,14 @@ namespace AIPlaysAll{
     X(avutil,       av_channel_layout_uninit)           \
     X(avutil,       av_mallocz)                         \
     X(avutil,       av_frame_unref)                     \
+    X(avutil,       av_buffer_ref)                      \
+    X(avutil,       av_buffer_unref)                    \
+    X(avutil,       av_hwdevice_ctx_create)             \
+    X(avutil,       av_hwframe_ctx_alloc)               \
+    X(avutil,       av_hwframe_ctx_init)                \
+    X(avutil,       av_hwframe_get_buffer)              \
+    X(avutil,       av_hwframe_transfer_data)           \
+    X(avutil,       av_frame_copy_props)                \
     X(avcodec,      avcodec_version)                    \
     X(avcodec,      avcodec_find_encoder_by_name)       \
     X(avcodec,      avcodec_find_encoder)               \

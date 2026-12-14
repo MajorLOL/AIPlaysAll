@@ -336,6 +336,8 @@ function(apply_common_target_properties target_name)
     target_include_directories(${target_name} SYSTEM PRIVATE ../3rdParty/)
     # The headers of the FFmpeg that Qt Multimedia brings (AIPlaysAll_DirectStream.cpp loads it).
     target_include_directories(${target_name} SYSTEM PRIVATE ../3rdParty/FFmpeg-7.1/include/)
+    # The headers of OpenH264 (AIPlaysAll_OpenH264.cpp loads the library that is on the computer, Linux).
+    target_include_directories(${target_name} SYSTEM PRIVATE ../3rdParty/OpenH264-2.6/include/)
     target_link_directories(${target_name} PRIVATE ../3rdPartyBinaries/)
 
 endfunction()

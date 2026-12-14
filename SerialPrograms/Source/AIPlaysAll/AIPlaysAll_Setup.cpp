@@ -20821,6 +20821,9 @@ int run_setup_test(QApplication& application, const QString& folder){
         QString log;
         const int failed = StreamPanel::run_stream_self_check(log);
         checker.check(failed == 0, "the stream (layout, picture of the card, encoding):\n" + log);
+        //  What it encoded with, in the report also when it passed (the Linux
+        //  CI looks for the encoders there).
+        checker.lines << "Setup test: the stream (layout, picture of the card, encoding):\n" + log;
 
         QString discord_log;
         const int discord_failed = Discord::run_discord_self_check(discord_log);

@@ -11,6 +11,7 @@
 #include <cmath>
 #include <condition_variable>
 #include <cstring>
+#include <deque>
 #include <memory>
 #include <mutex>
 #include <thread>
@@ -47,6 +48,8 @@
 //  FFmpeg 7.1 (the headers of 3rdParty/FFmpeg-7.1; the libraries are the
 //  ones of Qt Multimedia, loaded when they are needed).
 #include "AIPlaysAll_FFmpeg.h"
+#include "AIPlaysAll_OpenH264.h"
+#include "AIPlaysAll_X264Process.h"
 
 //#include <iostream>
 //using std::cout;
@@ -751,96 +754,6 @@ struct PacketDeleter{
 using PacketPtr = std::unique_ptr<AVPacket, PacketDeleter>;
 
 
-//  The H.264 encoders to try, in order, on this system. All take NV12.
-//  Windows: Media Foundation (on the graphics chip, "hardware", or Windows'
-//  own encoder on the processor). macOS: VideoToolbox (Apple's encoder; with
-//  "hardware" off it may fall back to the processor). Linux: NVIDIA's
-//  encoder, then x264 if the FFmpeg that came with Qt has them (Linux and
-//  macOS: built, not tried on a real stream yet).
-std::vector<const char*> video_encoders(bool hardware){
-#if defined(_WIN32)
-    (void)hardware;
-    return {"h264_mf"};
-#elif defined(__APPLE__)
-    (void)hardware;
-    return {"h264_videotoolbox"};
-#else
-    if (hardware){
-        return {"h264_nvenc", "libx264"};
-    }
-    return {"libx264", "h264_nvenc"};
-#endif
-}
-
-CodecPtr open_video(const QualitySpec& spec, bool hardware, QString& error){
-    const FFmpeg& ff = ffmpeg();
-    const AVCodec* codec = nullptr;
-    std::string name;
-    for (const char* candidate : video_encoders(hardware)){
-        codec = ff.avcodec_find_encoder_by_name(candidate);
-        if (codec != nullptr){
-            name = candidate;
-            break;
-        }
-    }
-    if (codec == nullptr){
-        QString names;
-        for (const char* candidate : video_encoders(hardware)){
-            names += (names.isEmpty() ? "" : ", ") + QString(candidate);
-        }
-        error = "FFmpeg has no H.264 encoder that AIPlaysAll can use here (" + names + ").";
-        return nullptr;
-    }
-    CodecPtr context(ff.avcodec_alloc_context3(codec));
-    if (!context){
-        error = "out of memory.";
-        return nullptr;
-    }
-    context->width = spec.width;
-    context->height = spec.height;
-    context->time_base = AVRational{1, spec.fps};
-    context->framerate = AVRational{spec.fps, 1};
-    context->pix_fmt = AV_PIX_FMT_NV12;
-    context->bit_rate = (int64_t)spec.video_kbps * 1000;
-    context->rc_max_rate = context->bit_rate;
-    context->rc_buffer_size = (int)(context->bit_rate * 2);
-    //  A key frame every 2 seconds (what Twitch asks), no B-frames.
-    context->gop_size = spec.fps * 2;
-    context->max_b_frames = 0;
-    context->color_range = AVCOL_RANGE_MPEG;
-    context->colorspace = AVCOL_SPC_BT709;
-    context->color_primaries = AVCOL_PRI_BT709;
-    context->color_trc = AVCOL_TRC_BT709;
-    context->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
-
-    AVDictionary* options = nullptr;
-    if (name == "h264_mf"){
-        ff.av_dict_set(&options, "rate_control", "cbr", 0);
-        ff.av_dict_set(&options, "hw_encoding", hardware ? "1" : "0", 0);
-    }else if (name == "h264_videotoolbox"){
-        ff.av_dict_set(&options, "realtime", "1", 0);
-        ff.av_dict_set(&options, "allow_sw", hardware ? "0" : "1", 0);
-        ff.av_dict_set(&options, "constant_bit_rate", "1", 0);
-    }else if (name == "h264_nvenc"){
-        ff.av_dict_set(&options, "preset", "p4", 0);
-        ff.av_dict_set(&options, "tune", "ll", 0);
-        ff.av_dict_set(&options, "rc", "cbr", 0);
-    }else if (name == "libx264"){
-        ff.av_dict_set(&options, "preset", "veryfast", 0);
-        ff.av_dict_set(&options, "tune", "zerolatency", 0);
-        ff.av_dict_set(&options, "x264-params", "nal-hrd=cbr", 0);
-    }
-    const int result = ff.avcodec_open2(context.get(), codec, &options);
-    ff.av_dict_free(&options);
-    if (result < 0){
-        error = QString("the H.264 encoder on the %1 did not open: %2")
-            .arg(hardware ? "graphics chip" : "processor")
-            .arg(ff_error(result));
-        return nullptr;
-    }
-    return context;
-}
-
 CodecPtr open_audio(const QualitySpec& spec, QString& error){
     const FFmpeg& ff = ffmpeg();
     const AVCodec* codec = ff.avcodec_find_encoder(AV_CODEC_ID_AAC);
@@ -1097,6 +1010,396 @@ bool encode(AVCodecContext* codec, AVFrame* frame, Output& output, bool is_video
         sent = true;
     }
     return true;
+}
+
+
+//  The H.264 encoders to try, in order, on this system. All take NV12.
+//  Windows: Media Foundation (on the graphics chip, "hardware", or Windows'
+//  own encoder on the processor). macOS: VideoToolbox (Apple's encoder; with
+//  "hardware" off it may fall back to the processor). Linux: on the graphics
+//  chip NVIDIA's encoder, then Intel's or AMD's through VAAPI; on the
+//  processor x264 if the FFmpeg that came with Qt has it (it has not: GPL),
+//  then x264 in the system's own ffmpeg as a program of its own
+//  ("x264-process", AIPlaysAll_X264Process), then Cisco's OpenH264 if it is
+//  installed ("openh264": not FFmpeg's, the library itself,
+//  AIPlaysAll_OpenH264). Linux and macOS: built, not tried on a real stream
+//  yet.
+//  The self-check can ask for one encoder on the processor only.
+std::atomic<const char*> only_encoder{nullptr};
+std::vector<const char*> video_encoders(bool hardware){
+    if (const char* only = only_encoder.load()){
+        if (hardware){
+            return {};
+        }
+        return {only};
+    }
+#if defined(_WIN32)
+    (void)hardware;
+    return {"h264_mf"};
+#elif defined(__APPLE__)
+    (void)hardware;
+    return {"h264_videotoolbox"};
+#else
+    if (hardware){
+        return {"h264_nvenc", "h264_vaapi"};
+    }
+    return {"libx264", "x264-process", "openh264"};
+#endif
+}
+
+//  How the encoder is called in the log and the panel.
+QString encoder_label(const std::string& name){
+    if (name == "h264_nvenc")           return "NVIDIA";
+    if (name == "h264_vaapi")           return "VAAPI, Intel or AMD";
+    if (name == "h264_mf")              return "Media Foundation";
+    if (name == "h264_videotoolbox")    return "VideoToolbox";
+    if (name == "libx264")              return "x264";
+    if (name == "x264-process")         return "x264 of ffmpeg";
+    if (name == "openh264")             return "OpenH264";
+    return QString::fromStdString(name);
+}
+
+
+//  The H.264 encoder of a stream: an encoder of FFmpeg (on the graphics
+//  chip through VAAPI the pictures are first copied to it), or OpenH264.
+class VideoEncoder{
+public:
+    //  What the output needs to know of the stream: for FFmpeg's encoders
+    //  their context; for OpenH264 a context that only says what the stream
+    //  is (it is never opened).
+    AVCodecContext* context() const{
+        return m_codec.get();
+    }
+    const std::string& name() const{
+        return m_name;
+    }
+
+    //  One picture (NV12, its "pts" in pictures), or null at the end.
+    bool send(AVFrame* frame, Output& output, QString& error);
+
+    static std::unique_ptr<VideoEncoder> open(const QualitySpec& spec, bool hardware, QString& error);
+
+private:
+    static std::unique_ptr<VideoEncoder> open_ffmpeg(const QualitySpec& spec, bool hardware, const char* name, QString& error);
+    static std::unique_ptr<VideoEncoder> open_openh264(const QualitySpec& spec, QString& error);
+    static std::unique_ptr<VideoEncoder> open_x264_process(const QualitySpec& spec, QString& error);
+    //  The context that only says what the stream is (OpenH264, ffmpeg).
+    static bool describe(VideoEncoder& encoder, const QualitySpec& spec, QString& error);
+
+    bool send_openh264(AVFrame* frame, Output& output, QString& error);
+    bool send_x264_process(AVFrame* frame, Output& output, QString& error);
+    bool write_annexb(const std::vector<uint8_t>& data, int64_t pts, bool key, Output& output, QString& error);
+
+private:
+    std::string m_name;
+    CodecPtr m_codec;
+    //  VAAPI: the picture on the graphics chip.
+    FramePtr m_hw_frame;
+    //  OpenH264: the encoder, the picture as I420, the H.264 that comes out.
+    std::unique_ptr<OpenH264Encoder> m_openh264;
+    std::vector<uint8_t> m_u;
+    std::vector<uint8_t> m_v;
+    std::vector<uint8_t> m_h264;
+    //  x264 of ffmpeg: the program, and the times of the pictures it has.
+    std::unique_ptr<X264Process> m_x264;
+    std::deque<int64_t> m_x264_pts;
+};
+
+std::unique_ptr<VideoEncoder> VideoEncoder::open(const QualitySpec& spec, bool hardware, QString& error){
+    //  Each in turn: an encoder that FFmpeg has may still not open (NVIDIA's
+    //  without an NVIDIA card, VAAPI without Intel's or AMD's driver).
+    QString errors;
+    for (const char* name : video_encoders(hardware)){
+        QString this_error;
+        const std::string text = name;
+        std::unique_ptr<VideoEncoder> encoder = text == "openh264"
+            ? open_openh264(spec, this_error)
+            : text == "x264-process"
+            ? open_x264_process(spec, this_error)
+            : open_ffmpeg(spec, hardware, name, this_error);
+        if (encoder){
+            return encoder;
+        }
+        if (!this_error.isEmpty()){
+            errors += (errors.isEmpty() ? "" : " ") + encoder_label(name) + ": " + this_error;
+        }
+    }
+    if (errors.isEmpty()){
+        QString names;
+        for (const char* candidate : video_encoders(hardware)){
+            names += (names.isEmpty() ? "" : ", ") + encoder_label(candidate);
+        }
+        errors = "FFmpeg has no H.264 encoder that AIPlaysAll can use here (" + names + ").";
+    }
+    error = errors;
+    return nullptr;
+}
+
+std::unique_ptr<VideoEncoder> VideoEncoder::open_ffmpeg(const QualitySpec& spec, bool hardware, const char* name, QString& error){
+    const FFmpeg& ff = ffmpeg();
+    const AVCodec* codec = ff.avcodec_find_encoder_by_name(name);
+    if (codec == nullptr){
+        //  Not in this FFmpeg: no error of its own, the next is tried.
+        return nullptr;
+    }
+    std::unique_ptr<VideoEncoder> encoder(new VideoEncoder());
+    encoder->m_name = name;
+    encoder->m_codec.reset(ff.avcodec_alloc_context3(codec));
+    AVCodecContext* context = encoder->m_codec.get();
+    if (context == nullptr){
+        error = "out of memory.";
+        return nullptr;
+    }
+    context->width = spec.width;
+    context->height = spec.height;
+    context->time_base = AVRational{1, spec.fps};
+    context->framerate = AVRational{spec.fps, 1};
+    context->pix_fmt = AV_PIX_FMT_NV12;
+    context->bit_rate = (int64_t)spec.video_kbps * 1000;
+    context->rc_max_rate = context->bit_rate;
+    context->rc_buffer_size = (int)(context->bit_rate * 2);
+    //  A key frame every 2 seconds (what Twitch asks), no B-frames.
+    context->gop_size = spec.fps * 2;
+    context->max_b_frames = 0;
+    context->color_range = AVCOL_RANGE_MPEG;
+    context->colorspace = AVCOL_SPC_BT709;
+    context->color_primaries = AVCOL_PRI_BT709;
+    context->color_trc = AVCOL_TRC_BT709;
+    context->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
+
+    const std::string text = name;
+    if (text == "h264_vaapi"){
+        //  The graphics chip (the first one: /dev/dri/renderD128), and a
+        //  pool of pictures on it that the NV12 pictures are copied to.
+        AVBufferRef* device = nullptr;
+        int result = ff.av_hwdevice_ctx_create(&device, AV_HWDEVICE_TYPE_VAAPI, nullptr, nullptr, 0);
+        if (result < 0){
+            error = "no graphics chip with VAAPI (Intel's or AMD's driver, /dev/dri): " + ff_error(result);
+            return nullptr;
+        }
+        AVBufferRef* frames = ff.av_hwframe_ctx_alloc(device);
+        ff.av_buffer_unref(&device);
+        if (frames == nullptr){
+            error = "out of memory.";
+            return nullptr;
+        }
+        AVHWFramesContext* pool = reinterpret_cast<AVHWFramesContext*>(frames->data);
+        pool->format = AV_PIX_FMT_VAAPI;
+        pool->sw_format = AV_PIX_FMT_NV12;
+        pool->width = spec.width;
+        pool->height = spec.height;
+        pool->initial_pool_size = 16;
+        result = ff.av_hwframe_ctx_init(frames);
+        if (result < 0){
+            ff.av_buffer_unref(&frames);
+            error = "the graphics chip takes no NV12 pictures of " + QString::number(spec.width) + "x" + QString::number(spec.height) + ": " + ff_error(result);
+            return nullptr;
+        }
+        context->pix_fmt = AV_PIX_FMT_VAAPI;
+        context->hw_frames_ctx = frames;    //  (the context owns it now)
+        encoder->m_hw_frame.reset(ff.av_frame_alloc());
+        if (!encoder->m_hw_frame){
+            error = "out of memory.";
+            return nullptr;
+        }
+    }
+
+    AVDictionary* options = nullptr;
+    if (text == "h264_mf"){
+        ff.av_dict_set(&options, "rate_control", "cbr", 0);
+        ff.av_dict_set(&options, "hw_encoding", hardware ? "1" : "0", 0);
+    }else if (text == "h264_videotoolbox"){
+        ff.av_dict_set(&options, "realtime", "1", 0);
+        ff.av_dict_set(&options, "allow_sw", hardware ? "0" : "1", 0);
+        ff.av_dict_set(&options, "constant_bit_rate", "1", 0);
+    }else if (text == "h264_nvenc"){
+        ff.av_dict_set(&options, "preset", "p4", 0);
+        ff.av_dict_set(&options, "tune", "ll", 0);
+        ff.av_dict_set(&options, "rc", "cbr", 0);
+    }else if (text == "h264_vaapi"){
+        ff.av_dict_set(&options, "rc_mode", "CBR", 0);
+        ff.av_dict_set(&options, "profile", "high", 0);
+    }else if (text == "libx264"){
+        ff.av_dict_set(&options, "preset", "veryfast", 0);
+        ff.av_dict_set(&options, "tune", "zerolatency", 0);
+        ff.av_dict_set(&options, "x264-params", "nal-hrd=cbr", 0);
+    }
+    const int result = ff.avcodec_open2(context, codec, &options);
+    ff.av_dict_free(&options);
+    if (result < 0){
+        error = QString("the H.264 encoder on the %1 did not open: %2")
+            .arg(hardware ? "graphics chip" : "processor")
+            .arg(ff_error(result));
+        return nullptr;
+    }
+    return encoder;
+}
+
+std::unique_ptr<VideoEncoder> VideoEncoder::open_openh264(const QualitySpec& spec, QString& error){
+    std::unique_ptr<OpenH264Encoder> openh264 = OpenH264Encoder::open(
+        spec.width, spec.height, spec.fps, spec.video_kbps, spec.fps * 2, error
+    );
+    if (!openh264){
+        return nullptr;
+    }
+    std::unique_ptr<VideoEncoder> encoder(new VideoEncoder());
+    encoder->m_name = "openh264";
+    encoder->m_openh264 = std::move(openh264);
+    if (!describe(*encoder, spec, error)){
+        return nullptr;
+    }
+    encoder->m_u.resize((size_t)(spec.width / 2) * (size_t)(spec.height / 2));
+    encoder->m_v.resize(encoder->m_u.size());
+    return encoder;
+}
+
+std::unique_ptr<VideoEncoder> VideoEncoder::open_x264_process(const QualitySpec& spec, QString& error){
+    std::unique_ptr<X264Process> x264 = X264Process::open(
+        spec.width, spec.height, spec.fps, spec.video_kbps, spec.fps * 2, error
+    );
+    if (!x264){
+        return nullptr;
+    }
+    std::unique_ptr<VideoEncoder> encoder(new VideoEncoder());
+    encoder->m_name = "x264-process";
+    encoder->m_x264 = std::move(x264);
+    if (!describe(*encoder, spec, error)){
+        return nullptr;
+    }
+    return encoder;
+}
+
+bool VideoEncoder::describe(VideoEncoder& encoder, const QualitySpec& spec, QString& error){
+    const FFmpeg& ff = ffmpeg();
+    //  What the stream is, for the output (FLV): H.264 of this size. The
+    //  header (SPS and PPS) comes from the first key frame.
+    encoder.m_codec.reset(ff.avcodec_alloc_context3(nullptr));
+    AVCodecContext* context = encoder.m_codec.get();
+    if (context == nullptr){
+        error = "out of memory.";
+        return false;
+    }
+    context->codec_type = AVMEDIA_TYPE_VIDEO;
+    context->codec_id = AV_CODEC_ID_H264;
+    context->width = spec.width;
+    context->height = spec.height;
+    context->time_base = AVRational{1, spec.fps};
+    context->framerate = AVRational{spec.fps, 1};
+    context->pix_fmt = AV_PIX_FMT_YUV420P;
+    context->bit_rate = (int64_t)spec.video_kbps * 1000;
+    context->color_range = AVCOL_RANGE_MPEG;
+    context->colorspace = AVCOL_SPC_BT709;
+    context->color_primaries = AVCOL_PRI_BT709;
+    context->color_trc = AVCOL_TRC_BT709;
+    return true;
+}
+
+bool VideoEncoder::send(AVFrame* frame, Output& output, QString& error){
+    if (m_openh264){
+        return send_openh264(frame, output, error);
+    }
+    if (m_x264){
+        return send_x264_process(frame, output, error);
+    }
+    AVCodecContext* codec = m_codec.get();
+    if (frame != nullptr && codec->hw_frames_ctx != nullptr){
+        //  VAAPI: the picture to the graphics chip first.
+        const FFmpeg& ff = ffmpeg();
+        AVFrame* hw = m_hw_frame.get();
+        ff.av_frame_unref(hw);
+        int result;
+        {
+            UsageScope usage(UsagePart::STREAM_ENCODE);
+            result = ff.av_hwframe_get_buffer(codec->hw_frames_ctx, hw, 0);
+            if (result >= 0){
+                result = ff.av_hwframe_transfer_data(hw, frame, 0);
+            }
+        }
+        if (result < 0){
+            error = "H.264 (VAAPI): the picture did not go to the graphics chip: " + ff_error(result);
+            return false;
+        }
+        ff.av_frame_copy_props(hw, frame);
+        return encode(codec, hw, output, true, error);
+    }
+    return encode(codec, frame, output, true, error);
+}
+
+bool VideoEncoder::send_openh264(AVFrame* frame, Output& output, QString& error){
+    if (frame == nullptr){
+        return true;    //  (OpenH264 keeps no pictures back)
+    }
+    bool key = false;
+    {
+        UsageScope usage(UsagePart::STREAM_ENCODE);
+        //  NV12 to I420: the colours of each pair apart.
+        const int w = frame->width / 2;
+        const int h = frame->height / 2;
+        for (int y = 0; y < h; y++){
+            const uint8_t* uv = frame->data[1] + (ptrdiff_t)y * frame->linesize[1];
+            uint8_t* u = m_u.data() + (size_t)y * (size_t)w;
+            uint8_t* v = m_v.data() + (size_t)y * (size_t)w;
+            for (int x = 0; x < w; x++){
+                u[x] = uv[2 * x];
+                v[x] = uv[2 * x + 1];
+            }
+        }
+        const int64_t time_ms = frame->pts * 1000 * m_codec->time_base.num / m_codec->time_base.den;
+        if (!m_openh264->encode(
+            frame->data[0], frame->linesize[0], m_u.data(), w, m_v.data(), w,
+            time_ms, m_h264, key, error
+        )){
+            return false;
+        }
+    }
+    if (m_h264.empty()){
+        return true;    //  skipped to keep the bit rate
+    }
+    return write_annexb(m_h264, frame->pts, key, output, error);
+}
+
+bool VideoEncoder::send_x264_process(AVFrame* frame, Output& output, QString& error){
+    std::vector<X264Process::Unit> units;
+    {
+        UsageScope usage(UsagePart::STREAM_ENCODE);
+        if (frame != nullptr){
+            m_x264_pts.push_back(frame->pts);
+            if (!m_x264->encode(frame->data[0], frame->linesize[0], frame->data[1], frame->linesize[1], units, error)){
+                return false;
+            }
+        }else if (!m_x264->finish(units, error)){
+            return false;
+        }
+    }
+    //  One unit for each picture, in order (no B-frames).
+    for (const X264Process::Unit& unit : units){
+        if (m_x264_pts.empty()){
+            error = "ffmpeg (x264) gave more pictures than it got.";
+            return false;
+        }
+        const int64_t pts = m_x264_pts.front();
+        m_x264_pts.pop_front();
+        if (!write_annexb(unit.data, pts, unit.key, output, error)){
+            return false;
+        }
+    }
+    return true;
+}
+
+bool VideoEncoder::write_annexb(const std::vector<uint8_t>& data, int64_t pts, bool key, Output& output, QString& error){
+    const FFmpeg& ff = ffmpeg();
+    PacketPtr packet(ff.av_packet_alloc());
+    if (!packet || ff.av_new_packet(packet.get(), (int)data.size()) < 0){
+        error = "out of memory.";
+        return false;
+    }
+    std::memcpy(packet->data, data.data(), data.size());
+    packet->pts = pts;
+    packet->dts = pts;
+    if (key){
+        packet->flags |= AV_PKT_FLAG_KEY;
+    }
+    return output.write(packet.get(), true, error);
 }
 
 
@@ -1406,6 +1709,9 @@ public:
         const Session::Result result = session.run(error);
         skipped = result == Session::Result::NO_ENCODER;
         encoder = session.encoder_text();
+        if (!session.encoder_label_text().isEmpty()){
+            encoder += " (" + session.encoder_label_text() + ")";
+        }
         return result == Session::Result::DONE ? QString() : error;
     }
 
@@ -1544,6 +1850,10 @@ private:
         QString encoder_text() const{
             return m_encoder;
         }
+        //  Which encoder: "VAAPI, Intel or AMD", "OpenH264", ...
+        QString encoder_label_text() const{
+            return m_encoder_label;
+        }
 
         Result run(QString& error){
             const FFmpeg& ff = ffmpeg();
@@ -1552,17 +1862,17 @@ private:
                 return Result::FATAL;
             }
             //  The encoder: the graphics chip first, unless the processor is asked.
-            CodecPtr video;
+            std::unique_ptr<VideoEncoder> video;
             QString video_error;
             if (m_plan.encoder == EncoderChoice::AUTOMATIC){
-                video = open_video(m_plan.spec, true, video_error);
+                video = VideoEncoder::open(m_plan.spec, true, video_error);
                 if (video){
                     m_encoder = "the graphics chip";
                 }
             }
             if (!video){
                 QString software_error;
-                video = open_video(m_plan.spec, false, software_error);
+                video = VideoEncoder::open(m_plan.spec, false, software_error);
                 if (video){
                     m_encoder = "the processor";
                     if (!video_error.isEmpty()){
@@ -1577,13 +1887,14 @@ private:
             if (!audio){
                 return Result::FATAL;
             }
-            log_line("H.264 on " + m_encoder.toStdString() + ", AAC " + std::to_string(m_plan.spec.audio_kbps) + " kbps.");
+            m_encoder_label = encoder_label(video->name());
+            log_line("H.264 on " + m_encoder.toStdString() + " (" + encoder_label(video->name()).toStdString() + "), AAC " + std::to_string(m_plan.spec.audio_kbps) + " kbps.");
             if (m_owner != nullptr){
                 m_owner->set_encoder(m_encoder);
             }
 
             Output output(m_stop);
-            if (!output.open(m_plan.url, m_plan.network, video.get(), audio.get(), error)){
+            if (!output.open(m_plan.url, m_plan.network, video->context(), audio.get(), error)){
                 error = QString("%1 does not answer: %2").arg(m_plan.shown, error);
                 return m_plan.network ? Result::LOST : Result::FATAL;
             }
@@ -1891,7 +2202,7 @@ private:
                 }
                 scene_usage.reset();
                 picture->pts = index;
-                if (!encode(video.get(), picture.get(), output, true, error)){
+                if (!video->send(picture.get(), output, error)){
                     return lost_or_fatal(output);
                 }
 
@@ -1959,7 +2270,7 @@ private:
             }
 
             //  The end: what the encoders still have.
-            if (!encode(video.get(), nullptr, output, true, error) ||
+            if (!video->send(nullptr, output, error) ||
                 !sound.flush(output, error) ||
                 !encode(audio.get(), nullptr, output, false, error)
             ){
@@ -2021,6 +2332,7 @@ private:
         Streamer* m_owner;
         SoundBuffer* m_sound;
         QString m_encoder;
+        QString m_encoder_label;
     };
 
     void add_late(uint64_t count){
@@ -2229,6 +2541,24 @@ int run_direct_stream_self_check(QString& log){
         return failed;
     }
     log += "    " + ff.version + "\n";
+    {
+        //  Which of the H.264 encoders this system could use are in FFmpeg
+        //  (Linux: whether Qt's FFmpeg has VAAPI), and OpenH264.
+        QString found;
+        for (bool hardware : {true, false}){
+            for (const char* name : video_encoders(hardware)){
+                if (std::string(name) != "openh264" && ff.avcodec_find_encoder_by_name(name) != nullptr){
+                    found += (found.isEmpty() ? "" : ", ") + QString(name);
+                }
+            }
+        }
+        log += "    H.264 encoders in FFmpeg: " + (found.isEmpty() ? QString("none") : found) + "\n";
+#if defined(__linux__)
+        QString openh264;
+        openh264_available(openh264);
+        log += "    OpenH264: " + openh264 + "\n";
+#endif
+    }
     const QString file = QDir::temp().filePath(QString("AIPlaysAll-DirectStream-test-%1.flv").arg(QCoreApplication::applicationPid()));
     QFile::remove(file);
     QString error;
@@ -2239,7 +2569,7 @@ int run_direct_stream_self_check(QString& log){
     });
     worker.join();
     if (skipped){
-        log += "  SKIPPED stream without OBS: encoding (no H.264 encoder of Media Foundation here: " + error + ")\n";
+        log += "  SKIPPED stream without OBS: encoding (no H.264 encoder here: " + error + ")\n";
         QFile::remove(file);
         return failed;
     }
@@ -2273,6 +2603,47 @@ int run_direct_stream_self_check(QString& log){
         check(ok, "the file has H.264 and AAC and lasts about two seconds");
     }
     QFile::remove(file);
+#if defined(__linux__)
+    //  Linux: each encoder on the processor that is here, on its own (the
+    //  run above takes the first that works).
+    struct Alone{
+        const char* name;
+        bool here;
+        const char* what;
+    };
+    QString why_not;
+    const Alone alone[] = {
+        {"x264-process", x264_process_available(why_not), "x264 of the system's ffmpeg"},
+        {"openh264", openh264_available(why_not), "OpenH264"},
+    };
+    for (const Alone& one : alone){
+        if (!one.here){
+            log += QString("  SKIPPED stream without OBS: encoding with %1 (not installed)\n").arg(one.what);
+            continue;
+        }
+        const QString one_file = QDir::temp().filePath(
+            QString("AIPlaysAll-DirectStream-test-%1-%2.flv").arg(QCoreApplication::applicationPid()).arg(one.name)
+        );
+        QFile::remove(one_file);
+        QString one_error;
+        QString one_encoder;
+        bool one_skipped = false;
+        only_encoder.store(one.name);
+        std::thread one_worker([&]{
+            one_error = Streamer::run_test(one_file, one_skipped, one_encoder);
+        });
+        one_worker.join();
+        only_encoder.store(nullptr);
+        const qint64 bytes = QFileInfo(one_file).size();
+        check(one_error.isEmpty() && bytes > 1000, (std::string("two seconds are encoded with ") + one.what).c_str());
+        if (one_error.isEmpty()){
+            log += "    H.264 on " + one_encoder + ", " + QString::number(bytes) + " bytes\n";
+        }else{
+            log += "    " + one_error + "\n";
+        }
+        QFile::remove(one_file);
+    }
+#endif
     return failed;
 }
 
