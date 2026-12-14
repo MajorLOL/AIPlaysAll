@@ -1,0 +1,21 @@
+{
+ "@what": "AIPlaysAll : ajouter des manettes et voyants (carte/joueur connecté) dans le panneau Jouer à plusieurs par Internet, dans cette langue.",
+ "Board connected (the board of the program that is open)": "Carte connectée (la carte du programme ouvert)",
+ "No board yet: open a program of this console": "Pas encore de carte : ouvrez un programme de cette console",
+ "No board chosen": "Aucune carte choisie",
+ "Board not connected: %1 is not on this computer": "Carte non connectée : %1 n'est pas sur cet ordinateur",
+ "The board on %1 is starting": "La carte sur %1 démarre",
+ "Board connected on %1": "Carte connectée sur %1",
+ "Player %1 is connected": "Le joueur %1 est connecté",
+ "Player %1 is joining": "Le joueur %1 se connecte",
+ "Waiting for player %1": "En attente du joueur %1",
+ "Not invited": "Pas invité",
+ "Controller of player %1": "Manette du joueur %1",
+ "Board: the board of the program that is open": "Carte : la carte du programme ouvert",
+ "Board:": "Carte :",
+ "%1 (not connected)": "%1 (non connecté)",
+ "Buttons: pressed": "Boutons : appuyés",
+ "Buttons: quiet": "Boutons : au repos",
+ "Copy the link (with the code in it) or read them the code.": "Copiez le lien (avec le code dedans) ou lisez-lui le code.",
+ "Add a controller (player %1)": "Ajouter une manette (joueur %1)"
+}

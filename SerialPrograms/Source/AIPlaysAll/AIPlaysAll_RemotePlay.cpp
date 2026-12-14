@@ -25,6 +25,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QFrame>
 #include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QHostAddress>
@@ -1728,21 +1729,41 @@ public:
     std::string board_port(int seat) const{
         return seat >= 1 && seat < SEATS && m_boards[seat] ? m_boards[seat]->port() : std::string();
     }
-    //  "" (none), or how the board is: its status, or ready.
-    QString board_state(int seat) const{
-        if (seat == 0){
-            return has_target(0) ? QString() : tr_ui("No board: open a program of this console.");
+    //  Whether the board of player 3 or 4 answers, and what it says.
+    bool board_ready(int seat) const{
+        return seat >= 1 && seat < SEATS && m_boards[seat] && m_boards[seat]->ready();
+    }
+    QString board_status(int seat) const{
+        return seat >= 1 && seat < SEATS && m_boards[seat] ? QString::fromStdString(m_boards[seat]->status()) : QString();
+    }
+
+    //  The controllers shown in the panel: player 2 always; players 3 and 4
+    //  once added (and when a board was chosen for them before).
+    bool seat_added(int seat) const{
+        return seat == 0 || (seat >= 1 && seat < SEATS && m_added[seat]);
+    }
+    //  The next player that is not there yet, or -1 when all are.
+    int add_seat(){
+        for (int seat = 1; seat < SEATS; seat++){
+            if (!m_added[seat]){
+                m_added[seat] = true;
+                log("a controller for player " + std::to_string(seat + 2) + " is added.");
+                return seat;
+            }
         }
-        if (seat >= SEATS || !m_boards[seat]){
-            return tr_ui("Choose the board of this player.");
+        return -1;
+    }
+    //  Takes a controller away again: its invitation, its player and its board.
+    void remove_seat(int seat){
+        if (seat < 1 || seat >= SEATS || !m_added[seat]){
+            return;
         }
-        if (!m_boards[seat]->ready()){
-            return tr_ui("The board on %1 is not ready: %2").arg(
-                QString::fromStdString(m_boards[seat]->port()),
-                QString::fromStdString(m_boards[seat]->status())
-            );
+        if (m_invites[seat].is_open()){
+            stop_seat(seat);
         }
-        return QString();
+        set_board(seat, std::string());
+        m_added[seat] = false;
+        log("the controller of player " + std::to_string(seat + 2) + " is removed.");
     }
     //  The boards chosen before (players 3 and 4), from the settings.
     void load_boards(){
@@ -1758,6 +1779,7 @@ public:
         for (int seat = 1; seat < SEATS; seat++){
             const std::string port = object.value(QString("player%1").arg(seat + 2)).toString().toStdString();
             if (!port.empty()){
+                m_added[seat] = true;
                 set_board(seat, port);
             }
         }
@@ -2181,6 +2203,7 @@ private:
     Invite m_invites[SEATS];
     std::unique_ptr<ExtraBoard> m_boards[SEATS];    //  [0] stays empty: player 2 plays the program's board
     bool m_boards_loaded = false;
+    bool m_added[SEATS] = {true, false, false};
     QTimer* m_poll = nullptr;
     QString m_url;
     QString m_error;
@@ -2237,6 +2260,61 @@ void stop_all(){
 
 //  ---- the panel
 
+namespace{
+
+//  A light in the panel: its colour and what it says.
+enum class Light{ GREEN, ORANGE, RED, GREY };
+struct Lamp{
+    Light light;
+    QString text;
+};
+const char* light_color(Light light){
+    switch (light){
+    case Light::GREEN:  return "#3fb950";
+    case Light::ORANGE: return "#d29922";
+    case Light::RED:    return "#f85149";
+    default:            return "#8b949e";
+    }
+}
+
+//  The board of a player. Player 2 (seat 0) plays the board of the program
+//  that is open; players 3 and 4 a board of their own on a serial port, which
+//  can be chosen but not plugged in (red), starting (orange) or answering.
+Lamp board_lamp(int seat, bool chosen, bool plugged_in, bool ready, const QString& port, const QString& status){
+    if (seat == 0){
+        return ready
+            ? Lamp{Light::GREEN, tr_ui("Board connected (the board of the program that is open)")}
+            : Lamp{Light::GREY, tr_ui("No board yet: open a program of this console")};
+    }
+    if (!chosen){
+        return {Light::GREY, tr_ui("No board chosen")};
+    }
+    if (!plugged_in){
+        return {Light::RED, tr_ui("Board not connected: %1 is not on this computer").arg(port)};
+    }
+    if (!ready){
+        return {Light::ORANGE, status.isEmpty()
+            ? tr_ui("The board on %1 is starting").arg(port)
+            : tr_ui("The board on %1 is not ready: %2").arg(port, status)};
+    }
+    return {Light::GREEN, tr_ui("Board connected on %1").arg(port)};
+}
+//  The player over the internet: connected, joining, invited or not.
+Lamp player_lamp(int seat, bool invited, bool joining, bool connected){
+    if (connected){
+        return {Light::GREEN, tr_ui("Player %1 is connected").arg(seat + 2)};
+    }
+    if (joining){
+        return {Light::ORANGE, tr_ui("Player %1 is joining").arg(seat + 2)};
+    }
+    if (invited){
+        return {Light::ORANGE, tr_ui("Waiting for player %1").arg(seat + 2)};
+    }
+    return {Light::GREY, tr_ui("Not invited")};
+}
+
+}
+
 QWidget* make_remote_play_panel(QWidget* parent){
     service().load_boards();
 
@@ -2267,60 +2345,128 @@ QWidget* make_remote_play_panel(QWidget* parent){
     link->setTextInteractionFlags(Qt::TextSelectableByMouse);
     layout->addWidget(link);
 
-    struct Row{
+    //  A light: a coloured dot and its words.
+    struct LampView{
+        QLabel* dot;
+        QLabel* text;
+    };
+    auto make_lamp = [page, text](QHBoxLayout* line){
+        LampView view;
+        view.dot = new QLabel(QString::fromUtf8("\u25CF"), page);
+        view.dot->setFixedWidth(18);
+        view.text = text("ppCardText", QString());
+        line->addWidget(view.dot);
+        line->addWidget(view.text, 1);
+        return view;
+    };
+    auto show_lamp = [](LampView& view, const Lamp& lamp){
+        view.dot->setStyleSheet(QString("color: %1; font-size: 16px;").arg(light_color(lamp.light)));
+        view.text->setText(lamp.text);
+    };
+
+    //  A card for each controller: its board, whether it is connected, and
+    //  the invitation of the player who plays it over the internet.
+    struct Card{
+        QFrame* frame;
+        QPushButton* remove = nullptr;
+        QComboBox* board = nullptr;
+        LampView board_lamp;
+        LampView player_lamp;
+        QLabel* buttons;
         QPushButton* invite;
         QPushButton* stop;
         QPushButton* copy;
-        QComboBox* board = nullptr;
         QLabel* code;
         QLabel* state;
+        uint64_t presses = 0;
+        int64_t pressed_at = 0;
     };
-    std::shared_ptr<std::vector<Row>> rows = std::make_shared<std::vector<Row>>();
+    std::shared_ptr<std::vector<Card>> cards = std::make_shared<std::vector<Card>>();
     for (int seat = 0; seat < SEATS; seat++){
-        Row row;
-        layout->addWidget(text("ppCardTitle", tr_ui("Player %1").arg(seat + 2)));
-        QHBoxLayout* line = new QHBoxLayout();
-        if (seat == 0){
-            line->addWidget(text("ppCardText", tr_ui("The board of the program that is open")));
-        }else{
-            row.board = new QComboBox(page);
-            row.board->setMinimumWidth(220);
-            line->addWidget(row.board);
-        }
-        row.invite = new QPushButton(tr_ui("Invite player %1").arg(seat + 2), page);
-        row.invite->setObjectName("ppPrimary");
-        row.stop = new QPushButton(tr_ui("Stop"), page);
-        row.stop->setObjectName("ppSecondary");
-        row.copy = new QPushButton(tr_ui("Copy the link"), page);
-        row.copy->setObjectName("ppSecondary");
-        line->addWidget(row.invite);
-        line->addWidget(row.stop);
-        line->addWidget(row.copy);
-        line->addStretch(1);
-        layout->addLayout(line);
-        row.code = text("ppCardTitle", QString());
-        row.code->setTextInteractionFlags(Qt::TextSelectableByMouse);
-        layout->addWidget(row.code);
-        row.state = text("ppCardText", QString());
-        layout->addWidget(row.state);
+        Card card;
+        card.frame = new QFrame(page);
+        card.frame->setObjectName("ppCard");
+        QVBoxLayout* box = new QVBoxLayout(card.frame);
+        box->setContentsMargins(14, 10, 14, 10);
+        box->setSpacing(6);
 
-        QObject::connect(row.invite, &QPushButton::clicked, page, [seat]{ service().start(seat); });
-        QObject::connect(row.stop, &QPushButton::clicked, page, [seat]{ service().stop_seat(seat); });
-        QObject::connect(row.copy, &QPushButton::clicked, page, [seat]{
+        QHBoxLayout* top = new QHBoxLayout();
+        top->addWidget(text("ppCardTitle", tr_ui("Controller of player %1").arg(seat + 2)), 1);
+        if (seat > 0){
+            card.remove = new QPushButton(tr_ui("Remove"), card.frame);
+            card.remove->setObjectName("ppSecondary");
+            top->addWidget(card.remove);
+        }
+        box->addLayout(top);
+
+        QHBoxLayout* board_line = new QHBoxLayout();
+        if (seat == 0){
+            board_line->addWidget(text("ppCardText", tr_ui("Board: the board of the program that is open")), 1);
+        }else{
+            board_line->addWidget(text("ppCardText", tr_ui("Board:")));
+            card.board = new QComboBox(card.frame);
+            card.board->setMinimumWidth(220);
+            board_line->addWidget(card.board);
+            board_line->addStretch(1);
+        }
+        box->addLayout(board_line);
+
+        QHBoxLayout* board_light = new QHBoxLayout();
+        card.board_lamp = make_lamp(board_light);
+        box->addLayout(board_light);
+        QHBoxLayout* player_light = new QHBoxLayout();
+        card.player_lamp = make_lamp(player_light);
+        card.buttons = text("ppCardText", QString());
+        player_light->addWidget(card.buttons);
+        box->addLayout(player_light);
+
+        QHBoxLayout* line = new QHBoxLayout();
+        card.invite = new QPushButton(tr_ui("Invite player %1").arg(seat + 2), card.frame);
+        card.invite->setObjectName("ppPrimary");
+        card.stop = new QPushButton(tr_ui("Stop"), card.frame);
+        card.stop->setObjectName("ppSecondary");
+        card.copy = new QPushButton(tr_ui("Copy the link"), card.frame);
+        card.copy->setObjectName("ppSecondary");
+        line->addWidget(card.invite);
+        line->addWidget(card.stop);
+        line->addWidget(card.copy);
+        card.code = text("ppCardTitle", QString());
+        card.code->setTextInteractionFlags(Qt::TextSelectableByMouse);
+        line->addWidget(card.code);
+        line->addStretch(1);
+        box->addLayout(line);
+        card.state = text("ppCardText", QString());
+        box->addWidget(card.state);
+        layout->addWidget(card.frame);
+
+        QObject::connect(card.invite, &QPushButton::clicked, page, [seat]{ service().start(seat); });
+        QObject::connect(card.stop, &QPushButton::clicked, page, [seat]{ service().stop_seat(seat); });
+        QObject::connect(card.copy, &QPushButton::clicked, page, [seat]{
             const Service& s = service();
             if (!s.url().isEmpty() && s.seat_open(seat)){
                 //  The code goes after "#": the browser keeps it to itself.
                 QGuiApplication::clipboard()->setText(s.url() + "/#" + s.code(seat));
             }
         });
-        if (row.board != nullptr){
-            QComboBox* board = row.board;
+        if (card.board != nullptr){
+            QComboBox* board = card.board;
             QObject::connect(board, QOverload<int>::of(&QComboBox::activated), page, [seat, board](int index){
                 service().set_board(seat, board->itemData(index).toString().toStdString());
             });
         }
-        rows->push_back(row);
+        if (card.remove != nullptr){
+            QObject::connect(card.remove, &QPushButton::clicked, page, [seat]{ service().remove_seat(seat); });
+        }
+        cards->push_back(card);
     }
+
+    QPushButton* add = new QPushButton(page);
+    add->setObjectName("ppPrimary");
+    QHBoxLayout* add_line = new QHBoxLayout();
+    add_line->addWidget(add);
+    add_line->addStretch(1);
+    layout->addLayout(add_line);
+    QObject::connect(add, &QPushButton::clicked, page, []{ service().add_seat(); });
 
     layout->addWidget(text("ppCardText", tr_ui(
         "The order: the Switch numbers the controllers in the order they connect. To change it, open "
@@ -2346,12 +2492,15 @@ QWidget* make_remote_play_panel(QWidget* parent){
     layout->addStretch(1);
 
     //  The serial ports, for players 3 and 4 (again when they change).
+    std::shared_ptr<QStringList> ports_here = std::make_shared<QStringList>();
     std::shared_ptr<QStringList> ports_shown = std::make_shared<QStringList>();
-    auto fill_ports = [rows, ports_shown]{
+    auto fill_ports = [cards, ports_here, ports_shown]{
         QStringList ports;
         for (const QSerialPortInfo& info : QSerialPortInfo::availablePorts()){
             ports << info.portName();
         }
+        ports.sort();
+        *ports_here = ports;
         for (int seat = 1; seat < SEATS; seat++){
             const QString chosen = QString::fromStdString(service().board_port(seat));
             if (!chosen.isEmpty() && !ports.contains(chosen)){
@@ -2359,64 +2508,88 @@ QWidget* make_remote_play_panel(QWidget* parent){
             }
         }
         ports.sort();
-        if (ports == *ports_shown){
-            return;
-        }
-        *ports_shown = ports;
-        for (Row& row : *rows){
-            if (row.board == nullptr || row.board->view()->isVisible()){
+        for (Card& card : *cards){
+            if (card.board == nullptr || card.board->view()->isVisible()){
                 continue;
             }
-            const int seat = (int)(&row - rows->data());
+            const int seat = (int)(&card - cards->data());
             const QString chosen = QString::fromStdString(service().board_port(seat));
-            row.board->clear();
-            row.board->addItem(tr_ui("No board"), QString());
-            for (const QString& port : ports){
-                row.board->addItem(port, port);
+            if (ports == *ports_shown && card.board->currentData().toString() == chosen){
+                continue;
             }
-            row.board->setCurrentIndex(std::max(0, row.board->findData(chosen)));
+            card.board->clear();
+            card.board->addItem(tr_ui("No board"), QString());
+            for (const QString& port : ports){
+                card.board->addItem(ports_here->contains(port) ? port : tr_ui("%1 (not connected)").arg(port), port);
+            }
+            card.board->setCurrentIndex(std::max(0, card.board->findData(chosen)));
         }
+        *ports_shown = ports;
     };
 
     QTimer* timer = new QTimer(page);
     int ticks = 0;
     auto refresh = [=]() mutable{
-        if (ticks++ % 10 == 0){
+        if (ticks++ % 5 == 0){
             fill_ports();
         }
         const Service& s = service();
         const Service::Phase phase = s.phase();
         const bool on = phase != Service::Phase::OFF && phase != Service::Phase::FAILED;
+        const int64_t now = now_ms();
         link->setText(s.url().isEmpty() ? QString() : tr_ui("Link: %1").arg(s.url()));
+        int shown = 0;
         for (int seat = 0; seat < SEATS; seat++){
-            Row& row = (*rows)[seat];
+            Card& card = (*cards)[seat];
+            const bool added = s.seat_added(seat);
+            card.frame->setVisible(added);
+            if (!added){
+                continue;
+            }
+            shown++;
             const bool open = on && s.seat_open(seat);
-            row.invite->setEnabled(!open && phase != Service::Phase::DOWNLOADING && phase != Service::Phase::TUNNEL);
-            row.stop->setEnabled(open);
-            row.copy->setEnabled(open && !s.url().isEmpty());
-            row.code->setText(open ? tr_ui("Code: %1").arg(s.code(seat)) : QString());
+            const QString port = QString::fromStdString(s.board_port(seat));
+            show_lamp(card.board_lamp, board_lamp(
+                seat, !port.isEmpty(), ports_here->contains(port),
+                seat == 0 ? has_target(0) : s.board_ready(seat),
+                port, s.board_status(seat)
+            ));
+            const bool connected = s.peer_connected(seat);
+            show_lamp(card.player_lamp, player_lamp(seat, open, !connected && !s.peer_state(seat).isEmpty(), connected));
+
+            //  The buttons light up while presses reach the board.
+            const uint64_t presses = g_boards[seat].sent.load();
+            if (presses != card.presses){
+                card.presses = presses;
+                card.pressed_at = now;
+            }
+            card.buttons->setText(connected
+                ? (now - card.pressed_at < 600 ? tr_ui("Buttons: pressed") : tr_ui("Buttons: quiet"))
+                : QString());
+
+            card.invite->setEnabled(!open && phase != Service::Phase::DOWNLOADING && phase != Service::Phase::TUNNEL);
+            card.stop->setEnabled(open);
+            card.copy->setEnabled(open && !s.url().isEmpty());
+            card.code->setText(open ? tr_ui("Code: %1").arg(s.code(seat)) : QString());
             QString line;
             if (phase == Service::Phase::FAILED){
                 line = seat == 0 ? s.error() : QString();
-            }else if (!open){
-                line = tr_ui("No invitation open.");
-            }else if (phase == Service::Phase::DOWNLOADING || phase == Service::Phase::TUNNEL){
+            }else if (open && (phase == Service::Phase::DOWNLOADING || phase == Service::Phase::TUNNEL)){
                 line = s.progress();
-            }else if (s.peer_state(seat).isEmpty()){
-                line = tr_ui("Waiting for player %1. Copy the link (with the code in it) or read them the code.").arg(seat + 2);
-            }else{
+            }else if (open && s.peer_state(seat).isEmpty()){
+                line = tr_ui("Copy the link (with the code in it) or read them the code.");
+            }else if (open){
                 line = tr_ui("Player %1: %2. Presses that reached the board: %3.")
-                    .arg(seat + 2).arg(s.peer_state(seat)).arg(g_boards[seat].sent.load());
-            }
-            const QString board = s.board_state(seat);
-            if (!board.isEmpty() && (open || seat > 0)){
-                line += (line.isEmpty() ? "" : " ") + board;
+                    .arg(seat + 2).arg(s.peer_state(seat)).arg(presses);
             }
             if (open && seat == 0 && g_busy.load()){
-                line += " " + tr_ui("A program runs on the console: player 2 waits until it stops.");
+                line += (line.isEmpty() ? "" : " ") + tr_ui("A program runs on the console: player 2 waits until it stops.");
             }
-            row.state->setText(line);
+            card.state->setText(line);
+            card.state->setVisible(!line.isEmpty());
         }
+        add->setVisible(shown < SEATS);
+        add->setText(tr_ui("Add a controller (player %1)").arg(shown + 2));
         if (phase == Service::Phase::PLAYING){
             QString line = tr_ui("Pictures sent: %1.").arg(s.pictures());
             if (!video_sender().how().empty()){
@@ -2445,6 +2618,25 @@ int run_remote_play_self_check(QString& log_text){
         }
         log_text += (ok ? "  passed: " : "  FAILED: ") + what + "\n";
     };
+
+    //  The lights of the controllers in the panel.
+    {
+        check(board_lamp(0, false, false, true, "", "").light == Light::GREEN &&
+            board_lamp(0, false, false, false, "", "").light == Light::GREY,
+            "controllers: player 2's board is green while a program's board is there");
+        check(board_lamp(1, false, false, false, "", "").light == Light::GREY &&
+            board_lamp(1, true, false, false, "COM7", "").light == Light::RED &&
+            board_lamp(1, true, true, false, "COM7", "").light == Light::ORANGE &&
+            board_lamp(1, true, true, true, "COM7", "").light == Light::GREEN &&
+            board_lamp(1, true, false, false, "COM7", "").text.contains("COM7"),
+            "controllers: a board of its own is grey (none), red (not plugged in), orange (starting) or green");
+        check(player_lamp(1, false, false, false).light == Light::GREY &&
+            player_lamp(1, true, false, false).light == Light::ORANGE &&
+            player_lamp(1, true, true, false).light == Light::ORANGE &&
+            player_lamp(1, true, false, true).light == Light::GREEN &&
+            player_lamp(1, true, false, true).text.contains("3"),
+            "controllers: a player is grey (not invited), orange (waiting, joining) or green (connected)");
+    }
 
     //  The wire.
     {
