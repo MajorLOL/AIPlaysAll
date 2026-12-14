@@ -31,6 +31,7 @@
 #include "CommonFramework/VideoPipeline/Backends/VideoFrameQt.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_DirectStream.h"
+#include "AIPlaysAll_RemotePlay.h"
 #include "AIPlaysAll_CardClaim.h"
 #include "AIPlaysAll_Firmware.h"
 #include "AIPlaysAll_InstancePaths.h"
@@ -329,8 +330,10 @@ void quality_limits(Quality quality, int& width, int& height, int& interval_ms){
 }
 
 void offer(const QVideoFrame& frame){
-    //  The stream to Twitch takes the same pictures.
+    //  The stream to Twitch takes the same pictures, and so does player 2
+    //  over the internet (AIPlaysAll_RemotePlay.h).
     DirectStream::offer(frame);
+    RemotePlay::offer(frame);
     const qint64 now = now_ms();
     g_last_offer_ms.store(now);
     if (!g_server_made.exchange(true)){

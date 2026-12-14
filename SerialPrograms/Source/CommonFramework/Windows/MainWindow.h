@@ -88,6 +88,7 @@ public:
         TWITCH,     //  the Twitch stream (AIPlaysAll_StreamPanel.h)
         DISCORD,    //  messages to Discord and the status (AIPlaysAll_Discord.h)
         RUNS,       //  the statistics of the runs (AIPlaysAll_RunStats.h)
+        PLAYER2,    //  player 2 over the internet (AIPlaysAll_RemotePlay.h)
     };
     void show_window_panel(WindowPanel panel);
     //  AIPlaysAll: the whole log, the file on disk, in the editor that
@@ -144,6 +145,8 @@ private:
     //  AIPlaysAll: which controller the open program has and whether it is
     //  connected, for the header of its page (asked twice a second).
     void update_controllers();
+    //  AIPlaysAll: player 2 over the internet gets the controller of the program that is open.
+    void connect_player2();
     //  AIPlaysAll: "Running <program> 12:34" in the header and the title of
     //  the window (so that the taskbar says it too), once a second.
     void update_busy_text();

@@ -736,3 +736,8 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 ## Stream without OBS on Linux: VAAPI and OpenH264 (14 December 2026)
 
 - M `SerialPrograms/CMakeLists.txt` (the headers of `3rdParty/OpenH264-2.6` as a system include folder), A `3rdParty/OpenH264-2.6/` (4 public headers of OpenH264 2.6.0, `README.md`, `LICENSE`)
+
+## Player 2 over the internet (14 December 2026)
+
+- M `SerialPrograms/CMakeLists.txt` (links libdatachannel), A `SerialPrograms/cmake/DataChannel.cmake`
+- M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp`, `MainWindow.h`

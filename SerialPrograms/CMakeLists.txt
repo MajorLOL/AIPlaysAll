@@ -238,6 +238,12 @@ add_library(SerialProgramsLib STATIC ${CORE_LIBRARY_SOURCES} ${LIBRARY_SOURCES})
 include(cmake/Mgba.cmake)
 aiplaysall_link_mgba(SerialProgramsLib)
 
+# AIPlaysAll: WebRTC data channels (libdatachannel, MPL 2.0, with Mbed TLS) for
+# player 2 over the internet (AIPlaysAll_RemotePlay.h). Downloaded at its
+# release tag; see cmake/DataChannel.cmake.
+include(cmake/DataChannel.cmake)
+aiplaysall_link_datachannel(SerialProgramsLib)
+
 
 # Create binary target
 if (APPLE)

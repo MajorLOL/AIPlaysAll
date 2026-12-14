@@ -462,6 +462,7 @@ struct AppActions{
     std::function<void()> buttons;      //  the diagram of the buttons
     std::function<void()> consoles;     //  the guide of the consoles (AIPlaysAll_ConsoleGuide.h)
     std::function<void()> runs;         //  the statistics of the runs (AIPlaysAll_RunStats.h), next to Copy for Claude
+    std::function<void()> player2;      //  player 2 over the internet (AIPlaysAll_RemotePlay.h), next to Runs
     //  The stream (AIPlaysAll_StreamPanel.h): the panel "Twitch", with its
     //  logo in the top bar, and "Start stream", that shows how the stream
     //  goes (stream_state) and starts or stops it (stream_pressed).

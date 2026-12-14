@@ -1,0 +1,1989 @@
+/*  AIPlaysAll Remote Play: a second player over the internet
+ *
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
+ *  (https://github.com/PokemonAutomation/).
+ *
+ */
+
+#include <stdint.h>
+#include <string.h>
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <memory>
+#include <mutex>
+#include <thread>
+#include <QApplication>
+#include <QBuffer>
+#include <QCheckBox>
+#include <QClipboard>
+#include <QCryptographicHash>
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QGuiApplication>
+#include <QHBoxLayout>
+#include <QHostAddress>
+#include <QImage>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QLabel>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QPointer>
+#include <QProcess>
+#include <QPushButton>
+#include <QRandomGenerator>
+#include <QRegularExpression>
+#include <QStandardPaths>
+#include <QTcpServer>
+#include <QTcpSocket>
+#include <QTimer>
+#include <QVBoxLayout>
+#include <QVideoFrame>
+#include "Common/Cpp/Color.h"
+#include "CommonFramework/GlobalAutoPaths.h"
+#include "CommonFramework/ImageTypes/ImageRGB32_Qt.h"
+#include "CommonFramework/Logging/Logger.h"
+#include "CommonFramework/VideoPipeline/Backends/VideoFrameConversion.h"
+#include "ControllerInput/Gamepad/GamepadInput_State.h"
+#include "AIPlaysAll_ImageShrink.h"
+#include "AIPlaysAll_Language.h"
+#include "AIPlaysAll_RemotePlay.h"
+
+#ifdef AIPLAYSALL_DATACHANNEL
+#include <rtc/rtc.hpp>
+#endif
+
+namespace PokemonAutomation{
+namespace AIPlaysAll{
+namespace RemotePlay{
+
+using namespace NintendoSwitch;
+
+
+namespace{
+
+int64_t now_ms(){
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()
+    ).count();
+}
+
+void log(const std::string& text, Color color = COLOR_BLUE){
+    global_logger_tagged().log("Player 2: " + text, color);
+}
+
+const char CODE_LETTERS[] = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+constexpr size_t CODE_LENGTH = 10;
+
+}
+
+
+//  ---- the controller over the wire
+
+bool decode_pad(const uint8_t* data, size_t size, PadPacket& packet){
+    if (data == nullptr || size != PAD_MESSAGE_SIZE || data[0] != PAD_STATE || data[1] != 1){
+        return false;
+    }
+    if (data[8] > 8 || data[13] != 0 || data[14] != 0 || data[15] != 0){
+        return false;
+    }
+    packet.sequence = (uint16_t)(data[2] | (data[3] << 8));
+    packet.buttons = (uint32_t)data[4] | ((uint32_t)data[5] << 8) | ((uint32_t)data[6] << 16) | ((uint32_t)data[7] << 24);
+    packet.dpad = data[8];
+    packet.left_x = (int8_t)data[9];
+    packet.left_y = (int8_t)data[10];
+    packet.right_x = (int8_t)data[11];
+    packet.right_y = (int8_t)data[12];
+    return true;
+}
+std::vector<uint8_t> encode_pad(const PadPacket& packet){
+    std::vector<uint8_t> out(PAD_MESSAGE_SIZE, 0);
+    out[0] = PAD_STATE;
+    out[1] = 1;
+    out[2] = (uint8_t)(packet.sequence & 0xff);
+    out[3] = (uint8_t)(packet.sequence >> 8);
+    out[4] = (uint8_t)(packet.buttons & 0xff);
+    out[5] = (uint8_t)((packet.buttons >> 8) & 0xff);
+    out[6] = (uint8_t)((packet.buttons >> 16) & 0xff);
+    out[7] = (uint8_t)((packet.buttons >> 24) & 0xff);
+    out[8] = packet.dpad;
+    out[9] = (uint8_t)packet.left_x;
+    out[10] = (uint8_t)packet.left_y;
+    out[11] = (uint8_t)packet.right_x;
+    out[12] = (uint8_t)packet.right_y;
+    return out;
+}
+bool is_newer(uint16_t sequence, uint16_t last){
+    const uint16_t ahead = (uint16_t)(sequence - last);
+    return ahead != 0 && ahead < 0x8000;
+}
+uint32_t allowed_buttons(bool allow_home){
+    uint32_t allowed =
+        BUTTON_Y | BUTTON_B | BUTTON_A | BUTTON_X | BUTTON_L | BUTTON_R | BUTTON_ZL | BUTTON_ZR |
+        BUTTON_MINUS | BUTTON_PLUS | BUTTON_LCLICK | BUTTON_RCLICK;
+    if (allow_home){
+        allowed |= BUTTON_HOME | BUTTON_CAPTURE;
+    }
+    return allowed;
+}
+namespace{
+double stick(int8_t value){
+    if (value == -128){
+        value = -127;
+    }
+    return (double)value / 127.0;
+}
+}
+ProControllerState pad_state(const PadPacket& packet, bool allow_home){
+    ProControllerState state;
+    state.buttons = (Button)(packet.buttons & allowed_buttons(allow_home));
+    state.dpad = packet.dpad <= 8 ? (DpadPosition)packet.dpad : DPAD_NONE;
+    state.left_joystick = JoystickPosition(stick(packet.left_x), stick(packet.left_y));
+    state.right_joystick = JoystickPosition(stick(packet.right_x), stick(packet.right_y));
+    return state;
+}
+
+
+//  ---- the code
+
+std::string make_code(){
+    const size_t letters = sizeof(CODE_LETTERS) - 1;
+    std::string code;
+    for (size_t c = 0; c < CODE_LENGTH; c++){
+        if (c == CODE_LENGTH / 2){
+            code += '-';
+        }
+        code += CODE_LETTERS[QRandomGenerator::system()->bounded((quint32)letters)];
+    }
+    return code;
+}
+std::string clean_code(const std::string& code){
+    std::string out;
+    for (char ch : code){
+        if (ch == ' ' || ch == '-'){
+            continue;
+        }
+        if (ch >= 'a' && ch <= 'z'){
+            ch = (char)(ch - 'a' + 'A');
+        }
+        out += ch;
+        if (out.size() > 64){
+            break;
+        }
+    }
+    return out;
+}
+bool same_code(const std::string& a, const std::string& b){
+    const std::string x = clean_code(a);
+    const std::string y = clean_code(b);
+    if (x.empty() || y.empty()){
+        return false;
+    }
+    //  Every character is looked at, whatever differs first.
+    unsigned diff = (unsigned)(x.size() ^ y.size());
+    const size_t n = std::max(x.size(), y.size());
+    for (size_t c = 0; c < n; c++){
+        const unsigned cx = c < x.size() ? (unsigned char)x[c] : 0u;
+        const unsigned cy = c < y.size() ? (unsigned char)y[c] : 0u;
+        diff |= cx ^ cy;
+    }
+    return diff == 0;
+}
+
+void Invite::open(const std::string& code, int64_t now_ms_){
+    m_code = code;
+    m_opened_ms = now_ms_;
+    m_wrong = 0;
+    m_withdrawn = false;
+    m_used = false;
+}
+void Invite::close(){
+    m_code.clear();
+    m_wrong = 0;
+    m_withdrawn = false;
+    m_used = false;
+}
+CodeCheck Invite::check(const std::string& code, int64_t now_ms_){
+    if (m_code.empty()){
+        return CodeCheck::NONE;
+    }
+    if (m_withdrawn){
+        return CodeCheck::WITHDRAWN;
+    }
+    if (!m_used && now_ms_ - m_opened_ms > UNUSED_MS){
+        return CodeCheck::EXPIRED;
+    }
+    if (same_code(code, m_code)){
+        return CodeCheck::OK;
+    }
+    m_wrong++;
+    if (m_wrong >= MAX_WRONG){
+        m_withdrawn = true;
+        return CodeCheck::WITHDRAWN;
+    }
+    return CodeCheck::WRONG;
+}
+
+
+//  ---- the answer that goes out
+
+bool is_private_address(const std::string& address){
+    QHostAddress host;
+    if (!host.setAddress(QString::fromStdString(address))){
+        //  A name (".local" of mDNS) is of the home network too.
+        return true;
+    }
+    if (host.isLoopback() || host.isLinkLocal() || host.isUniqueLocalUnicast()){
+        return true;
+    }
+    bool v4 = false;
+    const quint32 ip = host.toIPv4Address(&v4);
+    if (v4){
+        const quint32 a = ip >> 24;
+        const quint32 b = (ip >> 16) & 0xff;
+        return a == 10 || (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168) || (a == 169 && b == 254) || a == 127 ||
+            (a == 100 && b >= 64 && b <= 127);  //  the carrier's own network (CGNAT)
+    }
+    return false;
+}
+std::string without_local_candidates(const std::string& sdp){
+    std::string out;
+    size_t start = 0;
+    while (start < sdp.size()){
+        size_t end = sdp.find('\n', start);
+        const size_t next = end == std::string::npos ? sdp.size() : end + 1;
+        const std::string line = sdp.substr(start, next - start);
+        start = next;
+        if (line.rfind("a=candidate:", 0) == 0){
+            //  a=candidate:<foundation> <component> <transport> <priority> <address> <port> typ <type> ...
+            std::vector<std::string> parts;
+            size_t p = 0;
+            std::string trimmed = line;
+            while (!trimmed.empty() && (trimmed.back() == '\r' || trimmed.back() == '\n')){
+                trimmed.pop_back();
+            }
+            while (p < trimmed.size()){
+                const size_t space = trimmed.find(' ', p);
+                parts.push_back(trimmed.substr(p, space == std::string::npos ? std::string::npos : space - p));
+                if (space == std::string::npos){
+                    break;
+                }
+                p = space + 1;
+            }
+            if (parts.size() >= 8 && parts[6] == "typ" && parts[7] == "host" && is_private_address(parts[4])){
+                continue;
+            }
+        }
+        out += line;
+    }
+    return out;
+}
+
+
+//  ---- the web server
+
+namespace{
+
+std::string lower(std::string text){
+    for (char& ch : text){
+        if (ch >= 'A' && ch <= 'Z'){
+            ch = (char)(ch - 'A' + 'a');
+        }
+    }
+    return text;
+}
+std::string trim(const std::string& text){
+    size_t a = 0;
+    size_t b = text.size();
+    while (a < b && (text[a] == ' ' || text[a] == '\t')){
+        a++;
+    }
+    while (b > a && (text[b - 1] == ' ' || text[b - 1] == '\t' || text[b - 1] == '\r')){
+        b--;
+    }
+    return text.substr(a, b - a);
+}
+
+constexpr size_t MAX_HEAD = 8192;
+constexpr size_t MAX_BODY = 32 * 1024;
+
+}
+
+int parse_request(const std::string& bytes, HttpRequest& request){
+    const size_t head_end = bytes.find("\r\n\r\n");
+    if (head_end == std::string::npos){
+        return bytes.size() > MAX_HEAD ? -1 : 0;
+    }
+    if (head_end > MAX_HEAD){
+        return -1;
+    }
+    HttpRequest out;
+    const std::string head = bytes.substr(0, head_end);
+    size_t line_end = head.find("\r\n");
+    const std::string first = head.substr(0, line_end);
+    const size_t s1 = first.find(' ');
+    const size_t s2 = s1 == std::string::npos ? std::string::npos : first.find(' ', s1 + 1);
+    if (s1 == std::string::npos || s2 == std::string::npos || first.compare(s2 + 1, 5, "HTTP/") != 0){
+        return -1;
+    }
+    out.method = first.substr(0, s1);
+    out.path = first.substr(s1 + 1, s2 - s1 - 1);
+    const size_t query = out.path.find('?');
+    if (query != std::string::npos){
+        out.path.resize(query);
+    }
+    size_t at = line_end == std::string::npos ? head.size() : line_end + 2;
+    while (at < head.size()){
+        const size_t end = head.find("\r\n", at);
+        const std::string line = head.substr(at, end == std::string::npos ? std::string::npos : end - at);
+        at = end == std::string::npos ? head.size() : end + 2;
+        const size_t colon = line.find(':');
+        if (colon == std::string::npos){
+            return -1;
+        }
+        out.headers[lower(trim(line.substr(0, colon)))] = trim(line.substr(colon + 1));
+    }
+    size_t length = 0;
+    auto it = out.headers.find("content-length");
+    if (it != out.headers.end()){
+        const std::string& text = it->second;
+        if (text.empty() || text.size() > 7 || text.find_first_not_of("0123456789") != std::string::npos){
+            return -1;
+        }
+        length = (size_t)std::stoul(text);
+    }
+    if (out.headers.count("transfer-encoding")){
+        return -1;
+    }
+    if (length > MAX_BODY){
+        return -1;
+    }
+    if (bytes.size() < head_end + 4 + length){
+        return 0;
+    }
+    out.body = bytes.substr(head_end + 4, length);
+    request = std::move(out);
+    return 1;
+}
+
+std::string http_bytes(const HttpResponse& response){
+    const char* reason = "OK";
+    switch (response.status){
+    case 200: reason = "OK"; break;
+    case 400: reason = "Bad Request"; break;
+    case 403: reason = "Forbidden"; break;
+    case 404: reason = "Not Found"; break;
+    case 405: reason = "Method Not Allowed"; break;
+    case 410: reason = "Gone"; break;
+    case 413: reason = "Payload Too Large"; break;
+    case 503: reason = "Service Unavailable"; break;
+    default: reason = "Error";
+    }
+    std::string out = "HTTP/1.1 " + std::to_string(response.status) + " " + reason + "\r\n";
+    out += "Content-Type: " + (response.content_type.empty() ? std::string("text/plain; charset=utf-8") : response.content_type) + "\r\n";
+    out += "Content-Length: " + std::to_string(response.body.size()) + "\r\n";
+    out +=
+        "Cache-Control: no-store\r\n"
+        "X-Content-Type-Options: nosniff\r\n"
+        "X-Frame-Options: DENY\r\n"
+        "Referrer-Policy: no-referrer\r\n"
+        "Cross-Origin-Opener-Policy: same-origin\r\n"
+        "Permissions-Policy: camera=(), microphone=(), geolocation=(), gamepad=(self)\r\n"
+        "Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src blob:; "
+            "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\n"
+        "Connection: close\r\n\r\n";
+    out += response.body;
+    return out;
+}
+
+bool same_origin(const HttpRequest& request){
+    auto origin = request.headers.find("origin");
+    auto host = request.headers.find("host");
+    if (origin == request.headers.end() || host == request.headers.end() || host->second.empty()){
+        return false;
+    }
+    return origin->second == "https://" + host->second || origin->second == "http://" + host->second;
+}
+
+namespace{
+
+const char PAGE_HTML[] = R"HTML(<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>AIPlaysAll - Player 2</title>
+<style>
+html,body{margin:0;height:100%;background:#101114;color:#e8e8ea;font:16px system-ui,sans-serif}
+#join{max-width:520px;margin:12vh auto;padding:24px;background:#1b1d22;border-radius:14px}
+h1{font-size:22px;margin:0 0 12px}
+input{font:22px monospace;letter-spacing:2px;width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid #555;background:#0c0d10;color:#fff;text-transform:uppercase}
+button{font:16px system-ui;padding:10px 18px;margin-top:12px;border-radius:8px;border:0;background:#3a7bd5;color:#fff;cursor:pointer}
+#play{display:none;position:fixed;inset:0}
+canvas{width:100%;height:100%;object-fit:contain;display:block;background:#000}
+#bar{position:fixed;left:0;right:0;bottom:0;padding:6px 10px;background:rgba(0,0,0,.6);font:13px system-ui;display:flex;gap:14px;align-items:center}
+#bar button{margin:0;padding:4px 10px;font-size:13px}
+.small{font-size:13px;color:#aab}
+.err{color:#ff8080}
+</style></head><body>
+<div id="join">
+<h1>Play along as player 2</h1>
+<p class="small">The person who sent you this link plays player 1. You play the second controller on their console. Plug in a controller (or use the keyboard) and type the code they gave you.</p>
+<input id="code" autocomplete="off" spellcheck="false" maxlength="16" placeholder="ABCDE-FGHJK">
+<button id="go">Join</button>
+<p id="msg" class="small"></p>
+<p class="small">Keyboard: arrows = D-pad, W A S D = left stick, K = A, J = B, I = X, U = Y, Q = L, E = R, 1 = ZL, 3 = ZR, Enter = +, Backspace = -.</p>
+</div>
+<div id="play"><canvas id="screen" width="1280" height="720"></canvas>
+<div id="bar"><span id="state">Connecting...</span><span id="rtt"></span><span id="fps"></span><span id="pad"></span>
+<span style="flex:1"></span><button id="full">Full screen</button><button id="leave">Leave</button></div></div>
+<script src="p2.js"></script>
+</body></html>
+)HTML";
+
+const char PAGE_JS[] = R"JS('use strict';
+const $ = (id) => document.getElementById(id);
+const ICE = [{urls: 'stun:stun.l.google.com:19302'}, {urls: 'stun:stun.cloudflare.com:3478'}];
+let pc = null, pad = null, video = null, seq = 0, last = '', lastSend = 0, frames = 0, drawing = false, pending = null;
+const keys = new Set();
+$('code').value = decodeURIComponent((location.hash || '').slice(1));
+history.replaceState(null, '', location.pathname);
+$('go').onclick = join;
+$('code').addEventListener('keydown', (e) => { if (e.key === 'Enter') join(); });
+$('leave').onclick = () => location.reload();
+$('full').onclick = () => document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
+addEventListener('keydown', (e) => { if (pad && !e.repeat) { keys.add(e.code); if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); } });
+addEventListener('keyup', (e) => keys.delete(e.code));
+addEventListener('blur', () => keys.clear());
+
+function msg(text, bad) { $('msg').textContent = text; $('msg').className = bad ? 'small err' : 'small'; }
+
+async function join() {
+  const code = $('code').value.trim();
+  if (!code) { msg('Type the code first.', true); return; }
+  $('go').disabled = true; msg('Connecting...');
+  try {
+    pc = new RTCPeerConnection({iceServers: ICE});
+    pad = pc.createDataChannel('pad', {ordered: false, maxRetransmits: 0});
+    pad.binaryType = 'arraybuffer';
+    video = pc.createDataChannel('video', {ordered: false, maxRetransmits: 0});
+    video.binaryType = 'arraybuffer';
+    pad.onmessage = (e) => {
+      const b = new DataView(e.data);
+      if (b.byteLength === 9 && b.getUint8(0) === 3) $('rtt').textContent = 'Delay: ' + Math.round(performance.now() - b.getFloat64(1, true)) + ' ms';
+    };
+    video.onmessage = (e) => { pending = e.data; frames++; if (!drawing) draw(); };
+    pc.onconnectionstatechange = () => {
+      const s = pc.connectionState;
+      $('state').textContent = s === 'connected' ? 'Connected (peer to peer)' : s === 'failed' ? 'The connection failed. Leave and join again.' : s;
+    };
+    await pc.setLocalDescription(await pc.createOffer());
+    await new Promise((done) => {
+      if (pc.iceGatheringState === 'complete') return done();
+      pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') done(); });
+      setTimeout(done, 2500);
+    });
+    const r = await fetch('offer', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({code, sdp: pc.localDescription.sdp})});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || ('The host said ' + r.status));
+    await pc.setRemoteDescription({type: 'answer', sdp: j.sdp});
+    $('join').style.display = 'none'; $('play').style.display = 'block';
+    setInterval(tick, 4);
+    setInterval(ping, 1000);
+    setInterval(() => { $('fps').textContent = frames + ' pictures/s'; frames = 0; }, 1000);
+  } catch (e) {
+    msg(String(e.message || e), true); $('go').disabled = false;
+    if (pc) pc.close();
+    pc = pad = video = null;
+  }
+}
+
+async function draw() {
+  drawing = true;
+  while (pending) {
+    const data = pending; pending = null;
+    try {
+      const bmp = await createImageBitmap(new Blob([data], {type: 'image/jpeg'}));
+      const c = $('screen');
+      if (c.width !== bmp.width || c.height !== bmp.height) { c.width = bmp.width; c.height = bmp.height; }
+      c.getContext('2d').drawImage(bmp, 0, 0); bmp.close();
+    } catch (e) {}
+  }
+  drawing = false;
+}
+
+function ping() {
+  if (!pad || pad.readyState !== 'open') return;
+  const b = new DataView(new ArrayBuffer(9)); b.setUint8(0, 2); b.setFloat64(1, performance.now(), true); pad.send(b.buffer);
+}
+
+const BIT = {Y: 1, B: 2, A: 4, X: 8, L: 16, R: 32, ZL: 64, ZR: 128, MINUS: 256, PLUS: 512, LCLICK: 1024, RCLICK: 2048, HOME: 4096, CAPTURE: 8192};
+//  The standard mapping of the Gamepad API by position: the bottom button is B, the right one A (as on a Switch).
+const PADMAP = [BIT.B, BIT.A, BIT.Y, BIT.X, BIT.L, BIT.R, BIT.ZL, BIT.ZR, BIT.MINUS, BIT.PLUS, BIT.LCLICK, BIT.RCLICK, 0, 0, 0, 0, BIT.HOME, BIT.CAPTURE];
+const KEYMAP = {KeyK: BIT.A, KeyJ: BIT.B, KeyI: BIT.X, KeyU: BIT.Y, KeyQ: BIT.L, KeyE: BIT.R, Digit1: BIT.ZL, Digit3: BIT.ZR, Enter: BIT.PLUS, Backspace: BIT.MINUS};
+function axis(v) { v = Math.max(-1, Math.min(1, v || 0)); return Math.abs(v) < 0.12 ? 0 : Math.round(v * 127); }
+
+function tick() {
+  if (!pad || pad.readyState !== 'open') return;
+  let buttons = 0, up = 0, down = 0, left = 0, right = 0, lx = 0, ly = 0, rx = 0, ry = 0, name = '';
+  for (const g of (navigator.getGamepads ? navigator.getGamepads() : [])) {
+    if (!g || !g.connected) continue;
+    name = g.id;
+    g.buttons.forEach((b, i) => { if ((b.pressed || b.value > 0.5) && PADMAP[i]) buttons |= PADMAP[i]; });
+    if (g.buttons[12] && g.buttons[12].pressed) up = 1;
+    if (g.buttons[13] && g.buttons[13].pressed) down = 1;
+    if (g.buttons[14] && g.buttons[14].pressed) left = 1;
+    if (g.buttons[15] && g.buttons[15].pressed) right = 1;
+    lx = axis(g.axes[0]); ly = -axis(g.axes[1]); rx = axis(g.axes[2]); ry = -axis(g.axes[3]);
+    break;
+  }
+  for (const k of keys) { if (KEYMAP[k]) buttons |= KEYMAP[k]; }
+  if (keys.has('ArrowUp')) up = 1; if (keys.has('ArrowDown')) down = 1; if (keys.has('ArrowLeft')) left = 1; if (keys.has('ArrowRight')) right = 1;
+  if (keys.has('KeyW')) ly = 127; if (keys.has('KeyS')) ly = -127; if (keys.has('KeyA')) lx = -127; if (keys.has('KeyD')) lx = 127;
+  const dx = right - left, dy = down - up;
+  const dpad = [[7, 0, 1], [6, 8, 2], [5, 4, 3]][dy + 1][dx + 1];
+  const key = buttons + ',' + dpad + ',' + lx + ',' + ly + ',' + rx + ',' + ry;
+  const now = performance.now();
+  if (key === last && now - lastSend < 50) return;
+  if (pad.bufferedAmount > 64) return;
+  last = key; lastSend = now; seq = (seq + 1) & 0xffff;
+  const b = new DataView(new ArrayBuffer(16));
+  b.setUint8(0, 1); b.setUint8(1, 1); b.setUint16(2, seq, true); b.setUint32(4, buttons, true); b.setUint8(8, dpad);
+  b.setInt8(9, lx); b.setInt8(10, ly); b.setInt8(11, rx); b.setInt8(12, ry);
+  pad.send(b.buffer);
+  $('pad').textContent = name ? 'Controller: ' + name.slice(0, 40) : 'Keyboard';
+}
+)JS";
+
+}
+
+bool static_response(const HttpRequest& request, HttpResponse& response){
+    if (request.method == "POST" && request.path == "/offer"){
+        return false;
+    }
+    if (request.method != "GET" && request.method != "HEAD"){
+        response.status = 405;
+        response.body = "Only the page and its offer are here.";
+        return true;
+    }
+    if (request.path == "/" || request.path == "/index.html"){
+        response.status = 200;
+        response.content_type = "text/html; charset=utf-8";
+        response.body = PAGE_HTML;
+        return true;
+    }
+    if (request.path == "/p2.js"){
+        response.status = 200;
+        response.content_type = "text/javascript; charset=utf-8";
+        response.body = PAGE_JS;
+        return true;
+    }
+    response.status = 404;
+    response.body = "Not here.";
+    return true;
+}
+
+
+//  ---- the board
+
+namespace{
+
+std::mutex g_target_lock;
+Target g_target;
+std::atomic<bool> g_busy(false);
+std::atomic<bool> g_allow_home(false);
+std::atomic<uint64_t> g_pad_sent(0);
+std::atomic<uint64_t> g_pad_refused(0);
+std::string g_last_refusal;     //  under g_target_lock
+
+//  Sends a state to the board. Any thread.
+bool send_to_board(const ProControllerState& state){
+    std::lock_guard<std::mutex> lg(g_target_lock);
+    if (!g_target){
+        g_pad_refused++;
+        g_last_refusal = "no program of this console is open";
+        return false;
+    }
+    if (g_busy.load() && !state.is_neutral()){
+        g_pad_refused++;
+        g_last_refusal = "a program runs on the console";
+        return false;
+    }
+    GamepadInputState input;
+    input.controller_state = state;
+    const std::string error = g_target(input);
+    if (!error.empty()){
+        g_pad_refused++;
+        g_last_refusal = error;
+        return false;
+    }
+    g_pad_sent++;
+    return true;
+}
+
+//  What player 2 holds, and what was sent of it: a change goes at once, a held
+//  state again every 500 ms (the controller holds a state for 2 s), and when
+//  nothing came for 300 ms, everything is let go.
+class PadApplier{
+public:
+    static constexpr int64_t SILENT_MS = 300;
+    static constexpr int64_t REPEAT_MS = 500;
+
+    void reset(){
+        std::lock_guard<std::mutex> lg(m_lock);
+        m_has_sequence = false;
+        m_last_packet_ms = 0;
+        if (!m_state.is_neutral()){
+            m_state = ProControllerState();
+            send_to_board(m_state);
+        }
+    }
+    void packet(const PadPacket& packet, int64_t now){
+        std::lock_guard<std::mutex> lg(m_lock);
+        if (m_has_sequence && !is_newer(packet.sequence, m_sequence)){
+            return;
+        }
+        m_has_sequence = true;
+        m_sequence = packet.sequence;
+        m_last_packet_ms = now;
+        const ProControllerState state = pad_state(packet, g_allow_home.load());
+        //  The same as before: again only a held state, every 500 ms.
+        if (state == m_state && (state.is_neutral() || now - m_last_send_ms < REPEAT_MS)){
+            return;
+        }
+        m_state = state;
+        m_last_send_ms = now;
+        send_to_board(m_state);
+    }
+    void tick(int64_t now){
+        std::lock_guard<std::mutex> lg(m_lock);
+        if (m_state.is_neutral()){
+            return;
+        }
+        if (now - m_last_packet_ms > SILENT_MS){
+            m_state = ProControllerState();
+            m_last_send_ms = now;
+            send_to_board(m_state);
+            return;
+        }
+        if (now - m_last_send_ms >= REPEAT_MS){
+            m_last_send_ms = now;
+            send_to_board(m_state);
+        }
+    }
+
+private:
+    std::mutex m_lock;
+    bool m_has_sequence = false;
+    uint16_t m_sequence = 0;
+    int64_t m_last_packet_ms = 0;
+    int64_t m_last_send_ms = 0;
+    ProControllerState m_state;
+};
+PadApplier& applier(){
+    static PadApplier instance;
+    return instance;
+}
+
+//  The watch over the pad: lets go when nothing comes.
+class Watchdog{
+public:
+    ~Watchdog(){ stop(); }
+    void start(){
+        std::lock_guard<std::mutex> lg(m_lock);
+        if (m_thread.joinable()){
+            return;
+        }
+        m_stop = false;
+        m_thread = std::thread([this]{
+            std::unique_lock<std::mutex> lock(m_lock);
+            while (!m_stop){
+                m_cv.wait_for(lock, std::chrono::milliseconds(20));
+                if (m_stop){
+                    break;
+                }
+                lock.unlock();
+                applier().tick(now_ms());
+                lock.lock();
+            }
+        });
+    }
+    void stop(){
+        {
+            std::lock_guard<std::mutex> lg(m_lock);
+            m_stop = true;
+        }
+        m_cv.notify_all();
+        if (m_thread.joinable()){
+            m_thread.join();
+        }
+    }
+private:
+    std::mutex m_lock;
+    std::condition_variable m_cv;
+    bool m_stop = false;
+    std::thread m_thread;
+};
+Watchdog& watchdog(){
+    static Watchdog instance;
+    return instance;
+}
+
+}
+
+void set_target(Target target){
+    std::lock_guard<std::mutex> lg(g_target_lock);
+    g_target = std::move(target);
+}
+void clear_target(){
+    applier().reset();
+    std::lock_guard<std::mutex> lg(g_target_lock);
+    g_target = nullptr;
+}
+void set_busy(bool busy){
+    g_busy.store(busy);
+    if (busy){
+        applier().reset();
+    }
+}
+
+
+//  ---- the connection
+
+#ifdef AIPLAYSALL_DATACHANNEL
+namespace{
+
+//  Pictures larger than this wait in the channel: the next one is left out.
+constexpr size_t VIDEO_BUFFER_LIMIT = 96 * 1024;
+
+//  One player 2: its connection and channels. Callbacks hold it weakly, so
+//  that nothing of it runs once it is gone.
+class Peer : public std::enable_shared_from_this<Peer>{
+public:
+    using Done = std::function<void(const std::string& answer, const std::string& error)>;
+
+    ~Peer(){ close(); }
+
+    void start(const std::string& offer, bool keep_local, Done done){
+        m_keep_local = keep_local;
+        m_done = std::move(done);
+        rtc::Configuration config;
+        config.iceServers.emplace_back("stun:stun.l.google.com:19302");
+        config.iceServers.emplace_back("stun:stun.cloudflare.com:3478");
+        //  The largest picture that goes in one message.
+        config.maxMessageSize = 256 * 1024;
+        m_pc = std::make_shared<rtc::PeerConnection>(config);
+        std::weak_ptr<Peer> weak = weak_from_this();
+        m_pc->onStateChange([weak](rtc::PeerConnection::State state){
+            if (std::shared_ptr<Peer> self = weak.lock()){
+                self->m_state.store((int)state);
+                if (state == rtc::PeerConnection::State::Connected){
+                    log("connected, peer to peer.", COLOR_DARKGREEN);
+                }else if (state == rtc::PeerConnection::State::Failed){
+                    log("the connection failed (no way through the routers; a relay is not in this build).", COLOR_RED);
+                    applier().reset();
+                }else if (state == rtc::PeerConnection::State::Disconnected || state == rtc::PeerConnection::State::Closed){
+                    applier().reset();
+                }
+            }
+        });
+        m_pc->onGatheringStateChange([weak](rtc::PeerConnection::GatheringState state){
+            if (state != rtc::PeerConnection::GatheringState::Complete){
+                return;
+            }
+            if (std::shared_ptr<Peer> self = weak.lock()){
+                self->answer_now();
+            }
+        });
+        m_pc->onDataChannel([weak](std::shared_ptr<rtc::DataChannel> channel){
+            std::shared_ptr<Peer> self = weak.lock();
+            if (!self){
+                return;
+            }
+            self->take_channel(std::move(channel));
+        });
+        try{
+            m_pc->setRemoteDescription(rtc::Description(offer, rtc::Description::Type::Offer));
+        }catch (const std::exception& e){
+            finish(std::string(), std::string("the offer was not understood: ") + e.what());
+        }
+    }
+    //  The answer as it is now (after a while, when not all candidates came).
+    void answer_now(){
+        if (!m_pc){
+            return;
+        }
+        std::optional<rtc::Description> local = m_pc->localDescription();
+        if (!local){
+            finish(std::string(), "no answer was made");
+            return;
+        }
+        std::string sdp = std::string(*local);
+        if (!m_keep_local){
+            sdp = without_local_candidates(sdp);
+        }
+        finish(sdp, std::string());
+    }
+    void close(){
+        std::shared_ptr<rtc::PeerConnection> pc;
+        {
+            std::lock_guard<std::mutex> lg(m_lock);
+            m_pad.reset();
+            m_video.reset();
+            pc = std::move(m_pc);
+        }
+        if (pc){
+            try{
+                pc->close();
+            }catch (...){}
+        }
+    }
+    bool connected() const{
+        return m_state.load() == (int)rtc::PeerConnection::State::Connected;
+    }
+    std::string state_text() const{
+        switch ((rtc::PeerConnection::State)m_state.load()){
+        case rtc::PeerConnection::State::New: return "new";
+        case rtc::PeerConnection::State::Connecting: return "connecting";
+        case rtc::PeerConnection::State::Connected: return "connected";
+        case rtc::PeerConnection::State::Disconnected: return "disconnected";
+        case rtc::PeerConnection::State::Failed: return "failed";
+        case rtc::PeerConnection::State::Closed: return "closed";
+        }
+        return "?";
+    }
+    //  A picture, unless the one before is still under way.
+    bool send_video(const QByteArray& jpeg){
+        std::shared_ptr<rtc::DataChannel> video;
+        {
+            std::lock_guard<std::mutex> lg(m_lock);
+            video = m_video;
+        }
+        if (!video || !video->isOpen() || video->bufferedAmount() > VIDEO_BUFFER_LIMIT){
+            return false;
+        }
+        try{
+            return video->send(reinterpret_cast<const std::byte*>(jpeg.constData()), (size_t)jpeg.size());
+        }catch (...){
+            return false;
+        }
+    }
+    bool video_open() const{
+        std::lock_guard<std::mutex> lg(m_lock);
+        return m_video && m_video->isOpen();
+    }
+
+private:
+    void finish(const std::string& answer, const std::string& error){
+        if (m_answered.exchange(true)){
+            return;
+        }
+        if (m_done){
+            m_done(answer, error);
+        }
+    }
+    void take_channel(std::shared_ptr<rtc::DataChannel> channel){
+        const std::string label = channel->label();
+        std::weak_ptr<Peer> weak = weak_from_this();
+        std::weak_ptr<rtc::DataChannel> weak_channel = channel;
+        if (label == "pad"){
+            channel->onMessage([weak_channel](rtc::message_variant message){
+                const rtc::binary* bytes = std::get_if<rtc::binary>(&message);
+                if (bytes == nullptr){
+                    return;
+                }
+                const uint8_t* data = reinterpret_cast<const uint8_t*>(bytes->data());
+                if (bytes->size() == 9 && data[0] == PAD_PING){
+                    if (std::shared_ptr<rtc::DataChannel> self = weak_channel.lock()){
+                        rtc::binary pong = *bytes;
+                        pong[0] = (std::byte)PAD_PONG;
+                        try{
+                            self->send(pong);
+                        }catch (...){}
+                    }
+                    return;
+                }
+                PadPacket packet;
+                if (decode_pad(data, bytes->size(), packet)){
+                    applier().packet(packet, now_ms());
+                }
+            });
+            channel->onClosed([]{
+                applier().reset();
+            });
+            std::lock_guard<std::mutex> lg(m_lock);
+            m_pad = std::move(channel);
+        }else if (label == "video"){
+            std::lock_guard<std::mutex> lg(m_lock);
+            m_video = std::move(channel);
+        }else{
+            //  Nothing else is taken.
+            try{
+                channel->close();
+            }catch (...){}
+        }
+    }
+
+    bool m_keep_local = false;
+    Done m_done;
+    std::atomic<bool> m_answered{false};
+    std::atomic<int> m_state{(int)rtc::PeerConnection::State::New};
+    mutable std::mutex m_lock;
+    std::shared_ptr<rtc::PeerConnection> m_pc;
+    std::shared_ptr<rtc::DataChannel> m_pad;
+    std::shared_ptr<rtc::DataChannel> m_video;
+};
+
+}
+#endif
+
+
+//  ---- the picture
+
+namespace{
+
+//  Pictures for player 2: the newest frame, made JPEG in a thread of its own;
+//  one that comes while the last is still being made is left out.
+class VideoSender{
+public:
+    static constexpr int64_t INTERVAL_MS = 30;
+    static constexpr int WIDTH = 960;
+    static constexpr int QUALITY = 60;
+
+    using Send = std::function<bool(const QByteArray& jpeg)>;
+
+    ~VideoSender(){ stop(); }
+
+    void start(Send send){
+        std::lock_guard<std::mutex> lg(m_lock);
+        m_send = std::move(send);
+        if (m_thread.joinable()){
+            return;
+        }
+        m_stop = false;
+        m_thread = std::thread([this]{ run(); });
+    }
+    void stop(){
+        {
+            std::lock_guard<std::mutex> lg(m_lock);
+            m_stop = true;
+            m_send = nullptr;
+            m_has = false;
+            m_frame = QVideoFrame();
+        }
+        m_cv.notify_all();
+        if (m_thread.joinable()){
+            m_thread.join();
+        }
+    }
+    void offer(const QVideoFrame& frame){
+        const int64_t now = now_ms();
+        std::lock_guard<std::mutex> lg(m_lock);
+        if (!m_send || m_stop || m_has || now - m_last_ms < INTERVAL_MS){
+            return;
+        }
+        m_last_ms = now;
+        m_frame = frame;
+        m_has = true;
+        m_cv.notify_all();
+    }
+    uint64_t sent() const{ return m_sent.load(); }
+
+private:
+    void run(){
+        VideoFrameConverter converter(global_logger_tagged());
+        std::unique_lock<std::mutex> lock(m_lock);
+        while (true){
+            m_cv.wait(lock, [this]{ return m_stop || m_has; });
+            if (m_stop){
+                return;
+            }
+            QVideoFrame frame = m_frame;
+            m_frame = QVideoFrame();
+            Send send = m_send;
+            lock.unlock();
+            QByteArray jpeg;
+            {
+                const ImageRGB32 converted = converter.convert(frame);
+                frame = QVideoFrame();
+                QImage image = converted ? to_QImage_ref(converted) : QImage();
+                if (!image.isNull()){
+                    if (image.width() > WIDTH){
+                        image = shrink_to_width(image, WIDTH);
+                    }
+                    QBuffer buffer(&jpeg);
+                    if (!buffer.open(QIODevice::WriteOnly) || !image.save(&buffer, "JPG", QUALITY)){
+                        jpeg.clear();
+                    }
+                }
+            }
+            if (!jpeg.isEmpty() && send && send(jpeg)){
+                m_sent++;
+            }
+            lock.lock();
+            m_has = false;
+        }
+    }
+
+    std::mutex m_lock;
+    std::condition_variable m_cv;
+    std::thread m_thread;
+    bool m_stop = false;
+    bool m_has = false;
+    int64_t m_last_ms = 0;
+    QVideoFrame m_frame;
+    Send m_send;
+    std::atomic<uint64_t> m_sent{0};
+};
+VideoSender& video_sender(){
+    static VideoSender instance;
+    return instance;
+}
+
+}
+
+void offer(const QVideoFrame& frame){
+    video_sender().offer(frame);
+}
+
+
+//  ---- cloudflared (the tunnel)
+
+namespace{
+
+//  A pinned release (2026.12.0) of https://github.com/cloudflare/cloudflared
+//  (Apache-2.0), downloaded from its releases on GitHub and checked by its
+//  SHA-256 before every start.
+const char CLOUDFLARED_VERSION[] = "2026.12.0";
+#if defined(_WIN32)
+const char CLOUDFLARED_FILE[] = "cloudflared-windows-amd64.exe";
+const char CLOUDFLARED_SHA256[] = "d0e5ea55d46d0d28e5b55029f5a960b08751594634eb75e43652aeeb0082bcba";
+const char CLOUDFLARED_LOCAL[] = "cloudflared.exe";
+constexpr bool CLOUDFLARED_PINNED = true;
+#elif defined(__linux__) && defined(__x86_64__)
+const char CLOUDFLARED_FILE[] = "cloudflared-linux-amd64";
+const char CLOUDFLARED_SHA256[] = "55a73f40dfac9bee4a3bde83d8e8ff9364ba35816c4921adca949dc4fb9ba3ef";
+const char CLOUDFLARED_LOCAL[] = "cloudflared";
+constexpr bool CLOUDFLARED_PINNED = true;
+#else
+//  Elsewhere (a Mac, an ARM computer): the cloudflared the user installed
+//  (brew install cloudflared), from the PATH.
+const char CLOUDFLARED_FILE[] = "";
+const char CLOUDFLARED_SHA256[] = "";
+const char CLOUDFLARED_LOCAL[] = "cloudflared";
+constexpr bool CLOUDFLARED_PINNED = false;
+#endif
+
+QString tool_folder(){
+    return QString::fromStdString(SETTINGS_PATH()) + "RemotePlay";
+}
+QString pinned_path(){
+    return tool_folder() + "/" + CLOUDFLARED_LOCAL;
+}
+bool file_is_pinned(const QString& path){
+    if constexpr (CLOUDFLARED_PINNED){
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly)){
+            return false;
+        }
+        QCryptographicHash hash(QCryptographicHash::Sha256);
+        if (!hash.addData(&file)){
+            return false;
+        }
+        return hash.result().toHex() == QByteArray(CLOUDFLARED_SHA256);
+    }else{
+        (void)path;
+        return false;
+    }
+}
+
+//  The address the quick tunnel was given, from a line of cloudflared's log.
+QString tunnel_url_in(const QString& text){
+    static const QRegularExpression pattern("https://[a-z0-9-]+\\.trycloudflare\\.com");
+    const QRegularExpressionMatch match = pattern.match(text);
+    return match.hasMatch() ? match.captured(0) : QString();
+}
+
+}
+
+
+//  ---- the service: the invitation, the server, the tunnel, the player
+
+namespace{
+
+class Service : public QObject{
+public:
+    enum class Phase{
+        OFF,
+        DOWNLOADING,
+        TUNNEL,         //  waiting for the address of the tunnel
+        READY,          //  the link is there; nobody joined yet
+        PLAYING,
+        FAILED,
+    };
+
+    Service() : QObject(QCoreApplication::instance()) {}
+    ~Service(){
+        stop();
+    }
+
+    void start(){
+        if (m_phase != Phase::OFF && m_phase != Phase::FAILED){
+            return;
+        }
+        m_error.clear();
+        m_url.clear();
+#ifndef AIPLAYSALL_DATACHANNEL
+        fail(tr_ui("Playing over the internet is not in this build of AIPlaysAll."));
+        return;
+#else
+        m_invite.open(make_code(), now_ms());
+        m_server = new QTcpServer(this);
+        //  Only this computer: the tunnel comes from here.
+        if (!m_server->listen(QHostAddress::LocalHost, 0)){
+            fail(tr_ui("The small web server for player 2 could not start: %1").arg(m_server->errorString()));
+            return;
+        }
+        connect(m_server, &QTcpServer::newConnection, this, [this]{ accept(); });
+        log("the invitation is open; the page listens on 127.0.0.1:" + std::to_string(m_server->serverPort()) + " only.");
+        watchdog().start();
+        video_sender().start([this](const QByteArray& jpeg){
+            std::shared_ptr<Peer> peer;
+            {
+                std::lock_guard<std::mutex> lg(m_peer_lock);
+                peer = m_peer;
+            }
+            return peer && peer->send_video(jpeg);
+        });
+        start_tunnel();
+#endif
+    }
+
+    //  For a test in a browser on this computer: the invitation without the
+    //  tunnel. Returns the port of the page (0: it did not start).
+    uint16_t start_local(){
+        stop();
+        m_invite.open(make_code(), now_ms());
+        m_server = new QTcpServer(this);
+        if (!m_server->listen(QHostAddress::LocalHost, 0)){
+            return 0;
+        }
+        connect(m_server, &QTcpServer::newConnection, this, [this]{ accept(); });
+        watchdog().start();
+        m_phase = Phase::READY;
+        m_keep_local = true;
+        return m_server->serverPort();
+    }
+
+    void stop(){
+        m_keep_local = false;
+#ifdef AIPLAYSALL_DATACHANNEL
+        std::shared_ptr<Peer> peer;
+        {
+            std::lock_guard<std::mutex> lg(m_peer_lock);
+            peer = std::move(m_peer);
+        }
+        if (peer){
+            peer->close();
+        }
+#endif
+        video_sender().stop();
+        applier().reset();
+        watchdog().stop();
+        if (m_download){
+            m_download->abort();
+        }
+        if (m_tunnel){
+            m_tunnel->disconnect(this);
+            m_tunnel->kill();
+            m_tunnel->waitForFinished(2000);
+            m_tunnel->deleteLater();
+            m_tunnel = nullptr;
+        }
+        if (m_server){
+            m_server->close();
+            m_server->deleteLater();
+            m_server = nullptr;
+        }
+        if (m_phase != Phase::OFF && m_phase != Phase::FAILED){
+            log("the invitation is closed.");
+        }
+        m_invite.close();
+        m_url.clear();
+        m_phase = Phase::OFF;
+    }
+
+    Phase phase() const{ return m_phase; }
+    const QString& url() const{ return m_url; }
+    QString code() const{ return QString::fromStdString(m_invite.code()); }
+    const QString& error() const{ return m_error; }
+    const QString& progress() const{ return m_progress; }
+    QString peer_state() const{
+#ifdef AIPLAYSALL_DATACHANNEL
+        std::lock_guard<std::mutex> lg(m_peer_lock);
+        return m_peer ? QString::fromStdString(m_peer->state_text()) : QString();
+#else
+        return QString();
+#endif
+    }
+    bool peer_connected() const{
+#ifdef AIPLAYSALL_DATACHANNEL
+        std::lock_guard<std::mutex> lg(m_peer_lock);
+        return m_peer && m_peer->connected();
+#else
+        return false;
+#endif
+    }
+    uint64_t pictures() const{ return video_sender().sent(); }
+
+private:
+    void fail(const QString& error){
+        log(error.toStdString(), COLOR_RED);
+        stop();
+        m_error = error;
+        m_phase = Phase::FAILED;
+    }
+
+    //  ---- the tunnel
+    void start_tunnel(){
+        QString program;
+        if constexpr (CLOUDFLARED_PINNED){
+            if (!file_is_pinned(pinned_path())){
+                download_tunnel();
+                return;
+            }
+            program = pinned_path();
+        }else{
+            program = QStandardPaths::findExecutable("cloudflared");
+            if (program.isEmpty()){
+                fail(tr_ui("cloudflared is not on this computer. Install it (on a Mac: brew install cloudflared) and invite again."));
+                return;
+            }
+        }
+        m_phase = Phase::TUNNEL;
+        m_progress = tr_ui("Making the link...");
+        m_tunnel = new QProcess(this);
+        m_tunnel->setProcessChannelMode(QProcess::MergedChannels);
+        connect(m_tunnel, &QProcess::readyRead, this, [this]{
+            if (!m_tunnel){
+                return;
+            }
+            const QString text = QString::fromUtf8(m_tunnel->readAll());
+            const QString url = tunnel_url_in(text);
+            if (!url.isEmpty() && m_url.isEmpty()){
+                m_url = url;
+                m_phase = Phase::READY;
+                m_progress.clear();
+                log("the link is ready (a Cloudflare quick tunnel).", COLOR_DARKGREEN);
+            }
+        });
+        connect(m_tunnel, &QProcess::finished, this, [this](int code, QProcess::ExitStatus){
+            if (m_phase == Phase::OFF){
+                return;
+            }
+            fail(tr_ui("The tunnel (cloudflared) stopped (code %1). Invite again.").arg(code));
+        });
+        connect(m_tunnel, &QProcess::errorOccurred, this, [this](QProcess::ProcessError){
+            if (m_phase == Phase::OFF || !m_tunnel){
+                return;
+            }
+            if (m_tunnel->state() == QProcess::NotRunning){
+                fail(tr_ui("The tunnel (cloudflared) did not start: %1").arg(m_tunnel->errorString()));
+            }
+        });
+        const QString target = QString("http://127.0.0.1:%1").arg(m_server->serverPort());
+        //  A quick tunnel: no account, a new random address each time, only
+        //  outgoing connections, no update of itself.
+        m_tunnel->start(program, QStringList{"tunnel", "--no-autoupdate", "--url", target});
+        QTimer::singleShot(45000, this, [this]{
+            if (m_phase == Phase::TUNNEL){
+                fail(tr_ui("Cloudflare gave no link within 45 seconds. Is this computer on the internet? Invite again."));
+            }
+        });
+    }
+    void download_tunnel(){
+        m_phase = Phase::DOWNLOADING;
+        m_progress = tr_ui("Downloading cloudflared %1 (once, about 55 MB)...").arg(CLOUDFLARED_VERSION);
+        QDir().mkpath(tool_folder());
+        if (!m_network){
+            m_network = new QNetworkAccessManager(this);
+        }
+        QNetworkRequest request(QUrl(QString("https://github.com/cloudflare/cloudflared/releases/download/%1/%2")
+            .arg(CLOUDFLARED_VERSION, CLOUDFLARED_FILE)));
+        request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+        request.setTransferTimeout(60000);
+        m_download = m_network->get(request);
+        log(std::string("downloading cloudflared ") + CLOUDFLARED_VERSION + " from its releases on GitHub.");
+        connect(m_download, &QNetworkReply::downloadProgress, this, [this](qint64 got, qint64 size){
+            if (size > 0){
+                m_progress = tr_ui("Downloading cloudflared: %1 of %2 MB...")
+                    .arg(QString::number((double)got / 1048576.0, 'f', 1), QString::number((double)size / 1048576.0, 'f', 1));
+            }
+        });
+        connect(m_download, &QNetworkReply::finished, this, [this]{
+            QNetworkReply* reply = m_download;
+            m_download = nullptr;
+            reply->deleteLater();
+            if (m_phase != Phase::DOWNLOADING){
+                return;
+            }
+            if (reply->error() != QNetworkReply::NoError){
+                fail(tr_ui("cloudflared could not be downloaded: %1").arg(reply->errorString()));
+                return;
+            }
+            const QByteArray data = reply->readAll();
+            if (QCryptographicHash::hash(data, QCryptographicHash::Sha256).toHex() != QByteArray(CLOUDFLARED_SHA256)){
+                fail(tr_ui("The downloaded cloudflared is not the expected file (its SHA-256 differs): it was not used."));
+                return;
+            }
+            const QString path = pinned_path();
+            QFile file(path + ".part");
+            if (!file.open(QIODevice::WriteOnly) || file.write(data) != data.size()){
+                fail(tr_ui("cloudflared could not be saved in %1.").arg(tool_folder()));
+                return;
+            }
+            file.close();
+            file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+            QFile::remove(path);
+            if (!QFile::rename(path + ".part", path)){
+                fail(tr_ui("cloudflared could not be saved in %1.").arg(tool_folder()));
+                return;
+            }
+            log("cloudflared is downloaded and checked.", COLOR_DARKGREEN);
+            start_tunnel();
+        });
+    }
+
+    //  ---- the server
+    struct Client{
+        std::string bytes;
+    };
+    void accept(){
+        while (m_server && m_server->hasPendingConnections()){
+            QTcpSocket* socket = m_server->nextPendingConnection();
+            if (m_clients >= 8){
+                socket->abort();
+                socket->deleteLater();
+                continue;
+            }
+            m_clients++;
+            auto client = std::make_shared<Client>();
+            connect(socket, &QTcpSocket::readyRead, this, [this, socket, client]{ read(socket, *client); });
+            connect(socket, &QTcpSocket::disconnected, this, [this, socket]{
+                m_clients--;
+                socket->deleteLater();
+            });
+            //  A request that never ends is closed.
+            QTimer::singleShot(10000, socket, [socket]{ socket->abort(); });
+        }
+    }
+    void reply(QTcpSocket* socket, const HttpResponse& response){
+        const std::string bytes = http_bytes(response);
+        socket->write(bytes.data(), (qint64)bytes.size());
+        socket->disconnectFromHost();
+    }
+    void reply_json(QTcpSocket* socket, int status, const QJsonObject& object){
+        HttpResponse response;
+        response.status = status;
+        response.content_type = "application/json";
+        response.body = QJsonDocument(object).toJson(QJsonDocument::Compact).toStdString();
+        reply(socket, response);
+    }
+    void read(QTcpSocket* socket, Client& client){
+        client.bytes += socket->readAll().toStdString();
+        HttpRequest request;
+        const int parsed = parse_request(client.bytes, request);
+        if (parsed == 0){
+            return;
+        }
+        socket->disconnect(this, nullptr);
+        connect(socket, &QTcpSocket::disconnected, this, [this, socket]{
+            m_clients--;
+            socket->deleteLater();
+        });
+        if (parsed < 0){
+            HttpResponse response;
+            response.status = 400;
+            response.body = "Not a request this page takes.";
+            reply(socket, response);
+            return;
+        }
+        HttpResponse response;
+        if (static_response(request, response)){
+            if (request.method == "HEAD"){
+                response.body.clear();
+            }
+            reply(socket, response);
+            return;
+        }
+        offer_from(socket, request);
+    }
+    void offer_from(QTcpSocket* socket, const HttpRequest& request){
+        auto type = request.headers.find("content-type");
+        if (!same_origin(request) || type == request.headers.end() || type->second.rfind("application/json", 0) != 0){
+            reply_json(socket, 403, QJsonObject{{"error", "Only the page of this link may join."}});
+            return;
+        }
+        const QJsonObject body = QJsonDocument::fromJson(QByteArray::fromStdString(request.body)).object();
+        const std::string code = body.value("code").toString().toStdString();
+        const std::string sdp = body.value("sdp").toString().toStdString();
+        switch (m_invite.check(code, now_ms())){
+        case CodeCheck::OK:
+            break;
+        case CodeCheck::WRONG:
+            log("a wrong code was given (" + std::to_string(m_invite.wrong()) + " of " + std::to_string(Invite::MAX_WRONG) + ").", COLOR_ORANGE);
+            reply_json(socket, 403, QJsonObject{{"error", "That is not the code."}});
+            return;
+        case CodeCheck::WITHDRAWN:
+            log("ten wrong codes: the invitation is withdrawn. Invite again for a new code.", COLOR_RED);
+            reply_json(socket, 410, QJsonObject{{"error", "This invitation was withdrawn. Ask for a new one."}});
+            QTimer::singleShot(0, this, [this]{ fail(tr_ui("Ten wrong codes were tried: the invitation was withdrawn. Invite again for a new link and code.")); });
+            return;
+        case CodeCheck::EXPIRED:
+            reply_json(socket, 410, QJsonObject{{"error", "This invitation has ended. Ask for a new one."}});
+            return;
+        case CodeCheck::NONE:
+            reply_json(socket, 410, QJsonObject{{"error", "There is no invitation."}});
+            return;
+        }
+        if (sdp.empty() || sdp.size() > 16 * 1024 || sdp.find("m=application") == std::string::npos){
+            reply_json(socket, 400, QJsonObject{{"error", "The offer is not one of this page."}});
+            return;
+        }
+#ifdef AIPLAYSALL_DATACHANNEL
+        //  One player 2: a new join (the page loaded again) takes the place of the last.
+        std::shared_ptr<Peer> old;
+        auto peer = std::make_shared<Peer>();
+        {
+            std::lock_guard<std::mutex> lg(m_peer_lock);
+            old = std::move(m_peer);
+            m_peer = peer;
+        }
+        if (old){
+            old->close();
+            applier().reset();
+        }
+        m_invite.used();
+        m_phase = Phase::PLAYING;
+        log("player 2 gave the right code and joins.", COLOR_DARKGREEN);
+        QPointer<QTcpSocket> target(socket);
+        peer->start(sdp, m_keep_local, [this, target](const std::string& answer, const std::string& error){
+            const QString a = QString::fromStdString(answer);
+            const QString e = QString::fromStdString(error);
+            QMetaObject::invokeMethod(this, [this, target, a, e]{
+                if (target.isNull()){
+                    return;
+                }
+                if (!e.isEmpty()){
+                    log("the answer to player 2 failed: " + e.toStdString(), COLOR_RED);
+                    reply_json(target, 503, QJsonObject{{"error", "The host could not answer: " + e}});
+                }else{
+                    reply_json(target, 200, QJsonObject{{"sdp", a}});
+                }
+            }, Qt::QueuedConnection);
+        });
+        //  Not all candidates in 3 s: the answer with those that came.
+        std::weak_ptr<Peer> weak = peer;
+        QTimer::singleShot(3000, this, [weak]{
+            if (std::shared_ptr<Peer> p = weak.lock()){
+                p->answer_now();
+            }
+        });
+#else
+        reply_json(socket, 503, QJsonObject{{"error", "Playing over the internet is not in this build."}});
+#endif
+    }
+
+    Phase m_phase = Phase::OFF;
+    bool m_keep_local = false;
+    Invite m_invite;
+    QString m_url;
+    QString m_error;
+    QString m_progress;
+    QPointer<QTcpServer> m_server;
+    QPointer<QProcess> m_tunnel;
+    QNetworkAccessManager* m_network = nullptr;
+    QPointer<QNetworkReply> m_download;
+    int m_clients = 0;
+#ifdef AIPLAYSALL_DATACHANNEL
+    mutable std::mutex m_peer_lock;
+    std::shared_ptr<Peer> m_peer;
+#else
+    mutable std::mutex m_peer_lock;
+#endif
+};
+
+QPointer<Service>& service_pointer(){
+    static QPointer<Service> instance;
+    return instance;
+}
+Service& service(){
+    QPointer<Service>& instance = service_pointer();
+    if (instance.isNull()){
+        instance = new Service();
+    }
+    return *instance;
+}
+
+}
+
+uint16_t start_local_for_test(std::string& code){
+    const uint16_t port = service().start_local();
+    code = service().code().toStdString();
+    return port;
+}
+bool is_active(){
+    QPointer<Service>& instance = service_pointer();
+    return !instance.isNull() && instance->phase() != Service::Phase::OFF && instance->phase() != Service::Phase::FAILED;
+}
+void stop_all(){
+    QPointer<Service>& instance = service_pointer();
+    if (!instance.isNull()){
+        instance->stop();
+    }
+}
+
+
+//  ---- the panel
+
+QWidget* make_remote_play_panel(QWidget* parent){
+    QWidget* page = new QWidget(parent);
+    page->setObjectName("ppStreamPanel");
+    page->setMinimumWidth(760);
+    QVBoxLayout* layout = new QVBoxLayout(page);
+    layout->setContentsMargins(4, 4, 12, 4);
+    layout->setSpacing(10);
+
+    auto text = [page](const char* object_name, const QString& value){
+        QLabel* label = new QLabel(value, page);
+        label->setObjectName(object_name);
+        label->setWordWrap(true);
+        label->setTextFormat(Qt::PlainText);
+        return label;
+    };
+
+    layout->addWidget(text("ppCardText", tr_ui(
+        "You play player 1 with your own controller in the console; the board is the second controller. "
+        "A friend plays it from a browser anywhere: send them the link and, apart from it, the code. "
+        "Open a program of this console first (or Play with the keyboard), so that the board is connected. "
+        "Experimental: not tried on a console or over the internet yet."
+    )));
+
+    QHBoxLayout* row = new QHBoxLayout();
+    QPushButton* invite = new QPushButton(tr_ui("Invite player 2"), page);
+    invite->setObjectName("ppPrimary");
+    QPushButton* stop = new QPushButton(tr_ui("Stop"), page);
+    stop->setObjectName("ppSecondary");
+    QPushButton* copy = new QPushButton(tr_ui("Copy the link"), page);
+    copy->setObjectName("ppSecondary");
+    row->addWidget(invite);
+    row->addWidget(stop);
+    row->addWidget(copy);
+    row->addStretch(1);
+    layout->addLayout(row);
+
+    QLabel* link = text("ppCardTitle", QString());
+    link->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    layout->addWidget(link);
+    QLabel* code = text("ppCardTitle", QString());
+    code->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    layout->addWidget(code);
+    QLabel* state = text("ppCardText", QString());
+    layout->addWidget(state);
+
+    QCheckBox* home = new QCheckBox(tr_ui("Player 2 may press HOME and Capture (the HOME menu has the shop and the console's settings)"), page);
+    home->setChecked(g_allow_home.load());
+    layout->addWidget(home);
+    QObject::connect(home, &QCheckBox::toggled, page, [](bool on){
+        g_allow_home.store(on);
+        log(on ? "player 2 may press HOME and Capture." : "player 2 may not press HOME and Capture.");
+    });
+
+    layout->addWidget(text("ppCardText", tr_ui(
+        "Safe by design: the link is a new Cloudflare quick tunnel each time (no port opened in your router), the "
+        "code is never in the link that goes over the internet, ten wrong codes withdraw the invitation, and "
+        "an unused one ends after 30 minutes. Player 2 can only work the controller: no settings, logs or other "
+        "pages. The connection is encrypted and goes directly between the two computers; your friend sees your "
+        "public internet address, as in any game played peer to peer."
+    )));
+    layout->addStretch(1);
+
+    QObject::connect(invite, &QPushButton::clicked, page, []{ service().start(); });
+    QObject::connect(stop, &QPushButton::clicked, page, []{ service().stop(); });
+    QObject::connect(copy, &QPushButton::clicked, page, []{
+        const Service& s = service();
+        if (!s.url().isEmpty()){
+            //  The code goes after "#": the browser keeps it to itself.
+            QGuiApplication::clipboard()->setText(s.url() + "/#" + s.code());
+        }
+    });
+
+    QTimer* timer = new QTimer(page);
+    auto refresh = [=]{
+        const Service& s = service();
+        const Service::Phase phase = s.phase();
+        const bool on = phase != Service::Phase::OFF && phase != Service::Phase::FAILED;
+        invite->setEnabled(!on);
+        stop->setEnabled(on);
+        copy->setEnabled(!s.url().isEmpty());
+        link->setText(s.url().isEmpty() ? QString() : tr_ui("Link: %1").arg(s.url()));
+        code->setText(on ? tr_ui("Code: %1").arg(s.code()) : QString());
+        QString line;
+        switch (phase){
+        case Service::Phase::OFF:
+            line = tr_ui("No invitation open.");
+            break;
+        case Service::Phase::FAILED:
+            line = s.error();
+            break;
+        case Service::Phase::DOWNLOADING:
+        case Service::Phase::TUNNEL:
+            line = s.progress();
+            break;
+        case Service::Phase::READY:
+            line = tr_ui("Waiting for player 2. Copy the link (with the code in it) or read them the code.");
+            break;
+        case Service::Phase::PLAYING:
+            line = tr_ui("Player 2: %1. Pictures sent: %2. Presses that reached the board: %3.")
+                .arg(s.peer_state()).arg(s.pictures()).arg(g_pad_sent.load());
+            break;
+        }
+        {
+            std::lock_guard<std::mutex> lg(g_target_lock);
+            if (on && !g_target){
+                line += " " + tr_ui("No board: open a program of this console.");
+            }else if (on && g_busy.load()){
+                line += " " + tr_ui("A program runs on the console: player 2 waits until it stops.");
+            }
+        }
+        state->setText(line);
+    };
+    QObject::connect(timer, &QTimer::timeout, page, refresh);
+    timer->start(300);
+    refresh();
+    return page;
+}
+
+
+//  ---- the checks
+
+int run_remote_play_self_check(QString& log_text){
+    int failed = 0;
+    auto check = [&](bool ok, const QString& what){
+        if (!ok){
+            failed++;
+        }
+        log_text += (ok ? "  passed: " : "  FAILED: ") + what + "\n";
+    };
+
+    //  The wire.
+    {
+        PadPacket in;
+        in.sequence = 65535;
+        in.buttons = BUTTON_A | BUTTON_ZR | BUTTON_HOME;
+        in.dpad = DPAD_UP_LEFT;
+        in.left_x = 127;
+        in.left_y = -127;
+        in.right_x = -5;
+        in.right_y = 64;
+        const std::vector<uint8_t> bytes = encode_pad(in);
+        PadPacket out;
+        check(bytes.size() == PAD_MESSAGE_SIZE && decode_pad(bytes.data(), bytes.size(), out) &&
+            out.sequence == 65535 && out.buttons == in.buttons && out.dpad == DPAD_UP_LEFT &&
+            out.left_x == 127 && out.left_y == -127 && out.right_x == -5 && out.right_y == 64,
+            "player 2: a state of the pad comes through whole");
+        std::vector<uint8_t> bad = bytes;
+        bad[8] = 9;
+        check(!decode_pad(bad.data(), bad.size(), out), "player 2: a d-pad that does not exist is left out");
+        bad = bytes;
+        bad[1] = 2;
+        check(!decode_pad(bad.data(), bad.size(), out), "player 2: another version is left out");
+        check(!decode_pad(bytes.data(), 15, out) && !decode_pad(nullptr, 16, out), "player 2: a short message is left out");
+        check(is_newer(1, 0) && is_newer(0, 65535) && !is_newer(5, 5) && !is_newer(4, 5) && is_newer(100, 65000),
+            "player 2: older states are left out, with the wrap");
+
+        const ProControllerState no_home = pad_state(in, false);
+        const ProControllerState with_home = pad_state(in, true);
+        check((no_home.buttons & BUTTON_HOME) == 0 && (no_home.buttons & BUTTON_A) && (no_home.buttons & BUTTON_ZR) &&
+            (with_home.buttons & BUTTON_HOME), "player 2: HOME only when the host allows it");
+        PadPacket odd;
+        odd.buttons = 0xffffffffu;
+        check((pad_state(odd, true).buttons & ~allowed_buttons(true)) == 0 && (pad_state(odd, false).buttons & BUTTON_CAPTURE) == 0,
+            "player 2: only the buttons of a Pro Controller");
+        check(no_home.left_joystick.x == 1.0 && no_home.left_joystick.y == -1.0 && no_home.dpad == DPAD_UP_LEFT,
+            "player 2: the sticks and the d-pad");
+    }
+    //  The code.
+    {
+        const std::string a = make_code();
+        const std::string b = make_code();
+        bool letters = a.size() == 11 && a[5] == '-';
+        for (char ch : clean_code(a)){
+            letters = letters && strchr(CODE_LETTERS, ch) != nullptr;
+        }
+        check(letters && a != b, "player 2: a code is 10 letters and digits that are not mistaken, new each time");
+        check(same_code(a, clean_code(a)) && same_code(" " + a + " ", a) && !same_code(a, b) && !same_code("", "") &&
+            !same_code(a, a.substr(0, 10)), "player 2: codes are compared without dashes and spaces");
+        std::string lower_case = a;
+        for (char& ch : lower_case){
+            ch = (char)tolower((unsigned char)ch);
+        }
+        check(same_code(lower_case, a), "player 2: a code typed in lower case");
+
+        Invite invite;
+        check(invite.check(a, 0) == CodeCheck::NONE, "player 2: no invitation, no way in");
+        invite.open(a, 1000);
+        check(invite.check(a, 2000) == CodeCheck::OK, "player 2: the right code");
+        for (int c = 1; c < Invite::MAX_WRONG; c++){
+            if (invite.check(b, 3000) != CodeCheck::WRONG){
+                check(false, "player 2: a wrong code");
+            }
+        }
+        check(invite.check(b, 3000) == CodeCheck::WITHDRAWN && invite.check(a, 3000) == CodeCheck::WITHDRAWN,
+            "player 2: ten wrong codes withdraw the invitation, also for the right code");
+        invite.open(a, 1000);
+        check(invite.check(a, 1000 + Invite::UNUSED_MS + 1) == CodeCheck::EXPIRED, "player 2: an unused invitation ends after 30 minutes");
+        invite.open(a, 1000);
+        invite.used();
+        check(invite.check(a, 1000 + Invite::UNUSED_MS + 1) == CodeCheck::OK, "player 2: once joined, the same code joins again");
+    }
+    //  What goes out.
+    {
+        const std::string sdp =
+            "v=0\r\n"
+            "a=candidate:1 1 UDP 2122317823 192.168.1.20 50000 typ host\r\n"
+            "a=candidate:2 1 UDP 2122317823 10.0.0.5 50001 typ host\r\n"
+            "a=candidate:3 1 UDP 2122317823 fe80::1 50002 typ host\r\n"
+            "a=candidate:4 1 UDP 1686052607 84.80.12.34 50003 typ srflx raddr 192.168.1.20 rport 50000\r\n"
+            "a=candidate:5 1 UDP 2122317823 84.80.12.34 50004 typ host\r\n"
+            "a=end-of-candidates\r\n";
+        const std::string out = without_local_candidates(sdp);
+        check(out.find("192.168.1.20 50000 typ host") == std::string::npos && out.find("10.0.0.5") == std::string::npos &&
+            out.find("fe80::1") == std::string::npos && out.find("typ srflx") != std::string::npos &&
+            out.find("84.80.12.34 50004 typ host") != std::string::npos && out.find("a=end-of-candidates\r\n") != std::string::npos &&
+            out.rfind("v=0\r\n", 0) == 0,
+            "player 2: the answer leaves out the addresses of the home network");
+        check(is_private_address("172.20.1.1") && !is_private_address("172.32.1.1") && is_private_address("abc.local") &&
+            is_private_address("100.64.0.1") && !is_private_address("8.8.8.8"), "player 2: which addresses are of the home network");
+    }
+    //  The server.
+    {
+        HttpRequest request;
+        check(parse_request("GET / HTTP/1.1\r\nHost: x\r\n", request) == 0, "player 2: a request that is not whole waits");
+        check(parse_request("GET /?a=1 HTTP/1.1\r\nHost: x.trycloudflare.com\r\n\r\n", request) == 1 && request.path == "/" &&
+            request.headers["host"] == "x.trycloudflare.com", "player 2: a request is read");
+        check(parse_request("POST /offer HTTP/1.1\r\nContent-Length: 999999\r\n\r\n", request) == -1,
+            "player 2: a body over 32 KB is refused");
+        check(parse_request("POST /offer HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n", request) == -1,
+            "player 2: chunked bodies are refused");
+        check(parse_request(std::string(9000, 'a'), request) == -1, "player 2: a head over 8 KB is refused");
+        check(parse_request("POST /offer HTTP/1.1\r\nContent-Length: 4\r\n\r\nab", request) == 0 &&
+            parse_request("POST /offer HTTP/1.1\r\nContent-Length: 4\r\n\r\nabcd", request) == 1 && request.body == "abcd",
+            "player 2: the body is read to its length");
+
+        HttpResponse response;
+        HttpRequest get;
+        get.method = "GET";
+        get.path = "/";
+        check(static_response(get, response) && response.status == 200 && response.body.find("p2.js") != std::string::npos,
+            "player 2: the page");
+        get.path = "/p2.js";
+        check(static_response(get, response) && response.status == 200 && response.content_type.rfind("text/javascript", 0) == 0,
+            "player 2: its script");
+        for (const char* path : {"/settings", "/api/stop", "/../AIPlaysAll-Settings.json", "/card.jpg", "/v1/video", "/login"}){
+            get.path = path;
+            if (!static_response(get, response) || response.status != 404){
+                check(false, QString("player 2: nothing else is served (%1)").arg(path));
+            }
+        }
+        HttpRequest post;
+        post.method = "POST";
+        post.path = "/offer";
+        check(!static_response(post, response), "player 2: the offer goes to the server");
+        post.path = "/stop";
+        check(static_response(post, response) && response.status == 405, "player 2: another POST is refused");
+        post.method = "DELETE";
+        check(static_response(post, response) && response.status == 405, "player 2: another method is refused");
+
+        HttpRequest origin;
+        origin.headers["host"] = "abc.trycloudflare.com";
+        origin.headers["origin"] = "https://abc.trycloudflare.com";
+        check(same_origin(origin), "player 2: the page's own POST");
+        origin.headers["origin"] = "https://evil.example";
+        check(!same_origin(origin), "player 2: a POST of another site is refused");
+        origin.headers.erase("origin");
+        check(!same_origin(origin), "player 2: a POST without Origin is refused");
+
+        HttpResponse page;
+        page.body = "x";
+        const std::string bytes = http_bytes(page);
+        check(bytes.find("Content-Security-Policy: default-src 'none'") != std::string::npos &&
+            bytes.find("frame-ancestors 'none'") != std::string::npos && bytes.find("X-Frame-Options: DENY") != std::string::npos &&
+            bytes.find("Cache-Control: no-store") != std::string::npos && bytes.find("Referrer-Policy: no-referrer") != std::string::npos,
+            "player 2: the answers forbid framing, caching and other scripts");
+        check(tunnel_url_in("INF |  https://some-words-here.trycloudflare.com  |") == "https://some-words-here.trycloudflare.com" &&
+            tunnel_url_in("https://evil.com/x.trycloudflare.com").isEmpty(), "player 2: the address of the tunnel in its log");
+    }
+    //  The board: a state goes to the target, nothing while a program runs,
+    //  and everything is let go when nothing comes.
+    {
+        std::vector<ProControllerState> got;
+        std::mutex got_lock;
+        set_target([&](const ControllerInputState& state){
+            std::lock_guard<std::mutex> lg(got_lock);
+            got.push_back(static_cast<const GamepadInputState&>(state).controller_state);
+            return std::string();
+        });
+        applier().reset();
+        PadPacket packet;
+        packet.sequence = 10;
+        packet.buttons = BUTTON_A;
+        applier().packet(packet, 1000);
+        packet.sequence = 9;
+        packet.buttons = BUTTON_B;
+        applier().packet(packet, 1001);
+        applier().tick(1100);
+        applier().tick(1600);
+        applier().tick(1700);
+        {
+            std::lock_guard<std::mutex> lg(got_lock);
+            check(got.size() == 2 && got[0].buttons == BUTTON_A && got[1].is_neutral(),
+                "player 2: a press reaches the board, an older one not, and it is let go after 300 ms of silence");
+            got.clear();
+        }
+        set_busy(true);
+        packet.sequence = 11;
+        packet.buttons = BUTTON_X;
+        applier().packet(packet, 2000);
+        set_busy(false);
+        {
+            std::lock_guard<std::mutex> lg(got_lock);
+            check(got.empty(), "player 2: nothing reaches the board while a program runs");
+        }
+        applier().reset();
+        clear_target();
+    }
+#ifdef AIPLAYSALL_DATACHANNEL
+    //  A whole connection on this computer: a second peer as the browser.
+    {
+        std::atomic<int> presses{0};
+        set_target([&](const ControllerInputState& state){
+            if (static_cast<const GamepadInputState&>(state).controller_state.buttons & BUTTON_A){
+                presses++;
+            }
+            return std::string();
+        });
+        applier().reset();
+        auto host = std::make_shared<Peer>();
+        rtc::Configuration config;
+        auto browser = std::make_shared<rtc::PeerConnection>(config);
+        rtc::DataChannelInit init;
+        init.reliability.unordered = true;
+        init.reliability.maxRetransmits = 0;
+        auto pad = browser->createDataChannel("pad", init);
+        auto video = browser->createDataChannel("video", init);
+        std::mutex lock;
+        std::condition_variable cv;
+        std::string offer;
+        std::string answer;
+        std::string answer_error;
+        bool answered = false;
+        std::atomic<int> pongs{0};
+        std::atomic<int> pictures{0};
+        browser->onGatheringStateChange([&](rtc::PeerConnection::GatheringState state){
+            if (state == rtc::PeerConnection::GatheringState::Complete){
+                std::lock_guard<std::mutex> lg(lock);
+                offer = std::string(*browser->localDescription());
+                cv.notify_all();
+            }
+        });
+        pad->onMessage([&](rtc::message_variant message){
+            const rtc::binary* bytes = std::get_if<rtc::binary>(&message);
+            if (bytes != nullptr && bytes->size() == 9 && (uint8_t)(*bytes)[0] == PAD_PONG){
+                pongs++;
+            }
+        });
+        video->onMessage([&](rtc::message_variant message){
+            if (std::get_if<rtc::binary>(&message) != nullptr){
+                pictures++;
+            }
+        });
+        browser->setLocalDescription();
+        {
+            std::unique_lock<std::mutex> lg(lock);
+            cv.wait_for(lg, std::chrono::seconds(5), [&]{ return !offer.empty(); });
+            //  Not all candidates yet: the offer as it is now, like a browser after a while.
+            if (offer.empty()){
+                if (std::optional<rtc::Description> local = browser->localDescription()){
+                    offer = std::string(*local);
+                }
+            }
+        }
+        host->start(offer, true, [&](const std::string& a, const std::string& e){
+            std::lock_guard<std::mutex> lg(lock);
+            answer = a;
+            answer_error = e;
+            answered = true;
+            cv.notify_all();
+        });
+        {
+            //  As the server does: not all candidates in 3 s (STUN can be slow or
+            //  blocked), then the answer with those that came.
+            std::unique_lock<std::mutex> lg(lock);
+            if (!cv.wait_for(lg, std::chrono::seconds(3), [&]{ return answered; })){
+                lg.unlock();
+                host->answer_now();
+                lg.lock();
+                cv.wait_for(lg, std::chrono::seconds(5), [&]{ return answered; });
+            }
+        }
+        check(answered && answer_error.empty() && answer.find("a=fingerprint:") != std::string::npos,
+            "player 2: the host answers an offer, with the fingerprint of its encryption");
+        if (!answered || !answer_error.empty() || answer.find("a=fingerprint:") == std::string::npos){
+            log_text += QString("    offer: %1 bytes, answered: %2, error: %3, answer: %4 bytes\n")
+                .arg(offer.size()).arg(answered ? "yes" : "no")
+                .arg(QString::fromStdString(answer_error.empty() ? std::string("none") : answer_error))
+                .arg(answer.size());
+        }
+        if (answered && answer_error.empty()){
+            browser->setRemoteDescription(rtc::Description(answer, rtc::Description::Type::Answer));
+            for (int c = 0; c < 100 && !(pad->isOpen() && host->video_open()); c++){
+                std::this_thread::sleep_for(std::chrono::milliseconds(50));
+            }
+            check(pad->isOpen() && host->connected(), "player 2: the two computers are connected");
+            PadPacket packet;
+            packet.sequence = 1;
+            packet.buttons = BUTTON_A;
+            const std::vector<uint8_t> bytes = encode_pad(packet);
+            pad->send(reinterpret_cast<const std::byte*>(bytes.data()), bytes.size());
+            rtc::binary ping(9, std::byte{0});
+            ping[0] = (std::byte)PAD_PING;
+            pad->send(ping);
+            QByteArray jpeg(40000, 'j');
+            host->send_video(jpeg);
+            for (int c = 0; c < 100 && (presses.load() == 0 || pongs.load() == 0 || pictures.load() == 0); c++){
+                std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            }
+            check(presses.load() >= 1, "player 2: a press over the connection reaches the board");
+            check(pongs.load() >= 1, "player 2: a ping comes back (the page shows the delay)");
+            check(pictures.load() >= 1, "player 2: a picture of 40 KB goes over the connection");
+        }
+        host->close();
+        browser->close();
+        applier().reset();
+        clear_target();
+    }
+#else
+    log_text += "  (not in this build: libdatachannel; the connection was not tried)\n";
+#endif
+    return failed;
+}
+
+
+}
+}
+}

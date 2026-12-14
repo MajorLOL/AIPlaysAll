@@ -29,6 +29,8 @@
 #include "Common/Cpp/ColoredText.h"
 #include "Common/Qt/UiStateQtWidget.h"
 #include "Controllers/ControllerSession.h"
+#include "Controllers/Controller.h"
+#include "ControllerInput/ControllerInput.h"
 #include "Controllers/ControllerTypeStrings.h"
 #include "CommonFramework/ProgramSession.h"
 #include "CommonFramework/VideoPipeline/VideoSession.h"
@@ -55,6 +57,7 @@
 #include "AIPlaysAll/AIPlaysAll_ConsoleGuide.h"
 #include "AIPlaysAll/AIPlaysAll_Discord.h"
 #include "AIPlaysAll/AIPlaysAll_RunStats.h"
+#include "AIPlaysAll/AIPlaysAll_RemotePlay.h"
 #include "AIPlaysAll/AIPlaysAll_CardClaim.h"
 #include "AIPlaysAll/AIPlaysAll_StreamPanel.h"
 #include "AIPlaysAll/AIPlaysAll_DirectStream.h"
@@ -296,6 +299,8 @@ MainWindow::~MainWindow(){
     if (m_panel != nullptr){
         m_panel->hide_panel();
     }
+    //  AIPlaysAll: player 2 over the internet ends with the window.
+    AIPlaysAll::RemotePlay::stop_all();
     AIPlaysAll::set_game_opener(nullptr);
     AIPlaysAll::set_panel_opener(nullptr);
     AIPlaysAll::set_idle_check(nullptr);
@@ -681,6 +686,12 @@ void MainWindow::show_window_panel(WindowPanel panel){
         options.own = true;
         m_panel->show_panel(AIPlaysAll::tr_ui("Runs"), AIPlaysAll::RunStats::make_runs_panel(m_panel), options);
         break;
+    case WindowPanel::PLAYER2:
+        //  Made anew each time; the invitation itself lives on when it is put away.
+        options.wide = true;
+        options.own = true;
+        m_panel->show_panel(AIPlaysAll::tr_ui("Player 2 over the internet"), AIPlaysAll::RemotePlay::make_remote_play_panel(m_panel), options);
+        break;
     case WindowPanel::ABOUT:{
         //  The window of "About" as a widget of the panel; its connection for the check
         //  for updates lives as long as it does.
@@ -725,6 +736,7 @@ void MainWindow::closeEvent(QCloseEvent* event){
             widget->close();
         }
     }
+    AIPlaysAll::RemotePlay::stop_all();
     QMainWindow::closeEvent(event);
 }
 void MainWindow::resizeEvent(QResizeEvent* event){
@@ -751,6 +763,9 @@ void MainWindow::moveEvent(QMoveEvent* event){
 
 void MainWindow::close_panel() noexcept{
 //    cout << "close_panel(): enter: " << m_current_panel_widget << endl;
+    //  AIPlaysAll: player 2 over the internet lets go of the controller of
+    //  this program before it goes (AIPlaysAll_RemotePlay.h).
+    AIPlaysAll::RemotePlay::clear_target();
     //  Must destroy the widget first since it references the instance.
     if (m_current_panel_widget != nullptr){
         //  Possible optimization. Hide it so Qt doesn't need to recalculate
@@ -863,6 +878,7 @@ void MainWindow::load_panel(
         m_ran_since_open = false;
         update_resume();
         update_controllers();
+        connect_player2();
         return;
     }catch (Exception& e){
         e.log(global_logger_tagged());
@@ -877,7 +893,29 @@ void MainWindow::load_panel(
         m_current_panel_widget = nullptr;
     }
 }
+//  AIPlaysAll: player 2 over the internet plays the controller of the first
+//  console of the program that is open (AIPlaysAll_RemotePlay.h). The
+//  session lives until close_panel(), which clears this first.
+void MainWindow::connect_player2(){
+    if (m_current_panel == nullptr){
+        return;
+    }
+    for (const PanelSession::ConsoleController& entry : m_current_panel->console_controllers()){
+        if (entry.session == nullptr || entry.console != 0){
+            continue;
+        }
+        ControllerSession* session = entry.session;
+        AIPlaysAll::RemotePlay::set_target([session](const ControllerInputState& state){
+            return session->try_run<AbstractController>([&](AbstractController& controller){
+                controller.run_controller_input(state);
+            });
+        });
+        AIPlaysAll::RemotePlay::set_busy(m_busy);
+        return;
+    }
+}
 void MainWindow::on_busy(){
+    AIPlaysAll::RemotePlay::set_busy(true);
     m_busy = true;
     m_ran_since_open = true;
     m_busy_since = QDateTime::currentMSecsSinceEpoch();
@@ -917,6 +955,7 @@ void MainWindow::start_open_program(int tries){
     }
 }
 void MainWindow::on_idle(){
+    AIPlaysAll::RemotePlay::set_busy(false);
     m_busy = false;
     //  (Empty: the header says "Ready" in the language in use.)
     m_app->set_state(false, QString());
@@ -1222,6 +1261,9 @@ void MainWindow::make_app_view(bool test){
     };
     actions.runs = [this]{
         show_window_panel(WindowPanel::RUNS);
+    };
+    actions.player2 = [this]{
+        show_window_panel(WindowPanel::PLAYER2);
     };
     //  The stream: Twitch and "Start stream" (AIPlaysAll_StreamPanel.h). Not in
     //  a run of the tests.
