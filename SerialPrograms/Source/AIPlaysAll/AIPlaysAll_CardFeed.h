@@ -54,7 +54,7 @@ namespace CardFeed{
 constexpr uint16_t CARD_PORT = 8767;
 
 //  Each installation has a port of its own, so that two installations with a
-//  card each (two consoles at once, Dennis 10 December 2026) both serve it:
+//  card each (two consoles at once, MajorLOL 10 December 2026) both serve it:
 //  installation 1 (and the main window, or an id that is not a number) 8767,
 //  installation N 8770 + N (8772, 8773, ...), up to installation 99.
 uint16_t card_port_for(const QString& installation);

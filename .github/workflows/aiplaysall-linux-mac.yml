@@ -9,7 +9,7 @@ name: AIPlaysAll - Linux and macOS build
 # tests without a screen here, not tried on a real Linux PC or Mac with a
 # board and a capture card yet.
 #
-# The macOS build is NOT signed by Apple (no Apple Developer account; Dennis
+# The macOS build is NOT signed by Apple (no Apple Developer account; MajorLOL
 # chose so on 5 December 2026). macOS then says it cannot check the program:
 # open it once with right-click > Open (or System Settings > Privacy &
 # Security > Open Anyway). docs/LINUX-MAC.md says how.

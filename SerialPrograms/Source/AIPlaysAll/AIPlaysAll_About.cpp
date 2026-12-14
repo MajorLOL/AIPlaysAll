@@ -274,7 +274,7 @@ std::unique_ptr<QDialog> make_about(QWidget* parent, const AboutInfo& info, Assi
         layout->addWidget(paragraph(dialog,
             tr_ui(
                 "<b>Self-test.</b> Checks each part of your setup (the capture card, the board, the timing, "
-                "the API key, the Raspberry Pi and the phone, the downloads, the updates) and says what to do "
+                "the API key, the phone, the downloads, the updates) and says what to do "
                 "when one does not work. It also runs a while after each start, and only speaks up when "
                 "something broke. Claude can run it too."
             )

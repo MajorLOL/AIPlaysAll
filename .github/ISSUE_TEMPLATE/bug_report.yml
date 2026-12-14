@@ -35,7 +35,7 @@ body:
       options:
         - Nintendo Switch
         - Nintendo Switch 2
-        - Android phone (Pokémon GO, with a Raspberry Pi)
+        - Android phone (Pokémon GO, over USB)
         - PlayStation 3
         - PlayStation 4 or 5
         - Original Xbox or Xbox 360

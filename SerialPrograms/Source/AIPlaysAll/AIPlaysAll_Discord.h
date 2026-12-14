@@ -284,7 +284,7 @@ bool new_build_wanted();
 //  Why the message would go nowhere now, in plain words (empty: it would go):
 //  the option is off, the webhooks are switched off, or no webhook has the
 //  tag Updates or Notifs. The update check logs it, so a message that does
-//  not come is explained in the log (12 December 2026: Dennis' webhooks had
+//  not come is explained in the log (12 December 2026: MajorLOL's webhooks had
 //  only Stream, Programs and Showcase, and nothing said so).
 std::string new_build_not_sent_reason();
 void new_build_out(const NewBuild& build);

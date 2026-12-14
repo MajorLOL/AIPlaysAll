@@ -298,7 +298,7 @@ public:
         : QObject(page)
     {
         //  The Client ID of the user's own app: the field stays, with the
-        //  saved one in it, so that a wrong one can be changed (Dennis, 11
+        //  saved one in it, so that a wrong one can be changed (MajorLOL, 11
         //  December 2026: once saved, the field was gone). The note only
         //  while none is saved.
         m_client_note = new QLabel(tr_ui(

@@ -372,7 +372,7 @@ bool play_game(Host& host, State& state, const QString& package, QJsonObject& da
         beat();
     };
 
-    //  First the bag (Dennis, 6 December): when it is full, the rewards of the teams round and the battles do not fit.
+    //  First the bag (MajorLOL, 6 December): when it is full, the rewards of the teams round and the battles do not fit.
     if (!state.done && !event_run){
         try{
             host.bag_before_battles();

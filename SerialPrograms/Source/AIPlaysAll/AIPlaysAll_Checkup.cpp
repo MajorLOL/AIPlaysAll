@@ -678,9 +678,37 @@ bool older_version(const QString& version, const QString& than){
 
 CheckResult check_phone(const CheckupInputs& inputs){
     if (inputs.mobile_host.trimmed().isEmpty()){
-        return result("phone", "Raspberry Pi and phone", CheckState::SKIPPED,
-            say("No Raspberry Pi is set up (only the phone needs one).")
+        return result("phone", "Android phone", CheckState::SKIPPED,
+            say("No Android phone is set up.")
         );
+    }
+    //  The phone on this computer's USB (the only way since 12 December
+    //  2026): no Pi to look at, so the advice is about the phone and adb.
+    const bool usb = inputs.mobile_host.trimmed().compare("usb", Qt::CaseInsensitive) == 0;
+    if (usb){
+        const MobileAgent agent(inputs.mobile_host.trimmed(), inputs.mobile_port, inputs.mobile_token.trimmed(), AGENT_LIMIT_MS);
+        QString error;
+        if (!agent.ping(&error)){
+            return result("phone", "Android phone", CheckState::FAILED,
+                say("No answer from the phone on USB: %1.", {error}),
+                say("Is the phone plugged into this computer's USB, unlocked, and with USB debugging on? The setup (console Android phone) tests it.")
+            );
+        }
+        MobileInfo info;
+        if (!agent.info(info, &error) || (info.model.isEmpty() && info.width <= 0)){
+            return result("phone", "Android phone", CheckState::FAILED,
+                error.isEmpty() ? say("No phone is seen over adb.") : say("The phone on USB: %1.", {error}),
+                say("Plug the phone in, turn on USB debugging, and allow this computer on the phone (Always allow).")
+            );
+        }
+        QString phone = info.model.isEmpty() ? QString("?") : info.model;
+        if (!info.android.isEmpty()){
+            phone += ", Android " + info.android;
+        }
+        if (info.width > 0 && info.height > 0){
+            phone += QString(", %1 x %2").arg(info.width).arg(info.height);
+        }
+        return result("phone", "Android phone", CheckState::OK, say("Phone %1, on this computer's USB.", {phone}));
     }
     const QString where = inputs.mobile_host.trimmed() + ":" + QString::number(inputs.mobile_port);
     const Said update_fix = say("On the Pi: git pull in the AIPlaysAll folder, then bash Mobile/agent/install-agent.sh.");
@@ -831,7 +859,7 @@ CheckResult check_models(const CheckupInputs& inputs){
     if (!missing.isEmpty()){
         return result("go_models", "Models of the Pokémon GO bot", CheckState::WARNING,
             say("Not in %1: %2. Without them AIPlaysAll cannot see the game of the phone.", {folder, missing.join(", ")}),
-            say("AIPlaysAll fetches them from the Raspberry Pi when a program needs them (the Pi makes them at its first start). If the Pi has none: run  bash Mobile/agent/make-models.sh  on the Pi.")
+            say("AIPlaysAll downloads them from GitHub (about 50 MB, once) when a Pokémon GO program needs them. Without internet: put the files of the release go-models-1 (github.com/MajorLOL/AIPlaysAll/releases) into this folder by hand.")
         );
     }
     return result("go_models", "Models of the Pokémon GO bot", CheckState::OK,

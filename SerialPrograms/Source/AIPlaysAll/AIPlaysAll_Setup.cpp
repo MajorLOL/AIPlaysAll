@@ -5125,7 +5125,7 @@ public:
         //  As the window's screen a game with no programs has nothing to open.
         const bool can_start = m_selected >= 0 && !searching && (!canvas.app_mode() || canvas.has_programs(m_selected));
         draw_button(canvas, painter, "start", start_text, 1780 - start_w, 950, ButtonKind::PRIMARY, b, can_start);
-        //  (No "Continue with" the program of the last time: Dennis had it
+        //  (No "Continue with" the program of the last time: MajorLOL had it
         //  taken away, 1 December 2026.)
     }
 
@@ -7106,7 +7106,7 @@ public:
         }
         if (m_video_full && key != Qt::Key_Escape && key != Qt::Key_Tab && key != Qt::Key_Backtab){
             //  Nothing behind the picture is typed into. Enter and the space
-            //  bar no longer leave it: Enter is A of the console (Dennis, 10
+            //  bar no longer leave it: Enter is A of the console (MajorLOL, 10
             //  December 2026, build 0.3.0.74: in FireRed over the whole
             //  screen the first A closed the picture). Escape, F11 and the
             //  button leave it. With nothing running here, a key of the
@@ -7599,8 +7599,8 @@ private:
         m_run_spans.push_back({m_clock, -1.0});
         canvas.set_focus_id("start");
     }
-    //  ---- the keyboard plays the console (Dennis, 10 December 2026: in
-    //  FireRed on the big picture he could not walk with W, A, S and D)
+    //  ---- the keyboard plays the console (MajorLOL, 10 December 2026: in
+    //  FireRed on the big picture they could not walk with W, A, S and D)
     //  The picture on this page is drawn by the page; the program's own panel,
     //  whose picture passes the keys on in Pokemon Automation, is not shown.
     //  "Play with the keyboard" on the picture gives the keys to the console:
@@ -7620,7 +7620,7 @@ private:
     //  The program that is opened for the keyboard: the one that is picked,
     //  or, while settings are picked or the search hides every program, the
     //  last program that was picked here, else the first of the game that
-    //  runs (Dennis, 11 December 2026, build 0.3.0.78: "Game Settings" was
+    //  runs (MajorLOL, 11 December 2026, build 0.3.0.78: "Game Settings" was
     //  picked, so there was no button, a click on the picture did nothing and
     //  W, A, S and D went into the search, which then hid every program).
     const HomeProgram* keys_program() const{
@@ -7669,8 +7669,8 @@ private:
         toast(T("The keyboard plays the console. Escape gives it back."));
     }
     //  A click on the console's picture is "Play with the keyboard" too
-    //  (Dennis, 10 December 2026: he clicked the live picture of the Switch
-    //  and his keys went into the search), and so is a key of the console
+    //  (MajorLOL, 10 December 2026: they clicked the live picture of the Switch
+    //  and their keys went into the search), and so is a key of the console
     //  on the picture over the whole screen: only with nothing running here,
     //  a program that runs is taken over with the button.
     bool picture_plays(Canvas& canvas) const{
@@ -8304,7 +8304,7 @@ private:
                 ? QString("Phone (USB): the agent of this computer did not answer since the start (or was not asked)")
                 : QString("Phone: its agent on the Pi did not answer since the start (or was not asked)"));
         }
-        out << "Board: " + (m_input.phone() ? QString("not needed (a phone gets its taps from the Pi or over USB)")
+        out << "Board: " + (m_input.phone() ? QString("not needed (a phone gets its taps over USB)")
             : m_board_ok || !m_board_name.isEmpty() ? m_board_name : QString("not found"));
         out << "Serial ports: " + (m_ports.isEmpty() ? QString("none") : m_ports.join(", "));
         out << "Video inputs: " + (m_input.video_names().isEmpty() ? QString("none") : m_input.video_names().join(", "));
@@ -8401,7 +8401,7 @@ private:
         return path;
     }
     //  How much text "Copy for Claude" still puts on the clipboard as text.
-    //  A chat message cannot be as long as the whole report (Dennis got "the
+    //  A chat message cannot be as long as the whole report (MajorLOL got "the
     //  message is too long" with ~60,000 characters) and Anthropic gives no
     //  exact number, so the line is drawn well below that. A longer report
     //  becomes a .md file that is on the clipboard as a file: Ctrl+V in the
@@ -8644,7 +8644,7 @@ private:
     }
     //  ---- the layouts of the picture, the log and the timeline
     //  The person picks one with the four little pictures in the head, left of
-    //  the game; it is kept for the next time (Dennis, 4 dec 2026: "the screen
+    //  the game; it is kept for the next time (MajorLOL, 4 dec 2026: "the screen
     //  must be bigger"). The picture keeps 16:9 in each: nothing of it is cut
     //  off and nothing is stretched.
     //  0 Classic: as it was, a small picture, the log next to it, the timeline under both.
@@ -10042,7 +10042,7 @@ private:
         //  The button: in the type that is as big as fits (22 when the log is
         //  wide; with the options open it is narrow, and in other languages
         //  the words are longer). On its right the resets and the retries
-        //  of the program (Dennis, 7 December 2026: "Copy for Claude" is
+        //  of the program (MajorLOL, 7 December 2026: "Copy for Claude" is
         //  enough; Copy log, Save .txt and Save .zip are gone).
         const double by = m_log_rect.bottom() - 70;
         double bx = x - 4;
@@ -15796,7 +15796,7 @@ void Canvas::update_hover(const QPointF& window_point){
         if (m_page){
             m_page->hover(*this, id);
         }
-        //  What the dot on a logo of the top bar means (Dennis, 11 December
+        //  What the dot on a logo of the top bar means (MajorLOL, 11 December
         //  2026, live without OBS: "Twitch stays grey, not green"; the dot is
         //  the chat that may deviate, not the stream).
         QString tip;
@@ -18477,7 +18477,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         const QString scrubbed = scrub_private_text(
             "Sending to " + webhook + "\n"
             "Key sk-ant-api03-AbCdEf0123456789-xyz and token ghp_abcdefghijklmnopqrstuvwxyz0123456789\n"
-            "Opened C:\\Users\\Dennis van der Mijde\\Documents\\AIPlaysAll\\log.txt and /home/dennis/x\n"
+            "Opened C:\\Users\\Jane Doe\\Documents\\AIPlaysAll\\log.txt and /home/jane/x\n"
             "DEVELOPER_TOKEN = hunter2abc, password: \"p4ss w0rd\" and Authorization: Bearer abcdefgh12345678\n"
             "max_tokens: 4096, a token count of 5, and the game's name\n"
         );
@@ -18485,7 +18485,7 @@ int run_setup_test(QApplication& application, const QString& folder){
             "a webhook address is taken out of what leaves the program");
         checker.check(!scrubbed.contains("sk-ant-api03") && !scrubbed.contains("ghp_abcdef") && scrubbed.contains("<api key>") && scrubbed.contains("<token>"),
             "the key of Claude and a GitHub token are taken out");
-        checker.check(!scrubbed.contains("Dennis") && !scrubbed.contains("Mijde") && !scrubbed.contains("dennis") &&
+        checker.check(!scrubbed.contains("Jane") && !scrubbed.contains("Doe") && !scrubbed.contains("jane") &&
             scrubbed.contains("C:\\Users\\<user>\\Documents\\AIPlaysAll\\log.txt") && scrubbed.contains("/home/<user>/x"),
             "the name of the Windows account is taken out of a path, the rest of the path stays");
         checker.check(!scrubbed.contains("hunter2abc") && !scrubbed.contains("p4ss") && !scrubbed.contains("abcdefgh12345678"),
@@ -20441,7 +20441,7 @@ int run_setup_test(QApplication& application, const QString& folder){
             }
             write(app + "/AIPlaysAll.log",
                 "Story: segment C1_05_BROCK, step 8\nSaved. To go on from this save later: start at segment C1_05_BROCK, step 8.\n"
-                "Story: walking to the gym, C:\\Users\\Dennis\\x\n");
+                "Story: walking to the gym, C:\\Users\\Jane\\x\n");
             //  A program that stopped with an error (no run of its own here):
             //  the zip comes by itself, with this page's report.
             programs_canvas.set_error("Unable to find the gym.");
@@ -20464,7 +20464,7 @@ int run_setup_test(QApplication& application, const QString& folder){
                 "the report says where the program last saved");
             QString tail;
             (void)read_zip(zip, names, "log-tail.txt", tail);
-            checker.check(tail.contains("walking to the gym") && !tail.contains("Dennis"), "the log in it is cleaned of what is private");
+            checker.check(tail.contains("walking to the gym") && !tail.contains("Jane"), "the log in it is cleaned of what is private");
             checker.check(programs_canvas.last_folder().endsWith("Debug"), "and Explorer shows it");
         }
 
@@ -21139,7 +21139,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         save_preview(window_screen, folder, "preview-window-program-runs-here");
 
         //  The four layouts of the picture, the log and the timeline, while it
-        //  runs (Dennis, 4 dec 2026: "the screen must be bigger").
+        //  runs (MajorLOL, 4 dec 2026: "the screen must be bigger").
         checker.check(window_screen.has_hit("layout:0") && window_screen.has_hit("layout:1") && window_screen.has_hit("layout:2") && window_screen.has_hit("layout:3"),
             "the four layouts can be picked in the head");
         checker.check(window_screen.page_state().contains(";layout=1;"), "the large picture comes first");
@@ -21190,7 +21190,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         //  Settings ("Game Settings"): nothing to start. Start, Enter and a
         //  double-click leave them on the page: before, they were opened out
         //  of sight, the page let go of the capture card, and 12 s later they
-        //  were closed again (Dennis, build 0.3.0.15).
+        //  were closed again (MajorLOL, build 0.3.0.15).
         window_screen.click("prog:9");
         window_screen.wait(0.2);
         checker.check(window_screen.page_state().startsWith("selected=Game Settings;") && !window_screen.hit_enabled("start"),
@@ -21202,7 +21202,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         checker.check(record.opened == 1 && record.started == 1 && !window_screen.hosting() && window_screen.page_state().contains(";run=none;"),
             "and nothing opens them out of sight (the page keeps the card)");
 
-        //  The keyboard plays the console (Dennis, 10 December 2026: on the
+        //  The keyboard plays the console (MajorLOL, 10 December 2026: on the
         //  big picture of FireRed W, A, S and D did not walk: the page took
         //  the keys for its search, or for nothing while a program ran).
         {
@@ -21277,7 +21277,7 @@ int run_setup_test(QApplication& application, const QString& folder){
             checker.check(record.closed == closed + 2 && !window_screen.hosting() && window_screen.page_state().contains(";run=none;"),
                 "stopped, it is closed as before");
             //  A click on the live picture gives the console the keyboard too
-            //  (Dennis: his keys went into the search).
+            //  (MajorLOL: their keys went into the search).
             window_screen.click("prog:3");
             window_screen.wait(0.3);
             checker.check(window_screen.has_hit("play-picture"), "the console's picture can be clicked");
@@ -21294,7 +21294,7 @@ int run_setup_test(QApplication& application, const QString& folder){
             window_screen.wait(0.3);
             checker.check(window_screen.page_state().contains(";run=none;") && window_screen.page_state().contains(";keys=page;"),
                 "Escape gives them back");
-            //  Settings picked, or a search that hides every program (Dennis,
+            //  Settings picked, or a search that hides every program (MajorLOL,
             //  11 December 2026, build 0.3.0.78: "Game Settings" was picked,
             //  a click on the picture did nothing and W, A, S, D went into
             //  the search): the picture still plays, with the program picked
@@ -21336,7 +21336,7 @@ int run_setup_test(QApplication& application, const QString& folder){
             checker.check(window_screen.page_state().contains(";query=;") && window_screen.page_state().contains(";run=none;"),
                 "Escape gives them back again");
             //  Over the whole screen, Enter is A of the console and does not
-            //  leave the picture (Dennis, build 0.3.0.74: the first A closed
+            //  leave the picture (MajorLOL, build 0.3.0.74: the first A closed
             //  it); with nothing running, it gives the console the keyboard.
             window_screen.click("prog:3");
             window_screen.wait(0.3);

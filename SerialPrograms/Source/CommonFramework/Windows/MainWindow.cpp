@@ -192,7 +192,7 @@ MainWindow::MainWindow(QWidget* parent, bool app_test)
                 open_game(chosen, chosen_program);
             }, Qt::QueuedConnection);
         }else if (!app_test && !AIPlaysAll::is_test_run()){
-            //  Dennis (6 December 2026): the program of the last time is open
+            //  MajorLOL (6 December 2026): the program of the last time is open
             //  again at the start, on the page with its game's programs, with
             //  its options. It is not started.
             QMetaObject::invokeMethod(this, [this]{
@@ -1215,7 +1215,7 @@ void MainWindow::make_app_view(bool test){
             return false;
         }
         //  AIPlaysAll: options changed but the program never started with them
-        //  (Dennis asked for this, 6 December 2026): ask first. They are kept
+        //  (MajorLOL asked for this, 6 December 2026): ask first. They are kept
         //  either way. Not in a run of the tests, which close programs freely.
         if (!m_close_confirmed && !m_ran_since_open && !m_opened_options.empty()
             && m_current_panel != nullptr && !AIPlaysAll::is_test_run()
@@ -1490,7 +1490,7 @@ void MainWindow::make_app_view(bool test){
         };
     }
     //  AIPlaysAll: the keys typed on that page play the console (walking in
-    //  FireRed with W, A, S and D, Dennis 10 December 2026). The program's
+    //  FireRed with W, A, S and D, MajorLOL 10 December 2026). The program's
     //  own panel is held out of sight there, so its picture never has the
     //  keyboard; the page passes the keys on to the console's overlay, the
     //  same calls as ConsoleSystemWidget::keyPressEvent().

@@ -18,7 +18,7 @@ The options table of docs/GO-AUTOPLAY.md is read from the Auto play program
 (AIPlaysAll_PokemonGo.cpp): the options in the order the program shows them, with their defaults.
 
 The screen of each step (SHOT, MORE) is a real picture of a run, made small and with names painted black by
-tools/autoplay_pictures.py (Dennis, 5 Dec 2026: small, private parts black, in the repository); --local shows the
+tools/autoplay_pictures.py (MajorLOL, 5 Dec 2026: small, private parts black, in the repository); --local shows the
 user's own pictures instead.
 """
 import argparse
@@ -301,8 +301,8 @@ POINTS = [
     },
     {
         "part": "between", "key": "heat", "title": "Too hot",
-        "when": "*Pause when the phone or the Pi gets too hot* is on and the phone reaches 43 °C or the Pi 82 °C.",
-        "does": "The bot waits until both have cooled down, then goes on.",
+        "when": "*Pause when the phone gets too hot* is on and the phone reaches 43 °C.",
+        "does": "The bot waits until it has cooled down, then goes on.",
         "log": ["heat: ", "pausing until it is below", "heat: going on after "],
         "pictures": [],
         "funcs": ["heat_wait"],

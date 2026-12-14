@@ -31,8 +31,8 @@
  *    - The sound (GET /v1/audio), the app, the temperature of the phone,
  *      power and lock screen, the display size: as the agent does them.
  *    - Not here (there is no Pi): the Python bot, its files, the models it
- *      makes (fetch them once with a Pi, or copy them into PokemonGo/models),
- *      the update of the agent and the real finger (/v1/finger).
+ *      makes (AIPlaysAll downloads them from GitHub instead: fetch_models in
+ *      AIPlaysAll_PokemonGo.cpp), the update of the agent and the real finger (/v1/finger).
  *
  *  Experimental: checked with a made-up phone (fake_adb.py) by the program's
  *  own test; not yet with a real phone on a computer.
@@ -88,6 +88,11 @@ QString status();
 //  the agent, and then "adb devices", so that the phone asks "Allow USB
 //  debugging?" as soon as it can. Does nothing when it runs or gets ready.
 void prepare();
+
+//  A download as adb's (HTTPS, redirects, the log says how far it got, stops
+//  after 30 s without data, a second try), for other files of the phone's side
+//  (the models of the Pokemon GO bot). Not shown in status().
+bool download_file(const QString& url, const QString& what, QByteArray& data, QString& error);
 
 //  Where to download adb by hand in a browser when AIPlaysAll cannot (a zip).
 QString download_url();

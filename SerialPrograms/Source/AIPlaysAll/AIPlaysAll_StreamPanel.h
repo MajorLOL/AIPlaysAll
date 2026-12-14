@@ -6,7 +6,7 @@
  *  AIPlaysAll streams to Twitch itself (AIPlaysAll_DirectStream.h): the game,
  *  its sound, the overlay of the chat's game and the chat as a column beside
  *  it, without OBS. (Until 13 December 2026 it could also drive OBS Studio
- *  through its WebSocket server; Dennis had that taken out, to save the
+ *  through its WebSocket server; MajorLOL had that taken out, to save the
  *  computer's processor and memory.)
  *
  *    - make_twitch_panel(): the panel behind the Twitch logo of the top bar:

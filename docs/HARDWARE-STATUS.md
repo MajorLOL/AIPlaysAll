@@ -9,7 +9,7 @@ A line here needs proof: a link to a video, a stream, a log or a debug report. "
 | Console | Program | Board | Capture card | Result | Build | Who | Date | Proof |
 |---|---|---|---|---|---|---|---|---|
 | Nintendo Switch | FRLG AutoStory | *(to fill in)* | Elgato HD60 X, 1080p60 | Partly: from a new game to Route 13 (chapter 6), with stops on the way | 0.3.0.43 | MajorLOL | 7 Dec 2026 | *(debug report)* |
-| Android phone (Galaxy Z Fold3) + Raspberry Pi | Pokémon GO Auto play | Raspberry Pi (agent) | none (phone picture over the Pi) | Partly: runs of 6 to 7 hours, some screens not yet known | 0.3.0.62 | MajorLOL | 10 Dec 2026 | *(debug report)* |
+| Android phone (Galaxy Z Fold3) + Raspberry Pi | Pokémon GO Auto play | Raspberry Pi (agent) | none (phone picture over the Pi) | Partly: runs of 6 to 7 hours, some screens not yet known (the Pi is no longer offered; the phone is on USB since 12 Dec 2026) | 0.3.0.62 | MajorLOL | 10 Dec 2026 | *(debug report)* |
 | Nintendo Switch | FRLG AutoStory | *(to fill in)* | Elgato HD60 X, 1080p60 | Partly: to the Elite Four (Agatha), from the saves of earlier runs | 0.3.0.104 | MajorLOL | 12 Dec 2026 | *(debug report)* |
 | Android phone (Galaxy Z Fold3) on the PC's USB | Pokémon GO Battle League | none (USB) | none (phone picture over USB, about 20 a second) | Partly: battles played; charged attacks were fixed after it | 0.3.8.6 | MajorLOL | 13 Dec 2026 | *(log and pictures)* |
 

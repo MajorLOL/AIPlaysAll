@@ -1941,11 +1941,11 @@ std::string twitch_test_failures(){
         IrcLine line;
         check(parse_irc_line(
             "@badge-info=;badges=moderator/1;display-name=Ash\\sK;mod=1;subscriber=0 "
-            ":ash!ash@ash.tmi.twitch.tv PRIVMSG #dennis :!deviate catch the shiny\r\n",
+            ":ash!ash@ash.tmi.twitch.tv PRIVMSG #majorlol :!deviate catch the shiny\r\n",
             line
         ), "a message is a line");
         check(line.command == "PRIVMSG", "the command: " + line.command);
-        check(line.params.size() == 2 && line.params[0] == "#dennis", "the channel");
+        check(line.params.size() == 2 && line.params[0] == "#majorlol", "the channel");
         check(line.params.size() == 2 && line.params[1] == "!deviate catch the shiny", "the text");
         check(line.tags["display-name"] == "Ash K", "an escaped space in a tag");
         ChatMessage message;
@@ -1957,7 +1957,7 @@ std::string twitch_test_failures(){
             line.params.size() == 1 && line.params[0] == "tmi.twitch.tv", "PING");
         check(!parse_irc_line("", line), "an empty line");
 
-        check(parse_irc_line(":dennis!dennis@x PRIVMSG #dennis :\x01" "ACTION waves\x01", line), "/me");
+        check(parse_irc_line(":majorlol!majorlol@x PRIVMSG #majorlol :\x01" "ACTION waves\x01", line), "/me");
         check(chat_message_of(line, message) && message.text == "waves", "/me text: " + message.text);
         check(message.broadcaster, "the streamer in their own channel");
         check(unescape_tag_value("a\\:b\\\\c\\") == "a;b\\c", "unescape");

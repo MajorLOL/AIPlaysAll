@@ -215,7 +215,7 @@ bool is_board_port(const PortInfo& port);
 //  controller was never chosen takes it. Empty: no board is plugged in.
 QString setup_board_port();
 
-//  Two installations at once, each with a board of its own (Dennis, 7
+//  Two installations at once, each with a board of its own (MajorLOL, 7
 //  December 2026: one plays Pokemon GO, the other FireRed). Windows gives a
 //  COM port to one program at a time: a second installation that opened the
 //  same port got "Unable to open serial connection (COM4). Error = 5", and

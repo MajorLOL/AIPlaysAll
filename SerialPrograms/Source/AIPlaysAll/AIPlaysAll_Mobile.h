@@ -408,6 +408,17 @@ bool fetch_mobile_models(
 //  The files of those models (the names the agent gives them).
 const QStringList& mobile_model_files();
 
+//  Where the models are on GitHub without a Raspberry Pi: the release "go-models-1" of AIPlaysAll's repository, made once
+//  by the workflow aiplaysall-go-models.yml (RegiBot's networks converted to ONNX and checked against the originals).
+extern const char* const MOBILE_MODELS_RELEASE;
+//  The models downloaded from that release (or from "release", the answer of GitHub's API for a release: the test gives
+//  its own) into "folder" when it does not have them all.  Each file is checked against the SHA-256 that GitHub gives
+//  for the asset, and written beside it first, so a file cut short or changed is never taken for a model.  True when
+//  the folder has them all afterwards; "message" says what was done or why not, in one line.  "stop" as above.
+bool download_mobile_models(
+    const QString& folder, QString& message, const std::function<bool()>& stop = {}, const QString& release = {}
+);
+
 
 //  The test of the build: starts the agent of Mobile/agent with a phone that is
 //  not there (fake_adb.py) and goes through the whole protocol with the code above.

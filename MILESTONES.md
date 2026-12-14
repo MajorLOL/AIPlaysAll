@@ -22,7 +22,7 @@ day, so the numbers stay small however many merges there are. Until 12 December
 
 Rules: the version never goes back (the workflow refuses a `VERSION.txt` lower than
 one that has builds), and it stays `<one digit>.<one or two digits>`. "Tried" means on real hardware by
-Dennis or a tester, with the item ticked in
+MajorLOL or a tester, with the item ticked in
 [docs/HARDWARE-TESTS.md](docs/HARDWARE-TESTS.md), unless the line says CI.
 
 The `v0.72.1` in About ("Build 0.3.8.4, on Pokémon Automation v0.72.1") is the

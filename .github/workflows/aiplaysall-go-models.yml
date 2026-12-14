@@ -1,0 +1,144 @@
+name: AIPlaysAll - Pokemon GO models
+
+# The models that AIPlaysAll's Pokemon GO bot sees the game with: the networks of
+# RegiBot (MIT, Mobile/NOTICE.md) as ONNX files. They used to be made on a
+# Raspberry Pi (Mobile/agent/make-models.sh); since the phone is on the computer's
+# own USB (12 December 2026) there is no Pi, so this workflow makes them once and
+# puts them on the release "go-models-1" of this repository. The program downloads
+# them from there the first time a GO program needs them (fetch_models in
+# AIPlaysAll_PokemonGo.cpp, download_mobile_models in AIPlaysAll_Mobile.cpp) and
+# checks each file against the SHA-256 that GitHub gives for the asset.
+#
+# The conversion is not byte for byte the same twice (tflite2onnx), so the files
+# are made once: when the release already has all of them, the workflow does
+# nothing. To make them again, delete the release (or a file of it) and run this
+# workflow by hand. The copies are checked against the TFLite originals before
+# they are published (convert_models_to_onnx.py without --no-check), and where
+# they were made is signed (a GitHub attestation).
+#
+# It is not a build: its tag has no version number, so the program's updater, the
+# release notes and the beta workflow pass it by.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/aiplaysall-go-models.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: go-models
+  cancel-in-progress: false
+
+env:
+  TAG: go-models-1
+
+jobs:
+  models:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Is the release there already?
+        id: there
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          NAMES=$(gh api "repos/$REPO/releases/tags/$TAG" --jq '.assets[].name' 2> /dev/null || true)
+          for f in model_classifier_screen_v5.onnx model_detector_map_v2.onnx model_detector_clickable_v2.onnx \
+                   model_detector_encounter.onnx predictor.onnx model_detector_map_v2_anchors.f32 \
+                   model_detector_clickable_v2_anchors.f32 model_detector_encounter_anchors.f32; do
+            if ! grep -qx "$f" <<< "$NAMES"; then
+              echo "$TAG does not have $f yet: the models are made."
+              echo "make=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "$TAG has every model: nothing to do."
+          echo "make=false" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout code
+        if: steps.there.outputs.make == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+
+      - name: Python 3.12
+        if: steps.there.outputs.make == 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Fetch the models of RegiBot
+        if: steps.there.outputs.make == 'true'
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/tflite"
+          cd "$RUNNER_TEMP/tflite"
+          base=https://media.githubusercontent.com/media/Juancavr6/RegiBot/main/app/app/src/main/assets
+          while read -r hash name; do
+            curl --fail --silent --show-error --location --retry 3 --output "$name" "$base/$name"
+            echo "$hash  $name" | sha256sum --check -
+          done <<'LIST'
+            6ef82b3185b39c1f777ac54db0a1498527c5d26f16eb575c2e21cb246172fa32  model_classifier_screen_v5.tflite
+            ec4e3aeb614cfaf58e7d5385aad0fc2a8cd97a689eb7e37f7be180771a746027  model_detector_clickable_v2.tflite
+            02ca77129978855dedb57dbaa01e59b8e48ddcaadff0b5a6944c1e68268633ae  model_detector_encounter.tflite
+            a6d282845cd09bd4d09d611493b33d87a614174d3baeb2387309710d81b0a352  model_detector_map_v2.tflite
+            6011bb3529b0726fb700bb82a7d89cb6e1e41bbc955a52f913de230bb0713874  predictor.tflite
+          LIST
+
+      - name: Convert them to ONNX and check them against the originals
+        if: steps.there.outputs.make == 'true'
+        shell: bash
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          #  The versions of make-models.sh and of the Windows build; onnxruntime for the check.
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check --quiet numpy==2.2.6 ai-edge-litert==2.4.1 flatbuffers -r Mobile/requirements-onnx-ci.txt
+          "$RUNNER_TEMP/venv/bin/python" Mobile/tools/convert_models_to_onnx.py "$RUNNER_TEMP/tflite" "$RUNNER_TEMP/onnx"
+          mkdir -p "$RUNNER_TEMP/out"
+          for f in model_classifier_screen_v5.onnx model_detector_map_v2.onnx model_detector_clickable_v2.onnx \
+                   model_detector_encounter.onnx predictor.onnx model_detector_map_v2_anchors.f32 \
+                   model_detector_clickable_v2_anchors.f32 model_detector_encounter_anchors.f32; do
+            test -s "$RUNNER_TEMP/onnx/$f" || { echo "::error::$f was not made."; exit 1; }
+            cp "$RUNNER_TEMP/onnx/$f" "$RUNNER_TEMP/out/"
+          done
+          cp Mobile/NOTICE.md "$RUNNER_TEMP/out/NOTICE.md"
+          (cd "$RUNNER_TEMP/out" && sha256sum * | tee SHA256SUMS.txt)
+
+      - name: Attest where the models come from
+        if: steps.there.outputs.make == 'true'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6  # v4.2.2
+        with:
+          subject-path: '${{ runner.temp }}/out/*'
+
+      - name: Publish them
+        if: steps.there.outputs.make == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          cd "$RUNNER_TEMP/out"
+          if gh release view "$TAG" --repo "$REPO" > /dev/null 2>&1; then
+            #  A release that misses a file (one was deleted): every file again.
+            gh release upload "$TAG" ./* --repo "$REPO" --clobber
+          else
+            {
+              echo "The models of AIPlaysAll's Pokemon GO bot: the networks of RegiBot (https://github.com/Juancavr6/RegiBot, MIT license, see NOTICE.md) as ONNX files, made by tools/convert_models_to_onnx.py from ${{ github.sha }} and checked against the originals."
+              echo
+              echo "This is not a build of AIPlaysAll. The program downloads these files by itself into PokemonGo/models the first time a Pokemon GO program needs them, and checks each against its SHA-256. To put them there by hand: download the eight model files and copy them into the folder PokemonGo of AIPlaysAll's user folder, under models."
+            } > notes.md
+            gh release create "$TAG" ./model_* ./predictor.onnx ./NOTICE.md ./SHA256SUMS.txt \
+              --repo "$REPO" \
+              --target "${{ github.sha }}" \
+              --prerelease \
+              --latest=false \
+              --title "Pokemon GO models (not a build)" \
+              --notes-file notes.md
+          fi

@@ -15,7 +15,7 @@
  *      chat (Twitch::Stream gives its status here), or else where a story
  *      program is. At the top of the column, over the chat's oldest lines;
  *      without the chat in the top right corner of the game. Its text is
- *      as big at 720p as at 1080p (Dennis, 13 December 2026: on 720p the
+ *      as big at 720p as at 1080p (MajorLOL, 13 December 2026: on 720p the
  *      old card could not be read).
  *    - The chat column: the chat of the channel, read without an account
  *      ("justinfan", as anyone may read a channel), newest at the bottom.
@@ -77,7 +77,7 @@ bool overlay_status(Twitch::StreamStatus& out);
 //  "card_height": how high the card is.
 QImage draw_overlay(const Twitch::StreamStatus& status, const QSize& size, double scale, int* card_height = nullptr);
 //  Without the chat: where a story program is (AIPlaysAll_StoryProgress.h),
-//  the same way, so that the card is not empty (Dennis, 11 December 2026).
+//  the same way, so that the card is not empty (MajorLOL, 11 December 2026).
 //  Transparent when no story program runs. The badges: "Badges 6/8 · next:
 //  Volcano" and a medal for each (gold when had, a purple ring for the next).
 QImage draw_progress(const StoryProgress& progress, const QSize& size, double scale);
@@ -87,7 +87,7 @@ QImage draw_progress(const StoryProgress& progress, const QSize& size, double sc
 //  null when no program reads the chat) with where the story is under it,
 //  or where the story is alone.
 QImage draw_scene_card(const Twitch::StreamStatus* status, const StoryProgress& story, const QSize& size, double scale);
-//  While no story and no chat game is on the stream (Dennis, 13 December
+//  While no story and no chat game is on the stream (MajorLOL, 13 December
 //  2026: the stream showed nothing then): a program that is not a story
 //  ("AUTO PLAY", its name, how long), or the one that ended in this stream
 //  ("PAUSED" by Stop, by an error with its reason in a line, or "RUN
@@ -137,7 +137,7 @@ struct ChatLine{
 };
 //  The chat column: the newest lines at the bottom, as many as fit.
 //  "top": the cards lie over the column down to there (pixels from its
-//  top), so no line is drawn above it (Dennis, 13 December 2026: lines ran
+//  top), so no line is drawn above it (MajorLOL, 13 December 2026: lines ran
 //  under the cards, cut in half). A line that does not fit whole is left
 //  out, the oldest first; a long one is cut after a few lines with "...".
 //  "scale": of the text (SceneParts::scale; 0: from the height).
