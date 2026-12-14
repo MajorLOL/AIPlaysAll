@@ -178,25 +178,6 @@ jobs:
           modules: 'qtmultimedia qtserialport'
           cache: true
 
-      #  Qt for ARM also brings the GStreamer media plugin, without the
-      #  GStreamer libraries it needs (libgstplay, libgstphotography). The
-      #  program uses Qt's FFmpeg backend, as on x86-64 (where Qt has no
-      #  GStreamer plugin); linuxdeploy cannot pack a plugin with missing
-      #  libraries, so a plugin like that is removed.
-      - name: Qt media plugins (Linux on ARM)
-        if: matrix.name == 'Linux-ARM'
-        shell: bash
-        run: |
-          for f in "$QT_ROOT_DIR"/plugins/multimedia/*.so; do
-            [ -f "$f" ] || continue
-            missing=$(ldd "$f" | grep "not found" || true)
-            if [ -n "$missing" ]; then
-              echo "Removed $(basename "$f"), it misses:"; echo "$missing"
-              rm "$f"
-            fi
-          done
-          ls -la "$QT_ROOT_DIR/plugins/multimedia"
-
       #  Ubuntu 24.04 has no SDL3 (the gamepad of the PC as a controller):
       #  the Linux build is without it. Tesseract and OpenCV come from the
       #  system; ONNX Runtime is downloaded by the CMake project.
@@ -421,6 +402,26 @@ jobs:
           (cd "$DOWNLOADED_RESOURCES/PaddleOCRDetection" && cmake -E tar xf "$GITHUB_WORKSPACE/Arduino-Source/Packages/DownloadedResources/PaddleOCRDetection.zip")
           cd Arduino-Source/SerialPrograms/bin
           "$EXE" --command-line-test-mode --disable-file-logger
+
+      #  Qt for ARM also brings the GStreamer media plugin, without the
+      #  GStreamer libraries it needs (libgstplay, libgstphotography). The
+      #  program uses Qt's FFmpeg backend, as on x86-64 (where Qt has no
+      #  GStreamer plugin); linuxdeploy cannot pack a plugin with missing
+      #  libraries, so a plugin like that is removed (after the build: CMake's
+      #  Qt targets list it).
+      - name: Qt media plugins (Linux on ARM)
+        if: matrix.name == 'Linux-ARM'
+        shell: bash
+        run: |
+          for f in "$QT_ROOT_DIR"/plugins/multimedia/*.so; do
+            [ -f "$f" ] || continue
+            missing=$(ldd "$f" | grep "not found" || true)
+            if [ -n "$missing" ]; then
+              echo "Removed $(basename "$f"), it misses:"; echo "$missing"
+              rm "$f"
+            fi
+          done
+          ls -la "$QT_ROOT_DIR/plugins/multimedia"
 
       #  Linux: an AppImage (the program and the Qt it needs), in a folder
       #  with the resources, firmware and scripts next to it: the program
