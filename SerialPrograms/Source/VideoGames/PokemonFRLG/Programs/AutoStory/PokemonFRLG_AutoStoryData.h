@@ -34000,7 +34000,7 @@ inline constexpr StorySegment SEGMENTS[] = {
     {"C12_05_LOSTELLE", "Bond Bridge, Berry Forest: Lostelle; the Meteorite", 12, true, 1512, 30},
     {"C12_06_MOLTRES", "Mt. Ember: Moltres at the summit (weakened, Ultra Balls)", 12, true, 1542, 92},
     {"C12_07_BACK_TO_KANTO", "Back to Kanto with Bill", 12, true, 1634, 6},
-    {"C13_01_ELITE_FOUR", "Elite Four again: Lorelei, Bruno, Agatha, Lance (prize money for Poke Balls)", 13, true, 1640, 94},
+    {"C13_01_ELITE_FOUR", "HM02 from the Route 16 house, FLY for ZAPDOS, then the Elite Four again (prize money for Poke Balls)", 13, true, 1640, 94},
     {"C13_01_CHAMPION", "Champion again, Hall of Fame", 13, true, 1734, 5},
     {"C13_01_OAK", "Oak's POKeDEX rating (not 60 species yet)", 13, true, 1739, 2},
     {"C13_01_MOLTRES", "Moltres, if it was left on Mt. Ember (Great Balls from the prize money)", 13, true, 1741, 122},
@@ -68178,7 +68178,7 @@ inline constexpr StorySegment SEGMENTS[] = {
     {"C12_05_LOSTELLE", "Bond Bridge, Berry Forest: Lostelle; the Meteorite", 12, true, 1511, 30},
     {"C12_06_MOLTRES", "Mt. Ember: Moltres at the summit (weakened, Ultra Balls)", 12, true, 1541, 92},
     {"C12_07_BACK_TO_KANTO", "Back to Kanto with Bill", 12, true, 1633, 6},
-    {"C13_01_ELITE_FOUR", "Elite Four again: Lorelei, Bruno, Agatha, Lance (prize money for Poke Balls)", 13, true, 1639, 94},
+    {"C13_01_ELITE_FOUR", "HM02 from the Route 16 house, FLY for ZAPDOS, then the Elite Four again (prize money for Poke Balls)", 13, true, 1639, 94},
     {"C13_01_CHAMPION", "Champion again, Hall of Fame", 13, true, 1733, 5},
     {"C13_01_OAK", "Oak's POKeDEX rating (not 60 species yet)", 13, true, 1738, 2},
     {"C13_01_MOLTRES", "Moltres, if it was left on Mt. Ember (Great Balls from the prize money)", 13, true, 1740, 122},
@@ -101109,7 +101109,7 @@ inline const StoryScript& story_CHARMANDER(){
 }
 
 //  A digest of all of the above.
-inline constexpr const char* DATA_ID = "c31ea023ab";
+inline constexpr const char* DATA_ID = "f313115905";
 
 }
 }

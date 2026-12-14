@@ -200,7 +200,10 @@ Json CHAPTER13();
 Json CHAPTER14();
 Json CHAPTER15();
 Json LEAGUE_FLAGS();
-Json league_again(const std::string& prefix, int chapter, const std::string& why, const Json& first = Json::array());
+Json league_again(
+    const std::string& prefix, int chapter, const std::string& why, const Json& first = Json::array(),
+    const Json& titles = nullptr
+);
 Json vermilion_ferry(int option, const std::string& dest_harbor, const std::string& label);
 Json sevii_ferry_home(const std::string& harbor_map, const std::string& label);
 Json dex_owned(const std::string& starter);

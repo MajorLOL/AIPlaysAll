@@ -1093,8 +1093,18 @@ const std::vector<Json>& Builder::build(const Json& spec){
             steps.push_back(std::move(s));
         }
         const Json* has_dex = seg.get("has_dex");
+        //  "title_for": a title of its own for some starters (what the
+        //  segment does differs: C13_01 gets FLY first for Bulbasaur and
+        //  Squirtle). The program and the Twitch rescue name the segment
+        //  by it.
+        Json seg_title = seg.get("title") ? *seg.get("title") : Json("");
+        if (const Json* by = seg.get("title_for")){
+            if (const Json* t = by->get(variant)){
+                seg_title = *t;
+            }
+        }
         segments.push_back(obj({
-            {"id", segment_id}, {"title", seg.get("title") ? *seg.get("title") : Json("")},
+            {"id", segment_id}, {"title", seg_title},
             {"chapter", seg.get("chapter") ? *seg.get("chapter") : Json(0)},
             {"saves", saves},
             {"has_dex", has_dex != nullptr ? *has_dex : Json(true)},
