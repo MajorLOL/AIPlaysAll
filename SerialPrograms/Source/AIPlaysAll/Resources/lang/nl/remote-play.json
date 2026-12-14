@@ -25,5 +25,6 @@
  "Waiting for player 2. Copy the link (with the code in it) or read them the code.": "Wachten op speler 2. Kopieer de link (met de code erin) of lees de code voor.",
  "cloudflared could not be downloaded: %1": "cloudflared kon niet gedownload worden: %1",
  "cloudflared could not be saved in %1.": "cloudflared kon niet opgeslagen worden in %1.",
- "cloudflared is not on this computer. Install it (on a Mac: brew install cloudflared) and invite again.": "cloudflared staat niet op deze computer. Installeer het (op een Mac: brew install cloudflared) en nodig opnieuw uit."
+ "cloudflared is not on this computer. Install it (on a Mac: brew install cloudflared) and invite again.": "cloudflared staat niet op deze computer. Installeer het (op een Mac: brew install cloudflared) en nodig opnieuw uit.",
+ "Picture: %1.": "Beeld: %1."
 }

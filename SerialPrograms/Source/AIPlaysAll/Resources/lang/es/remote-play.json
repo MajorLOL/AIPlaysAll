@@ -25,5 +25,6 @@
  "Waiting for player 2. Copy the link (with the code in it) or read them the code.": "Esperando al jugador 2. Copia el enlace (con el código dentro) o léele el código.",
  "cloudflared could not be downloaded: %1": "No se pudo descargar cloudflared: %1",
  "cloudflared could not be saved in %1.": "No se pudo guardar cloudflared en %1.",
- "cloudflared is not on this computer. Install it (on a Mac: brew install cloudflared) and invite again.": "cloudflared no está en este ordenador. Instálalo (en un Mac: brew install cloudflared) y vuelve a invitar."
+ "cloudflared is not on this computer. Install it (on a Mac: brew install cloudflared) and invite again.": "cloudflared no está en este ordenador. Instálalo (en un Mac: brew install cloudflared) y vuelve a invitar.",
+ "Picture: %1.": "Imagen: %1."
 }

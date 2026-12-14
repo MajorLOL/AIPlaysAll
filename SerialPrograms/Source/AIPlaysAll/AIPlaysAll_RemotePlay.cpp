@@ -53,6 +53,7 @@
 #include "AIPlaysAll_ImageShrink.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_RemotePlay.h"
+#include "AIPlaysAll_RemotePlayH264.h"
 
 #ifdef AIPLAYSALL_DATACHANNEL
 #include <rtc/rtc.hpp>
@@ -449,6 +450,10 @@ const char PAGE_JS[] = R"JS('use strict';
 const $ = (id) => document.getElementById(id);
 const ICE = [{urls: 'stun:stun.l.google.com:19302'}, {urls: 'stun:stun.cloudflare.com:3478'}];
 let pc = null, pad = null, video = null, seq = 0, last = '', lastSend = 0, frames = 0, drawing = false, pending = null;
+//  H.264 (WebCodecs): the decoder, the parts of the picture under way, and what the bar shows.
+let h264 = null, decoder = null, needKey = true, parts = [], partsOf = -1, h264Faults = 0, lastAsk = 0, source = '';
+let makeMs = 0, unpackMs = 0;
+const sentAt = new Map();
 const keys = new Set();
 $('code').value = decodeURIComponent((location.hash || '').slice(1));
 history.replaceState(null, '', location.pathname);
@@ -472,11 +477,18 @@ async function join() {
     pad.binaryType = 'arraybuffer';
     video = pc.createDataChannel('video', {ordered: false, maxRetransmits: 0});
     video.binaryType = 'arraybuffer';
+    if (await canH264()) {
+      //  In order and resent: a lost picture would spoil the ones after it. The program leaves
+      //  pictures out (not half pictures) while the line is behind.
+      h264 = pc.createDataChannel('h264', {ordered: true});
+      h264.binaryType = 'arraybuffer';
+      h264.onmessage = (e) => onH264(e.data);
+    }
     pad.onmessage = (e) => {
       const b = new DataView(e.data);
       if (b.byteLength === 9 && b.getUint8(0) === 3) $('rtt').textContent = 'Delay: ' + Math.round(performance.now() - b.getFloat64(1, true)) + ' ms';
     };
-    video.onmessage = (e) => { pending = e.data; frames++; if (!drawing) draw(); };
+    video.onmessage = (e) => { source = 'JPEG'; pending = e.data; frames++; if (!drawing) draw(); };
     pc.onconnectionstatechange = () => {
       const s = pc.connectionState;
       $('state').textContent = s === 'connected' ? 'Connected (peer to peer)' : s === 'failed' ? 'The connection failed. Leave and join again.' : s;
@@ -494,12 +506,84 @@ async function join() {
     $('join').style.display = 'none'; $('play').style.display = 'block';
     setInterval(tick, 4);
     setInterval(ping, 1000);
-    setInterval(() => { $('fps').textContent = frames + ' pictures/s'; frames = 0; }, 1000);
+    setInterval(() => {
+      let text = frames + ' pictures/s' + (source ? ' (' + source + ')' : '');
+      if (source === 'H.264') text += ', made in ' + makeMs + ' ms, unpacked in ' + unpackMs + ' ms';
+      $('fps').textContent = text; frames = 0;
+    }, 1000);
   } catch (e) {
     msg(String(e.message || e), true); $('go').disabled = false;
     if (pc) pc.close();
-    pc = pad = video = null;
+    pc = pad = video = h264 = null;
   }
+}
+
+async function canH264() {
+  if (!('VideoDecoder' in window) || !('EncodedVideoChunk' in window)) return false;
+  try { return (await VideoDecoder.isConfigSupported({codec: 'avc1.42E01F', optimizeForLatency: true})).supported; } catch (e) { return false; }
+}
+
+function ask(what) {
+  //  4 = a key frame please, 5 = JPEG please.
+  if (!pad || pad.readyState !== 'open') return;
+  const now = performance.now();
+  if (what === 4 && now - lastAsk < 500) return;
+  lastAsk = now; pad.send(new Uint8Array([what]).buffer);
+}
+
+function h264Fault() {
+  try { if (decoder && decoder.state !== 'closed') decoder.close(); } catch (e) {}
+  decoder = null; needKey = true;
+  if (++h264Faults > 5) { ask(5); h264 = null; return; }
+  ask(4);
+}
+
+function codecOf(bytes) {
+  for (let i = 0; i + 6 < bytes.length; i++) {
+    if (bytes[i] === 0 && bytes[i + 1] === 0 && bytes[i + 2] === 1 && (bytes[i + 3] & 0x1f) === 7) {
+      return 'avc1.' + [bytes[i + 4], bytes[i + 5], bytes[i + 6]].map((b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+    }
+  }
+  return '';
+}
+
+function onH264(data) {
+  if (!h264) return;
+  const v = new DataView(data);
+  if (v.byteLength < 10 || v.getUint8(0) !== 72) return;
+  const key = (v.getUint8(1) & 1) === 1, ms = v.getUint16(2, true), number = v.getUint32(4, true);
+  const part = v.getUint8(8), count = v.getUint8(9);
+  if (part === 0) { parts = []; partsOf = number; }
+  if (number !== partsOf || part !== parts.length) { parts = []; partsOf = -1; return; }
+  parts.push(new Uint8Array(data, 10));
+  if (parts.length < count) return;
+  let size = 0; for (const p of parts) size += p.length;
+  const bytes = new Uint8Array(size); let at = 0; for (const p of parts) { bytes.set(p, at); at += p.length; }
+  parts = []; partsOf = -1;
+  makeMs = ms;
+  if (needKey && !key) { ask(4); return; }
+  if (!decoder) {
+    const codec = codecOf(bytes);
+    if (!codec) { h264Fault(); return; }
+    decoder = new VideoDecoder({
+      output: (frame) => {
+        const t = sentAt.get(frame.timestamp); sentAt.delete(frame.timestamp);
+        if (t !== undefined) unpackMs = Math.round(performance.now() - t);
+        const c = $('screen');
+        if (c.width !== frame.displayWidth || c.height !== frame.displayHeight) { c.width = frame.displayWidth; c.height = frame.displayHeight; }
+        c.getContext('2d').drawImage(frame, 0, 0); frame.close();
+        source = 'H.264'; frames++; h264Faults = 0;
+      },
+      error: () => h264Fault(),
+    });
+    try { decoder.configure({codec, optimizeForLatency: true}); } catch (e) { h264Fault(); return; }
+  }
+  needKey = false;
+  if (decoder.decodeQueueSize > 3) { needKey = true; ask(4); return; }
+  const timestamp = number * 16667;
+  sentAt.set(timestamp, performance.now());
+  if (sentAt.size > 60) sentAt.delete(sentAt.keys().next().value);
+  try { decoder.decode(new EncodedVideoChunk({type: key ? 'key' : 'delta', timestamp, data: bytes})); } catch (e) { h264Fault(); }
 }
 
 async function draw() {
@@ -759,6 +843,10 @@ namespace{
 
 //  Pictures larger than this wait in the channel: the next one is left out.
 constexpr size_t VIDEO_BUFFER_LIMIT = 96 * 1024;
+//  H.264 goes in order and is resent (a lost picture would spoil the ones
+//  after it); while this much still waits, the next picture is not even made,
+//  so the stream stays whole and the delay does not grow.
+constexpr size_t H264_BUFFER_LIMIT = 256 * 1024;
 
 //  One player 2: its connection and channels. Callbacks hold it weakly, so
 //  that nothing of it runs once it is gone.
@@ -834,6 +922,7 @@ public:
             std::lock_guard<std::mutex> lg(m_lock);
             m_pad.reset();
             m_video.reset();
+            m_h264.reset();
             pc = std::move(m_pc);
         }
         if (pc){
@@ -877,6 +966,48 @@ public:
         return m_video && m_video->isOpen();
     }
 
+    //  How the picture goes now: 2 = H.264 (the browser has WebCodecs and
+    //  has not asked for JPEG), 1 = JPEG, 0 = not at all.
+    int video_mode() const{
+        std::lock_guard<std::mutex> lg(m_lock);
+        if (m_h264 && m_h264->isOpen() && !m_h264_refused.load()){
+            return 2;
+        }
+        return m_video && m_video->isOpen() ? 1 : 0;
+    }
+    //  Room for the next H.264 picture.
+    bool h264_room() const{
+        std::lock_guard<std::mutex> lg(m_lock);
+        return m_h264 && m_h264->isOpen() && m_h264->bufferedAmount() <= H264_BUFFER_LIMIT;
+    }
+    //  The browser asked for a key frame (at the start, or after a fault).
+    bool take_key(){
+        return m_key_wanted.exchange(false);
+    }
+    void refuse_h264(){
+        m_h264_refused.store(true);
+    }
+    bool send_h264(const std::vector<QByteArray>& messages){
+        std::shared_ptr<rtc::DataChannel> h264;
+        {
+            std::lock_guard<std::mutex> lg(m_lock);
+            h264 = m_h264;
+        }
+        if (!h264 || !h264->isOpen() || messages.empty()){
+            return false;
+        }
+        try{
+            for (const QByteArray& message : messages){
+                if (!h264->send(reinterpret_cast<const std::byte*>(message.constData()), (size_t)message.size())){
+                    return false;
+                }
+            }
+            return true;
+        }catch (...){
+            return false;
+        }
+    }
+
 private:
     void finish(const std::string& answer, const std::string& error){
         if (m_answered.exchange(true)){
@@ -891,12 +1022,22 @@ private:
         std::weak_ptr<Peer> weak = weak_from_this();
         std::weak_ptr<rtc::DataChannel> weak_channel = channel;
         if (label == "pad"){
-            channel->onMessage([weak_channel](rtc::message_variant message){
+            channel->onMessage([weak, weak_channel](rtc::message_variant message){
                 const rtc::binary* bytes = std::get_if<rtc::binary>(&message);
                 if (bytes == nullptr){
                     return;
                 }
                 const uint8_t* data = reinterpret_cast<const uint8_t*>(bytes->data());
+                if (bytes->size() == 1 && (data[0] == PAD_KEY || data[0] == PAD_JPEG)){
+                    if (std::shared_ptr<Peer> self = weak.lock()){
+                        if (data[0] == PAD_KEY){
+                            self->m_key_wanted.store(true);
+                        }else if (!self->m_h264_refused.exchange(true)){
+                            log("player 2's browser could not show the H.264 picture: JPEG from now on.", COLOR_ORANGE);
+                        }
+                    }
+                    return;
+                }
                 if (bytes->size() == 9 && data[0] == PAD_PING){
                     if (std::shared_ptr<rtc::DataChannel> self = weak_channel.lock()){
                         rtc::binary pong = *bytes;
@@ -920,6 +1061,13 @@ private:
         }else if (label == "video"){
             std::lock_guard<std::mutex> lg(m_lock);
             m_video = std::move(channel);
+        }else if (label == "h264"){
+            //  Only pictures go this way; what the browser sends here is
+            //  ignored.
+            channel->onMessage([](rtc::message_variant){});
+            m_key_wanted.store(true);
+            std::lock_guard<std::mutex> lg(m_lock);
+            m_h264 = std::move(channel);
         }else{
             //  Nothing else is taken.
             try{
@@ -936,6 +1084,9 @@ private:
     std::shared_ptr<rtc::PeerConnection> m_pc;
     std::shared_ptr<rtc::DataChannel> m_pad;
     std::shared_ptr<rtc::DataChannel> m_video;
+    std::shared_ptr<rtc::DataChannel> m_h264;
+    std::atomic<bool> m_key_wanted{true};
+    std::atomic<bool> m_h264_refused{false};
 };
 
 }
@@ -946,21 +1097,32 @@ private:
 
 namespace{
 
-//  Pictures for player 2: the newest frame, made JPEG in a thread of its own;
-//  one that comes while the last is still being made is left out.
+//  Pictures for player 2: the newest frame, made H.264 (or JPEG) in a thread
+//  of its own; one that comes while the last is still being made is left out.
 class VideoSender{
 public:
-    static constexpr int64_t INTERVAL_MS = 30;
-    static constexpr int WIDTH = 960;
+    static constexpr int64_t JPEG_INTERVAL_MS = 30;
+    static constexpr int64_t H264_INTERVAL_MS = 15;     //  60 a second
+    static constexpr int JPEG_WIDTH = 960;
     static constexpr int QUALITY = 60;
+    static constexpr int H264_WIDTH = 1280;
+    static constexpr int H264_KBPS = 4000;
 
-    using Send = std::function<bool(const QByteArray& jpeg)>;
+    //  Where the pictures go (the connection of player 2).
+    struct Sink{
+        std::function<int()> mode;              //  2 = H.264, 1 = JPEG, 0 = none
+        std::function<bool()> h264_room;
+        std::function<bool()> take_key;
+        std::function<void()> refuse_h264;
+        std::function<bool(const std::vector<QByteArray>&)> send_h264;
+        std::function<bool(const QByteArray&)> send_jpeg;
+    };
 
     ~VideoSender(){ stop(); }
 
-    void start(Send send){
+    void start(Sink sink){
         std::lock_guard<std::mutex> lg(m_lock);
-        m_send = std::move(send);
+        m_sink = std::move(sink);
         if (m_thread.joinable()){
             return;
         }
@@ -971,7 +1133,7 @@ public:
         {
             std::lock_guard<std::mutex> lg(m_lock);
             m_stop = true;
-            m_send = nullptr;
+            m_sink = Sink();
             m_has = false;
             m_frame = QVideoFrame();
         }
@@ -983,7 +1145,7 @@ public:
     void offer(const QVideoFrame& frame){
         const int64_t now = now_ms();
         std::lock_guard<std::mutex> lg(m_lock);
-        if (!m_send || m_stop || m_has || now - m_last_ms < INTERVAL_MS){
+        if (!m_sink.mode || m_stop || m_has || now - m_last_ms < m_interval_ms.load()){
             return;
         }
         m_last_ms = now;
@@ -992,10 +1154,25 @@ public:
         m_cv.notify_all();
     }
     uint64_t sent() const{ return m_sent.load(); }
+    //  "H.264 (h264_mf)", "JPEG" or empty: how the last picture went.
+    std::string how() const{
+        std::lock_guard<std::mutex> lg(m_lock);
+        return m_how;
+    }
 
 private:
+    void set_how(const std::string& how){
+        std::lock_guard<std::mutex> lg(m_lock);
+        if (how != m_how){
+            m_how = how;
+            log("the picture for player 2 goes as " + how + ".");
+        }
+    }
     void run(){
         VideoFrameConverter converter(global_logger_tagged());
+        LiveH264 encoder;
+        bool encoder_failed = false;
+        uint32_t number = 0;
         std::unique_lock<std::mutex> lock(m_lock);
         while (true){
             m_cv.wait(lock, [this]{ return m_stop || m_has; });
@@ -1004,39 +1181,85 @@ private:
             }
             QVideoFrame frame = m_frame;
             m_frame = QVideoFrame();
-            Send send = m_send;
+            Sink sink = m_sink;
             lock.unlock();
-            QByteArray jpeg;
-            {
+            int mode = sink.mode ? sink.mode() : 0;
+            if (mode == 2 && encoder_failed){
+                sink.refuse_h264();
+                mode = 1;
+            }
+            m_interval_ms.store(mode == 2 ? H264_INTERVAL_MS : JPEG_INTERVAL_MS);
+            if (mode == 2 && !sink.h264_room()){
+                //  The line is behind: this picture is not made at all.
+                mode = 0;
+            }
+            if (mode != 0){
+                const auto start = std::chrono::steady_clock::now();
                 const ImageRGB32 converted = converter.convert(frame);
                 frame = QVideoFrame();
                 QImage image = converted ? to_QImage_ref(converted) : QImage();
-                if (!image.isNull()){
-                    if (image.width() > WIDTH){
-                        image = shrink_to_width(image, WIDTH);
+                if (!image.isNull() && mode == 2){
+                    const int height = std::max(2, (int)((int64_t)H264_WIDTH * image.height() / std::max(1, image.width())));
+                    if (!encoder.is_open() || encoder.height() != (height & ~1)){
+                        QString error;
+                        if (!encoder.open(H264_WIDTH, height, 60, H264_KBPS, error)){
+                            log("no H.264 for player 2 (" + error.toStdString() + "): JPEG instead.", COLOR_ORANGE);
+                            encoder_failed = true;
+                            sink.refuse_h264();
+                            mode = 1;
+                        }else{
+                            sink.take_key();
+                            number = 0;
+                        }
                     }
+                }
+                if (!image.isNull() && mode == 2){
+                    const bool key = number == 0 || sink.take_key();
+                    QByteArray picture;
+                    bool is_key = false;
+                    QString error;
+                    if (!encoder.encode(image, key, picture, is_key, error)){
+                        log("H.264 for player 2 stopped (" + error.toStdString() + "): JPEG instead.", COLOR_ORANGE);
+                        encoder_failed = true;
+                        sink.refuse_h264();
+                    }else if (!picture.isEmpty()){
+                        const int ms = (int)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
+                        if (sink.send_h264(h264_messages(picture, is_key, number, ms))){
+                            m_sent++;
+                        }
+                        number++;
+                        set_how("H.264 (" + encoder.name() + ")");
+                    }
+                }else if (!image.isNull() && mode == 1){
+                    if (image.width() > JPEG_WIDTH){
+                        image = shrink_to_width(image, JPEG_WIDTH);
+                    }
+                    QByteArray jpeg;
                     QBuffer buffer(&jpeg);
-                    if (!buffer.open(QIODevice::WriteOnly) || !image.save(&buffer, "JPG", QUALITY)){
-                        jpeg.clear();
+                    if (buffer.open(QIODevice::WriteOnly) && image.save(&buffer, "JPG", QUALITY)
+                        && sink.send_jpeg && sink.send_jpeg(jpeg)
+                    ){
+                        m_sent++;
+                        set_how("JPEG");
                     }
                 }
             }
-            if (!jpeg.isEmpty() && send && send(jpeg)){
-                m_sent++;
-            }
+            frame = QVideoFrame();
             lock.lock();
             m_has = false;
         }
     }
 
-    std::mutex m_lock;
+    mutable std::mutex m_lock;
     std::condition_variable m_cv;
     std::thread m_thread;
     bool m_stop = false;
     bool m_has = false;
     int64_t m_last_ms = 0;
+    std::atomic<int64_t> m_interval_ms{JPEG_INTERVAL_MS};
     QVideoFrame m_frame;
-    Send m_send;
+    Sink m_sink;
+    std::string m_how;
     std::atomic<uint64_t> m_sent{0};
 };
 VideoSender& video_sender(){
@@ -1151,14 +1374,7 @@ public:
         connect(m_server, &QTcpServer::newConnection, this, [this]{ accept(); });
         log("the invitation is open; the page listens on 127.0.0.1:" + std::to_string(m_server->serverPort()) + " only.");
         watchdog().start();
-        video_sender().start([this](const QByteArray& jpeg){
-            std::shared_ptr<Peer> peer;
-            {
-                std::lock_guard<std::mutex> lg(m_peer_lock);
-                peer = m_peer;
-            }
-            return peer && peer->send_video(jpeg);
-        });
+        start_video();
         start_tunnel();
 #endif
     }
@@ -1174,6 +1390,7 @@ public:
         }
         connect(m_server, &QTcpServer::newConnection, this, [this]{ accept(); });
         watchdog().start();
+        start_video();
         m_phase = Phase::READY;
         m_keep_local = true;
         return m_server->serverPort();
@@ -1241,6 +1458,43 @@ public:
     uint64_t pictures() const{ return video_sender().sent(); }
 
 private:
+    //  The picture of the capture card to player 2 (whoever it is now: a new
+    //  one replaces the old).
+    void start_video(){
+#ifdef AIPLAYSALL_DATACHANNEL
+        auto peer_now = [this]{
+            std::lock_guard<std::mutex> lg(m_peer_lock);
+            return m_peer;
+        };
+        VideoSender::Sink sink;
+        sink.mode = [peer_now]{
+            std::shared_ptr<Peer> peer = peer_now();
+            return peer ? peer->video_mode() : 0;
+        };
+        sink.h264_room = [peer_now]{
+            std::shared_ptr<Peer> peer = peer_now();
+            return peer && peer->h264_room();
+        };
+        sink.take_key = [peer_now]{
+            std::shared_ptr<Peer> peer = peer_now();
+            return peer && peer->take_key();
+        };
+        sink.refuse_h264 = [peer_now]{
+            if (std::shared_ptr<Peer> peer = peer_now()){
+                peer->refuse_h264();
+            }
+        };
+        sink.send_h264 = [peer_now](const std::vector<QByteArray>& messages){
+            std::shared_ptr<Peer> peer = peer_now();
+            return peer && peer->send_h264(messages);
+        };
+        sink.send_jpeg = [peer_now](const QByteArray& jpeg){
+            std::shared_ptr<Peer> peer = peer_now();
+            return peer && peer->send_video(jpeg);
+        };
+        video_sender().start(std::move(sink));
+#endif
+    }
     void fail(const QString& error){
         log(error.toStdString(), COLOR_RED);
         stop();
@@ -1650,6 +1904,9 @@ QWidget* make_remote_play_panel(QWidget* parent){
         case Service::Phase::PLAYING:
             line = tr_ui("Player 2: %1. Pictures sent: %2. Presses that reached the board: %3.")
                 .arg(s.peer_state()).arg(s.pictures()).arg(g_pad_sent.load());
+            if (!video_sender().how().empty()){
+                line += " " + tr_ui("Picture: %1.").arg(QString::fromStdString(video_sender().how()));
+            }
             break;
         }
         {
@@ -1886,6 +2143,7 @@ int run_remote_play_self_check(QString& log_text){
         init.reliability.maxRetransmits = 0;
         auto pad = browser->createDataChannel("pad", init);
         auto video = browser->createDataChannel("video", init);
+        auto h264 = browser->createDataChannel("h264", rtc::DataChannelInit());
         std::mutex lock;
         std::condition_variable cv;
         std::string offer;
@@ -1894,6 +2152,8 @@ int run_remote_play_self_check(QString& log_text){
         bool answered = false;
         std::atomic<int> pongs{0};
         std::atomic<int> pictures{0};
+        std::atomic<int> h264_parts{0};
+        std::atomic<size_t> h264_bytes{0};
         browser->onGatheringStateChange([&](rtc::PeerConnection::GatheringState state){
             if (state == rtc::PeerConnection::GatheringState::Complete){
                 std::lock_guard<std::mutex> lg(lock);
@@ -1910,6 +2170,12 @@ int run_remote_play_self_check(QString& log_text){
         video->onMessage([&](rtc::message_variant message){
             if (std::get_if<rtc::binary>(&message) != nullptr){
                 pictures++;
+            }
+        });
+        h264->onMessage([&](rtc::message_variant message){
+            if (const rtc::binary* bytes = std::get_if<rtc::binary>(&message)){
+                h264_parts++;
+                h264_bytes += bytes->size();
             }
         });
         browser->setLocalDescription();
@@ -1971,6 +2237,31 @@ int run_remote_play_self_check(QString& log_text){
             check(presses.load() >= 1, "player 2: a press over the connection reaches the board");
             check(pongs.load() >= 1, "player 2: a ping comes back (the page shows the delay)");
             check(pictures.load() >= 1, "player 2: a picture of 40 KB goes over the connection");
+
+            //  H.264: the browser's channel is taken, a key frame is asked
+            //  for at the start, and a picture of 100 KB arrives in its parts.
+            for (int c = 0; c < 100 && host->video_mode() != 2; c++){
+                std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            }
+            check(host->video_mode() == 2, "player 2: a browser with WebCodecs gets the picture as H.264");
+            check(host->take_key() && !host->take_key(), "player 2: the first H.264 picture is a key frame, once");
+            const std::vector<QByteArray> parts = h264_messages(QByteArray(100 * 1024, 'h'), true, 0, 5);
+            check(host->h264_room() && host->send_h264(parts), "player 2: an H.264 picture is sent");
+            size_t expected = 0;
+            for (const QByteArray& part : parts){
+                expected += (size_t)part.size();
+            }
+            for (int c = 0; c < 100 && h264_bytes.load() < expected; c++){
+                std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            }
+            check(h264_parts.load() == (int)parts.size() && h264_bytes.load() == expected,
+                QString("player 2: the H.264 picture of 100 KB arrives whole, in %1 parts").arg(parts.size()));
+            const uint8_t ask_jpeg = PAD_JPEG;
+            pad->send(reinterpret_cast<const std::byte*>(&ask_jpeg), 1);
+            for (int c = 0; c < 100 && host->video_mode() != 1; c++){
+                std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            }
+            check(host->video_mode() == 1, "player 2: a browser that cannot show the H.264 gets JPEG after it asks");
         }
         host->close();
         browser->close();
