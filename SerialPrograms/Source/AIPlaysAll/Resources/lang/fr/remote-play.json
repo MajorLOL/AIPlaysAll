@@ -26,5 +26,6 @@
  "cloudflared could not be downloaded: %1": "cloudflared n'a pas pu être téléchargé : %1",
  "cloudflared could not be saved in %1.": "cloudflared n'a pas pu être enregistré dans %1.",
  "cloudflared is not on this computer. Install it (on a Mac: brew install cloudflared) and invite again.": "cloudflared n'est pas sur cet ordinateur. Installe-le (sur un Mac : brew install cloudflared) et invite à nouveau.",
- "Picture: %1.": "Image : %1."
+ "Picture: %1.": "Image : %1.",
+ "Sound: %1.": "Son : %1."
 }

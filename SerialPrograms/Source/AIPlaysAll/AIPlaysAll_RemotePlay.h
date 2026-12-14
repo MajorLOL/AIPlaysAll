@@ -29,6 +29,10 @@
  *      line is behind, the next picture is not made at all, so nothing waits
  *      in a queue. A browser without WebCodecs, or one that cannot show it,
  *      gets a JPEG of each frame on a channel without order instead.
+ *    - The sound of the capture card: pieces of 20 ms (Opus, or PCM for a
+ *      browser without Opus) on a channel without order and without resending
+ *      (AIPlaysAll_RemotePlayAudio); the page plays them about 40 ms after
+ *      they come.
  *
  *  Security (MajorLOL, 14 December 2026: "kijk ook naar de veiligheid"):
  *
@@ -99,6 +103,8 @@ constexpr uint8_t PAD_PONG = 3;
 //  or for JPEG because it cannot show the H.264 (5).
 constexpr uint8_t PAD_KEY = 4;
 constexpr uint8_t PAD_JPEG = 5;
+//  ... or for the sound as PCM, because it cannot unpack Opus (6).
+constexpr uint8_t PAD_PCM = 6;
 
 struct PadPacket{
     uint16_t sequence = 0;
