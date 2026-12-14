@@ -45,15 +45,22 @@ Json league_kit(){
 //  Town. The nurse first, then the Poke Mart's counter in the same room: a
 //  loss the program leaves standing puts the player in front of that nurse,
 //  and the run goes on from the step after her.
-Json league_again(const std::string& prefix, int chapter, const std::string& why, const Json& first){
+//  "titles": a title of its own for some starters ("title_for").
+Json league_again(
+    const std::string& prefix, int chapter, const std::string& why, const Json& first, const Json& titles
+){
+    Json seg = obj({
+        {"id", prefix + "_ELITE_FOUR"}, {"chapter", chapter},
+        {"title", "Elite Four again: Lorelei, Bruno, Agatha, Lance (" + why + ")"},
+        {"state", obj({{"clear_flags", LEAGUE_FLAGS()}, {"vars", obj({{"VAR_MAP_SCENE_POKEMON_LEAGUE", 0}})}})},
+        {"steps", first + L(heal(PC("INDIGO"), "ToIndigoPlateau")) + league_kit() + L(save(), team())
+                  + league_room_steps(true)},
+    });
+    if (titles.truthy()){
+        seg["title_for"] = titles;
+    }
     return L(
-        obj({
-            {"id", prefix + "_ELITE_FOUR"}, {"chapter", chapter},
-            {"title", "Elite Four again: Lorelei, Bruno, Agatha, Lance (" + why + ")"},
-            {"state", obj({{"clear_flags", LEAGUE_FLAGS()}, {"vars", obj({{"VAR_MAP_SCENE_POKEMON_LEAGUE", 0}})}})},
-            {"steps", first + L(heal(PC("INDIGO"), "ToIndigoPlateau")) + league_kit() + L(save(), team())
-                      + league_room_steps(true)},
-        }),
+        seg,
         obj({
             {"id", prefix + "_CHAMPION"}, {"chapter", chapter},
             {"title", "Champion again, Hall of Fame"},
@@ -153,15 +160,22 @@ Json CHAPTER13(){
     //  from the Pokemon Center of Cinnabar Island where chapter 12 ends, and
     //  back there. Skipped when ZAPDOS knows FLY already.
     Json first = arr();
+    //  Their segment starts with HM02 in the Route 16 house: its title says
+    //  so (a Twitch rescue there is told what the segment does; "Elite Four
+    //  again" made Claude give up at once in the HM02 house, 14 December
+    //  2026).
+    Json titles = obj({});
     for (const std::string& v : STARTERS){
         if (!can_fly(v)){
+            titles[v] = "HM02 from the Route 16 house, FLY for ZAPDOS, then the Elite Four again "
+                        "(prize money for Poke Balls)";
             first.push_back(only(L(v), L(obj({
                 {"unless_fly", get_fly_zapdos(v, "Route16House") + L(heal(PC("CINNABAR"), "FlyBackToCinnabarPC"))},
                 {"label", "Knows FLY?"},
             }))));
         }
     }
-    return league_again("C13_01", 13, "prize money for Poke Balls", first) + L(
+    return league_again("C13_01", 13, "prize money for Poke Balls", first, titles) + L(
         oak_not_yet("C13_01_OAK"),
         obj({
             {"id", "C13_01_MOLTRES"}, {"chapter", 13},

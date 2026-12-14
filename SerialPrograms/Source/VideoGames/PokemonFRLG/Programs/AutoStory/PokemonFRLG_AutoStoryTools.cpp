@@ -1260,6 +1260,10 @@ namespace{
 //  "warp_at_end": the leg ends by pushing into a door or onto a mat. If the
 //  screen fades right at the end, the warp already started (the input
 //  lasted a little long). Returns true then.
+//  "warp_step_next": after this run, one more step goes onto a warp tile
+//  (LegEnd::WARP_STEP). If the run already went that one tile further and
+//  the screen changed at its end, the warp came during the run: returns
+//  true then, and that step is not taken.
 //  A trainer that came up to the player stays where it stopped and no
 //  longer wanders (trainer_see.c: SetTrainerMovementType()), and it may
 //  stand in the way: a picnicker or bird keeper on the walkways of Route 13.
@@ -1400,7 +1404,8 @@ bool step_back_onto_route(StoryRuntime& rt, DpadPosition direction, bool short_f
 bool walk_run(
     StoryRuntime& rt, const StoryLeg& leg, const StoryRun& run, uint16_t count,
     bool track, bool scene_at_end, bool warp_at_end, const std::string& where,
-    DpadPosition next_direction, uint16_t& next_reduce, uint16_t first = 0
+    DpadPosition next_direction, uint16_t& next_reduce, uint16_t first = 0,
+    bool warp_step_next = false
 ){
     //  For the next run: this one, and whether it may have ended one tile
     //  off (see StoryRuntime::last_run_off).
@@ -1578,6 +1583,26 @@ bool walk_run(
                 }
             }
             rt.console.log("The warp started at the end of the run.");
+            return true;
+        }
+        //  The run went one tile further than timed, onto the warp tile the
+        //  leg's last step was to go onto, and the screen changed at its
+        //  end without a battle: that was the warp. Taking the step then
+        //  walks on in the new map, and no warp comes. (Route 16, the way
+        //  to the HM02 house, 14 December 2026: "Ran up: 7 of 7 (video
+        //  unsure) - 128 px (8 tiles), screen changed", then three steps up
+        //  out of the gate on the other side, "Stepping onto the warp did
+        //  not warp".)
+        if (warp_step_next && remaining == 0 && made == moves && a.event == RunEvent::NONE &&
+            a.lost && !a.measured && !leg.dark && !surf && tiles_per_move == 1 &&
+            std::abs(a.pixels) >= (moves + 1) * AutoStoryScroll::TILE_PIXELS - AutoStoryScroll::TILE_PIXELS / 4 &&
+            std::abs(a.pixels) < (moves + 2) * AutoStoryScroll::TILE_PIXELS - AutoStoryScroll::TILE_PIXELS / 4
+        ){
+            rt.console.log(
+                "The run went one tile further, onto the warp, and the screen changed: the warp came during the run.",
+                COLOR_ORANGE
+            );
+            rt.steps++;
             return true;
         }
 
@@ -2277,8 +2302,19 @@ void walk_leg(StoryRuntime& rt, const StoryScript& script, int32_t leg_index){
             if (count > 0){
                 warped_early = walk_run(
                     rt, leg, run, count, track, scene_at_end, warp_at_end, leg.name,
-                    next_direction, reduce_next, made_before
+                    next_direction, reduce_next, made_before, onto_warp
                 );
+            }
+            if (onto_warp && warped_early){
+                //  The run already went onto the warp (see walk_run()).
+                wait_warp_step(rt, leg.dark || leg.dest_dark, leg.preview, leg.name);
+                warped_early = false;
+                warped = true;
+                if (!battle_instead_of_warp(rt, leg.dark || leg.dest_dark, leg.name)){
+                    break;
+                }
+                //  It was a battle after all: the step onto the warp again.
+                warped = false;
             }
             if (onto_warp){
                 const bool surf = run.kind == RunKind::SURF || run.kind == RunKind::SURF_CHECKED;
