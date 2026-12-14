@@ -40,6 +40,18 @@ bool story_new_game(StoryRuntime& rt, const std::string& player, const std::stri
 //  Returns whether all three were read as wanted.
 bool story_check_options(StoryRuntime& rt, bool has_pokemon = true);
 
+//  "Game language": Automatic. The language of the game by the words of the
+//  menu on the screen now (the load menu, the start menu; read with the
+//  Latin letters of the English OCR). Found: story_set_language(), and
+//  rt.find_language is off. A language the AutoStory has no words for
+//  (French, German, Italian): UserSetupError. Nothing to do without
+//  rt.find_language. Returns whether it was found.
+bool story_find_language(StoryRuntime& rt, const char* where);
+
+//  The same from the overworld: START, the start menu read, B. For a run
+//  that found the language at no load menu.
+bool story_find_language_in_start_menu(StoryRuntime& rt);
+
 
 }
 }

@@ -67,6 +67,7 @@
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryBattle.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryMemory.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryTools.h"
+#include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryWords.h"
 #include "PokemonFRLG_ClaudeRules.h"
 #include "PokemonFRLG_ClaudePlays.h"
 
@@ -1205,6 +1206,7 @@ void ClaudePlays::program(SingleSwitchProgramEnvironment& env, ProControllerCont
     story_memory_reset();
     home_black_border_check(env.console, context);
 
+    story_set_language(Language::English);
     //  The game's language: chosen, or found on the screen.
     switch ((GameLanguage)GAME_LANGUAGE){
     case GameLanguage::AUTOMATIC:{
@@ -1226,6 +1228,10 @@ void ClaudePlays::program(SingleSwitchProgramEnvironment& env, ProControllerCont
     case GameLanguage::ITALIAN:     session.language = Language::Italian; break;
     case GameLanguage::JAPANESE:    session.language = Language::Japanese; break;
     }
+    //  The AutoStory's routines read the game's text with the words of its
+    //  language where they have them (English and Spanish; the others: the
+    //  English words, as before).
+    story_set_language(session.language);
 
     FrlgGame game(session, &layer, &keyboard.takeover());
     FrlgHost host(session, &stats, &keyboard.takeover());

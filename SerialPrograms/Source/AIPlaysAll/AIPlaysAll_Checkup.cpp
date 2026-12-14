@@ -52,6 +52,8 @@
 #include "Assistant/Assistant_Settings.h"
 #include "ClaudePlays/ClaudePlays_Consoles.h"
 #include "VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudeRules.h"
+#include "VideoGames/PokemonFRLG/Inference/PokemonFRLG_GameNames.h"
+#include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryWords.h"
 #include "AIPlaysAll_Brownout.h"
 #include "AIPlaysAll_CaptureCards.h"
 #include "AIPlaysAll_CardColors.h"
@@ -274,6 +276,17 @@ CheckResult check_own_tests(){
         const std::string report = NintendoSwitch::PokemonFRLG::claude_rules_test_failures();
         if (!report.empty()){
             failed += "what Claude may not do in FireRed and LeafGreen";
+            tell(report);
+        }
+    }
+    {
+        //  The AutoStory in another language of the game: its words, the
+        //  game's names of items and moves.
+        const std::string report =
+            NintendoSwitch::PokemonFRLG::story_words_test_failures() +
+            NintendoSwitch::PokemonFRLG::game_names_test_failures();
+        if (!report.empty()){
+            failed += "the words of the FireRed and LeafGreen languages";
             tell(report);
         }
     }

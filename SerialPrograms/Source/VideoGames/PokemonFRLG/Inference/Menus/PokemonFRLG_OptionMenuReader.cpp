@@ -45,9 +45,16 @@ const std::vector<OCR::TextColorRange>& VALUE_TEXT_FILTERS(){
     return filters;
 }
 
+//  The value as each language of the game writes it (option_menu.c's
+//  strings; the game's own text, see PokemonFRLG_GameNames.h for where it
+//  comes from): English, Spanish, French, German, Italian.
 struct OptionValue{
     std::string_view slug;
     std::string_view english;
+    std::string_view spanish;
+    std::string_view french;
+    std::string_view german;
+    std::string_view italian;
 };
 
 //  One matcher per item, so a value is only matched against its own row's.
@@ -74,14 +81,21 @@ public:
 
 private:
     static JsonObject dictionary(const std::vector<OptionValue>& values){
-        JsonObject english;
-        for (const OptionValue& value : values){
-            JsonArray names;
-            names.push_back(std::string(value.english));
-            english[std::string(value.slug)] = std::move(names);
-        }
         JsonObject json;
-        json["eng"] = std::move(english);
+        auto add = [&](const char* code, std::string_view OptionValue::*name){
+            JsonObject language;
+            for (const OptionValue& value : values){
+                JsonArray names;
+                names.push_back(std::string(value.*name));
+                language[std::string(value.slug)] = std::move(names);
+            }
+            json[code] = std::move(language);
+        };
+        add("eng", &OptionValue::english);
+        add("spa", &OptionValue::spanish);
+        add("fra", &OptionValue::french);
+        add("deu", &OptionValue::german);
+        add("ita", &OptionValue::italian);
         return json;
     }
 
@@ -113,11 +127,22 @@ struct OptionItem{
 };
 
 const OptionItem& option_item(OptionMenuItem item){
-    static const OptionItem text_speed("TEXT SPEED", 0, {{"slow", "Slow"}, {"mid", "Mid"}, {"fast", "Fast"}}, -0.25);
+    //  (French, German and Italian show the text speed as 1, 2, 3.)
+    static const OptionItem text_speed("TEXT SPEED", 0, {
+        {"slow", "Slow", "Lenta", "1", "1", "1"},
+        {"mid", "Mid", "Media", "2", "2", "2"},
+        {"fast", "Fast", "R\xc3\xa1pida", "3", "3", "3"},
+    }, -0.25);
     //  Two letters score at most log10(1/25): an exact "ON" (console B,
     //  2026-11-02) is -1.398, short of the others' -1.40.
-    static const OptionItem battle_scene("BATTLE SCENE", 1, {{"on", "On"}, {"off", "Off"}}, -1.30);
-    static const OptionItem battle_style("BATTLE STYLE", 2, {{"shift", "Shift"}, {"set", "Set"}}, -1.40);
+    static const OptionItem battle_scene("BATTLE SCENE", 1, {
+        {"on", "On", "S\xc3\xad", "Oui", "Ein", "S\xc3\xac"},
+        {"off", "Off", "No", "Non", "Aus", "No"},
+    }, -1.30);
+    static const OptionItem battle_style("BATTLE STYLE", 2, {
+        {"shift", "Shift", "Cambio", "Choix", "Wechsel", "Scegli"},
+        {"set", "Set", "Mantener", "Defini", "Folge", "Fisso"},
+    }, -1.40);
     switch (item){
     case OptionMenuItem::TEXT_SPEED:
         return text_speed;

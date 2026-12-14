@@ -49,6 +49,8 @@
 #include "VideoGames/PokemonFRLG/Programs/PokemonFRLG_SafariOptimalAction.h"
 #include "Pokemon/Inference/Pokemon_NameReader.h"
 #include "PokemonFRLG_AutoStoryMemory.h"
+#include "VideoGames/PokemonFRLG/Inference/PokemonFRLG_GameNames.h"
+#include "PokemonFRLG_AutoStoryWords.h"
 #include "PokemonFRLG_AutoStoryNameMark.h"
 #include "PokemonFRLG_AutoStorySafari.h"
 #include "PokemonFRLG_AutoStoryBattle.h"
@@ -233,6 +235,8 @@ const OCR::SmallDictionaryMatcher& move_matcher(){
         }
         JsonObject root;
         root["eng"] = JsonValue(std::move(english));
+        //  The same moves by their names in the other languages of the game.
+        game_names_add_languages(root, GameNameKind::MOVE);
         return OCR::SmallDictionaryMatcher(root);
     }();
     return matcher;
@@ -252,7 +256,7 @@ int token_to_move(const std::string& token){
 int read_move_name(Logger& logger, const ImageViewRGB32& image, const std::vector<OCR::TextColorRange>& filters){
     ImageRGB32 ready = preprocess_for_ocr(image);
     OCR::StringMatchResult result = move_matcher().match_substring_from_image_multifiltered(
-        &logger, Language::English, ready, filters, -1.0, 0.5, 0.01, 0.50
+        &logger, story_language(), ready, filters, -1.0, 0.5, 0.01, 0.50
     );
     if (result.results.empty()){
         return -1;
@@ -437,7 +441,7 @@ std::string read_name_text(ConsoleHandle& console, const ImageViewRGB32& frame){
     }
     ImageRGB32 ready = preprocess_for_ocr(name);
     OCR::StringMatchResult result = species_name_reader().read_substring(
-        console.logger(), Language::English, ready,
+        console.logger(), story_language(), ready,
         DARK_TEXT_FILTERS(),
         0.01, 0.50, WildEncounterReader::MAX_LOG10P
     );
@@ -466,7 +470,7 @@ const SpeciesInfo* read_opponent(
     VideoSnapshot screen = console.video().snapshot();
     WildEncounterReader reader(COLOR_RED);
     PokemonFRLG_WildEncounter encounter = reader.read_encounter_with_reader(
-        console.logger(), Language::English, screen, species_name_reader()
+        console.logger(), story_language(), screen, species_name_reader()
     );
     slug = encounter.name;
     if (!known.empty() && slug != known){
@@ -557,7 +561,10 @@ const SpeciesInfo* read_opponent(
     return info;
 }
 
-std::string read_text(ConsoleHandle& console, const ImageFloatBox& box, bool bright, Language language = Language::English){
+std::string read_text(ConsoleHandle& console, const ImageFloatBox& box, bool bright, Language language = Language::None){
+    if (language == Language::None){
+        language = story_language();
+    }
     StoryMemoryScope memory_scope("reading text");
     VideoSnapshot screen = console.video().snapshot();
     ImageViewRGB32 image = game_box(screen, box);
@@ -566,17 +573,13 @@ std::string read_text(ConsoleHandle& console, const ImageFloatBox& box, bool bri
     ImageRGB32 bw = bright
         ? to_blackwhite_rgb32_range(image, true, combine_rgb(180, 180, 180), combine_rgb(255, 255, 255))
         : to_blackwhite_rgb32_range(image, true, combine_rgb(0, 0, 0), combine_rgb(128, 128, 128));
-    std::string text = OCR::ocr_read(language, bw, OCR::PageSegMode::SINGLE_BLOCK);
-    std::string lower;
-    for (char c : text){
-        lower += c == '\n' ? ' ' : (char)std::tolower((unsigned char)c);
-    }
-    return lower;
+    //  Lower case, the accents of the other languages gone (story_says()).
+    return story_fold(OCR::ocr_read(language, bw, OCR::PageSegMode::SINGLE_BLOCK));
 }
 
 bool menu_is_safari(ConsoleHandle& console){
     std::string text = read_text(console, MENU_FIRST_OPTION_BOX, false);
-    return text.find("ball") != std::string::npos;
+    return story_says(text, "ball");
 }
 
 
@@ -1093,7 +1096,8 @@ std::vector<SafariBattleMenuOption> safari_table_actions(
     std::string problem;
     try{
         //  Read once (23 small files). If that fails it is tried again at
-        //  the next battle.
+        //  the next battle. (One table for every language but Japanese,
+        //  which the AutoStory does not read.)
         static const SafariOptimalAction table(Language::English);
         const auto actions = table.get_optimal_actions(
             console, name, std::max(1, std::min(AutoStorySafari::BALLS_A_GAME, balls_left))
@@ -1255,7 +1259,7 @@ int pick_party_slot(ConsoleHandle& console, ProControllerContext& context, int p
             }
             const std::string text = read_text(console, PARTY_MESSAGE_BOX, false);
             auto has = [&](const char* words){
-                return text.find(words) != std::string::npos;
+                return story_says(text, words);
             };
             const bool no_energy = has("energy") || has("left to") || has("has no");
             if (has("already")){
@@ -1322,20 +1326,20 @@ enum class Question{
 Question read_question(ConsoleHandle& console, std::string& text){
     text = read_text(console, BATTLE_TEXT_BOX, true);
     console.log("Question: " + text);
-    if (text.find("stop") != std::string::npos){
+    if (story_says(text, "stop")){
         return Question::STOP_LEARNING;
     }
-    if (text.find("delete") != std::string::npos || text.find("room") != std::string::npos ||
-        text.find("forget") != std::string::npos){
+    if (story_says(text, "delete") || story_says(text, "room") ||
+        story_says(text, "forget")){
         return Question::DELETE_MOVE;
     }
-    if (text.find("next") != std::string::npos){
+    if (story_says(text, "next")){
         return Question::USE_NEXT;
     }
-    if (text.find("change") != std::string::npos || text.find("switch") != std::string::npos){
+    if (story_says(text, "change") || story_says(text, "switch")){
         return Question::SWITCH;
     }
-    if (text.find("nickname") != std::string::npos){
+    if (story_says(text, "nickname")){
         return Question::NICKNAME;
     }
     return Question::UNKNOWN;
@@ -1372,6 +1376,13 @@ void handle_move_learning(
         std::string name;
         for (const char* p = moves[i].name; *p; p++){
             name += (char)std::tolower((unsigned char)*p);
+        }
+        //  The game's name in its language (folded as the question is).
+        if (story_language() != Language::English){
+            const std::string local = story_fold(game_move_name(story_language(), i));
+            if (!local.empty()){
+                name = local;
+            }
         }
         if (name.size() > best_len && question.find(name) != std::string::npos){
             best_len = name.size();
@@ -1416,7 +1427,7 @@ std::string read_bag_text(ConsoleHandle& console){
 //  a ball to throw (the SAFARI BALL works only in the Safari Zone).
 int ball_rank(const std::string& text){
     auto has = [&](const char* word){
-        return text.find(word) != std::string::npos;
+        return story_says(text, word);
     };
     if (has("safari") || has("camouflage")){
         return 0;
@@ -1576,7 +1587,7 @@ BagUse throw_best_ball(ConsoleHandle& console, ProControllerContext& context, bo
 //  one (Revive, Ether, status medicine).
 int heal_rank(const std::string& text){
     auto has = [&](const char* word){
-        return text.find(word) != std::string::npos;
+        return story_says(text, word);
     };
     if (has("faint") || has("revive") || has(" pp") || has("level")){
         return 0;
@@ -1587,13 +1598,16 @@ int heal_rank(const std::string& text){
     if (has("fully restores the hp") || has("fully restores hp")){
         return 999;     //  MAX POTION
     }
-    //  "It restores the HP of one POKeMON by 200 points." (and the drinks)
-    const size_t by = text.find(" by ");
+    //  "It restores the HP of one POKeMON by 200 points." (and the drinks;
+    //  Spanish: "... restaura 200 PS de un POKeMON.")
+    size_t by_length = 0;
+    const size_t by = story_find(text, " by ", &by_length);
     if (by == std::string::npos || !has("point")){
         return 0;
     }
     int value = 0;
-    for (size_t i = by + 4; i < text.size() && i < by + 9; i++){
+    const size_t from = by + by_length;
+    for (size_t i = from; i < text.size() && i < from + 5; i++){
         const char c = text[i];
         if (c >= '0' && c <= '9'){
             value = value * 10 + (c - '0');
@@ -1661,7 +1675,7 @@ BagUse heal_in_battle(ConsoleHandle& console, ProControllerContext& context, boo
 //  ("base ATTACK stat"), DIRE HIT or GUARD SPEC.
 bool x_item_matches(char letter, const std::string& text){
     auto has = [&](const char* word){
-        return text.find(word) != std::string::npos;
+        return story_says(text, word);
     };
     if (has("base") || has("critical") || has("reduction") || !(has("in battle") || has("wears off") || has("withdrawn"))){
         return false;
@@ -1842,11 +1856,9 @@ std::string read_people_text(ConsoleHandle& console, const ImageFloatBox& box){
         ImageRGB32 bw = kind == 0
             ? to_blackwhite_rgb32_range(image, true, combine_rgb(0, 0, 0), combine_rgb(140, 170, 255))
             : to_blackwhite_rgb32_range(image, true, combine_rgb(0, 0, 0), combine_rgb(255, 128, 128));
-        const std::string text = OCR::ocr_read(Language::English, bw, OCR::PageSegMode::SINGLE_BLOCK);
-        std::string lower;
+        const std::string lower = story_fold(OCR::ocr_read(story_language(), bw, OCR::PageSegMode::SINGLE_BLOCK));
         int letters = 0;
-        for (char c : text){
-            lower += c == '\n' ? ' ' : (char)std::tolower((unsigned char)c);
+        for (char c : lower){
             letters += std::isalpha((unsigned char)c) ? 1 : 0;
         }
         if (letters > most){
@@ -2130,11 +2142,7 @@ StoryBattleResult run_story_battle(
     //  there, and every reset to it failed the walk out of the gym.)
     bool foe_beaten = false;
     auto note_win = [&](const std::string& text){
-        if (text.find("defeated") != std::string::npos ||
-            text.find("for winning") != std::string::npos ||
-            text.find("derrotado") != std::string::npos ||
-            text.find("por ganar") != std::string::npos
-        ){
+        if (story_says(text, "defeated") || story_says(text, "for winning")){
             if (!foe_beaten){
                 console.log("The trainer is beaten: " + text);
             }
@@ -2303,7 +2311,7 @@ StoryBattleResult run_story_battle(
         //  advance arrow, so none of the above sees it: without this the
         //  wait ran out first, some 15 seconds for each of its two pages
         //  (MajorLOL's build 158 log, 4 December 2026: 30 seconds a level).
-        BattleLevelUpWatcher level_up_window(COLOR_RED, BattleLevelUpDialog::either, Language::English);
+        BattleLevelUpWatcher level_up_window(COLOR_RED, BattleLevelUpDialog::either, story_language());
         const int level_up_index = (int)callbacks.size();
         callbacks.emplace_back(level_up_window);
         //  While catching: the bag, open when it should not be. An A meant
@@ -2384,7 +2392,7 @@ StoryBattleResult run_story_battle(
                 //  there), a level-up window or overworld text: not free to
                 //  move. Left to the loop, which knows what to do with each.
                 VideoSnapshot screen = console.video().snapshot();
-                BattleLevelUpDetector level_up(COLOR_RED, BattleLevelUpDialog::either, Language::English);
+                BattleLevelUpDetector level_up(COLOR_RED, BattleLevelUpDialog::either, story_language());
                 BattleDialogDetector battle_text(COLOR_RED);
                 WhiteDialogDetector white_dialog(COLOR_RED);
                 battle_goes_on = !screen ||
@@ -3343,25 +3351,25 @@ StoryBattleResult run_story_battle(
                 //  "PLAYER is out of usable POKeMON! PLAYER whited out!"
                 std::string text = read_text(console, BATTLE_TEXT_BOX, true);
                 note_win(text);
-                if (text.find("whited") != std::string::npos ||
-                    text.find("blacked") != std::string::npos ||
-                    text.find("usable") != std::string::npos
+                if (story_says(text, "whited") ||
+                    story_says(text, "blacked") ||
+                    story_says(text, "usable")
                 ){
                     console.log("The party fainted: " + text, COLOR_RED);
                     lost = true;
                 }
-                if (text.find("grew to") != std::string::npos){
+                if (story_says(text, "grew to")){
                     memory.level_up_seen = true;
                     memory.level_ups++;
                     memory.member_moves_known = false;
                 }
-                if (text.find("trying to learn") != std::string::npos){
+                if (story_says(text, "trying to learn")){
                     memory.learner = text;
                 }
                 if (balls_thrown > 0){
                     //  "Gotcha! X was caught!" ("It appeared to be caught!"
                     //  is one that broke free.)
-                    if (text.find("gotcha") != std::string::npos || text.find("was caught") != std::string::npos){
+                    if (story_says(text, "gotcha") || story_says(text, "was caught")){
                         if (!shiny_caught){
                             console.log(legendary || (dex_catch && !memory.shiny) ? "Caught it!" : "Caught the shiny Pokemon!", COLOR_BLUE);
                             //  Whatever the time: the POKeDEX page and the
@@ -3372,19 +3380,19 @@ StoryBattleResult run_story_battle(
                         shiny_catching = false;
                     }
                     //  "X was transferred to BILL's PC." (the party is full)
-                    if (text.find("transferred") != std::string::npos || text.find("pc was full") != std::string::npos){
+                    if (story_says(text, "transferred") || story_says(text, "pc was full")){
                         memory.shiny_to_pc = true;
                     }
                     //  The ghost: "It dodged the thrown BALL! This POKeMON can't be caught!"
-                    if (text.find("dodged") != std::string::npos){
+                    if (story_says(text, "dodged")){
                         shiny_catching = false;
                     }
                 }
                 //  "ANNOUNCER: You're out of SAFARI BALLS! Game over!": the
                 //  battle ends, then the game takes the player out to the
                 //  gate.
-                if (text.find("game over") != std::string::npos ||
-                    (text.find("out of") != std::string::npos && text.find("safari") != std::string::npos)
+                if (story_says(text, "game over") ||
+                    (story_says(text, "out of") && story_says(text, "safari"))
                 ){
                     console.log("The Safari Game is over: no SAFARI BALLs left.", COLOR_BLUE);
                     memory.safari_over = true;
@@ -3433,7 +3441,7 @@ StoryBattleResult run_story_battle(
             //  The level-up window over the right of the screen (the stat
             //  gains, then the new stats). It hides the advance arrow. A
             //  goes on.
-            BattleLevelUpDetector level_up(COLOR_RED, BattleLevelUpDialog::either, Language::English);
+            BattleLevelUpDetector level_up(COLOR_RED, BattleLevelUpDialog::either, story_language());
             if (level_up.detect(screen)){
                 seen_battle = true;
                 battle_confirmed = true;

@@ -33,6 +33,7 @@
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryMemory.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryScript.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryTools.h"
+#include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryWords.h"
 #include "PokemonFRLG_LevelTrainer.h"
 
 namespace PokemonAutomation{
@@ -279,6 +280,9 @@ void LevelTrainer::program(SingleSwitchProgramEnvironment& env, ProControllerCon
 
     StoryRuntime rt(env.console, context);
     rt.standalone = true;
+    //  The English game (the AutoStory's words in English; a run of the
+    //  AutoStory before may have set another language).
+    story_set_language(Language::English);
     rt.segment_id = "Level Trainer";
     rt.has_dex = true;
     rt.encounter_check = Milliseconds((int64_t)(uint16_t)GRASS_STEP_CHECK_MS);
