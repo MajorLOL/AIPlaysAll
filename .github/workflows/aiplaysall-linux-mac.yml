@@ -180,6 +180,10 @@ jobs:
       #  Ubuntu 24.04 has no SDL3 (the gamepad of the PC as a controller):
       #  the Linux build is without it. Tesseract and OpenCV come from the
       #  system; ONNX Runtime is downloaded by the CMake project.
+      #  libopenh264-7 and ffmpeg (with x264): the H.264 encoders on the
+      #  processor, which the stream without OBS uses when the graphics chip
+      #  has none (as on these machines): the setup test encodes two seconds
+      #  with each.
       - name: Install dependencies (Linux)
         if: runner.os == 'Linux'
         run: |
@@ -187,7 +191,7 @@ jobs:
           sudo apt-get install -y ccache libopencv-dev libsystemd-dev libtesseract-dev libleptonica-dev \
             libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
             libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libfuse2 patchelf \
-            libva2 libva-drm2 libva-x11-2 libvdpau1 libpulse0 libegl1 libgl1
+            libva2 libva-drm2 libva-x11-2 libvdpau1 libpulse0 libegl1 libgl1 libopenh264-7 ffmpeg
           echo "PA_SDL=OFF" >> $GITHUB_ENV
 
       - name: Install dependencies (macOS)
@@ -271,6 +275,25 @@ jobs:
             fi
             echo "::endgroup::"
           done
+          #  Linux: the stream without OBS was really encoded (with OpenH264
+          #  and with x264 of the system's ffmpeg, these machines have no
+          #  graphics chip for it), and Qt's FFmpeg
+          #  has the encoder for Intel's and AMD's graphics (VAAPI).
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            grep -rh "H.264 encoders in FFmpeg\|OpenH264:\|H.264 on " tests/setup-test* || true
+            if ! grep -rq "H.264 on the processor (OpenH264)" tests/setup-test*; then
+              echo "::error::The stream without OBS did not encode with OpenH264."
+              failed="$failed stream-openh264"
+            fi
+            if ! grep -rq "H.264 on the processor (x264 of ffmpeg)" tests/setup-test*; then
+              echo "::error::The stream without OBS did not encode with x264 of the system's ffmpeg."
+              failed="$failed stream-x264"
+            fi
+            if ! grep -rq "H.264 encoders in FFmpeg:.*h264_vaapi" tests/setup-test*; then
+              echo "::error::Qt's FFmpeg has no h264_vaapi (Intel/AMD)."
+              failed="$failed stream-vaapi"
+            fi
+          fi
           if [ -n "$failed" ]; then
             echo "Failed:$failed"
             exit 1
