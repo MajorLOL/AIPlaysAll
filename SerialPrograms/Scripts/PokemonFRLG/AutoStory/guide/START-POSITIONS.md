@@ -594,11 +594,11 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 
 | Start at step | Place | Tile (x, y) | Facing | Why | Next step |
 |---|---|---|---|---|---|
-| **1** | Route 16 House | (4, 3) | up | Start of the segment (the segment before saves here) | WALK: GameCornerRocket_Out |
+| **1** | Route 16 House | (2, 2) | right | Start of the segment (the segment before saves here) | WALK: GameCornerRocket_Out |
 
-**Step 1:** Route 16 House (4, 3), facing up
+**Step 1:** Route 16 House (2, 2), facing right
 
-![C5_01_HIDEOUT_LIFT_KEY step 1](images/Route16_House_4_3_up.png)
+![C5_01_HIDEOUT_LIFT_KEY step 1](images/Route16_House_2_2_right.png)
 
 ## C5_02_HIDEOUT_GIOVANNI
 
