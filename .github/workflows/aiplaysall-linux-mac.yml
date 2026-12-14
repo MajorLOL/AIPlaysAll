@@ -178,6 +178,20 @@ jobs:
           modules: 'qtmultimedia qtserialport'
           cache: true
 
+      #  Which media backends Qt for ARM brought, and what they miss: the
+      #  films and the capture card's picture need one.
+      - name: Qt media plugins (Linux on ARM)
+        if: matrix.name == 'Linux-ARM'
+        shell: bash
+        run: |
+          ls -la "$QT_ROOT_DIR/plugins/multimedia" || echo "Qt for ARM has no media plugins."
+          for f in "$QT_ROOT_DIR"/plugins/multimedia/*.so; do
+            [ -f "$f" ] || continue
+            echo "---- $f"
+            ldd "$f" | grep -E "not found|ffmpeg|libav" || true
+          done
+          ls "$QT_ROOT_DIR/lib" | grep -iE "^lib(av|sw)" || echo "No FFmpeg libraries in Qt's lib folder."
+
       #  Ubuntu 24.04 has no SDL3 (the gamepad of the PC as a controller):
       #  the Linux build is without it. Tesseract and OpenCV come from the
       #  system; ONNX Runtime is downloaded by the CMake project.
