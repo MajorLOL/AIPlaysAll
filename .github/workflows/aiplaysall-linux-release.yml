@@ -9,16 +9,16 @@ name: AIPlaysAll - Linux build to the release
 # Linux and macOS build" builds the same commit with that version (it reads
 # the tag that the Windows workflow reserved) and keeps each build as an
 # artifact of its run: "AIPlaysAll-Linux" (x86-64), "AIPlaysAll-Linux-ARM"
-# (aarch64), "AIPlaysAll-macOS" (Apple Silicon) and "AIPlaysAll-macOS-Intel".
-# Once the Windows build has published, this takes those artifacts and adds
-# them to the release: for Linux the .tar.gz to download by hand and the .zip
+# (aarch64) and "AIPlaysAll-macOS" (Apple Silicon).
+# Once that run has finished (all its builds), this takes those artifacts and adds them to
+# the release that the Windows build published: for Linux the .tar.gz to download by hand and the .zip
 # that the program downloads, for macOS the .dmg (experimental, not signed by
 # Apple), each with its SHA-256. A build of another version, or one that
 # failed, is not added; the others still are.
 
 on:
   workflow_run:
-    workflows: ['AIPlaysAll - Windows build']
+    workflows: ['AIPlaysAll - Linux and macOS build']
     types: [completed]
     branches: [main]
   workflow_dispatch:
@@ -36,9 +36,9 @@ concurrency:
 
 jobs:
   attach:
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion != 'cancelled' && github.event.workflow_run.conclusion != 'skipped')
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 150
     steps:
       - name: Find the release and the Linux build
         id: find
@@ -60,10 +60,17 @@ jobs:
             echo "No build tag on $SHA: nothing to add to."
             exit 0
           fi
-          if ! gh api "repos/$REPO/releases/tags/$TAG" --silent 2> /dev/null; then
-            echo "$TAG has no release: nothing to add to."
-            exit 0
-          fi
+          #  The Windows build publishes the release after its tests: wait
+          #  for it a while.
+          for TRY in $(seq 1 60); do
+            gh api "repos/$REPO/releases/tags/$TAG" --silent 2> /dev/null && break
+            if [ "$TRY" = 60 ]; then
+              echo "$TAG has no release: nothing to add to."
+              exit 0
+            fi
+            echo "$TAG has no release yet; waiting."
+            sleep 60
+          done
           echo "The release: $TAG ($SHA)."
           #  The run of the Linux build of this commit (a push to main),
           #  waited for while it still runs.
@@ -89,8 +96,8 @@ jobs:
 
       #  Each build of the run that succeeded, with the version of the
       #  release: Linux x86-64 (the program on Linux updates itself with its
-      #  zip), macOS on Apple Silicon, and (experimental) Linux on ARM and
-      #  macOS on an Intel Mac. A build that failed or says another version
+      #  zip), macOS on Apple Silicon, and (experimental) Linux on ARM.
+      #  A build that failed or says another version
       #  is left out with a warning; the others are still added.
       - name: Add the builds to the release
         if: steps.find.outputs.run != ''
@@ -105,14 +112,14 @@ jobs:
           added=""
           #  The build's name in the run, its artifact, the file that says its version.
           for BUILD in "Linux AIPlaysAll-Linux-build.txt" "Linux-ARM AIPlaysAll-Linux-build.txt" \
-                       "macOS AIPlaysAll-macOS-build.txt" "macOS-Intel AIPlaysAll-macOS-build.txt"; do
+                       "macOS AIPlaysAll-macOS-build.txt"; do
             NAME="${BUILD%% *}"
             VERSION_FILE="${BUILD#* }"
             CONCLUSION=$(echo "$JOBS" | jq -r --arg n "$NAME" '[.jobs[] | select(.name | endswith(", " + $n + ")"))] | first | .conclusion // empty')
             if [ "$CONCLUSION" != "success" ]; then
               #  A run that waited behind a newer push to main is cancelled
-              #  before it starts; Linux on ARM and the Intel Mac are not built
-              #  for every commit before 14 December 2026.
+              #  before it starts; Linux on ARM is not built for every
+              #  commit before 14 December 2026.
               echo "::warning::The $NAME build of $TAG did not succeed (${CONCLUSION:-not built}): it is not added."
               continue
             fi

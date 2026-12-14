@@ -8,6 +8,7 @@
 #include <QThread>
 #include <QThreadPool>
 #include <QFileInfo>
+#include <QLibrary>
 #include <QLibraryInfo>
 #include <QTimer>
 #include <QQuickWidget>
@@ -880,7 +881,7 @@ int main(int argc, char *argv[]){
     // Qt multimedia, default to gstreamer to prevent flickering
     // Easier than the alternative which is compiling qt6multimedia with QT_DEFAULT_MEDIA_BACKEND
     // See: https://doc.qt.io/qt-6.5/qtmultimedia-index.html
-    //  AIPlaysAll: only when Qt has that backend. Qt's own builds (aqtinstall,
+    //  AIPlaysAll: only when Qt has that backend and it loads. Qt's own builds (aqtinstall,
     //  and so the AppImage) ship only the FFmpeg backend on Linux; forcing
     //  gstreamer there left no media player at all (no films, no sound).
     if (qEnvironmentVariableIsEmpty("QT_MEDIA_BACKEND")){
@@ -894,9 +895,15 @@ int main(int argc, char *argv[]){
             folders.append(exe_folder + "/../plugins");
         }
         for (const QString& folder : folders){
-            if (QFileInfo::exists(folder + "/multimedia/libgstreamermediaplugin.so")){
-                qputenv("QT_MEDIA_BACKEND", "gstreamer");
-                break;
+            //  Only a plugin that loads: Qt for ARM ships the gstreamer plugin
+            //  without the GStreamer libraries it needs.
+            const QString plugin = folder + "/multimedia/libgstreamermediaplugin.so";
+            if (QFileInfo::exists(plugin)){
+                QLibrary library(plugin);
+                if (library.load()){
+                    qputenv("QT_MEDIA_BACKEND", "gstreamer");
+                    break;
+                }
             }
         }
     }
