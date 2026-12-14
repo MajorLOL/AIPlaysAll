@@ -32,7 +32,7 @@ body:
     id: board
     attributes:
       label: Board
-      description: What pressed the buttons, with its USB chip if you know it. Or "none" (sys-botbase, Luma3DS, phone over a Raspberry Pi).
+      description: What pressed the buttons, with its USB chip if you know it. Or "none" (sys-botbase, Luma3DS, phone over USB).
       placeholder: "ESP32-S3 (CH340)"
     validations:
       required: true

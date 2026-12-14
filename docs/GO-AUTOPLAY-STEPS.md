@@ -344,9 +344,9 @@ Pokémon GO is closed and started again (as in *Starting the app*), then play go
 
 ### Too hot
 
-**When:** *Pause when the phone or the Pi gets too hot* is on and the phone reaches 43 °C or the Pi 82 °C.
+**When:** *Pause when the phone gets too hot* is on and the phone reaches 43 °C.
 
-The bot waits until both have cooled down, then goes on.
+The bot waits until it has cooled down, then goes on.
 
 **In the log:** `heat:`, `pausing until it is below`, `heat: going on after`
 

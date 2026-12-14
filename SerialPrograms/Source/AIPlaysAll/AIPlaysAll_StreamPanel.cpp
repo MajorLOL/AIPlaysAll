@@ -773,8 +773,8 @@ void secret_box(QWidget* page, QVBoxLayout* layout, SecretBox box){
     });
     QObject::connect(test_button, &QPushButton::clicked, field, [=](bool){
         //  Something typed and not saved: Test checks that, not the saved one
-        //  (Dennis, 11 December 2026: "Test" passed on what was saved, and
-        //  what he had typed was the Client ID).
+        //  (MajorLOL, 11 December 2026: "Test" passed on what was saved, and
+        //  what they had typed was the Client ID).
         const QString value = typed();
         if (box.check && !value.isEmpty()){
             check_typed(value, nullptr);
@@ -1068,8 +1068,8 @@ QWidget* with_tabs(
 
 namespace{
 
-//  The chat between runs (13 December 2026, Dennis: "!help and !detour do
-//  nothing in the chat"; his AutoStory had stopped, the stream was still
+//  The chat between runs (13 December 2026, MajorLOL: "!help and !detour do
+//  nothing in the chat"; their AutoStory had stopped, the stream was still
 //  live, and a program's Stream reads the chat only while it runs). While
 //  the stream is live, the chat may deviate, and no program reads the chat
 //  (Twitch::program_reads_chat(), in any installation), a Stream "between

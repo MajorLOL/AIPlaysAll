@@ -84,7 +84,7 @@ bool quests_due(Map::Host& host, const State& state, const cv::Mat& img);
 QString claim_quests(Map::Host& host, State& state);
 
 
-//  ---- the eggs (6 December, Dennis): the egg with the fewest km that has no incubator goes into one that costs nothing (only one with 'N USE'
+//  ---- the eggs (6 December, MajorLOL): the egg with the fewest km that has no incubator goes into one that costs nothing (only one with 'N USE'
 //  under it, or the infinite one; never one with a price in PokéCoins, and a screen that sells something is never touched).  map -> main menu ->
 //  POKÉMON -> tab EGGS -> the egg -> its page ('Use an Incubator to hatch this Egg.') -> an incubator of the row INCUBATORS -> (INCUBATE) -> the map.
 //  The eggs of Bonus Storage cannot be incubated and are left alone.

@@ -12,7 +12,7 @@
  *
  *  run_one_game(): one app: the game is started again, the battles are fought first (when they are chosen and this is the app for them), the teams are brought
  *  up to date (when it is time), then step after step (the plain bot) until the run is switched off, the app has nothing to do any more (storage and bag
- *  full), or the run time is up: a catch is finished (finish_catch()), the game is closed and the run ends.  Each app also has a time of its own (Dennis,
+ *  full), or the run time is up: a catch is finished (finish_catch()), the game is closed and the run ends.  Each app also has a time of its own (MajorLOL,
  *  8 December 2026: the first app used the whole run time): the minutes set for it ("daily_app_min"), or an equal share of what is left of the run time;
  *  when that is up the game is closed the same way and the next app plays.  The time of every app is counted, written
  *  to the file now and then, and kept when the bot is started again.  A Pokémon of a reward of the battles is caught and the battles go on, three times
@@ -102,7 +102,7 @@ public:
     //  The battles of the run for this app (auto_battle()): they ask the run for beat() now and then, stop() and time_up() to know when to end.  Throws
     //  std::runtime_error when they fail.
     virtual Start::AutoBattle auto_battle(const QString& package, const Beat& beat, const Ask& stop, const Ask& time_up) = 0;
-    //  The bag first (gamebot.bag_before_battles(), Dennis 6 December): looked at, and cleaned up when it is full, before the teams and the battles.
+    //  The bag first (gamebot.bag_before_battles(), MajorLOL 6 December): looked at, and cleaned up when it is full, before the teams and the battles.
     virtual void bag_before_battles() = 0;
     //  Is it time to bring the teams up to date (teams_due()), and doing it (teams_refresh()).
     virtual bool teams_due(const QString& package) = 0;

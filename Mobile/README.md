@@ -1,7 +1,8 @@
 # Mobile: the phone's side of AIPlaysAll
 
-AIPlaysAll plays Pokémon GO on an Android phone that is plugged into a Raspberry Pi (or into the computer itself). The Pi
-only gives the picture of the phone and its taps; AIPlaysAll, on the computer, looks and decides (the C++ in
+AIPlaysAll plays Pokémon GO on an Android phone that is plugged into the computer's USB (since 12 December 2026 the
+only way; a Raspberry Pi is no longer offered for the phone). AIPlaysAll gets the picture and gives the taps itself, and
+looks and decides (the C++ in
 `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGo*`). See [the Auto play guide](../docs/GO-AUTOPLAY.md).
 
 > **Read this first.** Automating Pokémon GO is against Niantic's Terms of Service. Accounts that use it can be warned,
