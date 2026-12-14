@@ -25,9 +25,12 @@ Dependencies, as in Pokémon Automation:
 | [miniz](https://github.com/richgel999/miniz) | MIT |
 | [mGBA](https://mgba.io/) 0.10 (libmgba, only its Game Boy Advance core, for the built-in mGBA; AIPlaysAll's own addition) | MPL 2.0; inside it blip_buf (LGPL 2.1 or later) and inih (New BSD) |
 | [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) (the OCR models of the Packages) | Apache 2.0 |
+| [libdatachannel](https://github.com/paullouisageneau/libdatachannel) 0.25 (WebRTC data channels for player 2 over the internet; AIPlaysAll's own addition) | MPL 2.0; inside it libjuice (MPL 2.0), usrsctp (BSD 3-Clause) and plog (MIT) |
+| [Mbed TLS](https://github.com/Mbed-TLS/mbedtls) 3.6 (the encryption (DTLS) of that connection) | Apache 2.0 |
+| [cloudflared](https://github.com/cloudflare/cloudflared) (downloaded on the first invitation of player 2, checked by its SHA-256, not shipped) | Apache 2.0 |
 | [OpenH264](https://github.com/cisco/openh264) 2.6 headers (`3rdParty/OpenH264-2.6`, AIPlaysAll's own addition: Linux loads the OpenH264 library that is on the computer for the stream without OBS; the library is not shipped) | BSD 2-Clause |
 
-mGBA is not kept in this repository: the build downloads the release tag named in [SerialPrograms/cmake/Mgba.cmake](../SerialPrograms/cmake/Mgba.cmake) from [github.com/mgba-emu/mgba](https://github.com/mgba-emu/mgba) and links it, unmodified, into the program. That is also where its source is for whoever gets a build (MPL 2.0, section 3.2). The program loads only a game file you choose; no game, BIOS or picture of a game comes with it.
+mGBA is not kept in this repository: the build downloads the release tag named in [SerialPrograms/cmake/Mgba.cmake](../SerialPrograms/cmake/Mgba.cmake) from [github.com/mgba-emu/mgba](https://github.com/mgba-emu/mgba) and links it, unmodified, into the program. That is also where its source is for whoever gets a build (MPL 2.0, section 3.2). libdatachannel and Mbed TLS are the same: the build downloads the tags named in [SerialPrograms/cmake/DataChannel.cmake](../SerialPrograms/cmake/DataChannel.cmake) and links them unmodified. The program loads only a game file you choose; no game, BIOS or picture of a game comes with it.
 
 Each release also carries a software bill of materials, `AIPlaysAll-Windows.sbom.cdx.json` (CycloneDX 1.6): the components of the zip with their versions, licenses and the SHA-256 of the precompiled files, made by [.github/scripts/sbom.py](../.github/scripts/sbom.py) from the files that pin them.
 

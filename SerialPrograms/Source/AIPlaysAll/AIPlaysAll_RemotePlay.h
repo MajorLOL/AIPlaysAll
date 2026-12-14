@@ -1,0 +1,226 @@
+/*  AIPlaysAll Remote Play: a second player over the internet
+ *
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
+ *  (https://github.com/PokemonAutomation/).
+ *
+ *  Player 1 plays with a controller of their own in the console; the board is
+ *  the second controller, and a friend somewhere else plays it from a browser
+ *  (Dennis, 14 December 2026). Experimental: not tried on a console or over
+ *  the internet yet.
+ *
+ *  The fastest way there is the one cloud gaming takes: WebRTC, peer to peer
+ *  over UDP (libdatachannel, cmake/DataChannel.cmake):
+ *
+ *    - The friend opens a link and gives the code. The page makes a WebRTC
+ *      offer and posts it, with the code, to a small web server of this
+ *      program that listens on 127.0.0.1 only; a Cloudflare quick tunnel
+ *      (cloudflared, outgoing only, no port opened in the router) gives that
+ *      server an https address. The answer goes back the same way. After that
+ *      the tunnel carries nothing: browser and program talk directly.
+ *    - The controller: a data channel without order and without resending.
+ *      Each message is the whole state of the pad (decode_pad()), so a lost one
+ *      costs nothing: the next one, at most 50 ms later, has it all. It goes
+ *      straight to the board of the program that is open (set_target()), not
+ *      through a virtual gamepad.
+ *    - The picture of the capture card: a second such channel, a JPEG of each
+ *      frame (offer(), from CardFeed::offer()); a frame is left out while the
+ *      one before is still under way, so nothing waits in a queue.
+ *
+ *  Security (Dennis, 14 December 2026: "kijk ook naar de veiligheid"):
+ *
+ *    - The code: 10 characters, about 49 bits, made by the system's random
+ *      generator, compared in constant time. It is in the part of the link
+ *      after "#", which the browser does not send to any server (Cloudflare
+ *      does not see it in an address); the page posts it in the body.
+ *    - Ten wrong codes and the invitation is withdrawn for everybody (behind
+ *      the tunnel every request comes from 127.0.0.1, so a lock per address
+ *      would not hold); unused, it ends after 30 minutes; Stop ends it at once.
+ *    - The server answers two pages and one POST, nothing else: none of the
+ *      program's settings, logs or other pages. Its answers forbid other sites
+ *      to frame or script it (Content-Security-Policy), the POST must come
+ *      from the page itself (Origin) as JSON, at most 32 KB.
+ *    - The connection is encrypted (DTLS); its fingerprint comes with the
+ *      answer over https, so nobody in between can take it over.
+ *    - Player 2 works the controller and nothing else; HOME and Capture are
+ *      left out unless the host allows them (the HOME menu has the shop and
+ *      the console's settings). While a program runs on the console, nothing
+ *      of player 2 reaches it.
+ *    - What goes out: the addresses of this computer on the home network are
+ *      taken out of the answer; the public address is seen by player 2, as in
+ *      every peer-to-peer game.
+ *    - cloudflared is a pinned release, checked with its SHA-256 before every
+ *      start, and runs only while the invitation is open.
+ *
+ */
+
+#ifndef PokemonAutomation_AIPlaysAll_RemotePlay_H
+#define PokemonAutomation_AIPlaysAll_RemotePlay_H
+
+#include <stdint.h>
+#include <functional>
+#include <map>
+#include <string>
+#include <vector>
+#include <QString>
+#include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProControllerState.h"
+
+class QVideoFrame;
+class QWidget;
+
+namespace PokemonAutomation{
+
+class ControllerInputState;
+
+namespace AIPlaysAll{
+namespace RemotePlay{
+
+
+//  ---- the controller over the wire
+
+//  A message of the channel "pad": 16 bytes, little-endian.
+//      0       1: the state of the pad
+//      1       version, 1
+//      2-3     a number that counts up (older ones are left out)
+//      4-7     the buttons, as NintendoSwitch::Button
+//      8       the d-pad, as NintendoSwitch::DpadPosition (8: none)
+//      9-12    left x, left y, right x, right y, -127 to 127 (y: up)
+//      13-15   0
+//  A ping is 2 and 8 bytes of the page's own (16 in all is not needed: 9);
+//  the program sends it back as 3 with the same bytes.
+constexpr size_t PAD_MESSAGE_SIZE = 16;
+constexpr uint8_t PAD_STATE = 1;
+constexpr uint8_t PAD_PING = 2;
+constexpr uint8_t PAD_PONG = 3;
+
+struct PadPacket{
+    uint16_t sequence = 0;
+    uint32_t buttons = 0;
+    uint8_t dpad = 8;
+    int8_t left_x = 0;
+    int8_t left_y = 0;
+    int8_t right_x = 0;
+    int8_t right_y = 0;
+};
+
+//  False: not a state of the pad (wrong size, type, version or d-pad).
+bool decode_pad(const uint8_t* data, size_t size, PadPacket& packet);
+std::vector<uint8_t> encode_pad(const PadPacket& packet);
+//  "sequence" came after "last" (with the wrap at 65536).
+bool is_newer(uint16_t sequence, uint16_t last);
+//  The buttons player 2 may press: those of a Pro Controller, without HOME and
+//  Capture unless "allow_home".
+uint32_t allowed_buttons(bool allow_home);
+NintendoSwitch::ProControllerState pad_state(const PadPacket& packet, bool allow_home);
+
+
+//  ---- the code
+
+//  "ABCDE-FGHJK": 10 of 31 letters and digits that are not mistaken for each
+//  other (no 0/O, 1/I/L).
+std::string make_code();
+//  Upper case, without spaces and dashes.
+std::string clean_code(const std::string& code);
+//  The same code, compared in constant time.
+bool same_code(const std::string& a, const std::string& b);
+
+enum class CodeCheck{
+    OK,
+    WRONG,
+    WITHDRAWN,      //  ten wrong codes
+    EXPIRED,        //  30 minutes without a player
+    NONE,           //  no invitation open
+};
+
+class Invite{
+public:
+    static constexpr int MAX_WRONG = 10;
+    static constexpr int64_t UNUSED_MS = 30 * 60 * 1000;
+
+    void open(const std::string& code, int64_t now_ms);
+    void close();
+    bool is_open() const{ return !m_code.empty(); }
+    const std::string& code() const{ return m_code; }
+    //  A player joined (the 30 minutes no longer count).
+    void used(){ m_used = true; }
+    CodeCheck check(const std::string& code, int64_t now_ms);
+    int wrong() const{ return m_wrong; }
+
+private:
+    std::string m_code;
+    int64_t m_opened_ms = 0;
+    int m_wrong = 0;
+    bool m_withdrawn = false;
+    bool m_used = false;
+};
+
+
+//  ---- the answer that goes out
+
+//  The answer without the candidates of this computer's own network (10.x,
+//  172.16-31.x, 192.168.x, 169.254.x, fc00::/7, fe80::/10).
+std::string without_local_candidates(const std::string& sdp);
+bool is_private_address(const std::string& address);
+
+
+//  ---- the web server (127.0.0.1)
+
+struct HttpRequest{
+    std::string method;
+    std::string path;
+    std::map<std::string, std::string> headers;     //  names in lower case
+    std::string body;
+};
+//  A request out of the bytes read so far. 0: more is needed; 1: "request"
+//  is whole; -1: not one this server takes (too large, malformed).
+int parse_request(const std::string& bytes, HttpRequest& request);
+
+struct HttpResponse{
+    int status = 200;
+    std::string content_type;
+    std::string body;
+};
+//  The bytes of a response, with the headers of security.
+std::string http_bytes(const HttpResponse& response);
+//  The POST /offer comes from the page itself: its Origin is the address of
+//  the Host it was sent to.
+bool same_origin(const HttpRequest& request);
+//  GET / and /p2.js; whatever else, but the POST, is 404 (405 for another method).
+//  False for the POST /offer, which the server answers itself.
+bool static_response(const HttpRequest& request, HttpResponse& response);
+
+
+//  ---- the board
+
+//  What gets the state of player 2's pad: the controller of the program that
+//  is open (MainWindow sets it when a program opens and clears it before it
+//  closes). Returns why it was not sent, empty when it was.
+using Target = std::function<std::string(const ControllerInputState& state)>;
+void set_target(Target target);
+void clear_target();
+//  A program runs on the console: nothing of player 2 reaches it.
+void set_busy(bool busy);
+
+//  A picture of the capture card (CardFeed::offer()). Any thread; returns at once.
+void offer(const QVideoFrame& frame);
+
+
+//  ---- the panel
+
+QWidget* make_remote_play_panel(QWidget* parent);
+//  The invitation is open (for the window: closing it ends the invitation).
+bool is_active();
+void stop_all();
+
+//  For a test with a real browser on this computer: the invitation without
+//  the tunnel, whose page keeps the local addresses. The port of the page.
+uint16_t start_local_for_test(std::string& code);
+
+//  The checks of --setup-test: the wire, the code, the server, and, in a build
+//  with libdatachannel, a whole connection on this computer.
+int run_remote_play_self_check(QString& log);
+
+
+}
+}
+}
+#endif
