@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <condition_variable>
 #include <cstdlib>
 #include <memory>
@@ -512,7 +513,13 @@ async function join() {
     }
     pad.onmessage = (e) => {
       const b = new DataView(e.data);
-      if (b.byteLength === 9 && b.getUint8(0) === 3) $('rtt').textContent = 'Delay: ' + Math.round(performance.now() - b.getFloat64(1, true)) + ' ms';
+      if (b.byteLength === 9 && b.getUint8(0) === 3) {
+        const ms = Math.round(performance.now() - b.getFloat64(1, true));
+        $('rtt').textContent = 'Delay: ' + ms + ' ms';
+        //  The program keeps it for its run health.
+        const r = new DataView(new ArrayBuffer(3)); r.setUint8(0, 7); r.setUint16(1, Math.min(ms, 60000), true);
+        if (pad.readyState === 'open') pad.send(r.buffer);
+      }
     };
     video.onmessage = (e) => { source = 'JPEG'; pending = e.data; frames++; if (!drawing) draw(); };
     pc.onconnectionstatechange = () => {
@@ -759,6 +766,14 @@ struct Board{
     std::string last_refusal;   //  under lock
 };
 Board g_boards[SEATS];
+//  For the run health (coop_delays()): whether a friend is connected on a seat
+//  and the delay their page told last; for a gamepad here, the time its states
+//  took to reach the board since the last look.
+std::atomic<bool> g_line_up[SEATS];
+std::atomic<int> g_line_ms[SEATS] = {-1, -1, -1};
+std::atomic<uint64_t> g_pad_us_sum[SEATS];
+std::atomic<uint64_t> g_pad_us_count[SEATS];
+std::atomic<int> g_pad_ms_last[SEATS] = {-1, -1, -1};
 std::atomic<bool> g_busy(false);        //  a program runs on player 2's board
 std::atomic<bool> g_allow_home(false);
 
@@ -1026,6 +1041,10 @@ public:
         m_pc->onStateChange([weak](rtc::PeerConnection::State state){
             if (std::shared_ptr<Peer> self = weak.lock()){
                 self->m_state.store((int)state);
+                g_line_up[self->m_seat].store(state == rtc::PeerConnection::State::Connected);
+                if (state != rtc::PeerConnection::State::Connected){
+                    g_line_ms[self->m_seat].store(-1);
+                }
                 if (state == rtc::PeerConnection::State::Connected){
                     log("connected, peer to peer.", COLOR_DARKGREEN);
                 }else if (state == rtc::PeerConnection::State::Failed){
@@ -1236,6 +1255,10 @@ private:
                     }
                     return;
                 }
+                if (bytes->size() == 3 && data[0] == PAD_DELAY){
+                    g_line_ms[seat].store(std::min(60000, (int)(data[1] | (data[2] << 8))));
+                    return;
+                }
                 if (bytes->size() == 9 && data[0] == PAD_PING){
                     if (std::shared_ptr<rtc::DataChannel> self = weak_channel.lock()){
                         rtc::binary pong = *bytes;
@@ -1253,6 +1276,8 @@ private:
             });
             channel->onClosed([seat]{
                 applier(seat).reset();
+                g_line_up[seat].store(false);
+                g_line_ms[seat].store(-1);
             });
             std::lock_guard<std::mutex> lg(m_lock);
             m_pad = std::move(channel);
@@ -1568,7 +1593,11 @@ public:
     Service() : QObject(QCoreApplication::instance()){
         //  A gamepad of this computer goes straight to the board of its seat.
         set_local_send([](int seat, const ProControllerState& state){
+            const auto start = std::chrono::steady_clock::now();
             send_to_board(seat, state);
+            const auto took = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start);
+            g_pad_us_sum[seat] += (uint64_t)took.count();
+            g_pad_us_count[seat]++;
         });
     }
     ~Service(){
@@ -2295,6 +2324,26 @@ bool is_active(){
     QPointer<Service>& instance = service_pointer();
     return !instance.isNull() && instance->phase() != Service::Phase::OFF && instance->phase() != Service::Phase::FAILED;
 }
+void coop_delays(CoopDelay out[SEATS]){
+    for (int seat = 0; seat < SEATS; seat++){
+        CoopDelay& delay = out[seat];
+        delay = CoopDelay();
+        if (!local_pad(seat).empty()){
+            delay.kind = CoopDelay::Kind::GAMEPAD;
+            const uint64_t count = g_pad_us_count[seat].exchange(0);
+            const uint64_t sum = g_pad_us_sum[seat].exchange(0);
+            if (count > 0){
+                //  Half the 8 ms between two readings, and the board.
+                g_pad_ms_last[seat].store((int)std::lround(4.0 + (double)sum / (double)count / 1000.0));
+            }
+            delay.ms = local_pad_connected(seat) ? g_pad_ms_last[seat].load() : -1;
+        }else if (g_line_up[seat].load()){
+            delay.kind = CoopDelay::Kind::INTERNET;
+            delay.ms = g_line_ms[seat].load();
+        }
+    }
+}
+
 void stop_all(){
     QPointer<Service>& instance = service_pointer();
     if (!instance.isNull()){
@@ -3117,6 +3166,20 @@ int run_remote_play_self_check(QString& log_text){
             }
             check(presses.load() >= 1, "player 2: a press over the connection reaches the board");
             check(pongs.load() >= 1, "player 2: a ping comes back (the page shows the delay)");
+            //  The page tells the delay it measured (300 ms): the run health has it.
+            rtc::binary told{(std::byte)PAD_DELAY, (std::byte)0x2C, (std::byte)0x01};
+            pad->send(told);
+            CoopDelay delays[SEATS];
+            for (int c = 0; c < 50; c++){
+                coop_delays(delays);
+                if (delays[0].ms == 300){
+                    break;
+                }
+                std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            }
+            check(delays[0].kind == CoopDelay::Kind::INTERNET && delays[0].ms == 300 &&
+                delays[1].kind == CoopDelay::Kind::NONE,
+                "player 2: the delay the page measured goes to the run health");
             check(pictures.load() >= 1, "player 2: a picture of 40 KB goes over the connection");
 
             //  H.264: the browser's channel is taken, a key frame is asked

@@ -29,6 +29,7 @@
 #include "CommonFramework/VideoPipeline/Backends/VideoFrameQt.h"
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_MemoryWatch.h"
+#include "AIPlaysAll_RemotePlay.h"
 #include "AIPlaysAll_RunHealth.h"
 #include "AIPlaysAll_Usage.h"
 
@@ -71,6 +72,12 @@ constexpr double GDI_GROWTH = 1000;
 constexpr double GDI_NEAR_LIMIT = 8000;         //  Windows stops at 10,000 a program
 constexpr double DISK_LOW_BYTES = 2 * GB;
 constexpr double CARD_LOW_SECONDS = 30;
+//  Co-op: a delay above this for a minute. Over the internet the round trip of
+//  the line (a game feels slow from about 150 ms); a gamepad here should take
+//  a few ms to reach the board.
+constexpr double COOP_INTERNET_HIGH_MS = 150;
+constexpr double COOP_GAMEPAD_HIGH_MS = 30;
+constexpr double COOP_HIGH_SECONDS = 60;
 constexpr size_t CARD_RECENT = 60;              //  10 minutes of samples
 constexpr size_t MAX_ROWS = 48 * 60;            //  two days of one row a minute
 //  The lamp of the programs page: amber from here, before a warning.
@@ -113,6 +120,7 @@ const char* health_warning_code(HealthWarning warning){
     case HealthWarning::HANDLES_GROW:   return "handles_grow";
     case HealthWarning::DISK_LOW:       return "disk_low";
     case HealthWarning::CARD_FPS_LOW:   return "card_fps_low";
+    case HealthWarning::COOP_DELAY_HIGH: return "coop_delay_high";
     }
     return "?";
 }
@@ -268,6 +276,14 @@ std::vector<HealthWarning> HealthRules::add(const HealthSample& sample){
     if (sample.phone_fps > 0){
         m_phone.add(sample.phone_fps);
     }
+    for (int seat = 0; seat < 3; seat++){
+        if (sample.coop_kind[seat] != 0){
+            m_coop_kind[seat] = sample.coop_kind[seat];
+        }
+        if (sample.coop_kind[seat] != 0 && sample.coop_ms[seat] >= 0){
+            m_coop[seat].add(sample.coop_ms[seat]);
+        }
+    }
 
     //  One point a minute: what can leak, and a row of the CSV.
     if (sample.program_cpu >= 0){
@@ -377,6 +393,19 @@ std::vector<HealthWarning> HealthRules::add(const HealthSample& sample){
         holds.insert(HealthWarning::CARD_FPS_LOW);
     }
 
+    //  Co-op: a player's delay high for a minute.
+    for (int seat = 0; seat < 3; seat++){
+        const double limit = sample.coop_kind[seat] == 2 ? COOP_GAMEPAD_HIGH_MS : COOP_INTERNET_HIGH_MS;
+        const bool high = sample.coop_kind[seat] != 0 && sample.coop_ms[seat] > limit;
+        if (held_for(high, m_coop_high_since[seat], sample.t, COOP_HIGH_SECONDS)){
+            m_coop_high_player = seat;
+            fire(HealthWarning::COOP_DELAY_HIGH, out);
+        }
+        if (high && m_coop_high_since[seat] >= 0 && sample.t - m_coop_high_since[seat] >= COOP_HIGH_SECONDS){
+            holds.insert(HealthWarning::COOP_DELAY_HIGH);
+        }
+    }
+
     m_active.clear();
     for (HealthWarning warning : holds){
         if (m_fired_in_run.count(warning) != 0){
@@ -432,6 +461,17 @@ std::string HealthRules::warning_text(HealthWarning warning) const{
         return "Run health: the capture card gives " + whole(s.card_fps) + " frames a second for 30 seconds, "
             "normally " + whole(m_card_normal) + ". The picture stutters: look at the processor (above), the "
             "USB cable and the USB port of the card.";
+    case HealthWarning::COOP_DELAY_HIGH:{
+        const int seat = std::clamp(m_coop_high_player, 0, 2);
+        const bool gamepad = s.coop_kind[seat] == 2;
+        return "Run health: co-op player " + std::to_string(seat + 2) + "'s delay stays above " +
+            whole(gamepad ? COOP_GAMEPAD_HIGH_MS : COOP_INTERNET_HIGH_MS) + " ms for a minute (now " +
+            whole(s.coop_ms[seat]) + " ms, " + (gamepad ? "a gamepad of this PC" : "over the internet") + "). " +
+            (gamepad
+                ? "The board takes long to take the presses: look at the processor (above) and the board's USB cable."
+                : "Their line is slow or far away: a cable instead of Wi-Fi on both sides helps, and closing what "
+                  "downloads or streams.");
+    }
     }
     return "Run health: ?";
 }
@@ -463,6 +503,13 @@ std::string HealthRules::log_line() const{
     }
     if (s.phone_fps >= 0){
         line += "; phone " + fixed1(s.phone_fps) + " pictures/s";
+    }
+    for (int seat = 0; seat < 3; seat++){
+        if (s.coop_kind[seat] != 0){
+            line += "; co-op player " + std::to_string(seat + 2) + " " +
+                (s.coop_ms[seat] >= 0 ? whole(s.coop_ms[seat]) + " ms" : std::string("? ms")) +
+                (s.coop_kind[seat] == 2 ? " (gamepad)" : " (internet)");
+        }
     }
     return line;
 }
@@ -515,6 +562,18 @@ QStringList HealthRules::summary_lines() const{
         out << QString::fromStdString("Phone pictures a second: average " + fixed1(m_phone.sum / (double)m_phone.count) +
             ", lowest " + fixed1(m_phone.low) + ", now " + fixed1(std::max(0.0, m_last.phone_fps)));
     }
+    for (int seat = 0; seat < 3; seat++){
+        if (m_coop[seat].count > 0){
+            out << QString::fromStdString(
+                "Co-op player " + std::to_string(seat + 2) + " (" +
+                (m_coop_kind[seat] == 2 ? "a gamepad of this PC, gamepad to board" : "over the internet, round trip") +
+                "): average " + whole(m_coop[seat].sum / (double)m_coop[seat].count) + " ms, lowest " +
+                whole(m_coop[seat].low) + ", highest " + whole(m_coop[seat].high) + ", now " +
+                (m_last.coop_kind[seat] != 0 && m_last.coop_ms[seat] >= 0 ? whole(m_last.coop_ms[seat]) + " ms" : std::string("not playing")) +
+                " (" + std::to_string(m_coop[seat].count) + " samples)"
+            );
+        }
+    }
     if (!m_runs.empty()){
         std::string runs;
         for (const std::string& run : m_runs){
@@ -551,7 +610,7 @@ QString HealthRules::csv() const{
     if (m_rows.empty()){
         return QString();
     }
-    std::string out = "time,program_mb,committed_mb,pc_memory_pct,program_cpu_pct,pc_cpu_pct,threads,handles,gdi,disk_free_gb,card_fps,phone_fps\n";
+    std::string out = "time,program_mb,committed_mb,pc_memory_pct,program_cpu_pct,pc_cpu_pct,threads,handles,gdi,disk_free_gb,card_fps,phone_fps,coop2_ms,coop3_ms,coop4_ms\n";
     auto number = [](double value, bool decimal){
         return value < 0 ? std::string() : decimal ? fixed1(value) : whole(value);
     };
@@ -569,6 +628,9 @@ QString HealthRules::csv() const{
         out += "," + number(s.disk_free >= 0 ? (double)s.disk_free / GB : -1, true);
         out += "," + number(s.card_fps, true);
         out += "," + number(s.phone_fps, true);
+        for (int seat = 0; seat < 3; seat++){
+            out += "," + number(s.coop_kind[seat] != 0 ? s.coop_ms[seat] : -1, false);
+        }
         out += "\n";
     }
     return QString::fromStdString(out);
@@ -841,6 +903,16 @@ void run_watch(){
         }
         last_phone = phone;
         last_time = now;
+
+        //  Co-op: the delay of each player (AIPlaysAll_RemotePlay.h).
+        {
+            RemotePlay::CoopDelay delays[RemotePlay::SEATS];
+            RemotePlay::coop_delays(delays);
+            for (int seat = 0; seat < 3 && seat < RemotePlay::SEATS; seat++){
+                sample.coop_kind[seat] = (int)delays[seat].kind;
+                sample.coop_ms[seat] = delays[seat].ms;
+            }
+        }
 
         //  Where the processor goes, by part and by thread (AIPlaysAll_Usage.h).
         usage_sample(
@@ -1315,6 +1387,42 @@ int run_health_tests(QStringList& report){
         steady.passed = true;
         rules.set_reaction(steady);
         check(rules.lamp(why) == HealthLamp::GREEN, "a steady reaction time stays green");
+    }
+
+    //  Co-op: player 2 over the internet gets slow for two minutes; player 3
+    //  plays with a gamepad here at 5 ms all along.
+    {
+        HealthRules rules;
+        int fired = 0;
+        size_t others = 0;
+        std::string text;
+        for (double t = 10; t <= 1200; t += 10){
+            HealthSample s = quiet(t);
+            s.coop_kind[0] = 1;
+            s.coop_ms[0] = t > 1000 && t <= 1120 ? 220 : 60;
+            s.coop_kind[1] = 2;
+            s.coop_ms[1] = 5;
+            for (HealthWarning warning : rules.add(s)){
+                if (warning == HealthWarning::COOP_DELAY_HIGH){
+                    fired++;
+                    text = rules.warning_text(warning);
+                }else{
+                    others++;
+                }
+            }
+        }
+        check(fired == 1 && others == 0, "a co-op player slow for two minutes gives one warning");
+        check(text.find("player 2") != std::string::npos && text.find("over the internet") != std::string::npos,
+            "the warning names the player and how they play (" + QString::fromStdString(text) + ")");
+        const QString report = rules.summary_lines().join("\n");
+        check(report.contains("Co-op player 2 (over the internet, round trip)") && report.contains("highest 220") &&
+            report.contains("Co-op player 3 (a gamepad of this PC") && !report.contains("Co-op player 4"),
+            "the report has the delay of each player who played");
+        const QString csv = rules.csv();
+        check(csv.startsWith("time,") && csv.section('\n', 0, 0).endsWith("coop2_ms,coop3_ms,coop4_ms") &&
+            csv.section('\n', 1, 1).endsWith(",60,5,"), "the CSV has the delay of players 2, 3 and 4");
+        check(rules.log_line().find("co-op player 2 60 ms (internet); co-op player 3 5 ms (gamepad)") != std::string::npos,
+            "the log line has the delays");
     }
     return failures;
 }
