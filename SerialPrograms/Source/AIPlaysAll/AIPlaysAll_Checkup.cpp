@@ -831,7 +831,7 @@ CheckResult check_models(const CheckupInputs& inputs){
     if (!missing.isEmpty()){
         return result("go_models", "Models of the Pokémon GO bot", CheckState::WARNING,
             say("Not in %1: %2. Without them AIPlaysAll cannot see the game of the phone.", {folder, missing.join(", ")}),
-            say("AIPlaysAll fetches them from the Raspberry Pi when a program needs them (the Pi makes them at its first start). If the Pi has none: run  bash Mobile/agent/make-models.sh  on the Pi.")
+            say("AIPlaysAll downloads them from GitHub (about 50 MB, once) when a Pokémon GO program needs them. Without internet: put the files of the release go-models-1 (github.com/MajorLOL/AIPlaysAll/releases) into this folder by hand.")
         );
     }
     return result("go_models", "Models of the Pokémon GO bot", CheckState::OK,

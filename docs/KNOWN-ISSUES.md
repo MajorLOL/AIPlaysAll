@@ -13,7 +13,6 @@ How to keep this list:
 
 - **FireRed / LeafGreen AutoStory** has run on a real Switch as far as the Elite Four (part of it from the saves of earlier runs), but still stops at some places; the [chapter guide](FRLG-AUTOSTORY.md) shows where it goes.
 - **Pokémon GO Auto play** has run on a few phones only, and some screens of the game are not known yet: it can stop on one of those and start the app again.
-- **Pokémon GO models** (the pictures it learns the screens from) are still only made on a Raspberry Pi; without one, copy them into `PokemonGo/models` yourself.
 - **Most consoles** other than the Switch have never been tried with a real console: expect setup problems, and tell us what you find.
 - **Linux and macOS** have not yet run with a board and a capture card on a real computer; the Mac app is not signed, so macOS warns about it.
 - **Streaming without OBS on Linux** uses NVIDIA's encoder, Intel's or AMD's (VAAPI), or else the processor: x264 if the package `ffmpeg` is installed, or OpenH264 if `libopenh264-7` (or `openh264`) is. Only the processor part is tested, on GitHub's machines; NVIDIA and VAAPI are untried on a real PC. Without any of them, stream with OBS.

@@ -917,9 +917,10 @@ private:
         return tesseract;
     }
 
-    //  The models that AIPlaysAll runs come from the Raspberry Pi when this computer does not have them (the Pi makes them
-    //  at its first start, Mobile/agent/make-models.sh): nothing to copy by hand.  A failure is said; the caller decides
-    //  whether the program can go on without them.
+    //  The models that AIPlaysAll runs are downloaded from GitHub when this computer does not have them (the release
+    //  go-models-1, made by the workflow aiplaysall-go-models.yml: there is no Raspberry Pi with the phone on USB).  When
+    //  GitHub cannot be reached and the phone is on an older Pi, the Pi's own (Mobile/agent/make-models.sh) are fetched.
+    //  Nothing to copy by hand.  A failure is said; the caller decides whether the program can go on without them.
     static void fetch_models(
         ProgramEnvironment& env, CancellableScope& scope, const QString& address, int port, const QString& token, const QString& folder
     ){
@@ -936,10 +937,16 @@ private:
         if (all){
             return;
         }
-        env.log("Fetching the models of the bot from the Raspberry Pi (about 50 MB, once)...");
+        env.log("Downloading the models of the bot from GitHub (about 50 MB, once)...");
         QString message;
-        const bool ok = fetch_mobile_models(address, port, token, models, message, [&]{ return scope.cancelled(); });
+        bool ok = download_mobile_models(models, message, [&]{ return scope.cancelled(); });
         scope.throw_if_cancelled();
+        if (!ok && !PhoneUsb::is_usb(address)){
+            env.log(message.toStdString(), COLOR_ORANGE);
+            env.log("Fetching them from the Raspberry Pi instead...");
+            ok = fetch_mobile_models(address, port, token, models, message, [&]{ return scope.cancelled(); });
+            scope.throw_if_cancelled();
+        }
         if (ok){
             env.log(message.toStdString());
         }else{
@@ -983,7 +990,7 @@ private:
             throw UserSetupError(
                 env.logger(),
                 "AIPlaysAll needs the models of the bot to see the map and the PokéStops (" + folder.toStdString() + "/models, the ONNX "
-                "files). AIPlaysAll fetches them from the Raspberry Pi, which makes them at its first start: see the line about the models above."
+                "files). AIPlaysAll downloads them from GitHub the first time (about 50 MB): see the line about the models above."
             );
         }
         PokemonGo::Phone::AgentHost phone(
@@ -1161,7 +1168,7 @@ private:
             throw UserSetupError(
                 env.logger(),
                 "AIPlaysAll needs the models of the bot to see the screens of the game (" + folder.toStdString() + "/models, the ONNX "
-                "files). AIPlaysAll fetches them from the Raspberry Pi, which makes them at its first start: see the line about the models above."
+                "files). AIPlaysAll downloads them from GitHub the first time (about 50 MB): see the line about the models above."
             );
         }
         PokemonGo::Phone::AgentHost phone(
@@ -1228,7 +1235,7 @@ private:
             throw UserSetupError(
                 env.logger(),
                 "AIPlaysAll needs the models of the bot to see the screens of the game (" + folder.toStdString() + "/models, the ONNX "
-                "files). AIPlaysAll fetches them from the Raspberry Pi, which makes them at its first start: see the line about the models above."
+                "files). AIPlaysAll downloads them from GitHub the first time (about 50 MB): see the line about the models above."
             );
         }
         PokemonGo::Phone::AgentHost phone(

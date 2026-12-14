@@ -4,7 +4,7 @@
 
 This project uses models and data from **RegiBot** (https://github.com/Juancavr6/RegiBot), which is released under the MIT License:
 
-- `model_classifier_screen_v5.tflite`, `model_detector_map_v2.tflite`, `model_detector_clickable_v2.tflite` and `model_detector_encounter.tflite` are **not** part of this repository. `agent/make-models.sh` downloads them from the RegiBot repository (and checks their SHA-256) to make the ONNX copies that AIPlaysAll runs.
+- `model_classifier_screen_v5.tflite`, `model_detector_map_v2.tflite`, `model_detector_clickable_v2.tflite` and `model_detector_encounter.tflite` are **not** part of this repository. The workflow `.github/workflows/aiplaysall-go-models.yml` downloads them from the RegiBot repository (and checks their SHA-256) to make the ONNX copies that AIPlaysAll runs, and publishes those copies with this notice on the release `go-models-1` of AIPlaysAll; the program downloads them from there. `agent/make-models.sh` does the same on an older Raspberry Pi.
 - `models/anchors.npz` (detector anchors) is derived from RegiBot's model files and are included here under the same MIT License.
 
 ```
