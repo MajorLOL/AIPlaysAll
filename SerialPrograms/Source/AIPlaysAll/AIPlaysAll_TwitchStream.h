@@ -171,6 +171,14 @@ public:
     FloatingPointOption MAX_COST;
     //  The most all detours of one run may cost together. 0: no limit.
     FloatingPointOption STREAM_BUDGET;
+    //  The commentator (AIPlaysAll_Commentary.h): a short line at a badge, a
+    //  lost battle, a shiny, the chat's vote... Off unless turned on.
+    BooleanCheckBoxOption COMMENTARY;
+    BooleanCheckBoxOption COMMENTARY_VOICE;
+    //  What Claude's lines may cost a day (US dollars). 0: only the
+    //  program's own lines.
+    FloatingPointOption COMMENTARY_DAY_BUDGET;
+    SimpleIntegerOption<uint16_t> COMMENTARY_PER_HOUR;
 };
 //  The one of the program, read from its file at the first call.
 TwitchStreamOption& global_twitch_settings();
@@ -306,6 +314,8 @@ private:
     std::atomic<bool> m_connected;
     //  The chat said that the channel was joined (on the thread only).
     bool m_joined = false;
+    //  The commentator's lines go to the chat (AIPlaysAll_Commentary.h).
+    uint64_t m_commentary_sink = 0;
     //  The badges of the story (on the thread only), and the last line, said
     //  as the stream ends: what the run did.
     BadgeWatch m_badges;

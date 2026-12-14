@@ -34,6 +34,7 @@
 #include "Common/Cpp/Logging/AbstractLogger.h"
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "AIPlaysAll/Assistant/Assistant_Settings.h"
+#include "AIPlaysAll_Commentary.h"
 #include "AIPlaysAll_Discord.h"
 #include "AIPlaysAll_DirectStreamScene.h"
 #include "AIPlaysAll_StoryProgress.h"
@@ -796,6 +797,32 @@ TwitchStreamOption::TwitchStreamOption()
         LockMode::LOCK_WHILE_RUNNING,
         5.00, 0, 1000
     )
+    , COMMENTARY(
+        "<b>Commentary (experimental):</b><br>A short reaction on the stream when a badge is won, a battle is "
+        "lost, a shiny shows up, the chat's vote is won, a detour ends, a rescue starts or the Champion is "
+        "beaten. Written by Claude (Claude Haiku, with your API key in the panel \"Claude\") within the budget "
+        "below; without a key or over the budget, a line of the program's own. Shown on the stream without "
+        "OBS and in the chat (when the program may answer there).",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        false
+    )
+    , COMMENTARY_VOICE(
+        "<b>Speak the commentary:</b><br>Windows' own voice says each line, in the sound of the stream without "
+        "OBS (the game is quieter while it speaks). Windows only.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        false
+    )
+    , COMMENTARY_DAY_BUDGET(
+        "<b>Most Claude's commentary may cost a day (US dollars):</b><br>Estimated from Anthropic's public "
+        "prices; a line costs about a tenth of a cent. 0: only the program's own lines, no tokens.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        0.10, 0, 10
+    )
+    , COMMENTARY_PER_HOUR(
+        "<b>Most lines of commentary an hour:</b><br>Events past this wait for the next hour without a line.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        6, 1, 30
+    )
 {
     PA_ADD_STATIC(TEXT);
     PA_ADD_OPTION(CHAT_DETOURS);
@@ -822,6 +849,10 @@ TwitchStreamOption::TwitchStreamOption()
     PA_ADD_OPTION(MODEL);
     PA_ADD_OPTION(MAX_COST);
     PA_ADD_OPTION(STREAM_BUDGET);
+    PA_ADD_OPTION(COMMENTARY);
+    PA_ADD_OPTION(COMMENTARY_VOICE);
+    PA_ADD_OPTION(COMMENTARY_DAY_BUDGET);
+    PA_ADD_OPTION(COMMENTARY_PER_HOUR);
 }
 
 namespace{
@@ -949,6 +980,12 @@ Stream::Stream(Logger& logger, const TwitchStreamOption& option, std::string gam
         m_direct_overlay = DirectStream::add_overlay_source([this]{
             return status();
         });
+        //  The commentator's lines in the chat (AIPlaysAll_Commentary.h).
+        if (m_answer && !m_token.empty()){
+            m_commentary_sink = Commentary::add_chat_sink([this](const std::string& line){
+                say(line);
+            });
+        }
     }
     if (m_channel.empty()){
         m_logger.log("Twitch: no channel is set: the chat is not read.", COLOR_ORANGE);
@@ -981,6 +1018,7 @@ Stream::Stream(Logger& logger, const TwitchStreamOption& option, std::string gam
 }
 
 Stream::~Stream(){
+    Commentary::remove_chat_sink(m_commentary_sink);
     DirectStream::remove_overlay_source(m_direct_overlay);
     //  What the run of the story did, as the last line (the program's
     //  progress has just ended: its last state is kept).
@@ -1055,6 +1093,7 @@ void Stream::apply(const PollEvent& event){
         m_cv.notify_all();
     }else if (event.winner){
         m_waiting = event.winner;
+        Commentary::comment_on(Commentary::Event::VOTE_WON, event.winner->idea);
         const std::string when = queued_when();
         m_logger.log(
             "Twitch: the chat chose \"" + event.winner->idea + "\" (by " + event.winner->by + ", " +
@@ -1462,6 +1501,11 @@ void Stream::record(bool reached, bool timed_out, bool stopped){
     record.stopped = stopped;
     record.used_ms = m_clock.running() ? m_clock.limit_ms() - m_clock.remaining_ms(now_ms()) : 0;
     record.when = QDateTime::currentSecsSinceEpoch();
+    if (!m_rescue_playing){
+        Commentary::comment_on(
+            reached ? Commentary::Event::DETOUR_REACHED : Commentary::Event::DETOUR_MISSED, m_playing.idea
+        );
+    }
     if (m_speedrun){
         m_bank_ms = next_bank(m_base_ms, m_clock.limit_ms(), record.used_ms, reached);
         if (m_bank_ms >= 1000 && can_answer()){

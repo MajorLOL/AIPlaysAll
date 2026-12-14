@@ -45,6 +45,8 @@
 #include "Pokemon/Pokemon_Strings.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Navigation.h"
 #include "AIPlaysAll/AIPlaysAll_AutoRestart.h"
+#include "AIPlaysAll/AIPlaysAll_Commentary.h"
+#include "AIPlaysAll/AIPlaysAll_Twitch.h"
 #include "AIPlaysAll/AIPlaysAll_StoryProgress.h"
 #include "AIPlaysAll/AIPlaysAll_TwitchChannel.h"
 #include "AIPlaysAll/AIPlaysAll_FrlgMemory.h"
@@ -1174,6 +1176,7 @@ void AutoStory::run_segment(
             const std::string badge = AIPlaysAll::badge_of_title(label);
             if (!badge.empty() && badge == AIPlaysAll::badge_of_title(segment.title)){
                 AIPlaysAll::story_progress_badge(badge);
+                AIPlaysAll::Commentary::comment_on(AIPlaysAll::Commentary::Event::BADGE, badge + " Badge");
             }
         }
         if (step.type != StepType::WALK && step.type != StepType::WAIT){
@@ -2470,6 +2473,7 @@ void AutoStory::run_segment(
             //  the reset below does again).
             if (step.p0 > 0){
                 env.log("Hall of Fame and credits: A now and then, then the save the game made is loaded.", COLOR_BLUE);
+                AIPlaysAll::Commentary::comment_on(AIPlaysAll::Commentary::Event::CHAMPION, "");
             }else{
                 env.log("Loading the save again (the map as the game sets it up).", COLOR_BLUE);
             }
@@ -4107,6 +4111,9 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 //  the whole League again.
                 rt.whited_out = false;
                 league_losses++;
+                AIPlaysAll::Commentary::comment_on(
+                    AIPlaysAll::Commentary::Event::BATTLE_LOST, AIPlaysAll::Twitch::place_for_viewers(segment.title)
+                );
                 const uint16_t extra = (uint16_t)std::min(30, (int)(uint16_t)EXTRA_LEVELS + 3);
                 EXTRA_LEVELS.set(extra);
                 env.log(
@@ -4149,6 +4156,11 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             }
             const bool whited_out = rt.whited_out;
             rt.whited_out = false;
+            if (whited_out){
+                AIPlaysAll::Commentary::comment_on(
+                    AIPlaysAll::Commentary::Event::BATTLE_LOST, AIPlaysAll::Twitch::place_for_viewers(segment.title)
+                );
+            }
             rt.talk_alt_back = DPAD_NONE;      //  The save is loaded again.
             //  The first walk since the start failed: the save is probably
             //  not where the start step expects the player (C15_01, made
@@ -4416,6 +4428,9 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                     }
                     env.log("Twitch: " + where + " failed twice. A rescue mission: the save is loaded, the chat gives a tip, and Claude tries.", COLOR_PURPLE);
                     reset_to_save();
+                    AIPlaysAll::Commentary::comment_on(
+                        AIPlaysAll::Commentary::Event::RESCUE, AIPlaysAll::Twitch::place_for_viewers(where)
+                    );
                     const AIPlaysAll::Twitch::Choice tip = twitch->rescue_vote(where, context);
                     const ChatDeviationResult rescue = play_chat_deviation(
                         env, context, *twitch, AIPlaysAll::Twitch::global_twitch_settings(),
@@ -4492,6 +4507,9 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                             COLOR_PURPLE
                         );
                         AIPlaysAll::story_progress_note("Stuck: Claude tries to get past " + where);
+                        AIPlaysAll::Commentary::comment_on(
+                            AIPlaysAll::Commentary::Event::RESCUE, AIPlaysAll::Twitch::place_for_viewers(where)
+                        );
                         reset_to_save();
                         const StoryRescueResult rescue = play_story_rescue(
                             env, context, story_rescue_goal(where, path, last_failure, limit_ms),

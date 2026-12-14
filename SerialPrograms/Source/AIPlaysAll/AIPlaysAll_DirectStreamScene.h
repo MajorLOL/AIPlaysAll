@@ -103,6 +103,10 @@ QImage draw_pause_card(
 //  card, or the phone, gave none for a few seconds): the last picture
 //  would stand still on the stream without a word.
 QImage draw_no_picture(const QSize& size, double scale, bool phone);
+//  A line of the commentator (AIPlaysAll_Commentary.h), as a card of its
+//  own at most "most_width" wide: laid at the bottom of the game, in the
+//  middle. "from_claude": Claude wrote it (the pill says so).
+QImage draw_commentary(const QString& text, bool from_claude, int most_width, double scale);
 
 
 //  Where the game is in a picture with black edges (a GBA game in the middle
