@@ -1,0 +1,21 @@
+{
+ "@what": "AIPlaysAll: añadir mandos y luces (placa/jugador conectado) en el panel Jugar juntos por internet, en este idioma.",
+ "Board connected (the board of the program that is open)": "Placa conectada (la placa del programa abierto)",
+ "No board yet: open a program of this console": "Aún no hay placa: abre un programa de esta consola",
+ "No board chosen": "Ninguna placa elegida",
+ "Board not connected: %1 is not on this computer": "Placa no conectada: %1 no está en este ordenador",
+ "The board on %1 is starting": "La placa en %1 está arrancando",
+ "Board connected on %1": "Placa conectada en %1",
+ "Player %1 is connected": "El jugador %1 está conectado",
+ "Player %1 is joining": "El jugador %1 se está uniendo",
+ "Waiting for player %1": "Esperando al jugador %1",
+ "Not invited": "Sin invitar",
+ "Controller of player %1": "Mando del jugador %1",
+ "Board: the board of the program that is open": "Placa: la placa del programa abierto",
+ "Board:": "Placa:",
+ "%1 (not connected)": "%1 (no conectado)",
+ "Buttons: pressed": "Botones: pulsados",
+ "Buttons: quiet": "Botones: en reposo",
+ "Copy the link (with the code in it) or read them the code.": "Copia el enlace (con el código dentro) o léele el código.",
+ "Add a controller (player %1)": "Añadir un mando (jugador %1)"
+}

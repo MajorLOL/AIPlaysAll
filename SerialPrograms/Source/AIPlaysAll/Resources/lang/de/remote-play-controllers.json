@@ -1,0 +1,21 @@
+{
+ "@what": "AIPlaysAll: Controller hinzufügen und Lämpchen (Board/Spieler verbunden) im Bereich Mitspielen über das Internet, in dieser Sprache.",
+ "Board connected (the board of the program that is open)": "Board verbunden (das Board des geöffneten Programms)",
+ "No board yet: open a program of this console": "Noch kein Board: Öffne ein Programm dieser Konsole",
+ "No board chosen": "Kein Board gewählt",
+ "Board not connected: %1 is not on this computer": "Board nicht verbunden: %1 ist nicht an diesem Computer",
+ "The board on %1 is starting": "Das Board an %1 startet",
+ "Board connected on %1": "Board verbunden an %1",
+ "Player %1 is connected": "Spieler %1 ist verbunden",
+ "Player %1 is joining": "Spieler %1 tritt bei",
+ "Waiting for player %1": "Warte auf Spieler %1",
+ "Not invited": "Nicht eingeladen",
+ "Controller of player %1": "Controller von Spieler %1",
+ "Board: the board of the program that is open": "Board: das Board des geöffneten Programms",
+ "Board:": "Board:",
+ "%1 (not connected)": "%1 (nicht verbunden)",
+ "Buttons: pressed": "Tasten: gedrückt",
+ "Buttons: quiet": "Tasten: ruhig",
+ "Copy the link (with the code in it) or read them the code.": "Kopiere den Link (mit dem Code darin) oder lies den Code vor.",
+ "Add a controller (player %1)": "Controller hinzufügen (Spieler %1)"
+}
