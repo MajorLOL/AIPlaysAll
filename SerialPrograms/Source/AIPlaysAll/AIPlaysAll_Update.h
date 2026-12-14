@@ -74,9 +74,10 @@ int build_of_this_program(const QString& build);
 //  The file of a release that is the program (what the workflow publishes).
 extern const char* const PACKAGE_FILE_NAME;     //  "AIPlaysAll-Windows.zip", "AIPlaysAll-Linux-x86_64.zip", "AIPlaysAll-Linux-aarch64.zip"
 
-//  The program can put a new build in place itself: on Windows, and on Linux
-//  when it runs as the AppImage of a release (not a build of one's own, not
-//  macOS yet).
+//  The program can put a new build in place itself: on Windows, on Linux
+//  when it runs as the AppImage of a release (not a build of one's own), and
+//  on macOS when it runs as the AIPlaysAll.app of a release from a folder
+//  that may be written.
 bool can_update_itself();
 //  The folder of the program (ends with "/"): where AIPlaysAll.exe is, or on
 //  Linux the folder of the AppImage (not the folder it is mounted in while it
@@ -135,7 +136,7 @@ bool release_has_package(const QJsonObject& release);
 //  is published as a pre-release, a beta is one that was made a release).
 //  On Windows and Linux a release without this system's package does not
 //  count either (release_has_package()), so that Linux is not offered a build
-//  it cannot download; macOS has no package yet and only gets the page.
+//  it cannot download (macOS: since 14 December 2026, the zip).
 //  False, with a reason, when the answer is not a list of releases.
 bool newest_build(const QByteArray& json, LatestBuild& latest, QString& error, UpdateChannel channel);
 
