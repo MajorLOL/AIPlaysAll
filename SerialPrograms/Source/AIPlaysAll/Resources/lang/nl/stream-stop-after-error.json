@@ -1,0 +1,4 @@
+{
+ "@what": "AIPlaysAll: de stream stoppen als een programma door een fout stopt, in deze taal.",
+ "<b>Stop the stream when a program stops by an error:</b><br>The stream shows the error for 30 seconds (the card \"PAUSED\"), then stops. Not when the program starts again by itself after the error (\"Start again by itself after an error\" of the AutoStory): only when it does not, or when that restart stops too. Never after Stop or a finished program, and not when another program starts within those 30 seconds.": "<b>De stream stoppen als een programma door een fout stopt:</b><br>De stream toont de fout 30 seconden (de kaart \"PAUSED\") en stopt dan. Niet als het programma na de fout vanzelf opnieuw start (\"Start again by itself after an error\" van de AutoStory): alleen als dat niet gebeurt, of als ook die herstart stopt. Nooit na Stop of een programma dat klaar is, en niet als binnen die 30 seconden een ander programma start."
+}
