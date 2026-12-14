@@ -5,7 +5,7 @@
  *
  *  Player 1 plays with a controller of their own in the console; the board is
  *  the second controller, and a friend somewhere else plays it from a browser
- *  (Dennis, 14 December 2026). Experimental: not tried on a console or over
+ *  (MajorLOL, 14 December 2026). Experimental: not tried on a console or over
  *  the internet yet.
  *
  *  The fastest way there is the one cloud gaming takes: WebRTC, peer to peer
@@ -26,7 +26,7 @@
  *      frame (offer(), from CardFeed::offer()); a frame is left out while the
  *      one before is still under way, so nothing waits in a queue.
  *
- *  Security (Dennis, 14 December 2026: "kijk ook naar de veiligheid"):
+ *  Security (MajorLOL, 14 December 2026: "kijk ook naar de veiligheid"):
  *
  *    - The code: 10 characters, about 49 bits, made by the system's random
  *      generator, compared in constant time. It is in the part of the link
