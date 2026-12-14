@@ -109,6 +109,10 @@ void SoundEncoder::open(bool opus){
         if (!own){
             ff.av_dict_set(&options, "application", "lowdelay", 0);
             ff.av_dict_set(&options, "frame_duration", "20", 0);
+        }else{
+            //  Its own looks ahead up to 157.5 ms by default (frames of 2.5 ms
+            //  in a queue): at most 20 ms, as libopus's pieces.
+            ff.av_dict_set(&options, "opus_delay", "20", 0);
         }
         const int result = ff.avcodec_open2(context, codec, &options);
         ff.av_dict_free(&options);
