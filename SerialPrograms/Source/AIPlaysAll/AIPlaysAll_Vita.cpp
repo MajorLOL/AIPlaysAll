@@ -141,10 +141,12 @@ bool read_plane(const QByteArray& data, qsizetype& at, QImage& plane){
     }
     QImage image((int)width, (int)height, QImage::Format_RGBA8888);
     //  GCC on ARM Linux takes constData() for QByteArray's 1-byte empty
-    //  string here, although the size is checked above (-Warray-bounds).
+    //  string here, although the size is checked above (-Warray-bounds,
+    //  -Wstringop-overread).
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Warray-bounds"
+#pragma GCC diagnostic ignored "-Wstringop-overread"
 #endif
     for (uint32_t row = 0; row < height; row++){
         memcpy(image.scanLine((int)row), data.constData() + at + stride * row, (size_t)width * 4);
