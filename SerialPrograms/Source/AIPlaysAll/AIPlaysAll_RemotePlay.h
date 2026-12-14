@@ -22,9 +22,13 @@
  *      costs nothing: the next one, at most 50 ms later, has it all. It goes
  *      straight to the board of the program that is open (set_target()), not
  *      through a virtual gamepad.
- *    - The picture of the capture card: a second such channel, a JPEG of each
- *      frame (offer(), from CardFeed::offer()); a frame is left out while the
- *      one before is still under way, so nothing waits in a queue.
+ *    - The picture of the capture card (offer(), from CardFeed::offer()): H.264
+ *      of up to 60 pictures a second from the video chip (QuickSync through
+ *      Media Foundation on Windows; AIPlaysAll_RemotePlayH264), on a channel
+ *      that keeps the order, unpacked by the browser's WebCodecs. While the
+ *      line is behind, the next picture is not made at all, so nothing waits
+ *      in a queue. A browser without WebCodecs, or one that cannot show it,
+ *      gets a JPEG of each frame on a channel without order instead.
  *
  *  Security (MajorLOL, 14 December 2026: "kijk ook naar de veiligheid"):
  *
@@ -91,6 +95,10 @@ constexpr size_t PAD_MESSAGE_SIZE = 16;
 constexpr uint8_t PAD_STATE = 1;
 constexpr uint8_t PAD_PING = 2;
 constexpr uint8_t PAD_PONG = 3;
+//  One byte alone: the browser asks for a key frame of the H.264 picture (4),
+//  or for JPEG because it cannot show the H.264 (5).
+constexpr uint8_t PAD_KEY = 4;
+constexpr uint8_t PAD_JPEG = 5;
 
 struct PadPacket{
     uint16_t sequence = 0;

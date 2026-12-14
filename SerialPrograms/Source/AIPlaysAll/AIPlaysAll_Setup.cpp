@@ -117,6 +117,7 @@
 #include "AIPlaysAll_RunHealth.h"
 #include "AIPlaysAll_RunStats.h"
 #include "AIPlaysAll_RemotePlay.h"
+#include "AIPlaysAll_RemotePlayH264.h"
 #include "AIPlaysAll_Usage.h"
 #include "AIPlaysAll_DiskCleanup.h"
 #include "AIPlaysAll_ImageShrink.h"
@@ -20859,6 +20860,12 @@ int run_setup_test(QApplication& application, const QString& folder){
         QString player2_log;
         const int player2_failed = RemotePlay::run_remote_play_self_check(player2_log);
         checker.check(player2_failed == 0, "player 2 over the internet (code, pad, page, a real connection):\n" + player2_log);
+
+        QString player2_h264_log;
+        const int player2_h264_failed = RemotePlay::run_live_h264_self_check(player2_h264_log);
+        checker.check(player2_h264_failed == 0, "player 2's picture as H.264 (the encoder of this computer):\n" + player2_h264_log);
+        //  In the report also when it passed: which encoder this computer has.
+        checker.lines << "Setup test: player 2's picture as H.264:\n" + player2_h264_log;
     }
 
     //  ---- the tour of the screen, at the first start of the window
