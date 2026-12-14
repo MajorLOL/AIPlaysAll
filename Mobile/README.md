@@ -14,9 +14,9 @@ Python bot that did everything on the Pi. Everything it did was ported to C++, h
 | Path | What |
 |---|---|
 | `agent/` | The agent on the Raspberry Pi (Python, standard library only): picture, taps, models, updates. Installed by the SD card that AIPlaysAll prepares, or with `bash agent/install-agent.sh`. See [agent/README.md](agent/README.md). |
-| `agent/make-models.sh` | Makes the ONNX models on the Pi from the networks of RegiBot (run by `install-agent.sh`). |
+| `agent/make-models.sh` | Makes the ONNX models on an older Pi from the networks of RegiBot (run by `install-agent.sh`). AIPlaysAll itself downloads the same models from the release `go-models-1`, made by the workflow `aiplaysall-go-models.yml`. |
 | `models/` | `anchors.npz` (derived from RegiBot, used to make the models) and `battle_data.json` (from PvPoke, built into AIPlaysAll). |
-| `tools/convert_models_to_onnx.py` | Turns RegiBot's TFLite networks into the ONNX files that AIPlaysAll runs (the Pi, and the Windows build, use it). |
+| `tools/convert_models_to_onnx.py` | Turns RegiBot's TFLite networks into the ONNX files that AIPlaysAll runs (the workflow `aiplaysall-go-models.yml`, the Windows build and an older Pi use it). |
 | `tools/build_battle_data.py` | Makes `models/battle_data.json` again from the open PvPoke data. |
 | `tools/autoplay_guide.py`, `tools/autoplay_pictures.py` | Make `docs/GO-AUTOPLAY*.md` from the C++ code, and the small pictures of its steps. |
 | `tests/fixtures/` | The answers of the Python bot (`*_golden.json*`, recordings of fights and screens), frozen: `--mobile-test` of AIPlaysAll holds the C++ to them. |

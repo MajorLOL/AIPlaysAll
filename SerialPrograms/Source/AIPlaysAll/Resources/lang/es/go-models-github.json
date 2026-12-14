@@ -1,0 +1,4 @@
+{
+ "@what": "AIPlaysAll: los modelos del bot de Pokémon GO vienen de GitHub, ya no de una Raspberry Pi, en este idioma.",
+ "AIPlaysAll downloads them from GitHub (about 50 MB, once) when a Pokémon GO program needs them. Without internet: put the files of the release go-models-1 (github.com/MajorLOL/AIPlaysAll/releases) into this folder by hand.": "AIPlaysAll los descarga de GitHub (unos 50 MB, una sola vez) cuando un programa de Pokémon GO los necesita. Sin internet: pon a mano en esta carpeta los archivos de la release go-models-1 (github.com/MajorLOL/AIPlaysAll/releases)."
+}

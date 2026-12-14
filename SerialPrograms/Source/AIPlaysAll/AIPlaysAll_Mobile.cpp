@@ -20,6 +20,7 @@
 #include <signal.h>
 #endif
 #include <QCoreApplication>
+#include <QCryptographicHash>
 #include <QDate>
 #include <QDateTime>
 #include <QDir>
@@ -41,6 +42,7 @@
 #include <QTextStream>
 #include <QThread>
 #include <QTimeZone>
+#include <QUrl>
 #include "Common/Cpp/Color.h"
 #include "Common/Cpp/Logging/AbstractLogger.h"
 #include "Common/Cpp/Logging/GlobalLogger.h"
@@ -1900,6 +1902,81 @@ bool fetch_mobile_models(
     return true;
 }
 
+const char* const MOBILE_MODELS_RELEASE = "https://api.github.com/repos/MajorLOL/AIPlaysAll/releases/tags/go-models-1";
+
+bool download_mobile_models(
+    const QString& folder, QString& message, const std::function<bool()>& stop, const QString& release
+){
+    QStringList missing;
+    for (const QString& name : mobile_model_files()){
+        if (QFileInfo(folder + "/" + name).size() <= 0){
+            missing << name;
+        }
+    }
+    if (missing.isEmpty()){
+        message = "The models are in " + folder + ".";
+        return true;
+    }
+    const QString source = release.isEmpty() ? QString(MOBILE_MODELS_RELEASE) : release;
+    QByteArray json;
+    QString error;
+    if (!PhoneUsb::download_file(source, "the list of the models", json, error)){
+        message = "The list of the models could not be read from GitHub (" + error + "). Without internet: put the eight files of "
+            "https://github.com/MajorLOL/AIPlaysAll/releases/tag/go-models-1 into " + folder + " by hand.";
+        return false;
+    }
+    //  Name -> (where, SHA-256), from the assets of the release.
+    static const QRegularExpression digest_pattern("^sha256:([0-9a-fA-F]{64})$");
+    std::map<QString, std::pair<QString, QByteArray>> assets;
+    for (const QJsonValue& value : QJsonDocument::fromJson(json).object().value("assets").toArray()){
+        const QJsonObject asset = value.toObject();
+        const QRegularExpressionMatch digest = digest_pattern.match(asset.value("digest").toString());
+        if (digest.hasMatch()){
+            assets[asset.value("name").toString()] = {asset.value("browser_download_url").toString(), digest.captured(1).toLower().toLatin1()};
+        }
+    }
+    QDir().mkpath(folder);
+    qint64 bytes = 0;
+    for (const QString& name : missing){
+        if (stop && stop()){
+            message = "The download of the models was stopped.";
+            return false;
+        }
+        const auto asset = assets.find(name);
+        if (asset == assets.end() || asset->second.first.isEmpty()){
+            message = "The models on GitHub do not have " + name + " (with its SHA-256): see " + source + ".";
+            return false;
+        }
+        QByteArray data;
+        if (!PhoneUsb::download_file(asset->second.first, "the model " + name, data, error)){
+            message = "The model " + name + " could not be downloaded: " + error;
+            return false;
+        }
+        const QByteArray sha256 = QCryptographicHash::hash(data, QCryptographicHash::Sha256).toHex();
+        if (sha256 != asset->second.second){
+            message = "The model " + name + " that was downloaded is not the one GitHub names (SHA-256 " + QString::fromLatin1(sha256) +
+                "): it is not used. A proxy or virus scanner may have changed it.";
+            return false;
+        }
+        const QString path = folder + "/" + name;
+        QFile file(path + ".part");
+        if (!file.open(QIODevice::WriteOnly) || file.write(data) != data.size()){
+            message = "The model " + name + " could not be written in " + folder + ".";
+            return false;
+        }
+        file.close();
+        QFile::remove(path);
+        if (!QFile::rename(path + ".part", path)){
+            message = "The model " + name + " could not be put in " + folder + ".";
+            return false;
+        }
+        bytes += data.size();
+    }
+    message = QString("The models (%1, %2 MB) were downloaded from GitHub into %3.")
+        .arg(missing.size()).arg((bytes + 512 * 1024) / (1024 * 1024)).arg(folder);
+    return true;
+}
+
 
 //  ---------------------------------------------------------------------
 //  The test
@@ -2580,6 +2657,62 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
         check(fetch_mobile_models("127.0.0.1", port, token, pc_models, message) && message.startsWith("The models are in"),
               "a second time nothing is fetched: " + message);
         QDir(pi_models).removeRecursively();
+    }
+    //  Without a Pi: the models downloaded from the release on GitHub, each checked against its SHA-256 (here a release
+    //  of files on this computer, with the answer of GitHub's API made up).
+    {
+        const QString github = scratch.path() + "/github";
+        const QString pc_models = scratch.path() + "/pc-models-github";
+        check(QDir().mkpath(github), "a folder for the release");
+        QJsonArray assets;
+        for (const QString& name : mobile_model_files()){
+            const QByteArray data = ("model " + name).toUtf8();
+            QFile file(github + "/" + name);
+            check(file.open(QIODevice::WriteOnly) && file.write(data) == data.size(), "the model " + name + " is on the release");
+            //  predictor.onnx with a SHA-256 that is not its own: the download must refuse it.
+            const QByteArray sha256 = name == "predictor.onnx"
+                ? QByteArray(64, '0')
+                : QCryptographicHash::hash(data, QCryptographicHash::Sha256).toHex();
+            assets.append(QJsonObject{
+                {"name", name},
+                {"browser_download_url", QUrl::fromLocalFile(github + "/" + name).toString()},
+                {"digest", "sha256:" + QString::fromLatin1(sha256)},
+            });
+        }
+        const auto write_release = [&](const QJsonArray& list){
+            QFile file(github + "/release.json");
+            return file.open(QIODevice::WriteOnly | QIODevice::Truncate) &&
+                file.write(QJsonDocument(QJsonObject{{"tag_name", "go-models-1"}, {"assets", list}}).toJson()) > 0;
+        };
+        const QString release = QUrl::fromLocalFile(github + "/release.json").toString();
+        QString message;
+        check(write_release(assets), "the answer of GitHub's API");
+        check(!download_mobile_models(pc_models, message, {}, release) && message.contains("predictor.onnx") && message.contains("not the one"),
+              "a model that is not the one GitHub names is refused: " + message);
+        check(!QFile::exists(pc_models + "/predictor.onnx") && !QFile::exists(pc_models + "/predictor.onnx.part"),
+              "and it is not put among the models");
+        for (int i = 0; i < assets.size(); i++){
+            QJsonObject asset = assets[i].toObject();
+            if (asset.value("name").toString() == "predictor.onnx"){
+                const QByteArray data = QByteArray("model predictor.onnx");
+                asset["digest"] = "sha256:" + QString::fromLatin1(QCryptographicHash::hash(data, QCryptographicHash::Sha256).toHex());
+                assets[i] = asset;
+            }
+        }
+        check(write_release(assets), "the answer of GitHub's API, now right");
+        check(download_mobile_models(pc_models, message, {}, release) && message.contains("from GitHub"), "the models are downloaded: " + message);
+        bool same = true;
+        for (const QString& name : mobile_model_files()){
+            QFile file(pc_models + "/" + name);
+            same = same && file.open(QIODevice::ReadOnly) && file.readAll() == ("model " + name).toUtf8();
+        }
+        check(same, "each model is on this computer as the release has it");
+        check(download_mobile_models(pc_models, message, {}, release) && message.startsWith("The models are in"),
+              "a second time nothing is downloaded: " + message);
+        QFile::remove(pc_models + "/model_detector_map_v2.onnx");
+        check(write_release(QJsonArray()), "a release without its files");
+        check(!download_mobile_models(pc_models, message, {}, release) && message.contains("model_detector_map_v2.onnx"),
+              "a release without a model says which: " + message);
     }
     {
         QImage picture;

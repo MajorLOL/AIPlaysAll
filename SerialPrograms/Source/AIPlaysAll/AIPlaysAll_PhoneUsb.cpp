@@ -121,12 +121,14 @@ constexpr int DOWNLOAD_IDLE_MSEC = 30000;
 constexpr int DOWNLOAD_MAX_MSEC = 15 * 60 * 1000;
 
 //  One try. "retry": whether a second try can help (not after a 404).
-bool download_once(const QString& url, const QString& what, QByteArray& data, QString& error, bool& retry){
+bool download_once(const QString& url, const QString& what, QByteArray& data, QString& error, bool& retry, bool show = true){
     QNetworkAccessManager manager;
     QNetworkRequest request{QUrl(url)};
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
     //  HTTP/1.1: some proxies and virus scanners hold HTTP/2 back.
     request.setAttribute(QNetworkRequest::Http2AllowedAttribute, false);
+    //  GitHub's API answers nothing without one.
+    request.setRawHeader("User-Agent", "AIPlaysAll");
     //  Not Qt's transfer timeout: the two timers below, which say how far it got.
     request.setTransferTimeout(0);
     QElapsedTimer clock;
@@ -147,7 +149,9 @@ bool download_once(const QString& url, const QString& what, QByteArray& data, QS
         }
         got = received;
         const QString sofar = size > 0 ? megabytes(received) + " of " + megabytes(size) : megabytes(received);
-        set_status("downloading " + what + ": " + sofar);
+        if (show){
+            set_status("downloading " + what + ": " + sofar);
+        }
         const qint64 now = clock.elapsed();
         if (now - told_msec >= 10000){
             told_msec = now;
@@ -164,7 +168,9 @@ bool download_once(const QString& url, const QString& what, QByteArray& data, QS
         stopped = QString("it took longer than %1 minutes (%2 came)").arg(DOWNLOAD_MAX_MSEC / 60000).arg(megabytes(got));
         reply->abort();
     });
-    set_status("downloading " + what);
+    if (show){
+        set_status("downloading " + what);
+    }
     idle.start(DOWNLOAD_IDLE_MSEC);
     whole.start(DOWNLOAD_MAX_MSEC);
     loop.exec();
@@ -184,10 +190,11 @@ bool download_once(const QString& url, const QString& what, QByteArray& data, QS
 }
 
 //  The download, a second time when the first did not work and it can help.
-bool download(const QString& url, const QString& what, QByteArray& data, QString& error){
+//  "show": what it does goes in status() (adb and scrcpy's server, which the setup's page of the phone waits for).
+bool download(const QString& url, const QString& what, QByteArray& data, QString& error, bool show = true){
     for (int attempt = 1; ; attempt++){
         bool retry = false;
-        if (download_once(url, what, data, error, retry)){
+        if (download_once(url, what, data, error, retry, show)){
             return true;
         }
         if (!retry || attempt >= 2){
@@ -1191,7 +1198,7 @@ private:
             send_json(socket, 200, answer);
             return;
         }else if (path == "/v1/models" || path == "/v1/models/file"){
-            throw HttpError{404, "the models are made on a Raspberry Pi: without one, copy them into PokemonGo/models"};
+            throw HttpError{404, "there is no Raspberry Pi to make the models: AIPlaysAll downloads them from GitHub"};
         }else if (path == "/v1/bot/file"){
             throw HttpError{404, "there is no bot on this computer"};
         }else if (path.startsWith("/v1/bot") || path.startsWith("/v1/update") || path == "/v1/finger"){
@@ -1886,6 +1893,10 @@ void prepare(){
             look_for_phone();
         }
     }).detach();
+}
+
+bool download_file(const QString& url, const QString& what, QByteArray& data, QString& error){
+    return download(url, what, data, error, false);
 }
 
 QString download_url(){
