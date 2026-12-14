@@ -669,11 +669,21 @@ int CUT_SLOT(const std::string& starter){ return Three{1, 2, 1}.of(starter); }
 //  HMs after it in the TM Case move down one.
 const std::vector<std::string> FLY_VARIANTS{"CHARMANDER"};
 
+//  The woman with HM02 walks around (4, 2), one tile each way
+//  (MOVEMENT_TYPE_WANDER_AROUND in Route16_House/map.json): talked to at
+//  her map.json tile, she was often a tile away, and the turn toward her
+//  again stepped onto her tile (14 December 2026, Bulbasaur: "No text box
+//  after pressing A"). (3, 2) is one of her tiles, talked to from (2, 2),
+//  outside them: A there until she comes by.
+static TalkOpt HM02_WOMAN(const std::string& label){
+    return {.xy = {3, 2}, .mode = "talk", .label = label + "HM02", .dirs = {"right"}, .patience = 180};
+}
+
 //  HM02 from the woman in the Route 16 house (Route16_House_EventScript_Woman),
 //  taught to the starter (party slot 1) in place of its weakest move.
 Json get_fly(const std::string& label){
     return {
-        talk("MAP_ROUTE16_HOUSE", {.xy = {4, 2}, .mode = "talk", .label = label + "HM02"}),
+        talk("MAP_ROUTE16_HOUSE", HM02_WOMAN(label)),
         cutscene(1500, 30000, "HM02"),
         setst({{"flags", {"FLAG_GOT_HM02"}}}),
         teach(2, 1, "FLY", "Teach FLY"),
@@ -695,7 +705,7 @@ int FLY_SLOT(const std::string& starter){ return Three{5, 6, 1}.of(starter); }
 //  04, 06.
 Json get_fly_zapdos(const std::string& starter, const std::string& label){
     return {
-        talk("MAP_ROUTE16_HOUSE", {.xy = {4, 2}, .mode = "talk", .label = label + "HM02"}),
+        talk("MAP_ROUTE16_HOUSE", HM02_WOMAN(label)),
         cutscene(1500, 30000, "HM02"),
         setst({{"flags", {"FLAG_GOT_HM02"}}}),
         teach(2, FLY_SLOT(starter), "FLY|DETECT", "Teach FLY to ZAPDOS"),
