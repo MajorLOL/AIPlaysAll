@@ -10,15 +10,16 @@ name: AIPlaysAll - Linux build to the release
 # the tag that the Windows workflow reserved) and keeps each build as an
 # artifact of its run: "AIPlaysAll-Linux" (x86-64), "AIPlaysAll-Linux-ARM"
 # (aarch64), "AIPlaysAll-macOS" (Apple Silicon) and "AIPlaysAll-macOS-Intel".
-# Once the Windows build has published, this takes those artifacts and adds
-# them to the release: for Linux the .tar.gz to download by hand and the .zip
+# Once that run has finished (all four builds; an Intel Mac without a warm
+# cache takes about two hours), this takes those artifacts and adds them to
+# the release that the Windows build published: for Linux the .tar.gz to download by hand and the .zip
 # that the program downloads, for macOS the .dmg (experimental, not signed by
 # Apple), each with its SHA-256. A build of another version, or one that
 # failed, is not added; the others still are.
 
 on:
   workflow_run:
-    workflows: ['AIPlaysAll - Windows build']
+    workflows: ['AIPlaysAll - Linux and macOS build']
     types: [completed]
     branches: [main]
   workflow_dispatch:
@@ -36,9 +37,9 @@ concurrency:
 
 jobs:
   attach:
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion != 'cancelled' && github.event.workflow_run.conclusion != 'skipped')
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 150
     steps:
       - name: Find the release and the Linux build
         id: find
@@ -60,10 +61,17 @@ jobs:
             echo "No build tag on $SHA: nothing to add to."
             exit 0
           fi
-          if ! gh api "repos/$REPO/releases/tags/$TAG" --silent 2> /dev/null; then
-            echo "$TAG has no release: nothing to add to."
-            exit 0
-          fi
+          #  The Windows build publishes the release after its tests: wait
+          #  for it a while.
+          for TRY in $(seq 1 60); do
+            gh api "repos/$REPO/releases/tags/$TAG" --silent 2> /dev/null && break
+            if [ "$TRY" = 60 ]; then
+              echo "$TAG has no release: nothing to add to."
+              exit 0
+            fi
+            echo "$TAG has no release yet; waiting."
+            sleep 60
+          done
           echo "The release: $TAG ($SHA)."
           #  The run of the Linux build of this commit (a push to main),
           #  waited for while it still runs.
