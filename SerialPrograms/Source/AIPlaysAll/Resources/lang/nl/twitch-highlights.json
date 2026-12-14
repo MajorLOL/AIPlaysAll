@@ -1,0 +1,5 @@
+{
+ "@what": "AIPlaysAll: Twitch-hoogtepunten: clips met titel bij badges, legendarische Pokémon en de Champion, en de links in de chat.",
+ "<b>Clips and highlights:</b><br>A clip with a title at each badge, legendary Pokemon caught and the Champion (up to 60 seconds), and at each shiny (at most one a minute for the shinies, only while live). The links are in the tab Debug and the log.": "<b>Clips en hoogtepunten:</b><br>Een clip met titel bij elke badge, gevangen legendarische Pokémon en de Champion (tot 60 seconden), en bij elke shiny (voor shinies hoogstens één per minuut, alleen als je live bent). De links staan in het tabblad Debug en in het log.",
+ "<b>Clip links in the chat:</b><br>The link of each clip in the chat as well, so that viewers see the highlight again. Needs <i>Answer in the chat</i>.": "<b>Cliplinks in de chat:</b><br>De link van elke clip ook in de chat, zodat kijkers het hoogtepunt terugzien. Nodig: <i>Antwoorden in de chat</i>."
+}

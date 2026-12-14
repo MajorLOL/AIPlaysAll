@@ -698,8 +698,15 @@ TwitchStreamOption::TwitchStreamOption()
         true
     )
     , CLIPS(
-        "<b>Clips:</b><br>A clip of the last seconds at each badge and shiny (at most one a minute, only while "
+        "<b>Clips and highlights:</b><br>A clip with a title at each badge, legendary Pokemon caught and the "
+        "Champion (up to 60 seconds), and at each shiny (at most one a minute for the shinies, only while "
         "live). The links are in the tab Debug and the log.",
+        LockMode::LOCK_WHILE_RUNNING,
+        true
+    )
+    , CLIP_CHAT(
+        "<b>Clip links in the chat:</b><br>The link of each clip in the chat as well, so that viewers see the "
+        "highlight again. Needs <i>Answer in the chat</i>.",
         LockMode::LOCK_WHILE_RUNNING,
         true
     )
@@ -808,6 +815,7 @@ TwitchStreamOption::TwitchStreamOption()
     PA_ADD_OPTION(STREAM_TITLE);
     PA_ADD_OPTION(MARKERS);
     PA_ADD_OPTION(CLIPS);
+    PA_ADD_OPTION(CLIP_CHAT);
     PA_ADD_OPTION(VOTE_SECONDS);
     PA_ADD_OPTION(DEVIATION_MINUTES);
     PA_ADD_OPTION(SPEEDRUN);
@@ -921,6 +929,25 @@ bool program_reads_chat(){
     return ok && age >= -PROGRAM_BEAT_OLD_MS && age < PROGRAM_BEAT_OLD_MS;
 }
 
+namespace{
+//  The Stream of the program that runs, for say_in_program_chat().
+std::mutex& program_stream_lock(){
+    static std::mutex lock;
+    return lock;
+}
+Stream*& program_stream(){
+    static Stream* stream = nullptr;
+    return stream;
+}
+}
+
+void say_in_program_chat(const std::string& text){
+    std::lock_guard<std::mutex> lg(program_stream_lock());
+    if (program_stream() != nullptr){
+        program_stream()->say(text);
+    }
+}
+
 Stream::Stream(Logger& logger, const TwitchStreamOption& option, std::string game, bool between_runs)
     : m_logger(logger)
     , m_between_runs(between_runs)
@@ -949,6 +976,8 @@ Stream::Stream(Logger& logger, const TwitchStreamOption& option, std::string gam
         m_direct_overlay = DirectStream::add_overlay_source([this]{
             return status();
         });
+        std::lock_guard<std::mutex> lg(program_stream_lock());
+        program_stream() = this;
     }
     if (m_channel.empty()){
         m_logger.log("Twitch: no channel is set: the chat is not read.", COLOR_ORANGE);
@@ -981,6 +1010,12 @@ Stream::Stream(Logger& logger, const TwitchStreamOption& option, std::string gam
 }
 
 Stream::~Stream(){
+    {
+        std::lock_guard<std::mutex> lg(program_stream_lock());
+        if (program_stream() == this){
+            program_stream() = nullptr;
+        }
+    }
     DirectStream::remove_overlay_source(m_direct_overlay);
     //  What the run of the story did, as the last line (the program's
     //  progress has just ended: its last state is kept).
