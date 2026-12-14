@@ -3,7 +3,9 @@ name: AIPlaysAll - Linux and macOS build
 # Builds AIPlaysAll for Linux (x86-64, an AppImage in a folder with the
 # resources) and for macOS (Apple Silicon, the .app in a folder with the
 # resources, as a .dmg); on a push to main and by hand also for Linux on ARM
-# (aarch64) and for an Intel Mac (x86_64). Experimental: built and checked with the program's own
+# (aarch64). There is no Intel Mac build: Homebrew no longer has ready-made
+# packages for Intel macOS, and building OpenCV, Tesseract and their ~90
+# dependencies from source took over 3 hours (14 December 2026). Experimental: built and checked with the program's own
 # tests without a screen here, not tried on a real Linux PC or Mac with a
 # board and a capture card yet.
 #
@@ -14,7 +16,7 @@ name: AIPlaysAll - Linux and macOS build
 #
 # It runs for every pull request into main and every push to main (the
 # builds are the artifacts "AIPlaysAll-Linux", "AIPlaysAll-macOS",
-# "AIPlaysAll-Linux-ARM" and "AIPlaysAll-macOS-Intel" of the run), and by hand. It publishes nothing: the Windows workflow makes the
+# and "AIPlaysAll-Linux-ARM" of the run), and by hand. It publishes nothing: the Windows workflow makes the
 # releases.
 #
 # Like the Windows build it follows upstream's workflow
@@ -112,10 +114,9 @@ jobs:
 
       #  Which builds. Every run: Linux on x86-64 and macOS on Apple Silicon.
       #  A push to main and a run by hand also: Linux on ARM (a Raspberry Pi
-      #  5, an ARM laptop) and macOS on an Intel Mac. Those two are
-      #  experimental (built and tested here only) and not needed to merge:
-      #  a pull request does not wait for them, and their failure does not
-      #  stop the other builds.
+      #  5, an ARM laptop). It is experimental (built and tested here only)
+      #  and not needed to merge: a pull request does not wait for it, and
+      #  its failure does not stop the other builds.
       - name: Which builds
         id: matrix
         shell: bash
@@ -123,7 +124,7 @@ jobs:
           EVENT: ${{ github.event_name }}
         run: |
           MAIN='{"os":"ubuntu-24.04","name":"Linux","arch":"x86_64","experimental":false},{"os":"macos-15","name":"macOS","arch":"arm64","experimental":false}'
-          MORE='{"os":"ubuntu-24.04-arm","name":"Linux-ARM","arch":"aarch64","experimental":true},{"os":"macos-15-intel","name":"macOS-Intel","arch":"x86_64","experimental":true}'
+          MORE='{"os":"ubuntu-24.04-arm","name":"Linux-ARM","arch":"aarch64","experimental":true}'
           if [ "$EVENT" = "pull_request" ]; then
             echo "matrix={\"include\":[$MAIN]}" >> "$GITHUB_OUTPUT"
           else

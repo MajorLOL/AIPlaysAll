@@ -9,9 +9,8 @@ name: AIPlaysAll - Linux build to the release
 # Linux and macOS build" builds the same commit with that version (it reads
 # the tag that the Windows workflow reserved) and keeps each build as an
 # artifact of its run: "AIPlaysAll-Linux" (x86-64), "AIPlaysAll-Linux-ARM"
-# (aarch64), "AIPlaysAll-macOS" (Apple Silicon) and "AIPlaysAll-macOS-Intel".
-# Once that run has finished (all four builds; an Intel Mac without a warm
-# cache takes about two hours), this takes those artifacts and adds them to
+# (aarch64) and "AIPlaysAll-macOS" (Apple Silicon).
+# Once that run has finished (all its builds), this takes those artifacts and adds them to
 # the release that the Windows build published: for Linux the .tar.gz to download by hand and the .zip
 # that the program downloads, for macOS the .dmg (experimental, not signed by
 # Apple), each with its SHA-256. A build of another version, or one that
@@ -97,8 +96,8 @@ jobs:
 
       #  Each build of the run that succeeded, with the version of the
       #  release: Linux x86-64 (the program on Linux updates itself with its
-      #  zip), macOS on Apple Silicon, and (experimental) Linux on ARM and
-      #  macOS on an Intel Mac. A build that failed or says another version
+      #  zip), macOS on Apple Silicon, and (experimental) Linux on ARM.
+      #  A build that failed or says another version
       #  is left out with a warning; the others are still added.
       - name: Add the builds to the release
         if: steps.find.outputs.run != ''
@@ -113,14 +112,14 @@ jobs:
           added=""
           #  The build's name in the run, its artifact, the file that says its version.
           for BUILD in "Linux AIPlaysAll-Linux-build.txt" "Linux-ARM AIPlaysAll-Linux-build.txt" \
-                       "macOS AIPlaysAll-macOS-build.txt" "macOS-Intel AIPlaysAll-macOS-build.txt"; do
+                       "macOS AIPlaysAll-macOS-build.txt"; do
             NAME="${BUILD%% *}"
             VERSION_FILE="${BUILD#* }"
             CONCLUSION=$(echo "$JOBS" | jq -r --arg n "$NAME" '[.jobs[] | select(.name | endswith(", " + $n + ")"))] | first | .conclusion // empty')
             if [ "$CONCLUSION" != "success" ]; then
               #  A run that waited behind a newer push to main is cancelled
-              #  before it starts; Linux on ARM and the Intel Mac are not built
-              #  for every commit before 14 December 2026.
+              #  before it starts; Linux on ARM is not built for every
+              #  commit before 14 December 2026.
               echo "::warning::The $NAME build of $TAG did not succeed (${CONCLUSION:-not built}): it is not added."
               continue
             fi
