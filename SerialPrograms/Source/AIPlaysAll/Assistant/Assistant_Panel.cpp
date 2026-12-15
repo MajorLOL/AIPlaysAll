@@ -494,8 +494,8 @@ Panel::Panel(QWidget& parent, Service& service)
     refresh_empty_state();
     show_start_page();
 
-    //  A key saved elsewhere in the program (the page that prepares the SD card of
-    //  the Pi): the panel goes on from "connect" by itself.
+    //  A key saved elsewhere in the program: the panel goes on from "connect" by
+    //  itself.
     QTimer* key_watch = new QTimer(this);
     key_watch->setInterval(1000);
     connect(key_watch, &QTimer::timeout, this, [this]{

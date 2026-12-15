@@ -6,7 +6,7 @@
  *  The file of Mobile/tools/make_layout_golden.py holds stories of what spin_stop.py and gamebot.py do to find out whether the game is drawn the way the
  *  bot expects: the shape of the screen, the menu button on pictures, the plan for `wm size`, the change of the display and putting it back, and the
  *  steps of the layout check.  They are played on a pretend phone with a pretend clock.  What the code was GIVEN: what `wm size` says, the record of
- *  the Pi, the two switch files, what the check of the screen finds, the screenshots and what the text reader reads.  What it DID: the calls for the
+ *  the agent, the two switch files, what the check of the screen finds, the screenshots and what the text reader reads.  What it DID: the calls for the
  *  display, the record, the taps, sleeps and log lines, and at the end of every call what it returned and what the bot remembers.  The first event
  *  that differs ends that story.
  *
@@ -46,7 +46,7 @@ public:
         }
     }
 
-    //  What the bot remembers of the record (the file of the Pi), as the story has it: the json in it, or the text when it is no json.
+    //  What the bot remembers of the record (the file of the agent), as the story has it: the json in it, or the text when it is no json.
     QJsonValue record_state() const{
         if (!m_store.has_value()){
             return QJsonValue(QJsonValue::Null);
@@ -132,7 +132,7 @@ public:
         const auto changed = m_files.find(which);
         return changed != m_files.end() ? changed->second : spec().value(which).toBool();
     }
-    //  A call of the story creates or removes a switch file of the Pi ("allow", "no_adapt").
+    //  A call of the story creates or removes a switch file of the agent ("allow", "no_adapt").
     void set_file(const QString& which, bool exists){ m_files[which] = exists; }
     QString file_path(const QString& which) override{
         if (which == "allow"){

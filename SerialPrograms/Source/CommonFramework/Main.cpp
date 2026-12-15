@@ -624,7 +624,7 @@ int run_program(int argc, char *argv[]){
         if (AIPlaysAll::is_crash_test(argc, argv)){
             return AIPlaysAll::run_crash_test(argc, argv);
         }
-        //  The connection to a phone through a Raspberry Pi, against the agent
+        //  The connection to a phone through its agent, against the agent
         //  of Mobile/agent with a phone that is not there.
         if (mobile_test){
             return AIPlaysAll::run_mobile_test(application, mobile_folder);

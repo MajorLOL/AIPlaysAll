@@ -1,34 +1,36 @@
 #!/usr/bin/env python3
-"""AIPlaysAll agent: the hands and eyes of an Android phone, for a Raspberry Pi.
+"""AIPlaysAll agent: the hands and eyes of an Android phone, over adb.
 
 AIPlaysAll (the program on the computer) does the thinking: it looks at the picture of the phone and
-decides where to tap. This small program on the Raspberry Pi, that has the phone on a USB cable, does
-only what it is asked: a picture of the screen, a tap, a swipe, a key. It is the "microcontroller" of a
+decides where to tap. This small program, on a machine that has the phone on a USB cable, does only
+what it is asked: a picture of the screen, a tap, a swipe, a key. It is the "microcontroller" of a
 phone, the way a Pico is that of a Nintendo Switch.
 
-It speaks HTTP with JSON, on the local network, and wants a token (made the first time it starts, kept
-in ~/.aiplaysall-agent/token) in the header "Authorization: Bearer <token>". What it can do is the list of
-the endpoints below, and the arguments are checked before an `adb` command is made (on the Pi a list of
+Since 12 December 2026 the phone is on the computer's own USB and AIPlaysAll is this agent itself
+(AIPlaysAll_PhoneUsb.cpp speaks the same protocol on 127.0.0.1). This file is kept as the reference of
+that protocol and for the program's own test (--mobile-test), which runs it with a made-up phone
+(fake_adb.py) and holds MobileAgent to it.
+
+It speaks HTTP with JSON and wants a token (made the first time it starts, kept in
+~/.aiplaysall-agent/token) in the header "Authorization: Bearer <token>". What it can do is the list of
+the endpoints below, and the arguments are checked before an `adb` command is made (a list of
 arguments, never a line for a shell; on the phone only checked numbers, key names and plain text). The
 taps, swipes and keys go through one `adb shell` that stays open (ShellSession): faster than a new one each.
 
-    GET  /  or  /status                 a page for a browser on the network: what runs, the screen, today's
-                                        counters (no token for the page itself; it asks for the token and
-                                        reads the endpoints below with it)
     GET  /v1/ping                       {"ok": true}                            (no token)
     GET  /v1/pin?nonce=<32-128 hex>     (agent 0.7.0, no token) the TLS port and the SHA-256 of this agent's certificate,
                                         with proof = HMAC-SHA256(token, "aiplaysall-pin:" + nonce + ":" + fingerprint):
-                                        AIPlaysAll knows the token (it wrote it on the SD card), so it can check that the
+                                        AIPlaysAll knows the token, so it can check that the
                                         answer comes from this agent without sending the token, and then talks to it only
                                         over TLS with exactly that certificate ("pinned"). 404 without TLS.
     GET  /v1/info                       the phone: model, android, width, height
     GET  /v1/screen                     the screen as a PNG
-    GET  /v1/heat                       {phone, pi}: the temperature of the phone's battery and of the processor of the
-                                        machine the agent runs on, in degrees Celsius (null for what cannot be read)
+    GET  /v1/heat                       {phone}: the temperature of the phone's battery in degrees Celsius (null when it
+                                        cannot be read)
     GET  /v1/power?only=awake|locked    {awake, locked}: is the screen of the phone on (`dumpsys power`), and does it show the
                                         lock screen (`dumpsys window`); `only` asks for one of the two
     GET  /v1/display?only=wm|files      the shape of the screen as Android draws it: {wm} is what `wm size` says (the physical size and the
-                                        override), {record, allow, no_adapt, paths} what the Pi keeps for the change of the display (the record of
+                                        override), {record, allow, no_adapt, paths} what the agent keeps for the change of the display (the record of
                                         what was changed, the two switch files); `only` asks for one of the two parts
     POST /v1/display {action, ...}      "record" {set, time, model, was} writes down what is going to be changed (~/gamebot_wm_override.json),
                                         "size" {size: "WxH"} sets the size of the display (`wm size`: refused unless the record names that size,
@@ -40,20 +42,10 @@ taps, swipes and keys go through one `adb shell` that stays open (ShellSession):
                                         `screenrecord`, or from scrcpy's server with --video-source scrcpy)
     GET  /v1/video.h264?fps=60&size=1360   the screen live as scrcpy's server sends it (agent 0.6.0, needs scrcpy's server):
                                         H.264 with scrcpy's own framing, passed on as it comes (nothing is unpacked on
-                                        the Pi): 12 bytes first (codec "h264", width, height: big-endian 32-bit), then
+                                        the agent): 12 bytes first (codec "h264", width, height: big-endian 32-bit), then
                                         each packet as 8 bytes of PTS and flags (bit 63: SPS/PPS, bit 62: key frame)
                                         and 4 bytes of length before its bytes. `size` is the longest side. Each
                                         connection has a server of its own on the phone.
-    POST /v1/update  {commit}           updates this agent from AIPlaysAll, without a login on the Pi: the clone it was
-                                        installed from is set to `commit` (the 40 hex digits of the commit AIPlaysAll was
-                                        built from; git checks that the files are that commit), then its install-agent.sh
-                                        runs, in a unit of its own (systemd-run, so the restart of the agent does not end
-                                        it). Without `commit` (an older AIPlaysAll, a build of your own): the newest main.
-                                        Since 0.5.2 root runs it (the service aiplaysall-update, from root's clone in
-                                        /opt/aiplaysall): the agent writes the commit to ~/aiplaysall-agent/update-commit
-                                        and may start only that service. An older installation: systemd-run with sudo.
-                                        {started, running}; 409: why it cannot.
-    GET  /v1/update                     {running, log}: whether an update runs, and the end of its log
     GET  /v1/audio                      the sound of the phone live: raw PCM, 16-bit little-endian, 48000 Hz, two channels
                                         (header X-Audio-Format), from scrcpy's server; Android 11+. One listener at a time.
     (agent 0.6.0: a tap, a swipe, a key and a text go through scrcpy's server when it is there, as the touches of
@@ -77,32 +69,14 @@ taps, swipes and keys go through one `adb shell` that stays open (ShellSession):
                                         minute), "state" says how that start is going ({running, code, error}), "end" lets
                                         go of the start command that still runs, "list" (no package) says which Pokemon GO
                                         apps are installed ({packages}: the Play Store one first)
-    GET  /v1/bot?lines=40               the Pokemon GO bot (gamebot.py, installed in the home folder as the service
-                                        spin-stop): installed, running, its options, the end of its log, the
-                                        counters of today, the GO Battle League matches of today, and the
-                                        test that runs or ran last
-    POST /v1/bot/start {options, throw_target, daily_time, daily_max_min, daily_now,
-                        battle_app, battle_league, battle_count}
-                                        sets what is asked in the bot's control file and starts it
-    POST /v1/bot/stop                   stops it
-    GET  /v1/bot/tests                  the parts of the bot that can be run on their own (its chapters.py)
-    POST /v1/bot/test {key, options...} stops the bot and runs one part of it, as /v1/bot/start sets it
-    POST /v1/bot/test/stop              ends that test
-    GET  /v1/models                     the models of the Pokemon GO bot for AIPlaysAll that this Pi has (make-models.sh
-                                        makes them): {folder, files: [{name, size}]}, every file or none
-    GET  /v1/models/file?name=predictor.onnx   one of them, as bytes
-    GET  /v1/bot/file?name=battle_team.json   one of the files the bot keeps of its battles (battle_team.json,
-                                        battle_seen.json, battle_minigame.json), read only; 404 when it is not there
 
-Only the standard library is used, so it runs on the Pi as it is. Part of AIPlaysAll
+Only the standard library is used. Part of AIPlaysAll
 (https://github.com/MajorLOL/AIPlaysAll); MIT license like the rest of this folder.
 """
 
 import argparse
-import base64
 import hashlib
 import hmac
-import importlib.util
 import json
 import os
 import queue
@@ -120,7 +94,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 VERSION = "0.7.0"
 #  What this agent can do that the first one (0.1.0) could not; AIPlaysAll asks for these before a program of its own plays.
-FEATURES = ("tap_kind", "app", "bot_file", "touch", "app_list", "heat", "power", "display", "models", "audio", "update", "screen_jpeg", "finger", "video_h264", "scrcpy_touch", "tls")
+FEATURES = ("tap_kind", "app", "touch", "app_list", "heat", "power", "display", "audio", "screen_jpeg", "finger", "video_h264", "scrcpy_touch", "tls")
 DISPLAY_SIZE = re.compile(r"[1-9][0-9]{2,4}x[1-9][0-9]{2,4}\Z")      #  the argument of `wm size`: two whole numbers, nothing else
 DISPLAY_WAS = re.compile(r"[0-9]{1,5}x[0-9]{1,5}\Z")
 DISPLAY_RECORD_BYTES = 64 * 1024
@@ -157,7 +131,7 @@ SCRCPY_BIT_RATE = 6000000
 SCRCPY_VERSION = re.compile(r"^[0-9]+\.[0-9]+(\.[0-9]+)?\Z")
 
 #  The live picture as H.264 for the computer (GET /v1/video.h264, agent 0.6.0): scrcpy's server sends it with its own
-#  framing (scrcpy_server_args framed=True) and this agent passes the bytes on: no ffmpeg and no JPEG on the Pi, and
+#  framing (scrcpy_server_args framed=True) and this agent passes the bytes on: no ffmpeg and no JPEG in the agent, and
 #  AIPlaysAll unpacks it (far cheaper there than a JPEG of each picture, and as many pictures as the screen changes).
 H264_FPS = (1, 60, 60)              #  lowest, highest, default: scrcpy's max_fps
 H264_SIZE = (200, 2400, 1360)       #  the longest side of the video (scrcpy's max_size)
@@ -181,55 +155,15 @@ KEY_DOWN, KEY_UP = 0, 1
 SWIPE_STEP_MS = 8                   #  a swipe moves the finger every this many ms (`input swipe` moves it as often as it can)
 
 #  The sound of the phone (GET /v1/audio), for the stream in OBS: scrcpy's server with sound only, as raw PCM
-#  (16-bit little-endian, 48000 Hz, two channels, what scrcpy calls "raw"). Android 11 or newer. install-agent.sh
-#  downloads the server (whatever --video-source is), so the sound works without a step by hand.
+#  (16-bit little-endian, 48000 Hz, two channels, what scrcpy calls "raw"). Android 11 or newer, whatever --video-source is.
 AUDIO_FORMAT = "s16le;rate=48000;channels=2"
 AUDIO_FIRST_SOUND_SECONDS = 12
 
-#  The Pokemon GO bot (Mobile/gamebot.py, installed in the home folder as a service called spin-stop). The
-#  agent only starts and stops it and sets the switches of its control file, as the bot's web interface
-#  does; the options a program of AIPlaysAll may set are listed here, and nothing else is written.
-BOT_SERVICE = "spin-stop"
-BOT_SWITCHES = (
-    "spin", "catch", "gifts_open", "gifts_send", "daily_cycle", "curveball", "fast_catch",
-    "spin_only_when_full", "close_when_full", "rocket_fight", "quests", "bag_clean", "buddy",
-    "fast_look", "heat_pause", "live_look", "battle", "battle_give_up", "teams_weekly",
-)
-#  The ones that start unticked (as the bot itself reads a switch that was never set).
-BOT_SWITCHES_OFF = ("curveball", "buddy", "fast_catch", "battle", "teams_weekly")
-#  GO Battle League: the app (empty: the Play Store one), the league as the game names it, battles per run.
-BOT_BATTLE_APP = re.compile(r"^(|com\.nianticlabs\.pokemongo[A-Za-z0-9._]{0,60})\Z")
-BOT_BATTLE_LEAGUE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 '\-]{0,39}\Z")
-BOT_BATTLE_COUNT = (1, 50)
 #  The apps that /v1/app may close and start: the Pokemon GO of the Play Store and the other stores.
 APP_PACKAGE = re.compile(r"^com\.nianticlabs\.pokemongo[A-Za-z0-9._]{0,60}\Z")
 APP_ACTIONS = ("stop", "start", "state", "end", "list")
 APP_MAIN = "com.nianticlabs.pokemongo"      #  the Play Store version: always first in the list
-PI_TEMPERATURE_FILE = "/sys/class/thermal/thermal_zone0/temp"   #  the processor of the Pi, in thousandths of a degree
 APP_ERROR_BYTES = 2000      #  how much of what the start command wrote as an error is told
-BOT_CHAPTER_KEY = re.compile(r"^[a-z][a-z_]{0,29}\Z")
-BOT_TEST_STOP_WAIT = 20          #  seconds the service has to stop before a test begins
-BOT_BATTLE_DONE = re.compile(r"battle: battle \d+ done: (win|loss)( \(given up\))?")
-BOT_BATTLE_SET = re.compile(r"battle: \d+ battle\(s\) in '([^']*)'")
-BOT_TEST_DONE = r"TEST %s: (done|failed) - (.*)$"
-BOT_THROW_TARGETS = ("realistic", "off", "nice", "great", "excellent")
-BOT_LOG_LINES = (1, 200, 40)
-BOT_TODAY = re.compile(r"\(today: ([^)]*)\)")
-BOT_TODAY_COUNTERS = ("caught", "fled", "stops", "won", "lost")
-BOT_DAILY_TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d\Z")
-#  The files of the bot that AIPlaysAll may read (/v1/bot/file): the team and what the bot learned in its battles.
-BOT_FILES = ("battle_team.json", "battle_seen.json", "battle_minigame.json")
-BOT_FILE_BYTES = 4 * 1024 * 1024
-#  The models of the Pokemon GO bot for AIPlaysAll (ONNX copies of the networks of RegiBot, made on the Pi by
-#  make-models.sh): AIPlaysAll fetches them from here (/v1/models), so nobody copies them by hand.  Only these.
-MODEL_FILES = (
-    "model_classifier_screen_v5.onnx", "model_detector_map_v2.onnx", "model_detector_clickable_v2.onnx",
-    "model_detector_encounter.onnx", "predictor.onnx", "model_detector_map_v2_anchors.f32",
-    "model_detector_clickable_v2_anchors.f32", "model_detector_encounter_anchors.f32",
-)
-MODEL_FOLDERS = ("~/aiplaysall-agent/models", "~/onnx")
-MODEL_FILE_BYTES = 64 * 1024 * 1024
-
 #  The keys a program may press (Android's key events). Others by their number, 0 to 300.
 KEYS = {
     "BACK": 4, "HOME": 3, "APP_SWITCH": 187, "POWER": 26, "WAKEUP": 224, "MENU": 82,
@@ -277,9 +211,6 @@ class Adb:
             raise AgentError(504, "adb did not answer in time")
         if done.returncode != 0:
             why = done.stderr.decode(errors="ignore").strip() or done.stdout.decode(errors="ignore").strip()
-            if "permissions" in why and self.repair is not None and self.repair():
-                #  adb may not open the phone (no udev rule): the rule is put in place, and the command tried once more.
-                return self.run(*args, binary=binary)
             raise AgentError(502, "adb: " + (why or "failed"))
         return done.stdout if binary else done.stdout.decode(errors="ignore")
 
@@ -294,74 +225,13 @@ class Adb:
         return self.run("shell", *args)
 
     session = None
-    #  Called when adb has no permission for the phone; True when it may have helped (then the command is tried once more).
-    repair = None
-
-
-#  Without a udev rule adb on Linux says "insufficient permissions for device: missing udev rules?". The same rule as
-#  install-agent.sh: the group plugdev may use any USB device with an adb interface (class ff, subclass 42, protocol 01).
-UDEV_RULE_FILE = "/etc/udev/rules.d/51-aiplaysall-adb.rules"
-#  The services of root that install-agent.sh (0.5.2 and newer) writes; the user may start only these (and the bot).
-UPDATE_SERVICE = "aiplaysall-update.service"
-USB_SERVICE = "aiplaysall-usb.service"
-SERVICE_FOLDER = "/etc/systemd/system"
-UPDATE_LOG = "/var/log/aiplaysall-update.log"
-UDEV_RULE = ('SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ENV{ID_USB_INTERFACES}=="*:ff4201:*", '
-             'MODE="0660", GROUP="plugdev", TAG+="uaccess"\n')
-
-
-class UsbRepair:
-    """Puts the udev rule in place (with sudo without a password, as the user of an SD card of AIPlaysAll has it) and starts
-    the adb server again. At most once every `every` seconds; True when it was done."""
-
-    def __init__(self, adb_command=("adb",), sudo=("sudo", "-n"), rule_file=UDEV_RULE_FILE, every=60, clock=time.monotonic,
-                 service_folder=SERVICE_FOLDER):
-        self.service_folder = service_folder
-        self.adb_command = list(adb_command)
-        self.sudo = list(sudo)
-        self.rule_file = rule_file
-        self.every = every
-        self.clock = clock
-        self.last = None
-        self.lock = threading.Lock()
-
-    def __call__(self):
-        with self.lock:
-            now = self.clock()
-            if self.last is not None and now - self.last < self.every:
-                return False
-            self.last = now
-        try:
-            if os.path.exists(os.path.join(self.service_folder, USB_SERVICE)):
-                #  0.5.2 and newer: a service of root writes the rule; the user may only start it.
-                steps = [(self.sudo + ["/usr/bin/systemctl", "start", USB_SERVICE], None)]
-            else:
-                steps = [
-                    (self.sudo + ["tee", self.rule_file], UDEV_RULE.encode()),
-                    (self.sudo + ["udevadm", "control", "--reload-rules"], None),
-                    (self.sudo + ["udevadm", "trigger", "--subsystem-match=usb", "--action=add"], None),
-                ]
-            for line, data in steps:
-                done = subprocess.run(line, input=data, capture_output=True, timeout=30)
-                if done.returncode != 0:
-                    sys.stderr.write("aiplaysall-agent: the udev rule for adb could not be put in place: %s\n"
-                                     % done.stderr.decode(errors="ignore").strip())
-                    return False
-            subprocess.run(self.adb_command + ["kill-server"], capture_output=True, timeout=30)
-            time.sleep(1.5)
-            subprocess.run(self.adb_command + ["start-server"], capture_output=True, timeout=30)
-            sys.stderr.write("aiplaysall-agent: the udev rule for adb is put in place (%s)\n" % self.rule_file)
-            return True
-        except (OSError, subprocess.TimeoutExpired) as error:
-            sys.stderr.write("aiplaysall-agent: the udev rule for adb could not be put in place: %s\n" % error)
-            return False
 
 
 class ShellSession:
     """One `adb shell` that stays open for the short commands (taps, swipes, keys).
 
-    Why: every `adb shell ...` starts the adb program on the Pi, connects to the adb server and has
-    the phone start a shell: about 50 to 200 ms (more on an older Pi) before the tap itself begins.
+    Why: every `adb shell ...` starts the adb program, connects to the adb server and has
+    the phone start a shell: about 50 to 200 ms (more on a slow machine) before the tap itself begins.
     Through one shell that stays open, a command is a line written to it, and the answer the line
     after it. The command is the same as `adb shell <command>` would run.
 
@@ -568,7 +438,7 @@ def scrcpy_relay(adb, server_file, version, max_size, fps, display=None, out=Non
         print("the version of scrcpy's server must be like 3.3.1, not %r" % version, file=sys.stderr)
         return 1
     if not os.path.isfile(server_file):
-        print("scrcpy's server is not at %s (install-agent.sh --scrcpy puts it there)" % server_file, file=sys.stderr)
+        print("scrcpy's server is not at %s (--scrcpy-server)" % server_file, file=sys.stderr)
         return 1
     scid = secrets.randbelow(0x7FFFFFFF - 1) + 1
     port = port or free_port()
@@ -745,7 +615,7 @@ class Finger:
     def gesture(self, events, width, height):
         """Plays the events (finger_plan) on the phone: {reports}.  501 without scrcpy's server, 502 when it did not start."""
         if not self.available():
-            raise AgentError(501, "the finger needs scrcpy's server on the Pi: run install-agent.sh again (it downloads it)")
+            raise AgentError(501, "the finger needs scrcpy's server (--scrcpy-server and --scrcpy-version)")
         if width <= 0 or height <= 0:
             raise AgentError(502, "the size of the phone's screen is not known (wm size)")
         plan = finger_plan(events, width, height)
@@ -1039,7 +909,7 @@ class H264Relay:
 
     def open(self, fps, size):
         if not self.available():
-            raise AgentError(501, "the H.264 picture needs scrcpy's server on the Pi: run install-agent.sh again (it downloads it)")
+            raise AgentError(501, "the H.264 picture needs scrcpy's server (--scrcpy-server and --scrcpy-version)")
         try:
             return subprocess.Popen(self.command_line(fps, size), stdin=subprocess.DEVNULL,
                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -1063,7 +933,7 @@ class VideoPipeline:
     keep their stream). A screen that does not change gives no new pictures.
 
     With scrcpy's server (`scrcpy`) the phone makes the video small itself and repeats its picture every
-    100 ms when the screen stands still: the Pi decodes far less and a still screen still gives ~10 pictures
+    100 ms when the screen stands still: the agent decodes far less and a still screen still gives ~10 pictures
     a second. When that server gives no picture (VIDEO_SCRCPY_TRIES runs), this run of the pipeline goes back
     to `screenrecord`; the next start tries scrcpy's server again.
 
@@ -1386,7 +1256,7 @@ class AudioRelay:
     def open(self):
         """Starts the sound (and ends the one that was playing). The process: its output is the sound."""
         if not self.available():
-            raise AgentError(501, "the sound needs scrcpy's server on the Pi: run install-agent.sh again (it downloads it)")
+            raise AgentError(501, "the sound needs scrcpy's server (--scrcpy-server and --scrcpy-version)")
         with self.lock:
             if self.process is not None and self.process.poll() is None:
                 self.process.kill()
@@ -1426,136 +1296,15 @@ class AudioRelay:
         return b"", why or "the phone gave no sound"
 
 
-class Updater:
-    """POST /v1/update: the agent updates itself from the clone of AIPlaysAll that it was installed from (install-agent.sh
-    writes its folder to ~/aiplaysall-agent/source). It runs in a unit of its own (`sudo -n systemd-run`), because
-    install-agent.sh restarts the agent, which would end anything the agent started itself.
-
-    `command` (a test) is run in place of systemd-run, with the folder of the clone as its last argument."""
-
-    UNIT = "aiplaysall-agent-update"
-
-    def __init__(self, folder=None, command=None, systemctl=("systemctl",), service_folder=SERVICE_FOLDER,
-                 start=("sudo", "-n", "/usr/bin/systemctl"), root_log=UPDATE_LOG):
-        self.folder = folder or os.path.dirname(os.path.abspath(__file__))
-        self.command = list(command) if command else None
-        self.systemctl = list(systemctl)
-        self.service_folder = service_folder
-        self.start_command = list(start)
-        self.root_log = root_log
-
-    def by_root(self):
-        """True when install-agent.sh 0.5.2 or newer wrote the service of root that updates the agent."""
-        return os.path.exists(os.path.join(self.service_folder, UPDATE_SERVICE))
-
-    def source(self):
-        try:
-            with open(os.path.join(self.folder, "source"), encoding="utf-8") as handle:
-                source = handle.read().strip()
-        except OSError:
-            return None
-        return source if source and os.path.isdir(os.path.join(source, ".git")) else None
-
-    def log_file(self):
-        return self.root_log if self.by_root() else os.path.join(self.folder, "update.log")
-
-    def running(self):
-        for unit in (UPDATE_SERVICE, self.UNIT):
-            try:
-                done = subprocess.run(self.systemctl + ["is-active", unit], capture_output=True, timeout=10)
-            except (OSError, subprocess.TimeoutExpired):
-                continue
-            if done.stdout.decode(errors="ignore").strip() in ("active", "activating"):
-                return True
-        return False
-
-    def state(self):
-        try:
-            with open(self.log_file(), encoding="utf-8", errors="replace") as handle:
-                log = handle.read()[-4000:]
-        except OSError:
-            log = ""
-        return {"running": self.running(), "log": log}
-
-    COMMIT = re.compile(r"[0-9a-f]{40}\Z")
-
-    def start(self, commit=None):
-        """`commit`: the commit to update to (40 hex digits), or None for the newest main."""
-        if commit is not None and (not isinstance(commit, str) or not self.COMMIT.match(commit)):
-            raise AgentError(400, "commit must be the 40 hex digits of a commit")
-        if self.by_root():
-            return self._start_by_root(commit)
-        source = self.source()
-        if source is None:
-            raise AgentError(409, "this agent was not installed from a clone of AIPlaysAll, so it cannot update itself "
-                                  "(install it once with install-agent.sh from a clone)")
-        if self.running():
-            return {"started": False, "running": True}
-        #  "$0" is the folder of the clone, "$1" the commit (checked above, or empty): no text of a request is ever part
-        #  of the command itself. With a commit, git fetches exactly that one, and the check after the checkout makes
-        #  sure that HEAD is it: what runs as the installer is the code of the build of AIPlaysAll that asked.
-        script = ('exec >"%s" 2>&1; echo "== $(date) update of the agent to ${1:-the newest main} =="; '
-                  'git -C "$0" fetch --depth 1 origin "${1:-main}" && git -C "$0" checkout --detach FETCH_HEAD '
-                  '&& { [ -z "$1" ] || [ "$(git -C "$0" rev-parse HEAD)" = "$1" ]; } '
-                  '&& bash "$0/Mobile/agent/install-agent.sh"; '
-                  'echo "== $(date) done ($?) =="') % self.log_file()
-        extra = [commit] if commit else []
-        if self.command:
-            line = self.command + [source] + extra
-        else:
-            import pwd
-            user = pwd.getpwuid(os.getuid())
-            line = ["sudo", "-n", "systemd-run", "--unit", self.UNIT, "--collect", "--uid", user.pw_name,
-                    "--setenv", "HOME=" + user.pw_dir, "--setenv", "AIPLAYSALL_HIDE_TOKEN=1",
-                    "--working-directory", user.pw_dir, "/bin/bash", "-c", script, source] + extra
-        try:
-            done = subprocess.run(line, capture_output=True, timeout=30)
-        except (OSError, subprocess.TimeoutExpired) as error:
-            raise AgentError(409, "the update could not be started: %s" % error)
-        if done.returncode != 0:
-            why = done.stderr.decode(errors="ignore").strip()[-300:]
-            if "password" in why:
-                why = "sudo asks for a password on this Pi (the SD card of AIPlaysAll sets up sudo without one): " + why
-            raise AgentError(409, "the update could not be started: " + (why or "exit %d" % done.returncode))
-        return {"started": True, "running": True}
-
-    def _start_by_root(self, commit):
-        if self.running():
-            return {"started": False, "running": True}
-        request = os.path.join(self.folder, "update-commit")
-        try:
-            if commit:
-                with open(request + ".new", "w", encoding="ascii") as handle:
-                    handle.write(commit)
-                os.replace(request + ".new", request)
-            elif os.path.exists(request):
-                os.remove(request)
-        except OSError as error:
-            raise AgentError(409, "the update could not be started: %s" % error)
-        line = self.start_command + ["start", "--no-block", UPDATE_SERVICE]
-        try:
-            done = subprocess.run(line, capture_output=True, timeout=30)
-        except (OSError, subprocess.TimeoutExpired) as error:
-            raise AgentError(409, "the update could not be started: %s" % error)
-        if done.returncode != 0:
-            why = done.stderr.decode(errors="ignore").strip()[-300:]
-            if "password" in why:
-                why = "sudo asks for a password: run install-agent.sh on the Pi once more (it writes the rule): " + why
-            raise AgentError(409, "the update could not be started: " + (why or "exit %d" % done.returncode))
-        return {"started": True, "running": True}
-
-
 class Phone:
     """What can be done with the phone: the endpoints, with their arguments checked."""
 
-    def __init__(self, adb, display=None, video=None, bot=None, heat_file=PI_TEMPERATURE_FILE, audio=None, finger=None,
-                 control=None, h264=None):
+    def __init__(self, adb, display=None, video=None, audio=None, finger=None, control=None, h264=None):
         self.adb = adb
         self.finger = finger if finger is not None else Finger(adb)
         self.control = control if control is not None else ScrcpyControl(adb)
         self.h264 = h264 if h264 is not None else H264Relay(adb)
-        self.heat_file = heat_file
-        #  The files of the bot of the Pi for the change of the display (spin_stop.py: WM_FILE, ALLOW_FILE, NO_ADAPT_FILE).
+        #  The files for the change of the display (spin_stop.py of the Python bot: WM_FILE, ALLOW_FILE, NO_ADAPT_FILE).
         home = os.path.expanduser("~")
         self.wm_file = os.path.join(home, "gamebot_wm_override.json")
         self.allow_file = os.path.join(home, "gamebot_allow_unsupported")
@@ -1563,7 +1312,6 @@ class Phone:
         self.display = display
         self.video = video if video is not None else VideoPipeline(adb, display)
         self.audio = audio if audio is not None else AudioRelay(adb)
-        self.bot = bot if bot is not None else Bot()
         self._launch = None             #  the command that starts the game (it runs while the game starts)
         self._launch_lock = threading.Lock()
 
@@ -1593,26 +1341,21 @@ class Phone:
                 "video_h264": self.h264.available(), "touch_source": self.control.source}
 
     def heat(self):
-        """The temperatures that the bot of the Pi watches (read_heat() of gamebot.py): `phone`, the battery of the phone
-        (`dumpsys battery` says it in tenths of a degree), and `pi`, the processor of this machine; null for what cannot be read."""
-        phone = pi = None
+        """The temperature that the bot watches (read_heat() of gamebot.py): `phone`, the battery of the phone
+        (`dumpsys battery` says it in tenths of a degree); null when it cannot be read."""
+        phone = None
         try:
             found = re.search(r"^\s*temperature:\s*(-?\d+)", self.adb.run("shell", "dumpsys", "battery"), re.M)
             phone = int(found.group(1)) / 10.0 if found else None
         except Exception:  # noqa: BLE001  (a phone that does not answer is no temperature)
             phone = None
-        try:
-            with open(self.heat_file) as handle:
-                pi = int(handle.read().strip()) / 1000.0
-        except (OSError, ValueError):
-            pi = None
-        return {"phone": phone, "pi": pi}
+        return {"phone": phone}
 
     #  What `dumpsys window` says when the phone shows its lock screen (keyguard_showing() of spin_stop.py: any of these).
     KEYGUARD_WORDS = ("mKeyguardShowing=true", "isKeyguardShowing=true", "mShowingLockscreen=true", "KeyguardShowing=true")
 
     def power(self, only=None):
-        """What the bot of the Pi asks of the phone now and then: `awake`, is the screen on (`dumpsys power` has mWakefulness=Awake), and `locked`,
+        """What the bot asks of the phone now and then: `awake`, is the screen on (`dumpsys power` has mWakefulness=Awake), and `locked`,
         does it show the lock screen (`dumpsys window`, keyguard_showing() of spin_stop.py). `only` ("awake" or "locked") asks for one of them; the
         other is then left out. A phone that does not answer is an error: neither a yes nor a no."""
         if only not in (None, "awake", "locked"):
@@ -1633,7 +1376,7 @@ class Phone:
             return None
 
     def display_state(self, only=None):
-        """The shape of the screen as Android draws it (what the bot of the Pi asks in wm_info(), load_wm_record() and for the two switch files):
+        """The shape of the screen as Android draws it (what the bot asks in wm_info(), load_wm_record() and for the two switch files):
         `wm` is what `wm size` says; `record` the text of the record of what was changed (null: there is none), `allow` and `no_adapt` whether the
         two switch files exist, `paths` where they are. `only` ("wm" or "files") asks for one of the two parts; "files" does not ask the phone."""
         if only not in (None, "wm", "files"):
@@ -1698,7 +1441,7 @@ class Phone:
     def screen_jpeg(self):
         """(JPEG, width, height) of the screen, or None when it cannot be made (then the PNG of screen() is used).
         Much faster than the PNG: the phone does not compress (a PNG of a big screen takes it about a second),
-        the Pi makes a JPEG of it with ffmpeg, and that is about a quarter of the PNG over the network.
+        the agent makes a JPEG of it with ffmpeg, and that is about a quarter of the PNG over the network.
         Full colour (4:4:4) and a high quality, so that the text and the colours stay as they are."""
         if getattr(self, "_jpeg_failed", False):
             return None
@@ -1906,342 +1649,9 @@ class Phone:
             launch.stderr.close()
 
 
-class Bot:
-    """The Pokemon GO bot of Mobile/ as the agent shows it and starts it: a service called spin-stop that
-    reads its switches from ~/gamebot_control.json. `home` is where its files are (the home folder of the
-    user of the agent), `systemctl` the command that starts and stops services."""
-
-    def __init__(self, home=None, systemctl=("sudo", "-n", "/usr/bin/systemctl"), status=("systemctl",), python=None):
-        self.home = home or os.path.expanduser("~")
-        self.systemctl = list(systemctl)
-        self.status = list(status)
-        #  The python that runs a test of the bot: the one of its environment (a test puts another here).
-        self.python = list(python) if python else None
-        self.lock = threading.Lock()
-        self.test = {"key": "", "title": "", "proc": None, "t0": 0.0, "end": 0.0, "ok": None, "result": ""}
-        self._chapters = (None, [])
-
-    def _path(self, name):
-        return os.path.join(self.home, name)
-
-    def installed(self):
-        return os.path.exists(self._path("gamebot.py"))
-
-    def running(self):
-        try:
-            done = subprocess.run(self.status + ["is-active", BOT_SERVICE], capture_output=True, timeout=10)
-        except (OSError, subprocess.SubprocessError):
-            return False
-        return done.stdout.decode(errors="ignore").strip() == "active"
-
-    def control(self):
-        try:
-            with open(self._path("gamebot_control.json"), "r", encoding="utf-8") as handle:
-                value = json.load(handle)
-            return value if isinstance(value, dict) else {}
-        except (OSError, ValueError):
-            return {}
-
-    def file(self, name):
-        """One of BOT_FILES of the home folder, as bytes; nothing else can be read."""
-        if name not in BOT_FILES:
-            raise AgentError(400, "name is one of " + ", ".join(BOT_FILES))
-        try:
-            with open(self._path(name), "rb") as handle:
-                data = handle.read(BOT_FILE_BYTES + 1)
-        except FileNotFoundError:
-            raise AgentError(404, "the bot has no " + name)
-        except OSError as error:
-            raise AgentError(502, "%s cannot be read: %s" % (name, error))
-        if len(data) > BOT_FILE_BYTES:
-            raise AgentError(413, name + " is too big")
-        return data
-
-    def log_lines(self, count):
-        try:
-            with open(self._path("spin.log"), "rb") as handle:
-                handle.seek(0, 2)
-                handle.seek(max(handle.tell() - 60000, 0))
-                lines = handle.read().decode("utf-8", errors="ignore").splitlines()
-        except OSError:
-            return []
-        return lines[-count:]
-
-    def state(self, lines):
-        control = self.control()
-        #  A switch that was never touched is on (but for a few), as the web interface of the bot shows it.
-        options = {key: bool(control.get(key, key not in BOT_SWITCHES_OFF)) for key in BOT_SWITCHES}
-        return {
-            "installed": self.installed(), "running": self.running(), "options": options,
-            "throw_target": control.get("throw_target", "realistic"),
-            "daily_time": control.get("daily_time", "08:00"),
-            "daily_max_min": control.get("daily_max_min", 480),
-            "battle_app": control.get("battle_app", ""),
-            "battle_league": control.get("battle_league", "Great League"),
-            "battle_count": control.get("battle_count", 5),
-            "today": self.today(),
-            "battles": self.battles(),
-            "test": self.test_state(),
-            "log": self.log_lines(lines),
-        }
-
-    def today(self):
-        """The counters of today as the bot keeps them: the last '(today: 6 caught, 0 fled, 3 stops, 2 won,
-        1 lost)' of today's lines in its log (zero for the ones it has not counted yet, all zero on a new day)."""
-        day = time.strftime("%Y-%m-%d")
-        counters = dict.fromkeys(BOT_TODAY_COUNTERS, 0)
-        try:
-            with open(self._path("spin.log"), "rb") as handle:
-                handle.seek(0, 2)
-                handle.seek(max(handle.tell() - 400000, 0))
-                lines = handle.read().decode("utf-8", errors="ignore").splitlines()
-        except OSError:
-            return dict(counters, day=day)
-        for line in reversed(lines):
-            if not line.startswith(day):
-                if line[:4].isdigit():
-                    break                       #  an older day: nothing of today yet
-                continue
-            found = BOT_TODAY.search(line)
-            if found:
-                for number, name in re.findall(r"(\d+) (\w+)", found.group(1)):
-                    if name in counters:
-                        counters[name] = int(number)
-                break
-        return dict(counters, day=day)
-
-    def battles(self):
-        """The GO Battle League matches of today, as the bot's log tells them: how many were won and lost, and
-        the last twenty (time, league, result, whether it was given up). 'Reset' of the bot's web interface
-        counts from that moment on, here too."""
-        today = time.strftime("%Y-%m-%d")
-        since = ""
-        try:
-            with open(self._path("battle_count_reset.json"), "r", encoding="utf-8") as handle:
-                since = str(json.load(handle).get("at", ""))
-        except (OSError, ValueError, AttributeError):
-            pass
-        won = lost = 0
-        done = []
-        league = ""
-        try:
-            with open(self._path("spin.log"), "rb") as handle:
-                handle.seek(0, 2)
-                handle.seek(max(handle.tell() - 2000000, 0))
-                lines = handle.read().decode("utf-8", errors="ignore").splitlines()
-        except OSError:
-            lines = []
-        for line in lines:
-            if not line.startswith(today):
-                continue
-            found = BOT_BATTLE_SET.search(line)
-            if found:
-                league = found.group(1)
-            found = BOT_BATTLE_DONE.search(line)
-            if found and (not since or line[:19] > since):
-                if found.group(1) == "win":
-                    won += 1
-                else:
-                    lost += 1
-                done.append({"time": line[11:16], "league": league, "result": found.group(1), "gave_up": bool(found.group(2))})
-        return {"won": won, "lost": lost, "list": done[-20:]}
-
-    def chapters(self):
-        """The parts of the bot that can be run on their own, [{key, group, title, start, what}], from the
-        bot's own chapters.py (read again when that file changes)."""
-        path = self._path("chapters.py")
-        try:
-            stamp = os.stat(path).st_mtime
-        except OSError:
-            return []
-        if self._chapters[0] != stamp:
-            try:
-                spec = importlib.util.spec_from_file_location("aiplaysall_bot_chapters", path)
-                module = importlib.util.module_from_spec(spec)
-                spec.loader.exec_module(module)
-                found = [dict(c) for c in module.as_list()]
-            except Exception:  # noqa: BLE001 - a file that cannot be read gives no tests
-                found = []
-            self._chapters = (stamp, found)
-        return self._chapters[1]
-
-    def _test_running(self):
-        #  Until what the test said of itself is read (end is set last), it has not ended for the caller.
-        return self.test["proc"] is not None and self.test["end"] == 0.0
-
-    def test_state(self):
-        running = self._test_running()
-        began = self.test["t0"]
-        seconds = int((time.time() if running else (self.test["end"] or time.time())) - began) if began else 0
-        return {"key": self.test["key"], "title": self.test["title"], "running": running,
-                "ok": None if running else self.test["ok"], "result": self.test["result"], "seconds": seconds}
-
-    @staticmethod
-    def _checked(body):
-        """What is asked, checked: the switches that exist with true or false, a throw target of the list,
-        a time as HH:MM and a time limit in minutes. Returns what is to be written to the control file."""
-        wanted = {}
-        options = body.get("options", {})
-        if not isinstance(options, dict):
-            raise AgentError(400, "options must be an object")
-        for key, value in options.items():
-            if key not in BOT_SWITCHES:
-                raise AgentError(400, "%s is not an option of the bot" % key)
-            if not isinstance(value, bool):
-                raise AgentError(400, "%s must be true or false" % key)
-            wanted[key] = value
-        if "throw_target" in body:
-            if body["throw_target"] not in BOT_THROW_TARGETS:
-                raise AgentError(400, "throw_target must be one of %s" % ", ".join(BOT_THROW_TARGETS))
-            wanted["throw_target"] = body["throw_target"]
-        if "daily_time" in body:
-            if not isinstance(body["daily_time"], str) or not BOT_DAILY_TIME.match(body["daily_time"]):
-                raise AgentError(400, "daily_time must be HH:MM")
-            wanted["daily_time"] = body["daily_time"]
-        if "daily_max_min" in body:
-            wanted["daily_max_min"] = Phone._int(body["daily_max_min"], "daily_max_min", 5, 1440)
-        if "battle_app" in body:
-            if not isinstance(body["battle_app"], str) or not BOT_BATTLE_APP.match(body["battle_app"]):
-                raise AgentError(400, "battle_app must be empty (the Play Store app) or a Pokemon GO package")
-            wanted["battle_app"] = body["battle_app"]
-        if "battle_league" in body:
-            if not isinstance(body["battle_league"], str) or not BOT_BATTLE_LEAGUE.match(body["battle_league"].strip()):
-                raise AgentError(400, "battle_league must be the name of a league, like Great League")
-            wanted["battle_league"] = body["battle_league"].strip()
-        if "battle_count" in body:
-            wanted["battle_count"] = Phone._int(body["battle_count"], "battle_count", BOT_BATTLE_COUNT[0], BOT_BATTLE_COUNT[1])
-        return wanted
-
-    def _write_control(self, wanted):
-        control = self.control()
-        control.update(wanted)
-        path = self._path("gamebot_control.json")
-        temporary = path + ".tmp"
-        with open(temporary, "w", encoding="utf-8") as handle:
-            json.dump(control, handle)
-        os.replace(temporary, path)
-
-    def _service(self, action):
-        try:
-            done = subprocess.run(self.systemctl + [action, BOT_SERVICE], capture_output=True, timeout=30)
-        except (OSError, subprocess.SubprocessError) as error:
-            done_word = {"start": "started", "restart": "restarted", "stop": "stopped"}[action]
-            raise AgentError(502, "the bot could not be %s: %s" % (done_word, error))
-        if done.returncode != 0:
-            said = done.stderr.decode(errors="ignore").strip() or done.stdout.decode(errors="ignore").strip()
-            raise AgentError(502, "systemctl %s %s failed (%d): %s%s" % (
-                action, BOT_SERVICE, done.returncode, said[-200:],
-                " - the user of the agent needs the sudoers rule of the Installation page" if "password" in said else ""))
-
-    def start(self, body):
-        wanted = self._checked(body)
-        if not self.installed():
-            raise AgentError(409, "the Pokemon GO bot is not installed on this Raspberry Pi (Mobile/install.sh)")
-        with self.lock:
-            if self._test_running():
-                raise AgentError(409, "a test of the bot runs (%s): stop it first" % self.test["title"])
-            self._write_control(wanted)
-            if body.get("daily_now") is True:
-                #  What the Start button of the bot's web interface does: the daily run begins at once.
-                with open(self._path("gamebot_force.json"), "w", encoding="utf-8") as handle:
-                    handle.write(str(time.time()))
-            #  'start' on a service that runs does nothing: a program that is started again begins afresh.
-            self._service("restart" if self.running() else "start")
-
-    def stop(self):
-        with self.lock:
-            self._stop_test()
-            self._service("stop")
-
-    def _stop_test(self):
-        proc = self.test["proc"]
-        if proc is None or proc.poll() is not None:
-            return
-        proc.terminate()            #  (the test says 'stopped' and goes back to the map: that takes a while)
-        try:
-            proc.wait(timeout=30)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            proc.wait(timeout=10)
-
-    def stop_test(self):
-        with self.lock:
-            self._stop_test()
-
-    def run_test(self, body):
-        """One part of the bot on its own (`gamebot.py chapter <key>`, what the Test of the bot's web interface
-        does): the bot's service is stopped, the settings asked for are written, the test runs, and what it
-        says of itself ('TEST <key>: done - ...') is its result. The game is left on the screen it is on."""
-        key = body.get("key")
-        if not isinstance(key, str) or not BOT_CHAPTER_KEY.match(key):
-            raise AgentError(400, "key must be the name of a test")
-        wanted = self._checked(body)
-        if not self.installed():
-            raise AgentError(409, "the Pokemon GO bot is not installed on this Raspberry Pi (Mobile/install.sh)")
-        titles = {chapter["key"]: chapter["title"] for chapter in self.chapters()}
-        if not titles:
-            raise AgentError(409, "the bot on this Raspberry Pi has no tests (chapters.py is missing: update it)")
-        if key not in titles:
-            raise AgentError(400, "%s is not a test of the bot" % key)
-        with self.lock:
-            if self._test_running():
-                raise AgentError(409, "a test is running already (%s)" % self.test["title"])
-            if self.running():
-                self._service("stop")
-                until = time.time() + BOT_TEST_STOP_WAIT
-                while self.running() and time.time() < until:
-                    time.sleep(0.25)
-                if self.running():
-                    raise AgentError(502, "the bot did not stop")
-            self._write_control(wanted)
-            os.makedirs(self._path("debug"), exist_ok=True)
-            try:
-                offset = os.path.getsize(self._path("spin.log"))
-            except OSError:
-                offset = 0
-            python = self.python
-            if python is None:
-                venv = self._path(os.path.join("gbvenv", "bin", "python"))
-                python = [venv] if os.path.exists(venv) else [sys.executable]
-            with open(self._path(os.path.join("debug", "test_stderr.txt")), "wb") as errors:
-                try:
-                    proc = subprocess.Popen(python + [self._path("gamebot.py"), "chapter", key], cwd=self.home,
-                                            stdout=subprocess.DEVNULL, stderr=errors, start_new_session=True)
-                except OSError as error:
-                    raise AgentError(502, "the test could not be started: %s" % error)
-            self.test.update(key=key, title=titles[key], proc=proc, t0=time.time(), end=0.0, ok=None, result="")
-            threading.Thread(target=self._watch_test, args=(proc, key, offset), daemon=True, name="bot-test").start()
-
-    def _watch_test(self, proc, key, offset):
-        proc.wait()
-        found = re.compile(BOT_TEST_DONE % re.escape(key))
-        ok, text = None, ""
-        try:
-            with open(self._path("spin.log"), "rb") as handle:
-                size = handle.seek(0, 2)
-                handle.seek(offset if offset <= size else 0)
-                lines = handle.read().decode("utf-8", errors="ignore").splitlines()
-        except OSError:
-            lines = []
-        for line in reversed(lines):
-            match = found.search(line)
-            if match:
-                ok, text = match.group(1) == "done", match.group(2)
-                break
-        if ok is None:           #  it never got to its last line: a crash at the start
-            said = ""
-            try:
-                with open(self._path(os.path.join("debug", "test_stderr.txt")), "r", encoding="utf-8", errors="ignore") as handle:
-                    said = " | ".join(handle.read().strip().splitlines()[-3:])
-            except OSError:
-                pass
-            ok, text = False, "ended without a result (exit code %s)%s" % (proc.returncode, ": " + said if said else "")
-        self.test.update(ok=ok, result=text, end=time.time())
-
-
 def ensure_certificate(folder, openssl="openssl"):
     """The key and the self-signed certificate of this agent's TLS port, made the first time with openssl
-    (on Raspberry Pi OS already): (certificate file, key file), or None when they cannot be made. The key is
+    (certificate file, key file), or None when they cannot be made. The key is
     readable by its user only. Ten years: nothing renews it, and AIPlaysAll pins it, it does not trust it."""
     cert = os.path.join(folder, "tls-cert.pem")
     key = os.path.join(folder, "tls-key.pem")
@@ -2300,322 +1710,7 @@ def read_or_make_token(path):
     return token
 
 
-#  The page of GET / and GET /status. It holds nothing secret (the token is typed in the browser, kept in the
-#  tab, and sent in a header to the endpoints above), so it is served without one. It is one file, with no
-#  address of anywhere else in it; the browser is told (Content-Security-Policy) to run nothing but this
-#  script and style and to speak to nobody but this agent, and the page puts what the agent says on the screen
-#  as text, never as markup.
-STATUS_HTML = r"""<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="referrer" content="no-referrer">
-<title>AIPlaysAll phone</title>
-<style>
-:root { color-scheme: dark; --bg: #16181e; --panel: #20232b; --line: #313644; --text: #eceef3; --muted: #a3a9ba; --ok: #74d38f; --warn: #ff8f61; --accent: #6ab8ff; }
-* { box-sizing: border-box; }
-[hidden] { display: none !important; }
-body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-main { max-width: 1040px; margin: 0 auto; padding: 20px 16px 40px; }
-h1 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 1.5rem; font-weight: 650; letter-spacing: -0.01em; }
-h2 { margin: 0 0 12px; font-size: 1rem; font-weight: 600; }
-p { margin: 0 0 10px; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-bottom: 20px; }
-.who { margin: 0 0 0 auto; color: var(--muted); }
-.dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--muted); }
-.dot.run { background: var(--ok); box-shadow: 0 0 0 4px rgba(116, 211, 143, 0.18); }
-.dot.stop { background: var(--warn); }
-.grid { display: grid; grid-template-columns: minmax(220px, 320px) 1fr; gap: 24px; align-items: start; }
-.phone { position: sticky; top: 12px; margin: 0; padding: 10px; border: 2px solid var(--line); border-radius: 28px; background: #0b0c10; }
-.phone img { display: block; width: 100%; height: auto; border-radius: 18px; background: #000; }
-.phone figcaption { margin: 8px 4px 0; color: var(--muted); font-size: 0.85rem; text-align: center; }
-section { margin-bottom: 16px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
-.counts { display: flex; flex-wrap: wrap; gap: 12px 28px; margin: 0; }
-.counts div { display: flex; flex-direction: column-reverse; min-width: 64px; }
-.counts dt { color: var(--muted); font-size: 0.85rem; }
-.counts dd { margin: 0; font-size: 2rem; font-weight: 650; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.muted { color: var(--muted); }
-.list, .chips { margin: 0; padding: 0; list-style: none; }
-.list li { display: flex; gap: 12px; padding: 3px 0; font-variant-numeric: tabular-nums; }
-.list .time { color: var(--muted); }
-.list .win { color: var(--ok); }
-.list .loss { color: var(--warn); }
-.chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.chips li { padding: 2px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 0.85rem; }
-pre { margin: 0; max-height: 320px; overflow: auto; color: #cfd3df; font: 12.5px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
-#login { max-width: 420px; margin: 8vh auto 0; }
-#login label { display: block; margin: 16px 0 4px; color: var(--muted); }
-#login input { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); font: inherit; }
-#login button { margin-top: 12px; padding: 10px 18px; border: 0; border-radius: 8px; background: var(--accent); color: #0b0c10; font: inherit; font-weight: 600; cursor: pointer; }
-#login-error { min-height: 1.5em; margin-top: 10px; color: var(--warn); }
-@media (max-width: 760px) { .grid { grid-template-columns: 1fr; } .phone { position: static; max-width: 300px; margin: 0 auto; } }
-</style>
-</head>
-<body>
-<main>
-<form id="login" hidden>
-<h1>AIPlaysAll phone</h1>
-<p class="muted">Type the token of this agent. It stays in this tab until the tab is closed. On the Raspberry Pi it is printed by <code>aiplaysall_agent.py --print-token</code>.</p>
-<label for="token">Token</label>
-<input id="token" type="password" autocomplete="off" required>
-<button type="submit">Open</button>
-<p id="login-error" role="alert"></p>
-</form>
-<div id="app" hidden>
-<header>
-<h1><span id="dot" class="dot"></span><span id="state">Connecting</span></h1>
-<p id="phone-name" class="who"></p>
-</header>
-<div class="grid">
-<figure class="phone">
-<img id="screen" alt="The screen of the phone" hidden>
-<figcaption id="screen-note">Waiting for the first picture</figcaption>
-</figure>
-<div>
-<section>
-<h2>Today</h2>
-<dl class="counts">
-<div><dt>caught</dt><dd id="n-caught">0</dd></div>
-<div><dt>fled</dt><dd id="n-fled">0</dd></div>
-<div><dt>stops</dt><dd id="n-stops">0</dd></div>
-<div><dt>won</dt><dd id="n-won">0</dd></div>
-<div><dt>lost</dt><dd id="n-lost">0</dd></div>
-</dl>
-</section>
-<section>
-<h2>GO Battle League</h2>
-<p id="battle-plan" class="muted"></p>
-<ul id="battle-list" class="list"></ul>
-</section>
-<section>
-<h2>Switched on</h2>
-<ul id="options" class="chips"></ul>
-</section>
-<section>
-<h2>Log</h2>
-<pre id="log"></pre>
-</section>
-</div>
-</div>
-</div>
-</main>
-<script>
-(function () {
-  "use strict";
-  const KEY = "aiplaysall-agent-token";
-  const BOT_EVERY = 4000, SCREEN_EVERY = 10000, INFO_EVERY = 60000;
-  const $ = (id) => document.getElementById(id);
-  let token = "";
-  let timers = [];
-  const shot = { url: "", at: 0, busy: false };
-  let bot = { busy: false }, info = { busy: false };
-
-  function put(id, value) { $(id).textContent = String(value); }
-
-  function api(path) {
-    return fetch(path, { headers: { "Authorization": "Bearer " + token }, cache: "no-store" }).then((answer) => {
-      if (answer.status === 401) {
-        const error = new Error("The token is wrong.");
-        error.auth = true;
-        throw error;
-      }
-      if (!answer.ok) {
-        return answer.json().catch(() => ({})).then((body) => { throw new Error(body.error || ("HTTP " + answer.status)); });
-      }
-      return answer;
-    });
-  }
-
-  function needToken(message) {
-    timers.forEach(clearInterval);
-    timers = [];
-    try { sessionStorage.removeItem(KEY); } catch (e) { /* no storage: the token is asked again next time */ }
-    token = "";
-    $("app").hidden = true;
-    $("login").hidden = false;
-    put("login-error", message || "");
-    $("token").value = "";
-    $("token").focus();
-  }
-
-  function setState(text, kind) {
-    put("state", text);
-    $("dot").className = "dot" + (kind ? " " + kind : "");
-  }
-
-  function renderBot(state) {
-    if (!state.installed) {
-      setState("The bot is not installed", "");
-    } else if (state.test && state.test.running) {
-      setState("Testing: " + state.test.title, "run");
-    } else if (state.running) {
-      setState("Running", "run");
-    } else {
-      setState("Stopped", "stop");
-    }
-    const today = state.today || {};
-    ["caught", "fled", "stops", "won", "lost"].forEach((name) => put("n-" + name, today[name] || 0));
-
-    const battles = state.battles || { won: 0, lost: 0, list: [] };
-    const on = state.options && state.options.battle;
-    put("battle-plan", on
-      ? state.battle_league + ", " + state.battle_count + " battles a run. Today: " + battles.won + " won, " + battles.lost + " lost."
-      : "Battles are switched off.");
-    const list = $("battle-list");
-    list.textContent = "";
-    battles.list.slice().reverse().forEach((entry) => {
-      const item = document.createElement("li");
-      const time = document.createElement("span");
-      time.className = "time";
-      time.textContent = entry.time;
-      const result = document.createElement("span");
-      result.className = entry.result === "win" ? "win" : "loss";
-      result.textContent = (entry.result === "win" ? "Won" : "Lost") + (entry.gave_up ? " (given up)" : "");
-      const league = document.createElement("span");
-      league.textContent = entry.league;
-      item.append(time, result, league);
-      list.append(item);
-    });
-
-    const options = $("options");
-    options.textContent = "";
-    Object.keys(state.options || {}).filter((key) => state.options[key]).forEach((key) => {
-      const item = document.createElement("li");
-      item.textContent = key.replace(/_/g, " ");
-      options.append(item);
-    });
-
-    const log = $("log");
-    const atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 8;
-    log.textContent = (state.log || []).join("\n");
-    if (atEnd) { log.scrollTop = log.scrollHeight; }
-  }
-
-  function guarded(slot, work, failed) {
-    if (slot.busy || document.hidden) { return; }
-    slot.busy = true;
-    work().catch((error) => {
-      if (error.auth) { needToken(error.message); } else { failed(error); }
-    }).then(() => { slot.busy = false; });
-  }
-
-  function refreshBot() {
-    guarded(bot, () => api("/v1/bot?lines=15").then((a) => a.json()).then(renderBot),
-      (error) => setState("The agent does not answer: " + error.message, ""));
-  }
-
-  function refreshInfo() {
-    guarded(info, () => api("/v1/info").then((a) => a.json()).then((phone) => {
-      put("phone-name", [phone.model, phone.android ? "Android " + phone.android : "", phone.width + " x " + phone.height].filter(Boolean).join(", "));
-    }), () => put("phone-name", "The phone does not answer"));
-  }
-
-  function refreshScreen() {
-    guarded(shot, () => api("/v1/screen").then((a) => a.blob()).then((blob) => {
-      const image = $("screen");
-      const before = shot.url;
-      shot.url = URL.createObjectURL(blob);
-      shot.at = Date.now();
-      image.src = shot.url;
-      image.hidden = false;
-      if (before) { URL.revokeObjectURL(before); }
-      showAge();
-    }), (error) => put("screen-note", "No picture: " + error.message));
-  }
-
-  function showAge() {
-    if (!shot.at) { return; }
-    const seconds = Math.max(0, Math.round((Date.now() - shot.at) / 1000));
-    put("screen-note", "Picture of " + (seconds < 2 ? "now" : seconds + " s ago"));
-  }
-
-  function refreshAll() { refreshBot(); refreshInfo(); refreshScreen(); }
-
-  function start() {
-    $("login").hidden = true;
-    $("app").hidden = false;
-    put("login-error", "");
-    refreshAll();
-    timers = [setInterval(refreshBot, BOT_EVERY), setInterval(refreshScreen, SCREEN_EVERY),
-              setInterval(refreshInfo, INFO_EVERY), setInterval(showAge, 1000)];
-  }
-
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && token) { refreshAll(); } });
-
-  $("login").addEventListener("submit", (event) => {
-    event.preventDefault();
-    token = $("token").value.trim();
-    if (!token) { return; }
-    try { sessionStorage.setItem(KEY, token); } catch (e) { /* kept in memory only */ }
-    start();
-  });
-
-  //  A link with #token=... (a bookmark on the phone) opens the page at once; the token is taken out of the
-  //  address and never goes to the agent in a request line.
-  if (location.hash.indexOf("#token=") === 0) {
-    try { token = decodeURIComponent(location.hash.slice(7)); } catch (e) { token = ""; }
-    history.replaceState(null, "", location.pathname + location.search);
-    try { if (token) { sessionStorage.setItem(KEY, token); } } catch (e) { /* kept in memory only */ }
-  }
-  if (!token) {
-    try { token = sessionStorage.getItem(KEY) || ""; } catch (e) { token = ""; }
-  }
-  if (token) { start(); } else { needToken(""); }
-})();
-</script>
-</body>
-</html>
-"""
-
-
-def _status_page():
-    html = STATUS_HTML.encode("utf-8")
-    hashes = []
-    for tag in ("script", "style"):
-        found = re.search(r"<%s>(.*?)</%s>" % (tag, tag), STATUS_HTML, re.S)
-        digest = hashlib.sha256(found.group(1).encode("utf-8")).digest()
-        hashes.append("'sha256-%s'" % base64.b64encode(digest).decode("ascii"))
-    policy = ("default-src 'none'; script-src %s; style-src %s; img-src blob:; connect-src 'self'; "
-              "base-uri 'none'; form-action 'none'; frame-ancestors 'none'" % tuple(hashes))
-    return html, {"Content-Security-Policy": policy, "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY"}
-
-
-STATUS_PAGE, STATUS_PAGE_HEADERS = _status_page()
-
-
-def model_folder(folders=MODEL_FOLDERS):
-    """The first folder that has every one of MODEL_FILES; None when none has."""
-    for folder in folders:
-        path = os.path.expanduser(folder)
-        if all(os.path.isfile(os.path.join(path, name)) and os.path.getsize(os.path.join(path, name)) > 0 for name in MODEL_FILES):
-            return path
-    return None
-
-
-def model_list(folders=MODEL_FOLDERS):
-    folder = model_folder(folders)
-    if folder is None:
-        return {"folder": "", "files": []}
-    return {"folder": folder, "files": [{"name": name, "size": os.path.getsize(os.path.join(folder, name))} for name in MODEL_FILES]}
-
-
-def model_file(name, folders=MODEL_FOLDERS):
-    if name not in MODEL_FILES:
-        raise AgentError(400, "name is one of " + ", ".join(MODEL_FILES))
-    folder = model_folder(folders)
-    if folder is None:
-        raise AgentError(404, "this Pi has no models yet (bash Mobile/agent/make-models.sh makes them)")
-    path = os.path.join(folder, name)
-    if os.path.getsize(path) > MODEL_FILE_BYTES:
-        raise AgentError(413, name + " is too big")
-    with open(path, "rb") as handle:
-        return handle.read()
-
-
-def make_handler(phone, token, quiet=True, models=MODEL_FOLDERS, updater=None, tls=None):
-    updater = updater if updater is not None else Updater()
+def make_handler(phone, token, quiet=True, tls=None):
     class Handler(BaseHTTPRequestHandler):
         server_version = "AIPlaysAllAgent/" + VERSION
         protocol_version = "HTTP/1.0"      #  one answer per connection: the end of the answer is the close
@@ -2775,8 +1870,6 @@ def make_handler(phone, token, quiet=True, models=MODEL_FOLDERS, updater=None, t
         def _handle(self, method):
             try:
                 path = self.path.split("?", 1)[0]
-                if method == "GET" and path in ("/", "/status"):
-                    return self._send(200, STATUS_PAGE, "text/html; charset=utf-8", STATUS_PAGE_HEADERS)
                 if method == "GET" and path == "/v1/ping":
                     return self._send(200, {"ok": True, "agent": "aiplaysall-agent", "version": VERSION,
                                            "features": list(FEATURES)})
@@ -2813,10 +1906,6 @@ def make_handler(phone, token, quiet=True, models=MODEL_FOLDERS, updater=None, t
                     self._body()
                     phone.unlock()
                     return self._send(200, {"ok": True})
-                if method == "POST" and path == "/v1/update":
-                    return self._send(200, updater.start(self._body().get("commit")))
-                if method == "GET" and path == "/v1/update":
-                    return self._send(200, updater.state())
                 if method == "GET" and path == "/v1/audio":
                     return self._audio()
                 if method == "GET" and path == "/v1/video.h264":
@@ -2845,42 +1934,6 @@ def make_handler(phone, token, quiet=True, models=MODEL_FOLDERS, updater=None, t
                     return self._send(200, dict(phone.finger_gesture(self._body()), ok=True))
                 if method == "POST" and path == "/v1/app":
                     return self._send(200, dict(phone.app(self._body()), ok=True))
-                if method == "GET" and path == "/v1/bot":
-                    query = self.path.split("?", 1)[1] if "?" in self.path else ""
-                    values = dict(part.split("=", 1) for part in query.split("&") if "=" in part)
-                    try:
-                        lines = int(values.get("lines", BOT_LOG_LINES[2]))
-                    except ValueError:
-                        raise AgentError(400, "lines must be a whole number")
-                    if lines < BOT_LOG_LINES[0] or lines > BOT_LOG_LINES[1]:
-                        raise AgentError(400, "lines must be from %d to %d" % (BOT_LOG_LINES[0], BOT_LOG_LINES[1]))
-                    return self._send(200, phone.bot.state(lines))
-                if method == "GET" and path == "/v1/models":
-                    return self._send(200, model_list(models))
-                if method == "GET" and path == "/v1/models/file":
-                    query = self.path.split("?", 1)[1] if "?" in self.path else ""
-                    values = dict(part.split("=", 1) for part in query.split("&") if "=" in part)
-                    return self._send(200, model_file(values.get("name", ""), models), "application/octet-stream")
-                if method == "GET" and path == "/v1/bot/file":
-                    query = self.path.split("?", 1)[1] if "?" in self.path else ""
-                    values = dict(part.split("=", 1) for part in query.split("&") if "=" in part)
-                    return self._send(200, phone.bot.file(values.get("name", "")), "application/json")
-                if method == "POST" and path == "/v1/bot/start":
-                    phone.bot.start(self._body())
-                    return self._send(200, {"ok": True})
-                if method == "POST" and path == "/v1/bot/stop":
-                    self._body()
-                    phone.bot.stop()
-                    return self._send(200, {"ok": True})
-                if method == "GET" and path == "/v1/bot/tests":
-                    return self._send(200, {"tests": phone.bot.chapters()})
-                if method == "POST" and path == "/v1/bot/test":
-                    phone.bot.run_test(self._body())
-                    return self._send(200, {"ok": True})
-                if method == "POST" and path == "/v1/bot/test/stop":
-                    self._body()
-                    phone.bot.stop_test()
-                    return self._send(200, {"ok": True})
                 if method == "POST" and path == "/v1/wake":
                     self._body()
                     phone.wake()
@@ -2918,8 +1971,8 @@ class AgentHttpServer(ThreadingHTTPServer):
         self.server_port = port
 
 
-def make_server(phone, token, host, port, quiet=True, models=MODEL_FOLDERS, updater=None, tls=None):
-    server = AgentHttpServer((host, port), make_handler(phone, token, quiet, models, updater, tls))
+def make_server(phone, token, host, port, quiet=True, tls=None):
+    server = AgentHttpServer((host, port), make_handler(phone, token, quiet, tls))
     server.daemon_threads = True
     return server
 
@@ -2946,14 +1999,14 @@ class TlsHttpServer(AgentHttpServer):
             secured.close()
 
 
-def make_tls_server(phone, token, host, port, cert_file, key_file, quiet=True, models=MODEL_FOLDERS, updater=None):
+def make_tls_server(phone, token, host, port, cert_file, key_file, quiet=True):
     """The TLS port: (server, tls) where tls = {port, fingerprint} is what /v1/pin of both ports tells. The
     plain server's handler is given the same dict, so that its /v1/pin answers too."""
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.minimum_version = ssl.TLSVersion.TLSv1_2
     context.load_cert_chain(cert_file, key_file)
     tls = {"port": 0, "fingerprint": certificate_fingerprint(cert_file)}
-    server = TlsHttpServer((host, port), make_handler(phone, token, quiet, models, updater, tls), context)
+    server = TlsHttpServer((host, port), make_handler(phone, token, quiet, tls), context)
     tls["port"] = server.server_address[1]
     return server, tls
 
@@ -3032,7 +2085,7 @@ def main(argv=None):
     parser.add_argument("--video-source", choices=("auto", "screenrecord", "scrcpy"), default="auto",
                         help="where the live picture comes from: Android's screenrecord, or scrcpy's server (2.0 or newer: quicker, "
                              "no 3-minute limit, the phone makes it small). auto (the default): scrcpy's server when it is there "
-                             "(--scrcpy-server and --scrcpy-version, as install-agent.sh sets them), with screenrecord when it fails")
+                             "(--scrcpy-server and --scrcpy-version), with screenrecord when it fails")
     parser.add_argument("--scrcpy-server", default=SCRCPY_SERVER_FILE, help="the file scrcpy-server of the scrcpy release")
     parser.add_argument("--scrcpy-version", default=None, help="the version of that file, like 3.3.1 (it must be exact)")
     parser.add_argument("--scrcpy-relay", action="store_true", help=argparse.SUPPRESS)
@@ -3045,9 +2098,6 @@ def main(argv=None):
                              "or always Android's `input` (slower: it starts on the phone for each one)")
     parser.add_argument("--relay-size", type=int, default=1600, help=argparse.SUPPRESS)
     parser.add_argument("--relay-fps", type=int, default=VIDEO_FPS[2], help=argparse.SUPPRESS)
-    parser.add_argument("--bot-home", default=None, help="where the Pokemon GO bot's files are (default: the home folder; for tests)")
-    parser.add_argument("--systemctl", action="append", default=None, help="the command that starts and stops the bot's service, one argument at a time (for tests)")
-    parser.add_argument("--bot-python", action="append", default=None, help="the python that runs a test of the bot, one argument at a time (for tests)")
     parser.add_argument("--token-file", default=os.path.expanduser("~/.aiplaysall-agent/token"))
     parser.add_argument("--tls-port", type=int, default=DEFAULT_TLS_PORT,
                         help="the port of the same endpoints over TLS (-1: none). Its certificate is made once, next to the token")
@@ -3066,7 +2116,7 @@ def main(argv=None):
         relay_adb = Adb([args.adb] + args.adb_arg, args.serial)
         return scrcpy_relay(relay_adb, args.scrcpy_server, args.scrcpy_version, args.relay_size, args.relay_fps, args.display,
                             audio=args.relay_audio, framed=args.relay_framed)
-    #  The sound comes from scrcpy's server whenever it is there (install-agent.sh downloads it), whatever gives the picture.
+    #  The sound comes from scrcpy's server whenever it is there, whatever gives the picture.
     sound = None
     if args.scrcpy_version and SCRCPY_VERSION.match(args.scrcpy_version) and os.path.isfile(args.scrcpy_server):
         sound = (args.scrcpy_server, args.scrcpy_version)
@@ -3082,7 +2132,6 @@ def main(argv=None):
         print(token)
         return 0
     adb = Adb([args.adb] + args.adb_arg, args.serial)
-    adb.repair = UsbRepair([args.adb] + args.adb_arg)
     if args.measure:
         control = ScrcpyControl(adb, sound, args.display, background=False) if sound else None
         return 0 if isinstance(measure(adb, control=control), dict) else 1
@@ -3090,11 +2139,9 @@ def main(argv=None):
         adb.session = ShellSession(adb)
     video = VideoPipeline(adb, args.display, [args.video_cmd] + args.video_arg if args.video_cmd else None, args.ffmpeg,
                           scrcpy=scrcpy)
-    python = tuple(args.bot_python) if args.bot_python else None
-    bot = Bot(args.bot_home, tuple(args.systemctl), tuple(args.systemctl), python) if args.systemctl else Bot(args.bot_home, python=python)
     control = ScrcpyControl(adb, sound if args.touch_source == "auto" else None, args.display)
     h264 = H264Relay(adb, sound, args.display, [args.h264_cmd] + args.h264_arg if args.h264_cmd else None)
-    phone = Phone(adb, args.display, video, bot, audio=AudioRelay(adb, sound), finger=Finger(adb, sound),
+    phone = Phone(adb, args.display, video, audio=AudioRelay(adb, sound), finger=Finger(adb, sound),
                   control=control, h264=h264)
     tls_server, tls = None, None
     if args.tls_port >= 0:
@@ -3113,7 +2160,7 @@ def main(argv=None):
     print(("The live picture comes from scrcpy's server %s (screenrecord when it fails)" % scrcpy[1]) if scrcpy else
           "The live picture comes from screenrecord", flush=True)
     print(("The sound comes from scrcpy's server %s" % sound[1]) if sound else
-          "No sound: scrcpy's server is not there (install-agent.sh downloads it)", flush=True)
+          "No sound: scrcpy's server is not there (--scrcpy-server)", flush=True)
     print("The taps, swipes and keys go through scrcpy's server (`input` while it starts)" if control.available() else
           "The taps, swipes and keys go through `input`", flush=True)
     print("The token is in %s" % args.token_file, flush=True)

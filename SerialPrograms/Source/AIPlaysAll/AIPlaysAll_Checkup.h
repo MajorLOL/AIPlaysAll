@@ -6,7 +6,7 @@
  *  The self-test of the user's own setup: one check for each part that a
  *  program needs (the folders, the downloaded resources, the capture card,
  *  the board on its COM port, the measured timing, the Claude API key, the
- *  Raspberry Pi of the phone, Tesseract and the models of the Pokemon GO bot,
+ *  phone on USB, Tesseract and the models of the Pokemon GO bot,
  *  the updates), each with a state (OK, a warning, FAILED or skipped), what it
  *  found and what to do about it. Nothing is pressed on a console or tapped on
  *  a phone, and no setting is changed.
@@ -136,7 +136,7 @@ CheckupInputs current_checkup_inputs();
 void add_checkup(std::function<CheckResult(const CheckupInputs& inputs)> check);
 
 //  Runs every check, one after the other, and returns when they are done (at
-//  most about a minute: each check that asks the network or the Pi has a
+//  most about a minute: each check that asks the network or the phone has a
 //  time limit). "progress" gets each result as it comes. Needs no window; in
 //  a thread other than the interface's it must not be given inputs that were
 //  not read in that thread.

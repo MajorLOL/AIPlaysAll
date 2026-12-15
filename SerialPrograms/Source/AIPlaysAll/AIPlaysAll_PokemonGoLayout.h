@@ -7,13 +7,13 @@
  *  (1768 x 2208, the inner screen of a Galaxy Z Fold3) expects, and to put that right (issue #31):
  *
  *  judge_screen(): is the shape of the screen (width / height) within 10 % of the canvas?  When it is not, the bot does not tap (until the display is
- *  adapted), unless the file ~/gamebot_allow_unsupported exists on the Pi.
+ *  adapted), unless the switch file gamebot_allow_unsupported exists (kept by the agent).
  *
  *  find_menu_button(), menu_button_check(): the Poke Ball button at the bottom of the map (a red half on top, a white half below) is looked for and
  *  compared with where it is on the canvas.
  *
  *  display_plan(), adapt_display(), restore_display(): let Android draw the game on a canvas of the right shape (`wm size`: the phone then shows black bars),
- *  after writing down what is changed (the record gamebot_wm_override.json on the Pi), and put that back (`wm size reset`) when the bot stops or when it
+ *  after writing down what is changed (the record gamebot_wm_override.json, kept by the agent), and put that back (`wm size reset`) when the bot stops or when it
  *  did not work out.  Nothing is changed when the file ~/gamebot_no_display_change exists.
  *
  *  layout_verify() and the rest: on the first map pictures of a run the bot looks at the button, tries to adapt the display when it is off, taps the menu
@@ -25,7 +25,7 @@
  *
  *  Where it differs from the Python code: the screen is looked at through the agent (`GET /v1/info` and `GET /v1/display`, agent 0.2.6) and not with
  *  `screencap` of every display of the phone, so a foldable that has two displays is told apart by the agent's own choice of display (its option --display)
- *  and not by which one is lit; the files of the Pi (the record, the two switches) are kept by the agent.
+ *  and not by which one is lit; the files (the record, the two switches) are kept by the agent.
  *
  */
 
@@ -98,12 +98,12 @@ public:
     //  `wm size WxH` and `wm size reset`.  Throw std::runtime_error with the text of the error when the phone refuses.
     virtual void wm_size_set(const QString& size) = 0;
     virtual void wm_size_reset() = 0;
-    //  The record of what the bot changed (WM_FILE on the Pi): its text, nothing when there is none.  Written, with the text of the error when it cannot
+    //  The record of what the bot changed (WM_FILE of the agent): its text, nothing when there is none.  Written, with the text of the error when it cannot
     //  be (empty: it was), and forgotten.
     virtual std::optional<QString> record_text() = 0;
     virtual QString record_write(const QJsonObject& record) = 0;
     virtual void record_forget() = 0;
-    //  Does the file exist on the Pi: "allow" (~/gamebot_allow_unsupported) or "no_adapt" (~/gamebot_no_display_change); and where are the files:
+    //  Does the file of the agent exist: "allow" (~/gamebot_allow_unsupported) or "no_adapt" (~/gamebot_no_display_change); and where are the files:
     //  "allow", "no_adapt" and "record".
     virtual bool file_exists(const QString& which) = 0;
     virtual QString file_path(const QString& which) = 0;

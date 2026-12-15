@@ -903,8 +903,8 @@ void write_probe_file(const QString& path, const QString& text){
 }
 
 //  The setup itself, in the window it was given, on the page "net-wiiu": the page of the Wii U's address, with
-//  its fields (in v0.2.0.58 nothing could be typed in the fields of the setup in the main window; that was the page of
-//  the SD card of a phone's Raspberry Pi, gone since 12 Dec 2026). Where its first field is, and what is in it, go to files.
+//  its fields (in v0.2.0.58 nothing could be typed in the fields of the setup in the main window; that was a page of
+//  the setup that is gone now). Where its first field is, and what is in it, go to files.
 int run_embed_probe_page(const QString& page){
     const qint64 pid = QCoreApplication::applicationPid();
     const QString text_file = probe_text_file(pid);

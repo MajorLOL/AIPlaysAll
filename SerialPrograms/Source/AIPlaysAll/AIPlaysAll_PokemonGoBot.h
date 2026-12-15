@@ -1,10 +1,10 @@
-/*  AIPlaysAll Pokemon GO Bot (AIPlaysAll itself plays Pokémon GO on the phone of the Pi: the steps of the bot over the agent)
+/*  AIPlaysAll Pokemon GO Bot (AIPlaysAll itself plays Pokémon GO on the phone: the steps of the bot over the agent)
  *
  *  Part of AIPlaysAll (AIPlaysAll before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  The parts of Mobile/gamebot.py that are ported to C++ (the step, the map, the stop, ...: issue #31) are given a Host and know nothing of
- *  the phone.  PhoneBot is that Host for a phone on a Raspberry Pi: what it sees and taps goes through Phone::AgentHost (the agent of
+ *  the phone.  PhoneBot is that Host for the phone on USB: what it sees and taps goes through Phone::AgentHost (the agent of
  *  Mobile/agent), the map and the screens are read with the ONNX models of the folder of the bot, and the parts that are not ported yet are
  *  switched off in a way that leaves the game alone:
  *
@@ -399,7 +399,7 @@ private:
     bool m_told_power = false;
     void told_no_power();
     Layout::State m_layout;
-    std::optional<MobileDisplayFiles> display_files();   //  the files of the Pi for the display (nothing when the agent cannot say)
+    std::optional<MobileDisplayFiles> display_files();   //  the files of the agent for the display (nothing when the agent cannot say)
     int m_stops = 0;
     int m_caught = 0;
     int m_fled = 0;
@@ -409,18 +409,18 @@ private:
 };
 
 
-//  The Raspberry Pi did not answer for `pi_gone_after` seconds: every step in that time failed with "cannot reach the Raspberry Pi" (testlog
-//  12 Dec 2026: the Pi fell off the network at 01:20 and the run went on failing, without a word to the person, until it was closed at 02:11).
-class PiGone : public std::runtime_error{
+//  The phone did not answer for `phone_gone_after` seconds: every step in that time failed with "cannot reach the phone" (testlog
+//  12 Dec 2026: the phone fell away at 01:20 and the run went on failing, without a word to the person, until it was closed at 02:11).
+class PhoneGone : public std::runtime_error{
 public:
     using std::runtime_error::runtime_error;
 };
-const double PI_GONE_AFTER = 10 * 60;               //  s
+const double PHONE_GONE_AFTER = 10 * 60;            //  s
 
 //  The loop of the bot: step after step (the daily run when "daily_cycle" is on: Daily::daily_cycle() instead of a step) until the person stops it
-//  (Flow::Interrupted is thrown then).  Every step `beat` is told how it goes (it may be empty).  A Pi that does not answer for
-//  `pi_gone_after` seconds ends it with PiGone; one that comes back before that is played on.
-void run(PhoneBot& bot, const std::function<void()>& beat = std::function<void()>(), double pi_gone_after = PI_GONE_AFTER);
+//  (Flow::Interrupted is thrown then).  Every step `beat` is told how it goes (it may be empty).  A phone that does not answer for
+//  `phone_gone_after` seconds ends it with PhoneGone; one that comes back before that is played on.
+void run(PhoneBot& bot, const std::function<void()>& beat = std::function<void()>(), double phone_gone_after = PHONE_GONE_AFTER);
 
 
 }

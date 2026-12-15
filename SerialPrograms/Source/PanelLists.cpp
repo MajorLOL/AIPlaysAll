@@ -128,8 +128,8 @@ std::vector<std::unique_ptr<PanelListDescriptor>> make_all_lists(){
         lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(id));
     }
 
-    //  AIPlaysAll: the game of the phone (Mobile/): the programs start the bot of the
-    //  Raspberry Pi that the phone is plugged into. The page with the games shows
+    //  AIPlaysAll: the games of the phone (on this computer's USB): AIPlaysAll plays
+    //  them itself through the phone's agent. The page with the games shows
     //  it for that console only (see AIPlaysAll_Home.h, consoles_of_game()).
     lists.emplace_back(std::make_unique<AIPlaysAll::PokemonGo::PokemonGoList>());
     lists.emplace_back(std::make_unique<AIPlaysAll::Android::AndroidList>());

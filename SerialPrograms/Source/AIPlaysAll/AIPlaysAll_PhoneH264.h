@@ -5,7 +5,7 @@
  *
  *  Agent 0.6.0 gives the screen of the phone as scrcpy's server sends it
  *  (GET /v1/video.h264): H.264 with scrcpy's own framing, passed on by the
- *  Raspberry Pi as it comes. Before, the Pi unpacked that video, made a JPEG
+ *  agent as it comes. Before, the agent unpacked that video, made a JPEG
  *  of each picture (about ten a second at most) and the computer unpacked the
  *  JPEG again. Now the computer unpacks the video itself, with the FFmpeg that
  *  Qt Multimedia brings along (AIPlaysAll_FFmpeg): as many pictures as the

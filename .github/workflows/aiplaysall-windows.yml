@@ -342,7 +342,7 @@ jobs:
           echo "build_number=$NUMBER" >> $GITHUB_OUTPUT
           echo "publish=$PUBLISH" >> $GITHUB_OUTPUT
           echo "#define AIPLAYSALL_BUILD \"$NUMBER\"" > Arduino-Source/SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Build.h
-          #  The commit: the agent of the Pi updates itself to exactly this one.
+          #  The commit of the build (PROGRAM_COMMIT).
           echo "#define AIPLAYSALL_COMMIT \"${{ github.sha }}\"" >> Arduino-Source/SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Build.h
           cat Arduino-Source/SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Build.h
 
@@ -1145,8 +1145,8 @@ jobs:
       #  One main window, the installations in it (see Source/AIPlaysAll/AIPlaysAll_Embed.h):
       #  the proof that a window of another process can be made a child of a
       #  window of this one, here with a window that is only a colour, and
-      #  that typing in a field of an installation arrives (the page of the SD
-      #  card of the Pi). A failure stops the publication (Summary of the tests):
+      #  that typing in a field of an installation arrives (the page of the
+      #  Wii U's address). A failure stops the publication (Summary of the tests):
       #  from #119 to #126 typing failed here and nobody saw it.
       - name: Embedding test
         id: embedding_test
@@ -1232,7 +1232,7 @@ jobs:
 
       #  The self-test of the setup (AIPlaysAll_Checkup.h), as Claude Code runs it
       #  on a user's computer: no window, a report in JSON and as text, exit code
-      #  0 when nothing FAILED. Here there is no capture card, board, key or Pi,
+      #  0 when nothing FAILED. Here there is no capture card, board, key or phone,
       #  so those are warnings or skipped; what has to hold is the rest (the
       #  folders, the list of the resources, the program's own checks) and that
       #  the report can be read. For now it only warns in the summary.
@@ -1358,8 +1358,8 @@ jobs:
           }
           Write-Host "The crash test passed."
 
-      #  The networks of the Pokemon GO bot (RegiBot, Mobile/agent/make-models.sh fetches
-      #  the same files): the program runs ONNX copies of them with its own ONNX Runtime
+      #  The networks of the Pokemon GO bot (RegiBot, the workflow aiplaysall-go-models.yml
+      #  fetches the same files): the program runs ONNX copies of them with its own ONNX Runtime
       #  and the Mobile test holds them to what the TFLite originals say
       #  (Mobile/tests/fixtures/models_golden.json). The files are checked against
       #  their SHA-256, so that a changed file stops the step instead of changing
@@ -1412,7 +1412,7 @@ jobs:
           Add-Content -Path $env:GITHUB_ENV -Value "AIPLAYSALL_MODELS=$($onnx -replace '\\', '/')"
           Write-Host "The models are in $onnx."
 
-      #  A phone through a Raspberry Pi (Mobile/agent, Source/AIPlaysAll/AIPlaysAll_Mobile.h):
+      #  The phone's agent (Mobile/agent, Source/AIPlaysAll/AIPlaysAll_Mobile.h):
       #  first the tests of the agent itself (Python, with a phone that is not
       #  there), then the program's side of the connection against that agent.
       - name: Mobile test

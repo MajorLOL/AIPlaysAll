@@ -1,12 +1,12 @@
-/*  AIPlaysAll Android games (any game on the phone, through the Raspberry Pi)
+/*  AIPlaysAll Android games (any game on the phone, over USB)
  *
  *  Part of AIPlaysAll (AIPlaysAll before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  Pokemon GO has a list of its own (AIPlaysAll_PokemonGo.h), with AI Plays
  *  of this file in it (make_pokemon_go_claude_plays). Every other game
- *  on the Android phone is in the list "Android games": the same Raspberry Pi
- *  with the agent of Mobile/agent (MobileAgent of AIPlaysAll_Mobile.h) gives the
+ *  on the Android phone is in the list "Android games": the same agent on this
+ *  computer (MobileAgent of AIPlaysAll_Mobile.h, AIPlaysAll_PhoneUsb.h) gives the
  *  screen and takes the touches, swipes and keys, and Claude plays toward a
  *  goal with the tools of ClaudePlays_AnyGame.h, a touch and a swipe.
  *

@@ -1,9 +1,9 @@
 name: AIPlaysAll - Pokemon GO models
 
 # The models that AIPlaysAll's Pokemon GO bot sees the game with: the networks of
-# RegiBot (MIT, Mobile/NOTICE.md) as ONNX files. They used to be made on a
-# Raspberry Pi (Mobile/agent/make-models.sh); since the phone is on the computer's
-# own USB (12 December 2026) there is no Pi, so this workflow makes them once and
+# RegiBot (MIT, Mobile/NOTICE.md) as ONNX files. They used to be made on the
+# phone's Raspberry Pi; since the phone is on the computer's own USB (12 December
+# 2026) there is no Pi, so this workflow makes them once and
 # puts them on the release "go-models-1" of this repository. The program downloads
 # them from there the first time a GO program needs them (fetch_models in
 # AIPlaysAll_PokemonGo.cpp, download_mobile_models in AIPlaysAll_Mobile.cpp) and
@@ -98,7 +98,7 @@ jobs:
         shell: bash
         run: |
           python -m venv "$RUNNER_TEMP/venv"
-          #  The versions of make-models.sh and of the Windows build; onnxruntime for the check.
+          #  The versions of the Windows build; onnxruntime for the check.
           "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check --quiet numpy==2.2.6 ai-edge-litert==2.4.1 flatbuffers -r Mobile/requirements-onnx-ci.txt
           "$RUNNER_TEMP/venv/bin/python" Mobile/tools/convert_models_to_onnx.py "$RUNNER_TEMP/tflite" "$RUNNER_TEMP/onnx"
           mkdir -p "$RUNNER_TEMP/out"

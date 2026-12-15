@@ -1,4 +1,4 @@
-/*  AIPlaysAll Pokemon GO Bot (AIPlaysAll itself plays Pokémon GO on the phone of the Pi: the steps of the bot over the agent)
+/*  AIPlaysAll Pokemon GO Bot (AIPlaysAll itself plays Pokémon GO on the phone: the steps of the bot over the agent)
  *
  *  Part of AIPlaysAll (AIPlaysAll before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
@@ -258,7 +258,7 @@ QString PhoneBot::shell(const QStringList& args){
         }
         if (!m_phone.agent().text(sent.left(200), &error)){
             throw std::runtime_error(("the text '" + sent + "' did not reach the phone: " + error
-                + (sent.contains('&') ? " (typing & needs agent 0.5.5: update the Pi)" : "")).toStdString());
+                + (sent.contains('&') ? " (typing & needs agent 0.5.5)" : "")).toStdString());
         }
         return QString();
     }
@@ -775,18 +775,18 @@ void PhoneBot::save_cal(const Throw::Cal& cal){
 }
 
 std::pair<std::optional<double>, std::optional<double>> PhoneBot::read_heat(){
-    //  read_heat() of gamebot.py: (the phone's battery, the Pi's processor), nothing for what cannot be read.
+    //  read_heat() of gamebot.py: (the phone's battery, the processor of the Pi the Python bot ran on), nothing for what cannot be read.
+    //  The phone is on this computer's USB: there is no such processor to read.
     std::optional<double> phone;
-    std::optional<double> pi;
     QString error;
-    if (!m_phone.agent().heat(phone, pi, &error)){
+    if (!m_phone.agent().heat(phone, &error)){
         if (!m_told_heat){
             m_told_heat = true;
             log("the temperatures cannot be read through the agent (" + error + "): no pause for the heat until it can");
         }
         return {std::nullopt, std::nullopt};
     }
-    return {phone, pi};
+    return {phone, std::nullopt};
 }
 
 void PhoneBot::told_no_power(){
@@ -884,7 +884,7 @@ bool PhoneBot::file_exists(const QString& which){
 }
 
 QString PhoneBot::file_path(const QString& which){
-    //  (the places of the bot of the Pi, when the agent cannot say)
+    //  (the places of the Python bot, when the agent cannot say)
     const std::optional<MobileDisplayFiles> files = display_files();
     if (which == "allow"){
         return files.has_value() && !files->allow_path.isEmpty() ? files->allow_path : QString("~/gamebot_allow_unsupported");
@@ -908,7 +908,7 @@ std::optional<Layout::ScreenRead> PhoneBot::read_screen(bool){
 
 void PhoneBot::layout_start(){
     if (!layout_active()){
-        log("the agent cannot change the display size or read the switch files of the Pi (agent 0.2.6 and later can): the shape of the screen is not checked");
+        log("the agent cannot change the display size or read the switch files (agent 0.2.6 and later can): the shape of the screen is not checked");
         return;
     }
     try{
@@ -1016,7 +1016,7 @@ void PhoneBot::resume_catch_later(double seconds){
 }
 
 
-void run(PhoneBot& bot, const std::function<void()>& beat, double pi_gone_after){
+void run(PhoneBot& bot, const std::function<void()>& beat, double phone_gone_after){
     bot.layout_start();
     //  A display size that this run changed is put back when it ends, however it ends (atexit of gamebot.layout_init()).
     class PutBack{
@@ -1031,11 +1031,11 @@ void run(PhoneBot& bot, const std::function<void()>& beat, double pi_gone_after)
     const bool daily = bot.wanted("daily_cycle");
     //  A step that takes long is told, with where its time went (the phone, the text, the models, the touches, the waits).
     const double SLOW_STEP = 5.0;
-    //  Since when every step failed because the Pi cannot be reached (empty: the last step reached it).
-    std::optional<std::chrono::steady_clock::time_point> pi_gone_since;
+    //  Since when every step failed because the phone cannot be reached (empty: the last step reached it).
+    std::optional<std::chrono::steady_clock::time_point> phone_gone_since;
     while (!bot.stop()){
         double wait = 0.0;
-        bool pi_gone = false;
+        bool phone_gone = false;
         (void)bot.take_timing();
         const auto step_start = std::chrono::steady_clock::now();
         try{
@@ -1063,22 +1063,23 @@ void run(PhoneBot& bot, const std::function<void()>& beat, double pi_gone_after)
             const QString what = QString::fromUtf8(e.what());
             bot.log("error: " + what);
             wait = STEP_ERROR_WAIT;
-            //  (A phone on this computer's USB, without a Pi, says "cannot reach the phone on this computer's USB".)
-            pi_gone = what.contains("cannot reach the Raspberry Pi") || what.contains("cannot reach the phone on this computer's USB");
-            if (pi_gone){
+            //  (The phone on this computer's USB says "cannot reach the phone on this computer's USB"; an agent at an address, as in
+            //  the program's own test, "cannot reach the agent".)
+            phone_gone = what.contains("cannot reach the agent") || what.contains("cannot reach the phone on this computer's USB");
+            if (phone_gone){
                 const auto now = std::chrono::steady_clock::now();
-                if (!pi_gone_since.has_value()){
-                    pi_gone_since = now;
+                if (!phone_gone_since.has_value()){
+                    phone_gone_since = now;
                 }
-                const double gone = std::chrono::duration<double>(now - *pi_gone_since).count();
-                if (gone >= pi_gone_after){
-                    throw PiGone(QString(what.contains("cannot reach the Raspberry Pi") ? "the Raspberry Pi has not answered for %1 min (%2)" : "the phone on USB has not answered for %1 min (%2)")
+                const double gone = std::chrono::duration<double>(now - *phone_gone_since).count();
+                if (gone >= phone_gone_after){
+                    throw PhoneGone(QString(what.contains("cannot reach the agent") ? "the agent has not answered for %1 min (%2)" : "the phone on USB has not answered for %1 min (%2)")
                         .arg(gone / 60, 0, 'f', 0).arg(what).toStdString());
                 }
             }
         }
-        if (!pi_gone){
-            pi_gone_since.reset();
+        if (!phone_gone){
+            phone_gone_since.reset();
         }
         const double took = std::chrono::duration<double>(std::chrono::steady_clock::now() - step_start).count();
         if (took >= SLOW_STEP){

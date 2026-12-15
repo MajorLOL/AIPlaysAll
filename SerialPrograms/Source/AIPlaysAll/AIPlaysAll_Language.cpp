@@ -894,8 +894,8 @@ void keep_mobile(const QString& host, int port, const QString& token){
         global_logger_tagged().log("Setup: " + error.toStdString(), COLOR_RED);
     }
     global_logger_tagged().log(host.trimmed().compare("usb", Qt::CaseInsensitive) == 0
-        ? std::string("Setup: the phone is on this computer's USB (no Raspberry Pi).")
-        : "Setup: the Raspberry Pi of the phone is " + host.trimmed().toStdString() + ":" + std::to_string(port) + "."
+        ? std::string("Setup: the phone is on this computer's USB.")
+        : "Setup: the agent of the phone is " + host.trimmed().toStdString() + ":" + std::to_string(port) + "."
     );
 }
 
@@ -1168,14 +1168,14 @@ AppView* make_main_view(
             after(code);
         }
     };
-    //  The same for what was typed on the page of the Raspberry Pi.
+    //  The same for the phone that the setup found.
     std::function<void(const QString&, int, const QString&)> after_mobile = std::move(actions.mobile_kept);
     actions.mobile_kept = [after_mobile](const QString& host, int port, const QString& token){
         keep_mobile(host, port, token);
         try{
             PERSISTENT_SETTINGS().write();
         }catch (...){
-            global_logger_tagged().log("Setup: the Raspberry Pi could not be written to the settings file.", COLOR_RED);
+            global_logger_tagged().log("Setup: the phone could not be written to the settings file.", COLOR_RED);
         }
         if (after_mobile){
             after_mobile(host, port, token);

@@ -1,13 +1,16 @@
-/*  AIPlaysAll Mobile (an Android phone, through a Raspberry Pi)
+/*  AIPlaysAll Mobile (an Android phone, through the agent of AIPlaysAll_PhoneUsb)
  *
  *  Part of AIPlaysAll (AIPlaysAll before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  For a Nintendo Switch the picture comes from a capture card and the buttons go
- *  through a board. For a phone the Raspberry Pi is both: it has the phone on its
- *  USB cable and runs the small agent of Mobile/agent (aiplaysall_agent.py), that
- *  gives a picture of the screen and takes taps, swipes and keys. This is the
- *  other side: what a program of AIPlaysAll calls to see and to press.
+ *  through a board. For a phone the agent is both: it has the phone on a USB
+ *  cable (adb) and gives a picture of the screen and takes taps, swipes and keys.
+ *  Since 12 December 2026 that agent is AIPlaysAll itself, with the phone on this
+ *  computer's USB (AIPlaysAll_PhoneUsb, the address "usb"); Mobile/agent
+ *  (aiplaysall_agent.py) is the same protocol in Python, for the program's own
+ *  test. This is the other side: what a program of AIPlaysAll calls to see and
+ *  to press.
  *
  *  The calls wait for the answer (a program runs on a thread of its own) and say
  *  what went wrong in plain words. The protocol is in Mobile/agent/README.md.
@@ -46,7 +49,7 @@ struct MobileInfo{
     int width = 0;
     int height = 0;
     QString version;            //  of the agent ("0.1.0" did not say what it can do)
-    QStringList features;       //  what it can do beyond 0.1.0: "tap_kind", "app", "bot_file", "touch", "app_list", "heat", "power", "display"
+    QStringList features;       //  what it can do beyond 0.1.0: "tap_kind", "app", "touch", "app_list", "heat", "power", "display"
     QString video_source;       //  where its live picture comes from now: "scrcpy" or "screenrecord" (empty: an agent before 0.5.3)
 };
 
@@ -62,7 +65,7 @@ struct MobileSeen{
 bool last_mobile_info(MobileSeen& seen);
 
 //  What the agent keeps for the change of the display (/v1/display?only=files): the record of what was changed (its text; nothing when there is none),
-//  whether the two switch files exist on the Pi, and where the three files are.
+//  whether the two switch files exist, and where the three files are.
 struct MobileDisplayFiles{
     std::optional<QString> record;
     bool allow = false;         //  ~/gamebot_allow_unsupported: play on a screen of any shape
@@ -95,40 +98,9 @@ struct MobileTouch{
     int y = 0;
 };
 
-//  The Pokémon GO bot that runs on the Raspberry Pi (Mobile/gamebot.py, started
-//  and stopped by the agent: /v1/bot).
-//  One part of the bot that runs on its own (its "test": a GO Battle League set, the
-//  scan of the Pokémon, one throw, ...), as the bot's chapters.py names them.
-struct MobileBotChapter{
-    QString key;
-    QString group;
-    QString title;
-    QString start;              //  the screen the game has to be on
-    QString what;
-};
-//  The test that runs, or the one that ran last.
-struct MobileBotTest{
-    QString key;                //  empty: none yet since the agent started
-    QString title;
-    bool running = false;
-    bool finished = false;      //  it ended, and "ok" and "result" say how
-    bool ok = false;
-    QString result;
-    int seconds = 0;
-};
-struct MobileBotState{
-    bool installed = false;
-    bool running = false;
-    QStringList log;            //  the end of its log, the oldest line first
-    QString battle_app;         //  GO Battle League: the app ("" is the Play Store one), the league, battles per run
-    QString battle_league;
-    int battle_count = 0;
-    int battles_won = 0;        //  of today
-    int battles_lost = 0;
-    MobileBotTest test;
-};
+//  What a program of the game Pokémon GO asks the bot to do (the switches of gamebot.py, ported to C++).
 struct MobileBotStart{
-    //  Switches of the bot by name ("spin", "catch", ...): see BOT_SWITCHES in the agent.
+    //  Switches of the bot by name ("spin", "catch", ...), as gamebot.py named them.
     std::vector<std::pair<QString, bool>> options;
     QString throw_target;       //  "realistic", "nice", "great", "excellent" or "off"; empty: as it is
     QString daily_time;         //  HH:MM; empty: as it is
@@ -142,7 +114,7 @@ struct MobileBotStart{
 
 class MobileAgent{
 public:
-    //  "host" and "port" of the Pi, and the token the agent made (see its README).
+    //  "host" and "port" of the agent ("usb": the one of this computer), and its token.
     MobileAgent(const QString& host, int port, const QString& token, int timeout_msec = 15000);
 
     //  Is the agent there (no token needed)?
@@ -150,9 +122,9 @@ public:
     bool info(MobileInfo& result, QString* error = nullptr) const;
     //  The screen of the phone.
     bool screen(QImage& picture, QString* error = nullptr) const;
-    //  The temperatures (/v1/heat, the feature "heat" of agent 0.2.4): °C of the phone's battery and of the processor of the Pi; nothing for
-    //  what the agent could not read.  False (and `error`) when the agent could not be asked at all.
-    bool heat(std::optional<double>& phone, std::optional<double>& pi, QString* error = nullptr) const;
+    //  The temperature (/v1/heat, the feature "heat" of agent 0.2.4): °C of the phone's battery; nothing when the agent could not
+    //  read it.  False (and `error`) when the agent could not be asked at all.
+    bool heat(std::optional<double>& phone, QString* error = nullptr) const;
     //  The power of the phone (/v1/power, the feature "power" of agent 0.2.5): is the screen on (`dumpsys power`), and does the phone show its lock screen
     //  (`dumpsys window`)?  False (and `error`) when the agent or the phone does not answer: that is neither a yes nor a no.
     bool power_awake(bool& awake, QString* error = nullptr) const;
@@ -160,7 +132,7 @@ public:
     //  Take the swipe lock screen away (/v1/unlock: `wm dismiss-keyguard`; a PIN or a pattern stays).
     bool unlock(QString* error = nullptr) const;
     //  The display of the phone (/v1/display, the feature "display" of agent 0.2.6): what `wm size` says (the physical size and the override), and the
-    //  files of the Pi that go with a change of the display.  False (and `error`) when the agent or the phone does not answer.
+    //  files that go with a change of the display.  False (and `error`) when the agent or the phone does not answer.
     bool display_wm(QString& text, QString* error = nullptr) const;
     bool display_files(MobileDisplayFiles& files, QString* error = nullptr) const;
     //  Write down what is going to be changed (the record: "set" the size, "time", the "model" and "was" the size before), then set the size
@@ -182,12 +154,6 @@ public:
     bool key(const QString& name, QString* error = nullptr) const;
     bool text(const QString& typed, QString* error = nullptr) const;
     bool wake(QString* error = nullptr) const;
-    //  Updates the agent on the Pi from its clone of AIPlaysAll (agent 0.4.0:
-    //  feature "update"; git pull and install-agent.sh, in a few minutes, the
-    //  agent restarts on its own). False: it could not start ("error" says why).
-    bool update_agent(QString* error = nullptr) const;
-    //  How the update goes (GET /v1/update): whether it still runs, and the end of its log.
-    bool update_state(bool& running, QString& log, QString* error = nullptr) const;
     //  The version and the features of the agent (GET /v1/ping): no token and no phone needed,
     //  so it also answers while the phone is away.
     bool ping_version(QString& version, QStringList& features, QString* error = nullptr) const;
@@ -203,25 +169,6 @@ public:
     bool app_end(const QString& package, QString* error = nullptr) const;
     //  The Pokémon GO apps that are installed (/v1/app "list", the feature "app_list" of agent 0.2.3), the Play Store one first.
     bool app_list(QStringList& packages, QString* error = nullptr) const;
-
-    //  The Pokémon GO bot on the Pi. "lines": how much of the end of its log.
-    bool bot_state(MobileBotState& state, int lines = 40, QString* error = nullptr) const;
-    //  Sets what is asked in the bot's control file and starts it (afresh when it runs).
-    bool bot_start(const MobileBotStart& settings, QString* error = nullptr) const;
-    bool bot_stop(QString* error = nullptr) const;
-    //  The parts of the bot that can be run on their own.
-    bool bot_tests(std::vector<MobileBotChapter>& chapters, QString* error = nullptr) const;
-    //  Stops the bot, sets what is asked and runs one part of it (what "state.test" then follows).
-    bool bot_test(const QString& key, const MobileBotStart& settings, QString* error = nullptr) const;
-    bool bot_test_stop(QString* error = nullptr) const;
-    //  One of the files the bot keeps of its battles ("battle_team.json", "battle_seen.json", "battle_minigame.json"); "found" is
-    //  false (and the call true) when the Pi has no such file.  Needs the feature "bot_file" of the agent.
-    bool bot_file(const QString& name, QByteArray& data, bool& found, QString* error = nullptr) const;
-    //  The models of the Pokémon GO bot for AIPlaysAll that the Pi has (made there by Mobile/agent/make-models.sh):
-    //  their names and sizes, every one or none.  Needs the feature "models" of the agent (0.3.1).
-    bool model_list(std::vector<std::pair<QString, qint64>>& files, QString* error = nullptr) const;
-    //  One of them, as bytes.
-    bool model_file(const QString& name, QByteArray& data, QString* error = nullptr) const;
 
 private:
     struct Reply{
@@ -247,7 +194,7 @@ private:
 //
 //  "h264" (the phone's agent 0.6.0 and newer, experimental): the picture comes
 //  as H.264 (/v1/video.h264) and is unpacked here (AIPlaysAll_PhoneH264), up to
-//  30 pictures a second and without the JPEG step on the Pi. All the
+//  30 pictures a second and without the JPEG step in the agent. All the
 //  MobileVideos of one agent share one such connection. "fps" is then not
 //  asked: the phone sends a picture whenever its screen changes (and about ten
 //  a second when it stands still). An agent without it, or a program without
@@ -378,9 +325,6 @@ private:
 //  MOBILE_PORT of GlobalSettings).
 QString mobile_token();
 
-//  The agent of Mobile/agent that this build expects (its VERSION). An older one works, but without
-//  what came after it; the self-test and the page of the updates bring the Pi to this one.
-extern const char* const NEWEST_AGENT;
 //  "0.2.4" before "0.2.6" (a missing part counts as 0).
 bool older_agent(const QString& version, const QString& than);
 //  False if it could not be saved ("error" says why); it is then kept until
@@ -395,20 +339,14 @@ bool set_mobile_token(const QString& token, QString& error);
 QString mobile_advice(const QString& error);
 //  What went wrong, in one line of plain words, without adb's own talk.
 QString mobile_problem(const QString& error);
-//  "found": no longer filled in (the agent was looked for on the network for a phone on a Raspberry Pi).
+//  The phone is always the one on this computer's USB: "host" and "port" are not used, "found" is not filled in.
 bool check_mobile(const QString& host, int port, const QString& token, QString& message, QString* found = nullptr);
 
-//  The models of the Pokémon GO bot that AIPlaysAll runs (PokemonGo/models), fetched from the agent when "folder" does not
-//  have them all: the Pi makes them at its first start, so nobody copies them by hand.  True when the folder has them all
-//  afterwards; "message" says what was done or why not, in one line.  "stop": true ends the fetch (between files).
-bool fetch_mobile_models(
-    const QString& host, int port, const QString& token, const QString& folder, QString& message,
-    const std::function<bool()>& stop = {}
-);
-//  The files of those models (the names the agent gives them).
+//  The models of the Pokémon GO bot that AIPlaysAll runs (PokemonGo/models).
+//  The files of those models.
 const QStringList& mobile_model_files();
 
-//  Where the models are on GitHub without a Raspberry Pi: the release "go-models-1" of AIPlaysAll's repository, made once
+//  Where the models are on GitHub: the release "go-models-1" of AIPlaysAll's repository, made once
 //  by the workflow aiplaysall-go-models.yml (RegiBot's networks converted to ONNX and checked against the originals).
 extern const char* const MOBILE_MODELS_RELEASE;
 //  The models downloaded from that release (or from "release", the answer of GitHub's API for a release: the test gives

@@ -4,17 +4,17 @@ name: Mobile Python tests
 # 2026): the guide to Auto play (tests/test_autoplay_guide.py: tools/autoplay_guide.py
 # --check holds docs/GO-AUTOPLAY*.md to the C++ of the GO programs), and the check that
 # the ONNX copies of the models that AIPlaysAll runs agree with RegiBot's TFLite
-# originals (tools/convert_models_to_onnx.py). The tests of the agent on the Pi run in
-# the Windows build. The answers of the old bot (tests/fixtures) are frozen; the C++ is
+# originals (tools/convert_models_to_onnx.py). The tests of the agent (Mobile/agent)
+# run in the Windows build. The answers of the old bot (tests/fixtures) are frozen; the C++ is
 # held to them by --mobile-test.
 #
 # The networks of RegiBot are fetched from its repository (the files are LFS files,
-# the address is the one of Mobile/agent/make-models.sh) and every file is checked
+# the address is the one of aiplaysall-go-models.yml) and every file is checked
 # against its SHA-256 below.
 #
 # The versions are pinned (Mobile/requirements-ci.txt and
 # Mobile/requirements-onnx-ci.txt; Dependabot proposes newer ones once a month).
-# Python 3.12 on purpose: the Raspberry Pi runs 3.11 to 3.13, and the first run with
+# Python 3.12 on purpose: it is in the middle of 3.11 to 3.13, and the first run with
 # Python 3.14 and NumPy 2.2.6 gave other numbers.
 
 on:

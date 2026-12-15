@@ -258,8 +258,8 @@ bool connect(
             }
             case Asked::NO_TLS:
                 if (known.pin.port > 0){
-                    error = "the Raspberry Pi no longer offers an encrypted connection: update the Pi (About, Update the Pi), "
-                            "or prepare its SD card again";
+                    error = "the Raspberry Pi no longer offers an encrypted connection: update its agent or bridge, "
+                            "or remove its line from AIPlaysAll-Pi-Pins.json";
                     return false;
                 }
                 {

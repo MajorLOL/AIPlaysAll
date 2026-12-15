@@ -65,7 +65,7 @@ enum class SetupConsole{
     NONE,       //  Not chosen yet.
     SWITCH,     //  Nintendo Switch (Switch 1 and OLED).
     SWITCH2,    //  Nintendo Switch 2.
-    MOBILE,     //  An Android phone, on a Raspberry Pi (Mobile/agent).
+    MOBILE,     //  An Android phone, on this computer's USB (AIPlaysAll_PhoneUsb.h).
     PS3,        //  PlayStation 3, through a wired board that it sees as a USB gamepad.
     XBOX,       //  The original Xbox, through that board and a Pico with OGX-Mini.
     RETRO,      //  PlayStation, PlayStation 2, GameCube, Nintendo 64, Dreamcast: a wireless board and BlueRetro.
@@ -130,7 +130,8 @@ public:
     //  and whether its questions still have to be asked at the next start.
     EnumDropdownOption<UiLanguage> LANGUAGE;
     EnumDropdownOption<SetupConsole> GAME_CONSOLE;
-    //  The Raspberry Pi of a phone (the console "mobile"): where its agent is.
+    //  The phone (the console "mobile"): "usb", the phone on this computer's USB
+    //  (AIPlaysAll_PhoneUsb.h), or the address of a test agent.
     //  The token of the agent is not here: it is kept apart, like the keys of
     //  the assistant (see AIPlaysAll_Mobile.h).
     StringOption MOBILE_HOST;

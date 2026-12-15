@@ -1,8 +1,6 @@
 {
  "@what": "AIPlaysAll : le téléphone directement en USB sur cet ordinateur, sans Raspberry Pi (configuration), dans cette langue.",
- "Straight into this computer over USB, no Raspberry Pi": "Directement en USB sur cet ordinateur, sans Raspberry Pi",
  "Plug the phone into this computer": "Branche le téléphone sur cet ordinateur",
- "No Raspberry Pi needed: the phone goes into a USB port of this computer, and AIPlaysAll sees its screen and taps it itself. Experimental: not tried with a real phone yet.": "Pas besoin de Raspberry Pi : le téléphone se branche sur un port USB de cet ordinateur, et AIPlaysAll voit son écran et appuie dessus lui-même. Expérimental : pas encore essayé avec un vrai téléphone.",
  "Looking for the phone. The first time AIPlaysAll downloads adb and scrcpy's server: this can take a minute.": "Recherche du téléphone. La première fois, AIPlaysAll télécharge adb et le serveur de scrcpy : cela peut prendre une minute.",
  "On the phone": "Sur le téléphone",
  "Turn on the Developer options: in Settings > About phone > Software information, tap Build number seven times.": "Active les Options de développement : dans Paramètres > À propos du téléphone > Informations sur le logiciel, appuie sept fois sur Numéro de version.",

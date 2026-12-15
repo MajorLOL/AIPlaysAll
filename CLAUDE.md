@@ -31,7 +31,7 @@ shares no git history with Pokémon Automation.
 | `SerialPrograms/Source/AIPlaysAll/Resources/lang/` | Translations `nl.json`, `de.json`, `fr.json`, `es.json` (English text -> translation), plus small files per change in `nl/`, `de/`, `fr/`, `es/`. |
 | `SerialPrograms/Source/VideoGames/PokemonFRLG/` | FRLG programs, including the fork's AutoStory. Its route generator (C++, also Emerald's): `SerialPrograms/Tools/FRLGStoryGen/`. |
 | `SerialPrograms/cmake/SourceFiles.cmake` | Explicit list of source files: **every new .cpp/.h must be added here.** |
-| `Mobile/` | The phone's side (since 12 Dec 2026 the phone is on the PC's USB, no Pi): `Mobile/agent/` is the small HTTP agent of the Pi of before, still run by `--mobile-test` (picture, taps, models) that the C++ program talks to. `Mobile/tests/fixtures/*_golden.json.qz` are the frozen answers of the Python GO bot (removed 12 Dec 2026) that the C++ port is held to. |
+| `Mobile/` | The phone's side (since 12 Dec 2026 the phone is on the PC's USB, no Pi): `Mobile/agent/` is the Python reference of the phone's HTTP protocol (picture, taps, display, sound), run by `--mobile-test`; the program's own agent is `AIPlaysAll_PhoneUsb.cpp`. `Mobile/tests/fixtures/*_golden.json.qz` are the frozen answers of the Python GO bot (removed 12 Dec 2026) that the C++ port is held to. |
 | `WiiU/vanilla-bridge/` | C bridge for a Raspberry Pi as Wii U GamePad (Vanilla); the C++ side is `AIPlaysAll_WiiU.cpp`. |
 | `Common/`, the rest of `SerialPrograms/Source/` | Pokémon Automation's code. Change it only for a real fix; keeping it close to upstream keeps syncing easy. |
 | `.github/workflows/` | `aiplaysall-windows.yml` (build, tests, release), `aiplaysall-beta.yml` (makes a published build a beta), `aiplaysall-linux-mac.yml` (experimental Linux and macOS builds), `mobile-python.yml`, `tabs.yml`, `translations.yml` (every interface text in nl/de/fr/es), `lint.yml` (ruff errors-only + actionlint, when Python or a workflow changes). Dependabot: actions and `Mobile/requirements-*ci.txt`, monthly, grouped. |
@@ -61,7 +61,7 @@ There is no Windows machine or Qt 6.10 here. The real build and the tests run in
   `SerialPrograms/Source` run
   `g++ -std=c++20 -fPIC -fsyntax-only -I. -I../.. -I../../Common -I../../3rdParty -I/usr/include/x86_64-linux-gnu/qt6 -I<each Qt* subfolder> <file>.cpp`.
 - **The user's own setup:** `AIPlaysAll.exe --self-test <report.json>` (on the user's PC, through
-  Remote Control) checks the capture card, board, timing, API key, Pi and phone, Tesseract,
+  Remote Control) checks the capture card, board, timing, API key, phone, Tesseract,
   resources and updates without a window and writes JSON plus a .txt; exit code 1 = something
   FAILED. The last report is also in the settings folder as `AIPlaysAll-SelfTest.json`.
 - **Python (`Mobile/`):** `cd Mobile && python3 -m unittest discover -s agent/tests` for
@@ -102,7 +102,7 @@ There is no Windows machine or Qt 6.10 here. The real build and the tests run in
   gets one, like the Pokémon games), never under "Other games". Panels open in the main
   window, not in windows of their own. A double-click does exactly what the Start/Continue
   button next to it does (the same function, no path of its own).
-- **Experimental:** nearly nothing has run on real hardware (Switch, PS3, Xbox, Pi,
+- **Experimental:** nearly nothing has run on real hardware (Switch, PS3, Xbox, Wii U,
   phone). Mark new console or program support "experimental" and say what was tested.
 - **Release notes:** each pre-release lists what changed since the last build
   (`.github/scripts/release_notes.py`). Give a PR that testers notice a section

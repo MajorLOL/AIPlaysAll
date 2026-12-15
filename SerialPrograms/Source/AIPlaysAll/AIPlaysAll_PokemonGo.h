@@ -4,8 +4,8 @@
  *  (https://github.com/PokemonAutomation/).
  *
  *  The game "Pokémon GO" is a game of the console "Android phone" (see
- *  AIPlaysAll_Mobile.h): the phone is plugged into a Raspberry Pi, whose agent
- *  gives the picture of the phone and its taps. AIPlaysAll itself plays: it
+ *  AIPlaysAll_Mobile.h): the phone is plugged into this computer's USB, and the
+ *  agent (AIPlaysAll_PhoneUsb.h) gives the picture of the phone and its taps. AIPlaysAll itself plays: it
  *  spins the PokéStops, catches, opens and sends gifts, battles Team GO Rocket,
  *  fights GO Battle League battles, keeps the teams of the leagues and plays
  *  the daily run (the C++ port of the Python bot that came with the repository,

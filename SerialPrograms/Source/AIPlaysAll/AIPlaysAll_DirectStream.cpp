@@ -1573,7 +1573,7 @@ struct Plan{
     bool overlay = false;
     bool chat = false;
     std::string channel;
-    //  The phone: the agent on the Pi (empty host: no phone is set up).
+    //  The phone: its agent (empty host: no phone is set up).
     QString phone_host;
     int phone_port = 0;
     QString phone_token;
@@ -2051,7 +2051,7 @@ private:
                 if (use_phone){
                     phone_unused_since = 0;
                 }else if (phone_video){
-                    //  The card is back: the Pi rests after a while.
+                    //  The card is back: the phone's video stops after a while.
                     if (phone_unused_since == 0){
                         phone_unused_since = now_tick;
                     }else if (now_tick - phone_unused_since > 30000){

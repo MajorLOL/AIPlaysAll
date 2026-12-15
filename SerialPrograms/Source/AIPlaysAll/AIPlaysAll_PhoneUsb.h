@@ -1,13 +1,13 @@
-/*  AIPlaysAll Phone USB: the phone on this computer's own USB, without a Raspberry Pi
+/*  AIPlaysAll Phone USB: the phone on this computer's own USB
  *
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  With a Raspberry Pi, the agent of Mobile/agent runs there and has the phone
- *  on its USB cable. Without one, the phone goes into this computer and this
- *  is the agent: the same protocol (Mobile/agent/README.md) on 127.0.0.1, so
- *  every part of AIPlaysAll that talks to "the agent" works as it does with
- *  the Pi. It is used when the address of the phone is "usb".
+ *  The phone goes into this computer and this is its agent: the protocol of
+ *  Mobile/agent (Mobile/agent/README.md) on 127.0.0.1, so every part of
+ *  AIPlaysAll that talks to "the agent" (MobileAgent) works through it. It is
+ *  used when the address of the phone is "usb", which it always is since
+ *  12 December 2026.
  *
  *    - adb: the one of Android's platform-tools. Taken from (in this order)
  *      the variable AIPLAYSALL_ADB, the one chosen in the setup (PhoneUsb/adb.txt
@@ -21,7 +21,7 @@
  *      data and is tried twice; a start that failed is not made again by
  *      itself for 2 minutes (the setup's test tries at once).
  *    - scrcpy's server (3.3.3, Apache 2.0, checked by its SHA-256), the same
- *      file the Pi uses: from the zip of scrcpy for Windows when that is
+ *      file Mobile/agent uses: from the zip of scrcpy for Windows when that is
  *      there, else downloaded from scrcpy's release into PhoneUsb.
  *    - The picture: GET /v1/video.h264 straight from scrcpy's server (what
  *      MobileVideo unpacks), GET /v1/video as JPEG (for OBS, made here from
@@ -30,9 +30,8 @@
  *      does; `input` while it starts or when it is not there.
  *    - The sound (GET /v1/audio), the app, the temperature of the phone,
  *      power and lock screen, the display size: as the agent does them.
- *    - Not here (there is no Pi): the Python bot, its files, the models it
- *      makes (AIPlaysAll downloads them from GitHub instead: fetch_models in
- *      AIPlaysAll_PokemonGo.cpp), the update of the agent and the real finger (/v1/finger).
+ *    - Not here: the real finger (/v1/finger). The models of the Pokemon GO
+ *      bot come from GitHub (fetch_models in AIPlaysAll_PokemonGo.cpp).
  *
  *  Experimental: checked with a made-up phone (fake_adb.py) by the program's
  *  own test; not yet with a real phone on a computer.

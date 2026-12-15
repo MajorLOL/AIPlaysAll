@@ -1,8 +1,6 @@
 {
  "@what": "AIPlaysAll: de telefoon direct via USB op deze computer, zonder Raspberry Pi (setup), in deze taal.",
- "Straight into this computer over USB, no Raspberry Pi": "Direct via USB op deze computer, geen Raspberry Pi",
  "Plug the phone into this computer": "Sluit de telefoon aan op deze computer",
- "No Raspberry Pi needed: the phone goes into a USB port of this computer, and AIPlaysAll sees its screen and taps it itself. Experimental: not tried with a real phone yet.": "Geen Raspberry Pi nodig: de telefoon gaat in een USB-poort van deze computer, en AIPlaysAll ziet zelf het scherm en tikt erop. Experimenteel: nog niet met een echte telefoon geprobeerd.",
  "Looking for the phone. The first time AIPlaysAll downloads adb and scrcpy's server: this can take a minute.": "De telefoon wordt gezocht. De eerste keer downloadt AIPlaysAll adb en de server van scrcpy: dat kan een minuut duren.",
  "On the phone": "Op de telefoon",
  "Turn on the Developer options: in Settings > About phone > Software information, tap Build number seven times.": "Zet de Ontwikkelaarsopties aan: tik in Instellingen > Over de telefoon > Software-informatie zeven keer op Buildnummer.",

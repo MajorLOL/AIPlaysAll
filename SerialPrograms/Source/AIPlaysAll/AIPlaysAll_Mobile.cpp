@@ -1,4 +1,4 @@
-/*  AIPlaysAll Mobile (an Android phone, through a Raspberry Pi)
+/*  AIPlaysAll Mobile (an Android phone, through the agent of AIPlaysAll_PhoneUsb)
  *
  *  Part of AIPlaysAll (AIPlaysAll before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
@@ -93,7 +93,6 @@
 namespace PokemonAutomation{
 
 //  Globals.cpp: the commit this build was made from ("" for a build by hand).
-extern const std::string PROGRAM_COMMIT;
 
 namespace AIPlaysAll{
 
@@ -103,7 +102,7 @@ const char* const MOBILE_TEST_OPTION = "--mobile-test";
 
 namespace{
 
-//  The address of the Raspberry Pi, looked up once and kept (5 minutes; again after a connection failed). Every request is a
+//  The address of the agent, looked up once and kept (5 minutes; again after a connection failed). Every request is a
 //  connection of its own, and a name like aiplaysall.local was looked up for each one: on Windows that can take seconds
 //  (mDNS, and an IPv6 address that the agent does not listen on before the IPv4 one). v0.2.0.86 on a person's computer:
 //  a touch took 2.4 s and a screenshot 4 s. An IPv4 address is taken when there is one (the agent listens on 0.0.0.0).
@@ -160,21 +159,20 @@ void forget_agent_address(const QString& host){
 //  time) when it cannot.
 //  A request that could not be written. A connection that is already gone then was never one: macOS says
 //  "connected" to a port where nothing listens and refuses only the first write (CI, 12 December 2026), so
-//  that is said as a Pi that cannot be reached, as on Windows and Linux (GO Auto play ends on it, PiGone).
-//  "cannot reach ...": the Raspberry Pi at its address, or (address "usb") the phone on this computer's USB, with why.
-//  (Build 0.3.8.1 said "cannot reach the Raspberry Pi at usb:8765 ()" for a phone on USB whose adb could not be downloaded.)
+//  that is said as an agent that cannot be reached, as on Windows and Linux (GO Auto play ends on it, PhoneGone).
+//  "cannot reach ...": the agent at its address (the program's own test), or (address "usb") the phone on this computer's USB, with why.
 QString cannot_reach(const QString& host, int port, const QString& why){
     if (PhoneUsb::is_usb(host)){
         return QString("cannot reach the phone on this computer's USB (%1)").arg(why.isEmpty() ? QString("its connection is not ready") : why);
     }
-    return QString("cannot reach the Raspberry Pi at %1:%2 (%3)").arg(host).arg(port).arg(why);
+    return QString("cannot reach the agent at %1:%2 (%3)").arg(host).arg(port).arg(why);
 }
 
 QString not_sent(const QAbstractSocket& socket, const QString& host, int port){
     if (socket.state() != QAbstractSocket::ConnectedState){
         return cannot_reach(host, port, socket.errorString());
     }
-    return "the request could not be sent to the Raspberry Pi";
+    return "the request could not be sent to the agent";
 }
 
 //  What the H.264 picture did, for the mobile test: how much came in, in how many reads, how many packets and pictures,
@@ -387,7 +385,7 @@ struct MobileH264Shared{
     }
 
     void run(){
-        usage_name_thread("Phone picture in, H.264 (from the Pi)");
+        usage_name_thread("Phone picture in, H.264");
         while (!stop){
             bool cannot = false;
             const QString why = read_once(cannot);
@@ -485,7 +483,7 @@ struct MobileH264Shared{
                     const QString said = object.contains("error") ? object.value("error").toString() : QString("the agent says %1").arg(code);
                     if (code == 404){
                         cannot = true;
-                        return "the agent on the Pi is older than 0.6.0";
+                        return "the agent is older than 0.6.0";
                     }
                     if (code == 501){
                         cannot = true;
@@ -706,7 +704,7 @@ void MobileVideo::run(){
         std::lock_guard<std::mutex> lock(m_lock);
         m_error.clear();
     }
-    usage_name_thread(m_pictures ? "Phone picture in (from the Pi)" : "Phone picture in, for OBS (JPEG only)");
+    usage_name_thread(m_pictures ? "Phone picture in" : "Phone picture in, for OBS (JPEG only)");
     while (!m_stop){
         const QString why = read_stream();
         if (m_stop){
@@ -983,7 +981,7 @@ QString MobileAudio::read_stream(){
                 const qsizetype split = buffer.indexOf("\r\n\r\n");
                 const QList<QByteArray> status = buffer.left(buffer.indexOf("\r\n")).split(' ');
                 if (status.size() >= 2 && status[1].toInt() == 404){
-                    return "the agent on the Pi has no sound yet (0.4.0 or newer has it: on the Pi run  git pull  and  bash Mobile/agent/install-agent.sh)";
+                    return "the agent has no sound (0.4.0 or newer has it)";
                 }
                 if (split >= 0){
                     const QJsonObject object = QJsonDocument::fromJson(buffer.mid(split + 4)).object();
@@ -1008,7 +1006,7 @@ QString MobileAudio::read_stream(){
             }
             if (status[1].toInt() != 200){
                 if (status[1].toInt() == 404){
-                    return "the agent on the Pi has no sound yet (0.4.0 or newer has it: on the Pi run  git pull  and  bash Mobile/agent/install-agent.sh)";
+                    return "the agent has no sound (0.4.0 or newer has it)";
                 }
                 //  An error: its JSON follows, until the agent closes.
                 QByteArray rest = buffer.mid(split + 4);
@@ -1055,91 +1053,8 @@ bool set_mobile_token(const QString& token, QString& error){
     return store.set(Assistant::Secret::MOBILE_TOKEN, token, error);
 }
 
-//  The steps of what to do, one a line: the setup numbers them.
+//  The steps of what to do, one a line: the setup numbers them (the phone is on this computer's USB).
 QString mobile_advice(const QString& error){
-    const QString e = error.toLower();
-    if (e.contains("permissions")){
-        return tr_ui("Unplug the phone from the Raspberry Pi and plug it in again.") + "\n"
-             + tr_ui("Still not? Put the SD card in this computer, prepare it again with 'only add the settings' ticked, and start the Pi with it: the agent updates itself.");
-    }
-    if (e.contains("unauthorized")){
-        return tr_ui("Unlock the phone and look at its screen.") + "\n"
-             + tr_ui("It asks 'Allow USB debugging?': tick 'Always allow from this computer' and tap Allow.") + "\n"
-             + tr_ui("No question on the phone? In the Developer options, tap 'Revoke USB debugging authorizations', then unplug the phone and plug it in again.") + "\n"
-             + tr_ui("Press Test the connection again.");
-    }
-    if (e.contains("no devices") || e.contains("device not found") || (e.contains("not found") && e.contains("device"))){
-        return tr_ui("Plug the phone into the Raspberry Pi with a USB cable that carries data (not a charging-only cable).") + "\n"
-             + tr_ui("On the phone, turn on USB debugging in the Developer options.") + "\n"
-             + tr_ui("Press Test the connection again.");
-    }
-    if (e.contains("offline")){
-        return tr_ui("Unplug the phone and plug it in again.") + "\n"
-             + tr_ui("Unlock its screen, then press Test the connection again.");
-    }
-    if (e.contains("401") || e.contains("token")){
-        return tr_ui("The token is wrong. Use the token that AIPlaysAll put on the SD card (it is filled in after the card), or the one the installer printed.");
-    }
-    if (e.contains("host not found") || e.contains("not found")){
-        return tr_ui("Check that the Pi is on and on the same network as this computer.") + "\n"
-             + tr_ui("Not found by its name? Look the Pi up in the list of devices of your router and type its IP address instead.");
-    }
-    if (e.contains("cannot reach") || e.contains("timed out") || e.contains("refused") || e.contains("in time")){
-        return tr_ui("Just after its first start the Pi needs 10 to 15 minutes before it answers: wait and test again.") + "\n"
-             + tr_ui("Still nothing? Check the Wi-Fi name and password on the SD card page, or use a network cable.") + "\n"
-             + tr_ui("Put the SD card in this computer: aiplaysall/install.log on it says how far the Pi got.");
-    }
-    if (e.contains("adb")){
-        return tr_ui("Check that the phone is plugged into the Pi, unlocked, with USB debugging on.");
-    }
-    return QString();
-}
-
-//  What went wrong, in one line of plain words: adb's own talk ("$ADB_VENDOR_KEYS is not set ...") is left out.
-QString mobile_problem(const QString& error){
-    const QString e = error.toLower();
-    if (e.contains("permissions")){
-        return tr_ui("the Raspberry Pi may not use the phone over USB yet");
-    }
-    if (e.contains("unauthorized")){
-        return tr_ui("the phone has not allowed the Raspberry Pi yet");
-    }
-    if (e.contains("no devices") || e.contains("device not found")){
-        return tr_ui("no phone is plugged into the Raspberry Pi");
-    }
-    if (e.contains("offline")){
-        return tr_ui("the phone does not answer the Raspberry Pi");
-    }
-    for (const QString& line : error.split('\n')){
-        QString one = line.trimmed();
-        if (!one.isEmpty()){
-            while (one.endsWith('.')){
-                one.chop(1);
-            }
-            return one;
-        }
-    }
-    return error.trimmed();
-}
-
-//  The phone on this computer's USB: what went wrong, in plain words, and what to do about it (one step a line).
-QString usb_problem(const QString& error){
-    const QString e = error.toLower();
-    if (e.contains("unauthorized")){
-        return tr_ui("the phone has not allowed this computer yet");
-    }
-    if (e.contains("more than one")){
-        return tr_ui("more than one phone is plugged into this computer");
-    }
-    if (e.contains("no devices") || e.contains("device not found") || (e.contains("not found") && e.contains("device"))){
-        return tr_ui("no phone is found on the USB of this computer");
-    }
-    if (e.contains("offline")){
-        return tr_ui("the phone does not answer");
-    }
-    return mobile_problem(error);
-}
-QString usb_advice(const QString& error){
     const QString e = error.toLower();
     if (e.contains("unauthorized")){
         return tr_ui("Unlock the phone and look at its screen.") + "\n"
@@ -1162,6 +1077,34 @@ QString usb_advice(const QString& error){
     return tr_ui("Unplug the phone and plug it in again.") + "\n"
          + tr_ui("Unlock its screen, then press Test the connection again.");
 }
+
+//  What went wrong, in one line of plain words: adb's own talk ("$ADB_VENDOR_KEYS is not set ...") is left out.
+QString mobile_problem(const QString& error){
+    const QString e = error.toLower();
+    if (e.contains("unauthorized")){
+        return tr_ui("the phone has not allowed this computer yet");
+    }
+    if (e.contains("more than one")){
+        return tr_ui("more than one phone is plugged into this computer");
+    }
+    if (e.contains("no devices") || e.contains("device not found") || (e.contains("not found") && e.contains("device"))){
+        return tr_ui("no phone is found on the USB of this computer");
+    }
+    if (e.contains("offline")){
+        return tr_ui("the phone does not answer");
+    }
+    for (const QString& line : error.split('\n')){
+        QString one = line.trimmed();
+        if (!one.isEmpty()){
+            while (one.endsWith('.')){
+                one.chop(1);
+            }
+            return one;
+        }
+    }
+    return error.trimmed();
+}
+
 //  The test of the setup for the address "usb": the agent of this computer is started (adb and scrcpy's
 //  server are downloaded the first time), then it is asked for the phone. No token typed: the one of that agent.
 bool check_usb_phone(const QString& token, QString& message){
@@ -1179,8 +1122,8 @@ bool check_usb_phone(const QString& token, QString& message){
     MobileInfo info;
     QString error;
     if (!agent.info(info, &error)){
-        message = tr_ui("No phone: %1.").arg(usb_problem(error));
-        message += "\n" + usb_advice(error);
+        message = tr_ui("No phone: %1.").arg(mobile_problem(error));
+        message += "\n" + mobile_advice(error);
         return false;
     }
     QString phone = info.model.isEmpty() ? tr_ui("a phone") : info.model;
@@ -1195,53 +1138,11 @@ bool check_usb_phone(const QString& token, QString& message){
 }
 
 bool check_mobile(const QString& host, int port, const QString& token, QString& message, QString* found){
-    //  (Was where an agent found elsewhere on the network went: the Pi finder is gone with the phone on a Raspberry Pi.)
+    //  The phone is on this computer's USB (since 12 December 2026, the only way): the agent is AIPlaysAll itself.
+    (void)host;
+    (void)port;
     (void)found;
-    if (host.trimmed().isEmpty()){
-        message = tr_ui("Type the address of the Raspberry Pi first.");
-        return false;
-    }
-    if (port < 1 || port > 65535){
-        message = tr_ui("The port is a number from 1 to 65535.");
-        return false;
-    }
-    if (PhoneUsb::is_usb(host)){
-        return check_usb_phone(token, message);
-    }
-    //  Short: the page of the setup waits for this.
-    const MobileAgent agent(host.trimmed(), port, token.trimmed(), 4000);
-    QString error;
-    if (!agent.ping(&error)){
-        message = tr_ui("No answer: %1.").arg(mobile_problem(error));
-        const QString advice = mobile_advice(error);
-        if (!advice.isEmpty()){
-            message += "\n" + advice;
-        }
-        return false;
-    }
-    if (token.trimmed().isEmpty()){
-        message = tr_ui("The agent is there. Type its token (the installer printed it) to go on.");
-        return false;
-    }
-    MobileInfo info;
-    if (!agent.info(info, &error)){
-        message = tr_ui("The agent is there, but %1.").arg(mobile_problem(error));
-        const QString advice = mobile_advice(error);
-        if (!advice.isEmpty()){
-            message += "\n" + advice;
-        }
-        return false;
-    }
-    QString phone = info.model.isEmpty() ? tr_ui("a phone") : info.model;
-    if (!info.android.isEmpty()){
-        phone += ", Android " + info.android;
-    }
-    if (info.width > 0 && info.height > 0){
-        phone += QString(", %1 x %2").arg(info.width).arg(info.height);
-    }
-    message = tr_ui("Connected to %1.").arg(phone);
-
-    return true;
+    return check_usb_phone(token, message);
 }
 
 
@@ -1467,29 +1368,6 @@ bool MobileAgent::wake(QString* error) const{
     return post("/v1/wake", "{}", error);
 }
 
-bool MobileAgent::update_agent(QString* error) const{
-    //  The agent updates itself to the commit of this build (0.5.1 and newer;
-    //  an older agent ignores it and takes the newest main, as before).
-    static const QRegularExpression COMMIT("^[0-9a-f]{40}$");
-    const QString commit = QString::fromStdString(PROGRAM_COMMIT);
-    QJsonObject body;
-    if (COMMIT.match(commit).hasMatch()){
-        body["commit"] = commit;
-    }
-    return post("/v1/update", QJsonDocument(body).toJson(QJsonDocument::Compact), error);
-}
-
-bool MobileAgent::update_state(bool& running, QString& log, QString* error) const{
-    Reply reply;
-    if (!request("GET", "/v1/update", QByteArray(), reply, error)){
-        return false;
-    }
-    const QJsonObject object = QJsonDocument::fromJson(reply.body).object();
-    running = object.value("running").toBool();
-    log = object.value("log").toString();
-    return true;
-}
-
 bool MobileAgent::ping_version(QString& version, QStringList& features, QString* error) const{
     Reply reply;
     if (!request("GET", "/v1/ping", QByteArray(), reply, error)){
@@ -1513,8 +1391,6 @@ bool MobileAgent::ping_version(QString& version, QStringList& features, QString*
     }
     return true;
 }
-
-const char* const NEWEST_AGENT = "0.7.0";
 
 bool older_agent(const QString& version, const QString& than){
     const QStringList a = version.split('.');
@@ -1592,7 +1468,7 @@ bool MobileAgent::app_list(QStringList& packages, QString* error) const{
     return true;
 }
 
-bool MobileAgent::heat(std::optional<double>& phone, std::optional<double>& pi, QString* error) const{
+bool MobileAgent::heat(std::optional<double>& phone, QString* error) const{
     Reply reply;
     if (!request("GET", "/v1/heat", QByteArray(), reply, error)){
         return false;
@@ -1603,7 +1479,6 @@ bool MobileAgent::heat(std::optional<double>& phone, std::optional<double>& pi, 
         return value.isDouble() ? std::optional<double>(value.toDouble()) : std::nullopt;
     };
     phone = number("phone");
-    pi = number("pi");
     return true;
 }
 
@@ -1692,147 +1567,6 @@ bool MobileAgent::display_forget(QString* error) const{
     return post("/v1/display", "{\"action\":\"forget\"}", error);
 }
 
-bool MobileAgent::bot_state(MobileBotState& state, int lines, QString* error) const{
-    Reply reply;
-    if (!request("GET", "/v1/bot?lines=" + QString::number(std::max(1, std::min(200, lines))), QByteArray(), reply, error)){
-        return false;
-    }
-    const QJsonObject object = QJsonDocument::fromJson(reply.body).object();
-    state.installed = object.value("installed").toBool();
-    state.running = object.value("running").toBool();
-    state.log.clear();
-    for (const QJsonValue& line : object.value("log").toArray()){
-        state.log << line.toString();
-    }
-    state.battle_app = object.value("battle_app").toString();
-    state.battle_league = object.value("battle_league").toString();
-    state.battle_count = object.value("battle_count").toInt();
-    const QJsonObject battles = object.value("battles").toObject();
-    state.battles_won = battles.value("won").toInt();
-    state.battles_lost = battles.value("lost").toInt();
-    const QJsonObject test = object.value("test").toObject();
-    state.test = MobileBotTest();
-    state.test.key = test.value("key").toString();
-    state.test.title = test.value("title").toString();
-    state.test.running = test.value("running").toBool();
-    state.test.finished = !state.test.running && test.value("ok").isBool();
-    state.test.ok = test.value("ok").toBool();
-    state.test.result = test.value("result").toString();
-    state.test.seconds = test.value("seconds").toInt();
-    return true;
-}
-
-//  What a start or a test asks for, as the agent wants it.
-static QJsonObject bot_body(const MobileBotStart& settings){
-    QJsonObject options;
-    for (const std::pair<QString, bool>& option : settings.options){
-        options.insert(option.first, option.second);
-    }
-    QJsonObject body;
-    body.insert("options", options);
-    if (!settings.throw_target.isEmpty()){
-        body.insert("throw_target", settings.throw_target);
-    }
-    if (!settings.daily_time.isEmpty()){
-        body.insert("daily_time", settings.daily_time);
-    }
-    if (settings.daily_max_min > 0){
-        body.insert("daily_max_min", settings.daily_max_min);
-    }
-    if (settings.daily_now){
-        body.insert("daily_now", true);
-    }
-    if (settings.battle_app_given){
-        body.insert("battle_app", settings.battle_app);
-    }
-    if (!settings.battle_league.isEmpty()){
-        body.insert("battle_league", settings.battle_league);
-    }
-    if (settings.battle_count > 0){
-        body.insert("battle_count", settings.battle_count);
-    }
-    return body;
-}
-
-bool MobileAgent::bot_start(const MobileBotStart& settings, QString* error) const{
-    return post("/v1/bot/start", QJsonDocument(bot_body(settings)).toJson(QJsonDocument::Compact), error);
-}
-
-bool MobileAgent::bot_stop(QString* error) const{
-    return post("/v1/bot/stop", "{}", error);
-}
-
-bool MobileAgent::bot_tests(std::vector<MobileBotChapter>& chapters, QString* error) const{
-    Reply reply;
-    if (!request("GET", "/v1/bot/tests", QByteArray(), reply, error)){
-        return false;
-    }
-    chapters.clear();
-    for (const QJsonValue& value : QJsonDocument::fromJson(reply.body).object().value("tests").toArray()){
-        const QJsonObject object = value.toObject();
-        MobileBotChapter chapter;
-        chapter.key = object.value("key").toString();
-        chapter.group = object.value("group").toString();
-        chapter.title = object.value("title").toString();
-        chapter.start = object.value("start").toString();
-        chapter.what = object.value("what").toString();
-        chapters.push_back(chapter);
-    }
-    return true;
-}
-
-bool MobileAgent::bot_test(const QString& key, const MobileBotStart& settings, QString* error) const{
-    QJsonObject body = bot_body(settings);
-    body.insert("key", key);
-    return post("/v1/bot/test", QJsonDocument(body).toJson(QJsonDocument::Compact), error);
-}
-
-bool MobileAgent::bot_test_stop(QString* error) const{
-    return post("/v1/bot/test/stop", "{}", error);
-}
-
-bool MobileAgent::bot_file(const QString& name, QByteArray& data, bool& found, QString* error) const{
-    Reply reply;
-    QString why;
-    data.clear();
-    found = false;
-    if (request("GET", "/v1/bot/file?name=" + name, QByteArray(), reply, &why)){
-        data = reply.body;
-        found = true;
-        return true;
-    }
-    if (reply.status == 404){
-        return true;
-    }
-    if (error != nullptr){
-        *error = why;
-    }
-    return false;
-}
-
-bool MobileAgent::model_list(std::vector<std::pair<QString, qint64>>& files, QString* error) const{
-    files.clear();
-    Reply reply;
-    if (!request("GET", "/v1/models", QByteArray(), reply, error)){
-        return false;
-    }
-    for (const QJsonValue& one : QJsonDocument::fromJson(reply.body).object().value("files").toArray()){
-        const QJsonObject file = one.toObject();
-        files.emplace_back(file.value("name").toString(), (qint64)file.value("size").toDouble());
-    }
-    return true;
-}
-
-bool MobileAgent::model_file(const QString& name, QByteArray& data, QString* error) const{
-    Reply reply;
-    data.clear();
-    if (!request("GET", "/v1/models/file?name=" + name, QByteArray(), reply, error)){
-        return false;
-    }
-    data = reply.body;
-    return true;
-}
-
 const QStringList& mobile_model_files(){
     static const QStringList files{
         "model_classifier_screen_v5.onnx", "model_detector_map_v2.onnx", "model_detector_clickable_v2.onnx",
@@ -1840,66 +1574,6 @@ const QStringList& mobile_model_files(){
         "model_detector_clickable_v2_anchors.f32", "model_detector_encounter_anchors.f32",
     };
     return files;
-}
-
-bool fetch_mobile_models(
-    const QString& host, int port, const QString& token, const QString& folder, QString& message,
-    const std::function<bool()>& stop
-){
-    QStringList missing;
-    for (const QString& name : mobile_model_files()){
-        if (QFileInfo(folder + "/" + name).size() <= 0){
-            missing << name;
-        }
-    }
-    if (missing.isEmpty()){
-        message = "The models are in " + folder + ".";
-        return true;
-    }
-    //  A file of 13 MB over the network of the house: a minute is plenty.
-    const MobileAgent agent(host, port, token, 60000);
-    std::vector<std::pair<QString, qint64>> files;
-    QString error;
-    if (!agent.model_list(files, &error)){
-        message = "The models could not be asked of the Raspberry Pi: " + error +
-            ". An agent older than 0.3.1 has none: on the Pi run  git pull  and  bash Mobile/agent/install-agent.sh  in the folder of the clone.";
-        return false;
-    }
-    if (files.empty()){
-        message = "The Raspberry Pi has no models yet. It makes them at its first start; if that failed, run  bash Mobile/agent/make-models.sh  "
-            "on the Pi (in the folder of the clone, a few minutes).";
-        return false;
-    }
-    QDir().mkpath(folder);
-    qint64 bytes = 0;
-    for (const QString& name : missing){
-        if (stop && stop()){
-            message = "The fetch of the models was stopped.";
-            return false;
-        }
-        QByteArray data;
-        if (!agent.model_file(name, data, &error) || data.isEmpty()){
-            message = "The model " + name + " could not be fetched from the Raspberry Pi: " + error;
-            return false;
-        }
-        //  Written beside it first: a file that is cut short is never taken for a model.
-        const QString path = folder + "/" + name;
-        QFile file(path + ".part");
-        if (!file.open(QIODevice::WriteOnly) || file.write(data) != data.size()){
-            message = "The model " + name + " could not be written in " + folder + ".";
-            return false;
-        }
-        file.close();
-        QFile::remove(path);
-        if (!QFile::rename(path + ".part", path)){
-            message = "The model " + name + " could not be put in " + folder + ".";
-            return false;
-        }
-        bytes += data.size();
-    }
-    message = QString("The models (%1, %2 MB) were fetched from the Raspberry Pi into %3.")
-        .arg(missing.size()).arg((bytes + 512 * 1024) / (1024 * 1024)).arg(folder);
-    return true;
 }
 
 const char* const MOBILE_MODELS_RELEASE = "https://api.github.com/repos/MajorLOL/AIPlaysAll/releases/tags/go-models-1";
@@ -2473,10 +2147,6 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
     const QString fake_h264 = agent_folder + "/fake_h264.py";
     const QString h264_file = agent_folder + "/tests/fixtures/phone.h264";
     const QString h264_log = scratch.path() + "/h264.log";
-    //  The Pokémon GO bot: its files are in a folder of the test, its service is a fake one.
-    const QString fake_systemctl = agent_folder + "/fake_systemctl.py";
-    const QString bot_home = scratch.path() + "/bot";
-    check(QDir().mkpath(bot_home) && QFile::exists(fake_systemctl), "the folder of the bot and the fake service are there");
     {
         QImage red(48, 96, QImage::Format_RGB32);
         red.fill(QColor(200, 30, 30));
@@ -2503,8 +2173,6 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
     environment.insert("HOME", home_folder);                                    //  (where Python looks for "~" on Linux and macOS ...)
     environment.insert("USERPROFILE", QDir::toNativeSeparators(home_folder));   //  (... and on Windows)
     environment.insert("FAKE_MONKEY_FILE", scratch.path() + "/monkey");
-    environment.insert("FAKE_SYSTEMCTL_STATE", scratch.path() + "/service-state");
-    environment.insert("FAKE_SYSTEMCTL_LOG", scratch.path() + "/service-calls");
     environment.insert("FAKE_H264_LOG", h264_log);
     agent.setProcessEnvironment(environment);
     agent.setProcessChannelMode(QProcess::MergedChannels);
@@ -2515,11 +2183,9 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
         "--adb", python, "--adb-arg", fake, "--token-file", token_file,
         "--video-cmd", python, "--video-arg", fake_video, "--video-arg", video_file,
         "--h264-cmd", python, "--h264-arg", fake_h264, "--h264-arg", h264_file,
-        "--bot-home", bot_home, "--systemctl", python, "--systemctl", fake_systemctl,
-        "--bot-python", python,
     });
     check(agent.waitForStarted(15000), "the agent starts");
-    //  Nothing is written to it: its standard input ends at once, as under systemd on the Pi. An open pipe
+    //  Nothing is written to it: its standard input ends at once, as under a service manager. An open pipe
     //  there let a program the agent starts (such as openssl for its certificate) wait for input.
     agent.closeWriteChannel();
 
@@ -2575,9 +2241,9 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
         QString tls_log;
         const int tls_failed = PiTls::run_self_check(tls_log);
         for (const QString& line : tls_log.split('\n', Qt::SkipEmptyParts)){
-            check(line.trimmed().startsWith("OK"), "Pi TLS: " + line.mid(10));
+            check(line.trimmed().startsWith("OK"), "TLS: " + line.mid(10));
         }
-        check(tls_failed == 0, "the checks of Pi TLS");
+        check(tls_failed == 0, "the checks of TLS");
         PiTls::forget("127.0.0.1");
         agent.waitForReadyRead(1000);
         heard += agent.readAll();
@@ -2614,51 +2280,12 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
         check(info.model == "FakePhone" && info.android == "14", "its model and Android (" + info.model + ", " + info.android + ")");
         check(info.width == 1000 && info.height == 2200, "its size is the size that was set (" + QString::number(info.width) + "x" + QString::number(info.height) + ")");
         check(
-            info.features.contains("tap_kind") && info.features.contains("app") && info.features.contains("bot_file") && info.features.contains("app_list")
+            info.features.contains("tap_kind") && info.features.contains("app") && info.features.contains("app_list")
                 && info.features.contains("heat") && info.features.contains("power") && info.features.contains("display"),
             "the agent (" + info.version + ") can do what GO Battle League, the daily run, the pause for the heat, the lock screen and the layout of the game need when AIPlaysAll plays: " + info.features.join(", ")
         );
     }
-    //  The files of the bot's battles (the team), read only.
-    {
-        QByteArray data;
-        bool found = true;
-        error.clear();
-        check(phone.bot_file("battle_team.json", data, found, &error) && !found, "the Pi without a team says so: " + error);
-        {
-            QFile team(bot_home + "/battle_team.json");
-            check(team.open(QIODevice::WriteOnly | QIODevice::Truncate) && team.write("[{\"species\": \"Noctowl\"}]") > 0, "a team is written on the Pi");
-        }
-        error.clear();
-        check(phone.bot_file("battle_team.json", data, found, &error) && found && data == "[{\"species\": \"Noctowl\"}]", "and it is read as it is: " + error);
-        error.clear();
-        check(!phone.bot_file("gamebot_control.json", data, found, &error) && !error.isEmpty(), "another file of the bot is refused (" + error + ")");
-        QFile::remove(bot_home + "/battle_team.json");
-    }
-    //  The models of the bot: the Pi makes them (make-models.sh, in ~/aiplaysall-agent/models), AIPlaysAll fetches them.
-    {
-        const QString pc_models = scratch.path() + "/pc-models";
-        QString message;
-        check(!fetch_mobile_models("127.0.0.1", port, token, pc_models, message) && message.contains("no models yet"),
-              "a Pi without models says so: " + message);
-        const QString pi_models = home_folder + "/aiplaysall-agent/models";
-        check(QDir().mkpath(pi_models), "a folder of models on the Pi");
-        for (const QString& name : mobile_model_files()){
-            QFile file(pi_models + "/" + name);
-            check(file.open(QIODevice::WriteOnly) && file.write(name.toUtf8()) > 0, "the model " + name + " is made on the Pi");
-        }
-        check(fetch_mobile_models("127.0.0.1", port, token, pc_models, message) && message.contains("(8,"), "the models are fetched: " + message);
-        bool same = true;
-        for (const QString& name : mobile_model_files()){
-            QFile file(pc_models + "/" + name);
-            same = same && file.open(QIODevice::ReadOnly) && file.readAll() == name.toUtf8();
-        }
-        check(same && !QFile::exists(pc_models + "/predictor.onnx.part"), "each model is on this computer as the Pi has it");
-        check(fetch_mobile_models("127.0.0.1", port, token, pc_models, message) && message.startsWith("The models are in"),
-              "a second time nothing is fetched: " + message);
-        QDir(pi_models).removeRecursively();
-    }
-    //  Without a Pi: the models downloaded from the release on GitHub, each checked against its SHA-256 (here a release
+    //  The models downloaded from the release on GitHub, each checked against its SHA-256 (here a release
     //  of files on this computer, with the answer of GitHub's API made up).
     {
         const QString github = scratch.path() + "/github";
@@ -2960,14 +2587,12 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                 check(read_lines(adb_log).last() == "shell pm list packages pokemongo", "from `pm list packages`");
             }
 
-            //  The temperatures: the battery of the phone (31.2 degrees in the fake one), and the Pi's processor when this machine has one.
+            //  The temperature: the battery of the phone (31.2 degrees in the fake one).
             {
                 std::optional<double> battery;
-                std::optional<double> processor;
                 error.clear();
-                check(phone.heat(battery, processor, &error), "the temperatures are asked for: " + error);
+                check(phone.heat(battery, &error), "the temperature is asked for: " + error);
                 check(battery.has_value() && std::abs(*battery - 31.2) < 1e-9, "the battery of the phone is 31.2 degrees (" + QString::number(battery.value_or(-99)) + ")");
-                check(!processor.has_value() || (*processor > -100 && *processor < 200), "the processor is nothing or a temperature (" + QString::number(processor.value_or(-99)) + ")");
                 check(read_lines(adb_log).last() == "shell dumpsys battery", "from `dumpsys battery`");
             }
 
@@ -3012,7 +2637,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                 check(phone.power_awake(awake, &error) && awake && phone.power_locked(locked, &error) && !locked, "it is awake and unlocked again when the files are gone");
             }
 
-            //  The display (agent 0.2.6): what `wm size` says, the files of the Pi, and the steps of a change (record, size, reset, forget).
+            //  The display (agent 0.2.6): what `wm size` says, the files of the agent, and the steps of a change (record, size, reset, forget).
             {
                 const auto write_text = [&](const QString& file, const QByteArray& text){
                     QFile out(file);
@@ -3024,7 +2649,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                 check(read_lines(adb_log).last() == "shell wm size", "asked with `wm size`");
                 MobileDisplayFiles files;
                 error.clear();
-                check(phone.display_files(files, &error) && !files.record.has_value() && !files.allow && !files.no_adapt, "the Pi has no record and no switch file yet: " + error);
+                check(phone.display_files(files, &error) && !files.record.has_value() && !files.allow && !files.no_adapt, "the agent has no record and no switch file yet: " + error);
                 check(QDir::fromNativeSeparators(files.record_path) == home_folder + "/gamebot_wm_override.json"
                       && QDir::fromNativeSeparators(files.allow_path) == home_folder + "/gamebot_allow_unsupported"
                       && QDir::fromNativeSeparators(files.no_adapt_path) == home_folder + "/gamebot_no_display_change",
@@ -3041,7 +2666,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                 error.clear();
                 check(phone.display_record(record, &error), "what is going to be changed is written down: " + error);
                 check(phone.display_files(files, &error) && files.record.has_value()
-                      && QJsonDocument::fromJson(files.record->toUtf8()).object() == record, "and the Pi has it as it was said");
+                      && QJsonDocument::fromJson(files.record->toUtf8()).object() == record, "and the agent has it as it was said");
                 QJsonObject command = record;
                 command["set"] = "1080x1348; reboot";
                 error.clear();
@@ -3135,12 +2760,12 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
             {
                 PokemonGo::Bot::Switches asked{{"spin", true}, {"catch", false}, {"rocket_fight", true}, {"quests", true}, {"bag_clean", true},
                                                {"heat_pause", true}, {"fast_look", true}, {"gifts_open", true}, {"daily_cycle", true}, {"teams_weekly", true}};
-                //  The picture of the fake phone is 48 x 96: not the shape the bot is written for.  Where that is not what is tested the Pi is told to play on
+                //  The picture of the fake phone is 48 x 96: not the shape the bot is written for.  Where that is not what is tested the bot is told to play on
                 //  anyway (the file of ~/gamebot_allow_unsupported), as a person with a phone of another shape does.
                 const QString allow_file = home_folder + "/gamebot_allow_unsupported";
                 {
                     QFile out(allow_file);
-                    check(out.open(QIODevice::WriteOnly | QIODevice::Truncate), "the Pi is told to play on a screen of any shape");
+                    check(out.open(QIODevice::WriteOnly | QIODevice::Truncate), "the bot is told to play on a screen of any shape");
                 }
                 PokemonGo::Bot::PhoneBot bot(host, asked, {{"throw_target", "great"}, {"berries", "razz, nanab"}});
                 check(bot.wanted("spin") && bot.setting("fast_look", false) && !bot.wanted("catch") && bot.setting("rocket_fight", false)
@@ -3273,7 +2898,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                     {
                         MobileDisplayFiles files;
                         QString display_error;
-                        check(host.agent().display_files(files, &display_error) && files.record.has_value(), "the change is written down on the Pi: " + display_error);
+                        check(host.agent().display_files(files, &display_error) && files.record.has_value(), "the change is written down by the agent: " + display_error);
                         const QJsonObject written = QJsonDocument::fromJson(files.record.value_or(QString()).toUtf8()).object();
                         check(written.value("set").toString() == "1080x1348" && written.value("was").toString() == "1080x2340", "with the size it set and the size it was");
                     }
@@ -3392,7 +3017,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                         check(!touched_the_game, path + "it did not tap or look at the game (" + touched.join(" | ") + ")");
                         QFile::remove(home_folder + "/gamebot_no_display_change");
                     }
-                    //  A Pi that is gone (no agent at the address): the run does not go on failing for ever, it ends with PiGone and says why
+                    //  A phone that is gone (no agent at the address): the run does not go on failing for ever, it ends with PhoneGone and says why
                     //  (testlog 12 Dec 2026: 50 minutes of "the power of the phone could not be asked" until the person closed it).
                     {
                         std::mutex gone_lock;
@@ -3417,7 +3042,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                             PokemonGo::Bot::PhoneBot lost(nowhere, PokemonGo::Bot::Switches{}, {});
                             try{
                                 PokemonGo::Bot::run(lost, {}, 0);
-                            }catch (const PokemonGo::Bot::PiGone& e){
+                            }catch (const PokemonGo::Bot::PhoneGone& e){
                                 gone_error = QString::fromUtf8(e.what());
                             }catch (const std::exception& e){
                                 gone_error = "another error: " + QString::fromUtf8(e.what());
@@ -3429,8 +3054,8 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                             }
                         }
                         std::lock_guard<std::mutex> lock(gone_lock);
-                        check(gone_error.startsWith("the Raspberry Pi has not answered for") && gone_error.contains("cannot reach the Raspberry Pi"),
-                              "a Pi that cannot be reached ends the run with PiGone (" + gone_error + " | " + gone_told.mid(std::max<qsizetype>(0, gone_told.size() - 20)).join(" | ") + ")");
+                        check(gone_error.startsWith("the agent has not answered for") && gone_error.contains("cannot reach the agent"),
+                              "an agent that cannot be reached ends the run with PhoneGone (" + gone_error + " | " + gone_told.mid(std::max<qsizetype>(0, gone_told.size() - 20)).join(" | ") + ")");
                     }
                     //  The parts of the bot on their own (Chapter::run, run_chapter() of gamebot.py): the list, the words of the log, a part that is
                     //  stopped, and parts that find the game on another screen than the one they need (no models here: every screen is 'onbekend').
@@ -3482,14 +3107,14 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                         check(PokemonGo::Chapter::chapter_steps(chapter_bot, 5.0, false) == 0 && PokemonGo::Chapter::chapter_steps(chapter_bot, 5.0, true) == 0,
                               "and the steps of a part are not made after the stop");
                     }
-                    //  A switch file: the Pi is told not to change the display, and to play on anyway.
+                    //  A switch file: the bot is told not to change the display, and to play on anyway.
                     {
                         PokemonGo::Bot::PhoneBot other(host, PokemonGo::Bot::Switches{}, {});
                         other.layout_start();
                         write_text(home_folder + "/gamebot_no_display_change", "");
                         const QStringList before_other = read_lines(adb_log);
                         const QStringList told_other = told_lines();
-                        check(!other.layout_adapt("the menu button is not where it should be"), "the display is not changed when the Pi is told not to");
+                        check(!other.layout_adapt("the menu button is not where it should be"), "the display is not changed when the bot is told not to");
                         check(!read_lines(adb_log).mid(before_other.size()).join(" | ").contains("wm size 1"), "the phone did not hear of a size");
                         check(said(told_lines().mid(told_other.size()), "no_display_change exists") || said(told_lines().mid(told_other.size()), "not changing the display size"),
                               "and the log says why");
@@ -3497,7 +3122,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                         write_text(allow_file, "");
                         PokemonGo::Bot::PhoneBot allowed(host, PokemonGo::Bot::Switches{}, {});
                         allowed.layout_start();
-                        check(allowed.screen_ok(), "a screen of another shape is played on when the Pi is told to");
+                        check(allowed.screen_ok(), "a screen of another shape is played on when the bot is told to");
                     }
                     QFile::remove(wm_file);
                     write_text(allow_file, "");
@@ -3772,73 +3397,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
         }
     }
 
-    //  The Pokémon GO bot on the Pi (with a service that is not one).
-    {
-        MobileBotState state;
-        error.clear();
-        check(phone.bot_state(state, 40, &error), "the bot is asked for: " + error);
-        check(!state.installed && !state.running && state.log.isEmpty(), "it is not installed on this Pi");
-        MobileBotStart start;
-        start.options = {{"spin", true}, {"catch", false}};
-        error.clear();
-        check(!phone.bot_start(start, &error) && error.contains("not installed"), "a bot that is not installed is not started (" + error + ")");
-
-        {
-            QFile program(bot_home + "/gamebot.py");
-            check(program.open(QIODevice::WriteOnly) && program.write("# the bot\n") > 0, "the bot is installed (a file in its folder)");
-        }
-        {
-            QFile log(bot_home + "/spin.log");
-            check(log.open(QIODevice::WriteOnly) && log.write("2026-11-26 10:00:01  one\n2026-11-26 10:00:02  two\n2026-11-26 10:00:03  three\n") > 0, "with a log");
-        }
-        MobileBotStart bad;
-        bad.options = {{"tea_party", true}};
-        error.clear();
-        check(!phone.bot_start(bad, &error) && error.contains("not an option"), "an option that the bot does not have is refused (" + error + ")");
-        MobileBotStart bad_league;
-        bad_league.battle_league = "Great League; reboot";
-        error.clear();
-        check(!phone.bot_start(bad_league, &error) && error.contains("battle_league"), "a league that could be a command is refused (" + error + ")");
-
-        start.throw_target = "great";
-        start.daily_time = "06:30";
-        start.daily_max_min = 90;
-        start.daily_now = true;
-        error.clear();
-        check(phone.bot_start(start, &error), "the bot is started: " + error);
-        error.clear();
-        check(phone.bot_state(state, 2, &error) && state.installed && state.running, "and it runs now: " + error);
-        check(state.log.size() == 2 && state.log.back().endsWith("three"), "with the end of its log");
-        QJsonObject control;
-        {
-            QFile file(bot_home + "/gamebot_control.json");
-            if (file.open(QIODevice::ReadOnly)){
-                control = QJsonDocument::fromJson(file.readAll()).object();
-            }
-        }
-        check(control.value("spin").toBool() && !control.value("catch").toBool(true), "its switches are as asked");
-        check(control.value("throw_target").toString() == "great" && control.value("daily_time").toString() == "06:30" && control.value("daily_max_min").toInt() == 90,
-            "so are the throw, the time of the daily run and its limit");
-        check(QFile::exists(bot_home + "/gamebot_force.json"), "the daily run begins at once when that is asked for");
-        error.clear();
-        check(phone.bot_stop(&error), "the bot is stopped: " + error);
-        check(phone.bot_state(state, 1, &error) && !state.running, "and it does not run");
-        const QStringList calls = read_lines(scratch.path() + "/service-calls");
-        QStringList service;
-        for (const QString& line : calls){
-            if (!line.startsWith("is-active")){
-                service << line;
-            }
-        }
-        check(service == QStringList({"start spin-stop", "stop spin-stop"}), "the service was started and stopped, and nothing else (" + service.join("; ") + ")");
-        const MobileAgent stranger("127.0.0.1", port, "not-the-token", 20000);
-        error.clear();
-        check(!stranger.bot_start(start, &error) && !stranger.bot_stop(&error) && !stranger.bot_state(state, 1, &error), "a wrong token does not start or stop the bot");
-        check(read_lines(scratch.path() + "/service-calls").size() == calls.size(), "and the service was not asked");
-    }
-
-    //  The programs of the game "Pokémon GO": presets of that bot. What each asks for must be
-    //  what the agent knows (it refuses a switch that it does not know), and be what it is called.
+    //  The programs of the game "Pokémon GO": presets of the bot. What each asks for must be what it is called.
     {
         check(PokemonGo::pokemon_go_program_count() == 4, "the game has its four programs (Auto play does what the separate ones did)");
         auto asks = [&](const std::string& program, const std::string& key){
@@ -3866,139 +3425,10 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
         check(!asks(part, "spin") && !asks(part, "daily_cycle"), "One part of the bot leaves what it does to the part");
         check(PokemonGo::pokemon_go_switches("Not a program").empty(), "a program that is not there asks nothing");
         for (const std::string& program : {autoplay, battles, teams, part}){
-            MobileBotStart ask;
             const std::vector<std::pair<std::string, bool>> switches = PokemonGo::pokemon_go_switches(program);
             const bool service = program == autoplay;
             check(service ? switches.size() == 19 : !switches.empty(), "each program says what it asks of the bot's switches (" + QString::fromStdString(program) + ")");
-            for (const std::pair<std::string, bool>& option : switches){
-                ask.options.emplace_back(QString::fromStdString(option.first), option.second);
-            }
-            error.clear();
-            check(phone.bot_start(ask, &error), "the bot takes what the program asks (" + QString::fromStdString(program) + "): " + error);
         }
-        QJsonObject control;
-        {
-            QFile file(bot_home + "/gamebot_control.json");
-            if (file.open(QIODevice::ReadOnly)){
-                control = QJsonDocument::fromJson(file.readAll()).object();
-            }
-        }
-        check(control.value("daily_cycle").toBool() && control.value("catch").toBool() && !control.value("rocket_fight").toBool(true), "and it keeps what the last one asked");
-        error.clear();
-        check(phone.bot_stop(&error), "the bot is stopped again: " + error);
-    }
-
-    //  GO Battle League, and the parts of the bot that run on their own (its tests).
-    {
-        MobileBotState state;
-        error.clear();
-        std::vector<MobileBotChapter> chapters;
-        check(phone.bot_tests(chapters, &error) && chapters.empty(), "a bot without its list of parts has no parts (" + error + ")");
-        MobileBotStart ask;
-        ask.options = {{"battle", true}};
-        error.clear();
-        check(!phone.bot_test("screen", ask, &error) && error.contains("chapters.py"), "and no part can be run (" + error + ")");
-
-        //  The bot as it is installed: its own list of parts, and a gamebot.py that says how a part ended.
-        {
-            QFile program(bot_home + "/gamebot.py");
-            check(program.open(QIODevice::WriteOnly | QIODevice::Truncate) && program.write(FAKE_GAMEBOT) > 0, "the bot that says how a test ended is installed");
-        }
-        //  (the list of the Python bot that was removed on 12 December 2026: the agent can still run the parts of a bot that is on a Pi)
-        const QString chapters_file = QDir(agent_folder).filePath("tests/chapters.py");
-        check(QFile::exists(chapters_file) && QFile::copy(chapters_file, bot_home + "/chapters.py"), "with the chapters.py of the bot (" + chapters_file + ")");
-        error.clear();
-        check(phone.bot_tests(chapters, &error) && chapters.size() > 10, "the bot lists its parts: " + error);
-        QStringList keys;
-        for (const MobileBotChapter& chapter : chapters){
-            keys << chapter.key;
-            if (chapter.title.isEmpty() || chapter.group.isEmpty() || chapter.what.isEmpty()){
-                check(false, "every part has a group, a title and what it does (" + chapter.key + ")");
-            }
-        }
-        //  Every part that One part of the bot offers is one that AIPlaysAll runs itself: a part of Chapter, a battle part (run_battles)
-        //  or a step of Your Pokémon and teams (run_teams, the steps of the program's choice of steps).
-        const QStringList team_steps{"leagues", "tags", "scan_test", "scan", "scan_new", "scan_flags", "teams", "check_team", "tag_teams", "parties", "refresh"};
-        for (const std::string& key : PokemonGo::pokemon_go_part_keys()){
-            const QString part = QString::fromStdString(key);
-            check(PokemonGo::Chapter::find(part) != nullptr || part.startsWith("battle_") || team_steps.contains(part),
-                  "AIPlaysAll runs the part that the programs name: " + part);
-        }
-
-        //  A set of battles: its settings are written, and the test runs to its end.
-        MobileBotStart battles;
-        battles.options = {{"battle", true}, {"battle_give_up", false}};
-        battles.battle_league = "Ultra League";
-        battles.battle_app_given = true;
-        battles.battle_count = 7;
-        error.clear();
-        check(phone.bot_test("battle_set", battles, &error), "a set of battles is started: " + error);
-        auto wait_for_end = [&](bool running){
-            QElapsedTimer timer;
-            timer.start();
-            while (timer.elapsed() < 20000){
-                if (phone.bot_state(state, 5, &error) && state.test.running == running){
-                    return true;
-                }
-                QThread::msleep(100);
-            }
-            return false;
-        };
-        check(wait_for_end(false) && state.test.finished, "it ends");
-        check(state.test.key == "battle_set" && state.test.ok && state.test.result == "all fine" && !state.test.title.isEmpty(), "and says how (" + state.test.result + ")");
-        QJsonObject control;
-        {
-            QFile file(bot_home + "/gamebot_control.json");
-            if (file.open(QIODevice::ReadOnly)){
-                control = QJsonDocument::fromJson(file.readAll()).object();
-            }
-        }
-        check(control.value("battle").toBool() && !control.value("battle_give_up").toBool(true), "the battle switches are as asked");
-        check(control.value("battle_league").toString() == "Ultra League" && control.value("battle_count").toInt() == 7 && control.value("battle_app").toString().isEmpty(),
-            "so are the league, the number of battles and the app");
-        check(state.battle_league == "Ultra League" && state.battle_count == 7 && state.battle_app.isEmpty(), "and the state says so");
-        error.clear();
-        check(!phone.bot_test("no_such_test", ask, &error) && error.contains("not a test"), "a part the bot does not have is refused (" + error + ")");
-        error.clear();
-        check(!phone.bot_test("screen; reboot", ask, &error) && !error.isEmpty(), "a name that could be a command is refused (" + error + ")");
-
-        //  The matches of today are in the log of the bot.
-        {
-            const QString today = QDate::currentDate().toString("yyyy-MM-dd");
-            QFile log(bot_home + "/spin.log");
-            check(log.open(QIODevice::WriteOnly | QIODevice::Append), "the log of the bot is added to");
-            log.write((today + " 09:00:00  battle: 2 battle(s) in 'Great League' with A, B, C\n").toUtf8());
-            log.write((today + " 09:05:10  battle: battle 1 done: win\n").toUtf8());
-            log.write((today + " 09:11:40  battle: battle 2 done: loss (given up)\n").toUtf8());
-        }
-        error.clear();
-        const bool asked = phone.bot_state(state, 5, &error);     //  (before the text: the order of the arguments is not fixed)
-        check(asked && state.battles_won == 1 && state.battles_lost == 1, "the battles of today are counted: " + QString::number(state.battles_won) + " won, " + QString::number(state.battles_lost) + " lost");
-
-        //  A part that does not end by itself: it can be stopped, and the bot is not started over it.
-        {
-            QFile hang(bot_home + "/hang");
-            check(hang.open(QIODevice::WriteOnly), "a part that waits is set up");
-        }
-        error.clear();
-        check(phone.bot_test("scan", ask, &error), "a long part is started: " + error);
-        check(wait_for_end(true), "it runs");
-        error.clear();
-        check(!phone.bot_test("screen", ask, &error) && error.contains("running already"), "a second part is not started next to it (" + error + ")");
-        error.clear();
-        check(!phone.bot_start(ask, &error) && error.contains("stop it first"), "nor is the bot (" + error + ")");
-        error.clear();
-        check(phone.bot_test_stop(&error), "the part is stopped: " + error);
-        check(wait_for_end(false) && state.test.finished && state.test.key == "scan", "and it is over");
-        QFile::remove(bot_home + "/hang");
-        error.clear();
-        check(phone.bot_start(ask, &error), "after it the bot can be started: " + error);
-        error.clear();
-        check(phone.bot_stop(&error), "and stopped: " + error);
-
-        const MobileAgent stranger("127.0.0.1", port, "not-the-token", 20000);
-        error.clear();
-        check(!stranger.bot_test("screen", ask, &error) && !stranger.bot_test_stop(&error) && !stranger.bot_tests(chapters, &error), "a wrong token runs no part of the bot");
     }
 
     //  The live picture.
@@ -4139,7 +3569,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
             check(usb_phone.info(usb_info, &usb_error), "info on USB: " + usb_error);
             check(usb_info.version == "0.7.0", "info on USB says the version of the agent (" + usb_info.version + ")");
             bool usb_can_play = true;
-            for (const char* feature : {"tap_kind", "app", "bot_file", "touch", "app_list"}){
+            for (const char* feature : {"tap_kind", "app", "touch", "app_list"}){
                 usb_can_play = usb_can_play && usb_info.features.contains(QString::fromLatin1(feature));
             }
             check(usb_can_play, "info on USB says what Auto play needs (" + usb_info.features.join(", ") + ")");

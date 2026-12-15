@@ -12,7 +12,7 @@
  *    encounter_objects()  the encounter detector: the ring of a Pokémon, its box, the ball
  *    throw_params()  the throw predictor: where and how long to swipe for a ball
  *
- *  The Raspberry Pi runs the TFLite files with LiteRT; this program runs ONNX
+ *  The Python bot ran the TFLite files with LiteRT; this program runs ONNX
  *  copies of them with the ONNX Runtime it already has (Mobile/tools/
  *  convert_models_to_onnx.py makes them and checks them against the originals).
  *  What is around the networks is the Python code step by step: the picture is

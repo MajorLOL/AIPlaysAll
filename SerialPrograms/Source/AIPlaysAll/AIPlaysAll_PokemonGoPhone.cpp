@@ -550,7 +550,7 @@ void AgentHost::log(const QString& text){
 }
 
 cv::Mat AgentHost::screenshot(){
-    //  A screenshot that fails once is mostly a hiccup of the phone or the Pi (debug report 10 Dec 2026: 36 of about 400
+    //  A screenshot that fails once is mostly a hiccup of the phone or the agent (debug report 10 Dec 2026: 36 of about 400
     //  in a night, "could not be read" and "did not answer in time", each one ending a whole step such as the bag
     //  clean-up). So it is asked again: 3 times in all, a time-out (15 s each) only twice.
     QImage picture;

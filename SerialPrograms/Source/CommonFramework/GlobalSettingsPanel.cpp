@@ -85,7 +85,7 @@ GlobalSettings::GlobalSettings()
             {SetupConsole::NONE,    "none",    "Not chosen yet"},
             {SetupConsole::SWITCH,  "switch",  "Nintendo Switch"},
             {SetupConsole::SWITCH2, "switch2", "Nintendo Switch 2"},
-            {SetupConsole::MOBILE,  "mobile",  "Phone (on a Raspberry Pi)"},
+            {SetupConsole::MOBILE,  "mobile",  "Android phone (USB)"},
             {SetupConsole::PS3,     "ps3",     "PlayStation 3"},
             {SetupConsole::XBOX,    "xbox",    "Original Xbox"},
             {SetupConsole::RETRO,   "retro",   "Retro consoles (BlueRetro)"},
@@ -106,14 +106,13 @@ GlobalSettings::GlobalSettings()
     )
     , MOBILE_HOST(
         false,
-        "<b>Phone, address of the Raspberry Pi:</b><br>"
-        "The name or the address of the Raspberry Pi that the phone is plugged into, for example 192.168.1.50. "
-        "It is asked in the setup, when the console is a phone.",
+        "<b>Phone:</b><br>"
+        "usb: the phone is plugged into this computer's USB. The setup sets it, when the console is a phone.",
         LockMode::UNLOCK_WHILE_RUNNING,
-        "", "192.168.1.50"
+        "", "usb"
     )
     , MOBILE_PORT(
-        "<b>Phone, port of the agent:</b><br>The port that the agent on the Raspberry Pi listens on.",
+        "<b>Phone, port of the agent:</b><br>Only for a test agent on the network; the phone on USB does not use it.",
         LockMode::UNLOCK_WHILE_RUNNING,
         8765, 1, 65535
     )
@@ -121,8 +120,7 @@ GlobalSettings::GlobalSettings()
         false,
         "<b>Wii U, address of the Raspberry Pi:</b><br>"
         "The name or the address of the Raspberry Pi that is the Wii U's GamePad (it runs vanilla-pipe and "
-        "aiplaysall-wiiu-bridge, see WiiU/vanilla-bridge), for example 192.168.1.50. Empty: the address of the "
-        "phone's Raspberry Pi above.",
+        "aiplaysall-wiiu-bridge, see WiiU/vanilla-bridge), for example 192.168.1.50.",
         LockMode::UNLOCK_WHILE_RUNNING,
         "", "192.168.1.50"
     )

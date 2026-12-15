@@ -76,9 +76,8 @@ const std::string PROGRAM_VERSION = PROGRAM_VERSION_BASE;
 #endif
 const std::string PROGRAM_BUILD = AIPLAYSALL_BUILD;
 //  The commit the build was made from (40 hex digits, written by the same
-//  workflow), "" for a build made by hand. The agent of the Raspberry Pi
-//  updates itself to exactly this commit (AIPlaysAll_Mobile.cpp). (The SD
-//  card of a phone's Pi, which downloaded it too, is gone since 12 Dec 2026.)
+//  workflow), "" for a build made by hand. (The agent of a phone's Raspberry
+//  Pi updated itself to it; that Pi is gone since 12 Dec 2026.)
 #ifndef AIPLAYSALL_COMMIT
 #define AIPLAYSALL_COMMIT ""
 #endif

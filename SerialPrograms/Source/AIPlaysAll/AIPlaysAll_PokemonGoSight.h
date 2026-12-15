@@ -3,8 +3,8 @@
  *  Part of AIPlaysAll (AIPlaysAll before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  Nobody knew how often the map detector is right.  The diary measures it while the bot plays (only the C++ bot, not the Python bot on the
- *  Pi), and keeps what is needed to set the bars of Brain::Eyes by numbers instead of by feel:
+ *  Nobody knew how often the map detector is right.  The diary measures it while the bot plays (only the C++ bot, not the Python bot of
+ *  before), and keeps what is needed to set the bars of Brain::Eyes by numbers instead of by feel:
  *
  *  - every map look: every box that every look found (Brain::Eyes::raw: label, how sure, where, which look), how light the map was, and
  *    what the bot did with it (tapped a Pokémon, the second look saw nothing there, a weak hit that won or lost the vote over pictures);

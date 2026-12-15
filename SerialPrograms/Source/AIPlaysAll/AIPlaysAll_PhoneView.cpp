@@ -95,7 +95,7 @@ protected:
         if (m_picture.isNull()){
             painter.setPen(QColor(170, 170, 170));
             QString text = m_host.isEmpty()
-                ? tr_ui("No picture: the Raspberry Pi of the phone is not set (Settings).")
+                ? tr_ui("No picture: no phone is set up yet (Settings, Setup).")
                 : tr_ui("Waiting for the picture of the phone...");
             if (!m_error.isEmpty()){
                 text += "\n" + mobile_problem(m_error);
