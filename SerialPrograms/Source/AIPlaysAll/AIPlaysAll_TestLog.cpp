@@ -32,11 +32,13 @@ namespace AIPlaysAll{
 
 namespace{
 
-//  What goes in at most: a tester sends it in a chat or a forum, where 25 MB
-//  is a common limit for a file; the pictures are already compressed.
+//  What goes in at most: a tester sends it in a chat, a forum or a GitHub
+//  issue ("Report on GitHub", AIPlaysAll_BugReport.h), where 25 MB is the
+//  limit for a file; the pictures are already compressed, and the end of the
+//  log (2 MB of text) shrinks to a few hundred KB.
 constexpr int MAX_FILES = 60;
 constexpr qint64 MAX_FILE_BYTES = 12LL * 1024 * 1024;
-constexpr qint64 MAX_TOTAL_BYTES = 40LL * 1024 * 1024;
+constexpr qint64 MAX_TOTAL_BYTES = 22LL * 1024 * 1024;
 //  The end of the log file: what led up to the stop, also when the log of
 //  the screen has lost its first lines (it keeps 3000).
 constexpr qint64 LOG_TAIL_BYTES = 2LL * 1024 * 1024;

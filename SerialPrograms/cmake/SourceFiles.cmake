@@ -1621,6 +1621,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_BoardReady.h
     Source/AIPlaysAll/AIPlaysAll_Brownout.cpp
     Source/AIPlaysAll/AIPlaysAll_Brownout.h
+    Source/AIPlaysAll/AIPlaysAll_BugReport.cpp
+    Source/AIPlaysAll/AIPlaysAll_BugReport.h
     Source/AIPlaysAll/AIPlaysAll_ButtonMap.cpp
     Source/AIPlaysAll/AIPlaysAll_ButtonMap.h
     Source/AIPlaysAll/AIPlaysAll_CaptureCards.cpp

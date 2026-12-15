@@ -124,6 +124,7 @@
 #include "AIPlaysAll_DiskCleanup.h"
 #include "AIPlaysAll_ImageShrink.h"
 #include "AIPlaysAll_Scrub.h"
+#include "AIPlaysAll_BugReport.h"
 #include "AIPlaysAll_Setup.h"
 #include "AIPlaysAll_StoryProgress.h"
 #include "AIPlaysAll_TestLog.h"
@@ -6995,6 +6996,8 @@ public:
             m_log_offset = 0;
         }else if (id == "copy-claude" || id == "errcard:copy"){
             copy_for_claude(canvas);
+        }else if (id == "errcard:report"){
+            report_on_github(canvas);
         }else if (id == "errcard:close"){
             m_error_card.clear();
             cancel_auto_restart();
@@ -7867,13 +7870,42 @@ private:
     //  the log in one zip in the folder Debug, after an error. (The buttons
     //  "Copy log", "Save .txt" and "Save .zip" are gone, 7 December 2026:
     //  "Copy for Claude" is enough, and the zip still comes by itself.)
-    void save_test_log(Canvas& canvas, const QString& error, bool show = true){
+    TestLogResult save_test_log(Canvas& canvas, const QString& error, bool show = true){
         poll_log();
         QStringList lines;
         for (const LogEntry& entry : m_log){
             lines << entry.text;
         }
-        (void)canvas.make_test_log(report(), lines, error, m_run_started_msec, show);
+        return canvas.make_test_log(report(), lines, error, m_run_started_msec, show);
+    }
+    //  "Report on GitHub" on the error card (AIPlaysAll_BugReport.h): the
+    //  issue form opens in the browser, filled in from this run, and the test
+    //  log zip is on the clipboard as a file (Ctrl+V in "Debug report") and
+    //  shown in Explorer. No token: the tester sends it with their account.
+    void report_on_github(Canvas& canvas){
+        QString zip = canvas.last_test_log();
+        if (zip.isEmpty() || !QFile::exists(zip)){
+            //  Not made (or deleted since): made now, for this error.
+            zip = save_test_log(canvas, m_error_card, false).path;
+        }
+        QStringList lines;
+        for (const LogEntry& entry : m_log){
+            lines << entry.text;
+        }
+        BugReportInput input;
+        input.report = report();
+        input.error = m_error_card;
+        input.last_save = last_save_line(lines);
+        input.zip_name = zip.isEmpty() ? QString() : QFileInfo(zip).fileName();
+        if (!zip.isEmpty()){
+            //  Explorer first, so that the browser opens over it.
+            canvas.copy_file(zip);
+            canvas.show_in_folder(zip);
+        }
+        canvas.open_url(bug_report_url(input));
+        toast(zip.isEmpty()
+            ? T("The report opens in your browser. Drag the test log in from the folder Debug.")
+            : T("The report opens in your browser. The test log is copied: press Ctrl+V in Debug report, then Submit."));
     }
 
     //  ---- the log
@@ -10430,6 +10462,9 @@ private:
         if (id == "log-health"){
             return m_health_tip;
         }
+        if (id == "errcard:report"){
+            return T("Opens a bug report on GitHub, filled in from this run, and copies the test log zip: press Ctrl+V in Debug report, look it over and press Submit. You need a GitHub account; nothing is sent without you.");
+        }
         if (id == "check:0"){
             return T("Video: the picture of the capture card. Green: pictures come in.");
         }
@@ -10518,7 +10553,10 @@ private:
         const QString copy = T("Copy for Claude");
         const double copy_w = button_width(copy, ButtonKind::PRIMARY);
         draw_button(canvas, painter, "errcard:copy", copy, x - 4, by, ButtonKind::PRIMARY, a);
-        draw_button(canvas, painter, "errcard:close", T("Close"), x + copy_w + 20, by + 10, ButtonKind::LINK, a);
+        //  A bug report on GitHub, filled in, with the test log (no typing).
+        const QString github = T("Report on GitHub");
+        const double github_w = draw_button(canvas, painter, "errcard:report", github, x + copy_w + 20, by + 10, ButtonKind::LINK, a);
+        draw_button(canvas, painter, "errcard:close", T("Close"), x + copy_w + 20 + github_w + 34, by + 10, ButtonKind::LINK, a);
     }
     //  "---- Story ----" (Pokémon Automation's lists) as "Story".
     static QString section_title(const QString& text){
@@ -21594,6 +21632,25 @@ int run_setup_test(QApplication& application, const QString& folder){
         checker.check(window_screen.page_name() == "programs" && window_screen.has_hit("errcard:close") && window_screen.has_hit("errcard:copy"),
             "a program that stopped with an error leaves a card with Copy for Claude and Close");
         save(window_screen, folder, "setup-64c-programs-error-card");
+        //  Report on GitHub: the issue form, filled in, and the test log zip
+        //  on the clipboard as a file (no token in the program).
+        checker.check(window_screen.has_hit("errcard:report"), "the card has Report on GitHub");
+        window_screen.click("errcard:report");
+        window_screen.wait(0.2);
+        {
+            const QString url = window_screen.last_url();
+            checker.check(url.startsWith(QString::fromLatin1(AIPlaysAll::BUG_REPORT_FORM) + "?template=bug_report.yml&title="),
+                "Report on GitHub opens the issue form of the repository");
+            checker.check(url.contains("&saw=") && url.contains("overworld") && url.size() <= 7000,
+                "filled in with the error, and short enough for GitHub");
+            checker.check(window_screen.copied_file().endsWith(".zip") && QFile::exists(window_screen.copied_file()),
+                "and the test log zip is on the clipboard as a file");
+            checker.check(
+                AIPlaysAll::bug_report_clean("Saved C:\\Users\\Some Name\\Desktop\\AIPlaysAll\\Debug\\a.zip now") == "Saved a.zip now" &&
+                AIPlaysAll::bug_report_clean("see https://github.com/MajorLOL/AIPlaysAll/issues") == "see https://github.com/MajorLOL/AIPlaysAll/issues" &&
+                AIPlaysAll::bug_report_clean("channel 1234567890123456789 and /home/someone/x.log") == "channel <id> and x.log",
+                "the report keeps no folder, account name or Discord id");
+        }
         window_screen.set_error(QString());
         window_screen.click("errcard:close");
         window_screen.wait(0.3);

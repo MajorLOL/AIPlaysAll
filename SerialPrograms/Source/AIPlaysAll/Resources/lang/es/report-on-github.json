@@ -1,0 +1,7 @@
+{
+ "@what": "AIPlaysAll: botón Report on GitHub en la tarjeta de error (informe de error con registro de prueba), en este idioma.",
+ "Report on GitHub": "Informar en GitHub",
+ "The report opens in your browser. Drag the test log in from the folder Debug.": "El informe se abre en tu navegador. Arrastra el registro de prueba desde la carpeta Debug.",
+ "The report opens in your browser. The test log is copied: press Ctrl+V in Debug report, then Submit.": "El informe se abre en tu navegador. El registro de prueba está copiado: pulsa Ctrl+V en Debug report y luego Submit.",
+ "Opens a bug report on GitHub, filled in from this run, and copies the test log zip: press Ctrl+V in Debug report, look it over and press Submit. You need a GitHub account; nothing is sent without you.": "Abre un informe de error en GitHub, rellenado con esta partida, y copia el zip del registro de prueba: pulsa Ctrl+V en Debug report, revísalo y pulsa Submit. Necesitas una cuenta de GitHub; no se envía nada sin ti."
+}
