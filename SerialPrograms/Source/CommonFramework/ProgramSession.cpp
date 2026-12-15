@@ -20,6 +20,7 @@
 #include "CommonFramework/ProgramSession.h"
 #include "AIPlaysAll/AIPlaysAll_AutoRestart.h"
 #include "AIPlaysAll/AIPlaysAll_Discord.h"
+#include "AIPlaysAll/AIPlaysAll_DirectStream.h"
 #include "AIPlaysAll/AIPlaysAll_RunStats.h"
 #include "CommonFramework/ProgramStats/StatsDatabase.h"
 #include "CommonFramework/Notifications/ProgramInfo.h"
@@ -513,7 +514,7 @@ void ProgramSession::run_program(){
         }
         //  AIPlaysAll: start it again by itself? (Before the message, which
         //  says it.)
-        (void)AIPlaysAll::note_program_end(
+        const AIPlaysAll::RestartDecision restart = AIPlaysAll::note_program_end(
             m_descriptor.category() + ": " + m_descriptor.display_name(),
             program_end == AIPlaysAll::Discord::ProgramEnd::FINISHED ? AIPlaysAll::RunEnd::FINISHED
                 : program_end == AIPlaysAll::Discord::ProgramEnd::STOPPED ? AIPlaysAll::RunEnd::STOPPED
@@ -540,6 +541,12 @@ void ProgramSession::run_program(){
                 : AIPlaysAll::ProgramRunEnd::FAILED,
             program_end_reason
         );
+        //  AIPlaysAll: stop the stream after an error, when its option says so
+        //  and the program does not start again by itself
+        //  (AIPlaysAll_DirectStream.h, STOP_AFTER_ERROR).
+        if (program_end == AIPlaysAll::Discord::ProgramEnd::FAILED){
+            AIPlaysAll::DirectStream::program_failed(restart.restart);
+        }
     }
 
     {

@@ -29,6 +29,7 @@
 #include <QLibrary>
 #include <QLibraryInfo>
 #include <QMediaDevices>
+#include <QTimer>
 #include <QVideoFrame>
 #include <QVideoFrameFormat>
 #include "Common/Cpp/Color.h"
@@ -182,6 +183,15 @@ DirectStreamOption::DirectStreamOption()
         LockMode::UNLOCK_WHILE_RUNNING,
         true
     )
+    , STOP_AFTER_ERROR(
+        "<b>Stop the stream when a program stops by an error:</b><br>The stream shows the error for 30 seconds "
+        "(the card \"PAUSED\"), then stops. Not when the program starts again by itself after the error "
+        "(\"Start again by itself after an error\" of the AutoStory): only when it does not, or when that "
+        "restart stops too. Never after Stop or a finished program, and not when another program starts within "
+        "those 30 seconds.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        false
+    )
 {
     PA_ADD_OPTION(SERVER);
     PA_ADD_OPTION(QUALITY);
@@ -191,6 +201,7 @@ DirectStreamOption::DirectStreamOption()
     PA_ADD_OPTION(OVERLAY);
     PA_ADD_OPTION(CHAT);
     PA_ADD_OPTION(ASK_BEFORE_STOP);
+    PA_ADD_OPTION(STOP_AFTER_ERROR);
 }
 
 DirectStreamOption& direct_settings(){
@@ -2525,6 +2536,44 @@ void test_connection(std::function<void(bool ok)> done){
 //  The checks
 //  ---------------------------------------------------------------------
 
+bool stop_after_error(bool option_on, bool stream_running, bool failed, bool restarting){
+    return option_on && stream_running && failed && !restarting;
+}
+
+void program_failed(bool restarting){
+    if (!direct_settings().STOP_AFTER_ERROR){
+        return;
+    }
+    if (!stop_after_error(true, running(), true, restarting)){
+        if (restarting && running()){
+            log_line("A program stopped by an error and starts again by itself: the stream stays.");
+        }
+        return;
+    }
+    QCoreApplication* app = QCoreApplication::instance();
+    if (app == nullptr){
+        return;
+    }
+    const int64_t started_when = program_run().started_when;
+    log_line("A program stopped by an error: the stream stops in " + std::to_string(STOP_AFTER_ERROR_WAIT_MS / 1000) + " s "
+        "(option \"Stop the stream when a program stops by an error\").");
+    QMetaObject::invokeMethod(app, [app, started_when]{
+        QTimer::singleShot(STOP_AFTER_ERROR_WAIT_MS, app, [started_when]{
+            const ProgramRun run = program_run();
+            if (run.running || run.started_when != started_when){
+                log_line("A program started again: the stream stays.");
+                return;
+            }
+            if (!running() || !direct_settings().STOP_AFTER_ERROR){
+                return;
+            }
+            log_line("Stopped after the error of the program.");
+            stop();
+        });
+    }, Qt::QueuedConnection);
+}
+
+
 int run_direct_stream_self_check(QString& log){
     int failed = 0;
     const auto check = [&](bool ok, const char* what){
@@ -2533,6 +2582,14 @@ int run_direct_stream_self_check(QString& log){
             failed++;
         }
     };
+
+    //  A program's error stops the stream only with the option on, while it
+    //  runs, and when the program does not start again by itself.
+    check(stop_after_error(true, true, true, false), "an error stops the stream when the option is on");
+    check(!stop_after_error(false, true, true, false), "not with the option off");
+    check(!stop_after_error(true, true, true, true), "not while the program starts again by itself");
+    check(!stop_after_error(true, true, false, false), "not after Stop or a finished program");
+    check(!stop_after_error(true, false, true, false), "nothing when the stream is off");
 
     //  The qualities: even sizes, within what Twitch takes.
     bool qualities = true;

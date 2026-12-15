@@ -32,6 +32,10 @@
  *    - Lost connection: it tries again every few seconds until Stop.
  *    - The button "Start stream" of the top bar starts and stops it (since
  *      13 December 2026 the only way to stream: OBS is no longer driven).
+ *    - A program that stops by an error can stop the stream too (option
+ *      STOP_AFTER_ERROR, off by default; program_failed()): after
+ *      STOP_AFTER_ERROR_WAIT_MS, so viewers see why on the card "PAUSED".
+ *      Not while the program starts again by itself (AIPlaysAll_AutoRestart.h).
  *    - Around the game: the overlay
  *      of the chat's game (vote, detour, timer) and the chat as a column on
  *      the right, drawn by AIPlaysAll itself (AIPlaysAll_DirectStreamScene.h).
@@ -115,6 +119,7 @@ public:
     BooleanCheckBoxOption OVERLAY;
     BooleanCheckBoxOption CHAT;
     BooleanCheckBoxOption ASK_BEFORE_STOP;
+    BooleanCheckBoxOption STOP_AFTER_ERROR;
 };
 DirectStreamOption& direct_settings();
 void save_direct_settings();
@@ -200,6 +205,24 @@ QByteArray annexb_parameter_sets(const uint8_t* data, size_t size);
 //  Also encodes two seconds to a file, where the libraries and an H.264
 //  encoder are there (else that part is skipped, and says so).
 int run_direct_stream_self_check(QString& log);
+
+
+//  How long the stream still shows the card "PAUSED" with the error before
+//  it stops (option STOP_AFTER_ERROR).
+constexpr int STOP_AFTER_ERROR_WAIT_MS = 30 * 1000;
+
+//  Whether a program's end stops the stream (pure, for the test): the
+//  option is on, the stream runs, the program stopped by an error (not
+//  Stop, not finished), and it does not start again by itself.
+bool stop_after_error(bool option_on, bool stream_running, bool failed, bool restarting);
+
+//  ProgramSession, when a program of this process stopped by an error (after
+//  program_run_ended()), any thread. "restarting": the programs page starts
+//  it again by itself (AIPlaysAll_AutoRestart.h); then the stream stays, and
+//  only the end of the last try that does not start again stops it. The
+//  stream stops after STOP_AFTER_ERROR_WAIT_MS, unless a program started (or
+//  the stream stopped) in the meantime.
+void program_failed(bool restarting);
 
 
 }

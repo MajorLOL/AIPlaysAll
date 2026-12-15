@@ -1,0 +1,4 @@
+{
+ "@what": "AIPlaysAll: detener el stream cuando un programa se detiene por un error, en este idioma.",
+ "<b>Stop the stream when a program stops by an error:</b><br>The stream shows the error for 30 seconds (the card \"PAUSED\"), then stops. Not when the program starts again by itself after the error (\"Start again by itself after an error\" of the AutoStory): only when it does not, or when that restart stops too. Never after Stop or a finished program, and not when another program starts within those 30 seconds.": "<b>Detener el stream cuando un programa se detiene por un error:</b><br>El stream muestra el error durante 30 segundos (la tarjeta \"PAUSED\") y luego se detiene. No cuando el programa vuelve a empezar solo tras el error (\"Start again by itself after an error\" de la AutoStory): solo cuando no lo hace, o cuando ese reinicio también se detiene. Nunca tras Stop o un programa terminado, ni cuando otro programa empieza en esos 30 segundos."
+}
