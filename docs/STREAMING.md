@@ -1,6 +1,6 @@
 # AIPlaysAll: streaming to Twitch
 
-How to stream a game that AIPlaysAll plays on Twitch, with the chat voting on detours. AIPlaysAll sends the stream to Twitch itself: **no OBS is needed**. **Everything on this page is experimental:** it is built and tested by GitHub Actions, but it has not run on a real stream yet. Please say in an [issue](https://github.com/MajorLOL/AIPlaysAll/issues) what you tried and what happened.
+How to stream a game that AIPlaysAll plays on Twitch, with the chat voting on detours. AIPlaysAll sends the stream to Twitch itself: **no OBS is needed**. **Everything on this page is in test:** the stream, the overlay and the chat's detours are being tried and debugged on live streams now, and still go wrong at times; co-op from the chat and the commentary have not run on a real stream yet. Please say in an [issue](https://github.com/MajorLOL/AIPlaysAll/issues) what you tried and what happened.
 
 A short overview is in [FEATURES.md](FEATURES.md). AIPlaysAll's own channel is [twitch.tv/aiplaysall](https://www.twitch.tv/aiplaysall).
 

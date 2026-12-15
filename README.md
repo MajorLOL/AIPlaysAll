@@ -36,8 +36,8 @@ GitHub Actions builds and tests every change: the interface, the setup, every la
 | 🧪 | **AI Plays** (Claude plays toward a goal; Claude is the only AI it uses) and **Macro**, on every console |
 | ⬜ | PlayStation 3, Xbox, Xbox 360, retro consoles (BlueRetro), PS4/PS5 and Xbox One/Series, Steam Deck, iPhone, PlayStation Classic, Wii U, Vita, 3DS |
 | ⬜ | FireRed / LeafGreen in the built-in mGBA emulator |
-| ⬜ | **Twitch**: AIPlaysAll streams to Twitch itself (no OBS), with the chat voting on detours, the story and its badges on the picture, and the title, markers and clips set for you |
-| ⬜ | **Co-op**: players 2, 3 and 4 next to you on the Switch, each with a gamepad of this computer or from a browser anywhere with a link and a code (with the game's picture and sound), and viewers who take turns from the Twitch chat with `!join` |
+| 🔶 | **Twitch** (in test, being debugged on live streams now): AIPlaysAll streams to Twitch itself (no OBS), with the chat voting on detours, the story and its badges on the picture, and the title, markers and clips set for you. Detours and chat commands still go wrong at times |
+| ⬜ | **Co-op** (not tried yet): players 2, 3 and 4 next to you on the Switch, each with a gamepad of this computer or from a browser anywhere with a link and a code (with the game's picture and sound), and viewers who take turns from the Twitch chat with `!join` |
 | ⬜ | **Linux** and **macOS**, and remote control in the browser: built and tested without a screen only ([Linux and macOS](docs/LINUX-MAC.md)) |
 
 Have one of these? The [hardware test list](docs/HARDWARE-TESTS.md) says what to try and what you should see. What comes next: the [roadmap](ROADMAP.md) and the [milestones](MILESTONES.md).
@@ -46,6 +46,7 @@ Have one of these? The [hardware test list](docs/HARDWARE-TESTS.md) says what to
 
 - **AutoStory** has run on a real Switch as far as the Elite Four (part of it from the saves of earlier runs), but still stops at some places; the [chapter guide](docs/FRLG-AUTOSTORY.md) shows where it goes.
 - **Most consoles** above have never been tried with a real console: expect setup problems, and tell us what you find.
+- **Twitch streaming** is being tested and debugged on live streams: detours, `!help` and the other chat commands still go wrong at times. **Co-op** and the stream's **commentary** have not been tried on a real stream yet.
 - **Pokémon GO Auto play** has only run on a few phones, and using it is against Niantic's Terms of Service.
 - **Linux and macOS** have not yet run with a board and a capture card on a real computer; the Mac app is not signed, so macOS warns about it.
 
