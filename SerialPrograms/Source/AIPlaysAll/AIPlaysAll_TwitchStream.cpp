@@ -106,6 +106,12 @@ int64_t now_ms(){
         std::chrono::steady_clock::now().time_since_epoch()
     ).count();
 }
+//  The clock of the story's progress (StoryProgress::started_when): ms
+//  since 1970, not the steady clock above. (With now_ms() the run's time
+//  came out as "0s": "The run ended after 0s", 15 December 2026.)
+int64_t wall_ms(){
+    return QDateTime::currentMSecsSinceEpoch();
+}
 
 std::string lower_trimmed(const std::string& text){
     std::string out;
@@ -934,7 +940,10 @@ Stream::~Stream(){
     DirectStream::remove_overlay_source(m_direct_overlay);
     //  What the run of the story did, as the last line (the program's
     //  progress has just ended: its last state is kept).
-    const std::string last_words = m_run_news ? run_end_line(last_story_progress(), m_game, m_created_ms, now_ms()) : std::string();
+    //  The stream's start on the story's clock (ms since 1970).
+    const int64_t wall_now = wall_ms();
+    const int64_t stream_started = wall_now - (now_ms() - m_created_ms);
+    const std::string last_words = m_run_news ? run_end_line(last_story_progress(), m_game, stream_started, wall_now) : std::string();
     {
         std::lock_guard<std::mutex> lg(m_lock);
         if (can_answer() && !last_words.empty()){
@@ -1307,7 +1316,7 @@ void Stream::run(){
             if (story.game == m_game){
                 const size_t had = badges_had_count(story);
                 for (size_t i : m_badges.new_badges(story)){
-                    badge_lines.push_back(badge_line(story, i, had, now));
+                    badge_lines.push_back(badge_line(story, i, had, wall_ms()));
                 }
             }
         }

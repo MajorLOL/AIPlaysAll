@@ -946,11 +946,20 @@ void story_teach_hm(
             slot = forget_for_hm(rt);
         }
         if (slot < 0){
-            //  Not the lead, and its moves not read: Lapras got Surf in
-            //  place of move 1 and Strength in place of move 4, so moves 2
-            //  and 3 are its own; move 2 is the safer guess.
-            console.log("The moves were not read: replacing move 2.", COLOR_ORANGE);
-            slot = 1;
+            //  Not the lead, and its moves not read: once more, after a
+            //  moment (the summary may still have been sliding in).
+            pbf_wait(context, 1000ms);
+            context.wait_for_all_requests();
+            slot = weakest_move_on_summary(rt, prefer_name.empty() ? -1 : find_move(prefer_name), false);
+        }
+        if (slot < 0){
+            //  Still not read. Lapras got Surf in place of move 1 and
+            //  Strength in place of move 4; Rock Smash took move 2. So move 2
+            //  is the guess before Rock Smash, move 3 after it (Waterfall,
+            //  Bulbasaur's story).
+            const int guess = move == "WATERFALL" ? 2 : 1;
+            console.log("The moves were not read: replacing move " + std::to_string(guess + 1) + ".", COLOR_ORANGE);
+            slot = guess;
         }
         console.log("Replacing move " + std::to_string(slot + 1) + " with " + move + ".");
         for (int i = 0; i < slot; i++){
