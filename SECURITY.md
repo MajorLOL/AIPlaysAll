@@ -16,6 +16,7 @@ There is no telemetry and no analytics. At its start, installation 1 asks GitHub
 | The list of downloads, and the files (the OCR model) | `raw.githubusercontent.com` (Packages) | Only when you press the button to download in the settings, or start a program that needs a file that is not there (the zip has the OCR model) |
 | The list of banned players and a stop switch of the Tera raid host | `raw.githubusercontent.com` (Pokémon Automation's `ServerConfigs-PA-SHA`) | Only when that program runs |
 | The ideas of a Twitch chat that win a vote (a few words of a viewer, after the filter), with the pictures of the game while Claude plays them | `api.anthropic.com` | Only while a program streams with *Let the chat deviate* on (see [docs/STREAMING.md](docs/STREAMING.md#privacy-of-viewers)) |
+| Co-op: the game's picture and sound to a player you invited, and the buttons from them | That player's browser, directly (WebRTC, encrypted; `stun.l.google.com` and `stun.cloudflare.com` find the way), with the page through a Cloudflare quick tunnel (`trycloudflare.com`); `cloudflared` itself once from GitHub, checked by its SHA-256 | Only while an invitation is open (see [docs/FEATURES.md](docs/FEATURES.md#co-op-players-2-3-and-4)) |
 | Messages, pictures and the clip of a shiny to a Discord channel | The webhook address that you enter | Only for the notifications that you switch on (the clip only with the notification for a shiny, and only a video of the console that the program looked at, under 8 MB) |
 
 Error reports are not sent: the part that does it is in Pokémon Automation's official build only, and the setting is hidden. They are saved in `ErrorReportsLocal`, on your computer.
@@ -28,13 +29,14 @@ The program listens only for what you switch on, and by default only on this com
 | The MCP server for Claude Code | the one you set | Only this computer |
 | The page to watch along | the one you set | This computer; with the home network switched on, also the other computers of the network, with a key |
 | The picture of a 3DS (UDP, from the 3DS itself) | the 3DS's stream port | The network, while that program runs |
+| The page for co-op players 2, 3 and 4 | a free port | Only this computer; Cloudflare's quick tunnel brings the players you invited to it, and each needs their own code |
 
-Since 13 December 2026 AIPlaysAll no longer serves pages for OBS (the overlay on 8765 and the phone on 8766 are gone): it streams to Twitch itself. The Discord bot and the Discord Social SDK (a remote control, and a rich presence) are out of the Windows build.
+The Discord bot and the Discord Social SDK (a remote control, and a rich presence) are out of the Windows build.
 
 ## What is kept, and how
 
 - **The Claude key and the GitHub token** are in `UserSettings/AIPlaysAll-Assistant-Keys.json`, encrypted with your Windows account. Claude never sees them.
-- **The token of the Raspberry Pi of a phone** (the agent in [Mobile/agent](Mobile/agent)) is in `UserSettings/AIPlaysAll-Mobile-Token.json`, encrypted the same way. Since agent 0.7.0 AIPlaysAll talks to it over TLS with a pinned certificate (see "The Raspberry Pi" below); an older agent is reached with plain HTTP until it updates itself. Do not forward its ports to the internet. It opens no shell and only does what its README lists (taps, swipes, keys, text, a picture).
+- **The token of the Raspberry Pi of the Wii U** is in `UserSettings/AIPlaysAll-Mobile-Token.json`, encrypted the same way. AIPlaysAll talks to the Pi over TLS with a pinned certificate (see "The Raspberry Pi of the Wii U" below).
 - **Discord webhook addresses, the Discord token and the developer token** are in the settings file, sealed in the same way (`dpapi1:...`). A settings file from before is read as it is and sealed at the next save. A file copied to another account or computer cannot be opened: the secret has to be entered again.
 - This protects against another Windows account and against a copied folder. It does not protect against a program that runs as you (see the next part).
 - **Text that leaves the program** (what Claude reads from the log and the options, "Copy for Claude", the saved report) is cleaned: the name of the account in a path (`C:\Users\<user>\...`), Discord webhook addresses and bot tokens, Claude keys, GitHub tokens, and the value after `token`, `password`, `secret`, `api key` or `authorization`. It goes by the form of the text, so a line of the log that holds one is cleaned too.
@@ -50,16 +52,13 @@ What does help, from the strongest:
 3. **Run AIPlaysAll under its own Windows account.** Other programs of your main account cannot open what that account sealed. This works today and costs nothing.
 4. **Make a stolen key cheap.** Give the Claude key its own workspace and a spend limit in the Claude Console, make the GitHub token a fine-grained one for this repository only, with an expiry date, and remember that a Discord webhook can be deleted in the channel settings.
 
-## The Raspberry Pi
+## The Raspberry Pi of the Wii U
 
-Looked at again on 2 December 2026, after a review of the code of the Pi. Since 12 December 2026 a phone goes on the computer's USB and the setup no longer prepares a Pi for it; the Pi is still used for the Wii U, and what follows about the agent of the phone holds for a Pi that was set up before.
+A Raspberry Pi is used only for the Wii U, where it plays the GamePad (`WiiU/vanilla-bridge`).
 
-- **The agent of the phone** (port 8765 on the Pi) asks for its token (128 bits, compared in constant time) on everything but `/v1/ping` and its status page. Since 0.7.0 it also serves the same endpoints over TLS (port 8768). The Pi makes its own key and self-signed certificate the first time (with `openssl`, nothing to do by hand), and AIPlaysAll pins that certificate without asking you: `GET /v1/pin?nonce=...` answers with the certificate's SHA-256 and an HMAC of it made with the token, which AIPlaysAll already has (it wrote it on the SD card). Only the real agent can make that proof, and the token is not sent for it. From then on the token, the pictures, the sound and the taps go only over TLS, to exactly that certificate (`UserSettings/AIPlaysAll-Pi-Pins.json`); a Pi that was set up again proves its new certificate the same way, and a pinned Pi is never reached over plain HTTP again. Plain HTTP on 8765 stays for `/v1/ping`, `/v1/pin` and older builds of AIPlaysAll. Still: use it on your own network, and never forward its ports to the internet.
-- **Updates of the agent** (`POST /v1/update`): AIPlaysAll asks for the commit it was built from, and the Pi fetches exactly that commit from GitHub (git checks the files against it) before it runs the installer. An SD card that AIPlaysAll prepares downloads that commit too. An AIPlaysAll that is older, or built by hand, gets the newest `main`. Root runs only a commit of `main`: GitHub also hands out the commits of any fork through this repository, so the Pi asks GitHub's API whether `main` has the commit, and takes the newest `main` when it does not (4 December 2026).
-- **sudo:** the user of the Pi has sudo without a password only for what the agent needs: start, stop and restart the bot, start the update (`aiplaysall-update`) and put back the USB rule for adb (`aiplaysall-usb`). Those two are services of root that run root's own clone in `/opt/aiplaysall`, which the user cannot change; the update reads only the 40 hex digits of a commit from the user. Any other sudo asks for the user's password. The installer turns off a line "sudo without a password for everything" (Raspberry Pi OS and older cards of AIPlaysAll have one) when the user has a password; `AIPLAYSALL_KEEP_SUDO=1` keeps it.
-- **SSH** is on with the password you chose when the card was prepared; choose a good one.
-- **The Wii U bridge** (`WiiU/vanilla-bridge`) asks for the token of the agent (`~/.aiplaysall-agent/token`) on every port. Without a token it listens only on the Pi itself. Since bridge 3 each of its ports has a TLS twin 10 higher (51210-51212) with the same kind of pinned certificate as the agent (`GET /v1/pin` as the first line on any plain port), and AIPlaysAll uses that when it is there.
-- **Downloads on the Pi:** the networks of RegiBot are checked against their SHA-256, scrcpy's server against its SHA-256, and `ai-edge-litert` has a fixed version.
+- **The Wii U bridge** asks for its token (`~/.aiplaysall-agent/token`) on every port. Without a token it listens only on the Pi itself. Each of its ports has a TLS twin 10 higher (51210-51212) with a certificate that the Pi makes itself the first time; AIPlaysAll pins that certificate (`GET /v1/pin` as the first line on any plain port: the answer holds the certificate's SHA-256 and an HMAC of it made with the token, so only the real bridge can give it) and from then on talks to it only over TLS (`UserSettings/AIPlaysAll-Pi-Pins.json`).
+- **SSH** on the Pi: choose a good password.
+- Use it on your own network, and never forward its ports to the internet.
 
 ## What Claude may do
 

@@ -38,7 +38,7 @@ sync, not with these milestones.
 | **0.3** | **AIPlaysAll of its own**: its name and logo, dev and beta channels, FRLG AutoStory to Mt. Moon, Pokémon GO Auto play, the experimental consoles | Done, 5 December 2026: the first version set by this file. |
 | 0.4 | **Linux and macOS** | Builds for Linux and macOS come out of CI with every merge, and each one starts, runs its tests and connects to a board on a real computer once. |
 | 0.5 | **FRLG AutoStory through Brock and Lt. Surge** | Chapters 0 to 3 of [docs/FRLG-AUTOSTORY.md](docs/FRLG-AUTOSTORY.md) from a new game on a real Switch, without a hand on the controller. |
-| 0.6 | **Pokémon GO Auto play for a whole day** | A full day (from its start time to its limit) without an error window or a stuck game, and HARDWARE-TESTS 5.1 to 5.6 ticked. |
+| 0.6 | **Pokémon GO Auto play for a whole day** | A full day (from its start time to its limit) without an error window or a stuck game, and HARDWARE-TESTS 5.1 to 5.5 ticked. |
 | 0.7 | **Tried on the PC and the Switch, and a stable channel** | HARDWARE-TESTS sections 1 to 3 ticked; a beta a week without a serious report becomes the first stable release, with a third choice in About. |
 | 0.8 | **FRLG AutoStory beats the Elite Four** | Chapters 0 to 10 (Champion) in one run on a real Switch or mGBA, without help. |
 | 0.9 | **Other consoles confirmed** | Three consoles of HARDWARE-TESTS section 6 tried by a tester and marked working in the Consoles panel. |

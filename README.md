@@ -31,12 +31,13 @@ GitHub Actions builds and tests every change: the interface, the setup, every la
 | ✅ | Nintendo Switch and Switch 2 with all of Pokémon Automation's programs, on the same boards (Pico W, Pico 2 W, ESP32, ESP32-S3): these are Pokémon Automation's own, unchanged |
 | ✅ | The setup, the self-test, the updates, an Elgato HD60 X capture card, two installations at once |
 | 🔶 | FireRed / LeafGreen **AutoStory** on a Switch ([known limitations](#known-limitations)) |
-| 🧪 | Android phone on this computer's USB: Pokémon GO **Auto play** (every GO app in turn, eggs, GO Battle League, the best teams). It ran for hours through a Raspberry Pi, which is no longer offered, and since 12 December 2026 on USB with a Galaxy Z Fold3 (GO Battle League, the phone's sound) |
+| 🧪 | Android phone on this computer's USB: Pokémon GO **Auto play** (every GO app in turn, eggs, GO Battle League, the best teams), tried on a Galaxy Z Fold3 |
 | 🧪 | **Discord**: the status under your name (tried with a real Discord), and messages to your own channels when a program ends, a badge is won, a shiny is found (with its picture), a run seems stuck, or a newer build is out |
 | 🧪 | **AI Plays** (Claude plays toward a goal; Claude is the only AI it uses) and **Macro**, on every console |
 | ⬜ | PlayStation 3, Xbox, Xbox 360, retro consoles (BlueRetro), PS4/PS5 and Xbox One/Series, Steam Deck, iPhone, PlayStation Classic, Wii U, Vita, 3DS |
 | ⬜ | FireRed / LeafGreen in the built-in mGBA emulator |
 | ⬜ | **Twitch**: AIPlaysAll streams to Twitch itself (no OBS), with the chat voting on detours, the story and its badges on the picture, and the title, markers and clips set for you |
+| ⬜ | **Co-op**: players 2, 3 and 4 next to you on the Switch, each with a gamepad of this computer or from a browser anywhere with a link and a code (with the game's picture and sound), and viewers who take turns from the Twitch chat with `!join` |
 | ⬜ | **Linux** and **macOS**, and remote control in the browser: built and tested without a screen only ([Linux and macOS](docs/LINUX-MAC.md)) |
 
 Have one of these? The [hardware test list](docs/HARDWARE-TESTS.md) says what to try and what you should see. What comes next: the [roadmap](ROADMAP.md) and the [milestones](MILESTONES.md).
@@ -68,6 +69,7 @@ In the program, **About** chooses which channel it follows. A build is called `0
 | [What it does](docs/FEATURES.md) | Every feature, the languages, the phone, a Claude API key, and what differs from Pokémon Automation |
 | [Consoles](docs/CONSOLES.md) | Every console: what goes in between, which buttons, what is not known yet |
 | [Hardware tests](docs/HARDWARE-TESTS.md) | What to try on real hardware, item by item |
+| [Co-op](docs/FEATURES.md#co-op-players-2-3-and-4) | Play together: friends over the internet, gamepads of this computer, viewers of the stream |
 | [Testers](docs/TESTERS.md) | Who tested it on real hardware, and how to join them |
 | [Pokémon GO Auto play](docs/GO-AUTOPLAY.md) | What Auto play does, its options, and what to do when it gets stuck |
 

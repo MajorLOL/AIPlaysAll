@@ -10,7 +10,7 @@ AIPlaysAll builds like Pokémon Automation's SerialPrograms: see [SerialPrograms
 
 `SerialPrograms --ui-screenshots <folder>` starts the program, saves a picture of each page and exits; nothing is pressed on a console and no setting is saved. Its exit code is 0 when every picture was taken and every check passed. The other tests are `--language-test`, `--setup-test <folder>`, `--intro-test`, `--tutorial-test`, `--installation <name> --installation-test`, `--installations-hub-test <folder>`, `--embed-test`, `--host-test`, `--packages-test`, `--crash-test`, `--mobile-test` and `--self-test`, and Pokémon Automation's `--command-line-test-mode`; the Windows workflow runs them all on every pull request.
 
-The Pi's agent in `Mobile/agent` has its own tests (`python3 -m unittest discover -s agent/tests` in `Mobile`), and so has the Auto play guide (`-s tests`), run by [another workflow](../.github/workflows/mobile-python.yml). The Python Pokémon GO bot was removed on 12 December 2026: its answers stay as frozen golden files in `Mobile/tests/fixtures`, which `--mobile-test` holds the C++ to.
+The phone's agent in `Mobile/agent` has its own tests (`python3 -m unittest discover -s agent/tests` in `Mobile`), and so has the Auto play guide (`-s tests`), run by [another workflow](../.github/workflows/mobile-python.yml). The golden files in `Mobile/tests/fixtures` are the frozen answers that `--mobile-test` holds the Pokémon GO C++ to.
 
 ## Where the code is
 
@@ -40,7 +40,7 @@ flowchart LR
 - **Waiting** goes through `wait_until` with a timeout multiplied by the factor of `AIPlaysAll_WaitTimes` (1 to 3, from the computer, the card and the game).
 - **AI Plays** (`ClaudePlays/`) is a program like the others: Claude chooses the actions, the program carries them out with the console's timing (`ClaudePlays_Consoles`, measured by `ClaudePlays_Calibrate`), and FireRed/LeafGreen hand it whole routines (battles, walks, saving). With *Who plays: Claude Code*, the user's own Claude Code drives it over MCP on 127.0.0.1:28417.
 
-**The phone** has no capture card or board. The agent of `Mobile/agent` (in AIPlaysAll itself with the phone on USB, `AIPlaysAll_PhoneUsb`, the only way since 12 December 2026; before that also on a Raspberry Pi, port 8765) gives the picture (H.264 or JPEG) and takes the touches; the Pokémon GO loop in C++ (`AIPlaysAll_PokemonGoLoop`, `AIPlaysAll_PokemonGoPhone`) plays. The Python bot in `Mobile/` is the reference it is held to (golden files).
+**The phone** has no capture card or board. The agent of `Mobile/agent` (in AIPlaysAll itself with the phone on USB, `AIPlaysAll_PhoneUsb`) gives the picture (H.264 or JPEG) and takes the touches; the Pokémon GO loop in C++ (`AIPlaysAll_PokemonGoLoop`, `AIPlaysAll_PokemonGoPhone`) plays. The golden files in `Mobile/tests/fixtures` are the reference it is held to.
 
 **Installations.** The main window (`AIPlaysAll_Host`) runs each installation as a process of its own (`AIPlaysAll.exe --installation <id> --embed-in <window>`), with its own settings folder, capture card and board (`AIPlaysAll_Instances`). Windows gives a card to one process at a time: `AIPlaysAll_CardClaim` says which installation has it, and a second one on the same card shows the first one's picture. Each installation's board has its own COM port.
 
