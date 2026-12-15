@@ -338,11 +338,7 @@ void encounter_snorlax_after_delay(ProControllerContext& context, uint64_t ingam
     // Interact with Snorlax, YES to PokeFlute, wait on "woke up!"
     pbf_press_button(context, BUTTON_A, 200ms, 1300ms);
     pbf_press_button(context, BUTTON_A, 200ms, 9800ms); // PokeFlute tune
-    if (language == Language::Italian){
-        // AIPlaysAll: the Italian game shows one text box after the tune where English
-        // shows two ("woke up!" and "grumpy rage"). An A here would close that box and
-        // start the battle early, so wait the same 200ms instead: the final A still
-        // lands at the same moment, on the last box. Not tested on hardware.
+    if (language == Language::Italian){                 // only one dialogue box in Italian
         pbf_wait(context, std::chrono::milliseconds(200 + ingame_delay - SNORLAX_FIXED_DURATION));
     }else{
         pbf_press_button(context, BUTTON_A, 200ms, std::chrono::milliseconds(ingame_delay - SNORLAX_FIXED_DURATION));
@@ -504,7 +500,7 @@ void walk_to_safarizonewest(ProControllerContext& context, Language language){
     // total duration: 52930ms (+1500ms for Japanese)
 }
 
-void activate_roamer(ProControllerContext& context, Language language, uint64_t ingame_delay){
+void activate_roamer(ProControllerContext& context, uint64_t ingame_delay, Language language){
     uint64_t offset = roamer_fixed_duration(language);
     
     // a lot of dialogue while Celio inserts the Sapphire
@@ -819,7 +815,7 @@ void perform_blind_sequence(
     case PokemonFRLG_RngTarget::entei:
     case PokemonFRLG_RngTarget::suicune:
     case PokemonFRLG_RngTarget::roaming:
-        activate_roamer(context, language, timings.ingame_delay);
+        activate_roamer(context, timings.ingame_delay, language);
     }
 }
 
