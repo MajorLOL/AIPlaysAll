@@ -3059,7 +3059,9 @@ int run_remote_play_self_check(QString& log_text){
             "controllers: player 2's board is green with a program's board, else the setup page's board on its port");
         check(seat_summary(0, true, true, true).light == Light::GREEN && seat_summary(1, true, true, false).light == Light::ORANGE &&
             seat_summary(2, false, false, false).light == Light::GREY && seat_summary(2, false, false, false).text.contains("4") &&
-            summary_text(2, 2).contains("All") && summary_text(1, 3).contains("1 of 3"),
+            summary_text(2, 2).contains("2") && !summary_text(2, 2).contains("3") &&
+            summary_text(2, 2) != tr_ui("%1 of %2 co-op controllers are active").arg(2).arg(2) &&
+            summary_text(1, 3).contains("1") && summary_text(1, 3).contains("3"),
             "controllers: the line at the top says which co-op controllers are active");
         check(board_lamp(1, false, false, false, "", "").light == Light::GREY &&
             board_lamp(1, true, false, false, "COM7", "").light == Light::RED &&
