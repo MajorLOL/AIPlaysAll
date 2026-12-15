@@ -677,6 +677,151 @@ inline int story_legacy_step(const std::string& segment_id, int step){
 }
 
 
+//  Where the player is between two steps, and the way the program walked
+//  since the last Pokemon Center, for Claude in a detour of the Twitch chat
+//  (MajorLOL, 15 December 2026: "Claude cannot find the Pokemon Center, and
+//  he should know the whole map"). Claude saw only the picture: in Icefall
+//  Cave it walked into walls for 6 minutes and gave up. The program does
+//  know: the generator's legs carry their map and tile, from pret's map
+//  files. "index": the step that comes next (the detour plays before it).
+inline const char* story_dpad_word(DpadPosition dir){
+    switch (dir){
+    case DPAD_UP: return "up";
+    case DPAD_DOWN: return "down";
+    case DPAD_LEFT: return "left";
+    case DPAD_RIGHT: return "right";
+    default: return "?";
+    }
+}
+inline bool story_pokemon_center(const std::string& map){
+    return map.find("Pokemon Center") != std::string::npos;
+}
+//  The moves of a leg, as "down 4, left 1, jump down, surf up 6".
+inline std::string story_leg_moves(const StoryScript& script, const StoryLeg& leg){
+    std::string out;
+    const StoryRun* runs = script.leg_runs(leg);
+    //  Runs in the same direction (a CHECKED part after a WALK part) are one
+    //  move for Claude.
+    DpadPosition last_dir = DPAD_NONE;
+    const char* last_word = "";
+    uint32_t count = 0;
+    auto flush = [&]{
+        if (count == 0){
+            return;
+        }
+        out += out.empty() ? "" : ", ";
+        out += std::string(last_word) + story_dpad_word(last_dir);
+        if (std::string(last_word) != "jump "){
+            out += " " + std::to_string(count);
+        }
+        count = 0;
+    };
+    for (uint16_t r = 0; r < leg.run_count; r++){
+        const StoryRun& run = runs[r];
+        const char* word = "";
+        switch (run.kind){
+        case RunKind::JUMP: word = "jump "; break;
+        case RunKind::SPIN: word = "carried "; break;
+        case RunKind::SURF:
+        case RunKind::SURF_CHECKED:
+        case RunKind::SURF_BUMP: word = "surf "; break;
+        case RunKind::DISMOUNT: word = "off the water "; break;
+        default: break;
+        }
+        if (count > 0 && run.direction == last_dir && std::string(word) == last_word && std::string(word) != "jump "){
+            count += run.count;
+            continue;
+        }
+        flush();
+        last_dir = run.direction;
+        last_word = word;
+        count = run.count;
+    }
+    flush();
+    switch (leg.end){
+    case LegEnd::WARP_PUSH:
+        out += std::string(out.empty() ? "" : ", ") + "then " + story_dpad_word(leg.push) + " through the door or stairs";
+        break;
+    case LegEnd::WARP_STEP:
+        out += out.empty() ? "onto the warp where you stand" : ", the last step onto a warp (ladder, hole or entrance)";
+        break;
+    case LegEnd::INTERACT:
+        out += std::string(out.empty() ? "" : ", ") + "then face " + story_dpad_word(leg.face) + " and press A";
+        break;
+    default:
+        break;
+    }
+    return out.empty() ? "no moves" : out;
+}
+inline std::string story_where_for_claude(
+    const StoryScript& script, const StorySegment& segment, size_t index
+){
+    std::string out;
+    const size_t here = segment.first_step + index;
+    //  Where the player stands: where the next walk of this part starts
+    //  (the steps before it, a talk, a battle or using an HM, mostly do
+    //  not move the player).
+    for (size_t k = index; k < segment.step_count && k < index + 4; k++){
+        const StoryStep& step = script.step(segment, k);
+        if (step.type == StepType::WALK && step.leg >= 0 && (size_t)step.leg < script.leg_count){
+            out += std::string("Where you are now, from the game's own map data (exact; trust it over your memory of the game): ") +
+                (k == index ? "" : "about ") + script.leg_start(script.leg(step.leg)) +
+                " (x, y: tiles from the top left corner of that map).\n";
+            break;
+        }
+    }
+    //  The walks since the last Pokemon Center (a HEAL, or a walk that
+    //  starts in one), at most 15 of them, back from here.
+    //  What the program did between two walks (using Surf, a talk) is
+    //  said after the walk before it: "then: Surf".
+    std::vector<int32_t> legs;
+    std::vector<std::string> then;
+    std::string between;
+    bool center = false;
+    for (size_t g = here; g-- > 0 && legs.size() < 15;){
+        const StoryStep& step = script.steps[g];
+        if (step.type == StepType::HEAL){
+            center = true;
+            break;
+        }
+        if (step.type != StepType::WALK || step.leg < 0 || (size_t)step.leg >= script.leg_count){
+            if (step.type != StepType::SAVE && step.label != nullptr && step.label[0] != 0 && between.size() < 80){
+                between = std::string(step.label) + (between.empty() ? "" : "; " + between);
+            }
+            continue;
+        }
+        legs.push_back(step.leg);
+        then.push_back(between);
+        between.clear();
+        const StoryLeg& leg = script.leg(step.leg);
+        if (leg.start_map < script.map_name_count && story_pokemon_center(script.map_names[leg.start_map])){
+            center = true;
+            break;
+        }
+    }
+    if (legs.empty()){
+        if (center){
+            out += "The program healed at a Pokemon Center just before this: you are in it or right by it.\n";
+        }
+        return out;
+    }
+    const StoryLeg& first = script.leg(legs.back());
+    const std::string from = first.start_map < script.map_name_count ? script.map_names[first.start_map] : "?";
+    out += center && story_pokemon_center(from)
+        ? "The way the program walked here from the last Pokemon Center (" + from + "), walk by walk"
+        : std::string("The way the program walked here, its last ") + std::to_string(legs.size()) + " walks";
+    out +=
+        " (one move = one tile; a door, stairs or ladder takes you to the next map). To go back there, do the "
+        "walks in reverse order, each move the other way; a jump down a ledge cannot be walked back (go around), "
+        "and on ice you slide until something stops you:\n";
+    for (size_t k = legs.size(); k-- > 0;){
+        const StoryLeg& leg = script.leg(legs[k]);
+        out += "- from " + script.leg_start(leg) + ": " + story_leg_moves(script, leg) +
+            (then[k].empty() ? "" : " (then the program: " + then[k] + ")") + "\n";
+    }
+    return out;
+}
+
 }
 }
 }

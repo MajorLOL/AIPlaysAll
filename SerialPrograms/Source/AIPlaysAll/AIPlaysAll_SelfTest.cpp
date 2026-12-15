@@ -3770,6 +3770,28 @@ int check_collection_lists(const QString& out, Logger& logger){
         !story_place_worth(5, 30) && story_place_worth(10, 70) && !story_place_worth(1, 4) && story_place_worth(1, 0),
         "which place is worth a wait"
     );
+    //  What Claude is told of the map in a detour of the chat (15 December
+    //  2026: in Icefall Cave it did not find the Pokemon Center).
+    {
+        const StoryScript& script = AutoStoryData::story_BULBASAUR();
+        std::string cave;
+        std::string center;
+        for (size_t s = 0; s < script.segment_count; s++){
+            if (std::string(script.segments[s].id) == "C17_01_ICEFALL_CAVE"){
+                cave = story_where_for_claude(script, script.segments[s], 29);
+                center = story_where_for_claude(script, script.segments[s], 17);
+            }
+        }
+        check(
+            cave.find("Where you are now") != std::string::npos && cave.find("Icefall Cave") != std::string::npos &&
+            cave.find("from the last Pokemon Center (Four Island Pokemon Center 1F)") != std::string::npos &&
+            cave.find("- from Four Island Pokemon Center 1F (7, 4): down 4") != std::string::npos &&
+            cave.find("surf up 7") != std::string::npos &&
+            center.find("Four Island Pokemon Center 1F (7, 4)") != std::string::npos &&
+            center.find("healed at a Pokemon Center") != std::string::npos,
+            "where the player is and the way back to the Pokemon Center, for Claude"
+        );
+    }
     //  The table: written as the program writes its files (a mark in front,
     //  Windows line ends), read back.
     std::map<std::string, StoryCollectionCount> counts;

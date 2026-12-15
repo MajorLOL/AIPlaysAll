@@ -1278,7 +1278,8 @@ ChatDeviationResult play_chat_deviation(
     SingleSwitchProgramEnvironment& env, ProControllerContext& context,
     AIPlaysAll::Twitch::Stream& stream, const AIPlaysAll::Twitch::TwitchStreamOption& option,
     const std::function<std::string(int64_t limit_ms)>& rescue_goal,
-    AIPlaysAll::ClaudePlays::TakeoverOptions* takeover_options
+    AIPlaysAll::ClaudePlays::TakeoverOptions* takeover_options,
+    const std::string& where
 ){
     namespace Twitch = AIPlaysAll::Twitch;
     ChatDeviationResult result;
@@ -1356,7 +1357,7 @@ ChatDeviationResult play_chat_deviation(
             return stream.stop_asked();
         });
         try{
-            const std::string goal = rescue_goal ? rescue_goal(limit) : Twitch::deviation_goal(*choice, limit);
+            const std::string goal = rescue_goal ? rescue_goal(limit) : Twitch::deviation_goal(*choice, limit, where);
             const Plays::Ending ending = Plays::play(host, game, claude, goal, limits);
             env.log("Twitch: " + ending.summary, ending.reached ? COLOR_BLUE : COLOR_ORANGE);
             result.reached = ending.reached;

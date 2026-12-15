@@ -3866,8 +3866,15 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     //  The chat's detour that won the vote, where the game was just saved
     //  ("where": that save, for the log): Claude plays it, then the save is
     //  loaded again (not where Claude pressed nothing). True if it was.
-    auto play_waiting_detour = [&](const std::string& where){
-        const ChatDeviationResult deviation = play_chat_deviation(env, context, *twitch, AIPlaysAll::Twitch::global_twitch_settings(), nullptr, &TAKEOVER);
+    //  "map": where the player is and the way since the last Pokemon
+    //  Center, from the route's map data (story_where_for_claude()).
+    auto play_waiting_detour = [&](const std::string& where, const std::string& map){
+        if (!map.empty()){
+            env.log("Twitch: what Claude is told of the map:\n" + map, COLOR_PURPLE);
+        }
+        const ChatDeviationResult deviation = play_chat_deviation(
+            env, context, *twitch, AIPlaysAll::Twitch::global_twitch_settings(), nullptr, &TAKEOVER, map
+        );
         if (deviation.played){
             twitch->record(deviation.reached, deviation.timed_out, deviation.stopped);
         }
@@ -4063,7 +4070,10 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             if (twitch && twitch->waiting() && current_segment <= last &&
                 resume_segment == current_segment && resume_step == 0 && current_step == 0
             ){
-                play_waiting_detour("at the start of " + segment_name(script.segments[current_segment]));
+                play_waiting_detour(
+                    "at the start of " + segment_name(script.segments[current_segment]),
+                    story_where_for_claude(script, script.segments[current_segment], 0)
+                );
             }
         }catch (StoryChatDetourNow& now){
             //  A detour of the chat waits (run_segment()): it is played from
@@ -4074,7 +4084,8 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             bool reset = false;
             if (twitch && twitch->waiting()){
                 reset = play_waiting_detour(
-                    "(" + std::string(script.segments[resume_segment].id) + " step " + std::to_string(resume_step + 1) + ")"
+                    "(" + std::string(script.segments[resume_segment].id) + " step " + std::to_string(resume_step + 1) + ")",
+                    story_where_for_claude(script, segment, now.step)
                 );
             }
             rt.walking_leg = -1;
