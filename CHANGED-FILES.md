@@ -865,3 +865,8 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 - M `Common/Cpp/Sockets/ClientSocket_POSIX.cpp`, `ClientSocket_WinSocket.cpp` (small packets go out at once)
 - M `SerialPrograms/Source/Controllers/ControllerTypes.h`, `ControllerTypeStrings.cpp`, `ControllerSelectorWidget.cpp`, `ControllerSession.cpp`
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
+
+## Two small fixes from open pull requests of Pokémon Automation (23 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_MenuNavigation.cpp` (#1990)
+- M `SerialPrograms/Source/Controllers/ControllerSession.cpp`, `PABotBase2/PABotBase2_Connection.cpp` (#2111)
