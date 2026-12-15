@@ -452,6 +452,22 @@ struct StoryRuntime{
     //  waits to be played. run_segment() then stops at the first save in
     //  the middle of the segment for it (not only at the segment's end).
     std::function<bool()> chat_detour_waiting;
+    //  With the Twitch chat: plays the detour that waits right where the
+    //  player stands (free in the overworld, in the middle of a step: a walk
+    //  between two runs, training between two runs along the grass), then
+    //  brings the player back to this tile, facing the same way, so that the
+    //  step goes on as if nothing happened (MajorLOL, 15 December 2026: the
+    //  detour has to start at once, and the AutoStory go on from the same
+    //  place, not wait for the step to end and reload the save). "where":
+    //  for the log. "place": where the player is, from the route's map data,
+    //  for Claude (empty: where the step under way starts). False: not
+    //  played here (no picture to come back by): the next step boundary
+    //  takes it. Throws StoryDetourBackToSave when the player could not be
+    //  brought back. Set by the AutoStory.
+    std::function<bool(const std::string& where, const std::string& place)> chat_detour_here;
+    //  run_segment() runs: chat_detour_here may be used (its exception is
+    //  caught there).
+    bool chat_detour_inline = false;
     //  The game saved and story_saved() has not noted it yet: a stop in
     //  between (see story_save_and_note()).
     bool save_unnoted = false;
@@ -606,6 +622,25 @@ bool story_take_picture(StoryRuntime& rt, AutoStoryScroll::Screen& picture);
 bool story_offset_from(
     StoryRuntime& rt, const AutoStoryScroll::Screen& picture, const std::string& where,
     int& dx, int& dy, AutoStoryScroll::Screen& now, int max_tiles = 3
+);
+
+//  A detour of the chat was played in the middle of a step, and the player
+//  could not be brought back to where it started: the AutoStory loads its
+//  last save again (as after every detour before 15 December 2026).
+struct StoryDetourBackToSave{};
+
+//  Where a step may stop for the chat's detour (StoryRuntime::chat_detour_here):
+//  the player stands free in the overworld. Plays it if one waits and it
+//  may be played here (not in the Safari Zone, not without the video
+//  check); true if it was played and the player is back.
+bool story_detour_point(StoryRuntime& rt, const std::string& where, const std::string& place = "");
+
+//  After a detour: back to the tile where "spot" was taken (story_take_picture()),
+//  facing "facing" (DPAD_NONE: as it comes). Closes what is open, then
+//  walks the offset that the video shows, up to 7 tiles each way. False if
+//  the spot is not on the screen or cannot be reached.
+bool story_back_to_spot(
+    StoryRuntime& rt, const AutoStoryScroll::Screen& spot, DpadPosition facing, const std::string& where
 );
 
 

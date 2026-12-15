@@ -245,6 +245,10 @@ public:
     //  where that save is, for viewers; may be empty). The chat and the
     //  overlay say that it restarts from there and is not closed.
     void reloading_save(const std::string& place);
+    //  After returning(): the detour stopped the auto play in the middle of
+    //  a step, and the player is walked back to that spot; the auto play
+    //  goes on from there, without loading its save.
+    void walking_back();
     //  Back on the path: the cooldown starts.
     void deviation_ended();
 

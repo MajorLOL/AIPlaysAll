@@ -1017,18 +1017,17 @@ void Stream::save_coins_locked(){
 }
 
 namespace{
-//  When a detour that won starts: once the story program's step under way
-//  is done (AIPlaysAll_StoryProgress.h), or the next moment its path allows.
+//  When a detour that won starts: in a story program (the AutoStory), as
+//  soon as the player stands free (between two runs of a walk, two runs
+//  along the grass, or two steps: AIPlaysAll_StoryProgress.h); the auto play
+//  pauses there and goes on from that spot afterwards. Otherwise the next
+//  moment its path allows.
 std::string queued_when(){
     const StoryProgress progress = story_progress();
     if (!progress.running){
         return "Claude starts it at the next moment that the path allows";
     }
-    if (progress.step > 0 && progress.step_count > 0){
-        return "Claude starts it once step " + std::to_string(progress.step) + " of " +
-            std::to_string(progress.step_count) + " is done";
-    }
-    return "Claude starts it once the step under way is done";
+    return "Claude starts it as soon as the player stands free; the auto play pauses there";
 }
 }
 
@@ -1514,6 +1513,14 @@ void Stream::reloading_save(const std::string& place){
     m_note = "The game restarts from " + where + ": it is not closed, the auto play goes on from there.";
     if (can_answer()){
         m_to_say.push_back(chat_line("The game goes back to " + where + " now. It is not closed: the auto play goes on from that save."));
+    }
+}
+
+void Stream::walking_back(){
+    std::lock_guard<std::mutex> lg(m_lock);
+    m_note = "Walking back to where the auto play paused: it goes on from that spot.";
+    if (can_answer()){
+        m_to_say.push_back(chat_line("Walking back to where the auto play paused for the detour. It goes on from that spot, no reload of the save."));
     }
 }
 

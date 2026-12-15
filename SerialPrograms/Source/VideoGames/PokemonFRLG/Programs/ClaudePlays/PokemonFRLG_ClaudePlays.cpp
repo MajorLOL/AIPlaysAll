@@ -507,6 +507,9 @@ struct Session{
     bool overlay = true;
     //  Claude Code plays, through the program's server.
     bool external = false;
+    //  The calls that ran, in order ("walk up 3", "press A, A"), for the way
+    //  back after a chat's detour. Kept only when not null.
+    std::vector<std::string>* trail = nullptr;
 
     void show(const std::string& text, Color color = COLOR_WHITE) const{
         if (overlay){
@@ -834,6 +837,24 @@ PlayResult run_call(Session& session, const PlayCall& call){
     const JsonObject no_input;
     const JsonObject& input = json.to_object() != nullptr ? *json.to_object() : no_input;
 
+    if (session.trail != nullptr && call.name != "look" && call.name != "wait"){
+        std::string line = call.name;
+        if (call.name == "walk"){
+            line += " " + input.get_string_default("direction", "?") + " " +
+                std::to_string(input.get_integer_default("steps", 1));
+        }else if (call.name == "press"){
+            const JsonArray* buttons = input.get_array("buttons");
+            if (buttons != nullptr){
+                std::string names;
+                for (size_t index = 0; index < buttons->size(); index++){
+                    const std::string* name = (*buttons)[index].to_string();
+                    names += (names.empty() ? " " : ", ") + (name != nullptr ? *name : std::string("?"));
+                }
+                line += names;
+            }
+        }
+        session.trail->push_back(line);
+    }
     Outcome outcome;
     try{
         outcome = run_tool(session, call, input);
@@ -1342,6 +1363,8 @@ ChatDeviationResult play_chat_deviation(
     session.overlay = true;
     session.external = false;
     session.enlarge = 2;
+    std::vector<std::string> trail;
+    session.trail = &trail;
 
     FrlgGame game(session, &layer, takeover);
     DetourHost host(session, stream, takeover, limit, (bool)rescue_goal);
@@ -1379,6 +1402,10 @@ ChatDeviationResult play_chat_deviation(
     }
     //  What it cost, for the budget of the stream (also when it was cut off).
     stream.add_cost(claude.usage().cost_usd);
+    //  The last 40 calls, for the way back.
+    for (size_t k = trail.size() > 40 ? trail.size() - 40 : 0; k < trail.size(); k++){
+        result.trail += (result.trail.empty() ? "" : "; ") + trail[k];
+    }
     context.wait_for_all_requests();
     return result;
 }
@@ -1404,10 +1431,40 @@ std::string story_rescue_goal(
     return goal;
 }
 
+std::string story_detour_return_goal(
+    const std::string& place, const std::string& facing, const std::string& trail, int64_t limit_ms
+){
+    std::string goal =
+        "The chat's detour is over. The program that plays this game by itself (the AutoStory) paused in the "
+        "middle of its path for it, and goes on from the exact tile where it paused. Walk the player back to "
+        "that tile";
+    if (!facing.empty()){
+        goal += ", and face " + facing + " there (a short press of that direction turns the player)";
+    }
+    goal += ".\n";
+    if (!place.empty()){
+        goal += place;
+    }
+    if (!trail.empty()){
+        goal += "What was done in the detour, in order (the tools that ran): " + one_line(trail, 1500) + "\n";
+    }
+    goal +=
+        "Go back the way the detour came, each move the other way. Do not talk to anyone, do not "
+        "pick anything up and do not take another way through a door on the way: the program's path still "
+        "has those to do. Call done with reached=true when the player stands on that tile, free to walk (the "
+        "program checks it on the video and puts the last tiles right itself); if it cannot be done, call done "
+        "with reached=false.\n"
+        "You have at most " + AIPlaysAll::Twitch::clock_text(limit_ms) + " (minutes:seconds); after that you "
+        "are stopped wherever you are. Do not save the game, do not reset it, and do not open the console's "
+        "menus.";
+    return goal;
+}
+
 StoryRescueResult play_story_rescue(
     SingleSwitchProgramEnvironment& env, ProControllerContext& context,
     const std::string& goal, double max_cost, uint32_t max_actions, int64_t limit_ms,
-    AIPlaysAll::ClaudePlays::TakeoverOptions* takeover_options
+    AIPlaysAll::ClaudePlays::TakeoverOptions* takeover_options,
+    const std::string& title
 ){
     StoryRescueResult result;
     const std::string unavailable = PlaySession::why_unavailable(context);
@@ -1428,7 +1485,7 @@ StoryRescueResult play_story_rescue(
     ActionLayer layer(sub);
     StoryRuntime rt(env.console, layer.context());
     rt.standalone = true;
-    rt.segment_id = "Claude rescue";
+    rt.segment_id = title;
     rt.has_dex = true;
     rt.verify_walking = true;
     rt.save_after_heal = false;
@@ -1451,13 +1508,13 @@ StoryRescueResult play_story_rescue(
     Plays::Limits limits;
     limits.max_actions = max_actions;
     limits.max_cost = max_cost;
-    session.show("Claude rescue", COLOR_GREEN);
+    session.show(title, COLOR_GREEN);
 
     {
         AIPlaysAll::Twitch::DeviationWatch watch(sub, limit_ms, []{ return false; });
         try{
             const Plays::Ending ending = Plays::play(host, game, claude, goal, limits);
-            env.log("Claude rescue: " + ending.summary, ending.reached ? COLOR_BLUE : COLOR_ORANGE);
+            env.log(title + ": " + ending.summary, ending.reached ? COLOR_BLUE : COLOR_ORANGE);
             result.reached = ending.reached;
             result.note = ending.failed
                 ? std::string("Claude could not be reached.")
@@ -1468,7 +1525,7 @@ StoryRescueResult play_story_rescue(
             }
             result.timed_out = true;
             result.note = "The time of the rescue is up.";
-            env.log("Claude rescue: " + result.note, COLOR_ORANGE);
+            env.log(title + ": " + result.note, COLOR_ORANGE);
         }
     }
     result.cost_usd = claude.usage().cost_usd;

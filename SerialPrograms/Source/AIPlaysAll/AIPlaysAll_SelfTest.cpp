@@ -1760,6 +1760,24 @@ int check_assistant(const QString& out, Logger& logger){
             logger.log("Assistant test: failed: the goal of Claude's rescue in the AutoStory", COLOR_RED);
         }
     }
+    //  The way back after a chat's detour that paused the AutoStory in the
+    //  middle of a step: the spot, the facing, what the detour did, the
+    //  time, and no saving.
+    {
+        const std::string goal = NintendoSwitch::PokemonFRLG::story_detour_return_goal(
+            "Where you are now: about Five Island (12, 8).\n", "down", "walk up 3; press A", 3 * 60 * 1000
+        );
+        if (goal.find("Five Island (12, 8)") == std::string::npos ||
+            goal.find("face down") == std::string::npos ||
+            goal.find("walk up 3; press A") == std::string::npos ||
+            goal.find("3:00") == std::string::npos ||
+            goal.find("Do not save the game") == std::string::npos ||
+            goal.find("reached=true") == std::string::npos
+        ){
+            wrong++;
+            logger.log("Assistant test: failed: the goal of Claude's way back after a detour in the AutoStory", COLOR_RED);
+        }
+    }
     //  The same for the AI Plays of the other games: for each game its
     //  controller, with and without saving and HOME.
     int game_cases = 0;

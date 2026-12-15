@@ -1250,6 +1250,96 @@ bool story_offset_from(
 }
 
 
+bool story_detour_point(StoryRuntime& rt, const std::string& where, const std::string& place){
+    if (!rt.chat_detour_inline || !rt.chat_detour_here || !rt.chat_detour_waiting){
+        return false;
+    }
+    //  The Safari Zone counts the steps, and its game ends where it ends.
+    if (rt.in_safari || !rt.verify_walking){
+        return false;
+    }
+    if (!rt.chat_detour_waiting()){
+        return false;
+    }
+    return rt.chat_detour_here(where, place);
+}
+
+bool story_back_to_spot(
+    StoryRuntime& rt, const AutoStoryScroll::Screen& spot, DpadPosition facing, const std::string& where
+){
+    const std::string label = where + " (back from the detour)";
+    try{
+        story_back_to_overworld(rt, label);
+        //  What Claude's last move left is not known here.
+        rt.facing = DPAD_NONE;
+        bool turned = false;
+        for (int attempt = 0; attempt < 8; attempt++){
+            int dx = 0;
+            int dy = 0;
+            AutoStoryScroll::Screen now;
+            if (!story_offset_from(rt, spot, label, dx, dy, now, 6)){
+                rt.console.log(label + ": the spot is not on the screen (or the video does not tell).", COLOR_ORANGE);
+                return false;
+            }
+            if (dx == 0 && dy == 0){
+                if (facing == DPAD_NONE || turned){
+                    rt.facing = facing;
+                    rt.console.log(label + ": the player stands where the detour started.", COLOR_BLUE);
+                    return true;
+                }
+                //  A short press turns the player; if they faced that way
+                //  already, it may take a step instead: the next look sees
+                //  it, a step back, and the press is a turn then.
+                story_face(rt, facing);
+                turned = true;
+                continue;
+            }
+            turned = false;
+            //  The player stands (dx, dy) tiles from the spot: walk the
+            //  other way, the longer way first; the other way first if that
+            //  does not move.
+            const DpadPosition across = dx > 0 ? DPAD_LEFT : DPAD_RIGHT;
+            const DpadPosition along = dy > 0 ? DPAD_UP : DPAD_DOWN;
+            DpadPosition order[2] = {
+                std::abs(dx) >= std::abs(dy) ? across : along,
+                std::abs(dx) >= std::abs(dy) ? along : across,
+            };
+            bool moved_any = false;
+            for (DpadPosition direction : order){
+                const int tiles = (direction == across) ? std::abs(dx) : std::abs(dy);
+                for (int k = 0; k < tiles; k++){
+                    bool moved = true;
+                    const StoryBattleResult result = story_checked_step(
+                        rt, direction, false, false, StoryBattleKind::WILD, label, false, &moved
+                    );
+                    if (result == StoryBattleResult::LOST){
+                        return false;   //  At a Pokemon Center now.
+                    }
+                    if (!moved){
+                        break;
+                    }
+                    moved_any = true;
+                    if (result != StoryBattleResult::NO_BATTLE){
+                        break;          //  Look again after the battle.
+                    }
+                }
+                if (moved_any){
+                    break;
+                }
+            }
+            if (!moved_any){
+                rt.console.log(label + ": something is in the way back to the spot.", COLOR_ORANGE);
+                return false;
+            }
+        }
+    }catch (OperationFailedException& e){
+        rt.console.log(label + ": " + e.message(), COLOR_ORANGE);
+        return false;
+    }
+    return false;
+}
+
+
 
 namespace{
 
@@ -2277,10 +2367,55 @@ void walk_leg(StoryRuntime& rt, const StoryScript& script, int32_t leg_index){
     bool warped = false;
     bool warped_early = false;
     uint16_t reduce_next = 0;   //  a walk around someone made part of the next run
+    //  Where the player is along the leg, for Claude if the chat's detour
+    //  stops it in the middle (from the route's map data).
+    int at_x = leg.start_x;
+    int at_y = leg.start_y;
+    auto plain_run = [](RunKind kind){
+        return kind == RunKind::WALK || kind == RunKind::CHECKED || kind == RunKind::JUMP;
+    };
     for (size_t r = 0; r < runs.size() && !rt.trainer_came; r++){
         const StoryRun& run = runs[r];
         const bool last = r + 1 == runs.size();
         const RunKind next = last ? RunKind::WALK : runs[r + 1].kind;
+
+        //  The chat's detour waits: it starts here, between two runs on
+        //  land, and the player is brought back to this tile afterwards
+        //  (story_detour_point()). Not on the water, in the dark, at a
+        //  trainer that is walked up to or after a walk around someone.
+        if (r > 0 && !warped && reduce_next == 0 && !leg.dark &&
+            plain_run(runs[r - 1].kind) && plain_run(run.kind)
+        ){
+            bool trainer_ahead = false;
+            for (size_t k = r; k < runs.size(); k++){
+                if (runs[k].kind == RunKind::APPROACH || runs[k].kind == RunKind::BACK ||
+                    runs[k].kind == RunKind::CHECKED_TRAINER
+                ){
+                    trainer_ahead = true;
+                }
+            }
+            if (!trainer_ahead){
+                const std::string map = leg.start_map < script.map_name_count
+                    ? script.map_names[leg.start_map]
+                    : std::string("?");
+                const std::string place =
+                    "Where you are now, from the game's own map data (trust it over your memory of the game): about " +
+                    map + " (" + std::to_string(at_x) + ", " + std::to_string(at_y) +
+                    ") (x, y: tiles from the top left corner of that map), in the middle of the walk from " +
+                    script.leg_start(leg) + ": " + story_leg_moves(script, leg) + ".\n";
+                story_detour_point(rt, leg.name, place);
+            }
+        }
+        {
+            const int tiles = run.kind == RunKind::JUMP ? 2 * (int)run.count : (int)run.count;
+            switch (run.direction){
+            case DPAD_UP:       at_y -= tiles; break;
+            case DPAD_DOWN:     at_y += tiles; break;
+            case DPAD_LEFT:     at_x -= tiles; break;
+            case DPAD_RIGHT:    at_x += tiles; break;
+            default:            break;
+            }
+        }
         switch (run.kind){
         case RunKind::WALK:
         case RunKind::JUMP:

@@ -454,11 +454,11 @@ struct StreamStatus{
     std::string last_by;
     std::string last_outcome;       //  detour_outcome(): "made it in 3:12"
     //  The detour won the vote but has not started: the program plays it at
-    //  the next moment its path allows (AutoStory: once the step under way
-    //  is done). Its clock has not started, so the overlay shows no time
+    //  the next moment its path allows (AutoStory: as soon as the player
+    //  stands free, in the middle of a step). Its clock has not started, so the overlay shows no time
     //  but when.
     bool queued = false;
-    std::string queued_when;        //  "Claude starts it once step 50 of 100 is done"
+    std::string queued_when;        //  "Claude starts it as soon as the player stands free; ..."
     //  Back from a detour, and the game goes back to its last save (a soft
     //  reset: the title screen shows for a moment). Not a stop or a crash:
     //  the overlay says so (MajorLOL, 15 December 2026: "he closes during

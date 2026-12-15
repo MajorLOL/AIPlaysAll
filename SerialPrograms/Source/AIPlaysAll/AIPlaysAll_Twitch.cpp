@@ -989,7 +989,7 @@ PollEvent Poll::propose(const ChatMessage& message, const std::string& idea, int
     case Phase::RETURNING:
         event.reply = m_detour_playing || m_returning
             ? who + "a deviation is playing now. Propose yours after it."
-            : who + "the detour \"" + m_won + "\" won and starts once the step under way is done. Propose yours after it.";
+            : who + "the detour \"" + m_won + "\" won and starts as soon as the player stands free. Propose yours after it.";
         return event;
     case Phase::COOLDOWN:
         event.reply = who + "the chat can propose again in " + clock_text(m_cooldown_end - now) + ".";
@@ -1221,7 +1221,7 @@ PollEvent Poll::handle(const ChatMessage& message, int64_t now){
         case Phase::DEVIATION:
             event.reply = m_detour_playing
                 ? "Claude is playing the chat's deviation (at most 10 minutes)."
-                : "The chat's detour \"" + m_won + "\" is next: Claude starts it once the step under way is done "
+                : "The chat's detour \"" + m_won + "\" is next: Claude starts it as soon as the player stands free "
                     "(a walk, a battle).";
             break;
         case Phase::RETURNING:
@@ -2160,10 +2160,10 @@ std::string twitch_test_failures(){
         event = poll.tick(61000);
         check(event.winner && event.winner->idea == "battle the trainer", "most votes wins");
         check(poll.phase(61000) == Phase::DEVIATION, "the winner plays");
-        //  Won, not started yet: the chat hears that it waits for a save.
+        //  Won, not started yet: the chat hears that it starts once the player stands free.
         check(!poll.detour_playing(), "won is not started");
         event = say("gary", "!deviate more", 61500);
-        check(event.reply.find("step under way") != std::string::npos && event.reply.find("battle the trainer") != std::string::npos,
+        check(event.reply.find("stands free") != std::string::npos && event.reply.find("battle the trainer") != std::string::npos,
             "a won detour waits: " + event.reply);
         poll.detour_started(61800);
         check(poll.detour_playing(), "started");
@@ -2250,7 +2250,7 @@ std::string twitch_test_failures(){
         //  Won, not started: no clock in the text, but when it starts.
         StreamStatus waiting = status;
         waiting.queued = true;
-        waiting.queued_when = "Claude starts it once step 50 of 100 is done";
+        waiting.queued_when = "Claude starts it as soon as the player stands free; the auto play pauses there";
         check(status_text(waiting).find("left") == std::string::npos && status_text(waiting).find("step 50 of 100") != std::string::npos,
             "text queued: " + status_text(waiting));
         check(status_json(waiting).find("\"queued\":true") != std::string::npos, "json queued");
