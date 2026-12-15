@@ -2251,7 +2251,7 @@ std::string twitch_test_failures(){
         StreamStatus waiting = status;
         waiting.queued = true;
         waiting.queued_when = "Claude starts it as soon as the player stands free; the auto play pauses there";
-        check(status_text(waiting).find("left") == std::string::npos && status_text(waiting).find("step 50 of 100") != std::string::npos,
+        check(status_text(waiting).find("left") == std::string::npos && status_text(waiting).find("stands free") != std::string::npos,
             "text queued: " + status_text(waiting));
         check(status_json(waiting).find("\"queued\":true") != std::string::npos, "json queued");
         //  Back from the detour, to the last save: the text says the game
