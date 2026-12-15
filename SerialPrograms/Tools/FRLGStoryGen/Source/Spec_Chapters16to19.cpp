@@ -130,12 +130,28 @@ Json rainbow_ferry(const std::string& harbor_map, int page0, int page1, const st
 static int WATERFALL_RANK(const std::string&){
     return 6;
 }
+//  Who learns Waterfall. Of the Eevee line only VAPOREON (Charmander's
+//  team) can: Bulbasaur's JOLTEON and Squirtle's FLAREON cannot ("JOLTEON and
+//  WATERFALL are not compatible", testlog of 15 December 2026). Squirtle's
+//  BLASTOISE, the lead, learns it in place of its weakest move. In
+//  Bulbasaur's team only LAPRAS can: it knows Surf, Strength and Rock Smash
+//  (all still needed: the Sun Stone's boulders, the rocks of chapter 20), so
+//  Waterfall takes the place of its one other move (ICE BEAM).
+static int WATERFALL_SLOT(const std::string& starter){
+    if (starter == "BULBASAUR"){
+        return LAPRAS_SLOT(starter);
+    }
+    if (starter == "SQUIRTLE"){
+        return 1;
+    }
+    return EEVEE_SLOT(starter);
+}
 
 Json CHAPTER17(){
     return {
         obj({
             {"id", "C17_01_ICEFALL_CAVE"}, {"chapter", 17},
-            {"title", "Four Island, Icefall Cave: thin ice, HM07 Waterfall for Vaporeon"},
+            {"title", "Four Island, Icefall Cave: thin ice, HM07 Waterfall"},
             {"steps", rainbow_ferry("MAP_ONE_ISLAND_HARBOR", 3, -1, "MAP_FOUR_ISLAND_HARBOR", "FerryToFourIsland") + L(
                 //  The first step on Four Island: the rival comes, talks and
                 //  leaves (FourIsland_EventScript_RivalScene, VAR 0), the player
@@ -164,7 +180,7 @@ Json CHAPTER17(){
                 setst({{"flags", {"FLAG_HIDE_FOUR_ISLAND_ICEFALL_CAVE_1F_HM07"}}})
             ) + each(STARTERS, [](const std::string& v){
                 return only(L(v), L(obj({
-                    {"teach", obj({{"hm_rank", WATERFALL_RANK(v)}, {"party_slot", EEVEE_SLOT(v)},
+                    {"teach", obj({{"hm_rank", WATERFALL_RANK(v)}, {"party_slot", WATERFALL_SLOT(v)},
                                    {"move", "WATERFALL"}, {"forget", -1}})},
                     {"label", "Teach WATERFALL"},
                 })));

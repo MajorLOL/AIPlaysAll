@@ -378,11 +378,12 @@ std::string rescue_goal(const std::string& where, const std::string& path, const
 
 //  The line in the chat for a badge the story won: "Thunder Badge won! 3/8
 //  badges, 2h 5m into the run." ("badge": its place in story.badges, "had":
-//  how many are had now.)
+//  how many are had now. "now", like story.started_when: ms since 1970.)
 std::string badge_line(const StoryProgress& story, size_t badge, size_t had, int64_t now);
 //  The last line of a stream as its program ends: "The run ended after 4h
 //  12m: <story_run_summary()>." Empty when the story is not that of the
 //  stream's program ("game", started with the stream at "stream_started").
+//  "stream_started" and "now": ms since 1970, the clock of story.started_when.
 std::string run_end_line(const StoryProgress& story, const std::string& game, int64_t stream_started, int64_t now);
 
 

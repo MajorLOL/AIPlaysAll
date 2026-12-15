@@ -101,7 +101,7 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 - [C16_01_CELIO_RUBY](#c16_01_celio_ruby) — One Island: Celio asks for the Ruby (a gem of the Sevii Islands)
 - [C16_02_RUBY_PATH](#c16_02_ruby_path) — Mt. Ember: the Rockets' password, the Ruby Path, the Ruby
 - [C16_03_RAINBOW_PASS](#c16_03_rainbow_pass) — Celio: the Ruby in the machine, the Rainbow Pass; the Sapphire next
-- [C17_01_ICEFALL_CAVE](#c17_01_icefall_cave) — Four Island, Icefall Cave: thin ice, HM07 Waterfall for Vaporeon
+- [C17_01_ICEFALL_CAVE](#c17_01_icefall_cave) — Four Island, Icefall Cave: thin ice, HM07 Waterfall
 - [C17_02_LORELEI](#c17_02_lorelei) — Icefall Cave: up the waterfall, Lorelei and the poachers
 - [C17_03_DOTTED_HOLE](#c17_03_dotted_hole) — Six Island: Ruin Valley, the Dotted Hole, the Sapphire (Gideon takes it)
 - [C17_04_ROCKET_WAREHOUSE](#c17_04_rocket_warehouse) — Five Island: the Rocket Warehouse, Gideon, the Sapphire back
@@ -1672,7 +1672,7 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 
 ## C17_01_ICEFALL_CAVE
 
-*Four Island, Icefall Cave: thin ice, HM07 Waterfall for Vaporeon*
+*Four Island, Icefall Cave: thin ice, HM07 Waterfall*
 
 | Start at step | Place | Tile (x, y) | Facing | Why | Next step |
 |---|---|---|---|---|---|
