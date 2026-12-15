@@ -1,0 +1,613 @@
+/*  Pokemon FRLG AutoStory Words
+ *
+ *  From: https://github.com/PokemonAutomation/
+ *
+ */
+
+#include <atomic>
+#include <cctype>
+#include <mutex>
+#include <set>
+#include <string_view>
+#include "PokemonFRLG_AutoStoryWords.h"
+
+namespace PokemonAutomation{
+namespace NintendoSwitch{
+namespace PokemonFRLG{
+
+namespace{
+
+
+std::atomic<Language> game_language(Language::English);
+
+std::mutex missing_lock;
+std::set<std::string> missing_words;
+
+
+//  The Spanish game (FireRed/LeafGreen in Spanish). Each entry: the English
+//  words as the code looks for them, then what the same line of the Spanish
+//  game says, folded (story_fold()); "a|b": one of them. Several English
+//  words of one check have the same Spanish words where the Spanish line
+//  says it otherwise. Some alternatives are the ways the text reading gets
+//  a word wrong, like the English ones ("sp atk").
+const std::vector<StoryWord>& spanish_words(){
+    static const std::vector<StoryWord> words{
+    //  Battle: questions (read_question)
+    {"stop", "deja de aprender"},
+    {"delete", "sustituir|borrar|olvid"},
+    {"room", "sustituir|borrar|olvid"},
+    {"forget", "olvid|sustituir"},
+    {"next", "siguiente"},
+    {"change", "cambiar de pokemon"},
+    {"switch", "cambiar de pokemon|boton"},
+    {"nickname", "mote|dar un nombre"},
+    //  Battle: messages
+    {"defeated", "derrotaste"},
+    {"for winning", "gano"},
+    {"whited", "fuera de combate"},
+    {"blacked", "fuera de combate"},
+    {"usable", "no le quedan"},
+    {"grew to", "subio al"},
+    {"trying to learn", "intenta aprender|quiere aprender"},
+    {"gotcha", "ya esta"},
+    {"was caught", "atrapado"},
+    {"transferred", "enviado|enviada"},
+    {"pc was full", "estaba llena|estaba lleno"},
+    {"dodged", "esquivo"},
+    {"game over", "se acabo"},
+    {"out of", "no te quedan"},
+    {"safari", "safari"},
+    {"ball", "ball|bola"},
+    //  Battle: party menu texts
+    {"energy", "no le quedan fuerzas|fuerzas"},
+    {"left to", "no le quedan fuerzas"},
+    {"has no", "no le quedan fuerzas"},
+    {"already", "ya esta luchando"},
+    {"do what", "que quieres hacer"},
+    //  Balls (ball_rank)
+    {"camouflage", "camuflaje"},
+    {"ultimate", "es la mejor"},
+    {"without fail", "no falla|atrapa siempre"},
+    {"high-grade", "es muy buena"},
+    {"high grade", "es muy buena"},
+    {"very high", "que la superball"},
+    {"quality", "es buena"},
+    {"than a standard", "que la poke ball"},
+    {"capsule", "capsula"},
+    {"somewhat different", "algo distinta"},
+    {"comfortable", "acogedora"},
+    {"commemorate", "conmemorar"},
+    //  Healing (heal_rank, REVIVE/FULL RESTORE in the bag)
+    {"faint", "debilitado"},
+    {"revive", "revivir"},
+    {"revives a", "hace revivir"},
+    {" pp", " pp"},
+    {"level", "nivel"},
+    {"fully restores the hp and", "todos los ps y el estado"},
+    {"heals any status", "todos los ps y el estado"},
+    {"fully restores the hp", "restaura todos los ps"},
+    {"fully restores hp", "restaura todos los ps"},
+    {"fully restores", "restaura todos los ps"},
+    {"fully restore", "restaura todos los ps"},
+    {"fully", "todos los ps|todos sus ps"},
+    {" by ", "restaura "},
+    {"point", " ps "},
+    //  X items (x_item_matches)
+    {"base", "nutritiva"},
+    {"critical", "critico"},
+    {"reduction", "evita que bajen"},
+    {"in battle", "en combate"},
+    {"wears off", "desaparece"},
+    {"withdrawn", "al cambiar de"},
+    {"sp. atk", "at. esp"},
+    {"sp.atk", "at.esp"},
+    {"sp atk", "at esp"},
+    {"sp, atk", "at, esp"},
+    {"attack", "ataque"},
+    {"speed stat", "velocidad"},
+    {"speed", "velocidad|velocid"},
+    {"defense stat", "defensa"},
+    {"defense", "defensa"},
+    {"accuracy", "precision"},
+    //  Bag: key items and items
+    {"tms and", "mt y mo"},
+    {"holds tm", "mt y mo"},
+    {"and hms", "mt y mo"},
+    {"case that", "tubo que contiene"},
+    {"escape instantly", "huir de una cueva"},
+    {"durable rope", "resistente cuerda"},
+    {"or a dungeon", "sitios cerrados"},
+    {"prevents weak", "salvajes debiles"},
+    {"weak wild", "salvajes debiles"},
+    {"from appearing", "repele pokemon"},
+    {"raises the level", "aumenta 1 nivel"},
+    {"level of a", "aumenta 1 nivel"},
+    {"packed with energy", "rebosante de energia"},
+    {"share of", "puntos de exp|puntos de experiencia"},
+    {"evolve", "evolucionar"},
+    {"aroma", "aroma que libera"},
+    {"reduces", "baja algo la"},
+    {"base attack", "aumenta el ataque"},
+    {"base atta", "aumenta el ataq"},
+    {"base defense", "aumenta la defensa"},
+    {"base defen", "aumenta la defen"},
+    {"colored orange", "naranja"},
+    {"orange", "naranja"},
+    {"thunderbolt", "un trueno"},
+    {"light blue", "azul claro"},
+    {"clear light", "azul claro"},
+    {"leaf pattern", "una hoja"},
+    {"a leaf", "una hoja"},
+    {"night sky", "negra como"},
+    {"black as", "negra como"},
+    {"as the sun", "roja como"},
+    {"red as", "roja como"},
+    {"indicates trainers", "busca a los"},
+    {"want to battle", "quieren luchar"},
+    {"battery charges", "se carga al caminar"},
+    {"while traveling", "se carga al caminar"},
+    //  VS SEEKER results
+    {"charged enough", "no esta cargada"},
+    {"isn't charged", "no esta cargada"},
+    {"steps required", "te faltan"},
+    {"fully charge", "te faltan"},
+    {"within range", "no hay entrenadores"},
+    {"no trainers", "no hay entrenadores"},
+    {"turned off", "se ha apagado"},
+    {"ready for", "listos para"},
+    {"appear", "habra que esperar"},
+    {"other trainers", "otros entrenadores"},
+    //  Field moves (party menu descriptions)
+    {"fly", "lugar conocido"},
+    {"known town", "lugar conocido"},
+    {"cut", "corta arboles"},
+    {"tree", "corta arboles"},
+    {"grass", "hierba"},
+    {"travel", "nada por el agua"},
+    {"on water", "nada por el agua"},
+    {"boulder", "pesadas rocas"},
+    {"heavy", "pesadas rocas"},
+    {"light up", "ilumina"},
+    {"darkness", "zonas oscuras"},
+    {"shatter", "destroza rocas"},
+    {"cracked", "destroza rocas"},
+    {"waterfall", "remonta cascadas"},
+    {"climb", "remonta"},
+    //  Party: teaching a move
+    {"compatible", "incompatible"},
+    {"four", "cuatro"},
+    {"replace", "sustituir"},
+    {"wants", "quiere aprender"},
+    {"should", "sustituir"},
+    {"deleted", "olvid"},
+    {"replaced", "olvid|sustituir"},
+    {"replaced with", "sustituir"},
+    {"should a move", "sustituir"},
+    {"learned", "aprendio"},
+    {"time to use", "cada cosa en su|su momento"},
+    {"isn't the time", "cada cosa en su|su momento"},
+    {"the time to", "cada cosa en su|su momento"},
+    //  Trash cans (Vermilion gym)
+    {"second", "segundo cierre"},
+    {"motorized", "puerta mecanica"},
+    {"door opened", "puerta mecanica"},
+    {"reset", "reajustadas"},
+    {"first", "primer cierre"},
+    {"turn it on", "pulsalo"},
+    //  Ferry
+    {"sevii", "archi7|archi 7"},
+    {"navel", "ombligo"},
+    {"birth", "origen"},
+    {"island", "isla"},
+    {"other", "mas destinos"},
+    {"exit", "salir"},
+    {"rock", "roca"},
+    //  Mail and held items
+    {"mail", "carta|que quieres hacer?"},
+    {"mai1", "carta|que quieres hacer?"},
+    {"mall", "carta|que quieres hacer?"},
+    {"remove", "quita la carta"},
+    {"please", "quita la carta"},
+    {"send", "enviar"},
+    {"remov", "enviar la|quita la"},
+    {"pc", "pc"},
+    {"full", "esta lleno|esta llena"},
+    {"sent", "enviad"},
+    {"item", "con el"},
+    {"do wh", "que quieres hacer"},
+    {"holding", "no lleva"},
+    {"anything", "no lleva"},
+    {"received", "recibiste|recibio|obtuvo|has recibido"},
+    {"share", "repartir"},
+    {"from", "recibiste|recibio"},
+    {"was sent", "fue enviad|se envio"},
+    //  New game
+    {"rival", "rival"},
+    {"your", "llamas|como te"},
+    {"your name is", "te llamas"},
+    {"was it", " era "},
+    {"played with", "jugando"},
+    {"time to go", "en marcha"},
+    {"let's go", "adelante"},
+    {"lets go", "adelante"},
+    {"adventures", "aventuras"},
+    //  Saving
+    {"saving", "guardando"},
+    {"turn off", "no apagues"},
+    {"the power", "no apagues"},
+    {"saved the", "guardo la partida|ha guardado"},
+    {"sure", "seguro"},
+    {"overwrite", "sobrescribir"},
+    {"arning", "atencion"},
+    {"different", "ya hay una partida"},
+    {"game file", "partida guardada"},
+    {"other file", "los otros datos"},
+    {"adventure", "perderas los datos"},
+    {"entirely", "perderas los datos"},
+    {"will be", "perderas"},
+    {"wore off", "dejado de hacer efecto|se agoto"},
+    {"effect wore", "dejado de hacer efecto"},
+    //  PC
+    {"booted", "encendio el pc"},
+    {"which pc", "a que pc"},
+    {"be accessed", "a que pc"},
+    {"should be", "a que pc"},
+    {"accessed", "accedio|acceso"},
+    {"storage system", "sistema de almacenamiento"},
+    {"system opened", "sistema de almacenamiento"},
+    {"can't take", "equipo esta completo|solo llevas"},
+    {"cant take", "equipo esta completo|solo llevas"},
+    {"any more", "equipo esta completo"},
+    {"the last", "solo llevas"},
+    {"withdraw", "sacar"},
+    {"deposit", "dejar"},
+    {"stored in", "ordenar"},
+    {"that are stored", "ordenar"},
+    {"items held", "mover objetos|mover los objetos"},
+    {"move items", "mover objetos|mover los objetos"},
+    {"held by", "mover objetos|mover los objetos"},
+    {"see you", "hasta otra|hasta pronto"},
+    {"box operations", "hacer mas cambios|mas cambios"},
+    {"continue box", "hacer mas cambios|mas cambios"},
+    {"exit from", "salir de la caja"},
+    //  Fishing
+    {"beat-up", "nada nueva"},
+    {"beat up", "nada nueva"},
+    {"beatup", "nada nueva"},
+    {"old and beat", "nada nueva"},
+    {"good-quality", "buena calidad|una buena cana"},
+    {"good quality", "buena calidad|una buena cana"},
+    {"goodquality", "buena calidad|una buena cana"},
+    {"new, good", "una buena cana"},
+    {"new good", "una buena cana"},
+    {"high-tech", "alta tecnologia|la mejor cana"},
+    {"high tech", "alta tecnologia|la mejor cana"},
+    {"hightech", "alta tecnologia|la mejor cana"},
+    {"awesome", "la mejor cana"},
+    {"time and place", "cada cosa en su|su momento|consejo de oak"},
+    {"but not now", "cada cosa en su|su momento"},
+    {"for everything", "consejo de oak"},
+    {"hook", "anzuelo"},
+    {"nibble", "no pican"},
+    {"not even", "no pican"},
+    {"got away", "se escapo|se ha escapado"},
+    {"fishing rod", "para pescar|todo tipo de aguas"},
+    {"body of water", "todo tipo de aguas|para pescar"},
+    {"to fish for", "pesca pokemon|para pescar"},
+    };
+    return words;
+}
+
+const std::vector<StoryWord>& no_words(){
+    static const std::vector<StoryWord> words;
+    return words;
+}
+
+//  The table of a language as a map, built once.
+struct WordMap{
+    std::vector<std::pair<std::string_view, std::vector<std::string>>> entries;
+
+    explicit WordMap(const std::vector<StoryWord>& table){
+        for (const StoryWord& word : table){
+            std::vector<std::string> parts;
+            const std::string all = word.words;
+            size_t start = 0;
+            while (start <= all.size()){
+                const size_t bar = all.find('|', start);
+                std::string part = all.substr(start, bar == std::string::npos ? std::string::npos : bar - start);
+                if (!part.empty()){
+                    parts.emplace_back(std::move(part));
+                }
+                if (bar == std::string::npos){
+                    break;
+                }
+                start = bar + 1;
+            }
+            entries.emplace_back(word.english, std::move(parts));
+        }
+    }
+    const std::vector<std::string>* find(std::string_view english) const{
+        for (const auto& entry : entries){
+            if (entry.first == english){
+                return &entry.second;
+            }
+        }
+        return nullptr;
+    }
+};
+
+const WordMap& word_map(Language language){
+    static const WordMap spanish(spanish_words());
+    static const WordMap none(no_words());
+    switch (language){
+    case Language::Spanish:
+        return spanish;
+    default:
+        return none;
+    }
+}
+
+//  One character of UTF-8 text from "i" on (i moves past it), as the plain
+//  letter it is without its accent: nothing for the inverted ! and ?, the bytes as they
+//  are for what is not Latin.
+std::string fold_char(const std::string& text, size_t& i){
+    const unsigned char c = (unsigned char)text[i];
+    if (c < 0x80){
+        i++;
+        if (c == '\n' || c == '\r' || c == '\t'){
+            return " ";
+        }
+        return std::string(1, (char)std::tolower(c));
+    }
+    //  Two bytes: U+0080 .. U+07FF.
+    if ((c & 0xe0) == 0xc0 && i + 1 < text.size()){
+        const unsigned code = ((c & 0x1fu) << 6) | ((unsigned char)text[i + 1] & 0x3fu);
+        const std::string bytes = text.substr(i, 2);
+        i += 2;
+        switch (code){
+        case 0xa1: case 0xbf:   //  The inverted ! and ?
+            return "";
+        case 0xaa:              //  The small a above
+            return "a";
+        case 0xba:              //  The small o above (2.o)
+            return "o";
+        default:;
+        }
+        //  U+00C0 .. U+00FF: the letter under the accent.
+        static const char LATIN[] =
+            "aaaaaaaceeeeiiii"  //  C0 .. CF
+            "dnooooo ouuuuyts"  //  D0 .. DF
+            "aaaaaaaceeeeiiii"  //  E0 .. EF
+            "dnooooo ouuuuyty"; //  F0 .. FF
+        if (code >= 0xc0 && code <= 0xff){
+            const char letter = LATIN[code - 0xc0];
+            return letter == ' ' ? bytes : std::string(1, letter);
+        }
+        return bytes;
+    }
+    //  Longer: as it is (Japanese, the three dots).
+    size_t length = 1;
+    if ((c & 0xf0) == 0xe0){
+        length = 3;
+    }else if ((c & 0xf8) == 0xf0){
+        length = 4;
+    }
+    const std::string bytes = text.substr(i, length);
+    i += length;
+    return bytes;
+}
+
+
+}
+
+
+
+void story_set_language(Language language){
+    game_language.store(story_language_supported(language) ? language : Language::English);
+}
+Language story_language(){
+    return game_language.load();
+}
+
+bool story_language_supported(Language language){
+    return language == Language::English || language == Language::Spanish;
+}
+
+std::string story_fold(const std::string& text){
+    std::string ret;
+    ret.reserve(text.size());
+    size_t i = 0;
+    while (i < text.size()){
+        const std::string part = fold_char(text, i);
+        //  One space for any run of them.
+        if (part == " " && (ret.empty() || ret.back() == ' ')){
+            continue;
+        }
+        ret += part;
+    }
+    while (!ret.empty() && ret.back() == ' '){
+        ret.pop_back();
+    }
+    return ret;
+}
+
+size_t story_find(const std::string& text, const char* english, size_t* length){
+    const Language language = game_language.load();
+    if (language != Language::English){
+        const std::vector<std::string>* words = word_map(language).find(english);
+        if (words != nullptr){
+            size_t best = std::string::npos;
+            size_t best_length = 0;
+            for (const std::string& word : *words){
+                const size_t at = text.find(word);
+                if (at < best){
+                    best = at;
+                    best_length = word.size();
+                }
+            }
+            if (length != nullptr){
+                *length = best_length;
+            }
+            return best;
+        }
+        std::lock_guard<std::mutex> lg(missing_lock);
+        missing_words.insert(english);
+    }
+    if (length != nullptr){
+        *length = std::char_traits<char>::length(english);
+    }
+    return text.find(english);
+}
+
+bool story_says(const std::string& text, const char* english){
+    return story_find(text, english) != std::string::npos;
+}
+bool story_says(const std::string& text, const std::string& english){
+    return story_find(text, english.c_str()) != std::string::npos;
+}
+
+std::vector<std::string> story_words_missing(){
+    std::lock_guard<std::mutex> lg(missing_lock);
+    return std::vector<std::string>(missing_words.begin(), missing_words.end());
+}
+
+Language story_language_from_menu(const std::string& text, int needed){
+    //  The words of the load menu (CONTINUE, NEW GAME, OPTION) and of the
+    //  start menu (BAG, SAVE, EXIT) in each language of the game, as whole
+    //  words (main_menu.c, start_menu.c; the game's own text). Not the
+    //  German start menu's OPTION: the same as the English word.
+    struct MenuWords{
+        Language language;
+        std::vector<const char*> words;
+    };
+    static const MenuWords MENUS[] = {
+        {Language::English, {"continue", "new game", "option", "bag", "save", "exit"}},
+        {Language::Spanish, {"continuar", "partida nueva", "opciones", "mochila", "guardar", "salir"}},
+        {Language::French,  {"continuer", "nouvelle partie", "options", "sac", "sauver", "retour"}},
+        {Language::German,  {"weiter", "neues spiel", "optionen", "beutel", "sichern", "beenden"}},
+        {Language::Italian, {"continua", "nuovo gioco", "opzioni", "zaino", "salva", "esci"}},
+    };
+    //  " word word ": letters and digits, one space between.
+    std::string words = " ";
+    for (char c : story_fold(text)){
+        const bool letter = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
+        if (letter){
+            words += c;
+        }else if (words.back() != ' '){
+            words += ' ';
+        }
+    }
+    if (words.back() != ' '){
+        words += ' ';
+    }
+    Language best = Language::None;
+    int most = 0;
+    bool tie = false;
+    for (const MenuWords& menu : MENUS){
+        int count = 0;
+        for (const char* word : menu.words){
+            count += words.find(std::string(" ") + word + " ") != std::string::npos ? 1 : 0;
+        }
+        if (count > most){
+            best = menu.language;
+            most = count;
+            tie = false;
+        }else if (count == most && count > 0){
+            tie = true;
+        }
+    }
+    return most >= needed && !tie ? best : Language::None;
+}
+
+const std::vector<StoryWord>& story_word_table(Language language){
+    switch (language){
+    case Language::Spanish:
+        return spanish_words();
+    default:
+        return no_words();
+    }
+}
+
+
+
+std::string story_words_test_failures(){
+    std::string failures;
+    auto check = [&](bool ok, const std::string& what){
+        if (!ok){
+            failures += what + "\n";
+        }
+    };
+    const Language before = story_language();
+
+    //  The folding: case, accents, the inverted marks, line breaks.
+    check(story_fold("\xc2\xa1" "Subi\xc3\xb3 al NIVEL\n12!") == "subio al nivel 12!", "fold: " + story_fold("\xc2\xa1" "Subi\xc3\xb3 al NIVEL\n12!"));
+    check(story_fold("POK\xc3\xa9MON  \xc2\xbf" "Qu\xc3\xa9?") == "pokemon que?", "fold: " + story_fold("POK\xc3\xa9MON  \xc2\xbf" "Qu\xc3\xa9?"));
+    check(story_fold("Ca\xc3\xb1" "a") == "cana", "fold: the n with tilde");
+
+    //  English: the English words themselves.
+    story_set_language(Language::English);
+    check(story_says("charmander grew to lv. 12!", "grew to"), "English: grew to");
+    check(!story_says("charmander subio al nivel 12!", "grew to"), "English: no Spanish words");
+    size_t length = 0;
+    check(story_find("it restores the hp by 200 points", " by ", &length) == 18 && length == 4, "English: find with length");
+
+    //  Spanish: the table (the game's own lines, folded).
+    story_set_language(Language::Spanish);
+    check(story_language() == Language::Spanish, "Spanish: set");
+    check(story_says(story_fold("\xc2\xa1" "CHARMANDER subi\xc3\xb3 al nivel 12!"), "grew to"), "Spanish: grew to");
+    check(story_says(story_fold("\xc2\xa1" "Derrotaste a ENTRENADOR BRUNO!"), "defeated"), "Spanish: defeated");
+    check(story_says(story_fold("\xc2\xbf" "Usas el siguiente POK\xc3\xa9MON?"), "next"), "Spanish: next");
+    check(story_says(story_fold("Medicina en spray, que cura heridas y restaura 200 PS de un POK\xc3\xa9MON."), "point"), "Spanish: point");
+    length = 0;
+    const std::string potion = story_fold("restaura 200 PS de un POK\xc3\xa9MON.");
+    const size_t at = story_find(potion, " by ", &length);
+    check(at == 0 && potion.substr(at + length, 3) == "200", "Spanish: the number after the words of \" by \"");
+    check(!story_says(story_fold("Es la mejor. Atrapa siempre al POK\xc3\xa9MON."), "camouflage"), "Spanish: no camouflage in the Master Ball");
+    //  A word without Spanish: the English one, and the list says so.
+    check(story_says("no such words xyzzy", "xyzzy"), "Spanish: an English word without Spanish");
+    bool listed = false;
+    for (const std::string& word : story_words_missing()){
+        listed |= word == "xyzzy";
+    }
+    check(listed, "Spanish: the missing word is listed");
+    {
+        std::lock_guard<std::mutex> lg(missing_lock);
+        missing_words.erase("xyzzy");
+    }
+
+    //  The table: every entry folded already (lower case ASCII, no "|" at
+    //  either end, no empty alternative), no English words twice.
+    std::set<std::string> seen;
+    for (const StoryWord& word : story_word_table(Language::Spanish)){
+        const std::string words = word.words;
+        bool plain = !words.empty() && words.front() != '|' && words.back() != '|' && words.find("||") == std::string::npos;
+        for (char c : words){
+            plain &= (unsigned char)c < 0x80 && !(c >= 'A' && c <= 'Z');
+        }
+        check(plain, std::string("table: not folded: ") + word.english);
+        check(seen.insert(word.english).second, std::string("table: twice: ") + word.english);
+    }
+    check(story_word_table(Language::English).empty(), "table: none for English");
+
+    //  The menus.
+    check(story_language_from_menu("CONTINUE NEW GAME OPTION", 2) == Language::English, "menu: English load menu");
+    check(story_language_from_menu("CONTINUAR PARTIDA NUEVA OPCIONES", 2) == Language::Spanish, "menu: Spanish load menu");
+    check(story_language_from_menu("POK\xc3\xa9" "DEX POK\xc3\xa9MON MOCHILA ROJO GUARDAR OPCIONES SALIR", 2) == Language::Spanish, "menu: Spanish start menu");
+    check(story_language_from_menu("CONTINUER NOUVELLE PARTIE OPTIONS", 2) == Language::French, "menu: French load menu");
+    check(story_language_from_menu("POK\xc3\xa9" "DEX POK\xc3\xa9MON BEUTEL ROT SICHERN OPTION. BEENDEN", 2) == Language::German, "menu: German start menu");
+    check(story_language_from_menu("CONTINUA NUOVO GIOCO OPZIONI", 2) == Language::Italian, "menu: Italian load menu");
+    check(story_language_from_menu("the dots ...", 2) == Language::None, "menu: nothing");
+    check(story_language_from_menu("SALIR", 2) == Language::None, "menu: one word is not enough");
+
+    //  Unsupported languages read as English.
+    story_set_language(Language::French);
+    check(story_language() == Language::English, "French: English words");
+
+    story_set_language(before);
+    return failures;
+}
+
+
+}
+}
+}

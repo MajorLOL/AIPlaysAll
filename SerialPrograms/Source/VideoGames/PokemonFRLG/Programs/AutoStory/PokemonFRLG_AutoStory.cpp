@@ -45,6 +45,9 @@
 #include "Pokemon/Pokemon_Strings.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Navigation.h"
 #include "AIPlaysAll/AIPlaysAll_AutoRestart.h"
+#include "AIPlaysAll/AIPlaysAll_Commentary.h"
+#include "AIPlaysAll/AIPlaysAll_Twitch.h"
+#include "AIPlaysAll/AIPlaysAll_ShinyClip.h"
 #include "AIPlaysAll/AIPlaysAll_StoryProgress.h"
 #include "AIPlaysAll/AIPlaysAll_TwitchChannel.h"
 #include "AIPlaysAll/AIPlaysAll_FrlgMemory.h"
@@ -60,6 +63,7 @@
 #include "PokemonFRLG_AutoStoryFishing.h"
 #include "PokemonFRLG_AutoStoryMemory.h"
 #include "PokemonFRLG_AutoStoryNewGame.h"
+#include "PokemonFRLG_AutoStoryWords.h"
 #include "PokemonFRLG_AutoStoryTimes.h"
 #include "PokemonFRLG_AutoStory.h"
 
@@ -324,6 +328,20 @@ AutoStory::AutoStory()
         },
         LockMode::LOCK_WHILE_RUNNING,
         GameVersion::FIRERED
+    )
+    , GAME_LANGUAGE(
+        "<b>Game language:</b><br>The language of your game: the program reads the game's text in it. "
+        "Automatic: the program reads the words of the load menu (CONTINUE, NEW GAME) as the game starts, "
+        "or of the start menu (it presses START and B once, in the overworld); if that fails, English, and "
+        "the log says so. English and Spanish for now. <b>Spanish is new and experimental:</b> its words "
+        "are the game's own Spanish text, but it has not been played on a console yet.",
+        {
+            {GameLanguage::AUTOMATIC, "auto", "Automatic (from the game's menus)"},
+            {GameLanguage::ENGLISH,   "eng",  "English"},
+            {GameLanguage::SPANISH,   "spa",  "Spanish"},
+        },
+        LockMode::LOCK_WHILE_RUNNING,
+        GameLanguage::AUTOMATIC
     )
     , FOSSIL(
         "<b>Fossil at Mt. Moon:</b><br>Super Nerd Miguel lets you take one of two fossils (C2_02) and keeps "
@@ -605,6 +623,7 @@ AutoStory::AutoStory()
     PA_ADD_OPTION(STOP_AFTER_CURRENT);
     PA_ADD_OPTION(STARTER);
     PA_ADD_OPTION(GAME_VERSION);
+    PA_ADD_OPTION(GAME_LANGUAGE);
     PA_ADD_OPTION(FOSSIL);
     PA_ADD_OPTION(NEW_GAME);
     PA_ADD_OPTION(PLAYER_NAME);
@@ -1174,6 +1193,7 @@ void AutoStory::run_segment(
             const std::string badge = AIPlaysAll::badge_of_title(label);
             if (!badge.empty() && badge == AIPlaysAll::badge_of_title(segment.title)){
                 AIPlaysAll::story_progress_badge(badge);
+                AIPlaysAll::Commentary::comment_on(AIPlaysAll::Commentary::Event::BADGE, badge + " Badge");
             }
         }
         if (step.type != StepType::WALK && step.type != StepType::WAIT){
@@ -1435,6 +1455,12 @@ void AutoStory::run_segment(
                     env.log(label + " was left for later: no longer.", COLOR_BLUE);
                 }
                 env.log(label + " caught!", COLOR_BLUE);
+                //  A highlight on Twitch: a clip of the catch with its title
+                //  (AIPlaysAll_TwitchChannel.h). The throws and the shakes
+                //  take a while: 45 seconds.
+                AIPlaysAll::Twitch::channel_highlight(
+                    AIPlaysAll::shiny_species_text(rt.battle.legendary_species) + " caught!", 45
+                );
                 if (!rt.battle.wild_run){
                     //  The team is worn out from it (some fainted): no
                     //  fights on the way back.
@@ -1469,6 +1495,11 @@ void AutoStory::run_segment(
                 ~NoItems(){ rt.battle.heal_in_battle = before; }
             } no_items(rt, trainer && league_again_segment(segment.id));
             StoryBattleResult result = story_battle(rt, trainer ? StoryBattleKind::TRAINER : StoryBattleKind::WILD_RUN, label);
+            if (result == StoryBattleResult::WON && trainer && rt.battle.scene_after){
+                //  The Champion is beaten: a highlight on Twitch, the last
+                //  minute of the battle (AIPlaysAll_TwitchChannel.h).
+                AIPlaysAll::Twitch::channel_highlight("Champion beaten! On to the Hall of Fame", 60);
+            }
             if (result == StoryBattleResult::NO_BATTLE && trainer && rt.last_leg_dark &&
                 rt.trainer_battles == rt.trainer_battles_before_leg
             ){
@@ -2470,6 +2501,7 @@ void AutoStory::run_segment(
             //  the reset below does again).
             if (step.p0 > 0){
                 env.log("Hall of Fame and credits: A now and then, then the save the game made is loaded.", COLOR_BLUE);
+                AIPlaysAll::Commentary::comment_on(AIPlaysAll::Commentary::Event::CHAMPION, "");
             }else{
                 env.log("Loading the save again (the map as the game sets it up).", COLOR_BLUE);
             }
@@ -2924,6 +2956,22 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
 
     StoryRuntime rt(env.console, context);
     rt.fossil = fossil;
+    //  The game's language: the words its text is read with. Automatic:
+    //  English until the load menu or the start menu says otherwise
+    //  (story_find_language()).
+    switch ((GameLanguage)GAME_LANGUAGE){
+    case GameLanguage::AUTOMATIC:
+        story_set_language(Language::English);
+        rt.find_language = true;
+        break;
+    case GameLanguage::ENGLISH:
+        story_set_language(Language::English);
+        break;
+    case GameLanguage::SPANISH:
+        story_set_language(Language::Spanish);
+        env.log("Game language: Spanish (experimental).", COLOR_BLUE);
+        break;
+    }
     //  The counters Steps, Wild Battles, Trainer Battles and Shinies: after
     //  each battle and each step, and as the program ends (also by a stop or
     //  an error): the message "Program stopped" reads them after that.
@@ -3453,6 +3501,15 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 "was saved."
             );
         }
+    }
+    if (rt.find_language && !story_find_language_in_start_menu(rt)){
+        //  Not at the load menu (no reset at the start), nor in the start
+        //  menu: English, as before.
+        rt.find_language = false;
+        env.log(
+            "Game language: not found on the screen; English. Choose it under \"Game language\" if it is another.",
+            COLOR_ORANGE
+        );
     }
     {
         //  Once there is a starter, it must lead.
@@ -4107,6 +4164,9 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 //  the whole League again.
                 rt.whited_out = false;
                 league_losses++;
+                AIPlaysAll::Commentary::comment_on(
+                    AIPlaysAll::Commentary::Event::BATTLE_LOST, AIPlaysAll::Twitch::place_for_viewers(segment.title)
+                );
                 const uint16_t extra = (uint16_t)std::min(30, (int)(uint16_t)EXTRA_LEVELS + 3);
                 EXTRA_LEVELS.set(extra);
                 env.log(
@@ -4149,6 +4209,11 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             }
             const bool whited_out = rt.whited_out;
             rt.whited_out = false;
+            if (whited_out){
+                AIPlaysAll::Commentary::comment_on(
+                    AIPlaysAll::Commentary::Event::BATTLE_LOST, AIPlaysAll::Twitch::place_for_viewers(segment.title)
+                );
+            }
             rt.talk_alt_back = DPAD_NONE;      //  The save is loaded again.
             //  The first walk since the start failed: the save is probably
             //  not where the start step expects the player (C15_01, made
@@ -4416,6 +4481,9 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                     }
                     env.log("Twitch: " + where + " failed twice. A rescue mission: the save is loaded, the chat gives a tip, and Claude tries.", COLOR_PURPLE);
                     reset_to_save();
+                    AIPlaysAll::Commentary::comment_on(
+                        AIPlaysAll::Commentary::Event::RESCUE, AIPlaysAll::Twitch::place_for_viewers(where)
+                    );
                     const AIPlaysAll::Twitch::Choice tip = twitch->rescue_vote(where, context);
                     const ChatDeviationResult rescue = play_chat_deviation(
                         env, context, *twitch, AIPlaysAll::Twitch::global_twitch_settings(),
@@ -4492,6 +4560,9 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                             COLOR_PURPLE
                         );
                         AIPlaysAll::story_progress_note("Stuck: Claude tries to get past " + where);
+                        AIPlaysAll::Commentary::comment_on(
+                            AIPlaysAll::Commentary::Event::RESCUE, AIPlaysAll::Twitch::place_for_viewers(where)
+                        );
                         reset_to_save();
                         const StoryRescueResult rescue = play_story_rescue(
                             env, context, story_rescue_goal(where, path, last_failure, limit_ms),

@@ -50,7 +50,7 @@ When something goes wrong, please send us:
 4. **What you saw.** The console, the board, the capture card, the game, and what happened on the screen. A phone video of the TV helps a lot.
 5. **The self-test**, if the problem is with the picture, the board or the sound: **About**, **Run the self-test**, then **Copy the report**.
 
-Open a [bug report on GitHub](https://github.com/MajorLOL/AIPlaysAll/issues/new?template=bug_report.yml): its form asks for each of these, and you can drag the files and pictures into it. Or post them in #bug-reports on the [AIPlaysAll Discord](https://discord.gg/Nph2NBR4cr), or send them to the person who gave you the build.
+The quickest way: **Report on GitHub** on the error card of the programs page. Your browser opens the bug report form already filled in (build, program, console, board and card, the error, the last save; no folder or account name), and the test log zip is copied: press Ctrl+V in the field *Debug report*, look it over and press **Submit**. You need a GitHub account; the program sends nothing by itself. You can also open a [bug report on GitHub](https://github.com/MajorLOL/AIPlaysAll/issues/new?template=bug_report.yml) by hand: its form asks for each of these, and you can drag the files and pictures into it. Or post them in #bug-reports on the [AIPlaysAll Discord](https://discord.gg/Nph2NBR4cr), or send them to the person who gave you the build.
 
 ## More
 

@@ -1,0 +1,11 @@
+{
+ "@what": "AIPlaysAll: Koop mit Gamepads dieses PCs (neben Spielern über das Internet) und die Schaltfläche Koop in der oberen Leiste, in dieser Sprache.",
+ "Co-op": "Koop",
+ "Co-op: players 2, 3 and 4": "Koop: Spieler 2, 3 und 4",
+ "Played with:": "Gespielt mit:",
+ "A friend over the internet (link and code)": "Ein Freund über das Internet (Link und Code)",
+ "Gamepad on this computer: %1": "Gamepad an diesem Computer: %1",
+ "Gamepads of this computer are not in this build": "Gamepads dieses Computers sind nicht in diesem Build",
+ "Gamepad connected: %1": "Gamepad verbunden: %1",
+ "Gamepad not connected: %1": "Gamepad nicht verbunden: %1"
+}

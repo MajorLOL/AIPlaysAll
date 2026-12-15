@@ -32,7 +32,9 @@ namespace AIPlaysAll{
 namespace Twitch{
 
 
-const char* const TWITCH_LOGIN_SCOPES = "chat:read chat:edit channel:manage:broadcast clips:edit";
+//  (user:manage:whispers since 14 December 2026: the link of a viewer's
+//  turn in co-op goes by whisper, AIPlaysAll_RemotePlayChat.h.)
+const char* const TWITCH_LOGIN_SCOPES = "chat:read chat:edit channel:manage:broadcast clips:edit user:manage:whispers";
 
 
 namespace{
@@ -40,6 +42,12 @@ namespace{
 //  A clip at most this often (Twitch takes a moment to make one, and a
 //  stream full of clips helps nobody).
 const int64_t CLIP_EVERY_MS = 60 * 1000;
+//  A highlight waits for no minute, only for this (two at once are the
+//  same moment).
+const int64_t HIGHLIGHT_EVERY_MS = 10 * 1000;
+//  The length of a clip that is no highlight (a shiny, a detour): Twitch's
+//  own default.
+const int CLIP_SECONDS = 30;
 //  After the token or the account did not do: asked again this much later.
 const int64_t RETRY_PREPARE_MS = 10 * 60 * 1000;
 
@@ -127,6 +135,21 @@ Answer ask(
     return out;
 }
 
+std::string one_line(const std::string& text){
+    std::string out;
+    for (char c : text){
+        const char d = c == '\r' || c == '\n' || c == '\t' ? ' ' : c;
+        if (d == ' ' && (out.empty() || out.back() == ' ')){
+            continue;
+        }
+        out += d;
+    }
+    while (!out.empty() && out.back() == ' '){
+        out.pop_back();
+    }
+    return out;
+}
+
 //  The ChannelActions that runs now, for channel_marker()/channel_clip().
 std::mutex& current_lock(){
     static std::mutex lock;
@@ -140,6 +163,31 @@ ChannelActions*& current(){
 }
 
 
+std::string clip_title(const std::string& what, const std::string& game){
+    std::string name = one_line(game);
+    //  "Pokemon FireRed: AutoStory" -> "Pokemon FireRed AutoStory".
+    for (size_t at = name.find(": "); at != std::string::npos; at = name.find(": ")){
+        name.erase(at, 1);
+    }
+    const std::string text = one_line(what);
+    if (name.empty()){
+        return cut_utf8(text, 100);
+    }
+    if (text.empty()){
+        return cut_utf8(name, 100);
+    }
+    return cut_utf8(text + " | " + name, 100);
+}
+
+int clip_seconds(int seconds){
+    return std::min(60, std::max(5, seconds));
+}
+
+std::string clip_chat_line(const std::string& title, const std::string& id){
+    return "Clip: " + one_line(title) + " https://clips.twitch.tv/" + id;
+}
+
+
 
 ChannelActions::ChannelActions(Logger& logger, std::string game)
     : m_logger(logger)
@@ -149,6 +197,7 @@ ChannelActions::ChannelActions(Logger& logger, std::string game)
     , m_title(stream_title_of(global_twitch_settings().STREAM_TITLE, m_game))
     , m_markers(global_twitch_settings().MARKERS)
     , m_clips(global_twitch_settings().CLIPS)
+    , m_clip_chat(global_twitch_settings().CLIP_CHAT)
 {
     if (!m_info && !m_markers && !m_clips){
         return;
@@ -227,6 +276,18 @@ void ChannelActions::clip(const std::string& what){
     add(std::move(job));
 }
 
+void ChannelActions::highlight(const std::string& what, int seconds){
+    if ((!m_markers && !m_clips) || what.empty()){
+        return;
+    }
+    Job job;
+    job.clip = m_clips;
+    job.highlight = true;
+    job.seconds = clip_seconds(seconds);
+    job.text = what;
+    add(std::move(job));
+}
+
 void channel_marker(const std::string& what){
     std::lock_guard<std::mutex> lg(current_lock());
     if (current() != nullptr){
@@ -237,6 +298,12 @@ void channel_clip(const std::string& what){
     std::lock_guard<std::mutex> lg(current_lock());
     if (current() != nullptr){
         current()->clip(what);
+    }
+}
+void channel_highlight(const std::string& what, int seconds){
+    std::lock_guard<std::mutex> lg(current_lock());
+    if (current() != nullptr){
+        current()->highlight(what, seconds);
     }
 }
 
@@ -301,6 +368,7 @@ void ChannelActions::run(){
     BadgeWatch badges;
     int64_t badges_checked = 0;
     int64_t clipped_at = -CLIP_EVERY_MS;
+    int64_t highlighted_at = -HIGHLIGHT_EVERY_MS;
     bool offline_said = false;
 
     while (true){
@@ -328,7 +396,7 @@ void ChannelActions::run(){
                 if (story.game == m_game){
                     for (size_t i : badges.new_badges(story)){
                         if (i < story.badges.size()){
-                            clip(story.badges[i] + " Badge won");
+                            highlight(story.badges[i] + " Badge won!", 60);
                         }
                     }
                 }
@@ -436,18 +504,41 @@ void ChannelActions::run(){
                 }
             }
         }
-        if (job.clip && may_clip && now >= clipped_at + CLIP_EVERY_MS){
-            QUrl url(helix + "clips");
-            QUrlQuery query;
-            query.addQueryItem("broadcaster_id", QString::fromStdString(user_id));
-            url.setQuery(query);
-            const Answer answer = ask(network, "POST", url, bearer, client_id, nullptr);
+        const bool clip_now = job.highlight
+            ? now >= highlighted_at + HIGHLIGHT_EVERY_MS
+            : now >= clipped_at + CLIP_EVERY_MS;
+        if (job.clip && may_clip && clip_now){
+            //  A title and a length of its own (Twitch's "title" and
+            //  "duration", 2025). A title AutoMod does not take (400): once
+            //  more without one, as before.
+            const std::string title = clip_title(job.text, m_game);
+            const int seconds = job.highlight ? job.seconds : CLIP_SECONDS;
+            auto make_clip = [&](bool titled){
+                QUrl url(helix + "clips");
+                QUrlQuery query;
+                query.addQueryItem("broadcaster_id", QString::fromStdString(user_id));
+                if (titled){
+                    query.addQueryItem("title", QString::fromStdString(title));
+                }
+                query.addQueryItem("duration", QString::number(seconds));
+                url.setQuery(query);
+                return ask(network, "POST", url, bearer, client_id, nullptr);
+            };
+            Answer answer = make_clip(true);
+            if (answer.status == 400){
+                twitch_debug().add("Twitch did not take the title \"" + title + "\" (" + answer.why() + "): the clip without one.");
+                answer = make_clip(false);
+            }
             const QJsonArray data = answer.json.value("data").toArray();
             if ((answer.status == 202 || answer.status == 200) && !data.isEmpty()){
                 clipped_at = now;
+                highlighted_at = now;
                 const std::string id = data.first().toObject().value("id").toString().toStdString();
-                twitch_debug().add("Clip of " + description + ": https://clips.twitch.tv/" + id);
+                twitch_debug().add("Clip of " + description + " (" + std::to_string(seconds) + " s): https://clips.twitch.tv/" + id);
                 m_logger.log("Twitch: clip of " + description + ": https://clips.twitch.tv/" + id, COLOR_BLUE);
+                if (m_clip_chat){
+                    say_in_program_chat(clip_chat_line(title, id));
+                }
             }else if (answer.status == 404){
                 if (!offline_said){
                     offline_said = true;
@@ -461,6 +552,64 @@ void ChannelActions::run(){
             }
         }
     }
+}
+
+
+WhisperResult send_whisper(const std::string& to_user_id, const std::string& text){
+    WhisperResult out;
+    if (to_user_id.empty() || text.empty()){
+        out.error = "nobody to whisper to";
+        return out;
+    }
+    std::string error;
+    if (!refresh_twitch_token(false, error)){
+        twitch_debug().add("Whisper: " + error, true);
+    }
+    const std::string token = bare(twitch_token());
+    if (token.empty()){
+        out.error = "no Twitch token is saved (Log in with Twitch in the panel Twitch)";
+        out.token_problem = true;
+        return out;
+    }
+    QNetworkAccessManager network;
+    const Answer check = ask(
+        network, "GET", QUrl("https://id.twitch.tv/oauth2/validate"),
+        QByteArray("OAuth ") + QByteArray::fromStdString(token), "", nullptr
+    );
+    if (check.status != 200){
+        out.error = "the token could not be checked (" + check.why() + ")";
+        out.token_problem = check.status == 401;
+        return out;
+    }
+    bool may_whisper = false;
+    for (const QJsonValue& scope : check.json.value("scopes").toArray()){
+        may_whisper = may_whisper || scope.toString() == "user:manage:whispers";
+    }
+    if (!may_whisper){
+        out.error = "the token may not whisper (no user:manage:whispers): press Log in with Twitch once more in the panel Twitch";
+        out.token_problem = true;
+        return out;
+    }
+    const std::string client_id = check.json.value("client_id").toString().toStdString();
+    const std::string from = check.json.value("user_id").toString().toStdString();
+    QUrl url("https://api.twitch.tv/helix/whispers");
+    url.setQuery(QString("from_user_id=%1&to_user_id=%2").arg(
+        QString::fromStdString(from), QString::fromUtf8(QUrl::toPercentEncoding(QString::fromStdString(to_user_id)))
+    ));
+    const QJsonObject body{{"message", QString::fromStdString(text)}};
+    const Answer answer = ask(
+        network, "POST", url, QByteArray("Bearer ") + QByteArray::fromStdString(token), client_id, &body
+    );
+    if (answer.status == 204 || answer.status == 200){
+        out.sent = true;
+        return out;
+    }
+    out.error = answer.why();
+    //  401: the token; 400 and 403: the phone of the account is not verified,
+    //  or the viewer takes no whispers from strangers; 429: too many.
+    out.token_problem = answer.status == 401;
+    out.viewer_problem = answer.status == 403 || answer.status == 400 || answer.status == 404;
+    return out;
 }
 
 

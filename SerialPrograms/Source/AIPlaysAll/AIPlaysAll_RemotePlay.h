@@ -105,6 +105,9 @@ constexpr uint8_t PAD_KEY = 4;
 constexpr uint8_t PAD_JPEG = 5;
 //  ... or for the sound as PCM, because it cannot unpack Opus (6).
 constexpr uint8_t PAD_PCM = 6;
+//  The page tells the delay it measured (the round trip of a ping): 7 and
+//  the milliseconds as 16 bits, little end first (3 bytes).
+constexpr uint8_t PAD_DELAY = 7;
 
 struct PadPacket{
     uint16_t sequence = 0;
@@ -143,6 +146,7 @@ enum class CodeCheck{
     WITHDRAWN,      //  ten wrong codes
     EXPIRED,        //  30 minutes without a player
     NONE,           //  no invitation open
+    USED,           //  a code for one join (a viewer's turn) that joined already
 };
 
 class Invite{
@@ -150,7 +154,10 @@ public:
     static constexpr int MAX_WRONG = 10;
     static constexpr int64_t UNUSED_MS = 30 * 60 * 1000;
 
-    void open(const std::string& code, int64_t now_ms);
+    //  "once": the code joins one time only (the turn of a viewer of the
+    //  chat, who might pass the link on): the page loaded again does not
+    //  get back in.
+    void open(const std::string& code, int64_t now_ms, bool once = false);
     void close();
     bool is_open() const{ return !m_code.empty(); }
     const std::string& code() const{ return m_code; }
@@ -165,6 +172,7 @@ private:
     int m_wrong = 0;
     bool m_withdrawn = false;
     bool m_used = false;
+    bool m_once = false;
 };
 
 
@@ -218,6 +226,12 @@ constexpr int SEATS = 3;
 using Target = std::function<std::string(const ControllerInputState& state)>;
 void set_target(Target target);
 void clear_target();
+//  Without a program, player 2 plays the board of this installation (the one
+//  the setup page shows) while invited or with a gamepad here (MajorLOL,
+//  15 December 2026). A program is about to open: that board is let go first
+//  (Windows gives a port to one program at a time), and stays let go a few
+//  seconds, until the program has set its own.
+void release_installation_board();
 //  A program runs on the console: nothing of player 2 reaches it.
 void set_busy(bool busy);
 
@@ -231,6 +245,20 @@ QWidget* make_remote_play_panel(QWidget* parent);
 //  The invitation is open (for the window: closing it ends the invitation).
 bool is_active();
 void stop_all();
+//  For the top bar, players 2, 3 and 4: -1 not used, 0 not active yet, 1 active
+//  (the board answers and the player is connected). GUI thread.
+std::vector<int> coop_lights();
+
+//  The delay of each player (players 2, 3 and 4), for the run health: for a
+//  friend over the internet the round trip of the line as their page measures
+//  it, for a gamepad here the time from the gamepad to the board (half the
+//  8 ms between two readings, and what the board takes to take a state).
+struct CoopDelay{
+    enum class Kind{ NONE, INTERNET, GAMEPAD };
+    Kind kind = Kind::NONE;
+    double ms = -1;     //  -1: not known (yet)
+};
+void coop_delays(CoopDelay out[SEATS]);
 
 //  For a test with a real browser on this computer: the invitation without
 //  the tunnel, whose page keeps the local addresses. The port of the page.
@@ -238,6 +266,34 @@ uint16_t start_local_for_test(std::string& code);
 //  And then a seat more (1 = player 3, 2 = player 4) with a board of the
 //  test's own. Its code.
 std::string open_seat_for_test(int seat, Target target);
+
+//  ---- for the turns of the chat's viewers (AIPlaysAll_RemotePlayChat.h)
+//
+//  All on the window's thread. A seat is 0 for player 2, 1 and 2 for
+//  players 3 and 4.
+
+//  The controller of the seat is in the panel (player 2 always).
+bool seat_added(int seat);
+//  A gamepad of this computer plays the seat.
+bool seat_has_gamepad(int seat);
+//  An invitation of the seat is open.
+bool seat_invited(int seat);
+//  Opens an invitation for the seat with a new code that joins once (and
+//  the tunnel, if it is not open yet); one that was open ends.
+void open_seat_once(int seat);
+//  Ends the invitation of the seat and its player.
+void close_seat(int seat);
+//  The link of the invitations, without the code; empty while the tunnel is
+//  being made.
+std::string invitation_link();
+//  Why the invitations could not be made (empty: they could).
+std::string invitation_error();
+std::string seat_code(int seat);
+//  The player over the internet is connected.
+bool seat_connected(int seat);
+//  The round trip to that player in milliseconds (-1: not known yet).
+int seat_delay_ms(int seat);
+
 
 //  The checks of --setup-test: the wire, the code, the server, and, in a build
 //  with libdatachannel, a whole connection on this computer.

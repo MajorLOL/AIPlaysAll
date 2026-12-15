@@ -117,22 +117,34 @@ jobs:
       #  5, an ARM laptop). It is experimental (built and tested here only)
       #  and not needed to merge: a pull request does not wait for it, and
       #  its failure does not stop the other builds.
+      #
+      #  On a pull request the macOS build is optional too ("optional" in its
+      #  name): GitHub often has no Apple Silicon runner free ("The job was
+      #  not acquired by Runner of type hosted even after multiple attempts",
+      #  PRs #568, #570, #571 and #572 on 14 December 2026), and a pull
+      #  request should not wait for one. When it does run and fails on the
+      #  code, fix it before merging all the same. On a push to main and by
+      #  hand it stays required: that build is the .dmg on the release.
       - name: Which builds
         id: matrix
         shell: bash
         env:
           EVENT: ${{ github.event_name }}
         run: |
-          MAIN='{"os":"ubuntu-24.04","name":"Linux","arch":"x86_64","experimental":false},{"os":"macos-15","name":"macOS","arch":"arm64","experimental":false}'
+          LINUX='{"os":"ubuntu-24.04","name":"Linux","arch":"x86_64","experimental":false}'
+          MAC='{"os":"macos-15","name":"macOS","arch":"arm64","experimental":false}'
+          MAC_PR='{"os":"macos-15","name":"macOS","arch":"arm64","experimental":true}'
           MORE='{"os":"ubuntu-24.04-arm","name":"Linux-ARM","arch":"aarch64","experimental":true}'
           if [ "$EVENT" = "pull_request" ]; then
-            echo "matrix={\"include\":[$MAIN]}" >> "$GITHUB_OUTPUT"
+            echo "matrix={\"include\":[$LINUX,$MAC_PR]}" >> "$GITHUB_OUTPUT"
           else
-            echo "matrix={\"include\":[$MAIN,$MORE]}" >> "$GITHUB_OUTPUT"
+            echo "matrix={\"include\":[$LINUX,$MAC,$MORE]}" >> "$GITHUB_OUTPUT"
           fi
 
+  #  ", optional" only on a pull request: the workflow "AIPlaysAll - Linux
+  #  build to the release" finds a push's builds by the end of the job name.
   build:
-    name: build (${{ matrix.os }}, ${{ matrix.name }})
+    name: build (${{ matrix.os }}, ${{ matrix.name }}${{ (github.event_name == 'pull_request' && matrix.experimental) && ', optional' || '' }})
     needs: version
     if: needs.version.outputs.build == 'yes'
     strategy:

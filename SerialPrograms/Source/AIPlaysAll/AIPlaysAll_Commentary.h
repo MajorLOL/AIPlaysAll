@@ -1,0 +1,140 @@
+/*  AIPlaysAll: a commentator on the stream
+ *
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
+ *  (https://github.com/PokemonAutomation/).
+ *
+ *  A short reaction (one or two sentences, English, no emoji) when something
+ *  happens that the program already knows of: a badge is won, a battle is
+ *  lost, a shiny shows up, the chat's vote is won, a detour ends, a rescue
+ *  mission starts, the Champion is beaten. It is written by Claude (the
+ *  smallest model, with the key of the panel "Claude") within a budget a day
+ *  and a number of lines an hour; without a key, over the budget, or when
+ *  Claude's line does not pass the checks, a line of the program's own is
+ *  used instead. (MajorLOL, 14 December 2026.)
+ *
+ *  Where it goes:
+ *    - a card at the bottom of the game on the picture of the stream without
+ *      OBS (AIPlaysAll_DirectStream.cpp), for SHOW_MS;
+ *    - the Twitch chat, when a program reads the chat with a token that may
+ *      answer (Twitch::Stream adds itself with add_chat_sink());
+ *    - spoken, when "Speak the commentary" is on: Windows' own voice (SAPI),
+ *      mixed into the sound of the stream without OBS. Not on Linux and Mac.
+ *
+ *  Off unless the option "Commentary" of the panel Twitch is on, and quiet
+ *  while nobody can see it (no stream without OBS, no chat to answer in).
+ *  Everything runs on a thread of its own: a program never waits for it.
+ *
+ *  What Claude writes is a line for viewers, never an instruction: it is cut
+ *  to one line, emoji and links go, and a line with a word of the built-in
+ *  list or of "Words that are not allowed" is replaced by the program's own.
+ *  What a viewer wrote (the idea of a detour) goes to Claude as data, marked
+ *  as such.
+ *
+ *  No Qt in this header: programs of the games include it.
+ *
+ */
+
+#ifndef PokemonAutomation_AIPlaysAll_Commentary_H
+#define PokemonAutomation_AIPlaysAll_Commentary_H
+
+#include <stddef.h>
+#include <stdint.h>
+#include <deque>
+#include <functional>
+#include <string>
+#include <vector>
+#include "AIPlaysAll_StoryProgress.h"
+
+namespace PokemonAutomation{
+namespace AIPlaysAll{
+namespace Commentary{
+
+
+enum class Event{
+    BADGE,              //  "Boulder Badge"
+    BATTLE_LOST,        //  where (may be empty)
+    SHINY,              //  "a shiny Pidgey"
+    VOTE_WON,           //  the idea that won the chat's vote
+    DETOUR_REACHED,     //  the idea, done
+    DETOUR_MISSED,      //  the idea, not done in time (or stopped)
+    RESCUE,             //  where the program is stuck
+    CHAMPION,           //  (nothing)
+};
+//  "badge won", for the prompt and the log.
+const char* event_name(Event event);
+
+
+//  Something happened: a line about it is made on the commentator's thread,
+//  if the option is on and someone can see it. Any thread, returns at once.
+void comment_on(Event event, const std::string& what);
+
+
+//  How long a line stays on the stream's picture.
+constexpr int64_t SHOW_MS = 12000;
+
+struct Line{
+    std::string text;
+    bool from_claude = false;
+    int64_t when = 0;           //  ms since 1970
+    uint64_t serial = 0;        //  counts up with each new line
+};
+//  The line the stream shows now (said less than SHOW_MS before "now", in ms
+//  since 1970). False: none.
+bool line_now(Line& out, int64_t now);
+
+
+//  The spoken commentary for the stream without OBS: up to "count" samples
+//  (mono, 48 kHz, -1 to 1) are written to "out"; returns how many. 0: no
+//  voice now. Any thread.
+size_t take_voice(float* out, size_t count);
+
+
+//  The Twitch chat: each line goes to every sink (Twitch::Stream::say()).
+uint64_t add_chat_sink(std::function<void(const std::string& line)> sink);
+void remove_chat_sink(uint64_t id);
+
+
+
+//  ---- The parts below are for the tests too. ----
+
+//  The program's own line for an event ("variant": which of a few).
+std::string standard_line(Event event, const std::string& what, size_t variant);
+
+//  What Claude wrote, made a line for viewers: one line, without quotes
+//  around it, markup, emoji or other letters outside plain ASCII (a few are
+//  written plainly: an e for an e with an accent, ' for a curly quote), at most "max_bytes" (cut at a word,
+//  with "...").
+std::string clean_line(const std::string& text, size_t max_bytes = 180);
+
+//  The line may go on the stream: not empty, no link, no @name, and no
+//  word of the built-in list or of "blocked" (lower case; as the chat's
+//  filter reads them: a word of letters as a whole word).
+bool line_allowed(const std::string& line, const std::vector<std::string>& blocked);
+
+//  What Claude is told: the instructions, and the event with where the
+//  story is ("story": story_progress(); "now" in ms since 1970).
+extern const char* const COMMENTATOR_INSTRUCTIONS;
+std::string commentary_prompt(Event event, const std::string& what, const StoryProgress& story, int64_t now);
+
+//  At most "per_hour" lines in any hour.
+class HourLimit{
+public:
+    //  True (and counted) if a line may be made at "now" (ms).
+    bool take(int64_t now, size_t per_hour);
+private:
+    std::deque<int64_t> m_times;
+};
+
+//  Claude may be asked: the budget of the day is above 0, and what was spent
+//  today and what a line may cost stay within it.
+bool spend_allowed(double spent_today, double day_budget, double estimate);
+
+//  The checks of this file: empty if all is well, else a line for each that
+//  failed. (Part of the Twitch checks: twitch_test_failures().)
+std::string commentary_test_failures();
+
+
+}
+}
+}
+#endif

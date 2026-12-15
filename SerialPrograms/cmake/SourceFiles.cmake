@@ -410,6 +410,10 @@ file(GLOB CORE_LIBRARY_SOURCES
 )
 
 file(GLOB LIBRARY_SOURCES
+    ../3rdParty/Monocypher-4.0.2/monocypher-ed25519.c
+    ../3rdParty/Monocypher-4.0.2/monocypher-ed25519.h
+    ../3rdParty/Monocypher-4.0.2/monocypher.c
+    ../3rdParty/Monocypher-4.0.2/monocypher.h
     ../3rdParty/ONNX/OnnxToolsPA.h
     ../3rdParty/QtWavFile/WavFile.cpp
     ../3rdParty/QtWavFile/WavFile.h
@@ -1617,6 +1621,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_BoardReady.h
     Source/AIPlaysAll/AIPlaysAll_Brownout.cpp
     Source/AIPlaysAll/AIPlaysAll_Brownout.h
+    Source/AIPlaysAll/AIPlaysAll_BugReport.cpp
+    Source/AIPlaysAll/AIPlaysAll_BugReport.h
     Source/AIPlaysAll/AIPlaysAll_ButtonMap.cpp
     Source/AIPlaysAll/AIPlaysAll_ButtonMap.h
     Source/AIPlaysAll/AIPlaysAll_CaptureCards.cpp
@@ -1629,8 +1635,14 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_CardFeed.h
     Source/AIPlaysAll/AIPlaysAll_Checkup.cpp
     Source/AIPlaysAll/AIPlaysAll_Checkup.h
+    Source/AIPlaysAll/AIPlaysAll_Commentary.cpp
+    Source/AIPlaysAll/AIPlaysAll_Commentary.h
     Source/AIPlaysAll/AIPlaysAll_MoreCheckups.cpp
     Source/AIPlaysAll/AIPlaysAll_MoreCheckups.h
+    Source/AIPlaysAll/AIPlaysAll_Resume.cpp
+    Source/AIPlaysAll/AIPlaysAll_Resume.h
+    Source/AIPlaysAll/AIPlaysAll_Rollback.cpp
+    Source/AIPlaysAll/AIPlaysAll_Rollback.h
     Source/AIPlaysAll/AIPlaysAll_StreamPanel.cpp
     Source/AIPlaysAll/AIPlaysAll_StreamPanel.h
     Source/AIPlaysAll/AIPlaysAll_StreamSteps.cpp
@@ -1664,6 +1676,10 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_RemotePlay.h
     Source/AIPlaysAll/AIPlaysAll_RemotePlayAudio.cpp
     Source/AIPlaysAll/AIPlaysAll_RemotePlayAudio.h
+    Source/AIPlaysAll/AIPlaysAll_RemotePlayChat.cpp
+    Source/AIPlaysAll/AIPlaysAll_RemotePlayChat.h
+    Source/AIPlaysAll/AIPlaysAll_RemotePlayLocalPads.cpp
+    Source/AIPlaysAll/AIPlaysAll_RemotePlayLocalPads.h
     Source/AIPlaysAll/AIPlaysAll_RemotePlayH264.cpp
     Source/AIPlaysAll/AIPlaysAll_RemotePlayH264.h
     Source/AIPlaysAll/AIPlaysAll_RunHealth.cpp
@@ -1684,6 +1700,7 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Twitch.h
     Source/AIPlaysAll/AIPlaysAll_TwitchChannel.cpp
     Source/AIPlaysAll/AIPlaysAll_TwitchChannel.h
+    Source/AIPlaysAll/AIPlaysAll_TwitchIrc.h
     Source/AIPlaysAll/AIPlaysAll_StoryProgress.cpp
     Source/AIPlaysAll/AIPlaysAll_StoryProgress.h
     Source/AIPlaysAll/AIPlaysAll_StuckWatch.cpp
@@ -1842,6 +1859,9 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_UpdateDialog.h
     Source/AIPlaysAll/AIPlaysAll_Updater.cpp
     Source/AIPlaysAll/AIPlaysAll_Updater.h
+    Source/AIPlaysAll/AIPlaysAll_UpdateKey.h
+    Source/AIPlaysAll/AIPlaysAll_UpdateSignature.cpp
+    Source/AIPlaysAll/AIPlaysAll_UpdateSignature.h
     Source/AIPlaysAll/AIPlaysAll_Usage.cpp
     Source/AIPlaysAll/AIPlaysAll_Usage.h
     Source/AIPlaysAll/AIPlaysAll_Vita.cpp
@@ -2241,6 +2261,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_DaycareManDetector.h
     Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_DigitReader.cpp
     Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_DigitReader.h
+    Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_GameNames.cpp
+    Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_GameNames.h
     Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_NamingScreenText.cpp
     Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_NamingScreenText.h
     Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_NamingScreenText_Tests.cpp
@@ -2321,6 +2343,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryTools.h
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryWalkTracker.cpp
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryWalkTracker.h
+    Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryWords.cpp
+    Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryWords.h
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryXItems.h
     Source/VideoGames/PokemonFRLG/Programs/BoxOrganization/PokemonFRLG_BoxNamer.cpp
     Source/VideoGames/PokemonFRLG/Programs/BoxOrganization/PokemonFRLG_BoxNamer.h

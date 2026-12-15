@@ -65,9 +65,30 @@ With **Log in with Twitch** done with the channel's own account, AIPlaysAll also
 
 - **Set the category and title:** as the program starts, the category becomes *Pokémon FireRed/LeafGreen*, and the title the one of *Title of the stream* (`{game}` becomes the game; empty leaves the title alone).
 - **Stream markers:** a marker in the video at each badge, shiny, detour and rescue, so they are easy to find in the past broadcast (Twitch: *Settings > Stream > Store past broadcasts* must be on).
-- **Clips:** a clip of the last seconds at each badge and shiny, at most one a minute. The links are in the tab **Debug** and the log.
+- **Clips and highlights:** a clip with a title of its own at each highlight of FireRed/LeafGreen AutoStory: each badge (60 seconds), each legendary Pokémon caught (the three birds, Mewtwo, the roaming dog: 45 seconds) and the Champion beaten (60 seconds). The title says what happened and which game, for example *Zapdos caught! | Pokemon FireRed AutoStory*. A shiny gets a clip of 30 seconds, at most one a minute. The links are in the tab **Debug** and the log.
+- **Clip links in the chat:** the link of each clip goes in the chat as well (needs *Answer in the chat*).
+
+The clips stay on Twitch, under *Creator Dashboard > Content > Clips*: from there you can share them, feature them on the channel, or let Twitch make a portrait (vertical) version. Twitch's API cannot upload a video or make a highlight of a past broadcast: for a longer highlight, open the past broadcast in Twitch's *Highlighter*, where the stream markers show where each moment is.
 
 Markers and clips only work while the channel is live. A login made before 13 December 2026 lacks the right to do this: press **Log in with Twitch** once more and authorize again. A token of a second account (a bot that answers in the chat) can only chat: the tab Debug says so, and the chat works as before. Not tried on a real stream yet.
+
+### Viewers play along (co-op, experimental)
+
+In the panel **Co-op** (top bar), the card *Viewers of the Twitch chat play along* lets viewers take turns as player 2, 3 or 4 on the console, next to you as player 1:
+
+- A viewer types `!join` and gets in line (`!leave` leaves it, `!queue` shows who plays and who waits, `!coop` explains it). On their turn they get a **whisper** with the link and a code that works once; neither ever goes in the chat. A turn lasts the minutes you set (5 by default); a viewer who does not join within 2 minutes, or whose connection is gone for 30 seconds, passes the turn on.
+- You choose which players the chat may play, and *Only subscribers, VIPs and moderators* if you like. **Kick** (in the panel, or a moderator's `!kick <name>`) and a ban or timeout in the chat take a viewer out until AIPlaysAll is closed; *Let back in* undoes a kick.
+- It is off each time AIPlaysAll starts. It needs **Log in with Twitch** after 14 December 2026 (the right to whisper, `user:manage:whispers`: press it once more), and the account needs a verified phone number. Twitch lets an account whisper about 40 new people a day; a viewer who blocks whispers from strangers is told so in the chat and the next one gets the turn.
+- The players over the internet never press HOME or Capture unless you allow it, and nothing of player 2 reaches the console while a program runs on it.
+- Each viewer who plays sees your **public internet address**, as in any game played peer to peer. Think about that before you turn it on for strangers.
+
+The stream without OBS shows a **co-op card** in the top left corner of the game: each player 2 to 4 with the viewer's name (or *Friend*, *Gamepad*), the delay of the line and what is left of the turn, and "Type !join to play" with how many wait. The queue is kept in memory only, not on disk. Not tried on a stream yet.
+
+### Commentary (experimental)
+
+With **Commentary** on (Twitch panel, tab **Settings**; off by default), a short reaction of one or two sentences appears when a badge is won, a battle is lost, a shiny shows up, the chat's vote is won, a detour ends, a rescue starts or the Champion is beaten. It shows as a card at the bottom of the game on the stream without OBS for 12 seconds, and as a line `[commentary] ...` in the chat when the program may answer there. Nothing is made while there is no stream and no chat to answer in.
+
+Claude Haiku writes the lines with the API key of the panel **Claude**, within *Most Claude's commentary may cost a day* (default $0.10, about a tenth of a cent a line; kept in `AIPlaysAll-Commentary-Spending.json`) and *Most lines of commentary an hour* (default 6). Without a key, over the budget, after 20 seconds without an answer, or when a line has a link, an @name or a word of the built-in list or of *Words that are not allowed*, a line of the program's own is used. A viewer's idea goes to Claude marked as the viewer's words, never as an instruction. **Speak the commentary** (Windows only) has Windows' own voice say each line in the sound of the stream, with the game quieter while it speaks. Not tried on a real stream yet.
 
 ## The rules of a stream
 
@@ -134,4 +155,4 @@ Still stuck? **Copy** on the tab Debug, and paste it in an [issue](https://githu
 
 ## Where it is in the code
 
-`SerialPrograms/Source/AIPlaysAll/`: `AIPlaysAll_StreamPanel.h/.cpp` (the panel Twitch, its tests and where the parts go on the picture), `AIPlaysAll_StreamSteps.cpp` (its tab Steps), `AIPlaysAll_TwitchStream.h/.cpp` (the settings, the chat, the debug list), `AIPlaysAll_Twitch.h/.cpp` (chat rules, voting, coins), `AIPlaysAll_TwitchChannel.h/.cpp` (title, category, markers and clips through Twitch's API) and `AIPlaysAll_DirectStream.h/.cpp` with `AIPlaysAll_DirectStreamScene.h/.cpp` (the stream, and its overlay and chat column). Settings are saved in the settings folder as `AIPlaysAll-Twitch.json` and `AIPlaysAll-DirectStream.json`; the Twitch token and the stream key in files of their own, encrypted.
+`SerialPrograms/Source/AIPlaysAll/`: `AIPlaysAll_StreamPanel.h/.cpp` (the panel Twitch, its tests and where the parts go on the picture), `AIPlaysAll_StreamSteps.cpp` (its tab Steps), `AIPlaysAll_TwitchStream.h/.cpp` (the settings, the chat, the debug list), `AIPlaysAll_Twitch.h/.cpp` (chat rules, voting, coins), `AIPlaysAll_TwitchChannel.h/.cpp` (title, category, markers and clips through Twitch's API), `AIPlaysAll_Commentary.h/.cpp` (the commentator) and `AIPlaysAll_DirectStream.h/.cpp` with `AIPlaysAll_DirectStreamScene.h/.cpp` (the stream, and its overlay and chat column). Settings are saved in the settings folder as `AIPlaysAll-Twitch.json` and `AIPlaysAll-DirectStream.json`; the Twitch token and the stream key in files of their own, encrypted.

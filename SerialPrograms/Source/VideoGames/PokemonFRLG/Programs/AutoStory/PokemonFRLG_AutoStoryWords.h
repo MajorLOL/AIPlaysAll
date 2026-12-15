@@ -1,0 +1,95 @@
+/*  Pokemon FRLG AutoStory Words
+ *
+ *  From: https://github.com/PokemonAutomation/
+ *
+ *  The words the AutoStory looks for in what it reads of the game, in the
+ *  game's language.
+ *
+ *  The program decides much by the text on the screen: "X grew to LV. 12!",
+ *  "Gotcha! X was caught!", an item's description in the bag, the question
+ *  of a YES/NO box. In the code these checks are written with the English
+ *  words: story_says(text, "grew to"). This file gives the same check in the
+ *  other languages of the game: in a Spanish game "grew to" is looked for as
+ *  "subio al" (the game: X subio al nivel 12, with accents).
+ *
+ *  Where the words come from: the game's own text in each language, line by
+ *  line beside the English (the poke-corpus of abcboy101, from the
+ *  cartridges; github.com/abcboy101/poke-corpus). Each entry of the table
+ *  is checked against it: the words are in the line that has the English
+ *  words. The table has the words only, not the game's text.
+ *
+ *  The text is compared without case and without accents, and the
+ *  inverted ! and ? are left out (story_fold()): the text reading may or
+ *  may not see an accent, and the table needs only the plain letters.
+ *
+ *  A language without its own words (French, German, Italian for now) and a
+ *  check whose words are not in the table read the English words, as before,
+ *  and the log says so once (story_words_missing()).
+ *
+ */
+
+#ifndef PokemonAutomation_PokemonFRLG_AutoStoryWords_H
+#define PokemonAutomation_PokemonFRLG_AutoStoryWords_H
+
+#include <stddef.h>
+#include <string>
+#include <vector>
+#include "CommonFramework/Language.h"
+
+namespace PokemonAutomation{
+namespace NintendoSwitch{
+namespace PokemonFRLG{
+
+
+//  The game's language for the reading of the AutoStory (and of the story
+//  tools AI Plays shares). English until a run sets it; one program runs in
+//  a window, so it is one setting for the process.
+void story_set_language(Language language);
+Language story_language();
+
+//  Whether the AutoStory has the words of this language (English, Spanish).
+bool story_language_supported(Language language);
+
+//  Lower case, without accents, without the inverted ! and ?, line breaks as
+//  spaces (UTF-8 in, plain letters out).
+std::string story_fold(const std::string& text);
+
+//  Whether "text" (as read_story_text() gives it: folded) has the words that
+//  are "english" in the English game, in the game's language. The English
+//  game: the English words themselves. Another language: one of the
+//  alternatives of the table.
+bool story_says(const std::string& text, const char* english);
+bool story_says(const std::string& text, const std::string& english);
+
+//  Where those words are in the text (std::string::npos: not there), and
+//  how long the alternative found is.
+size_t story_find(const std::string& text, const char* english, size_t* length = nullptr);
+
+//  The words of the English game that were looked for in another language
+//  and are not in its table (each once). For the log.
+std::vector<std::string> story_words_missing();
+
+//  The game's language by the words of its menus on the screen (the load
+//  menu, the start menu), the text as the reading gives it: the language
+//  with "needed" of its words or more and more than any other. None: not
+//  found.
+Language story_language_from_menu(const std::string& text, int needed);
+
+//  The words of a language's table, "english" -> "a|b|c". Empty for English
+//  and a language without a table. (For the unit test.)
+struct StoryWord{
+    const char* english;
+    const char* words;
+};
+const std::vector<StoryWord>& story_word_table(Language language);
+
+//  The checks of this file (the self-test): empty, or what failed, a line
+//  each.
+std::string story_words_test_failures();
+
+
+
+}
+}
+}
+#endif

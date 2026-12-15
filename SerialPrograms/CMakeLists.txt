@@ -90,6 +90,18 @@ else()
     )
 endif()
 
+# Monocypher (Ed25519, the signature of the updates: AIPlaysAll_UpdateSignature.h)
+# is third-party C too, kept as it is published: the same, warnings off.
+set(AIPLAYSALL_MONOCYPHER_SOURCES
+    ../3rdParty/Monocypher-4.0.2/monocypher.c
+    ../3rdParty/Monocypher-4.0.2/monocypher-ed25519.c
+)
+if (MSVC)
+    set_source_files_properties(${AIPLAYSALL_MONOCYPHER_SOURCES} PROPERTIES COMPILE_OPTIONS "/W0")
+else()
+    set_source_files_properties(${AIPLAYSALL_MONOCYPHER_SOURCES} PROPERTIES COMPILE_OPTIONS "-w")
+endif()
+
 # Build only the GUI-free core: CoreLib and SerialProgramsCommandLine. This needs
 # no Qt, OpenCV, ONNX Runtime, Tesseract, DPP or Discord SDK, so none of them are
 # searched for.

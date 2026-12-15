@@ -42,6 +42,7 @@
 #include <vector>
 #include <QColor>
 #include <QImage>
+#include <QPoint>
 #include <QRect>
 #include <QString>
 #include "AIPlaysAll_Twitch.h"
@@ -103,6 +104,50 @@ QImage draw_pause_card(
 //  card, or the phone, gave none for a few seconds): the last picture
 //  would stand still on the stream without a word.
 QImage draw_no_picture(const QSize& size, double scale, bool phone);
+//  A line of the commentator (AIPlaysAll_Commentary.h), as a card of its
+//  own at most "most_width" wide: laid at the bottom of the game, in the
+//  middle. "from_claude": Claude wrote it (the pill says so).
+QImage draw_commentary(const QString& text, bool from_claude, int most_width, double scale);
+
+
+//  ---- co-op: who plays players 2 to 4 (MajorLOL, 14 December 2026)
+//
+//  The panel Co-op (AIPlaysAll_RemotePlay.h) may run in an installation of
+//  its own, and the stream in the main window's process: it writes who plays
+//  to a small file in the temp folder each second (write_coop_status()), and
+//  the stream reads it (read_coop_status()). A file older than a few seconds
+//  counts as nobody.
+
+struct CoopPlayer{
+    enum class How{
+        FRIEND,     //  over the internet with link and code
+        VIEWER,     //  a viewer of the chat, by !join (their name is shown)
+        GAMEPAD,    //  a gamepad of this computer
+    };
+    int player = 2;             //  2, 3 or 4
+    How how = How::FRIEND;
+    std::string name;           //  the viewer's name (VIEWER only)
+    bool connected = false;
+    int delay_ms = -1;          //  the round trip to the player; -1: not known
+    int64_t left_ms = -1;       //  what is left of a viewer's turn; -1: no end
+};
+struct CoopStatus{
+    std::vector<CoopPlayer> players;
+    bool chat = false;          //  viewers may join with !join
+    int waiting = 0;            //  in line for a turn
+    bool empty() const{ return players.empty() && !chat; }
+};
+std::string coop_status_json(const CoopStatus& status, int64_t now_ms);
+//  False: no JSON of a status, or one older than 5 seconds.
+bool coop_status_of_json(const std::string& json, int64_t now_ms, CoopStatus& out);
+//  The file in the temp folder. An empty status removes it.
+void write_coop_status(const CoopStatus& status);
+bool read_coop_status(CoopStatus& out);
+//  The co-op card for the top left corner of the game ("size": of the
+//  game; "at": where the card goes in it): each player with their name and
+//  delay, and "Type !join to play" while the chat may join. Only the card
+//  itself, to lay on each picture; a null image when the status is empty.
+QImage draw_coop(const CoopStatus& status, const QSize& size, double scale, QPoint* at = nullptr);
 
 
 //  Where the game is in a picture with black edges (a GBA game in the middle

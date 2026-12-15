@@ -102,6 +102,7 @@
 #include "AIPlaysAll_CardFeed.h"
 #include "AIPlaysAll_ConsoleGuide.h"
 #include "AIPlaysAll_AutoRestart.h"
+#include "AIPlaysAll_Resume.h"
 #include "AIPlaysAll_Discord.h"
 #include "AIPlaysAll_DirectStream.h"
 #include "AIPlaysAll_StreamPanel.h"
@@ -117,12 +118,14 @@
 #include "AIPlaysAll_RunHealth.h"
 #include "AIPlaysAll_RunStats.h"
 #include "AIPlaysAll_RemotePlay.h"
+#include "AIPlaysAll_RemotePlayChat.h"
 #include "AIPlaysAll_RemotePlayAudio.h"
 #include "AIPlaysAll_RemotePlayH264.h"
 #include "AIPlaysAll_Usage.h"
 #include "AIPlaysAll_DiskCleanup.h"
 #include "AIPlaysAll_ImageShrink.h"
 #include "AIPlaysAll_Scrub.h"
+#include "AIPlaysAll_BugReport.h"
 #include "AIPlaysAll_Setup.h"
 #include "AIPlaysAll_StoryProgress.h"
 #include "AIPlaysAll_TestLog.h"
@@ -1518,6 +1521,7 @@ private:
     void paint_stream_menu(QPainter& painter, double right);
     //  How wide paint_stream_menu() draws (0: nothing).
     double stream_menu_width() const;
+    double coop_lights_width() const;
     QString update_button_text() const;
     void paint_overview_button(QPainter& painter);
     void paint_close_button(QPainter& painter);
@@ -6750,6 +6754,18 @@ public:
                     }
                 }
             }
+            //  The program ran when AIPlaysAll was ended (a crash, a power
+            //  cut, a restart of the computer): it starts again after a
+            //  minute, on a card that can stop it (AIPlaysAll_Resume.h).
+            const HomeProgram* program = selected_program();
+            if (!run && canvas.app_mode() && program != nullptr && program->name == picked &&
+                take_resume(m_game_name, picked)
+            ){
+                m_error_card = T("AIPlaysAll was closed while %1 ran: a crash, a power cut or a restart of the computer.").arg(picked);
+                m_resume_card = true;
+                m_restart_at_msec = QDateTime::currentMSecsSinceEpoch() + RESUME_WAIT_MS;
+                m_restart_program = picked;
+            }
         }
         m_probe.step(10, true);
         look_at_board();
@@ -6994,6 +7010,8 @@ public:
             m_log_offset = 0;
         }else if (id == "copy-claude" || id == "errcard:copy"){
             copy_for_claude(canvas);
+        }else if (id == "errcard:report"){
+            report_on_github(canvas);
         }else if (id == "errcard:close"){
             m_error_card.clear();
             cancel_auto_restart();
@@ -7595,6 +7613,8 @@ private:
         m_run = RunState::STARTING;
         m_run_program = program->name;
         m_run_started_msec = QDateTime::currentMSecsSinceEpoch();
+        //  A note that it runs, for a start again after a crash (AIPlaysAll_Resume.h).
+        run_started_here(m_game_name, program->name, GlobalSettings::instance().RESUME_AFTER_RESTART);
         //  The run health warns again for this run (once for each kind).
         run_health_new_run(program->name.toStdString());
         m_run_wait = 0;
@@ -7704,6 +7724,7 @@ private:
         canvas.app().start_program();
         m_run = RunState::STARTING;
         m_run_started_msec = QDateTime::currentMSecsSinceEpoch();
+        run_started_here(m_game_name, m_run_program, GlobalSettings::instance().RESUME_AFTER_RESTART);
         run_health_new_run(m_run_program.toStdString());
         m_run_wait = 0;
         m_run_spans.push_back({m_clock, -1.0});
@@ -7757,6 +7778,8 @@ private:
         case RunState::STOPPING:
             if (!busy){
                 end_run(canvas, true);
+            }else{
+                run_still_running();
             }
             break;
         case RunState::PLAYING:
@@ -7788,6 +7811,8 @@ private:
             return;
         }
         m_run = RunState::NONE;
+        //  It ended here (Stop, done or an error): nothing to start again after a crash.
+        run_ended_here();
         if (!m_run_spans.empty() && m_run_spans.back().second < 0){
             m_run_spans.back().second = m_clock;
         }
@@ -7825,8 +7850,13 @@ private:
     //  program was picked or started).
     void cancel_auto_restart(){
         if (m_restart_at_msec != 0){
-            cancel_restart();
+            if (m_resume_card){
+                resume_cancelled();
+            }else{
+                cancel_restart();
+            }
         }
+        m_resume_card = false;
         m_restart_at_msec = 0;
         m_restart_program.clear();
         m_restart_why.clear();
@@ -7845,6 +7875,18 @@ private:
             return;
         }
         m_restart_at_msec = 0;
+        if (m_resume_card){
+            //  After a crash or a restart of the computer (AIPlaysAll_Resume.h).
+            m_resume_card = false;
+            m_error_card.clear();
+            resume_started();
+            global_logger_tagged().log(
+                "Starting " + m_restart_program.toStdString() + " again by itself: it ran when AIPlaysAll was ended.",
+                COLOR_BLUE
+            );
+            start(canvas);
+            return;
+        }
         restart_started();
         global_logger_tagged().log(
             "Starting " + m_restart_program.toStdString() + " again by itself after the error (" + m_restart_why.toStdString() + ").",
@@ -7866,13 +7908,42 @@ private:
     //  the log in one zip in the folder Debug, after an error. (The buttons
     //  "Copy log", "Save .txt" and "Save .zip" are gone, 7 December 2026:
     //  "Copy for Claude" is enough, and the zip still comes by itself.)
-    void save_test_log(Canvas& canvas, const QString& error, bool show = true){
+    TestLogResult save_test_log(Canvas& canvas, const QString& error, bool show = true){
         poll_log();
         QStringList lines;
         for (const LogEntry& entry : m_log){
             lines << entry.text;
         }
-        (void)canvas.make_test_log(report(), lines, error, m_run_started_msec, show);
+        return canvas.make_test_log(report(), lines, error, m_run_started_msec, show);
+    }
+    //  "Report on GitHub" on the error card (AIPlaysAll_BugReport.h): the
+    //  issue form opens in the browser, filled in from this run, and the test
+    //  log zip is on the clipboard as a file (Ctrl+V in "Debug report") and
+    //  shown in Explorer. No token: the tester sends it with their account.
+    void report_on_github(Canvas& canvas){
+        QString zip = canvas.last_test_log();
+        if (zip.isEmpty() || !QFile::exists(zip)){
+            //  Not made (or deleted since): made now, for this error.
+            zip = save_test_log(canvas, m_error_card, false).path;
+        }
+        QStringList lines;
+        for (const LogEntry& entry : m_log){
+            lines << entry.text;
+        }
+        BugReportInput input;
+        input.report = report();
+        input.error = m_error_card;
+        input.last_save = last_save_line(lines);
+        input.zip_name = zip.isEmpty() ? QString() : QFileInfo(zip).fileName();
+        if (!zip.isEmpty()){
+            //  Explorer first, so that the browser opens over it.
+            canvas.copy_file(zip);
+            canvas.show_in_folder(zip);
+        }
+        canvas.open_url(bug_report_url(input));
+        toast(zip.isEmpty()
+            ? T("The report opens in your browser. Drag the test log in from the folder Debug.")
+            : T("The report opens in your browser. The test log is copied: press Ctrl+V in Debug report, then Submit."));
     }
 
     //  ---- the log
@@ -10429,6 +10500,9 @@ private:
         if (id == "log-health"){
             return m_health_tip;
         }
+        if (id == "errcard:report"){
+            return T("Opens a bug report on GitHub, filled in from this run, and copies the test log zip: press Ctrl+V in Debug report, look it over and press Submit. You need a GitHub account; nothing is sent without you.");
+        }
         if (id == "check:0"){
             return T("Video: the picture of the capture card. Green: pictures come in.");
         }
@@ -10478,11 +10552,14 @@ private:
     }
     void paint_error_card(Canvas& canvas, QPainter& painter, double a){
         const QRectF card = m_video_rect.united(m_checks_rect);
-        panel(painter, card, 26, with_alpha(QColor(24, 24, 27), 0.97 * a), with_alpha(ERROR_RED, 0.9 * a), 2.0);
+        //  Blue for a start again after a crash or a restart of the computer
+        //  (AIPlaysAll_Resume.h): nothing went wrong in the game.
+        const QColor edge = m_resume_card ? QColor(120, 190, 255) : ERROR_RED;
+        panel(painter, card, 26, with_alpha(QColor(24, 24, 27), 0.97 * a), with_alpha(edge, 0.9 * a), 2.0);
         const double x = card.left() + 28;
         const double w = card.width() - 56;
         double y = card.top() + 26;
-        draw_text(painter, T("Stopped with an error"), x, y, ui_font(26, 700), with_alpha(ERROR_RED, a));
+        draw_text(painter, m_resume_card ? T("Going on where it was") : T("Stopped with an error"), x, y, ui_font(26, 700), with_alpha(edge, a));
         y += 42;
         const QFont error_font = ui_font(19, 500);
         QStringList error_lines = wrap_text(error_font, m_error_card, w);
@@ -10499,14 +10576,19 @@ private:
         if (m_restart_at_msec != 0){
             //  It starts again by itself (AIPlaysAll_AutoRestart.h).
             const qint64 left = std::max<qint64>(0, (m_restart_at_msec - QDateTime::currentMSecsSinceEpoch() + 999) / 1000);
-            const QString restart = T("Starts again by itself from the last save in %1 s. Close this card to prevent it.").arg(left);
+            const QString restart = m_resume_card
+                ? T("Starts again by itself in %1 s, from the last save for a story program. Close this card to prevent it.").arg(left)
+                : T("Starts again by itself from the last save in %1 s. Close this card to prevent it.").arg(left);
             for (const QString& line : wrap_text(text, restart, w)){
                 draw_text(painter, line, x, y, text, with_alpha(QColor(120, 190, 255), a));
                 y += 30;
             }
             y += 8;
         }
-        for (const QString& line : wrap_text(text, error_advice(m_error_card), w)){
+        const QString advice = m_resume_card
+            ? T("\"Start again after a crash or a restart\" is on in the settings. Check that the console and the game are on before it starts.")
+            : error_advice(m_error_card);
+        for (const QString& line : wrap_text(text, advice, w)){
             if (y > card.bottom() - 90){
                 break;
             }
@@ -10517,7 +10599,10 @@ private:
         const QString copy = T("Copy for Claude");
         const double copy_w = button_width(copy, ButtonKind::PRIMARY);
         draw_button(canvas, painter, "errcard:copy", copy, x - 4, by, ButtonKind::PRIMARY, a);
-        draw_button(canvas, painter, "errcard:close", T("Close"), x + copy_w + 20, by + 10, ButtonKind::LINK, a);
+        //  A bug report on GitHub, filled in, with the test log (no typing).
+        const QString github = T("Report on GitHub");
+        const double github_w = draw_button(canvas, painter, "errcard:report", github, x + copy_w + 20, by + 10, ButtonKind::LINK, a);
+        draw_button(canvas, painter, "errcard:close", T("Close"), x + copy_w + 20 + github_w + 34, by + 10, ButtonKind::LINK, a);
     }
     //  "---- Story ----" (Pokémon Automation's lists) as "Story".
     static QString section_title(const QString& text){
@@ -10587,6 +10672,9 @@ private:
     qint64 m_restart_at_msec = 0;
     QString m_restart_program;
     QString m_restart_why;
+    //  The wait above is a start again after a crash or a restart of the
+    //  computer (AIPlaysAll_Resume.h), not after an error.
+    bool m_resume_card = false;
     double m_run_wait = 0;
     //  When it ran (start and end on the clock of the page; end -1: it runs).
     std::vector<std::pair<double, double>> m_run_spans;
@@ -14683,6 +14771,27 @@ void Canvas::start(QEventLoop* loop){
         m_program_tour_due = m_app.program_tour;
         m_news_tour_due = m_app.news_tour && !m_app.program_tour;
         go_games();
+        //  A program ran when AIPlaysAll was ended (a crash, a restart of the
+        //  computer): its page, with the card that starts it again
+        //  (AIPlaysAll_Resume.h). No tour over it.
+        QString resume_game;
+        QString resume_program;
+        if (!m_test_mode && resume_due(resume_game, resume_program)){
+            int index = -1;
+            for (size_t c = 0; c < m_request.games.size(); c++){
+                if (m_request.games[c].name == resume_game){
+                    index = (int)c;
+                }
+            }
+            if (index >= 0 && has_programs(index)){
+                m_tour_step = -1;
+                m_program_tour_due = false;
+                m_news_tour_due = false;
+                pick_program(index, resume_program);
+            }else{
+                resume_cancelled();
+            }
+        }
     }else if (m_request.start_page == "net-wiiu"){
         //  (The test of the embedding: a page with fields to type in.)
         go_net("wiiu");
@@ -16601,6 +16710,7 @@ void Canvas::paint_app_menu(QPainter& painter){
         {"app:settings", "Settings"},
         {"app:claude", "Claude"},
         {"app:buttons", "Buttons"},
+        {"app:coop", "Co-op"},
         {"app:consoles", "Consoles"},
         {"app:about", "About"},
     };
@@ -16616,7 +16726,12 @@ void Canvas::paint_app_menu(QPainter& painter){
     }
     //  (In a window of its own the main window opens the guide of the
     //  consoles: always there.)
+    //  Co-op (players 2 to 4: a gamepad here or a friend over the internet)
+    //  where the window can open its panel.
     const auto shown = [this](const Entry& entry){
+        if (QString(entry.id) == "app:coop"){
+            return (bool)m_app.player2;
+        }
         return !(QString(entry.id) == "app:consoles" && m_app_mode && !m_app.consoles);
     };
     //  The bar is as wide as its words, and these are longer in some languages
@@ -16793,11 +16908,30 @@ double Canvas::stream_menu_width() const{
     if (m_app.stream_state && m_app.stream_pressed){
         width += text_width(stream_font(), stream_text(m_app.stream_state().text)) + 56;
     }
+    const double coop = coop_lights_width();
+    if (coop > 0){
+        width += coop + 14;
+    }
     const QString update = update_button_text();
     if (!update.isEmpty()){
         width += text_width(stream_font(), update) + 56 + 14;
     }
     return width;
+}
+
+//  The co-op lights next to "Start stream": "Co-op" and a dot with the
+//  number of each player that is used. 0: not drawn.
+double Canvas::coop_lights_width() const{
+    if (!m_app_mode || !m_app.coop_lights){
+        return 0;
+    }
+    int used = 0;
+    for (int light : m_app.coop_lights()){
+        if (light >= 0){
+            used++;
+        }
+    }
+    return used == 0 ? 0 : text_width(stream_font(), T("Co-op")) + 36 + used * 40;
 }
 
 //  "Update 0.3.0.89" when a newer build is out (AppActions::update_build).
@@ -16907,6 +17041,33 @@ void Canvas::paint_stream_menu(QPainter& painter, double right){
         add_hit("app:stream", rect);
         right = rect.left() - 14;
     }
+    //  Co-op: which of players 2, 3 and 4 are active.
+    const double coop_width = coop_lights_width();
+    if (coop_width > 0){
+        const QFont font = stream_font();
+        const QRectF rect(right - coop_width, CY - 19, coop_width, 38);
+        const bool hover = hovered("app:coopbar");
+        panel(painter, rect, 19, white(hover ? 0.10 : 0.0), white(hover ? 0.6 : 0.32), 1.6);
+        draw_text_cy(painter, T("Co-op"), rect.left() + 18, CY + 1, font, white(hover ? 0.95 : 0.8));
+        double x = rect.left() + 18 + text_width(font, T("Co-op")) + 14;
+        const std::vector<int> lights = m_app.coop_lights();
+        for (size_t seat = 0; seat < lights.size(); seat++){
+            if (lights[seat] < 0){
+                continue;
+            }
+            const QColor color = lights[seat] > 0 ? SWITCH_ON : QColor(0xd2, 0x99, 0x22);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(color);
+            painter.drawEllipse(QPointF(x + 6, CY), 6, 6);
+            draw_text_cy(painter, QString::number(seat + 2), x + 16, CY + 1, font, white(0.85));
+            x += 40;
+        }
+        if (focused("app:coopbar")){
+            panel(painter, rect.adjusted(-6, -6, 6, 6), 25, QColor(), with_alpha(YELLOW, 0.9), 2.4);
+        }
+        add_hit("app:coopbar", rect);
+        right = rect.left() - 14;
+    }
     //  A newer build is out: green, with a dot that breathes, so it is seen
     //  during a long run too; nothing opens over the program by itself.
     const QString update = update_button_text();
@@ -16981,6 +17142,10 @@ bool Canvas::app_activate(const QString& id){
     }else if (id == "app:buttons"){
         if (m_app.buttons){
             m_app.buttons();
+        }
+    }else if (id == "app:coop" || id == "app:coopbar"){
+        if (m_app.player2){
+            m_app.player2();
         }
     }else if (id == "app:consoles"){
         if (m_app.consoles){
@@ -20737,6 +20902,25 @@ int run_setup_test(QApplication& application, const QString& folder){
         stream.click("app:discord");
         stream.click("app:stream");
         checker.check(twitch == 1 && discord == 1 && pressed == 1, "each opens its own panel, or starts the stream");
+        checker.check(!stream.has_hit("app:coopbar"), "no co-op lights while co-op is not used");
+        {
+            int coop = 0;
+            AppActions with_coop = actions;
+            with_coop.player2 = [&]{ coop++; };
+            with_coop.coop_lights = []{ return std::vector<int>{1, 0, -1}; };
+            Canvas bar(request_stream, true, nullptr, &with_coop);
+            bar.resize(1920, 1080);
+            bar.set_app_folder(app);
+            bar.start(nullptr);
+            bar.show();
+            bar.wait(1.5);
+            QRectF lights;
+            QRectF pill;
+            const bool shown = bar.hit_rect("app:coopbar", lights) && bar.hit_rect("app:stream", pill);
+            checker.check(shown && lights.right() <= pill.left(), "the co-op lights are next to Start stream, left of it");
+            bar.click("app:coopbar");
+            checker.check(coop == 1, "a click on the co-op lights opens the panel Co-op");
+        }
 
         //  With their switches: a click switches, a right click opens the
         //  panel, and a switch that cannot be switched now opens the panel.
@@ -20861,6 +21045,10 @@ int run_setup_test(QApplication& application, const QString& folder){
         QString player2_log;
         const int player2_failed = RemotePlay::run_remote_play_self_check(player2_log);
         checker.check(player2_failed == 0, "player 2 over the internet (code, pad, page, a real connection):\n" + player2_log);
+
+        QString chat_turns_log;
+        const int chat_turns_failed = RemotePlay::run_chat_turns_self_check(chat_turns_log);
+        checker.check(chat_turns_failed == 0, "co-op: viewers of the chat take turns (!join, whisper, kick, ban):\n" + chat_turns_log);
 
         QString player2_h264_log;
         const int player2_h264_failed = RemotePlay::run_live_h264_self_check(player2_h264_log);
@@ -21579,6 +21767,25 @@ int run_setup_test(QApplication& application, const QString& folder){
         checker.check(window_screen.page_name() == "programs" && window_screen.has_hit("errcard:close") && window_screen.has_hit("errcard:copy"),
             "a program that stopped with an error leaves a card with Copy for Claude and Close");
         save(window_screen, folder, "setup-64c-programs-error-card");
+        //  Report on GitHub: the issue form, filled in, and the test log zip
+        //  on the clipboard as a file (no token in the program).
+        checker.check(window_screen.has_hit("errcard:report"), "the card has Report on GitHub");
+        window_screen.click("errcard:report");
+        window_screen.wait(0.2);
+        {
+            const QString url = window_screen.last_url();
+            checker.check(url.startsWith(QString::fromLatin1(AIPlaysAll::BUG_REPORT_FORM) + "?template=bug_report.yml&title="),
+                "Report on GitHub opens the issue form of the repository");
+            checker.check(url.contains("&saw=") && url.contains("overworld") && url.size() <= 7000,
+                "filled in with the error, and short enough for GitHub");
+            checker.check(window_screen.copied_file().endsWith(".zip") && QFile::exists(window_screen.copied_file()),
+                "and the test log zip is on the clipboard as a file");
+            checker.check(
+                AIPlaysAll::bug_report_clean("Saved C:\\Users\\Some Name\\Desktop\\AIPlaysAll\\Debug\\a.zip now") == "Saved a.zip now" &&
+                AIPlaysAll::bug_report_clean("see https://github.com/MajorLOL/AIPlaysAll/issues") == "see https://github.com/MajorLOL/AIPlaysAll/issues" &&
+                AIPlaysAll::bug_report_clean("channel 1234567890123456789 and /home/someone/x.log") == "channel <id> and x.log",
+                "the report keeps no folder, account name or Discord id");
+        }
         window_screen.set_error(QString());
         window_screen.click("errcard:close");
         window_screen.wait(0.3);

@@ -19,7 +19,9 @@
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "CommonTools/Async/InferenceRoutines.h"
+#include "AIPlaysAll/AIPlaysAll_ShinyClip.h"
 #include "AIPlaysAll/AIPlaysAll_StuckWatch.h"
+#include "AIPlaysAll/AIPlaysAll_TwitchChannel.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
 #include "NintendoSwitch/NintendoSwitch_ConsoleHandle.h"
@@ -38,6 +40,8 @@
 #include "PokemonFRLG_AutoStoryCoins.h"
 #include "PokemonFRLG_AutoStoryCollection.h"
 #include "PokemonFRLG_AutoStoryFerryTalk.h"
+#include "VideoGames/PokemonFRLG/Inference/PokemonFRLG_GameNames.h"
+#include "PokemonFRLG_AutoStoryWords.h"
 #include "PokemonFRLG_AutoStoryFishing.h"
 #include "PokemonFRLG_AutoStoryShopping.h"
 #include "PokemonFRLG_AutoStoryActions.h"
@@ -76,8 +80,10 @@ DpadPosition opposite(DpadPosition direction){
     }
 }
 
+//  The words of the English game in the game's language (the text is the
+//  game's: read_story_text(), lower()).
 bool contains(const std::string& text, const char* word){
-    return text.find(word) != std::string::npos;
+    return story_says(text, word);
 }
 
 std::string lower(const std::string& text){
@@ -157,11 +163,17 @@ int move_in_text(const std::string& text){
     int best = -1;
     size_t best_length = 0;
     const std::vector<AutoStoryDex::MoveInfo>& moves = AutoStoryDex::moves();
+    const Language language = story_language();
     for (size_t i = 0; i < moves.size(); i++){
+        //  The name as the game writes it in its language.
+        std::string shown = game_move_name(language, i);
+        if (shown.empty()){
+            shown = moves[i].name;
+        }
         std::string name;
-        for (const char* c = moves[i].name; *c; c++){
-            if (*c != ' '){
-                name += (char)std::tolower((unsigned char)*c);
+        for (char c : story_fold(shown)){
+            if (c != ' '){
+                name += c;
             }
         }
         if (name.size() >= 3 && name.size() > best_length && squeezed.find(name) != std::string::npos){
@@ -452,7 +464,7 @@ int story_read_slot(StoryRuntime& rt, int slot, std::string* species){
             VideoSnapshot screen = console.video().snapshot();
             StatsReader reader(COLOR_RED);
             PokemonFRLG_Stats stats;
-            reader.read_page1(console.logger(), Language::English, screen, stats);
+            reader.read_page1(console.logger(), story_language(), screen, stats);
             if (stats.level.has_value()){
                 level = (int)stats.level.value();
             }
@@ -499,7 +511,7 @@ bool story_read_stats(StoryRuntime& rt, int slot, StoryStats& out){
             context.wait_for_all_requests();
             StatsReader reader(COLOR_RED);
             PokemonFRLG_Stats first;
-            reader.read_page1(console.logger(), Language::English, console.video().snapshot(), first);
+            reader.read_page1(console.logger(), story_language(), console.video().snapshot(), first);
             //  Page 2 (the stats): RIGHT until its detector sees it.
             SummaryPage2Watcher page_two(COLOR_RED);
             const int ret = run_until<ProControllerContext>(
@@ -517,10 +529,10 @@ bool story_read_stats(StoryRuntime& rt, int slot, StoryStats& out){
                 PokemonFRLG_Stats two;
                 pbf_wait(context, 700ms);
                 context.wait_for_all_requests();
-                reader.read_page2(console.logger(), Language::English, console.video().snapshot(), one);
+                reader.read_page2(console.logger(), story_language(), console.video().snapshot(), one);
                 pbf_wait(context, 500ms);
                 context.wait_for_all_requests();
-                reader.read_page2(console.logger(), Language::English, console.video().snapshot(), two);
+                reader.read_page2(console.logger(), story_language(), console.video().snapshot(), two);
                 agree = one.attack.has_value() && one.defense.has_value() &&
                     two.attack.has_value() && two.defense.has_value() &&
                     *one.attack == *two.attack && *one.defense == *two.defense;
@@ -3678,6 +3690,14 @@ void story_roam(StoryRuntime& rt, const StoryScript& script, const StoryStep& st
         );
     }
     console.log(label + ": caught! (" + std::to_string(total_battles) + " battles)", COLOR_BLUE);
+    //  A highlight on Twitch (AIPlaysAll_TwitchChannel.h): the roaming
+    //  legendary, after all those battles.
+    for (const std::string& slug : roamers){
+        if (rt.caught.count(slug) != 0){
+            AIPlaysAll::Twitch::channel_highlight(AIPlaysAll::shiny_species_text(slug) + " caught!", 45);
+            break;
+        }
+    }
     spot.to_first_tile();
 }
 
@@ -4590,7 +4610,7 @@ void story_seagallop(StoryRuntime& rt, int row, const std::string& what){
     const ImageFloatBox TICKET_MENU(0.45, 0.27, 0.52, 0.45);
     const ImageFloatBox ISLAND_MENU(0.58, 0.02, 0.40, 0.58);
     auto has = [](const std::string& text, const char* part){
-        return text.find(part) != std::string::npos;
+        return story_says(text, part);
     };
     //  Build 54 (experimental): 100 and more is a row of the tickets' menu
     //  itself (101: NAVEL ROCK, 102: BIRTH ISLAND): that goes to the island

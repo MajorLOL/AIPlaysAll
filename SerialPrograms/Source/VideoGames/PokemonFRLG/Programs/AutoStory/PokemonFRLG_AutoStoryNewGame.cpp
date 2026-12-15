@@ -9,6 +9,7 @@
 #include <cctype>
 #include <string>
 #include <vector>
+#include "Common/Cpp/Exceptions.h"
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
 #include "CommonFramework/ImageTools/ImageBoxes.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
@@ -30,6 +31,7 @@
 #include "VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_StartMenuDetector.h"
 #include "VideoGames/PokemonFRLG/Programs/PokemonFRLG_StartMenuNavigation.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Navigation.h"
+#include "PokemonFRLG_AutoStoryWords.h"
 #include "PokemonFRLG_AutoStoryMemory.h"
 #include "PokemonFRLG_AutoStoryNewGame.h"
 
@@ -124,7 +126,7 @@ bool load_menu_has_save(const ImageViewRGB32& screen){
 
 
 bool has(const std::string& text, const char* words){
-    return text.find(words) != std::string::npos;
+    return story_says(text, words);
 }
 
 //  Letters and digits only, lower case.
@@ -158,11 +160,12 @@ size_t edit_distance(const std::string& a, const std::string& b){
 //  The name in Oak's question, after "after" (the OCR reads the line in
 //  lower case): the same as the name typed, but for one letter misread.
 bool name_in_text(const std::string& text, const char* after, const std::string& name){
-    const size_t at = text.find(after);
+    size_t length = 0;
+    const size_t at = story_find(text, after, &length);
     if (at == std::string::npos){
         return false;
     }
-    std::string rest = text.substr(at + std::string(after).size());
+    std::string rest = text.substr(at + length);
     const size_t end = rest.find_first_of(".?!");
     if (end != std::string::npos){
         rest = rest.substr(0, end);
@@ -302,12 +305,7 @@ std::string ocr_box(ConsoleHandle& console, const ImageFloatBox& box, uint32_t m
     ImageViewRGB32 game = extract_box_reference(screen, GameSettings::instance().GAME_BOX);
     ImageViewRGB32 image = extract_box_reference(game, box);
     ImageRGB32 bw = to_blackwhite_rgb32_range(image, true, mins, maxs);
-    std::string text = OCR::ocr_read(Language::English, bw, OCR::PageSegMode::SINGLE_BLOCK);
-    std::string lower;
-    for (char c : text){
-        lower += c == '\n' ? ' ' : (char)std::tolower((unsigned char)c);
-    }
-    return lower;
+    return story_fold(OCR::ocr_read(story_language(), bw, OCR::PageSegMode::SINGLE_BLOCK));
 }
 
 //  Oak's text box (the standard one at the bottom): dark grey text, and
@@ -366,6 +364,9 @@ bool try_new_game(StoryRuntime& rt, const std::string& player, const std::string
             }
         }
     }
+    //  "Game language": Automatic. The load menu (CONTINUE, NEW GAME) is up;
+    //  the intro's texts below are read in the game's language.
+    story_find_language(rt, "the load menu");
     if (had_save){
         console.log("Load menu: there is a save (it is overwritten at the first save of the new game).");
         pbf_press_dpad(context, DPAD_DOWN, 160ms, 600ms);
@@ -402,8 +403,8 @@ bool try_new_game(StoryRuntime& rt, const std::string& player, const std::string
             pbf_wait(context, 600ms);       //  (the screen fading in)
             context.wait_for_all_requests();
             const std::string title = ocr_box(console, NAMING_TITLE_BOX, combine_rgb(0, 0, 0), combine_rgb(150, 150, 150));
-            bool for_rival = title.find("rival") != std::string::npos;
-            if (title.find("rival") == std::string::npos && title.find("your") == std::string::npos){
+            bool for_rival = story_says(title, "rival");
+            if (!story_says(title, "rival") && !story_says(title, "your")){
                 //  Title not read: the first naming screen is the player's.
                 for_rival = player_typed > 0;
             }
@@ -537,9 +538,9 @@ bool try_new_game(StoryRuntime& rt, const std::string& player, const std::string
 static void warm_up_ocr(ConsoleHandle& console){
     const WallClock start = current_time();
     try{
-        OCR::ensure_ocr_instances(Language::English);
+        OCR::ensure_ocr_instances(story_language());
         if (GlobalSettings::instance().OCR_LIBRARY == OcrLibrary::PADDLE_OCR){
-            OCR::ensure_paddle_ocr_instance(Language::English).detector();
+            OCR::ensure_paddle_ocr_instance(story_language()).detector();
         }
     }catch (const std::exception& e){
         //  The first read loads them again and reports what is wrong.
@@ -646,7 +647,7 @@ bool set_story_options(StoryRuntime& rt, bool defaults, StoryOptionsMenu menu, b
     auto read_value = [&](OptionMenuItem item){
         context.wait_for_all_requests();
         VideoSnapshot screen = console.video().snapshot();
-        return screen ? read_option_value(console.logger(), Language::English, screen, item) : std::string();
+        return screen ? read_option_value(console.logger(), story_language(), screen, item) : std::string();
     };
     bool all = true;
     for (size_t i = 0; i < 3; i++){
@@ -760,6 +761,77 @@ bool story_new_game(StoryRuntime& rt, const std::string& player, const std::stri
     );
 }
 
+
+bool story_find_language(StoryRuntime& rt, const char* where){
+    if (!rt.find_language){
+        return true;
+    }
+    ConsoleHandle& console = rt.console;
+    rt.context.wait_for_all_requests();
+    VideoSnapshot screen = console.video().snapshot();
+    if (!screen){
+        return false;
+    }
+    ImageViewRGB32 game = extract_box_reference(screen, GameSettings::instance().GAME_BOX);
+    //  Dark letters (the menus' items), and blue ones (the load menu's
+    //  PLAYER, TIME, POKeDEX).
+    std::string text;
+    const ImageRGB32 dark = to_blackwhite_rgb32_range(game, true, combine_rgb(0, 0, 0), combine_rgb(128, 128, 128));
+    text += OCR::ocr_read(Language::English, dark, OCR::PageSegMode::SINGLE_BLOCK);
+    const ImageRGB32 blue = to_blackwhite_rgb32_range(game, true, combine_rgb(0, 0, 120), combine_rgb(150, 180, 255));
+    text += " " + OCR::ocr_read(Language::English, blue, OCR::PageSegMode::SINGLE_BLOCK);
+    const Language found = story_language_from_menu(text, 2);
+    if (found == Language::None){
+        console.log("Game language: not found in " + std::string(where) + ".");
+        return false;
+    }
+    rt.find_language = false;
+    if (!story_language_supported(found)){
+        throw UserSetupError(
+            console,
+            "The game is in " + language_data(found).name + " (read in " + where + "). The AutoStory plays "
+            "English and Spanish games for now. If that is wrong, choose the game's language under "
+            "\"Game language\"."
+        );
+    }
+    story_set_language(found);
+    console.log("Game language: " + language_data(found).name + " (from " + where + ").", COLOR_BLUE);
+    return true;
+}
+
+bool story_find_language_in_start_menu(StoryRuntime& rt){
+    if (!rt.find_language){
+        return true;
+    }
+    ConsoleHandle& console = rt.console;
+    ProControllerContext& context = rt.context;
+    context.wait_for_all_requests();
+    StartMenuWatcher start_menu(COLOR_RED);
+    const int ret = run_until<ProControllerContext>(
+        console, context,
+        [](ProControllerContext& context){
+            pbf_press_button(context, BUTTON_PLUS, 200ms, 1800ms);
+        },
+        {start_menu}
+    );
+    if (ret < 0){
+        console.log("Game language: the start menu did not open.", COLOR_ORANGE);
+        return false;
+    }
+    pbf_wait(context, 300ms);
+    context.wait_for_all_requests();
+    bool found = false;
+    try{
+        found = story_find_language(rt, "the start menu");
+    }catch (...){
+        pbf_press_button(context, BUTTON_B, 200ms, 800ms);
+        context.wait_for_all_requests();
+        throw;
+    }
+    pbf_press_button(context, BUTTON_B, 200ms, 800ms);
+    context.wait_for_all_requests();
+    return found;
+}
 
 bool story_check_options(StoryRuntime& rt, bool has_pokemon){
     StoryMemoryScope memory_scope("game options");

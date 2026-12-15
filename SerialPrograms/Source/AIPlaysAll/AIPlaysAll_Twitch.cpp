@@ -9,8 +9,10 @@
 #include <cctype>
 #include <memory>
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
+#include "AIPlaysAll_Commentary.h"
 #include "AIPlaysAll_StoryProgress.h"
 #include "AIPlaysAll_Twitch.h"
+#include "AIPlaysAll_TwitchChannel.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -1930,6 +1932,8 @@ std::string marker_description(const std::string& text){
 std::string twitch_test_failures(){
     //  The story's progress in the overlay (AIPlaysAll_StoryProgress.h).
     std::string failures = story_progress_test_failures();
+    //  The commentator's lines (AIPlaysAll_Commentary.h).
+    failures += Commentary::commentary_test_failures();
     auto check = [&](bool ok, const std::string& what){
         if (!ok){
             failures += what + "\n";
@@ -2483,6 +2487,19 @@ std::string twitch_test_failures(){
         check(stream_title_of(std::string(200, 'x'), "").size() == 140, "title at most 140");
         check(marker_description("Shiny:\na shiny Pidgey") == "Shiny: a shiny Pidgey", "marker on one line");
         check(marker_description(std::string(300, 'y')).size() == 140, "marker at most 140");
+        //  The highlights' clips (14 December 2026).
+        check(
+            clip_title("Zapdos caught!", "Pokemon FireRed: AutoStory") == "Zapdos caught! | Pokemon FireRed AutoStory",
+            "clip title: " + clip_title("Zapdos caught!", "Pokemon FireRed: AutoStory")
+        );
+        check(clip_title("Boulder\nBadge  won!", "") == "Boulder Badge won!", "clip title on one line");
+        check(clip_title(std::string(300, 'z'), "Pokemon FireRed: AutoStory").size() == 100, "clip title at most 100");
+        check(clip_seconds(2) == 5 && clip_seconds(45) == 45 && clip_seconds(90) == 60, "clip length 5 to 60");
+        check(
+            clip_chat_line("Mewtwo caught! | Pokemon FireRed AutoStory", "AbC-1") ==
+                "Clip: Mewtwo caught! | Pokemon FireRed AutoStory https://clips.twitch.tv/AbC-1",
+            "clip line in the chat"
+        );
     }
 
     return failures;

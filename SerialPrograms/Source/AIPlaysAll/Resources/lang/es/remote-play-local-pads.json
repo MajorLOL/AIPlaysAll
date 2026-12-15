@@ -1,0 +1,11 @@
+{
+ "@what": "AIPlaysAll: cooperativo con mandos de este PC (junto a jugadores por internet) y el botón Coop en la barra superior, en este idioma.",
+ "Co-op": "Coop",
+ "Co-op: players 2, 3 and 4": "Coop: jugadores 2, 3 y 4",
+ "Played with:": "Jugado con:",
+ "A friend over the internet (link and code)": "Un amigo por internet (enlace y código)",
+ "Gamepad on this computer: %1": "Mando en este ordenador: %1",
+ "Gamepads of this computer are not in this build": "Los mandos de este ordenador no están en esta versión",
+ "Gamepad connected: %1": "Mando conectado: %1",
+ "Gamepad not connected: %1": "Mando no conectado: %1"
+}

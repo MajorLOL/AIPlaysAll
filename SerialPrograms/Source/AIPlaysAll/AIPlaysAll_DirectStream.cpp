@@ -39,6 +39,7 @@
 #include "CommonFramework/Logging/Logger.h"
 #include "AIPlaysAll/Assistant/Assistant_Settings.h"
 #include "AIPlaysAll_CaptureCards.h"
+#include "AIPlaysAll_Commentary.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_Mobile.h"
 #include "AIPlaysAll_TwitchStream.h"
@@ -1511,6 +1512,18 @@ public:
             }
             std::memcpy(frame->data[0], m_left.data(), sizeof(float) * (size_t)m_frame_size);
             std::memcpy(frame->data[1], m_right.data(), sizeof(float) * (size_t)m_frame_size);
+            //  The spoken commentary (AIPlaysAll_Commentary.h), over the
+            //  game, which is quieter while it speaks.
+            m_voice.resize((size_t)m_frame_size);
+            const size_t spoken = Commentary::take_voice(m_voice.data(), m_voice.size());
+            if (spoken > 0){
+                float* left = reinterpret_cast<float*>(frame->data[0]);
+                float* right = reinterpret_cast<float*>(frame->data[1]);
+                for (size_t c = 0; c < spoken; c++){
+                    left[c] = std::clamp(left[c] * 0.45f + m_voice[c] * 0.9f, -1.0f, 1.0f);
+                    right[c] = std::clamp(right[c] * 0.45f + m_voice[c] * 0.9f, -1.0f, 1.0f);
+                }
+            }
             m_left.erase(m_left.begin(), m_left.begin() + m_frame_size);
             m_right.erase(m_right.begin(), m_right.begin() + m_frame_size);
             frame->pts = m_sent;
@@ -1528,6 +1541,7 @@ private:
     SwrContext* m_resampler = nullptr;
     int m_in_rate = 0;
     int m_in_channels = 0;
+    std::vector<float> m_voice;
     std::vector<float> m_left;
     std::vector<float> m_right;
     int64_t m_sent = 0;
@@ -1940,6 +1954,10 @@ private:
             const QString channel = QString::fromStdString(m_plan.channel);
             QImage overlay_image;
             int64_t overlay_drawn = 0;
+            //  Who plays players 2 to 4 (the panel Co-op), once a second.
+            QImage coop_image;
+            QPoint coop_at;
+            int64_t coop_drawn = 0;
             uint64_t chat_serial = 0;
             bool chat_connected = false;
             int64_t chat_drawn = 0;
@@ -1957,6 +1975,10 @@ private:
             //  The card while no picture comes: drawn once, kept.
             QImage no_picture_image;
             bool no_picture_phone = false;
+            //  The commentator's line (AIPlaysAll_Commentary.h): drawn
+            //  again only for a new line.
+            QImage commentary_image;
+            uint64_t commentary_serial = 0;
 
             SoundTrack sound(audio.get());
             Scaler scaler;
@@ -2192,6 +2214,48 @@ private:
                             picture->data[0], picture->linesize[0], picture->data[1], picture->linesize[1],
                             picture->width, picture->height
                         );
+                    }
+                }
+                //  Co-op: who plays players 2 to 4, and their delay, in the
+                //  top left corner of the game (MajorLOL, 14 December 2026).
+                if (!m_plan.test_pattern){
+                    if (now_tick - coop_drawn >= 1000){
+                        coop_drawn = now_tick;
+                        CoopStatus coop;
+                        coop_image = read_coop_status(coop) && !coop.empty()
+                            ? draw_coop(coop, parts.game.size(), parts.scale, &coop_at)
+                            : QImage();
+                    }
+                    if (!coop_image.isNull()){
+                        blend_nv12(
+                            coop_image, parts.game.x() + coop_at.x(), parts.game.y() + coop_at.y(),
+                            picture->data[0], picture->linesize[0], picture->data[1], picture->linesize[1],
+                            picture->width, picture->height
+                        );
+                    }
+                }
+                //  A line of the commentator, at the bottom of the game in
+                //  the middle, while it is new (MajorLOL, 14 December 2026).
+                if (!m_plan.test_pattern){
+                    Commentary::Line said;
+                    if (Commentary::line_now(said, now_tick)){
+                        if (said.serial != commentary_serial){
+                            commentary_serial = said.serial;
+                            commentary_image = draw_commentary(
+                                QString::fromStdString(said.text), said.from_claude,
+                                parts.game.width() * 8 / 10, parts.scale
+                            );
+                        }
+                        if (!commentary_image.isNull()){
+                            const int margin = std::max(2, (int)std::lround(16 * parts.scale));
+                            blend_nv12(
+                                commentary_image,
+                                parts.game.x() + (parts.game.width() - commentary_image.width()) / 2,
+                                parts.game.y() + parts.game.height() - commentary_image.height() - margin,
+                                picture->data[0], picture->linesize[0], picture->data[1], picture->linesize[1],
+                                picture->width, picture->height
+                            );
+                        }
                     }
                 }
                 //  No picture for a few seconds: a card says so, instead of

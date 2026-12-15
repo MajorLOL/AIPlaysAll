@@ -1,0 +1,8 @@
+{
+ "@what": "AIPlaysAll : quels joueurs coop sont actifs (panneau Coop et barre du haut), dans cette langue.",
+ "Player %1: not added": "Joueur %1 : pas ajouté",
+ "Player %1: active": "Joueur %1 : actif",
+ "Player %1: not active yet": "Joueur %1 : pas encore actif",
+ "All %1 co-op controllers are active": "Les %1 manettes coop sont actives",
+ "%1 of %2 co-op controllers are active": "%1 manettes coop sur %2 sont actives"
+}

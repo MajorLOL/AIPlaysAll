@@ -34,10 +34,12 @@
 #include "Common/Cpp/Logging/AbstractLogger.h"
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "AIPlaysAll/Assistant/Assistant_Settings.h"
+#include "AIPlaysAll_Commentary.h"
 #include "AIPlaysAll_Discord.h"
 #include "AIPlaysAll_DirectStreamScene.h"
 #include "AIPlaysAll_StoryProgress.h"
 #include "AIPlaysAll_TwitchChannel.h"
+#include "AIPlaysAll_TwitchIrc.h"
 #include "AIPlaysAll_TwitchStream.h"
 
 namespace PokemonAutomation{
@@ -50,8 +52,6 @@ const char* const TWITCH_TOKEN_HELP_URL = "https://dev.twitch.tv/docs/irc/authen
 namespace{
 
 const char* const TOKEN_FILE = "AIPlaysAll-Twitch-Token.json";
-const char* const TWITCH_HOST = "irc.chat.twitch.tv";
-const quint16 TWITCH_PORT = 6697;
 //  Twitch lets an account that is not a moderator say 20 lines in 30
 //  seconds: one in two seconds stays well below.
 const int64_t SAY_EVERY_MS = 2000;
@@ -185,129 +185,7 @@ TokenCheck validate_token(const std::string& token){
 }
 
 
-//  The connection itself: blocking, on the thread of the Stream.
-class IrcConnection{
-public:
-    bool open(
-        const std::string& channel, const std::string& account, const std::string& token,
-        std::string& error
-    ){
-        m_socket = std::make_unique<QSslSocket>();
-        m_buffer.clear();
-        m_socket->connectToHostEncrypted(TWITCH_HOST, TWITCH_PORT);
-        if (!m_socket->waitForEncrypted(10000)){
-            error = "Twitch's chat could not be reached (" + m_socket->errorString().toStdString() + ").";
-            close();
-            return false;
-        }
-        //  (membership: who joins and leaves, for the chaos coins.)
-        send("CAP REQ :twitch.tv/tags twitch.tv/commands twitch.tv/membership");
-        if (!token.empty()){
-            send("PASS oauth:" + token);
-            send("NICK " + account);
-        }else{
-            //  Read only: Twitch lets anyone read a channel's chat under
-            //  such a name.
-            std::mt19937 random(std::random_device{}());
-            send("NICK justinfan" + std::to_string(10000 + random() % 80000));
-        }
-        //  The welcome (001), or why not.
-        const int64_t until = now_ms() + 10000;
-        while (now_ms() < until){
-            std::vector<std::string> lines;
-            if (!read(500, lines)){
-                error = "Twitch closed the connection while logging in.";
-                close();
-                return false;
-            }
-            for (const std::string& line : lines){
-                IrcLine parsed;
-                if (!parse_irc_line(line, parsed)){
-                    continue;
-                }
-                if (parsed.command == "001"){
-                    send("JOIN #" + channel);
-                    return true;
-                }
-                if (parsed.command == "NOTICE" && !parsed.params.empty()){
-                    error = "Twitch refused the login: " + parsed.params.back() +
-                        " (Is the token right, not expired, and of the account \"" + account + "\"?"
-                        " The tab Debug has \"Test the connection\".)";
-                    close();
-                    return false;
-                }
-                if (parsed.command == "PING"){
-                    send("PONG :" + (parsed.params.empty() ? std::string("tmi.twitch.tv") : parsed.params.back()));
-                }
-            }
-        }
-        error = "Twitch did not answer the login in time.";
-        close();
-        return false;
-    }
-
-    bool is_open() const{
-        return m_socket != nullptr && m_socket->state() == QAbstractSocket::ConnectedState;
-    }
-
-    //  The whole lines that came within "wait_ms". False: the connection is
-    //  gone.
-    bool read(int wait_ms, std::vector<std::string>& lines){
-        //  (What came just before a close is read still: the NOTICE that
-        //  says why.)
-        if (m_socket == nullptr || (!is_open() && m_socket->bytesAvailable() == 0)){
-            return false;
-        }
-        if (m_socket->bytesAvailable() == 0){
-            m_socket->waitForReadyRead(wait_ms);
-        }
-        if (!is_open() && m_socket->bytesAvailable() == 0){
-            return false;
-        }
-        m_buffer += m_socket->readAll().toStdString();
-        size_t start = 0;
-        while (true){
-            const size_t end = m_buffer.find('\n', start);
-            if (end == std::string::npos){
-                break;
-            }
-            lines.emplace_back(m_buffer.substr(start, end - start));
-            start = end + 1;
-        }
-        m_buffer.erase(0, start);
-        //  A line that never ends is not Twitch.
-        if (m_buffer.size() > 64 * 1024){
-            m_buffer.clear();
-        }
-        return true;
-    }
-
-    void send(const std::string& line){
-        if (m_socket == nullptr){
-            return;
-        }
-        const std::string full = line + "\r\n";
-        m_socket->write(full.data(), (qint64)full.size());
-        m_socket->flush();
-    }
-    //  Waits until what was sent has left (before close(), which drops it).
-    void drain(int wait_ms){
-        if (m_socket != nullptr && m_socket->bytesToWrite() > 0){
-            m_socket->waitForBytesWritten(wait_ms);
-        }
-    }
-
-    void close(){
-        if (m_socket != nullptr){
-            m_socket->abort();
-            m_socket.reset();
-        }
-    }
-
-private:
-    std::unique_ptr<QSslSocket> m_socket;
-    std::string m_buffer;
-};
+//  (The connection itself, IrcConnection, is AIPlaysAll_TwitchIrc.h.)
 
 
 //  The hall of fame on disk: the detours, the newest last (at most 1000).
@@ -698,8 +576,15 @@ TwitchStreamOption::TwitchStreamOption()
         true
     )
     , CLIPS(
-        "<b>Clips:</b><br>A clip of the last seconds at each badge and shiny (at most one a minute, only while "
+        "<b>Clips and highlights:</b><br>A clip with a title at each badge, legendary Pokemon caught and the "
+        "Champion (up to 60 seconds), and at each shiny (at most one a minute for the shinies, only while "
         "live). The links are in the tab Debug and the log.",
+        LockMode::LOCK_WHILE_RUNNING,
+        true
+    )
+    , CLIP_CHAT(
+        "<b>Clip links in the chat:</b><br>The link of each clip in the chat as well, so that viewers see the "
+        "highlight again. Needs <i>Answer in the chat</i>.",
         LockMode::LOCK_WHILE_RUNNING,
         true
     )
@@ -796,6 +681,32 @@ TwitchStreamOption::TwitchStreamOption()
         LockMode::LOCK_WHILE_RUNNING,
         5.00, 0, 1000
     )
+    , COMMENTARY(
+        "<b>Commentary (experimental):</b><br>A short reaction on the stream when a badge is won, a battle is "
+        "lost, a shiny shows up, the chat's vote is won, a detour ends, a rescue starts or the Champion is "
+        "beaten. Written by Claude (Claude Haiku, with your API key in the panel \"Claude\") within the budget "
+        "below; without a key or over the budget, a line of the program's own. Shown on the stream without "
+        "OBS and in the chat (when the program may answer there).",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        false
+    )
+    , COMMENTARY_VOICE(
+        "<b>Speak the commentary:</b><br>Windows' own voice says each line, in the sound of the stream without "
+        "OBS (the game is quieter while it speaks). Windows only.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        false
+    )
+    , COMMENTARY_DAY_BUDGET(
+        "<b>Most Claude's commentary may cost a day (US dollars):</b><br>Estimated from Anthropic's public "
+        "prices; a line costs about a tenth of a cent. 0: only the program's own lines, no tokens.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        0.10, 0, 10
+    )
+    , COMMENTARY_PER_HOUR(
+        "<b>Most lines of commentary an hour:</b><br>Events past this wait for the next hour without a line.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        6, 1, 30
+    )
 {
     PA_ADD_STATIC(TEXT);
     PA_ADD_OPTION(CHAT_DETOURS);
@@ -808,6 +719,7 @@ TwitchStreamOption::TwitchStreamOption()
     PA_ADD_OPTION(STREAM_TITLE);
     PA_ADD_OPTION(MARKERS);
     PA_ADD_OPTION(CLIPS);
+    PA_ADD_OPTION(CLIP_CHAT);
     PA_ADD_OPTION(VOTE_SECONDS);
     PA_ADD_OPTION(DEVIATION_MINUTES);
     PA_ADD_OPTION(SPEEDRUN);
@@ -822,6 +734,10 @@ TwitchStreamOption::TwitchStreamOption()
     PA_ADD_OPTION(MODEL);
     PA_ADD_OPTION(MAX_COST);
     PA_ADD_OPTION(STREAM_BUDGET);
+    PA_ADD_OPTION(COMMENTARY);
+    PA_ADD_OPTION(COMMENTARY_VOICE);
+    PA_ADD_OPTION(COMMENTARY_DAY_BUDGET);
+    PA_ADD_OPTION(COMMENTARY_PER_HOUR);
 }
 
 namespace{
@@ -921,6 +837,25 @@ bool program_reads_chat(){
     return ok && age >= -PROGRAM_BEAT_OLD_MS && age < PROGRAM_BEAT_OLD_MS;
 }
 
+namespace{
+//  The Stream of the program that runs, for say_in_program_chat().
+std::mutex& program_stream_lock(){
+    static std::mutex lock;
+    return lock;
+}
+Stream*& program_stream(){
+    static Stream* stream = nullptr;
+    return stream;
+}
+}
+
+void say_in_program_chat(const std::string& text){
+    std::lock_guard<std::mutex> lg(program_stream_lock());
+    if (program_stream() != nullptr){
+        program_stream()->say(text);
+    }
+}
+
 Stream::Stream(Logger& logger, const TwitchStreamOption& option, std::string game, bool between_runs)
     : m_logger(logger)
     , m_between_runs(between_runs)
@@ -949,6 +884,14 @@ Stream::Stream(Logger& logger, const TwitchStreamOption& option, std::string gam
         m_direct_overlay = DirectStream::add_overlay_source([this]{
             return status();
         });
+        //  The commentator's lines in the chat (AIPlaysAll_Commentary.h).
+        if (m_answer && !m_token.empty()){
+            m_commentary_sink = Commentary::add_chat_sink([this](const std::string& line){
+                say(line);
+            });
+        }
+        std::lock_guard<std::mutex> lg(program_stream_lock());
+        program_stream() = this;
     }
     if (m_channel.empty()){
         m_logger.log("Twitch: no channel is set: the chat is not read.", COLOR_ORANGE);
@@ -981,6 +924,13 @@ Stream::Stream(Logger& logger, const TwitchStreamOption& option, std::string gam
 }
 
 Stream::~Stream(){
+    Commentary::remove_chat_sink(m_commentary_sink);
+    {
+        std::lock_guard<std::mutex> lg(program_stream_lock());
+        if (program_stream() == this){
+            program_stream() = nullptr;
+        }
+    }
     DirectStream::remove_overlay_source(m_direct_overlay);
     //  What the run of the story did, as the last line (the program's
     //  progress has just ended: its last state is kept).
@@ -1055,6 +1005,7 @@ void Stream::apply(const PollEvent& event){
         m_cv.notify_all();
     }else if (event.winner){
         m_waiting = event.winner;
+        Commentary::comment_on(Commentary::Event::VOTE_WON, event.winner->idea);
         const std::string when = queued_when();
         m_logger.log(
             "Twitch: the chat chose \"" + event.winner->idea + "\" (by " + event.winner->by + ", " +
@@ -1462,6 +1413,11 @@ void Stream::record(bool reached, bool timed_out, bool stopped){
     record.stopped = stopped;
     record.used_ms = m_clock.running() ? m_clock.limit_ms() - m_clock.remaining_ms(now_ms()) : 0;
     record.when = QDateTime::currentSecsSinceEpoch();
+    if (!m_rescue_playing){
+        Commentary::comment_on(
+            reached ? Commentary::Event::DETOUR_REACHED : Commentary::Event::DETOUR_MISSED, m_playing.idea
+        );
+    }
     if (m_speedrun){
         m_bank_ms = next_bank(m_base_ms, m_clock.limit_ms(), record.used_ms, reached);
         if (m_bank_ms >= 1000 && can_answer()){

@@ -85,7 +85,7 @@ body:
     attributes:
       label: Debug report
       description: |
-        On the page with the programs, under the log: **Copy for Claude**, then paste it in here. A long report is copied as a file (`AIPlaysAll-debug-....md`, the folder `Debug` opens): drag that in. GitHub takes at most 65,536 characters in an issue, so a long log goes in as a file.
+        After an error, **Report on GitHub** on the error card fills in this form and copies the test log zip: press Ctrl+V in here. Otherwise, on the page with the programs, under the log: **Copy for Claude**, then paste it in here. A long report is copied as a file (`AIPlaysAll-debug-....md`, the folder `Debug` opens): drag that in. GitHub takes at most 65,536 characters in an issue, so a long log goes in as a file.
       placeholder: "Paste a short report, or drag the .md file in here."
     validations:
       required: true

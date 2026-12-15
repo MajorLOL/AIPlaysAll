@@ -1,0 +1,21 @@
+{
+ "@what": "AIPlaysAll: volver a empezar tras un cierre inesperado o un reinicio del ordenador, y volver a la build anterior, en este idioma.",
+ "AIPlaysAll was closed while %1 ran: a crash, a power cut or a restart of the computer.": "AIPlaysAll se cerró mientras %1 estaba en marcha: un cierre inesperado, un corte de luz o un reinicio del ordenador.",
+ "Going on where it was": "Sigue donde estaba",
+ "Starts again by itself in %1 s, from the last save for a story program. Close this card to prevent it.": "Vuelve a empezar solo en %1 s, desde la última partida guardada en un programa de historia. Cierra esta tarjeta para evitarlo.",
+ "\"Start again after a crash or a restart\" is on in the settings. Check that the console and the game are on before it starts.": "\"Volver a empezar tras un cierre o un reinicio\" está activado en los ajustes. Comprueba que la consola y el juego estén encendidos antes de que empiece.",
+ "<b>Start again after a crash or a restart:</b><br>When AIPlaysAll was ended while a program ran (a crash, a power cut, or Windows that restarted the computer for an update), the next start opens that program's page and starts it again after a minute, from the last save for a story program. Close the card on the picture to prevent it. At most 3 times an hour, and not when it was ended more than a day ago. For a stream or a night run.": "<b>Volver a empezar tras un cierre o un reinicio:</b><br>Si AIPlaysAll se cerró mientras un programa estaba en marcha (un cierre inesperado, un corte de luz, o Windows que reinició el ordenador por una actualización), el siguiente inicio abre la página de ese programa y lo vuelve a empezar tras un minuto, desde la última partida guardada en un programa de historia. Cierra la tarjeta sobre la imagen para evitarlo. Como mucho 3 veces por hora, y no si se cerró hace más de un día. Para un stream o una partida nocturna.",
+ "<b>Start AIPlaysAll when Windows starts:</b><br>Windows opens AIPlaysAll when you sign in, so that with the option above a program goes on after a restart of the computer by itself. Set in installation 1; it is for the whole program. For a restart without signing in, turn on automatic sign-in in Windows yourself.": "<b>Iniciar AIPlaysAll al iniciar Windows:</b><br>Windows abre AIPlaysAll al iniciar sesión, para que con la opción de arriba un programa siga solo tras un reinicio del ordenador. Se ajusta en la instalación 1; vale para todo el programa. Para un reinicio sin iniciar sesión, activa tú mismo el inicio de sesión automático en Windows.",
+ "There is no build to go back to: it is kept after an update by the program itself, until the next one.": "No hay ninguna build a la que volver: se guarda tras una actualización hecha por el propio programa, hasta la siguiente.",
+ "The build before could not be started to put itself back.": "No se pudo iniciar la build anterior para volver a ponerse en su sitio.",
+ "the build before": "la build anterior",
+ "build %1": "build %1",
+ "AIPlaysAll did not start properly the last %1 times.": "AIPlaysAll no arrancó bien las últimas %1 veces.",
+ "This is build %1. Go back to %2, the build you had before the last update? Your settings stay. You can update again later in About.": "Esta es la build %1. ¿Volver a %2, la build que tenías antes de la última actualización? Tus ajustes se quedan. Puedes volver a actualizar más tarde en About.",
+ "Go back to %1": "Volver a %1",
+ "Start anyway": "Iniciar de todos modos",
+ "<b>Go back.</b> The last update kept the build you had before. When this build does not work for you, go back to it: AIPlaysAll closes, puts the old build back and starts again. Your settings stay, and this build is not offered again at the start.": "<b>Volver atrás.</b> La última actualización guardó la build que tenías antes. Si esta build no te funciona, vuelve a ella: AIPlaysAll se cierra, vuelve a poner la build antigua y empieza de nuevo. Tus ajustes se quedan, y esta build no se vuelve a ofrecer al iniciar.",
+ "Press again to close and go back to %1": "Pulsa otra vez para cerrar y volver a %1",
+ "A program that runs is stopped.": "Se detiene un programa que esté en marcha.",
+ "AIPlaysAll closes now and starts again as %1.": "AIPlaysAll se cierra ahora y vuelve a empezar como %1."
+}

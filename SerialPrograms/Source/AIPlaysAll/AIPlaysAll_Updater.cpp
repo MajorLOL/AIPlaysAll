@@ -25,6 +25,8 @@
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_Update.h"
 #include "AIPlaysAll_Updater.h"
+#include "AIPlaysAll_UpdateSignature.h"
+#include "AIPlaysAll_Rollback.h"
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -582,7 +584,11 @@ bool start_apply_update(
 
 
 bool is_apply_update(int argc, char* argv[]){
-    return argc > 1 && (strcmp(argv[1], APPLY_UPDATE_OPTION) == 0 || strcmp(argv[1], UNPACK_UPDATE_OPTION) == 0);
+    return argc > 1 && (
+        strcmp(argv[1], APPLY_UPDATE_OPTION) == 0 ||
+        strcmp(argv[1], UNPACK_UPDATE_OPTION) == 0 ||
+        is_check_update_signature(argc, argv)
+    );
 }
 
 
@@ -672,6 +678,9 @@ bool take_update_outcome(const QString& data, bool& ok, QString& build, QString&
 
 
 int run_apply_update(int argc, char* argv[]){
+    if (is_check_update_signature(argc, argv)){
+        return run_check_update_signature(argc, argv);
+    }
     QCoreApplication application(argc, argv);
     const QStringList arguments = QCoreApplication::arguments();
     if (arguments.value(1) == UNPACK_UPDATE_OPTION){
@@ -734,6 +743,9 @@ int run_apply_update(int argc, char* argv[]){
     if (ok){
         log.line(QString("Done: %1 files replaced, %2 added, %3 of the user's kept.").arg(report.replaced).arg(report.added).arg(report.kept));
         write_update_outcome(data, true, build, QString());
+        //  The files that were replaced are the build that ran before: kept,
+        //  so that About can go back to it (AIPlaysAll_Rollback.h).
+        log.line(keep_previous_build(data, backup, package));
     }else{
         log.line("Failed, everything was put back: " + report.error);
         write_update_outcome(data, false, build, tr_ui("The update could not be installed, so the build you had was put back. %1").arg(report.error));
@@ -756,6 +768,10 @@ void clean_old_updates(const QString& data, qint64 min_age_seconds){
     const QStringList entries = QDir(folder).entryList(QDir::Dirs | QDir::NoDotAndDotDot);
     for (const QString& entry : entries){
         const QString path = with_slash(QDir::cleanPath(folder + entry));
+        //  The build before the last update, to go back to (AIPlaysAll_Rollback.h).
+        if (entry == PREVIOUS_BUILD_FOLDER){
+            continue;
+        }
         //  The program itself runs from here (an --apply-update that has not
         //  ended yet): its files are in use.
         if (running.startsWith(path, Qt::CaseInsensitive)){
@@ -814,6 +830,7 @@ void UpdateDownload::start(
     m_running = true;
     m_cancel.store(false);
     m_sha256 = sha256.toLower();
+    m_url = url;
     m_folder = with_slash(folder);
     m_size = size;
     m_received = 0;
@@ -935,6 +952,74 @@ void UpdateDownload::downloaded(const HttpResponse& response){
     }
     m_file.reset();
 
+    if (update_signature_required()){
+        check_signature(zip);
+    }else{
+        unpack(zip);
+    }
+}
+
+void UpdateDownload::check_signature(const QString& zip){
+    //  The release and the file are taken from the address, which the program
+    //  made itself from the number of the build (AIPlaysAll_Update.h).
+    QString release;
+    QString file;
+    if (!release_and_file_of_url(m_url, release, file)){
+        QFile::remove(zip);
+        finish(false, tr_ui("The address of the package is not one of a release, so its signature cannot be checked. Nothing was installed."), QString());
+        return;
+    }
+    HttpRequest request;
+    request.method = "GET";
+    request.url = QUrl(m_url + SIGNATURE_SUFFIX);
+    request.headers.push_back({"user-agent", "AIPlaysAll"});
+    request.headers.push_back({"accept", "application/octet-stream"});
+    request.idle_timeout_ms = 60000;
+    request.follow_redirects = true;
+    m_call = m_transport.send(
+        request,
+        nullptr,
+        [this, zip, release, file](const HttpResponse& response){
+            std::shared_ptr<HttpCall> call = std::move(m_call);
+            QString error;
+            if (response.status == 404){
+                error = tr_ui(
+                    "This build is not signed (the release has no %1). "
+                    "This program installs only builds that are signed by AIPlaysAll's own release workflow, so nothing was installed. "
+                    "The page of the release has the build to download by hand."
+                ).arg(file + SIGNATURE_SUFFIX);
+            }else if (!response.error.isEmpty()){
+                error = tr_ui("The signature of the package could not be downloaded: %1").arg(response.error);
+            }else if (!response.ok()){
+                error = tr_ui("GitHub answered with the status %1.").arg(response.status);
+            }else{
+                const SignatureCheck check = check_update_signature(
+                    response.body.left(4096), update_public_key(), release, file, m_sha256
+                );
+                if (check == SignatureCheck::UNREADABLE){
+                    error = tr_ui("The signature of the package cannot be read. It was deleted and nothing was installed.");
+                }else if (check == SignatureCheck::WRONG){
+                    error = tr_ui(
+                        "The signature of the package is not right: it was not made by AIPlaysAll's own release workflow. "
+                        "It was deleted and nothing was installed."
+                    );
+                }
+            }
+            if (!error.isEmpty()){
+                QFile::remove(zip);
+                finish(false, error, QString());
+                return;
+            }
+            unpack(zip);
+        }
+    );
+    if (!m_call){
+        QFile::remove(zip);
+        finish(false, tr_ui("There is no connection to use."), QString());
+    }
+}
+
+void UpdateDownload::unpack(const QString& zip){
     //  Unpacking takes a while: not on the thread of the window.
     if (m_progress){
         m_progress(Stage::UNPACKING, m_received, m_size);

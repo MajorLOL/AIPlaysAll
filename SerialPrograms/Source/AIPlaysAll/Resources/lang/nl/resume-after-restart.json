@@ -1,0 +1,21 @@
+{
+ "@what": "AIPlaysAll: opnieuw starten na een crash of herstart van de computer, en terug naar de vorige build, in deze taal.",
+ "AIPlaysAll was closed while %1 ran: a crash, a power cut or a restart of the computer.": "AIPlaysAll werd gesloten terwijl %1 liep: een crash, een stroomstoring of een herstart van de computer.",
+ "Going on where it was": "Verder waar het was",
+ "Starts again by itself in %1 s, from the last save for a story program. Close this card to prevent it.": "Start vanzelf opnieuw over %1 s, bij een verhaalprogramma vanaf de laatste save. Sluit deze kaart om dat te voorkomen.",
+ "\"Start again after a crash or a restart\" is on in the settings. Check that the console and the game are on before it starts.": "\"Opnieuw starten na een crash of herstart\" staat aan in de instellingen. Controleer dat de console en het spel aan staan voordat het start.",
+ "<b>Start again after a crash or a restart:</b><br>When AIPlaysAll was ended while a program ran (a crash, a power cut, or Windows that restarted the computer for an update), the next start opens that program's page and starts it again after a minute, from the last save for a story program. Close the card on the picture to prevent it. At most 3 times an hour, and not when it was ended more than a day ago. For a stream or a night run.": "<b>Opnieuw starten na een crash of herstart:</b><br>Werd AIPlaysAll beëindigd terwijl een programma liep (een crash, een stroomstoring, of Windows dat de computer herstartte voor een update), dan opent de volgende start de pagina van dat programma en start het na een minuut opnieuw, bij een verhaalprogramma vanaf de laatste save. Sluit de kaart op het beeld om dat te voorkomen. Hoogstens 3 keer per uur, en niet als het meer dan een dag geleden beëindigd werd. Voor een stream of een nachtrun.",
+ "<b>Start AIPlaysAll when Windows starts:</b><br>Windows opens AIPlaysAll when you sign in, so that with the option above a program goes on after a restart of the computer by itself. Set in installation 1; it is for the whole program. For a restart without signing in, turn on automatic sign-in in Windows yourself.": "<b>AIPlaysAll starten als Windows start:</b><br>Windows opent AIPlaysAll als je je aanmeldt, zodat met de optie hierboven een programma na een herstart van de computer vanzelf verdergaat. In te stellen in installatie 1; het geldt voor het hele programma. Voor een herstart zonder aan te melden zet je zelf automatisch aanmelden aan in Windows.",
+ "There is no build to go back to: it is kept after an update by the program itself, until the next one.": "Er is geen build om naar terug te gaan: die wordt bewaard na een update door het programma zelf, tot de volgende.",
+ "The build before could not be started to put itself back.": "De vorige build kon niet gestart worden om zichzelf terug te zetten.",
+ "the build before": "de vorige build",
+ "build %1": "build %1",
+ "AIPlaysAll did not start properly the last %1 times.": "AIPlaysAll startte de laatste %1 keer niet goed op.",
+ "This is build %1. Go back to %2, the build you had before the last update? Your settings stay. You can update again later in About.": "Dit is build %1. Terug naar %2, de build die je had vóór de laatste update? Je instellingen blijven. Je kunt later weer updaten in About.",
+ "Go back to %1": "Terug naar %1",
+ "Start anyway": "Toch starten",
+ "<b>Go back.</b> The last update kept the build you had before. When this build does not work for you, go back to it: AIPlaysAll closes, puts the old build back and starts again. Your settings stay, and this build is not offered again at the start.": "<b>Terug.</b> De laatste update bewaarde de build die je eerder had. Werkt deze build niet voor je, ga dan terug: AIPlaysAll sluit, zet de oude build terug en start opnieuw. Je instellingen blijven, en deze build wordt bij het starten niet opnieuw aangeboden.",
+ "Press again to close and go back to %1": "Druk nogmaals om te sluiten en terug te gaan naar %1",
+ "A program that runs is stopped.": "Een programma dat loopt wordt gestopt.",
+ "AIPlaysAll closes now and starts again as %1.": "AIPlaysAll sluit nu en start opnieuw als %1."
+}

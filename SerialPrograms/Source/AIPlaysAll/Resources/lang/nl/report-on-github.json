@@ -1,0 +1,7 @@
+{
+ "@what": "AIPlaysAll: knop Report on GitHub op de foutkaart (bugrapport met testlog), in deze taal.",
+ "Report on GitHub": "Melden op GitHub",
+ "The report opens in your browser. Drag the test log in from the folder Debug.": "Het rapport opent in je browser. Sleep de testlog erin vanuit de map Debug.",
+ "The report opens in your browser. The test log is copied: press Ctrl+V in Debug report, then Submit.": "Het rapport opent in je browser. De testlog is gekopieerd: druk Ctrl+V bij Debug report en dan op Submit.",
+ "Opens a bug report on GitHub, filled in from this run, and copies the test log zip: press Ctrl+V in Debug report, look it over and press Submit. You need a GitHub account; nothing is sent without you.": "Opent een bugrapport op GitHub, ingevuld vanuit deze run, en kopieert de testlog-zip: druk Ctrl+V bij Debug report, kijk het na en druk op Submit. Je hebt een GitHub-account nodig; er wordt niets verstuurd zonder jou."
+}

@@ -1,0 +1,11 @@
+{
+ "@what": "AIPlaysAll: co-op met gamepads van deze pc (naast spelers via internet) en de knop Co-op in de bovenbalk, in deze taal.",
+ "Co-op": "Co-op",
+ "Co-op: players 2, 3 and 4": "Co-op: spelers 2, 3 en 4",
+ "Played with:": "Gespeeld met:",
+ "A friend over the internet (link and code)": "Een vriend via internet (link en code)",
+ "Gamepad on this computer: %1": "Gamepad aan deze computer: %1",
+ "Gamepads of this computer are not in this build": "Gamepads van deze computer zitten niet in deze build",
+ "Gamepad connected: %1": "Gamepad verbonden: %1",
+ "Gamepad not connected: %1": "Gamepad niet verbonden: %1"
+}

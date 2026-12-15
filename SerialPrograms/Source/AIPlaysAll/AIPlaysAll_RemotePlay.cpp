@@ -10,7 +10,9 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <condition_variable>
+#include <cstdlib>
 #include <memory>
 #include <mutex>
 #include <thread>
@@ -57,11 +59,14 @@
 #include "Controllers/Controller.h"
 #include "Controllers/ControllerSession.h"
 #include "Controllers/PABotBase2/SerialPABotBase2_Descriptor.h"
+#include "AIPlaysAll_Firmware.h"
 #include "AIPlaysAll_ImageShrink.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_RemotePlay.h"
 #include "AIPlaysAll_RemotePlayAudio.h"
+#include "AIPlaysAll_RemotePlayChat.h"
 #include "AIPlaysAll_RemotePlayH264.h"
+#include "AIPlaysAll_RemotePlayLocalPads.h"
 
 #ifdef AIPLAYSALL_DATACHANNEL
 #include <rtc/rtc.hpp>
@@ -204,18 +209,20 @@ bool same_code(const std::string& a, const std::string& b){
     return diff == 0;
 }
 
-void Invite::open(const std::string& code, int64_t now_ms_){
+void Invite::open(const std::string& code, int64_t now_ms_, bool once){
     m_code = code;
     m_opened_ms = now_ms_;
     m_wrong = 0;
     m_withdrawn = false;
     m_used = false;
+    m_once = once;
 }
 void Invite::close(){
     m_code.clear();
     m_wrong = 0;
     m_withdrawn = false;
     m_used = false;
+    m_once = false;
 }
 CodeCheck Invite::check(const std::string& code, int64_t now_ms_){
     if (m_code.empty()){
@@ -228,7 +235,7 @@ CodeCheck Invite::check(const std::string& code, int64_t now_ms_){
         return CodeCheck::EXPIRED;
     }
     if (same_code(code, m_code)){
-        return CodeCheck::OK;
+        return m_once && m_used ? CodeCheck::USED : CodeCheck::OK;
     }
     m_wrong++;
     if (m_wrong >= MAX_WRONG){
@@ -462,9 +469,12 @@ let pc = null, pad = null, video = null, seq = 0, last = '', lastSend = 0, frame
 //  H.264 (WebCodecs): the decoder, the parts of the picture under way, and what the bar shows.
 let h264 = null, decoder = null, needKey = true, parts = [], partsOf = -1, h264Faults = 0, lastAsk = 0, source = '';
 let makeMs = 0, unpackMs = 0;
-//  Sound: played about 40 ms after it comes; later than 150 ms and it starts over (the line caught up).
+//  Sound: played about 40 ms after it comes. Each gap (a piece came too late) adds 20 ms, up to
+//  160 ms; 10 seconds without a gap takes 10 ms off again. 110 ms later than that and it starts
+//  over (the line caught up).
 let audio = null, actx = null, adec = null, playAt = 0, soundOn = true, soundHow = '', needPcm = false;
-const SOUND_AHEAD = 0.04, SOUND_LATE = 0.15;
+let soundAhead = 0.04, soundCalmSince = 0;
+const SOUND_MIN = 0.04, SOUND_MAX = 0.16, SOUND_LATE = 0.11;
 const sentAt = new Map();
 const keys = new Set();
 $('code').value = decodeURIComponent((location.hash || '').slice(1));
@@ -510,7 +520,13 @@ async function join() {
     }
     pad.onmessage = (e) => {
       const b = new DataView(e.data);
-      if (b.byteLength === 9 && b.getUint8(0) === 3) $('rtt').textContent = 'Delay: ' + Math.round(performance.now() - b.getFloat64(1, true)) + ' ms';
+      if (b.byteLength === 9 && b.getUint8(0) === 3) {
+        const ms = Math.round(performance.now() - b.getFloat64(1, true));
+        $('rtt').textContent = 'Delay: ' + ms + ' ms';
+        //  The program keeps it for its run health.
+        const r = new DataView(new ArrayBuffer(3)); r.setUint8(0, 7); r.setUint16(1, Math.min(ms, 60000), true);
+        if (pad.readyState === 'open') pad.send(r.buffer);
+      }
     };
     video.onmessage = (e) => { source = 'JPEG'; pending = e.data; frames++; if (!drawing) draw(); };
     pc.onconnectionstatechange = () => {
@@ -534,7 +550,7 @@ async function join() {
       let text = frames + ' pictures/s' + (source ? ' (' + source + ')' : '');
       if (source === 'H.264') text += ', made in ' + makeMs + ' ms, unpacked in ' + unpackMs + ' ms';
       $('fps').textContent = text; frames = 0;
-      $('snd').textContent = soundHow ? 'Sound: ' + soundHow : '';
+      $('snd').textContent = soundHow ? 'Sound: ' + soundHow + ', ' + Math.round(soundAhead * 1000) + ' ms buffer' : '';
     }, 1000);
   } catch (e) {
     msg(String(e.message || e), true); $('go').disabled = false;
@@ -559,7 +575,12 @@ function play(left, right) {
   const buffer = actx.createBuffer(2, left.length, 48000);
   buffer.copyToChannel(left, 0); buffer.copyToChannel(right, 1);
   const now = actx.currentTime;
-  if (playAt < now + 0.005 || playAt > now + SOUND_LATE) playAt = now + SOUND_AHEAD;
+  if (playAt > 0 && playAt < now + 0.005) {
+    soundAhead = Math.min(SOUND_MAX, soundAhead + 0.02); soundCalmSince = now;
+  } else if (now - soundCalmSince > 10 && soundAhead > SOUND_MIN) {
+    soundAhead = Math.max(SOUND_MIN, soundAhead - 0.01); soundCalmSince = now;
+  }
+  if (playAt < now + 0.005 || playAt > now + soundAhead + SOUND_LATE) playAt = now + soundAhead;
   const node = actx.createBufferSource(); node.buffer = buffer; node.connect(actx.destination); node.start(playAt);
   playAt += buffer.duration;
 }
@@ -757,7 +778,21 @@ struct Board{
     std::string last_refusal;   //  under lock
 };
 Board g_boards[SEATS];
+//  For the run health (coop_delays()): whether a friend is connected on a seat
+//  and the delay their page told last; for a gamepad here, the time its states
+//  took to reach the board since the last look.
+std::atomic<bool> g_line_up[SEATS];
+std::atomic<int> g_line_ms[SEATS] = {-1, -1, -1};
+std::atomic<uint64_t> g_pad_us_sum[SEATS];
+std::atomic<uint64_t> g_pad_us_count[SEATS];
+std::atomic<int> g_pad_ms_last[SEATS] = {-1, -1, -1};
 std::atomic<bool> g_busy(false);        //  a program runs on player 2's board
+//  Player 2 plays the board of the program that is open (set_target()), else
+//  the board of this installation (the one the setup page shows), once player 2
+//  is invited or has a gamepad here (MajorLOL, 15 December 2026).
+std::atomic<bool> g_program_target(false);
+//  Until then (ms) the board of this installation stays let go: a program opens.
+std::atomic<int64_t> g_own_pause_until(0);
 std::atomic<bool> g_allow_home(false);
 
 //  Sends a state to the board of a seat. Any thread.
@@ -766,7 +801,7 @@ bool send_to_board(int seat, const ProControllerState& state){
     std::lock_guard<std::mutex> lg(board.lock);
     if (!board.target){
         board.refused++;
-        board.last_refusal = seat == 0 ? "no program of this console is open" : "no board is chosen for this player";
+        board.last_refusal = seat == 0 ? "no program of this console is open and no board is on the setup page" : "no board is chosen for this player";
         return false;
     }
     if (seat == 0 && g_busy.load() && !state.is_neutral()){
@@ -970,9 +1005,11 @@ private:
 }
 
 void set_target(Target target){
+    g_program_target.store((bool)target);
     set_seat_target(0, std::move(target));
 }
 void clear_target(){
+    g_program_target.store(false);
     set_seat_target(0, nullptr);
 }
 void set_busy(bool busy){
@@ -1024,6 +1061,10 @@ public:
         m_pc->onStateChange([weak](rtc::PeerConnection::State state){
             if (std::shared_ptr<Peer> self = weak.lock()){
                 self->m_state.store((int)state);
+                g_line_up[self->m_seat].store(state == rtc::PeerConnection::State::Connected);
+                if (state != rtc::PeerConnection::State::Connected){
+                    g_line_ms[self->m_seat].store(-1);
+                }
                 if (state == rtc::PeerConnection::State::Connected){
                     log("connected, peer to peer.", COLOR_DARKGREEN);
                 }else if (state == rtc::PeerConnection::State::Failed){
@@ -1089,6 +1130,23 @@ public:
     }
     bool connected() const{
         return m_state.load() == (int)rtc::PeerConnection::State::Connected;
+    }
+    //  The round trip that the connection measured (SCTP), -1 until it has.
+    int delay_ms() const{
+        std::shared_ptr<rtc::PeerConnection> pc;
+        {
+            std::lock_guard<std::mutex> lg(m_lock);
+            pc = m_pc;
+        }
+        if (!pc || !connected()){
+            return -1;
+        }
+        try{
+            const std::optional<std::chrono::milliseconds> rtt = pc->rtt();
+            return rtt ? (int)std::min<int64_t>(rtt->count(), 99999) : -1;
+        }catch (...){
+            return -1;
+        }
     }
     std::string state_text() const{
         switch ((rtc::PeerConnection::State)m_state.load()){
@@ -1234,6 +1292,10 @@ private:
                     }
                     return;
                 }
+                if (bytes->size() == 3 && data[0] == PAD_DELAY){
+                    g_line_ms[seat].store(std::min(60000, (int)(data[1] | (data[2] << 8))));
+                    return;
+                }
                 if (bytes->size() == 9 && data[0] == PAD_PING){
                     if (std::shared_ptr<rtc::DataChannel> self = weak_channel.lock()){
                         rtc::binary pong = *bytes;
@@ -1251,6 +1313,8 @@ private:
             });
             channel->onClosed([seat]{
                 applier(seat).reset();
+                g_line_up[seat].store(false);
+                g_line_ms[seat].store(-1);
             });
             std::lock_guard<std::mutex> lg(m_lock);
             m_pad = std::move(channel);
@@ -1563,8 +1627,22 @@ public:
         FAILED,
     };
 
-    Service() : QObject(QCoreApplication::instance()) {}
+    Service() : QObject(QCoreApplication::instance()){
+        //  A gamepad of this computer goes straight to the board of its seat.
+        set_local_send([](int seat, const ProControllerState& state){
+            const auto start = std::chrono::steady_clock::now();
+            send_to_board(seat, state);
+            const auto took = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start);
+            g_pad_us_sum[seat] += (uint64_t)took.count();
+            g_pad_us_count[seat]++;
+        });
+        //  The board of this installation for player 2 when no program is open.
+        QTimer* own = new QTimer(this);
+        connect(own, &QTimer::timeout, this, [this]{ check_own_board(); });
+        own->start(500);
+    }
     ~Service(){
+        drop_own_board();
         stop();
         for (int seat = 1; seat < SEATS; seat++){
             set_seat_target(seat, nullptr);
@@ -1573,10 +1651,19 @@ public:
 
     //  An invitation for a seat (0 = player 2, 1 = player 3, 2 = player 4):
     //  its own code; the link and the tunnel are the same for all.
-    void start(int seat = 0){
+    //  "once": a code that joins one time (a viewer of the chat); whoever
+    //  played the seat before leaves it.
+    void start(int seat = 0, bool once = false){
         seat = std::clamp(seat, 0, SEATS - 1);
+        if (!local_pad(seat).empty()){
+            //  A gamepad of this computer plays this seat.
+            return;
+        }
         if (m_phase != Phase::OFF && m_phase != Phase::FAILED){
-            open_seat(seat);
+            if (once){
+                close_peer(seat);
+            }
+            open_seat(seat, once);
             return;
         }
         m_error.clear();
@@ -1585,7 +1672,7 @@ public:
         fail(tr_ui("Playing over the internet is not in this build of AIPlaysAll."));
         return;
 #else
-        open_seat(seat);
+        open_seat(seat, once);
         m_server = new QTcpServer(this);
         //  Only this computer: the tunnel comes from here.
         if (!m_server->listen(QHostAddress::LocalHost, 0)){
@@ -1683,6 +1770,19 @@ public:
         return QString();
 #endif
     }
+    int peer_delay_ms(int seat) const{
+#ifdef AIPLAYSALL_DATACHANNEL
+        std::shared_ptr<Peer> peer;
+        {
+            std::lock_guard<std::mutex> lg(m_peer_lock);
+            peer = m_peers[std::clamp(seat, 0, SEATS - 1)];
+        }
+        return peer ? peer->delay_ms() : -1;
+#else
+        (void)seat;
+        return -1;
+#endif
+    }
     bool peer_connected(int seat = 0) const{
 #ifdef AIPLAYSALL_DATACHANNEL
         std::lock_guard<std::mutex> lg(m_peer_lock);
@@ -1692,6 +1792,60 @@ public:
         (void)seat;
         return false;
 #endif
+    }
+
+    //  Player 2 without a program: the board of this installation (the one the
+    //  setup page shows), while player 2 is invited, connected or has a gamepad
+    //  here, and it is not the board of player 3 or 4. Let go as soon as a
+    //  program opens (release_installation_board()), because Windows gives a
+    //  port to one program at a time.
+    void check_own_board(){
+        const bool wanted = seat_open(0) || peer_connected(0) || !local_pad(0).empty();
+        if (!wanted || g_program_target.load() || now_ms() < g_own_pause_until.load()){
+            drop_own_board();
+            return;
+        }
+        if (m_own){
+            m_own->poll();
+            return;
+        }
+        //  Looking for the board costs a list of the ports: not every time.
+        const int64_t now = now_ms();
+        if (now - m_own_looked < 3000){
+            return;
+        }
+        m_own_looked = now;
+        const std::string port = setup_board_port().toStdString();
+        if (port.empty() || port == board_port(1) || port == board_port(2)){
+            return;
+        }
+        m_own.reset(new ExtraBoard(port));
+        ExtraBoard* board = m_own.get();
+        set_seat_target(0, [board](const ControllerInputState& state){
+            return board->send(state);
+        });
+        log("player 2 plays the board of this installation on " + port + " (no program is open).");
+    }
+    void drop_own_board(){
+        if (!m_own){
+            return;
+        }
+        if (!g_program_target.load()){
+            set_seat_target(0, nullptr);
+        }
+        log("player 2 lets go of the board on " + m_own->port() + ".");
+        m_own.reset();
+        m_own_looked = 0;
+    }
+    //  The board player 2 plays without a program, and whether it answers.
+    std::string own_port() const{
+        return m_own ? m_own->port() : std::string();
+    }
+    bool own_ready() const{
+        return m_own && m_own->ready();
+    }
+    QString own_status() const{
+        return m_own ? QString::fromStdString(m_own->status()) : QString();
     }
 
     //  The board of player 3 or 4 (seat 1 or 2): a serial port, remembered.
@@ -1761,10 +1915,33 @@ public:
         if (m_invites[seat].is_open()){
             stop_seat(seat);
         }
+        set_local_pad(seat, std::string());
         set_board(seat, std::string());
         m_added[seat] = false;
         log("the controller of player " + std::to_string(seat + 2) + " is removed.");
     }
+    //  Who plays a seat: a gamepad of this computer (its key), or "" for a
+    //  player over the internet. A gamepad closes the seat's invitation.
+    void set_seat_pad(int seat, const std::string& key){
+        if (seat < 0 || seat >= SEATS || local_pad(seat) == key){
+            return;
+        }
+        if (!key.empty() && m_invites[seat].is_open()){
+            stop_seat(seat);
+        }
+        //  One gamepad plays one player: it leaves the seat it played before.
+        for (int other = 0; other < SEATS && !key.empty(); other++){
+            if (other != seat && local_pad(other) == key){
+                set_local_pad(other, std::string());
+            }
+        }
+        set_local_pad(seat, key);
+        log(key.empty()
+            ? "player " + std::to_string(seat + 2) + " plays over the internet."
+            : "player " + std::to_string(seat + 2) + " plays with the gamepad " + key + " of this computer.");
+        save_boards();
+    }
+
     //  The boards chosen before (players 3 and 4), from the settings.
     void load_boards(){
         if (m_boards_loaded){
@@ -1776,6 +1953,14 @@ public:
             return;
         }
         const QJsonObject object = QJsonDocument::fromJson(file.readAll()).object();
+        //  The gamepads first: set_board() saves the file again.
+        for (int seat = 0; seat < SEATS; seat++){
+            const std::string pad = object.value(QString("gamepad_player%1").arg(seat + 2)).toString().toStdString();
+            if (!pad.empty()){
+                m_added[seat] = true;
+                set_local_pad(seat, pad);
+            }
+        }
         for (int seat = 1; seat < SEATS; seat++){
             const std::string port = object.value(QString("player%1").arg(seat + 2)).toString().toStdString();
             if (!port.empty()){
@@ -1795,15 +1980,20 @@ private:
         for (int seat = 1; seat < SEATS; seat++){
             object.insert(QString("player%1").arg(seat + 2), QString::fromStdString(board_port(seat)));
         }
+        for (int seat = 0; seat < SEATS; seat++){
+            object.insert(QString("gamepad_player%1").arg(seat + 2), QString::fromStdString(local_pad(seat)));
+        }
         QDir().mkpath(tool_folder());
         QFile file(boards_path());
         if (file.open(QIODevice::WriteOnly)){
             file.write(QJsonDocument(object).toJson());
         }
     }
-    void open_seat(int seat){
-        m_invites[seat].open(make_code(), now_ms());
-        log("an invitation for player " + std::to_string(seat + 2) + " is open, with a code of its own.");
+    void open_seat(int seat, bool once = false){
+        m_invites[seat].open(make_code(), now_ms(), once);
+        log(once
+            ? "an invitation for player " + std::to_string(seat + 2) + " is open, with a code of its own that joins once (a viewer of the chat)."
+            : "an invitation for player " + std::to_string(seat + 2) + " is open, with a code of its own.");
     }
     void close_peer(int seat){
 #ifdef AIPLAYSALL_DATACHANNEL
@@ -2146,6 +2336,10 @@ private:
         case CodeCheck::EXPIRED:
             reply_json(socket, 410, QJsonObject{{"error", "This invitation has ended. Ask for a new one."}});
             return;
+        case CodeCheck::USED:
+            log("a code for one join was given again: refused.", COLOR_ORANGE);
+            reply_json(socket, 410, QJsonObject{{"error", "This code worked once and was used. Ask for a new turn."}});
+            return;
         case CodeCheck::NONE:
             reply_json(socket, 410, QJsonObject{{"error", "There is no invitation."}});
             return;
@@ -2202,6 +2396,8 @@ private:
     bool m_keep_local = false;
     Invite m_invites[SEATS];
     std::unique_ptr<ExtraBoard> m_boards[SEATS];    //  [0] stays empty: player 2 plays the program's board
+    std::unique_ptr<ExtraBoard> m_own;              //  or this one, when no program is open
+    int64_t m_own_looked = 0;
     bool m_boards_loaded = false;
     bool m_added[SEATS] = {true, false, false};
     QTimer* m_poll = nullptr;
@@ -2229,6 +2425,8 @@ Service& service(){
     QPointer<Service>& instance = service_pointer();
     if (instance.isNull()){
         instance = new Service();
+        //  Who plays, for the stream's co-op card, and the turns of the chat.
+        start_chat_turns_timer();
     }
     return *instance;
 }
@@ -2250,11 +2448,106 @@ bool is_active(){
     QPointer<Service>& instance = service_pointer();
     return !instance.isNull() && instance->phase() != Service::Phase::OFF && instance->phase() != Service::Phase::FAILED;
 }
-void stop_all(){
+void coop_delays(CoopDelay out[SEATS]){
+    for (int seat = 0; seat < SEATS; seat++){
+        CoopDelay& delay = out[seat];
+        delay = CoopDelay();
+        if (!local_pad(seat).empty()){
+            delay.kind = CoopDelay::Kind::GAMEPAD;
+            const uint64_t count = g_pad_us_count[seat].exchange(0);
+            const uint64_t sum = g_pad_us_sum[seat].exchange(0);
+            if (count > 0){
+                //  Half the 8 ms between two readings, and the board.
+                g_pad_ms_last[seat].store((int)std::lround(4.0 + (double)sum / (double)count / 1000.0));
+            }
+            delay.ms = local_pad_connected(seat) ? g_pad_ms_last[seat].load() : -1;
+        }else if (g_line_up[seat].load()){
+            delay.kind = CoopDelay::Kind::INTERNET;
+            delay.ms = g_line_ms[seat].load();
+        }
+    }
+}
+
+void release_installation_board(){
+    g_own_pause_until.store(now_ms() + 5000);
     QPointer<Service>& instance = service_pointer();
     if (!instance.isNull()){
+        instance->drop_own_board();
+    }
+}
+std::vector<int> coop_lights(){
+    std::vector<int> out(SEATS, -1);
+    QPointer<Service>& instance = service_pointer();
+    if (instance.isNull()){
+        return out;
+    }
+    const Service& s = *instance;
+    for (int seat = 0; seat < SEATS; seat++){
+        if (!s.seat_added(seat)){
+            continue;
+        }
+        const bool local = !local_pad(seat).empty();
+        const bool connected = local ? local_pad_connected(seat) : s.peer_connected(seat);
+        if (!local && !connected && !s.seat_open(seat)){
+            continue;
+        }
+        const bool board = seat == 0
+            ? ((g_program_target.load() && has_target(0)) || s.own_ready())
+            : s.board_ready(seat);
+        out[seat] = board && connected ? 1 : 0;
+    }
+    return out;
+}
+void stop_all(){
+    stop_chat_turns();
+    QPointer<Service>& instance = service_pointer();
+    if (!instance.isNull()){
+        instance->drop_own_board();
         instance->stop();
     }
+    stop_local_pads();
+}
+
+bool seat_added(int seat){
+    return seat >= 0 && seat < SEATS && service().seat_added(seat);
+}
+bool seat_has_gamepad(int seat){
+    return seat >= 0 && seat < SEATS && !local_pad(seat).empty();
+}
+bool seat_invited(int seat){
+    if (seat < 0 || seat >= SEATS){
+        return false;
+    }
+    const Service& s = service();
+    return s.phase() != Service::Phase::OFF && s.phase() != Service::Phase::FAILED && s.seat_open(seat);
+}
+void open_seat_once(int seat){
+    if (seat >= 0 && seat < SEATS){
+        service().start(seat, true);
+    }
+}
+void close_seat(int seat){
+    if (seat >= 0 && seat < SEATS && seat_invited(seat)){
+        service().stop_seat(seat);
+    }
+}
+std::string invitation_link(){
+    const Service& s = service();
+    return s.phase() == Service::Phase::READY || s.phase() == Service::Phase::PLAYING
+        ? s.url().toStdString() : std::string();
+}
+std::string invitation_error(){
+    const Service& s = service();
+    return s.phase() == Service::Phase::FAILED ? s.error().toStdString() : std::string();
+}
+std::string seat_code(int seat){
+    return seat >= 0 && seat < SEATS && seat_invited(seat) ? service().code(seat).toStdString() : std::string();
+}
+bool seat_connected(int seat){
+    return seat >= 0 && seat < SEATS && service().peer_connected(seat);
+}
+int seat_delay_ms(int seat){
+    return seat >= 0 && seat < SEATS ? service().peer_delay_ms(seat) : -1;
 }
 
 
@@ -2278,16 +2571,17 @@ const char* light_color(Light light){
 }
 
 //  The board of a player. Player 2 (seat 0) plays the board of the program
-//  that is open; players 3 and 4 a board of their own on a serial port, which
-//  can be chosen but not plugged in (red), starting (orange) or answering.
-Lamp board_lamp(int seat, bool chosen, bool plugged_in, bool ready, const QString& port, const QString& status){
-    if (seat == 0){
-        return ready
-            ? Lamp{Light::GREEN, tr_ui("Board connected (the board of the program that is open)")}
-            : Lamp{Light::GREY, tr_ui("No board yet: open a program of this console")};
+//  that is open ("program"), else the board of this installation once invited;
+//  players 3 and 4 a board of their own on a serial port, which can be chosen
+//  but not plugged in (red), starting (orange) or answering.
+Lamp board_lamp(int seat, bool chosen, bool plugged_in, bool ready, const QString& port, const QString& status, bool program = false){
+    if (seat == 0 && program){
+        return {Light::GREEN, tr_ui("Board connected (the board of the program that is open)")};
     }
     if (!chosen){
-        return {Light::GREY, tr_ui("No board chosen")};
+        return seat == 0
+            ? Lamp{Light::GREY, tr_ui("Board: the board of the setup page, once player 2 is invited or has a gamepad")}
+            : Lamp{Light::GREY, tr_ui("No board chosen")};
     }
     if (!plugged_in){
         return {Light::RED, tr_ui("Board not connected: %1 is not on this computer").arg(port)};
@@ -2299,6 +2593,23 @@ Lamp board_lamp(int seat, bool chosen, bool plugged_in, bool ready, const QStrin
     }
     return {Light::GREEN, tr_ui("Board connected on %1").arg(port)};
 }
+//  A gamepad of this computer that plays a seat: plugged in or not.
+Lamp pad_lamp(const QString& name, bool connected){
+    return connected
+        ? Lamp{Light::GREEN, tr_ui("Gamepad connected: %1").arg(name)}
+        : Lamp{Light::RED, tr_ui("Gamepad not connected: %1").arg(name)};
+}
+//  The name of a gamepad to show, from its key ("<name>#<n>").
+QString pad_name(const std::string& key){
+    const size_t hash = key.rfind('#');
+    if (hash == std::string::npos){
+        return QString::fromStdString(key);
+    }
+    const std::string name = key.substr(0, hash);
+    const int nth = std::atoi(key.c_str() + hash + 1);
+    return QString::fromStdString(local_pad_shown(name, nth));
+}
+
 //  The player over the internet: connected, joining, invited or not.
 Lamp player_lamp(int seat, bool invited, bool joining, bool connected){
     if (connected){
@@ -2311,6 +2622,24 @@ Lamp player_lamp(int seat, bool invited, bool joining, bool connected){
         return {Light::ORANGE, tr_ui("Waiting for player %1").arg(seat + 2)};
     }
     return {Light::GREY, tr_ui("Not invited")};
+}
+
+//  At the top of the panel: whether each co-op controller is active (its
+//  board answers and its player is there), and how many of them are
+//  (MajorLOL, 15 December 2026).
+Lamp seat_summary(int seat, bool added, bool board_ok, bool player_ok){
+    if (!added){
+        return {Light::GREY, tr_ui("Player %1: not added").arg(seat + 2)};
+    }
+    if (board_ok && player_ok){
+        return {Light::GREEN, tr_ui("Player %1: active").arg(seat + 2)};
+    }
+    return {Light::ORANGE, tr_ui("Player %1: not active yet").arg(seat + 2)};
+}
+QString summary_text(int active, int added){
+    return active == added
+        ? tr_ui("All %1 co-op controllers are active").arg(added)
+        : tr_ui("%1 of %2 co-op controllers are active").arg(active).arg(added);
 }
 
 }
@@ -2334,11 +2663,12 @@ QWidget* make_remote_play_panel(QWidget* parent){
     };
 
     layout->addWidget(text("ppCardText", tr_ui(
-        "You play player 1 with your own controller in the console. Friends play from a browser anywhere: "
-        "player 2 plays the board of the program that is open (open a program of this console first, or Play "
-        "with the keyboard); players 3 and 4 each need a board of their own (an ESP32-S3 or a Pico with "
-        "Pokemon Automation's firmware) on this computer, chosen below once. Each player gets the link and "
-        "a code of their own. Experimental: not tried on a console or over the internet yet."
+        "You play player 1 with your own controller in the console. Players 2, 3 and 4 each play a board: "
+        "player 2 the board of this installation (the one the setup page shows, or that of the program that is open), players 3 "
+        "and 4 a board of their own (an ESP32-S3 or a Pico with Pokemon Automation's firmware) on this "
+        "computer. Each of them plays with a gamepad of this computer (USB or Bluetooth), or from a browser "
+        "anywhere with the link and a code of their own. A gamepad that plays a player here should not also "
+        "play through \"Keyboard plays the console\" (Esc ends that). Experimental: not tried on a console yet."
     )));
 
     QLabel* link = text("ppCardTitle", QString());
@@ -2364,12 +2694,30 @@ QWidget* make_remote_play_panel(QWidget* parent){
         view.text->setText(lamp.text);
     };
 
+    //  Which co-op controllers are active, all in one line.
+    QFrame* summary_frame = new QFrame(page);
+    summary_frame->setObjectName("ppCard");
+    QVBoxLayout* summary_box = new QVBoxLayout(summary_frame);
+    summary_box->setContentsMargins(14, 8, 14, 8);
+    summary_box->setSpacing(4);
+    QLabel* summary_title = text("ppCardTitle", QString());
+    summary_box->addWidget(summary_title);
+    QHBoxLayout* summary_line = new QHBoxLayout();
+    std::shared_ptr<std::vector<LampView>> summary = std::make_shared<std::vector<LampView>>();
+    for (int seat = 0; seat < SEATS; seat++){
+        summary->push_back(make_lamp(summary_line));
+    }
+    summary_box->addLayout(summary_line);
+    layout->addWidget(summary_frame);
+
     //  A card for each controller: its board, whether it is connected, and
     //  the invitation of the player who plays it over the internet.
     struct Card{
         QFrame* frame;
         QPushButton* remove = nullptr;
         QComboBox* board = nullptr;
+        QComboBox* player = nullptr;
+        QWidget* invite_row = nullptr;
         LampView board_lamp;
         LampView player_lamp;
         QLabel* buttons;
@@ -2401,7 +2749,7 @@ QWidget* make_remote_play_panel(QWidget* parent){
 
         QHBoxLayout* board_line = new QHBoxLayout();
         if (seat == 0){
-            board_line->addWidget(text("ppCardText", tr_ui("Board: the board of the program that is open")), 1);
+            board_line->addWidget(text("ppCardText", tr_ui("Board: the board of the program that is open, else the board of the setup page")), 1);
         }else{
             board_line->addWidget(text("ppCardText", tr_ui("Board:")));
             card.board = new QComboBox(card.frame);
@@ -2410,6 +2758,16 @@ QWidget* make_remote_play_panel(QWidget* parent){
             board_line->addStretch(1);
         }
         box->addLayout(board_line);
+
+        //  Who plays it: a friend over the internet, or a gamepad of this computer.
+        QHBoxLayout* player_line = new QHBoxLayout();
+        player_line->addWidget(text("ppCardText", tr_ui("Played with:")));
+        card.player = new QComboBox(card.frame);
+        card.player->setMinimumWidth(320);
+        card.player->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+        player_line->addWidget(card.player);
+        player_line->addStretch(1);
+        box->addLayout(player_line);
 
         QHBoxLayout* board_light = new QHBoxLayout();
         card.board_lamp = make_lamp(board_light);
@@ -2420,7 +2778,9 @@ QWidget* make_remote_play_panel(QWidget* parent){
         player_light->addWidget(card.buttons);
         box->addLayout(player_light);
 
-        QHBoxLayout* line = new QHBoxLayout();
+        card.invite_row = new QWidget(card.frame);
+        QHBoxLayout* line = new QHBoxLayout(card.invite_row);
+        line->setContentsMargins(0, 0, 0, 0);
         card.invite = new QPushButton(tr_ui("Invite player %1").arg(seat + 2), card.frame);
         card.invite->setObjectName("ppPrimary");
         card.stop = new QPushButton(tr_ui("Stop"), card.frame);
@@ -2434,7 +2794,7 @@ QWidget* make_remote_play_panel(QWidget* parent){
         card.code->setTextInteractionFlags(Qt::TextSelectableByMouse);
         line->addWidget(card.code);
         line->addStretch(1);
-        box->addLayout(line);
+        box->addWidget(card.invite_row);
         card.state = text("ppCardText", QString());
         box->addWidget(card.state);
         layout->addWidget(card.frame);
@@ -2457,6 +2817,10 @@ QWidget* make_remote_play_panel(QWidget* parent){
         if (card.remove != nullptr){
             QObject::connect(card.remove, &QPushButton::clicked, page, [seat]{ service().remove_seat(seat); });
         }
+        QComboBox* player = card.player;
+        QObject::connect(player, QOverload<int>::of(&QComboBox::activated), page, [seat, player](int index){
+            service().set_seat_pad(seat, player->itemData(index).toString().toStdString());
+        });
         cards->push_back(card);
     }
 
@@ -2467,6 +2831,9 @@ QWidget* make_remote_play_panel(QWidget* parent){
     add_line->addStretch(1);
     layout->addLayout(add_line);
     QObject::connect(add, &QPushButton::clicked, page, []{ service().add_seat(); });
+
+    //  Viewers of the Twitch chat take turns (!join).
+    layout->addWidget(make_chat_turns_box(page));
 
     layout->addWidget(text("ppCardText", tr_ui(
         "The order: the Switch numbers the controllers in the order they connect. To change it, open "
@@ -2525,6 +2892,52 @@ QWidget* make_remote_play_panel(QWidget* parent){
             card.board->setCurrentIndex(std::max(0, card.board->findData(chosen)));
         }
         *ports_shown = ports;
+
+        //  The gamepads of this computer, for every card.
+        std::vector<std::pair<QString, QString>> pads;     //  key, name
+        for (const LocalPad& pad : local_pads()){
+            pads.emplace_back(QString::fromStdString(pad.key), QString::fromStdString(pad.name));
+        }
+        for (Card& card : *cards){
+            if (card.player->view()->isVisible()){
+                continue;
+            }
+            const int seat = (int)(&card - cards->data());
+            const QString chosen = QString::fromStdString(local_pad(seat));
+            bool missing = !chosen.isEmpty();
+            QStringList want{QString()};
+            for (const auto& pad : pads){
+                want << pad.first;
+                missing = missing && pad.first != chosen;
+            }
+            if (missing){
+                want << chosen;
+            }
+            if (!local_pads_in_build()){
+                want << QString("-");
+            }
+            QStringList have;
+            for (int c = 0; c < card.player->count(); c++){
+                have << card.player->itemData(c).toString();
+            }
+            if (have == want && card.player->currentData().toString() == chosen){
+                continue;
+            }
+            card.player->clear();
+            card.player->addItem(tr_ui("A friend over the internet (link and code)"), QString());
+            for (const auto& pad : pads){
+                card.player->addItem(tr_ui("Gamepad on this computer: %1").arg(pad.second), pad.first);
+            }
+            if (missing){
+                card.player->addItem(tr_ui("%1 (not connected)").arg(pad_name(chosen.toStdString())), chosen);
+            }
+            if (!local_pads_in_build()){
+                //  Shown, but not to be chosen.
+                card.player->addItem(tr_ui("Gamepads of this computer are not in this build"), QString("-"));
+                card.player->setItemData(card.player->count() - 1, 0, Qt::UserRole - 1);
+            }
+            card.player->setCurrentIndex(std::max(0, card.player->findData(chosen)));
+        }
     };
 
     QTimer* timer = new QTimer(page);
@@ -2539,23 +2952,36 @@ QWidget* make_remote_play_panel(QWidget* parent){
         const int64_t now = now_ms();
         link->setText(s.url().isEmpty() ? QString() : tr_ui("Link: %1").arg(s.url()));
         int shown = 0;
+        int active = 0;
         for (int seat = 0; seat < SEATS; seat++){
             Card& card = (*cards)[seat];
             const bool added = s.seat_added(seat);
             card.frame->setVisible(added);
             if (!added){
+                show_lamp((*summary)[seat], seat_summary(seat, false, false, false));
                 continue;
             }
             shown++;
             const bool open = on && s.seat_open(seat);
-            const QString port = QString::fromStdString(s.board_port(seat));
+            const bool program = seat == 0 && g_program_target.load() && has_target(0);
+            const QString port = QString::fromStdString(seat == 0 ? s.own_port() : s.board_port(seat));
             show_lamp(card.board_lamp, board_lamp(
-                seat, !port.isEmpty(), ports_here->contains(port),
-                seat == 0 ? has_target(0) : s.board_ready(seat),
-                port, s.board_status(seat)
+                seat, !port.isEmpty(), seat == 0 || ports_here->contains(port),
+                seat == 0 ? s.own_ready() : s.board_ready(seat),
+                port, seat == 0 ? s.own_status() : s.board_status(seat), program
             ));
-            const bool connected = s.peer_connected(seat);
-            show_lamp(card.player_lamp, player_lamp(seat, open, !connected && !s.peer_state(seat).isEmpty(), connected));
+            const std::string pad = local_pad(seat);
+            const bool local = !pad.empty();
+            const bool connected = local ? local_pad_connected(seat) : s.peer_connected(seat);
+            show_lamp(card.player_lamp, local
+                ? pad_lamp(pad_name(pad), connected)
+                : player_lamp(seat, open, !connected && !s.peer_state(seat).isEmpty(), connected));
+            card.invite_row->setVisible(!local);
+            const bool board_ok = seat == 0 ? (program || s.own_ready()) : s.board_ready(seat);
+            show_lamp((*summary)[seat], seat_summary(seat, true, board_ok, connected));
+            if (board_ok && connected){
+                active++;
+            }
 
             //  The buttons light up while presses reach the board.
             const uint64_t presses = g_boards[seat].sent.load();
@@ -2582,12 +3008,16 @@ QWidget* make_remote_play_panel(QWidget* parent){
                 line = tr_ui("Player %1: %2. Presses that reached the board: %3.")
                     .arg(seat + 2).arg(s.peer_state(seat)).arg(presses);
             }
+            if (local && seat == 0 && g_busy.load()){
+                line = tr_ui("A program runs on the console: player 2 waits until it stops.");
+            }
             if (open && seat == 0 && g_busy.load()){
                 line += (line.isEmpty() ? "" : " ") + tr_ui("A program runs on the console: player 2 waits until it stops.");
             }
             card.state->setText(line);
             card.state->setVisible(!line.isEmpty());
         }
+        summary_title->setText(summary_text(active, shown));
         add->setVisible(shown < SEATS);
         add->setText(tr_ui("Add a controller (player %1)").arg(shown + 2));
         if (phase == Service::Phase::PLAYING){
@@ -2621,9 +3051,18 @@ int run_remote_play_self_check(QString& log_text){
 
     //  The lights of the controllers in the panel.
     {
-        check(board_lamp(0, false, false, true, "", "").light == Light::GREEN &&
-            board_lamp(0, false, false, false, "", "").light == Light::GREY,
-            "controllers: player 2's board is green while a program's board is there");
+        check(board_lamp(0, false, false, false, "", "", true).light == Light::GREEN &&
+            board_lamp(0, false, false, false, "", "").light == Light::GREY &&
+            board_lamp(0, true, true, false, "COM4", "").light == Light::ORANGE &&
+            board_lamp(0, true, true, true, "COM4", "").light == Light::GREEN &&
+            board_lamp(0, true, true, true, "COM4", "").text.contains("COM4"),
+            "controllers: player 2's board is green with a program's board, else the setup page's board on its port");
+        check(seat_summary(0, true, true, true).light == Light::GREEN && seat_summary(1, true, true, false).light == Light::ORANGE &&
+            seat_summary(2, false, false, false).light == Light::GREY && seat_summary(2, false, false, false).text.contains("4") &&
+            summary_text(2, 2).contains("2") && !summary_text(2, 2).contains("3") &&
+            summary_text(2, 2) != tr_ui("%1 of %2 co-op controllers are active").arg(2).arg(2) &&
+            summary_text(1, 3).contains("1") && summary_text(1, 3).contains("3"),
+            "controllers: the line at the top says which co-op controllers are active");
         check(board_lamp(1, false, false, false, "", "").light == Light::GREY &&
             board_lamp(1, true, false, false, "COM7", "").light == Light::RED &&
             board_lamp(1, true, true, false, "COM7", "").light == Light::ORANGE &&
@@ -2636,6 +3075,20 @@ int run_remote_play_self_check(QString& log_text){
             player_lamp(1, true, false, true).light == Light::GREEN &&
             player_lamp(1, true, false, true).text.contains("3"),
             "controllers: a player is grey (not invited), orange (waiting, joining) or green (connected)");
+        check(local_pad_key("Xbox Controller", 2) == "Xbox Controller#2" &&
+            pad_name("Xbox Controller#1") == "Xbox Controller" &&
+            pad_name("Xbox Controller#2") == "Xbox Controller (2)" &&
+            pad_name("Pad #5#3") == "Pad #5 (3)",
+            "controllers: two gamepads of one name are told apart, and found again by name");
+        check(pad_lamp("Pro Controller", true).light == Light::GREEN &&
+            pad_lamp("Pro Controller", false).light == Light::RED &&
+            pad_lamp("Pro Controller", false).text.contains("Pro Controller"),
+            "controllers: a gamepad of this computer is green when plugged in, red when not");
+        const std::string before = local_pad(2);
+        set_local_pad(2, "Test pad#1");
+        const bool kept = local_pad(2) == "Test pad#1" && local_pad(1) != "Test pad#1";
+        set_local_pad(2, before);
+        check(kept && local_pad(2) == before, "controllers: each seat keeps its own gamepad");
     }
 
     //  The wire.
@@ -2708,6 +3161,12 @@ int run_remote_play_self_check(QString& log_text){
         invite.open(a, 1000);
         invite.used();
         check(invite.check(a, 1000 + Invite::UNUSED_MS + 1) == CodeCheck::OK, "player 2: once joined, the same code joins again");
+        invite.open(a, 1000, true);
+        check(invite.check(a, 2000) == CodeCheck::OK, "a viewer's turn: the code joins");
+        invite.used();
+        check(invite.check(a, 3000) == CodeCheck::USED, "a viewer's turn: the code joins once only");
+        invite.close();
+        check(invite.check(a, 3000) == CodeCheck::NONE, "a viewer's turn: closed, no way in");
     }
     //  What goes out.
     {
@@ -2967,6 +3426,20 @@ int run_remote_play_self_check(QString& log_text){
             }
             check(presses.load() >= 1, "player 2: a press over the connection reaches the board");
             check(pongs.load() >= 1, "player 2: a ping comes back (the page shows the delay)");
+            //  The page tells the delay it measured (300 ms): the run health has it.
+            rtc::binary told{(std::byte)PAD_DELAY, (std::byte)0x2C, (std::byte)0x01};
+            pad->send(told);
+            CoopDelay delays[SEATS];
+            for (int c = 0; c < 50; c++){
+                coop_delays(delays);
+                if (delays[0].ms == 300){
+                    break;
+                }
+                std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            }
+            check(delays[0].kind == CoopDelay::Kind::INTERNET && delays[0].ms == 300 &&
+                delays[1].kind == CoopDelay::Kind::NONE,
+                "player 2: the delay the page measured goes to the run health");
             check(pictures.load() >= 1, "player 2: a picture of 40 KB goes over the connection");
 
             //  H.264: the browser's channel is taken, a key frame is asked

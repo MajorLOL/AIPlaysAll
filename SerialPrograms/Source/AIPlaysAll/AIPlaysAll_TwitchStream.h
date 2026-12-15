@@ -156,6 +156,8 @@ public:
     StringOption STREAM_TITLE;
     BooleanCheckBoxOption MARKERS;
     BooleanCheckBoxOption CLIPS;
+    //  The link of each clip in the chat (ChannelActions::set_chat()).
+    BooleanCheckBoxOption CLIP_CHAT;
     SimpleIntegerOption<uint16_t> VOTE_SECONDS;
     SimpleIntegerOption<uint16_t> DEVIATION_MINUTES;
     BooleanCheckBoxOption SPEEDRUN;
@@ -171,6 +173,14 @@ public:
     FloatingPointOption MAX_COST;
     //  The most all detours of one run may cost together. 0: no limit.
     FloatingPointOption STREAM_BUDGET;
+    //  The commentator (AIPlaysAll_Commentary.h): a short line at a badge, a
+    //  lost battle, a shiny, the chat's vote... Off unless turned on.
+    BooleanCheckBoxOption COMMENTARY;
+    BooleanCheckBoxOption COMMENTARY_VOICE;
+    //  What Claude's lines may cost a day (US dollars). 0: only the
+    //  program's own lines.
+    FloatingPointOption COMMENTARY_DAY_BUDGET;
+    SimpleIntegerOption<uint16_t> COMMENTARY_PER_HOUR;
 };
 //  The one of the program, read from its file at the first call.
 TwitchStreamOption& global_twitch_settings();
@@ -306,6 +316,8 @@ private:
     std::atomic<bool> m_connected;
     //  The chat said that the channel was joined (on the thread only).
     bool m_joined = false;
+    //  The commentator's lines go to the chat (AIPlaysAll_Commentary.h).
+    uint64_t m_commentary_sink = 0;
     //  The badges of the story (on the thread only), and the last line, said
     //  as the stream ends: what the run did.
     BadgeWatch m_badges;
@@ -327,6 +339,11 @@ extern const char* const BETWEEN_RUNS_TEXT;
 //  Stream of a program (not one between runs) says so every few seconds in
 //  a file of the computer's temp folder, which the installations share.
 bool program_reads_chat();
+
+//  A line in the chat of the program's Stream (not one between runs), when
+//  one runs in this installation and may answer: the links of the clips
+//  (AIPlaysAll_TwitchChannel.h). Nothing without one. Any thread.
+void say_in_program_chat(const std::string& text);
 
 
 //  Cancels "scope" after "limit_ms" (never more than 10 minutes), or as soon
