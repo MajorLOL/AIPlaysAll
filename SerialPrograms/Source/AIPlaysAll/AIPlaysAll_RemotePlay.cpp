@@ -1965,16 +1965,13 @@ public:
     bool seat_added(int seat) const{
         return seat == 0 || (seat >= 1 && seat < SEATS && m_added[seat]);
     }
-    //  The next player that is not there yet, or -1 when all are.
-    int add_seat(){
-        for (int seat = 1; seat < SEATS; seat++){
-            if (!m_added[seat]){
-                m_added[seat] = true;
-                log("a controller for player " + std::to_string(seat + 2) + " is added.");
-                return seat;
-            }
+    //  Players 3 and 4 count as added once a board, a gamepad or an
+    //  invitation is chosen on their card (the cards are always shown).
+    void use_seat(int seat){
+        if (seat >= 1 && seat < SEATS && !m_added[seat]){
+            m_added[seat] = true;
+            log("a controller for player " + std::to_string(seat + 2) + " is added.");
         }
-        return -1;
     }
     //  Takes a controller away again: its invitation, its player and its board.
     void remove_seat(int seat){
@@ -2868,7 +2865,10 @@ QWidget* make_remote_play_panel(QWidget* parent){
         box->addWidget(card.state);
         layout->addWidget(card.frame);
 
-        QObject::connect(card.invite, &QPushButton::clicked, page, [seat]{ service().start(seat); });
+        QObject::connect(card.invite, &QPushButton::clicked, page, [seat]{
+            service().use_seat(seat);
+            service().start(seat);
+        });
         QObject::connect(card.stop, &QPushButton::clicked, page, [seat]{ service().stop_seat(seat); });
         QObject::connect(card.copy, &QPushButton::clicked, page, [seat]{
             const Service& s = service();
@@ -2880,7 +2880,11 @@ QWidget* make_remote_play_panel(QWidget* parent){
         if (card.board != nullptr){
             QComboBox* board = card.board;
             QObject::connect(board, QOverload<int>::of(&QComboBox::activated), page, [seat, board](int index){
-                service().set_board(seat, board->itemData(index).toString().toStdString());
+                const std::string port = board->itemData(index).toString().toStdString();
+                if (!port.empty()){
+                    service().use_seat(seat);
+                }
+                service().set_board(seat, port);
             });
         }
         if (card.remove != nullptr){
@@ -2888,18 +2892,15 @@ QWidget* make_remote_play_panel(QWidget* parent){
         }
         QComboBox* player = card.player;
         QObject::connect(player, QOverload<int>::of(&QComboBox::activated), page, [seat, player](int index){
-            service().set_seat_pad(seat, player->itemData(index).toString().toStdString());
+            const std::string key = player->itemData(index).toString().toStdString();
+            if (!key.empty()){
+                service().use_seat(seat);
+            }
+            service().set_seat_pad(seat, key);
         });
         cards->push_back(card);
     }
 
-    QPushButton* add = new QPushButton(page);
-    add->setObjectName("ppPrimary");
-    QHBoxLayout* add_line = new QHBoxLayout();
-    add_line->addWidget(add);
-    add_line->addStretch(1);
-    layout->addLayout(add_line);
-    QObject::connect(add, &QPushButton::clicked, page, []{ service().add_seat(); });
 
     //  Viewers of the Twitch chat take turns (!join).
     layout->addWidget(make_chat_turns_box(page));
@@ -3024,13 +3025,15 @@ QWidget* make_remote_play_panel(QWidget* parent){
         int active = 0;
         for (int seat = 0; seat < SEATS; seat++){
             Card& card = (*cards)[seat];
+            //  Every card is shown, so players 3 and 4 can be set up right
+            //  away (MajorLOL, 15 December 2026); a card counts once it is used.
             const bool added = s.seat_added(seat);
-            card.frame->setVisible(added);
-            if (!added){
-                show_lamp((*summary)[seat], seat_summary(seat, false, false, false));
-                continue;
+            if (card.remove != nullptr){
+                card.remove->setVisible(added);
             }
-            shown++;
+            if (added){
+                shown++;
+            }
             const bool open = on && s.seat_open(seat);
             const bool program = seat == 0 && g_program_target.load() && has_target(0);
             const QString port = QString::fromStdString(seat == 0 ? s.own_port() : s.board_port(seat));
@@ -3047,8 +3050,8 @@ QWidget* make_remote_play_panel(QWidget* parent){
                 : player_lamp(seat, open, !connected && !s.peer_state(seat).isEmpty(), connected));
             card.invite_row->setVisible(!local);
             const bool board_ok = seat == 0 ? (program || s.own_ready()) : s.board_ready(seat);
-            show_lamp((*summary)[seat], seat_summary(seat, true, board_ok, connected));
-            if (board_ok && connected){
+            show_lamp((*summary)[seat], seat_summary(seat, added, board_ok, connected));
+            if (added && board_ok && connected){
                 active++;
             }
 
@@ -3087,8 +3090,6 @@ QWidget* make_remote_play_panel(QWidget* parent){
             card.state->setVisible(!line.isEmpty());
         }
         summary_title->setText(summary_text(active, shown));
-        add->setVisible(shown < SEATS);
-        add->setText(tr_ui("Add a controller (player %1)").arg(shown + 2));
         if (phase == Service::Phase::PLAYING){
             QString line = tr_ui("Pictures sent: %1.").arg(s.pictures());
             if (!video_sender().how().empty()){
