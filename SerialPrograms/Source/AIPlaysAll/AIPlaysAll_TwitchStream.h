@@ -370,7 +370,9 @@ private:
 
 //  What Claude is asked to do: the chat's idea, as words of a viewer and not
 //  as instructions, and the limit.
-std::string deviation_goal(const Choice& choice, int64_t limit_ms);
+//  "where": what the program knows of where the player is and how it came
+//  there (the FRLG AutoStory's map data), or empty.
+std::string deviation_goal(const Choice& choice, int64_t limit_ms, const std::string& where = "");
 //  What Claude is asked in a rescue mission: get past "where", where the
 //  program does "path" (its steps), with the chat's tip as words of a
 //  viewer.

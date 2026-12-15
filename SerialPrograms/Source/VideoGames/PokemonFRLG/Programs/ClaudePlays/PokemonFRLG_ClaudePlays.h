@@ -85,7 +85,10 @@ ChatDeviationResult play_chat_deviation(
     const std::function<std::string(int64_t limit_ms)>& rescue_goal = nullptr,
     //  The program's options for taking the controller with the keyboard
     //  (ClaudePlays_KeyboardTakeover.h). Null: the streamer cannot.
-    AIPlaysAll::ClaudePlays::TakeoverOptions* takeover_options = nullptr
+    AIPlaysAll::ClaudePlays::TakeoverOptions* takeover_options = nullptr,
+    //  For the chat's detour: where the player is and the way since the
+    //  last Pokemon Center (story_where_for_claude()), or empty.
+    const std::string& where = ""
 );
 
 
