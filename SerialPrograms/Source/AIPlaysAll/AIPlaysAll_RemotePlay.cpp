@@ -59,6 +59,7 @@
 #include "Controllers/Controller.h"
 #include "Controllers/ControllerSession.h"
 #include "Controllers/PABotBase2/SerialPABotBase2_Descriptor.h"
+#include "AIPlaysAll_Firmware.h"
 #include "AIPlaysAll_ImageShrink.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_RemotePlay.h"
@@ -786,6 +787,12 @@ std::atomic<uint64_t> g_pad_us_sum[SEATS];
 std::atomic<uint64_t> g_pad_us_count[SEATS];
 std::atomic<int> g_pad_ms_last[SEATS] = {-1, -1, -1};
 std::atomic<bool> g_busy(false);        //  a program runs on player 2's board
+//  Player 2 plays the board of the program that is open (set_target()), else
+//  the board of this installation (the one the setup page shows), once player 2
+//  is invited or has a gamepad here (MajorLOL, 15 December 2026).
+std::atomic<bool> g_program_target(false);
+//  Until then (ms) the board of this installation stays let go: a program opens.
+std::atomic<int64_t> g_own_pause_until(0);
 std::atomic<bool> g_allow_home(false);
 
 //  Sends a state to the board of a seat. Any thread.
@@ -794,7 +801,7 @@ bool send_to_board(int seat, const ProControllerState& state){
     std::lock_guard<std::mutex> lg(board.lock);
     if (!board.target){
         board.refused++;
-        board.last_refusal = seat == 0 ? "no program of this console is open" : "no board is chosen for this player";
+        board.last_refusal = seat == 0 ? "no program of this console is open and no board is on the setup page" : "no board is chosen for this player";
         return false;
     }
     if (seat == 0 && g_busy.load() && !state.is_neutral()){
@@ -998,9 +1005,11 @@ private:
 }
 
 void set_target(Target target){
+    g_program_target.store((bool)target);
     set_seat_target(0, std::move(target));
 }
 void clear_target(){
+    g_program_target.store(false);
     set_seat_target(0, nullptr);
 }
 void set_busy(bool busy){
@@ -1627,8 +1636,13 @@ public:
             g_pad_us_sum[seat] += (uint64_t)took.count();
             g_pad_us_count[seat]++;
         });
+        //  The board of this installation for player 2 when no program is open.
+        QTimer* own = new QTimer(this);
+        connect(own, &QTimer::timeout, this, [this]{ check_own_board(); });
+        own->start(500);
     }
     ~Service(){
+        drop_own_board();
         stop();
         for (int seat = 1; seat < SEATS; seat++){
             set_seat_target(seat, nullptr);
@@ -1778,6 +1792,60 @@ public:
         (void)seat;
         return false;
 #endif
+    }
+
+    //  Player 2 without a program: the board of this installation (the one the
+    //  setup page shows), while player 2 is invited, connected or has a gamepad
+    //  here, and it is not the board of player 3 or 4. Let go as soon as a
+    //  program opens (release_installation_board()), because Windows gives a
+    //  port to one program at a time.
+    void check_own_board(){
+        const bool wanted = seat_open(0) || peer_connected(0) || !local_pad(0).empty();
+        if (!wanted || g_program_target.load() || now_ms() < g_own_pause_until.load()){
+            drop_own_board();
+            return;
+        }
+        if (m_own){
+            m_own->poll();
+            return;
+        }
+        //  Looking for the board costs a list of the ports: not every time.
+        const int64_t now = now_ms();
+        if (now - m_own_looked < 3000){
+            return;
+        }
+        m_own_looked = now;
+        const std::string port = setup_board_port().toStdString();
+        if (port.empty() || port == board_port(1) || port == board_port(2)){
+            return;
+        }
+        m_own.reset(new ExtraBoard(port));
+        ExtraBoard* board = m_own.get();
+        set_seat_target(0, [board](const ControllerInputState& state){
+            return board->send(state);
+        });
+        log("player 2 plays the board of this installation on " + port + " (no program is open).");
+    }
+    void drop_own_board(){
+        if (!m_own){
+            return;
+        }
+        if (!g_program_target.load()){
+            set_seat_target(0, nullptr);
+        }
+        log("player 2 lets go of the board on " + m_own->port() + ".");
+        m_own.reset();
+        m_own_looked = 0;
+    }
+    //  The board player 2 plays without a program, and whether it answers.
+    std::string own_port() const{
+        return m_own ? m_own->port() : std::string();
+    }
+    bool own_ready() const{
+        return m_own && m_own->ready();
+    }
+    QString own_status() const{
+        return m_own ? QString::fromStdString(m_own->status()) : QString();
     }
 
     //  The board of player 3 or 4 (seat 1 or 2): a serial port, remembered.
@@ -2328,6 +2396,8 @@ private:
     bool m_keep_local = false;
     Invite m_invites[SEATS];
     std::unique_ptr<ExtraBoard> m_boards[SEATS];    //  [0] stays empty: player 2 plays the program's board
+    std::unique_ptr<ExtraBoard> m_own;              //  or this one, when no program is open
+    int64_t m_own_looked = 0;
     bool m_boards_loaded = false;
     bool m_added[SEATS] = {true, false, false};
     QTimer* m_poll = nullptr;
@@ -2398,10 +2468,18 @@ void coop_delays(CoopDelay out[SEATS]){
     }
 }
 
+void release_installation_board(){
+    g_own_pause_until.store(now_ms() + 5000);
+    QPointer<Service>& instance = service_pointer();
+    if (!instance.isNull()){
+        instance->drop_own_board();
+    }
+}
 void stop_all(){
     stop_chat_turns();
     QPointer<Service>& instance = service_pointer();
     if (!instance.isNull()){
+        instance->drop_own_board();
         instance->stop();
     }
     stop_local_pads();
@@ -2470,16 +2548,17 @@ const char* light_color(Light light){
 }
 
 //  The board of a player. Player 2 (seat 0) plays the board of the program
-//  that is open; players 3 and 4 a board of their own on a serial port, which
-//  can be chosen but not plugged in (red), starting (orange) or answering.
-Lamp board_lamp(int seat, bool chosen, bool plugged_in, bool ready, const QString& port, const QString& status){
-    if (seat == 0){
-        return ready
-            ? Lamp{Light::GREEN, tr_ui("Board connected (the board of the program that is open)")}
-            : Lamp{Light::GREY, tr_ui("No board yet: open a program of this console")};
+//  that is open ("program"), else the board of this installation once invited;
+//  players 3 and 4 a board of their own on a serial port, which can be chosen
+//  but not plugged in (red), starting (orange) or answering.
+Lamp board_lamp(int seat, bool chosen, bool plugged_in, bool ready, const QString& port, const QString& status, bool program = false){
+    if (seat == 0 && program){
+        return {Light::GREEN, tr_ui("Board connected (the board of the program that is open)")};
     }
     if (!chosen){
-        return {Light::GREY, tr_ui("No board chosen")};
+        return seat == 0
+            ? Lamp{Light::GREY, tr_ui("Board: the board of the setup page, once player 2 is invited or has a gamepad")}
+            : Lamp{Light::GREY, tr_ui("No board chosen")};
     }
     if (!plugged_in){
         return {Light::RED, tr_ui("Board not connected: %1 is not on this computer").arg(port)};
@@ -2544,7 +2623,7 @@ QWidget* make_remote_play_panel(QWidget* parent){
 
     layout->addWidget(text("ppCardText", tr_ui(
         "You play player 1 with your own controller in the console. Players 2, 3 and 4 each play a board: "
-        "player 2 the board of the program that is open (open a program of this console first), players 3 "
+        "player 2 the board of this installation (the one the setup page shows, or that of the program that is open), players 3 "
         "and 4 a board of their own (an ESP32-S3 or a Pico with Pokemon Automation's firmware) on this "
         "computer. Each of them plays with a gamepad of this computer (USB or Bluetooth), or from a browser "
         "anywhere with the link and a code of their own. A gamepad that plays a player here should not also "
@@ -2613,7 +2692,7 @@ QWidget* make_remote_play_panel(QWidget* parent){
 
         QHBoxLayout* board_line = new QHBoxLayout();
         if (seat == 0){
-            board_line->addWidget(text("ppCardText", tr_ui("Board: the board of the program that is open")), 1);
+            board_line->addWidget(text("ppCardText", tr_ui("Board: the board of the program that is open, else the board of the setup page")), 1);
         }else{
             board_line->addWidget(text("ppCardText", tr_ui("Board:")));
             card.board = new QComboBox(card.frame);
@@ -2825,11 +2904,12 @@ QWidget* make_remote_play_panel(QWidget* parent){
             }
             shown++;
             const bool open = on && s.seat_open(seat);
-            const QString port = QString::fromStdString(s.board_port(seat));
+            const bool program = seat == 0 && g_program_target.load() && has_target(0);
+            const QString port = QString::fromStdString(seat == 0 ? s.own_port() : s.board_port(seat));
             show_lamp(card.board_lamp, board_lamp(
-                seat, !port.isEmpty(), ports_here->contains(port),
-                seat == 0 ? has_target(0) : s.board_ready(seat),
-                port, s.board_status(seat)
+                seat, !port.isEmpty(), seat == 0 || ports_here->contains(port),
+                seat == 0 ? s.own_ready() : s.board_ready(seat),
+                port, seat == 0 ? s.own_status() : s.board_status(seat), program
             ));
             const std::string pad = local_pad(seat);
             const bool local = !pad.empty();
@@ -2906,9 +2986,12 @@ int run_remote_play_self_check(QString& log_text){
 
     //  The lights of the controllers in the panel.
     {
-        check(board_lamp(0, false, false, true, "", "").light == Light::GREEN &&
-            board_lamp(0, false, false, false, "", "").light == Light::GREY,
-            "controllers: player 2's board is green while a program's board is there");
+        check(board_lamp(0, false, false, false, "", "", true).light == Light::GREEN &&
+            board_lamp(0, false, false, false, "", "").light == Light::GREY &&
+            board_lamp(0, true, true, false, "COM4", "").light == Light::ORANGE &&
+            board_lamp(0, true, true, true, "COM4", "").light == Light::GREEN &&
+            board_lamp(0, true, true, true, "COM4", "").text.contains("COM4"),
+            "controllers: player 2's board is green with a program's board, else the setup page's board on its port");
         check(board_lamp(1, false, false, false, "", "").light == Light::GREY &&
             board_lamp(1, true, false, false, "COM7", "").light == Light::RED &&
             board_lamp(1, true, true, false, "COM7", "").light == Light::ORANGE &&

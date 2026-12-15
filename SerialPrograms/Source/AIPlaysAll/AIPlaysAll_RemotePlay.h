@@ -226,6 +226,12 @@ constexpr int SEATS = 3;
 using Target = std::function<std::string(const ControllerInputState& state)>;
 void set_target(Target target);
 void clear_target();
+//  Without a program, player 2 plays the board of this installation (the one
+//  the setup page shows) while invited or with a gamepad here (MajorLOL,
+//  15 December 2026). A program is about to open: that board is let go first
+//  (Windows gives a port to one program at a time), and stays let go a few
+//  seconds, until the program has set its own.
+void release_installation_board();
 //  A program runs on the console: nothing of player 2 reaches it.
 void set_busy(bool busy);
 
