@@ -218,10 +218,6 @@ bool is_net_console(const QString& code){
 void fill_net_consoles(SetupRequest& request){
     GlobalSettings& settings = GlobalSettings::instance();
     request.wiiu_host = QString::fromStdString(std::string(settings.WIIU_HOST)).trimmed();
-    if (request.wiiu_host.isEmpty()){
-        //  The Wii U falls back to the phone's Raspberry Pi (AIPlaysAll_WiiU.cpp).
-        request.wiiu_host = QString::fromStdString(std::string(settings.MOBILE_HOST)).trimmed();
-    }
     request.vita_host = QString::fromStdString(std::string(settings.VITA_HOST)).trimmed();
     request.n3ds_host = QString::fromStdString(std::string(settings.N3DS_HOST)).trimmed();
     request.vita_token_kept = vita_token_there();

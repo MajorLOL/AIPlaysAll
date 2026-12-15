@@ -40,7 +40,7 @@
  *      of the chat's game (vote, detour, timer) and the chat as a column on
  *      the right, drawn by AIPlaysAll itself (AIPlaysAll_DirectStreamScene.h).
  *    - The phone instead of the card: its picture and sound come from the
- *      agent on the Raspberry Pi (MobileVideo, MobileAudio), the same
+ *      phone's agent on this computer (MobileVideo, MobileAudio), the same
  *      pipeline the program of the phone uses.
  *
  *  Experimental: the encoding and the scene are checked by the program's

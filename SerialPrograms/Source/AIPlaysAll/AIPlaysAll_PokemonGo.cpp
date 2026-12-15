@@ -149,8 +149,8 @@ const Preset PRESETS[] = {
 constexpr size_t PRESET_COUNT = sizeof(PRESETS) / sizeof(PRESETS[0]);
 
 
-//  The parts of the bot that run on their own: the chapters of Mobile/chapters.py (the test of
-//  the programs checks that the bot knows each of these keys).
+//  The parts of the bot that run on their own: the chapters of chapters.py of the Python bot (removed on
+//  12 December 2026), ported to C++.
 struct Part{
     const char* key;
     const char* group;
@@ -681,7 +681,7 @@ public:
         QString host = QString::fromStdString(std::string(global.MOBILE_HOST)).trimmed();
         const int port = (int)global.MOBILE_PORT.current_value();
         if (host.isEmpty()){
-            //  No phone in the setup yet: the phone is on this computer's USB (no Raspberry Pi since 12 Dec 2026).
+            //  No phone in the setup yet: the phone is on this computer's USB.
             env.log("No phone in the setup yet: the phone on this computer's USB is used.");
             host = "usb";
         }
@@ -825,32 +825,27 @@ private:
         }
     }
 
-    //  What AIPlaysAll needs to play itself: an agent that is new enough, a phone that answers, Tesseract on this computer, and no old Python
-    //  bot that still plays on the Pi.  Returns the tesseract program.
+    //  What AIPlaysAll needs to play itself: an agent that is new enough, a phone that answers and Tesseract on this computer.
+    //  Returns the tesseract program.
     QString prepare_phone(ProgramEnvironment& env, const QString& address, int port, const QString& token, bool battles, bool catching = false, bool daily = false){
         const MobileAgent agent(address, port, token);
-        const MobileAgent patient(address, port, token, 60000);
         const std::string where = address.toStdString() + ":" + std::to_string(port);
         QString error;
 
-        //  The phone on this computer's USB has the agent of this program itself: an "agent too old" there is no matter of a Pi
-        //  (build 0.3.8.2 told a phone on USB to update the agent on the Raspberry Pi).
-        const bool usb = PhoneUsb::is_usb(address);
-        const std::string update = usb
-            ? std::string("this is the agent of AIPlaysAll itself for a phone on USB: update AIPlaysAll (About, Update) and start again.")
-            : std::string("on the Pi, in the folder of the clone, run  git pull  and then  bash Mobile/agent/install-agent.sh  (the token stays the same).");
-        const std::string agent_name = usb ? "The agent for the phone on this computer's USB" : "The agent on the Raspberry Pi";
+        //  The phone on this computer's USB has the agent of this program itself: an "agent too old" is a matter of AIPlaysAll.
+        const std::string update = "this is the agent of AIPlaysAll itself for a phone on USB: update AIPlaysAll (About, Update) and start again.";
+        const std::string agent_name = PhoneUsb::is_usb(address) ? "The agent for the phone on this computer's USB" : "The agent at " + where;
 
         //  The agent must be one that knows the kinds of a tap and the app (0.2.0 and later).
         MobileInfo info;
         if (!agent.info(info, &error)){
             throw UserSetupError(
                 env.logger(),
-                (usb ? "Cannot reach the phone on this computer's USB (" + where + "): " : "Cannot reach the Raspberry Pi at " + where + ": ") +
+                (PhoneUsb::is_usb(address) ? "Cannot reach the phone on this computer's USB (" + where + "): " : "Cannot reach the agent at " + where + ": ") +
                 error.toStdString()
             );
         }
-        for (const char* feature : {"tap_kind", "app", "bot_file"}){
+        for (const char* feature : {"tap_kind", "app"}){
             if (!info.features.contains(QString::fromLatin1(feature))){
                 throw UserSetupError(
                     env.logger(),
@@ -875,9 +870,7 @@ private:
         if (info.width <= 0 || info.height <= 0){
             throw UserSetupError(
                 env.logger(),
-                usb
-                    ? "The phone on this computer's USB does not answer (is it on, unlocked, and did you allow USB debugging on it?)."
-                    : "The phone on the Raspberry Pi does not answer (is it on, unlocked, and does adb devices show it?)."
+                "The phone on this computer's USB does not answer (is it on, unlocked, and did you allow USB debugging on it?)."
             );
         }
         env.log(
@@ -899,31 +892,13 @@ private:
         }
         env.log("The text reader: " + tesseract.toStdString());
 
-        //  The Python bot (removed from AIPlaysAll on 12 December 2026) may still be installed on an older Pi: it must not play at the same time.
-        MobileBotState state;
-        if (agent.bot_state(state, 1, &error)){
-            if (state.test.running){
-                env.log("A part of the Python bot runs on the Pi (" + state.test.title.toStdString() + "): it is stopped first.");
-                patient.bot_test_stop(&error);
-            }
-            if (state.running){
-                env.log("The Python bot runs on the Pi: it is stopped first (AIPlaysAll plays now).");
-                if (!patient.bot_stop(&error)){
-                    throw UserSetupError(env.logger(), "The Python bot on the Pi could not be stopped: " + error.toStdString());
-                }
-            }
-        }
-
         return tesseract;
     }
 
     //  The models that AIPlaysAll runs are downloaded from GitHub when this computer does not have them (the release
-    //  go-models-1, made by the workflow aiplaysall-go-models.yml: there is no Raspberry Pi with the phone on USB).  When
-    //  GitHub cannot be reached and the phone is on an older Pi, the Pi's own (Mobile/agent/make-models.sh) are fetched.
-    //  Nothing to copy by hand.  A failure is said; the caller decides whether the program can go on without them.
-    static void fetch_models(
-        ProgramEnvironment& env, CancellableScope& scope, const QString& address, int port, const QString& token, const QString& folder
-    ){
+    //  go-models-1, made by the workflow aiplaysall-go-models.yml).  Nothing to copy by hand.  A failure is said; the
+    //  caller decides whether the program can go on without them.
+    static void fetch_models(ProgramEnvironment& env, CancellableScope& scope, const QString& folder){
         //  A Stop while the phone was looked at ends the start here (it went on for 11 s in v0.2.0.86).
         scope.throw_if_cancelled();
         if (!qEnvironmentVariable("AIPLAYSALL_MODELS").isEmpty()){
@@ -939,14 +914,8 @@ private:
         }
         env.log("Downloading the models of the bot from GitHub (about 50 MB, once)...");
         QString message;
-        bool ok = download_mobile_models(models, message, [&]{ return scope.cancelled(); });
+        const bool ok = download_mobile_models(models, message, [&]{ return scope.cancelled(); });
         scope.throw_if_cancelled();
-        if (!ok && !PhoneUsb::is_usb(address)){
-            env.log(message.toStdString(), COLOR_ORANGE);
-            env.log("Fetching them from the Raspberry Pi instead...");
-            ok = fetch_mobile_models(address, port, token, models, message, [&]{ return scope.cancelled(); });
-            scope.throw_if_cancelled();
-        }
         if (ok){
             env.log(message.toStdString());
         }else{
@@ -984,7 +953,7 @@ private:
         const QString tesseract = prepare_phone(env, address, port, token, false, catching, daily_on());
         const QString folder = QString::fromStdString(USER_FILE_PATH()) + "PokemonGo";
         QDir().mkpath(folder);
-        fetch_models(env, scope, address, port, token, folder);
+        fetch_models(env, scope, folder);
         const PokemonGo::Phone::Options options = phone_options(tesseract, folder);
         if (options.models.isEmpty()){
             throw UserSetupError(
@@ -1029,7 +998,7 @@ private:
                 texts["battle_count"] = QString::number(start.battle_count);
             }
         }
-        //  The events of the game (only here: the bot on the Pi does not know them).  Not one of start.options, which go to the Pi.
+        //  The events of the game (only here: the Python bot did not know them).  Not one of start.options.
         switches["events"] = daily_on() && (bool)EVENTS_ON;
         PokemonGo::Events::Calendar calendar(
             [&](const QString& url){
@@ -1075,8 +1044,7 @@ private:
         }
         if (switches["heat_pause"] && !phone.reads_heat()){
             env.log(
-                "The agent on the Raspberry Pi is older than 0.2.4 and cannot tell the temperatures: AIPlaysAll plays without a pause when the phone "
-                "or the Pi gets hot. On the Pi, in the folder of the clone, run  git pull  and then  bash Mobile/agent/install-agent.sh.",
+                "The agent cannot tell the temperature of the phone: AIPlaysAll plays without a pause when the phone gets hot.",
                 COLOR_RED
             );
         }
@@ -1132,11 +1100,11 @@ private:
             //  The bot stopped itself (e.g. the storage and the bag are full and the game was closed): the log says why.
             //  That is the end of the run, not an error.
             return;
-        }catch (const PokemonGo::Bot::PiGone& e){
-            //  (the game is not closed: the Pi that would close it is what is gone)
+        }catch (const PokemonGo::Bot::PhoneGone& e){
+            //  (the game is not closed: the phone that would close it is what is gone)
             throw UserSetupError(
                 env.logger(),
-                std::string("The run stopped: ") + e.what() + ". Is the Raspberry Pi on, with enough power, and on the same network as this computer? "
+                std::string("The run stopped: ") + e.what() + ". Is the phone plugged into this computer's USB, on, and with USB debugging allowed? "
                 "Stopped " + bot.counts().toStdString() + "."
             );
         }catch (OperationCancelledException&){
@@ -1162,7 +1130,7 @@ private:
         const QString tesseract = prepare_phone(env, address, port, token, false, throwing, false);
         const QString folder = QString::fromStdString(USER_FILE_PATH()) + "PokemonGo";
         QDir().mkpath(folder);
-        fetch_models(env, scope, address, port, token, folder);
+        fetch_models(env, scope, folder);
         const PokemonGo::Phone::Options options = phone_options(tesseract, folder);
         if (options.models.isEmpty()){
             throw UserSetupError(
@@ -1229,7 +1197,7 @@ private:
         const QString tesseract = prepare_phone(env, address, port, token, false, false, false);
         const QString folder = QString::fromStdString(USER_FILE_PATH()) + "PokemonGo";
         QDir().mkpath(folder);
-        fetch_models(env, scope, address, port, token, folder);
+        fetch_models(env, scope, folder);
         const PokemonGo::Phone::Options options = phone_options(tesseract, folder);
         if (options.models.isEmpty()){
             throw UserSetupError(
@@ -1354,48 +1322,22 @@ private:
     }
 
     //  GO Battle League, played by AIPlaysAll itself (Flow::battle_run of AIPlaysAll_PokemonGoFlow, the C++ port of
-    //  gamebot.battle_run): the agent on the Pi gives the picture and the taps, nothing more.  `part`: one of the battle parts of
+    //  gamebot.battle_run): the agent gives the picture and the taps, nothing more.  `part`: one of the battle parts of
     //  One part of the bot (battle_menu, battle_one, battle_fight, battle_set: what run_chapter() of gamebot.py does with them).
     void run_battles(ProgramEnvironment& env, CancellableScope& scope, const QString& address, int port, const QString& part = QString()){
         const QString token = mobile_token();
-        const MobileAgent agent(address, port, token);
-        QString error;
         const QString tesseract = prepare_phone(env, address, port, token, true);
 
-        //  The folder of what the battles learn, and the team: taken from the bot on the Pi when it has them.
+        //  The folder of what the battles learn, and the team (the program Your Pokémon and teams makes it).
         const QString folder = QString::fromStdString(USER_FILE_PATH()) + "PokemonGo";
         QDir().mkpath(folder);
-        for (const char* name : {"battle_team.json", "battle_seen.json", "battle_minigame.json"}){
-            const QString file = folder + "/" + name;
-            const bool team = std::string(name) == "battle_team.json";
-            if (!team && QFile::exists(file)){
-                continue;                   //  (what was learned here is kept; the Pi's copy is only a start)
-            }
-            if (team && QFile::exists(file) && QFile::exists(PokemonGo::Teams::teams_file(folder, app()))){
-                env.log("The battle team of " + folder.toStdString() + " is used: AIPlaysAll made it from your Pokémon (Your Pokémon and teams).");
-                continue;
-            }
-            QByteArray data;
-            bool found = false;
-            if (!agent.bot_file(QString::fromLatin1(name), data, found, &error)){
-                env.log(std::string("The bot's ") + name + " could not be read from the Pi: " + error.toStdString(), COLOR_ORANGE);
-                continue;
-            }
-            if (!found){
-                if (team){
-                    env.log(QFile::exists(file)
-                        ? "The Pi has no battle_team.json: the one of " + folder.toStdString() + " is used."
-                        : std::string("The Pi has no battle_team.json (the program Your Pokémon and teams makes one): the preset team is used."));
-                }
-                continue;
-            }
-            QFile out(file);
-            if (out.open(QIODevice::WriteOnly | QIODevice::Truncate) && out.write(data) == data.size()){
-                env.log(std::string("Taken from the Pi: ") + name);
-            }
+        if (!QFile::exists(folder + "/battle_team.json")){
+            env.log("No battle_team.json in " + folder.toStdString() + " (the program Your Pokémon and teams makes one): the preset team is used.");
+        }else if (QFile::exists(PokemonGo::Teams::teams_file(folder, app()))){
+            env.log("The battle team of " + folder.toStdString() + " is used: AIPlaysAll made it from your Pokémon (Your Pokémon and teams).");
         }
 
-        fetch_models(env, scope, address, port, token, folder);
+        fetch_models(env, scope, folder);
         const PokemonGo::Phone::Options options = phone_options(tesseract, folder);
         if (options.models.isEmpty()){
             env.log("No models of the screen classifier (" + folder.toStdString() + "/models): a Pokémon to catch as a reward is not recognised.", COLOR_ORANGE);

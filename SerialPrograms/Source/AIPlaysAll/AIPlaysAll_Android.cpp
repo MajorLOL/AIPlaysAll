@@ -1,4 +1,4 @@
-/*  AIPlaysAll Android games (any game on the phone, through the Raspberry Pi)
+/*  AIPlaysAll Android games (any game on the phone, over USB)
  *
  *  Part of AIPlaysAll (AIPlaysAll before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
@@ -73,26 +73,26 @@ void phone_point(
 namespace{
 
 
-//  The Pi, as the settings have it.
-struct PiAddress{
+//  The phone, as the settings have it.
+struct PhoneAddress{
     QString host;
     int port = 0;
 };
-PiAddress pi_of(Logger& logger){
+PhoneAddress phone_of(Logger& logger){
     GlobalSettings& global = GlobalSettings::instance();
-    PiAddress pi;
-    pi.host = QString::fromStdString(std::string(global.MOBILE_HOST)).trimmed();
-    pi.port = (int)global.MOBILE_PORT.current_value();
-    if (pi.host.isEmpty()){
-        //  No phone in the setup yet: the phone is on this computer's USB (no Raspberry Pi since 12 Dec 2026).
+    PhoneAddress phone;
+    phone.host = QString::fromStdString(std::string(global.MOBILE_HOST)).trimmed();
+    phone.port = (int)global.MOBILE_PORT.current_value();
+    if (phone.host.isEmpty()){
+        //  No phone in the setup yet: the phone is on this computer's USB.
         logger.log("No phone in the setup yet: the phone on this computer's USB is used.");
-        pi.host = "usb";
+        phone.host = "usb";
     }
-    return pi;
+    return phone;
 }
 MobileAgent agent_of(Logger& logger){
-    const PiAddress pi = pi_of(logger);
-    return MobileAgent(pi.host, pi.port, mobile_token());
+    const PhoneAddress phone = phone_of(logger);
+    return MobileAgent(phone.host, phone.port, mobile_token());
 }
 
 void check_agent(Logger& logger, const MobileAgent& agent, MobileInfo& info){
@@ -740,8 +740,8 @@ public:
         limits.max_cost = MAX_COST;
         const Model model = MODEL;
 
-        const PiAddress pi = pi_of(env.logger());
-        const MobileAgent agent(pi.host, pi.port, mobile_token());
+        const PhoneAddress phone = phone_of(env.logger());
+        const MobileAgent agent(phone.host, phone.port, mobile_token());
         MobileInfo info;
         check_agent(env.logger(), agent, info);
         env.log(
@@ -754,7 +754,7 @@ public:
         //  of a second or more. Without a picture in ten seconds: screenshots.
         std::unique_ptr<MobileVideo> video;
         if (LIVE && info.width > 0 && info.height > 0){
-            video = std::make_unique<MobileVideo>(pi.host, pi.port, mobile_token(), 10, 720, true, true);
+            video = std::make_unique<MobileVideo>(phone.host, phone.port, mobile_token(), 10, 720, true, true);
             video->start();
             QImage first;
             if (video->wait_newer(first, 0, 10000)){

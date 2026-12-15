@@ -4,7 +4,7 @@
 The C++ port of the Pokémon GO bot runs its models with ONNX Runtime, which this
 program already ships (the machine learning module), instead of adding TFLite as
 a second runtime. This script is the one place that says how the ONNX files are
-made and how close they are to the TFLite originals the Raspberry Pi runs.
+made and how close they are to the TFLite originals of RegiBot.
 
     python3 tools/convert_models_to_onnx.py <folder with the .tflite files> <output folder> [--no-check]
 

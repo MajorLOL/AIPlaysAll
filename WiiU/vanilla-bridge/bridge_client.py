@@ -9,7 +9,7 @@ Examples (run on any PC in the same network as the Pi):
   python bridge_client.py <pi-ip> tap 427 240        # touch the middle of the screen
   python bridge_client.py <pi-ip> record gamepad.h264 10   # 10 seconds of GamePad video
 
-The bridge asks for the token of the Pi's agent when the Pi has one: give it in the
+The bridge asks for a token when the Pi has one: give it in the
 environment variable AIPLAYSALL_TOKEN (on the Pi itself it is read from
 ~/.aiplaysall-agent/token).
 """

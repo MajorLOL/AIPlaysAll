@@ -64,9 +64,9 @@ Gebruik `--region USA` of `--region JPN` als de Wii U uit een andere regio komt,
 
 ### Token
 
-De brug vraagt hetzelfde token als de agent van de telefoon: `~/.aiplaysall-agent/token`, dat de SD-kaart van AIPlaysAll op de Pi zet. AIPlaysAll stuurt het vanzelf mee. Elke poort vraagt het: `AUTH <token>` als eerste regel op de commandopoort en de H.264-poort, `Authorization: Bearer <token>` voor `/v1/video`.
+De brug vraagt een token als `~/.aiplaysall-agent/token` op de Pi staat (één regel, 16 tot 128 letters en cijfers). AIPlaysAll stuurt het token mee dat het voor de telefoon bewaart; een veld voor het token van de brug heeft de setup nog niet, dus zonder token (hieronder) is nu de gewone weg. Elke poort vraagt het: `AUTH <token>` als eerste regel op de commandopoort en de H.264-poort, `Authorization: Bearer <token>` voor `/v1/video`.
 
-- Een ander bestand: `--token-file <bestand>` (één regel, 16 tot 128 letters en cijfers). Vul hetzelfde token in AIPlaysAll in bij de Raspberry Pi.
+- Een ander bestand: `--token-file <bestand>` (één regel, 16 tot 128 letters en cijfers).
 - Geen token op de Pi: de brug luistert dan alleen op `127.0.0.1` (alleen programma's op de Pi zelf). `--bind 0.0.0.0 --no-token` zet hem zonder token open voor het hele netwerk; doe dat alleen op een netwerk dat je vertrouwt.
 - `bridge_client.py` leest het token uit de omgevingsvariabele `AIPLAYSALL_TOKEN` (op de Pi zelf uit het bestand).
 

@@ -5,7 +5,7 @@ version: 2
 #
 #  - The actions of the workflows, pinned by their commit.
 #  - The Python packages of the model check of Mobile/ (Mobile/requirements-ci.txt
-#    and requirements-onnx-ci.txt). The Pi agent (Mobile/agent) uses only
+#    and requirements-onnx-ci.txt). The test agent (Mobile/agent) uses only
 #    Python's own library, so it has nothing to update.
 #
 #  Not here: the C++ libraries (3rdParty, 3rdPartyBinaries with their

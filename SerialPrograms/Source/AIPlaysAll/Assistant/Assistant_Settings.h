@@ -29,7 +29,7 @@ namespace Assistant{
 enum class Secret{
     CLAUDE_API_KEY,
     GITHUB_TOKEN,
-    //  The token of the agent on the Raspberry Pi of a phone (AIPlaysAll_Mobile.h):
+    //  The token of the agent of a phone (AIPlaysAll_Mobile.h):
     //  kept in a file of its own, by a store that holds nothing else.
     MOBILE_TOKEN,
     //  What a client of the program's MCP server has to show (Assistant_Mcp.h):

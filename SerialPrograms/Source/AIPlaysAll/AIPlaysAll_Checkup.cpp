@@ -88,7 +88,7 @@ namespace{
 const char* const ASSISTANT_KEYS_FILE = "AIPlaysAll-Assistant-Keys.json";
 const char* const ASSISTANT_SETTINGS_FILE = "AIPlaysAll-Assistant.json";
 
-//  How long a check that asks the network or the Pi may take.
+//  How long a check that asks the network or the phone may take.
 const int NETWORK_LIMIT_MS = 20000;
 const int AGENT_LIMIT_MS = 5000;
 
@@ -684,11 +684,6 @@ CheckResult check_claude(const CheckupInputs& inputs){
     );
 }
 
-//  "0.2.4" before "0.2.6".
-bool older_version(const QString& version, const QString& than){
-    return older_agent(version, than);
-}
-
 CheckResult check_phone(const CheckupInputs& inputs){
     if (inputs.mobile_host.trimmed().isEmpty()){
         return result("phone", "Android phone", CheckState::SKIPPED,
@@ -696,60 +691,20 @@ CheckResult check_phone(const CheckupInputs& inputs){
         );
     }
     //  The phone on this computer's USB (the only way since 12 December
-    //  2026): no Pi to look at, so the advice is about the phone and adb.
-    const bool usb = inputs.mobile_host.trimmed().compare("usb", Qt::CaseInsensitive) == 0;
-    if (usb){
-        const MobileAgent agent(inputs.mobile_host.trimmed(), inputs.mobile_port, inputs.mobile_token.trimmed(), AGENT_LIMIT_MS);
-        QString error;
-        if (!agent.ping(&error)){
-            return result("phone", "Android phone", CheckState::FAILED,
-                say("No answer from the phone on USB: %1.", {error}),
-                say("Is the phone plugged into this computer's USB, unlocked, and with USB debugging on? The setup (console Android phone) tests it.")
-            );
-        }
-        MobileInfo info;
-        if (!agent.info(info, &error) || (info.model.isEmpty() && info.width <= 0)){
-            return result("phone", "Android phone", CheckState::FAILED,
-                error.isEmpty() ? say("No phone is seen over adb.") : say("The phone on USB: %1.", {error}),
-                say("Plug the phone in, turn on USB debugging, and allow this computer on the phone (Always allow).")
-            );
-        }
-        QString phone = info.model.isEmpty() ? QString("?") : info.model;
-        if (!info.android.isEmpty()){
-            phone += ", Android " + info.android;
-        }
-        if (info.width > 0 && info.height > 0){
-            phone += QString(", %1 x %2").arg(info.width).arg(info.height);
-        }
-        return result("phone", "Android phone", CheckState::OK, say("Phone %1, on this computer's USB.", {phone}));
-    }
-    const QString where = inputs.mobile_host.trimmed() + ":" + QString::number(inputs.mobile_port);
-    const Said update_fix = say("On the Pi: git pull in the AIPlaysAll folder, then bash Mobile/agent/install-agent.sh.");
-    const MobileAgent agent(inputs.mobile_host.trimmed(), inputs.mobile_port, inputs.mobile_token.trimmed(), AGENT_LIMIT_MS);
+    //  2026): the advice is about the phone and adb.
+    const MobileAgent agent("usb", inputs.mobile_port, inputs.mobile_token.trimmed(), AGENT_LIMIT_MS);
     QString error;
     if (!agent.ping(&error)){
-        return result("phone", "Raspberry Pi and phone", CheckState::FAILED,
-            say("No answer from the agent at %1: %2.", {where, error}),
-            say("Is the Pi on, in the same network, and is its address right (setup, the phone)? On the Pi, systemctl status aiplaysall-agent shows whether the agent runs.")
-        );
-    }
-    if (inputs.mobile_token.trimmed().isEmpty()){
-        return result("phone", "Raspberry Pi and phone", CheckState::FAILED,
-            say("The agent at %1 answers, but no token is saved.", {where}),
-            say("Type the token in the setup of the phone (the installer on the Pi printed it).")
+        return result("phone", "Android phone", CheckState::FAILED,
+            say("No answer from the phone on USB: %1.", {error}),
+            say("Is the phone plugged into this computer's USB, unlocked, and with USB debugging on? The setup (console Android phone) tests it.")
         );
     }
     MobileInfo info;
-    if (!agent.info(info, &error)){
-        return result("phone", "Raspberry Pi and phone", CheckState::FAILED,
-            say("The agent at %1 answers, but: %2.", {where, error}),
-            say("A wrong token: type it again in the setup. No phone: USB debugging on, allow this Pi on the phone, and adb devices on the Pi should list it.")
-        );
-    }
-    if (info.model.isEmpty() && info.width <= 0){
-        return result("phone", "Raspberry Pi and phone", CheckState::FAILED,
-            say("The agent at %1 answers, but sees no phone over adb.", {where}),
-            say("USB debugging on, allow this Pi on the phone, and adb devices on the Pi should list it.")
+    if (!agent.info(info, &error) || (info.model.isEmpty() && info.width <= 0)){
+        return result("phone", "Android phone", CheckState::FAILED,
+            error.isEmpty() ? say("No phone is seen over adb.") : say("The phone on USB: %1.", {error}),
+            say("Plug the phone in, turn on USB debugging, and allow this computer on the phone (Always allow).")
         );
     }
     QString phone = info.model.isEmpty() ? QString("?") : info.model;
@@ -759,54 +714,7 @@ CheckResult check_phone(const CheckupInputs& inputs){
     if (info.width > 0 && info.height > 0){
         phone += QString(", %1 x %2").arg(info.width).arg(info.height);
     }
-    const QString version = info.version.isEmpty() ? QString("0.1.0") : info.version;
-    Said detail = say("Agent %1 at %2, phone %3.", {version, where, phone});
-    if (info.features.contains("heat")){
-        std::optional<double> phone_heat;
-        std::optional<double> pi_heat;
-        if (agent.heat(phone_heat, pi_heat, nullptr)){
-            QStringList heat;
-            if (pi_heat){
-                heat += QString("Pi %1 °C").arg(*pi_heat, 0, 'f', 0);
-            }
-            if (phone_heat){
-                heat += QString("battery %1 °C").arg(*phone_heat, 0, 'f', 0);
-            }
-            if (!heat.isEmpty()){
-                detail = joined(detail, plain(heat.join(", ") + "."));
-            }
-        }
-    }
-    //  Before 0.5.0 the agent had another name (service, folders): an update
-    //  would put a second agent next to it. Such a Pi gets a new SD card.
-    if (older_version(version, "0.5.0")){
-        return result("phone", "Raspberry Pi and phone", CheckState::WARNING,
-            joined(detail, say("This agent is older than 0.5.0 and cannot update itself to the newest one.")),
-            say("Set the Pi up again: Setup, Raspberry Pi, prepare a new SD card.")
-        );
-    }
-    if (older_version(version, NEWEST_AGENT)){
-        //  An agent that can update itself (0.4.0 and newer) is updated now:
-        //  no login on the Pi. It restarts on its own in a few minutes.
-        if (info.features.contains("update")){
-            QString why;
-            if (agent.update_agent(&why)){
-                global_logger_tagged().log("Checkup: the agent on the Pi is being updated (it was " + version.toStdString() + ").", COLOR_BLUE);
-                return result("phone", "Raspberry Pi and phone", CheckState::WARNING,
-                    joined(detail, say("The newest agent is %1: the Pi is updating it now, by itself (a few minutes; the phone is back after that).", {NEWEST_AGENT}))
-                );
-            }
-            return result("phone", "Raspberry Pi and phone", CheckState::WARNING,
-                joined(detail, say("The newest agent is %1, and the Pi could not update it: %2.", {NEWEST_AGENT, why})),
-                update_fix
-            );
-        }
-        return result("phone", "Raspberry Pi and phone", CheckState::WARNING,
-            joined(detail, say("The newest agent is %1.", {NEWEST_AGENT})),
-            update_fix
-        );
-    }
-    return result("phone", "Raspberry Pi and phone", CheckState::OK, detail);
+    return result("phone", "Android phone", CheckState::OK, say("Phone %1, on this computer's USB.", {phone}));
 }
 
 CheckResult check_tesseract(const CheckupInputs& inputs){
@@ -1550,30 +1458,23 @@ int checkup_tests(QStringList& report){
 
     const Said said = say("%1 of %2", {"3", "5"});
     check(said.en == "3 of 5", "a text with its numbers");
-    check(older_version("0.2.4", "0.2.6") && !older_version("0.2.6", "0.2.6") && !older_version("0.3", "0.2.6") &&
-        older_version("0.2", "0.2.1"), "the versions of the agent in their order");
+    check(older_agent("0.2.4", "0.2.6") && !older_agent("0.2.6", "0.2.6") && !older_agent("0.3", "0.2.6") &&
+        older_agent("0.2", "0.2.1"), "the versions of the agent in their order");
     check(private_paths(QDir::homePath() + "/AIPlaysAll") == "~/AIPlaysAll" || QDir::homePath().size() <= 3, "the home folder as ~");
     //  What the test of the connection says to do, for the errors of the agent and of the network.
     //  In the language of the interface: compared with the translation of the
     //  same text, so this passes in every language (not only in English).
     check(mobile_advice("adb: insufficient permissions for device: missing udev rules? user is in the plugdev group").startsWith(
-        tr_ui("Unplug the phone from the Raspberry Pi and plug it in again.")),
+        tr_ui("Unplug the phone and plug it in again.")),
         "no USB permission: plug the phone in again");
     check(mobile_advice("adb: device unauthorized.").contains(
         tr_ui("It asks 'Allow USB debugging?': tick 'Always allow from this computer' and tap Allow.")), "unauthorized: allow it on the phone");
     check(mobile_advice("adb: no devices/emulators found").contains(
         tr_ui("On the phone, turn on USB debugging in the Developer options.")), "no phone: plug it in, USB debugging");
-    check(mobile_advice("cannot reach the Raspberry Pi at aiplaysall.local:8765 (Socket operation timed out)").startsWith(
-        tr_ui("Just after its first start the Pi needs 10 to 15 minutes before it answers: wait and test again.")),
-        "no answer: wait for the first start, then the Wi-Fi");
-    check(mobile_advice("cannot reach the Raspberry Pi at pi.local:8765 (Host not found)").contains(
-        tr_ui("Not found by its name? Look the Pi up in the list of devices of your router and type its IP address instead.")),
-        "a name that is not found: the IP address");
-    check(mobile_advice("the agent says 401: the token is missing or wrong") ==
-        tr_ui("The token is wrong. Use the token that AIPlaysAll put on the SD card (it is filled in after the card), or the one the installer printed."),
-        "a wrong token");
-    check(mobile_advice("something else").isEmpty(), "nothing to say about the rest");
-    check(mobile_problem("adb: device unauthorized.\nThis adb server's $ADB_VENDOR_KEYS is not set\nTry 'adb kill-server' if that seems wrong.") == tr_ui("the phone has not allowed the Raspberry Pi yet"),
+    check(mobile_advice("adb: more than one device/emulator").contains(
+        tr_ui("Unplug the other phones and tablets, and close Android emulators.")), "more than one phone: unplug the others");
+    check(mobile_advice("something else").startsWith(tr_ui("Unplug the phone and plug it in again.")), "the rest: plug the phone in again");
+    check(mobile_problem("adb: device unauthorized.\nThis adb server's $ADB_VENDOR_KEYS is not set\nTry 'adb kill-server' if that seems wrong.") == tr_ui("the phone has not allowed this computer yet"),
         "what went wrong, in plain words, without adb's own talk");
     check(mobile_problem("first line.\nsecond line") == "first line", "an error of several lines: its first");
     check(mobile_advice("adb: device unauthorized.").count('\n') == 3, "what to do: one step a line");
@@ -1581,7 +1482,7 @@ int checkup_tests(QStringList& report){
     CheckupReport report_a;
     report_a.build = "0.2.0.99";
     report_a.time = "2026-11-28T14:00:00+01:00";
-    report_a.checks.push_back(result("phone", "Raspberry Pi and phone", CheckState::FAILED, plain("no answer"), plain("turn it on")));
+    report_a.checks.push_back(result("phone", "Android phone", CheckState::FAILED, plain("no answer"), plain("turn it on")));
     report_a.checks.push_back(result("board", "Controller board", CheckState::OK, plain("COM3")));
     report_a.checks.push_back(result("timing", "Reaction time", CheckState::SKIPPED, plain("not measured")));
     check(report_a.count(CheckState::FAILED) == 1 && report_a.any_failed(), "the count of the states");

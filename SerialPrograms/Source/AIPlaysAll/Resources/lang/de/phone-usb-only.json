@@ -1,0 +1,9 @@
+{
+ "@what": "AIPlaysAll: die letzten Texte über den Raspberry Pi des Handys durch USB ersetzt, in dieser Sprache.",
+ "<b>Phone, port of the agent:</b><br>Only for a test agent on the network; the phone on USB does not use it.": "<b>Handy, Port des Agenten:</b><br>Nur für einen Test-Agenten im Netzwerk; das Handy an USB nutzt ihn nicht.",
+ "No picture: no phone is set up yet (Settings, Setup).": "Kein Bild: Es ist noch kein Handy eingerichtet (Settings, Setup).",
+ "The phone answers. AIPlaysAll sees the screen of the phone and taps it itself, over USB.": "Das Handy antwortet. AIPlaysAll sieht den Bildschirm des Handys und tippt selbst darauf, über USB.",
+ "The phone goes into a USB port of this computer, and AIPlaysAll sees its screen and taps it itself. Experimental: not tried with a real phone yet.": "Das Handy kommt in einen USB-Anschluss dieses Computers, und AIPlaysAll sieht seinen Bildschirm und tippt selbst darauf. Experimentell: noch nicht mit einem echten Handy ausprobiert.",
+ "The phone on USB could not be reached. Check that it is plugged into this computer, unlocked, and with USB debugging on.": "Das Handy an USB ist nicht erreichbar. Prüfe, dass es an diesem Computer steckt, entsperrt ist und USB-Debugging an hat.",
+ "Straight into this computer over USB": "Direkt über USB an diesem Computer"
+}

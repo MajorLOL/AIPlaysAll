@@ -1283,7 +1283,6 @@ public:
         }
     }
     //  The phone, straight on this computer's USB: its page, in place of the board.
-    //  (A phone on a Raspberry Pi is no longer offered: USB only.)
     void go_phone_usb();
     void go_phone(){
         go_phone_usb();
@@ -1296,7 +1295,7 @@ public:
     void go_guide();
     void go_other();
     void go_done(const QString& board);
-    //  The last step after the page of the Raspberry Pi (the console is a phone).
+    //  The last step after the page of the phone on USB (the console is a phone).
     void go_done_phone();
     //  "selected": the game that is picked already (-1: none).
     void go_games(int selected = -1);
@@ -4881,18 +4880,17 @@ public:
 //  The end
 //  ---------------------------------------------------------------------
 
-//  "usb": the phone on this computer's USB, without a Raspberry Pi.
-QPixmap phone_picture(bool usb = false);
+//  The phone with its USB cable to the screen of a computer.
+QPixmap phone_picture();
 
 //  "You are done!": the last step of the setup. With a phone as the console
-//  ("phone") it is the one after the page of the Raspberry Pi: the same step
+//  ("phone") it is the one after the page of the phone on USB: the same step
 //  as that of the boards, with the picture of the phone and a way back.
 class DonePage : public Page{
 public:
     DonePage(Canvas& canvas, const QString& board, bool phone = false)
         : m_board(board)
         , m_phone(phone)
-        , m_phone_usb(phone && canvas.result().mobile_usb)
         , m_other_console(!phone && console_is_other(canvas.console_code()))
         , m_console(canvas.console_code())
     {
@@ -4913,12 +4911,12 @@ public:
         const QString heading = T("You are done!");
         draw_heading(painter, heading, 140, 300, 118, prog(t, in.head, in.head + 0.9), 1.0);
         const QString sub = m_phone
-            ? T("The Raspberry Pi answers. AIPlaysAll sees the screen of the phone and taps it through the Pi.")
+            ? T("The phone answers. AIPlaysAll sees the screen of the phone and taps it itself, over USB.")
             : T("Check keyboard, video and audio, then finish up.");
         draw_sub(painter, sub, 140, 300 + heading_height(heading, 118) + 26, prog(t, in.sub, in.sub + 0.8), 1.0, 36, 780);
 
         const double reveal = eo(prog(t, in.bar, in.bar + 0.8));
-        const QPixmap picture = m_phone ? phone_picture(m_phone_usb) : m_other_console ? console_picture(m_console) : plain_picture("switch-gg");
+        const QPixmap picture = m_phone ? phone_picture() : m_other_console ? console_picture(m_console) : plain_picture("switch-gg");
         if (!picture.isNull()){
             //  The picture of the phone is tall: it is as high as the picture of the Switch is wide.
             const double w = m_phone ? std::min(840.0, 560.0 * picture.width() / picture.height()) : m_other_console ? 640.0 : 840.0;
@@ -4968,7 +4966,6 @@ public:
 private:
     QString m_board;
     bool m_phone = false;
-    bool m_phone_usb = false;       //  the phone is on this computer's USB (no Raspberry Pi)
     //  The console is a PlayStation 3 or an Xbox: its picture instead of the
     //  Switch's.
     bool m_other_console = false;
@@ -5596,7 +5593,7 @@ private:
 //  and a made-up sound stand in, so that the screen can be looked at on a
 //  computer that has no card; they are never used otherwise.
 //  Where the picture of a phone comes from (the console "Android phone"): the
-//  agent of its Raspberry Pi. There is no capture card then.
+//  agent of the phone on this computer's USB. There is no capture card then.
 struct PhoneSource{
     bool active = false;
     QString host;
@@ -5681,15 +5678,15 @@ public:
         if (m_phone_mode){
             //  One source, the phone: its live picture is asked of its agent, a picture of the
             //  test is made up. Its sound comes from the agent too (step_phone_sound()).
-            //  (the address "usb": the phone on this computer's USB, no Pi)
-            m_video_names = QStringList{phone.host.trimmed().compare("usb", Qt::CaseInsensitive) == 0 ? "Phone (USB)" : "Phone (Raspberry Pi)"};
+            //  (the address "usb": the phone on this computer's USB)
+            m_video_names = QStringList{"Phone (USB)"};
             m_video_index = 0;
             if (!m_synthetic && !phone.host.isEmpty()){
                 m_phone = phone;
                 m_phone_video.reset(new MobileVideo(phone.host, phone.port, phone.token, 10, 540, true, true));
                 m_phone_video->start();
             }else if (!m_synthetic){
-                m_error = "The address of the Raspberry Pi is not set.";
+                m_error = "The phone is not set up.";
             }
             return;
         }
@@ -5822,7 +5819,7 @@ public:
     //  kept: Windows shares a sound input (OBS and the program read it too).
     //  Before, the page let go of it as well and showed "no sound" with a
     //  warning for as long as the program ran (build 145). The phone's picture
-    //  comes from its Raspberry Pi to both: it is kept.
+    //  comes from its agent to both: it is kept.
     void borrow(std::function<QImage(double& fps, int width, QSize& full)> source){
         if (m_phone_mode || m_synthetic || !source || m_borrowed){
             return;
@@ -6165,7 +6162,7 @@ private:
         m_level = 0;
     }
     //  No picture: every few seconds the agent is asked what is wrong (a phone that has not
-    //  allowed the Pi, no phone, ...), and that is said in plain words with the first thing to do.
+    //  allowed this computer, no phone, ...), and that is said in plain words with the first thing to do.
     void ask_phone(double dt){
         if (m_ask != nullptr){
             if (!m_ask->done.load(std::memory_order_acquire)){
@@ -6700,7 +6697,7 @@ void draw_light(QPainter& painter, Light light, const QPointF& c, double radius,
 }
 
 //  The picture of the programs page when the console is a phone: from the agent of
-//  its Raspberry Pi (what was typed there a moment ago wins over what was kept).
+//  the phone on USB (what was set there a moment ago wins over what was kept).
 PhoneSource phone_source(Canvas& canvas){
     PhoneSource source;
     if (canvas.console_code() != "mobile"){
@@ -8117,7 +8114,7 @@ private:
         //  The board of this installation: the one it used last, or one that
         //  no other installation has open (AIPlaysAll_Firmware.h).
         const std::vector<PortInfo>& ports = m_probe.state().ports;
-        //  A phone gets its taps from the Pi, not from a board: it looks for
+        //  A phone gets its taps over USB, not from a board: it looks for
         //  none, so the board of another installation (COM4 of a Switch) is
         //  no "in use" warning here. The ports are still listed for the report.
         const bool phone = m_input.phone();
@@ -8362,7 +8359,7 @@ private:
         }else{
             out << "Audio: " + (m_input.audio_name().isEmpty() ? QString("no input found for this card") : m_input.audio_name() + ", cannot be read");
         }
-        //  The phone: what its agent on the Pi said the last time it was asked.
+        //  The phone: what its agent said the last time it was asked.
         const bool phone = m_request->console_code == "mobile" ||
             (m_input.video_index() >= 0 && m_input.video_names()[m_input.video_index()].startsWith("Phone"));
         MobileSeen seen;
@@ -8373,9 +8370,7 @@ private:
                 "; live picture from " + (seen.info.video_source.isEmpty() ? QString("? (the agent does not say: before 0.5.3)") : seen.info.video_source) +
                 " (asked " + QDateTime::fromMSecsSinceEpoch(seen.msec).toString("HH:mm:ss") + ")";
         }else if (phone){
-            out << (m_input.video_names().value(0) == "Phone (USB)"
-                ? QString("Phone (USB): the agent of this computer did not answer since the start (or was not asked)")
-                : QString("Phone: its agent on the Pi did not answer since the start (or was not asked)"));
+            out << QString("Phone (USB): the agent of this computer did not answer since the start (or was not asked)");
         }
         out << "Board: " + (m_input.phone() ? QString("not needed (a phone gets its taps over USB)")
             : m_board_ok || !m_board_name.isEmpty() ? m_board_name : QString("not found"));
@@ -10539,8 +10534,8 @@ private:
         if (e.contains("does not move") || e.contains("did not move")){
             return T("The player did not get where the route expected: something was in the way. Press Start: the story goes on from the last save.");
         }
-        if (e.contains("raspberry") || e.contains("host not found")){
-            return T("The Raspberry Pi could not be reached. Check that it is on and on the same network as this computer.");
+        if (e.contains("cannot reach the phone")){
+            return T("The phone on USB could not be reached. Check that it is plugged into this computer, unlocked, and with USB debugging on.");
         }
         if (e.contains("serial") || e.contains("board") || e.contains("microcontroller")){
             return T("The board stopped answering. Unplug it, plug it in again and press Start.");
@@ -11454,12 +11449,10 @@ QPixmap xbox_picture(){
     return cache;
 }
 
-//  A phone with its USB cable to a Raspberry Pi: the picture of the console
-//  "mobile". Drawn here, as the picture of the Switch 2 is. "usb": the cable
-//  goes to the screen of a computer instead (no Raspberry Pi).
-QPixmap phone_picture(bool usb){
-    static QPixmap caches[2];
-    QPixmap& cache = caches[usb ? 1 : 0];
+//  A phone with its USB cable to the screen of a computer: the picture of the
+//  console "mobile". Drawn here, as the picture of the Switch 2 is.
+QPixmap phone_picture(){
+    static QPixmap cache;
     if (!cache.isNull()){
         return cache;
     }
@@ -11471,7 +11464,7 @@ QPixmap phone_picture(bool usb){
     p.setRenderHint(QPainter::Antialiasing, true);
     p.setPen(Qt::NoPen);
 
-    if (usb){
+    {
         //  A computer's screen on its foot, at the bottom right.
         const QRectF frame(214, 330, 222, 156);
         p.setBrush(QColor(70, 76, 88));
@@ -11484,31 +11477,12 @@ QPixmap phone_picture(bool usb){
         p.setBrush(QColor(70, 76, 88));
         p.drawRect(QRectF(frame.center().x() - 16, frame.bottom(), 32, 30));
         p.drawRoundedRect(QRectF(frame.center().x() - 62, frame.bottom() + 28, 124, 16), 6, 6);
-    }else{
-        //  The Raspberry Pi, with its chip and its ports, at the bottom right.
-        const QRectF board(226, 392, 206, 148);
-        p.setBrush(QColor(38, 128, 78));
-        p.drawRoundedRect(board, 14, 14);
-        p.setBrush(QColor(22, 82, 50));
-        p.drawRoundedRect(board.adjusted(8, 8, -8, -8), 10, 10);
-        p.setBrush(QColor(24, 26, 30));
-        p.drawRoundedRect(QRectF(board.left() + 34, board.top() + 40, 66, 66), 7, 7);
-        p.setBrush(QColor(206, 210, 218));
-        p.drawRoundedRect(QRectF(board.right() - 52, board.top() + 18, 56, 44), 5, 5);
-        p.drawRoundedRect(QRectF(board.right() - 52, board.top() + 78, 56, 44), 5, 5);
-        p.setBrush(QColor(60, 64, 74));
-        p.drawRect(QRectF(board.right() - 40, board.top() + 28, 38, 14));
-        p.drawRect(QRectF(board.right() - 40, board.top() + 88, 38, 14));
     }
 
-    //  The cable, from the phone to the board (or to the foot of the screen).
+    //  The cable, from the phone to the foot of the screen.
     QPainterPath cable;
     cable.moveTo(138, 512);
-    if (usb){
-        cable.cubicTo(138, 556, 230, 556, 262, 524);
-    }else{
-        cable.cubicTo(138, 560, 190, 552, 238, 506);
-    }
+    cable.cubicTo(138, 556, 230, 556, 262, 524);
     QPen wire(QColor(204, 208, 216), 9);
     wire.setCapStyle(Qt::RoundCap);
     p.setPen(wire);
@@ -12111,9 +12085,9 @@ constexpr ConsoleInfo CONSOLES[] = {
     {"switch2",     "Nintendo Switch 2",    "International and Japan-only models",  true},
     //  An Android phone, into this computer's USB: no board, no capture card,
     //  AIPlaysAll is its agent itself (adb and scrcpy's server, the address
-    //  "usb"). The phone on a Raspberry Pi is no longer offered (12 Dec 2026).
+    //  "usb").
     //  Experimental: not tried with a real phone on a computer yet.
-    {"mobile",      "Android phone",        "Straight into this computer over USB, no Raspberry Pi", true, true},
+    {"mobile",      "Android phone",        "Straight into this computer over USB", true, true},
     //  The ESP32-S3 as the Switch's wired controller (a HORIPAD S): a plain
     //  USB gamepad, which the PlayStation 3 takes. Experimental: not tried
     //  on a PlayStation 3 yet.
@@ -12186,7 +12160,7 @@ public:
         if (canvas.result().console_chosen){
             kept = canvas.result().console_code;
         }
-        //  A phone is always the one on this computer's USB (also one that was kept on a Raspberry Pi).
+        //  A phone is always the one on this computer's USB (also one that was kept with an address of before 12 Dec 2026).
         for (int c = 0; c < CONSOLE_COUNT; c++){
             if (CONSOLES[c].supported && kept == CONSOLES[c].code){
                 m_selected = c;
@@ -12456,7 +12430,7 @@ private:
             : code == "vita" ? vita_picture()
             : code == "3ds" ? n3ds_picture()
             : console_is_other(code) ? console_picture(code)
-            : phone_picture(info.phone_usb);
+            : phone_picture();
         const QRectF room(
             box.left() + (tightest ? 10 : narrowest ? 14 : narrower ? 18 : narrow ? 26 : 36), box.top() + (low ? 22 : 30),
             tightest ? 64 : narrowest ? 92 : narrower ? 120 : low ? 150 : narrow ? 200 : 360, box.height() - (low ? 44 : 60)
@@ -12805,7 +12779,7 @@ struct PiCheck{
 };
 
 
-//  The phone straight on this computer's USB, without a Raspberry Pi (the tile
+//  The phone straight on this computer's USB (the tile
 //  "Android phone, direct"): AIPlaysAll is the phone's agent itself, at the
 //  address "usb" (AIPlaysAll_PhoneUsb: adb and scrcpy's server). No address,
 //  no port, no token to type: what to do on the phone, and a test.
@@ -12852,14 +12826,14 @@ public:
         draw_stepper(canvas, painter, states, prog(t, in.head - 0.05, in.head + 0.7));
         const QString heading = T("Plug the phone into this computer");
         draw_heading(painter, heading, 140, 150, 72, prog(t, in.head, in.head + 0.9), 1.0, 1640);
-        const QString sub = T("No Raspberry Pi needed: the phone goes into a USB port of this computer, and AIPlaysAll sees its screen and taps it itself. Experimental: not tried with a real phone yet.");
+        const QString sub = T("The phone goes into a USB port of this computer, and AIPlaysAll sees its screen and taps it itself. Experimental: not tried with a real phone yet.");
         const double sub_y = 150 + heading_height(heading, 72, 1640) + 18;
         draw_sub(painter, sub, 140, sub_y, prog(t, in.sub, in.sub + 0.8), 1.0, 30, 1640);
         const double top = sub_y + sub_height(sub, 30, 1640) + 34;
         const double shown = eo(prog(t, in.bar, in.bar + 0.7));
 
         //  At the left: the phone and its cable, the test and what it found.
-        const QPixmap picture = phone_picture(true);
+        const QPixmap picture = phone_picture();
         const double test_y = std::max(top + 120, 846.0 - 40 - 64);
         //  After a test that failed: adb (or a zip with it, downloaded in the browser) can be picked by hand, above the test.
         const bool can_choose = m_stage == 3 && (bool)canvas.request().mobile_usb_choose_adb;
@@ -12962,7 +12936,7 @@ public:
     }
 
 private:
-    //  The token that the agent of this computer asks for: the one that was kept (also that of a Pi), or a new one.
+    //  The token that the agent of this computer asks for: the one that was kept, or a new one.
     QString token() const{
         const SetupResult& result = m_canvas->result();
         const QString kept = result.mobile_done && !result.mobile_token.trimmed().isEmpty()
@@ -14747,7 +14721,7 @@ Canvas::Canvas(const SetupRequest& request, bool test_mode, QWidget* parent, App
     setAttribute(Qt::WA_OpaquePaintEvent, true);
     setAutoFillBackground(false);
     if (is_embedded() && !m_test_mode){
-        //  The fields of the pages (the SD card, the Raspberry Pi, the options) get the keyboard when they are clicked.
+        //  The fields of the pages (the address of a console on the network, the options) get the keyboard when they are clicked.
         keyboard_on_click(this);
     }
     m_background_source = QImage(":/aiplaysall/setup/setup-bg.png");
@@ -18482,7 +18456,7 @@ int run_setup_test(QApplication& application, const QString& folder){
             "through an adapter, the Steam Deck and PC, the Vita and the 3DS) are tiles that can be picked"
         );
     }
-    checker.check(!canvas.has_hit("console:17"), "and no console is left that cannot be picked (no phone on a Raspberry Pi any more)");
+    checker.check(!canvas.has_hit("console:17"), "and no console is left that cannot be picked");
     checker.check(canvas.has_hit("skip") && canvas.has_hit("continue"), "the console screen has Skip setup and Continue");
     //  "Compare the consoles": the Consoles guide over the page, on the overview
     //  while nothing is picked; Esc puts it away.
@@ -19549,7 +19523,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         checker.check(back.result().console_code == "switch2", "and the answer stays");
     }
 
-    //  ---- the phone straight on this computer's USB: no Raspberry Pi, no address, no token
+    //  ---- the phone straight on this computer's USB: no address, no token
     {
         SetupRequest usb_request;
         usb_request.ask_console = true;
@@ -19596,10 +19570,10 @@ int run_setup_test(QApplication& application, const QString& folder){
         save(usb, folder, "setup-67-console-phone-usb");
         usb.click("continue");
         usb.wait(2.8);
-        checker.check(usb.page_name() == "phone-usb", "it leads to the page of the phone on USB, not to the Raspberry Pi (" + usb.page_name() + ")");
+        checker.check(usb.page_name() == "phone-usb", "it leads to the page of the phone on USB (" + usb.page_name() + ")");
         checker.check(usb.result().console_chosen && usb.result().console_code == "mobile" && usb.result().mobile_usb, "the console is the phone, on USB");
-        checker.check(usb.has_hit("usb-test") && usb.hit_enabled("usb-test") && usb.has_hit("back") && usb.has_hit("continue") && !usb.has_hit("pi-card"),
-            "the page has the test, Back and Continue, and nothing of a Raspberry Pi");
+        checker.check(usb.has_hit("usb-test") && usb.hit_enabled("usb-test") && usb.has_hit("back") && usb.has_hit("continue"),
+            "the page has the test, Back and Continue, and nothing else");
         checker.check(!usb.set_field("host", "192.168.7.7") && !usb.set_field("token", "abc"), "and no address or token to type");
         checker.check(usb_prepared->load() == 1, "the page gets adb ready as it opens, once (" + QString::number(usb_prepared->load()) + ")");
         checker.check(usb.page_state().endsWith(";status=downloading adb (scrcpy for Windows): 3.1 MB of 7.0 MB") && !usb.has_hit("usb-choose-adb"),
@@ -19663,26 +19637,26 @@ int run_setup_test(QApplication& application, const QString& folder){
         checker.check(usb.result().mobile_host == "usb" && usb.result().mobile_token == "kept-token", "and keeps its token");
     }
     {
-        //  A phone that was kept on a Raspberry Pi (before 12 Dec 2026): the phone on USB is picked, and leads to its page.
-        SetupRequest kept_pi;
-        kept_pi.ask_console = true;
-        kept_pi.ask_board = true;
-        kept_pi.console_code = "mobile";
-        kept_pi.mobile_host = "192.168.7.7";
-        kept_pi.mobile_token = "kept-token";
-        Canvas pi(kept_pi, true);
-        pi.resize(1280, 720);
-        QEventLoop pi_loop;
-        pi.start(&pi_loop);
-        pi.show();
-        pi.wait(2.5);
-        checker.check(pi.page_name() == "console" && pi.page_state() == "selected=mobile-usb", "a phone kept on a Raspberry Pi has the phone on USB picked (" + pi.page_state() + ")");
-        pi.click("continue");
-        pi.wait(2.8);
-        checker.check(pi.page_name() == "phone-usb", "and leads to the page of the phone on USB (" + pi.page_name() + ")");
-        pi.click("continue");
-        pi.wait(2.8);
-        checker.check(pi.result().mobile_host == "usb", "whose answer is the address \"usb\"");
+        //  A phone that was kept with a network address (before 12 Dec 2026): the phone on USB is picked, and leads to its page.
+        SetupRequest kept_old;
+        kept_old.ask_console = true;
+        kept_old.ask_board = true;
+        kept_old.console_code = "mobile";
+        kept_old.mobile_host = "192.168.7.7";
+        kept_old.mobile_token = "kept-token";
+        Canvas old(kept_old, true);
+        old.resize(1280, 720);
+        QEventLoop old_loop;
+        old.start(&old_loop);
+        old.show();
+        old.wait(2.5);
+        checker.check(old.page_name() == "console" && old.page_state() == "selected=mobile-usb", "a phone kept with an address of before has the phone on USB picked (" + old.page_state() + ")");
+        old.click("continue");
+        old.wait(2.8);
+        checker.check(old.page_name() == "phone-usb", "and leads to the page of the phone on USB (" + old.page_name() + ")");
+        old.click("continue");
+        old.wait(2.8);
+        checker.check(old.result().mobile_host == "usb", "whose answer is the address \"usb\"");
     }
 
     //  ---- the Wii U, the Vita and the 3DS: no board, the page of their

@@ -3,10 +3,10 @@ __pycache__/
 gbvenv/
 .venv/
 
-# downloaded by install.sh, not committed
+# the networks of RegiBot, not committed
 *.tflite
 
-# runtime files and debug screenshots (these live in the home folder of the Pi, but just in case)
+# runtime files and debug screenshots (of the Python bot of before, just in case)
 debug/
 check.png
 spin.log
@@ -17,6 +17,6 @@ gamebot_allow_unsupported
 gamebot_no_display_change
 gamebot_wm_override.json
 
-# battle feature: recording and team override live in the home folder of the Pi
+# battle feature: recording and team override of the Python bot of before
 battle_recording/
 battle_team.json

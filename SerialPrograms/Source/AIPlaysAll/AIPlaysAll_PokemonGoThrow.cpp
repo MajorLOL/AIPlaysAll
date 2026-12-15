@@ -381,7 +381,7 @@ std::optional<Ring> measure_ring(const cv::Mat& img, const Detection& box, RingD
     const int step = std::max((int)(r0 * 0.03), 2);
     const int lo = (int)(r0 * 0.78);
     const int hi = (int)(r0 * 1.12);
-    //  only edges that can belong to that ring, and not more than needed (speed on the Pi)
+    //  only edges that can belong to that ring, and not more than needed (speed on a slow computer)
     std::vector<size_t> keep;
     {
         const float fx = (float)(bx - x0);

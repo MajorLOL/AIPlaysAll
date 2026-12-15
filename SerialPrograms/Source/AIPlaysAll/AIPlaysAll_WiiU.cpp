@@ -181,14 +181,11 @@ BridgeStatus parse_bridge_status(const std::string& reply){
 namespace{
 
 
-//  The Raspberry Pi of the Wii U: its own setting, or the phone's Pi.
+//  The Raspberry Pi of the Wii U, as the settings have it. (The phone's Pi that it used
+//  when it had no address of its own is moved here at the start: AIPlaysAll_Language.cpp.)
 QString bridge_host(){
     GlobalSettings& settings = GlobalSettings::instance();
-    QString host = QString::fromStdString(std::string(settings.WIIU_HOST)).trimmed();
-    if (host.isEmpty()){
-        host = QString::fromStdString(std::string(settings.MOBILE_HOST)).trimmed();
-    }
-    return host;
+    return QString::fromStdString(std::string(settings.WIIU_HOST)).trimmed();
 }
 
 
@@ -259,15 +256,15 @@ public:
                 hello.left(60).toStdString() + "\")."
             );
         }
-        //  "... auth": the bridge asks for the token of the Pi's agent first
-        //  (the one AIPlaysAll has for the phone).
+        //  "... auth": the bridge asks for a token first (the one AIPlaysAll has
+        //  for the phone's agent; the setup has no field for the bridge's own yet).
         if (hello.split(' ', Qt::SkipEmptyParts).contains("auth")){
             const QString token = mobile_token().trimmed();
             if (token.isEmpty()){
                 throw UserSetupError(
                     m_logger,
-                    "The bridge at " + where() + " asks for the token of the Raspberry Pi, and AIPlaysAll has none. Enter "
-                    "the token of the Pi in the setup (the Raspberry Pi page), the one in ~/.aiplaysall-agent/token on the Pi."
+                    "The bridge at " + where() + " asks for a token, and AIPlaysAll has none for it. Start the bridge "
+                    "without a token on a network you trust (--bind 0.0.0.0 --no-token, see WiiU/vanilla-bridge/README.md)."
                 );
             }
             try{
@@ -276,8 +273,8 @@ public:
             }catch (OperationFailedException&){
                 throw UserSetupError(
                     m_logger,
-                    "The bridge at " + where() + " does not accept the token of AIPlaysAll. Enter the token of this Pi in the "
-                    "setup (the Raspberry Pi page): it is in ~/.aiplaysall-agent/token on the Pi."
+                    "The bridge at " + where() + " does not accept the token of AIPlaysAll. Start the bridge without a "
+                    "token on a network you trust (--bind 0.0.0.0 --no-token, see WiiU/vanilla-bridge/README.md)."
                 );
             }
         }
@@ -836,12 +833,9 @@ const std::string NEEDS =
 //  What the log needs to help from afar: where the bridge is, whether
 //  there is a token (never the token itself), and this program's build.
 void log_setup(ProgramEnvironment& env, const char* program){
-    GlobalSettings& settings = GlobalSettings::instance();
-    const bool own = !QString::fromStdString(std::string(settings.WIIU_HOST)).trimmed().isEmpty();
     env.log(
         PROGRAM_NAME + " build " + PROGRAM_BUILD + " (Wii U: " + program + ", experimental). Raspberry Pi: " +
         (bridge_host().isEmpty() ? std::string("not set") : bridge_host().toStdString()) +
-        (own ? " (the Wii U's own setting)" : " (the phone's Pi, the Wii U has no address of its own)") +
         ", token " + (mobile_token().trimmed().isEmpty() ? "none" : "set") + ".",
         COLOR_BLUE
     );

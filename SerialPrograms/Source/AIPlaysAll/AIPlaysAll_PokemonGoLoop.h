@@ -268,7 +268,7 @@ QString fight_state(Host& host, const cv::Mat& small);
 Nav::NameBox fight_name_box(Host& host, const cv::Mat& canvas, bool me);
 
 //  Reads the names in the name boxes and the labels under the buttons (and the banner of the foe's charged attack) next to
-//  the loop: the text reader takes seconds on a Pi, and a charged attack is worth more than a name.
+//  the loop: the text reader can take seconds on a slow computer, and a charged attack is worth more than a name.
 class Looker{
 public:
     Looker(Host& host, Fight::Fight& fight, std::recursive_mutex& lock);

@@ -65,7 +65,7 @@ enum class UsagePart : int{
     TEXT,               //  reading text in the program (Tesseract, PaddleOCR)
     TEXT_PHONE,         //  reading text of the phone (tesseract.exe, a process of its own)
     HISTORY,            //  the video kept for error reports (StreamHistory)
-    PHONE_PICTURES,     //  the phone's pictures unpacked (JPEG from the Raspberry Pi)
+    PHONE_PICTURES,     //  the phone's pictures unpacked (JPEG from the agent)
     CARD_FEED,          //  the card's picture for another installation (CardFeed)
     STATUS,             //  the status and the miniature for the installations
     WATCH,              //  the run health and this meter

@@ -5,7 +5,7 @@
  *
  *  The fight loop (AIPlaysAll_PokemonGoLoop) asks its Host for everything outside of it: the clock, the picture of
  *  the phone, the touches, the text reader and the places where it keeps what it learns.  AgentHost answers for a
- *  phone on a Raspberry Pi: the pictures and the touches go through the agent of Mobile/agent (MobileAgent and
+ *  phone on this computer's USB: the pictures and the touches go through the agent of Mobile/agent (MobileAgent and
  *  MobileVideo of AIPlaysAll_Mobile), the text is read by the tesseract program (AIPlaysAll_PokemonGoText).
  *
  *  - the live video of the agent (/v1/video, JPEG pictures 704 wide: the size that the readers of the fight were made
@@ -19,7 +19,7 @@
  *    day on which the battles were done (battle_done.json of gamebot.py); what only the program knows (the count of
  *    the day, the team, the time of the run) is given through Hooks;
  *  - what was seen of the foes and what the little games learned is kept in battle_seen.json and battle_minigame.json
- *    in the folder of the bot, in the format of gamebot.py (the files can be copied from the Pi).
+ *    in the folder of the bot, in the format of gamebot.py.
  *
  *  Held, in every build, by the test of the agent (the touches and the pictures reach the made-up phone as asked)
  *  and by the files that are written and read back; not yet tried on a real phone.
@@ -144,7 +144,7 @@ private:
 };
 
 
-//  The Host of the loop, the walk and the start of the game for a phone on a Raspberry Pi.
+//  The Host of the loop, the walk and the start of the game for the phone of the agent.
 class AgentHost : public Start::Host{
 public:
     //  `log`: the lines of the log (from any thread); `stop`: true ends the fight (asked often).

@@ -10,8 +10,7 @@ What is here:
 
 | Path | What |
 |---|---|
-| `agent/` | The phone's agent (Python, standard library only): picture, taps, models. For a phone on USB AIPlaysAll is this agent itself (`AIPlaysAll_PhoneUsb.cpp`, the same protocol); this one runs in the program's `--mobile-test`. See [agent/README.md](agent/README.md). |
-| `agent/make-models.sh` | Makes the ONNX models from the networks of RegiBot (run by `install-agent.sh`). AIPlaysAll itself downloads the same models from the release `go-models-1`, made by the workflow `aiplaysall-go-models.yml`. |
+| `agent/` | The phone's agent (Python, standard library only): picture, taps, display, sound. For a phone on USB AIPlaysAll is this agent itself (`AIPlaysAll_PhoneUsb.cpp`, the same protocol); this one runs in the program's `--mobile-test`. See [agent/README.md](agent/README.md). |
 | `models/` | `anchors.npz` (derived from RegiBot, used to make the models) and `battle_data.json` (from PvPoke, built into AIPlaysAll). |
 | `tools/convert_models_to_onnx.py` | Turns RegiBot's TFLite networks into the ONNX files that AIPlaysAll runs (the workflow `aiplaysall-go-models.yml` and the Windows build use it). |
 | `tools/build_battle_data.py` | Makes `models/battle_data.json` again from the open PvPoke data. |

@@ -1,12 +1,12 @@
-/*  AIPlaysAll Pi TLS: the connection to an agent on a Raspberry Pi, encrypted, with its certificate pinned
+/*  AIPlaysAll Pi TLS: the connection to an agent or a bridge on the network, encrypted, with its certificate pinned
  *
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  The agent of the phone (Mobile/agent, 0.7.0) and the Wii U bridge make a key and a self-signed
- *  certificate of their own the first time they start, and serve the same endpoints over TLS on a port of
- *  their own. AIPlaysAll does not trust that certificate: it pins it, with the token it already shares
- *  with the Pi (it wrote it on the SD card):
+ *  The Wii U bridge on its Raspberry Pi (WiiU/vanilla-bridge) and the test agent of Mobile/agent (0.7.0)
+ *  make a key and a self-signed certificate of their own the first time they start, and serve the same
+ *  endpoints over TLS on a port of their own. AIPlaysAll does not trust that certificate: it pins it, with
+ *  the token it already shares with them:
  *
  *  -   "GET /v1/pin?nonce=<random>" on the plain port, without the token. The answer has the TLS port, the
  *      SHA-256 of the certificate and HMAC-SHA256(token, "aiplaysall-pin:" + nonce + ":" + fingerprint).

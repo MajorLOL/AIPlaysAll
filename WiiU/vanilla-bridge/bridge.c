@@ -16,9 +16,8 @@
 //                               AIPlaysAll's Mobile/, so AIPlaysAll reads it the
 //                               same way. Decoded by an ffmpeg child process.
 //
-// Token: when the Pi has the token of AIPlaysAll's agent (~/.aiplaysall-agent/token,
-// put there by the SD card that AIPlaysAll prepares; another file with
-// --token-file), every port asks for it: "AUTH <token>" as the first line on
+// Token: when the Pi has a token (~/.aiplaysall-agent/token, or another file
+// with --token-file), every port asks for it: "AUTH <token>" as the first line on
 // the command port and on the H.264 port, "Authorization: Bearer <token>" for
 // /v1/video. Without a token the bridge listens on 127.0.0.1 only, unless
 // --bind says otherwise.
@@ -26,7 +25,7 @@
 // TLS (bridge 3): every port also has an encrypted twin, 10 higher (51210,
 // 51211, 51212; --tls-offset), with a key and a self-signed certificate made
 // the first time next to the token (tls-key.pem, tls-cert.pem, by openssl;
-// the agent of Mobile/agent uses the same files when it runs on the same Pi).
+// the agent of Mobile/agent uses the same files).
 // AIPlaysAll pins that certificate: "GET /v1/pin?nonce=<hex>" as the first
 // line on any plain port answers with the TLS port, the certificate's
 // SHA-256 and HMAC-SHA256(token, "aiplaysall-pin:" + nonce + ":" +

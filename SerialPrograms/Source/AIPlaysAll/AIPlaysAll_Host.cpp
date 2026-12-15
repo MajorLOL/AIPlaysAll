@@ -1069,7 +1069,7 @@ int run_host_test(QApplication& application, const QString& folder){
     real("ci-host-b", QStringList(), false, "setup");
     real("ci-host-c", QStringList{"--no-language-prompt"}, true, "main-window");
 
-    //  ---- D. Typing in a field of an installation, in this main window: the page of the SD card of the Raspberry Pi
+    //  ---- D. Typing in a field of an installation, in this main window: the page of the Wii U's address
     //  (in v0.2.0.58 and 59 a click in its fields worked, typing did not). E: the same in the search of the settings of
     //  the program itself (its main window, with the settings open; in v0.2.0.79 nothing could be typed there).
     auto typing_in = [&](const QString& id, const QString& name, const char* page, const QString& what, const QString& picture){

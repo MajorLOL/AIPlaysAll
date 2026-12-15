@@ -8,8 +8,8 @@
  *  consoles that the program supports now), then the question which
  *  microcontroller is used, then the steps of its setup. Only the intro is a
  *  film; these are screens that wait for the user. With a phone as the console
- *  (Mobile/) the Raspberry Pi is the microcontroller: a page for its address and
- *  token (with a test of the connection) comes in place of the boards, and the
+ *  the phone on this computer's USB is the microcontroller: a page with a test
+ *  of the connection comes in place of the boards, and the
  *  same last step ("You are done!") follows it. Each console has its own games
  *  (HomeGame::consoles): the page with the games shows those of the console in
  *  use, the phone's Pokémon GO and not the Switch's games.
@@ -191,7 +191,7 @@ struct SetupRequest{
 
     //  ---- the phone (the console "mobile", see AIPlaysAll_Mobile.h): instead of
     //  the board comes the page of the phone on this computer's USB (AIPlaysAll_PhoneUsb).
-    //  What was kept: an address of a Raspberry Pi from before 12 Dec 2026 is no longer used.
+    //  What was kept: a network address of the phone from before 12 Dec 2026 is no longer used.
     QString mobile_host;
     int mobile_port = 8765;
     QString mobile_token;
@@ -319,7 +319,7 @@ struct SetupResult{
     int mobile_port = 8765;
     QString mobile_token;
     //  The phone is straight on this computer's USB (the tile "Android phone"): mobile_host is then
-    //  "usb" (AIPlaysAll_PhoneUsb). Always so for a phone since 12 Dec 2026 (no Raspberry Pi).
+    //  "usb" (AIPlaysAll_PhoneUsb). Always so for a phone since 12 Dec 2026.
     bool mobile_usb = false;
 
     //  The page of a console over the network was answered (the Wii U, the
@@ -504,8 +504,8 @@ struct AppActions{
     //  Another console was picked on the screen with the consoles.
     std::function<void(const QString& code)> console_chosen;
 
-    //  The phone was picked there, and the page of its Raspberry Pi was
-    //  answered: what was typed.
+    //  The phone was picked there, and the page of the phone on USB was
+    //  answered: its address ("usb"), port and token.
     std::function<void(const QString& host, int port, const QString& token)> mobile_kept;
 
     //  "Keep the screen on" was switched.

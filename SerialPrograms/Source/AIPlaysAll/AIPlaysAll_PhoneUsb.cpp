@@ -1,4 +1,4 @@
-/*  AIPlaysAll Phone USB: the phone on this computer's own USB, without a Raspberry Pi
+/*  AIPlaysAll Phone USB: the phone on this computer's own USB
  *
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
@@ -468,7 +468,7 @@ QString find_adb(QString& error){
     return QString();
 }
 
-//  scrcpy's server (the same file and version as the Pi's), checked by its SHA-256: kept, from the zip of scrcpy
+//  scrcpy's server (the same file and version as Mobile/agent uses), checked by its SHA-256: kept, from the zip of scrcpy
 //  for Windows (next to "adb" or in PhoneUsb), or downloaded.
 QString find_server(const QString& adb, QString& error){
     const QString file = folder_of_tools() + "/scrcpy-server-v" + SCRCPY_VERSION;
@@ -1122,7 +1122,6 @@ private:
                 .match(adb_shell({"dumpsys", "battery"}));
             send_json(socket, 200, QJsonObject{
                 {"phone", found.hasMatch() ? QJsonValue(found.captured(1).toInt() / 10.0) : QJsonValue()},
-                {"pi", QJsonValue()},
             });
             return;
         }
@@ -1197,23 +1196,19 @@ private:
             answer["ok"] = true;
             send_json(socket, 200, answer);
             return;
-        }else if (path == "/v1/models" || path == "/v1/models/file"){
-            throw HttpError{404, "there is no Raspberry Pi to make the models: AIPlaysAll downloads them from GitHub"};
-        }else if (path == "/v1/bot/file"){
-            throw HttpError{404, "there is no bot on this computer"};
-        }else if (path.startsWith("/v1/bot") || path.startsWith("/v1/update") || path == "/v1/finger"){
-            throw HttpError{501, "the phone is on this computer's USB: there is no Raspberry Pi with the bot"};
+        }else if (path == "/v1/finger"){
+            throw HttpError{501, "the real finger is not made on this computer"};
         }else{
             throw HttpError{method == "GET" || method == "POST" ? 404 : 405, "no such endpoint"};
         }
         send_json(socket, 200, QJsonObject{{"ok", true}});
     }
 
-    //  What it can do, said in /v1/ping and /v1/info as the Pi's agent says it: Auto play reads it from /v1/info,
+    //  What it can do, said in /v1/ping and /v1/info as Mobile/agent says it: Auto play reads it from /v1/info,
     //  and without it there the program stopped at once with "the agent is too old (0.1.0)" (build 0.3.8.1).
     static QJsonArray features(){
         QJsonArray list;
-        for (const char* feature : {"tap_kind", "app", "bot_file", "touch", "app_list", "heat", "power", "display", "models",
+        for (const char* feature : {"tap_kind", "app", "touch", "app_list", "heat", "power", "display",
                                      "audio", "screen_jpeg", "video_h264", "scrcpy_touch", "usb"}){
             list.append(feature);
         }
