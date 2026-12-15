@@ -11,7 +11,7 @@ There is no telemetry and no analytics. At its start, installation 1 asks GitHub
 | The conversation with Claude: your messages, pictures of the screen, text read from it, lines of the log and the options of the open program (cleaned, see below) | `api.anthropic.com` | Only with a Claude API key entered, and while you use Claude or AI Plays |
 | Source files and branches of this repository | `api.github.com`, `raw.githubusercontent.com` | Only with Claude; a commit only when you press **Commit** |
 | The list of releases of this fork (the numbers of its builds), to say whether a newer build is out. No key, no token, nothing of yours; the request carries what any web request does: your address and the user agent `AIPlaysAll` | `api.github.com` | When you press **Check for updates** in the About window, and once a few seconds after the start (off with **Check for updates when AIPlaysAll starts**, in About) |
-| A newer build: its `AIPlaysAll-Windows.zip`, the same request without anything of yours. It is installed only when its SHA-256 is the one GitHub lists for the file; another file is deleted unused. The new build replaces the program's files and leaves the settings, installations, languages, pictures and logs alone; when a file cannot be replaced, everything is put back | `github.com` and GitHub's server for the files of releases | Only when you press **Install** in the window of the update |
+| A newer build: its `AIPlaysAll-Windows.zip`, the same request without anything of yours. It is installed only when its SHA-256 is the one GitHub lists for the file, and, in a build that has the public key of the releases, only when its Ed25519 signature (`<zip>.sig`, downloaded next to it) is right; another file is deleted unused. The new build replaces the program's files and leaves the settings, installations, languages, pictures and logs alone; when a file cannot be replaced, everything is put back | `github.com` and GitHub's server for the files of releases | Only when you press **Install** in the window of the update |
 | The list of firmware, and a firmware file | GitHub, the repository `PokemonAutomation/Packages` | Only on the firmware step of the setup |
 | The list of downloads, and the files (the OCR model) | `raw.githubusercontent.com` (Packages) | Only when you press the button to download in the settings, or start a program that needs a file that is not there (the zip has the OCR model) |
 | The list of banned players and a stop switch of the Tera raid host | `raw.githubusercontent.com` (Pokémon Automation's `ServerConfigs-PA-SHA`) | Only when that program runs |
@@ -70,6 +70,7 @@ Looked at again on 2 December 2026, after a review of the code of the Pi. Since 
 ## The build
 
 - The build job can only read the repository. The job that publishes can write, runs only for a build that passed, and checks the zip against the SHA-256 that the build made of it before it goes on the release.
+- The job that publishes signs the zip with an Ed25519 key that only the release workflows can read (the secret `AIPLAYSALL_SIGNING_KEY`): `AIPlaysAll-Windows.zip.sig` on the release, and the same for the Linux and macOS packages. The signed text names the release, the file and its SHA-256, so a signature fits one package of one release only. The program has the public key in it (`AIPlaysAll_UpdateKey.h`) and installs no update without a right signature; someone who could change the files of a release, but not the workflow's secret, cannot get the program to install a build of their own. Builds made before the key was in the program check the SHA-256 only.
 - The job that publishes also signs where the zip comes from (a GitHub artifact attestation: SLSA build provenance, signed through Sigstore and kept in its public log): this repository, the workflow, and the commit it was built from.
 - The binaries that are linked into the program (`3rdPartyBinaries`) are checked against `3rdPartyBinaries/SHA256SUMS.txt` before each build; where they come from is in `3rdPartyBinaries/SOURCES.md`.
 - What comes from outside is pinned: the actions by their commit, the Packages repository by its commit, esptool by its version and the SHA-256 of its Windows zip. The firmware that goes in the zip has a list of hashes (`Firmware/SHA256SUMS.txt`), and the program does not flash a file that is not the one that was hashed.
@@ -88,6 +89,15 @@ The hash says the file is the one on the release; the attestation says who built
     gh attestation verify AIPlaysAll-Windows.zip --repo MajorLOL/AIPlaysAll
 
 It ends with "Verification succeeded!" and names the workflow `aiplaysall-windows.yml` and the commit. A zip that was changed, or built anywhere else, fails. (Builds published before this check came have no attestation.)
+
+The `.sig` next to each package is the signature the program checks itself before an update. To check it by hand (with OpenSSL 3, which Git for Windows brings; `<public key>` is the 64 digits in `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_UpdateKey.h`):
+
+    printf 'AIPlaysAll update signature 1\nv0.3.10.4\nAIPlaysAll-Windows.zip\n%s\n' "$(sha256sum AIPlaysAll-Windows.zip | cut -d' ' -f1)" > text
+    base64 -d AIPlaysAll-Windows.zip.sig > sig
+    printf '302a300506032b6570032100%s' '<public key>' | xxd -r -p > public.der
+    openssl pkeyutl -verify -pubin -inkey public.der -keyform DER -rawin -in text -sigfile sig
+
+It says "Signature Verified Successfully".
 
 ## Known limits
 

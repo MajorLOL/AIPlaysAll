@@ -690,7 +690,7 @@ void MainWindow::show_window_panel(WindowPanel panel){
         //  Made anew each time; the invitation itself lives on when it is put away.
         options.wide = true;
         options.own = true;
-        m_panel->show_panel(AIPlaysAll::tr_ui("Player 2 over the internet"), AIPlaysAll::RemotePlay::make_remote_play_panel(m_panel), options);
+        m_panel->show_panel(AIPlaysAll::tr_ui("Co-op: players 2, 3 and 4"), AIPlaysAll::RemotePlay::make_remote_play_panel(m_panel), options);
         break;
     case WindowPanel::ABOUT:{
         //  The window of "About" as a widget of the panel; its connection for the check

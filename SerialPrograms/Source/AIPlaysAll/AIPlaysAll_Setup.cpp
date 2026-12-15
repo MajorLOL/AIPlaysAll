@@ -16639,6 +16639,7 @@ void Canvas::paint_app_menu(QPainter& painter){
         {"app:settings", "Settings"},
         {"app:claude", "Claude"},
         {"app:buttons", "Buttons"},
+        {"app:coop", "Co-op"},
         {"app:consoles", "Consoles"},
         {"app:about", "About"},
     };
@@ -16654,7 +16655,12 @@ void Canvas::paint_app_menu(QPainter& painter){
     }
     //  (In a window of its own the main window opens the guide of the
     //  consoles: always there.)
+    //  Co-op (players 2 to 4: a gamepad here or a friend over the internet)
+    //  where the window can open its panel.
     const auto shown = [this](const Entry& entry){
+        if (QString(entry.id) == "app:coop"){
+            return (bool)m_app.player2;
+        }
         return !(QString(entry.id) == "app:consoles" && m_app_mode && !m_app.consoles);
     };
     //  The bar is as wide as its words, and these are longer in some languages
@@ -17019,6 +17025,10 @@ bool Canvas::app_activate(const QString& id){
     }else if (id == "app:buttons"){
         if (m_app.buttons){
             m_app.buttons();
+        }
+    }else if (id == "app:coop"){
+        if (m_app.player2){
+            m_app.player2();
         }
     }else if (id == "app:consoles"){
         if (m_app.consoles){

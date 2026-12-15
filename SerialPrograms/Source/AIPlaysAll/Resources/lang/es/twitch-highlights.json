@@ -1,0 +1,5 @@
+{
+ "@what": "AIPlaysAll: momentos destacados de Twitch: clips con título en medallas, Pokémon legendarios y el Campeón, y los enlaces en el chat.",
+ "<b>Clips and highlights:</b><br>A clip with a title at each badge, legendary Pokemon caught and the Champion (up to 60 seconds), and at each shiny (at most one a minute for the shinies, only while live). The links are in the tab Debug and the log.": "<b>Clips y momentos destacados:</b><br>Un clip con título en cada medalla, cada Pokémon legendario capturado y el Campeón (hasta 60 segundos), y en cada shiny (como mucho uno por minuto para los shinies, solo en directo). Los enlaces están en la pestaña Debug y en el registro.",
+ "<b>Clip links in the chat:</b><br>The link of each clip in the chat as well, so that viewers see the highlight again. Needs <i>Answer in the chat</i>.": "<b>Enlaces de clips en el chat:</b><br>El enlace de cada clip también en el chat, para que los espectadores vuelvan a ver el momento. Necesita <i>Responder en el chat</i>."
+}
