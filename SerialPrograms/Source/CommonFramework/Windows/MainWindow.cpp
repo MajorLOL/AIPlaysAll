@@ -795,6 +795,9 @@ void MainWindow::close_panel() noexcept{
 }
 
 bool MainWindow::report_new_panel_intent(const PanelDescriptor& descriptor){
+    //  AIPlaysAll: player 2 lets go of the board of this installation, which a
+    //  program opened next needs (AIPlaysAll_RemotePlay.h).
+    AIPlaysAll::RemotePlay::release_installation_board();
     //  No active panel. Proceed with panel change.
     if (m_current_panel == nullptr){
         return true;

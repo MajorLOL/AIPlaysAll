@@ -1,7 +1,6 @@
 {
  "@what": "AIPlaysAll: controllers toevoegen en lampjes (board/speler verbonden) in het paneel Meespelen via internet, in deze taal.",
  "Board connected (the board of the program that is open)": "Board verbonden (het board van het geopende programma)",
- "No board yet: open a program of this console": "Nog geen board: open een programma van deze console",
  "No board chosen": "Geen board gekozen",
  "Board not connected: %1 is not on this computer": "Board niet verbonden: %1 zit niet in deze computer",
  "The board on %1 is starting": "Het board op %1 start op",
@@ -11,7 +10,6 @@
  "Waiting for player %1": "Wachten op speler %1",
  "Not invited": "Niet uitgenodigd",
  "Controller of player %1": "Controller van speler %1",
- "Board: the board of the program that is open": "Board: het board van het geopende programma",
  "Board:": "Board:",
  "%1 (not connected)": "%1 (niet verbonden)",
  "Buttons: pressed": "Knoppen: ingedrukt",
