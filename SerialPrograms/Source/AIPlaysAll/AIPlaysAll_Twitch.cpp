@@ -1718,6 +1718,7 @@ std::string status_json(const StreamStatus& status){
     out += std::string(",\"rescue\":") + (status.rescue ? "true" : "false");
     out += ",\"rescue_what\":\"" + json_escaped(status.rescue_what) + "\"";
     out += std::string(",\"queued\":") + (status.queued ? "true" : "false");
+    out += std::string(",\"reloading\":") + (status.reloading ? "true" : "false");
     out += ",\"queued_when\":\"" + json_escaped(status.queued_when) + "\"";
     out += ",\"choices\":[";
     for (size_t index = 0; index < status.choices.size(); index++){
@@ -1761,7 +1762,9 @@ std::string status_text(const StreamStatus& status){
         }
         break;
     case Phase::RETURNING:
-        out = "Back to the path...";
+        out = status.reloading
+            ? "Back to the last save (the game restarts from it, it is not closed)..."
+            : "Back to the path...";
         break;
     }
     if (!status.note.empty()){
@@ -2248,6 +2251,14 @@ std::string twitch_test_failures(){
         check(status_text(waiting).find("left") == std::string::npos && status_text(waiting).find("step 50 of 100") != std::string::npos,
             "text queued: " + status_text(waiting));
         check(status_json(waiting).find("\"queued\":true") != std::string::npos, "json queued");
+        //  Back from the detour, to the last save: the text says the game
+        //  is not closed (MajorLOL, 15 December 2026).
+        StreamStatus back = status;
+        back.phase = Phase::RETURNING;
+        check(status_text(back).find("Back to the path") != std::string::npos, "text returning: " + status_text(back));
+        back.reloading = true;
+        check(status_text(back).find("not closed") != std::string::npos, "text reloading: " + status_text(back));
+        check(status_json(back).find("\"reloading\":true") != std::string::npos, "json reloading");
     }
 
     //  The shiny alarm.

@@ -459,6 +459,11 @@ struct StreamStatus{
     //  but when.
     bool queued = false;
     std::string queued_when;        //  "Claude starts it once step 50 of 100 is done"
+    //  Back from a detour, and the game goes back to its last save (a soft
+    //  reset: the title screen shows for a moment). Not a stop or a crash:
+    //  the overlay says so (MajorLOL, 15 December 2026: "he closes during
+    //  the detour").
+    bool reloading = false;
 };
 StreamStatus status_of(
     const Poll& poll, const DeviationClock& clock, int64_t now,
