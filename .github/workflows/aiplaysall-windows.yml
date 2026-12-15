@@ -1112,7 +1112,7 @@ jobs:
           '@
           #  Bash does not take CRLF.
           [IO.File]::WriteAllText("$T/sign.sh", ($sh -replace "`r", ""))
-          & $bash "$T/sign.sh" ($T -replace '\\','/') ((Resolve-Path ".github/scripts/sign_update.sh").Path -replace '\\','/')
+          & $bash "$T/sign.sh" ($T -replace '\\','/') ((Resolve-Path "Arduino-Source/.github/scripts/sign_update.sh").Path -replace '\\','/')
           if ($LASTEXITCODE -ne 0) { Fail "the zip could not be signed (exit code $LASTEXITCODE)." }
           $public = (Get-Content "$T/public.txt" -Raw -ErrorAction SilentlyContinue)
           if ($null -eq $public) { $public = "" }
