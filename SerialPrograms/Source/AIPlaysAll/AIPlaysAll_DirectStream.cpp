@@ -1987,6 +1987,8 @@ private:
             Avatar::Pose avatar_pose;
             int avatar_style = -1;
             int avatar_size = 0;
+            Avatar::Idle avatar_idle = Avatar::Idle::NONE;
+            int64_t avatar_idle_checked = 0;
 
             SoundTrack sound(audio.get());
             Scaler scaler;
@@ -2260,16 +2262,38 @@ private:
                             (int)std::lround(150 * parts.scale),
                             std::min(parts.game.width(), parts.game.height()) / 3
                         );
+                        //  What goes on, for its face (four times a second):
+                        //  a wild Pokemon, the chat's vote, a detour, training.
+                        if (now_tick - avatar_idle_checked >= 250 || Commentary::startled(now_tick)){
+                            avatar_idle_checked = now_tick;
+                            Twitch::StreamStatus game;
+                            const bool have = overlay_status(game);
+                            if (Commentary::startled(now_tick)){
+                                avatar_idle = Avatar::Idle::STARTLED;
+                            }else if (have && game.phase == Twitch::Phase::VOTING){
+                                avatar_idle = Avatar::Idle::VOTING;
+                            }else if (have && (game.phase == Twitch::Phase::DEVIATION || game.phase == Twitch::Phase::RETURNING)){
+                                avatar_idle = Avatar::Idle::DETOUR;
+                            }else{
+                                const StoryProgress story = story_progress();
+                                avatar_idle = story.running && story.doing == "Training" ? Avatar::Idle::TRAINING : Avatar::Idle::NONE;
+                            }
+                        }
                         const Avatar::Pose pose = Avatar::pose_at(
                             now_tick, line, said.event, now_tick - said.when, said.text.size(),
-                            Commentary::voice_level(now_tick)
+                            Commentary::voice_level(now_tick), avatar_idle
                         );
                         const int style = (int)choice - 1;
                         if (avatar_image.isNull() || !(pose == avatar_pose) || style != avatar_style || size != avatar_size){
                             avatar_pose = pose;
                             avatar_style = style;
                             avatar_size = size;
-                            avatar_image = Avatar::draw((Avatar::Style)style, pose.mood, pose.mouth, pose.blink, size);
+                            //  Bigger for a moment at a badge, from its bottom
+                            //  left corner (it stands where it stood).
+                            avatar_image = Avatar::draw(
+                                (Avatar::Style)style, pose.mood, pose.mouth, pose.blink,
+                                (int)std::lround(size * pose.grow), pose.look
+                            );
                         }
                         if (!avatar_image.isNull()){
                             blend_nv12(
@@ -2279,7 +2303,8 @@ private:
                                 picture->data[0], picture->linesize[0], picture->data[1], picture->linesize[1],
                                 picture->width, picture->height
                             );
-                            avatar_right = parts.game.x() + margin + avatar_image.width();
+                            //  (Its own size: the line does not move while it grows.)
+                            avatar_right = parts.game.x() + margin + std::min(avatar_image.width(), size);
                         }
                     }
                     if (line){

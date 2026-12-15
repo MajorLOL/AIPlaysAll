@@ -38,6 +38,7 @@
 #include "VideoGames/PokemonFRLG/Programs/PokemonFRLG_StartMenuNavigation.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Navigation.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Settings.h"
+#include "AIPlaysAll/AIPlaysAll_Commentary.h"
 #include "AIPlaysAll/AIPlaysAll_ShinyClip.h"
 #include "AIPlaysAll/AIPlaysAll_StoryProgress.h"
 #include "PokemonFRLG_AutoStoryWalkTracker.h"
@@ -705,6 +706,10 @@ StoryBattleResult story_battle(
     bool throw_on_loss
 ){
     rt.console.log("Battle: " + where);
+    if (kind != StoryBattleKind::TRAINER){
+        //  The avatar on the stream jumps (AIPlaysAll_Commentary.h).
+        AIPlaysAll::Commentary::startle();
+    }
     rt.whited_out = false;
     rt.battle.shiny_watch = rt.shiny_watch.get();
     //  A shiny takes the next free party slot. Until the whole team is in,

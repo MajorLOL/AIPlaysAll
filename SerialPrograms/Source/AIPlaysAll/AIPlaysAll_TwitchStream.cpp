@@ -1567,6 +1567,7 @@ void Stream::add_cost(double usd){
 }
 
 void Stream::deviation_ended(){
+    Commentary::detour_thought("");
     std::lock_guard<std::mutex> lg(m_lock);
     m_clock.stop();
     m_poll.deviation_ended(now_ms());
@@ -1585,6 +1586,8 @@ void Stream::thought(const std::string& text){
         line += c == '\r' || c == '\n' ? ' ' : c;
     }
     line = cut_utf8(line, 160);
+    //  The commentator tells the viewers now and then (AIPlaysAll_Commentary.h).
+    Commentary::detour_thought(line);
     std::lock_guard<std::mutex> lg(m_lock);
     m_thought = std::move(line);
 }

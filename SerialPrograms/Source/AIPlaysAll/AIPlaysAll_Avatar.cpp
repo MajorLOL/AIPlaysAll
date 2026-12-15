@@ -34,6 +34,9 @@ const char* mood_name(Mood mood){
     case Mood::HAPPY:       return "happy";
     case Mood::SAD:         return "sad";
     case Mood::SURPRISED:   return "surprised";
+    case Mood::THINKING:    return "thinking";
+    case Mood::SLEEPY:      return "sleepy";
+    case Mood::LOVE:        return "love";
     }
     return "calm";
 }
@@ -59,15 +62,40 @@ QPen line_pen(const QColor& color, double width){
 }
 
 //  The eyes. "led": the robot's screen (one colour, no white).
+//  A heart around "c", "r" wide.
+QPainterPath heart(QPointF c, double r){
+    QPainterPath path;
+    path.moveTo(c.x(), c.y() + r * 0.9);
+    path.cubicTo(c.x() - r * 1.3, c.y() + r * 0.1, c.x() - r * 0.9, c.y() - r * 1.0, c.x(), c.y() - r * 0.35);
+    path.cubicTo(c.x() + r * 0.9, c.y() - r * 1.0, c.x() + r * 1.3, c.y() + r * 0.1, c.x(), c.y() + r * 0.9);
+    path.closeSubpath();
+    return path;
+}
+
 void draw_eyes(
     QPainter& p, QPointF left, QPointF right, double r,
-    Mood mood, bool blink, bool led, const QColor& colour
+    Mood mood, bool blink, bool led, const QColor& colour, double look
 ){
     for (int side = 0; side < 2; side++){
         const QPointF c = side == 0 ? left : right;
         //  The inner side: towards the other eye.
         const double inner = side == 0 ? 1 : -1;
         p.setBrush(Qt::NoBrush);
+        if (mood == Mood::LOVE){
+            p.setPen(line_pen(led ? colour : INK, r * 0.2));
+            p.setBrush(QColor(0xff, 0x4f, 0x7b));
+            p.drawPath(heart(c, r * 1.15));
+            continue;
+        }
+        if (mood == Mood::SLEEPY){
+            //  Shut, drooping.
+            p.setPen(line_pen(led ? colour : INK, r * 0.45));
+            QPainterPath lid;
+            lid.moveTo(c.x() - r, c.y());
+            lid.quadTo(c.x(), c.y() + r * 0.7, c.x() + r, c.y());
+            p.drawPath(lid);
+            continue;
+        }
         if (blink && mood != Mood::SURPRISED){
             p.setPen(line_pen(led ? colour : INK, r * 0.5));
             p.drawLine(QPointF(c.x() - r, c.y()), QPointF(c.x() + r, c.y()));
@@ -93,7 +121,8 @@ void draw_eyes(
                 p.setBrush(NAVY);
                 p.drawEllipse(c, rx * 0.45, ry * 0.45);
             }else{
-                p.drawRoundedRect(QRectF(c.x() - rx * 0.8, c.y() - ry, rx * 1.6, ry * 2), rx * 0.5, rx * 0.5);
+                const double shift = (mood == Mood::THINKING ? 0.6 : look) * r * 0.35;
+            p.drawRoundedRect(QRectF(c.x() - rx * 0.8 + shift, c.y() - ry, rx * 1.6, ry * 2), rx * 0.5, rx * 0.5);
             }
         }else{
             p.setPen(line_pen(INK, r * 0.22));
@@ -102,10 +131,22 @@ void draw_eyes(
             const double pupil = mood == Mood::SURPRISED ? 0.35 : 0.55;
             p.setPen(Qt::NoPen);
             p.setBrush(INK);
-            const QPointF look(c.x() + inner * r * 0.15, c.y() + (mood == Mood::SAD ? r * 0.25 : r * 0.1));
-            p.drawEllipse(look, rx * pupil, ry * pupil);
+            //  Thinking: up and to the side. Else "look" (and a little to the
+            //  middle when it is 0).
+            const double side_way = mood == Mood::THINKING ? 0.7 : look;
+            const double up = mood == Mood::THINKING ? -r * 0.4 : mood == Mood::SAD ? r * 0.25 : r * 0.1 - std::abs(look) * r * 0.2;
+            const QPointF at(
+                c.x() + (side_way == 0 ? inner * r * 0.15 : side_way * r * 0.4),
+                c.y() + up
+            );
+            p.drawEllipse(at, rx * pupil, ry * pupil);
             p.setBrush(WHITE);
-            p.drawEllipse(QPointF(look.x() - rx * pupil * 0.35, look.y() - ry * pupil * 0.4), rx * pupil * 0.3, rx * pupil * 0.3);
+            p.drawEllipse(QPointF(at.x() - rx * pupil * 0.35, at.y() - ry * pupil * 0.4), rx * pupil * 0.3, rx * pupil * 0.3);
+        }
+        if (mood == Mood::THINKING && side == 1){
+            //  One brow up.
+            p.setPen(line_pen(led ? colour : INK, r * 0.4));
+            p.drawLine(QPointF(c.x() - r * 0.9, c.y() - ry - r * 0.7), QPointF(c.x() + r * 0.9, c.y() - ry - r * 1.0));
         }
         if (mood == Mood::SAD){
             //  Brows that go up towards the middle.
@@ -133,9 +174,20 @@ void draw_mouth(QPainter& p, QPointF c, double w, Mood mood, double open, bool l
             path.quadTo(c.x(), c.y() + w * 0.22, c.x() + half * 0.8, c.y() - w * 0.04);
             break;
         case Mood::HAPPY:
+        case Mood::LOVE:
             path.moveTo(c.x() - half, c.y() - w * 0.1);
             path.quadTo(c.x(), c.y() + w * 0.45, c.x() + half, c.y() - w * 0.1);
             break;
+        case Mood::THINKING:
+            //  A small mouth to one side.
+            path.moveTo(c.x() - half * 0.1, c.y() + w * 0.05);
+            path.lineTo(c.x() + half * 0.6, c.y() - w * 0.02);
+            break;
+        case Mood::SLEEPY:
+            p.setBrush(led ? colour : INK);
+            p.setPen(Qt::NoPen);
+            p.drawEllipse(c, w * 0.1, w * 0.12);
+            return;
         case Mood::SAD:
             path.moveTo(c.x() - half * 0.75, c.y() + w * 0.12);
             path.quadTo(c.x(), c.y() - w * 0.22, c.x() + half * 0.75, c.y() + w * 0.12);
@@ -154,7 +206,7 @@ void draw_mouth(QPainter& p, QPointF c, double w, Mood mood, double open, bool l
     const double width = mood == Mood::SURPRISED ? w * 0.55 : w * (0.75 + 0.15 * open);
     QRectF box(c.x() - width / 2, c.y() - height * 0.35, width, height);
     QPainterPath path;
-    if (mood == Mood::HAPPY){
+    if (mood == Mood::HAPPY || mood == Mood::LOVE){
         //  D on its side: flat on top.
         path.moveTo(box.topLeft());
         path.lineTo(box.topRight());
@@ -195,7 +247,7 @@ void draw_play(QPainter& p, QPointF c, double r, const QColor& colour){
 }
 
 
-void draw_robot(QPainter& p, Mood mood, double mouth, bool blink){
+void draw_robot(QPainter& p, Mood mood, double mouth, bool blink, double look){
     //  Antenna with the play button.
     p.setPen(line_pen(INK, 3));
     p.drawLine(QPointF(50, 20), QPointF(50, 10));
@@ -223,7 +275,7 @@ void draw_robot(QPainter& p, Mood mood, double mouth, bool blink){
     p.setBrush(QColor(255, 255, 255, 22));
     p.drawRoundedRect(QRectF(25, 31, 50, 8), 4, 4);
     const QColor led(0x8c, 0xe0, 0xff);
-    draw_eyes(p, QPointF(38, 48), QPointF(62, 48), 6, mood, blink, true, led);
+    draw_eyes(p, QPointF(38, 48), QPointF(62, 48), 6, mood, blink, true, led, look);
     if (mood == Mood::HAPPY){
         p.setPen(Qt::NoPen);
         p.setBrush(QColor(0xff, 0x8f, 0xb0, 170));
@@ -233,7 +285,7 @@ void draw_robot(QPainter& p, Mood mood, double mouth, bool blink){
     draw_mouth(p, QPointF(50, 66), 20, mood, mouth, true, led);
 }
 
-void draw_controller(QPainter& p, Mood mood, double mouth, bool blink){
+void draw_controller(QPainter& p, Mood mood, double mouth, bool blink, double look){
     //  Shoulder buttons.
     p.setPen(line_pen(INK, 3));
     p.setBrush(BLUE_DARK);
@@ -267,7 +319,7 @@ void draw_controller(QPainter& p, Mood mood, double mouth, bool blink){
     p.setBrush(LIGHT);
     p.drawEllipse(QPointF(87.5, 48.5), 3.4, 3.4);
     //  Face in the middle.
-    draw_eyes(p, QPointF(40, 46), QPointF(60, 46), 6.5, mood, blink, false, INK);
+    draw_eyes(p, QPointF(40, 46), QPointF(60, 46), 6.5, mood, blink, false, INK, look);
     if (mood == Mood::HAPPY){
         p.setPen(Qt::NoPen);
         p.setBrush(BLUSH);
@@ -277,7 +329,7 @@ void draw_controller(QPainter& p, Mood mood, double mouth, bool blink){
     draw_mouth(p, QPointF(50, 62), 18, mood, mouth, false, INK);
 }
 
-void draw_blob(QPainter& p, Mood mood, double mouth, bool blink){
+void draw_blob(QPainter& p, Mood mood, double mouth, bool blink, double look){
     //  A sprout with the play button.
     p.setBrush(Qt::NoBrush);
     p.setPen(line_pen(INK, 3));
@@ -303,10 +355,10 @@ void draw_blob(QPainter& p, Mood mood, double mouth, bool blink){
     p.setBrush(shade);
     p.setPen(line_pen(INK, 3));
     p.drawPath(body);
-    draw_eyes(p, QPointF(38, 56), QPointF(62, 56), 7.5, mood, blink, false, INK);
-    if (mood == Mood::HAPPY || mood == Mood::CALM){
+    draw_eyes(p, QPointF(38, 56), QPointF(62, 56), 7.5, mood, blink, false, INK, look);
+    if (mood == Mood::HAPPY || mood == Mood::CALM || mood == Mood::LOVE){
         p.setPen(Qt::NoPen);
-        p.setBrush(mood == Mood::HAPPY ? BLUSH : QColor(0xff, 0x8f, 0xb0, 70));
+        p.setBrush(mood != Mood::CALM ? BLUSH : QColor(0xff, 0x8f, 0xb0, 70));
         p.drawEllipse(QPointF(25, 70), 5, 3);
         p.drawEllipse(QPointF(75, 70), 5, 3);
     }
@@ -316,7 +368,47 @@ void draw_blob(QPainter& p, Mood mood, double mouth, bool blink){
 }
 
 
-QImage draw(Style style, Mood mood, double mouth, bool blink, int size){
+//  What floats over the figure: "z z" when sleepy, thought bubbles when
+//  thinking, hearts for love. Top left, clear of the corner.
+void draw_extras(QPainter& p, Mood mood){
+    switch (mood){
+    case Mood::SLEEPY:{
+        p.setBrush(Qt::NoBrush);
+        p.setPen(line_pen(WHITE, 2.2));
+        const auto zed = [&](double x, double y, double s){
+            QPainterPath path;
+            path.moveTo(x, y);
+            path.lineTo(x + s, y);
+            path.lineTo(x, y + s);
+            path.lineTo(x + s, y + s);
+            p.drawPath(path);
+        };
+        zed(12, 22, 6);
+        zed(22, 10, 8);
+        return;
+    }
+    case Mood::THINKING:
+        p.setPen(line_pen(INK, 1.5));
+        p.setBrush(WHITE);
+        p.drawEllipse(QPointF(22, 24), 2.5, 2.5);
+        p.drawEllipse(QPointF(16, 16), 3.5, 3.5);
+        p.drawEllipse(QPointF(10, 9), 5, 4.5);
+        return;
+    case Mood::LOVE:
+        p.setPen(line_pen(INK, 1.2));
+        p.setBrush(QColor(0xff, 0x4f, 0x7b));
+        p.drawPath(heart(QPointF(14, 18), 5));
+        p.drawPath(heart(QPointF(24, 9), 3.5));
+        return;
+    case Mood::CALM:
+    case Mood::HAPPY:
+    case Mood::SAD:
+    case Mood::SURPRISED:
+        return;
+    }
+}
+
+QImage draw(Style style, Mood mood, double mouth, bool blink, int size, double look){
     if (size < 8){
         return QImage();
     }
@@ -327,15 +419,16 @@ QImage draw(Style style, Mood mood, double mouth, bool blink, int size){
     p.scale(size / 100.0, size / 100.0);
     switch (style){
     case Style::ROBOT:
-        draw_robot(p, mood, mouth, blink);
+        draw_robot(p, mood, mouth, blink, look);
         break;
     case Style::CONTROLLER:
-        draw_controller(p, mood, mouth, blink);
+        draw_controller(p, mood, mouth, blink, look);
         break;
     case Style::BLOB:
-        draw_blob(p, mood, mouth, blink);
+        draw_blob(p, mood, mouth, blink, look);
         break;
     }
+    draw_extras(p, mood);
     return image;
 }
 
@@ -351,9 +444,15 @@ Mood mood_of(Commentary::Event event){
     case Event::VIEWER_ASKS:
     case Event::CHAPTER:
     case Event::STREAM_START:
+    case Event::GYM_AHEAD:
         return Mood::HAPPY;
     case Event::STORY_NOW:
         return Mood::CALM;
+    case Event::DETOUR_THOUGHT:
+        return Mood::THINKING;
+    case Event::THANKS:
+    case Event::RAID:
+        return Mood::LOVE;
     case Event::BATTLE_LOST:
     case Event::DETOUR_MISSED:
         return Mood::SAD;
@@ -376,11 +475,35 @@ int64_t reading_ms(size_t chars){
 Pose pose_at(
     int64_t now,
     bool line, Commentary::Event event, int64_t line_age_ms, size_t line_chars,
-    double voice_level
+    double voice_level, Idle idle
 ){
     Pose pose;
+    switch (idle){
+    case Idle::NONE:
+        break;
+    case Idle::VOTING:
+        pose.mood = Mood::THINKING;
+        break;
+    case Idle::DETOUR:
+        //  It watches the game, now and then from one side to the other.
+        pose.look = now >= 0 && now % 6000 < 3000 ? 0.8 : 0.4;
+        break;
+    case Idle::TRAINING:
+        pose.mood = Mood::SLEEPY;
+        break;
+    case Idle::STARTLED:
+        pose.mood = Mood::SURPRISED;
+        break;
+    }
     if (line && line_age_ms >= 0 && line_age_ms < Commentary::SHOW_MS){
-        pose.mood = mood_of(event);
+        //  (Startled goes before a line: it lasts a moment only.)
+        if (idle != Idle::STARTLED){
+            pose.mood = mood_of(event);
+        }
+        if ((event == Commentary::Event::BADGE || event == Commentary::Event::CHAMPION) && line_age_ms < GROW_MS){
+            //  Up to 25% bigger and back.
+            pose.grow = 1 + 0.25 * std::sin((double)line_age_ms * 3.14159265358979 / (double)GROW_MS);
+        }
     }
     if (voice_level >= 0){
         pose.mouth = std::clamp(voice_level * 5, 0.0, 1.0);
@@ -429,7 +552,7 @@ std::string avatar_test_failures(){
 
     //  Each figure draws something, in each mood, and keeps its corners free.
     for (int s = 0; s < STYLE_COUNT; s++){
-        for (int m = 0; m < 4; m++){
+        for (int m = 0; m < MOOD_COUNT; m++){
             const QImage image = draw((Style)s, (Mood)m, m == 1 ? 0.8 : 0, false, 64);
             check(image.size() == QSize(64, 64), "the size asked");
             check(qAlpha(image.pixel(32, 36)) > 200, "the figure is drawn");
@@ -437,6 +560,17 @@ std::string avatar_test_failures(){
         }
     }
     check(draw(Style::ROBOT, Mood::CALM, 0, false, 4).isNull(), "nothing when too small");
+
+    //  More faces, and moving.
+    check(pose_at(1000, false, Event::BADGE, 0, 0, -1, Idle::VOTING).mood == Mood::THINKING, "thinking while the chat votes");
+    check(pose_at(1000, false, Event::BADGE, 0, 0, -1, Idle::TRAINING).mood == Mood::SLEEPY, "sleepy while training");
+    check(pose_at(1000, true, Event::BADGE, 100, 20, -1, Idle::STARTLED).mood == Mood::SURPRISED, "startled, also with a line");
+    check(pose_at(1000, false, Event::BADGE, 0, 0, -1, Idle::DETOUR).look > 0, "it looks at the game in a detour");
+    check(pose_at(1000, true, Event::THANKS, 100, 20, -1).mood == Mood::LOVE, "love for a sub");
+    check(pose_at(1000, true, Event::BADGE, GROW_MS / 2, 20, -1).grow > 1.2, "bigger at a new badge");
+    check(pose_at(1000, true, Event::BADGE, GROW_MS + 10, 20, -1).grow == 1, "its size again after");
+    check(pose_at(1000, true, Event::SHINY, GROW_MS / 2, 20, -1).grow == 1, "not bigger at other lines");
+    check(!(pose_at(1000, false, Event::BADGE, 0, 0, -1, Idle::DETOUR) == pose_at(1000, false, Event::BADGE, 0, 0, -1)), "a look is another pose");
     return failures;
 }
 

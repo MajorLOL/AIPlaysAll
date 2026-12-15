@@ -67,6 +67,11 @@ enum class Event{
     STORY_NOW,          //  "chapter 3, Mt. Moon, 1 of 8 badges, 1h 5m in"
     CHAPTER,            //  the place of the new chapter
     STREAM_START,       //  the game (may be empty): hello at the start of a stream
+    //  Part 2 (MajorLOL, 15 December 2026).
+    DETOUR_THOUGHT,     //  what the AI tries in a detour now (its own words)
+    GYM_AHEAD,          //  the place of a gym leader's part that begins
+    THANKS,             //  who subscribed or cheered
+    RAID,               //  whose channel raids this one
 };
 //  "badge won", for the prompt and the log.
 const char* event_name(Event event);
@@ -86,6 +91,24 @@ void viewer_message(
     bool first_ever, bool broadcaster
 );
 
+
+//  What the AI of a detour thinks now (Twitch::Stream::thought()): the
+//  commentator tells the viewers now and then. Any thread.
+void detour_thought(const std::string& text);
+
+//  Support in the chat (Twitch's USERNOTICE, or bits): a thank-you line,
+//  and the avatar's heart.
+enum class Support{
+    SUBSCRIPTION,   //  sub, resub, a gifted sub
+    BITS,
+    RAID,           //  "name": the raider's channel
+};
+void viewer_support(Support kind, const std::string& login, const std::string& name);
+
+//  A wild Pokemon jumps out: the avatar is startled for STARTLED_MS.
+void startle();
+constexpr int64_t STARTLED_MS = 1500;
+bool startled(int64_t now);
 
 //  How long a line stays on the stream's picture.
 constexpr int64_t SHOW_MS = 12000;
@@ -159,6 +182,9 @@ bool known_bot(const std::string& login);
 //  Where the run is, for viewers: "chapter 3, Mt. Moon, 1 of 8 badges, 1h 5m
 //  in". Empty when no story runs.
 std::string story_status(const StoryProgress& story, int64_t now);
+//  The first sentence of the AI's thought, cut for a line: "I'll walk into
+//  the tall grass. Then..." -> "I'll walk into the tall grass".
+std::string thought_for_viewers(const std::string& text);
 
 //  At most "per_hour" lines in any hour.
 class HourLimit{

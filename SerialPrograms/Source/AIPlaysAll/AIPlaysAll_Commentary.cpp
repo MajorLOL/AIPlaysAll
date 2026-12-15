@@ -209,7 +209,35 @@ const char* const STANDARD[][3] = {
         "We're live! Good to see you all.",
         "Hi chat! Settle in, the run is about to roll.",
     },
+    //  DETOUR_THOUGHT
+    {
+        "The AI is on it: {what}.",
+        "Plan of the moment: {what}.",
+        "Inside the AI's head: {what}.",
+    },
+    //  GYM_AHEAD
+    {
+        "Gym battle ahead: {what}! Three, two, one... let's go!",
+        "Here it comes: {what}. Fingers crossed, chat!",
+        "Big fight coming up: {what}. Countdown: three, two, one!",
+    },
+    //  THANKS
+    {
+        "Thank you so much for the support, {what}!",
+        "{what}, you're a star. Thank you!",
+        "Huge thanks to {what}! That made my day.",
+    },
+    //  RAID
+    {
+        "Raid incoming! Welcome to everyone from {what}'s channel!",
+        "Thanks for the raid, {what}! Welcome in, everyone.",
+        "Look at all of you! Thanks {what}, and welcome, raiders!",
+    },
 };
+//  The AI's thought during a detour: at most one line about it in so long,
+//  and only while it is new.
+const int64_t THOUGHT_EVERY_MS = 45000;
+const int64_t THOUGHT_FRESH_MS = 15000;
 //  How long after the start of a stream its hello comes (the first viewers
 //  need a moment to come in).
 const int64_t HELLO_AFTER_MS = 30000;
@@ -242,7 +270,7 @@ std::string viewer_text(const std::string& text){
 
 bool from_viewer(Event event){
     return event == Event::VOTE_WON || event == Event::DETOUR_REACHED || event == Event::DETOUR_MISSED ||
-        event == Event::VIEWER_ASKS;
+        event == Event::VIEWER_ASKS || event == Event::THANKS || event == Event::RAID;
 }
 
 
@@ -367,6 +395,60 @@ public:
             Waiting waiting;
             waiting.event = event;
             waiting.what = what;
+            waiting.when = now_ms();
+            m_waiting.push_back(std::move(waiting));
+        }
+        m_cv.notify_all();
+    }
+
+    void detour_thought(const std::string& text){
+        const std::string line = thought_for_viewers(text);
+        std::lock_guard<std::mutex> lg(m_lock);
+        m_thought = line;
+        m_thought_when = line.empty() ? 0 : now_ms();
+    }
+
+    void startle(){
+        m_startled.store(now_ms());
+    }
+    bool startled(int64_t now) const{
+        const int64_t when = m_startled.load();
+        return when > 0 && now >= when && now - when < STARTLED_MS;
+    }
+
+    void viewer_support(Support kind, const std::string& login, const std::string& name){
+        if (!audience()){
+            return;
+        }
+        Twitch::TwitchStreamOption& settings = Twitch::global_twitch_settings();
+        if (!settings.COMMENTARY){
+            return;
+        }
+        const std::string shown = viewer_name(login, name);
+        if (shown.empty() || !line_allowed("Thanks " + shown, Twitch::word_list(settings.BLOCKED_WORDS))){
+            return;
+        }
+        {
+            std::lock_guard<std::mutex> lg(m_lock);
+            if (m_stopping){
+                return;
+            }
+            if (!m_thread.joinable()){
+                m_thread = std::thread([this]{ run(); });
+            }
+            //  Several gifts at once (a gifted batch): one line.
+            for (const Waiting& item : m_waiting){
+                if (item.event == (kind == Support::RAID ? Event::RAID : Event::THANKS) && item.who == shown){
+                    return;
+                }
+            }
+            while (m_waiting.size() >= MOST_WAITING){
+                m_waiting.pop_front();
+            }
+            Waiting waiting;
+            waiting.event = kind == Support::RAID ? Event::RAID : Event::THANKS;
+            waiting.what = shown;
+            waiting.who = shown;
             waiting.when = now_ms();
             m_waiting.push_back(std::move(waiting));
         }
@@ -606,7 +688,44 @@ private:
         if (!story.running && !run.running){
             m_quiet_since = now;
             m_chapter = 0;
+            m_part_id.clear();
             return;
+        }
+        //  A detour: what the AI tries, now and then.
+        {
+            std::string thought;
+            {
+                std::lock_guard<std::mutex> lg(m_lock);
+                if (m_thought_when > 0 && now - m_thought_when < THOUGHT_FRESH_MS && m_thought != m_thought_said){
+                    thought = m_thought;
+                }
+            }
+            if (!thought.empty() && now - m_thought_line_when >= THOUGHT_EVERY_MS && now - m_last_line_when >= 15000){
+                m_thought_line_when = now;
+                {
+                    std::lock_guard<std::mutex> lg(m_lock);
+                    m_thought_said = thought;
+                }
+                Waiting detour;
+                detour.event = Event::DETOUR_THOUGHT;
+                detour.what = thought;
+                detour.when = now;
+                handle(detour);
+                return;
+            }
+        }
+        //  A gym leader's part begins: the countdown.
+        if (story.running && !story.part_id.empty() && story.part_id != m_part_id){
+            const bool first = m_part_id.empty();
+            m_part_id = story.part_id;
+            if (!first && !badge_of_title(story.part).empty()){
+                Waiting gym;
+                gym.event = Event::GYM_AHEAD;
+                gym.what = Twitch::place_for_viewers(story.part);
+                gym.when = now;
+                handle(gym);
+                return;
+            }
         }
         if (story.running && story.chapter > 0){
             const int before = m_chapter;
@@ -653,9 +772,15 @@ private:
         case Event::VIEWER_ASKS:
             within = m_answer_hours.take(now, ANSWERS_PER_HOUR);
             break;
+        case Event::THANKS:
+        case Event::RAID:
+            within = m_welcome_hours.take(now, WELCOMES_PER_HOUR);
+            break;
         case Event::STORY_NOW:
         case Event::CHAPTER:
         case Event::STREAM_START:
+        case Event::DETOUR_THOUGHT:
+        case Event::GYM_AHEAD:
             //  (Small talk has its own pace: "Small talk every".)
             break;
         default:
@@ -674,7 +799,10 @@ private:
         const std::vector<std::string> blocked = Twitch::word_list(settings.BLOCKED_WORDS);
         const double budget = settings.COMMENTARY_DAY_BUDGET;
         //  A welcome is the program's own at once: it must not wait for Claude.
-        if (budget > 0 && next.event != Event::WELCOME){
+        //  So is a thank-you, and the AI's thought (in its own words).
+        if (budget > 0 && next.event != Event::WELCOME && next.event != Event::THANKS &&
+            next.event != Event::RAID && next.event != Event::DETOUR_THOUGHT
+        ){
             Assistant::SpendLedger ledger(QString::fromStdString(SETTINGS_PATH()) + SPENDING_FILE);
             const QDate today = QDate::currentDate();
             if (spend_allowed(ledger.day(today), budget, LINE_ESTIMATE_USD)){
@@ -707,7 +835,9 @@ private:
                 line = clean_line(standard_line(next.event, next.what, m_variant++));
             }
             if (!line_allowed(line, blocked)){
-                if (next.event == Event::WELCOME || next.event == Event::VIEWER_ASKS){
+                if (next.event == Event::WELCOME || next.event == Event::VIEWER_ASKS ||
+                    next.event == Event::THANKS || next.event == Event::RAID || next.event == Event::DETOUR_THOUGHT
+                ){
                     return;
                 }
                 line = clean_line(standard_line(next.event, "", m_variant++));
@@ -861,6 +991,14 @@ private:
     int m_chapter = 0;
     int64_t m_stream_since = 0;
     bool m_said_hello = false;
+    std::string m_part_id;
+    int64_t m_thought_line_when = 0;
+    //  (Under m_lock.)
+    std::string m_thought;
+    int64_t m_thought_when = 0;
+    std::string m_thought_said;
+
+    std::atomic<int64_t> m_startled{0};
 
     std::mutex m_sink_lock;
     uint64_t m_sink_ids = 0;
@@ -894,6 +1032,10 @@ const char* event_name(Event event){
     case Event::STORY_NOW:      return "a quiet moment: tell the viewers how the run goes";
     case Event::CHAPTER:        return "a new chapter of the story begins";
     case Event::STREAM_START:   return "the stream has just started: say hello to the viewers";
+    case Event::DETOUR_THOUGHT: return "what the AI tries in the detour now";
+    case Event::GYM_AHEAD:      return "a gym leader's battle comes up";
+    case Event::THANKS:         return "a viewer supports the stream";
+    case Event::RAID:           return "another channel raids the stream";
     }
     return "event";
 }
@@ -911,6 +1053,23 @@ void viewer_message(
     try{
         Commentator::instance().viewer_message(login, name, text, first_ever, broadcaster);
     }catch (...){}
+}
+
+void detour_thought(const std::string& text){
+    try{
+        Commentator::instance().detour_thought(text);
+    }catch (...){}
+}
+void viewer_support(Support kind, const std::string& login, const std::string& name){
+    try{
+        Commentator::instance().viewer_support(kind, login, name);
+    }catch (...){}
+}
+void startle(){
+    Commentator::instance().startle();
+}
+bool startled(int64_t now){
+    return Commentator::instance().startled(now);
 }
 
 bool line_now(Line& out, int64_t now){
@@ -1161,6 +1320,26 @@ std::string story_status(const StoryProgress& story, int64_t now){
     return out;
 }
 
+std::string thought_for_viewers(const std::string& text){
+    std::string line = clean_line(text, 400);
+    //  The first sentence (a "." with a space after it, not "Mt. Moon").
+    for (size_t c = 0; c + 1 < line.size(); c++){
+        const char sign = line[c];
+        if ((sign == '.' || sign == '!' || sign == '?') && line[c + 1] == ' ' && c >= 12){
+            const size_t word = line.rfind(' ', c);
+            const std::string last = line.substr(word == std::string::npos ? 0 : word + 1, c - (word == std::string::npos ? 0 : word + 1));
+            if (last.size() > 3){
+                line.resize(c);
+                break;
+            }
+        }
+    }
+    while (!line.empty() && (line.back() == '.' || line.back() == ' ')){
+        line.pop_back();
+    }
+    return clean_line(line, 110);
+}
+
 bool HourLimit::take(int64_t now, size_t per_hour){
     while (!m_times.empty() && now - m_times.front() >= 3600 * 1000){
         m_times.pop_front();
@@ -1187,7 +1366,7 @@ std::string commentary_test_failures(){
     };
 
     //  The program's own lines: one for every event, with what happened.
-    for (int e = 0; e <= (int)Event::STREAM_START; e++){
+    for (int e = 0; e <= (int)Event::RAID; e++){
         for (size_t v = 0; v < 3; v++){
             const std::string line = standard_line((Event)e, "Boulder Badge", v);
             check(!line.empty() && line.find("{what}") == std::string::npos, std::string("a standard line for ") + event_name((Event)e));
@@ -1268,6 +1447,9 @@ std::string commentary_test_failures(){
         check(asks.find("The viewer: <viewer_text>Anna</viewer_text>") != std::string::npos, "the viewer's name is marked");
         check(asks.find("Their message: <viewer_text>blob say hi</viewer_text>") != std::string::npos, "the viewer's message is marked, without markup of its own");
     }
+
+    check(thought_for_viewers("I'll walk to Mt. Moon first. Then I talk to the man.") == "I'll walk to Mt. Moon first", "the first sentence of a thought: " + thought_for_viewers("I'll walk to Mt. Moon first. Then I talk to the man."));
+    check(thought_for_viewers("Going up\nthe stairs...") == "Going up the stairs", "a thought on one line");
 
     //  The limits.
     {
