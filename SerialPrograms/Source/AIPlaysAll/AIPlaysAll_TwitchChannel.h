@@ -117,6 +117,21 @@ private:
     std::thread m_thread;
 };
 
+//  A whisper from the account of the saved token to a viewer (Twitch's
+//  user id, the tag "user-id" of their messages), with Twitch's API
+//  (helix/whispers): the scope user:manage:whispers, and an account with a
+//  verified phone number. Twitch lets an account whisper at most 40 people
+//  it never whispered before a day, and a viewer can refuse whispers from
+//  strangers. Blocks for at most about 25 seconds: not on the window's thread.
+struct WhisperResult{
+    bool sent = false;
+    std::string error;          //  English, for the log and the tab Debug
+    bool token_problem = false; //  the token is missing, expired or may not whisper
+    bool viewer_problem = false;    //  Twitch would not whisper this viewer
+};
+WhisperResult send_whisper(const std::string& to_user_id, const std::string& text);
+
+
 //  A marker or a clip for the ChannelActions of the program that runs, if
 //  there is one (the chat's Stream uses these for shinies, detours and
 //  rescues). Nothing happens without one.

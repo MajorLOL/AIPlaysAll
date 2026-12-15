@@ -38,6 +38,7 @@
 #include "AIPlaysAll_DirectStreamScene.h"
 #include "AIPlaysAll_StoryProgress.h"
 #include "AIPlaysAll_TwitchChannel.h"
+#include "AIPlaysAll_TwitchIrc.h"
 #include "AIPlaysAll_TwitchStream.h"
 
 namespace PokemonAutomation{
@@ -50,8 +51,6 @@ const char* const TWITCH_TOKEN_HELP_URL = "https://dev.twitch.tv/docs/irc/authen
 namespace{
 
 const char* const TOKEN_FILE = "AIPlaysAll-Twitch-Token.json";
-const char* const TWITCH_HOST = "irc.chat.twitch.tv";
-const quint16 TWITCH_PORT = 6697;
 //  Twitch lets an account that is not a moderator say 20 lines in 30
 //  seconds: one in two seconds stays well below.
 const int64_t SAY_EVERY_MS = 2000;
@@ -185,129 +184,7 @@ TokenCheck validate_token(const std::string& token){
 }
 
 
-//  The connection itself: blocking, on the thread of the Stream.
-class IrcConnection{
-public:
-    bool open(
-        const std::string& channel, const std::string& account, const std::string& token,
-        std::string& error
-    ){
-        m_socket = std::make_unique<QSslSocket>();
-        m_buffer.clear();
-        m_socket->connectToHostEncrypted(TWITCH_HOST, TWITCH_PORT);
-        if (!m_socket->waitForEncrypted(10000)){
-            error = "Twitch's chat could not be reached (" + m_socket->errorString().toStdString() + ").";
-            close();
-            return false;
-        }
-        //  (membership: who joins and leaves, for the chaos coins.)
-        send("CAP REQ :twitch.tv/tags twitch.tv/commands twitch.tv/membership");
-        if (!token.empty()){
-            send("PASS oauth:" + token);
-            send("NICK " + account);
-        }else{
-            //  Read only: Twitch lets anyone read a channel's chat under
-            //  such a name.
-            std::mt19937 random(std::random_device{}());
-            send("NICK justinfan" + std::to_string(10000 + random() % 80000));
-        }
-        //  The welcome (001), or why not.
-        const int64_t until = now_ms() + 10000;
-        while (now_ms() < until){
-            std::vector<std::string> lines;
-            if (!read(500, lines)){
-                error = "Twitch closed the connection while logging in.";
-                close();
-                return false;
-            }
-            for (const std::string& line : lines){
-                IrcLine parsed;
-                if (!parse_irc_line(line, parsed)){
-                    continue;
-                }
-                if (parsed.command == "001"){
-                    send("JOIN #" + channel);
-                    return true;
-                }
-                if (parsed.command == "NOTICE" && !parsed.params.empty()){
-                    error = "Twitch refused the login: " + parsed.params.back() +
-                        " (Is the token right, not expired, and of the account \"" + account + "\"?"
-                        " The tab Debug has \"Test the connection\".)";
-                    close();
-                    return false;
-                }
-                if (parsed.command == "PING"){
-                    send("PONG :" + (parsed.params.empty() ? std::string("tmi.twitch.tv") : parsed.params.back()));
-                }
-            }
-        }
-        error = "Twitch did not answer the login in time.";
-        close();
-        return false;
-    }
-
-    bool is_open() const{
-        return m_socket != nullptr && m_socket->state() == QAbstractSocket::ConnectedState;
-    }
-
-    //  The whole lines that came within "wait_ms". False: the connection is
-    //  gone.
-    bool read(int wait_ms, std::vector<std::string>& lines){
-        //  (What came just before a close is read still: the NOTICE that
-        //  says why.)
-        if (m_socket == nullptr || (!is_open() && m_socket->bytesAvailable() == 0)){
-            return false;
-        }
-        if (m_socket->bytesAvailable() == 0){
-            m_socket->waitForReadyRead(wait_ms);
-        }
-        if (!is_open() && m_socket->bytesAvailable() == 0){
-            return false;
-        }
-        m_buffer += m_socket->readAll().toStdString();
-        size_t start = 0;
-        while (true){
-            const size_t end = m_buffer.find('\n', start);
-            if (end == std::string::npos){
-                break;
-            }
-            lines.emplace_back(m_buffer.substr(start, end - start));
-            start = end + 1;
-        }
-        m_buffer.erase(0, start);
-        //  A line that never ends is not Twitch.
-        if (m_buffer.size() > 64 * 1024){
-            m_buffer.clear();
-        }
-        return true;
-    }
-
-    void send(const std::string& line){
-        if (m_socket == nullptr){
-            return;
-        }
-        const std::string full = line + "\r\n";
-        m_socket->write(full.data(), (qint64)full.size());
-        m_socket->flush();
-    }
-    //  Waits until what was sent has left (before close(), which drops it).
-    void drain(int wait_ms){
-        if (m_socket != nullptr && m_socket->bytesToWrite() > 0){
-            m_socket->waitForBytesWritten(wait_ms);
-        }
-    }
-
-    void close(){
-        if (m_socket != nullptr){
-            m_socket->abort();
-            m_socket.reset();
-        }
-    }
-
-private:
-    std::unique_ptr<QSslSocket> m_socket;
-    std::string m_buffer;
-};
+//  (The connection itself, IrcConnection, is AIPlaysAll_TwitchIrc.h.)
 
 
 //  The hall of fame on disk: the detours, the newest last (at most 1000).
