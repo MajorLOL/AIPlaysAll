@@ -694,7 +694,9 @@ TwitchStreamOption::TwitchStreamOption()
         "below; without a key or over the budget, a line of the program's own. Shown on the stream without "
         "OBS and in the chat (when the program may answer there).",
         LockMode::UNLOCK_WHILE_RUNNING,
-        false
+        //  On by default (MajorLOL, 15 December 2026: no commentary was seen
+        //  on the stream, as it was off). It costs at most the day budget.
+        true
     )
     , COMMENTARY_VOICE(
         "<b>Speak the commentary:</b><br>Windows' own voice says each line, in the sound of the stream without "
@@ -902,6 +904,9 @@ Stream::Stream(Logger& logger, const TwitchStreamOption& option, std::string gam
             return status();
         });
         //  The commentator's lines in the chat (AIPlaysAll_Commentary.h).
+        if (!global_twitch_settings().COMMENTARY){
+            m_logger.log("Twitch: the commentary is off (panel Twitch, \"Commentary\"): no reactions on the stream.", COLOR_ORANGE);
+        }
         if (m_answer && !m_token.empty()){
             m_commentary_sink = Commentary::add_chat_sink([this](const std::string& line){
                 say(line);
