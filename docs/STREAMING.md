@@ -65,7 +65,10 @@ With **Log in with Twitch** done with the channel's own account, AIPlaysAll also
 
 - **Set the category and title:** as the program starts, the category becomes *Pokémon FireRed/LeafGreen*, and the title the one of *Title of the stream* (`{game}` becomes the game; empty leaves the title alone).
 - **Stream markers:** a marker in the video at each badge, shiny, detour and rescue, so they are easy to find in the past broadcast (Twitch: *Settings > Stream > Store past broadcasts* must be on).
-- **Clips:** a clip of the last seconds at each badge and shiny, at most one a minute. The links are in the tab **Debug** and the log.
+- **Clips and highlights:** a clip with a title of its own at each highlight of FireRed/LeafGreen AutoStory: each badge (60 seconds), each legendary Pokémon caught (the three birds, Mewtwo, the roaming dog: 45 seconds) and the Champion beaten (60 seconds). The title says what happened and which game, for example *Zapdos caught! | Pokemon FireRed AutoStory*. A shiny gets a clip of 30 seconds, at most one a minute. The links are in the tab **Debug** and the log.
+- **Clip links in the chat:** the link of each clip goes in the chat as well (needs *Answer in the chat*).
+
+The clips stay on Twitch, under *Creator Dashboard > Content > Clips*: from there you can share them, feature them on the channel, or let Twitch make a portrait (vertical) version. Twitch's API cannot upload a video or make a highlight of a past broadcast: for a longer highlight, open the past broadcast in Twitch's *Highlighter*, where the stream markers show where each moment is.
 
 Markers and clips only work while the channel is live. A login made before 13 December 2026 lacks the right to do this: press **Log in with Twitch** once more and authorize again. A token of a second account (a bot that answers in the chat) can only chat: the tab Debug says so, and the chat works as before. Not tried on a real stream yet.
 

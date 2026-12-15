@@ -11,6 +11,7 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <cstdlib>
 #include <memory>
 #include <mutex>
 #include <thread>
@@ -62,6 +63,7 @@
 #include "AIPlaysAll_RemotePlay.h"
 #include "AIPlaysAll_RemotePlayAudio.h"
 #include "AIPlaysAll_RemotePlayH264.h"
+#include "AIPlaysAll_RemotePlayLocalPads.h"
 
 #ifdef AIPLAYSALL_DATACHANNEL
 #include <rtc/rtc.hpp>
@@ -1563,7 +1565,12 @@ public:
         FAILED,
     };
 
-    Service() : QObject(QCoreApplication::instance()) {}
+    Service() : QObject(QCoreApplication::instance()){
+        //  A gamepad of this computer goes straight to the board of its seat.
+        set_local_send([](int seat, const ProControllerState& state){
+            send_to_board(seat, state);
+        });
+    }
     ~Service(){
         stop();
         for (int seat = 1; seat < SEATS; seat++){
@@ -1575,6 +1582,10 @@ public:
     //  its own code; the link and the tunnel are the same for all.
     void start(int seat = 0){
         seat = std::clamp(seat, 0, SEATS - 1);
+        if (!local_pad(seat).empty()){
+            //  A gamepad of this computer plays this seat.
+            return;
+        }
         if (m_phase != Phase::OFF && m_phase != Phase::FAILED){
             open_seat(seat);
             return;
@@ -1761,10 +1772,33 @@ public:
         if (m_invites[seat].is_open()){
             stop_seat(seat);
         }
+        set_local_pad(seat, std::string());
         set_board(seat, std::string());
         m_added[seat] = false;
         log("the controller of player " + std::to_string(seat + 2) + " is removed.");
     }
+    //  Who plays a seat: a gamepad of this computer (its key), or "" for a
+    //  player over the internet. A gamepad closes the seat's invitation.
+    void set_seat_pad(int seat, const std::string& key){
+        if (seat < 0 || seat >= SEATS || local_pad(seat) == key){
+            return;
+        }
+        if (!key.empty() && m_invites[seat].is_open()){
+            stop_seat(seat);
+        }
+        //  One gamepad plays one player: it leaves the seat it played before.
+        for (int other = 0; other < SEATS && !key.empty(); other++){
+            if (other != seat && local_pad(other) == key){
+                set_local_pad(other, std::string());
+            }
+        }
+        set_local_pad(seat, key);
+        log(key.empty()
+            ? "player " + std::to_string(seat + 2) + " plays over the internet."
+            : "player " + std::to_string(seat + 2) + " plays with the gamepad " + key + " of this computer.");
+        save_boards();
+    }
+
     //  The boards chosen before (players 3 and 4), from the settings.
     void load_boards(){
         if (m_boards_loaded){
@@ -1776,6 +1810,14 @@ public:
             return;
         }
         const QJsonObject object = QJsonDocument::fromJson(file.readAll()).object();
+        //  The gamepads first: set_board() saves the file again.
+        for (int seat = 0; seat < SEATS; seat++){
+            const std::string pad = object.value(QString("gamepad_player%1").arg(seat + 2)).toString().toStdString();
+            if (!pad.empty()){
+                m_added[seat] = true;
+                set_local_pad(seat, pad);
+            }
+        }
         for (int seat = 1; seat < SEATS; seat++){
             const std::string port = object.value(QString("player%1").arg(seat + 2)).toString().toStdString();
             if (!port.empty()){
@@ -1794,6 +1836,9 @@ private:
         QJsonObject object;
         for (int seat = 1; seat < SEATS; seat++){
             object.insert(QString("player%1").arg(seat + 2), QString::fromStdString(board_port(seat)));
+        }
+        for (int seat = 0; seat < SEATS; seat++){
+            object.insert(QString("gamepad_player%1").arg(seat + 2), QString::fromStdString(local_pad(seat)));
         }
         QDir().mkpath(tool_folder());
         QFile file(boards_path());
@@ -2255,6 +2300,7 @@ void stop_all(){
     if (!instance.isNull()){
         instance->stop();
     }
+    stop_local_pads();
 }
 
 
@@ -2299,6 +2345,23 @@ Lamp board_lamp(int seat, bool chosen, bool plugged_in, bool ready, const QStrin
     }
     return {Light::GREEN, tr_ui("Board connected on %1").arg(port)};
 }
+//  A gamepad of this computer that plays a seat: plugged in or not.
+Lamp pad_lamp(const QString& name, bool connected){
+    return connected
+        ? Lamp{Light::GREEN, tr_ui("Gamepad connected: %1").arg(name)}
+        : Lamp{Light::RED, tr_ui("Gamepad not connected: %1").arg(name)};
+}
+//  The name of a gamepad to show, from its key ("<name>#<n>").
+QString pad_name(const std::string& key){
+    const size_t hash = key.rfind('#');
+    if (hash == std::string::npos){
+        return QString::fromStdString(key);
+    }
+    const std::string name = key.substr(0, hash);
+    const int nth = std::atoi(key.c_str() + hash + 1);
+    return QString::fromStdString(local_pad_shown(name, nth));
+}
+
 //  The player over the internet: connected, joining, invited or not.
 Lamp player_lamp(int seat, bool invited, bool joining, bool connected){
     if (connected){
@@ -2334,11 +2397,12 @@ QWidget* make_remote_play_panel(QWidget* parent){
     };
 
     layout->addWidget(text("ppCardText", tr_ui(
-        "You play player 1 with your own controller in the console. Friends play from a browser anywhere: "
-        "player 2 plays the board of the program that is open (open a program of this console first, or Play "
-        "with the keyboard); players 3 and 4 each need a board of their own (an ESP32-S3 or a Pico with "
-        "Pokemon Automation's firmware) on this computer, chosen below once. Each player gets the link and "
-        "a code of their own. Experimental: not tried on a console or over the internet yet."
+        "You play player 1 with your own controller in the console. Players 2, 3 and 4 each play a board: "
+        "player 2 the board of the program that is open (open a program of this console first), players 3 "
+        "and 4 a board of their own (an ESP32-S3 or a Pico with Pokemon Automation's firmware) on this "
+        "computer. Each of them plays with a gamepad of this computer (USB or Bluetooth), or from a browser "
+        "anywhere with the link and a code of their own. A gamepad that plays a player here should not also "
+        "play through \"Keyboard plays the console\" (Esc ends that). Experimental: not tried on a console yet."
     )));
 
     QLabel* link = text("ppCardTitle", QString());
@@ -2370,6 +2434,8 @@ QWidget* make_remote_play_panel(QWidget* parent){
         QFrame* frame;
         QPushButton* remove = nullptr;
         QComboBox* board = nullptr;
+        QComboBox* player = nullptr;
+        QWidget* invite_row = nullptr;
         LampView board_lamp;
         LampView player_lamp;
         QLabel* buttons;
@@ -2411,6 +2477,16 @@ QWidget* make_remote_play_panel(QWidget* parent){
         }
         box->addLayout(board_line);
 
+        //  Who plays it: a friend over the internet, or a gamepad of this computer.
+        QHBoxLayout* player_line = new QHBoxLayout();
+        player_line->addWidget(text("ppCardText", tr_ui("Played with:")));
+        card.player = new QComboBox(card.frame);
+        card.player->setMinimumWidth(320);
+        card.player->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+        player_line->addWidget(card.player);
+        player_line->addStretch(1);
+        box->addLayout(player_line);
+
         QHBoxLayout* board_light = new QHBoxLayout();
         card.board_lamp = make_lamp(board_light);
         box->addLayout(board_light);
@@ -2420,7 +2496,9 @@ QWidget* make_remote_play_panel(QWidget* parent){
         player_light->addWidget(card.buttons);
         box->addLayout(player_light);
 
-        QHBoxLayout* line = new QHBoxLayout();
+        card.invite_row = new QWidget(card.frame);
+        QHBoxLayout* line = new QHBoxLayout(card.invite_row);
+        line->setContentsMargins(0, 0, 0, 0);
         card.invite = new QPushButton(tr_ui("Invite player %1").arg(seat + 2), card.frame);
         card.invite->setObjectName("ppPrimary");
         card.stop = new QPushButton(tr_ui("Stop"), card.frame);
@@ -2434,7 +2512,7 @@ QWidget* make_remote_play_panel(QWidget* parent){
         card.code->setTextInteractionFlags(Qt::TextSelectableByMouse);
         line->addWidget(card.code);
         line->addStretch(1);
-        box->addLayout(line);
+        box->addWidget(card.invite_row);
         card.state = text("ppCardText", QString());
         box->addWidget(card.state);
         layout->addWidget(card.frame);
@@ -2457,6 +2535,10 @@ QWidget* make_remote_play_panel(QWidget* parent){
         if (card.remove != nullptr){
             QObject::connect(card.remove, &QPushButton::clicked, page, [seat]{ service().remove_seat(seat); });
         }
+        QComboBox* player = card.player;
+        QObject::connect(player, QOverload<int>::of(&QComboBox::activated), page, [seat, player](int index){
+            service().set_seat_pad(seat, player->itemData(index).toString().toStdString());
+        });
         cards->push_back(card);
     }
 
@@ -2525,6 +2607,52 @@ QWidget* make_remote_play_panel(QWidget* parent){
             card.board->setCurrentIndex(std::max(0, card.board->findData(chosen)));
         }
         *ports_shown = ports;
+
+        //  The gamepads of this computer, for every card.
+        std::vector<std::pair<QString, QString>> pads;     //  key, name
+        for (const LocalPad& pad : local_pads()){
+            pads.emplace_back(QString::fromStdString(pad.key), QString::fromStdString(pad.name));
+        }
+        for (Card& card : *cards){
+            if (card.player->view()->isVisible()){
+                continue;
+            }
+            const int seat = (int)(&card - cards->data());
+            const QString chosen = QString::fromStdString(local_pad(seat));
+            bool missing = !chosen.isEmpty();
+            QStringList want{QString()};
+            for (const auto& pad : pads){
+                want << pad.first;
+                missing = missing && pad.first != chosen;
+            }
+            if (missing){
+                want << chosen;
+            }
+            if (!local_pads_in_build()){
+                want << QString("-");
+            }
+            QStringList have;
+            for (int c = 0; c < card.player->count(); c++){
+                have << card.player->itemData(c).toString();
+            }
+            if (have == want && card.player->currentData().toString() == chosen){
+                continue;
+            }
+            card.player->clear();
+            card.player->addItem(tr_ui("A friend over the internet (link and code)"), QString());
+            for (const auto& pad : pads){
+                card.player->addItem(tr_ui("Gamepad on this computer: %1").arg(pad.second), pad.first);
+            }
+            if (missing){
+                card.player->addItem(tr_ui("%1 (not connected)").arg(pad_name(chosen.toStdString())), chosen);
+            }
+            if (!local_pads_in_build()){
+                //  Shown, but not to be chosen.
+                card.player->addItem(tr_ui("Gamepads of this computer are not in this build"), QString("-"));
+                card.player->setItemData(card.player->count() - 1, 0, Qt::UserRole - 1);
+            }
+            card.player->setCurrentIndex(std::max(0, card.player->findData(chosen)));
+        }
     };
 
     QTimer* timer = new QTimer(page);
@@ -2554,8 +2682,13 @@ QWidget* make_remote_play_panel(QWidget* parent){
                 seat == 0 ? has_target(0) : s.board_ready(seat),
                 port, s.board_status(seat)
             ));
-            const bool connected = s.peer_connected(seat);
-            show_lamp(card.player_lamp, player_lamp(seat, open, !connected && !s.peer_state(seat).isEmpty(), connected));
+            const std::string pad = local_pad(seat);
+            const bool local = !pad.empty();
+            const bool connected = local ? local_pad_connected(seat) : s.peer_connected(seat);
+            show_lamp(card.player_lamp, local
+                ? pad_lamp(pad_name(pad), connected)
+                : player_lamp(seat, open, !connected && !s.peer_state(seat).isEmpty(), connected));
+            card.invite_row->setVisible(!local);
 
             //  The buttons light up while presses reach the board.
             const uint64_t presses = g_boards[seat].sent.load();
@@ -2581,6 +2714,9 @@ QWidget* make_remote_play_panel(QWidget* parent){
             }else if (open){
                 line = tr_ui("Player %1: %2. Presses that reached the board: %3.")
                     .arg(seat + 2).arg(s.peer_state(seat)).arg(presses);
+            }
+            if (local && seat == 0 && g_busy.load()){
+                line = tr_ui("A program runs on the console: player 2 waits until it stops.");
             }
             if (open && seat == 0 && g_busy.load()){
                 line += (line.isEmpty() ? "" : " ") + tr_ui("A program runs on the console: player 2 waits until it stops.");
@@ -2636,6 +2772,20 @@ int run_remote_play_self_check(QString& log_text){
             player_lamp(1, true, false, true).light == Light::GREEN &&
             player_lamp(1, true, false, true).text.contains("3"),
             "controllers: a player is grey (not invited), orange (waiting, joining) or green (connected)");
+        check(local_pad_key("Xbox Controller", 2) == "Xbox Controller#2" &&
+            pad_name("Xbox Controller#1") == "Xbox Controller" &&
+            pad_name("Xbox Controller#2") == "Xbox Controller (2)" &&
+            pad_name("Pad #5#3") == "Pad #5 (3)",
+            "controllers: two gamepads of one name are told apart, and found again by name");
+        check(pad_lamp("Pro Controller", true).light == Light::GREEN &&
+            pad_lamp("Pro Controller", false).light == Light::RED &&
+            pad_lamp("Pro Controller", false).text.contains("Pro Controller"),
+            "controllers: a gamepad of this computer is green when plugged in, red when not");
+        const std::string before = local_pad(2);
+        set_local_pad(2, "Test pad#1");
+        const bool kept = local_pad(2) == "Test pad#1" && local_pad(1) != "Test pad#1";
+        set_local_pad(2, before);
+        check(kept && local_pad(2) == before, "controllers: each seat keeps its own gamepad");
     }
 
     //  The wire.

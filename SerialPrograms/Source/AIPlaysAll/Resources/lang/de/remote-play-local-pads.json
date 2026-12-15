@@ -1,0 +1,12 @@
+{
+ "@what": "AIPlaysAll: Koop mit Gamepads dieses PCs (neben Spielern über das Internet) und die Schaltfläche Koop in der oberen Leiste, in dieser Sprache.",
+ "Co-op": "Koop",
+ "Co-op: players 2, 3 and 4": "Koop: Spieler 2, 3 und 4",
+ "You play player 1 with your own controller in the console. Players 2, 3 and 4 each play a board: player 2 the board of the program that is open (open a program of this console first), players 3 and 4 a board of their own (an ESP32-S3 or a Pico with Pokemon Automation's firmware) on this computer. Each of them plays with a gamepad of this computer (USB or Bluetooth), or from a browser anywhere with the link and a code of their own. A gamepad that plays a player here should not also play through \"Keyboard plays the console\" (Esc ends that). Experimental: not tried on a console yet.": "Du spielst Spieler 1 mit deinem eigenen Controller an der Konsole. Spieler 2, 3 und 4 spielen je ein Board: Spieler 2 das Board des geöffneten Programms (öffne zuerst ein Programm dieser Konsole), Spieler 3 und 4 ein eigenes Board (ein ESP32-S3 oder ein Pico mit der Firmware von Pokemon Automation) an diesem Computer. Jeder von ihnen spielt mit einem Gamepad dieses Computers (USB oder Bluetooth) oder von überall aus einem Browser mit dem Link und einem eigenen Code. Ein Gamepad, das hier einen Spieler spielt, sollte nicht auch über \"Tastatur spielt die Konsole\" spielen (Esc beendet das). Experimentell: noch nicht an einer Konsole ausprobiert.",
+ "Played with:": "Gespielt mit:",
+ "A friend over the internet (link and code)": "Ein Freund über das Internet (Link und Code)",
+ "Gamepad on this computer: %1": "Gamepad an diesem Computer: %1",
+ "Gamepads of this computer are not in this build": "Gamepads dieses Computers sind nicht in diesem Build",
+ "Gamepad connected: %1": "Gamepad verbunden: %1",
+ "Gamepad not connected: %1": "Gamepad nicht verbunden: %1"
+}

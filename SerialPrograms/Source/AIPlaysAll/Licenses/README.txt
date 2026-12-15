@@ -77,6 +77,9 @@ Each has its license text in this folder:
                                           https://github.com/microsoft/onnxruntime
   SDL 3                 zlib              SDL3-zlib.txt               https://github.com/libsdl-org/SDL
   miniz                 MIT               miniz-MIT.txt               https://github.com/richgel999/miniz
+  Monocypher 4.0.2      CC0 or BSD 2-Clause  Monocypher-BSD-2-Clause-CC0.txt
+                        https://monocypher.org/ (Ed25519: the check of the
+                        signature of an update), unmodified.
   mGBA 0.10 (libmgba)   MPL 2.0           mGBA-MPL-2.0.txt            https://mgba.io/
                         The Game Boy Advance core of mGBA (Jeffrey Pfau and
                         contributors), built into the program for the built-in

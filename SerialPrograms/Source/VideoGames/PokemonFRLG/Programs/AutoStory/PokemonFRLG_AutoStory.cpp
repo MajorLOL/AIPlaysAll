@@ -47,6 +47,7 @@
 #include "AIPlaysAll/AIPlaysAll_AutoRestart.h"
 #include "AIPlaysAll/AIPlaysAll_Commentary.h"
 #include "AIPlaysAll/AIPlaysAll_Twitch.h"
+#include "AIPlaysAll/AIPlaysAll_ShinyClip.h"
 #include "AIPlaysAll/AIPlaysAll_StoryProgress.h"
 #include "AIPlaysAll/AIPlaysAll_TwitchChannel.h"
 #include "AIPlaysAll/AIPlaysAll_FrlgMemory.h"
@@ -1438,6 +1439,12 @@ void AutoStory::run_segment(
                     env.log(label + " was left for later: no longer.", COLOR_BLUE);
                 }
                 env.log(label + " caught!", COLOR_BLUE);
+                //  A highlight on Twitch: a clip of the catch with its title
+                //  (AIPlaysAll_TwitchChannel.h). The throws and the shakes
+                //  take a while: 45 seconds.
+                AIPlaysAll::Twitch::channel_highlight(
+                    AIPlaysAll::shiny_species_text(rt.battle.legendary_species) + " caught!", 45
+                );
                 if (!rt.battle.wild_run){
                     //  The team is worn out from it (some fainted): no
                     //  fights on the way back.
@@ -1472,6 +1479,11 @@ void AutoStory::run_segment(
                 ~NoItems(){ rt.battle.heal_in_battle = before; }
             } no_items(rt, trainer && league_again_segment(segment.id));
             StoryBattleResult result = story_battle(rt, trainer ? StoryBattleKind::TRAINER : StoryBattleKind::WILD_RUN, label);
+            if (result == StoryBattleResult::WON && trainer && rt.battle.scene_after){
+                //  The Champion is beaten: a highlight on Twitch, the last
+                //  minute of the battle (AIPlaysAll_TwitchChannel.h).
+                AIPlaysAll::Twitch::channel_highlight("Champion beaten! On to the Hall of Fame", 60);
+            }
             if (result == StoryBattleResult::NO_BATTLE && trainer && rt.last_leg_dark &&
                 rt.trainer_battles == rt.trainer_battles_before_leg
             ){

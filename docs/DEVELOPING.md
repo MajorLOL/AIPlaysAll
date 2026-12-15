@@ -44,7 +44,23 @@ flowchart LR
 
 **Installations.** The main window (`AIPlaysAll_Host`) runs each installation as a process of its own (`AIPlaysAll.exe --installation <id> --embed-in <window>`), with its own settings folder, capture card and board (`AIPlaysAll_Instances`). Windows gives a card to one process at a time: `AIPlaysAll_CardClaim` says which installation has it, and a second one on the same card shows the first one's picture. Each installation's board has its own COM port.
 
-**Around it:** the Twitch chat, AIPlaysAll's own stream to Twitch with its overlay and chat column (FFmpeg of Qt, no OBS), the watch page in the browser (:8770), the updater (`AIPlaysAll_Update`, checks the zip's SHA-256), the self-test (`--self-test`) and the crash report.
+**Around it:** the Twitch chat, AIPlaysAll's own stream to Twitch with its overlay and chat column (FFmpeg of Qt, no OBS), the watch page in the browser (:8770), the updater (`AIPlaysAll_Update`, checks the zip's SHA-256 and its Ed25519 signature: `AIPlaysAll_UpdateSignature`), the self-test (`--self-test`) and the crash report.
+## Signing the updates
+
+The program installs an update only when the package's signature is right (`AIPlaysAll_UpdateSignature.h`): the release workflows sign each package with an Ed25519 key (`.github/scripts/sign_update.sh`, `<package>.sig` on the release), and the program checks it with the public key in `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_UpdateKey.h`. The private key is the repository secret `AIPLAYSALL_SIGNING_KEY`; it is never in the repository, and only the jobs that publish read it.
+
+How it stands: no secret and no key in the header = nothing is signed and the program checks the SHA-256 only. Secret set, header still empty = the releases are signed, the program does not ask yet. Key in the header = the program installs only signed builds, and the workflows refuse to publish a build that is not signed with exactly that key.
+
+Making the key, once, by the owner of the repository (on your own computer, in Git Bash, which comes with Git for Windows; a folder outside the repository):
+
+1. `openssl genpkey -algorithm ed25519 -out aiplaysall-signing-key.pem`
+2. Put it in the secret: GitHub, the repository, Settings, Secrets and variables, Actions, New repository secret; name `AIPLAYSALL_SIGNING_KEY`, value the whole file (with the `-----BEGIN PRIVATE KEY-----` and `-----END PRIVATE KEY-----` lines). Or with the GitHub CLI: `gh secret set AIPLAYSALL_SIGNING_KEY --repo MajorLOL/AIPlaysAll < aiplaysall-signing-key.pem`
+3. Keep a copy of the file somewhere safe and offline (a password manager, a USB stick), then delete it from the computer. Whoever has it can sign builds that every copy of the program installs.
+4. The public key (not secret): `openssl pkey -in aiplaysall-signing-key.pem -pubout -outform DER | tail -c 32 | od -An -v -tx1 | tr -d ' \n'`. The next build on main also writes it in the log of its step "Sign the zip".
+5. Once a build on main is signed (its release has `AIPlaysAll-Windows.zip.sig`), put the 64 digits in `AIPlaysAll_UpdateKey.h` (`#define AIPLAYSALL_UPDATE_PUBLIC_KEY "..."`) in a pull request. From that build on, the program asks for signatures. Builds before it keep updating on the SHA-256, and install that build as usual.
+
+A new key (lost or leaked): set the new secret and put its public key in the header in the same pull request. Builds with the old key in them cannot install a build signed with the new one: their users download that build once by hand from the release page. After that, updates work again.
+
 ## Translations
 
 The English text stays in the source. A language is a file, `Resources/lang/<code>.json`: the English text as the key, the translation as the value, plus small files per change in `Resources/lang/<code>/`. A file `Languages/<code>.json` next to the program wins over the built-in one, so a translation can be added or fixed without building. Everything a user reads is translated: the setup, AIPlaysAll's own windows, Claude's panel, the Global Settings and the option texts of the programs. German, French and Spanish are machine translations (marked `@quality` in their files). Names of programs and games, and the game terms that a program reads from the screen, stay English. What goes to the model (the instructions, the tool descriptions, the tool results) stays English on purpose, because Claude works best with it; Claude answers in the language of the user.

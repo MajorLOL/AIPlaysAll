@@ -156,6 +156,8 @@ public:
     StringOption STREAM_TITLE;
     BooleanCheckBoxOption MARKERS;
     BooleanCheckBoxOption CLIPS;
+    //  The link of each clip in the chat (ChannelActions::set_chat()).
+    BooleanCheckBoxOption CLIP_CHAT;
     SimpleIntegerOption<uint16_t> VOTE_SECONDS;
     SimpleIntegerOption<uint16_t> DEVIATION_MINUTES;
     BooleanCheckBoxOption SPEEDRUN;
@@ -337,6 +339,11 @@ extern const char* const BETWEEN_RUNS_TEXT;
 //  Stream of a program (not one between runs) says so every few seconds in
 //  a file of the computer's temp folder, which the installations share.
 bool program_reads_chat();
+
+//  A line in the chat of the program's Stream (not one between runs), when
+//  one runs in this installation and may answer: the links of the clips
+//  (AIPlaysAll_TwitchChannel.h). Nothing without one. Any thread.
+void say_in_program_chat(const std::string& text);
 
 
 //  Cancels "scope" after "limit_ms" (never more than 10 minutes), or as soon
