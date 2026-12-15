@@ -3432,10 +3432,10 @@ int check_updater(const QString& out, Logger& logger){
         RunNote off = note;
         off.resume = false;
         check(!decide_resume(off, true, now, {}).resume, "not when the option was off at its start");
-        RunNote old = note;
-        old.alive = now - 25 * 60 * MIN;
-        old.started = old.alive - MIN;
-        check(!decide_resume(old, true, now, {}).resume, "not after more than a day");
+        RunNote stale = note;
+        stale.alive = now - 25 * 60 * MIN;
+        stale.started = stale.alive - MIN;
+        check(!decide_resume(stale, true, now, {}).resume, "not after more than a day");
         check(!decide_resume(note, true, now, {now - 50 * MIN, now - 30 * MIN, now - 10 * MIN}).resume, "at most 3 in an hour");
         check(decide_resume(note, true, now, {now - 70 * MIN, now - 30 * MIN, now - 10 * MIN}).resume, "the hour before does not count");
         RunNote quick = note;
