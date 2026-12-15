@@ -1637,6 +1637,10 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Checkup.h
     Source/AIPlaysAll/AIPlaysAll_MoreCheckups.cpp
     Source/AIPlaysAll/AIPlaysAll_MoreCheckups.h
+    Source/AIPlaysAll/AIPlaysAll_Resume.cpp
+    Source/AIPlaysAll/AIPlaysAll_Resume.h
+    Source/AIPlaysAll/AIPlaysAll_Rollback.cpp
+    Source/AIPlaysAll/AIPlaysAll_Rollback.h
     Source/AIPlaysAll/AIPlaysAll_StreamPanel.cpp
     Source/AIPlaysAll/AIPlaysAll_StreamPanel.h
     Source/AIPlaysAll/AIPlaysAll_StreamSteps.cpp

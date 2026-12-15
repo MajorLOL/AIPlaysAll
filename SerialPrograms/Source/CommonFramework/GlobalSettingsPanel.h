@@ -155,6 +155,10 @@ public:
     BooleanCheckBoxOption ASK_PROGRAM;
     BooleanCheckBoxOption KEEP_SCREEN_ON;
     EnumDropdownOption<WaitTimesMode> WAIT_TIMES;
+    //  AIPlaysAll: start the program that ran again after a crash or a restart
+    //  of the computer, and start with Windows (AIPlaysAll/AIPlaysAll_Resume.h).
+    BooleanCheckBoxOption RESUME_AFTER_RESTART;
+    BooleanCheckBoxOption START_WITH_WINDOWS;
     //  AIPlaysAll: the watch page in the browser (see AIPlaysAll/AIPlaysAll_Watch.h).
     BooleanCheckBoxOption WATCH_PAGE;
     BooleanCheckBoxOption WATCH_HOME_NETWORK;

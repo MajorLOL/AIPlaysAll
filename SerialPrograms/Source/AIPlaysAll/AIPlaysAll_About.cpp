@@ -25,6 +25,7 @@
 #include "AIPlaysAll_Checkup.h"
 #include "AIPlaysAll_Testers.h"
 #include "AIPlaysAll_About.h"
+#include "AIPlaysAll_Rollback.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -266,6 +267,49 @@ std::unique_ptr<QDialog> make_about(QWidget* parent, const AboutInfo& info, Assi
                     dialog_pointer->resize(dialog_pointer->width(), needed);
                 }
             });
+        });
+    }
+
+    //  The build before the last update, kept to go back to (AIPlaysAll_Rollback.h).
+    const PreviousBuild previous = previous_build();
+    if (previous.available){
+        const QString before = previous.build.isEmpty() ? tr_ui("the build before") : tr_ui("build %1").arg(previous.build);
+        layout->addWidget(paragraph(dialog,
+            tr_ui(
+                "<b>Go back.</b> The last update kept the build you had before. When this build does not work for you, "
+                "go back to it: AIPlaysAll closes, puts the old build back and starts again. Your settings stay, "
+                "and this build is not offered again at the start."
+            )
+        ));
+        QPushButton* back = new QPushButton(tr_ui("Go back to %1").arg(before), &dialog);
+        back->setObjectName("ppAboutGoBackButton");
+        layout->addWidget(back, 0, Qt::AlignLeft);
+        QLabel* back_result = paragraph(dialog, QString());
+        back_result->setObjectName("ppAboutGoBackResult");
+        back_result->hide();
+        layout->addWidget(back_result);
+        //  Pressed twice: the second press closes the program.
+        std::shared_ptr<bool> armed = std::make_shared<bool>(false);
+        QPointer<QPushButton> back_pointer(back);
+        QPointer<QLabel> back_result_pointer(back_result);
+        QObject::connect(back, &QPushButton::clicked, back, [=]{
+            if (!*armed){
+                *armed = true;
+                back_pointer->setText(tr_ui("Press again to close and go back to %1").arg(before));
+                back_result_pointer->setText(tr_ui("A program that runs is stopped."));
+                back_result_pointer->show();
+                return;
+            }
+            back_pointer->setEnabled(false);
+            QString error;
+            if (go_back_to_previous_build(error)){
+                back_result_pointer->setText(tr_ui("AIPlaysAll closes now and starts again as %1.").arg(before));
+            }else{
+                back_pointer->setEnabled(true);
+                *armed = false;
+                back_pointer->setText(tr_ui("Go back to %1").arg(before));
+                back_result_pointer->setText(error);
+            }
         });
     }
 

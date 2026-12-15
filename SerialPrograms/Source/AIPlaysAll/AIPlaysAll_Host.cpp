@@ -10,6 +10,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <vector>
 #include <QApplication>
 #include <QCloseEvent>
 #include <QCoreApplication>
@@ -38,6 +39,7 @@
 #include "AIPlaysAll_InstancePaths.h"
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_Logo.h"
+#include "AIPlaysAll_Resume.h"
 #include "AIPlaysAll_Setup.h"
 
 #ifdef _WIN32
@@ -323,8 +325,9 @@ public:
         QTimer::singleShot(3000, this, [this, id]{
             start_others_at_start(id);
         });
-        //  Not "Open at start" on the overview: the overview is shown instead.
-        if (!asked && !m_registry->read(id, QDateTime::currentMSecsSinceEpoch(), false).at_start){
+        //  Not "Open at start" on the overview: the overview is shown instead
+        //  (unless a program of it is to start again, AIPlaysAll_Resume.h).
+        if (!asked && !m_registry->read(id, QDateTime::currentMSecsSinceEpoch(), false).at_start && !resume_pending(id)){
             global_logger_tagged().log("Installations: installation " + id.toStdString() + " is turned off: it is not opened at start.", COLOR_BLUE);
             m_view->widget()->show();
             return;
@@ -337,14 +340,48 @@ public:
     }
     void start_others_at_start(const QString& first){
         for (const InstanceInfo& info : m_registry->list(QDateTime::currentMSecsSinceEpoch(), false)){
-            if (info.main || info.id == first || !info.at_start || info.running || has(info.id)){
+            //  One whose program ran when the program was ended (a crash, a
+            //  restart of the computer) opens too: it starts that program again.
+            const bool resume = resume_pending(info.id);
+            if (info.main || info.id == first || (!info.at_start && !resume) || info.running || has(info.id)){
                 continue;
             }
-            global_logger_tagged().log("Installations: installation " + info.id.toStdString() + " opens at start.", COLOR_BLUE);
+            global_logger_tagged().log(
+                "Installations: installation " + info.id.toStdString() +
+                (resume ? " opens at start: its program is to start again." : " opens at start."),
+                COLOR_BLUE
+            );
             start(info.id);
             //  Out of sight: it does not come in front of the one that is shown.
             m_embedded[info.id].waiting = false;
         }
+    }
+    //  A program of installation "id" ran when it was ended, and is to start
+    //  again (AIPlaysAll_Resume.h).
+    static QString data_folder(const QString& id){
+        return QString::fromStdString(instance_data_path(shared_base_path(), id.toStdString()));
+    }
+    static bool resume_pending(const QString& id){
+        return resume_pending_in(data_folder(id));
+    }
+    //  It ended without being asked to (it crashed) and its program is to
+    //  start again: started again, at most 3 times an hour (a crash at its
+    //  start would repeat).
+    bool start_again_after_crash(const QString& id){
+        if (m_test || !resume_pending(id)){
+            return false;
+        }
+        std::vector<qint64>& times = m_crash_restarts[id];
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        times.erase(std::remove_if(times.begin(), times.end(), [now](qint64 t){ return t <= now - 60 * 60 * 1000; }), times.end());
+        if (times.size() >= 3){
+            global_logger_tagged().log("Installations: installation " + id.toStdString() + " ended 3 times in an hour: not started again.", COLOR_RED);
+            return false;
+        }
+        times.push_back(now);
+        global_logger_tagged().log("Installations: installation " + id.toStdString() + " ended while a program ran: it starts again.", COLOR_BLUE);
+        start(id);
+        return true;
     }
     bool waiting_for_one() const{
         for (const auto& entry : m_embedded){
@@ -443,6 +480,8 @@ public:
                 global_logger_tagged().log("Installations: installation " + entry.first.toStdString() + " did not close: it is ended.", COLOR_RED);
                 entry.second.process->kill();
                 entry.second.process->waitForFinished(3000);
+                //  Closed on purpose (not by a shutdown of Windows): nothing to start again.
+                forget_run_in(data_folder(entry.first));
             }
         }
     }
@@ -596,7 +635,15 @@ private:
                 //  status is taken away, or it "runs" for six seconds more.
                 forget_status(id, embedded.pid);
                 const bool was_shown = m_current == id;
+                const bool asked_to_close = embedded.closing.isValid();
                 drop(id);
+                //  It crashed while a program ran (AIPlaysAll_Resume.h).
+                if (!asked_to_close && start_again_after_crash(id)){
+                    if (!was_shown){
+                        m_embedded[id].waiting = false;
+                    }
+                    continue;
+                }
                 if (was_shown || (m_current.isEmpty() && !m_view->widget()->isVisible())){
                     show_overview();
                 }
@@ -619,6 +666,8 @@ private:
                 global_logger_tagged().log("Installations: installation " + id.toStdString() + " did not close: it is ended.", COLOR_RED);
                 embedded.closing.invalidate();
                 embedded.process->kill();
+                //  Closed on purpose: nothing to start again.
+                forget_run_in(data_folder(id));
             }
         }
         //  Once a second: whether a program started in the one that is shown.
@@ -675,6 +724,8 @@ private:
     QTimer m_timer;
     std::function<QStringList(const QString& id, quintptr container)> m_arguments;
     std::map<QString, Embedded> m_embedded;
+    //  When each installation was started again after a crash (the last hour).
+    std::map<QString, std::vector<qint64>> m_crash_restarts;
     QString m_current;
     //  The polls, and the installation where a program was seen to start
     //  (watch_program_start()).

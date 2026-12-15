@@ -26,6 +26,7 @@
 #include "AIPlaysAll_Update.h"
 #include "AIPlaysAll_Updater.h"
 #include "AIPlaysAll_UpdateSignature.h"
+#include "AIPlaysAll_Rollback.h"
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -742,6 +743,9 @@ int run_apply_update(int argc, char* argv[]){
     if (ok){
         log.line(QString("Done: %1 files replaced, %2 added, %3 of the user's kept.").arg(report.replaced).arg(report.added).arg(report.kept));
         write_update_outcome(data, true, build, QString());
+        //  The files that were replaced are the build that ran before: kept,
+        //  so that About can go back to it (AIPlaysAll_Rollback.h).
+        log.line(keep_previous_build(data, backup, package));
     }else{
         log.line("Failed, everything was put back: " + report.error);
         write_update_outcome(data, false, build, tr_ui("The update could not be installed, so the build you had was put back. %1").arg(report.error));
@@ -764,6 +768,10 @@ void clean_old_updates(const QString& data, qint64 min_age_seconds){
     const QStringList entries = QDir(folder).entryList(QDir::Dirs | QDir::NoDotAndDotDot);
     for (const QString& entry : entries){
         const QString path = with_slash(QDir::cleanPath(folder + entry));
+        //  The build before the last update, to go back to (AIPlaysAll_Rollback.h).
+        if (entry == PREVIOUS_BUILD_FOLDER){
+            continue;
+        }
         //  The program itself runs from here (an --apply-update that has not
         //  ended yet): its files are in use.
         if (running.startsWith(path, Qt::CaseInsensitive)){
