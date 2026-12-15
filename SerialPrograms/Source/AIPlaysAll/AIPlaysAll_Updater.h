@@ -15,7 +15,9 @@
  *      Updates/<version>/ in the folder of the data (the folder the program
  *      was started in). Its SHA-256 is checked against the one the release
  *      lists; a package that does not match is deleted and nothing else
- *      happens.
+ *      happens. A build with a public key in it (AIPlaysAll_UpdateKey.h)
+ *      then downloads "<package>.sig" and checks its Ed25519 signature
+ *      (AIPlaysAll_UpdateSignature.h): without a right one, the same.
  *  2.  Unpack, into Updates/<version>/package/, and check that AIPlaysAll.exe
  *      is in it.
  *  3.  Then one of two:
@@ -68,6 +70,7 @@ namespace AIPlaysAll{
 extern const char* const APPLY_UPDATE_OPTION;       //  --apply-update
 //  AIPlaysAll.exe --unpack-update <zip> <folder>: unpacks a package as a
 //  download is, for the workflow's test (exit code 0: it has AIPlaysAll.exe).
+//  --check-update-signature (AIPlaysAll_UpdateSignature.h) goes the same way.
 extern const char* const UNPACK_UPDATE_OPTION;      //  --unpack-update
 
 //  The name of the program in a package.
@@ -150,7 +153,8 @@ bool start_apply_update(
     int build, const QStringList& restart_arguments, QString& error
 );
 
-//  The command line is one of --apply-update (or --unpack-update).
+//  The command line is one of --apply-update (or --unpack-update, or
+//  --check-update-signature).
 bool is_apply_update(int argc, char* argv[]);
 
 //  What AIPlaysAll.exe does with --apply-update (from main(), before anything
@@ -202,11 +206,16 @@ public:
 private:
     void finish(bool ok, const QString& error, const QString& package);
     void downloaded(const Assistant::HttpResponse& response);
+    //  When this build has a public key (AIPlaysAll_UpdateSignature.h): the
+    //  .sig of the package, checked before it is unpacked.
+    void check_signature(const QString& zip);
+    void unpack(const QString& zip);
 
     Assistant::HttpTransport& m_transport;
     std::shared_ptr<Assistant::HttpCall> m_call;
     bool m_running = false;
     QString m_sha256;
+    QString m_url;
     QString m_folder;
     qint64 m_size = 0;
     qint64 m_received = 0;

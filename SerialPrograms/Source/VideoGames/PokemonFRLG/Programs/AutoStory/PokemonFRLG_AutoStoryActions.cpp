@@ -19,7 +19,9 @@
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "CommonTools/Async/InferenceRoutines.h"
+#include "AIPlaysAll/AIPlaysAll_ShinyClip.h"
 #include "AIPlaysAll/AIPlaysAll_StuckWatch.h"
+#include "AIPlaysAll/AIPlaysAll_TwitchChannel.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
 #include "NintendoSwitch/NintendoSwitch_ConsoleHandle.h"
@@ -3678,6 +3680,14 @@ void story_roam(StoryRuntime& rt, const StoryScript& script, const StoryStep& st
         );
     }
     console.log(label + ": caught! (" + std::to_string(total_battles) + " battles)", COLOR_BLUE);
+    //  A highlight on Twitch (AIPlaysAll_TwitchChannel.h): the roaming
+    //  legendary, after all those battles.
+    for (const std::string& slug : roamers){
+        if (rt.caught.count(slug) != 0){
+            AIPlaysAll::Twitch::channel_highlight(AIPlaysAll::shiny_species_text(slug) + " caught!", 45);
+            break;
+        }
+    }
     spot.to_first_tile();
 }
 
