@@ -1,0 +1,8 @@
+{
+ "@what": "AIPlaysAll : messages sur la signature d'une mise à jour, dans cette langue.",
+ "The address of the package is not one of a release, so its signature cannot be checked. Nothing was installed.": "L'adresse du paquet n'est pas celle d'une release, sa signature ne peut donc pas être vérifiée. Rien n'a été installé.",
+ "This build is not signed (the release has no %1). This program installs only builds that are signed by AIPlaysAll's own release workflow, so nothing was installed. The page of the release has the build to download by hand.": "Ce build n'est pas signé (la release n'a pas de %1). Ce programme n'installe que les builds signés par le workflow de release d'AIPlaysAll, donc rien n'a été installé. La page de la release propose le build à télécharger à la main.",
+ "The signature of the package could not be downloaded: %1": "La signature du paquet n'a pas pu être téléchargée : %1",
+ "The signature of the package cannot be read. It was deleted and nothing was installed.": "La signature du paquet est illisible. Le paquet a été supprimé et rien n'a été installé.",
+ "The signature of the package is not right: it was not made by AIPlaysAll's own release workflow. It was deleted and nothing was installed.": "La signature du paquet n'est pas bonne : elle n'a pas été faite par le workflow de release d'AIPlaysAll. Le paquet a été supprimé et rien n'a été installé."
+}

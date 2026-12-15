@@ -741,3 +741,7 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 
 - M `SerialPrograms/CMakeLists.txt` (links libdatachannel), A `SerialPrograms/cmake/DataChannel.cmake`
 - M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp`, `MainWindow.h`
+
+## Signed updates (15 December 2026)
+
+- M `SerialPrograms/CMakeLists.txt` (Monocypher's two C files with warnings off), M `SerialPrograms/cmake/SourceFiles.cmake`, A `3rdParty/Monocypher-4.0.2/` (`monocypher.c/.h`, `monocypher-ed25519.c/.h` and `LICENCE.md` of Monocypher 4.0.2, unmodified)

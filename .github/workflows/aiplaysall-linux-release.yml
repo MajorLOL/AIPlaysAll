@@ -40,6 +40,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:
+      #  Only the script that signs the packages and the public key the
+      #  program checks signatures with (Source/AIPlaysAll/AIPlaysAll_UpdateSignature.h).
+      - name: Check out the signing script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          sparse-checkout: |
+            .github/scripts/sign_update.sh
+            SerialPrograms/Source/AIPlaysAll/AIPlaysAll_UpdateKey.h
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
       - name: Find the release and the Linux build
         id: find
         shell: bash
@@ -107,6 +118,7 @@ jobs:
           REPO: ${{ github.repository }}
           TAG: ${{ steps.find.outputs.tag }}
           RUN: ${{ steps.find.outputs.run }}
+          AIPLAYSALL_SIGNING_KEY: ${{ secrets.AIPLAYSALL_SIGNING_KEY }}
         run: |
           JOBS=$(gh api "repos/$REPO/actions/runs/$RUN/jobs?per_page=50")
           added=""
@@ -156,15 +168,31 @@ jobs:
               continue
             fi
             FILES=()
+            PACKAGES=()
             for f in "$DIR"/AIPlaysAll-*.tar.gz "$DIR"/AIPlaysAll-*.zip "$DIR"/AIPlaysAll-*.dmg; do
               [ -f "$f" ] || continue
               (cd "$DIR" && sha256sum --check "$(basename "$f").sha256")
               FILES+=("$f" "$f.sha256")
+              PACKAGES+=("$f")
             done
             if [ ${#FILES[@]} -eq 0 ]; then
               echo "::warning::The $NAME build has no files: it is not added."
               continue
             fi
+            #  Each package with its signature (<file>.sig), which the program
+            #  checks before it installs the zip. Without the secret they go
+            #  on unsigned, unless the program asks for signatures: then the
+            #  build is not added (.github/scripts/sign_update.sh).
+            if ! bash .github/scripts/sign_update.sh "$TAG" "${PACKAGES[@]}"; then
+              echo "::error::The $NAME build of $TAG could not be signed: it is not added."
+              failed="$failed $NAME"
+              continue
+            fi
+            for f in "${PACKAGES[@]}"; do
+              if [ -f "$f.sig" ]; then
+                FILES+=("$f.sig")
+              fi
+            done
             if ! retry gh release upload "$TAG" --repo "$REPO" --clobber "${FILES[@]}"; then
               echo "::error::The $NAME build could not be added to $TAG."
               failed="$failed $NAME"

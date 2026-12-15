@@ -1084,6 +1084,64 @@ jobs:
           if ($failed) { exit 1 }
           Write-Host "Update test: passed."
 
+      #  The signature of an update (Source/AIPlaysAll/AIPlaysAll_UpdateSignature.h):
+      #  the zip signed as the release is (.github/scripts/sign_update.sh, with
+      #  openssl), with a key made for this test only, and checked by the
+      #  program with --check-update-signature. A right signature passes; the
+      #  same signature for another release, or for a changed zip, does not.
+      - name: Signature test
+        id: signature_test
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $failed = $false
+          function Fail($why) { Write-Host "::error::Signature test: $why"; $script:failed = $true }
+          $bash = "C:\Program Files\Git\bin\bash.exe"
+          $T = Join-Path $env:RUNNER_TEMP "signature-test"
+          Remove-Item -Recurse -Force $T -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path $T | Out-Null
+          Copy-Item "AIPlaysAll-Windows.zip" "$T/AIPlaysAll-Windows.zip"
+          #  A key header without a key, so that the script signs with the test key.
+          '#define AIPLAYSALL_UPDATE_PUBLIC_KEY ""' | Out-File "$T/AIPlaysAll_UpdateKey.h" -Encoding ascii
+          $sh = @'
+          set -euo pipefail
+          cd "$1"
+          openssl genpkey -algorithm ed25519 -out test-key.pem
+          AIPLAYSALL_SIGNING_KEY="$(cat test-key.pem)" KEY_HEADER=AIPlaysAll_UpdateKey.h bash "$2" v0.0.0.1 AIPlaysAll-Windows.zip
+          openssl pkey -in test-key.pem -pubout -outform DER | tail -c 32 | od -An -v -tx1 | tr -d ' \n' > public.txt
+          '@
+          #  Bash does not take CRLF.
+          [IO.File]::WriteAllText("$T/sign.sh", ($sh -replace "`r", ""))
+          & $bash "$T/sign.sh" ($T -replace '\\','/') ((Resolve-Path "Arduino-Source/.github/scripts/sign_update.sh").Path -replace '\\','/')
+          if ($LASTEXITCODE -ne 0) { Fail "the zip could not be signed (exit code $LASTEXITCODE)." }
+          $public = (Get-Content "$T/public.txt" -Raw -ErrorAction SilentlyContinue)
+          if ($null -eq $public) { $public = "" }
+          $public = $public.Trim()
+          Write-Host "Test key: $public"
+          function Check($zip, $release) {
+            $p = Start-Process -FilePath "package/AIPlaysAll/AIPlaysAll.exe" -PassThru -ArgumentList @(
+              "--check-update-signature", $zip, "$T/AIPlaysAll-Windows.zip.sig", $release, $public
+            )
+            if (-not $p.WaitForExit(120000)) { $p.Kill(); return -1 }
+            return $p.ExitCode
+          }
+          if (-not $failed) {
+            $code = Check "$T/AIPlaysAll-Windows.zip" "v0.0.0.1"
+            Write-Host "The signed zip: exit code $code."
+            if ($code -ne 0) { Fail "the program did not accept the right signature (exit code $code)." }
+            $code = Check "$T/AIPlaysAll-Windows.zip" "v0.0.0.2"
+            Write-Host "The signature for another release: exit code $code."
+            if ($code -ne 1) { Fail "the program accepted the signature for another release (exit code $code)." }
+            New-Item -ItemType Directory -Force -Path "$T/changed" | Out-Null
+            Copy-Item "$T/AIPlaysAll-Windows.zip" "$T/changed/AIPlaysAll-Windows.zip"
+            Add-Content -Path "$T/changed/AIPlaysAll-Windows.zip" -Value "changed" -Encoding ascii
+            $code = Check "$T/changed/AIPlaysAll-Windows.zip" "v0.0.0.1"
+            Write-Host "A changed zip: exit code $code."
+            if ($code -ne 1) { Fail "the program accepted the signature of a changed zip (exit code $code)." }
+          }
+          if ($failed) { exit 1 }
+          Write-Host "Signature test: passed."
+
       #  One main window, the installations in it (see Source/AIPlaysAll/AIPlaysAll_Embed.h):
       #  the proof that a window of another process can be made a child of a
       #  window of this one, here with a window that is only a colour, and
@@ -1486,16 +1544,17 @@ jobs:
           PACKAGES: ${{ steps.packages_test.outcome }}
           MOBILE: ${{ steps.mobile_test.outcome }}
           UPDATE: ${{ steps.update_test.outcome }}
+          SIGNATURE: ${{ steps.signature_test.outcome }}
           MODELS: ${{ steps.models.outcome }}
           POKEMON: ${{ steps.pokemon_tests.outcome }}
         run: |
-          for pair in "Intro test=$INTRO" "Tutorial film test=$TUTORIAL" "Language test=$LANGUAGE" "Setup test=$SETUP" "Installations test=$INSTALLATIONS" "Update test=$UPDATE" "Embedding test=$EMBEDDING" "Host test=$HOST" "Self test=$SELFTEST" "Crash test=$CRASH" "Packages test=$PACKAGES" "Mobile test=$MOBILE" "Models of the Pokemon GO bot=$MODELS" "Pokemon Automation's tests=$POKEMON"; do
+          for pair in "Intro test=$INTRO" "Tutorial film test=$TUTORIAL" "Language test=$LANGUAGE" "Setup test=$SETUP" "Installations test=$INSTALLATIONS" "Update test=$UPDATE" "Signature test=$SIGNATURE" "Embedding test=$EMBEDDING" "Host test=$HOST" "Self test=$SELFTEST" "Crash test=$CRASH" "Packages test=$PACKAGES" "Mobile test=$MOBILE" "Models of the Pokemon GO bot=$MODELS" "Pokemon Automation's tests=$POKEMON"; do
             if [ "${pair#*=}" = "failure" ]; then
               echo "::warning::${pair%%=*} failed: see its step."
             fi
           done
-          if [ "$SETUP" = "failure" ] || [ "$PACKAGES" = "failure" ] || [ "$INSTALLATIONS" = "failure" ] || [ "$EMBEDDING" = "failure" ] || [ "$UPDATE" = "failure" ] || [ "$HOST" = "failure" ] || [ "$MOBILE" = "failure" ] || [ "$POKEMON" = "failure" ]; then
-            echo "::error::The test of the setup, of the download of Pokemon Automation's files, of the installations, of the embedding (typing in an installation), of the update, of the main window, of the phone or Pokemon Automation's tests failed: the build is not published."
+          if [ "$SETUP" = "failure" ] || [ "$PACKAGES" = "failure" ] || [ "$INSTALLATIONS" = "failure" ] || [ "$EMBEDDING" = "failure" ] || [ "$UPDATE" = "failure" ] || [ "$SIGNATURE" = "failure" ] || [ "$HOST" = "failure" ] || [ "$MOBILE" = "failure" ] || [ "$POKEMON" = "failure" ]; then
+            echo "::error::The test of the setup, of the download of Pokemon Automation's files, of the installations, of the embedding (typing in an installation), of the update or its signature, of the main window, of the phone or Pokemon Automation's tests failed: the build is not published."
             exit 1
           fi
 
@@ -1540,11 +1599,15 @@ jobs:
       attestations: write
       artifact-metadata: write
     steps:
-      #  Only the script that writes "What's new" (.github/scripts/release_notes.py).
+      #  Only the scripts (the one that writes "What's new",
+      #  .github/scripts/release_notes.py, and the one that signs the zip) and
+      #  the public key the program checks signatures with.
       - name: Check out the release-notes script
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
-          sparse-checkout: .github/scripts
+          sparse-checkout: |
+            .github/scripts
+            SerialPrograms/Source/AIPlaysAll/AIPlaysAll_UpdateKey.h
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
@@ -1585,6 +1648,19 @@ jobs:
         with:
           subject-path: AIPlaysAll-Windows.zip
 
+      #  The signature that the program checks before it installs the zip
+      #  (Source/AIPlaysAll/AIPlaysAll_UpdateSignature.h): AIPlaysAll-Windows.zip.sig,
+      #  made with the secret AIPLAYSALL_SIGNING_KEY. Without the secret the
+      #  zip is published unsigned, unless the program asks for signatures
+      #  (a public key in AIPlaysAll_UpdateKey.h): then it is not published
+      #  at all (.github/scripts/sign_update.sh; docs/DEVELOPING.md).
+      - name: Sign the zip
+        shell: bash
+        env:
+          AIPLAYSALL_SIGNING_KEY: ${{ secrets.AIPLAYSALL_SIGNING_KEY }}
+          BUILD_NUMBER: ${{ needs.build.outputs.build_number }}
+        run: bash .github/scripts/sign_update.sh "v$BUILD_NUMBER" AIPlaysAll-Windows.zip
+
       #  A software bill of materials (CycloneDX 1.6 JSON): what the zip is
       #  made of, with versions, licenses and hashes, read from the files that
       #  pin them (.github/scripts/sbom.py). It goes on the release next to the
@@ -1611,6 +1687,10 @@ jobs:
         run: |
           TAG="v$BUILD_NUMBER"
           REPO="${{ github.repository }}"
+          SIGNED=""
+          if [ -f AIPlaysAll-Windows.zip.sig ]; then
+            SIGNED=". The program checks the Ed25519 signature of the zip (AIPlaysAll-Windows.zip.sig) before it installs an update."
+          fi
           #  "What's new": every change since the last published build (pull
           #  requests and commits pushed without one), for the testers: the
           #  points of a pull request's "## For testers" ("Fixed:", "New:",
@@ -1650,12 +1730,15 @@ jobs:
             fi
             echo "## About this build"
             echo
-            echo "AIPlaysAll, a personal fork of Pokemon Automation's SerialPrograms. Unzip, then run AIPlaysAll.exe; a later build can be installed from the program itself (About, or the question at its start). Pokemon Automation's files (the pictures and OCR models its programs read the games with, and the firmware of the boards) are not in the zip: the program downloads them from Pokemon Automation's GitHub at its first start (about 120 MB, once, while the intro and the setup run), and the model for Japanese and Chinese the first time a program needs it. This build passed its interface test: it started on the build machine, without settings, and took pictures of its own interface. Every change on main becomes such a build (a dev build); one that was tried by hand on a console is then marked as a release, a beta, and the program offers only the betas unless About is set to every build. For non-commercial use. Built from ${{ github.sha }}. The program is not signed with a certificate, so Windows may warn when you start it: compare the SHA-256 of the zip you downloaded with this one before you do. In a Command Prompt in your Downloads folder: certutil -hashfile AIPlaysAll-Windows.zip SHA256 (PowerShell: Get-FileHash AIPlaysAll-Windows.zip). SHA-256 of AIPlaysAll-Windows.zip: $SHA256. Where it was built is signed too (a GitHub attestation): with the GitHub CLI, gh attestation verify AIPlaysAll-Windows.zip --repo $REPO"
+            echo "AIPlaysAll, a personal fork of Pokemon Automation's SerialPrograms. Unzip, then run AIPlaysAll.exe; a later build can be installed from the program itself (About, or the question at its start). Pokemon Automation's files (the pictures and OCR models its programs read the games with, and the firmware of the boards) are not in the zip: the program downloads them from Pokemon Automation's GitHub at its first start (about 120 MB, once, while the intro and the setup run), and the model for Japanese and Chinese the first time a program needs it. This build passed its interface test: it started on the build machine, without settings, and took pictures of its own interface. Every change on main becomes such a build (a dev build); one that was tried by hand on a console is then marked as a release, a beta, and the program offers only the betas unless About is set to every build. For non-commercial use. Built from ${{ github.sha }}. The program is not signed with a certificate, so Windows may warn when you start it: compare the SHA-256 of the zip you downloaded with this one before you do. In a Command Prompt in your Downloads folder: certutil -hashfile AIPlaysAll-Windows.zip SHA256 (PowerShell: Get-FileHash AIPlaysAll-Windows.zip). SHA-256 of AIPlaysAll-Windows.zip: $SHA256. Where it was built is signed too (a GitHub attestation): with the GitHub CLI, gh attestation verify AIPlaysAll-Windows.zip --repo $REPO$SIGNED"
           } > release-notes.md
           cat release-notes.md
           # Only the program itself and its SBOM go on the release. The pictures
           # of the interface test stay in the workflow artifact, to look at there.
           FILES=(AIPlaysAll-Windows.zip)
+          if [ -f AIPlaysAll-Windows.zip.sig ]; then
+            FILES+=(AIPlaysAll-Windows.zip.sig)
+          fi
           if [ -f AIPlaysAll-Windows.sbom.cdx.json ]; then
             FILES+=(AIPlaysAll-Windows.sbom.cdx.json)
           fi
