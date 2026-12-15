@@ -193,6 +193,14 @@ public:
     //  The figure in a corner of the game on the stream without OBS that
     //  says the commentary (AIPlaysAll_Avatar.h).
     EnumDropdownOption<CommentaryAvatar> COMMENTARY_AVATAR;
+    //  Talk with the chat (MajorLOL, 15 December 2026): greet who writes for
+    //  the first time that day, answer who names the commentator ("Blob"),
+    //  and say something when nothing was said for so many minutes (0: not).
+    BooleanCheckBoxOption COMMENTARY_WELCOME;
+    BooleanCheckBoxOption COMMENTARY_ANSWER;
+    SimpleIntegerOption<uint16_t> COMMENTARY_SMALL_TALK_MINUTES;
+    //  The commentator's character in a few words, for Claude's lines.
+    StringOption COMMENTARY_CHARACTER;
 };
 //  The one of the program, read from its file at the first call.
 TwitchStreamOption& global_twitch_settings();

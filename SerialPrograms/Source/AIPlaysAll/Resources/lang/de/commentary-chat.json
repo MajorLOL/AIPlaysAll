@@ -1,0 +1,8 @@
+{
+ "@what": "AIPlaysAll: the commentary talks with the chat (welcome, answers, small talk, character; options of the panel Twitch).",
+ "<b>Welcome new viewers:</b><br>The commentary greets each viewer by name at their first message of the day (a few at once in one line). Needs the chat on the stream without OBS.": "<b>Neue Zuschauer begrüßen:</b><br>Der Kommentar begrüßt jeden Zuschauer bei seiner ersten Nachricht des Tages mit Namen (mehrere zusammen in einer Zeile). Braucht den Chat im Stream ohne OBS.",
+ "<b>Answer the chat:</b><br>A viewer who names the avatar (\"Blob\", or !blob) gets a short answer, at most one a minute for each viewer and 20 an hour.": "<b>Im Chat antworten:</b><br>Ein Zuschauer, der den Avatar nennt (\"Blob\" oder !blob), bekommt eine kurze Antwort, höchstens eine pro Minute und Zuschauer und 20 pro Stunde.",
+ "<b>Small talk after so many quiet minutes:</b><br>While a program runs and nothing was said for this long, a line about where the run is. A new chapter of the story gets a line too. 0: only at events.": "<b>Plaudern nach so vielen stillen Minuten:</b><br>Während ein Programm läuft und so lange nichts gesagt wurde, eine Zeile dazu, wo der Run steht. Ein neues Kapitel der Geschichte bekommt auch eine Zeile. 0: nur bei Ereignissen.",
+ "<b>Character of the commentary:</b><br>A few words on how Claude's lines sound, for example \"dry and witty\" or \"cheerful, like a kids' show host\". Empty: lively and friendly.": "<b>Charakter des Kommentars:</b><br>Ein paar Worte dazu, wie Claudes Zeilen klingen, zum Beispiel \"trocken und witzig\" oder \"fröhlich, wie ein Kindersendungs-Moderator\". Leer: lebhaft und freundlich.",
+ "lively and friendly": "lebhaft und freundlich"
+}
