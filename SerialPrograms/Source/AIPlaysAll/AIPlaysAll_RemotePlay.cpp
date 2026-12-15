@@ -43,6 +43,7 @@
 #include <QPushButton>
 #include <QRandomGenerator>
 #include <QRegularExpression>
+#include <QScrollArea>
 #include <QSerialPortInfo>
 #include <QStandardPaths>
 #include <QTcpServer>
@@ -2717,8 +2718,8 @@ Lamp seat_summary(int seat, bool added, bool board_ok, bool player_ok){
 }
 QString summary_text(int active, int added){
     return active == added
-        ? tr_ui("All %1 co-op controllers are active").arg(added)
-        : tr_ui("%1 of %2 co-op controllers are active").arg(active).arg(added);
+        ? tr_ui("All %1 co-op controllers in use are active").arg(added)
+        : tr_ui("%1 of %2 co-op controllers in use are active").arg(active).arg(added);
 }
 
 }
@@ -2726,8 +2727,16 @@ QString summary_text(int active, int added){
 QWidget* make_remote_play_panel(QWidget* parent){
     service().load_boards();
 
-    QWidget* page = new QWidget(parent);
-    page->setObjectName("ppStreamPanel");
+    //  The panel scrolls: three cards, the chat and the texts do not fit in a
+    //  window of normal height, and squeezed together the buttons and lists
+    //  lost half their height (MajorLOL, 15 December 2026).
+    QScrollArea* scroll = new QScrollArea(parent);
+    scroll->setObjectName("ppStreamPanel");
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    QWidget* page = new QWidget(scroll);
+    page->setObjectName("ppStreamPanelPage");
     page->setMinimumWidth(760);
     QVBoxLayout* layout = new QVBoxLayout(page);
     layout->setContentsMargins(4, 4, 12, 4);
@@ -3148,7 +3157,8 @@ QWidget* make_remote_play_panel(QWidget* parent){
     QObject::connect(timer, &QTimer::timeout, page, refresh);
     timer->start(300);
     refresh();
-    return page;
+    scroll->setWidget(page);
+    return scroll;
 }
 
 
@@ -3174,7 +3184,7 @@ int run_remote_play_self_check(QString& log_text){
         check(seat_summary(0, true, true, true).light == Light::GREEN && seat_summary(1, true, true, false).light == Light::ORANGE &&
             seat_summary(2, false, false, false).light == Light::GREY && seat_summary(2, false, false, false).text.contains("4") &&
             summary_text(2, 2).contains("2") && !summary_text(2, 2).contains("3") &&
-            summary_text(2, 2) != tr_ui("%1 of %2 co-op controllers are active").arg(2).arg(2) &&
+            summary_text(2, 2) != tr_ui("%1 of %2 co-op controllers in use are active").arg(2).arg(2) &&
             summary_text(1, 3).contains("1") && summary_text(1, 3).contains("3"),
             "controllers: the line at the top says which co-op controllers are active");
         check(board_lamp(1, false, false, false, "", "").light == Light::GREY &&

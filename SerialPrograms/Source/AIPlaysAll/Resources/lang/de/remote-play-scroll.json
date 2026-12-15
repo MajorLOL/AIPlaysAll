@@ -1,0 +1,5 @@
+{
+ "@what": "AIPlaysAll: das Koop-Feld scrollt, und die Zeile oben zählt nur benutzte Controller, in dieser Sprache.",
+ "All %1 co-op controllers in use are active": "Alle %1 benutzten Koop-Controller sind aktiv",
+ "%1 of %2 co-op controllers in use are active": "%1 von %2 benutzten Koop-Controllern sind aktiv"
+}
