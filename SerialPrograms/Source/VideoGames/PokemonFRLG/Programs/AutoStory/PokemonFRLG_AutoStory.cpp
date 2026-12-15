@@ -61,6 +61,7 @@
 #include "PokemonFRLG_AutoStoryFishing.h"
 #include "PokemonFRLG_AutoStoryMemory.h"
 #include "PokemonFRLG_AutoStoryNewGame.h"
+#include "PokemonFRLG_AutoStoryWords.h"
 #include "PokemonFRLG_AutoStoryTimes.h"
 #include "PokemonFRLG_AutoStory.h"
 
@@ -325,6 +326,20 @@ AutoStory::AutoStory()
         },
         LockMode::LOCK_WHILE_RUNNING,
         GameVersion::FIRERED
+    )
+    , GAME_LANGUAGE(
+        "<b>Game language:</b><br>The language of your game: the program reads the game's text in it. "
+        "Automatic: the program reads the words of the load menu (CONTINUE, NEW GAME) as the game starts, "
+        "or of the start menu (it presses START and B once, in the overworld); if that fails, English, and "
+        "the log says so. English and Spanish for now. <b>Spanish is new and experimental:</b> its words "
+        "are the game's own Spanish text, but it has not been played on a console yet.",
+        {
+            {GameLanguage::AUTOMATIC, "auto", "Automatic (from the game's menus)"},
+            {GameLanguage::ENGLISH,   "eng",  "English"},
+            {GameLanguage::SPANISH,   "spa",  "Spanish"},
+        },
+        LockMode::LOCK_WHILE_RUNNING,
+        GameLanguage::AUTOMATIC
     )
     , FOSSIL(
         "<b>Fossil at Mt. Moon:</b><br>Super Nerd Miguel lets you take one of two fossils (C2_02) and keeps "
@@ -606,6 +621,7 @@ AutoStory::AutoStory()
     PA_ADD_OPTION(STOP_AFTER_CURRENT);
     PA_ADD_OPTION(STARTER);
     PA_ADD_OPTION(GAME_VERSION);
+    PA_ADD_OPTION(GAME_LANGUAGE);
     PA_ADD_OPTION(FOSSIL);
     PA_ADD_OPTION(NEW_GAME);
     PA_ADD_OPTION(PLAYER_NAME);
@@ -2936,6 +2952,22 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
 
     StoryRuntime rt(env.console, context);
     rt.fossil = fossil;
+    //  The game's language: the words its text is read with. Automatic:
+    //  English until the load menu or the start menu says otherwise
+    //  (story_find_language()).
+    switch ((GameLanguage)GAME_LANGUAGE){
+    case GameLanguage::AUTOMATIC:
+        story_set_language(Language::English);
+        rt.find_language = true;
+        break;
+    case GameLanguage::ENGLISH:
+        story_set_language(Language::English);
+        break;
+    case GameLanguage::SPANISH:
+        story_set_language(Language::Spanish);
+        env.log("Game language: Spanish (experimental).", COLOR_BLUE);
+        break;
+    }
     //  The counters Steps, Wild Battles, Trainer Battles and Shinies: after
     //  each battle and each step, and as the program ends (also by a stop or
     //  an error): the message "Program stopped" reads them after that.
@@ -3465,6 +3497,15 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 "was saved."
             );
         }
+    }
+    if (rt.find_language && !story_find_language_in_start_menu(rt)){
+        //  Not at the load menu (no reset at the start), nor in the start
+        //  menu: English, as before.
+        rt.find_language = false;
+        env.log(
+            "Game language: not found on the screen; English. Choose it under \"Game language\" if it is another.",
+            COLOR_ORANGE
+        );
     }
     {
         //  Once there is a starter, it must lead.

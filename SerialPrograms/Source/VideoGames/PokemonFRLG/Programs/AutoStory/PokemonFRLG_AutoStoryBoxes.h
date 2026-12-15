@@ -53,6 +53,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include "PokemonFRLG_AutoStoryWords.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -96,7 +97,7 @@ inline int letters_of(const std::string& text){
 
 inline PcText read_pc_text(const std::string& text){
     auto has = [&](const char* word){
-        return text.find(word) != std::string::npos;
+        return story_says(text, word);
     };
     if (has("booted")){
         return PcText::BOOTED;

@@ -16,6 +16,7 @@
 #include "CommonTools/OCR/OCR_SmallDictionaryMatcher.h"
 #include "Tests/ImageUnitTest.h"
 #include "Tests/TestUtils.h"
+#include "VideoGames/PokemonFRLG/Inference/PokemonFRLG_GameNames.h"
 #include "VideoGames/PokemonFRLG/Inference/PokemonFRLG_OcrPreprocessing.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Settings.h"
 #include "PokemonFRLG_SaveCardReader.h"
@@ -141,6 +142,8 @@ private:
         }
         JsonObject json;
         json["eng"] = std::move(english);
+        //  The same names in the game's other languages.
+        game_names_add_languages(json, GameNameKind::PLACE);
         return json;
     }
 };

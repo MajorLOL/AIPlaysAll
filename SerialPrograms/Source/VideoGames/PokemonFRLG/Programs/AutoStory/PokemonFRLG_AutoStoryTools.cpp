@@ -45,6 +45,8 @@
 #include "PokemonFRLG_AutoStoryBump.h"
 #include "PokemonFRLG_AutoStoryMemory.h"
 #include "PokemonFRLG_AutoStoryCollection.h"
+#include "PokemonFRLG_AutoStoryWords.h"
+#include "PokemonFRLG_AutoStoryNewGame.h"
 #include "PokemonFRLG_AutoStorySlowSteps.h"
 #include "PokemonFRLG_AutoStorySmallRoom.h"
 #include "PokemonFRLG_AutoStoryTools.h"
@@ -2492,7 +2494,7 @@ bool story_cutscene(
             if (yes){
                 std::string question = story_read_dialog(rt);
                 rt.console.log("Question: " + question);
-                if (question.find("nickname") != std::string::npos){
+                if (story_says(question, "nickname")){
                     yes = false;
                 }
             }
@@ -2511,8 +2513,8 @@ bool story_cutscene(
                 //  "Do you want to give a nickname to this KABUTO?",
                 //  "KABUTO was transferred to BILL'S PC."
                 const std::string text = story_read_dialog(rt);
-                if (text.find("received") != std::string::npos || text.find("nickname") != std::string::npos ||
-                    text.find("transferred") != std::string::npos || text.find("was sent") != std::string::npos
+                if (story_says(text, "received") || story_says(text, "nickname") ||
+                    story_says(text, "transferred") || story_says(text, "was sent")
                 ){
                     rt.gift_seen = true;
                     rt.console.log("The Pokemon was handed over: \"" + text + "\"", COLOR_BLUE);
@@ -3107,7 +3109,7 @@ bool story_confirm_save(StoryRuntime& rt){
     ConsoleHandle& console = rt.console;
     ProControllerContext& context = rt.context;
     auto has = [](const std::string& text, const char* part){
-        return text.find(part) != std::string::npos;
+        return story_says(text, part);
     };
     const WallClock deadline = current_time() + 25s;
     bool warned = false;
@@ -3438,10 +3440,27 @@ void story_soft_reset(StoryRuntime& rt){
                     count = read_load_menu_dex_count(screen);
                 }
             }
+            //  "Game language": Automatic, and not found yet: the load menu
+            //  has CONTINUE, NEW GAME and OPTION in the game's language.
+            if (rt.find_language){
+                story_find_language(rt, "the load menu");
+            }
         }
     );
     rt.dex_count_at_load = count;
     rt.dex_new_since_load.clear();
+    //  The words of the English game that had none in the game's language
+    //  (Spanish) so far: the checks that read them as English.
+    {
+        const std::vector<std::string> missing = story_words_missing();
+        if (!missing.empty()){
+            std::string list;
+            for (const std::string& word : missing){
+                list += (list.empty() ? "\"" : ", \"") + word + "\"";
+            }
+            rt.console.log("Game language: looked for with the English words (none in the table): " + list + ".", COLOR_ORANGE);
+        }
+    }
     //  The COINS of the case are the save's again (build 61: after the second try of the slot machine the
     //  reading of the first try was taken for what the case held before a pack, and the pack looked refused).
     rt.coins_seen = -1;
@@ -3580,7 +3599,7 @@ std::string story_read_people(StoryRuntime& rt){
 
 bool story_close_repel_text(StoryRuntime& rt){
     const std::string text = story_read_dialog(rt);
-    if (text.find("wore off") == std::string::npos && text.find("effect wore") == std::string::npos){
+    if (!story_says(text, "wore off") && !story_says(text, "effect wore")){
         return false;
     }
     rt.console.log("\"REPEL's effect wore off...\": wild Pokemon again from here.", COLOR_BLUE);

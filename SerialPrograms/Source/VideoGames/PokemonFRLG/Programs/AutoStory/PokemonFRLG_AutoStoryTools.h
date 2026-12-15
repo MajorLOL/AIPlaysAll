@@ -435,6 +435,9 @@ struct StoryRuntime{
     std::string next_segment_id;    //  The segment after it ("" if none).
     bool has_dex = true;            //  The start menu has the POKeDEX entry.
     bool options_checked = false;   //  The game options were checked in this run.
+    //  "Game language": Automatic, and the language not found yet on the
+    //  screen (story_find_language()).
+    bool find_language = false;
     bool options_unsaved = false;   //  ... and changed, but not saved yet: a reset loses them.
     size_t step_index = 0;          //  The running step, in its segment.
     bool next_is_save = false;      //  The next step saves anyway.

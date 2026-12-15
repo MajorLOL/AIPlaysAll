@@ -21,8 +21,9 @@
  *  surfed onto from where they stand), the bag stays open with PROF. OAK's
  *  words: "... There's a time and place for everything! But not now."
  *
- *  This part has no dependencies on the rest of the program so it can be
- *  tested on its own.
+ *  This part has no dependencies on the rest of the program (but the words
+ *  of the game's language, PokemonFRLG_AutoStoryWords) so it can be tested
+ *  on its own.
  *
  */
 
@@ -31,6 +32,7 @@
 
 #include <string>
 #include <vector>
+#include "PokemonFRLG_AutoStoryWords.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -65,7 +67,8 @@ inline const char* rod_giver(int rod){
     }
 }
 
-//  The rod's description in the bag, as the program reads it (lower case):
+//  The rod's description in the bag, as the program reads it (lower case;
+//  the words in the game's language: story_says()):
 //      OLD ROD     "An old and beat-up fishing rod. Use it by any body of water to fish for wild POKeMON."
 //      GOOD ROD    "A new, good-quality fishing rod. Use it by any body ..."
 //      SUPER ROD   "An awesome, high-tech fishing rod. Use it by any body ..."
@@ -94,10 +97,10 @@ inline bool is_rod_description(int rod, const std::string& text){
     const RodWords words = rod_words(rod);
     bool match = false;
     for (const char* word : words.words){
-        match = match || text.find(word) != std::string::npos;
+        match = match || story_says(text, word);
     }
     for (const char* word : words.avoid){
-        match = match && text.find(word) == std::string::npos;
+        match = match && !story_says(text, word);
     }
     return match;
 }
@@ -133,7 +136,8 @@ inline bool bite_printing(const std::string& text){
             letters += ch;
         }
     }
-    for (const char* full : {"apokemonsonthehook", "apokmonsonthehook"}){
+    //  The Spanish game: "Un POKeMON ha picado el anzuelo!"
+    for (const char* full : {"apokemonsonthehook", "apokmonsonthehook", "unpokemonhapicadoelanzuelo", "unpokmonhapicadoelanzuelo"}){
         const std::string whole = full;
         if (letters.size() < 5 || letters.size() > whole.size()){
             continue;
@@ -151,7 +155,7 @@ inline bool bite_printing(const std::string& text){
 
 inline Cast read_cast(const std::string& text){
     auto has = [&](const char* word){
-        return text.find(word) != std::string::npos;
+        return story_says(text, word);
     };
     if (has("time and place") || has("but not now") || has("for everything")){
         return Cast::NOT_HERE;

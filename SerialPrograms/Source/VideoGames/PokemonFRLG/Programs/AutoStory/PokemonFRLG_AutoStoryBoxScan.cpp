@@ -47,6 +47,7 @@
 #include "VideoGames/PokemonFRLG/Inference/Box/PokemonFRLG_BoxSelectionModeDetector.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Settings.h"
 #include "PokemonFRLG_AutoStoryMemory.h"
+#include "PokemonFRLG_AutoStoryWords.h"
 #include "PokemonFRLG_AutoStoryBoxes.h"
 #include "PokemonFRLG_AutoStoryDexCollection.h"
 #include "PokemonFRLG_AutoStoryActions.h"
@@ -514,7 +515,7 @@ Panel read_panel(StoryRuntime& rt){
     BoxCellReader reader;
     panel.pokemon = occupied.detect(screen);
     if (panel.pokemon){
-        panel.slug = reader.read_name(rt.console.logger(), Language::English, screen);
+        panel.slug = reader.read_name(rt.console.logger(), story_language(), screen);
         panel.level = reader.read_level(rt.console.logger(), screen);
     }
     return panel;
@@ -659,7 +660,7 @@ int swap_with_party(
     //  of the trade); this tells it if one is still there.
     {
         const std::string text = story_read_dialog(rt);
-        if (text.find("mail") != std::string::npos && (text.find("remove") != std::string::npos || text.find("please") != std::string::npos)){
+        if (story_says(text, "mail") && (story_says(text, "remove") || story_says(text, "please"))){
             fail(
                 rt,
                 label + ": " + upper(in_party) + " holds a MAIL (\"" + text + "\"): the PC does not close the party with it in "
@@ -856,7 +857,7 @@ int store_last(
     //  A MAIL on it keeps the party in view (see swap_with_party()).
     {
         const std::string text = story_read_dialog(rt);
-        if (text.find("mail") != std::string::npos && (text.find("remove") != std::string::npos || text.find("please") != std::string::npos)){
+        if (story_says(text, "mail") && (story_says(text, "remove") || story_says(text, "please"))){
             fail(
                 rt,
                 label + ": " + upper(in_party) + " holds a MAIL (\"" + text + "\"): the PC does not close the party with it in "
@@ -947,7 +948,7 @@ bool story_boxes(StoryRuntime& rt, const std::string& label){
             BoxPokemon one;
             one.box = box;
             one.cell = cell_number(cell);
-            one.slug = reader.read_name(console.logger(), Language::English, screen);
+            one.slug = reader.read_name(console.logger(), story_language(), screen);
             one.level = reader.read_level(console.logger(), screen);
             census.pokemon.push_back(one);
             in_box++;

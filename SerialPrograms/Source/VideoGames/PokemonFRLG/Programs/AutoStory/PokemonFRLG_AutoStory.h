@@ -81,6 +81,14 @@ public:
         DOME,
     };
 
+    //  The game's language: the words the AutoStory reads in it
+    //  (PokemonFRLG_AutoStoryWords.h).
+    enum class GameLanguage{
+        AUTOMATIC,
+        ENGLISH,
+        SPANISH,
+    };
+
 private:
     //  The game or the starter changed: the POKeDEX table follows.
     virtual void on_config_value_changed(void* object) override;
@@ -97,6 +105,7 @@ private:
     DeferredStopButtonOption STOP_AFTER_CURRENT;
     EnumDropdownOption<Starter> STARTER;
     EnumDropdownOption<GameVersion> GAME_VERSION;
+    EnumDropdownOption<GameLanguage> GAME_LANGUAGE;
     EnumDropdownOption<Fossil> FOSSIL;
     BooleanCheckBoxOption NEW_GAME;
     StringOption PLAYER_NAME;
