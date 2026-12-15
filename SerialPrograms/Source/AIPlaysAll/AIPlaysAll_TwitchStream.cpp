@@ -1384,6 +1384,7 @@ void Stream::deviation_begins(int64_t limit_ms){
     m_waiting.reset();
     m_stop_asked = false;
     m_note.clear();
+    m_reloading = false;
     m_thought.clear();
     m_clock.start(now_ms(), limit_ms);
     say_locked("Claude takes over: " + m_playing.idea + " (" + clock_text(m_clock.limit_ms()) + " at most).");
@@ -1474,6 +1475,16 @@ void Stream::returning(const std::string& note){
     }
 }
 
+void Stream::reloading_save(const std::string& place){
+    std::lock_guard<std::mutex> lg(m_lock);
+    m_reloading = true;
+    const std::string where = place.empty() ? std::string("the last save") : "the last save (" + place + ")";
+    m_note = "The game restarts from " + where + ": it is not closed, the auto play goes on from there.";
+    if (can_answer()){
+        m_to_say.push_back(chat_line("The game goes back to " + where + " now. It is not closed: the auto play goes on from that save."));
+    }
+}
+
 void Stream::set_story_part(const std::string& part){
     std::lock_guard<std::mutex> lg(m_lock);
     m_poll.set_story_part(part);
@@ -1501,6 +1512,7 @@ void Stream::deviation_ended(){
     m_stop_asked = false;
     m_thought.clear();
     m_note = "Back on the path.";
+    m_reloading = false;
     m_rescue_playing = false;
     m_rescue_what.clear();
 }
@@ -1565,6 +1577,7 @@ StreamStatus Stream::status() const{
     const Choice& shown = m_clock.running() || !m_waiting ? m_playing : *m_waiting;
     StreamStatus status = status_of(m_poll, m_clock, now_ms(), m_game, shown.idea, shown.by);
     status.note = m_note;
+    status.reloading = m_reloading && status.phase == Phase::RETURNING;
     if (status.phase == Phase::DEVIATION){
         status.thought = m_thought;
     }

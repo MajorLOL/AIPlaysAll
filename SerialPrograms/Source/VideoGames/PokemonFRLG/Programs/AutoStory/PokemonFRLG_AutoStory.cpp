@@ -3886,7 +3886,18 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         if (deviation.played && deviation.untouched){
             env.log("Twitch: back to the path. Nothing was pressed in the detour: no reset needed.", COLOR_BLUE);
         }else if (deviation.played){
-            env.log("Twitch: back to the path. Soft resetting to the save " + where + ".", COLOR_BLUE);
+            env.log(
+                "Twitch: back to the path. Soft resetting to the save " + where +
+                ": the game restarts from that save (the title screen shows for a moment), it is not closed.",
+                COLOR_BLUE
+            );
+            //  The chat and the overlay say so too: the title screen looked
+            //  like the game was closed (MajorLOL, 15 December 2026).
+            twitch->reloading_save(
+                resume_segment < script.segment_count
+                    ? AIPlaysAll::Twitch::place_for_viewers(script.segments[resume_segment].title)
+                    : std::string()
+            );
             reset_to_save();
             reset = true;
         }

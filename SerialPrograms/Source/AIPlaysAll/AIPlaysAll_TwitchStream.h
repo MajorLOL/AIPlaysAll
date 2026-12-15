@@ -229,6 +229,10 @@ public:
     //  The deviation is over, and the program goes back to its path: "note"
     //  goes to the chat and the overlay ("The 10 minutes are up.").
     void returning(const std::string& note);
+    //  After returning(): the game goes back to its last save ("place":
+    //  where that save is, for viewers; may be empty). The chat and the
+    //  overlay say that it restarts from there and is not closed.
+    void reloading_save(const std::string& place);
     //  Back on the path: the cooldown starts.
     void deviation_ended();
 
@@ -299,6 +303,7 @@ private:
     Choice m_playing;
     bool m_stop_asked = false;
     std::string m_note;
+    bool m_reloading = false;
     std::string m_thought;
     std::optional<bool> m_alarm_result;
     std::optional<Choice> m_rescue_result;

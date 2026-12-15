@@ -942,6 +942,7 @@ QImage draw_overlay(const Twitch::StreamStatus& s, const QSize& size, double sca
         : voting ? "CHAT VOTES"
         : queued ? "DETOUR NEXT"
         : detour ? "CHAT DETOUR"
+        : returning && s.reloading ? "BACK TO THE SAVE"
         : returning ? "BACK TO THE PATH"
         : "AUTO PLAY";
     const QString timer = voting || (detour && !queued) ? clock_text(s.remaining_ms) : QString();
