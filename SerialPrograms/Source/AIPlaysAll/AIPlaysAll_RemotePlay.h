@@ -245,6 +245,9 @@ QWidget* make_remote_play_panel(QWidget* parent);
 //  The invitation is open (for the window: closing it ends the invitation).
 bool is_active();
 void stop_all();
+//  For the top bar, players 2, 3 and 4: -1 not used, 0 not active yet, 1 active
+//  (the board answers and the player is connected). GUI thread.
+std::vector<int> coop_lights();
 
 //  The delay of each player (players 2, 3 and 4), for the run health: for a
 //  friend over the internet the round trip of the line as their page measures

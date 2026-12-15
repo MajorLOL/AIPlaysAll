@@ -482,6 +482,11 @@ struct AppActions{
     std::function<int()> discord_on;
     std::function<bool()> discord_switch;
     std::function<StreamButtonState()> stream_state;
+    //  Co-op (MajorLOL, 15 December 2026): a light for each of players 2, 3
+    //  and 4 next to "Start stream": -1 not used, 0 not active yet (orange),
+    //  1 active (green: the board answers and the player is there). Drawn only
+    //  while one is used; a click opens the panel Co-op (player2).
+    std::function<std::vector<int>()> coop_lights;
     std::function<void()> stream_pressed;
     //  A newer build of AIPlaysAll is out (AIPlaysAll_UpdateDialog.h): its
     //  number ("0.3.0.89"), shown as "Update 0.3.0.89" left of the stream;

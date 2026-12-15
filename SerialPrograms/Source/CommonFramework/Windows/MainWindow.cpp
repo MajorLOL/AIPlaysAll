@@ -1314,6 +1314,10 @@ void MainWindow::make_app_view(bool test){
         };
         //  The status in Discord and the messages of the stream (once).
         AIPlaysAll::Discord::start();
+        //  Which co-op players are active, next to Start stream.
+        actions.coop_lights = []{
+            return AIPlaysAll::RemotePlay::coop_lights();
+        };
         actions.stream_state = []{
             using Look = AIPlaysAll::StreamButtonState::Look;
             //  AIPlaysAll streams to Twitch itself (panel Twitch).

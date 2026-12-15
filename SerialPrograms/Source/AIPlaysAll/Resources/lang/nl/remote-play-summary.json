@@ -1,0 +1,8 @@
+{
+ "@what": "AIPlaysAll: welke co-op-spelers actief zijn (paneel Co-op en bovenbalk), in deze taal.",
+ "Player %1: not added": "Speler %1: niet toegevoegd",
+ "Player %1: active": "Speler %1: actief",
+ "Player %1: not active yet": "Speler %1: nog niet actief",
+ "All %1 co-op controllers are active": "Alle %1 co-op-controllers zijn actief",
+ "%1 of %2 co-op controllers are active": "%1 van %2 co-op-controllers zijn actief"
+}
