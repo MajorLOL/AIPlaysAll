@@ -1668,6 +1668,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_RemotePlay.h
     Source/AIPlaysAll/AIPlaysAll_RemotePlayAudio.cpp
     Source/AIPlaysAll/AIPlaysAll_RemotePlayAudio.h
+    Source/AIPlaysAll/AIPlaysAll_RemotePlayLocalPads.cpp
+    Source/AIPlaysAll/AIPlaysAll_RemotePlayLocalPads.h
     Source/AIPlaysAll/AIPlaysAll_RemotePlayH264.cpp
     Source/AIPlaysAll/AIPlaysAll_RemotePlayH264.h
     Source/AIPlaysAll/AIPlaysAll_RunHealth.cpp
