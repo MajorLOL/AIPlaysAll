@@ -554,7 +554,7 @@ jobs:
 
       #  The same on macOS (since 14 December 2026): the zip unpacked as a
       #  download is, and an older copy updated by the new program. The .app
-      #  is replaced whole (the old one goes to the backup) and its signature
+      #  is replaced whole (the old one is kept in Updates/previous) and its signature
       #  must still hold, else macOS does not start it.
       - name: Update test (macOS)
         if: runner.os == 'macOS'
@@ -596,7 +596,9 @@ jobs:
           echo "---- Updates/update.log ----"; cat "$OLD/Updates/update.log" || true
           cmp -s "$OLD/AIPlaysAll.app/$EXE" "package/AIPlaysAll/AIPlaysAll.app/$EXE" || fail "the program was not replaced"
           [ -e "$OLD/AIPlaysAll.app/Contents/Resources/only-in-the-old-app.txt" ] && fail "the old .app was not replaced whole"
-          [ -e "$OLD/Updates/0.0.0.1/backup/AIPlaysAll.app/Contents/Resources/only-in-the-old-app.txt" ] || fail "the old .app is not in the backup"
+          #  Since #581 the backup is kept as the build to go back to (AIPlaysAll_Rollback.cpp).
+          [ -e "$OLD/Updates/previous/files/AIPlaysAll.app/Contents/Resources/only-in-the-old-app.txt" ] || fail "the old .app is not kept in Updates/previous/files"
+          [ -e "$OLD/Updates/0.0.0.1/backup" ] && fail "the backup was left behind in Updates/0.0.0.1"
           verify "$OLD/AIPlaysAll.app" || fail "the updated .app has a broken signature"
           grep -q OLD-COPY-MARKER "$OLD/README-LINUX-MAC.md" && fail "a file of the program was not replaced"
           [ "$(cat "$OLD/UserSettings/AIPlaysAll-Settings.json")" = "my settings" ] || fail "the user's settings were touched"
